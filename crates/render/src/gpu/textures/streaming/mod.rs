@@ -214,7 +214,7 @@ impl Renderer {
         let variance = made.normal_variance.is_some();
         self.gpu_textures.insert(map.clone(), Rc::new(made));
         // The sky wraps the old upload: re-make it.
-        if MapRef::from(self.skybox_path.as_str()) == *map {
+        if self.skybox_path == map.as_str() {
             self.skybox_path.clear();
         }
         for (group, paths, owner) in self.materials.binding(map.as_str()) {
