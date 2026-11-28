@@ -65,10 +65,8 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
         incoming.layers != scene.layers || incoming.collision_matrix != scene.collision_matrix;
     let file_ids = ids_of(&incoming, &moves);
     let mut file = SceneFile::new(file_ids, carried.next_entity_id, incoming.world.next_id());
-    file.hold_names(
-        names_of(incoming.materials.keys(), &renames),
-        names_of(incoming.meshes.keys(), &mesh_renames),
-    );
+    let materials = names_of(incoming.materials.keys(), &renames);
+    file.hold_names(materials, names_of(incoming.meshes.keys(), &mesh_renames));
     file.carried = Some(Box::new(carried));
     Joined {
         ids: joined,

@@ -116,7 +116,11 @@ fn add_empty(
 
 /// A background bake writes the loaded scenes' files, and its queue reopens the set it found.
 fn refuse_while_baking(scene: &Scene) -> Result<(), String> {
-    match scene.bake_busy() {
+    #[cfg(not(feature = "dev"))]
+    let busy = |_: &Scene| false; // no build without `dev` bakes
+    #[cfg(feature = "dev")]
+    let busy = Scene::bake_busy;
+    match busy(scene) {
         true => Err(
             "a bake is running (Generate Lighting or the bake queue): the set of \
              loaded scenes changes when it has finished"

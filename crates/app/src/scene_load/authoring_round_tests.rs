@@ -86,6 +86,7 @@ fn an_edit_mode_unload_from_the_console_is_no_undo_step() {
     assert_eq!(after, before, "none of A's settings reach the base");
 }
 
+#[cfg(feature = "dev")]
 #[test]
 fn an_additive_load_or_a_new_scene_is_refused_while_a_bake_runs() {
     let [base, a, _] = scenes("authoring_busy");
