@@ -10,6 +10,11 @@ write the **active** scene's, and the probes of every loaded scene are candidate
 an object and for the cubes kept on the GPU
 ([`Lighting`](Lighting.md#probes-per-loaded-scene)).
 
+Positions and boxes are read and written in World space: after a
+[floating-origin](Scene.md#the-floating-origin) shift, `Reflection.Get(i).position`
+reads where the probe now stands, and `Add`, `Move`, `SetBox` and `Set` take World
+positions; the scene file keeps them where they were authored.
+
 **The volume (#1995).** A box probe's box is `boxMin`..`boxMax` turned by its
 `rotation` about its `position` (HDRP's oriented box; there is no scale, the corners
 carry the size); a sphere probe's is the sphere of `radius` about its `position`.

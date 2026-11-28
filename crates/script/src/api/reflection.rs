@@ -26,8 +26,9 @@ fn register_placement(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene
         lua.create_function(move |lua, (x, y, z, hx, hy, hz): AddArgs| {
             let scene = &*scene.get(lua)?;
             let mut scene = scene.borrow_mut();
+            let at = Vec3::new(x, y, z) + to_authored(&scene);
             let set = &mut scene.reflection_probes;
-            let i = set.add(Vec3::new(x, y, z), Vec3::new(hx, hy, hz));
+            let i = set.add(at, Vec3::new(hx, hy, hz));
             set.edit(i, |p| p.manual = true);
             Ok(i as u32)
         }),
@@ -39,8 +40,9 @@ fn register_placement(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene
         lua.create_function(move |lua, (index, x, y, z): (u32, f32, f32, f32)| {
             let scene = &*scene.get(lua)?;
             let mut scene = scene.borrow_mut();
+            let at = Vec3::new(x, y, z) + to_authored(&scene);
             let set = &mut scene.reflection_probes;
-            set.move_probe(index as usize, Vec3::new(x, y, z));
+            set.move_probe(index as usize, at);
             hand_edited(set, index);
             Ok(())
         }),
@@ -86,10 +88,11 @@ fn register_config(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) 
             move |lua, (index, min_x, min_y, min_z, max_x, max_y, max_z): BoxArgs| {
                 let scene = &*scene.get(lua)?;
                 let mut scene = scene.borrow_mut();
+                let o = to_authored(&scene);
                 let set = &mut scene.reflection_probes;
                 let (min, max) = (
-                    Vec3::new(min_x, min_y, min_z),
-                    Vec3::new(max_x, max_y, max_z),
+                    Vec3::new(min_x, min_y, min_z) + o,
+                    Vec3::new(max_x, max_y, max_z) + o,
                 );
                 set.set_box(index as usize, min, max);
                 hand_edited(set, index);
@@ -137,12 +140,13 @@ fn register_settings(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>
         lua.create_function(move |lua, (index, t): (u32, Table)| {
             let scene = &*scene.get(lua)?;
             let mut scene = scene.borrow_mut();
+            let o = to_authored(&scene);
             let set = &mut scene.reflection_probes;
             let Some(mut probe) = set.probes.get(index as usize).cloned() else {
                 return Ok(());
             };
             let was_manual = probe.manual;
-            write_fields(&mut probe, &t)?;
+            write_fields(&mut probe, &t, o)?;
             probe.manual |= !was_manual;
             set.edit(index as usize, |p| *p = probe);
             Ok(())
@@ -155,11 +159,16 @@ fn register_settings(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>
             let scene = &*scene.get(lua)?;
             let scene = scene.borrow();
             match scene.reflection_probes.probes.get(index as usize) {
-                Some(p) => read_fields(lua, p).map(Some),
+                Some(p) => read_fields(lua, p, to_authored(&scene)).map(Some),
                 None => Ok(None),
             }
         }),
     )
+}
+
+/// The script speaks World space; a probe keeps authored space: `authored = world + offset`.
+fn to_authored(scene: &Scene) -> Vec3 {
+    scene.loaded.origin.offset_f32()
 }
 
 fn hand_edited(set: &mut rusty_scene::ReflectionProbeSet, index: u32) {
@@ -181,11 +190,11 @@ fn vec_field(t: &Table, key: &str) -> mlua::Result<Option<Vec3>> {
     Ok(Some(Vec3::new(v.get("x")?, v.get("y")?, v.get("z")?)))
 }
 
-fn read_fields(lua: &Lua, p: &ReflectionProbe) -> mlua::Result<Table> {
+fn read_fields(lua: &Lua, p: &ReflectionProbe, o: Vec3) -> mlua::Result<Table> {
     let t = lua.create_table()?;
-    t.set("position", vec_table(lua, p.position)?)?;
-    t.set("boxMin", vec_table(lua, p.box_min)?)?;
-    t.set("boxMax", vec_table(lua, p.box_max)?)?;
+    t.set("position", vec_table(lua, p.position - o)?)?;
+    t.set("boxMin", vec_table(lua, p.box_min - o)?)?;
+    t.set("boxMax", vec_table(lua, p.box_max - o)?)?;
     t.set("rotation", vec_table(lua, euler_degrees(p.rotation))?)?;
     t.set("shape", format!("{:?}", p.shape))?;
     t.set("radius", p.radius)?;
@@ -204,15 +213,15 @@ fn read_fields(lua: &Lua, p: &ReflectionProbe) -> mlua::Result<Table> {
     Ok(t)
 }
 
-fn write_fields(p: &mut ReflectionProbe, t: &Table) -> mlua::Result<()> {
+fn write_fields(p: &mut ReflectionProbe, t: &Table, o: Vec3) -> mlua::Result<()> {
     if let Some(v) = vec_field(t, "position")? {
-        p.position = v;
+        p.position = v + o;
     }
     if let Some(v) = vec_field(t, "boxMin")? {
-        p.box_min = v;
+        p.box_min = v + o;
     }
     if let Some(v) = vec_field(t, "boxMax")? {
-        p.box_max = v;
+        p.box_max = v + o;
     }
     if let Some(v) = vec_field(t, "rotation")?.filter(|&v| v != euler_degrees(p.rotation)) {
         p.rotation = from_euler_degrees(v);
@@ -251,6 +260,9 @@ fn set<T: mlua::FromLua>(t: &Table, key: &str, slot: &mut T) -> mlua::Result<()>
 #[cfg(test)]
 #[path = "reflection_fallback_tests.rs"]
 mod fallback_tests;
+#[cfg(test)]
+#[path = "reflection_origin_tests.rs"]
+mod origin_tests;
 #[cfg(test)]
 #[path = "reflection_tests.rs"]
 mod tests;

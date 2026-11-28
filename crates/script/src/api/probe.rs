@@ -23,7 +23,8 @@ fn register_placement(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene
         lua.create_function(move |lua, (x, y, z): (f32, f32, f32)| {
             let scene = &*scene.get(lua)?;
             let mut scene = scene.borrow_mut();
-            let i = scene.probes.add_probe(Vec3::new(x, y, z));
+            let at = Vec3::new(x, y, z) + scene.loaded.origin.offset_f32();
+            let i = scene.probes.add_probe(at);
             scene.probes.set_manual(i, true);
             Ok(i as u32)
         }),
@@ -35,7 +36,8 @@ fn register_placement(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene
         lua.create_function(move |lua, (index, x, y, z): (u32, f32, f32, f32)| {
             let scene = &*scene.get(lua)?;
             let mut scene = scene.borrow_mut();
-            scene.probes.move_probe(index as usize, Vec3::new(x, y, z));
+            let at = Vec3::new(x, y, z) + scene.loaded.origin.offset_f32();
+            scene.probes.move_probe(index as usize, at);
             scene.probes.set_manual(index as usize, true);
             Ok(())
         }),
@@ -108,9 +110,11 @@ fn register_fill(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) ->
             move |lua, (min_x, min_y, min_z, max_x, max_y, max_z, spacing): GridArgs| {
                 let scene = &*scene.get(lua)?;
                 let mut scene = scene.borrow_mut();
+                // The script speaks World space; the probes keep authored space.
+                let o = scene.loaded.origin.offset_f32();
                 scene.probes.fill_grid(
-                    Vec3::new(min_x, min_y, min_z),
-                    Vec3::new(max_x, max_y, max_z),
+                    Vec3::new(min_x, min_y, min_z) + o,
+                    Vec3::new(max_x, max_y, max_z) + o,
                     spacing,
                 );
                 scene
@@ -207,6 +211,29 @@ mod tests {
         };
         run().unwrap();
         assert!(scene.borrow().probes.probes().iter().all(|p| p.manual));
+    }
+
+    /// The script speaks World space; the probes stay where they were authored.
+    #[test]
+    fn placers_take_world_positions_in_a_shifted_world() {
+        let scene = empty_scene();
+        let by = scene.borrow_mut().shift_origin(glam::IVec3::new(29, 0, 0));
+        let lua = Lua::new();
+        register(&lua, crate::api::bind(&lua, &scene)).unwrap();
+        assert_eq!(by.x, -29_696.0, "304 m in the World is 30,000 authored");
+        lua.load("Probe.Add(304, 1, 2) Probe.Add(0, 0, 0) Probe.Move(1, 305, 0, 0)")
+            .exec()
+            .unwrap();
+        let s = scene.borrow();
+        let xs: Vec<f32> = s.probes.probes().iter().map(|p| p.position.x).collect();
+        assert_eq!(xs, [30_000.0, 30_001.0]);
+        drop(s);
+        lua.load("Probe.Clear() Probe.FillGrid(304,0,0, 305,0,0, 1)")
+            .exec()
+            .unwrap();
+        let s = scene.borrow();
+        let xs: Vec<f32> = s.probes.probes().iter().map(|p| p.position.x).collect();
+        assert_eq!(xs, [30_000.0, 30_001.0]);
     }
 
     #[test]
