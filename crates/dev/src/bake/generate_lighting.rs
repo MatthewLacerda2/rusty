@@ -202,8 +202,7 @@ pub fn apply_occlusion(
     let standable = baked.standable.take();
     baked.put_on(scene);
     let saving = std::time::Instant::now();
-    rusty_scene::lighting::occlusion::save_sidecar(scene, path)
-        .inspect_err(|_| scene.mark_unsaved())?;
+    rusty_edit::scenes::save_occlusion(scene, path).inspect_err(|_| scene.mark_unsaved())?;
     let saved = Some(saving.elapsed());
     let measured = (
         &report.occlusion,

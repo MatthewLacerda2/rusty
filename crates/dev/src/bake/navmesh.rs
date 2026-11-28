@@ -14,7 +14,7 @@ pub fn bake_navmesh(
         return Ok(None);
     }
     if path.is_some() {
-        rusty_edit::scenes::refuse_several_for_bake(scene, "Navigation.Bake")?;
+        rusty_edit::scenes::refuse_several_loaded(scene, "Navigation.Bake")?;
     }
     let mut stages = Stages::start();
     let bytes: std::sync::Arc<[u8]> = nav.bake_to_bytes(scene).into();

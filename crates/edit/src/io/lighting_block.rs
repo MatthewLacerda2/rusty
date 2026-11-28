@@ -57,7 +57,7 @@ fn add_lighting_to_record(scene: &Scene, path: &str) {
 fn copy_lighting(scene: &Scene, data: &mut SceneData) {
     data.probes = scene.probes.clone();
     data.reflection_probes = scene.reflection_probes.clone();
-    data.lightmaps = crate::serialize::file_lightmaps(scene, &data.entities);
+    data.lightmaps = crate::scenes::file_lightmaps(scene, &data.entities);
     data.lighting_settings = scene.lighting_settings;
 }
 

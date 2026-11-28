@@ -473,8 +473,15 @@ started empty with `Scene.New(path)`.
   `Probe.Bake()` writes no file beside the scene (its probes are the active scene's own,
   saved with it) and is not refused. Unload the others, or bake each scene alone with
   `Lighting.GenerateScenes`. With one scene left after an unload, the first scene bakes
-  as it would alone; a scene that joined additively is refused until it is opened
-  alone (`Scene.Load(path)`), as its entities hold other ids than its file's.
+  as it would alone: its lightmap entries and occlusion rows are written under its
+  file's ids, as a save writes them, an entity made after the join included. A scene
+  that joined additively, left alone, still bakes its navmesh (`Navigation.Bake()`) and
+  reflection cubemaps (`Reflection.Bake()`), whose files name no entity; its other bakes
+  are refused until it is opened alone (`Scene.Load(path)`), as its entities hold other
+  ids than its file's, and one never saved is told to save first.
+- **An edit-mode unload drops what was never saved**: a library entry made since the
+  load and used by nobody once the scene leaves (the active scene's unused materials
+  included) goes with it, and the console warns, naming each one.
 - **While a bake runs** (the editor's Generate Lighting, Bake Occlusion or bake
   queue), an additive load and `Scene.New(path)` are refused: the bake writes the
   loaded scenes' files, and the queue reopens the set it found.

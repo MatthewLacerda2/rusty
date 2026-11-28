@@ -1,11 +1,14 @@
 //! stored-format: Unity's multi-scene editing. Each loaded scene saves to its own file.
 
+mod bake;
 mod document;
 mod library;
 mod reload;
 mod set;
 mod unload;
 
+pub(crate) use bake::file_lightmaps;
+pub use bake::{refuse_several_for_bake, refuse_several_loaded, save_occlusion};
 pub use reload::reload_loaded;
 pub use set::{rejoin, reopen_loaded, LoadedSet};
 pub use unload::unload;
@@ -32,40 +35,6 @@ pub fn load_additive(
     let (_, joined) = scene.unrecorded(|scene| join_additive(scene, base, prepared));
     scene.record_disk_text_also(path, text);
     Ok(joined)
-}
-
-/// Refused with several loaded, or one left that joined additively: its file's ids differ.
-pub fn refuse_several_for_bake(scene: &Scene, verb: &str) -> Result<(), String> {
-    let Some(active) = scene.loaded.active_of_set() else {
-        return Ok(());
-    };
-    let path_of = |h: u32| {
-        let path = scene.loaded.path_of(h);
-        path.unwrap_or("an unsaved scene").to_string()
-    };
-    if !scene.loaded.several() {
-        let joined = scene
-            .loaded
-            .file(active)
-            .is_some_and(|f| f.carried.is_some());
-        return match joined {
-            false => Ok(()),
-            true => Err(format!(
-                "{verb}: '{}' was loaded additively, so its entities hold other ids than its \
-                 file's: open it alone first (Scene.Load(path)), then bake",
-                path_of(active)
-            )),
-        };
-    }
-    let others: Vec<String> = (scene.loaded.handles().into_iter())
-        .filter(|&h| h != active)
-        .map(path_of)
-        .collect();
-    Err(format!(
-        "{verb} with several scenes loaded is not supported yet (also loaded: {others:?}): a \
-         bake over several loaded scenes comes with baking per scene; unload the others, or \
-         bake each with Lighting.GenerateScenes"
-    ))
 }
 
 /// However `path` is spelled (`./`, a symlink); the handle and its loaded spelling.

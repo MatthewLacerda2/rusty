@@ -48,7 +48,7 @@ pub fn bake_scene_reflections(
     log: &mut BakeLog,
 ) -> Result<bool, String> {
     if scene_path.is_some() {
-        rusty_edit::scenes::refuse_several_for_bake(scene, "Reflection.Bake")?;
+        rusty_edit::scenes::refuse_several_loaded(scene, "Reflection.Bake")?;
     }
     if scene.reflection_probes.is_empty() {
         return match scene_path {
