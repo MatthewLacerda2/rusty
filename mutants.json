@@ -1,13 +1,6 @@
 {
  "running": [
   {
-   "commit": "fe12139be03b852a870cea710f5908e8f318163d",
-   "pr": 2679,
-   "request": "pr2679-c4564b",
-   "scope": "diff",
-   "since": 1795897498.5214877
-  },
-  {
    "commit": "359b9681a0f56c89e4821e26000dc349e5c08244",
    "pr": 2677,
    "request": "pr2677-857050",
