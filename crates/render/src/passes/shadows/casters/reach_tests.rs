@@ -73,7 +73,7 @@ fn a_volume_through_the_index_keeps_what_testing_every_caster_keeps() {
         for view_proj in views {
             let volume = LightVolume::open(view_proj);
             let (mut all, mut some) = (ShadowCulls::default(), ShadowCulls::default());
-            let every = cull(&candidates, volume, &pvs, &mut all);
+            let every = cull(&candidates, volume.clone(), &pvs, &mut all);
             let picked = reach.of(view_proj);
             let through = cull(
                 picked.into_iter().flat_map(|r| &candidates[r]),

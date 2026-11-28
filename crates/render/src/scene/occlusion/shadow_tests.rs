@@ -12,10 +12,10 @@ fn a_lights_row_is_its_cell_and_follows_it_from_room_to_room() {
     let near = nearest(&scene, "Prop0", Vec3::new(2.0, 0.5, 3.5));
     let far = nearest(&scene, "Prop0", Vec3::new(12.0, 0.5, 3.5));
     let first = pvs.shadow_row(ROOM_1).expect("in a cell, the bake usable");
-    assert!(!pvs.hides(first, near), "its own room's prop is seen");
-    assert!(pvs.hides(first, far), "the next room's is behind the wall");
+    assert!(!pvs.hides(&first, near), "its own room's prop is seen");
+    assert!(pvs.hides(&first, far), "the next room's is behind the wall");
     let second = pvs.shadow_row(ROOM_2).expect("in a cell");
-    assert!(pvs.hides(second, near) && !pvs.hides(second, far));
+    assert!(pvs.hides(&second, near) && !pvs.hides(&second, far));
     assert_eq!(pvs.row(ROOM_1, u32::MAX), Some(first));
     assert_eq!(
         pvs.shadow_row(Vec3::splat(500.0)),

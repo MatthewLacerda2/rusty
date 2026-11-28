@@ -62,7 +62,8 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   that material (`RenderScene::by_material`). A record never reads the entity: a
   per-object input is a `Variant`, the object record, or the instance.
 - **Occlusion culling reads the scene's baked PVS** (`scene/occlusion/`):
-  bound per scene and re-checked against a baked object's fingerprint only after
+  one per loaded scene (`Scene::pvs_sets`), each hiding only that scene's
+  members, and re-checked against a baked object's fingerprint only after
   that static object changed (a whole bind when the PVS, the objects or the
   `LODGroup`s' renderers changed); it may keep what is hidden, and culls what a
   camera sees only through a gap the bake's sampled points miss (about a metre,

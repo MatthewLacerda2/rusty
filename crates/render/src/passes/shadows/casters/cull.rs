@@ -39,10 +39,10 @@ pub(crate) struct ShadowCulls {
     pub gather_us: u64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(in crate::passes::shadows) struct LightVolume {
     pub view_proj: Mat4,
-    pub row: Option<u32>,
+    pub row: Option<crate::scene::Rows>,
 }
 
 impl LightVolume {
@@ -81,7 +81,8 @@ pub(super) fn cull<'a>(
             .is_none_or(|(lo, hi)| frustum.intersects_aabb(lo, hi));
         let drawn = inside && !c.small;
         if first_run {
-            hidden = drawn && !c.two_sided && volume.row.is_some_and(|r| pvs.hides(r, c.id));
+            let behind = volume.row.as_ref().is_some_and(|r| pvs.hides(r, c.id));
+            hidden = drawn && !c.two_sided && behind;
             culls.tested += 1;
             culls.frustum += u32::from(!inside);
             culls.size += u32::from(inside && c.small);

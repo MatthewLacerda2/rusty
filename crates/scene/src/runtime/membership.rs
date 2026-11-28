@@ -27,7 +27,7 @@ pub(super) struct Loaded {
     pub(super) handle: u32,
     path: Option<String>,
     settings: Option<SceneSettings>,
-    pub(super) parked: Option<super::probe_sets::SceneProbes>,
+    pub(super) parked: Option<super::probe_sets::SceneBakes>,
 }
 
 /// Empty: the World's one scene. Otherwise in load order, the `"Single"` one first.

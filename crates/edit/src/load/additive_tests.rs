@@ -112,3 +112,32 @@ fn its_bakes_are_named_and_a_layer_mismatch_is_reported() {
         "the World's stay"
     );
 }
+
+#[test]
+fn its_pvs_joins_its_scene_with_its_ids_moved() {
+    use rusty_scene::lighting::occlusion::OcclusionData;
+    use rusty_scene::lighting::occlusion::{encode, occlusion_path, BakedObject, Grid};
+    let dir = rusty_test_support::temp::dir().join("rusty_2505_additive_pvs");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("piece.scene").to_string_lossy().into_owned();
+    let grid = Grid::over(glam::Vec3::ZERO, glam::Vec3::ONE).unwrap();
+    let door = BakedObject {
+        entity: 1,
+        fingerprint: 7,
+        occluder: true,
+    };
+    let cells = vec![0; grid.cell_count()];
+    let pvs = OcclusionData::new(grid, vec![door], vec![u64::MAX], cells).unwrap();
+    std::fs::write(occlusion_path(&path), encode(&pvs)).unwrap();
+    let mut scene = running();
+    let prepared = PreparedScene::from_data(to_scene_data(&piece()), &path);
+    let joined = join_prepared(&mut scene, prepared);
+    let door = scene.find_entity_by_name("Door").unwrap();
+    let held = joined.probes.pvs.as_deref().expect("applied, not skipped");
+    assert_eq!(held.objects[0].entity, door, "renumbered with its entity");
+    assert!(joined.skipped.is_empty(), "{:?}", joined.skipped);
+    assert!(
+        scene.occlusion.is_none(),
+        "the World's own PVS is untouched"
+    );
+}
