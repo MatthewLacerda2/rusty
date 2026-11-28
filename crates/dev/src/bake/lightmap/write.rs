@@ -42,6 +42,20 @@ pub(super) fn write_scene(
     scene_path: &str,
     encoded: &EncodedPages,
 ) -> Result<LightmapSet, String> {
+    let set = write_pages(scene, scene_path, encoded)?;
+    clear_old(scene_path, &set);
+    Ok(set)
+}
+
+pub(super) fn clear_old(scene_path: &str, set: &LightmapSet) {
+    warn_unremoved(clear_pages(&lightmap_dir(scene_path), FINAL, &stems(set)));
+}
+
+pub(super) fn write_pages(
+    scene: &Scene,
+    scene_path: &str,
+    encoded: &EncodedPages,
+) -> Result<LightmapSet, String> {
     let dir = lightmap_dir(scene_path);
     if encoded.maps == 0 {
         // No map, but the probes still mask by these channels and hold the Baked lights'
@@ -51,7 +65,6 @@ pub(super) fn write_scene(
         set.fell_back = encoded.shadowmask.fell_back.clone();
         set.record_taken(&encoded.lights);
         warn_fell_back(&set);
-        warn_unremoved(clear_pages(&dir, FINAL, &BTreeSet::new()));
         return Ok(set);
     }
     let size = encoded.page_size;
@@ -88,8 +101,6 @@ pub(super) fn write_scene(
             .map(|b| format!("; process peak {}", crate::bake::progress::format::gb(b)))
             .unwrap_or_default()
     );
-    let keep = stems(&set);
-    warn_unremoved(clear_pages(&dir, FINAL, &keep));
     Ok(set)
 }
 
@@ -204,7 +215,7 @@ pub(super) fn clear_pages(dir: &Path, prefix: &str, keep: &BTreeSet<String>) -> 
             .is_some_and(|s| keep.contains(&*s.to_string_lossy()));
         if name.starts_with(&format!("{prefix}_")) && page && !kept {
             std::fs::remove_file(&path).map_err(|e| format!("remove {name}: {e}"))?;
-            // Noted like a write, so the renderer drops the arrays holding it.
+            // So the renderer drops the arrays holding it.
             rusty_core::fs::written::note_written(&path.to_string_lossy());
         }
     }

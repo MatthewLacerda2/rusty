@@ -461,21 +461,25 @@ started empty with `Scene.New(path)`.
   into that scene, as above.
 - **Settings and bakes.** Each file keeps its own settings (the active scene's are
   the World's while it is active), and its own light and reflection probes, which it
-  saves whichever scene is active. The layers, collision matrix, lightmaps, occlusion,
-  navmesh and probe SH files are the first scene's, which a save writes beside it; an
-  additive scene's own are written back as it read them, and its bake files on disk
-  are left as they are. Every verb that writes bake files beside the active scene is
-  refused while several scenes are loaded, naming the others: Generate Lighting
+  saves whichever scene is active, and its own lightmaps (its pages and entries, as it
+  loaded or last baked them). The layers, collision matrix, occlusion, navmesh and probe
+  SH files are the first scene's, which a save writes beside it; an additive scene's
+  own are written back as it read them, and its bake files on disk are left as they
+  are. `Lighting.BakeLightmaps()` bakes the loaded scenes together and writes each
+  one's pages and file entries ([`Lighting`](Lighting.md#lightmaps-per-loaded-scene)).
+  Every other verb that writes bake files beside the active scene is refused while
+  several scenes are loaded, naming the others: Generate Lighting
   (`Lighting.Generate()`, `GenerateAsync()`, the button), Bake Occlusion,
-  `Lighting.Bake()`, `Lighting.BakeLightmaps()`, `Reflection.Bake()` and, in edit mode,
-  `Navigation.Bake()`; a bake still writes one file's lighting from the whole World.
+  `Lighting.Bake()`, `Reflection.Bake()` and, in edit mode, `Navigation.Bake()`; a bake
+  still writes one file's lighting from the whole World.
   `Probe.Bake()` writes no file beside the scene (its probes are the active scene's own,
   saved with it) and is not refused. Unload the others, or bake each scene alone with
   `Lighting.GenerateScenes`. With one scene left after an unload, the first scene bakes
   as it would alone: its lightmap entries and occlusion rows are written under its
   file's ids, as a save writes them, an entity made after the join included. A scene
   that joined additively, left alone, still bakes its navmesh (`Navigation.Bake()`) and
-  reflection cubemaps (`Reflection.Bake()`), whose files name no entity; its other bakes
+  reflection cubemaps (`Reflection.Bake()`), whose files name no entity, and its
+  lightmaps in edit mode (`Lighting.BakeLightmaps()`, as above); its other bakes
   are refused until it is opened alone (`Scene.Load(path)`), as its entities hold other
   ids than its file's, and one never saved is told to save first.
 - **An edit-mode unload drops what was never saved**: a library entry made since the

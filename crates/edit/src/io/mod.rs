@@ -6,6 +6,7 @@ mod load_error;
 mod manifest;
 mod seed;
 
+pub(crate) use lighting_block::rewrite;
 pub use lighting_block::{save_lighting, LightingSave};
 pub use load_error::LoadError;
 pub use manifest::{SeedManifest, SeedOutcome, SEED_MANIFEST_PATH};

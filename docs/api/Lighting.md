@@ -78,7 +78,7 @@ first.
 | `Lighting.GetSettings` *(dev-only)* | `()` | `{ texelsPerUnit, samples, directSamples, bounces, seed, directional, maxLightmapSize, denoiser, backfaceTolerance, samplesPerPass, prioritizeView, diffuseModel, mixedLightingMode, reflectionResolution, reflectionBudgetMB, reflectionMaxProbes }` |
 | `Lighting.SetSettings` *(dev-only)* | `({ texelsPerUnit?, samples?, directSamples?, bounces?, seed?, directional?, maxLightmapSize?, denoiser?, backfaceTolerance?, samplesPerPass?, prioritizeView?, diffuseModel?, mixedLightingMode?, reflectionResolution?, reflectionBudgetMB?, reflectionMaxProbes? })` | — |
 | `Lighting.Bake` *(dev-only)* | `([probeSpacing], [reflectionRegion])` | `true` if at least one GPU bake ran, `false` if both skipped (no adapter); refused with several scenes loaded (*One scene loaded*, below) |
-| `Lighting.BakeLightmaps` *(dev-only)* | `([texelsPerUnit], [samples], [bounces], [seed], [directional])` | number of lightmaps written; refused with several scenes loaded (*One scene loaded*, below) |
+| `Lighting.BakeLightmaps` *(dev-only)* | `([texelsPerUnit], [samples], [bounces], [seed], [directional])` | number of lightmaps written; with several scenes loaded, bakes them together and writes each scene's pages and file in edit mode, refused during Play (*Lightmaps per loaded scene*, below) |
 | `Lighting.ClearLightmaps` *(dev-only)* | `()` | — |
 | `Lighting.GetBakeReport` *(dev-only)* | `(kind)` | the last report the `kind` bake (`"lightmaps"`, `"probes"`, `"reflections"` or `"occlusion"`) wrote beside the open scene, as a table (*Bake reports*, below); `nil` when the scene is unsaved or that bake never wrote one; an unknown kind errors |
 
@@ -214,9 +214,10 @@ first.
   Saving this one elsewhere drops it the same way; opening another scene drops it with
   nothing applied to the new one.
 - **One scene loaded:** Generate Lighting (`Generate()`, `GenerateAsync()`, the
-  button), Bake Occlusion, `Lighting.Bake()`, `Lighting.BakeLightmaps()`,
-  `Reflection.Bake()` and `Navigation.Bake()` are refused while several scenes are
-  loaded, with an error naming the others, until a bake is split by scene;
+  button), Bake Occlusion, `Lighting.Bake()`, `Reflection.Bake()` and
+  `Navigation.Bake()` are refused while several scenes are loaded, with an error naming
+  the others, until a bake is split by scene (`Lighting.BakeLightmaps()` is: *Lightmaps
+  per loaded scene*, below);
   `Lighting.GenerateScenes` bakes each one opened alone (*Authoring several scenes* in
   `Scene.md`, which says what one scene left after an unload bakes).
 - **One bake at a time:** `Lighting.Generate()`, `Lighting.BakeOcclusion()`,
@@ -855,14 +856,21 @@ the other scenes' lightmaps draw as they did.
   lightmap until it is rebaked. A scene with no direction pages draws non-directional
   beside a directional one; one with no shadowmask reads its `Mixed` lights unmasked.
 - **A bake gathers every loaded scene and writes per scene**, as Unity bakes the
-  loaded scenes together: `Lighting.BakeLightmaps()`, Generate Lighting and the
-  Inspector's lightmap bake trace every loaded scene's static geometry and lights, so a
-  wall in one scene shadows and bounces onto a floor in the next, and write each scene's
-  pages into that scene's own `<scene>.lightmaps/`
-  folder. Each scene's file keeps only its own pages, entries and channels, its pages
-  counted from 0. Every loaded scene must have a file (errors otherwise). To bake a
-  streamed map piece by piece: load a piece and its neighbours, bake, save the piece,
-  unload, move on. Generate Lighting writes the active scene's file only.
+  loaded scenes together: `Lighting.BakeLightmaps()` traces every loaded scene's static
+  geometry and lights, so a wall in one scene shadows and bounces onto a floor in the
+  next, and writes each scene's pages into that scene's own `<scene>.lightmaps/` folder.
+  Each scene's file keeps only its own pages, entries and channels, its pages counted
+  from 0. Every loaded scene must have a file (errors otherwise). It runs in **edit
+  mode**, where scenes load together (*Authoring several scenes* in `Scene.md`): there
+  the bake also writes each loaded scene's lightmap entries into its file on disk (that
+  field only: other unsaved edits stay unsaved), and a folder's old pages are removed
+  only once its file names the new ones, so no file names a page that is gone; a file
+  that cannot take them (one that cannot be rewritten field by field) keeps its old
+  pages, with a warning to save that scene. To bake a streamed map piece by piece, in
+  edit mode: load a piece and its neighbours, bake, save the piece, unload, move on.
+  **During Play**, a bake with several scenes loaded is refused (nothing can be saved
+  there): bake in edit mode. Generate Lighting, which also bakes probes and occlusion,
+  stays one scene at a time (*One scene loaded*, above).
 - **Shadowmask channels are assigned over every loaded scene's lights** at bake time
   (a directional light first, so it keeps one channel for the whole World). Scenes
   baked apart can give two overlapping `Mixed` lights across their border the same

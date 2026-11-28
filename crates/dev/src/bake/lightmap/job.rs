@@ -43,13 +43,15 @@ pub struct LightmapBakeJob {
 }
 
 impl LightmapBakeJob {
+    /// Bakes every loaded scene, each written beside its own file; Generate Lighting, which
+    /// starts it, refuses several scenes itself, as its probes and occlusion are one scene's.
     pub fn start(
         scene: &mut Scene,
         scene_path: Option<&str>,
         settings: BakeSettings,
         view: Option<BakeView>,
     ) -> Result<Self, String> {
-        rusty_edit::scenes::refuse_several_for_bake(scene, "Generate Lighting")?;
+        rusty_edit::scenes::refuse_several_in_play(scene, "the lightmap bake")?;
         let scene_path = scene_path.ok_or(UNSAVED)?.to_string();
         let targets = Targets::of(scene, &scene_path)?;
         super::spill::sweep(&scene_path);

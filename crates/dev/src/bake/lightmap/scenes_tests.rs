@@ -9,7 +9,7 @@ use rusty_edit::authoring::{default_light, primitive_mesh_component, Primitive};
 use rusty_scene::lighting::MixedLightingMode;
 use rusty_scene::Scene;
 
-fn add(scene: &mut Scene, name: &str, shape: Primitive, at: Vec3, scale: Vec3) -> u32 {
+pub(super) fn add(scene: &mut Scene, name: &str, shape: Primitive, at: Vec3, scale: Vec3) -> u32 {
     let id = scene.add_entity(name.to_string());
     scene.world.set_mesh(id, primitive_mesh_component(shape));
     scene.world.set_static(id, true);
@@ -18,7 +18,7 @@ fn add(scene: &mut Scene, name: &str, shape: Primitive, at: Vec3, scale: Vec3) -
     id
 }
 
-fn lamp(scene: &mut Scene, at: Vec3, mode: LightMode) -> u32 {
+pub(super) fn lamp(scene: &mut Scene, at: Vec3, mode: LightMode) -> u32 {
     let id = scene.add_entity("Lamp".to_string());
     scene.world.transform_mut(id).unwrap().position = at;
     let light = LightComponent {

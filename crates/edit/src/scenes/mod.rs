@@ -8,7 +8,10 @@ mod set;
 mod unload;
 
 pub(crate) use bake::file_lightmaps;
-pub use bake::{refuse_several_for_bake, refuse_several_loaded, save_occlusion};
+pub use bake::{
+    refuse_several_for_bake, refuse_several_in_play, refuse_several_loaded, save_occlusion,
+    save_scene_lightmaps,
+};
 pub use reload::reload_loaded;
 pub use set::{rejoin, reopen_loaded, LoadedSet};
 pub use unload::unload;

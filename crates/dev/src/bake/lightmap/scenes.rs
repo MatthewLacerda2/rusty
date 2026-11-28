@@ -8,8 +8,9 @@ use rusty_scene::lighting::lightmap_set::LightmapSet;
 use rusty_scene::runtime::membership::Member;
 use rusty_scene::Scene;
 
-use super::write::write_scene;
+use super::write::{clear_old, write_pages};
 use super::{encode_pages, EncodedPages};
+use rusty_edit::LightingSave;
 
 pub const UNSAVED_LOADED: &str =
     "save every loaded scene before baking lightmaps: an unsaved one has no folder for its pages";
@@ -63,7 +64,7 @@ impl Targets {
     }
 }
 
-/// Each target's maps encoded, spilled beside its own file; `None` once cancelled.
+/// `None` once cancelled.
 pub fn encode_split(
     maps: Vec<Lightmap>,
     targets: &Targets,
@@ -80,7 +81,7 @@ pub fn encode_split(
     Ok(Some(pages))
 }
 
-/// Writes each scene's pages into its own folder; the World's set joins them.
+/// In edit mode a folder's old pages go only once its file names the new ones.
 pub fn apply_scenes(
     scene: &mut Scene,
     targets: &Targets,
@@ -88,12 +89,37 @@ pub fn apply_scenes(
 ) -> Result<usize, String> {
     let mut parts = Vec::with_capacity(encoded.len());
     for ((handle, path), pages) in targets.scenes.iter().zip(encoded) {
-        parts.push((*handle, write_scene(scene, path, pages)?));
+        parts.push((*handle, write_pages(scene, path, pages)?));
     }
+    let owned: Vec<(u32, String, LightmapSet)> = (targets.scenes.iter().zip(&parts))
+        .map(|((handle, path), (_, set))| (*handle, path.clone(), set.clone()))
+        .collect();
     scene.lightmaps = LightmapSet::joined(parts).into();
+    let files = scene.active_handle().is_some() && !scene.is_playing();
+    for (handle, path, set) in owned {
+        if !files || file_takes(scene, handle, &path) {
+            clear_old(&path, &set);
+        }
+    }
     Ok(encoded.iter().map(|e| e.maps).sum())
 }
 
+fn file_takes(scene: &Scene, handle: u32, path: &str) -> bool {
+    let why = match rusty_edit::scenes::save_scene_lightmaps(scene, handle) {
+        Ok(LightingSave::Written) => return true,
+        Ok(LightingSave::NeedsSceneSave) => "it cannot be rewritten field by field".to_string(),
+        Err(e) => e,
+    };
+    log::warn!(
+        "[LightmapBake] {path}: its lightmaps are not written into the file ({why}), so its old \
+         pages are kept: save the scene to keep the new ones"
+    );
+    false
+}
+
+#[cfg(test)]
+#[path = "scenes_file_tests.rs"]
+mod file_tests;
 #[cfg(test)]
 #[path = "scenes_job_tests.rs"]
 mod job_tests;
