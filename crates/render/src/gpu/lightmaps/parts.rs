@@ -78,32 +78,15 @@ impl Lightmaps {
         let mut arrays: [Option<Rc<LightmapArray>>; 3] = Default::default();
         let mut placed: Vec<[bool; 3]> = vec![[false; 3]; parts.len()];
         for k in 0..3 {
-            let mut at = 0;
-            let slots: Vec<Slot> = parts
-                .iter()
-                .zip(&sources)
-                .map(|(part, kinds)| {
-                    let slot = Slot {
-                        at,
-                        pages: part[0].len() as u32,
-                        source: kinds[k].clone(),
-                    };
-                    at += slot.pages;
-                    slot
-                })
-                .collect();
-            let fill = (KINDS[k] == Kind::Mask).then_some(u8::MAX);
-            match compose(device, writes, &slots, edge, fill) {
-                Ok(Some(Composed {
-                    array,
-                    placed: done,
-                })) => {
-                    arrays[k] = Some(array);
-                    done.iter().enumerate().for_each(|(i, &p)| placed[i][k] = p);
-                }
-                Ok(None) => {}
-                Err(e) => log::warn!("[Lightmap] cannot bind the loaded scenes' pages: {e}"),
-            }
+            let Some(Composed {
+                array,
+                placed: done,
+            }) = compose_kind(device, writes, (parts, &sources), k, edge)
+            else {
+                continue;
+            };
+            arrays[k] = Some(array);
+            done.iter().enumerate().for_each(|(i, &p)| placed[i][k] = p);
         }
         if arrays[0].is_none() {
             arrays = Default::default();
@@ -178,6 +161,34 @@ impl Lightmaps {
         self.held = held;
         self.set_pages(pages);
     }
+}
+
+fn compose_kind(
+    device: &wgpu::Device,
+    writes: Writes,
+    (parts, sources): (&[PartLists<'_>], &[[Option<Source>; 3]]),
+    k: usize,
+    edge: u32,
+) -> Option<Composed> {
+    let mut at = 0;
+    let slots: Vec<Slot> = parts
+        .iter()
+        .zip(sources)
+        .map(|(part, kinds)| {
+            let slot = Slot {
+                at,
+                pages: part[0].len() as u32,
+                source: kinds[k].clone(),
+            };
+            at += slot.pages;
+            slot
+        })
+        .collect();
+    let fill = (KINDS[k] == Kind::Mask).then_some(u8::MAX);
+    compose(device, writes, &slots, edge, fill)
+        .inspect_err(|e| log::warn!("[Lightmap] cannot bind the loaded scenes' pages: {e}"))
+        .ok()
+        .flatten()
 }
 
 #[cfg(test)]
