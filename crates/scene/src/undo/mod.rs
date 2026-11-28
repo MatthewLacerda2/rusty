@@ -163,6 +163,12 @@ impl Scene {
         self.history = UndoStack::default();
     }
 
+    pub(crate) fn clear_undo_keeping_edited(&mut self) {
+        let edited = self.history.edited;
+        self.clear_undo();
+        self.history.edited = edited;
+    }
+
     fn step_back(&mut self, back: bool) -> Option<String> {
         if self.is_playing() {
             return None;

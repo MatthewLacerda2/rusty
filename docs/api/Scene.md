@@ -438,7 +438,8 @@ started empty with `Scene.New(path)`.
 
 - **Each scene saves to its own file.** `Scene.Save()` (and the editor's File ▸ Save)
   writes every loaded scene to the file it came from, each holding only its own
-  entities; `Scene.Save(path)` with a loaded scene's path writes that one, and with
+  entities; `Scene.Save(path)` with a loaded scene's path (however it is spelled: `./`,
+  a symlink) writes that one and returns its loaded path, and with
   any other path saves the active scene there (Save As), which becomes its file. A
   scene with no unsaved edits saves byte-identical to what was read. A file keeps its
   own ids (the join renumbered them in the World), and an entity it never held takes
@@ -459,7 +460,15 @@ started empty with `Scene.New(path)`.
   the World's while it is active). The layers, collision matrix, probes, lightmaps,
   occlusion and navmesh files are the first scene's, which a save writes beside it;
   an additive scene's own are written back as it read them, and its bake files on
-  disk are left as they are.
+  disk are left as they are. Generate Lighting and Bake Occlusion are refused while
+  several scenes are loaded, naming the others: a bake still writes one file's
+  lighting from the whole World. Unload the others, or bake each scene alone with
+  `Lighting.GenerateScenes`.
+- **An edit-mode unload** takes the scene's entities, and the materials and library
+  meshes it brought that no other loaded scene holds and no staying entity uses (a
+  root moved out of it keeps what it wears), so the next `Scene.Save()` writes nothing
+  of it. An edit made before it in the same console line still marks the scene
+  unsaved.
 - **Unsaved edits are per file.** The editor's hierarchy shows one group per loaded
   scene, the active one in bold and an unsaved one marked `*`; a group's right-click
   menu makes it the active scene, saves it, or unloads it. A file changed on disk
@@ -469,7 +478,8 @@ started empty with `Scene.New(path)`.
   `New(path)`, an additive load and an unload are no Undo steps (an edit-mode unload
   clears the history).
 - **Play and Stop:** Play starts with the scenes loaded as they are, and Stop puts the
-  same scenes, active scene and memberships back.
+  same scenes, active scene and memberships back; a scene unloaded during Play comes
+  back saved or unsaved as it was before Play.
 
 ### Prefabs
 

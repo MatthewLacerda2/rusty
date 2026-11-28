@@ -73,12 +73,15 @@ impl Scene {
         !persistent && !self.loaded.scenes.iter().any(|s| s.file.holds(id))
     }
 
+    /// No step brings a scene back; an edit before it is still an edit.
     pub(super) fn unload_now(&mut self, members: &[u32]) {
-        let doomed: BTreeSet<u32> = members
-            .iter()
-            .flat_map(|&id| self.destroy_set(id))
-            .collect();
-        self.despawn_batch(&doomed, crate::Despawn::EditMode);
-        self.clear_undo();
+        self.unrecorded(|scene| {
+            let doomed: BTreeSet<u32> = members
+                .iter()
+                .flat_map(|&id| scene.destroy_set(id))
+                .collect();
+            scene.despawn_batch(&doomed, crate::Despawn::EditMode);
+            scene.clear_undo_keeping_edited();
+        });
     }
 }

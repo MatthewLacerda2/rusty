@@ -18,6 +18,7 @@ pub fn save_lighting(scene: &Scene, path: &str) -> Result<LightingSave, String> 
     if scene.is_playing() {
         return Err(super::LIGHTING_IN_PLAY.to_string());
     }
+    crate::scenes::refuse_several_for_bake(scene, "Generate Lighting")?;
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let mut data = parse_scene_text(&text, path)?;
     if to_value(&data)? != parse(&text)? {

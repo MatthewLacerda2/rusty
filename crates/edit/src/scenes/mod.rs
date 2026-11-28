@@ -2,8 +2,12 @@
 
 mod document;
 mod reload;
+mod set;
+mod unload;
 
 pub use reload::reload_loaded;
+pub use set::{rejoin, reopen_loaded, LoadedSet};
+pub use unload::unload;
 
 use crate::load::additive::{join_prepared, Joined};
 use crate::load::prepare::PreparedScene;
@@ -29,31 +33,36 @@ pub fn load_additive(
     Ok(joined)
 }
 
-/// Every loaded scene read again from its file, the active one kept; `Ok` holds warnings.
-pub fn reopen_loaded(scene: &mut Scene) -> Result<Vec<String>, String> {
-    let active = scene.loaded.active();
-    let files: Vec<(bool, String)> = (scene.loaded.handles().into_iter())
-        .filter_map(|h| Some((h == active, scene.loaded.path_of(h)?.to_string())))
-        .collect();
-    let Some(((_, base), rest)) = files.split_first() else {
-        return Ok(vec![]);
+/// A bake writes the World's lighting to one file.
+pub fn refuse_several_for_bake(scene: &Scene, verb: &str) -> Result<(), String> {
+    let Some(active) = scene.loaded.active_of_several() else {
+        return Ok(());
     };
-    let mut warnings = Vec::new();
-    match crate::io::load_from_file(scene, base) {
-        Ok(()) => {}
-        Err(e) if e.replaced_world() => warnings.push(format!("{base}: {e}")),
-        Err(e) => return Err(format!("reopening {base}: {e}")),
-    }
-    for (_, path) in rest {
-        if let Err(why) = load_additive(scene, Some(base.clone()), path) {
-            warnings.push(format!("{path}: {why}"));
-        }
-    }
-    let active = files.iter().find(|(active, _)| *active);
-    if let Some(handle) = active.and_then(|(_, path)| scene.loaded.handle_of(path)) {
-        scene.set_active_scene(handle);
-    }
-    Ok(warnings)
+    let others: Vec<String> = (scene.loaded.handles().into_iter())
+        .filter(|&h| h != active)
+        .map(|h| {
+            scene
+                .loaded
+                .path_of(h)
+                .unwrap_or("an unsaved scene")
+                .to_string()
+        })
+        .collect();
+    Err(format!(
+        "{verb} with several scenes loaded is not supported yet (also loaded: {others:?}): a \
+         bake over several loaded scenes comes with baking per scene; unload the others, or \
+         bake each with Lighting.GenerateScenes"
+    ))
+}
+
+/// However `path` is spelled (`./`, a symlink); the handle and its loaded spelling.
+pub fn loaded_at(scene: &Scene, path: &str) -> Option<(u32, String)> {
+    let handles = scene.loaded.handles().into_iter();
+    let found = handles.filter_map(|h| Some((h, scene.loaded.path_of(h)?.to_string())));
+    found
+        .clone()
+        .find(|(_, open)| open == path)
+        .or_else(|| found.into_iter().find(|(_, open)| same_file(open, path)))
 }
 
 pub fn same_file(a: &str, b: &str) -> bool {
@@ -133,15 +142,17 @@ fn save_member(scene: &Scene, handle: u32, path: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Save As: the active scene's file becomes `path`.
-pub fn save_as(scene: &mut Scene, path: &str) -> Result<(), String> {
+/// Save As: the active scene's file becomes `path`, unless a loaded one is there. The path
+/// written.
+pub fn save_as(scene: &mut Scene, path: &str) -> Result<String, String> {
     if scene.is_playing() {
         return Err(crate::io::SAVE_IN_PLAY.to_string());
     }
-    let handle = match scene.loaded.handle_of(path) {
-        Some(handle) => handle,
-        None => scene.loaded.active(),
-    };
+    if let Some((handle, open)) = loaded_at(scene, path) {
+        save_one(scene, handle, &open)?;
+        return Ok(open);
+    }
+    let handle = scene.loaded.active();
     let old = scene.loaded.path_of(handle).map(str::to_string);
     save_member(scene, handle, path)?;
     scene.loaded.rename(handle, path);
@@ -150,7 +161,7 @@ pub fn save_as(scene: &mut Scene, path: &str) -> Result<(), String> {
     }
     // After the rename, which drops the old path.
     note_if_clean(scene);
-    Ok(())
+    Ok(path.to_string())
 }
 
 pub(crate) fn member_data(scene: &Scene, path: &str) -> Option<rusty_scene::SceneData> {

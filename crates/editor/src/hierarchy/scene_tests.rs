@@ -89,3 +89,14 @@ fn unloading_the_only_edited_scene_clears_the_unsaved_mark() {
     act(&mut editor, &mut scene, handle, SceneAction::Unload);
     assert!(!editor.is_dirty, "the edit left with its scene");
 }
+
+#[test]
+fn a_play_time_unload_leaves_the_files_and_the_unsaved_mark() {
+    let (mut scene, _, handle) = two_scenes();
+    scene.record_disk_text_also("b.scene", "{}".into());
+    scene.set_playing(true);
+    let mut editor = EditorUi::new(Default::default());
+    act(&mut editor, &mut scene, handle, SceneAction::Unload);
+    assert!(!editor.is_dirty, "Play edits mark nothing");
+    assert_eq!(scene.disk_text_at("b.scene").as_deref(), Some("{}"));
+}

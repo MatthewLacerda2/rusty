@@ -92,19 +92,19 @@ pub(super) fn act(editor: &mut EditorUi, scene: &mut Scene, handle: u32, action:
             let unsaved = path
                 .as_deref()
                 .is_some_and(|p| editor.scene_marks.is_unsaved(p));
-            let Some(now) = crate::report::failed("Unload Scene", scene.unload_scene(handle))
-            else {
+            let unloaded = rusty_edit::scenes::unload(scene, handle);
+            let Some(now) = crate::report::failed("Unload Scene", unloaded) else {
                 return;
             };
-            if let Some(path) = &path {
-                scene.forget_disk_text_at(path);
-                if unsaved {
+            editor.set_current_scene_path(now);
+            // Play's unload leaves the files and the mark: Stop brings the scene back.
+            if !scene.is_playing() {
+                if let Some(path) = path.filter(|_| unsaved) {
                     log::warn!("[Editor] {path} was unloaded with unsaved edits; they are gone");
                 }
+                // Its edits left with it: the mark is the remaining files'.
+                editor.is_dirty = rusty_edit::scenes::any_unsaved(scene);
             }
-            editor.set_current_scene_path(now);
-            // Its edits left with it: the mark is the remaining files'.
-            editor.is_dirty = rusty_edit::scenes::any_unsaved(scene);
             editor.selected_entity_id = editor
                 .selected_entity_id
                 .filter(|&id| scene.world.contains(id));

@@ -213,6 +213,10 @@ first.
   fails for another reason (a cubemap that cannot be written) marks it unsaved too.
   Saving this one elsewhere drops it the same way; opening another scene drops it with
   nothing applied to the new one.
+- **One scene loaded:** Generate Lighting (`Generate()`, `GenerateAsync()`, the
+  button) and Bake Occlusion are refused while several scenes are loaded, with an error
+  naming the others, until a bake is split by scene; `Lighting.GenerateScenes` bakes
+  each one opened alone (*Authoring several scenes* in `Scene.md`).
 - **One bake at a time:** `Lighting.Generate()`, `Lighting.BakeOcclusion()`,
   `Lighting.Bake()`, `Lighting.BakeLightmaps()`, `Probe.Bake()` and
   `Reflection.Bake()` error while the editor's Generate Lighting, Bake Occlusion or
@@ -240,8 +244,9 @@ unfinished scene after a crash, an out-of-memory kill or a reboot. It is not Uni
   above). Each scene is read from its file beside the open one, so the caller's World,
   and a script running in it, are never replaced; the open scene is read again from its
   file at the end when the queue baked it. With several scenes loaded, `GenerateScenes`
-  reads all of them again, in load order, the active one kept, when it baked any of them;
-  the editor's queue (`GenerateScenesAsync`) opens the active one alone again.
+  reads all of them again, in load order, the active one kept, when it baked any of them,
+  and so does the editor's queue (`GenerateScenesAsync`) at its end, as Unity keeps the
+  scene setup.
 - **Refused** during Play (asked for included), while a bake or a queue runs, and when
   the open scene (with several loaded, any of them) has unsaved changes: save it first.
 - **A failure goes on to the next scene.** A scene whose bake errors is `failed`, with

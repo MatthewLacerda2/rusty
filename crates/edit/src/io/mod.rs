@@ -24,11 +24,9 @@ pub fn save_to_file(scene: &Scene, path: &str) -> Result<(), String> {
         return Err(SAVE_IN_PLAY.to_string());
     }
     if scene.loaded.active_of_several().is_some() {
-        let handle = scene
-            .loaded
-            .handle_of(path)
-            .ok_or_else(|| not_loaded(scene, path))?;
-        return crate::scenes::save_one(scene, handle, path);
+        let (handle, open) =
+            crate::scenes::loaded_at(scene, path).ok_or_else(|| not_loaded(scene, path))?;
+        return crate::scenes::save_one(scene, handle, &open);
     }
     let json = scene_json(scene)?;
     // lint: allow(asset-write) a scene, prefab or lighting document, read whole on load

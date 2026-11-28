@@ -62,14 +62,10 @@ pub fn register(
     )
 }
 
-/// The active path after it; an edit-mode unload also forgets the file's text.
+/// The active path after it (`rusty_edit::scenes::unload`).
 fn unload(scene: &mut Scene, handle: u32, path: &str) -> mlua::Result<Option<String>> {
-    let unloaded = scene.unload_scene(handle);
-    let now = unloaded.map_err(|why| runtime(format!("Scene.Unload: '{path}': {why}")))?;
-    if scene.loaded.handle_of(path).is_none() {
-        scene.forget_disk_text_at(path);
-    }
-    Ok(now)
+    let unloaded = rusty_edit::scenes::unload(scene, handle);
+    unloaded.map_err(|why| runtime(format!("Scene.Unload: '{path}': {why}")))
 }
 
 /// Before any additive load the one scene has no handle: it is loaded, and the last one.
@@ -79,7 +75,7 @@ fn loaded_handle(
     path: &str,
     active: &Option<String>,
 ) -> mlua::Result<u32> {
-    let found = scene.loaded.handle_of(path);
+    let found = rusty_edit::scenes::loaded_at(scene, path).map(|(h, _)| h);
     found.ok_or_else(|| {
         let loaded = scene.loaded.paths(active.as_deref());
         let loaded: Vec<String> = loaded.into_iter().flatten().collect();

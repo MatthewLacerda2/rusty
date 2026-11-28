@@ -43,7 +43,8 @@ pub fn register(
             let id = id.live("Scene", "MoveTo")?;
             let scene = scene.get(lua)?;
             let mut scene = scene.borrow_mut();
-            let handle = scene.loaded.handle_of(&path).ok_or_else(|| {
+            let found = rusty_edit::scenes::loaded_at(&scene, &path).map(|(h, _)| h);
+            let handle = found.ok_or_else(|| {
                 let loaded: Vec<String> = scene.loaded.paths(None).into_iter().flatten().collect();
                 runtime(format!(
                     "Scene.MoveTo: '{path}' is not a loaded scene (loaded: {loaded:?}); with one \
@@ -76,12 +77,12 @@ fn save(
         }
         (Some(path), true) => {
             let mut scene = scene.borrow_mut();
-            let renames_active = scene.loaded.handle_of(&path).is_none();
-            rusty_edit::scenes::save_as(&mut scene, &path)?;
+            let renames_active = rusty_edit::scenes::loaded_at(&scene, &path).is_none();
+            let written = rusty_edit::scenes::save_as(&mut scene, &path)?;
             if renames_active {
-                *active.borrow_mut() = Some(path.clone());
+                *active.borrow_mut() = Some(written.clone());
             }
-            Ok(path)
+            Ok(written)
         }
     }
 }
