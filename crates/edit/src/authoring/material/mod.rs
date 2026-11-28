@@ -31,6 +31,7 @@ pub use field::{
     SurfaceValue,
 };
 pub use graphs::{engine_graphs, listed_graphs, project_graphs, read_graph};
+pub(crate) use library::entity_users;
 pub use library::{
     delete_asset, describe, describe_all, drop_unused, entity_keys, restore_asset, users,
     DeletedMaterial, MaterialUser,

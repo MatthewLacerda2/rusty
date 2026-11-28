@@ -48,10 +48,14 @@ pub fn sidecar_path(scene_path: &str) -> PathBuf {
 }
 
 pub fn extract_lighting(scene: &Scene) -> LightingData {
-    let probes = scene.probes.probes();
+    extract_lighting_of(&scene.probes)
+}
+
+fn extract_lighting_of(set: &crate::lighting::probe::ProbeVolume) -> LightingData {
+    let probes = set.probes();
     let masked = probes.iter().any(|p| p.occlusion != glam::Vec4::ONE);
     LightingData {
-        probes: Some(ProbeKey::of(scene)),
+        probes: Some(ProbeKey::of_set(set)),
         probe_sh: probes.iter().map(|p| p.sh).collect(),
         probe_occlusion: match masked {
             true => probes.iter().map(|p| p.occlusion.to_array()).collect(),
@@ -85,16 +89,24 @@ pub fn save_lighting_sidecar(scene: &Scene, scene_path: &str) -> Result<(), Stri
 }
 
 pub fn save_sh_sidecar(scene: &Scene, scene_path: &str) -> Result<(), String> {
+    save_sh_sidecar_of(&scene.probes, scene_path)
+}
+
+/// One loaded scene's own set (`Scene::probes_of`).
+pub fn save_sh_sidecar_of(
+    set: &crate::lighting::probe::ProbeVolume,
+    scene_path: &str,
+) -> Result<(), String> {
     let path = sidecar_path(scene_path);
-    let has_baked = (scene.probes.probes().iter())
-        .any(|p| p.sh != Sh9::zero() || p.occlusion != glam::Vec4::ONE);
+    let has_baked =
+        (set.probes().iter()).any(|p| p.sh != Sh9::zero() || p.occlusion != glam::Vec4::ONE);
     if !has_baked {
         if path.exists() {
             std::fs::remove_file(&path).map_err(|e| format!("Failed to remove sidecar: {}", e))?;
         }
         return Ok(());
     }
-    let json = serde_json::to_string_pretty(&extract_lighting(scene))
+    let json = serde_json::to_string_pretty(&extract_lighting_of(set))
         .map_err(|e| format!("Failed to serialize lighting sidecar: {}", e))?;
     // lint: allow(asset-write) the SH sidecar is half of the scene document, read whole on load
     rusty_core::fs::write_atomic(&path, json.as_bytes())

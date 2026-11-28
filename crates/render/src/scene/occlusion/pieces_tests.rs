@@ -31,7 +31,13 @@ fn join(world: &mut Scene, piece: &Scene, offset: Vec3, path: &str) -> u32 {
     }
     world.world.bump_next_id(moves.next_id());
     let settings = world.settings();
-    world.join_loaded(Some("a.scene".into()), path.into(), settings, &roots)
+    world.join_loaded(
+        Some("a.scene".into()),
+        path.into(),
+        settings,
+        &roots,
+        <_>::default(),
+    )
 }
 
 /// Piece A (the World's, baked) and piece B at `offset`, baked while active, A active again.

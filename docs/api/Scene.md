@@ -27,11 +27,12 @@ it behaves identically to the editor and uses the same default values.
 | `Scene.GetChildren` | `(id)` | array of child ids, in hierarchy order (empty for a `nil` id) |
 | `Scene.FindChild` | `(id, path)` | the descendant at name path `path` (`"Viewport/Content"`), or `nil` (also for a `nil` id) |
 | `Scene.GetScript` | `(id, name)` | the entity's live script instance named `name`, or `nil` (also for a `nil` id) — see below |
-| `Scene.Save` | `([path])` | the written path |
-| `Scene.New` | `()` | `nil` — the editor's File ▸ New: the World becomes an empty scene (no entities, default ambient, sky and layers) with no current scene file, so `GetActivePath()` reads `nil` and a bare `Save()` errors until `Save(path)` names one. An unsaved scene is discarded without asking, as `Load` discards it; an open editor drops its entity selection and its unsaved mark. Edit mode only: errors during Play |
-| `Scene.Load` | `(path, [mode])` | `nil`, or in edit mode a warning string when the scene loaded but its lighting sidecar did not (errors, naming `path`, if there is no file there). `mode` is Unity's `LoadSceneMode`, `"Single"` (the default) or `"Additive"`, any case — see *Additive scenes*; `"Additive"` errors outside play |
+| `Scene.Save` | `([path])` | the written path — with several scenes loaded, a bare `Save()` writes each to its own file and returns the active one's path; see *Authoring several scenes* |
+| `Scene.New` | `([path])` | `nil` — with a `path`, Unity's `NewScene` in `Additive` mode: an empty scene at `path` joins the loaded ones (edit mode only; errors when a file is already there or `path` is loaded); see *Authoring several scenes*. With none, the editor's File ▸ New: the World becomes an empty scene (no entities, default ambient, sky and layers) with no current scene file, so `GetActivePath()` reads `nil` and a bare `Save()` errors until `Save(path)` names one. An unsaved scene is discarded without asking, as `Load` discards it; an open editor drops its entity selection and its unsaved mark. Edit mode only: errors during Play |
+| `Scene.Load` | `(path, [mode])` | `nil`, or in edit mode a warning string when the scene loaded but its lighting sidecar did not (errors, naming `path`, if there is no file there). `mode` is Unity's `LoadSceneMode`, `"Single"` (the default) or `"Additive"`, any case — see *Additive scenes*; in edit mode an `"Additive"` load joins at once, outside Undo, errors when `path` is already loaded (the first scene's included), and returns a warning string when the scene's layers differ or it carries bakes it does not apply |
 | `Scene.LoadAsync` | `(path, [mode])` | Unity's `LoadSceneAsync`: an operation id (an integer) for the load, prepared in the background and swapped in on a later tick — see *Loading scenes*. In edit mode the scene loads at once, as `Load`, and the operation is already done (errors, naming `path`, if there is no file there). `mode` as `Load`'s |
-| `Scene.Unload` | `(path)` | — Unity's `UnloadSceneAsync`: the loaded scene at `path` (the `"Single"` one or an additive one) leaves the loaded set at once and its entities are destroyed at the tick's tail (errors when `path` is not loaded, and for the last loaded scene) — see *Additive scenes* |
+| `Scene.Unload` | `(path)` | — Unity's `UnloadSceneAsync`: the loaded scene at `path` (the `"Single"` one or an additive one) leaves the loaded set at once and its entities are destroyed at the tick's tail (errors when `path` is not loaded, and for the last loaded scene); in edit mode they are removed at once, outside Undo — see *Additive scenes* |
+| `Scene.MoveTo` | `(id, path)` | — Unity's `SceneManager.MoveGameObjectToScene`: the root `id` and its children join the loaded scene at `path` (errors for a child, a dead id, or a `path` not loaded); no Undo step |
 | `Scene.SetActiveScene` | `(path)` | — Unity's `SetActiveScene`: the loaded scene at `path` becomes the active one, whose settings the World takes and which run-time spawns join (errors when `path` is not loaded) |
 | `Scene.GetLoaded` | `()` | array of the loaded scenes' paths, in load order (the `"Single"` one first; `""` for a scene with no file) |
 | `Scene.Of` | `(id)` | the path of the scene the entity belongs to, Unity's `gameObject.scene`: its root's scene, or `"DontDestroyOnLoad"` under a `DontDestroyOnLoad` root (`nil` for a missing or `nil` id, and for a scene with no file) |
@@ -376,7 +377,8 @@ namespaces hand out ids, not objects, so Unity's `AsyncOperation` is polled thro
 `LoadSceneMode.Additive`: the scene at `path` joins the World beside the scenes
 already loaded, which keep running untouched. A persistent scene holding the player
 and the HUD beside a level, or a level made of pieces that come and go, is built
-this way. Additive loads work during play only; the editor opens one scene.
+this way. In edit mode an additive load joins at once, and each scene is saved back
+to its own file: *Authoring several scenes*, below.
 
 - **One World, several memberships.** Every entity belongs to one loaded scene,
   `Scene.Of(id)`: a child to its root's scene (a root parented under another
@@ -385,7 +387,8 @@ this way. Additive loads work during play only; the editor opens one scene.
   was in), a root spawned at run time to the scene
   that was active when it was spawned, and a `DontDestroyOnLoad` root and its
   children to `"DontDestroyOnLoad"`. `Scene.GetLoaded()` lists the loaded paths in
-  load order. The same file may be loaded twice; a path then names the first copy.
+  load order. During play the same file may be loaded twice; a path then names the
+  first copy. In edit mode a file is loaded once.
 - **Fresh ids.** The incoming entities are renumbered past every id the World has
   handed out, in the file's order, so an additive load never moves an entity
   already loaded and its ids depend only on what was loaded before it, in request
@@ -428,8 +431,77 @@ this way. Additive loads work during play only; the editor opens one scene.
 - **Editor Play:** Stop puts back the one scene Play began in, whatever was loaded,
   unloaded or made active meanwhile.
 - **Errors:** `Unload` and `SetActiveScene` with a path that is not loaded error,
-  naming the path and the loaded ones; so does `Load(path, "Additive")` in edit mode, and an unknown
-  mode.
+  naming the path and the loaded ones; so does an unknown mode.
+
+#### Authoring several scenes
+
+Unity's multi-scene editing: an agent builds a streamed map as pieces, each its own
+scene file, loaded side by side in edit mode with `Scene.Load(path, "Additive")` or
+started empty with `Scene.New(path)`.
+
+- **Each scene saves to its own file.** `Scene.Save()` (and the editor's File ▸ Save)
+  writes every loaded scene to the file it came from, each holding only its own
+  entities; `Scene.Save(path)` with a loaded scene's path (however it is spelled: `./`,
+  a symlink) writes that one and returns its loaded path, and with
+  any other path saves the active scene there (Save As), which becomes its file. A
+  scene with no unsaved edits saves byte-identical to what was read. A file keeps its
+  own ids (the join renumbered them in the World), and an entity it never held takes
+  one past the file's own `next_entity_id`. Materials and library meshes go back
+  under the file's own names (an additive load may have renamed one `"Name (1)"`),
+  and an entity moved in brings what it uses, renamed `"Name (1)"` if its name is
+  taken there. A material or mesh no loaded scene held before goes to the file of the
+  scene whose entities use it, and one nothing uses to the active scene's file; once
+  saved, it is that file's.
+- **No reference crosses scenes in a saved file.** A reference from an entity to one
+  of another scene (a joint's connected body, a LOD renderer, a sub-emitter) is not
+  written, and the console warns naming both entities and the other scene. In edit
+  mode `Scene.SetParent` refuses a parent in another loaded scene; `Scene.MoveTo` the
+  root there first. An entity no loaded file holds yet (one created since its scene
+  was loaded or last saved: a prefab stamped, a rebuilt bone) is no move: it joins its
+  parent's scene, as Unity's `Instantiate(original, parent)` does. During play a root parented under another scene's entity moves
+  into that scene, as above.
+- **Settings and bakes.** Each file keeps its own settings (the active scene's are
+  the World's while it is active), and its own light and reflection probes, which it
+  saves whichever scene is active. The layers, collision matrix, lightmaps, occlusion,
+  navmesh and probe SH files are the first scene's, which a save writes beside it; an
+  additive scene's own are written back as it read them, and its bake files on disk
+  are left as they are. Every verb that writes bake files beside the active scene is
+  refused while several scenes are loaded, naming the others: Generate Lighting
+  (`Lighting.Generate()`, `GenerateAsync()`, the button), Bake Occlusion,
+  `Lighting.Bake()`, `Lighting.BakeLightmaps()`, `Reflection.Bake()` and, in edit mode,
+  `Navigation.Bake()`; a bake still writes one file's lighting from the whole World.
+  `Probe.Bake()` writes no file beside the scene (its probes are the active scene's own,
+  saved with it) and is not refused. Unload the others, or bake each scene alone with
+  `Lighting.GenerateScenes`. With one scene left after an unload, the first scene bakes
+  as it would alone: its lightmap entries and occlusion rows are written under its
+  file's ids, as a save writes them, an entity made after the join included. A scene
+  that joined additively, left alone, still bakes its navmesh (`Navigation.Bake()`) and
+  reflection cubemaps (`Reflection.Bake()`), whose files name no entity; its other bakes
+  are refused until it is opened alone (`Scene.Load(path)`), as its entities hold other
+  ids than its file's, and one never saved is told to save first.
+- **An edit-mode unload drops what was never saved**: a library entry made since the
+  load and used by nobody once the scene leaves (the active scene's unused materials
+  included) goes with it, and the console warns, naming each one.
+- **While a bake runs** (the editor's Generate Lighting, Bake Occlusion or bake
+  queue), an additive load and `Scene.New(path)` are refused: the bake writes the
+  loaded scenes' files, and the queue reopens the set it found.
+- **An edit-mode unload** takes the scene's entities, and the materials and library
+  meshes it brought that no other loaded scene holds and no staying entity uses (a
+  root moved out of it keeps what it wears), so the next `Scene.Save()` writes nothing
+  of it, a material it made since the join and never saved included. It is no Undo
+  step: an Undo after it brings back none of its settings. An edit made before it in
+  the same console line still marks the scene unsaved.
+- **Unsaved edits are per file.** The editor's hierarchy shows one group per loaded
+  scene, the active one in bold and an unsaved one marked `*`; a group's right-click
+  menu makes it the active scene, saves it, or unloads it. A file changed on disk
+  reloads that scene alone (several changed at once each reload): the others keep
+  their unsaved edits. One Undo history covers them all; undoing a deleted root puts
+  it back in the scene it was in, while `MoveTo`,
+  `New(path)`, an additive load and an unload are no Undo steps (an edit-mode unload
+  clears the history).
+- **Play and Stop:** Play starts with the scenes loaded as they are, and Stop puts the
+  same scenes, active scene and memberships back; a scene unloaded during Play comes
+  back saved or unsaved as it was before Play.
 
 ### Prefabs
 

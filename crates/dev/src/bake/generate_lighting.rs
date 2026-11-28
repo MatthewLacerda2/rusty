@@ -9,6 +9,7 @@ use crate::bake::occlusion::{
 };
 use crate::bake::progress::{BakeLog, Step};
 use crate::bake::steps::LightingBake;
+use rusty_edit::scenes::refuse_several_for_bake;
 use rusty_edit::{save_lighting, LightingSave, LIGHTING_IN_PLAY};
 use rusty_lighting::occlusion::OcclusionBakeReport;
 use rusty_navigation::NavigationGraph;
@@ -57,6 +58,7 @@ pub fn generate_lighting(
 ) -> Result<GenerateReport, String> {
     refuse_in_play(scene)?;
     refuse_while_baking(scene)?;
+    refuse_several_for_bake(scene, "Generate Lighting")?;
     let path = scene_path.ok_or(UNSAVED)?;
     let settings = scene.lighting_settings.lightmaps;
     log.plan(&Step::GENERATE);
@@ -158,6 +160,7 @@ pub fn bake_occlusion_only(
 ) -> Result<OcclusionOnlyReport, String> {
     refuse_in_play(scene)?;
     refuse_while_baking(scene)?;
+    refuse_several_for_bake(scene, "Bake Occlusion")?;
     let path = scene_path.ok_or(UNSAVED_OCCLUSION)?;
     log.plan(&[Step::Occlusion]);
     let baked = bake_occlusion_logged(scene, reach(scene, nav), log)?;
@@ -190,6 +193,7 @@ pub fn apply_occlusion(
     mut baked: BakedOcclusion,
 ) -> Result<OcclusionOnlyReport, String> {
     refuse_in_play(scene)?;
+    refuse_several_for_bake(scene, "Bake Occlusion")?;
     let report = OcclusionOnlyReport {
         occlusion: baked.report,
         ms: baked.ms,
@@ -198,8 +202,7 @@ pub fn apply_occlusion(
     let standable = baked.standable.take();
     baked.put_on(scene);
     let saving = std::time::Instant::now();
-    rusty_scene::lighting::occlusion::save_sidecar(scene, path)
-        .inspect_err(|_| scene.mark_unsaved())?;
+    rusty_edit::scenes::save_occlusion(scene, path).inspect_err(|_| scene.mark_unsaved())?;
     let saved = Some(saving.elapsed());
     let measured = (
         &report.occlusion,
@@ -230,6 +233,9 @@ fn refuse_in_play(scene: &Scene) -> Result<(), String> {
 #[cfg(test)]
 #[path = "generate_kept_tests.rs"]
 mod kept_tests;
+#[cfg(test)]
+#[path = "one_left_tests.rs"]
+mod one_left_tests;
 #[cfg(test)]
 #[path = "pvs_only_tests.rs"]
 mod pvs_only_tests;
