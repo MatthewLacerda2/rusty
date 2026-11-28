@@ -46,6 +46,7 @@ impl Renderer {
         made.deep_normal = tex.deep_normal;
         made.normal_variance = tex.normal_variance.map(|t| shift(t, by));
         made.mips = tex.mips.map(|m| m.dropping(by));
+        made.content = std::rc::Rc::clone(&tex.content);
         made
     }
 }

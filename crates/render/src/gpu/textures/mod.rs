@@ -38,6 +38,8 @@ pub struct GpuTexture {
     pub deep_normal: bool,
     /// Set when the texture may stream: which of its levels are resident.
     pub mips: Option<streaming::Mips>,
+    /// New per upload, kept by a streamed re-make: what its texels are.
+    pub content: std::rc::Rc<()>,
 }
 
 impl Renderer {
@@ -124,6 +126,7 @@ impl Renderer {
             normal_variance: None,
             deep_normal: false,
             mips: None,
+            content: std::rc::Rc::new(()),
         }
     }
 }

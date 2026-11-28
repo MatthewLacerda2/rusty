@@ -102,7 +102,7 @@ impl Renderer {
         self.streaming.allowed && self.quality.texture_streaming.active
     }
 
-    pub(crate) fn stream_mips(&mut self, scene: &Scene, height: u32) {
+    pub(crate) fn stream_mips(&mut self, scene: &Scene, height: u32, mip_bias: f32) {
         if self.is_aside() {
             return;
         }
@@ -112,7 +112,7 @@ impl Renderer {
         self.streaming
             .given_up
             .retain(|_, of| of.strong_count() > 0);
-        let pixels = self.seen_pixels(&seen, height as f32);
+        let pixels = self.seen_pixels(&seen, height as f32 * (-mip_bias).exp2());
         let (maps, mut candidates, restores) = self.candidates(scene);
         for (candidate, map) in candidates.iter_mut().zip(&maps) {
             candidate.pixels = pixels.get(map.as_str()).copied();
@@ -139,7 +139,7 @@ impl Renderer {
                 self.quality.texture_streaming.budget_mb
             );
         }
-        // Restores first: the cull never sees them, so nothing else upgrades them.
+        // Restores first: nothing else upgrades them.
         let mut upgrades: Vec<_> = (restores.iter())
             .map(|m| (Some(f32::INFINITY), m, 0))
             .collect();
@@ -201,8 +201,13 @@ impl Renderer {
         let Some(tex) = self.gpu_textures.get(map) else {
             return;
         };
+        let gave_up = self.gave_up_on(map, tex);
         let made = self.shrunk(tex, by);
         self.replace_texture(map, made);
+        if let Some(now) = gave_up.then(|| self.gpu_textures.get(map)).flatten() {
+            let of = Rc::downgrade(now);
+            self.streaming.given_up.insert(map.clone(), of);
+        }
     }
 
     pub(super) fn gave_up_on(&self, map: &MapRef, tex: &Rc<GpuTexture>) -> bool {
@@ -259,3 +264,6 @@ mod audit_gpu_tests;
 
 #[cfg(test)]
 mod restore_gpu_tests;
+
+#[cfg(test)]
+mod upscale_gpu_tests;

@@ -86,3 +86,50 @@ fn gpu_a_restore_the_file_turns_down_is_given_up_not_asked_every_frame() {
         assert_eq!(r.streaming.pending(), 0, "never asked again");
     }
 }
+
+#[test]
+fn gpu_a_read_with_fewer_levels_than_asked_is_given_up() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+        return;
+    };
+    r.stream_textures(true);
+    let map = gradient("stream_restore_fewer", 64);
+    let mut scene = boxes(&[(&map, 150.0)]);
+    settle(&mut r, &scene, RES, &[&map]);
+    let was = dropped(&r, &map);
+    gradient("stream_restore_fewer", 32); // one level short of the whole chain asked for
+    scene.skybox_path = map.as_str().to_owned();
+    settle(&mut r, &scene, RES, &[&map]);
+    assert!(r.gave_up_on(&map, &r.gpu_textures[&map]), "given up");
+    assert_eq!(dropped(&r, &map), was, "kept as it was");
+}
+
+#[test]
+fn gpu_a_given_up_texture_streamed_further_down_stays_given_up() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+        return;
+    };
+    r.stream_textures(true);
+    let map = gradient("stream_given_up_shrinks", 64);
+    let scene = boxes(&[(&map, 2.0)]);
+    settle(&mut r, &scene, RES, &[&map]);
+    r.stream_down(&map, 1);
+    gradient("stream_given_up_shrinks", 256); // its upgrade is turned down
+    for _ in 0..100 {
+        draw(&mut r, &scene, RES);
+        if r.gave_up_on(&map, &r.gpu_textures[&map]) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(r.gave_up_on(&map, &r.gpu_textures[&map]), "given up");
+    r.stream_down(&map, 1);
+    assert!(
+        r.gave_up_on(&map, &r.gpu_textures[&map]),
+        "still, once shrunk"
+    );
+    for _ in 0..5 {
+        draw(&mut r, &scene, RES);
+        assert_eq!(r.streaming.pending(), 0, "never asked again");
+    }
+}

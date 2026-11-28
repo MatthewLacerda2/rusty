@@ -137,15 +137,22 @@ impl crate::Renderer {
         };
         let read = self.upload_texture(&map, mips.kind, decoded);
         let levels = read.texture.mip_level_count();
-        if levels > mips.full || read.texture.format() != self.gpu_textures[&map].texture.format() {
+        let current = &self.gpu_textures[&map];
+        if levels > mips.full || read.texture.format() != current.texture.format() {
             return self.give_up(&map, "its file no longer matches the upload");
         }
+        // Else asked again every frame.
+        if mips.full - levels > skip {
+            return self.give_up(&map, "its file left out more levels than were asked for");
+        }
+        let content = std::rc::Rc::clone(&current.content);
         let kept = Mips {
             dropped: mips.full - levels,
             ..mips
         };
         let read = GpuTexture {
             mips: Some(kept),
+            content,
             ..read
         };
         self.uploads
@@ -167,5 +174,17 @@ impl crate::Renderer {
         );
         let of = std::rc::Rc::downgrade(tex);
         self.streaming.given_up.insert(map.clone(), of);
+    }
+}
+
+#[cfg(test)]
+impl crate::Renderer {
+    pub(crate) fn stream_down(&mut self, map: &MapRef, by: u32) {
+        self.drop_levels(map, by);
+    }
+
+    /// Installed the next frame.
+    pub(crate) fn stream_up(&mut self, map: &MapRef, skip: u32) {
+        self.ask_read(map, skip);
     }
 }

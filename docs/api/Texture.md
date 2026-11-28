@@ -1359,8 +1359,9 @@ A texture a material draws is not always resident whole: with the running qualit
 preset's `texture_streaming` on (every seeded preset), the renderer keeps of each
 only the mip levels its largest use on screen needs, and fewer when the textures pass
 the preset's budget, Unity's *Mipmap Streaming*. Each frame it measures every visible
-object's on-screen height (the camera's frustum and size cull, no GPU feedback), and
-gives each texture the levels that height needs, plus one: a 1024² map on an object
+object's on-screen height (the camera's frustum and size cull, no GPU feedback), in
+the pixels its texture is sampled at (with TAA upscaling a lower render scale, the
+output's, which the materials' negative mip bias samples), and gives each texture the levels that height needs, plus one: a 1024² map on an object
 40 pixels tall keeps the 128² level and below. A texture falls back only when two
 levels over its need, so a camera moving to and fro does not re-make it every frame.
 Over the budget, the textures farthest from needing their top levels lose them first:
