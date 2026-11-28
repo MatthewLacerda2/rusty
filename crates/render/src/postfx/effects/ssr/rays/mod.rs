@@ -33,6 +33,9 @@ pub(crate) struct SsrRays {
     /// Map arrays built from nothing, for the tests.
     #[cfg(test)]
     maps_builds: u32,
+    /// Layers of the map array packed, for the tests.
+    #[cfg(test)]
+    layers_packed: usize,
 }
 
 impl SsrRays {
@@ -135,5 +138,9 @@ impl Renderer {
 
     pub(crate) fn ssr_maps_builds(&self) -> u32 {
         self.ssr_rays.maps_builds
+    }
+
+    pub(crate) fn ssr_layers_packed(&self) -> usize {
+        self.ssr_rays.layers_packed
     }
 }

@@ -129,7 +129,8 @@ impl Renderer {
         let commands = self.draw_stack(view, scene, (pass, commands));
         self.finish_screen(commands, view, (scaled.as_ref(), output), editor_mode);
         self.end_ssr_rays();
-        self.finish_main_frame(view, scene);
+        let knob = post.camera.map_or(0.0, |c| c.taa_mip_bias);
+        self.finish_main_frame(view, scene, taa::sample_bias(view, taa_on, knob));
         self.gpu_timer.end_frame(&self.device, &self.queue);
     }
 
