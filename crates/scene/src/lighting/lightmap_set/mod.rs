@@ -6,6 +6,9 @@ use rusty_components::LightMode;
 
 use crate::runtime::renumber::Moves;
 
+pub mod parts;
+pub mod reach;
+
 /// The one rule `BakeScene::takes_mesh` and the renderer's `in_bake` read: such a mesh
 /// occludes, bounces and emits in the bake, lightmapped or not.
 pub fn bakes_mesh(scene: &crate::Scene, id: u32) -> bool {
@@ -44,6 +47,8 @@ pub struct LightmapSet {
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub fell_back: BTreeSet<u32>,
     #[serde(skip)]
+    parts: Vec<parts::LightmapPart>,
+    #[serde(skip)]
     /// Under a preview, the scene's own lightmaps: what a save writes and a cancel restores.
     pub shown_over: Option<Box<LightmapSet>>,
 }
@@ -80,7 +85,7 @@ impl LightmapSet {
     }
 
     /// `None` when two ids collide, as `OcclusionData::remap` refuses.
-    pub(crate) fn remap(&self, moves: &Moves) -> Option<Self> {
+    pub fn remap(&self, moves: &Moves) -> Option<Self> {
         let to = |id: u32| moves.to(id);
         let entries: BTreeMap<_, _> = self
             .entries
@@ -114,7 +119,7 @@ impl LightmapSet {
         })
     }
 
-    pub(crate) fn forget(&mut self, ids: &BTreeSet<u32>) {
+    pub fn forget(&mut self, ids: &BTreeSet<u32>) {
         self.entries.retain(|id, _| !ids.contains(id));
         self.lights.retain(|id| !ids.contains(id));
         self.baked_as.retain(|id, _| !ids.contains(id));
@@ -172,6 +177,7 @@ impl LightmapSet {
 
     pub fn clear(&mut self) {
         self.shown_over = None;
+        self.parts.clear();
         self.pages.clear();
         self.directions.clear();
         self.entries.clear();
@@ -212,5 +218,5 @@ mod as_list {
 }
 
 #[cfg(test)]
-#[path = "lightmap_set_tests.rs"]
+#[path = "tests.rs"]
 mod tests;
