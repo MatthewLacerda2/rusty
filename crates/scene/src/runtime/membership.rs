@@ -42,6 +42,7 @@ pub struct LoadedScenes {
     unloads: u64,
     leaving: Vec<u32>,
     pub origin: super::origin::FloatingOrigin,
+    pub prints: crate::lighting::occlusion::Rebased,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

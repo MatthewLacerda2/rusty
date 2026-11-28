@@ -106,3 +106,19 @@ fn a_chosen_focus_decides_the_shift_instead_of_the_camera() {
     let s = scene.borrow();
     assert_eq!(s.world.transform(cam).unwrap().position.z, -9.0 * 1024.0);
 }
+
+#[test]
+fn a_focus_past_the_shift_limit_keeps_the_world_and_ticks_on() {
+    let (mut scene, cam, listener) = camera_at(Vec3::new(1.0e13, 0.0, 0.0));
+    attach_script(&mut scene, listener, "origin_hears.lua", HEARS);
+    let scene = Rc::new(RefCell::new(scene));
+    let mut game = playing(scene.clone(), 10.0);
+    turned_on(&game);
+    run(&mut game, 3);
+    let s = scene.borrow();
+    assert_eq!(s.world.transform(cam).unwrap().position.x, 1.0e13);
+    assert!(s.loaded.origin.is_zero(), "refused, not saturated");
+    drop(s);
+    let heard = game.script_manager().eval("#heard").unwrap();
+    assert_eq!(heard, "0");
+}

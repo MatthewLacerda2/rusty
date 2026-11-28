@@ -227,13 +227,14 @@ pub fn drawn_runs(
     runs
 }
 
-/// Rounded as the bake did: from the root's authored place.
+/// Rounded as the bake did: from the root's authored place (`Rebased`).
 fn authored(scene: &Scene, id: u32) -> Mat4 {
-    let (world, origin) = (&scene.world, &scene.loaded.origin);
-    if origin.is_zero() {
+    let (world, loaded) = (&scene.world, &scene.loaded);
+    if loaded.origin.is_zero() && loaded.prints.is_empty() {
         return world.local_to_world(id);
     }
-    world.local_to_world_root_moved(id, origin.offset())
+    let offset = loaded.origin.offset();
+    world.local_to_world_root_placed(id, |root, at| loaded.prints.authored(root, at, offset))
 }
 
 pub fn fingerprint(scene: &Scene, id: u32) -> Option<u64> {

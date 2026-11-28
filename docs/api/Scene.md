@@ -446,7 +446,10 @@ shaking near the camera and as bodies straying off course).
 - **When it shifts:** at a tick's tail, after the scene loads, when the focus (the
   entity `Scene.SetOriginFocus` named, else the main camera) is farther than
   `threshold` from zero along x or z. Each far axis moves by a whole number of
-  1024 m steps, rounded, so the focus lands within 512 m of zero. Never vertically:
+  1024 m steps, rounded, so the focus lands within 512 m of zero. The World never shifts
+  more than 2^20 steps (about a million kilometres) from authored space: a focus past that
+  (a body flung to 1e13 m) is refused with one warning, and the World stays where it is.
+  Never vertically:
   heights (fog, a sea level, the navmesh's) stay as authored, and 10 km up a position
   still steps by a millimetre. It is decided from
   the sim's state alone, so a replay shifts on the same tick.
@@ -462,7 +465,8 @@ shaking near the camera and as bodies straying off course).
   For the renderer the shift is a cut (as `Transform.Teleport`).
 - **What does not:** baked data in authored coordinates (light probes, reflection
   probe boxes, the PVS) is read with the offset added; scene files stay in authored
-  coordinates. Stop puts the World back where it was authored; a `"Single"` load
+  coordinates. A static keeps matching its occlusion bake after any number of shifts
+  and through an `"Additive"` join, so culling stays on. Stop puts the World back where it was authored; a `"Single"` load
   shifts it back to authored space before the new scene lands (its
   `DontDestroyOnLoad` survivors with it, and a focus that was not one goes back to
   the main camera); an `"Additive"` scene joins at the shifted place, with the

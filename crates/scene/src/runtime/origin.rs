@@ -6,11 +6,16 @@ use glam::{DVec3, IVec3, Vec3};
 
 pub use rusty_core::settings::origin::{OriginSettings, ORIGIN_STEP};
 
+/// Steps per axis the World may shift at most: about a million kilometres, well inside `i32`.
+pub const MAX_ORIGIN_STEPS: i32 = 1 << 20;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FloatingOrigin {
     /// `None` follows the main camera.
     pub focus: Option<u32>,
     cells: IVec3,
+    /// Warned of a refused shift.
+    refused: bool,
 }
 
 impl FloatingOrigin {
@@ -28,7 +33,7 @@ impl FloatingOrigin {
 
     /// Steps per far horizontal axis, rounded: the focus lands within half a step of zero.
     /// Never vertical: heights (fog, a sea level) stay authored.
-    pub fn plan(&self, at: Vec3, settings: &OriginSettings) -> Option<IVec3> {
+    pub fn plan(&mut self, at: Vec3, settings: &OriginSettings) -> Option<IVec3> {
         if !settings.enabled || !at.is_finite() {
             return None;
         }
@@ -37,14 +42,39 @@ impl FloatingOrigin {
         if !far.any() {
             return None;
         }
-        let steps = (at / ORIGIN_STEP).round().as_ivec3();
-        let steps = IVec3::select(far, steps, IVec3::ZERO);
+        let steps = Vec3::select(far, (at / ORIGIN_STEP).round(), Vec3::ZERO);
+        let Some(steps) = self.in_range(steps) else {
+            if !self.refused {
+                log::warn!(
+                    "floating origin: the focus at {at} is past the {} m the World can shift; \
+                     it stays where it is",
+                    f64::from(MAX_ORIGIN_STEPS) * f64::from(ORIGIN_STEP)
+                );
+            }
+            self.refused = true;
+            return None;
+        };
+        self.refused = false;
         (steps != IVec3::ZERO).then_some(steps)
     }
 
-    /// Returns what every World position moves by.
+    fn in_range(&self, steps: Vec3) -> Option<IVec3> {
+        let limit = MAX_ORIGIN_STEPS as f32;
+        if steps.abs().cmpgt(Vec3::splat(limit)).any() {
+            return None;
+        }
+        let steps = steps.as_ivec3();
+        let cells = self.cells.checked_add(steps)?;
+        (cells.abs().max_element() <= MAX_ORIGIN_STEPS).then_some(steps)
+    }
+
+    /// Returns what every World position moves by: nothing past `MAX_ORIGIN_STEPS`.
     pub fn shift(&mut self, steps: IVec3) -> Vec3 {
-        self.cells += steps;
+        let cells = self.cells.checked_add(steps);
+        let Some(cells) = cells.filter(|c| c.abs().max_element() <= MAX_ORIGIN_STEPS) else {
+            return Vec3::ZERO;
+        };
+        self.cells = cells;
         (-steps).as_vec3() * ORIGIN_STEP
     }
 

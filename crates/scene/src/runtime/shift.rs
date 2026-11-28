@@ -13,16 +13,26 @@ use crate::Scene;
 impl Scene {
     /// Shifts the World by `steps`; returns what every position moved by.
     pub fn shift_origin(&mut self, steps: IVec3) -> Vec3 {
+        let was = self.loaded.origin.offset();
         let by = self.loaded.origin.shift(steps);
+        if by == Vec3::ZERO {
+            return by;
+        }
+        let now = self.loaded.origin.offset();
         let roots: Vec<u32> = (self.world.ids().iter().copied())
             .filter(|&id| self.world.parent_id(id).is_none())
             .collect();
+        let mut moved = Vec::with_capacity(roots.len());
         for &id in &roots {
             if let Some(mut t) = self.world.transform_mut(id) {
+                let authored = self.loaded.prints.authored(id, t.position, was);
                 t.position += by;
+                moved.push((id, authored, t.position));
             }
             self.world.cut_pose(id);
         }
+        moved.sort_unstable_by_key(|m| m.0);
+        self.loaded.prints.rebuild(moved, now);
         self.shift_components(by, None);
         self.decals.shift_origin(by);
         self.debug_lines.shift_origin(by);
@@ -36,9 +46,12 @@ impl Scene {
             return;
         }
         let by = -self.loaded.origin.offset_f32();
+        let offset = self.loaded.origin.offset();
         for &id in roots {
             if let Some(mut t) = self.world.transform_mut(id) {
+                let authored = t.position;
                 t.position += by;
+                self.loaded.prints.keep(id, authored, t.position, offset);
             }
             self.world.cut_pose(id);
         }

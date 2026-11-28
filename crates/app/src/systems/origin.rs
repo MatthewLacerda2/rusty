@@ -11,7 +11,7 @@ use rusty_scene::Scene;
 /// After the scene loads: a scene loaded this tick shifts before anything steps in it.
 pub(crate) fn shift_origin(world: &mut World, res: &mut Resources) {
     let steps = {
-        let scene = world.scene.borrow();
+        let mut scene = world.scene.borrow_mut();
         let at = focus(&scene, res);
         let settings = res.application.borrow().origin_settings();
         scene.loaded.origin.plan(at, &settings)
