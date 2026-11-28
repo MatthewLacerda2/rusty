@@ -64,7 +64,7 @@ pub(super) fn compose(
     for slot in slots {
         let fits = |s: &&Source| s.array.texture.format() == format && s.edge <= edge;
         let Some(source) = slot.source.as_ref().filter(fits) else {
-            if let Some(byte) = fill {
+            if let Some(byte) = fill.filter(|_| slot.pages > 0) {
                 fill_layers(queue, staging, &target, (slot.at, slot.pages), byte);
             }
             placed.push(false);
