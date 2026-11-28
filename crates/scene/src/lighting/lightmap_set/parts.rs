@@ -116,6 +116,28 @@ impl LightmapSet {
         }
     }
 
+    /// What a document holding `ids` saves: the parts their entries are on.
+    pub fn for_document(&self, ids: &BTreeSet<u32>) -> LightmapSet {
+        let set = self.saved();
+        let held = |id: u32| ids.contains(&id);
+        if set.parts.is_empty() {
+            return self.part(0, held);
+        }
+        let on = set.entries().filter(|e| held(e.entity));
+        let handles: BTreeSet<u32> = on.filter_map(|e| set.part_of_page(e.page)).collect();
+        let parts = set
+            .parts()
+            .into_iter()
+            .filter(|p| handles.contains(&p.handle));
+        let own = parts
+            .map(|p| (p.handle, self.part(p.handle, held)))
+            .collect::<Vec<_>>();
+        match own.is_empty() {
+            true => self.part(u32::MAX, held),
+            false => LightmapSet::joined(own),
+        }
+    }
+
     /// `handle`'s set as its file holds it, pages from 0.
     pub fn part(&self, handle: u32, members: impl Fn(u32) -> bool) -> LightmapSet {
         let set = self.saved();

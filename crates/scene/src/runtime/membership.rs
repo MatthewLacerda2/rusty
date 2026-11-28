@@ -212,6 +212,7 @@ impl Scene {
             return Err("that scene is not loaded".to_string());
         }
         self.freeze_roots();
+        self.leave_lightmaps(handle);
         let members: Vec<u32> = self.roots_where(|m| m == Member::Scene(Some(handle)));
         let world = &self.world;
         self.loaded.leaving.retain(|&id| world.contains(id));

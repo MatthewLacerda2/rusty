@@ -3,6 +3,7 @@
 //! document order.
 
 use rusty_components::EntityRefs;
+use rusty_scene::lighting::lightmap_set::LightmapSet;
 use rusty_scene::runtime::membership::SceneSettings;
 use rusty_scene::runtime::probe_sets::SceneProbes;
 use rusty_scene::runtime::renumber::Moves;
@@ -20,6 +21,8 @@ pub struct Joined {
     pub settings: SceneSettings,
     /// For `Scene::park_probes`.
     pub probes: SceneProbes,
+    /// For `Scene::join_lightmaps`, its ids the World's.
+    pub lightmaps: LightmapSet,
     /// The bakes it carries but does not apply yet.
     pub skipped: Vec<&'static str>,
     /// Its layers or collision matrix differ; the World's stay.
@@ -33,7 +36,7 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
         sidecars,
         baked_navmesh: _,
     } = prepared;
-    let skipped = skipped_bakes(document.data(), &sidecars);
+    let skipped = skipped_bakes(&sidecars);
     let mut incoming = staged(document);
     if let Err(why) = apply_lighting_sidecar(&mut incoming, sidecars.lighting) {
         log::warn!("[Lighting] {why}: the additive scene's probes are unbaked");
@@ -60,6 +63,7 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
     scene.world.bump_next_id(moves.next_id());
     scene.sync_scene_meshes();
     scene.update_all_colliders();
+    let lightmaps = incoming.lightmaps.saved().remap(&moves).unwrap_or_default();
     let disagrees =
         incoming.layers != scene.layers || incoming.collision_matrix != scene.collision_matrix;
     Joined {
@@ -70,6 +74,7 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
             light: std::mem::take(&mut incoming.probes),
             reflection: std::mem::take(&mut incoming.reflection_probes),
         },
+        lightmaps,
         skipped,
         disagrees,
     }
@@ -123,9 +128,8 @@ fn rename_entity_mesh(entity: &mut Entity, renames: &BTreeMap<String, String>) {
     }
 }
 
-fn skipped_bakes(data: &rusty_scene::SceneData, sidecars: &SceneSidecars) -> Vec<&'static str> {
+fn skipped_bakes(sidecars: &SceneSidecars) -> Vec<&'static str> {
     let found = [
-        ("lightmaps", !data.lightmaps.is_empty()),
         ("occlusion culling", sidecars.lighting.has_occlusion()),
         ("navmesh", sidecars.has_navmesh()),
     ];

@@ -6,6 +6,7 @@ use rusty_components::LightMode;
 
 use crate::runtime::renumber::Moves;
 
+mod loaded;
 pub mod parts;
 pub mod reach;
 

@@ -24,6 +24,7 @@ pub(super) fn activate(
     let mut scene = world.scene.borrow_mut();
     let handle = scene.join_loaded(base, path.clone(), joined.settings, &joined.roots);
     scene.park_probes(handle, joined.probes);
+    let clashes = scene.join_lightmaps(handle, joined.lightmaps);
     drop(scene);
     let mut console = res.console.borrow_mut();
     if joined.disagrees {
@@ -37,6 +38,12 @@ pub(super) fn activate(
             "Scene.Load: {path}: an additive scene's bakes are not applied yet, so it has no {} \
              (bake them into the scene loaded \"Single\")",
             joined.skipped.join(", ")
+        ));
+    }
+    for (later, earlier) in clashes {
+        console.warn(format!(
+            "Scene.Load: {path}: Mixed light {later} shares light {earlier}'s shadowmask channel \
+             where they overlap, so it falls back to Baked; bake the scenes loaded together"
         ));
     }
     drop(console);
