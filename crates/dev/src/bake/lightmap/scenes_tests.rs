@@ -34,7 +34,7 @@ fn lamp(scene: &mut Scene, at: Vec3, mode: LightMode) -> u32 {
 
 /// `a.scene` holds a lamp over the floor, and a wall between when `walled`; `b.scene`, joined
 /// beside it, holds the floor.
-fn two_scenes(name: &str, walled: bool) -> (Scene, u32, u32) {
+pub(super) fn two_scenes(name: &str, walled: bool) -> (Scene, u32, u32) {
     let mut scene = Scene::new();
     lamp(&mut scene, Vec3::Y * 3.0, LightMode::Baked);
     if walled {

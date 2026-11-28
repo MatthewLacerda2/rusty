@@ -1,6 +1,7 @@
 //! Several loaded scenes bind as one array per kind (`compose`), so a draw or an SSR hit reads
 //! any scene's page by its index alone. A part already copied in is copied again from the
-//! bound array, not re-read; its own array leaves the cache once copied.
+//! bound array, not re-read, even when one part is left; its own array leaves the cache once
+//! copied.
 
 use std::rc::Rc;
 
@@ -17,6 +18,7 @@ pub(super) struct Held {
     pub at: u32,
     pub placed: [bool; 3],
     pub edge: u32,
+    pub layers: [u32; 3],
     pub levels: [u32; 3],
 }
 
@@ -46,7 +48,7 @@ impl Lightmaps {
         }
         self.bound = parts.iter().map(|p| p.map(|l| l.to_vec())).collect();
         match parts {
-            [one] => self.bind_one(device, writes, *one) || !same,
+            [one] if !self.holds(one) => self.bind_one(device, writes, *one) || !same,
             _ => self.bind_many(device, writes, parts) || !same,
         }
     }
@@ -66,11 +68,15 @@ impl Lightmaps {
         }
         let edges = sources.iter().filter_map(|s| s[0].as_ref().map(|c| c.edge));
         let edge = edges.max().unwrap_or(1);
-        // A part's direction or mask pages of another size than its colour pages stay out.
-        for kinds in &mut sources {
-            let colour = kinds[0].as_ref().map(|c| c.edge);
+        // Another shape than its colour pages stays out, as in `bind_one`.
+        for (kinds, part) in sources.iter_mut().zip(parts) {
+            let count = part[0].len() as u32;
+            if kinds[0].as_ref().is_some_and(|c| c.layers != count) {
+                kinds[0] = None;
+            }
+            let colour = kinds[0].as_ref().map(|c| (c.edge, c.layers));
             for kind in &mut kinds[1..] {
-                if kind.as_ref().map(|s| s.edge) != colour {
+                if kind.as_ref().map(|s| (s.edge, s.layers)) != colour {
                     *kind = None;
                 }
             }
@@ -117,11 +123,17 @@ impl Lightmaps {
                 array,
                 first: held.at,
                 edge: held.edge,
+                layers: held.layers[k],
                 levels: held.levels[k],
             });
         }
         let array = self.array(device, writes, list, KINDS[k], bc)?;
         Some(Source::of(array))
+    }
+
+    fn holds(&self, part: &PartLists<'_>) -> bool {
+        let held = |h: &Held| h.placed[0] && h.lists[0] == part[0];
+        !part[0].is_empty() && self.held.iter().any(held)
     }
 
     fn keep_composed(
@@ -148,13 +160,14 @@ impl Lightmaps {
             for (list, _) in part.iter().zip(done).filter(|(_, d)| *d) {
                 self.cache.remove(*list);
             }
-            let levels = [0, 1, 2].map(|k| kinds[k].as_ref().map_or(0, |s| s.levels));
+            let of = |f: fn(&Source) -> u32| [0, 1, 2].map(|k| kinds[k].as_ref().map_or(0, f));
             held.push(Held {
                 lists: part.map(|l| l.to_vec()),
                 at,
                 placed: done,
                 edge: kinds[0].as_ref().map_or(0, |c| c.edge),
-                levels,
+                layers: of(|s| s.layers),
+                levels: of(|s| s.levels),
             });
             at += count as u32;
         }
@@ -191,6 +204,9 @@ fn compose_kind(
         .flatten()
 }
 
+#[cfg(test)]
+#[path = "parts_back_tests.rs"]
+mod back_tests;
 #[cfg(test)]
 #[path = "parts_tests.rs"]
 mod tests;

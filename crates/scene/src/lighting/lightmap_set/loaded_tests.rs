@@ -63,16 +63,54 @@ fn an_additive_scene_s_lightmaps_join_and_an_unload_takes_them_out() {
 }
 
 #[test]
-fn the_later_of_two_overlapping_lights_on_one_channel_falls_back_to_baked() {
+fn the_later_of_two_overlapping_lights_on_one_channel_draws_live_without_its_mask() {
     let (scene, _, [near, far, _]) = two_scenes(3.0);
     assert_eq!(
         scene.lightmaps.mask_channel(near),
         Some(0),
         "the earlier keeps it"
     );
-    assert_eq!(scene.lightmaps.mask_channel(far), None);
+    assert_eq!(
+        scene.lightmaps.mask_channel(far),
+        None,
+        "the later loses it"
+    );
     assert_eq!(
         scene.lightmaps.baked_mode(far, LightMode::Mixed),
-        LightMode::Baked
+        LightMode::Mixed,
+        "still drawn live: no page holds its direct light"
     );
+    assert!(!scene.lightmaps.bakes_direct(far));
+}
+
+/// `name`'s scene joined with one entity on a page of its own.
+fn join_one(scene: &mut Scene, name: &str) -> (u32, u32) {
+    let settings = scene.settings();
+    let floor = scene.add_entity(name.into());
+    let handle = scene.join_loaded(None, format!("{name}.scene"), settings, &[floor]);
+    let mut set = LightmapSet {
+        pages: vec![format!("{name}.ktx2")],
+        ..LightmapSet::default()
+    };
+    set.insert(LightmapEntry {
+        entity: floor,
+        page: 0,
+        scale_offset: [1.0, 1.0, 0.0, 0.0],
+    });
+    scene.join_lightmaps(handle, set);
+    (handle, floor)
+}
+
+#[test]
+fn the_scene_an_unload_leaves_keeps_its_own_handle_for_the_next_join() {
+    let (mut scene, b, [_, _, floor]) = two_scenes(20.0);
+    scene.unload_scene(0).unwrap();
+    assert_eq!(scene.lightmaps.pages, ["b.ktx2"]);
+    let (c, _) = join_one(&mut scene, "c");
+    assert_eq!(scene.scene_lightmaps(Some(b)).pages, ["b.ktx2"]);
+    assert_eq!(scene.lightmaps.part_of_page(0), Some(b), "b's page is b's");
+    scene.unload_scene(b).unwrap();
+    assert_eq!(scene.lightmaps.pages, ["c.ktx2"], "b's pages leave with it");
+    assert!(scene.lightmaps.get(floor).is_none());
+    assert_eq!(scene.scene_lightmaps(Some(c)).pages, ["c.ktx2"]);
 }

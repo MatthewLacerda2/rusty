@@ -69,19 +69,12 @@ impl Scene {
         new.iter().filter_map(clash).collect()
     }
 
-    /// The later light falls back to `Baked`, as a fifth overlapping light does in a bake.
+    /// The later light loses only its channel: it draws live, its static shadows cast in
+    /// real time, so nothing goes dark; a joint bake gives it a channel again.
     pub fn settle_mask_clashes(&mut self, later: &BTreeSet<u32>) -> Vec<(u32, u32)> {
         let clashes = self.mask_clashes(later);
-        if clashes.is_empty() {
-            return clashes;
-        }
-        let set = &mut *self.lightmaps;
         for &(id, _) in &clashes {
-            set.channels.remove(&id);
-            set.fell_back.insert(id);
-            if set.baked_as.contains_key(&id) {
-                set.baked_as.insert(id, LightMode::Baked);
-            }
+            self.lightmaps.channels.remove(&id);
         }
         clashes
     }

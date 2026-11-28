@@ -507,8 +507,8 @@ with it.
 - **Shadowmask occlusion is read from every loaded scene's probes.** Each scene's
   `Mixed` lights keep the channels their bake gave them, which join the World's
   (*Lightmaps per loaded scene*, below), so a probe's occlusion is read against its
-  own scene's lights. A light that fell back on load (two overlapping lights on one
-  channel) leaves its probes' occlusion in that channel to the earlier light.
+  own scene's lights. A light that lost its channel on load (two overlapping lights on
+  one channel) leaves its probes' occlusion in that channel to the earlier light.
 - **Placement** plans for the active scene: its own static solids span the floor plan
   and the light probes' fallback grid, and every loaded scene's solids stand on it,
   roof it and block it, so a neighbour's wall still occludes.
@@ -846,9 +846,10 @@ the other scenes' lightmaps draw as they did.
   lightmap until it is rebaked. A scene with no direction pages draws non-directional
   beside a directional one; one with no shadowmask reads its `Mixed` lights unmasked.
 - **A bake gathers every loaded scene and writes per scene**, as Unity bakes the
-  loaded scenes together: `Lighting.BakeLightmaps()` traces every loaded scene's static
-  geometry and lights, so a wall in one scene shadows and bounces onto a floor in the
-  next, and writes each scene's pages into that scene's own `<scene>.lightmaps/`
+  loaded scenes together: `Lighting.BakeLightmaps()`, Generate Lighting and the
+  Inspector's lightmap bake trace every loaded scene's static geometry and lights, so a
+  wall in one scene shadows and bounces onto a floor in the next, and write each scene's
+  pages into that scene's own `<scene>.lightmaps/`
   folder. Each scene's file keeps only its own pages, entries and channels, its pages
   counted from 0. Every loaded scene must have a file (errors otherwise). To bake a
   streamed map piece by piece: load a piece and its neighbours, bake, save the piece,
@@ -856,9 +857,10 @@ the other scenes' lightmaps draw as they did.
 - **Shadowmask channels are assigned over every loaded scene's lights** at bake time
   (a directional light first, so it keeps one channel for the whole World). Scenes
   baked apart can give two overlapping `Mixed` lights across their border the same
-  channel: on load, the later-loaded light falls back to `Baked`, as a fifth
-  overlapping light does in a bake, with a console warning naming both. Bake the
-  scenes loaded together to keep both.
+  channel: on load, the later-loaded light loses only its channel and draws live, its
+  static shadows cast in real time instead of read from its shadowmask, so nothing goes
+  dark; a console warning names both. Bake the scenes loaded together to give it a
+  channel again.
 
 **Blender export.** The lightmap UV is the mesh's **second UV map**: add one in *Object Data
 Properties → UV Maps*, unwrap it with no overlapping islands (*Lightmap Pack*, or *Smart

@@ -43,7 +43,8 @@ pub(super) fn activate(
     for (later, earlier) in clashes {
         console.warn(format!(
             "Scene.Load: {path}: Mixed light {later} shares light {earlier}'s shadowmask channel \
-             where they overlap, so it falls back to Baked; bake the scenes loaded together"
+             where they overlap, so it draws live without its shadowmask; bake the scenes loaded \
+             together"
         ));
     }
     drop(console);

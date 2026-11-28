@@ -2,8 +2,8 @@ use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use super::scenes::Targets;
-use super::{encode_pages, lend_denoiser, EncodedPages};
+use super::scenes::{encode_split, Targets};
+use super::{lend_denoiser, EncodedPages};
 use crate::bake::progress::{BakeLog, MeshClocks, Progress, Step};
 use crate::bake::report::lightmaps::Measured;
 use rusty_lighting::lightmap::{bake_with_progress, BakeProgress, BakeScene};
@@ -66,14 +66,8 @@ pub(super) fn timed(
         return Ok(None);
     };
     let traced = Instant::now();
-    let mut pages = Vec::with_capacity(targets.scenes.len());
-    for (maps, (_, path)) in targets.split(maps).into_iter().zip(&targets.scenes) {
-        match encode_pages(maps, settings.page(), progress, path)? {
-            Some(encoded) => pages.push(encoded),
-            None => return Ok(None),
-        }
-    }
-    Ok(Some((pages, traced - started, traced.elapsed())))
+    let pages = encode_split(maps, targets, settings.page(), progress)?;
+    Ok(pages.map(|pages| (pages, traced - started, traced.elapsed())))
 }
 
 pub(in crate::bake) fn watch<P: Sync, T: Send>(

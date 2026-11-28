@@ -12,16 +12,18 @@ pub(super) struct Source {
     pub array: Rc<LightmapArray>,
     pub first: u32,
     pub edge: u32,
+    pub layers: u32,
     pub levels: u32,
 }
 
 impl Source {
     pub fn of(array: Rc<LightmapArray>) -> Self {
-        let (edge, levels) = (array.shape.0, array.texture.mip_level_count());
+        let ((edge, layers), levels) = (array.shape, array.texture.mip_level_count());
         Self {
             array,
             first: 0,
             edge,
+            layers,
             levels,
         }
     }
@@ -62,7 +64,9 @@ pub(super) fn compose(
     });
     let mut placed = Vec::with_capacity(slots.len());
     for slot in slots {
-        let fits = |s: &&Source| s.array.texture.format() == format && s.edge <= edge;
+        let fits = |s: &&Source| {
+            s.array.texture.format() == format && s.edge <= edge && s.layers == slot.pages
+        };
         let Some(source) = slot.source.as_ref().filter(fits) else {
             if let Some(byte) = fill.filter(|_| slot.pages > 0) {
                 fill_layers(queue, staging, &target, (slot.at, slot.pages), byte);

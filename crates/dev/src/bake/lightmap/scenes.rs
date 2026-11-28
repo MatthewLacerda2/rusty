@@ -3,13 +3,13 @@
 
 use std::collections::BTreeMap;
 
-use rusty_lighting::lightmap::Lightmap;
+use rusty_lighting::lightmap::{BakeProgress, Lightmap};
 use rusty_scene::lighting::lightmap_set::LightmapSet;
 use rusty_scene::runtime::membership::Member;
 use rusty_scene::Scene;
 
 use super::write::write_scene;
-use super::EncodedPages;
+use super::{encode_pages, EncodedPages};
 
 pub const UNSAVED_LOADED: &str =
     "save every loaded scene before baking lightmaps: an unsaved one has no folder for its pages";
@@ -63,6 +63,23 @@ impl Targets {
     }
 }
 
+/// Each target's maps encoded, spilled beside its own file; `None` once cancelled.
+pub fn encode_split(
+    maps: Vec<Lightmap>,
+    targets: &Targets,
+    max_page: u32,
+    progress: &BakeProgress,
+) -> Result<Option<Vec<EncodedPages>>, String> {
+    let mut pages = Vec::with_capacity(targets.scenes.len());
+    for (maps, (_, path)) in targets.split(maps).into_iter().zip(&targets.scenes) {
+        match encode_pages(maps, max_page, progress, path)? {
+            Some(encoded) => pages.push(encoded),
+            None => return Ok(None),
+        }
+    }
+    Ok(Some(pages))
+}
+
 /// Writes each scene's pages into its own folder; the World's set joins them.
 pub fn apply_scenes(
     scene: &mut Scene,
@@ -77,6 +94,9 @@ pub fn apply_scenes(
     Ok(encoded.iter().map(|e| e.maps).sum())
 }
 
+#[cfg(test)]
+#[path = "scenes_job_tests.rs"]
+mod job_tests;
 #[cfg(test)]
 #[path = "scenes_tests.rs"]
 mod tests;

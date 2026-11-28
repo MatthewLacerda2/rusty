@@ -7,22 +7,24 @@ use rusty_lighting::lightmap::{BakeProgress, Lightmap};
 use rusty_scene::lighting::lightmap_set::LightmapSet;
 use rusty_scene::Scene;
 
+use super::scenes::{apply_scenes, encode_split, Targets};
 use super::spill::Spilled;
-use super::{encode_pages, lightmap_dir, EncodedPages};
+use super::{lightmap_dir, EncodedPages};
 
 pub(super) const FINAL: &str = "lightmap";
 /// Starts with `FINAL`'s `lightmap_`, so a finished bake's `clear_pages` removes previews too.
 pub(super) const PREVIEW: &str = "lightmap_preview";
 
-/// A test hook: `limits_tests` writes maps past the page limit through it.
+/// A test hook: `limits_tests` writes maps past the page limit through it, per scene.
 pub fn apply_lightmaps(
     scene: &mut Scene,
     scene_path: &str,
     maps: Vec<Lightmap>,
 ) -> Result<usize, String> {
     let page = scene.lighting_settings.lightmaps.page();
-    let encoded = encode_pages(maps, page, &BakeProgress::default(), scene_path)?;
-    apply_encoded(scene, scene_path, &encoded.ok_or("never cancelled")?)
+    let targets = Targets::of(scene, scene_path)?;
+    let encoded = encode_split(maps, &targets, page, &BakeProgress::default())?;
+    apply_scenes(scene, &targets, &encoded.ok_or("never cancelled")?)
 }
 
 pub fn apply_encoded(

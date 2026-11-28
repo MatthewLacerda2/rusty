@@ -14,7 +14,11 @@ impl Scene {
     /// `(later, earlier)`, for a warning.
     pub fn join_lightmaps(&mut self, handle: u32, incoming: LightmapSet) -> Vec<(u32, u32)> {
         let lights: BTreeSet<u32> = incoming.channels.keys().copied().collect();
-        self.lightmaps.join(SINGLE, incoming, handle);
+        // A set of one part is the one other loaded scene's: the "Single" one, or the one an
+        // unload or a bake left.
+        let handles = self.loaded.handles();
+        let own = handles.into_iter().find(|&h| h != handle).unwrap_or(SINGLE);
+        self.lightmaps.join(own, incoming, handle);
         self.settle_mask_clashes(&lights)
     }
 
