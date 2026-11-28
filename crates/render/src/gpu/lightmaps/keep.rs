@@ -5,7 +5,7 @@ impl Lightmaps {
         let before = self.cache.len();
         let bound = &self.bound;
         self.cache
-            .retain(|list, _| kept(list) || bound.iter().any(|b| b == list));
+            .retain(|list, _| kept(list) || bound.iter().flatten().any(|b| b == list));
         before - self.cache.len()
     }
 
@@ -34,7 +34,7 @@ mod tests {
         for name in ["kept", "bound", "left"] {
             maps.cache.insert(list(name), Entry::Ready(None));
         }
-        maps.bound[0] = list("bound");
+        maps.bound = vec![[list("bound"), Vec::new(), Vec::new()]];
         assert_eq!(maps.release(|l| l == list("kept")), 1, "the list left goes");
         let mut cached: Vec<&Vec<String>> = maps.cache.keys().collect();
         cached.sort();

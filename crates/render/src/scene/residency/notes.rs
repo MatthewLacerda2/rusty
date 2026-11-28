@@ -59,7 +59,6 @@ impl Renderer {
             return;
         }
         seen.lightmaps = revision;
-        let set = &scene.lightmaps;
-        self.note_lightmaps(scene.id(), [&set.pages, &set.directions, &set.masks]);
+        self.note_lightmaps(scene.id(), &scene.lightmaps.part_lists());
     }
 }

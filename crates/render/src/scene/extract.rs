@@ -41,8 +41,7 @@ impl Renderer {
     fn renderer_inputs(&self) -> RendererInputs {
         RendererInputs {
             revision: self.retained.inputs,
-            lightmaps_resident: self.lightmaps.resident(),
-            lightmaps_directional: self.lightmaps.directional(),
+            lightmaps_layout: self.lightmaps.layout(),
             static_only: self.capture.static_only,
             probe_bounce: self.capture.probe_bounce,
         }

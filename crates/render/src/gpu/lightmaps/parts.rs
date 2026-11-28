@@ -1,0 +1,185 @@
+//! Several loaded scenes bind as one array per kind (`compose`), so a draw or an SSR hit reads
+//! any scene's page by its index alone. A part already copied in is copied again from the
+//! bound array, not re-read; its own array leaves the cache once copied.
+
+use std::rc::Rc;
+
+use super::compose::{compose, Composed, Slot, Source};
+use super::load::Kind;
+use super::upload::LightmapArray;
+use super::{Lightmaps, PageInfo, PartLists};
+use crate::gpu::ops::Writes;
+
+/// A part in the bound arrays: its lists, its first layer, and which kinds were copied in.
+#[derive(Clone, Debug)]
+pub(super) struct Held {
+    pub lists: [Vec<String>; 3],
+    pub at: u32,
+    pub placed: [bool; 3],
+    pub edge: u32,
+    pub levels: [u32; 3],
+}
+
+const KINDS: [Kind; 3] = [Kind::Colour, Kind::Direction, Kind::Mask];
+
+impl Lightmaps {
+    /// Whether the bound arrays changed; `parts` in page order.
+    pub(crate) fn bind_parts(
+        &mut self,
+        device: &wgpu::Device,
+        writes: Writes,
+        parts: &[PartLists<'_>],
+    ) -> bool {
+        let rewritten = self.drop_rewritten();
+        for part in parts {
+            self.land(device, writes, *part);
+        }
+        let fresh = std::mem::take(&mut self.fresh);
+        let same = self.bound.len() == parts.len()
+            && self
+                .bound
+                .iter()
+                .zip(parts)
+                .all(|(b, p)| b.iter().zip(p).all(|(b, l)| b == l));
+        if same && !rewritten && !fresh {
+            return false;
+        }
+        self.bound = parts.iter().map(|p| p.map(|l| l.to_vec())).collect();
+        match parts {
+            [one] => self.bind_one(device, writes, *one) || !same,
+            _ => self.bind_many(device, writes, parts) || !same,
+        }
+    }
+
+    fn bind_many(
+        &mut self,
+        device: &wgpu::Device,
+        writes: Writes,
+        parts: &[PartLists<'_>],
+    ) -> bool {
+        let bc = device
+            .features()
+            .contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
+        let mut sources: Vec<[Option<Source>; 3]> = Vec::new();
+        for part in parts {
+            sources.push([0, 1, 2].map(|k| self.source(device, writes, part, k, bc)));
+        }
+        let edges = sources.iter().filter_map(|s| s[0].as_ref().map(|c| c.edge));
+        let edge = edges.max().unwrap_or(1);
+        // A part's direction or mask pages of another size than its colour pages stay out.
+        for kinds in &mut sources {
+            let colour = kinds[0].as_ref().map(|c| c.edge);
+            for kind in &mut kinds[1..] {
+                if kind.as_ref().map(|s| s.edge) != colour {
+                    *kind = None;
+                }
+            }
+        }
+        let mut arrays: [Option<Rc<LightmapArray>>; 3] = Default::default();
+        let mut placed: Vec<[bool; 3]> = vec![[false; 3]; parts.len()];
+        for k in 0..3 {
+            let mut at = 0;
+            let slots: Vec<Slot> = parts
+                .iter()
+                .zip(&sources)
+                .map(|(part, kinds)| {
+                    let slot = Slot {
+                        at,
+                        pages: part[0].len() as u32,
+                        source: kinds[k].clone(),
+                    };
+                    at += slot.pages;
+                    slot
+                })
+                .collect();
+            let fill = (KINDS[k] == Kind::Mask).then_some(u8::MAX);
+            match compose(device, writes, &slots, edge, fill) {
+                Ok(Some(Composed {
+                    array,
+                    placed: done,
+                })) => {
+                    arrays[k] = Some(array);
+                    done.iter().enumerate().for_each(|(i, &p)| placed[i][k] = p);
+                }
+                Ok(None) => {}
+                Err(e) => log::warn!("[Lightmap] cannot bind the loaded scenes' pages: {e}"),
+            }
+        }
+        if arrays[0].is_none() {
+            arrays = Default::default();
+            placed.iter_mut().for_each(|p| *p = [false; 3]);
+        }
+        self.keep_composed(parts, &sources, placed, edge);
+        let [current, directions, masks] = arrays;
+        (self.current, self.directions, self.masks) = (current, directions, masks);
+        true
+    }
+
+    fn source(
+        &mut self,
+        device: &wgpu::Device,
+        writes: Writes,
+        part: &PartLists<'_>,
+        k: usize,
+        bc: bool,
+    ) -> Option<Source> {
+        let list = part[k];
+        if list.is_empty() {
+            return None;
+        }
+        let bound = [&self.current, &self.directions, &self.masks][k].clone();
+        let held = self.held.iter().find(|h| h.lists[k] == list && h.placed[k]);
+        if let (Some(held), Some(array)) = (held, bound) {
+            return Some(Source {
+                array,
+                first: held.at,
+                edge: held.edge,
+                levels: held.levels[k],
+            });
+        }
+        let array = self.array(device, writes, list, KINDS[k], bc)?;
+        Some(Source::of(array))
+    }
+
+    fn keep_composed(
+        &mut self,
+        parts: &[PartLists<'_>],
+        sources: &[[Option<Source>; 3]],
+        placed: Vec<[bool; 3]>,
+        edge: u32,
+    ) {
+        let mut at = 0;
+        let mut held = Vec::with_capacity(parts.len());
+        let mut pages = Vec::new();
+        for ((part, kinds), done) in parts.iter().zip(sources).zip(placed) {
+            let count = part[0].len();
+            let scale = kinds[0]
+                .as_ref()
+                .map_or(1.0, |c| c.edge as f32 / edge as f32);
+            let info = PageInfo {
+                scale,
+                directional: done[1],
+            };
+            pages.extend(std::iter::repeat_n(done[0].then_some(info), count));
+            // Copied in: kept by the bound array, not twice.
+            for (list, _) in part.iter().zip(done).filter(|(_, d)| *d) {
+                self.cache.remove(*list);
+            }
+            let levels = [0, 1, 2].map(|k| kinds[k].as_ref().map_or(0, |s| s.levels));
+            held.push(Held {
+                lists: part.map(|l| l.to_vec()),
+                at,
+                placed: done,
+                edge: kinds[0].as_ref().map_or(0, |c| c.edge),
+                levels,
+            });
+            at += count as u32;
+        }
+        self.held = held;
+        self.set_pages(pages);
+    }
+}
+
+#[cfg(test)]
+#[path = "parts_tests.rs"]
+mod tests;

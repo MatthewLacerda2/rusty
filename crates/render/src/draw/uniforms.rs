@@ -143,13 +143,14 @@ pub(crate) fn solid_object(
     lightmaps: &Lightmaps,
 ) -> ObjectData {
     let (use_sh, sh) = entity_probe_sh(scene, id, centre, capture);
-    let lightmap = scene.lightmaps.get(id).filter(|_| lightmaps.resident());
+    let entry = scene.lightmaps.get(id);
+    let lightmap = entry.and_then(|l| Some((l, lightmaps.page(l.page)?)));
     ObjectData {
         model_matrix: model_matrix.to_cols_array(),
         use_sh,
-        lightmap_page: lightmap.map_or(0, |l| l.page + 1),
-        lightmap_directional: u32::from(lightmap.is_some() && lightmaps.directional()),
-        lightmap_st: lightmap.map_or([0.0; 4], |l| l.scale_offset),
+        lightmap_page: lightmap.map_or(0, |(l, _)| l.page + 1),
+        lightmap_directional: u32::from(lightmap.is_some_and(|(_, p)| p.directional)),
+        lightmap_st: lightmap.map_or([0.0; 4], |(l, p)| l.scale_offset.map(|v| v * p.scale)),
         in_bake: u32::from(scene.lightmaps.holds_bake() && bakes_mesh(scene, id)),
         sh,
         occlusion: probe_occlusion_at(scene, centre),
