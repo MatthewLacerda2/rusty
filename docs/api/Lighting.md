@@ -504,11 +504,11 @@ with it.
   under the active scene's `reflectionBudgetMB`. Only the active scene's fallback
   probe is one (`Reflection.SetFallback`, Unity's active scene's environment reflection
   wins); another scene's is an ordinary probe while its scene is not active.
-- **Shadowmask occlusion is read from the `"Single"` scene's probes alone.** An
-  additive scene's probes keep the occlusion its own bake wrote, but its channels are
-  its own `Mixed` lights', and the World's shadowmask channels are the `"Single"`
-  scene's (an additive load applies no lightmaps), so its probes read unoccluded:
-  a dynamic object among them takes the `Mixed` lights unshadowed by the probes.
+- **Shadowmask occlusion is read from every loaded scene's probes.** Each scene's
+  `Mixed` lights keep the channels their bake gave them, which join the World's
+  (*Lightmaps per loaded scene*, below), so a probe's occlusion is read against its
+  own scene's lights. A light that fell back on load (two overlapping lights on one
+  channel) leaves its probes' occlusion in that channel to the earlier light.
 - **Placement** plans for the active scene: its own static solids span the floor plan
   and the light probes' fallback grid, and every loaded scene's solids stand on it,
   roof it and block it, so a neighbour's wall still occludes.
@@ -822,6 +822,43 @@ lighting settings (above), whose defaults are the ones listed here.
   `Lighting.BakeLightmaps()` to keep them (`Lighting.Generate()` writes them itself). Needs a saved scene path (errors otherwise). `Lighting.ClearLightmaps()`
   drops the references (the files stay until the next bake).
 - **Moving or editing static geometry** after a bake leaves its lightmap stale; rebake.
+
+#### Lightmaps per loaded scene
+
+Each scene loaded with `Scene.Load(path, "Additive")` brings its own lightmaps, as
+Unity appends an additive scene's to `LightmapSettings.lightmaps`: its pages join the
+World's after those already loaded, and its entities' pages are offset past them. An
+unload takes its pages out and frees them on the GPU (`Debug.Stats().gpu_mb` falls);
+the other scenes' lightmaps draw as they did.
+
+- **One page array for every loaded scene.** The renderer binds each kind of page
+  (colour, direction, shadowmask) as one texture array, each scene's pages at its own
+  layers, so a draw and an SSR ray hit read any scene's page by its index. A load or
+  an unload rebuilds the array on the GPU: the scenes already bound are copied from
+  the old array, never read from disk again, and only the arriving scene's pages are
+  read (on a worker, in a window; its objects draw without their lightmap until they
+  land). The array's layers take the largest page any loaded scene has: a scene baked
+  with smaller pages sits in its layers' corner, so it costs as much GPU memory as a
+  page of the largest. Bake the scenes a game loads together at one *Max Lightmap
+  Size* to waste none. The caps stay whole-World: 256 pages and 1 GiB an array, over
+  every loaded scene; a World past them binds no lightmap and says so once. A scene
+  whose pages are of another format (a preview beside a final bake) draws without its
+  lightmap until it is rebaked. A scene with no direction pages draws non-directional
+  beside a directional one; one with no shadowmask reads its `Mixed` lights unmasked.
+- **A bake gathers every loaded scene and writes per scene**, as Unity bakes the
+  loaded scenes together: `Lighting.BakeLightmaps()` traces every loaded scene's static
+  geometry and lights, so a wall in one scene shadows and bounces onto a floor in the
+  next, and writes each scene's pages into that scene's own `<scene>.lightmaps/`
+  folder. Each scene's file keeps only its own pages, entries and channels, its pages
+  counted from 0. Every loaded scene must have a file (errors otherwise). To bake a
+  streamed map piece by piece: load a piece and its neighbours, bake, save the piece,
+  unload, move on. Generate Lighting writes the active scene's file only.
+- **Shadowmask channels are assigned over every loaded scene's lights** at bake time
+  (a directional light first, so it keeps one channel for the whole World). Scenes
+  baked apart can give two overlapping `Mixed` lights across their border the same
+  channel: on load, the later-loaded light falls back to `Baked`, as a fifth
+  overlapping light does in a bake, with a console warning naming both. Bake the
+  scenes loaded together to keep both.
 
 **Blender export.** The lightmap UV is the mesh's **second UV map**: add one in *Object Data
 Properties → UV Maps*, unwrap it with no overlapping islands (*Lightmap Pack*, or *Smart

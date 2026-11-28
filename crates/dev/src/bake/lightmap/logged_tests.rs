@@ -2,6 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 use super::logged::{bake_logged, read, watch};
+use super::scenes::Targets;
 use super::tests::{quick, scene, scene_path};
 use super::*;
 use crate::bake::progress::Line;
@@ -12,8 +13,9 @@ fn a_logged_bake_is_byte_identical_to_an_unlogged_one() {
     let (scene, ..) = scene();
     let input = gather_bake_input(&scene);
     let path = scene_path("logged_bytes");
-    let plain = bake_logged(&input, &quick(), &mut BakeLog::off(), &path).unwrap();
-    let (plain, untimed) = (plain.pages, plain.measured.times);
+    let mut plain =
+        bake_logged(&input, &quick(), &mut BakeLog::off(), &Targets::one(&path)).unwrap();
+    let (plain, untimed) = (plain.pages.remove(0), plain.measured.times);
     let now = Cell::new(Duration::ZERO);
     let lines: RefCell<Vec<Line>> = RefCell::default();
     let clock = || {
@@ -21,8 +23,8 @@ fn a_logged_bake_is_byte_identical_to_an_unlogged_one() {
         now.get()
     };
     let mut log = BakeLog::new(clock, |l| lines.borrow_mut().push(l));
-    let logged = bake_logged(&input, &quick(), &mut log, &path).unwrap();
-    let (logged, times) = (logged.pages, logged.measured.times);
+    let mut logged = bake_logged(&input, &quick(), &mut log, &Targets::one(&path)).unwrap();
+    let (logged, times) = (logged.pages.remove(0), logged.measured.times);
     drop(log);
     assert!(plain.maps > 0);
     assert_eq!(logged, plain, "a log never changes a byte");

@@ -18,6 +18,7 @@ pub(in crate::bake) mod logged;
 mod measure;
 mod pages;
 mod preview;
+pub mod scenes;
 mod spill;
 mod write;
 pub use job::{BakeOutcome, LightmapBakeJob};
@@ -54,19 +55,23 @@ pub fn bake_scene_lightmaps_logged(
     fits::fits(&input, settings, false)?;
     crate::memory::return_large_frees();
     stages.lap("gather");
-    let run = logged::bake_logged(&input, settings, log, scene_path)?;
+    let targets = scenes::Targets::of(scene, scene_path)?;
+    let run = logged::bake_logged(&input, settings, log, &targets)?;
     stages.push("trace", run.trace);
     stages.push("encode", run.encode);
     log.enter(Step::WritingLightmaps);
     let times = &run.measured.times;
     log.mesh_costs(times.iter().map(|t| mesh_cost(scene, t)).collect());
     let mut encoded = run.pages;
-    encoded.lights = rusty_lighting::lightmap::taken_lights(scene);
-    encoded.shadowmask = input.shadowmask.clone();
-    warn_missing_uvs(lightmap_receivers(&input), encoded.maps);
-    let written = apply_encoded(scene, scene_path, &encoded)?;
+    let lights = rusty_lighting::lightmap::taken_lights(scene);
+    for pages in &mut encoded {
+        pages.lights = lights.clone();
+        pages.shadowmask = input.shadowmask.clone();
+    }
+    let written = scenes::apply_scenes(scene, &targets, &encoded)?;
+    warn_missing_uvs(lightmap_receivers(&input), written);
     stages.lap("write");
-    let baked = (&encoded, &run.measured);
+    let baked = (&encoded[0], &run.measured);
     keep_report(scene, scene_path, (&input, settings), baked, &stages);
     Ok(written)
 }

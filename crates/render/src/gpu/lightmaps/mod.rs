@@ -62,6 +62,7 @@ impl Lightmaps {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn bind(
         &mut self,
         device: &wgpu::Device,
@@ -145,6 +146,7 @@ impl Lightmaps {
         self.in_line = in_line;
     }
 
+    #[cfg(test)]
     /// When false, instances must not read the lightmap array.
     pub(crate) fn resident(&self) -> bool {
         self.current.is_some()
@@ -194,6 +196,7 @@ impl Lightmaps {
             .sum()
     }
 
+    #[cfg(test)]
     pub(crate) fn directional(&self) -> bool {
         self.directions.is_some()
     }

@@ -62,6 +62,10 @@ impl LoadedScenes {
         scene.path.as_deref()
     }
 
+    pub fn handles(&self) -> Vec<u32> {
+        self.scenes.iter().map(|s| s.handle).collect()
+    }
+
     pub fn handle_of(&self, path: &str) -> Option<u32> {
         let found = self.scenes.iter().find(|s| s.path.as_deref() == Some(path));
         found.map(|s| s.handle)

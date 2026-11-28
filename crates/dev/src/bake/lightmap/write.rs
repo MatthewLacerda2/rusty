@@ -30,6 +30,16 @@ pub fn apply_encoded(
     scene_path: &str,
     encoded: &EncodedPages,
 ) -> Result<usize, String> {
+    scene.lightmaps = write_scene(scene, scene_path, encoded)?.into();
+    Ok(encoded.maps)
+}
+
+/// The old pages in its folder go.
+pub(super) fn write_scene(
+    scene: &Scene,
+    scene_path: &str,
+    encoded: &EncodedPages,
+) -> Result<LightmapSet, String> {
     let dir = lightmap_dir(scene_path);
     if encoded.maps == 0 {
         // No map, but the probes still mask by these channels and hold the Baked lights'
@@ -39,9 +49,8 @@ pub fn apply_encoded(
         set.fell_back = encoded.shadowmask.fell_back.clone();
         set.record_taken(&encoded.lights);
         warn_fell_back(&set);
-        scene.lightmaps = set.into();
         warn_unremoved(clear_pages(&dir, FINAL, &BTreeSet::new()));
-        return Ok(0);
+        return Ok(set);
     }
     let size = encoded.page_size;
     let set = match write_set(&dir, FINAL, encoded) {
@@ -78,9 +87,8 @@ pub fn apply_encoded(
             .unwrap_or_default()
     );
     let keep = stems(&set);
-    scene.lightmaps = set.into();
     warn_unremoved(clear_pages(&dir, FINAL, &keep));
-    Ok(encoded.maps)
+    Ok(set)
 }
 
 fn warn_unremoved(cleared: Result<(), String>) {

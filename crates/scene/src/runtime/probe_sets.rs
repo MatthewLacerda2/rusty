@@ -11,11 +11,6 @@ use crate::lighting::sh::Sh9;
 use crate::runtime::membership::Member;
 use crate::Scene;
 
-/// The `"Single"` scene's handle: the World's lightmaps, and so its shadowmask channels, are
-/// its bake (an additive load applies none, `skipped_bakes`), so only its probes' occlusion is
-/// read against them.
-const SINGLE: u32 = 0;
-
 #[derive(Clone, Debug, Default)]
 pub struct SceneProbes {
     pub light: ProbeVolume,
@@ -50,7 +45,7 @@ impl Scene {
     pub fn sample_probe_occlusion(&self, position: Vec3) -> Option<Vec4> {
         match self.loaded.scenes.is_empty() {
             true => self.probes.sample_occlusion(position),
-            false => self.with_probe_field(|f| f.sample_occlusion(position, SINGLE)),
+            false => self.with_probe_field(|f| f.sample_occlusion(position)),
         }
     }
 

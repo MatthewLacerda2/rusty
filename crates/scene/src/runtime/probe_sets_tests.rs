@@ -86,19 +86,18 @@ fn a_single_load_drops_every_parked_set() {
     assert_eq!(xs(&scene), [(0, vec![0.0])]);
 }
 
-/// An additive scene's occlusion is for its own scene's shadowmask channels, which the World
-/// does not hold: it reads unshadowed, the `"Single"` scene's as baked, whichever is active.
+/// Every loaded scene's channels are the World's (`LightmapSet::join`): each probe reads its own.
 #[test]
-fn only_the_single_scenes_occlusion_is_read() {
+fn every_loaded_scenes_occlusion_is_read() {
     let (mut scene, b) = two_sets();
     scene.probes.probes_mut()[0].occlusion = glam::Vec4::splat(0.25);
     scene.set_active_scene(b);
     scene.probes.probes_mut()[0].occlusion = glam::Vec4::ZERO;
     let at = |s: &Scene, x: f32| s.sample_probe_occlusion(Vec3::X * x).unwrap();
-    assert_eq!(at(&scene, 10.0), glam::Vec4::ONE, "on b's probe");
+    assert_eq!(at(&scene, 10.0), glam::Vec4::ZERO, "on b's probe");
     assert_eq!(at(&scene, 0.0), glam::Vec4::splat(0.25), "on the base's");
     scene.set_active_scene(0);
-    assert_eq!(at(&scene, 10.0), glam::Vec4::ONE, "parked or active alike");
+    assert_eq!(at(&scene, 10.0), glam::Vec4::ZERO, "parked or active alike");
 }
 
 /// Each scene may hold a fallback; the active scene's wins, the others are ordinary probes.
