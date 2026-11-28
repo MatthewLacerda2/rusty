@@ -30,7 +30,13 @@ fn two_scenes(x: f32) -> (Scene, u32, [u32; 3]) {
     scene.lightmaps.channels.insert(near, 0);
     let settings = scene.settings();
     let (far, floor) = (lamp(&mut scene, x), scene.add_entity("Floor".into()));
-    let b = scene.join_loaded(None, "b.scene".into(), settings, &[far, floor]);
+    let b = scene.join_loaded(
+        None,
+        "b.scene".into(),
+        settings,
+        &[far, floor],
+        Default::default(),
+    );
     let mut incoming = LightmapSet {
         pages: vec!["b.ktx2".into()],
         ..LightmapSet::default()
@@ -87,7 +93,13 @@ fn the_later_of_two_overlapping_lights_on_one_channel_draws_live_without_its_mas
 fn join_one(scene: &mut Scene, name: &str) -> (u32, u32) {
     let settings = scene.settings();
     let floor = scene.add_entity(name.into());
-    let handle = scene.join_loaded(None, format!("{name}.scene"), settings, &[floor]);
+    let handle = scene.join_loaded(
+        None,
+        format!("{name}.scene"),
+        settings,
+        &[floor],
+        Default::default(),
+    );
     let mut set = LightmapSet {
         pages: vec![format!("{name}.ktx2")],
         ..LightmapSet::default()

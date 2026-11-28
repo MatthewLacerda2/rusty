@@ -80,7 +80,8 @@ pub(super) fn start_occlusion(
             "Bake Occlusion failed: save the scene first".into(),
         );
     };
-    match OcclusionBakeJob::start(scene, reach(scene, Some(nav))) {
+    let several = rusty_edit::scenes::refuse_several_for_bake(scene, "Bake Occlusion");
+    match several.and_then(|()| OcclusionBakeJob::start(scene, reach(scene, Some(nav)))) {
         Ok(job) => {
             console.info("Baking occlusion culling in the background…".into());
             warn_unsaved(scene, &path, console);

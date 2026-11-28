@@ -9,7 +9,7 @@ mod upscale;
 
 use crate::gpu::ops::CountedQueue as _;
 pub(crate) use effect::{runs, wanted, EFFECT};
-pub(crate) use history::{begin, chain_size, upscales, TaaFrame, TaaHistory};
+pub(crate) use history::{begin, chain_size, sample_bias, upscales, TaaFrame, TaaHistory};
 pub(crate) use sharpen::Sharpen;
 
 use params::TaaParams;

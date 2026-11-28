@@ -7,6 +7,7 @@ mod follow;
 mod kept;
 mod metallic;
 mod ripples;
+mod streamed;
 mod transparent;
 
 use glam::Vec3;

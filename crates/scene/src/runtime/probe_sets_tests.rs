@@ -11,7 +11,7 @@ fn two_sets() -> (Scene, u32) {
     scene.reflection_probes.add(Vec3::ZERO, Vec3::ONE);
     let settings = scene.settings();
     let base = Some("base.scene".to_string());
-    let b = scene.join_loaded(base, "b.scene".into(), settings, &[]);
+    let b = scene.join_loaded(base, "b.scene".into(), settings, &[], Default::default());
     let mut probes = SceneBakes::default();
     probes.light.add_probe(Vec3::X * 10.0);
     probes.reflection.add(Vec3::X * 10.0, Vec3::ONE);

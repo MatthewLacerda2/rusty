@@ -48,6 +48,7 @@ pub fn bake_scene_lightmaps_logged(
     settings: &BakeSettings,
     log: &mut BakeLog,
 ) -> Result<usize, String> {
+    rusty_edit::scenes::refuse_several_for_bake(scene, "Lighting.BakeLightmaps")?;
     let scene_path = scene_path.ok_or(UNSAVED)?;
     let mut stages = Stages::start();
     spill::sweep(scene_path);

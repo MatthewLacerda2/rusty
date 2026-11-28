@@ -1,5 +1,5 @@
 //! The editor's bake queue: each scene opened in turn and Generate Lighting's own job run
-//! on it, then the first scene opened again.
+//! on it, then the scenes loaded at its start opened again.
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -20,6 +20,7 @@ pub use card::draw;
 pub struct EditorQueue {
     runner: Runner,
     origin: String,
+    loaded: rusty_edit::scenes::LoadedSet,
     current: Option<(usize, String)>,
 }
 
@@ -92,6 +93,7 @@ fn take_request(editor: &mut EditorUi, scene: &mut Scene, console: &mut ConsoleL
     editor.dev.bake_queue.running = Some(EditorQueue {
         runner,
         origin,
+        loaded: rusty_edit::scenes::LoadedSet::of(scene),
         current: None,
     });
 }
@@ -202,7 +204,7 @@ fn end(editor: &mut EditorUi, scene: &mut Scene, console: &mut ConsoleLogs, erro
     scene.lighting_queue = None;
     let elsewhere = editor.current_scene_path().as_deref() != Some(&queue.origin);
     if !editor.unsaved(scene) && (elsewhere || baked(&queue)) {
-        editor.open_scene(scene, console, &queue.origin, false);
+        reopen(editor, scene, console, &queue);
     }
     let summary = queue.runner.summary();
     let error_stop = error.is_some();
@@ -216,6 +218,25 @@ fn end(editor: &mut EditorUi, scene: &mut Scene, console: &mut ConsoleLogs, erro
         _ if error_stop || queue.runner.queue().failed() > 0 => BakeStatus::Failed(line),
         _ => BakeStatus::Done(line),
     };
+}
+
+fn reopen(
+    editor: &mut EditorUi,
+    scene: &mut Scene,
+    console: &mut ConsoleLogs,
+    queue: &EditorQueue,
+) {
+    let base = queue.loaded.base().unwrap_or(&queue.origin).to_string();
+    if !editor.open_scene(scene, console, &base, false) {
+        return;
+    }
+    let (active, warnings) = rusty_edit::scenes::rejoin(scene, &queue.loaded);
+    for line in warnings {
+        console.warn(format!("Bake queue: not reopened: {line}"));
+    }
+    if active.is_some() {
+        editor.set_current_scene_path(active);
+    }
 }
 
 fn baked(queue: &EditorQueue) -> bool {

@@ -120,5 +120,6 @@ fn a_request_with_nothing_to_resume_reads_refused() {
     assert!(why.contains("no bake queue"), "{why}");
 }
 
+mod loaded_set;
 mod saves;
 mod unsaved;

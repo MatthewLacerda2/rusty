@@ -52,7 +52,7 @@ pub(super) fn two_scenes(name: &str, walled: bool) -> (Scene, u32, u32) {
         scene_path(&format!("{name}_a")),
         scene_path(&format!("{name}_b")),
     );
-    let handle = scene.join_loaded(Some(a), b, settings, &[floor]);
+    let handle = scene.join_loaded(Some(a), b, settings, &[floor], Default::default());
     (scene, floor, handle)
 }
 
