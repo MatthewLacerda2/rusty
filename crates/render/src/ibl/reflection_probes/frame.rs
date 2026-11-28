@@ -15,18 +15,16 @@ impl Renderer {
 
     /// A bake capture reflects the sky alone, as Unity's one reflection bounce does: a cube
     /// it read would be the last bake's, so every bake would differ from the one before.
-    /// Placed in the World's space: a floating origin's shift moves their copies.
+    /// Every loaded scene's probes (`Scene::reflection_candidates`), copies moved by a shift.
     fn bindable_probes<'a>(&self, scene: &'a Scene) -> Cow<'a, [ReflectionProbe]> {
-        let listed = match self.capture.static_only {
-            true => &[],
-            false => (self.switches).listed(
-                RenderSwitch::ReflectionProbes,
-                &scene.reflection_probes.probes,
-            ),
-        };
+        let on = self.switches.on(RenderSwitch::ReflectionProbes);
+        if self.capture.static_only || !on {
+            return Cow::Borrowed(&[]);
+        }
+        let listed = scene.reflection_candidates();
         let origin = &scene.loaded.origin;
         if origin.is_zero() {
-            return Cow::Borrowed(listed);
+            return listed;
         }
         let by = -origin.offset_f32();
         let moved = |p: &ReflectionProbe| ReflectionProbe {
@@ -40,7 +38,7 @@ impl Renderer {
 
     fn place_reflection_probes(&mut self, scene: &Scene, camera_pos: Vec3) -> bool {
         let probes = self.bindable_probes(scene);
-        let probes = &probes[..];
+        let probes = &*probes;
         let budget = scene.lighting_settings.reflections.budget_bytes();
         let format = self.reflection_probes.format();
         let mut wanted: Vec<(usize, CubeShape)> = Vec::new();

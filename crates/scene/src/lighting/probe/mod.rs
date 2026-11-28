@@ -2,8 +2,12 @@
 //! `ProbeVolume`'s methods, which drop the stale index and move the revision the renderer
 //! reads.
 
+pub mod change;
+mod field;
 mod index;
 mod sample;
+
+pub use field::ProbeField;
 
 use std::sync::OnceLock;
 
@@ -77,16 +81,9 @@ pub struct ProbeVolume {
     index: OnceLock<Option<ProbeIndex>>,
     #[serde(skip)]
     revision: Revision,
-    /// The floating origin's offset: a sample at a World position reads the authored one.
-    #[serde(skip)]
-    origin: Vec3,
 }
 
 impl ProbeVolume {
-    pub fn set_origin(&mut self, offset: Vec3) {
-        self.origin = offset;
-    }
-
     pub fn new() -> Self {
         Self::default()
     }

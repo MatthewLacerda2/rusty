@@ -5,5 +5,6 @@ pub mod load;
 pub mod loads;
 pub mod membership;
 pub mod origin;
+pub mod probe_sets;
 pub mod renumber;
 mod shift;
