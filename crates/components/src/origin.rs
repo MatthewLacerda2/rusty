@@ -5,8 +5,8 @@ use glam::{Mat4, Vec3};
 
 use crate::particle::{EmitterFrame, SimulationSpace};
 use crate::{
-    AIPerceptionComponent, LineComponent, Memory, NavMeshAgentComponent, NavMeshObstacleComponent,
-    ParticleEmitterComponent, TrailComponent,
+    AIPerceptionComponent, AnimatorComponent, IkTarget, LineComponent, Memory,
+    NavMeshAgentComponent, NavMeshObstacleComponent, ParticleEmitterComponent, TrailComponent,
 };
 
 impl NavMeshAgentComponent {
@@ -69,6 +69,19 @@ impl Memory {
 impl AIPerceptionComponent {
     pub fn shift_origin(&mut self, by: Vec3) {
         self.memory.shift_origin(by);
+    }
+}
+
+impl AnimatorComponent {
+    /// An IK point is a world-space goal; one aimed at an entity follows that entity.
+    pub fn shift_origin(&mut self, by: Vec3) {
+        for c in &mut self.ik {
+            for goal in [&mut c.target, &mut c.hint].into_iter().flatten() {
+                if let IkTarget::Point(p) = goal {
+                    *p += by;
+                }
+            }
+        }
     }
 }
 

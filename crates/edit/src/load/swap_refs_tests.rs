@@ -46,3 +46,22 @@ fn a_surviving_marker_targeting_a_non_survivor_ends_with_no_target() {
     );
     assert_eq!(s.world.joint(hud).unwrap().connected_body, None);
 }
+
+#[test]
+fn the_origin_follows_a_surviving_focus_and_drops_one_that_died() {
+    for keep in [false, true] {
+        let mut s = Scene::new();
+        let player = s.add_entity("Player".to_string());
+        s.loaded.origin.focus = Some(player);
+        if keep {
+            s.dont_destroy_on_load(player);
+        }
+        let mut level = Scene::new();
+        assert_eq!(level.add_entity("Prop".to_string()), player);
+        let survivors = s.load_survivors();
+        let path = "rusty_2507_no_dir/level.scene";
+        crate::load::swap_in(&mut s, to_scene_data(&level), path, &survivors).unwrap();
+        let focus = s.loaded.origin.focus;
+        assert_eq!(focus, keep.then_some(player), "kept: {keep}");
+    }
+}

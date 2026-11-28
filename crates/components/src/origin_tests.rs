@@ -1,7 +1,10 @@
 use glam::{Mat4, Quat, Vec3};
 
 use crate::particle::{EmitterFrame, Particle, ParticleSimulation, SimulationSpace};
-use crate::{Known, LineComponent, NavMeshAgentComponent, ParticleEmitterComponent, Sense};
+use crate::{
+    AnimatorComponent, IkConstraint, IkTarget, Known, LineComponent, NavMeshAgentComponent,
+    ParticleEmitterComponent, Sense,
+};
 
 const BY: Vec3 = Vec3::new(-4096.0, 0.0, 1024.0);
 
@@ -98,4 +101,17 @@ fn a_local_emitter_carries_nothing_on_its_next_tick() {
         Vec3::X * 5001.0 + BY,
         "anchor over base carries the GPU births"
     );
+}
+
+#[test]
+fn an_ik_point_moves_and_an_entity_goal_stays() {
+    let mut a = AnimatorComponent::default();
+    let mut look = IkConstraint::aim("Look", vec!["Head".into()]);
+    look.target = Some(IkTarget::Point(Vec3::X * 30_010.0));
+    look.hint = Some(IkTarget::Entity(7));
+    a.set_ik(look);
+    a.shift_origin(BY);
+    let look = &a.ik[0];
+    assert_eq!(look.target, Some(IkTarget::Point(Vec3::X * 30_010.0 + BY)));
+    assert_eq!(look.hint, Some(IkTarget::Entity(7)));
 }

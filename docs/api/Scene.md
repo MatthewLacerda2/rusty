@@ -449,7 +449,8 @@ shaking near the camera and as bodies straying off course).
   the sim's state alone, so a replay shifts on the same tick.
 - **What moves:** every root `Transform` (children ride them), every physics body
   with its velocity kept, the navmesh and every agent's path (nothing is rebaked),
-  obstacles, particles (on the GPU too), trails, world-space `Line` points, decals,
+  obstacles, particles (on the GPU too), trails, world-space `Line` points, IK points
+  (`Animator.SetIKTarget`, `Animator.SetIKHint`), decals,
   debug lines, AI memory, `Transform.position` tweens, environment queries in flight,
   the camera and what audio remembers, so nothing reads the
   shift as motion: no doppler chirp, no motion-vector streak, no blend across it.
@@ -458,11 +459,13 @@ shaking near the camera and as bodies straying off course).
   probe boxes, the PVS) is read with the offset added; scene files stay in authored
   coordinates. Stop puts the World back where it was authored; a `"Single"` load
   shifts it back to authored space before the new scene lands (its
-  `DontDestroyOnLoad` survivors with it); an `"Additive"` scene joins at the shifted
-  place.
+  `DontDestroyOnLoad` survivors with it, and a focus that was not one goes back to
+  the main camera); an `"Additive"` scene joins at the shifted place, with the
+  world-space data its file stores (a world-space `Line`'s points, an agent's target).
 - **Scripts** see shifted positions everywhere. One that keeps positions in its own
   variables moves them in `OnOriginShift(id, dx, dy, dz)`, which every active script
-  gets on the shift tick; `Scene.GetOrigin()` gives the accumulated offset, to
+  gets on the shift tick (and the survivors of a `"Single"` load get before it lands,
+  with the offset back to authored space); `Scene.GetOrigin()` gives the accumulated offset, to
   report or store an absolute position.
 
 ### Prefabs

@@ -71,3 +71,32 @@ fn world_decals_and_debug_lines_move_with_the_world() {
     let line = s.debug_lines.lines().next().copied().unwrap();
     assert_eq!((line.from, line.to), (by, Vec3::X + by));
 }
+
+#[test]
+fn a_joined_scene_brings_its_world_space_data_and_leaves_the_rest() {
+    use rusty_components::{LineComponent, NavMeshAgentComponent};
+    let mut s = Scene::new();
+    let line = LineComponent {
+        use_world_space: true,
+        positions: vec![Vec3::X * 30_100.0],
+        ..Default::default()
+    };
+    let agent = NavMeshAgentComponent {
+        target: Vec3::X * 30_100.0,
+        ..Default::default()
+    };
+    let old = s.add_entity("Old".to_string());
+    s.world.set_line(old, Some(line.clone()));
+    let by = s.shift_origin(IVec3::X * 29);
+    let root = s.add_entity("Joined".to_string());
+    let child = s.add_entity("Child".to_string());
+    s.set_parent(child, Some(root)).unwrap();
+    s.world.set_line(child, Some(line));
+    s.world.set_nav_agent(root, Some(agent));
+    s.join_shifted(&[root]);
+    let at = Vec3::X * 30_100.0 + by;
+    assert_eq!(s.world.line(child).unwrap().positions, vec![at]);
+    assert_eq!(s.world.nav_agent(root).unwrap().target, at);
+    let old = &s.world.line(old).unwrap().positions;
+    assert_eq!(old, &vec![at], "shifted once, by the World's shift");
+}
