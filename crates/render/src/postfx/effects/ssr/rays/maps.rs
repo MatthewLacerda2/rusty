@@ -214,30 +214,7 @@ impl Renderer {
         keys.dedup();
         let resident = |(role, map): (Role, &MapRef)| self.texture_for(map, role.kind());
         let textures = layered(&mut keys, limit, resident);
-        let rays = &mut self.ssr_rays;
-        if rays.maps.is_none() {
-            #[cfg(test)]
-            {
-                rays.maps_builds += 1;
-            }
-            rays.maps = Some(HitMaps::new(&self.device));
-        }
-        let maps = rays.maps.as_mut().expect("made above");
-        let passes = &self.post_passes.ssr.rays;
-        let _packed = maps.pack((&self.device, &self.queue), passes, &textures);
-        #[cfg(test)]
-        {
-            rays.layers_packed += _packed;
-        }
-        let maps = rays.maps.as_mut().expect("made above");
-        for layer in std::mem::take(&mut maps.unmipped) {
-            self.mip_generator.generate_layer(
-                &self.device,
-                &self.queue,
-                (&maps.texture, layer),
-                TextureKind::Colour,
-            );
-        }
+        self.pack_ray_maps(&textures);
         let records = &self.retained.records;
         let mut slots = vec![[NO_LAYER; 2]; records.table().records().0.len()];
         for (name, key) in worn {
@@ -250,9 +227,35 @@ impl Renderer {
                 }
             }
         }
+        let maps = self.ssr_rays.maps.as_mut().expect("packed above");
         if slots != maps.slots {
             maps.layers = layers_buffer(&self.device, &slots);
             maps.slots = slots;
+        }
+    }
+
+    fn pack_ray_maps(&mut self, textures: &[Rc<GpuTexture>]) {
+        let rays = &mut self.ssr_rays;
+        if rays.maps.is_none() {
+            #[cfg(test)]
+            {
+                rays.maps_builds += 1;
+            }
+            rays.maps = Some(HitMaps::new(&self.device));
+        }
+        let maps = rays.maps.as_mut().expect("made above");
+        let passes = &self.post_passes.ssr.rays;
+        let packed = maps.pack((&self.device, &self.queue), passes, textures);
+        #[cfg(test)]
+        {
+            rays.layers_packed += packed;
+        }
+        #[cfg(not(test))]
+        let _ = packed;
+        let maps = rays.maps.as_mut().expect("made above");
+        for layer in std::mem::take(&mut maps.unmipped) {
+            let at = (&maps.texture, layer);
+            (self.mip_generator).generate_layer(&self.device, &self.queue, at, TextureKind::Colour);
         }
     }
 }

@@ -4,7 +4,7 @@
 use glam::Vec3;
 
 use super::gpu_tests::{boxes, dropped, gradient};
-use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
+use crate::{RenderView, OFFSCREEN_FORMAT};
 use rusty_asset::MapRef;
 use rusty_components::CameraComponent;
 use rusty_core::settings::render_scale::RenderScale;
