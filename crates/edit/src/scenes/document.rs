@@ -41,13 +41,9 @@ pub(crate) fn document(scene: &Scene, handle: u32) -> Option<Document> {
         _ => scene.settings(),
     };
     let carried = file.carried.as_deref();
-    let mut rest = Rest::of(scene, carried, || {
+    let rest = Rest::of(scene, handle, carried, || {
         own_lightmaps(lightmaps, &ids, next_written)
     });
-    // Each scene's probes are its own set, live in the World (`Scene::probes_of`).
-    if let Some((light, reflection)) = scene.probes_of(handle) {
-        (rest.probes, rest.reflection_probes) = (light.clone(), reflection.clone());
-    }
     let data = SceneData {
         entities,
         next_entity_id: next_written,
@@ -97,7 +93,21 @@ struct Rest {
 }
 
 impl Rest {
-    fn of(scene: &Scene, carried: Option<&SceneData>, own: impl FnOnce() -> LightmapSet) -> Self {
+    /// Each scene's probes are its own set, live in the World (`Scene::probes_of`).
+    fn of(
+        scene: &Scene,
+        handle: u32,
+        carried: Option<&SceneData>,
+        own: impl FnOnce() -> LightmapSet,
+    ) -> Self {
+        let mut rest = Self::kept(scene, carried, own);
+        if let Some((light, reflection)) = scene.probes_of(handle) {
+            (rest.probes, rest.reflection_probes) = (light.clone(), reflection.clone());
+        }
+        rest
+    }
+
+    fn kept(scene: &Scene, carried: Option<&SceneData>, own: impl FnOnce() -> LightmapSet) -> Self {
         match carried {
             Some(c) => Self {
                 layers: c.layers.clone(),

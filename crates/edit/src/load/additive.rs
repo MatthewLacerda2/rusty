@@ -38,10 +38,7 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
     } = prepared;
     let skipped = skipped_bakes(document.data(), &sidecars);
     let carried = carried(document.data());
-    let mut incoming = staged(document);
-    if let Err(why) = apply_lighting_sidecar(&mut incoming, sidecars.lighting) {
-        log::warn!("[Lighting] {why}: the additive scene's probes are unbaked");
-    }
+    let mut incoming = staged_lit(document, sidecars.lighting);
     let ids = incoming.world.ids().to_vec();
     let moves = Moves::past(ids.iter().copied(), scene.world.next_id());
     let (renames, _) = merge_materials(scene, &incoming.materials, Merge::Uniquify);
@@ -83,6 +80,17 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
         disagrees,
         file,
     }
+}
+
+fn staged_lit(
+    document: rusty_scene::rehydrate::RehydratedScene,
+    lighting: rusty_scene::lighting::io::LightingFile,
+) -> Scene {
+    let mut incoming = staged(document);
+    if let Err(why) = apply_lighting_sidecar(&mut incoming, lighting) {
+        log::warn!("[Lighting] {why}: the additive scene's probes are unbaked");
+    }
+    incoming
 }
 
 /// The staged scene holds the file's ids.
