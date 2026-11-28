@@ -274,7 +274,7 @@ mod tests {
             let mut s = scene.borrow_mut();
             let settings = s.settings();
             let base = Some("base.scene".to_string());
-            let b = s.join_loaded(base, "b.scene".into(), settings, &[]);
+            let b = s.join_loaded(base, "b.scene".into(), settings, &[], Default::default());
             let light = neighbour.probes.clone();
             let probes = rusty_scene::runtime::probe_sets::SceneBakes {
                 light,

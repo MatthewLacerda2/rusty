@@ -43,6 +43,7 @@ pub fn bake_lighting(
     log: &mut BakeLog,
 ) -> Result<LightingBakeReport, String> {
     super::generate_lighting::refuse_while_baking(scene)?;
+    rusty_edit::scenes::refuse_several_for_bake(scene, "Lighting.Bake")?;
     log.enter(crate::bake::progress::Step::ProbePlacement);
     let mut job = start_lighting(scene, scene_path, nav, params)?;
     run_to_end(&mut job, scene, say, log)?;

@@ -153,7 +153,7 @@ path and the runtime falls back to the skybox. `Move`/`SetBox`/`SetCubemap`/`Set
 | `Reflection.SetCubemap` | `(index, path)` | — (point the probe at a baked cubemap KTX2 file) |
 | `Reflection.Set` | `(index, { position?, boxMin?, boxMax?, rotation?, shape?, radius?, cubemap?, boxProjection?, blendDistance?, importance?, resolution?, nearClip?, farClip?, shadows?, intensity?, manual? })` | — (changes only the fields it names, each clamped to its range) |
 | `Reflection.Get` | `(index)` | every field above as a table, or `nil` |
-| `Reflection.Bake` *(dev-only)* | `()` | `true` if the bake ran, `false` if no GPU/software adapter was available (skipped, nothing written or removed) — the real prefiltered cubemap bake. With **no probes it is not a no-op**: it deletes every cube in the scene's `<scene file>.reflections/` folder and returns `true` |
+| `Reflection.Bake` *(dev-only)* | `()` | `true` if the bake ran, `false` if no GPU/software adapter was available (skipped, nothing written or removed) — the real prefiltered cubemap bake. With **no probes it is not a no-op**: it deletes every cube in the scene's `<scene file>.reflections/` folder and returns `true`. Refused with several scenes loaded (*Authoring several scenes* in `Scene.md`) |
 | `Reflection.Remove` | `(index)` | — |
 | `Reflection.Clear` | `()` | — (removes every probe) |
 | `Reflection.Count` | `()` | probe count |

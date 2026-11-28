@@ -93,7 +93,7 @@ walkable span, as Unity draws it (#1910).
 
 | Function | Signature | Returns / Effect |
 |---|---|---|
-| `Navigation.Bake` | `()` | bakes the navmesh in full now; in a dev build in edit mode also saves it beside the scene, returning `true` when `<scene>.navmesh` was written (`false`: an unsaved scene, whose first save writes it, Play, or a ship build) |
+| `Navigation.Bake` | `()` | bakes the navmesh in full now; in a dev build in edit mode also saves it beside the scene, returning `true` when `<scene>.navmesh` was written (`false`: an unsaved scene, whose first save writes it, Play, or a ship build); in edit mode refused with several scenes loaded (*Authoring several scenes* in `Scene.md`) |
 | `Navigation.GetBakeReport` *(dev-only)* | `()` | the report the last `Navigation.Bake()` that wrote `<scene>.navmesh` wrote beside it, as a table (below); `nil` when the scene is unsaved or never baked |
 
 A bake that writes `<scene>.navmesh` also writes **`<scene>.bake/navmesh.json`** (#1980):

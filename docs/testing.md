@@ -835,7 +835,9 @@ make editor-capture OUT=after.png ARGS="--select Player"
 ```
 
 Options: `--project <dir>` (default `./project`), `--scene <path>` (a `.scene` in the
-project; default: the built-in default scene, in memory), `--select
+project; default: the built-in default scene, in memory), `--additive <path>` (a `.scene`
+loaded beside `--scene`'s as `Scene.Load(path, "Additive")` does, so the hierarchy shows a
+group per scene; repeatable), `--select
 <name>`, `--select-asset <path>` (project-relative, e.g. `assets/scenes/a.scene`: open an asset's Inspector card — a `.scene`'s bake
 buttons, an image, audio or prefab card; exclusive with `--select`), `--frame` (frame the selection in the Scene view, as the F key does),
 `--inspect-reflection-probe <i>` (reflection probe `i` inspected first, as
@@ -1476,7 +1478,9 @@ every binary's open makes them.
     says so. Beside it, `gpu_allocated_mb` (what of those blocks live
     allocations use, where the allocator report tells it: not on Metal) and the
     renderer's own resident bytes by kind, which follow the scene where `gpu_mb`
-    does not: `gpu_texture_mb` (image textures by path), `gpu_lightmap_mb` (the
+    does not: `gpu_texture_mb` (image textures by path, as many mip levels as
+    streaming keeps: the bench streams as a window does, and
+    `--set texture_streaming.active=false` measures without it), `gpu_lightmap_mb` (the
     lightmap page arrays) and `gpu_reflection_mb` (the reflection probes' cube
     array), `gpu_mesh_mb` (the mesh vertex and index buffers) and
     `gpu_cluster_pool_mb` (what the clustered meshes lease of the cluster pool),

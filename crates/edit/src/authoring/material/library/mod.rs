@@ -48,7 +48,7 @@ pub fn entity_keys(entity: &Entity) -> Vec<String> {
     named.into_iter().map(|(_, key)| key).collect()
 }
 
-fn entity_users(
+pub(crate) fn entity_users(
     id: u32,
     material: Option<&MaterialComponent>,
     particles: Option<&ParticleEmitterComponent>,

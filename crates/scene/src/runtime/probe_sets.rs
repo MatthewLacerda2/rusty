@@ -13,9 +13,8 @@ use crate::lighting::sh::Sh9;
 use crate::runtime::membership::Member;
 use crate::Scene;
 
-/// The `"Single"` scene's handle: the World's lightmaps, and so its shadowmask channels, are
-/// its bake (an additive load applies none, `skipped_bakes`), so only its probes' occlusion is
-/// read against them.
+/// The `"Single"` scene's handle: the World's lightmaps (and shadowmask channels) are its bake,
+/// so only its probes' occlusion reads them.
 const SINGLE: u32 = 0;
 
 #[derive(Clone, Debug, Default)]
@@ -81,9 +80,8 @@ impl Scene {
         sets.into_iter().flat_map(|(_, s)| &s.probes).collect()
     }
 
-    /// Every loaded scene's probes, as `all_reflection_probes`, with one fallback: the active
-    /// scene's, as Unity's active scene's environment reflection wins. Another scene's
-    /// fallback is an ordinary probe while it is not active.
+    /// Every loaded scene's probes with one fallback, the active scene's (Unity's environment
+    /// reflection); another's is an ordinary probe.
     pub fn reflection_candidates(&self) -> Cow<'_, [ReflectionProbe]> {
         let own = &self.reflection_probes.probes;
         let handle = self.own_handle();
@@ -116,6 +114,24 @@ impl Scene {
         let at = sets.partition_point(|(h, _)| *h < handle);
         sets.insert(at, (handle, own));
         sets
+    }
+
+    /// The World's while it is active, else its parked ones.
+    pub fn probes_of(&self, handle: u32) -> Option<(&ProbeVolume, &ReflectionProbeSet)> {
+        if handle == self.own_handle() {
+            return Some((&self.probes, &self.reflection_probes));
+        }
+        let entry = self.loaded.scenes.iter().find(|s| s.handle == handle)?;
+        let parked = entry.parked.as_ref()?;
+        Some((&parked.light, &parked.reflection))
+    }
+
+    pub fn pvs_of(&self, handle: u32) -> Option<&SceneOcclusion> {
+        if handle == self.own_handle() {
+            return Some(&self.occlusion);
+        }
+        let entry = self.loaded.scenes.iter().find(|s| s.handle == handle)?;
+        Some(&entry.parked.as_ref()?.pvs)
     }
 
     pub fn park_bakes(&mut self, handle: u32, probes: SceneBakes) {

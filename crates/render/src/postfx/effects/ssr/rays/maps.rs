@@ -50,10 +50,33 @@ pub(super) struct HitMaps {
     pub layers: wgpu::Buffer,
     pub clamp: wgpu::Sampler,
     pub repeat: wgpu::Sampler,
-    maps: Vec<Weak<GpuTexture>>,
+    texture: wgpu::Texture,
+    packed: Vec<Packed>,
     slots: Vec<[u32; 2]>,
-    /// Packed, its mips still to make (`MipGenerator` is the renderer's).
-    texture_for_mips: Option<wgpu::Texture>,
+    unmipped: Vec<u32>,
+}
+
+/// A layer's map's content, and its top's side when streamed below `SIZE`.
+struct Packed {
+    content: Weak<()>,
+    coarse: Option<u32>,
+}
+
+impl Packed {
+    fn of(map: &GpuTexture) -> Self {
+        let size = map.texture.size();
+        let top = size.width.min(size.height);
+        let streamed = map.mips.is_some_and(|m| m.dropped > 0);
+        Self {
+            content: Rc::downgrade(&map.content),
+            coarse: (streamed && top < SIZE).then_some(top),
+        }
+    }
+
+    fn holds(&self, map: &GpuTexture) -> bool {
+        let now = Self::of(map);
+        self.content.ptr_eq(&now.content) && self.coarse == now.coarse
+    }
 }
 
 fn sampler(device: &wgpu::Device, mode: wgpu::AddressMode) -> wgpu::Sampler {
@@ -97,37 +120,43 @@ fn layers_buffer(device: &wgpu::Device, slots: &[[u32; 2]]) -> wgpu::Buffer {
 
 impl HitMaps {
     pub(super) fn new(device: &wgpu::Device) -> Self {
-        let view = array(device, 1).create_view(&wgpu::TextureViewDescriptor {
-            dimension: Some(wgpu::TextureViewDimension::D2Array),
-            ..Default::default()
-        });
+        let texture = array(device, 1);
         Self {
-            view,
+            view: array_view(&texture),
             layers: layers_buffer(device, &[]),
             clamp: crate::gpu::linear_clamp(device),
             repeat: sampler(device, wgpu::AddressMode::Repeat),
-            maps: Vec::new(),
+            texture,
+            packed: Vec::new(),
             slots: Vec::new(),
-            texture_for_mips: None,
+            unmipped: Vec::new(),
         }
     }
 
-    /// Packs `maps` again when they are not the ones packed: never per frame.
+    /// Re-packs changed layers, all on a new count; how many.
     fn pack(
         &mut self,
         gpu: (&wgpu::Device, &wgpu::Queue),
         passes: &RayPasses,
         maps: &[Rc<GpuTexture>],
-    ) {
-        let same = |(a, b): (&Weak<GpuTexture>, &Rc<GpuTexture>)| a.ptr_eq(&Rc::downgrade(b));
-        if self.maps.len() == maps.len() && self.maps.iter().zip(maps).all(same) {
-            return;
-        }
+    ) -> usize {
         let (device, queue) = gpu;
-        let texture = array(device, maps.len() as u32);
+        let whole = self.packed.len() != maps.len();
+        let stale: Vec<u32> = (0..)
+            .zip(maps)
+            .filter(|(at, map)| whole || !self.packed[*at as usize].holds(map))
+            .map(|(at, _)| at)
+            .collect();
+        if stale.is_empty() {
+            return 0;
+        }
+        if whole {
+            self.texture = array(device, maps.len() as u32);
+            self.view = array_view(&self.texture);
+        }
         let mut encoder = device.create_command_encoder(&Default::default());
-        for (layer, map) in (0..).zip(maps) {
-            let target = texture.create_view(&wgpu::TextureViewDescriptor {
+        for &layer in &stale {
+            let target = self.texture.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(wgpu::TextureViewDimension::D2),
                 base_mip_level: 0,
                 mip_level_count: Some(1),
@@ -135,16 +164,22 @@ impl HitMaps {
                 array_layer_count: Some(1),
                 ..Default::default()
             });
+            let map = &maps[layer as usize];
             passes.resample(device, &mut encoder, (&map.view, &self.clamp), &target);
         }
         queue.counted_submit([encoder.finish()]);
-        self.view = texture.create_view(&wgpu::TextureViewDescriptor {
-            dimension: Some(wgpu::TextureViewDimension::D2Array),
-            ..Default::default()
-        });
-        self.maps = maps.iter().map(Rc::downgrade).collect();
-        self.texture_for_mips = Some(texture);
+        self.packed = maps.iter().map(|m| Packed::of(m)).collect();
+        let count = stale.len();
+        self.unmipped = stale;
+        count
     }
+}
+
+fn array_view(texture: &wgpu::Texture) -> wgpu::TextureView {
+    texture.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2Array),
+        ..Default::default()
+    })
 }
 
 /// Keeps the first `limit` resident `keys`, returning their textures.
@@ -179,27 +214,7 @@ impl Renderer {
         keys.dedup();
         let resident = |(role, map): (Role, &MapRef)| self.texture_for(map, role.kind());
         let textures = layered(&mut keys, limit, resident);
-        let rays = &mut self.ssr_rays;
-        if rays.maps.is_none() {
-            #[cfg(test)]
-            {
-                rays.maps_builds += 1;
-            }
-            rays.maps = Some(HitMaps::new(&self.device));
-        }
-        let maps = rays.maps.as_mut().expect("made above");
-        let passes = &self.post_passes.ssr.rays;
-        maps.pack((&self.device, &self.queue), passes, &textures);
-        if let Some(texture) = maps.texture_for_mips.take() {
-            for layer in 0..texture.depth_or_array_layers() {
-                self.mip_generator.generate_layer(
-                    &self.device,
-                    &self.queue,
-                    (&texture, layer),
-                    TextureKind::Colour,
-                );
-            }
-        }
+        self.pack_ray_maps(&textures);
         let records = &self.retained.records;
         let mut slots = vec![[NO_LAYER; 2]; records.table().records().0.len()];
         for (name, key) in worn {
@@ -212,9 +227,35 @@ impl Renderer {
                 }
             }
         }
+        let maps = self.ssr_rays.maps.as_mut().expect("packed above");
         if slots != maps.slots {
             maps.layers = layers_buffer(&self.device, &slots);
             maps.slots = slots;
+        }
+    }
+
+    fn pack_ray_maps(&mut self, textures: &[Rc<GpuTexture>]) {
+        let rays = &mut self.ssr_rays;
+        if rays.maps.is_none() {
+            #[cfg(test)]
+            {
+                rays.maps_builds += 1;
+            }
+            rays.maps = Some(HitMaps::new(&self.device));
+        }
+        let maps = rays.maps.as_mut().expect("made above");
+        let passes = &self.post_passes.ssr.rays;
+        let packed = maps.pack((&self.device, &self.queue), passes, textures);
+        #[cfg(test)]
+        {
+            rays.layers_packed += packed;
+        }
+        #[cfg(not(test))]
+        let _ = packed;
+        let maps = rays.maps.as_mut().expect("made above");
+        for layer in std::mem::take(&mut maps.unmipped) {
+            let at = (&maps.texture, layer);
+            (self.mip_generator).generate_layer(&self.device, &self.queue, at, TextureKind::Colour);
         }
     }
 }

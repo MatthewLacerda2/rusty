@@ -49,6 +49,7 @@ impl LightmapBakeJob {
         settings: BakeSettings,
         view: Option<BakeView>,
     ) -> Result<Self, String> {
+        rusty_edit::scenes::refuse_several_for_bake(scene, "Generate Lighting")?;
         let scene_path = scene_path.ok_or(UNSAVED)?.to_string();
         super::spill::sweep(&scene_path);
         let started = Instant::now();
