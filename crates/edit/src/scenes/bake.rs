@@ -11,7 +11,7 @@ pub fn refuse_several_for_bake(scene: &Scene, verb: &str) -> Result<(), String> 
         return Ok(());
     };
     let file = scene.loaded.file(active);
-    if !file.is_some_and(|f| f.carried.is_some()) {
+    if file.is_none_or(|f| f.carried.is_none()) {
         return Ok(());
     }
     let path = scene.loaded.path_of(active).unwrap_or("an unsaved scene");
