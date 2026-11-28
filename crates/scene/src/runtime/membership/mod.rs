@@ -158,7 +158,6 @@ impl Scene {
         }
     }
 
-    /// Keeps the `DontDestroyOnLoad` marks and the origin; a load settles them first.
     pub fn reset_loaded(&mut self) {
         self.loaded = LoadedScenes {
             persistent: std::mem::take(&mut self.loaded.persistent),
@@ -166,6 +165,14 @@ impl Scene {
             origin: self.loaded.origin,
             ..Default::default()
         };
+    }
+
+    /// A `"Single"` load: only survivors keep them and the focus.
+    pub fn reset_loaded_keeping(&mut self, survivors: &std::collections::BTreeSet<u32>) {
+        self.loaded.persistent.retain(|id| survivors.contains(id));
+        let focus = &mut self.loaded.origin.focus;
+        *focus = focus.filter(|id| survivors.contains(id));
+        self.reset_loaded();
     }
 
     pub fn open_loaded(&mut self, base: Option<String>) {
