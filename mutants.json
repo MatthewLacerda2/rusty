@@ -1,26 +1,20 @@
 {
  "running": [
   {
-   "commit": "cf7ba61587e7990401e721b6fbbe47fadccc92f9",
-   "pr": 2678,
-   "request": "pr2678-d1cd6d",
-   "scope": "diff",
-   "since": 1795887146.2927158
-  },
-  {
    "commit": "a8f3729e1e05a5a73bca93fbc5cc3838572435c0",
    "pr": 2682,
    "request": "pr2682-6777ff",
    "scope": "diff",
    "since": 1795892350.1141675
-  }
- ],
- "unread": [],
- "waiting": [
+  },
   {
    "commit": "fe12139be03b852a870cea710f5908e8f318163d",
    "pr": 2679,
-   "scope": "diff"
+   "request": "pr2679-c4564b",
+   "scope": "diff",
+   "since": 1795897498.5214877
   }
- ]
+ ],
+ "unread": [],
+ "waiting": []
 }
