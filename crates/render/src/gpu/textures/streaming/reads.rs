@@ -1,4 +1,4 @@
-//! Upgrades' reads off the frame: one worker thread decodes each wanted chain.
+//! Upgrades' and restores' reads off the frame; one the file turns down gives up.
 
 use std::collections::BTreeMap;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -18,8 +18,7 @@ pub(super) const IN_FLIGHT: usize = 4;
 type Job = (MapRef, TextureKind, u32);
 pub(super) type Done = (MapRef, u32, Option<Decoded>);
 
-/// The upload a read was asked for; a read of one since re-made is dropped. Weak, so its
-/// address is never reused.
+/// The upload a read was asked for, dropped if re-made; Weak, so its address never recurs.
 pub(super) type Asked = std::rc::Weak<crate::GpuTexture>;
 
 pub(super) struct Reads {
@@ -96,6 +95,9 @@ impl crate::Renderer {
         let Some(tex) = self.gpu_textures.get(map) else {
             return;
         };
+        if self.gave_up_on(map, tex) {
+            return;
+        }
         let Some(kind) = tex.mips.map(|m| m.kind) else {
             return;
         };
@@ -127,13 +129,16 @@ impl crate::Renderer {
         let Some(mips) = self.gpu_textures.get(&map).and_then(|t| t.mips) else {
             return;
         };
-        let Some(decoded) = decoded.filter(|_| skip < mips.dropped) else {
+        if skip >= mips.dropped {
             return;
+        }
+        let Some(decoded) = decoded else {
+            return self.give_up(&map, "it could not be read");
         };
         let read = self.upload_texture(&map, mips.kind, decoded);
         let levels = read.texture.mip_level_count();
         if levels > mips.full || read.texture.format() != self.gpu_textures[&map].texture.format() {
-            return; // the file changed: freshness re-loads it
+            return self.give_up(&map, "its file no longer matches the upload");
         }
         let kept = Mips {
             dropped: mips.full - levels,
@@ -150,5 +155,17 @@ impl crate::Renderer {
             false => read,
         };
         self.replace_texture(&map, made);
+    }
+
+    fn give_up(&mut self, map: &MapRef, why: &str) {
+        let Some(tex) = self.gpu_textures.get(map) else {
+            return;
+        };
+        log::warn!(
+            "[Render] {} stays at its streamed-down size: {why}",
+            map.as_str()
+        );
+        let of = std::rc::Rc::downgrade(tex);
+        self.streaming.given_up.insert(map.clone(), of);
     }
 }

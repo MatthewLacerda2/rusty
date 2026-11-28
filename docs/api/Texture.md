@@ -1383,7 +1383,9 @@ simulation never sees which levels are resident, so determinism is untouched.
   ([`Assets`](Assets.md)). A texture a UI image, particle, trail, line or the sky
   draws never streams, nor one uploaded twice for two kinds of slot; one already
   streamed down when it starts being drawn that way, or when streaming is turned
-  off, is read back whole within a few frames.
+  off, is read back whole within a few frames. If its file can no longer be read
+  that way (gone, or changed), the console says so once and it keeps its streamed
+  size until the file re-loads.
 - **A headless renderer** (the GPU tests, `capture`, the bakes) streams nothing, so
   an image it renders never depends on when a read came back; `make bench-scenes`
   streams as a window does, and `--set texture_streaming.active=false` measures the

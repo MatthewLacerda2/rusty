@@ -41,7 +41,7 @@ impl Mips {
         })
     }
 
-    /// Each level's bytes in the chain the file holds, mip 0 first, whatever is resident.
+    /// Each level's bytes in the file's chain, mip 0 first.
     pub(crate) fn level_bytes(&self, format: wgpu::TextureFormat) -> Vec<u64> {
         let size = super::extent(self.full_size.0, self.full_size.1);
         let at = |mip| size.mip_level_size(mip, wgpu::TextureDimension::D2);
@@ -64,6 +64,8 @@ pub(crate) struct MipStreaming {
     /// Per material group: the largest share of the view's height it covered.
     seen: Vec<f32>,
     reads: Option<reads::Reads>,
+    /// Uploads a read was turned down for.
+    given_up: BTreeMap<MapRef, reads::Asked>,
     warned: bool,
 }
 
@@ -73,6 +75,7 @@ impl MipStreaming {
             allowed,
             seen: Vec::new(),
             reads: None,
+            given_up: BTreeMap::new(),
             warned: false,
         }
     }
@@ -106,12 +109,15 @@ impl Renderer {
         let seen = std::mem::take(&mut self.streaming.seen);
         let active = self.streams_textures();
         self.install_reads();
+        self.streaming
+            .given_up
+            .retain(|_, of| of.strong_count() > 0);
         let pixels = self.seen_pixels(&seen, height as f32);
         let (maps, mut candidates, restores) = self.candidates(scene);
         for (candidate, map) in candidates.iter_mut().zip(&maps) {
             candidate.pixels = pixels.get(map.as_str()).copied();
         }
-        let plan = match active {
+        let plan = match active && !candidates.is_empty() {
             true => {
                 let streamed: u64 = candidates.iter().map(|c| c.bytes(c.dropped)).sum();
                 let all: u64 = self
@@ -133,7 +139,7 @@ impl Renderer {
                 self.quality.texture_streaming.budget_mb
             );
         }
-        // A texture streamed down before it stopped streaming comes back whole, first.
+        // Restores first: the cull never sees them, so nothing else upgrades them.
         let mut upgrades: Vec<_> = (restores.iter())
             .map(|m| (Some(f32::INFINITY), m, 0))
             .collect();
@@ -179,7 +185,9 @@ impl Renderer {
             };
             match others.contains(map) || is_render_texture(map.as_str()) {
                 false => both.push((map.clone(), candidate(tex, mips))),
-                true if mips.dropped > 0 => restores.push(map.clone()),
+                true if mips.dropped > 0 && !self.gave_up_on(map, tex) => {
+                    restores.push(map.clone())
+                }
                 true => {}
             }
         }
@@ -197,9 +205,18 @@ impl Renderer {
         self.replace_texture(map, made);
     }
 
+    pub(super) fn gave_up_on(&self, map: &MapRef, tex: &Rc<GpuTexture>) -> bool {
+        let given_up = self.streaming.given_up.get(map);
+        given_up.is_some_and(|of| of.ptr_eq(&Rc::downgrade(tex)))
+    }
+
     pub(super) fn replace_texture(&mut self, map: &MapRef, made: GpuTexture) {
         let variance = made.normal_variance.is_some();
         self.gpu_textures.insert(map.clone(), Rc::new(made));
+        // The sky wraps the old upload: re-make it.
+        if MapRef::from(self.skybox_path.as_str()) == *map {
+            self.skybox_path.clear();
+        }
         for (group, paths, owner) in self.materials.binding(map.as_str()) {
             let maps = self.group_maps(&paths);
             let bound = self.material_bind_group(&maps, owner.as_ref());
