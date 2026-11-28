@@ -6,14 +6,20 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use crate::gpu::textures::{decode_skipping, Decoded, TextureKind};
 use rusty_asset::MapRef;
 
-/// Reads in flight at once, so a camera cut queues no more than the next few frames install.
+use super::Mips;
+use crate::GpuTexture;
+
+/// So a camera cut never re-makes every texture in one frame.
+const UPGRADES_PER_FRAME: usize = 2;
+
+/// Reads in flight at once: a camera cut queues only what the next frames install.
 pub(super) const IN_FLIGHT: usize = 4;
 
 type Job = (MapRef, TextureKind, u32);
 pub(super) type Done = (MapRef, u32, Option<Decoded>);
 
-/// The upload a read was asked for: a read of a texture since re-made is dropped. A weak
-/// handle keeps its address from being reused.
+/// The upload a read was asked for; a read of one since re-made is dropped. Weak, so its
+/// address is never reused.
 pub(super) type Asked = std::rc::Weak<crate::GpuTexture>;
 
 pub(super) struct Reads {
@@ -21,7 +27,7 @@ pub(super) struct Reads {
     done: Receiver<Done>,
     back: Sender<Done>,
     features: wgpu::Features,
-    /// What each map's one read in flight leaves out, and of which upload.
+    /// Each map's one read in flight: what it leaves out, of which upload.
     pending: BTreeMap<MapRef, (u32, Asked)>,
     /// Asked, not yet taken: what [`IN_FLIGHT`] caps.
     pub in_flight: usize,
@@ -82,5 +88,67 @@ impl Reads {
         self.in_flight -= 1;
         let asked = self.pending.remove(&done.0).map(|(_, of)| of);
         Some((done, asked))
+    }
+}
+
+impl crate::Renderer {
+    pub(super) fn ask_read(&mut self, map: &MapRef, skip: u32) {
+        let Some(tex) = self.gpu_textures.get(map) else {
+            return;
+        };
+        let Some(kind) = tex.mips.map(|m| m.kind) else {
+            return;
+        };
+        let of = std::rc::Rc::downgrade(tex);
+        let features = self.device.features();
+        let reads = self
+            .streaming
+            .reads
+            .get_or_insert_with(|| Reads::new(features));
+        reads.ask(map, kind, (skip, of));
+    }
+
+    pub(super) fn install_reads(&mut self) {
+        for _ in 0..UPGRADES_PER_FRAME {
+            let Some((done, of)) = self.streaming.reads.as_mut().and_then(|r| r.take()) else {
+                return;
+            };
+            let current = self.gpu_textures.get(&done.0);
+            if current
+                .zip(of)
+                .is_some_and(|(now, of)| of.ptr_eq(&std::rc::Rc::downgrade(now)))
+            {
+                self.install_read(done);
+            }
+        }
+    }
+
+    fn install_read(&mut self, (map, skip, decoded): Done) {
+        let Some(mips) = self.gpu_textures.get(&map).and_then(|t| t.mips) else {
+            return;
+        };
+        let Some(decoded) = decoded.filter(|_| skip < mips.dropped) else {
+            return;
+        };
+        let read = self.upload_texture(&map, mips.kind, decoded);
+        let levels = read.texture.mip_level_count();
+        if levels > mips.full || read.texture.format() != self.gpu_textures[&map].texture.format() {
+            return; // the file changed: freshness re-loads it
+        }
+        let kept = Mips {
+            dropped: mips.full - levels,
+            ..mips
+        };
+        let read = GpuTexture {
+            mips: Some(kept),
+            ..read
+        };
+        self.uploads
+            .add(crate::gpu::textures::compressed::gpu_bytes(&read.texture));
+        let made = match skip > kept.dropped {
+            true => self.shrunk(&read, skip - kept.dropped),
+            false => read,
+        };
+        self.replace_texture(&map, made);
     }
 }

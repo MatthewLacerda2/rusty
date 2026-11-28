@@ -16,9 +16,6 @@ use plan::Candidate;
 use rusty_asset::MapRef;
 use rusty_scene::Scene;
 
-/// So a camera cut never re-makes every texture in one frame.
-const UPGRADES_PER_FRAME: usize = 2;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Mips {
     pub full_size: (u32, u32),
@@ -110,10 +107,7 @@ impl Renderer {
         let active = self.streams_textures();
         self.install_reads();
         let pixels = self.seen_pixels(&seen, height as f32);
-        let (maps, mut candidates) = self.candidates(scene);
-        if maps.is_empty() {
-            return;
-        }
+        let (maps, mut candidates, restores) = self.candidates(scene);
         for (candidate, map) in candidates.iter_mut().zip(&maps) {
             candidate.pixels = pixels.get(map.as_str()).copied();
         }
@@ -139,7 +133,10 @@ impl Renderer {
                 self.quality.texture_streaming.budget_mb
             );
         }
-        let mut upgrades = Vec::new();
+        // A texture streamed down before it stopped streaming comes back whole, first.
+        let mut upgrades: Vec<_> = (restores.iter())
+            .map(|m| (Some(f32::INFINITY), m, 0))
+            .collect();
         for ((map, candidate), target) in maps.iter().zip(&candidates).zip(plan.targets) {
             match target.cmp(&candidate.dropped) {
                 std::cmp::Ordering::Greater => self.drop_levels(map, target - candidate.dropped),
@@ -168,19 +165,28 @@ impl Renderer {
         pixels
     }
 
-    /// A material's, never one a UI image, particle, the sky or a second upload binds.
-    fn candidates(&self, scene: &Scene) -> (Vec<MapRef>, Vec<Candidate>) {
+    /// A material's, never one a UI image, particle, the sky or a second upload binds; and
+    /// the ones streamed down that no longer stream, to restore.
+    fn candidates(&self, scene: &Scene) -> (Vec<MapRef>, Vec<Candidate>, Vec<MapRef>) {
         let mut others: BTreeSet<MapRef> = scene_maps(scene).collect();
         others.insert(MapRef::from(self.skybox_path.as_str()));
         others.extend(self.texture_fallbacks.keys().cloned());
-        let streamed = self.gpu_textures.iter().filter_map(|(map, tex)| {
-            let mips = tex.mips?;
-            let other = others.contains(map) || is_render_texture(map.as_str());
-            (!other).then(|| (map.clone(), candidate(tex, mips)))
-        });
-        let mut both: Vec<_> = streamed.collect();
+        let mut both = Vec::new();
+        let mut restores = Vec::new();
+        for (map, tex) in &self.gpu_textures {
+            let Some(mips) = tex.mips else {
+                continue;
+            };
+            match others.contains(map) || is_render_texture(map.as_str()) {
+                false => both.push((map.clone(), candidate(tex, mips))),
+                true if mips.dropped > 0 => restores.push(map.clone()),
+                true => {}
+            }
+        }
         both.sort_by(|a, b| a.0.cmp(&b.0));
-        both.into_iter().unzip()
+        restores.sort();
+        let (maps, candidates) = both.into_iter().unzip();
+        (maps, candidates, restores)
     }
 
     fn drop_levels(&mut self, map: &MapRef, by: u32) {
@@ -191,67 +197,7 @@ impl Renderer {
         self.replace_texture(map, made);
     }
 
-    fn ask_read(&mut self, map: &MapRef, skip: u32) {
-        let Some(tex) = self.gpu_textures.get(map) else {
-            return;
-        };
-        let Some(kind) = tex.mips.map(|m| m.kind) else {
-            return;
-        };
-        let of = Rc::downgrade(tex);
-        let features = self.device.features();
-        let reads = self
-            .streaming
-            .reads
-            .get_or_insert_with(|| reads::Reads::new(features));
-        reads.ask(map, kind, (skip, of));
-    }
-
-    fn install_reads(&mut self) {
-        for _ in 0..UPGRADES_PER_FRAME {
-            let Some((done, of)) = self.streaming.reads.as_mut().and_then(|r| r.take()) else {
-                return;
-            };
-            let current = self.gpu_textures.get(&done.0);
-            if current
-                .zip(of)
-                .is_some_and(|(now, of)| of.ptr_eq(&Rc::downgrade(now)))
-            {
-                self.install_read(done);
-            }
-        }
-    }
-
-    fn install_read(&mut self, (map, skip, decoded): reads::Done) {
-        let Some(mips) = self.gpu_textures.get(&map).and_then(|t| t.mips) else {
-            return;
-        };
-        let Some(decoded) = decoded.filter(|_| skip < mips.dropped) else {
-            return;
-        };
-        let read = self.upload_texture(&map, mips.kind, decoded);
-        let levels = read.texture.mip_level_count();
-        if levels > mips.full || read.texture.format() != self.gpu_textures[&map].texture.format() {
-            return; // the file changed: its freshness poll re-loads it
-        }
-        let kept = Mips {
-            dropped: mips.full - levels,
-            ..mips
-        };
-        let read = GpuTexture {
-            mips: Some(kept),
-            ..read
-        };
-        self.uploads
-            .add(super::compressed::gpu_bytes(&read.texture));
-        let made = match skip > kept.dropped {
-            true => self.shrunk(&read, skip - kept.dropped),
-            false => read,
-        };
-        self.replace_texture(&map, made);
-    }
-
-    fn replace_texture(&mut self, map: &MapRef, made: GpuTexture) {
+    pub(super) fn replace_texture(&mut self, map: &MapRef, made: GpuTexture) {
         let variance = made.normal_variance.is_some();
         self.gpu_textures.insert(map.clone(), Rc::new(made));
         for (group, paths, owner) in self.materials.binding(map.as_str()) {
@@ -293,3 +239,6 @@ mod reads_tests;
 
 #[cfg(test)]
 mod audit_gpu_tests;
+
+#[cfg(test)]
+mod restore_gpu_tests;
