@@ -1,25 +1,27 @@
-//! The active scene's probes are `Scene::probes` and `Scene::reflection_probes`; the others
-//! wait on their entries, moved, never cloned, so a set keeps its revision.
+//! A loaded scene's own bakes: the active scene's are `Scene::probes`,
+//! `Scene::reflection_probes` and `Scene::occlusion`; the others wait on their entries, moved,
+//! never cloned, so a set keeps its revision.
 
 use std::borrow::Cow;
 
 use glam::{Vec3, Vec4};
 
+use crate::lighting::occlusion::SceneOcclusion;
 use crate::lighting::probe::{ProbeField, ProbeVolume};
 use crate::lighting::reflection_probe::{ReflectionProbe, ReflectionProbeSet};
 use crate::lighting::sh::Sh9;
 use crate::runtime::membership::Member;
 use crate::Scene;
 
-/// The `"Single"` scene's handle: the World's lightmaps, and so its shadowmask channels, are
-/// its bake (an additive load applies none, `skipped_bakes`), so only its probes' occlusion is
-/// read against them.
+/// The `"Single"` scene's handle: the World's lightmaps (and shadowmask channels) are its bake,
+/// so only its probes' occlusion reads them.
 const SINGLE: u32 = 0;
 
 #[derive(Clone, Debug, Default)]
-pub struct SceneProbes {
+pub struct SceneBakes {
     pub light: ProbeVolume,
     pub reflection: ReflectionProbeSet,
+    pub pvs: SceneOcclusion,
 }
 
 impl Scene {
@@ -54,6 +56,19 @@ impl Scene {
         }
     }
 
+    /// By handle, in load order; 0 is the World's one scene.
+    pub fn pvs_sets(&self) -> Vec<(u32, &SceneOcclusion)> {
+        self.in_load_order(&self.occlusion, |p| &p.pvs)
+    }
+
+    pub fn member_of_handle(&self, id: u32, handle: u32) -> bool {
+        match self.member_of(id) {
+            Some(Member::Scene(Some(h))) => h == handle,
+            Some(Member::Scene(None)) => handle == self.own_handle(),
+            Some(Member::DontDestroyOnLoad) | None => false,
+        }
+    }
+
     pub fn probes_empty(&self) -> bool {
         self.probe_sets().iter().all(|(_, v)| v.is_empty())
     }
@@ -63,9 +78,8 @@ impl Scene {
         sets.into_iter().flat_map(|(_, s)| &s.probes).collect()
     }
 
-    /// Every loaded scene's probes, as `all_reflection_probes`, with one fallback: the active
-    /// scene's, as Unity's active scene's environment reflection wins. Another scene's
-    /// fallback is an ordinary probe while it is not active.
+    /// Every loaded scene's probes with one fallback, the active scene's (Unity's environment
+    /// reflection); another's is an ordinary probe.
     pub fn reflection_candidates(&self) -> Cow<'_, [ReflectionProbe]> {
         let own = &self.reflection_probes.probes;
         let handle = self.own_handle();
@@ -89,7 +103,7 @@ impl Scene {
     fn in_load_order<'a, T>(
         &'a self,
         own: &'a T,
-        of: impl Fn(&'a SceneProbes) -> &'a T,
+        of: impl Fn(&'a SceneBakes) -> &'a T,
     ) -> Vec<(u32, &'a T)> {
         let handle = self.own_handle();
         let others = self.loaded.scenes.iter().filter(|s| s.handle != handle);
@@ -100,7 +114,7 @@ impl Scene {
         sets
     }
 
-    /// One loaded scene's own sets: the World's while it is active, else its parked ones.
+    /// The World's while it is active, else its parked ones.
     pub fn probes_of(&self, handle: u32) -> Option<(&ProbeVolume, &ReflectionProbeSet)> {
         if handle == self.own_handle() {
             return Some((&self.probes, &self.reflection_probes));
@@ -110,16 +124,25 @@ impl Scene {
         Some((&parked.light, &parked.reflection))
     }
 
-    pub fn park_probes(&mut self, handle: u32, probes: SceneProbes) {
+    pub fn pvs_of(&self, handle: u32) -> Option<&SceneOcclusion> {
+        if handle == self.own_handle() {
+            return Some(&self.occlusion);
+        }
+        let entry = self.loaded.scenes.iter().find(|s| s.handle == handle)?;
+        Some(&entry.parked.as_ref()?.pvs)
+    }
+
+    pub fn park_bakes(&mut self, handle: u32, probes: SceneBakes) {
         if let Some(entry) = self.loaded.entry(handle) {
             entry.parked = Some(probes);
         }
     }
 
     pub(super) fn swap_probes(&mut self, old: u32, new: u32) {
-        let held = SceneProbes {
+        let held = SceneBakes {
             light: std::mem::take(&mut self.probes),
             reflection: std::mem::take(&mut self.reflection_probes),
+            pvs: std::mem::take(&mut self.occlusion),
         };
         if let Some(entry) = self.loaded.entry(old) {
             entry.parked = Some(held);
@@ -128,6 +151,7 @@ impl Scene {
         let next = next.unwrap_or_default();
         self.probes = next.light;
         self.reflection_probes = next.reflection;
+        self.occlusion = next.pvs;
     }
 }
 

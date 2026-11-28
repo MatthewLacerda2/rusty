@@ -44,7 +44,7 @@ impl Renderer {
             let Some(bounds) = self.cull_object(scene, (id, object), view, &mut culls) else {
                 continue;
             };
-            if row.is_some_and(|row| pvs.hides(row, id)) && !ringed.contains(&id) {
+            if row.as_ref().is_some_and(|row| pvs.hides(row, id)) && !ringed.contains(&id) {
                 culls.occluded += 1;
                 continue;
             }

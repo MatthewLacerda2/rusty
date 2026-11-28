@@ -23,12 +23,14 @@ impl Renderer {
             return out;
         };
         let pvs = &rs.occlusion;
-        let (Some(row), Some(cell)) = (pvs.row(eye, mask), pvs.cell_at(eye)) else {
+        let Some(rows) = pvs.row(eye, mask) else {
             return out;
         };
-        out.push(self.wire(cell, CELL, draws));
+        for cell in pvs.cells_at(&rows, eye) {
+            out.push(self.wire(cell, CELL, draws));
+        }
         for (id, object) in rs.objects() {
-            if let Some(bounds) = object.bounds.filter(|_| pvs.hides(row, id)) {
+            if let Some(bounds) = object.bounds.filter(|_| pvs.hides(&rows, id)) {
                 out.push(self.wire(bounds, HIDDEN, draws));
             }
         }

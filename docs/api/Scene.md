@@ -416,8 +416,10 @@ to its own file: *Authoring several scenes*, below.
   (the entities drawing it and a Mesh collider keeping its copy follow the rename);
   an equal material or mesh is shared.
 - **Baked data:** an additive scene brings its light probes and reflection probes,
-  sampled together with every loaded scene's ([`Lighting`](Lighting.md#probes-per-loaded-scene)).
-  Its lightmaps, occlusion culling (PVS) and saved navmesh are not applied yet, with
+  sampled together with every loaded scene's ([`Lighting`](Lighting.md#probes-per-loaded-scene)),
+  and its occlusion culling (PVS), which culls only its own objects
+  ([`Lighting`](Lighting.md#occlusion-culling), *Per loaded scene*).
+  Its lightmaps and saved navmesh are not applied yet, with
   one console warning naming what it carried; its entities draw unlightmapped and
   probe-lit. The navmesh stays the World's: on the next tick it
   rebakes the regions an additive scene's static colliders and carving obstacles

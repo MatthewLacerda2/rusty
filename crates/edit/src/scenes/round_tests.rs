@@ -110,3 +110,25 @@ fn each_scene_saves_its_own_probes_whichever_is_active() {
         "the base's grid, not the active's"
     );
 }
+
+#[test]
+fn the_first_scene_saves_its_own_pvs_while_another_is_active() {
+    let dir = rusty_test_support::temp::dir();
+    let (base, level) = files(&dir);
+    let mut scene = open(&base, &level);
+    let player = scene.find_entity_by_name("Player").unwrap();
+    let grid = Grid {
+        origin: Vec3::ZERO,
+        cell: 1.0,
+        dims: UVec3::new(1, 1, 1),
+    };
+    let pvs = OcclusionData::new(grid, vec![object(player)], vec![0b1], vec![0]).unwrap();
+    scene.put_baked_occlusion(Some(pvs));
+    let level_handle = scene.loaded.handle_of(&level).unwrap();
+    scene.set_active_scene(level_handle);
+    save_all(&scene, Some(&level)).unwrap();
+    let mut alone = rusty_scene::Scene::new();
+    crate::load_from_file(&mut alone, &base).unwrap();
+    let read = alone.occlusion.as_deref().expect("the base's PVS, parked");
+    assert_eq!(read.objects.len(), 1);
+}

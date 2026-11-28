@@ -166,10 +166,10 @@ fn own_lightmaps(set: LightmapSet, ids: &BTreeMap<u32, u32>, next: u32) -> Light
 /// The first scene's PVS under the file's ids, its members' objects only, as its lightmaps.
 pub(crate) fn own_occlusion(
     scene: &Scene,
-    ids: &BTreeMap<u32, u32>,
-    next: u32,
+    handle: u32,
+    (ids, next): (&BTreeMap<u32, u32>, u32),
 ) -> Option<OcclusionData> {
-    let data = scene.occlusion.as_deref()?;
+    let data = scene.pvs_of(handle)?.as_deref()?;
     let members: BTreeSet<u32> = ids.keys().copied().collect();
     let moves = rusty_scene::runtime::renumber::Moves::to_file(ids, next);
     let own = data.keep_only(&members).and_then(|kept| kept.remap(&moves));
