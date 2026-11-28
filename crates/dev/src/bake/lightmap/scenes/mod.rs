@@ -118,11 +118,8 @@ fn file_takes(scene: &Scene, handle: u32, path: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "scenes_file_tests.rs"]
 mod file_tests;
 #[cfg(test)]
-#[path = "scenes_job_tests.rs"]
 mod job_tests;
 #[cfg(test)]
-#[path = "scenes_tests.rs"]
 mod tests;
