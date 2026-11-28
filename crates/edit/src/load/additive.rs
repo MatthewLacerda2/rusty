@@ -72,11 +72,7 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
         ids: joined,
         roots,
         settings: incoming.settings(),
-        probes: SceneBakes {
-            light: std::mem::take(&mut incoming.probes),
-            reflection: std::mem::take(&mut incoming.reflection_probes),
-            pvs: joined_pvs(&incoming, &moves),
-        },
+        probes: own_bakes(&mut incoming, &moves),
         skipped,
         disagrees,
         file,
@@ -176,6 +172,14 @@ pub(crate) fn rename_entity_mesh(entity: &mut Entity, renames: &BTreeMap<String,
         if let Some(renamed) = renames.get(name) {
             *name = renamed.clone();
         }
+    }
+}
+
+fn own_bakes(incoming: &mut Scene, moves: &Moves) -> SceneBakes {
+    SceneBakes {
+        light: std::mem::take(&mut incoming.probes),
+        reflection: std::mem::take(&mut incoming.reflection_probes),
+        pvs: joined_pvs(incoming, moves),
     }
 }
 
