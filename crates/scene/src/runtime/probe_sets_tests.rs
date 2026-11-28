@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::SceneProbes;
+use super::SceneBakes;
 use crate::Scene;
 
 /// A World of `base.scene` (a light probe at the origin) and `b.scene` joined beside it (one at
@@ -12,10 +12,10 @@ fn two_sets() -> (Scene, u32) {
     let settings = scene.settings();
     let base = Some("base.scene".to_string());
     let b = scene.join_loaded(base, "b.scene".into(), settings, &[]);
-    let mut probes = SceneProbes::default();
+    let mut probes = SceneBakes::default();
     probes.light.add_probe(Vec3::X * 10.0);
     probes.reflection.add(Vec3::X * 10.0, Vec3::ONE);
-    scene.park_probes(b, probes);
+    scene.park_bakes(b, probes);
     (scene, b)
 }
 
