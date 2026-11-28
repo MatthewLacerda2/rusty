@@ -449,7 +449,9 @@ shaking near the camera and as bodies straying off course).
   still steps by a millimetre. It is decided from
   the sim's state alone, so a replay shifts on the same tick.
 - **What moves:** every root `Transform` (children ride them), every physics body
-  with its velocity kept, the navmesh and every agent's path (nothing is rebaked),
+  with its velocity kept, the navmesh and every agent's path (nothing is rebaked while
+  1024 m is a whole number of the navmesh's tiles, as at the default spacing and 32 m tiles;
+  any other tile rebakes it on the shift),
   obstacles, particles (on the GPU too), trails, world-space `Line` points, IK points
   (`Animator.SetIKTarget`, `Animator.SetIKHint`), decals,
   debug lines, AI memory, `Transform.position` tweens, environment queries in flight,

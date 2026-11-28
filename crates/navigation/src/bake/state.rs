@@ -70,7 +70,10 @@ impl NavigationGraph {
 impl NavigationGraph {
     pub(crate) fn shift_baked(&mut self, scene: &mut Scene, by: Vec3) {
         if let Some(st) = self.bake_state.as_mut() {
-            st.raw.translate(by);
+            // The same lattice as the graph's, so whole tiles too.
+            if let Some(tiles) = st.raw.whole_tiles(by) {
+                st.raw.translate(by, tiles);
+            }
             let inputs = &mut st.inputs;
             rekey(&mut inputs.colliders, collider_keys(scene));
             rekey(&mut inputs.obstacles, obstacle_keys(scene));
