@@ -1,15 +1,14 @@
 {
  "bug": 2659,
  "comments": {
-  "polled": "2026-11-28T17:26:03Z",
+  "polled": "2026-11-28T17:36:05Z",
   "seen": []
  },
  "red": [],
  "shepherd": {
   "heads": {
    "2677": "850efb9442d24b88995ac5183d81112d829bd0fe",
-   "2678": "61071269defb37f81a33e5bf2450b3f5102f4a33",
-   "2679": "a80dcba8bbacab397dff9b46260e61d7928c377f",
+   "2679": "c8f58c2c3f3101ddc01dcda3924f0807a2a5bc96",
    "2681": "480bfb5312d0b23cd68868cb4986ea2000684fd4"
   },
   "lined": {},
