@@ -4,7 +4,7 @@
 
 use rusty_components::EntityRefs;
 use rusty_scene::runtime::membership::SceneSettings;
-use rusty_scene::runtime::probe_sets::SceneProbes;
+use rusty_scene::runtime::probe_sets::SceneBakes;
 use rusty_scene::runtime::renumber::Moves;
 use rusty_scene::{Entity, Scene};
 
@@ -18,8 +18,8 @@ pub struct Joined {
     pub ids: Vec<u32>,
     pub roots: Vec<u32>,
     pub settings: SceneSettings,
-    /// For `Scene::park_probes`.
-    pub probes: SceneProbes,
+    /// For `Scene::park_bakes`; a stale baked id is kept, refused as no member.
+    pub probes: SceneBakes,
     /// The bakes it carries but does not apply yet.
     pub skipped: Vec<&'static str>,
     /// Its layers or collision matrix differ; the World's stay.
@@ -66,9 +66,10 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
         ids: joined,
         roots,
         settings: incoming.settings(),
-        probes: SceneProbes {
+        probes: SceneBakes {
             light: std::mem::take(&mut incoming.probes),
             reflection: std::mem::take(&mut incoming.reflection_probes),
+            pvs: joined_pvs(&incoming, &moves),
         },
         skipped,
         disagrees,
@@ -123,10 +124,21 @@ fn rename_entity_mesh(entity: &mut Entity, renames: &BTreeMap<String, String>) {
     }
 }
 
+fn joined_pvs(incoming: &Scene, moves: &Moves) -> rusty_scene::lighting::occlusion::SceneOcclusion {
+    let held = incoming.occlusion.as_deref();
+    let remapped = held.map(|data| data.remap(moves));
+    if matches!(remapped, Some(None)) {
+        log::warn!(
+            "[Occlusion] the additive scene's bake has ids that collide after the load: none \
+             of its objects is occlusion-culled"
+        );
+    }
+    remapped.flatten().map(std::sync::Arc::new).into()
+}
+
 fn skipped_bakes(data: &rusty_scene::SceneData, sidecars: &SceneSidecars) -> Vec<&'static str> {
     let found = [
         ("lightmaps", !data.lightmaps.is_empty()),
-        ("occlusion culling", sidecars.lighting.has_occlusion()),
         ("navmesh", sidecars.has_navmesh()),
     ];
     let found = found.into_iter().filter(|(_, has)| *has);

@@ -104,8 +104,8 @@ impl ShadowRenderer {
         let reach = Reach::new(&candidates, index);
         let mut matrices = Vec::new();
         let mut per_volume = Vec::with_capacity(volumes.len());
-        for &volume in volumes {
-            let volume = volume.resident(walls);
+        for volume in volumes {
+            let volume = volume.clone().resident(walls);
             let picked = reach.of(volume.view_proj);
             let picked = picked.into_iter().flat_map(|runs| &candidates[runs]);
             let casters = cull::cull(picked, volume, pvs, &mut self.culls);

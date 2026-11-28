@@ -1,10 +1,12 @@
-//! The active scene's probes are `Scene::probes` and `Scene::reflection_probes`; the others
-//! wait on their entries, moved, never cloned, so a set keeps its revision.
+//! A loaded scene's own bakes: the active scene's are `Scene::probes`,
+//! `Scene::reflection_probes` and `Scene::occlusion`; the others wait on their entries, moved,
+//! never cloned, so a set keeps its revision.
 
 use std::borrow::Cow;
 
 use glam::{Vec3, Vec4};
 
+use crate::lighting::occlusion::SceneOcclusion;
 use crate::lighting::probe::{ProbeField, ProbeVolume};
 use crate::lighting::reflection_probe::{ReflectionProbe, ReflectionProbeSet};
 use crate::lighting::sh::Sh9;
@@ -17,9 +19,10 @@ use crate::Scene;
 const SINGLE: u32 = 0;
 
 #[derive(Clone, Debug, Default)]
-pub struct SceneProbes {
+pub struct SceneBakes {
     pub light: ProbeVolume,
     pub reflection: ReflectionProbeSet,
+    pub pvs: SceneOcclusion,
 }
 
 impl Scene {
@@ -51,6 +54,19 @@ impl Scene {
         match self.loaded.scenes.is_empty() {
             true => self.probes.sample_occlusion(position),
             false => self.with_probe_field(|f| f.sample_occlusion(position, SINGLE)),
+        }
+    }
+
+    /// By handle, in load order; 0 is the World's one scene.
+    pub fn pvs_sets(&self) -> Vec<(u32, &SceneOcclusion)> {
+        self.in_load_order(&self.occlusion, |p| &p.pvs)
+    }
+
+    pub fn member_of_handle(&self, id: u32, handle: u32) -> bool {
+        match self.member_of(id) {
+            Some(Member::Scene(Some(h))) => h == handle,
+            Some(Member::Scene(None)) => handle == self.own_handle(),
+            Some(Member::DontDestroyOnLoad) | None => false,
         }
     }
 
@@ -89,7 +105,7 @@ impl Scene {
     fn in_load_order<'a, T>(
         &'a self,
         own: &'a T,
-        of: impl Fn(&'a SceneProbes) -> &'a T,
+        of: impl Fn(&'a SceneBakes) -> &'a T,
     ) -> Vec<(u32, &'a T)> {
         let handle = self.own_handle();
         let others = self.loaded.scenes.iter().filter(|s| s.handle != handle);
@@ -100,16 +116,17 @@ impl Scene {
         sets
     }
 
-    pub fn park_probes(&mut self, handle: u32, probes: SceneProbes) {
+    pub fn park_bakes(&mut self, handle: u32, probes: SceneBakes) {
         if let Some(entry) = self.loaded.entry(handle) {
             entry.parked = Some(probes);
         }
     }
 
     pub(super) fn swap_probes(&mut self, old: u32, new: u32) {
-        let held = SceneProbes {
+        let held = SceneBakes {
             light: std::mem::take(&mut self.probes),
             reflection: std::mem::take(&mut self.reflection_probes),
+            pvs: std::mem::take(&mut self.occlusion),
         };
         if let Some(entry) = self.loaded.entry(old) {
             entry.parked = Some(held);
@@ -118,6 +135,7 @@ impl Scene {
         let next = next.unwrap_or_default();
         self.probes = next.light;
         self.reflection_probes = next.reflection;
+        self.occlusion = next.pvs;
     }
 }
 
