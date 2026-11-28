@@ -14,6 +14,8 @@ pub use sidecar::{apply_sidecar, load_sidecar, read_sidecar, save_sidecar, Occlu
 #[cfg(test)]
 mod grid_tests;
 #[cfg(test)]
+mod origin_tests;
+#[cfg(test)]
 mod unread_tests;
 
 pub type SceneOcclusion = crate::revision::Revisioned<Option<std::sync::Arc<OcclusionData>>>;

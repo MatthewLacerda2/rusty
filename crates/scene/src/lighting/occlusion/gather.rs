@@ -1,6 +1,5 @@
 //! stored-format: the fingerprint each baked object carries in the `<scene>.occlusion` file
-//! The print is taken here in the base, beside the file, because the renderer checks it
-//! every frame.
+//! Taken here, beside the file: the renderer checks it every frame.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -112,12 +111,12 @@ impl Fingerprints {
             .iter()
             .map(|(slot, _)| slot_material(scene, id, *slot))
             .collect();
-        // A `LODGroup`'s renderers never occlude: the drawn level moves with the camera.
+        // `LODGroup` renderers never occlude: the drawn level follows the camera.
         let may_occlude =
             !mesh.culls_when_small() && !self.grouped.contains(&id) && !world.has_light(id);
         let occluder = may_occlude && materials.iter().any(|m| occludes(*m));
-        // Only what the bake reads: the triangles, not the buffer's layout; each run's side and
-        // whether it occludes, never the material's name.
+        // What the bake reads: triangles, not buffer layout; each run's side and whether it
+        // occludes, not the material's name.
         let mut bytes = Vec::with_capacity(128);
         let counts = [
             mesh.indices.len() as u32,
@@ -126,7 +125,7 @@ impl Fingerprints {
         ];
         counts.iter().for_each(|c| bytes.extend(c.to_le_bytes()));
         bytes.extend(self.geometry(mesh).to_le_bytes());
-        let matrix = authored(scene, world.local_to_world(id)).to_cols_array();
+        let matrix = authored(scene, id).to_cols_array();
         matrix
             .iter()
             .for_each(|f| bytes.extend(f.to_bits().to_le_bytes()));
@@ -228,14 +227,26 @@ pub fn drawn_runs(
     runs
 }
 
-fn authored(scene: &Scene, m: glam::Mat4) -> glam::Mat4 {
-    if scene.loaded.origin.is_zero() {
-        return m;
+/// Rounded as the bake did: from the root's authored place.
+fn authored(scene: &Scene, id: u32) -> Mat4 {
+    let world = &scene.world;
+    let origin = &scene.loaded.origin;
+    if origin.is_zero() {
+        return world.local_to_world(id);
     }
-    let mut m = m;
-    let at = m.w_axis.truncate().as_dvec3() + scene.loaded.origin.offset();
-    m.w_axis = at.as_vec3().extend(m.w_axis.w);
-    m
+    let chain: Vec<u32> = world.self_and_ancestors(id).collect();
+    let mut above = Mat4::IDENTITY;
+    for (i, &c) in chain.iter().enumerate().rev() {
+        let Some(t) = world.transform(c) else {
+            continue;
+        };
+        let mut at = t.position;
+        if i + 1 == chain.len() {
+            at = (at.as_dvec3() + origin.offset()).as_vec3();
+        }
+        above *= Mat4::from_scale_rotation_translation(t.scale, t.rotation, at);
+    }
+    above
 }
 
 pub fn fingerprint(scene: &Scene, id: u32) -> Option<u64> {
