@@ -233,12 +233,7 @@ fn authored(scene: &Scene, id: u32) -> Mat4 {
     if origin.is_zero() {
         return world.local_to_world(id);
     }
-    let root = world.self_and_ancestors(id).last().unwrap_or(id);
-    let Some(at) = world.transform(root).map(|t| t.position) else {
-        return world.local_to_world(id);
-    };
-    let at = (at.as_dvec3() + origin.offset()).as_vec3();
-    world.local_to_world_rooted_at(id, at)
+    world.local_to_world_root_moved(id, origin.offset())
 }
 
 pub fn fingerprint(scene: &Scene, id: u32) -> Option<u64> {

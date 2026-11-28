@@ -31,18 +31,17 @@ impl World {
         self.world_space.resolve(self, id)
     }
 
-    /// [`Self::local_to_world`] with the root's position replaced by `root_at`, folded and
-    /// rounded the same way, uncached.
-    pub fn local_to_world_rooted_at(&self, id: u32, root_at: Vec3) -> Mat4 {
+    /// [`Self::local_to_world`] with the root moved by `by` first (in `f64`, rounded once),
+    /// folded and rounded the same way, uncached.
+    pub fn local_to_world_root_moved(&self, id: u32, by: glam::DVec3) -> Mat4 {
         let chain: Vec<u32> = self.self_and_ancestors(id).collect();
         let mut above = Mat4::IDENTITY;
         for (i, &c) in chain.iter().enumerate().rev() {
             if let Some(t) = self.transform(c) {
-                let at = if i + 1 == chain.len() {
-                    root_at
-                } else {
-                    t.position
-                };
+                let mut at = t.position;
+                if i + 1 == chain.len() {
+                    at = (at.as_dvec3() + by).as_vec3();
+                }
                 above *= Mat4::from_scale_rotation_translation(t.scale, t.rotation, at);
             }
         }
