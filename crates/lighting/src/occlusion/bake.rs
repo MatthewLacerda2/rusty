@@ -34,12 +34,14 @@ pub fn gather_with(scene: &Scene, prints: &Fingerprints, reach: Reach) -> Occlus
 }
 
 /// The one walk `gather_with` bakes and `is_current` compares, so the two never disagree on
-/// which objects, or in what order.
+/// which objects, or in what order. Only the active scene's members: its PVS neither hides nor
+/// is stopped by another loaded scene's objects, so loading or unloading one never makes it wrong.
 fn walk<'a, T: 'a>(
     scene: &'a Scene,
     read: impl FnMut(u32) -> Option<T> + 'a,
 ) -> impl Iterator<Item = T> + 'a {
     let mut ids = scene.world.ids_with_mesh();
+    ids.retain(|&id| scene.in_active_scene(id));
     ids.sort_unstable();
     ids.into_iter().filter_map(read)
 }

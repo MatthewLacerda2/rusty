@@ -137,8 +137,8 @@ fn additive_probes(scene: &mut Scene, x: u8) {
     }
     let settings = scene.settings();
     let handle = scene.join_loaded(None, PATH.into(), settings, &[]);
-    let mut probes = rusty_scene::runtime::probe_sets::SceneProbes::default();
+    let mut probes = rusty_scene::runtime::probe_sets::SceneBakes::default();
     let i = probes.light.add_probe(Vec3::X * 3.0 * f32::from(x));
     probes.light.probes_mut()[i].sh.coeffs[0] = [2.0; 3];
-    scene.park_probes(handle, probes);
+    scene.park_bakes(handle, probes);
 }

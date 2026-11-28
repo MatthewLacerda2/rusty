@@ -249,11 +249,11 @@ mod tests {
             let base = Some("base.scene".to_string());
             let b = s.join_loaded(base, "b.scene".into(), settings, &[]);
             let light = neighbour.probes.clone();
-            let probes = rusty_scene::runtime::probe_sets::SceneProbes {
+            let probes = rusty_scene::runtime::probe_sets::SceneBakes {
                 light,
                 ..Default::default()
             };
-            s.park_probes(b, probes);
+            s.park_bakes(b, probes);
         }
         let lua = Lua::new();
         register(&lua, crate::api::bind(&lua, &scene)).unwrap();
