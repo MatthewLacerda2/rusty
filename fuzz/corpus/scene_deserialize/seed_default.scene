@@ -27,7 +27,8 @@
       "mesh": {
         "cast_shadows": "On",
         "primitive_type": "Plane",
-        "scale_in_lightmap": 1.0
+        "scale_in_lightmap": 1.0,
+        "receive_gi": "Lightmaps"
       },
       "material": null,
       "scripts": [],
@@ -113,7 +114,8 @@
       "mesh": {
         "cast_shadows": "On",
         "primitive_type": "Cylinder",
-        "scale_in_lightmap": 1.0
+        "scale_in_lightmap": 1.0,
+        "receive_gi": "Lightmaps"
       },
       "material": {
         "materials": [
@@ -223,7 +225,8 @@
       "mesh": {
         "cast_shadows": "On",
         "primitive_type": "Box",
-        "scale_in_lightmap": 1.0
+        "scale_in_lightmap": 1.0,
+        "receive_gi": "Lightmaps"
       },
       "material": null,
       "scripts": [],
@@ -309,7 +312,8 @@
       "mesh": {
         "cast_shadows": "On",
         "primitive_type": "Box",
-        "scale_in_lightmap": 1.0
+        "scale_in_lightmap": 1.0,
+        "receive_gi": "Lightmaps"
       },
       "material": null,
       "scripts": [],
@@ -477,7 +481,8 @@
       "mesh": {
         "cast_shadows": "On",
         "primitive_type": "Box",
-        "scale_in_lightmap": 1.0
+        "scale_in_lightmap": 1.0,
+        "receive_gi": "Lightmaps"
       },
       "material": null,
       "scripts": [
@@ -586,6 +591,7 @@
     "max_slope": 1.0,
     "max_step": 0.5,
     "grid_spacing": 0.25,
+    "tile_size": 32.0,
     "bounds": null,
     "drop_height": 0.0,
     "jump_distance": 0.0,
