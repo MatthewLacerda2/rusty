@@ -102,6 +102,16 @@ pub(crate) fn upscales(view: &RenderView, on: bool) -> bool {
     on && jitter::upscales(view.scene_size(), view.size()) // chain-size: scene compared to the output
 }
 
+/// The mip bias materials sample with under TAA (`TaaFrame::mip_bias`): finer while it
+/// upscales, plus the camera's own knob; 0 with TAA off.
+pub(crate) fn sample_bias(view: &RenderView, on: bool, knob: f32) -> f32 {
+    let (scene, output) = (view.scene_size(), view.size()); // chain-size: scene the jitter's
+    match on {
+        true => jitter::mip_bias(scene, output) + knob,
+        false => 0.0,
+    }
+}
+
 /// Call after `motion.begin`: it reads this frame's cut from the motion history.
 pub(crate) fn begin(
     view: &mut RenderView,
@@ -110,6 +120,7 @@ pub(crate) fn begin(
     (jitter_scale, mip_bias): (f32, f32),
 ) -> TaaFrame {
     let (scene, output) = (view.scene_size(), view.size()); // chain-size: scene the jitter's
+    let bias = sample_bias(view, on, mip_bias);
     let cut = view.post_fx.motion.history.cut();
     let targets = &mut view.post_fx.targets;
     if !on {
@@ -134,6 +145,6 @@ pub(crate) fn begin(
     h.pixels = jitter::pixels(h.frame, h.phases) * jitter_scale;
     TaaFrame {
         jitter: jitter::ndc(h.pixels, scene),
-        mip_bias: jitter::mip_bias(scene, output) + mip_bias,
+        mip_bias: bias,
     }
 }
