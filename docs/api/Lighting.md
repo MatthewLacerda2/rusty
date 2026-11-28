@@ -847,8 +847,19 @@ no pixel: a mesh it skips is one no ray from the camera's cell reaches.
   cull, one cell of margin round them, coarser cubes past 16384 cells sampled (or 65536
   in all), up to 4 m (a Dust2-sized level, 200 × 200 m on two storeys, takes 3.9 m when
   every cell is sampled). A level that needs larger cells is **not occlusion-culled**:
-  Generate Lighting's console line says so, and bakes no PVS. A camera outside every
-  cell culls nothing.
+  Generate Lighting's console line says so, and bakes no PVS; a larger world is
+  loaded in pieces, each baking its own (*Per loaded scene*, below). A camera outside
+  every cell culls nothing.
+- **Per loaded scene** (#2505). Each loaded scene keeps its own PVS: an additive
+  `Scene.Load` brings its `<scene>.occlusion` with it, and Generate Lighting and Bake
+  Occlusion bake the active scene's alone, its grid over that scene's static meshes,
+  occluded by them only. A scene's PVS hides only that scene's own objects, from
+  cameras in its own cells: a camera outside its grid culls nothing of it, and
+  another scene's objects are never hidden by it (the GPU's Hi-Z test,
+  *GPU occlusion culling*, culls across scenes). So loading or unloading a neighbour
+  never makes a scene's PVS wrong or switches it off; an interior keeps its PVS
+  however the world around it streams. A PVS spanning scenes (a piece's walls hiding
+  a neighbour's objects) is not built.
 - **Which cells are sampled** (#2328, as Unreal places its precomputed-visibility
   cells): only those a camera can be in. A cell is *standable* when it reaches the
   air within the **play height** over a walkable floor, the floor reaching out to
@@ -996,7 +1007,7 @@ no pixel: a mesh it skips is one no ray from the camera's cell reaches.
   material that occludes or faces differently (opaque or not, a surface shader, its
   Render Face), added to or taken out of a `LODGroup`, or made dynamic since is
   drawn, a mesh added since is drawn, and if an occluder changed so, or was removed
-  or deactivated, nothing is occlusion-culled until the next Generate Lighting or
+  or deactivated, nothing of that scene is occlusion-culled until the next Generate Lighting or
   Bake Occlusion. The console says so once, and again if an occluder changes after
   it said only meshes did. Only what the bake reads counts (#1958): a material
   renamed, and a re-export that stores the same triangles in another vertex order,

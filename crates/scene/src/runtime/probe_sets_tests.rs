@@ -118,3 +118,32 @@ fn only_the_active_scenes_fallback_is_one() {
     scene.set_active_scene(0);
     assert_eq!(fallbacks(&scene), [0.0], "the base is active");
 }
+
+#[test]
+fn each_scene_keeps_its_own_pvs_through_activation_and_unload() {
+    use crate::lighting::occlusion::{Grid, OcclusionData};
+    let grid = Grid::over(Vec3::ZERO, Vec3::ONE).unwrap();
+    let pvs = OcclusionData::new(grid, vec![], vec![], vec![0; grid.cell_count()]);
+    let (mut scene, b) = two_sets();
+    let mut bakes = SceneBakes::default();
+    *bakes.pvs = pvs.map(std::sync::Arc::new);
+    scene.park_bakes(b, bakes);
+    let held = |s: &Scene| -> Vec<(u32, bool)> {
+        s.pvs_sets()
+            .iter()
+            .map(|(h, p)| (*h, p.is_some()))
+            .collect()
+    };
+    let revisions =
+        |s: &Scene| -> Vec<_> { s.pvs_sets().iter().map(|(_, p)| p.revision()).collect() };
+    let before = revisions(&scene);
+    assert_eq!(held(&scene), [(0, false), (b, true)]);
+    scene.set_active_scene(b);
+    assert!(
+        scene.occlusion.is_some(),
+        "b's PVS is the World's to bake and save"
+    );
+    assert_eq!(revisions(&scene), before, "moved, never re-bound");
+    scene.unload_scene(0).unwrap();
+    assert_eq!(held(&scene), [(b, true)]);
+}

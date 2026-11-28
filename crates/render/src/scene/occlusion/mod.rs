@@ -111,4 +111,6 @@ mod gpu_tests;
 #[cfg(test)]
 pub(super) mod ops;
 #[cfg(test)]
+mod pieces_tests;
+#[cfg(test)]
 mod shadow_tests;
