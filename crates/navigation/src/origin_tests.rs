@@ -85,3 +85,43 @@ fn a_tile_the_step_does_not_divide_rebakes_and_keeps_the_path() {
         assert!((*p + by - *q).length() < 0.01, "{p} moved to {q}");
     }
 }
+
+/// Authored bounds framing the far floor, in authored space.
+fn bounded_scene(tile_size: Option<f32>) -> Scene {
+    let mut scene = floor_scene();
+    scene.nav_settings.bounds = Some(crate::NavBounds::new(29_980.0, 30_020.0, -20.0, 20.0));
+    if let Some(t) = tile_size {
+        scene.nav_settings.tile_size = t;
+    }
+    scene
+}
+
+#[test]
+fn authored_bounds_move_with_the_world_through_a_later_rebake() {
+    for tile_size in [None, Some(30.0)] {
+        let mut scene = bounded_scene(tile_size);
+        let mut nav = NavigationGraph::new(0.0, 1.0, 0.0, 1.0, 0.25);
+        nav.start_tracked(&mut scene);
+        nav.sync_changes(&mut scene);
+        let by = scene.shift_origin(IVec3::new(29, 0, 0));
+        nav.shift_origin(&mut scene, by);
+        // A static placed after the shift: the sync that follows reframes on the bounds.
+        let near = Vec3::new(30_010.0, 0.0, 10.0) + by;
+        crate::test_support::add_box(&mut scene, near, near + Vec3::new(1.0, 2.0, 1.0));
+        nav.sync_changes(&mut scene);
+        let b = nav.bounds();
+        assert!(
+            b.min_x <= 29_980.0 + by.x && b.max_x >= 30_020.0 + by.x,
+            "{tile_size:?}: the grid frames the shifted floor, {b:?}"
+        );
+        let (a, z) = (
+            Vec3::new(29_997.0, 0.0, -2.0) + by,
+            Vec3::new(30_003.0, 0.0, 2.0) + by,
+        );
+        let path = nav.calculate_path(a, z).corners;
+        assert!(
+            !path.is_empty(),
+            "{tile_size:?}: the agents keep the navmesh"
+        );
+    }
+}

@@ -161,6 +161,31 @@ fn set_get_clear_bounds_round_trip_and_rebake() {
 }
 
 #[test]
+fn set_bounds_takes_world_space_and_stores_authored_space() {
+    let (scene, nav) = scene_and_nav(Vec3::new(3.6, 0.0, 3.6), Vec3::new(4.4, 1.0, 4.4));
+    let by = scene.borrow_mut().shift_origin(glam::IVec3::new(2, 0, -1));
+    let lua = Lua::new();
+    register(&lua, bind(&lua, &scene), bind(&lua, &nav)).unwrap();
+    let (x, z) = (by.x, by.z);
+    lua.load(format!(
+        "Navigation.SetBounds({x}, {x} + 10, {z}, {z} + 10)"
+    ))
+    .exec()
+    .unwrap();
+    let authored = NavBounds::new(0.0, 10.0, 0.0, 10.0);
+    assert_eq!(scene.borrow().nav_settings.bounds, Some(authored));
+    let got: (f32, f32, f32, f32) = lua
+        .load("local a, b, c, d = Navigation.GetBounds() return a, b, c, d")
+        .eval()
+        .unwrap();
+    assert_eq!(
+        got,
+        (x, x + 10.0, z, z + 10.0),
+        "read back where the floor is now"
+    );
+}
+
+#[test]
 fn set_tile_size_retiles_the_same_mesh() {
     let (scene, nav) = scene_and_nav(Vec3::new(3.6, 0.0, 3.6), Vec3::new(4.4, 0.2, 4.4));
     let lua = Lua::new();

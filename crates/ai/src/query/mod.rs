@@ -20,6 +20,8 @@ mod generate_tests;
 #[cfg(feature = "dev")]
 #[doc(hidden)]
 pub mod bench;
+#[cfg(test)]
+mod origin_tests;
 #[cfg(all(test, feature = "dev"))]
 mod query_cost_tests;
 #[cfg(test)]

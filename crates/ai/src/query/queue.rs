@@ -158,6 +158,7 @@ impl QueryQueue {
 
 impl QueryQueue {
     pub fn shift_origin(&mut self, by: glam::Vec3) {
+        self.search.shift_origin(by);
         for w in &mut self.pending {
             w.progress.shift_origin(by);
         }

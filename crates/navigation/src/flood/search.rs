@@ -45,6 +45,14 @@ impl FloodSearch {
         }
     }
 
+    /// A floating-origin shift: a restart snaps the start and goals where they stand now,
+    /// and the old frame's layout is retaken before a carry reads it.
+    pub fn shift_origin(&mut self, by: Vec3) {
+        self.ask.start += by;
+        self.ask.goals.iter_mut().for_each(|g| *g += by);
+        self.cells_fresh = false;
+    }
+
     pub fn length_to(&self, nav: &NavigationGraph, p: Vec3) -> Option<f32> {
         let span = nav.snap(p)?;
         let current = self.key == (nav.bake_generation, nav.spans.len());
