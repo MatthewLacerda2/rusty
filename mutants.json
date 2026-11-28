@@ -16,5 +16,11 @@
   }
  ],
  "unread": [],
- "waiting": []
+ "waiting": [
+  {
+   "commit": "a8f3729e1e05a5a73bca93fbc5cc3838572435c0",
+   "pr": 2682,
+   "scope": "diff"
+  }
+ ]
 }
