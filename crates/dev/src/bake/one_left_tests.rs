@@ -1,5 +1,5 @@
 //! A loaded set with one scene left in it bakes as one scene; several loaded refuse every
-//! verb that writes beside the active scene.
+//! verb that writes beside the active scene but the lightmap bake (`lightmap::scenes`).
 
 use crate::session::Session;
 
@@ -34,7 +34,6 @@ fn every_verb_writing_beside_the_active_scene_is_refused_with_several_loaded() {
     let before = std::fs::read_to_string(&base).unwrap();
     for verb in [
         "Lighting.Generate()",
-        "Lighting.BakeLightmaps()",
         "Lighting.Bake()",
         "Lighting.BakeOcclusion()",
         "Reflection.Bake()",

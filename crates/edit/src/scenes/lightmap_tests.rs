@@ -3,7 +3,7 @@
 
 use super::save_all;
 use super::tests::{files, open};
-use rusty_scene::lighting::lightmap_set::LightmapEntry;
+use rusty_scene::lighting::lightmap_set::{LightmapEntry, LightmapSet};
 use rusty_scene::read_scene_file;
 
 #[test]
@@ -13,12 +13,18 @@ fn the_first_scenes_lightmaps_hold_only_its_members_under_its_file_ids() {
     let mut scene = open(&base, &level);
     let door = scene.world.find_by_name("Door").unwrap();
     let lamp = scene.add_entity("Lamp".into());
-    scene.lightmaps.insert(LightmapEntry {
+    // The base's part holds a page, the level's none, as a join leaves them.
+    let mut own = LightmapSet::default();
+    own.pages.push("base.ktx2".into());
+    own.insert(LightmapEntry {
         entity: lamp,
         page: 0,
         scale_offset: [1.0, 1.0, 0.0, 0.0],
     });
-    scene.lightmaps.lights.extend([door, lamp]);
+    own.lights.extend([door, lamp]);
+    let level_handle = scene.loaded.handles()[1];
+    let parts = vec![(0, own), (level_handle, LightmapSet::default())];
+    scene.lightmaps = LightmapSet::joined(parts).into();
     save_all(&scene, Some(&base)).unwrap();
     let saved = read_scene_file(&base).unwrap().lightmaps;
     let file_lamp = read_scene_file(&base).unwrap().entities;
