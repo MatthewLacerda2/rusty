@@ -85,3 +85,28 @@ fn reopen_loaded_reads_every_scene_again_and_keeps_the_active_one() {
     assert!(scene.find_entity_by_name("Player").is_some());
     assert!(!any_unsaved(&scene));
 }
+
+#[test]
+fn each_scene_saves_its_own_probes_whichever_is_active() {
+    let dir = rusty_test_support::temp::dir();
+    let (base, level) = files(&dir);
+    let mut scene = open(&base, &level);
+    scene
+        .probes
+        .fill_grid(Vec3::ZERO, Vec3::new(2.0, 0.0, 0.0), 1.0);
+    let level_handle = scene.loaded.handle_of(&level).unwrap();
+    scene.set_active_scene(level_handle);
+    save_all(&scene, Some(&level)).unwrap();
+    let probes = |path: &str| {
+        rusty_scene::read_scene_file(path)
+            .unwrap()
+            .probes
+            .probes()
+            .len()
+    };
+    assert_eq!(
+        (probes(&base), probes(&level)),
+        (3, 0),
+        "the base's grid, not the active's"
+    );
+}

@@ -415,10 +415,11 @@ to its own file: *Authoring several scenes*, below.
   `"Name (1)"` for the incoming entities, as a prefab's is, and so is a library mesh
   (the entities drawing it and a Mesh collider keeping its copy follow the rename);
   an equal material or mesh is shared.
-- **Baked data:** an additive scene's lightmaps, light probes, reflection probes,
-  occlusion culling (PVS) and saved navmesh are not applied yet, with one console
-  warning naming what it carried; its entities draw unlightmapped and probe-lit by
-  the `"Single"` scene's probes. The navmesh stays the World's: on the next tick it
+- **Baked data:** an additive scene brings its light probes and reflection probes,
+  sampled together with every loaded scene's ([`Lighting`](Lighting.md#probes-per-loaded-scene)).
+  Its lightmaps, occlusion culling (PVS) and saved navmesh are not applied yet, with
+  one console warning naming what it carried; its entities draw unlightmapped and
+  probe-lit. The navmesh stays the World's: on the next tick it
   rebakes the regions an additive scene's static colliders and carving obstacles
   touch, as for a spawn's (in full when they reach past its bounds), so a large
   additive scene costs that tick a bake; an unload rebakes the regions it leaves.
@@ -457,10 +458,11 @@ started empty with `Scene.New(path)`.
   parent's scene, as Unity's `Instantiate(original, parent)` does. During play a root parented under another scene's entity moves
   into that scene, as above.
 - **Settings and bakes.** Each file keeps its own settings (the active scene's are
-  the World's while it is active). The layers, collision matrix, probes, lightmaps,
-  occlusion and navmesh files are the first scene's, which a save writes beside it;
-  an additive scene's own are written back as it read them, and its bake files on
-  disk are left as they are. Generate Lighting and Bake Occlusion are refused while
+  the World's while it is active), and its own light and reflection probes, which it
+  saves whichever scene is active. The layers, collision matrix, lightmaps, occlusion,
+  navmesh and probe SH files are the first scene's, which a save writes beside it; an
+  additive scene's own are written back as it read them, and its bake files on disk
+  are left as they are. Generate Lighting and Bake Occlusion are refused while
   several scenes are loaded, naming the others: a bake still writes one file's
   lighting from the whole World. Unload the others, or bake each scene alone with
   `Lighting.GenerateScenes`.

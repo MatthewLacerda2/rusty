@@ -85,6 +85,7 @@ pub fn join_additive(
     let file = std::mem::take(&mut joined.file);
     let settings = joined.settings.clone();
     let handle = scene.join_loaded(None, path, settings, &joined.roots, file);
+    scene.park_probes(handle, std::mem::take(&mut joined.probes));
     (handle, joined)
 }
 
@@ -136,7 +137,8 @@ fn save_member(scene: &Scene, handle: u32, path: &str) -> Result<(), String> {
     if file.carried.is_none() {
         let own = document::own_occlusion(scene, &doc.ids, doc.next_written);
         rusty_scene::lighting::occlusion::save_sidecar_of(scene, path, own.as_ref())?;
-        rusty_scene::lighting::io::save_sh_sidecar(scene, path)?;
+        let (own, _) = scene.probes_of(handle).ok_or("that scene is not loaded")?;
+        rusty_scene::lighting::io::save_sh_sidecar_of(own, path)?;
         rusty_scene::nav_settings::save_navmesh(scene, path)?;
     }
     Ok(())

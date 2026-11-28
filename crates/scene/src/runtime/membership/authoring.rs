@@ -47,6 +47,7 @@ impl Scene {
             path: Some(path),
             settings: Some(fresh.settings()),
             file,
+            parked: Some(Default::default()),
         });
         handle
     }
