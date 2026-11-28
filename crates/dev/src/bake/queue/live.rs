@@ -21,7 +21,7 @@ pub fn refuse(scene: &Scene, open: Option<&str>, play_heading: bool) -> Result<(
         return Err(LIGHTING_IN_PLAY.to_string());
     }
     refuse_while_baking(scene)?;
-    let unsaved = match scene.loaded.active_of_several() {
+    let unsaved = match scene.loaded.active_of_set() {
         Some(_) => rusty_edit::scenes::any_unsaved(scene),
         None => open.is_some_and(|path| rusty_edit::has_unsaved_edits(scene, path)),
     };
@@ -32,7 +32,7 @@ pub fn refuse(scene: &Scene, open: Option<&str>, play_heading: bool) -> Result<(
 }
 
 pub fn live_files(scene: &Scene, open: Option<&str>) -> Vec<String> {
-    match scene.loaded.active_of_several() {
+    match scene.loaded.active_of_set() {
         Some(_) => scene.loaded.paths(None).into_iter().flatten().collect(),
         None => open.map(str::to_string).into_iter().collect(),
     }

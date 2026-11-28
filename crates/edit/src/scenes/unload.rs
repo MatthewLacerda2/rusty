@@ -7,18 +7,19 @@ use rusty_scene::runtime::membership::file::SceneFile;
 
 use rusty_scene::Scene;
 
-/// The active path after it.
+/// The active path after it. In edit mode the whole of it is outside Undo: the active
+/// scene's settings it swaps in and the library entries it drops are no level step.
 pub fn unload(scene: &mut Scene, handle: u32) -> Result<Option<String>, String> {
-    let path = scene.loaded.path_of(handle).map(str::to_string);
-    let editing = !scene.is_playing();
-    let (materials, meshes) = match editing {
-        true => only_its(scene, handle),
-        false => Default::default(),
-    };
-    let now = scene.unload_scene(handle)?;
-    if !editing {
-        return Ok(now);
+    if scene.is_playing() {
+        return scene.unload_scene(handle);
     }
+    scene.unrecorded(|scene| unload_editing(scene, handle))
+}
+
+fn unload_editing(scene: &mut Scene, handle: u32) -> Result<Option<String>, String> {
+    let path = scene.loaded.path_of(handle).map(str::to_string);
+    let (materials, meshes) = only_its(scene, handle);
+    let now = scene.unload_scene(handle)?;
     // What a staying entity uses (a root moved out of it) stays.
     crate::authoring::material::drop_unused(scene, &materials);
     for name in meshes {
@@ -32,19 +33,25 @@ pub fn unload(scene: &mut Scene, handle: u32) -> Result<Option<String>, String> 
     Ok(now)
 }
 
-/// The materials and meshes only `handle`'s file holds.
+/// The materials and meshes only `handle`'s file holds, or would hold on a save (one made
+/// after the join and used only there).
 fn only_its(scene: &Scene, handle: u32) -> (Vec<String>, Vec<String>) {
-    let Some(file) = scene.loaded.file(handle) else {
+    let Some(doc) = super::document::document(scene, handle) else {
         return Default::default();
     };
     let others = scene.loaded.handles().into_iter().filter(|&h| h != handle);
     let others: Vec<_> = others.filter_map(|h| scene.loaded.file(h)).collect();
-    let held = |names: fn(&SceneFile) -> &BTreeMap<String, String>| {
-        let elsewhere: BTreeSet<&String> = others.iter().flat_map(|&f| names(f).keys()).collect();
-        let own = names(file).keys().filter(|k| !elsewhere.contains(k));
-        own.cloned().collect::<Vec<String>>()
+    let held = |own: BTreeMap<String, String>,
+                names: fn(&SceneFile) -> BTreeMap<String, String>| {
+        let elsewhere: BTreeSet<String> =
+            others.iter().flat_map(|&f| names(f).into_keys()).collect();
+        let own = own.into_keys().filter(|k| !elsewhere.contains(k));
+        own.collect::<Vec<String>>()
     };
-    (held(|f| &f.materials), held(|f| &f.meshes))
+    (
+        held(doc.materials, SceneFile::materials),
+        held(doc.meshes, SceneFile::meshes),
+    )
 }
 
 #[cfg(test)]

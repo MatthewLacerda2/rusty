@@ -1,6 +1,7 @@
 //! stored-format: Unity's multi-scene editing. Each loaded scene saves to its own file.
 
 mod document;
+mod library;
 mod reload;
 mod set;
 mod unload;
@@ -33,20 +34,32 @@ pub fn load_additive(
     Ok(joined)
 }
 
-/// A bake writes the World's lighting to one file.
+/// Refused with several loaded, or one left that joined additively: its file's ids differ.
 pub fn refuse_several_for_bake(scene: &Scene, verb: &str) -> Result<(), String> {
-    let Some(active) = scene.loaded.active_of_several() else {
+    let Some(active) = scene.loaded.active_of_set() else {
         return Ok(());
     };
+    let path_of = |h: u32| {
+        let path = scene.loaded.path_of(h);
+        path.unwrap_or("an unsaved scene").to_string()
+    };
+    if !scene.loaded.several() {
+        let joined = scene
+            .loaded
+            .file(active)
+            .is_some_and(|f| f.carried.is_some());
+        return match joined {
+            false => Ok(()),
+            true => Err(format!(
+                "{verb}: '{}' was loaded additively, so its entities hold other ids than its \
+                 file's: open it alone first (Scene.Load(path)), then bake",
+                path_of(active)
+            )),
+        };
+    }
     let others: Vec<String> = (scene.loaded.handles().into_iter())
         .filter(|&h| h != active)
-        .map(|h| {
-            scene
-                .loaded
-                .path_of(h)
-                .unwrap_or("an unsaved scene")
-                .to_string()
-        })
+        .map(path_of)
         .collect();
     Err(format!(
         "{verb} with several scenes loaded is not supported yet (also loaded: {others:?}): a \
@@ -133,6 +146,7 @@ fn save_member(scene: &Scene, handle: u32, path: &str) -> Result<(), String> {
         .file(handle)
         .ok_or("that scene is not loaded")?;
     file.keep(&doc.ids, doc.next_written);
+    file.hold_names(doc.materials, doc.meshes);
     // The World's bakes are the first scene's.
     if file.carried.is_none() {
         let own = document::own_occlusion(scene, &doc.ids, doc.next_written);
@@ -144,8 +158,7 @@ fn save_member(scene: &Scene, handle: u32, path: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Save As: the active scene's file becomes `path`, unless a loaded one is there. The path
-/// written.
+/// Save As: the active scene's file becomes `path`, unless a loaded one is there.
 pub fn save_as(scene: &mut Scene, path: &str) -> Result<String, String> {
     if scene.is_playing() {
         return Err(crate::io::SAVE_IN_PLAY.to_string());
@@ -167,7 +180,7 @@ pub fn save_as(scene: &mut Scene, path: &str) -> Result<String, String> {
 }
 
 pub(crate) fn member_data(scene: &Scene, path: &str) -> Option<rusty_scene::SceneData> {
-    let handle = scene.loaded.handle_of(path)?;
+    let (handle, _) = loaded_at(scene, path)?;
     let mut data = document::document(scene, handle)?.data;
     crate::io::relative_scripts(&mut data);
     Some(data)

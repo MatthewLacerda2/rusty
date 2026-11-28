@@ -41,7 +41,7 @@ impl SceneFollow {
         }
         let (seen, written) = written_since(self.seen);
         self.seen = seen;
-        let paths: Vec<String> = match scene.loaded.active_of_several() {
+        let paths: Vec<String> = match scene.loaded.active_of_set() {
             Some(_) => scene.loaded.paths(None).into_iter().flatten().collect(),
             None => path.map(str::to_string).into_iter().collect(),
         };
@@ -92,7 +92,7 @@ impl SceneFollow {
         // Only after the parse: this serialises the live scene, which a broken file must not cost.
         let unsaved = rusty_edit::has_unsaved_edits(scene, path);
         let keep = selected.and_then(|id| name_path(scene, id));
-        let reloaded = match scene.loaded.active_of_several() {
+        let reloaded = match scene.loaded.active_of_set() {
             Some(_) => reload_loaded(scene, path, on_disk, data),
             None => load_parsed(scene, path, on_disk, data),
         };

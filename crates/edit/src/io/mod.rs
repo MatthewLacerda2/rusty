@@ -23,7 +23,7 @@ pub fn save_to_file(scene: &Scene, path: &str) -> Result<(), String> {
     if scene.is_playing() {
         return Err(SAVE_IN_PLAY.to_string());
     }
-    if scene.loaded.active_of_several().is_some() {
+    if scene.loaded.active_of_set().is_some() {
         let (handle, open) =
             crate::scenes::loaded_at(scene, path).ok_or_else(|| not_loaded(scene, path))?;
         return crate::scenes::save_one(scene, handle, &open);
@@ -76,7 +76,7 @@ pub fn has_unsaved_edits(scene: &Scene, path: &str) -> bool {
     let Some(on_disk) = scene.disk_text_at(path) else {
         return true;
     };
-    let live = match scene.loaded.active_of_several() {
+    let live = match scene.loaded.active_of_set() {
         Some(_) => match crate::scenes::member_data(scene, path) {
             Some(data) => data,
             None => return true,

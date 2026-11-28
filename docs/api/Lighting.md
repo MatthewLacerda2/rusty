@@ -77,8 +77,8 @@ first.
 | `Lighting.BakeOcclusion` *(dev-only)* | `()` | `{ cells, objects, occluders, neverCulled, bytes, tooLarge }` — only Generate Lighting's occlusion step (*Occlusion culling*, below), written beside the scene; the counts `0` when nothing occludes, and `tooLarge` (a boolean) `true`, with `cells` and `bytes` `0` and no PVS kept, when the level is too large to cull |
 | `Lighting.GetSettings` *(dev-only)* | `()` | `{ texelsPerUnit, samples, directSamples, bounces, seed, directional, maxLightmapSize, denoiser, backfaceTolerance, samplesPerPass, prioritizeView, diffuseModel, mixedLightingMode, reflectionResolution, reflectionBudgetMB, reflectionMaxProbes }` |
 | `Lighting.SetSettings` *(dev-only)* | `({ texelsPerUnit?, samples?, directSamples?, bounces?, seed?, directional?, maxLightmapSize?, denoiser?, backfaceTolerance?, samplesPerPass?, prioritizeView?, diffuseModel?, mixedLightingMode?, reflectionResolution?, reflectionBudgetMB?, reflectionMaxProbes? })` | — |
-| `Lighting.Bake` *(dev-only)* | `([probeSpacing], [reflectionRegion])` | `true` if at least one GPU bake ran, `false` if both skipped (no adapter) |
-| `Lighting.BakeLightmaps` *(dev-only)* | `([texelsPerUnit], [samples], [bounces], [seed], [directional])` | number of lightmaps written |
+| `Lighting.Bake` *(dev-only)* | `([probeSpacing], [reflectionRegion])` | `true` if at least one GPU bake ran, `false` if both skipped (no adapter); refused with several scenes loaded (*One scene loaded*, below) |
+| `Lighting.BakeLightmaps` *(dev-only)* | `([texelsPerUnit], [samples], [bounces], [seed], [directional])` | number of lightmaps written; refused with several scenes loaded (*One scene loaded*, below) |
 | `Lighting.ClearLightmaps` *(dev-only)* | `()` | — |
 | `Lighting.GetBakeReport` *(dev-only)* | `(kind)` | the last report the `kind` bake (`"lightmaps"`, `"probes"`, `"reflections"` or `"occlusion"`) wrote beside the open scene, as a table (*Bake reports*, below); `nil` when the scene is unsaved or that bake never wrote one; an unknown kind errors |
 
@@ -214,9 +214,11 @@ first.
   Saving this one elsewhere drops it the same way; opening another scene drops it with
   nothing applied to the new one.
 - **One scene loaded:** Generate Lighting (`Generate()`, `GenerateAsync()`, the
-  button) and Bake Occlusion are refused while several scenes are loaded, with an error
-  naming the others, until a bake is split by scene; `Lighting.GenerateScenes` bakes
-  each one opened alone (*Authoring several scenes* in `Scene.md`).
+  button), Bake Occlusion, `Lighting.Bake()`, `Lighting.BakeLightmaps()`,
+  `Reflection.Bake()` and `Navigation.Bake()` are refused while several scenes are
+  loaded, with an error naming the others, until a bake is split by scene;
+  `Lighting.GenerateScenes` bakes each one opened alone (*Authoring several scenes* in
+  `Scene.md`, which says what one scene left after an unload bakes).
 - **One bake at a time:** `Lighting.Generate()`, `Lighting.BakeOcclusion()`,
   `Lighting.Bake()`, `Lighting.BakeLightmaps()`, `Probe.Bake()` and
   `Reflection.Bake()` error while the editor's Generate Lighting, Bake Occlusion or
@@ -243,8 +245,8 @@ unfinished scene after a crash, an out-of-memory kill or a reboot. It is not Uni
   saved when the bake could only apply what its file refused (*Generate Lighting*,
   above). Each scene is read from its file beside the open one, so the caller's World,
   and a script running in it, are never replaced; the open scene is read again from its
-  file at the end when the queue baked it. With several scenes loaded, `GenerateScenes`
-  reads all of them again, in load order, the active one kept, when it baked any of them,
+  file at the end when the queue baked it. With several scenes loaded (or one left after
+  an unload), `GenerateScenes` reads all of them again, in load order, the active one kept, when it baked any of them,
   and so does the editor's queue (`GenerateScenesAsync`) at its end, as Unity keeps the
   scene setup.
 - **Refused** during Play (asked for included), while a bake or a queue runs, and when

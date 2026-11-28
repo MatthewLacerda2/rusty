@@ -447,8 +447,9 @@ started empty with `Scene.New(path)`.
   one past the file's own `next_entity_id`. Materials and library meshes go back
   under the file's own names (an additive load may have renamed one `"Name (1)"`),
   and an entity moved in brings what it uses, renamed `"Name (1)"` if its name is
-  taken there. A material or mesh no loaded scene held before goes to the active
-  scene's file.
+  taken there. A material or mesh no loaded scene held before goes to the file of the
+  scene whose entities use it, and one nothing uses to the active scene's file; once
+  saved, it is that file's.
 - **No reference crosses scenes in a saved file.** A reference from an entity to one
   of another scene (a joint's connected body, a LOD renderer, a sub-emitter) is not
   written, and the console warns naming both entities and the other scene. In edit
@@ -462,15 +463,25 @@ started empty with `Scene.New(path)`.
   saves whichever scene is active. The layers, collision matrix, lightmaps, occlusion,
   navmesh and probe SH files are the first scene's, which a save writes beside it; an
   additive scene's own are written back as it read them, and its bake files on disk
-  are left as they are. Generate Lighting and Bake Occlusion are refused while
-  several scenes are loaded, naming the others: a bake still writes one file's
-  lighting from the whole World. Unload the others, or bake each scene alone with
-  `Lighting.GenerateScenes`.
+  are left as they are. Every verb that writes bake files beside the active scene is
+  refused while several scenes are loaded, naming the others: Generate Lighting
+  (`Lighting.Generate()`, `GenerateAsync()`, the button), Bake Occlusion,
+  `Lighting.Bake()`, `Lighting.BakeLightmaps()`, `Reflection.Bake()` and, in edit mode,
+  `Navigation.Bake()`; a bake still writes one file's lighting from the whole World.
+  `Probe.Bake()` writes no file beside the scene (its probes are the active scene's own,
+  saved with it) and is not refused. Unload the others, or bake each scene alone with
+  `Lighting.GenerateScenes`. With one scene left after an unload, the first scene bakes
+  as it would alone; a scene that joined additively is refused until it is opened
+  alone (`Scene.Load(path)`), as its entities hold other ids than its file's.
+- **While a bake runs** (the editor's Generate Lighting, Bake Occlusion or bake
+  queue), an additive load and `Scene.New(path)` are refused: the bake writes the
+  loaded scenes' files, and the queue reopens the set it found.
 - **An edit-mode unload** takes the scene's entities, and the materials and library
   meshes it brought that no other loaded scene holds and no staying entity uses (a
   root moved out of it keeps what it wears), so the next `Scene.Save()` writes nothing
-  of it. An edit made before it in the same console line still marks the scene
-  unsaved.
+  of it, a material it made since the join and never saved included. It is no Undo
+  step: an Undo after it brings back none of its settings. An edit made before it in
+  the same console line still marks the scene unsaved.
 - **Unsaved edits are per file.** The editor's hierarchy shows one group per loaded
   scene, the active one in bold and an unsaved one marked `*`; a group's right-click
   menu makes it the active scene, saves it, or unloads it. A file changed on disk

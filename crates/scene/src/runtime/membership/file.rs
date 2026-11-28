@@ -14,8 +14,9 @@ pub struct SceneFile {
     next_written: Cell<u32>,
     /// Past every id it took, rebuilt bones included.
     next_free: Cell<u32>,
-    pub materials: BTreeMap<String, String>,
-    pub meshes: BTreeMap<String, String>,
+    /// World name to file name, as last saved or loaded.
+    materials: RefCell<BTreeMap<String, String>>,
+    meshes: RefCell<BTreeMap<String, String>>,
     /// `None` for the first scene, whose layers and bakes the World holds.
     pub carried: Option<Box<SceneData>>,
 }
@@ -68,6 +69,24 @@ impl SceneFile {
         (out, written)
     }
 
+    pub fn materials(&self) -> BTreeMap<String, String> {
+        self.materials.borrow().clone()
+    }
+
+    pub fn meshes(&self) -> BTreeMap<String, String> {
+        self.meshes.borrow().clone()
+    }
+
+    /// An unload takes these.
+    pub fn hold_names(
+        &self,
+        materials: BTreeMap<String, String>,
+        meshes: BTreeMap<String, String>,
+    ) {
+        *self.materials.borrow_mut() = materials;
+        *self.meshes.borrow_mut() = meshes;
+    }
+
     pub fn holds(&self, id: u32) -> bool {
         self.ids.borrow().contains_key(&id)
     }
@@ -89,13 +108,10 @@ impl Scene {
     pub fn file_of_world(&self) -> SceneFile {
         let ids = self.world.ids().iter().map(|&id| (id, id)).collect();
         let next = crate::skeleton::saved_next_id(self);
-        let mut file = SceneFile::new(ids, next, self.world.next_id());
-        file.materials = self
-            .materials
-            .keys()
-            .map(|k| (k.clone(), k.clone()))
-            .collect();
-        file.meshes = self.meshes.keys().map(|k| (k.clone(), k.clone())).collect();
+        let file = SceneFile::new(ids, next, self.world.next_id());
+        let same = |k: &String| (k.clone(), k.clone());
+        let materials = self.materials.keys().map(same).collect();
+        file.hold_names(materials, self.meshes.keys().map(same).collect());
         file
     }
 }

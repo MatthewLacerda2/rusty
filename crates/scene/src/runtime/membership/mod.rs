@@ -93,8 +93,13 @@ impl LoadedScenes {
         self.active
     }
 
-    pub fn active_of_several(&self) -> Option<u32> {
+    /// One left too.
+    pub fn active_of_set(&self) -> Option<u32> {
         (!self.scenes.is_empty()).then_some(self.active)
+    }
+
+    pub fn several(&self) -> bool {
+        self.scenes.len() > 1
     }
 
     pub fn rename(&mut self, handle: u32, path: &str) {

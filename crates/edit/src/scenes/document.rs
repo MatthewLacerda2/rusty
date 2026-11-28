@@ -6,12 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use rusty_components::EntityRefs;
 use rusty_scene::lighting::lightmap_set::LightmapSet;
 use rusty_scene::lighting::occlusion::OcclusionData;
-use rusty_scene::mesh_library::{scene_mesh_users, MeshLibrary};
 use rusty_scene::serialize::SceneData;
-use rusty_scene::{Entity, MaterialAsset, Scene};
+use rusty_scene::{Entity, Scene};
 
-use crate::load::additive::rename_entity_mesh;
-use crate::prefab::merge::{rename_entity_material, uniquify};
+use super::library::{file_materials, file_meshes};
 use rusty_scene::runtime::membership::file::SceneFile;
 
 pub(crate) struct Document {
@@ -19,6 +17,9 @@ pub(crate) struct Document {
     pub ids: BTreeMap<u32, u32>,
     pub next_written: u32,
     pub dropped: Vec<String>,
+    /// World name to file name, each library entry written.
+    pub materials: BTreeMap<String, String>,
+    pub meshes: BTreeMap<String, String>,
 }
 
 pub(crate) fn document(scene: &Scene, handle: u32) -> Option<Document> {
@@ -34,8 +35,8 @@ pub(crate) fn document(scene: &Scene, handle: u32) -> Option<Document> {
     let lightmaps = members_lightmaps(scene, &entities);
     renumber(&mut entities, &ids);
     let active = handle == scene.loaded.active();
-    let materials = file_materials(scene, file, &mut entities, active);
-    let meshes = file_meshes(scene, file, &mut entities, active);
+    let (materials, material_names) = file_materials(scene, file, &mut entities, (&held, active));
+    let (meshes, mesh_names) = file_meshes(scene, file, &mut entities, (&held, active));
     let settings = match (active, scene.loaded.kept_settings(handle)) {
         (false, Some(kept)) => kept.clone(),
         _ => scene.settings(),
@@ -69,6 +70,8 @@ pub(crate) fn document(scene: &Scene, handle: u32) -> Option<Document> {
         ids,
         next_written,
         dropped,
+        materials: material_names,
+        meshes: mesh_names,
     })
 }
 
@@ -203,94 +206,4 @@ fn crossing(scene: &Scene, entities: &[Entity], held: &BTreeSet<u32>) -> Vec<Str
         });
     }
     out
-}
-
-fn material_users(entity: &Entity) -> Vec<String> {
-    let slots = entity.material.iter().flat_map(|m| &m.materials);
-    let emitted = entity
-        .particles
-        .iter()
-        .filter_map(|p| p.render.material.as_ref());
-    slots.chain(emitted).cloned().collect()
-}
-
-/// The names it held, those its entities use, and (active) those no scene holds.
-fn file_materials(
-    scene: &Scene,
-    file: &SceneFile,
-    entities: &mut [Entity],
-    active: bool,
-) -> BTreeMap<String, MaterialAsset> {
-    let used = entities.iter().flat_map(material_users);
-    let library = &*scene.materials;
-    let owned = owned_names(scene, |f| &f.materials);
-    let (out, renames) = file_library(library, &file.materials, used, &owned, active);
-    for entity in entities {
-        rename_entity_material(entity, &renames);
-    }
-    out
-}
-
-fn file_meshes(
-    scene: &Scene,
-    file: &SceneFile,
-    entities: &mut [Entity],
-    active: bool,
-) -> MeshLibrary {
-    let used: Vec<String> = entities
-        .iter()
-        .flat_map(|e| scene_mesh_users(e.mesh.as_ref(), e.collider.as_ref()))
-        .map(str::to_string)
-        .collect();
-    let owned = owned_names(scene, |f| &f.meshes);
-    let (out, renames) = file_library(&scene.meshes, &file.meshes, used, &owned, active);
-    for entity in entities {
-        rename_entity_mesh(entity, &renames);
-    }
-    out
-}
-
-fn owned_names(
-    scene: &Scene,
-    names: impl Fn(&SceneFile) -> &BTreeMap<String, String>,
-) -> BTreeSet<String> {
-    let files = scene.loaded.handles().into_iter();
-    let files = files.filter_map(|h| scene.loaded.file(h));
-    files.flat_map(|f| names(f).keys().cloned()).collect()
-}
-
-fn file_library<V: Clone>(
-    library: &BTreeMap<String, V>,
-    held: &BTreeMap<String, String>,
-    used: impl IntoIterator<Item = String>,
-    owned: &BTreeSet<String>,
-    active: bool,
-) -> (BTreeMap<String, V>, BTreeMap<String, String>) {
-    let mut out = BTreeMap::new();
-    let mut renames = held.clone();
-    for (world, file) in held {
-        if let Some(value) = library.get(world) {
-            out.insert(file.clone(), value.clone());
-        }
-    }
-    let orphans = library
-        .keys()
-        .filter(|k| active && !owned.contains(*k))
-        .cloned();
-    for world in used.into_iter().chain(orphans) {
-        if renames.contains_key(&world) {
-            continue;
-        }
-        let Some(value) = library.get(&world) else {
-            continue;
-        };
-        let name = match out.contains_key(&world) {
-            false => world.clone(),
-            true => uniquify(&out, &world),
-        };
-        out.insert(name.clone(), value.clone());
-        renames.insert(world, name);
-    }
-    renames.retain(|world, file| world != file);
-    (out, renames)
 }

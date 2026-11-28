@@ -71,7 +71,7 @@ impl EditorUi {
     ) -> Result<(), String> {
         match rusty_edit::save_to_file(scene, path) {
             Ok(_) => {
-                if scene.loaded.active_of_several().is_some() {
+                if scene.loaded.active_of_set().is_some() {
                     self.is_dirty = rusty_edit::scenes::any_unsaved(scene);
                     self.scene_marks.saved();
                 } else {
@@ -101,7 +101,7 @@ fn current_path(editor: &EditorUi, console: &mut ConsoleLogs, verb: &str) -> Opt
 }
 
 pub(super) fn save_scene(editor: &mut EditorUi, scene: &Scene, console: &mut ConsoleLogs) {
-    if scene.loaded.active_of_several().is_some() {
+    if scene.loaded.active_of_set().is_some() {
         save_every_scene(editor, scene, console);
         return;
     }

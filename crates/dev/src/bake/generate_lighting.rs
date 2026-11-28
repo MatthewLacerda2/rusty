@@ -235,6 +235,9 @@ fn refuse_in_play(scene: &Scene) -> Result<(), String> {
 #[path = "generate_kept_tests.rs"]
 mod kept_tests;
 #[cfg(test)]
+#[path = "one_left_tests.rs"]
+mod one_left_tests;
+#[cfg(test)]
 #[path = "pvs_only_tests.rs"]
 mod pvs_only_tests;
 #[cfg(test)]

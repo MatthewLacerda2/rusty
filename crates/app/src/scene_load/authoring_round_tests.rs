@@ -68,3 +68,35 @@ fn scene_save_of_a_loaded_file_spelled_another_way_saves_that_scene() {
     );
     assert_eq!(eval(&gw, "return Scene.GetActivePath()"), base);
 }
+
+#[test]
+fn an_edit_mode_unload_from_the_console_is_no_undo_step() {
+    let [base, a, _] = scenes("authoring_unload_undo");
+    let before = std::fs::read_to_string(&base).unwrap();
+    let (mut gw, _) = world_at(&base);
+    gw.init_edit_runtime().unwrap();
+    eval(&gw, &format!("Scene.Load('{a}', 'Additive')"));
+    // The active scene's fog is A's; the unload brings the base's back.
+    eval(&gw, &format!("Scene.SetActiveScene('{a}')"));
+    eval(&gw, &format!("Scene.Unload('{a}')"));
+    assert_eq!(gw.scene().borrow().undo_name(), None, "no level step");
+    assert_eq!(gw.scene().borrow_mut().undo(), None);
+    eval(&gw, "Scene.Save()");
+    let after = std::fs::read_to_string(&base).unwrap();
+    assert_eq!(after, before, "none of A's settings reach the base");
+}
+
+#[test]
+fn an_additive_load_or_a_new_scene_is_refused_while_a_bake_runs() {
+    let [base, a, _] = scenes("authoring_busy");
+    let (mut gw, _) = world_at(&base);
+    gw.init_edit_runtime().unwrap();
+    gw.scene().borrow_mut().lighting_bake_running = true;
+    let fails = |code: String| gw.script_manager().eval(&code).unwrap_err();
+    let load = fails(format!("Scene.Load('{a}', 'Additive')"));
+    assert!(load.contains("a bake is running"), "{load}");
+    let fresh = a.replace("a.scene", "fresh.scene");
+    let new = fails(format!("Scene.New('{fresh}')"));
+    assert!(new.contains("a bake is running"), "{new}");
+    assert!(gw.scene().borrow().loaded.handles().is_empty());
+}

@@ -19,9 +19,10 @@ impl LoadedSet {
         Self { files }
     }
 
-    /// Opened first (a Single load); `None` for one scene.
+    /// Opened first (a Single load); `None` with no loaded set. A set with one scene left
+    /// in it (after an unload) has that one.
     pub fn base(&self) -> Option<&str> {
-        (self.files.len() > 1).then(|| self.files[0].1.as_str())
+        self.files.first().map(|(_, path)| path.as_str())
     }
 }
 

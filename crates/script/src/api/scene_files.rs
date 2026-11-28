@@ -63,7 +63,7 @@ fn save(
     active: &RefCell<Option<String>>,
     path: Option<String>,
 ) -> Result<String, String> {
-    let several = scene.borrow().loaded.active_of_several().is_some();
+    let several = scene.borrow().loaded.active_of_set().is_some();
     match (path, several) {
         (None, _) => {
             let current = active.borrow().clone();
@@ -96,6 +96,7 @@ fn add_empty(
     if scene.is_playing() {
         return Err("an empty scene is added in edit mode only".to_string());
     }
+    refuse_while_baking(&scene)?;
     let base = active.borrow().clone();
     let loaded = scene.loaded.paths(base.as_deref()).into_iter().flatten();
     if loaded
@@ -113,6 +114,18 @@ fn add_empty(
     Ok(())
 }
 
+/// A background bake writes the loaded scenes' files, and its queue reopens the set it found.
+fn refuse_while_baking(scene: &Scene) -> Result<(), String> {
+    match scene.bake_busy() {
+        true => Err(
+            "a bake is running (Generate Lighting or the bake queue): the set of \
+             loaded scenes changes when it has finished"
+                .to_string(),
+        ),
+        false => Ok(()),
+    }
+}
+
 /// `Scene.Load(path, "Additive")` in edit mode: the file joins now, no script runs.
 pub(super) fn load_additive_now(
     scene: &RefCell<Scene>,
@@ -120,6 +133,7 @@ pub(super) fn load_additive_now(
     path: String,
 ) -> mlua::Result<Option<String>> {
     let base = active.borrow().clone();
+    refuse_while_baking(&scene.borrow()).map_err(|e| runtime(format!("Scene.Load: {e}")))?;
     let joined = rusty_edit::scenes::load_additive(&mut scene.borrow_mut(), base, &path);
     let joined = joined.map_err(|e| runtime(format!("Scene.Load: {e}")))?;
     let mut warnings = Vec::new();

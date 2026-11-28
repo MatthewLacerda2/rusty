@@ -47,6 +47,9 @@ pub fn bake_scene_reflections(
     scene_path: Option<&str>,
     log: &mut BakeLog,
 ) -> Result<bool, String> {
+    if scene_path.is_some() {
+        rusty_edit::scenes::refuse_several_for_bake(scene, "Reflection.Bake")?;
+    }
     if scene.reflection_probes.is_empty() {
         return match scene_path {
             Some(path) => prune_stale(&reflection_dir(path), 0).map(|()| true),

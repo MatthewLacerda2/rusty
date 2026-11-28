@@ -78,7 +78,7 @@ fn run_live(
 ) -> mlua::Result<Table> {
     let mut say = |line: String| console.borrow_mut().info(line);
     let mut log = BakeLog::to_console(console);
-    let several = scene.borrow().loaded.active_of_several().is_some();
+    let several = scene.borrow().loaded.active_of_set().is_some();
     let files = live_files(&scene.borrow(), open.as_deref());
     let reopen = run_beside(runner, &files, &mut say, &mut log).map_err(runtime)?;
     drop(log);
