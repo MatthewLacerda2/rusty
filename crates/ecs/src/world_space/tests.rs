@@ -129,3 +129,17 @@ fn equal_axis_lengths_that_shear_are_not_read_as_a_uniform_scale() {
     );
     assert!((lossy.x - 3f32.sqrt()).abs() < EPS, "{lossy}");
 }
+
+#[test]
+fn rooted_at_the_roots_own_place_is_the_cached_matrix_bit_for_bit() {
+    let mut w = World::new();
+    let p = w.spawn("p".into());
+    w.transform_mut(p).unwrap().position = Vec3::new(30_011.3, 2.0, -7.7);
+    w.transform_mut(p).unwrap().rotation = Quat::from_rotation_y(0.9);
+    let c = child_of(&mut w, p);
+    w.transform_mut(c).unwrap().position = Vec3::new(13.1, 0.5, -21.7);
+    let at = w.transform(p).unwrap().position;
+    assert_eq!(w.local_to_world_rooted_at(c, at), w.local_to_world(c));
+    let moved = w.local_to_world_rooted_at(c, Vec3::ZERO).w_axis;
+    assert!((moved.truncate() - (w.local_to_world(c).w_axis.truncate() - at)).length() < 0.01);
+}

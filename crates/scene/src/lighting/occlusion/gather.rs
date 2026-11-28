@@ -229,24 +229,16 @@ pub fn drawn_runs(
 
 /// Rounded as the bake did: from the root's authored place.
 fn authored(scene: &Scene, id: u32) -> Mat4 {
-    let world = &scene.world;
-    let origin = &scene.loaded.origin;
+    let (world, origin) = (&scene.world, &scene.loaded.origin);
     if origin.is_zero() {
         return world.local_to_world(id);
     }
-    let chain: Vec<u32> = world.self_and_ancestors(id).collect();
-    let mut above = Mat4::IDENTITY;
-    for (i, &c) in chain.iter().enumerate().rev() {
-        let Some(t) = world.transform(c) else {
-            continue;
-        };
-        let mut at = t.position;
-        if i + 1 == chain.len() {
-            at = (at.as_dvec3() + origin.offset()).as_vec3();
-        }
-        above *= Mat4::from_scale_rotation_translation(t.scale, t.rotation, at);
-    }
-    above
+    let root = world.self_and_ancestors(id).last().unwrap_or(id);
+    let Some(at) = world.transform(root).map(|t| t.position) else {
+        return world.local_to_world(id);
+    };
+    let at = (at.as_dvec3() + origin.offset()).as_vec3();
+    world.local_to_world_rooted_at(id, at)
 }
 
 pub fn fingerprint(scene: &Scene, id: u32) -> Option<u64> {
