@@ -137,7 +137,7 @@ fn a_moved_light_leaves_under_five_percent_after_the_ghost_frames() {
 #[test]
 fn a_shifted_history_gives_a_moved_point_its_old_depth() {
     let built = Built {
-        view_proj: glam::Mat4::perspective_rh(1.0, 1.0, 0.1, 100.0),
+        view_proj: glam::Mat4::IDENTITY,
         view_z: glam::Vec4::new(0.0, 0.0, -1.0, 2.0),
         volumetric: [1.0; 4],
     };

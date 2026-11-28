@@ -82,11 +82,7 @@ pub fn swap_in_prepared(
         scene.meshes.entry(name).or_insert(mesh);
     }
     scene.sync_scene_meshes();
-    scene.loaded.persistent.retain(|id| survivors.contains(id));
-    scene.reset_loaded();
-    // The origin's focus is a reference too: an incoming entity may now hold its id.
-    let origin = &mut scene.loaded.origin;
-    origin.focus = origin.focus.filter(|id| survivors.contains(id));
+    scene.reset_loaded(survivors);
     scene.history_cuts.retain(|id| survivors.contains(&id));
     scene.pending_destroy.retain(|id| survivors.contains(id));
     scene.land_persistent_decals(decals);

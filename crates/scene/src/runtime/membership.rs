@@ -136,11 +136,15 @@ impl Scene {
         }
     }
 
-    pub fn reset_loaded(&mut self) {
+    pub fn reset_loaded(&mut self, survivors: &std::collections::BTreeSet<u32>) {
+        let mut persistent = std::mem::take(&mut self.loaded.persistent);
+        persistent.retain(|id| survivors.contains(id));
+        let mut origin = self.loaded.origin;
+        origin.focus = origin.focus.filter(|id| survivors.contains(id));
         self.loaded = LoadedScenes {
-            persistent: std::mem::take(&mut self.loaded.persistent),
+            persistent,
             unloads: self.loaded.unloads,
-            origin: self.loaded.origin,
+            origin,
             ..Default::default()
         };
     }
