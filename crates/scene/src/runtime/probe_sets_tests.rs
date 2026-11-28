@@ -82,7 +82,7 @@ fn an_unload_takes_its_sets_with_it() {
 #[test]
 fn a_single_load_drops_every_parked_set() {
     let (mut scene, _) = two_sets();
-    scene.reset_loaded(&Default::default());
+    scene.reset_loaded();
     assert_eq!(xs(&scene), [(0, vec![0.0])]);
 }
 

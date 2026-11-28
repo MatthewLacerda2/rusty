@@ -82,7 +82,10 @@ pub fn swap_in_prepared(
         scene.meshes.entry(name).or_insert(mesh);
     }
     scene.sync_scene_meshes();
-    scene.reset_loaded(survivors);
+    scene.loaded.persistent.retain(|id| survivors.contains(id));
+    let focus = &mut scene.loaded.origin.focus;
+    *focus = focus.filter(|id| survivors.contains(id));
+    scene.reset_loaded();
     scene.history_cuts.retain(|id| survivors.contains(&id));
     scene.pending_destroy.retain(|id| survivors.contains(id));
     scene.land_persistent_decals(decals);
