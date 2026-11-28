@@ -46,7 +46,7 @@ impl FloatingOrigin {
         let Some(steps) = self.in_range(steps) else {
             if !self.refused {
                 log::warn!(
-                    "floating origin: the focus at {at} is past the {} m the World can shift; \
+                    "[Scene] floating origin: the focus at {at} is past the {} m the World can shift; \
                      it stays where it is",
                     f64::from(MAX_ORIGIN_STEPS) * f64::from(ORIGIN_STEP)
                 );
