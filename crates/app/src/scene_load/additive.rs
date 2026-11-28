@@ -23,7 +23,7 @@ pub(super) fn activate(
     let base = res.script_manager.scene_path_cell().borrow().clone();
     let mut scene = world.scene.borrow_mut();
     let handle = scene.join_loaded(base, path.clone(), joined.settings, &joined.roots);
-    scene.park_probes(handle, joined.probes);
+    scene.park_bakes(handle, joined.probes);
     drop(scene);
     let mut console = res.console.borrow_mut();
     if joined.disagrees {

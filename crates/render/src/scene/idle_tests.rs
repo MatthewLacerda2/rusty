@@ -63,13 +63,13 @@ fn gpu_another_scenes_probes_re_sample_only_what_they_reach() {
     frame(&mut r, &scene);
     let settings = scene.settings();
     let far = scene.join_loaded(None, "far.scene".into(), settings.clone(), &[]);
-    let mut probes = rusty_scene::runtime::probe_sets::SceneProbes::default();
+    let mut probes = rusty_scene::runtime::probe_sets::SceneBakes::default();
     probes.light.add_probe(Vec3::new(500.0, 1.0, -4.0));
-    scene.park_probes(far, probes.clone());
+    scene.park_bakes(far, probes.clone());
     assert_eq!(extracted(&frame(&mut r, &scene).1), (0, 0), "out of reach");
     let near = scene.join_loaded(None, "near.scene".into(), settings, &[]);
     probes.light.probes_mut()[0].position = Vec3::new(3.5, 0.0, -4.0);
-    scene.park_probes(near, probes);
+    scene.park_bakes(near, probes);
     let (_, relit) = extracted(&frame(&mut r, &scene).1);
     assert!((1..6).contains(&relit), "only the props near it: {relit}");
     assert_eq!(held(&r, &scene), fresh(&mut r, &scene));

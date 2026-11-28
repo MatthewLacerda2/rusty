@@ -44,7 +44,7 @@ pub(crate) use handles::{MeshHandle, MeshHandles};
 pub(crate) use object::{RenderObject, SlotDraw};
 #[cfg(test)]
 pub(crate) use occlusion::fixture as occlusion_fixture;
-pub(crate) use occlusion::OcclusionBinding;
+pub(crate) use occlusion::{OcclusionBinding, Rows};
 pub(crate) use records::{MaterialRecords, Variant};
 pub(crate) use table::{ObjectTable, SlotTable, Slotted};
 

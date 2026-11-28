@@ -54,14 +54,14 @@ fn a_hidden_caster_is_dropped_once_per_entity_unless_two_sided_or_unrowed() {
     .into_iter()
     .flatten()
     .collect();
-    let (kept, culls) = take(&both, lit);
+    let (kept, culls) = take(&both, lit.clone());
     assert_eq!(kept, 2, "only the near prop's two runs");
     assert_eq!((culls.tested, culls.occlusion), (2, 1), "{culls:?}");
     let (kept, culls) = take(&both, LightVolume::open(everything));
     assert_eq!((kept, culls.occlusion), (4, 0));
-    let (kept, culls) = take(&runs(far, far_at, false, true), lit);
+    let (kept, culls) = take(&runs(far, far_at, false, true), lit.clone());
     assert_eq!((kept, culls.occlusion), (2, 0));
-    let (kept, culls) = take(&runs(far, far_at, true, false), lit);
+    let (kept, culls) = take(&runs(far, far_at, true, false), lit.clone());
     assert_eq!((kept, culls.size, culls.occlusion), (0, 1, 0));
 }
 
@@ -77,7 +77,11 @@ fn a_non_resident_occluder_opens_every_volume() {
         row: pvs.shadow_row(ROOM_1),
     };
     assert!(lit.row.is_some());
-    assert_eq!(lit.resident(true), lit, "every wall drawn: the row stands");
+    assert_eq!(
+        lit.clone().resident(true),
+        lit,
+        "every wall drawn: the row stands"
+    );
     let open = lit.resident(false);
     assert_eq!(
         open,
