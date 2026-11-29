@@ -15,13 +15,25 @@ impl Renderer {
 
     /// A bake capture reflects the sky alone, as Unity's one reflection bounce does: a cube
     /// it read would be the last bake's, so every bake would differ from the one before.
-    /// Every loaded scene's probes are candidates (`Scene::reflection_candidates`).
+    /// Every loaded scene's probes (`Scene::reflection_candidates`), copies moved by a shift.
     fn bindable_probes<'a>(&self, scene: &'a Scene) -> Cow<'a, [ReflectionProbe]> {
         let on = self.switches.on(RenderSwitch::ReflectionProbes);
         if self.capture.static_only || !on {
             return Cow::Borrowed(&[]);
         }
-        scene.reflection_candidates()
+        let listed = scene.reflection_candidates();
+        let origin = &scene.loaded.origin;
+        if origin.is_zero() {
+            return listed;
+        }
+        let by = -origin.offset_f32();
+        let moved = |p: &ReflectionProbe| ReflectionProbe {
+            position: p.position + by,
+            box_min: p.box_min + by,
+            box_max: p.box_max + by,
+            ..p.clone()
+        };
+        Cow::Owned(listed.iter().map(moved).collect())
     }
 
     fn place_reflection_probes(&mut self, scene: &Scene, camera_pos: Vec3) -> bool {

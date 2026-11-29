@@ -63,6 +63,7 @@ impl FieldChange {
             return true;
         }
         let reach = field.reach_without(centre, |h| !self.touches(h));
+        let centre = centre + field.offset();
         let gap = |&(lo, hi): &Bounds| centre.clamp(lo, hi).distance(centre);
         self.boxes.iter().any(|b| gap(b) <= reach + 2.0 * radius)
     }

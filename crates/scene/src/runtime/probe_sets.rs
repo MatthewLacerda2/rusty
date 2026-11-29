@@ -39,19 +39,21 @@ impl Scene {
 
     pub fn with_probe_field<R>(&self, f: impl FnOnce(ProbeField<'_>) -> R) -> R {
         let sets = self.probe_sets();
-        f(ProbeField::new(&sets))
+        f(ProbeField::new(&sets).shifted(self.loaded.origin.offset_f32()))
     }
 
     pub fn sample_probes(&self, position: Vec3) -> Option<Sh9> {
         match self.loaded.scenes.is_empty() {
-            true => self.probes.sample(position),
+            true => self
+                .probes
+                .sample(position + self.loaded.origin.offset_f32()),
             false => self.with_probe_field(|f| f.sample(position)),
         }
     }
 
     pub fn sample_probe_occlusion(&self, position: Vec3) -> Option<Vec4> {
         match self.loaded.scenes.is_empty() {
-            true => self.probes.sample_occlusion(position),
+            true => (self.probes).sample_occlusion(position + self.loaded.origin.offset_f32()),
             false => self.with_probe_field(|f| f.sample_occlusion(position, SINGLE)),
         }
     }

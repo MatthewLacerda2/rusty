@@ -65,6 +65,15 @@ impl TileGrid {
         }
     }
 
+    pub fn shift(&mut self, by: TileKey) {
+        let s = self.side;
+        self.origin = (self.origin.0 + by.0 * s, self.origin.1 + by.1 * s);
+        self.first = (self.first.0 + by.0, self.first.1 + by.1);
+        for t in self.tiles.iter_mut().flatten() {
+            t.key = (t.key.0 + by.0, t.key.1 + by.1);
+        }
+    }
+
     pub fn emptied(&self) -> Self {
         Self::new(self.origin, self.width, self.height, self.side)
     }

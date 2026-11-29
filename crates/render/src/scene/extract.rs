@@ -140,7 +140,7 @@ impl Renderer {
         (whole, posed): (&BTreeSet<u32>, &BTreeSet<u32>),
     ) -> u32 {
         let sets = scene.probe_sets();
-        let field = ProbeField::new(&sets);
+        let field = ProbeField::new(&sets).shifted(scene.loaded.origin.offset_f32());
         let reached = |o: &RenderObject| change.reaches(&field, o.centre(o.bounds), 0.0);
         let objects = rs.objects.iter_mut();
         let kept = objects.filter(|(id, _)| !whole.contains(id) && !posed.contains(id));

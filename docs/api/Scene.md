@@ -36,6 +36,8 @@ it behaves identically to the editor and uses the same default values.
 | `Scene.SetActiveScene` | `(path)` | — Unity's `SetActiveScene`: the loaded scene at `path` becomes the active one, whose settings the World takes and which run-time spawns join (errors when `path` is not loaded) |
 | `Scene.GetLoaded` | `()` | array of the loaded scenes' paths, in load order (the `"Single"` one first; `""` for a scene with no file) |
 | `Scene.Of` | `(id)` | the path of the scene the entity belongs to, Unity's `gameObject.scene`: its root's scene, or `"DontDestroyOnLoad"` under a `DontDestroyOnLoad` root (`nil` for a missing or `nil` id, and for a scene with no file) |
+| `Scene.GetOrigin` | `()` | `x, y, z`: the metres the [floating origin](#the-floating-origin) has shifted the World by, so a World position plus them is the authored one (`0, 0, 0` outside Play and while the setting is off) |
+| `Scene.SetOriginFocus` | `(id)` | — the entity whose distance from zero decides a [shift](#the-floating-origin) (a `nil` or missing one goes back to the main camera) |
 | `Scene.GetLoadProgress` | `(op)` | the operation's `progress`: from `0` toward `0.9` while loading (in the editor's Play and the player, as the worker and the GPU warm-up go; `0` throughout on a headless run), `0.9` once ready (it holds there while activation waits), `1` once swapped in; `0` for one that failed, was replaced or is unknown |
 | `Scene.IsLoadDone` | `(op)` | its `isDone`: `true` once swapped in, failed or replaced, and for an id this Play session never opened |
 | `Scene.GetLoadStatus` | `(op)` | `"loading"`, `"ready"` (prepared, waiting for activation or the tick's end), `"done"`, `"failed"`, `"replaced"` (another load came first), or `"gone"` for an id this Play session never opened |
@@ -502,6 +504,50 @@ started empty with `Scene.New(path)`.
 - **Play and Stop:** Play starts with the scenes loaded as they are, and Stop puts the
   same scenes, active scene and memberships back; a scene unloaded during Play comes
   back saved or unsaved as it was before Play.
+
+### The floating origin
+
+Unity's floating-origin script, built in: in a world tens of kilometres wide, the
+World is shifted now and then so the action stays near zero, where a 32-bit position
+still steps by a fraction of a millimetre (at 30 km it steps by 2 mm, which shows as
+shaking near the camera and as bodies straying off course).
+
+- **Off by default**, a project setting: `"floating_origin": { "enabled": true,
+  "threshold": 4096 }` in `project.rusty`. `threshold` is in metres, at least 1024;
+  a bad value keeps the default with one warning naming it.
+- **When it shifts:** at a tick's tail, after the scene loads, when the focus (the
+  entity `Scene.SetOriginFocus` named, else the main camera) is farther than
+  `threshold` from zero along x or z. Each far axis moves by a whole number of
+  1024 m steps, rounded, so the focus lands within 512 m of zero. The World never shifts
+  more than 2^20 steps (about a million kilometres) from authored space: a focus past that
+  (a body flung to 1e13 m) is refused with one warning, and the World stays where it is.
+  Never vertically:
+  heights (fog, a sea level, the navmesh's) stay as authored, and 10 km up a position
+  still steps by a millimetre. It is decided from
+  the sim's state alone, so a replay shifts on the same tick.
+- **What moves:** every root `Transform` (children ride them), every physics body
+  with its velocity kept, the navmesh and every agent's path (nothing is rebaked while
+  1024 m is a whole number of the navmesh's tiles, as at the default spacing and 32 m tiles;
+  any other tile rebakes it on the shift),
+  obstacles, particles (on the GPU too), trails, world-space `Line` points, IK points
+  (`Animator.SetIKTarget`, `Animator.SetIKHint`), decals,
+  debug lines, AI memory, `Transform.position` tweens, environment queries in flight,
+  the camera and what audio remembers, so nothing reads the
+  shift as motion: no doppler chirp, no motion-vector streak, no blend across it.
+  For the renderer the shift is a cut (as `Transform.Teleport`).
+- **What does not:** baked data in authored coordinates (light probes, reflection
+  probe boxes, the PVS) is read with the offset added; scene files stay in authored
+  coordinates. A static keeps matching its occlusion bake after any number of shifts
+  and through an `"Additive"` join, so culling stays on. Stop puts the World back where it was authored; a `"Single"` load
+  shifts it back to authored space before the new scene lands (its
+  `DontDestroyOnLoad` survivors with it, and a focus that was not one goes back to
+  the main camera); an `"Additive"` scene joins at the shifted place, with the
+  world-space data its file stores (a world-space `Line`'s points, an agent's target).
+- **Scripts** see shifted positions everywhere. One that keeps positions in its own
+  variables moves them in `OnOriginShift(id, dx, dy, dz)`, which every active script
+  gets on the shift tick (and the survivors of a `"Single"` load get before it lands,
+  with the offset back to authored space); `Scene.GetOrigin()` gives the accumulated offset, to
+  report or store an absolute position.
 
 ### Prefabs
 

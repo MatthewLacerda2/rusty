@@ -21,6 +21,7 @@ pub(super) fn activate(
     let (_, joined) = timed(probe, "swap", || {
         join_additive(&mut world.scene.borrow_mut(), base, prepared)
     });
+    world.scene.borrow_mut().join_shifted(&joined.roots);
     let mut console = res.console.borrow_mut();
     if joined.disagrees {
         console.warn(format!(

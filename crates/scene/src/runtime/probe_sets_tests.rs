@@ -120,6 +120,16 @@ fn only_the_active_scenes_fallback_is_one() {
 }
 
 #[test]
+fn a_shifted_world_reads_every_set_at_its_authored_place() {
+    let (mut scene, _) = two_sets();
+    let authored = Vec3::new(1030.0, 0.0, 0.0);
+    let reach = |s: &Scene, at| s.with_probe_field(|f| f.reach_without(at, |_| true));
+    let before = reach(&scene, authored);
+    let by = scene.shift_origin(glam::IVec3::X);
+    assert_eq!(reach(&scene, authored + by), before);
+}
+
+#[test]
 fn each_scene_keeps_its_own_pvs_through_activation_and_unload() {
     use crate::lighting::occlusion::{Grid, OcclusionData};
     let grid = Grid::over(Vec3::ZERO, Vec3::ONE).unwrap();

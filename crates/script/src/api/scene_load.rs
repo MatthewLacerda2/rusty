@@ -33,6 +33,7 @@ pub fn register(
     )?;
     super::scene_load_async::register(lua, table, scene, scene_path)?;
     super::scene_loaded::register(lua, table, scene, scene_path)?;
+    super::scene_origin::register(lua, table, scene)?;
     super::scene_files::register(lua, table, scene, scene_path)?;
 
     put(

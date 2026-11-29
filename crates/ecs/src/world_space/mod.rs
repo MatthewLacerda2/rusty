@@ -31,6 +31,30 @@ impl World {
         self.world_space.resolve(self, id)
     }
 
+    /// [`Self::local_to_world`] with the root placed by `place(root, position)` first,
+    /// folded and rounded the same way, uncached.
+    pub fn local_to_world_root_placed(
+        &self,
+        id: u32,
+        place: impl FnOnce(u32, Vec3) -> Vec3,
+    ) -> Mat4 {
+        let chain: Vec<u32> = self.self_and_ancestors(id).collect();
+        let mut above = Mat4::IDENTITY;
+        let mut place = Some(place);
+        for (i, &c) in chain.iter().enumerate().rev() {
+            if let Some(t) = self.transform(c) {
+                let mut at = t.position;
+                if i + 1 == chain.len() {
+                    if let Some(place) = place.take() {
+                        at = place(c, at);
+                    }
+                }
+                above *= Mat4::from_scale_rotation_translation(t.scale, t.rotation, at);
+            }
+        }
+        above
+    }
+
     fn parent_to_world(&self, id: u32) -> Option<Mat4> {
         self.ancestors(id).next().map(|p| self.local_to_world(p))
     }

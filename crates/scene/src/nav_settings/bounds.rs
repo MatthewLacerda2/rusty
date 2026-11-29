@@ -29,6 +29,16 @@ impl NavBounds {
         max_z: EMPTY_SCENE_HALF_EXTENT,
     };
 
+    /// Moved by `dx` on x and `dz` on z: a floating-origin shift between authored and World space.
+    pub fn moved(self, dx: f32, dz: f32) -> Self {
+        Self::new(
+            self.min_x + dx,
+            self.max_x + dx,
+            self.min_z + dz,
+            self.max_z + dz,
+        )
+    }
+
     /// The bake ignores an invalid override, falling back to the derived bounds.
     pub fn is_valid(&self) -> bool {
         let finite = [self.min_x, self.max_x, self.min_z, self.max_z]

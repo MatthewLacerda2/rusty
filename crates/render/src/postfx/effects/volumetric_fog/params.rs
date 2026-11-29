@@ -1,4 +1,4 @@
-use glam::{Mat4, Vec4};
+use glam::{Mat4, Vec3, Vec4};
 
 use super::{VolumetricPlan, HISTORY_WEIGHT};
 use crate::postfx::effects::taa::jitter::halton;
@@ -23,6 +23,21 @@ pub(crate) struct Built {
     pub view_proj: Mat4,
     pub view_z: Vec4,
     pub volumetric: [f32; 4],
+}
+
+impl Built {
+    /// The history after the world moved by `by`: the projection and the
+    /// view-depth plane (`n·world + w`) both move with it.
+    pub(crate) fn shifted(self, by: Vec3) -> Self {
+        let view_proj = crate::motion::shifted_view(self.view_proj, by);
+        let n = self.view_z.truncate();
+        let view_z = n.extend(self.view_z.w - n.dot(by));
+        Self {
+            view_proj,
+            view_z,
+            ..self
+        }
+    }
 }
 
 impl VolumetricParams {

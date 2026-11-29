@@ -133,6 +133,9 @@ fn register_bounds(
                          x [{min_x}, {max_x}] z [{min_z}, {max_z}]"
                     )));
                 }
+                // The script speaks World space; the field keeps authored space.
+                let o = scene.get(lua)?.borrow().loaded.origin.offset_f32();
+                let b = b.moved(o.x, o.z);
                 set_and_rebake(&*scene.get(lua)?, &*nav.get(lua)?, |s| s.bounds = Some(b))
             },
         ),

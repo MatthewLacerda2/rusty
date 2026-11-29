@@ -28,6 +28,8 @@ pub struct LoadedScenes {
     roots: BTreeMap<u32, u32>,
     unloads: u64,
     leaving: Vec<u32>,
+    pub origin: super::origin::FloatingOrigin,
+    pub prints: crate::lighting::occlusion::Rebased,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,8 +162,17 @@ impl Scene {
         self.loaded = LoadedScenes {
             persistent: std::mem::take(&mut self.loaded.persistent),
             unloads: self.loaded.unloads,
+            origin: self.loaded.origin,
             ..Default::default()
         };
+    }
+
+    /// A `"Single"` load: only survivors keep them and the focus.
+    pub fn reset_loaded_keeping(&mut self, survivors: &std::collections::BTreeSet<u32>) {
+        self.loaded.persistent.retain(|id| survivors.contains(id));
+        let focus = &mut self.loaded.origin.focus;
+        *focus = focus.filter(|id| survivors.contains(id));
+        self.reset_loaded();
     }
 
     pub fn open_loaded(&mut self, base: Option<String>) {
@@ -231,51 +242,14 @@ impl Scene {
         Some(self.loaded.path_of(handle).unwrap_or_default().to_string())
     }
 
-    /// Play queues the members' destroys; edit mode despawns them and clears Undo.
-    pub fn unload_scene(&mut self, handle: u32) -> Result<Option<String>, String> {
-        if self.loaded.scenes.len() < 2 {
-            return Err("the last loaded scene cannot be unloaded".to_string());
-        }
-        if self.loaded.entry(handle).is_none() {
-            return Err("that scene is not loaded".to_string());
-        }
-        self.freeze_roots();
-        let members: Vec<u32> = self.roots_where(|m| m == Member::Scene(Some(handle)));
-        let world = &self.world;
-        self.loaded.leaving.retain(|&id| world.contains(id));
-        self.loaded.leaving.extend(&members);
-        if !self.playing {
-            self.unload_now(&members);
-        }
-        for &id in &members {
-            if self.playing {
-                self.request_destroy(id);
-            }
-            self.loaded.roots.remove(&id);
-        }
-        if handle == self.loaded.active {
-            let next = self.loaded.scenes.iter().find(|s| s.handle != handle);
-            let next = next.map(|s| s.handle).unwrap_or_default();
-            self.set_active_scene(next);
-        }
-        self.loaded.scenes.retain(|s| s.handle != handle);
-        self.loaded.unloads += 1;
-        Ok(self.loaded.path_of(self.loaded.active).map(str::to_string))
-    }
-
-    pub fn unload_settled(&self) -> bool {
-        let mut leaving = self.loaded.leaving.iter();
-        !leaving.any(|&id| self.world.contains(id))
-    }
-
-    fn roots_where(&self, keep: impl Fn(Member) -> bool) -> Vec<u32> {
+    pub(super) fn roots_where(&self, keep: impl Fn(Member) -> bool) -> Vec<u32> {
         let roots = self.world.ids().iter().copied();
         let roots = roots.filter(|&id| self.world.parent_id(id).is_none());
         let kept = roots.filter(|&id| self.member_of(id).is_some_and(&keep));
         kept.collect()
     }
 
-    fn freeze_roots(&mut self) {
+    pub(super) fn freeze_roots(&mut self) {
         let active = self.loaded.active;
         let untagged = self.roots_where(|m| m == Member::Scene(Some(active)));
         for id in untagged {
@@ -289,6 +263,7 @@ pub const FIRST_SCENE: u32 = 0;
 pub mod authoring;
 pub mod file;
 mod settings;
+mod unload;
 
 pub use settings::SceneSettings;
 
