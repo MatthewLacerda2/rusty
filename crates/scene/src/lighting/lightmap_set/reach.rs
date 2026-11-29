@@ -70,11 +70,14 @@ impl Scene {
     }
 
     /// The later light loses only its channel: it draws live, its static shadows cast in
-    /// real time, so nothing goes dark; a joint bake gives it a channel again.
+    /// real time, so nothing goes dark; a joint bake gives it a channel again. Only this run
+    /// loses it: its scene's file keeps the channel its bake gave it.
     pub fn settle_mask_clashes(&mut self, later: &BTreeSet<u32>) -> Vec<(u32, u32)> {
         let clashes = self.mask_clashes(later);
         for &(id, _) in &clashes {
-            self.lightmaps.channels.remove(&id);
+            if let Some(channel) = self.lightmaps.channels.remove(&id) {
+                self.lightmaps.clashed.insert(id, channel);
+            }
         }
         clashes
     }

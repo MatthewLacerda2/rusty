@@ -48,6 +48,9 @@ pub struct LightmapSet {
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub fell_back: BTreeSet<u32>,
     #[serde(skip)]
+    /// Dropped by a load-time clash; saved back.
+    pub clashed: BTreeMap<u32, u8>,
+    #[serde(skip)]
     parts: Vec<parts::LightmapPart>,
     #[serde(skip)]
     /// Under a preview, the scene's own lightmaps: what a save writes and a cancel restores.
@@ -105,17 +108,20 @@ impl LightmapSet {
         let baked_as: BTreeMap<_, _> = self.baked_as.iter().map(|(&id, &m)| (to(id), m)).collect();
         let channels: BTreeMap<_, _> = self.channels.iter().map(|(&id, &c)| (to(id), c)).collect();
         let fell_back: BTreeSet<_> = self.fell_back.iter().map(|&id| to(id)).collect();
+        let clashed: BTreeMap<_, _> = self.clashed.iter().map(|(&id, &c)| (to(id), c)).collect();
         let whole = entries.len() == self.entries.len()
             && lights.len() == self.lights.len()
             && baked_as.len() == self.baked_as.len()
             && channels.len() == self.channels.len()
-            && fell_back.len() == self.fell_back.len();
+            && fell_back.len() == self.fell_back.len()
+            && clashed.len() == self.clashed.len();
         whole.then(|| Self {
             entries,
             lights,
             baked_as,
             channels,
             fell_back,
+            clashed,
             ..self.clone()
         })
     }
@@ -126,6 +132,7 @@ impl LightmapSet {
         self.baked_as.retain(|id, _| ids.contains(id));
         self.channels.retain(|id, _| ids.contains(id));
         self.fell_back.retain(|id| ids.contains(id));
+        self.clashed.retain(|id, _| ids.contains(id));
     }
 
     pub fn forget(&mut self, ids: &BTreeSet<u32>) {
@@ -134,6 +141,7 @@ impl LightmapSet {
         self.baked_as.retain(|id, _| !ids.contains(id));
         self.channels.retain(|id, _| !ids.contains(id));
         self.fell_back.retain(|id| !ids.contains(id));
+        self.clashed.retain(|id, _| !ids.contains(id));
     }
 
     pub fn entries(&self) -> impl Iterator<Item = &LightmapEntry> {
@@ -162,7 +170,7 @@ impl LightmapSet {
         self.baked_as = baked.collect();
     }
 
-    /// Test hook: mark `entity` taken in as `Baked`, as a bake would.
+    /// Test hook: `entity` taken in as `Baked`.
     #[doc(hidden)]
     pub fn took_in_baked(&mut self, entity: u32) {
         self.lights.insert(entity);
@@ -195,6 +203,7 @@ impl LightmapSet {
         self.masks.clear();
         self.channels.clear();
         self.fell_back.clear();
+        self.clashed.clear();
     }
 }
 

@@ -138,7 +138,7 @@ impl LightmapSet {
         }
     }
 
-    /// `handle`'s set as its file holds it, pages from 0.
+    /// `handle`'s set as its file holds it, pages from 0, a clash's channels given back.
     pub fn part(&self, handle: u32, members: impl Fn(u32) -> bool) -> LightmapSet {
         let set = self.saved();
         let mut own = LightmapSet {
@@ -146,6 +146,7 @@ impl LightmapSet {
             parts: Vec::new(),
             ..set.clone()
         };
+        own.channels.append(&mut own.clashed);
         own.retain(&members);
         own.lights.retain(|&id| members(id));
         own.baked_as.retain(|&id, _| members(id));

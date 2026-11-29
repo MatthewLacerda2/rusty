@@ -876,8 +876,10 @@ the other scenes' lightmaps draw as they did.
   baked apart can give two overlapping `Mixed` lights across their border the same
   channel: on load, the later-loaded light loses only its channel and draws live, its
   static shadows cast in real time instead of read from its shadowmask, so nothing goes
-  dark; a console warning names both. Bake the scenes loaded together to give it a
-  channel again.
+  dark; a console warning names both. It loses the channel for that run only: a save
+  writes the channel its own bake gave it back into its scene's file, so the scene
+  opened alone still draws it shadowmasked. Bake the scenes loaded together to give it
+  a channel again.
 
 **Blender export.** The lightmap UV is the mesh's **second UV map**: add one in *Object Data
 Properties → UV Maps*, unwrap it with no overlapping islands (*Lightmap Pack*, or *Smart

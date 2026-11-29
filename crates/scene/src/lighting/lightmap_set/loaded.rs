@@ -32,7 +32,9 @@ impl Scene {
     /// `handle`'s own lightmaps, as its file holds them.
     pub fn scene_lightmaps(&self, handle: Option<u32>) -> LightmapSet {
         let Some(handle) = handle else {
-            return self.lightmaps.saved().clone();
+            let mut own = self.lightmaps.saved().clone();
+            own.channels.append(&mut own.clashed);
+            return own;
         };
         let of = |id: u32| self.member_of(id) == Some(Member::Scene(Some(handle)));
         self.lightmaps.part(handle, of)
