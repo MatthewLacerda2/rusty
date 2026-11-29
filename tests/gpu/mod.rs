@@ -51,6 +51,7 @@ mod hdr_overflow_screenshot;
 mod height_map;
 mod instancing_budget;
 mod lightmap_formats_screenshot;
+mod lightmap_play_unload;
 mod lightmap_screenshot;
 mod linear_data_maps_screenshot;
 mod material_maps_screenshot;
