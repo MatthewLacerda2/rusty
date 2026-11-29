@@ -85,8 +85,9 @@ Every path the game stores is **relative to the project root**, `/`-separated
 
 Every merge to the engine's `main` is a new engine, and backward compatibility is
 **not a concern** for it: an upgrade may break the game, and the game is what
-moves. Opening the project with a newer engine doesn't ask; it records the
-new engine in `project.rusty` and logs one engine warning:
+moves. Opening the project to edit with a newer engine (the editor, `session`,
+`session-mcp`, `export`) doesn't ask; it records the new engine in `project.rusty`
+and logs one engine warning:
 
 ```text
 [Project] upgraded from engine <old> to <new>; what changed: git -C <engine> log --oneline <old>..<new>
@@ -94,8 +95,9 @@ new engine in `project.rusty` and logs one engine warning:
 
 Where you find it: `session-mcp --project` returns it in the first call's
 `engine warnings:` block; `bench_open` answers with it as `upgrade` (embed and attach
-mode alike); the editor shows it in its console, and every binary prints it on
-stderr.
+mode alike); the editor shows it in its console, and every edit-open prints it on
+stderr. `play` only reads the project: it neither records the upgrade nor warns, so
+open the game to edit once after an upgrade before trusting a play-test.
 
 Run that `git log`, read what changed, and bring the game up to date (scenes,
 scripts, prefabs) before carrying on. Only an **older** engine, or a branch build,
