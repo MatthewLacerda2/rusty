@@ -12,12 +12,26 @@ use crate::revision::Revision;
 #[derive(Clone, Copy)]
 pub struct ProbeField<'a> {
     sets: &'a [(u32, &'a ProbeVolume)],
+    /// Added to every World position asked about: the sets are in authored space.
+    offset: Vec3,
 }
 
 impl<'a> ProbeField<'a> {
     /// `(scene handle, set)`, in load order.
     pub fn new(sets: &'a [(u32, &'a ProbeVolume)]) -> Self {
-        Self { sets }
+        Self {
+            sets,
+            offset: Vec3::ZERO,
+        }
+    }
+
+    /// Read under a floating origin's `offset` (authored = World + offset).
+    pub fn shifted(self, offset: Vec3) -> Self {
+        Self { offset, ..self }
+    }
+
+    pub fn offset(&self) -> Vec3 {
+        self.offset
     }
 
     pub fn sets(&self) -> impl Iterator<Item = (u32, &'a ProbeVolume)> + '_ {
@@ -48,6 +62,7 @@ impl<'a> ProbeField<'a> {
         if self.is_empty() {
             return None;
         }
+        let position = position + self.offset;
         let filled = || self.sets.iter().filter(|(_, v)| !v.is_empty());
         if let Some(v) = filled().find_map(|(_, v)| v.in_grid(position, &get)) {
             return Some(v);
@@ -76,7 +91,7 @@ impl<'a> ProbeField<'a> {
 
     /// Metres to the farthest probe `position` blends among the sets `keep` takes.
     pub fn reach_without(&self, position: Vec3, keep: impl Fn(u32) -> bool) -> f32 {
-        self.found(position, keep)[FOUND - 1].0.sqrt()
+        self.found(position + self.offset, keep)[FOUND - 1].0.sqrt()
     }
 }
 

@@ -335,5 +335,5 @@ inside large bounds costs next to nothing.
 | Function | Signature | Returns / Effect |
 |---|---|---|
 | `Navigation.GetBounds` | `()` | `minX, maxX, minZ, maxZ, authored` — the bounds the last bake used (snapped), and whether they were authored |
-| `Navigation.SetBounds` | `(minX, maxX, minZ, maxZ)` | writes `nav_settings.bounds` + re-bakes; errors unless finite with `min < max` |
+| `Navigation.SetBounds` | `(minX, maxX, minZ, maxZ)` | writes `nav_settings.bounds` + re-bakes; errors unless finite with `min < max`. Given in World space; stored in authored space, so the box moves with the level across a floating-origin shift (`Scene.GetOrigin`) |
 | `Navigation.ClearBounds` | `()` | clears the authored bounds (back to derived from geometry) + re-bakes |

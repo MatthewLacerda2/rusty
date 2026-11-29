@@ -6,7 +6,7 @@ use crate::{Renderer, StaleOcclusion};
 
 impl OcclusionBinding {
     /// Summed over every loaded scene's PVS.
-    fn stale(&self) -> Option<StaleOcclusion> {
+    pub(super) fn stale(&self) -> Option<StaleOcclusion> {
         let each = self.sets.iter().filter_map(ScenePvs::stale);
         each.reduce(|a, b| StaleOcclusion {
             changed: a.changed + b.changed,

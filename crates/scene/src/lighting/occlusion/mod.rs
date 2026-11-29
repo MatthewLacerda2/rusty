@@ -3,18 +3,22 @@
 mod file;
 pub mod gather;
 mod grid;
+mod rebase;
 mod sidecar;
 
 pub use file::{
     decode, encode, encoded_len, occlusion_path, version_of, SUFFIX as OCCLUSION_SUFFIX,
 };
 pub use grid::{Grid, CELL_SIZE, MAX_CELL, MAX_CELLS, MAX_GRID_CELLS};
+pub use rebase::Rebased;
 pub use sidecar::{
     apply_sidecar, load_sidecar, read_sidecar, save_sidecar, save_sidecar_of, OcclusionFile,
 };
 
 #[cfg(test)]
 mod grid_tests;
+#[cfg(test)]
+mod origin_tests;
 #[cfg(test)]
 mod unread_tests;
 

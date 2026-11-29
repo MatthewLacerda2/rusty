@@ -11,10 +11,11 @@ use rusty_scene::runtime::renumber::Moves;
 use rusty_scene::{Despawn, Scene};
 
 /// Far enough that neither piece's grid reaches the other.
-const APART: Vec3 = Vec3::new(100.0, 0.0, 0.0);
+pub(super) const APART: Vec3 = Vec3::new(100.0, 0.0, 0.0);
 
-/// `piece`'s entities join `world` as the loaded scene `path`, moved by `offset`.
-fn join(world: &mut Scene, piece: &Scene, offset: Vec3, path: &str) -> u32 {
+/// `piece`'s entities join `world` as the loaded scene `path`, moved by `offset`, then into
+/// a shifted World as `Scene.Load`'s additive path does.
+pub(super) fn join(world: &mut Scene, piece: &Scene, offset: Vec3, path: &str) -> u32 {
     let ids = piece.world.ids().to_vec();
     let moves = Moves::past(ids.iter().copied(), world.world.next_id());
     let mut roots = Vec::new();
@@ -30,6 +31,7 @@ fn join(world: &mut Scene, piece: &Scene, offset: Vec3, path: &str) -> u32 {
         world.world.insert_entity(entity);
     }
     world.world.bump_next_id(moves.next_id());
+    world.join_shifted(&roots);
     let settings = world.settings();
     world.join_loaded(
         Some("a.scene".into()),
@@ -41,7 +43,7 @@ fn join(world: &mut Scene, piece: &Scene, offset: Vec3, path: &str) -> u32 {
 }
 
 /// Piece A (the World's, baked) and piece B at `offset`, baked while active, A active again.
-fn two_pieces(offset: Vec3) -> (Scene, u32) {
+pub(super) fn two_pieces(offset: Vec3) -> (Scene, u32) {
     let mut world = baked();
     let b = join(&mut world, &baked(), offset, "b.scene");
     world.set_active_scene(b);

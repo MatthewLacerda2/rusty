@@ -23,6 +23,8 @@ pub(crate) struct ScenePvs {
     silent: BTreeSet<u32>,
     layers: u32,
     reported: Option<(Revision, bool)>,
+    /// The floating origin's offset last refreshed at: the bake's cells are authored.
+    origin: (glam::IVec3, Vec3),
     pub(super) rechecked: usize,
 }
 
@@ -68,6 +70,12 @@ impl ScenePvs {
 
     pub(super) fn refresh(&mut self, scene: &Scene, pvs: &SceneOcclusion) {
         self.rechecked = 0;
+        let origin = &scene.loaded.origin;
+        if origin.steps() != self.origin.0 {
+            // The shift moved every static: their prints, in authored space, held.
+            self.origin = (origin.steps(), origin.offset_f32());
+            self.touched.clear();
+        }
         let revision = pvs.revision();
         if self.stale || self.seen != Some(revision) {
             self.bind(scene, pvs);
@@ -157,12 +165,13 @@ impl ScenePvs {
     pub(super) fn row(&self, eye: Vec3, mask: u32) -> Option<u32> {
         let data = self.data.as_deref().filter(|_| self.usable())?;
         (mask & self.layers == self.layers)
-            .then(|| data.row_at(eye))
+            .then(|| data.row_at(eye + self.origin.1))
             .flatten()
     }
 
     pub(super) fn shadow_row(&self, light: Vec3) -> Option<u32> {
         let data = self.data.as_deref().filter(|_| self.usable())?;
+        let light = light + self.origin.1;
         self.silent.is_empty().then(|| data.row_at(light)).flatten()
     }
 
@@ -176,7 +185,9 @@ impl ScenePvs {
 
     pub(super) fn cell_at(&self, eye: Vec3) -> Option<(Vec3, Vec3)> {
         let data = self.data.as_deref().filter(|_| self.usable())?;
-        data.grid.index_of(eye).map(|cell| data.grid.bounds(cell))
+        let back = |(lo, hi): (Vec3, Vec3)| (lo - self.origin.1, hi - self.origin.1);
+        let cell = data.grid.index_of(eye + self.origin.1);
+        cell.map(|cell| back(data.grid.bounds(cell)))
     }
 
     pub(super) fn hides(&self, row: u32, id: u32) -> bool {

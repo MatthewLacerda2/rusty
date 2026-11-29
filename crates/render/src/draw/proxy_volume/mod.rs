@@ -76,7 +76,7 @@ impl ProxyVolumes {
         };
         let grid = key.volume.grid(bounds);
         let sets = scene.probe_sets();
-        let field = ProbeField::new(&sets);
+        let field = ProbeField::new(&sets).shifted(scene.loaded.origin.offset_f32());
         if !self.fresh(id, &key, &field, (model, &grid)) {
             match pack(&key.volume, &grid, model, &field) {
                 Some(data) => {

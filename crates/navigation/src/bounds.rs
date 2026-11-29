@@ -30,6 +30,12 @@ fn snapped(b: NavBounds, spacing: f32) -> NavBounds {
     }
 }
 
+/// Authored bounds are in authored space: `authored = world + offset`.
+fn in_world(b: NavBounds, scene: &Scene) -> NavBounds {
+    let o = scene.loaded.origin.offset_f32();
+    b.moved(-o.x, -o.z)
+}
+
 pub fn bake_collider_ids(scene: &Scene) -> Vec<u32> {
     let mut ids: Vec<u32> = static_collider_ids(scene).collect();
     ids.sort_unstable();
@@ -80,7 +86,7 @@ fn geometry_extent(scene: &Scene) -> Option<NavBounds> {
 pub fn resolve_bounds(scene: &Scene, spacing: f32) -> NavBounds {
     let s = &scene.nav_settings;
     let raw = match s.bounds.filter(NavBounds::is_valid) {
-        Some(authored) => authored,
+        Some(authored) => in_world(authored, scene),
         None => geometry_extent(scene)
             .map(|g| grown(g, BOUNDS_MARGIN + s.agent_radius.max(0.0)))
             .filter(NavBounds::is_valid)

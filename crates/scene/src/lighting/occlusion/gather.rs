@@ -1,6 +1,5 @@
 //! stored-format: the fingerprint each baked object carries in the `<scene>.occlusion` file
-//! The print is taken here in the base, beside the file, because the renderer checks it
-//! every frame.
+//! Taken here, beside the file: the renderer checks it every frame.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -112,12 +111,12 @@ impl Fingerprints {
             .iter()
             .map(|(slot, _)| slot_material(scene, id, *slot))
             .collect();
-        // A `LODGroup`'s renderers never occlude: the drawn level moves with the camera.
+        // `LODGroup` renderers never occlude: the drawn level follows the camera.
         let may_occlude =
             !mesh.culls_when_small() && !self.grouped.contains(&id) && !world.has_light(id);
         let occluder = may_occlude && materials.iter().any(|m| occludes(*m));
-        // Only what the bake reads: the triangles, not the buffer's layout; each run's side and
-        // whether it occludes, never the material's name.
+        // What the bake reads: triangles, not buffer layout; each run's side and whether it
+        // occludes, not the material's name.
         let mut bytes = Vec::with_capacity(128);
         let counts = [
             mesh.indices.len() as u32,
@@ -126,7 +125,7 @@ impl Fingerprints {
         ];
         counts.iter().for_each(|c| bytes.extend(c.to_le_bytes()));
         bytes.extend(self.geometry(mesh).to_le_bytes());
-        let matrix = world.local_to_world(id).to_cols_array();
+        let matrix = authored(scene, id).to_cols_array();
         matrix
             .iter()
             .for_each(|f| bytes.extend(f.to_bits().to_le_bytes()));
@@ -226,6 +225,16 @@ pub fn drawn_runs(
     let mut runs = material_runs(ranges, count);
     runs.retain(|(_, r)| r.len() >= 3);
     runs
+}
+
+/// Rounded as the bake did: from the root's authored place (`Rebased`).
+fn authored(scene: &Scene, id: u32) -> Mat4 {
+    let (world, loaded) = (&scene.world, &scene.loaded);
+    if loaded.origin.is_zero() && loaded.prints.is_empty() {
+        return world.local_to_world(id);
+    }
+    let offset = loaded.origin.offset();
+    world.local_to_world_root_placed(id, |root, at| loaded.prints.authored(root, at, offset))
 }
 
 pub fn fingerprint(scene: &Scene, id: u32) -> Option<u64> {
