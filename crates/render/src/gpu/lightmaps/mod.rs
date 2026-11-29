@@ -1,8 +1,10 @@
 //! A windowed renderer reads page lists on a worker, so a load never stalls a frame; a headless
 //! one reads them in line, so its first frame is lit.
 
+mod compose;
 mod keep;
 mod load;
+mod parts;
 mod upload;
 mod warm;
 mod worker;
@@ -23,7 +25,10 @@ enum Entry {
 }
 
 pub(crate) struct Lightmaps {
-    bound: [Vec<String>; 3],
+    bound: Vec<[Vec<String>; 3]>,
+    held: Vec<parts::Held>,
+    pages: Vec<Option<PageInfo>>,
+    layout: u64,
     current: Option<Rc<LightmapArray>>,
     directions: Option<Rc<LightmapArray>>,
     masks: Option<Rc<LightmapArray>>,
@@ -41,7 +46,10 @@ impl Lightmaps {
     pub(crate) fn new(device: &wgpu::Device, in_line: bool) -> Self {
         let fallback = create(device, wgpu::TextureFormat::Rgba8Unorm, 1, 1, 1);
         Self {
-            bound: Default::default(),
+            bound: Vec::new(),
+            held: Vec::new(),
+            pages: Vec::new(),
+            layout: 0,
             current: None,
             directions: None,
             masks: None,
@@ -54,6 +62,7 @@ impl Lightmaps {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn bind(
         &mut self,
         device: &wgpu::Device,
@@ -62,15 +71,11 @@ impl Lightmaps {
         directions: &[String],
         masks: &[String],
     ) -> bool {
-        let rewritten = self.drop_rewritten();
-        let lists = [pages, directions, masks];
-        self.land(device, writes, lists);
-        let fresh = std::mem::take(&mut self.fresh);
-        let same = self.bound.iter().zip(lists).all(|(b, l)| b == l);
-        if same && !rewritten && !fresh {
-            return false;
-        }
-        self.bound = lists.map(|l| l.to_vec());
+        self.bind_parts(device, writes, &[[pages, directions, masks]])
+    }
+
+    fn bind_one(&mut self, device: &wgpu::Device, writes: Writes, lists: PartLists<'_>) -> bool {
+        let [pages, directions, masks] = lists;
         let bc = device
             .features()
             .contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
@@ -85,8 +90,15 @@ impl Lightmaps {
         let changed = !same_array(&current, &self.current)
             || !same_array(&directions, &self.directions)
             || !same_array(&masks, &self.masks);
+        let info = PageInfo {
+            scale: 1.0,
+            directional: directions.is_some(),
+        };
+        let resident = current.is_some().then_some(info);
+        self.set_pages(vec![resident; pages.len()]);
         (self.current, self.directions, self.masks) = (current, directions, masks);
-        changed || !same
+        self.held.clear();
+        changed
     }
 
     fn drop_rewritten(&mut self) -> bool {
@@ -98,7 +110,8 @@ impl Lightmaps {
         }
         let touches = |list: &[String]| list.iter().any(|p| stale.matches(p));
         self.cache.retain(|list, _| !touches(list));
-        self.bound.iter().any(|list| touches(list))
+        self.held.retain(|h| !h.lists.iter().any(|l| touches(l)));
+        self.bound.iter().flatten().any(|list| touches(list))
     }
 
     fn array(
@@ -133,9 +146,26 @@ impl Lightmaps {
         self.in_line = in_line;
     }
 
+    #[cfg(test)]
     /// When false, instances must not read the lightmap array.
     pub(crate) fn resident(&self) -> bool {
         self.current.is_some()
+    }
+
+    /// `None` while its scene's pages load or were refused.
+    pub(crate) fn page(&self, page: u32) -> Option<PageInfo> {
+        self.pages.get(page as usize).copied().flatten()
+    }
+
+    pub(crate) fn layout(&self) -> u64 {
+        self.layout
+    }
+
+    fn set_pages(&mut self, pages: Vec<Option<PageInfo>>) {
+        if pages != self.pages {
+            self.pages = pages;
+            self.layout += 1;
+        }
     }
 
     #[cfg(test)]
@@ -166,6 +196,7 @@ impl Lightmaps {
             .sum()
     }
 
+    #[cfg(test)]
     pub(crate) fn directional(&self) -> bool {
         self.directions.is_some()
     }
@@ -185,6 +216,15 @@ impl Lightmaps {
         }
     }
 }
+
+/// `scale` maps the page's UVs into its layer's corner.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct PageInfo {
+    pub scale: f32,
+    pub directional: bool,
+}
+
+pub(crate) type PartLists<'a> = [&'a [String]; 3];
 
 pub(crate) struct LightmapBinding<'a> {
     pub pages: &'a wgpu::TextureView,

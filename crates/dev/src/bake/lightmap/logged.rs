@@ -2,7 +2,8 @@ use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use super::{encode_pages, lend_denoiser, EncodedPages};
+use super::scenes::{encode_split, Targets};
+use super::{lend_denoiser, EncodedPages};
 use crate::bake::progress::{BakeLog, MeshClocks, Progress, Step};
 use crate::bake::report::lightmaps::Measured;
 use rusty_lighting::lightmap::{bake_with_progress, BakeProgress, BakeScene};
@@ -12,7 +13,8 @@ use rusty_scene::lighting::settings::BakeSettings;
 const POLL: Duration = Duration::from_millis(200);
 
 pub(super) struct Run {
-    pub pages: EncodedPages,
+    /// One per target scene, in its order.
+    pub pages: Vec<EncodedPages>,
     pub trace: Duration,
     pub encode: Duration,
     pub measured: Measured,
@@ -22,10 +24,10 @@ pub(super) fn bake_logged(
     input: &BakeScene,
     settings: &BakeSettings,
     log: &mut BakeLog,
-    scene_path: &str,
+    targets: &Targets,
 ) -> Result<Run, String> {
     let run = |progress: &BakeProgress| {
-        timed((input, settings), progress, scene_path)?.ok_or_else(|| "never cancelled".to_string())
+        timed((input, settings), progress, targets)?.ok_or_else(|| "never cancelled".to_string())
     };
     let clocks = Arc::new(MeshClocks::default());
     let (progress, oidn) = lend_denoiser(BakeProgress::observed(clocks.clone()), settings);
@@ -57,15 +59,15 @@ pub(super) fn bake_logged(
 pub(super) fn timed(
     (input, settings): (&BakeScene, &BakeSettings),
     progress: &BakeProgress,
-    scene_path: &str,
-) -> Result<Option<(EncodedPages, Duration, Duration)>, String> {
+    targets: &Targets,
+) -> Result<Option<(Vec<EncodedPages>, Duration, Duration)>, String> {
     let started = Instant::now();
     let Some(maps) = bake_with_progress(input, settings, progress) else {
         return Ok(None);
     };
     let traced = Instant::now();
-    let pages = encode_pages(maps, settings.page(), progress, scene_path)?;
-    Ok(pages.map(|p| (p, traced - started, traced.elapsed())))
+    let pages = encode_split(maps, targets, settings.page(), progress)?;
+    Ok(pages.map(|pages| (pages, traced - started, traced.elapsed())))
 }
 
 pub(in crate::bake) fn watch<P: Sync, T: Send>(

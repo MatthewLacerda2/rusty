@@ -24,7 +24,9 @@ pub(super) fn start(editor: &mut EditorUi, scene: &mut Scene, console: &mut Cons
         );
     };
     let settings = scene.lighting_settings.lightmaps;
-    match LightmapBakeJob::start(scene, Some(&path), settings, Some(scene_view(editor))) {
+    let several = rusty_edit::scenes::refuse_several_for_bake(scene, "Generate Lighting");
+    let view = Some(scene_view(editor));
+    match several.and_then(|()| LightmapBakeJob::start(scene, Some(&path), settings, view)) {
         Ok(job) => {
             console.info("Generating lighting in the background…".into());
             warn_unsaved(scene, &path, console);

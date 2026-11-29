@@ -67,10 +67,10 @@ impl RenderSwitches {
         }
     }
 
-    pub(crate) fn lightmap_lists(self, set: &LightmapSet) -> [&[String]; 3] {
+    pub(crate) fn lightmap_lists(self, set: &LightmapSet) -> Vec<[&[String]; 3]> {
         match self.on(RenderSwitch::Lightmaps) {
-            true => [&set.pages, &set.directions, &set.masks],
-            false => [&[]; 3],
+            true => set.part_lists(),
+            false => vec![[&[]; 3]],
         }
     }
 

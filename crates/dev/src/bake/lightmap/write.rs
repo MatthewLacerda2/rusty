@@ -7,22 +7,24 @@ use rusty_lighting::lightmap::{BakeProgress, Lightmap};
 use rusty_scene::lighting::lightmap_set::LightmapSet;
 use rusty_scene::Scene;
 
+use super::scenes::{apply_scenes, encode_split, Targets};
 use super::spill::Spilled;
-use super::{encode_pages, lightmap_dir, EncodedPages};
+use super::{lightmap_dir, EncodedPages};
 
 pub(super) const FINAL: &str = "lightmap";
 /// Starts with `FINAL`'s `lightmap_`, so a finished bake's `clear_pages` removes previews too.
 pub(super) const PREVIEW: &str = "lightmap_preview";
 
-/// A test hook: `limits_tests` writes maps past the page limit through it.
+/// A test hook: `limits_tests` writes maps past the page limit through it, per scene.
 pub fn apply_lightmaps(
     scene: &mut Scene,
     scene_path: &str,
     maps: Vec<Lightmap>,
 ) -> Result<usize, String> {
     let page = scene.lighting_settings.lightmaps.page();
-    let encoded = encode_pages(maps, page, &BakeProgress::default(), scene_path)?;
-    apply_encoded(scene, scene_path, &encoded.ok_or("never cancelled")?)
+    let targets = Targets::of(scene, scene_path)?;
+    let encoded = encode_split(maps, &targets, page, &BakeProgress::default())?;
+    apply_scenes(scene, &targets, &encoded.ok_or("never cancelled")?)
 }
 
 pub fn apply_encoded(
@@ -30,6 +32,30 @@ pub fn apply_encoded(
     scene_path: &str,
     encoded: &EncodedPages,
 ) -> Result<usize, String> {
+    scene.lightmaps = write_scene(scene, scene_path, encoded)?.into();
+    Ok(encoded.maps)
+}
+
+/// The old pages in its folder go.
+pub(super) fn write_scene(
+    scene: &Scene,
+    scene_path: &str,
+    encoded: &EncodedPages,
+) -> Result<LightmapSet, String> {
+    let set = write_pages(scene, scene_path, encoded)?;
+    clear_old(scene_path, &set);
+    Ok(set)
+}
+
+pub(super) fn clear_old(scene_path: &str, set: &LightmapSet) {
+    warn_unremoved(clear_pages(&lightmap_dir(scene_path), FINAL, &stems(set)));
+}
+
+pub(super) fn write_pages(
+    scene: &Scene,
+    scene_path: &str,
+    encoded: &EncodedPages,
+) -> Result<LightmapSet, String> {
     let dir = lightmap_dir(scene_path);
     if encoded.maps == 0 {
         // No map, but the probes still mask by these channels and hold the Baked lights'
@@ -39,9 +65,7 @@ pub fn apply_encoded(
         set.fell_back = encoded.shadowmask.fell_back.clone();
         set.record_taken(&encoded.lights);
         warn_fell_back(&set);
-        scene.lightmaps = set.into();
-        warn_unremoved(clear_pages(&dir, FINAL, &BTreeSet::new()));
-        return Ok(0);
+        return Ok(set);
     }
     let size = encoded.page_size;
     let set = match write_set(&dir, FINAL, encoded) {
@@ -77,10 +101,7 @@ pub fn apply_encoded(
             .map(|b| format!("; process peak {}", crate::bake::progress::format::gb(b)))
             .unwrap_or_default()
     );
-    let keep = stems(&set);
-    scene.lightmaps = set.into();
-    warn_unremoved(clear_pages(&dir, FINAL, &keep));
-    Ok(encoded.maps)
+    Ok(set)
 }
 
 fn warn_unremoved(cleared: Result<(), String>) {
@@ -194,7 +215,7 @@ pub(super) fn clear_pages(dir: &Path, prefix: &str, keep: &BTreeSet<String>) -> 
             .is_some_and(|s| keep.contains(&*s.to_string_lossy()));
         if name.starts_with(&format!("{prefix}_")) && page && !kept {
             std::fs::remove_file(&path).map_err(|e| format!("remove {name}: {e}"))?;
-            // Noted like a write, so the renderer drops the arrays holding it.
+            // So the renderer drops the arrays holding it.
             rusty_core::fs::written::note_written(&path.to_string_lossy());
         }
     }

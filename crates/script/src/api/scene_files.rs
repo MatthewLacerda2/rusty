@@ -153,5 +153,11 @@ pub(super) fn load_additive_now(
             joined.skipped.join(", ")
         ));
     }
+    for (later, earlier) in &joined.clashes {
+        warnings.push(format!(
+            "Mixed light {later} shares light {earlier}'s shadowmask channel where they \
+             overlap, so it draws live without its shadowmask; bake the scenes loaded together"
+        ));
+    }
     Ok((!warnings.is_empty()).then(|| format!("Scene.Load: {path}: {}", warnings.join("; "))))
 }

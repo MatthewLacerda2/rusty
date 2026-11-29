@@ -15,7 +15,7 @@ pub(crate) struct Residency {
     pub(crate) refused: BTreeSet<MeshId>,
     warmed: Vec<maps::Warmed>,
     maps: BTreeMap<SceneId, BTreeSet<MapRef>>,
-    lightmaps: BTreeMap<SceneId, [Vec<String>; 3]>,
+    lightmaps: BTreeMap<SceneId, Vec<[Vec<String>; 3]>>,
     notes: notes::Gate,
     /// The loaded set's unload count last seen: an additive scene's unload keeps the
     /// scene's identity, so what only it used is released when the count moves.

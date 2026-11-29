@@ -5,11 +5,9 @@ use std::time::{Duration, Instant};
 use super::encoder::Encoder;
 use super::measure::Measure;
 use super::preview::Previews;
+use super::scenes::{apply_scenes, encode_split, Targets};
 use super::UNSAVED;
-use super::{
-    apply_encoded, encode_pages, gather_bake_input, lightmap_receivers, warn_missing_uvs,
-    EncodedPages,
-};
+use super::{gather_bake_input, lightmap_receivers, warn_missing_uvs, EncodedPages};
 use crate::bake::progress::{duration, eta, Progress, Step};
 use rusty_lighting::lightmap::{
     bake_progressive, BakeProgress, BakeScene, BakeView, MaskChannels, Pass,
@@ -17,8 +15,9 @@ use rusty_lighting::lightmap::{
 use rusty_scene::lighting::settings::BakeSettings;
 use rusty_scene::Scene;
 
+/// One `EncodedPages` per target scene, in its order.
 type Encoded = (
-    Result<Option<(EncodedPages, Duration, Duration)>, String>,
+    Result<Option<(Vec<EncodedPages>, Duration, Duration)>, String>,
     BakeScene,
 );
 
@@ -34,6 +33,7 @@ pub struct LightmapBakeJob {
     progress: Arc<BakeProgress>,
     worker: Option<JoinHandle<Encoded>>,
     scene_path: String,
+    targets: Targets,
     static_meshes: usize,
     previews: Previews,
     /// When the first pass was seen done, and the texels traced by then: the time left is
@@ -43,14 +43,17 @@ pub struct LightmapBakeJob {
 }
 
 impl LightmapBakeJob {
+    /// Bakes every loaded scene, each written beside its own file; Generate Lighting, which
+    /// starts it, refuses several scenes itself, as its probes and occlusion are one scene's.
     pub fn start(
         scene: &mut Scene,
         scene_path: Option<&str>,
         settings: BakeSettings,
         view: Option<BakeView>,
     ) -> Result<Self, String> {
-        rusty_edit::scenes::refuse_several_for_bake(scene, "Generate Lighting")?;
+        rusty_edit::scenes::refuse_several_in_play(scene, "the lightmap bake")?;
         let scene_path = scene_path.ok_or(UNSAVED)?.to_string();
+        let targets = Targets::of(scene, &scene_path)?;
         super::spill::sweep(&scene_path);
         let started = Instant::now();
         let input = gather_bake_input(scene);
@@ -65,7 +68,7 @@ impl LightmapBakeJob {
         let watch = Arc::clone(&progress);
         let view = view.filter(|_| settings.prioritize_view);
         let (page, taken) = (settings.page(), (lights, shadowmask));
-        let spill_beside = scene_path.clone();
+        let split = targets.clone();
         let mut encoder = Encoder::start(&previews, page, taken.clone(), Arc::clone(&progress))?;
         let worker = thread::Builder::new()
             .name("lightmap-bake".into())
@@ -76,9 +79,10 @@ impl LightmapBakeJob {
                 drop(encoder);
                 let traced = Instant::now();
                 let encoded = match baked {
-                    Some(maps) => encode_pages(maps, page, &watch, &spill_beside).map(|pages| {
+                    Some(maps) => encode_split(maps, &split, page, &watch).map(|pages| {
                         let times = (traced - started, traced.elapsed());
-                        pages.map(|p| (labelled(p, &taken), times.0, times.1))
+                        let label = |p| labelled(p, &taken);
+                        pages.map(|p| (p.into_iter().map(label).collect(), times.0, times.1))
                     }),
                     None => Ok(None),
                 };
@@ -89,6 +93,7 @@ impl LightmapBakeJob {
             progress,
             worker: Some(worker),
             scene_path,
+            targets,
             static_meshes,
             previews,
             paced_from: None,
@@ -166,16 +171,15 @@ impl LightmapBakeJob {
         Some(match joined {
             Ok((Ok(Some(_)), _)) if self.progress.is_cancelled() => BakeOutcome::Cancelled,
             Ok((Ok(Some((pages, trace, encode))), input)) => {
-                warn_missing_uvs(self.static_meshes, pages.maps);
-                let live = (pages.entries.iter())
-                    .filter(|e| scene.world.contains(e.entity))
-                    .count();
+                warn_missing_uvs(self.static_meshes, pages.iter().map(|p| p.maps).sum());
+                let entries = pages.iter().flat_map(|p| &p.entries);
+                let live = entries.filter(|e| scene.world.contains(e.entity)).count();
                 let writing = Instant::now();
-                match apply_encoded(scene, &self.scene_path, &pages) {
+                match apply_scenes(scene, &self.targets, &pages) {
                     Ok(_) => {
                         let times = [trace, encode, writing.elapsed()];
                         let at = (&*scene, self.scene_path.as_str());
-                        self.measure.keep(at, &input, &pages, times);
+                        self.measure.keep(at, &input, &pages[0], times);
                         BakeOutcome::Baked(live)
                     }
                     Err(e) => BakeOutcome::Failed(e),

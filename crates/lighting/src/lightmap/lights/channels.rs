@@ -6,9 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use glam::Vec3;
-
-use rusty_components::{LightMode, LightType};
+use rusty_scene::lighting::lightmap_set::reach::{masked_lights, Reach};
 use rusty_scene::lighting::MixedLightingMode;
 use rusty_scene::Scene;
 
@@ -24,21 +22,6 @@ pub struct MaskChannels {
 impl MaskChannels {
     pub fn any(&self) -> bool {
         !self.channels.is_empty()
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-enum Reach {
-    Everywhere,
-    Sphere(Vec3, f32),
-}
-
-impl Reach {
-    fn overlaps(self, other: Reach) -> bool {
-        match (self, other) {
-            (Reach::Sphere(a, ra), Reach::Sphere(b, rb)) => a.distance(b) < ra + rb,
-            _ => true,
-        }
     }
 }
 
@@ -62,33 +45,6 @@ pub fn assign_channels(scene: &Scene) -> MaskChannels {
                 out.fell_back.insert(id);
             }
         }
-    }
-    out
-}
-
-fn masked_lights(scene: &Scene) -> Vec<(u32, Reach)> {
-    let world = &scene.world;
-    let mut out = Vec::new();
-    for id in world.ids_with_light() {
-        let Some(light) = world.light(id) else {
-            continue;
-        };
-        let lit = light.intensity > 0.0 && light.intensity.is_finite();
-        if !world.is_active_in_hierarchy(id) || !lit || light.effective_mode() != LightMode::Mixed {
-            continue;
-        }
-        let reach = match light.light_type {
-            LightType::Directional => Reach::Everywhere,
-            LightType::Point | LightType::Spotlight if light.cast_shadows => {
-                let range = light.range.max(0.0);
-                if !range.is_finite() || range == 0.0 {
-                    continue;
-                }
-                Reach::Sphere(world.world_position(id), range)
-            }
-            _ => continue,
-        };
-        out.push((id, reach));
     }
     out
 }

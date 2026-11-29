@@ -117,7 +117,7 @@ impl Rest {
                 collision_matrix: c.collision_matrix.clone(),
                 probes: c.probes.clone(),
                 reflection_probes: c.reflection_probes.clone(),
-                lightmaps: c.lightmaps.clone(),
+                lightmaps: own(),
             },
             None => Self {
                 layers: scene.layers.clone(),
@@ -140,11 +140,11 @@ fn renumber(entities: &mut [Entity], ids: &BTreeMap<u32, u32>) {
     }
 }
 
-/// Every set filtered to the document's members, so another scene's World ids never reach it,
-/// nor collide with a member's file id in the remap.
+/// The parts holding the members' entries, pages from 0, filtered to the members, so another
+/// scene's World ids never reach it, nor collide with a member's file id.
 fn members_lightmaps(scene: &Scene, entities: &[Entity]) -> LightmapSet {
     let ids: BTreeSet<u32> = entities.iter().map(|e| e.id).collect();
-    let mut set = scene.lightmaps.saved().clone();
+    let mut set = scene.lightmaps.for_document(&ids);
     set.keep_only(&ids);
     set
 }
@@ -156,7 +156,7 @@ fn own_lightmaps(set: LightmapSet, ids: &BTreeMap<u32, u32>, next: u32) -> Light
     }
     set.remap(&moves).unwrap_or_else(|| {
         log::warn!(
-            "[Scene] the first scene's lightmaps are not written: two of its entities' ids \
+            "[Scene] a scene's lightmaps are not written: two of its entities' ids \
              collide in the file; Generate Lighting again"
         );
         LightmapSet::default()

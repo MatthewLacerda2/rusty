@@ -45,9 +45,9 @@ impl Renderer {
         }
 
         self.update_reflection_probes(scene, camera.position);
-        let [pages, directions, masks] = self.switches.lightmap_lists(&scene.lightmaps);
+        let parts = self.switches.lightmap_lists(&scene.lightmaps);
         let gpu = (&self.queue, &self.staging);
-        if (self.lightmaps).bind(&self.device, gpu, pages, directions, masks) {
+        if (self.lightmaps).bind_parts(&self.device, gpu, &parts) {
             self.global_bind_group_dirty = true;
         }
         self.note_scene_lightmaps(scene);

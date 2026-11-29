@@ -94,9 +94,18 @@ fn its_bakes_are_named_and_a_layer_mismatch_is_reported() {
     });
     piece.layers.set_name(9, "Water");
     let joined = join(&mut scene, &piece);
-    assert_eq!(joined.skipped, ["lightmaps"]);
+    assert!(
+        joined.skipped.is_empty(),
+        "lightmaps join: {:?}",
+        joined.skipped
+    );
     assert!(joined.disagrees);
-    assert!(scene.lightmaps.is_empty(), "no lightmap is applied");
+    let moved = joined.lightmaps.entries().map(|e| e.entity);
+    assert_eq!(
+        moved.collect::<Vec<_>>(),
+        [joined.ids[0]],
+        "under its new id"
+    );
     assert_eq!(
         scene.layers.name(9),
         running().layers.name(9),

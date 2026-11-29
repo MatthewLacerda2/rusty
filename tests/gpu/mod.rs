@@ -83,6 +83,7 @@ mod skinning_joint_cap;
 mod sky_reflection_screenshot;
 mod specular_aa_screenshot;
 mod ssao_screenshot;
+mod stopped_unload_lightmaps;
 mod taa_cut_screenshot;
 mod test_games;
 mod toksvig;

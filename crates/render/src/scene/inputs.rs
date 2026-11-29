@@ -26,8 +26,7 @@ use rusty_scene::Scene;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct RendererInputs {
     pub revision: u64,
-    pub lightmaps_resident: bool,
-    pub lightmaps_directional: bool,
+    pub lightmaps_layout: u64,
     pub static_only: bool,
     pub probe_bounce: bool,
 }

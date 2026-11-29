@@ -25,10 +25,13 @@ fn the_lightmaps_switch_takes_every_page_list_and_no_other_switch_does() {
     set.directions = vec!["d.ktx2".into()];
     set.masks = vec!["m.ktx2".into()];
     let whole = [&set.pages[..], &set.directions[..], &set.masks[..]];
-    assert_eq!(RenderSwitches::ON.lightmap_lists(&set), whole);
+    assert_eq!(RenderSwitches::ON.lightmap_lists(&set), [whole]);
     let none: [&[String]; 3] = [&[]; 3];
-    assert_eq!(without(RenderSwitch::Lightmaps).lightmap_lists(&set), none);
-    assert_eq!(without(RenderSwitch::Shadows).lightmap_lists(&set), whole);
+    assert_eq!(
+        without(RenderSwitch::Lightmaps).lightmap_lists(&set),
+        [none]
+    );
+    assert_eq!(without(RenderSwitch::Shadows).lightmap_lists(&set), [whole]);
 }
 
 #[test]

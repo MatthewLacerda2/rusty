@@ -36,6 +36,13 @@ pub(super) fn activate(
             joined.skipped.join(", ")
         ));
     }
+    for (later, earlier) in joined.clashes {
+        console.warn(format!(
+            "Scene.Load: {path}: Mixed light {later} shares light {earlier}'s shadowmask channel \
+             where they overlap, so it draws live without its shadowmask; bake the scenes loaded \
+             together"
+        ));
+    }
     drop(console);
     let ids: BTreeSet<u32> = joined.ids.into_iter().collect();
     timed(probe, "sources", || {

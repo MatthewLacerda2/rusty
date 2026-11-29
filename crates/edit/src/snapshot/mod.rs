@@ -19,6 +19,8 @@ pub struct SceneSnapshot {
     bake_files: rusty_scene::io::BakeFiles,
     /// The scene files edit mode had loaded, and which entity belongs to which.
     loaded: rusty_scene::runtime::membership::LoadedScenes,
+    /// Whole, each loaded scene's part with it: the document keeps only what one file saves.
+    lightmaps: rusty_scene::lighting::lightmap_set::LightmapSet,
 }
 
 impl SceneSnapshot {
@@ -34,6 +36,7 @@ impl SceneSnapshot {
             navmesh: scene.navmesh.clone(),
             bake_files: scene.bake_files().clone(),
             loaded: scene.loaded.clone(),
+            lightmaps: (*scene.lightmaps).clone(),
         }
     }
 
@@ -50,11 +53,14 @@ impl SceneSnapshot {
         scene.navmesh = self.navmesh;
         scene.restore_bake_files(self.bake_files);
         scene.loaded = self.loaded;
+        scene.lightmaps = self.lightmaps.into();
     }
 }
 
 #[cfg(test)]
 mod held_tests;
+#[cfg(test)]
+mod lightmap_tests;
 #[cfg(test)]
 mod linked_tests;
 #[cfg(test)]

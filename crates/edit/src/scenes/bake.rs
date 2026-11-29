@@ -1,8 +1,42 @@
-//! A bake beside the active file: refused with several loaded; the one scene left writes
-//! under its file's ids, as a save does.
+//! A bake beside the active file: refused with several loaded, but for the lightmap bake, which
+//! writes each scene's file; the one scene left writes under its file's ids, as a save does.
 
+use std::collections::BTreeSet;
+
+use crate::io::LightingSave;
 use rusty_scene::lighting::lightmap_set::LightmapSet;
 use rusty_scene::{Entity, Scene};
+
+pub fn refuse_several_in_play(scene: &Scene, verb: &str) -> Result<(), String> {
+    if !scene.is_playing() {
+        return Ok(());
+    }
+    if scene.loaded.several() {
+        return Err(format!(
+            "{verb} with several scenes loaded runs in edit mode only, where each scene's file \
+             can take its new pages: stop Play, load the scenes additively, then bake"
+        ));
+    }
+    refuse_several_for_bake(scene, verb)
+}
+
+/// Only the file's `lightmaps` changes on disk: unsaved edits stay unsaved.
+pub fn save_scene_lightmaps(scene: &Scene, handle: u32) -> Result<LightingSave, String> {
+    if scene.is_playing() {
+        return Err(crate::io::SAVE_IN_PLAY.to_string());
+    }
+    let path = scene.loaded.path_of(handle).ok_or(UNSAVED_FILE)?;
+    let own = super::document::document(scene, handle).ok_or("that scene is not loaded")?;
+    let own = own.data.lightmaps;
+    crate::io::rewrite(scene, path, &|_, data| {
+        let on_disk: BTreeSet<u32> = data.entities.iter().map(|e| e.id).collect();
+        let mut set = own.clone();
+        set.keep_only(&on_disk);
+        data.lightmaps = set;
+    })
+}
+
+const UNSAVED_FILE: &str = "a loaded scene has no file yet: save it with Scene.Save(path)";
 
 /// For a bake whose files name entities: also refused for a lone scene that joined.
 pub fn refuse_several_for_bake(scene: &Scene, verb: &str) -> Result<(), String> {

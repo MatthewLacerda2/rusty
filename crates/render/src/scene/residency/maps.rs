@@ -57,12 +57,17 @@ impl Renderer {
         }
     }
 
-    pub(super) fn note_lightmaps(&mut self, id: SceneId, lists: [&[String]; 3]) {
+    pub(super) fn note_lightmaps(&mut self, id: SceneId, parts: &[[&[String]; 3]]) {
         super::notes::counted();
         let noted = &mut self.retained.residency.lightmaps;
-        let same = |kept: &[Vec<String>; 3]| kept.iter().zip(lists).all(|(k, l)| k == l);
-        if !noted.get(&id).is_some_and(same) {
-            noted.insert(id, lists.map(|l| l.to_vec()));
+        let same = |kept: &[Vec<String>; 3], part: &[&[String]; 3]| {
+            kept.iter().zip(part).all(|(k, l)| k == l)
+        };
+        let all = |kept: &Vec<[Vec<String>; 3]>| {
+            kept.len() == parts.len() && kept.iter().zip(parts).all(|(k, p)| same(k, p))
+        };
+        if !noted.get(&id).is_some_and(all) {
+            noted.insert(id, parts.iter().map(|p| p.map(|l| l.to_vec())).collect());
         }
     }
 
@@ -105,7 +110,7 @@ impl Renderer {
         let mut used: BTreeSet<Vec<String>> = (residency.warming().iter())
             .flat_map(|w| w.lightmaps.iter().cloned())
             .collect();
-        used.extend(residency.lightmaps.values().flatten().cloned());
+        used.extend(residency.lightmaps.values().flatten().flatten().cloned());
         self.lightmaps.release(|list| used.contains(list));
     }
 }

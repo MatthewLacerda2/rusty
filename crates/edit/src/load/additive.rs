@@ -3,6 +3,7 @@
 //! document order.
 
 use rusty_components::EntityRefs;
+use rusty_scene::lighting::lightmap_set::LightmapSet;
 use rusty_scene::runtime::membership::file::SceneFile;
 use rusty_scene::runtime::membership::SceneSettings;
 use rusty_scene::runtime::probe_sets::SceneBakes;
@@ -22,6 +23,9 @@ pub struct Joined {
     pub settings: SceneSettings,
     /// A stale baked id is kept, refused as no member.
     pub probes: SceneBakes,
+    pub lightmaps: LightmapSet,
+    /// `(later, earlier)`, from `join_lightmaps`.
+    pub clashes: Vec<(u32, u32)>,
     /// The bakes it carries but does not apply yet.
     pub skipped: Vec<&'static str>,
     /// Its layers or collision matrix differ; the World's stay.
@@ -36,7 +40,7 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
         sidecars,
         baked_navmesh: _,
     } = prepared;
-    let skipped = skipped_bakes(document.data(), &sidecars);
+    let skipped = skipped_bakes(&sidecars);
     let carried = carried(document.data());
     let mut incoming = staged_lit(document, sidecars.lighting);
     let ids = incoming.world.ids().to_vec();
@@ -61,6 +65,7 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
     scene.world.bump_next_id(moves.next_id());
     scene.sync_scene_meshes();
     scene.update_all_colliders();
+    let lightmaps = incoming.lightmaps.saved().remap(&moves).unwrap_or_default();
     let disagrees =
         incoming.layers != scene.layers || incoming.collision_matrix != scene.collision_matrix;
     let file_ids = ids_of(&incoming, &moves);
@@ -73,6 +78,8 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
         roots,
         settings: incoming.settings(),
         probes: own_bakes(&mut incoming, &moves),
+        lightmaps,
+        clashes: Vec::new(),
         skipped,
         disagrees,
         file,
@@ -195,11 +202,8 @@ fn joined_pvs(incoming: &Scene, moves: &Moves) -> rusty_scene::lighting::occlusi
     remapped.flatten().map(std::sync::Arc::new).into()
 }
 
-fn skipped_bakes(data: &rusty_scene::SceneData, sidecars: &SceneSidecars) -> Vec<&'static str> {
-    let found = [
-        ("lightmaps", !data.lightmaps.is_empty()),
-        ("navmesh", sidecars.has_navmesh()),
-    ];
+fn skipped_bakes(sidecars: &SceneSidecars) -> Vec<&'static str> {
+    let found = [("navmesh", sidecars.has_navmesh())];
     let found = found.into_iter().filter(|(_, has)| *has);
     found.map(|(name, _)| name).collect()
 }
