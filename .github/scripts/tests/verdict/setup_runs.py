@@ -1,9 +1,9 @@
 """Two runs the queue lost a round to on 2026-11-08 (#1932), trimmed from the jobs API.
 
 Each job keeps its name, conclusion and steps (`number`, `name`, `conclusion`);
-the green jobs beside the red ones are dropped. [`MACOS_NEXTEST`] is run
-42466064410's `build-test-cross (macos-26)`, failed in `Install cargo-nextest`
-(a 504 from the release host); [`DENY_IMAGE`] is run 42468896745 attempt 1's
+the green jobs beside the red ones are dropped. [`NEXTEST_504`] is run
+42466064410's matrix job that failed in `Install cargo-nextest` (a 504 from the
+release host), named here as the `build-test` shard it would be today; [`DENY_IMAGE`] is run 42468896745 attempt 1's
 `deny`, failed building the cargo-deny action's image.
 """
 
@@ -14,8 +14,8 @@ def steps(*named: tuple[str, str]) -> list[dict]:
     return [{"number": n, "name": name, "conclusion": c} for n, (name, c) in enumerate(named, 1)]
 
 
-MACOS_NEXTEST = {
-    "name": "build-test-cross (macos-26)",
+NEXTEST_504 = {
+    "name": "build-test (dev, 1/2)",
     "conclusion": "failure",
     "steps": steps(
         ("Set up job", "success"),

@@ -16,8 +16,8 @@ on:
   # merges (RUSTSEC-2026-0257 was spotted that way). The build jobs since #1784:
   # a push whose tree its PR run proved no longer builds, so the nightly is what
   # rebuilds `main` against what moves with nothing in any diff (the runner
-  # image and the lavapipe driver under it, #769/#930; macOS's Metal; a
-  # `rust-cache` release) and re-saves `main`'s caches. One run a night instead
+  # image and the lavapipe driver under it, #769/#930; a `rust-cache`
+  # release) and re-saves `main`'s caches. One run a night instead
   # of one per merge; `ci-gate` goes red with any of them. Off the hour, where
   # GitHub's scheduler is least backed up.
   schedule:
@@ -414,201 +414,6 @@ jobs:
         if: always() && needs.changes.outputs.code != 'false'
         run: df -h / && du -sh target 2>/dev/null || true
 
-  # The macOS leg's split by `main`'s test times (#2397): nextest's `--partition`
-  # deals by count or hash, blind to time, so `count:`'s balance moved with the
-  # test list (1/2 once had 1.6 times 2/2's GPU-seconds, later within 7%). This job reads the leg's JUnit reports from `main`
-  # once, so both shards follow one plan (`.github/scripts/shard_plan.py` says
-  # why that matters, and how the last shard takes every test the others did
-  # not). The whole job informs: with no report, or this job failing (a step, the
-  # checkout, the runner, its timeout), the plan is empty and each shard splits by
-  # `count:` (`build-test-cross`'s `if` is `!cancelled()`-guarded for that), and
-  # `continue-on-error` keeps a failure here from failing the run, which the merge
-  # queue would read as a red head. Same condition as `build-test-cross`. Its
-  # `--shards` and `shard:` are the matrix's count (`gate_mirror.plan_gaps`).
-  shard-plan:
-    needs: changes
-    continue-on-error: true
-    timeout-minutes: 5
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      actions: read  # main's runs and their JUnit artifacts (main-junit)
-    if: >-
-      github.event_name == 'schedule' ||
-      github.event_name == 'workflow_dispatch' ||
-      ((github.event_name == 'push' ||
-        (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
-       needs.changes.outputs.code != 'false')
-    outputs:
-      plan: ${{ steps.plan.outputs.plan }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout: .github
-      - name: Main's reports
-        continue-on-error: true
-        uses: ./.github/actions/main-junit
-        with:
-          prefix: junit-build-test-cross-macos-26
-          shard: 1/2
-          dir: ${{ runner.temp }}/shard-baseline
-      - name: Plan
-        id: plan
-        continue-on-error: true
-        env:
-          BASE: ${{ runner.temp }}/shard-baseline
-        run: echo "plan=$(python3 .github/scripts/shard_plan.py plan "$BASE" --shards 2)" >> "$GITHUB_OUTPUT"
-
-  # Verify the wgpu cross-platform claim (issue #121): the build and the `dev`
-  # suite on macOS (Metal), the other shipped platform, so the portability premise is
-  # checked, not assumed. Separate from `build-test` to avoid renaming that
-  # required check.
-  # Two shards of the `dev` suite (#2276), as `build-test` splits it on Linux
-  # (#2264): the checks are named `build-test-cross (macos-26, 1/2)` and
-  # `(macos-26, 2/2)`, and `mergeable` reads them by their base name. The job
-  # ran 30-35 min whole against its 35-minute limit; each shard pays the build
-  # and half of nextest. The `dev` doctests and the lint xtask (seconds each)
-  # ride on 2/2 (about 25 s; the split by time, `shard-plan`, ignores it). Two shards, not
-  # three: a train's run and a PR's run then hold four macOS runners, inside
-  # the free plan's five concurrent macOS jobs, so no shard queues for one.
-  build-test-cross:
-    needs: [changes, shard-plan]
-    permissions:
-      contents: read
-      actions: read  # main's runs and their JUnit artifacts (slowest-tests)
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: macos-26, shard: 1/2 }
-          - { os: macos-26, shard: 2/2 }
-    # A guard against a hang, not a budget the suite must fit (#1976): the job
-    # took 23-29 min when it ran both suites and two green runs were cancelled
-    # at 30. With the one `dev` suite it took 18.4 (run 42611428872), then crept
-    # to 30-35 and was sharded (#2276); `ci_headroom.py` tells the board when a
-    # shard passes three quarters of this again. It must
-    # stay below the merge queue's `DEADLINE_MINUTES` (45, in
-    # `merging/queue/cli.py`), so a hung job is a cancelled run the queue re-runs
-    # (#869), not a stall hand-back; `tests/queue/test_macos_timeout.py` holds it.
-    timeout-minutes: 35
-    runs-on: ${{ matrix.os }}
-    # `!cancelled()` and `changes` succeeding: a failed `shard-plan` is no plan,
-    # and the shards split by count, never skip.
-    if: >-
-      !cancelled() && needs.changes.result == 'success' && (
-      github.event_name == 'schedule' ||
-      github.event_name == 'workflow_dispatch' ||
-      ((github.event_name == 'push' ||
-        (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
-       needs.changes.outputs.code != 'false'))
-    env:
-      # Metal is always there on macOS; require it (#489).
-      RUSTY_REQUIRE_GPU: "1"
-      # Homebrew's OIDN, installed below (#1884); require it too.
-      RUSTY_REQUIRE_OIDN: "1"
-    steps:
-      - uses: actions/checkout@v7
-      - name: Toolchain (from rust-toolchain.toml)
-        run: rustup show
-      - name: Cache cargo registry + target
-        uses: Swatinem/rust-cache@v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Install cargo-nextest
-        uses: ./.github/actions/install-tool
-        with:
-          tool: cargo-nextest
-      # The lightmap denoiser (#1884), opened at run time from Homebrew's lib.
-      - name: Install Open Image Denoise
-        run: brew install open-image-denoise
-      # macOS uses its native backend and needs no extra system libs; the apt
-      # step is Linux-only and lives on the `build-test` job above.
-      #
-      # Only the `dev` suite and the `dev` doctests run here (#1976, #2276),
-      # where `build-test` runs both feature sets. What this leg proves is Metal
-      # and the platform, and the `dev` build compiles and tests a superset of
-      # the default one: the default list holds no test the `dev` list lacks;
-      # no `cfg` pairs `target_os` with `not(feature =
-      # "dev")`; and the runtime `cfg!(feature = "dev")` branches
-      # (`core::project::prepare`, `core/project/agent_tests.rs`) write files,
-      # with no platform code. So the default library, its test targets, its
-      # binaries and its doctests build only on Linux (`build-test (default,
-      # 1/1)`): what only they hold is feature plumbing, which Linux proves.
-      # The default doctests were a second, non-`dev` build of about 6 minutes
-      # here, and with them one of two shards ran 26.6 of 35 min (run
-      # 43947625456), past three quarters.
-      - name: Test (engine, dev features)
-        shell: bash
-        env:
-          PLAN: ${{ needs.shard-plan.outputs.plan }}
-        run: |
-          rc=0
-          cargo nextest run --no-run --features dev --locked || rc=$?
-          python3 .github/scripts/memory_floor.py watch mem-floor.txt & watcher=$!
-          if [ "$rc" = 0 ]; then
-            # This shard's tests from `shard-plan`'s plan, or `count:` with none
-            # (#2397); a loop, not `mapfile`, which macOS's bash 3.2 lacks. The
-            # script's status is read, not dropped as a process substitution's
-            # is: a crash or no arguments splits by count, never runs the whole
-            # suite in every shard.
-            split=()
-            if planned=$(python3 .github/scripts/shard_plan.py args "${{ matrix.shard }}"); then
-              while IFS= read -r arg; do if [ -n "$arg" ]; then split+=("$arg"); fi; done <<< "$planned"
-            else
-              echo "split: the plan reader failed (exit $?, its error above)"
-            fi
-            if [ "${#split[@]}" = 0 ]; then
-              echo "split: by count (\`count:${{ matrix.shard }}\`): the plan gave no arguments"
-              split=(--partition "count:${{ matrix.shard }}")
-            fi
-            cargo nextest run --profile ci --features dev --locked "${split[@]}" || rc=$?
-          fi
-          cp target/nextest/ci/junit.xml junit-dev.xml || true
-          kill "$watcher" || true
-          exit "$rc"
-      # A split puts each canary in one shard only, so every shard runs them
-      # again (#2264, #2276): a shard that lost Metal or OIDN fails, never skips.
-      - name: Canaries (this runner's GPU and OIDN)
-        run: >-
-          cargo nextest run --locked --features dev
-          -E 'test(=test_gpu::tests::gpu_adapter_present_when_required)
-          | test(=bake::denoise::tests::oidn_is_present_where_ci_requires_it)'
-      # The ten slowest tests and where the shard's time went, in the log where
-      # an agent reads them (#1976, #2326): the job summary is not served by the
-      # REST API a cloud session reads. The cores are the runner's own, so the
-      # Metal leg's GPU-or-cores balance reads beside Linux's. First, the tests
-      # newly over the budget against `main`'s Metal reports (#2350).
-      - name: Slowest tests
-        if: always()
-        id: slowest
-        continue-on-error: true
-        uses: ./.github/actions/slowest-tests
-        with:
-          report: junit-dev.xml
-          prefix: junit-build-test-cross-${{ matrix.os }}
-          shard: ${{ matrix.shard }}
-      - name: Upload the JUnit report
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ steps.slowest.outputs.name }}
-          path: junit-*.xml
-          if-no-files-found: ignore
-          retention-days: 7
-          overwrite: true
-      - name: Doctests (dev features)
-        if: matrix.shard == '2/2'
-        run: cargo test --doc --features dev --locked
-      - name: Test summary
-        if: always()
-        uses: test-summary/action@v2
-        with:
-          paths: junit-*.xml
-      - name: Test (lint xtask)
-        if: matrix.shard == '2/2'
-        run: cargo test --manifest-path tools/lint/Cargo.toml --locked
-
   # The `.blend` import through a real Blender (#1072). Its tests are `#[ignore]`d
   # in every other run, since rusty requires Blender but a runner has none; this
   # job installs one and runs exactly those (`--run-ignored only`), so the
@@ -722,16 +527,14 @@ jobs:
 
   # The single required status check for ci.yml (issue #229). `main`'s ruleset,
   # kept as code in `.github/rulesets/main.json` (#491; `make ruleset` checks it is
-  # live), requires THIS job from GitHub Actions, not build-test / build-test-cross
-  # / deny by name, and not strict (the queue may merge a head behind a
+  # live), requires THIS job from GitHub Actions, not build-test / deny by name, and not strict (the queue may merge a head behind a
   # Markdown-only `main`, #587). Renaming it, giving it a `name:` or putting a
   # `paths` filter on the workflow would leave every PR waiting on a check that
   # never reports; `tests/ruleset/test_reporting.py` refuses all three. The ruleset
   # cannot tell a draft's run (gate green, nothing built) from a ready run of the
   # same commit, so `make mergeable` still judges every merge. It always
   # runs and collapses those gating jobs into one result: it passes when each either
-  # succeeded or was legitimately skipped (e.g. build-test-cross on a Markdown-only
-  # PR) and fails only on a real failure or cancellation. That permanently retires the
+  # succeeded or was legitimately skipped (e.g. a heavy job on a Markdown-only PR) and fails only on a real failure or cancellation. That permanently retires the
   # skipped-required-check deadlock (#218/#228) — a skipped gating job can no longer
   # leave a required check stuck "Expected" and wedge a docs-only PR. When a gating
   # job is added or removed, update this `needs:` list; the ruleset never needs
@@ -742,7 +545,7 @@ jobs:
   # report a run where nothing was checked as green. That happened on every
   # post-merge run until #480 (`changes` failed, `ci-gate` said success).
   ci-gate:
-    needs: [changes, build-test, build-test-cross, blender, deny, fuzz-check]
+    needs: [changes, build-test, blender, deny, fuzz-check]
     # `!cancelled()`, not `always()` (#515): a failed or skipped gating job still
     # reaches this gate and fails it, but a run cancelled because a newer push
     # superseded it (#482) leaves no red `ci-gate` beside the live one.

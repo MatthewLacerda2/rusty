@@ -22,7 +22,7 @@ from tests.verdict import setup_runs as real
 from tests.verdict.fixtures import run
 from tests.verdict.test_setup_steps import ci_red
 
-NAMED = "`build-test-cross (macos-26)` failed in `Install cargo-nextest`"
+NAMED = "`build-test (dev, 1/2)` failed in `Install cargo-nextest`"
 
 
 class Wording(unittest.TestCase):
@@ -57,7 +57,7 @@ class Edited(unittest.TestCase):
         self.assertFalse(setup.edited([]))
 
     def test_runner_red_reads_a_setup_failure_as_the_code_when_it_is_its_own(self):
-        jobs = ci_red(real.MACOS_NEXTEST)
+        jobs = ci_red(real.NEXTEST_504)
         self.assertIs(runners.runner_red(run("ci", conclusion="failure"), jobs, "ci", own_setup=True), False)
 
     def test_a_pull_request_editing_its_workflows_is_handed_back_at_once(self):

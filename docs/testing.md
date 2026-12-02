@@ -281,35 +281,13 @@ its check and its command changed to match).
   (#2264): `build-test (default, 1/1)` runs the default suite (all but the GPU group,
   which the `dev` suite runs: *Which suite runs the GPU tests*), and `build-test (dev,
   1/2)` and `(dev, 2/2)` split the `dev` one with nextest's `--partition count:k/2`;
-  each prints its twenty slowest tests and where its time went, the GPU group's test-seconds (`gpu`, `gpu-macos` on macOS) over its cap against the rest's over the runner's cores (and both over the cores, the bound on lavapipe, where the GPU tests are CPU work) beside the shard's wall, per binary, and the least memory the runner had free while its tests ran (after the build) (step *Slowest tests*; the macOS shards print ten), keeps its JUnit report as a 7-day artifact named by the shard (`junit-build-test-dev-1of2`, `junit-build-test-cross-macos-26-2of2`), and each runs the GPU and
+  each prints its twenty slowest tests and where its time went, the GPU group's test-seconds over its cap against the rest's over the runner's cores (and both over the cores, the bound on lavapipe, where the GPU tests are CPU work) beside the shard's wall, per binary, and the least memory the runner had free while its tests ran (after the build) (step *Slowest tests*), keeps its JUnit report as a 7-day artifact named by the shard (`junit-build-test-dev-1of2`), and each runs the GPU and
   OIDN canaries again on its own runner (step *Canaries*), since a partition puts each
-  canary in one shard only. The macOS leg (`build-test-cross`) runs the nextest suite with
-  `dev` only, the superset (#1976), split in two, `build-test-cross (macos-26, 1/2)` and
-  `(macos-26, 2/2)`, each with the canaries. **The macOS split is by time, not count**
-  (#2397): `count:` deals tests round-robin, so its balance is luck of where tests
-  fall in the list: one day the longest Metal tests all landed in 1/2, about 1.6
-  times the GPU-seconds of 2/2, and a reordering later the two were within 7%.
-  nextest has no partition that weighs time (`count:`, `hash:`, `slice:`). So the
-  `shard-plan` job reads the leg's JUnit reports from `main`'s last successful runs
-  once and hands both shards one plan (`.github/scripts/shard_plan.py`): `main`'s 120
-  longest tests are dealt one by one, the rest by the last two letters of their name,
-  each to the shard with less time, and shard 2/2 runs every test 1/2 did not take,
-  so a test added since, or a plan the times got wrong, still runs exactly once. With
-  no report to weigh by (a fork, expired artifacts, a renamed leg), too few timed
-  tests to give each shard one, the `shard-plan` job failing (it is
-  `continue-on-error`, so it never reddens the run) or the plan reader failing, both
-  shards split by `count:` and the test step says so (`split: by count …`); the log's
-  `split:` line names which. `gate_mirror.plan_gaps` holds the plan's `--shards` to the
-  matrix's count. What the split buys is a balance that no longer moves with the test
-  list, not a faster round on every run: macOS runners differ in speed by about a
-  quarter (one shard ran at 0.78 of `main`'s times while the other ran at 1.03, on a
-  plan that predicted 1729 s each), so the walls can still be a quarter apart. Each
-  shard's *Slowest tests* step prints a `weight:` line, the test-seconds `main`'s
-  times predicted for the tests it ran beside what they took: predictions apart mean
-  a bad plan, ratios apart a slow runner. Linux keeps `count:`, where the GPU tests are CPU work and its two
-  shards ran within about a third of each other on `main` (#2397). 2/2 also runs the `dev` doctests and the lint
-  xtask's tests, and the default doctests run on Linux only (#2276). A job past three quarters of its `timeout-minutes`
-  on `main` files an issue by itself (`ci_headroom.py`, `docs/linting.md`). See *The test runner* below.
+  canary in one shard only. Each feature set's first shard also runs its doctests, and
+  the default entry the lint xtask's tests. CI runs on Linux only: its GPU tests run on
+  lavapipe, and the real-GPU check is `make test-gpu` on the operator's desktop
+  (*Which adapters a GPU tolerance holds on*). A job past three quarters of its
+  `timeout-minutes` on `main` files an issue by itself (`ci_headroom.py`, `docs/linting.md`). See *The test runner* below.
 - **A pull request that adds a slow test is told** (#2350). Each suite job's *Slowest
   tests* step first compares its report with the reports of the same leg and feature
   set from `main`'s last three successful runs that kept every shard's (every shard
@@ -620,7 +598,7 @@ Where they actually run is not uniform, and it is worth knowing before you rely 
 |---|---|---|
 | `build-test (dev, k/2)` (ubuntu) | Mesa **lavapipe** (software Vulkan, #489) | run, on the CPU |
 | `build-test (default, 1/1)` (ubuntu) | lavapipe | compiled, not run, but the canary |
-| `build-test-cross` (macos) | real Metal GPU | run, against real VRAM |
+| `make test-gpu` (the operator's desktop) | a real GPU | run, against real VRAM; not CI |
 
 ### Which suite runs the GPU tests
 The `dev` suite (#2352). The default-feature suite, `make test`'s first pass and CI's
@@ -658,8 +636,7 @@ the skip contract above is unchanged.
 
 **OIDN tests skip the same way** (#1884): the lightmap denoiser's tests
 (`dev::bake::denoise::tests` and `bake_tests`) need Open Image Denoise installed and skip without it.
-CI's `build-test` (the pinned release, where `RUSTY_OIDN` points) and the macOS leg
-(Homebrew's) install it and set `RUSTY_REQUIRE_OIDN=1`, which turns the canary
+CI's `build-test` (the pinned release, where `RUSTY_OIDN` points) installs it and set `RUSTY_REQUIRE_OIDN=1`, which turns the canary
 `oidn_is_present_where_ci_requires_it` into a failure when OIDN does not open. The
 other jobs build `--features dev` without it (rusty opens OIDN at run time, never
 links it) and skip those tests. The bake's own denoiser logic is tested with mocks
@@ -690,20 +667,22 @@ unchanged, lavapipe is Mesa 26.0.8, and a cold-cache build ran every GPU test th
 
 Linux CI's adapter is a software renderer, so a green run there proves the render
 path is correct on a conformant driver, not that it performs or behaves identically on
-real hardware — Metal on macOS is the one real GPU CI has. Pair anything load-bearing
+real hardware: CI has no real GPU. That check is `make test-gpu` on the operator's
+desktop, which the orchestrator runs for a pull request that changes the renderer
+(below). Pair anything load-bearing
 with an adapter-free unit test on the underlying predicate so the rule is pinned
 everywhere.
 
 ### Which adapters a GPU tolerance holds on
 
 A GPU test that holds a number (a step count against a CPU reference, a ratio, a
-mean) holds it on **three adapters**: **lavapipe** (Linux CI, cloud sessions),
-**Metal** (CI's macOS leg) and a **real desktop GPU** (the operator's machine, a
-discrete Vulkan driver). CI runs only the first two, so a number tuned there is first
-seen failing on the third, by whoever runs `make test` there next.
+mean) holds it on **two adapters**: **lavapipe** (Linux CI, cloud sessions) and a **real
+desktop GPU** (the operator's machine, a discrete Vulkan driver). CI runs only the
+first, so a number tuned there is first seen failing on the second, by whoever runs
+`make test` there next, unless `make test-gpu` ran on it before the merge (below).
 
 - **A tolerance says what it was measured against**: a comment beside it with the
-  adapters and the values they gave (`Measured: RTX 2060 1, lavapipe 1, Metal 1`), and
+  adapters and the values they gave (`Measured: RTX 2060 1, lavapipe 1`), and
   what the bar stands for. It moves only with the reason written there; "widened until
   green" is not one. No check holds this: a tolerance is a constant like any other in
   a test's text, so the review does.
@@ -738,8 +717,12 @@ seen failing on the third, by whoever runs `make test` there next.
 - **Before a new or moved GPU tolerance merges**, it is run on a real desktop GPU:
   `make test-gpu ADAPTER=<gpu>` on the branch's head, on the operator's machine (a
   local coder, or the orchestrator for a cloud branch), and the PR's `Gates` line names
-  the adapter and the value. Lavapipe's and Metal's values are read from CI's log of
-  the branch's run (`build-test`, `build-test-cross`).
+  the adapter and the value. Lavapipe's value is read from CI's log of the branch's
+  run (`build-test`).
+- **A pull request that changes the renderer** (`crates/render/`, `engine/shaders/`,
+  what a bake writes) gets the same run before it merges: CI's GPU tests run on
+  lavapipe only, so the orchestrator runs `make test-gpu` on the operator's desktop
+  on its head (`make test-gpu PR=<n>`) and the `Gates` line names the adapter.
 
 **Concurrency is capped.** A `Renderer` is a device, the full pipeline set and shadow
 maps, and a software adapter (lavapipe) allocates all of that in system RAM shared with rustc — so
@@ -880,7 +863,7 @@ also **looked at**: its coder renders a primitive scene before (on `main`)
 and after (on the branch), the feature off and on and at the extremes of the knobs the
 issue is about, opens every image (an agent's `Read` shows a PNG), and fixes what is
 plainly wrong. The PR carries a **`Looked at`** line saying what scene, what was
-rendered and what was seen, and what was not checked (motion, Metal, cost, taste:
+rendered and what was seen, and what was not checked (motion, a real GPU, cost, taste:
 those stay *For a human*). It carries no image: none is committed, attached or hosted.
 The images are scratch files, named with the issue number, kept outside the checkout.
 The Inspector's Preview tab is looked at the same way: `make editor-capture ARGS="--select <entity> --preview Plane"` renders the tab's image through the window's own preview call, and fails rather than writing a frame where the image never rendered.

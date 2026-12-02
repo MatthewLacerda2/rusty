@@ -75,7 +75,7 @@ class RunsInFull(unittest.TestCase):
         self.assert_runs(pr_fake(None))
 
     def test_a_draft_or_no_op_run_is_no_proof(self):
-        skipped = {b: job(b, None, "skipped") for b in ("build-test-cross", "blender", "deny")}
+        skipped = {b: job(b, None, "skipped") for b in ("blender", "deny")}
         skipped["build-test"] = job("build-test", "Test (engine, default)", step_concl="skipped")
         self.assert_runs(pr_fake(jobs=built_jobs(**skipped)))
         self.assert_runs(pr_fake(jobs=[job("changes", None), job("ci-gate", None)]))

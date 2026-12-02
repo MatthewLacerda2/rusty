@@ -41,7 +41,7 @@ class DriftRan(unittest.TestCase):
             with self.subTest(other=other):
                 self.assertFalse(self.ran(shard("build-test (dev, 1/2)", "success"), shard("build-test (dev, 2/2)", other)))
         self.assertFalse(self.ran(shard("build-test (dev, 1/2)", "skipped")))
-        self.assertFalse(self.ran(shard("build-test-cross (macos-26)", "success")))
+        self.assertFalse(self.ran(shard("blender", "success")))
 
 
 if __name__ == "__main__":

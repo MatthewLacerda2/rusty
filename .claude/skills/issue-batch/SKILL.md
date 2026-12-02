@@ -144,7 +144,7 @@ own `target/`, and one cold build fills every core and several GB of memory:
 parallelise the work and stagger the compiles. Everything a container can prove
 (lavapipe runs the GPU tests) goes to the cloud, which lifts the local build limit,
 never the one-at-a-time merge. A branch goes local only when it needs the machine:
-a real GPU (Metal, performance, driver races), the display, the speakers, the
+a real GPU (performance, driver races, `make test-gpu`), the display, the speakers, the
 operator's files or keys, or a measurement (a performance PR's measured row is
 `make bench-ab PR=<n> PROJECT=<dir>`, with `STRESS=1` for a sim PR's stress-yard
 rows, run on the desktop by the local session, never a script outside the repository). With the coding and the

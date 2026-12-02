@@ -86,7 +86,6 @@ from merging.verdict.runlist import base as job_base
 BUILT: dict[str, dict[str, tuple[str, ...]]] = {
     "ci.yml": {
         "build-test": ("Test (engine, default)", "Test (engine, dev features)"),
-        "build-test-cross": ("Test (engine, dev features)",),
         "blender": ("Test (the .blend import, through Blender)",),
         "deny": (),
     },

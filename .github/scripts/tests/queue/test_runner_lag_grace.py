@@ -25,7 +25,7 @@ from tests.verdict.fixtures import CODE, built, job, run
 LAGGING_OUTAGE = [
     job("changes", "cancelled"),
     {"name": "build-test", "status": "in_progress", "conclusion": None, "steps": []},
-    job("build-test-cross (macos-latest)", "skipped"),
+    job("blender", "skipped"),
     job("deny", "skipped"),
     job("ci-gate", "failure"),
 ]

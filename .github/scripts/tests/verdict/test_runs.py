@@ -148,7 +148,7 @@ class Picking(unittest.TestCase):
             self.assertEqual(runlist.runs_for([run(name)], SHA, "ci"), [])
 
     def test_a_matrix_job_counts_under_its_base_name(self):
-        self.assertEqual(runlist.base("build-test-cross (macos-latest)"), "build-test-cross")
+        self.assertEqual(runlist.base("build-test (dev, 1/2)"), "build-test")
 
     def test_a_skipped_run_is_not_a_failed_one(self):
         self.assertEqual(runlist.failed_runs([run(conclusion="skipped")]), [])

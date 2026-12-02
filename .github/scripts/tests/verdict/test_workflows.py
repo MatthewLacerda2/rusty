@@ -46,20 +46,14 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(first, f"name: {workflow}")
 
     def test_no_workflow_runs_on_a_platform_rusty_does_not_ship(self):
-        # rusty ships for macOS and Linux only: no job asks for another runner.
+        # rusty ships for Linux only: no job asks for another runner.
         for file in sorted(WORKFLOW_DIR.glob("*.yml")):
             with self.subTest(file=file.name):
-                self.assertNotRegex(file.read_text(), r"runs-on:.*windows|\bos: \[?[^\n]*windows")
-
-    def test_macos_still_gates(self):
-        # The other shipped platform: in `ci-gate`'s `needs:` and on its runner.
-        self.assertIn("build-test-cross", gate_needs("ci.yml", "ci-gate"))
-        # A list (`os: [macos-26]`) or one-line matrix entries (`- { os: macos-26, shard: 1/2 }`, #2276).
-        self.assertRegex((WORKFLOW_DIR / "ci.yml").read_text(), r"\bos: (?:\[macos-\d+\]|macos-\d+,)")
+                self.assertNotRegex(file.read_text(), r"runs-on:.*(?:windows|macos)|\bos: \[?[^\n]*(?:windows|macos)")
 
     def test_build_test_still_has_the_step_the_drift_check_looks_for(self):
         text = (WORKFLOW_DIR / "ci.yml").read_text()
-        body = text.split(f"\n  {changes.DRIFT_JOB}:\n", 1)[1].split("\n  build-test-cross:\n", 1)[0]
+        body = re.split(r"\n  [\w-]+:\n", text.split(f"\n  {changes.DRIFT_JOB}:\n", 1)[1], maxsplit=1)[0]
         names = [n.lower() for n in re.findall(r"- name: (.+)", body)]
         self.assertTrue(any(all(w in n for w in changes.DRIFT_STEP_WORDS) for n in names), names)
 

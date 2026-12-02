@@ -21,10 +21,15 @@ from merging.watch import ending, lock, loop
 # poll buys only API calls.
 POLL_SECONDS = 30
 
-# The ceiling on one branch, in minutes: well past a cold run (the macOS job
-# is the slow one), because giving up early
-# hands back a branch about to go green. Reaching it is a hand-back, never a merge.
-DEADLINE_MINUTES = 45
+# The ceiling on one branch, in minutes: past the slowest a run can take while
+# every job stays inside its limit, because giving up early hands back a branch
+# about to go green. Reaching it is a hand-back, never a merge. The arithmetic:
+# `changes` (5) then the longest gated job (`build-test`'s shards and `blender`,
+# 30) is 35, and 5 more for a runner to pick each up and `ci-gate` to report;
+# `lint.yml`'s chain (5 + 20) fits inside it. A job past its own limit is
+# cancelled, which the queue re-runs (#869), before this deadline would hand it
+# back as a stall: `tests/queue/test_job_timeouts.py` holds both.
+DEADLINE_MINUTES = 40
 
 
 def since(text: str) -> datetime:

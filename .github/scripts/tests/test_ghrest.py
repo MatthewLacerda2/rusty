@@ -71,13 +71,13 @@ class Read(unittest.TestCase):
             "repos/o/r/pulls/7": REST,
             "repos/o/r/pulls/7/files?per_page=100&page=1": [{"filename": "src/a.rs", "status": "added"}],
             "repos/o/r/commits/abc/check-runs?per_page=100&page=1": {"check_runs": [
-                {"name": "lint-gate"}, {"name": "build-test-cross (macos-latest)"}, {"name": "changes"}]},
+                {"name": "lint-gate"}, {"name": "build-test (dev, 1/2)"}, {"name": "changes"}]},
         }
         pull = github.pull("o/r", 7, fetch=lambda _api, path: answers[path])
         self.assertEqual(github.paths(pull), ["src/a.rs"])
         self.assertEqual(pull["statusCheckRollup"], [
             {"name": "lint-gate", "workflowName": "lint"},
-            {"name": "build-test-cross (macos-latest)", "workflowName": "ci"},
+            {"name": "build-test (dev, 1/2)", "workflowName": "ci"},
         ])
 
 

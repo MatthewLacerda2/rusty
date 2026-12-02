@@ -1,12 +1,12 @@
-"""Every job runs on a pinned image, and every Ubuntu one on the gate's.
+"""Every job runs on the gate's pinned Ubuntu image.
 
 It reaches past the gating workflows (`test_workflow_hygiene.py` keeps their
 other rules) since #2385: a shadowed spot's
 fog shaft went missing twice in mutation Baselines on `ubuntu-latest` (Mesa 26's
 lavapipe) and never in `ci.yml`, on `ubuntu-24.04` (Mesa 25), so a signal that
 audits the tests ran them on a driver the gate never proves. Every workflow's
-jobs run on a pinned image, and every Ubuntu one on the image `ci.yml`'s
-`build-test` names; a `${{ matrix.<key> }}` is checked through the key's values
+jobs run on the image `ci.yml`'s `build-test` names (rusty ships for Linux
+only, so no job needs another); a `${{ matrix.<key> }}` is checked through the key's values
 written in the job (`tests.workflows.runs_on`), and a `runs-on` the reader cannot
 read (a list, a mapping, another expression) fails naming its line, never
 passes. A cache key that names an Ubuntu image names that one too: rust-cache's
@@ -35,8 +35,9 @@ def gate_image(workflows: dict[str, str]) -> str:
 
 
 def image_faults(workflows: dict[str, str]) -> list[str]:
-    """One message per job that runs on a moving image (`-latest`), on an Ubuntu
-    image other than the gate's, or on a `runs-on` the reader cannot read."""
+    """One message per job that runs on an image other than the gate's (a
+    moving `-latest`, another Ubuntu, another system), or on a `runs-on` the
+    reader cannot read."""
     gate, faults = gate_image(workflows), []
     for workflow, text in sorted(workflows.items()):
         for name, job in parse(text).items():
@@ -52,9 +53,9 @@ def image_faults(workflows: dict[str, str]) -> list[str]:
                         faults.append(f"{workflow}:{number}: job `{name}` names `{named}`, not the gate's "
                                       f"`{gate}`: a key naming another image restores what it built; write `{gate}`.")
             for image in images:
-                if image.endswith("-latest") or (image.startswith("ubuntu") and image != gate):
+                if image != gate:
                     faults.append(
-                        f"{workflow}: job `{name}` runs on `{image}`, not the gate's `{gate}`. Every Ubuntu "
+                        f"{workflow}: job `{name}` runs on `{image}`, not the gate's `{gate}`. Every "
                         f"job runs on the one image `{GATE[0]}`'s `{GATE[1]}` names, so the tests run on the "
                         f"lavapipe the gate proves, and none on a `-latest` that moves under an unchanged "
                         f"diff; write `runs-on: {gate}`, or move the image there, for every job at once.")
@@ -76,7 +77,7 @@ class OnePinnedImage(unittest.TestCase):
         self.assertRegex(gate_image(repo_workflows()), r"^ubuntu-\d+\.\d+$")
 
     def test_a_moving_or_other_ubuntu_image_is_flagged_by_job_and_image(self):
-        for image in ("ubuntu-latest", "'ubuntu-22.04'", '"ubuntu-latest" # newest', "macos-latest"):
+        for image in ("ubuntu-latest", "'ubuntu-22.04'", '"ubuntu-latest" # newest', "windows-2025"):
             with self.subTest(image=image):
                 [fault] = image_faults(flows(("plan", "ubuntu-24.04"), ("m", image)))
                 self.assertIn(f"other.yml: job `m` runs on `{image.split()[0].strip(chr(39) + chr(34))}`", fault)
@@ -101,12 +102,15 @@ class OnePinnedImage(unittest.TestCase):
         [fault] = image_faults({"ci.yml": workflow(("build-test", "ubuntu-24.04 # the gate")), "w.yml": text})
         self.assertIn("job `b` runs on `ubuntu-latest`", fault)
 
-    def test_a_matrix_of_pinned_images_and_the_gate_pass(self):
-        matrix = "    strategy:\n      matrix:\n        include:\n          - { os: macos-26, shard: 1/2 }\n" \
+    def test_a_matrix_of_the_gates_image_passes_and_another_in_it_is_flagged(self):
+        matrix = "    strategy:\n      matrix:\n        include:\n          - { os: ubuntu-24.04, shard: 1/2 }\n" \
                  "          - os: ubuntu-24.04\n"
-        cross = workflow(("cross", "${{ matrix.os }}")).replace("    steps: []\n", matrix)
-        self.assertEqual(image_faults({**flows(("job", "ubuntu-24.04"), ("mac", "macos-26")), "x.yaml": cross}), [])
-        self.assertEqual(runs_on(parse(cross)["cross"]), ["macos-26", "ubuntu-24.04"])
+        split = workflow(("split", "${{ matrix.os }}")).replace("    steps: []\n", matrix)
+        self.assertEqual(image_faults({**flows(("job", "ubuntu-24.04")), "x.yaml": split}), [])
+        self.assertEqual(runs_on(parse(split)["split"]), ["ubuntu-24.04", "ubuntu-24.04"])
+        other = split.replace("- os: ubuntu-24.04", "- os: windows-2025")
+        [fault] = image_faults({**flows(), "x.yaml": other})
+        self.assertIn("job `split` runs on `windows-2025`", fault)
 
 
 

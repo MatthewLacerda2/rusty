@@ -2,7 +2,7 @@
 
 On 2026-11-08 the queue lost two rounds this way within an hour, neither
 PR's code involved: train `b9cdaba` (#1920 + #1916) was split because
-`build-test-cross (macos-26)` failed in `Install cargo-nextest` (a 504 from the
+a matrix job failed in `Install cargo-nextest` (a 504 from the
 release host, run 42466064410), and #1920 alone was handed back because `deny`
 failed building the cargo-deny action's image (`tar: Error is not recoverable`,
 run 42468896745 attempt 1). Such a job concludes `failure`, not `cancelled`, so
