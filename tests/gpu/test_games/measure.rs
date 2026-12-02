@@ -67,18 +67,14 @@ fn reap(child: &mut Child, start: Instant, ceiling: Duration) -> (ExitStatus, Du
     }
 }
 
-/// `wait4(2)`, declared here: libc links into every Rust program on Unix, and
-/// `struct rusage` has the same 144-byte layout on 64-bit Linux and macOS but
-/// for `tv_usec`'s width.
+/// `wait4(2)`, declared here: libc links into every Rust program on Linux, and
+/// `struct rusage` is 144 bytes on 64-bit Linux.
 mod rusage {
     use std::time::Duration;
 
     #[repr(C)]
     struct Timeval {
         sec: i64,
-        #[cfg(target_os = "macos")]
-        usec: i32,
-        #[cfg(not(target_os = "macos"))]
         usec: i64,
     }
 

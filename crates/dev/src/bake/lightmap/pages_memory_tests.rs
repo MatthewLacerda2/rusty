@@ -51,7 +51,7 @@ fn baked(n: usize) -> (u64, u64, usize) {
     let pages = encode_pages(maps, s.page(), &progress, &path)
         .expect("encoded")
         .expect("never cancelled");
-    let peak = rss_peak_bytes().expect("read on Linux and macOS");
+    let peak = rss_peak_bytes().expect("read on Linux");
     println!(
         "{n} slivers: peak {} MB, maps keep {} MB of {} MB squares, {} pages, {:?}",
         peak >> 20,

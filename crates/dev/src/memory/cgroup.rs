@@ -7,7 +7,10 @@ use super::Machine;
 
 #[cfg_attr(
     all(test, not(target_os = "linux")),
-    expect(dead_code, reason = "macOS tests read a fake tree")
+    expect(
+        dead_code,
+        reason = "off Linux, only the tests read it, from a fake tree"
+    )
 )]
 pub const ROOT: &str = "/sys/fs/cgroup";
 

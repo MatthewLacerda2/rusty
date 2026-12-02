@@ -4,6 +4,11 @@ use crate::code::{code_of, is_ident, Open};
 
 pub const RULE: &str = "platform-cfg";
 
+const MESSAGE: &str = "rusty ships for Linux only, the one platform a `cfg` may name: delete an arm \
+                       written for another platform (`macos`, `windows`, `unix`, `target_vendor`, \
+                       `target_family`), make a `not(<that platform>)` arm unconditional, and keep \
+                       Linux-only code marked `target_os = \"linux\"` (CLAUDE.md, *Ships for Linux*)";
+
 pub fn check(path: &str, source: &str) -> Vec<Finding> {
     let mut open = Open::None;
     let mut found = Vec::new();
@@ -13,20 +18,34 @@ pub fn check(path: &str, source: &str) -> Vec<Finding> {
         code_of(line, &mut open, |at, _| code[at] = true);
         let rest = &source[start..];
         if cfg_starts(line, &code).any(|(at, attr)| names_unshipped(&rest[at..], attr)) {
-            found.push(Finding {
-                path: path.to_string(),
-                line: i + 1,
-                rule: RULE,
-                message: "rusty ships for macOS and Linux only: drop the `windows` / `unix` \
-                          `cfg` and write the code unconditionally, or split a real difference \
-                          with `target_os = \"macos\"` / `\"linux\"` (CLAUDE.md, *Ships for \
-                          macOS and Linux*)"
-                    .to_string(),
-            });
+            found.push(finding(path, i + 1));
         }
         start += line.len() + rest[line.len()..].find('\n').map_or(0, |n| n + 1);
     }
     found
+}
+
+/// A manifest's `[target.'cfg(…)'.…]` table, by the same predicate, or a bare
+/// triple's table whose triple is not a Linux one.
+pub fn check_manifest(path: &str, text: &str) -> Vec<Finding> {
+    let tables = text.lines().enumerate().filter_map(|(i, line)| {
+        let table = line.trim_start().strip_prefix("[target.")?;
+        let unshipped = match table.find("cfg(") {
+            Some(at) => names_unshipped(&table[at + 4..], false),
+            None => !table.split('.').next()?.contains("-linux"),
+        };
+        unshipped.then(|| finding(path, i + 1))
+    });
+    tables.collect()
+}
+
+fn finding(path: &str, line: usize) -> Finding {
+    Finding {
+        path: path.to_string(),
+        line,
+        rule: RULE,
+        message: MESSAGE.to_string(),
+    }
 }
 
 fn cfg_starts<'a>(line: &'a str, code: &'a [bool]) -> impl Iterator<Item = (usize, bool)> + 'a {
@@ -58,14 +77,13 @@ fn names_unshipped(text: &str, attr: bool) -> bool {
             return false;
         };
         match (tokens.get(i + 1), tokens.get(i + 2)) {
-            (Some(Token::Punct('=')), Some(Token::Str(value))) => {
-                matches!(
-                    (key.as_str(), value.as_str()),
-                    ("target_os", "windows") | ("target_family", "windows" | "unix")
-                )
-            }
+            (Some(Token::Punct('=')), Some(Token::Str(value))) => match key.as_str() {
+                "target_os" => value != "linux",
+                "target_family" | "target_vendor" => true,
+                _ => false,
+            },
             (Some(Token::Punct('=')), _) => false,
-            _ => key == "windows" || key == "unix",
+            _ => matches!(key.as_str(), "windows" | "unix" | "macos"),
         }
     })
 }
@@ -123,7 +141,17 @@ fn predicate(text: &str, attr: bool) -> Vec<Token> {
 }
 
 pub fn run(scan: &Scan) -> Vec<Finding> {
-    scan.each_file(check)
+    let mut found = scan.each_file(check);
+    let members = crate::modules::member_manifests(&scan.base);
+    let manifests = members
+        .iter()
+        .map(|m| m.strip_prefix(&scan.base).unwrap_or(m))
+        .map(|m| m.to_string_lossy().replace('\\', "/"));
+    for manifest in std::iter::once(String::from("Cargo.toml")).chain(manifests) {
+        let text = std::fs::read_to_string(scan.base.join(&manifest)).unwrap_or_default();
+        found.extend(check_manifest(&manifest, &text));
+    }
+    found
 }
 
 #[cfg(test)]

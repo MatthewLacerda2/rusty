@@ -128,19 +128,3 @@ fn the_delete_key_removes_the_selection_unless_a_text_field_has_it() {
     rig.frame(key(Key::Delete, Modifiers::NONE), false);
     rig.assert_deleted_then_undone();
 }
-
-#[test]
-fn cmd_backspace_deletes_on_macos_and_ctrl_backspace_does_not() {
-    let mut rig = Rig::new();
-    let ctrl = Modifiers::CTRL.plus(Modifiers::COMMAND);
-    rig.frame(key(Key::Backspace, ctrl), false);
-    assert!(
-        rig.scene.world.contains(rig.ids[0]),
-        "Ctrl+Backspace off a Mac"
-    );
-    rig.frame(
-        key(Key::Backspace, Modifiers::MAC_CMD.plus(Modifiers::COMMAND)),
-        false,
-    );
-    rig.assert_deleted_then_undone();
-}

@@ -5,15 +5,10 @@ use winit::window::{Icon, Window};
 
 /// The window icon: winit hands it to X11's `_NET_WM_ICON`.
 const WINDOW_ICON_PNG: &[u8] = include_bytes!("../../../../engine/icon/rusty-256.png");
-/// The Dock icon: 512 px fills a 256 pt Retina Dock tile.
-#[cfg(any(target_os = "macos", test))]
-const DOCK_ICON_PNG: &[u8] = include_bytes!("../../../../engine/icon/rusty-512.png");
 
-/// Give `window` (and, on macOS, the app's Dock tile) the rusty logo.
+/// Give `window` the rusty logo.
 pub fn apply(window: &Window) {
     window.set_window_icon(window_icon());
-    #[cfg(target_os = "macos")]
-    macos::set_dock_icon(DOCK_ICON_PNG);
 }
 
 fn window_icon() -> Option<Icon> {
@@ -29,38 +24,14 @@ fn decode(png: &[u8]) -> Option<image::RgbaImage> {
         .map(|img| img.into_rgba8())
 }
 
-#[cfg(target_os = "macos")]
-mod macos {
-    use objc2::{AnyThread, MainThreadMarker};
-    use objc2_app_kit::{NSApplication, NSImage};
-    use objc2_foundation::NSData;
-
-    /// Set the Dock icon from PNG bytes. Off the main thread (never, in the editor) or on
-    /// bytes AppKit can't read, the Dock keeps its default.
-    pub(super) fn set_dock_icon(png: &[u8]) {
-        let Some(mtm) = MainThreadMarker::new() else {
-            return;
-        };
-        let data = NSData::with_bytes(png);
-        let Some(image) = NSImage::initWithData(NSImage::alloc(), &data) else {
-            return;
-        };
-        let app = NSApplication::sharedApplication(mtm);
-        // SAFETY: on the main thread (`mtm`), with a live `NSImage`; AppKit retains it.
-        unsafe { app.setApplicationIconImage(Some(&image)) };
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn embedded_icons_decode_to_their_sizes() {
-        for (png, side) in [(WINDOW_ICON_PNG, 256), (DOCK_ICON_PNG, 512)] {
-            let rgba = decode(png).expect("an embedded icon is a valid PNG");
-            assert_eq!(rgba.dimensions(), (side, side));
-        }
+    fn the_embedded_icon_decodes_to_its_size() {
+        let rgba = decode(WINDOW_ICON_PNG).expect("the embedded icon is a valid PNG");
+        assert_eq!(rgba.dimensions(), (256, 256));
     }
 
     #[test]

@@ -673,8 +673,7 @@ lighting settings (above), whose defaults are the ones listed here.
     to a converged bake as the Gaussian alone did at `128` (within a point of mean
     relative error, measured on a primitive interior, #1884), in about 60% of the
     time, so it is the default and `64` the default `samples`. OIDN is a native library the machine must have, the way
-    Blender is for a `.blend`: **macOS** `brew install open-image-denoise`, **Arch**
-    `pacman -S openimagedenoise`, elsewhere the release from
+    Blender is for a `.blend`: **Arch** `pacman -S openimagedenoise`, elsewhere the release from
     `github.com/RenderKit/oidn/releases`, unpacked anywhere with the `RUSTY_OIDN`
     environment variable naming its folder (or the library file). rusty opens it when
     a bake asks, never at build time, so a machine without it still builds, runs and

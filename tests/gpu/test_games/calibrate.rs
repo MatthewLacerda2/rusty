@@ -84,15 +84,12 @@ fn thread_cpu() -> Duration {
         sec: i64,
         nsec: i64,
     }
-    #[cfg(target_os = "macos")]
-    const CLOCK_THREAD_CPUTIME_ID: i32 = 16;
-    #[cfg(not(target_os = "macos"))]
     const CLOCK_THREAD_CPUTIME_ID: i32 = 3;
     unsafe extern "C" {
         fn clock_gettime(clock: i32, time: *mut Timespec) -> i32;
     }
     let mut time = Timespec { sec: 0, nsec: 0 };
-    // SAFETY: `time` is a live `struct timespec` (64-bit Linux and macOS).
+    // SAFETY: `time` is a live `struct timespec` (64-bit Linux).
     let read = unsafe { clock_gettime(CLOCK_THREAD_CPUTIME_ID, &raw mut time) };
     assert_eq!(
         read,

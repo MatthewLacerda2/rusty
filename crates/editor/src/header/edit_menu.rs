@@ -10,8 +10,6 @@ const REDO: KeyboardShortcut =
 /// Ctrl+Y, Unity's Redo on Windows and Linux.
 const REDO_Y: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Y);
 const DELETE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Delete);
-/// Unity's Delete on macOS. `MAC_CMD`, not `COMMAND`: Ctrl+Backspace elsewhere is no delete.
-const DELETE_MAC: KeyboardShortcut = KeyboardShortcut::new(Modifiers::MAC_CMD, Key::Backspace);
 
 /// The REPL line's widget id: its lines are Undo steps of their own.
 pub(crate) fn repl_input_id() -> egui::Id {
@@ -37,7 +35,7 @@ pub(super) fn shortcuts(editor: &mut EditorUi, ctx: &egui::Context, scene: &mut 
     let Some(selected) = editor.selected_entity_id else {
         return;
     };
-    if ctx.input_mut(|i| i.consume_shortcut(&DELETE) || i.consume_shortcut(&DELETE_MAC)) {
+    if ctx.input_mut(|i| i.consume_shortcut(&DELETE)) {
         hierarchy::delete(editor, scene, selected);
     }
 }

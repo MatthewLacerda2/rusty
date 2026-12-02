@@ -17,12 +17,8 @@ pub(crate) const SIDE: f32 = 20.0;
 /// Per worker, as in-flight work is; at most `PAIR.0`, so each worker has a mesh.
 pub(crate) const WORKERS: usize = 2;
 
-/// Smaller first: macOS keeps a reserve of freed blocks 2 planes do not fill, so it starts
-/// at 8.
-pub(crate) const PAIR: (usize, usize) = match cfg!(target_os = "macos") {
-    true => (8, 32),
-    false => (2, 8),
-};
+/// Smaller first.
+pub(crate) const PAIR: (usize, usize) = (2, 8);
 
 /// Slack bytes (allocator, pool); `denoise::memory_tests` uses it too.
 pub(crate) const MARGIN: u64 = 48 << 20;

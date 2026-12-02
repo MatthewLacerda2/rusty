@@ -1,6 +1,5 @@
 pub mod folded;
 pub mod perf;
-pub mod sample;
 pub mod trust;
 pub mod window;
 
@@ -17,24 +16,16 @@ use folded::Folded;
 use trust::Tally;
 use window::Window;
 
+/// `perf`, found on `PATH`.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Profiler {
-    Perf(PathBuf),
-    Sample(PathBuf),
-}
+pub struct Profiler(PathBuf);
 
 pub fn find(path: Option<&OsStr>) -> Result<Profiler, String> {
     let on_path = |name: &str| {
         let dirs = path.map(std::env::split_paths).into_iter().flatten();
         dirs.map(|d| d.join(name)).find(|p| p.is_file())
     };
-    if cfg!(target_os = "macos") {
-        return on_path("sample").map(Profiler::Sample).ok_or_else(|| {
-            "PROFILE=1 needs `sample`, part of macOS (/usr/bin/sample): it is not on PATH"
-                .to_string()
-        });
-    }
-    on_path("perf").map(Profiler::Perf).ok_or_else(|| {
+    on_path("perf").map(Profiler).ok_or_else(|| {
         "PROFILE=1 needs `perf`, which is not on PATH: install it (Debian: linux-perf; \
          Ubuntu: linux-tools-generic and linux-tools-$(uname -r); Fedora and Arch: perf)"
             .to_string()
@@ -48,47 +39,9 @@ pub fn probe(profiler: &Profiler, scratch: &Path) -> Result<(), String> {
     stopped
 }
 
-enum Recording {
-    Perf(perf::Recording),
-    Sample(sample::Recording),
-}
-
 impl Profiler {
-    fn start(&self, scratch: &Path) -> Result<Recording, String> {
-        match self {
-            Self::Perf(bin) => perf::start(bin, &scratch.join("perf.data")).map(Recording::Perf),
-            Self::Sample(bin) => {
-                let report = scratch.join("sample.txt");
-                sample::start(bin, &report).map(Recording::Sample)
-            }
-        }
-    }
-
-    fn name(&self) -> &'static str {
-        match self {
-            Self::Perf(_) => "perf",
-            Self::Sample(_) => "sample",
-        }
-    }
-
-    fn cuts_by_time(&self) -> bool {
-        matches!(self, Self::Perf(_))
-    }
-
-    fn hz(&self) -> u32 {
-        match self {
-            Self::Perf(_) => perf::HZ,
-            Self::Sample(_) => sample::HZ,
-        }
-    }
-}
-
-impl Recording {
-    fn stop(self, windows: &[Window], own: &str) -> Result<(Folded, Tally), String> {
-        match self {
-            Self::Perf(r) => r.stop(windows, own),
-            Self::Sample(r) => r.stop(own),
-        }
+    fn start(&self, scratch: &Path) -> Result<perf::Recording, String> {
+        perf::start(&self.0, &scratch.join("perf.data"))
     }
 }
 
@@ -123,9 +76,9 @@ pub fn run(
         tally.samples,
         picked.views.len(),
         opts.frames,
-        profiler.name(),
+        "perf",
     );
-    let expected = measured * f64::from(profiler.hz());
+    let expected = measured * f64::from(perf::HZ);
     let refused = trust::refusal(&tally, expected);
     let tables = tables_path(out_dir, scene);
     let folded = out_dir.join(format!("{scene}.folded"));
@@ -178,10 +131,8 @@ struct Recorded {
 }
 
 impl Recorded {
-    fn keep(&mut self, r: Recording, windows: &[Window], own: &str) -> Result<(), String> {
-        if let Recording::Perf(p) = &r {
-            self.event = format!(", {}", p.event);
-        }
+    fn keep(&mut self, r: perf::Recording, windows: &[Window], own: &str) -> Result<(), String> {
+        self.event = format!(", {}", r.event);
         let (folded, tally) = r.stop(windows, own)?;
         self.stacks.merge(folded);
         self.tally.merge(tally);
@@ -203,33 +154,19 @@ fn record(
         windows: Vec::new(),
         event: String::new(),
     };
-    let whole = match profiler.cuts_by_time() {
-        true => Some(profiler.start(scratch)?),
-        false => None,
-    };
+    // One recording over every viewpoint, each cut out of it by time.
+    let recording = profiler.start(scratch)?;
     for viewpoint in views {
-        let (mut recording, mut start) = (None, 0);
-        let mut started = || {
-            if whole.is_none() {
-                recording = Some(profiler.start(scratch));
-            }
-            start = window::now();
-        };
+        let mut start = 0;
+        let mut started = || start = window::now();
         measure::one_with(harness, None, viewpoint, opts, &mut started);
-        let measured = Window {
+        out.windows.push(Window {
             start,
             end: window::now(),
-        };
-        out.windows.push(measured);
-        if whole.is_none() {
-            let r = recording.ok_or("the profiler never started")??;
-            out.keep(r, &[measured], &own)?;
-        }
+        });
     }
-    if let Some(r) = whole {
-        let windows = out.windows.clone();
-        out.keep(r, &windows, &own)?;
-    }
+    let windows = out.windows.clone();
+    out.keep(recording, &windows, &own)?;
     Ok(out)
 }
 
@@ -242,12 +179,7 @@ mod tests {
         let empty = rusty_test_support::temp::dir().join(format!("nopath_{}", std::process::id()));
         std::fs::create_dir_all(&empty).unwrap();
         let err = find(Some(empty.as_os_str())).unwrap_err();
-        let package = if cfg!(target_os = "macos") {
-            "sample"
-        } else {
-            "linux-perf"
-        };
-        assert!(err.contains(package), "{err}");
+        assert!(err.contains("linux-perf"), "{err}");
         assert!(find(None).is_err(), "no PATH at all");
     }
 }

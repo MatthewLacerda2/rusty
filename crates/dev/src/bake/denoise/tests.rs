@@ -17,7 +17,7 @@ fn oidn_is_present_where_ci_requires_it() {
 }
 
 #[test]
-fn a_named_folder_is_searched_before_the_loader_and_homebrew() {
+fn a_named_folder_is_searched_before_the_loader_and_usr_local() {
     let dir = rusty_test_support::temp::dir();
     let found = ffi::candidates(Some(&dir));
     assert!(found[0].starts_with(&dir), "{found:?}");
@@ -30,7 +30,7 @@ fn a_named_folder_is_searched_before_the_loader_and_homebrew() {
         Some(Path::new("")),
         "the loader's search first"
     );
-    assert!(bare.iter().any(|p| p.starts_with("/opt/homebrew/lib")));
+    assert!(bare.iter().any(|p| p.starts_with("/usr/local/lib")));
 }
 
 #[test]
@@ -42,12 +42,8 @@ fn a_missing_library_is_an_error_not_a_crash() {
 
 #[test]
 fn a_library_that_loads_without_oidns_calls_is_passed_over() {
-    // A library every machine of the OS opens (glibc's libm on Linux) with no OIDN call in it.
-    let decoy = PathBuf::from(if cfg!(target_os = "macos") {
-        "/usr/lib/libSystem.B.dylib"
-    } else {
-        "libm.so.6"
-    });
+    // A library every Linux machine opens (glibc's libm) with no OIDN call in it.
+    let decoy = PathBuf::from("libm.so.6");
     let err = ffi::Api::open(std::slice::from_ref(&decoy))
         .err()
         .expect("no OIDN in it");
@@ -65,12 +61,7 @@ fn a_library_that_loads_without_oidns_calls_is_passed_over() {
 #[test]
 fn the_missing_warning_says_what_to_install() {
     let text = missing("Open Image Denoise not found", 32);
-    let needles = [
-        "brew install open-image-denoise",
-        "openimagedenoise",
-        "RUSTY_OIDN",
-        "32",
-    ];
+    let needles = ["openimagedenoise", "RUSTY_OIDN", "32"];
     for needle in needles {
         assert!(text.contains(needle), "{needle} in {text}");
     }

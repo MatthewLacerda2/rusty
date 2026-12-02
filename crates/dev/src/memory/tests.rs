@@ -19,9 +19,9 @@ fn the_heap_in_use_is_within_what_it_holds() {
 }
 
 #[test]
-fn the_machine_is_read_on_linux_and_macos_and_has_some_free() {
+fn the_machine_is_read_on_linux_and_has_some_free() {
     let machine = machine();
-    if cfg!(any(target_os = "linux", target_os = "macos")) {
+    if cfg!(target_os = "linux") {
         let m = machine.expect("read");
         assert!(
             m.total > 0 && m.available > 0 && m.available <= m.total,
@@ -31,9 +31,9 @@ fn the_machine_is_read_on_linux_and_macos_and_has_some_free() {
 }
 
 #[test]
-fn the_peak_is_read_and_positive_on_linux_and_macos() {
+fn the_peak_is_read_and_positive_on_linux() {
     let peak = rss_peak_bytes();
-    if cfg!(any(target_os = "linux", target_os = "macos")) {
+    if cfg!(target_os = "linux") {
         assert!(peak.is_some_and(|b| b > 0), "{peak:?}");
     }
 }
@@ -41,7 +41,7 @@ fn the_peak_is_read_and_positive_on_linux_and_macos() {
 #[test]
 fn the_resident_memory_now_is_read_and_within_the_peak() {
     let now = rss_now_bytes();
-    if cfg!(any(target_os = "linux", target_os = "macos")) {
+    if cfg!(target_os = "linux") {
         let now = now.expect("read");
         assert!(
             now > 0 && rss_peak_bytes().is_some_and(|p| now <= p),

@@ -1,7 +1,7 @@
 //! The Scene Hierarchy: a collapsible tree flattened into rows (`flat`) and drawn
 //! only where it is in view (`tree`). Object creation lives in the menu bar's
-//! GameObject menu; deleting is Unity's: Edit ▸ Delete, the Delete key
-//! (Cmd+Backspace on macOS) and a row's right-click *Delete*, all through `delete`.
+//! GameObject menu; deleting is Unity's: Edit ▸ Delete, the Delete key and a row's
+//! right-click *Delete*, all through `delete`.
 
 use egui_phosphor::regular as icon;
 

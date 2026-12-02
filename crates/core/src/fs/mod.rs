@@ -37,7 +37,7 @@ fn replace(
     result
 }
 
-/// `sync_all` is `F_FULLFSYNC` on macOS, flushing the drive's cache too.
+/// Synced before the rename publishes it.
 fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
     use std::io::Write;
     let mut file = std::fs::File::create(path)?;

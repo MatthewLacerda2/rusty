@@ -166,7 +166,7 @@ fn wrap_file_reader(lua: &Lua, access: &Rc<Access>, name: &str) -> mlua::Result<
     lua.globals().set(name, wrapper)
 }
 
-/// Untouched: `\` is a filename character on macOS and Linux, so respelling it opens
+/// Untouched: `\` is a filename character on Linux, so respelling it opens
 /// another file.
 fn opened_path(path: &Path) -> String {
     path.to_string_lossy().into_owned()

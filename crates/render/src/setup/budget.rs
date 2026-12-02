@@ -5,9 +5,6 @@ use std::sync::{Condvar, Mutex};
 use std::thread::ThreadId;
 use std::time::Duration;
 
-#[cfg(target_os = "macos")]
-pub(crate) const MAX_CONCURRENT_HEADLESS: usize = 3;
-#[cfg(not(target_os = "macos"))]
 pub(crate) const MAX_CONCURRENT_HEADLESS: usize = 2;
 
 /// Generous: a cold lavapipe renderer plus a bake is slow. It only turns a deadlock the holder

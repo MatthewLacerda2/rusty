@@ -92,11 +92,10 @@ runs:
       run: |
         set -euo pipefail
         mkdir -p ~/.rusty-tools/bin
-        # install-action puts a tool in ~/.cargo/bin on Linux and in
-        # ~/.install-action/bin on macOS; look in both, then on PATH.
+        # install-action puts a tool in ~/.cargo/bin; look there, then on PATH.
         for name in $NAMES; do
           found=""
-          for path in ~/.install-action/bin/"$name" ~/.cargo/bin/"$name" "$(command -v "$name" || true)"; do
+          for path in ~/.cargo/bin/"$name" "$(command -v "$name" || true)"; do
             if [ -z "$found" ] && [ -f "$path" ]; then found="$path"; fi
           done
           [ -n "$found" ] || { echo "::error::install-tool: $name was installed but not found"; exit 1; }

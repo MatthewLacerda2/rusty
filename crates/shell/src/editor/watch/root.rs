@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 /// A watched folder as it was given, and as `notify` reports paths under it: the
-/// native backends report absolute paths (canonical on macOS), `PollWatcher` keeps
+/// native backends report absolute paths (canonical), `PollWatcher` keeps
 /// the root as given.
 pub(super) struct Root {
     pub(super) given: PathBuf,

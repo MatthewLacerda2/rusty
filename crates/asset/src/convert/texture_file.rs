@@ -80,7 +80,7 @@ pub(super) fn write(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), ImportEr
         .map_err(|e| ImportError::Parse(format!("writing {}: {e}", path.display())))
 }
 
-/// Case-insensitive: a macOS disk would make the two one file.
+/// Case-insensitive: a case-insensitive disk would make the two one file.
 pub(super) fn unique(stem: &str, ext: &str, taken: &[String]) -> String {
     let free = |name: &str| !taken.iter().any(|t| t.eq_ignore_ascii_case(name));
     let base = format!("{stem}.{ext}");

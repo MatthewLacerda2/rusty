@@ -211,7 +211,7 @@ impl Run<'_> {
             }
             *slot = None;
             self.orphans.fetch_add(lost, Ordering::Relaxed);
-            progress.mesh_done(c);
+            progress.mesh_done();
             (Vec::new(), Some(map))
         };
         let out = pool::run_batched(items, self.threads, progress, &first, trace, finish)?;

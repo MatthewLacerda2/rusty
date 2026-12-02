@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 /// Lexical: a symlinked spelling only matches itself ([`relativize`] resolves those).
-/// Only `/` separates: a `\` is a filename character on macOS and Linux.
+/// Only `/` separates: a `\` is a filename character on Linux.
 pub fn relative_to(path: &str, root: &str) -> Option<String> {
     let (path, root) = (components(path), components(root));
     if path.len() <= root.len() || root.is_empty() || path[..root.len()] != root[..] {
@@ -14,7 +14,7 @@ pub fn relative_to(path: &str, root: &str) -> Option<String> {
     (!rest.contains(&"..")).then(|| rest.join("/"))
 }
 
-/// Falls back to canonical forms (macOS's `/var` is `/private/var`).
+/// Falls back to canonical forms (a symlinked path).
 pub fn relativize(path: &str, root: &Path) -> String {
     if Path::new(path).is_relative() {
         return path.to_string();
