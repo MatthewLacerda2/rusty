@@ -1,20 +1,5 @@
 {
- "running": [
-  {
-   "commit": "50eb009d215c60cf94bd151b33ceedac1e5c0280",
-   "pr": 2681,
-   "request": "pr2681-7638fd",
-   "scope": "diff",
-   "since": 1795912251.0745559
-  },
-  {
-   "commit": "e7b75eede0daf483f534d5a3ff3f9db16d709d43",
-   "pr": 2683,
-   "request": "pr2683-6337b8",
-   "scope": "diff",
-   "since": 1795919971.1909125
-  }
- ],
+ "running": [],
  "unread": [],
  "waiting": []
 }

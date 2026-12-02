@@ -1,13 +1,15 @@
 {
- "bug": 2659,
+ "bug": 2695,
  "comments": {
-  "polled": "2026-11-29T03:07:10Z",
+  "polled": "2026-12-02T13:43:42Z",
   "seen": [
    7243735455,
    7243742203
   ]
  },
- "red": [],
+ "red": [
+  "ci@5443790fc5a8bbdfc891980db9d9f8d8bb874f03"
+ ],
  "shepherd": {
   "heads": {},
   "lined": {},
