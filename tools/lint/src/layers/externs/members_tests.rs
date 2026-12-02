@@ -63,8 +63,8 @@ fn a_dev_dependency_in_a_one_crate_header_is_flagged() {
 
 #[test]
 fn a_stray_crate_under_a_bare_target_triple_is_flagged() {
-    let text = "[target.aarch64-apple-darwin.dependencies]\nwgpu = { workspace = true }\n\
-        [target.aarch64-apple-darwin.dev-dependencies]\nrusty-render = { workspace = true }\n";
+    let text = "[target.aarch64-unknown-linux-gnu.dependencies]\nwgpu = { workspace = true }\n\
+        [target.aarch64-unknown-linux-gnu.dev-dependencies]\nrusty-render = { workspace = true }\n";
     let stray_found = stray("components", text, LAYERS, &POLICY);
     let strays = stray_found.iter().filter(|m| m.starts_with("STRAY_CRATE"));
     assert_eq!(strays.count(), 1, "{stray_found:?}");

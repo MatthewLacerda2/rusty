@@ -73,7 +73,7 @@ fn flags_a_pub_fn_nothing_calls_and_passes_one_only_a_bin_calls() {
 fn platform_cfg_is_found_in_a_file_and_in_its_declaring_mod() {
     use super::platform::{is_gated, mentions_platform};
     assert!(mentions_platform(
-        "#[cfg(target_os = \"macos\")]\nfn f() {}"
+        "#[cfg(target_os = \"linux\")]\nfn f() {}"
     ));
     assert!(mentions_platform(
         "#[cfg(not(target_os = \"linux\"))]\nfn f() {}"
@@ -87,15 +87,15 @@ fn platform_cfg_is_found_in_a_file_and_in_its_declaring_mod() {
     let put = |p: &str, b: &str| fs::write(dir.join(p), b).unwrap();
     put(
         "src/s/mod.rs",
-        "#[cfg(target_os = \"macos\")]\nmod mac;\nmod plain;\n",
+        "#[cfg(target_os = \"linux\")]\nmod gated;\nmod plain;\n",
     );
-    put("src/s/mac.rs", "pub fn dock() {}\n");
+    put("src/s/gated.rs", "pub fn watch() {}\n");
     put("src/s/plain.rs", "pub fn nothing() {}\n");
     put(
         "src/s/own.rs",
         "#[cfg(target_os = \"linux\")]\npub fn u() {}\n",
     );
-    let flagged = is_gated(&dir, "src/s/mac.rs") && is_gated(&dir, "src/s/own.rs");
+    let flagged = is_gated(&dir, "src/s/gated.rs") && is_gated(&dir, "src/s/own.rs");
     let passed = !is_gated(&dir, "src/s/plain.rs");
     let _ = fs::remove_dir_all(&dir);
     assert!(flagged, "a platform-gated file must be flagged");
@@ -109,15 +109,15 @@ fn a_gated_finding_gets_its_own_heading() {
         line: 1,
         message: "function `f` is never used".into(),
     };
-    let set: std::collections::BTreeSet<_> = [w("src/mac.rs"), w("src/plain.rs")].into();
-    let body = report::render(&set, &set, &|p| p == "src/mac.rs");
+    let set: std::collections::BTreeSet<_> = [w("src/gated.rs"), w("src/plain.rs")].into();
+    let body = report::render(&set, &set, &|p| p == "src/gated.rs");
     let (before, gated) = body.split_once("Platform-gated").unwrap();
     assert!(
-        before.contains("src/plain.rs") && !before.contains("src/mac.rs"),
+        before.contains("src/plain.rs") && !before.contains("src/gated.rs"),
         "{body}"
     );
     assert!(
-        gated.contains("src/mac.rs") && !gated.contains("src/plain.rs"),
+        gated.contains("src/gated.rs") && !gated.contains("src/plain.rs"),
         "{body}"
     );
 }

@@ -130,7 +130,7 @@ def room(target: str) -> str:
 
 def mount_type(path: str, mountinfo: str = "/proc/self/mountinfo") -> str | None:
     """The filesystem type `path` lives on, or `None` where the kernel does not
-    say (macOS has no `/proc`). The longest mount point containing it wins."""
+    say (no `/proc`). The longest mount point containing it wins."""
     try:
         lines = Path(mountinfo).read_text().splitlines()
     except OSError:

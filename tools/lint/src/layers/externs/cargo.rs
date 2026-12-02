@@ -43,7 +43,7 @@ fn table_keys(manifest: &str, table: &str) -> Vec<String> {
 
 fn header_crate<'a>(header: &'a str, table: &str) -> Option<Option<&'a str>> {
     // A target's quoted cfg may hold dots, so its table follows the closing quote; a
-    // bare triple (`aarch64-apple-darwin`) holds none.
+    // bare triple (`x86_64-unknown-linux-gnu`) holds none.
     let rest = match header.strip_prefix("target.") {
         Some(t) if t.starts_with(['\'', '"']) => t
             .split_once("'.")

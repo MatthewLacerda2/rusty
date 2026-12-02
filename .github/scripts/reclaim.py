@@ -357,7 +357,7 @@ class Machine:
 
     def processes(self) -> list[tuple[int, Path, str]] | None:
         """(pid, a path it stands in or runs, its command) for every process: `reclaim_use`."""
-        return use.processes(self.run)
+        return use.processes()
 
     def written(self, tree: Path, idle_minutes: int) -> str | None:
         """What under `tree` was written inside the idle window, as `verdict` names it (`reclaim_use.written`)."""

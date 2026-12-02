@@ -43,7 +43,7 @@ def locks(listing: str) -> list[tuple[str, int]]:
 
 
 def identity(pid: int) -> str | None:
-    """The command line of process `pid` (`ps`, on Linux and macOS alike), or
+    """The command line of process `pid` (`ps`), or
     `None` when `ps` could not say. `-ww` keeps it whole: an exported `COLUMNS`
     would otherwise cut `queue-daemon.py` off it (#1876's review)."""
     try:

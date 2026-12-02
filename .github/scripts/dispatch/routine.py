@@ -11,7 +11,7 @@ hand for every coder, built the same way every time:
   anyone could post a newer comment starting with `Brief` that the coder would
   follow with push access (PR #1572's review).
 - **`run_once_at` is computed**, a minute or two ahead: the API refuses a time
-  already past, and `date -d` vs `date -v` differed between Linux and macOS.
+  already past, and `date -d`'s spelling is not portable.
 - **The environment is `anthropic_cloud`**, never a `bridge` one (that is this
   machine; #504). The routines API cannot list environments, so its id comes
   from `RUSTY_CLOUD_ENV`, or else from the newest coder routine already made
