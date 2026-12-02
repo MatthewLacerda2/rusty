@@ -57,17 +57,17 @@ from __future__ import annotations
 # The workflows that gate a merge, each as (gate job, gated jobs). A gated job
 # is one the gate's `needs:` collapses, `changes` aside — `changes` succeeds on
 # a draft too, so it proves nothing ran. Matrix jobs report as
-# `build-test-cross (macos-latest)`; [`base`] strips the suffix. Anything else
+# `build-test (dev, 1/2)`; [`base`] strips the suffix. Anything else
 # on the commit — `main-health` (a `workflow_run` on `main`, never a PR check),
 # the coverage, mutation and nightly `cargo-test` signals — is not asked about, and counting it would be the same mistake in a new costume.
 WORKFLOWS: dict[str, tuple[str, tuple[str, ...]]] = {
-    "ci": ("ci-gate", ("build-test", "build-test-cross", "blender", "deny", "fuzz-check")),
+    "ci": ("ci-gate", ("build-test", "blender", "deny", "fuzz-check")),
     "lint": ("lint-gate", ("lint",)),
 }
 
 
 def base(job_name: str) -> str:
-    """A job's name without its matrix suffix: `build-test-cross (macos-latest)`."""
+    """A job's name without its matrix suffix: `build-test (dev, 1/2)`."""
     return job_name.split(" (", 1)[0]
 
 

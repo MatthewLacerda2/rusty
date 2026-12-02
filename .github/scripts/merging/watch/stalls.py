@@ -1,11 +1,11 @@
 """A head handed back for outwaiting its runs, and what brings it back (#1831).
 
-During GitHub's Actions incidents of 2026-11-04, PR #1820's macOS run waited
+During GitHub's Actions incidents of 2026-11-04, PR #1820's run waited
 past the queue's deadline, so the take ended "Nothing is red; nothing is green
 either" ([`outcomes.STALLED`]). The run then went green, and nothing brought
 the pull request back: a hand-back waits for its head to move or run again
 (#869), and a run *ending* is neither. #1827 followed it an hour later. Each
-sat until someone re-ran CI by hand, which spends a macOS runner during the
+sat until someone re-ran CI by hand, which spends a runner during the
 very outage that stalled it.
 
 So a stall is its own kind of hand-back, remembered in

@@ -61,7 +61,7 @@ class RunnerRed(unittest.TestCase):
 
     def test_a_failed_job_besides_the_gate_is_the_code(self):
         self.assertFalse(runners.runner_red(run("ci", conclusion="failure"), {1: CODE_RED}, "ci"))
-        mixed = [*CHANGES_CANCELLED[:-1], job("build-test-cross (macos-latest)", "failure"), job("ci-gate", "failure")]
+        mixed = [*CHANGES_CANCELLED[:-1], job("blender", "failure"), job("ci-gate", "failure")]
         self.assertFalse(runners.runner_red(run("ci", conclusion="failure"), {1: mixed}, "ci"))
 
     def test_a_run_with_no_jobs_is_the_runners_when_cancelled_and_unknown_when_failed(self):

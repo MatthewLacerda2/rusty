@@ -24,12 +24,12 @@ def ci_red(*failed: dict) -> dict[int, list[dict]]:
 
 class FailedInSetup(unittest.TestCase):
     def test_both_jobs_of_2026_11_08_failed_in_setup(self):
-        self.assertTrue(setup.failed_in_setup(real.MACOS_NEXTEST))
+        self.assertTrue(setup.failed_in_setup(real.NEXTEST_504))
         self.assertTrue(setup.failed_in_setup(real.DENY_IMAGE))
 
     def test_a_failed_build_lint_or_test_step_is_the_code(self):
         for step in ("Test (engine, default)", "Test (lint xtask)", "Run EmbarkStudios/cargo-deny-action@v2"):
-            for job in (real.MACOS_NEXTEST, real.DENY_IMAGE):
+            for job in (real.NEXTEST_504, real.DENY_IMAGE):
                 if any(s["name"] == step for s in job["steps"]):
                     with self.subTest(step=step):
                         self.assertFalse(setup.failed_in_setup(real.failed_at(job, step)))
@@ -51,14 +51,14 @@ class FailedInSetup(unittest.TestCase):
 
 class RunnerRed(unittest.TestCase):
     def test_a_job_failed_in_install_cargo_nextest_is_runner_red(self):
-        self.assertIs(runners.runner_red(run("ci", conclusion="failure"), ci_red(real.MACOS_NEXTEST), "ci"), True)
+        self.assertIs(runners.runner_red(run("ci", conclusion="failure"), ci_red(real.NEXTEST_504), "ci"), True)
 
     def test_a_gate_failed_only_over_setup_failures_is_runner_red(self):
-        jobs = ci_red(real.MACOS_NEXTEST, real.DENY_IMAGE)
+        jobs = ci_red(real.NEXTEST_504, real.DENY_IMAGE)
         self.assertIs(runners.runner_red(run("ci", conclusion="failure"), jobs, "ci"), True)
 
     def test_a_setup_failure_beside_a_failed_test_is_the_code(self):
-        tested = real.failed_at({**real.MACOS_NEXTEST, "name": "build-test"}, "Test (engine, default)")
+        tested = real.failed_at({**real.NEXTEST_504, "name": "build-test"}, "Test (engine, default)")
         jobs = ci_red(real.DENY_IMAGE, tested)
         self.assertIs(runners.runner_red(run("ci", conclusion="failure"), jobs, "ci"), False)
 

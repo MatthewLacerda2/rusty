@@ -49,7 +49,7 @@ class Limits(unittest.TestCase):
     def test_every_ci_job_has_a_limit(self):
         text = (SCRIPTS.parent / "workflows" / "ci.yml").read_text(encoding="utf-8")
         found = ci_headroom.limits(text)
-        for name in ("changes", "build-test", "build-test-cross", "blender", "deny", "fuzz-check", "ci-gate"):
+        for name in ("changes", "build-test", "blender", "deny", "fuzz-check", "ci-gate"):
             self.assertIn(name, found)
 
 
@@ -64,7 +64,7 @@ class Headroom(unittest.TestCase):
         self.assertIn("16.0 min of its 20-minute", payload["body"])
 
     def test_passes_a_job_at_50_percent(self):
-        fake = Fake([job("build", 10), job("cross (macos-26, 1/2)", 20)])
+        fake = Fake([job("build", 10), job("cross (dev, 1/2)", 20)])
         self.assertIn("within", report(fake)[0])
         self.assertEqual(fake.posts, [])
 
@@ -75,10 +75,10 @@ class Headroom(unittest.TestCase):
         self.assertEqual(fake.posts, [])
 
     def test_a_matrix_job_is_told_once_by_its_slowest_entry(self):
-        fake = Fake([job("cross (macos-26, 1/2)", 31), job("cross (macos-26, 2/2)", 33), job("bare", 99)])
+        fake = Fake([job("cross (dev, 1/2)", 31), job("cross (dev, 2/2)", 33), job("bare", 99)])
         report(fake)
         [(_, payload)] = fake.posts
-        self.assertIn("`cross (macos-26, 2/2)`, 33.0 min of its 40-minute", payload["body"])
+        self.assertIn("`cross (dev, 2/2)`, 33.0 min of its 40-minute", payload["body"])
 
     def test_an_open_issue_gets_a_comment_only_when_the_time_moved(self):
         issue = {"number": 5, "body": f"{ci_headroom.marker('build')}\n<!-- ci-headroom:minutes=16.0 -->"}

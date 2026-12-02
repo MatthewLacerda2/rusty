@@ -448,7 +448,10 @@ each floored on its own. It is a **ratchet, not a gate**: `coverage.yml` runs
 weekly and flags a drop without failing. Raise a floor as coverage improves;
 lowering one needs an inline `# reason:` (`make scripts` fails otherwise).
 
-The platform layer (`shell`, `render`, `dev`) is unfloored. GPU tests run on both
-CI OSes, Linux on lavapipe and macOS on Metal, with `RUSTY_REQUIRE_GPU=1`, so a
-green run means they rendered. Lavapipe is a software adapter: real-GPU behaviour is
-proven on Metal, and a GPU tolerance on a desktop GPU too (`make test-gpu`, `docs/testing.md`).
+The platform layer (`shell`, `render`, `dev`) is unfloored. CI runs on Linux only,
+and its GPU tests run on lavapipe with `RUSTY_REQUIRE_GPU=1`, so a green run means
+they rendered. Lavapipe is a software adapter, so CI proves no real-GPU behaviour:
+that check is `make test-gpu` on the operator's desktop, which the orchestrator runs
+(`make test-gpu PR=<n>`) for a pull request that changes the renderer
+(`crates/render/`, `engine/shaders/`, what a bake writes) or a GPU tolerance, before
+it merges (`docs/testing.md`, *Which adapters a GPU tolerance holds on*).

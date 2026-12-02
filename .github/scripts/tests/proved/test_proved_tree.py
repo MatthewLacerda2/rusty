@@ -33,7 +33,7 @@ def shards(dev_2: str = "success") -> list[dict]:
 
 
 def built_jobs(**over) -> list[dict]:
-    jobs = {base: job(f"{base} (macos-26)" if base == "build-test-cross" else base, steps[0] if steps else None)
+    jobs = {base: job(base, steps[0] if steps else None)
             for base, steps in proved_tree.BUILT["ci.yml"].items() if base != "build-test"}
     jobs.update(over)
     found = [j for v in jobs.values() for j in (v if isinstance(v, list) else [v])]
@@ -108,7 +108,7 @@ class RunsInFull(unittest.TestCase):
         self.assert_runs(Fake(tree="x" * 40))
 
     def test_a_markdown_only_run_whose_steps_skipped(self):
-        skipped = {b: job(b, None, "skipped") for b in ("build-test-cross", "blender", "deny")}
+        skipped = {b: job(b, None, "skipped") for b in ("blender", "deny")}
         skipped["build-test"] = job("build-test", "Test (engine, default)", step_concl="skipped")
         self.assert_runs(Fake(jobs=built_jobs(**skipped)))
 

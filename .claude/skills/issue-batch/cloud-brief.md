@@ -206,11 +206,11 @@ What cloud coders' run logs taught; each one cost a coder real time.
   ARGS=--plan` and then each command it prints in a call of its own (the
   ten-minute limit above): they carry the proptest seed they need. The PR's CI
   still runs everything, and a round that readies red comes back as any red PR.
-- **Prove the macOS leg on the draft** when a test asserts bytes or rests on
-  driver behaviour (a pixel-identical frame, a bake's exact bits, depth
-  invariance): `gh workflow run ci.yml --ref <branch>`, quoted in the PR.
-  Lavapipe and x86_64 can pass where Metal or aarch64 fails. Never commit a
-  golden hash taken on one platform (`docs/testing.md`).
+- **A test that asserts bytes or rests on driver behaviour** (a pixel-identical
+  frame, a bake's exact bits, depth invariance) can pass on lavapipe and fail on
+  a real GPU, which CI has not: put `- [ ] make test-gpu ADAPTER=<gpu> on the
+  head` under *For a human*. Never commit a golden hash taken on one machine
+  (`docs/testing.md`).
 - **A GPU tolerance you add or move says what it was measured on**, and needs a
   desktop GPU's value before it merges, which a container has not: put
   `- [ ] make test-gpu ADAPTER=<gpu> on the head` under *For a human*
@@ -241,7 +241,7 @@ Beyond what changed, why, the effect and the decisions:
   heading: what ran, on which commit, what it left to CI and what CI skips too.
 - **A `Looked at` line** on a branch that changes what is drawn (above): for
   each before/after pair, the scene, what was rendered and what you saw, in one
-  or two sentences. Say what you did *not* check (motion, Metal, cost, taste):
+  or two sentences. Say what you did *not* check (motion, a real GPU, cost, taste):
   those stay under *For a human*. Your look catches broken; the operator judges
   good. The independent review treats a missing line as a finding.
 - **A change that is visible or plays differently is proved on the test game

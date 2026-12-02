@@ -2,7 +2,7 @@
 
 The pull request's side drives [`waiting.wait_for`] the way #869's
 `test_runner_outage.py` does; the train's drives [`ride.wait`]. Each reads
-run 42466064410's shape: `build-test-cross (macos-26)` failed in
+run 42466064410's shape: `build-test (dev, 1/2)` failed in
 `Install cargo-nextest`, so `ci-gate` failed over it.
 """
 
@@ -24,12 +24,12 @@ from tests.verdict.test_setup_steps import ci_red
 
 
 def setup_red(attempt=1):
-    jobs = [{**j, "run_attempt": attempt} for j in ci_red(real.MACOS_NEXTEST)[1]]
+    jobs = [{**j, "run_attempt": attempt} for j in ci_red(real.NEXTEST_504)[1]]
     return [run("ci", conclusion="failure", run_attempt=attempt), run("lint")], {1: jobs, 2: built("lint")}
 
 
 def tested_red():
-    tested = real.failed_at({**real.MACOS_NEXTEST, "name": "build-test-cross (macos-26)"}, "Test (engine, default)")
+    tested = real.failed_at({**real.NEXTEST_504, "name": "build-test (dev, 1/2)"}, "Test (engine, default)")
     return [run("ci", conclusion="failure"), run("lint")], {1: ci_red(tested)[1], 2: built("lint")}
 
 

@@ -1,6 +1,5 @@
-# `main`'s JUnit reports of one leg (#2350, #2397): the slow-test report's
-# baseline (`slowest-tests`) and the macOS leg's shard plan (`ci.yml`'s
-# `shard-plan`, `shard_plan.py`) both read them from here, into `dir`.
+# `main`'s JUnit reports of one leg (#2350): the slow-test report's baseline
+# (`slowest-tests`) reads them from here, into `dir`.
 #
 # The reports are `main`'s last `RUNS` (three) `ci` runs that concluded
 # `success` and kept every shard's JUnit artifact of this job's leg and feature

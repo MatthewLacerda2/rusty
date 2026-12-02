@@ -270,8 +270,7 @@ def signal(found: list[Case], main: dict[str, float] | None, why: str = "",
 
 def weight(found: list[Case], main: dict[str, float]) -> str:
     """The shard's tests that `main` ran, weighed by `main`'s longest times (what
-    the macOS leg's time split, `shard_plan.py`, predicts each shard by) beside
-    what they took here. Shards whose predictions match but whose times do not
+    a split by time would predict each shard by) beside what they took here. Shards whose predictions match but whose times do not
     ran on runners of different speed; predictions apart mean a bad plan."""
     known = [c for c in found if key(c) in main]
     then, now = sum(main[key(c)] for c in known), sum(c.seconds for c in known)

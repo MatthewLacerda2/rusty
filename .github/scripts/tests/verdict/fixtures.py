@@ -45,7 +45,7 @@ def built(workflow: str) -> list[dict]:
         return [
             job("changes", "success"),
             job("build-test", "success", [{"name": "Test (engine, dev features)", "conclusion": "success"}]),
-            job("build-test-cross (macos-latest)", "success"),
+            job("blender", "success"),
             job("deny", "success"),
             job("ci-gate", "success"),
             job("coverage", "skipped"),
