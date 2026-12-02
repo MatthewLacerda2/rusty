@@ -1,7 +1,7 @@
 {
  "bug": 2695,
  "comments": {
-  "polled": "2026-12-02T14:43:51Z",
+  "polled": "2026-12-02T14:53:55Z",
   "seen": [
    7243735455,
    7243742203
@@ -11,9 +11,7 @@
   "ci@5443790fc5a8bbdfc891980db9d9f8d8bb874f03"
  ],
  "shepherd": {
-  "heads": {
-   "2698": "306138eee04c4278b5f50ea32fac75e1be038c23"
-  },
+  "heads": {},
   "lined": {},
   "records": [
    7126844411,
