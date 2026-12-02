@@ -108,7 +108,7 @@ fn has_its_rows(round: &EditorRound) {
     {
         assert!(row(metric).is_some(), "{metric}: {:?}", round.rows);
     }
-    if cfg!(any(target_os = "linux", target_os = "macos")) {
+    if cfg!(target_os = "linux") {
         let rss = row("play_rss_mb").unwrap_or_else(|| panic!("{:?}", round.rows));
         assert_eq!(rss.lo, rss.hi, "the first run's alone: {rss:?}");
     }

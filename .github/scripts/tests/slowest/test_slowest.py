@@ -73,7 +73,7 @@ except ModuleNotFoundError:
     tomllib = None
 
 NEEDS_TOML = unittest.skipUnless(tomllib, "tomllib needs Python 3.11+")
-#: This platform's cap, as the script reads it: 2 on Linux, 3 on macOS (#2363).
+#: The `gpu` group's cap, as the script reads it (#2363).
 CAP = slowest_tests.gpu_rule(slowest_tests.NEXTEST.read_text())[1] if tomllib else 0
 
 

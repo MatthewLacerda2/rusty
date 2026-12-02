@@ -38,9 +38,9 @@ fn copy_and_cut_put_the_selection_on_the_clipboard() {
     );
     assert_eq!(value(&ui, &script), "hello", "copy leaves the text");
     chord(&mut ui, "LeftControl", "A");
-    chord(&mut ui, "LeftSuper", "X");
+    chord(&mut ui, "LeftControl", "X");
     assert_eq!(ui.eval("Input.GetClipboard()"), "hello");
-    assert_eq!(value(&ui, &script), "", "Cmd+X cuts");
+    assert_eq!(value(&ui, &script), "", "Ctrl+X cuts");
     chord(&mut ui, "LeftControl", "V");
     assert_eq!(value(&ui, &script), "hello", "and pastes back");
 }

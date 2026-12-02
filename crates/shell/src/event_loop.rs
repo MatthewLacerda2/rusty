@@ -104,7 +104,7 @@ where
         super::handle_window_event(&event, event_loop, shell, &mut self.game, frontend);
         if !matches!(event, WindowEvent::RedrawRequested) {
             shell.pacer.activity();
-            // Directly as well: macOS runs no `about_to_wait` during a live resize.
+            // Directly as well, not only from `about_to_wait`.
             shell.window.request_redraw();
         }
     }

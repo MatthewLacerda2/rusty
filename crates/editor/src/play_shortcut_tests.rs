@@ -1,4 +1,4 @@
-//! Ctrl+P (Cmd+P on macOS) toggles Play from wherever the keyboard is, as Unity's does:
+//! Ctrl+P toggles Play from wherever the keyboard is, as Unity's does:
 //! through the whole editor frame, not the header alone, so no panel drawn before or
 //! after it takes the key. During Play the Game view is showing and clicked into, as
 //! when the game holds the cursor: the shell hands egui every window event whatever the
@@ -48,7 +48,7 @@ impl Rig {
         self.ctx.end_pass().textures_delta.clear();
     }
 
-    /// Ctrl+P (Cmd+P on macOS) pressed and released, as egui-winit hands it on.
+    /// Ctrl+P pressed and released, as egui-winit hands it on.
     fn shortcut(&mut self) {
         let key = |pressed| Event::Key {
             key: Key::P,

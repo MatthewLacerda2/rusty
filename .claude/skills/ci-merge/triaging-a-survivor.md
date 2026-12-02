@@ -5,7 +5,7 @@ no reading. **Code behind GPU timestamps is never measured on CI**: lavapipe has
 `TIMESTAMP_QUERY`, so the `gpu_ms` / `gpu_passes` path and the bench's clock
 normalisation run only on a real GPU and their mutants read `MISSED` everywhere.
 Test its pure arithmetic with ordinary tests, re-measure the rest on the operator's
-Mac (`make bench`, alternating before and after) when it changes, and don't file its
+desktop (`make bench`, alternating before and after) when it changes, and don't file its
 survivors as gaps. Everything else GPU is measured: the mutation workflows install
 lavapipe and set `RUSTY_REQUIRE_GPU=1`, so a lost driver fails the run.
 

@@ -2,8 +2,7 @@
 """#1315: the launcher's files start the checkout's editor from the checkout.
 
 The installers write only under the home they are given, so these run against
-a temporary one, with the desktop's refresh tools stubbed; the macOS `.icns`
-step needs `sips` and is left out here.
+a temporary one, with the desktop's refresh tools stubbed.
 """
 
 from __future__ import annotations
@@ -40,17 +39,6 @@ class DesktopEntry(unittest.TestCase):
         # The window names itself after the entry; renamed alone, the dock loses it.
         start = launcher.CHECKOUT / "crates" / "shell" / "src" / "editor" / "start" / "mod.rs"
         self.assertIn(f'const APP_ID: &str = "{launcher.APP_ID}";', start.read_text())
-
-
-class Mac(unittest.TestCase):
-    def test_the_runner_starts_the_checkout_binary(self):
-        runner = launcher.mac_runner(Path("/Users/me/it's"))
-        self.assertIn("exec '/Users/me/it'\\''s/target/debug/rusty' \"$@\"", runner)
-
-    def test_the_plist_names_the_executable_and_icon(self):
-        plist = launcher.info_plist()
-        self.assertIn("<key>CFBundleExecutable</key>\n\t<string>rusty</string>", plist)
-        self.assertIn("<key>CFBundleIconFile</key>\n\t<string>rusty</string>", plist)
 
 
 class Linux(unittest.TestCase):

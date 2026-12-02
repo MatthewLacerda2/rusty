@@ -27,8 +27,9 @@ mod tests {
     use super::*;
     use crate::gpu::bind_layouts as layouts;
 
-    /// Metal's samplers per shader stage, a hard cap (argument buffers aside).
-    const METAL_SAMPLERS_PER_STAGE: u32 = 16;
+    /// The engine's cap on samplers per shader stage (wgpu's default
+    /// `max_samplers_per_shader_stage`, which the device never raises).
+    const SAMPLERS_PER_STAGE: u32 = 16;
 
     #[test]
     fn the_forward_stages_textures_fit_and_nothing_else_moves() {
@@ -42,7 +43,7 @@ mod tests {
     }
 
     #[test]
-    fn the_forward_fragment_stage_fits_metals_samplers_and_the_textures_asked_for() {
+    fn the_forward_fragment_stage_fits_its_samplers_and_the_textures_asked_for() {
         let groups = [
             layouts::camera_lighting_entries(),
             layouts::entity_bones_entries(),
@@ -60,13 +61,13 @@ mod tests {
             }
         }
         assert!(
-            samplers <= METAL_SAMPLERS_PER_STAGE,
-            "the forward fragment stage binds {samplers} samplers; Metal allows {METAL_SAMPLERS_PER_STAGE}"
+            samplers <= SAMPLERS_PER_STAGE,
+            "the forward fragment stage binds {samplers} samplers; the engine allows {SAMPLERS_PER_STAGE}"
         );
         assert!(
             textures <= SAMPLED_TEXTURES_PER_STAGE,
             "the forward fragment stage binds {textures} sampled textures; \
-             the device asks for {SAMPLED_TEXTURES_PER_STAGE} (raise it, and check Metal's 72)"
+             the device asks for {SAMPLED_TEXTURES_PER_STAGE} (raise it)"
         );
         // 16 samplers: render's CLAUDE.md; 25 textures: `SAMPLED_TEXTURES_PER_STAGE`'s doc.
         assert_eq!((samplers, textures), (16, 25), "the counts the docs state");

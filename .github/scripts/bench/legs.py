@@ -12,7 +12,7 @@ Each leg runs in a memory-capped scope of its own where the machine gives one
 (`systemd-run --user --scope -p MemoryMax=…`, Linux), the cap a fraction
 ([`CAP_FRACTION`]) of the memory available when the run starts, read then, never
 written down: a leg that runs away is stopped instead of swapping the next
-leg's timings. Where there is none (macOS, no user session) the legs run plain
+leg's timings. Where there is none (no user session) the legs run plain
 and the run says so.
 """
 

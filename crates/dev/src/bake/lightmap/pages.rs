@@ -68,7 +68,6 @@ pub fn encode_pages(
         if put_page(page, (&mut encoded, &mut spill), progress, threads)?.is_none() {
             return Ok(None);
         }
-        crate::memory::relieve();
     }
     encoded.spill = Some(spill);
     Ok(Some(encoded))

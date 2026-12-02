@@ -42,10 +42,10 @@ fn labels(report: &SceneReport) -> Vec<&str> {
 fn has_load_and_memory(report: &SceneReport) {
     assert!(report.row("frame_ms").is_some(), "{:?}", report.rows);
     assert!(report.row("load_ms").is_some_and(|r| r.avg > 0.0));
-    if cfg!(any(target_os = "linux", target_os = "macos")) {
+    if cfg!(target_os = "linux") {
         assert!(report.row("rss_peak_mb").is_some_and(|r| r.avg > 0.0));
     }
-    if report.row("renderer_ms").is_some() && cfg!(any(target_os = "linux", target_os = "macos")) {
+    if report.row("renderer_ms").is_some() && cfg!(target_os = "linux") {
         let gpu = report.row("gpu_mb");
         assert!(gpu.is_some_and(|r| r.avg > 0.0), "{:?}", report.rows);
         for k in ["submits", "render_passes", "hiz_tested", "cluster_culled"] {

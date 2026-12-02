@@ -122,9 +122,9 @@ fn fnv(words: impl Iterator<Item = u32>) -> u64 {
 }
 
 /// The reorder feeds the occlusion, navmesh and hull fingerprints, so a bake made
-/// on Linux must read as fresh on a Mac: CI runs this on both. A change here means
-/// meshoptimizer now breaks near-ties differently (Apple clang's FMA, unless
-/// `.cargo/config.toml`'s `CXXFLAGS` keeps contraction off) or was upgraded.
+/// on one machine must read as fresh on another. A change here means meshoptimizer
+/// now breaks near-ties differently (a compiler's FMA, unless `.cargo/config.toml`'s
+/// `CXXFLAGS` keeps contraction off) or was upgraded.
 #[test]
 fn the_reorder_is_the_same_bytes_everywhere() {
     let (mut positions, mut indices) = grid(48);

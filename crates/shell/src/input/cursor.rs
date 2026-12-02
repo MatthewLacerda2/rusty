@@ -35,7 +35,7 @@ impl CursorPolicy {
 }
 
 /// Apply a cursor state to the window. A lock prefers `Locked` (the pointer stays
-/// put, raw motion keeps flowing — macOS/Wayland) and falls back to `Confined` where it is
+/// put, raw motion keeps flowing — Wayland) and falls back to `Confined` where it is
 /// refused (X11).
 fn apply(cursor: CursorState, window: &winit::window::Window) {
     use winit::window::CursorGrabMode;

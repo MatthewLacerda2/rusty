@@ -1,21 +1,18 @@
 #!/usr/bin/env python3
 """Print where a nextest JUnit report's time went, and name a new slow test (#1976, #2326, #2350).
 
-The macOS leg ran past its 30-minute timeout on 2026-11-09, and finding what to
-speed up meant per-test timings nobody could read: the job summary
-`test-summary/action` writes is not served by the REST API a cloud session reads,
-and nextest's log names only tests past a minute. So each suite job prints, from
-the report it already writes, in the log where an agent reads it:
+Finding what to speed up needs per-test timings an agent can read: the job
+summary `test-summary/action` writes is not served by the REST API a cloud
+session reads, and nextest's log names only tests past a minute. So each suite
+job prints, from the report it already writes, in the log where an agent reads it:
 
 - its slowest tests (the count is the step's argument; ten when none is given);
 - the shard's accounting: the GPU test group against the rest, each as tests
-  and test-seconds, the group's seconds over its cap (`max-threads` of the
-  group this platform's override picks, `gpu` or `gpu-macos`), the
-  rest's over the runner's cores, and both over the cores, beside the shard's
-  wall time. Whichever bound is near the wall paces the shard: a shard whose
-  `S/cap` is near the wall gets shorter with a higher cap until `(S+R)/cores`
-  is the wall (macOS went from 2 to 3 that way, its slowest shard about a tenth
-  shorter on average); on lavapipe the GPU tests are
+  and test-seconds, the group's seconds over its cap (the `gpu` group's
+  `max-threads`), the rest's over the runner's cores, and both over the cores,
+  beside the shard's wall time. Whichever bound is near the wall paces the
+  shard: a shard whose `S/cap` is near the wall gets shorter with a higher cap
+  until `(S+R)/cores` is the wall; on lavapipe the GPU tests are
   CPU work too, so a higher cap only stretches each test (3 measured no faster
   than 2 there, `render::setup::budget::MAX_CONCURRENT_HEADLESS`);
 - the GPU tests' median and p10 (the floor one headless renderer costs), and
@@ -69,10 +66,10 @@ NEXTEST = Path(__file__).resolve().parents[2] / ".config" / "nextest.toml"
 #: Seconds past which a test is worth a pull request's notice. Timings move about
 #: 30% between runners and shards, so the signal is a budget crossed, not a ratio:
 #: over it now and not over it on `main`. 20 s is twenty times the GPU tests'
-#: median on Linux and ten times it on Metal (#2326's run 44315816576).
+#: median on lavapipe (#2326's run 44315816576).
 BUDGET = 20.0
 #: How much slower than `main`'s longest time a test under the budget there must
-#: run now to be new: a test `main` ran at 17.7 s read 20.2 s on a macOS shard of
+#: run now to be new: a test `main` ran at 17.7 s read 20.2 s on another shard of
 #: the same tree (run 44388240670), so a test that close is runner noise, listed
 #: as `near`, not annotated. 1.3 is the spread between runners and shards once
 #: the shard's own pace is taken out (`pace`).
@@ -130,30 +127,23 @@ def is_integration(binary: str) -> bool:
     return "::" in binary and "/" not in binary.split("::", 1)[1]
 
 
-#: The one platform key a GPU override may carry, and the `sys.platform` it means.
-PLATFORMS = {'cfg(target_os = "macos")': "darwin"}
-
-
-def gpu_rule(config: str, platform: str = sys.platform) -> tuple[Callable[[Case], bool], int]:
-    """The GPU group's membership test and cap on `platform` (a `sys.platform`),
-    from nextest.toml's text: the first override putting tests in a `gpu*` group
-    whose `platform` matches, as nextest picks it (#2363).
+def gpu_rule(config: str) -> tuple[Callable[[Case], bool], int]:
+    """The GPU group's membership test and cap, from nextest.toml's text: the first
+    override putting tests in a `gpu*` group, as nextest picks it (#2363). A GPU
+    override keyed to a platform is refused: there is one group, for Linux.
     Raises `ValueError` naming what it could not read."""
     import tomllib  # 3.11+, as CI's runners have; imported here so the top N still prints without it
 
     data = tomllib.loads(config)
     gpu = [o for o in data.get("profile", {}).get("default", {}).get("overrides", [])
            if str(o.get("test-group", "")).startswith("gpu")]
-    tables = [o["platform"] for o in gpu if not isinstance(o.get("platform", ""), str)]
-    if tables:
-        raise ValueError(f"a GPU override's platform {tables[0]!r} is not a `cfg(…)` string; "
-                         "this script reads only the string form")
-    unknown = {o["platform"] for o in gpu if "platform" in o} - PLATFORMS.keys()
-    if unknown:
-        raise ValueError(f"a GPU override's platform {sorted(unknown)} is not one of {sorted(PLATFORMS)}")
-    here = [o for o in gpu if PLATFORMS.get(o.get("platform"), platform) == platform]
-    if not here:
-        raise ValueError(f"no override puts tests in a `gpu*` group on {platform}")
+    keyed = [o["platform"] for o in gpu if "platform" in o]
+    if keyed:
+        raise ValueError(f"a GPU override is keyed to platform {keyed[0]!r}; "
+                         "rusty ships for Linux, so the `gpu` group takes no platform key")
+    if not gpu:
+        raise ValueError("no override puts tests in a `gpu*` group")
+    here = gpu
     group, filters = here[0]["test-group"], {o.get("filter", "") for o in gpu}
     try:
         cap = int(data["test-groups"][group]["max-threads"])

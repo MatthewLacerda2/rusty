@@ -7,7 +7,8 @@ rusty copies Unity's runtime model — GameObjects, components, and scripts with
 `Update()` loop — so if you've used Unity, you already know how to think in it. The
 difference is *why* it exists: rusty is made to be **driven by a coding agent**, so
 you build the game from your IDE (Claude Code, ideally) instead of clicking around an
-editor — and a lot faster.
+editor — and a lot faster. It is a **Linux** engine: the editor and the games it
+builds run on Linux, and no other platform is supported.
 
 rusty aims to match **Unity** in quality and capability, built a piece at a time as
 the work needs it — so today it has the traditional engine features a game needs, and
@@ -124,12 +125,11 @@ the game for you, and only open a window when you want to.
 
 - `cargo run --bin rusty` — the editor, starting on the project picker
   (`-- --project <dir>` skips it).
-- `make launcher` — put **Rusty** in the desktop's app search (the Linux app grid,
-  Spotlight on macOS): it builds the dev editor and installs an entry that opens it
-  from this checkout. `make launcher ARGS=--remove` takes it away. An app started
-  this way gets the desktop session's environment, not your shell's: set
-  `RUSTY_BLENDER` in the session's environment (`~/.config/environment.d/` on
-  Linux, `launchctl setenv` on macOS).
+- `make launcher` — put **Rusty** in the desktop's app search (the Linux app grid):
+  it builds the dev editor and installs an entry that opens it from this checkout.
+  `make launcher ARGS=--remove` takes it away. An app started this way gets the
+  desktop session's environment, not your shell's: set `RUSTY_BLENDER` in the
+  session's environment (`~/.config/environment.d/`).
 - `cargo run --bin player` — the standalone player: the project's startup scene,
   straight into Play, full-window, no editor (see *Shipping a build* below).
 - `cargo run --bin play --features dev -- [--project <dir>] [--scene <path>] <scenario.lua> <out_dir>` — the headless
@@ -172,8 +172,8 @@ and a parent folder) and *Open* (an existing project folder: one holding
 `project.rusty` or `assets/`). A project last opened by an older engine opens
 without asking; one last opened by a newer engine, or by a branch build, asks
 before it opens. The list is yours, not the project's: it lives in
-`$XDG_CONFIG_HOME/rusty/recent_projects.json` (default `~/.config/rusty/`) on Linux and
-`~/Library/Application Support/rusty/` on macOS, and every project the editor opens,
+`$XDG_CONFIG_HOME/rusty/recent_projects.json` (default `~/.config/rusty/`), and every
+project the editor opens,
 with the picker or `--project`, goes to its top.
 
 **rusty bench** is the same picker for agents: the session MCP's `bench_list`,
@@ -309,10 +309,10 @@ A shipped game is laid out with its project and the engine's content beside the
 binary; the player finds both from wherever it is launched:
 
 ```text
-MyGame/                       MyGame.app/Contents/
-  player                        MacOS/player
-  engine/   (from rusty)        Resources/engine/
-  project/  (an export)        Resources/project/
+MyGame/
+  player
+  engine/   (from rusty)
+  project/  (an export)
 ```
 
 `--project <dir>` still overrides. Packaging and installers are not covered yet.

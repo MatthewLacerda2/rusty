@@ -25,7 +25,7 @@ class HumanReason(unittest.TestCase):
         self.assertIn(FLAG, check("Needs a real window.", ["Any news?"]))
 
     def test_passes_a_line_in_the_body_or_a_comment(self):
-        self.assertEqual(check("Why\n\nHuman: needs the Mac"), "")
+        self.assertEqual(check("Why\n\nHuman: needs a real window"), "")
         self.assertEqual(check("Why", ["first", "> **Human:** parked behind the batch"]), "")
         self.assertEqual(check("", ["Human: old", "Human: new reason"]), "")
 

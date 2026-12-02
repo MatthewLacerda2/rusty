@@ -19,8 +19,8 @@ pub(crate) fn batches<P>(items: impl IntoIterator<Item = P>) -> Vec<Vec<P>> {
     }
 }
 
-// Sized once, never grown: each doubling frees a large block that macOS's allocator keeps in
-// the footprint. `Slot::finish` sizes its own the same way.
+// Sized once, never grown: no doubling leaves a large freed block behind. `Slot::finish`
+// sizes its own the same way.
 fn flat<P>(batches: Vec<Vec<P>>) -> Vec<P> {
     let mut all = Vec::with_capacity(batches.iter().map(Vec::len).sum());
     batches.into_iter().for_each(|b| all.extend(b));

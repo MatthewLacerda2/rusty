@@ -44,7 +44,7 @@ pointer to the window).
 **Clipboard** (#612). `GetClipboard` reads the OS clipboard's text as the platform
 last **captured** it — the sim never touches the OS clipboard itself, so a paste is
 input like a key press and replays identically. The platform captures it at the
-moments a paste can follow: a key going down with Ctrl or Cmd held (the capture is
+moments a paste can follow: a key going down with Ctrl held (the capture is
 seen on that key's tick) and the window regaining focus. Anything else on the
 clipboard (an image) or no clipboard at all reads as `""`. `SetClipboard` is read
 back at once and copied to the OS clipboard after the tick; a bot or the harness
@@ -60,7 +60,7 @@ held keys, with their `GetKeyUp` edges.
 **Esc in the editor** frees the cursor and still reaches the game as `ESCAPE`, so a
 game's own pause menu can be play-tested there (Unity's behaviour). The game's lock
 request is untouched — `SetCursorLocked` is not called for it — and a click inside
-the Game view captures the cursor again. Stopping Play is Ctrl+P (Cmd+P on macOS)
+the Game view captures the cursor again. Stopping Play is Ctrl+P
 or the menu bar's Stop button. The standalone player has no such override: Esc is only a key.
 
 | Function | Signature | Returns |
@@ -129,7 +129,7 @@ Letters and digits are bare (`"A"`…`"Z"`, `"0"`…`"9"`); the rest follow Unit
 | Function | `F1` … `F24` |
 | Arrows | `UP`, `DOWN`, `LEFT`, `RIGHT` |
 | Editing | `SPACE`, `ESCAPE`, `TAB`, `ENTER`, `BACKSPACE`, `INSERT`, `DELETE`, `HOME`, `END`, `PAGEUP`, `PAGEDOWN` |
-| Modifiers | `LEFTSHIFT`, `RIGHTSHIFT`, `LEFTCONTROL`, `RIGHTCONTROL`, `LEFTALT`, `RIGHTALT`, `LEFTSUPER`, `RIGHTSUPER` (Cmd / Windows key) |
+| Modifiers | `LEFTSHIFT`, `RIGHTSHIFT`, `LEFTCONTROL`, `RIGHTCONTROL`, `LEFTALT`, `RIGHTALT`, `LEFTSUPER`, `RIGHTSUPER` (the Super / Windows key) |
 | Locks & system | `CAPSLOCK`, `NUMLOCK`, `SCROLLLOCK`, `PRINT`, `PAUSE`, `MENU` |
 | Punctuation | `MINUS`, `EQUALS`, `LEFTBRACKET`, `RIGHTBRACKET`, `BACKSLASH`, `SEMICOLON`, `QUOTE`, `BACKQUOTE`, `COMMA`, `PERIOD`, `SLASH` |
 | Keypad | `KEYPAD0` … `KEYPAD9`, `KEYPADPLUS`, `KEYPADMINUS`, `KEYPADMULTIPLY`, `KEYPADDIVIDE`, `KEYPADPERIOD`, `KEYPADENTER` |

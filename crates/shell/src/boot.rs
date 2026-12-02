@@ -25,8 +25,8 @@ pub fn refresh_assets() -> rusty_asset::audio::Refresh {
     rusty_asset::audio::refresh(std::path::Path::new(ASSET_ROOT))
 }
 
-/// `maximized` fills the screen (winit maximizes on Linux, zooms to the visible frame on
-/// macOS; never native fullscreen); `size` is then what the window returns to.
+/// `maximized` fills the screen (winit maximizes; never native fullscreen); `size` is then
+/// what the window returns to.
 fn window_attributes(
     title: &str,
     app_id: Option<&str>,

@@ -96,7 +96,7 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
 | Rust files are compiled | `tools/lint -- --rules` (`orphan-module`) | **hard gate**: every scanned `.rs` file is a crate root (a target's `src_path` in `cargo metadata` of the root, `fuzz/` and `tools/lint/` workspaces, so a `path =` target counts), is reached from one by `mod` as rustc resolves it (`name.rs` or `name/mod.rs`, under `a/` for a declaring `a.rs`, inline `mod a { mod b; }`, `#[path]`, a `mod` under `#[cfg]` included), or is named by `include!` / `include_str!`; rustc, clippy and rustfmt are silent about a file no `mod` names, and its tests stop running; a file built another way says why on its first line with `// lint: allow(orphan-module) <why>` |
 | Self-naming headers | `tools/lint -- --rules` (`self-path`) | **hard gate**: a source file's first `//!` line (a shader's first `//` line) that opens with a path under `src/`, `crates/`, `tests/`, `tools/`, `fuzz/`, `engine/` or `.github/` (a bare word too, when it names a directory of scanned files) names the file itself; a `mod.rs` may name its directory (`crates/edit/src/prefab/`). No header, or one opening with prose, is fine (#1654) |
 | Shared process | `make test-one-process` (`cargo test --features dev --tests`) | **signal**, never a gate: the `dev` suite with every test of a binary in one process, so a test leaking process-wide state (a moved working directory, a `static` left set), which nextest's process per test hides, is named; `test-static-write` (below) catches the commonest leak, a test writing a `static`, before the merge (it broke the mutation baseline four times while cargo-mutants ran `cargo test`, #1844). Nightly on `main` in `cargo-test.yml` (both feature sets), filed by `main-health` when red; `gh workflow run cargo-test.yml --ref <branch>` runs it on a branch (#1338) |
-| Shipped platforms only | `tools/lint -- --rules` (`platform-cfg`) | **hard gate**: no `cfg(…)` / `cfg!(…)` / `cfg_attr(…)` in a scanned `.rs` file names `windows` or `unix` (bare, `target_os = "windows"`, or as a `target_family` value) — rusty ships for macOS and Linux, so the code is written unconditionally and a real split names `target_os = "macos"` / `"linux"` |
+| Shipped platforms only | `tools/lint -- --rules` (`platform-cfg`) | **hard gate**: the only platform a `cfg(…)` / `cfg!(…)` / `cfg_attr(…)` in a scanned `.rs` file, or a member manifest's `[target.…]` table, may name is Linux (`target_os = "linux"`, bare or under `not` / `all` / `any`) — rusty ships for Linux, so an arm for another platform is deleted and Linux-only code stays marked |
 | Sim determinism | clippy `disallowed_methods`/`disallowed_types` + `tools/lint -- --determinism` | **hard gate**: clock reads, OS/unseeded RNG and `std`'s randomly seeded hash maps are banned crate-wide in `clippy.toml`; only a platform row's `mod.rs` may opt out, and the ban list must stay whole (#757, #764) |
 | Sim panic-freedom | clippy `unwrap_used` + `tools/lint -- --rules` (`unwrap-deny`) | **hard gate**: every sim row of the layer table carries `#![deny(clippy::unwrap_used)]` at its `mod.rs`, and no sim file lifts it; bare `.unwrap()` banned in production (test code exempt via `allow-unwrap-in-tests`, which `--determinism` keeps set); no `allow`/`expect` of `unwrap_used` anywhere (`ESCAPE`, #961) (#195, #962) |
 | Skipped tests | `tools/lint -- --rules` (`skip`) | **hard gate**: `#[ignore]` / `#[cfg_attr(…, ignore)]` needs `// lint: allow(skip) <why>` (#935) |
@@ -832,15 +832,19 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   other line in `crates/physics/src/` borrows a body or collider mutably. Building and
   removing (`insert_with_parent`, `remove`) are not borrows and are not matched
   (`rules/physics_borrow.rs`).
-- **`platform-cfg`** — rusty ships for macOS and Linux (CLAUDE.md), so a `cfg`
-  naming Windows is code nobody builds and a `unix` one is true everywhere it
-  runs. A `cfg(…)`, `cfg!(…)` or `cfg_attr(…)` whose predicate names `windows`
-  or `unix` bare, `target_os = "windows"`, or `target_family = "windows"` /
-  `"unix"` fails, in every scanned root, on the line its `cfg` starts (a predicate
-  wrapped over lines is read to its `)`). Other keys' values (`feature =
-  "windows"`, `doc = "…"`), `cfg_attr`'s attributes, and a `cfg` in a comment or
-  a string literal pass. Write the code unconditionally; a real macOS / Linux
-  difference names `target_os` (`rules/platform_cfg.rs`).
+- **`platform-cfg`** — rusty ships for Linux (CLAUDE.md), so a `cfg` naming
+  another platform is code nobody ships. A `cfg(…)`, `cfg!(…)` or `cfg_attr(…)`
+  whose predicate names `windows`, `unix` or `macos` bare, a `target_os` other
+  than `"linux"`, or any `target_family` or `target_vendor` value fails, in every
+  scanned root, on the line its `cfg` starts (a predicate wrapped over lines is
+  read to its `)`); so does a member manifest's `[target.'cfg(…)'.…]` table by the
+  same predicate, or a bare-triple table whose triple is not a Linux one.
+  `target_os = "linux"` passes, bare or under `not(…)` / `all(…)` / `any(…)`, as
+  do other keys (`feature = "windows"`, `target_env = "gnu"`, `doc = "…"`),
+  `cfg_attr`'s attributes, and a `cfg` in a comment or a string literal. Delete an
+  arm written for another platform, make a `not(<that platform>)` arm
+  unconditional, and keep Linux-only code marked `target_os = "linux"`
+  (`rules/platform_cfg.rs`).
 - **`prefix-group`** — CLAUDE.md's "group by subfolder, not by filename prefix".
   Three or more sibling `.rs` files whose names start with the same word (up to the
   first `_` or `-`) fail. Files count by stem, so `x.rs` and `x_tests.rs` are one,

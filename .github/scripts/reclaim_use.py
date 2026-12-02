@@ -13,9 +13,8 @@ worktree must lock it", a convention nobody checks. So reclaim checks:
 - **A live process in it** (`processes`): any process whose working directory
   or executable lies under the worktree. Linux reads `/proc/<pid>/cwd` and
   `/proc/<pid>/exe` (an executable rebuilt under a running process reads as
-  `<path> (deleted)`, and still counts); elsewhere (macOS) `lsof -d cwd,txt`,
-  where `txt` is the program and what it maps. Neither answering means the
-  process check is unknown, and the worktree is kept and says so.
+  `<path> (deleted)`, and still counts). No `/proc` means the process check is
+  unknown, and the worktree is kept and says so.
 - **A recent write** (`recent_write`): an entry modified within the idle window,
   an hour by default (`reclaim.py --idle MINUTES`; 0 turns it off, for a run by
   hand that means it). An mtime in the future (clock skew after a reboot, an
@@ -48,16 +47,10 @@ BULK = frozenset({"deps", ".fingerprint", "build", "incremental"})  # cargo's th
 SKIP = frozenset({".git"})  # a linked worktree's `.git` is a file naming the common git directory
 
 
-def processes(run) -> list[tuple[int, Path, str]] | None:
+def processes() -> list[tuple[int, Path, str]] | None:
     """(pid, a path it stands in or runs, its command) for every process; `None` if unknown."""
     proc = Path("/proc")
-    if (proc / "self" / "cwd").exists():
-        return list(from_proc(proc))
-    try:
-        done = run("lsof", "-d", "cwd,txt", "-Fpcn")
-    except OSError:
-        return None
-    return parse_lsof(done.stdout) if done.stdout else None
+    return list(from_proc(proc)) if (proc / "self" / "cwd").exists() else None
 
 
 def from_proc(proc: Path):
@@ -68,19 +61,6 @@ def from_proc(proc: Path):
         for link in ("cwd", "exe"):
             with contextlib.suppress(OSError):
                 yield int(entry.name), Path(os.readlink(entry / link).removesuffix(" (deleted)")), command
-
-
-def parse_lsof(out: str) -> list[tuple[int, Path, str]]:
-    """`lsof -F pcn`: a `p<pid>` line, its `c<command>`, then an `n<path>` per file."""
-    found, pid, command = [], 0, ""
-    for line in out.splitlines():
-        if line.startswith("p"):
-            pid, command = int(line[1:]), ""
-        elif line.startswith("c"):
-            command = line[1:]
-        elif line.startswith("n"):
-            found.append((pid, Path(line[1:]), command))
-    return found
 
 
 def recent_write(tree: Path, since: float) -> float | None:

@@ -8,7 +8,6 @@
 #   make setup       once per clone: point git at the committed hooks in .githooks/,
 #                    and switch the compile cache on when sccache is installed
 #
-# Portable to GNU make 3.81 (what macOS ships): no .ONESHELL, no $(file), no ::=.
 # A target documented `## [gate]` must be listed in GATES and vice versa —
 # `make inventory` enforces it, so the gate list cannot drift from its targets.
 
@@ -224,8 +223,8 @@ test: ## [gate] Engine tests (nextest) and doctests, both feature sets (the GPU 
 # The `dev` set only, as the gates run the group (docs/testing.md, *Which suite runs
 # the GPU tests*): `dev` adds to the default features, so it builds their GPU tests too.
 ADAPTER ?= $(if $(wildcard /usr/share/vulkan/icd.d/lvp_icd*.json),llvmpipe,)
-# `group(gpu*)`: the tests .config/nextest.toml puts in its GPU group (`gpu`, or
-# `gpu-macos` on macOS), so the naming rule stays written in that one file.
+# `group(gpu*)`: the tests .config/nextest.toml puts in its `gpu` group, so the
+# naming rule stays written in that one file.
 GPU_TESTS := -E 'group(gpu*)'
 # PR=<n> runs them on that pull request's head, checked out detached in its own
 # worktree (`.github/scripts/pr-tree.py`) and built into that tree's own target/
@@ -517,7 +516,7 @@ library-previews: ## Render every engine library material (sphere; plane, repeat
 game-test: ## Generate a test game, check it is deterministic, run its scenarios and shots
 	cargo run --quiet --locked --features dev --bin game -- $(NAME) $(GAME_OUT) --test $(ARGS)
 
-# Rusty in the desktop's app search (#1315): the Linux app grid, Spotlight on macOS.
+# Rusty in the desktop's app search (#1315): the Linux app grid.
 # Builds the dev editor (the window the `rusty` MCP attaches to) and session-mcp, then
 # installs an entry in the user's home that starts this checkout's binary. Run it in
 # the main checkout: a worktree is refused, since it goes away when its branch merges.
@@ -558,7 +557,7 @@ bench: ## Benchmark the stress scene (release build), with the change against th
 # the kept report in BEFORE=<dir>; a change inside the spread reads unresolved.
 # SCENES names some by their path under assets/scenes/ without .scene (default:
 # every one, subfolders included); RES=WxH overrides 1920x1080. PROFILE=1 adds a
-# sampling profile of the measured frames (perf on Linux, sample on macOS) as
+# sampling profile of the measured frames (perf) as
 # <scene>.profile.txt and .folded, on a release build with line tables. Each scene's
 # editor round (its own process: Scene-view frames, Play entry, Stop, a save beside the
 # reports) adds the editor. rows; EDITOR=0 skips it. SET=key=value (several, space-separated)

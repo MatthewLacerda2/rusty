@@ -123,22 +123,13 @@ impl Search {
 }
 
 fn places(home: Option<&Path>) -> Vec<PathBuf> {
-    let (system, user): (&[&str], &[&str]) = if cfg!(target_os = "macos") {
-        (
-            &["/Applications/Blender.app/Contents/MacOS/Blender"],
-            &["Applications/Blender.app/Contents/MacOS/Blender"],
-        )
-    } else {
-        (
-            &[
-                "/usr/bin/blender",
-                "/usr/local/bin/blender",
-                "/var/lib/flatpak/exports/bin/org.blender.Blender",
-                "/snap/bin/blender",
-            ],
-            &[".local/share/flatpak/exports/bin/org.blender.Blender"],
-        )
-    };
+    let system = [
+        "/usr/bin/blender",
+        "/usr/local/bin/blender",
+        "/var/lib/flatpak/exports/bin/org.blender.Blender",
+        "/snap/bin/blender",
+    ];
+    let user = [".local/share/flatpak/exports/bin/org.blender.Blender"];
     let user = user.iter().filter_map(|p| Some(home?.join(p)));
     system.iter().map(PathBuf::from).chain(user).collect()
 }

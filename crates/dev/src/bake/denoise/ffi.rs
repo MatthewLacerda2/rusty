@@ -5,9 +5,9 @@ use libloading::Library;
 
 pub const RUSTY_OIDN: &str = "RUSTY_OIDN";
 
-pub const INSTALL: &str = "install Open Image Denoise 2 (macOS: `brew install \
-    open-image-denoise`; Arch: `pacman -S openimagedenoise`; elsewhere the release \
-    from github.com/RenderKit/oidn/releases, with RUSTY_OIDN naming its folder)";
+pub const INSTALL: &str = "install Open Image Denoise 2 (Arch: `pacman -S \
+    openimagedenoise`; elsewhere the release from github.com/RenderKit/oidn/releases, \
+    with RUSTY_OIDN naming its folder)";
 
 const OIDN_DEVICE_TYPE_CPU: c_int = 1;
 const OIDN_FORMAT_FLOAT3: c_int = 3;
@@ -23,14 +23,10 @@ pub const KEEP_TEXELS: usize = 128 * 128;
 type RawDevice = *mut c_void;
 type Filter = *mut c_void;
 
-const NAMES: &[&str] = if cfg!(target_os = "macos") {
-    &["libOpenImageDenoise.2.dylib", "libOpenImageDenoise.dylib"]
-} else {
-    &["libOpenImageDenoise.so.2", "libOpenImageDenoise.so"]
-};
+const NAMES: &[&str] = &["libOpenImageDenoise.so.2", "libOpenImageDenoise.so"];
 
-/// After the loader's search: Homebrew's (Apple silicon), then `/usr/local`'s.
-const FOLDERS: &[&str] = &["/opt/homebrew/lib", "/usr/local/lib"];
+/// After the loader's search: `/usr/local`'s.
+const FOLDERS: &[&str] = &["/usr/local/lib"];
 
 pub struct Api {
     new_device: unsafe extern "C" fn(c_int) -> RawDevice,

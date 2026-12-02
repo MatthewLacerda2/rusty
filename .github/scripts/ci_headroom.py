@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Files a CI job that ran close to its `timeout-minutes` as an issue on the board (#2276).
 
-Three CI jobs crept up to their timeouts unnoticed (the macOS leg twice, #1976
-and #2276, the Linux `build-test` once, #2264), and each time the first sign was
+Three CI jobs crept up to their timeouts unnoticed (a cross-platform leg twice,
+#1976 and #2276, the Linux `build-test` once, #2264), and each time the first sign was
 a cancelled run on `main`. This is the sign that comes earlier: after every
 completed `ci` run on `main` (`main-health.yml`, beside `main-health.sh`), each
 job's wall time is compared with its own `timeout-minutes`, read from the

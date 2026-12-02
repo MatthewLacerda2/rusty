@@ -126,7 +126,7 @@ pub fn is_import_cache(path: &Path) -> bool {
     paths::to_slash(path).contains(IMPORT_CACHE_DIR)
 }
 
-/// Rebuilt from components: on Linux and macOS `\` is part of a file name.
+/// Rebuilt from components: on Linux `\` is part of a file name.
 fn project_relative(root: &Path, path: &Path) -> Result<Option<PathBuf>, ImportError> {
     if !root.join(project::PROJECT_FILE).is_file() {
         return Ok(None);

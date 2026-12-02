@@ -119,18 +119,5 @@ class Arguments(unittest.TestCase):
         self.assertIsNone(reclaim.Machine().written(Path(tempfile.gettempdir()), 0))
 
 
-class Lsof(unittest.TestCase):
-    def test_reads_cwd_and_program_with_the_command(self):
-        out = "p12\ncsleep\nfcwd\nn/a/b\nftxt\nn/a/b/bin\np13\ncsh\nfcwd\nn/c\n"
-        self.assertEqual(use.parse_lsof(out), [(12, Path("/a/b"), "sleep"), (12, Path("/a/b/bin"), "sleep"),
-                                               (13, Path("/c"), "sh")])
-
-    def test_no_lsof_output_is_unknown_not_empty(self):
-        if Path("/proc/self/cwd").exists():
-            self.skipTest("Linux reads /proc, not lsof")
-        answer = lambda *argv: subprocess.CompletedProcess(argv, 1, "", "")
-        self.assertIsNone(use.processes(answer))
-
-
 if __name__ == "__main__":
     unittest.main()

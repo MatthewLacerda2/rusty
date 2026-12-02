@@ -1,4 +1,4 @@
-"""`memory_floor.py` reads the runner's available memory on both platforms and
+"""`memory_floor.py` reads the runner's available memory and
 keeps the lowest seen (#2363); a floor it cannot read informs, never fails."""
 
 from __future__ import annotations
@@ -12,24 +12,10 @@ from pathlib import Path
 import memory_floor
 
 MEMINFO = "MemTotal:       16384000 kB\nMemFree:         1000000 kB\nMemAvailable:    8192000 kB\n"
-VM_STAT = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
-Pages free:                               1000.
-Pages active:                             9000.
-Pages inactive:                           2000.
-Pages speculative:                         500.
-Pages purgeable:                           500.
-"Translation faults":                   123456.
-"""
-
 
 class Read(unittest.TestCase):
     def test_linux_takes_mem_available_not_mem_free(self):
         self.assertEqual(memory_floor.linux(MEMINFO), (8192000, 16384000))
-
-    def test_mac_counts_free_inactive_and_speculative_not_active_or_purgeable(self):
-        available, total = memory_floor.mac(VM_STAT, str(7 * 1024 ** 3))
-        self.assertEqual(available, 3500 * 16384 // 1024)
-        self.assertEqual(total, 7 * 1024 ** 2)
 
     def test_a_meminfo_without_mem_available_raises_for_the_watch_to_record(self):
         with self.assertRaises(KeyError):

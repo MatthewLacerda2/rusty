@@ -70,19 +70,6 @@ fn a_shipped_layout_finds_its_engine_and_project_beside_the_executable() {
     std::fs::create_dir_all(ship.join("project").join("assets")).unwrap();
     assert_eq!(find_engine_dir(&ship), Some(ship.join("engine")));
     assert_eq!(find_packaged_project(&ship), Some(ship.join("project")));
-
-    let bundle = fresh("bundle").join("Game.app").join("Contents");
-    let (macos, res) = (bundle.join("MacOS"), bundle.join("Resources"));
-    std::fs::create_dir_all(&macos).unwrap();
-    std::fs::create_dir_all(res.join("engine").join("shaders")).unwrap();
-    std::fs::write(res.join("engine/shaders/common.wgsl"), "").unwrap();
-    std::fs::create_dir_all(res.join("project").join("assets")).unwrap();
-    let found = find_engine_dir(&macos).unwrap();
-    assert!(
-        found.join("shaders").join("common.wgsl").is_file(),
-        "{found:?}"
-    );
-    assert!(find_packaged_project(&macos).is_some());
     assert_eq!(find_packaged_project(&fresh("bare")), None);
 }
 

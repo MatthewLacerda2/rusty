@@ -59,10 +59,10 @@ fn a_root_counts_brackets_outside_string_literals() {
 
 #[test]
 fn a_submodule_keeps_its_inner_attributes() {
-    let src = "#![cfg(target_os = \"macos\")]\nuse crate::a;\n";
+    let src = "#![cfg(target_os = \"linux\")]\nuse crate::a;\n";
     assert_eq!(
         fold::caller(src, "m", "fixture", false, &[]),
-        "#![cfg(target_os = \"macos\")]\nuse crate::m::a;\n"
+        "#![cfg(target_os = \"linux\")]\nuse crate::m::a;\n"
     );
 }
 

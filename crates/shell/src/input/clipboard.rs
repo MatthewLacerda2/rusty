@@ -10,9 +10,9 @@ pub trait ClipboardSource {
 }
 
 /// Whether a key press with these modifiers may be a paste, so the clipboard is
-/// captured for the tick it lands on: Ctrl (Linux) or Cmd (macOS) is held.
+/// captured for the tick it lands on: Ctrl is held.
 pub fn is_shortcut(modifiers: ModifiersState) -> bool {
-    modifiers.control_key() || modifiers.super_key()
+    modifiers.control_key()
 }
 
 /// Snapshot the OS clipboard into the sim; no text reads as `""`. Only where a paste can
@@ -77,7 +77,8 @@ mod tests {
     #[test]
     fn only_ctrl_or_cmd_chords_capture() {
         assert!(is_shortcut(ModifiersState::CONTROL));
-        assert!(is_shortcut(ModifiersState::SUPER | ModifiersState::SHIFT));
+        assert!(is_shortcut(ModifiersState::CONTROL | ModifiersState::SHIFT));
+        assert!(!is_shortcut(ModifiersState::SUPER));
         assert!(!is_shortcut(ModifiersState::SHIFT));
         assert!(!is_shortcut(ModifiersState::empty()));
     }

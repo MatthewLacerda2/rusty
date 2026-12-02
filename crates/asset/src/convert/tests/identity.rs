@@ -61,7 +61,7 @@ proptest! {
     #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
 
     /// Distinct sources, distinct caches: the cache path keeps the whole source
-    /// path, a `\` included (part of a file name on Linux and macOS).
+    /// path, a `\` included (part of a file name on Linux).
     #[test]
     fn distinct_sources_get_distinct_caches(a in source(), b in source()) {
         let root = project();

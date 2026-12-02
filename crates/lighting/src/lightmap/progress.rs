@@ -14,7 +14,6 @@ pub trait BakeObserver: Send + Sync {
     /// batches per thread.
     fn batch_started(&self, chart: usize);
     fn batch_finished(&self, chart: usize, texels: usize);
-    fn chart_finished(&self, _chart: usize) {}
 }
 
 #[derive(Clone, Default)]
@@ -166,11 +165,8 @@ impl BakeProgress {
         }
     }
 
-    pub(super) fn mesh_done(&self, chart: usize) {
+    pub(super) fn mesh_done(&self) {
         self.meshes_done.fetch_add(1, Ordering::Relaxed);
-        if let Some(observer) = &self.observer.0 {
-            observer.chart_finished(chart);
-        }
     }
 
     pub(super) fn advance(&self, texels: u64) {

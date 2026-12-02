@@ -53,8 +53,4 @@ impl BakeObserver for MeshClocks {
             nanos.fetch_add(from.elapsed().as_nanos() as u64, Ordering::Relaxed);
         }
     }
-
-    fn chart_finished(&self, _chart: usize) {
-        crate::memory::relieve();
-    }
 }

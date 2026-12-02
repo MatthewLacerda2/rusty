@@ -253,11 +253,11 @@ gilrs = "0.11.2"
 # The editor's watch on the project's files (#1327): a change made outside the engine
 # (Blender, an image editor) is noted like an engine write, so every path-keyed cache
 # reloads it. Editor-only: a shipped game never watches its files. Its default
-# features are cut to the FSEvents backend on macOS; on Linux its inotify crate is
-# already in the tree through gilrs (same version), and it adds mio for its loop.
-notify = { version = "8.2", default-features = false, features = ["macos_fsevent"] }
+# features are off; its inotify crate is already in the tree through gilrs (same
+# version), and it adds mio for its loop.
+notify = { version = "8.2", default-features = false }
 # The OS clipboard for `Input.GetClipboard` / `SetClipboard` (#612), read by the shell
-# in both frontends: X11 and macOS. Already in the tree through egui-winit (same
+# in both frontends: its X11 half. Already in the tree through egui-winit (same
 # version), but the player build has no egui. egui-winit's `clipboard` feature also
 # turns on its `image-data`.
 arboard = { version = "3.6.1", default-features = false }
@@ -273,16 +273,6 @@ symphonia = { version = "0.6", default-features = false, features = ["mp3", "ogg
 # `dlopen`ed, never linked, and a bake without it filters. Already in the tree
 # through wgpu; same version. `dev` only: a shipped game never bakes.
 libloading = { version = "0.8.9" }
-# The editor's Dock icon (#669): winit has no window icon on macOS, so it is set on
-# `NSApplication`. The same versions arboard already brings into the tree.
-objc2 = "0.6.4"
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSData"] }
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSImage", "NSResponder"] }
-# `make bench-scenes`' GPU memory on Metal (the device's `currentAllocatedSize`) and
-# peak memory footprint (`task_info(TASK_VM_INFO)`): the versions wgpu-hal already
-# brings into the tree.
-objc2-metal = { version = "0.3.2", default-features = false, features = ["std", "MTLDevice"] }
-mach2 = "0.6.0"
 # `make bench-scenes PROFILE=1` on Linux: the CLOCK_MONOTONIC reading that cuts the
 # measured frames out of a perf recording (`-k CLOCK_MONOTONIC`); already in the tree.
 libc = "0.2.191"

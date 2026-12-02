@@ -123,7 +123,7 @@ mod tests {
     }
 
     fn absent_address() -> String {
-        // lint: allow(test-temp-dir) a Unix socket path must stay short (sun_path is 104 bytes on macOS)
+        // lint: allow(test-temp-dir) a Unix socket path must stay short (sun_path is 108 bytes on Linux)
         std::env::temp_dir()
             .join(format!("rusty-attach-absent-{}.sock", std::process::id()))
             .display()

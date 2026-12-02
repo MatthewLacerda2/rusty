@@ -16,11 +16,8 @@ memory seen, the total, the sample count and the samples it could not read;
 `report` prints one `memory:` line. A sample that fails keeps the floor already
 collected and the watch goes on. Each rewrite goes to a temporary file renamed
 over the last, so the `kill` that ends the watch never leaves a half-written one.
-Available memory is Linux's `MemAvailable` (`/proc/meminfo`) and, on macOS, the
-sum of `vm_stat`'s free, inactive and speculative pages: what the kernel can hand
-out without swapping. Purgeable pages are left out, since macOS may count them
-inside those queues as well, so the figure errs low rather than counting a page
-twice. A sampler that could not read the memory, or never ran, prints why and
+Available memory is Linux's `MemAvailable` (`/proc/meminfo`): what the kernel
+can hand out without swapping. A sampler that could not read the memory, or never ran, prints why and
 exits 0: this informs, it never gates.
 """
 
@@ -28,16 +25,9 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
 import sys
 import time
 from pathlib import Path
-
-#: `vm_stat`'s pages that can be handed out without swapping, summed. Not
-#: `Pages purgeable`: those may sit on the inactive or speculative queue already,
-#: and a floor that errs low is the safe side for raising a cap.
-MAC_AVAILABLE = ("Pages free", "Pages inactive", "Pages speculative")
-
 
 def linux(meminfo: str) -> tuple[int, int]:
     """(available, total) KiB from `/proc/meminfo`'s text."""
@@ -45,18 +35,8 @@ def linux(meminfo: str) -> tuple[int, int]:
     return int(fields["MemAvailable"]), int(fields["MemTotal"])
 
 
-def mac(vm_stat: str, memsize: str) -> tuple[int, int]:
-    """(available, total) KiB from `vm_stat`'s and `sysctl -n hw.memsize`'s text."""
-    page = int(re.search(r"page size of (\d+) bytes", vm_stat)[1])
-    pages = dict(re.findall(r'^"?([\w ]+?)"?:\s+(\d+)\.$', vm_stat, flags=re.M))
-    return sum(int(pages.get(k, 0)) for k in MAC_AVAILABLE) * page // 1024, int(memsize) // 1024
-
-
 def sample() -> tuple[int, int]:
     """This machine's (available, total) KiB."""
-    if sys.platform == "darwin":
-        run = lambda *cmd: subprocess.run(cmd, capture_output=True, text=True, check=True).stdout  # noqa: E731
-        return mac(run("vm_stat"), run("sysctl", "-n", "hw.memsize"))
     return linux(Path("/proc/meminfo").read_text())
 
 
@@ -101,7 +81,7 @@ def watch(path: Path, interval: float = 1.0, read=sample, samples: int | None = 
     while samples is None or samples > 0:
         try:
             floor = lower(floor, read())
-        except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as e:
+        except (OSError, KeyError, TypeError, ValueError) as e:
             failed, err = failed + 1, str(e)
         write(path, record(floor, failed, err))
         samples = None if samples is None else samples - 1

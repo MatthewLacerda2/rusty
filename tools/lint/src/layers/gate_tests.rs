@@ -21,7 +21,7 @@ fn test_and_all_with_test_are_gates() {
 fn any_not_and_lookalikes_are_not_gates() {
     for attr in [
         "#[cfg(any(test, feature = \"x\"))]",
-        "#[cfg(any(target_os = \"macos\", test))]",
+        "#[cfg(any(target_os = \"linux\", test))]",
         "#[cfg(not(test))]",
         "#[cfg(all(feature = \"dev\", not(test)))]",
         "#[cfg(feature = \"testing\")]",

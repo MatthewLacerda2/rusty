@@ -649,7 +649,7 @@ one name and never drift.
   A reference splits on its **first** `::`: the sub-object name after it may itself
   hold `::` (`hero.glb::Body::Mesh`, taken verbatim from the model), so the path before
   it must end in a model extension and must not hold `::`. That is rusty's rule, not
-  the OS's (macOS and Linux allow `:` in names); a project folder whose own name holds
+  the OS's (Linux allows `:` in names); a project folder whose own name holds
   `::` is fine, because references are project-relative. A model under a folder such
   as `assets/my::kit/` is refused with an error naming the path and the rule, never
   spawned with a mesh that loads empty.

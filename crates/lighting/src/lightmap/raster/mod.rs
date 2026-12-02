@@ -83,7 +83,7 @@ pub(super) fn rasterize(mesh: &BakeMesh, size: u32) -> Vec<TexelPoint> {
     rasterize_surface(&mesh.surface(), size, size)
 }
 
-/// Sized once: macOS's footprint keeps each doubling's freed block.
+/// Sized once: no doubling frees a large block.
 pub(super) fn rasterize_counted(mesh: &BakeMesh, size: u32, count: usize) -> Vec<TexelPoint> {
     walk(
         &mesh.surface(),

@@ -45,7 +45,7 @@ NEEDS = {"release": 2 * GIB, "debug": 12 * GIB}
 EXTRA = {"bench-scenes": 0, "play": GIB // 4}
 HEADROOM = 2 * GIB  # left free after the build: git, logs, the queue supervisor
 SHOWN = 5  # trees named in a refusal, largest first
-# What git and the OS say when a write found the disk full (Linux; git's own; macOS).
+# What git and the OS say when a write found the disk full (the kernel's; git's own; another).
 FULL = ("no space left on device", "out of diskspace", "disk full")
 
 

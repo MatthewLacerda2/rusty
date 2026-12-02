@@ -2,7 +2,7 @@
 
 Mirrors Unity's `EditorApplication.isPlaying` (#1360): enter and leave Play from a
 script, the console or an agent, so a play-test needs no one to press Play (by
-hand: the header's Play button, or **Ctrl+P** (Cmd+P on macOS), which enters and
+hand: the header's Play button, or **Ctrl+P**, which enters and
 leaves Play from wherever the keyboard is, a text field or the Game view holding
 the cursor included, as Unity's does). And
 Unity's `Undo` (#1631): step the edit-mode history back and forth. Registered
@@ -125,8 +125,8 @@ Editor.ResetGameViewSize()               -- back to the panel
 
 ### Undo and Redo
 
-Unity's `Undo` (#1631): the same history as **Ctrl+Z** / **Ctrl+Shift+Z** (Cmd on
-macOS; Ctrl+Y redoes too) and **Edit ▸ Undo / Redo**. Every edit-mode change is
+Unity's `Undo` (#1631): the same history as **Ctrl+Z** / **Ctrl+Shift+Z** (Ctrl+Y
+redoes too) and **Edit ▸ Undo / Redo**. Every edit-mode change is
 recorded, whoever made it: an Inspector field, the gizmo, the hierarchy, a menu, and
 every API call from the console, a script line or an agent.
 

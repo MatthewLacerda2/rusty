@@ -64,7 +64,7 @@ fn a_missing_folder_is_flagged_and_named_by_its_last_component() {
 }
 
 #[test]
-fn the_config_dir_follows_the_platform() {
+fn the_config_dir_follows_xdg() {
     let env = |pairs: &'static [(&'static str, &'static str)]| {
         move |name: &str| {
             let hit = pairs.iter().find(|(k, _)| *k == name);
@@ -73,16 +73,9 @@ fn the_config_dir_follows_the_platform() {
     };
     assert_eq!(config_dir(env(&[])), None, "no home, no list");
     let home = config_dir(env(&[("HOME", "/home/u"), ("XDG_CONFIG_HOME", "")]));
-    if cfg!(target_os = "macos") {
-        assert_eq!(
-            home.unwrap(),
-            Path::new("/home/u/Library/Application Support/rusty")
-        );
-    } else {
-        assert_eq!(home.unwrap(), Path::new("/home/u/.config/rusty"));
-        let xdg = config_dir(env(&[("HOME", "/home/u"), ("XDG_CONFIG_HOME", "/x")]));
-        assert_eq!(xdg.unwrap(), Path::new("/x/rusty"));
-    }
+    assert_eq!(home.unwrap(), Path::new("/home/u/.config/rusty"));
+    let xdg = config_dir(env(&[("HOME", "/home/u"), ("XDG_CONFIG_HOME", "/x")]));
+    assert_eq!(xdg.unwrap(), Path::new("/x/rusty"));
 }
 
 #[test]

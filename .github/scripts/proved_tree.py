@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """`proved_tree.py` — was this push to `main`, or this PR run's merge, already proved by a run of its tree? (#1784)
 
-Every merge to `main` re-ran the whole of `ci` (~17 minutes of Linux and macOS
-runners) and `lint`, re-proving a tree the merge queue had just proved on the
+Every merge to `main` re-ran the whole of `ci` (~17 minutes of runners) and `lint`, re-proving a tree the merge queue had just proved on the
 pull request. It never blocked a merge, but it held runners the queue waited on:
 on 2026-11-04 the run for #1711 waited up to 13 minutes for one beside such a
 push run. So a gating workflow's `changes` job asks this script, on a push to

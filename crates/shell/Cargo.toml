@@ -43,11 +43,6 @@ winit = { workspace = true }
 [target.'cfg(target_os = "linux")'.dependencies]
 smithay-clipboard = { workspace = true }
 
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2 = { workspace = true }
-objc2-app-kit = { workspace = true }
-objc2-foundation = { workspace = true }
-
 [dev-dependencies]
 rusty-components = { workspace = true }
 rusty-procgen = { workspace = true }

@@ -141,15 +141,7 @@ pub const LAYERS: &[Layer] = &[
             "ui",
         ],
     )
-    .uses(&[
-        "bytemuck",
-        "image",
-        "ktx2",
-        "naga_oil",
-        "objc2_metal",
-        "pollster",
-        "wgpu",
-    ]),
+    .uses(&["bytemuck", "image", "ktx2", "naga_oil", "pollster", "wgpu"]),
     platform(
         "dev",
         &[
@@ -175,7 +167,6 @@ pub const LAYERS: &[Layer] = &[
         "image",
         "libc",
         "libloading",
-        "mach2",
         "mlua",
         "pollster",
     ]),
@@ -226,9 +217,6 @@ pub const LAYERS: &[Layer] = &[
         "gilrs",
         "image",
         "notify",
-        "objc2",
-        "objc2_app_kit",
-        "objc2_foundation",
         "pollster",
         "smithay_clipboard",
         "wgpu",

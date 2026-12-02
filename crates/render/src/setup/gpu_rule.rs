@@ -17,7 +17,7 @@ pub(crate) fn check_current_thread() {
     assert!(
         !name.contains("::") || is_gpu_test(name, integration),
         "test `{name}` builds a headless renderer but its name does not mark it as a \
-         GPU test, so nextest will not cap it with the others (the `gpu` or `gpu-macos` \
+         GPU test, so nextest will not cap it with the others (the `gpu` \
          test group in .config/nextest.toml). Start the test function's name with `gpu_`, or move an \
          integration test under tests/gpu/. See docs/testing.md."
     );
