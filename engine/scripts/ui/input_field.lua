@@ -1,6 +1,6 @@
 -- Unity's `InputField`. Enter submits a SingleLine field (`on_submit`) and
 -- breaks the line in MultiLine; Escape restores the text it had when focused.
--- Cmd works for Ctrl on macOS. The caret blinks on unscaled time.
+-- The caret blinks on unscaled time.
 --
 -- Owner API (via `Scene.GetScript(id, "input_field")`):
 --   text
@@ -154,7 +154,6 @@ end
 local function shift() return Input.IsKeyDown("LEFTSHIFT") or Input.IsKeyDown("RIGHTSHIFT") end
 local function ctrl()
     return Input.IsKeyDown("LEFTCONTROL") or Input.IsKeyDown("RIGHTCONTROL")
-        or Input.IsKeyDown("LEFTSUPER") or Input.IsKeyDown("RIGHTSUPER")
 end
 
 local function move_to(p, extend)

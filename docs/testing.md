@@ -267,8 +267,8 @@ its check and its command changed to match).
 - The sim must stay deterministic (fixed timestep, seeded RNG, no wall-clock in the
   tick) so harness/scenario tests are reproducible.
 - A bake (a procgen texture, a capture) is byte-identical **on one machine**, not
-  across architectures: `f32` transcendentals come from each platform's libm, so
-  macOS aarch64 and Linux x86_64 differ in the last bits (#1487). A test compares two
+  across architectures: `f32` transcendentals come from each machine's libm, so
+  aarch64 and x86_64 differ in the last bits (#1487). A test compares two
   bakes made on the same machine, never a bake against a committed hash or pixel bytes.
 - Two renders of the same scene with the same renderer are byte-identical on **every**
   adapter, Metal included, so a GPU test compares them exactly, with no tolerance.
@@ -417,7 +417,7 @@ way locally (quiet, every binary, the failing tests named at the end), and
 
 Handy forms: `cargo nextest run -E 'test(physics_)'` (filter by name),
 `cargo nextest list` (what would run), `cargo nextest show-config test-groups`
-(which tests the GPU group below holds, `gpu` or `gpu-macos`).
+(which tests the `gpu` group below holds).
 
 ## One integration-test binary
 Cargo's default builds **each** `tests/*.rs` as its own executable, and each one links
@@ -550,8 +550,7 @@ What links them, and what was measured against it, so it is not measured twice:
 - **The linker is already `lld`.** rustc links `x86_64-unknown-linux-gnu` through
   its bundled `rust-lld` (`cc -fuse-ld=lld`, the default since 1.90), so Linux dev
   machines, cloud containers and CI's runners all use it with nothing configured
-  (`rustc --print link-args` shows it). macOS links with Apple's `ld` (the one Xcode
-  ships). `mold` is not set anywhere: a linker named in `.cargo/config.toml` would
+  (`rustc --print link-args` shows it). `mold` is not set anywhere: a linker named in `.cargo/config.toml` would
   have to exist on every machine that builds. Relinking `play` alone (one link,
   warm page cache): `lld` 0.95 s and 1.05 GB peak, `gold` 4.5 s, GNU `ld` 7.7 s.
 - **Debug info is not what the linker spends time on.** Dependencies already build
@@ -605,7 +604,7 @@ The `dev` suite (#2352). The default-feature suite, `make test`'s first pass and
 `build-test (default, 1/1)`, runs nextest with `-E 'not group(gpu*)'` (the Makefile's
 `DEFAULT_SUITE`, `make test-explore`'s default pass too): it **compiles every test
 target** of the default build, so a default-only build break still fails, and runs
-every test except the GPU group (`gpu`, `gpu-macos` on macOS). `--features dev` only adds to the default
+every test except the `gpu` group. `--features dev` only adds to the default
 features, so the `dev` run builds and draws each of those GPU tests too; what it
 cannot see is code that exists only *without* `dev`. So the split rests on `dev`
 only *adding* code, and the `gpu-default-only` lint (`docs/linting.md`) checks the
@@ -728,20 +727,15 @@ first, so a number tuned there is first seen failing on the second, by whoever r
 maps, and a software adapter (lavapipe) allocates all of that in system RAM shared with rustc — so
 unbounded parallel renderers exhausted memory and failed *unrelated* tests with a bare
 `Queue::write_texture: Not enough memory left.` (#366). Two caps, one per runner, each
-with one number per platform:
-
-| Platform | nextest group | Cap | What measured it |
-|---|---|---|---|
-| Linux (lavapipe) | `gpu` | 2 | 3 on a 4-core CI runner was no faster on the lighter `dev` shard and slower on the busier one: lavapipe renders on the CPU, so a third renderer only shares the cores (#985, #2363) |
-| macOS (Metal) | `gpu-macos` | 3 | on a 3-core CI runner the heavier shard is bound by the cap at 2 and by its cores at 3. Over four runs at 3 against two at 2, the slowest shard's test run fell from 589–604 s to 507–592 s (mean about 596 → 540 s, a tenth), and the round's last-ending job from 800–905 s to 735–885 s (mean about 852 → 815 s, about 4%): a small gain, within the runners' run-to-run spread for the whole job. At least 2.7 of 7 GiB stayed free (#2363) |
+**2**: 3 on a 4-core CI runner was no faster on the lighter `dev` shard and slower on
+the busier one, since lavapipe renders on the CPU and a third renderer only shares the
+cores (#985, #2363).
 
 - **nextest (the gate):** every test is its own process, so nothing in-process can see
   its neighbours. The GPU **test group** in `.config/nextest.toml` bounds how many GPU
-  tests run at once. A test group has no platform key, so each platform has its own,
-  picked by a platform-keyed override with the one filter; a filter names both as
-  `group(gpu*)`.
-- **`cargo test`:** `MAX_CONCURRENT_HEADLESS` in `crates/render/src/setup/budget.rs` (one
-  per `cfg(target_os)`) bounds
+  tests run at once: the `gpu` group, picked by an override with the one filter; a
+  filter names it as `group(gpu*)`.
+- **`cargo test`:** `MAX_CONCURRENT_HEADLESS` in `crates/render/src/setup/budget.rs` bounds
   how many renderers are alive in the one process, enforced by an RAII permit the
   renderer holds for its whole life. It applies to the normal library build, not just
   `cfg(test)`, because the screenshot integration tests reach the renderer indirectly
@@ -752,7 +746,7 @@ with one number per platform:
   the engine builds both, as a capture host beside a bake does). Any other thread
   waiting past 180 s panics with an explanation.
 
-Keep each platform's two numbers equal; `make scripts` fails when they differ, and holds the
+Keep the two numbers equal; `make scripts` fails when they differ, and holds the
 nextest settings above (no retries, `fail-fast = false`, the timeouts) in place
 (`.github/scripts/tests/test_gpu_config.py`, #978). If a new GPU test makes CI run out
 of memory, **lower both to 1** before weakening the test. Every suite job prints the
@@ -793,7 +787,7 @@ on `PATH` or named by `RUSTY_BLENDER`:
 
 That filter takes in Blender's converter fingerprint
 (`converter_fingerprints_hold_for_blender`, *Converter fingerprints* below), whose
-rows are Linux's at the Blender CI pins: with another Blender, or on macOS, it fails
+rows are the ones at the Blender CI pins: with another Blender it fails
 on the program or the hash, not on a bug. Add `and not test(converter_fingerprints)`
 to the filter there.
 
@@ -990,8 +984,7 @@ all**: on an 8-core SMT desktop `runner` reads 238 to 249 yardsticks alone and 2
 284 beside a full-parallel cold `cargo build` (1.15×), where its CPU time rose 1.92×
 (before its long run was halved; the heaviest game is now `showroom`, 216 on CI's
 ubuntu, and `BUDGET`'s comment has every count). So the bar of 380 catches a
-regression of about 1.6× on an idle machine and about 1.35× under heavy load; on
-macOS, where the games wait on Metal more than they compute, only a CPU-bound one.
+regression of about 1.6× on an idle machine and about 1.35× under heavy load.
 A game over budget fails by name with its CPU time and its yardsticks, so the game
 whose defaults grew is the one made cheaper. Wall time is only a hang guard: a game
 still running after `HANG` (450 s) is killed and fails as hung. CPU time counts every
@@ -1377,8 +1370,8 @@ every binary's open makes them.
     with the world's record of them, so the save keeps them as Ctrl+S does, where
     a Save As would rewrite them): one sample a run, wall clock as `load_ms` is (a
     disk write and an allocation do not shrink with the CPU clock), each with its
-    spread; `play_rss_mb` (the resident memory, Linux `VmRSS`, macOS
-    `phys_footprint`, after Play entry less before it) is the **first run's** alone,
+    spread; `play_rss_mb` (the resident memory, `VmRSS`, after Play
+    entry less before it) is the **first run's** alone,
     what one Play costs a fresh editor: Stop frees the snapshot and the Play scene,
     but the pages stay resident and the later runs' Play re-uses them.
 
@@ -1449,17 +1442,14 @@ every binary's open makes them.
     so the copy stands alone and the project is only ever read; a link looping
     back, and what is neither a file nor a folder, are left out. A copy or a load
     that fails leaves the row out with a warning, and the bench goes on;
-  - `rss_peak_mb`: the process's peak resident memory (Linux `VmHWM`; macOS
-    `task_info(TASK_VM_INFO)`'s `ledger_phys_footprint_peak`);
+  - `rss_peak_mb`: the process's peak resident memory (`VmHWM`);
   - `gpu_mb`: the renderer's GPU memory after the run, once the device has
     freed what the run dropped (the clock probe). Vulkan (Linux) and DX12 read
     it from wgpu's allocator report, the blocks it reserved from the device
-    (`total_reserved_bytes`: live allocations and their free space); Metal (macOS)
-    from the device's `currentAllocatedSize`, which also counts what the driver
-    keeps for itself, so the two platforms' figures are close, not equal. The
+    (`total_reserved_bytes`: live allocations and their free space). The
     report names its source, and without one (GL) the row is absent and the report
     says so. Beside it, `gpu_allocated_mb` (what of those blocks live
-    allocations use, where the allocator report tells it: not on Metal) and the
+    allocations use, from the same report) and the
     renderer's own resident bytes by kind, which follow the scene where `gpu_mb`
     does not: `gpu_texture_mb` (image textures by path, as many mip levels as
     streaming keeps: the bench streams as a window does, and
@@ -1569,9 +1559,9 @@ every binary's open makes them.
   (`SET=render.shadows=false`); to bisect a GPU-cost difference by feature, run
   one switch at a time on both builds.
 - **a sampling profile**: `PROFILE=1` adds, after each scene's timed run, a run of
-  its own (the profiler's overhead stays out of the timings) under the platform's
-  sampling profiler, keeping only the samples of each viewpoint's measured frames,
-  warm-up excluded. On Linux, one `perf record` covers the whole scene (user
+  its own (the profiler's overhead stays out of the timings) under `perf`, keeping
+  only the samples of each viewpoint's measured frames, warm-up excluded. One
+  `perf record` covers the whole scene (user
   space only, `cycles:u`, or the `cpu-clock:u` timer where there is no cycle
   counter; every thread of the process; stamped with `CLOCK_MONOTONIC`), and its
   samples are cut to the measured windows by timestamp. Its stacks are walked by
@@ -1581,11 +1571,7 @@ every binary's open makes them.
   or add a wrong caller where that code keeps other data in the frame register:
   the self time is exact, the total time is approximate. A frame with no symbol
   is named by the image it ran in (`[libnvidia-eglcore.so.…]`, `[libc.so.6]`),
-  and `[unknown]` is left for a frame with no image either; `sample`'s `???` is
-  such a frame too. On macOS, `sample` is attached for each viewpoint's
-  measured frames, the bench's own thread (the main one) alone: `sample` samples
-  every thread, parked or not, and the others' waits would fill the table. It is
-  a release build with line tables and frame pointers (the `profiling` cargo
+  and `[unknown]` is left for a frame with no image either. It is a release build with line tables and frame pointers (the `profiling` cargo
   profile, its own target folder). That binary runs the whole `PROFILE=1` run,
   so the run's timed rows come from it too, and each report says *timed on the
   profiling build*: on a desktop GPU (an RTX 2060), its `cpu_ms`, `renderer_ms`
@@ -1787,7 +1773,7 @@ without `--set` refuses outright. `SET` takes dotted keys with plain values
 
 Each leg runs in a memory-capped scope of its own on Linux (`systemd-run --user
 --scope`, the cap a fraction of the memory available when the run starts, printed);
-without one (macOS, no user session) the legs run plain and the run says so. The
+without one (no user session) the legs run plain and the run says so. The
 legs' reports stay under `out/bench/ab/pr-<n>/` (`main/`, `pr/`, `main-again/`, the
 yard's runs as `stress/<i>/` inside each),
 and the table, printed and kept as `out/bench/ab/pr-<n>/table.md`, is the PR comment
@@ -2027,7 +2013,7 @@ times on a test the gate passed, each a test leaning on a process of its own (#1
 second (#1844): a runner unlike the gate's finds the next such difference in every
 branch's mutation run. Plain `cargo test` stays the nightly `cargo-test.yml` signal,
 where a runner difference is the finding. The mutation jobs render: they install
-lavapipe and set `RUSTY_REQUIRE_GPU=1` (#785), and the nextest GPU group (`gpu`, `gpu-macos` on macOS) bounds them.
+lavapipe and set `RUSTY_REQUIRE_GPU=1` (#785), and the nextest `gpu` group bounds them.
 Doctests are left out: nextest doesn't run them (`make test` does), so a mutant only a
 doctest would catch survives. The runs pass `--test-threads 2`: the jobs' `ulimit -v`
 cap (#674) is per process, so it times the test processes running at once stays within
@@ -2209,8 +2195,7 @@ capping the cache at 2 GB (`make setup CACHE_SIZE=4G` to change it; sccache evic
 the oldest entries past the cap). Nothing else sees it: not the main checkout, not
 the user's other projects, not CI, which keeps `Swatinem/rust-cache`. Without sccache
 installed, `make setup` writes nothing. Delete the file to turn it off. The cache
-lives in sccache's default directory (`~/.cache/sccache` on Linux,
-`~/Library/Caches/Mozilla.sccache` on macOS) and holds a few hundred MB per
+lives in sccache's default directory (`~/.cache/sccache`) and holds a few hundred MB per
 dependency set, compressed — count it when checking `df -h`.
 
 What it does and does not cache, as measured when it was adopted (#492 has the

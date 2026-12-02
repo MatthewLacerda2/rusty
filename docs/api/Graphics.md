@@ -1182,7 +1182,7 @@ prepass and the upsample scales with the divisor. The frame stats report it
 `depth_prepass`, `ssao` and `ssao_blur`; see `Debug`). `SetSsaoActive(false)` —
 or intensity `0` — skips the occlusion, blur and upsample, and the prepass unless
 something else still needs it: SSIL, or a camera the GPU culls where depth priming
-runs (not on macOS), which then draws only its late set (`Lighting.md`, *GPU
+runs, which then draws only its late set (`Lighting.md`, *GPU
 occlusion culling*).
 
 ### Quality presets

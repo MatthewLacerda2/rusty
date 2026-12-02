@@ -779,15 +779,15 @@ Each widget's inspector fields (its script's `fields` schema) and owner API:
   rects), `Placeholder` (shown while empty), `Text` and the `Caret`. Focusing it
   by keyboard selects everything; a click places the caret and a drag selects.
   While focused it takes typed text (`Input.GetTextInput`), Backspace, Delete,
-  Left / Right, Home / End, Shift to extend a selection and Ctrl / Cmd+A to select
+  Left / Right, Home / End, Shift to extend a selection and Ctrl+A to select
   all; `SingleLine` sends Up / Down to the start / end and Enter to `on_submit`,
   `MultiLine` moves between lines and breaks the line on Enter. Escape restores
   the text it had when focused and lets go. `content_type`: `Standard`,
   `Integer`, `Decimal` or `Password` (shown as `*`); `char_limit` 0 is unlimited.
   The text scrolls to keep the caret in view (its position comes from
-  `Text.MeasureString`). Lines break only at `\n` — no word wrap. Ctrl / Cmd+C
-  and Ctrl / Cmd+X copy and cut the selection to the clipboard
-  (`Input.SetClipboard`); Ctrl / Cmd+V pastes `Input.GetClipboard()` over the
+  `Text.MeasureString`). Lines break only at `\n` — no word wrap. Ctrl+C
+  and Ctrl+X copy and cut the selection to the clipboard
+  (`Input.SetClipboard`); Ctrl+V pastes `Input.GetClipboard()` over the
   selection through the same filters as typing, so `content_type` and
   `char_limit` hold and `SingleLine` drops line breaks. A `Password` field never
   copies or cuts. A test or bot stages a paste with `Input.SetClipboard`.

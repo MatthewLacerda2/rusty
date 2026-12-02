@@ -27,9 +27,9 @@ The call only asks: the editor's next frame starts the job, within a frame of th
 call. The job runs whether or not the window draws: with the screen locked or the
 window minimised or covered, the editor still runs its frames, only without
 painting, and steps the job on them, so a bake started from an agent runs to its
-end. On macOS such a frame is skipped at once. On Linux it can wait up to a second
-for the window before it is skipped, so the bake's probe stage runs slower there;
-that the frames go on at all on a hidden Linux window rests on the GPU driver not
+end. Such a frame can wait up to a second for the window before it is skipped, so
+the bake's probe stage runs slower there; that the frames go on at all on a hidden
+window rests on the GPU driver not
 blocking, which has not been tried yet. The request belongs to
 the scene it was made in, so `Scene.New()` / File ▸ New or a load before that frame
 drops it and the status reads `refused` with why; it never bakes a scene you didn't ask about. It has no cancel; the card's Cancel button
@@ -306,7 +306,7 @@ unfinished scene after a crash, an out-of-memory kill or a reboot. It is not Uni
   that names no scene included (it prints why and leaves an unfinished queue as it was).
 - **After a reboot.** The engine cannot start itself when the machine comes back: the
   queue file is what survives. Starting `export --bake-resume` at login is the OS's
-  job, and the engine installs nothing. On Linux, a systemd user unit
+  job, and the engine installs nothing: a systemd user unit
   (`~/.config/systemd/user/rusty-bake.service`, then
   `systemctl --user enable rusty-bake`):
 
@@ -322,25 +322,6 @@ unfinished scene after a crash, an out-of-memory kill or a reboot. It is not Uni
   WantedBy=default.target
   ```
 
-  On macOS, a launchd agent (`~/Library/LaunchAgents/rusty.bake.plist`, then
-  `launchctl load ~/Library/LaunchAgents/rusty.bake.plist`):
-
-  ```xml
-  <?xml version="1.0" encoding="UTF-8"?>
-  <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-  <plist version="1.0">
-  <dict>
-    <key>Label</key><string>rusty.bake</string>
-    <key>ProgramArguments</key>
-    <array>
-      <string>/path/to/rusty/target/release/export</string>
-      <string>--project</string><string>/path/to/game</string>
-      <string>--bake-resume</string>
-    </array>
-    <key>RunAtLoad</key><true/>
-  </dict>
-  </plist>
-  ```
 
 ### Bake files and the scene save
 
@@ -724,21 +705,13 @@ lighting settings (above), whose defaults are the ones listed here.
   page), and with the scene only by its lightmaps' covered texels. Before it
   starts, a bake estimates its peak from those (erring high) and warns, naming
   what holds the peak (finished maps, in flight, OIDN, pages) and the settings to
-  lower, when it passes the memory the machine has free (Linux `MemAvailable`;
-  macOS free and inactive pages); it is refused with the same message when it
-  passes all the machine has. On Linux both are held to the process's memory
+  lower, when it passes the memory the machine has free (`MemAvailable`); it is
+  refused with the same message when it passes all the machine has. Both are held to the process's memory
   cgroup (v2) when one caps it (`systemd-run -p MemoryMax=…`, a container's
   limit): the cap is the total, and what is free is the cap less what the cgroup
   uses (its inactive file cache counted free). Its last console line and its
   report (`peakResidentMB`, below) say the process's peak resident memory, which
-  in a headless bake is the bake's. On macOS that is the peak physical footprint,
-  which also counts large blocks the allocator keeps cached after the bake frees
-  them (dirty, so Activity Monitor's Memory column counts them too). It is
-  libmalloc's cache of freed large blocks, not memory the bake holds: on a test
-  bake it read about 70 MB above the cache-off figure at 8 meshes and about
-  96 MB at 32, far below the 8 MB a mesh it once took. Two readings do not show
-  whether it levels off or keeps growing by about 1 MB a mesh, so the figure
-  reads at least that much above what the bake held. On Linux (glibc), a bake also pins
+  in a headless bake is the bake's. With glibc, a bake also pins
   the allocator's mmap threshold at its default (128 KiB), so every large block
   the bake frees goes back to the system at once; glibc has no way back to its
   adaptive threshold, so this lasts for the rest of the process (an editor
@@ -1141,8 +1114,7 @@ is wholly behind depth the camera drew this frame.
   entities this frame (a viewmodel camera drawing a gun), unless it draws a
   clustered mesh (*Per cluster*, below) with `gpu_cluster_culling` on: culling so
   few costs more than it could hide, so it draws them all, as with its
-  `use_occlusion_culling` off, except that where depth priming runs (never on
-  macOS) a depth prepass of those few still primes its forward pass, as it did
+  `use_occlusion_culling` off, except that where depth priming runs a depth prepass of those few still primes its forward pass, as it did
   while it culled, so overlapping arms and gun shade each pixel once. The floor counts the mesh entities the cull tests
   (mesh particles, a vertex-moving material and an outlined object are never
   tested, so they do not count), not whether the camera is stacked, so an
@@ -1150,8 +1122,8 @@ is wholly behind depth the camera drew this frame.
 - **Cost.** Per camera, a depth-only draw of last frame's set, a compute reduction
   of the depth, and one compute test per opaque mesh; the draw calls stay the same
   (indirect). That first depth is kept: the depth prepass (SSAO's or SSIL's, or,
-  with neither, the one that primes the forward pass where depth priming runs,
-  never on macOS) then draws
+  with neither, the one that primes the forward pass where depth priming runs)
+  then draws
   only the late set, what the test found visible that the first draw left out, so
   a still view pays for its depth once (#2336). The meshes still go through the CPU's frustum and size culls first.
 - **Per cluster** (#1968), the culling half of UE5's Nanite: a static mesh of at

@@ -142,8 +142,8 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   branch leaves them undefined (on Metal they change frame to frame).
   No gate holds it: naga's validator skips the fragment stage's uniformity check, and
   a text match can't tell a per-pixel branch from a uniform one.
-- **The forward fragment stage binds all 16 of Metal's samplers** (a hard cap; none
-  free), counted from the layouts by `setup::limits`' test. A new engine-owned
+- **The forward fragment stage binds all 16 of its samplers** (the engine's cap, wgpu's
+  default; none free), counted from the layouts by `setup::limits`' test. A new engine-owned
   texture in group 0 reads through the shared `s_linear_clamp`
   (`gpu::linear_clamp`), not a sampler of its own; a new material map shares a
   sibling map's sampler, or one is freed first.
@@ -267,7 +267,7 @@ in every layer. The vignette, the smallest real effect, is the worked example: g
 
 ## GPU tests
 - **The name says it renders**: in-crate tests are named `gpu_*`, integration tests
-  live under `tests/gpu/`. nextest's GPU group (`gpu`, `gpu-macos` on macOS) selects them by name (a `gpu::`
+  live under `tests/gpu/`. nextest's `gpu` group selects them by name (a `gpu::`
   path only in the integration binary: this crate's `gpu` module is no GPU mark), and a test that
   builds a renderer without such a name panics in debug (`render::setup::gpu_rule`).
 - A test reaches a GPU only through `render::test_gpu::headless_or_skip`
@@ -280,12 +280,12 @@ in every layer. The vignette, the smallest real effect, is the worked example: g
   to know they rendered. CI has no real GPU (`make test-gpu` on the operator's
   desktop is that check, `docs/testing.md`), so pair anything load-bearing with an adapter-free unit test of the predicate. Lavapipe has no
   `TIMESTAMP_QUERY`: GPU-timing code is measured only on a real GPU (`make bench`).
-- **A tolerance holds on lavapipe, Metal and a real desktop GPU**, and says beside it
+- **A tolerance holds on lavapipe and a real desktop GPU**, and says beside it
   what it was measured on; one added or moved runs on a desktop GPU before it merges
   (`make test-gpu ADAPTER=<gpu>`, `docs/testing.md`, *Which adapters a GPU tolerance
   holds on*).
-- A new GPU test that runs CI out of memory lowers both caps to 1 on its platform (the
-  nextest `gpu` or `gpu-macos` group and `MAX_CONCURRENT_HEADLESS`) before the test is weakened.
+- A new GPU test that runs CI out of memory lowers both caps to 1 (the nextest `gpu`
+  group and `MAX_CONCURRENT_HEADLESS`) before the test is weakened.
 
 ## Pixels
 - **Bless by name, and look.** Re-bless a capture or snapshot by its test name, never

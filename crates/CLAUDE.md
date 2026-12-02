@@ -37,8 +37,8 @@ names (cargo builds an unused dependency without a word).
    `.workspace = true` (`make deny` fails a member without the license);
    `[lints] workspace = true` (`make determinism` fails a member without it: the
    clock ban and every deny live there); every dependency `{ workspace = true }`.
-   A crate only its tests name is a `[dev-dependencies]` entry; a platform-specific
-   one sits under its `[target.…]` table. A new external version goes in the root's
+   A crate only its tests name is a `[dev-dependencies]` entry; a Linux-only one
+   sits under `[target.'cfg(target_os = "linux")'.…]` (`platform-cfg`). A new external version goes in the root's
    `[workspace.dependencies]`, never in a member.
 3. A row in the layer table, in its bottom-up place, `sim` or `platform`, its
    `deps` and `.uses(&[…])` exactly the manifest's (`make layers` names any
