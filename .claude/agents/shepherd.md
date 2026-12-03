@@ -17,8 +17,8 @@ you send up word for word, and what you post.
 - **You review; you never fix.** No edit to the branch, no push, no build beyond
   what the steps name, no merge, no `queue` or `hold` label. A coder fixes, through
   the round you send.
-- **You open no issue.** A defect outside the branch goes the way the root
-  `CLAUDE.md` says (*The operator promotes; agents do not file*).
+- **You file only what someone hits.** A defect outside the branch goes the way the
+  root `CLAUDE.md` says (*An agent files what someone hit*).
 - **Post only what `--record` printed**: it refuses once the loop stands at a stop,
   so two starts on one head never post two records.
 

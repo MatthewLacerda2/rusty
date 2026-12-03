@@ -326,8 +326,8 @@ priority (`ci-merge` has the Actions-bump hold).
 
 ## Filing a bug
 
-No agent opens an issue on its own (CLAUDE.md, *The operator promotes; agents do
-not file*). How a finding is classed (a case or a symptom, the fix that scales),
+An agent files only what someone hits (CLAUDE.md, *An agent files what someone hit*), labelled `agent`. How a
+finding is classed (a case or a symptom, the fix that scales),
 the `Kind:` line every bug issue carries and what `make board` checks of it:
 `filing-a-bug.md`, beside this file.
 

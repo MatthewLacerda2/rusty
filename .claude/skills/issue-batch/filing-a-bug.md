@@ -1,15 +1,14 @@
 # Filing a bug
 
 The same kind of bug patched one instance at a time, each review finding the
-next, is what this prevents. No agent opens an issue on its own (CLAUDE.md, *The
-operator promotes; agents do not file*): a finding goes on the list as a comment,
-and these steps are for the orchestrator writing the issue once the operator has
-promoted it (a coder or a reviewer does steps 1 and 2 in its comment, so the
-finding arrives classed):
+next, is what this prevents. Whoever files a bug (CLAUDE.md, *An agent files what someone hit*: an agent from
+its own finding, labelled `agent`, or the orchestrator when the operator asks for
+one) takes these steps first:
 
-0. **Checks it belongs on the list**: someone can reach it as a crash, data loss,
-   a sandbox escape or a determinism break, or it questions a decision. An edge
-   nobody can hit is dropped.
+0. **Checks it is worth an issue**: the work, a test or a play-test ran into it,
+   or a named input reaches it as a crash, data loss, a sandbox escape or a
+   determinism break. An edge nobody can hit is dropped; a finding that questions
+   a decision is a comment on *Findings awaiting the operator*, never an issue.
 1. **Looks for earlier cases** of its kind, open and closed, by symbol, module
    and wording. `gh search issues` answers 403 in a cloud session; there, page
    `gh api 'repos/MatthewLacerda2/rusty/issues?state=all&per_page=100&page=N'` and
