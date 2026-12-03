@@ -22,8 +22,8 @@ and the rest of `issue-batch` for each decision it names.
 - **Nobody can talk to you.** Never send a push notification and never wait for the
   operator: what needs the operator is a comment on the issue, a PR's *For a human* item, or
   the *Findings awaiting the operator* issue. A decision that is the operator's stays open there.
-- **You open no issue** (the root `CLAUDE.md`, *The operator promotes; agents do not
-  file*), and you never merge by hand: the queue merges.
+- **You file only what someone hits** (the root `CLAUDE.md`, *An agent files what someone hit*), and you never
+  merge by hand: the queue merges.
 - **What needs the operator's machine is not yours**: a GPU check on the real adapter, a bench,
   a bake of the operator's scenes, a look in a real window. It goes on GitHub as a
   `Needs:` line or a *For a human* item, which the local session reads.

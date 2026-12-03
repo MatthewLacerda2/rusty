@@ -9,19 +9,22 @@ it **here**, once, not in the next prompt.
 operator a push notification: a hand-back or a decision goes in the PR
 description and an issue comment, where the orchestrator reads it and decides.
 Use the GitHub MCP tools (`issue_read`, `create_pull_request`,
-`update_pull_request`, `add_issue_comment`); load them with ToolSearch.
+`update_pull_request`, `add_issue_comment`, `issue_write`); load them with ToolSearch.
 
 **A finding is yours to deal with**: fold it in when it's in your way or costs a
 line; otherwise it goes the way the next paragraph says, or is dropped.
 
-**You open no issue** (CLAUDE.md, *The operator promotes; agents do not file*). A
-defect outside your branch that someone can reach as a crash, data loss, a sandbox
-escape or a determinism break is one comment on the open issue titled *Findings
-awaiting the operator*: what it is, the input that shows it, the earlier cases of
-its kind (search answers 403 here, so page the REST issue list and grep it), and
-whether it is a case or a symptom with the fix that scales. An instance of an open
-root issue goes on that issue as a comment. Anything less: say it in your PR's
-description and go on.
+**You file what someone hits, and nothing less** (CLAUDE.md, *An agent files what someone hit*). A defect or a
+gap outside your branch is an issue you open when your work, a test or a run ran
+into it, or when you can name the input that reaches it as a crash, data loss, a
+sandbox escape or a determinism break. Label it `agent` and its type, and say what
+it is, the input that shows it and where you found it. Class a bug first
+(`filing-a-bug.md`): the earlier cases of its kind (search answers 403 here, so
+page the REST issue list and grep it), a case or a symptom with the fix that
+scales, one `Kind:` line. An instance of an open root issue goes on that issue as
+a comment. A finding that questions a decision or a convention is one comment on
+the open issue titled *Findings awaiting the operator*, never an issue. Anything
+less: say it in your PR's description and go on.
 
 **Need a sibling's tool for your own proof? Patch it locally, don't commit it.**
 If your PR's captures or measurements need something another in-flight issue is

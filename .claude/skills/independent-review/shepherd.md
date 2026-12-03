@@ -61,9 +61,8 @@ you review, and name in `--reviewed`:
   approval test*), and anything you are unsure of. You decide nothing of these.
 
 A defect outside the branch that someone can reach as a crash, data loss, a sandbox
-escape or a determinism break is one comment, classed (`SKILL.md`, step 2), on the
-open issue titled *Findings awaiting the operator* (find it by paging the open
-issues over REST); name it in your return. Anything less is dropped. Never an issue.
+escape or a determinism break is an issue you open, labelled `agent` and classed
+(`SKILL.md`, step 2); name it in your return. Anything less is dropped.
 
 **Post, in this order:**
 
