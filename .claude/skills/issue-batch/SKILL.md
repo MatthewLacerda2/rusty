@@ -62,11 +62,18 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   (`agent_docs::agent::PINS`) and a concrete `model:` on every definition.
   Dispatch them by `subagent_type` and never pass `model`, which would override
   the pin. The orchestrator's own quick read-only searches run on what it picks.
-- **Setting `minor`.** The operator sets it, or the orchestrator when an issue
-  passes every point: one crate, no API, stored format, shader or gate changed,
-  the fix named in the issue, and a test that would have caught it. Anything it
-  cannot tick stays unlabelled, on Opus. The review rule does not change with the
-  label: `make review-level` and `independent-review` decide as before.
+- **Setting `minor`.** Whoever writes an issue applies the test when filing it,
+  and the orchestrator again before its brief: an issue that passes every point
+  gets `minor`. One crate; no API, stored format, shader or gate changed; the fix
+  named in the issue; a test named that would have caught it. One point it cannot
+  tick keeps it unlabelled, on Opus. The label is the whole decision: `make coder`
+  reads it and launches on Sonnet, so nobody names a model at launch. The review
+  rule does not change with the label: `make review-level` and
+  `independent-review` decide as before.
+- **A `minor` issue rides in a branch in flight** when it edits files that branch
+  already edits: that branch's brief takes it, and its PR closes both (a
+  `Closes #N` line each), so no second coder, conflict or CI round is paid.
+  Otherwise it gets its own coder, on Sonnet.
 - Merging stays one at a time, whatever the count.
 - **One worktree per branch**, under `.claude/worktrees/`, off the latest `main`,
   removed the moment it merges. **Never a shared `CARGO_TARGET_DIR`**: worktrees
