@@ -22,8 +22,7 @@ conflicts*, first: it says how each kind of conflict resolves.
   conflicts; `app/registry.rs`'s `build()` order is involved; the resolution needs a
   compile to trust (a split file, a dispatcher, system order); or it needs to know
   why the code is shaped so. Those go to a coder.
-- **Push plainly** (`git push`, never a force-push). The commit message ends with a
-  `Co-Authored-By:` line naming the model you run as.
+- **Push plainly** (`git push`, never a force-push).
 - **Leave the pull request alone**: no label, no ready or draft flip, no comment. The
   orchestrator reads your result and puts `queue` back.
 
