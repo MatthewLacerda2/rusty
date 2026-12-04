@@ -180,7 +180,7 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
 | **hold** | *Keep this pull request out of the merge queue.* | the override by hand: no take, whatever its `queue` label or review verdict |
 | **human** | *AI can't do this end-to-end.* | needs a human in the loop |
 | **infrastructure** | *Improves engine or agentic development.* | the **development process**: the lint gate, CI, the harness |
-| **minor** | *Small, mechanical, no design choice.* | its cloud coder runs on Sonnet (`make coder`); set by the operator, or by the orchestrator by `issue-batch`'s test |
+| **minor** | *Small, mechanical, no design choice.* | its cloud coder runs on Sonnet (`make coder`); set by whoever writes or briefs the issue, by `issue-batch`'s test |
 | **planning** | *Approach still being discussed. Do not start.* | an issue it would change is **blocked by** it |
 
 ## Architecture — the conceptual model
