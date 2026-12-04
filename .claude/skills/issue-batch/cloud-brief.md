@@ -271,14 +271,11 @@ Beyond what changed, why, the effect and the decisions:
   (its `session-start: main` line). If that line says FAIL, `git fetch origin
   main` before you branch.
 - Open a **draft** PR on the first commit. Title carries `(#N)`. Body: what
-  changed / why / effect / decisions, `Closes #N` (one line per issue), and it
-  ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+  changed / why / effect / decisions, `Closes #N` (one line per issue).
 - **A PR that leaves its issue open writes `Refs #N`**, and never puts a closing
   keyword next to a number it doesn't mean to close, even quoted or in backticks
   (CLAUDE.md, *The closing-keyword trap*). The merge path refuses a keyword not
   alone on its line, so write `Closes #N` on a line of its own.
-- Commit messages end with a `Co-Authored-By:` line naming the model you run
-  as, e.g. `Co-Authored-By: Claude <model> <noreply@anthropic.com>`.
 - Push often: a dead container takes its uncommitted work with it.
 - Green gates and a branch that holds the latest `main` → mark the PR **ready for
   review**, and end.
