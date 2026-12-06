@@ -133,6 +133,25 @@ same type are one branch: a first-class component's four axes are one change the
 completeness gate won't accept in pieces. Sub-issues are for work separable *in
 the code*, not merely listable.
 
+**An issue that crosses layers is staged when it is written.** One whose change
+spans more than one of a stored format, the mechanism, the API surface with its
+docs, and the editor is a parent with ordered sub-issues, one pull request each:
+a review round then re-reads one stage, and a merged stage is never reopened.
+- **Cut where the code separates**, `main` working after each stage (the format,
+  then the mechanism, then the API and its docs), never at a line count. What
+  cannot be cut so stays one branch, as above.
+- **Every stage is filed with the parent**, as its sub-issue (`filing-a-bug.md`
+  has the call), each `Blocked by` the one before and the parent `Blocked by` the
+  last, so the parent is never startable. The parent keeps the whole *done when*;
+  a stage says what it delivers, and its brief is checked against what the
+  earlier ones landed.
+- **The orchestrator closes the parent** once the last stage merged and its *done
+  when* holds on `main`; what is missing is one more stage.
+- **The size is read afterwards**: `make rebriefs` (*Finishing and reporting*)
+  names each issue whose pull request passed 2,000 changed lines. One that
+  crossed layers is the lesson for the next issue of its shape; a bulk
+  mechanical rewrite is large by nature and is none.
+
 **One brief over many coders is piloted.** When the same brief goes to several
 coders over separate paths (a sweep, a migration, a bulk rewrite), the first pull
 request runs alone, and an independent read-only agent audits its **substance**
@@ -384,7 +403,9 @@ compiling:
 
 **The report opens with `make checks SINCE=<batch start>`**: the unticked human
 checks and the `planning`+`human` issues. Then `make rebriefs ARGS="--since <batch
-start>"`: briefs per issue, issues that took one brief, and re-briefs by `Round:`.
+start>"`: briefs per issue, issues that took one brief, re-briefs by `Round:`, and
+briefs by the size of the merged pull request, naming each past 2,000 changed
+lines (*An issue that crosses layers is staged*).
 A cause that dominates is what the next infrastructure issue attacks (CLAUDE.md,
 *Once is a case; twice is an issue*), and `unstated` means a re-brief left its
 line out. `make coder-cost` then says what those sessions cost in

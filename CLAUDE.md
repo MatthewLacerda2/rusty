@@ -127,8 +127,8 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   request or **blocks a merge**; each is **surfaced where the agent acts on it** (terminal, job summary); no hard gate where a signal does.
 
 ## Issues, labels & priority
-- **Issues come before PRs.** The unit of work is an issue a future Claude can read cold
-  and run unattended, so defining issues well outranks opening PRs.
+- **Issues come before PRs.** The unit of work is an issue a future Claude can read cold and run unattended, so defining
+  issues well outranks opening PRs. **One that crosses layers is staged**: a parent, ordered sub-issues, a PR each (`issue-batch`).
 - **Point at code by symbol and path, never a bare line number.**
   `physics::shape::build::collider_inputs` survives edits; `src/main.rs:210` does not.
 - **Record relationships on GitHub**, not only in prose (`make blockers ARGS=--fix`).
