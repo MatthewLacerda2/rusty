@@ -48,7 +48,7 @@ esac
 """,
     "dpkg": r"""echo "dpkg $*" >> "$LOG"
 [ "$DPKG" = broken ] && exit 1
-shift; for deb in "$@"; do basename "$deb" .deb >> "$STATE"; done
+for deb in "$@"; do case $deb in -*) ;; *) basename "$deb" .deb >> "$STATE";; esac; done
 """,
     "dpkg-query": r"""grep -qx "${!#}" "$STATE" 2>/dev/null && printf installed || exit 1
 """,
@@ -106,7 +106,7 @@ class Install(unittest.TestCase):
         status, out, log, state = install(hit=True, mirror="down", cached=("pkg-a", "pkg-b"))
         self.assertEqual(status, 0, out)
         self.assertNotIn("apt-get", log)
-        self.assertIn("dpkg -i", log)
+        self.assertIn("dpkg -i --auto-deconfigure", log)
         self.assertEqual(sorted(state), ["pkg-a", "pkg-b"])
 
     def test_a_miss_with_the_mirror_down_fails_loudly(self):
@@ -139,8 +139,14 @@ class Install(unittest.TestCase):
     def test_a_broken_cache_falls_back_to_the_mirror(self):
         status, out, log, state = install(hit=True, dpkg="broken", cached=("pkg-a", "pkg-b"))
         self.assertEqual(status, 0, out)
-        self.assertIn("--download-only", log)
+        self.assertLess(log.index("--fix-broken"), log.index("--download-only"), "repair, then download")
         self.assertEqual(sorted(state), ["pkg-a", "pkg-b"])
+
+    def test_a_broken_cache_with_the_mirror_down_names_the_cache_install(self):
+        status, out, _log, _state = install(hit=True, mirror="down", dpkg="broken", cached=("pkg-a", "pkg-b"))
+        self.assertNotEqual(status, 0)
+        self.assertIn("the cached entry for this image did not install", out)
+        self.assertNotIn("had no entry", out)
 
 
 if __name__ == "__main__":
