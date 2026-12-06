@@ -135,18 +135,21 @@ the code*, not merely listable.
 
 **An issue that crosses layers is staged when it is written.** One whose change
 spans more than one of a stored format, the mechanism, the API surface with its
-docs, and the editor is a parent with ordered sub-issues, one pull request each:
+docs, and the editor is a parent with ordered stage issues, one pull request each:
 a review round then re-reads one stage, and a merged stage is never reopened.
 - **Cut where the code separates**, `main` working after each stage (the format,
   then the mechanism, then the API and its docs), never at a line count. What
   cannot be cut so stays one branch, as above.
-- **Every stage is filed with the parent**, as its sub-issue (`filing-a-bug.md`
-  has the call), each `Blocked by` the one before and the parent `Blocked by` the
-  last, so the parent is never startable. The parent keeps the whole *done when*;
-  a stage says what it delivers, and its brief is checked against what the
-  earlier ones landed.
-- **The orchestrator closes the parent** once the last stage merged and its *done
-  when* holds on `main`; what is missing is one more stage.
+- **Every stage is filed with the parent**, each `Blocked by` the one before and
+  the parent `Blocked by` the last; the parent's body lists them in order. A
+  stage is an issue of its own with the parent's labels, never its sub-issue:
+  that link is a bug's `Kind: #N` (`filing-a-bug.md`), so a staged bug's stages
+  repeat the parent's `Kind:` line. The parent keeps the whole *done when*; a
+  stage says what it delivers, and its brief is checked against what the earlier
+  ones landed.
+- **The parent is closed, never started**: once its last stage merged it has no
+  open blocker, and the orchestrator closes it when its *done when* holds on
+  `main`; what is missing is one more stage.
 - **The size is read afterwards**: `make rebriefs` (*Finishing and reporting*)
   names each issue whose pull request passed 2,000 changed lines. One that
   crossed layers is the lesson for the next issue of its shape; a bulk
@@ -345,7 +348,8 @@ it is rewritten as `#N` items.
 **After every merge, re-read the whole board**, not your list of it: coders and
 the operator file mid-batch, and what the merge unblocked is startable now. Count
 what is left from `gh issue list`, never from memory. A new label-priority leader
-is started next. **A root issue is picked over its instances**: a bug whose
+is started next. **A staged parent whose last stage merged is closed, not
+briefed** (*An issue that crosses layers is staged*). **A root issue is picked over its instances**: a bug whose
 `Kind:` names an open root issue is not started on its own; the root's branch
 closes it. Dependabot PRs merge through the same queue at the lowest
 priority (`ci-merge` has the Actions-bump hold).
@@ -407,7 +411,7 @@ start>"`: briefs per issue, issues that took one brief, re-briefs by `Round:`, a
 briefs by the size of the merged pull request, naming each past 2,000 changed
 lines (*An issue that crosses layers is staged*).
 A cause that dominates is what the next infrastructure issue attacks (CLAUDE.md,
-*Once is a case; twice is an issue*), and `unstated` means a re-brief left its
+*Once is a case; twice is a root*), and `unstated` means a re-brief left its
 line out. `make coder-cost` then says what those sessions cost in
 wall-clock (sandbox, reading to the first edit, gates, the rest; first briefs
 against rounds) from the run logs of the coder routines still listed, adding to

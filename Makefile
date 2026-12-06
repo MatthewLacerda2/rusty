@@ -427,7 +427,8 @@ review-level: ## The independent review's level (high or medium) and why. make r
 # Over half of a batch's launches were re-briefs, with no record of why (#1724).
 # Counts the `Brief` comments: briefs per issue, issues done in one, and
 # re-briefs by their `Round:` line; with `--since`, briefs by the size of the
-# merged pull request too (#2716). A report, never a gate: exits 0.
+# merged pull request too (#2716). A report, never a gate: exits 0, or 2 when
+# GitHub could not be read.
 rebriefs: ## Briefs per issue, re-briefs by Round and, in a window, by PR size. ARGS="--since 2026-10-29" sets the window
 	@python3 .github/scripts/rebriefs.py $(ARGS)
 

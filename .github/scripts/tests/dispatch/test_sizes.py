@@ -28,7 +28,8 @@ UNBRIEFED = pull(90, "9-docs", "2026-11-03T11:00:00Z")
 SLUGGED = pull(91, "document-the-queue", "2026-11-03T12:00:00Z")
 CLOSED = pull(92, "7-abandoned", None, "2026-11-03T13:00:00Z")
 EARLIER = pull(60, "7-first-try", "2026-10-20T10:00:00Z")
-LINES = {70: (2300, 101), 80: (40, 2), 90: (5000, 0), 91: (10, 0)}
+SECOND = pull(71, "7-the-docs", "2026-11-02T12:00:00Z")
+LINES = {70: (2300, 101), 71: (90, 9), 80: (40, 2), 90: (5000, 0), 91: (10, 0)}
 COMMENTS = [brief(7, "2026-10-28T10:00:00Z"), brief(7, "2026-11-01T10:00:00Z", "Round: review"),
             brief(7, "2026-11-01T18:00:00Z", "Round: review"), brief(8, "2026-11-03T09:00:00Z")]
 
@@ -51,7 +52,12 @@ class Rows(unittest.TestCase):
         merged = sizes.merged_since(github([CLOSED, SLUGGED, UNBRIEFED, SMALL, BIG, EARLIER]), "o/r", "2026-11-01T00:00:00Z")
         self.assertEqual([p["number"] for p in merged], [91, 90, 80, 70])  # not the unmerged, not the earlier
         rows = sizes.landed(github([]), "o/r", merged, {7: 3, 8: 1})
-        self.assertEqual(rows, [sizes.Landed(8, 80, 42, 1), sizes.Landed(7, 70, 2401, 3)])
+        self.assertEqual(rows, [sizes.Landed(8, (80,), 42, 1), sizes.Landed(7, (70,), 2401, 3)])
+
+    def test_an_issue_merged_in_two_pull_requests_is_one_row_with_their_lines_added(self):
+        rows = sizes.landed(github([]), "o/r", [SECOND, BIG], {7: 3})
+        self.assertEqual(rows, [sizes.Landed(7, (70, 71), 2500, 3)])
+        self.assertIn("#7 (PR #70, #71, 2500 lines, 3 briefs)", sizes.report(rows))
 
     def test_paging_stops_at_the_page_that_ends_before_the_window(self):
         asked: list[str] = []
@@ -75,8 +81,8 @@ class Report(unittest.TestCase):
                          ["up to 500", "up to 500", "501-1000", "1001-2000", "over 2000"])
 
     def test_names_the_issue_over_the_line_and_not_the_one_under_it(self):
-        text = sizes.report([sizes.Landed(8, 80, 42, 1), sizes.Landed(7, 70, 2401, 3), sizes.Landed(5, 50, 2000, 4)])
-        self.assertIn("3 pull requests:", text)
+        text = sizes.report([sizes.Landed(8, (80,), 42, 1), sizes.Landed(7, (70,), 2401, 3), sizes.Landed(5, (50,), 2000, 4)])
+        self.assertIn("3 issues:", text)
         self.assertIn("up to 500  1, 1.00 briefs each", text)
         self.assertIn("501-1000   0\n", text)
         self.assertIn("1001-2000  1, 4.00 briefs each", text)
@@ -84,7 +90,7 @@ class Report(unittest.TestCase):
         self.assertTrue(text.endswith("candidate for staging (issue-batch): #7 (PR #70, 2401 lines, 3 briefs)"))
 
     def test_nothing_over_the_line_names_nobody_and_nothing_merged_says_so(self):
-        self.assertNotIn("candidate", sizes.report([sizes.Landed(8, 80, 42, 1)]))
+        self.assertNotIn("candidate", sizes.report([sizes.Landed(8, (80,), 42, 1)]))
         self.assertIn("no briefed issue's pull request merged", sizes.report([]))
 
 
