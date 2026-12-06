@@ -38,7 +38,7 @@ coder *changing* it must know.
   model a coder runs on (`dispatch/model.py`, from the issue's labels), the shepherd's routine and
   cap (`dispatch/shepherd.py`) and where a pull request's review loop stands, with the record it
   posts (`dispatch/stage.py`), the review level, the
-  re-brief counts, and what a coder session costs (`dispatch/cost.py`, reading run logs
+  re-brief counts with briefs by a merged pull request's size (`dispatch/sizes.py`), and what a coder session costs (`dispatch/cost.py`, reading run logs
   with `dispatch/runlog.py`, kept in `.git/coder-cost.json`). `coder.py`, `coders.py`, `shepherd.py`,
   `review-level.py`, `rebriefs.py` and `coder-cost.py` are only the command lines. The routines API is
   reached through `claude mcp serve` (`dispatch/remote.py` says why), never with a

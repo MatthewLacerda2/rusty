@@ -6,7 +6,10 @@ REST, keeps the `Brief` comments, and prints the issues briefed, the briefs,
 briefs per issue, the issues that took one brief, and the re-briefs by their
 `Round:` line (`dispatch/rebriefs.py` has the counting rules). `--since` keeps
 the briefs created on or after that date (`2026-10-29` or
-`2026-10-29T18:00Z`); a batch's closing report passes its start.
+`2026-10-29T18:00Z`); a batch's closing report passes its start. With it, the
+report ends with briefs per issue by the size of the pull request merged since
+then, naming each past 2,000 changed lines (`dispatch/sizes.py`, #2716): one
+call per pull request, so never over all time.
 
 A report, never a gate: exits 0 with the numbers, 2 when GitHub could not be
 read or the date is not one.
@@ -20,7 +23,7 @@ import sys
 from datetime import datetime, timezone
 
 import ghrest
-from dispatch import rebriefs
+from dispatch import rebriefs, sizes
 
 USAGE = "usage: rebriefs.py [--since DATE]"
 
@@ -57,6 +60,15 @@ def main(argv: list[str], gh=gh_json) -> int:
         print("rebriefs: could not read the issue comments from GitHub", file=sys.stderr)
         return 2
     print(rebriefs.report(rebriefs.tally(comments, since), argv[1] if argv else ""))
+    if not since:
+        return 0
+    briefs = {issue: len(found) for issue, found in rebriefs.briefs_by_issue(comments).items()}
+    merged = sizes.merged_since(gh, ghrest.slug(), since)
+    rows = None if merged is None else sizes.landed(gh, ghrest.slug(), merged, briefs)
+    if rows is None:
+        print("rebriefs: could not read the merged pull requests from GitHub", file=sys.stderr)
+        return 2
+    print(sizes.report(rows))
     return 0
 
 

@@ -72,7 +72,8 @@ class CommandLine(unittest.TestCase):
 
         def gh(path: str):
             asked.append(path)
-            return None if comments is None else (comments if "page=1" in path else [])
+            first = "issues/comments" in path and "page=1" in path
+            return None if comments is None else (comments if first else [])
 
         out = io.StringIO()
         with mock.patch.object(cli.ghrest, "slug", return_value="o/r"), \
