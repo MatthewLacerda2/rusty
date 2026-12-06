@@ -6,14 +6,22 @@
 #
 #   install.sh <archive-dir> <cache-hit: true|false> <package>...
 #
-# - A hit installs the directory's `.deb`s with `dpkg -i` and never calls
-#   apt-get: no `update`, no network. If that install fails (a corrupt entry),
-#   it says so and falls through to the miss path.
+# - A hit installs the directory's `.deb`s with `dpkg -i --auto-deconfigure`
+#   and never calls apt-get: no `update`, no network. An entry can upgrade a
+#   package the image already has, whose new version `Breaks` the old one of a
+#   sibling (ALSA's `libasound2-data` over `libasound2t64`); plain `dpkg -i`
+#   refuses that and leaves the sibling unpacked but unconfigured. The flag lets
+#   dpkg deconfigure the sibling until its own new version is unpacked, which
+#   is what apt asks of dpkg on every install. If the install still fails (a
+#   corrupt entry), it says so and falls through to the miss path, repairing
+#   first.
 # - A miss runs `apt-get update` and a `--download-only` install into the
 #   directory, each under `timeout` and with `Acquire::Retries`, the pair tried
 #   `ATTEMPTS` times `PAUSE` seconds apart; then installs from what it fetched
 #   with `--no-download`. The directory then holds exactly the `.deb`s this
-#   image lacked, which `action.yml` saves.
+#   image lacked, which `action.yml` saves. After a failed cache install the
+#   system may be half-upgraded, which apt refuses to plan over ("Unmet
+#   dependencies"), so each attempt first runs `apt-get --fix-broken install`.
 # - After a failed attempt the mirror is swapped for the next of `FALLBACKS`
 #   (HTTPS: Ubuntu's archive, then kernel.org's) in `APT_SOURCES` (the runner's
 #   mirror list and sources files): on this PR's first CI runs, 2026-11-11
@@ -50,7 +58,7 @@ from_cache() {
     return 0
   fi
   echo "system-libs: cache hit, installing ${#debs[@]} .deb(s) offline"
-  sudo dpkg -i "${debs[@]}"
+  sudo dpkg -i --auto-deconfigure "${debs[@]}"
 }
 
 # Point apt at the next of FALLBACKS, replacing the mirror it used last.
@@ -67,6 +75,7 @@ from_mirror() {
   local try
   for try in $(seq 1 "$attempts"); do
     if sudo timeout 180 "${apt[@]}" update \
+      && { [ "$repair" = false ] || sudo timeout 600 "${apt[@]}" install -y --fix-broken; } \
       && sudo timeout 600 "${apt[@]}" install -y --download-only "${packages[@]}"; then
       sudo "${apt[@]}" install -y --no-download "${packages[@]}"
       return 0
@@ -77,12 +86,21 @@ from_mirror() {
       sleep "$pause"
     fi
   done
-  echo "::error::system-libs: could not download ${packages[*]} from the mirror after $attempts attempts, and the cache had no entry for this image"
+  local cache="the cache had no entry for this image"
+  [ "$repair" = false ] || cache="the cached entry for this image did not install"
+  echo "::error::system-libs: could not download ${packages[*]} from the mirror after $attempts attempts, and $cache"
   return 1
 }
 
+repair=false
 if [ "$hit" = true ]; then
-  from_cache || { echo "::warning::system-libs: the cached .debs did not install; going to the mirror"; sudo dpkg --configure -a || true; rm -f "$dir"/*.deb; from_mirror; }
+  from_cache || {
+    echo "::warning::system-libs: the cached .debs did not install; repairing, then going to the mirror"
+    repair=true
+    sudo dpkg --configure -a || true
+    rm -f "$dir"/*.deb
+    from_mirror
+  }
 else
   from_mirror
 fi

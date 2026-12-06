@@ -15,7 +15,10 @@
 #   the ones apt fetched for that state, a new image is a new key, and the
 #   lavapipe call after the winit/wgpu one keys on both. `ImageOS` and the
 #   arch are in the key only to make it readable.
-# - A hit installs the `.deb`s with `dpkg -i` and never runs `apt-get update`.
+# - A hit installs the `.deb`s with `dpkg -i --auto-deconfigure` (an entry can
+#   upgrade a package the image has, whose new version `Breaks` a sibling's
+#   old one) and never runs `apt-get update`; if it still fails, the miss path
+#   runs after `apt-get --fix-broken install` repairs the half-done install.
 #   A miss downloads with `Acquire::Retries`, a timeout and three attempts (the
 #   later ones from HTTPS mirrors instead of the Azure one),
 #   then installs; `install.sh` says what each path does, and both end by
