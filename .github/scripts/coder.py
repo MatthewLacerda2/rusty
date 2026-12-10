@@ -14,7 +14,7 @@ It refuses, and starts nothing, when the issue is closed, is labelled
 `planning` or `human`, has no brief, or has a brief from someone who cannot push
 (`dispatch/brief.py`), and when its only kind label is `documentation`, the
 orchestrator's to write, unless `--force` (#2630). The coder runs on the model
-`dispatch/model.py` picks: the issue's `Model:` line, else Sonnet for a `minor`
+`dispatch/model.py` picks: the issue's `Model:` line, else Sonnet for a `sonnet`
 label, else the latest Opus; the launch, and its dry run, say which and why.
 When the cap's count (`dispatch/cap.py`: [`running.LIMIT`], or the lower cap
 `make coders ARGS='--cap N'` set, #2630) of coders on other issues are

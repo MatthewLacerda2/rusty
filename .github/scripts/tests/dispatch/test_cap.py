@@ -94,10 +94,10 @@ class Honoured(unittest.TestCase):
 class Dispatched(unittest.TestCase):
     def test_a_minor_issue_launches_on_sonnet_and_says_why(self):
         fake = board()
-        fake.issues[9][0]["labels"] = [{"name": "minor"}]
+        fake.issues[9][0]["labels"] = [{"name": "sonnet"}]
         code, out, _ = fake.run("9")
         self.assertEqual((code, models(fake)), (0, [model.SONNET]))
-        self.assertIn("(labelled `minor`)", out)
+        self.assertIn("(labelled `sonnet`)", out)
 
     def test_documentation_only_is_refused_unless_forced_and_force_survives_the_line(self):
         fake = board(1, 2, 3, 4, 5)

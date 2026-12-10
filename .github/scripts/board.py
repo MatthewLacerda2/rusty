@@ -25,12 +25,17 @@ ever. This is the noticing. It lists:
   twelve patches of one kind of bug landed before anyone filed its root fix
   (#1170), because nothing made the filer look for earlier cases. `planning`
   bugs are exempt, as above.
-- **no human reason** (#2666): an open `human` issue with no `Human: <reason>`
-  line in its body or any comment, read as `Kind:` is. The operator uses
-  `human` both for "a person must do this" and for "not yet", and a label whose
-  reason nobody wrote outlives it. Only these issues' comments are read, one call
-  each. Every session posts through the operator's account, so the check cannot
-  tell who wrote the line; that the reason is his is the rule's, not the check's.
+- **no human reason** (#2666, #2702): an open `human` issue whose first non-blank
+  body line is not a `Human: <reason>` line, read past markup as `Kind:` is. The
+  operator uses `human` both for "a person must do this" and for "not yet", and a
+  label whose reason nobody wrote outlives it; first, so he never searches for
+  it. Comments are not read. Every session posts through the operator's
+  account, so the check cannot tell who wrote the line; that the reason is his is
+  the rule's, not the check's.
+
+- **decision boxes** (#2703): more than one open issue titled `Decisions for the
+  operator [date]`. One box holds the operator's open questions; a second one
+  (two agents made one in the same minute) is merged into the older.
 
 What/Why headings are not checked: CLAUDE.md leaves how an issue reads to
 Claude (#922 retired the template). The one exception is the `Kind:` line on a
@@ -62,6 +67,7 @@ USAGE = "usage: board.py [--hours N]"
 PAGE = 100
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 TYPES = {"infrastructure", "architecture", "bug", "foundation", "feature", "documentation"}
+BOX = "Decisions for the operator"
 ISSUE_KEEP = re.compile(r"<!--\s*board:\s*keep,\s*(.+?)\s*-->")
 KIND_MARKUP = re.compile(r"^(?:[ \t]*(?:[-*>]|\d+\.)[ \t]+)*[ \t]*")  # list and quote markers
 FENCE = re.compile(r"^[ \t>]*(```|~~~)")
@@ -91,7 +97,6 @@ class Issue:
     body: str = ""
     assigned_at: datetime | None = None  # the latest `assigned` event; None: unassigned
     parent: int | None = None  # its sub-issue parent's number
-    comments: list[str] = field(default_factory=list)  # read only for `human` issues
 
 
 def fail(why: str) -> None:
@@ -138,10 +143,31 @@ def issue_findings(issues: list[Issue], branches: list[Branch], open_prs: list[d
                          f"no branch `{i.number}-…` and no open PR naming it")
         if "bug" in i.labels and "planning" not in i.labels and (why := kind_problem(i)):
             found.append(f"kind: #{i.number} {i.title}: {why}")
-        if "human" in i.labels and not any(field_lines(t, "Human") for t in [i.body or "", *i.comments]):
-            found.append(f"no human reason: #{i.number} {i.title}: ask the operator why it is held "
-                         f"and post `Human: <his reason>`")
+        if "human" in i.labels and (why := human_problem(i)):
+            found.append(f"no human reason: #{i.number} {i.title}: {why}")
+    found += box_findings(issues)
     return found
+
+
+def box_findings(issues: list[Issue]) -> list[str]:
+    """Two open decision boxes is one too many (#2703)."""
+    boxes = sorted(i.number for i in issues if i.title.startswith(BOX))
+    if len(boxes) < 2:
+        return []
+    return [f"two decision boxes open: {', '.join(f'#{n}' for n in boxes)}: move the newer one's "
+            f"comments into the older and close it"]
+
+
+def human_problem(i: Issue) -> str | None:
+    """What is wrong with a `human` issue's reason, or None (#2702): its first non-blank
+    body line must be `Human: <reason>`, never a comment."""
+    body = i.body or ""
+    first = next((ln for ln in body.splitlines() if ln.strip()), "")
+    if field_lines(first, "Human") and field_lines(first, "Human")[0].strip():
+        return None
+    if any(v.strip() for v in field_lines(body, "Human")):
+        return "move the `Human:` line to the first line of the body"
+    return "ask the operator why it is held and put `Human: <his reason>` as the first line of the body"
 
 
 def kind_problem(i: Issue) -> str | None:
@@ -251,9 +277,6 @@ def gather(gh: Gh, repo: str) -> tuple[list[Branch], list[Issue], list[dict]]:
             events = gh.pages(f"repos/{repo}/issues/{issue.number}/events")
             times = [stamp(e["created_at"]) for e in events if e["event"] == "assigned"]
             issue.assigned_at = max(times) if times else None
-        if "human" in issue.labels:
-            issue.comments = [c.get("body") or "" for c in
-                              gh.pages(f"repos/{repo}/issues/{issue.number}/comments")]
         issues.append(issue)
     return branches, issues, gh.pages(f"repos/{repo}/pulls?state=open")
 

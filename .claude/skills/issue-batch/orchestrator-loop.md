@@ -115,8 +115,10 @@ Per pull request:
    without its record. What the read turns up goes back to the coder under a
    `Verdict: round on <sha>`; `hold` pulls a PR out of line. Its "follow-up" notes
    are filed only as the root `CLAUDE.md` allows (*An agent files what someone hit*): folded into a round, an
-   `agent` issue for a problem someone hits, a comment on *Findings awaiting the
-   operator* for a question about a decision, or dropped. If it asked for a scoped
+   `agent` issue for a problem someone hits, a comment on the open `Decisions for the
+   operator [date]` issue for a question about a decision (`cloud-brief.md`), or dropped.
+   The session that carries out an answer says so under the comment and, once every
+   question is answered, closes the issue. If it asked for a scoped
    mutation run (a `Mutation:` line, which the queue dispatches after the merge),
    read the report when it lands on the merged PR (`ci-merge`, *Triaging a
    survivor*): each survivor is a question, so a follow-up names only the ones
