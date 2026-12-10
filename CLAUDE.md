@@ -172,14 +172,14 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
 | Label | Description | Means |
 |---|---|---|
 | **agent** | *Written autonomously by an agent (not asked for by a person).* | on an issue an agent filed from its own finding, apart from what the operator asked for; never a stop |
-| **architecture** | *How we define stuff.* | the engine's shape: a module, a convention, a design guardrail (determinism, the five kinds, the four-axis gate) |
-| **bug** | *Something isn't working.* | broken behaviour |
+| **architecture** | *How we define stuff.* | the engine's shape: a module, a convention, a design guardrail (determinism, the five kinds, the four-axis gate), or a structure a speed-up needs first |
+| **bug** | *Something isn't working.* | broken behaviour, or the same work made slower by a change that never chose to (one that does more says its cost in its PR) |
 | **documentation** | *Edit/add documentation.* | how the engine is used, not how it is built |
 | **feature** | *Feature or improvement.* | makes the game's development easier |
-| **foundation** | *Groundworks for game development.* | makes the **engine itself** more complete (stage 2, above the guardrails) |
+| **foundation** | *Groundworks for game development.* | makes the **engine itself** more complete (stage 2, above the guardrails), or cheaper where it is slow |
 | **hold** | *Keep this pull request out of the merge queue.* | the override by hand: no take, whatever its `queue` label or review verdict |
 | **human** | *AI can't do this end-to-end.* | needs a human in the loop |
-| **infrastructure** | *Improves engine or agentic development.* | the **development process**: the lint gate, CI, the harness |
+| **infrastructure** | *Improves engine or agentic development.* | the **development process**: the lint gate, CI, the harness, the bench |
 | **minor** | *Small, mechanical, no design choice.* | its cloud coder runs on Sonnet (`make coder`); set by whoever writes or briefs the issue, by `issue-batch`'s test |
 | **planning** | *Approach still being discussed. Do not start.* | an issue it would change is **blocked by** it |
 
