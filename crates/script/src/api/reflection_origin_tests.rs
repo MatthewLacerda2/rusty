@@ -94,15 +94,30 @@ fn a_get_then_set_round_trip_moves_nothing() {
 #[test]
 fn a_round_trip_keeps_a_position_that_does_not_convert_exactly() {
     let (scene, _, lua) = shifted();
-    let odd = Vec3::new(30_000.123, 2.7, -500.31);
-    scene.borrow_mut().reflection_probes.probes[0].position = odd;
+    // x is shifted by -29696: `-500.31 - 29696 + 29696` lands one ulp off, so only
+    // the guard that leaves an unchanged field alone keeps the stored bits.
+    let odd = Vec3::new(-500.31, 2.7, -500.31);
+    let (lo, hi) = (
+        odd - Vec3::new(1.7, 0.0, 0.0),
+        odd + Vec3::new(100.7, 0.0, 0.0),
+    );
+    let shift = Vec3::new(29_696.0, 0.0, 0.0);
+    assert_ne!(
+        odd - shift + shift,
+        odd,
+        "the fixture must not convert exactly"
+    );
+    {
+        let mut s = scene.borrow_mut();
+        let p = &mut s.reflection_probes.probes[0];
+        (p.position, p.box_min, p.box_max) = (odd, lo, hi);
+    }
     lua.load("Reflection.Set(0, Reflection.Get(0))")
         .exec()
         .unwrap();
+    let p = &scene.borrow().reflection_probes.probes[0];
     assert_eq!(
-        scene.borrow().reflection_probes.probes[0]
-            .position
-            .to_array(),
-        odd.to_array()
+        [p.position, p.box_min, p.box_max].map(|v| v.to_array()),
+        [odd, lo, hi].map(|v| v.to_array())
     );
 }
