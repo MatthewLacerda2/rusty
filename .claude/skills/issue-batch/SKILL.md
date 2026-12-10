@@ -22,7 +22,7 @@ answer. A conversation that plans issues doesn't wait: ask its questions right a
   user the moment work on an issue begins.
 - **`planning` and `human` are the only stops**; nothing overrides them, and an
   unlabelled issue is ready. When each comes off: CLAUDE.md, *A stage label is the
-  only absolute stop*. `make board` flags a `human` issue with no `Human:` line,
+  only absolute stop*. `make board` flags a `human` issue whose body's first line is not `Human: <reason>`,
   blind to who wrote one (every session posts as the operator).
 - **How an issue reads is the writer's call**; the repo's rules about issues are
   CLAUDE.md's *Issues, labels & priority*. A bug or doc fix is filed without
@@ -339,7 +339,7 @@ Where it runs, the queue's supervisor and its watches, and what to do per pull r
 At the start: `make blockers ARGS=--fix` (records prose-only blockers, and reports
 a recorded open blocker no body states any more) and
 `make board` (stray branches, stale assignments, unlabelled issues, bugs with
-no `Kind:` line, `human` issues with no `Human:` line); close out
+no `Kind:` line, `human` issues without `Human:` as the body's first line); close out
 what it names. Unassign an issue that turns out never started. **A dependency is
 lifted by taking its line out of the body (or striking it through) and running
 `make blockers ARGS='--lift <issue> <blocker>'`**: the merge queue reads the

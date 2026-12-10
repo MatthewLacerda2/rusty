@@ -138,8 +138,8 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
 - **A stage label is the only absolute stop.** `planning` and `human` mean *not yet*.
   Anything else is startable the moment it exists, except a bug whose `Kind:` names an
   open root issue, which that root's branch does. `planning` comes off, unasked, once
-  its decisions are answered in the issue; `human`, once its `Human:` line (the
-  operator's reason, asked for, never invented) no longer holds, the line answered.
+  its decisions are answered in the issue; `human`, once its `Human:` line, the body's
+  first (the operator's reason, asked for, never invented), no longer holds, answered.
 - **An agent files what someone hit; the rest is folded or dropped.** A small finding
   in the way is folded into its branch. One that belongs in an issue of its own is
   filed by the agent that found it (a coder, a reviewer's shepherd, the orchestrator, a
