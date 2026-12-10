@@ -33,6 +33,10 @@ ever. This is the noticing. It lists:
   account, so the check cannot tell who wrote the line; that the reason is his is
   the rule's, not the check's.
 
+- **decision boxes** (#2703): more than one open issue titled `Decisions for the
+  operator [date]`. One box holds the operator's open questions; a second one
+  (two agents made one in the same minute) is merged into the older.
+
 What/Why headings are not checked: CLAUDE.md leaves how an issue reads to
 Claude (#922 retired the template). The one exception is the `Kind:` line on a
 bug issue (#1173), which the operator decided.
@@ -63,6 +67,7 @@ USAGE = "usage: board.py [--hours N]"
 PAGE = 100
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 TYPES = {"infrastructure", "architecture", "bug", "foundation", "feature", "documentation"}
+BOX = "Decisions for the operator"
 ISSUE_KEEP = re.compile(r"<!--\s*board:\s*keep,\s*(.+?)\s*-->")
 KIND_MARKUP = re.compile(r"^(?:[ \t]*(?:[-*>]|\d+\.)[ \t]+)*[ \t]*")  # list and quote markers
 FENCE = re.compile(r"^[ \t>]*(```|~~~)")
@@ -140,7 +145,17 @@ def issue_findings(issues: list[Issue], branches: list[Branch], open_prs: list[d
             found.append(f"kind: #{i.number} {i.title}: {why}")
         if "human" in i.labels and (why := human_problem(i)):
             found.append(f"no human reason: #{i.number} {i.title}: {why}")
+    found += box_findings(issues)
     return found
+
+
+def box_findings(issues: list[Issue]) -> list[str]:
+    """Two open decision boxes is one too many (#2703)."""
+    boxes = sorted(i.number for i in issues if i.title.startswith(BOX))
+    if len(boxes) < 2:
+        return []
+    return [f"two decision boxes open: {', '.join(f'#{n}' for n in boxes)}: move the newer one's "
+            f"comments into the older and close it"]
 
 
 def human_problem(i: Issue) -> str | None:

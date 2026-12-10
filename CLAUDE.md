@@ -152,9 +152,9 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   scales**), with one `Kind:` line (`issue-batch`, *Filing a bug*).
 - **Once is a case; twice is a root.** The second time, the finding names the root (the
   cause, a tool, a check); **a kind of bug counts, not only the same bug**, if it happened.
-- **The approval test.** A finding that changes the engine's design (the five kinds, the
-  one API surface, the determinism rule) or a convention here is one comment on the open
-  issue *Findings awaiting the operator*, never an issue or a branch. A stored format is not one.
+- **The approval test.** A finding that changes the engine's design (the five kinds, the one API surface,
+  the determinism rule) or a convention here is one comment, with a recommendation, on the open
+  `Decisions for the operator [date]` issue (made if none), never an issue or branch; a default, a call Unity answers, a PR's decision or a stored format is not.
 - **Bug and doc fixes merge without waiting**, even when a scene plays differently
   (**Guard:** no design change slips in under `bug`). **A default the game developer can
   change is not a question:** pick a standard one, name it in the PR, go on.
