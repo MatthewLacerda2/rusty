@@ -58,15 +58,18 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   operator's decision written on the issue: an orchestrator never adds one on
   its own. The `Agent` tool's types are in `.claude/agents/`: `coder` (a local
   coder) and `reviewer` on the latest Opus, `merge-fixer` (a hand-back's
-  mechanical fix) on Sonnet; `agent-docs` holds the pins
+  mechanical fix) and `sketcher` (a throwaway scene or prototype) on Sonnet; `agent-docs` holds the pins
   (`agent_docs::agent::PINS`) and a concrete `model:` on every definition.
   Dispatch them by `subagent_type` and never pass `model`, which would override
   the pin. The orchestrator's own quick read-only searches run on what it picks.
 - **Setting `minor`.** Whoever writes an issue applies the test when filing it,
   and the orchestrator again before its brief: an issue that passes every point
-  gets `minor`. One crate; no API, stored format, shader or gate changed; the fix
-  named in the issue; a test named that would have caught it. One point it cannot
-  tick keeps it unlabelled, on Opus. The label is the whole decision: `make coder`
+  gets `minor`. It leaves no design choice open (the names, arguments, defaults and
+  saved fields all stated); it touches no hot path or memory layout (a per-tick
+  system, per-entity storage, a shader); it names the tests that prove it. A new API
+  or saved field the issue spells out is no design choice. The bar is Opus's
+  result: no test gap and no cost in speed or memory, which the second point keeps
+  away from Sonnet. One point it cannot tick keeps it unlabelled, on Opus. The label is the whole decision: `make coder`
   reads it and launches on Sonnet, so nobody names a model at launch. The review
   rule does not change with the label: `make review-level` and
   `independent-review` decide as before.
