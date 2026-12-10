@@ -64,6 +64,29 @@ class Pass(unittest.TestCase):
         self.assertEqual(waiting.load(board.line), [])
         self.assertEqual(code, 0)
 
+    def _line(self, **extra):
+        board = Board({})
+        board.open(9)
+        url = brief_on(9)["html_url"]
+        waiting.save(board.line, [{"issue": 9, "asked": "2026-10-29T14:00:00Z", "brief": url, "round": False,
+                                   "priority": 0, **extra}])
+        board.routines = listing(made_on(9, url, "2026-10-29T09:00:00Z"))
+        return board
+
+    def test_a_forced_entry_is_launched_not_dropped(self):
+        board = self._line(force=True)
+        code, _ = board.coders()
+        self.assertEqual(len(board.created()), 1)
+        self.assertEqual(waiting.load(board.line), [])
+        self.assertEqual(code, 0)
+
+    def test_the_dry_pass_says_it_would_drop_and_goes_on(self):
+        board = self._line()
+        code, out = board.coders("--dry-run")
+        self.assertEqual(board.created(), [])
+        self.assertIn("would be dropped", out)
+        self.assertEqual(code, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

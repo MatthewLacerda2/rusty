@@ -79,10 +79,10 @@ def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = N
         comments[number] = ghrest.pages(gh, f"repos/{repository}/issues/{number}/comments")
         return gh(f"repos/{repository}/issues/{number}"), comments[number]
 
-    def start(number: int, issue: dict, found: dict) -> int:
+    def start(number: int, issue: dict, found: dict, force: bool = False) -> int:
         try:
             return launch.create(number, issue, found, listed, call, repository, clock, env, dry, say,
-                                 comments.get(number))
+                                 comments.get(number), force=force)
         except ValueError as refused:
             say(f"#{number} not launched: {refused}")
             return 2
