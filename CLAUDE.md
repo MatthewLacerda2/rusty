@@ -108,9 +108,9 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   (`docs/api/`, `docs/game-agent.md`, `crates/core/src/project/game_claude.md`). `ci-merge`.
 - **Coding parallelises; merging does not.** **Cloud coders ≤5, local coders ≤2, read-only agents without limit**;
   **one worktree per branch** under `.claude/worktrees/`, **never a shared `CARGO_TARGET_DIR`**; split issues by
-  responsibility, never by parallelism; **a branch is written in a cloud session by default**. **The orchestrator runs
-  in the cloud** (`make orchestrator`), orchestrating only; the local session does what needs this machine (GPU
-  checks, benches, bakes, a real window). **It writes issues and briefs, never code** (a doc or doctrine PR aside);
+  responsibility, never by parallelism; **a branch is written in a cloud session by default**. **The orchestrator is the
+  local session**, which also does what needs this machine (GPU checks, benches, bakes, a real window).
+  **It writes issues and briefs, never code** (a doc or doctrine PR aside);
   **coders and reviewers run on the latest Opus** (Sonnet: `minor`, and a throwaway scene's `sketcher`; `issue-batch`).
 - **Dependencies (not batches).** Record how issues relate with GitHub's native
   **relationships** (`Blocked by` / `Blocks`, **sub-issues** for literal groundwork)

@@ -16,9 +16,8 @@ import sys
 from pathlib import Path
 
 
-# The packages whose loaded modules are the watch's code, beside the entry script:
-# the queue's own, and the orchestrator lock the supervisor holds around it (#2667).
-PACKAGES = ("merging", "orchestrating")
+# The packages whose loaded modules are the watch's code, beside the entry script.
+PACKAGES = ("merging",)
 
 
 def running(modules=None, entry: str | None = None) -> list[Path]:
