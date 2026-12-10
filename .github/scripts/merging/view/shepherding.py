@@ -48,10 +48,12 @@ orchestrator only the verdicts that ask something of it:
     says the relaunch; a failed one is said once per stream and tried again on
     each poll;
   - **a `hold`**, or a `round` with no `Round brief:` line: one line ([`told`]),
-    the record's `Sent up:` lines (or else its first line), said once: the ids
-    told are kept in `quiet.json` ([`KEEP_SEEN`] of them), with the waiting
-    starts, so a restart says none twice; on a machine's first stream every
-    standing `hold` is said once.
+    the record's `Sent up:` lines (or else its first line), said once **per
+    watch**: the ids told are held in memory only, never in `quiet.json`, so a
+    restart (or the next `--once` fire) says every standing one again. A hold
+    waits on a person, and a line told while no `Monitor` ran would otherwise be
+    lost for good; a record answered (a newer one, or the head moved) is no
+    longer standing and is not said.
   A `queue` is said by nobody: the watch takes it.
 
 `--no-shepherd` on `make queue-quiet` turns all of this off in one word: no
@@ -76,8 +78,8 @@ PREFIX = "QUIET:"
 #: `make shepherd`'s exit at its cap: ask again later.
 AT_CAP = 3
 
-#: How many told record ids are kept.
-KEEP_SEEN = 200
+#: How many relaunched record ids are kept.
+KEEP_RELAUNCHED = 200
 
 ROUND_BRIEF = stage.ROUND_BRIEF
 SENT_UP = re.compile(r"^[ \t]*Sent up:[ \t]*(\S.*?)[ \t\r]*$", re.M)
@@ -160,7 +162,7 @@ class Shepherding:
     def __init__(self, fx, kept: dict, line: Callable[[int, dict, list[dict]], str | None] = lambda *_: None):
         self.fx, self.line, self.on = fx, line, fx.shepherd is not None
         self.waiting = sorted({n for n in kept.get("waiting") or [] if isinstance(n, int)})
-        self.seen = [i for i in kept.get("records") or [] if isinstance(i, int)]
+        self.seen: list[int] = []  # records told in this watch's life: a restart tells them again, never saved
         self.relaunches = [i for i in kept.get("relaunched") or [] if isinstance(i, int)]
         heads = kept.get("heads") if isinstance(kept.get("heads"), dict) else {}
         self.heads = {k: v for k, v in heads.items() if isinstance(v, str)}  # str(number) -> head started on
@@ -173,8 +175,7 @@ class Shepherding:
     def kept(self) -> dict:
         """What `quiet.json` keeps: copies, so `quiet.Quiet` comparing it with what it last
         saved sees a start or a line written in place since."""
-        return {"waiting": self.waiting, "records": self.seen[-KEEP_SEEN:],
-                "relaunched": self.relaunches[-KEEP_SEEN:], "heads": dict(self.heads), "lined": dict(self.lined)}
+        return {"waiting": self.waiting, "relaunched": self.relaunches[-KEEP_RELAUNCHED:], "heads": dict(self.heads), "lined": dict(self.lined)}
 
     def done(self, number, head: str) -> bool:
         """Whether `head` needs nothing more from this watch: a shepherd was started on it,

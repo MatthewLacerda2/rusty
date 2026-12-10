@@ -28,8 +28,10 @@ class FakeGh:
     """Answers `gh` from `bodies` (the open issues listed), `issues` (fetched one by
     one, a blocker's own body included) and `recorded` (each issue's blocked_by)."""
 
-    def __init__(self, bodies: dict[int, str], issues: list[dict], recorded=None, summary=None):
+    def __init__(self, bodies: dict[int, str], issues: list[dict], recorded=None, summary=None,
+                 lagging: dict[int, str] | None = None):
         self.bodies, self.recorded = bodies, recorded or {}
+        self.lagging = lagging or {}  # open issues the listing omits, fetchable by number
         self.issues = {i["number"]: i for i in issues}
         self.summary = summary or {}  # number -> open blocked_by count the listing reports
         self.posts: list[tuple[str, str]] = []
@@ -56,7 +58,7 @@ class FakeGh:
                 out = self.recorded.get(number, [])
             else:
                 self.fetched.append(number)
-                out = self.issues.get(number) or issue(number, body="")
+                out = self.issues.get(number) or issue(number, body=self.lagging.get(number, ""))
         return subprocess.CompletedProcess(argv, 0, "" if out is None else json.dumps(out), "")
 
     def listed_summary(self, number: int) -> dict:
