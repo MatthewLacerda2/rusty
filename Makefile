@@ -357,10 +357,10 @@ blockers: ## Diff body "Blocked by #N" against GitHub, both ways: ARGS='--fix [N
 # still standing, branch names off the convention, assignments older than a day
 # with no branch or PR, open issues with no type label, and open bugs with no
 # `Kind:` line or one their sub-issue parent contradicts (#1173), and `human` issues
-# with no `Human:` reason in the body or a comment (#2666). A signal: it also
+# whose body's first line is not `Human: <reason>` (#2666, #2702). A signal: it also
 # runs weekly (board.yml, into the run summary) and exits 1 on findings.
 .PHONY: board
-board: ## Stray branches, stale assignments, unlabelled issues, bugs with no Kind, humans with no reason. ARGS="--hours 48" sets the age
+board: ## Stray branches, stale assignments, unlabelled issues, bugs with no Kind, humans without a first-line reason. ARGS="--hours 48" sets the age
 	@python3 .github/scripts/board.py $(ARGS)
 
 # Human checks never hold a merge, so after a batch they are scattered across
@@ -392,7 +392,7 @@ reclaim: ## Remove merged worktrees nothing is using (and their target/) and fin
 # cloud coder (through `claude mcp serve`, so the
 # claude.ai token stays inside claude); running it again is the re-brief launch.
 # It refuses a closed, `planning` or `human` issue, and a documentation-only one
-# unless ARGS=--force; a `minor` label runs it on Sonnet (#2630). A sixth running
+# unless ARGS=--force; a `sonnet` label runs it on Sonnet (#2630). A sixth running
 # coder, or one past the cap `coders ARGS='--cap N'` sets (#1856;
 # a re-brief never counts against itself) waits in a line under .git/ (#2382),
 # ARGS=--no-wait refuses instead, ARGS=--over-limit launches anyway. `coders`
@@ -413,12 +413,6 @@ coders: ## Who runs, who waits for a slot, and launch from the line while slots 
 shepherd: ## Start the shepherd of a pull request's review loop. make shepherd PR=2629, ARGS=--dry-run creates nothing, ARGS=--stage says where it stands
 	@test -n "$(PR)" || { echo "shepherd: which pull request? e.g. make shepherd PR=2629" >&2; exit 1; }
 	@python3 .github/scripts/shepherd.py $(PR) $(ARGS)
-
-# The cloud orchestrator (#2667): an hourly routine whose fresh session runs one fire of
-# the loop (`.claude/agents/orchestrator.md`), under a lock both sides honour (the
-# `orchestrator-lock` branch; `make queue-daemon` takes it too). ARGS=status reads the lock.
-orchestrator: ## Start the hourly cloud orchestrator. ARGS=--dry-run creates nothing, ARGS=--stop disables it, ARGS=status reads the lock
-	@python3 .github/scripts/orchestrator.py $(ARGS)
 
 review-level: ## The independent review's level (high or medium) and why. make review-level PR=1570
 	@test -n "$(PR)" || { echo "review-level: which pull request? e.g. make review-level PR=1570" >&2; exit 1; }

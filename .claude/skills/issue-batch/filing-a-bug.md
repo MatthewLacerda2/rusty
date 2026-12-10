@@ -8,7 +8,7 @@ one) takes these steps first:
 0. **Checks it is worth an issue**: the work, a test or a play-test ran into it,
    or a named input reaches it as a crash, data loss, a sandbox escape or a
    determinism break. An edge nobody can hit is dropped; a finding that questions
-   a decision is a comment on *Findings awaiting the operator*, never an issue.
+   a decision is a comment on the open `Decisions for the operator [date]` issue (`cloud-brief.md`), never an issue.
 1. **Looks for earlier cases** of its kind, open and closed, by symbol, module
    and wording. `gh search issues` answers 403 in a cloud session; there, page
    `gh api 'repos/MatthewLacerda2/rusty/issues?state=all&per_page=100&page=N'` and

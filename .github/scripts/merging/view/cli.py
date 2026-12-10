@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-shepherd", action="store_true",
                         help="quiet: start no shepherd (`make shepherd`) and act on no review record; say ready lines instead")
     parser.add_argument("--once", action="store_true",
-                        help="quiet: one poll and one drain pass, then exit 0, with no supervisor to follow (a cloud fire, #2667)")
+                        help="quiet: one poll and one drain pass, then exit 0, with no supervisor to follow")
     parser.add_argument("--since", metavar="TIME", type=lambda t: datetime.fromisoformat(t.replace("Z", "+00:00")),
                         help="quiet --once: say coders' comments posted since TIME (the last fire's), not since now")
     parser.add_argument("--root", default=".", metavar="DIR", help="any worktree of the checkout (default: here)")

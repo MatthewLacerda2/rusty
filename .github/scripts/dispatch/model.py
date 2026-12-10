@@ -1,6 +1,6 @@
 """Which model a cloud coder runs on, and why (#1726, #2490, #2630).
 
-The operator's rule (#2630): almost every issue is Opus's; a minor one can go to
+The operator's rule (#2630): almost every issue is Opus's; a clear one can go to
 a smaller model; a documentation-only one is the orchestrator's own (CLAUDE.md,
 *The orchestrator writes issues and briefs, never code (a doc or doctrine PR
 aside)*). A label is visible on the board and set where the issue is triaged,
@@ -10,15 +10,14 @@ one job (#2490), overrides them:
 - **A `Model:` line wins** ([`model_lines`]): a whole line `Model: <word>`
   outside a fenced block, the word one of [`MODELS`]. Any other word, or two
   lines, is refused: a guess would launch the wrong coder.
-- **[`MINOR`] runs on Sonnet** (*small, mechanical, no design choice*), named
-  for the reason rather than the model, so it stays true when the models change.
-  A `minor` issue whose round came back twice ([`ESCALATE`] round briefs by
+- **[`CLEAR`], the `sonnet` label, runs on Sonnet** (*clear enough for it: nothing to
+  decide or find out*; `issue-batch`, *Setting `sonnet`*). A `sonnet` issue whose round came back twice ([`ESCALATE`] round briefs by
   someone who can push, `rebriefs.rounds`) runs on Opus again, and says so:
   a small model that missed twice is the wrong model for it.
 - **Everything else runs on [`MODEL`]**, the latest Opus.
 - **Documentation-only is not dispatched** ([`stop`]): an issue whose only kind
   label ([`KINDS`]) is `documentation`, with no `Model:` line, is refused
-  unless forced (`make coder ARGS=--force`). With `minor` on it too the two
+  unless forced (`make coder ARGS=--force`). With `sonnet` on it too the two
   signals disagree (a Sonnet coder, or none), and it is refused naming both.
 
 [`choose`] answers the model and the reason, which `make coder` prints (its
@@ -41,10 +40,10 @@ SONNET = "claude-sonnet-5-5"
 #: What an issue's `Model:` line may ask for (#2490).
 MODELS = {"opus": MODEL, "sonnet": SONNET}
 
-#: The label for a small, mechanical issue with no design choice: its coder runs on Sonnet.
-MINOR = "minor"
+#: The label for an issue clear enough for Sonnet: its coder runs on it.
+CLEAR = "sonnet"
 
-#: How many round briefs move a `minor` issue back to Opus: its review sent it back twice.
+#: How many round briefs move a `sonnet` issue back to Opus: its review sent it back twice.
 ESCALATE = 2
 
 #: The kind labels of CLAUDE.md's table; an issue whose only one is `documentation` is the
@@ -98,11 +97,11 @@ def choose(issue: dict, back: int = 0) -> Choice:
     how many round briefs it has had (`rebriefs.rounds`)."""
     if (name := asked(issue)) is not None:
         return Choice(MODELS[name], f"the issue's `Model: {name}` line")
-    if MINOR not in board.names(issue.get("labels")):
+    if CLEAR not in board.names(issue.get("labels")):
         return Choice(MODEL, "the default")
     if back >= ESCALATE:
-        return Choice(MODEL, f"labelled `{MINOR}`, but its review sent it back {back} times: back on Opus")
-    return Choice(SONNET, f"labelled `{MINOR}`")
+        return Choice(MODEL, f"labelled `{CLEAR}`, but its review sent it back {back} times: back on Opus")
+    return Choice(SONNET, f"labelled `{CLEAR}`")
 
 
 def stop(issue: dict) -> str | None:
@@ -110,8 +109,8 @@ def stop(issue: dict) -> str | None:
     labels = board.names(issue.get("labels"))
     if set(KINDS) & labels != {DOCUMENTATION} or model_lines(issue.get("body") or ""):
         return None
-    if MINOR in labels:
-        return (f"labelled `{DOCUMENTATION}` alone and `{MINOR}`: one says the orchestrator writes it, the "
-                f"other a Sonnet coder; drop one label, or pass --force for the `{MINOR}` coder")
+    if CLEAR in labels:
+        return (f"labelled `{DOCUMENTATION}` alone and `{CLEAR}`: one says the orchestrator writes it, the "
+                f"other a Sonnet coder; drop one label, or pass --force for the `{CLEAR}` coder")
     return (f"its only kind label is `{DOCUMENTATION}`: the orchestrator writes it (CLAUDE.md, the orchestrator "
             "writes a doc PR itself); --force launches a coder anyway")

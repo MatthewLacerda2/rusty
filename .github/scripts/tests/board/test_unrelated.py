@@ -49,12 +49,6 @@ class Unrelated(unittest.TestCase):
             run(["main", "lone"], {LONE: "gh: Not Found (HTTP 404)"})
         self.assertEqual(stop.exception.code, 2)
 
-    def test_the_lock_branch_is_kept_with_its_reason_and_never_compared(self):
-        self.assertIn("orchestrator-lock", board.KEEP)
-        code, _, err = run(["main", "orchestrator-lock"], {})  # a compare would KeyError
-        self.assertEqual(code, 0)
-        self.assertIn("keeping orchestrator-lock: the one-orchestrator lease", err)
-
 
 if __name__ == "__main__":
     unittest.main()

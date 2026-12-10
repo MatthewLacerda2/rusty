@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Callable
 
 import ghrest
-from dispatch import brief, handed, model, rebriefs, remote, routine, running
+from dispatch import brief, model, rebriefs, remote, routine, running
 
 
 def routines(call) -> list[dict]:
@@ -67,17 +67,28 @@ def trigger_id(answer: object) -> str | None:
     return (answer.get("trigger") or answer).get("id")
 
 
+def taken(number: int, made: dict) -> str:
+    """Why a launch is refused: a routine for #`number` already holds this brief."""
+    return (f"#{number} was launched on this brief already (routine {made.get('id', '?')}, created "
+            f"{made.get('created_at', '?')}): {routine.ROUTINES_URL}{made.get('id', '')}; --force launches anyway")
+
+
 def create(number: int, issue: dict, found: dict, listed: list[dict], call, repository: str,
            clock: Callable[[], datetime], env: dict, dry: bool, say: Callable[[str], None],
-           comments: list | None = None) -> int:
+           comments: list | None = None, force: bool = False) -> int:
     """Create (or, `dry`, print) the routine for #`number` on the brief `found`, on the model
     `model.choose` picks from the issue and its `comments` (#2630): 0 when made or printed, 2 when
-    claude.ai failed. Raises `brief.Refused` when no environment is known.
+    claude.ai failed or when a routine in `listed` was already made on this very brief
+    ([`routine.on_brief`]; `force` launches anyway, for a session that died on a brief still
+    current). Raises `brief.Refused` when no environment is known.
 
     The fire time is taken from `clock` here, as the create is made, never from a time the
     command read at its start (the review of #2393): `routine.fire_time` leaves as little as a
     minute, and a wait on the line's lock, a re-listing or the creates before this one in a pass
     can spend it, and the API refuses a fire time already past."""
+    if not force and (made := routine.on_brief(listed, number, found.get("html_url", ""))):
+        say(taken(number, made))
+        return 2
     env_id = environment_id(env, listed)
     picked = model.choose(issue, rebriefs.rounds(comments))
     made = routine.body(number, issue.get("title", ""), found.get("html_url", ""), env_id, repository, clock(),
@@ -94,5 +105,5 @@ def create(number: int, issue: dict, found: dict, listed: list[dict], call, repo
         return 2
     print(f"coder: #{number} on {picked.model} ({picked.why}), starts at {made['run_once_at']} "
           f"(brief {found.get('html_url', '')})")
-    print(f"coder: routine {made_id}: {handed.link(made_id, routine.ROUTINES_URL)}")
+    print(f"coder: routine {made_id}: {routine.ROUTINES_URL}{made_id} (its run links the session)")
     return 0
