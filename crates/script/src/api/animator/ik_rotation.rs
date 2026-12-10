@@ -45,6 +45,16 @@ pub(super) fn register(
     scene: ApiCell<Scene>,
     console: ApiCell<ConsoleLogs>,
 ) -> Reg {
+    register_goal(lua, table, scene, console)?;
+    register_weight(lua, table, scene, console)
+}
+
+fn register_goal(
+    lua: &mlua::Lua,
+    table: &Table,
+    scene: ApiCell<Scene>,
+    console: ApiCell<ConsoleLogs>,
+) -> Reg {
     put(
         table,
         "SetIKRotation",
@@ -76,7 +86,15 @@ pub(super) fn register(
                 ))
             },
         ),
-    )?;
+    )
+}
+
+fn register_weight(
+    lua: &mlua::Lua,
+    table: &Table,
+    scene: ApiCell<Scene>,
+    console: ApiCell<ConsoleLogs>,
+) -> Reg {
     put(
         table,
         "SetIKRotationWeight",

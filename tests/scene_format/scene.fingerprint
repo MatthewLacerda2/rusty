@@ -48,6 +48,7 @@ scene.entities[].animator.ik[].chain<TwoBone>.mid: string
 scene.entities[].animator.ik[].chain<TwoBone>.root: string
 scene.entities[].animator.ik[].chain<TwoBone>.tip: string
 scene.entities[].animator.ik[].name: string
+scene.entities[].animator.ik[].rotation_weight: f32
 scene.entities[].animator.ik[].weight: f32
 scene.entities[].animator.is_playing: bool
 scene.entities[].animator.layers: seq

@@ -54,12 +54,8 @@ fn a_tip_on_a_dynamic_body_is_left_to_physics() {
         use_gravity: false,
         ..rusty::edit::authoring::default_rigidbody()
     };
-    let lua = format!(
-        "{}",
-        super::rotation::script(&format!(
-            "{GOAL}Animator.SetIKRotationWeight(id, 'Arm', 1)\n"
-        ))
-    );
+    let weight = "Animator.SetIKRotationWeight(id, 'Arm', 1)\n";
+    let lua = super::rotation::script(&format!("{GOAL}{weight}"));
     let (scene, rig) = rig_with(&lua, |s, rig| {
         let tip = s.find_bone(rig, "finger").unwrap();
         s.world.set_rigidbody(tip, Some(body));
