@@ -9,8 +9,13 @@ pub struct IkConstraint {
     pub chain: IkChain,
     #[serde(default = "full")]
     pub weight: f32,
+    /// `[0, 1]`: the tip's share of the turn to `rotation`.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rotation_weight: f32,
     #[serde(skip)]
     pub target: Option<IkTarget>,
+    #[serde(skip)]
+    pub rotation: Option<IkRotation>,
     #[serde(skip)]
     pub hint: Option<IkTarget>,
     /// `(bone, local rotation written, rotation before)`: what the next solve puts back first.
@@ -45,6 +50,16 @@ pub enum IkTarget {
     Entity(u32),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum IkRotation {
+    Fixed(Quat),
+    Entity(u32),
+}
+
+fn is_zero(w: &f32) -> bool {
+    *w == 0.0
+}
+
 fn full() -> f32 {
     1.0
 }
@@ -63,13 +78,15 @@ impl IkConstraint {
             name: name.into(),
             chain,
             weight: 1.0,
+            rotation_weight: 0.0,
+            rotation: None,
             target: None,
             hint: None,
             applied: Vec::new(),
         }
     }
 
-    /// An aim chain with the defaults: even weights, +Z aim, no clamp.
+    /// An aim chain: even weights, +Z aim, no clamp.
     pub fn aim(name: impl Into<String>, bones: Vec<String>) -> Self {
         let chain = IkChain::Aim {
             bones,
@@ -78,6 +95,10 @@ impl IkConstraint {
             clamp_degrees: half_turn(),
         };
         Self::new(name, chain)
+    }
+
+    pub fn is_two_bone(&self) -> bool {
+        matches!(self.chain, IkChain::TwoBone { .. })
     }
 
     pub fn bone_names(&self) -> Vec<&str> {
