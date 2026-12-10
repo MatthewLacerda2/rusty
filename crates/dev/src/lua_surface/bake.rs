@@ -40,6 +40,9 @@ fn register_navigation(lua: &Lua, ctx: &ApiCtx) -> Reg {
     )
 }
 
+const SHIFTED_BAKE: &str = "Probe.Bake: the floating origin has shifted the World, so a bake in \
+    Play would sample places away from where the probes were authored; bake in edit mode (Stop first)";
+
 fn register_probe(lua: &Lua, ctx: &ApiCtx) -> Reg {
     let (scene, scene_path, console) = (ctx.scene, ctx.scene_path, ctx.console);
     put(
@@ -50,6 +53,9 @@ fn register_probe(lua: &Lua, ctx: &ApiCtx) -> Reg {
             let path = scene_path.get(lua)?.borrow().clone();
             let mut scene = scene.borrow_mut();
             refuse_while_baking(&scene).map_err(mlua::Error::external)?;
+            if scene.is_playing() && !scene.loaded.origin.is_zero() {
+                return Err(mlua::Error::runtime(SHIFTED_BAKE));
+            }
             let console = &*console.get(lua)?;
             shadowmask_note(&scene, console, false);
             let mut log = BakeLog::to_console(console);

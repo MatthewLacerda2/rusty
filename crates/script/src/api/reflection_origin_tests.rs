@@ -90,3 +90,19 @@ fn a_get_then_set_round_trip_moves_nothing() {
         (AT, AT - Vec3::ONE, AT + Vec3::ONE)
     );
 }
+
+#[test]
+fn a_round_trip_keeps_a_position_that_does_not_convert_exactly() {
+    let (scene, _, lua) = shifted();
+    let odd = Vec3::new(30_000.123, 2.7, -500.31);
+    scene.borrow_mut().reflection_probes.probes[0].position = odd;
+    lua.load("Reflection.Set(0, Reflection.Get(0))")
+        .exec()
+        .unwrap();
+    assert_eq!(
+        scene.borrow().reflection_probes.probes[0]
+            .position
+            .to_array(),
+        odd.to_array()
+    );
+}

@@ -120,3 +120,16 @@ fn gpu_a_thousand_probes_draw_in_one_draw_from_one_buffer() {
     assert!(r.precreate_probes(&scene, &none, &mut draws).is_none());
     assert_eq!(draws.len(), 0, "nothing on, no slot taken");
 }
+
+#[test]
+fn probe_gizmos_follow_the_floating_origin() {
+    let mut scene = probed(2);
+    let before = probe_lines(&scene, &SceneGizmos::default());
+    let moved = scene.shift_origin(glam::IVec3::new(3, 0, 0));
+    assert_ne!(moved, Vec3::ZERO);
+    let after = probe_lines(&scene, &SceneGizmos::default());
+    assert_eq!(before.len(), after.len());
+    for (b, a) in before.iter().zip(&after) {
+        assert_eq!(Vec3::from(a.position), Vec3::from(b.position) + moved);
+    }
+}

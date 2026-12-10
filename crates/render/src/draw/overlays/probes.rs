@@ -29,17 +29,28 @@ pub(crate) fn probe_lines(scene: &Scene, gizmos: &SceneGizmos) -> Vec<Vertex> {
     let mut add = |verts: Vec<Vertex>, tint: [f32; 4]| {
         out.extend(verts.into_iter().map(|v| Vertex { tangent: tint, ..v }));
     };
+    // Probes keep authored places; the drawn World is shifted by the floating origin.
+    let origin = scene.loaded.origin.offset_f32();
+    let in_world = |mut verts: Vec<Vertex>| {
+        for v in &mut verts {
+            v.position = (Vec3::from(v.position) - origin).to_array();
+        }
+        verts
+    };
     if gizmos.on(Gizmo::LightProbes) {
         let sets = scene.probe_sets();
         for probe in sets.iter().flat_map(|(_, v)| v.probes()) {
             let tint = sh_marker_tint(&probe.sh);
-            add(probe_marker_verts(probe.position, MARKER_HALF), tint);
+            add(
+                in_world(probe_marker_verts(probe.position, MARKER_HALF)),
+                tint,
+            );
         }
     }
     let inspected = scene.inspected_reflection_probe;
     let probe = inspected.and_then(|i| scene.reflection_probes.probes.get(i));
     if let Some(probe) = probe.filter(|_| gizmos.on(Gizmo::ReflectionProbes)) {
-        add(reflection_volume_verts(probe), REFLECTION_TINT);
+        add(in_world(reflection_volume_verts(probe)), REFLECTION_TINT);
     }
     for (verts, tint) in super::lights::area_light_gizmos(scene) {
         add(verts, tint);

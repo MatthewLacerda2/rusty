@@ -24,7 +24,8 @@ Illumination is `LightProbes` samples them as a dynamic one does.
 
 Every position is in World space: after a [floating-origin](Scene.md#the-floating-origin)
 shift, `Add`, `Move`, `FillGrid` and `SampleIrradiance` take World positions, and the
-scene file keeps the probes where they were authored.
+scene file keeps the probes where they were authored. `Probe.Bake` is refused in Play once the
+origin has shifted (it would bake away from the authored places); bake in edit mode.
 
 Probes are addressed by **index** (0-based, in placement order), not by entity id.
 `Move`/`Remove` on an out-of-range index are no-ops. `Remove` drops the grid layout

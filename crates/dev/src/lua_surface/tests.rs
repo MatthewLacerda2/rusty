@@ -77,3 +77,15 @@ fn lightmap_bake_needs_a_saved_scene_and_counts_what_it_wrote() {
     );
     s.eval("Lighting.ClearLightmaps()").unwrap();
 }
+
+#[test]
+fn probe_bake_is_refused_in_play_after_a_shift_only() {
+    let s = session();
+    let scene = s.world().world.scene.clone();
+    scene.borrow_mut().set_playing(true);
+    let out = s.eval("return Probe.Bake()").unwrap();
+    assert!(out == "true" || out == "false", "before a shift: {out}");
+    scene.borrow_mut().shift_origin(glam::IVec3::new(29, 0, 0));
+    let err = s.eval("return Probe.Bake()").unwrap_err();
+    assert!(err.to_string().contains("floating origin"), "{err}");
+}

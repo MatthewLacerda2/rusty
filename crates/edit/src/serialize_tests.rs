@@ -137,3 +137,12 @@ fn a_hand_edited_max_lightmap_size_reads_back_as_the_page_it_bakes_at() {
     assert_eq!(held.max_lightmap_size, 4096, "what GetSettings returns");
     assert_eq!(held.samples, 1, "the other knobs are held the same way");
 }
+
+#[test]
+fn an_untitled_base_starts_with_no_origin_focus() {
+    let mut scene = Scene::new();
+    let id = scene.add_entity("Player".to_string());
+    scene.loaded.origin.focus = Some(id);
+    apply_scene_data(&mut scene, to_scene_data(&Scene::new()));
+    assert_eq!(scene.loaded.origin.focus, None);
+}
