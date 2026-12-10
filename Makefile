@@ -392,7 +392,7 @@ reclaim: ## Remove merged worktrees nothing is using (and their target/) and fin
 # cloud coder (through `claude mcp serve`, so the
 # claude.ai token stays inside claude); running it again is the re-brief launch.
 # It refuses a closed, `planning` or `human` issue, and a documentation-only one
-# unless ARGS=--force; a `minor` label runs it on Sonnet (#2630). A sixth running
+# unless ARGS=--force; a `sonnet` label runs it on Sonnet (#2630). A sixth running
 # coder, or one past the cap `coders ARGS='--cap N'` sets (#1856;
 # a re-brief never counts against itself) waits in a line under .git/ (#2382),
 # ARGS=--no-wait refuses instead, ARGS=--over-limit launches anyway. `coders`

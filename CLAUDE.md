@@ -111,7 +111,7 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   responsibility, never by parallelism; **a branch is written in a cloud session by default**. **The orchestrator is the
   local session**, which also does what needs this machine (GPU checks, benches, bakes, a real window).
   **It writes issues and briefs, never code** (a doc or doctrine PR aside);
-  **coders and reviewers run on the latest Opus** (Sonnet: `minor`, and a throwaway scene's `sketcher`; `issue-batch`).
+  **coders and reviewers run on the latest Opus** (Sonnet: `sonnet`, and a throwaway scene's `sketcher`; `issue-batch`).
 - **Dependencies (not batches).** Record how issues relate with GitHub's native
   **relationships** (`Blocked by` / `Blocks`, **sub-issues** for literal groundwork)
   when one lays groundwork for, eases, or would conflict with another. The dependency
@@ -180,7 +180,7 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
 | **hold** | *Keep this pull request out of the merge queue.* | the override by hand: no take, whatever its `queue` label or review verdict |
 | **human** | *AI can't do this end-to-end.* | needs a human in the loop |
 | **infrastructure** | *Improves engine or agentic development.* | the **development process**: the lint gate, CI, the harness, the bench |
-| **minor** | *Small, mechanical, no design choice.* | its cloud coder runs on Sonnet (`make coder`); set by whoever writes or briefs the issue, by `issue-batch`'s test |
+| **sonnet** | *Clear enough for a Sonnet coder: nothing to decide or find out.* | its cloud coder runs on Sonnet (`make coder`); set by whoever writes or briefs the issue, by `issue-batch`'s test |
 | **planning** | *Approach still being discussed. Do not start.* | an issue it would change is **blocked by** it |
 
 ## Architecture — the conceptual model

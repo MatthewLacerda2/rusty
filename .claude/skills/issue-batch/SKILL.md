@@ -48,10 +48,10 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   picked; everything that writes or judges code runs on a model its definition
   pins, so the choice never follows the orchestrator's. `make coder` picks the
   cloud coder's from the issue's labels (`dispatch/model.py`): the latest Opus,
-  or Sonnet for a **`minor`** one, back on Opus once its review has sent it back
+  or Sonnet for a **`sonnet`** one, back on Opus once its review has sent it back
   twice (two `Round:` briefs). An issue whose only kind label is `documentation`
   is not dispatched: the orchestrator writes it (`ARGS=--force` launches a coder
-  anyway); with `minor` on it too, the launch is refused naming both. A `Model:`
+  anyway); with `sonnet` on it too, the launch is refused naming both. A `Model:`
   line in the body wins over the labels (a whole line `Model: <word>` outside a
   fenced block, the word `sonnet` or `opus`, `model.MODELS`; any other word is
   refused). `ARGS=--dry-run` says which model and why. That line is the
@@ -62,9 +62,9 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   (`agent_docs::agent::PINS`) and a concrete `model:` on every definition.
   Dispatch them by `subagent_type` and never pass `model`, which would override
   the pin. The orchestrator's own quick read-only searches run on what it picks.
-- **Setting `minor`.** Whoever writes an issue applies the test when filing it,
+- **Setting `sonnet`.** Whoever writes an issue applies the test when filing it,
   and the orchestrator again before its brief: an issue that passes every point
-  gets `minor`. It leaves no design choice open (the names, arguments, defaults and
+  gets `sonnet`. It leaves no design choice open (the names, arguments, defaults and
   saved fields all stated); it touches no hot path or memory layout (a per-tick
   system, per-entity storage, a shader); it names the tests that prove it. A new API
   or saved field the issue spells out is no design choice. The bar is Opus's
@@ -73,7 +73,7 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   reads it and launches on Sonnet, so nobody names a model at launch. The review
   rule does not change with the label: `make review-level` and
   `independent-review` decide as before.
-- **A `minor` issue rides in a branch in flight** when it edits files that branch
+- **A `sonnet` issue rides in a branch in flight** when it edits files that branch
   already edits: that branch's brief takes it, and its PR closes both (a
   `Closes #N` line each), so no second coder, conflict or CI round is paid.
   Otherwise it gets its own coder, on Sonnet.
