@@ -195,7 +195,9 @@ prompt the issue number and its `Brief` comment's URL: it follows the same
 It reads the newest `Brief` comment on #N and creates the one-off routine that
 starts the cloud session a minute or two later; it prints the routine's link,
 where its run links the session. Running it again for the same issue is the
-re-brief launch: a new routine whose prompt names the new `Brief`.
+re-brief launch: a new routine whose prompt names the new `Brief`. A second launch
+on a `Brief` a routine already names is refused (exit 2, naming that routine), by
+hand or by the drain pass; `ARGS=--force` launches anyway, for a session that died.
 `ARGS=--dry-run` prints the routine and creates nothing. Never assemble a
 `RemoteTrigger` body by hand; `.github/scripts/dispatch/routine.py` has what the
 script keeps, and why:

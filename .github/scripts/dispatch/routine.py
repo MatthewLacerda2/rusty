@@ -23,11 +23,13 @@ The model is `dispatch/model.py`'s choice (the issue's labels, or its
 `Model:` line), passed in.
 
 A re-brief is the same launch again: a new routine whose prompt names the new
-`Brief`. Nothing has to remember the first routine's id.
+`Brief`. Nothing has to remember the first routine's id; a launch on a brief a
+routine already names is the one refused ([`on_brief`]).
 """
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -66,6 +68,22 @@ def name(number: int, title: str) -> str:
     if len(full) <= NAME_LENGTH:
         return full
     return full[:NAME_LENGTH].rsplit(" ", 1)[0]
+
+
+def on_brief(listed: list[dict], number: int, url: str) -> dict | None:
+    """The routine in `listed` made for #`number` whose prompt names the brief comment `url`
+    (its exact URL, not a longer comment id that starts with it), or `None`: the launch on
+    that brief already happened."""
+    if not url:
+        return None
+    named = re.compile(re.escape(url) + r"(?!\d)")
+    for made in listed:
+        found = re.match(rf"{re.escape(NAME_PREFIX)}{number}\b", str(made.get("name", "")))
+        events = (((made.get("job_config") or {}).get("ccr") or {}).get("events")) or []
+        prompts = [((e.get("data") or {}).get("message") or {}).get("content") for e in events if isinstance(e, dict)]
+        if found and any(isinstance(p, str) and named.search(p) for p in prompts):
+            return made
+    return None
 
 
 def environment(routines: list[dict]) -> str | None:

@@ -57,7 +57,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from dispatch import running, waiting
+from dispatch import routine, running, waiting
 
 
 def key(found: dict) -> object:
@@ -202,7 +202,7 @@ def launch(go: Pass, entry: dict, issue: dict, found: dict, queued: str) -> int:
         if on_disk is None or on_disk["brief"] not in (queued, found.get("html_url")):
             go.say(f"#{number}: left the line or was asked again during this pass; the next pass decides")
             return 0
-        if made := launched_since(listed, on_disk, found):
+        if made := launched_since(listed, on_disk, found) or routine.on_brief(listed, number, found.get("html_url", "")):
             go.say(f"#{number}: already launched ({made.get('name', '?')}, created {made.get('created_at')}); "
                    "dropped from the line, not launched again")
             return wrote(go, waiting.save(go.line, waiting.without(waiting.load(go.line), number)))
