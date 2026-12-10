@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`blockers.py [--fix | --lift <issue> <blocker>]` — diff prose "Blocked by #N"
+"""`blockers.py [--fix] [<issue>...] | --lift <issue> <blocker>` — diff prose "Blocked by #N"
 against GitHub's recorded relationships, both ways (#624, #2489).
 
 The dependency graph *is* the plan (CLAUDE.md), and every tool and agent that
@@ -39,6 +39,11 @@ is REST, so it runs from a cloud session too (#970).
 A `Blocked by` that took no reference at all ("Blocked by the shader rewrite")
 is a doubt too, so every clause is either read or reported.
 
+The open-issues listing lags behind an issue filed seconds ago, and an issue it
+omits is never read. Issues named on the command line (`--fix 2738 2739`) are
+fetched directly and audited along with the listing, so the ones just filed are
+always seen; a staged set's author passes its numbers.
+
 Recording and lifting touch `planning` issues too, deliberately: making the
 record match what the prose already states changes nobody's scope.
 
@@ -57,7 +62,7 @@ from typing import NamedTuple
 import ghrest
 from deps.prose import named, stated
 
-USAGE = "usage: blockers.py [--fix | --lift <issue> <blocker>]"
+USAGE = "usage: blockers.py [--fix] [<issue>...] | --lift <issue> <blocker>"
 
 
 class Gh:
@@ -98,9 +103,16 @@ class Report(NamedTuple):
     doubts: list
 
 
-def audit(gh: Gh, repo: str) -> Report:
+def audit(gh: Gh, repo: str, named_issues: tuple[int, ...] = ()) -> Report:
     issues = ghrest.pages(lambda path: gh("api", path), f"repos/{repo}/issues?state=open") or []
     cache: dict[int, dict] = {}
+    listed = {i["number"] for i in issues}
+    for number in dict.fromkeys(named_issues):  # the listing lags a just-filed issue
+        if number not in listed:
+            found = gh("api", f"repos/{repo}/issues/{number}")
+            if found and found.get("state") == "open":
+                issues.append(found)
+                cache[number] = found
 
     def fetch(number: int) -> dict:
         if number not in cache:
@@ -182,13 +194,14 @@ def lift_args(argv: list[str]) -> tuple[int, int] | None:
 def main(argv: list[str], gh: Gh | None = None) -> int:
     gh = gh or Gh()
     lifting = lift_args(argv)
-    fix = argv == ["--fix"]
-    if argv and not fix and not lifting:
+    fix = argv[:1] == ["--fix"]
+    numbers = argv[1:] if fix else argv
+    if not lifting and not all(a.lstrip("#").isdigit() for a in numbers):
         sys.exit(f"blockers: unknown argument(s) {' '.join(argv)}; {USAGE}")
     repo = ghrest.slug()
     if lifting:
         return lift(gh, repo, *lifting)
-    report = audit(gh, repo)
+    report = audit(gh, repo, tuple(int(a.lstrip("#")) for a in numbers))
     for issue, blocker in report.gaps:
         if fix:
             record(gh, repo, issue, blocker)

@@ -74,3 +74,21 @@ fn an_aim_tip_with_its_own_mirror_points_at_the_target() {
     let off = drawn.angle_between(want).to_degrees();
     assert!(off < 0.1, "aims {off}° off the target");
 }
+
+/// A mirrored rig reaches the same world rotation: the goal is a world one.
+#[test]
+fn a_tip_rotation_goal_under_a_mirroring_parent_is_reached() {
+    let lua = "return { Start = function(id)\n\
+      Animator.AddTwoBoneIK(id, 'Arm', 'spine', 'arm', 'finger')\n\
+      Animator.SetIKRotation(id, 'Arm', 0, 90, 0)\n\
+      Animator.SetIKRotationWeight(id, 'Arm', 1)\nend }";
+    let (scene, rig) = rig_with(lua, |s, id| {
+        s.world.transform_mut(id).unwrap().scale = Vec3::new(-1.0, 1.0, 1.0);
+    });
+    let gw = play(scene, 3);
+    let s = gw.scene().borrow();
+    let tip = s.find_bone(rig, "finger").unwrap();
+    let want = glam::Quat::from_euler(glam::EulerRot::YXZ, 90f32.to_radians(), 0.0, 0.0);
+    let got = s.world.world_rotation(tip);
+    assert!(got.angle_between(want) < 1e-3, "tip at {got:?}");
+}

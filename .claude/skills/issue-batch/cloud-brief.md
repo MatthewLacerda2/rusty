@@ -22,9 +22,15 @@ it is, the input that shows it and where you found it. Class a bug first
 (`filing-a-bug.md`): the earlier cases of its kind (search answers 403 here, so
 page the REST issue list and grep it), a case or a symptom with the fix that
 scales, one `Kind:` line. An instance of an open root issue goes on that issue as
-a comment. A finding that questions a decision or a convention is one comment on
-the open issue titled *Findings awaiting the operator*, never an issue. Anything
-less: say it in your PR's description and go on.
+a comment. A finding that fails the approval test (it questions the engine's
+design or a convention) is one comment on the open issue titled `Decisions for the
+operator [YYYY-MM-DD]` (page the open issues over REST for the title's prefix; none
+open: create one, labels `human` and `infrastructure`, first line `Human: questions
+for the operator, not work; never started.`), never an issue. The comment's first
+line is `- [ ] <the question, one sentence>`, then what shows it, where you found
+it and **your recommendation**. A default the game developer can change, a call
+Unity answers and a choice the PR names under its decisions are not questions:
+decide, write it in the PR, go on. Anything less: say it in your PR's description and go on.
 
 **Need a sibling's tool for your own proof? Patch it locally, don't commit it.**
 If your PR's captures or measurements need something another in-flight issue is

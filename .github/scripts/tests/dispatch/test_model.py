@@ -44,19 +44,22 @@ class ModelLine(unittest.TestCase):
 
 
 class Labels(unittest.TestCase):
-    def test_plain_runs_on_opus_and_minor_on_sonnet(self):
+    def test_plain_runs_on_opus_and_sonnet_label_on_sonnet(self):
         self.assertEqual(model.choose(issue("infrastructure")).model, model.MODEL)
-        self.assertEqual(model.choose(issue("bug", "minor")), model.Choice(model.SONNET, "labelled `minor`"))
+        self.assertEqual(model.choose(issue("bug", "sonnet")), model.Choice(model.SONNET, "labelled `sonnet`"))
+
+    def test_the_old_label_no_longer_picks_sonnet(self):
+        self.assertEqual(model.choose(issue("bug", "minor")).model, model.MODEL)
 
     def test_the_body_line_wins_over_the_label(self):
-        picked = model.choose(issue("bug", "minor", body="Model: opus"))
+        picked = model.choose(issue("bug", "sonnet", body="Model: opus"))
         self.assertEqual(picked, model.Choice(model.MODEL, "the issue's `Model: opus` line"))
 
-    def test_a_minor_issue_sent_back_twice_goes_back_to_opus(self):
+    def test_a_sonnet_issue_sent_back_twice_goes_back_to_opus(self):
         once = [briefed("Brief\nx"), briefed("Brief\nRound: review\ny")]
         twice = [*once, briefed("Brief\nRound: ci\nz"), briefed("Brief\nRound: review", who="NONE")]
-        self.assertEqual(model.choose(issue("minor"), rebriefs.rounds(once)).model, model.SONNET)
-        picked = model.choose(issue("minor"), rebriefs.rounds(twice))
+        self.assertEqual(model.choose(issue("sonnet"), rebriefs.rounds(once)).model, model.SONNET)
+        picked = model.choose(issue("sonnet"), rebriefs.rounds(twice))
         self.assertEqual(picked.model, model.MODEL)
         self.assertIn("sent it back 2 times", picked.why)
         self.assertEqual(model.choose(issue("bug"), 5).model, model.MODEL)
@@ -72,10 +75,10 @@ class Labels(unittest.TestCase):
                 self.assertIsNone(model.stop(dispatched))
 
     def test_two_conflicting_signals_are_refused_naming_both(self):
-        why = model.stop(issue("documentation", "minor"))
-        self.assertIn("`documentation` alone and `minor`", why)
+        why = model.stop(issue("documentation", "sonnet"))
+        self.assertIn("`documentation` alone and `sonnet`", why)
         with self.assertRaises(brief.Refused):
-            brief.read(issue("documentation", "minor"), [briefed("Brief\nx")])
+            brief.read(issue("documentation", "sonnet"), [briefed("Brief\nx")])
 
 
 if __name__ == "__main__":

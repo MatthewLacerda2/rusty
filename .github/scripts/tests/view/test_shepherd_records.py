@@ -4,7 +4,7 @@ Must relaunch the coder of a draft pull request whose newest record is a `round`
 old the record and on the first poll a stream makes (a watch started an hour after it), and only
 once: two polls, or a restart, see the routine or the waiting line and launch none. Must launch none
 for a `round` on an older head, a ready one, a `queue`, or one by someone who cannot push, and wait
-when the routines are not listed. Must say a `hold` with its `Sent up:` lines once across a restart,
+when the routines are not listed. Must say a `hold` with its `Sent up:` lines once per watch and again after a restart,
 and a `round` with no `Round brief:` line asks for the relaunch by hand.
 """
 
@@ -123,16 +123,31 @@ class Rounds(Case):
 
 
 class Holds(Case):
-    def test_a_hold_is_said_once_across_a_restart_and_a_round_without_its_brief_asks_by_hand(self):
-        github = GitHub([pull(draft=False), pull(8)],
-                        {7: [record(3, "hold", "Sent up: is the cap a decision?")], 8: [record(4, "round")]})
-        self.stream(github).poll()
-        self.stream(github).poll()
+    def github(self) -> GitHub:
+        return GitHub([pull(draft=False), pull(8)],
+                      {7: [record(3, "hold", "Sent up: is the cap a decision?")], 8: [record(4, "round")]})
+
+    def test_a_hold_is_said_once_per_watch_and_a_round_without_its_brief_asks_by_hand(self):
+        github = self.github()
+        stream = self.stream(github)
+        stream.poll()
+        stream.poll()
         self.assertEqual(len(self.effects.said), 2, self.effects.said)
         self.assertIn("#7: held on abc1234: is the cap a decision?", self.effects.said[0])
         self.assertIn("#8: round sent on abc1234 with no `Round brief:` line: relaunch its coder by hand",
                       self.effects.said[1])
         self.assertEqual(github.launched, [])
+
+    def test_a_hold_told_by_one_watch_is_said_again_by_the_next(self):
+        github = self.github()
+        self.stream(github).poll()
+        self.stream(github).poll()
+        self.assertEqual(len(self.effects.said), 4, self.effects.said)
+
+    def test_a_hold_answered_by_a_newer_record_is_not_said(self):
+        github = GitHub([pull(draft=False)], {7: [record(3, "hold", "Sent up: x"), record(5, "queue")]})
+        self.stream(github).poll()
+        self.assertFalse([s for s in self.effects.said if "#7" in s], self.effects.said)
 
 
 if __name__ == "__main__":

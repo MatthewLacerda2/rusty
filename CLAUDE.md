@@ -108,10 +108,10 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   (`docs/api/`, `docs/game-agent.md`, `crates/core/src/project/game_claude.md`). `ci-merge`.
 - **Coding parallelises; merging does not.** **Cloud coders ≤5, local coders ≤2, read-only agents without limit**;
   **one worktree per branch** under `.claude/worktrees/`, **never a shared `CARGO_TARGET_DIR`**; split issues by
-  responsibility, never by parallelism; **a branch is written in a cloud session by default**. **The orchestrator runs
-  in the cloud** (`make orchestrator`), orchestrating only; the local session does what needs this machine (GPU
-  checks, benches, bakes, a real window). **It writes issues and briefs, never code** (a doc or doctrine PR aside);
-  **coders and reviewers run on the latest Opus** (Sonnet: `minor`, and a throwaway scene's `sketcher`; `issue-batch`).
+  responsibility, never by parallelism; **a branch is written in a cloud session by default**. **The orchestrator is the
+  local session**, which also does what needs this machine (GPU checks, benches, bakes, a real window).
+  **It writes issues and briefs, never code** (a doc or doctrine PR aside);
+  **coders and reviewers run on the latest Opus** (Sonnet: `sonnet`, and a throwaway scene's `sketcher`; `issue-batch`).
 - **Dependencies (not batches).** Record how issues relate with GitHub's native
   **relationships** (`Blocked by` / `Blocks`, **sub-issues** for literal groundwork)
   when one lays groundwork for, eases, or would conflict with another. The dependency
@@ -138,8 +138,8 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
 - **A stage label is the only absolute stop.** `planning` and `human` mean *not yet*.
   Anything else is startable the moment it exists, except a bug whose `Kind:` names an
   open root issue, which that root's branch does. `planning` comes off, unasked, once
-  its decisions are answered in the issue; `human`, once its `Human:` line (the
-  operator's reason, asked for, never invented) no longer holds, the line answered.
+  its decisions are answered in the issue; `human`, once its `Human:` line, the body's
+  first (the operator's reason, asked for, never invented), no longer holds, answered.
 - **An agent files what someone hit; the rest is folded or dropped.** A small finding
   in the way is folded into its branch. One that belongs in an issue of its own is
   filed by the agent that found it (a coder, a reviewer's shepherd, the orchestrator, a
@@ -152,9 +152,9 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   scales**), with one `Kind:` line (`issue-batch`, *Filing a bug*).
 - **Once is a case; twice is a root.** The second time, the finding names the root (the
   cause, a tool, a check); **a kind of bug counts, not only the same bug**, if it happened.
-- **The approval test.** A finding that changes the engine's design (the five kinds, the
-  one API surface, the determinism rule) or a convention here is one comment on the open
-  issue *Findings awaiting the operator*, never an issue or a branch. A stored format is not one.
+- **The approval test.** A finding that changes the engine's design (the five kinds, the one API surface,
+  the determinism rule) or a convention here is one comment, with a recommendation, on the open
+  `Decisions for the operator [date]` issue (made if none), never an issue or branch; a default, a call Unity answers, a PR's decision or a stored format is not.
 - **Bug and doc fixes merge without waiting**, even when a scene plays differently
   (**Guard:** no design change slips in under `bug`). **A default the game developer can
   change is not a question:** pick a standard one, name it in the PR, go on.
@@ -180,7 +180,7 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
 | **hold** | *Keep this pull request out of the merge queue.* | the override by hand: no take, whatever its `queue` label or review verdict |
 | **human** | *AI can't do this end-to-end.* | needs a human in the loop |
 | **infrastructure** | *Improves engine or agentic development.* | the **development process**: the lint gate, CI, the harness, the bench |
-| **minor** | *Small, mechanical, no design choice.* | its cloud coder runs on Sonnet (`make coder`); set by whoever writes or briefs the issue, by `issue-batch`'s test |
+| **sonnet** | *Clear enough for a Sonnet coder: nothing to decide or find out.* | its cloud coder runs on Sonnet (`make coder`); set by whoever writes or briefs the issue, by `issue-batch`'s test |
 | **planning** | *Approach still being discussed. Do not start.* | an issue it would change is **blocked by** it |
 
 ## Architecture — the conceptual model

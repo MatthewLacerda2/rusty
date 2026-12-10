@@ -57,13 +57,11 @@ class Changed(unittest.TestCase):
         here = Path(__file__)
         modules = {
             "merging.watch.loop": types.SimpleNamespace(__file__=str(here)),
-            "orchestrating.lease": types.SimpleNamespace(__file__="/r/orchestrating/lease.py"),
             "json": types.SimpleNamespace(__file__="/usr/lib/json.py"),
             "mergingly": types.SimpleNamespace(__file__="/x/mergingly.py"),
         }
         files = freshness.running(modules, entry="/r/merge-queue.py")
-        self.assertEqual(files, sorted([here.resolve(), Path("/r/orchestrating/lease.py").resolve(),
-                                        Path("/r/merge-queue.py").resolve()]))
+        self.assertEqual(files, sorted([here.resolve(), Path("/r/merge-queue.py").resolve()]))
         self.assertIn(Path(loop.__file__).resolve(), freshness.running())
 
 

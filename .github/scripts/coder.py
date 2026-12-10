@@ -14,7 +14,7 @@ It refuses, and starts nothing, when the issue is closed, is labelled
 `planning` or `human`, has no brief, or has a brief from someone who cannot push
 (`dispatch/brief.py`), and when its only kind label is `documentation`, the
 orchestrator's to write, unless `--force` (#2630). The coder runs on the model
-`dispatch/model.py` picks: the issue's `Model:` line, else Sonnet for a `minor`
+`dispatch/model.py` picks: the issue's `Model:` line, else Sonnet for a `sonnet`
 label, else the latest Opus; the launch, and its dry run, say which and why.
 When the cap's count (`dispatch/cap.py`: [`running.LIMIT`], or the lower cap
 `make coders ARGS='--cap N'` set, #2630) of coders on other issues are
@@ -27,7 +27,10 @@ never jumps a round that has waited an hour (an entry ahead whose issue already
 holds a slot, a round replacing its coder, takes none). An entry of its own the
 line still holds though its routine was made (`drain.launched_since`: a pass that
 died before its write) is dropped, said, and not launched again unless
-`--over-limit`. The decision and the create hold
+`--over-limit`. It also refuses, exit 2, when a routine for the issue already names
+the very brief it would launch on (`routine.on_brief`; the line's drain pass drops an
+entry in that case): a second launch is a second session on one branch. `--force`
+launches anyway, for a session that died on a brief still current. The decision and the create hold
 the line's lock and re-list the routines first, as a `make coders` launch does
 (`dispatch/drain.py`) (#1856; a fired one is placed from its pull
 request and briefs on GitHub, #1866, `dispatch/running.py` says why; a ready pull
@@ -165,7 +168,8 @@ def decide(argv: list[str], number: int, issue: dict, found: dict, listed: list[
         raise brief.Refused(behind + ". Launch when one is ready and reviewed, or pass --over-limit")
     elif behind:
         return wait(line, entries, number, issue, found, now, dry, behind, "--force" in argv)
-    status = launch.create(number, issue, found, listed, call, ghrest.slug(), clock, env, dry, say, comments)
+    status = launch.create(number, issue, found, current, call, ghrest.slug(), clock, env, dry, say, comments,
+                           force="--force" in argv)
     if status == 0 and not dry and any(e["issue"] == number for e in entries):
         if failed := waiting.save(line, waiting.without(entries, number)):
             say(f"launched, but could not take #{number} out of the waiting line {line}: {failed}; "

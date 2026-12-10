@@ -20,6 +20,13 @@ impl ShaderRegistry {
         }
     }
 
+    #[cfg(test)]
+    fn try_add_module(&mut self, module: &str) -> Result<(), String> {
+        compose::add_module(&mut self.composer, &self.base, module)?;
+        self.added.push(module.to_string());
+        Ok(())
+    }
+
     pub fn add_module(&mut self, module: &str) {
         if self.added.iter().any(|m| m == module) {
             return;
@@ -74,33 +81,70 @@ mod tests {
     use rusty_shadergen::compose;
     use rusty_shadergen::validate::validate;
 
-    const SHIPPED: [&str; 16] = [
-        "shader.wgsl",
-        "outline/mask.wgsl",
-        "outline/edge.wgsl",
-        "skybox.wgsl",
-        "sky_gradient.wgsl",
-        "particles.wgsl",
-        "ribbons.wgsl",
-        "postfx/bloom.wgsl",
-        "postfx/copy.wgsl",
-        "postfx/fxaa.wgsl",
-        "postfx/exposure.wgsl",
-        "postfx/motion_blur.wgsl",
-        "postfx/depth_of_field.wgsl",
-        "postfx/taa.wgsl",
-        "ui.wgsl",
-        "gizmos/navmesh.wgsl",
-    ];
+    /// Every `.wgsl` under `dir`, as paths relative to it, sorted.
+    fn walk(dir: &std::path::Path) -> Vec<String> {
+        fn go(root: &std::path::Path, at: &std::path::Path, out: &mut Vec<String>) {
+            for entry in std::fs::read_dir(at).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    go(root, &path, out);
+                } else if path.extension().is_some_and(|e| e == "wgsl") {
+                    let rel = path.strip_prefix(root).unwrap();
+                    out.push(rel.to_string_lossy().replace('\\', "/"));
+                }
+            }
+        }
+        let mut out = Vec::new();
+        go(dir, dir, &mut out);
+        out.sort();
+        out
+    }
 
-    /// Every shipped shader must compose against the registered `common` module
-    /// without a GPU, so an `#import` / module-name regression fails here before
-    /// any adapter is asked for.
+    /// Files that cannot compose on their own, each with its reason.
+    fn skipped(_name: &str) -> Option<&'static str> {
+        None
+    }
+
+    /// Registers the modules `new` lacks and returns the top-level shaders;
+    /// modules retry until a pass adds none, as imports fix no order.
+    fn register_walk(registry: &mut ShaderRegistry, base: &str) -> Vec<String> {
+        let (mut pending, mut tops) = (Vec::new(), Vec::new());
+        for name in walk(std::path::Path::new(base)) {
+            let source = std::fs::read_to_string(format!("{base}/{name}")).unwrap();
+            if compose::MODULES.contains(&name.as_str()) {
+                continue;
+            }
+            if source.contains("#define_import_path") {
+                pending.push(name);
+            } else if skipped(&name).is_none() {
+                tops.push(name);
+            }
+        }
+        while !pending.is_empty() {
+            let before = pending.len();
+            let mut failed = Vec::new();
+            for name in pending {
+                if registry.try_add_module(&name).is_err() {
+                    failed.push(name);
+                }
+            }
+            pending = failed;
+            if pending.len() == before {
+                for name in &pending {
+                    registry.add_module(name); // panics, naming the file and why
+                }
+            }
+        }
+        tops
+    }
+
+    /// Every shader of `engine/shaders/` composes without a GPU.
     #[test]
     fn all_shaders_compose() {
-        let mut registry = ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
-        for name in SHIPPED {
-            let module = registry.compose(name);
+        let base = rusty_shadergen::engine_shader_dir();
+        let mut registry = ShaderRegistry::new(base);
+        for name in register_walk(&mut registry, base) {
+            let module = registry.compose(&name);
             assert!(
                 !module.entry_points.is_empty(),
                 "{name} composed but has no entry points"
@@ -109,16 +153,40 @@ mod tests {
     }
 
     #[test]
+    fn a_broken_top_level_shader_fails_the_walk_naming_it() {
+        let dir = rusty_test_support::temp::dir().join("rusty-2726");
+        let base = rusty_shadergen::engine_shader_dir();
+        for name in walk(std::path::Path::new(&base)) {
+            let to = dir.join(&name);
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::copy(format!("{base}/{name}"), to).unwrap();
+        }
+        std::fs::write(dir.join("broken_2726.wgsl"), "fn nope( {").unwrap();
+        let copy = dir.to_string_lossy().into_owned();
+        let err = std::panic::catch_unwind(|| {
+            let mut registry = ShaderRegistry::new(copy.clone());
+            for name in register_walk(&mut registry, &copy) {
+                registry.compose(&name);
+            }
+        })
+        .expect_err("a broken shader passed the walk");
+        let msg = err.downcast_ref::<String>().cloned().unwrap_or_default();
+        assert!(msg.contains("broken_2726.wgsl"), "unnamed: {msg}");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
     fn bake_validation_and_load_compose_identically() {
-        let mut registry = ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
-        for name in SHIPPED {
+        let base = rusty_shadergen::engine_shader_dir();
+        let mut registry = ShaderRegistry::new(base);
+        for name in register_walk(&mut registry, base) {
             let source =
                 std::fs::read_to_string(format!("{}/{name}", rusty_shadergen::engine_shader_dir()))
                     .unwrap();
             let baked =
                 validate(rusty_shadergen::engine_shader_dir(), &source).expect("bake validates");
             let loaded: Vec<String> = registry
-                .compose(name)
+                .compose(&name)
                 .entry_points
                 .iter()
                 .map(|e| e.name.clone())

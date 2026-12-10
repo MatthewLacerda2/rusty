@@ -35,9 +35,11 @@ does, so this follows the same log ([`events.Tail`]) and:
   merge's, since each moves the main checkout to `origin/main`, not to that
   merge;
 - **holds nothing a reboot loses**: what it has told of bugs and of `main`'s
-  runs, and the shepherd's starts, relaunches and told records, is kept in [`STATE`] beside the queue's other files
+  runs, and the shepherd's starts and relaunches, is kept in [`STATE`] beside the queue's other files
   (`merging/state.py`), the rest is read again from GitHub and the log, and a
-  merge the 30 lines replay is fast-forwarded again, which is a no-op. Like
+  merge the 30 lines replay is fast-forwarded again, which is a no-op. The one
+  thing it forgets on purpose is the holds (and rounds past their rounds) it told:
+  each watch says every standing one once, however old ([`shepherding`]). Like
   `make queue-events` it ends with status 1 when the supervisor is not
   running, which is itself the line someone must act on;
 - **`--once`** ([`once`]) is one poll and one drain pass, then exit 0: a cloud

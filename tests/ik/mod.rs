@@ -5,6 +5,8 @@
 mod aim;
 mod api;
 mod mirrored;
+mod rotation;
+mod rotation_edges;
 
 use std::cell::RefCell;
 use std::rc::Rc;

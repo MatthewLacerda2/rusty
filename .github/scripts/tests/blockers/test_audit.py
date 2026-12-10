@@ -44,6 +44,24 @@ class Audit(unittest.TestCase):
         self.assertEqual((code, fake.posts), (0, []))
         self.assertIn("is recorded", out)
 
+    def test_named_issues_are_read_though_the_listing_lags(self):
+        def fake() -> FakeGh:
+            return FakeGh({1: "nothing"}, [issue(2)], lagging={3: "Blocked by #2"})
+
+        code, out = run(fake(), "--fix")
+        self.assertEqual((code, "#3" in out), (0, False), "the bare form never sees #3")
+        named = fake()
+        code, out = run(named, "--fix", "3")
+        self.assertEqual(code, 0)
+        self.assertEqual(named.posts, [(f"repos/{REPO}/issues/3/dependencies/blocked_by",
+                                        "issue_id=9002")])
+        self.assertIn("#3 blocked by #2 (t2): recorded", out)
+
+    def test_a_named_issue_the_listing_has_is_audited_once(self):
+        fake = FakeGh({1: "Blocked by #2"}, [issue(2)])
+        run(fake, "--fix", "1", "#1")
+        self.assertEqual(len(fake.posts), 1)
+
     def test_unknown_flags_are_refused(self):
         with self.assertRaises(SystemExit):
             blockers.main(["--fxi"], blockers.Gh(self.fake()))

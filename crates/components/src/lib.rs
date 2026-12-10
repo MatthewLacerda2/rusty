@@ -23,10 +23,10 @@ pub use ai::memory::{Known, Memory, Sense, Update as PerceptionUpdate};
 pub use ai::perception::AIPerceptionComponent;
 pub use animator::{
     follow_clamped, root_chain, stored_leaf, wrap_delta, ActiveMontage, AnimatorComponent,
-    AnimatorParameter, AnimatorParameters, Bounds, IkChain, IkConstraint, IkTarget, LayerState,
-    LeafTime, MontageEvent, MontageRefused, Montages, Motion, NodeStates, Playback, Playhead,
-    Reported, RootMotion, RootMotionState, StateCallback, StateEvent, StateInfo, StateTracker,
-    Step, SyncSource, SyncState, MONTAGE_BLEND_OUT, MONTAGE_END,
+    AnimatorParameter, AnimatorParameters, Bounds, IkChain, IkConstraint, IkRotation, IkTarget,
+    LayerState, LeafTime, MontageEvent, MontageRefused, Montages, Motion, NodeStates, Playback,
+    Playhead, Reported, RootMotion, RootMotionState, StateCallback, StateEvent, StateInfo,
+    StateTracker, Step, SyncSource, SyncState, MONTAGE_BLEND_OUT, MONTAGE_END,
 };
 pub use audio::reverb_zone::{ReverbParams, ReverbPreset, ReverbZoneComponent};
 pub use audio::source::AudioSourceComponent;
