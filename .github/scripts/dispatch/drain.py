@@ -57,7 +57,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from dispatch import running, waiting
+from dispatch import routine, running, waiting
 
 
 def key(found: dict) -> object:
@@ -98,7 +98,7 @@ class Pass:
     holders: set[int]
     read: Callable[[int], tuple]
     relist: Callable[[], list[dict]]
-    start: Callable[[int, dict, dict], int]
+    start: Callable[..., int]
     say: Callable[[str], None]
     dry: bool
     #: The cap in force (`dispatch/cap.py`), the limit when none is set (#2630).
@@ -191,10 +191,15 @@ def stale(go: Pass) -> bool:
 def launch(go: Pass, entry: dict, issue: dict, found: dict, queued: str) -> int:
     """Launch `entry` under the lock on what is true now, then write the line without it; 0 or 2."""
     number = entry["issue"]
+    force = entry.get("force") is True  # `make coder --force`: a session that died on a brief still current
     if go.dry:
+        if not force and (made := routine.on_brief(go.listed, number, found.get("html_url", ""))):
+            go.say(f"#{number}: already launched on this brief ({made.get('name', '?')}, created "
+                   f"{made.get('created_at')}); would be dropped from the line, not launched again")
+            return 0
         go.say(f"would launch #{number} from the line")
         go.holders.add(number)
-        return go.start(number, issue, found)
+        return go.start(number, issue, found, force=force)
     with waiting.held(go.line, go.say):
         listed = go.relist()
         go.holders |= fresh(listed, go.listed)
@@ -202,7 +207,8 @@ def launch(go: Pass, entry: dict, issue: dict, found: dict, queued: str) -> int:
         if on_disk is None or on_disk["brief"] not in (queued, found.get("html_url")):
             go.say(f"#{number}: left the line or was asked again during this pass; the next pass decides")
             return 0
-        if made := launched_since(listed, on_disk, found):
+        if made := launched_since(listed, on_disk, found) or (
+                not force and routine.on_brief(listed, number, found.get("html_url", ""))):
             go.say(f"#{number}: already launched ({made.get('name', '?')}, created {made.get('created_at')}); "
                    "dropped from the line, not launched again")
             return wrote(go, waiting.save(go.line, waiting.without(waiting.load(go.line), number)))
@@ -210,7 +216,7 @@ def launch(go: Pass, entry: dict, issue: dict, found: dict, queued: str) -> int:
             go.say(f"#{number}: another session took the last slot; it stays in line")
             return 0
         go.say(f"launching #{number} from the line")
-        if go.start(number, issue, found) != 0:
+        if go.start(number, issue, found, force=force) != 0:
             return 2
         go.holders.add(number)
         return wrote(go, waiting.save(go.line, waiting.without(waiting.load(go.line), number)))

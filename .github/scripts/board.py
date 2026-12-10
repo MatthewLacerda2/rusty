@@ -69,10 +69,7 @@ KIND_ROOT = re.compile(r"#(\d+)\b")
 KIND_CASE = re.compile(r"case[ \t]*[—–-]+[ \t]*searched\b\W*\w")
 
 # Branches the board never flags, each with why. Empty is the goal.
-KEEP: dict[str, str] = {
-    "orchestrator-lock": "the one-orchestrator lease (`orchestrating/lease.py`): a root commit "
-                         "with no PR by design, rewritten in place by every take",
-}
+KEEP: dict[str, str] = {}
 # GitHub's answer when a branch shares no history with main: such a branch is not audited.
 UNRELATED = "No common ancestor"
 

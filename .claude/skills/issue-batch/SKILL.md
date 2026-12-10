@@ -182,8 +182,7 @@ never the one-at-a-time merge. A branch goes local only when it needs the machin
 a real GPU (performance, driver races, `make test-gpu`), the display, the speakers, the
 operator's files or keys, or a measurement (a performance PR's measured row is
 `make bench-ab PR=<n> PROJECT=<dir>`, with `STRESS=1` for a sim PR's stress-yard
-rows, run on the desktop by the local session, never a script outside the repository). With the coding and the
-orchestrating in the cloud, what stays local is what needs the machine (*The orchestrator's loop*). Once the local-only proof
+rows, run on the desktop by the local session, never a script outside the repository). With the coding in the cloud and the orchestrating local, the local session also takes what needs the machine (*The orchestrator's loop*). Once the local-only proof
 is in the PR, the rest of the branch can go to the cloud. **A bug seen only in the
 real case** (the operator's scene, this machine's driver, a load measurement) gets
 that check on the branch's first implementation, before its independent review:
@@ -199,7 +198,9 @@ prompt the issue number and its `Brief` comment's URL: it follows the same
 It reads the newest `Brief` comment on #N and creates the one-off routine that
 starts the cloud session a minute or two later; it prints the routine's link,
 where its run links the session. Running it again for the same issue is the
-re-brief launch: a new routine whose prompt names the new `Brief`.
+re-brief launch: a new routine whose prompt names the new `Brief`. A second launch
+on a `Brief` a routine already names is refused (exit 2, naming that routine), by
+hand or by the drain pass; `ARGS=--force` launches anyway, for a session that died.
 `ARGS=--dry-run` prints the routine and creates nothing. Never assemble a
 `RemoteTrigger` body by hand; `.github/scripts/dispatch/routine.py` has what the
 script keeps, and why:
@@ -247,9 +248,7 @@ script keeps, and why:
 - It calls `RemoteTrigger` through `claude mcp serve`, so it needs the `claude`
   CLI signed in to claude.ai, as this machine is; the token never leaves
   `claude`. `claude --cloud` cannot do it: it starts a session only from an
-  interactive terminal, and an orchestrator's shell has none. A cloud fire has no
-  such login: it launches through its own `create_session` instead
-  (`orchestrator-loop.md`, *A cloud fire*).
+  interactive terminal, and an orchestrator's shell has none.
 
 **The brief is a comment on the issue**, first line `Brief`. The prompt is
 echoed back about three times by `RemoteTrigger`, so it stays a pointer, and
@@ -332,10 +331,8 @@ finish the pushed branch.
 
 ## The orchestrator's loop
 
-**The orchestrator runs in the cloud** (`make orchestrator`), one fresh session an hour
-under a lock both sides honour; the local session takes what needs this machine.
-Where it runs, the lock, a cloud fire's steps, the queue's supervisor and its
-watches, and what to do per pull request: [`orchestrator-loop.md`](orchestrator-loop.md).
+**The orchestrator is the local session**, which also takes what needs this machine.
+Where it runs, the queue's supervisor and its watches, and what to do per pull request: [`orchestrator-loop.md`](orchestrator-loop.md).
 
 ## Starting, and re-reading the board
 

@@ -8,10 +8,9 @@ log: the repository's issue comments updated since the stream began, less
 [`LOOKBACK_MINUTES`], kept when the comment is on an issue (not a pull
 request), its author can push (`ghrest.can_push`: the repository is public)
 and the issue is the batch's ([`in_batch`]). Each comment is said once per
-stream, and once across cloud fires: `make queue-quiet` keeps the newest poll's
-time and the ids said in `quiet.json` ([`Poll.kept`]), which travels with the
-orchestrator lock, and the next fire reads from that poll on ([`Poll.resume`]),
-so a comment posted after one fire's poll is the next fire's.
+stream, and once across runs: `make queue-quiet` keeps the newest poll's
+time and the ids said in `quiet.json` ([`Poll.kept`]), and the next run reads from
+that poll on ([`Poll.resume`]), so a comment posted after one run's poll is the next run's.
 
 Two kinds pass:
 
@@ -111,8 +110,8 @@ class Poll:
         self.polled: datetime | None = None  # when the newest list that came was asked for
 
     def resume(self, kept: object) -> None:
-        """Carry on from [`kept`]'s record (`quiet.json`'s, so a fresh cloud fire reads from
-        the last fire's last poll, not from when its lease ended): read since that poll, less
+        """Carry on from [`kept`]'s record (`quiet.json`'s, so a fresh run reads from
+        the last run's last poll): read since that poll, less
         the look back, and never say again what it said. A record that is not one is ignored."""
         if not isinstance(kept, dict) or not isinstance(kept.get("polled"), str):
             return

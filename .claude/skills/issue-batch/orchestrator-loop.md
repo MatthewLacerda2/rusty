@@ -5,95 +5,27 @@ steps (how many coders, what runs together, where a branch runs).
 
 ## Where it runs
 
-**In the cloud** (`make orchestrator`): an hourly routine whose fresh session follows
-`.claude/agents/orchestrator.md` for one fire, its only job orchestrating. The local
-session takes what needs the machine: GPU checks on the real adapter, benches (`make
-bench-ab`, `make bench-scenes`), bakes of the operator's scenes, a look in a real
-window. It finds that work where the fires leave it: `Needs:` lines without a `Done:`,
-the unticked items `make checks` gathers, and comments on the issues.
+On this machine, in the local session: it orchestrates, and it also does what needs
+the machine: GPU checks on the real adapter, benches (`make bench-ab`, `make
+bench-scenes`), bakes of the operator's scenes, a look in a real window. Its work is
+found where the board leaves it: `Needs:` lines without a `Done:`, the unticked items
+`make checks` gathers, and comments on the issues.
 
-- **`make orchestrator`** creates the schedule from this machine (the routines API
-  is reached through `claude mcp serve`, as `make coder` reaches it) and stores its
-  id on the lock, beside the cap; `ARGS=--stop` disables it, found by that id
-  first (the routines listing holds only the newest, and a fallback to it warns),
-  `ARGS=--dry-run` prints it. Hourly: the API refuses a shorter
-  interval. Keep a fire under the hour (the queue step's 30 minutes is most of it);
-  a fire that overruns finds the lock held by itself's predecessor and ends.
-- **One orchestrator at a time, across machines**: the `orchestrator-lock` branch,
-  a commit naming its holder and the time, taken and renewed by a push that must
-  fast-forward (`.github/scripts/orchestrating/lease.py`). `make orchestrator
-  ARGS=status` reads it. A fire takes it first and ends at once, exit 4, when it is
-  held; `make queue-daemon` takes it at start and refuses the same way (its one
-  `supervisor: … stopped.` line names the holder), renews it while it runs and
-  releases it on its way out. A holder that stopped renewing is taken over after
-  45 minutes. A bare `make queue ARGS=--watch` takes no lock, nor do `make coder` and
-  `make coders` by hand: to orchestrate from this machine again, `make orchestrator
-  ARGS=--stop` first, and let the running fire release.
-- **The queue's state travels with the lock**: each renewal and release saves the
-  `.git/merge-queue/` state files (hand-back memories, the kept board, the waiting
-  line, `quiet.json`, the mutation requests) as the lock commit's tree, and a side
-  taking it from another place restores them, so a fire's memory outlives its
-  container. `quiet.json` keeps the last poll of coders' comments, so a comment
-  posted after one fire's poll is said by the next.
-- **The cap lives on the lock** (`orchestrating/carry.py`, `SHARED`): `make coders
-  ARGS='--cap N'`, on either side and whoever holds the lock, pushes it into the
-  lock's tree at once without changing the lease; renewals keep the lock's copy, and
-  every take, on either side, restores it over the local file. So a cap is set
-  through the lock: a push GitHub refused is said, and the cap then holds on that
-  machine only until its next take of the lock puts the lock's copy back; set it
-  again once GitHub answers, or after that take.
-
-## A cloud fire
-
-Each step is one command; every command after the second is prefixed with
-`RUSTY_ROUTINES=<file>`, so the scripts list and launch through this session's own
-tools (`dispatch/handed.py`): a script in a cloud session cannot reach the routines
-API, and a routine made with `create_trigger` starts its session without the
-repository, so a fire launches with `create_session`.
-
-1. `make orchestrator ARGS=take`. Exit 4: say who holds it and end. Its `last
-   <time>` line is when the lease it replaced was released or last renewed: that
-   time is `<last>` below (no such line when the lock was never taken: drop
-   `--since <last>`).
-2. Write `<file>` in the scratchpad, `{"triggers": …, "sessions": …,
-   "environment_id": …}`: the `list_triggers` result (limit 25, `include_completed: true`), the
-   `list_sessions` result (`mine: true`, limit 30) and this session's
-   `environment_id` (`get_session`). Of each row copy only the fields
-   `dispatch/handed.py` reads (`TRIGGER_FIELDS`, `SESSION_FIELDS`): a routine's row
-   is mostly connectors. `include_completed` matters: without it the listing hides
-   fired routines, and a fired coder still holds its slot.
-3. `make blockers ARGS=--fix` and `make board`; re-read the board as `SKILL.md`,
-   *Starting, and re-reading the board*, says. Write the briefs the board calls for
-   and launch with `make coder ISSUE=N`.
-4. `make queue-quiet ARGS="--once --since <last>"`: the drain pass (`make coders`;
-   a failing pass is said), the shepherds owed a start, the rounds owed a relaunch,
-   coders' comments (from the last fire's poll, `quiet.json`'s; `<last>` only when it
-   holds none), new bugs, a red `main`. Act on what it says, as the bullets under *The queue on this
-   machine* say.
-5. Send the outbox: for each line `make orchestrator ARGS=outbox` prints, call
-   `create_session` with its `create_session` object exactly, then `make orchestrator
-   ARGS="outbox --sent <id>"`. Re-run step 4 if any coder slot freed meanwhile.
-6. `make orchestrator ARGS="queue 30"` from a worktree of its own under
-   `.claude/worktrees/`: the watch, `--no-check`, under the lock it renews; it is
-   moved to the background at ten minutes, so wait for it to end before step 7.
-   Read its hand-backs as *Per pull request*, step 2, says.
-7. `make orchestrator ARGS=release`, always, then end with the fire's few lines.
-
-Only step 6 renews the lock by itself; after any other step that ran past twenty
-minutes, `make orchestrator ARGS=renew`.
+One orchestrator at a time: `make queue-daemon` keeps a second supervisor out on this
+machine (its file lock). The cap on cloud coders is the local file
+`dispatch/cap.py` reads (`make coders ARGS='--cap N'`).
 
 The orchestrator writes no code: not a feature, not a fix
 a review asked for, not a conflict's resolution. It picks work, writes issues
 and briefs, reads diffs and labels; the one branch it writes itself is a small
 documentation or doctrine PR (a skill, a `CLAUDE.md`, an agent definition).
 GitHub is the batch's state: open PRs,
-their comments, the routines and sessions lists and the lock resume a batch from
+their comments and the routines and sessions lists resume a batch from
 nothing, so nothing lives only in the scratchpad.
 
 ## The queue on this machine
 
-**Start the queue once a draft exists, under its supervisor** (only while no cloud
-orchestrator is scheduled, or with it stopped; it refuses while a fire holds the lock):
+**Start the queue once a draft exists, under its supervisor**:
 `make queue-daemon ARGS="--no-check --since <batch start>"`, from a worktree under
 `.claude/worktrees/` (`merge-queue`); from the main working tree it refuses and
 prints the command to run instead. `--no-check` keeps the engine build off this
