@@ -150,6 +150,9 @@ a review round then re-reads one stage, and a merged stage is never reopened.
   repeat the parent's `Kind:` line. The parent keeps the whole *done when*; a
   stage says what it delivers, and its brief is checked against what the earlier
   ones landed.
+- **Record the relationships with the numbers you filed**: `make blockers
+  ARGS="--fix <n>..."`. The open-issues listing lags a just-filed issue, and a
+  bare `--fix` silently skips it; a named issue is fetched directly.
 - **The parent is closed, never started**: once its last stage merged it has no
   open blocker, and the orchestrator closes it when its *done when* holds on
   `main`; what is missing is one more stage.

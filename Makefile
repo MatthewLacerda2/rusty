@@ -349,7 +349,7 @@ queue-quiet: ## The quiet Monitor: after each merge fast-forwards the main check
 # records the first and deletes nothing: each recorded blocker no body states is
 # reported with its ARGS='--lift <issue> <blocker>', the only way one is removed.
 # Run at the start of a batch.
-blockers: ## Diff body "Blocked by #N" against GitHub, both ways: ARGS=--fix records, ARGS='--lift I B' lifts one
+blockers: ## Diff body "Blocked by #N" against GitHub, both ways: ARGS='--fix [N...]' records (name just-filed issues), ARGS='--lift I B' lifts one
 	@python3 .github/scripts/blockers.py $(ARGS)
 
 # The PR-on-first-commit rule exists so nothing goes stale unnoticed; this is
