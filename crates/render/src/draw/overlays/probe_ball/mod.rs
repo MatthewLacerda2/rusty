@@ -25,9 +25,10 @@ impl Renderer {
             return Vec::new();
         }
         let resident = |p| self.reflection_probes.resident(p);
+        let origin = scene.loaded.origin.offset_f32();
         (scene.reflection_probes.probes.iter())
             .map(|p| {
-                let slot = draws.push(ball_placement(p.position), [1.0; 4]);
+                let slot = draws.push(ball_placement(p.position - origin), [1.0; 4]);
                 (slot, resident_instance(resident(p)))
             })
             .collect()
@@ -116,6 +117,13 @@ mod tests {
         let m = ball_placement(Vec3::new(1.0, 2.0, 3.0));
         assert_eq!(m.w_axis.truncate(), Vec3::new(1.0, 2.0, 3.0));
         assert_eq!(m.x_axis.truncate().length(), BALL_DIAMETER * 0.5);
+    }
+
+    #[test]
+    fn the_placement_follows_an_origin_shift() {
+        let origin = Vec3::new(3.0, 0.0, 0.0);
+        let m = ball_placement(Vec3::new(5.0, 1.0, 2.0) - origin);
+        assert_eq!(m.w_axis.truncate(), Vec3::new(2.0, 1.0, 2.0));
     }
 
     #[test]
