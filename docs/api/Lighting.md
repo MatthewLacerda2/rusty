@@ -1175,7 +1175,8 @@ behind. A report that cannot be written is a console warning, never a failed bak
 of an unsaved scene (`Lighting.Bake()` before the first save) writes none.
 `Lighting.GetBakeReport(kind)` returns the file as a table, so a scenario can assert on a
 bake: `assert(Lighting.GetBakeReport("occlusion").visibility.culledFraction >= 0.4)`.
-A value the bake could not measure is `null` in the file and `nil` in the table.
+A value the bake could not measure is `null` in the file and `nil` in the table. A report is
+read as written, in authored coordinates, whatever the floating origin has shifted the World by.
 
 Every report opens with the same fields:
 

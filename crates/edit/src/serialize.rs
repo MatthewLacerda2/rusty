@@ -69,6 +69,8 @@ pub(crate) fn drop_dead_lightmaps(data: &mut SceneData) {
 
 pub fn apply_scene_data(scene: &mut Scene, data: SceneData) {
     apply_rehydrated(scene, RehydratedScene::new(data));
+    // No survivor: a focus naming the old World goes.
+    scene.loaded.origin.focus = None;
 }
 
 pub fn apply_rehydrated(scene: &mut Scene, mut document: RehydratedScene) {
@@ -95,12 +97,11 @@ fn take_materials(scene: &mut Scene, data: &mut SceneData) {
 fn drop_old_world(scene: &mut Scene) {
     scene.world.clear();
     scene.reset_loaded();
-    // The history names the replaced World's ids, which the incoming document may reuse.
+    // History names old ids, which the document may reuse.
     scene.clear_undo();
     scene.shader_overrides.clear_all();
     scene.ragdolls = Default::default();
-    // Persistent decals too: a Play load took them out first (`load::swap_in_prepared`), and
-    // Stop's restore puts its own back.
+    // Persistent decals: a Play load took them out first; Stop's restore puts its own back.
     scene.clear_decals(false);
     #[cfg(feature = "dev")]
     scene.drop_bake_request("another scene was loaded");

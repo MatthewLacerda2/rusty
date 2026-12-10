@@ -167,7 +167,7 @@ impl Scene {
         };
     }
 
-    /// A `"Single"` load: only survivors keep them and the focus.
+    /// A `"Single"` load: survivors stay persistent; the focus stays if it is one.
     pub fn reset_loaded_keeping(&mut self, survivors: &std::collections::BTreeSet<u32>) {
         self.loaded.persistent.retain(|id| survivors.contains(id));
         let focus = &mut self.loaded.origin.focus;

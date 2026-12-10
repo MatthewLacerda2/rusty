@@ -214,13 +214,16 @@ fn read_fields(lua: &Lua, p: &ReflectionProbe, o: Vec3) -> mlua::Result<Table> {
 }
 
 fn write_fields(p: &mut ReflectionProbe, t: &Table, o: Vec3) -> mlua::Result<()> {
-    if let Some(v) = vec_field(t, "position")? {
+    // A vector `Get` returned stays: converting out and back can move the last bit.
+    if let Some(v) = vec_field(t, "position")?.filter(|&v| v != p.position - o) {
         p.position = v + o;
     }
-    if let Some(v) = vec_field(t, "boxMin")? {
+    // A vector `Get` returned stays: converting out and back can move the last bit.
+    if let Some(v) = vec_field(t, "boxMin")?.filter(|&v| v != p.box_min - o) {
         p.box_min = v + o;
     }
-    if let Some(v) = vec_field(t, "boxMax")? {
+    // A vector `Get` returned stays: converting out and back can move the last bit.
+    if let Some(v) = vec_field(t, "boxMax")?.filter(|&v| v != p.box_max - o) {
         p.box_max = v + o;
     }
     if let Some(v) = vec_field(t, "rotation")?.filter(|&v| v != euler_degrees(p.rotation)) {
