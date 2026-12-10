@@ -67,6 +67,10 @@ path + active state are saved with the entity.
 | `Animator.SetIKHintEntity` | `(id, name, hint)` | Like `SetIKHint`, following entity `hint`'s live world position. |
 | `Animator.SetIKWeight` | `(id, name, weight)` | Set constraint `name`'s weight, clamped to `[0, 1]` (Unity's `SetIKPositionWeight` / `SetLookAtWeight`). 0 leaves the animated pose exactly as it was. Saved. Same return as `SetIKTarget`. |
 | `Animator.GetIKWeight` | `(id, name)` | Constraint `name`'s weight, or `nil` when there is none. |
+| `Animator.SetIKRotation` | `(id, name, x, y, z)` | Set a two-bone constraint's **rotation goal**: the world rotation (Euler degrees, as `Transform.SetRotation` takes one) its tip (hand, foot) turns toward (Unity's `SetIKRotation`). Does nothing until the rotation weight is above 0. Runtime state, not saved. Same return as `SetIKTarget`; `false` with a warning on an aim chain. |
+| `Animator.SetIKRotationEntity` | `(id, name, entity)` | Like `SetIKRotation`, following entity `entity`'s live world rotation every step. Separate from `SetIKTargetEntity`: following an entity's position never turns the tip. |
+| `Animator.SetIKRotationWeight` | `(id, name, weight)` | How far the tip turns from where the solve left it toward the goal, clamped to `[0, 1]` (slerp; Unity's `SetIKRotationWeight`). **Default 0**, so a constraint without it behaves as before. Independent of `SetIKWeight`. Saved. Same return as `SetIKRotation`. |
+| `Animator.GetIKRotationWeight` | `(id, name)` | Constraint `name`'s rotation weight, or `nil` when there is none. |
 | `Animator.SetApplyRootMotion` | `(id, apply)` | Unity's *Apply Root Motion* (off by default): `true` makes the root bone's horizontal travel and yaw move the entity instead of the pose. Saved. See *Root motion*. |
 | `Animator.GetApplyRootMotion` | `(id)` | Whether root motion is applied, or `nil` when the entity has no animator. |
 | `Animator.SetRootBone` | `(id, bone)` | Name the bone root motion is read from (usually the hips); `""` (the default) is the skeleton's first root joint. A name the skeleton lacks measures nothing and warns once in the console (an agent then moves itself). Saved. |
@@ -671,7 +675,7 @@ the entity. Two kinds, after Unity's Animation Rigging:
 
 - **Two-bone IK** (`AddTwoBoneIK`, Unity's `TwoBoneIK`) — an arm or a leg. The
   `root` and `mid` bones rotate so the `tip` lands on the target; the tip keeps
-  its own local rotation. Out of reach, the limb straightens and points at the
+  its own local rotation unless a **rotation goal** turns it (below). Out of reach, the limb straightens and points at the
   target. The elbow or knee bends toward the **hint** when one is set, else it
   keeps the animation's bend plane. The **weight** pulls the target from where
   the animation put the tip (0.5 reaches half-way).
@@ -685,6 +689,16 @@ the entity. Two kinds, after Unity's Animation Rigging:
 script with `SetIKTarget` (a point) or `SetIKTargetEntity` (followed every step).
 A constraint without a target leaves the pose alone, and a weight of 0 is an
 exact no-op.
+
+**The tip's rotation** is a goal of its own (`SetIKRotation`, a world rotation in
+Euler degrees, or `SetIKRotationEntity`, an entity's live rotation) with its own
+weight (`SetIKRotationWeight`, default 0). After the limb is placed, the tip's
+world rotation turns from where the solve left it toward the goal by that weight
+(1 reaches it, 0.5 is half-way). It does not depend on the position goal: a
+rotation weight of 1 with no target, or a `SetIKWeight` of 0, still turns the tip
+where the animation put it. A goal with weight 0, or a weight with no goal, leaves
+the tip alone; an aim chain refuses the calls. Like targets, the goal is runtime
+state and only the weight is saved.
 
 **When it runs.** Each fixed step: the Animator poses the bones, ragdolled
 bones are put back where physics left them, `LateUpdate` scripts run (the place to set this tick's targets), then **IK**, then
@@ -708,4 +722,7 @@ Animator.SetIKTarget(id, "Look", x, y + 1.6, z)
 ```
 
 Foot placement is a two-bone constraint per leg whose target a script sets from
-a downward `Physics.Raycast`; the engine does no ground probing of its own.
+a downward `Physics.Raycast`; the engine does no ground probing of its own. On a
+slope, also set the tip's rotation goal to the ground normal the ray returned,
+turned to keep the foot's heading, with `SetIKRotationWeight` at 1, so the sole
+lies flat on the slope instead of keeping its flat-ground angle.

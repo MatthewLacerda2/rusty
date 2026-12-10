@@ -3,6 +3,7 @@ use std::cell::RefCell;
 use glam::Vec3;
 use mlua::Table;
 
+use super::ik_rotation;
 use super::{put, Reg};
 use crate::api::entity_arg::EntityArg;
 use crate::api::ApiCell;
@@ -19,7 +20,8 @@ pub(super) fn register(
     register_add(lua, table, scene, console)?;
     register_remove(lua, table, scene)?;
     register_targets(lua, table, scene, console)?;
-    register_weight(lua, table, scene, console)
+    register_weight(lua, table, scene, console)?;
+    ik_rotation::register(lua, table, scene, console)
 }
 
 fn add(scene: &RefCell<Scene>, console: &RefCell<ConsoleLogs>, id: u32, c: IkConstraint) -> bool {
@@ -135,7 +137,7 @@ fn register_remove(lua: &mlua::Lua, table: &Table, scene: ApiCell<Scene>) -> Reg
     )
 }
 
-fn with_ik(
+pub(super) fn with_ik(
     scene: &RefCell<Scene>,
     console: &RefCell<ConsoleLogs>,
     (func, id, name): (&str, u32, &str),

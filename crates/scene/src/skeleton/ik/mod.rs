@@ -8,7 +8,7 @@ use glam::{Quat, Vec3};
 
 use crate::Scene;
 use rusty_components::transform::mirror;
-use rusty_components::{IkChain, IkConstraint, IkTarget};
+use rusty_components::{IkChain, IkConstraint, IkRotation, IkTarget};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BonePose {
@@ -71,9 +71,11 @@ impl Scene {
     }
 
     fn apply_ik(&mut self, owner: u32, c: &mut IkConstraint) {
-        let Some(target) = c.target.and_then(|t| self.ik_point(t)) else {
+        let target = c.target.and_then(|t| self.ik_point(t));
+        let goal = self.tip_goal(c);
+        if target.is_none() && goal.is_none() {
             return;
-        };
+        }
         let bones: Option<Vec<u32>> = c
             .bone_names()
             .into_iter()
@@ -86,7 +88,7 @@ impl Scene {
             return;
         }
         let poses: Vec<BonePose> = bones.iter().map(|&b| self.bone_pose(b)).collect();
-        let solved = match &c.chain {
+        let solved = target.and_then(|target| match &c.chain {
             IkChain::TwoBone { .. } => {
                 let hint = c.hint.and_then(|h| self.ik_point(h));
                 solve_two_bone(poses[0], poses[1], poses[2].pos, target, hint, c.weight)
@@ -106,11 +108,34 @@ impl Scene {
                 };
                 solve_aim(&poses, target, settings)
             }
-        };
+        });
         for (&bone, world_rot) in bones.iter().zip(solved.unwrap_or_default()) {
             if let Some(write) = self.set_world_rotation(bone, world_rot) {
                 c.applied.push(write);
             }
+        }
+        if let (Some(goal), Some(&tip)) = (goal, bones.last()) {
+            // After the limb moved: the tip's world rotation is whatever the solve left.
+            let from = self.bone_pose(tip).rot;
+            let turned = from.slerp(goal, c.rotation_weight);
+            if let Some(write) = self.set_world_rotation(tip, turned) {
+                c.applied.push(write);
+            }
+        }
+    }
+
+    /// The tip's goal rotation, when the constraint is two-bone, has a rotation weight and a
+    /// goal that still resolves.
+    fn tip_goal(&self, c: &IkConstraint) -> Option<Quat> {
+        if !c.is_two_bone() || c.rotation_weight <= 0.0 {
+            return None;
+        }
+        match c.rotation? {
+            IkRotation::Fixed(q) => Some(q),
+            IkRotation::Entity(id) => self
+                .world
+                .contains(id)
+                .then(|| self.world.world_rotation(id)),
         }
     }
 

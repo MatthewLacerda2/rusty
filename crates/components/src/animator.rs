@@ -9,7 +9,7 @@ mod playhead;
 mod root_motion;
 mod states;
 mod sync;
-pub use ik::{IkChain, IkConstraint, IkTarget};
+pub use ik::{IkChain, IkConstraint, IkRotation, IkTarget};
 pub use montage::{
     ActiveMontage, MontageEvent, MontageRefused, Montages, MONTAGE_BLEND_OUT, MONTAGE_END,
 };

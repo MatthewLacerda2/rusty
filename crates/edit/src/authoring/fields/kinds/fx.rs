@@ -39,7 +39,7 @@ inspect! {
         }),
         op!("graph_enabled", animator::set_graph_enabled),
         ro!("layers", "Animator.SetLayerWeight writes a layer's weight"),
-        ro!("ik", "Animator.AddTwoBoneIK / AddAimIK / SetIKWeight write them"),
+        ro!("ik", "Animator.AddTwoBoneIK / AddAimIK / SetIKWeight / SetIKRotationWeight write them"),
         op!("apply_root_motion", animator::set_apply_root_motion),
         op!("root_bone", animator::set_root_bone),
     ], field_type super::animator_field_type;
