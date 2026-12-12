@@ -32,7 +32,7 @@ pub(crate) fn document(scene: &Scene, handle: u32) -> Option<Document> {
     let (ids, next_written) = file.file_ids(&order);
     let to = |id: u32| ids.get(&id).copied();
     let selected = scene.selected_entity_id.and_then(to);
-    let lightmaps = members_lightmaps(scene, &entities);
+    let lightmaps = members_lightmaps(scene, handle, &entities);
     renumber(&mut entities, &ids);
     let active = handle == scene.loaded.active();
     let (materials, material_names) = file_materials(scene, file, &mut entities, (&held, active));
@@ -140,11 +140,11 @@ fn renumber(entities: &mut [Entity], ids: &BTreeMap<u32, u32>) {
     }
 }
 
-/// The parts holding the members' entries, pages from 0, filtered to the members, so another
-/// scene's World ids never reach it, nor collide with a member's file id.
-fn members_lightmaps(scene: &Scene, entities: &[Entity]) -> LightmapSet {
+/// The parts holding the members' entries and the scene's own, pages from 0, filtered to the
+/// members, so another scene's World ids never reach it, nor collide with a member's file id.
+fn members_lightmaps(scene: &Scene, handle: u32, entities: &[Entity]) -> LightmapSet {
     let ids: BTreeSet<u32> = entities.iter().map(|e| e.id).collect();
-    let mut set = scene.lightmaps.for_document(&ids);
+    let mut set = scene.lightmaps.for_document(&ids, Some(handle));
     set.keep_only(&ids);
     set
 }

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""`review-level.py N` — the effort level for PR #N's independent review (#1569).
+"""`review-level.py N` — the paths of PR #N where a miss costs most (#1569).
 
-`make review-level PR=N` is this. It prints `high` or `medium` on the first
-line, then the paths that decided it, read from the PR's files on GitHub
-against the table in `dispatch/review_level.py` and the `stored-format` markers
-of `origin/main`'s tree plus any the PR's patches add (#1966). It warns on stderr,
-first line unchanged, when this checkout's `dispatch/` differs from `origin/main`'s. The dispatcher passes the
-level into `independent-review`'s prompt; before this, the reviewer chose it by
-reading the diff against a rule that is mostly about paths.
+`make review-level PR=N` is this. Every review runs at `medium`, so it prints no
+level: a heading line, then each path that falls under the table in
+`dispatch/review_level.py` or a `stored-format` marker (those of `origin/main`'s
+tree plus any the PR's patches add, #1966), read from the PR's files on GitHub.
+Nothing is printed on stdout when no path matches. It warns on stderr when this
+checkout's `dispatch/` differs from `origin/main`'s. `independent-review` pastes
+the output into the reviewer's prompt as where to look hardest.
 
-Exits 0 with a level, 2 when the PR could not be read. REST only (`gh api`), so
+Exits 0 on success, 2 when the PR could not be read. REST only (`gh api`), so
 it runs from a cloud session too.
 """
 
@@ -32,10 +32,14 @@ def gh_json(path: str) -> object:
     return json.loads(done.stdout)
 
 
-def report(level: str, decided: list[tuple[str, str]], count: int) -> str:
+HEADING = "where a miss costs most:"
+
+
+def report(decided: list[tuple[str, str]]) -> str:
+    """The heading and one line per path; empty when no path matches."""
     if not decided:
-        return f"{level}\n  no path of the table or a stored-format marker among the {count} changed"
-    return "\n".join([level, *(f"  {why}: {path}" for why, path in decided)])
+        return ""
+    return "\n".join([HEADING, *(f"  {why}: {path}" for why, path in decided)])
 
 
 def main(argv: list[str], gh=gh_json, markers=review_level.tree_markers,
@@ -50,10 +54,14 @@ def main(argv: list[str], gh=gh_json, markers=review_level.tree_markers,
         return 2
     paths = review_level.changed_paths(files)
     marked = {**markers(), **review_level.patch_markers(files)}
-    level, decided = review_level.level(paths, marked)
+    decided = review_level.focus(paths, marked)
     if (warning := stale()) is not None:
         print(warning, file=sys.stderr)
-    print(report(level, decided, len(paths)))
+    if text := report(decided):
+        print(text)
+    else:
+        print(f"review-level: no path of the table or a stored-format marker among the {len(paths)} changed",
+              file=sys.stderr)
     return 0
 
 

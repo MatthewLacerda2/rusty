@@ -8,6 +8,7 @@ use crate::bake::progress::{BakeLog, MeshCost, MeshTime, Step};
 use crate::bake::report::{self, lightmaps::Measured, Stages};
 use rusty_asset::MapRef;
 use rusty_lighting::lightmap::{BakeProgress, BakeScene, MapEncoding};
+use rusty_scene::lighting::out_of_date::BakedInputs;
 use rusty_scene::lighting::settings::BakeSettings;
 use rusty_scene::Scene;
 
@@ -53,6 +54,7 @@ pub fn bake_scene_lightmaps_logged(
     let mut stages = Stages::start();
     spill::sweep(scene_path);
     let input = gather_bake_input(scene);
+    let inputs = BakedInputs::of(scene, settings);
     fits::fits(&input, settings, false)?;
     crate::memory::return_large_frees();
     stages.lap("gather");
@@ -69,7 +71,7 @@ pub fn bake_scene_lightmaps_logged(
         pages.lights = lights.clone();
         pages.shadowmask = input.shadowmask.clone();
     }
-    let written = scenes::apply_scenes(scene, &targets, &encoded)?;
+    let written = scenes::apply_scenes(scene, &targets, &encoded, &inputs)?;
     warn_missing_uvs(lightmap_receivers(&input), written);
     stages.lap("write");
     let baked = (&encoded[0], &run.measured);

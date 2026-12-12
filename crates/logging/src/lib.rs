@@ -7,7 +7,11 @@ use log::{Level, LevelFilter, Log, Metadata, Record};
 
 use rusty_script::scripting::{ConsoleLogs, LogLevel};
 
+mod crash;
 pub mod panic;
+
+use crash::crashed;
+pub use crash::{on_crash, CRASH_TARGET};
 
 #[cfg(test)]
 mod filter_tests;
@@ -50,9 +54,7 @@ pub fn init() {
     });
 }
 
-/// A test hook for `rusty-dev`'s and this crate's tests: arms `PER_THREAD`, so
-/// each drain takes only its own thread's records and tests sharing a process
-/// never drain each other's.
+/// A test hook: arms `PER_THREAD`, so a drain takes only its own thread's records.
 #[doc(hidden)]
 pub fn init_for_tests() {
     // lint: allow(test-static-write) one-way and idempotent: every caller sets the same `true`, and per-thread drains are what every test in a shared process wants
@@ -125,6 +127,9 @@ impl Log for Forward<'_> {
     }
 
     fn log(&self, record: &Record<'_>) {
+        if record.target() == CRASH_TARGET && record.level() == Level::Error {
+            crashed(&record.args().to_string());
+        }
         // A staged copy's warnings are the real apply's again (`core::quiet`).
         if rusty_core::quiet::is_quiet() && is_kept(record.metadata()) {
             return;
@@ -141,10 +146,6 @@ impl Log for Forward<'_> {
     fn flush(&self) {
         self.stderr.flush();
     }
-}
-
-fn installed_stderr() -> Option<&'static env_logger::Logger> {
-    STDERR.get().filter(|_| INSTALLED.load(Ordering::SeqCst))
 }
 
 fn is_kept(metadata: &Metadata<'_>) -> bool {

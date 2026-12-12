@@ -1,4 +1,5 @@
 mod copy;
+pub mod lighting;
 mod textures;
 
 use std::path::{Path, PathBuf};
@@ -13,12 +14,15 @@ pub struct Exported {
     pub sources: Vec<PathBuf>,
 }
 
-pub fn export(out: &Path) -> Result<Exported, String> {
+/// Refuses a shipped scene with a missing or stale lightmap bake unless `allow_stale_lighting`
+/// (`lighting::hold`).
+pub fn export(out: &Path, allow_stale_lighting: bool) -> Result<Exported, String> {
     let out = std::path::absolute(out).map_err(|e| format!("{}: {e}", out.display()))?;
     check(&rusty_core::project::root(), &out)?;
     seed_and_refresh_audio()?;
     let sources = import(Path::new(ASSETS_DIR))?.sources;
     rusty_shadergen::rebake::refresh_all(Path::new(SHADERS_DIR));
+    lighting::hold(Path::new("."), allow_stale_lighting)?;
     let existed = out.is_dir();
     let written = copy_runtime_files(Path::new("."), &sources, &out).and_then(|files| {
         create_skeleton(&out)?;
