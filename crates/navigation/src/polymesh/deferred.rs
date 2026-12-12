@@ -20,6 +20,15 @@ impl PolygonBuilds {
     pub fn defer(&mut self, changed: &[CellRect]) {
         self.pending.extend_from_slice(changed);
     }
+
+    /// Into the frame a regrow moved the origin to.
+    pub fn shift(&mut self, dx: i32, dz: i32, grid: CellRect) {
+        for cells in [&mut self.pending, &mut self.last] {
+            *cells = (cells.iter())
+                .filter_map(|r| r.shifted(dx, dz).intersection(grid))
+                .collect();
+        }
+    }
 }
 
 impl NavigationGraph {
@@ -37,13 +46,13 @@ impl NavigationGraph {
         builds.last = rebuilt;
     }
 
-    /// Bumped each time deferred polygons are built.
+    /// Bumped by each deferred build.
     pub fn polygon_revision(&self) -> u64 {
         self.polygon_builds.revision
     }
 
-    /// The cells whose polygons were built since `revision`: `None` when that is more than one
-    /// deferred build ago, so the caller starts over.
+    /// The cells whose polygons were built since `revision`: `None` past one deferred build,
+    /// so the caller starts over.
     pub fn polygons_built_since(&self, revision: u64) -> Option<&[CellRect]> {
         let builds = &self.polygon_builds;
         match builds.revision.wrapping_sub(revision) {

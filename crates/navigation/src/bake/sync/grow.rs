@@ -77,6 +77,8 @@ impl NavigationGraph {
         self.polygons.retain(|&k, _| tiles.rect(k).is_some());
         self.polygons_changed(None);
         let (dx, dz) = (old.0 - origin.0, old.1 - origin.1);
+        let grid = CellRect::all(self);
+        self.polygon_builds.shift(dx, dz, grid);
         let mut links = std::mem::take(&mut self.offmesh.auto);
         for l in &mut links {
             for e in [&mut l.from, &mut l.to] {

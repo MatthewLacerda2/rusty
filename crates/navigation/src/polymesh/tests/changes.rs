@@ -107,3 +107,20 @@ fn play_rebake_rebuilds_the_touched_polygons_at_once() {
     );
     same(&g, &baked(&scene));
 }
+
+#[test]
+fn a_deferred_change_survives_the_bounds_growing_on_the_low_side() {
+    let mut scene = floored(32.0, 24.0);
+    let crate_id = add_box(
+        &mut scene,
+        Vec3::new(11.0, 0.0, 11.0),
+        Vec3::new(13.0, 1.0, 13.0),
+    );
+    let mut g = baked(&scene);
+    move_to(&mut scene, crate_id, Vec3::new(28.0, 0.5, 20.0));
+    assert!(matches!(g.sync(&scene), crate::Rebake::Incremental(_)));
+    scene.nav_settings.bounds = Some(crate::NavBounds::new(-16.0, 32.0, 0.0, 24.0));
+    assert!(matches!(g.sync(&scene), crate::Rebake::Incremental(_)));
+    assert_eq!(g.sync(&scene), crate::Rebake::Unchanged);
+    same(&g, &baked(&scene));
+}
