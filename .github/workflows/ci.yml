@@ -1,7 +1,12 @@
 name: ci
 on:
+  # Not `ready_for_review` (#2789): readying builds nothing. A draft's run on the
+  # head already reported `ci-gate` (green, nothing built), so the ruleset's check
+  # stands; what proves a pull request is a push to it while ready, a proof
+  # dispatch, or the merge queue's own dispatch on a head it takes without pushing
+  # (`merging/queue/proof.py`), and for a train its `merge-train/*` dispatch.
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
+    types: [opened, reopened, synchronize]
   # Gates only (#750). Mutation and coverage are signals and have their own
   # workflows, off pull requests and off every merge: `coverage.yml` runs
   # weekly, and `mutants-on-request.yml` mutates exactly what someone names
@@ -27,6 +32,15 @@ on:
         description: Started by scheduled.yml (random proptest seed, filed by main-health); leave off for a proof run
         type: boolean
         default: false
+      # The merge queue's dispatch on a pull request it took without pushing
+      # (#2789) passes the merge base of the head and `main`, and `changes` diffs
+      # against it, so a Markdown-only change skips its build steps exactly as a
+      # pull request's run does. Empty (a proof run, a scheduled one, a train),
+      # every gating job builds.
+      base:
+        description: The merge queue's dispatch passes the commit to diff against, so Markdown-only skips its build; leave empty to build everything
+        type: string
+        default: ""
 
 # Cancel superseded runs (#482), and only those (#930): a new push to a ready PR
 # makes its previous run stale, so that run is cancelled instead of finishing
@@ -35,9 +49,8 @@ on:
 # dispatch, whether a proof run or one `scheduled.yml` started) are keyed on
 # their own run id, so each of those finishes — a shared group would still let
 # a newer run replace a *pending* one, even with cancel-in-progress off. Only a
-# push (`synchronize`) cancels: `ready_for_review` and `reopened` carry the same
-# commit as the run they would meet, so cancelling it would throw away a run of
-# the head. `mergeable`'s `superseded` (#515, #562) still tells the two apart,
+# push (`synchronize`) cancels: `reopened` carries the same commit as the run it
+# would meet, so cancelling it would throw away a run of the head. `mergeable`'s `superseded` (#515, #562) still tells the two apart,
 # as a safety net.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
@@ -70,10 +83,11 @@ jobs:
   # moves a cache key (Cargo.toml/lock, the toolchain, `.cargo/`,
   # `.github/actions/`, this file) or changes the decider (the script and what it
   # imports), and fails toward running on any error. A ready PR's run asks too
-  # (#2333): its test merge's tree, built green by a dispatch or push run (a head
-  # holding `main` that a coder proved before readying), skips the same way,
-  # under the same full-run rules; a PR that changes the decider or either
-  # gating workflow never asks (the `decider` filter). Skipped, the run's gating jobs report
+  # (#2333; since #2789 only a push to a ready PR starts one): its test merge's
+  # tree, built green by a dispatch or push run, skips the same way, under the
+  # same full-run rules; a PR that changes the decider or either gating workflow
+  # never asks (the `decider` filter). A dispatch never asks, and filters only
+  # when the queue passed `base` (#2789): `code` is 'true' on any other. Skipped, the run's gating jobs report
   # `skipped`/`success` exactly as on a Markdown-only merge, so `ci-gate` passes.
   changes:
     timeout-minutes: 5
@@ -85,7 +99,7 @@ jobs:
     outputs:
       code: ${{ steps.proved.outputs.proved == 'true' && 'false' || steps.filter.outputs.code || 'true' }}
       # Whether the change can break the fuzz target's build (`fuzz-check`); empty
-      # off a PR or push, where that job runs regardless.
+      # on a dispatch without `base`, where that job runs regardless.
       fuzz: ${{ steps.filter.outputs.fuzz }}
     steps:
       # On `pull_request` paths-filter reads the changed files from the API and
@@ -93,16 +107,19 @@ jobs:
       # repo, so without this checkout it dies with git exit 128 — which failed
       # every post-merge run (#480).
       # paths-filter fetches `before` itself if the shallow clone lacks it.
-      # A ready PR checks out for `proved_tree.py` alone (#2333).
+      # A ready PR checks out for `proved_tree.py` alone (#2333); the queue's
+      # dispatch for paths-filter, which diffs `base..` the dispatched commit.
       - uses: actions/checkout@v7
-        if: github.event_name == 'push' || (github.event_name == 'pull_request' && !github.event.pull_request.draft)
+        if: github.event_name == 'push' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) || inputs.base != ''
       - uses: dorny/paths-filter@v4
         id: filter
-        # Runs on PRs (diff vs. base) and on push to main (diff of the merge
-        # commit), so a docs-only merge skips the build steps just as a
-        # docs-only PR does.
-        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        # Runs on PRs (diff vs. base), on push to main (diff of the merge
+        # commit) and on the queue's dispatch (diff vs. its `base`, #2789), so a
+        # docs-only merge skips the build steps just as a docs-only PR does.
+        if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.base != ''
         with:
+          base: ${{ inputs.base }}
+          ref: ${{ inputs.base != '' && github.sha || '' }}
           filters: |
             code:
               - '!**/*.md'
@@ -157,7 +174,8 @@ jobs:
       # which pins the CI tools, #1973), this file or the script runs in full;
       # so does a PR's `decider` change, held here because the PR would run its
       # own copy (a push runs `main`'s, whose key check already holds `DECIDER`).
-      # A draft never asks; a dispatch (a proof run, a scheduled one) always builds. A lookup that
+      # A draft never asks; a dispatch never does either, and builds unless the
+      # queue's `base` shows Markdown only (#2789). A lookup that
       # breaks (no `gh`, a hung call) must not fail `changes` and turn `main`
       # red: the step may fail or time out, and its empty output means a full run.
       - name: Was this tree already proved?
@@ -394,11 +412,11 @@ jobs:
     needs: changes
     timeout-minutes: 30
     runs-on: ubuntu-24.04
+    # A dispatch's `code` is 'true' unless the queue's `base` showed Markdown only.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      ((github.event_name == 'push' ||
-        (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
-       needs.changes.outputs.code != 'false')
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
+      needs.changes.outputs.code != 'false'
     env:
       BLENDER_VERSION: "5.2.3"
       BLENDER_SERIES: "5.2"
@@ -446,10 +464,9 @@ jobs:
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      ((github.event_name == 'push' ||
-        (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
-       needs.changes.outputs.code != 'false')
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
+      needs.changes.outputs.code != 'false'
     steps:
       - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
@@ -469,7 +486,8 @@ jobs:
   # cold engine build in its own target dir, so on a PR or push it runs only
   # when `changes`' `fuzz` filter says the diff can break that build (`make
   # gates` reads the same filter); skipped otherwise, which `ci-gate` passes.
-  # A dispatch (a proof run, a scheduled one) always runs it. No rust-cache: the repository's
+  # A dispatch without `base` (a proof run, a scheduled one) always runs it; the
+  # queue's, with `base`, follows the filter as a PR does. No rust-cache: the repository's
   # Actions cache is past its quota, so a new entry evicts one the gating jobs
   # need, and a cold check is short and runs on few pull requests.
   fuzz-check:
@@ -477,8 +495,8 @@ jobs:
     timeout-minutes: 20
     runs-on: ubuntu-24.04
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      ((github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.base == '') ||
+      ((github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
         (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
        needs.changes.outputs.code != 'false' && needs.changes.outputs.fuzz == 'true')
     steps:
@@ -505,7 +523,10 @@ jobs:
   # skipped-required-check deadlock (#218/#228) — a skipped gating job can no longer
   # leave a required check stuck "Expected" and wedge a docs-only PR. When a gating
   # job is added or removed, update this `needs:` list; the ruleset never needs
-  # touching again. (lint.yml exposes the analogous `lint-gate`.)
+  # touching again. (lint.yml exposes the analogous `lint-gate`.) Readying starts
+  # no run (#2789), so on a pull request the queue takes without pushing the check
+  # the ruleset reads is its draft's run's (green, nothing built) or a dispatch's:
+  # `make mergeable` and the queue's own dispatch are what prove that head.
   #
   # `changes` is in `needs:` and must SUCCEED (#480): every gating job depends on
   # it, so when it fails they are all skipped — and "skipped passes" alone would

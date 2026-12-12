@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from merging.queue import cli, dependabot, gitio, outcomes, pulls, taking, update, waiting
+from merging.queue import cli, proof, dependabot, gitio, outcomes, pulls, taking, update, waiting
 from merging.verdict import reviewed
 from merging.watch import board, handbacks, loop, order
 from tests.queue.fixtures import REVIEW
@@ -55,6 +55,7 @@ class OneDeadline(unittest.TestCase):
             mock.patch.object(dependabot, "bot_head", return_value=(SHA, [])), \
             mock.patch.object(update, "advance", return_value=(SHA, [])), \
             mock.patch.object(time, "monotonic", side_effect=lambda: next(clock)), \
+            mock.patch.object(proof, "ensure", return_value=None), \
             mock.patch.object(waiting, "wait_for", return_value=(outcomes.GO, ["CI passed"])) as waited, \
             mock.patch("builtins.print"):
             taking.take("o/r", 524, opts)

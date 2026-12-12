@@ -108,7 +108,10 @@ class OneShot(unittest.TestCase):
     def test_no_checks_anywhere_is_still_scorsese_153(self):
         ok, lines = fixtures.verdict(LINT)
         self.assertFalse(ok)
-        self.assertIn("Force one with an empty commit", " ".join(lines))
+        said = " ".join(lines)
+        self.assertIn("scorsese#153", said)
+        self.assertIn("gh workflow run ci.yml --ref <branch>", said)
+        self.assertNotIn("empty commit", said)
 
 
 if __name__ == "__main__":

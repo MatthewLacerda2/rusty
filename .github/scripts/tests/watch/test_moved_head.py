@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from merging.queue import cli, gitio, landing, outcomes, pulls, taking, update, verdicts, waiting
+from merging.queue import cli, proof, gitio, landing, outcomes, pulls, taking, update, verdicts, waiting
 from merging.verdict import reviewed
 from merging.watch import handbacks, loop
 from tests.queue.fixtures import READY, REVIEW
@@ -64,6 +64,7 @@ class Taken(unittest.TestCase):
             mock.patch.object(reviewed, "comments", return_value=REVIEW), \
             mock.patch.object(gitio, "git"), mock.patch.object(gitio, "remote"), \
             mock.patch.object(update, "advance", return_value=(SHA, [])), \
+            mock.patch.object(proof, "ensure", return_value=None), \
             mock.patch.object(waiting, "wait_for", return_value=MOVED), \
             mock.patch("builtins.print"):
             _, state, why = taking.take("o/r", 524, opts)
@@ -92,6 +93,7 @@ class LabelOff(unittest.TestCase):
             mock.patch.object(pulls, "reader", return_value=verdicts.Reader("o/r", fetch)), \
             mock.patch.object(gitio, "git"), mock.patch.object(gitio, "remote"), \
             mock.patch.object(update, "advance", return_value=(SHA, [])), \
+            mock.patch.object(proof, "ensure", return_value=None), \
             mock.patch.object(waiting, "wait_for", return_value=(outcomes.GO, ["ci passed"])), \
             mock.patch.object(landing, "squash", return_value=(outcomes.MERGED, "")) as squash, \
             mock.patch("builtins.print"):
