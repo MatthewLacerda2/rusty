@@ -133,12 +133,13 @@ pub fn assert_same_mesh(a: &NavigationGraph, b: &NavigationGraph) {
 }
 
 pub fn arrives(g: &NavigationGraph, from: SpanRef, to: SpanRef) -> bool {
-    g.find_path_masked(from, to, ALL_AREAS).1
-}
-
-pub fn full_path(g: &NavigationGraph, from: (i32, i32), to: (i32, i32)) -> Vec<SpanRef> {
-    let (path, complete) =
-        g.find_path_masked(ground(g, from.0, from.1), ground(g, to.0, to.1), ALL_AREAS);
-    assert!(complete, "{from:?} -> {to:?} should arrive");
-    path
+    let at = |s: SpanRef| {
+        let w = g.span_world(s);
+        let p = glam::Vec3::new(w.x, g.surface_y(s, w.x, w.z), w.z);
+        g.poly_under(p).map(|r| (r, p))
+    };
+    let (Some(a), Some(b)) = (at(from), at(to)) else {
+        return false;
+    };
+    g.find_path_masked(a, b, ALL_AREAS).1
 }

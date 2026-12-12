@@ -1,28 +1,10 @@
-//! A bounds change, and finding the cell an id names.
+//! A bounds change.
 
-use super::tiles::{Tile, TileGrid, TileKey};
+use super::tiles::{TileGrid, TileKey};
 use super::NavSpan;
 use crate::bake::CellRect;
 
 impl TileGrid {
-    /// The cell holding each id: `(gx, gz, offset in the column)`.
-    pub fn locator(&self) -> impl Fn(u32) -> Option<(i32, i32, u32)> + '_ {
-        let mut by_base: Vec<&Tile> = self.tiles.iter().flatten().collect();
-        by_base.sort_unstable_by_key(|t| t.base);
-        move |id: u32| {
-            let t = by_base[by_base.partition_point(|t| t.base <= id).checked_sub(1)?];
-            let off = id - t.base;
-            if off >= t.len() {
-                return None;
-            }
-            let l = t.cell_start.partition_point(|&s| s <= off) - 1;
-            let s = self.side;
-            let (lx, lz) = (l as i32 % s, l as i32 / s);
-            let gx = t.key.0 * s + lx - self.origin.0;
-            let gz = t.key.1 * s + lz - self.origin.1;
-            Some((gx, gz, off - t.cell_start[l]))
-        }
-    }
     /// A tile the new bounds leave is dropped and one they cut is clipped; the rest keep their ids.
     pub fn reframe(
         &mut self,

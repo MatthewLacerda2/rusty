@@ -86,7 +86,7 @@ fn a_sliced_flood_gives_each_goal_the_synchronous_cost_to_the_bit() {
             .map(|&g| search.length_to(&nav, g).map(f32::to_bits))
             .collect();
         assert_eq!(got, want, "{per_step} expansions a step");
-        assert!(per_step > 64 || steps > 1, "a small budget slices it");
+        assert!(per_step > 1 || steps > 1, "a small budget slices it");
     }
 }
 
@@ -97,7 +97,7 @@ fn a_full_rebake_between_steps_starts_the_flood_over_on_the_new_navmesh() {
     let goals = goals();
     let mut search = FloodSearch::default();
     nav.begin_flood(&mut search, FROM, &goals, BOUND, ALL_AREAS);
-    let mut budget = 40;
+    let mut budget = 1;
     assert!(!nav.step_flood(&mut search, &mut budget), "unfinished");
     move_to(&mut scene, block, Vec3::new(-4.0, 0.0, 0.0));
     nav.bake(&scene);

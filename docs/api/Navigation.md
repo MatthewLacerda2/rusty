@@ -3,24 +3,27 @@
 The navmesh is a **layered grid** (#454, the compact-heightfield half of Recast): every
 XZ cell holds a list of walkable **spans**, each a floor height plus the open space above
 it. Stacked floors, a catwalk over a corridor and a bridge over a road are all walkable at
-once, and paths climb stairs and ramps from one floor to the next in real `y`.
+once, and paths climb stairs and ramps from one floor to the next in real `y`. From the
+spans the bake builds **Recast's polygon mesh** (*The polygon mesh*, below), which every
+query and agent reads, as Detour does.
 
 The cells are held in **tiles** (Recast's and Unity's tiled navmesh): squares of
 `TileSize` (default `32` m, 128 by 128 cells at the default spacing) on the world lattice,
 keyed by where they sit in the world, not by the bounds. Only a tile holding a span exists,
 so memory follows the level's geometry, not its bounding box. Each tile is baked, saved and
 rebaked on its own, reading its neighbours' edges, so a border is invisible to an agent: the
-spans, links and paths are exactly those one tile over the whole level would give. A span's
+spans and links are exactly those one tile over the whole level would give, and the polygons
+of neighbouring tiles join edge to edge (a path differs only as the polygons are cut). A span's
 id is its tile's plus its place in the tile, so a map that grows adds tiles and renumbers
-none. The path search's node budget (`MAX_SEARCH_NODES`) is per request, as before: a very
-long route across a large map can still come back partial.
+none. The path search's node budget (`MAX_SEARCH_NODES`) is per request: a very long route
+across a large map can still come back partial.
 
 The bake reads the **real geometry** of every active, static, non-trigger collider: the
 same shapes physics collides with (rotated boxes, ramps, spheres, capsules, convex hulls
 and triangle meshes), rasterised into each cell column. A ramp bakes as a slope, not a
 plateau at its highest point: each span also keeps the plane of the surface across its
-cell, so a `NavMeshAgent` on a ramp stands on the slope under its feet and climbs it
-smoothly, not in one-cell steps (#781). **Where there is no collider there is no navmesh**: no
+cell, so a `NavMeshAgent` on a ramp stands on the slope under its feet (the span surface
+under its polygon) and climbs it smoothly, not in one-cell steps (#781). **Where there is no collider there is no navmesh**: no
 implicit ground past the level's edge, and an empty scene bakes nothing (as in Unity).
 Carving `NavMeshObstacle`s cut their footprint out of it (see `NavMeshObstacle`),
 `NavMeshModifierVolume`s give parts of it a navigation area with its own cost (below), a
@@ -89,9 +92,9 @@ Lighting's is, so it never writes the open scene's navmesh beside another scene.
 
 To see the baked navmesh, turn on the Scene view's **NavMesh** gizmo (or
 `Editor.SetGizmo("NavMesh", true)`, [`Editor.md`](Editor.md)): translucent cyan over the
-baked polygons, each on its detail mesh, as Unity draws it (#1910). A graph no bake built
-(one made by hand in a test) shows its walkable spans instead, and so do the tiles a
-rebake has touched until their polygons are built again (*The polygon mesh*, below).
+baked polygons, each on its detail mesh, as Unity draws it (#1910). The tiles an edit-mode
+rebake has touched show their walkable spans until their polygons are built again (*The
+polygon mesh*, below).
 
 ### The polygon mesh
 
@@ -101,14 +104,16 @@ hole), each region's outline simplified to within 1.3 cells, cut into convex pol
 most six corners, with a **detail mesh** that follows the ground inside each polygon (stairs,
 ramps, uneven floors) to within half a cell's side, and a bounds tree to find the polygon
 nearest a point. Where a walkable area crosses a tile's border, both tiles cut that border at
-the same corners, so the tiles join edge to edge. The polygons are saved in `<scene>.navmesh`
-and drawn by the gizmo; **no query reads them yet**: paths, raycasts and agents still walk the
-spans. A rebake drops the polygons of the tiles it touched and of the ring of tiles around
-them. In edit mode they are built again on the first frame that changes nothing, so dragging
-an object rebakes its spans every frame and builds its tiles' polygons once, when the drag
-stops. A rebake in Play (a carving obstacle settling, a static object moved) leaves them
-dropped, so play time pays nothing for them until queries read them; the next edit-mode frame
-that changes nothing builds them. Saving the navmesh bakes it in full, polygons included.
+the same corners, so the tiles join edge to edge. A polygon's detail mesh samples only the
+spans of its own region, so a bridge's polygon follows the deck, not the road under it. The
+polygons are saved in `<scene>.navmesh` and drawn by the gizmo, and **every query and agent
+reads them** (*Paths and queries*, below). A rebake rebuilds the polygons of the tiles it
+touched and of the ring of tiles around them, never the rest. In Play (a carving obstacle
+settling, a static object moved) that happens in the same tick, so no query meets a hole. In
+edit mode the touched tiles are built again on the first frame that changes nothing, so
+dragging an object rebakes its spans every frame and builds its tiles' polygons once, when the
+drag stops; until then a query there finds no navmesh. Saving the navmesh bakes it in full,
+polygons included.
 
 | Function | Signature | Returns / Effect |
 |---|---|---|
@@ -121,8 +126,10 @@ reports*), then `grid` (`{ min, max, cellSize, width, height, tileSide }`, `min`
 `[x, z]`, `tileSide` in cells), `spans`, `tiles` (how many hold a span), `polygons` (`{ count, fileBytes }`: the polygon mesh, *The polygon mesh* above, and the bytes it takes in `<scene>.navmesh`), `areas` (`{ area, name, spans, squareMetres }` per nav area with any
 span), `islands`, `offMeshLinks` (`{ generated = { drop, jump }, authored }`) and
 `colliders` (`{ count, triangles, heaviest }`: the colliders the bake read, heaviest
-first, at most 20, each `{ entity, name, triangles }`). An **island** is a walking area,
-spans joined by grid steps alone; `islands` is `{ count, unreachable, list }`, the list
+first, at most 20, each `{ entity, name, triangles }`). An **island** is a walking area:
+polygons joined edge to edge, counted in the spans under them (spans under no polygon, such
+as a column too small to make one, count as one more island); `islands` is
+`{ count, unreachable, list }`, the list
 largest first (at most 256), each `{ spans, squareMetres, min, max, centre, reachable }`
 (`min`/`max` the box over its cells' outer edges, `centre` the mean of its spans).
 One is reachable when an actor can get to it: the main floor, wherever an agent or
@@ -131,19 +138,23 @@ placement's floor, *Light and reflection probes* in `Lighting.md`). A wall top i
 unreachable island too; a small unreachable floor is usually a bug. The bake's own stages
 run in the sim, which reads no clock: `stages` holds `bake` and `write`.
 
-Every query resolves the start and the target to spans with one rule: **the nearest
-span below the point, favouring the floor under a character's feet** — the highest floor
-at most `MaxStep` above the point, else the lowest floor above it. A chest-height target
-therefore means the floor under it, not the one overhead. A point over a column with no
-span (a wall, a hole) uses the nearest column with one, up to 5 cells away.
+Every query resolves the start and the target to polygons with one rule: **the polygon
+below the point, favouring the floor under a character's feet** — of the polygons whose
+outline holds the point, the highest whose surface is at most `MaxStep` above it, else the
+lowest above it. A chest-height target therefore means the floor under it, not the one
+overhead. A point over no polygon (a wall, a hole) uses the nearest one, up to 5 cells
+(`GridSpacing`) away.
 
 ### Paths and queries (#458)
 
-Paths are **smoothed**: the A* search over spans is string-pulled into **corners**, so a
-path across an open room is one straight run (two corners: start and end) and a path
-round a wall turns only where the wall is in the way. A straight leg only ever crosses
-walkable spans, so the smoothed path keeps the agent-radius clearance the bake eroded
-off every wall. A path is a table:
+Paths are found as Detour finds them: **A\* over the polygons**, then **corners by the
+funnel** (Detour's `findStraightPath`), so a path across an open room is one straight run
+(two corners: start and end) and a path round a wall turns only at a corner of the eroded
+mesh. The funnel never leaves the polygons A\* chose, so the path keeps the agent-radius
+clearance the bake eroded off every wall. A move costs its straight length times the area
+cost of the polygon it crosses, each polygon entered on its edge where the way on bends
+least (Detour's costs, portal to portal); `Flood` and the EQS path tests measure the same
+way. A path is a table:
 
 ```lua ignore
 { status = "complete" | "partial" | "invalid",
@@ -155,11 +166,10 @@ off every wall. A path is a table:
   (on their floors) when they stand over the navmesh.
 - **`partial`** — the target is unreachable (another island, a sealed room); the path ends
   on the reachable point nearest to it, as Unity's `PathPartial`. A search gives up after
-  65 536 node expansions (Detour's `maxNodes`; the longest complete path on the Dust2
-  arena takes about 45 000), and after 4 096 toward a target on an island no walk or
-  off-mesh link reaches: then the path ends on the nearest point that many expansions
-  found, headed toward the target. Either way an unreachable target costs a bounded
-  amount, not a flood of the whole navmesh.
+  65 536 polygons expanded (Detour's `maxNodes`), and after 4 096 toward a target on an
+  island no walk or off-mesh link reaches: then the path ends on the nearest point that
+  many expansions found, headed toward the target. Either way an unreachable target costs
+  a bounded amount.
 - **`invalid`** — the start or the target has no navmesh within 5 cells; no corners.
 
 `SamplePosition` and `Raycast` answer on the navmesh, not physics: *walkable*, not
@@ -169,9 +179,9 @@ is the one knob below.
 
 | Function | Signature | Returns |
 |---|---|---|
-| `Navigation.GetNextPathStep` | `(cx, cy, cz, tx, ty, tz)` | the next corner `x, y, z` of the smoothed path (its `y` is that floor's height); with no path, the target itself |
+| `Navigation.GetNextPathStep` | `(cx, cy, cz, tx, ty, tz)` | the next corner `x, y, z` of the path (its `y` is that floor's height); with no path, the target itself |
 | `Navigation.CalculatePath` | `(fx, fy, fz, tx, ty, tz [, areaMask])` | a path table (above); with `areaMask`, the path enters only those areas (see *Areas and costs*) |
-| `Navigation.SetPathfindingIterationsPerFrame` / `GetPathfindingIterationsPerFrame` | `(n)` / `()` | the node expansions the agents' path queue spends each tick (Unity's `NavMesh.pathfindingIterationsPerFrame`; at least `1`, default `2048`). Higher answers agents sooner and costs more per tick; it is the engine's, not the scene's, survives a rebake, and goes back to the default when Play starts and on Stop (a play-mode change reverts) |
+| `Navigation.SetPathfindingIterationsPerFrame` / `GetPathfindingIterationsPerFrame` | `(n)` / `()` | the polygons the agents' path queue expands each tick (Unity's `NavMesh.pathfindingIterationsPerFrame`; at least `1`, default `100`, Unity's). Higher answers agents sooner and costs more per tick; it is the engine's, not the scene's, survives a rebake, and goes back to the default when Play starts and on Stop (a play-mode change reverts) |
 | `Navigation.GetPathLength` | `(path)` | the length along a path table's `corners` (the same number as its `length`) |
 | `Navigation.SamplePosition` | `(x, y, z, maxDistance [, areaMask])` | `found, x, y, z` — the walkable point nearest the given one (3D distance) within `maxDistance`, on a floor whose area `areaMask` allows; `false, 0, 0, 0` when there is none |
 | `Navigation.Raycast` | `(fx, fy, fz, tx, ty, tz [, areaMask])` | `hit, x, y, z` — walks the navmesh straight from the start toward the end; `hit` is `true` when a wall, ledge, eroded edge, a step taller than `MaxStep` or a floor outside `areaMask` stops it, and `x, y, z` is where it stopped (the end point when clear), on the floor it reached |
@@ -184,10 +194,10 @@ agent can reach.
 
 ### Off-mesh links (#462)
 
-**Off-mesh links** join walkable spans that walking can't: a drop off a ledge, a jump onto
-a box or across a gap, a ladder. A path can cross them (see `NavMeshAgent`, *Off-mesh
-links*, for what an agent does on one); a crossed link is one leg of the path, and the
-smoothing never pulls a straight run across a link. Two sources:
+**Off-mesh links** join floors that walking can't: a drop off a ledge, a jump onto
+a box or across a gap, a ladder. Each end lands on the polygon under it. A path can cross
+them (see `NavMeshAgent`, *Off-mesh links*, for what an agent does on one); a crossed link
+is one leg of the path, and the funnel never pulls a straight run across a link. Two sources:
 
 - **Authored** `OffMeshLink` components (see `OffMeshLink`).
 - **Generated** at bake time along every **ledge** (a span with a cardinal neighbour it
@@ -272,12 +282,10 @@ Component.Set(table, "NavMeshModifier", { override_area = 1 })  -- no walking on
 ```
 
 - Costs are at least `1` (lower values clamp up), so the search stays optimal.
-- A step between floors of two areas pays the mean of their costs; a diagonal step pays at
-  least the dearer of the two cells it cuts past, so a path never shaves the corner of an
-  area it routes around.
-- The smoothing never pulls a straight leg across a floor the mask excludes or one dearer
-  than the stretch it smooths: a path that went around the mud stays out of it. Paths get
-  a corner where the cost changes.
+- A move pays the cost of the polygon it crosses, a polygon holding one area: the bake cuts
+  polygons where the area changes.
+- The funnel never leaves the polygons A\* chose, so a path never crosses a floor the mask
+  excludes, and a path that went around the mud stays out of it.
 - A query's start floor is exempt from the mask, so an agent standing in a forbidden area
   can still walk out; a target in one gives a `partial` path.
 - **Costs are read at search time, never baked.** `SetAreaCost` takes effect on the very

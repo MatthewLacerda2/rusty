@@ -3,8 +3,6 @@
 //! the budget is a count of expansions, never a clock; a search resumes on the same heap and node
 //! pool, so it finds the path a synchronous search would.
 
-mod carry;
-pub(crate) use carry::Layout;
 pub(crate) mod islands;
 mod serve;
 #[cfg(test)]
@@ -17,10 +15,9 @@ use glam::Vec3;
 use super::astar::Search;
 use super::pool::NodePool;
 
-/// The node expansions the queue spends each tick by default (Unity's
-/// `pathfindingIterationsPerFrame` counts polygons, 100 by default; rusty's nodes are grid spans,
-/// many to a polygon).
-pub const DEFAULT_ITERATIONS_PER_FRAME: u32 = 2_048;
+/// The polygons the queue expands each tick by default (Unity's
+/// `pathfindingIterationsPerFrame`, 100 by default).
+pub const DEFAULT_ITERATIONS_PER_FRAME: u32 = 100;
 
 #[derive(Clone, Copy)]
 struct Request {
@@ -34,7 +31,6 @@ struct Active {
     goal: Vec3,
     target: Vec3,
     mask: u32,
-    generation: u64,
 }
 
 pub(crate) struct PathQueue {

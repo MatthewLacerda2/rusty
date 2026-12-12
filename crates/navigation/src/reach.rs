@@ -1,19 +1,16 @@
-//! Reachable: the **main floor** (largest area that is not an elevated top), every walking area
-//! holding one of `starts`, and what those reach through off-mesh links, followed one way. The main
-//! floor is always seeded: the only actor may be a sentry on a roof.
+//! Reachable: the **main floor** (largest area no elevated top), the areas holding `starts`, and
+//! what links lead to. An area is an island of polygons; a span, the polygon's under it.
 //!
-//! An **elevated top** lies over at least [`COVERED`] of another area's spans, that area holding at
-//! least [`COMPARABLE`] of its own count. Size alone would pick a roof (its walls' tops widen it)
-//! as main floor.
+//! An **elevated top** lies over [`COVERED`] of another area's spans, that area holding
+//! [`COMPARABLE`] of its count: size alone would pick a roof.
 
 use std::collections::VecDeque;
 
 use glam::Vec3;
 
-use super::{NavigationGraph, SpanRef};
+use super::NavigationGraph;
 use rusty_core::collections::Map;
 
-const CARDINAL: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 pub const COVERED: f32 = 0.5;
 /// A tiny pocket below never lifts a floor.
 pub const COMPARABLE: f32 = 0.25;
@@ -24,38 +21,59 @@ impl NavigationGraph {
         self.reachable_spans_in((&area, &sizes), starts)
     }
 
+    /// `area`, `sizes` as [`Self::walk_areas`] gives them.
     pub fn reachable_spans_in(
         &self,
         (area, sizes): (&[u32], &[usize]),
         starts: &[Vec3],
     ) -> Vec<bool> {
-        let mut seed = vec![false; sizes.len()];
-        if let Some(main) = self.main_floor(area, sizes) {
+        let islands = self.island_map().map_or(0, |m| m.sizes.len());
+        let walking = islands.min(sizes.len());
+        let mut seed = vec![false; walking];
+        if let Some(main) = self.main_floor(area, &sizes[..walking]) {
             seed[main] = true;
         }
-        for s in starts.iter().filter_map(|&p| self.snap(p)) {
-            seed[area[s.index as usize] as usize] = true;
-        }
-        let mut reach = vec![false; self.spans.len()];
-        let mut queue = VecDeque::new();
-        for s in self.span_refs() {
-            if seed[area[s.index as usize] as usize] {
-                reach[s.index as usize] = true;
-                queue.push_back(s);
-            }
-        }
-        while let Some(here) = queue.pop_front() {
-            let walks = CARDINAL
-                .iter()
-                .filter_map(|&(dx, dz)| self.link_to(here, here.gx + dx, here.gz + dz));
-            let links: Vec<SpanRef> = self.link_moves(here).map(|m| m.to).collect();
-            for next in walks.chain(links) {
-                if !std::mem::replace(&mut reach[next.index as usize], true) {
-                    queue.push_back(next);
+        if let Some(map) = self.island_map() {
+            for r in starts.iter().filter_map(|&p| self.snap(p)) {
+                if let Some(i) = map.of(r).filter(|&i| (i as usize) < walking) {
+                    seed[i as usize] = true;
                 }
             }
         }
-        reach
+        let mut queue: VecDeque<u32> = (0..walking as u32).filter(|&a| seed[a as usize]).collect();
+        let exits = self.island_exits(walking);
+        while let Some(a) = queue.pop_front() {
+            for &b in &exits[a as usize] {
+                if !std::mem::replace(&mut seed[b as usize], true) {
+                    queue.push_back(b);
+                }
+            }
+        }
+        area.iter()
+            .map(|&a| seed.get(a as usize).copied().unwrap_or(false))
+            .collect()
+    }
+
+    fn island_exits(&self, count: usize) -> Vec<Vec<u32>> {
+        let mut exits = vec![Vec::new(); count];
+        let Some(map) = self.island_map() else {
+            return exits;
+        };
+        for r in self.poly_refs() {
+            for m in self.poly_link_moves(r) {
+                let (Some(a), Some(b)) = (map.of(r), map.of(m.to)) else {
+                    continue;
+                };
+                if a != b
+                    && (a as usize) < count
+                    && (b as usize) < count
+                    && !exits[a as usize].contains(&b)
+                {
+                    exits[a as usize].push(b);
+                }
+            }
+        }
+        exits
     }
 
     fn main_floor(&self, area: &[u32], sizes: &[usize]) -> Option<usize> {
@@ -63,11 +81,14 @@ impl NavigationGraph {
         for gz in 0..self.height {
             for gx in 0..self.width {
                 let column = self.span_range(gx, gz);
-                for low in column.clone() {
+                for low in column.clone().filter(|&l| (area[l] as usize) < sizes.len()) {
                     let mut over: Vec<u32> = (low + 1..column.end).map(|u| area[u]).collect();
                     over.sort_unstable();
                     over.dedup();
-                    for up in over.into_iter().filter(|&u| u != area[low]) {
+                    for up in over
+                        .into_iter()
+                        .filter(|&u| u != area[low] && (u as usize) < sizes.len())
+                    {
                         *covers.entry((up, area[low])).or_default() += 1;
                     }
                 }
@@ -84,31 +105,27 @@ impl NavigationGraph {
         (areas.clone().filter(|&a| !elevated[a]).max_by(largest)).or_else(|| areas.max_by(largest))
     }
 
+    /// Sizes in spans; a last area past the islands holds the spans under no polygon.
     pub fn walk_areas(&self) -> (Vec<u32>, Vec<usize>) {
-        let mut area = vec![u32::MAX; self.spans.len()];
-        let mut sizes = Vec::new();
-        let mut queue = VecDeque::new();
-        for start in self.span_refs() {
-            if area[start.index as usize] != u32::MAX {
-                continue;
-            }
-            let id = sizes.len() as u32;
-            area[start.index as usize] = id;
-            queue.push_back(start);
-            let mut size = 0;
-            while let Some(here) = queue.pop_front() {
-                size += 1;
-                for &(dx, dz) in &CARDINAL {
-                    let Some(next) = self.link_to(here, here.gx + dx, here.gz + dz) else {
-                        continue;
-                    };
-                    if area[next.index as usize] == u32::MAX {
-                        area[next.index as usize] = id;
-                        queue.push_back(next);
-                    }
-                }
-            }
-            sizes.push(size);
+        let Some(map) = self.island_map() else {
+            return (vec![0; self.spans.len()], vec![self.span_count()]);
+        };
+        let off = map.sizes.len() as u32;
+        let mut sizes = vec![0usize; off as usize + 1];
+        let mut area = vec![off; self.spans.len()];
+        let mut cache: Map<crate::PolyRef, u32> = Map::default();
+        for s in self.span_refs() {
+            let mut at = self.span_world(s);
+            at.y = self.surface_y(s, at.x, at.z);
+            let a = match self.poly_under(at) {
+                Some(r) => *cache.entry(r).or_insert_with(|| map.of(r).unwrap_or(off)),
+                None => off,
+            };
+            area[s.index as usize] = a;
+            sizes[a as usize] += 1;
+        }
+        if sizes.last() == Some(&0) {
+            sizes.pop();
         }
         (area, sizes)
     }
