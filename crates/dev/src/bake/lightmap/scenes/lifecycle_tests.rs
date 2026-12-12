@@ -63,11 +63,11 @@ fn a_mesh_or_light_edit_in_the_scene_not_active_reports_in_the_set_and_fails_its
     let floor = named(&scene, "Floor");
     scene.world.transform_mut(floor).unwrap().position.x += 1.0;
     let level = Some(Member::Scene(scene.loaded.handles().get(1).copied()));
-    let lamps = scene.world.ids_with_light().into_iter();
+    let mut lamps = scene.world.ids_with_light().into_iter();
     let in_level = |&id: &u32| {
         scene.world.name(id).is_some_and(|n| *n == "Lamp") && scene.member_of(id) == level
     };
-    let lamp = lamps.filter(in_level).next().unwrap();
+    let lamp = lamps.find(in_level).unwrap();
     scene.world.light_mut(lamp).unwrap().intensity *= 2.0;
     let both = [ChangeKind::Mesh, ChangeKind::Light];
     assert_eq!(kinds(&scene), both, "both rows count in the set");
