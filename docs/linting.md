@@ -21,8 +21,8 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
   may opt out).
 - **Nothing is grandfathered.** A file over its cap is split, not excused; no gate
   reads a baseline file, and an exception a check needs is written inline with its
-  reason. The one committed list of numbers, `coverage-baseline.txt`'s floors, only
-  ratchets up: `make scripts` fails a floor lowered without an inline `# reason:`.
+  reason. The one committed list of numbers, `coverage-baseline.txt`'s floors, is checked by no
+  gate: the weekly coverage run reports a module below its floor as a signal.
 
 ## What's enforced
 <!-- sorted: each check is one row, so two branches adding a rule land on different lines (#1409) -->
