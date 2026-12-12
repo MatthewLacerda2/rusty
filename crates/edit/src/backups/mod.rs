@@ -285,6 +285,9 @@ pub fn restore(backup: &Path) -> Result<String, String> {
 #[path = "gather_tests.rs"]
 mod gather_tests;
 #[cfg(test)]
+#[path = "members_tests.rs"]
+mod members_tests;
+#[cfg(test)]
 #[path = "prune_tests.rs"]
 mod prune_tests;
 #[cfg(test)]

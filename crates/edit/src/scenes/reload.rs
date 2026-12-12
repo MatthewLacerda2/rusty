@@ -113,7 +113,8 @@ fn rebuild(scene: &mut Scene, parts: Vec<Part>, active_at: usize) -> Result<(), 
         }
     }
     if let Some(&handle) = joined.get(active_at) {
-        scene.set_active_scene(handle);
+        // Which scene is active is not an edit: every mark stays as recorded above.
+        scene.keeping_marks(|scene| scene.set_active_scene(handle));
     }
     loaded
 }

@@ -244,7 +244,9 @@ the scene may be mid-change there. A headless session writes none. A backup hold
 bytes a save of the scene would write. With one scene open it costs the frame only what
 changed since the last backup, except the first after opening it, an Undo or Redo, or a
 Stop, which reads the whole scene; with several loaded, each one with unsaved edits is
-read whole. The text is written off the frame.
+read whole, and after an Undo or Redo, a Stop, a bake or Set Active Scene so is every
+other, compared with its file and skipped (no backup, no offer) when it matches. The text
+is written off the frame.
 
 - **Where:** `cache/scene-backups/<scene>/<unix milliseconds>.scene` under the project
   root, `<scene>` being the scene's path with `/` written `%2F` and `%` written `%25`

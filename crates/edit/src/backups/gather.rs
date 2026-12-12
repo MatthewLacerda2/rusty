@@ -80,6 +80,8 @@ impl Gather {
     }
 }
 
+/// A scene the mark reads saved is skipped unread; one it reads edited is built, and kept only
+/// when its document differs from its file (an Undo or a Stop marks every scene).
 fn members(scene: &Scene) -> Vec<Pending> {
     let mut unsaved = Vec::new();
     for handle in scene.loaded.handles() {
@@ -90,12 +92,20 @@ fn members(scene: &Scene) -> Vec<Pending> {
         {
             continue;
         }
-        if let Some(doc) = crate::scenes::document::document(scene, handle) {
-            unsaved.push(Pending {
-                scene: path,
-                document: Document::Built(doc.data),
-            });
+        let Some(doc) = crate::scenes::document::document(scene, handle) else {
+            continue;
+        };
+        let mut data = doc.data;
+        crate::io::relative_scripts(&mut data);
+        if let Some(p) = path.as_deref() {
+            if !crate::io::differs_from_disk(scene, p, &mut data) {
+                continue;
+            }
         }
+        unsaved.push(Pending {
+            scene: path,
+            document: Document::Built(data),
+        });
     }
     unsaved
 }
