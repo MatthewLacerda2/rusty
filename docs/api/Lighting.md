@@ -822,10 +822,14 @@ lighting settings (above), whose defaults are the ones listed here.
   re-tuned, switched to `Realtime` or deleted, a static mesh or baked light added, a
   setting or the environment changed: each makes it out of date. A dynamic object moved,
   a material renamed, and `samplesPerPass` or `prioritizeView` (which only order the
-  work) do not, nor does `filterRadius` unless the bake or the scene uses the `Filter`
-  denoiser, the one that reads it; neither does a texture repainted under the same path.
+  work) do not, nor does `filterRadius` when both the bake and the scene use the `None`
+  denoiser, the one that ignores it; neither does a texture repainted under the same path.
   With several scenes loaded, each scene keeps its own bake's record and saves only its
-  own; the settings and environment are checked against the active scene's record, a new
+  own, a scene whose meshes all took probes included. A bake of several scenes reads the
+  active scene's settings and environment (as Unity's), but records each other scene's
+  own as they stood, since its file is checked against those when it is opened alone, so
+  a fresh joint bake leaves every file up to date. The settings and environment are
+  checked against the active scene's record, a new
   static mesh is not counted (it may be another scene's), and a mesh a scene's file
   records but no longer holds is not reported removed while that scene is loaded
   additively. A scene baked before the engine recorded a bake's inputs, or never baked,

@@ -1,12 +1,13 @@
 //! What a lightmap bake reads, hashed: mirrors `BakeScene::gather`, so a field it starts
 //! reading joins here.
 
-use glam::Mat4;
+use glam::{Mat4, Vec3};
 
 use super::{BakedInputs, Print, SceneInputs};
 use crate::lighting::lightmap_set::{bakes_light, bakes_mesh};
 use crate::lighting::settings::BakeSettings;
-use crate::{AmbientMode, LightType, Scene};
+use crate::runtime::membership::Member;
+use crate::{AmbientMode, AmbientSettings, LightType, Scene, SkySettings};
 use rusty_components::mesh::{clip_runs, material_runs};
 use rusty_components::{MaterialAsset, MeshComponent};
 use rusty_core::hash::Content;
@@ -131,8 +132,60 @@ fn matrix(m: Mat4) -> u64 {
 
 /// `Scene::drawn_ambient`'s inputs, without projecting the sky.
 fn environment(scene: &Scene) -> u64 {
+    let lights = scene.world.ids_with_light();
+    environment_of(scene, &scene.settings_view(), &lights)
+}
+
+/// `handle`'s own settings and environment while another scene is active: what its file is
+/// checked against when it is loaded alone, so its Ambient light is only one of its members.
+pub fn kept_inputs(scene: &Scene, handle: u32) -> Option<SceneInputs> {
+    let kept = scene.loaded.kept_settings(handle)?;
+    let own = |id: &u32| scene.member_of(*id) == Some(Member::Scene(Some(handle)));
+    let lights: Vec<u32> = scene
+        .world
+        .ids_with_light()
+        .into_iter()
+        .filter(own)
+        .collect();
+    let view = EnvironmentView {
+        ambient: &kept.ambient,
+        color: kept.ambient_color,
+        intensity: kept.ambient_intensity,
+        skybox_path: &kept.skybox_path,
+        sky: &kept.sky,
+    };
+    Some(SceneInputs {
+        settings: kept.lighting_settings.lightmaps,
+        diffuse_model: kept.lighting_settings.diffuse_model,
+        mixed_lighting_mode: kept.lighting_settings.mixed_lighting_mode,
+        environment: environment_of(scene, &view, &lights),
+    })
+}
+
+/// The fields of a scene's settings the environment reads.
+struct EnvironmentView<'a> {
+    ambient: &'a AmbientSettings,
+    color: Vec3,
+    intensity: f32,
+    skybox_path: &'a str,
+    sky: &'a SkySettings,
+}
+
+impl Scene {
+    fn settings_view(&self) -> EnvironmentView<'_> {
+        EnvironmentView {
+            ambient: &self.ambient,
+            color: self.ambient_color,
+            intensity: self.ambient_intensity,
+            skybox_path: &self.skybox_path,
+            sky: &self.sky,
+        }
+    }
+}
+
+fn environment_of(scene: &Scene, view: &EnvironmentView, lights: &[u32]) -> u64 {
     let world = &scene.world;
-    let ambient_light = world.ids_with_light().into_iter().filter_map(|id| {
+    let ambient_light = lights.iter().filter_map(|&id| {
         let light = world.light(id)?;
         let on = light.light_type == LightType::Ambient && world.is_active_in_hierarchy(id);
         on.then(|| (light.color, light.intensity))
@@ -140,12 +193,11 @@ fn environment(scene: &Scene) -> u64 {
     let text = match ambient_light.last() {
         Some((color, intensity)) => format!("light {color:?} {intensity:?}"),
         None => {
-            let (color, intensity) = (scene.ambient_color, scene.ambient_intensity);
-            let a = &scene.ambient;
+            let (color, intensity, a) = (view.color, view.intensity, view.ambient);
             let mode = match a.mode {
                 AmbientMode::Color => String::new(),
                 AmbientMode::Gradient => format!("{:?} {:?} {:?}", a.sky, a.equator, a.ground),
-                AmbientMode::Skybox => format!("{:?} {:?}", scene.skybox_path, scene.sky),
+                AmbientMode::Skybox => format!("{:?} {:?}", view.skybox_path, view.sky),
             };
             format!("{} {color:?} {intensity:?} {mode}", a.mode.name())
         }

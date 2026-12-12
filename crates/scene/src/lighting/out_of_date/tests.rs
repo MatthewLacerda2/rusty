@@ -66,7 +66,7 @@ fn a_set_keeps_its_members_inputs_through_renumbering_and_splits() {
     kept.keep_only(&BTreeSet::from([1]));
     assert_eq!(kept.inputs.meshes.len(), 1);
     assert!(kept.inputs.lights.is_empty() && kept.inputs.scene.is_some());
-    let file = set.for_document(&BTreeSet::from([2]));
+    let file = set.for_document(&BTreeSet::from([2]), None);
     assert_eq!(
         file.inputs, set.inputs,
         "one scene: a deleted entity's row is saved"

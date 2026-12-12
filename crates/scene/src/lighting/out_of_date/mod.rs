@@ -16,6 +16,7 @@ use super::{DiffuseModel, MixedLightingMode};
 use crate::runtime::renumber::Moves;
 
 pub use compare::{Change, ChangeKind, OutOfDate};
+pub use prints::kept_inputs;
 pub use watch::Watch;
 
 #[cfg(test)]

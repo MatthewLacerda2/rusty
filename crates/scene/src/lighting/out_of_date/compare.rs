@@ -97,12 +97,12 @@ fn change(kind: ChangeKind, name: String, what: &str) -> Change {
     }
 }
 
-/// `samplesPerPass` and `prioritizeView` only order the work; `filterRadius` counts only while
-/// either bake's denoiser is the Filter, the one that reads it.
+/// `samplesPerPass` and `prioritizeView` only order the work; `filterRadius` counts unless both
+/// bakes' denoiser is `None`, the one that ignores it (the Gaussian also runs after OIDN).
 fn settings(was: &SceneInputs, is: &SceneInputs) -> Vec<(&'static str, String, String)> {
     let filtered = [was, is]
         .iter()
-        .any(|s| s.settings.denoiser == Denoiser::Filter);
+        .any(|s| s.settings.denoiser != Denoiser::None);
     let rows = |s: &SceneInputs| {
         let b = &s.settings;
         let radius = filtered.then(|| ("filterRadius", b.filter_radius.to_string()));

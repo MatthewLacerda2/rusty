@@ -36,7 +36,7 @@ pub fn to_scene_data(scene: &Scene) -> SceneData {
 /// Both writers' set: only `document`'s entities, as a later load may hand any other id out.
 pub(crate) fn file_lightmaps(scene: &Scene, document: &[Entity]) -> LightmapSet {
     let ids: BTreeSet<u32> = document.iter().map(|e| e.id).collect();
-    scene.lightmaps.for_document(&ids)
+    scene.lightmaps.for_document(&ids, None)
 }
 
 /// Silent, for `io::has_unsaved_edits`; returns the dropped ids.

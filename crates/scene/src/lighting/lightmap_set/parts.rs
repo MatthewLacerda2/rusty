@@ -137,15 +137,16 @@ impl LightmapSet {
         }
     }
 
-    /// What a document holding `ids` saves: the parts their entries are on.
-    pub fn for_document(&self, ids: &BTreeSet<u32>) -> LightmapSet {
+    /// What a document holding `ids` saves: the parts their entries are on, and `scene`'s own.
+    pub fn for_document(&self, ids: &BTreeSet<u32>, scene: Option<u32>) -> LightmapSet {
         let set = self.saved();
         let held = |id: u32| ids.contains(&id);
         if set.parts.is_empty() {
             return self.part(0, held);
         }
         let on = set.entries().filter(|e| held(e.entity));
-        let handles: BTreeSet<u32> = on.filter_map(|e| set.part_of_page(e.page)).collect();
+        let mut handles: BTreeSet<u32> = on.filter_map(|e| set.part_of_page(e.page)).collect();
+        handles.extend(scene);
         let parts = set
             .parts()
             .into_iter()

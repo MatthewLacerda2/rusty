@@ -110,7 +110,7 @@ fn the_order_only_knobs_are_not_compared() {
 }
 
 #[test]
-fn filter_radius_counts_only_under_the_filter_denoiser() {
+fn filter_radius_counts_unless_the_denoiser_is_none() {
     use crate::lighting::settings::Denoiser;
     let mut recorded = BakedInputs {
         scene: Some(scene_inputs()),
@@ -124,14 +124,15 @@ fn filter_radius_counts_only_under_the_filter_denoiser() {
         adds: true,
     };
     now.scene.settings.filter_radius = 0;
-    assert!(
-        compare(&recorded, &now, &name).is_empty(),
-        "OIDN reads no radius"
-    );
-    recorded.scene.as_mut().unwrap().settings.denoiser = Denoiser::Filter;
-    now.scene.settings.denoiser = Denoiser::Filter;
     assert_eq!(
         compare(&recorded, &now, &name).summary(),
-        "filterRadius 3 → 0"
+        "filterRadius 3 → 0",
+        "the Gaussian runs after OIDN too"
+    );
+    recorded.scene.as_mut().unwrap().settings.denoiser = Denoiser::None;
+    now.scene.settings.denoiser = Denoiser::None;
+    assert!(
+        compare(&recorded, &now, &name).is_empty(),
+        "no denoiser reads no radius"
     );
 }

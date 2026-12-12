@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use rusty_lighting::lightmap::{BakeProgress, Lightmap};
 use rusty_scene::lighting::lightmap_set::LightmapSet;
-use rusty_scene::lighting::out_of_date::BakedInputs;
+use rusty_scene::lighting::out_of_date::{kept_inputs, BakedInputs, SceneInputs};
 use rusty_scene::runtime::membership::Member;
 use rusty_scene::Scene;
 
@@ -21,6 +21,8 @@ pub const UNSAVED_LOADED: &str =
 pub struct Targets {
     pub scenes: Vec<(u32, String)>,
     owner: BTreeMap<u32, usize>,
+    /// Each non-active scene's own settings and environment, which its file is checked against.
+    kept: BTreeMap<u32, SceneInputs>,
 }
 
 impl Targets {
@@ -28,6 +30,7 @@ impl Targets {
         Self {
             scenes: vec![(0, path.to_string())],
             owner: BTreeMap::new(),
+            kept: BTreeMap::new(),
         }
     }
 
@@ -37,7 +40,11 @@ impl Targets {
             return Ok(Self::one(path));
         };
         let mut scenes = Vec::new();
+        let mut kept = BTreeMap::new();
         for handle in scene.loaded.handles() {
+            if handle != active {
+                kept.extend(kept_inputs(scene, handle).map(|i| (handle, i)));
+            }
             let file = match handle == active {
                 true => Some(path.to_string()),
                 false => scene.loaded.path_of(handle).map(str::to_string),
@@ -51,7 +58,11 @@ impl Targets {
                 owner.extend(index(h).map(|i| (id, i)));
             }
         }
-        Ok(Self { scenes, owner })
+        Ok(Self {
+            scenes,
+            owner,
+            kept,
+        })
     }
 
     /// Each scene's maps; one not in a loaded scene (`DontDestroyOnLoad`) goes to the first.
@@ -82,8 +93,7 @@ pub fn encode_split(
     Ok(Some(pages))
 }
 
-/// In edit mode a folder's old pages go only once its file names the new ones. Each scene's
-/// set records `inputs`, what the bake read, which saving keeps to its own members.
+/// In edit mode a folder's old pages go only once its file names the new ones.
 pub fn apply_scenes(
     scene: &mut Scene,
     targets: &Targets,
@@ -94,6 +104,9 @@ pub fn apply_scenes(
     for ((handle, path), pages) in targets.scenes.iter().zip(encoded) {
         let mut set = write_pages(scene, path, pages)?;
         set.inputs = inputs.clone();
+        if let Some(kept) = targets.kept.get(handle) {
+            set.inputs.scene = Some(*kept);
+        }
         parts.push((*handle, set));
     }
     let owned: Vec<(u32, String, LightmapSet)> = (targets.scenes.iter().zip(&parts))
@@ -126,5 +139,7 @@ fn file_takes(scene: &Scene, handle: u32, path: &str) -> bool {
 mod file_tests;
 #[cfg(test)]
 mod job_tests;
+#[cfg(test)]
+mod record_tests;
 #[cfg(test)]
 mod tests;

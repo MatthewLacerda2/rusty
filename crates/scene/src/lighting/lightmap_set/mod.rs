@@ -173,6 +173,10 @@ impl LightmapSet {
             && self.fell_back.is_empty()
     }
 
+    pub fn saves_nothing(&self) -> bool {
+        self.is_empty() && self.inputs.is_empty()
+    }
+
     pub fn holds_bake(&self) -> bool {
         !self.entries.is_empty() || !self.lights.is_empty()
     }
