@@ -1,6 +1,8 @@
 use super::{
-    bloom, Composite, CompositeTexture, EffectCx, History, Owner, Pass, PassCx, Phase, PostEffect,
+    bloom, touches, Composite, CompositeTexture, EffectCx, History, Owner, Pass, PassCx, Phase,
+    PostEffect,
 };
+use crate::draw::graph::FrameResource::Effect;
 use crate::gpu::bind_entry as entry;
 use crate::gpu::commands::Commands;
 use crate::gpu::fullscreen::Fullscreen;
@@ -31,10 +33,16 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
             name: "image",
             view: |pfx| pfx.targets.get::<FlareTargets>().map(|t| &t.flare.view),
         }],
+        reads: &[Effect("lens_flare")],
         pack,
     }],
     grade: &[],
-    passes: &[Pass::Scene { order: 50, run }],
+    passes: &[Pass::Scene {
+        order: 50,
+        run,
+        // Bloom's prefiltered mip.
+        touches: touches(&[Effect("bloom")], &[], &[Effect("lens_flare")]),
+    }],
 };
 
 fn pack(cx: &EffectCx, slots: &mut [[f32; 4]]) {

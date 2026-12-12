@@ -3,7 +3,9 @@
 Drive an entity's animation clips. Clips are imported from the entity's skinned
 glTF mesh (its `animations`), plus any its model borrows from another humanoid
 rig, retargeted at import ([`Assets.SetHumanoid`](Assets.md#humanoid-retargeting));
-the named `clip` selects one to play. A keyframe
+the named `clip` selects one to play. `Scene.Instantiate(modelPath)` gives each skinned
+entity that has at least one clip an `Animator` already playing the model's first clip;
+a model with no clips gets none. A keyframe
 sampler poses the skeleton each fixed step, so playback — including a looping
 clip's wrap — is deterministic. A non-looping clip's playhead stops at its ends
 (#1362): it holds the last frame, and played in reverse (a negative speed) it

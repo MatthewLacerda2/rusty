@@ -38,6 +38,8 @@ pub(crate) enum FrameResource {
     EffectDraws,
     GizmoDepth,
     ChainOutput,
+    Ldr,
+    Effect(&'static str),
 }
 
 #[cfg(test)]
@@ -62,5 +64,7 @@ pub(crate) struct Access {
     pub uploads: &'static [FrameResource],
 }
 
+#[cfg(test)]
+mod chain_tests;
 #[cfg(test)]
 mod tests;
