@@ -4,6 +4,7 @@ use rusty_edit::authoring::ComponentKind;
 use std::path::Path;
 
 mod ai_perception;
+mod bone_lengths;
 mod character_controller;
 mod collider;
 mod joint;
@@ -136,6 +137,7 @@ fn animator_card_body(
         }
     }
     draw_root_motion(ui, world, id, anim);
+    bone_lengths::draw_bone_lengths(ui, world, id, anim);
     draw_graph(ui, world, id, anim);
     draw_parameters(ui, anim);
 }

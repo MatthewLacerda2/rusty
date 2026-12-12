@@ -17,6 +17,7 @@ pub use bone_refs::{take_bone_refs, BoneRef};
 pub use hang::Hung;
 pub use hitbox::{HitboxFit, HitboxOptions, HITBOX_NAME};
 pub use ik::{AimSettings, BonePose};
+pub use lengths::set_bone_length;
 pub use persist::{strip_bones, take_bone_parents};
 pub use ragdoll::{
     critical_damping, Drive, HitReact, Lie, RagdollOptions, RagdollRuntime, GET_UP_DURATION,
