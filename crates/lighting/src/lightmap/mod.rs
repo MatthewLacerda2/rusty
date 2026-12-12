@@ -28,8 +28,9 @@ pub(crate) use bake::pool::run as run_pool;
 #[doc(hidden)]
 pub use bake::bake_on;
 pub use bake::{
-    bake, bake_progressive, bake_with_progress, BakeView, Lightmap, LightmapDenoiser, Pass,
-    PassSink, ASSEMBLE_ALONE,
+    bake, bake_progressive, bake_progressive_with, bake_with_progress, BakeTexels, BakeView,
+    ChartLight, Lightmap, LightmapDenoiser, Pass, PassAsk, PassSamples, PassSink, PassTracer,
+    ASSEMBLE_ALONE, VIEW_BATCH,
 };
 pub use encode::{
     decode_direction, decode_mask, decode_rgbm, encode_directions, encode_masks, encode_texels,
@@ -40,14 +41,16 @@ pub use lights::{assign_channels, taken_lights, MaskChannels, TakenLights, MASK_
 pub use pages::{colour_page, direction_levels, direction_page, level_count, levels, mask_levels};
 pub use probe_direct::{baked_direct_sh, mixed_occlusion, probe_direct};
 pub use progress::{BakeObserver, BakeProgress};
+pub use raster::TexelPoint;
 pub use raster::{lightmap_size, MIN_RESOLUTION};
-pub(crate) use raster::{rasterize_claims, world_per_uv, Areas, Claim, Surface, TexelPoint};
+pub(crate) use raster::{rasterize_claims, world_per_uv, Areas, Claim, Surface};
 pub(crate) use rays::{Rays, Tri};
 pub(crate) use rng::Rng;
 #[cfg(feature = "dev")]
 #[doc(hidden)]
 pub use trace::bench::{trace_texels, TraceCost};
 pub(crate) use trace::cosine_sample;
+pub use trace::TexelLight;
 // The knobs the bake reads, in the scope of the tests' `use super::*`.
 #[cfg(test)]
 use rusty_scene::lighting::settings::{BakeSettings, Denoiser, MAX_PAGE};
@@ -106,6 +109,8 @@ mod run_bake_tests;
 mod run_tests;
 #[cfg(test)]
 mod scale_tests;
+#[cfg(test)]
+mod seam_tests;
 #[cfg(test)]
 mod shadow_probe_tests;
 #[cfg(test)]

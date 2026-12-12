@@ -26,7 +26,10 @@ use assemble::assemble;
 pub use denoise::LightmapDenoiser;
 use denoise::{Chart, Cleaner};
 pub use map::Lightmap;
-pub use progressive::{bake_progressive, Pass, PassSink};
+pub use progressive::{
+    bake_progressive, bake_progressive_with, BakeTexels, ChartLight, Pass, PassAsk, PassSamples,
+    PassSink, PassTracer, VIEW_BATCH,
+};
 pub use view::BakeView;
 
 /// Dense maps cost about 256 bytes a texel of the square, so two large charts

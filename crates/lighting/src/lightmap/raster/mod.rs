@@ -29,7 +29,7 @@ pub const MIN_RESOLUTION: u32 = 4;
 
 /// Offsets are `u32` so a point stays 32 bytes.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct TexelPoint {
+pub struct TexelPoint {
     pub index: u32,
     pub position: Vec3,
     pub normal: Vec3,
