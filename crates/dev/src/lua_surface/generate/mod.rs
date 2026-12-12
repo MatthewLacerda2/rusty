@@ -95,6 +95,7 @@ pub(super) fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     register_bake_occlusion(lua, &table, ctx)?;
     background::register(lua, ctx)?;
     queue::register(lua, ctx)?;
+    out_of_date::register(lua, &table, scene)?;
     register_settings(lua, &table, scene)
 }
 
@@ -232,9 +233,12 @@ fn set_reflections(t: &Table, r: &mut ReflectionSettings) -> mlua::Result<()> {
 }
 
 mod background;
+mod out_of_date;
 mod queue;
 
 #[cfg(test)]
 mod denoiser_tests;
+#[cfg(test)]
+mod out_of_date_tests;
 #[cfg(test)]
 mod tests;
