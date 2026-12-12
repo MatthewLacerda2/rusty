@@ -285,6 +285,11 @@ smithay-clipboard = "=0.7.2"
 # by proptest itself (no wall-clock), so the determinism guard is respected. `std` is for
 # the regex strategies; no test uses fork, timeout or bit-set strategies.
 proptest = { version = "1", default-features = false, features = ["std"] }
+# A pin no code uses: ahash (under egui and hecs) depends on getrandom, and proptest's
+# `std` turns on its `std` and `sys_rng` through rand. Naming them here gives build and
+# test one getrandom, so `cargo test` does not rebuild ahash and all above it
+# (docs/testing.md, *Build and test share one dependency graph*).
+getrandom = { version = "0.4", features = ["std", "sys_rng"] }
 
 [dependencies]
 # The workspace's crates, re-exported in src/lib.rs under their module names.
@@ -313,6 +318,8 @@ rusty-core = { workspace = true }
 rusty-font = { workspace = true }
 rusty-time = { workspace = true }
 rusty-zimmer = { workspace = true }
+# The test build's getrandom features, so build and test share one graph (above).
+getrandom = { workspace = true }
 
 [build-dependencies]
 xxhash-rust = { workspace = true }
