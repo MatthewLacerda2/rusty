@@ -140,6 +140,11 @@ What cloud coders' run logs taught; each one cost a coder real time.
   background at ten minutes is waited for in the foreground before anything else
   (an `until` loop on its log, each check under ten minutes, until the log shows
   the run ended). No check can see a coder's turn, so this rule is prose only.
+- **The session starts building `target/` for you.** The session-start hook
+  builds clippy's and the tests' compiles in the background (`target/warm.log`,
+  done at `warm: finished`; `docs/testing.md`, *A cloud session's warm-up*), so
+  read and write first. A gate that prints `Blocking waiting for file lock` is
+  waiting for that build: wait with it, never kill it.
 - **Every call fits in ten minutes.** A cold `make gates` in the container takes
   far longer, and even warm, the whole `make test` does, so split them, one call
   each, so every result comes back in the call that ran it:

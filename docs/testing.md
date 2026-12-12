@@ -2212,3 +2212,17 @@ numbers):
   rusty's own binaries is the floor under a cold build.
 - **Switching the wrapper on or off does not invalidate `target/`**; cargo rebuilds
   nothing because of it.
+
+## A cloud session's warm-up
+
+sccache does not reach a cloud container, and every cloud session starts with an
+empty `target/`, so its gates compile the whole workspace: in a 4-core container a
+one-line round's `make round-gates` took about 16.5 minutes from empty, about 15 of
+them compiling. So the session-start hook (`.claude/hooks/session-start.sh`, its
+`warm` line) starts `.github/scripts/warm_target.py` detached and niced: it builds
+the workspace's clippy lines, the `default` and `dev` test builds (`--no-run`) and
+`fuzz-check`'s compile, as the `Makefile` writes them, logging to `target/warm.log`
+(last line `warm: finished`, about 13 minutes from empty). A gate run meanwhile
+prints `Blocking waiting for file lock` and waits for the build it needs anyway: let
+it. The same round after the warm-up took 413 s. `warm_target.py --plan` lists the
+builds; its docstring has the measurements and what it leaves out.
