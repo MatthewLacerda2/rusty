@@ -99,6 +99,11 @@ pub(crate) struct OpaqueCopy {
     pub(crate) group: Option<wgpu::BindGroup>,
 }
 
+/// The copy translucents read, once a frame drew one.
+pub(crate) fn view(post_fx: &crate::postfx::PostFx) -> Option<&wgpu::TextureView> {
+    post_fx.targets.get::<OpaqueCopy>().map(|c| &c.target.view)
+}
+
 pub(crate) fn wanted(batches: &[DrawBatch], traces: bool) -> bool {
     batches.iter().any(|b| {
         let t = b.key.traits;

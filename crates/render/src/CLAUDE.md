@@ -172,10 +172,12 @@ Before building a layout or pipeline by hand, use these:
   (`is_sky`, `nearer`, `behind`, `before_near`, `on_far_plane`), never a 0 or 1 of its
   own. `make rules` (`depth-direction`) holds the Rust side; no check holds the WGSL,
   since a shader's `>= 1.0` or `max(` is mostly a colour or a weight, not depth.
-- `render::gpu::commands::Commands`: a camera's stages record into its one
-  encoder (`CameraCtx::commands`) and never make or submit their own; a read-back
-  maps through `Commands::after_send`, and a mid-camera change to a buffer a pass
-  already read is a recorded copy (`draw::camera::buffer`) or a `Commands::flush`.
+- `render::gpu::commands::Commands`: a camera's stages record into its one encoder
+  (`CameraCtx::commands`), each a row of `draw::camera::passes::CAMERA_PASSES` declaring
+  `[reads, writes, uploads]` (`draw::graph::Access`); the camera tests derive the order
+  (`draw::graph::order`), and debug builds panic on an undeclared counted write (a shared
+  resource's objects go in `draw::graph::tags`). A read-back maps through `after_send`;
+  an upload after a read is a recorded copy (`draw::camera::buffer`) or a `flush`.
 - `render::gpu::kept::Kept`: a bind group or draw kept across frames, rebuilt only
   when a resource its key names was replaced (the Hi-Z cull's, SSR's targets).
 - `render::gpu::fullscreen::Fullscreen`: any fullscreen-triangle pass (post-FX, SSAO,

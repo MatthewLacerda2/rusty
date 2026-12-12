@@ -1,0 +1,222 @@
+//! The per-camera stages in draw order, each declaring what it touches ([`Access`]).
+
+use super::stages::*;
+use super::CameraPass;
+use crate::draw::graph::Access;
+use crate::draw::graph::FrameResource::{self, *};
+
+pub(crate) struct CameraStage {
+    pub name: &'static str,
+    pub run: CameraPass,
+    pub access: Access,
+}
+
+/// Written before the cameras draw, or last frame's.
+#[cfg(test)]
+pub(crate) const FRAME_INPUTS: &[FrameResource] = &[Lights, Environment, RayTree, SsilSource];
+
+const fn stage(
+    name: &'static str,
+    run: CameraPass,
+    [reads, writes, uploads]: [&'static [FrameResource]; 3],
+) -> CameraStage {
+    CameraStage {
+        name,
+        run,
+        access: Access {
+            reads,
+            writes,
+            uploads,
+        },
+    }
+}
+
+/// `[reads, writes, uploads]` per stage.
+pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
+    stage(
+        "camera_uniform",
+        upload_camera,
+        [&[], &[], &[CameraUniform]],
+    ),
+    stage(
+        "clusters",
+        bin_clusters,
+        [&[Lights, Environment], &[], &[ClusterLists]],
+    ),
+    stage(
+        "volumetric_fog",
+        volumetric_fog,
+        [&[CameraUniform, Lights, ClusterLists], &[FogVolume], &[]],
+    ),
+    stage("solids", batch_solids, [&[], &[SolidDraws], &[SolidDraws]]),
+    stage(
+        "occlusion",
+        occlusion,
+        [&GLOBALS_AND_SOLIDS, &[SceneDepth, Culled], &[]],
+    ),
+    stage(
+        "scene",
+        scene_pass,
+        [
+            &[
+                CameraUniform,
+                Lights,
+                Environment,
+                ClusterLists,
+                FogVolume,
+                SolidDraws,
+                Culled,
+                SceneDepth,
+                SsilSource,
+            ],
+            &[SceneColor, SceneDepth, Velocity, SsrSurface],
+            &[],
+        ],
+    ),
+    stage(
+        "ssil_source",
+        ssil_source,
+        [&[SceneColor, SceneDepth], &[SsilSource, CameraUniform], &[]],
+    ),
+    stage(
+        "ssr",
+        ssr,
+        [
+            &[
+                CameraUniform,
+                Lights,
+                Environment,
+                RayTree,
+                SolidDraws,
+                SceneColor,
+                Velocity,
+                SsrSurface,
+            ],
+            &[SceneColor, SsrRays],
+            &[],
+        ],
+    ),
+    stage(
+        "opaque_copy",
+        opaque_copy,
+        [
+            &[CameraUniform, SolidDraws, SceneColor, SceneDepth],
+            &[OpaqueCopy],
+            &[],
+        ],
+    ),
+    stage(
+        "transparent_rays",
+        transparent_rays,
+        [
+            &[
+                CameraUniform,
+                Lights,
+                Environment,
+                ClusterLists,
+                FogVolume,
+                RayTree,
+                SolidDraws,
+                SsrRays,
+                OpaqueCopy,
+            ],
+            &[TransparentRays],
+            &[],
+        ],
+    ),
+    stage(
+        "transparent",
+        transparent,
+        [
+            &[
+                CameraUniform,
+                Lights,
+                Environment,
+                ClusterLists,
+                FogVolume,
+                SolidDraws,
+                SceneDepth,
+                OpaqueCopy,
+                TransparentRays,
+            ],
+            &[SceneColor, SceneDepth, TaaReactive],
+            &[],
+        ],
+    ),
+    stage(
+        "depth_postpass",
+        depth_postpass,
+        [&GLOBALS_AND_SOLIDS, &[SceneDepth, Velocity], &[]],
+    ),
+    stage(
+        "world_ui",
+        world_ui,
+        [&[SceneDepth], &[SceneColor, SceneDepth], &[]],
+    ),
+    stage(
+        "effects",
+        effects,
+        [
+            &[
+                CameraUniform,
+                Lights,
+                Environment,
+                ClusterLists,
+                FogVolume,
+                SceneDepth,
+            ],
+            &[SceneColor, SceneDepth, TaaReactive, EffectDraws],
+            &[],
+        ],
+    ),
+    stage(
+        "gizmo_depth",
+        gizmo_depth,
+        [&[SceneDepth], &[GizmoDepth], &[]],
+    ),
+    stage(
+        "count",
+        count,
+        [&[SolidDraws, Culled, EffectDraws], &[], &[]],
+    ),
+    stage(
+        "post_fx",
+        post_fx,
+        [
+            &[
+                CameraUniform,
+                Environment,
+                SceneColor,
+                SceneDepth,
+                Velocity,
+                TaaReactive,
+            ],
+            &[ChainOutput, TaaReactive],
+            &[],
+        ],
+    ),
+    stage(
+        "outline",
+        outline,
+        [&GLOBALS_AND_SOLIDS, &[ChainOutput], &[]],
+    ),
+    stage(
+        "handles",
+        handles,
+        [
+            &[CameraUniform, Lights, Environment, SceneDepth, GizmoDepth],
+            &[ChainOutput, SceneDepth, GizmoDepth, CameraUniform],
+            &[],
+        ],
+    ),
+];
+
+/// What a pass drawing the batches through `groups::GLOBAL` reads.
+const GLOBALS_AND_SOLIDS: [FrameResource; 6] = [
+    CameraUniform,
+    Lights,
+    Environment,
+    ClusterLists,
+    FogVolume,
+    SolidDraws,
+];

@@ -75,7 +75,7 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
 | No subprocesses | `tools/lint -- --rules` (`subprocess`) | **hard gate**: no line of `src/` names `std::process::Command` — the engine starts no other program but Blender, to convert a `.blend` while authoring, and `git`, which a debug build asks for its checkout's commit; a real need takes `// lint: allow(subprocess) <why>` (#975) |
 | Nothing temporary | clippy `dbg_macro`/`todo`/`unimplemented` + `tools/lint -- --rules` (`markers`) | **hard gate**: the three are denied in `Cargo.toml`'s `[lints]` (and `tools/lint`'s); a marker word (`TODO`, `FIXME`, `XXX`, `HACK`) in a scanned `.rs` file fails — an unfinished thing is an issue (#935) |
 | One atomic write | `tools/lint -- --rules` (`atomic-write`) | **hard gate**: no line of `src/` outside `crates/core/src/fs/` names `fs::rename` — a file a reader may open is written through `core::fs::write_atomic` (or its unsynced twin `write_cache`, for a cache the engine re-makes); a rename that moves rather than writes takes `// lint: allow(atomic-write) <why>` (#1129) |
-| One counted GPU path | `tools/lint -- --rules` (`gpu-ops`) | **hard gate**: outside `crates/render/src/gpu/ops.rs` and test code, no line of `crates/render/src/` calls wgpu's `.begin_render_pass(`, `.begin_compute_pass(`, `.submit(`, `.create_bind_group(`, `.write_buffer(` or `.write_texture(` — the renderer goes through `CountedEncoder` / `CountedQueue` / `CountedDevice`'s `counted_*` helpers, which feed the frame's `render_passes`, `compute_passes`, `submits`, `bind_groups_created` and `buffer_writes` rows (#2341), and a texture write's bytes to the staging bound, `Staging` (#2372) |
+| One counted GPU path | `tools/lint -- --rules` (`gpu-ops`) | **hard gate**: outside `crates/render/src/gpu/ops.rs` and test code, no line of `crates/render/src/` calls wgpu's `.begin_render_pass(`, `.begin_compute_pass(`, `.submit(`, `.create_bind_group(`, `.write_buffer(`, `.write_texture(`, a copy (`.copy_buffer_to_buffer(`, `.copy_texture_to_texture(`, `.copy_texture_to_buffer(`) or `.clear_buffer(` — the renderer goes through `CountedEncoder` / `CountedQueue` / `CountedDevice`'s `counted_*` helpers, which feed the frame's `render_passes`, `compute_passes`, `submits`, `bind_groups_created` and `buffer_writes` rows (#2341), a texture write's bytes to the staging bound, `Staging` (#2372), and every write's destination to the camera stages' write check |
 | One dependency graph | `make feature-split` (`.github/scripts/feature_split.py`) | **hard gate**: no dev-dependency turns on a feature the normal build lacks, so `cargo test` never rebuilds a shared crate (#552, #979; `docs/testing.md`) |
 | One drawn light mode | `tools/lint -- --rules` (`drawn-mode`) | **hard gate**: outside `crates/render/src/clusters/unbaked.rs` and test code, no line of `crates/render/src/` calls `light_mode(` or `effective_mode(` — a pass reads what a light is drawn as from `clusters::drawn_mode`, which previews a `Baked` light no bake holds yet; the bake crates read the light's own mode (#2522) |
 | One fullscreen triangle | `tools/lint -- --rules` (`fullscreen-triangle`) | **hard gate**: no `.wgsl` under `engine/` but `fullscreen.wgsl` spells the triangle's `(i << 1u) & 2u`; `#import fullscreen` and call `fullscreen::triangle` / `uv` (#1370) |
@@ -713,8 +713,12 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   `.counted_write_texture(`, from the `CountedEncoder`, `CountedQueue` and
   `CountedDevice` traits, imported `as _`), so the frame's GPU-call rows count them
   all, and a texture write's bytes feed the renderer's `Staging`, which submits
-  once what wgpu holds of them in staging reaches `STAGING_BUDGET` (#2372). A
-  raw wgpu call of those six anywhere
+  once what wgpu holds of them in staging reaches `STAGING_BUDGET` (#2372). Copies
+  and buffer clears go through it too (`.counted_copy_buffer_to_buffer(`,
+  `.counted_copy_texture_to_texture(`, `.counted_copy_texture_to_buffer(`,
+  `.counted_clear_buffer(`), which count nothing but report their destination to the
+  camera stages' write check (`draw::graph::written`), as every counted write does. A
+  raw wgpu call of those ten anywhere
   else in `crates/render/src/` is a finding naming its helper. Test code is not
   scanned (it is no frame's work), nor is any other crate: the editor's egui paint
   passes in `crates/shell/src/editor/` draw outside the renderer's frame, so they are

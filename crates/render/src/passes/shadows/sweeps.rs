@@ -68,7 +68,7 @@ impl ShadowRenderer {
             origin: wgpu::Origin3d::ZERO,
             aspect: wgpu::TextureAspect::All,
         };
-        encoder.copy_texture_to_texture(
+        encoder.counted_copy_texture_to_texture(
             layer(&self.static_texture),
             layer(&self.active_texture),
             wgpu::Extent3d {

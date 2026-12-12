@@ -1,6 +1,7 @@
 mod slots;
 
 use crate::gpu::commands::Commands;
+use crate::gpu::ops::CountedEncoder as _;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -131,5 +132,5 @@ fn copy_to_front(encoder: &mut wgpu::CommandEncoder, view: &RenderView, front: &
         return;
     };
     let to = front.as_image_copy();
-    encoder.copy_texture_to_texture(source.as_image_copy(), to, front.size());
+    encoder.counted_copy_texture_to_texture(source.as_image_copy(), to, front.size());
 }

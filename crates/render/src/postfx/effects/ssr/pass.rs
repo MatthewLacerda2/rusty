@@ -1,4 +1,5 @@
 use crate::gpu::commands::Commands;
+use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
 use crate::gpu::uniforms::FogUniform;
 use glam::{Mat4, Vec3};
@@ -208,7 +209,7 @@ impl PostFx {
         let encoder = commands.encoder();
         let extent = self.scene_hdr.texture.size();
         let (from, to) = (&self.scene_hdr.texture, &t.colour);
-        encoder.copy_texture_to_texture(from.as_image_copy(), to.as_image_copy(), extent);
+        encoder.counted_copy_texture_to_texture(from.as_image_copy(), to.as_image_copy(), extent);
         let rays = rays.as_ref().zip(ray_targets.as_ref());
         trace_and_resolve(
             encoder,

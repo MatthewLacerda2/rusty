@@ -1,3 +1,4 @@
+use crate::gpu::ops::CountedEncoder as _;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Arc;
 
@@ -124,7 +125,7 @@ impl Counter {
         for &(source, at, wanted) in segments {
             let copied = wanted.min(source.size().saturating_sub(at));
             if copied > 0 {
-                encoder.copy_buffer_to_buffer(source, at, staging, to, copied);
+                encoder.counted_copy_buffer_to_buffer((source, at), (staging, to), copied);
             }
             to += wanted;
         }

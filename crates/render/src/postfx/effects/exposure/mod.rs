@@ -184,7 +184,11 @@ impl ExposureMeter {
             pass.dispatch_workgroups(1, 1, 1);
         }
         if self.mapping.load(Ordering::Acquire) == IDLE {
-            encoder.copy_buffer_to_buffer(&self.state, 0, &self.staging, 0, Some(STATE_BYTES));
+            encoder.counted_copy_buffer_to_buffer(
+                (&self.state, 0),
+                (&self.staging, 0),
+                Some(STATE_BYTES),
+            );
             // Mapped once the copy is submitted: wgpu refuses a map while it waits.
             self.mapping.store(MAPPING, Ordering::Release);
             let (mapping, staging) = (Arc::clone(&self.mapping), self.staging.clone());

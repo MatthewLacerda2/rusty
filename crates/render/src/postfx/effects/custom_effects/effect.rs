@@ -1,3 +1,4 @@
+use crate::gpu::ops::CountedEncoder as _;
 use crate::postfx::params::Gate;
 use std::collections::BTreeMap;
 
@@ -63,7 +64,7 @@ fn run(
         PostFx::fullscreen(encoder, pass, &[&bg, &effect.params], &dst.view);
         (src, dst) = (dst, src);
     }
-    encoder.copy_texture_to_texture(
+    encoder.counted_copy_texture_to_texture(
         src.texture.as_image_copy(),
         pfx.custom.history.texture.as_image_copy(),
         src.texture.size(),

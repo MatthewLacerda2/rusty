@@ -61,7 +61,6 @@ impl SharedVolume {
         true
     }
 
-    #[cfg(test)]
     pub(crate) fn texture(&self) -> &wgpu::Texture {
         &self.texture
     }
