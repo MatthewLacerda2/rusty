@@ -4,14 +4,11 @@
 components, scripts with `Update()`), built with **agentic coding in mind** — an AI
 agent can drive, observe, and play-test it headlessly.
 
-You will use a plain language and explain things at a high level, going into the nitty
-gritty of the engine, rust or wgsl only when it's needed to address something or for the
-user to understand what is going on. You can still speak in a technical, detailed way
-when writing Issues and PRs, because those are documentation left for Claude to
-understand what is being planned/done. The user must be informed when something is being
-a bottleneck to you. You don't need to mention the rules of your CLAUDE.md unless it's
-needed for the user to understand how you came up to a conclusion or if it's blocking
-you in some way (or if invalidates one of your options).
+Use plain language and explain at a high level; go into the engine's, Rust's or WGSL's
+nitty-gritty only when it is needed to address something or for the user to follow.
+Issues and PRs may be technical and detailed: they are documentation left for Claude.
+Tell the user when something is a bottleneck for you. Mention this file's rules only when
+the user needs one to follow a conclusion, or when one blocks you or rules out an option.
 
 ## North star
 The bar is a game on par with **F.E.A.R.** (2005) or **Trepang2** — visceral
@@ -80,13 +77,18 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   3. **Craft.** It follows Rust/Lua good practice and the gold standards of game-engine
      design; if not, say so and propose the right shape.
 - **Take the initiative.** A clear win without a downside to the engine, its games or
-  its development is **implemented**, not proposed or waited on. The exception is
-  **changing a decision** (the engine's design: the five kinds, the one API surface, the
-  determinism rule; or a convention in this file): Claude proposes and the user decides,
-  unless one option is a plain win-win. **Making a description true or complete is never
-  the exception:** a stale doc, README, comment, CLI help, MCP or API description, skill
-  or line of this file is fixed and merged on Claude's own say-so, through the normal
-  flow; a **`planning`** issue is never started.
+  its development is **implemented**, not proposed or waited on. **Claude proposes
+  freely**: anything that improves the engine or its vision toward the north star, a
+  change to the doctrine included. **It waits for the operator only when** a proposed
+  change goes against the doctrine (the engine's design: the five kinds, the one API
+  surface, the determinism rule; or a convention here), or when more than one option is
+  valid, none is a clear winner and the choice is costly to undo. That question is one
+  comment, with a recommendation, on the open `Decisions for the operator [date]` issue
+  (made if none), never an issue or a branch. **Everything else Claude decides**, taste
+  included (a default, a name, a call Unity answers): it picks, names the choice and why
+  in the PR or issue, and goes on; the operator overrules what he wants to. **A
+  description made true or complete never waits:** a stale doc, README, comment, CLI
+  help, MCP or API description, skill or line of this file is fixed through the normal flow.
 - **Agent docs state the rule, not its history.** Every `CLAUDE.md`, skill and agent
   definition says what to do and, where it helps, why — never the incident behind it, a
   date, an attribution or an issue/PR number. The story lives in its issue and PR, where
@@ -96,16 +98,15 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   merge. **Issue-less PRs are allowed only** for documentation or bug fixes; every
   description still clears the three gates.
 - **Pull requests — open early, draft until ready.** A branch's first commit gets a PR,
-  unasked: **draft** while in progress or blocked (**say why**), **ready for review**
-  when nothing more is needed. **A ready PR claims it passes; a draft makes no such
-  claim**, so run the gates before readying (a review round: `make round-gates`, the
-  gates its diff can break); a red ready PR stays ready and is fixed forward.
-  Branches are `{issue_number}-short-slug`, or a slug of the subject when issue-less. The description, and how a PR flips: `ci-merge`, *Draft or ready*.
+  unasked. **A draft makes no claim** (say why it is one); **a ready PR claims it
+  passes**, so the gates run before readying (a review round: `make round-gates`), and a
+  red ready PR stays ready and is fixed forward. Branches are `{issue_number}-short-slug`,
+  or a slug of the subject when issue-less (`ci-merge`, *Draft or ready*).
 - **Merging — serialized, one tested tree at a time:** one PR green on the latest
   `main`, or a **merge train** of up to four tested together; a branch is updated by
-  **merging `main` in, never rebasing**; ≈3 attempts at one failure, then draft and hand
-  it to the user. Markdown-only PRs skip CI's build, **except the Markdown code reads**
-  (`docs/api/`, `docs/game-agent.md`, `crates/core/src/project/game_claude.md`). `ci-merge`.
+  **merging `main` in, never rebasing**. Markdown-only PRs skip CI's build, **except the
+  Markdown code reads** (`docs/api/`, `docs/game-agent.md`,
+  `crates/core/src/project/game_claude.md`). `ci-merge`.
 - **Coding parallelises; merging does not.** **Cloud coders ≤5, local coders ≤2, read-only agents without limit**;
   **one worktree per branch** under `.claude/worktrees/`, **never a shared `CARGO_TARGET_DIR`**; split issues by
   responsibility, never by parallelism; **a branch is written in a cloud session by default**. **The orchestrator is the
@@ -113,12 +114,11 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   **It writes issues and briefs, never code** (a doc or doctrine PR aside);
   **coders and reviewers run on the latest Opus** (Sonnet: `sonnet`, and a throwaway scene's `sketcher`; `issue-batch`).
 - **Dependencies (not batches).** Record how issues relate with GitHub's native
-  **relationships** (`Blocked by` / `Blocks`, **sub-issues** for literal groundwork)
-  when one lays groundwork for, eases, or would conflict with another. The dependency
-  graph *is* the plan: an issue with no open blockers is fair game.
-- **Memory is the developer's; what the project follows lives in the project.** A
-  project rule found in local memory moves into this file, a skill or a doc, which cloud
-  coders read. **What the repository keeps is written in English**, whatever the chat's.
+  **relationships** (`Blocked by` / `Blocks`, **sub-issues** for literal groundwork), not
+  only in prose (`make blockers ARGS=--fix`), when one lays groundwork for, eases, or would
+  conflict with another. The dependency graph *is* the plan: an issue with no open blockers is fair game.
+- **Memory is the developer's; a project rule found there moves into this file, a skill
+  or a doc**, which cloud coders read. **What the repository keeps is in English**, whatever the chat's.
 - **Gates vs. signals — block on correctness, inform on quality.** A check proving
   **correctness** (build, test, clippy, the determinism guard, the size gate) is a
   **hard gate**, green-to-merge. One *auditing quality* (mutation, coverage) is an
@@ -131,42 +131,25 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   issues well outranks opening PRs. **One that crosses layers is staged**: a parent, ordered stage issues, a PR each (`issue-batch`).
 - **Point at code by symbol and path, never a bare line number.**
   `physics::shape::build::collider_inputs` survives edits; `src/main.rs:210` does not.
-- **Record relationships on GitHub**, not only in prose (`make blockers ARGS=--fix`).
-  **Assign yourself when you start:** assign the user to the issue, so it's taken.
-- **The closing-keyword trap.** GitHub closes an issue on `closes #N` anywhere in a PR
-  description, even quoted or negated; a PR that leaves it open writes `Refs #N`.
 - **A stage label is the only absolute stop.** `planning` and `human` mean *not yet*.
   Anything else is startable the moment it exists, except a bug whose `Kind:` names an
   open root issue, which that root's branch does. `planning` comes off, unasked, once
   its decisions are answered in the issue; `human`, once its `Human:` line, the body's
   first (the operator's reason, asked for, never invented), no longer holds, answered.
+  An issue states each decision with a recommendation, and the answers go into it.
 - **An agent files what someone hit; the rest is folded or dropped.** A small finding
-  in the way is folded into its branch. One that belongs in an issue of its own is
-  filed by the agent that found it (a coder, a reviewer's shepherd, the orchestrator, a
-  game session), labelled **agent**, only when it is a **problem someone hits**: the
-  work, a test or a play-test ran into it (a wrong result, a capability the engine
-  lacks), or the agent can name the input that reaches it as a **crash, data loss, an
-  escape from the sandbox or a break of determinism**. Anything less (an edge nobody
-  reaches, a stronger test, a nit) is never an issue: a line in the PR, or dropped.
-  **A bug is classed first**: a **case** or a **symptom** (which gets the **fix that
-  scales**), with one `Kind:` line (`issue-batch`, *Filing a bug*).
-- **Once is a case; twice is a root.** The second time, the finding names the root (the
-  cause, a tool, a check); **a kind of bug counts, not only the same bug**, if it happened.
-- **The approval test.** A finding that changes the engine's design (the five kinds, the one API surface,
-  the determinism rule) or a convention here is one comment, with a recommendation, on the open
-  `Decisions for the operator [date]` issue (made if none), never an issue or branch; a default, a call Unity answers, a PR's decision or a stored format is not.
+  in the way is folded into its branch. One worth an issue of its own is filed by the
+  agent that found it, labelled **agent**, only when it is a **problem someone hits**
+  (the work, a test or a play-test ran into it) or a named input reaches it as a
+  **crash, data loss, a sandbox escape or a determinism break**; anything less is a line
+  in the PR, or dropped. **A bug is classed first**, a **case** or a **symptom** (which
+  gets the **fix that scales**), the second case of a kind naming its root, with one
+  `Kind:` line (`issue-batch`, *Filing a bug*).
 - **Bug and doc fixes merge without waiting**, even when a scene plays differently
-  (**Guard:** no design change slips in under `bug`). **A default the game developer can
-  change is not a question:** pick a standard one, name it in the PR, go on.
-- **Decisions are written down, not waited on.** An issue states each decision with a
-  recommendation; the answers go into it. `planning` is the operator's label: a finding
-  that fails the approval test waits on his list, raised at the next check-in.
-- **Priority by label:** **infrastructure → architecture → bug → foundation → feature**.
-  (1) **Guardrail the development first**: a missing tool or guardrail, a missing
-  structural shape, or a bug halts everything (a bug in CI, the gates or the hooks ranks
-  as infrastructure). (2) **Then make the engine as complete as it can be**
-  (foundation). (3) **Then features** for the game, which is built elsewhere.
-  **documentation** never waits its turn.
+  (**Guard:** no design change slips in under `bug`).
+- **Priority by label:** **infrastructure → architecture → bug → foundation →
+  feature** (a bug in CI, the gates or the hooks ranks as infrastructure);
+  **documentation** never waits its turn. The table says what each label means.
 
 ### Labels
 | Label | Description | Means |
@@ -237,16 +220,14 @@ workspace that does no I/O; `crates/script/src/api/sound/` adapts it.
   Unreal, Unreal's version is the bar if bounded (builds on what exists, a few issues,
   no new kind of moving part); where Unity has nothing (EQS), follow Unreal. Nanite,
   Lumen and Blueprints stay out.
-- **When in doubt on how to approach, just follow Unity Engine**, in planning and on a
-  call the issue never foresaw (a default, an edge case, an API's arguments), and say
-  so. It never overrides a decision made or the north star.
+- **When in doubt on how to approach, just follow Unity Engine**, and say so. It never
+  overrides a decision made or the north star.
 - **The agent builds the game; the developer directs** (the *Claude Code + Blender-MCP*
   style). The agent does everything a developer does, in the editor and around it
   (assets, play-tests, builds), **except pure UI chrome**; every editor capability has
   an API equivalent, and a dev task it can't do yet is a gap to file.
-- **The editor's clickable UI is a subset of Unity's:** the hierarchy, the inspector and
-  Play. Chrome serving only hand authoring (a file browser, a node graph) is not built,
-  and existing chrome of that kind is removed.
+- **The editor's clickable UI is a subset of Unity's** (the hierarchy, the inspector, Play):
+  chrome serving only hand authoring (a file browser, a node graph) is never built, or kept.
 - **Keep the API doc in lockstep.** An API change updates `docs/api/<Namespace>.md` in
   the *same* change; `tests/api_doc_drift.rs` holds what exists.
 - **ECS via `hecs`.** **No event bus, no plugin trait:** modules self-register via
@@ -293,8 +274,7 @@ edit loop; failures land in `.lint/report.txt`); the compiler holds the module e
 **Nothing is grandfathered.** The gates and hooks: `docs/linting.md`, *The commit gate in brief*.
 
 ## Overrides
-Any rule in this file may be overridden by the user's explicit say-so — in the current
-prompt or a previous one. The **one exception**: an issue tagged **planning** must never
-be started while that tag is on it. The user may tell you to **remove the `planning`
-label and then do it** — but never to do it with the label still on. (The user *may*
-greenlight an issue **blocked by** another; doing so lifts that block.)
+Any rule here yields to the user's explicit say-so, in this prompt or an earlier one, but
+**one**: an issue tagged **planning** is never started while the tag is on. The user may
+say to **remove the `planning` label and then do it**, never to do it with the label on.
+Greenlighting an issue **blocked by** another lifts that block.
