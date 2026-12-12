@@ -39,12 +39,12 @@ you review, and name in `--reviewed`:
    record `No review: <why>` and, with no finding to hold it, `queue`; go to step 4.
    One whose diff changes only comments gets the check in
    `independent-review/comment-only.md` instead of a review.
-2. **The level**: `make review-level PR=<n>`; raise it to `high` when the diff
-   touches a stored format, determinism, the scripting sandbox or the merge path
-   that its paths missed; never lower it.
+2. **Where a miss costs most**: `make review-level PR=<n>`'s paths, plus any
+   stored format, determinism, scripting-sandbox or merge-path change they
+   missed. The level is always `medium` (`SKILL.md`, *Level*).
 3. **Review it yourself**: follow `SKILL.md`'s *Prompt template* as your own
    instruction, with the steering lists the diff hits, and run the `code-review`
-   skill on the pull request number at that level, without `--comment` or
+   skill on the pull request number at `medium`, without `--comment` or
    `--fix`. Read the pull request detached (`git fetch origin pull/<n>/head && git
    checkout --detach FETCH_HEAD`); build nothing.
 4. **Check each finding against the code**, then sort it (`SKILL.md`, *Answering
