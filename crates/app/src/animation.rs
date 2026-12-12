@@ -30,6 +30,10 @@ pub fn bone_writes(
     let Some((skin, mut pose)) = sample_pose(anim, mesh, graph) else {
         return Vec::new();
     };
+    // Lengths before the root motion is stripped, so the hips' held height is the character's.
+    if let Some(lengths) = anim.bone_lengths.lengthened(skin, &anim.root_bone) {
+        lengths.apply(&mut pose);
+    }
     if anim.apply_root_motion {
         if let Some(bone) = RootBone::of(skin, anim) {
             bone.strip(skin, &mut pose);
@@ -128,6 +132,9 @@ pub fn step(
         return Stepped::default();
     }
     let skin = mesh.and_then(|m| m.skin.as_ref());
+    if let Some(skin) = skin {
+        anim.bone_lengths.resolve(skin, &anim.root_bone);
+    }
     let bone = skin.and_then(|s| RootBone::of(s, anim));
     let AnimatorComponent {
         base,
@@ -171,7 +178,21 @@ pub fn step(
     let (rooted, base) = (skin.zip(bone.as_ref()), graph_layers.len() + 1);
     events.extend(montage::step(anim, clips, dt, base, rooted, &mut root));
     events::sort(&mut events);
+    let stride = skin.and_then(|s| anim.bone_lengths.lengthened(s, &anim.root_bone));
+    let root = match stride.map(|l| l.ratio()) {
+        Some(ratio) => root.map(|m| lengthen(m, ratio)),
+        None => root,
+    };
     Stepped { events, root }
+}
+
+/// The stride follows the legs: root motion is the hips track's travel, which the lengths
+/// scale by the hip-height ratio. The turn is the clip's.
+fn lengthen(motion: RootMotion, ratio: f32) -> RootMotion {
+    RootMotion {
+        position: motion.position * ratio,
+        yaw: motion.yaw,
+    }
 }
 
 fn stack(below: RootMotion, delta: RootMotion, blending: LayerBlending, weight: f32) -> RootMotion {
@@ -211,6 +232,10 @@ mod end_tests;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
+mod lengths_bits_tests;
+#[cfg(test)]
+mod lengths_tests;
+#[cfg(test)]
 mod mirrored_tests;
 #[cfg(test)]
 mod nested_pose_tests;
@@ -218,6 +243,8 @@ mod nested_pose_tests;
 mod playhead_tests;
 #[doc(hidden)]
 pub mod posed;
+#[cfg(test)]
+mod test_lengths;
 #[cfg(test)]
 pub(crate) mod test_rig;
 #[cfg(test)]

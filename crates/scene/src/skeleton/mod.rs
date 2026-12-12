@@ -2,6 +2,7 @@ mod bone_refs;
 mod hang;
 mod hitbox;
 mod ik;
+mod lengths;
 mod palette;
 mod persist;
 #[doc(hidden)]
