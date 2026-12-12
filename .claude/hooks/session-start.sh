@@ -131,6 +131,16 @@ deny() {
     prebuilt cargo-deny "$DENY" "https://github.com/EmbarkStudios/cargo-deny/releases/download/$DENY/cargo-deny-$DENY-x86_64-unknown-linux-musl.tar.gz"
 }
 
+warm() {
+    # Compiling is most of a cold container's gate time (#2792): build what the
+    # gates build while the coder reads, detached and niced, logging to
+    # target/warm.log. A gate started meanwhile waits on cargo's lock for work it
+    # needs anyway. `.github/scripts/warm_target.py` says what and why.
+    mkdir -p target || return 1
+    setsid nice -n 10 python3 .github/scripts/warm_target.py >> target/warm.log 2>&1 < /dev/null &
+    echo "building the gates' target/ in the background (target/warm.log)"
+}
+
 step path path
 case ":$PATH:" in *":$BIN:"*) ;; *) PATH="$BIN:$PATH" ;; esac  # for the steps below too
 step main fresh_main
@@ -141,6 +151,7 @@ step lint-tool lint_tool
 step hooks hooks
 step nextest nextest
 step deny deny
+step warm warm
 
 if [ -z "${CLAUDE_ENV_FILE:-}" ]; then
     if [ -s "$ENV_FILE" ]; then
