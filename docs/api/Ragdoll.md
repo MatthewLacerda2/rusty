@@ -35,7 +35,8 @@ puts a `Rigidbody` on every bone of `id`'s skinned mesh that has a
 every body turns dynamic at the pose it is in, **moving at the velocity its
 animation gave it**, so a running character tumbles forward instead of freezing
 and dropping. `Ragdoll.Disable(id)` hands them back: the bodies turn kinematic and
-stop, and the Animator poses the bones again from the next tick (no blend).
+stop, and the Animator poses the bones again from the next tick (no blend; a
+blend into a get-up clip is `Ragdoll.GetUp`, *Get-up*).
 Both take the skinned entity **or any ancestor of it** — the `root` a `Raycast`
 returns — and return how many bodies switched. `Ragdoll.IsEnabled(id)` is `true`
 while the ragdoll is on as a whole (`Enable`), so scripts can read it as "dead": a
@@ -164,8 +165,79 @@ function OnTakeDamage(id, amount, event)
 end
 ```
 
-A get-up (blending a fallen ragdoll back to a get-up clip) and dismemberment are
-not part of this.
+### Get-up
+
+A knocked-down character stands again through a **get-up clip**, blended from
+the pose it fell in, so the knockdown and the get-up are one motion: Unreal's
+Pose Snapshot, which Unity projects write by hand.
+`Ragdoll.GetUp(id, { face_up = "<clip>", face_down = "<clip>" [, duration = 0.5] })`
+is the one call, made once the body has settled. `id` is the skinned entity or
+any ancestor, as for the other calls. In one step it:
+
+1. **Picks the clip by how the body lies**: the model's front (+Z), carried by
+   the hips body, against world up. Pointing up is face up. A body on its side
+   takes the nearer of the two.
+2. **Keeps the fallen pose**: every bone's pose as it lies.
+3. **Hands the bones back**: the bodies turn kinematic and return to the
+   `Hitbox` layer, as `Disable` does, and the clip plays from its start on the
+   base layer (`Animator.Play`'s path). When it ends, the script's graph takes
+   over (`OnAnimationEvent`'s `"End"`).
+4. **Places the root under the body**, once the clip's first frame is drawn
+   (the next tick): the entity holding the Animator, which root motion moves,
+   is turned about +Y so the frame's hips → head direction lies along the
+   body's, moved so its hips lie over the body's hips, and set on the ground
+   under them. The ground is the first collider a ray straight down from the
+   hips hits, the character's own colliders (the Animator's entity and
+   everything under it) aside, within 5 m. With none, the root keeps its
+   height. The placement is measured from the clip as drawn, root motion and
+   *Bake Into Pose* included, so it needs no rule about which way the clip
+   starts.
+5. **Blends**: for `duration` seconds every bone is drawn between the fallen
+   pose (put under the moved root, so the first frame drawn is exactly the
+   pose it lay in) and the Animator's, the weight easing 1 → 0 by the
+   smoothstep reactions use. The hitboxes follow the drawn pose. A clip with
+   travel moves the root through its root motion, and the fallen pose moves
+   with it as it fades.
+
+It returns `"FaceUp"` or `"FaceDown"`, the clip it chose, or `nil`, with one
+warning per entity, when `id` has no ragdoll, the ragdoll is not enabled, the
+skinned entity has no Animator, or its mesh lacks the chosen clip. A NaN or
+infinite `duration` takes the default; a negative one, `0` (the clip at once).
+
+- **Interruptions.** `Ragdoll.Enable` during a get-up ends it, and the bodies
+  start from the pose drawn (knocked down again while rising). `Disable` ends
+  it with its usual snap to the Animator. A `HitReact` during it reacts as on
+  any animated character, blending from and driving toward the drawn get-up
+  pose. IK solves on the drawn pose.
+- **The root is placed by setting its transform**, whatever takes its root
+  motion afterwards; turn a `CharacterController` deactivated on death back on
+  before the call, so the clip's travel moves it as before the knockdown.
+- **Runtime state**, not saved, like reactions; it runs on the fixed tick, so it
+  pauses with the game and two runs of the same get-up draw the same bones.
+
+```lua
+-- Knocked down by a big hit, then up again once the body has settled: the
+-- hips nearly still, or 1.5 s at most.
+local hips, down_for
+function Start(id)
+  hips = Ragdoll.Build(id)["mixamorig:Hips"]
+end
+function OnTakeDamage(id, amount, event)
+  if amount > 40 then Ragdoll.Enable(id); down_for = 0 end
+end
+function Update(id, dt)
+  if not down_for then return end
+  down_for = down_for + dt
+  local vx, vy, vz = Physics.GetVelocity(hips)
+  local still = vx * vx + vy * vy + vz * vz < 0.04
+  if down_for > 1.5 or (down_for > 0.5 and still) then
+    down_for = nil
+    Ragdoll.GetUp(id, { face_up = "StandUpBack", face_down = "StandUpFront" })
+  end
+end
+```
+
+Dismemberment is not part of this.
 
 | Function | Signature | Returns |
 |---|---|---|
@@ -176,4 +248,5 @@ not part of this.
 | `Ragdoll.SetSimulated` | `(id, bone, on)` | how many bodies of the branch switched |
 | `Ragdoll.SetDrive` | `(id, bone, { strength, damping })` | how many joints of the branch it set |
 | `Ragdoll.SetBlendWeight` | `(id, bone, w)` | how many bones of the branch it set (`w` clamped to `0..1`) |
+| `Ragdoll.GetUp` | `(id, { face_up, face_down [, duration] })` | `"FaceUp"` or `"FaceDown"`, or `nil` without an enabled ragdoll |
 | `Ragdoll.HitReact` | `(id, bone, ix, iy, iz, px, py, pz [, { duration, strength, damping, up_to }])` | `true`, or `false` without a ragdoll there |

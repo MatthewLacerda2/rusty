@@ -9,7 +9,7 @@ use super::{put, Reg};
 use crate::api::entity_arg::EntityArg;
 use crate::api::ApiCell;
 use rusty_physics::PhysicsWorld;
-use rusty_scene::skeleton::{Drive, HitReact, RagdollOptions};
+use rusty_scene::skeleton::{Drive, HitReact, RagdollOptions, GET_UP_DURATION};
 use rusty_scene::Scene;
 
 type HitArgs = (
@@ -110,7 +110,32 @@ fn register_partial(
             .set_blend_weight(id, bone.read(), w))
     });
     put(t, "SetBlendWeight", f)?;
-    register_hit_react(lua, t, scene, physics)
+    register_hit_react(lua, t, scene, physics)?;
+    register_get_up(lua, t, scene)
+}
+
+fn register_get_up(lua: &Lua, t: &Table, scene: ApiCell<Scene>) -> Reg {
+    let warned = Rc::new(RefCell::new(BTreeSet::new()));
+    let f = lua.create_function(move |lua, (id, opts): (EntityArg, Table)| {
+        let id = id.live("Ragdoll", "GetUp")?;
+        let clips: [String; 2] = [opts.get("face_up")?, opts.get("face_down")?];
+        let duration = opts
+            .get::<Option<f32>>("duration")?
+            .unwrap_or(GET_UP_DURATION);
+        let scene = scene.get(lua)?;
+        let clips = [clips[0].as_str(), clips[1].as_str()];
+        let started = scene.borrow_mut().get_up(id, clips, duration);
+        match started {
+            Ok(lie) => Ok(Some(lie.name())),
+            Err(why) => {
+                if warned.borrow_mut().insert(id) {
+                    log::warn!("[Ragdoll] GetUp: entity {id} {why}");
+                }
+                Ok(None)
+            }
+        }
+    });
+    put(t, "GetUp", f)
 }
 
 fn register_hit_react(
