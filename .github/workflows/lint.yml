@@ -2,7 +2,7 @@ name: lint
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
-  # Post-merge on `main` (#482): with the nightly below, the only runs that may
+  # Post-merge on `main` (#482): with the scheduled dispatch below, the only runs that may
   # save the lint job's cache (see the cache step), so without them every PR's
   # lint job would start cold. It lints the commit that actually landed, unless
   # it is Markdown-only or a run already linted that very tree; a push that
@@ -11,11 +11,16 @@ on:
     branches: [main]
   # Since #1784 most pushes skip, so a push no longer re-saves the cache after
   # GitHub evicts it (a quiet week, the repo's 10 GB budget) or a `rust-cache`
-  # release changes its key. The nightly lints `main` in full and saves it, as
-  # ci.yml's nightly does for the build caches. Off the hour, clear of ci.yml's.
-  schedule:
-    - cron: '13 2 * * *'
+  # release changes its key. `scheduled.yml` (the one schedule, #2756) starts
+  # this with `scheduled=true` on every night `main` moved and every Monday,
+  # and that run lints `main` in full and saves it, as ci.yml's does for the
+  # build caches. A dispatch without the input is a proof run of a branch.
   workflow_dispatch:
+    inputs:
+      scheduled:
+        description: Started by scheduled.yml (filed by main-health); leave off for a proof run
+        type: boolean
+        default: false
 
 # Cancel a ready PR's run only when a push supersedes it; every other event keys
 # on its own run id and always finishes. Same shape and rationale as ci.yml's
@@ -88,7 +93,6 @@ jobs:
     # `github.event.pull_request.draft == false` also matches `push` (null == false).
     if: >-
       github.event_name == 'push' ||
-      github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)
     steps:

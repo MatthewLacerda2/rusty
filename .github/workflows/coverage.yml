@@ -12,15 +12,15 @@ name: coverage
 # per-PR diff-cover comment went with it. Dispatch it on a branch to measure
 # that branch: `gh workflow run coverage.yml --ref <branch>`.
 #
-# `schedule:` fires only from the default branch, and GitHub disables it after
-# 60 days without repository activity; check the Actions tab if a week passes
-# with no run.
+# Started every Monday by `scheduled.yml` (the one schedule, #2756) with
+# `scheduled=true`.
 on:
-  # Mondays, 05:23 UTC: off the hour, and clear of `ci.yml`'s nightly run
-  # (03:07) and `cargo-test.yml`'s (04:17).
-  schedule:
-    - cron: '23 5 * * 1'
   workflow_dispatch:
+    inputs:
+      scheduled:
+        description: Started by scheduled.yml (filed by main-health when it fails to run); leave off for a hand run
+        type: boolean
+        default: false
 
 permissions:
   contents: read

@@ -5,7 +5,7 @@
 # `success` and kept every shard's JUnit artifact of this job's leg and feature
 # set (`<prefix>-1ofN` … `<prefix>-NofN`, N read from `shard`, so the count is the
 # matrix's own: a `count:` partition moves tests between shards), each run in its
-# own folder. A nightly whose shard timed
+# own folder. A scheduled run whose shard timed
 # out is never part of one. The runs are found by name, not by walking runs (a
 # push to `main` whose tree a PR run proved builds nothing, `changes`, and keeps
 # no artifact): the artifacts named `<prefix>-1ofN` are paged, `per_page=100` with

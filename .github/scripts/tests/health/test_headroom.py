@@ -98,10 +98,16 @@ class Headroom(unittest.TestCase):
         self.assertTrue(said[0].startswith("DRY-RUN: open an issue"))
 
     def test_only_a_ci_run_on_main_is_measured(self):
-        for run in ({**RUN, "name": "lint"}, {**RUN, "head_branch": "x"}, {**RUN, "event": "pull_request"}):
+        proof = {**RUN, "event": "workflow_dispatch", "head_branch": "x"}
+        for run in ({**RUN, "name": "lint"}, {**RUN, "head_branch": "x"}, {**RUN, "event": "pull_request"}, proof):
             fake = Fake([job("build", 19)])
             self.assertIn("nothing to do", report(fake, run)[0])
             self.assertEqual(fake.posts, [])
+
+    def test_a_run_the_scheduler_started_is_measured(self):
+        # The one schedule (#2756) starts `ci` by a dispatch on `main`.
+        run = {**RUN, "event": "workflow_dispatch"}
+        self.assertNotIn("nothing to do", report(Fake([job("build", 19)]), run)[0])
 
 
 if __name__ == "__main__":

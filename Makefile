@@ -238,7 +238,7 @@ TEST_GPU_DROP = rm -rf "$$tree/target/debug" && echo "test-gpu: green, so $$tree
 test-gpu: ## The GPU tests alone (the dev feature set's), on ADAPTER (lavapipe when installed). PR=<n> on a PR's head; FILTER='<nextest filter>'
 	$(if $(PR),tree=$$(python3 .github/scripts/pr-tree.py $(PR)) && cd "$$tree" && CARGO_TARGET_DIR="$$tree/target" )RUSTY_REQUIRE_GPU=1 WGPU_ADAPTER_NAME='$(ADAPTER)' $(TEST) --features dev $(if $(FILTER),-E '$(FILTER)',$(GPU_TESTS))$(if $(PR), && $(TEST_GPU_DROP))
 
-# Fresh proptest seeds, as the nightly draws (#1852): a signal, never a gate. A case
+# Fresh proptest seeds, as the scheduled ci run draws (#1852): a signal, never a gate. A case
 # it finds is written to proptest-regressions/ and committed with its fix
 # (docs/testing.md). PROPTEST_CASES=<n> runs more cases per property.
 # Both feature sets run even when the first fails, and the exit says if either did.
@@ -450,9 +450,9 @@ mutants-remote: ## Mutation on GitHub's runners, scoped. make mutants-remote SCO
 # (#1338): nextest's process per test hides a test that leaks process-wide state (the
 # working directory, a `static` left set); while cargo-mutants ran `cargo test`, such a
 # leak broke the mutation baseline of every branch after it (#1042, #1069, #1337, #1844).
-# A signal, never a gate: it runs nightly on `main` in cargo-test.yml, and this verb
+# A signal, never a gate: it runs on `main` in cargo-test.yml (scheduled.yml starts it), and this verb
 # runs it on demand. It runs on the gates' proptest seed
-# (PROPTEST_RNG_SEED, above; the nightly explores). `--quiet`, since its ~1,800 pass lines are
+# (PROPTEST_RNG_SEED, above; the scheduled run explores). `--quiet`, since its ~1,800 pass lines are
 # output every agent pays for; `--no-fail-fast` runs every binary, and the failing tests
 # are named again at the end (the log stays in target/one-process.log).
 test-one-process: ## Signal: the dev suite under plain cargo test, one process per binary
