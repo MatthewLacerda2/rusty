@@ -401,8 +401,8 @@ which caches it, #1973). What it buys over `cargo test`:
 `cargo test` still works and is still correct — nothing in the suite depends on the
 runner — but the gate is nextest. A scheduled signal holds the promise: `cargo-test.yml`
 runs plain `cargo test`, both feature sets, on `main` every night after a merge and every
-Monday (`scheduled.yml`, the one schedule), and a red run files
-itself through `main-health` (#981). It is what catches a test that **leaks
+Monday (`scheduled.yml`, the one schedule), and a red run fails the scheduler's run,
+which `main-health` files naming it (#981). It is what catches a test that **leaks
 process-wide state** (a moved working directory, a `static` left set): nextest's
 process per test hides one, but `cargo test`, which the mutation runs use too, puts a
 binary's tests in one process, so before the signal ran on `main` such a leak broke the

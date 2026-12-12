@@ -76,10 +76,28 @@ if [[ ${#failed[@]} -eq 0 && $run_concl != success && $run_concl != skipped ]] \
   failed+=("the run itself ($run_concl, no jobs started)")
 fi
 
+# A red `scheduled` run names the runs it started that went red (#2778): its
+# `results` job (`scheduled_results.py`) leaves one `scheduled-run` annotation
+# per run not green, `<workflow> (<conclusion>) <link>`. Those runs fire no
+# `workflow_run` of their own (the scheduler's `GITHUB_TOKEN` dispatched them),
+# so this is the only place they are filed. The signature keeps the workflow
+# and conclusion, not the link, so a nightly that stays red notes once.
+nightly=()
+if [[ $wf == scheduled && ${#failed[@]} -gt 0 ]]; then
+  for id in $(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" \
+    --jq '.jobs[] | select(.conclusion == "failure") | .id' || true); do
+    while IFS= read -r line; do
+      [[ -n $line ]] && nightly+=("$line")
+    done < <(gh api "repos/$REPO/check-runs/$id/annotations?per_page=100" \
+      --jq '.[] | select(.title == "scheduled-run") | .message' || true)
+  done
+fi
+
 state=green
 [[ ${#failed[@]} -gt 0 ]] && state=red
 jobs=''
 [[ $state == red ]] && jobs=$(printf '%s;' "${failed[@]}")
+for n in "${nightly[@]}"; do jobs+="nightly ${n%% http*};"; done
 sig="state=$state|jobs=$jobs"
 echo "$wf on $sha via $event: $sig"
 
@@ -116,12 +134,28 @@ details() {
     # shellcheck disable=SC2016 # literal backticks: Markdown code spans
     printf '  - `%s`\n' "${failed[@]}"
   fi
+  if [[ ${#nightly[@]} -gt 0 ]]; then
+    echo '- Runs the schedule started that failed:'
+    for n in "${nightly[@]}"; do
+      [[ $n =~ ^(.*)\ \(([^\)]*)\)(\ (.*))?$ ]] || { echo "  - $n"; continue; }
+      link=''
+      [[ -n ${BASH_REMATCH[4]} ]] && link=" (run ${BASH_REMATCH[4]})"
+      # shellcheck disable=SC2016 # literal backticks: Markdown code spans
+      printf '  - the nightly `%s`: %s%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "$link"
+    done
+  fi
 }
 
 if [[ $state == red && -z $issue ]]; then
   {
     echo "$marker"
-    echo "The \`$wf\` workflow went red on \`main\`. Filed automatically by \`main-health.yml\` (#481)."
+    if [[ ${#nightly[@]} -gt 0 ]]; then
+      # shellcheck disable=SC2016 # literal backticks: Markdown code spans
+      names=$(for n in "${nightly[@]}"; do printf '`%s`, ' "${n%% (*}"; done)
+      echo "The nightly ${names%, } failed on \`main\`, as the \`$wf\` workflow that started it says. Filed automatically by \`main-health.yml\` (#481)."
+    else
+      echo "The \`$wf\` workflow went red on \`main\`. Filed automatically by \`main-health.yml\` (#481)."
+    fi
     echo ''
     details
     echo ''

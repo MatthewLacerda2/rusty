@@ -22,6 +22,10 @@ saying every job is within its limit.
 - A later run over the line comments only when that time moved by
   [`MOVED_MINUTES`] or more since the last note, so a steady job is told once.
 - It never closes the issue: the pull request that brings the job down does.
+- It measures `ci`'s `push` runs on `main` (and a hand dispatch replayed by
+  id). The nightly `ci` run `scheduled.yml` starts never reaches it: a run its
+  `GITHUB_TOKEN` dispatched fires no `workflow_run` (#2778), and the scheduler's
+  own run, which does, is not `ci`. The pushes are the gate's real times anyway.
 - Only a job that ran to an end is measured (`success`, `failure`). A cancelled
   or skipped one is not: a cancelled run is the red-run path's to file.
 
