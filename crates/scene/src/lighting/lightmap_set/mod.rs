@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use rusty_components::LightMode;
 
+use crate::lighting::out_of_date::BakedInputs;
 use crate::runtime::renumber::Moves;
 
 mod loaded;
@@ -17,6 +18,16 @@ pub fn bakes_mesh(scene: &crate::Scene, id: u32) -> bool {
         && scene.world.is_static(id)
         && !scene.world.has_light(id)
         && scene.world.mesh(id).is_some_and(|m| !m.is_skinned())
+}
+
+pub fn bakes_light(scene: &crate::Scene, id: u32) -> bool {
+    let light = scene.world.light(id);
+    scene.world.is_active_in_hierarchy(id)
+        && light.is_some_and(|l| {
+            l.light_type != rusty_components::LightType::Ambient
+                && l.intensity > 0.0
+                && l.effective_mode().bakes_indirect()
+        })
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -47,6 +58,8 @@ pub struct LightmapSet {
     pub channels: BTreeMap<u32, u8>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub fell_back: BTreeSet<u32>,
+    #[serde(default, skip_serializing_if = "BakedInputs::is_empty")]
+    pub inputs: BakedInputs,
     #[serde(skip)]
     /// Dropped by a load-time clash; saved back.
     pub clashed: BTreeMap<u32, u8>,
@@ -83,6 +96,7 @@ impl LightmapSet {
 
     pub fn retain(&mut self, keep: impl Fn(u32) -> bool + Copy) {
         self.entries.retain(|&id, _| keep(id));
+        self.inputs.retain(keep);
         if let Some(own) = &mut self.shown_over {
             own.retain(keep);
         }
@@ -109,6 +123,7 @@ impl LightmapSet {
         let channels: BTreeMap<_, _> = self.channels.iter().map(|(&id, &c)| (to(id), c)).collect();
         let fell_back: BTreeSet<_> = self.fell_back.iter().map(|&id| to(id)).collect();
         let clashed: BTreeMap<_, _> = self.clashed.iter().map(|(&id, &c)| (to(id), c)).collect();
+        let inputs = self.inputs.remap(moves)?;
         let whole = entries.len() == self.entries.len()
             && lights.len() == self.lights.len()
             && baked_as.len() == self.baked_as.len()
@@ -122,12 +137,14 @@ impl LightmapSet {
             channels,
             fell_back,
             clashed,
+            inputs,
             ..self.clone()
         })
     }
 
     pub fn keep_only(&mut self, ids: &BTreeSet<u32>) {
         self.entries.retain(|id, _| ids.contains(id));
+        self.inputs.retain(|id| ids.contains(&id));
         self.lights.retain(|id| ids.contains(id));
         self.baked_as.retain(|id, _| ids.contains(id));
         self.channels.retain(|id, _| ids.contains(id));
@@ -137,6 +154,7 @@ impl LightmapSet {
 
     pub fn forget(&mut self, ids: &BTreeSet<u32>) {
         self.entries.retain(|id, _| !ids.contains(id));
+        self.inputs.retain(|id| !ids.contains(&id));
         self.lights.retain(|id| !ids.contains(id));
         self.baked_as.retain(|id, _| !ids.contains(id));
         self.channels.retain(|id, _| !ids.contains(id));
@@ -204,6 +222,7 @@ impl LightmapSet {
         self.channels.clear();
         self.fell_back.clear();
         self.clashed.clear();
+        self.inputs = BakedInputs::default();
     }
 }
 

@@ -1,0 +1,154 @@
+//! What a lightmap bake reads, hashed: mirrors `BakeScene::gather`, so a field it starts
+//! reading joins here.
+
+use glam::Mat4;
+
+use super::{BakedInputs, Print, SceneInputs};
+use crate::lighting::lightmap_set::{bakes_light, bakes_mesh};
+use crate::lighting::settings::BakeSettings;
+use crate::{AmbientMode, LightType, Scene};
+use rusty_components::mesh::{clip_runs, material_runs};
+use rusty_components::{MaterialAsset, MeshComponent};
+use rusty_core::hash::Content;
+
+impl BakedInputs {
+    pub fn of(scene: &Scene, settings: &BakeSettings) -> Self {
+        let world = &scene.world;
+        let meshes = world.ids_with_mesh().into_iter();
+        let meshes = meshes.filter_map(|id| Some((id, mesh_print(scene, id, &geometry)?)));
+        let lights = world.ids_with_light().into_iter();
+        let lights = lights.filter_map(|id| Some((id, light_print(scene, id)?)));
+        Self {
+            scene: Some(scene_inputs(scene, settings)),
+            meshes: meshes.collect(),
+            lights: lights.collect(),
+        }
+    }
+}
+
+pub fn scene_inputs(scene: &Scene, settings: &BakeSettings) -> SceneInputs {
+    SceneInputs {
+        settings: *settings,
+        diffuse_model: scene.lighting_settings.diffuse_model,
+        mixed_lighting_mode: scene.lighting_settings.mixed_lighting_mode,
+        environment: environment(scene),
+    }
+}
+
+pub fn mesh_print(
+    scene: &Scene,
+    id: u32,
+    geometry: &dyn Fn(&MeshComponent) -> u64,
+) -> Option<Print> {
+    if !bakes_mesh(scene, id) {
+        return None;
+    }
+    let mesh = scene.world.mesh(id)?;
+    let mut shape = Content::default();
+    shape.write(&geometry(&mesh).to_le_bytes());
+    shape.write(mesh.cast_shadows.name().as_bytes());
+    shape.write(mesh.receive_gi.name().as_bytes());
+    shape.write(&mesh.scale_in_lightmap.to_bits().to_le_bytes());
+    let ranges = clip_runs(mesh.index_ranges(), mesh.indices.len() as u32);
+    let slots = scene.world.material(id).map(|m| m.materials.len());
+    for (slot, range) in material_runs(ranges, slots) {
+        [slot as u32, range.start, range.end]
+            .iter()
+            .for_each(|n| shape.write(&n.to_le_bytes()));
+        let material = slots.and_then(|_| scene.material_entry_at(id, slot).map(|(_, m)| m));
+        surface(&mut shape, material);
+    }
+    Some(Print {
+        pose: matrix(scene.world.local_to_world(id)),
+        shape: shape.finish(),
+    })
+}
+
+pub fn light_print(scene: &Scene, id: u32) -> Option<Print> {
+    if !bakes_light(scene, id) {
+        return None;
+    }
+    let light = scene.world.light(id)?;
+    let mut shape = Content::default();
+    shape.write(format!("{:?} {:?}", light.light_type, light.effective_mode()).as_bytes());
+    let floats = [
+        light.color.x,
+        light.color.y,
+        light.color.z,
+        light.intensity,
+        light.range,
+        light.inner_cone,
+        light.outer_cone,
+        light.area_size.x,
+        light.area_size.y,
+    ];
+    floats
+        .iter()
+        .for_each(|f| shape.write(&f.to_bits().to_le_bytes()));
+    Some(Print {
+        pose: matrix(scene.world.local_to_world(id)),
+        shape: shape.finish(),
+    })
+}
+
+pub fn geometry(mesh: &MeshComponent) -> u64 {
+    let mut hash = Content::default();
+    for v in &mesh.vertices {
+        let floats = v.position.iter().chain(&v.normal).chain(&v.lightmap_uv);
+        floats.for_each(|f| hash.write(&f.to_bits().to_le_bytes()));
+    }
+    mesh.indices
+        .iter()
+        .for_each(|i| hash.write(&i.to_le_bytes()));
+    hash.finish()
+}
+
+/// Not the material's name, nor a texture's pixels.
+fn surface(hash: &mut Content, material: Option<&MaterialAsset>) {
+    let Some(m) = material else {
+        hash.write(b"none");
+        return;
+    };
+    let floats = m.base_color.iter().chain(&m.emissive);
+    floats.for_each(|f| hash.write(&f.to_bits().to_le_bytes()));
+    let more = [m.alpha, m.occlusion_amount()];
+    more.iter()
+        .for_each(|f| hash.write(&f.to_bits().to_le_bytes()));
+    hash.write(&[u8::from(m.is_transparent())]);
+    for map in [&m.base_color_map, &m.emissive_map, &m.occlusion_map] {
+        hash.write(map.as_ref().map_or("", |m| m.as_str()).as_bytes());
+        hash.write(&[0]);
+    }
+}
+
+fn matrix(m: Mat4) -> u64 {
+    let mut hash = Content::default();
+    let cols = m.to_cols_array();
+    cols.iter()
+        .for_each(|f| hash.write(&f.to_bits().to_le_bytes()));
+    hash.finish()
+}
+
+/// `Scene::drawn_ambient`'s inputs, without projecting the sky.
+fn environment(scene: &Scene) -> u64 {
+    let world = &scene.world;
+    let ambient_light = world.ids_with_light().into_iter().filter_map(|id| {
+        let light = world.light(id)?;
+        let on = light.light_type == LightType::Ambient && world.is_active_in_hierarchy(id);
+        on.then(|| (light.color, light.intensity))
+    });
+    let text = match ambient_light.last() {
+        Some((color, intensity)) => format!("light {color:?} {intensity:?}"),
+        None => {
+            let (color, intensity) = (scene.ambient_color, scene.ambient_intensity);
+            let a = &scene.ambient;
+            let mode = match a.mode {
+                AmbientMode::Color => String::new(),
+                AmbientMode::Gradient => format!("{:?} {:?} {:?}", a.sky, a.equator, a.ground),
+                AmbientMode::Skybox => format!("{:?} {:?}", scene.skybox_path, scene.sky),
+            };
+            format!("{} {color:?} {intensity:?} {mode}", a.mode.name())
+        }
+    };
+    rusty_core::hash::content(text.as_bytes())
+}

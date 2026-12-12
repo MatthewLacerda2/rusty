@@ -83,6 +83,7 @@ impl LightmapSet {
         self.baked_as.extend(incoming.baked_as);
         self.channels.extend(incoming.channels);
         self.fell_back.extend(incoming.fell_back);
+        self.inputs.join(incoming.inputs);
     }
 
     pub fn leave(&mut self, handle: u32, members: &BTreeSet<u32>) {

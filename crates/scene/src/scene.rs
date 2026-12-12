@@ -46,6 +46,8 @@ pub struct Scene {
     pub reflection_probes: crate::lighting::reflection_probe::ReflectionProbeSet,
     pub lightmaps: crate::revision::Revisioned<crate::lighting::lightmap_set::LightmapSet>,
     pub occlusion: crate::lighting::occlusion::SceneOcclusion,
+    /// The lightmaps' out-of-date state, kept from the World's change logs.
+    pub(crate) lighting_watch: crate::lighting::out_of_date::Watch,
     pub navmesh: crate::nav_settings::SavedNavmesh,
     pub(crate) bake_files: crate::io::BakeFiles,
     pub lighting_settings: crate::lighting::LightingSettings,
@@ -103,6 +105,7 @@ impl Default for Scene {
             reflection_probes: crate::lighting::reflection_probe::ReflectionProbeSet::new(),
             lightmaps: Default::default(),
             occlusion: Default::default(),
+            lighting_watch: Default::default(),
             navmesh: Default::default(),
             bake_files: Default::default(),
             lighting_settings: Default::default(),

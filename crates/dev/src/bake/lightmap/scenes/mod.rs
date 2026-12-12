@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use rusty_lighting::lightmap::{BakeProgress, Lightmap};
 use rusty_scene::lighting::lightmap_set::LightmapSet;
+use rusty_scene::lighting::out_of_date::BakedInputs;
 use rusty_scene::runtime::membership::Member;
 use rusty_scene::Scene;
 
@@ -81,15 +82,19 @@ pub fn encode_split(
     Ok(Some(pages))
 }
 
-/// In edit mode a folder's old pages go only once its file names the new ones.
+/// In edit mode a folder's old pages go only once its file names the new ones. Each scene's
+/// set records `inputs`, what the bake read, which saving keeps to its own members.
 pub fn apply_scenes(
     scene: &mut Scene,
     targets: &Targets,
     encoded: &[EncodedPages],
+    inputs: &BakedInputs,
 ) -> Result<usize, String> {
     let mut parts = Vec::with_capacity(encoded.len());
     for ((handle, path), pages) in targets.scenes.iter().zip(encoded) {
-        parts.push((*handle, write_pages(scene, path, pages)?));
+        let mut set = write_pages(scene, path, pages)?;
+        set.inputs = inputs.clone();
+        parts.push((*handle, set));
     }
     let owned: Vec<(u32, String, LightmapSet)> = (targets.scenes.iter().zip(&parts))
         .map(|((handle, path), (_, set))| (*handle, path.clone(), set.clone()))

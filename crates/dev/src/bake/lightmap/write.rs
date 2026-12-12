@@ -5,6 +5,7 @@ use std::path::Path;
 
 use rusty_lighting::lightmap::{BakeProgress, Lightmap};
 use rusty_scene::lighting::lightmap_set::LightmapSet;
+use rusty_scene::lighting::out_of_date::BakedInputs;
 use rusty_scene::Scene;
 
 use super::scenes::{apply_scenes, encode_split, Targets};
@@ -24,7 +25,8 @@ pub fn apply_lightmaps(
     let page = scene.lighting_settings.lightmaps.page();
     let targets = Targets::of(scene, scene_path)?;
     let encoded = encode_split(maps, &targets, page, &BakeProgress::default())?;
-    apply_scenes(scene, &targets, &encoded.ok_or("never cancelled")?)
+    let inputs = BakedInputs::of(scene, &scene.lighting_settings.lightmaps);
+    apply_scenes(scene, &targets, &encoded.ok_or("never cancelled")?, &inputs)
 }
 
 pub fn apply_encoded(

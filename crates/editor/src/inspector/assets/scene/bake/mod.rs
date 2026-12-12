@@ -97,6 +97,9 @@ pub fn draw(
                 .add_enabled(live, occlusion)
                 .on_hover_text("Bake only the occlusion culling, and save it beside the scene")
                 .on_disabled_hover_text(why);
+            if open {
+                draw_out_of_date(ui, scene);
+            }
             (generate, occlusion)
         })
         .inner;
@@ -116,6 +119,16 @@ pub fn draw(
     }
     draw_progress(ui, editor);
     super::bake_queue::draw(ui, editor, scene);
+}
+
+fn draw_out_of_date(ui: &mut egui::Ui, scene: &Scene) {
+    let report = scene.lighting_out_of_date();
+    if report.is_empty() {
+        return;
+    }
+    let mark = format!("{}  Out of date", icon::WARNING);
+    ui.colored_label(ui.visuals().warn_fg_color, mark)
+        .on_hover_text(format!("Changed since the bake: {}", report.summary()));
 }
 
 pub(super) const NOT_OPEN: &str = "Open this scene to bake it";

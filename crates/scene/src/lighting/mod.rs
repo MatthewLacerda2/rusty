@@ -5,6 +5,7 @@ pub mod floor;
 pub mod io;
 pub mod lightmap_set;
 pub mod occlusion;
+pub mod out_of_date;
 pub mod page;
 pub mod probe;
 pub mod probe_fill;
