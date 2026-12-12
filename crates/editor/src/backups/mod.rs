@@ -113,8 +113,10 @@ pub fn draw(
     .resizable(false)
     .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
     .show(ctx, |ui| {
-        let what = offer.scene.as_deref().unwrap_or("A scene never saved");
-        ui.label(format!("{what} has a backup newer than its last save:"));
+        ui.label(match offer.scene.as_deref() {
+            Some(scene) => format!("{scene} has a backup newer than its last save:"),
+            None => "A scene never saved has a backup:".to_owned(),
+        });
         ui.monospace(offer.backup.display().to_string());
         ui.horizontal(|ui| {
             if ui.button("Restore").clicked() {
