@@ -97,12 +97,12 @@ pub fn draw(
                 .add_enabled(live, occlusion)
                 .on_hover_text("Bake only the occlusion culling, and save it beside the scene")
                 .on_disabled_hover_text(why);
-            if open {
-                draw_out_of_date(ui, scene);
-            }
             (generate, occlusion)
         })
         .inner;
+    if open {
+        draw_out_of_date(ui, scene);
+    }
     // The diffuse model is greyed out with the knobs: the lightmaps, then the probes,
     // read it, and an edit between them would bake two.
     let settings = &mut scene.lighting_settings;
