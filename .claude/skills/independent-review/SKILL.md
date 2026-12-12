@@ -50,10 +50,12 @@ does **work the engine does itself**:
   actions they call (`.github/actions/`), the `Makefile` gate
   verbs, the hooks, the merge path (`.github/scripts/merge-queue.py`,
   `merging/`, `mergeable.py`), or how a `tools/lint` gate decides;
+- **an agent doc**: any `CLAUDE.md`, `.claude/skills/**` or `.claude/agents/**`,
+  whoever wrote it, since it changes how every agent works;
 - **a refactor**: code moved or reshaped across modules, whatever its size.
 
 **No review** for what is standard, mechanical, or proved by a gate alone:
-documentation; the editor's UI and egui; a mechanical merge of `main`; a size-cap split; a new lint rule whose
+documentation (`docs/` and the README, never an agent doc); the editor's UI and egui; a mechanical merge of `main`; a size-cap split; a new lint rule whose
 issue already names its flag and pass cases; adopting a cargo crate the way its
 docs say, without reinventing anything; Dependabot bumps. When a PR is both, the
 trigger wins.
@@ -215,6 +217,10 @@ Paste every list whose trigger the PR hits.
   `make gates` and CI still run the same command; the queue cannot merge an
   unchecked head, skip a PR silently, or loop; a script still runs from a cloud
   session.
+- **Agent docs**: each rule still agrees with the root `CLAUDE.md` and the skills
+  it touches; a skill still names a verb, flag or path that exists; each line
+  states the rule without its history (the `agent-docs` lint holds the form);
+  no doc now tells an agent to do something a gate or hook refuses.
 - **Refactor**: same output for the same input; callers left on the old path;
   the public API unchanged; moved code still tested; dead code left behind;
   scope beyond the refactor; the layer table still true.
@@ -254,7 +260,7 @@ code first, then:
    push, a code PR with no comment whose first line is `Independent review…`
    or `No review: <why>` (the written exemption for a PR under *No review*,
    its reason on the same line). Only a comment by someone who can push counts;
-   a Markdown-only PR that CI counts as non-code, and Dependabot's cargo bumps
+   a PR of non-agent Markdown that CI counts as non-code, and Dependabot's cargo bumps
    (`dependabot/cargo/…`), need neither; its Actions bumps edit workflows and
    do. **The queue does not read the outcomes, it reads the verdict**: the
    record ends with one line of its own, `Verdict: queue on <sha>` (findings

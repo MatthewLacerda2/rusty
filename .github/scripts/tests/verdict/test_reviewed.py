@@ -61,6 +61,14 @@ class Refuses(unittest.TestCase):
         self.assertTrue(reviewed.refusal(bump, [], bot=True))
 
 
+    def test_an_agent_doc_is_code_even_beside_other_markdown(self):
+        for doc in ("CLAUDE.md", "crates/render/src/CLAUDE.md", ".claude/skills/a/SKILL.md", ".claude/agents/coder.md"):
+            with self.subTest(doc=doc):
+                self.assertTrue(reviewed.refusal(pull(doc), []))
+                self.assertTrue(reviewed.refusal(pull("docs/testing.md", doc), []))
+                self.assertEqual(reviewed.refusal(pull(doc), [said("No review: wording only")]), [])
+
+
 class Passes(unittest.TestCase):
     def test_an_independent_review_record(self):
         for body in ("Independent review", "## Independent review\n1. fixed", "**Independent review** (high): none",
