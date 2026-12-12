@@ -201,7 +201,8 @@ fn lightmap(
     (map, maps.orphans)
 }
 
-pub(super) fn triangles(scene: &BakeScene) -> Vec<Tri> {
+/// What a bake's rays trace, `BakeRun::occludes` runs only.
+pub fn triangles(scene: &BakeScene) -> Vec<Tri> {
     let mut tris = Vec::new();
     for (m, mesh) in scene.meshes.iter().enumerate() {
         let (seen, blocks) = (mesh.cast_shadows.is_visible(), mesh.cast_shadows.casts());

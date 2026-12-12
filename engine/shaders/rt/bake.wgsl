@@ -1,0 +1,155 @@
+#define_import_path rt::bake
+
+// A lightmap bake's ray tree (`render::rays::bake`): one level over world-space triangles.
+// The structs mirror `bake::{BakeTri, BakeRunData, Header}` and `rays::build::Node` byte for
+// byte. As the CPU bake's `lighting::lightmap::rays`: both faces hit, a ray starts `t_min`
+// along itself, and a triangle stops it only when its flags hold one of the bits it needs.
+
+const BAKE_NONE: u32 = 0xffffffffu;
+const BAKE_SEEN: u32 = 0x40000000u;
+const BAKE_BLOCKS: u32 = 0x80000000u;
+const BAKE_RUN: u32 = 0x3fffffffu;
+// `rays::build::MAX_DEPTH` plus one.
+const BAKE_STACK: u32 = 49u;
+
+struct BakeHeader {
+    root: u32,
+    tris: u32,
+    pad_a: u32,
+    pad_b: u32,
+};
+
+struct BakeNode {
+    lo: vec3<f32>,
+    first: u32,
+    hi: vec3<f32>,
+    count: u32,
+};
+
+struct BakeTri {
+    a: vec3<f32>,
+    word: u32,
+    b: vec3<f32>,
+    tri: u32,
+    c: vec3<f32>,
+    pad: u32,
+};
+
+struct BakeRun {
+    albedo: vec3<f32>,
+    pad_a: f32,
+    emission: vec3<f32>,
+    pad_b: f32,
+};
+
+// `t` from the ray's origin, not from `t_min`; a miss has `at == BAKE_NONE`.
+struct BakeHit {
+    t: f32,
+    at: u32,
+    bary: vec2<f32>,
+};
+
+@group(1) @binding(0) var<uniform> bake_header: BakeHeader;
+@group(1) @binding(1) var<storage, read> bake_nodes: array<BakeNode>;
+@group(1) @binding(2) var<storage, read> bake_tris: array<BakeTri>;
+@group(1) @binding(3) var<storage, read> bake_runs: array<BakeRun>;
+
+fn bake_enters(o: vec3<f32>, inv: vec3<f32>, node: BakeNode, reach: f32) -> f32 {
+    let t1 = (node.lo - o) * inv;
+    let t2 = (node.hi - o) * inv;
+    let near = max(max(max(min(t1.x, t2.x), min(t1.y, t2.y)), min(t1.z, t2.z)), 0.0);
+    let far = min(min(min(max(t1.x, t2.x), max(t1.y, t2.y)), max(t1.z, t2.z)), reach);
+    return select(3.4e38, near, near <= far);
+}
+
+// Moller-Trumbore, both faces: x t, yz barycentrics, or x -1.
+fn bake_triangle(o: vec3<f32>, d: vec3<f32>, tri: BakeTri, reach: f32) -> vec3<f32> {
+    let e1 = tri.b - tri.a;
+    let e2 = tri.c - tri.a;
+    let p = cross(d, e2);
+    let det = dot(e1, p);
+    if det == 0.0 {
+        return vec3<f32>(-1.0);
+    }
+    let inv = 1.0 / det;
+    let s = o - tri.a;
+    let u = dot(s, p) * inv;
+    let q = cross(s, e1);
+    let v = dot(d, q) * inv;
+    let t = dot(e2, q) * inv;
+    let inside = u >= 0.0 && v >= 0.0 && u + v <= 1.0;
+    return select(vec3<f32>(-1.0), vec3<f32>(t, u, v), inside && t > 0.0 && t < reach);
+}
+
+fn bake_walk(origin: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32, need: u32, any: bool) -> BakeHit {
+    let o = origin + d * t_min;
+    var hit = BakeHit(t_max - t_min, BAKE_NONE, vec2<f32>(0.0));
+    if bake_header.root == BAKE_NONE {
+        return BakeHit(t_max, BAKE_NONE, vec2<f32>(0.0));
+    }
+    let inv = 1.0 / select(d, vec3<f32>(1e-30), abs(d) < vec3<f32>(1e-30));
+    var stack: array<u32, BAKE_STACK>;
+    var sp = 0u;
+    var at = bake_header.root;
+    loop {
+        let n = bake_nodes[at];
+        var next = BAKE_NONE;
+        if bake_enters(o, inv, n, hit.t) < 3.0e38 {
+            if n.count == 0u {
+                let tl = bake_enters(o, inv, bake_nodes[n.first], hit.t);
+                let tr = bake_enters(o, inv, bake_nodes[n.first + 1u], hit.t);
+                let near = select(n.first + 1u, n.first, tl <= tr);
+                if max(tl, tr) < 3.0e38 && sp < BAKE_STACK {
+                    stack[sp] = select(n.first, n.first + 1u, tl <= tr);
+                    sp += 1u;
+                }
+                if min(tl, tr) < 3.0e38 {
+                    next = near;
+                }
+            } else {
+                for (var k = n.first; k < n.first + n.count; k++) {
+                    let tri = bake_tris[k];
+                    if (tri.word & need) == 0u {
+                        continue;
+                    }
+                    let found = bake_triangle(o, d, tri, hit.t);
+                    if found.x > 0.0 {
+                        hit = BakeHit(found.x, k, found.yz);
+                        if any {
+                            return BakeHit(hit.t + t_min, k, hit.bary);
+                        }
+                    }
+                }
+            }
+        }
+        if next == BAKE_NONE {
+            if sp == 0u {
+                break;
+            }
+            sp -= 1u;
+            next = stack[sp];
+        }
+        at = next;
+    }
+    return BakeHit(hit.t + t_min, hit.at, hit.bary);
+}
+
+// The closest seen triangle between `t_min` and `t_max` along `d`, as a bounce ray finds it.
+fn bake_closest(o: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32) -> BakeHit {
+    return bake_walk(o, d, t_min, t_max, BAKE_SEEN, false);
+}
+
+// Whether a triangle holding one of `need`'s flags stands in the way: `BAKE_BLOCKS` for a
+// shadow ray, `BAKE_SEEN` for what is hidden from sight.
+fn bake_blocked(o: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32, need: u32) -> bool {
+    return bake_walk(o, d, t_min, t_max, need, true).at != BAKE_NONE;
+}
+
+// The hit triangle's index in `lighting::lightmap::triangles`' order.
+fn bake_triangle_of(hit: BakeHit) -> u32 {
+    return bake_tris[hit.at].tri;
+}
+
+fn bake_run_of(hit: BakeHit) -> BakeRun {
+    return bake_runs[bake_tris[hit.at].word & BAKE_RUN];
+}

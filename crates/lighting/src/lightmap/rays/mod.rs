@@ -7,8 +7,8 @@ use rapier3d::parry::query::details::local_ray_intersection_with_triangle;
 use rapier3d::parry::query::Ray;
 use rapier3d::parry::shape::TriMesh;
 
-#[derive(Clone, Copy)]
-pub(crate) struct Tri {
+#[derive(Clone, Copy, Debug)]
+pub struct Tri {
     pub a: Vec3,
     pub e1: Vec3,
     pub e2: Vec3,
@@ -39,7 +39,7 @@ impl Tri {
         }
     }
 
-    pub(crate) fn normal(&self) -> Vec3 {
+    pub fn normal(&self) -> Vec3 {
         self.e1.cross(self.e2)
     }
 }
@@ -226,6 +226,8 @@ fn hit(mesh: &TriMesh, i: u32, ray: &Ray, reach: f32) -> Option<(f32, Vec3)> {
     (inter.time_of_impact < reach).then_some((inter.time_of_impact, weights))
 }
 
+mod hook;
+pub use hook::cast;
 #[cfg(test)]
 mod node_tests;
 #[cfg(test)]

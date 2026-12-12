@@ -27,6 +27,7 @@ pub(crate) use bake::pool::run as run_pool;
 // A test hook: `dev::bake::lightmap`'s memory test bakes on a fixed number of workers.
 #[doc(hidden)]
 pub use bake::bake_on;
+pub use bake::triangles;
 pub use bake::{
     bake, bake_progressive, bake_progressive_with, bake_with_progress, BakeTexels, BakeView,
     ChartLight, Lightmap, LightmapDenoiser, Pass, PassAsk, PassSamples, PassSink, PassTracer,
@@ -44,7 +45,8 @@ pub use progress::{BakeObserver, BakeProgress};
 pub use raster::TexelPoint;
 pub use raster::{lightmap_size, MIN_RESOLUTION};
 pub(crate) use raster::{rasterize_claims, world_per_uv, Areas, Claim, Surface};
-pub(crate) use rays::{Rays, Tri};
+pub(crate) use rays::Rays;
+pub use rays::{cast, Tri};
 pub(crate) use rng::Rng;
 #[cfg(feature = "dev")]
 #[doc(hidden)]
