@@ -4,37 +4,47 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::Scene;
 
 #[derive(Clone, Default)]
 pub struct DiskText {
-    last: RefCell<BTreeMap<String, String>>,
+    pub(super) last: RefCell<BTreeMap<String, Record>>,
     pub(crate) saves: crate::undo::Saves,
+}
+
+#[derive(Clone)]
+pub(super) struct Record {
+    text: Arc<str>,
+    pub(super) mark: super::edited::Mark,
 }
 
 impl DiskText {
     /// The World now stands for `path` alone.
-    fn record(&self, path: &str, text: String) {
+    pub(super) fn record(&self, path: &str, record: Record) {
         let mut last = self.last.borrow_mut();
         last.clear();
-        last.insert(path.to_string(), text);
+        last.insert(path.to_string(), record);
     }
 
-    fn record_also(&self, path: &str, text: String) {
-        self.last.borrow_mut().insert(path.to_string(), text);
+    pub(super) fn record_also(&self, path: &str, record: Record) {
+        self.last.borrow_mut().insert(path.to_string(), record);
     }
 
     fn is(&self, path: &str, text: &str) -> bool {
-        self.last.borrow().get(path).is_some_and(|t| t == text)
+        self.last
+            .borrow()
+            .get(path)
+            .is_some_and(|r| *r.text == *text)
     }
 
     fn forget(&self) {
         self.last.borrow_mut().clear();
     }
 
-    fn text(&self, path: &str) -> Option<String> {
-        self.last.borrow().get(path).cloned()
+    fn text(&self, path: &str) -> Option<Arc<str>> {
+        self.last.borrow().get(path).map(|r| Arc::clone(&r.text))
     }
 }
 
@@ -55,18 +65,24 @@ impl Scene {
     /// `touch` or the editor's own Generate Lighting is no change.
     pub fn adopt_disk_text(&self, path: &str) {
         match std::fs::read_to_string(path) {
-            Ok(disk) => self.disk_text.record(path, disk),
+            Ok(disk) => self.disk_text.record(path, self.fresh(disk, true)),
             Err(_) => self.disk_text.forget(),
         }
     }
 
     pub fn record_disk_text(&self, path: &str, text: String) {
-        self.disk_text.record(path, text);
+        self.disk_text.record(path, self.fresh(text, false));
     }
 
     /// One loaded scene's file among several: the others' records stay.
     pub fn record_disk_text_also(&self, path: &str, text: String) {
-        self.disk_text.record_also(path, text);
+        self.disk_text.record_also(path, self.fresh(text, false));
+    }
+
+    pub(super) fn fresh(&self, text: String, edited: bool) -> Record {
+        let mark = super::edited::Mark::open(self, edited);
+        let text = text.into();
+        Record { text, mark }
     }
 
     pub fn forget_disk_text_at(&self, path: &str) {
@@ -74,6 +90,11 @@ impl Scene {
     }
 
     pub fn disk_text_at(&self, path: &str) -> Option<String> {
+        self.disk_text.text(path).map(|text| text.to_string())
+    }
+
+    /// Uncopied, for another thread.
+    pub fn shared_disk_text_at(&self, path: &str) -> Option<Arc<str>> {
         self.disk_text.text(path)
     }
 }

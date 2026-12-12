@@ -64,10 +64,7 @@ fn add_to_record(scene: &Scene, path: &str, copy: Fields) {
 }
 
 fn record(scene: &Scene, path: &str, json: String) {
-    match scene.loaded.handles().is_empty() {
-        true => scene.record_disk_text(path, json),
-        false => scene.record_disk_text_also(path, json),
-    }
+    scene.rerecord_disk_text(path, json, scene.loaded.handles().is_empty());
 }
 
 fn copy_lighting(scene: &Scene, data: &mut SceneData) {
