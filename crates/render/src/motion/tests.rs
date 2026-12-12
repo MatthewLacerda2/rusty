@@ -146,7 +146,7 @@ fn an_instance_is_16_bytes_its_history_in_the_joints() {
 #[test]
 fn a_still_object_keeps_no_joint_and_a_reused_slot_starts_with_no_pose() {
     let (k, mut h) = (key(SceneId::next(), None), MotionHistory::default());
-    let mut frame = |h: &mut MotionHistory, (slot, id), model| {
+    let frame = |h: &mut MotionHistory, (slot, id), model| {
         let (mut joints, mut instance) = (Vec::new(), InstanceData::IDENTITY);
         h.begin(k, &one(Mat4::IDENTITY));
         track(h, (slot, id), (model, &[]), &mut joints, &mut instance);
