@@ -44,15 +44,18 @@ fn gpu_a_forced_validation_error_reaches_the_log_by_name() {
     let device = renderer.device.clone();
     let mut caught = None;
     let said = rusty_test_support::logs::during(|| {
-        caught = Some(std::panic::catch_unwind(|| {
-            // A mapped buffer's size must be a multiple of 4.
-            device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("forced validation error"),
-                size: 3,
-                usage: wgpu::BufferUsages::MAP_WRITE,
-                mapped_at_creation: true,
-            })
-        }));
+        // AssertUnwindSafe: the device is only dropped after the panic.
+        caught = Some(std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+            || {
+                // A mapped buffer's size must be a multiple of 4.
+                device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("forced validation error"),
+                    size: 3,
+                    usage: wgpu::BufferUsages::MAP_WRITE,
+                    mapped_at_creation: true,
+                })
+            },
+        )));
     });
     assert!(
         caught.is_some_and(|c| c.is_err()),

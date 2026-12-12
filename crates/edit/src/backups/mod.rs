@@ -83,7 +83,7 @@ fn backups_in(folder: &Path) -> Vec<(u64, PathBuf)> {
             Some((stem.parse().ok().filter(|_| ours)?, path))
         })
         .collect();
-    found.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+    found.sort_unstable_by_key(|(at, _)| std::cmp::Reverse(*at));
     found
 }
 
