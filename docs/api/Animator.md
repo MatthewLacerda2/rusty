@@ -733,7 +733,7 @@ the clip, lengths from the character.**
 - **Limits are the game's.** The engine takes any finite factor above 0; which
   lengths a build allows, and whether parts then intersect, is the game's rule.
 
-```lua
+```lua no-run
 -- A robot with long arms and short legs, built in the garage.
 Animator.SetBoneLength(robot, "mixamorig:LeftForeArm", 1.4)
 Animator.SetBoneLength(robot, "mixamorig:RightForeArm", 1.4)
