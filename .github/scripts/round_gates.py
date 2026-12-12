@@ -52,7 +52,9 @@ ran, on which commit, what it left to CI, and what CI skips for this diff too
 (its `code` and `fuzz` filters). `--plan` prints the commands, each with the
 gates' proptest seed it needs, and that line, and runs nothing. The suite, the
 seed and the `cargo-nextest` hint are read from the `Makefile` and `ci.yml`, so
-there is one copy of each. Stdlib only.
+there is one copy of each. A run that passes stamps `target/gates/round-gates`
+(`gate_stamp.py`), which the ready hook (`ready_gate.py`) takes for the whole
+plan. Stdlib only.
 """
 
 from __future__ import annotations
@@ -69,6 +71,7 @@ from pathlib import Path
 
 import fuzz_gate
 import gate_mirror
+import gate_stamp
 
 ROOT = fuzz_gate.ROOT
 CI = ".github/workflows/ci.yml"
@@ -306,12 +309,14 @@ def main(argv: list[str]) -> int:
     if p.crates and shutil.which("cargo-nextest") is None:
         print(r.hint)
         return 1
+    gate_stamp.begin(["round-gates"], gate_stamp.state())  # the ready hook reads it (#2787)
     for name, cmd in todo:
         print(f"== round-gates: {name}: {shlex.join(cmd)}", flush=True)
         env = {"PROPTEST_RNG_SEED": r.seed, **os.environ}  # `make` exports it; a direct run too
         if subprocess.run(cmd, cwd=ROOT, env=env).returncode != 0:
             print(f"round-gates: {name} failed (above); fix it and run `make round-gates` again.")
             return 1
+    gate_stamp.end(["round-gates"], gate_stamp.state())
     print(line)
     return 0
 
