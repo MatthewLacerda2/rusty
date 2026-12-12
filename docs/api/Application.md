@@ -71,6 +71,9 @@ the console, since the file is the developer's to fix.
 demo replays under the one it was recorded with. What it does:
 [`Scene.md`](Scene.md), *The floating origin*.
 
+**Scene backups** are pruned unless the same file says `"backups": { "prune": false }`
+(`Editor.SetBackupPruning`, [`Editor.md`](Editor.md), *Scene backups*).
+
 **The render-scale default** (#1715) lives in the same file, under `"graphics"`:
 `{ "render_scale": 0.75 }`, or `"match_display"` for `1 / Video.GetDisplayScale()`.
 It runs while the player has saved no render scale, and the same split applies:

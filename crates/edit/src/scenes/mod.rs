@@ -160,6 +160,37 @@ pub(crate) fn member_data(scene: &Scene, path: &str) -> Option<rusty_scene::Scen
     Some(data)
 }
 
+/// Each unsaved scene's file and document. `check_lone`: compare a lone one too (a parse).
+pub fn unsaved_documents(
+    scene: &Scene,
+    current: Option<&str>,
+    check_lone: bool,
+) -> Vec<(Option<String>, rusty_scene::SceneData)> {
+    if scene.loaded.active_of_set().is_none() {
+        let check = |path| check_lone && !crate::io::has_unsaved_edits(scene, path);
+        if current.is_some_and(check) {
+            return Vec::new();
+        }
+        return vec![(current.map(str::to_string), crate::io::saved_data(scene))];
+    }
+    let mut unsaved = Vec::new();
+    for handle in scene.loaded.handles() {
+        let path = scene.loaded.path_of(handle).map(str::to_string);
+        if path
+            .as_deref()
+            .is_some_and(|p| !crate::io::has_unsaved_edits(scene, p))
+        {
+            continue;
+        }
+        if let Some(doc) = document::document(scene, handle) {
+            let mut data = doc.data;
+            crate::io::relative_scripts(&mut data);
+            unsaved.push((path, data));
+        }
+    }
+    unsaved
+}
+
 /// `Scene.Save()` and File ▸ Save; an error names each scene not written.
 pub fn save_all(scene: &Scene, current: Option<&str>) -> Result<Vec<String>, String> {
     if scene.loaded.handles().is_empty() {
@@ -198,3 +229,6 @@ mod lightmap_tests;
 
 #[cfg(test)]
 mod round_tests;
+
+#[cfg(test)]
+mod unsaved_docs_tests;

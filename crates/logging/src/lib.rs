@@ -7,6 +7,8 @@ use log::{Level, LevelFilter, Log, Metadata, Record};
 
 use rusty_script::scripting::{ConsoleLogs, LogLevel};
 
+pub mod panic;
+
 #[cfg(test)]
 mod filter_tests;
 #[cfg(test)]

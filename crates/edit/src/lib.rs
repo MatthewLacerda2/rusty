@@ -2,6 +2,7 @@
 
 pub mod asset_instance;
 pub mod authoring;
+pub mod backups;
 pub mod default_scene;
 pub mod io;
 pub mod load;

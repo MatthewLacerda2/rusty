@@ -35,6 +35,9 @@ Unity's `EditorApplication` doesn't exist in a player: there `EnterPlay` and
 | `Editor.SetGameViewAspect` | `(width, height)` | `true` when it gave the Game view the largest `width:height` size inside its panel; `false` as `SetGameViewSize` |
 | `Editor.SetGameViewLowResolution` | `(on)` | `true` when it set "1x on HiDPI" (Unity's *Low Resolution Aspect Ratios*) on or off; `false` (warned) outside the editor window |
 | `Editor.ResetGameViewSize` | `()` | `true` when it put the Game view back to *Free Aspect* with "1x on HiDPI" off; `false` (warned) outside the editor window |
+| `Editor.RestoreBackup` | `(backup)` | the scene's path, once it wrote the scene backup `backup` into its scene's file (*Scene backups*, below); then `Scene.Load` that path. Errors in Play, for a backup that does not parse (the scene's file is left alone), for a file outside a backup folder, and for a backup of a scene never saved (`Scene.Load` the backup, then `Scene.Save(path)`) |
+| `Editor.SetBackupPruning` | `(on)` | — : whether old scene backups are deleted (on by default), kept in `project.rusty` under `"backups": { "prune": … }` in the editor and the session |
+| `Editor.GetBackupPruning` | `()` | whether old scene backups are deleted |
 | `Editor.GetGameViewSize` | `()` | `{ mode, width, height, low_resolution }`: `mode` is `"Free"`, `"Aspect"` or `"Fixed"`, `width` and `height` the aspect's or the size's (absent for `"Free"`) |
 
 ### Scene-view gizmos
@@ -228,6 +231,35 @@ paused frame, which takes a Play/Stop request and runs the steps `Time.Step` que
 logs (a script's `Awake`/`Start`/`Update`, a Lua init failure) comes back with the
 reply, as engine warnings do: `Editor.EnterPlay()` answers `true` for the request,
 and the warnings say whether the scripts it started ran.
+
+## Scene backups
+
+Unity backs up the open scenes into `Temp/__Backupscenes/` on entering Play, and offers
+them after a crash. rusty keeps a short history instead of one slot: the editor window
+writes a backup of each open scene with unsaved edits **on entering Play** and **every
+120 seconds** while a scene reads unsaved, each one a new file written atomically, never
+over the scene. A save leaves them alone. Nothing is written at the moment of a crash:
+the scene may be mid-change there. A headless session writes none.
+
+- **Where:** `cache/scene-backups/<scene>/<unix milliseconds>.scene` under the project
+  root, `<scene>` being the scene's path with `/` written `%2F` and `%` written `%25`
+  (`assets%2Fscenes%2Flevel.scene`), or `untitled` for a scene never saved. A backup
+  holds the scene document only: its baked lighting, probes and navmesh stay in the
+  scene's own sidecars.
+- **Pruning:** a backup more than 2 days old is deleted when the next one is written
+  and on opening the project, but a scene's 10 newest are always kept.
+  `Editor.SetBackupPruning(false)` keeps them all.
+- **The offer:** on opening a project, each scene's newest backup that is newer than
+  its scene's file (or whose scene has no file) is offered: a dialog in the editor
+  window (**Restore** or **Dismiss**), and a warning in the log naming the backup's
+  path, which is what an agent session sees. Restoring writes the backup into the
+  scene's file and loads it, so the scene's sidecars are read as they were saved;
+  from a script, `Scene.Load(Editor.RestoreBackup(path))`. Dismiss turns that backup
+  down; a newer one is offered again.
+
+```lua no-run
+Scene.Load(Editor.RestoreBackup("cache/scene-backups/assets%2Fscenes%2Flevel.scene/1765500000000.scene"))
+```
 
 ## The demo timeline
 

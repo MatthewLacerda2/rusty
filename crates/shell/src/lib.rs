@@ -76,6 +76,8 @@ pub trait Frontend {
         input::GameViewRect::full_window(config.width, config.height)
     }
 
+    fn before_advance(&mut self, _game: &mut GameWorld) {}
+
     fn advance(&mut self, game: &mut GameWorld, step: Step<'_>, raw: f32) -> PlayTransition {
         frame::advance_sim(game, step, raw)
     }
@@ -172,6 +174,7 @@ fn run_frame<F: Frontend>(
     frame::stats::started(&shell.clock, game);
     let pads_live = shell.window_focused && frontend.game_has_input(game);
     pump_pads(shell, game, pads_live);
+    frontend.before_advance(game);
     let step = Step::of(&mut shell.ticks, &mut shell.renderer.draw_poses);
     let transition = frontend.advance(game, step, delta_time);
     frame::load::warm::warm_load(&mut shell.renderer, game);

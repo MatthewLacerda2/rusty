@@ -1,4 +1,4 @@
-//! The bound `project.rusty`'s budgets, presets, audio, log and render-scale settings are
+//! The bound `project.rusty`'s budgets, presets, audio, log, backup and render-scale settings are
 //! reread at each Play and before each write, so a hand edit reaches the running editor
 //! and a save never writes back a copy from before it.
 
@@ -26,6 +26,7 @@ impl Application {
                         (self.audio, self.logs) = (file.audio, file.logs);
                         self.graphics = file.graphics;
                         self.floating_origin = file.floating_origin;
+                        self.backups = file.backups;
                         return;
                     }
                     Err(err) => err,

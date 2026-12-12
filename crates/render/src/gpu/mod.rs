@@ -14,6 +14,8 @@ pub(crate) mod depth {
     pub(crate) const CLEAR: wgpu::LoadOp<f32> = wgpu::LoadOp::Clear(FAR);
 }
 
+pub(crate) mod device_errors;
+
 #[cfg(test)]
 #[path = "depth_tests.rs"]
 mod depth_tests;

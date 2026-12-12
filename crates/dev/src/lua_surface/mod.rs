@@ -2,6 +2,7 @@
 //! [`install_api`] before its first Lua VM: one started earlier never has these verbs.
 
 // sorted: one module per dev namespace; kept in order so parallel branches don't collide
+mod backup;
 mod bake;
 mod bake_report;
 mod capture;
