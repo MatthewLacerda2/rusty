@@ -119,7 +119,7 @@ impl Renderer {
                 let name = stage.name;
                 let tags = || self.camera_tags(view, &ctx);
                 let at = ("CAMERA_PASSES", name);
-                let watch = crate::draw::graph::written::watch(at, stage.access, tags);
+                let watch = crate::draw::graph::written::watch(at, stage.access(), tags);
                 (stage.run)(self, view, &mut ctx);
                 drop(watch);
                 #[cfg(test)]

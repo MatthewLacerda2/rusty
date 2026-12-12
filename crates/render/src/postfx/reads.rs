@@ -1,4 +1,13 @@
 use super::{effects, PfxTarget, PostFx};
+use crate::draw::graph::FrameResource::{self, Effect, SceneColor};
+
+/// What `scene_color` may return: the scene, or the last pass that redrew it.
+pub(crate) const SCENE_COLOR: &[FrameResource] = &[
+    SceneColor,
+    Effect("depth_of_field"),
+    Effect("taa"),
+    Effect("motion_blur"),
+];
 
 impl PostFx {
     pub(crate) fn bloom_view(&self) -> &wgpu::TextureView {

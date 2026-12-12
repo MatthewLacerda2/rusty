@@ -1,5 +1,6 @@
-use super::super::{History, Owner, Pass, PassCx, PostEffect};
+use super::super::{touches, History, Owner, Pass, PassCx, PostEffect};
 use super::BlurParams;
+use crate::draw::graph::FrameResource::{Effect, SceneColor, Velocity};
 use crate::gpu::commands::Commands;
 use crate::motion;
 use crate::postfx::params::Gate;
@@ -21,6 +22,16 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
     passes: &[Pass::Scene {
         order: 20,
         run: blur,
+        touches: touches(
+            &[
+                SceneColor,
+                Effect("depth_of_field"),
+                Effect("taa"),
+                Velocity,
+            ],
+            &[],
+            &[Effect("motion_blur")],
+        ),
     }],
 };
 

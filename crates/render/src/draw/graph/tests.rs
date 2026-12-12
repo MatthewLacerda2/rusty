@@ -110,7 +110,9 @@ fn an_upload_after_a_read_in_one_recording_is_flagged_and_a_send_between_passes(
 fn texture_cameras_splice_only_when_asked_and_each_ends_a_recording() {
     let without = steps(("FRAME_PASSES", FRAME_PASSES), false, EarlyFlushes::None);
     let with = steps(("FRAME_PASSES", FRAME_PASSES), true, EarlyFlushes::None);
-    let cameras = crate::draw::camera::CAMERA_PASSES.len();
+    // `post_fx` stands as the chain's steps.
+    let chain = crate::postfx::effects::declared::chain().len();
+    let cameras = crate::draw::camera::CAMERA_PASSES.len() - 1 + chain;
     assert_eq!(with.len(), without.len() + cameras);
     let last = with
         .iter()

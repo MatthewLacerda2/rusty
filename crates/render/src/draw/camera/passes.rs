@@ -8,7 +8,24 @@ use crate::draw::graph::FrameResource::{self, *};
 pub(crate) struct CameraStage {
     pub name: &'static str,
     pub run: CameraPass,
-    pub access: Access,
+    pub declared: Declared,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Declared {
+    Row(Access),
+    /// The post chain's: the union of its passes' (`postfx::effects::declared`), which
+    /// the order check walks one by one.
+    Chain,
+}
+
+impl CameraStage {
+    pub(crate) fn access(&self) -> Access {
+        match self.declared {
+            Declared::Row(access) => access,
+            Declared::Chain => crate::postfx::effects::declared::access(),
+        }
+    }
 }
 
 const fn stage(
@@ -19,11 +36,11 @@ const fn stage(
     CameraStage {
         name,
         run,
-        access: Access {
+        declared: Declared::Row(Access {
             reads,
             writes,
             uploads,
-        },
+        }),
     }
 }
 
@@ -189,22 +206,11 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         count,
         [&[SolidDraws, Culled, EffectDraws], &[], &[]],
     ),
-    stage(
-        "post_fx",
-        post_fx,
-        [
-            &[
-                CameraUniform,
-                Environment,
-                SceneColor,
-                SceneDepth,
-                Velocity,
-                TaaReactive,
-            ],
-            &[ChainOutput, TaaReactive],
-            &[],
-        ],
-    ),
+    CameraStage {
+        name: "post_fx",
+        run: post_fx,
+        declared: Declared::Chain,
+    },
     stage(
         "outline",
         outline,
