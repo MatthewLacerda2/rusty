@@ -133,9 +133,16 @@ nothing to wait for.
 
 What cloud coders' run logs taught; each one cost a coder real time.
 
-- **A tool call is moved to the background at ten minutes**, and you are woken
-  when it finishes. A cold `make gates` in the container takes longer than that,
-  so split it, one call each, so every result comes back in the call that ran it:
+- **Never let a tool call go to the background, and never end your turn while
+  one runs.** A cloud routine whose turn ends with a job in the background ends
+  for good: the job's result never comes back to it, and its pull request stays
+  a silent draft. So no `run_in_background`, and a call the harness moves to the
+  background at ten minutes is waited for in the foreground before anything else
+  (an `until` loop on its log, each check under ten minutes, until the log shows
+  the run ended). No check can see a coder's turn, so this rule is prose only.
+- **Every call fits in ten minutes.** A cold `make gates` in the container takes
+  far longer, and even warm, the whole `make test` does, so split them, one call
+  each, so every result comes back in the call that ran it:
   1. `make quick-gates` (seconds): the self-checks and every gate in the
      Makefile's `QUICK_GATES`. It is a Makefile fact, not a list copied here, so a
      gate added to the Makefile is run;
@@ -144,10 +151,15 @@ What cloud coders' run logs taught; each one cost a coder real time.
      when your diff can break it, as `make gates` does);
   4. `cargo nextest run --locked --no-run` (warms the default test build);
   5. `cargo nextest run --locked --features dev --no-run` (warms the `dev` one);
-  6. `make test` (now only runs: a few minutes).
-  On a warm branch, after an edit, one call per gate is enough.
+  6. `make test PART=<part>`, one call each, for each part in the order
+     `default`, `dev1`, `dev2`, `dev3`, `dev4`, `doc`: the default suite, the
+     `dev` suite in quarters, the doctests, each about five minutes on a warm build
+     at most. A red CI shard `build-test (dev, k/2)` is parts `dev<k>` and
+     `dev<k+2>`.
+  On a warm branch, after an edit, one call per gate (and per part of `make
+  test`) is enough.
 - **Run each heavy gate once, into a log, then grep it**:
-  `make test > target/test.log 2>&1; echo exit=$?`, then `grep` the log for what
+  `make test PART=dev1 > target/test-dev1.log 2>&1; echo exit=$?`, then `grep` the log for what
   failed. Re-running a gate to see a different slice of its output pays the
   whole run again.
 - **Exit 137 means out of memory**, not a failed test: rerun with
@@ -210,10 +222,12 @@ What cloud coders' run logs taught; each one cost a coder real time.
   **A `Round:` brief's session runs `make round-gates` instead**: `quick-gates`
   plus only the heavy gates and crate tests its diff against `origin/main` can
   break, or the full `make gates` for a change it cannot place (it says which).
-  On a warm `target/`, one call, into a log (`make round-gates >
-  target/round.log 2>&1; echo exit=$?`). On a cold one, run `make round-gates
-  ARGS=--plan` and then each command it prints in a call of its own (the
-  ten-minute limit above): they carry the proptest seed they need. The PR's CI
+  On a warm `target/` whose plan has no `make test PART=` line and a crate
+  or two, one call, into a log (`make round-gates > target/round.log 2>&1; echo
+  exit=$?`). Otherwise (a cold `target/`, a fallback to the full gates, many
+  crates) run `make round-gates ARGS=--plan` and then each command it prints in a
+  call of its own (the ten-minute limit above): they carry the proptest seed they
+  need, and its test runs come in `make test`'s parts. The PR's CI
   still runs everything, and a round that readies red comes back as any red PR.
   **A round's session ends like any other: by marking the pull request ready**
   once its gates are green (*Ready means finished*), even though the brief says

@@ -63,6 +63,7 @@ impl NavigationGraph {
                 self.splice(tile, &eroded);
             }
         }
+        self.rebuild_all_polygons();
         self.offmesh.auto = match LinkParams::new(settings, self.grid_spacing) {
             Some(p) => self.generate_links(&raw, &p, CellRect::all(self)),
             None => Vec::new(),
@@ -114,6 +115,7 @@ impl NavigationGraph {
     pub(crate) fn clear_spans(&mut self) {
         self.tiles = self.tiles.emptied();
         self.spans.clear();
+        self.polygons.clear();
     }
 
     fn rebuild_raw(
