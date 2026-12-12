@@ -29,7 +29,7 @@ const BONES: [Bone; 11] = [
 
 const HIPS: Vec3 = Vec3::new(0.0, 1.0, 0.0);
 
-fn skin() -> SkinData {
+pub fn skin() -> SkinData {
     let at = |slot: usize| Vec3::from(BONES[slot].2);
     let bind_global: Vec<Mat4> = (0..BONES.len())
         .map(|s| Mat4::from_translation(at(s)))
@@ -51,7 +51,7 @@ fn skin() -> SkinData {
     }
 }
 
-fn vertices() -> Vec<Vertex> {
+pub fn vertices() -> Vec<Vertex> {
     let mut out = Vec::new();
     for (slot, b) in BONES.iter().enumerate() {
         let (centre, half) = (Vec3::from(b.3), Vec3::from(b.4) * 0.5);
