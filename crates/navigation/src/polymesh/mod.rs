@@ -1,4 +1,4 @@
-//! Recast's polygon mesh per tile, built from the eroded spans; no query reads it yet.
+//! Recast's polygon mesh per tile, built from the eroded spans: what every query reads.
 //! Vertices sit on the tile's half-cell lattice, so two tiles name a border vertex alike.
 
 mod build;
@@ -115,6 +115,19 @@ impl TilePolyMesh {
             Some(extra) => self.detail_world(self.detail_verts[d.vert_base as usize + extra]),
         };
         tris.iter().map(move |t| t.map(vert))
+    }
+
+    /// Its arrays' memory.
+    pub fn heap_bytes(&self) -> usize {
+        fn of<T>(v: &Vec<T>) -> usize {
+            v.capacity() * std::mem::size_of::<T>()
+        }
+        of(&self.verts)
+            + of(&self.polys)
+            + of(&self.detail)
+            + of(&self.detail_verts)
+            + of(&self.detail_tris)
+            + of(&self.tree)
     }
 
     pub(crate) fn rebuild_tree(&mut self) {

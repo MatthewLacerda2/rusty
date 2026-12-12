@@ -12,12 +12,14 @@ fn a_mask_changed_mid_search_plans_with_the_new_mask() {
     let (from, to) = (Vec3::new(15.0, 0.0, 2.0), Vec3::new(15.0, 0.0, 28.0));
     let all = sync_path(&g, from, to);
     let left = all.iter().map(|p| p.x).sum::<f32>() < 15.0 * all.len() as f32;
-    for r in g.span_refs().collect::<Vec<_>>() {
-        if (g.span_world(r).x < 10.0) == left && g.span_world(r).z > 4.0 {
-            g.spans[r.index as usize].area = 5;
+    g.by_hand(&super::level_scene(30.0));
+    g.edit_spans(|s| {
+        for r in s.span_refs().collect::<Vec<_>>() {
+            if (s.span_world(r).x < 10.0) == left && s.span_world(r).z > 4.0 {
+                s.spans[r.index as usize].area = 5;
+            }
         }
-    }
-    g.rebuild_all_polygons();
+    });
     let mask = ALL_AREAS & !(1 << 5);
     let mut scene = Scene::new();
     let id = spawn(&mut scene, from, to);

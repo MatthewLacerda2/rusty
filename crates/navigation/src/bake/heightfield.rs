@@ -4,7 +4,7 @@
 //! reaching the merged top decides its flag and area alone: a `NotWalkable` sofa seat within
 //! `max_step` of the floor stays unwalkable.
 
-use super::super::{NavSpan, NavigationGraph};
+use super::super::{NavSpan, SpanGrid};
 use super::columns::Columns;
 use super::plane::{top_plane, Plane, TOP_EPS};
 use super::raster::Solid;
@@ -13,7 +13,7 @@ use super::region::CellRect;
 /// Metres: solids this close touch, so a crate resting on a floor merges into one solid.
 const TOUCH_EPS: f32 = 1e-3;
 
-impl NavigationGraph {
+impl SpanGrid {
     pub(super) fn build_columns(&self, mut solids: Vec<Solid>, region: CellRect) -> Columns {
         solids.sort_by_key(|s| s.cell);
         let groups = solids.chunk_by_mut(|a, b| a.cell == b.cell);

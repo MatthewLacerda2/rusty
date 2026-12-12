@@ -1,7 +1,7 @@
 use super::super::file::FORMAT;
 use super::{level, saved};
 
-const PINNED: (u32, u64) = (4, 0x1d3599991dcaed62);
+const PINNED: (u32, u64) = (5, 0x3c3e096fe6402b9f);
 
 const HEADER: usize = 4 + 4 + 8;
 

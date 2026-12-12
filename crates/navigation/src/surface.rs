@@ -6,7 +6,7 @@
 
 use glam::Vec2;
 
-use super::{NavigationGraph, SpanRef};
+use super::{SpanGrid, SpanRef};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Surface {
@@ -28,7 +28,7 @@ impl Surface {
     }
 }
 
-impl NavigationGraph {
+impl SpanGrid {
     pub fn surface_y(&self, s: SpanRef, x: f32, z: f32) -> f32 {
         let span = &self.spans[s.index as usize];
         let centre = self.cell_center(s.gx, s.gz);
@@ -80,7 +80,7 @@ mod tests {
 
     #[test]
     fn surface_y_is_world_height_and_clamps_to_the_cell() {
-        let mut g = NavigationGraph::new(0.0, 2.0, 0.0, 2.0, 1.0);
+        let mut g = SpanGrid::flat(0.0, 2.0, 0.0, 2.0, 1.0);
         let r = g.span_range(1, 1);
         g.spans[r.start].y = 1.15;
         g.spans[r.start].surface = ramp();
@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn surface_y_clamps_to_half_the_spacing() {
-        let mut g = NavigationGraph::new(0.0, 4.0, 0.0, 4.0, 2.0);
+        let mut g = SpanGrid::flat(0.0, 4.0, 0.0, 4.0, 2.0);
         let r = g.span_range(1, 1);
         g.spans[r.start].surface = ramp();
         let s = SpanRef {

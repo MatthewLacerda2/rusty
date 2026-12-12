@@ -1,4 +1,4 @@
-use super::super::{NavSpan, NavigationGraph};
+use super::super::{NavSpan, SpanGrid};
 use super::region::CellRect;
 
 /// Row-major columns of some [`CellRect`]: the spans of local cell `i` are
@@ -29,7 +29,7 @@ impl Columns {
     }
 }
 
-impl NavigationGraph {
+impl SpanGrid {
     /// Writes `cols` over `region`, tile by tile: a tile `region` misses keeps its ids.
     pub(crate) fn splice(&mut self, region: CellRect, cols: &Columns) {
         let keys: Vec<_> = self.tiles.keys_over(region).collect();
@@ -60,9 +60,8 @@ impl NavigationGraph {
         }
     }
 
-    /// A test hook: one column's spans replaced, as a bake would write them.
-    #[doc(hidden)]
-    pub fn set_column(&mut self, gx: i32, gz: i32, spans: &[NavSpan]) {
+    /// One column's spans replaced, as a bake would write them.
+    pub(crate) fn set_column(&mut self, gx: i32, gz: i32, spans: &[NavSpan]) {
         let region = CellRect {
             x0: gx,
             z0: gz,
@@ -72,7 +71,6 @@ impl NavigationGraph {
         let mut cols = Columns::with_capacity(1);
         cols.push_column(spans.iter().copied());
         self.splice(region, &cols);
-        self.rebuild_polygons_over(&[region]);
     }
 
     pub(crate) fn columns(&self, region: CellRect) -> Columns {
@@ -101,7 +99,7 @@ mod tests {
 
     #[test]
     fn splice_replaces_only_the_rectangle() {
-        let mut g = NavigationGraph::new(0.0, 3.0, 0.0, 2.0, 1.0); // 4 x 3, one span each
+        let mut g = SpanGrid::flat(0.0, 3.0, 0.0, 2.0, 1.0); // 4 x 3, one span each
         let region = CellRect {
             x0: 1,
             z0: 1,

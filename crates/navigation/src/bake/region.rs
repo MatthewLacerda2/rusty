@@ -1,6 +1,36 @@
 use glam::Vec3;
 
-use super::super::NavigationGraph;
+/// What a cell rectangle needs of a grid: its size and where its cells sit in the world.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CellFrame {
+    pub width: i32,
+    pub height: i32,
+    pub spacing: f32,
+    /// The world column (in cells) of cell `(0, 0)`.
+    pub origin: (i32, i32),
+}
+
+impl CellFrame {
+    pub fn world_cell(&self, pos: Vec3) -> (i32, i32) {
+        let cell = |v: f32, origin: i32| (v / self.spacing).round() as i32 - origin;
+        (cell(pos.x, self.origin.0), cell(pos.z, self.origin.1))
+    }
+
+    /// Bounds-independent: on the world lattice.
+    pub fn cell_center(&self, gx: i32, gz: i32) -> Vec3 {
+        let s = self.spacing;
+        Vec3::new(
+            (self.origin.0 + gx) as f32 * s,
+            0.0,
+            (self.origin.1 + gz) as f32 * s,
+        )
+    }
+}
+
+/// The runtime graph and a bake's span grid, which share a frame.
+pub trait CellGrid {
+    fn cell_frame(&self) -> CellFrame;
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CellRect {
@@ -11,20 +41,22 @@ pub struct CellRect {
 }
 
 impl CellRect {
-    pub fn all(g: &NavigationGraph) -> Self {
+    pub fn all(g: &(impl CellGrid + ?Sized)) -> Self {
+        let f = g.cell_frame();
         Self {
             x0: 0,
             z0: 0,
-            x1: g.width - 1,
-            z1: g.height - 1,
+            x1: f.width - 1,
+            z1: f.height - 1,
         }
     }
 
     /// The cells a box covers, past the bounds too, so an input's rect stays true when the
     /// bounds grow; `None` for a box that is not finite.
-    pub fn covering(g: &NavigationGraph, lo: Vec3, hi: Vec3) -> Option<Self> {
+    pub fn covering(g: &(impl CellGrid + ?Sized), lo: Vec3, hi: Vec3) -> Option<Self> {
+        let f = g.cell_frame();
         (lo.is_finite() && hi.is_finite()).then(|| {
-            let ((x0, z0), (x1, z1)) = (g.world_cell(lo), g.world_cell(hi));
+            let ((x0, z0), (x1, z1)) = (f.world_cell(lo), f.world_cell(hi));
             Self { x0, z0, x1, z1 }
         })
     }
@@ -47,7 +79,7 @@ impl CellRect {
         }
     }
 
-    pub fn clamped(self, g: &NavigationGraph) -> Option<Self> {
+    pub fn clamped(self, g: &(impl CellGrid + ?Sized)) -> Option<Self> {
         self.intersection(Self::all(g))
     }
 
@@ -82,10 +114,11 @@ impl CellRect {
         (self.width() * (self.z1 - self.z0 + 1)) as usize
     }
 
-    pub fn world_box(self, g: &NavigationGraph) -> (Vec3, Vec3) {
-        let half = g.grid_spacing * 0.5;
-        let lo = g.cell_center(self.x0, self.z0) - Vec3::new(half, 0.0, half);
-        let hi = g.cell_center(self.x1, self.z1) + Vec3::new(half, 0.0, half);
+    pub fn world_box(self, g: &(impl CellGrid + ?Sized)) -> (Vec3, Vec3) {
+        let f = g.cell_frame();
+        let half = f.spacing * 0.5;
+        let lo = f.cell_center(self.x0, self.z0) - Vec3::new(half, 0.0, half);
+        let hi = f.cell_center(self.x1, self.z1) + Vec3::new(half, 0.0, half);
         (lo, hi)
     }
 }
@@ -111,6 +144,7 @@ pub fn merge_overlapping(mut rects: Vec<CellRect>) -> Vec<CellRect> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::NavigationGraph;
 
     fn r(x0: i32, z0: i32, x1: i32, z1: i32) -> CellRect {
         CellRect { x0, z0, x1, z1 }

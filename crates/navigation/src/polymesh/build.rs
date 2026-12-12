@@ -14,7 +14,7 @@ use super::{
     tree, DetailVert, PolyDetail, PolyVert, TilePolyMesh, DETAIL_MAX_ERROR_CELLS, MAX_EDGE_ERROR,
 };
 use crate::bake::CellRect;
-use crate::{NavigationGraph, TileKey};
+use crate::{NavigationGraph, SpanGrid, TileKey};
 
 const MAX_POLYS: usize = 0x7fff;
 const MAX_VERTS: usize = 0xfffe;
@@ -22,7 +22,7 @@ const MAX_VERTS: usize = 0xfffe;
 /// A tile's region of each span: a polygon's detail samples only its own region's.
 type Regions = BTreeMap<u32, u32>;
 
-fn outline(g: &NavigationGraph, key: TileKey) -> (Vec<Contour>, Regions) {
+fn outline(g: &SpanGrid, key: TileKey) -> (Vec<Contour>, Regions) {
     let compact = Compact::new(g, key);
     let (reg, _) = monotone(&compact);
     let regions = (compact.spans.iter().zip(&reg)).map(|(s, &r)| (s.span.index, r));
@@ -54,22 +54,30 @@ impl NavigationGraph {
         all.clamped(self).unwrap_or(r)
     }
 
-    pub(crate) fn rebuild_polygons_over(&mut self, rects: &[CellRect]) {
-        let mut keys = BTreeSet::new();
-        for &r in rects {
-            keys.extend(self.tiles.keys_over(self.polygon_rect(r)));
+    /// A tile whose polygons come out the same is not logged: a search there carries on.
+    pub(crate) fn install_meshes(&mut self, meshes: BTreeMap<TileKey, Option<TilePolyMesh>>) {
+        let mut changed = Vec::new();
+        for (k, mesh) in meshes {
+            let same = match mesh {
+                Some(m) => self.polygons.insert(k, m.clone()).as_ref() == Some(&m),
+                None => self.polygons.remove(&k).is_none(),
+            };
+            if !same {
+                changed.push(k);
+            }
         }
-        self.rebuild_polygons(&keys);
+        if !changed.is_empty() {
+            self.polygons_changed(Some(changed));
+        }
     }
+}
 
-    pub(crate) fn rebuild_all_polygons(&mut self) {
-        self.polygons.clear();
-        self.polygon_builds.deferred = false;
-        let keys: BTreeSet<TileKey> = self.tiles.keys().into_iter().collect();
-        self.rebuild_polygons(&keys);
-    }
-
-    pub(super) fn rebuild_polygons(&mut self, keys: &BTreeSet<TileKey>) {
+impl SpanGrid {
+    /// `None` for a tile with no walkable span.
+    pub(crate) fn tile_meshes(
+        &self,
+        keys: &BTreeSet<TileKey>,
+    ) -> BTreeMap<TileKey, Option<TilePolyMesh>> {
         let next = |k: TileKey, d: usize| (k.0 + DX[d], k.1 + DZ[d]);
         let mut need = keys.clone();
         for &k in keys {
@@ -80,16 +88,15 @@ impl NavigationGraph {
             .filter(|&k| self.tiles.tile(k).is_some())
             .map(|k| (k, outline(self, k)))
             .collect();
+        let mut out = BTreeMap::new();
         for &k in keys {
-            let Some(own) = outlined.get(&k) else {
-                self.polygons.remove(&k);
-                continue;
-            };
-            let around = [0, 1, 2, 3].map(|d| outlined.get(&next(k, d)).map(|o| &o.0[..]));
-            let mesh = self.polygons_of(k, own, around);
-            self.polygons.insert(k, mesh);
+            let mesh = outlined.get(&k).map(|own| {
+                let around = [0, 1, 2, 3].map(|d| outlined.get(&next(k, d)).map(|o| &o.0[..]));
+                self.polygons_of(k, own, around)
+            });
+            out.insert(k, mesh);
         }
-        self.polygons_changed(Some(keys.iter().copied().collect()));
+        out
     }
 
     fn polygons_of(

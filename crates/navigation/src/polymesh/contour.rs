@@ -2,7 +2,7 @@
 //! the same set from either side of a tile border.
 
 use super::compact::{linked, Compact, Con, DX, DZ};
-use crate::{NavigationGraph, SpanRef};
+use crate::{SpanGrid, SpanRef};
 
 pub(super) const EDGE: u32 = 0x8000_0000;
 
@@ -23,7 +23,7 @@ pub(super) fn code(c: &Compact, reg: &[u32], i: usize, d: usize) -> u32 {
     }
 }
 
-pub(super) fn walk_all(g: &NavigationGraph, c: &Compact, reg: &[u32]) -> Vec<(u32, Vec<RawVert>)> {
+pub(super) fn walk_all(g: &SpanGrid, c: &Compact, reg: &[u32]) -> Vec<(u32, Vec<RawVert>)> {
     let mut flags: Vec<u8> = (0..c.spans.len())
         .map(|i| {
             let open = |d: usize| reg[i] != 0 && code(c, reg, i, d) != reg[i];
@@ -39,13 +39,7 @@ pub(super) fn walk_all(g: &NavigationGraph, c: &Compact, reg: &[u32]) -> Vec<(u3
     out
 }
 
-fn walk(
-    g: &NavigationGraph,
-    c: &Compact,
-    reg: &[u32],
-    flags: &mut [u8],
-    start: usize,
-) -> Vec<RawVert> {
+fn walk(g: &SpanGrid, c: &Compact, reg: &[u32], flags: &mut [u8], start: usize) -> Vec<RawVert> {
     let mut i = start;
     let mut dir = flags[i].trailing_zeros() as usize;
     let start_dir = dir;
@@ -84,7 +78,7 @@ fn walk(
     out
 }
 
-fn corner_height(g: &NavigationGraph, s: SpanRef, d: usize) -> f32 {
+fn corner_height(g: &SpanGrid, s: SpanRef, d: usize) -> f32 {
     let d1 = (d + 1) & 3;
     let cells = [
         (s.gx, s.gz),

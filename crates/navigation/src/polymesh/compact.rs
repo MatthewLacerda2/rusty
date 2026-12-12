@@ -1,7 +1,7 @@
 //! One tile's walkable spans and their connections, kept only where both spans link back, so a
 //! contour walk never meets a one-way edge.
 
-use crate::{NavigationGraph, SpanRef, TileKey, NOT_WALKABLE_AREA};
+use crate::{SpanGrid, SpanRef, TileKey, NOT_WALKABLE_AREA};
 
 /// Recast's directions: −x, +z, +x, −z.
 pub(super) const DX: [i32; 4] = [-1, 0, 1, 0];
@@ -29,7 +29,7 @@ pub(super) struct Compact {
 }
 
 impl Compact {
-    pub fn new(g: &NavigationGraph, key: TileKey) -> Self {
+    pub fn new(g: &SpanGrid, key: TileKey) -> Self {
         let side = g.tiles.side;
         let origin = (
             key.0 * side - g.tiles.origin.0,
@@ -66,7 +66,7 @@ impl Compact {
         c
     }
 
-    fn connect(&mut self, g: &NavigationGraph) {
+    fn connect(&mut self, g: &SpanGrid) {
         for i in 0..self.spans.len() {
             let s = self.spans[i].span;
             for d in 0..4 {
@@ -95,7 +95,7 @@ impl Compact {
     }
 }
 
-pub(super) fn linked(g: &NavigationGraph, s: SpanRef, d: usize) -> Option<SpanRef> {
+pub(super) fn linked(g: &SpanGrid, s: SpanRef, d: usize) -> Option<SpanRef> {
     let n = g.link_to(s, s.gx + DX[d], s.gz + DZ[d])?;
     let walkable = |r: SpanRef| g.spans[r.index as usize].area != NOT_WALKABLE_AREA;
     (walkable(s) && walkable(n) && g.link_to(n, s.gx, s.gz) == Some(s)).then_some(n)

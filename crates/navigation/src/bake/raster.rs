@@ -5,9 +5,9 @@
 use glam::{Vec2, Vec3};
 
 use super::super::object_modifier::bake_as;
-use super::super::{NavigationGraph, NOT_WALKABLE_AREA, WALKABLE_AREA};
+use super::super::{SpanGrid, NOT_WALKABLE_AREA, WALKABLE_AREA};
 use super::plane::{top_plane, Plane, TOP_EPS};
-use super::region::CellRect;
+use super::region::{CellGrid, CellRect};
 use rusty_physics::collider_world_triangles;
 use rusty_scene::Scene;
 
@@ -31,7 +31,7 @@ pub(super) struct Solid {
 type Poly = ([Vec3; 8], usize);
 
 pub(super) fn rasterize(
-    g: &NavigationGraph,
+    g: &SpanGrid,
     scene: &Scene,
     ids: &[u32],
     region: CellRect,
@@ -62,14 +62,14 @@ pub(super) fn rasterize(
     (out, rects)
 }
 
-pub(super) fn footprint(g: &NavigationGraph, vertices: &[Vec3]) -> Option<CellRect> {
+pub(super) fn footprint(g: &(impl CellGrid + ?Sized), vertices: &[Vec3]) -> Option<CellRect> {
     let lo = vertices.iter().copied().reduce(Vec3::min)?;
     let hi = vertices.iter().copied().reduce(Vec3::max)?;
     CellRect::covering(g, lo, hi)
 }
 
 pub(super) fn rasterize_mesh(
-    g: &NavigationGraph,
+    g: &SpanGrid,
     region: CellRect,
     triangles: impl Iterator<Item = [Vec3; 3]>,
     convex: bool,
@@ -143,7 +143,7 @@ fn faces_up(t: [Vec3; 3], max_slope: f32, convex: bool) -> bool {
 }
 
 fn clip_into_cells(
-    g: &NavigationGraph,
+    g: &SpanGrid,
     tri: [Vec3; 3],
     region: CellRect,
     mut emit: impl FnMut(u32, Vec2, f32, f32),

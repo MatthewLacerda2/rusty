@@ -1,4 +1,4 @@
-use super::super::super::test_support::assert_same_mesh;
+use super::super::super::test_support::{assert_same_mesh, settle};
 use super::super::super::{CellRect, Rebake};
 use super::object_modifier::{baked, not_walkable, room, set};
 use rusty_scene::Scene;
@@ -32,7 +32,7 @@ fn modifier_edits_dirty_only_the_tables_cells_and_match_a_full_bake() {
     for play in [false, true] {
         let (mut scene, table, top) = room();
         assert!(!scene.world.is_static(table), "the root is a plain empty");
-        let mut g = baked(&scene);
+        let mut g = baked(&scene).nav;
         if play {
             g.start_tracked(&mut scene);
         }
@@ -41,16 +41,16 @@ fn modifier_edits_dirty_only_the_tables_cells_and_match_a_full_bake() {
             let outcome = if play {
                 g.sync_changes(&mut scene)
             } else {
-                g.sync(&scene)
+                settle(&mut g, &scene)
             };
             let Rebake::Incremental(rects) = outcome else {
                 panic!("play {play}, edit {i}: expected an incremental rebake, got {outcome:?}");
             };
             assert!(rects.iter().all(inside), "play {play}, edit {i}: {rects:?}");
-            assert_same_mesh(&g, &baked(&scene));
+            assert_same_mesh(&g, &baked(&scene).nav);
         }
         assert!(
-            (g.spans_at(10, 5)[0].y - 0.8).abs() < 1e-4,
+            (g.baked_spans(&scene).spans_at(10, 5)[0].y - 0.8).abs() < 1e-4,
             "back to a walkable top"
         );
     }

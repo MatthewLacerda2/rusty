@@ -1,4 +1,5 @@
-//! A link names its ends as `(cell, layer)`, not span ids: a rebake rewrites its tile's ids.
+//! A link names its ends as `(cell, layer)`, a generated link's layer its span's place in the
+//! bake's column. The ends land on polygons by their points (`poly::links`).
 
 mod authored;
 mod generate;
@@ -11,7 +12,7 @@ pub(super) use authored::{authored_keys, AuthoredKey};
 pub(super) use generate::{sort_generated, LinkParams};
 pub use rusty_components::{OffMeshLinkData, OffMeshLinkKind};
 
-use super::{NavigationGraph, SpanRef};
+use super::{NavigationGraph, SpanGrid, SpanRef};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct LinkEnd {
@@ -78,19 +79,8 @@ impl NavigationGraph {
         self.offmesh.auto.iter().chain(&self.offmesh.authored)
     }
 
-    pub(super) fn link_end(&self, s: SpanRef) -> LinkEnd {
-        let start = self.span_range(s.gx, s.gz).start as u32;
-        LinkEnd {
-            gx: s.gx,
-            gz: s.gz,
-            layer: s.index - start,
-        }
-    }
-
-    /// The links land on polygons anew (`poly::links`). A link added, moved, edited or removed
-    /// logs the tiles of both its ends' polygons, as a polygon change does: the island map and a
-    /// held search that reached them see it. The "before" side is what the last indexing read,
-    /// so callers may replace the link lists first.
+    /// A link added, moved, edited or removed logs the tiles of both its ends' polygons. The
+    /// "before" side is what the last indexing read, so callers may replace the lists first.
     pub(super) fn index_links(&mut self) {
         let before = self.link_ways().clone();
         self.index_poly_links();
@@ -101,6 +91,17 @@ impl NavigationGraph {
             .collect();
         if !tiles.is_empty() {
             self.links_changed(tiles.into_iter().collect());
+        }
+    }
+}
+
+impl SpanGrid {
+    pub(super) fn link_end(&self, s: SpanRef) -> LinkEnd {
+        let start = self.span_range(s.gx, s.gz).start as u32;
+        LinkEnd {
+            gx: s.gx,
+            gz: s.gz,
+            layer: s.index - start,
         }
     }
 }

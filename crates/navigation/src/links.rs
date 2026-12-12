@@ -4,9 +4,9 @@
 //! disconnected what a coarser one joined. Of several qualifying spans the closest in height wins,
 //! then the lower.
 
-use super::{NavigationGraph, SpanRef};
+use super::{SpanGrid, SpanRef};
 
-impl NavigationGraph {
+impl SpanGrid {
     pub fn link_to(&self, from: SpanRef, gx: i32, gz: i32) -> Option<SpanRef> {
         if (gx, gz) == (from.gx, from.gz) {
             return Some(from);
@@ -52,8 +52,8 @@ mod tests {
     use super::super::NavSpan;
     use super::*;
 
-    fn stacked() -> NavigationGraph {
-        let mut g = NavigationGraph::new(0.0, 2.0, 0.0, 0.0, 1.0);
+    fn stacked() -> SpanGrid {
+        let mut g = SpanGrid::flat(0.0, 2.0, 0.0, 0.0, 1.0);
         let ground = NavSpan {
             y: 0.0,
             ceiling: 3.0,
@@ -94,7 +94,7 @@ mod tests {
     fn only_max_step_limits_a_step() {
         // A 0.15 m step on a 0.1 m grid: the slope limit is the rasteriser's, so the step still
         // links.
-        let mut g = NavigationGraph::new(0.0, 0.1, 0.0, 0.0, 0.1);
+        let mut g = SpanGrid::flat(0.0, 0.1, 0.0, 0.0, 0.1);
         g.spans[1].y = 0.15;
         let from = at(0, 0);
         assert!(g.link_to(from, 1, 0).is_some(), "0.15 is within max_step");
@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn diagonal_needs_both_cardinals() {
-        let mut g = NavigationGraph::new(0.0, 1.0, 0.0, 1.0, 1.0);
+        let mut g = SpanGrid::flat(0.0, 1.0, 0.0, 1.0, 1.0);
         let from = SpanRef {
             gx: 0,
             gz: 0,

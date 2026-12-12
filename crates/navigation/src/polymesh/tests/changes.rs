@@ -18,12 +18,12 @@ fn a_dragged_box_builds_the_polygons_a_full_bake_gives_once_it_stops() {
         Vec3::new(5.0, 1.0, 5.0),
     );
     let mut g = baked(&scene);
-    let tiles = g.polygon_tiles().count();
+    let first = format!("{:?}", g.polygon_tiles().collect::<Vec<_>>());
     for x in [12.0, 14.0, 16.0] {
         move_to(&mut scene, crate_id, Vec3::new(x, 0.5, 8.0));
         assert!(matches!(g.sync(&scene), crate::Rebake::Incremental(_)));
-        let left = g.polygon_tiles().count();
-        assert!(left < tiles, "a drag defers: {left} of {tiles} tiles");
+        let now = format!("{:?}", g.polygon_tiles().collect::<Vec<_>>());
+        assert_eq!(now, first, "a drag defers: the polygons last built stay");
     }
     let revision = g.polygon_revision();
     assert_eq!(g.sync(&scene), crate::Rebake::Unchanged);

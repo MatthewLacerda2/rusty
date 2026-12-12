@@ -1,21 +1,17 @@
 //! Little-endian: `RNAV`, format `u32`, fingerprint `u64`, bounds and spacing `f32`, tile side
-//! `u32`, then the tiles: key `i32`s, fingerprint, baked then pre-erosion columns (span count; if
-//! any, cell starts and spans: floor, ceiling `f32`, area `u8`, plane sign bits or [`PLANE`] and
-//! three `f32`s, floor `f32`), the links leaving it (`links.rs`), and its polygons (`polys.rs`). A
-//! truncated, NaN or inconsistent file is refused whole.
-
-use glam::Vec2;
+//! `u32`, then the tiles: key `i32`s, fingerprint, the links leaving it (`links.rs`), and its
+//! polygons (`polys.rs`). No span is saved: a tile the scene changed since is rebuilt from the
+//! colliders. A truncated, NaN or inconsistent file is refused whole.
 
 use super::bytes::{put, putf, Reader};
 use crate::polymesh::TilePolyMesh;
 
 use super::super::super::grid::MAX_TILE_SIDE;
-use super::super::super::{NavSpan, OffMeshLink, Surface, TileKey, MAX_AREAS};
+use super::super::super::{OffMeshLink, TileKey};
 
 const MAGIC: &[u8; 4] = b"RNAV";
-pub(super) const FORMAT: u32 = 4;
+pub(super) const FORMAT: u32 = 5;
 const MAX_TILE_CELLS: u64 = (MAX_TILE_SIDE as u64) * (MAX_TILE_SIDE as u64);
-const PLANE: u8 = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Shape {
@@ -24,18 +20,10 @@ pub(super) struct Shape {
     pub side: u32,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct Layer {
-    pub cell_start: Vec<u32>,
-    pub spans: Vec<NavSpan>,
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct SavedTile {
     pub key: TileKey,
     pub fingerprint: u64,
-    pub baked: Layer,
-    pub raw: Layer,
     pub links: Vec<OffMeshLink>,
     pub polys: TilePolyMesh,
 }
@@ -60,14 +48,6 @@ pub(super) fn encode(s: &Saved) -> Vec<u8> {
         out.extend(t.key.0.to_le_bytes());
         out.extend(t.key.1.to_le_bytes());
         out.extend(t.fingerprint.to_le_bytes());
-        for layer in [&t.baked, &t.raw] {
-            put(&mut out, layer.spans.len() as u32);
-            if layer.spans.is_empty() {
-                continue;
-            }
-            layer.cell_start.iter().for_each(|&c| put(&mut out, c));
-            layer.spans.iter().for_each(|sp| span(&mut out, sp));
-        }
         put(&mut out, t.links.len() as u32);
         t.links
             .iter()
@@ -77,23 +57,7 @@ pub(super) fn encode(s: &Saved) -> Vec<u8> {
     out
 }
 
-fn span(out: &mut Vec<u8>, sp: &NavSpan) {
-    putf(out, sp.y);
-    putf(out, sp.ceiling);
-    out.push(sp.area);
-    let f = &sp.surface;
-    let plane = [f.centre, f.slope.x, f.slope.y];
-    if plane.iter().all(|&v| v == 0.0) {
-        let signs = plane.iter().enumerate();
-        out.push(signs.fold(0, |k, (i, v)| k | u8::from(v.is_sign_negative()) << i));
-    } else {
-        out.push(PLANE);
-        plane.iter().for_each(|&v| putf(out, v));
-    }
-    putf(out, f.floor);
-}
-
-fn header(r: &mut Reader) -> Result<(u64, Shape, u64), String> {
+fn header(r: &mut Reader) -> Result<(u64, Shape), String> {
     if r.take(4)? != MAGIC {
         return Err("not a navmesh file".into());
     }
@@ -113,12 +77,12 @@ fn header(r: &mut Reader) -> Result<(u64, Shape, u64), String> {
     if !finite || shape.spacing <= 0.0 || cells == 0 || cells > MAX_TILE_CELLS {
         return Err("grid out of range".into());
     }
-    Ok((fingerprint, shape, cells))
+    Ok((fingerprint, shape))
 }
 
 pub(super) fn decode(bytes: &[u8]) -> Result<Saved, String> {
     let mut r = Reader(bytes);
-    let (fingerprint, shape, cells) = header(&mut r)?;
+    let (fingerprint, shape) = header(&mut r)?;
     let count = r.u32()?;
     let mut tiles: Vec<SavedTile> = Vec::with_capacity((count as usize).min(r.0.len() / 28));
     for _ in 0..count {
@@ -130,15 +94,11 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Saved, String> {
             return Err("tiles out of order".into());
         }
         let fingerprint = u64::from_le_bytes(r.array()?);
-        let baked = layer(&mut r, cells)?;
-        let raw = layer(&mut r, cells)?;
         let links = super::links::decode(&mut r, key, shape.side as i32)?;
         let polys = super::polys::decode(&mut r, key, shape.side as i32, shape.spacing)?;
         tiles.push(SavedTile {
             key,
             fingerprint,
-            baked,
-            raw,
             links,
             polys,
         });
@@ -150,87 +110,5 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Saved, String> {
         fingerprint,
         shape,
         tiles,
-    })
-}
-
-pub(super) fn first_baked_span(bytes: &[u8]) -> Option<usize> {
-    let mut r = Reader(bytes);
-    r.take(36).ok()?;
-    let side = r.u32().ok()?;
-    let cells = u64::from(side) * u64::from(side);
-    for _ in 0..r.u32().ok()? {
-        let key = (
-            i32::from_le_bytes(r.array().ok()?),
-            i32::from_le_bytes(r.array().ok()?),
-        );
-        r.take(8).ok()?;
-        let count = u32::from_le_bytes(r.0.get(..4)?.try_into().ok()?);
-        if count > 0 {
-            return Some(bytes.len() - r.0.len() + 4 + (cells as usize + 1) * 4);
-        }
-        layer(&mut r, cells).ok()?;
-        layer(&mut r, cells).ok()?;
-        super::links::decode(&mut r, key, side as i32).ok()?;
-        super::polys::decode(&mut r, key, side as i32, 1.0).ok()?;
-    }
-    None
-}
-
-fn layer(r: &mut Reader, cells: u64) -> Result<Layer, String> {
-    let count = r.u32()?;
-    if count == 0 {
-        return Ok(Layer::default());
-    }
-    let starts = r.take(usize::try_from((cells + 1) * 4).map_err(|_| "truncated")?)?;
-    let word = |c: &[u8]| u32::from_le_bytes([c[0], c[1], c[2], c[3]]);
-    let cell_start: Vec<u32> = starts.chunks_exact(4).map(word).collect();
-    let ordered = cell_start.windows(2).all(|w| w[0] <= w[1]);
-    if cell_start[0] != 0 || !ordered || cell_start.last() != Some(&count) {
-        return Err("cell starts out of order".into());
-    }
-    let mut spans = Vec::with_capacity((count as usize).min(r.0.len() / 14));
-    for _ in 0..count {
-        spans.push(span_of(r)?);
-    }
-    Ok(Layer { cell_start, spans })
-}
-
-/// One span, read off a slice: the bulk of a file, so no `Reader` call per field.
-fn span_of(r: &mut Reader) -> Result<NavSpan, String> {
-    let b = r.0;
-    let at = |i: usize| f32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
-    let kind = *b.get(9).ok_or("truncated")?;
-    let len = if kind == PLANE { 26 } else { 14 };
-    if b.len() < len {
-        return Err("truncated".into());
-    }
-    let (y, ceiling, area) = (at(0), at(4), b[8]);
-    let (centre, sx, sz) = match kind {
-        PLANE => (at(10), at(14), at(18)),
-        signs @ 0..PLANE => {
-            let zero = |i: u8| if signs >> i & 1 == 1 { -0.0 } else { 0.0 };
-            (zero(0), zero(1), zero(2))
-        }
-        other => return Err(format!("surface kind {other}")),
-    };
-    let floor = at(len - 4);
-    r.0 = &b[len..];
-    let plane = [centre, sx, sz].iter().all(|v| v.is_finite());
-    // A ceiling or a floor may be infinite (open sky, nothing under), never NaN.
-    let sound = y.is_finite() && ceiling >= y && floor >= 0.0;
-    if !plane || !sound || usize::from(area) >= MAX_AREAS {
-        return Err("a span out of range".into());
-    }
-    let slope = Vec2::new(sx, sz);
-    let surface = Surface {
-        centre,
-        slope,
-        floor,
-    };
-    Ok(NavSpan {
-        y,
-        ceiling,
-        area,
-        surface,
     })
 }

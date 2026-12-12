@@ -1,5 +1,5 @@
-use super::super::super::test_support::move_to;
 use super::super::super::test_support::{add_box, add_floor, add_rotated_box, assert_same_mesh};
+use super::super::super::test_support::{move_to, settle};
 use super::super::super::{NavBounds, NavigationGraph, Rebake};
 use glam::{Quat, Vec3};
 use rusty_scene::Scene;
@@ -65,7 +65,7 @@ fn edits_match_a_full_bake(radius: f32, spacing: f32) {
     ];
     for (i, edit) in edits.iter().enumerate() {
         edit(&mut scene);
-        let outcome = g.sync(&scene);
+        let outcome = settle(&mut g, &scene);
         assert!(
             matches!(outcome, Rebake::Incremental(_)),
             "edit {i}: {outcome:?}"

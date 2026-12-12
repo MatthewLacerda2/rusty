@@ -28,7 +28,6 @@ impl NavigationGraph {
         let (b, _, _) = self.target_shape(scene);
         let (old, ow, oh) = (self.tiles.origin, self.width, self.height);
         self.reframe(b);
-        st.raw.reframe(b);
         let (dx, dz) = (old.0 - self.tiles.origin.0, old.1 - self.tiles.origin.1);
         st.inputs.shift(dx, dz);
         st.inputs.settings = scene.nav_settings.clone();
@@ -42,17 +41,13 @@ impl NavigationGraph {
     }
 
     /// Drops a tile and the links touching it, as a scene piece's unload will; its neighbours
-    /// keep their spans up to the border. Whether it held any span.
+    /// keep their polygons up to the border. Whether it held any polygon.
     pub fn remove_tile(&mut self, key: TileKey) -> bool {
         let Some(rect) = self.tiles.rect(key) else {
             return false;
         };
-        let held = self.tiles.remove(key, &mut self.spans).is_some();
-        self.polygons.remove(&key);
+        let held = self.polygons.remove(&key).is_some();
         self.polygons_changed(Some(vec![key]));
-        if let Some(st) = self.bake_state.as_mut() {
-            st.raw.tiles.remove(key, &mut st.raw.spans);
-        }
         let apart = |l: &crate::OffMeshLink| {
             !rect.contains(l.from.gx, l.from.gz) && !rect.contains(l.to.gx, l.to.gz)
         };
@@ -76,8 +71,8 @@ impl NavigationGraph {
         (self.min_x, self.max_x, self.min_z, self.max_z) = (b.min_x, b.max_x, b.min_z, b.max_z);
         (self.width, self.height) = (fresh.width, fresh.height);
         let origin = fresh.tiles.origin;
-        self.tiles
-            .reframe(origin, self.width, self.height, &mut self.spans);
+        self.tiles = fresh.tiles;
+        self.hand = None;
         let tiles = &self.tiles;
         self.polygons.retain(|&k, _| tiles.rect(k).is_some());
         self.polygons_changed(None);

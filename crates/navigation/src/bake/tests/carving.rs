@@ -46,7 +46,7 @@ fn carving_cuts_the_floor_it_stands_on_not_the_deck_above() {
         Vec3::new(8.0, 3.0, 8.0),
     );
     add_obstacle(&mut scene, Vec3::new(5.0, 0.5, 5.0), Vec3::ONE, true);
-    let g = baked(&scene);
+    let g = baked(&scene).baked_spans(&scene);
     let ys: Vec<f32> = g.spans_at(5, 5).iter().map(|s| s.y).collect();
     assert_eq!(
         ys,
