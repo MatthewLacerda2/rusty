@@ -13,7 +13,8 @@
 # this script.
 set -euo pipefail
 
-# Kept equal to main-health.yml's `workflow_run.workflows` (`test_one_schedule.py`).
+# Kept equal to main-health.yml's `workflow_run.workflows` (`watch_faults` in
+# `tests/health/test_scheduled_watch.py`).
 WATCHED='ci lint coverage cargo-test scheduled'
 LABEL=bug
 

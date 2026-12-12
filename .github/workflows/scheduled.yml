@@ -25,8 +25,10 @@ name: scheduled
 # documented exception to "events the token makes start no workflow"). Whether
 # such a run's completion fires `main-health.yml`'s `workflow_run` is not
 # documented, so before dispatching, the job replays each dispatched workflow's
-# newest completed run on `main` through `main-health` (`scheduled_sweep.py`):
-# a red scheduled run is filed at most a night late whatever GitHub does.
+# newest dispatched run on `main` that completed since the previous successful
+# run of this workflow started, through `main-health` (`scheduled_sweep.py`):
+# a red scheduled run is filed at most a night late whatever GitHub does, and
+# a run is replayed at most once, so a red fixed since is never filed again.
 # `main-health` watches this workflow too, since a broken scheduler starts nothing.
 on:
   # 03:07 UTC: off the hour, where GitHub's scheduler is least backed up.
@@ -62,6 +64,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           REF: ${{ github.ref_name }}
+          RUN_ID: ${{ github.run_id }}
         run: python3 .github/scripts/scheduled_sweep.py
       - name: Decide tonight's runs and start them
         # A replay that failed still lets tonight's runs start; the job stays

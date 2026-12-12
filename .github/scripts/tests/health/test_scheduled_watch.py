@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import unittest
+from unittest import mock
 
 import scheduled_sweep
 from tests import SCRIPTS
@@ -49,12 +50,43 @@ class Watched(unittest.TestCase):
         self.assertIn("if: ${{ !cancelled() }}", text[replay:start])
 
 
+TUE, WED = "2026-12-08T03:07:00Z", "2026-12-09T03:07:00Z"
+
+
+def run(id_: int, done: str, event: str = "workflow_dispatch") -> dict:
+    return {"id": id_, "event": event, "updated_at": done}
+
+
 class Replay(unittest.TestCase):
-    def test_each_workflows_newest_run_is_replayed_only_when_it_was_a_dispatch(self):
-        newest = {"ci.yml": {"id": 1, "event": "workflow_dispatch"}, "lint.yml": {"id": 2, "event": "push"},
-                  "coverage.yml": None, "board.yml": {"id": 4, "event": "workflow_dispatch"}}
-        self.assertEqual(scheduled_sweep.to_replay(newest), [1, 4])
-        self.assertEqual(scheduled_sweep.to_replay({}), [])
+    def test_a_run_the_previous_night_already_replayed_is_not_replayed_again(self):
+        tuesdays_red = run(1, "2026-12-08T04:30:00Z")
+        self.assertEqual(scheduled_sweep.to_replay({"cargo-test.yml": [tuesdays_red]}, TUE), [1])
+        self.assertEqual(scheduled_sweep.to_replay({"cargo-test.yml": [tuesdays_red]}, WED), [])
+
+    def test_each_workflows_newest_dispatched_run_in_the_window_is_replayed(self):
+        runs = {"ci.yml": [run(5, "2026-12-09T09:00:00Z", "push"), run(3, "2026-12-08T05:00:00Z"),
+                           run(2, "2026-12-07T05:00:00Z")],
+                "lint.yml": [run(4, "2026-12-08T04:00:00Z"), run(1, "2026-12-08T03:30:00Z")],
+                "coverage.yml": None, "board.yml": []}
+        self.assertEqual(scheduled_sweep.to_replay(runs, TUE), [3, 4])
+        self.assertEqual(scheduled_sweep.to_replay(runs, None), [3, 4])
+        self.assertEqual(scheduled_sweep.to_replay({}, TUE), [])
+
+    def test_the_query_asks_for_dispatched_runs_so_a_later_push_run_hides_none(self):
+        asked = []
+        with mock.patch.object(scheduled_sweep, "gh", lambda *a: asked.append(a[-1]) or '{"workflow_runs": []}'):
+            self.assertEqual(scheduled_sweep.dispatched_runs("o/r", "ci.yml"), [])
+        self.assertIn("event=workflow_dispatch", asked[0])
+        self.assertIn("branch=main", asked[0])
+        with mock.patch.object(scheduled_sweep, "gh", lambda *a: None):
+            self.assertIsNone(scheduled_sweep.dispatched_runs("o/r", "ci.yml"))
+
+    def test_the_window_starts_at_the_previous_successful_scheduler_run(self):
+        prev = {"id": 9, "run_started_at": TUE, "created_at": "2026-12-08T03:06:00Z"}
+        with mock.patch.object(scheduled_sweep, "previous_run", lambda *a: prev):
+            self.assertEqual(scheduled_sweep.window_start("o/r", "10"), TUE)
+        with mock.patch.object(scheduled_sweep, "previous_run", lambda *a: None):
+            self.assertIsNone(scheduled_sweep.window_start("o/r", "10"))
 
 
 if __name__ == "__main__":

@@ -64,7 +64,8 @@ jobs:
     # event, so a dispatched run id gets the same filter. Whether GitHub fires
     # `workflow_run` for a run the scheduler's `GITHUB_TOKEN` dispatched is not
     # documented, so the scheduler also replays each workflow's newest
-    # dispatched run through this script the next night (`scheduled_sweep.py`);
+    # dispatched run through this script the next night, once
+    # (`scheduled_sweep.py`);
     # both paths write only when the issue's last note differs.
     if: >-
       github.event_name == 'workflow_dispatch' ||
