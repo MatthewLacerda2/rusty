@@ -115,6 +115,10 @@ impl TilePolyMesh {
         tris.iter().map(move |t| t.map(vert))
     }
 
+    pub(crate) fn rebuild_tree(&mut self) {
+        self.tree = tree::build(self);
+    }
+
     pub fn bytes(&self) -> usize {
         use std::mem::size_of;
         self.verts.len() * size_of::<PolyVert>()

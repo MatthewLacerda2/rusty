@@ -28,6 +28,7 @@ pub fn report(
         },
         "spans": nav.span_count(),
         "tiles": nav.tile_count(),
+        "polygons": { "count": nav.polygon_count(), "fileBytes": nav.polygon_file_bytes() },
         "areas": areas(scene, nav),
         "islands": islands(scene, nav),
         "offMeshLinks": links(nav),

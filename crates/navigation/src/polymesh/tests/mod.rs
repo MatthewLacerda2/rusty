@@ -2,6 +2,7 @@ mod bake;
 mod changes;
 mod doorway;
 mod pieces;
+mod saved;
 mod shapes;
 
 use std::collections::{BTreeSet, VecDeque};

@@ -1,12 +1,13 @@
 //! Little-endian: `RNAV`, format `u32`, fingerprint `u64`, bounds and spacing `f32`, tile side
 //! `u32`, then the tiles: key `i32`s, fingerprint, baked then pre-erosion columns (span count; if
 //! any, cell starts and spans: floor, ceiling `f32`, area `u8`, plane sign bits or [`PLANE`] and
-//! three `f32`s, floor `f32`), and the links leaving it, ends in world cells. A truncated, NaN or
-//! inconsistent file is refused whole.
+//! three `f32`s, floor `f32`), the links leaving it, ends in world cells, and its polygons. A
+//! truncated, NaN or inconsistent file is refused whole.
 
 use glam::{Vec2, Vec3};
 
 use super::bytes::{put, putf, Reader};
+use crate::polymesh::TilePolyMesh;
 
 use super::super::super::grid::MAX_TILE_SIDE;
 use super::super::super::{
@@ -14,7 +15,7 @@ use super::super::super::{
 };
 
 const MAGIC: &[u8; 4] = b"RNAV";
-pub(super) const FORMAT: u32 = 3;
+pub(super) const FORMAT: u32 = 4;
 const MAX_TILE_CELLS: u64 = (MAX_TILE_SIDE as u64) * (MAX_TILE_SIDE as u64);
 const PLANE: u8 = 8;
 
@@ -38,6 +39,7 @@ pub(super) struct SavedTile {
     pub baked: Layer,
     pub raw: Layer,
     pub links: Vec<OffMeshLink>,
+    pub polys: TilePolyMesh,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -70,6 +72,7 @@ pub(super) fn encode(s: &Saved) -> Vec<u8> {
         }
         put(&mut out, t.links.len() as u32);
         t.links.iter().for_each(|l| link(&mut out, l));
+        super::polys::encode(&mut out, &t.polys);
     }
     out
 }
@@ -138,12 +141,14 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Saved, String> {
         let baked = layer(&mut r, cells)?;
         let raw = layer(&mut r, cells)?;
         let links = links(&mut r, key, shape.side as i32)?;
+        let polys = super::polys::decode(&mut r, key, shape.side as i32, shape.spacing)?;
         tiles.push(SavedTile {
             key,
             fingerprint,
             baked,
             raw,
             links,
+            polys,
         });
     }
     if !r.0.is_empty() {
@@ -174,6 +179,7 @@ pub(super) fn first_baked_span(bytes: &[u8]) -> Option<usize> {
         layer(&mut r, cells).ok()?;
         layer(&mut r, cells).ok()?;
         links(&mut r, key, side as i32).ok()?;
+        super::polys::decode(&mut r, key, side as i32, 1.0).ok()?;
     }
     None
 }
