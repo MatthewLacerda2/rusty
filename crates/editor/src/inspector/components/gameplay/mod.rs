@@ -181,7 +181,7 @@ fn draw_root_motion(
     if ui
         .checkbox(&mut position, "Bake Position (XZ) Into Pose")
         .on_hover_text(
-            "Root Transform Position (XZ): the travel stays in the pose, the entity stays put",
+            "Root Transform Position (XZ): the travel stays in the pose; the entity still turns with the clip, and a NavMeshAgent walks itself",
         )
         .changed()
     {

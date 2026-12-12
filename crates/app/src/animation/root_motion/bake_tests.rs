@@ -3,7 +3,7 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use glam::{Quat, Vec3};
+use glam::{Mat4, Quat, Vec3};
 
 use super::super::sample_pose;
 use super::super::test_rig::*;
@@ -106,4 +106,30 @@ fn baking_both_leaves_the_pose_as_authored_and_moves_nothing() {
     );
     assert!(close(hips.translation, Vec3::X * 0.5), "{hips:?}");
     assert!(total(&run(&mut anim.clone(), &mesh, 60)).is_zero());
+}
+
+fn off_centre_turn() -> MeshComponent {
+    let bind = Vec3::new(0.0, 1.0, 0.5);
+    let mut mesh = mesh(vec![turn("Arc", HIPS, 0.0)]);
+    let skin = mesh.skin.as_mut().expect("skinned");
+    skin.local_bind[HIPS].translation = bind;
+    skin.bind_global[HIPS] = Mat4::from_translation(bind);
+    let tracks = &mut mesh.clips[0].tracks[HIPS];
+    tracks.translation = Track {
+        times: vec![0.0, 1.0],
+        values: vec![bind, bind],
+        interpolation: Interpolation::Linear,
+    };
+    tracks.rotation.values = vec![Quat::IDENTITY, Quat::from_rotation_y(FRAC_PI_2)];
+    mesh
+}
+
+#[test]
+fn a_baked_travel_keeps_off_centre_hips_on_their_authored_spot_as_the_entity_turns() {
+    let mesh = off_centre_turn();
+    let hips = posed_hips(&rooted(false, true), &mesh);
+    // The entity turned 45° about its origin; the hips stay put.
+    let turned = Quat::from_rotation_y(FRAC_PI_2 / 2.0);
+    let world = turned * hips.translation;
+    assert!(close(world, Vec3::new(0.0, 1.0, 0.5)), "{world:?}");
 }

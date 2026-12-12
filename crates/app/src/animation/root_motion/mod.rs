@@ -175,7 +175,7 @@ impl RootBone {
         };
         let rotation = turn * rotation;
         let position = match self.bake.position_xz {
-            true => self.bind_position + turn * (position - self.bind_position),
+            true => turn * position,
             false => Vec3::new(self.bind_position.x, position.y, self.bind_position.z),
         };
         let held = Mat4::from_scale_rotation_translation(scale, rotation.normalize(), position);
