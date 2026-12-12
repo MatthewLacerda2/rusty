@@ -40,6 +40,7 @@ pub(crate) enum FrameResource {
     ChainOutput,
 }
 
+#[cfg(test)]
 impl FrameResource {
     /// Read as last frame left it, before this frame writes it.
     pub(crate) const fn history(self) -> bool {

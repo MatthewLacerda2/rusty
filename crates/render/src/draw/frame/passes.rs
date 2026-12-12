@@ -18,17 +18,9 @@ pub(crate) struct FrameStage {
     pub name: &'static str,
     pub run: FramePass,
     pub access: Access,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "held by the order check, which runs as a test")
-    )]
     pub cameras: Cameras,
     /// Its recording is submitted by its end: each stage before `shadows` submits an
     /// encoder of its own, or only uploads.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "held by the order check, which runs as a test")
-    )]
     pub sends: bool,
 }
 
