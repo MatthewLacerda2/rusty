@@ -111,7 +111,8 @@ Per pull request:
    for the busy window, so to wait on a desktop measurement put a `Needs:` line
    in the record instead; a later comment by someone who can push, its line
    `Done: <the same words>`, lifts it (an edit to the description does not). Check its decisions against the issue. Engine mechanism, a stored format,
-   determinism, CI or the merge path, or a refactor gets the
+   determinism, CI or the merge path, an agent doc (`CLAUDE.md`, a skill, a
+   subagent definition), or a refactor gets the
    `independent-review` skill first; any other code PR gets a `No review: <why>`
    comment (`independent-review`, *Answering the findings*, step 2, says which
    PRs need neither), each with its `Verdict:` line; the queue hands back a PR

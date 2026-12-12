@@ -2,9 +2,10 @@
 """#1764: the queue refuses a pull request no comment records a review decision on.
 
 Must refuse: a code pull request with no such comment, one whose comment is by an
-account that cannot push, and a `No review:` with no reason. Must pass: an
-`Independent review` comment, a reasoned `No review:`, a Markdown-only pull
-request CI counts as non-code, and Dependabot's cargo bump.
+account that cannot push, a `No review:` with no reason, and an agent doc even
+beside other Markdown. Must pass: an `Independent review` comment, a reasoned
+`No review:`, a `docs/`-only pull request CI counts as non-code, and
+Dependabot's cargo bump.
 """
 
 from __future__ import annotations
@@ -59,6 +60,14 @@ class Refuses(unittest.TestCase):
     def test_dependabots_actions_bump_edits_workflows(self):
         bump = pull(".github/workflows/ci.yml", branch="dependabot/github_actions/actions/checkout-5")
         self.assertTrue(reviewed.refusal(bump, [], bot=True))
+
+
+    def test_an_agent_doc_is_code_even_beside_other_markdown(self):
+        for doc in ("CLAUDE.md", "crates/render/src/CLAUDE.md", ".claude/skills/a/SKILL.md", ".claude/agents/coder.md"):
+            with self.subTest(doc=doc):
+                self.assertTrue(reviewed.refusal(pull(doc), []))
+                self.assertTrue(reviewed.refusal(pull("docs/testing.md", doc), []))
+                self.assertEqual(reviewed.refusal(pull(doc), [said("No review: wording only")]), [])
 
 
 class Passes(unittest.TestCase):

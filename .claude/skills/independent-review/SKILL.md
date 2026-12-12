@@ -50,10 +50,12 @@ does **work the engine does itself**:
   actions they call (`.github/actions/`), the `Makefile` gate
   verbs, the hooks, the merge path (`.github/scripts/merge-queue.py`,
   `merging/`, `mergeable.py`), or how a `tools/lint` gate decides;
+- **an agent doc**: any `CLAUDE.md`, `.claude/skills/**` or `.claude/agents/**`,
+  whoever wrote it, since it changes how every agent works;
 - **a refactor**: code moved or reshaped across modules, whatever its size.
 
 **No review** for what is standard, mechanical, or proved by a gate alone:
-documentation; the editor's UI and egui; a mechanical merge of `main`; a size-cap split; a new lint rule whose
+documentation (`docs/` and the README, never an agent doc); the editor's UI and egui; a mechanical merge of `main`; a size-cap split; a new lint rule whose
 issue already names its flag and pass cases; adopting a cargo crate the way its
 docs say, without reinventing anything; Dependabot bumps. When a PR is both, the
 trigger wins.
@@ -95,30 +97,22 @@ And on demand: when the user asks for a PR to be reviewed, open or merged
 
 ### Level
 
-`code-review` takes an effort level; rusty uses only **`medium`** and **`high`**.
-The rule follows what a miss would cost, not the size of
-the diff:
+`code-review` takes an effort level; **every review runs at `medium`**, as every
+agent does (`effortLevel` in `.claude/settings.json`, `effort:` in each agent
+definition). Only the operator's own sessions run higher. Called without a level,
+`code-review` reuses whatever was typed last in the session, so `medium` is
+always passed.
 
-- **`high`** when the diff touches a stored format (scene, prefab, save, asset
-  cache), determinism, the scripting sandbox (what a script may reach), or the
-  merge path. A miss there is a broken save, a desynced harness, an escape from
-  the sandbox, or a queue that merges the wrong thing for every PR behind it.
-- **`medium`** for everything else.
-
-**`make review-level PR=<n>` applies it**: it prints `high` or `medium`
-on its first line, then the paths that decided it, read from the PR's own files
-on GitHub (what the PR really touches, not what its brief meant it to) against
-the table in `.github/scripts/dispatch/review_level.py` and the
-`//! stored-format:` markers modules carry (one in `mod.rs` or a crate's `lib.rs` covers its
-directory; `tools/lint`'s `stored-format` rule fails a serde file format without
-one). Pass both into the prompt. A path table cannot see everything (a stored format changed through a
-component's serde fields, say), so the reviewer may raise `medium` to `high`,
-and says why; it never lowers it. The reviewer names the level it ran at, and
-why, at the top of its answer. Called without one, `code-review` reuses whatever
-level was typed last in the session, so a level is always passed. A path that
-should call for `high` and does not is a missing marker (a stored format: add
-`//! stored-format: <the file>` to its module) or a row missing from the table:
-add it.
+What a high level used to buy goes into the prompt instead. **`make review-level
+PR=<n>` names the paths where a miss costs most:** a stored format (scene,
+prefab, save, asset cache), determinism, the scripting sandbox, the merge path.
+It reads them from the PR's own files on GitHub against the table in
+`.github/scripts/dispatch/review_level.py` and the `//! stored-format:` markers
+modules carry (`tools/lint`'s `stored-format` rule fails a serde file format
+without one). Paste those paths into the prompt as where to look hardest. A path
+table cannot see everything (a stored format changed through a component's serde
+fields, say), so the reviewer names any such path it finds itself. A path that
+should be listed and is not is a missing marker or a missing row: add it.
 
 ### Prompt template
 
@@ -128,13 +122,13 @@ Review PR #<n> of MatthewLacerda2/rusty. It closes issue #<i>: read it with
 Read the root CLAUDE.md and any CLAUDE.md in a directory the PR touches first:
 they hold the conventions the code must follow.
 
-The effort level is `<level>`, from `make review-level PR=<n>`:
+The effort level is `medium`. Where a miss costs most, from `make review-level PR=<n>`:
 <its output after the first line, pasted whole>
 Read `gh pr diff <n>` first. If it touches a stored format (scene, prefab, save,
 asset cache), determinism, the scripting sandbox (what a script may reach) or
-the merge path where the paths above did not catch it, raise `medium` to `high`
-and say why; never lower it. Then run the `code-review` skill on PR #<n> (pass
-the PR number in its arguments) at that level, without `--comment` and without
+the merge path where the paths above did not catch it, name that path and read
+it hardest. Then run the `code-review` skill on PR #<n> (pass the PR number in
+its arguments) at `medium`, without `--comment` and without
 `--fix`, and wait for it to finish before you answer. Called without it, the
 skill reviews the checkout's own local diff, which is not this PR: if what it
 reviewed is not `gh pr diff <n>`, discard its findings and review that diff
@@ -182,7 +176,7 @@ and did these commits make a new problem? A defect in code older than
 one the first read passed or dropped is not raised again.
 ```
 
-The level is the first read's: run `make review-level` again only when the
+The paths are the first read's: run `make review-level` again only when the
 round touched paths the first read did not.
 
 ### Steering, by nature
@@ -215,6 +209,10 @@ Paste every list whose trigger the PR hits.
   `make gates` and CI still run the same command; the queue cannot merge an
   unchecked head, skip a PR silently, or loop; a script still runs from a cloud
   session.
+- **Agent docs**: each rule still agrees with the root `CLAUDE.md` and the skills
+  it touches; a skill still names a verb, flag or path that exists; each line
+  states the rule without its history (the `agent-docs` lint holds the form);
+  no doc now tells an agent to do something a gate or hook refuses.
 - **Refactor**: same output for the same input; callers left on the old path;
   the public API unchanged; moved code still tested; dead code left behind;
   scope beyond the refactor; the layer table still true.
@@ -254,7 +252,7 @@ code first, then:
    push, a code PR with no comment whose first line is `Independent review…`
    or `No review: <why>` (the written exemption for a PR under *No review*,
    its reason on the same line). Only a comment by someone who can push counts;
-   a Markdown-only PR that CI counts as non-code, and Dependabot's cargo bumps
+   a PR of non-agent Markdown that CI counts as non-code, and Dependabot's cargo bumps
    (`dependabot/cargo/…`), need neither; its Actions bumps edit workflows and
    do. **The queue does not read the outcomes, it reads the verdict**: the
    record ends with one line of its own, `Verdict: queue on <sha>` (findings
@@ -299,8 +297,8 @@ links the fix.
 - Pasting the `Brief` or a summary "to save it time"; it then reviews the
   summary, not the code.
 - Letting the reviewer push its own fixes. It reports; the coder fixes.
-- Picking the level by eye instead of `make review-level`, or leaving its paths
-  and the raise-to-`high` rule out of the prompt.
+- Passing a level other than `medium`, or leaving `make review-level`'s paths
+  out of the prompt.
 - Letting `code-review` run without the PR number: it then reviews the
   checkout's local diff, some other change entirely.
 - Writing `Verdict: queue` (or labelling `queue`) before the outcomes are

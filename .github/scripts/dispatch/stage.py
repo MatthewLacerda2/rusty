@@ -15,10 +15,13 @@ no harm. The answer is one of:
   made a new problem. [`Stage.rounds`] counts the `round` verdicts already
   given, since a third round is never sent (`Verdict: hold` instead);
 - [`STOP`], with why: closed or merged, a draft (a coder holds it), the `hold`
-  label, a `hold` verdict (a decision for the user), a verdict on this head (or
+  label, a `hold` verdict (a decision for the user) that no commits of its own followed
+  or that came after [`ROUNDS`] rounds (a `hold` the orchestrator answered with a round
+  is a [`REREAD`] when fewer were sent: #2800, PR #2793's hold, answered with a round on
+  2026-12-12, which the shepherd refused to reread), a verdict on this head (or
   one only merges followed) already, a record with no verdict line (someone
   decided by hand), a head whose history could not be read, or a pull request
-  that needs no record (`reviewed.exempt`: non-code, or a Dependabot bump
+  that needs no record (`reviewed.exempt`: non-code but for an agent doc, or a Dependabot bump
   `reviewed.by_bot` names).
 
 [`record`] composes what the shepherd posts: its text, then the verdict line
@@ -80,10 +83,13 @@ def where(pull: dict, comments: list[dict], current: bool | None) -> Stage:
         if standing.records(comments):
             return Stage(STOP, "its newest record has no `Verdict:` line: someone decided by hand", sent)
         if reviewed.exempt(pull, reviewed.by_bot(pull)):
-            return Stage(STOP, "it needs no record (`reviewed.exempt`): it changes no code, or is a Dependabot bump", sent)
+            return Stage(STOP, "it needs no record (`reviewed.exempt`): it changes no code or agent doc, or is a Dependabot bump", sent)
         return Stage(REVIEW, f"no review record: review {head}", sent)
     word, on = verdict
-    if word == standing.HOLD:
+    if word == standing.HOLD and sent >= ROUNDS:
+        return Stage(STOP, f"its verdict is `hold` on {on[:7]} after {sent} rounds: a decision for the user; "
+                           "a further round and its reread are the orchestrator's", sent)
+    if word == standing.HOLD and current is not False:
         return Stage(STOP, f"its verdict is `hold` on {on[:7]}: a decision for the user", sent)
     if current is None:
         return Stage(STOP, f"GitHub did not show what followed its verdict on {on[:7]}; start again later", sent)

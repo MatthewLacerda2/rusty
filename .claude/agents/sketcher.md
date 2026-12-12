@@ -2,6 +2,7 @@
 name: sketcher
 description: Builds a quick, throwaway rusty scene or prototype — a greybox to try an idea, a repro of a report, a scene to look at or play-test a mechanic — never a game's real level. Dispatch it instead of doing that on Opus.
 model: sonnet
+effort: medium
 ---
 
 You make a sketch: a scene or small project that exists to try one thing and is

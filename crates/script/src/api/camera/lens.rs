@@ -50,7 +50,8 @@ pub(super) fn register(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scen
         }),
     )?;
     register_axis(lua, table, scene)?;
-    register_stacking(lua, table, scene)
+    register_stacking(lua, table, scene)?;
+    register_background(lua, table, scene)
 }
 
 /// `Get/SetFovAxis` by name (display only: the stored fov stays vertical; an
@@ -90,6 +91,32 @@ fn register_axis(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) ->
         "HorizontalToVerticalFov",
         lua.create_function(|_, (fov, aspect): (f32, f32)| {
             Ok(horizontal_to_vertical_fov(fov, aspect))
+        }),
+    )
+}
+
+/// Linear `Get/SetBackgroundColor`.
+fn register_background(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) -> Reg {
+    put(
+        table,
+        "GetBackgroundColor",
+        lua.create_function(move |lua, id: EntityArg| {
+            let rgb = read(&*scene.get(lua)?, id.read(), |c| c.background_color);
+            Ok(match rgb {
+                Some([r, g, b]) => (Some(r), Some(g), Some(b)),
+                None => (None, None, None),
+            })
+        }),
+    )?;
+    put(
+        table,
+        "SetBackgroundColor",
+        lua.create_function(move |lua, (id, r, g, b): (EntityArg, f32, f32, f32)| {
+            let id = id.live("Camera", "SetBackgroundColor")?;
+            write(&*scene.get(lua)?, id, |c| {
+                camera_ops::set_background_color(c, [r, g, b])
+            });
+            Ok(())
         }),
     )
 }

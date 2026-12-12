@@ -83,10 +83,15 @@ def makefile_gates(text: str) -> dict[str, list[str]]:
                     for c in recipes.get(gate, [])]
         commands = [part for c in commands for part in each_command(c)]
         # `command -v tool || { …install hint… }`: a local presence check; CI installs the tool.
-        gates[gate] = [c for c in commands if not c.startswith("command -v ")]
+        # A stamp (`gate_stamp.py`, #2787) records that the gate passed for the ready
+        # hook; it checks nothing, so CI owes no step for it.
+        gates[gate] = [c for c in commands if not c.startswith("command -v ") and not STAMP.match(c)]
     return gates
 
 
+#: The stamp a gate writes when it passes (`gate_stamp.py`): bookkeeping for the
+#: ready hook, run only locally.
+STAMP = re.compile(r"^python3 \S*gate_stamp\.py ")
 #: What a run-on recipe does besides its commands: the flag it keeps, a header it
 #: prints, and the verdict at the end.
 BOOKKEEPING = re.compile(r"^(rc=0|failed=.*|echo .*|exit .*|if .*|then .*|fi)$")
