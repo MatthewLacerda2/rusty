@@ -2,9 +2,10 @@
 """#1764: the queue refuses a pull request no comment records a review decision on.
 
 Must refuse: a code pull request with no such comment, one whose comment is by an
-account that cannot push, and a `No review:` with no reason. Must pass: an
-`Independent review` comment, a reasoned `No review:`, a Markdown-only pull
-request CI counts as non-code, and Dependabot's cargo bump.
+account that cannot push, a `No review:` with no reason, and an agent doc even
+beside other Markdown. Must pass: an `Independent review` comment, a reasoned
+`No review:`, a `docs/`-only pull request CI counts as non-code, and
+Dependabot's cargo bump.
 """
 
 from __future__ import annotations

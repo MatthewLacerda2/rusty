@@ -19,7 +19,8 @@ request that does not say what was decided ([`refusal`]), before any push:
   (Markdown, the docs tests parse aside: [`changes.inert`], held to `ci.yml` by
   `test_workflow_hygiene.py`), **except an agent doc** ([`changes.agent_doc`]:
   a `CLAUDE.md`, a skill's file, a subagent definition), which is read like
-  code, and for Dependabot's cargo bumps, which the
+  code (#2794: the orchestrator's own doctrine PRs waited hours on the
+  operator's label, since nobody independent read them), and for Dependabot's cargo bumps, which the
   skill says need no review: its author *and* its `dependabot/cargo/` branch,
   so a person's branch never qualifies, and its Actions bumps (workflows, a
   trigger that wins) still need the record.
