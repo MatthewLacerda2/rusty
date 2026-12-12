@@ -35,7 +35,7 @@ fn gpu_a_stage_writing_a_resource_it_does_not_declare_panics_naming_both() {
     let tags = || vec![(Object::Buffer(tagged.clone()), FrameResource::CameraUniform)];
     // Declared as an upload, so a copy into it (a write in the encoder's order) is refused.
     let message = panic_of(|| {
-        let _watch = watch("probe", UPLOADS, tags);
+        let _watch = watch(("CAMERA_PASSES", "probe"), UPLOADS, tags);
         r.queue.counted_write_buffer(&tagged, 0, &[0; 16]);
         let scratch = buffer(&r.device, wgpu::BufferUsages::empty());
         let mut encoder = r.device.create_command_encoder(&Default::default());
@@ -56,7 +56,7 @@ fn gpu_declared_and_untagged_writes_pass_and_nothing_is_watched_after_the_stage(
     let mut encoder = r.device.create_command_encoder(&Default::default());
     {
         let tags = || vec![(Object::Buffer(tagged.clone()), FrameResource::CameraUniform)];
-        let _watch = watch("probe", UPLOADS, tags);
+        let _watch = watch(("CAMERA_PASSES", "probe"), UPLOADS, tags);
         r.queue.counted_write_buffer(&tagged, 0, &[0; 16]);
         // Its own scratch is no frame resource.
         encoder.counted_copy_buffer_to_buffer((&tagged, 0), (&scratch, 0), Some(16));

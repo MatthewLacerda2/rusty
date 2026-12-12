@@ -42,7 +42,7 @@ impl Renderer {
         let objects = self
             .retained
             .scene(scene.id())
-            .expect("prepare_frame extracts");
+            .expect("the `extract` frame stage ran");
         let frame = CasterFrame {
             device: &self.device,
             queue: &self.queue,

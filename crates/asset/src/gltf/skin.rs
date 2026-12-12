@@ -1,13 +1,11 @@
-//! A glTF `skin` as pure-data [`SkinData`]: inverse-bind matrices, bind-pose joint
-//! globals, each joint's local bind TRS and parent slot, its source node index and the
-//! skinned node's inverse. A skin binds to a mesh through a node referencing both, so
-//! the skeleton is keyed by mesh index. Globals are re-expressed relative to the skinned
+//! A glTF `skin` as pure-data [`SkinData`], keyed by mesh index: a skin binds to a
+//! mesh through a node referencing both. Globals are re-expressed relative to the skinned
 //! node so the palette is mesh-local, as the GPU skinning path expects.
 
 use super::import::File;
 use crate::mesh_data::{JointTransform, SkinData, Vertex};
 use glam::{Mat4, Quat, Vec3};
-use rusty_core::collections::Map;
+use rusty_core::collections::{Map, Set};
 
 fn node_globals(document: &gltf::Document) -> Map<usize, Mat4> {
     let mut globals = Map::default();
@@ -97,16 +95,83 @@ fn build_skin(
     parents: &Map<usize, usize>,
     mesh_inverse: Mat4,
 ) -> SkinData {
-    let joint_nodes: Vec<usize> = skin.joints().map(|j| j.index()).collect();
+    let joints: Vec<gltf::Node> = skin.joints().collect();
+    let inverse_bind = inverse_binds(skin, file, joints.len());
+    skeleton(&joints, inverse_bind, globals, parents, mesh_inverse)
+}
+
+/// Every node under the topmost animated nodes, as if a mesh sat at the origin.
+pub(super) fn animated_rig(file: &File) -> Option<SkinData> {
+    let document = file.document;
+    let parents = node_parents(document);
+    let targeted: Set<usize> = (document.animations())
+        .flat_map(|a| {
+            a.channels()
+                .map(|c| c.target().node().index())
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let under_target = |mut node: usize| {
+        for _ in 0..document.nodes().len() {
+            let Some(&up) = parents.get(&node) else {
+                return false;
+            };
+            if targeted.contains(&up) {
+                return true;
+            }
+            node = up;
+        }
+        false
+    };
+    let (mut joints, mut seen) = (Vec::new(), Set::default());
+    for node in document.nodes() {
+        let i = node.index();
+        if targeted.contains(&i) && !under_target(i) {
+            subtree(&node, &mut joints, &mut seen);
+        }
+    }
+    if joints.is_empty() {
+        return None;
+    }
+    let all: Vec<gltf::Node> = document.nodes().collect();
+    let nodes: Vec<gltf::Node> = joints.iter().map(|&i| all[i].clone()).collect();
+    let globals = node_globals(document);
+    let at = |n: &gltf::Node| globals.get(&n.index()).copied().unwrap_or(Mat4::IDENTITY);
+    let inverse_bind = nodes.iter().map(|n| at(n).inverse()).collect();
+    Some(skeleton(
+        &nodes,
+        inverse_bind,
+        &globals,
+        &parents,
+        Mat4::IDENTITY,
+    ))
+}
+
+fn subtree(node: &gltf::Node, out: &mut Vec<usize>, seen: &mut Set<usize>) {
+    if !seen.insert(node.index()) {
+        return;
+    }
+    out.push(node.index());
+    for child in node.children() {
+        subtree(&child, out, seen);
+    }
+}
+
+fn skeleton(
+    joints: &[gltf::Node],
+    inverse_bind: Vec<Mat4>,
+    globals: &Map<usize, Mat4>,
+    parents: &Map<usize, usize>,
+    mesh_inverse: Mat4,
+) -> SkinData {
+    let joint_nodes: Vec<usize> = joints.iter().map(|j| j.index()).collect();
     let slot_of: Map<usize, usize> = joint_nodes
         .iter()
         .enumerate()
         .map(|(slot, &node)| (node, slot))
         .collect();
-
-    let inverse_bind = inverse_binds(skin, file, joint_nodes.len());
-    let bind_global = skin
-        .joints()
+    let bind_global = joints
+        .iter()
         .map(|joint| {
             mesh_inverse
                 * globals
@@ -115,9 +180,9 @@ fn build_skin(
                     .unwrap_or(Mat4::IDENTITY)
         })
         .collect();
-    let local_bind = skin.joints().map(|j| local_transform(&j)).collect();
-    let names = skin
-        .joints()
+    let local_bind = joints.iter().map(local_transform).collect();
+    let names = joints
+        .iter()
         .enumerate()
         .map(|(slot, j)| {
             j.name()

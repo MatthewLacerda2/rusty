@@ -1,0 +1,95 @@
+name: scheduled
+# The one schedule (#2756): the only workflow with a `schedule:` trigger
+# (`test_workflow_hygiene.py`, `OneSchedule`, holds that). Every other scheduled run is started
+# from here by a `workflow_dispatch` with `scheduled=true`, so `ci`, `lint`,
+# `cargo-test`, `coverage` and `board` each keep their own name, run history,
+# concurrency group and `main-health` dedupe. The input is what tells such a
+# run from a hand proof run of a branch, which keeps `ci.yml`'s fixed proptest
+# seed; `main-health` files a dispatched run on `main`, and proof runs are
+# dispatched on their branch. No `run-name`: it would rename the run, and the
+# merge scripts find runs by name (`merging/verdict/runlist.py`).
+#
+# Each night `.github/scripts/scheduled.py` decides:
+# - Monday (UTC), or a hand dispatch with `force`: everything (`ci`, `lint`,
+#   `cargo-test` with `dead-pub`, `coverage`, `board`), whatever moved.
+# - Any other night: `ci`, `lint` and `cargo-test` only when `main`'s head
+#   differs from the head this workflow's previous *successful* run checked,
+#   by more than Markdown no code reads. A failed run checked nothing, so the
+#   next night retries. Otherwise nothing starts and the summary says why.
+#
+# A dispatch on a branch (`gh workflow run scheduled.yml --ref <branch> -f
+# force=true`) starts the others on that branch, the way a proof run is made.
+# `schedule:` fires only from the default branch, and GitHub disables it after
+# 60 days without repository activity; check the Actions tab if a week passes
+# with no run. A `GITHUB_TOKEN` may start a `workflow_dispatch` run (the
+# documented exception to "events the token makes start no workflow"), but the
+# run it starts fires no `workflow_run` when it completes, so `main-health`
+# never sees it (measured on `main`, #2778). So the `results` job waits for
+# every run `dispatch` started and fails this run naming each one not green
+# (`.github/scripts/scheduled_results.py`); `main-health` watches this
+# workflow, whose own run does fire it, and names those workflows from the
+# job's annotations. It also files this workflow's own red, since a broken
+# scheduler starts nothing.
+on:
+  # 03:07 UTC: off the hour, where GitHub's scheduler is least backed up.
+  schedule:
+    - cron: '7 3 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Start the full weekly set, whatever the day and whether the branch moved
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write  # start the other workflows, read this one's earlier runs and theirs
+
+# One decision at a time per branch, so two runs never both read the same
+# previous head and start the set twice. A run holds the group while `results`
+# waits, so the next night's queues behind it, never beside it.
+concurrency:
+  group: scheduled-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      started: ${{ steps.decide.outputs.started }}
+      since: ${{ steps.decide.outputs.since }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Decide tonight's runs and start them
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref_name }}
+          RUN_ID: ${{ github.run_id }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+        run: python3 .github/scripts/scheduled.py
+
+  # Waits for what `dispatch` started and fails naming each run not green (#2778).
+  # Skipped on a night that started nothing. Its limit sits above the script's
+  # own `WAIT_MINUTES`, so the verdict is written before the job is cut off, and
+  # above the slowest dispatched workflow's (`coverage`, `cargo-test`: 60 min a
+  # job) with room for runs queued behind `main`'s pushes.
+  results:
+    needs: dispatch
+    if: ${{ !cancelled() && needs.dispatch.outputs.started != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 165
+    steps:
+      - uses: actions/checkout@v7
+      - name: Wait for the started runs and carry their verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref_name }}
+          STARTED: ${{ needs.dispatch.outputs.started }}
+          SINCE: ${{ needs.dispatch.outputs.since }}
+          WAIT_MINUTES: '150'
+        run: python3 .github/scripts/scheduled_results.py

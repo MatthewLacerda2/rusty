@@ -4,7 +4,7 @@
 Two rules written in several files and held equal by hand until now:
 
 - **The cap** (#2363). nextest's `gpu` test group (read by
-  `slowest_tests.gpu_rule` as nextest reads it) and `MAX_CONCURRENT_HEADLESS`
+  `[test-groups]`) and `MAX_CONCURRENT_HEADLESS`
   (`crates/render/src/setup/budget.rs`) bound the same thing for the two runners;
   one edited alone is the #366 out-of-memory red. Every GPU override keeps the
   one filter. Beside
@@ -24,7 +24,6 @@ import re
 import unittest
 from pathlib import Path
 
-import slowest_tests
 from tests.workflows import jobs
 
 try:
@@ -95,7 +94,7 @@ NEEDS_TOML = unittest.skipUnless(tomllib, "tomllib needs Python 3.11+")
 @NEEDS_TOML
 class Cap(unittest.TestCase):
     def test_the_two_caps_are_equal(self):
-        self.assertEqual(slowest_tests.gpu_rule(NEXTEST_TEXT)[1], headless_cap(BUDGET.read_text()))
+        self.assertEqual(NEXTEST["test-groups"]["gpu"]["max-threads"], headless_cap(BUDGET.read_text()))
 
     def test_every_gpu_override_keeps_the_one_filter(self):
         self.assertEqual(len(gpu_filters(NEXTEST)), 1)
