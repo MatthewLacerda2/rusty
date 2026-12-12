@@ -60,7 +60,9 @@ impl Played<'_> {
             return None;
         }
         windows.iter().find_map(|window| {
-            let (from, to) = (span.0.max(window.start), span.1.min(window.end));
+            // A window past the clip's end ends with the clip, so it still lands.
+            let end = window.end.min(self.clip.duration);
+            let (from, to) = (span.0.max(window.start), span.1.min(end));
             let target = targets.get(&window.name).filter(|_| to > from)?;
             let piece = |a, b| {
                 self.bone
@@ -69,8 +71,8 @@ impl Played<'_> {
             Some(Warp {
                 target: target.clone(),
                 authored: piece(from, to),
-                remaining: piece(from, window.end),
-                share: (to - from) / (window.end - from),
+                remaining: piece(from, end),
+                share: (to - from) / (end - from),
                 weight: self.weight.clamp(0.0, 1.0),
                 travels: !self.bone.bake.position_xz,
                 turns: !self.bone.bake.rotation,

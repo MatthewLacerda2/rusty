@@ -625,7 +625,8 @@ A window is authored data, beside `events`, on a **montage** or on a graph
   "warps": [ { "name": "Strike", "start": 0.10, "end": 0.32 } ] }
 ```
 
-`start` and `end` are seconds in the clip, as event times are. The graph's
+`start` and `end` are seconds in the clip, as event times are; a window that
+runs past the clip's end ends with the clip. The graph's
 checks name a bad one by its path (`montages[0].warps[0]: end before start`): an
 empty or repeated name, a negative or non-finite time, an end not after its
 start, or windows on a blend-tree node.

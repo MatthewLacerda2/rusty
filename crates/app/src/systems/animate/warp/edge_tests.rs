@@ -110,3 +110,16 @@ fn a_target_cleared_mid_window_leaves_the_rest_authored() {
     );
     assert!(START < trace[24].time, "cleared inside the window");
 }
+
+#[test]
+fn a_window_past_the_clips_end_ends_with_the_clip() {
+    let mut g = graph("Idle", true, false);
+    g.montages[0].warps[0].end = 1.5;
+    let mut rig = Rig::new(g);
+    rig.tick();
+    rig.play("Jab");
+    rig.target("Strike", Vec3::new(2.5, 0.0, 0.5), None);
+    let trace = rig.run(TICKS);
+    let end = at(&trace, 1.0).position;
+    assert!(end.distance(Vec3::new(2.5, 0.0, 0.5)) < CM, "{end}");
+}
