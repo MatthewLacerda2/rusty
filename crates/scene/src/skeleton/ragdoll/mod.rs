@@ -1,8 +1,10 @@
+mod get_up;
 mod partial;
 mod preset;
 mod runtime;
 mod switch;
 
+pub use get_up::{Lie, GET_UP_DURATION};
 pub use partial::HitReact;
 pub use runtime::{critical_damping, Drive, RagdollRuntime, REACT_DURATION, REACT_STRENGTH};
 
@@ -137,16 +139,20 @@ impl Scene {
     /// The model's +Z and +X as drawn, in world space, taken through the skin's model axes
     /// so a mesh under a Blender export's turned `Armature` still bends its knees forward.
     fn front_and_side(&self, owner: u32) -> (Vec3, Vec3) {
-        let w = &self.world;
-        let model = w
-            .mesh(owner)
-            .and_then(|m| m.skin.as_ref()?.mesh_to_model_axes());
-        let to_mesh = model.map(|m| m.inverse());
         let axis = |model: Vec3| {
-            let local = to_mesh.map_or(model, |m| m.transform_vector3(model).normalize());
-            w.transform_direction(owner, local)
+            let local = self.model_axis_in_mesh(owner, model);
+            self.world.transform_direction(owner, local)
         };
         (axis(Vec3::Z), axis(Vec3::X))
+    }
+
+    /// A model-space direction (+Z is the front) in the skinned entity's own space.
+    fn model_axis_in_mesh(&self, owner: u32, model: Vec3) -> Vec3 {
+        let axes = self
+            .world
+            .mesh(owner)
+            .and_then(|m| m.skin.as_ref()?.mesh_to_model_axes());
+        axes.map_or(model, |m| m.inverse().transform_vector3(model).normalize())
     }
 
     fn collider_volume(&self, id: u32) -> f32 {

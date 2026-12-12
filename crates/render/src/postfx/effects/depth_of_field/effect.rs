@@ -1,5 +1,6 @@
-use super::super::{History, Owner, Pass, PassCx, PostEffect};
+use super::super::{touches, History, Owner, Pass, PassCx, PostEffect};
 use super::DofParams;
+use crate::draw::graph::FrameResource::{Effect, SceneColor, Velocity};
 use crate::gpu::commands::Commands;
 use crate::postfx::params::Gate;
 use crate::postfx::params::{effect_runs, PostSource};
@@ -19,6 +20,8 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
     passes: &[Pass::Scene {
         order: 10,
         run: focus,
+        // Its depths are the velocity target's.
+        touches: touches(&[SceneColor, Velocity], &[], &[Effect("depth_of_field")]),
     }],
 };
 

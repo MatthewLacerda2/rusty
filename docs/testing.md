@@ -281,29 +281,18 @@ its check and its command changed to match).
   (#2264): `build-test (default, 1/1)` runs the default suite (all but the GPU group,
   which the `dev` suite runs: *Which suite runs the GPU tests*), and `build-test (dev,
   1/2)` and `(dev, 2/2)` split the `dev` one with nextest's `--partition count:k/2`;
-  each prints its twenty slowest tests and where its time went, the GPU group's test-seconds over its cap against the rest's over the runner's cores (and both over the cores, the bound on lavapipe, where the GPU tests are CPU work) beside the shard's wall, per binary, and the least memory the runner had free while its tests ran (after the build) (step *Slowest tests*), keeps its JUnit report as a 7-day artifact named by the shard (`junit-build-test-dev-1of2`), and each runs the GPU and
+  each prints its twenty slowest tests (step *Slowest tests*, read from the shard's own `junit.xml`), and each runs the GPU and
   OIDN canaries again on its own runner (step *Canaries*), since a partition puts each
   canary in one shard only. Each feature set's first shard also runs its doctests, and
   the default entry the lint xtask's tests. CI runs on Linux only: its GPU tests run on
   lavapipe, and the real-GPU check is `make test-gpu` on the operator's desktop
   (*Which adapters a GPU tolerance holds on*). A job past three quarters of its
   `timeout-minutes` on `main` files an issue by itself (`ci_headroom.py`, `docs/linting.md`). See *The test runner* below.
-- **A pull request that adds a slow test is told** (#2350). Each suite job's *Slowest
-  tests* step first compares its report with the reports of the same leg and feature
-  set from `main`'s last three successful runs that kept every shard's (every shard
-  together, since a `count:` partition moves tests between shards), holds each test
-  to its longest time over them, and names those runs, their dates and commits: a
-  test merged after them reads as new. A test over 20 s (`slowest_tests.BUDGET`)
-  that `main` had under it, or lacked, prints `new over 20 s: <test> <seconds> (main:
-  <seconds or absent>)` and a warning annotation on the PR's checks when it is more
-  than 1.3× (`NOISE`) `main`'s time at the shard's pace: how much slower than
-  `main` the shard ran its heavy tests (`slowest_tests.pace`, printed as `pace:`),
-  so a runner slow across the shard does not name what it slowed; one over it on both sides prints once as `known`,
-  and one under it on `main` that did not grow that far as `near`
-  (`slowest_tests.is_new`). With no baseline (expired, a renamed entry) it says `no baseline: <why>` and
-  lists the tests over the budget. It informs, never gates, and exempts nothing: a test
-  that needs the time says why in its PR; one that does not is trimmed against what it
-  proves, still failing on the mutation it guards.
+- **Slow tests are read, not policed.** Each suite job's *Slowest tests* step prints the
+  twenty slowest tests of its shard from `target/nextest/ci/junit.xml`
+  (`.github/scripts/slowest_tests.py`): no comparison with `main`, no artifact. It
+  informs, never gates; a test that needs the time says why in its PR, one that does
+  not is trimmed against what it proves, still failing on the mutation it guards.
 - A test never reads a developer's game project (#782). `Harness::new` runs in a
   workspace of its own, `<out_dir>/workspace`, seeded fresh from the test-fixture
   project's scripts and the bundled ones, and the scene's relative script paths
@@ -376,8 +365,13 @@ which caches it, #1973). What it buys over `cargo test`:
   thread cannot take its neighbours with it.
 - **Every failure, summarised at the end** (`fail-fast = false`), instead of stopping
   at the first failing binary — the list an agent reads to decide what to fix. `make
-  test` goes on the same way across its four runs (nextest and doctests, both feature
+  test` goes on the same way across its runs (nextest and doctests, both feature
   sets), and fails at the end if any did.
+- **In parts that each fit one cloud tool call**: `make test PART=<part>` runs one of
+  `default` (the default suite), `dev1` to `dev4` (the `dev` suite by nextest's
+  `--partition count:k/4`, which nests in CI's two `dev` shards: a red `build-test
+  (dev, k/2)` re-runs as `PART="dev<k> dev<k+2>"`) and `doc` (both doctest runs);
+  plain `make test` runs them all.
 - **A hang is named, not waited out**: a test is flagged SLOW after 60 s and killed
   after 5 min.
 - **A fixed proptest seed in the gates, a random one in exploring** (#1800, #1852).
@@ -386,7 +380,8 @@ which caches it, #1973). What it buys over `cargo test`:
   Makefile exports it to every recipe), so a red proptest comes from the
   branch under test, never from a seed that happened to draw an old bug. An exported
   `PROPTEST_RNG_SEED` wins, to reproduce a reported seed. Exploring reports and never
-  blocks: the nightly `ci.yml` run and `make test-explore` draw fresh seeds
+  blocks: the scheduled `ci.yml` run (`scheduled.yml` starts it on every night `main`
+  moved, and every Monday) and `make test-explore` draw fresh seeds
   (`PROPTEST_CASES=<n>` for more cases). Whichever finds a case, commit its `cc` line
   with the fix, to the file proptest names when it fails: `proptest-regressions/<module
   path>.txt` beside the nearest folder holding the test's `lib.rs` (the root's for
@@ -398,12 +393,13 @@ which caches it, #1973). What it buys over `cargo test`:
 - **No retries.** A retried pass is still green, and a flaky test is a bug.
 
 `cargo test` still works and is still correct — nothing in the suite depends on the
-runner — but the gate is nextest. A nightly signal holds the promise: `cargo-test.yml`
-runs plain `cargo test`, both feature sets, on `main` every night, and a red run files
-itself through `main-health` (#981). It is what catches a test that **leaks
+runner — but the gate is nextest. A scheduled signal holds the promise: `cargo-test.yml`
+runs plain `cargo test`, both feature sets, on `main` every night after a merge and every
+Monday (`scheduled.yml`, the one schedule), and a red run fails the scheduler's run,
+which `main-health` files naming it (#981). It is what catches a test that **leaks
 process-wide state** (a moved working directory, a `static` left set): nextest's
 process per test hides one, but `cargo test`, which the mutation runs use too, puts a
-binary's tests in one process, so before the signal went nightly such a leak broke the
+binary's tests in one process, so before the signal ran on `main` such a leak broke the
 mutation baseline of every branch until a mutation run failed (#1042, #1069, #1337).
 It is a signal, not a PR gate, because it would add about two minutes to every PR's
 CI for a leak that only breaks the informational mutation runs (#1338).
@@ -749,9 +745,8 @@ cores (#985, #2363).
 Keep the two numbers equal; `make scripts` fails when they differ, and holds the
 nextest settings above (no retries, `fail-fast = false`, the timeouts) in place
 (`.github/scripts/tests/test_gpu_config.py`, #978). If a new GPU test makes CI run out
-of memory, **lower both to 1** before weakening the test. Every suite job prints the
-least memory its runner had free while its tests ran, after the build (a `memory:` line under *Slowest
-tests*, `.github/scripts/memory_floor.py`): read it before raising a cap.
+of memory, **lower both to 1** before weakening the test. Check the
+machine's free memory while the suite runs before raising a cap.
 
 **On your own machine** `make test` runs at your platform's number. A machine short on
 memory (check the machine: free memory while the suite runs, `free -g` or Activity
@@ -2011,7 +2006,7 @@ gate's summary). They once stayed on `cargo test` (#484), and the baseline broke
 times on a test the gate passed, each a test leaning on a process of its own (#1042,
 #1069, #1337) or, the last, two GPU tests each holding a renderer and waiting for a
 second (#1844): a runner unlike the gate's finds the next such difference in every
-branch's mutation run. Plain `cargo test` stays the nightly `cargo-test.yml` signal,
+branch's mutation run. Plain `cargo test` stays the scheduled `cargo-test.yml` signal,
 where a runner difference is the finding. The mutation jobs render: they install
 lavapipe and set `RUSTY_REQUIRE_GPU=1` (#785), and the nextest `gpu` group bounds them.
 Doctests are left out: nextest doesn't run them (`make test` does), so a mutant only a
@@ -2134,8 +2129,8 @@ each file a crash was found with. New interesting inputs accrete in the first
 corpus directory given, so point a long run at a scratch one before the
 committed corpus (`cargo +nightly fuzz run model_import /tmp/m fuzz/corpus/model_import`)
 and commit only a seed worth keeping. No CI job *runs* the fuzzer — fuzzing is run for as long as the
-operator wants; a short time-boxed CI smoke batch could be added later as a separate
-nightly workflow if regression pressure is wanted.
+operator wants; a short time-boxed CI smoke batch could be added later, started by
+`scheduled.yml` (the one schedule), if regression pressure is wanted.
 
 ## Parallel agent builds & disk
 

@@ -1,3 +1,4 @@
+use crate::draw::graph::FrameResource;
 use crate::draw::stack::StackPass;
 use crate::postfx::params::{effect_runs, Gate, PostSource};
 use crate::{RenderView, Renderer};
@@ -6,6 +7,7 @@ use rusty_core::settings::GraphicsSettings;
 use rusty_scene::Scene;
 
 pub(crate) mod assemble;
+pub(crate) mod declared;
 mod layout;
 mod passes;
 mod targets;
@@ -107,6 +109,8 @@ pub(crate) struct Composite {
     pub function: &'static str,
     pub slots: usize,
     pub textures: &'static [CompositeTexture],
+    /// Its passes' targets.
+    pub reads: &'static [FrameResource],
     pub pack: fn(&EffectCx, &mut [[f32; 4]]),
 }
 
@@ -119,13 +123,46 @@ pub(crate) struct Grade {
 
 pub(crate) enum Pass {
     /// Over the HDR scene, before the composite.
-    Scene { order: u16, run: ScenePass },
+    Scene {
+        order: u16,
+        run: ScenePass,
+        touches: Touches,
+    },
     Ldr {
         order: u16,
+        touches: Touches,
         /// Readies this frame (compile, upload) and says whether the pass runs.
         prepare: fn(&mut super::PostFx, &wgpu::Device, &EffectCx) -> bool,
         run: LdrRun,
     },
+}
+
+impl Pass {
+    pub(crate) fn touches(&self) -> &Touches {
+        match self {
+            Pass::Scene { touches, .. } | Pass::Ldr { touches, .. } => touches,
+        }
+    }
+}
+
+/// `last`: read as the previous frame left it, then written (a history target).
+#[derive(Debug)]
+pub(crate) struct Touches {
+    pub reads: &'static [FrameResource],
+    pub last: &'static [FrameResource],
+    pub writes: &'static [FrameResource],
+}
+
+pub(crate) const fn touches(
+    reads: &'static [FrameResource],
+    last: &'static [FrameResource],
+    writes: &'static [FrameResource],
+) -> Touches {
+    Touches {
+        reads,
+        last,
+        writes,
+    }
 }
 
 pub(crate) type ScenePass =

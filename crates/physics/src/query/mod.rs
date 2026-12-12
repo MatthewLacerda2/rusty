@@ -113,11 +113,20 @@ impl PhysicsWorld {
         hits
     }
 
+    pub fn first_surface_ahead(&self, origin: Vec3, dir: Vec3, max_toi: f32) -> Option<RayHit> {
+        self.first_surface(origin, dir, max_toi, |_| true)
+    }
+
     /// Sensors are passed through; a collider the origin starts inside is looked past, not hit
     /// at 0.
-    pub fn first_surface_ahead(&self, origin: Vec3, dir: Vec3, max_toi: f32) -> Option<RayHit> {
+    pub fn first_surface(
+        &self,
+        origin: Vec3,
+        dir: Vec3,
+        max_toi: f32,
+        accept: impl Fn(u32) -> bool,
+    ) -> Option<RayHit> {
         let ray = Ray::new(origin, dir.normalize());
-        let accept = |_: u32| true;
         let predicate = self.handle_accepts(&accept);
         let filter = QueryFilter::default()
             .exclude_sensors()

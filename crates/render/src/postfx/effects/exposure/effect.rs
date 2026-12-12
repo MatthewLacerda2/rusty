@@ -1,9 +1,11 @@
-use super::super::{Composite, EffectCx, History, Owner, Pass, PassCx, Phase, PostEffect};
+use super::super::{touches, Composite, EffectCx, History, Owner, Pass, PassCx, Phase, PostEffect};
 use super::ExposureParams;
+use crate::draw::graph::FrameResource::Effect;
 use crate::gpu::commands::Commands;
 use crate::motion::HistoryKey;
 use crate::postfx::params::Gate;
 use crate::postfx::params::PostSource;
+use crate::postfx::reads::SCENE_COLOR;
 use crate::{RenderView, Renderer};
 use rusty_components::{AutoExposure, ExposureMode};
 
@@ -22,12 +24,15 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
         function: "hdr",
         slots: 1,
         textures: &[],
+        reads: &[Effect("exposure")],
         pack,
     }],
     grade: &[],
     passes: &[Pass::Scene {
         order: 30,
         run: meter,
+        // The adapted EV of the frame before, which it eases from.
+        touches: touches(SCENE_COLOR, &[Effect("exposure")], &[Effect("exposure")]),
     }],
 };
 

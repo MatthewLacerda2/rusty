@@ -16,7 +16,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
 
 ## The retained scene
 - **A camera's mesh solids come from `render::scene`, not a walk of the ECS**. The
-  extract (`Renderer::extract_scene`, once per frame in `prepare_frame`) keeps one
+  extract (`Renderer::extract_scene`, once per frame in the `extract` frame stage) keeps one
   `RenderObject` per mesh entity per scene, updated from the change log
   (`ecs::changes`): a move re-places the object, any other change re-derives it, and a
   frame that changed nothing walks no object. A camera only culls the objects and
@@ -156,8 +156,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   the draw may use either.
 - wgpu, naga and naga_oil upgrade as a unit (`Cargo.toml`).
 
-## Reuse `render::gpu`
-Before building a layout or pipeline by hand, use these:
+## Reuse `render::gpu` before building a layout or pipeline by hand
 - `render::gpu::layout_entries`: one uniform, texture, sampler, depth or storage entry.
 - `render::gpu::groups`: the solid path's bind-group indices (`rusty_shadergen::groups`,
   by how often each changes, the per-draw group last). A solid-path pipeline layout is
@@ -172,12 +171,13 @@ Before building a layout or pipeline by hand, use these:
   (`is_sky`, `nearer`, `behind`, `before_near`, `on_far_plane`), never a 0 or 1 of its
   own. `make rules` (`depth-direction`) holds the Rust side; no check holds the WGSL,
   since a shader's `>= 1.0` or `max(` is mostly a colour or a weight, not depth.
-- `render::gpu::commands::Commands`: a camera's stages record into its one encoder
-  (`CameraCtx::commands`), each a row of `draw::camera::passes::CAMERA_PASSES` declaring
-  `[reads, writes, uploads]` (`draw::graph::Access`); the camera tests derive the order
-  (`draw::graph::order`), and debug builds panic on an undeclared counted write (a shared
-  resource's objects go in `draw::graph::tags`). A read-back maps through `after_send`;
-  an upload after a read is a recorded copy (`draw::camera::buffer`) or a `flush`.
+- `render::gpu::commands::Commands`: the frame's stages (`draw::frame::passes`, state on
+  `FrameCtx`) and a camera's (`CAMERA_PASSES`, into `CameraCtx::commands`) are rows declaring
+  `[reads, writes, uploads]`: new per-frame work is a row, never a line in `render`. One
+  check walks the frame rows with the camera rows spliced in where they run
+  (`draw::graph::order`; a read before its writer is only last frame's), and debug builds
+  panic on an undeclared counted write (a shared resource's objects go in `draw::graph::tags`).
+  A read-back maps through `after_send`; an upload after a read is a recorded copy or a `flush`.
 - `render::gpu::kept::Kept`: a bind group or draw kept across frames, rebuilt only
   when a resource its key names was replaced (the Hi-Z cull's, SSR's targets).
 - `render::gpu::fullscreen::Fullscreen`: any fullscreen-triangle pass (post-FX, SSAO,
@@ -215,8 +215,7 @@ in every layer. The vignette, the smallest real effect, is the worked example: g
   `POST_EFFECTS`: composite functions (`Phase::Hdr` before the grade, `Phase::Display`
   after it), grade functions (the LUT bake) and/or passes (`Pass::Scene` before the
   composite, `Pass::Ldr` after it; TAA has one of each), **each placed by the order
-  it declares**. Its WGSL
-  is a module at `engine/shaders/postfx/effects/<effect>.wgsl` with
+  it declares**. Its WGSL is a module at `engine/shaders/postfx/effects/<effect>.wgsl` with
   `#define_import_path postfx::effects::<effect>`: a function takes the colour, the
   `Frag` (composite only), one `texture_2d<f32>` per composite texture and one `vec4`
   per slot it declares, reads the chain's bindings from `postfx::frame`, and leaves
@@ -225,17 +224,18 @@ in every layer. The vignette, the smallest real effect, is the worked example: g
   ones to its `lazy_pipelines`). Its per-view targets are its own type in
   `PostFx::targets` (`effects::Targets`: `get_or` while it runs, `remove` when it
   doesn't; a resize drops every slot), never a `PostFx` field.
+- **Touches** — each pass's `touches(reads, last, writes)`: its targets as `Effect("<effect>")`,
+  `scene_color` as `postfx::reads::SCENE_COLOR`, a history in `last` and `writes`; a composite
+  lists its passes' targets in `reads`. The order check walks the chain where `post_fx` runs,
+  whose `CAMERA_PASSES` row is the chain's union (`effects::declared`), never hand-kept.
 - **Size** — a pass after TAA's (a `Pass::Scene` ordered after 15, and every
   `Pass::Ldr`) sizes its targets by `PostFx::chain_size`, **never** `full_size` or
-  `RenderView::scene_size()`, and refits when it changes. The two differ only while
-  TAA upscales the view (TAAU: a render scale below 1 with TAA on), when the
-  chain after TAA runs at the output's size, so a pass sized by the scene passes
-  every other test and goes wrong only there. A pass that reads the velocity
-  target or depth (scene-size) from a chain-size image maps its pixel by the size
-  ratio, as `motion_blur.wgsl`'s `velocity_at` does. A pass before TAA (depth of
-  field, SSR) sizes by `full_size`. `effects::chain_size_tests` scans each later
-  pass's files and fails on a scene size; a line that must read one says so inline
-  (`chain-size: scene <why>`).
+  `RenderView::scene_size()`, and refits when it changes: they differ only while TAA
+  upscales (TAAU), when the chain after TAA runs at the output's size, so a scene-sized
+  pass goes wrong only there. One reading velocity or depth (scene-size) from a
+  chain-size image maps its pixel by the ratio (`motion_blur.wgsl`'s `velocity_at`); one
+  before TAA (depth of field, SSR) sizes by `full_size`. `effects::chain_size_tests`
+  fails on a scene size; a line that must read one says so (`chain-size: scene <why>`).
 - **Composite textures** — a composite function that reads a texture of its effect's
   own (a target its pass drew, a texture it picked) declares it in its `textures`
   ([`CompositeTexture`](postfx/effects/textures.rs): a name and a `view` fn of the
@@ -249,8 +249,7 @@ in every layer. The vignette, the smallest real effect, is the worked example: g
   It asks through `EffectCx::runs(EFFECT.gate, on)`; no shared `match` names it. No
   quality preset gates an effect.
 - **History** — its `PostEffect::history`: `History::Reads(runs)` when it keeps
-  per-view state a later frame reads (TAA, SSIL, the fog), else
-  `History::None("<why>")`; the completeness gate requires one.
+  per-view state a later frame reads (TAA, SSIL, the fog), else `History::None("<why>")`.
 - **Quality** — an effect with a cost knob carries an `EffectQuality` selector and its
   `Custom` values on its settings, and its row in `core::settings::quality::QualityValues`
   (three `Levels`); its render code picks with `quality.pick(&graphics.quality.<row>, custom)`.
@@ -259,13 +258,14 @@ in every layer. The vignette, the smallest real effect, is the worked example: g
 - **Docs** — a `<!-- effect: <name> -->` section in `docs/api/Graphics.md` naming each
   tween path, its rows in the sorted function table, and its *Player options* row.
 - **Completeness** — `render::postfx::effects::completeness` fails when any layer lacks the
-  effect's part, or a composite texture it declares isn't bound and passed at its place in its own function's call. Pixels of every other effect stay byte-identical: no other offset or
-  struct moved. Three layers sit above this crate's live code: the authoring layer
-  (the field tables, `EFFECTS`, the camera's knob tables), handed in as an `Authored`,
-  and the `Graphics.*` registrars and the Inspector's sections. The gate's own cases
-  (`tests/post_effect_cases/`) fill those two with the renderer's effect names and so
-  cannot see either one missing: `tests/post_effect_layers.rs` hands the real ones in,
-  and is what catches a missing registrar or Inspector section.
+  effect's part, a composite texture it declares isn't bound and passed at its place in
+  its own function's call, or a pass's `Touches` is malformed. Pixels of every other
+  effect stay byte-identical: no other offset or struct moved. Three layers sit above
+  this crate's live code: the authoring layer (the field tables, `EFFECTS`, the camera's
+  knob tables), handed in as an `Authored`, and the `Graphics.*` registrars and the
+  Inspector's sections. The gate's own cases (`tests/post_effect_cases/`) fill those two
+  with the renderer's names and cannot see either missing: `tests/post_effect_layers.rs`
+  hands the real ones in, and catches a missing registrar or Inspector section.
 
 ## GPU tests
 - **The name says it renders**: in-crate tests are named `gpu_*`, integration tests

@@ -8,12 +8,25 @@ use crate::draw::graph::FrameResource::{self, *};
 pub(crate) struct CameraStage {
     pub name: &'static str,
     pub run: CameraPass,
-    pub access: Access,
+    pub declared: Declared,
 }
 
-/// Written before the cameras draw, or last frame's.
-#[cfg(test)]
-pub(crate) const FRAME_INPUTS: &[FrameResource] = &[Lights, Environment, RayTree, SsilSource];
+#[derive(Clone, Copy)]
+pub(crate) enum Declared {
+    Row(Access),
+    /// The post chain's: the union of its passes' (`postfx::effects::declared`), which
+    /// the order check walks one by one.
+    Chain,
+}
+
+impl CameraStage {
+    pub(crate) fn access(&self) -> Access {
+        match self.declared {
+            Declared::Row(access) => access,
+            Declared::Chain => crate::postfx::effects::declared::access(),
+        }
+    }
+}
 
 const fn stage(
     name: &'static str,
@@ -23,11 +36,11 @@ const fn stage(
     CameraStage {
         name,
         run,
-        access: Access {
+        declared: Declared::Row(Access {
             reads,
             writes,
             uploads,
-        },
+        }),
     }
 }
 
@@ -46,9 +59,17 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
     stage(
         "volumetric_fog",
         volumetric_fog,
-        [&[CameraUniform, Lights, ClusterLists], &[FogVolume], &[]],
+        [
+            &[CameraUniform, Lights, Shadows, ClusterLists],
+            &[FogVolume],
+            &[],
+        ],
     ),
-    stage("solids", batch_solids, [&[], &[SolidDraws], &[SolidDraws]]),
+    stage(
+        "solids",
+        batch_solids,
+        [&[SceneTables], &[SolidDraws], &[SolidDraws]],
+    ),
     stage(
         "occlusion",
         occlusion,
@@ -61,6 +82,7 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
             &[
                 CameraUniform,
                 Lights,
+                Shadows,
                 Environment,
                 ClusterLists,
                 FogVolume,
@@ -85,6 +107,7 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
             &[
                 CameraUniform,
                 Lights,
+                Shadows,
                 Environment,
                 RayTree,
                 SolidDraws,
@@ -112,6 +135,7 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
             &[
                 CameraUniform,
                 Lights,
+                Shadows,
                 Environment,
                 ClusterLists,
                 FogVolume,
@@ -131,6 +155,7 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
             &[
                 CameraUniform,
                 Lights,
+                Shadows,
                 Environment,
                 ClusterLists,
                 FogVolume,
@@ -160,9 +185,11 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
             &[
                 CameraUniform,
                 Lights,
+                Shadows,
                 Environment,
                 ClusterLists,
                 FogVolume,
+                Particles,
                 SceneDepth,
             ],
             &[SceneColor, SceneDepth, TaaReactive, EffectDraws],
@@ -179,22 +206,11 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         count,
         [&[SolidDraws, Culled, EffectDraws], &[], &[]],
     ),
-    stage(
-        "post_fx",
-        post_fx,
-        [
-            &[
-                CameraUniform,
-                Environment,
-                SceneColor,
-                SceneDepth,
-                Velocity,
-                TaaReactive,
-            ],
-            &[ChainOutput, TaaReactive],
-            &[],
-        ],
-    ),
+    CameraStage {
+        name: "post_fx",
+        run: post_fx,
+        declared: Declared::Chain,
+    },
     stage(
         "outline",
         outline,
@@ -212,9 +228,10 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
 ];
 
 /// What a pass drawing the batches through `groups::GLOBAL` reads.
-const GLOBALS_AND_SOLIDS: [FrameResource; 6] = [
+const GLOBALS_AND_SOLIDS: [FrameResource; 7] = [
     CameraUniform,
     Lights,
+    Shadows,
     Environment,
     ClusterLists,
     FogVolume,

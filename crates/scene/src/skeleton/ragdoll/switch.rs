@@ -25,6 +25,7 @@ impl Scene {
         };
         // The whole body: no running reaction or partial switch holds any of it now.
         self.ragdolls.forget(&bones);
+        self.ragdolls.cancel_get_ups(&bones);
         for &bone in &bones {
             let velocity = on.then(|| velocity(bone).unwrap_or_default());
             self.switch_body(bone, velocity, false);

@@ -56,6 +56,8 @@ pub struct NavigationGraph {
     pub(super) flood_cache: super::flood::FloodCache,
     pub(super) requests: std::cell::RefCell<super::request::PathQueue>,
     pub(super) islands: super::request::islands::Islands,
+    pub(crate) polygons: std::collections::BTreeMap<TileKey, super::polymesh::TilePolyMesh>,
+    pub(crate) polygon_builds: super::polymesh::PolygonBuilds,
 }
 
 impl NavigationGraph {
@@ -112,6 +114,8 @@ impl NavigationGraph {
             flood_cache: Default::default(),
             requests: Default::default(),
             islands: Default::default(),
+            polygons: Default::default(),
+            polygon_builds: Default::default(),
         }
     }
 

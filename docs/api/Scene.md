@@ -601,7 +601,10 @@ one name and never drift.
   empty node is an empty child; a `_LOD<n>` set of sibling nodes is one LODGroup (an
   Alt+D copy, `Crate_LOD0.001`, is a group of its own); what a skeleton's joint holds
   (a mesh on the joint, a gun under `Hand`) hangs from that bone's entity, so it
-  follows the animation. Returns the root's id. The spawn is a **linked prefab
+  follows the animation. Each skinned entity whose model has at least one clip (its own
+  or borrowed through `clipsFrom`) gets an `Animator` playing the model's first clip, as
+  Unity's model instance does, so `Animator.*` works with no `AddComponent`; a model
+  with no clips gets none. Returns the root's id. The spawn is a **linked prefab
   instance of the model** (#1637): every entity links to the model file, keyed by its
   node path, so a Scale Factor change (`Assets.SetModelImportSettings`) or a re-written
   file rebuilds the open scene's instances from the new import at once and every other
