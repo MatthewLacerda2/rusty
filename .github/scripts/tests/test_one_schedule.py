@@ -54,15 +54,34 @@ class Plan(unittest.TestCase):
                 self.assertEqual(todo[2].inputs, {"dead_pub": "true"})
 
 
+def dispatch_faults(text: str) -> list[str]:
+    """What keeps a workflow from being one the scheduler starts: the
+    `scheduled` input missing, a `run-name`, or a test of the old schedule."""
+    faults = []
+    if "  workflow_dispatch:\n    inputs:\n      scheduled:\n" not in text:
+        faults.append("no `scheduled` dispatch input")
+    if "\nrun-name:" in text:
+        faults.append("a `run-name` renames the run")
+    faults += [f"reads `{s}`" for s in ("event_name == 'schedule'", "github.event.schedule") if s in text]
+    return faults
+
+
+GOOD = "on:\n  workflow_dispatch:\n    inputs:\n      scheduled:\n        type: boolean\njobs:\n"
+
+
 class Dispatched(unittest.TestCase):
     def test_each_dispatched_workflow_takes_the_input_and_keeps_its_name(self):
         for workflow in scheduled.DISPATCHED:
-            text = read(workflow)
             with self.subTest(workflow=workflow):
-                self.assertIn("  workflow_dispatch:\n    inputs:\n      scheduled:\n", text)
-                self.assertNotIn("\nrun-name:", text)
-                self.assertNotIn("event_name == 'schedule'", text)
-                self.assertNotIn("github.event.schedule", text)
+                self.assertEqual(dispatch_faults(read(workflow)), [])
+
+    def test_the_check_flags_a_missing_input_a_run_name_and_the_old_schedule(self):
+        self.assertEqual(dispatch_faults(GOOD), [])
+        bad = ("on:\n  workflow_dispatch:\njobs:\n", "name: ci\nrun-name: 'ci: x'\n" + GOOD,
+               GOOD + "    if: github.event_name == 'schedule'\n", GOOD + "    if: github.event.schedule == 'x'\n")
+        for text in bad:
+            with self.subTest(text=text):
+                self.assertNotEqual(dispatch_faults(text), [])
 
     def test_cargo_tests_dead_pub_job_follows_its_input(self):
         text = read("cargo-test.yml")

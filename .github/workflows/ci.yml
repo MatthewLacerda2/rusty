@@ -28,6 +28,17 @@ on:
         type: boolean
         default: false
 
+# Cancel superseded runs (#482), and only those (#930): a new push to a ready PR
+# makes its previous run stale, so that run is cancelled instead of finishing
+# beside the new one. Only a *ready* PR's runs share a group; a draft's runs
+# (whose gating jobs skip anyway) and every other event (push to `main`, a
+# dispatch, whether a proof run or one `scheduled.yml` started) are keyed on
+# their own run id, so each of those finishes — a shared group would still let
+# a newer run replace a *pending* one, even with cancel-in-progress off. Only a
+# push (`synchronize`) cancels: `ready_for_review` and `reopened` carry the same
+# commit as the run they would meet, so cancelling it would throw away a run of
+# the head. `mergeable`'s `superseded` (#515, #562) still tells the two apart,
+# as a safety net.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}

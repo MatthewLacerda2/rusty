@@ -10,7 +10,9 @@ name: main-health
 # the scheduled `cargo-test` signal (#981, #1338), which files when it goes
 # red, since its red *is* its finding: a red run
 # is a test that leans on nextest's process-per-test, and its `dead-pub` job's red
-# is that signal producing no report (#1205). There is no `docs` workflow: the rustdoc build is
+# is that signal producing no report (#1205). And `scheduled` itself (#2756): every
+# other scheduled run starts from it, so a broken scheduler stops them all, and
+# its red is filed like theirs. There is no `docs` workflow: the rustdoc build is
 # gated by lint.yml, and the Pages deploy was dropped (#509).
 #
 # Its own file rather than a job in ci.yml: `workflow_run` sees the *finished*
@@ -24,7 +26,7 @@ name: main-health
 # cancelled run. An informational signal: it never fails this job.
 on:
   workflow_run:
-    workflows: [ci, lint, coverage, cargo-test]
+    workflows: [ci, lint, coverage, cargo-test, scheduled]
     types: [completed]
     branches: [main]
   # Replay any past run to see what this would file. Dry-run by default, so a
@@ -56,12 +58,18 @@ jobs:
     runs-on: ubuntu-24.04
     # PR runs are out of scope — their author already sees them. A scheduled
     # run is a `workflow_dispatch` on `main` that `scheduled.yml` started (the
-    # one schedule, #2756); a hand proof run is dispatched on its branch, which
-    # the trigger's `branches: [main]` already leaves out. The script re-checks
-    # branch and event, so a dispatched run id gets the same filter.
+    # one schedule, #2756), and `scheduled.yml`'s own run is a `schedule`; a
+    # hand proof run is dispatched on its branch, which the trigger's
+    # `branches: [main]` already leaves out. The script re-checks branch and
+    # event, so a dispatched run id gets the same filter. Whether GitHub fires
+    # `workflow_run` for a run the scheduler's `GITHUB_TOKEN` dispatched is not
+    # documented, so the scheduler also replays each workflow's newest
+    # dispatched run through this script the next night (`scheduled_sweep.py`);
+    # both paths write only when the issue's last note differs.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event.workflow_run.event == 'push' ||
+      github.event.workflow_run.event == 'schedule' ||
       github.event.workflow_run.event == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v7

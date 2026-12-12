@@ -22,7 +22,12 @@ name: scheduled
 # `schedule:` fires only from the default branch, and GitHub disables it after
 # 60 days without repository activity; check the Actions tab if a week passes
 # with no run. A `GITHUB_TOKEN` may start a `workflow_dispatch` run (the
-# documented exception to "events the token makes start no workflow").
+# documented exception to "events the token makes start no workflow"). Whether
+# such a run's completion fires `main-health.yml`'s `workflow_run` is not
+# documented, so before dispatching, the job replays each dispatched workflow's
+# newest completed run on `main` through `main-health` (`scheduled_sweep.py`):
+# a red scheduled run is filed at most a night late whatever GitHub does.
+# `main-health` watches this workflow too, since a broken scheduler starts nothing.
 on:
   # 03:07 UTC: off the hour, where GitHub's scheduler is least backed up.
   schedule:
@@ -37,6 +42,7 @@ on:
 permissions:
   contents: read
   actions: write  # start the other workflows, and read this one's earlier runs
+  issues: write   # the replay files a red scheduled run, as main-health.yml does
 
 # One decision at a time per branch, so two runs never both read the same
 # previous head and start the set twice.
@@ -47,10 +53,20 @@ concurrency:
 jobs:
   dispatch:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # The replay re-reads a lagging jobs API up to two minutes per run.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - name: File last night's scheduled runs through main-health
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref_name }}
+        run: python3 .github/scripts/scheduled_sweep.py
       - name: Decide tonight's runs and start them
+        # A replay that failed still lets tonight's runs start; the job stays
+        # red, so the next night re-checks its head and `main-health` files it.
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

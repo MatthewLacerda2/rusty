@@ -13,7 +13,8 @@
 # this script.
 set -euo pipefail
 
-WATCHED='ci lint coverage cargo-test'
+# Kept equal to main-health.yml's `workflow_run.workflows` (`test_one_schedule.py`).
+WATCHED='ci lint coverage cargo-test scheduled'
 LABEL=bug
 
 run=$(gh api "repos/$REPO/actions/runs/$RUN_ID")
@@ -22,7 +23,8 @@ wf=$(field name); event=$(field event); branch=$(field head_branch)
 sha=$(field head_sha); url=$(field html_url); run_concl=$(field conclusion)
 
 # A scheduled run is a `workflow_dispatch` on `main` that scheduled.yml started
-# (the one schedule, #2756); nothing else dispatches these workflows on `main`,
+# (the one schedule, #2756), and scheduled.yml's own run is a `schedule` (or a
+# hand `workflow_dispatch` of it); nothing else dispatches these workflows on `main`,
 # and a hand proof run, dispatched on its branch, fails the branch test. A dry
 # run evaluates a dispatched run off `main` as well, so a branch that changes
 # the scheduler can replay its own runs (nothing is written).
@@ -31,7 +33,7 @@ if [[ $branch != main && $event == workflow_dispatch && ${DRY_RUN:-} == true ]];
   branch=main
 fi
 if [[ " $WATCHED " != *" $wf "* ]] || [[ $branch != main ]] \
-  || [[ $event != push && $event != workflow_dispatch ]]; then
+  || [[ $event != push && $event != schedule && $event != workflow_dispatch ]]; then
   echo "run $RUN_ID is '$wf' on '$branch' via '$event' — not a watched main run; nothing to do"
   exit 0
 fi
