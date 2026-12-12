@@ -8,7 +8,7 @@ description: Run a set of issues from board to merged — how many branches at o
 The user writes many issues and asks for them in batches, leaving how many and in
 what order to you. CLAUDE.md holds the rules a batch runs on (the limits per kind
 of agent, one worktree per branch, stage labels, branch names, draft on the first
-commit, ≈3 attempts then hand back); `cloud-brief.md` holds what every coder
+commit); `cloud-brief.md` holds what every coder
 follows; `ci-merge` holds the merge queue. This skill is how the orchestrator runs
 a batch on top of them.
 
@@ -366,8 +366,8 @@ the `Kind:` line every bug issue carries and what `make board` checks of it:
 
 ## Hand-backs and human checks
 
-**Save, ask, move on.** On ≈3 attempts or a decision that is genuinely the
-user's (the five kinds, a departure from the issue): push, mark the PR draft,
+**Save, ask, move on.** On a decision that is genuinely the user's (the five
+kinds, a departure from the issue): push, mark the PR draft,
 write the reason in the description and an issue comment, and take the next
 startable work. The branch stops, never the batch. A call the issue did not
 foresee is not the user's when Unity has an answer.
@@ -413,8 +413,8 @@ checks and the `planning`+`human` issues. Then `make rebriefs ARGS="--since <bat
 start>"`: briefs per issue, issues that took one brief, re-briefs by `Round:`, and
 briefs by the size of the merged pull request, naming each past 2,000 changed
 lines (*An issue that crosses layers is staged*).
-A cause that dominates is what the next infrastructure issue attacks (CLAUDE.md,
-*Once is a case; twice is a root*), and `unstated` means a re-brief left its
+A cause that dominates is what the next infrastructure issue attacks (`filing-a-bug.md`,
+step 4: twice is a root), and `unstated` means a re-brief left its
 line out. `make coder-cost` then says what those sessions cost in
 wall-clock (sandbox, reading to the first edit, gates, the rest; first briefs
 against rounds) from the run logs of the coder routines still listed, adding to
