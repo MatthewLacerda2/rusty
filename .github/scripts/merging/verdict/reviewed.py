@@ -11,7 +11,7 @@ request that does not say what was decided ([`refusal`]), before any push:
   record `independent-review`, *Answering the findings*, has the orchestrator
   write; or **`No review: <reason>`** ([`WAIVED`]), the written exemption, with
   a reason on the same line (an empty one does not count). A path table cannot
-  decide when a review is needed (`make review-level` sets only its level), so
+  decide when a review is needed (`make review-level` only names the paths), so
   the written decision is what is read.
 - **Only from someone who can push** ([`ghrest.can_push`]): the repository is
   public, and anyone may comment.
