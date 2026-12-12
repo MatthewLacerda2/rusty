@@ -32,7 +32,9 @@ The steps and the traps. `CLAUDE.md` says why merging is serialized; this is how
 
     make gates           # a review round's session: make round-gates
 
-All green, fastest-failing first (a round's: only those its diff can break).
+All green, fastest-failing first (a round's: only those its diff can break), run
+on the committed tree: each gate that passes stamps the commit it ran on, and the
+ready hook refuses a PR whose head lacks them (`docs/linting.md`, *The ready hook*).
 The `Makefile`'s `GATES` list mirrors `.github/workflows/{ci,lint}.yml` (`make
 scripts` fails when they drift), and `make help` names each gate.
 

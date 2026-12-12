@@ -72,6 +72,12 @@ nothing to wait for.
   reads it, labels it `queue`, and the watch merges it the moment its CI is
   green. **Never add the `queue` label yourself**: it is the orchestrator's
   go-ahead after reading your diff.
+- **A hook holds the gates' half of that claim** (`ready_gate.py`): readying is
+  refused unless the gates are stamped at the PR's head on a clean checkout, and
+  the refusal names each missing gate and its command. A gate stamps only the
+  commit it ran on, so **commit before the gates, not after**: a gate run on
+  uncommitted edits stamps nothing usable. A merge of `main` with no hand edit
+  keeps the stamps (*Update once, last*).
 - For a proof run on a draft, dispatch the workflow on the branch instead of
   readying: `gh workflow run ci.yml --ref <branch>` (without `gh`, the GitHub MCP
   `actions_run_trigger` does the same). It runs the gates and nothing else.
@@ -140,6 +146,11 @@ What cloud coders' run logs taught; each one cost a coder real time.
   background at ten minutes is waited for in the foreground before anything else
   (an `until` loop on its log, each check under ten minutes, until the log shows
   the run ended). No check can see a coder's turn, so this rule is prose only.
+- **The session starts building `target/` for you.** The session-start hook
+  builds clippy's and the tests' compiles in the background (`target/warm.log`,
+  done at `warm: finished`; `docs/testing.md`, *A cloud session's warm-up*), so
+  read and write first. A gate that prints `Blocking waiting for file lock` is
+  waiting for that build: wait with it, never kill it.
 - **Every call fits in ten minutes.** A cold `make gates` in the container takes
   far longer, and even warm, the whole `make test` does, so split them, one call
   each, so every result comes back in the call that ran it:
