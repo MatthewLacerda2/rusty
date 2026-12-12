@@ -1,8 +1,9 @@
 //! The backup lifecycle's cells the other tests leave: a scene that matches its file again
 //! (an Undo back to it) settles its older backup; a mark that reads clean writes and settles
-//! nothing, so a crash backup taken before this run stays offered.
+//! nothing, and a match settles only what this run wrote, so a crash backup taken before this
+//! run stays offered.
 
-use super::{folder_name, offers, write, write_unsaved};
+use super::{file_at, folder_name, offers, write, write_unsaved};
 use crate::save_to_file;
 use crate::scenes::save_all;
 use crate::scenes::tests::{files, open};
@@ -107,4 +108,24 @@ fn a_scene_the_mark_reads_saved_leaves_an_earlier_runs_crash_backup_offered() {
     found.sort();
     crashed.sort();
     assert_eq!(found, crashed, "a clean mark settles nothing");
+}
+
+#[test]
+fn a_scene_edited_back_to_its_file_leaves_an_earlier_runs_crash_backup_offered() {
+    let dir = rusty_test_support::temp::dir();
+    let backups = dir.join("backups");
+    let (base, level) = files(&dir);
+    let mut scene = open(&base, &level);
+    save_all(&scene, Some(&base)).unwrap();
+    // Left by a run that crashed: written straight to disk, not by this process.
+    let crashed = file_at(&backups.join(folder_name(&level)), LATER_MS);
+    std::fs::create_dir_all(crashed.parent().unwrap()).unwrap();
+    std::fs::write(&crashed, "{}").unwrap();
+    rename_door(&mut scene);
+    assert!(scene.undo().is_some());
+    assert!(scene.edited_since_recorded(&level), "the mark reads edited");
+    let written = write_unsaved(&backups, &scene, Some(&base), LATER_MS + 1).unwrap();
+    assert!(written.is_empty(), "the set matches its files: {written:?}");
+    let found: Vec<_> = offers(&backups).into_iter().map(|o| o.backup).collect();
+    assert_eq!(found, [crashed], "this run wrote none of level's backups");
 }
