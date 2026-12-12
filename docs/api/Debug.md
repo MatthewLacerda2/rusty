@@ -540,6 +540,7 @@ Each `<entity>` (also what `Debug.SnapshotEntity(id)` returns):
                  "graph": "guard.animgraph", "graph_enabled": true, "node": "Locomotion",
                  "layers": [ { "name": "UpperBody", "weight": 1.0, "node": "Aim" } ],
                  "apply_root_motion": false, "root_bone": "",         // #1745
+                 "bake_rotation_into_pose": false, "bake_position_xz_into_pose": false,
                  "root_motion": { "position": [x,y,z], "yaw": .. },   // last step, degrees
                  "montages": [ { "slot": "UpperBody", "montage": "Reload",  // #1894, runtime
                                  "section": "Default", "time": .., "weight": ..,
