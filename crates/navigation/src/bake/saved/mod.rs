@@ -6,6 +6,7 @@
 mod bytes;
 mod file;
 mod fingerprint;
+mod links;
 mod polys;
 #[cfg(test)]
 mod tests;

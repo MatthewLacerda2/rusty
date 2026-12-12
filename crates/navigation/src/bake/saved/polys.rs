@@ -40,57 +40,28 @@ fn u8_of(r: &mut Reader) -> Result<u8, String> {
     Ok(r.take(1)?[0])
 }
 
+fn bad() -> String {
+    "a polygon out of range".to_string()
+}
+
 pub(super) fn decode(
     r: &mut Reader,
     key: TileKey,
     side: i32,
     spacing: f32,
 ) -> Result<TilePolyMesh, String> {
-    let bad = || "a polygon out of range".to_string();
     let corner = |k: i32| k.checked_mul(2 * side)?.checked_sub(1);
     if corner(key.0).zip(corner(key.1)).is_none() {
         return Err(bad());
     }
     let mut m = TilePolyMesh::empty(key, side, spacing);
-    let count = r.u32()? as usize;
-    if count > u16::MAX as usize {
-        return Err(bad());
-    }
-    let lattice = 2 * side as u32;
-    for _ in 0..count {
-        let (x, z, y) = (u16_of(r)?, u16_of(r)?, r.f32()?);
-        if u32::from(x) > lattice || u32::from(z) > lattice || !y.is_finite() {
-            return Err(bad());
-        }
-        m.verts.push(PolyVert { x, z, y });
-    }
+    verts(r, &mut m, 2 * side as u32)?;
     let polys = r.u32()? as usize;
     if polys >= TILE_EDGE as usize {
         return Err(bad());
     }
     for _ in 0..polys {
-        let (n, area) = (u8_of(r)?, u8_of(r)?);
-        if !(3..=MAX_POLY_VERTS as u8).contains(&n) || usize::from(area) >= MAX_AREAS {
-            return Err(bad());
-        }
-        let mut p = Poly {
-            verts: [0; MAX_POLY_VERTS],
-            neis: [NO_NEIGHBOUR; MAX_POLY_VERTS],
-            count: n,
-            area,
-        };
-        let n = usize::from(n);
-        for i in 0..n {
-            p.verts[i] = u16_of(r)?;
-        }
-        for i in 0..n {
-            p.neis[i] = u16_of(r)?;
-        }
-        let sound_nei = |v: u16| v == NO_NEIGHBOUR || (v as usize) < polys || v & !3 == TILE_EDGE;
-        let in_range = p.vertices().iter().all(|&v| (v as usize) < count);
-        if !in_range || !p.neighbours().iter().all(|&v| sound_nei(v)) {
-            return Err(bad());
-        }
+        let p = poly(r, m.verts.len(), polys)?;
         let (vert_count, tri_count) = (u8_of(r)?, u8_of(r)?);
         let last = m.detail.last().copied().unwrap_or_default();
         m.detail.push(PolyDetail {
@@ -101,6 +72,53 @@ pub(super) fn decode(
         });
         m.polys.push(p);
     }
+    detail(r, &mut m)?;
+    m.rebuild_tree();
+    Ok(m)
+}
+
+fn verts(r: &mut Reader, m: &mut TilePolyMesh, lattice: u32) -> Result<(), String> {
+    let count = r.u32()? as usize;
+    if count > u16::MAX as usize {
+        return Err(bad());
+    }
+    for _ in 0..count {
+        let (x, z, y) = (u16_of(r)?, u16_of(r)?, r.f32()?);
+        if u32::from(x) > lattice || u32::from(z) > lattice || !y.is_finite() {
+            return Err(bad());
+        }
+        m.verts.push(PolyVert { x, z, y });
+    }
+    Ok(())
+}
+
+fn poly(r: &mut Reader, verts: usize, polys: usize) -> Result<Poly, String> {
+    let (n, area) = (u8_of(r)?, u8_of(r)?);
+    if !(3..=MAX_POLY_VERTS as u8).contains(&n) || usize::from(area) >= MAX_AREAS {
+        return Err(bad());
+    }
+    let mut p = Poly {
+        verts: [0; MAX_POLY_VERTS],
+        neis: [NO_NEIGHBOUR; MAX_POLY_VERTS],
+        count: n,
+        area,
+    };
+    let n = usize::from(n);
+    for v in &mut p.verts[..n] {
+        *v = u16_of(r)?;
+    }
+    for v in &mut p.neis[..n] {
+        *v = u16_of(r)?;
+    }
+    let sound_nei = |v: u16| v == NO_NEIGHBOUR || (v as usize) < polys || v & !3 == TILE_EDGE;
+    let in_range = p.vertices().iter().all(|&v| (v as usize) < verts);
+    if !in_range || !p.neighbours().iter().all(|&v| sound_nei(v)) {
+        return Err(bad());
+    }
+    Ok(p)
+}
+
+fn detail(r: &mut Reader, m: &mut TilePolyMesh) -> Result<(), String> {
     let last = m.detail.last().copied().unwrap_or_default();
     for _ in 0..last.vert_base + u32::from(last.vert_count) {
         let v = DetailVert {
@@ -123,6 +141,5 @@ pub(super) fn decode(
             m.detail_tris.push(t);
         }
     }
-    m.rebuild_tree();
-    Ok(m)
+    Ok(())
 }

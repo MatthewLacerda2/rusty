@@ -62,21 +62,7 @@ pub(super) fn edge_points(
     };
     let mut keep = vec![0usize, last];
     while keep.len() - 2 < MAX_EDGE_EXTRA {
-        let mut worst: Option<(f32, usize, usize)> = None;
-        for w in 0..keep.len() - 1 {
-            let (k0, k1) = (keep[w], keep[w + 1]);
-            for k in k0 + 1..k1 {
-                let Some(h) = samples[k].2 else {
-                    continue;
-                };
-                let line = y(k0) + (y(k1) - y(k0)) * (k - k0) as f32 / (k1 - k0) as f32;
-                let err = (h - line).abs();
-                if err > tol && worst.is_none_or(|(e, _, _)| err > e) {
-                    worst = Some((err, w + 1, k));
-                }
-            }
-        }
-        let Some((_, slot, k)) = worst else {
+        let Some((slot, k)) = worst_gap(&samples, &keep, &y, tol) else {
             break;
         };
         keep.insert(slot, k);
@@ -89,6 +75,30 @@ pub(super) fn edge_points(
             y: y(k),
         })
         .collect()
+}
+
+/// The sample farthest past `tol` from its kept neighbours' line: its slot in `keep`, its index.
+fn worst_gap(
+    samples: &[(f32, f32, Option<f32>)],
+    keep: &[usize],
+    y: &dyn Fn(usize) -> f32,
+    tol: f32,
+) -> Option<(usize, usize)> {
+    let mut worst: Option<(f32, usize, usize)> = None;
+    for w in 0..keep.len() - 1 {
+        let (k0, k1) = (keep[w], keep[w + 1]);
+        for (k, s) in samples.iter().enumerate().take(k1).skip(k0 + 1) {
+            let Some(h) = s.2 else {
+                continue;
+            };
+            let line = y(k0) + (y(k1) - y(k0)) * (k - k0) as f32 / (k1 - k0) as f32;
+            let err = (h - line).abs();
+            if err > tol && worst.is_none_or(|(e, _, _)| err > e) {
+                worst = Some((err, w + 1, k));
+            }
+        }
+    }
+    worst.map(|(_, slot, k)| (slot, k))
 }
 
 pub(super) fn detail(

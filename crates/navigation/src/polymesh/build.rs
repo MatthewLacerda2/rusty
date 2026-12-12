@@ -102,21 +102,7 @@ impl NavigationGraph {
             {
                 break;
             }
-            let ids: Vec<u16> = c
-                .verts
-                .iter()
-                .map(|v| {
-                    *index.entry((v.x, v.z, v.y.to_bits())).or_insert_with(|| {
-                        let lattice = |c: i32| (2 * c) as u16;
-                        m.verts.push(PolyVert {
-                            x: lattice(v.x),
-                            z: lattice(v.z),
-                            y: v.y,
-                        });
-                        (m.verts.len() - 1) as u16
-                    })
-                })
-                .collect();
+            let ids = vertex_ids(&mut m, &mut index, c);
             let n = ids.len();
             for i in 0..n {
                 if let Some(side) = c.verts[i].nei.checked_sub(EDGE) {
@@ -248,4 +234,26 @@ impl NavigationGraph {
         }
         out
     }
+}
+
+/// The contour's corners as the tile's vertex indices, a corner two contours share named once.
+fn vertex_ids(
+    m: &mut TilePolyMesh,
+    index: &mut BTreeMap<(i32, i32, u32), u16>,
+    c: &Contour,
+) -> Vec<u16> {
+    let lattice = |c: i32| (2 * c) as u16;
+    c.verts
+        .iter()
+        .map(|v| {
+            *index.entry((v.x, v.z, v.y.to_bits())).or_insert_with(|| {
+                m.verts.push(PolyVert {
+                    x: lattice(v.x),
+                    z: lattice(v.z),
+                    y: v.y,
+                });
+                (m.verts.len() - 1) as u16
+            })
+        })
+        .collect()
 }

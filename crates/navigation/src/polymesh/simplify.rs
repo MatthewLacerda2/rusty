@@ -54,6 +54,12 @@ pub(super) fn simplify(raw: &[RawVert], max_error: f32) -> Vec<SVert> {
             keep.insert(at + 1, f);
         }
     }
+    corners(raw, &keep)
+}
+
+/// The kept corners, each with the edge leaving it, joined where two fall on one cell.
+fn corners(raw: &[RawVert], keep: &[usize]) -> Vec<SVert> {
+    let n = raw.len();
     let mut out: Vec<SVert> = keep
         .iter()
         .map(|&k| {

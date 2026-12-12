@@ -1,18 +1,16 @@
 //! Little-endian: `RNAV`, format `u32`, fingerprint `u64`, bounds and spacing `f32`, tile side
 //! `u32`, then the tiles: key `i32`s, fingerprint, baked then pre-erosion columns (span count; if
 //! any, cell starts and spans: floor, ceiling `f32`, area `u8`, plane sign bits or [`PLANE`] and
-//! three `f32`s, floor `f32`), the links leaving it, ends in world cells, and its polygons. A
+//! three `f32`s, floor `f32`), the links leaving it (`links.rs`), and its polygons (`polys.rs`). A
 //! truncated, NaN or inconsistent file is refused whole.
 
-use glam::{Vec2, Vec3};
+use glam::Vec2;
 
 use super::bytes::{put, putf, Reader};
 use crate::polymesh::TilePolyMesh;
 
 use super::super::super::grid::MAX_TILE_SIDE;
-use super::super::super::{
-    LinkEnd, NavSpan, OffMeshLink, OffMeshLinkKind, Surface, TileKey, MAX_AREAS, WALKABLE_AREA,
-};
+use super::super::super::{NavSpan, OffMeshLink, Surface, TileKey, MAX_AREAS};
 
 const MAGIC: &[u8; 4] = b"RNAV";
 pub(super) const FORMAT: u32 = 4;
@@ -71,7 +69,9 @@ pub(super) fn encode(s: &Saved) -> Vec<u8> {
             layer.spans.iter().for_each(|sp| span(&mut out, sp));
         }
         put(&mut out, t.links.len() as u32);
-        t.links.iter().for_each(|l| link(&mut out, l));
+        t.links
+            .iter()
+            .for_each(|l| super::links::encode(&mut out, l));
         super::polys::encode(&mut out, &t.polys);
     }
     out
@@ -93,21 +93,7 @@ fn span(out: &mut Vec<u8>, sp: &NavSpan) {
     putf(out, f.floor);
 }
 
-fn link(out: &mut Vec<u8>, l: &OffMeshLink) {
-    out.push(kind_byte(l.kind));
-    (l.start.to_array().iter().chain(&l.end.to_array())).for_each(|&v| putf(out, v));
-    for e in [l.from, l.to] {
-        out.extend(e.gx.to_le_bytes());
-        out.extend(e.gz.to_le_bytes());
-        put(out, e.layer);
-    }
-    out.push(u8::from(l.bidirectional));
-    putf(out, l.cost_override);
-    out.push(l.area);
-}
-
-pub(super) fn decode(bytes: &[u8]) -> Result<Saved, String> {
-    let mut r = Reader(bytes);
+fn header(r: &mut Reader) -> Result<(u64, Shape, u64), String> {
     if r.take(4)? != MAGIC {
         return Err("not a navmesh file".into());
     }
@@ -127,6 +113,12 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Saved, String> {
     if !finite || shape.spacing <= 0.0 || cells == 0 || cells > MAX_TILE_CELLS {
         return Err("grid out of range".into());
     }
+    Ok((fingerprint, shape, cells))
+}
+
+pub(super) fn decode(bytes: &[u8]) -> Result<Saved, String> {
+    let mut r = Reader(bytes);
+    let (fingerprint, shape, cells) = header(&mut r)?;
     let count = r.u32()?;
     let mut tiles: Vec<SavedTile> = Vec::with_capacity((count as usize).min(r.0.len() / 28));
     for _ in 0..count {
@@ -140,7 +132,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Saved, String> {
         let fingerprint = u64::from_le_bytes(r.array()?);
         let baked = layer(&mut r, cells)?;
         let raw = layer(&mut r, cells)?;
-        let links = links(&mut r, key, shape.side as i32)?;
+        let links = super::links::decode(&mut r, key, shape.side as i32)?;
         let polys = super::polys::decode(&mut r, key, shape.side as i32, shape.spacing)?;
         tiles.push(SavedTile {
             key,
@@ -178,7 +170,7 @@ pub(super) fn first_baked_span(bytes: &[u8]) -> Option<usize> {
         }
         layer(&mut r, cells).ok()?;
         layer(&mut r, cells).ok()?;
-        links(&mut r, key, side as i32).ok()?;
+        super::links::decode(&mut r, key, side as i32).ok()?;
         super::polys::decode(&mut r, key, side as i32, 1.0).ok()?;
     }
     None
@@ -241,57 +233,4 @@ fn span_of(r: &mut Reader) -> Result<NavSpan, String> {
         area,
         surface,
     })
-}
-
-fn links(r: &mut Reader, key: TileKey, side: i32) -> Result<Vec<OffMeshLink>, String> {
-    let count = r.u32()?;
-    let mut out = Vec::with_capacity((count as usize).min(r.0.len() / 55));
-    for _ in 0..count {
-        let kind = match r.take(1)?[0] {
-            1 => OffMeshLinkKind::Drop,
-            2 => OffMeshLinkKind::Jump,
-            other => return Err(format!("link kind {other}")),
-        };
-        let start = Vec3::new(r.f32()?, r.f32()?, r.f32()?);
-        let end = Vec3::new(r.f32()?, r.f32()?, r.f32()?);
-        let mut end_of = || -> Result<LinkEnd, String> {
-            let gx = i32::from_le_bytes(r.array()?);
-            let gz = i32::from_le_bytes(r.array()?);
-            let layer = r.u32()?;
-            Ok(LinkEnd { gx, gz, layer })
-        };
-        let (from, to) = (end_of()?, end_of()?);
-        let bidirectional = match r.take(1)?[0] {
-            0 => false,
-            1 => true,
-            other => return Err(format!("bidirectional flag {other}")),
-        };
-        let cost_override = r.f32()?;
-        let area = r.take(1)?[0];
-        let finite = start.is_finite() && end.is_finite() && cost_override.is_finite();
-        let home = (from.gx.div_euclid(side), from.gz.div_euclid(side)) == key;
-        if !finite || !home || area != WALKABLE_AREA {
-            return Err("a link out of range".into());
-        }
-        out.push(OffMeshLink {
-            kind,
-            start,
-            end,
-            from,
-            to,
-            bidirectional,
-            cost_override,
-            area,
-            owner: None,
-        });
-    }
-    Ok(out)
-}
-
-fn kind_byte(kind: OffMeshLinkKind) -> u8 {
-    match kind {
-        OffMeshLinkKind::Manual => 0,
-        OffMeshLinkKind::Drop => 1,
-        OffMeshLinkKind::Jump => 2,
-    }
 }
