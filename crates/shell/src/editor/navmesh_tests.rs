@@ -97,3 +97,23 @@ fn gpu_the_navmesh_tints_the_floor_cyan_under_its_toggle() {
     assert_ne!(on, off, "the toggle shows it");
     assert!(on[2] > on[0] && on[1] > on[0], "cyan: {on:?} over {off:?}");
 }
+
+#[test]
+fn a_baked_floor_draws_its_polygons() {
+    use rusty_navigation::test_support::add_floor;
+    let mut scene = Scene::new();
+    scene.nav_settings.bounds = Some(rusty_navigation::NavBounds::new(0.0, 40.0, 0.0, 40.0));
+    add_floor(&mut scene, -1.0, 41.0, -1.0, 41.0);
+    let mut g = NavigationGraph::from_scene(&scene);
+    g.bake(&scene);
+    let plan = plan(None, &g).expect("a first plan");
+    let tris: Vec<Vec3> = plan
+        .tiles
+        .iter()
+        .flat_map(|&t| tile_triangles(&g, t))
+        .collect();
+    let polys = g.polygon_count();
+    assert_eq!(polys, g.tile_count(), "a flat floor is one polygon a tile");
+    assert_eq!(tris.len(), polys * 6, "each a quad's two detail triangles");
+    assert!(tris.iter().all(|p| (p.y - LIFT).abs() < 1e-6));
+}
