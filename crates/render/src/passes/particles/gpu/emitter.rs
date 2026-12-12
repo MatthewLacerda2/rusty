@@ -3,6 +3,7 @@
 //! sim's running time, so a pause at time scale 0 ages correctly.
 
 use super::record::{bake_lut, GpuBirth, GpuEmitter, GpuParticle, LUT_SIZE};
+use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
 use glam::Vec3;
 use rusty_components::particle::{GpuSim, DT_HISTORY};
@@ -147,7 +148,7 @@ impl EmitterBuffers {
             cleared = true;
         // All died since the last upload: a birth born and dead unseen left a stale particle.
         } else if self.emptied != sim.emptied() {
-            encoder.clear_buffer(&self.particles, 0, None);
+            encoder.counted_clear_buffer(&self.particles, 0, None);
             cleared = true;
         }
         if cleared {
@@ -214,7 +215,7 @@ impl EmitterBuffers {
     }
 
     fn reset(&mut self, encoder: &mut wgpu::CommandEncoder, epoch: u64) {
-        encoder.clear_buffer(&self.particles, 0, None);
+        encoder.counted_clear_buffer(&self.particles, 0, None);
         (self.epoch, self.cursor, self.done) = (epoch, 0, None);
     }
 
@@ -229,7 +230,7 @@ impl EmitterBuffers {
         }
         let bigger = buffer::<GpuParticle>(device, "GPU Particles", slots, STORAGE);
         let old = u64::from(self.capacity) * std::mem::size_of::<GpuParticle>() as u64;
-        encoder.copy_buffer_to_buffer(&self.particles, 0, &bigger, 0, old);
+        encoder.counted_copy_buffer_to_buffer((&self.particles, 0), (&bigger, 0), old);
         (self.particles, self.capacity, self.groups) = (bigger, slots, None);
         true
     }

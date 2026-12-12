@@ -1,3 +1,4 @@
+use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
 use crate::CameraUniform;
 
@@ -53,6 +54,6 @@ impl CameraBuffer {
     ) {
         let at = slot as u64 * SIZE;
         queue.counted_write_buffer(&self.slots, at, bytemuck::bytes_of(uniform));
-        encoder.copy_buffer_to_buffer(&self.slots, at, &self.uniform, 0, Some(SIZE));
+        encoder.counted_copy_buffer_to_buffer((&self.slots, at), (&self.uniform, 0), Some(SIZE));
     }
 }

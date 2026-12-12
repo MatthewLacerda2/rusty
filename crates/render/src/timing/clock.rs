@@ -73,7 +73,7 @@ impl Stamps {
     /// Records the pair's resolve into `encoder`, after the pass.
     pub(crate) fn resolve(&self, encoder: &mut wgpu::CommandEncoder) {
         encoder.resolve_query_set(&self.set, 0..2, &self.resolve, 0);
-        encoder.copy_buffer_to_buffer(&self.resolve, 0, &self.readback, 0, Some(16));
+        encoder.counted_copy_buffer_to_buffer((&self.resolve, 0), (&self.readback, 0), Some(16));
     }
 
     /// The pass's milliseconds once `resolve`'s encoder was submitted; `None` where the

@@ -115,8 +115,12 @@ impl Renderer {
             let mut ctx = CameraCtx::new(scene, pass, shared, (idx, commands));
             self.lap("stack");
             let flushes = self.switches.flushes();
-            for (name, stage) in CAMERA_PASSES {
-                stage(self, view, &mut ctx);
+            for stage in CAMERA_PASSES {
+                let name = stage.name;
+                let tags = || self.frame_tags(view, &ctx);
+                let watch = crate::draw::graph::written::watch(name, stage.access, tags);
+                (stage.run)(self, view, &mut ctx);
+                drop(watch);
                 #[cfg(test)]
                 if super::camera::split_stages() {
                     ctx.commands.flush();

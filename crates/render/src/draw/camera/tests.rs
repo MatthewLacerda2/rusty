@@ -3,13 +3,13 @@ use super::CAMERA_PASSES;
 fn position(name: &str) -> usize {
     CAMERA_PASSES
         .iter()
-        .position(|(stage, _)| *stage == name)
+        .position(|stage| stage.name == name)
         .unwrap_or_else(|| panic!("no `{name}` stage in CAMERA_PASSES"))
 }
 
 #[test]
 fn stages_run_in_the_frames_order() {
-    let names: Vec<&str> = CAMERA_PASSES.iter().map(|(name, _)| *name).collect();
+    let names: Vec<&str> = CAMERA_PASSES.iter().map(|stage| stage.name).collect();
     assert_eq!(
         names,
         [
@@ -37,32 +37,8 @@ fn stages_run_in_the_frames_order() {
 }
 
 #[test]
-fn every_stage_reads_only_what_an_earlier_stage_wrote() {
-    assert_eq!(position("camera_uniform"), 0);
-    assert!(position("clusters") < position("scene"));
-    assert!(position("clusters") < position("volumetric_fog"));
-    assert!(position("volumetric_fog") < position("scene"));
-    assert!(position("solids") < position("scene"));
-    assert!(position("solids") < position("transparent"));
-    assert_eq!(position("occlusion"), position("solids") + 1);
-    assert!(position("world_ui") < position("effects"));
-    assert_eq!(position("ssil_source"), position("scene") + 1);
-    assert_eq!(position("ssr"), position("ssil_source") + 1);
-    assert_eq!(position("opaque_copy"), position("ssr") + 1);
-    assert_eq!(position("transparent_rays"), position("opaque_copy") + 1);
-    assert_eq!(position("transparent"), position("transparent_rays") + 1);
-    assert_eq!(position("depth_postpass"), position("transparent") + 1);
-    assert!(position("effects") < position("count"));
-    assert!(position("effects") < position("post_fx"));
-    assert_eq!(position("outline"), position("post_fx") + 1);
-    assert_eq!(position("handles"), CAMERA_PASSES.len() - 1);
-    assert!(position("depth_postpass") < position("gizmo_depth"));
-    assert!(position("gizmo_depth") < position("post_fx"));
-}
-
-#[test]
 fn stage_names_are_unique() {
-    let mut names: Vec<&str> = CAMERA_PASSES.iter().map(|(name, _)| *name).collect();
+    let mut names: Vec<&str> = CAMERA_PASSES.iter().map(|stage| stage.name).collect();
     names.sort_unstable();
     names.dedup();
     assert_eq!(names.len(), CAMERA_PASSES.len());
@@ -97,7 +73,7 @@ fn early_flushes_follow_their_stages_in_pass_order_and_each_shape_uses_a_prefix(
     // The depth work goes first, then the opaque pass (`EARLY_FLUSHES`' why).
     assert_eq!(EARLY_FLUSHES, ["occlusion", "scene"]);
     let after = |f| -> Vec<&str> {
-        let names = CAMERA_PASSES.iter().map(|(name, _)| *name);
+        let names = CAMERA_PASSES.iter().map(|stage| stage.name);
         names.filter(|n| flushes_after(f, n)).collect()
     };
     assert!(after(EarlyFlushes::None).is_empty());

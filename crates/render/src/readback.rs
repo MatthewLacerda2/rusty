@@ -1,3 +1,4 @@
+use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
 use std::path::Path;
 
@@ -88,7 +89,7 @@ fn submit_copy(
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("Readback Copy Encoder"),
     });
-    encoder.copy_texture_to_buffer(
+    encoder.counted_copy_texture_to_buffer(
         wgpu::TexelCopyTextureInfo {
             texture,
             mip_level,
@@ -196,7 +197,7 @@ fn submit_cube_copy(
         label: Some("Cube Readback Copy"),
     });
     for (mip_level, (&size, &offset)) in (0..).zip(sizes.iter().zip(offsets)) {
-        encoder.copy_texture_to_buffer(
+        encoder.counted_copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture,
                 mip_level,

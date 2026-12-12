@@ -1,4 +1,5 @@
 pub(crate) mod buffer;
+pub(crate) mod passes;
 mod stages;
 
 use super::resources::SolidResources;
@@ -13,11 +14,11 @@ use crate::postfx::effects::ssil::{SsilFrame, SsilView};
 use crate::postfx::effects::taa::jitter::jittered;
 use crate::postfx::effects::volumetric_fog::{self, VolumetricPlan, VolumetricView};
 use crate::{CameraUniform, Frustum, RenderView, Renderer};
+pub(crate) use passes::CAMERA_PASSES;
 use rusty_scene::{Camera, ClearFlags, Scene};
-use stages::*;
 
-/// Measured: one submit at the camera's end made frames 25–42% longer on the wall. A stage
-/// never rewrites what an earlier pass read: `check_write` misses a single write after a read.
+/// Measured: one submit at the camera's end made frames 25–42% longer on the wall. No stage
+/// relies on these: the order check (`draw::graph::order`) holds the list with none.
 pub(crate) const EARLY_FLUSHES: [&str; 2] = ["occlusion", "scene"];
 
 pub(crate) fn flushes_after(flushes: crate::EarlyFlushes, name: &str) -> bool {
@@ -25,30 +26,6 @@ pub(crate) fn flushes_after(flushes: crate::EarlyFlushes, name: &str) -> bool {
 }
 
 pub(crate) type CameraPass = fn(&mut Renderer, &mut RenderView, &mut CameraCtx);
-
-/// The per-camera stages, in draw order. Append a feature's stage here; the name is
-/// for tests and reading, not lookup.
-pub(crate) const CAMERA_PASSES: &[(&str, CameraPass)] = &[
-    ("camera_uniform", upload_camera),
-    ("clusters", bin_clusters),
-    ("volumetric_fog", volumetric_fog),
-    ("solids", batch_solids),
-    ("occlusion", occlusion),
-    ("scene", scene_pass),
-    ("ssil_source", ssil_source),
-    ("ssr", ssr),
-    ("opaque_copy", opaque_copy),
-    ("transparent_rays", transparent_rays),
-    ("transparent", transparent),
-    ("depth_postpass", depth_postpass),
-    ("world_ui", world_ui),
-    ("effects", effects),
-    ("gizmo_depth", gizmo_depth),
-    ("count", count),
-    ("post_fx", post_fx),
-    ("outline", outline),
-    ("handles", handles),
-];
 
 pub(crate) struct CameraCtx<'a> {
     pub scene: &'a Scene,

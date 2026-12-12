@@ -1,6 +1,7 @@
 //! Several loaded scenes' pages as one array, each scene's at the layers its entries name: a
 //! smaller page sits in its layer's corner, read through `PageInfo::scale`.
 
+use crate::gpu::ops::CountedEncoder as _;
 use std::rc::Rc;
 
 use super::upload::{create, fits, LightmapArray};
@@ -116,7 +117,11 @@ fn copy(
             origin: wgpu::Origin3d { x: 0, y: 0, z },
             aspect: wgpu::TextureAspect::All,
         };
-        encoder.copy_texture_to_texture(texel(from, level, source.first), texel(to, m, at), extent);
+        encoder.counted_copy_texture_to_texture(
+            texel(from, level, source.first),
+            texel(to, m, at),
+            extent,
+        );
     }
 }
 

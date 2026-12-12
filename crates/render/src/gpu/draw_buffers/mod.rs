@@ -55,6 +55,18 @@ impl DrawBuffers {
         (self.objects.buffer(), self.materials.buffer())
     }
 
+    /// Every buffer a camera's `solids` stage uploads (`draw::graph::tags`).
+    pub(crate) fn tagged(&self) -> [&wgpu::Buffer; 6] {
+        [
+            self.uniforms.buffer(),
+            self.bones.buffer(),
+            self.instances.buffer(),
+            self.materials.buffer(),
+            self.proxies.buffer(),
+            self.objects.buffer(),
+        ]
+    }
+
     pub(crate) fn new(device: &wgpu::Device, layout: &wgpu::BindGroupLayout) -> Self {
         use wgpu::BufferUsages as U;
         let uniforms = GrowBuffer::new(device, "Frame Draw Uniforms", U::UNIFORM);

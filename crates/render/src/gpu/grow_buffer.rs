@@ -1,3 +1,4 @@
+use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
 
 /// Bytes: so a near-empty scene does not reallocate on its first props.
@@ -76,7 +77,7 @@ impl GrowBuffer {
         let size = bytes.next_power_of_two().max(MIN_BYTES);
         let grown = allocate(device, self.label, self.usage, size);
         let mut encoder = device.create_command_encoder(&Default::default());
-        encoder.copy_buffer_to_buffer(&self.buffer, 0, &grown, 0, old);
+        encoder.counted_copy_buffer_to_buffer((&self.buffer, 0), (&grown, 0), old);
         queue.counted_submit(std::iter::once(encoder.finish()));
         self.buffer = grown;
         Some(old)

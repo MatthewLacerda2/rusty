@@ -1,3 +1,4 @@
+use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
 use std::collections::{HashMap, HashSet};
 
@@ -137,7 +138,7 @@ impl DecalAtlas {
                 height: side,
                 depth_or_array_layers: old,
             };
-            encoder.copy_texture_to_texture(at(&self.texture), at(&bigger), extent);
+            encoder.counted_copy_texture_to_texture(at(&self.texture), at(&bigger), extent);
         }
         queue.counted_submit(std::iter::once(encoder.finish()));
         (self.color_view, self.data_view) = views(&bigger);

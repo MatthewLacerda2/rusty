@@ -1,6 +1,7 @@
 pub(crate) mod batch;
 pub(crate) mod camera;
 mod detail;
+pub(crate) mod graph;
 mod lighting;
 pub(crate) mod map_slots;
 pub(crate) use map_slots::material_map_paths;
