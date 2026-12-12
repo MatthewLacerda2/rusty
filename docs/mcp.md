@@ -57,6 +57,11 @@ its last save, naming the backup; `Scene.Load(Editor.RestoreBackup(path))` resto
 and `Editor.DismissBackup(path)` turns it down
 ([`api/Editor.md`](api/Editor.md), *Scene backups*).
 
+**A crash** (a panic, a lost GPU device) is on stderr and, in an editor or a `dev` player
+with its frame log on, a `crash` record in the newest file of the project's `saved/logs/`,
+which is where to look when the editor was opened from the launcher and has no stderr
+(`Debug.FrameLog{ channel = "crash" }`, [`api/Debug.md`](api/Debug.md), *The frame log*).
+
 **Importing a project** is an `eval` too: `Assets.Refresh()` in edit mode imports
 audio, converts every model and compresses every image into the project's import cache
 (`docs/api/Assets.md`; during Play the models and images wait for Stop). A headless

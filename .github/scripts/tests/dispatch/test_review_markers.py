@@ -1,4 +1,4 @@
-"""#1966: a module's `stored-format` marker makes `make review-level` say `high`."""
+"""#1966: a module's `stored-format` marker makes `make review-level` list the path."""
 
 from __future__ import annotations
 
@@ -52,14 +52,14 @@ class Markers(unittest.TestCase):
         with mock.patch.object(review_level.subprocess, "run", run), contextlib.redirect_stderr(err):
             return review_level.tree_markers(), calls, err.getvalue()
 
-    def test_the_occlusion_marker_makes_pr_1962_high(self):
+    def test_the_occlusion_marker_lists_pr_1962(self):
         marked, calls, err = self.tree(grep(0, GREP_1962))
         self.assertIn("origin/main", calls[0])
         self.assertEqual(err, "")
         self.assertEqual(marked, {"src/scene/lighting/occlusion/mod.rs": "the `<scene>.occlusion` file",
                                   "src/scene/io/mod.rs": "the scene file"})
-        level, decided = review_level.level(PR_1962, marked)
-        self.assertEqual(level, "high")
+        decided = review_level.focus(PR_1962, marked)
+        self.assertTrue(decided)
         self.assertIn("src/scene/lighting/occlusion/gather.rs", [path for _, path in decided])
         self.assertTrue(all(".occlusion" in why for why, _ in decided), decided)
 
@@ -128,7 +128,7 @@ class Markers(unittest.TestCase):
             code = cli.main(["7"], gh=gh, markers=lambda: {"src/f/mod.rs": "f"})
         self.assertEqual(code, 0)
         self.assertEqual(out.getvalue().splitlines(),
-                         ["high", "  stored format (f): src/f/x.rs", "  stored format (g): src/g/mod.rs"])
+                         ["where a miss costs most:", "  stored format (f): src/f/x.rs", "  stored format (g): src/g/mod.rs"])
 
 
 if __name__ == "__main__":

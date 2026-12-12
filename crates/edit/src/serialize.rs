@@ -45,7 +45,7 @@ impl SceneRest {
         rusty_scene::skeleton::strip_bones(&mut entities);
         let mut data = self.data;
         let ids: BTreeSet<u32> = entities.iter().map(|e| e.id).collect();
-        data.lightmaps = data.lightmaps.for_document(&ids);
+        data.lightmaps = data.lightmaps.for_document(&ids, None);
         data.entities = entities;
         data
     }
@@ -54,7 +54,7 @@ impl SceneRest {
 /// Both writers' set: only `document`'s entities, as a later load may hand any other id out.
 pub(crate) fn file_lightmaps(scene: &Scene, document: &[Entity]) -> LightmapSet {
     let ids: BTreeSet<u32> = document.iter().map(|e| e.id).collect();
-    scene.lightmaps.for_document(&ids)
+    scene.lightmaps.for_document(&ids, None)
 }
 
 /// Silent, for `io::has_unsaved_edits`; returns the dropped ids.

@@ -55,7 +55,7 @@ pub struct SceneData {
     pub probes: crate::lighting::probe::ProbeVolume,
     #[serde(default)]
     pub reflection_probes: crate::lighting::reflection_probe::ReflectionProbeSet,
-    #[serde(default, skip_serializing_if = "LightmapSet::is_empty")]
+    #[serde(default, skip_serializing_if = "LightmapSet::saves_nothing")]
     pub lightmaps: LightmapSet,
     #[serde(default, skip_serializing_if = "LightingSettings::is_default")]
     pub lighting_settings: LightingSettings,

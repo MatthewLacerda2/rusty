@@ -23,6 +23,10 @@ impl super::GameWorld {
         let mut scene = self.world.scene.borrow_mut();
         self.resources.model_writes.follow(&mut scene);
         scene.build_skin_palettes();
+        let path = self.resources.script_manager.scene_path_cell();
+        self.resources
+            .lighting_watch
+            .say(&scene, path.borrow().as_deref());
     }
 
     /// One paused frame: only queued `Time.Step(n)` steps advance the world, each one

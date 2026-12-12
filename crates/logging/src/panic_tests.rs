@@ -1,6 +1,8 @@
 use std::backtrace::Backtrace;
 
-use super::{message, reaches_stderr, report};
+use std::cell::RefCell;
+
+use super::{emit, message, report};
 
 #[test]
 fn a_report_names_the_thread_the_place_and_the_message() {
@@ -21,15 +23,30 @@ fn a_payload_reads_as_its_text_or_says_it_has_none() {
     assert_eq!(message(other.as_ref()), "a panic with no message");
 }
 
+// The sink runs on the crashing thread, the test's own.
+thread_local! {
+    static KEPT: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+fn keep(text: &str) {
+    KEPT.with_borrow_mut(|kept| kept.push(text.to_string()));
+}
+
 #[test]
-fn a_panic_goes_to_stderr_itself_unless_the_filter_prints_the_hooks_record() {
-    let filtered = |spec: &str| env_logger::Builder::new().parse_filters(spec).build();
-    assert!(
-        !reaches_stderr(Some(&filtered("wgpu_core=warn"))),
-        "a module-only filter"
-    );
-    assert!(!reaches_stderr(Some(&filtered("off"))));
-    assert!(!reaches_stderr(None), "another logger, or none");
-    assert!(reaches_stderr(Some(&filtered("warn"))));
-    assert!(reaches_stderr(Some(&filtered("rusty_logging=error"))));
+fn a_panic_reaches_stderr_and_the_crash_sink_whatever_the_loggers_filters_say() {
+    // No logger is installed here, the strictest filter there is; `quietly` is the other one.
+    crate::on_crash(keep);
+    let mut stderr = Vec::new();
+    rusty_core::quiet::quietly(|| emit("boom", &mut stderr));
+    assert_eq!(String::from_utf8(stderr).unwrap(), "[Panic] boom\n");
+    assert_eq!(KEPT.take(), ["[Panic] boom"]);
+}
+
+#[test]
+fn a_crash_record_reaches_the_sink_even_inside_quietly() {
+    crate::on_crash(keep);
+    crate::init();
+    // lint: allow(log-tag) a test record, not an engine warning
+    rusty_core::quiet::quietly(|| log::error!(target: crate::CRASH_TARGET, "[Asset] lost"));
+    assert_eq!(KEPT.take(), ["[Asset] lost"]);
 }
