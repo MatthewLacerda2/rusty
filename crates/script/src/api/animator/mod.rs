@@ -2,6 +2,7 @@ mod graph;
 mod ik;
 mod ik_rotation;
 mod layers;
+mod lengths;
 mod montage;
 mod parameters;
 mod play;
@@ -26,6 +27,7 @@ pub fn register(lua: &Lua, scene: ApiCell<Scene>, console: ApiCell<ConsoleLogs>)
     register_set_looping(lua, &table, scene)?;
     speed::register(lua, &table, scene)?;
     root_motion::register(lua, &table, scene)?;
+    lengths::register(lua, &table, scene)?;
     parameters::register(lua, &table, scene, console)?;
     register_get_bone(lua, &table, scene)?;
     graph::register(lua, &table, scene, console)?;

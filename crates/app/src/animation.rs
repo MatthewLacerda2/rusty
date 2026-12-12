@@ -30,6 +30,10 @@ pub fn bone_writes(
     let Some((skin, mut pose)) = sample_pose(anim, mesh, graph) else {
         return Vec::new();
     };
+    // Lengths before the root motion is stripped, so the hips' held height is the character's.
+    if let Some(lengths) = anim.bone_lengths.lengthened(skin, &anim.root_bone) {
+        lengths.apply(&mut pose);
+    }
     if anim.apply_root_motion {
         if let Some(bone) = RootBone::of(skin, anim) {
             bone.strip(skin, &mut pose);
@@ -122,6 +126,24 @@ pub fn step(
     graph: Option<&AnimationGraph>,
     dt: f32,
 ) -> Stepped {
+    let skin = mesh.and_then(|m| m.skin.as_ref());
+    if let Some(skin) = skin {
+        anim.bone_lengths.resolve(skin, &anim.root_bone);
+    }
+    let mut stepped = step_playheads(anim, mesh, graph, dt);
+    let stride = skin.and_then(|s| anim.bone_lengths.lengthened(s, &anim.root_bone));
+    if let Some(ratio) = stride.map(|l| l.ratio()) {
+        stepped.root = stepped.root.map(|m| lengthen(m, ratio));
+    }
+    stepped
+}
+
+fn step_playheads(
+    anim: &mut AnimatorComponent,
+    mesh: Option<&MeshComponent>,
+    graph: Option<&AnimationGraph>,
+    dt: f32,
+) -> Stepped {
     let clips = mesh.map_or(&[][..], |m| &m.clips[..]);
     sync::place_pending(anim, clips, graph);
     if !anim.is_running() {
@@ -174,6 +196,15 @@ pub fn step(
     Stepped { events, root }
 }
 
+/// The stride follows the legs: root motion is the hips track's travel, which the lengths
+/// scale by the hip-height ratio. The turn is the clip's.
+fn lengthen(motion: RootMotion, ratio: f32) -> RootMotion {
+    RootMotion {
+        position: motion.position * ratio,
+        yaw: motion.yaw,
+    }
+}
+
 fn stack(below: RootMotion, delta: RootMotion, blending: LayerBlending, weight: f32) -> RootMotion {
     let weight = weight.clamp(0.0, 1.0);
     match blending {
@@ -211,6 +242,10 @@ mod end_tests;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]
+mod lengths_bits_tests;
+#[cfg(test)]
+mod lengths_tests;
+#[cfg(test)]
 mod mirrored_tests;
 #[cfg(test)]
 mod nested_pose_tests;
@@ -218,6 +253,8 @@ mod nested_pose_tests;
 mod playhead_tests;
 #[doc(hidden)]
 pub mod posed;
+#[cfg(test)]
+mod test_lengths;
 #[cfg(test)]
 pub(crate) mod test_rig;
 #[cfg(test)]
