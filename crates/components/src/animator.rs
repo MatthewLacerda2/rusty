@@ -42,6 +42,10 @@ pub struct AnimatorComponent {
     pub apply_root_motion: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub root_bone: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bake_rotation_into_pose: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bake_position_xz_into_pose: bool,
     /// The last step's root motion and what it moved (`Animator.GetRootMotion`);
     /// runtime only, never saved.
     #[serde(skip)]
@@ -86,6 +90,8 @@ impl Default for AnimatorComponent {
             ik: Vec::new(),
             apply_root_motion: false,
             root_bone: String::new(),
+            bake_rotation_into_pose: false,
+            bake_position_xz_into_pose: false,
             root_motion: RootMotionState::default(),
             montages: Montages::default(),
             states: StateTracker::default(),

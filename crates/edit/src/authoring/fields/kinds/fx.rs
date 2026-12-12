@@ -42,6 +42,8 @@ inspect! {
         ro!("ik", "Animator.AddTwoBoneIK / AddAimIK / SetIKWeight / SetIKRotationWeight write them"),
         op!("apply_root_motion", animator::set_apply_root_motion),
         op!("root_bone", animator::set_root_bone),
+        op!("bake_rotation_into_pose", animator::set_bake_rotation_into_pose),
+        op!("bake_position_xz_into_pose", animator::set_bake_position_xz_into_pose),
     ], field_type super::animator_field_type;
     ParticleEmitterComponent => particles, particles_mut, &[
         op!("active", fx::set_active),

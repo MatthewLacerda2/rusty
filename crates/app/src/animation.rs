@@ -31,7 +31,7 @@ pub fn bone_writes(
         return Vec::new();
     };
     if anim.apply_root_motion {
-        if let Some(bone) = RootBone::resolve(skin, &anim.root_bone) {
+        if let Some(bone) = RootBone::of(skin, anim) {
             bone.strip(skin, &mut pose);
         }
     }
@@ -128,7 +128,7 @@ pub fn step(
         return Stepped::default();
     }
     let skin = mesh.and_then(|m| m.skin.as_ref());
-    let bone = skin.and_then(|s| RootBone::resolve(s, &anim.root_bone));
+    let bone = skin.and_then(|s| RootBone::of(s, anim));
     let AnimatorComponent {
         base,
         layers,

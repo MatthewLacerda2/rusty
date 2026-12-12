@@ -17,6 +17,8 @@ pub(crate) fn animator_value(a: &AnimatorComponent) -> Value {
         "layers": a.layers.iter().map(layer_value).collect::<Vec<_>>(),
         "apply_root_motion": a.apply_root_motion,
         "root_bone": a.root_bone,
+        "bake_rotation_into_pose": a.bake_rotation_into_pose,
+        "bake_position_xz_into_pose": a.bake_position_xz_into_pose,
         "root_motion": {
             "position": a.root_motion.last.position.to_array(),
             "yaw": a.root_motion.last.yaw.to_degrees(),

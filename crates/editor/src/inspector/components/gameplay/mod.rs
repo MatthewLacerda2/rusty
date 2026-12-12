@@ -140,8 +140,9 @@ fn animator_card_body(
     draw_parameters(ui, anim);
 }
 
-/// Unity's *Apply Root Motion* toggle and the bone it reads, through the
-/// same `authoring::animator` ops as `Animator.SetApplyRootMotion` / `SetRootBone`.
+/// Unity's *Apply Root Motion* toggle, the bone it reads and its two *Bake Into Pose* switches,
+/// through the same `authoring::animator` ops as `Animator.SetApplyRootMotion` / `SetRootBone` /
+/// `SetBakeRotationIntoPose` / `SetBakePositionXZIntoPose`.
 fn draw_root_motion(
     ui: &mut egui::Ui,
     world: &mut rusty_ecs::World,
@@ -164,6 +165,30 @@ fn draw_root_motion(
             }
         }
     });
+    let mut rotation = anim.bake_rotation_into_pose;
+    if ui
+        .checkbox(&mut rotation, "Bake Rotation Into Pose")
+        .on_hover_text(
+            "Root Transform Rotation: the turn stays in the pose, the entity never turns",
+        )
+        .changed()
+    {
+        if let Some(mut a) = world.animator_mut(id) {
+            animator_ops::set_bake_rotation_into_pose(&mut a, rotation);
+        }
+    }
+    let mut position = anim.bake_position_xz_into_pose;
+    if ui
+        .checkbox(&mut position, "Bake Position (XZ) Into Pose")
+        .on_hover_text(
+            "Root Transform Position (XZ): the travel stays in the pose; the entity still turns with the clip, and a NavMeshAgent walks itself",
+        )
+        .changed()
+    {
+        if let Some(mut a) = world.animator_mut(id) {
+            animator_ops::set_bake_position_xz_into_pose(&mut a, position);
+        }
+    }
 }
 
 /// The animation-graph reference: the `.animgraph` path driving this

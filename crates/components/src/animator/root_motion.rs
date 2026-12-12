@@ -26,9 +26,15 @@ pub fn root_chain(skin: &SkinData, name: &str) -> Option<Vec<usize>> {
 }
 
 impl AnimatorComponent {
-    /// Decided once here, so `animate` and the NavMeshAgent tick never disagree on who moves it.
+    /// Root motion carries the travel, not the NavMeshAgent.
     pub fn drives_root_motion(&self, skin: Option<&SkinData>) -> bool {
+        !self.bake_position_xz_into_pose && self.applies_root_motion(skin)
+    }
+
+    /// Travel or turn.
+    pub fn applies_root_motion(&self, skin: Option<&SkinData>) -> bool {
         self.apply_root_motion
+            && !(self.bake_rotation_into_pose && self.bake_position_xz_into_pose)
             && self.is_running()
             && skin.is_some_and(|s| root_chain(s, &self.root_bone).is_some())
     }
@@ -38,10 +44,10 @@ impl AnimatorComponent {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RootMotionState {
     /// The last step's root motion, world space (`Animator.GetRootMotion`).
-    /// Measured whether or not it is applied.
+    /// Measured whether or not it is applied; a baked part reads zero.
     pub last: RootMotion,
-    /// What the entity really moved, world space, after walls and the navmesh (avoidance reads
-    /// it); for a dynamic Rigidbody, the motion requested of it.
+    /// What the entity really moved, world space, after walls and the navmesh; for a dynamic
+    /// Rigidbody, the motion requested of it.
     pub moved: Vec3,
     /// A CharacterController step under `min_move_distance`, carried on so a slow creep creeps.
     pub carried: Vec3,
