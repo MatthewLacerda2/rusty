@@ -36,9 +36,10 @@ def wait_for(
     `tick()`, when given, runs once per poll: the watch reports its board
     there, so a pull request turning ready during a long run is heard of
     within a poll, not when the take ends (#928).
-    `reprove(pull, runs, jobs)`, given for a head the take did not push
+    `reprove(pull, runs, jobs, seen)`, given for a head the take did not push
     ([`queue.proof.again`]), runs on each poll before the verdict: a workflow
-    whose runs have all ended unbuilt is dispatched, and the absence grace
+    whose runs have all ended unbuilt is dispatched (one absent now but in
+    `seen` is flicker, not dispatched), and the absence grace
     counts from then (#2799's review). A refused dispatch ends the wait
     [`outcomes.NOT_READY`]: GitHub's refusal, not the branch's.
     """
@@ -54,7 +55,7 @@ def wait_for(
             runs, jobs = github.evidence(repo, sha)
             seen |= polling.sighted(pull, runs)
             if reprove is not None:
-                dispatched, refused = reprove(pull, runs, jobs)
+                dispatched, refused = reprove(pull, runs, jobs, seen)
                 if refused:
                     return outcomes.NOT_READY, [refused]
                 asked = waited if dispatched else asked

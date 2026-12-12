@@ -31,6 +31,10 @@ DRAFT_DONE = ([run("ci"), run("lint")], {1: drafted("ci"), 2: drafted("lint")})
 OURS = [run("ci", id=11), run("lint", id=12)]
 OURS_GOING = (DRAFT_DONE[0] + [r | GOING for r in OURS], {**DRAFT_DONE[1], 11: [], 12: []})
 OURS_DONE = (DRAFT_DONE[0] + OURS, {**DRAFT_DONE[1], 11: built("ci"), 12: built("lint")})
+# A ready head's own `ci` run in flight, dropped by one listing, then green.
+CI_GOING = ([run("ci", **GOING), run("lint")], {1: fixtures.gates_running(), 2: built("lint")})
+CI_DROPPED = ([run("lint")], {2: built("lint")})
+CI_DONE = ([run("ci"), run("lint")], {1: built("ci"), 2: built("lint")})
 
 
 def waited(listings: list, refused=None, sent=None):
@@ -79,6 +83,12 @@ class Again(unittest.TestCase):
     def test_what_the_take_dispatched_is_not_dispatched_again(self):
         state, _, dispatched = waited([DRAFT_DONE, DRAFT_DONE, OURS_DONE], sent={"lint.yml", "ci.yml"})
         self.assertEqual((state, dispatched), (outcomes.GO, []))
+
+    def test_a_run_seen_then_dropped_by_the_listing_is_not_dispatched(self):
+        # The take dispatched nothing for `ci` (its run was in flight); a later
+        # listing omits it, the flicker `polling.progress` waits out.
+        state, lines, dispatched = waited([CI_GOING, CI_DROPPED, CI_DROPPED, CI_DONE])
+        self.assertEqual((state, dispatched), (outcomes.GO, []), lines)
 
     def test_a_refused_dispatch_ends_the_wait_to_be_taken_again(self):
         state, lines, _ = waited([DRAFT_GOING, DRAFT_DONE], refused="could not dispatch lint.yml: HTTP 500")

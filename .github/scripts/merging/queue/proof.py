@@ -54,13 +54,20 @@ FILES: dict[str, str] = {"lint": "lint.yml", "ci": "ci.yml"}
 UNBUILT = (decide.ABSENT, decide.UNBUILT)
 
 
-def unproved(pull: dict, runs: list[dict], jobs: dict[int, list[dict]]) -> list[str]:
+def unproved(
+    pull: dict, runs: list[dict], jobs: dict[int, list[dict]], seen: frozenset[str] | set[str] = frozenset()
+) -> list[str]:
     """The workflow files to dispatch on `pull`'s head: each gating workflow
     whose runs there are absent or built nothing ([`UNBUILT`]). A run in flight,
-    a red one and a pass each answer already, so none of those is dispatched."""
+    a red one and a pass each answer already, so none of those is dispatched,
+    nor a workflow absent now but in `seen` (`polling.sighted` on an earlier
+    poll): the listing flickered, and the run it dropped still answers."""
     sha = pull.get("headRefOid", "")
     states = {w: decide.assess(pull, w, runlist.runs_for(runs, sha, w), jobs)[0] for w in FILES}
-    return [FILES[w] for w, state in states.items() if state in UNBUILT]
+    return [
+        FILES[w] for w, state in states.items()
+        if state in UNBUILT and not (state == decide.ABSENT and w in seen)
+    ]
 
 
 def dispatch(repo: str, ref: str, workflows, fields=(), runner=subprocess.run, sleep=time.sleep) -> str | None:
@@ -86,16 +93,18 @@ def dispatch(repo: str, ref: str, workflows, fields=(), runner=subprocess.run, s
 
 
 def ensure(
-    repo: str, pull: dict, root: str, read=None, send=None, sent: set[str] | None = None
+    repo: str, pull: dict, root: str, read=None, send=None, sent: set[str] | None = None,
+    seen: frozenset[str] | set[str] = frozenset(),
 ) -> str | None:
     """Dispatch the gating workflows nothing has built on `pull`'s head, unpushed
-    this take, except those already in `sent`, which gains what was dispatched;
-    why that failed, or `None` (dispatched, or nothing to dispatch)."""
+    this take, except those already in `sent`, which gains what was dispatched,
+    and those [`unproved`] reads as flicker by `seen`; why that failed, or
+    `None` (dispatched, or nothing to dispatch)."""
     read, send = read or github.evidence, send or dispatch  # looked up now, so a test's patch holds
     sent = set() if sent is None else sent
     number, head, branch = pull.get("number"), pull.get("headRefOid", ""), pull.get("headRefName", "")
     runs, jobs = read(repo, head)
-    wanted = [w for w in unproved(pull, runs, jobs) if w not in sent]
+    wanted = [w for w in unproved(pull, runs, jobs, seen) if w not in sent]
     if not wanted:
         return None
     base = gitio.git("merge-base", "origin/main", head, cwd=root).stdout.strip()
@@ -111,13 +120,19 @@ def ensure(
 
 def again(repo: str, root: str, sent: set[str], send=None):
     """The CI wait's re-check of a head taken unpushed: a function of the poll's
-    `(pull, runs, jobs)` that dispatches each workflow come out unbuilt since and
-    not in `sent` ([`ensure`]), answering whether it dispatched and why a
-    dispatch failed, or `None`."""
+    `(pull, runs, jobs, seen)` that dispatches each workflow come out unbuilt
+    since and not in `sent` ([`ensure`]), answering whether it dispatched and
+    why a dispatch failed, or `None`. A workflow `seen` on an earlier poll and
+    absent from this one is the listing's flicker, which `polling.progress`
+    waits out, never a run to dispatch again."""
 
-    def check(pull: dict, runs: list[dict], jobs: dict[int, list[dict]]) -> tuple[bool, str | None]:
+    def check(
+        pull: dict, runs: list[dict], jobs: dict[int, list[dict]], seen: frozenset[str] | set[str] = frozenset()
+    ) -> tuple[bool, str | None]:
         before = len(sent)
-        refused = ensure(repo, pull, root, read=lambda _repo, _sha: (runs, jobs), send=send, sent=sent)
+        refused = ensure(
+            repo, pull, root, read=lambda _repo, _sha: (runs, jobs), send=send, sent=sent, seen=seen
+        )
         return len(sent) > before, refused
 
     return check
