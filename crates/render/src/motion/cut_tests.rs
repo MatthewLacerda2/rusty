@@ -13,8 +13,8 @@ fn play_and_stop_are_cuts_though_the_scene_keeps_its_id() {
     let (mut scene, mut h) = (Scene::new(), MotionHistory::default());
     let mut frame = |scene: &Scene, cam: f32| {
         let prev = h.begin(HistoryKey::new(scene, Some(1)), &one(at(cam)));
-        let had_pose = h.pose((7, 7)).is_some();
-        h.record((7, 7), at(cam), &[]);
+        let had_pose = h.pose(7).is_some();
+        h.record(7, at(cam), &[]);
         h.end();
         (prev, had_pose)
     };
@@ -73,15 +73,12 @@ fn reset_is_a_cut_under_the_same_key() {
         super::MotionVectors::default(),
     );
     mv.history.begin(k, &one(at(1.0)));
-    mv.history.record((7, 7), at(1.0), &[]);
+    mv.history.record(7, at(1.0), &[]);
     mv.history.end();
     mv.reset();
     let prev = mv.history.begin(k, &one(at(2.0)));
     assert_eq!(prev, [at(2.0)], "the camera kept last frame's matrix");
-    assert!(
-        mv.history.pose((7, 7)).is_none(),
-        "the entity kept its pose"
-    );
+    assert!(mv.history.pose(7).is_none(), "the entity kept its pose");
 }
 
 #[test]
@@ -126,7 +123,7 @@ fn a_floating_origin_shift_continues_the_history_moved_with_the_world() {
     scene.set_playing(true);
     let view = |cam: f32| at(-cam);
     h.begin(HistoryKey::new(&scene, Some(1)), &one(view(5000.0)));
-    h.record((7, 7), at(5000.0), &[]);
+    h.record(7, at(5000.0), &[]);
     h.end();
     let by = scene.shift_origin(glam::IVec3::new(4, 0, 0)).x;
     // The camera moved 1 m; the still object is where it was, in shifted space.
@@ -137,7 +134,7 @@ fn a_floating_origin_shift_continues_the_history_moved_with_the_world() {
         "last frame's view, moved with the World"
     );
     assert_eq!(
-        h.pose((7, 7)).map(|p| p.0),
+        h.pose(7).map(|p| p.model),
         Some(at(5000.0 + by)),
         "no motion: no streak"
     );

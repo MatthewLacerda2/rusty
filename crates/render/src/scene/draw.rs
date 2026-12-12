@@ -179,7 +179,7 @@ impl Renderer {
         let bone_base = push_palette(out.joints, palette);
         if let Some(history) = history.as_deref_mut().filter(|_| object.writes_velocity()) {
             let pose = (object.world, palette);
-            track(history, (object.slot, id), pose, out.joints, &mut instance);
+            track(history, id, pose, out.joints, &mut instance);
         }
         let depth = view_depth(centre, eye.0, eye.1);
         for slot in &object.slots {
