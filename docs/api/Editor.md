@@ -35,6 +35,10 @@ Unity's `EditorApplication` doesn't exist in a player: there `EnterPlay` and
 | `Editor.SetGameViewAspect` | `(width, height)` | `true` when it gave the Game view the largest `width:height` size inside its panel; `false` as `SetGameViewSize` |
 | `Editor.SetGameViewLowResolution` | `(on)` | `true` when it set "1x on HiDPI" (Unity's *Low Resolution Aspect Ratios*) on or off; `false` (warned) outside the editor window |
 | `Editor.ResetGameViewSize` | `()` | `true` when it put the Game view back to *Free Aspect* with "1x on HiDPI" off; `false` (warned) outside the editor window |
+| `Editor.RestoreBackup` | `(backup)` | the scene's path, once it wrote the scene backup `backup` into its scene's file (*Scene backups*, below); then `Scene.Load` that path. Errors in Play, for a backup that does not parse (the scene's file is left alone), for a file outside a backup folder, and for a backup of a scene never saved (`Scene.Load` the backup, then `Scene.Save(path)`) |
+| `Editor.DismissBackup` | `(backup)` | — : turns the scene backup `backup` down, and every older backup of its scene, so the next open no longer offers them (*Scene backups*, below); a newer one is offered again. Errors for a file outside a backup folder |
+| `Editor.SetBackupPruning` | `(on)` | — : whether old scene backups are deleted (on by default), kept in `project.rusty` under `"backups": { "prune": … }` in the editor and the session |
+| `Editor.GetBackupPruning` | `()` | whether old scene backups are deleted |
 | `Editor.GetGameViewSize` | `()` | `{ mode, width, height, low_resolution }`: `mode` is `"Free"`, `"Aspect"` or `"Fixed"`, `width` and `height` the aspect's or the size's (absent for `"Free"`) |
 
 ### Scene-view gizmos
@@ -228,6 +232,61 @@ paused frame, which takes a Play/Stop request and runs the steps `Time.Step` que
 logs (a script's `Awake`/`Start`/`Update`, a Lua init failure) comes back with the
 reply, as engine warnings do: `Editor.EnterPlay()` answers `true` for the request,
 and the warnings say whether the scripts it started ran.
+
+## Scene backups
+
+Unity backs up the open scenes into `Temp/__Backupscenes/` on entering Play, and offers
+them after a crash. rusty keeps a short history instead of one slot: the editor window
+writes a backup of each open scene with unsaved edits **on entering Play** and **every
+120 seconds** while a scene reads unsaved, each one a new file written atomically, never
+over the scene. A save leaves them alone. Nothing is written at the moment of a crash:
+the scene may be mid-change there. A headless session writes none. A backup holds the
+bytes a save of the scene would write. With one scene open it costs the frame only what
+changed since the last backup, except the first after opening it, an Undo or Redo, or a
+Stop, which reads the whole scene; with several loaded, each one with unsaved edits is
+read whole, and after an Undo or Redo, a Stop, a bake or Set Active Scene so is every
+other, in every backup until the next save. The comparison with each scene's file, the
+text and the write happen off the frame. A scene with no edit since it was opened or saved
+gets no backup. One whose edits were all undone, so it matches its file again, gets none
+either, and its backups up to the last one this run took are no longer offered: restoring
+one would bring the undone edits back. A crash backup an earlier run left stays offered
+while this run has taken none of that scene.
+
+- **Where:** `cache/scene-backups/<scene>/<unix milliseconds>.scene` under the project
+  root, `<scene>` being the scene's path with `/` written `%2F` and `%` written `%25`
+  (`assets%2Fscenes%2Flevel.scene`), or `untitled-<unix milliseconds>` for a scene
+  never saved, one folder per run of the editor or session. A backup
+  holds the scene document only: its baked lighting, probes and navmesh stay in the
+  scene's own sidecars.
+- **Pruning:** a backup more than 2 days old is deleted when the next one is written
+  and on opening the project, but a scene's 10 newest are always kept, so the backup
+  the offer names is never deleted; each run's `untitled-…` folder counts as a scene
+  of its own, and is removed whole once it is empty, or once its newest backup is
+  more than 2 days old and no longer offered (saved or dismissed).
+  `Editor.SetBackupPruning(false)` keeps them all.
+- **The offer:** on opening a project, each scene's newest backup whose edit may be
+  lost is offered: a dialog in the editor window (**Restore** or **Dismiss**), and a
+  warning in the log naming the backup's path, which is what an agent session sees. A
+  backup counts from when it was taken (its file name), so a save made while it was
+  still being written holds its edit. The offer ends when the scene's file is saved
+  after the backup was taken, when a scene never saved (or saved under another name)
+  is saved with Save As or `Scene.Save(path)`, when a backup opened with `Scene.Load`
+  (or restored in the dialog) is saved that way, which ends it, its older ones and the
+  backups written since it was opened, or when the backup is dismissed. Saving this
+  run's never-saved scene leaves an earlier run's untitled backups offered. A backup of
+  a scene whose file is gone is offered until it is dismissed.
+- **Restore** writes the backup into the scene's file and loads it, so the scene's
+  sidecars are read as they were saved; from a script,
+  `Scene.Load(Editor.RestoreBackup(path))`. A backup of a scene never saved opens
+  unsaved, for a Save As. A backup that does not load leaves the open scene as it was
+  and stays offered.
+- **Dismiss**, or `Editor.DismissBackup(path)`, turns that backup and its older ones
+  down; a newer one is offered again. Neither deletes a file.
+
+```lua no-run
+Scene.Load(Editor.RestoreBackup("cache/scene-backups/assets%2Fscenes%2Flevel.scene/1765500000000.scene"))
+Editor.DismissBackup("cache/scene-backups/untitled-1765400000000/1765500000000.scene")
+```
 
 ## The demo timeline
 

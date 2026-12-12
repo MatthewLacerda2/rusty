@@ -22,6 +22,17 @@
         ]
       }
     ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/ready-gate.sh"
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Edit|MultiEdit|Write",
@@ -38,5 +49,9 @@
     "commit": "",
     "pr": "",
     "sessionUrl": false
+  },
+  "effortLevel": "medium",
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium"
   }
 }

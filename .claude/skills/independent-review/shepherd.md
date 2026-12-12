@@ -25,12 +25,13 @@ issue` answer 403 in a cloud session). Nothing else carries over between turns.
 you review, and name in `--reviewed`:
 
 - **`stage: stop: <why>`**: post nothing, and end with that line. A draft, a
-  `hold`, a verdict that still holds for the head, a record with no verdict line
+  `hold` nobody answered, a verdict that still holds for the head, a record with no verdict line
   (someone decided by hand) and a closed pull request all stop here.
 - **`stage: review`**: no record yet; go to step 3.
 - **`stage: reread`**: a verdict was given on an older head and commits of its own
   followed (a round came back); go to step 5. `rounds sent: K of 2` says how many
-  `round` verdicts it has had.
+  `round` verdicts it has had. A `hold` the orchestrator answered with a round, whose
+  commits came back with fewer than two rounds sent, is a reread too; after two it stops.
 
 ## 3. Review (the first pass)
 
@@ -38,12 +39,12 @@ you review, and name in `--reviewed`:
    record `No review: <why>` and, with no finding to hold it, `queue`; go to step 4.
    One whose diff changes only comments gets the check in
    `independent-review/comment-only.md` instead of a review.
-2. **The level**: `make review-level PR=<n>`; raise it to `high` when the diff
-   touches a stored format, determinism, the scripting sandbox or the merge path
-   that its paths missed; never lower it.
+2. **Where a miss costs most**: `make review-level PR=<n>`'s paths, plus any
+   stored format, determinism, scripting-sandbox or merge-path change they
+   missed. The level is always `medium` (`SKILL.md`, *Level*).
 3. **Review it yourself**: follow `SKILL.md`'s *Prompt template* as your own
    instruction, with the steering lists the diff hits, and run the `code-review`
-   skill on the pull request number at that level, without `--comment` or
+   skill on the pull request number at `medium`, without `--comment` or
    `--fix`. Read the pull request detached (`git fetch origin pull/<n>/head && git
    checkout --detach FETCH_HEAD`); build nothing.
 4. **Check each finding against the code**, then sort it (`SKILL.md`, *Answering
@@ -57,8 +58,8 @@ you review, and name in `--reviewed`:
 - must-fix findings and fewer than two rounds sent: `round`;
 - must-fix findings after two rounds: `hold`; a third round is never sent;
 - **`hold`, with each item on a `Sent up: <the item, word for word>` line**: a
-  finding that questions a decision or a convention (root `CLAUDE.md`, *The
-  approval test*), and anything you are unsure of. You decide nothing of these.
+  finding that questions a decision or a convention (root `CLAUDE.md`, *Take
+  the initiative*), and anything you are unsure of. You decide nothing of these.
 
 A defect outside the branch that someone can reach as a crash, data loss, a sandbox
 escape or a determinism break is an issue you open, labelled `agent` and classed
@@ -97,8 +98,10 @@ escape or a determinism break is an issue you open, labelled `agent` and classed
 Ask only whether the new commits deliver what the last record sent back, and whether
 they made a new problem. Read the record and `git log --no-merges <verdict
 sha>..<head>`. **When the round changed code**, dispatch a fresh `reviewer`
-(`SKILL.md`, *Dispatch*: the `Agent` tool, `subagent_type: "reviewer"`, no `model`,
-the template's prompt) on the pull request, and check its findings as in step 3.4.
+(`SKILL.md`, *Dispatch*: the `Agent` tool, `subagent_type: "reviewer"`, no `model`)
+with the template's *Reread* prompt, scoped to that range, and check its findings as
+in step 3.4. The whole pull request was read once; a reread that reads it all again
+finds what the first read let pass, one finding a round, and never settles.
 A round that changed only tests or wording you read yourself. Then step 4, with a
 record headed `Independent review` again: each earlier finding fixed (its commit) or
 not, each new one.

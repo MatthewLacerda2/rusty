@@ -121,6 +121,7 @@ pub fn default_camera() -> CameraComponent {
         culling_mask: u32::MAX,
         render_order: 0,
         clear_flags: ClearFlags::Skybox,
+        background_color: CameraComponent::DEFAULT_BACKGROUND_COLOR,
         motion_blur_active: true,
         motion_blur_quality: Default::default(),
         motion_blur_samples: rusty_components::CameraComponent::MAX_MOTION_BLUR_SAMPLES,

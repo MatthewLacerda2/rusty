@@ -50,7 +50,7 @@ pub(crate) fn scene_json(scene: &Scene) -> Result<String, String> {
         .map_err(|e| format!("Failed to serialize scene: {}", e))
 }
 
-fn saved_data(scene: &Scene) -> SceneData {
+pub(crate) fn saved_data(scene: &Scene) -> SceneData {
     let mut data = to_scene_data(scene);
     relative_scripts(&mut data);
     data
@@ -74,31 +74,45 @@ pub(crate) fn relative_scripts(data: &mut SceneData) {
 }
 
 pub fn has_unsaved_edits(scene: &Scene, path: &str) -> bool {
-    let Some(on_disk) = scene.disk_text_at(path) else {
+    if !scene.edited_since_recorded(path) {
+        return false;
+    }
+    if scene.shared_disk_text_at(path).is_none() {
         return true;
-    };
-    let live = match scene.loaded.active_of_set() {
+    }
+    let mut live = match scene.loaded.active_of_set() {
         Some(_) => match crate::scenes::member_data(scene, path) {
             Some(data) => data,
             None => return true,
         },
         None => saved_data(scene),
     };
-    let compact = |mut data: SceneData| {
-        // The editor copies its selection into the scene every frame: not an edit.
-        data.selected_entity_id = None;
-        serde_json::to_string(&data).ok()
+    differs_from_disk(scene, path, &mut live)
+}
+
+/// `live` (scripts relative) against `path`'s recorded text.
+pub(crate) fn differs_from_disk(scene: &Scene, path: &str, live: &mut SceneData) -> bool {
+    match scene.shared_disk_text_at(path) {
+        Some(on_disk) => differs_from_text(&on_disk, path, live),
+        None => true,
+    }
+}
+
+/// Any thread.
+pub(crate) fn differs_from_text(on_disk: &str, path: &str, live: &mut SceneData) -> bool {
+    // The editor copies its selection into the scene every frame: not an edit.
+    let compact = |data: &mut SceneData| {
+        let selected = data.selected_entity_id.take();
+        let text = serde_json::to_string(&*data).ok();
+        data.selected_entity_id = selected;
+        text
     };
     let live = compact(live);
     // Through the load's drop: a file holding dead lightmap entries opens unedited.
-    let held = |mut data: SceneData| {
+    let disk = parse_scene_text(on_disk, path).ok().and_then(|mut data| {
         crate::serialize::retain_held_lightmaps(&mut data);
-        data
-    };
-    let disk = parse_scene_text(&on_disk, path)
-        .ok()
-        .map(held)
-        .and_then(compact);
+        compact(&mut data)
+    });
     live != disk
 }
 

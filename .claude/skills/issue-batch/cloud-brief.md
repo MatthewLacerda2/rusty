@@ -22,8 +22,8 @@ it is, the input that shows it and where you found it. Class a bug first
 (`filing-a-bug.md`): the earlier cases of its kind (search answers 403 here, so
 page the REST issue list and grep it), a case or a symptom with the fix that
 scales, one `Kind:` line. An instance of an open root issue goes on that issue as
-a comment. A finding that fails the approval test (it questions the engine's
-design or a convention) is one comment on the open issue titled `Decisions for the
+a comment. A finding that questions the engine's design or a convention
+(root `CLAUDE.md`, *Take the initiative*) is one comment on the open issue titled `Decisions for the
 operator [YYYY-MM-DD]` (page the open issues over REST for the title's prefix; none
 open: create one, labels `human` and `infrastructure`, first line `Human: questions
 for the operator, not work; never started.`), never an issue. The comment's first
@@ -72,6 +72,12 @@ nothing to wait for.
   reads it, labels it `queue`, and the watch merges it the moment its CI is
   green. **Never add the `queue` label yourself**: it is the orchestrator's
   go-ahead after reading your diff.
+- **A hook holds the gates' half of that claim** (`ready_gate.py`): readying is
+  refused unless the gates are stamped at the PR's head on a clean checkout, and
+  the refusal names each missing gate and its command. A gate stamps only the
+  commit it ran on, so **commit before the gates, not after**: a gate run on
+  uncommitted edits stamps nothing usable. A merge of `main` with no hand edit
+  keeps the stamps (*Update once, last*).
 - For a proof run on a draft, dispatch the workflow on the branch instead of
   readying: `gh workflow run ci.yml --ref <branch>` (without `gh`, the GitHub MCP
   `actions_run_trigger` does the same). It runs the gates and nothing else.
@@ -140,6 +146,11 @@ What cloud coders' run logs taught; each one cost a coder real time.
   background at ten minutes is waited for in the foreground before anything else
   (an `until` loop on its log, each check under ten minutes, until the log shows
   the run ended). No check can see a coder's turn, so this rule is prose only.
+- **The session starts building `target/` for you.** The session-start hook
+  builds clippy's and the tests' compiles in the background (`target/warm.log`,
+  done at `warm: finished`; `docs/testing.md`, *A cloud session's warm-up*), so
+  read and write first. A gate that prints `Blocking waiting for file lock` is
+  waiting for that build: wait with it, never kill it.
 - **Every call fits in ten minutes.** A cold `make gates` in the container takes
   far longer, and even warm, the whole `make test` does, so split them, one call
   each, so every result comes back in the call that ran it:
@@ -297,8 +308,8 @@ Beyond what changed, why, the effect and the decisions:
 - Open a **draft** PR on the first commit. Title carries `(#N)`. Body: what
   changed / why / effect / decisions, `Closes #N` (one line per issue).
 - **A PR that leaves its issue open writes `Refs #N`**, and never puts a closing
-  keyword next to a number it doesn't mean to close, even quoted or in backticks
-  (CLAUDE.md, *The closing-keyword trap*). The merge path refuses a keyword not
+  keyword next to a number it doesn't mean to close: GitHub closes an issue on
+  `closes #N` anywhere in a description, even quoted, negated or in backticks. The merge path refuses a keyword not
   alone on its line, so write `Closes #N` on a line of its own.
 - Push often: a dead container takes its uncommitted work with it.
 - Green gates and a branch that holds the latest `main` → mark the PR **ready for
@@ -309,8 +320,7 @@ Beyond what changed, why, the effect and the decisions:
   (`independent-review`): it dispatches a reviewer that never saw your
   reasoning, which one you spawn cannot be. A brief that says the PR "gets an
   independent review" means the orchestrator will run one.
-- ≈3 attempts at the same failure, or a decision that is genuinely the user's:
-  leave the PR as draft with the reason in its description, comment on the
+- A decision that is genuinely the user's: leave the PR as draft with the reason in its description, comment on the
   issue, its first line preferably `Standing down` (a draft that stays a draft
   raises no event, so the comment is what `make queue-events` passes to the
   orchestrator; never open it with `Brief` or `Context update`, which it skips

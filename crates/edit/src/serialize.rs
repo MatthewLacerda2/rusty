@@ -7,29 +7,47 @@ use rusty_scene::{Entity, Scene};
 use std::collections::BTreeSet;
 
 pub fn to_scene_data(scene: &Scene) -> SceneData {
-    let mut entities = scene.world.collect_documents();
-    crate::prefab::live::write_overrides(&mut entities);
-    rusty_scene::skeleton::strip_bones(&mut entities);
-    let lightmaps = file_lightmaps(scene, &entities);
-    SceneData {
-        entities,
-        next_entity_id: rusty_scene::skeleton::saved_next_id(scene),
-        selected_entity_id: scene.selected_entity_id,
-        skybox_path: scene.skybox_path.clone(),
-        ambient_color: scene.ambient_color,
-        ambient_intensity: scene.ambient_intensity,
-        ambient: scene.ambient,
-        nav_settings: scene.nav_settings.clone(),
-        fog: scene.fog,
-        sky: scene.sky,
-        layers: scene.layers.clone(),
-        collision_matrix: scene.collision_matrix.clone(),
-        materials: (*scene.materials).clone(),
-        meshes: scene.meshes.clone(),
-        probes: scene.probes.clone(),
-        reflection_probes: scene.reflection_probes.clone(),
-        lightmaps,
-        lighting_settings: scene.lighting_settings,
+    SceneRest::of(scene).finish(scene.world.collect_documents())
+}
+
+pub struct SceneRest {
+    data: SceneData,
+}
+
+impl SceneRest {
+    pub fn of(scene: &Scene) -> Self {
+        Self {
+            data: SceneData {
+                entities: Vec::new(),
+                next_entity_id: rusty_scene::skeleton::saved_next_id(scene),
+                selected_entity_id: scene.selected_entity_id,
+                skybox_path: scene.skybox_path.clone(),
+                ambient_color: scene.ambient_color,
+                ambient_intensity: scene.ambient_intensity,
+                ambient: scene.ambient,
+                nav_settings: scene.nav_settings.clone(),
+                fog: scene.fog,
+                sky: scene.sky,
+                layers: scene.layers.clone(),
+                collision_matrix: scene.collision_matrix.clone(),
+                materials: (*scene.materials).clone(),
+                meshes: scene.meshes.clone(),
+                probes: scene.probes.clone(),
+                reflection_probes: scene.reflection_probes.clone(),
+                lightmaps: (*scene.lightmaps).clone(),
+                lighting_settings: scene.lighting_settings,
+            },
+        }
+    }
+
+    pub fn finish(self, mut entities: Vec<Entity>) -> SceneData {
+        crate::prefab::live::write_overrides(&mut entities);
+        rusty_scene::skeleton::strip_bones(&mut entities);
+        let mut data = self.data;
+        let ids: BTreeSet<u32> = entities.iter().map(|e| e.id).collect();
+        data.lightmaps = data.lightmaps.for_document(&ids);
+        data.entities = entities;
+        data
     }
 }
 

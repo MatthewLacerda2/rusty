@@ -1,7 +1,7 @@
 """#2629: where a pull request's review loop stands, read from GitHub alone, and the record the shepherd posts.
 
 Must answer `review` with no record, `reread` when a verdict's head has commits of its own since,
-and `stop` for a closed, draft or held pull request, a `hold` verdict, a verdict that holds for the
+and `stop` for a closed, draft or held pull request, a `hold` that stops only on its head or with merges only after it, a verdict that holds for the
 head, a record with no verdict line, an unread compare, a non-code pull request and a Dependabot bump; must count the
 `round` verdicts. The record must end in the verdict line the queue reads, and refuse what it would not.
 """
@@ -50,10 +50,23 @@ class Where(unittest.TestCase):
             self.assertEqual(found.what, stage.STOP, word)
             self.assertIn("holds for", found.why)
 
-    def test_a_hold_stops_whatever_followed(self):
-        found = stage.where(pull(), [verdict("hold")], current=False)
+    def test_a_hold_on_the_head_or_with_only_merges_after_stops(self):
+        found = stage.where(pull(), [verdict("hold")], current=True)
         self.assertEqual(found.what, stage.STOP)
         self.assertIn("decision for the user", found.why)
+        self.assertEqual(stage.where(pull(), [verdict("hold")], None).what, stage.STOP)
+
+    def test_an_answered_hold_is_a_reread_under_two_rounds(self):
+        for sent in (0, 1):
+            rounds = [verdict("round", at=f"2026-11-1{i}T10:00:00Z") for i in range(sent)]
+            found = stage.where(pull(), [*rounds, verdict("hold", at="2026-11-20T10:00:00Z")], current=False)
+            self.assertEqual((found.what, found.rounds), (stage.REREAD, sent))
+
+    def test_a_hold_after_two_rounds_stays_the_orchestrators(self):
+        rounds = [verdict("round", at=f"2026-11-1{i}T10:00:00Z") for i in range(2)]
+        found = stage.where(pull(), [*rounds, verdict("hold", at="2026-11-20T10:00:00Z")], current=False)
+        self.assertEqual(found.what, stage.STOP)
+        self.assertIn("orchestrator", found.why)
 
     def test_an_unread_compare_stops(self):
         self.assertIn("did not show", stage.where(pull(), [verdict("round")], None).why)
@@ -73,6 +86,12 @@ class Where(unittest.TestCase):
             found = stage.where(shaped, [], None)
             self.assertEqual(found.what, stage.STOP, why)
             self.assertIn(why, found.why)
+
+    def test_an_agent_doc_is_reviewable_and_docs_alone_are_not(self):
+        for doc in ("CLAUDE.md", ".claude/skills/a/SKILL.md"):
+            found = stage.where(pull(files=[{"path": "docs/x.md"}, {"path": doc}]), [], None)
+            self.assertEqual(found.what, stage.REVIEW, doc)
+        self.assertEqual(stage.where(pull(files=[{"path": "docs/x.md"}]), [], None).what, stage.STOP)
 
     def test_rounds_count_only_round_verdicts(self):
         comments = [verdict("round", "2026-11-20T10:00:00Z"), verdict("round", "2026-11-21T10:00:00Z"),

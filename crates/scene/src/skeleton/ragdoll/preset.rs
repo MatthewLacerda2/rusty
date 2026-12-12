@@ -67,6 +67,12 @@ pub(super) fn preset_for(name: &str) -> JointPreset {
         .map_or(DEFAULT, |&(_, p)| p)
 }
 
+/// Whether a bone's name is `bare`, whatever its namespace, side or case (`mixamorig:Head`).
+pub(super) fn is_named(name: &str, bare: &str) -> bool {
+    let own = name.rsplit(':').next().unwrap_or(name);
+    strip_side(own).eq_ignore_ascii_case(bare)
+}
+
 fn strip_side(name: &str) -> &str {
     for side in ["left", "right"] {
         match (name.get(..side.len()), name.get(side.len()..)) {

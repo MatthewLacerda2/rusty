@@ -30,7 +30,7 @@ pub fn draw_camera(
         draw_projection(ui, world, id, &cam, view_aspect);
         draw_culling_mask(ui, world, id, cam.culling_mask, named_layers);
         occlusion::draw_occlusion_culling(ui, world, id, &cam);
-        draw_stacking(ui, world, id, cam.render_order, cam.clear_flags);
+        draw_stacking(ui, world, id, &cam);
         for section in camera_effects() {
             ui.push_id(section.effect, |ui| (section.draw)(ui, world, id, &cam));
         }
@@ -174,14 +174,8 @@ fn draw_culling_mask(
     }
 }
 
-fn draw_stacking(
-    ui: &mut egui::Ui,
-    world: &mut rusty_ecs::World,
-    id: u32,
-    render_order: i32,
-    clear_flags: ClearFlags,
-) {
-    let mut render_order = render_order;
+fn draw_stacking(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32, cam: &CameraComponent) {
+    let mut render_order = cam.render_order;
     ui.add_space(3.0);
     ui.horizontal(|ui| {
         ui.label("Render Order (Depth):");
@@ -194,7 +188,7 @@ fn draw_stacking(
             }
         }
     });
-    let mut clear_flags = clear_flags;
+    let mut clear_flags = cam.clear_flags;
     ui.horizontal(|ui| {
         ui.label("Clear Flags:");
         egui::ComboBox::from_id_salt("clear_flags")
@@ -211,6 +205,28 @@ fn draw_stacking(
                     }
                 }
             });
+    });
+    if cam.clear_flags == ClearFlags::SolidColor {
+        draw_background_color(ui, world, id, cam.background_color);
+    }
+}
+
+/// Linear RGB, as stored: the picker edits it a channel at a time, clamped to 0..=1 (the API
+/// takes HDR above that).
+fn draw_background_color(
+    ui: &mut egui::Ui,
+    world: &mut rusty_ecs::World,
+    id: u32,
+    color: [f32; 3],
+) {
+    let mut rgb = color;
+    ui.horizontal(|ui| {
+        ui.label("Background:");
+        if ui.color_edit_button_rgb(&mut rgb).changed() {
+            if let Some(mut c) = world.camera_mut(id) {
+                camera_ops::set_background_color(&mut c, rgb);
+            }
+        }
     });
 }
 

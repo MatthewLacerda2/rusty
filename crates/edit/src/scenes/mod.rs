@@ -1,7 +1,7 @@
 //! stored-format: Unity's multi-scene editing. Each loaded scene saves to its own file.
 
 mod bake;
-mod document;
+pub(crate) mod document;
 mod library;
 mod reload;
 mod set;
@@ -64,6 +64,10 @@ pub fn join_additive(
     base: Option<String>,
     prepared: PreparedScene,
 ) -> (u32, Joined) {
+    scene.keeping_marks(|scene| join_marked(scene, base, prepared))
+}
+
+fn join_marked(scene: &mut Scene, base: Option<String>, prepared: PreparedScene) -> (u32, Joined) {
     scene.open_loaded(base);
     let path = prepared.path().to_string();
     let mut joined = join_prepared(scene, prepared);
@@ -191,7 +195,7 @@ pub fn save_all(scene: &Scene, current: Option<&str>) -> Result<Vec<String>, Str
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 #[cfg(test)]
 mod lightmap_tests;

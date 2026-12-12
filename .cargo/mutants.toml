@@ -65,7 +65,7 @@ exclude_re = [
   '^crates/components/src/physics/character_controller\.rs:\d+:\d+: replace (up) -> ',
   '^crates/components/src/physics/collider/shared_mesh\.rs:\d+:\d+: replace (one) -> ',
   '^crates/components/src/physics/rigidbody\.rs:\d+:\d+: replace (default_angular_drag) -> ',
-  '^crates/components/src/rendering/camera/mod\.rs:\d+:\d+: replace (default_clear_flags|default_culling_mask|default_fxaa_active|default_motion_blur_intensity|default_motion_blur_max_length|default_taa_anti_flicker|default_taa_base_blend_factor|default_taa_jitter_scale|default_taa_variance_clamp_scale|default_use_occlusion_culling) -> ',
+  '^crates/components/src/rendering/camera/mod\.rs:\d+:\d+: replace (default_background_color|default_clear_flags|default_culling_mask|default_fxaa_active|default_motion_blur_intensity|default_motion_blur_max_length|default_taa_anti_flicker|default_taa_base_blend_factor|default_taa_jitter_scale|default_taa_variance_clamp_scale|default_use_occlusion_culling) -> ',
   '^crates/components/src/rendering/camera/target\.rs:\d+:\d+: replace (default_every|default_true) -> ',
   '^crates/components/src/rendering/light/mod\.rs:\d+:\d+: replace (unit_area) -> ',
   '^crates/components/src/rendering/post_processing/mod\.rs:\d+:\d+: replace (on) -> ',
