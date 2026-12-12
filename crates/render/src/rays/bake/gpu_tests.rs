@@ -47,7 +47,7 @@ fn cube(centre: Vec3, half: f32, inward: bool) -> Vec<BakeMesh> {
     faces
 }
 
-fn room() -> BakeScene {
+pub(super) fn room() -> BakeScene {
     let mut meshes = cube(Vec3::ZERO, 4.0, true);
     meshes.extend(cube(Vec3::new(1.0, -3.0, 0.5), 1.0, false));
     let card = |x: f32, casting| {
