@@ -99,6 +99,7 @@ pub(crate) fn seeded_boot_scene(opened: &rusty_core::project::Opened) -> BootPla
 
 fn seed() {
     rusty_edit::print_refresh(&rusty_edit::seed_project());
+    rusty_edit::backups::announce(std::path::Path::new(rusty_edit::backups::DIR));
 }
 
 fn boot_scene(opened: &rusty_core::project::Opened) -> BootPlan {
