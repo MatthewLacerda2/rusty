@@ -64,12 +64,34 @@ pub fn instantiate_imported(
         )),
     );
     scene.sync_skeleton(id);
+    give_animator(scene, id);
 
     apply_material(scene, id, path, asset, sub);
     if sync_collider(scene, id, path, asset, sub) {
         scene.update_all_colliders();
     }
     Ok(id)
+}
+
+fn give_animator(scene: &mut Scene, id: u32) {
+    let first = scene.world.mesh(id).and_then(|m| {
+        m.skin.as_ref()?;
+        m.clips.first().map(|c| c.name.clone())
+    });
+    if let Some(name) = first {
+        scene.world.set_animator(
+            id,
+            Some(rusty_components::AnimatorComponent {
+                base: rusty_components::Playback {
+                    current_clip: name,
+                    ..Default::default()
+                },
+                speed: 1.0,
+                is_playing: true,
+                ..Default::default()
+            }),
+        );
+    }
 }
 
 fn apply_material(scene: &mut Scene, id: u32, path: &str, asset: &ImportedAsset, sub: &str) {
