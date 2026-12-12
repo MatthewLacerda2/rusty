@@ -49,6 +49,13 @@ the session in-process — no subprocess, no async runtime, no extra dependency.
 - `snapshot` — return a JSON snapshot of the live world (entities, components,
   transforms, play state). A convenience wrapper for `Debug.Snapshot()`; no arguments.
 
+**Scene backups.** The editor window backs up each scene with unsaved edits on entering
+Play and every 120 s, into `cache/scene-backups/` under the project root, so a crash or a
+power cut loses at most two minutes of edits. A headless session writes none. Opening a
+project, in either mode, logs a warning for each scene whose newest backup is newer than
+its last save, naming the backup; `Scene.Load(Editor.RestoreBackup(path))` restores it
+([`api/Editor.md`](api/Editor.md), *Scene backups*).
+
 **Importing a project** is an `eval` too: `Assets.Refresh()` in edit mode imports
 audio, converts every model and compresses every image into the project's import cache
 (`docs/api/Assets.md`; during Play the models and images wait for Stop). A headless
@@ -72,7 +79,8 @@ tools, so an agent manages projects without the window. They share the picker's 
   picker's *Open anyway*). A project an older engine last opened opens at once: an
   engine upgrade, which the answer's `upgrade` reports (the line naming the `git log`
   of what changed; `null` otherwise, in both modes). In **embed** mode the bridge then drives that project: like Unity's *Open
-  Project*, the current one closes (unsaved scene edits are lost) and a fresh session
+  Project*, the current one closes (its unsaved scene edits are lost: a headless session
+  keeps no backup) and a fresh session
   boots on the new root's boot scene (the editor's last scene, then the startup
   scene, then an empty one, #1618), exactly as `--project <path>` would. In
   **attach** mode the window can't change project from here, so the answer carries

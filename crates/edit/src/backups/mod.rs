@@ -26,9 +26,8 @@ impl Offer {
         let backup = self.backup.display();
         match &self.scene {
             Some(scene) => format!(
-                "[Backup] '{scene}' has a backup newer than its last save, from a crash or a \
-                 close without saving: {backup}. Restore it with \
-                 Editor.RestoreBackup(\"{backup}\")"
+                "[Backup] '{scene}' has a backup newer than its last save: {backup}. Restore \
+                 it with Scene.Load(Editor.RestoreBackup(\"{backup}\"))"
             ),
             None => format!(
                 "[Backup] a scene never saved has a backup: {backup}. Open it with \

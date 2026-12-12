@@ -53,6 +53,7 @@ pub struct EditorFrontend {
     last_scene: Option<String>,
     repaint_at: Option<std::time::Instant>,
     title: title::Title,
+    backups: rusty_editor::backups::Schedule,
 }
 
 impl EditorFrontend {
@@ -91,7 +92,17 @@ impl EditorFrontend {
             last_scene: None,
             repaint_at: None,
             title: title::Title::new(),
+            backups: Default::default(),
         }
+        .with_offers(game)
+    }
+
+    fn with_offers(mut self, game: &GameWorld) -> Self {
+        let dir = std::path::Path::new(rusty_edit::backups::DIR);
+        self.editor_ui.backup_offers = rusty_edit::backups::announce(dir);
+        let app = &mut game.resources.application.borrow_mut();
+        rusty_editor::backups::prune(dir, app, rusty_editor::backups::unix_ms());
+        self
     }
 
     /// Also applies the UI's post-FX quality selection.
@@ -160,6 +171,21 @@ impl Frontend for EditorFrontend {
         game.play_requested() && self.game_focused
     }
 
+    fn before_advance(&mut self, game: &mut GameWorld) {
+        let playing = game.scene().borrow().is_playing();
+        let app = game.resources.application.borrow();
+        let entering = !playing && app.play_heading() && !app.standalone();
+        drop(app);
+        let unsaved = self.editor_ui.is_dirty && !playing;
+        let due = self.backups.due(std::time::Instant::now(), unsaved);
+        if unsaved && (entering || due) {
+            let dir = std::path::Path::new(rusty_edit::backups::DIR);
+            let scene = game.world.scene.borrow();
+            let app = &mut game.resources.application.borrow_mut();
+            rusty_editor::backups::back_up(dir, &self.editor_ui, &scene, app);
+        }
+    }
+
     #[cfg(feature = "dev")]
     fn advance(&mut self, game: &mut GameWorld, mut step: Step<'_>, dt: f32) -> PlayTransition {
         let demo = demo::advance(&mut self.editor_ui, game, dt).inspect(|_| step.clear());
@@ -181,9 +207,11 @@ impl Frontend for EditorFrontend {
         if playing || game.resources.audio.borrow().is_sounding() {
             return Pace::Continuous;
         }
-        Pace::OnDemand {
-            next: self.repaint_at,
-        }
+        let next = [self.repaint_at, self.backups.next()]
+            .into_iter()
+            .flatten()
+            .min();
+        Pace::OnDemand { next }
     }
 
     fn game_view(&self, shell: &Shell) -> GameViewRect {

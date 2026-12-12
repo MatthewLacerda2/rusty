@@ -5,6 +5,7 @@
     reason = "platform layer, exempt from the sim's clock ban (#757): the audio preview playhead and script-schema mtimes are wall-clock UI state"
 )]
 
+pub mod backups;
 pub mod bottom_panel;
 pub mod build_settings;
 #[cfg(feature = "dev")]
@@ -47,6 +48,7 @@ pub struct EditorUi {
     pub selected_asset_path: Option<String>,
     scene_path: Rc<RefCell<Option<String>>>,
     pub is_dirty: bool,
+    pub backup_offers: Vec<rusty_edit::backups::Offer>,
     pub scene_marks: hierarchy::marks::SceneMarks,
 
     pub asset_script_content: String,
@@ -103,6 +105,7 @@ impl EditorUi {
             selected_asset_path: None,
             scene_path,
             is_dirty: false,
+            backup_offers: Vec::new(),
             scene_marks: Default::default(),
 
             asset_script_content: String::new(),
@@ -195,6 +198,7 @@ impl EditorUi {
                 bottom_panel::draw_play_console(self, ctx, console);
             }
         } else {
+            backups::draw(self, ctx, scene, console);
             hierarchy::draw(self, ui, scene);
             inspector::draw(self, ui, scene, console, nav);
             bottom_panel::draw(self, ui, console);
