@@ -4,13 +4,13 @@ use glam::Vec3;
 
 use super::{Rays, Tri};
 
+#[doc(hidden)]
+pub type CastAnswer = (Option<(usize, f32)>, bool, bool);
+
 /// Per ray (origin, direction, `t_min`, `t_max`): the closest seen triangle and its distance,
 /// and whether a blocking triangle and a seen one stand in the way.
 #[doc(hidden)]
-pub fn cast(
-    tris: Vec<Tri>,
-    rays: &[(Vec3, Vec3, f32, f32)],
-) -> Vec<(Option<(usize, f32)>, bool, bool)> {
+pub fn cast(tris: Vec<Tri>, rays: &[(Vec3, Vec3, f32, f32)]) -> Vec<CastAnswer> {
     let rays_of = Rays::build(tris);
     let one = |&(o, d, t_min, t_max): &(Vec3, Vec3, f32, f32)| {
         let closest = rays_of.closest(o, d, t_min, t_max).map(|h| {

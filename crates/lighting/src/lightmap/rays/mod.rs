@@ -227,7 +227,7 @@ fn hit(mesh: &TriMesh, i: u32, ray: &Ray, reach: f32) -> Option<(f32, Vec3)> {
 }
 
 mod hook;
-pub use hook::cast;
+pub use hook::{cast, CastAnswer};
 #[cfg(test)]
 mod node_tests;
 #[cfg(test)]

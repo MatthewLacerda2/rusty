@@ -46,7 +46,7 @@ pub use raster::TexelPoint;
 pub use raster::{lightmap_size, MIN_RESOLUTION};
 pub(crate) use raster::{rasterize_claims, world_per_uv, Areas, Claim, Surface};
 pub(crate) use rays::Rays;
-pub use rays::{cast, Tri};
+pub use rays::{cast, CastAnswer, Tri};
 pub(crate) use rng::Rng;
 #[cfg(feature = "dev")]
 #[doc(hidden)]

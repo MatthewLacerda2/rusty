@@ -19,10 +19,8 @@ struct ProbeHit {
     hidden: u32,
 }
 
-/// Per ray (origin, direction, `t_min`, `t_max`): the closest seen triangle (in
-/// `lightmap::triangles`' order) and its distance, and whether a blocking and a seen one are in
-/// the way, as `lightmap::cast` answers.
-pub(super) type Answer = (Option<(usize, f32)>, bool, bool);
+/// As `lightmap::cast` answers.
+pub(super) type Answer = rusty_lighting::lightmap::CastAnswer;
 
 fn written(binding: u32, visibility: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
     let mut entry = storage_entry(binding, visibility);
@@ -32,33 +30,44 @@ fn written(binding: u32, visibility: wgpu::ShaderStages) -> wgpu::BindGroupLayou
     entry
 }
 
-pub(super) fn trace(r: &Renderer, tree: &BakeTree, rays: &[(Vec3, Vec3, f32, f32)]) -> Vec<Answer> {
-    let device = &r.device;
-    let stage = wgpu::ShaderStages::COMPUTE;
-    let io = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Bake Ray Probe"),
-        entries: &[storage_entry(0, stage), written(1, stage)],
-    });
-    let tree_layout = layout(device);
-    let gpu = GpuBakeTree::upload(device, &tree_layout, tree).expect("fits");
+fn entry(binding: u32, b: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
+    wgpu::BindGroupEntry {
+        binding,
+        resource: b.as_entire_binding(),
+    }
+}
+
+fn pipeline(
+    device: &wgpu::Device,
+    io: &wgpu::BindGroupLayout,
+    tree: &wgpu::BindGroupLayout,
+) -> wgpu::ComputePipeline {
     let mut shaders =
         crate::gpu::shaders::ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
     let module = shaders.load(device, "rt/bake_probe.wgsl", "Bake Ray Probe");
     let mut groups = vec![None; GROUP as usize + 1];
-    (groups[IO as usize], groups[GROUP as usize]) = (Some(&io), Some(&tree_layout));
-    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+    (groups[IO as usize], groups[GROUP as usize]) = (Some(io), Some(tree));
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("Bake Ray Probe"),
         bind_group_layouts: &groups,
         immediate_size: 0,
     });
-    let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some("Bake Ray Probe"),
-        layout: Some(&pipeline_layout),
+        layout: Some(&layout),
         module: &module,
         entry_point: Some("cs_rays"),
         compilation_options: Default::default(),
         cache: None,
-    });
+    })
+}
+
+/// The rays' buffer and the hits' buffer, bound in one group of `io`.
+fn buffers(
+    device: &wgpu::Device,
+    io: &wgpu::BindGroupLayout,
+    rays: &[(Vec3, Vec3, f32, f32)],
+) -> (wgpu::BindGroup, wgpu::Buffer) {
     let words: Vec<[f32; 8]> = (rays.iter())
         .map(|&(o, d, lo, hi)| [o.x, o.y, o.z, lo, d.x, d.y, d.z, hi])
         .collect();
@@ -75,18 +84,23 @@ pub(super) fn trace(r: &Renderer, tree: &BakeTree, rays: &[(Vec3, Vec3, f32, f32
     });
     let group = device.counted_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("Bake Ray Probe"),
-        layout: &io,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: input.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: out.as_entire_binding(),
-            },
-        ],
+        layout: io,
+        entries: &[entry(0, &input), entry(1, &out)],
     });
+    (group, out)
+}
+
+pub(super) fn trace(r: &Renderer, tree: &BakeTree, rays: &[(Vec3, Vec3, f32, f32)]) -> Vec<Answer> {
+    let device = &r.device;
+    let stage = wgpu::ShaderStages::COMPUTE;
+    let io = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Bake Ray Probe"),
+        entries: &[storage_entry(0, stage), written(1, stage)],
+    });
+    let tree_layout = layout(device);
+    let gpu = GpuBakeTree::upload(device, &tree_layout, tree).expect("fits");
+    let pipeline = pipeline(device, &io, &tree_layout);
+    let (group, out) = buffers(device, &io, rays);
     let mut encoder = device.create_command_encoder(&Default::default());
     {
         let mut pass = encoder.counted_compute_pass(&Default::default());

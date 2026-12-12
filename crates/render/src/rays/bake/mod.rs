@@ -74,7 +74,7 @@ impl BakeTree {
         let tri = |(i, t): (usize, &rusty_lighting::lightmap::Tri)| {
             let mesh = &scene.meshes[t.mesh as usize];
             let run = base[t.mesh as usize] + mesh.run_index(t.first) as u32;
-            let flags = u32::from(t.seen) * SEEN | u32::from(t.blocks) * BLOCKS;
+            let flags = (u32::from(t.seen) * SEEN) | (u32::from(t.blocks) * BLOCKS);
             BakeTri {
                 a: t.a.to_array(),
                 word: run | flags,
