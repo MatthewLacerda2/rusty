@@ -199,7 +199,6 @@ jobs:
     needs: changes
     permissions:
       contents: read
-      actions: read  # main's runs and their JUnit artifacts (slowest-tests)
     strategy:
       # One shard failing must not cancel the others: each one's verdict is
       # what tells a real red from a cancelled run.
@@ -321,33 +320,26 @@ jobs:
       # group(gpu*)'`, as `make test`'s default pass), which the `dev` shards run,
       # `dev` adding to the default features (docs/testing.md, *Which suite runs
       # the GPU tests*; the `gpu-default-only` lint holds the premise). Each
-      # test step builds first (`--no-run`), then samples the runner's free
-      # memory in the background while the tests alone run (`memory_floor.py`),
-      # so rustc and the linker are not in the floor; *Slowest tests* prints it
-      # beside the accounting.
+      # test step builds first (`--no-run`), then runs the tests alone.
       - name: Test (engine, default)
         if: needs.changes.outputs.code != 'false' && matrix.features == 'default'
         run: |
           rc=0
           cargo nextest run --no-run --locked || rc=$?
-          python3 .github/scripts/memory_floor.py watch mem-floor.txt & watcher=$!
           if [ "$rc" = 0 ]; then
             cargo nextest run --profile ci --locked -E 'not group(gpu*)' --partition "count:${{ matrix.shard }}" || rc=$?
           fi
           cp target/nextest/ci/junit.xml junit-default.xml || true
-          kill "$watcher" || true
           exit "$rc"
       - name: Test (engine, dev features)
         if: needs.changes.outputs.code != 'false' && matrix.features == 'dev'
         run: |
           rc=0
           cargo nextest run --no-run --features dev --locked || rc=$?
-          python3 .github/scripts/memory_floor.py watch mem-floor.txt & watcher=$!
           if [ "$rc" = 0 ]; then
             cargo nextest run --profile ci --features dev --locked --partition "count:${{ matrix.shard }}" || rc=$?
           fi
           cp target/nextest/ci/junit.xml junit-dev.xml || true
-          kill "$watcher" || true
           exit "$rc"
       # The canaries that refuse to skip (the adapter's, `render::test_gpu`, and
       # OIDN's, `bake::denoise::tests`), on every entry: each installs lavapipe
@@ -361,38 +353,13 @@ jobs:
           cargo nextest run --locked ${{ matrix.features == 'dev' && '--features dev' || '' }}
           -E 'test(=test_gpu::tests::gpu_adapter_present_when_required)
           | test(=bake::denoise::tests::oidn_is_present_where_ci_requires_it)'
-      # The twenty slowest tests of this share and where its time went (the
-      # `gpu` group against the rest, per binary), in the log where an agent
-      # reads them (#1976, #2326): the job summary is not served by the REST API
-      # a cloud session reads, and nextest's log names only tests past a minute.
-      # First, the tests over the budget that `main`'s reports of this feature
-      # set had under it, annotated, so the PR that adds a slow test is told
-      # (#2350). `prefix` and the shard's name are the upload's below.
+      # The twenty slowest tests of this shard, in the log where an agent reads
+      # them (#1976, #2326): the job summary is not served by the REST API a
+      # cloud session reads, and nextest's log names only tests past a minute.
       - name: Slowest tests
         if: always() && needs.changes.outputs.code != 'false'
-        id: slowest
         continue-on-error: true
-        uses: ./.github/actions/slowest-tests
-        with:
-          report: junit-${{ matrix.features }}.xml
-          count: "20"
-          prefix: junit-build-test-${{ matrix.features }}
-          shard: ${{ matrix.shard }}
-      # The report itself, for a week, so a shard's timings can be re-read after
-      # the job (#2326) and the next PR's run compares against it (#2350). Named
-      # by the shard (`1of2`), not by the entry's index, which is not the shard:
-      # the composite above builds the name the lookup reads, and outputs it
-      # here. A re-run job overwrites its own.
-      - name: Upload the JUnit report
-        if: always() && needs.changes.outputs.code != 'false'
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ steps.slowest.outputs.name }}
-          path: junit-*.xml
-          if-no-files-found: ignore
-          retention-days: 7
-          overwrite: true
+        run: python3 .github/scripts/slowest_tests.py junit-${{ matrix.features }}.xml 20
       - name: Doctests (this feature set)
         if: needs.changes.outputs.code != 'false' && startsWith(matrix.shard, '1/')
         run: |
