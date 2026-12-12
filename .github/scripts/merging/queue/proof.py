@@ -16,6 +16,17 @@ red, and [`ensure`] dispatches those on the branch, as `train.rails` does for a
 train, then the CI wait judges the dispatched run like any other
 (`verdict.runlist.runs_for` reads a run by its head commit, whatever its event).
 
+## A draft run in flight at the take is asked about again
+
+A run in flight is an answer only until it ends: a draft's, still queued when
+the pull request turned ready and was taken, ends having built nothing, and
+with readying starting no run nothing else would build that head (#2799's
+review). So the take's dispatch is not the last word: [`again`] hands the CI
+wait a check it runs on every poll, which dispatches each workflow that has
+since come out unbuilt. `sent` keeps what this take dispatched, so a run not
+yet listed is never dispatched twice; the wait's "nothing built it" grace then
+counts from that dispatch, not from the take (`polling.progress`'s `asked`).
+
 The dispatch passes `base`, the merge base of the head and `main`: the
 workflows' `changes` job diffs against it, so a Markdown-only pull request
 skips its build steps as a pull request's run does, and one touching a doc the
@@ -74,13 +85,17 @@ def dispatch(repo: str, ref: str, workflows, fields=(), runner=subprocess.run, s
     return None
 
 
-def ensure(repo: str, pull: dict, root: str, read=None, send=None) -> str | None:
+def ensure(
+    repo: str, pull: dict, root: str, read=None, send=None, sent: set[str] | None = None
+) -> str | None:
     """Dispatch the gating workflows nothing has built on `pull`'s head, unpushed
-    this take; why that failed, or `None` (dispatched, or nothing to dispatch)."""
+    this take, except those already in `sent`, which gains what was dispatched;
+    why that failed, or `None` (dispatched, or nothing to dispatch)."""
     read, send = read or github.evidence, send or dispatch  # looked up now, so a test's patch holds
+    sent = set() if sent is None else sent
     number, head, branch = pull.get("number"), pull.get("headRefOid", ""), pull.get("headRefName", "")
     runs, jobs = read(repo, head)
-    wanted = unproved(pull, runs, jobs)
+    wanted = [w for w in unproved(pull, runs, jobs) if w not in sent]
     if not wanted:
         return None
     base = gitio.git("merge-base", "origin/main", head, cwd=root).stdout.strip()
@@ -89,5 +104,20 @@ def ensure(repo: str, pull: dict, root: str, read=None, send=None) -> str | None
     refused = send(repo, branch, wanted, (("base", base),))
     if refused:
         return refused
+    sent.update(wanted)
     outcomes.say(f"#{number}: nothing built {head[:7]}; dispatched {', '.join(wanted)} on {branch} (#2789).")
     return None
+
+
+def again(repo: str, root: str, sent: set[str], send=None):
+    """The CI wait's re-check of a head taken unpushed: a function of the poll's
+    `(pull, runs, jobs)` that dispatches each workflow come out unbuilt since and
+    not in `sent` ([`ensure`]), answering whether it dispatched and why a
+    dispatch failed, or `None`."""
+
+    def check(pull: dict, runs: list[dict], jobs: dict[int, list[dict]]) -> tuple[bool, str | None]:
+        before = len(sent)
+        refused = ensure(repo, pull, root, read=lambda _repo, _sha: (runs, jobs), send=send, sent=sent)
+        return len(sent) > before, refused
+
+    return check

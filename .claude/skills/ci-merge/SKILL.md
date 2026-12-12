@@ -21,7 +21,8 @@ The steps and the traps. `CLAUDE.md` says why merging is serialized; this is how
   head is built by a push to it, a proof dispatch, or the queue, which updates a
   head behind `main` (the push builds it) and dispatches `lint.yml` and `ci.yml`
   on one it takes without pushing that nothing built, with `base` so a
-  Markdown-only change skips its build (`merging/queue/proof.py`).
+  Markdown-only change skips its build, and again during its wait if a draft's
+  run in flight at the take ends having built nothing (`merging/queue/proof.py`).
 - **The description** says what changed, why it belongs in rusty (the project-level
   value its label classifies, not how you got there; process only when the diff
   needs it) and the effect, and carries the PR↔issue link. Check the number in a

@@ -24,7 +24,8 @@ batch that motivated it, 23 re-runs, 0 of them on an already-tested tree. So
 the one sound skip is kept: **an update that moves nothing** — the branch
 already contains `main`'s tip, so a run on this exact commit is a run of what
 merges ([`update.push_needed`]). Readying builds nothing (#2789), so when no
-run built that commit the take dispatches one ([`proof.ensure`]).
+run built that commit the take dispatches one ([`proof.ensure`]), and the wait
+again if a run in flight at the take ends having built nothing ([`proof.again`]).
 
 **And one that could move nothing that compiles.** When every commit `main`
 gained since the branch's base touches only Markdown — [`verdict.changes.inert`],

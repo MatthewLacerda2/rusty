@@ -40,7 +40,8 @@ class Unproved(unittest.TestCase):
         runs, jobs = state(ci=built("ci"), lint=drafted("lint"))
         self.assertEqual(proof.unproved(PULL, runs, jobs), ["lint.yml"])
 
-    def test_a_run_in_flight_or_red_is_an_answer_already(self):
+    def test_a_run_in_flight_or_red_is_left_to_the_wait(self):
+        # Not dispatched at the take: the wait asks again once a run ends unbuilt (test_proof_again).
         going = [run("ci", status="in_progress", conclusion=None), run("lint")]
         self.assertEqual(proof.unproved(PULL, going, {1: gates_running(), 2: built("lint")}), [])
         red = [run("ci", conclusion="failure"), run("lint")]
@@ -108,19 +109,23 @@ class Take(unittest.TestCase):
             mock.patch.object(update, "advance", return_value=(fresh, [])), \
             mock.patch.object(taking.stamping, "stamp"), \
             mock.patch.object(proof, "ensure", return_value=refused) as ensured, \
-            mock.patch.object(taking.waiting, "wait_for", return_value=(outcomes.GO, ["CI passed"])), \
+            mock.patch.object(taking.waiting, "wait_for", return_value=(outcomes.GO, ["CI passed"])) as wait, \
             mock.patch.object(outcomes, "say"):
-            return taking.take("o/r", 524, opts), ensured
+            result = taking.take("o/r", 524, opts)
+        self.rechecked = wait.call_args and wait.call_args[0][-1] is not None
+        return result, ensured
 
     def test_an_up_to_date_head_is_dispatched_then_waited_on(self):
         (_, state, _), ensured = self.take(SHA)
         ensured.assert_called_once()
         self.assertEqual(state, outcomes.GREEN)
+        self.assertTrue(self.rechecked, "the wait re-checks a head the take did not push")
 
     def test_an_updated_head_brings_its_own_run(self):
         (_, state, _), ensured = self.take("f" * 40)
         ensured.assert_not_called()
         self.assertEqual(state, outcomes.GREEN)
+        self.assertFalse(self.rechecked, "a pushed head brings its own run")
 
     def test_a_refused_dispatch_is_taken_again_not_handed_back(self):
         (_, state, why), _ = self.take(SHA, refused="could not dispatch ci.yml on 524-thing: HTTP 500")

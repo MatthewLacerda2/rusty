@@ -27,8 +27,8 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
   `.github/scripts/tests/ruleset/test_reporting.py`), and the ready hook is the guard against a
   false "my gates pass". What merges is proved by a green `ci` and `lint` run of
   exactly its tree: the merge queue's push of a head it merged `main` into, its
-  dispatch of both workflows on a head it takes without pushing that nothing built
-  (with `base`, so a Markdown-only change skips its build as a pull request's run
+  dispatch of both workflows on a head it takes without pushing that nothing built,
+  at the take or once a draft's run in flight then ends unbuilt (with `base`, so a Markdown-only change skips its build as a pull request's run
   does; `merging/queue/proof.py`), or a train's `merge-train/*` dispatch. A proof
   dispatch (`gh workflow run ci.yml --ref <branch>`) on a head holding `main` is
   that run already. The required checks `ci-gate` and `lint-gate` report on every

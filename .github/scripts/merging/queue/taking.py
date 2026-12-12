@@ -105,13 +105,17 @@ def take(repo: str, number: int, opts: argparse.Namespace, tick=None) -> tuple[i
     if opts.dry_run:
         return dry(repo, pull, fresh, notes)
 
+    reprove = None  # a push brings its own run; only an unpushed head is re-checked
     if update.push_needed(head, fresh):
         outcomes.say(f"#{number}: now at {fresh[:7]}; waiting for CI.", *notes)
         stamping.stamp(repo, pull, fresh, opts.root)
     else:
         outcomes.say(f"#{number}: {notes[0] if notes else 'already on `main`; nothing to push.'}")
-        # Readying builds nothing (#2789): a head nothing built is dispatched here.
-        refused = proof.ensure(repo, pull, opts.root)
+        # Readying builds nothing (#2789): a head nothing built is dispatched here,
+        # and again by the wait if a run in flight now ends having built nothing.
+        sent: set[str] = set()
+        refused = proof.ensure(repo, pull, opts.root, sent=sent)
+        reprove = proof.again(repo, opts.root, sent)
         if refused:  # GitHub refused the dispatch: not the branch's fault, so taken again
             outcomes.say(f"#{number}: {refused}")
             return number, outcomes.NOT_READY, refused
@@ -119,8 +123,10 @@ def take(repo: str, number: int, opts: argparse.Namespace, tick=None) -> tuple[i
     # A bot's rebase wait came out of the same `--deadline`; a merge from
     # here is local work, and its CI wait gets the whole deadline as before.
     spent = time.monotonic() - began if pulls.is_bot(pull) else 0.0
-    state, lines = waiting.wait_for(repo, number, fresh, head, dependabot.left(opts.deadline, spent), opts.poll, tick)
+    state, lines = waiting.wait_for(repo, number, fresh, head, dependabot.left(opts.deadline, spent), opts.poll, tick, reprove)
     outcomes.say(f"#{number}: {lines[0]}", *lines[1:])
+    if state == outcomes.NOT_READY:  # a dispatch the wait asked for was refused: taken again
+        return number, outcomes.NOT_READY, lines[0]
     if state == outcomes.HEAD_MOVED and opts.watch:
         # Nothing was judged about the new head (#1799): it goes back in line,
         # remembered against nothing, and its next take waits on its own CI.
