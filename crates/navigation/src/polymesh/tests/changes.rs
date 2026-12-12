@@ -52,3 +52,19 @@ fn a_whole_tile_origin_shift_moves_the_polygons_with_their_tiles() {
     let w = |m: &crate::TilePolyMesh| m.world(m.verts[0]);
     assert_eq!(w(after), w(&before) + by);
 }
+
+#[test]
+fn a_bounds_change_rebuilds_the_polygons_a_full_bake_gives() {
+    let mut scene = floored(24.0, 16.0);
+    add_box(
+        &mut scene,
+        Vec3::new(7.0, 0.0, 3.0),
+        Vec3::new(9.5, 1.0, 5.0),
+    );
+    let mut g = baked(&scene);
+    for b in [(0.0, 30.0, 0.0, 20.0), (4.0, 20.0, 2.0, 14.0)] {
+        scene.nav_settings.bounds = Some(crate::NavBounds::new(b.0, b.1, b.2, b.3));
+        g.sync(&scene);
+        same(&g, &baked(&scene));
+    }
+}

@@ -55,7 +55,7 @@ the swap, when the scene it swapped in still matches it.
 
 A full bake can be **saved beside the scene**, as `<scene>.navmesh` (Unity's baked
 `NavMeshData`), one record per tile: its baked spans, the pre-erosion copy the incremental
-rebake splices, the generated off-mesh links leaving it, and a **fingerprint of what that
+rebake splices, the generated off-mesh links leaving it, its polygons, and a **fingerprint of what that
 tile read** (the static colliders' world triangles, the carving obstacles and the modifier
 volumes within its erosion's and links' reach, the bake settings bar the area costs and
 the bounds, the spacing and tile size, and the part of the tile and its reach that lies inside the bounds, so a
@@ -88,8 +88,22 @@ The **Bake Navigation** button is live on the open scene's card only, as Generat
 Lighting's is, so it never writes the open scene's navmesh beside another scene.
 
 To see the baked navmesh, turn on the Scene view's **NavMesh** gizmo (or
-`Editor.SetGizmo("NavMesh", true)`, [`Editor.md`](Editor.md)): translucent cyan over every
-walkable span, as Unity draws it (#1910).
+`Editor.SetGizmo("NavMesh", true)`, [`Editor.md`](Editor.md)): translucent cyan over the
+baked polygons, each on its detail mesh, as Unity draws it (#1910). A graph no bake built
+(one made by hand in a test) shows its walkable spans instead.
+
+### The polygon mesh
+
+A bake also builds **Recast's polygon mesh**, tile by tile, from the walkable spans: the
+spans split into regions (Recast's monotone partition: one run per row, so no region has a
+hole), each region's outline simplified to within 1.3 cells, cut into convex polygons of at
+most six corners, with a **detail mesh** that follows the ground inside each polygon (stairs,
+ramps, uneven floors) to within half a cell's side, and a bounds tree to find the polygon
+nearest a point. Where a walkable area crosses a tile's border, both tiles cut that border at
+the same corners, so the tiles join edge to edge. The polygons are saved in `<scene>.navmesh`
+and drawn by the gizmo; **no query reads them yet**: paths, raycasts and agents still walk the
+spans. A rebake rebuilds the polygons of the tiles it touched and of the ring of tiles
+around them.
 
 | Function | Signature | Returns / Effect |
 |---|---|---|
@@ -99,7 +113,7 @@ walkable span, as Unity draws it (#1910).
 A bake that writes `<scene>.navmesh` also writes **`<scene>.bake/navmesh.json`** (#1980):
 the common fields every bake report opens with ([`Lighting.md`](Lighting.md), *Bake
 reports*), then `grid` (`{ min, max, cellSize, width, height, tileSide }`, `min`/`max` as
-`[x, z]`, `tileSide` in cells), `spans`, `tiles` (how many hold a span), `polygons` (`{ count, fileBytes }`: the bake's polygon mesh, below, and the bytes it takes in `<scene>.navmesh`), `areas` (`{ area, name, spans, squareMetres }` per nav area with any
+`[x, z]`, `tileSide` in cells), `spans`, `tiles` (how many hold a span), `polygons` (`{ count, fileBytes }`: the polygon mesh, *The polygon mesh* above, and the bytes it takes in `<scene>.navmesh`), `areas` (`{ area, name, spans, squareMetres }` per nav area with any
 span), `islands`, `offMeshLinks` (`{ generated = { drop, jump }, authored }`) and
 `colliders` (`{ count, triangles, heaviest }`: the colliders the bake read, heaviest
 first, at most 20, each `{ entity, name, triangles }`). An **island** is a walking area,
