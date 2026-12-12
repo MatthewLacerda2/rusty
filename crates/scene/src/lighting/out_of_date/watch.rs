@@ -35,6 +35,8 @@ struct Seen {
     lightmaps: Revision,
     materials: Revision,
     recorded: BakedInputs,
+    /// The active scene's recorded settings.
+    baked: Option<SceneInputs>,
     now: Option<SceneInputs>,
     adds: bool,
     cursors: Cursors,
@@ -112,13 +114,14 @@ impl Scene {
 impl State {
     fn follow(&mut self, scene: &Scene) {
         let recorded = &scene.lightmaps.saved().inputs;
-        if recorded.scene.is_none() {
+        if !scene.lightmaps.has_record() {
             (self.seen, self.said, self.report) = (None, None, OutOfDate::default());
             self.meshes.clear();
             self.lights.clear();
             return;
         }
         let now = Some(scene_inputs(scene, &scene.lighting_settings.lightmaps));
+        let baked = scene.lightmaps.baked_scene(scene.active_handle());
         let adds = !scene.loaded.several();
         let ids = self.changed(scene);
         let seen = self.seen.as_mut().expect("rebuild opens it");
@@ -132,8 +135,8 @@ impl State {
             }
         }
         whole |= seen.adds != adds;
-        let dirty = whole || !ids.is_empty() || seen.now != now;
-        (seen.now, seen.adds) = (now, adds);
+        let dirty = whole || !ids.is_empty() || seen.now != now || seen.baked != baked;
+        (seen.now, seen.adds, seen.baked) = (now, adds, baked);
         let (was, adds) = (&seen.recorded, seen.adds);
         judge_all(
             (was, &self.meshes, &self.lights),
@@ -148,11 +151,11 @@ impl State {
             Some(n) if !n.is_empty() => n.to_string(),
             _ => format!("#{id}"),
         };
-        let (Some(baked), Some(now)) = (&was.scene, &seen.now) else {
+        let Some(now) = &seen.now else {
             return;
         };
         let [meshes, lights] = &self.diffs;
-        self.report = report((baked, now), [meshes, lights], &name);
+        self.report = report((seen.baked.as_ref(), now), [meshes, lights], &name);
     }
 
     /// Re-reads what changed since the last look; a rebuild re-reads all, returning none.
@@ -184,6 +187,7 @@ impl State {
             lightmaps: scene.lightmaps.revision(),
             materials: scene.materials.revision(),
             recorded: scene.lightmaps.saved().inputs.clone(),
+            baked: None,
             now: None,
             adds: false,
             cursors: Cursors::open(&scene.world),

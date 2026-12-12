@@ -3,7 +3,7 @@ use std::process::exit;
 
 use rusty::core::project::Access;
 
-const USAGE: &str = "usage: export [--project <dir>] (--out <dir> | --import-only)
+const USAGE: &str = "usage: export [--project <dir>] (--out <dir> [--allow-stale-lighting] | --import-only)
        export [--project <dir>] (--bake <scene>... | --bake all [--except <scene>...] | --bake-resume)";
 
 fn main() {
@@ -19,6 +19,9 @@ fn main() {
         import_only(project);
     }
     take_bake(&args, &project);
+    let allow = rusty::dev::export::lighting::ALLOW_STALE;
+    let allow_stale_lighting = args.iter().any(|a| a == allow);
+    args.retain(|a| a != allow);
     let [flag, out] = args.as_slice() else {
         eprintln!("{USAGE}");
         exit(2);
@@ -42,7 +45,7 @@ fn main() {
         eprintln!("export: cannot open the project: {e}");
         exit(2);
     }
-    match rusty::dev::export::export(&out) {
+    match rusty::dev::export::export(&out, allow_stale_lighting) {
         Ok(done) => {
             let sources = match done.sources.len() {
                 1 => "1 source".to_string(),

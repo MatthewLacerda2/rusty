@@ -17,7 +17,7 @@ fn compare(recorded: &BakedInputs, now: &Now<'_>, name: &dyn Fn(u32) -> String) 
     };
     let meshes = diff(&recorded.meshes, now.meshes, now.adds);
     let lights = diff(&recorded.lights, now.lights, now.adds);
-    report((baked, &now.scene), [&meshes, &lights], name)
+    report((Some(baked), &now.scene), [&meshes, &lights], name)
 }
 
 fn scene_inputs() -> SceneInputs {

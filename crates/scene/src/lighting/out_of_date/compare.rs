@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::{Print, SceneInputs};
+use crate::lighting::settings::Denoiser;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ChangeKind {
@@ -56,8 +57,9 @@ pub fn diff(was: &BTreeMap<u32, Print>, is: &BTreeMap<u32, Print>, adds: bool) -
     judged.filter_map(|(id, what)| Some((id, what?))).collect()
 }
 
+/// `baked`: `None` when the active scene recorded nothing, so only other scenes' rows count.
 pub fn report(
-    (baked, now): (&SceneInputs, &SceneInputs),
+    (baked, now): (Option<&SceneInputs>, &SceneInputs),
     [meshes, lights]: [&Diff; 2],
     name: &dyn Fn(u32) -> String,
 ) -> OutOfDate {
@@ -70,6 +72,9 @@ pub fn report(
     let mut changes: Vec<_> = entities
         .map(|(kind, id, what)| change(kind, name(id), what))
         .collect();
+    let Some(baked) = baked else {
+        return OutOfDate { changes };
+    };
     for (setting, was, is) in settings(baked, now) {
         let what = format!("{was} → {is}");
         changes.push(change(ChangeKind::Setting, setting.into(), &what));
@@ -92,11 +97,16 @@ fn change(kind: ChangeKind, name: String, what: &str) -> Change {
     }
 }
 
-/// `samplesPerPass` and `prioritizeView` only order the work.
+/// `samplesPerPass` and `prioritizeView` only order the work; `filterRadius` counts only while
+/// either bake's denoiser is the Filter, the one that reads it.
 fn settings(was: &SceneInputs, is: &SceneInputs) -> Vec<(&'static str, String, String)> {
+    let filtered = [was, is]
+        .iter()
+        .any(|s| s.settings.denoiser == Denoiser::Filter);
     let rows = |s: &SceneInputs| {
         let b = &s.settings;
-        [
+        let radius = filtered.then(|| ("filterRadius", b.filter_radius.to_string()));
+        let rows = [
             ("texelsPerUnit", b.texels_per_unit.to_string()),
             ("samples", b.samples.to_string()),
             ("directSamples", b.direct_samples.to_string()),
@@ -111,7 +121,8 @@ fn settings(was: &SceneInputs, is: &SceneInputs) -> Vec<(&'static str, String, S
                 "mixedLightingMode",
                 s.mixed_lighting_mode.name().to_string(),
             ),
-        ]
+        ];
+        rows.into_iter().chain(radius).collect::<Vec<_>>()
     };
     let (was, is) = (rows(was), rows(is));
     let pairs = was.into_iter().zip(is);

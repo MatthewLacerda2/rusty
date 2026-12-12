@@ -13,7 +13,7 @@ use rusty_scene::{Entity, Scene};
 
 use super::prepare::{staged, PreparedScene, SceneSidecars};
 use rusty_scene::lighting::io::apply_lighting_sidecar;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::prefab::merge::{merge_materials, rename_entity_material, uniquify, Merge};
 
@@ -65,7 +65,9 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
     scene.world.bump_next_id(moves.next_id());
     scene.sync_scene_meshes();
     scene.update_all_colliders();
-    let lightmaps = incoming.lightmaps.saved().remap(&moves).unwrap_or_default();
+    let mut lightmaps = incoming.lightmaps.saved().remap(&moves).unwrap_or_default();
+    let live: BTreeSet<u32> = joined.iter().copied().collect();
+    lightmaps.inputs.retain(|id| live.contains(&id));
     let disagrees =
         incoming.layers != scene.layers || incoming.collision_matrix != scene.collision_matrix;
     let file_ids = ids_of(&incoming, &moves);

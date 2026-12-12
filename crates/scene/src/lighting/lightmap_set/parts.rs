@@ -4,14 +4,17 @@
 use std::collections::BTreeSet;
 
 use super::LightmapSet;
+use crate::lighting::out_of_date::SceneInputs;
 
 /// One loaded scene's pages, in load order; never saved.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct LightmapPart {
     pub handle: u32,
     pub pages: usize,
     pub directions: usize,
     pub masks: usize,
+    /// Its own bake's settings.
+    pub inputs: Option<SceneInputs>,
 }
 
 pub type PartLists<'a> = [&'a [String]; 3];
@@ -23,7 +26,22 @@ impl LightmapSet {
             pages: self.pages.len(),
             directions: self.directions.len(),
             masks: self.masks.len(),
+            inputs: self.inputs.scene,
         }
+    }
+
+    pub fn baked_scene(&self, active: Option<u32>) -> Option<SceneInputs> {
+        let set = self.saved();
+        if set.parts.is_empty() {
+            return set.inputs.scene;
+        }
+        let part = set.parts.iter().find(|p| Some(p.handle) == active);
+        part.and_then(|p| p.inputs)
+    }
+
+    pub fn has_record(&self) -> bool {
+        let set = self.saved();
+        set.inputs.scene.is_some() || set.parts.iter().any(|p| p.inputs.is_some())
     }
 
     pub fn parts(&self) -> Vec<LightmapPart> {
@@ -84,6 +102,7 @@ impl LightmapSet {
         self.channels.extend(incoming.channels);
         self.fell_back.extend(incoming.fell_back);
         self.inputs.join(incoming.inputs);
+        self.inputs.scene = None;
     }
 
     pub fn leave(&mut self, handle: u32, members: &BTreeSet<u32>) {
@@ -113,6 +132,7 @@ impl LightmapSet {
             entry.page -= gone;
         }
         if self.parts.len() < 2 {
+            self.inputs.scene = self.parts.first().and_then(|p| p.inputs);
             self.parts.clear();
         }
     }
@@ -159,12 +179,14 @@ impl LightmapSet {
         own.inputs.retain(&members);
         let parts = set.parts();
         let Some(index) = parts.iter().position(|p| p.handle == handle) else {
+            own.inputs.scene = None;
             own.pages.clear();
             own.directions.clear();
             own.masks.clear();
             own.entries.clear();
             return own;
         };
+        own.inputs.scene = parts[index].inputs;
         let [pages, directions, masks] = set.part_lists()[index];
         let first = parts[..index].iter().map(|p| p.pages).sum::<usize>() as u32;
         let range = first..first + pages.len() as u32;

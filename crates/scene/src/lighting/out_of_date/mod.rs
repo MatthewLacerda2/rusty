@@ -81,9 +81,9 @@ impl BakedInputs {
         }
     }
 
-    /// The first scene's settings stay.
+    /// Rows only: each scene's settings stay with its part (`LightmapPart::inputs`), and
+    /// `incoming`'s ids are already past the World's.
     pub fn join(&mut self, incoming: BakedInputs) {
-        self.scene = self.scene.or(incoming.scene);
         self.meshes.extend(incoming.meshes);
         self.lights.extend(incoming.lights);
     }
