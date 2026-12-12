@@ -126,15 +126,30 @@ pub fn step(
     graph: Option<&AnimationGraph>,
     dt: f32,
 ) -> Stepped {
+    let skin = mesh.and_then(|m| m.skin.as_ref());
+    if let Some(skin) = skin {
+        anim.bone_lengths.resolve(skin, &anim.root_bone);
+    }
+    let mut stepped = step_playheads(anim, mesh, graph, dt);
+    let stride = skin.and_then(|s| anim.bone_lengths.lengthened(s, &anim.root_bone));
+    if let Some(ratio) = stride.map(|l| l.ratio()) {
+        stepped.root = stepped.root.map(|m| lengthen(m, ratio));
+    }
+    stepped
+}
+
+fn step_playheads(
+    anim: &mut AnimatorComponent,
+    mesh: Option<&MeshComponent>,
+    graph: Option<&AnimationGraph>,
+    dt: f32,
+) -> Stepped {
     let clips = mesh.map_or(&[][..], |m| &m.clips[..]);
     sync::place_pending(anim, clips, graph);
     if !anim.is_running() {
         return Stepped::default();
     }
     let skin = mesh.and_then(|m| m.skin.as_ref());
-    if let Some(skin) = skin {
-        anim.bone_lengths.resolve(skin, &anim.root_bone);
-    }
     let bone = skin.and_then(|s| RootBone::of(s, anim));
     let AnimatorComponent {
         base,
@@ -178,11 +193,6 @@ pub fn step(
     let (rooted, base) = (skin.zip(bone.as_ref()), graph_layers.len() + 1);
     events.extend(montage::step(anim, clips, dt, base, rooted, &mut root));
     events::sort(&mut events);
-    let stride = skin.and_then(|s| anim.bone_lengths.lengthened(s, &anim.root_bone));
-    let root = match stride.map(|l| l.ratio()) {
-        Some(ratio) => root.map(|m| lengthen(m, ratio)),
-        None => root,
-    };
     Stepped { events, root }
 }
 
