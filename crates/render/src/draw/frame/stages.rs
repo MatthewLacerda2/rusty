@@ -1,0 +1,166 @@
+//! The stages [`super::FRAME_PASSES`] and [`super::CAPTURE_PASSES`] list, in their
+//! order: each a thin call into the feature's own module.
+
+use super::FrameCtx;
+use crate::draw::stack::StackPass;
+use crate::lod::LodSelection;
+use crate::postfx::effects::taa;
+use crate::postfx::params::borrow_post_source;
+use crate::{build_camera_stack, RenderView, Renderer};
+
+pub(super) fn assets(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
+    r.lap("setup");
+    r.open_notes(ctx.scene);
+    let size = view.size();
+    view.resize(&r.device, size.width, size.height);
+    r.upload_scene_assets(ctx.scene);
+    r.lap("assets");
+    if !r.capture.static_only {
+        r.proxy_volumes.begin_frame(ctx.scene);
+    }
+}
+
+pub(super) fn reflection_probes(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
+    r.update_reflection_probes(ctx.scene, ctx.camera.position);
+}
+
+pub(super) fn lightmaps(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
+    let parts = r.switches.lightmap_lists(&ctx.scene.lightmaps);
+    let gpu = (&r.queue, &r.staging);
+    if (r.lightmaps).bind_parts(&r.device, gpu, &parts) {
+        r.global_bind_group_dirty = true;
+    }
+    r.note_scene_lightmaps(ctx.scene);
+}
+
+pub(super) fn fog_volume(r: &mut Renderer, _: &mut RenderView, _: &mut FrameCtx) {
+    r.global_bind_group_dirty |= r.fog_volume.tick(&r.device);
+}
+
+pub(super) fn lighting(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
+    r.upload_lighting(ctx.scene);
+    r.note_unbaked(ctx.scene);
+    r.lap("prepare");
+}
+
+pub(super) fn extract(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
+    r.extract_scene(ctx.scene);
+    r.lap("extract");
+}
+
+pub(super) fn sky_reflection(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
+    let gpu = (&r.device, &r.queue);
+    let panorama = r.skybox_texture.as_deref();
+    let settings = crate::gpu::uniforms::ProceduralSkyUniform::from_settings(&ctx.scene.sky);
+    let source = (panorama, &settings);
+    let sky = r.sky_reflection.prepare(gpu, &r.gpu_timer, source);
+    r.frame_counters.sky_reflection_bakes += u32::from(sky.baked);
+    r.global_bind_group_dirty |= sky.rebind;
+    r.spare_global_group.switched |= sky.switched;
+}
+
+pub(super) fn decals(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
+    r.upload_decals(ctx.scene);
+}
+
+pub(super) fn particles(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
+    r.step_gpu_particles(ctx.scene);
+    r.lap("prepare");
+}
+
+pub(super) fn camera_stack(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
+    let playing = !ctx.editor_mode;
+    ctx.screen = build_camera_stack(&ctx.camera, ctx.scene, playing, &r.draw_poses);
+    ctx.shadow_source = ctx.screen.base_id;
+}
+
+pub(super) fn ray_tree(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
+    let guards = borrow_post_source(ctx.scene, ctx.screen.base_id);
+    r.begin_ssr_rays(ctx.scene, guards.source(), ctx.editor_mode);
+    r.lap("setup");
+}
+
+/// Shadows follow the base camera, which every camera samples: its cascades, its LOD
+/// levels and its small-object cull, so a shadow shows what its caster shows.
+pub(super) fn shadows(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
+    let guards = borrow_post_source(ctx.scene, ctx.shadow_source);
+    let settings = guards.source().volume.map(|vc| vc.shadows);
+    let settings = settings.unwrap_or_default();
+    ctx.open(r);
+    let base = &ctx.screen.cameras[0];
+    let lod = LodSelection::for_camera(ctx.scene, base);
+    let commands = ctx.commands.as_mut().expect("opened above");
+    let at = (base, view.aspect());
+    r.run_shadow_passes(commands, ctx.scene, at, (&settings, &lod));
+    if !ctx.capture {
+        r.lap("shadows");
+    }
+}
+
+pub(super) fn render_textures(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
+    let commands = ctx.take();
+    let commands = r.draw_render_textures(view, ctx.scene, &ctx.textures, commands);
+    ctx.commands = Some(commands);
+    r.lap("render_textures");
+}
+
+pub(super) fn ui(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
+    let commands = ctx.commands.as_mut().expect("`shadows` opened it");
+    let base = &ctx.screen.cameras[0];
+    r.prepare_ui(commands, view, ctx.scene, base, ctx.editor_mode);
+    r.lap("ui");
+}
+
+pub(super) fn cameras(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
+    let guards = borrow_post_source(ctx.scene, ctx.screen.base_id);
+    let post = guards.source();
+    let graphics = r.graphics(ctx.editor_mode);
+    ctx.taa_on = taa::runs(view, post, graphics, true, ctx.editor_mode);
+    ctx.scaled = view.scaled_output(&r.device, !taa::upscales(view, ctx.taa_on));
+    let commands = ctx.take();
+    let pass = StackPass {
+        stack: &ctx.screen.cameras,
+        entities: &ctx.screen.entities,
+        base_id: ctx.screen.base_id,
+        post,
+        output: ctx.scaled.as_ref().unwrap_or(ctx.output),
+        editor_mode: ctx.editor_mode,
+        full_post_fx: true,
+        motion_frames: 1,
+    };
+    let commands = r.draw_stack(view, ctx.scene, (pass, commands));
+    ctx.commands = Some(commands);
+}
+
+pub(super) fn screen(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
+    let commands = ctx.take();
+    let outputs = (ctx.scaled.as_ref(), ctx.output);
+    r.finish_screen(commands, view, outputs, ctx.editor_mode);
+}
+
+pub(super) fn finish(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
+    r.end_ssr_rays();
+    let guards = borrow_post_source(ctx.scene, ctx.screen.base_id);
+    let knob = guards.source().camera.map_or(0.0, |c| c.taa_mip_bias);
+    let bias = taa::sample_bias(view, ctx.taa_on, knob);
+    r.finish_main_frame(view, ctx.scene, bias);
+}
+
+pub(super) fn capture_camera(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
+    let commands = ctx.take();
+    let pass = StackPass {
+        stack: &ctx.screen.cameras,
+        entities: &ctx.screen.entities,
+        base_id: None,
+        post: Default::default(),
+        output: ctx.output,
+        editor_mode: false,
+        full_post_fx: false,
+        motion_frames: 1,
+    };
+    r.draw_stack(view, ctx.scene, (pass, commands)).send();
+}
+
+pub(super) fn counters(r: &mut Renderer, view: &mut RenderView, _: &mut FrameCtx) {
+    r.finish_counters(view);
+}

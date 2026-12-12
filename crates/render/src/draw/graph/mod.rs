@@ -1,5 +1,5 @@
-//! What each camera stage declares it touches, the order rules derived from that, and
-//! the debug-build check that the declared writes are true.
+//! What each frame and camera stage declares it touches, the order derived from that,
+//! and the debug check of the writes.
 
 #[cfg(test)]
 pub(crate) mod order;
@@ -10,14 +10,20 @@ pub(crate) mod written;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FrameResource {
     CameraUniform,
-    /// With the lighting uniform and shadow maps.
     Lights,
+    Shadows,
     /// Sky, probes, lightmaps, decals.
     Environment,
     RayTree,
+    /// The CPU's object and material tables.
+    SceneTables,
+    Particles,
+    /// Every texture camera's output.
+    RenderTextures,
+    Ui,
     ClusterLists,
     FogVolume,
-    /// With the object and material tables.
+    /// With the tables' GPU copies.
     SolidDraws,
     Culled,
     SceneColor,
@@ -34,10 +40,17 @@ pub(crate) enum FrameResource {
     ChainOutput,
 }
 
-/// A write lands in the encoder's order (an attachment stored, a copy's or clear's
-/// destination, a storage write, CPU state on `CameraCtx`); an upload is a queue write,
-/// landing at the submit ahead of all recorded before it. Declare what a stage
-/// touches only on some frames too.
+#[cfg(test)]
+impl FrameResource {
+    /// Read as last frame left it, before this frame writes it.
+    pub(crate) const fn history(self) -> bool {
+        matches!(self, FrameResource::SsilSource)
+    }
+}
+
+/// A write lands in the encoder's order (or is CPU state); an upload is a queue write,
+/// landing at the submit ahead of all recorded before it. Declare what a stage touches
+/// only on some frames too.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Access {
     #[cfg_attr(

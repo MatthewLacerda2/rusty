@@ -117,8 +117,9 @@ impl Renderer {
             let flushes = self.switches.flushes();
             for stage in CAMERA_PASSES {
                 let name = stage.name;
-                let tags = || self.frame_tags(view, &ctx);
-                let watch = crate::draw::graph::written::watch(name, stage.access, tags);
+                let tags = || self.camera_tags(view, &ctx);
+                let at = ("CAMERA_PASSES", name);
+                let watch = crate::draw::graph::written::watch(at, stage.access, tags);
                 (stage.run)(self, view, &mut ctx);
                 drop(watch);
                 #[cfg(test)]

@@ -376,7 +376,7 @@ jobs:
       # and integration tests as the gates do (not the doctests: nextest doesn't
       # run them, `make test` does). Under plain `cargo test` it broke four times
       # on a test that passed the gate (#1042, #1069, #1337, #1844); runner
-      # independence is `cargo-test.yml`'s nightly signal, not this one's.
+      # independence is `cargo-test.yml`'s scheduled signal, not this one's.
       # `--fail-fast` overrides the profile's `fail-fast = false` (right for the
       # gate's summary) so a caught mutant stops at its first failing test.
       #

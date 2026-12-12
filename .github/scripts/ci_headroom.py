@@ -154,8 +154,10 @@ def report(gh: Gh, repo: str, run: dict, workflow_text: str, dry_run: bool = Fal
 
 
 def measured(run: dict) -> bool:
-    """Whether `run` is one this measures: a `ci` push or schedule run on `main`."""
-    return run.get("name") in MEASURED and run.get("head_branch") == "main" and run.get("event") in ("push", "schedule")
+    """Whether `run` is one this measures: a `ci` push or scheduled run on `main`."""
+    # A scheduled run is a `workflow_dispatch` on `main` (`scheduled.yml`, #2756);
+    # a hand proof run is dispatched on its branch, so the branch test leaves it out.
+    return run.get("name") in MEASURED and run.get("head_branch") == "main" and run.get("event") in ("push", "workflow_dispatch")
 
 
 def measure(gh: Gh, repo: str, run: dict, workflow_text: str, dry_run: bool) -> list[str]:

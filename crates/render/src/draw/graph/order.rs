@@ -1,53 +1,98 @@
-use super::{Access, FrameResource};
+use super::Access;
+use crate::draw::camera::{flushes_after, CAMERA_PASSES};
+use crate::draw::frame::passes::{Cameras, FrameStage};
+use crate::EarlyFlushes;
 
-/// Every break of one camera's stages: a read with no earlier writer outside `inputs`,
-/// or an upload after an earlier stage of its recording touched the resource. A recording
-/// ends at a stage `flushes_after` names, and at each camera.
-pub(crate) fn check(
-    stages: &[(&str, Access)],
-    inputs: &[FrameResource],
-    flushes_after: impl Fn(&str) -> bool,
-) -> Vec<String> {
+/// A frame or camera stage as the check walks it; `sends` ends a recording.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Step {
+    pub list: &'static str,
+    pub name: &'static str,
+    pub access: Access,
+    pub sends: bool,
+}
+
+/// Every read with no earlier writer (history aside), and every upload after an earlier
+/// step of its recording touched the resource.
+pub(crate) fn check(steps: &[Step]) -> Vec<String> {
     let mut broken = Vec::new();
     let mut recording = 0;
-    for (at, (name, access)) in stages.iter().enumerate() {
-        for &resource in access.reads {
-            let written = stages[..at]
-                .iter()
-                .any(|(_, a)| a.writes.contains(&resource) || a.uploads.contains(&resource));
-            if !written && !inputs.contains(&resource) {
-                broken.push(unwritten(name, resource));
+    for (at, step) in steps.iter().enumerate() {
+        for &resource in step.access.reads {
+            let written = steps[..at].iter().any(|s| {
+                s.access.writes.contains(&resource) || s.access.uploads.contains(&resource)
+            });
+            if !written && !resource.history() {
+                broken.push(unwritten(step, resource));
             }
         }
-        for &resource in access.uploads {
-            let touched = |(_, a): &&(&str, Access)| {
-                a.reads.contains(&resource) || a.writes.contains(&resource)
+        for &resource in step.access.uploads {
+            let touched = |s: &&Step| {
+                s.access.reads.contains(&resource) || s.access.writes.contains(&resource)
             };
-            if let Some((earlier, _)) = stages[recording..at].iter().find(touched) {
-                broken.push(unflushed(earlier, name, resource));
+            if let Some(earlier) = steps[recording..at].iter().find(touched) {
+                broken.push(unflushed(earlier, step, resource));
             }
         }
-        if flushes_after(name) {
+        if step.sends {
             recording = at + 1;
         }
     }
     broken
 }
 
-fn unwritten(stage: &str, resource: FrameResource) -> String {
+fn unwritten(step: &Step, resource: super::FrameResource) -> String {
+    let (list, stage) = (step.list, step.name);
     format!(
-        "camera stage `{stage}` reads {resource:?}, which no earlier stage writes and which \
-         is no frame input: move `{stage}` after the stage that writes it, or list it in \
-         `FRAME_INPUTS` when the frame writes it before the cameras"
+        "stage `{stage}` of `{list}` reads {resource:?}, which no earlier stage writes: move \
+         `{stage}` after the stage that writes it, declare that write in its row of \
+         `FRAME_PASSES` or `CAMERA_PASSES`, or mark {resource:?} last frame's \
+         (`FrameResource::history`) when it is read before this frame writes it"
     )
 }
 
-fn unflushed(earlier: &str, later: &str, resource: FrameResource) -> String {
+fn unflushed(earlier: &Step, later: &Step, resource: super::FrameResource) -> String {
+    let (earlier, later) = (earlier.name, later.name);
     format!(
-        "camera stage `{later}` uploads {resource:?} after `{earlier}` touched it in the \
-         same recording: the upload lands at the submit, so `{earlier}` sees `{later}`'s \
-         bytes. Move `{later}` before `{earlier}`, flush between them (`EARLY_FLUSHES`), or \
-         give `{later}` a resource of its own (or record the change in the encoder, as \
-         `draw::camera::buffer` does)"
+        "stage `{later}` uploads {resource:?} after `{earlier}` touched it in the same \
+         recording: the upload lands at the submit, so `{earlier}` sees `{later}`'s bytes. \
+         Move `{later}` before `{earlier}`, flush between them (`EARLY_FLUSHES`, or a frame \
+         stage that `sends`), or give `{later}` a resource of its own (or record the change \
+         in the encoder, as `draw::camera::buffer` does)"
     )
+}
+
+/// `frame` with the camera stages spliced in where they run; the texture cameras' only
+/// when `textures`, so their writes never meet a screen camera's read.
+pub(crate) fn steps(
+    (list, frame): (&'static str, &[FrameStage]),
+    textures: bool,
+    flushes: EarlyFlushes,
+) -> Vec<Step> {
+    let mut steps = Vec::new();
+    for stage in frame {
+        let (name, access) = (stage.name, stage.access);
+        steps.push(Step {
+            list,
+            name,
+            access,
+            sends: false,
+        });
+        let runs = match stage.cameras {
+            Cameras::None => false,
+            Cameras::Texture => textures,
+            Cameras::Screen => true,
+        };
+        if runs {
+            steps.extend(CAMERA_PASSES.iter().map(|c| Step {
+                list: "CAMERA_PASSES",
+                name: c.name,
+                access: c.access,
+                sends: flushes_after(flushes, c.name),
+            }));
+        }
+        let last = steps.last_mut().expect("pushed above");
+        last.sends |= stage.sends || (runs && stage.cameras == Cameras::Texture);
+    }
+    steps
 }

@@ -11,10 +11,6 @@ pub(crate) struct CameraStage {
     pub access: Access,
 }
 
-/// Written before the cameras draw, or last frame's.
-#[cfg(test)]
-pub(crate) const FRAME_INPUTS: &[FrameResource] = &[Lights, Environment, RayTree, SsilSource];
-
 const fn stage(
     name: &'static str,
     run: CameraPass,
@@ -46,9 +42,17 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
     stage(
         "volumetric_fog",
         volumetric_fog,
-        [&[CameraUniform, Lights, ClusterLists], &[FogVolume], &[]],
+        [
+            &[CameraUniform, Lights, Shadows, ClusterLists],
+            &[FogVolume],
+            &[],
+        ],
     ),
-    stage("solids", batch_solids, [&[], &[SolidDraws], &[SolidDraws]]),
+    stage(
+        "solids",
+        batch_solids,
+        [&[SceneTables], &[SolidDraws], &[SolidDraws]],
+    ),
     stage(
         "occlusion",
         occlusion,
@@ -61,6 +65,7 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
             &[
                 CameraUniform,
                 Lights,
+                Shadows,
                 Environment,
                 ClusterLists,
                 FogVolume,
@@ -85,6 +90,7 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
             &[
                 CameraUniform,
                 Lights,
+                Shadows,
                 Environment,
                 RayTree,
                 SolidDraws,
@@ -112,6 +118,7 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
             &[
                 CameraUniform,
                 Lights,
+                Shadows,
                 Environment,
                 ClusterLists,
                 FogVolume,
@@ -131,6 +138,7 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
             &[
                 CameraUniform,
                 Lights,
+                Shadows,
                 Environment,
                 ClusterLists,
                 FogVolume,
@@ -160,9 +168,11 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
             &[
                 CameraUniform,
                 Lights,
+                Shadows,
                 Environment,
                 ClusterLists,
                 FogVolume,
+                Particles,
                 SceneDepth,
             ],
             &[SceneColor, SceneDepth, TaaReactive, EffectDraws],
@@ -212,9 +222,10 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
 ];
 
 /// What a pass drawing the batches through `groups::GLOBAL` reads.
-const GLOBALS_AND_SOLIDS: [FrameResource; 6] = [
+const GLOBALS_AND_SOLIDS: [FrameResource; 7] = [
     CameraUniform,
     Lights,
+    Shadows,
     Environment,
     ClusterLists,
     FogVolume,
