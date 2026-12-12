@@ -1,4 +1,4 @@
-"""#1569: `make review-level` says `high` for the table's paths and `medium` otherwise."""
+"""#1569: `make review-level` lists the table's paths and says nothing for the rest."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ cli = load("review-level.py")
 
 
 class Level(unittest.TestCase):
-    def test_each_responsibility_calls_for_high(self):
+    def test_each_responsibility_is_listed(self):
         cases = {
             "stored format": "engine/shaders/forward/bindings.wgsl",
             "determinism": "clippy.toml",
@@ -34,21 +34,21 @@ class Level(unittest.TestCase):
         }
         for path, why in cases_by_path.items():
             with self.subTest(path):
-                self.assertEqual(review_level.level([path]), ("high", [(why, path)]))
+                self.assertEqual(review_level.focus([path]), [(why, path)])
         for why, path in cases.items():
             with self.subTest(why):
-                self.assertEqual(review_level.level(["README.md", path]), ("high", [(why, path)]))
+                self.assertEqual(review_level.focus(["README.md", path]), [(why, path)])
 
     def test_a_row_holds_its_module_in_either_place(self):
         for path in ("crates/core/src/random.rs", "src/core/random.rs", "crates/script/src/scripting/sandbox/a.rs"):
             with self.subTest(path):
-                self.assertEqual(review_level.level([path])[0], "high")
+                self.assertTrue(review_level.focus([path]))
 
-    def test_everything_else_is_medium(self):
+    def test_everything_else_is_unlisted(self):
         paths = ["src/render/post/bloom.rs", "docs/api/Scene.md", ".github/scripts/board.py",
                  "src/scene/io_helpers.rs", "src/script/scripting/sandboxing.rs",
                  "tests/scene_format/trace.rs"]
-        self.assertEqual(review_level.level(paths), ("medium", []))
+        self.assertEqual(review_level.focus(paths), [])
 
     def test_a_file_entry_matches_only_itself(self):
         self.assertEqual(review_level.reasons_for("clippy.toml"), ["determinism"])
@@ -80,27 +80,26 @@ class CommandLine(unittest.TestCase):
                             stale=lambda: None)
         return code, out.getvalue()
 
-    def test_prints_the_level_then_why(self):
+    def test_prints_a_heading_then_why(self):
         code, out = self.run_cli([{"filename": ".github/scripts/merging/queue/land.py"}])
         self.assertEqual(code, 0)
-        self.assertEqual(out.splitlines(), ["high", "  merge path: .github/scripts/merging/queue/land.py"])
+        self.assertEqual(out.splitlines(), ["where a miss costs most:", "  merge path: .github/scripts/merging/queue/land.py"])
 
-    def test_medium_says_nothing_matched(self):
+    def test_no_match_prints_nothing_on_stdout(self):
         code, out = self.run_cli([{"filename": "src/render/x.rs"}])
-        self.assertEqual((code, out.splitlines()[0]), (0, "medium"))
-        self.assertIn("no path of the table", out)
+        self.assertEqual((code, out), (0, ""))
 
     def test_an_unreadable_pr_exits_2(self):
         self.assertEqual(self.run_cli(None)[0], 2)
 
-    def test_a_stale_copy_warns_on_stderr_and_keeps_the_first_line(self):
+    def test_a_stale_copy_warns_on_stderr_and_keeps_stdout(self):
         out, err = io.StringIO(), io.StringIO()
-        files = [{"filename": "src/render/x.rs"}]
+        files = [{"filename": ".github/workflows/ci.yml"}]
         with mock.patch.object(cli.ghrest, "slug", return_value="o/r"), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             cli.main(["12"], gh=lambda p: files if "page=1" in p else [], markers=dict,
                      stale=lambda: "review-level: stale")
-        self.assertEqual(out.getvalue().splitlines()[0], "medium")
+        self.assertEqual(out.getvalue().splitlines()[0], "where a miss costs most:")
         self.assertIn("review-level: stale", err.getvalue())
 
 

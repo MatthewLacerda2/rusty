@@ -71,8 +71,8 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   result: no test gap and no cost in speed or memory, which the second point keeps
   away from Sonnet. One point it cannot tick keeps it unlabelled, on Opus. The label is the whole decision: `make coder`
   reads it and launches on Sonnet, so nobody names a model at launch. The review
-  rule does not change with the label: `make review-level` and
-  `independent-review` decide as before.
+  rule does not change with the label: `independent-review` decides as before
+  (`make review-level` only names the paths a review reads closest).
 - **A `sonnet` issue rides in a branch in flight** when it edits files that branch
   already edits: that branch's brief takes it, and its PR closes both (a
   `Closes #N` line each), so no second coder, conflict or CI round is paid.

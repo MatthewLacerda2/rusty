@@ -22,13 +22,15 @@ about a **tree**, and it carries only to the same tree; "main's delta touched
 no module the branch did" is not that, and in one crate it is almost never even true. Measured over the
 batch that motivated it, 23 re-runs, 0 of them on an already-tested tree. So
 the one sound skip is kept: **an update that moves nothing** — the branch
-already contains `main`'s tip, the run on record is a run on this exact commit
-([`update.push_needed`]).
+already contains `main`'s tip, so a run on this exact commit is a run of what
+merges ([`update.push_needed`]). Readying builds nothing (#2789), so when no
+run built that commit the take dispatches one ([`proof.ensure`]), and the wait
+again if a run in flight at the take ends having built nothing ([`proof.again`]).
 
 **And one that could move nothing that compiles.** When every commit `main`
 gained since the branch's base touches only Markdown — [`verdict.changes.inert`],
 so never `docs/api/`, which tests parse — the head is left where
-it is: no merge, no push, and the run on record stands ([`update.docs_advance`],
+it is: no merge, no push, and a run of the head stands, dispatched as above ([`update.docs_advance`],
 #587). That is not the per-module guess above: those commits cannot change a
 single compiled or tested byte, which is why CLAUDE.md lets them merge
 unserialized. On 2026-09-30 merging the Markdown-only #586 cost #584, waiting

@@ -78,10 +78,6 @@ impl TileGrid {
         Self::new(self.origin, self.width, self.height, self.side)
     }
 
-    pub fn same_frame(&self, o: &Self) -> bool {
-        (self.side, self.origin, self.width, self.height) == (o.side, o.origin, o.width, o.height)
-    }
-
     pub fn key_of(&self, gx: i32, gz: i32) -> TileKey {
         let s = self.side;
         (

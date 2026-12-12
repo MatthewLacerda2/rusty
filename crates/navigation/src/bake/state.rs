@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 use glam::Vec3;
 
-use super::super::{NavMeshSettings, NavigationGraph};
+use super::super::NavigationGraph;
 use super::inputs::{collider_keys, obstacle_keys, BakeInputs, Source};
 use super::modifiers::modifier_keys;
 use super::region::CellRect;
@@ -52,7 +52,6 @@ impl ChangeLog {
 impl NavigationGraph {
     pub(crate) fn invalidate_paths(&mut self) {
         self.bake_generation = self.bake_generation.wrapping_add(1);
-        self.islands.keep(self.bake_generation);
         if let Some(st) = self.bake_state.as_mut() {
             st.log.record(self.bake_generation, None);
         }
@@ -60,10 +59,6 @@ impl NavigationGraph {
 
     pub fn changes_since(&self, generation: u64) -> Option<Vec<CellRect>> {
         self.bake_state.as_ref()?.log.since(generation)
-    }
-
-    pub(crate) fn baked_settings(&self) -> Option<&NavMeshSettings> {
-        Some(&self.bake_state.as_ref()?.inputs.settings)
     }
 }
 

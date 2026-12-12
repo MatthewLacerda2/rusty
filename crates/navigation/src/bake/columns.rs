@@ -72,6 +72,7 @@ impl NavigationGraph {
         let mut cols = Columns::with_capacity(1);
         cols.push_column(spans.iter().copied());
         self.splice(region, &cols);
+        self.rebuild_polygons_over(&[region]);
     }
 
     pub(crate) fn columns(&self, region: CellRect) -> Columns {

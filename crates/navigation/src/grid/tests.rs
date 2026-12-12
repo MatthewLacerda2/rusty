@@ -125,24 +125,6 @@ fn removing_the_last_tile_returns_its_ids() {
 }
 
 #[test]
-fn the_locator_names_each_id_s_cell() {
-    let mut g = two_tiles();
-    g.set_column(20, 0, &[span(1.0), span(5.0)]);
-    let locate = g.tiles.locator();
-    for s in g.span_refs() {
-        let offset = s.index - g.span_range(s.gx, s.gz).start as u32;
-        assert_eq!(locate(s.index), Some((s.gx, s.gz, offset)));
-    }
-    let base = g.tiles.tile((1, 0)).unwrap().base;
-    assert_eq!(
-        locate(base),
-        Some((16, 0, 0)),
-        "a tile's base is its first column's"
-    );
-    assert_eq!(locate(u32::MAX), None);
-}
-
-#[test]
 fn a_tile_side_is_a_whole_number_of_cells_from_16() {
     assert_eq!(tile_side(32.0, 0.25), 128);
     assert_eq!(tile_side(1.0, 0.25), 16, "Unity's floor");

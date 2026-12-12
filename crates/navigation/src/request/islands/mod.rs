@@ -1,75 +1,82 @@
-//! A goal whose area no chain of links leads to from the start's is unreachable for any area mask
-//! (masks only remove moves), so its search is capped at [`UNREACHABLE_SEARCH_NODES`]. Areas join
-//! by A*'s own eight steps taken both ways, so a one-way diagonal only merges areas, erring toward
-//! the full cap.
+//! A goal whose island the start's links never reach is unreachable for any mask, so its search is
+//! capped at [`UNREACHABLE_SEARCH_NODES`]. The map is rebuilt, one pass, after the polygons change.
 
 use std::cell::{RefCell, RefMut};
 use std::collections::VecDeque;
 
-mod areas;
-mod carry;
-
 use super::super::astar::MAX_SEARCH_NODES;
-use super::super::{NavigationGraph, SpanRef};
+use super::super::poly::PolyRef;
+use super::super::NavigationGraph;
+use rusty_core::collections::Map;
 
-/// The expansions a search toward a provably unreachable goal may spend: a few
-/// ticks of the default budget, room enough to walk the partial path well toward
-/// it in A\*'s order.
+/// Room to walk the partial path well toward the goal.
 pub const UNREACHABLE_SEARCH_NODES: u32 = 4_096;
 
-struct IslandMap {
-    generation: u64,
-    area: Vec<u32>,
+pub(crate) struct IslandMap {
+    epoch: u64,
+    island: Map<PolyRef, u32>,
+    pub sizes: Vec<usize>,
     exits: Vec<Vec<u32>>,
-    carried: bool,
 }
 
-/// A carried map depends on rebake history, not the bake alone: syncs counted, never timed.
+impl IslandMap {
+    pub(crate) fn of(&self, r: PolyRef) -> Option<u32> {
+        self.island.get(&r).copied()
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Islands {
     map: RefCell<Option<IslandMap>>,
-    quiet: u32,
     #[cfg(test)]
     pub(crate) builds: std::cell::Cell<u32>,
 }
 
 impl NavigationGraph {
-    pub(crate) fn search_cap(&self, start: SpanRef, goal: SpanRef) -> u32 {
+    pub(crate) fn search_cap(&self, start: PolyRef, goal: PolyRef) -> u32 {
         match self.may_reach(start, goal) {
             true => MAX_SEARCH_NODES,
             false => UNREACHABLE_SEARCH_NODES,
         }
     }
 
-    fn may_reach(&self, start: SpanRef, goal: SpanRef) -> bool {
+    fn may_reach(&self, start: PolyRef, goal: PolyRef) -> bool {
         self.reach(start, std::slice::from_ref(&goal))
             .is_none_or(|reach| reach.has(goal))
     }
 
-    pub(crate) fn retain_reachable(&self, start: SpanRef, goals: &mut Vec<SpanRef>) {
+    pub(crate) fn retain_reachable(&self, start: PolyRef, goals: &mut Vec<PolyRef>) {
         if let Some(reach) = self.reach(start, goals) {
             goals.retain(|&g| reach.has(g));
         }
     }
 
-    fn reach<'a>(&'a self, start: SpanRef, goals: &[SpanRef]) -> Option<Reach<'a>> {
+    pub(crate) fn island_map(&self) -> Option<RefMut<'_, IslandMap>> {
         let mut cache = self.islands.map.try_borrow_mut().ok()?;
-        let stale = |m: &IslandMap| {
-            m.generation != self.bake_generation || m.area.len() != self.spans.len()
-        };
-        if cache.as_ref().is_none_or(stale) {
-            *cache = Some(self.island_map());
+        if cache
+            .as_ref()
+            .is_none_or(|m| m.epoch != self.poly_log.epoch)
+        {
+            *cache = Some(self.build_islands());
         }
-        let map = RefMut::filter_map(cache, Option::as_mut).ok()?;
-        let area = |s: SpanRef| map.area[s.index as usize];
+        RefMut::filter_map(cache, Option::as_mut).ok()
+    }
+
+    fn reach(&self, start: PolyRef, goals: &[PolyRef]) -> Option<Reach<'_>> {
+        let map = self.island_map()?;
+        let island = |r: PolyRef| map.of(r).unwrap_or(u32::MAX);
         let mut seen = vec![false; map.exits.len()];
-        let mut queue = VecDeque::from([area(start)]);
-        seen[area(start) as usize] = true;
-        let mut left = goals.iter().filter(|&&g| !seen[area(g) as usize]).count();
+        let first = map.of(start)?;
+        let mut queue = VecDeque::from([first]);
+        seen[first as usize] = true;
+        let unseen = |seen: &[bool], g: &PolyRef| {
+            (island(*g) as usize) < seen.len() && !seen[island(*g) as usize]
+        };
+        let mut left = goals.iter().filter(|g| unseen(&seen, g)).count();
         while let Some(a) = queue.pop_front().filter(|_| left > 0) {
             for &b in &map.exits[a as usize] {
                 if !std::mem::replace(&mut seen[b as usize], true) {
-                    left -= goals.iter().filter(|&&g| area(g) == b).count();
+                    left -= goals.iter().filter(|&&g| island(g) == b).count();
                     queue.push_back(b);
                 }
             }
@@ -77,39 +84,46 @@ impl NavigationGraph {
         Some(Reach { map, seen })
     }
 
-    fn island_map(&self) -> IslandMap {
+    fn build_islands(&self) -> IslandMap {
         #[cfg(test)]
         self.islands.builds.set(self.islands.builds.get() + 1);
-        let (area, count) = self.step_areas();
-        let exits = self.link_exits(&area, count);
-        IslandMap {
-            generation: self.bake_generation,
-            area,
-            exits,
-            carried: false,
-        }
-    }
-
-    fn link_exits(&self, area: &[u32], count: usize) -> Vec<Vec<u32>> {
-        let mut exits = vec![Vec::new(); count];
-        let mut exit = |a: u32, b: u32| {
-            if a != b && !exits[a as usize].contains(&b) {
-                exits[a as usize].push(b);
-            }
-        };
-        let links = &self.offmesh;
-        for l in links.auto.iter().chain(&links.authored) {
-            let ends = (self.link_span(l.from), self.link_span(l.to));
-            let (Some(from), Some(to)) = ends else {
+        let mut island: Map<PolyRef, u32> = Map::default();
+        let mut sizes = Vec::new();
+        let mut queue = VecDeque::new();
+        for start in self.poly_refs() {
+            if island.contains_key(&start) {
                 continue;
-            };
-            let (a, b) = (area[from.index as usize], area[to.index as usize]);
-            exit(a, b);
-            if l.bidirectional {
-                exit(b, a);
+            }
+            let id = sizes.len() as u32;
+            island.insert(start, id);
+            queue.push_back(start);
+            let mut size = 0;
+            while let Some(here) = queue.pop_front() {
+                size += 1;
+                for p in self.portals(here) {
+                    if let std::collections::hash_map::Entry::Vacant(e) = island.entry(p.to) {
+                        e.insert(id);
+                        queue.push_back(p.to);
+                    }
+                }
+            }
+            sizes.push(size);
+        }
+        let mut exits = vec![Vec::new(); sizes.len()];
+        for r in self.poly_refs() {
+            for m in self.poly_link_moves(r) {
+                let (a, b) = (island[&r], island.get(&m.to).copied().unwrap_or(island[&r]));
+                if a != b && !exits[a as usize].contains(&b) {
+                    exits[a as usize].push(b);
+                }
             }
         }
-        exits
+        IslandMap {
+            epoch: self.poly_log.epoch,
+            island,
+            sizes,
+            exits,
+        }
     }
 }
 
@@ -119,8 +133,10 @@ struct Reach<'a> {
 }
 
 impl Reach<'_> {
-    fn has(&self, span: SpanRef) -> bool {
-        self.seen[self.map.area[span.index as usize] as usize]
+    fn has(&self, r: PolyRef) -> bool {
+        self.map
+            .of(r)
+            .is_some_and(|i| self.seen.get(i as usize).copied().unwrap_or(false))
     }
 }
 

@@ -22,6 +22,19 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
   names each missing gate and its command; `RUSTY_READY_WITHOUT_GATES="<reason>"` in
   the command lets it through and puts the reason in the transcript
   (`.github/scripts/ready_gate.py`).
+- **How CI proves a pull request.** Readying starts no run: `ready_for_review` is
+  not among `ci.yml`'s and `lint.yml`'s triggers (`make scripts` holds it,
+  `.github/scripts/tests/ruleset/test_reporting.py`), and the ready hook is the guard against a
+  false "my gates pass". What merges is proved by a green `ci` and `lint` run of
+  exactly its tree: the merge queue's push of a head it merged `main` into, its
+  dispatch of both workflows on a head it takes without pushing that nothing built,
+  at the take or once a draft's run in flight then ends unbuilt (with `base`, so a Markdown-only change skips its build as a pull request's run
+  does; `merging/queue/proof.py`), or a train's `merge-train/*` dispatch. A proof
+  dispatch (`gh workflow run ci.yml --ref <branch>`) on a head holding `main` is
+  that run already. The required checks `ci-gate` and `lint-gate` report on every
+  head from the run of the event that brought it, a draft's included (green,
+  nothing built), so `make mergeable` is what tells a built head from one that
+  is not.
 - **What the gates hold:** files ≤ 300 lines and test/fixture files ≤ 150; rustfmt;
   clippy with `-D warnings` on the default, `dev` and no-editor player builds (the
   policy lives in `Cargo.toml`'s `[lints]`, not in flags); the layer table, equal to
@@ -71,7 +84,7 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
 | Folder grouping | `tools/lint -- --rules` | **hard gate** (`prefix-group`): no three sibling `.rs` files share a first word (`nav_agent.rs`, `nav_obstacle.rs`, …); make it a subfolder and drop the prefix (#934) |
 | Full component literals in tests | `tools/lint -- --rules` (`full-literal`) | **hard gate**: test code builds a first-class component with `..rest` or a constructor, never a literal naming every field (#663, #976) |
 | Function ("endpoint") length | clippy `too_many_lines` + `tools/lint -- --determinism` | **hard gate**: `too-many-lines-threshold = 50` (`clippy.toml`), denied crate-wide in `Cargo.toml`'s `[lints]`; its one exception, `Renderer::assemble`, is locked (`ESCAPE`, #961) |
-| Fuzz target compiles | `make fuzz-check` (`.github/scripts/fuzz_gate.py check`: `cargo check --manifest-path fuzz/Cargo.toml --locked --target-dir target/fuzz`) | **hard gate**: `fuzz/` is its own workspace, so no other gate builds it; this checks it on the pinned stable toolchain, `--locked` to a `fuzz/Cargo.lock` it first derives from the root `Cargo.lock` (`make fuzz-lock`; gitignored, so nothing drifts), and fails if that derivation moves a shared package off the root's version. A second cold engine build, so CI's `fuzz-check` job and `make gates` build only when the diff matches `ci.yml`'s `fuzz` filter (the one list both read; a dispatch, proof or scheduled, always), and say they skipped otherwise; `make fuzz-check` by name always builds. The fuzz-only crates (`libfuzzer-sys`, `arbitrary`) are pinned exactly in `fuzz/Cargo.toml` |
+| Fuzz target compiles | `make fuzz-check` (`.github/scripts/fuzz_gate.py check`: `cargo check --manifest-path fuzz/Cargo.toml --locked --target-dir target/fuzz`) | **hard gate**: `fuzz/` is its own workspace, so no other gate builds it; this checks it on the pinned stable toolchain, `--locked` to a `fuzz/Cargo.lock` it first derives from the root `Cargo.lock` (`make fuzz-lock`; gitignored, so nothing drifts), and fails if that derivation moves a shared package off the root's version. A second cold engine build, so CI's `fuzz-check` job and `make gates` build only when the diff matches `ci.yml`'s `fuzz` filter (the one list both read; a dispatch without `base`, proof or scheduled, always; the merge queue's, with `base`, by the filter), and say they skipped otherwise; `make fuzz-check` by name always builds. The fuzz-only crates (`libfuzzer-sys`, `arbitrary`) are pinned exactly in `fuzz/Cargo.toml` |
 | Import workers warn held | `tools/lint -- --rules` (`held-warn`) | **hard gate**: no code line of a module a `asset::cook::par::map` closure reaches (`held_warn::REACHED`: `crates/asset/src/` `clusters`, `cook/sub`, `flat_normals`, `gltf/anim`, `gltf/import`, `lightmap_uv/`, `obj_import`, `tangents`) names `log::` or a bare logging macro: it warns through `rusty_core::warn_held!`, which the caller says after the join, in item order, under its own quiet flag and log capture (#2332) |
 | Lint exceptions carry a reason | clippy `allow_attributes` + `allow_attributes_without_reason` | **hard gate**: an exception is `#[expect(lint, reason = "…")]` (outer `#[allow]` is denied; a module-root `#![allow]` still needs its `reason`), and an expectation that no longer fires fails too (#961) |
 | Lint gates and rules are wired | `make test-lint` (`gates_tests.rs`, `rules/wiring.rs`) | **hard gate**: every row of `gates::GATES` and of `rules::RULES` is run, through the entry point the tool dispatches, over a scratch repository it must flag, and must report the planted file; a row with no such case fails naming it, so a gate emptied to "no findings" or no longer reached cannot stay green |
@@ -111,7 +124,7 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
 | Sim determinism | clippy `disallowed_methods`/`disallowed_types` + `tools/lint -- --determinism` | **hard gate**: clock reads, OS/unseeded RNG and `std`'s randomly seeded hash maps are banned crate-wide in `clippy.toml`; only a platform row's `mod.rs` may opt out, and the ban list must stay whole (#757, #764) |
 | Sim panic-freedom | clippy `unwrap_used` + `tools/lint -- --rules` (`unwrap-deny`) | **hard gate**: every sim row of the layer table carries `#![deny(clippy::unwrap_used)]` at its `mod.rs`, and no sim file lifts it; bare `.unwrap()` banned in production (test code exempt via `allow-unwrap-in-tests`, which `--determinism` keeps set); no `allow`/`expect` of `unwrap_used` anywhere (`ESCAPE`, #961) (#195, #962) |
 | Skipped tests | `tools/lint -- --rules` (`skip`) | **hard gate**: `#[ignore]` / `#[cfg_attr(…, ignore)]` needs `// lint: allow(skip) <why>` (#935) |
-| Stored formats declare themselves | `tools/lint -- --rules` (`stored-format`) | **hard gate**: a non-test file of `src/` that reads or writes a file (`fs::write`/`read`/`read_to_string`, `File::open`/`create`, `OpenOptions`, `write_atomic`, `written::write`) and either calls `serde_json::to_*`/`from_*` (wherever the type is derived) or names `serde_json`/`serde::` in a directory whose code derives `Serialize`/`Deserialize` is covered by a `//! stored-format: <the file>` marker (its own, or a `mod.rs`/`<dir>.rs` above it), which `make review-level` reads to review the change at `high`; each IO line of a file that touches disk for another reason takes `// lint: allow(stored-format) <why>` (#1966) |
+| Stored formats declare themselves | `tools/lint -- --rules` (`stored-format`) | **hard gate**: a non-test file of `src/` that reads or writes a file (`fs::write`/`read`/`read_to_string`, `File::open`/`create`, `OpenOptions`, `write_atomic`, `written::write`) and either calls `serde_json::to_*`/`from_*` (wherever the type is derived) or names `serde_json`/`serde::` in a directory whose code derives `Serialize`/`Deserialize` is covered by a `//! stored-format: <the file>` marker (its own, or a `mod.rs`/`<dir>.rs` above it), which `make review-level` reads to list the change among the paths where a miss costs most; each IO line of a file that touches disk for another reason takes `// lint: allow(stored-format) <why>` (#1966) |
 | Style | rustfmt (`rustfmt.toml`) | `cargo fmt --check` |
 | Supply chain | cargo-deny (`make deny`) | **hard gate**: advisories, bans, sources and licenses (`deny.toml`); the license allow-list is read for every dependency and for rusty's own crates, so a member without `license.workspace = true` fails as unlicensed |
 | Tagged engine warnings | `tools/lint -- --rules` (`log-tag`) | **hard gate**: every engine warning or error in `src/` (`log::warn!` / `log::error!`, an imported bare `warn!` / `error!`, `log!` at `Level::Warn`/`Level::Error`) opens its message with its module, `[Asset] …`, since those records reach the console and the session/MCP replies (#1139); a message that is not a literal takes `// lint: allow(log-tag) <why>` |
@@ -952,8 +965,8 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   whose order matters (`crates/app/src/registry.rs`'s `build()`, `docs/api/index.md`'s
   namespaces) gets a comment saying why instead of a marker
   (`rules/sorted.rs`).
-- **`stored-format`** (#1966) — `make review-level` reviews a change to an on-disk
-  format at `high`, and its hand-kept path table missed a new format three times in
+- **`stored-format`** (#1966) — `make review-level` lists a change to an on-disk
+  format, and its hand-kept path table missed a new format three times in
   one batch (#1946's hull sidecars, #1942's `.animgraph`, PR #1962's `.occlusion`).
   So the module that keeps a file declares it in its top doc comment,
   `//! stored-format: <the file>`: in `mod.rs` it covers the directory and all under

@@ -53,7 +53,7 @@ fn level() -> (Scene, NavigationGraph, u32, u32) {
 
 fn tick(scene: &mut Scene, nav: &mut NavigationGraph) {
     tick_obstacles(scene, DT);
-    nav.sync(scene);
+    nav.sync_changes(scene);
     nav.tick_nav_agents(scene, DT);
 }
 

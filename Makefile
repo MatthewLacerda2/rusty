@@ -432,7 +432,7 @@ reclaim: ## Remove merged worktrees nothing is using (and their target/) and fin
 # ARGS=--no-wait refuses instead, ARGS=--over-limit launches anyway. `coders`
 # prints who runs and who waits, and launches from the line while slots are free.
 # ARGS=--dry-run prints the routine and creates nothing. `review-level` prints
-# `high` or `medium` for an independent review, and the paths that decided it.
+# the paths where a miss costs most, for an independent review's prompt.
 coder: ## Start the cloud coder on an issue's newest Brief. make coder ISSUE=1569, ARGS=--dry-run creates nothing
 	@test -n "$(ISSUE)" || { echo "coder: which issue? e.g. make coder ISSUE=1569" >&2; exit 1; }
 	@python3 .github/scripts/coder.py $(ISSUE) $(ARGS)
@@ -448,7 +448,7 @@ shepherd: ## Start the shepherd of a pull request's review loop. make shepherd P
 	@test -n "$(PR)" || { echo "shepherd: which pull request? e.g. make shepherd PR=2629" >&2; exit 1; }
 	@python3 .github/scripts/shepherd.py $(PR) $(ARGS)
 
-review-level: ## The independent review's level (high or medium) and why. make review-level PR=1570
+review-level: ## The paths of a PR where a miss costs most, for an independent review's prompt. make review-level PR=1570
 	@test -n "$(PR)" || { echo "review-level: which pull request? e.g. make review-level PR=1570" >&2; exit 1; }
 	@python3 .github/scripts/review-level.py $(PR)
 

@@ -13,19 +13,18 @@ from __future__ import annotations
 import subprocess
 import time
 
-from merging.queue import gitio, outcomes
+from merging.queue import gitio, outcomes, proof
 from merging.train import build
 from merging.verdict import github
 
 
 PREFIX = "merge-train/"
 
-# The workflows dispatched on a train: the ones whose gates the ruleset requires
-# (`verdict.runlist.WORKFLOWS`). `lint` first: a dispatch that fails after one
-# succeeded leaves that run going, and a lint run is minutes where `ci` is about
-# 17 runner-minutes. Cancelling instead would need the run's id, which a dispatch
-# does not return and the listing may not show yet (#1785's review).
-DISPATCHED = ("lint.yml", "ci.yml")
+# The workflows dispatched on a train: the ones whose gates the ruleset requires,
+# in [`queue.proof.FILES`]' order (`lint` first). Cancelling a run instead of
+# finishing it would need its id, which a dispatch does not return and the
+# listing may not show yet (#1785's review).
+DISPATCHED = tuple(proof.FILES.values())
 
 
 def branch(train: build.Train) -> str:
@@ -72,19 +71,6 @@ def push(train: build.Train, root: str) -> str | None:
 
 
 def dispatch(repo: str, name: str, runner=subprocess.run, sleep=time.sleep) -> str | None:
-    """Run the gating workflows on branch `name` (REST, #970); why not, or `None`.
-    A transient failure is asked again on `verdict.github.gh`'s backoff
-    ([`verdict.github.RETRIES`], [`verdict.github.transient`]), as every other
-    GitHub call here; a dispatch answers no JSON, so it cannot go through `gh` itself."""
-    for workflow in DISPATCHED:
-        for wait in (*github.RETRIES, None):
-            done = runner(
-                ["gh", "api", "--method", "POST", f"repos/{repo}/actions/workflows/{workflow}/dispatches", "-f", f"ref={name}"],
-                capture_output=True, text=True, check=False,
-            )
-            if done.returncode == 0:
-                break
-            if wait is None or not github.transient(done.stderr):
-                return f"could not dispatch {workflow} on {name}: {done.stderr.strip()}"
-            sleep(wait)
-    return None
+    """Run the gating workflows on branch `name`, with no `base`, so every
+    gating job builds ([`queue.proof.dispatch`]); why not, or `None`."""
+    return proof.dispatch(repo, name, DISPATCHED, runner=runner, sleep=sleep)

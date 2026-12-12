@@ -5,10 +5,15 @@ A required check that never reports on some pull request leaves it "Expected"
 forever: GitHub will not merge it, and nothing says why (#218 wedged
 Markdown-only PRs that way, back when the required checks were the build jobs).
 So each required context must be a gate job of a gating workflow that runs on
-every pull request event the queue merges after (no `paths` filter on the
-trigger; `opened`, `reopened`, `synchronize` and `ready_for_review` all among
-the types), and whose gate job runs whatever
+every pull request event that gives a pull request a new head (no `paths`
+filter on the trigger; `opened`, `reopened` and `synchronize` all among the
+types), and whose gate job runs whatever
 its jobs did (`!cancelled()`), so a Markdown-only or draft run still reports.
+
+**Readying starts no run** (#2789): `ready_for_review` is not among the types.
+Every head already has a run from the event that brought it, a draft's
+included, so the required check reports without it; what proves a ready head
+is a push, a dispatch, or the queue's own dispatch (`merging/queue/proof.py`).
 """
 
 from __future__ import annotations
@@ -38,7 +43,9 @@ def trigger(workflow: str) -> str:
 
 # The checks themselves, shared by the real tests and `Flags`, so weakening one
 # turns `Flags` red.
-EVENTS = {"opened", "reopened", "synchronize", "ready_for_review"}
+EVENTS = {"opened", "reopened", "synchronize"}
+# Readying is not among them (#2789): it would build a head nothing changed.
+NOT_ON = "ready_for_review"
 
 
 def runs_unless_cancelled(gate: str) -> bool:
@@ -51,10 +58,20 @@ def path_filtered(on: str) -> bool:
     return bool(re.search(r"paths(-ignore)?:", on))
 
 
+def types(on: str) -> set[str]:
+    """The pull request event types the trigger lists."""
+    listed = re.search(r"pull_request:\n    types: \[([^\]]*)\]", on)
+    return {t.strip() for t in listed[1].split(",")} if listed else set()
+
+
 def missing_events(on: str) -> set[str]:
-    """The pull request events the queue merges after that this trigger leaves out."""
-    types = re.search(r"pull_request:\n    types: \[([^\]]*)\]", on)
-    return EVENTS - ({t.strip() for t in types[1].split(",")} if types else set())
+    """The pull request events that bring a new head that this trigger leaves out."""
+    return EVENTS - types(on)
+
+
+def builds_on_ready(on: str) -> bool:
+    """Whether the trigger lists `ready_for_review`, so readying starts a run."""
+    return NOT_ON in types(on)
 
 
 class Reporting(unittest.TestCase):
@@ -73,6 +90,7 @@ class Reporting(unittest.TestCase):
                 on = trigger(workflow)
                 self.assertFalse(path_filtered(on))
                 self.assertEqual(missing_events(on), set())
+                self.assertFalse(builds_on_ready(on), f"{workflow}: readying must start no run (#2789)")
 
     def test_not_strict(self):
         # Strict would refuse a head the queue left behind a Markdown-only `main` (#587).
@@ -85,12 +103,16 @@ class Flags(unittest.TestCase):
     """The checks above flag what they guard against, and pass what they allow."""
 
     GATE = "    needs: [a]\n    if: ${{ !cancelled() }}\n"
-    ON = "on:\n  pull_request:\n    types: [opened, reopened, synchronize, ready_for_review]\n"
+    ON = "on:\n  pull_request:\n    types: [opened, reopened, synchronize]\n"
 
     def test_the_real_shapes_pass(self):
         self.assertTrue(runs_unless_cancelled(self.GATE))
         self.assertFalse(path_filtered(self.ON))
         self.assertEqual(missing_events(self.ON), set())
+        self.assertFalse(builds_on_ready(self.ON))
+
+    def test_a_ready_for_review_trigger_is_seen(self):
+        self.assertTrue(builds_on_ready("on:\n  pull_request:\n    types: [opened, ready_for_review]\n"))
 
     def test_a_paths_filter_is_seen(self):
         self.assertTrue(path_filtered(self.ON + "    paths: ['src/**']\n"))

@@ -37,11 +37,12 @@ impl NavigationGraph {
 
     pub(crate) fn translate(&mut self, by: Vec3, tiles: (i32, i32)) {
         self.tiles.shift(tiles);
-        self.shift_polygons(tiles);
         (self.min_x, self.max_x) = (self.min_x + by.x, self.max_x + by.x);
         // Never vertical (`FloatingOrigin::plan`): the spans' heights stay.
         (self.min_z, self.max_z) = (self.min_z + by.z, self.max_z + by.z);
         self.offmesh.shift_origin(by);
+        // Last: it lands the links, now moved, on the polygons.
+        self.shift_polygons(tiles);
     }
 }
 
