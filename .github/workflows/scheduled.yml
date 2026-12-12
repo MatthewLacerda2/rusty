@@ -3,9 +3,11 @@ name: scheduled
 # (`test_workflow_hygiene.py`, `OneSchedule`, holds that). Every other scheduled run is started
 # from here by a `workflow_dispatch` with `scheduled=true`, so `ci`, `lint`,
 # `cargo-test`, `coverage` and `board` each keep their own name, run history,
-# concurrency group and `main-health` dedupe; the input (and the `run-name` it
-# sets, `<workflow>: scheduled run`) is what tells such a run from a hand proof
-# run of a branch, which keeps `ci.yml`'s fixed proptest seed.
+# concurrency group and `main-health` dedupe. The input is what tells such a
+# run from a hand proof run of a branch, which keeps `ci.yml`'s fixed proptest
+# seed; `main-health` files a dispatched run on `main`, and proof runs are
+# dispatched on their branch. No `run-name`: it would rename the run, and the
+# merge scripts find runs by name (`merging/verdict/runlist.py`).
 #
 # Each night `.github/scripts/scheduled.py` decides:
 # - Monday (UTC), or a hand dispatch with `force`: everything (`ci`, `lint`,

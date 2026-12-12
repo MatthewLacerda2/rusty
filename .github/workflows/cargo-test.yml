@@ -30,10 +30,6 @@ on:
         type: boolean
         default: true
 
-# A scheduled run is named so `main-health.sh` can tell it from a hand run
-# (ci.yml's `run-name` says why).
-run-name: "${{ inputs.scheduled && format('{0}: scheduled run', github.workflow) || '' }}"
-
 permissions:
   contents: read
 

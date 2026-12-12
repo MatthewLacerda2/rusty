@@ -1,9 +1,9 @@
 """main-health.sh files a run the one schedule started, and never a hand proof run (#2756).
 
-Both are `workflow_dispatch`; `scheduled.yml` dispatches with `scheduled=true`,
-whose `run-name` names the run `<workflow>: scheduled run`. The stubbed `gh` is
-`test_job_race.py`'s; every run here has a red job, so a run that is evaluated
-says `state=red` and one that is filtered out says `nothing to do`.
+Both are `workflow_dispatch`: `scheduled.yml` dispatches on `main`, a proof run
+on its branch. The stubbed `gh` is `test_job_race.py`'s; every run here has a
+red job, so a run that is evaluated says `state=red` and one that is filtered
+out says `nothing to do`.
 """
 
 import json
@@ -17,7 +17,8 @@ from pathlib import Path
 from tests import SCRIPTS
 from tests.health.test_job_race import GH, RUN, jobs
 
-SCHEDULED = {**RUN, "event": "workflow_dispatch", "display_title": "ci: scheduled run"}
+SCHEDULED = {**RUN, "event": "workflow_dispatch"}
+PROOF = {**SCHEDULED, "head_branch": "2756-one-schedule"}
 
 
 def health(run: dict, dry_run: str = "true") -> str:
@@ -35,23 +36,19 @@ def health(run: dict, dry_run: str = "true") -> str:
 
 @unittest.skipUnless(shutil.which("jq"), "the stubbed gh filters with jq")
 class ScheduledFilter(unittest.TestCase):
-    def test_a_scheduled_run_on_main_is_filed(self):
+    def test_a_dispatched_run_on_main_is_filed(self):
         self.assertIn("state=red", health(SCHEDULED))
 
-    def test_a_hand_dispatch_or_a_mislabelled_one_is_not(self):
-        for run in ({**SCHEDULED, "display_title": "ci"},
-                    {**SCHEDULED, "display_title": "lint: scheduled run"},
-                    {**SCHEDULED, "event": "pull_request"}):
+    def test_a_proof_run_of_a_branch_or_a_pull_request_run_is_not(self):
+        for run in (PROOF, {**SCHEDULED, "event": "pull_request"}):
             with self.subTest(run=run):
-                self.assertIn("nothing to do", health(run))
+                self.assertIn("nothing to do", health(run, dry_run="false"))
 
-    def test_a_dry_run_replays_a_scheduled_run_off_main_and_a_real_one_does_not(self):
-        branch = {**SCHEDULED, "head_branch": "2756-one-schedule"}
-        out = health(branch)
+    def test_a_dry_run_replays_a_dispatched_run_off_main(self):
+        out = health(PROOF)
         self.assertIn("as if it were on main", out)
         self.assertIn("state=red", out)
-        self.assertIn("nothing to do", health(branch, dry_run="false"))
-        self.assertIn("nothing to do", health({**branch, "display_title": "ci"}))
+        self.assertIn("nothing to do", health({**PROOF, "event": "pull_request"}))
 
 
 if __name__ == "__main__":

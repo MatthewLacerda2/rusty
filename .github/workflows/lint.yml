@@ -22,10 +22,6 @@ on:
         type: boolean
         default: false
 
-# A scheduled run is named so `main-health.sh` can tell it from a hand proof
-# run (ci.yml's `run-name` says why).
-run-name: "${{ inputs.scheduled && format('{0}: scheduled run', github.workflow) || '' }}"
-
 # Cancel a ready PR's run only when a push supersedes it; every other event keys
 # on its own run id and always finishes. Same shape and rationale as ci.yml's
 # `concurrency` block (#482, #930).

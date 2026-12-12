@@ -54,16 +54,15 @@ concurrency:
 jobs:
   report:
     runs-on: ubuntu-24.04
-    # PR runs are out of scope — their author already sees them, and so is a
-    # hand proof run of a branch. A scheduled run is a `workflow_dispatch` that
-    # `scheduled.yml` started (the one schedule, #2756), told apart by the
-    # `run-name` its `scheduled` input sets. The script re-checks branch, event
-    # and name, so a dispatched run id gets the same filter.
+    # PR runs are out of scope — their author already sees them. A scheduled
+    # run is a `workflow_dispatch` on `main` that `scheduled.yml` started (the
+    # one schedule, #2756); a hand proof run is dispatched on its branch, which
+    # the trigger's `branches: [main]` already leaves out. The script re-checks
+    # branch and event, so a dispatched run id gets the same filter.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event.workflow_run.event == 'push' ||
-      (github.event.workflow_run.event == 'workflow_dispatch' &&
-       endsWith(github.event.workflow_run.display_title, ': scheduled run'))
+      github.event.workflow_run.event == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v7
       - name: File or update the red-main issue

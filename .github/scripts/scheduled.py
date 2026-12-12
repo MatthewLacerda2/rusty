@@ -62,8 +62,8 @@ NIGHTLY = (Dispatch("ci.yml"), Dispatch("lint.yml"), Dispatch("cargo-test.yml", 
 #: code and the weekly signals included.
 WEEKLY = (Dispatch("ci.yml"), Dispatch("lint.yml"), Dispatch("cargo-test.yml", {"dead_pub": "true"}),
           Dispatch("coverage.yml"), Dispatch("board.yml"))
-#: Every workflow this starts; each declares the `scheduled` input and the
-#: `run-name` that marks it (`test_one_schedule.py` holds that).
+#: Every workflow this starts; each declares the `scheduled` input
+#: (`test_one_schedule.py` holds that).
 DISPATCHED = tuple(dict.fromkeys(d.workflow for d in WEEKLY))
 
 
