@@ -6,10 +6,10 @@ import unittest
 
 import round_gates
 
-from .fixtures import plan, steps
+from .fixtures import RECIPES, plan, steps
 
 QUICK = [("quick-gates", ["make", "--no-print-directory", "quick-gates"])]
-GATES = [("gates", ["make", "--no-print-directory", "gates"])]
+GATES = round_gates.full_gates(RECIPES)
 
 
 class Selection(unittest.TestCase):
@@ -68,7 +68,7 @@ class Fallback(unittest.TestCase):
             with self.subTest(path=path):
                 p = plan("crates/time/src/clock.rs", path)
                 self.assertIn(path, p.fallback)
-                self.assertEqual(round_gates.steps(p, None), GATES)
+                self.assertEqual(round_gates.steps(p, RECIPES), GATES)
                 self.assertIn("make gates in full", round_gates.summary(p, "abc", 4))
 
     def test_a_fixture_falls_back_wherever_it_lives(self):
