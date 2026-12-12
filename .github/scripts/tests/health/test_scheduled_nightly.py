@@ -46,7 +46,7 @@ def health(run: dict, notes: list) -> str:
 class Nightly(unittest.TestCase):
     def test_the_issue_names_each_failed_run_with_its_link(self):
         out = health(SCHEDULER, NOTES)
-        self.assertIn("The nightly `cargo-test`, `lint` failed on `main`", out)
+        self.assertIn("The nightly `cargo-test`, `lint` failed on `main` (started by the `scheduled` workflow).", out)
         self.assertIn("  - the nightly `cargo-test`: failure (run https://gh/runs/41)", out)
         self.assertIn("  - the nightly `lint`: never found", out)
         self.assertNotIn("exit code 1", out)

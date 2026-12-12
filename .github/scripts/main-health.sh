@@ -152,7 +152,7 @@ if [[ $state == red && -z $issue ]]; then
     if [[ ${#nightly[@]} -gt 0 ]]; then
       # shellcheck disable=SC2016 # literal backticks: Markdown code spans
       names=$(for n in "${nightly[@]}"; do printf '`%s`, ' "${n%% (*}"; done)
-      echo "The nightly ${names%, } failed on \`main\`, as the \`$wf\` workflow that started it says. Filed automatically by \`main-health.yml\` (#481)."
+      echo "The nightly ${names%, } failed on \`main\` (started by the \`$wf\` workflow). Filed automatically by \`main-health.yml\` (#481)."
     else
       echo "The \`$wf\` workflow went red on \`main\`. Filed automatically by \`main-health.yml\` (#481)."
     fi
