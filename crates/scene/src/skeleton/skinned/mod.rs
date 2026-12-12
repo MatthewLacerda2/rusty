@@ -14,7 +14,7 @@ use rusty_ecs::{Changes, Cursor};
 #[derive(Default)]
 pub struct SkinnedIndex {
     mesh: Option<Cursor<MeshComponent>>,
-    pub(super) owners: BTreeSet<u32>,
+    pub(crate) owners: BTreeSet<u32>,
     /// Listed, under its owner or not: a caller still checks `Scene::is_bone`.
     bones: BTreeSet<u32>,
     #[cfg(test)]

@@ -125,6 +125,8 @@ pub const MARKS: &[Mark] = marks! {
             s.mesh_reads.reimported.insert("marked.glb".into(), 7);
         },
         s.mesh_reads.at == u64::MAX - 1 && s.mesh_reads.reimported.contains_key("marked.glb");
+    "skinned" => |s, _| s.skinned.owners.insert(u32::MAX - 7),
+        s.skinned.owners.contains(&(u32::MAX - 7));
     "disk_text" => |s, _| s.record_disk_text("marked.scene", "marked".into()),
         s.is_disk_text("marked.scene", "marked");
     "bake_files" => |s, _| s.bake_files.loaded(std::path::Path::new("marked.occlusion"), None, None),
