@@ -10,44 +10,48 @@ on:
   # whether anything merged.
   push:
     branches: [main]
-  # Which gating jobs also run on the schedule is a decision, not a side effect
-  # (#480). Every one does now. `deny`: advisories land against code that has
-  # not changed, so a nightly check is how a new RUSTSEC reaches us between
-  # merges (RUSTSEC-2026-0257 was spotted that way). The build jobs since #1784:
-  # a push whose tree its PR run proved no longer builds, so the nightly is what
+  # A proof run of a branch: the gates, nothing else. `scheduled.yml` (the one
+  # schedule, #2756) starts this too, with `scheduled=true`: every night `main`
+  # moved and every Monday. Every gating job runs on any dispatch (#480), each
+  # for a reason. `deny`: advisories land against code that has not changed, so
+  # the scheduled run is how a new RUSTSEC reaches us between merges
+  # (RUSTSEC-2026-0257 was spotted that way). The build jobs since #1784: a push
+  # whose tree its PR run proved no longer builds, so the scheduled run is what
   # rebuilds `main` against what moves with nothing in any diff (the runner
-  # image and the lavapipe driver under it, #769/#930; a `rust-cache`
-  # release) and re-saves `main`'s caches. One run a night instead
-  # of one per merge; `ci-gate` goes red with any of them. Off the hour, where
-  # GitHub's scheduler is least backed up.
-  schedule:
-    - cron: '7 3 * * *'
-  # A proof run of a branch: the gates, nothing else.
+  # image and the lavapipe driver under it, #769/#930; a `rust-cache` release)
+  # and re-saves `main`'s caches; Monday's runs whether or not `main` moved.
+  # `ci-gate` goes red with any of them.
   workflow_dispatch:
+    inputs:
+      scheduled:
+        description: Started by scheduled.yml (random proptest seed, filed by main-health); leave off for a proof run
+        type: boolean
+        default: false
 
 # Cancel superseded runs (#482), and only those (#930): a new push to a ready PR
 # makes its previous run stale, so that run is cancelled instead of finishing
 # beside the new one. Only a *ready* PR's runs share a group; a draft's runs
-# (whose gating jobs skip anyway) and every other event (push to `main`, the
-# nightly schedule, manual) are keyed on their own run id, so each of those
-# finishes — a shared group would still let a newer run replace a *pending*
-# one, even with cancel-in-progress off. Only a push (`synchronize`) cancels:
-# `ready_for_review` and `reopened` carry the same commit as the run they would
-# meet, so cancelling it would throw away a run of the head. `mergeable`'s
-# `superseded` (#515, #562) still tells the two apart, as a safety net.
+# (whose gating jobs skip anyway) and every other event (push to `main`, a
+# dispatch, whether a proof run or one `scheduled.yml` started) are keyed on
+# their own run id, so each of those finishes — a shared group would still let
+# a newer run replace a *pending* one, even with cancel-in-progress off. Only a
+# push (`synchronize`) cancels: `ready_for_review` and `reopened` carry the same
+# commit as the run they would meet, so cancelling it would throw away a run of
+# the head. `mergeable`'s `superseded` (#515, #562) still tells the two apart,
+# as a safety net.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 
 # A gate proves this commit, so its proptests run on a fixed seed: a red one was
 # caused by what is under test, not by a seed finding something old on an unrelated
-# branch (#1777, #1798). The nightly explores instead: empty is proptest's random
+# branch (#1777, #1798). The scheduled run explores instead: empty is proptest's random
 # seed, and a finding there goes through `main-health` to the board, whose run link
 # holds its `cc` line. `docs/testing.md` says how to reproduce one. `make test`
 # reads the number from this line (the Makefile's PROPTEST_SEED, #1852), so it is
 # the one place the seed is written.
 env:
-  PROPTEST_RNG_SEED: ${{ github.event_name != 'schedule' && '1784' || '' }}
+  PROPTEST_RNG_SEED: ${{ !inputs.scheduled && '1784' || '' }}
 
 jobs:
   # Detect whether the PR changes anything other than Markdown. On a Markdown-only
@@ -128,7 +132,7 @@ jobs:
             # cargo config every build reads; and this file. Not the root
             # `Cargo.lock`, which the check derives its lock from: a bump that
             # breaks the fuzz target's build breaks the engine's too, and the
-            # nightly's unconditional run bounds the rest. `make gates` reads this list too (`fuzz_gate.py`), so keep it
+            # scheduled run's unconditional one bounds the rest. `make gates` reads this list too (`fuzz_gate.py`), so keep it
             # a flat list of quoted globs.
             fuzz:
               - 'fuzz/**'
@@ -153,7 +157,7 @@ jobs:
       # which pins the CI tools, #1973), this file or the script runs in full;
       # so does a PR's `decider` change, held here because the PR would run its
       # own copy (a push runs `main`'s, whose key check already holds `DECIDER`).
-      # A draft and the nightly never ask; a dispatch always builds. A lookup that
+      # A draft never asks; a dispatch (a proof run, a scheduled one) always builds. A lookup that
       # breaks (no `gh`, a hung call) must not fail `changes` and turn `main`
       # red: the step may fail or time out, and its empty output means a full run.
       - name: Was this tree already proved?
@@ -186,7 +190,7 @@ jobs:
   # suite. The matrix holds only what names a job: every key would show in it.
   #
   # The events each gating job runs on are listed explicitly (#480). A bare
-  # `github.event.pull_request.draft == false` also matches `push` and `schedule`
+  # `github.event.pull_request.draft == false` also matches `push` and `workflow_dispatch`
   # — there is no PR, and GitHub's loose equality makes null == false — so the
   # old condition ran these jobs on events nobody had chosen. `push` is kept on
   # purpose: it builds the commit that actually landed on `main`, unless a run
@@ -221,7 +225,6 @@ jobs:
     runs-on: ubuntu-24.04
     if: >-
       github.event_name == 'push' ||
-      github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)
     # No debuginfo override here: Cargo.toml's `[profile.dev]` (#487) strips the
@@ -425,7 +428,6 @@ jobs:
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     if: >-
-      github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
       ((github.event_name == 'push' ||
         (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
@@ -471,13 +473,12 @@ jobs:
           cargo nextest run --profile ci --locked --features dev --run-ignored only \
             -E 'test(/convert::blend::|^export::blend::/)'
 
-  # Runs nightly with the others — see the `schedule` trigger note.
+  # Runs on every scheduled dispatch with the others — see the `workflow_dispatch` trigger note.
   deny:
     needs: changes
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     if: >-
-      github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
       ((github.event_name == 'push' ||
         (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
@@ -501,7 +502,7 @@ jobs:
   # cold engine build in its own target dir, so on a PR or push it runs only
   # when `changes`' `fuzz` filter says the diff can break that build (`make
   # gates` reads the same filter); skipped otherwise, which `ci-gate` passes.
-  # The nightly and a dispatch always run it. No rust-cache: the repository's
+  # A dispatch (a proof run, a scheduled one) always runs it. No rust-cache: the repository's
   # Actions cache is past its quota, so a new entry evicts one the gating jobs
   # need, and a cold check is short and runs on few pull requests.
   fuzz-check:
@@ -509,7 +510,6 @@ jobs:
     timeout-minutes: 20
     runs-on: ubuntu-24.04
     if: >-
-      github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
       ((github.event_name == 'push' ||
         (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&

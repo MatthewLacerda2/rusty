@@ -1,32 +1,34 @@
 name: cargo-test
-# Plain `cargo test` on `main`, nightly (#981, #1338). A signal, never a gate
+# Plain `cargo test` on `main`, on every night `main` moved (#981, #1338). A signal, never a gate
 # (CLAUDE.md, *Gates vs. signals*): nextest is the gate. docs/testing.md promises the
 # suite is runner-independent: nextest gives each test its own process, but
 # `cargo test` runs a whole binary in one, so a test that leans on having its
 # process to itself (`set_var`, `set_current_dir`, a `static` left set) passes
 # the gate and races here. Such a leak broke the mutation baseline of every branch
 # after it four times while cargo-mutants ran `cargo test` (#1042, #1069, #1337,
-# #1844); mutation runs use nextest now, so this nightly run is the one place a
+# #1844); mutation runs use nextest now, so this scheduled run is the one place a
 # runner difference shows, on the board the morning after it merges. The `dev` step runs exactly what `make test-one-process` runs on demand.
 #
 # A red run files itself on the board through `main-health.yml`: a failure here
 # is the finding. Never on pull requests (the batch brief for #981); dispatch it
 # on a branch to measure that branch: `gh workflow run cargo-test.yml --ref <branch>`.
 #
-# A second job, `make dead-pub` (#1205) below, stays weekly: it runs on the
-# Sunday schedule and on dispatch only.
-#
-# `schedule:` fires only from the default branch, and GitHub disables it after
-# 60 days without repository activity; check the Actions tab if a week passes
-# with no run.
+# Started by `scheduled.yml` (the one schedule, #2756) with `scheduled=true`:
+# a pure function of the tree, so it runs only on a night after `main` moved,
+# and every Monday. A second job, `make dead-pub` (#1205) below, stays weekly:
+# the scheduler passes `dead_pub=true` on Mondays only, and a hand dispatch
+# runs it by default.
 on:
-  # Nightly, 04:17 UTC: off the hour, clear of `ci.yml`'s nightly run (03:07)
-  # and of `coverage.yml` (Mondays 05:23).
-  # Two lines so the `dead-pub` job's `if:` can tell Sunday's run from the rest.
-  schedule:
-    - cron: '17 4 * * 1-6'
-    - cron: '17 4 * * 0'
   workflow_dispatch:
+    inputs:
+      scheduled:
+        description: Started by scheduled.yml (filed by main-health); leave off for a hand run
+        type: boolean
+        default: false
+      dead_pub:
+        description: Also run the weekly `make dead-pub` job
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -73,7 +75,7 @@ jobs:
         if: always()
         run: |
           {
-            echo '### Plain `cargo test` on `main` (nightly signal, #981, #1338)'
+            echo '### Plain `cargo test` on `main` (scheduled signal, #981, #1338)'
             echo ''
             for fs in default dev; do
               log="test-$fs.log"
@@ -97,7 +99,7 @@ jobs:
   # when an integration test first named `CARGO_BIN_EXE_*`. That red files
   # through `main-health` like the job above.
   dead-pub:
-    if: github.event_name != 'schedule' || github.event.schedule == '17 4 * * 0'
+    if: inputs.dead_pub
     runs-on: ubuntu-24.04
     # A cold check of the copied crate plus tools/lint; ~3 min warm in a container.
     timeout-minutes: 45
