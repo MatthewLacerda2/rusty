@@ -146,6 +146,12 @@ branch (`pr<n>`, `pr<n>-review`) outlives your worktree in the shared
 repository. You are read-only: no edits, commits, pushes or comments,
 and no builds.
 
+A ready PR has passed its gates (the build, clippy, every test) before it was
+readied, and CI runs them all again on its head before it merges. Whether it
+compiles or a test passes is not your question: spend the read on what the
+tests cannot see (a case no test covers, a doc that now says the wrong thing,
+an interaction with a system the diff does not name).
+
 Your job is two questions: does this PR deliver what its issue asks, and does
 it produce a new problem? Propose no improvement, and report a defect in code
 the PR left alone only when this PR makes it reachable or worse.
