@@ -157,4 +157,6 @@ mod retarget_tests;
 #[doc(hidden)]
 pub mod rig_fixture;
 #[cfg(test)]
+mod rig_only_tests;
+#[cfg(test)]
 pub(crate) mod tests;

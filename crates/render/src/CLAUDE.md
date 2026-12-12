@@ -48,7 +48,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   per-object value the shader reads goes into `ObjectData` (Rust and
   `forward/bindings.wgsl`), written in `pose_object`; a per-view one into
   `InstanceData`, and the fragment stage gets it through `VertexOutput::instance`,
-  since it is at its 8 storage buffers and never binds the instances.
+  which binds 8 of its 16 storage buffers and never the instances.
 - **A material's record lives on the GPU in its slot too**: one
   `MaterialData` per (scene, library material, `Variant`) in the material table
   (`scene/records.rs`), written where it changed; a batch key names the slot
@@ -142,11 +142,11 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   branch leaves them undefined (on Metal they change frame to frame).
   No gate holds it: naga's validator skips the fragment stage's uniformity check, and
   a text match can't tell a per-pixel branch from a uniform one.
-- **The forward fragment stage binds all 16 of its samplers** (the engine's cap, wgpu's
-  default; none free), counted from the layouts by `setup::limits`' test. A new engine-owned
-  texture in group 0 reads through the shared `s_linear_clamp`
-  (`gpu::linear_clamp`), not a sampler of its own; a new material map shares a
-  sibling map's sampler, or one is freed first.
+- **The forward fragment stage binds 16 of its 32 samplers** (16 free), all 25 of its
+  sampled textures and 8 of its 16 storage buffers, counted from the layouts by `setup::limits`'
+  test against the floors the device asks for. A new engine-owned texture in group 0 reads
+  through the shared `s_linear_clamp` (`gpu::linear_clamp`), not a sampler of its own; a
+  floor is raised only as far as every Vulkan adapter kept reports.
 - `render::gpu::shaders::ShaderRegistry` reads shaders from disk at runtime, so a
   shader edit needs no Rust rebuild.
 - **A mip level that varies from pixel to pixel is read through a sampler**

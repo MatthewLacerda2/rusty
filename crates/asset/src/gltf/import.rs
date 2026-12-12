@@ -2,6 +2,7 @@
 //! indices a `MaterialRange`. Every triangle mode becomes a triangle list.
 
 use super::{anim, conform, material, nodes, skin, topology};
+use crate::anim_data::AnimationClip;
 use crate::material_range::push_range;
 use crate::mesh_data::{ImportedAsset, SkinData, SubMesh, Vertex};
 use crate::tangents::Missing;
@@ -31,10 +32,29 @@ pub fn import_as(
     import_gltf(gltf, &name, Some(base_dir), source, missing)
 }
 
-/// A buffer naming a file is an error.
 pub fn import_slice(bytes: &[u8]) -> Result<ImportedAsset, ImportError> {
     let gltf = conform::parse(bytes)?;
     import_gltf(gltf, "<memory>", None, None, Missing::Generate)
+}
+
+/// A file's animated skeleton, with no skin.
+pub fn rig(path: &Path) -> Result<Option<(SkinData, Vec<AnimationClip>)>, ImportError> {
+    let bytes = std::fs::read(path).map_err(|e| ImportError::Parse(e.to_string()))?;
+    let gltf::Gltf { document, blob } = conform::parse(&bytes)?;
+    let base_dir = path.parent().unwrap_or_else(|| Path::new(""));
+    let buffers = gltf::import_buffers(&document, Some(base_dir), blob).map_err(parse)?;
+    let name = path.display().to_string();
+    let file = File {
+        name: &name,
+        document: &document,
+        buffers: &buffers,
+        missing: Missing::Generate,
+    };
+    let Some(skin) = skin::animated_rig(&file) else {
+        return Ok(None);
+    };
+    let clips = anim::clips_for_skin(&file, &skin.joint_nodes);
+    Ok((!clips.is_empty()).then_some((skin, clips)))
 }
 
 fn parse(e: gltf::Error) -> ImportError {
