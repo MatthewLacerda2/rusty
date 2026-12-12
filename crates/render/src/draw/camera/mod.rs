@@ -14,7 +14,7 @@ use crate::postfx::effects::ssil::{SsilFrame, SsilView};
 use crate::postfx::effects::taa::jitter::jittered;
 use crate::postfx::effects::volumetric_fog::{self, VolumetricPlan, VolumetricView};
 use crate::{CameraUniform, Frustum, RenderView, Renderer};
-pub(crate) use passes::CAMERA_PASSES;
+pub(crate) use passes::{Declared, CAMERA_PASSES};
 use rusty_scene::{Camera, ClearFlags, Scene};
 
 /// Measured: one submit at the camera's end made frames 25–42% longer on the wall. No stage

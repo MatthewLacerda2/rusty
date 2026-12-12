@@ -83,34 +83,32 @@ pub(crate) fn grade_slots(cx: &GradeCx) -> Vec<[f32; 4]> {
     slots
 }
 
+/// Every pass of one kind (`Pass::Ldr` when `ldr`) with its effect, in its declared order.
+pub(crate) fn sorted(ldr: bool) -> Vec<(&'static PostEffect, &'static Pass)> {
+    let mut all: Vec<_> = (POST_EFFECTS.iter())
+        .flat_map(|e| e.passes.iter().map(move |p| (e, p)))
+        .filter(|(_, p)| matches!(p, Pass::Ldr { .. }) == ldr)
+        .collect();
+    all.sort_by_key(|(_, p)| match p {
+        Pass::Scene { order, .. } | Pass::Ldr { order, .. } => *order,
+    });
+    all
+}
+
 pub(crate) fn scene_passes() -> &'static [ScenePass] {
     static PASSES: LazyLock<Vec<ScenePass>> = LazyLock::new(|| {
-        let mut all: Vec<(u16, ScenePass)> = POST_EFFECTS
-            .iter()
-            .flat_map(|e| e.passes)
-            .filter_map(|pass| match pass {
-                Pass::Scene { order, run } => Some((*order, *run)),
+        (sorted(false).into_iter())
+            .filter_map(|(_, pass)| match pass {
+                Pass::Scene { run, .. } => Some(*run),
                 Pass::Ldr { .. } => None,
             })
-            .collect();
-        all.sort_by_key(|(order, _)| *order);
-        all.into_iter().map(|(_, run)| run).collect()
+            .collect()
     });
     &PASSES
 }
 
 pub(crate) fn ldr_passes() -> &'static [&'static Pass] {
-    static PASSES: LazyLock<Vec<&'static Pass>> = LazyLock::new(|| {
-        let mut all: Vec<(u16, &Pass)> = POST_EFFECTS
-            .iter()
-            .flat_map(|e| e.passes)
-            .filter_map(|pass| match pass {
-                Pass::Ldr { order, .. } => Some((*order, pass)),
-                Pass::Scene { .. } => None,
-            })
-            .collect();
-        all.sort_by_key(|(order, _)| *order);
-        all.into_iter().map(|(_, pass)| pass).collect()
-    });
+    static PASSES: LazyLock<Vec<&'static Pass>> =
+        LazyLock::new(|| sorted(true).into_iter().map(|(_, pass)| pass).collect());
     &PASSES
 }

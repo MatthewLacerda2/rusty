@@ -1,4 +1,5 @@
-use super::{EffectCx, History, LdrRun, Owner, Pass, PostEffect};
+use super::{touches, EffectCx, History, LdrRun, Owner, Pass, PostEffect};
+use crate::draw::graph::FrameResource::{ChainOutput, Ldr};
 use crate::postfx::params::Gate;
 use crate::postfx::params::{effect_runs, PostSource};
 use crate::postfx::PostFx;
@@ -15,6 +16,7 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
     grade: &[],
     passes: &[Pass::Ldr {
         order: 20,
+        touches: touches(&[Ldr], &[], &[ChainOutput]),
         prepare,
         run: LdrRun::Finish(|pfx| &pfx.fxaa_pipeline),
     }],
