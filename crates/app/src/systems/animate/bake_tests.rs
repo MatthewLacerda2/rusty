@@ -62,3 +62,15 @@ fn with_everything_baked_into_the_pose_an_agent_moves_itself() {
     let (end, _) = play(baked, guard)[89];
     assert!(end.x < -3.0, "nothing to take: the agent walks: {end}");
 }
+
+#[test]
+fn with_the_travel_baked_into_the_pose_an_agent_walks_itself() {
+    let (mut baked, guard) = agent_scene(None);
+    baked
+        .world
+        .animator_mut(guard)
+        .unwrap()
+        .bake_position_xz_into_pose = true;
+    let (end, _) = play(baked, guard)[89];
+    assert!(end.x < -3.0, "no travel to take: the agent walks: {end}");
+}

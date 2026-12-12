@@ -168,12 +168,14 @@ impl RootBone {
         let posed = parent * local(self.slot).matrix();
         // lint: allow(world-space) a joint chain in model space, rig data, not the scene hierarchy
         let (scale, rotation, position) = posed.to_scale_rotation_translation();
-        let rotation = match self.bake.rotation {
-            true => rotation,
-            false => Quat::from_rotation_y(-self.yaw(rotation)) * rotation,
+        // What stays in the pose is read in the frame the mover turns.
+        let turn = match self.bake.rotation {
+            true => Quat::IDENTITY,
+            false => Quat::from_rotation_y(-self.yaw(rotation)),
         };
+        let rotation = turn * rotation;
         let position = match self.bake.position_xz {
-            true => position,
+            true => self.bind_position + turn * (position - self.bind_position),
             false => Vec3::new(self.bind_position.x, position.y, self.bind_position.z),
         };
         let held = Mat4::from_scale_rotation_translation(scale, rotation.normalize(), position);

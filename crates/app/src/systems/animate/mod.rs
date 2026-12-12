@@ -32,12 +32,12 @@ pub(crate) fn animate(world: &mut World, res: &mut Resources) {
             let motion = stepped
                 .root
                 .map_or(RootMotion::ZERO, |m| to_world(m, frame, model));
-            let drives = anim.drives_root_motion(skin);
-            measured(anim, motion, drives);
+            let applies = anim.applies_root_motion(skin);
+            measured(anim, motion, applies);
             let unknown = skin.and_then(|skin| unknown_bone(anim, skin));
             let writes = mesh.map(|m| animation::bone_writes(anim, m, graph));
             let events = (states, stepped.events);
-            (events, writes, drives.then_some((motion, model)), unknown)
+            (events, writes, applies.then_some((motion, model)), unknown)
         });
         let Some(((states, crossed), writes, applied, unknown)) = stepped else {
             continue;
@@ -82,11 +82,11 @@ fn listening(world: &World, res: &Resources) -> (Vec<u32>, BTreeSet<u32>) {
     (ids, hears)
 }
 
-fn measured(anim: &mut AnimatorComponent, motion: RootMotion, drives: bool) {
+fn measured(anim: &mut AnimatorComponent, motion: RootMotion, applies: bool) {
     let state = &mut anim.root_motion;
     state.last = motion;
     state.moved = Vec3::ZERO;
-    if !drives {
+    if !applies {
         state.carried = Vec3::ZERO;
     }
 }

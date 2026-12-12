@@ -87,7 +87,9 @@ fn baking_the_position_keeps_the_travel_in_the_pose_and_still_takes_the_turn() {
     let anim = rooted(false, true);
     let hips = posed_hips(&anim, &mesh);
     assert!(yaw(hips.rotation).abs() < 1e-3, "turn stripped: {hips:?}");
-    assert!(close(hips.translation, Vec3::X * 0.5), "{hips:?}");
+    // Read in the frame the entity turns (45° by now), the hips keep their authored world path.
+    let turned = Quat::from_rotation_y(FRAC_PI_2 / 2.0);
+    assert!(close(turned * hips.translation, Vec3::X * 0.5), "{hips:?}");
     let done = total(&run(&mut anim.clone(), &mesh, 60));
     assert!((done.yaw - FRAC_PI_2).abs() < 1e-3, "{done:?}");
     assert!(close(done.position, Vec3::ZERO), "{done:?}");
