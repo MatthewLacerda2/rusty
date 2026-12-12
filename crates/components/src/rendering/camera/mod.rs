@@ -28,6 +28,10 @@ fn default_clear_flags() -> ClearFlags {
     ClearFlags::Skybox
 }
 
+fn default_background_color() -> [f32; 3] {
+    CameraComponent::DEFAULT_BACKGROUND_COLOR
+}
+
 /// FXAA is default-on; the off-switch is for shots that want raw edges.
 fn default_fxaa_active() -> bool {
     true
@@ -73,6 +77,8 @@ pub struct CameraComponent {
     pub render_order: i32,
     #[serde(default = "default_clear_flags")]
     pub clear_flags: ClearFlags,
+    #[serde(default = "default_background_color")]
+    pub background_color: [f32; 3],
     pub motion_blur_active: bool,
     #[serde(default)]
     pub motion_blur_quality: EffectQuality,
@@ -114,6 +120,7 @@ pub struct CameraComponent {
 }
 
 impl CameraComponent {
+    pub const DEFAULT_BACKGROUND_COLOR: [f32; 3] = [0.06, 0.06, 0.08];
     pub const MIN_MOTION_BLUR_SAMPLES: u32 = 2;
     pub const MAX_MOTION_BLUR_SAMPLES: u32 = 32;
     pub const DEFAULT_MOTION_BLUR_INTENSITY: f32 = 0.5;
@@ -158,6 +165,7 @@ impl Default for CameraComponent {
             culling_mask: default_culling_mask(),
             render_order: 0,
             clear_flags: default_clear_flags(),
+            background_color: default_background_color(),
             motion_blur_active: false,
             motion_blur_quality: EffectQuality::Medium,
             motion_blur_samples: 0,

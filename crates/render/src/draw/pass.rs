@@ -27,9 +27,13 @@ const BACKDROP: wgpu::Color = wgpu::Color {
 };
 
 impl PassClear {
-    pub(crate) fn for_pass(is_first: bool, flags: ClearFlags) -> Self {
+    pub(crate) fn for_pass(is_first: bool, flags: ClearFlags, background: [f32; 3]) -> Self {
         let color = match flags {
-            ClearFlags::Skybox | ClearFlags::SolidColor => Some(BACKDROP),
+            ClearFlags::Skybox => Some(BACKDROP),
+            ClearFlags::SolidColor => {
+                let [r, g, b] = background.map(f64::from);
+                Some(wgpu::Color { r, g, b, a: 1.0 })
+            }
             ClearFlags::DepthOnly if is_first => Some(BACKDROP),
             ClearFlags::DepthOnly => None,
         };
@@ -211,5 +215,42 @@ impl Renderer {
         let group = &mut self.global_bind_group;
         self.spare_global_group
             .replace(group, (slot, only_sky), build);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SET: [f32; 3] = [0.2, 0.4, 0.8];
+
+    fn rgb(c: wgpu::Color) -> [f64; 3] {
+        [c.r, c.g, c.b]
+    }
+
+    #[test]
+    fn solid_color_clears_to_the_cameras_colour() {
+        let clear = PassClear::for_pass(true, ClearFlags::SolidColor, SET);
+        assert_eq!(rgb(clear.color.unwrap()), SET.map(f64::from));
+        assert_eq!(clear.color.unwrap().a, 1.0);
+    }
+
+    #[test]
+    fn skybox_and_the_first_depth_only_camera_keep_the_backdrop() {
+        for (is_first, flags) in [
+            (true, ClearFlags::Skybox),
+            (false, ClearFlags::Skybox),
+            (true, ClearFlags::DepthOnly),
+        ] {
+            let clear = PassClear::for_pass(is_first, flags, SET);
+            assert_eq!(rgb(clear.color.unwrap()), rgb(BACKDROP), "{flags:?}");
+        }
+    }
+
+    #[test]
+    fn a_later_depth_only_camera_keeps_what_was_drawn() {
+        assert!(PassClear::for_pass(false, ClearFlags::DepthOnly, SET)
+            .color
+            .is_none());
     }
 }

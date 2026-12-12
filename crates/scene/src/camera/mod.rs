@@ -32,6 +32,7 @@ pub struct Camera {
     pub far: f32,
     pub culling_mask: u32,
     pub clear_flags: ClearFlags,
+    pub background_color: [f32; 3],
     pub projection: Projection,
     pub use_occlusion_culling: bool,
     /// +Y, but a cube-capture face sets its own.
@@ -56,6 +57,7 @@ impl Camera {
             far: DEFAULT_FAR,
             culling_mask: u32::MAX,
             clear_flags: ClearFlags::Skybox,
+            background_color: rusty_components::CameraComponent::DEFAULT_BACKGROUND_COLOR,
             projection: Projection::Perspective,
             use_occlusion_culling: true,
             up: Vec3::Y,
@@ -160,6 +162,7 @@ pub fn apply_lens(cam: &mut Camera, c: &rusty_components::CameraComponent) {
     cam.culling_mask = c.culling_mask;
     cam.use_occlusion_culling = c.use_occlusion_culling;
     cam.clear_flags = c.clear_flags;
+    cam.background_color = c.background_color;
 }
 
 #[cfg(test)]

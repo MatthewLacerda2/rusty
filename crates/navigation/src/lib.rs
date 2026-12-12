@@ -1,5 +1,6 @@
 //! Layered navigation: an XZ grid whose cells each hold a list of walkable spans (stacked floors, a
-//! bridge over a road), baked from the static colliders' triangles, with A\* over spans.
+//! bridge over a road), baked from the static colliders' triangles into Recast's polygon mesh,
+//! which every query and agent reads.
 
 // Bare `.unwrap()` is denied here; test code is exempt via clippy.toml.
 #![deny(clippy::unwrap_used)]
@@ -22,6 +23,7 @@ mod obstacle;
 mod offmesh;
 mod origin;
 mod path;
+mod poly;
 mod polymesh;
 mod pool;
 #[cfg(test)]
@@ -53,6 +55,7 @@ pub use grid::{
 pub use obstacle::{tick_obstacles, ObstacleVolume};
 pub use offmesh::{LinkEnd, OffMeshLink, OffMeshLinkData, OffMeshLinkKind};
 pub use path::{path_length, NavPath, NavPathStatus, NavRaycastHit};
+pub use poly::PolyRef;
 pub use polymesh::{
     BvNode, DetailVert, Poly, PolyDetail, PolyVert, TilePolyMesh, DETAIL_MAX_ERROR_CELLS,
     MAX_EDGE_ERROR, MAX_POLY_VERTS, NO_NEIGHBOUR, TILE_EDGE,

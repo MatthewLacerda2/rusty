@@ -67,6 +67,7 @@ inspect! {
         with!("culling_mask", |c, v: Mask| camera::set_culling_mask(c, v.0)),
         op!("render_order", camera::set_render_order),
         op!("clear_flags", camera::set_clear_flags),
+        op!("background_color", camera::set_background_color),
         op!("motion_blur_active", camera::set_motion_blur_active),
         op!("motion_blur_quality", camera::set_motion_blur_quality),
         op!("motion_blur_samples", camera::set_motion_blur_samples),

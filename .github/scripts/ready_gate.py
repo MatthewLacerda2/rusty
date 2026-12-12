@@ -46,11 +46,13 @@ from typing import Callable
 import fuzz_gate
 import gate_stamp
 import ghrest
+import ready_shell
 import round_gates
 
 ROOT = round_gates.ROOT
 ESCAPE = "RUSTY_READY_WITHOUT_GATES"
 WHOLE = ("gates", "round-gates")
+JUDGED = "RUSTY_READY_GATE_DIR_RESOLVED"  # set for the copy a worktree runs: its cwd is final
 MERGES = 8  # how many merges of `main` back a stamp is followed
 
 
@@ -61,6 +63,7 @@ class Ready:
     repo: str | None
     number: int | None = None
     branch: str | None = None
+    cd: str | None = None  # the directory a `cd` before the call leads to, as written
 
 
 def _repo_of(text: str) -> str | None:
@@ -86,25 +89,6 @@ def _field(tokens: list[str], key: str) -> str | None:
     return None
 
 
-def _tokens(command: str) -> list[list[str]]:
-    """The command's simple commands, each as its words (a shell-ish split)."""
-    try:
-        words = shlex.split(command, posix=True)
-    except ValueError:
-        words = command.split()
-    out, cur = [], []
-    for word in words:
-        if word in ("&&", "||", ";", "|") or word.endswith(";"):
-            word = word.rstrip(";")
-            if word and word not in ("&&", "||", "|"):
-                cur.append(word)
-            out.append(cur)
-            cur = []
-        else:
-            cur.append(word)
-    return [c for c in out + [cur] if c]
-
-
 def _gh(words: list[str]) -> list[str] | None:
     """The words from `gh` on, past any `VAR=value` prefix; `None` if it is no `gh` call."""
     while words and re.match(r"^[A-Za-z_]\w*=", words[0]):
@@ -113,30 +97,37 @@ def _gh(words: list[str]) -> list[str] | None:
 
 
 def bash_ready(command: str) -> Ready | None:
-    """Whether a Bash command readies a pull request, and which. Each line is read as
-    commands too, since the shell splits on a newline and `shlex` does not."""
-    lines = command.splitlines()
-    for words in _tokens(command) + ([w for line in lines for w in _tokens(line)] if len(lines) > 1 else []):
-        gh = _gh(words)
-        if gh is None:
-            continue
-        repo, verb = _repo_of(" ".join(gh)), " ".join(gh[1:3])  # what it reads, never runs
-        if verb == "api graphql" and any("markPullRequestReadyForReview" in w for w in gh):
-            return Ready(repo)
-        if verb == "pr ready" and "--undo" not in gh:
-            arg = next((w for w in gh[3:] if not w.startswith("-") and w != _flag(gh, "--repo", "-R")), None)
-            number = re.search(r"(?:^|/pull/)(\d+)$", arg or "")
-            return Ready(repo, int(number[1])) if number else Ready(repo, branch=arg)
-        if verb == "pr create" and not {"--draft", "-d"} & set(gh):
-            return Ready(repo, branch=_flag(gh, "--head", "-H"))
-        if gh[1:2] == ["api"]:
-            path = next((w for w in gh[2:] if w.startswith("repos/")), "")
-            ready = re.search(r"/pulls/(\d+)/ccr/ready_for_review$", path)
-            if ready:
-                return Ready(repo, int(ready[1]))
-            creates = re.search(r"/pulls/?$", path) and (_field(gh, "title") or _field(gh, "head"))
-            if creates and (_field(gh, "draft") or "").lower() != "true":
-                return Ready(repo, branch=_field(gh, "head"))
+    """Whether a Bash command readies a pull request, and which; `cd` is the directory it runs in."""
+    for words, cd in ready_shell.chain(command):
+        ready = _ready(words)
+        if ready is not None:
+            ready.cd = cd
+            return ready
+    return None
+
+
+def _ready(words: list[str]) -> Ready | None:
+    """Whether one simple command readies a pull request."""
+    gh = _gh(words)
+    if gh is None:
+        return None
+    repo, verb = _repo_of(" ".join(gh)), " ".join(gh[1:3])  # what it reads, never runs
+    if verb == "api graphql" and any("markPullRequestReadyForReview" in w for w in gh):
+        return Ready(repo)
+    if verb == "pr ready" and "--undo" not in gh:
+        arg = next((w for w in gh[3:] if not w.startswith("-") and w != _flag(gh, "--repo", "-R")), None)
+        number = re.search(r"(?:^|/pull/)(\d+)$", arg or "")
+        return Ready(repo, int(number[1])) if number else Ready(repo, branch=arg)
+    if verb == "pr create" and not {"--draft", "-d"} & set(gh):
+        return Ready(repo, branch=_flag(gh, "--head", "-H"))
+    if gh[1:2] == ["api"]:
+        path = next((w for w in gh[2:] if w.startswith("repos/")), "")
+        ready = re.search(r"/pulls/(\d+)/ccr/ready_for_review$", path)
+        if ready:
+            return Ready(repo, int(ready[1]))
+        creates = re.search(r"/pulls/?$", path) and (_field(gh, "title") or _field(gh, "head"))
+        if creates and (_field(gh, "draft") or "").lower() != "true":
+            return Ready(repo, branch=_field(gh, "head"))
     return None
 
 
@@ -164,7 +155,7 @@ def ready_call(tool: str, args: dict) -> Ready | None:
 def escape(tool: str, args: dict, env: dict[str, str]) -> str | None:
     """The reason given for readying without the gates, if any (empty counts as none)."""
     if tool == "Bash":
-        for words in _tokens(str(args.get("command", ""))):
+        for words in ready_shell.tokens(str(args.get("command", ""))):
             for word in words:
                 if word.startswith(ESCAPE + "="):
                     return word.split("=", 1)[1].strip() or None
@@ -273,19 +264,38 @@ def check(ready: Ready) -> str | None:
     return refusal(head, gaps) if gaps else None
 
 
+def toplevel(directory: str) -> str:
+    """The checkout `directory` is in, or an empty string."""
+    return subprocess.run(["git", "-C", directory, "rev-parse", "--show-toplevel"],
+                          capture_output=True, text=True).stdout.strip()
+
+
+def workdir(event: dict, ready: Ready) -> str:
+    """Where the call runs: the event's `cwd` moved by the `cd` before it, when that lands
+    in a checkout; else the event's `cwd`."""
+    base = event.get("cwd") or "."
+    if ready.cd and not os.environ.get(JUDGED):
+        moved = os.path.join(base, os.path.expanduser(ready.cd))
+        if toplevel(moved):
+            return moved
+    return base
+
+
 def main() -> int:
     event = json.load(sys.stdin)
     tool, args = event.get("tool_name", ""), event.get("tool_input") or {}
     ready = ready_call(tool, args)
     if ready is None:
         return 0
-    # The session may work in another checkout (a worktree under .claude/worktrees/):
-    # its own copy of this script judges its own HEAD, stamps and diff.
-    top = subprocess.run(["git", "-C", event.get("cwd") or ".", "rev-parse", "--show-toplevel"],
-                         capture_output=True, text=True).stdout.strip()
+    # The session may work in another checkout (a worktree under .claude/worktrees/), or the
+    # command may `cd` into one: its own copy of this script judges its own HEAD, stamps and diff.
+    here = workdir(event, ready)
+    top = toplevel(here)
     there = Path(top) / ".github/scripts/ready_gate.py" if top else None
     if there and there.is_file() and Path(top).resolve() != ROOT.resolve():
-        return subprocess.run([sys.executable, str(there)], input=json.dumps(event), text=True).returncode
+        env = {**os.environ, JUDGED: "1"}
+        return subprocess.run([sys.executable, str(there)], input=json.dumps({**event, "cwd": top}),
+                              text=True, env=env).returncode
     reason = escape(tool, args, dict(os.environ))
     if reason is not None:
         print(json.dumps({"systemMessage": f"ready-gate: readied without the gates' stamps: {reason}"}))

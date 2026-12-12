@@ -43,7 +43,7 @@ fn a_costly_strip_is_routed_around_when_a_detour_exists() {
     let path = g.calculate_path(FROM, TO);
     assert_eq!(path.status, NavPathStatus::Complete);
     assert!(
-        path.corners.iter().any(|c| c.z >= 8.0),
+        path.corners.iter().any(|c| c.z >= 7.5),
         "{:?}",
         path.corners
     );

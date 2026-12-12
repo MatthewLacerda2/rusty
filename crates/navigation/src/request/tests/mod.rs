@@ -64,7 +64,7 @@ fn a_sliced_search_delivers_the_synchronous_path() {
     let mut scene = Scene::new();
     let (from, to) = (Vec3::new(15.0, 0.0, 2.0), Vec3::new(15.0, 0.0, 28.0));
     let id = spawn(&mut scene, from, to);
-    g.set_pathfinding_iterations_per_frame(7);
+    g.set_pathfinding_iterations_per_frame(1);
     let mut ticks = 0;
     while ticks == 0 || agent(&scene, id).path_request != 0 {
         assert!(
@@ -75,7 +75,7 @@ fn a_sliced_search_delivers_the_synchronous_path() {
         g.tick_nav_agents(&mut scene, DT);
         ticks += 1;
     }
-    assert!(ticks > 10, "sliced over many ticks: {ticks}");
+    assert!(ticks > 2, "sliced over several ticks: {ticks}");
     assert_eq!(agent(&scene, id).cached_path, sync_path(&g, from, to));
     assert_eq!(
         agent(&scene, id).path_cursor,

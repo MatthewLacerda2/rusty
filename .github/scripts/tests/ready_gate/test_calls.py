@@ -18,7 +18,7 @@ class BashCalls(unittest.TestCase):
         self.assertEqual(bash("gh pr ready 12"), Ready(None, 12))
         self.assertEqual(bash(f"gh pr ready https://github.com/{REPO}/pull/34"), Ready(None, 34))
         self.assertEqual(bash(f"gh pr ready -R {REPO}"), Ready(REPO, branch=None))
-        self.assertEqual(bash("cd x && gh pr ready 2787-slug"), Ready(None, branch="2787-slug"))
+        self.assertEqual(bash("cd x && gh pr ready 2787-slug"), Ready(None, branch="2787-slug", cd="x"))
         self.assertEqual(bash("git push\ngh pr ready 5"), Ready(None, 5))
 
     def test_the_rest_route_and_graphql_are_flagged(self):

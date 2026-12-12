@@ -43,7 +43,9 @@ pub(super) fn scene_pass(r: &mut Renderer, view: &mut RenderView, ctx: &mut Came
     let frame = ScenePassFrame {
         clear: match r.capture.ambient_sky {
             true => OPEN_CLEAR,
-            false => PassClear::for_pass(ctx.is_first, ctx.cam.clear_flags),
+            false => {
+                PassClear::for_pass(ctx.is_first, ctx.cam.clear_flags, ctx.cam.background_color)
+            }
         },
         ssao: ctx
             .ssao

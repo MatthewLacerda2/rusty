@@ -6,7 +6,13 @@ use std::collections::BTreeMap;
 use rusty_components::registry::first_class;
 use rusty_components::{ColliderComponent, Entity, MaterialAsset, MeshComponent};
 
-use super::world::World;
+use crate::world::World;
+
+mod retained;
+#[cfg(test)]
+mod retained_tests;
+
+pub use retained::{DocumentCursors, Documents, Refreshed, SavedDocuments};
 
 pub(crate) struct Core {
     pub id: u32,

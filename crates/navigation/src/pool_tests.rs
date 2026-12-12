@@ -4,58 +4,54 @@ use crate::NavigationGraph;
 use glam::Vec3;
 use rusty_scene::Scene;
 
-fn span(index: u32) -> SpanRef {
-    let (gx, gz) = (0, 0);
-    SpanRef { gx, gz, index }
+fn poly(poly: u16) -> PolyRef {
+    PolyRef { tile: (0, 0), poly }
+}
+
+fn node(g: f32) -> Node {
+    Node {
+        g,
+        from: Some(poly(9)),
+        pos: Vec3::ZERO,
+    }
 }
 
 #[test]
-fn a_new_generation_hides_the_last_search() {
-    let scratch = SearchScratch::default();
-    scratch.with(4, |p| p.set(2, 5.0, Some(span(1))));
-    scratch.with(4, |p| {
-        assert_eq!(p.g(2), f32::INFINITY);
-        assert_eq!(p.came_from(2), None);
-        p.set(3, 1.0, None);
-        assert_eq!(p.g(3), 1.0);
-    });
-}
-
-#[test]
-fn a_nested_search_runs_on_its_own_pool() {
-    let scratch = SearchScratch::default();
-    scratch.with(4, |outer| {
-        outer.set(1, 2.0, None);
-        scratch.with(4, |inner| {
-            assert_eq!(inner.g(1), f32::INFINITY);
-            inner.set(1, 9.0, None);
-        });
-        assert_eq!(outer.g(1), 2.0, "the inner search left the outer one alone");
-    });
-}
-
-#[test]
-fn a_panicked_search_leaves_the_pool_usable() {
-    let scratch = SearchScratch::default();
-    let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        scratch.with(4, |p| {
-            p.set(0, 3.0, None);
-            panic!("mid-search");
-        })
-    }));
-    assert!(caught.is_err());
-    scratch.with(4, |p| assert_eq!(p.g(0), f32::INFINITY));
-}
-
-#[test]
-fn a_wrapped_generation_clears_the_stamps() {
+fn a_new_search_forgets_the_last() {
     let mut pool = NodePool::default();
-    pool.begin(2);
-    pool.set(0, 1.0, None);
-    pool.generation = u32::MAX;
-    pool.set(1, 1.0, None);
-    pool.begin(2); // wraps to 0, restarts at 1, the stamp slot 0 carries
-    assert_eq!((pool.g(0), pool.g(1)), (f32::INFINITY, f32::INFINITY));
+    pool.set(poly(2), node(5.0));
+    pool.begin();
+    assert_eq!(pool.g(poly(2)), f32::INFINITY);
+    assert_eq!(pool.get(poly(2)), None);
+}
+
+#[test]
+fn the_corridor_follows_each_node_back_to_the_start() {
+    let mut pool = NodePool::default();
+    pool.set(
+        poly(0),
+        Node {
+            g: 0.0,
+            from: None,
+            pos: Vec3::ZERO,
+        },
+    );
+    pool.set(
+        poly(1),
+        Node {
+            from: Some(poly(0)),
+            ..node(1.0)
+        },
+    );
+    pool.set(
+        poly(2),
+        Node {
+            from: Some(poly(1)),
+            ..node(2.0)
+        },
+    );
+    assert_eq!(pool.corridor(poly(2)), vec![poly(0), poly(1), poly(2)]);
+    assert_eq!(pool.tiles().into_iter().collect::<Vec<_>>(), vec![(0, 0)]);
 }
 
 fn scene(deck: bool) -> Scene {

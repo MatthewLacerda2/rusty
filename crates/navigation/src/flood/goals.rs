@@ -1,91 +1,48 @@
-//! `h(n)` is the least octile distance to an unsettled goal; every move costs at least its octile
-//! distance, so `h` never overestimates. The flood's `f32` sums can round the cheapest path an ulp
-//! *under* the real `g + h`, so `h` is shrunk by [`Goals::slack`], `4 ε (bound + 4)`: each goal
-//! then settles at the very `f32` the full Dijkstra flood gives it. A settled goal raises `h`, but
-//! keys already in the heap are not re-keyed: they stay lower bounds.
+//! The goals a flood stops at once it has settled them; one no link chain reaches is dropped.
 
-use crate::astar::heuristic;
+use std::collections::BTreeSet;
+
 use glam::Vec3;
 
-use crate::{NavigationGraph, SpanRef};
+use crate::poly::PolyRef;
+use crate::{NavigationGraph, TileKey};
 
 #[derive(Default)]
 pub(super) struct Goals {
-    left: Vec<SpanRef>,
+    /// The unsettled goals: polygon and point.
+    left: Vec<(PolyRef, Vec3)>,
     any: bool,
-    keep: f32,
-    all: Vec<SpanRef>,
-    kept: Vec<SpanRef>,
+    all: Vec<PolyRef>,
 }
 
 impl Goals {
-    pub(super) fn new(nav: &NavigationGraph, from: SpanRef, points: &[Vec3], bound: f32) -> Self {
-        let all = snapped(nav, points);
-        let mut kept = all.clone();
+    pub(super) fn new(nav: &NavigationGraph, from: PolyRef, points: &[Vec3]) -> Self {
+        let all: Vec<(PolyRef, Vec3)> = points
+            .iter()
+            .filter_map(|&p| nav.snap(p).map(|r| (r, nav.point_on(r, p))))
+            .collect();
+        let mut kept: Vec<PolyRef> = all.iter().map(|g| g.0).collect();
         nav.retain_reachable(from, &mut kept);
         Self {
-            left: kept.clone(),
+            left: all
+                .iter()
+                .copied()
+                .filter(|g| kept.contains(&g.0))
+                .collect(),
             any: !all.is_empty(),
-            keep: (1.0 - Self::slack(bound)).max(0.0),
-            all,
-            kept,
+            all: all.iter().map(|g| g.0).collect(),
         }
     }
 
-    pub(super) fn carry(
-        &mut self,
-        nav: &NavigationGraph,
-        from: SpanRef,
-        points: &[Vec3],
-        remap: &dyn Fn(u32) -> Option<SpanRef>,
-    ) -> bool {
-        let map = |v: &[SpanRef]| v.iter().map(|g| remap(g.index)).collect::<Option<Vec<_>>>();
-        let (Some(all), Some(kept), Some(left)) =
-            (map(&self.all), map(&self.kept), map(&self.left))
-        else {
-            return false;
-        };
-        let mut reach = all.clone();
-        nav.retain_reachable(from, &mut reach);
-        if snapped(nav, points) != all || reach != kept {
-            return false;
-        }
-        (self.all, self.kept, self.left) = (all, kept, left);
-        true
-    }
-
-    pub(super) fn slack(bound: f32) -> f32 {
-        4.0 * f32::EPSILON * (bound + 4.0)
-    }
-
-    pub(super) fn h(&self, n: SpanRef) -> f32 {
-        let least = self
-            .left
-            .iter()
-            .map(|&g| heuristic(n, g))
-            .fold(f32::INFINITY, f32::min);
-        if least.is_finite() {
-            least * self.keep
-        } else {
-            0.0
-        }
-    }
-
-    pub(super) fn settle(&mut self, index: u32) {
-        if let Some(i) = self.left.iter().position(|g| g.index == index) {
-            self.left.remove(i);
-        }
+    pub(super) fn settle(&mut self, r: PolyRef) {
+        self.left.retain(|g| g.0 != r);
     }
 
     pub(super) fn done(&self) -> bool {
         self.any && self.left.is_empty()
     }
-}
 
-/// The spans `points` snap to, by index, each once.
-fn snapped(nav: &NavigationGraph, points: &[Vec3]) -> Vec<SpanRef> {
-    let mut spans: Vec<SpanRef> = points.iter().filter_map(|&p| nav.snap(p)).collect();
-    spans.sort_unstable_by_key(|s| s.index);
-    spans.dedup_by_key(|s| s.index);
-    spans
+    pub(super) fn tiles(&self) -> BTreeSet<TileKey> {
+        self.all.iter().map(|r| r.tile).collect()
+    }
 }

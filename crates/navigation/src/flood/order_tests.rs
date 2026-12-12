@@ -79,11 +79,10 @@ fn the_same_queries_answer_the_same_in_any_order_and_on_a_fresh_graph() {
         .collect();
     let nav = bake(&scene);
     let forward = run(&nav, &[0, 1, 2, 3]);
-    let a = nav.snap(Vec3::new(-8.0, 0.0, 0.0)).expect("navmesh");
-    let b = nav.snap(Vec3::new(8.0, 0.0, 0.0)).expect("navmesh");
+    let (a, b) = (Vec3::new(-8.0, 0.0, 0.0), Vec3::new(8.0, 0.0, 0.0));
     assert!(
-        nav.find_path_masked(a, b, ALL_AREAS).1,
-        "A* between shares the pool"
+        nav.path_between(a, b).is_some(),
+        "an A* in between changes no answer"
     );
     let backward = run(&nav, &[3, 2, 1, 0, 1, 3]);
     assert_eq!(forward, alone);
