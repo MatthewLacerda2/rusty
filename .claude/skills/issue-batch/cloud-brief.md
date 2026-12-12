@@ -215,6 +215,10 @@ What cloud coders' run logs taught; each one cost a coder real time.
   ARGS=--plan` and then each command it prints in a call of its own (the
   ten-minute limit above): they carry the proptest seed they need. The PR's CI
   still runs everything, and a round that readies red comes back as any red PR.
+  **A round's session ends like any other: by marking the pull request ready**
+  once its gates are green (*Ready means finished*), even though the brief says
+  "add commits on top". A round that ends on a draft says why in a `Standing
+  down` comment; `make queue-quiet` says a coder that ended on a silent draft.
 - **A test that asserts bytes or rests on driver behaviour** (a pixel-identical
   frame, a bake's exact bits, depth invariance) can pass on lavapipe and fail on
   a real GPU, which CI has not: put `- [ ] make test-gpu ADAPTER=<gpu> on the
