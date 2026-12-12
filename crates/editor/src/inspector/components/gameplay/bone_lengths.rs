@@ -4,6 +4,8 @@
 use rusty_components::AnimatorComponent;
 use rusty_scene::skeleton::set_bone_length;
 
+use crate::widgets::DragRange;
+
 pub(super) fn draw_bone_lengths(
     ui: &mut egui::Ui,
     world: &mut rusty_ecs::World,
@@ -27,10 +29,10 @@ pub(super) fn draw_bone_lengths(
                     ui.label(&bone);
                     let drag = egui::DragValue::new(&mut factor)
                         .speed(0.01)
-                        .range(0.01..=100.0);
+                        .ranged(0.01..=100.0);
                     if ui.add(drag).changed() {
-                        // Refused only for a value the range already keeps out.
-                        let _ = set_bone_length(world, id, &bone, factor);
+                        let set = set_bone_length(world, id, &bone, factor);
+                        crate::report::failed("Bone Length", set);
                     }
                 });
             }
