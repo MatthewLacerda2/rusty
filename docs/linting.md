@@ -175,7 +175,9 @@ target documented `## [gate]` is missing from the `GATES` list, or the other way
 round, so the gate list cannot silently lose a gate. `GATES` is `QUICK_GATES` plus
 `HEAVY_GATES` (the Makefile lists them), defined as exactly that and held by
 `make scripts`; a cold run passes a cloud tool call's limit, so cloud coders run
-`make quick-gates` and then each heavy gate (#1179).
+`make quick-gates` and then each heavy gate (#1179), `make test` one part at a time
+(`PART=default`, `dev1`, `dev2`, `doc`; the `dev` parts are CI's two shards, held
+equal by `make scripts`, #2781).
 
 ## Where it runs
 - **Commit hook:** `.githooks/pre-commit` → `make pre-commit`: `cargo fmt --check`
@@ -198,7 +200,8 @@ round, so the gate list cannot silently lose a gate. `GATES` is `QUICK_GATES` pl
 - **Before readying a PR:** `make gates`; a review round (a `Round:` brief),
   `make round-gates`: `quick-gates`, then the heavy gates and crate tests its diff
   against `origin/main` can break, or `make gates` for a change it cannot place
-  (`.github/scripts/round_gates.py`). CI still runs everything.
+  (`.github/scripts/round_gates.py`), its test runs in `make test`'s parts. CI
+  still runs everything.
 - **CI:** `.github/workflows/{ci,lint}.yml` — the durable layer; survives `--no-verify`.
 
 ## The lint policy lives in `Cargo.toml`

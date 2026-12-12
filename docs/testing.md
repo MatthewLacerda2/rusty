@@ -376,8 +376,13 @@ which caches it, #1973). What it buys over `cargo test`:
   thread cannot take its neighbours with it.
 - **Every failure, summarised at the end** (`fail-fast = false`), instead of stopping
   at the first failing binary — the list an agent reads to decide what to fix. `make
-  test` goes on the same way across its four runs (nextest and doctests, both feature
+  test` goes on the same way across its runs (nextest and doctests, both feature
   sets), and fails at the end if any did.
+- **In parts that each fit one cloud tool call**: `make test PART=<part>` runs one of
+  `default` (the default suite), `dev1` and `dev2` (the `dev` suite by nextest's
+  `--partition count:1/2` and `2/2`, the same split as CI's two `dev` shards, so a red
+  shard re-runs as its part) and `doc` (both doctest runs); plain `make test` runs
+  all four.
 - **A hang is named, not waited out**: a test is flagged SLOW after 60 s and killed
   after 5 min.
 - **A fixed proptest seed in the gates, a random one in exploring** (#1800, #1852).

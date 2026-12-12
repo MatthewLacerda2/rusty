@@ -24,6 +24,11 @@ A gate that runs locally but not in CI is a false green on every pull request, s
   job whose one-line `- { …, shard: k/n }` entries it read complete. A split
   whose matrix it cannot read is flagged, never passed.
 
+- a suite `make test` runs in parts (`PART=dev1`, `dev2`, #2781) is split as CI
+  splits it (`local_split_gaps`): its `--partition count:k/n` runs list each `k`
+  of `1..n` once, and `n` is the shard count of CI's split of the same command, so
+  a part is one CI shard and a red shard is re-run locally by its part.
+
 The comparison is one way: CI may run more than `make gates` (the canaries,
 the JUnit copies), never less. Stdlib only, a text parser for the narrow YAML
 the workflows use; no build.
@@ -107,6 +112,8 @@ def gates_are_the_two_lists(text: str) -> bool:
 def brief_misses_heavy(makefile: str, brief: str) -> list[str]:
     """`HEAVY_GATES` entries the brief's *The container* steps never mention (#1179)."""
     heavy = dict(re.findall(r"^([A-Z_]+) := (.*)$", makefile, flags=re.M))["HEAVY_GATES"]
+    # A variable's value names no gate: `make test PART=doc` runs no `doc`.
+    brief = re.sub(r"\b[A-Z_]+=[^\s`]+", "", brief)
     return [g for g in heavy.split() if not re.search(rf"`make [^`]*\b{g}\b|make {g}\b", brief)]
 
 
@@ -240,6 +247,58 @@ def shard_gaps(text: str) -> list[str]:
             elif not bad and not value.startswith(SHARDED):
                 gaps.append(f"{job}: `--partition {value}` does not follow the matrix; "
                             f"write `--partition \"count:${{{{ matrix.shard }}}}\"`")
+    return gaps
+
+
+#: A `--partition` value a local part runs: shard `k` of `n`, counted.
+COUNT = re.compile(r"^count:(\d+)/(\d+)$")
+
+
+def _partition(command: str) -> str | None:
+    tokens = command.split()
+    return tokens[tokens.index("--partition") + 1] if "--partition" in tokens[:-1] else None
+
+
+def _ci_shard_counts(ci_text: str) -> dict[tuple, set[int]]:
+    """Each command a workflow splits, normalised, and the shard counts of its job's
+    splits for that command's feature set (`features: <set>` in the entry; a run
+    without `--features` is `default`)."""
+    counts: dict[tuple, set[int]] = {}
+    for _, body in _jobs(ci_text):
+        splits = [(m["body"], int(m["n"])) for m in SHARD_ENTRY.finditer(body)]
+        for cmd in workflow_commands(body):
+            if _partition(cmd) is None:
+                continue
+            tokens = cmd.split()
+            features = tokens[tokens.index("--features") + 1] if "--features" in tokens[:-1] else "default"
+            counts.setdefault(normalise(cmd), set()).update(
+                n for entry, n in splits if re.search(rf"\bfeatures: {re.escape(features)}\b", entry))
+    return counts
+
+
+def local_split_gaps(gates: dict[str, list[str]], ci_text: str) -> list[str]:
+    """What keeps a gate's partitioned runs from being CI's shards (#2781): `missing`
+    drops `--partition`, so this holds that the runs of one command list each
+    `count:k/n` of `1..n` once, with the `n` CI's split of that command uses."""
+    ci = _ci_shard_counts(ci_text)
+    gaps = []
+    for gate, commands in gates.items():
+        runs: dict[tuple, list[str]] = {}
+        for cmd in commands:
+            if (value := _partition(cmd)) is not None:
+                runs.setdefault(normalise(cmd), []).append(value)
+        for key, values in runs.items():
+            name = " ".join(key[0])
+            counted = [COUNT.match(v) for v in values]
+            if not all(counted) or len({int(m[2]) for m in counted}) != 1:
+                gaps.append(f"{gate}: `{name}` runs --partition {', '.join(values)}; write each as `count:k/n`, one n")
+                continue
+            n = int(counted[0][2])
+            if sorted(int(m[1]) for m in counted) != list(range(1, n + 1)):
+                gaps.append(f"{gate}: `{name}` runs shards {', '.join(values)}; run each of count:1/{n}..{n}/{n} once")
+            if n not in ci.get(key, set()):
+                gaps.append(f"{gate}: `{name}` is split in {n}, CI's split of it in "
+                            f"{sorted(ci.get(key, set())) or 'none'}; split it as ci.yml's matrix does")
     return gaps
 
 

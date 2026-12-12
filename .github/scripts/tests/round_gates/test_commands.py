@@ -24,27 +24,41 @@ class Recipes(unittest.TestCase):
 
 
 class Commands(unittest.TestCase):
-    def test_make_tests_four_runs_on_the_workspaces_feature_sets(self):
-        default, dev, doc, doc_dev = round_gates.test_commands(["rusty-physics", "rusty-time"], RECIPES.suite)
+    def test_make_tests_runs_on_the_workspaces_feature_sets_in_its_parts(self):
+        self.assertEqual(RECIPES.dev_shards, ["count:1/2", "count:2/2"])
+        default, dev1, dev2, doc, doc_dev = round_gates.test_commands(
+            ["rusty-physics", "rusty-time"], RECIPES.suite, RECIPES.dev_shards)
         picked = "package(=rusty-physics) | package(=rusty-time)"
         self.assertEqual(default[-2:], ["-E", f"({RECIPES.suite}) & ({picked})"])
-        self.assertEqual(dev[-4:], ["--features", "dev", "-E", picked])
+        self.assertEqual(dev1[-6:], ["--features", "dev", "--partition", "count:1/2", "-E", picked])
+        self.assertEqual(dev2[-6:], ["--features", "dev", "--partition", "count:2/2", "-E", picked])
         self.assertEqual(doc, ["cargo", "test", "--doc", "--locked"])
         self.assertEqual(doc_dev, [*doc, "--features", "dev"])
 
     def test_no_run_selects_by_package_so_no_crate_builds_alone(self):
         # A `-p` build loses the features the rest of the workspace unifies in.
         for crate in ("rusty-time", "rusty-physics", "rusty"):
-            for cmd in round_gates.test_commands([crate], RECIPES.suite):
+            for cmd in round_gates.test_commands([crate], RECIPES.suite, RECIPES.dev_shards):
                 with self.subTest(crate=crate, cmd=cmd):
                     self.assertNotIn("-p", cmd)
                     self.assertFalse(any(f.startswith(crate + "/") for f in cmd))
 
     def test_plan_prints_test_runs_with_the_seed(self):
-        nextest = round_gates.test_commands(["rusty-time"], RECIPES.suite)[0]
+        nextest = round_gates.test_commands(["rusty-time"], RECIPES.suite, RECIPES.dev_shards)[0]
         self.assertTrue(round_gates.shown(nextest, "1784").startswith("PROPTEST_RNG_SEED=1784 cargo nextest"))
         self.assertIn("'(not group(gpu*)) & (package(=rusty-time))'", round_gates.shown(nextest, "1"))
         self.assertEqual(round_gates.shown(["make", "clippy"], "1784"), "make clippy")
+
+
+class Fallback(unittest.TestCase):
+    def test_a_full_run_is_make_gates_one_call_per_heavy_gate_and_part(self):
+        names = [name for name, _ in round_gates.full_gates(RECIPES)]
+        self.assertEqual(names, ["quick-gates", "clippy", "doc", "test (default)", "test (dev1)",
+                                 "test (dev2)", "test (doc)", "fuzz-check", "deny"])
+        commands = dict(round_gates.full_gates(RECIPES))
+        self.assertEqual(commands["test (dev1)"][-2:], ["test", "PART=dev1"])
+        self.assertEqual(commands["fuzz-check"][-1], "FUZZ_CHECK=--if-changed")
+        self.assertEqual(round_gates.steps(round_gates.Plan(fallback="x"), RECIPES), round_gates.full_gates(RECIPES))
 
 
 class Summary(unittest.TestCase):

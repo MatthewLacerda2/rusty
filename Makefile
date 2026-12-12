@@ -27,7 +27,8 @@ export PROPTEST_RNG_SEED ?= $(PROPTEST_SEED)
 
 # The gates, in the order `make gates` runs them. The quick ones take seconds; the
 # heavy ones compile, so a cold run passes a cloud tool call's ten-minute limit and
-# is split (`make quick-gates`, then each heavy gate; cloud-brief.md, *The container*).
+# is split (`make quick-gates`, then each heavy gate, `make test` by its PART=s;
+# cloud-brief.md, *The container*).
 # `deny` sits last: its failures are about dependencies (and it needs the network),
 # so a code failure reports first. GATES is exactly the two lists joined —
 # `make scripts` (test_gate_mirror.py) fails when it is anything else.
@@ -197,22 +198,31 @@ doc: ## [gate] Rustdoc with warnings denied, both feature sets
 # `-E 'not group(gpu*) | (group(gpu*) & package(rusty-<crate>))'`.
 DEFAULT_SUITE := -E 'not group(gpu*)'
 
-# All four runs go on when one fails, as nextest does inside a run (fail-fast off), so
+# The parts of `make test`, each a run that fits one cloud tool call on a warm build
+# (cloud-brief.md, *The container*): `default` (the default suite), `dev1` and
+# `dev2` (the `dev` suite by nextest's `--partition count:1/2` and `2/2`, as ci.yml's
+# two `dev` shards split it) and `doc` (both doctest runs). PART=<part> (or several,
+# space-separated) runs only those; plain `make test`, so `make gates`, runs them all.
+TEST_PARTS := default dev1 dev2 doc
+ifneq ($(filter-out $(TEST_PARTS),$(PART)),)
+$(error PART=$(PART): `make test`'s parts are $(TEST_PARTS); name one or more, or leave PART out to run them all)
+endif
+# `true` when PART is unset or names part $(1), for the recipe's `if`.
+test_part = $(if $(PART),$(if $(filter $(1),$(PART)),true,false),true)
+
+# Every run goes on when one fails, as nextest does inside a run (fail-fast off), so
 # one `make test` reports every failure: each run under its own header, and the last
 # line names the runs that failed. The default pass is `DEFAULT_SUITE`, as CI's
 # default entry runs it.
-test: ## [gate] Engine tests (nextest) and doctests, both feature sets (the GPU tests in dev's), on the gates' proptest seed
+test: ## [gate] Engine tests (nextest) and doctests, both feature sets (the GPU tests in dev's), on the gates' proptest seed; PART= runs one part
 	@command -v cargo-nextest >/dev/null 2>&1 || { \
 		echo "test: cargo-nextest is not installed — cargo install --locked cargo-nextest"; exit 1; }
 	@failed=; \
-	echo "== make test: nextest (default)"; \
-	$(TEST) $(DEFAULT_SUITE) || failed="$$failed, nextest (default)"; \
-	echo "== make test: nextest (dev)"; \
-	$(TEST) --features dev || failed="$$failed, nextest (dev)"; \
-	echo "== make test: doctests (default)"; \
-	cargo test --doc --locked || failed="$$failed, doctests (default)"; \
-	echo "== make test: doctests (dev)"; \
-	cargo test --doc --locked --features dev || failed="$$failed, doctests (dev)"; \
+	if $(call test_part,default); then echo "== make test: nextest (default)"; $(TEST) $(DEFAULT_SUITE) || failed="$$failed, nextest (default)"; fi; \
+	if $(call test_part,dev1); then echo "== make test: nextest (dev, 1/2)"; $(TEST) --features dev --partition count:1/2 || failed="$$failed, nextest (dev, 1/2)"; fi; \
+	if $(call test_part,dev2); then echo "== make test: nextest (dev, 2/2)"; $(TEST) --features dev --partition count:2/2 || failed="$$failed, nextest (dev, 2/2)"; fi; \
+	if $(call test_part,doc); then echo "== make test: doctests (default)"; cargo test --doc --locked || failed="$$failed, doctests (default)"; fi; \
+	if $(call test_part,doc); then echo "== make test: doctests (dev)"; cargo test --doc --locked --features dev || failed="$$failed, doctests (dev)"; fi; \
 	if [ -n "$$failed" ]; then echo "make test: failed: $${failed#, }"; exit 1; fi
 
 # The GPU suite alone, on one adapter (docs/testing.md, *Which adapters a GPU
