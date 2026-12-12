@@ -165,6 +165,25 @@ clips. Each model's `<file>.meta` sidecar may carry a `humanoid` entry:
   whose name the model already has (its own, or an earlier source's) is skipped with a
   warning; a source that can't be read or has no animated skeleton is warned of.
 
+A source lends from its first skinned mesh with clips. A **rig-only** source, an animated
+armature with no skinned mesh (Mixamo's *Without Skin* FBX, one per clip), lends too, as
+Unity's model importer reads animation from a rig-only FBX: its skeleton is every node
+under the topmost nodes its clips key, at their rest pose, and its own sidecar's `bones`
+(or the guess, `mixamorig:` names included) maps it. One whose map shares no humanoid bone
+with the target lends nothing, said once in the console with its file. A borrowed clip
+whose name is a **generic take**, exactly `mixamo.com`, `Take 001` or Blender's default
+`Animation` (case counts), is named after its source file's stem, as Unity names a take:
+so `run.fbx` and `jump.fbx`, both `mixamo.com` inside, lend `run` and `jump`, and neither
+is skipped as a repeat. A source's other clip names, and the model's own clips, keep theirs.
+
+```lua no-run
+-- Two Mixamo "Without Skin" downloads, each one take named "mixamo.com".
+Assets.SetHumanoid("assets/models/robot.glb", {
+  clipsFrom = { "assets/anims/run.fbx", "assets/anims/jump.fbx" },
+})
+-- The robot now has its own clips, then "run" and "jump".
+```
+
 The retarget happens once per import and is cached with it, so a borrowed clip is an
 ordinary clip of the model: blend trees, layers, avatar masks, IK and root motion see it
 like any other, and a clip on its own rig is never touched. Rotations transfer in
@@ -198,7 +217,8 @@ What it holds is not shared: like an own clip, every skinned mesh instanced from
 model holds its own copy of the model's clips (each `Mesh` clones them), so 40 clips on
 100 enemies are 100 copies. And each borrowing model imports its source in full (the
 source's whole file, not only its clips) when it imports, as `Assets.Manifest` does on
-each call, with the warnings again each time. Measured in release on a primitive 11-bone rig (#1747),
+each call, with the warnings again each time; a rig-only source's file is read once more
+for its skeleton. Measured in release on a primitive 11-bone rig (#1747),
 40 clips of 30 keys a bone: retargeting all 40 takes about 0.2 ms; one copy of them holds
 about 280 KB of keys, so 100 enemies hold about 27 MB, and cloning them into 100 meshes
 takes about 12 ms. A 22-bone humanoid is about twice each.
