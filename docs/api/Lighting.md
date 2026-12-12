@@ -826,7 +826,9 @@ lighting settings (above), whose defaults are the ones listed here.
   scenes loaded a new static mesh is not counted, since it may be another scene's. A
   scene baked before the engine recorded a bake's inputs, or never baked, never reads out
   of date. The editor's Generate Lighting records the scene as it was when the bake
-  started, so an edit made while it runs leaves it out of date. Reflection probes are not
+  started, so an edit made while it runs leaves it out of date. `Lighting.BakeLightmaps`
+  given its own settings records those, so it reads out of date until the scene's
+  settings match them (`texelsPerUnit 2 → 8`). Reflection probes are not
   tracked: their capture renders the whole scene, which no digest here holds.
 
 #### Lightmaps per loaded scene

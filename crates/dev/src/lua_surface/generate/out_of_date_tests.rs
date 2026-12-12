@@ -51,3 +51,24 @@ fn an_edit_frame_says_it_in_the_console_once() {
         "local c = Lighting.IsOutOfDate()[1] return c.kind .. ' ' .. c.name .. ' ' .. c.what";
     assert_eq!(s.eval(read).unwrap(), "mesh Wall moved");
 }
+
+#[test]
+fn a_bake_records_what_it_read_and_its_own_arguments() {
+    let s = Session::new("").expect("an empty session boots");
+    let path = rusty_test_support::temp::dir()
+        .join("out_of_date_bake")
+        .join("level.scene");
+    *s.world().script_manager().scene_path_cell().borrow_mut() =
+        Some(path.to_string_lossy().into_owned());
+    s.eval("Lighting.BakeLightmaps()").unwrap();
+    assert_eq!(s.eval("return Lighting.IsOutOfDate()").unwrap(), "false");
+    s.eval("Lighting.BakeLightmaps(2)").unwrap();
+    let read = "local c = Lighting.IsOutOfDate()[1] return c.name .. ' ' .. c.what";
+    assert_eq!(
+        s.eval(read).unwrap(),
+        "texelsPerUnit 2 → 8",
+        "baked at 2, set to 8"
+    );
+    s.eval("Lighting.ClearLightmaps()").unwrap();
+    assert_eq!(s.eval("return Lighting.IsOutOfDate()").unwrap(), "false");
+}
