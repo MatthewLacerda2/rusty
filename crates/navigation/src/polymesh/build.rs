@@ -1,0 +1,240 @@
+//! A tile's polygons read its spans and the corners its four neighbours put on their borders.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::compact::{Compact, DX, DZ};
+use super::contour::{walk_all, EDGE};
+use super::detail::{detail, edge_points, strictly_inside, Sample};
+use super::merge::{connect, merge};
+use super::regions::monotone;
+use super::seams::{stitch, Contour};
+use super::simplify::simplify;
+use super::triangulate::triangulate;
+use super::{
+    tree, DetailVert, PolyDetail, PolyVert, TilePolyMesh, DETAIL_MAX_ERROR_CELLS, MAX_EDGE_ERROR,
+};
+use crate::bake::CellRect;
+use crate::{NavigationGraph, TileKey};
+
+const MAX_POLYS: usize = 0x7fff;
+const MAX_VERTS: usize = 0xfffe;
+
+struct Outlined {
+    compact: Compact,
+    contours: Vec<Contour>,
+}
+
+fn outline(g: &NavigationGraph, key: TileKey) -> Outlined {
+    let compact = Compact::new(g, key);
+    let (reg, _) = monotone(&compact);
+    let mut area = BTreeMap::new();
+    for (i, &r) in reg.iter().enumerate() {
+        area.entry(r).or_insert(compact.spans[i].area);
+    }
+    let walked = walk_all(g, &compact, &reg);
+    let contours = walked
+        .into_iter()
+        .map(|(region, raw)| Contour {
+            area: area.get(&region).copied().unwrap_or(0),
+            verts: simplify(&raw, MAX_EDGE_ERROR),
+        })
+        .filter(|c| c.verts.len() >= 3)
+        .collect();
+    Outlined { compact, contours }
+}
+
+impl NavigationGraph {
+    /// The cells a change over `r` rebuilds: the tiles it touches and their ring.
+    pub fn polygon_rect(&self, r: CellRect) -> CellRect {
+        let (lo, hi) = (self.tiles.key_of(r.x0, r.z0), self.tiles.key_of(r.x1, r.z1));
+        let lo = self.tiles.span((lo.0 - 1, lo.1 - 1));
+        let hi = self.tiles.span((hi.0 + 1, hi.1 + 1));
+        let all = lo.union(hi);
+        all.clamped(self).unwrap_or(r)
+    }
+
+    pub(crate) fn rebuild_polygons_over(&mut self, rects: &[CellRect]) {
+        let mut keys = BTreeSet::new();
+        for &r in rects {
+            keys.extend(self.tiles.keys_over(self.polygon_rect(r)));
+        }
+        self.rebuild_polygons(&keys);
+    }
+
+    pub(crate) fn rebuild_all_polygons(&mut self) {
+        self.polygons.clear();
+        let keys: BTreeSet<TileKey> = self.tiles.keys().into_iter().collect();
+        self.rebuild_polygons(&keys);
+    }
+
+    fn rebuild_polygons(&mut self, keys: &BTreeSet<TileKey>) {
+        let next = |k: TileKey, d: usize| (k.0 + DX[d], k.1 + DZ[d]);
+        let mut need = keys.clone();
+        for &k in keys {
+            need.extend((0..4).map(|d| next(k, d)));
+        }
+        let outlined: BTreeMap<TileKey, Outlined> = need
+            .into_iter()
+            .filter(|&k| self.tiles.tile(k).is_some())
+            .map(|k| (k, outline(self, k)))
+            .collect();
+        for &k in keys {
+            let Some(own) = outlined.get(&k) else {
+                self.polygons.remove(&k);
+                continue;
+            };
+            let around = [0, 1, 2, 3].map(|d| outlined.get(&next(k, d)).map(|o| &o.contours[..]));
+            let mesh = self.polygons_of(k, own, around);
+            self.polygons.insert(k, mesh);
+        }
+    }
+
+    fn polygons_of(
+        &self,
+        key: TileKey,
+        own: &Outlined,
+        around: [Option<&[Contour]>; 4],
+    ) -> TilePolyMesh {
+        let side = self.tiles.side;
+        let mut contours = own.contours.clone();
+        stitch(&mut contours, side, around, 0.5 * self.agent_height);
+        let mut m = TilePolyMesh::empty(key, side, self.grid_spacing);
+        let mut index: BTreeMap<(i32, i32, u32), u16> = BTreeMap::new();
+        let mut portals = BTreeMap::new();
+        let mut polys: Vec<(Vec<u16>, u8)> = Vec::new();
+        for c in &contours {
+            if m.verts.len() + c.verts.len() > MAX_VERTS || polys.len() + c.verts.len() > MAX_POLYS
+            {
+                break;
+            }
+            let ids: Vec<u16> = c
+                .verts
+                .iter()
+                .map(|v| {
+                    *index.entry((v.x, v.z, v.y.to_bits())).or_insert_with(|| {
+                        let lattice = |c: i32| (2 * c) as u16;
+                        m.verts.push(PolyVert {
+                            x: lattice(v.x),
+                            z: lattice(v.z),
+                            y: v.y,
+                        });
+                        (m.verts.len() - 1) as u16
+                    })
+                })
+                .collect();
+            let n = ids.len();
+            for i in 0..n {
+                if let Some(side) = c.verts[i].nei.checked_sub(EDGE) {
+                    let (a, b) = (ids[i], ids[(i + 1) % n]);
+                    portals.insert((a.min(b), a.max(b)), side as u16);
+                }
+            }
+            let corners: Vec<(i32, i32)> = c.verts.iter().map(|v| (v.x, v.z)).collect();
+            let tris: Vec<[u16; 3]> = triangulate(&corners)
+                .into_iter()
+                .map(|t| t.map(|i| ids[i]))
+                .collect();
+            let at = |v: u16| {
+                (
+                    i32::from(m.verts[v as usize].x),
+                    i32::from(m.verts[v as usize].z),
+                )
+            };
+            for p in merge(&tris, &at) {
+                polys.push((p, c.area));
+            }
+        }
+        m.polys = connect(&polys, &portals);
+        self.add_detail(&mut m, own);
+        m.tree = tree::build(&m);
+        m
+    }
+
+    fn add_detail(&self, m: &mut TilePolyMesh, own: &Outlined) {
+        let tol = DETAIL_MAX_ERROR_CELLS * self.grid_spacing;
+        let reach = 0.5 * self.agent_height;
+        let corner = m.corner;
+        let height_at = |x: f32, z: f32, near: f32| self.height_near(corner, (x, z), near, reach);
+        for poly in &m.polys {
+            let corners: Vec<PolyVert> = poly
+                .vertices()
+                .iter()
+                .map(|&v| m.verts[v as usize])
+                .collect();
+            let n = corners.len();
+            let edges: Vec<DetailVert> = (0..n)
+                .flat_map(|i| edge_points(corners[i], corners[(i + 1) % n], &height_at, tol))
+                .collect();
+            let inside = self.candidates(&own.compact, &corners);
+            let (extra, tris) = detail(&corners, &edges, &inside, (tol, reach));
+            m.detail.push(PolyDetail {
+                vert_base: m.detail_verts.len() as u32,
+                vert_count: extra.len() as u8,
+                tri_base: m.detail_tris.len() as u32,
+                tri_count: tris.len() as u8,
+            });
+            m.detail_verts.extend(extra);
+            m.detail_tris.extend(tris);
+        }
+    }
+
+    /// The highest surface at a lattice point, of the spans within `reach` of `near`.
+    fn height_near(
+        &self,
+        corner: (i32, i32),
+        (x, z): (f32, f32),
+        near: f32,
+        reach: f32,
+    ) -> Option<f32> {
+        let (hx, hz) = (corner.0 as f32 + x, corner.1 as f32 + z);
+        let cells = |h: f32| ((h - 1.0) * 0.5).ceil() as i32..=((h + 1.0) * 0.5).floor() as i32;
+        let half = 0.5 * self.grid_spacing;
+        let (wx, wz) = (hx * half, hz * half);
+        let mut best: Option<f32> = None;
+        for cz in cells(hz) {
+            for cx in cells(hx) {
+                let (gx, gz) = (cx - self.tiles.origin.0, cz - self.tiles.origin.1);
+                for index in self.span_range(gx, gz) {
+                    let s = crate::SpanRef {
+                        gx,
+                        gz,
+                        index: index as u32,
+                    };
+                    let y = self.surface_y(s, wx, wz);
+                    if (y - near).abs() <= reach && best.is_none_or(|b| y > b) {
+                        best = Some(y);
+                    }
+                }
+            }
+        }
+        best
+    }
+
+    fn candidates(&self, c: &Compact, corners: &[PolyVert]) -> Vec<Sample> {
+        let (lo, hi) = corners
+            .iter()
+            .fold(((u16::MAX, u16::MAX), (0, 0)), |(lo, hi), v| {
+                (
+                    (lo.0.min(v.x), lo.1.min(v.z)),
+                    (hi.0.max(v.x), hi.1.max(v.z)),
+                )
+            });
+        let cells = |a: u16, b: u16| i32::from(a) / 2..(i32::from(b) / 2).min(c.side);
+        let mut out = Vec::new();
+        for lz in cells(lo.1, hi.1) {
+            for lx in cells(lo.0, hi.0) {
+                let (x, z) = (2 * lx + 1, 2 * lz + 1);
+                if !strictly_inside(corners, x, z) {
+                    continue;
+                }
+                let cell = (lz * c.side + lx) as usize;
+                for s in &c.spans[c.cell_start[cell] as usize..c.cell_start[cell + 1] as usize] {
+                    let w = self.cell_center(s.span.gx, s.span.gz);
+                    let y = self.surface_y(s.span, w.x, w.z);
+                    out.push(Sample { x, z, y });
+                }
+            }
+        }
+        out
+    }
+}

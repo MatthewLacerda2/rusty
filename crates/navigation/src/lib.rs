@@ -22,6 +22,7 @@ mod obstacle;
 mod offmesh;
 mod origin;
 mod path;
+mod polymesh;
 mod pool;
 #[cfg(test)]
 mod probe_site;
@@ -52,6 +53,10 @@ pub use grid::{
 pub use obstacle::{tick_obstacles, ObstacleVolume};
 pub use offmesh::{LinkEnd, OffMeshLink, OffMeshLinkData, OffMeshLinkKind};
 pub use path::{path_length, NavPath, NavPathStatus, NavRaycastHit};
+pub use polymesh::{
+    BvNode, DetailVert, Poly, PolyDetail, PolyVert, TilePolyMesh, DETAIL_MAX_ERROR_CELLS,
+    MAX_EDGE_ERROR, MAX_POLY_VERTS, NO_NEIGHBOUR, TILE_EDGE,
+};
 pub use request::islands::UNREACHABLE_SEARCH_NODES;
 pub use request::DEFAULT_ITERATIONS_PER_FRAME;
 pub use rusty_scene::nav_settings::{NavMeshSettings, DEFAULT_AGENT_HEIGHT};
