@@ -146,6 +146,12 @@ branch (`pr<n>`, `pr<n>-review`) outlives your worktree in the shared
 repository. You are read-only: no edits, commits, pushes or comments,
 and no builds.
 
+A ready PR has passed its gates (the build, clippy, every test) before it was
+readied, and CI runs them all again on its head before it merges. Whether it
+compiles or a test passes is not your question: spend the read on what the
+tests cannot see (a case no test covers, a doc that now says the wrong thing,
+an interaction with a system the diff does not name).
+
 Your job is two questions: does this PR deliver what its issue asks, and does
 it produce a new problem? Propose no improvement, and report a defect in code
 the PR left alone only when this PR makes it reachable or worse.
@@ -158,6 +164,26 @@ a concrete failure scenario (inputs or state → wrong result or crash), and
 whether it must be fixed before merge. Verify each one against the code before
 reporting it. An empty list is a valid answer.
 ```
+
+### Reread
+
+A round's re-read reads the round, not the pull request again. The prompt
+above, with these lines in place of its *Read `gh pr diff <n>` first* through
+*Your job is two questions*:
+
+```
+This PR was reviewed at <verdict sha> and sent back with these findings,
+pasted from the record: <the must-fix findings, whole>. Read only what came
+after: `git diff <verdict sha>..<head> -- . ':!*.lock'` (a merge of `main` in
+it is not this PR's: read `git log --no-merges <verdict sha>..<head>` for its
+own commits). Your job is two questions: does each finding above stand fixed,
+and did these commits make a new problem? A defect in code older than
+<verdict sha> is reported only when these commits make it reachable or worse;
+one the first read passed or dropped is not raised again.
+```
+
+The level is the first read's: run `make review-level` again only when the
+round touched paths the first read did not.
 
 ### Steering, by nature
 

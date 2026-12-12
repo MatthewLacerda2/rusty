@@ -50,7 +50,7 @@ pub(crate) fn scene_json(scene: &Scene) -> Result<String, String> {
         .map_err(|e| format!("Failed to serialize scene: {}", e))
 }
 
-fn saved_data(scene: &Scene) -> SceneData {
+pub(crate) fn saved_data(scene: &Scene) -> SceneData {
     let mut data = to_scene_data(scene);
     relative_scripts(&mut data);
     data

@@ -99,8 +99,9 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   description still clears the three gates.
 - **Pull requests — open early, draft until ready.** A branch's first commit gets a PR,
   unasked. **A draft makes no claim** (say why it is one); **a ready PR claims it
-  passes**, so the gates run before readying (a review round: `make round-gates`), and a
-  red ready PR stays ready and is fixed forward. Branches are `{issue_number}-short-slug`,
+  passes**, and a hook refuses ready until the gates are stamped at its head
+  (`ready_gate.py`; a review round's: `make round-gates`); a red ready PR stays ready and
+  is fixed forward. Branches are `{issue_number}-short-slug`,
   or a slug of the subject when issue-less (`ci-merge`, *Draft or ready*).
 - **Merging — serialized, one tested tree at a time:** one PR green on the latest
   `main`, or a **merge train** of up to four tested together; a branch is updated by
