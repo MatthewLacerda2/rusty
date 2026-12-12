@@ -1,18 +1,33 @@
-//! A backup folder is its scene's path with `%` and `/` escaped; `untitled` for none.
+//! A backup folder is its scene's path with `%` and `/` escaped; a scene never saved
+//! backs up into `untitled-<unix ms>`, one folder per process, stamped by its first
+//! untitled backup, so a save of this process's untitled scene never ends the offer
+//! of another run's.
 
-const UNTITLED: &str = "untitled";
+use std::sync::OnceLock;
 
-pub fn folder_name(scene: Option<&str>) -> String {
-    let Some(scene) = scene else {
-        return UNTITLED.to_string();
-    };
+const UNTITLED: &str = "untitled-";
+
+static THIS_RUN: OnceLock<u64> = OnceLock::new();
+
+pub fn folder_name(scene: &str) -> String {
     let scene = scene.strip_prefix("./").unwrap_or(scene);
     scene.replace('%', "%25").replace('/', "%2F")
 }
 
+/// This process's untitled folder, stamped `now_ms` by its first call.
+pub fn untitled_folder(now_ms: u64) -> String {
+    format!("{UNTITLED}{}", THIS_RUN.get_or_init(|| now_ms))
+}
+
+/// `None` until this process wrote an untitled backup.
+pub fn this_runs_untitled_folder() -> Option<String> {
+    THIS_RUN.get().map(|at| format!("{UNTITLED}{at}"))
+}
+
 pub fn scene_of(folder: &str) -> Option<Option<String>> {
-    if folder == UNTITLED {
-        return Some(None);
+    if let Some(stamp) = folder.strip_prefix(UNTITLED) {
+        let digits = !stamp.is_empty() && stamp.bytes().all(|b| b.is_ascii_digit());
+        return digits.then_some(None);
     }
     let mut scene = String::new();
     let mut rest = folder;

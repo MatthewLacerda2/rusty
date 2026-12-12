@@ -23,6 +23,7 @@ impl EditorUi {
     pub fn loaded(&mut self, scene: &mut Scene) {
         scene.take_edited();
         scene.take_saved();
+        self.restored_untitled = None;
         self.is_dirty = false;
         self.scene_marks.saved();
     }

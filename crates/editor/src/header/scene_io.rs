@@ -76,7 +76,8 @@ impl EditorUi {
                     self.scene_marks.saved();
                 } else {
                     let dir = std::path::Path::new(rusty_edit::backups::DIR);
-                    let before = self.current_scene_path();
+                    let restored = self.restored_untitled.take();
+                    let before = self.current_scene_path().or(restored);
                     rusty_edit::backups::settle_after_save(dir, before.as_deref(), path);
                     self.set_current_scene_path(Some(path.to_string()));
                     self.is_dirty = false;

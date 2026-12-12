@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use super::write_unsaved;
 use super::{dismiss, folder_name, modified_ms, offers, prune, restore, scene_of, write};
-use super::{KEEP, MAX_AGE_MS};
+use super::{untitled_folder, DIR, KEEP, MAX_AGE_MS};
 use crate::{load_from_file, save_to_file};
 use rusty_scene::Scene;
 
@@ -22,12 +22,13 @@ fn age(path: &Path, secs: i64) {
 #[test]
 fn a_folder_name_reads_back_as_its_scene() {
     for scene in ["assets/scenes/a.scene", "/tmp/x%y/b.scene", "c.scene"] {
-        let named = folder_name(Some(scene));
+        let named = folder_name(scene);
         assert!(!named.contains('/'), "{named}");
         assert_eq!(scene_of(&named), Some(Some(scene.to_string())));
     }
-    assert_eq!(folder_name(Some("./a.scene")), "a.scene");
-    assert_eq!(scene_of(&folder_name(None)), Some(None));
+    assert_eq!(folder_name("./a.scene"), "a.scene");
+    assert_eq!(scene_of(&untitled_folder(7)), Some(None));
+    assert_eq!(scene_of("untitled-"), None, "a run's stamp is its digits");
     assert_eq!(scene_of("bad%zz"), None, "no folder of ours");
     assert_eq!(scene_of("cut%2"), None);
 }
@@ -78,7 +79,7 @@ fn pruning_deletes_backups_past_two_days_but_never_a_scenes_ten_newest() {
 #[test]
 fn a_backup_is_offered_until_its_scene_is_saved_after_it_or_it_is_turned_down() {
     let dir = rusty_test_support::temp::dir();
-    let backups = dir.join("backups");
+    let backups = dir.join(DIR);
     let scene = dir.join("a.scene").to_string_lossy().into_owned();
     std::fs::write(&scene, "{}").unwrap();
     let saved = modified_ms(Path::new(&scene)).unwrap();
@@ -113,7 +114,7 @@ fn a_backup_is_offered_until_its_scene_is_saved_after_it_or_it_is_turned_down() 
 #[test]
 fn a_crash_after_a_backup_leaves_the_edit_for_the_next_open_to_restore() {
     let dir = rusty_test_support::temp::dir();
-    let backups = dir.join("backups");
+    let backups = dir.join(DIR);
     let path = dir.join("level.scene").to_string_lossy().into_owned();
     let mut scene = Scene::new();
     scene.add_entity("Saved".into());
@@ -144,11 +145,12 @@ fn a_crash_after_a_backup_leaves_the_edit_for_the_next_open_to_restore() {
 #[test]
 fn restoring_refuses_an_untitled_or_broken_backup_and_leaves_the_scene_alone() {
     let dir = rusty_test_support::temp::dir();
-    let untitled = write(&dir, None, "{}", 1).unwrap();
+    let backups = dir.join(DIR);
+    let untitled = write(&backups, None, "{}", 1).unwrap();
     assert!(restore(&untitled).unwrap_err().contains("never saved"));
     let scene = dir.join("a.scene").to_string_lossy().into_owned();
     std::fs::write(&scene, "kept").unwrap();
-    let broken = write(&dir, Some(&scene), "{ not json", 1).unwrap();
+    let broken = write(&backups, Some(&scene), "{ not json", 1).unwrap();
     assert!(restore(&broken).is_err());
     assert_eq!(std::fs::read_to_string(&scene).unwrap(), "kept");
     let stray = dir.join("loose.scene");

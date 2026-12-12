@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The editor's scene backups (`cache/scene-backups/`): only whether old ones are
-/// deleted. Which are old is fixed (`rusty_editor::backups`): past two days, and never
+/// deleted. Which are old is fixed (`rusty_edit::backups`): past two days, and never
 /// a scene's ten newest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]

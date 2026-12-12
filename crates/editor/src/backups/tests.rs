@@ -47,7 +47,8 @@ fn switching_pruning_off_keeps_every_backup() {
     schedule.back_up(&backups_dir, &editor_on(None), &scene, &mut app);
     schedule.wait();
     let count = || {
-        std::fs::read_dir(backups_dir.join("untitled"))
+        let untitled = backups::this_runs_untitled_folder().unwrap();
+        std::fs::read_dir(backups_dir.join(untitled))
             .unwrap()
             .count()
     };
@@ -69,7 +70,7 @@ fn restoring_from_the_dialog_opens_the_scene_with_the_backups_edit() {
     let mut scene = Scene::new();
     rusty_edit::save_to_file(&scene, &path).unwrap();
     scene.add_entity("Unsaved".into());
-    let written = backups::write_unsaved(&dir.join("b"), &scene, Some(&path), 1).unwrap();
+    let written = backups::write_unsaved(&dir.join(backups::DIR), &scene, Some(&path), 1).unwrap();
     let offer = backups::Offer {
         scene: Some(path.clone()),
         backup: written[0].clone(),
@@ -91,7 +92,7 @@ fn an_untitled_backup_that_does_not_load_leaves_the_open_scene_and_the_offer_alo
     let mut scene = Scene::new();
     scene.add_entity("Open".into());
     rusty_edit::save_to_file(&scene, &path).unwrap();
-    let backup = backups::write(&dir.join("b"), None, "{ an older format", 1).unwrap();
+    let backup = backups::write(&dir.join(backups::DIR), None, "{ an older format", 1).unwrap();
     let offer = backups::Offer {
         scene: None,
         backup,
@@ -107,8 +108,34 @@ fn an_untitled_backup_that_does_not_load_leaves_the_open_scene_and_the_offer_alo
         "Ctrl+S still saves to the open scene's file"
     );
     assert_eq!(
-        backups::offers(&dir.join("b")),
+        backups::offers(&dir.join(backups::DIR)),
         vec![offer],
         "offered again"
+    );
+}
+
+#[test]
+fn a_restored_untitled_backup_stops_being_offered_once_saved_as_a_file() {
+    let dir = rusty_test_support::temp::dir();
+    let backups_dir = dir.join(backups::DIR);
+    let mut scene = Scene::new();
+    scene.add_entity("Unsaved".into());
+    let source = dir.join("source.scene").to_string_lossy().into_owned();
+    rusty_edit::save_to_file(&scene, &source).unwrap();
+    let text = std::fs::read_to_string(&source).unwrap();
+    let backup = backups::write(&backups_dir, None, &text, 1).unwrap();
+    let offer = backups::offers(&backups_dir).remove(0);
+    assert_eq!(offer.backup, backup);
+    let (mut editor, mut console) = (editor_on(None), ConsoleLogs::new());
+    let mut fresh = Scene::new();
+    editor
+        .restore_backup(&mut fresh, &mut console, &offer)
+        .unwrap();
+    assert!(editor.current_scene_path().is_none() && editor.is_dirty);
+    let saved = dir.join("level.scene").to_string_lossy().into_owned();
+    editor.save_scene_to(&fresh, &mut console, &saved).unwrap();
+    assert!(
+        backups::offers(&backups_dir).is_empty(),
+        "the edit is in level.scene"
     );
 }

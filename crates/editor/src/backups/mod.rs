@@ -158,6 +158,7 @@ impl EditorUi {
             }
             // No file to go back to: it opens unsaved, for a Save As, which ends the offer.
             self.set_current_scene_path(None);
+            self.restored_untitled = Some(shown);
             self.is_dirty = true;
             return Ok(());
         }

@@ -49,6 +49,7 @@ pub struct EditorUi {
     scene_path: Rc<RefCell<Option<String>>>,
     pub is_dirty: bool,
     pub backup_offers: Vec<rusty_edit::backups::Offer>,
+    restored_untitled: Option<String>,
     pub scene_marks: hierarchy::marks::SceneMarks,
 
     pub asset_script_content: String,
@@ -106,6 +107,7 @@ impl EditorUi {
             scene_path,
             is_dirty: false,
             backup_offers: Vec::new(),
+            restored_untitled: None,
             scene_marks: Default::default(),
 
             asset_script_content: String::new(),

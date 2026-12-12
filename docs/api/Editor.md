@@ -244,11 +244,13 @@ the scene may be mid-change there. A headless session writes none.
 
 - **Where:** `cache/scene-backups/<scene>/<unix milliseconds>.scene` under the project
   root, `<scene>` being the scene's path with `/` written `%2F` and `%` written `%25`
-  (`assets%2Fscenes%2Flevel.scene`), or `untitled` for a scene never saved. A backup
+  (`assets%2Fscenes%2Flevel.scene`), or `untitled-<unix milliseconds>` for a scene
+  never saved, one folder per run of the editor or session. A backup
   holds the scene document only: its baked lighting, probes and navmesh stay in the
   scene's own sidecars.
 - **Pruning:** a backup more than 2 days old is deleted when the next one is written
-  and on opening the project, but a scene's 10 newest are always kept.
+  and on opening the project, but a scene's 10 newest are always kept; every run's
+  `untitled-…` folder counts as one scene, and a folder left empty is removed.
   `Editor.SetBackupPruning(false)` keeps them all.
 - **The offer:** on opening a project, each scene's newest backup whose edit may be
   lost is offered: a dialog in the editor window (**Restore** or **Dismiss**), and a
@@ -256,7 +258,10 @@ the scene may be mid-change there. A headless session writes none.
   backup counts from when it was taken (its file name), so a save made while it was
   still being written holds its edit. The offer ends when the scene's file is saved
   after the backup was taken, when a scene never saved (or saved under another name)
-  is saved with Save As or `Scene.Save(path)`, or when the backup is dismissed. A
+  is saved with Save As or `Scene.Save(path)`, when a backup opened with `Scene.Load`
+  (or restored in the dialog) is saved that way, which ends it and its older ones, or
+  when the backup is dismissed. Saving this run's never-saved scene leaves an earlier
+  run's untitled backups offered. A
   backup of a scene whose file is gone is offered until it is dismissed.
 - **Restore** writes the backup into the scene's file and loads it, so the scene's
   sidecars are read as they were saved; from a script,
@@ -268,7 +273,7 @@ the scene may be mid-change there. A headless session writes none.
 
 ```lua no-run
 Scene.Load(Editor.RestoreBackup("cache/scene-backups/assets%2Fscenes%2Flevel.scene/1765500000000.scene"))
-Editor.DismissBackup("cache/scene-backups/untitled/1765500000000.scene")
+Editor.DismissBackup("cache/scene-backups/untitled-1765400000000/1765500000000.scene")
 ```
 
 ## The demo timeline

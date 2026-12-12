@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use rusty_scene::{Scene, SceneData};
 
-pub use folder::{folder_name, scene_of};
+pub use folder::{folder_name, scene_of, this_runs_untitled_folder, untitled_folder};
 
 pub const DIR: &str = "cache/scene-backups";
 pub const KEEP: usize = 10;
@@ -65,7 +65,10 @@ pub fn write_data(
 }
 
 pub fn write(dir: &Path, scene: Option<&str>, text: &str, now_ms: u64) -> Result<PathBuf, String> {
-    let folder = dir.join(folder_name(scene));
+    let folder = dir.join(match scene {
+        Some(scene) => folder_name(scene),
+        None => untitled_folder(now_ms),
+    });
     std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     let mut at = now_ms;
     let mut path = file_at(&folder, at);
@@ -114,26 +117,40 @@ fn folders(dir: &Path) -> Vec<PathBuf> {
     found
 }
 
+/// Every run's untitled folder counts as one scene's, and one it empties is removed.
 pub fn prune(dir: &Path, now_ms: u64) -> Vec<PathBuf> {
     let mut deleted = Vec::new();
-    for folder in folders(dir) {
-        for (at, path) in backups_in(&folder).into_iter().skip(KEEP) {
+    let (untitled, named): (Vec<_>, Vec<_>) = folders(dir)
+        .into_iter()
+        .partition(|folder| matches!(scene_named(folder), Some(None)));
+    let groups = named.into_iter().map(|folder| vec![folder]);
+    for group in groups.chain(std::iter::once(untitled.clone())) {
+        let mut found: Vec<_> = group.iter().flat_map(|f| backups_in(f)).collect();
+        found.sort_unstable_by_key(|(at, _)| std::cmp::Reverse(*at));
+        for (at, path) in found.into_iter().skip(KEEP) {
             if now_ms.saturating_sub(at) > MAX_AGE_MS && std::fs::remove_file(&path).is_ok() {
                 deleted.push(path);
             }
         }
     }
+    for folder in untitled.iter().filter(|f| backups_in(f).is_empty()) {
+        let _ = std::fs::remove_file(folder.join(SETTLED));
+        let _ = std::fs::remove_dir(folder);
+    }
     deleted
+}
+
+fn scene_named(folder: &Path) -> Option<Option<String>> {
+    folder
+        .file_name()
+        .and_then(|n| n.to_str())
+        .and_then(scene_of)
 }
 
 pub fn offers(dir: &Path) -> Vec<Offer> {
     let mut found = Vec::new();
     for folder in folders(dir) {
-        let Some(scene) = folder
-            .file_name()
-            .and_then(|n| n.to_str())
-            .and_then(scene_of)
-        else {
+        let Some(scene) = scene_named(&folder) else {
             continue;
         };
         let Some((taken, backup)) = backups_in(&folder).into_iter().next() else {
@@ -147,7 +164,7 @@ pub fn offers(dir: &Path) -> Vec<Offer> {
     found
 }
 
-/// `taken`, from the file name, precedes the writer's finish: a save during the write is newer.
+/// A save during the backup's write counts as newer.
 fn newer_than_its_scene(taken: u64, scene: Option<&str>) -> bool {
     match scene.and_then(|scene| modified_ms(Path::new(scene))) {
         Some(saved) => taken > saved,
@@ -161,7 +178,7 @@ fn modified_ms(path: &Path) -> Option<u64> {
     u64::try_from(since.as_millis()).ok()
 }
 
-/// No backup taken at or before this unix ms is offered.
+/// No backup taken by this unix ms is offered.
 fn settled_at(folder: &Path) -> Option<u64> {
     let text = std::fs::read_to_string(folder.join(SETTLED)).ok()?;
     text.trim().parse().ok()
@@ -194,12 +211,27 @@ pub fn dismiss(backup: &Path) -> Result<(), String> {
     settle(folder, taken)
 }
 
-/// A Save As out of `before` (`None`: untitled) ends the offer of its backups.
+/// A save out of `before` (`None`: this run's untitled scene) ends its backups' offer.
 pub fn settle_after_save(dir: &Path, before: Option<&str>, saved: &str) {
     if before.is_some_and(|before| before == saved) {
         return;
     }
-    let folder = dir.join(folder_name(before));
+    if let Some(backup) = before.map(Path::new).filter(|b| b.is_file()) {
+        if let Ok((folder, taken)) = located(backup) {
+            if let Err(err) = settle(folder, taken) {
+                log::warn!("[Backup] could not note the save of {saved}: {err}");
+            }
+            return;
+        }
+    }
+    let named = match before {
+        Some(before) => Some(folder_name(before)),
+        None => this_runs_untitled_folder(),
+    };
+    let Some(named) = named else {
+        return;
+    };
+    let folder = dir.join(named);
     let Some(at) = modified_ms(Path::new(saved)).filter(|_| folder.is_dir()) else {
         return;
     };
@@ -216,19 +248,18 @@ fn located(backup: &Path) -> Result<(&Path, u64), String> {
         )
     };
     let folder = backup.parent().ok_or_else(outside)?;
-    let named = folder.file_name().and_then(|n| n.to_str());
-    named.and_then(scene_of).ok_or_else(outside)?;
+    let under = folder.parent().is_some_and(|d| d.ends_with(DIR));
+    scene_named(folder).filter(|_| under).ok_or_else(outside)?;
     let ours = backup.extension().is_some_and(|e| e == EXTENSION);
     let stem = backup.file_stem().and_then(|s| s.to_str()).filter(|_| ours);
     let taken = stem.and_then(|s| s.parse().ok()).ok_or_else(outside)?;
     Ok((folder, taken))
 }
 
-/// Into the scene's file, so a load reads the scene's own sidecars, which a backup lacks.
+/// Into the scene's file, so a load reads the scene's own sidecars.
 pub fn restore(backup: &Path) -> Result<String, String> {
     let (folder, taken) = located(backup)?;
-    let named = folder.file_name().and_then(|n| n.to_str());
-    let scene = named.and_then(scene_of).flatten().ok_or(
+    let scene = scene_named(folder).flatten().ok_or(
         "a scene never saved has no file to restore into: Scene.Load the backup, then \
          Scene.Save(path)",
     )?;
