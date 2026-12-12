@@ -49,7 +49,13 @@ def simplify(command: str) -> str:
         elif c in "'\"":
             quote = c
             out.append(c)
-        elif c == "<" and not command.startswith("<<<", i) and (m := HEREDOC.match(command, i)):
+        elif c == "#" and (i == 0 or command[i - 1] in " \t\n;&|("):
+            end = command.find("\n", i)
+            i = (len(command) if end < 0 else end) - 1
+        elif command.startswith("<<<", i):
+            out.append("<<<")
+            i += 2
+        elif c == "<" and (m := HEREDOC.match(command, i)):
             pending.append((m[3], bool(m[1])))
             i = m.end() - 1
         elif c == "\n":

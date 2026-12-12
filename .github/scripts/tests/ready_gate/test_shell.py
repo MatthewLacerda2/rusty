@@ -36,6 +36,16 @@ class Quoted(unittest.TestCase):
         found = bash("gh pr create --title t --body-file - <<'EOF'\nbody\nEOF")
         self.assertEqual(found, Ready(None, branch=None))
 
+    def test_a_comment_is_no_command_and_opens_no_quote_or_heredoc(self):
+        self.assertEqual(bash("# don't forget\ngh pr ready 5"), Ready(None, 5))
+        self.assertEqual(bash("# see <<EOF\ngh pr ready 5"), Ready(None, 5))
+        self.assertIsNone(bash("# gh pr ready 5\necho hi"))
+        self.assertIsNone(bash("echo a#b 'x\ngh pr ready 5'"))
+
+    def test_a_here_string_is_no_heredoc(self):
+        self.assertEqual(bash("cat <<<word\ngh pr ready 5"), Ready(None, 5))
+        self.assertEqual(bash('cat <<< "text"\ngh pr ready 5'), Ready(None, 5))
+
     def test_an_unterminated_heredoc_or_quote_does_not_crash(self):
         self.assertIsNone(bash("cat <<'EOF'\ngh pr ready 5"))
         self.assertIsNone(bash("echo 'open\ngh pr ready 5"))
