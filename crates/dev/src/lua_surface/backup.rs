@@ -1,4 +1,5 @@
-//! `Editor`'s scene-backup verbs (`rusty_edit::backups`): restore one, and the prune setting.
+//! `Editor`'s scene-backup verbs (`rusty_edit::backups`): restore or dismiss one, and the
+//! prune setting.
 
 use std::path::Path;
 
@@ -23,6 +24,14 @@ pub(super) fn verbs(
                 return Err(refuse("refused in Play: stop Play first".to_string()));
             }
             rusty_edit::backups::restore(Path::new(&backup)).map_err(refuse)
+        }),
+    )?;
+    put(
+        table,
+        "DismissBackup",
+        lua.create_function(|_, backup: String| {
+            let dismissed = rusty_edit::backups::dismiss(Path::new(&backup));
+            dismissed.map_err(|e| mlua::Error::runtime(format!("Editor.DismissBackup: {e}")))
         }),
     )?;
     put(

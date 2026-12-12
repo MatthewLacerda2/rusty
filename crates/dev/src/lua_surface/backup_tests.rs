@@ -28,3 +28,16 @@ fn restoring_a_backup_writes_it_into_its_scene_and_names_the_scene() {
     let bad = run(&mut s, "Editor.RestoreBackup('nowhere.scene')").unwrap_err();
     assert!(bad.contains("Editor.RestoreBackup"), "{bad}");
 }
+
+#[test]
+fn dismissing_a_backup_ends_its_offer() {
+    let dir = rusty_test_support::temp::dir();
+    let backup = rusty_edit::backups::write(&dir.join("b"), None, "{}", 1).unwrap();
+    assert_eq!(rusty_edit::backups::offers(&dir.join("b")).len(), 1);
+    let mut s = Session::new("").expect("an empty session boots");
+    let line = format!("Editor.DismissBackup({:?})", backup.to_string_lossy());
+    run(&mut s, &line).unwrap();
+    assert!(rusty_edit::backups::offers(&dir.join("b")).is_empty());
+    let bad = run(&mut s, "Editor.DismissBackup('nowhere.scene')").unwrap_err();
+    assert!(bad.contains("Editor.DismissBackup"), "{bad}");
+}

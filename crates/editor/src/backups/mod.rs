@@ -131,7 +131,7 @@ pub fn draw(
         editor.backup_offers.remove(0);
         let done = match restore {
             true => editor.restore_backup(scene, console, &offer),
-            false => backups::dismiss(&offer),
+            false => backups::dismiss(&offer.backup),
         };
         if let Err(err) = done {
             console.error(format!("[Backup] {err}"));
@@ -148,15 +148,24 @@ impl EditorUi {
     ) -> Result<(), String> {
         let shown = offer.backup.to_string_lossy().into_owned();
         if offer.scene.is_none() {
-            // No file to go back to: it opens unsaved, for a Save As.
-            self.open_scene(scene, console, &shown, false);
+            // Parsed first: a failed load would leave the open scene half replaced.
+            let text = rusty_scene::io::read_text(&shown)?;
+            rusty_scene::parse_scene_text(&text, &shown)?;
+            if !self.open_scene(scene, console, &shown, false) {
+                return Err(format!(
+                    "{shown} did not load; it is offered again on the next open"
+                ));
+            }
+            // No file to go back to: it opens unsaved, for a Save As, which ends the offer.
             self.set_current_scene_path(None);
             self.is_dirty = true;
-            return backups::dismiss(offer);
+            return Ok(());
         }
         let path = backups::restore(&offer.backup)?;
-        self.open_scene(scene, console, &path, false);
-        Ok(())
+        match self.open_scene(scene, console, &path, false) {
+            true => Ok(()),
+            false => Err(format!("{path} was restored from {shown} but did not load")),
+        }
     }
 }
 

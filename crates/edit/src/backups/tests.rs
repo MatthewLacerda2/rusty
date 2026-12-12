@@ -1,7 +1,8 @@
 use std::path::Path;
 use std::time::Duration;
 
-use super::{dismiss, folder_name, offers, prune, restore, scene_of, write, write_unsaved};
+use super::write_unsaved;
+use super::{dismiss, folder_name, modified_ms, offers, prune, restore, scene_of, write};
 use super::{KEEP, MAX_AGE_MS};
 use crate::{load_from_file, save_to_file};
 use rusty_scene::Scene;
@@ -80,23 +81,21 @@ fn a_backup_is_offered_until_its_scene_is_saved_after_it_or_it_is_turned_down() 
     let backups = dir.join("backups");
     let scene = dir.join("a.scene").to_string_lossy().into_owned();
     std::fs::write(&scene, "{}").unwrap();
-    age(Path::new(&scene), -60);
-    let backup = write(&backups, Some(&scene), "{}", 1).unwrap();
+    let saved = modified_ms(Path::new(&scene)).unwrap();
+    let backup = write(&backups, Some(&scene), "{}", saved + 60_000).unwrap();
     let found = offers(&backups);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].scene.as_deref(), Some(scene.as_str()));
     assert_eq!(found[0].backup, backup);
-    assert!(
-        found[0].warning().contains("Editor.RestoreBackup"),
-        "{}",
-        found[0].warning()
-    );
+    for verb in ["Editor.RestoreBackup", "Editor.DismissBackup"] {
+        assert!(found[0].warning().contains(verb), "{}", found[0].warning());
+    }
     age(Path::new(&scene), 120);
     assert!(offers(&backups).is_empty(), "a save after the backup");
     let untitled = write(&backups, None, "{}", 2).unwrap();
     let found = offers(&backups);
     assert_eq!(found.len(), 1, "a scene never saved has nothing newer");
-    dismiss(&found[0]).unwrap();
+    dismiss(&found[0].backup).unwrap();
     assert!(offers(&backups).is_empty());
     let newer = write(&backups, None, "{}", 3).unwrap();
     assert_eq!(
@@ -105,6 +104,10 @@ fn a_backup_is_offered_until_its_scene_is_saved_after_it_or_it_is_turned_down() 
         "a newer one is offered again"
     );
     assert!(untitled.exists(), "turning one down deletes nothing");
+    assert!(
+        dismiss(&dir.join("loose.scene")).is_err(),
+        "outside a folder"
+    );
 }
 
 #[test]
@@ -115,13 +118,13 @@ fn a_crash_after_a_backup_leaves_the_edit_for_the_next_open_to_restore() {
     let mut scene = Scene::new();
     scene.add_entity("Saved".into());
     save_to_file(&scene, &path).unwrap();
-    age(Path::new(&path), -60);
+    let after_the_save = modified_ms(Path::new(&path)).unwrap() + 1;
     let (backups_at, path_at) = (backups.clone(), path.clone());
     let crashed = std::thread::spawn(move || {
         let mut scene = Scene::new();
         load_from_file(&mut scene, &path_at).unwrap();
         scene.add_entity("Unsaved".into());
-        write_unsaved(&backups_at, &scene, Some(&path_at), 7).unwrap();
+        write_unsaved(&backups_at, &scene, Some(&path_at), after_the_save).unwrap();
         panic!("the editor crashed with an unsaved edit");
     })
     .join();

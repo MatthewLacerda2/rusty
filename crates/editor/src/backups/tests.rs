@@ -83,3 +83,32 @@ fn restoring_from_the_dialog_opens_the_scene_with_the_backups_edit() {
     assert_eq!(editor.current_scene_path().as_deref(), Some(path.as_str()));
     assert!(!editor.is_dirty, "the scene's file holds it now");
 }
+
+#[test]
+fn an_untitled_backup_that_does_not_load_leaves_the_open_scene_and_the_offer_alone() {
+    let dir = rusty_test_support::temp::dir();
+    let path = dir.join("open.scene").to_string_lossy().into_owned();
+    let mut scene = Scene::new();
+    scene.add_entity("Open".into());
+    rusty_edit::save_to_file(&scene, &path).unwrap();
+    let backup = backups::write(&dir.join("b"), None, "{ an older format", 1).unwrap();
+    let offer = backups::Offer {
+        scene: None,
+        backup,
+    };
+    let (mut editor, mut console) = (editor_on(Some(&path)), ConsoleLogs::new());
+    assert!(editor
+        .restore_backup(&mut scene, &mut console, &offer)
+        .is_err());
+    assert!(scene.find_entity_by_name("Open").is_some());
+    assert_eq!(editor.current_scene_path().as_deref(), Some(path.as_str()));
+    assert!(
+        !editor.is_dirty,
+        "Ctrl+S still saves to the open scene's file"
+    );
+    assert_eq!(
+        backups::offers(&dir.join("b")),
+        vec![offer],
+        "offered again"
+    );
+}

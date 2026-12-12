@@ -13,7 +13,7 @@ pub const DIR: &str = "cache/scene-backups";
 pub const KEEP: usize = 10;
 pub const MAX_AGE_MS: u64 = 2 * 24 * 60 * 60 * 1000;
 const EXTENSION: &str = "scene";
-const DISMISSED: &str = "dismissed";
+const SETTLED: &str = "settled";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Offer {
@@ -27,11 +27,13 @@ impl Offer {
         match &self.scene {
             Some(scene) => format!(
                 "'{scene}' has a backup newer than its last save: {backup}. Restore \
-                 it with Scene.Load(Editor.RestoreBackup(\"{backup}\"))"
+                 it with Scene.Load(Editor.RestoreBackup(\"{backup}\")), or turn it down \
+                 with Editor.DismissBackup(\"{backup}\")"
             ),
             None => format!(
                 "a scene never saved has a backup: {backup}. Open it with \
-                 Scene.Load(\"{backup}\"), then Scene.Save(path)"
+                 Scene.Load(\"{backup}\"), then Scene.Save(path), or turn it down with \
+                 Editor.DismissBackup(\"{backup}\")"
             ),
         }
     }
@@ -134,28 +136,45 @@ pub fn offers(dir: &Path) -> Vec<Offer> {
         else {
             continue;
         };
-        let Some((_, backup)) = backups_in(&folder).into_iter().next() else {
+        let Some((taken, backup)) = backups_in(&folder).into_iter().next() else {
             continue;
         };
-        let turned_down = std::fs::read_to_string(folder.join(DISMISSED)).is_ok_and(|name| {
-            backup
-                .file_name()
-                .is_some_and(|n| n.to_string_lossy() == name.trim())
-        });
-        if !turned_down && newer_than_its_scene(&backup, scene.as_deref()) {
+        let settled = settled_at(&folder).is_some_and(|settled| taken <= settled);
+        if !settled && newer_than_its_scene(taken, scene.as_deref()) {
             found.push(Offer { scene, backup });
         }
     }
     found
 }
 
-/// File times on both sides: no clock is read.
-fn newer_than_its_scene(backup: &Path, scene: Option<&str>) -> bool {
-    let modified = |path: &Path| std::fs::metadata(path).and_then(|m| m.modified()).ok();
-    match scene.and_then(|scene| modified(Path::new(scene))) {
-        Some(saved) => modified(backup).is_some_and(|taken| taken > saved),
+/// `taken`, from the file name, precedes the writer's finish: a save during the write is newer.
+fn newer_than_its_scene(taken: u64, scene: Option<&str>) -> bool {
+    match scene.and_then(|scene| modified_ms(Path::new(scene))) {
+        Some(saved) => taken > saved,
         None => true,
     }
+}
+
+fn modified_ms(path: &Path) -> Option<u64> {
+    let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok()?;
+    let since = modified.duration_since(std::time::UNIX_EPOCH).ok()?;
+    u64::try_from(since.as_millis()).ok()
+}
+
+/// No backup taken at or before this unix ms is offered.
+fn settled_at(folder: &Path) -> Option<u64> {
+    let text = std::fs::read_to_string(folder.join(SETTLED)).ok()?;
+    text.trim().parse().ok()
+}
+
+fn settle(folder: &Path, at: u64) -> Result<(), String> {
+    if settled_at(folder).is_some_and(|settled| settled >= at) {
+        return Ok(());
+    }
+    let path = folder.join(SETTLED);
+    // lint: allow(asset-write) a backup folder's note, never read by a path-keyed cache
+    rusty_core::fs::write_atomic(&path, at.to_string().as_bytes())
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 pub fn announce(dir: &Path) -> Vec<Offer> {
@@ -166,16 +185,43 @@ pub fn announce(dir: &Path) -> Vec<Offer> {
     found
 }
 
-pub fn dismiss(offer: &Offer) -> Result<(), String> {
-    let folder = offer.backup.parent().ok_or("a backup outside any folder")?;
-    let name = offer
-        .backup
-        .file_name()
-        .ok_or("a backup with no file name")?;
-    let path = folder.join(DISMISSED);
-    // lint: allow(asset-write) a backup folder's note, never read by a path-keyed cache
-    rusty_core::fs::write_atomic(&path, name.to_string_lossy().as_bytes())
-        .map_err(|e| format!("{}: {e}", path.display()))
+/// And every older one; a newer one is offered again.
+pub fn dismiss(backup: &Path) -> Result<(), String> {
+    let (folder, taken) = located(backup)?;
+    if !backup.is_file() {
+        return Err(format!("{} is no backup file", backup.display()));
+    }
+    settle(folder, taken)
+}
+
+/// A Save As out of `before` (`None`: untitled) ends the offer of its backups.
+pub fn settle_after_save(dir: &Path, before: Option<&str>, saved: &str) {
+    if before.is_some_and(|before| before == saved) {
+        return;
+    }
+    let folder = dir.join(folder_name(before));
+    let Some(at) = modified_ms(Path::new(saved)).filter(|_| folder.is_dir()) else {
+        return;
+    };
+    if let Err(err) = settle(&folder, at) {
+        log::warn!("[Backup] could not note the save of {saved}: {err}");
+    }
+}
+
+fn located(backup: &Path) -> Result<(&Path, u64), String> {
+    let outside = || {
+        format!(
+            "{} is not a backup in a scene backup folder ({DIR}/<scene>/<unix ms>.{EXTENSION})",
+            backup.display()
+        )
+    };
+    let folder = backup.parent().ok_or_else(outside)?;
+    let named = folder.file_name().and_then(|n| n.to_str());
+    named.and_then(scene_of).ok_or_else(outside)?;
+    let ours = backup.extension().is_some_and(|e| e == EXTENSION);
+    let stem = backup.file_stem().and_then(|s| s.to_str()).filter(|_| ours);
+    let taken = stem.and_then(|s| s.parse().ok()).ok_or_else(outside)?;
+    Ok((folder, taken))
 }
 
 /// Into the scene's file, so a load reads the scene's own sidecars, which a backup lacks.
@@ -203,5 +249,8 @@ pub fn restore(backup: &Path) -> Result<String, String> {
     Ok(scene)
 }
 
+#[cfg(test)]
+#[path = "settle_tests.rs"]
+mod settle_tests;
 #[cfg(test)]
 mod tests;

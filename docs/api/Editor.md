@@ -36,6 +36,7 @@ Unity's `EditorApplication` doesn't exist in a player: there `EnterPlay` and
 | `Editor.SetGameViewLowResolution` | `(on)` | `true` when it set "1x on HiDPI" (Unity's *Low Resolution Aspect Ratios*) on or off; `false` (warned) outside the editor window |
 | `Editor.ResetGameViewSize` | `()` | `true` when it put the Game view back to *Free Aspect* with "1x on HiDPI" off; `false` (warned) outside the editor window |
 | `Editor.RestoreBackup` | `(backup)` | the scene's path, once it wrote the scene backup `backup` into its scene's file (*Scene backups*, below); then `Scene.Load` that path. Errors in Play, for a backup that does not parse (the scene's file is left alone), for a file outside a backup folder, and for a backup of a scene never saved (`Scene.Load` the backup, then `Scene.Save(path)`) |
+| `Editor.DismissBackup` | `(backup)` | — : turns the scene backup `backup` down, and every older backup of its scene, so the next open no longer offers them (*Scene backups*, below); a newer one is offered again. Errors for a file outside a backup folder |
 | `Editor.SetBackupPruning` | `(on)` | — : whether old scene backups are deleted (on by default), kept in `project.rusty` under `"backups": { "prune": … }` in the editor and the session |
 | `Editor.GetBackupPruning` | `()` | whether old scene backups are deleted |
 | `Editor.GetGameViewSize` | `()` | `{ mode, width, height, low_resolution }`: `mode` is `"Free"`, `"Aspect"` or `"Fixed"`, `width` and `height` the aspect's or the size's (absent for `"Free"`) |
@@ -249,16 +250,25 @@ the scene may be mid-change there. A headless session writes none.
 - **Pruning:** a backup more than 2 days old is deleted when the next one is written
   and on opening the project, but a scene's 10 newest are always kept.
   `Editor.SetBackupPruning(false)` keeps them all.
-- **The offer:** on opening a project, each scene's newest backup that is newer than
-  its scene's file (or whose scene has no file) is offered: a dialog in the editor
-  window (**Restore** or **Dismiss**), and a warning in the log naming the backup's
-  path, which is what an agent session sees. Restoring writes the backup into the
-  scene's file and loads it, so the scene's sidecars are read as they were saved;
-  from a script, `Scene.Load(Editor.RestoreBackup(path))`. Dismiss turns that backup
-  down; a newer one is offered again.
+- **The offer:** on opening a project, each scene's newest backup whose edit may be
+  lost is offered: a dialog in the editor window (**Restore** or **Dismiss**), and a
+  warning in the log naming the backup's path, which is what an agent session sees. A
+  backup counts from when it was taken (its file name), so a save made while it was
+  still being written holds its edit. The offer ends when the scene's file is saved
+  after the backup was taken, when a scene never saved (or saved under another name)
+  is saved with Save As or `Scene.Save(path)`, or when the backup is dismissed. A
+  backup of a scene whose file is gone is offered until it is dismissed.
+- **Restore** writes the backup into the scene's file and loads it, so the scene's
+  sidecars are read as they were saved; from a script,
+  `Scene.Load(Editor.RestoreBackup(path))`. A backup of a scene never saved opens
+  unsaved, for a Save As. A backup that does not load leaves the open scene as it was
+  and stays offered.
+- **Dismiss**, or `Editor.DismissBackup(path)`, turns that backup and its older ones
+  down; a newer one is offered again. Neither deletes a file.
 
 ```lua no-run
 Scene.Load(Editor.RestoreBackup("cache/scene-backups/assets%2Fscenes%2Flevel.scene/1765500000000.scene"))
+Editor.DismissBackup("cache/scene-backups/untitled/1765500000000.scene")
 ```
 
 ## The demo timeline

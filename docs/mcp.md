@@ -54,6 +54,7 @@ Play and every 120 s, into `cache/scene-backups/` under the project root, so a c
 power cut loses at most two minutes of edits. A headless session writes none. Opening a
 project, in either mode, logs a warning for each scene whose newest backup is newer than
 its last save, naming the backup; `Scene.Load(Editor.RestoreBackup(path))` restores it
+and `Editor.DismissBackup(path)` turns it down
 ([`api/Editor.md`](api/Editor.md), *Scene backups*).
 
 **Importing a project** is an `eval` too: `Assets.Refresh()` in edit mode imports
