@@ -159,6 +159,28 @@ end
 return M
 ```
 
+## Build a character from parts
+
+A character assembled from parts (a robot built in a garage, armour on a
+knight) is one skinned model with the parts hung on its bones and its limb
+lengths set from the build (`docs/api/Animator.md`, *Bone lengths*):
+
+1. **Instantiate the skinned model** that carries the clips, its bones
+   GameObjects under it.
+2. **Hang each part on its bone** by parenting:
+   `Scene.SetParent(arm, Animator.GetBone(robot, "mixamorig:LeftForeArm"))`. A
+   part is a rigid mesh of its own; its thickness is the part's, never a bone's
+   scale.
+3. **Set the lengths from the build** with `Animator.SetBoneLength(robot, bone,
+   factor)`: longer forearms, shorter legs. Every clip, the hip height and the
+   stride follow, and the parts ride on the bones. Which lengths a build allows
+   is the game's rule.
+4. **Then fit the physics** to the built body: `Physics.GenerateHitboxes(robot)`
+   and `Ragdoll.Build(robot)`, after the lengths, and again after a change.
+
+The lengths, the parts and their bones are saved with the scene and with a
+prefab of the character.
+
 ## Start a surface from the engine's library
 
 The engine ships ten tiling materials as texture graphs (concrete, brick, painted
