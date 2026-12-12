@@ -3,10 +3,11 @@ mod fall;
 mod floor_off;
 mod get_up;
 mod ik;
+mod lengths;
 mod mirrored;
 mod own_mirror;
 mod powered;
-mod rig;
+pub(crate) mod rig;
 mod switch;
 
 use glam::Vec3;

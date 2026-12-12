@@ -57,6 +57,11 @@ pub fn joints_at(scene: &mut Scene, owner: u32, time: f32) -> Vec<Vec3> {
         .expect("an animator")
         .base
         .time = time;
+    joints_at_keeping_time(scene, owner)
+}
+
+/// Every joint's position at the animator's playheads as they stand.
+pub fn joints_at_keeping_time(scene: &mut Scene, owner: u32) -> Vec<Vec3> {
     let anim = scene.world.animator(owner).expect("an animator").clone();
     let mesh = scene.world.mesh(owner).expect("a mesh").clone();
     for (bone, local) in bone_writes(&anim, &mesh, None) {
