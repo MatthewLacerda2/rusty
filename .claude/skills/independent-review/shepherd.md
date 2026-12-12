@@ -97,8 +97,10 @@ escape or a determinism break is an issue you open, labelled `agent` and classed
 Ask only whether the new commits deliver what the last record sent back, and whether
 they made a new problem. Read the record and `git log --no-merges <verdict
 sha>..<head>`. **When the round changed code**, dispatch a fresh `reviewer`
-(`SKILL.md`, *Dispatch*: the `Agent` tool, `subagent_type: "reviewer"`, no `model`,
-the template's prompt) on the pull request, and check its findings as in step 3.4.
+(`SKILL.md`, *Dispatch*: the `Agent` tool, `subagent_type: "reviewer"`, no `model`)
+with the template's *Reread* prompt, scoped to that range, and check its findings as
+in step 3.4. The whole pull request was read once; a reread that reads it all again
+finds what the first read let pass, one finding a round, and never settles.
 A round that changed only tests or wording you read yourself. Then step 4, with a
 record headed `Independent review` again: each earlier finding fixed (its commit) or
 not, each new one.
