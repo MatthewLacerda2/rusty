@@ -19,9 +19,12 @@ orchestrator only the verdicts that ask something of it:
   pull request that is reviewed, held or needs no record is
   left to `quiet.ready_line` on its log line, as before, and is not read
   again until it moves (`updated_at`). One that owes a `Needs:` is named by
-  the poll too ([`Shepherding.owing`], once per head, `owes` in `quiet.json`):
-  a record posted on a pull request already ready has no "turned ready" line,
-  and the queue refuses it without a word. A start the shepherd's cap refuses
+  the poll too ([`Shepherding.owing`], once per head, `owes` in `quiet.json`),
+  whatever its label or verdict, and on a head a shepherd was started on (#2796:
+  a shepherd's reread posted `Needs:` and `Verdict: queue` on a pull request
+  already ready, so no "turned ready" line came, the watch read it as queued,
+  the queue refused it as owed, and nobody said a word for an hour). No shepherd
+  starts on a pull request that owes: it was reviewed, and waits on a `Done:`. A start the shepherd's cap refuses
   (exit 3) waits in [`Shepherding.waiting`] and is asked again on each drain
   pass; one refused for another reason (its shepherd still in flight, a stop)
   is silent; one that failed (exit 2) is said, with the ready line it stood in
@@ -107,8 +110,10 @@ def wants(pull: dict | None, comments: list[dict] | None) -> bool:
     if board.queued(pull) or board.HOLD_LABEL in board.names(pull.get("labels")):
         return False  # the `queue` label's override, or a hold someone put on by hand
     found = pull.get("standing") or {}
+    if found.get("owed"):
+        return False  # reviewed, and waiting on a `Done:`: [`Shepherding.owing`] names it
     if found.get("said"):
-        return found.get("current") is False and found.get("said") != standing.HOLD and not found.get("owed")
+        return found.get("current") is False and found.get("said") != standing.HOLD
     return not reviewed.exempt(pull, reviewed.by_bot(pull)) and not reviewed.decided(comments)
 
 
@@ -170,7 +175,7 @@ class Shepherding:
         heads = kept.get("heads") if isinstance(kept.get("heads"), dict) else {}
         self.heads = {k: v for k, v in heads.items() if isinstance(v, str)}  # str(number) -> head started on
         lined = kept.get("lined") if isinstance(kept.get("lined"), dict) else {}
-        self.lined = {k: v for k, v in lined.items() if isinstance(v, str)}  # ... -> head said under --no-shepherd
+        self.lined = {k: v for k, v in lined.items() if isinstance(v, str)}  # ... -> head whose ready line was said
         owes = kept.get("owes") if isinstance(kept.get("owes"), dict) else {}
         self.owes = {k: v for k, v in owes.items() if isinstance(v, str)}  # ... -> head whose owed `Needs:` was said
         self.read: dict[tuple, tuple[str, dict] | None] = {}  # (number, updated_at) -> `newest`
@@ -216,15 +221,16 @@ class Shepherding:
                 f" Run `make shepherd PR={number}`, or review it by hand."]
 
     def readies(self, listed: list[dict]) -> list[str]:
-        """Each listed pull request that is ready with no standing verdict on its head and no
-        start on that head yet: read, and [`begin`] on. A read that fails waits for the next
-        poll; one that owes nothing is not read again until the pull request moves."""
+        """Each listed ready pull request, read once per move (`updated_at`): [`begin`] on one
+        with no standing verdict on its head and no start on that head yet, [`owing`] on the
+        rest. A head a shepherd was started on is read too, since the record that shepherd
+        posts may owe a `Needs:`. A read that fails waits for the next poll."""
         said, open_now, passed = [], set(), set()
         for pull in listed:
             number, head = pull.get("number"), str((pull.get("head") or {}).get("sha") or "")
             key = (number, pull.get("updated_at"))
             open_now.add(str(number))
-            if pull.get("draft") or number in self.waiting or self.done(number, head):
+            if pull.get("draft") or number in self.waiting:
                 continue
             if key in self.passed:
                 passed.add(key)
@@ -236,8 +242,8 @@ class Shepherding:
                 said += self.begin(number, got, comments)
             else:
                 said += self.owing(number, got, comments)
-            if not self.done(number, str(got.get("headRefOid") or "")) and number not in self.waiting:
-                passed.add(key)  # owes nothing, was refused, or failed and was said: until it moves
+            if number not in self.waiting:
+                passed.add(key)  # started, owes nothing, was refused, or failed and was said: until it moves
         self.passed = passed
         self.heads = {k: v for k, v in self.heads.items() if k in open_now}
         self.lined = {k: v for k, v in self.lined.items() if k in open_now}
@@ -247,14 +253,19 @@ class Shepherding:
     def owing(self, number: int, pull: dict, comments: list[dict]) -> list[str]:
         """The line for a ready pull request that owes a `Needs:`, once per head, found by the
         poll too: its record may have come while it was already ready, so no "turned ready"
-        line, and the queue refuses it (`board.queued`) without a word."""
-        head = str(pull.get("headRefOid") or "")
-        owed = (pull.get("standing") or {}).get("owed")
-        if not owed or self.owes.get(str(number)) == head or pull.get("isDraft") or pull.get("state") not in (None, "OPEN"):
+        line, and the queue refuses it (`board.queued`) without a word. Only the owes line
+        marks `owes`; a verdict on an older head says its ready line instead, kept in `lined`,
+        so a record on the new head that still owes is named all the same."""
+        head, key = str(pull.get("headRefOid") or ""), str(number)
+        found = pull.get("standing") or {}
+        if not found.get("owed") or pull.get("isDraft") or pull.get("state") not in (None, "OPEN"):
+            return []
+        kept = self.lined if found.get("current") is False else self.owes
+        if kept.get(key) == head:
             return []
         said = self.line(number, pull, comments)
         if said:
-            self.owes[str(number)] = head
+            kept[key] = head
         return [said] if said else []
 
     def retry(self) -> list[str]:

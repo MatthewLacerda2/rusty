@@ -1,8 +1,10 @@
 """#2796: a ready pull request that owes a `Needs:` is named by the poll, whatever put it there.
 
-Must say, with the shepherd on, an owed `queue` verdict and an owed `queue` label once per head
-(its poll and its "turned ready" line together say it once, a restart not again, a new head
-again); must start no shepherd on it; the queue's take must still refuse it.
+Must say, with the shepherd on, an owed `queue` verdict and an owed `queue` label (alone) once per
+head (its poll and its "turned ready" line together say it once, a restart not again, a new head
+again), also on a head a shepherd was started on, or under `--no-shepherd` a head that had its
+ready line; a head whose "past its verdict" line was said is still named when a record on it owes;
+must start no shepherd on it; the queue's take must still refuse it.
 """
 
 from __future__ import annotations
@@ -34,9 +36,53 @@ class Owed(Case):
         self.assertEqual(len(said), 1, said)
         self.assertIn("owes: a desktop look", said[0])
 
+    def test_an_owed_queue_label_alone_is_said_and_starts_no_shepherd(self):
+        github, said = self.poll_with(ready(labels=("queue",), owed=OWED))
+        self.assertEqual(github.started, [])
+        self.assertEqual(len(said), 1, said)
+        self.assertIn("owes: a desktop look", said[0])
+
+    def owed_after_a_first_poll(self, github: Ready) -> list[str]:
+        stream = self.stream(github)
+        stream.poll()
+        github.pull = ready(verdict="queue", owed=OWED)  # the record posted on the same head
+        github.pulls[0]["updated_at"] = "u2"
+        stream.poll()
+        github.pulls[0]["updated_at"] = "u3"
+        stream.poll()
+        self.stream(github).poll()
+        return [s for s in self.effects.said if "owes:" in s]
+
+    def test_a_head_a_shepherd_was_started_on_is_named_when_its_record_owes(self):
+        github = Ready()
+        owes = self.owed_after_a_first_poll(github)
+        self.assertEqual(github.started, [7])
+        self.assertEqual(len(owes), 1, self.effects.said)
+
+    def test_a_head_that_had_its_ready_line_without_a_shepherd_is_named_when_its_record_owes(self):
+        github = Ready(on=False)
+        owes = self.owed_after_a_first_poll(github)
+        self.assertEqual(len(self.effects.said), 2, self.effects.said)
+        self.assertEqual(len(owes), 1, self.effects.said)
+
+    def test_a_past_verdict_line_does_not_stand_for_the_owes_line_on_its_head(self):
+        github = Ready()
+        github.pull = ready(verdict="queue", owed=OWED, current=False)
+        stream = self.stream(github)
+        stream.poll()
+        github.pull = ready(verdict="queue", owed=OWED)  # a record on this head, the `Needs:` unanswered
+        github.pulls[0]["updated_at"] = "u2"
+        stream.poll()
+        said = self.effects.said
+        self.assertEqual(len(said), 2, said)
+        self.assertIn("past its", said[0])
+        self.assertIn("owes: a desktop look", said[1])
+        self.assertEqual(github.started, [])
+
     def test_the_queue_still_refuses_what_is_owed(self):
         self.assertFalse(board.queued(ready(verdict="queue", owed=OWED)))
         self.assertFalse(board.queued(ready(labels=("queue",), verdict="queue", owed=OWED)))
+        self.assertFalse(board.queued(ready(labels=("queue",), owed=OWED)))
 
     def test_once_per_head_across_polls_a_ready_line_and_a_restart(self):
         github = Ready()
