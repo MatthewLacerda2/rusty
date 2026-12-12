@@ -2,12 +2,14 @@
 //! Unity's `Temp/__Backupscenes`, kept as a history; the caller passes the clock.
 
 mod folder;
+mod gather;
 
 use std::path::{Path, PathBuf};
 
 use rusty_scene::{Scene, SceneData};
 
 pub use folder::{folder_name, scene_of, this_runs_untitled_folder, untitled_folder};
+pub use gather::{Gather, Pending};
 
 pub const DIR: &str = "cache/scene-backups";
 pub const KEEP: usize = 10;
@@ -45,10 +47,11 @@ pub fn write_unsaved(
     current: Option<&str>,
     now_ms: u64,
 ) -> Result<Vec<PathBuf>, String> {
-    let documents = crate::scenes::unsaved_documents(scene, current, true);
-    let written = documents
-        .iter()
-        .map(|(path, data)| write_data(dir, path.as_deref(), data, now_ms));
+    let pending = Gather::default().unsaved(scene, current, true);
+    let written = pending.into_iter().map(|pending| {
+        let scene = pending.scene.clone();
+        write_data(dir, scene.as_deref(), &pending.finish(), now_ms)
+    });
     written.collect()
 }
 
@@ -117,20 +120,25 @@ fn folders(dir: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// Per folder, so a folder's offer (its newest) stays; an emptied untitled one goes.
+/// Per folder, so a folder's offer (its newest) stays; a spent untitled one goes whole.
 pub fn prune(dir: &Path, now_ms: u64) -> Vec<PathBuf> {
     let mut deleted = Vec::new();
+    let old = |at: u64| now_ms.saturating_sub(at) > MAX_AGE_MS;
     for folder in folders(dir) {
         let Some(scene) = scene_named(&folder) else {
             continue;
         };
         let found = backups_in(&folder);
-        for (at, path) in found.iter().skip(KEEP) {
-            if now_ms.saturating_sub(*at) > MAX_AGE_MS && std::fs::remove_file(path).is_ok() {
+        let newest = found.first().map(|(at, _)| *at);
+        let settled = newest.is_some_and(|n| settled_at(&folder).is_some_and(|s| n <= s));
+        let spent = scene.is_none() && (newest.is_none() || settled && newest.is_some_and(old));
+        let doomed = found.iter().skip(if spent { 0 } else { KEEP });
+        for (at, path) in doomed {
+            if (spent || old(*at)) && std::fs::remove_file(path).is_ok() {
                 deleted.push(path.clone());
             }
         }
-        if scene.is_none() && found.is_empty() {
+        if spent {
             let _ = std::fs::remove_file(folder.join(SETTLED));
             let _ = std::fs::remove_dir(&folder);
         }
@@ -273,6 +281,9 @@ pub fn restore(backup: &Path) -> Result<String, String> {
     Ok(scene)
 }
 
+#[cfg(test)]
+#[path = "gather_tests.rs"]
+mod gather_tests;
 #[cfg(test)]
 #[path = "prune_tests.rs"]
 mod prune_tests;

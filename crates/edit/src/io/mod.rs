@@ -74,6 +74,9 @@ pub(crate) fn relative_scripts(data: &mut SceneData) {
 }
 
 pub fn has_unsaved_edits(scene: &Scene, path: &str) -> bool {
+    if !scene.edited_since_recorded(path) {
+        return false;
+    }
     let Some(on_disk) = scene.disk_text_at(path) else {
         return true;
     };

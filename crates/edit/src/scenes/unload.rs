@@ -13,7 +13,7 @@ pub fn unload(scene: &mut Scene, handle: u32) -> Result<Option<String>, String> 
     if scene.is_playing() {
         return scene.unload_scene(handle);
     }
-    scene.unrecorded(|scene| unload_editing(scene, handle))
+    scene.unrecorded(|scene| scene.keeping_marks(|scene| unload_editing(scene, handle)))
 }
 
 fn unload_editing(scene: &mut Scene, handle: u32) -> Result<Option<String>, String> {

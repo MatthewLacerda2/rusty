@@ -15,10 +15,11 @@ use rusty_script::scripting::ConsoleLogs;
 
 pub const INTERVAL: Duration = Duration::from_secs(120);
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct Schedule {
     due: Option<Instant>,
     writer: Option<JoinHandle<()>>,
+    gather: backups::Gather,
 }
 
 impl Schedule {
@@ -48,17 +49,20 @@ impl Schedule {
 }
 
 impl Schedule {
-    /// Only the gather takes the frame; skipped while the last one still writes.
+    /// Only the gather takes the frame (what changed since the last backup, `backups::Gather`);
+    /// skipped while the last one still writes.
     pub fn back_up(&mut self, dir: &Path, editor: &EditorUi, scene: &Scene, app: &mut Application) {
         if self.writer.as_ref().is_some_and(|w| !w.is_finished()) {
             return;
         }
         let current = editor.current_scene_path();
-        let documents = rusty_edit::scenes::unsaved_documents(scene, current.as_deref(), false);
+        let pending = self.gather.unsaved(scene, current.as_deref(), false);
         let (dir, now, prunes) = (dir.to_path_buf(), unix_ms(), app.backup_settings().prune);
         let write = move || {
-            for (path, data) in &documents {
-                if let Err(err) = backups::write_data(&dir, path.as_deref(), data, now) {
+            for pending in pending {
+                let scene = pending.scene.clone();
+                let data = pending.finish();
+                if let Err(err) = backups::write_data(&dir, scene.as_deref(), &data, now) {
                     log::warn!("[Backup] could not back the scene up: {err}");
                 }
             }

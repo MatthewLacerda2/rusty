@@ -43,6 +43,7 @@ pub mod world;
 mod world_space;
 
 pub use access::{CompMut, CompRef};
+pub use bundle::{DocumentCursors, Documents, Refreshed, SavedDocuments};
 pub use changes::{
     Activity, ChangeStat, Changes, Channel, Children, Cursor, Cut, Layer, StaticGeometry,
     StaticSet, WorldPose,
