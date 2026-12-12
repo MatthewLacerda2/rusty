@@ -15,7 +15,11 @@ fn revision(generation: u64) -> NavMeshRevision {
         height: 1,
         grid: [0; 3],
     };
-    NavMeshRevision { source, generation }
+    NavMeshRevision {
+        source,
+        generation,
+        polygons: 0,
+    }
 }
 
 fn quad(y: f32) -> Vec<Vec3> {
