@@ -126,16 +126,16 @@ impl NavigationGraph {
         (min.x <= max.x && min.z <= max.z).then_some((min, max))
     }
 
-    /// Of the spans `starts` reach (`reach.rs`).
-    pub fn floor_grid(&self, scene: &Scene, starts: &[Vec3]) -> Option<FloorGrid> {
+    /// Of the spans `starts` reach (`reach.rs`), or of every span.
+    pub fn floor_grid(&self, scene: &Scene, starts: Option<&[Vec3]>) -> Option<FloorGrid> {
         let baked =
             self.width > 1 && self.height > 1 && self.max_x > self.min_x && self.max_z > self.min_z;
         if !baked {
             return None;
         }
         let spans = self.baked_spans(scene);
-        let reachable = self.reachable_spans(&spans, starts);
-        let counts = |i: &usize| reachable.get(*i).copied().unwrap_or(false);
+        let reachable = starts.map(|s| self.reachable_spans(&spans, s));
+        let counts = |i: &usize| reachable.as_ref().is_none_or(|r| r.get(*i) == Some(&true));
         let mut cells = Vec::with_capacity((self.width * self.height) as usize);
         let mut upper = Vec::new();
         for (gx, gz) in (0..self.height).flat_map(|gz| (0..self.width).map(move |gx| (gx, gz))) {

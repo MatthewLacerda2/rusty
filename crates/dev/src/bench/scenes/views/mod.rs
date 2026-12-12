@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use rusty_navigation::{NavigationGraph, SpanRef, NOT_WALKABLE_AREA};
+use rusty_navigation::NavigationGraph;
 use rusty_scene::camera::{active_cameras, set_view_orientation, set_view_position};
 use rusty_scene::Scene;
 
@@ -166,12 +166,15 @@ fn no_floor(out: &mut Views, scene: &Scene) {
     out.warnings.push(format!("no navmesh: {used}"));
 }
 
+/// Metres a spawn may stand off its floor.
+const SPAWN_FLOOR_REACH: f32 = 10.0;
+
 fn spawn_view(scene: &Scene, nav: &NavigationGraph) -> Option<Viewpoint> {
     let id = ["PlayerSpawn", "Player"]
         .iter()
         .find_map(|name| scene.find_entity_by_name(name))?;
     let at = scene.world.world_position(id);
-    let floor = nav.span_under(at).map(|s| nav.span_world(s).y);
+    let floor = nav.sample_position(at, SPAWN_FLOOR_REACH).map(|p| p.y);
     let position = Vec3::new(at.x, floor.map_or(at.y, |y| y + EYE_HEIGHT), at.z);
     Some(Viewpoint::pose("spawn".into(), position, facing(scene, id)))
 }
@@ -181,9 +184,15 @@ fn facing(scene: &Scene, id: u32) -> f32 {
     forward.z.atan2(forward.x).to_degrees()
 }
 
-fn walkable(nav: &NavigationGraph) -> impl Iterator<Item = SpanRef> + '_ {
-    nav.span_refs()
-        .filter(|s| nav.spans[s.index as usize].area != NOT_WALKABLE_AREA)
+/// Each polygon's centre, on its surface.
+fn walkable(nav: &NavigationGraph) -> impl Iterator<Item = Vec3> + '_ {
+    nav.polygon_tiles().flat_map(move |(_, m)| {
+        m.polys.iter().filter_map(move |p| {
+            let corners = p.vertices().iter().map(|&v| m.world(m.verts[v as usize]));
+            let centre = corners.sum::<Vec3>() / p.vertices().len().max(1) as f32;
+            nav.sample_position(centre, 1.0)
+        })
+    })
 }
 
 fn seeded(nav: &NavigationGraph, floors: usize, n: usize) -> Vec<Vec3> {
@@ -201,9 +210,9 @@ fn seeded(nav: &NavigationGraph, floors: usize, n: usize) -> Vec<Vec3> {
     }
     let reach = picked.iter().max().map_or(0, |&i| i + 1);
     let mut points = vec![None; picked.len()];
-    for (i, span) in walkable(nav).enumerate().take(reach) {
+    for (i, centre) in walkable(nav).enumerate().take(reach) {
         if let Some(k) = picked.iter().position(|&p| p == i) {
-            points[k] = Some(nav.span_world(span));
+            points[k] = Some(centre);
         }
     }
     points.into_iter().flatten().collect()

@@ -112,3 +112,24 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Saved, String> {
         tiles,
     })
 }
+
+/// The offset of the first saved polygon vertex's height.
+pub(super) fn first_vertex_height(bytes: &[u8]) -> Option<usize> {
+    let mut r = Reader(bytes);
+    r.take(36).ok()?;
+    let side = r.u32().ok()?;
+    for _ in 0..r.u32().ok()? {
+        let key = (
+            i32::from_le_bytes(r.array().ok()?),
+            i32::from_le_bytes(r.array().ok()?),
+        );
+        r.take(8).ok()?;
+        super::links::decode(&mut r, key, side as i32).ok()?;
+        let count = u32::from_le_bytes(r.0.get(..4)?.try_into().ok()?);
+        if count > 0 {
+            return Some(bytes.len() - r.0.len() + 8);
+        }
+        super::polys::decode(&mut r, key, side as i32, 1.0).ok()?;
+    }
+    None
+}

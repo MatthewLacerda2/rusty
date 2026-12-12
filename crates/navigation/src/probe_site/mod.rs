@@ -27,6 +27,6 @@ pub(super) fn site_on_nav(scene: &Scene) -> Site {
 
 pub(super) fn site_on_nav_from(scene: &Scene, starts: &[Vec3]) -> Site {
     let nav = NavigationGraph::from_scene(scene);
-    let floor = nav.floor_grid(scene, starts);
+    let floor = nav.floor_grid(scene, Some(starts));
     Site::survey(scene, floor, None, 0.5).expect("a site")
 }

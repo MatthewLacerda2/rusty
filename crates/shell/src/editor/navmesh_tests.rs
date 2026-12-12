@@ -6,24 +6,30 @@ use rusty_render::{readback, RenderView, OFFSCREEN_FORMAT};
 use rusty_scene::{Camera, Scene};
 
 /// A one-cell graph (1 m cells) whose one span is a 0.3-grade ramp rising along +z,
-/// its top at 0.15 (the uphill edge), its polygons not built yet.
-fn ramp_cell() -> NavigationGraph {
+/// its top at 0.15 (the uphill edge).
+fn ramp_cell(area: u8) -> NavigationGraph {
     let mut g = NavigationGraph::new(0.0, 0.0, 0.0, 0.0, 1.0);
-    g.defer_all_polygons();
-    g.spans[0].y = 0.15;
-    g.spans[0].surface = Surface {
+    let surface = Surface {
         centre: -0.15,
         slope: Vec2::new(0.0, 0.3),
         floor: f32::INFINITY,
     };
+    g.edit_spans(|s| {
+        s.spans[0].y = 0.15;
+        s.spans[0].surface = surface;
+        s.spans[0].area = area;
+    });
     g
 }
 
-/// One span is one quad (two triangles) covering its cell, on its floor plane.
+/// One cell's polygon covers it, its detail triangles on the floor plane.
 #[test]
-fn one_span_is_one_quad_on_its_plane() {
-    let tris = tile_triangles(&ramp_cell(), 0);
-    assert_eq!(tris.len(), 6, "two triangles");
+fn one_cell_is_one_polygon_on_its_plane() {
+    let tris = tile_triangles(&ramp_cell(0), 0);
+    assert!(
+        tris.len() >= 6 && tris.len() % 3 == 0,
+        "triangles: {tris:?}"
+    );
     for p in &tris {
         assert!(p.x.abs() == 0.5 && p.z.abs() == 0.5, "a cell corner: {p}");
         let want = 0.15 + 0.3 * (p.z - 0.5);
@@ -41,9 +47,8 @@ fn one_span_is_one_quad_on_its_plane() {
 }
 
 #[test]
-fn a_not_walkable_span_gives_no_quad() {
-    let mut g = ramp_cell();
-    g.spans[0].area = NOT_WALKABLE_AREA;
+fn a_not_walkable_span_gives_no_polygon() {
+    let g = ramp_cell(rusty_navigation::NOT_WALKABLE_AREA);
     assert!(tile_triangles(&g, 0).is_empty());
 }
 

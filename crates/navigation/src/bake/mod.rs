@@ -24,7 +24,7 @@ mod tests;
 pub(crate) use columns::Columns;
 pub(crate) use region::merge_overlapping;
 pub use region::{CellFrame, CellGrid, CellRect};
-pub use saved::baked_fingerprint;
+pub use saved::{baked_fingerprint, first_saved_height};
 pub use state::BakeState;
 pub use still::Start;
 pub(super) use still::StaticWatch;

@@ -22,6 +22,12 @@ pub fn baked_fingerprint(bytes: &[u8]) -> Option<u64> {
     file::decode(bytes).ok().map(|saved| saved.fingerprint)
 }
 
+/// A test hook: the offset of a saved navmesh's first polygon vertex height.
+#[doc(hidden)]
+pub fn first_saved_height(bytes: &[u8]) -> Option<usize> {
+    file::first_vertex_height(bytes)
+}
+
 impl NavigationGraph {
     pub fn bake_to_bytes(&mut self, scene: &Scene) -> Vec<u8> {
         self.bake(scene);

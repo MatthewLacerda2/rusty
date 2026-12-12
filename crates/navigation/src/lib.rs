@@ -47,7 +47,9 @@ pub use areas::{
     NOT_WALKABLE_AREA, WALKABLE_AREA,
 };
 pub use astar::MAX_SEARCH_NODES;
-pub use bake::{baked_fingerprint, CellFrame, CellGrid, CellRect, Rebake, Start};
+pub use bake::{
+    baked_fingerprint, first_saved_height, CellFrame, CellGrid, CellRect, Rebake, Start,
+};
 pub use bounds::{bake_collider_ids, NavBounds};
 pub use flood::{Flood, FloodSearch};
 pub use grid::{

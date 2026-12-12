@@ -38,7 +38,8 @@ pub fn building() -> (Scene, NavigationGraph) {
 
 #[test]
 fn both_floors_are_walkable_at_once() {
-    let (_, g) = building();
+    let (scene, g) = building();
+    let g = g.baked_spans(&scene);
     let floors: Vec<f32> = g.spans_at(15, 10).iter().map(|s| s.y).collect();
     assert_eq!(
         floors,
