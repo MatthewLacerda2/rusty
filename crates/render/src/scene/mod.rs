@@ -175,7 +175,9 @@ impl RenderScene {
     }
 
     fn set(&mut self, id: u32, object: Option<RenderObject>) {
-        if let Some(old) = self.objects.remove(&id) {
+        let old = self.objects.remove(&id);
+        self.casters.count(old.as_ref(), object.as_ref());
+        if let Some(old) = old {
             self.order.remove(&old.seq);
             self.forget_casting(id, old.is_static);
             for name in &old.materials {

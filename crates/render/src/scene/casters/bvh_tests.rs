@@ -111,8 +111,15 @@ fn an_entity_is_answered_for_only_under_the_bounds_it_was_indexed_with() {
     assert!(index.near(&nowhere).is_empty());
     assert_eq!(index.unanswered().collect::<Vec<_>>(), [9, 7]);
     assert_eq!(index.per_frame(), [7]);
+    let around_a = directx::orthographic(-2.0, 2.0, -2.0, 2.0, 0.1, 10.0);
+    let around_a = around_a * look_to_mat4(Vec3::new(0.5, 0.5, 5.0), -Vec3::Z, Vec3::Y);
+    assert_eq!(reached(&index, around_a), [4]);
     index.touch(4);
     assert_eq!((index.entry(4, Some(a)), index.strays()), (None, 1));
+    assert!(
+        reached(&index, around_a).is_empty(),
+        "a touched entry's bounds are old"
+    );
     assert_eq!(index.unanswered().collect::<Vec<_>>(), [9, 7, 4]);
     let empty = CasterIndex::build(std::iter::empty());
     let mut hits = 0;

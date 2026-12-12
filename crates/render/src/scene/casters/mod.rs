@@ -8,7 +8,7 @@ use glam::Mat4;
 use super::{RenderObject, RenderScene};
 use crate::passes::shadows::{casting_key, StaticsKey};
 use crate::Frustum;
-use rusty_scene::Scene;
+use rusty_scene::{Scene, LAYER_COUNT};
 
 /// Strays past which, plus an eighth of the entries, the BVH is rebuilt.
 const STRAYS: usize = 64;
@@ -19,6 +19,9 @@ pub(super) struct Gathering {
     key: Option<StaticsKey>,
     dynamic: BTreeSet<u32>,
     unresident: BTreeSet<u32>,
+    /// Shown objects by (static, layer), so a camera counts the objects it would test without
+    /// walking them: `[0]` the moving ones, `[1]` the static.
+    shown: [[u32; LAYER_COUNT]; 2],
 }
 
 impl Gathering {
@@ -35,6 +38,15 @@ impl Gathering {
         }
     }
 
+    pub(super) fn count(&mut self, old: Option<&RenderObject>, new: Option<&RenderObject>) {
+        if let Some(n) = old.and_then(|o| shown_slot(&mut self.shown, o)) {
+            *n -= 1;
+        }
+        if let Some(n) = new.and_then(|o| shown_slot(&mut self.shown, o)) {
+            *n += 1;
+        }
+    }
+
     pub(super) fn touch(&mut self, id: u32) {
         self.index.touch(id);
     }
@@ -42,6 +54,11 @@ impl Gathering {
     pub(super) fn stale(&mut self) {
         self.key = None;
     }
+}
+
+fn shown_slot<'a>(shown: &'a mut [[u32; LAYER_COUNT]; 2], o: &RenderObject) -> Option<&'a mut u32> {
+    let row = &mut shown[usize::from(o.is_static)];
+    row.get_mut(usize::from(o.layer)).filter(|_| o.shown)
 }
 
 impl RenderScene {
@@ -103,6 +120,28 @@ impl RenderScene {
         near.sort_unstable_by_key(|(_, o)| o.seq);
         near.dedup_by_key(|(id, _)| *id);
         near
+    }
+
+    /// Where a camera's cull starts: the statics whose indexed bounds meet `frustum`, and the
+    /// objects the tree cannot answer for, tested one by one. `None` before the first build;
+    /// neither list is ordered.
+    pub(crate) fn camera_candidates(&self, frustum: &Frustum) -> Option<(Vec<u32>, Vec<u32>)> {
+        self.casters.key?;
+        let index = &self.casters.index;
+        let mut inside = Vec::new();
+        index.visit(frustum, |e| inside.push(index.id(e)));
+        let mut unsure: Vec<u32> = index.unanswered().collect();
+        unsure.extend(self.casters.dynamic.iter().copied());
+        Some((inside, unsure))
+    }
+
+    /// The shown objects a camera of culling `mask` would test, the moving ones only
+    /// `with_moving`.
+    pub(crate) fn shown_in(&self, mask: u32, with_moving: bool) -> u32 {
+        let rows = &self.casters.shown[usize::from(!with_moving)..];
+        let in_mask = |(layer, n): (usize, &u32)| (mask >> layer & 1 == 1).then_some(*n);
+        let counts = rows.iter().flat_map(|row| row.iter().enumerate());
+        counts.filter_map(in_mask).sum()
     }
 
     pub(crate) fn walls(&self) -> bool {

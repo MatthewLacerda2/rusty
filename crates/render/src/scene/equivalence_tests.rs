@@ -29,7 +29,8 @@ fn holds(r: &mut Renderer, ops: &[R]) -> Result<(), TestCaseError> {
             prop_assert!(table.is_ok(), "{:?} after {:?}", table, ops);
             let shadows = shadow_ops::kept_equals_fresh(r, &scene)
                 .and_then(|()| occlusion_ops::kept_equals_fresh(r, &scene))
-                .and_then(|()| r.rays_kept_equal_fresh(&scene));
+                .and_then(|()| r.rays_kept_equal_fresh(&scene))
+                .and_then(|()| super::draw::tests::tree_equals_walk(r, &scene));
             prop_assert!(shadows.is_ok(), "{:?} after {:?}", shadows, ops);
         }
     }
