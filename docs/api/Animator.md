@@ -71,11 +71,15 @@ path + active state are saved with the entity.
 | `Animator.SetIKRotationEntity` | `(id, name, entity)` | Like `SetIKRotation`, following entity `entity`'s live world rotation every step. Separate from `SetIKTargetEntity`: following an entity's position never turns the tip. |
 | `Animator.SetIKRotationWeight` | `(id, name, weight)` | How far the tip turns from where the solve left it toward the goal, clamped to `[0, 1]` (slerp; Unity's `SetIKRotationWeight`). **Default 0**, so a constraint without it behaves as before. Independent of `SetIKWeight`. Saved. Same return as `SetIKRotation`. |
 | `Animator.GetIKRotationWeight` | `(id, name)` | Constraint `name`'s rotation weight, or `nil` when there is none. |
-| `Animator.SetApplyRootMotion` | `(id, apply)` | Unity's *Apply Root Motion* (off by default): `true` makes the root bone's horizontal travel and yaw move the entity instead of the pose. Saved. See *Root motion*. |
+| `Animator.SetApplyRootMotion` | `(id, apply)` | Unity's *Apply Root Motion* (off by default): `true` makes the root bone's horizontal travel and yaw move the entity instead of the pose, each unless baked into the pose (below). Saved. See *Root motion*. |
 | `Animator.GetApplyRootMotion` | `(id)` | Whether root motion is applied, or `nil` when the entity has no animator. |
 | `Animator.SetRootBone` | `(id, bone)` | Name the bone root motion is read from (usually the hips); `""` (the default) is the skeleton's first root joint. A name the skeleton lacks measures nothing and warns once in the console (an agent then moves itself). Saved. |
 | `Animator.GetRootBone` | `(id)` | The root bone's name as set (`""`: the first root joint), or `nil` without an animator. |
-| `Animator.GetRootMotion` | `(id)` | The last fixed step's root motion: `dx, dy, dz, yaw` — the world-space displacement in metres and the turn about the model's up axis in degrees (counter-clockwise seen from above), Unity's `deltaPosition` / `deltaRotation`. Measured whether or not it is applied, so a script can move the entity itself; `0, 0, 0, 0` while stopped, paused or inactive, and `nil` without an animator. |
+| `Animator.SetBakeRotationIntoPose` | `(id, bake)` | Unity's *Root Transform Rotation: Bake Into Pose* (off by default): `true` keeps the root bone's yaw in the pose, so the body turns as authored and root motion never turns the entity; its travel is still taken, along the model's facing. Saved. See *Root motion*. |
+| `Animator.GetBakeRotationIntoPose` | `(id)` | Whether the root bone's yaw stays in the pose, or `nil` when the entity has no animator. |
+| `Animator.SetBakePositionXZIntoPose` | `(id, bake)` | Unity's *Root Transform Position (XZ): Bake Into Pose* (off by default): `true` keeps the root bone's horizontal travel in the pose, so root motion never moves the entity (a NavMeshAgent walks itself); its turn is still taken. Saved. See *Root motion*. |
+| `Animator.GetBakePositionXZIntoPose` | `(id)` | Whether the root bone's horizontal travel stays in the pose, or `nil` when the entity has no animator. |
+| `Animator.GetRootMotion` | `(id)` | The last fixed step's root motion: `dx, dy, dz, yaw` — the world-space displacement in metres and the turn about the model's up axis in degrees (counter-clockwise seen from above), Unity's `deltaPosition` / `deltaRotation`. Measured whether or not it is applied, so a script can move the entity itself; a part baked into the pose reads zero; `0, 0, 0, 0` while stopped, paused or inactive, and `nil` without an animator. |
 | `Animator.PlayMontage` | `(id, montage [, opts])` | Play a **montage** (#1894) into its slot over the state machine; `true` when it started. `montage` is a montage of the graph or, failing that, a **clip** name played as a one-section montage in `DefaultSlot` with 0.25 s blends, so a quick flinch needs no authoring. `opts`: `rate` (default 1; ≤ 0 is a Lua error), `start_section` (default the first), `slot` (overrides the montage's) and `blend_in` / `blend_out` in seconds (override the montage's own, or the clip fallback's 0.25 s; Unreal's `PlaySlotAnimationAsDynamicMontage`). Whatever the slot was playing is interrupted. An unknown montage, clip, slot or section warns once in the console and returns `false`, and so does an animator whose graph file fails to load (the warning carries the load error): it never falls back to a clip of the same name then. Starts a stopped or paused animator, as `Play` does. See *Montages*. |
 | `Animator.StopMontage` | `(id [, slot [, blend_out]])` | Blend out the montage playing in `slot` (every slot's when omitted) over `blend_out` seconds (default: the montage's own); `true` when one was playing. |
 | `Animator.IsMontagePlaying` | `(id [, slot])` | Whether a montage plays in `slot` (any slot when omitted). One already blending out no longer counts. |
@@ -545,7 +549,23 @@ as the file's mesh does, lying down at 100×, and travels to match. Then:
 With root motion applied, the pose holds the root bone at its bind-pose
 horizontal position and facing (its height, tilt and the rest of the body play
 as authored; vertical motion stays in the pose), and the entity carries the
-travel instead, in this order of preference:
+travel instead. Two switches keep a part in the pose, after Unity's clip import
+settings, set on the animator for every clip it plays:
+- **Bake rotation into pose** (`SetBakeRotationIntoPose`): the root bone keeps
+  its yaw, so the body turns as authored (a punch thrown with the hips stays on
+  line) and the step's root motion has no turn. Its travel is still taken, read
+  in the model's own frame, since the entity no longer turns with it;
+- **Bake position (XZ) into pose** (`SetBakePositionXZIntoPose`): the root bone
+  keeps its horizontal travel, so the step's root motion has none; its turn is
+  still taken. The kept travel is read in the frame the entity turns, so the
+  body stays on its authored path in the world while the entity turns under it.
+  With no travel to take, a NavMeshAgent moves itself (the clip's turn still
+  turns it).
+
+With both on, the pose plays as authored and there is nothing to take, so the
+entity is moved as with root motion off.
+`GetRootMotion` reports only the parts not baked into the pose.
+What is taken moves the entity in this order of preference:
 
 1. a **CharacterController** on the same entity takes it through `Move`, so a
    wall stops it and steps lift it, as a script's move would. A step shorter
@@ -579,8 +599,8 @@ agent frozen. A bone the skeleton lacks warns once in the console.
 The motion applies to the Animator's own entity, after the animation step and
 before `LateUpdate`. Off (the default), the pose plays as authored and the
 entity stays put; `GetRootMotion` still reports what the step would have moved,
-for a script that applies it itself. The flag and the bone name are saved with
-the animator; the last delta is runtime state.
+for a script that applies it itself. The flag, the bone name and the two bake
+switches are saved with the animator; the last delta is runtime state.
 
 ### Bones are GameObjects (#453)
 
