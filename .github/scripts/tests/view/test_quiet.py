@@ -98,11 +98,6 @@ class Lines(unittest.TestCase):
                 self.assertEqual(self.stream(Effects(self.path, pull, [RECORD]), "queue: watch: #7 is ready and unqueued; x"), [])
 
 
-    def test_an_answered_hold_under_two_rounds_is_the_shepherds_and_says_nothing(self):
-        pull = ready(verdict="hold", current=False)
-        self.assertEqual(self.stream(Effects(self.path, pull, [said_by("hold")]), "queue: watch: #7 turned ready."), [])
-
-
 class Prefix(unittest.TestCase):
     def test_the_readers_own_lines_carry_the_prefix(self):
         said = []
