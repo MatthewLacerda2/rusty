@@ -21,6 +21,13 @@ pub(super) struct Slot {
     pub(super) drawn_on: Option<u64>,
 }
 
+impl RenderTextures {
+    /// Each texture camera's sampled copy (`draw::graph::tags`).
+    pub(crate) fn fronts(&self) -> impl Iterator<Item = &wgpu::Texture> {
+        self.slots.values().map(|slot| &slot.front.texture)
+    }
+}
+
 impl Slot {
     pub(super) fn is_due(&self, frame: u64, every: u32) -> bool {
         is_due(self.drawn_on, frame, every)

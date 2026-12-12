@@ -1,6 +1,7 @@
 pub(crate) mod batch;
 pub(crate) mod camera;
 mod detail;
+pub(crate) mod frame;
 pub(crate) mod graph;
 mod lighting;
 pub(crate) mod map_slots;
@@ -24,56 +25,12 @@ pub(crate) use lighting::scene_ambient;
 pub(crate) use overlays::{ball_pipeline, NavMeshGizmo};
 pub use overlays::{NavMeshPatch, NavMeshRevision, NavMeshSource};
 
-use self::stack::StackPass;
+use self::frame::{FrameCtx, CAPTURE_PASSES, FRAME_PASSES};
 use crate::gpu::commands::Commands;
-use crate::lod::LodSelection;
-use crate::postfx::effects::taa;
-use crate::postfx::params::borrow_post_source;
-use crate::{build_camera_stack, texture_cameras, GpuTexture, RenderView, Renderer};
+use crate::{texture_cameras, GpuTexture, RenderView, Renderer};
 use rusty_scene::{Camera, Scene};
 
 impl Renderer {
-    fn prepare_frame(&mut self, view: &mut RenderView, scene: &Scene, camera: &Camera) {
-        self.lap("setup");
-        self.open_notes(scene);
-        let size = view.size();
-        view.resize(&self.device, size.width, size.height);
-
-        self.upload_scene_assets(scene);
-        self.lap("assets");
-        if !self.capture.static_only {
-            self.proxy_volumes.begin_frame(scene);
-        }
-
-        self.update_reflection_probes(scene, camera.position);
-        let parts = self.switches.lightmap_lists(&scene.lightmaps);
-        let gpu = (&self.queue, &self.staging);
-        if (self.lightmaps).bind_parts(&self.device, gpu, &parts) {
-            self.global_bind_group_dirty = true;
-        }
-        self.note_scene_lightmaps(scene);
-
-        self.global_bind_group_dirty |= self.fog_volume.tick(&self.device);
-        self.upload_lighting(scene);
-        self.note_unbaked(scene);
-        self.lap("prepare");
-        // Runs once every renderer-side input the objects read is settled: textures, shaders,
-        // lightmaps.
-        self.extract_scene(scene);
-        self.lap("extract");
-        let gpu = (&self.device, &self.queue);
-        let panorama = self.skybox_texture.as_deref();
-        let settings = crate::gpu::uniforms::ProceduralSkyUniform::from_settings(&scene.sky);
-        let source = (panorama, &settings);
-        let sky = self.sky_reflection.prepare(gpu, &self.gpu_timer, source);
-        self.frame_counters.sky_reflection_bakes += u32::from(sky.baked);
-        self.global_bind_group_dirty |= sky.rebind;
-        self.spare_global_group.switched |= sky.switched;
-        self.upload_decals(scene);
-        self.step_gpu_particles(scene);
-        self.lap("prepare");
-    }
-
     pub fn render(
         &mut self,
         view: &mut RenderView,
@@ -88,50 +45,13 @@ impl Renderer {
         if let Some(id) = main {
             self.draw_poses.pose_camera(&mut blended, scene, id);
         }
-        let camera = &blended;
         let textures = match editor_mode {
             true => Vec::new(),
-            false => texture_cameras(camera, scene, &self.draw_poses),
+            false => texture_cameras(&blended, scene, &self.draw_poses),
         };
         self.sync_render_textures(view, &textures);
-        self.prepare_frame(view, scene, camera);
-
-        let screen = build_camera_stack(camera, scene, !editor_mode, &self.draw_poses);
-        let stack = screen.cameras;
-        let guards = borrow_post_source(scene, screen.base_id);
-        let post = guards.source();
-        let shadows = post.volume.map(|vc| vc.shadows).unwrap_or_default();
-        self.begin_ssr_rays(scene, post, editor_mode);
-        // Shadows follow the base camera, which every camera samples: its cascades, its LOD
-        // levels and its small-object cull, so a shadow shows what its caster shows.
-        let base_lod = LodSelection::for_camera(scene, &stack[0]);
-        self.lap("setup");
-        let mut commands = Commands::new(&self.device, &self.queue, "Frame Encoder");
-        let lights = (&shadows, &base_lod);
-        self.run_shadow_passes(&mut commands, scene, (&stack[0], view.aspect()), lights);
-        self.lap("shadows");
-        let mut commands = self.draw_render_textures(view, scene, &textures, commands);
-        self.lap("render_textures");
-        self.prepare_ui(&mut commands, view, scene, &stack[0], editor_mode);
-        self.lap("ui");
-        let graphics = self.graphics(editor_mode);
-        let taa_on = taa::runs(view, post, graphics, true, editor_mode);
-        let scaled = view.scaled_output(&self.device, !taa::upscales(view, taa_on));
-        let pass = StackPass {
-            stack: &stack,
-            entities: &screen.entities,
-            base_id: screen.base_id,
-            post,
-            output: scaled.as_ref().unwrap_or(output),
-            editor_mode,
-            full_post_fx: true,
-            motion_frames: 1,
-        };
-        let commands = self.draw_stack(view, scene, (pass, commands));
-        self.finish_screen(commands, view, (scaled.as_ref(), output), editor_mode);
-        self.end_ssr_rays();
-        let knob = post.camera.map_or(0.0, |c| c.taa_mip_bias);
-        self.finish_main_frame(view, scene, taa::sample_bias(view, taa_on, knob));
+        let mut ctx = FrameCtx::new(scene, blended, output, (editor_mode, textures));
+        self.run_frame(view, &mut ctx, ("FRAME_PASSES", FRAME_PASSES));
         self.gpu_timer.end_frame(&self.device, &self.queue);
     }
 
@@ -162,29 +82,8 @@ impl Renderer {
         output: &wgpu::TextureView,
     ) {
         self.begin_frame_clocks();
-        self.prepare_frame(view, scene, camera);
-        // The main camera's shadow settings: how the scene is lit, not how the capture sees.
-        let shadows = borrow_post_source(scene, rusty_scene::camera::main_camera(scene))
-            .source()
-            .volume
-            .map(|vc| vc.shadows)
-            .unwrap_or_default();
-        let lod = LodSelection::for_camera(scene, camera);
-        let mut commands = Commands::new(&self.device, &self.queue, "Capture Encoder");
-        let at = (camera, view.aspect());
-        self.run_shadow_passes(&mut commands, scene, at, (&shadows, &lod));
-        let pass = StackPass {
-            stack: std::slice::from_ref(camera),
-            entities: &[None],
-            base_id: None,
-            post: Default::default(),
-            output,
-            editor_mode: false,
-            full_post_fx: false,
-            motion_frames: 1,
-        };
-        self.draw_stack(view, scene, (pass, commands)).send();
-        self.finish_counters(view);
+        let mut ctx = FrameCtx::capture(scene, camera, output);
+        self.run_frame(view, &mut ctx, ("CAPTURE_PASSES", CAPTURE_PASSES));
         self.gpu_timer.end_frame(&self.device, &self.queue);
     }
 

@@ -33,6 +33,7 @@ pub(crate) enum How {
 }
 
 struct Open {
+    list: &'static str,
     stage: &'static str,
     access: Access,
     tags: Vec<(Object, FrameResource)>,
@@ -47,9 +48,10 @@ pub(crate) struct Watch {
     armed: bool,
 }
 
-/// `tags` runs only in a debug build.
+/// `tags` runs only in a debug build; `list` names the stage's list (`FRAME_PASSES`,
+/// `CAMERA_PASSES`).
 pub(crate) fn watch(
-    stage: &'static str,
+    (list, stage): (&'static str, &'static str),
     access: Access,
     tags: impl FnOnce() -> Vec<(Object, FrameResource)>,
 ) -> Watch {
@@ -59,6 +61,7 @@ pub(crate) fn watch(
     let tags = tags();
     OPEN.with(|o| {
         o.borrow_mut().push(Open {
+            list,
             stage,
             access,
             tags,
@@ -91,7 +94,7 @@ pub(crate) fn note(target: Target, how: How) {
             .map(|(_, resource)| *resource)
             .collect();
         let first = *tagged.first()?;
-        (!tagged.iter().any(|r| declared.contains(r))).then(|| message(open.stage, first, how))
+        (!tagged.iter().any(|r| declared.contains(r))).then(|| message(open, first, how))
     });
     if let Some(message) = undeclared {
         panic!("{message}");
@@ -119,14 +122,15 @@ pub(crate) fn note_attachments(desc: &wgpu::RenderPassDescriptor<'_>) {
     }
 }
 
-fn message(stage: &str, resource: FrameResource, how: How) -> String {
-    let (did, list) = match how {
+fn message(open: &Open, resource: FrameResource, how: How) -> String {
+    let (list, stage) = (open.list, open.stage);
+    let (did, field) = match how {
         How::Write => ("wrote", "writes"),
         How::Upload => ("uploaded (a queue write, landing at the submit)", "uploads"),
     };
     format!(
-        "camera stage `{stage}` {did} {resource:?}, which its row in `CAMERA_PASSES` does \
-         not list under `{list}`: add it there (the order check then holds it, \
+        "stage `{stage}` {did} {resource:?}, which its row in `{list}` does not list under \
+         `{field}`: add it there (the order check then holds it, \
          `draw::graph::order`), or write the stage's own scratch instead"
     )
 }
