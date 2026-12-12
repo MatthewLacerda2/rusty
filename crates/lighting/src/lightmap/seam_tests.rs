@@ -49,7 +49,7 @@ impl PassTracer for Flat {
         self.charts = texels.charts;
     }
 
-    fn pass(&mut self, ask: PassAsk, progress: &BakeProgress, out: &ChartLight) -> Option<()> {
+    fn pass(&mut self, ask: PassAsk, progress: PassProgress, out: &ChartLight) -> Option<()> {
         self.asks.push(ask);
         for (c, points) in self.charts.iter().enumerate() {
             progress.advance(points.len() as u64);

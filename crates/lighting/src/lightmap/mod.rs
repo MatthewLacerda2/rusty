@@ -30,8 +30,8 @@ pub use bake::bake_on;
 pub use bake::triangles;
 pub use bake::{
     bake, bake_progressive, bake_progressive_with, bake_with_progress, BakeTexels, BakeView,
-    ChartLight, Lightmap, LightmapDenoiser, Pass, PassAsk, PassSamples, PassSink, PassTracer,
-    ASSEMBLE_ALONE, VIEW_BATCH,
+    ChartLight, Lightmap, LightmapDenoiser, Pass, PassAsk, PassProgress, PassSamples, PassSink,
+    PassTracer, ASSEMBLE_ALONE, VIEW_BATCH,
 };
 pub use encode::{
     decode_direction, decode_mask, decode_rgbm, encode_directions, encode_masks, encode_texels,

@@ -182,4 +182,6 @@ fn storage<T: bytemuck::Pod>(device: &wgpu::Device, label: &str, items: &[T]) ->
 #[cfg(test)]
 mod gpu_tests;
 #[cfg(test)]
+mod seam_tests;
+#[cfg(test)]
 mod tests;

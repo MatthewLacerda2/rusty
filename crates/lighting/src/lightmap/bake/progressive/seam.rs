@@ -31,7 +31,7 @@ impl BakeTexels {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PassAsk {
     pub done: PassSamples,
-    /// None on a shown pass, which only resolves what is held.
+    /// None on a shown pass: it resolves what is held.
     pub step: PassSamples,
     /// The final light; the tracer may drop its texels after.
     pub last: bool,
@@ -44,13 +44,44 @@ impl PassAsk {
     }
 }
 
+/// A tracer's view of the bake's [`BakeProgress`].
+#[derive(Clone, Copy, Debug)]
+pub struct PassProgress<'a>(&'a BakeProgress);
+
+impl<'a> PassProgress<'a> {
+    pub(in crate::lightmap) fn new(progress: &'a BakeProgress) -> Self {
+        Self(progress)
+    }
+
+    pub(in crate::lightmap) fn bake(&self) -> &'a BakeProgress {
+        self.0
+    }
+
+    pub fn advance(&self, texels: u64) {
+        self.0.advance(texels);
+    }
+
+    pub fn batch_started(&self, chart: usize) {
+        self.0.batch_started(chart);
+    }
+
+    /// Times a batch begun on this thread; [`Self::advance`] counts it.
+    pub fn batch_finished(&self, chart: usize, texels: usize) {
+        self.0.batch_finished(chart, texels);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.0.is_cancelled()
+    }
+}
+
 /// A chart's index, points and light, in [`BakeTexels::charts`]' order; from any thread.
 pub type ChartLight<'a> = dyn Fn(usize, Vec<TexelPoint>, Vec<TexelLight>) + Sync + 'a;
 
 pub trait PassTracer {
     fn begin(&mut self, texels: BakeTexels);
 
-    /// Hands every chart to `out` once when [`PassAsk::wants_light`]; advances `progress` per
-    /// texel; `None` once cancelled.
-    fn pass(&mut self, ask: PassAsk, progress: &BakeProgress, out: &ChartLight) -> Option<()>;
+    /// Hands every chart to `out` once when [`PassAsk::wants_light`]; counts texels
+    /// through [`PassProgress::advance`]; `None` once cancelled.
+    fn pass(&mut self, ask: PassAsk, progress: PassProgress, out: &ChartLight) -> Option<()>;
 }

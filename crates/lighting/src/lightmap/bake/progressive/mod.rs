@@ -18,7 +18,7 @@ use super::{layout, lightmap, note_buried, receivers, triangles, BakeSettings, L
 use cpu::CpuPasses;
 use schedule::steps;
 pub use schedule::PassSamples;
-pub use seam::{BakeTexels, ChartLight, PassAsk, PassTracer, VIEW_BATCH};
+pub use seam::{BakeTexels, ChartLight, PassAsk, PassProgress, PassTracer, VIEW_BATCH};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pass {
@@ -220,7 +220,7 @@ impl Run<'_> {
             }
             *lock(&maps[c]) = Some(map);
         };
-        tracer.pass(ask, progress, &out)?;
+        tracer.pass(ask, PassProgress::new(progress), &out)?;
         let maps = maps
             .into_iter()
             .map(|m| m.into_inner().unwrap_or_else(PoisonError::into_inner));

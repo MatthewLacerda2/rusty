@@ -1,10 +1,9 @@
 //! The CPU tracer behind the seam: each pass's texels run through `trace::Tracer` on the worker
 //! pool, the view's batches first, each texel keeping its paths between passes.
 
-use super::super::super::progress::BakeProgress;
 use super::super::super::trace::Tracer;
 use super::super::pool;
-use super::seam::{BakeTexels, ChartLight, PassAsk, PassTracer};
+use super::seam::{BakeTexels, ChartLight, PassAsk, PassProgress, PassTracer};
 use super::texel::{fresh, Charts, Texel, Work};
 use rusty_scene::lighting::settings::BakeSettings;
 
@@ -40,7 +39,7 @@ impl PassTracer for CpuPasses<'_> {
         self.texels = texels;
     }
 
-    fn pass(&mut self, ask: PassAsk, progress: &BakeProgress, out: &ChartLight) -> Option<()> {
+    fn pass(&mut self, ask: PassAsk, progress: PassProgress, out: &ChartLight) -> Option<()> {
         let work = Work {
             tracer: &self.tracer,
             settings: self.settings,
@@ -80,7 +79,8 @@ impl PassTracer for CpuPasses<'_> {
             }
         };
         let charts = std::mem::take(&mut self.charts);
-        self.charts = pool::run_batched(charts, self.threads, progress, &first, trace, finish)?;
+        self.charts =
+            pool::run_batched(charts, self.threads, progress.bake(), &first, trace, finish)?;
         Some(())
     }
 }
