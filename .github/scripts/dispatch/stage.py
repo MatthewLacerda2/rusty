@@ -17,7 +17,8 @@ no harm. The answer is one of:
 - [`STOP`], with why: closed or merged, a draft (a coder holds it), the `hold`
   label, a `hold` verdict (a decision for the user) that no commits of its own followed
   or that came after [`ROUNDS`] rounds (a `hold` the orchestrator answered with a round
-  is a [`REREAD`] when fewer were sent), a verdict on this head (or
+  is a [`REREAD`] when fewer were sent: #2800, PR #2793's hold, answered with a round on
+  2026-12-12, which the shepherd refused to reread), a verdict on this head (or
   one only merges followed) already, a record with no verdict line (someone
   decided by hand), a head whose history could not be read, or a pull request
   that needs no record (`reviewed.exempt`: non-code but for an agent doc, or a Dependabot bump

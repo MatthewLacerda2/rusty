@@ -1,7 +1,7 @@
 """#2629: where a pull request's review loop stands, read from GitHub alone, and the record the shepherd posts.
 
 Must answer `review` with no record, `reread` when a verdict's head has commits of its own since,
-and `stop` for a closed, draft or held pull request, a `hold` verdict, a verdict that holds for the
+and `stop` for a closed, draft or held pull request, a `hold` that stops only on its head or with merges only after it, a verdict that holds for the
 head, a record with no verdict line, an unread compare, a non-code pull request and a Dependabot bump; must count the
 `round` verdicts. The record must end in the verdict line the queue reads, and refuse what it would not.
 """

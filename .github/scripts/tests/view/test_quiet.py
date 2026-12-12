@@ -22,6 +22,11 @@ from merging.view import cli, quiet
 RECORD = {"body": "Independent review\nNo findings.", "author_association": "OWNER", "created_at": "t"}
 
 
+def said_by(word: str, at: str = "2026-11-20T10:00:00Z") -> dict:
+    """A record ending in a `word` verdict, as `stage.where` reads it."""
+    return {"body": f"Independent review\nx\n\nVerdict: {word} on abc1234", "author_association": "OWNER", "created_at": at}
+
+
 def ready(labels=(), verdict=None, owed=(), files=("src/a.rs",), said=None, current=True) -> dict:
     return {"number": 7, "state": "OPEN", "isDraft": False, "baseRefName": "main", "headRefName": "7-x",
             "headRefOid": "f" * 40, "labels": [{"name": n} for n in labels], "files": [{"path": f} for f in files],
@@ -75,7 +80,7 @@ class Lines(unittest.TestCase):
             (ready(labels=("queue",), owed=("a desktop look",)), [RECORD], "owes: a desktop look"),
             (ready(verdict="round", current=False), [RECORD], "a round came back"),  # a round's fix, readied
             (ready(verdict="round", said="queue", current=False), [RECORD], "past its `queue` verdict"),
-            (ready(verdict="hold", current=False), [RECORD], "a round came back"),
+            (ready(verdict="hold", current=False), [said_by("round"), said_by("round"), said_by("hold")], "a round came back"),
             (None, None, "unknown"),
             ({**ready(labels=("queue",)), "standing": verdicts.UNREAD}, [RECORD], "unknown"),  # its re-read failed
         ):
@@ -91,6 +96,11 @@ class Lines(unittest.TestCase):
                      {**ready(), "isDraft": True}):
             with self.subTest(pull=pull):
                 self.assertEqual(self.stream(Effects(self.path, pull, [RECORD]), "queue: watch: #7 is ready and unqueued; x"), [])
+
+
+    def test_an_answered_hold_under_two_rounds_is_the_shepherds_and_says_nothing(self):
+        pull = ready(verdict="hold", current=False)
+        self.assertEqual(self.stream(Effects(self.path, pull, [said_by("hold")]), "queue: watch: #7 turned ready."), [])
 
 
 class Prefix(unittest.TestCase):

@@ -58,6 +58,7 @@ from __future__ import annotations
 import re
 from typing import Callable
 
+from dispatch import stage
 from merging import state
 from merging.verdict import reviewed, runlist
 from merging.view import ended, events, shepherding
@@ -98,6 +99,8 @@ def ready_line(number: int, pull: dict | None, comments: list[dict] | None) -> s
     if board.HOLD_LABEL in labels:
         return None  # a decision someone made by hand and acts on
     if standing.get("said") and standing.get("current") is False:
+        if standing["said"] == "hold" and stage.where(pull, comments, False).what == stage.REREAD:
+            return None  # an answered hold the shepherd rereads on its own
         return (f"{PREFIX} #{number} is ready on {str(pull.get('headRefOid', ''))[:7]}, past its"
                 f" `{standing['said']}` verdict on {standing.get('on')}: a round came back, so review it and give"
                 " the new head its own `Verdict:` line.")

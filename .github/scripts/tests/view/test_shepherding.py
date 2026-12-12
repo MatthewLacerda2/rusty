@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 from merging.view import quiet, shepherding
-from tests.view.test_quiet import RECORD, Effects, ready
+from tests.view.test_quiet import RECORD, Effects, ready, said_by
 
 class Flock:
     def __init__(self, status=0):
@@ -50,9 +50,18 @@ class Starts(Case):
                 self.quiet(effects, flock).line("queue: watch: #7 turned ready.")
                 self.assertEqual((flock.started, effects.said), ([7], []))
 
+    def test_an_answered_hold_under_two_rounds_starts_one(self):
+        for sent in (0, 1):
+            with self.subTest(sent=sent):
+                self.path.unlink(missing_ok=True)
+                notes = [*[said_by("round")] * sent, said_by("hold")]
+                effects, flock = Effects(self.path, ready(verdict="hold", current=False), notes), Flock()
+                self.quiet(effects, flock).line("queue: watch: #7 turned ready.")
+                self.assertEqual((flock.started, effects.said), ([7], []))
+
     def test_decided_queued_held_owing_inert_or_draft_starts_none(self):
         for pull, notes in ((ready(), [RECORD]), (ready(labels=("queue",)), []), (ready(labels=("hold",)), []),
-                            (ready(verdict="hold", current=False), [RECORD]),
+                            (ready(verdict="hold", current=False), [said_by("round"), said_by("round"), said_by("hold")]),
                             (ready(verdict="round", current=False, owed=("a look",)), [RECORD]),
                             (ready(files=("docs/x.md",)), []), ({**ready(), "isDraft": True}, []), (None, None)):
             with self.subTest(pull=pull):
