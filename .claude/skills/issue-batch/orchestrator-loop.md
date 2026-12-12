@@ -107,7 +107,9 @@ Per pull request:
    record's `Verdict: queue on <sha>` line takes it into the queue with no
    label (`ci-merge`, *The merge, one tested tree at a time*); add the `queue`
    label only to override a verdict, and `hold` to keep a PR out whatever it
-   says. Check its decisions against the issue. Engine mechanism, a stored format,
+   says. `hold` also stops its review and blocks `make shepherd`
+   for the busy window, so to wait on a desktop measurement put a `Needs:` line
+   in the record instead. Check its decisions against the issue. Engine mechanism, a stored format,
    determinism, CI or the merge path, or a refactor gets the
    `independent-review` skill first; any other code PR gets a `No review: <why>`
    comment (`independent-review`, *Answering the findings*, step 2, says which
