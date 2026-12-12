@@ -183,6 +183,10 @@ class Quiet:
             if self.flock and shepherding.wants(pull, comments):
                 self.tell(self.flock.begin(number, pull, comments))
                 return
+            if self.flock and not shepherding.unsure(pull, comments) and (pull.get("standing") or {}).get("owed"):
+                for said in self.flock.owing(number, pull, comments):  # kept by head: the poll says it no second time
+                    self.fx.say(said)
+                return
             said = ready_line(number, pull, comments)
             if said:
                 self.fx.say(said)
