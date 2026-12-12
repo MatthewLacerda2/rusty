@@ -262,7 +262,7 @@ mod playhead_tests;
 #[doc(hidden)]
 pub mod posed;
 #[cfg(test)]
-mod test_lengths;
+pub(crate) mod test_lengths;
 #[cfg(test)]
 pub(crate) mod test_rig;
 #[cfg(test)]

@@ -201,3 +201,13 @@ mod body_tests;
 mod hits_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod warp_edge_tests;
+#[cfg(test)]
+mod warp_lengths_tests;
+#[cfg(test)]
+mod warp_life_tests;
+#[cfg(test)]
+mod warp_rig;
+#[cfg(test)]
+mod warp_tests;
