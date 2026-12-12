@@ -94,6 +94,8 @@ authored_fields!(scene_state {
         ui_time: Frame, No;
         inspected_reflection_probe: EditRuntime, No;
         mesh_reads: Follow, No;
+        // Its cursor sees a changed or replaced World and walks again.
+        skinned: Follow, No;
         disk_text: DiskRecord, No;
         bake_files: DiskRecord, No;
         history: History, No;

@@ -11,7 +11,7 @@ pub enum Class {
     Identity,
     /// The engine's last disk read or write.
     DiskRecord,
-    /// The meshes' write-log stamp; every applied document re-stamps it.
+    /// Kept from the meshes' write log; every applied document re-stamps it.
     Follow,
     History,
     /// Edit mode's request of the next frame; dropped by Play, Stop, any load.
