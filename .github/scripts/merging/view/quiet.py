@@ -11,6 +11,7 @@ does, so this follows the same log ([`events.Tail`]) and:
   (`after_merge`), saying only what failed; it runs the coders' drain pass
   (`make coders`, `drain`) every [`DRAIN_SECONDS`], as the orchestrator's
   loop did, saying a failing pass once, after [`DRAIN_FAILS`] in a row;
+- **says a coder that ended on a silent draft** ([`ended`], #2754): once per finished run;
 - **starts the shepherd** (`make shepherd PR=N`, [`shepherding`], #2629) on
   a pull request turning ready with no review decision or past its verdict's
   head, and says one line per verdict that is not `queue` (a round sent, and
@@ -57,7 +58,7 @@ from typing import Callable
 
 from merging import state
 from merging.verdict import reviewed, runlist
-from merging.view import events, shepherding
+from merging.view import ended, events, shepherding
 from merging.watch import board
 
 # The file beside the hand-back memory that keeps what has been told.
@@ -153,6 +154,7 @@ class Quiet:
         kept = kept if isinstance(kept, dict) else {}
         self.bug = kept.get("bug") if isinstance(kept.get("bug"), int) else None
         self.red = [m for m in kept.get("red") or [] if isinstance(m, str)]
+        self.ended = [m for m in kept.get("ended") or [] if isinstance(m, str)]
         flock = kept.get("shepherd") if isinstance(kept.get("shepherd"), dict) else {}
         shepherd = getattr(fx, "shepherd", None)
         self.flock = shepherding.Shepherding(shepherd, flock, ready_line) if shepherd else None
@@ -203,9 +205,23 @@ class Quiet:
                 self.fx.say(said)
         if self.flock:
             self.tell(self.flock.poll())
-        if (bug, red) != (self.bug, self.red) or self.comments_kept() != self.heard:
-            self.bug, self.red = bug, red
+        stopped = self.stopped()
+        if (bug, red) != (self.bug, self.red) or stopped != self.ended or self.comments_kept() != self.heard:
+            self.bug, self.red, self.ended = bug, red, stopped
             self.save()
+
+    def stopped(self) -> list[str]:
+        """Say each coder that ended on a silent draft ([`ended`]); what is told so far."""
+        fx = getattr(self.fx, "shepherd", None)
+        if fx is None:
+            return self.ended
+        routines, pulls = fx.coders(), fx.pulls()
+        if routines is None or pulls is None:
+            return self.ended
+        said, told = ended.lines(PREFIX, routines, pulls, fx.thread, self.ended)
+        for line in said:
+            self.fx.say(line)
+        return told
 
     def tell(self, lines: list[str]) -> None:
         """Say `lines`, and keep the shepherd's memory if it moved."""
@@ -215,7 +231,7 @@ class Quiet:
             self.save()
 
     def save(self) -> None:
-        kept = {"bug": self.bug, "red": self.red}
+        kept = {"bug": self.bug, "red": self.red, "ended": self.ended}
         self.heard = self.comments_kept()
         if self.heard:
             kept["comments"] = self.heard
