@@ -8,8 +8,9 @@ const SCOPE: &str = "src/render/";
 const HOME: &str = "src/render/gpu/ops.rs";
 
 const ROWS: &str = "the frame's GPU-call rows";
+const WRITES: &str = "the camera stages' write check (`draw::graph::written`)";
 
-const CALLS: [(&str, &str, &str); 6] = [
+const CALLS: [(&str, &str, &str); 10] = [
     ("begin_render_pass", "counted_render_pass", ROWS),
     ("begin_compute_pass", "counted_compute_pass", ROWS),
     ("submit", "counted_submit", ROWS),
@@ -20,6 +21,22 @@ const CALLS: [(&str, &str, &str); 6] = [
         "counted_write_texture",
         "the staging bound, so its bytes pile up until a submit (`gpu::ops::Staging`)",
     ),
+    (
+        "copy_buffer_to_buffer",
+        "counted_copy_buffer_to_buffer",
+        WRITES,
+    ),
+    (
+        "copy_texture_to_texture",
+        "counted_copy_texture_to_texture",
+        WRITES,
+    ),
+    (
+        "copy_texture_to_buffer",
+        "counted_copy_texture_to_buffer",
+        WRITES,
+    ),
+    ("clear_buffer", "counted_clear_buffer", WRITES),
 ];
 
 pub fn check_file(path: &str, source: &str, test: &[bool]) -> Vec<Finding> {

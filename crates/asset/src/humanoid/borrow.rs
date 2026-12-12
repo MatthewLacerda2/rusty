@@ -15,23 +15,44 @@ pub struct Source {
     pub clips: Vec<AnimationClip>,
 }
 
+/// Named after the source file, as Unity names a take.
+// sorted: a set of names, matched exactly
+const GENERIC_TAKES: &[&str] = &["Animation", "Take 001", "mixamo.com"];
+
 impl Source {
-    pub fn of(path: &str, asset: ImportedAsset, settings: &HumanoidSettings) -> Option<Self> {
-        let sub =
-            (asset.sub_meshes.into_iter()).find(|s| s.skin.is_some() && !s.clips.is_empty())?;
-        let skin = sub.skin?;
+    /// `rig`: a rig-only file's skeleton.
+    pub fn of(
+        path: &str,
+        asset: ImportedAsset,
+        settings: &HumanoidSettings,
+        rig: impl FnOnce() -> Option<(SkinData, Vec<AnimationClip>)>,
+    ) -> Option<Self> {
+        let skinned = (asset.sub_meshes.into_iter())
+            .find(|s| s.skin.is_some() && !s.clips.is_empty())
+            .and_then(|s| Some((s.skin?, s.clips)));
+        let (skin, clips) = skinned.or_else(rig)?;
         let map = BoneMap::resolve(&skin, settings);
         warn_problems(path, &map);
-        if let Some(lost) = root_travel_lost(&skin, &map, &sub.clips) {
+        if let Some(lost) = root_travel_lost(&skin, &map, &clips) {
             log::warn!("[Asset] {path}: {lost}");
         }
+        let clips = clips.into_iter().map(|c| named_for(c, path)).collect();
         Some(Self {
             path: path.to_string(),
             skin,
             map,
-            clips: sub.clips,
+            clips,
         })
     }
+}
+
+fn named_for(mut clip: AnimationClip, path: &str) -> AnimationClip {
+    if GENERIC_TAKES.contains(&clip.name.as_str()) {
+        if let Some(stem) = Path::new(path).file_stem() {
+            clip.name = stem.to_string_lossy().into_owned();
+        }
+    }
+    clip
 }
 
 /// `load` reads a source model with its own settings, never its own borrowed clips, so two

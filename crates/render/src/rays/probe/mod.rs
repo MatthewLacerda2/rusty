@@ -145,7 +145,7 @@ pub(super) fn read(r: &Renderer, buffer: &wgpu::Buffer) -> Vec<u8> {
         mapped_at_creation: false,
     });
     let mut encoder = r.device.create_command_encoder(&Default::default());
-    encoder.copy_buffer_to_buffer(buffer, 0, &staging, 0, buffer.size());
+    encoder.counted_copy_buffer_to_buffer((buffer, 0), (&staging, 0), buffer.size());
     r.queue.counted_submit(std::iter::once(encoder.finish()));
     staging.slice(..).map_async(wgpu::MapMode::Read, |_| ());
     r.device.poll(wgpu::PollType::wait_indefinitely()).ok();

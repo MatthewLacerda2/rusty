@@ -3,6 +3,7 @@
 
 use crate::draw::camera::buffer::Slot;
 use crate::draw::camera::CameraCtx;
+use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::DEPTH_FORMAT;
 use crate::postfx::effects::taa;
 use crate::{RenderView, Renderer};
@@ -33,7 +34,7 @@ impl Renderer {
         };
         let from = view.depth_texture.as_image_copy();
         let encoder = ctx.commands.encoder();
-        encoder.copy_texture_to_texture(from, kept.as_image_copy(), size);
+        encoder.counted_copy_texture_to_texture(from, kept.as_image_copy(), size);
     }
 
     /// Under TAA upscaling the output and the scene depth differ in size: no pass attaches both.

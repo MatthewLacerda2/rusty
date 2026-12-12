@@ -1,6 +1,7 @@
 use super::super::cubemap::CubemapTexture;
 use super::super::upload::block_extent;
 use super::ProbeArray;
+use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
 use crate::gpu::textures::compressed::gpu_bytes;
 
@@ -66,7 +67,7 @@ pub(super) fn copy_cube(
 ) {
     for level in 0..cube.texture.mip_level_count() {
         let size = block_extent(cube.texture.format(), (cube.size >> level).max(1));
-        encoder.copy_texture_to_texture(
+        encoder.counted_copy_texture_to_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &cube.texture,
                 mip_level: level,

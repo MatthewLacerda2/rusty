@@ -16,7 +16,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
 
 ## The retained scene
 - **A camera's mesh solids come from `render::scene`, not a walk of the ECS**. The
-  extract (`Renderer::extract_scene`, once per frame in `prepare_frame`) keeps one
+  extract (`Renderer::extract_scene`, once per frame in the `extract` frame stage) keeps one
   `RenderObject` per mesh entity per scene, updated from the change log
   (`ecs::changes`): a move re-places the object, any other change re-derives it, and a
   frame that changed nothing walks no object. A camera only culls the objects and
@@ -48,7 +48,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   per-object value the shader reads goes into `ObjectData` (Rust and
   `forward/bindings.wgsl`), written in `pose_object`; a per-view one into
   `InstanceData`, and the fragment stage gets it through `VertexOutput::instance`,
-  since it is at its 8 storage buffers and never binds the instances.
+  which binds 8 of its 16 storage buffers and never the instances.
 - **A material's record lives on the GPU in its slot too**: one
   `MaterialData` per (scene, library material, `Variant`) in the material table
   (`scene/records.rs`), written where it changed; a batch key names the slot
@@ -142,11 +142,11 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   branch leaves them undefined (on Metal they change frame to frame).
   No gate holds it: naga's validator skips the fragment stage's uniformity check, and
   a text match can't tell a per-pixel branch from a uniform one.
-- **The forward fragment stage binds all 16 of its samplers** (the engine's cap, wgpu's
-  default; none free), counted from the layouts by `setup::limits`' test. A new engine-owned
-  texture in group 0 reads through the shared `s_linear_clamp`
-  (`gpu::linear_clamp`), not a sampler of its own; a new material map shares a
-  sibling map's sampler, or one is freed first.
+- **The forward fragment stage binds 16 of its 32 samplers** (16 free), all 25 of its
+  sampled textures and 8 of its 16 storage buffers, counted from the layouts by `setup::limits`'
+  test against the floors the device asks for. A new engine-owned texture in group 0 reads
+  through the shared `s_linear_clamp` (`gpu::linear_clamp`), not a sampler of its own; a
+  floor is raised only as far as every Vulkan adapter kept reports.
 - `render::gpu::shaders::ShaderRegistry` reads shaders from disk at runtime, so a
   shader edit needs no Rust rebuild.
 - **A mip level that varies from pixel to pixel is read through a sampler**
@@ -156,8 +156,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   the draw may use either.
 - wgpu, naga and naga_oil upgrade as a unit (`Cargo.toml`).
 
-## Reuse `render::gpu`
-Before building a layout or pipeline by hand, use these:
+## Reuse `render::gpu` before building a layout or pipeline by hand
 - `render::gpu::layout_entries`: one uniform, texture, sampler, depth or storage entry.
 - `render::gpu::groups`: the solid path's bind-group indices (`rusty_shadergen::groups`,
   by how often each changes, the per-draw group last). A solid-path pipeline layout is
@@ -172,10 +171,13 @@ Before building a layout or pipeline by hand, use these:
   (`is_sky`, `nearer`, `behind`, `before_near`, `on_far_plane`), never a 0 or 1 of its
   own. `make rules` (`depth-direction`) holds the Rust side; no check holds the WGSL,
   since a shader's `>= 1.0` or `max(` is mostly a colour or a weight, not depth.
-- `render::gpu::commands::Commands`: a camera's stages record into its one
-  encoder (`CameraCtx::commands`) and never make or submit their own; a read-back
-  maps through `Commands::after_send`, and a mid-camera change to a buffer a pass
-  already read is a recorded copy (`draw::camera::buffer`) or a `Commands::flush`.
+- `render::gpu::commands::Commands`: the frame's stages (`draw::frame::passes`, state on
+  `FrameCtx`) and a camera's (`CAMERA_PASSES`, into `CameraCtx::commands`) are rows declaring
+  `[reads, writes, uploads]`: new per-frame work is a row, never a line in `render`. One
+  check walks the frame rows with the camera rows spliced in where they run
+  (`draw::graph::order`; a read before its writer is only last frame's), and debug builds
+  panic on an undeclared counted write (a shared resource's objects go in `draw::graph::tags`).
+  A read-back maps through `after_send`; an upload after a read is a recorded copy or a `flush`.
 - `render::gpu::kept::Kept`: a bind group or draw kept across frames, rebuilt only
   when a resource its key names was replaced (the Hi-Z cull's, SSR's targets).
 - `render::gpu::fullscreen::Fullscreen`: any fullscreen-triangle pass (post-FX, SSAO,
