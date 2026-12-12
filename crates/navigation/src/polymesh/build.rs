@@ -19,12 +19,7 @@ use crate::{NavigationGraph, TileKey};
 const MAX_POLYS: usize = 0x7fff;
 const MAX_VERTS: usize = 0xfffe;
 
-struct Outlined {
-    compact: Compact,
-    contours: Vec<Contour>,
-}
-
-fn outline(g: &NavigationGraph, key: TileKey) -> Outlined {
+fn outline(g: &NavigationGraph, key: TileKey) -> Vec<Contour> {
     let compact = Compact::new(g, key);
     let (reg, _) = monotone(&compact);
     let mut area = BTreeMap::new();
@@ -40,7 +35,7 @@ fn outline(g: &NavigationGraph, key: TileKey) -> Outlined {
         })
         .filter(|c| c.verts.len() >= 3)
         .collect();
-    Outlined { compact, contours }
+    contours
 }
 
 impl NavigationGraph {
@@ -73,7 +68,7 @@ impl NavigationGraph {
         for &k in keys {
             need.extend((0..4).map(|d| next(k, d)));
         }
-        let outlined: BTreeMap<TileKey, Outlined> = need
+        let outlined: BTreeMap<TileKey, Vec<Contour>> = need
             .into_iter()
             .filter(|&k| self.tiles.tile(k).is_some())
             .map(|k| (k, outline(self, k)))
@@ -83,7 +78,7 @@ impl NavigationGraph {
                 self.polygons.remove(&k);
                 continue;
             };
-            let around = [0, 1, 2, 3].map(|d| outlined.get(&next(k, d)).map(|o| &o.contours[..]));
+            let around = [0, 1, 2, 3].map(|d| outlined.get(&next(k, d)).map(|o| &o[..]));
             let mesh = self.polygons_of(k, own, around);
             self.polygons.insert(k, mesh);
         }
@@ -92,11 +87,11 @@ impl NavigationGraph {
     fn polygons_of(
         &self,
         key: TileKey,
-        own: &Outlined,
+        own: &[Contour],
         around: [Option<&[Contour]>; 4],
     ) -> TilePolyMesh {
         let side = self.tiles.side;
-        let mut contours = own.contours.clone();
+        let mut contours = own.to_vec();
         stitch(&mut contours, side, around, 0.5 * self.agent_height);
         let mut m = TilePolyMesh::empty(key, side, self.grid_spacing);
         let mut index: BTreeMap<(i32, i32, u32), u16> = BTreeMap::new();
@@ -145,12 +140,12 @@ impl NavigationGraph {
             }
         }
         m.polys = connect(&polys, &portals);
-        self.add_detail(&mut m, own);
+        self.add_detail(&mut m, key);
         m.tree = tree::build(&m);
         m
     }
 
-    fn add_detail(&self, m: &mut TilePolyMesh, own: &Outlined) {
+    fn add_detail(&self, m: &mut TilePolyMesh, key: TileKey) {
         let tol = DETAIL_MAX_ERROR_CELLS * self.grid_spacing;
         let reach = 0.5 * self.agent_height;
         let corner = m.corner;
@@ -165,7 +160,7 @@ impl NavigationGraph {
             let edges: Vec<DetailVert> = (0..n)
                 .flat_map(|i| edge_points(corners[i], corners[(i + 1) % n], &height_at, tol))
                 .collect();
-            let inside = self.candidates(&own.compact, &corners);
+            let inside = self.candidates(key, &corners);
             let (extra, tris) = detail(&corners, &edges, &inside, (tol, reach));
             m.detail.push(PolyDetail {
                 vert_base: m.detail_verts.len() as u32,
@@ -201,7 +196,8 @@ impl NavigationGraph {
                         index: index as u32,
                     };
                     let y = self.surface_y(s, wx, wz);
-                    if (y - near).abs() <= reach && best.is_none_or(|b| y > b) {
+                    let walkable = self.spans[index].area != crate::NOT_WALKABLE_AREA;
+                    if walkable && (y - near).abs() <= reach && best.is_none_or(|b| y > b) {
                         best = Some(y);
                     }
                 }
@@ -210,7 +206,7 @@ impl NavigationGraph {
         best
     }
 
-    fn candidates(&self, c: &Compact, corners: &[PolyVert]) -> Vec<Sample> {
+    fn candidates(&self, key: TileKey, corners: &[PolyVert]) -> Vec<Sample> {
         let (lo, hi) = corners
             .iter()
             .fold(((u16::MAX, u16::MAX), (0, 0)), |(lo, hi), v| {
@@ -219,7 +215,12 @@ impl NavigationGraph {
                     (hi.0.max(v.x), hi.1.max(v.z)),
                 )
             });
-        let cells = |a: u16, b: u16| i32::from(a) / 2..(i32::from(b) / 2).min(c.side);
+        let side = self.tiles.side;
+        let origin = (
+            key.0 * side - self.tiles.origin.0,
+            key.1 * side - self.tiles.origin.1,
+        );
+        let cells = |a: u16, b: u16| i32::from(a) / 2..(i32::from(b) / 2).min(side);
         let mut out = Vec::new();
         for lz in cells(lo.1, hi.1) {
             for lx in cells(lo.0, hi.0) {
@@ -227,11 +228,21 @@ impl NavigationGraph {
                 if !strictly_inside(corners, x, z) {
                     continue;
                 }
-                let cell = (lz * c.side + lx) as usize;
-                for s in &c.spans[c.cell_start[cell] as usize..c.cell_start[cell + 1] as usize] {
-                    let w = self.cell_center(s.span.gx, s.span.gz);
-                    let y = self.surface_y(s.span, w.x, w.z);
-                    out.push(Sample { x, z, y });
+                let (gx, gz) = (origin.0 + lx, origin.1 + lz);
+                let w = self.cell_center(gx, gz);
+                for index in self.span_range(gx, gz) {
+                    let s = crate::SpanRef {
+                        gx,
+                        gz,
+                        index: index as u32,
+                    };
+                    if self.spans[index].area != crate::NOT_WALKABLE_AREA {
+                        out.push(Sample {
+                            x,
+                            z,
+                            y: self.surface_y(s, w.x, w.z),
+                        });
+                    }
                 }
             }
         }

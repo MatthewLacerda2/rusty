@@ -64,7 +64,7 @@ pub(crate) fn plan(last: Option<NavMeshRevision>, nav: &NavigationGraph) -> Opti
     })
 }
 
-/// Its address and its grid.s shape.
+/// Its address and its grid's shape.
 fn source(nav: &NavigationGraph) -> NavMeshSource {
     NavMeshSource {
         instance: std::ptr::from_ref(nav) as usize,
