@@ -40,7 +40,7 @@ impl NavigationGraph {
         if agent.path_cursor + 1 >= agent.cached_path.len() {
             return false;
         }
-        self.span_under(agent.cached_path[agent.path_cursor])
+        self.poly_under(agent.cached_path[agent.path_cursor])
             .is_none()
     }
 
@@ -178,7 +178,7 @@ mod tests {
         graph.plan_agent_path(&mut agent, Vec3::new(5.0, 0.0, 15.0));
         let end = *agent.cached_path.last().expect("a path");
         assert!(
-            graph.span_under(end).is_some(),
+            graph.poly_under(end).is_some(),
             "ends on the navmesh: {end}"
         );
         assert_eq!(end.y, 0.0, "on the floor, not at the target's height");

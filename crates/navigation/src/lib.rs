@@ -22,6 +22,7 @@ mod obstacle;
 mod offmesh;
 mod origin;
 mod path;
+mod poly;
 mod polymesh;
 mod pool;
 #[cfg(test)]
@@ -53,6 +54,7 @@ pub use grid::{
 pub use obstacle::{tick_obstacles, ObstacleVolume};
 pub use offmesh::{LinkEnd, OffMeshLink, OffMeshLinkData, OffMeshLinkKind};
 pub use path::{path_length, NavPath, NavPathStatus, NavRaycastHit};
+pub use poly::PolyRef;
 pub use polymesh::{
     BvNode, DetailVert, Poly, PolyDetail, PolyVert, TilePolyMesh, DETAIL_MAX_ERROR_CELLS,
     MAX_EDGE_ERROR, MAX_POLY_VERTS, NO_NEIGHBOUR, TILE_EDGE,

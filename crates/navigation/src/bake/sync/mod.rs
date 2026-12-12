@@ -1,6 +1,5 @@
 //! A settings, spacing or tile-side change is a full bake; a bounds change keeps the tiles
-//! (`grow.rs`). Connectivity is computed on demand, so only off-mesh links, the search in flight
-//! and the island map are carried, never across a bounds change.
+//! (`grow.rs`). Only off-mesh links are carried.
 
 mod grow;
 
@@ -75,11 +74,9 @@ impl NavigationGraph {
         let (mut dirty, link_dirty) = (on_grid(dirty), on_grid(link_dirty));
         if !regrow && dirty.is_empty() && link_dirty.is_empty() {
             self.bake_state = Some(st);
-            self.islands.still();
             return Rebake::Unchanged;
         }
         dirty.extend(moved);
-        let before = (!regrow).then(|| self.cells_before_rebake()).flatten();
         let mut changed = self.rebake_regions(scene, &mut st, dirty);
         self.defer_polygons_over(&changed);
         self.offmesh.authored = self.resolve_authored(&st.inputs.link_keys());
@@ -87,19 +84,14 @@ impl NavigationGraph {
         changed.extend(link_dirty);
         let changed = merge_overlapping(changed);
         self.bake_generation = self.bake_generation.wrapping_add(1);
-        let renumbered = self.compact_if_wasteful(&mut st) | regrow;
-        let logged = (!renumbered).then(|| changed.clone());
+        self.compact_if_wasteful(&mut st);
+        let logged = (!regrow).then(|| changed.clone());
         st.log.record(self.bake_generation, logged);
         self.bake_state = Some(st);
-        if !renumbered {
-            self.carry_search(before.as_ref(), &changed, &scene.nav_settings);
-            self.carry_islands(before.as_ref(), &changed);
-        }
         Rebake::Incremental(changed)
     }
 
-    /// Every id moves, so nothing is carried.
-    fn compact_if_wasteful(&mut self, st: &mut BakeState) -> bool {
+    fn compact_if_wasteful(&mut self, st: &mut BakeState) {
         if st.raw.tiles.wasteful(&st.raw.spans) {
             st.raw.tiles.compact(&mut st.raw.spans);
         }
@@ -107,7 +99,6 @@ impl NavigationGraph {
         if wasteful {
             self.tiles.compact(&mut self.spans);
         }
-        wasteful
     }
 
     pub(super) fn rebake_regions(

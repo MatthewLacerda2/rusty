@@ -1,12 +1,8 @@
-mod carry;
-mod quiet;
-
 use glam::Vec3;
 
 use super::super::super::astar::MAX_SEARCH_NODES;
-use super::super::super::test_support::{add_box, add_floor, ground};
-use super::super::super::{NavBounds, NavigationGraph, ALL_AREAS};
-use super::super::NodePool;
+use super::super::super::test_support::{add_box, add_floor};
+use super::super::super::{NavBounds, NavPathStatus, NavigationGraph, ALL_AREAS};
 use super::UNREACHABLE_SEARCH_NODES;
 use rusty_scene::Scene;
 
@@ -28,15 +24,11 @@ fn a_goal_on_an_island_is_searched_briefly() {
     let start = g.snap(Vec3::new(2.0, 0.0, 2.0)).expect("floor");
     let top = g.snap(Vec3::new(33.0, 2.0, 33.0)).expect("crate top");
     let floor = g.snap(Vec3::new(38.0, 0.0, 38.0)).expect("floor");
-    assert!(
-        g.spans.len() as u32 > UNREACHABLE_SEARCH_NODES,
-        "the cap bites"
-    );
     assert_eq!(g.search_cap(start, top), UNREACHABLE_SEARCH_NODES);
     assert_eq!(g.search_cap(start, floor), MAX_SEARCH_NODES);
-    let (path, complete) = g.find_path_masked(start, top, ALL_AREAS);
-    assert!(!complete, "partial");
-    let end = g.span_world(*path.last().expect("a path"));
+    let path = g.calculate_path(Vec3::new(2.0, 0.0, 2.0), Vec3::new(33.0, 2.0, 33.0));
+    assert_eq!(path.status, NavPathStatus::Partial);
+    let end = *path.corners.last().expect("a path");
     assert!(
         end.y < 0.5 && end.x > 20.0,
         "but headed for the crate: {end}"
@@ -44,40 +36,33 @@ fn a_goal_on_an_island_is_searched_briefly() {
 }
 
 #[test]
-fn an_unreachable_goal_costs_at_most_the_node_cap() {
-    let mut g = NavigationGraph::new(0.0, 300.0, 0.0, 300.0, 1.0);
-    let goal = g.span_refs().last().expect("spans");
-    g.spans[goal.index as usize].area = 5;
-    let start = g.span_refs().next().expect("spans");
-    let mut pool = NodePool::default();
-    pool.begin(g.spans.len());
-    let mut search = g.begin_search(start, goal, ALL_AREAS & !(1 << 5), &mut pool);
-    let mut budget = u32::MAX;
-    let (path, complete) = g
-        .step_search(&mut search, &mut pool, &mut budget)
-        .expect("ends");
-    assert!(!complete && path.len() > 1, "a partial path");
-    assert!(search.capped(), "spent the whole cap");
+fn a_goal_in_a_masked_out_area_ends_partial_beside_it() {
+    let mut g = NavigationGraph::new(0.0, 30.0, 0.0, 30.0, 1.0);
+    let mut span = g.spans_at(30, 30)[0];
+    span.area = 5;
+    g.set_column(30, 30, &[span]);
+    let path = g.calculate_path_masked(
+        Vec3::ZERO,
+        Vec3::new(30.0, 0.0, 30.0),
+        ALL_AREAS & !(1 << 5),
+    );
+    assert_eq!(path.status, NavPathStatus::Partial);
+    let end = *path.corners.last().expect("a partial path");
     assert!(
-        g.spans.len() as u32 > MAX_SEARCH_NODES,
-        "the cap, not the mesh, ended it"
+        end.distance(Vec3::new(30.0, 0.0, 30.0)) < 1.0,
+        "beside the goal: {end}"
     );
 }
 
 #[test]
-fn a_cell_reached_only_diagonally_is_reachable() {
-    let mut g = NavigationGraph::new(0.0, 4.0, 0.0, 4.0, 1.0);
-    let s = g.max_step * 0.75;
-    for (gx, gz, y) in [(2, 1, s), (1, 2, s), (2, 2, -s)] {
-        let i = g.span_range(gx, gz).start;
-        g.spans[i].y = y;
-    }
-    for (gx, gz) in [(3, 2), (2, 3)] {
-        g.set_column(gx, gz, &[]);
-    }
-    let (start, sunk) = (g.snap(Vec3::ZERO).expect("floor"), ground(&g, 2, 2));
-    assert!(g.neighbour(sunk, -1, 0).is_none() && g.neighbour(sunk, 0, -1).is_none());
-    let (_, complete) = g.find_path_masked(start, sunk, ALL_AREAS);
-    assert!(complete, "A* steps in diagonally");
-    assert_eq!(g.search_cap(start, sunk), MAX_SEARCH_NODES);
+fn the_map_is_built_once_per_change_of_the_polygons() {
+    let mut g = level();
+    let (a, b) = (Vec3::new(2.0, 0.0, 2.0), Vec3::new(38.0, 0.0, 38.0));
+    g.calculate_path(a, b);
+    g.calculate_path(b, a);
+    assert_eq!(g.islands.builds.get(), 1, "built once for both");
+    let span = g.spans_at(20, 20)[0];
+    g.set_column(20, 20, &[span]);
+    g.calculate_path(a, b);
+    assert_eq!(g.islands.builds.get(), 2, "the polygons changed");
 }

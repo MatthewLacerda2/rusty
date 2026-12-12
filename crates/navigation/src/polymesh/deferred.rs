@@ -18,10 +18,14 @@ pub(crate) struct PolygonBuilds {
 
 impl NavigationGraph {
     pub(crate) fn defer_polygons_over(&mut self, rects: &[CellRect]) {
+        let mut gone = Vec::new();
         for &r in rects {
             for k in self.tiles.keys_over(self.polygon_rect(r)) {
-                self.polygons.remove(&k);
+                gone.extend(self.polygons.remove(&k).map(|_| k));
             }
+        }
+        if !gone.is_empty() {
+            self.polygons_changed(Some(gone));
         }
         self.polygon_builds.deferred |= !rects.is_empty();
     }

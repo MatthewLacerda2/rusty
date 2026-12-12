@@ -53,11 +53,11 @@ fn path_around_a_wall_turns_only_at_its_end_and_cuts_across() {
             .expect("on the mesh");
         assert!(!walk.hit, "leg {leg:?} crosses unwalkable ground");
     }
-    let staircase = g.path_between(v(2.0, 2.0), v(8.0, 2.0)).expect("a path");
-    let cells: Vec<Vec3> = staircase.iter().map(|&s| g.span_world(s)).collect();
+    let corridor = g.path_between(v(2.0, 2.0), v(8.0, 2.0)).expect("a path");
+    let mids: Vec<Vec3> = corridor.iter().map(|&r| g.corners(r).centre()).collect();
     assert!(
-        path_length(&path.corners) < path_length(&cells),
-        "shorter than the cell path"
+        path_length(&path.corners) < v(2.0, 2.0).distance(mids[0]) + path_length(&mids),
+        "shorter than polygon to polygon"
     );
 }
 

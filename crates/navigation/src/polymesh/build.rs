@@ -83,6 +83,7 @@ impl NavigationGraph {
             let mesh = self.polygons_of(k, own, around);
             self.polygons.insert(k, mesh);
         }
+        self.polygons_changed(Some(keys.iter().copied().collect()));
     }
 
     fn polygons_of(

@@ -141,7 +141,7 @@ impl NavigationGraph {
         scene.world.set_world_position(t.id, new_pos);
     }
 
-    /// Stands on the span it reached, not the column's highest floor.
+    /// An unfinished walk drops its axis: a wall slide.
     pub(super) fn slide(
         &self,
         agent: &mut NavMeshAgentComponent,
@@ -149,34 +149,26 @@ impl NavigationGraph {
         delta_time: f32,
     ) -> Vec3 {
         let current_pos = agent.feet(body);
-        let Some(from) = self.span_under(current_pos) else {
+        let Some(mut on) = self.poly_under(current_pos) else {
             agent.velocity = Vec3::ZERO;
             return body;
         };
         let mut final_pos = current_pos;
-        let mut on = from;
-
-        let proposed_x = current_pos + Vec3::new(agent.velocity.x * delta_time, 0.0, 0.0);
-        let (gx, gz) = self.world_to_grid(proposed_x);
-        match self.link_to(from, gx, gz) {
-            Some(s) => {
-                final_pos.x = proposed_x.x;
-                on = s;
+        let step = agent.velocity * delta_time;
+        for (axis, d) in [
+            (0, Vec3::new(step.x, 0.0, 0.0)),
+            (2, Vec3::new(0.0, 0.0, step.z)),
+        ] {
+            if d == Vec3::ZERO {
+                continue;
             }
-            None => agent.velocity.x = 0.0,
-        }
-
-        let proposed_z = final_pos + Vec3::new(0.0, 0.0, agent.velocity.z * delta_time);
-        let (gx, gz) = self.world_to_grid(proposed_z);
-        match self.link_to(from, gx, gz) {
-            Some(s) => {
-                final_pos.z = proposed_z.z;
-                on = s;
+            let walk = self.trace(on, final_pos, final_pos + d, |_| true);
+            match walk.hit {
+                false => (final_pos, on) = (final_pos + d, walk.poly),
+                true => agent.velocity[axis] = 0.0,
             }
-            None => agent.velocity.z = 0.0,
         }
-
-        final_pos.y = self.surface_y(on, final_pos.x, final_pos.z);
+        final_pos.y = self.closest_on(on, final_pos).y;
         agent.body(final_pos)
     }
 }

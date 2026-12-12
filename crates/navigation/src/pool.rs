@@ -1,129 +1,62 @@
-//! Detour's `dtNodePool`. Each slot carries a **generation stamp**: a query bumps the generation
-//! and an older slot reads as unreached, so starting a query is O(1) instead of filling
-//! navmesh-sized arrays. A nested search finds the scratch borrowed and runs on a fresh pool. A
-//! stale slot reads exactly as a fresh one, so reuse keeps paths byte-identical.
+//! Detour's `dtNodePool`: one node per polygon a search reached, holding its cost, the polygon it
+//! came from and the point it entered at. It grows with what the search reached, never with the
+//! navmesh, so starting a search is O(1).
 
-use super::SpanRef;
-use std::cell::RefCell;
+use std::collections::BTreeSet;
 
-#[derive(Clone, Copy)]
-struct Slot {
-    stamp: u32,
-    g: f32,
-    from: Option<SpanRef>,
-}
+use glam::Vec3;
 
-const UNREACHED: Slot = Slot {
-    stamp: 0,
-    g: f32::INFINITY,
-    from: None,
-};
+use super::poly::PolyRef;
+use super::TileKey;
+use rusty_core::collections::Map;
 
-#[derive(Default)]
-pub(crate) struct NodePool {
-    slots: Vec<Slot>,
-    /// Never 0, which only [`UNREACHED`] carries.
-    generation: u32,
-}
-
-impl NodePool {
-    pub(crate) fn begin(&mut self, spans: usize) {
-        if self.slots.len() < spans {
-            self.slots.resize(spans, UNREACHED);
-        }
-        self.generation = self.generation.wrapping_add(1);
-        if self.generation == 0 {
-            // Wrapped after 2³² queries: clear the stamps once so no old slot
-            // can pass for the new generation.
-            self.slots.fill(UNREACHED);
-            self.generation = 1;
-        }
-    }
-
-    fn slot(&self, index: u32) -> Slot {
-        match self.slots[index as usize] {
-            s if s.stamp == self.generation => s,
-            _ => UNREACHED,
-        }
-    }
-
-    pub(crate) fn covers(&self, index: u32) -> bool {
-        (index as usize) < self.slots.len()
-    }
-
-    pub(crate) fn g(&self, index: u32) -> f32 {
-        self.slot(index).g
-    }
-
-    pub(crate) fn came_from(&self, index: u32) -> Option<SpanRef> {
-        self.slot(index).from
-    }
-
-    pub(crate) fn set(&mut self, index: u32, g: f32, from: Option<SpanRef>) {
-        self.slots[index as usize] = Slot {
-            stamp: self.generation,
-            g,
-            from,
-        };
-    }
-}
-
-impl NodePool {
-    pub(crate) fn remap(&mut self, spans: usize, remap: &dyn Fn(u32) -> Option<SpanRef>) -> bool {
-        let generation = self.generation;
-        let mut moved = Vec::new();
-        for (i, s) in self
-            .slots
-            .iter()
-            .enumerate()
-            .filter(|(_, s)| s.stamp == generation)
-        {
-            let at = remap(i as u32).map(|r| r.index);
-            let from = s.from.map(|f| remap(f.index));
-            let (Some(at), None | Some(Some(_))) = (at, from) else {
-                return false;
-            };
-            moved.push((at, s.g, from.flatten()));
-        }
-        self.begin(spans);
-        for (at, g, from) in moved {
-            self.set(at, g, from);
-        }
-        true
-    }
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Node {
+    pub g: f32,
+    pub from: Option<PolyRef>,
+    /// Where the search entered the polygon: the midpoint of the portal it came over, the
+    /// start point, or a link's landing.
+    pub pos: Vec3,
 }
 
 #[derive(Default)]
-pub(crate) struct SearchScratch(RefCell<NodePool>);
+pub(crate) struct NodePool(Map<PolyRef, Node>);
 
-impl SearchScratch {
-    pub(crate) fn with<R>(&self, spans: usize, search: impl FnOnce(&mut NodePool) -> R) -> R {
-        let run = |pool: &mut NodePool| {
-            pool.begin(spans);
-            search(pool)
-        };
-        match self.0.try_borrow_mut() {
-            Ok(mut pool) => run(&mut pool),
-            Err(_) => run(&mut NodePool::default()),
-        }
+impl NodePool {
+    pub(crate) fn begin(&mut self) {
+        self.0.clear();
     }
 
-    /// A search that runs meanwhile works on the empty pool left in its place.
-    pub(crate) fn take(&self, spans: usize) -> NodePool {
-        let mut pool = match self.0.try_borrow_mut() {
-            Ok(mut shared) => std::mem::take(&mut *shared),
-            Err(_) => NodePool::default(),
-        };
-        pool.begin(spans);
-        pool
+    pub(crate) fn get(&self, r: PolyRef) -> Option<Node> {
+        self.0.get(&r).copied()
     }
 
-    pub(crate) fn restore(&self, pool: NodePool) {
-        if let Ok(mut shared) = self.0.try_borrow_mut() {
-            if shared.slots.len() < pool.slots.len() {
-                *shared = pool;
+    pub(crate) fn g(&self, r: PolyRef) -> f32 {
+        self.0.get(&r).map_or(f32::INFINITY, |n| n.g)
+    }
+
+    pub(crate) fn set(&mut self, r: PolyRef, node: Node) {
+        self.0.insert(r, node);
+    }
+
+    /// The tiles of every polygon reached: a change elsewhere leaves the search as it is.
+    pub(crate) fn tiles(&self) -> BTreeSet<TileKey> {
+        self.0.keys().map(|r| r.tile).collect()
+    }
+
+    /// The polygons from the start to `to`.
+    pub(crate) fn corridor(&self, to: PolyRef) -> Vec<PolyRef> {
+        let mut path = vec![to];
+        let mut at = to;
+        while let Some(prev) = self.get(at).and_then(|n| n.from) {
+            if path.len() > self.0.len() {
+                break; // a cycle cannot form, but a corrupt pool must not hang the tick
             }
+            path.push(prev);
+            at = prev;
         }
+        path.reverse();
+        path
     }
 }
 
