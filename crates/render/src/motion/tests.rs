@@ -49,19 +49,19 @@ fn a_camera_reprojects_through_last_frame_and_a_cut_forgets_it() {
 fn an_entity_has_last_frames_pose_only_if_it_was_drawn_then() {
     let (k, mut h) = (key(SceneId::next(), None), MotionHistory::default());
     h.begin(k, &one(Mat4::IDENTITY));
-    h.record(7, at(1.0), &[]);
+    h.record((7, 7), at(1.0), &[]);
     assert!(
-        h.pose(7).is_none(),
+        h.pose((7, 7)).is_none(),
         "this frame's pose is next frame's history"
     );
     h.end();
     h.begin(k, &one(Mat4::IDENTITY));
-    assert_eq!(h.pose(7).map(|p| p.model), Some(at(1.0)));
+    assert_eq!(h.pose((7, 7)).map(|p| p.0), Some(at(1.0)));
     h.end();
     h.begin(k, &one(Mat4::IDENTITY));
-    assert!(h.pose(7).is_none(), "not drawn last frame: no history");
+    assert!(h.pose((7, 7)).is_none(), "not drawn last frame: no history");
     h.clear();
-    assert!(h.pose(7).is_none());
+    assert!(h.pose((7, 7)).is_none());
 }
 
 #[test]
@@ -70,14 +70,14 @@ fn track_gives_an_instance_its_last_pose_and_palette() {
     let (mut joints, mut first) = (Vec::new(), InstanceData::IDENTITY);
     let rig = [at(1.0), at(2.0)];
     h.begin(k, &one(Mat4::IDENTITY));
-    track(&mut h, 3, (at(5.0), &rig), &mut joints, &mut first);
+    track(&mut h, (3, 3), (at(5.0), &rig), &mut joints, &mut first);
     assert_eq!(first.motion, 0, "a first draw moves with the camera only");
     assert!(joints.is_empty(), "and appends nothing");
     h.end();
 
     h.begin(k, &one(Mat4::IDENTITY));
     let (mut joints, mut second) = (vec![[0.0; 16]; 2], InstanceData::IDENTITY);
-    track(&mut h, 3, (at(6.0), &rig), &mut joints, &mut second);
+    track(&mut h, (3, 3), (at(6.0), &rig), &mut joints, &mut second);
     assert_eq!(
         second.motion, 3,
         "after this frame's palette and the identity"
@@ -88,14 +88,20 @@ fn track_gives_an_instance_its_last_pose_and_palette() {
 
     h.begin(k, &one(Mat4::IDENTITY));
     let (mut joints, mut third) = (Vec::new(), InstanceData::IDENTITY);
-    track(&mut h, 3, (at(7.0), &rig[..1]), &mut joints, &mut third);
+    track(
+        &mut h,
+        (3, 3),
+        (at(7.0), &rig[..1]),
+        &mut joints,
+        &mut third,
+    );
     assert_eq!(third.motion, 1);
     assert_eq!(joints, [at(6.0), at(1.0)].map(|m| m.to_cols_array()));
     h.end();
 
     h.begin(k, &one(Mat4::IDENTITY));
     let mut joints = Vec::new();
-    track(&mut h, 3, (at(8.0), &[]), &mut joints, &mut third);
+    track(&mut h, (3, 3), (at(8.0), &[]), &mut joints, &mut third);
     assert_eq!(joints, [at(7.0).to_cols_array()]);
 }
 
@@ -135,4 +141,33 @@ fn velocity_is_written_only_where_motion_blur_runs() {
 #[test]
 fn an_instance_is_16_bytes_its_history_in_the_joints() {
     assert_eq!(std::mem::size_of::<InstanceData>(), 16);
+}
+
+#[test]
+fn a_still_object_keeps_no_joint_and_a_reused_slot_starts_with_no_pose() {
+    let (k, mut h) = (key(SceneId::next(), None), MotionHistory::default());
+    let mut frame = |h: &mut MotionHistory, (slot, id), model| {
+        let (mut joints, mut instance) = (Vec::new(), InstanceData::IDENTITY);
+        h.begin(k, &one(Mat4::IDENTITY));
+        track(h, (slot, id), (model, &[]), &mut joints, &mut instance);
+        h.end();
+        (instance.motion, joints.len())
+    };
+    assert_eq!(frame(&mut h, (2, 9), at(1.0)), (0, 0), "first drawn");
+    assert_eq!(
+        frame(&mut h, (2, 9), at(1.0)),
+        (0, 0),
+        "still: its matrix is last frame's"
+    );
+    assert_eq!(
+        frame(&mut h, (2, 9), at(2.0)),
+        (1, 1),
+        "moved: last frame's matrix"
+    );
+    assert_eq!(
+        frame(&mut h, (2, 4), at(5.0)),
+        (0, 0),
+        "slot 2 now holds entity 4"
+    );
+    assert_eq!(frame(&mut h, (2, 4), at(6.0)), (1, 1));
 }
