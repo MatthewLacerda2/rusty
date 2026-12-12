@@ -176,8 +176,8 @@ round, so the gate list cannot silently lose a gate. `GATES` is `QUICK_GATES` pl
 `HEAVY_GATES` (the Makefile lists them), defined as exactly that and held by
 `make scripts`; a cold run passes a cloud tool call's limit, so cloud coders run
 `make quick-gates` and then each heavy gate (#1179), `make test` one part at a time
-(`PART=default`, `dev1`, `dev2`, `doc`; the `dev` parts are CI's two shards, held
-equal by `make scripts`, #2781).
+(`PART=default`, `dev1` to `dev4`, `doc`; the `dev` parts nest in CI's two shards,
+held so by `make scripts`, #2781).
 
 ## Where it runs
 - **Commit hook:** `.githooks/pre-commit` → `make pre-commit`: `cargo fmt --check`

@@ -151,11 +151,11 @@ What cloud coders' run logs taught; each one cost a coder real time.
      when your diff can break it, as `make gates` does);
   4. `cargo nextest run --locked --no-run` (warms the default test build);
   5. `cargo nextest run --locked --features dev --no-run` (warms the `dev` one);
-  6. `make test PART=default`, `make test PART=dev1`, `make test PART=dev2` and
-     `make test PART=doc`, one call each: the parts of `make test` (the default
-     suite, the `dev` suite in CI's two shards, the doctests), each a few minutes
-     on a warm build. A red CI shard `build-test (dev, 2/2)` is re-run as
-     `PART=dev2`.
+  6. `make test PART=<part>`, one call each, for each part in the order
+     `default`, `dev1`, `dev2`, `dev3`, `dev4`, `doc`: the default suite, the
+     `dev` suite in quarters, the doctests, each about five minutes on a warm build
+     at most. A red CI shard `build-test (dev, k/2)` is parts `dev<k>` and
+     `dev<k+2>`.
   On a warm branch, after an edit, one call per gate (and per part of `make
   test`) is enough.
 - **Run each heavy gate once, into a log, then grep it**:

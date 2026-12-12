@@ -25,13 +25,13 @@ class Recipes(unittest.TestCase):
 
 class Commands(unittest.TestCase):
     def test_make_tests_runs_on_the_workspaces_feature_sets_in_its_parts(self):
-        self.assertEqual(RECIPES.dev_shards, ["count:1/2", "count:2/2"])
-        default, dev1, dev2, doc, doc_dev = round_gates.test_commands(
+        self.assertEqual(RECIPES.dev_shards, [f"count:{k}/4" for k in range(1, 5)])
+        default, dev1, dev2, _, _, doc, doc_dev = round_gates.test_commands(
             ["rusty-physics", "rusty-time"], RECIPES.suite, RECIPES.dev_shards)
         picked = "package(=rusty-physics) | package(=rusty-time)"
         self.assertEqual(default[-2:], ["-E", f"({RECIPES.suite}) & ({picked})"])
-        self.assertEqual(dev1[-6:], ["--features", "dev", "--partition", "count:1/2", "-E", picked])
-        self.assertEqual(dev2[-6:], ["--features", "dev", "--partition", "count:2/2", "-E", picked])
+        self.assertEqual(dev1[-6:], ["--features", "dev", "--partition", "count:1/4", "-E", picked])
+        self.assertEqual(dev2[-6:], ["--features", "dev", "--partition", "count:2/4", "-E", picked])
         self.assertEqual(doc, ["cargo", "test", "--doc", "--locked"])
         self.assertEqual(doc_dev, [*doc, "--features", "dev"])
 
@@ -54,7 +54,7 @@ class Fallback(unittest.TestCase):
     def test_a_full_run_is_make_gates_one_call_per_heavy_gate_and_part(self):
         names = [name for name, _ in round_gates.full_gates(RECIPES)]
         self.assertEqual(names, ["quick-gates", "clippy", "doc", "test (default)", "test (dev1)",
-                                 "test (dev2)", "test (doc)", "fuzz-check", "deny"])
+                                 "test (dev2)", "test (dev3)", "test (dev4)", "test (doc)", "fuzz-check", "deny"])
         commands = dict(round_gates.full_gates(RECIPES))
         self.assertEqual(commands["test (dev1)"][-2:], ["test", "PART=dev1"])
         self.assertEqual(commands["fuzz-check"][-1], "FUZZ_CHECK=--if-changed")

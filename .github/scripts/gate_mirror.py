@@ -24,10 +24,11 @@ A gate that runs locally but not in CI is a false green on every pull request, s
   job whose one-line `- { …, shard: k/n }` entries it read complete. A split
   whose matrix it cannot read is flagged, never passed.
 
-- a suite `make test` runs in parts (`PART=dev1`, `dev2`, #2781) is split as CI
-  splits it (`local_split_gaps`): its `--partition count:k/n` runs list each `k`
-  of `1..n` once, and `n` is the shard count of CI's split of the same command, so
-  a part is one CI shard and a red shard is re-run locally by its part.
+- a suite `make test` runs in parts (`PART=dev1` .. `dev4`, #2781) nests in CI's
+  split of it (`local_split_gaps`): its `--partition count:k/n` runs list each `k`
+  of `1..n` once, and `n` is a multiple of the shard count `m` of CI's split of the
+  same command. `count:` deals tests out in turn, so CI's shard `j/m` is exactly the
+  local parts `k ≡ j (mod m)`, and a red shard is re-run locally by its parts.
 
 The comparison is one way: CI may run more than `make gates` (the canaries,
 the JUnit copies), never less. Stdlib only, a text parser for the narrow YAML
@@ -277,9 +278,10 @@ def _ci_shard_counts(ci_text: str) -> dict[tuple, set[int]]:
 
 
 def local_split_gaps(gates: dict[str, list[str]], ci_text: str) -> list[str]:
-    """What keeps a gate's partitioned runs from being CI's shards (#2781): `missing`
-    drops `--partition`, so this holds that the runs of one command list each
-    `count:k/n` of `1..n` once, with the `n` CI's split of that command uses."""
+    """What keeps a gate's partitioned runs from nesting in CI's shards (#2781):
+    `missing` drops `--partition`, so this holds that the runs of one command list
+    each `count:k/n` of `1..n` once, with `n` a multiple of a shard count CI's
+    split of that command uses."""
     ci = _ci_shard_counts(ci_text)
     gaps = []
     for gate, commands in gates.items():
@@ -296,9 +298,9 @@ def local_split_gaps(gates: dict[str, list[str]], ci_text: str) -> list[str]:
             n = int(counted[0][2])
             if sorted(int(m[1]) for m in counted) != list(range(1, n + 1)):
                 gaps.append(f"{gate}: `{name}` runs shards {', '.join(values)}; run each of count:1/{n}..{n}/{n} once")
-            if n not in ci.get(key, set()):
+            if not any(n % m == 0 for m in ci.get(key, set())):
                 gaps.append(f"{gate}: `{name}` is split in {n}, CI's split of it in "
-                            f"{sorted(ci.get(key, set())) or 'none'}; split it as ci.yml's matrix does")
+                            f"{sorted(ci.get(key, set())) or 'none'}; split it in a multiple of ci.yml's count")
     return gaps
 
 

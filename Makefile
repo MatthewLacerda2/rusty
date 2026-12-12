@@ -199,11 +199,13 @@ doc: ## [gate] Rustdoc with warnings denied, both feature sets
 DEFAULT_SUITE := -E 'not group(gpu*)'
 
 # The parts of `make test`, each a run that fits one cloud tool call on a warm build
-# (cloud-brief.md, *The container*): `default` (the default suite), `dev1` and
-# `dev2` (the `dev` suite by nextest's `--partition count:1/2` and `2/2`, as ci.yml's
-# two `dev` shards split it) and `doc` (both doctest runs). PART=<part> (or several,
-# space-separated) runs only those; plain `make test`, so `make gates`, runs them all.
-TEST_PARTS := default dev1 dev2 doc
+# (cloud-brief.md, *The container*): `default` (the default suite), `dev1` to `dev4`
+# (the `dev` suite by nextest's `--partition count:k/4`: one of ci.yml's two `dev`
+# shards took about ten minutes in a 4-core container, so a part is half a shard;
+# `count:` nests, so CI's shard k/2 is parts `dev<k>` and `dev<k+2>`) and `doc` (both
+# doctest runs). PART=<part> (or several, space-separated) runs only those; plain
+# `make test`, so `make gates`, runs them all.
+TEST_PARTS := default dev1 dev2 dev3 dev4 doc
 ifneq ($(filter-out $(TEST_PARTS),$(PART)),)
 $(error PART=$(PART): `make test`'s parts are $(TEST_PARTS); name one or more, or leave PART out to run them all)
 endif
@@ -219,8 +221,10 @@ test: ## [gate] Engine tests (nextest) and doctests, both feature sets (the GPU 
 		echo "test: cargo-nextest is not installed — cargo install --locked cargo-nextest"; exit 1; }
 	@failed=; \
 	if $(call test_part,default); then echo "== make test: nextest (default)"; $(TEST) $(DEFAULT_SUITE) || failed="$$failed, nextest (default)"; fi; \
-	if $(call test_part,dev1); then echo "== make test: nextest (dev, 1/2)"; $(TEST) --features dev --partition count:1/2 || failed="$$failed, nextest (dev, 1/2)"; fi; \
-	if $(call test_part,dev2); then echo "== make test: nextest (dev, 2/2)"; $(TEST) --features dev --partition count:2/2 || failed="$$failed, nextest (dev, 2/2)"; fi; \
+	if $(call test_part,dev1); then echo "== make test: nextest (dev, 1/4)"; $(TEST) --features dev --partition count:1/4 || failed="$$failed, nextest (dev, 1/4)"; fi; \
+	if $(call test_part,dev2); then echo "== make test: nextest (dev, 2/4)"; $(TEST) --features dev --partition count:2/4 || failed="$$failed, nextest (dev, 2/4)"; fi; \
+	if $(call test_part,dev3); then echo "== make test: nextest (dev, 3/4)"; $(TEST) --features dev --partition count:3/4 || failed="$$failed, nextest (dev, 3/4)"; fi; \
+	if $(call test_part,dev4); then echo "== make test: nextest (dev, 4/4)"; $(TEST) --features dev --partition count:4/4 || failed="$$failed, nextest (dev, 4/4)"; fi; \
 	if $(call test_part,doc); then echo "== make test: doctests (default)"; cargo test --doc --locked || failed="$$failed, doctests (default)"; fi; \
 	if $(call test_part,doc); then echo "== make test: doctests (dev)"; cargo test --doc --locked --features dev || failed="$$failed, doctests (dev)"; fi; \
 	if [ -n "$$failed" ]; then echo "make test: failed: $${failed#, }"; exit 1; fi

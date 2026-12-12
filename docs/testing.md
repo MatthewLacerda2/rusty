@@ -379,10 +379,10 @@ which caches it, #1973). What it buys over `cargo test`:
   test` goes on the same way across its runs (nextest and doctests, both feature
   sets), and fails at the end if any did.
 - **In parts that each fit one cloud tool call**: `make test PART=<part>` runs one of
-  `default` (the default suite), `dev1` and `dev2` (the `dev` suite by nextest's
-  `--partition count:1/2` and `2/2`, the same split as CI's two `dev` shards, so a red
-  shard re-runs as its part) and `doc` (both doctest runs); plain `make test` runs
-  all four.
+  `default` (the default suite), `dev1` to `dev4` (the `dev` suite by nextest's
+  `--partition count:k/4`, which nests in CI's two `dev` shards: a red `build-test
+  (dev, k/2)` re-runs as `PART="dev<k> dev<k+2>"`) and `doc` (both doctest runs);
+  plain `make test` runs them all.
 - **A hang is named, not waited out**: a test is flagged SLOW after 60 s and killed
   after 5 min.
 - **A fixed proptest seed in the gates, a random one in exploring** (#1800, #1852).

@@ -21,7 +21,7 @@ What runs, from the files the branch changes against its merge base with
   names it.
 - **The tests of each workspace crate that holds a changed file**, as `make test`
   runs them: the same runs over the whole workspace, in the same parts (`PART=`,
-  #2781: the `dev` suite in `make test`'s two partitions, so no run outgrows one
+  #2781: the `dev` suite in `make test`'s partitions, so no run outgrows one
   cloud tool call), with nextest's
   `package(...)` filter narrowing which tests *run*, not what is built. A `-p
   <crate>` build is not the configuration `make test` builds: cargo unifies
