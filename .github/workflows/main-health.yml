@@ -11,8 +11,12 @@ name: main-health
 # red, since its red *is* its finding: a red run
 # is a test that leans on nextest's process-per-test, and its `dead-pub` job's red
 # is that signal producing no report (#1205). And `scheduled` itself (#2756): every
-# other scheduled run starts from it, so a broken scheduler stops them all, and
-# its red is filed like theirs. There is no `docs` workflow: the rustdoc build is
+# other scheduled run starts from it, so a broken scheduler stops them all. The
+# runs it starts fire no `workflow_run` here (its `GITHUB_TOKEN` dispatched
+# them), so its `results` job waits for them and goes red naming each one not
+# green, and the issue filed for `scheduled` names them (#2778). `ci`, `lint`,
+# `coverage` and `cargo-test` stay listed for their `push` runs and a hand
+# dispatch on `main`. There is no `docs` workflow: the rustdoc build is
 # gated by lint.yml, and the Pages deploy was dropped (#509).
 #
 # Its own file rather than a job in ci.yml: `workflow_run` sees the *finished*
@@ -44,6 +48,7 @@ on:
 permissions:
   contents: read
   actions: read   # read the run's jobs
+  checks: read    # read a `scheduled` run's annotations, which name the runs it started that failed
   issues: write   # open / comment on the tracking issue
 
 # One report per workflow at a time, so two runs racing on the same tracking
@@ -61,10 +66,9 @@ jobs:
     # one schedule, #2756), and `scheduled.yml`'s own run is a `schedule`; a
     # hand proof run is dispatched on its branch, which the trigger's
     # `branches: [main]` already leaves out. The script re-checks branch and
-    # event, so a dispatched run id gets the same filter. Filing a scheduled
-    # run rests on GitHub firing `workflow_run` for a run the scheduler's
-    # `GITHUB_TOKEN` dispatched, which is undocumented and measured, not
-    # insured against (`scheduled.yml`'s header).
+    # event, so a dispatched run id gets the same filter. A run the scheduler's
+    # `GITHUB_TOKEN` dispatched never reaches here by `workflow_run`; it is
+    # filed through the scheduler's own run (`scheduled.yml`'s header).
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event.workflow_run.event == 'push' ||

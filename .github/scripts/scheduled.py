@@ -23,11 +23,17 @@ The rule, in the order it is asked:
   night skipped wrongly costs a missed finding.
 
 A dispatch that GitHub refuses fails this run (after trying the others), so
-it does not count as having checked its head.
+it does not count as having checked its head. What it started, and when, go to
+the step's outputs (`started`, `since`) for `scheduled_results.py`, which waits
+for those runs and fails this workflow's run when one of them is red (#2778):
+a run this job's `GITHUB_TOKEN` dispatched fires no `workflow_run`, so
+`main-health` never sees it, only this workflow's run. A night whose runs went
+red is a failed run too, so the next night retries its head.
 
 Env: GH_TOKEN, REPO (owner/name), SHA (the head), REF (the branch, `main` on
 the schedule), RUN_ID (this run, never its own "previous"), FORCE ('true' or
-not), GITHUB_STEP_SUMMARY (optional; the summary also goes to stdout).
+not), GITHUB_STEP_SUMMARY (optional; the summary also goes to stdout),
+GITHUB_OUTPUT (optional; `started` and `since`).
 """
 
 from __future__ import annotations
@@ -133,12 +139,15 @@ def main() -> int:
     files = changed(repo, previous["head_sha"], head) if previous and previous.get("head_sha") != head else None
     todo, why = plan(today, force, head, previous, files)
     lines = ["### The one schedule", "", why, ""]
-    failed = []
+    failed, started = [], []
+    # A second early, so a run GitHub stamps in the same second is still "after".
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     for d in todo:
         ok = start(repo, ref, d)
         extra = "".join(f", {k}={v}" for k, v in d.inputs.items())
         lines.append(f"- `{d.workflow}` (scheduled{extra}) on `{ref}`: {'started' if ok else '**refused**'}")
         failed += [] if ok else [d.workflow]
+        started += [d.workflow] if ok else []
     if failed:
         lines += ["", f"GitHub refused {len(failed)} dispatch(es); this run fails so the next night retries."]
     text = "\n".join(lines) + "\n"
@@ -146,6 +155,10 @@ def main() -> int:
     if env.get("GITHUB_STEP_SUMMARY"):
         with open(env["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
             summary.write(text)
+    if env.get("GITHUB_OUTPUT"):
+        # What `scheduled_results.py` waits for, in the `results` job.
+        with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+            out.write(f"started={' '.join(started)}\nsince={since}\n")
     return 1 if failed else 0
 
 
