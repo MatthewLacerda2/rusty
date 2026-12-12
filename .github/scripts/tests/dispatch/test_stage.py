@@ -74,6 +74,12 @@ class Where(unittest.TestCase):
             self.assertEqual(found.what, stage.STOP, why)
             self.assertIn(why, found.why)
 
+    def test_an_agent_doc_is_reviewable_and_docs_alone_are_not(self):
+        for doc in ("CLAUDE.md", ".claude/skills/a/SKILL.md"):
+            found = stage.where(pull(files=[{"path": "docs/x.md"}, {"path": doc}]), [], None)
+            self.assertEqual(found.what, stage.REVIEW, doc)
+        self.assertEqual(stage.where(pull(files=[{"path": "docs/x.md"}]), [], None).what, stage.STOP)
+
     def test_rounds_count_only_round_verdicts(self):
         comments = [verdict("round", "2026-11-20T10:00:00Z"), verdict("round", "2026-11-21T10:00:00Z"),
                     verdict("queue", "2026-11-22T10:00:00Z")]
