@@ -2,11 +2,11 @@
 
 use glam::Vec3;
 
-use super::warp_rig::{at, bits, graph, Rig, END, START, TICKS};
+use super::rig::{at, bits, graph, Rig, END, START, TICKS};
 
 const CM: f32 = 0.01;
 
-fn jab(target: Option<(&str, Vec3, Option<f32>)>) -> Vec<super::warp_rig::Sample> {
+fn jab(target: Option<(&str, Vec3, Option<f32>)>) -> Vec<super::rig::Sample> {
     let mut rig = Rig::new(graph("Idle", true, false));
     rig.tick();
     rig.play("Jab");

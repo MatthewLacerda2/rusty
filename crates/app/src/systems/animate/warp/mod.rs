@@ -54,3 +54,14 @@ fn skew(step: Vec3, remaining: Vec3, offset: Vec3, share: f32) -> Vec3 {
     let forward = step.dot(along);
     offset * (forward / length) + (step - along * forward)
 }
+
+#[cfg(test)]
+mod edge_tests;
+#[cfg(test)]
+mod lengths_tests;
+#[cfg(test)]
+mod life_tests;
+#[cfg(test)]
+mod rig;
+#[cfg(test)]
+mod tests;

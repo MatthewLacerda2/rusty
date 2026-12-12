@@ -2,7 +2,7 @@
 
 use glam::Vec3;
 
-use super::warp_rig::{at, graph, landed, Rig, Sample, END, TICKS};
+use super::rig::{at, graph, landed, Rig, Sample, END, TICKS};
 
 const CM: f32 = 0.01;
 const TARGET: Vec3 = Vec3::new(1.4, 0.0, 0.3);

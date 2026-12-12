@@ -2,8 +2,8 @@
 
 use glam::Vec3;
 
-use super::tests::add_box;
-use super::warp_rig::{at, graph, landed, Rig, Sample, END, START, TICKS};
+use super::super::tests::add_box;
+use super::rig::{at, graph, landed, Rig, Sample, END, START, TICKS};
 use rusty_components::CharacterControllerComponent;
 
 const CM: f32 = 0.01;
