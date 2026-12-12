@@ -72,6 +72,12 @@ nothing to wait for.
   reads it, labels it `queue`, and the watch merges it the moment its CI is
   green. **Never add the `queue` label yourself**: it is the orchestrator's
   go-ahead after reading your diff.
+- **A hook holds the gates' half of that claim** (`ready_gate.py`): readying is
+  refused unless the gates are stamped at the PR's head on a clean checkout, and
+  the refusal names each missing gate and its command. A gate stamps only the
+  commit it ran on, so **commit before the gates, not after**: a gate run on
+  uncommitted edits stamps nothing usable. A merge of `main` with no hand edit
+  keeps the stamps (*Update once, last*).
 - For a proof run on a draft, dispatch the workflow on the branch instead of
   readying: `gh workflow run ci.yml --ref <branch>` (without `gh`, the GitHub MCP
   `actions_run_trigger` does the same). It runs the gates and nothing else.
