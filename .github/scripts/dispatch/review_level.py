@@ -1,11 +1,11 @@
-"""`high` or `medium` for an independent review, from the paths a PR touches (#1569).
+"""The paths of a PR where a miss would cost most, from the paths it touches (#1569).
 
-`independent-review`, *Level*: a review runs at `high` when a miss would cost
-every PR behind it or every game after it, and at `medium` otherwise. The rule
-is about what the diff touches, which is mostly a matter of paths, so it is
-applied here, the same way every time, and the reviewer spends no judgement on
-it. The reviewer may still raise `medium` to `high` and say why: a path table
-cannot see a stored format changed through a component's serde fields, say.
+`independent-review`, *Level*: every review runs at `medium`, and the prompt
+carries these paths as where to look hardest: a miss there would cost every PR
+behind it or every game after it. The rule is about what the diff touches, which
+is mostly a matter of paths, so it is applied here, the same way every time. The
+reviewer still names what a path table cannot see: a stored format changed
+through a component's serde fields, say.
 
 [`TABLE`] is the rule. An entry ending in `/` is a directory and covers what is
 under it; any other entry is one file. Add a row when a new module takes on one
@@ -20,7 +20,7 @@ disk without one, and [`covering`] reads the markers: one in `mod.rs` covers its
 directory and everything under it, one in `x.rs` covers that file and `x/`. The
 markers come from `origin/main` (`git grep`, one local call, [`tree_markers`])
 plus any marker line a PR's own patches add or remove ([`patch_markers`]), so a
-PR that brings a new format reads `high` too. Only what a marker cannot express
+PR that brings a new format is listed too. Only what a marker cannot express
 (a fingerprint file, WGSL bindings, a path outside the modules) stays a hand row.
 
 **A module is read at its module path** (#2139): a
@@ -38,17 +38,17 @@ from pathlib import Path
 
 import modules
 
-#: Why a path calls for `high`, then the paths. A miss there is a broken save,
+#: Why a path is listed, then the paths. A miss there is a broken save,
 #: a desynced harness, an escape from the sandbox, or a queue that merges the
 #: wrong thing for every PR behind it.
 TABLE: dict[str, tuple[str, ...]] = {
     "stored format": (
         # every serde change to the scene/prefab document moves it, wherever the
         # field lives (a component's own module): #1587 changed the format from
-        # `src/components/mesh/` and read `medium`
+        # `src/components/mesh/`, which was not listed
         "tests/scene_format/scene.fingerprint",
         # surface-shader variants baked to `assets/shaders/` import these symbols by
-        # name, so a rename strands every baked file (#1638; #1628 read `medium`)
+        # name, so a rename strands every baked file (#1638; #1628 was not listed)
         "engine/shaders/forward/bindings.wgsl",
     ),
     "determinism": (
@@ -59,14 +59,14 @@ TABLE: dict[str, tuple[str, ...]] = {
         "tools/lint/src/determinism/",  # `make determinism`, the guard's opt-outs
         # which modules are sim and which crates each may name: a new crate in a sim
         # row is new code the sim runs (#1634 moved `ui`'s text layout onto two
-        # crates and read `medium`)
+        # crates and was not listed)
         "tools/lint/src/layers/table.rs",
         # record and replay: a replay that diverges is a desynced harness (#1636's
-        # seek/restore read `medium`)
+        # seek/restore was not listed)
         "crates/dev/src/demo/",
         # which `Debug.Stats` keys are wall-clock and stay out of the harness's
         # `results.json`: a timing key let through makes two runs of one seed differ
-        # (#1872 found `render_extract_us` leaking, and read `medium`)
+        # (#1872 found `render_extract_us` leaking, and was not listed)
         "crates/core/src/frame_stats/",
         # the synthesiser: a change here can move what every recipe renders to, and
         # the fingerprint test makes that deliberate through a `SYNTH_VERSION` bump
@@ -90,7 +90,6 @@ TABLE: dict[str, tuple[str, ...]] = {
     ),
 }
 
-HIGH, MEDIUM = "high", "medium"
 MARKER = "//! stored-format:"
 #: `git grep -E` for a marker line, indented or not.
 PATTERN = r"^[[:space:]]*//! stored-format:"
@@ -123,7 +122,7 @@ def tree_markers(rev: str | None = "origin/main", cwd=None) -> dict[str, str]:
     """`path -> text` for every marker under `src/` and `crates/` at `rev` (the working tree when
     `None`, or when `rev` cannot be read). A marker may be indented, as the lint's
     `marker()` and [`parse_marker`] read it. Says on stderr when it falls back or
-    finds nothing, since either makes every marked path read `medium`."""
+    finds nothing, since either leaves every marked path unlisted."""
     tree = [rev] if rev else []
     done = subprocess.run(["git", "grep", "-I", "-E", "--full-name", "-e", PATTERN, *tree, "--", "src", modules.CRATES],
                           capture_output=True, text=True, check=False, cwd=cwd)
@@ -146,7 +145,7 @@ def tree_markers(rev: str | None = "origin/main", cwd=None) -> dict[str, str]:
 #: This package, which holds the table: what a stale checkout gets wrong.
 HERE = Path(__file__).resolve().parent
 
-#: What decides the level besides this package, relative to it: the module-path
+#: What decides the focus paths besides this package, relative to it: the module-path
 #: mapping a `crates/…` path's row is read through, and the command line.
 DECIDERS = ("../modules.py", "../review-level.py")
 
@@ -154,7 +153,7 @@ DECIDERS = ("../modules.py", "../review-level.py")
 def stale_copy(rev: str = "origin/main", here: Path = HERE) -> str | None:
     """A warning when this checkout's copy of the package, or of a file in
     [`DECIDERS`], differs from `rev`'s, else `None`. The table and the module paths
-    decide the level, so a copy run from a checkout that was never fast-forwarded
+    decide the paths, so a copy run from a checkout that was never fast-forwarded
     answers by an old rule (every module read as unmarked once they moved into
     crates) with nothing on stdout to say so. A checkout with no `rev` (a cloud
     session's clone has no `origin/main`) cannot compare, and says so."""
@@ -165,8 +164,8 @@ def stale_copy(rev: str = "origin/main", here: Path = HERE) -> str | None:
         return None
     if done.returncode == 1:
         return (f"review-level: this checkout's {here.name}/ or its deciders differ from "
-                f"{rev}'s, so the level may be stale; run it from an up-to-date checkout (git pull)")
-    return f"review-level: cannot compare {here.name}/ with {rev}; the level may be stale"
+                f"{rev}'s, so the paths may be stale; run it from an up-to-date checkout (git pull)")
+    return f"review-level: cannot compare {here.name}/ with {rev}; the paths may be stale"
 
 
 def patch_markers(files: list[dict]) -> dict[str, str]:
@@ -191,10 +190,9 @@ def reasons_for(path: str, marked: dict[str, str] | None = None) -> list[str]:
     return reasons
 
 
-def level(paths: list[str], marked: dict[str, str] | None = None) -> tuple[str, list[tuple[str, str]]]:
-    """The level, and every `(reason, path)` that decided it (empty for medium)."""
-    decided = [(why, path) for path in sorted(set(paths)) for why in reasons_for(path, marked)]
-    return (HIGH if decided else MEDIUM), decided
+def focus(paths: list[str], marked: dict[str, str] | None = None) -> list[tuple[str, str]]:
+    """Every `(reason, path)` where a miss costs most (empty when none match)."""
+    return [(why, path) for path in sorted(set(paths)) for why in reasons_for(path, marked)]
 
 
 def changed_paths(files: list[dict]) -> list[str]:

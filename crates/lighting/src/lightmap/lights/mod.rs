@@ -49,15 +49,7 @@ pub type TakenLights = std::collections::BTreeMap<u32, LightMode>;
 
 /// Except intensity 0: a flash lamp placed dark and raised by a script still bounces through SSIL.
 pub fn taken_lights(scene: &Scene) -> TakenLights {
-    let takes = |id: &u32| {
-        let light = scene.world.light(*id);
-        scene.world.is_active_in_hierarchy(*id)
-            && light.is_some_and(|l| {
-                l.light_type != LightType::Ambient
-                    && l.intensity > 0.0
-                    && l.effective_mode().bakes_indirect()
-            })
-    };
+    let takes = |id: &u32| rusty_scene::lighting::lightmap_set::bakes_light(scene, *id);
     scene
         .world
         .ids_with_light()

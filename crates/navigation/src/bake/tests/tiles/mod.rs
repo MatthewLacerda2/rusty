@@ -1,72 +1,21 @@
+mod arena;
 mod grow;
 mod reframe;
 
 use glam::Vec3;
 
-use super::super::super::test_support::{add_box, add_floor, assert_same_mesh};
+use super::super::super::test_support::{add_box, add_floor};
 use super::super::super::{NavPathStatus, NavigationGraph, OffMeshLinkKind};
 use rusty_scene::Scene;
 
-fn baked(scene: &Scene) -> NavigationGraph {
+pub(super) fn baked(scene: &Scene) -> NavigationGraph {
     let mut g = NavigationGraph::from_scene(scene);
     g.bake(scene);
     g
 }
 
-fn links(g: &NavigationGraph) -> Vec<String> {
+pub(super) fn links(g: &NavigationGraph) -> Vec<String> {
     g.offmesh_links().map(|l| format!("{l:?}")).collect()
-}
-
-/// Dust2-sized: 200 m square at the default 0.25 m cells, blocks scattered over tile borders and
-/// a deck 1.5 m up crossing one, with drops off its sides.
-fn arena(tile_size: f32) -> Scene {
-    let mut scene = Scene::new();
-    scene.nav_settings.tile_size = tile_size;
-    scene.nav_settings.drop_height = 2.0;
-    add_floor(&mut scene, -100.0, 100.0, -100.0, 100.0);
-    for i in 0..48 {
-        let (x, z) = ((i * 37 % 180) as f32 - 90.0, (i * 53 % 180) as f32 - 90.0);
-        let top = 0.6 + (i % 3) as f32;
-        add_box(
-            &mut scene,
-            Vec3::new(x, 0.0, z),
-            Vec3::new(x + 3.0, top, z + 2.0),
-        );
-    }
-    add_box(
-        &mut scene,
-        Vec3::new(20.0, 0.0, -10.0),
-        Vec3::new(40.0, 1.5, 30.0),
-    );
-    scene
-}
-
-#[test]
-fn a_tiled_bake_answers_every_path_query_as_the_whole_grid_bake_does() {
-    let tiled = baked(&arena(32.0));
-    let whole = baked(&arena(1024.0));
-    assert!(tiled.tile_count() > 30, "{} tiles", tiled.tile_count());
-    assert_eq!(
-        whole.tile_count(),
-        4,
-        "the four tiles meeting at the origin hold it all"
-    );
-    assert_same_mesh(&tiled, &whole);
-    assert_eq!(links(&tiled), links(&whole));
-    let points = [
-        Vec3::new(-95.0, 0.0, -95.0),
-        Vec3::new(95.0, 0.0, 95.0),
-        Vec3::new(30.0, 1.5, 10.0),
-        Vec3::new(-31.9, 0.0, 32.1),
-        Vec3::new(64.2, 0.0, -63.8),
-        Vec3::new(0.0, 0.0, 0.0),
-    ];
-    for &a in &points {
-        for &b in &points {
-            let (t, w) = (tiled.calculate_path(a, b), whole.calculate_path(a, b));
-            assert_eq!(format!("{t:?}"), format!("{w:?}"), "{a} -> {b}");
-        }
-    }
 }
 
 /// An open floor across the border between tiles 0 and 1 at x = 32 m.

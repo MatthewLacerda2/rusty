@@ -49,6 +49,7 @@ impl NavigationGraph {
         };
         let held = self.tiles.remove(key, &mut self.spans).is_some();
         self.polygons.remove(&key);
+        self.polygons_changed(Some(vec![key]));
         if let Some(st) = self.bake_state.as_mut() {
             st.raw.tiles.remove(key, &mut st.raw.spans);
         }
@@ -58,7 +59,6 @@ impl NavigationGraph {
         self.offmesh.auto.retain(apart);
         self.offmesh.authored.retain(apart);
         self.index_links();
-        self.carry_islands(None, &[]);
         self.invalidate_paths();
         held
     }
@@ -80,6 +80,7 @@ impl NavigationGraph {
             .reframe(origin, self.width, self.height, &mut self.spans);
         let tiles = &self.tiles;
         self.polygons.retain(|&k, _| tiles.rect(k).is_some());
+        self.polygons_changed(None);
         let (dx, dz) = (old.0 - origin.0, old.1 - origin.1);
         let mut links = std::mem::take(&mut self.offmesh.auto);
         for l in &mut links {

@@ -12,7 +12,7 @@ import time
 import unittest
 from unittest import mock
 
-from merging.queue import cli, dependabot, gitio, landing, outcomes, pulls, taking, update, waiting
+from merging.queue import cli, dependabot, gitio, landing, outcomes, proof, pulls, taking, update, waiting
 from merging.verdict import decide, github, reviewed
 from tests.queue.fixtures import READY, REVIEW, completed
 from tests.verdict.fixtures import SHA
@@ -63,6 +63,7 @@ class Taking(unittest.TestCase):
             mock.patch.object(update, "advance", return_value=advance) as rebased, \
             mock.patch.object(update, "on_tip", return_value=True), \
             mock.patch.object(waiting, "wait_for", return_value=(outcomes.GO, ["CI passed"])), \
+            mock.patch.object(proof, "ensure", return_value=None), \
             mock.patch.object(github, "evidence", return_value=([], {})), \
             mock.patch.object(decide, "judge", return_value=judged), \
             mock.patch.object(subprocess, "run", return_value=merge) as called, \

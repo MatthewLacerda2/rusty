@@ -77,7 +77,7 @@ fn a_sliced_query_answers_what_run_answers_at_any_budget() {
     assert!(ranked.len() > 4, "most of the donut is reachable");
     for mode in [RunMode::Best, RunMode::RandomBest25] {
         let want = pick(&ranked, mode, &mut Random::new(7));
-        for budget in [1, 50, u32::MAX] {
+        for budget in [1, 2, u32::MAX] {
             let (got, ticks) = sliced(&arena, bot, &spec, mode, budget);
             assert_eq!(got, want, "{mode:?} at {budget} a tick");
             assert_eq!(ticks == 1, budget == u32::MAX, "{budget}: {ticks} ticks");

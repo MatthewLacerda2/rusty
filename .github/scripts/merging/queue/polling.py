@@ -110,7 +110,7 @@ def rerun_step(
 def progress(
     pull: dict, runs: list[dict], jobs: dict[int, list[dict]], files: list[str], waited: float,
     seen: frozenset[str] | set[str] = frozenset(), rerun: dict[int, int] | None = None,
-    red_since: dict[tuple[int, int], float] | None = None,
+    red_since: dict[tuple[int, int], float] | None = None, asked: float = 0.0,
 ) -> tuple[str, list[str]]:
     """Whether to wait, merge, or hand this branch back — and why.
 
@@ -126,6 +126,9 @@ def progress(
     absence — no run, or only runs that built nothing — waits out
     [`RUN_APPEARS_SECONDS`], because the commit was pushed seconds ago and
     scorsese watched the runs listing omit a live run beside a skipped one.
+    `asked` is the `waited` of the last dispatch this wait made
+    ([`queue.proof.again`]): the grace counts from it, since a run dispatched
+    late in the wait is as new as one pushed at its start.
     A red that is only cancelled jobs, or setup steps, is the runners' ([`rerun_step`]).
     """
     if pull.get("isDraft"):
@@ -161,7 +164,7 @@ def progress(
                 " is not gone (#592). Waiting for it to come back.",
             ]
     if any(state in (decide.ABSENT, decide.UNBUILT) for state, _ in states):
-        if waited < RUN_APPEARS_SECONDS:
+        if waited - asked < RUN_APPEARS_SECONDS:
             return outcomes.WAIT, [f"nothing has built {sha[:7]} yet.", "Ordinary this soon after a push, and not yet an answer."]
 
     ok, lines = decide.judge(pull, runs, jobs, files)

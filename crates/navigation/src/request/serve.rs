@@ -71,11 +71,13 @@ impl NavigationGraph {
 
     fn advance(&self, queue: &mut PathQueue, ends: Ends, budget: &mut u32) -> Option<Answer> {
         let PathQueue { active, pool, .. } = queue;
-        if active
-            .as_ref()
-            .is_some_and(|a| a.generation != self.bake_generation)
-        {
-            *active = None; // a rebake `carry` did not carry it over: search afresh
+        if let Some(a) = active.as_mut().filter(|a| a.search.key != self.query_key()) {
+            let mut reached = pool.tiles();
+            reached.insert(a.search.goal().tile);
+            match self.untouched(a.search.key, &reached) {
+                true => a.search.key = self.query_key(),
+                false => *active = None, // the rebake reached it: search afresh
+            }
         }
         if active.is_none() {
             match self.begin_request(pool, ends) {
@@ -84,9 +86,9 @@ impl NavigationGraph {
             }
         }
         let a = active.as_mut()?;
-        let (spans, complete) = self.step_search(&mut a.search, pool, budget)?;
+        let (polys, complete) = self.step_search(&mut a.search, pool, budget)?;
         let a = active.take()?;
-        let path = self.route_path((a.from, a.goal), &spans, complete, a.mask);
+        let path = self.route_path((a.from, a.goal), &polys, complete, a.mask);
         let capped = !complete && a.search.capped();
         Some((path, a.target, a.from, capped))
     }
@@ -102,14 +104,12 @@ impl NavigationGraph {
             let answer = (NavPath::invalid(), target, from, start.is_none());
             return Begun::Answered(answer);
         };
-        pool.begin(self.spans.len());
         Begun::Searching(Active {
-            search: self.begin_search(start, end, mask, pool),
+            search: self.begin_search((start, from), (end, goal), mask, pool),
             from,
             goal,
             target,
             mask,
-            generation: self.bake_generation,
         })
     }
 

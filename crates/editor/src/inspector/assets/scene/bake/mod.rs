@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use egui_phosphor::regular as icon;
+use rusty_scene::lighting::out_of_date::Watch;
 
 use crate::EditorUi;
 use rusty_dev::bake::lighting::LightingBakeReport;
@@ -100,6 +101,9 @@ pub fn draw(
             (generate, occlusion)
         })
         .inner;
+    if open {
+        draw_out_of_date(ui, &editor.dev.lighting_watch, scene);
+    }
     // The diffuse model is greyed out with the knobs: the lightmaps, then the probes,
     // read it, and an edit between them would bake two.
     let settings = &mut scene.lighting_settings;
@@ -116,6 +120,16 @@ pub fn draw(
     }
     draw_progress(ui, editor);
     super::bake_queue::draw(ui, editor, scene);
+}
+
+fn draw_out_of_date(ui: &mut egui::Ui, watch: &Watch, scene: &Scene) {
+    let report = watch.out_of_date(scene);
+    if report.is_empty() {
+        return;
+    }
+    let mark = format!("{}  Out of date", icon::WARNING);
+    ui.colored_label(ui.visuals().warn_fg_color, mark)
+        .on_hover_text(format!("Changed since the bake: {}", report.summary()));
 }
 
 pub(super) const NOT_OPEN: &str = "Open this scene to bake it";

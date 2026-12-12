@@ -19,9 +19,14 @@ use crate::{NavigationGraph, TileKey};
 const MAX_POLYS: usize = 0x7fff;
 const MAX_VERTS: usize = 0xfffe;
 
-fn outline(g: &NavigationGraph, key: TileKey) -> Vec<Contour> {
+/// A tile's region of each span: a polygon's detail samples only its own region's.
+type Regions = BTreeMap<u32, u32>;
+
+fn outline(g: &NavigationGraph, key: TileKey) -> (Vec<Contour>, Regions) {
     let compact = Compact::new(g, key);
     let (reg, _) = monotone(&compact);
+    let regions = (compact.spans.iter().zip(&reg)).map(|(s, &r)| (s.span.index, r));
+    let regions = regions.collect();
     let mut area = BTreeMap::new();
     for (i, &r) in reg.iter().enumerate() {
         area.entry(r).or_insert(compact.spans[i].area);
@@ -31,11 +36,12 @@ fn outline(g: &NavigationGraph, key: TileKey) -> Vec<Contour> {
         .into_iter()
         .map(|(region, raw)| Contour {
             area: area.get(&region).copied().unwrap_or(0),
+            region,
             verts: simplify(&raw, MAX_EDGE_ERROR),
         })
         .filter(|c| c.verts.len() >= 3)
         .collect();
-    contours
+    (contours, regions)
 }
 
 impl NavigationGraph {
@@ -69,7 +75,7 @@ impl NavigationGraph {
         for &k in keys {
             need.extend((0..4).map(|d| next(k, d)));
         }
-        let outlined: BTreeMap<TileKey, Vec<Contour>> = need
+        let outlined: BTreeMap<TileKey, (Vec<Contour>, Regions)> = need
             .into_iter()
             .filter(|&k| self.tiles.tile(k).is_some())
             .map(|k| (k, outline(self, k)))
@@ -79,16 +85,17 @@ impl NavigationGraph {
                 self.polygons.remove(&k);
                 continue;
             };
-            let around = [0, 1, 2, 3].map(|d| outlined.get(&next(k, d)).map(|o| &o[..]));
+            let around = [0, 1, 2, 3].map(|d| outlined.get(&next(k, d)).map(|o| &o.0[..]));
             let mesh = self.polygons_of(k, own, around);
             self.polygons.insert(k, mesh);
         }
+        self.polygons_changed(Some(keys.iter().copied().collect()));
     }
 
     fn polygons_of(
         &self,
         key: TileKey,
-        own: &[Contour],
+        (own, regions): &(Vec<Contour>, Regions),
         around: [Option<&[Contour]>; 4],
     ) -> TilePolyMesh {
         let side = self.tiles.side;
@@ -98,6 +105,7 @@ impl NavigationGraph {
         let mut index: BTreeMap<(i32, i32, u32), u16> = BTreeMap::new();
         let mut portals = BTreeMap::new();
         let mut polys: Vec<(Vec<u16>, u8)> = Vec::new();
+        let mut of_region = Vec::new();
         for c in &contours {
             if m.verts.len() + c.verts.len() > MAX_VERTS || polys.len() + c.verts.len() > MAX_POLYS
             {
@@ -124,20 +132,23 @@ impl NavigationGraph {
             };
             for p in merge(&tris, &at) {
                 polys.push((p, c.area));
+                of_region.push(c.region);
             }
         }
         m.polys = connect(&polys, &portals);
-        self.add_detail(&mut m, key);
+        self.add_detail(&mut m, key, (&of_region, regions));
         m.tree = tree::build(&m);
         m
     }
 
-    fn add_detail(&self, m: &mut TilePolyMesh, key: TileKey) {
+    fn add_detail(&self, m: &mut TilePolyMesh, key: TileKey, (of, regions): (&[u32], &Regions)) {
         let tol = DETAIL_MAX_ERROR_CELLS * self.grid_spacing;
         let reach = 0.5 * self.agent_height;
         let corner = m.corner;
-        let height_at = |x: f32, z: f32, near: f32| self.height_near(corner, (x, z), near, reach);
-        for poly in &m.polys {
+        for (poly, &region) in m.polys.iter().zip(of) {
+            let own = |index: usize| regions.get(&(index as u32)).is_none_or(|&r| r == region);
+            let height_at =
+                |x: f32, z: f32, near: f32| self.height_near(corner, (x, z), near, (reach, &own));
             let corners: Vec<PolyVert> = poly
                 .vertices()
                 .iter()
@@ -147,8 +158,8 @@ impl NavigationGraph {
             let edges: Vec<DetailVert> = (0..n)
                 .flat_map(|i| edge_points(corners[i], corners[(i + 1) % n], &height_at, tol))
                 .collect();
-            let inside = self.candidates(key, &corners);
-            let (extra, tris) = detail(&corners, &edges, &inside, (tol, reach));
+            let inside = self.candidates(key, &corners, region, regions);
+            let (extra, tris) = detail(&corners, &edges, &inside, (tol, f32::INFINITY));
             m.detail.push(PolyDetail {
                 vert_base: m.detail_verts.len() as u32,
                 vert_count: extra.len() as u8,
@@ -160,13 +171,13 @@ impl NavigationGraph {
         }
     }
 
-    /// The highest surface at a lattice point, of the spans within `reach` of `near`.
+    /// The highest surface at a lattice point, of the spans `own` keeps within `reach` of `near`.
     fn height_near(
         &self,
         corner: (i32, i32),
         (x, z): (f32, f32),
         near: f32,
-        reach: f32,
+        (reach, own): (f32, &dyn Fn(usize) -> bool),
     ) -> Option<f32> {
         let (hx, hz) = (corner.0 as f32 + x, corner.1 as f32 + z);
         let cells = |h: f32| ((h - 1.0) * 0.5).ceil() as i32..=((h + 1.0) * 0.5).floor() as i32;
@@ -183,7 +194,7 @@ impl NavigationGraph {
                         index: index as u32,
                     };
                     let y = self.surface_y(s, wx, wz);
-                    let walkable = self.spans[index].area != crate::NOT_WALKABLE_AREA;
+                    let walkable = self.spans[index].area != crate::NOT_WALKABLE_AREA && own(index);
                     if walkable && (y - near).abs() <= reach && best.is_none_or(|b| y > b) {
                         best = Some(y);
                     }
@@ -193,7 +204,13 @@ impl NavigationGraph {
         best
     }
 
-    fn candidates(&self, key: TileKey, corners: &[PolyVert]) -> Vec<Sample> {
+    fn candidates(
+        &self,
+        key: TileKey,
+        corners: &[PolyVert],
+        region: u32,
+        regions: &Regions,
+    ) -> Vec<Sample> {
         let (lo, hi) = corners
             .iter()
             .fold(((u16::MAX, u16::MAX), (0, 0)), |(lo, hi), v| {
@@ -223,7 +240,7 @@ impl NavigationGraph {
                         gz,
                         index: index as u32,
                     };
-                    if self.spans[index].area != crate::NOT_WALKABLE_AREA {
+                    if regions.get(&(index as u32)) == Some(&region) {
                         out.push(Sample {
                             x,
                             z,

@@ -52,12 +52,12 @@ pub struct NavigationGraph {
     pub(super) offmesh: super::offmesh::OffMeshLinks,
     pub(super) static_watch: Option<super::bake::StaticWatch>,
     pub(super) tracked_scene: Option<(rusty_scene::SceneId, super::Start)>,
-    pub(super) search: super::pool::SearchScratch,
-    pub(super) flood_cache: super::flood::FloodCache,
     pub(super) requests: std::cell::RefCell<super::request::PathQueue>,
     pub(super) islands: super::request::islands::Islands,
     pub(crate) polygons: std::collections::BTreeMap<TileKey, super::polymesh::TilePolyMesh>,
     pub(crate) polygon_builds: super::polymesh::PolygonBuilds,
+    pub(crate) poly_log: super::poly::PolyLog,
+    pub(crate) poly_links: super::poly::PolyLinks,
 }
 
 impl NavigationGraph {
@@ -74,6 +74,7 @@ impl NavigationGraph {
         let mut cols = crate::bake::Columns::with_capacity(all.cells());
         (0..all.cells()).for_each(|_| cols.push_column([flat]));
         g.splice(all, &cols);
+        g.rebuild_all_polygons();
         g
     }
 
@@ -110,8 +111,8 @@ impl NavigationGraph {
             offmesh: Default::default(),
             static_watch: None,
             tracked_scene: None,
-            search: Default::default(),
-            flood_cache: Default::default(),
+            poly_log: Default::default(),
+            poly_links: Default::default(),
             requests: Default::default(),
             islands: Default::default(),
             polygons: Default::default(),

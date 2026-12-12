@@ -84,7 +84,10 @@ fn serve(
         if let Some(at) = path(tick).filter(|_| tick % 3 == 0) {
             move_to(&mut scene, obstacle, at);
             tick_obstacles(&mut scene, 1.0 / 60.0);
-            assert!(matches!(nav.sync(&scene), Rebake::Incremental(_)));
+            assert!(matches!(
+                nav.sync_changes(&mut scene),
+                Rebake::Incremental(_)
+            ));
         }
         queue.serve(&nav, &mut rng);
         for (answer, &t) in answers.iter_mut().zip(&tickets) {
@@ -110,10 +113,10 @@ const FAR: Vec3 = Vec3::new(30.0, 1.0, 0.0);
 
 #[test]
 fn an_obstacle_rebaking_far_away_never_stalls_a_held_query() {
-    let (still, ..) = serve(FAR, |_| None, 1, 32);
+    let (still, ..) = serve(FAR, |_| None, 1, 1);
     assert!(still[0].1 > 6, "a long search: {} ticks", still[0].1);
     let wander = |tick: u32| Some(FAR + Vec3::X * ((tick / 3 % 6) as f32));
-    let (answers, scene, nav) = serve(FAR, wander, 3, 32);
+    let (answers, scene, nav) = serve(FAR, wander, 3, 1);
     let want = synchronous(&scene, &nav);
     assert!(want.is_some(), "the donut is reachable");
     for (i, &(item, tick)) in answers.iter().enumerate() {
@@ -134,7 +137,7 @@ fn an_obstacle_rebaking_where_the_search_went_gives_the_final_navmeshs_answer() 
     // Into the upper doorway, then rocking in it until tick 12.
     let door = |tick: u32| Vec3::new(-32.0 + (tick % 2) as f32 * 0.2, 1.0, 5.0);
     let shut = move |tick: u32| (tick <= 12).then(|| door(tick));
-    let (answers, scene, nav) = serve(FAR, shut, 1, 32);
+    let (answers, scene, nav) = serve(FAR, shut, 1, 1);
     let want = synchronous(&scene, &nav);
     assert_eq!(answers[0].0, want, "the shut door's answer");
     assert_ne!(want, open, "the door moved the answer");

@@ -432,7 +432,7 @@ reclaim: ## Remove merged worktrees nothing is using (and their target/) and fin
 # ARGS=--no-wait refuses instead, ARGS=--over-limit launches anyway. `coders`
 # prints who runs and who waits, and launches from the line while slots are free.
 # ARGS=--dry-run prints the routine and creates nothing. `review-level` prints
-# `high` or `medium` for an independent review, and the paths that decided it.
+# the paths where a miss costs most, for an independent review's prompt.
 coder: ## Start the cloud coder on an issue's newest Brief. make coder ISSUE=1569, ARGS=--dry-run creates nothing
 	@test -n "$(ISSUE)" || { echo "coder: which issue? e.g. make coder ISSUE=1569" >&2; exit 1; }
 	@python3 .github/scripts/coder.py $(ISSUE) $(ARGS)
@@ -448,7 +448,7 @@ shepherd: ## Start the shepherd of a pull request's review loop. make shepherd P
 	@test -n "$(PR)" || { echo "shepherd: which pull request? e.g. make shepherd PR=2629" >&2; exit 1; }
 	@python3 .github/scripts/shepherd.py $(PR) $(ARGS)
 
-review-level: ## The independent review's level (high or medium) and why. make review-level PR=1570
+review-level: ## The paths of a PR where a miss costs most, for an independent review's prompt. make review-level PR=1570
 	@test -n "$(PR)" || { echo "review-level: which pull request? e.g. make review-level PR=1570" >&2; exit 1; }
 	@python3 .github/scripts/review-level.py $(PR)
 
@@ -557,12 +557,13 @@ launcher: target-dir ## Put Rusty in the desktop's app search. ARGS=--remove tak
 # Ship a project (#1267): bring its converted sources (.fbx, .blend) up to date, then
 # copy its runtime files and import cache into OUT, leaving those sources behind, so
 # the player runs the result with no converter and no Blender. OUT must be new or
-# empty, outside the project. Both are required: OUT has a default above.
+# empty, outside the project. Both are required: OUT has a default above. A shipped scene
+# with a missing or stale lightmap bake fails it; ARGS=--allow-stale-lighting ships it anyway.
 export: ## Ship a project without its convertible sources. make export PROJECT=~/games/horde OUT=~/builds/horde
 	@test -n "$(PROJECT)" && test "$(origin OUT)" = "command line" || { \
 		echo "export: make export PROJECT=<project dir> OUT=<new or empty folder>" >&2; \
 		exit 1; }
-	cargo run --quiet --locked --features dev --bin export -- --project $(PROJECT) --out $(OUT)
+	cargo run --quiet --locked --features dev --bin export -- --project $(PROJECT) --out $(OUT) $(ARGS)
 
 import: ## Bring a project's import cache up to date in place (models, compressed textures). make import PROJECT=~/games/horde
 	@test -n "$(PROJECT)" || { echo "import: make import PROJECT=<project dir>" >&2; exit 1; }

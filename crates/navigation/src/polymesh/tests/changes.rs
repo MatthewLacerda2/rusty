@@ -85,7 +85,7 @@ fn a_bounds_change_rebuilds_the_polygons_a_full_bake_gives() {
 }
 
 #[test]
-fn play_rebake_drops_the_touched_polygons_and_edit_sync_builds_them() {
+fn play_rebake_rebuilds_the_touched_polygons_at_once() {
     let mut scene = floored(32.0, 24.0);
     let crate_id = add_box(
         &mut scene,
@@ -100,11 +100,10 @@ fn play_rebake_drops_the_touched_polygons_and_edit_sync_builds_them() {
         g.sync_changes(&mut scene),
         crate::Rebake::Incremental(_)
     ));
-    let left = g.polygon_tiles().count();
-    assert!(
-        left < tiles,
-        "the touched tiles have no polygons: {left} of {tiles}"
+    assert_eq!(
+        g.polygon_tiles().count(),
+        tiles,
+        "every tile has its polygons"
     );
-    g.sync(&scene);
     same(&g, &baked(&scene));
 }

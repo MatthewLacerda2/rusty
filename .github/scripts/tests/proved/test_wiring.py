@@ -69,8 +69,21 @@ class Wiring(unittest.TestCase):
                 asks = step(text, "Was this tree already proved?")
                 self.assertIn(f"if: (github.event_name == 'push' || {ready}) &&", asks)
                 self.assertIn('--event "${{ github.event_name }}" --sha "${{ github.sha }}"', asks)
-                self.assertIn(f"- uses: actions/checkout@v7\n        if: github.event_name == 'push' || {ready}\n",
-                              text)
+                self.assertIn(f"- uses: actions/checkout@v7\n        if: github.event_name == 'push' || {ready}"
+                              " || inputs.base != ''\n", text)
+
+    def test_the_queues_dispatch_filters_against_its_base(self):
+        # #2789: `queue.proof.ensure` passes `base`, and `changes` diffs against it,
+        # so a Markdown-only pull request skips its build on the queue's run too.
+        for workflow in proved_tree.BUILT:
+            with self.subTest(workflow=workflow):
+                text = body(workflow)
+                self.assertRegex(text, r"\n      base:\n        description: .*\n        type: string\n")
+                changes = job(text, "changes")
+                self.assertIn("if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.base != ''\n",
+                              changes)
+                self.assertIn("base: ${{ inputs.base }}\n          ref: ${{ inputs.base != '' && github.sha || '' }}\n",
+                              changes)
 
     def test_a_pull_request_decider_change_never_asks_the_script(self):
         # #2333: a PR's step runs the PR's own copy, so the YAML holds this, not the script;

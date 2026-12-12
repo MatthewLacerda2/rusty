@@ -108,6 +108,11 @@ A scene baked before the per-light record (its `lightmaps` object has `lights` b
 over lightmaps that already hold them, so lightmapped surfaces show them doubled, and
 the console says so.
 
+A scene baked before the engine recorded what a lightmap bake read (its `lightmaps`
+object has no `inputs`) never reads out of date in the editor (`docs/api/Lighting.md`,
+*Out of date*), but `make export` refuses it until it is baked again (or is passed
+`ARGS=--allow-stale-lighting`); run Generate Lighting once so later edits are noticed.
+
 An upgrade may also change a texture graph the engine ships (an `engine/…` path
 in a recipe, listed by `Texture.Ops()`), so a material instancing one can bake
 differently after it: rebake (`Material.Rebake`) and look before carrying on.

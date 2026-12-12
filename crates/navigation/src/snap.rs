@@ -1,47 +1,18 @@
-//! A point resolves to **the nearest span below it, favouring the floor under a character's feet**:
-//! the highest span whose floor is at most `max_step` above the point (mid-stair, or sunk into a
-//! ramp), else the lowest span above it. A chest-height target lands on the floor under it. With no
-//! span in the column the search widens ring by ring up to [`SNAP_RINGS`], nearest in XZ first.
+//! A point's span: the highest span of its column whose floor is at most `max_step` above the
+//! point, else the lowest above it. Queries resolve a point on the polygons instead
+//! (`poly::locate`), by the same rule; the bake and its tools read spans.
 
 use glam::Vec3;
 
 use super::{NavigationGraph, SpanRef};
 
-/// Rings of cells a snap searches when the point's own column has no walkable span.
+/// Cells out a snap searches when no polygon holds the point.
 pub const SNAP_RINGS: i32 = 5;
 
 impl NavigationGraph {
     pub fn span_under(&self, pos: Vec3) -> Option<SpanRef> {
         let (gx, gz) = self.world_to_grid(pos);
         self.span_in_cell(gx, gz, pos.y)
-    }
-
-    pub fn snap(&self, pos: Vec3) -> Option<SpanRef> {
-        let (gx, gz) = self.world_to_grid(pos);
-        if let Some(s) = self.span_in_cell(gx, gz, pos.y) {
-            return Some(s);
-        }
-        for r in 1..=SNAP_RINGS {
-            let mut best: Option<(i32, SpanRef)> = None;
-            for dz in -r..=r {
-                for dx in -r..=r {
-                    if dx.abs() != r && dz.abs() != r {
-                        continue;
-                    }
-                    let dist_sq = dx * dx + dz * dz;
-                    if best.is_some_and(|(d, _)| d <= dist_sq) {
-                        continue;
-                    }
-                    if let Some(s) = self.span_in_cell(gx + dx, gz + dz, pos.y) {
-                        best = Some((dist_sq, s));
-                    }
-                }
-            }
-            if let Some((_, s)) = best {
-                return Some(s);
-            }
-        }
-        None
     }
 
     fn span_in_cell(&self, gx: i32, gz: i32, y: f32) -> Option<SpanRef> {
@@ -80,37 +51,48 @@ mod tests {
         g
     }
 
-    fn picked(g: &NavigationGraph, y: f32) -> u32 {
-        g.snap(Vec3::new(0.0, y, 0.0)).expect("a span").index
+    fn picked(g: &NavigationGraph, y: f32) -> f32 {
+        let r = g.snap(Vec3::new(0.0, y, 0.0)).expect("a polygon");
+        g.closest_on(r, Vec3::new(0.0, y, 0.0)).y
     }
 
     #[test]
     fn picks_the_floor_under_the_feet() {
         let g = tower();
-        assert_eq!(picked(&g, 0.0), 0);
-        assert_eq!(picked(&g, 1.5), 0, "chest height stays on the ground floor");
-        assert_eq!(picked(&g, 4.0), 1);
-        assert_eq!(picked(&g, 7.0), 1);
-        assert_eq!(picked(&g, 20.0), 2);
+        assert_eq!(picked(&g, 0.0), 0.0);
+        assert_eq!(
+            picked(&g, 1.5),
+            0.0,
+            "chest height stays on the ground floor"
+        );
+        assert_eq!(picked(&g, 4.0), 4.0);
+        assert_eq!(picked(&g, 7.0), 4.0);
+        assert_eq!(picked(&g, 20.0), 8.0);
     }
 
     #[test]
     fn a_point_slightly_below_a_floor_still_resolves_to_it() {
         let g = tower();
-        assert_eq!(picked(&g, 3.8), 1, "within max_step under the second floor");
-        assert_eq!(picked(&g, -5.0), 0, "under the level: the lowest floor");
+        assert_eq!(
+            picked(&g, 3.8),
+            4.0,
+            "within max_step under the second floor"
+        );
+        assert_eq!(picked(&g, -5.0), 0.0, "under the level: the lowest floor");
+        assert_eq!(
+            g.span_under(Vec3::new(0.0, 3.8, 0.0)).map(|s| s.index),
+            Some(1)
+        );
     }
 
     #[test]
-    fn empty_column_searches_the_nearest_ring() {
+    fn a_point_off_the_polygons_snaps_to_the_nearest() {
         let mut g = NavigationGraph::new(0.0, 10.0, 0.0, 10.0, 1.0);
         g.set_column(5, 5, &[]);
-        assert!(g.span_under(Vec3::new(5.0, 0.0, 5.0)).is_none());
-        let s = g.snap(Vec3::new(5.0, 0.0, 5.0)).expect("a neighbour");
-        assert_eq!(
-            (s.gx - 5).abs() + (s.gz - 5).abs(),
-            1,
-            "cardinal ring first"
-        );
+        let at = Vec3::new(5.0, 0.0, 5.0);
+        assert!(g.poly_under(at).is_none());
+        let r = g.snap(at).expect("a neighbour");
+        let q = g.closest_on(r, at);
+        assert!((q - at).length() <= 0.5 + 1e-4, "the hole's edge: {q}");
     }
 }

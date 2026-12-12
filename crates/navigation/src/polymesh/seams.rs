@@ -8,6 +8,7 @@ use super::simplify::SVert;
 #[derive(Clone, Debug)]
 pub(super) struct Contour {
     pub area: u8,
+    pub region: u32,
     pub verts: Vec<SVert>,
 }
 
