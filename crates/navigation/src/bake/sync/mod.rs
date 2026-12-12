@@ -31,7 +31,9 @@ impl NavigationGraph {
     /// Area costs are not a bake input: a changed cost is adopted here without rebaking, and only
     /// makes cached agent paths stale.
     pub fn sync(&mut self, scene: &Scene) -> Rebake {
-        self.sync_inner(scene, false)
+        let rebake = self.sync_inner(scene, false, true);
+        self.build_deferred_polygons();
+        rebake
     }
 
     pub fn is_current_for(&self, scene: &Scene) -> bool {
@@ -47,7 +49,13 @@ impl NavigationGraph {
         })
     }
 
-    pub(super) fn sync_inner(&mut self, scene: &Scene, statics_still: bool) -> Rebake {
+    /// `polygons` false leaves the touched tiles without polygons (`sync_changes`).
+    pub(super) fn sync_inner(
+        &mut self,
+        scene: &Scene,
+        statics_still: bool,
+        polygons: bool,
+    ) -> Rebake {
         let regrow = !statics_still && self.can_regrow(scene);
         let current = regrow || self.bakes_current(scene, statics_still);
         if current {
@@ -76,6 +84,10 @@ impl NavigationGraph {
         dirty.extend(moved);
         let before = (!regrow).then(|| self.cells_before_rebake()).flatten();
         let mut changed = self.rebake_regions(scene, &mut st, dirty);
+        match polygons {
+            true => self.rebuild_polygons_over(&changed),
+            false => self.defer_polygons_over(&changed),
+        }
         self.offmesh.authored = self.resolve_authored(&st.inputs.link_keys());
         self.index_links();
         changed.extend(link_dirty);
@@ -129,7 +141,6 @@ impl NavigationGraph {
             let cols = st.raw.eroded_columns(radius, r);
             self.splice(r, &cols);
         }
-        self.rebuild_polygons_over(&changed);
         self.regenerate_links(&st.raw, scene, &changed);
         changed
     }

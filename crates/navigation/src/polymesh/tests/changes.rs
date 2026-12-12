@@ -68,3 +68,28 @@ fn a_bounds_change_rebuilds_the_polygons_a_full_bake_gives() {
         same(&g, &baked(&scene));
     }
 }
+
+#[test]
+fn play_rebake_drops_the_touched_polygons_and_edit_sync_builds_them() {
+    let mut scene = floored(32.0, 24.0);
+    let crate_id = add_box(
+        &mut scene,
+        Vec3::new(3.0, 0.0, 3.0),
+        Vec3::new(5.0, 1.0, 5.0),
+    );
+    let mut g = NavigationGraph::new(0.0, 1.0, 0.0, 1.0, 0.5);
+    g.start_tracked(&mut scene);
+    let tiles = g.polygon_tiles().count();
+    move_to(&mut scene, crate_id, Vec3::new(16.0, 0.5, 8.0));
+    assert!(matches!(
+        g.sync_changes(&mut scene),
+        crate::Rebake::Incremental(_)
+    ));
+    let left = g.polygon_tiles().count();
+    assert!(
+        left < tiles,
+        "the touched tiles have no polygons: {left} of {tiles}"
+    );
+    g.sync(&scene);
+    same(&g, &baked(&scene));
+}

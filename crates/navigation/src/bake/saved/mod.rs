@@ -90,7 +90,8 @@ impl NavigationGraph {
             log: Default::default(),
         };
         let rects: Vec<CellRect> = stale.iter().filter_map(|&k| g.tiles.rect(k)).collect();
-        g.rebake_regions(scene, &mut state, rects);
+        let changed = g.rebake_regions(scene, &mut state, rects);
+        g.rebuild_polygons_over(&changed);
         let named = |e: LinkEnd| e.layer < g.spans_at(e.gx, e.gz).len() as u32;
         if !g.offmesh.auto.iter().all(|l| named(l.from) && named(l.to)) {
             return Err("a link out of range".into());

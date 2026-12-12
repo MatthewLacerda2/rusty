@@ -90,7 +90,8 @@ Lighting's is, so it never writes the open scene's navmesh beside another scene.
 To see the baked navmesh, turn on the Scene view's **NavMesh** gizmo (or
 `Editor.SetGizmo("NavMesh", true)`, [`Editor.md`](Editor.md)): translucent cyan over the
 baked polygons, each on its detail mesh, as Unity draws it (#1910). A graph no bake built
-(one made by hand in a test) shows its walkable spans instead.
+(one made by hand in a test) shows its walkable spans instead, and so do the tiles a
+rebake in Play has touched (*The polygon mesh*, below).
 
 ### The polygon mesh
 
@@ -102,8 +103,10 @@ ramps, uneven floors) to within half a cell's side, and a bounds tree to find th
 nearest a point. Where a walkable area crosses a tile's border, both tiles cut that border at
 the same corners, so the tiles join edge to edge. The polygons are saved in `<scene>.navmesh`
 and drawn by the gizmo; **no query reads them yet**: paths, raycasts and agents still walk the
-spans. A rebake rebuilds the polygons of the tiles it touched and of the ring of tiles
-around them.
+spans. An edit-mode rebake rebuilds the polygons of the tiles it touched and of the ring of
+tiles around them; a rebake in Play (a carving obstacle settling, a static object moved)
+drops them instead, so play time pays nothing for them until queries read them, and the
+next edit-mode rebake builds them again.
 
 | Function | Signature | Returns / Effect |
 |---|---|---|

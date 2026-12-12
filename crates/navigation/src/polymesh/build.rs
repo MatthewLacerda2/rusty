@@ -56,8 +56,28 @@ impl NavigationGraph {
         self.rebuild_polygons(&keys);
     }
 
+    pub(crate) fn defer_polygons_over(&mut self, rects: &[CellRect]) {
+        for &r in rects {
+            for k in self.tiles.keys_over(self.polygon_rect(r)) {
+                self.polygons.remove(&k);
+            }
+        }
+        self.polygons_deferred |= !rects.is_empty();
+    }
+
+    /// The tiles `defer_polygons_over` left without polygons.
+    pub(crate) fn build_deferred_polygons(&mut self) {
+        if !std::mem::take(&mut self.polygons_deferred) {
+            return;
+        }
+        let keys = self.tiles.keys().into_iter();
+        let missing = keys.filter(|k| !self.polygons.contains_key(k)).collect();
+        self.rebuild_polygons(&missing);
+    }
+
     pub(crate) fn rebuild_all_polygons(&mut self) {
         self.polygons.clear();
+        self.polygons_deferred = false;
         let keys: BTreeSet<TileKey> = self.tiles.keys().into_iter().collect();
         self.rebuild_polygons(&keys);
     }

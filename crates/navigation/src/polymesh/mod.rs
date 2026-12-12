@@ -1,5 +1,5 @@
-//! Recast's polygon mesh per tile, built in the bake from the eroded spans; no query reads it
-//! yet. Vertices sit on the tile's half-cell lattice, so two tiles name a border vertex alike.
+//! Recast's polygon mesh per tile, built from the eroded spans; no query reads it yet.
+//! Vertices sit on the tile's half-cell lattice, so two tiles name a border vertex alike.
 
 mod build;
 mod compact;
@@ -118,15 +118,6 @@ impl TilePolyMesh {
     pub(crate) fn rebuild_tree(&mut self) {
         self.tree = tree::build(self);
     }
-
-    pub fn bytes(&self) -> usize {
-        use std::mem::size_of;
-        self.verts.len() * size_of::<PolyVert>()
-            + self.polys.len() * (size_of::<Poly>() + size_of::<PolyDetail>())
-            + self.detail_verts.len() * size_of::<DetailVert>()
-            + self.detail_tris.len() * 3
-            + self.tree.len() * size_of::<BvNode>()
-    }
 }
 
 impl crate::NavigationGraph {
@@ -140,10 +131,6 @@ impl crate::NavigationGraph {
 
     pub fn polygon_count(&self) -> usize {
         self.polygons.values().map(|m| m.polys.len()).sum()
-    }
-
-    pub fn polygon_bytes(&self) -> usize {
-        self.polygons.values().map(TilePolyMesh::bytes).sum()
     }
 }
 
