@@ -41,6 +41,7 @@ impl Renderer {
         let streams = self.streams_textures();
         let pvs = &retained.occlusion;
         let row = view.occlusion.and_then(|eye| pvs.row(eye, view.mask));
+        let mut kept = Vec::new();
         for (id, object) in retained.objects() {
             let Some(bounds) = self.cull_object(scene, (id, object), view, &mut culls) else {
                 continue;
@@ -49,9 +50,12 @@ impl Renderer {
                 culls.occluded += 1;
                 continue;
             }
-            if !object.resident || object.slots.is_empty() {
-                continue;
+            if object.resident && !object.slots.is_empty() {
+                kept.push((id, object, bounds));
             }
+        }
+        self.lap("solids.cull");
+        for &(id, object, bounds) in &kept {
             visible += 1;
             if let Some((min, max)) = bounds.filter(|_| streams) {
                 self.see_slots(
@@ -60,12 +64,12 @@ impl Renderer {
                         .share((min + max) * 0.5, (max - min).max_element()),
                 );
             }
-            let at = (id, object, bounds);
             let outline = ringed.contains(&id);
             let testable = bounds.filter(|_| hiz_testable(object, outline));
             if let (Some(tested), Some(bounds)) = (out.tested.as_mut(), testable) {
                 tested.push((object.slot, bounds));
             }
+            let at = (id, object, bounds);
             self.object_items(scene, at, (eye, outline), &mut history, &mut out);
         }
         self.keep_scene(scene.id(), retained);
