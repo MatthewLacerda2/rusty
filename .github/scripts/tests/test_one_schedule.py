@@ -17,7 +17,8 @@ from tests.workflows import read
 MONDAY, TUESDAY = dt.date(2026, 12, 14), dt.date(2026, 12, 15)
 HEAD = "b" * 40
 PREVIOUS = {"head_sha": "a" * 40, "created_at": "2026-12-14T03:20:00Z"}
-RUN_NAME = "run-name: ${{ inputs.scheduled && format('{0}: scheduled run', github.workflow) || '' }}\n"
+#: Quoted: unquoted, its `: ` makes the line a YAML mapping and GitHub rejects the file.
+RUN_NAME = "run-name: \"${{ inputs.scheduled && format('{0}: scheduled run', github.workflow) || '' }}\"\n"
 
 
 def names(todo) -> list[str]:

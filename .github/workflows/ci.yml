@@ -31,7 +31,7 @@ on:
 # A scheduled run is named so `main-health.sh` can tell it from a hand proof run
 # of a branch (both are `workflow_dispatch`); every other run keeps GitHub's
 # default name, which an empty `run-name` gives.
-run-name: ${{ inputs.scheduled && format('{0}: scheduled run', github.workflow) || '' }}
+run-name: "${{ inputs.scheduled && format('{0}: scheduled run', github.workflow) || '' }}"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
