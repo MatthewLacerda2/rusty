@@ -1,6 +1,7 @@
 //! Polygons join across a shared edge, or a tile border edge the next tile's overlaps within a
 //! step (Detour's portal).
 
+mod border;
 mod links;
 mod locate;
 mod log;
@@ -21,7 +22,7 @@ pub struct PolyRef {
 }
 
 /// Across border side 0 −x, 1 +z, 2 +x, 3 −z.
-const SIDE: [(i32, i32); 4] = [(-1, 0), (0, 1), (1, 0), (0, -1)];
+pub(crate) const SIDE: [(i32, i32); 4] = [(-1, 0), (0, 1), (1, 0), (0, -1)];
 
 /// The first `n` are set.
 pub(crate) struct Corners {
@@ -167,76 +168,6 @@ impl NavigationGraph {
             self.border_portals(r.tile, (nei & 3) as usize, (e, a, b), &mut out);
         }
         out
-    }
-
-    fn border_portals(
-        &self,
-        tile: TileKey,
-        side: usize,
-        edge: (usize, Vec3, Vec3),
-        out: &mut Vec<Portal>,
-    ) {
-        let (e, a, b) = edge;
-        let next = (tile.0 + SIDE[side].0, tile.1 + SIDE[side].1);
-        let Some(m) = self.polygons.get(&next) else {
-            return;
-        };
-        let back = TILE_EDGE | ((side as u16 + 2) & 3);
-        let along = |v: Vec3| if side % 2 == 0 { v.z } else { v.x };
-        let (lo, hi) = (along(a).min(along(b)), along(a).max(along(b)));
-        let height = |p: Vec3, q: Vec3, t: f32| {
-            let (s0, s1) = (along(p), along(q));
-            match s1 != s0 {
-                true => p.y + (q.y - p.y) * ((t - s0) / (s1 - s0)),
-                false => p.y.max(q.y),
-            }
-        };
-        for (i, q) in m.polys.iter().enumerate() {
-            let qv = q.vertices();
-            let k = qv.len();
-            for (f, &nei) in q.neighbours().iter().enumerate() {
-                if nei != back {
-                    continue;
-                }
-                let c = m.world(m.verts[qv[f] as usize]);
-                let d = m.world(m.verts[qv[(f + 1) % k] as usize]);
-                let (lo2, hi2) = (along(c).min(along(d)), along(c).max(along(d)));
-                let (s0, s1) = (lo.max(lo2), hi.min(hi2));
-                if s1 - s0 <= 1e-4 {
-                    continue;
-                }
-                let near = |t: f32| (height(a, b, t) - height(c, d, t)).abs() <= self.max_step;
-                if !(near(s0) && near(s1)) {
-                    continue;
-                }
-                let point = |t: f32| {
-                    let mut v = a.lerp(
-                        b,
-                        if along(b) != along(a) {
-                            (t - along(a)) / (along(b) - along(a))
-                        } else {
-                            0.0
-                        },
-                    );
-                    v.y = height(a, b, t);
-                    v
-                };
-                let (p0, p1) = match along(a) <= along(b) {
-                    true => (point(s0), point(s1)),
-                    false => (point(s1), point(s0)),
-                };
-                let to = PolyRef {
-                    tile: next,
-                    poly: i as u16,
-                };
-                out.push(Portal {
-                    to,
-                    edge: e,
-                    a: p0,
-                    b: p1,
-                });
-            }
-        }
     }
 
     pub(crate) fn portal_between(&self, a: PolyRef, b: PolyRef) -> Option<Portal> {

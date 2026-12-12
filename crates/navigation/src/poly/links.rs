@@ -33,7 +33,7 @@ impl NavigationGraph {
                 out.push((b, id as u32, false, a));
             }
         }
-        out.sort_unstable_by(|x, y| (x.0, x.1, x.2).cmp(&(y.0, y.1, y.2)));
+        out.sort_unstable_by_key(|x| (x.0, x.1, x.2));
         self.poly_links = PolyLinks(out);
     }
 
