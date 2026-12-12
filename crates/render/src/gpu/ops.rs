@@ -1,6 +1,7 @@
 //! Counts are per thread: two renderers on one thread never nest frames, and a render inside
 //! a frame goes through `Renderer::aside`.
 
+use crate::draw::graph::written::{note, note_attachments, How, Target};
 use std::cell::Cell;
 use std::panic::Location;
 
@@ -73,6 +74,30 @@ pub(crate) trait CountedEncoder {
         &'e mut self,
         desc: &wgpu::ComputePassDescriptor<'_>,
     ) -> wgpu::ComputePass<'e>;
+    fn counted_copy_buffer_to_buffer(
+        &mut self,
+        from: (&wgpu::Buffer, wgpu::BufferAddress),
+        to: (&wgpu::Buffer, wgpu::BufferAddress),
+        size: impl Into<Option<wgpu::BufferAddress>>,
+    );
+    fn counted_copy_texture_to_texture(
+        &mut self,
+        from: wgpu::TexelCopyTextureInfo<'_>,
+        to: wgpu::TexelCopyTextureInfo<'_>,
+        size: wgpu::Extent3d,
+    );
+    fn counted_copy_texture_to_buffer(
+        &mut self,
+        from: wgpu::TexelCopyTextureInfo<'_>,
+        to: wgpu::TexelCopyBufferInfo<'_>,
+        size: wgpu::Extent3d,
+    );
+    fn counted_clear_buffer(
+        &mut self,
+        buffer: &wgpu::Buffer,
+        offset: wgpu::BufferAddress,
+        size: Option<wgpu::BufferAddress>,
+    );
 }
 
 impl CountedEncoder for wgpu::CommandEncoder {
@@ -81,6 +106,7 @@ impl CountedEncoder for wgpu::CommandEncoder {
         desc: &wgpu::RenderPassDescriptor<'_>,
     ) -> wgpu::RenderPass<'e> {
         bump(|n| n.render_passes += 1);
+        note_attachments(desc);
         self.begin_render_pass(desc)
     }
 
@@ -90,6 +116,46 @@ impl CountedEncoder for wgpu::CommandEncoder {
     ) -> wgpu::ComputePass<'e> {
         bump(|n| n.compute_passes += 1);
         self.begin_compute_pass(desc)
+    }
+
+    fn counted_copy_buffer_to_buffer(
+        &mut self,
+        (from, from_at): (&wgpu::Buffer, wgpu::BufferAddress),
+        (to, to_at): (&wgpu::Buffer, wgpu::BufferAddress),
+        size: impl Into<Option<wgpu::BufferAddress>>,
+    ) {
+        note(Target::Buffer(to), How::Write);
+        self.copy_buffer_to_buffer(from, from_at, to, to_at, size);
+    }
+
+    fn counted_copy_texture_to_texture(
+        &mut self,
+        from: wgpu::TexelCopyTextureInfo<'_>,
+        to: wgpu::TexelCopyTextureInfo<'_>,
+        size: wgpu::Extent3d,
+    ) {
+        note(Target::Texture(to.texture), How::Write);
+        self.copy_texture_to_texture(from, to, size);
+    }
+
+    fn counted_copy_texture_to_buffer(
+        &mut self,
+        from: wgpu::TexelCopyTextureInfo<'_>,
+        to: wgpu::TexelCopyBufferInfo<'_>,
+        size: wgpu::Extent3d,
+    ) {
+        note(Target::Buffer(to.buffer), How::Write);
+        self.copy_texture_to_buffer(from, to, size);
+    }
+
+    fn counted_clear_buffer(
+        &mut self,
+        buffer: &wgpu::Buffer,
+        offset: wgpu::BufferAddress,
+        size: Option<wgpu::BufferAddress>,
+    ) {
+        note(Target::Buffer(buffer), How::Write);
+        self.clear_buffer(buffer, offset, size);
     }
 }
 
@@ -129,6 +195,7 @@ impl CountedQueue for wgpu::Queue {
         data: &[u8],
     ) {
         bump(|n| n.buffer_writes += 1);
+        note(Target::Buffer(buffer), How::Upload);
         super::commands::check_write(
             buffer,
             offset..offset + data.len() as u64,
@@ -146,6 +213,7 @@ impl CountedQueue for wgpu::Queue {
         size: wgpu::Extent3d,
     ) {
         let staged = staging.make_room(self);
+        note(Target::Texture(to.texture), How::Upload);
         self.write_texture(to, data, layout, size);
         staging.since.set(staged + data.len() as u64);
         staging.seq.set(submit_seq());

@@ -34,6 +34,7 @@ mod named_enum;
 mod one_logger;
 mod orphan_module;
 mod orphan_seeds;
+mod patch_unused;
 mod physics_borrow;
 mod platform_cfg;
 mod prefix;
@@ -110,6 +111,7 @@ const RULES: &[(&str, Rule, Allow)] = &[
     (one_logger::RULE, one_logger::run, Allow::Inline),
     (orphan_module::RULE, orphan_module::run, Allow::Own),
     (orphan_seeds::RULE, orphan_seeds::run, Allow::Never),
+    (patch_unused::RULE, patch_unused::run, Allow::Never),
     (physics_borrow::RULE, physics_borrow::run, Allow::Inline),
     (platform_cfg::RULE, platform_cfg::run, Allow::Inline),
     (prefix::RULE, prefix::run, Allow::Inline),

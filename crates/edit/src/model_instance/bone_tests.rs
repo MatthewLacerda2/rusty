@@ -107,3 +107,16 @@ fn a_gone_skinned_part_takes_its_bones_hitboxes() {
         "destroyed with its bone, not re-homed"
     );
 }
+
+#[test]
+fn a_skinned_model_with_a_clip_gets_an_animator_on_its_first_clip() {
+    let (scene, root) = rig_in("rusty_2751_rig");
+    let body = child(&scene, root, "MeshNode");
+    let clip = scene.world.mesh(body).unwrap().clips[0].name.clone();
+    let animator = scene
+        .world
+        .animator(body)
+        .expect("a clip means an Animator");
+    assert_eq!(animator.base.current_clip, clip);
+    assert!(animator.is_playing);
+}

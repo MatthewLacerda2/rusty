@@ -49,6 +49,14 @@ pub fn set_root_bone(a: &mut AnimatorComponent, bone: String) {
     a.root_bone = bone;
 }
 
+pub fn set_bake_rotation_into_pose(a: &mut AnimatorComponent, bake: bool) {
+    a.bake_rotation_into_pose = bake;
+}
+
+pub fn set_bake_position_xz_into_pose(a: &mut AnimatorComponent, bake: bool) {
+    a.bake_position_xz_into_pose = bake;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -77,6 +85,8 @@ mod tests {
         set_graph_enabled(&mut e, false);
         set_apply_root_motion(&mut e, true);
         set_root_bone(&mut e, "Hips".to_string());
+        set_bake_rotation_into_pose(&mut e, true);
+        set_bake_position_xz_into_pose(&mut e, true);
         let a = &*e;
         assert_eq!(a.base.current_clip, "Run");
         assert_eq!(a.speed, 2.0);
@@ -87,6 +97,8 @@ mod tests {
         assert!(!a.graph_enabled);
         assert!(a.apply_root_motion);
         assert_eq!(a.root_bone, "Hips");
+        assert!(a.bake_rotation_into_pose);
+        assert!(a.bake_position_xz_into_pose);
     }
 
     #[test]

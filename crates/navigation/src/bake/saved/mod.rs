@@ -6,6 +6,8 @@
 mod bytes;
 mod file;
 mod fingerprint;
+mod links;
+mod polys;
 #[cfg(test)]
 mod tests;
 
@@ -46,6 +48,7 @@ impl NavigationGraph {
                 baked: self.layer(key),
                 raw: st.raw.layer(key),
                 links: links.filter_map(|l| shifted(l, origin)).collect(),
+                polys: self.polygons.get(&key).cloned().unwrap_or_default(),
             }
         });
         file::encode(&Saved {
@@ -53,6 +56,15 @@ impl NavigationGraph {
             shape: self.shape(),
             tiles: tiles.collect(),
         })
+    }
+
+    /// What the polygons take in a saved file.
+    pub fn polygon_file_bytes(&self) -> usize {
+        let mut out = Vec::new();
+        for m in self.polygons.values() {
+            polys::encode(&mut out, m);
+        }
+        out.len()
     }
 
     /// How many tiles were rebaked.
@@ -78,7 +90,8 @@ impl NavigationGraph {
             log: Default::default(),
         };
         let rects: Vec<CellRect> = stale.iter().filter_map(|&k| g.tiles.rect(k)).collect();
-        g.rebake_regions(scene, &mut state, rects);
+        let changed = g.rebake_regions(scene, &mut state, rects);
+        g.rebuild_polygons_over(&changed);
         let named = |e: LinkEnd| e.layer < g.spans_at(e.gx, e.gz).len() as u32;
         if !g.offmesh.auto.iter().all(|l| named(l.from) && named(l.to)) {
             return Err("a link out of range".into());
@@ -112,6 +125,9 @@ impl NavigationGraph {
             match kept.next_if(|t| t.key == key && t.fingerprint == print) {
                 Some(t) => {
                     self.install(key, &t.baked)?;
+                    if !t.baked.spans.is_empty() {
+                        self.polygons.insert(key, t.polys.clone());
+                    }
                     raw.install(key, &t.raw)?;
                     let back = (-self.tiles.origin.0, -self.tiles.origin.1);
                     for l in &t.links {

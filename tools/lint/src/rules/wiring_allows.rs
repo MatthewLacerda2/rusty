@@ -10,7 +10,13 @@ fn kept(repo: &Repo, name: &str, path: &str) -> usize {
         .count()
 }
 
-const UNEXCUSABLE: &[&str] = &["fold-names", "ignored", "orphan-seeds", "root-tests"];
+const UNEXCUSABLE: &[&str] = &[
+    "fold-names",
+    "ignored",
+    "orphan-seeds",
+    "patch-unused",
+    "root-tests",
+];
 
 #[test]
 fn an_inline_allow_on_each_row_s_finding_is_honoured_by_its_mode() {

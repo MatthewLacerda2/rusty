@@ -1,8 +1,10 @@
+use crate::gpu::ops::CountedEncoder as _;
 use crate::postfx::params::Gate;
 use std::collections::BTreeMap;
 
-use super::super::{EffectCx, Gpu, History, LdrRun, Owner, Pass, PostEffect};
+use super::super::{touches, EffectCx, Gpu, History, LdrRun, Owner, Pass, PostEffect};
 use super::CustomChain;
+use crate::draw::graph::FrameResource::{Effect, Environment, Ldr, SceneDepth};
 use crate::postfx::{PostFx, PostFxContext};
 use crate::timing::GpuPass;
 
@@ -16,6 +18,13 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
     grade: &[],
     passes: &[Pass::Ldr {
         order: 10,
+        // Each authored effect may read depth and the sky; the history is the chain's
+        // last frame, which it then copies.
+        touches: touches(
+            &[Ldr, SceneDepth, Environment],
+            &[Effect("custom_effects")],
+            &[Ldr, Effect("custom_effects")],
+        ),
         prepare,
         run: LdrRun::InPlace(run),
     }],
@@ -63,7 +72,7 @@ fn run(
         PostFx::fullscreen(encoder, pass, &[&bg, &effect.params], &dst.view);
         (src, dst) = (dst, src);
     }
-    encoder.copy_texture_to_texture(
+    encoder.counted_copy_texture_to_texture(
         src.texture.as_image_copy(),
         pfx.custom.history.texture.as_image_copy(),
         src.texture.size(),

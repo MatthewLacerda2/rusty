@@ -24,6 +24,14 @@ fn a_raw_call_in_a_render_module_is_flagged_naming_its_helper() {
     );
     assert_eq!(texture.len(), 1);
     assert!(texture[0].message.contains("counted_write_texture"));
+    let copies = "e.copy_buffer_to_buffer(a, 0, b, 0, n);\ne.copy_texture_to_texture(f, t, s);\ne.copy_texture_to_buffer(f, t, s);\ne.clear_buffer(b, 0, None);\n";
+    let found = check_file("crates/render/src/passes/a.rs", copies);
+    assert_eq!(found.len(), 4, "{found:?}");
+    assert!(
+        found[0].message.contains("write check"),
+        "{}",
+        found[0].message
+    );
 }
 
 #[test]
@@ -44,7 +52,7 @@ fn the_helpers_tests_comments_and_other_crates_pass() {
     let doc = "/// a raw `encoder.begin_render_pass(` is counted nowhere\nlet s = \".submit(\";\n";
     assert!(check_file("crates/render/src/passes/a.rs", doc).is_empty());
     assert!(check_file("crates/shell/src/editor/paint.rs", PASS).is_empty());
-    let counted = "    let p = encoder.counted_render_pass(&desc);\nq.counted_submit(x);\nq.counted_write_texture(s, to, d, l, z);\n";
+    let counted = "    let p = encoder.counted_render_pass(&desc);\nq.counted_submit(x);\nq.counted_write_texture(s, to, d, l, z);\ne.counted_clear_buffer(b, 0, None);\ne.counted_copy_texture_to_texture(f, t, s);\n";
     assert!(check_file("crates/render/src/passes/a.rs", counted).is_empty());
     let custom = "ring.resolve_frame(device, queue);\nself.submit_copy(x);\n";
     assert!(check_file("crates/render/src/passes/a.rs", custom).is_empty());

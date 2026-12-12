@@ -23,7 +23,10 @@ impl Policy {
 
 pub const POLICY: Policy = Policy {
     common: &["glam", "log", "serde", "serde_json"],
-    unscoped: &[],
+    unscoped: &[(
+        "getrandom",
+        "a pin no code uses: names the test build's features so build and test share one graph",
+    )],
     confined: &[
         egui("egui"),
         egui("egui_phosphor"),

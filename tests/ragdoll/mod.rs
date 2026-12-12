@@ -1,6 +1,7 @@
 mod decapitated;
 mod fall;
 mod floor_off;
+mod get_up;
 mod ik;
 mod mirrored;
 mod own_mirror;

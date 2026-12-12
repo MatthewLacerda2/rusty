@@ -9,6 +9,11 @@ mod targets;
 pub(crate) use pass::SsilPasses;
 pub(crate) use targets::SsilTargets;
 
+/// The source target `keep_ssil_source` draws, while SSIL runs.
+pub(crate) fn source_view(post_fx: &crate::postfx::PostFx) -> Option<&wgpu::TextureView> {
+    post_fx.targets.get::<SsilTargets>().map(|t| &t.source.view)
+}
+
 pub(crate) fn forward_group(post_fx: &crate::postfx::PostFx) -> Option<&wgpu::BindGroup> {
     post_fx.targets.get::<SsilTargets>()?.forward_group.as_ref()
 }

@@ -68,6 +68,13 @@ type CulledKey = ([wgpu::Buffer; 6], wgpu::Buffer);
 pub(super) type CullKey = ([[wgpu::Buffer; 8]; 2], wgpu::TextureView);
 
 impl CameraCull {
+    /// The kept instances and indirect draws `SolidResources::culled` names (`draw::graph::tags`).
+    pub(crate) fn culled_buffers(&self) -> [&wgpu::Buffer; 4] {
+        let [k0, k1] = &self.kept;
+        let [a0, a1] = &self.args;
+        [k0.buffer(), k1.buffer(), a0.buffer(), a1.buffer()]
+    }
+
     pub(crate) fn new(device: &wgpu::Device) -> Self {
         use wgpu::BufferUsages as U;
         let buffer = |label, usage| GrowBuffer::new(device, label, U::STORAGE | usage);

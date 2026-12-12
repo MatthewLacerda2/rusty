@@ -8,7 +8,7 @@ use crate::game::game_tests::{world_with, DT};
 use rusty_components::{NavMeshAgentComponent, OffMeshLinkData, OffMeshLinkKind};
 use rusty_scene::Scene;
 
-fn agent_scene(link: Option<bool>) -> (Scene, u32) {
+pub(super) fn agent_scene(link: Option<bool>) -> (Scene, u32) {
     let mut scene = Scene::new();
     add_box(&mut scene, Vec3::Y * -0.5, Vec3::new(20.0, 1.0, 20.0));
     let guard = lunging(&mut scene);

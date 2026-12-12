@@ -1,3 +1,4 @@
+use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Arc;
@@ -74,7 +75,7 @@ impl Ring {
             label: Some("GPU Timestamp Resolve Encoder"),
         });
         encoder.resolve_query_set(set, 0..passes.len() as u32 * 2, &self.resolve, 0);
-        encoder.copy_buffer_to_buffer(&self.resolve, 0, &slot.buffer, 0, Some(bytes));
+        encoder.counted_copy_buffer_to_buffer((&self.resolve, 0), (&slot.buffer, 0), Some(bytes));
         queue.counted_submit(Some(encoder.finish()));
 
         slot.frame = frame;

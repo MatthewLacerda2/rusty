@@ -8,6 +8,7 @@ use rusty_scene::Scene;
 
 pub(super) fn register(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) -> Reg {
     register_settings(lua, table, scene)?;
+    register_bake(lua, table, scene)?;
     register_get_root_motion(lua, table, scene)
 }
 
@@ -54,6 +55,51 @@ fn register_settings(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>
             Ok(scene.world.animator(id.read()).map(|a| a.root_bone.clone()))
         }),
     )
+}
+
+type Bake = fn(&mut rusty_components::AnimatorComponent, bool);
+type Baked = fn(&rusty_components::AnimatorComponent) -> bool;
+
+/// Unity's two *Bake Into Pose* switches: the root bone's turn, and its XZ travel.
+fn register_bake(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) -> Reg {
+    let switches: [(&'static str, &'static str, Bake, Baked); 2] = [
+        (
+            "SetBakeRotationIntoPose",
+            "GetBakeRotationIntoPose",
+            animator_ops::set_bake_rotation_into_pose,
+            |a| a.bake_rotation_into_pose,
+        ),
+        (
+            "SetBakePositionXZIntoPose",
+            "GetBakePositionXZIntoPose",
+            animator_ops::set_bake_position_xz_into_pose,
+            |a| a.bake_position_xz_into_pose,
+        ),
+    ];
+    for (set, get, write, read) in switches {
+        put(
+            table,
+            set,
+            lua.create_function(move |lua, (id, bake): (EntityArg, bool)| {
+                let scene = &*scene.get(lua)?;
+                let id = id.live("Animator", set)?;
+                if let Some(mut c) = scene.borrow_mut().world.animator_mut(id) {
+                    write(&mut c, bake);
+                }
+                Ok(())
+            }),
+        )?;
+        put(
+            table,
+            get,
+            lua.create_function(move |lua, id: EntityArg| {
+                let scene = &*scene.get(lua)?;
+                let scene = scene.borrow();
+                Ok(scene.world.animator(id.read()).map(|a| read(&a)))
+            }),
+        )?;
+    }
+    Ok(())
 }
 
 /// `GetRootMotion`: the last step's world-space delta and yaw (degrees).

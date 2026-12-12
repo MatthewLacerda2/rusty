@@ -14,6 +14,7 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
         function: "hdr",
         slots: 1,
         textures: &[],
+        reads: &[],
         pack,
     }],
     grade: &[],

@@ -1,4 +1,5 @@
-use super::super::{EffectCx, Gpu, LdrRun, Pass};
+use super::super::{touches, EffectCx, Gpu, LdrRun, Pass};
+use crate::draw::graph::FrameResource::{ChainOutput, Ldr};
 use crate::gpu::bind_entry as entry;
 use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::layout_entries::{texture_entry, uniform_entry};
@@ -11,6 +12,8 @@ use crate::timing::{GpuPass, GpuTimer};
 /// After the authored effects (10), before FXAA (20), as URP's final pass sharpens.
 pub(super) const PASS: Pass = Pass::Ldr {
     order: 15,
+    // Into the chain's output when it is the last pass.
+    touches: touches(&[Ldr], &[], &[Ldr, ChainOutput]),
     prepare,
     run: LdrRun::MayEnd(run),
 };
