@@ -1,116 +1,142 @@
-//! The segment is stepped cell by cell in XZ (a grid DDA over the cell squares, whose edges sit
-//! half a cell from each centre). Where it passes exactly through a cell corner it is a diagonal
-//! move, and both cells beside the corner must be reachable too (no corner-cutting). A span failing
-//! the area filter stops the walk like a wall; the start span is exempt.
+//! Detour's `raycast`, on XZ: it stops leaving over an edge with no polygon beyond, or one the
+//! filter refuses; the start is exempt.
 
 use glam::Vec3;
 
-use super::super::{in_mask, NavigationGraph, SpanRef};
-
-/// In segment parameter `t`: two crossings this close are one corner.
-const CORNER_EPSILON: f32 = 1e-5;
+use super::super::poly::{xz, PolyRef};
+use super::super::{in_mask, NavigationGraph};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NavRaycastHit {
     pub hit: bool,
     pub position: Vec3,
-    pub span: SpanRef,
+    pub poly: PolyRef,
 }
 
+/// Past this many polygons a walk is a hit.
+const MAX_CROSSINGS: usize = 4_096;
+
 impl NavigationGraph {
-    /// Off the navmesh the walk is blocked at once, at `from` (Unity reports a hit for a source off
-    /// the mesh).
+    /// Off the navmesh: a hit at `from`, as in Unity.
     pub fn raycast_masked(&self, from: Vec3, to: Vec3, mask: u32) -> Option<NavRaycastHit> {
-        match self.span_under(from) {
+        match self.poly_under(from) {
             Some(start) => Some(self.trace(start, from, to, |a| in_mask(mask, a))),
-            None => self.snap(from).map(|span| NavRaycastHit {
+            None => self.snap(from).map(|poly| NavRaycastHit {
                 hit: true,
                 position: from,
-                span,
+                poly,
             }),
         }
     }
 
-    pub(super) fn trace(
+    pub(crate) fn trace(
         &self,
-        start: SpanRef,
+        start: PolyRef,
         from: Vec3,
         to: Vec3,
         allowed: impl Fn(u8) -> bool,
     ) -> NavRaycastHit {
-        let s = self.grid_spacing;
-        let (fu, fv) = ((from.x - self.min_x) / s, (from.z - self.min_z) / s);
-        let (du, dv) = ((to.x - from.x) / s, (to.z - from.z) / s);
-        let (step_x, mut next_x, delta_x) = axis(start.gx, fu, du);
-        let (step_z, mut next_z, delta_z) = axis(start.gz, fv, dv);
+        self.walk(start, (from, to), allowed).0
+    }
+
+    /// With the edge a hit stopped on, when it was one.
+    pub(crate) fn walk(
+        &self,
+        start: PolyRef,
+        (from, to): (Vec3, Vec3),
+        allowed: impl Fn(u8) -> bool,
+    ) -> (NavRaycastHit, Option<(Vec3, Vec3)>) {
         let mut on = start;
-        loop {
-            let t = next_x.min(next_z);
-            if t > 1.0 {
-                return self.stop(on, from.lerp(to, 1.0), false);
+        let mut entered = 0.0;
+        for _ in 0..MAX_CROSSINGS {
+            let Some((t, edge)) = self.exit(on, from, to) else {
+                return (self.stop(on, from.lerp(to, entered), true), None);
+            };
+            let Some(edge) = edge.filter(|_| t < 1.0) else {
+                return (self.stop(on, to, false), None);
+            };
+            let at = from.lerp(to, t);
+            // Through a vertex, any edge holding it may lead on: take the furthest walk.
+            let mut next: Option<(f32, PolyRef)> = None;
+            for p in self.portals(on) {
+                if !allowed(self.poly_area(p.to)) || !on_portal(xz(p.a), xz(p.b), xz(at)) {
+                    continue;
+                }
+                let Some((t2, _)) = self.exit(p.to, from, to) else {
+                    continue;
+                };
+                if t2 > t + 1e-6 && next.is_none_or(|(b, r)| t2 > b || (t2 == b && p.to < r)) {
+                    next = Some((t2, p.to));
+                }
             }
-            let corner = (next_x - next_z).abs() <= CORNER_EPSILON;
-            let (dx, dz) = if corner {
-                (step_x, step_z)
-            } else if next_x < next_z {
-                (step_x, 0)
+            let Some((_, to_poly)) = next else {
+                let c = self.corners(on);
+                let wall = (c.at[edge], c.at[(edge + 1) % c.n]);
+                return (self.stop(on, at, true), Some(wall));
+            };
+            (on, entered) = (to_poly, t);
+        }
+        (self.stop(on, from.lerp(to, entered), true), None)
+    }
+
+    /// The parameter and edge it leaves `r` by; `None` when it misses `r`.
+    fn exit(&self, r: PolyRef, from: Vec3, to: Vec3) -> Option<(f32, Option<usize>)> {
+        let c = self.corners(r);
+        let v = c.slice();
+        let n = v.len();
+        let sign = (0..n)
+            .map(|i| v[i].x * v[(i + 1) % n].z - v[(i + 1) % n].x * v[i].z)
+            .sum::<f32>()
+            .signum();
+        let (p0, d) = (xz(from), xz(to) - xz(from));
+        let (mut t0, mut t1, mut out) = (0.0f32, 1.0f32, None);
+        for i in 0..n {
+            let (a, b) = (xz(v[i]), xz(v[(i + 1) % n]));
+            let e = b - a;
+            let inward = glam::Vec2::new(-e.y, e.x) * sign;
+            let num = inward.dot(p0 - a);
+            let den = inward.dot(d);
+            if den.abs() < 1e-9 {
+                if num < -1e-6 {
+                    return None;
+                }
+                continue;
+            }
+            let t = -num / den;
+            if den < 0.0 {
+                if t < t1 {
+                    (t1, out) = (t, Some(i));
+                }
             } else {
-                (0, step_z)
-            };
-            let next = self.neighbour(on, dx, dz);
-            let next = next.filter(|n| self.walk_allows(on, *n, (dx, dz), &allowed));
-            let Some(next) = next else {
-                return self.stop(on, from.lerp(to, t), true);
-            };
-            on = next;
-            if dx != 0 {
-                next_x += delta_x;
+                t0 = t0.max(t);
             }
-            if dz != 0 {
-                next_z += delta_z;
+            if t0 > t1 + 1e-6 {
+                return None;
             }
         }
+        Some((t1.max(0.0), out.filter(|_| t1 < 1.0)))
     }
 
-    fn walk_allows(
-        &self,
-        on: SpanRef,
-        next: SpanRef,
-        (dx, dz): (i32, i32),
-        allowed: &impl Fn(u8) -> bool,
-    ) -> bool {
-        let passes =
-            |s: Option<SpanRef>| s.is_some_and(|s| allowed(self.spans[s.index as usize].area));
-        passes(Some(next))
-            && (dx == 0
-                || dz == 0
-                || passes(self.link_to(on, on.gx + dx, on.gz))
-                    && passes(self.link_to(on, on.gx, on.gz + dz)))
-    }
-
-    fn stop(&self, on: SpanRef, p: Vec3, hit: bool) -> NavRaycastHit {
-        let mut position = if hit {
-            self.clamp_to_cell(p, on.gx, on.gz)
-        } else {
-            p
-        };
-        position.y = self.spans[on.index as usize].y;
+    fn stop(&self, on: PolyRef, p: Vec3, hit: bool) -> NavRaycastHit {
+        let mut position = p;
+        position.y = self.closest_on(on, p).y;
         NavRaycastHit {
             hit,
             position,
-            span: on,
+            poly: on,
         }
     }
 }
 
-fn axis(cell: i32, from: f32, d: f32) -> (i32, f32, f32) {
-    if d == 0.0 {
-        return (0, f32::INFINITY, f32::INFINITY);
+/// On the portal, not merely beside it: the next edge's portal holds only their shared vertex.
+fn on_portal(a: glam::Vec2, b: glam::Vec2, p: glam::Vec2) -> bool {
+    let d = b - a;
+    let len = d.length_squared();
+    if len == 0.0 {
+        return p.distance_squared(a) < 1e-8;
     }
-    let (step, edge) = if d > 0.0 {
-        (1, cell as f32 + 0.5)
-    } else {
-        (-1, cell as f32 - 0.5)
-    };
-    (step, ((edge - from) / d).max(0.0), (1.0 / d).abs())
+    let t = (p - a).dot(d) / len;
+    let off = d.perp_dot(p - a).abs() / len.sqrt();
+    let slack = 1e-4 + 8.0 * f32::EPSILON * p.abs().max_element();
+    (-1e-4..=1.0 + 1e-4).contains(&t) && off <= slack
 }

@@ -1,5 +1,6 @@
 mod generate;
 mod incremental;
+mod link_log;
 mod routes;
 mod traverse;
 

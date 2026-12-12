@@ -72,9 +72,9 @@ make a bot avoid a zone entirely: `NavMeshAgent.SetAreaMask(id, -1 ~ (1 << area)
 
 ### Following a path (#458)
 
-An active agent plans a **smoothed path** to its target (the same one
-`Navigation.CalculatePath` returns) and steers corner to corner, so it cuts straight
-across open ground instead of zig-zagging over grid cells. It keeps that path, and only
+An active agent plans a path over the polygons to its target (the same one
+`Navigation.CalculatePath` returns: A\* then the funnel) and steers corner to corner, so it
+cuts straight across open ground. It keeps that path, and only
 plans again when the target moves, a rebake changes cells its remaining path crosses
 (#456; a rebake elsewhere leaves it be, and a partial path re-plans on any rebake, since
 the way may have opened), or a corner ahead stops being walkable: on a change, never on a
@@ -96,15 +96,14 @@ where it is.
 **Paths are planned over several ticks when many are asked at once** (#2087, Unity's
 time-sliced requests). An agent that needs a new path queues a request and keeps
 following its old one (a new agent stands still) until the answer arrives; meanwhile
-`PathPending` is `true`. Each tick the queue spends `Navigation.GetPathfindingIterationsPerFrame()`
-node expansions on its requests, oldest first, resuming a search the last tick left
+`PathPending` is `true`. Each tick the queue expands `Navigation.GetPathfindingIterationsPerFrame()`
+polygons for its requests, oldest first, resuming a search the last tick left
 unfinished, so a frame never pays for every agent at once. A search begins from where
 the agent stands *then*, toward its target *then*, and finds exactly the path
 `Navigation.CalculatePath` would from there. With few agents, a request whose search
 fits one tick's budget is answered in the tick it is made, as if planned on the spot; a
-longer one waits as many ticks as its search needs budgets (a single corner-to-corner
-search on the Dust2 arena, about 45 000 expansions, takes some 22 ticks at the default
-`2048`). On that arena with 32 bots none waits more than about half a second. `PathPending` is also `true` right after a
+longer one waits as many ticks as its search needs budgets (at the default `100`, Unity's,
+a search of a few hundred polygons takes a few ticks). `PathPending` is also `true` right after a
 `SetTarget`, or a rebake that changed cells its remaining path crosses (as above: a rebake
 elsewhere leaves it `false`), before the agent's next tick has asked: the Unity idiom
 `if not PathPending(id) and RemainingDistance(id) < r` reads the new path, not the old.
@@ -160,7 +159,9 @@ return M
 Moving agents steer around each other with **ORCA** (optimal reciprocal collision
 avoidance, van den Berg et al. 2011): each frame an agent's preferred velocity toward its
 next waypoint is bent just enough to stay clear of its 10 nearest agents (within 10 world
-units) for the next 2 seconds, then the usual slide applies: each axis moves only onto a span linked to the agent's own (within the step and headroom limits), and the agent stands on the floor it walked onto (#454). Agents keep
+units) for the next 2 seconds, then the usual slide applies: the agent moves over the polygons
+(Detour's `moveAlongSurface`), a wall in the way stops it and it slides on along that wall,
+and it stands on the floor it walked onto (#454). Agents keep
 their `Radius` apart. **`AvoidancePriority`** is Unity's `avoidancePriority` (default
 `50`): an agent ignores agents with a *higher* number (they yield to it), splits the dodge
 with equal numbers, and yields fully to lower numbers. An agent with avoidance **off**

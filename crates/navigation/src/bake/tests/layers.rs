@@ -29,9 +29,21 @@ fn a_deck_over_the_ground_keeps_both_floors() {
 #[test]
 fn ground_walks_under_the_deck_and_the_deck_stays_apart() {
     let g = bake_pinned(&mut two_floors());
-    let (under, complete) = g.find_path_masked(ground(&g, 0, 5), ground(&g, 9, 5), ALL_AREAS);
-    assert!(complete, "under the deck");
-    assert!(under.iter().all(|s| g.spans[s.index as usize].y == 0.0));
+    let path = g.calculate_path_masked(
+        Vec3::new(0.0, 0.0, 5.0),
+        Vec3::new(9.0, 0.0, 5.0),
+        ALL_AREAS,
+    );
+    assert_eq!(
+        path.status,
+        crate::NavPathStatus::Complete,
+        "under the deck"
+    );
+    assert!(
+        path.corners.iter().all(|c| c.y == 0.0),
+        "{:?}",
+        path.corners
+    );
     let deck = g.span_range(5, 5).start as u32 + 1;
     let deck = crate::SpanRef {
         gx: 5,

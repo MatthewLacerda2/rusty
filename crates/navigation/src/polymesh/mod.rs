@@ -147,5 +147,6 @@ impl crate::NavigationGraph {
                 ((k.0 + by.0, k.1 + by.1), m)
             });
         self.polygons = moved.collect();
+        self.polygons_changed(None);
     }
 }

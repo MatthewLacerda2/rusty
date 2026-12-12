@@ -5,7 +5,7 @@ use glam::Vec3;
 use rusty::navigation::{NavBounds, NavigationGraph};
 use rusty::scene::{NavMeshAgentComponent, Scene};
 
-use super::{add_box, bake, heights};
+use super::{add_box, bake, centres, heights};
 
 /// Ground 0..20 square; upper floor (top y = 3) over x = 9.5..20; six 0.5-high
 /// stair blocks over x = 3.5..9.5, z = 2..6, climbing from the ground to it.
@@ -58,7 +58,9 @@ fn path_climbs_the_stairs_to_the_upper_floor() {
     assert_eq!(ys.first(), Some(&0.0));
     assert_eq!(ys.last(), Some(&3.0), "ends on the upper floor: {ys:?}");
     assert!(
-        path.iter().any(|s| (4..=8).contains(&s.gx) && s.gz <= 5),
+        centres(&g, &path)
+            .iter()
+            .any(|c| (3.5..=8.5).contains(&c.x) && c.z <= 5.5),
         "via the stairs"
     );
 }

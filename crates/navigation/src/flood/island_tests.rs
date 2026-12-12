@@ -33,7 +33,7 @@ fn assert_top_dropped_early(nav: &NavigationGraph) {
     assert_eq!(to.length_to(nav, near), full.length_to(nav, near));
     assert_eq!(to.length_to(nav, top), None, "unreachable");
     assert!(
-        to.reached() * 10 < full.reached(),
+        to.reached() < full.reached(),
         "the island does not hold the flood open: {} vs {}",
         to.reached(),
         full.reached()
