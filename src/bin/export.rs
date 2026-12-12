@@ -19,9 +19,7 @@ fn main() {
         import_only(project);
     }
     take_bake(&args, &project);
-    let allow = rusty::dev::export::lighting::ALLOW_STALE;
-    let allow_stale_lighting = args.iter().any(|a| a == allow);
-    args.retain(|a| a != allow);
+    let allow_stale_lighting = take_allow_stale(&mut args);
     let [flag, out] = args.as_slice() else {
         eprintln!("{USAGE}");
         exit(2);
@@ -62,6 +60,13 @@ fn main() {
             exit(1);
         }
     }
+}
+
+fn take_allow_stale(args: &mut Vec<String>) -> bool {
+    let allow = rusty::dev::export::lighting::ALLOW_STALE;
+    let given = args.iter().any(|a| a == allow);
+    args.retain(|a| a != allow);
+    given
 }
 
 /// Never returns when `args` ask for a bake.

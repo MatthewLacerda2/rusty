@@ -65,9 +65,7 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
     scene.world.bump_next_id(moves.next_id());
     scene.sync_scene_meshes();
     scene.update_all_colliders();
-    let mut lightmaps = incoming.lightmaps.saved().remap(&moves).unwrap_or_default();
-    let live: BTreeSet<u32> = joined.iter().copied().collect();
-    lightmaps.inputs.retain(|id| live.contains(&id));
+    let lightmaps = own_lightmaps(&incoming, &moves, &joined);
     let disagrees =
         incoming.layers != scene.layers || incoming.collision_matrix != scene.collision_matrix;
     let file_ids = ids_of(&incoming, &moves);
@@ -86,6 +84,13 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
         disagrees,
         file,
     }
+}
+
+fn own_lightmaps(incoming: &Scene, moves: &Moves, live: &[u32]) -> LightmapSet {
+    let mut lightmaps = incoming.lightmaps.saved().remap(moves).unwrap_or_default();
+    let live: BTreeSet<u32> = live.iter().copied().collect();
+    lightmaps.inputs.retain(|id| live.contains(&id));
+    lightmaps
 }
 
 fn staged_lit(
