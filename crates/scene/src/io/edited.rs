@@ -11,6 +11,13 @@ use crate::runtime::membership::Member;
 use crate::Scene;
 
 impl Scene {
+    /// Rebuilt from its live document: its edits stay unsaved.
+    pub fn keep_edited(&self, path: &str) {
+        if let Some(record) = self.disk_text.last.borrow().get(path) {
+            record.mark.keep_edited();
+        }
+    }
+
     /// A part of the file (its lighting block): other edits stay unsaved.
     pub fn rerecord_disk_text(&self, path: &str, text: String, alone: bool) {
         let record = self.fresh(text, self.edited_since_recorded(path));
@@ -61,6 +68,10 @@ impl Mark {
             rest: Rest::of(scene),
             edited: Cell::new(edited),
         }
+    }
+
+    fn keep_edited(&self) {
+        self.edited.set(true);
     }
 
     pub(super) fn edited(&self, scene: &Scene, path: &str) -> bool {

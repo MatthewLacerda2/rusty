@@ -14,6 +14,7 @@ struct Part {
     data: SceneData,
     /// What the file held when the engine last read or wrote it.
     text: Option<String>,
+    edited: bool,
 }
 
 /// Each loaded scene's document, taken before the World is built again.
@@ -25,7 +26,13 @@ fn parts(scene: &Scene, handles: &[u32], changed: &str, fresh: (String, SceneDat
         if path.as_deref() == Some(changed) {
             if let Some((text, data)) = fresh.take() {
                 let text = Some(text);
-                parts.push(Part { path, data, text });
+                let edited = false;
+                parts.push(Part {
+                    path,
+                    data,
+                    text,
+                    edited,
+                });
                 continue;
             }
         }
@@ -42,7 +49,15 @@ fn parts(scene: &Scene, handles: &[u32], changed: &str, fresh: (String, SceneDat
         let mut data = document.data;
         crate::io::relative_scripts(&mut data);
         let text = path.as_deref().and_then(|p| scene.disk_text_at(p));
-        parts.push(Part { path, data, text });
+        let edited = path
+            .as_deref()
+            .is_none_or(|p| scene.edited_since_recorded(p));
+        parts.push(Part {
+            path,
+            data,
+            text,
+            edited,
+        });
     }
     parts
 }
@@ -58,6 +73,19 @@ pub fn reload_loaded(
     let active = scene.loaded.active();
     let active_at = handles.iter().position(|&h| h == active).unwrap_or(0);
     let parts = parts(scene, &handles, changed, (text, data));
+    let edited: Vec<String> = parts
+        .iter()
+        .filter(|p| p.edited)
+        .filter_map(|p| p.path.clone())
+        .collect();
+    let loaded = rebuild(scene, parts, active_at);
+    for path in &edited {
+        scene.keep_edited(path);
+    }
+    loaded
+}
+
+fn rebuild(scene: &mut Scene, parts: Vec<Part>, active_at: usize) -> Result<(), LoadError> {
     let mut parts = parts.into_iter();
     let Some(first) = parts.next() else {
         return Ok(());
