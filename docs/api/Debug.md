@@ -389,7 +389,7 @@ with `jq` or `grep` as through `Debug.FrameLog`.
 **The read.** `last_seconds` keeps the records from the last that many seconds of
 the wall clock; `over_ms` keeps the frame records slower than that and names each
 one's `heaviest_pass` and `heaviest_system`; `channel` keeps one channel (`gpu_passes`
-and `systems` keep the frames that carry them; `dropped`, the writer's drop notes);
+and `systems` keep the frames that carry them; `dropped`, the writer's drop notes; `crash`, the panic or lost-device record);
 `limit` keeps the newest that many (`math.huge` for all; without a `limit`, a
 `last_seconds` read returns every record in its span, and a read without either
 the newest 600). A read whose answer is full stops at the end of the segment that

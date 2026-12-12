@@ -1,5 +1,6 @@
-//! The panic hook: a panic's message, place and backtrace go through the one logger.
-//! Nothing else is written at a crash: a backup of a scene mid-change could be broken.
+//! The panic hook: the message, place and backtrace go through the one logger, then
+//! to `stderr` and the crash sink (the frame log's file), which no filter reaches.
+//! Nothing else is written at a crash: a scene backup mid-change could be broken.
 
 use std::any::Any;
 use std::backtrace::Backtrace;
@@ -17,8 +18,7 @@ pub fn install() {
         let text = report(thread.name(), &place, &message, &Backtrace::force_capture());
         log::error!("[Panic] {text}");
         log::logger().flush();
-        // The console's copy dies with the process, and a filter (`RUST_LOG`, `quietly`)
-        // may have dropped the record: a panic printed twice beats one lost.
+        // A filter (`RUST_LOG`, `quietly`) may have dropped the record: twice beats lost.
         emit(&text, &mut std::io::stderr());
     }));
 }
