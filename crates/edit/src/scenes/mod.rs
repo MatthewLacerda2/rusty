@@ -160,19 +160,18 @@ pub(crate) fn member_data(scene: &Scene, path: &str) -> Option<rusty_scene::Scen
     Some(data)
 }
 
-/// Each unsaved open scene's file (`None`: never saved) and text, sidecars aside.
+/// Each unsaved scene's file and document. `check_lone`: compare a lone one too (a parse).
 pub fn unsaved_documents(
     scene: &Scene,
     current: Option<&str>,
-) -> Result<Vec<(Option<String>, String)>, String> {
+    check_lone: bool,
+) -> Vec<(Option<String>, rusty_scene::SceneData)> {
     if scene.loaded.active_of_set().is_none() {
-        if current.is_some_and(|path| !crate::io::has_unsaved_edits(scene, path)) {
-            return Ok(Vec::new());
+        let check = |path| check_lone && !crate::io::has_unsaved_edits(scene, path);
+        if current.is_some_and(check) {
+            return Vec::new();
         }
-        return Ok(vec![(
-            current.map(str::to_string),
-            crate::io::scene_json(scene)?,
-        )]);
+        return vec![(current.map(str::to_string), crate::io::saved_data(scene))];
     }
     let mut unsaved = Vec::new();
     for handle in scene.loaded.handles() {
@@ -183,16 +182,13 @@ pub fn unsaved_documents(
         {
             continue;
         }
-        let Some(doc) = document::document(scene, handle) else {
-            continue;
-        };
-        let mut data = doc.data;
-        crate::io::relative_scripts(&mut data);
-        let text = serde_json::to_string_pretty(&data)
-            .map_err(|e| format!("Failed to serialize scene: {e}"))?;
-        unsaved.push((path, text));
+        if let Some(doc) = document::document(scene, handle) {
+            let mut data = doc.data;
+            crate::io::relative_scripts(&mut data);
+            unsaved.push((path, data));
+        }
     }
-    Ok(unsaved)
+    unsaved
 }
 
 /// `Scene.Save()` and File ▸ Save; an error names each scene not written.

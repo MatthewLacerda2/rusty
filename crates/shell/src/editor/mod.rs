@@ -182,7 +182,7 @@ impl Frontend for EditorFrontend {
             let dir = std::path::Path::new(rusty_edit::backups::DIR);
             let scene = game.world.scene.borrow();
             let app = &mut game.resources.application.borrow_mut();
-            rusty_editor::backups::back_up(dir, &self.editor_ui, &scene, app);
+            self.backups.back_up(dir, &self.editor_ui, &scene, app);
         }
     }
 

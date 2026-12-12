@@ -5,7 +5,7 @@ mod folder;
 
 use std::path::{Path, PathBuf};
 
-use rusty_scene::Scene;
+use rusty_scene::{Scene, SceneData};
 
 pub use folder::{folder_name, scene_of};
 
@@ -43,11 +43,23 @@ pub fn write_unsaved(
     current: Option<&str>,
     now_ms: u64,
 ) -> Result<Vec<PathBuf>, String> {
-    let documents = crate::scenes::unsaved_documents(scene, current)?;
+    let documents = crate::scenes::unsaved_documents(scene, current, true);
     let written = documents
         .iter()
-        .map(|(path, text)| write(dir, path.as_deref(), text, now_ms));
+        .map(|(path, data)| write_data(dir, path.as_deref(), data, now_ms));
     written.collect()
+}
+
+/// The serializing half, which a caller may run off its frame (the document is plain data).
+pub fn write_data(
+    dir: &Path,
+    scene: Option<&str>,
+    data: &SceneData,
+    now_ms: u64,
+) -> Result<PathBuf, String> {
+    let text = serde_json::to_string_pretty(data)
+        .map_err(|e| format!("Failed to serialize scene: {e}"))?;
+    write(dir, scene, &text, now_ms)
 }
 
 pub fn write(dir: &Path, scene: Option<&str>, text: &str, now_ms: u64) -> Result<PathBuf, String> {

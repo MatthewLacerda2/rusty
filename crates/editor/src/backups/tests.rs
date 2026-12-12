@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use super::{back_up, Schedule, INTERVAL};
+use super::{Schedule, INTERVAL};
 use crate::EditorUi;
 use rusty_core::application::Application;
 use rusty_edit::backups::{self, KEEP};
@@ -43,7 +43,9 @@ fn switching_pruning_off_keeps_every_backup() {
     let mut scene = Scene::new();
     scene.add_entity("Crate".into());
     app.set_backup_pruning(false).unwrap();
-    back_up(&backups_dir, &editor_on(None), &scene, &mut app);
+    let mut schedule = Schedule::default();
+    schedule.back_up(&backups_dir, &editor_on(None), &scene, &mut app);
+    schedule.wait();
     let count = || {
         std::fs::read_dir(backups_dir.join("untitled"))
             .unwrap()
@@ -51,7 +53,8 @@ fn switching_pruning_off_keeps_every_backup() {
     };
     assert_eq!(count(), KEEP + 4, "the old ones stay, the new one is added");
     app.set_backup_pruning(true).unwrap();
-    back_up(&backups_dir, &editor_on(None), &scene, &mut app);
+    schedule.back_up(&backups_dir, &editor_on(None), &scene, &mut app);
+    schedule.wait();
     assert_eq!(
         count(),
         KEEP,

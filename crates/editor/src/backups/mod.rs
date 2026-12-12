@@ -2,6 +2,7 @@
 //! [`INTERVAL`] while a scene reads unsaved. And the dialog offering one after a crash.
 
 use std::path::Path;
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use egui_phosphor::regular as icon;
@@ -17,11 +18,11 @@ pub const INTERVAL: Duration = Duration::from_secs(120);
 #[derive(Debug, Default)]
 pub struct Schedule {
     due: Option<Instant>,
+    writer: Option<JoinHandle<()>>,
 }
 
 impl Schedule {
-    /// Whether a backup is due at `now`. The interval starts when the scene first reads
-    /// unsaved, and a save stops it.
+    /// The interval starts when the scene first reads unsaved; a save stops it.
     pub fn due(&mut self, now: Instant, unsaved: bool) -> bool {
         if !unsaved {
             self.due = None;
@@ -46,15 +47,39 @@ impl Schedule {
     }
 }
 
-/// Each open scene with unsaved edits into `dir` (`backups::DIR`), then the prune unless
-/// the project turned it off.
-pub fn back_up(dir: &Path, editor: &EditorUi, scene: &Scene, app: &mut Application) {
-    let now = unix_ms();
-    let current = editor.current_scene_path();
-    if let Err(err) = backups::write_unsaved(dir, scene, current.as_deref(), now) {
-        log::warn!("[Backup] could not back the scene up: {err}");
+impl Schedule {
+    /// Only the gather takes the frame; skipped while the last one still writes.
+    pub fn back_up(&mut self, dir: &Path, editor: &EditorUi, scene: &Scene, app: &mut Application) {
+        if self.writer.as_ref().is_some_and(|w| !w.is_finished()) {
+            return;
+        }
+        let current = editor.current_scene_path();
+        let documents = rusty_edit::scenes::unsaved_documents(scene, current.as_deref(), false);
+        let (dir, now, prunes) = (dir.to_path_buf(), unix_ms(), app.backup_settings().prune);
+        let write = move || {
+            for (path, data) in &documents {
+                if let Err(err) = backups::write_data(&dir, path.as_deref(), data, now) {
+                    log::warn!("[Backup] could not back the scene up: {err}");
+                }
+            }
+            if prunes {
+                backups::prune(&dir, now);
+            }
+        };
+        let spawned = std::thread::Builder::new()
+            .name("scene-backup".into())
+            .spawn(write);
+        self.writer = spawned
+            .inspect_err(|e| log::warn!("[Backup] no thread to write on: {e}"))
+            .ok();
     }
-    prune(dir, app, now);
+
+    pub fn wait(&mut self) {
+        if let Some(writer) = self.writer.take() {
+            // lint: allow(dropped-result) a writer that panicked logged it through the hook
+            let _ = writer.join();
+        }
+    }
 }
 
 pub fn prune(dir: &Path, app: &mut Application, now_ms: u64) {
