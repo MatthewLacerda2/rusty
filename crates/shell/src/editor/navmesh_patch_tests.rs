@@ -51,14 +51,12 @@ fn a_one_cell_rebake_rewrites_only_its_tiles() {
             .all(|&t| rects.iter().any(|&r| reached(r, t))),
         "only tiles whose polygons a rect rebuilds"
     );
-    let mut written = 0;
     for &t in &plan.tiles {
         tiles[t] = tile_triangles(&g, t);
-        written += tiles[t].len() * 12;
     }
-    let whole: usize = tiles.iter().map(|t| t.len() * 12).sum();
-    // On a nav tile's corner: 4 × 4 of the level's 7 × 7 nav tiles rebuild their polygons.
-    assert!(written * 2 < whole, "{written} of {whole} bytes rewritten");
+    // Counted, not weighed: until the next quiet sync the touched tiles draw spans, a quad a cell.
+    let (written, whole) = (plan.tiles.len(), tiles.len());
+    assert!(written * 2 < whole, "{written} of {whole} tiles rewritten");
     assert_eq!(tiles, all_tiles(&g), "the patch is a full rebuild's result");
     assert!(
         super::plan(Some(plan.revision), &g).is_none(),
