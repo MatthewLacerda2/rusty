@@ -22,6 +22,11 @@ from merging.view import cli, quiet
 RECORD = {"body": "Independent review\nNo findings.", "author_association": "OWNER", "created_at": "t"}
 
 
+def said_by(word: str, at: str = "2026-11-20T10:00:00Z") -> dict:
+    """A record ending in a `word` verdict, as `stage.where` reads it."""
+    return {"body": f"Independent review\nx\n\nVerdict: {word} on abc1234", "author_association": "OWNER", "created_at": at}
+
+
 def ready(labels=(), verdict=None, owed=(), files=("src/a.rs",), said=None, current=True) -> dict:
     return {"number": 7, "state": "OPEN", "isDraft": False, "baseRefName": "main", "headRefName": "7-x",
             "headRefOid": "f" * 40, "labels": [{"name": n} for n in labels], "files": [{"path": f} for f in files],
@@ -75,7 +80,7 @@ class Lines(unittest.TestCase):
             (ready(labels=("queue",), owed=("a desktop look",)), [RECORD], "owes: a desktop look"),
             (ready(verdict="round", current=False), [RECORD], "a round came back"),  # a round's fix, readied
             (ready(verdict="round", said="queue", current=False), [RECORD], "past its `queue` verdict"),
-            (ready(verdict="hold", current=False), [RECORD], "a round came back"),
+            (ready(verdict="hold", current=False), [said_by("round"), said_by("round"), said_by("hold")], "a round came back"),
             (None, None, "unknown"),
             ({**ready(labels=("queue",)), "standing": verdicts.UNREAD}, [RECORD], "unknown"),  # its re-read failed
         ):

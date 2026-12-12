@@ -113,7 +113,11 @@ def wants(pull: dict | None, comments: list[dict] | None) -> bool:
     if found.get("owed"):
         return False  # reviewed, and waiting on a `Done:`: [`Shepherding.owing`] names it
     if found.get("said"):
-        return found.get("current") is False and found.get("said") != standing.HOLD
+        if found.get("current") is not False:
+            return False
+        if found.get("said") == standing.HOLD:
+            return stage.where(pull, comments, False).what == stage.REREAD  # an answered hold, under the round cap
+        return True
     return not reviewed.exempt(pull, reviewed.by_bot(pull)) and not reviewed.decided(comments)
 
 
