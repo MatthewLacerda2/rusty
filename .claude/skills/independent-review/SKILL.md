@@ -122,8 +122,8 @@ Review PR #<n> of MatthewLacerda2/rusty. It closes issue #<i>: read it with
 Read the root CLAUDE.md and any CLAUDE.md in a directory the PR touches first:
 they hold the conventions the code must follow.
 
-The effort level is `medium`. Where a miss costs most, from `make review-level PR=<n>`:
-<its output after the first line, pasted whole>
+The effort level is `medium`. From `make review-level PR=<n>`:
+<its output, pasted whole; nothing when no path matched>
 Read `gh pr diff <n>` first. If it touches a stored format (scene, prefab, save,
 asset cache), determinism, the scripting sandbox (what a script may reach) or
 the merge path where the paths above did not catch it, name that path and read
