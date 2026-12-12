@@ -23,6 +23,18 @@ pub struct Layers {
     pub docs: String,
     pub textures: Vec<TextureUse>,
     pub composite: String,
+    pub passes: Vec<PassUse>,
+}
+
+/// One pass's declaration (`Touches`), each resource as its `Debug` (`Effect("bloom")`).
+#[derive(Clone)]
+pub struct PassUse {
+    pub effect: String,
+    pub pass: String,
+    pub scene: bool,
+    pub reads: Vec<String>,
+    pub last: Vec<String>,
+    pub writes: Vec<String>,
 }
 
 #[derive(Clone)]
@@ -71,6 +83,7 @@ fn engine_with(authored: Authored, api: Vec<String>, sections: Vec<String>) -> L
         docs,
         textures: texture_uses(),
         composite: assemble::composite_source(),
+        passes: super::declared::pass_uses(),
     }
 }
 
@@ -126,6 +139,7 @@ pub fn check(l: &Layers) -> Vec<String> {
     }
     problems.extend(unknown(l));
     problems.extend(unbound(l));
+    problems.extend(super::declared::undeclared(l));
     problems
 }
 

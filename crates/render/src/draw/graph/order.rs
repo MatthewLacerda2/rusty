@@ -1,4 +1,5 @@
 use super::Access;
+use crate::draw::camera::passes::Declared;
 use crate::draw::camera::{flushes_after, CAMERA_PASSES};
 use crate::draw::frame::passes::{Cameras, FrameStage};
 use crate::EarlyFlushes;
@@ -84,15 +85,38 @@ pub(crate) fn steps(
             Cameras::Screen => true,
         };
         if runs {
-            steps.extend(CAMERA_PASSES.iter().map(|c| Step {
-                list: "CAMERA_PASSES",
-                name: c.name,
-                access: c.access,
-                sends: flushes_after(flushes, c.name),
-            }));
+            for c in CAMERA_PASSES {
+                match c.declared {
+                    Declared::Row(access) => steps.push(Step {
+                        list: "CAMERA_PASSES",
+                        name: c.name,
+                        access,
+                        sends: false,
+                    }),
+                    Declared::Chain => steps.extend(chain_steps()),
+                }
+                let last = steps.last_mut().expect("pushed above");
+                last.sends = flushes_after(flushes, c.name);
+            }
         }
         let last = steps.last_mut().expect("pushed above");
         last.sends |= stage.sends || (runs && stage.cameras == Cameras::Texture);
     }
     steps
+}
+
+/// The post chain's steps (`postfx::effects::declared`).
+pub(crate) fn chain_steps() -> impl Iterator<Item = Step> {
+    crate::postfx::effects::declared::chain()
+        .iter()
+        .map(|s| Step {
+            list: s.list,
+            name: s.name,
+            access: Access {
+                reads: &s.reads,
+                writes: &s.writes,
+                uploads: &[],
+            },
+            sends: false,
+        })
 }
