@@ -56,3 +56,17 @@ fn moving_a_static_box_closes_and_opens_a_corridor() {
     settle(&mut g, &scene);
     assert!(through(&g), "the doorway is open again");
 }
+
+#[test]
+fn corners_by_the_funnel_hug_the_doorway_jamb() {
+    let g = baked(&doorway());
+    let (a, b) = (Vec3::new(3.0, 0.0, 1.0), Vec3::new(17.0, 0.0, 1.0));
+    let path = g.calculate_path(a, b);
+    // The jamb ends at z = 3; its cell and one more erode away, so the walk turns at z = 4.5.
+    let jamb = [Vec3::new(9.5, 0.0, 4.5), Vec3::new(10.5, 0.0, 4.5)];
+    assert_eq!(
+        path.corners,
+        [a, jamb[0], jamb[1], b],
+        "round the jamb's eroded corners"
+    );
+}
