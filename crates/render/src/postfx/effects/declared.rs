@@ -7,12 +7,20 @@ use crate::draw::graph::{Access, FrameResource, FrameResource::*};
 use crate::postfx::reads::SCENE_COLOR;
 use std::sync::LazyLock;
 
+/// Reads as this frame's: a `last` read is the chain's own, held by the completeness gate.
 #[derive(Debug)]
 pub(crate) struct ChainStep {
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "named by the order check's messages")
+    )]
     pub list: &'static str,
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "named by the order check's messages")
+    )]
     pub name: &'static str,
     pub reads: Vec<FrameResource>,
-    pub last: Vec<FrameResource>,
     pub writes: Vec<FrameResource>,
 }
 
@@ -46,9 +54,7 @@ pub(crate) fn chain() -> &'static [ChainStep] {
 fn pass(list: &'static str) -> impl Fn((&'static PostEffect, &'static Pass)) -> ChainStep {
     move |(effect, pass)| {
         let t = pass.touches();
-        let mut step = step(list, effect.name, t.reads.to_vec(), t.writes.to_vec());
-        step.last = t.last.to_vec();
-        step
+        step(list, effect.name, t.reads.to_vec(), t.writes.to_vec())
     }
 }
 
@@ -70,12 +76,11 @@ fn step(
         list,
         name,
         reads,
-        last: Vec::new(),
         writes,
     }
 }
 
-/// Every read no earlier step wrote (a `last` read is the chain's own), every write.
+/// Every read no earlier step wrote, and every write.
 pub(crate) fn access() -> Access {
     static UNION: LazyLock<(Vec<FrameResource>, Vec<FrameResource>)> = LazyLock::new(|| {
         let (mut reads, mut writes) = (Vec::new(), Vec::new());

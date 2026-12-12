@@ -1,5 +1,6 @@
 use super::Access;
-use crate::draw::camera::{flushes_after, Declared, CAMERA_PASSES};
+use crate::draw::camera::passes::Declared;
+use crate::draw::camera::{flushes_after, CAMERA_PASSES};
 use crate::draw::frame::passes::{Cameras, FrameStage};
 use crate::EarlyFlushes;
 
@@ -104,7 +105,7 @@ pub(crate) fn steps(
     steps
 }
 
-/// The post chain's steps, each read as this frame's (a `last` read is the chain's own).
+/// The post chain's steps (`postfx::effects::declared`).
 pub(crate) fn chain_steps() -> impl Iterator<Item = Step> {
     crate::postfx::effects::declared::chain()
         .iter()
