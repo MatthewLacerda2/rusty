@@ -84,6 +84,17 @@ impl Cursors {
     }
 }
 
+impl Watch {
+    /// For `state::marks`: a line said, which no lifecycle should repeat.
+    pub(crate) fn mark(&self) {
+        self.0.borrow_mut().said = Some("marked".into());
+    }
+
+    pub(crate) fn marked(&self) -> bool {
+        self.0.borrow().said.as_deref() == Some("marked")
+    }
+}
+
 impl Scene {
     pub fn lighting_out_of_date(&self) -> OutOfDate {
         self.lighting_watch.0.borrow_mut().follow(self);
