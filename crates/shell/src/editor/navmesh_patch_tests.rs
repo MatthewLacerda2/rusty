@@ -1,5 +1,5 @@
 //! The NavMesh gizmo's patching: a small rebake re-uploads only the tiles
-//! it touched, and the patched tiles are what a full rebuild would give.
+//! whose polygons it rebuilt, and the patched tiles are what a full rebuild would give.
 
 use glam::Vec3;
 
@@ -38,21 +38,18 @@ fn a_one_cell_rebake_rewrites_only_its_tiles() {
     let plan = plan(Some(shown), &g).expect("the graph changed");
     assert_eq!(plan.reset, None, "patched, not started over");
     let across = tiles_across(g.width);
-    let reached = |t: usize| {
+    let reached = |r: rusty_navigation::CellRect, t: usize| {
         let (tx, tz) = ((t as i32 % across) * TILE, (t as i32 / across) * TILE);
         let within = |lo: i32, hi: i32, t0: i32| lo < t0 + TILE && hi >= t0;
-        rects
-            .iter()
-            .any(|r| within(r.x0, r.x1, tx) && within(r.z0, r.z1, tz))
+        let r = g.polygon_rect(r);
+        within(r.x0, r.x1, tx) && within(r.z0, r.z1, tz)
     };
+    assert!(!plan.tiles.is_empty());
     assert!(
-        !plan.tiles.is_empty() && plan.tiles.len() <= 4,
-        "{:?}",
         plan.tiles
-    );
-    assert!(
-        plan.tiles.iter().all(|&t| reached(t)),
-        "only tiles a rect reaches"
+            .iter()
+            .all(|&t| rects.iter().any(|&r| reached(r, t))),
+        "only tiles whose polygons a rect rebuilds"
     );
     let mut written = 0;
     for &t in &plan.tiles {
@@ -60,10 +57,8 @@ fn a_one_cell_rebake_rewrites_only_its_tiles() {
         written += tiles[t].len() * 12;
     }
     let whole: usize = tiles.iter().map(|t| t.len() * 12).sum();
-    assert!(
-        written * 100 < whole,
-        "{written} of {whole} bytes rewritten"
-    );
+    // On a nav tile's corner: 4 × 4 of the level's 7 × 7 nav tiles rebuild their polygons.
+    assert!(written * 2 < whole, "{written} of {whole} bytes rewritten");
     assert_eq!(tiles, all_tiles(&g), "the patch is a full rebuild's result");
     assert!(
         super::plan(Some(plan.revision), &g).is_none(),

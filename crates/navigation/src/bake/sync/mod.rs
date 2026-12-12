@@ -129,6 +129,7 @@ impl NavigationGraph {
             let cols = st.raw.eroded_columns(radius, r);
             self.splice(r, &cols);
         }
+        self.rebuild_polygons_over(&changed);
         self.regenerate_links(&st.raw, scene, &changed);
         changed
     }

@@ -1,19 +1,21 @@
 //! The NavMesh gizmo's shell half: `render` may not import `navigation`, so
 //! the shell, which holds the graph, turns it into world-space triangles and hands
-//! them to the renderer (`Renderer::set_navmesh`). Nothing is built while the gizmo
-//! is off, or while the Game tab is the one shown.
+//! them to the renderer (`Renderer::set_navmesh`): the bake's polygons, or a
+//! hand-built tile's spans. Nothing is built while the gizmo is off, or while the
+//! Game tab is shown.
 
 use glam::Vec3;
 
 use rusty_core::application::{Gizmo, SceneGizmos};
-use rusty_navigation::{NavigationGraph, SpanRef, NOT_WALKABLE_AREA};
+use rusty_navigation::{
+    CellRect, NavigationGraph, SpanRef, TileKey, TilePolyMesh, NOT_WALKABLE_AREA,
+};
 use rusty_render::{NavMeshPatch, NavMeshRevision, NavMeshSource, Renderer};
 
 /// How far above its floor a span's quad is drawn, in metres.
 pub(crate) const LIFT: f32 = 0.03;
 
-/// A tile's side, in cells: a Dust2-sized grid (801 × 801 cells) is 26 × 26 tiles, one
-/// draw each.
+/// A tile's side, in cells: one draw each.
 pub(crate) const TILE: i32 = 32;
 
 pub(super) fn hand(renderer: &mut Renderer, gizmos: &SceneGizmos, nav: &NavigationGraph) -> u64 {
@@ -62,7 +64,7 @@ pub(crate) fn plan(last: Option<NavMeshRevision>, nav: &NavigationGraph) -> Opti
     })
 }
 
-/// The graph's exact name: its address and its grid's shape.
+/// Its address and its grid's shape.
 fn source(nav: &NavigationGraph) -> NavMeshSource {
     NavMeshSource {
         instance: std::ptr::from_ref(nav) as usize,
@@ -81,6 +83,7 @@ fn dirty_tiles(nav: &NavigationGraph, generation: u64) -> Option<Vec<usize>> {
     let clamp = |v: i32, cells: i32| v.min(cells - 1).max(0) / TILE;
     let mut tiles = Vec::new();
     for r in nav.changes_since(generation)? {
+        let r = nav.polygon_rect(r);
         for tz in clamp(r.z0, nav.height)..=clamp(r.z1, nav.height) {
             for tx in clamp(r.x0, nav.width)..=clamp(r.x1, nav.width) {
                 tiles.push((tz * across + tx) as usize);
@@ -95,9 +98,48 @@ fn dirty_tiles(nav: &NavigationGraph, generation: u64) -> Option<Vec<usize>> {
 pub(crate) fn tile_triangles(nav: &NavigationGraph, tile: usize) -> Vec<Vec3> {
     let across = tiles_across(nav.width).max(1) as usize;
     let (x0, z0) = ((tile % across) as i32 * TILE, (tile / across) as i32 * TILE);
+    let rect = CellRect {
+        x0,
+        z0,
+        x1: (x0 + TILE).min(nav.width) - 1,
+        z1: (z0 + TILE).min(nav.height) - 1,
+    };
     let mut out = Vec::new();
-    for gz in z0..(z0 + TILE).min(nav.height) {
-        for gx in x0..(x0 + TILE).min(nav.width) {
+    let (lo, hi) = (nav.tile_of(rect.x0, rect.z0), nav.tile_of(rect.x1, rect.z1));
+    for tz in lo.1..=hi.1 {
+        for tx in lo.0..=hi.0 {
+            match nav.tile_polygons((tx, tz)) {
+                Some(m) => polygons(nav, m, rect, &mut out),
+                None => spans(nav, (tx, tz), rect, &mut out),
+            }
+        }
+    }
+    out
+}
+
+/// Drawn in the tile holding its centre.
+fn polygons(nav: &NavigationGraph, m: &TilePolyMesh, rect: CellRect, out: &mut Vec<Vec3>) {
+    for (p, poly) in m.polys.iter().enumerate() {
+        let corners = poly
+            .vertices()
+            .iter()
+            .map(|&v| m.world(m.verts[v as usize]));
+        let centre = corners.fold(Vec3::ZERO, |a, c| a + c) / f32::from(poly.count);
+        let (gx, gz) = nav.world_to_grid(centre);
+        if rect.contains(gx, gz) {
+            for t in m.detail_triangles(p) {
+                out.extend(t.map(|v| v + Vec3::Y * LIFT));
+            }
+        }
+    }
+}
+
+fn spans(nav: &NavigationGraph, key: TileKey, rect: CellRect, out: &mut Vec<Vec3>) {
+    for gz in rect.z0..=rect.z1 {
+        for gx in rect.x0..=rect.x1 {
+            if nav.tile_of(gx, gz) != key {
+                continue;
+            }
             for index in nav.span_range(gx, gz) {
                 if nav.spans[index].area != NOT_WALKABLE_AREA {
                     let s = SpanRef {
@@ -110,7 +152,6 @@ pub(crate) fn tile_triangles(nav: &NavigationGraph, tile: usize) -> Vec<Vec3> {
             }
         }
     }
-    out
 }
 
 /// The span's cell, its corners on its floor plane, as two triangles.
