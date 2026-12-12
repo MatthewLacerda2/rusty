@@ -1,5 +1,6 @@
 //! A `SolidColor` camera clears to its own background colour: the render texture of a camera
-//! with nothing in view shows it, on screen through a UI Image.
+//! with nothing in view shows it, on screen through a UI Image. `Skybox` ignoring the colour
+//! is `PassClear`'s unit test: the sky covers the clear.
 
 use glam::{Vec2, Vec3, Vec4};
 use rusty::components::{
@@ -79,25 +80,13 @@ fn a_solid_colour_camera_clears_to_its_background() {
     let Some(px) = shown("solid", &scene_with(ClearFlags::SolidColor, colour)) else {
         return;
     };
-    for (channel, (got, want)) in px.iter().zip(colour).enumerate() {
-        let want = srgb8(want);
-        assert!(
-            (f32::from(*got) - want).abs() <= 3.0,
-            "channel {channel}: got {px:?}, want sRGB {want}"
-        );
-    }
-}
-
-#[test]
-fn a_skybox_camera_keeps_the_backdrop_whatever_its_background() {
-    let (Some(plain), Some(set)) = (
-        shown(
-            "sky_default",
-            &scene_with(ClearFlags::Skybox, [0.06, 0.06, 0.08]),
-        ),
-        shown("sky_set", &scene_with(ClearFlags::Skybox, [0.9, 0.1, 0.1])),
-    ) else {
-        return;
-    };
-    assert_eq!(plain, set, "the background shows only under SolidColor");
+    let off = |channel: usize| (f32::from(px[channel]) - srgb8(colour[channel])).abs();
+    let worst = (0..3).map(off).fold(0.0, f32::max);
+    eprintln!("[camera background] pixel {px:?}, worst channel {worst:.2} sRGB levels off");
+    // Measured: lavapipe 0.89 levels (pixel [124, 170, 232]). The bar is the 8-bit sRGB
+    // encode plus one filtered sample: a few levels, never a visibly different colour.
+    assert!(
+        worst <= 3.0,
+        "got {px:?}, want {colour:?} linear, off by {worst} levels"
+    );
 }
