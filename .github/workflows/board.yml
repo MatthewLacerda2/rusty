@@ -8,13 +8,19 @@ name: board
 # audit could not run (exit 2), never on a finding (exit 1), like coverage.yml.
 # Locally: `make board`. The logic and its exceptions: .github/scripts/board.py.
 #
-# `schedule:` fires only from the default branch, and GitHub disables it after
-# 60 days without repository activity.
+# Started every Monday by `scheduled.yml` (the one schedule, #2756) with
+# `scheduled=true`.
 on:
-  # Mondays, 06:41 UTC: off the hour, after coverage.yml (05:23).
-  schedule:
-    - cron: '41 6 * * 1'
   workflow_dispatch:
+    inputs:
+      scheduled:
+        description: Started by scheduled.yml; leave off for a hand run
+        type: boolean
+        default: false
+
+# A scheduled run is named so `main-health.sh` can tell it from a hand run
+# (ci.yml's `run-name` says why).
+run-name: ${{ inputs.scheduled && format('{0}: scheduled run', github.workflow) || '' }}
 
 permissions:
   contents: read

@@ -386,7 +386,8 @@ which caches it, #1973). What it buys over `cargo test`:
   Makefile exports it to every recipe), so a red proptest comes from the
   branch under test, never from a seed that happened to draw an old bug. An exported
   `PROPTEST_RNG_SEED` wins, to reproduce a reported seed. Exploring reports and never
-  blocks: the nightly `ci.yml` run and `make test-explore` draw fresh seeds
+  blocks: the scheduled `ci.yml` run (`scheduled.yml` starts it on every night `main`
+  moved, and every Monday) and `make test-explore` draw fresh seeds
   (`PROPTEST_CASES=<n>` for more cases). Whichever finds a case, commit its `cc` line
   with the fix, to the file proptest names when it fails: `proptest-regressions/<module
   path>.txt` beside the nearest folder holding the test's `lib.rs` (the root's for
@@ -398,12 +399,13 @@ which caches it, #1973). What it buys over `cargo test`:
 - **No retries.** A retried pass is still green, and a flaky test is a bug.
 
 `cargo test` still works and is still correct — nothing in the suite depends on the
-runner — but the gate is nextest. A nightly signal holds the promise: `cargo-test.yml`
-runs plain `cargo test`, both feature sets, on `main` every night, and a red run files
+runner — but the gate is nextest. A scheduled signal holds the promise: `cargo-test.yml`
+runs plain `cargo test`, both feature sets, on `main` every night after a merge and every
+Monday (`scheduled.yml`, the one schedule), and a red run files
 itself through `main-health` (#981). It is what catches a test that **leaks
 process-wide state** (a moved working directory, a `static` left set): nextest's
 process per test hides one, but `cargo test`, which the mutation runs use too, puts a
-binary's tests in one process, so before the signal went nightly such a leak broke the
+binary's tests in one process, so before the signal ran on `main` such a leak broke the
 mutation baseline of every branch until a mutation run failed (#1042, #1069, #1337).
 It is a signal, not a PR gate, because it would add about two minutes to every PR's
 CI for a leak that only breaks the informational mutation runs (#1338).
@@ -2011,7 +2013,7 @@ gate's summary). They once stayed on `cargo test` (#484), and the baseline broke
 times on a test the gate passed, each a test leaning on a process of its own (#1042,
 #1069, #1337) or, the last, two GPU tests each holding a renderer and waiting for a
 second (#1844): a runner unlike the gate's finds the next such difference in every
-branch's mutation run. Plain `cargo test` stays the nightly `cargo-test.yml` signal,
+branch's mutation run. Plain `cargo test` stays the scheduled `cargo-test.yml` signal,
 where a runner difference is the finding. The mutation jobs render: they install
 lavapipe and set `RUSTY_REQUIRE_GPU=1` (#785), and the nextest `gpu` group bounds them.
 Doctests are left out: nextest doesn't run them (`make test` does), so a mutant only a
@@ -2134,8 +2136,8 @@ each file a crash was found with. New interesting inputs accrete in the first
 corpus directory given, so point a long run at a scratch one before the
 committed corpus (`cargo +nightly fuzz run model_import /tmp/m fuzz/corpus/model_import`)
 and commit only a seed worth keeping. No CI job *runs* the fuzzer — fuzzing is run for as long as the
-operator wants; a short time-boxed CI smoke batch could be added later as a separate
-nightly workflow if regression pressure is wanted.
+operator wants; a short time-boxed CI smoke batch could be added later, started by
+`scheduled.yml` (the one schedule), if regression pressure is wanted.
 
 ## Parallel agent builds & disk
 

@@ -154,8 +154,16 @@ def report(gh: Gh, repo: str, run: dict, workflow_text: str, dry_run: bool = Fal
 
 
 def measured(run: dict) -> bool:
-    """Whether `run` is one this measures: a `ci` push or schedule run on `main`."""
-    return run.get("name") in MEASURED and run.get("head_branch") == "main" and run.get("event") in ("push", "schedule")
+    """Whether `run` is one this measures: a `ci` push or scheduled run on `main`."""
+    return run.get("name") in MEASURED and run.get("head_branch") == "main" and (run.get("event") == "push" or scheduled(run))
+
+
+def scheduled(run: dict) -> bool:
+    """Whether `run` is one `scheduled.yml` started (the one schedule, #2756): a
+    `workflow_dispatch` named `<workflow>: scheduled run` by its `scheduled`
+    input's `run-name`, never a hand proof run of a branch. `main-health.sh`
+    tells them apart the same way."""
+    return run.get("event") == "workflow_dispatch" and run.get("display_title") == f"{run.get('name')}: scheduled run"
 
 
 def measure(gh: Gh, repo: str, run: dict, workflow_text: str, dry_run: bool) -> list[str]:

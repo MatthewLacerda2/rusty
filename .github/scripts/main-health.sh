@@ -20,9 +20,21 @@ run=$(gh api "repos/$REPO/actions/runs/$RUN_ID")
 field() { jq -r ".$1" <<<"$run"; }
 wf=$(field name); event=$(field event); branch=$(field head_branch)
 sha=$(field head_sha); url=$(field html_url); run_concl=$(field conclusion)
+title=$(field display_title)
 
+# A scheduled run is a `workflow_dispatch` that scheduled.yml started (the one
+# schedule, #2756), named `<workflow>: scheduled run` by the `run-name` its
+# `scheduled` input sets; a hand proof run of a branch is a dispatch too, and
+# is never filed. A dry run evaluates a scheduled run off `main` as well, so a
+# branch that changes the scheduler can replay its own runs (nothing is written).
+scheduled=false
+[[ $event == workflow_dispatch && $title == "$wf: scheduled run" ]] && scheduled=true
+if [[ $branch != main && $scheduled == true && ${DRY_RUN:-} == true ]]; then
+  echo "dry run: evaluating the scheduled run on '$branch' as if it were on main"
+  branch=main
+fi
 if [[ " $WATCHED " != *" $wf "* ]] || [[ $branch != main ]] \
-  || [[ $event != push && $event != schedule ]]; then
+  || [[ $event != push && $scheduled != true ]]; then
   echo "run $RUN_ID is '$wf' on '$branch' via '$event' — not a watched main run; nothing to do"
   exit 0
 fi
@@ -47,7 +59,7 @@ done
 
 # Every non-success job files. The weekly `coverage` signal never fails on a
 # finding — it flags a floor drop without exiting non-zero — so its failure is
-# always infrastructural. The nightly `cargo-test` signal (#981, #1338) is the
+# always infrastructural. The scheduled `cargo-test` signal (#981, #1338) is the
 # exception on purpose: its red is the finding, and this issue is where it lands.
 # Its `dead-pub` job (#1205) goes red only when that signal made no report,
 # which is the breakage to file.

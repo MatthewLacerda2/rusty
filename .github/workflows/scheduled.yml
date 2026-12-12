@@ -1,0 +1,59 @@
+name: scheduled
+# The one schedule (#2756): the only workflow with a `schedule:` trigger
+# (`test_workflow_hygiene.py`, `OneSchedule`, holds that). Every other scheduled run is started
+# from here by a `workflow_dispatch` with `scheduled=true`, so `ci`, `lint`,
+# `cargo-test`, `coverage` and `board` each keep their own name, run history,
+# concurrency group and `main-health` dedupe; the input (and the `run-name` it
+# sets, `<workflow>: scheduled run`) is what tells such a run from a hand proof
+# run of a branch, which keeps `ci.yml`'s fixed proptest seed.
+#
+# Each night `.github/scripts/scheduled.py` decides:
+# - Monday (UTC), or a hand dispatch with `force`: everything (`ci`, `lint`,
+#   `cargo-test` with `dead-pub`, `coverage`, `board`), whatever moved.
+# - Any other night: `ci`, `lint` and `cargo-test` only when `main`'s head
+#   differs from the head this workflow's previous *successful* run checked,
+#   by more than Markdown no code reads. A failed run checked nothing, so the
+#   next night retries. Otherwise nothing starts and the summary says why.
+#
+# A dispatch on a branch (`gh workflow run scheduled.yml --ref <branch> -f
+# force=true`) starts the others on that branch, the way a proof run is made.
+# `schedule:` fires only from the default branch, and GitHub disables it after
+# 60 days without repository activity; check the Actions tab if a week passes
+# with no run. A `GITHUB_TOKEN` may start a `workflow_dispatch` run (the
+# documented exception to "events the token makes start no workflow").
+on:
+  # 03:07 UTC: off the hour, where GitHub's scheduler is least backed up.
+  schedule:
+    - cron: '7 3 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Start the full weekly set, whatever the day and whether the branch moved
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write  # start the other workflows, and read this one's earlier runs
+
+# One decision at a time per branch, so two runs never both read the same
+# previous head and start the set twice.
+concurrency:
+  group: scheduled-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Decide tonight's runs and start them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref_name }}
+          RUN_ID: ${{ github.run_id }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+        run: python3 .github/scripts/scheduled.py
