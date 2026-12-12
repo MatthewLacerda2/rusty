@@ -59,7 +59,7 @@ from __future__ import annotations
 # a draft too, so it proves nothing ran. Matrix jobs report as
 # `build-test (dev, 1/2)`; [`base`] strips the suffix. Anything else
 # on the commit — `main-health` (a `workflow_run` on `main`, never a PR check),
-# the coverage, mutation and nightly `cargo-test` signals — is not asked about, and counting it would be the same mistake in a new costume.
+# the coverage, mutation and scheduled `cargo-test` signals — is not asked about, and counting it would be the same mistake in a new costume.
 WORKFLOWS: dict[str, tuple[str, tuple[str, ...]]] = {
     "ci": ("ci-gate", ("build-test", "blender", "deny", "fuzz-check")),
     "lint": ("lint-gate", ("lint",)),

@@ -13,7 +13,9 @@
 # this script.
 set -euo pipefail
 
-WATCHED='ci lint coverage cargo-test'
+# Kept equal to main-health.yml's `workflow_run.workflows` (`watch_faults` in
+# `tests/health/test_scheduled_watch.py`).
+WATCHED='ci lint coverage cargo-test scheduled'
 LABEL=bug
 
 run=$(gh api "repos/$REPO/actions/runs/$RUN_ID")
@@ -21,8 +23,18 @@ field() { jq -r ".$1" <<<"$run"; }
 wf=$(field name); event=$(field event); branch=$(field head_branch)
 sha=$(field head_sha); url=$(field html_url); run_concl=$(field conclusion)
 
+# A scheduled run is a `workflow_dispatch` on `main` that scheduled.yml started
+# (the one schedule, #2756), and scheduled.yml's own run is a `schedule` (or a
+# hand `workflow_dispatch` of it); nothing else dispatches these workflows on `main`,
+# and a hand proof run, dispatched on its branch, fails the branch test. A dry
+# run evaluates a dispatched run off `main` as well, so a branch that changes
+# the scheduler can replay its own runs (nothing is written).
+if [[ $branch != main && $event == workflow_dispatch && ${DRY_RUN:-} == true ]]; then
+  echo "dry run: evaluating the dispatched run on '$branch' as if it were on main"
+  branch=main
+fi
 if [[ " $WATCHED " != *" $wf "* ]] || [[ $branch != main ]] \
-  || [[ $event != push && $event != schedule ]]; then
+  || [[ $event != push && $event != schedule && $event != workflow_dispatch ]]; then
   echo "run $RUN_ID is '$wf' on '$branch' via '$event' — not a watched main run; nothing to do"
   exit 0
 fi
@@ -47,7 +59,7 @@ done
 
 # Every non-success job files. The weekly `coverage` signal never fails on a
 # finding — it flags a floor drop without exiting non-zero — so its failure is
-# always infrastructural. The nightly `cargo-test` signal (#981, #1338) is the
+# always infrastructural. The scheduled `cargo-test` signal (#981, #1338) is the
 # exception on purpose: its red is the finding, and this issue is where it lands.
 # Its `dead-pub` job (#1205) goes red only when that signal made no report,
 # which is the breakage to file.
