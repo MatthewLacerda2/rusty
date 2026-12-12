@@ -4,14 +4,17 @@
 use std::collections::BTreeSet;
 
 use super::LightmapSet;
+use crate::lighting::out_of_date::SceneInputs;
 
 /// One loaded scene's pages, in load order; never saved.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct LightmapPart {
     pub handle: u32,
     pub pages: usize,
     pub directions: usize,
     pub masks: usize,
+    /// Its own bake's settings.
+    pub inputs: Option<SceneInputs>,
 }
 
 pub type PartLists<'a> = [&'a [String]; 3];
@@ -23,7 +26,22 @@ impl LightmapSet {
             pages: self.pages.len(),
             directions: self.directions.len(),
             masks: self.masks.len(),
+            inputs: self.inputs.scene,
         }
+    }
+
+    pub fn baked_scene(&self, active: Option<u32>) -> Option<SceneInputs> {
+        let set = self.saved();
+        if set.parts.is_empty() {
+            return set.inputs.scene;
+        }
+        let part = set.parts.iter().find(|p| Some(p.handle) == active);
+        part.and_then(|p| p.inputs)
+    }
+
+    pub fn has_record(&self) -> bool {
+        let set = self.saved();
+        set.inputs.scene.is_some() || set.parts.iter().any(|p| p.inputs.is_some())
     }
 
     pub fn parts(&self) -> Vec<LightmapPart> {
@@ -83,6 +101,8 @@ impl LightmapSet {
         self.baked_as.extend(incoming.baked_as);
         self.channels.extend(incoming.channels);
         self.fell_back.extend(incoming.fell_back);
+        self.inputs.join(incoming.inputs);
+        self.inputs.scene = None;
     }
 
     pub fn leave(&mut self, handle: u32, members: &BTreeSet<u32>) {
@@ -112,19 +132,21 @@ impl LightmapSet {
             entry.page -= gone;
         }
         if self.parts.len() < 2 {
+            self.inputs.scene = self.parts.first().and_then(|p| p.inputs);
             self.parts.clear();
         }
     }
 
-    /// What a document holding `ids` saves: the parts their entries are on.
-    pub fn for_document(&self, ids: &BTreeSet<u32>) -> LightmapSet {
+    /// What a document holding `ids` saves: the parts their entries are on, and `scene`'s own.
+    pub fn for_document(&self, ids: &BTreeSet<u32>, scene: Option<u32>) -> LightmapSet {
         let set = self.saved();
         let held = |id: u32| ids.contains(&id);
         if set.parts.is_empty() {
             return self.part(0, held);
         }
         let on = set.entries().filter(|e| held(e.entity));
-        let handles: BTreeSet<u32> = on.filter_map(|e| set.part_of_page(e.page)).collect();
+        let mut handles: BTreeSet<u32> = on.filter_map(|e| set.part_of_page(e.page)).collect();
+        handles.extend(scene);
         let parts = set
             .parts()
             .into_iter()
@@ -155,14 +177,17 @@ impl LightmapSet {
         if set.parts.is_empty() {
             return own;
         }
+        own.inputs.retain(&members);
         let parts = set.parts();
         let Some(index) = parts.iter().position(|p| p.handle == handle) else {
+            own.inputs.scene = None;
             own.pages.clear();
             own.directions.clear();
             own.masks.clear();
             own.entries.clear();
             return own;
         };
+        own.inputs.scene = parts[index].inputs;
         let [pages, directions, masks] = set.part_lists()[index];
         let first = parts[..index].iter().map(|p| p.pages).sum::<usize>() as u32;
         let range = first..first + pages.len() as u32;

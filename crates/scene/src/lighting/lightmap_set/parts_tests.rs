@@ -106,13 +106,13 @@ fn a_document_saves_the_parts_its_entities_are_on() {
     let (a, b) = (scene("a", 1, false, &[1]), scene("b", 1, false, &[10]));
     let mut world = a.clone();
     world.join(0, b.clone(), 3);
-    assert_eq!(world.for_document(&BTreeSet::from([10])), b);
-    assert_eq!(world.for_document(&BTreeSet::from([1])), a);
-    assert!(world.for_document(&BTreeSet::new()).pages.is_empty());
-    let both = world.for_document(&BTreeSet::from([1, 10]));
+    assert_eq!(world.for_document(&BTreeSet::from([10]), None), b);
+    assert_eq!(world.for_document(&BTreeSet::from([1]), None), a);
+    assert!(world.for_document(&BTreeSet::new(), None).pages.is_empty());
+    let both = world.for_document(&BTreeSet::from([1, 10]), None);
     assert_eq!(both.pages, world.pages, "both scenes in one file");
     assert_eq!(
-        a.for_document(&BTreeSet::from([1])),
+        a.for_document(&BTreeSet::from([1]), None),
         a,
         "never joined: as it was"
     );

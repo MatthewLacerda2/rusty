@@ -65,7 +65,9 @@ carries WAV, never MP3. OGG is never converted. The same refresh runs whenever a
 is opened to author it (the editor, an agent session, a `play` run, `make export`) and
 whenever the editor's window regains focus; the shipped player, which boots read-only,
 never runs it. `make export` fails on an `.mp3` the refresh can't convert, and warns of one
-left because a `.wav` of its name already exists (that `.wav` ships; no `.mp3` does). Each
+left because a `.wav` of its name already exists (that `.wav` ships; no `.mp3` does). It
+also fails on a shipped scene whose lightmaps are missing or out of date
+(`docs/api/Lighting.md`, *Exporting checks every scene it ships*). Each
 conversion is logged; call it yourself after writing or copying an `.mp3` into the project.
 
 It also brings every converted model (`.fbx`, `.blend`) up to date, imports every

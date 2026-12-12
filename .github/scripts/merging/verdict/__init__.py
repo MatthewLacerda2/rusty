@@ -32,7 +32,10 @@ unless the run was cancelled (`!cancelled()`, #515) and pass when their gated jo
 draft every gated job skips by design — so a draft's run concludes success,
 gate green, with nothing compiled. That is scorsese#153's shape: push to a
 draft, mark it ready seconds later, and the `ready_for_review` run sometimes
-never appears, leaving a ready pull request whose only run is the draft's. So a
+never appeared, leaving a ready pull request whose only run is the draft's.
+Since #2789 readying starts no run at all, so that is the usual shape of a
+ready pull request until a push or a dispatch builds its head
+(`merging/queue/proof.py`, which the queue runs on a head it takes unpushed). So a
 run counts only when its gate passed **and** at least one gated job itself
 concluded success ([`decide.ran_something`]). [`WORKFLOWS`] names the gated jobs, and a
 test holds that list to each gate's `needs:` in the workflow files.

@@ -12,6 +12,7 @@ use crate::bake::progress::{duration, eta, Progress, Step};
 use rusty_lighting::lightmap::{
     bake_progressive, BakeProgress, BakeScene, BakeView, MaskChannels, Pass,
 };
+use rusty_scene::lighting::out_of_date::BakedInputs;
 use rusty_scene::lighting::settings::BakeSettings;
 use rusty_scene::Scene;
 
@@ -34,6 +35,7 @@ pub struct LightmapBakeJob {
     worker: Option<JoinHandle<Encoded>>,
     scene_path: String,
     targets: Targets,
+    inputs: BakedInputs,
     static_meshes: usize,
     previews: Previews,
     /// When the first pass was seen done, and the texels traced by then: the time left is
@@ -57,6 +59,7 @@ impl LightmapBakeJob {
         super::spill::sweep(&scene_path);
         let started = Instant::now();
         let input = gather_bake_input(scene);
+        let inputs = BakedInputs::of(scene, &settings);
         super::fits::fits(&input, &settings, true)?;
         crate::memory::return_large_frees();
         let (progress, measure) = Measure::start(&settings, started.elapsed());
@@ -94,6 +97,7 @@ impl LightmapBakeJob {
             worker: Some(worker),
             scene_path,
             targets,
+            inputs,
             static_meshes,
             previews,
             paced_from: None,
@@ -175,7 +179,7 @@ impl LightmapBakeJob {
                 let entries = pages.iter().flat_map(|p| &p.entries);
                 let live = entries.filter(|e| scene.world.contains(e.entity)).count();
                 let writing = Instant::now();
-                match apply_scenes(scene, &self.targets, &pages) {
+                match apply_scenes(scene, &self.targets, &pages, &self.inputs) {
                     Ok(_) => {
                         let times = [trace, encode, writing.elapsed()];
                         let at = (&*scene, self.scene_path.as_str());

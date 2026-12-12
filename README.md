@@ -294,8 +294,12 @@ and brings every converted model (`.fbx`, `.blend`) up to date in the import cac
 Blender's backups of them (`.blend1`, …) and every `.mp3`. A source that fails to
 convert (a model, or an `.mp3` that doesn't decode) fails the export, naming it; so
 does a texture a model reads from outside `assets/`, and a symlinked folder under
-`assets/`. An `.mp3` left because a `.wav` of its name already exists is warned of,
-and that `.wav` ships. `cache/` and `saved/` are made empty rather than
+`assets/`. So does a shipped scene whose static meshes take lightmaps when it has no
+recorded lightmap bake or its lighting is out of date, each named with what changed; the
+seeded default scene starts unbaked, so bake (`export --bake all`, or Generate Lighting
+in the editor) before a first export, or add `ARGS=--allow-stale-lighting` to ship the
+lighting as it is, with the same lines as warnings. An `.mp3` left because a `.wav` of
+its name already exists is warned of, and that `.wav` ships. `cache/` and `saved/` are made empty rather than
 copied. The player boots read-only (it seeds nothing and converts no audio), so it
 writes only under `saved/`, never into the rest of the install. `PROJECT`
 must be a project, and `OUT` a new or empty folder outside it. Files are copied in

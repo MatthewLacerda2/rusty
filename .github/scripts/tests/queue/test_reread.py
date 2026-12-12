@@ -12,7 +12,7 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from merging.queue import cli, gitio, landing, outcomes, pulls, taking, update, verdicts, waiting
+from merging.queue import cli, proof, gitio, landing, outcomes, pulls, taking, update, verdicts, waiting
 from merging.verdict import reviewed
 from tests.queue.fixtures import READY, REVIEW
 from tests.queue.test_verdicts import Fetch, comment
@@ -42,6 +42,7 @@ def taken(during_wait) -> tuple[str, str, bool]:
         mock.patch.object(reviewed, "comments", return_value=REVIEW), \
         mock.patch.object(gitio, "git"), mock.patch.object(gitio, "remote"), \
         mock.patch.object(update, "advance", return_value=(SHA, [])), \
+        mock.patch.object(proof, "ensure", return_value=None), \
         mock.patch.object(waiting, "wait_for", side_effect=wait), \
         mock.patch.object(landing, "squash", return_value=(outcomes.MERGED, "")) as squash, \
         mock.patch("builtins.print"):
