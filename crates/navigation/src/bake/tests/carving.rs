@@ -1,6 +1,6 @@
 use super::super::super::test_support::{add_box, add_obstacle, assert_same_mesh, move_to};
 use super::super::super::{tick_obstacles, Rebake};
-use super::doorway::{baked, doorway, through};
+use super::doorway::{baked, doorway, settle, through};
 use glam::Vec3;
 use rusty_scene::Scene;
 
@@ -19,11 +19,11 @@ fn a_carving_obstacle_blocks_the_path_and_reopens_when_removed() {
     let mut g = baked(&scene);
     assert!(through(&g));
     let id = door(&mut scene, true);
-    assert!(matches!(g.sync(&scene), Rebake::Incremental(_)));
+    assert!(matches!(settle(&mut g, &scene), Rebake::Incremental(_)));
     assert!(!through(&g), "the closed door cuts the doorway");
     assert_same_mesh(&g, &baked(&scene));
     scene.world.set_nav_obstacle(id, None);
-    g.sync(&scene);
+    settle(&mut g, &scene);
     assert!(through(&g), "removing the door re-opens it");
     assert_same_mesh(&g, &baked(&scene));
 }
@@ -70,7 +70,7 @@ fn carve_only_stationary_waits_for_the_obstacle_to_stand_still() {
     let dt = 0.1;
     let mut g = baked(&scene);
     tick_obstacles(&mut scene, dt);
-    g.sync(&scene);
+    settle(&mut g, &scene);
     assert!(
         !through(&g),
         "standing in the doorway from the start: carves"
@@ -79,18 +79,18 @@ fn carve_only_stationary_waits_for_the_obstacle_to_stand_still() {
         let z = 5.5 + step as f32;
         move_to(&mut scene, id, Vec3::new(10.0, 1.0, z));
         tick_obstacles(&mut scene, dt);
-        g.sync(&scene);
+        settle(&mut g, &scene);
         assert!(through(&g), "moving (step {step}): no hole");
     }
     move_to(&mut scene, id, Vec3::new(10.0, 1.0, 5.5));
     for _ in 0..4 {
         tick_obstacles(&mut scene, dt);
-        g.sync(&scene);
+        settle(&mut g, &scene);
         assert!(through(&g), "not yet stationary for 0.5 s");
     }
     tick_obstacles(&mut scene, dt);
     tick_obstacles(&mut scene, dt);
-    g.sync(&scene);
+    settle(&mut g, &scene);
     assert!(!through(&g), "stationary: the door carves again");
     assert_same_mesh(&g, &baked(&scene));
 }

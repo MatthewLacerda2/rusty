@@ -1,6 +1,6 @@
-//! Detour's `findPath`. A polygon is entered at a portal's midpoint (or the start, or a link's
-//! landing); a move costs its length times the crossed polygon's area cost. A cheaper way in moves
-//! the entry point too.
+//! Detour's `findPath`. A polygon is entered on a portal where the way on to the goal bends least
+//! (or at the start, or a link's landing); a move costs its length times the crossed polygon's
+//! area cost. A cheaper way in moves the entry point too.
 
 use super::poly::PolyRef;
 use super::pool::{Node, NodePool};
@@ -74,7 +74,7 @@ impl NavigationGraph {
         complete.then_some(path)
     }
 
-    /// Unreachable or capped: ends on the reached polygon nearest the goal (`PathPartial`).
+    /// Unreachable or capped: ends nearest the goal (`PathPartial`).
     pub fn find_path_masked(
         &self,
         start: (PolyRef, Vec3),
@@ -114,7 +114,7 @@ impl NavigationGraph {
         });
         Search {
             open,
-            closest: (h, 0.0, start),
+            closest: (f32::INFINITY, 0.0, start),
             goal,
             end,
             mask,
@@ -144,13 +144,15 @@ impl NavigationGraph {
             if current.node == search.goal {
                 return Some((pool.corridor(search.goal), true));
             }
-            let h = node.pos.distance(search.end) * H_SCALE;
+            let h = self
+                .closest_on(current.node, search.end)
+                .distance(search.end);
             let c = search.closest;
             if (h, current.g, current.node) < (c.0, c.1, c.2) {
                 search.closest = (h, current.g, current.node);
             }
             steps.clear();
-            self.poly_moves((current.node, node), search.mask, true, &mut steps);
+            self.poly_moves((current.node, node), search.mask, search.end, &mut steps);
             for &(next, g, pos) in &steps {
                 let (g, h) = match next == search.goal {
                     true => (g + pos.distance(search.end) * self.cost_in(next), 0.0),
@@ -182,12 +184,12 @@ impl NavigationGraph {
         self.area_cost(self.poly_area(r))
     }
 
-    /// Over each portal into a polygon `mask` allows, then each link it allows.
+    /// Portals entered where the way to `toward` bends least.
     pub(crate) fn poly_moves(
         &self,
         (here, node): (PolyRef, Node),
         mask: u32,
-        links: bool,
+        toward: Vec3,
         out: &mut Vec<Step>,
     ) {
         let cost = self.cost_in(here);
@@ -195,11 +197,8 @@ impl NavigationGraph {
             if Some(p.to) == node.from || !in_mask(mask, self.poly_area(p.to)) {
                 continue;
             }
-            let pos = p.mid();
+            let pos = p.entry(node.pos, toward);
             out.push((p.to, node.g + node.pos.distance(pos) * cost, pos));
-        }
-        if !links {
-            return;
         }
         for m in self.poly_link_moves(here) {
             if in_mask(mask, m.area) && in_mask(mask, self.poly_area(m.to)) {

@@ -64,18 +64,24 @@ impl NavigationGraph {
             })
     }
 
-    /// The cheapest link from `a` to `b` an agent of `mask` may take.
-    pub(crate) fn poly_link_between(&self, a: PolyRef, b: PolyRef, mask: u32) -> Option<LinkMove> {
-        let mut best: Option<LinkMove> = None;
+    /// The link from `a` to `b` an agent of `mask` may take that is cheapest on the way from
+    /// `at` to `then`.
+    pub(crate) fn poly_link_between(
+        &self,
+        (a, b): (PolyRef, PolyRef),
+        mask: u32,
+        (at, then): (Vec3, Vec3),
+    ) -> Option<LinkMove> {
         let lands = in_mask(mask, self.poly_area(b));
-        for m in self
-            .poly_link_moves(a)
-            .filter(|m| m.to == b && in_mask(mask, m.area) && lands)
-        {
-            if best.as_ref().is_none_or(|bm| m.cost < bm.cost) {
-                best = Some(m);
+        let way = |m: &LinkMove| at.distance(m.start) + m.cost + m.end.distance(then);
+        let moves = self.poly_link_moves(a);
+        let mut best: Option<(f32, LinkMove)> = None;
+        for m in moves.filter(|m| m.to == b && in_mask(mask, m.area) && lands) {
+            let w = way(&m);
+            if best.as_ref().is_none_or(|(bw, _)| w < *bw) {
+                best = Some((w, m));
             }
         }
-        best
+        best.map(|(_, m)| m)
     }
 }

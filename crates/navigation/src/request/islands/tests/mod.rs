@@ -38,19 +38,18 @@ fn a_goal_on_an_island_is_searched_briefly() {
 #[test]
 fn a_goal_in_a_masked_out_area_ends_partial_beside_it() {
     let mut g = NavigationGraph::new(0.0, 30.0, 0.0, 30.0, 1.0);
-    let mut span = g.spans_at(30, 30)[0];
-    span.area = 5;
-    g.set_column(30, 30, &[span]);
-    let path = g.calculate_path_masked(
-        Vec3::ZERO,
-        Vec3::new(30.0, 0.0, 30.0),
-        ALL_AREAS & !(1 << 5),
-    );
+    for (gx, gz) in (25..=30).flat_map(|x| (25..=30).map(move |z| (x, z))) {
+        let mut span = g.spans_at(gx, gz)[0];
+        span.area = 5;
+        g.set_column(gx, gz, &[span]);
+    }
+    let goal = Vec3::new(28.0, 0.0, 28.0);
+    let path = g.calculate_path_masked(Vec3::ZERO, goal, ALL_AREAS & !(1 << 5));
     assert_eq!(path.status, NavPathStatus::Partial);
     let end = *path.corners.last().expect("a partial path");
     assert!(
-        end.distance(Vec3::new(30.0, 0.0, 30.0)) < 1.0,
-        "beside the goal: {end}"
+        end.distance(goal) < 4.5,
+        "at the masked square's edge: {end}"
     );
 }
 

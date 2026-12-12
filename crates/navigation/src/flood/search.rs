@@ -46,7 +46,7 @@ impl FloodSearch {
         let r = nav.snap(p)?;
         let node = self.cost.get(r).filter(|_| self.key == nav.query_key())?;
         let g = node.g + node.pos.distance(nav.point_on(r, p)) * nav.cost_in(r);
-        g.is_finite().then_some(g)
+        (g <= self.bound).then_some(g)
     }
 
     fn tiles(&self) -> std::collections::BTreeSet<crate::TileKey> {
@@ -132,7 +132,7 @@ impl NavigationGraph {
                 break;
             }
             s.moves.clear();
-            self.poly_moves((here.node, node), mask, true, &mut s.moves);
+            self.poly_moves((here.node, node), mask, node.pos, &mut s.moves);
             for &(next, g, pos) in &s.moves {
                 let best = s.cost.g(next);
                 if g >= best || g > s.bound {

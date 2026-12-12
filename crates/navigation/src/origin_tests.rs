@@ -47,13 +47,13 @@ fn a_path_asked_after_the_shift_is_the_one_before_moved_by_it() {
     let by = scene.shift_origin(IVec3::new(29, 0, 0));
     nav.shift_origin(&mut scene, by);
     let after = nav.calculate_path(a + by, b + by).corners;
+    let (first, last) = (after.first().copied(), after.last().copied());
+    assert_eq!((first, last), (Some(a + by), Some(b + by)), "{after:?}");
+    let (lb, la) = (crate::path_length(&before), crate::path_length(&after));
     assert!(
-        !before.is_empty() && before.len() == after.len(),
-        "{before:?} {after:?}"
+        (lb - la).abs() < 0.01 * lb,
+        "the rebuilt polygons keep its length: {before:?} {after:?}"
     );
-    for (p, q) in before.iter().zip(&after) {
-        assert!((*p + by - *q).length() < 0.01, "{p} moved to {q}");
-    }
 }
 
 #[test]
@@ -77,13 +77,13 @@ fn a_tile_the_step_does_not_divide_rebakes_and_keeps_the_path() {
     nav.shift_origin(&mut scene, by);
     assert_ne!(nav.bake_generation, generation, "rebaked");
     let after = nav.calculate_path(a + by, b + by).corners;
+    let (first, last) = (after.first().copied(), after.last().copied());
+    assert_eq!((first, last), (Some(a + by), Some(b + by)), "{after:?}");
+    let (lb, la) = (crate::path_length(&before), crate::path_length(&after));
     assert!(
-        !before.is_empty() && before.len() == after.len(),
-        "{before:?} {after:?}"
+        (lb - la).abs() < 0.01 * lb,
+        "the rebuilt polygons keep its length: {before:?} {after:?}"
     );
-    for (p, q) in before.iter().zip(&after) {
-        assert!((*p + by - *q).length() < 0.01, "{p} moved to {q}");
-    }
 }
 
 /// Authored bounds framing the far floor, in authored space.

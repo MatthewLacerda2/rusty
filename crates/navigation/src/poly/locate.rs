@@ -14,12 +14,22 @@ const ALL_HEIGHTS: f32 = 1.0e7;
 impl NavigationGraph {
     pub(crate) fn polygons_near(&self, lo: Vec3, hi: Vec3) -> Vec<PolyRef> {
         let mut out = Vec::new();
-        let Some(rect) = CellRect::covering(self, lo, hi) else {
+        let s = 2.0 * self.grid_spacing;
+        let (min, max) = (
+            Vec3::new(self.min_x - s, lo.y, self.min_z - s),
+            Vec3::new(self.max_x + s, hi.y, self.max_z + s),
+        );
+        if !(lo.cmple(max).all() && hi.cmpge(min).all()) {
+            return out;
+        }
+        let (lo, hi) = (lo.max(min), hi.min(max));
+        let rect = CellRect::covering(self, lo, hi).and_then(|r| r.grown(1).clamped(self));
+        let Some(rect) = rect else {
             return out;
         };
         let (a, b) = (
-            self.tiles.key_of(rect.x0 - 1, rect.z0 - 1),
-            self.tiles.key_of(rect.x1 + 1, rect.z1 + 1),
+            self.tiles.key_of(rect.x0, rect.z0),
+            self.tiles.key_of(rect.x1, rect.z1),
         );
         for (&tile, m) in self.polygons.range((a.0, i32::MIN)..=(b.0, i32::MAX)) {
             if tile.1 < a.1 || tile.1 > b.1 {

@@ -53,12 +53,12 @@ fn path_around_a_wall_turns_only_at_its_end_and_cuts_across() {
             .expect("on the mesh");
         assert!(!walk.hit, "leg {leg:?} crosses unwalkable ground");
     }
-    let corridor = g.path_between(v(2.0, 2.0), v(8.0, 2.0)).expect("a path");
-    let mids: Vec<Vec3> = corridor.iter().map(|&r| g.corners(r).centre()).collect();
     assert!(
-        path_length(&path.corners) < v(2.0, 2.0).distance(mids[0]) + path_length(&mids),
-        "shorter than polygon to polygon"
+        path.corners.iter().all(|c| c.z <= 7.5 + 1e-4),
+        "hugs the wall's eroded end at z = 7.5: {:?}",
+        path.corners
     );
+    assert!(path.corners.iter().any(|c| (c.z - 7.5).abs() < 1e-4));
 }
 
 #[test]
@@ -77,11 +77,7 @@ fn raycast_stops_at_the_eroded_edge_of_a_wall() {
         "stops at {}",
         walk.position
     );
-    assert_eq!(
-        g.world_to_grid(walk.position),
-        (3, 5),
-        "inside the last cell"
-    );
+    assert!(g.poly_under(walk.position).is_some(), "on the mesh's edge");
     let clear = g
         .raycast_masked(v(2.0, 2.0), v(3.0, 8.0), ALL_AREAS)
         .expect("on the mesh");
@@ -108,7 +104,6 @@ fn sample_position_snaps_onto_the_nearest_floor() {
         .sample_position(v(4.6, 5.0), 2.0)
         .expect("the eroded band's edge");
     assert!((p.x - 3.5).abs() < 0.01 && p.z == 5.0 && p.y == 0.0, "{p}");
-    assert_eq!(g.world_to_grid(p), (3, 5));
     assert_eq!(g.sample_position(v(4.6, 5.0), 1.0), None, "out of reach");
     assert_eq!(g.sample_position(v(2.0, 2.0), f32::NAN), None);
 }
@@ -136,7 +131,7 @@ fn unreachable_target_gives_a_partial_path_to_the_nearest_point() {
     let path = g.calculate_path(v(2.0, 5.0), v(8.0, 5.0));
     assert_eq!(path.status, NavPathStatus::Partial);
     let end = *path.corners.last().expect("corners");
-    assert_eq!(end, v(3.0, 5.0), "the reachable span nearest the target");
+    assert_eq!(end, v(3.5, 5.0), "the reachable point nearest the target");
 }
 
 #[test]

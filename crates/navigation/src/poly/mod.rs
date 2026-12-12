@@ -75,6 +75,27 @@ impl Portal {
     pub(crate) fn mid(&self) -> Vec3 {
         (self.a + self.b) * 0.5
     }
+
+    /// Least `|from - x| + |x - to|`, on XZ.
+    pub(crate) fn entry(&self, from: Vec3, to: Vec3) -> Vec3 {
+        let (a, b, p, mut q) = (xz(self.a), xz(self.b), xz(from), xz(to));
+        let d = b - a;
+        let side = |v: Vec2| d.perp_dot(v - a);
+        if d.length_squared() == 0.0 {
+            return self.a;
+        }
+        if side(p) * side(q) > 0.0 {
+            let n = d.perp().normalize();
+            q -= 2.0 * n * n.dot(q - a);
+        }
+        let e = q - p;
+        let den = d.perp_dot(e);
+        let t = match den.abs() > 1e-12 {
+            true => ((p - a).perp_dot(e) / den).clamp(0.0, 1.0),
+            false => ((p - a).dot(d) / d.length_squared()).clamp(0.0, 1.0),
+        };
+        self.a.lerp(self.b, t)
+    }
 }
 
 impl NavigationGraph {

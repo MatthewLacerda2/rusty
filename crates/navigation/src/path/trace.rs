@@ -37,25 +37,32 @@ impl NavigationGraph {
         allowed: impl Fn(u8) -> bool,
     ) -> NavRaycastHit {
         let mut on = start;
-        let mut prev: Option<PolyRef> = None;
         let mut entered = 0.0;
         for _ in 0..MAX_CROSSINGS {
             let Some((t, edge)) = self.exit(on, from, to) else {
                 return self.stop(on, from.lerp(to, entered), true);
             };
-            let Some(edge) = edge.filter(|_| t < 1.0) else {
+            if edge.is_none() || t >= 1.0 {
                 return self.stop(on, to, false);
-            };
+            }
             let at = from.lerp(to, t);
-            let next = self
-                .portals(on)
-                .into_iter()
-                .filter(|p| p.edge == edge && Some(p.to) != prev && allowed(self.poly_area(p.to)))
-                .find(|p| on_portal(xz(p.a), xz(p.b), xz(at)));
-            let Some(next) = next else {
+            // Through a vertex, any edge holding it may lead on: take the furthest walk.
+            let mut next: Option<(f32, PolyRef)> = None;
+            for p in self.portals(on) {
+                if !allowed(self.poly_area(p.to)) || !on_portal(xz(p.a), xz(p.b), xz(at)) {
+                    continue;
+                }
+                let Some((t2, _)) = self.exit(p.to, from, to) else {
+                    continue;
+                };
+                if t2 > t + 1e-6 && next.is_none_or(|(b, r)| t2 > b || (t2 == b && p.to < r)) {
+                    next = Some((t2, p.to));
+                }
+            }
+            let Some((_, to_poly)) = next else {
                 return self.stop(on, at, true);
             };
-            (prev, on, entered) = (Some(on), next.to, t);
+            (on, entered) = (to_poly, t);
         }
         self.stop(on, from.lerp(to, entered), true)
     }

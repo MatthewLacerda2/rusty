@@ -18,7 +18,8 @@ impl NavigationGraph {
             if self.portal_between(path[i - 1], path[i]).is_some() {
                 continue;
             }
-            let Some(link) = self.poly_link_between(path[i - 1], path[i], mask) else {
+            let Some(link) = self.poly_link_between((path[i - 1], path[i]), mask, (at, last))
+            else {
                 continue;
             };
             corners.extend(self.funnel(&path[from..i], (at, link.start)));

@@ -57,7 +57,7 @@ fn rebakes_far_from_a_search_do_not_stall_the_queue() {
         if t % 3 == 0 {
             move_to(&mut geo, obstacle, at(t));
             tick_obstacles(&mut geo, DT);
-            rebakes += matches!(g.sync(&geo), Rebake::Incremental(_)) as u32;
+            rebakes += matches!(g.sync_changes(&mut geo), Rebake::Incremental(_)) as u32;
         }
         g.tick_nav_agents(&mut scene, DT);
     }
