@@ -185,7 +185,7 @@ any ancestor, as for the other calls. In one step it:
 4. **Places the root under the body**, once the clip's first frame is drawn
    (the next tick): the entity holding the Animator, which root motion moves,
    is turned about +Y so the frame's hips → head direction lies along the
-   body's, moved so its hips lie over the body's hips, and set on the ground
+   body's (a rig with no bone named `Head` keeps the root's yaw), moved so its hips lie over the body's hips, and set on the ground
    under them. The ground is the first collider a ray straight down from the
    hips hits, the character's own colliders (the Animator's entity and
    everything under it) aside, within 5 m. With none, the root keeps its
