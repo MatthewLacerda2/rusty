@@ -31,6 +31,13 @@ fn an_unknown_option_or_a_bad_value_is_refused() {
 }
 
 #[test]
+fn the_crash_channel_is_a_valid_channel() {
+    let lua = mlua::Lua::new();
+    let opts = lua.load("return { channel = 'crash' }").eval().unwrap();
+    assert_eq!(query(Some(opts)).unwrap().channel.as_deref(), Some("crash"));
+}
+
+#[test]
 fn options_become_the_query() {
     let lua = mlua::Lua::new();
     let opts = lua

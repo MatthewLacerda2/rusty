@@ -12,6 +12,7 @@ use rusty_script::scripting::FileLine;
 
 use crate::stats::WindowFrame;
 
+mod crash;
 mod head;
 mod held;
 pub mod read;
