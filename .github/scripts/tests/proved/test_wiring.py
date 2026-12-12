@@ -2,8 +2,9 @@
 
 Text checks over the workflow files: the job and step names `BUILT` reads
 exist, each `changes` job asks and folds the answer into `code`, a broken
-lookup cannot fail `changes`, and every workflow that skips on a push has a
-nightly that runs it in full (the only other run that re-saves `main`'s cache).
+lookup cannot fail `changes`, and every workflow that skips on a push is one
+the scheduler starts every night `main` moved, by a dispatch its built jobs run
+on in full (the only other run that re-saves `main`'s cache; #2756).
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import re
 import unittest
 
 import proved_tree
+import scheduled
 from tests import SCRIPTS
 
 
@@ -80,14 +82,16 @@ class Wiring(unittest.TestCase):
                 self.assertIn("&& (github.event_name != 'pull_request' || steps.filter.outputs.decider != 'true')\n",
                               asks)
 
-    def test_each_workflow_has_a_nightly_its_built_jobs_run_on(self):
+    def test_the_scheduler_starts_each_workflow_by_a_dispatch_its_built_jobs_run_on(self):
+        nightly = {d.workflow for d in scheduled.NIGHTLY}
         for workflow, jobs in proved_tree.BUILT.items():
             text = body(workflow)
             with self.subTest(workflow=workflow):
-                self.assertRegex(text, r"\n  schedule:\n    - cron: '")
+                self.assertIn(workflow, nightly)
+                self.assertIn("\n  workflow_dispatch:\n", text)
             for base in jobs:
                 with self.subTest(workflow=workflow, job=base):
-                    self.assertIn("github.event_name == 'schedule'", job(text, base))
+                    self.assertIn("github.event_name == 'workflow_dispatch'", job(text, base))
 
 
 if __name__ == "__main__":

@@ -19,17 +19,13 @@ fn is_wanted(name: &str, wanted: &str) -> bool {
     name.to_lowercase().contains(wanted)
 }
 
-/// Never GL: its EGL display is process-wide, and the renderers sharing `instance` would race on
-/// it.
-pub(crate) const HEADLESS_BACKENDS: wgpu::Backends = wgpu::Backends::PRIMARY;
-
 /// One for the process, never dropped: NVIDIA's Linux driver lists no adapter after about 19
 /// instances made and freed.
 fn instance() -> &'static wgpu::Instance {
     static INSTANCE: std::sync::OnceLock<wgpu::Instance> = std::sync::OnceLock::new();
     INSTANCE.get_or_init(|| {
         wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: HEADLESS_BACKENDS,
+            backends: super::BACKENDS,
             ..wgpu::InstanceDescriptor::new_without_display_handle()
         })
     })
@@ -77,7 +73,7 @@ async fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
 
 async fn pick_adapter(instance: &wgpu::Instance) -> Option<wgpu::Adapter> {
     if let Some(wanted) = wanted_adapter() {
-        let adapters = instance.enumerate_adapters(HEADLESS_BACKENDS).await;
+        let adapters = instance.enumerate_adapters(super::BACKENDS).await;
         let found = (adapters.into_iter()).find(|a| is_wanted(&a.get_info().name, &wanted));
         if found.is_none() {
             log::warn!("[Render] no adapter matches {ADAPTER_ENV}={wanted}");
@@ -116,7 +112,8 @@ fn offscreen_config(width: u32, height: u32) -> wgpu::SurfaceConfiguration {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_wanted, HEADLESS_BACKENDS};
+    use super::is_wanted;
+    use crate::setup::BACKENDS;
 
     #[test]
     fn gpu_more_headless_devices_than_the_driver_cap_each_find_an_adapter_in_one_process() {
@@ -161,15 +158,8 @@ mod tests {
     }
 
     #[test]
-    fn headless_renderers_never_bring_up_the_gl_backend() {
-        assert!(!HEADLESS_BACKENDS.contains(wgpu::Backends::GL));
-        for backend in [
-            wgpu::Backends::VULKAN,
-            wgpu::Backends::METAL,
-            wgpu::Backends::DX12,
-        ] {
-            assert!(HEADLESS_BACKENDS.contains(backend), "{backend:?}");
-        }
+    fn every_renderer_brings_up_vulkan_alone() {
+        assert_eq!(BACKENDS, wgpu::Backends::VULKAN);
     }
 }
 

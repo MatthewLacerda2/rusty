@@ -5,6 +5,7 @@
 use rusty::edit::authoring::rendering::post_processing::authored;
 use rusty::render::postfx::completeness::{check, engine_from, Layers};
 
+mod passes;
 mod textures;
 
 /// The layers, the authoring one as `edit::authoring` has it.

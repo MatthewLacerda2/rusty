@@ -1,4 +1,5 @@
-use super::super::{History, Owner, Pass, PassCx, PostEffect};
+use super::super::{touches, History, Owner, Pass, PassCx, PostEffect};
+use crate::draw::graph::FrameResource::{Effect, SceneColor, TaaReactive, Velocity};
 use crate::gpu::commands::Commands;
 use crate::postfx::params::Gate;
 use crate::postfx::params::{effect_runs, PostSource};
@@ -18,6 +19,13 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
         Pass::Scene {
             order: 15,
             run: resolve,
+            // Its history is its last frame's output, which it then writes; it clears the
+            // reactive mask after reading it.
+            touches: touches(
+                &[SceneColor, Effect("depth_of_field"), Velocity, TaaReactive],
+                &[Effect("taa")],
+                &[Effect("taa"), TaaReactive],
+            ),
         },
         super::sharpen::PASS,
     ],

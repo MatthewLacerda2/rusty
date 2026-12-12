@@ -406,7 +406,7 @@ batch together as `Normal` solid geometry; the scan line's `Additive` is a new b
   whatever the shader wrote — so the aliased view is the only way to get the authored
   look without giving up the sRGB target. Textures are sRGB and sampled to linear, so
   the shader re-encodes them before tinting. (A GPU that cannot alias a texture's view
-  format — some GL drivers — falls back to blending in linear space: a little off, never
+  format falls back to blending in linear space: a little off, never
   broken.)
 - **Batching.** One vertex buffer per canvas per view. Consecutive graphics sharing a
   source — a texture, or a font's atlas — a blend mode, a clip and a custom shader

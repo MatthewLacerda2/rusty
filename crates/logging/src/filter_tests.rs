@@ -74,7 +74,7 @@ fn the_logger_lets_through_engine_warnings_and_what_stderr_wants() {
     let stderr = env_logger::Builder::new()
         .filter_level(LevelFilter::Error)
         .build();
-    let logger = Forward { stderr };
+    let logger = Forward { stderr: &stderr };
     let at = |target: &str, level| {
         let meta = log::MetadataBuilder::new()
             .target(target)

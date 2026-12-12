@@ -57,8 +57,8 @@ you review, and name in `--reviewed`:
 - must-fix findings and fewer than two rounds sent: `round`;
 - must-fix findings after two rounds: `hold`; a third round is never sent;
 - **`hold`, with each item on a `Sent up: <the item, word for word>` line**: a
-  finding that questions a decision or a convention (root `CLAUDE.md`, *The
-  approval test*), and anything you are unsure of. You decide nothing of these.
+  finding that questions a decision or a convention (root `CLAUDE.md`, *Take
+  the initiative*), and anything you are unsure of. You decide nothing of these.
 
 A defect outside the branch that someone can reach as a crash, data loss, a sandbox
 escape or a determinism break is an issue you open, labelled `agent` and classed
