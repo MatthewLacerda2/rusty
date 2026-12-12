@@ -45,7 +45,7 @@ TABLE: dict[str, tuple[str, ...]] = {
     "stored format": (
         # every serde change to the scene/prefab document moves it, wherever the
         # field lives (a component's own module): #1587 changed the format from
-        # `src/components/mesh/` and read `medium`
+        # `src/components/mesh/`, which was not listed
         "tests/scene_format/scene.fingerprint",
         # surface-shader variants baked to `assets/shaders/` import these symbols by
         # name, so a rename strands every baked file (#1638; #1628 was not listed)
@@ -145,7 +145,7 @@ def tree_markers(rev: str | None = "origin/main", cwd=None) -> dict[str, str]:
 #: This package, which holds the table: what a stale checkout gets wrong.
 HERE = Path(__file__).resolve().parent
 
-#: What decides the level besides this package, relative to it: the module-path
+#: What decides the focus paths besides this package, relative to it: the module-path
 #: mapping a `crates/…` path's row is read through, and the command line.
 DECIDERS = ("../modules.py", "../review-level.py")
 
@@ -153,7 +153,7 @@ DECIDERS = ("../modules.py", "../review-level.py")
 def stale_copy(rev: str = "origin/main", here: Path = HERE) -> str | None:
     """A warning when this checkout's copy of the package, or of a file in
     [`DECIDERS`], differs from `rev`'s, else `None`. The table and the module paths
-    decide the level, so a copy run from a checkout that was never fast-forwarded
+    decide the paths, so a copy run from a checkout that was never fast-forwarded
     answers by an old rule (every module read as unmarked once they moved into
     crates) with nothing on stdout to say so. A checkout with no `rev` (a cloud
     session's clone has no `origin/main`) cannot compare, and says so."""
@@ -164,8 +164,8 @@ def stale_copy(rev: str = "origin/main", here: Path = HERE) -> str | None:
         return None
     if done.returncode == 1:
         return (f"review-level: this checkout's {here.name}/ or its deciders differ from "
-                f"{rev}'s, so the level may be stale; run it from an up-to-date checkout (git pull)")
-    return f"review-level: cannot compare {here.name}/ with {rev}; the level may be stale"
+                f"{rev}'s, so the paths may be stale; run it from an up-to-date checkout (git pull)")
+    return f"review-level: cannot compare {here.name}/ with {rev}; the paths may be stale"
 
 
 def patch_markers(files: list[dict]) -> dict[str, str]:

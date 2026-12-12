@@ -9,7 +9,7 @@ Nothing is printed on stdout when no path matches. It warns on stderr when this
 checkout's `dispatch/` differs from `origin/main`'s. `independent-review` pastes
 the output into the reviewer's prompt as where to look hardest.
 
-Exits 0, 2 when the PR could not be read. REST only (`gh api`), so
+Exits 0 on success, 2 when the PR could not be read. REST only (`gh api`), so
 it runs from a cloud session too.
 """
 
