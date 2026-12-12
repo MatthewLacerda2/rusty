@@ -4,7 +4,7 @@
 use rusty_components::{CameraComponent, ClearFlags, FovAxis, Projection, RenderTarget};
 use rusty_core::settings::quality::EffectQuality;
 use rusty_scene::rules::lens;
-use rusty_scene::rules::sanitize::saturated;
+use rusty_scene::rules::sanitize::{finite_array_or, non_negative, saturated};
 
 pub use rusty_scene::rules::taa::{
     camera_knob, set_taa_active, set_taa_anti_flicker, set_taa_base_blend_factor,
@@ -48,6 +48,10 @@ pub fn set_render_order(c: &mut CameraComponent, render_order: i32) {
 
 pub fn set_clear_flags(c: &mut CameraComponent, clear_flags: ClearFlags) {
     c.clear_flags = clear_flags;
+}
+
+pub fn set_background_color(c: &mut CameraComponent, rgb: [f32; 3]) {
+    c.background_color = finite_array_or(rgb, [0.0; 3]).map(non_negative);
 }
 
 pub fn set_motion_blur_active(c: &mut CameraComponent, active: bool) {

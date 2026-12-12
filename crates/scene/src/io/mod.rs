@@ -2,6 +2,9 @@
 
 mod bake_files;
 mod disk_text;
+mod edited;
+#[cfg(test)]
+mod edited_tests;
 
 pub use bake_files::{Action, BakeFiles, Saved};
 pub use disk_text::DiskText;

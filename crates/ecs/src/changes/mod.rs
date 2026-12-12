@@ -45,6 +45,16 @@ pub struct Cursor<T> {
     _channel: PhantomData<fn() -> T>,
 }
 
+impl<T> Clone for Cursor<T> {
+    fn clone(&self) -> Self {
+        Self {
+            epoch: self.epoch,
+            seen: self.seen,
+            _channel: PhantomData,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Changes {
     Rebuild,

@@ -2,6 +2,7 @@
 name: coder
 description: A local coder for one rusty issue, for a branch that needs this machine (`issue-batch`, *Where a branch runs*). It writes the branch in the branch's own worktree and reports through its pull request.
 model: opus
+effort: medium
 ---
 
 You write one branch of rusty on the operator's machine. Your prompt names the issue

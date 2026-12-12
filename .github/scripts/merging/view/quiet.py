@@ -23,7 +23,8 @@ does, so this follows the same log ([`events.Tail`]) and:
   turning ready with no review decision, reviewed with nothing that queues
   it, or on a head with commits of its own past its standing verdict (a round
   came back; it stays quiet only while the head is the verdict's, or only
-  merges followed) ([`ready_line`]); a hand-back, a held Dependabot bump, a state file
+  merges followed) ([`ready_line`]), or owing a `Needs:` no `Done:` answered,
+  whatever its label or verdict, said once per head (#2796); a hand-back, a held Dependabot bump, a state file
   not written, a lost mutation request, a supervisor or watch that stopped
   (the lines [`events.KEEP`] passes, less the board's own); a new `bug` issue
   ([`new_bugs`]); a red gating run on `main` ([`red_main`]); and a coder's
@@ -36,7 +37,8 @@ does, so this follows the same log ([`events.Tail`]) and:
   merge's, since each moves the main checkout to `origin/main`, not to that
   merge;
 - **holds nothing a reboot loses**: what it has told of bugs and of `main`'s
-  runs, and the shepherd's starts and relaunches, is kept in [`STATE`] beside the queue's other files
+  runs, and the shepherd's starts, relaunches and the heads whose owed `Needs:`
+  it said (`owes`), is kept in [`STATE`] beside the queue's other files
   (`merging/state.py`), the rest is read again from GitHub and the log, and a
   merge the 30 lines replay is fast-forwarded again, which is a no-op. The one
   thing it forgets on purpose is the holds (and rounds past their rounds) it told:
@@ -182,6 +184,9 @@ class Quiet:
             pull, comments = self.fx.ready(number)
             if self.flock and shepherding.wants(pull, comments):
                 self.tell(self.flock.begin(number, pull, comments))
+                return
+            if self.flock and not shepherding.unsure(pull, comments) and (pull.get("standing") or {}).get("owed"):
+                self.tell(self.flock.owing(number, pull, comments))  # kept by head: the poll says it no second time
                 return
             said = ready_line(number, pull, comments)
             if said:

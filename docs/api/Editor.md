@@ -240,7 +240,17 @@ them after a crash. rusty keeps a short history instead of one slot: the editor 
 writes a backup of each open scene with unsaved edits **on entering Play** and **every
 120 seconds** while a scene reads unsaved, each one a new file written atomically, never
 over the scene. A save leaves them alone. Nothing is written at the moment of a crash:
-the scene may be mid-change there. A headless session writes none.
+the scene may be mid-change there. A headless session writes none. A backup holds the
+bytes a save of the scene would write. With one scene open it costs the frame only what
+changed since the last backup, except the first after opening it, an Undo or Redo, or a
+Stop, which reads the whole scene; with several loaded, each one with unsaved edits is
+read whole, and after an Undo or Redo, a Stop, a bake or Set Active Scene so is every
+other, in every backup until the next save. The comparison with each scene's file, the
+text and the write happen off the frame. A scene with no edit since it was opened or saved
+gets no backup. One whose edits were all undone, so it matches its file again, gets none
+either, and its backups up to the last one this run took are no longer offered: restoring
+one would bring the undone edits back. A crash backup an earlier run left stays offered
+while this run has taken none of that scene.
 
 - **Where:** `cache/scene-backups/<scene>/<unix milliseconds>.scene` under the project
   root, `<scene>` being the scene's path with `/` written `%2F` and `%` written `%25`
@@ -251,7 +261,8 @@ the scene may be mid-change there. A headless session writes none.
 - **Pruning:** a backup more than 2 days old is deleted when the next one is written
   and on opening the project, but a scene's 10 newest are always kept, so the backup
   the offer names is never deleted; each run's `untitled-…` folder counts as a scene
-  of its own, and one left empty is removed.
+  of its own, and is removed whole once it is empty, or once its newest backup is
+  more than 2 days old and no longer offered (saved or dismissed).
   `Editor.SetBackupPruning(false)` keeps them all.
 - **The offer:** on opening a project, each scene's newest backup whose edit may be
   lost is offered: a dialog in the editor window (**Restore** or **Dismiss**), and a

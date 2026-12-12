@@ -50,3 +50,38 @@ fn an_old_untitled_crash_backup_offered_on_open_survives_the_prune_and_restores(
     load_from_file(&mut restored, &crashed.to_string_lossy()).unwrap();
     assert!(restored.find_entity_by_name("Unsaved").is_some());
 }
+
+#[test]
+fn an_old_settled_untitled_folder_goes_whole_and_an_offered_or_recent_one_stays() {
+    let dir = rusty_test_support::temp::dir();
+    let backups = dir.join("backups");
+    let now = 10 * MAX_AGE_MS;
+    let folder = |name: &str, newest: u64, settled: Option<u64>| {
+        let folder = backups.join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        for at in (newest - 2)..=newest {
+            std::fs::write(folder.join(format!("{at:013}.scene")), "{}").unwrap();
+        }
+        if let Some(at) = settled {
+            std::fs::write(folder.join("settled"), at.to_string()).unwrap();
+        }
+        folder
+    };
+    let spent = folder("untitled-1", 100, Some(100));
+    let offered = folder("untitled-2", 100, Some(99));
+    let recent = folder("untitled-3", now - 1, Some(now));
+    let named = folder("a.scene", 100, Some(100));
+    let deleted = prune(&backups, now);
+    assert_eq!(deleted.len(), 3, "{deleted:?}");
+    assert!(!spent.exists(), "settled and old: gone, its note included");
+    assert_eq!(
+        offers(&backups).len(),
+        1,
+        "the unsettled one is still offered"
+    );
+    assert_eq!(std::fs::read_dir(&offered).unwrap().count(), 4);
+    assert!(
+        recent.exists() && named.exists(),
+        "recent, or a saved scene's: kept"
+    );
+}
