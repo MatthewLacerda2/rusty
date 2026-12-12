@@ -16,6 +16,7 @@ pub use states::state_callbacks;
 use layers::{compose, mask_slots, LayerPose};
 use motion::MotionContext;
 use root_motion::RootBone;
+pub use root_motion::Warp;
 use rusty_asset::animation_graph::{AnimationGraph, LayerBlending};
 use rusty_asset::mesh_data::{JointTransform, SkinData};
 use rusty_components::{
@@ -118,6 +119,7 @@ pub fn advance(
 pub struct Stepped {
     pub events: Vec<Crossed>,
     pub root: Option<RootMotion>,
+    pub warp: Option<Warp>,
 }
 
 pub fn step(
@@ -134,6 +136,7 @@ pub fn step(
     let stride = skin.and_then(|s| anim.bone_lengths.lengthened(s, &anim.root_bone));
     if let Some(ratio) = stride.map(|l| l.ratio()) {
         stepped.root = stepped.root.map(|m| lengthen(m, ratio));
+        stepped.warp = stepped.warp.map(|w| w.lengthen(ratio));
     }
     stepped
 }
@@ -156,6 +159,7 @@ fn step_playheads(
         layers,
         parameters,
         speed,
+        warp_targets,
         ..
     } = anim;
     let context = |layer: usize| MotionContext {
@@ -171,12 +175,14 @@ fn step_playheads(
             let (skin, bone) = (skin?, bone.as_ref()?);
             ctx.playback_root(skin, bone, playback, step, &b)
         });
-        (events, root)
+        (events, root, step)
     };
-    let (mut events, mut root) = advance_layer(base, 0);
+    let (mut events, mut root, base_step) = advance_layer(base, 0);
+    let rooted = skin.zip(bone.as_ref());
+    let mut warp = rooted.and_then(|r| context(0).node_warp(r, base, base_step, warp_targets));
     let graph_layers = graph.map_or(&[][..], |g| &g.layers[..]);
     for (i, state) in layers.iter_mut().enumerate() {
-        let (layer_events, layer_root) = advance_layer(&mut state.playback, i + 1);
+        let (layer_events, layer_root, _) = advance_layer(&mut state.playback, i + 1);
         if state.weight > 0.0 {
             events.extend(layer_events);
         }
@@ -190,10 +196,12 @@ fn step_playheads(
         }
     }
     // Montage layer indices start past the base layer (0) and every extra layer (1 to len).
-    let (rooted, base) = (skin.zip(bone.as_ref()), graph_layers.len() + 1);
-    events.extend(montage::step(anim, clips, dt, base, rooted, &mut root));
+    let base = graph_layers.len() + 1;
+    let (montage_events, montage_warp) = montage::step(anim, clips, dt, base, rooted, &mut root);
+    events.extend(montage_events);
+    warp = montage_warp.or(warp);
     events::sort(&mut events);
-    Stepped { events, root }
+    Stepped { events, root, warp }
 }
 
 /// The stride follows the legs: root motion is the hips track's travel, which the lengths

@@ -26,7 +26,8 @@ pub use animator::{
     AnimatorParameter, AnimatorParameters, Bounds, IkChain, IkConstraint, IkRotation, IkTarget,
     LayerState, LeafTime, MontageEvent, MontageRefused, Montages, Motion, NodeStates, Playback,
     Playhead, Reported, RootMotion, RootMotionState, StateCallback, StateEvent, StateInfo,
-    StateTracker, Step, SyncSource, SyncState, MONTAGE_BLEND_OUT, MONTAGE_END,
+    StateTracker, Step, SyncSource, SyncState, WarpTarget, WarpTargets, MONTAGE_BLEND_OUT,
+    MONTAGE_END,
 };
 pub use audio::reverb_zone::{ReverbParams, ReverbPreset, ReverbZoneComponent};
 pub use audio::source::AudioSourceComponent;

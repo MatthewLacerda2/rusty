@@ -52,6 +52,7 @@ pub struct RootMotionState {
     /// A CharacterController step under `min_move_distance`, carried on so a slow creep creeps.
     pub carried: Vec3,
     pub warned_bone: Option<String>,
+    pub warned_warp: bool,
 }
 
 /// A step's root motion: the horizontal displacement (`y` is always 0) and the

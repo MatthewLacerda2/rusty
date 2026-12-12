@@ -10,7 +10,7 @@ use super::clip::{driven_slots, sampled_locals};
 use super::events::Crossed;
 use super::layers::{compose as compose_layer, mask_slots, LayerPose};
 use super::motion::Pose;
-use super::root_motion::RootBone;
+use super::root_motion::{Played, RootBone, Warp};
 
 /// Section changes one step may make, at most, so a looping section of almost no length can't
 /// spin.
@@ -63,8 +63,9 @@ pub(super) fn step(
     layer_base: usize,
     rooted: Option<(&SkinData, &RootBone)>,
     root: &mut Option<RootMotion>,
-) -> Vec<Crossed> {
-    let (montages, speed) = (&mut anim.montages, anim.speed);
+) -> (Vec<Crossed>, Option<Warp>) {
+    let (montages, speed, targets) = (&mut anim.montages, anim.speed, &anim.warp_targets);
+    let mut warp = None;
     let mut events: Vec<Crossed> = std::mem::take(&mut montages.pending)
         .into_iter()
         .map(|info| Crossed {
@@ -100,6 +101,8 @@ pub(super) fn step(
         }
         if let Some(r) = rooted {
             add_root(m, clips, r, &segments, root);
+            // The topmost montage's window warps.
+            warp = montage_warp(m, clips, r, &segments, targets).or(warp);
         }
         if m.out.is_some_and(|o| o.elapsed >= o.duration) {
             events.push(event(MONTAGE_END, 1.0, Some(m.event())));
@@ -108,7 +111,7 @@ pub(super) fn step(
     montages
         .playing
         .retain(|m| !m.out.is_some_and(|o| o.elapsed >= o.duration));
-    events
+    (events, warp)
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -203,6 +206,33 @@ fn add_root(
     });
     let below = root.unwrap_or_default();
     *root = Some(super::stack(below, delta, m.slot.blending, weight));
+}
+
+/// An interrupted montage's windows are as silent as its markers.
+fn montage_warp(
+    m: &ActiveMontage,
+    clips: &[AnimationClip],
+    (skin, bone): (&SkinData, &RootBone),
+    segments: &[Segment],
+    targets: &rusty_components::WarpTargets,
+) -> Option<Warp> {
+    if targets.is_empty() || m.montage.warps.is_empty() || !m.fires_markers() {
+        return None;
+    }
+    let clip = find(clips, &m.montage.clip).filter(|c| bone.keyed_by(c))?;
+    if mask_slots(skin, &m.slot.mask).get(bone.slot()) != Some(&true) {
+        return None;
+    }
+    let played = Played {
+        skin,
+        bone,
+        clip,
+        weight: m.weight(),
+    };
+    let warps = &m.montage.warps;
+    segments
+        .iter()
+        .find_map(|seg| played.warp(warps, targets, seg.span))
 }
 
 fn find<'c>(clips: &'c [AnimationClip], name: &str) -> Option<&'c AnimationClip> {

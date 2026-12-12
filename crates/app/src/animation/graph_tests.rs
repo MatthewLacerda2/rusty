@@ -16,6 +16,7 @@ fn node(name: &str, clip: &str, is_loop: bool, speed: Option<f32>) -> GraphNode 
         sync_group: None,
         sync_markers: Vec::new(),
         tag: String::new(),
+        warps: Vec::new(),
     }
 }
 

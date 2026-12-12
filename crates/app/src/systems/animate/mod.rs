@@ -1,6 +1,6 @@
 use glam::{Mat4, Quat, Vec3};
 
-use crate::animation;
+use crate::animation::{self, Warp};
 use crate::resources::Resources;
 use crate::world::World;
 use apply::apply_root_motion;
@@ -11,6 +11,7 @@ use rusty_scene::Scene;
 use std::collections::BTreeSet;
 
 mod apply;
+mod warp;
 
 pub(crate) fn animate(world: &mut World, res: &mut Resources) {
     let dt = res.frame_dt;
@@ -24,6 +25,7 @@ pub(crate) fn animate(world: &mut World, res: &mut Resources) {
         let path = s.world.animator(id).and_then(|a| a.graph.clone());
         let graph = path.and_then(|p| res.animation_graphs.get_or_load(&p, &res.console));
         let frame = (s.world.world_rotation(id), s.world.lossy_scale(id));
+        let origin = (s.world.world_position(id), frame.0);
         let stepped = s.world.with_animator_mut_and_mesh(id, |anim, mesh| {
             let stepped = animation::step(anim, mesh, graph, dt);
             let states = states_of(anim, mesh, graph, hears.contains(&id));
@@ -33,15 +35,33 @@ pub(crate) fn animate(world: &mut World, res: &mut Resources) {
                 .root
                 .map_or(RootMotion::ZERO, |m| to_world(m, frame, model));
             let applies = anim.applies_root_motion(skin);
+            let world = |m| to_world(m, frame, model);
+            let warp = stepped.warp.map(|w| Warp {
+                authored: world(w.authored),
+                remaining: world(w.remaining),
+                ..w
+            });
+            let motion = match (&warp, applies) {
+                (Some(w), true) => warp::warped(motion, w, origin),
+                _ => motion,
+            };
+            let idle_warp = idle_warp(anim, warp.as_ref(), applies);
             measured(anim, motion, applies);
             let unknown = skin.and_then(|skin| unknown_bone(anim, skin));
             let writes = mesh.map(|m| animation::bone_writes(anim, m, graph));
             let events = (states, stepped.events);
-            (events, writes, applies.then_some((motion, model)), unknown)
+            let warned = (unknown, idle_warp);
+            (events, writes, applies.then_some((motion, model)), warned)
         });
-        let Some(((states, crossed), writes, applied, unknown)) = stepped else {
+        let Some(((states, crossed), writes, applied, (unknown, idle_warp))) = stepped else {
             continue;
         };
+        if let Some(window) = idle_warp {
+            let name = s.world.name(id).map(|n| n.clone()).unwrap_or_default();
+            res.console.borrow_mut().warn(format!(
+                "Animator on '{name}' ({id}): warp window '{window}' has a target but root motion is not applied; it plays as authored (Animator.SetApplyRootMotion)"
+            ));
+        }
         if let Some(bone) = unknown {
             let name = s.world.name(id).map(|n| n.clone()).unwrap_or_default();
             res.console.borrow_mut().warn(format!(
@@ -135,6 +155,18 @@ fn unknown_bone(
     }
     state.warned_bone = Some(anim.root_bone.clone());
     Some(anim.root_bone.clone())
+}
+
+/// Once, until root motion is on again.
+fn idle_warp(anim: &mut AnimatorComponent, warp: Option<&Warp>, applies: bool) -> Option<String> {
+    let state = &mut anim.root_motion;
+    if applies {
+        state.warned_warp = false;
+        return None;
+    }
+    let warp = warp.filter(|_| !state.warned_warp)?;
+    state.warned_warp = true;
+    Some(warp.target.name.clone())
 }
 
 fn model_in_entity(skin: Option<&SkinData>) -> Option<Mat4> {

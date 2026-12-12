@@ -14,6 +14,7 @@ mod montage;
 mod sync;
 mod validate;
 mod validate_motion;
+mod warp;
 
 pub use blend_tree::{BlendChild1D, BlendChild2D, BlendTree, ChildMotion, MAX_TREE_DEPTH};
 pub use event::AnimationEvent;
@@ -22,6 +23,7 @@ pub use layer::{GraphLayer, LayerBlending};
 pub use montage::{GraphSlot, Montage, MontageSection, DEFAULT_MONTAGE_BLEND, DEFAULT_SLOT};
 pub use sync::SyncMarker;
 pub use validate::GraphError;
+pub use warp::WarpWindow;
 
 #[cfg(test)]
 pub const GRAPH_EXTENSION: &str = "animgraph";
@@ -57,6 +59,8 @@ pub struct GraphNode {
     pub sync_markers: Vec<SyncMarker>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tag: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warps: Vec<WarpWindow>,
 }
 
 /// Fires when all its conditions hold; with none, only explicit jumps fire it.
