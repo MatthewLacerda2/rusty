@@ -108,3 +108,30 @@ fn the_order_only_knobs_are_not_compared() {
     now.scene.settings.prioritize_view = !now.scene.settings.prioritize_view;
     assert!(compare(&recorded, &now, &name).is_empty());
 }
+
+#[test]
+fn filter_radius_counts_only_under_the_filter_denoiser() {
+    use crate::lighting::settings::Denoiser;
+    let mut recorded = BakedInputs {
+        scene: Some(scene_inputs()),
+        ..BakedInputs::default()
+    };
+    let none = BTreeMap::new();
+    let mut now = Now {
+        meshes: &none,
+        lights: &none,
+        scene: scene_inputs(),
+        adds: true,
+    };
+    now.scene.settings.filter_radius = 0;
+    assert!(
+        compare(&recorded, &now, &name).is_empty(),
+        "OIDN reads no radius"
+    );
+    recorded.scene.as_mut().unwrap().settings.denoiser = Denoiser::Filter;
+    now.scene.settings.denoiser = Denoiser::Filter;
+    assert_eq!(
+        compare(&recorded, &now, &name).summary(),
+        "filterRadius 3 → 0"
+    );
+}
