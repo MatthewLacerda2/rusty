@@ -1,18 +1,18 @@
-//! Off-mesh links on the polygons: each end lands on the polygon under the link's end point, found
-//! anew whenever the polygons or the links change.
+//! Off-mesh links on the polygons: each end lands on the polygon under its end point, found anew
+//! on every polygon or link change.
 
 use glam::Vec3;
 
 use super::PolyRef;
 use crate::{in_mask, NavigationGraph, OffMeshLinkData};
 
-/// `(from, link id, forward, to)`, sorted: every way a link leaves a polygon.
+/// `(from, link id, forward, to)`, sorted; and each way with its link's indexed fields.
 #[derive(Default)]
-pub(crate) struct PolyLinks(Vec<(PolyRef, u32, bool, PolyRef)>);
+pub(crate) struct PolyLinks(Vec<(PolyRef, u32, bool, PolyRef)>, LinkWays);
 
 pub(crate) struct LinkMove {
     pub to: PolyRef,
-    /// Where the link leaves and lands.
+    /// Its two ends.
     pub start: Vec3,
     pub end: Vec3,
     /// Metres, area cost weighed in.
@@ -23,40 +23,40 @@ pub(crate) struct LinkMove {
 
 /// Never the link id.
 type LinkWay = (PolyRef, PolyRef, bool, bool, [u32; 8]);
+pub(crate) type LinkWays = std::collections::BTreeSet<LinkWay>;
+
+fn link_bits(l: &crate::OffMeshLink) -> [u32; 8] {
+    let (s, e) = (l.start.to_array(), l.end.to_array());
+    let f = [s[0], s[1], s[2], e[0], e[1], e[2], l.cost_override];
+    let mut out = [u32::from(l.area); 8];
+    for (o, v) in out.iter_mut().zip(f) {
+        *o = v.to_bits();
+    }
+    out
+}
 
 impl NavigationGraph {
-    pub(crate) fn link_ways(&self) -> std::collections::BTreeSet<LinkWay> {
-        let links: Vec<&crate::OffMeshLink> = self.offmesh_links().collect();
-        let bits = |l: &crate::OffMeshLink| {
-            let (s, e) = (l.start.to_array(), l.end.to_array());
-            let f = [s[0], s[1], s[2], e[0], e[1], e[2], l.cost_override];
-            let mut out = [u32::from(l.area); 8];
-            for (o, v) in out.iter_mut().zip(f) {
-                *o = v.to_bits();
-            }
-            out
-        };
-        let ways = self.poly_links.0.iter();
-        ways.filter_map(|&(from, id, forward, to)| {
-            let l = links.get(id as usize)?;
-            Some((from, to, forward, l.bidirectional, bits(l)))
-        })
-        .collect()
+    /// As last indexed, not from the links now held.
+    pub(crate) fn link_ways(&self) -> &LinkWays {
+        &self.poly_links.1
     }
 
     pub(crate) fn index_poly_links(&mut self) {
-        let mut out = Vec::new();
+        let (mut out, mut ways) = (Vec::new(), LinkWays::new());
         for (id, l) in self.offmesh_links().enumerate() {
             let (Some(a), Some(b)) = (self.poly_under(l.start), self.poly_under(l.end)) else {
                 continue;
             };
+            let bits = link_bits(l);
             out.push((a, id as u32, true, b));
+            ways.insert((a, b, true, l.bidirectional, bits));
             if l.bidirectional {
                 out.push((b, id as u32, false, a));
+                ways.insert((b, a, false, true, bits));
             }
         }
         out.sort_unstable_by_key(|x| (x.0, x.1, x.2));
-        self.poly_links = PolyLinks(out);
+        self.poly_links = PolyLinks(out, ways);
     }
 
     /// The link moves out of `here`, in a fixed order. A move costs at least the distance it
@@ -86,8 +86,7 @@ impl NavigationGraph {
             })
     }
 
-    /// The link from `a` to `b` an agent of `mask` may take that is cheapest on the way from
-    /// `at` to `then`.
+    /// The cheapest link from `a` to `b` open to `mask`, on the way from `at` to `then`.
     pub(crate) fn poly_link_between(
         &self,
         (a, b): (PolyRef, PolyRef),

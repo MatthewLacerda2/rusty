@@ -87,15 +87,16 @@ impl NavigationGraph {
         }
     }
 
-    /// The links land on polygons anew (`poly::links`). A link added, moved or removed logs the
-    /// tiles of both its ends' polygons, as a polygon change does: the island map and a held
-    /// search that reached them see it.
+    /// The links land on polygons anew (`poly::links`). A link added, moved, edited or removed
+    /// logs the tiles of both its ends' polygons, as a polygon change does: the island map and a
+    /// held search that reached them see it. The "before" side is what the last indexing read,
+    /// so callers may replace the link lists first.
     pub(super) fn index_links(&mut self) {
-        let before = self.link_ways();
+        let before = self.link_ways().clone();
         self.index_poly_links();
         let after = self.link_ways();
         let tiles: std::collections::BTreeSet<_> = before
-            .symmetric_difference(&after)
+            .symmetric_difference(after)
             .flat_map(|w| [w.0.tile, w.1.tile])
             .collect();
         if !tiles.is_empty() {
