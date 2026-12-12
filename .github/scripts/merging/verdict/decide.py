@@ -90,9 +90,10 @@ def assess(
         return UNBUILT, [
             f"no `{workflow}` run for {short} ran a gated job.",
             f"`{gate}` can pass with every gated job skipped — that is what a"
-            " run against a draft looks like — so this is a run created before"
-            " the pull request was ready and never replaced (scorsese#153)."
-            " Nothing checked this commit.",
+            " run against a draft looks like — and readying starts no run"
+            " (#2789), so nothing checked this commit. The queue dispatches"
+            f" `{workflow}` on a head it takes without pushing; by hand,"
+            f" `gh workflow run {workflow}.yml --ref <branch>`.",
         ]
 
     run = real[0]
@@ -134,7 +135,9 @@ def judge(
         return False, [
             "the pull request is a draft.",
             "CI does not check drafts, so nothing here has checked it. A draft"
-            " makes no claim to pass; mark it ready and let CI answer.",
+            " makes no claim to pass, and readying starts no run (#2789): mark"
+            " it ready once its gates are stamped, and the queue proves the tree"
+            " it merges; a proof before that is `gh workflow run ci.yml --ref <branch>`.",
         ]
     refused = protocol.refusal(pull)
     if refused:

@@ -17,9 +17,10 @@ nothing. A `pull_request` run tests the merge of its head into the base of that
 moment, not the head; when the squash's tree equals the head's, every change on
 `main` is already in the head, so that merge was the head's tree too.
 
-**A ready pull request asks too** (#2333). A coder proves a draft by
-dispatching `ci` on its branch, then readies it, and the ready run would build
-the same head again. On a `pull_request` event `--sha` is the test merge commit:
+**A ready pull request asks too** (#2333). Readying starts no run (#2789), so
+its run comes from a push while it is ready (the queue's update, a review
+round), and a dispatch or push run may have built that tree already. On a
+`pull_request` event `--sha` is the test merge commit:
 its tree is what the run would build, so it is the tree compared, never the
 head's. A head behind `main` merges into a tree no dispatch built, and runs in
 full with no ancestry check. Only a `workflow_dispatch` or `push` run proves it

@@ -17,10 +17,11 @@ fn a_mask_changed_mid_search_plans_with_the_new_mask() {
             g.spans[r.index as usize].area = 5;
         }
     }
+    g.rebuild_all_polygons();
     let mask = ALL_AREAS & !(1 << 5);
     let mut scene = Scene::new();
     let id = spawn(&mut scene, from, to);
-    g.set_pathfinding_iterations_per_frame(7);
+    g.set_pathfinding_iterations_per_frame(1);
     g.tick_nav_agents(&mut scene, DT);
     assert!(g.requests.borrow().active.is_some(), "mid-flight");
     scene
@@ -63,8 +64,10 @@ fn crate_scene() -> NavigationGraph {
     NavigationGraph::from_scene(&scene)
 }
 
+/// The island is searched out well under the cap, so the first partial path already ends at the
+/// crate's foot and is not asked again.
 #[test]
-fn a_capped_path_is_asked_again_until_the_crates_foot() {
+fn a_partial_path_to_a_crate_top_ends_at_its_foot() {
     let g = crate_scene();
     let mut scene = Scene::new();
     let top = Vec3::new(33.0, 2.0, 33.0);
@@ -72,24 +75,19 @@ fn a_capped_path_is_asked_again_until_the_crates_foot() {
     while !agent(&scene, id).path_planned {
         g.tick_nav_agents(&mut scene, DT);
     }
-    let first = *agent(&scene, id)
-        .cached_path
-        .last()
-        .expect("a partial path");
+    let a = agent(&scene, id);
+    let end = *a.cached_path.last().expect("a partial path");
+    assert_eq!(a.path_status, NavPathStatus::Partial);
+    assert!(a.replan_from.is_none(), "searched out, not capped");
     assert!(
-        agent(&scene, id).replan_from.is_some(),
-        "the cap stopped it"
+        end.x > 28.0 && end.z > 28.0 && end.y < 0.5,
+        "at the crate's foot: {end}"
     );
     for _ in 0..1800 {
         g.tick_nav_agents(&mut scene, DT);
     }
     let at = scene.world.world_position(id);
-    let flat = |p: Vec3| Vec3::new(p.x, 0.0, p.z);
-    assert!(
-        flat(at).distance(flat(top)) < flat(first).distance(flat(top)) - 5.0,
-        "past the first cap's end {first}: {at}"
-    );
-    assert!(at.x > 28.0 && at.z > 28.0, "at the crate's foot: {at}");
+    assert!(at.x > 28.0 && at.z > 28.0, "walked there: {at}");
     let asked = g.requests.borrow().issued();
     for _ in 0..120 {
         g.tick_nav_agents(&mut scene, DT);
@@ -98,33 +96,4 @@ fn a_capped_path_is_asked_again_until_the_crates_foot() {
         g.requests.borrow().issued() - asked <= 1,
         "no ask every tick"
     );
-    assert_eq!(agent(&scene, id).path_status, NavPathStatus::Partial);
-}
-
-#[test]
-fn an_agent_off_the_navmesh_asks_again_once_back_on_it() {
-    let mut g = NavigationGraph::new(0.0, 30.0, 0.0, 30.0, 1.0);
-    for gz in (0..13).rev() {
-        for gx in (0..13).rev() {
-            g.set_column(gx, gz, &[]);
-        }
-    }
-    let mut scene = Scene::new();
-    let id = spawn(
-        &mut scene,
-        Vec3::new(2.0, 0.0, 2.0),
-        Vec3::new(20.0, 0.0, 28.0),
-    );
-    g.tick_nav_agents(&mut scene, DT);
-    let asked = g.requests.borrow().issued();
-    for _ in 0..10 {
-        g.tick_nav_agents(&mut scene, DT);
-    }
-    assert_eq!(agent(&scene, id).path_status, NavPathStatus::Invalid);
-    assert_eq!(g.requests.borrow().issued(), asked, "not every tick");
-    scene.world.transform_mut(id).expect("transform").position = Vec3::new(20.0, 0.0, 20.0);
-    g.tick_nav_agents(&mut scene, DT);
-    let a = agent(&scene, id);
-    assert_eq!(a.path_status, NavPathStatus::Complete, "carried back on");
-    assert!(a.replan_from.is_none());
 }

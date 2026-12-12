@@ -4,7 +4,8 @@ use glam::Vec3;
 
 use crate::Scene;
 
-#[derive(Clone, Debug, PartialEq)]
+/// `Serialize` for `io::edited`'s fingerprint, never written to a file.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct SceneSettings {
     pub skybox_path: String,
     pub ambient_color: Vec3,

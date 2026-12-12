@@ -64,10 +64,10 @@ def no_run(pull: dict, short: str, workflow: str) -> list[str]:
 
     lines = [
         head,
-        "Marking a pull request ready right after a push can lose the run"
-        " entirely (scorsese#153). The checks are not green, they are absent.",
-        "Force one with an empty commit, or draft and ready it again with a"
-        " pause in between.",
+        "A push can lose its run entirely (scorsese#153), and readying starts"
+        " none (#2789). The checks are not green, they are absent.",
+        f"Dispatch one on the branch (`gh workflow run {workflow}.yml --ref <branch>`);"
+        " the queue does so itself on a head it takes without pushing.",
         "Before editing any workflow YAML: an invalid one still produces a run,"
         " a `startup_failure`. No run whatsoever means a conflict with `main`,"
         " not a syntax error.",

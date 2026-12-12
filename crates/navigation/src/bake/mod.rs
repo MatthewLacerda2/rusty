@@ -116,6 +116,7 @@ impl NavigationGraph {
         self.tiles = self.tiles.emptied();
         self.spans.clear();
         self.polygons.clear();
+        self.polygons_changed(None);
     }
 
     fn rebuild_raw(

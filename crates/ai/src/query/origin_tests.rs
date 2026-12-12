@@ -55,7 +55,7 @@ fn answer(shift_after: Option<u32>) -> (Option<super::Item>, Vec3) {
 fn a_shift_mid_flood_answers_the_unshifted_query_moved_by_it() {
     let (want, _) = answer(None);
     let want = want.expect("reachable round the wall");
-    let (got, by) = answer(Some(5));
+    let (got, by) = answer(Some(1));
     assert_eq!(by, Vec3::new(-1024.0, 0.0, 0.0));
     let got = got.expect("still reachable after the shift");
     assert!(

@@ -55,7 +55,7 @@ flag, `docs/testing.md`).
 | `"LightProbes"` | **Light Probes** | a cross at each light probe, tinted by the light it baked | on |
 | `"ReflectionProbes"` | **Reflection Probes** | each reflection probe's capture point (a mirror ball), and the parallax volume (its turned box or its sphere) of the inspected one, whose card is open in the scene inspector's **Reflection Probes** section (`Editor.InspectReflectionProbe`, above): a probe is no GameObject, so its open card is its selection, and Unity draws a probe's bounds on selection | on |
 | `"Colliders"` | **Colliders** | every collider's real shape (box, sphere, capsule, cylinder, hull and mesh edges) in Unity's green, triggers paler; the **selected** object's colliders draw with it off too, as Unity's do (#1882) | off |
-| `"NavMesh"` | **NavMesh** | the baked navmesh as translucent cyan over the floor: one quad per walkable span, on its floor plane (ramps tilt), holes where the agent radius erodes it; kept on the GPU in 32-cell tiles: a rebake (a dragged crate, a moving carving obstacle) re-uploads only the tiles it changed, and a full bake, an area-cost edit or a restored navmesh rebuilds it whole (#1910). Scene view only, as Unity's | off |
+| `"NavMesh"` | **NavMesh** | the baked navmesh as translucent cyan over the floor: its polygons, each on its detail mesh (a tile an edit-mode rebake touched shows one quad per walkable span, on its floor plane, until its polygons are built), holes where the agent radius erodes it; kept on the GPU in 32-cell tiles: a rebake (a dragged crate, a moving carving obstacle) re-uploads only the tiles it changed, and a full bake, an area-cost edit or a restored navmesh rebuilds it whole (#1910). Scene view only, as Unity's | off |
 | `"GameGizmos"` | **Gizmos**, on the **Game** tab's strip | Unity's Game-view Gizmos: every collider and the `Debug.Draw*` lines over the game frame, through the main (base) camera of its stack (#1882) | off |
 | `"Stats"` | **Stats**, on the **Game** tab's strip | Unity's Game-view Stats (#2205): over the image's top-right, the frame's FPS and frame ms, the sim's ms per tick, the renderer's CPU ms, the GPU ms (or, while its first times are still on their way, "not measured yet", and on an adapter without timestamps, that it has none), draw calls, triangles and the four heaviest `gpu_passes`: the table `Debug.Stats{ window = 60 }` returns ([`Debug.md`](Debug.md)). It folds that table only on frames it shows (the toggle on and the Game tab open), so closed or behind the Scene tab it folds nothing; the frames are recorded either way. Without the `dev` layer only the FPS and frame ms show | off |
 
@@ -240,7 +240,17 @@ them after a crash. rusty keeps a short history instead of one slot: the editor 
 writes a backup of each open scene with unsaved edits **on entering Play** and **every
 120 seconds** while a scene reads unsaved, each one a new file written atomically, never
 over the scene. A save leaves them alone. Nothing is written at the moment of a crash:
-the scene may be mid-change there. A headless session writes none.
+the scene may be mid-change there. A headless session writes none. A backup holds the
+bytes a save of the scene would write. With one scene open it costs the frame only what
+changed since the last backup, except the first after opening it, an Undo or Redo, or a
+Stop, which reads the whole scene; with several loaded, each one with unsaved edits is
+read whole, and after an Undo or Redo, a Stop, a bake or Set Active Scene so is every
+other, in every backup until the next save. The comparison with each scene's file, the
+text and the write happen off the frame. A scene with no edit since it was opened or saved
+gets no backup. One whose edits were all undone, so it matches its file again, gets none
+either, and its backups up to the last one this run took are no longer offered: restoring
+one would bring the undone edits back. A crash backup an earlier run left stays offered
+while this run has taken none of that scene.
 
 - **Where:** `cache/scene-backups/<scene>/<unix milliseconds>.scene` under the project
   root, `<scene>` being the scene's path with `/` written `%2F` and `%` written `%25`
@@ -251,7 +261,8 @@ the scene may be mid-change there. A headless session writes none.
 - **Pruning:** a backup more than 2 days old is deleted when the next one is written
   and on opening the project, but a scene's 10 newest are always kept, so the backup
   the offer names is never deleted; each run's `untitled-…` folder counts as a scene
-  of its own, and one left empty is removed.
+  of its own, and is removed whole once it is empty, or once its newest backup is
+  more than 2 days old and no longer offered (saved or dismissed).
   `Editor.SetBackupPruning(false)` keeps them all.
 - **The offer:** on opening a project, each scene's newest backup whose edit may be
   lost is offered: a dialog in the editor window (**Restore** or **Dismiss**), and a

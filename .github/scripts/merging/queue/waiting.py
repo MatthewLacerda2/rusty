@@ -20,7 +20,7 @@ STALLED_RED = (
 
 
 def wait_for(
-    repo: str, number: int, sha: str, before: str, deadline: float, poll: float, tick=None
+    repo: str, number: int, sha: str, before: str, deadline: float, poll: float, tick=None, reprove=None
 ) -> tuple[str, list[str]]:
     """Poll until the runs on `sha` settle, or the deadline says stop.
 
@@ -36,8 +36,14 @@ def wait_for(
     `tick()`, when given, runs once per poll: the watch reports its board
     there, so a pull request turning ready during a long run is heard of
     within a poll, not when the take ends (#928).
+    `reprove(pull, runs, jobs, seen)`, given for a head the take did not push
+    ([`queue.proof.again`]), runs on each poll before the verdict: a workflow
+    whose runs have all ended unbuilt is dispatched (one absent now but in
+    `seen` is flicker, not dispatched), and the absence grace
+    counts from then (#2799's review). A refused dispatch ends the wait
+    [`outcomes.NOT_READY`]: GitHub's refusal, not the branch's.
     """
-    began, seen, rerun, red_since = time.monotonic(), set(), {}, {}
+    began, seen, rerun, red_since, asked = time.monotonic(), set(), {}, {}, 0.0
     while True:
         pull = pulls.look(number)
         waited = time.monotonic() - began
@@ -48,7 +54,14 @@ def wait_for(
         if state == outcomes.GO:
             runs, jobs = github.evidence(repo, sha)
             seen |= polling.sighted(pull, runs)
-            state, lines = polling.progress(pull, runs, jobs, github.paths(pull), waited, seen, rerun, red_since)
+            if reprove is not None:
+                dispatched, refused = reprove(pull, runs, jobs, seen)
+                if refused:
+                    return outcomes.NOT_READY, [refused]
+                asked = waited if dispatched else asked
+            state, lines = polling.progress(
+                pull, runs, jobs, github.paths(pull), waited, seen, rerun, red_since, asked
+            )
             red = state == outcomes.WAIT and bool(runners.unread(pull, runs, jobs))
             if state == outcomes.RERUN:
                 refused = rerun_failed(runners.outage(pull, runs, jobs, polling.expiry(waited, red_since)), rerun)

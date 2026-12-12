@@ -47,6 +47,7 @@ fn edits_match_a_full_bake(radius: f32, spacing: f32) {
         assert!(matches!(outcome, Rebake::Incremental(_)), "edit {i}");
         assert_eq!(links(&g), links(&baked(&scene)), "edit {i}");
         assert_ne!(links(&g), before, "edit {i} changed some link");
+        g.sync(&scene);
         let far = Vec3::new(4.0, 3.0, 2.0);
         let path = |g: &NavigationGraph| g.calculate_path(far, Vec3::new(18.0, 0.0, 18.0));
         assert_eq!(path(&g), path(&baked(&scene)), "edit {i}: same route");

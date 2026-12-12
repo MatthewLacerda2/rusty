@@ -164,6 +164,8 @@ scene.entities[].bone_refs{key}: string
 scene.entities[].bone_refs{}: seq
 scene.entities[].bone_refs{}[]: string
 scene.entities[].camera.active: bool
+scene.entities[].camera.background_color: tuple(3)
+scene.entities[].camera.background_color[]: f32
 scene.entities[].camera.clear_flags: enum Skybox|SolidColor|DepthOnly
 scene.entities[].camera.culling_mask: u32
 scene.entities[].camera.far: f32

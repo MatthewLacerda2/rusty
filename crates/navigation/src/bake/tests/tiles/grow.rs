@@ -136,6 +136,7 @@ fn rebakes_that_grow_tiles_never_let_dead_ids_outnumber_live_ones() {
     }
     assert!(moved && compacted, "tiles moved and were compacted");
     assert_same_mesh(&g, &baked(&scene));
+    g.sync(&scene);
     let path = g.calculate_path(Vec3::new(-18.0, 0.0, -18.0), Vec3::new(18.0, 0.0, 18.0));
     assert_eq!(path.status, crate::NavPathStatus::Complete);
 }

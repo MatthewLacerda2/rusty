@@ -111,6 +111,14 @@ impl LoadedScenes {
     }
 }
 
+impl LoadedScenes {
+    pub(crate) fn shape(&self) -> impl serde::Serialize + '_ {
+        let scenes = self.scenes.iter();
+        let scenes: Vec<_> = scenes.map(|s| (s.handle, &s.path, &s.settings)).collect();
+        (scenes, self.active, &self.roots, &self.persistent)
+    }
+}
+
 impl Scene {
     pub fn member_of(&self, id: u32) -> Option<Member> {
         if !self.world.contains(id) {

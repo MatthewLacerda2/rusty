@@ -1,42 +1,42 @@
-use super::test_support::{full_path, ground};
+use super::test_support::ground;
 use super::*;
+use crate::NavSpan;
 use glam::Vec3;
 
 fn open(size: f32) -> NavigationGraph {
     NavigationGraph::new(0.0, size, 0.0, size, 1.0)
 }
 
-fn cells(path: &[SpanRef]) -> Vec<(i32, i32)> {
-    path.iter().map(|s| (s.gx, s.gz)).collect()
+fn raise(g: &mut NavigationGraph, gx: i32, gz: i32, y: f32) {
+    let span = NavSpan {
+        y,
+        ceiling: f32::INFINITY,
+        area: crate::WALKABLE_AREA,
+        surface: crate::Surface::FLAT,
+    };
+    g.set_column(gx, gz, &[span]);
 }
 
 #[test]
 fn next_step_is_the_next_corner() {
     let mut g = open(10.0);
     for gz in 0..=6 {
-        let i = g.span_range(5, gz).start;
-        g.spans[i].y = 5.0; // a wall at x = 5 up to z = 6
+        raise(&mut g, 5, gz, 5.0); // a wall at x = 5 up to z = 6
     }
     let step = g.get_next_path_step(Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0));
     assert!(
-        step.z >= 7.0 && step.x <= 5.0,
+        step.z >= 6.5 && step.x <= 4.5 + 1e-4,
         "turns at the wall's end, got {step}"
     );
 }
 
 #[test]
-fn find_path_exact_cardinal_sequence() {
+fn an_open_floor_is_one_polygon_and_one_straight_run() {
     let g = open(5.0);
-    let path = full_path(&g, (0, 0), (3, 0));
-    assert_eq!(cells(&path), vec![(0, 0), (1, 0), (2, 0), (3, 0)]);
-}
-
-/// A diagonal step (cost √2) must beat two cardinals (cost 2).
-#[test]
-fn find_path_single_diagonal_beats_two_cardinals() {
-    let g = open(5.0);
-    let path = full_path(&g, (0, 0), (1, 1));
-    assert_eq!(cells(&path), vec![(0, 0), (1, 1)]);
+    let (a, b) = (Vec3::ZERO, Vec3::new(3.0, 0.0, 2.0));
+    let corridor = g.path_between(a, b).expect("a path");
+    assert_eq!(corridor.len(), 1, "start and goal share the polygon");
+    assert_eq!(g.calculate_path(a, b).corners, vec![a, b]);
 }
 
 /// The boundary at exactly `max_step` passes; `max_step + ε` is rejected.
@@ -57,18 +57,14 @@ fn link_boundary_at_max_step() {
 }
 
 #[test]
-fn find_path_three_diagonal_steps_exact_sequence() {
-    let g = open(5.0);
-    let path = full_path(&g, (0, 0), (3, 3));
-    assert_eq!(cells(&path), vec![(0, 0), (1, 1), (2, 2), (3, 3)]);
-}
-
-#[test]
 fn isolated_goal_has_no_path() {
     let mut g = open(5.0);
-    let i = g.span_range(3, 3).start;
-    g.spans[i].y = 5.0; // a pillar top
-    let (path, complete) = g.find_path_masked(ground(&g, 0, 0), ground(&g, 3, 3), ALL_AREAS);
-    assert!(!complete);
-    assert_eq!(cells(&path).last(), Some(&(3, 2)), "ends beside the pillar");
+    raise(&mut g, 3, 3, 5.0); // a pillar top
+    let path = g.calculate_path(Vec3::ZERO, Vec3::new(3.0, 5.0, 3.0));
+    assert_eq!(path.status, NavPathStatus::Partial);
+    let end = *path.corners.last().expect("a partial path");
+    assert!(
+        end.y == 0.0 && end.distance(Vec3::new(3.0, 0.0, 3.0)) <= 0.75,
+        "ends beside the pillar: {end}"
+    );
 }

@@ -1,7 +1,7 @@
 //! stored-format: Unity's multi-scene editing. Each loaded scene saves to its own file.
 
 mod bake;
-mod document;
+pub(crate) mod document;
 mod library;
 mod reload;
 mod set;
@@ -64,6 +64,10 @@ pub fn join_additive(
     base: Option<String>,
     prepared: PreparedScene,
 ) -> (u32, Joined) {
+    scene.keeping_marks(|scene| join_marked(scene, base, prepared))
+}
+
+fn join_marked(scene: &mut Scene, base: Option<String>, prepared: PreparedScene) -> (u32, Joined) {
     scene.open_loaded(base);
     let path = prepared.path().to_string();
     let mut joined = join_prepared(scene, prepared);
@@ -160,37 +164,6 @@ pub(crate) fn member_data(scene: &Scene, path: &str) -> Option<rusty_scene::Scen
     Some(data)
 }
 
-/// Each unsaved scene's file and document. `check_lone`: compare a lone one too (a parse).
-pub fn unsaved_documents(
-    scene: &Scene,
-    current: Option<&str>,
-    check_lone: bool,
-) -> Vec<(Option<String>, rusty_scene::SceneData)> {
-    if scene.loaded.active_of_set().is_none() {
-        let check = |path| check_lone && !crate::io::has_unsaved_edits(scene, path);
-        if current.is_some_and(check) {
-            return Vec::new();
-        }
-        return vec![(current.map(str::to_string), crate::io::saved_data(scene))];
-    }
-    let mut unsaved = Vec::new();
-    for handle in scene.loaded.handles() {
-        let path = scene.loaded.path_of(handle).map(str::to_string);
-        if path
-            .as_deref()
-            .is_some_and(|p| !crate::io::has_unsaved_edits(scene, p))
-        {
-            continue;
-        }
-        if let Some(doc) = document::document(scene, handle) {
-            let mut data = doc.data;
-            crate::io::relative_scripts(&mut data);
-            unsaved.push((path, data));
-        }
-    }
-    unsaved
-}
-
 /// `Scene.Save()` and File ▸ Save; an error names each scene not written.
 pub fn save_all(scene: &Scene, current: Option<&str>) -> Result<Vec<String>, String> {
     if scene.loaded.handles().is_empty() {
@@ -222,13 +195,10 @@ pub fn save_all(scene: &Scene, current: Option<&str>) -> Result<Vec<String>, Str
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 #[cfg(test)]
 mod lightmap_tests;
 
 #[cfg(test)]
 mod round_tests;
-
-#[cfg(test)]
-mod unsaved_docs_tests;

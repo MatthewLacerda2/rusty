@@ -140,45 +140,6 @@ impl NavigationGraph {
         };
         scene.world.set_world_position(t.id, new_pos);
     }
-
-    /// Stands on the span it reached, not the column's highest floor.
-    pub(super) fn slide(
-        &self,
-        agent: &mut NavMeshAgentComponent,
-        body: Vec3,
-        delta_time: f32,
-    ) -> Vec3 {
-        let current_pos = agent.feet(body);
-        let Some(from) = self.span_under(current_pos) else {
-            agent.velocity = Vec3::ZERO;
-            return body;
-        };
-        let mut final_pos = current_pos;
-        let mut on = from;
-
-        let proposed_x = current_pos + Vec3::new(agent.velocity.x * delta_time, 0.0, 0.0);
-        let (gx, gz) = self.world_to_grid(proposed_x);
-        match self.link_to(from, gx, gz) {
-            Some(s) => {
-                final_pos.x = proposed_x.x;
-                on = s;
-            }
-            None => agent.velocity.x = 0.0,
-        }
-
-        let proposed_z = final_pos + Vec3::new(0.0, 0.0, agent.velocity.z * delta_time);
-        let (gx, gz) = self.world_to_grid(proposed_z);
-        match self.link_to(from, gx, gz) {
-            Some(s) => {
-                final_pos.z = proposed_z.z;
-                on = s;
-            }
-            None => agent.velocity.z = 0.0,
-        }
-
-        final_pos.y = self.surface_y(on, final_pos.x, final_pos.z);
-        agent.body(final_pos)
-    }
 }
 
 /// In place: a detach would change archetype and copy every column.
