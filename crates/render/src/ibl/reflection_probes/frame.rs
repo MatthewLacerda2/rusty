@@ -43,9 +43,27 @@ impl Renderer {
         let probes = self.realtime_probes.stand_in(probes, default);
         let probes = &*probes;
         let budget = scene.lighting_settings.reflections.budget_bytes();
+        let (mut wanted, reserve) = self.want_reflection_probes(probes, camera_pos, budget);
+        // The fallback must be slot 0: the shader reads its flag there.
+        wanted.sort_by_key(|&(i, _)| (!probes[i].fallback, i));
+        let wanted: Vec<_> = wanted.into_iter().map(|(i, s)| (&probes[i], s)).collect();
+        let realtime = &self.realtime_probes;
+        let shows = |path: &str| !is_key(path) || realtime.ready(path);
+        let (copies, rebuilt) =
+            (self.reflection_probes).place(&self.device, (&wanted, &reserve), &shows, budget);
+        self.global_bind_group_dirty |= rebuilt;
+        self.copy_reflection_cubes(copies)
+    }
+
+    fn want_reflection_probes(
+        &mut self,
+        probes: &[ReflectionProbe],
+        camera_pos: Vec3,
+        budget: u64,
+    ) -> (Vec<(usize, CubeShape)>, Held) {
         let format = self.reflection_probes.format();
         let mut wanted: Vec<(usize, CubeShape)> = Vec::new();
-        let mut reserve: Vec<(String, CubeShape)> = Vec::new();
+        let mut reserve: Held = Vec::new();
         let (mut face, mut paths) = (0, Vec::<String>::new());
         for i in ranked(probes, camera_pos) {
             if wanted.len() == MAX_REFLECTION_PROBES {
@@ -65,7 +83,7 @@ impl Renderer {
             let exempt = wanted.iter().all(|&(j, _)| probes[j].fallback);
             let over = |size: u32| !exempt && array_bytes(face.max(size), held, format) > budget;
             if over(0) {
-                continue; // full: no cube is read
+                continue;
             }
             if let Some(shape) = self.realtime_probes.shape(path) {
                 self.reflection_probes.know(path, shape);
@@ -81,13 +99,10 @@ impl Renderer {
             reserve.extend(back);
             wanted.push((i, shape));
         }
-        // The fallback must be slot 0: the shader reads its flag there.
-        wanted.sort_by_key(|&(i, _)| (!probes[i].fallback, i));
-        let wanted: Vec<_> = wanted.into_iter().map(|(i, s)| (&probes[i], s)).collect();
-        let realtime = &self.realtime_probes;
-        let shows = |path: &str| !is_key(path) || realtime.ready(path);
-        let (copies, rebuilt) =
-            (self.reflection_probes).place(&self.device, (&wanted, &reserve), &shows, budget);
+        (wanted, reserve)
+    }
+
+    fn copy_reflection_cubes(&mut self, copies: Vec<super::CubeCopy>) -> bool {
         let (mut loaded, mut placed) = (Vec::new(), true);
         for (path, shape, slot, shift) in copies {
             if is_key(&path) {
@@ -107,7 +122,6 @@ impl Renderer {
             }
         }
         (self.reflection_probes).fill(&self.device, &self.queue, &loaded);
-        self.global_bind_group_dirty |= rebuilt;
         placed
     }
 }
@@ -139,6 +153,9 @@ impl ProbeArray {
         self.shapes.insert(path.to_string(), None);
     }
 }
+
+/// Realtime back cubes.
+type Held = Vec<(String, CubeShape)>;
 
 /// Bytes: six faces of `format` blocks, a third more for the mips.
 pub(crate) fn array_bytes(face: u32, cubes: usize, format: wgpu::TextureFormat) -> u64 {

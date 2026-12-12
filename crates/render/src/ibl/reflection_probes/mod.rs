@@ -26,6 +26,11 @@ pub(crate) const MAX_FACE: u32 = *ReflectionProbe::RESOLUTION.end();
 /// A probe, its cube's shape, and how many mips below the array's base the chain starts.
 type Resident<'a> = (&'a ReflectionProbe, CubeShape, u32);
 
+type Placing<'a, 'p> = (
+    &'a [(&'p ReflectionProbe, CubeShape)],
+    &'a [(String, CubeShape)],
+);
+
 /// A cube to copy in: path, shape, slot, and mips down it lands.
 pub(super) type CubeCopy = (String, CubeShape, usize, u32);
 
@@ -110,7 +115,7 @@ impl ProbeArray {
     fn place(
         &mut self,
         device: &wgpu::Device,
-        (wanted, reserve): (&[(&ReflectionProbe, CubeShape)], &[(String, CubeShape)]),
+        (wanted, reserve): Placing,
         shows: &dyn Fn(&str) -> bool,
         budget: u64,
     ) -> (Vec<CubeCopy>, bool) {
