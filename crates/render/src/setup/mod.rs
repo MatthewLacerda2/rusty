@@ -12,6 +12,10 @@ use self::build::GpuResources;
 use crate::{PixelSize, RenderSwitches, Renderer};
 use std::collections::HashMap;
 
+/// The one backend rusty renders on, windowed and headless: Linux on Vulkan. GL would hold
+/// the device's floors (`limits`) down for everyone, and its EGL display is process-wide.
+pub(crate) const BACKENDS: wgpu::Backends = wgpu::Backends::VULKAN;
+
 pub trait SurfaceWindow:
     wgpu::WindowHandle + wgpu::rwh::HasDisplayHandle + std::fmt::Debug + Clone + 'static
 {
@@ -23,11 +27,9 @@ impl<W> SurfaceWindow for W where
 
 impl Renderer {
     pub async fn new(window: impl SurfaceWindow, size: PixelSize) -> Result<Self, String> {
-        // 1. The instance takes the window's display handle: GL needs it to present (Wayland
-        // especially).
+        // 1. The instance takes the window's display handle, for the surface to present on.
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-            // GL too, for a machine with nothing else; only headless leaves it out.
-            backends: wgpu::Backends::all(),
+            backends: BACKENDS,
             ..wgpu::InstanceDescriptor::new_with_display_handle(Box::new(window.clone()))
         });
 
@@ -44,7 +46,10 @@ impl Renderer {
             })
             .await
             .map_err(|e| {
-                format!("no compatible GPU adapter found (check your graphics drivers): {e}")
+                format!(
+                    "no Vulkan GPU adapter found: rusty renders on Vulkan only \
+                     (install your GPU's Vulkan driver, e.g. Mesa's): {e}"
+                )
             })?;
 
         // 3. Create Device & Queue

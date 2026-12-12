@@ -1444,10 +1444,10 @@ every binary's open makes them.
     that fails leaves the row out with a warning, and the bench goes on;
   - `rss_peak_mb`: the process's peak resident memory (`VmHWM`);
   - `gpu_mb`: the renderer's GPU memory after the run, once the device has
-    freed what the run dropped (the clock probe). Vulkan (Linux) and DX12 read
+    freed what the run dropped (the clock probe). Vulkan reads
     it from wgpu's allocator report, the blocks it reserved from the device
     (`total_reserved_bytes`: live allocations and their free space). The
-    report names its source, and without one (GL) the row is absent and the report
+    report names its source, and without one the row is absent and the report
     says so. Beside it, `gpu_allocated_mb` (what of those blocks live
     allocations use, from the same report) and the
     renderer's own resident bytes by kind, which follow the scene where `gpu_mb`

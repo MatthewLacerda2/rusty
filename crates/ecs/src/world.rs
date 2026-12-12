@@ -33,6 +33,7 @@ pub struct World {
     pub(super) refs: Option<RefIndex>,
     pub(super) awaited: BTreeMap<u32, BTreeSet<u32>>,
     pub(super) names: Names,
+    pub(super) skinned: super::skinned::SkinnedIndex,
 }
 
 impl Default for World {
@@ -57,6 +58,7 @@ impl World {
             refs: None,
             awaited: BTreeMap::new(),
             names: Names::default(),
+            skinned: Default::default(),
         }
     }
 

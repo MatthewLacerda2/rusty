@@ -269,7 +269,7 @@ workspace that does no I/O; `crates/script/src/api/sound/` adapts it.
 - **Use `glam`** for all math (`deny.toml` bans `cgmath`, and `nalgebra` outside
   physics); keep egui / wgpu / mlua decoupled. **A workspace of one crate per module**
   (`crates/<module>/`; the root keeps the binaries and `tests/`): `crates/CLAUDE.md`.
-- **Ships for Linux**, no other platform (`platform-cfg`): Linux-only code stays marked.
+- **Ships for Linux on Vulkan**, no other platform or backend (`platform-cfg`): Linux-only code stays marked.
 - **Group by subfolder, not by filename prefix** (`draw_lighting.rs` →
   `draw/lighting.rs`): aim for ≲10 source files per module directory (`dir-size` fails
   past 12; components cluster by Unity's *Add Component* categories). **One exception:**

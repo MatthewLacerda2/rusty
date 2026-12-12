@@ -140,11 +140,20 @@ fn import_own(
 fn borrowed_source(from: &str) -> Result<Option<humanoid::borrow::Source>, ImportError> {
     let path = Path::new(from);
     let settings = settings_of(path);
-    let asset = import_own(path, &read_target(path)?, &settings)?;
+    let read = read_target(path)?;
+    let asset = import_own(path, &read, &settings)?;
+    let rig = || match paths::extension(&read).as_str() {
+        "obj" => None,
+        _ => gltf::import::rig(&read).unwrap_or_else(|e| {
+            log::warn!("[Asset] {from}: cannot read its animated skeleton: {e}");
+            None
+        }),
+    };
     Ok(humanoid::borrow::Source::of(
         from,
         asset,
         &settings.humanoid,
+        rig,
     ))
 }
 
