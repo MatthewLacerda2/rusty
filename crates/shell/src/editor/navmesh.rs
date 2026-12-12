@@ -43,10 +43,11 @@ pub(crate) fn plan(last: Option<NavMeshRevision>, nav: &NavigationGraph) -> Opti
     let revision = NavMeshRevision {
         source: source(nav),
         generation: nav.bake_generation,
+        polygons: nav.polygon_revision(),
     };
     let dirty = match last {
         Some(last) if last == revision => return None,
-        Some(last) if last.source == revision.source => dirty_tiles(nav, last.generation),
+        Some(last) if last.source == revision.source => dirty_tiles(nav, last),
         _ => None,
     };
     let count = (tiles_across(nav.width) * tiles_across(nav.height)) as usize;
@@ -78,12 +79,14 @@ fn tiles_across(cells: i32) -> i32 {
     (cells.max(0) + TILE - 1) / TILE
 }
 
-fn dirty_tiles(nav: &NavigationGraph, generation: u64) -> Option<Vec<usize>> {
+fn dirty_tiles(nav: &NavigationGraph, last: NavMeshRevision) -> Option<Vec<usize>> {
     let across = tiles_across(nav.width);
     let clamp = |v: i32, cells: i32| v.min(cells - 1).max(0) / TILE;
+    let rebaked = nav.changes_since(last.generation)?;
+    let built = nav.polygons_built_since(last.polygons)?;
+    let rebaked = rebaked.into_iter().map(|r| nav.polygon_rect(r));
     let mut tiles = Vec::new();
-    for r in nav.changes_since(generation)? {
-        let r = nav.polygon_rect(r);
+    for r in rebaked.chain(built.iter().copied()) {
         for tz in clamp(r.z0, nav.height)..=clamp(r.z1, nav.height) {
             for tx in clamp(r.x0, nav.width)..=clamp(r.x1, nav.width) {
                 tiles.push((tz * across + tx) as usize);

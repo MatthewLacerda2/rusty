@@ -29,10 +29,13 @@ pub enum Rebake {
 
 impl NavigationGraph {
     /// Area costs are not a bake input: a changed cost is adopted here without rebaking, and only
-    /// makes cached agent paths stale.
+    /// makes cached agent paths stale. Polygons wait for a sync that changes nothing: a drag
+    /// builds them once, when it stops.
     pub fn sync(&mut self, scene: &Scene) -> Rebake {
-        let rebake = self.sync_inner(scene, false, true);
-        self.build_deferred_polygons();
+        let rebake = self.sync_inner(scene, false);
+        if rebake == Rebake::Unchanged {
+            self.build_deferred_polygons();
+        }
         rebake
     }
 
@@ -49,13 +52,7 @@ impl NavigationGraph {
         })
     }
 
-    /// `polygons` false leaves the touched tiles without polygons (`sync_changes`).
-    pub(super) fn sync_inner(
-        &mut self,
-        scene: &Scene,
-        statics_still: bool,
-        polygons: bool,
-    ) -> Rebake {
+    pub(super) fn sync_inner(&mut self, scene: &Scene, statics_still: bool) -> Rebake {
         let regrow = !statics_still && self.can_regrow(scene);
         let current = regrow || self.bakes_current(scene, statics_still);
         if current {
@@ -84,10 +81,7 @@ impl NavigationGraph {
         dirty.extend(moved);
         let before = (!regrow).then(|| self.cells_before_rebake()).flatten();
         let mut changed = self.rebake_regions(scene, &mut st, dirty);
-        match polygons {
-            true => self.rebuild_polygons_over(&changed),
-            false => self.defer_polygons_over(&changed),
-        }
+        self.defer_polygons_over(&changed);
         self.offmesh.authored = self.resolve_authored(&st.inputs.link_keys());
         self.index_links();
         changed.extend(link_dirty);

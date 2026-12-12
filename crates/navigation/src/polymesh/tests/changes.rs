@@ -10,7 +10,7 @@ fn same(a: &NavigationGraph, b: &NavigationGraph) {
 }
 
 #[test]
-fn a_moved_box_rebuilds_the_polygons_a_full_bake_gives() {
+fn a_dragged_box_builds_the_polygons_a_full_bake_gives_once_it_stops() {
     let mut scene = floored(32.0, 24.0);
     let crate_id = add_box(
         &mut scene,
@@ -18,9 +18,23 @@ fn a_moved_box_rebuilds_the_polygons_a_full_bake_gives() {
         Vec3::new(5.0, 1.0, 5.0),
     );
     let mut g = baked(&scene);
-    move_to(&mut scene, crate_id, Vec3::new(16.0, 0.5, 8.0));
-    assert!(matches!(g.sync(&scene), crate::Rebake::Incremental(_)));
+    let tiles = g.polygon_tiles().count();
+    for x in [12.0, 14.0, 16.0] {
+        move_to(&mut scene, crate_id, Vec3::new(x, 0.5, 8.0));
+        assert!(matches!(g.sync(&scene), crate::Rebake::Incremental(_)));
+        let left = g.polygon_tiles().count();
+        assert!(left < tiles, "a drag defers: {left} of {tiles} tiles");
+    }
+    let revision = g.polygon_revision();
+    assert_eq!(g.sync(&scene), crate::Rebake::Unchanged);
+    assert_eq!(
+        g.polygon_revision(),
+        revision + 1,
+        "built once, when it stopped"
+    );
     same(&g, &baked(&scene));
+    assert_eq!(g.sync(&scene), crate::Rebake::Unchanged);
+    assert_eq!(g.polygon_revision(), revision + 1, "nothing left to build");
 }
 
 #[test]
@@ -64,6 +78,7 @@ fn a_bounds_change_rebuilds_the_polygons_a_full_bake_gives() {
     let mut g = baked(&scene);
     for b in [(0.0, 30.0, 0.0, 20.0), (4.0, 20.0, 2.0, 14.0)] {
         scene.nav_settings.bounds = Some(crate::NavBounds::new(b.0, b.1, b.2, b.3));
+        g.sync(&scene);
         g.sync(&scene);
         same(&g, &baked(&scene));
     }

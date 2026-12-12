@@ -4,6 +4,7 @@
 mod build;
 mod compact;
 mod contour;
+mod deferred;
 mod detail;
 mod merge;
 mod regions;
@@ -16,6 +17,7 @@ mod triangulate;
 
 use glam::Vec3;
 
+pub(crate) use deferred::PolygonBuilds;
 pub use tree::BvNode;
 
 pub const MAX_POLY_VERTS: usize = 6;

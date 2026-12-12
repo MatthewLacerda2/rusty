@@ -24,6 +24,8 @@ pub struct NavMeshSource {
 pub struct NavMeshRevision {
     pub source: NavMeshSource,
     pub generation: u64,
+    /// Bumped when polygons a rebake deferred are built, which changes no `generation`.
+    pub polygons: u64,
 }
 
 pub struct NavMeshPatch<I> {

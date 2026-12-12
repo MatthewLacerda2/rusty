@@ -57,7 +57,7 @@ pub struct NavigationGraph {
     pub(super) requests: std::cell::RefCell<super::request::PathQueue>,
     pub(super) islands: super::request::islands::Islands,
     pub(crate) polygons: std::collections::BTreeMap<TileKey, super::polymesh::TilePolyMesh>,
-    pub(crate) polygons_deferred: bool,
+    pub(crate) polygon_builds: super::polymesh::PolygonBuilds,
 }
 
 impl NavigationGraph {
@@ -115,7 +115,7 @@ impl NavigationGraph {
             requests: Default::default(),
             islands: Default::default(),
             polygons: Default::default(),
-            polygons_deferred: false,
+            polygon_builds: Default::default(),
         }
     }
 

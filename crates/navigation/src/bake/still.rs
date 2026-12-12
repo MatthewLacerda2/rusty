@@ -81,7 +81,7 @@ impl StaticWatch {
 
 impl NavigationGraph {
     /// Play's per-tick rebake: the polygons of the tiles it touches are dropped, not rebuilt,
-    /// until an edit-mode `sync` or a bake builds them.
+    /// until an edit-mode `sync` that finds nothing changed, or a bake, builds them.
     pub fn sync_changes(&mut self, scene: &mut Scene) -> Rebake {
         let still = match self.static_watch.as_mut() {
             Some(watch) => watch.still(&mut scene.world),
@@ -91,7 +91,7 @@ impl NavigationGraph {
             }
         };
         let watch = self.static_watch.take();
-        let rebake = self.sync_inner(scene, still, false);
+        let rebake = self.sync_inner(scene, still);
         // A bake that re-shaped the grid made a new graph; the watch carries over.
         self.static_watch = watch;
         rebake

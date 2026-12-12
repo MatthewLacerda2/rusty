@@ -77,3 +77,22 @@ fn a_full_bake_starts_over() {
     assert_eq!(plan.reset, Some(plan.tiles.len()));
     assert_eq!(plan.tiles.len(), (tiles_across(g.width) as usize).pow(2));
 }
+
+/// The polygons built once nothing changes move no `bake_generation`; their tiles redraw.
+#[test]
+fn the_polygons_built_once_a_drag_stops_redraw_their_tiles() {
+    let (mut scene, mut g, id) = dust2();
+    move_to(&mut scene, id, Vec3::new(0.35, 0.25, 0.1));
+    assert!(matches!(g.sync(&scene), Rebake::Incremental(_)));
+    let mut tiles = all_tiles(&g);
+    let shown = plan(None, &g).unwrap().revision;
+    assert_eq!(g.sync(&scene), Rebake::Unchanged);
+    let plan = plan(Some(shown), &g).expect("polygons were built");
+    assert_eq!(plan.reset, None, "patched, not started over");
+    assert!(!plan.tiles.is_empty() && plan.tiles.len() * 2 < tiles.len());
+    for &t in &plan.tiles {
+        tiles[t] = tile_triangles(&g, t);
+    }
+    assert_eq!(tiles, all_tiles(&g), "the patch is a full rebuild's result");
+    assert!(super::plan(Some(plan.revision), &g).is_none());
+}
