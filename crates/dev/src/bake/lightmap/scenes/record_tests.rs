@@ -8,8 +8,8 @@ use glam::Vec3;
 use super::super::bake_scene_lightmaps;
 use super::super::tests::{quick, scene_path};
 use super::tests::{add, lamp};
-use rusty_components::{LightMode, ReceiveGi};
-use rusty_edit::authoring::Primitive;
+use rusty_components::{LightComponent, LightMode, LightType, ReceiveGi};
+use rusty_edit::authoring::{default_light, Primitive};
 use rusty_edit::scenes::load_additive;
 use rusty_edit::{load_from_file, save_to_file};
 use rusty_scene::lighting::settings::BakeSettings;
@@ -23,10 +23,18 @@ fn hub_settings() -> BakeSettings {
     }
 }
 
-/// `hub.scene` (the active one: `hub_settings`, its own ambient colour, a lamp and a box),
-/// `level.scene` (defaults, one floor taking `level_gi`), both saved unbaked.
 fn files(name: &str, level_gi: ReceiveGi) -> (String, String) {
     let dir = Path::new(&scene_path(name)).parent().unwrap().to_path_buf();
+    files_in(&dir, level_gi, |_| {})
+}
+
+/// `hub.scene` (the active one: `hub_settings`, its own ambient colour, a lamp and a box),
+/// `level.scene` (defaults, one floor taking `level_gi`, then `more`), both saved unbaked.
+pub(super) fn files_in(
+    dir: &Path,
+    level_gi: ReceiveGi,
+    more: impl Fn(&mut Scene),
+) -> (String, String) {
     let path = |f: &str| dir.join(f).to_string_lossy().into_owned();
     let (hub, level) = (path("hub.scene"), path("level.scene"));
     let mut a = Scene::new();
@@ -44,20 +52,23 @@ fn files(name: &str, level_gi: ReceiveGi) -> (String, String) {
     let mut b = Scene::new();
     let floor = add(&mut b, "Floor", Primitive::Plane, Vec3::ZERO, Vec3::ONE);
     b.world.mesh_mut(floor).unwrap().receive_gi = level_gi;
+    more(&mut b);
     save_to_file(&b, &level).unwrap();
     (hub, level)
 }
 
-fn bake_together(hub: &str, level: &str) {
+/// The two loaded together, `hub` active, after the bake.
+pub(super) fn bake_together(hub: &str, level: &str) -> Scene {
     let mut scene = Scene::new();
     load_from_file(&mut scene, hub).unwrap();
     load_additive(&mut scene, Some(hub.to_string()), level).unwrap();
     bake_scene_lightmaps(&mut scene, Some(hub), &hub_settings()).unwrap();
     let stale = scene.lighting_out_of_date();
     assert!(stale.is_empty(), "fresh in the set: {}", stale.summary());
+    scene
 }
 
-fn alone(path: &str) -> Scene {
+pub(super) fn alone(path: &str) -> Scene {
     let mut scene = Scene::new();
     load_from_file(&mut scene, path).unwrap();
     scene
@@ -66,7 +77,7 @@ fn alone(path: &str) -> Scene {
 #[test]
 fn each_scene_of_a_joint_bake_reads_up_to_date_alone_against_its_own_settings() {
     let (hub, level) = files("own_settings", ReceiveGi::Lightmaps);
-    bake_together(&hub, &level);
+    let _ = bake_together(&hub, &level);
     for path in [&hub, &level] {
         let scene = alone(path);
         assert!(scene.lightmaps.has_record(), "{path} keeps its record");
@@ -85,7 +96,7 @@ fn each_scene_of_a_joint_bake_reads_up_to_date_alone_against_its_own_settings() 
 #[test]
 fn a_scene_the_joint_bake_gave_no_map_keeps_its_record() {
     let (hub, level) = files("probe_lit", ReceiveGi::LightProbes);
-    bake_together(&hub, &level);
+    let _ = bake_together(&hub, &level);
     let scene = alone(&level);
     assert!(
         scene.lightmaps.pages.is_empty(),
@@ -93,4 +104,29 @@ fn a_scene_the_joint_bake_gave_no_map_keeps_its_record() {
     );
     assert!(scene.lightmaps.has_record(), "but the bake is recorded");
     assert!(scene.lighting_out_of_date().is_empty());
+}
+
+/// An Ambient light is only its own scene's input.
+#[test]
+fn an_ambient_light_in_the_other_scene_leaves_the_active_one_up_to_date_alone() {
+    let root = rusty_test_support::temp::dir().join("rusty_lightmap_ambient_elsewhere");
+    let dir = root.join("assets/scenes");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (hub, level) = files_in(&dir, ReceiveGi::Lightmaps, |b| {
+        let sky = b.add_entity("Sky".to_string());
+        let light = LightComponent {
+            light_type: LightType::Ambient,
+            color: Vec3::new(0.1, 0.3, 0.9),
+            ..default_light()
+        };
+        b.world.set_light(sky, Some(light));
+    });
+    let _ = bake_together(&hub, &level);
+    for path in [&hub, &level] {
+        let stale = alone(path).lighting_out_of_date();
+        assert!(stale.is_empty(), "{path}: {}", stale.summary());
+    }
+    let lines = crate::export::lighting::stale_scenes(&root);
+    assert!(lines.is_empty(), "the export ships both: {lines:?}");
 }

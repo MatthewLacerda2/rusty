@@ -140,6 +140,8 @@ mod file_tests;
 #[cfg(test)]
 mod job_tests;
 #[cfg(test)]
+mod lifecycle_tests;
+#[cfg(test)]
 mod record_tests;
 #[cfg(test)]
 mod tests;

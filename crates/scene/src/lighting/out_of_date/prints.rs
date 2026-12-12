@@ -130,9 +130,20 @@ fn matrix(m: Mat4) -> u64 {
     hash.finish()
 }
 
-/// `Scene::drawn_ambient`'s inputs, without projecting the sky.
+/// `Scene::drawn_ambient`'s inputs, without projecting the sky, over the active scene's own
+/// lights, as its file alone holds.
 fn environment(scene: &Scene) -> u64 {
-    let lights = scene.world.ids_with_light();
+    let active = scene.active_handle();
+    let own = |id: &u32| match scene.member_of(*id) {
+        Some(Member::Scene(handle)) => handle.is_none() || handle == active,
+        Some(Member::DontDestroyOnLoad) | None => false,
+    };
+    let lights: Vec<u32> = scene
+        .world
+        .ids_with_light()
+        .into_iter()
+        .filter(own)
+        .collect();
     environment_of(scene, &scene.settings_view(), &lights)
 }
 

@@ -828,8 +828,13 @@ lighting settings (above), whose defaults are the ones listed here.
   own, a scene whose meshes all took probes included. A bake of several scenes reads the
   active scene's settings and environment (as Unity's), but records each other scene's
   own as they stood, since its file is checked against those when it is opened alone, so
-  a fresh joint bake leaves every file up to date. The settings and environment are
-  checked against the active scene's record, a new
+  a fresh joint bake leaves every file up to date. A scene's environment counts only its
+  own lights: an Ambient light in another loaded scene lights the joint bake, but it is
+  that scene's input, held by that scene's record, so editing it marks that scene out of
+  date, not the active one. The settings and environment are
+  checked against the active scene's record (an edit of another loaded scene's settings,
+  environment or Ambient light shows when that scene is active or opened alone, and at
+  export), a new
   static mesh is not counted (it may be another scene's), and a mesh a scene's file
   records but no longer holds is not reported removed while that scene is loaded
   additively. A scene baked before the engine recorded a bake's inputs, or never baked,
