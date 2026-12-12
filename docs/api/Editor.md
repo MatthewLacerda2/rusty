@@ -257,7 +257,7 @@ the scene may be mid-change there. A headless session writes none.
   from a script, `Scene.Load(Editor.RestoreBackup(path))`. Dismiss turns that backup
   down; a newer one is offered again.
 
-```lua
+```lua no-run
 Scene.Load(Editor.RestoreBackup("cache/scene-backups/assets%2Fscenes%2Flevel.scene/1765500000000.scene"))
 ```
 
