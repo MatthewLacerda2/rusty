@@ -49,5 +49,9 @@
     "commit": "",
     "pr": "",
     "sessionUrl": false
+  },
+  "effortLevel": "medium",
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium"
   }
 }
