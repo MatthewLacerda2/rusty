@@ -7,6 +7,7 @@ use super::engine::commit::{engine_commit, engine_order, UNKNOWN_COMMIT};
 use super::engine::{base, EngineCheck};
 use crate::application::BuildSettings;
 use crate::settings::audio::AudioSettings;
+use crate::settings::backups::BackupSettings;
 use crate::settings::decals::DecalLimits;
 use crate::settings::demos::DemoSettings;
 use crate::settings::graphics_options::GraphicsOptions;
@@ -34,6 +35,7 @@ pub struct ProjectFile {
     pub audio: AudioSettings,
     pub logs: LogSettings,
     pub floating_origin: OriginSettings,
+    pub backups: BackupSettings,
 }
 
 impl Default for ProjectFile {
@@ -50,6 +52,7 @@ impl Default for ProjectFile {
             audio: AudioSettings::default(),
             logs: LogSettings::default(),
             floating_origin: OriginSettings::default(),
+            backups: BackupSettings::default(),
         }
     }
 }

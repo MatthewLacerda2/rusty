@@ -18,8 +18,8 @@ pub use hitbox::{HitboxFit, HitboxOptions, HITBOX_NAME};
 pub use ik::{AimSettings, BonePose};
 pub use persist::{strip_bones, take_bone_parents};
 pub use ragdoll::{
-    critical_damping, Drive, HitReact, RagdollOptions, RagdollRuntime, RAGDOLL_LAYER,
-    REACT_DURATION, REACT_STRENGTH,
+    critical_damping, Drive, HitReact, Lie, RagdollOptions, RagdollRuntime, GET_UP_DURATION,
+    RAGDOLL_LAYER, REACT_DURATION, REACT_STRENGTH,
 };
 
 use crate::Scene;

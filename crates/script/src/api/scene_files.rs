@@ -72,7 +72,8 @@ fn save(
         }
         (Some(path), false) => {
             rusty_edit::save_to_file(&scene.borrow(), &path)?;
-            *active.borrow_mut() = Some(path.clone());
+            let before = active.replace(Some(path.clone()));
+            settle_backups(before.as_deref(), &path);
             Ok(path)
         }
         (Some(path), true) => {
@@ -80,11 +81,17 @@ fn save(
             let renames_active = rusty_edit::scenes::loaded_at(&scene, &path).is_none();
             let written = rusty_edit::scenes::save_as(&mut scene, &path)?;
             if renames_active {
-                *active.borrow_mut() = Some(written.clone());
+                let before = active.replace(Some(written.clone()));
+                settle_backups(before.as_deref(), &written);
             }
             Ok(written)
         }
     }
+}
+
+fn settle_backups(before: Option<&str>, saved: &str) {
+    let dir = std::path::Path::new(rusty_edit::backups::DIR);
+    rusty_edit::backups::settle_after_save(dir, before, saved);
 }
 
 fn add_empty(

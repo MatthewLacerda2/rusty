@@ -4,10 +4,21 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use glam::{Quat, Vec3};
 
+use super::get_up::GetUp;
+
 /// A hit reaction's length when the call names none, in seconds.
 pub const REACT_DURATION: f32 = 0.4;
 /// A hit reaction's drive strength when the call names none, in 1/s².
 pub const REACT_STRENGTH: f32 = 5000.0;
+
+/// Smoothstep from 1 to 0 over `duration`.
+pub(super) fn ease_out(elapsed: f32, duration: f32) -> f32 {
+    if duration <= 0.0 {
+        return 0.0;
+    }
+    let t = (elapsed / duration).clamp(0.0, 1.0);
+    1.0 - t * t * (3.0 - 2.0 * t)
+}
 
 /// The damping, in 1/s, that settles a drive of `strength` fastest without overshoot.
 pub fn critical_damping(strength: f32) -> f32 {
@@ -42,11 +53,7 @@ struct Reaction {
 
 impl Reaction {
     fn weight(&self) -> f32 {
-        if self.duration <= 0.0 {
-            return 0.0;
-        }
-        let t = (self.elapsed / self.duration).clamp(0.0, 1.0);
-        1.0 - t * t * (3.0 - 2.0 * t)
+        ease_out(self.elapsed, self.duration)
     }
 
     fn covers(&self, bone: u32) -> bool {
@@ -61,11 +68,12 @@ pub struct RagdollRuntime {
     reactions: BTreeMap<u32, Reaction>,
     reacting: BTreeSet<u32>,
     physics: BTreeMap<u32, (Vec3, Quat)>,
+    pub(super) get_ups: BTreeMap<u32, GetUp>,
 }
 
 impl RagdollRuntime {
     pub fn is_idle(&self) -> bool {
-        self.animated.is_empty()
+        self.animated.is_empty() && self.get_ups.is_empty()
     }
 
     pub fn track(&mut self, bone: u32, pose: (Vec3, Quat)) {
@@ -95,6 +103,9 @@ impl RagdollRuntime {
     pub fn note_animated(&mut self, bone: u32, pose: (Vec3, Quat)) {
         if let Some(held) = self.animated.get_mut(&bone) {
             *held = pose;
+        }
+        for g in self.get_ups.values_mut() {
+            g.note_animated(bone, pose);
         }
     }
 
@@ -181,6 +192,11 @@ impl RagdollRuntime {
         for r in self.reactions.values_mut() {
             r.bones.retain(|&b| keep(b));
         }
+        self.get_ups.retain(|&root, g| keep(root) && g.keeps(&keep));
+    }
+
+    pub fn cancel_get_ups(&mut self, bones: &[u32]) {
+        self.get_ups.retain(|_, g| !g.holds_any(bones));
     }
 }
 
