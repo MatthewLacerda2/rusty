@@ -84,6 +84,7 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
 | One player tree | `make player-tree` (`.github/scripts/player_tree.py`) | **hard gate**: the shipped player's resolution (`cargo tree -p rusty --no-default-features -e normal`) reaches no `egui*`, no `rusty-editor`, and no `rusty-dev`; clippy on that feature set only proves the code never names them, while a manifest can still link one (a member's dependency without `optional`, `crates/CLAUDE.md`) |
 | One world space | `tools/lint -- --rules` (`world-space`) | **hard gate**: outside `ecs::world_space` and `components::transform`, no engine code line decomposes a matrix (`to_scale_rotation_translation`), names the retired `compute_world_matrix` / `world_matrix(` / `parent_world_matrix`, or folds a Transform over `ancestors(` — world space is read from `ecs::World`'s world API; test code is not scanned, and converting file data takes `// lint: allow(world-space) <why>` (#1196) |
 | Order-free lists stay sorted | `tools/lint -- --rules` (`sorted`) | **hard gate**: a list under a `// sorted: <why>` (or `<!-- sorted: <why> -->`) marker stays in order up to its first blank line, so two branches adding entries touch different lines (#911) |
+| Patched crates are used | `tools/lint -- --rules` (`patch-unused`) | **hard gate**: `Cargo.lock` holds no `[[patch.unused]]` table, which cargo writes, silently, when the graph asks for a version a vendored crate is not and the registry's stock crate is built instead (for `vendor/lua-src`, Lua without its determinism patch); the message names the crate, the version asked for and the vendored one, and says to rebase `vendor/<crate>` as its `PATCH.md` says; no allow |
 | Physics body changes are counted | `tools/lint -- --rules` (`body-table`) | **hard gate**: a non-test line of `crates/physics/src/` that calls `.set_body_type(`, or `.insert(` / `.remove(` on `bodies`, fails, since the character controller sweeps a cached copy of the body table remade only when its change counter moves; go through `PhysicsWorld::insert_body` / `remove_body` / `ControllerBodies::retype`, which bump it and carry `// lint: allow(body-table) <why>` (#2061) |
 | Physics sync borrows only to write | `tools/lint -- --rules` (`physics-borrow`) | **hard gate**: a non-test line of `crates/physics/src/` that borrows a rapier body or collider mutably (`bodies`/`colliders` with `.get_mut(`, `.iter_mut(`, or an index under `&mut` or before a `.set_` call or an assignment) fails, since rapier marks whatever is borrowed modified, written or not, and the full and incremental syncs then step differently; borrow through `physics::writes::body_to_write` / `collider_to_write`, which compare first; the two helpers take `// lint: allow(physics-borrow) <why>` (#1798) |
 | Post effect completeness | `cargo test` (`render::postfx::effects::completeness`, #1467) | **hard gate**: every effect in `render::postfx::effects::POST_EFFECTS` has its settings (a `PostProcessingComponent` field, or a `CameraComponent` field named after it for a camera effect), its authoring row, its `Graphics.*` registrar, its Inspector section, a `<!-- effect: <name> -->` section in `docs/api/Graphics.md` naming each knob's tween path, and, when player-facing, a `GraphicsOption` of its name with a row in the doc's *Player options*; each composite texture it declares is bound in the assembled composite, at its place (#1473); and no layer lists an effect the renderer lacks. A must-flag test removes each part in turn |
@@ -817,6 +818,16 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   allow**: move the file (the message names the `git mv` when a root seed's module
   is now a crate) or
   delete it with its test. It reads the tree itself, as `Scan` holds only Rust.
+- **`patch-unused`** — every `[patch.crates-io]` in the root `Cargo.toml` is one
+  the graph takes. When a dependency starts asking for a version the vendored copy
+  is not, cargo builds the registry's stock crate and only records the patch under
+  `[[patch.unused]]` in `Cargo.lock`: the build stays green and the patch is gone
+  (for `vendor/lua-src`, `pairs` walks by address again, which the determinism rule
+  forbids). The rule fails each such table, on its line of `Cargo.lock`, naming the
+  crate, the registry version the graph asked for and the vendored one. The fix is
+  rebasing `vendor/<crate>` onto the version asked for, as its `PATCH.md` says, then
+  `cargo update -p <crate>`. Nothing excuses it (`Allow::Never`; cargo rewrites the
+  lockfile, so an allow there would not last; `rules/patch_unused.rs`).
 - **`physics-borrow`** (#1798) — rapier's `RigidBodySet::get_mut`,
   `ColliderSet::get_mut` and `IndexMut` put the handle on rapier's modified list
   whether or not anything is then written, and that list's order is the order the

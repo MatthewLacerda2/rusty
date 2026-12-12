@@ -181,6 +181,10 @@ pub(super) fn case_for(rule: &str) -> Option<Case> {
             ],
             "crates/app/src/x/mod.rs",
         ),
+        "patch-unused" => one(
+            "Cargo.lock",
+            "[[package]]\nname = \"p\"\nversion = \"1.0.0\"\n\n[[patch.unused]]\nname = \"p\"\nversion = \"0.9.0\"\n",
+        ),
         "root-tests" => case(
             &[
                 (
