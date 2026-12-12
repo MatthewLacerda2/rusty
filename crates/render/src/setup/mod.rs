@@ -236,6 +236,7 @@ impl Renderer {
             skybox_texture: None,
             skybox_path: "".to_string(),
             reflection_probes: global.reflection_probes,
+            realtime_probes: Default::default(),
             sky_reflection: global.sky_reflection,
             probe_prefilter: Default::default(),
             capture: Default::default(),

@@ -80,30 +80,43 @@ impl Renderer {
         let mut render_view =
             RenderView::targetless(&self.device, OFFSCREEN_FORMAT, resolution, resolution);
 
+        let mut faces: [Vec<Vec3>; 6] = Default::default();
+        let mut open: [Vec<bool>; 6] = Default::default();
+        let at = (position, sky);
+        let views = (&mut render_view, &output);
+        self.capture_faces(views, scene, at, &CubemapFace::ALL, |r, view, face| {
+            let hdr = &view.post_fx.scene_hdr.texture;
+            let size = (resolution, resolution);
+            let bytes = read_texture_bytes(&r.device, &r.queue, hdr, size, 8);
+            let mut pixels = decode_half_texels(&bytes);
+            mirror_rows(&mut pixels, resolution);
+            if sky.reads_open() {
+                open[face as usize] = r.read_open_texels(view, resolution);
+            }
+            faces[face as usize] = pixels;
+        });
+        (CubemapCapture { resolution, faces }, open)
+    }
+
+    pub(crate) fn capture_faces(
+        &mut self,
+        (view, output): (&mut RenderView, &wgpu::TextureView),
+        scene: &Scene,
+        (position, sky): (Vec3, CaptureSky),
+        faces: &[CubemapFace],
+        mut each: impl FnMut(&mut Self, &RenderView, CubemapFace),
+    ) {
         let prev = self.capture;
         self.capture = sky.mode();
         let lens = sky.lens();
-
-        let mut open: [Vec<bool>; 6] = Default::default();
-        let faces = self.aside(|r| {
-            CubemapFace::ALL.map(|face| {
-                let mut camera = face_camera(position, face);
-                (camera.near, camera.far) = (lens.near, lens.far);
-                r.render_capture_face(&mut render_view, scene, &camera, &output);
-                let hdr = &render_view.post_fx.scene_hdr.texture;
-                let size = (resolution, resolution);
-                let bytes = read_texture_bytes(&r.device, &r.queue, hdr, size, 8);
-                let mut pixels = decode_half_texels(&bytes);
-                mirror_rows(&mut pixels, resolution);
-                if sky.reads_open() {
-                    open[face as usize] = r.read_open_texels(&render_view, resolution);
-                }
-                pixels
-            })
+        self.aside(|r| {
+            for &face in faces {
+                let camera = lens_camera(position, face, lens);
+                r.render_capture_face(view, scene, &camera, output);
+                each(r, view, face);
+            }
         });
-
         self.capture = prev;
-        (CubemapCapture { resolution, faces }, open)
     }
 
     /// Texels whose depth is still the cleared far plane: directions escaping the scene.
@@ -118,7 +131,11 @@ impl Renderer {
     }
 
     fn make_face_target(&self, resolution: u32) -> wgpu::Texture {
-        self.device.create_texture(&wgpu::TextureDescriptor {
+        Self::face_target(&self.device, resolution)
+    }
+
+    pub(crate) fn face_target(device: &wgpu::Device, resolution: u32) -> wgpu::Texture {
+        device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Cubemap Face Target"),
             size: wgpu::Extent3d {
                 width: resolution,
@@ -133,6 +150,13 @@ impl Renderer {
             view_formats: &[],
         })
     }
+}
+
+fn lens_camera(position: Vec3, face: CubemapFace, lens: CaptureLens) -> Camera {
+    let mut camera = face_camera(position, face);
+    (camera.near, camera.far) = (lens.near, lens.far);
+    camera.use_occlusion_culling = false;
+    camera
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -171,12 +195,13 @@ pub(crate) enum CaptureSky {
     Drawn,
     Reflection(CaptureLens),
     Ambient { bounce: bool },
+    Live(CaptureLens),
 }
 
 impl CaptureSky {
     fn mode(self) -> CaptureMode {
         CaptureMode {
-            static_only: true,
+            static_only: !matches!(self, Self::Live(_)),
             probe_bounce: matches!(self, Self::Ambient { bounce: true }),
             shadows: self.lens().shadows,
             ambient_sky: matches!(self, Self::Ambient { .. }),
@@ -184,12 +209,12 @@ impl CaptureSky {
     }
 
     fn reads_open(self) -> bool {
-        !matches!(self, Self::Drawn)
+        matches!(self, Self::Reflection(_) | Self::Ambient { .. })
     }
 
     fn lens(self) -> CaptureLens {
         match self {
-            Self::Reflection(lens) => lens,
+            Self::Reflection(lens) | Self::Live(lens) => lens,
             Self::Drawn | Self::Ambient { .. } => CaptureLens::default(),
         }
     }

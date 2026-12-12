@@ -21,6 +21,11 @@ pub(super) fn assets(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx
 }
 
 pub(super) fn reflection_probes(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
+    // A realtime probe's capture shades with the cubes as the frame placed them: placing from the
+    // probe would move slots, the one being written among them.
+    if ctx.capture && !r.capture.static_only {
+        return;
+    }
     r.update_reflection_probes(ctx.scene, ctx.camera.position);
 }
 

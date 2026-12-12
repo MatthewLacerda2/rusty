@@ -123,7 +123,7 @@ pub fn stored_irradiance(
 
 #[cfg(test)]
 #[path = "reflection_bake_tests.rs"]
-mod reflection_bake_tests;
+pub(crate) mod reflection_bake_tests;
 
 #[cfg(test)]
 #[path = "stored_irradiance_tests.rs"]
