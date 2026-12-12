@@ -248,8 +248,9 @@ read whole, and after an Undo or Redo, a Stop, a bake or Set Active Scene so is 
 other, in every backup until the next save. The comparison with each scene's file, the
 text and the write happen off the frame. A scene with no edit since it was opened or saved
 gets no backup. One whose edits were all undone, so it matches its file again, gets none
-either, and the backups this run took of it are no longer offered: restoring one would
-bring the undone edits back. A backup an earlier run left after a crash stays offered.
+either, and its backups up to the last one this run took are no longer offered: restoring
+one would bring the undone edits back. A crash backup an earlier run left stays offered
+while this run has taken none of that scene.
 
 - **Where:** `cache/scene-backups/<scene>/<unix milliseconds>.scene` under the project
   root, `<scene>` being the scene's path with `/` written `%2F` and `%` written `%25`
