@@ -18,9 +18,11 @@ pub(crate) use chain::BloomTargets;
 pub(crate) use passes::BloomPasses;
 
 use super::{
-    Composite, CompositeTexture, EffectCx, History, Owner, Pass, PassCx, Phase, PostEffect,
+    touches, Composite, CompositeTexture, EffectCx, History, Owner, Pass, PassCx, Phase, PostEffect,
 };
+use crate::draw::graph::FrameResource::Effect;
 use crate::postfx::params::Gate;
+use crate::postfx::reads::SCENE_COLOR;
 use crate::{RenderView, Renderer};
 use rusty_core::settings::graphics_options::GraphicsOption;
 use rusty_core::settings::quality::MAX_RESOLUTION_DIVISOR;
@@ -40,10 +42,15 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
             name: "dirt",
             view: |pfx| pfx.bloom_dirt.as_ref().map(|t| &t.view),
         }],
+        reads: &[Effect("bloom")],
         pack,
     }],
     grade: &[],
-    passes: &[Pass::Scene { order: 40, run }],
+    passes: &[Pass::Scene {
+        order: 40,
+        run,
+        touches: touches(SCENE_COLOR, &[], &[Effect("bloom")]),
+    }],
 };
 
 fn blooms(cx: &EffectCx) -> bool {
