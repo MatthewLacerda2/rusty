@@ -1,7 +1,7 @@
 # lua-src, patched
 
 `mlua`'s `vendored` build compiles Lua from the `lua-src` crate. This is that crate
-(version `551.0.2`, its Lua 5.4.9 sources only: rusty builds `lua54`), patched so
+(version `551.1.1`, its Lua 5.4.9 sources only: rusty builds `lua54`), patched so
 that `pairs` and `next` walk a table in an order that is a function of what the VM
 ran, as the determinism rule asks of the sim. The root `Cargo.toml`'s
 `[patch.crates-io]` points `lua-src` here; the workspace excludes this folder.
@@ -40,4 +40,6 @@ in `string.format` too. A script that keys a table by that string walks by addre
 `[dev-dependencies]`), `src/`, `LICENSE`, `README.md` and the `lua-5.4.*` folder
 here, re-apply each `rusty` change, and run
 `scripting::tests::walk_order`, which launches a second process and fails when the
-two walk a table differently.
+two walk a table differently. Until the copy here matches the version `mlua-sys`
+asks for, cargo builds the stock crate instead and `make rules` fails on
+`Cargo.lock`'s `[[patch.unused]]` (`patch-unused`).
