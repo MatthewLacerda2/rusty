@@ -18,7 +18,7 @@ no harm. The answer is one of:
   label, a `hold` verdict (a decision for the user), a verdict on this head (or
   one only merges followed) already, a record with no verdict line (someone
   decided by hand), a head whose history could not be read, or a pull request
-  that needs no record (`reviewed.exempt`: non-code, or a Dependabot bump
+  that needs no record (`reviewed.exempt`: non-code but for an agent doc, or a Dependabot bump
   `reviewed.by_bot` names).
 
 [`record`] composes what the shepherd posts: its text, then the verdict line
@@ -80,7 +80,7 @@ def where(pull: dict, comments: list[dict], current: bool | None) -> Stage:
         if standing.records(comments):
             return Stage(STOP, "its newest record has no `Verdict:` line: someone decided by hand", sent)
         if reviewed.exempt(pull, reviewed.by_bot(pull)):
-            return Stage(STOP, "it needs no record (`reviewed.exempt`): it changes no code, or is a Dependabot bump", sent)
+            return Stage(STOP, "it needs no record (`reviewed.exempt`): it changes no code or agent doc, or is a Dependabot bump", sent)
         return Stage(REVIEW, f"no review record: review {head}", sent)
     word, on = verdict
     if word == standing.HOLD:

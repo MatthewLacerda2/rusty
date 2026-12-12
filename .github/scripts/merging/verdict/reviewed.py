@@ -17,7 +17,10 @@ request that does not say what was decided ([`refusal`]), before any push:
   public, and anyone may comment.
 - **Not needed** ([`exempt`]) for what CI's `code` filter counts as non-code
   (Markdown, the docs tests parse aside: [`changes.inert`], held to `ci.yml` by
-  `test_workflow_hygiene.py`), and for Dependabot's cargo bumps, which the
+  `test_workflow_hygiene.py`), **except an agent doc** ([`changes.agent_doc`]:
+  a `CLAUDE.md`, a skill's file, a subagent definition), which is read like
+  code (#2794: the orchestrator's own doctrine PRs waited hours on the
+  operator's label, since nobody independent read them), and for Dependabot's cargo bumps, which the
   skill says need no review: its author *and* its `dependabot/cargo/` branch,
   so a person's branch never qualifies, and its Actions bumps (workflows, a
   trigger that wins) still need the record.
@@ -82,8 +85,11 @@ def by_bot(pull: dict) -> bool:
 
 
 def exempt(pull: dict, bot: bool) -> bool:
-    """Whether this pull request needs no decision: non-code only, or Dependabot's own."""
+    """Whether this pull request needs no decision: non-code only (an agent doc is code here),
+    or Dependabot's own."""
     files = github.paths(pull)
+    if any(map(changes.agent_doc, files)):
+        return False  # an agent doc changes how every agent works: read it like code
     if files and changes.inert(files):
         return True
     return bot and (pull.get("headRefName") or "").startswith(BOT_BRANCH)
