@@ -12,6 +12,16 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
   formatting and the size gate only, so it stays under a second; the push hook runs
   rustfmt on both crates, `tools/lint` included. Neither runs clippy or the tests
   (*Where it runs*, below).
+- **The ready hook** (`.claude/hooks/ready-gate.sh`, a Claude Code `PreToolUse`
+  hook in `.claude/settings.json`): each gate verb that passes stamps
+  `target/gates/<gate>` with the commit it ran on (`.github/scripts/gate_stamp.py`),
+  and a tool call that would ready a pull request is refused unless the checkout is
+  clean, its `HEAD` is the PR's head, and the gates `make round-gates` plans for the
+  diff (all of `make gates`, `make test` by its parts, when it cannot place one) are
+  stamped at `HEAD`, or a merge of `main` into it with no hand edit. The refusal
+  names each missing gate and its command; `RUSTY_READY_WITHOUT_GATES="<reason>"` in
+  the command lets it through and puts the reason in the transcript
+  (`.github/scripts/ready_gate.py`).
 - **What the gates hold:** files ≤ 300 lines and test/fixture files ≤ 150; rustfmt;
   clippy with `-D warnings` on the default, `dev` and no-editor player builds (the
   policy lives in `Cargo.toml`'s `[lints]`, not in flags); the layer table, equal to
