@@ -8,7 +8,6 @@ mod persist;
 pub mod probe;
 mod ragdoll;
 mod reimport;
-mod skinned;
 mod sync;
 
 use std::collections::BTreeSet;
@@ -22,7 +21,6 @@ pub use ragdoll::{
     critical_damping, Drive, HitReact, RagdollOptions, RagdollRuntime, RAGDOLL_LAYER,
     REACT_DURATION, REACT_STRENGTH,
 };
-pub use skinned::SkinnedIndex;
 
 use crate::Scene;
 

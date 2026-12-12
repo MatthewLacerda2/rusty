@@ -46,12 +46,12 @@ fn without_a_ragdoll_pose_bones_reads_no_skeleton() {
     level(&mut scene);
     let physics = PhysicsWorld::from_scene(&scene);
     let before = probe::reads();
-    physics.pose_bones(&mut scene);
-    assert_eq!(probe::reads(), before + 2, "the bones are listed once");
     for _ in 0..3 {
         physics.pose_bones(&mut scene);
     }
-    assert_eq!(probe::reads(), before + 2, "a tick after reads no skeleton");
+    assert_eq!(probe::reads(), before, "no skeleton was read");
+    scene.bone_ids();
+    assert_eq!(probe::reads(), before + 2);
 }
 
 #[test]

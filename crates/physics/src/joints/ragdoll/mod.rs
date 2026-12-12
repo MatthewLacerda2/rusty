@@ -22,7 +22,7 @@ impl PhysicsWorld {
                 .and_then(|&h| self.bodies.get(h))
                 .is_some_and(|b| b.is_dynamic())
         };
-        let listed = scene.listed_bone_ids().iter().copied();
+        let listed = scene.world.skeleton_bones().iter().copied();
         let carried: Vec<u32> = listed.filter(dynamic).collect();
         let mut owners: Vec<(usize, u32)> = carried
             .into_iter()

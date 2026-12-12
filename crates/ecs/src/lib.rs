@@ -34,6 +34,7 @@ mod placement_tests;
 mod query_tests;
 #[cfg(test)]
 mod query_where_tests;
+mod skinned;
 #[cfg(test)]
 mod static_revision_tests;
 #[doc(hidden)]

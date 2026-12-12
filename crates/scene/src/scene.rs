@@ -76,17 +76,12 @@ pub struct Scene {
     pub history_cuts: crate::camera::HistoryCuts,
     pub shader_overrides: crate::shader_overrides::ShaderOverrides,
     pub ragdolls: crate::skeleton::RagdollRuntime,
-    pub(crate) skinned: crate::skeleton::SkinnedIndex,
     pub mesh_reads: crate::mesh_library::MeshReads,
     pub(crate) disk_text: crate::io::DiskText,
     pub(crate) history: crate::undo::UndoStack,
 }
 
 impl Default for Scene {
-    #[expect(
-        clippy::too_many_lines,
-        reason = "a flat one-line-per-field constructor: its length is the struct's width (docs/linting.md)"
-    )]
     fn default() -> Self {
         Self {
             id: SceneId::next(),
@@ -134,7 +129,6 @@ impl Default for Scene {
             history_cuts: Default::default(),
             shader_overrides: Default::default(),
             ragdolls: Default::default(),
-            skinned: Default::default(),
             mesh_reads: Default::default(),
             disk_text: Default::default(),
             history: Default::default(),
