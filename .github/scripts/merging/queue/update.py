@@ -82,7 +82,7 @@ HANDED_BACK = (
 )
 
 # What a head left alone by [`docs_advance`] reports instead of a push.
-DOCS_ONLY = "`main` moved only by Markdown; not updated, the run on record stands (#587)"
+DOCS_ONLY = "`main` moved only by Markdown; not updated, a run of the head stands (#587)"
 
 
 def conflicts(unmerged: str) -> list[str]:
@@ -98,8 +98,10 @@ def lease(branch: str, head: str) -> str:
 def push_needed(before: str, after: str) -> bool:
     """Whether the update moved the head commit — and so whether to push.
 
-    If not, the branch already contained `main`'s tip and the run on record is a
-    run on this exact commit; pushing would buy a second cold run of it.
+    If not, the branch already contained `main`'s tip and a run of this exact
+    commit is a run of what merges; pushing would buy a second cold run of it.
+    Readying builds nothing, so the take dispatches that run when nothing built
+    the head ([`queue.proof.ensure`], #2789).
     """
     return before != after
 

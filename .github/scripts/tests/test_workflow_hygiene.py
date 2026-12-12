@@ -4,7 +4,7 @@
 Each rule here protects the merge queue from a run it cannot judge: a hung job
 holding a runner for GitHub's six-hour default, a runner image (and so the
 lavapipe driver under the GPU tests) moving with nothing in any diff, or a
-`ready_for_review` run cancelling a run of the very same commit. (The runner
+`reopened` run cancelling a run of the very same commit. (The runner
 image's rule, every job on a pinned one, is `test_runner_image.py`'s.) The last one
 ties together the one list written in three places: which Markdown is code
 because tests parse it (`docs/api/`, #525, #587).

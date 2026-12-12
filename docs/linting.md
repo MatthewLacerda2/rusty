@@ -22,6 +22,19 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
   names each missing gate and its command; `RUSTY_READY_WITHOUT_GATES="<reason>"` in
   the command lets it through and puts the reason in the transcript
   (`.github/scripts/ready_gate.py`).
+- **How CI proves a pull request.** Readying starts no run: `ready_for_review` is
+  not among `ci.yml`'s and `lint.yml`'s triggers (`make scripts` holds it,
+  `.github/scripts/tests/ruleset/test_reporting.py`), and the ready hook is the guard against a
+  false "my gates pass". What merges is proved by a green `ci` and `lint` run of
+  exactly its tree: the merge queue's push of a head it merged `main` into, its
+  dispatch of both workflows on a head it takes without pushing that nothing built
+  (with `base`, so a Markdown-only change skips its build as a pull request's run
+  does; `merging/queue/proof.py`), or a train's `merge-train/*` dispatch. A proof
+  dispatch (`gh workflow run ci.yml --ref <branch>`) on a head holding `main` is
+  that run already. The required checks `ci-gate` and `lint-gate` report on every
+  head from the run of the event that brought it, a draft's included (green,
+  nothing built), so `make mergeable` is what tells a built head from one that
+  is not.
 - **What the gates hold:** files ≤ 300 lines and test/fixture files ≤ 150; rustfmt;
   clippy with `-D warnings` on the default, `dev` and no-editor player builds (the
   policy lives in `Cargo.toml`'s `[lints]`, not in flags); the layer table, equal to
@@ -71,7 +84,7 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
 | Folder grouping | `tools/lint -- --rules` | **hard gate** (`prefix-group`): no three sibling `.rs` files share a first word (`nav_agent.rs`, `nav_obstacle.rs`, …); make it a subfolder and drop the prefix (#934) |
 | Full component literals in tests | `tools/lint -- --rules` (`full-literal`) | **hard gate**: test code builds a first-class component with `..rest` or a constructor, never a literal naming every field (#663, #976) |
 | Function ("endpoint") length | clippy `too_many_lines` + `tools/lint -- --determinism` | **hard gate**: `too-many-lines-threshold = 50` (`clippy.toml`), denied crate-wide in `Cargo.toml`'s `[lints]`; its one exception, `Renderer::assemble`, is locked (`ESCAPE`, #961) |
-| Fuzz target compiles | `make fuzz-check` (`.github/scripts/fuzz_gate.py check`: `cargo check --manifest-path fuzz/Cargo.toml --locked --target-dir target/fuzz`) | **hard gate**: `fuzz/` is its own workspace, so no other gate builds it; this checks it on the pinned stable toolchain, `--locked` to a `fuzz/Cargo.lock` it first derives from the root `Cargo.lock` (`make fuzz-lock`; gitignored, so nothing drifts), and fails if that derivation moves a shared package off the root's version. A second cold engine build, so CI's `fuzz-check` job and `make gates` build only when the diff matches `ci.yml`'s `fuzz` filter (the one list both read; a dispatch, proof or scheduled, always), and say they skipped otherwise; `make fuzz-check` by name always builds. The fuzz-only crates (`libfuzzer-sys`, `arbitrary`) are pinned exactly in `fuzz/Cargo.toml` |
+| Fuzz target compiles | `make fuzz-check` (`.github/scripts/fuzz_gate.py check`: `cargo check --manifest-path fuzz/Cargo.toml --locked --target-dir target/fuzz`) | **hard gate**: `fuzz/` is its own workspace, so no other gate builds it; this checks it on the pinned stable toolchain, `--locked` to a `fuzz/Cargo.lock` it first derives from the root `Cargo.lock` (`make fuzz-lock`; gitignored, so nothing drifts), and fails if that derivation moves a shared package off the root's version. A second cold engine build, so CI's `fuzz-check` job and `make gates` build only when the diff matches `ci.yml`'s `fuzz` filter (the one list both read; a dispatch without `base`, proof or scheduled, always; the merge queue's, with `base`, by the filter), and say they skipped otherwise; `make fuzz-check` by name always builds. The fuzz-only crates (`libfuzzer-sys`, `arbitrary`) are pinned exactly in `fuzz/Cargo.toml` |
 | Import workers warn held | `tools/lint -- --rules` (`held-warn`) | **hard gate**: no code line of a module a `asset::cook::par::map` closure reaches (`held_warn::REACHED`: `crates/asset/src/` `clusters`, `cook/sub`, `flat_normals`, `gltf/anim`, `gltf/import`, `lightmap_uv/`, `obj_import`, `tangents`) names `log::` or a bare logging macro: it warns through `rusty_core::warn_held!`, which the caller says after the join, in item order, under its own quiet flag and log capture (#2332) |
 | Lint exceptions carry a reason | clippy `allow_attributes` + `allow_attributes_without_reason` | **hard gate**: an exception is `#[expect(lint, reason = "…")]` (outer `#[allow]` is denied; a module-root `#![allow]` still needs its `reason`), and an expectation that no longer fires fails too (#961) |
 | Lint gates and rules are wired | `make test-lint` (`gates_tests.rs`, `rules/wiring.rs`) | **hard gate**: every row of `gates::GATES` and of `rules::RULES` is run, through the entry point the tool dispatches, over a scratch repository it must flag, and must report the planted file; a row with no such case fails naming it, so a gate emptied to "no findings" or no longer reached cannot stay green |

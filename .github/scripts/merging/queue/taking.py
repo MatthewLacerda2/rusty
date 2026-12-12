@@ -7,7 +7,7 @@ import functools
 import time
 
 from merging.queue.conflict import record
-from merging.queue import checks, dependabot, lints, gitio, landing, outcomes, pulls, refusal, stamping, update, waiting
+from merging.queue import checks, dependabot, lints, gitio, landing, outcomes, proof, pulls, refusal, stamping, update, waiting
 from merging.verdict import carried, closing, decide, github, protocol, reviewed
 from merging.watch import board, handbacks
 
@@ -26,6 +26,9 @@ def dry(repo: str, pull: dict, fresh: str, notes: list[str]) -> tuple[int, str, 
     else:
         moved = "already on `main`; nothing to push"
     runs, jobs = github.evidence(repo, head)
+    if not update.push_needed(head, fresh):
+        wanted = proof.unproved(pull, runs, jobs)
+        notes = [*notes, f"would dispatch {', '.join(wanted)} on it: nothing built {head[:7]} (#2789)."] if wanted else notes
     ok, lines = decide.judge(pull, runs, jobs, github.paths(pull))
     outcomes.say(f"#{number}: {moved}.", *notes, f"today's head {head[:7]}: {'mergeable' if ok else 'not mergeable'} — {lines[0]}", *lines[1:])
     return number, outcomes.DRY, f"{moved}; head {head[:7]} is {'mergeable' if ok else 'not mergeable'}."
@@ -106,7 +109,12 @@ def take(repo: str, number: int, opts: argparse.Namespace, tick=None) -> tuple[i
         outcomes.say(f"#{number}: now at {fresh[:7]}; waiting for CI.", *notes)
         stamping.stamp(repo, pull, fresh, opts.root)
     else:
-        outcomes.say(f"#{number}: {notes[0] if notes else 'already on `main`; the run on record is a run on it.'}")
+        outcomes.say(f"#{number}: {notes[0] if notes else 'already on `main`; nothing to push.'}")
+        # Readying builds nothing (#2789): a head nothing built is dispatched here.
+        refused = proof.ensure(repo, pull, opts.root)
+        if refused:  # GitHub refused the dispatch: not the branch's fault, so taken again
+            outcomes.say(f"#{number}: {refused}")
+            return number, outcomes.NOT_READY, refused
 
     # A bot's rebase wait came out of the same `--deadline`; a merge from
     # here is local work, and its CI wait gets the whole deadline as before.
