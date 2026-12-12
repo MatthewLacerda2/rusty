@@ -52,7 +52,7 @@ pub fn write_unsaved(
     written.collect()
 }
 
-/// The serializing half, which a caller may run off its frame (the document is plain data).
+/// The serializing half, which a caller may run off its frame.
 pub fn write_data(
     dir: &Path,
     scene: Option<&str>,
@@ -226,17 +226,9 @@ fn located(backup: &Path) -> Result<(&Path, u64), String> {
 
 /// Into the scene's file, so a load reads the scene's own sidecars, which a backup lacks.
 pub fn restore(backup: &Path) -> Result<String, String> {
-    let named = backup
-        .parent()
-        .and_then(|f| f.file_name())
-        .and_then(|n| n.to_str());
-    let scene = named.and_then(scene_of).ok_or_else(|| {
-        format!(
-            "{} is not in a scene backup folder ({DIR}/<scene>/)",
-            backup.display()
-        )
-    })?;
-    let scene = scene.ok_or(
+    let (folder, taken) = located(backup)?;
+    let named = folder.file_name().and_then(|n| n.to_str());
+    let scene = named.and_then(scene_of).flatten().ok_or(
         "a scene never saved has no file to restore into: Scene.Load the backup, then \
          Scene.Save(path)",
     )?;
@@ -246,6 +238,8 @@ pub fn restore(backup: &Path) -> Result<String, String> {
     // lint: allow(asset-write) a scene document, read whole on load
     rusty_core::fs::write_atomic(Path::new(&scene), text.as_bytes())
         .map_err(|e| format!("Failed to write scene file {scene}: {e}"))?;
+    // File times can tie within a clock tick.
+    settle(folder, taken)?;
     Ok(scene)
 }
 
