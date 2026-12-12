@@ -3,13 +3,13 @@
 
 mod folder;
 mod gather;
+mod write;
 
 use std::path::{Path, PathBuf};
 
-use rusty_scene::{Scene, SceneData};
-
 pub use folder::{folder_name, scene_of, this_runs_untitled_folder, untitled_folder};
 pub use gather::{Gather, Pending};
+pub use write::{write, write_data, write_pending, write_unsaved};
 
 pub const DIR: &str = "cache/scene-backups";
 pub const KEEP: usize = 10;
@@ -39,50 +39,6 @@ impl Offer {
             ),
         }
     }
-}
-
-pub fn write_unsaved(
-    dir: &Path,
-    scene: &Scene,
-    current: Option<&str>,
-    now_ms: u64,
-) -> Result<Vec<PathBuf>, String> {
-    let pending = Gather::default().unsaved(scene, current, true);
-    let written = pending.into_iter().map(|pending| {
-        let scene = pending.scene.clone();
-        write_data(dir, scene.as_deref(), &pending.finish(), now_ms)
-    });
-    written.collect()
-}
-
-/// The serializing half, off the frame.
-pub fn write_data(
-    dir: &Path,
-    scene: Option<&str>,
-    data: &SceneData,
-    now_ms: u64,
-) -> Result<PathBuf, String> {
-    let text = serde_json::to_string_pretty(data)
-        .map_err(|e| format!("Failed to serialize scene: {e}"))?;
-    write(dir, scene, &text, now_ms)
-}
-
-pub fn write(dir: &Path, scene: Option<&str>, text: &str, now_ms: u64) -> Result<PathBuf, String> {
-    let folder = dir.join(match scene {
-        Some(scene) => folder_name(scene),
-        None => untitled_folder(now_ms),
-    });
-    std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
-    let mut at = now_ms;
-    let mut path = file_at(&folder, at);
-    while path.exists() {
-        at += 1;
-        path = file_at(&folder, at);
-    }
-    // lint: allow(asset-write) a backup, never read by a path-keyed cache
-    rusty_core::fs::write_atomic(&path, text.as_bytes())
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(path)
 }
 
 fn file_at(folder: &Path, ms: u64) -> PathBuf {
@@ -284,6 +240,9 @@ pub fn restore(backup: &Path) -> Result<String, String> {
 #[cfg(test)]
 #[path = "gather_tests.rs"]
 mod gather_tests;
+#[cfg(test)]
+#[path = "lifecycle_tests.rs"]
+mod lifecycle_tests;
 #[cfg(test)]
 #[path = "members_tests.rs"]
 mod members_tests;

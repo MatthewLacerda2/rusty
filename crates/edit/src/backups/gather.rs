@@ -1,6 +1,8 @@
 //! A backup's frame half: a lone scene's documents kept between backups, finished on the
 //! writer's thread into a save's bytes; of several loaded scenes, those the unsaved mark names.
 
+use std::sync::Arc;
+
 use rusty_ecs::{Documents, Refreshed, SavedDocuments};
 use rusty_scene::{Scene, SceneData};
 
@@ -15,6 +17,8 @@ pub struct Gather {
 pub struct Pending {
     /// `None`: a scene never saved.
     pub scene: Option<String>,
+    /// `scene`'s recorded text; `None`: written whatever it holds.
+    pub(super) recorded: Option<Arc<str>>,
     document: Document,
 }
 
@@ -43,13 +47,13 @@ impl Pending {
 }
 
 impl Gather {
-    /// `check`: skip a lone scene the unsaved mark reads as saved.
-    pub fn unsaved(&mut self, scene: &Scene, current: Option<&str>, check: bool) -> Vec<Pending> {
+    /// A scene the unsaved mark reads as saved is skipped: its document is its file.
+    pub fn unsaved(&mut self, scene: &Scene, current: Option<&str>) -> Vec<Pending> {
         if scene.loaded.active_of_set().is_some() {
             self.kept = None;
             return members(scene);
         }
-        if check && current.is_some_and(|path| !scene.edited_since_recorded(path)) {
+        if current.is_some_and(|path| !scene.edited_since_recorded(path)) {
             return Vec::new();
         }
         let world = &scene.world;
@@ -71,6 +75,7 @@ impl Gather {
         };
         vec![Pending {
             scene: current.map(str::to_string),
+            recorded: current.and_then(|path| scene.shared_disk_text_at(path)),
             document,
         }]
     }
@@ -80,8 +85,7 @@ impl Gather {
     }
 }
 
-/// A scene the mark reads saved is skipped unread; one it reads edited is built, and kept only
-/// when its document differs from its file (an Undo or a Stop marks every scene).
+/// Those the mark reads edited, built for the writer to compare (an Undo marks every scene).
 fn members(scene: &Scene) -> Vec<Pending> {
     let mut unsaved = Vec::new();
     for handle in scene.loaded.handles() {
@@ -95,16 +99,10 @@ fn members(scene: &Scene) -> Vec<Pending> {
         let Some(doc) = crate::scenes::document::document(scene, handle) else {
             continue;
         };
-        let mut data = doc.data;
-        crate::io::relative_scripts(&mut data);
-        if let Some(p) = path.as_deref() {
-            if !crate::io::differs_from_disk(scene, p, &mut data) {
-                continue;
-            }
-        }
         unsaved.push(Pending {
+            recorded: path.as_deref().and_then(|p| scene.shared_disk_text_at(p)),
             scene: path,
-            document: Document::Built(data),
+            document: Document::Built(doc.data),
         });
     }
     unsaved

@@ -49,20 +49,18 @@ impl Schedule {
 }
 
 impl Schedule {
-    /// Only the gather takes the frame (what changed since the last backup, `backups::Gather`);
-    /// skipped while the last one still writes.
+    /// Only the gather takes the frame (`backups::Gather`), the rest the thread; skipped while
+    /// the last one writes.
     pub fn back_up(&mut self, dir: &Path, editor: &EditorUi, scene: &Scene, app: &mut Application) {
         if self.writer.as_ref().is_some_and(|w| !w.is_finished()) {
             return;
         }
         let current = editor.current_scene_path();
-        let pending = self.gather.unsaved(scene, current.as_deref(), false);
+        let pending = self.gather.unsaved(scene, current.as_deref());
         let (dir, now, prunes) = (dir.to_path_buf(), unix_ms(), app.backup_settings().prune);
         let write = move || {
             for pending in pending {
-                let scene = pending.scene.clone();
-                let data = pending.finish();
-                if let Err(err) = backups::write_data(&dir, scene.as_deref(), &data, now) {
+                if let Err(err) = backups::write_pending(&dir, pending, now) {
                     log::warn!("[Backup] could not back the scene up: {err}");
                 }
             }

@@ -77,7 +77,7 @@ pub fn has_unsaved_edits(scene: &Scene, path: &str) -> bool {
     if !scene.edited_since_recorded(path) {
         return false;
     }
-    if scene.disk_text_at(path).is_none() {
+    if scene.shared_disk_text_at(path).is_none() {
         return true;
     }
     let mut live = match scene.loaded.active_of_set() {
@@ -92,9 +92,14 @@ pub fn has_unsaved_edits(scene: &Scene, path: &str) -> bool {
 
 /// `live` (scripts relative) against `path`'s recorded text.
 pub(crate) fn differs_from_disk(scene: &Scene, path: &str, live: &mut SceneData) -> bool {
-    let Some(on_disk) = scene.disk_text_at(path) else {
-        return true;
-    };
+    match scene.shared_disk_text_at(path) {
+        Some(on_disk) => differs_from_text(&on_disk, path, live),
+        None => true,
+    }
+}
+
+/// Any thread.
+pub(crate) fn differs_from_text(on_disk: &str, path: &str, live: &mut SceneData) -> bool {
     // The editor copies its selection into the scene every frame: not an edit.
     let compact = |data: &mut SceneData| {
         let selected = data.selected_entity_id.take();
@@ -104,7 +109,7 @@ pub(crate) fn differs_from_disk(scene: &Scene, path: &str, live: &mut SceneData)
     };
     let live = compact(live);
     // Through the load's drop: a file holding dead lightmap entries opens unedited.
-    let disk = parse_scene_text(&on_disk, path).ok().and_then(|mut data| {
+    let disk = parse_scene_text(on_disk, path).ok().and_then(|mut data| {
         crate::serialize::retain_held_lightmaps(&mut data);
         compact(&mut data)
     });

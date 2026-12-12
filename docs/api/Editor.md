@@ -245,8 +245,11 @@ bytes a save of the scene would write. With one scene open it costs the frame on
 changed since the last backup, except the first after opening it, an Undo or Redo, or a
 Stop, which reads the whole scene; with several loaded, each one with unsaved edits is
 read whole, and after an Undo or Redo, a Stop, a bake or Set Active Scene so is every
-other, compared with its file and skipped (no backup, no offer) when it matches. The text
-is written off the frame.
+other, in every backup until the next save. The comparison with each scene's file, the
+text and the write happen off the frame. A scene with no edit since it was opened or saved
+gets no backup. One whose edits were all undone, so it matches its file again, gets none
+either, and its older backups are no longer offered: restoring one would bring the undone
+edits back.
 
 - **Where:** `cache/scene-backups/<scene>/<unix milliseconds>.scene` under the project
   root, `<scene>` being the scene's path with `/` written `%2F` and `%` written `%25`

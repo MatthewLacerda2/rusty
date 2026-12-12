@@ -16,7 +16,7 @@ fn gathered(
     scene: &Scene,
     path: Option<&str>,
 ) -> Vec<(Option<String>, SceneData)> {
-    let pending = gather.unsaved(scene, path, true);
+    let pending = gather.unsaved(scene, path);
     pending
         .into_iter()
         .map(|p| (p.scene.clone(), p.finish()))
@@ -35,12 +35,6 @@ fn a_lone_scene_is_listed_until_saved_and_again_once_edited() {
     let path = dir.join("a.scene").to_string_lossy().into_owned();
     save_to_file(&scene, &path).unwrap();
     assert!(gathered(&mut gather, &scene, Some(&path)).is_empty());
-    let taken = gather.unsaved(&scene, Some(&path), false);
-    assert_eq!(
-        taken.len(),
-        1,
-        "unchecked, a lone scene is taken as unsaved"
-    );
     scene.add_entity("Barrel".into());
     let edited = gathered(&mut gather, &scene, Some(&path));
     assert_eq!(edited.len(), 1);
@@ -64,7 +58,7 @@ fn a_backup_is_byte_identical_to_a_save_of_the_same_state() {
         scene.world.transform_mut(ids[round]).unwrap().position.y = round as f32 + 0.5;
         scene.world.despawn(ids[10 + round]);
         scene.fog.density += 0.25;
-        let pending = gather.unsaved(&scene, None, false).remove(0);
+        let pending = gather.unsaved(&scene, None).remove(0);
         let backup = write_data(&backups, None, &pending.finish(), round as u64).unwrap();
         save_to_file(&scene, &saved).unwrap();
         let (backup, save) = (
@@ -85,7 +79,7 @@ fn a_backup_after_a_few_edits_reads_only_those_entities() {
     let ids: Vec<u32> = (0..2000)
         .map(|i| scene.add_entity(format!("e{i}")))
         .collect();
-    gather.unsaved(&scene, None, false);
+    gather.unsaved(&scene, None);
     assert_eq!(
         gather.last_read(),
         Some(Refreshed::All),
@@ -93,9 +87,9 @@ fn a_backup_after_a_few_edits_reads_only_those_entities() {
     );
     scene.world.transform_mut(ids[5]).unwrap().position.x = 1.0;
     scene.world.set_name(ids[9], "renamed".into());
-    gather.unsaved(&scene, None, false);
+    gather.unsaved(&scene, None);
     assert_eq!(gather.last_read(), Some(Refreshed::Ids(2)));
-    gather.unsaved(&scene, None, false);
+    gather.unsaved(&scene, None);
     assert_eq!(gather.last_read(), Some(Refreshed::Ids(0)));
 }
 
@@ -105,7 +99,7 @@ fn of_several_loaded_scenes_only_the_edited_one_is_listed() {
     let (base, level) = files(&dir);
     let mut scene = open(&base, &level);
     let mut gather = Gather::default();
-    assert!(gather.unsaved(&scene, Some(&base), false).is_empty());
+    assert!(gather.unsaved(&scene, Some(&base)).is_empty());
     let door = scene.find_entity_by_name("Door").unwrap();
     scene.world.set_name(door, "Gate".into());
     let listed = gathered(&mut gather, &scene, Some(&base));
@@ -121,7 +115,5 @@ fn a_loaded_scene_the_mark_reads_saved_is_not_compared_with_its_file() {
     let scene = open(&base, &level);
     // Neither file is read again: one gone from disk still reads as saved.
     std::fs::remove_file(&level).unwrap();
-    assert!(Gather::default()
-        .unsaved(&scene, Some(&base), false)
-        .is_empty());
+    assert!(Gather::default().unsaved(&scene, Some(&base)).is_empty());
 }

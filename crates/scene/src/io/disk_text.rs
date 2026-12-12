@@ -4,6 +4,7 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::Scene;
 
@@ -15,7 +16,7 @@ pub struct DiskText {
 
 #[derive(Clone)]
 pub(super) struct Record {
-    text: String,
+    text: Arc<str>,
     pub(super) mark: super::edited::Mark,
 }
 
@@ -32,15 +33,18 @@ impl DiskText {
     }
 
     fn is(&self, path: &str, text: &str) -> bool {
-        self.last.borrow().get(path).is_some_and(|r| r.text == text)
+        self.last
+            .borrow()
+            .get(path)
+            .is_some_and(|r| *r.text == *text)
     }
 
     fn forget(&self) {
         self.last.borrow_mut().clear();
     }
 
-    fn text(&self, path: &str) -> Option<String> {
-        self.last.borrow().get(path).map(|r| r.text.clone())
+    fn text(&self, path: &str) -> Option<Arc<str>> {
+        self.last.borrow().get(path).map(|r| Arc::clone(&r.text))
     }
 }
 
@@ -77,6 +81,7 @@ impl Scene {
 
     pub(super) fn fresh(&self, text: String, edited: bool) -> Record {
         let mark = super::edited::Mark::open(self, edited);
+        let text = text.into();
         Record { text, mark }
     }
 
@@ -85,6 +90,11 @@ impl Scene {
     }
 
     pub fn disk_text_at(&self, path: &str) -> Option<String> {
+        self.disk_text.text(path).map(|text| text.to_string())
+    }
+
+    /// Uncopied, for another thread.
+    pub fn shared_disk_text_at(&self, path: &str) -> Option<Arc<str>> {
         self.disk_text.text(path)
     }
 }
