@@ -2,7 +2,7 @@
 //! (or at the start, or a link's landing); a move costs its length times the crossed polygon's
 //! area cost. A cheaper way in moves the entry point too.
 
-use super::poly::PolyRef;
+use super::poly::{flat, PolyRef};
 use super::pool::{Node, NodePool};
 use super::{in_mask, NavigationGraph, ALL_AREAS, MIN_AREA_COST};
 use glam::Vec3;
@@ -105,7 +105,7 @@ impl NavigationGraph {
                 pos: from,
             },
         );
-        let h = from.distance(end) * H_SCALE;
+        let h = flat(from, end) * H_SCALE;
         let mut open = BinaryHeap::new();
         open.push(NodeState {
             node: start,
@@ -156,7 +156,7 @@ impl NavigationGraph {
             for &(next, g, pos) in &steps {
                 let (g, h) = match next == search.goal {
                     true => (g + pos.distance(search.end) * self.cost_in(next), 0.0),
-                    false => (g, pos.distance(search.end) * H_SCALE),
+                    false => (g, flat(pos, search.end) * H_SCALE),
                 };
                 if g < pool.g(next) {
                     pool.set(

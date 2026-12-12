@@ -1,8 +1,8 @@
 //! One A\* per item is what Unreal pays; a single search out from the querier answers every item at
-//! once. Same moves and costs as [`NavigationGraph::find_path_masked`] (Detour's, portal to portal;
-//! start polygon exempt from the mask), stopping at `max_length`. With goals it is A\* toward all
-//! of them: the heuristic never overestimates and is shrunk for `f32` rounding, so each goal's
-//! polygon costs what a plain Dijkstra flood gives it.
+//! once. The moves of [`NavigationGraph::find_path_masked`] (start polygon exempt from the mask),
+//! each portal entered at its point nearest, stopping at `max_length`. With goals it is A\* toward
+//! all of them; as a polygon's cost follows the order it was reached in (Detour's), a goal's comes
+//! within a few percent of a full flood's.
 
 use glam::Vec3;
 

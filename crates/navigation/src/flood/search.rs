@@ -86,7 +86,7 @@ impl NavigationGraph {
             return;
         };
         let pos = self.point_on(from, s.ask.start);
-        s.goals = Goals::new(self, from, &s.ask.goals, s.bound);
+        s.goals = Goals::new(self, from, &s.ask.goals);
         (s.done, s.reached) = (false, 1);
         s.cost.set(
             from,
@@ -97,11 +97,10 @@ impl NavigationGraph {
             },
         );
         if !s.goals.done() {
-            let f = s.goals.h(pos);
             s.open.push(NodeState {
                 node: from,
                 g: 0.0,
-                f,
+                f: 0.0,
             });
         }
     }
@@ -138,19 +137,18 @@ impl NavigationGraph {
                 if g >= best || g > s.bound {
                     continue;
                 }
-                let f = g + s.goals.h(pos);
-                if f <= s.bound {
-                    s.reached += usize::from(best == f32::INFINITY);
-                    s.cost.set(
-                        next,
-                        Node {
-                            g,
-                            from: Some(here.node),
-                            pos,
-                        },
-                    );
-                    s.open.push(NodeState { node: next, g, f });
-                }
+                s.reached += usize::from(best == f32::INFINITY);
+                let node = Node {
+                    g,
+                    from: Some(here.node),
+                    pos,
+                };
+                s.cost.set(next, node);
+                s.open.push(NodeState {
+                    node: next,
+                    g,
+                    f: g,
+                });
             }
         }
         if s.open.is_empty() {

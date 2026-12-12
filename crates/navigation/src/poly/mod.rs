@@ -23,7 +23,7 @@ pub struct PolyRef {
 /// Across border side 0 −x, 1 +z, 2 +x, 3 −z.
 const SIDE: [(i32, i32); 4] = [(-1, 0), (0, 1), (1, 0), (0, -1)];
 
-/// World space; the first `n` are set.
+/// The first `n` are set.
 pub(crate) struct Corners {
     pub at: [Vec3; MAX_POLY_VERTS],
     pub n: usize,
@@ -61,6 +61,11 @@ fn signed_area(c: &[Vec3]) -> f32 {
 
 pub(crate) fn xz(v: Vec3) -> Vec2 {
     Vec2::new(v.x, v.z)
+}
+
+/// No move costs less, a climb included.
+pub(crate) fn flat(a: Vec3, b: Vec3) -> f32 {
+    xz(a).distance(xz(b))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -137,7 +142,7 @@ impl NavigationGraph {
         })
     }
 
-    /// In edge order; a border portal is clipped to what both edges share.
+    /// A border portal is clipped to what both edges share.
     pub(crate) fn portals(&self, r: PolyRef) -> Vec<Portal> {
         let mut out = Vec::new();
         let Some((m, p)) = self.poly(r) else {

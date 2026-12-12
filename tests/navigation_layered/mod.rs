@@ -14,7 +14,7 @@ mod measure;
 mod rebake;
 
 use glam::{Quat, Vec3};
-use rusty::navigation::{NavBounds, NavigationGraph, SpanRef};
+use rusty::navigation::{NavBounds, NavigationGraph, PolyRef};
 use rusty::scene::{ColliderComponent, ColliderShape, Scene};
 
 pub fn add_rotated_box(scene: &mut Scene, center: Vec3, size: Vec3, rot: Quat) -> u32 {
@@ -51,6 +51,21 @@ pub fn bake(scene: &mut Scene, bounds: NavBounds) -> NavigationGraph {
     NavigationGraph::from_scene(scene)
 }
 
-pub fn heights(g: &NavigationGraph, path: &[SpanRef]) -> Vec<f32> {
-    path.iter().map(|s| g.spans[s.index as usize].y).collect()
+/// The middle of each polygon of a corridor.
+pub fn centres(g: &NavigationGraph, path: &[PolyRef]) -> Vec<Vec3> {
+    let centre = |r: &PolyRef| {
+        let m = g.tile_polygons(r.tile).expect("a polygon's tile");
+        let p = m.polys[r.poly as usize];
+        let n = p.vertices().len() as f32;
+        p.vertices()
+            .iter()
+            .map(|&v| m.world(m.verts[v as usize]))
+            .sum::<Vec3>()
+            / n
+    };
+    path.iter().map(centre).collect()
+}
+
+pub fn heights(g: &NavigationGraph, path: &[PolyRef]) -> Vec<f32> {
+    centres(g, path).iter().map(|c| c.y).collect()
 }

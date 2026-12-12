@@ -4,7 +4,7 @@ mod reframe;
 
 use glam::Vec3;
 
-use super::super::super::test_support::{add_box, add_floor, assert_same_mesh};
+use super::super::super::test_support::{add_box, add_floor};
 use super::super::super::{NavPathStatus, NavigationGraph, OffMeshLinkKind};
 use rusty_scene::Scene;
 

@@ -57,7 +57,7 @@ impl NavigationGraph {
                     to,
                     start: data.start,
                     end: data.end,
-                    cost: cost.max(length),
+                    cost: cost.max(super::flat(data.start, data.end)),
                     area: link.area,
                     data,
                 }
