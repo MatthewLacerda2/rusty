@@ -18,8 +18,8 @@ fn ell(o: f32) -> NavigationGraph {
     };
     let all = crate::CellRect::all(&g);
     let mut cols = crate::bake::Columns::with_capacity(all.cells());
-    for gz in 0..g.height as i32 {
-        for gx in 0..g.width as i32 {
+    for gz in 0..g.height {
+        for gx in 0..g.width {
             let open = gz >= 8 || gx <= 3;
             cols.push_column(open.then_some(flat));
         }
