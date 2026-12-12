@@ -6,6 +6,7 @@ mod compact;
 mod contour;
 mod deferred;
 mod detail;
+mod heights;
 mod merge;
 mod regions;
 mod seams;
@@ -18,6 +19,7 @@ mod triangulate;
 use glam::Vec3;
 
 pub(crate) use deferred::PolygonBuilds;
+pub use heights::{HeightCell, STAND_TOLERANCE};
 pub use tree::BvNode;
 
 pub const MAX_POLY_VERTS: usize = 6;
@@ -86,6 +88,8 @@ pub struct TilePolyMesh {
     pub detail_verts: Vec<DetailVert>,
     pub detail_tris: Vec<[u8; 3]>,
     pub tree: Vec<BvNode>,
+    /// Sorted by polygon, then cell.
+    pub heights: Vec<HeightCell>,
 }
 
 impl TilePolyMesh {
@@ -128,6 +132,7 @@ impl TilePolyMesh {
             + of(&self.detail_verts)
             + of(&self.detail_tris)
             + of(&self.tree)
+            + of(&self.heights)
     }
 
     pub(crate) fn rebuild_tree(&mut self) {

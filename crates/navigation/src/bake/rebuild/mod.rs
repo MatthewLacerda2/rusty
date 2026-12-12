@@ -12,7 +12,7 @@ use crate::offmesh::{sort_generated, LinkEnd, LinkParams};
 use crate::{NavigationGraph, SpanGrid, TileKey};
 use rusty_scene::Scene;
 
-/// Recast's directions: −x, +z, +x, −z.
+/// −x, +z, +x, −z.
 const AROUND: [(i32, i32); 4] = [(-1, 0), (0, 1), (1, 0), (0, -1)];
 
 struct Scratch {
@@ -21,7 +21,7 @@ struct Scratch {
 }
 
 impl NavigationGraph {
-    /// `changed`: the cells whose eroded spans may differ. Their generated links too.
+    /// `changed`: the cells whose eroded spans may differ.
     pub(crate) fn rebuild_over(&mut self, scene: &Scene, changed: &[CellRect]) {
         let changed: Vec<CellRect> = changed.iter().filter_map(|r| r.clamped(self)).collect();
         if changed.is_empty() || self.bake_state.is_none() {
@@ -49,6 +49,14 @@ impl NavigationGraph {
         let authored = self.bake_state.as_ref().map(|st| st.inputs.link_keys());
         self.offmesh.authored = self.resolve_authored(&authored.unwrap_or_default());
         self.index_links();
+    }
+
+    /// A bench hook: one tile rebuilt, as a door opening in it rebuilds it.
+    #[doc(hidden)]
+    pub fn rebuild_tile(&mut self, scene: &Scene, key: TileKey) {
+        if let Some(r) = self.tiles.rect(key) {
+            self.rebuild_over(scene, &[r]);
+        }
     }
 
     /// Over `keys`, their ring and what a link from `links` reads, a cell wider.
@@ -89,7 +97,7 @@ impl NavigationGraph {
         Scratch { raw, eroded: out }
     }
 
-    /// The whole grid's, made anew from `scene`; a graph written by hand gives its own.
+    /// The whole grid's, made anew; a graph written by hand gives its own.
     pub fn baked_spans(&self, scene: &Scene) -> SpanGrid {
         match &self.hand {
             Some(hand) => (**hand).clone(),

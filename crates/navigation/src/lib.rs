@@ -61,8 +61,9 @@ pub use offmesh::{LinkEnd, OffMeshLink, OffMeshLinkData, OffMeshLinkKind};
 pub use path::{path_length, NavPath, NavPathStatus, NavRaycastHit};
 pub use poly::PolyRef;
 pub use polymesh::{
-    BvNode, DetailVert, Poly, PolyDetail, PolyVert, TilePolyMesh, DETAIL_MAX_ERROR_CELLS,
-    MAX_EDGE_ERROR, MAX_POLY_VERTS, NO_NEIGHBOUR, TILE_EDGE,
+    BvNode, DetailVert, HeightCell, Poly, PolyDetail, PolyVert, TilePolyMesh,
+    DETAIL_MAX_ERROR_CELLS, MAX_EDGE_ERROR, MAX_POLY_VERTS, NO_NEIGHBOUR, STAND_TOLERANCE,
+    TILE_EDGE,
 };
 pub use request::islands::UNREACHABLE_SEARCH_NODES;
 pub use request::DEFAULT_ITERATIONS_PER_FRAME;

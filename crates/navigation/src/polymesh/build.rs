@@ -20,7 +20,7 @@ const MAX_POLYS: usize = 0x7fff;
 const MAX_VERTS: usize = 0xfffe;
 
 /// A tile's region of each span: a polygon's detail samples only its own region's.
-type Regions = BTreeMap<u32, u32>;
+pub(super) type Regions = BTreeMap<u32, u32>;
 
 fn outline(g: &SpanGrid, key: TileKey) -> (Vec<Contour>, Regions) {
     let compact = Compact::new(g, key);
@@ -144,6 +144,7 @@ impl SpanGrid {
         }
         m.polys = connect(&polys, &portals);
         self.add_detail(&mut m, key, (&of_region, regions));
+        m.heights = self.height_cells(&m, key, (&of_region, regions));
         m.tree = tree::build(&m);
         m
     }

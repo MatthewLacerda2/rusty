@@ -45,6 +45,14 @@ impl Islands {
 }
 
 impl NavigationGraph {
+    /// A bench hook: the island map dropped, so the next query builds it, as a first path does.
+    #[doc(hidden)]
+    pub fn forget_islands(&self) {
+        if let Ok(mut map) = self.islands.map.try_borrow_mut() {
+            *map = None;
+        }
+    }
+
     pub(crate) fn search_cap(&self, start: PolyRef, goal: PolyRef) -> u32 {
         match self.may_reach(start, goal) {
             true => MAX_SEARCH_NODES,

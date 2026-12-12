@@ -1,5 +1,5 @@
 //! Detour's `moveAlongSurface`: an agent moves over the polygons and slides along a wall that
-//! stops it; it stands on its polygon's detail mesh.
+//! stops it; it stands on its polygon's surface.
 
 use glam::Vec3;
 
@@ -66,8 +66,13 @@ impl NavigationGraph {
         Vec3::new(q.x, p.y, q.z) + towards.normalize_or_zero() * 1e-3
     }
 
-    /// The detail mesh's height (Unity's, built without its height mesh).
+    /// On the polygon's height cells where it keeps them (`polymesh::heights`).
     fn stand_height(&self, on: crate::PolyRef, p: Vec3) -> f32 {
-        self.closest_on(on, p).y
+        match self.polygons.get(&on.tile) {
+            Some(m) if (on.poly as usize) < m.polys.len() => {
+                m.stand_height(on.poly as usize, p, self.tiles.side)
+            }
+            _ => p.y,
+        }
     }
 }
