@@ -12,12 +12,24 @@ pub(crate) const WINDOW: wgpu::Features = match cfg!(feature = "dev") {
 /// unfit adapter fails at device creation, not at a pipeline.
 pub(crate) const SAMPLED_TEXTURES_PER_STAGE: u32 = 25;
 
+/// Samplers per stage: twice wgpu's default (Metal's cap); lavapipe reports 124,976.
+pub(crate) const SAMPLERS_PER_STAGE: u32 = 32;
+
+/// Storage buffers per stage: twice wgpu's default; lavapipe reports 48.
+pub(crate) const STORAGE_BUFFERS_PER_STAGE: u32 = 16;
+
 pub(crate) fn device_limits() -> wgpu::Limits {
     let defaults = wgpu::Limits::default();
     wgpu::Limits {
         max_sampled_textures_per_shader_stage: defaults
             .max_sampled_textures_per_shader_stage
             .max(SAMPLED_TEXTURES_PER_STAGE),
+        max_samplers_per_shader_stage: defaults
+            .max_samplers_per_shader_stage
+            .max(SAMPLERS_PER_STAGE),
+        max_storage_buffers_per_shader_stage: defaults
+            .max_storage_buffers_per_shader_stage
+            .max(STORAGE_BUFFERS_PER_STAGE),
         ..defaults
     }
 }
@@ -27,23 +39,20 @@ mod tests {
     use super::*;
     use crate::gpu::bind_layouts as layouts;
 
-    /// The engine's cap on samplers per shader stage (wgpu's default
-    /// `max_samplers_per_shader_stage`, which the device never raises).
-    const SAMPLERS_PER_STAGE: u32 = 16;
-
     #[test]
-    fn the_forward_stages_textures_fit_and_nothing_else_moves() {
-        let (limits, defaults) = (device_limits(), wgpu::Limits::default());
-        assert_eq!(limits.max_sampled_textures_per_shader_stage, 25);
+    fn the_device_asks_for_the_engines_floors_and_nothing_else_moves() {
+        let limits = device_limits();
         let raised = wgpu::Limits {
             max_sampled_textures_per_shader_stage: 25,
-            ..defaults
+            max_samplers_per_shader_stage: 32,
+            max_storage_buffers_per_shader_stage: 16,
+            ..wgpu::Limits::default()
         };
         assert_eq!(limits, raised);
     }
 
     #[test]
-    fn the_forward_fragment_stage_fits_its_samplers_and_the_textures_asked_for() {
+    fn the_forward_fragment_stage_fits_the_floors_the_device_asks_for() {
         let groups = [
             layouts::camera_lighting_entries(),
             layouts::entity_bones_entries(),
@@ -52,24 +61,35 @@ mod tests {
         ];
         let fragment = groups.iter().flatten();
         let fragment = fragment.filter(|e| e.visibility.contains(wgpu::ShaderStages::FRAGMENT));
-        let (mut samplers, mut textures) = (0, 0);
+        let (mut samplers, mut textures, mut storage) = (0, 0, 0);
         for entry in fragment {
             match entry.ty {
                 wgpu::BindingType::Sampler(_) => samplers += 1,
                 wgpu::BindingType::Texture { .. } => textures += 1,
+                wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { .. },
+                    ..
+                } => storage += 1,
                 _ => {}
             }
         }
-        assert!(
-            samplers <= SAMPLERS_PER_STAGE,
-            "the forward fragment stage binds {samplers} samplers; the engine allows {SAMPLERS_PER_STAGE}"
+        let fits = [
+            ("samplers", samplers, SAMPLERS_PER_STAGE),
+            ("sampled textures", textures, SAMPLED_TEXTURES_PER_STAGE),
+            ("storage buffers", storage, STORAGE_BUFFERS_PER_STAGE),
+        ];
+        for (what, used, asked) in fits {
+            assert!(
+                used <= asked,
+                "the forward fragment stage binds {used} {what}; the device asks for {asked} \
+                 (raise the floor in `setup::limits`, if every adapter kept allows it)"
+            );
+        }
+        // The budget render's CLAUDE.md states.
+        assert_eq!(
+            (samplers, textures, storage),
+            (16, 25, 8),
+            "the counts the docs state"
         );
-        assert!(
-            textures <= SAMPLED_TEXTURES_PER_STAGE,
-            "the forward fragment stage binds {textures} sampled textures; \
-             the device asks for {SAMPLED_TEXTURES_PER_STAGE} (raise it)"
-        );
-        // 16 samplers: render's CLAUDE.md; 25 textures: `SAMPLED_TEXTURES_PER_STAGE`'s doc.
-        assert_eq!((samplers, textures), (16, 25), "the counts the docs state");
     }
 }
