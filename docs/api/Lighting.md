@@ -76,6 +76,7 @@ first.
 | `Lighting.ResumeBakeQueue` *(dev-only)* | `()` | `{ resumed, message, scenes }`: the unfinished queue continued, in this call headless or by the editor's queue in the editor; `resumed` is `false`, with why in `message`, when there is no queue or it is finished |
 | `Lighting.BakeOcclusion` *(dev-only)* | `()` | `{ cells, objects, occluders, neverCulled, bytes, tooLarge }` — only Generate Lighting's occlusion step (*Occlusion culling*, below), written beside the scene; the counts `0` when nothing occludes, and `tooLarge` (a boolean) `true`, with `cells` and `bytes` `0` and no PVS kept, when the level is too large to cull |
 | `Lighting.GetSettings` *(dev-only)* | `()` | `{ texelsPerUnit, samples, directSamples, bounces, seed, directional, maxLightmapSize, denoiser, backfaceTolerance, samplesPerPass, prioritizeView, diffuseModel, mixedLightingMode, reflectionResolution, reflectionBudgetMB, reflectionMaxProbes }` |
+| `Lighting.IsOutOfDate` *(dev-only)* | `()` | `false` when the lightmaps match the scene (or no bake recorded what it read), else a list of what changed since the bake, one `{ kind, name, what }` each: `kind` `"mesh"`, `"light"`, `"setting"` or `"environment"`; `name` the entity's name (`#id` when it has none or is gone), the setting's `GetSettings` name or `"environment"`; `what` `"moved"`, `"changed"`, `"added"` or `"removed"`, or `"old → new"` for a setting (*Out of date*, below) |
 | `Lighting.SetSettings` *(dev-only)* | `({ texelsPerUnit?, samples?, directSamples?, bounces?, seed?, directional?, maxLightmapSize?, denoiser?, backfaceTolerance?, samplesPerPass?, prioritizeView?, diffuseModel?, mixedLightingMode?, reflectionResolution?, reflectionBudgetMB?, reflectionMaxProbes? })` | — |
 | `Lighting.Bake` *(dev-only)* | `([probeSpacing], [reflectionRegion])` | `true` if at least one GPU bake ran, `false` if both skipped (no adapter); refused with several scenes loaded (*One scene loaded*, below) |
 | `Lighting.BakeLightmaps` *(dev-only)* | `([texelsPerUnit], [samples], [bounces], [seed], [directional])` | number of lightmaps written; with several scenes loaded, bakes them together and writes each scene's pages and file in edit mode, refused during Play (*Lightmaps per loaded scene*, below) |
@@ -803,7 +804,30 @@ lighting settings (above), whose defaults are the ones listed here.
   indirect lighting*), so **save the scene** after
   `Lighting.BakeLightmaps()` to keep them (`Lighting.Generate()` writes them itself). Needs a saved scene path (errors otherwise). `Lighting.ClearLightmaps()`
   drops the references (the files stay until the next bake).
-- **Moving or editing static geometry** after a bake leaves its lightmap stale; rebake.
+- **Out of date** (Unity's Lighting window). A lightmap bake records what it read in the
+  scene file's `lightmaps` block (`inputs`): each baked static mesh's world matrix and
+  shape (its triangles, normals and lightmap UVs, its material runs and what the bake
+  reads of each material: colours, emission, alpha, the texture each map names, not a
+  texture's pixels; its Cast Shadows, Scale In Lightmap and Receive Global Illumination),
+  each taken light's matrix and baked fields (type, mode, colour, intensity, range, cones,
+  area size), the environment (the ambient mode and colours, the skybox path and
+  procedural sky, an Ambient light), and the settings it baked with. When the scene no
+  longer matches, the lightmaps are **out of date**: they still draw, nothing is refused,
+  and a rebake brings them back. The console says it once when a scene loads stale and
+  once more each time an edit changes the answer, never every frame (`shop.scene:
+  lighting is out of date (3 lights moved, texelsPerUnit 12 → 9); run
+  Lighting.Generate()`); `Lighting.IsOutOfDate()` lists it for an agent or a scenario,
+  and the editor marks it beside **Generate Lighting**, the hover naming what changed.
+  A static mesh moved, re-shaped, recoloured or made dynamic, a baked light moved,
+  re-tuned, switched to `Realtime` or deleted, a static mesh or baked light added, a
+  setting or the environment changed: each makes it out of date. A dynamic object moved,
+  a material renamed, and `samplesPerPass` or `prioritizeView` (which only order the
+  work) do not; neither does a texture repainted under the same path. With several
+  scenes loaded a new static mesh is not counted, since it may be another scene's. A
+  scene baked before the engine recorded a bake's inputs, or never baked, never reads out
+  of date. The editor's Generate Lighting records the scene as it was when the bake
+  started, so an edit made while it runs leaves it out of date. Reflection probes are not
+  tracked: their capture renders the whole scene, which no digest here holds.
 
 #### Lightmaps per loaded scene
 

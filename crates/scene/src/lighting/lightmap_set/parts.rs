@@ -156,6 +156,7 @@ impl LightmapSet {
         if set.parts.is_empty() {
             return own;
         }
+        own.inputs.retain(&members);
         let parts = set.parts();
         let Some(index) = parts.iter().position(|p| p.handle == handle) else {
             own.pages.clear();

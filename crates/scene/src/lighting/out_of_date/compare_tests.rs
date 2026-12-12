@@ -1,7 +1,24 @@
 use std::collections::BTreeMap;
 
-use super::compare::{compare, Now};
-use super::{BakedInputs, Print, SceneInputs};
+use super::compare::{diff, report};
+use super::{BakedInputs, OutOfDate, Print, SceneInputs};
+
+struct Now<'a> {
+    meshes: &'a BTreeMap<u32, Print>,
+    lights: &'a BTreeMap<u32, Print>,
+    scene: SceneInputs,
+    adds: bool,
+}
+
+/// The watch's answer in one go: every entity judged against the record.
+fn compare(recorded: &BakedInputs, now: &Now<'_>, name: &dyn Fn(u32) -> String) -> OutOfDate {
+    let Some(baked) = &recorded.scene else {
+        return OutOfDate::default();
+    };
+    let meshes = diff(&recorded.meshes, now.meshes, now.adds);
+    let lights = diff(&recorded.lights, now.lights, now.adds);
+    report((baked, &now.scene), [&meshes, &lights], name)
+}
 
 fn scene_inputs() -> SceneInputs {
     SceneInputs {

@@ -139,3 +139,17 @@ fn the_console_hears_each_answer_once() {
     assert_eq!(said.len(), 1, "once, not every frame: {said:?}");
     assert!(said[0].contains("shop.scene: lighting is out of date (1 static mesh moved)"));
 }
+
+#[test]
+fn a_deleted_static_mesh_reports_removed_until_the_next_bake() {
+    let (mut scene, [floor, ..]) = baked();
+    assert!(whats(&scene).is_empty());
+    scene.world.despawn(floor);
+    let gone = row(ChangeKind::Mesh, &format!("#{floor}"), "removed");
+    assert_eq!(whats(&scene), [gone], "a deleted entity has no name left");
+    bake(&mut scene);
+    assert!(
+        whats(&scene).is_empty(),
+        "a rebake records the scene as it is"
+    );
+}

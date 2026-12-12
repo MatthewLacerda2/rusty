@@ -4,9 +4,9 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-use super::compare::{compare, Now};
+use super::compare::{diff, judge, report, Diff};
 use super::prints::{geometry, light_print, mesh_print, scene_inputs};
-use super::{BakedInputs, OutOfDate, Print};
+use super::{BakedInputs, OutOfDate, Print, SceneInputs};
 use crate::identity::SceneId;
 use crate::revision::Revision;
 use crate::Scene;
@@ -25,6 +25,7 @@ struct State {
     sweep: u64,
     meshes: BTreeMap<u32, Print>,
     lights: BTreeMap<u32, Print>,
+    diffs: [Diff; 2],
     report: OutOfDate,
     said: Option<String>,
 }
@@ -34,7 +35,7 @@ struct Seen {
     lightmaps: Revision,
     materials: Revision,
     recorded: BakedInputs,
-    now: Option<super::SceneInputs>,
+    now: Option<SceneInputs>,
     adds: bool,
     cursors: Cursors,
 }
@@ -104,11 +105,15 @@ impl Scene {
 impl State {
     fn follow(&mut self, scene: &Scene) {
         let recorded = &scene.lightmaps.saved().inputs;
-        let now = recorded
-            .scene
-            .map(|_| scene_inputs(scene, &scene.lighting_settings.lightmaps));
+        if recorded.scene.is_none() {
+            (self.seen, self.said, self.report) = (None, None, OutOfDate::default());
+            self.meshes.clear();
+            self.lights.clear();
+            return;
+        }
+        let now = Some(scene_inputs(scene, &scene.lighting_settings.lightmaps));
         let adds = !scene.loaded.several();
-        let fresh = match &mut self.seen {
+        let read = match &mut self.seen {
             Some(seen)
                 if seen.scene == scene.id() && seen.materials == scene.materials.revision() =>
             {
@@ -116,28 +121,43 @@ impl State {
             }
             _ => None,
         };
-        let mut dirty = match fresh {
-            Some(ids) => {
-                self.reread(scene, &ids);
-                !ids.is_empty()
-            }
+        let ids = match read {
+            Some(ids) => ids,
             None => {
                 self.rebuild(scene);
-                true
+                Vec::new()
             }
         };
+        self.reread(scene, &ids);
         let seen = self.seen.as_mut().expect("rebuild opens it");
+        let mut whole = seen.now.is_none();
         if seen.lightmaps != scene.lightmaps.revision() {
             seen.lightmaps = scene.lightmaps.revision();
             if seen.recorded != *recorded {
                 seen.recorded = recorded.clone();
                 self.said = None;
-                dirty = true;
+                whole = true;
             }
         }
-        if seen.now != now || seen.adds != adds {
-            (seen.now, seen.adds) = (now, adds);
-            dirty = true;
+        whole |= seen.adds != adds;
+        let dirty = whole || !ids.is_empty() || seen.now != now;
+        (seen.now, seen.adds) = (now, adds);
+        let (was, [meshes, lights]) = (&seen.recorded, &mut self.diffs);
+        if whole {
+            *meshes = diff(&was.meshes, &self.meshes, adds);
+            *lights = diff(&was.lights, &self.lights, adds);
+        }
+        for &id in ids.iter().filter(|_| !whole) {
+            mark(
+                meshes,
+                judge(was.meshes.get(&id), self.meshes.get(&id), adds),
+                id,
+            );
+            mark(
+                lights,
+                judge(was.lights.get(&id), self.lights.get(&id), adds),
+                id,
+            );
         }
         if !dirty {
             return;
@@ -146,20 +166,13 @@ impl State {
             Some(n) if !n.is_empty() => n.to_string(),
             _ => format!("#{id}"),
         };
-        self.report = match seen.now {
-            Some(scene_now) => {
-                let now = Now {
-                    meshes: &self.meshes,
-                    lights: &self.lights,
-                    scene: scene_now,
-                    adds,
-                };
-                compare(&seen.recorded, &now, &name)
-            }
-            None => OutOfDate::default(),
+        let (Some(baked), Some(now)) = (&was.scene, &seen.now) else {
+            return;
         };
+        self.report = report((baked, now), [meshes, lights], &name);
     }
 
+    /// Opens the cursors and re-reads every entity; `follow` then judges them all.
     fn rebuild(&mut self, scene: &Scene) {
         let fresh_scene = self.seen.as_ref().is_none_or(|s| s.scene != scene.id());
         if fresh_scene {
@@ -176,8 +189,7 @@ impl State {
         });
         self.meshes.clear();
         self.lights.clear();
-        let ids: Vec<u32> = scene.world.ids().to_vec();
-        self.reread(scene, &ids);
+        self.reread(scene, scene.world.ids());
         let last = self.sweep;
         self.geometry.retain(|_, (_, used)| *used == last);
         self.sweep += 1;
@@ -203,6 +215,13 @@ impl State {
                 None => drop(self.lights.remove(&id)),
             }
         }
+    }
+}
+
+fn mark(diff: &mut Diff, what: Option<&'static str>, id: u32) {
+    match what {
+        Some(what) => drop(diff.insert(id, what)),
+        None => drop(diff.remove(&id)),
     }
 }
 

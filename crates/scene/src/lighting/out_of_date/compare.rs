@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{BakedInputs, Print, SceneInputs};
+use super::{Print, SceneInputs};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ChangeKind {
@@ -35,42 +35,46 @@ pub struct OutOfDate {
     pub changes: Vec<Change>,
 }
 
-pub struct Now<'a> {
-    pub meshes: &'a BTreeMap<u32, Print>,
-    pub lights: &'a BTreeMap<u32, Print>,
-    pub scene: SceneInputs,
-    /// Not with several scenes loaded: a new mesh may be an unbaked scene's.
-    pub adds: bool,
+/// Per entity, how it differs from the bake.
+pub type Diff = BTreeMap<u32, &'static str>;
+
+pub fn judge(was: Option<&Print>, is: Option<&Print>, adds: bool) -> Option<&'static str> {
+    match (was, is) {
+        (Some(_), None) => Some("removed"),
+        (None, Some(_)) => adds.then_some("added"),
+        (Some(p), Some(q)) if q.shape != p.shape => Some("changed"),
+        (Some(p), Some(q)) if q.pose != p.pose => Some("moved"),
+        _ => None,
+    }
 }
 
-pub fn compare(recorded: &BakedInputs, now: &Now<'_>, name: &dyn Fn(u32) -> String) -> OutOfDate {
-    let Some(baked) = &recorded.scene else {
-        return OutOfDate::default();
+pub fn diff(was: &BTreeMap<u32, Print>, is: &BTreeMap<u32, Print>, adds: bool) -> Diff {
+    let ids: std::collections::BTreeSet<u32> = was.keys().chain(is.keys()).copied().collect();
+    let judged = ids
+        .into_iter()
+        .map(|id| (id, judge(was.get(&id), is.get(&id), adds)));
+    judged.filter_map(|(id, what)| Some((id, what?))).collect()
+}
+
+pub fn report(
+    (baked, now): (&SceneInputs, &SceneInputs),
+    [meshes, lights]: [&Diff; 2],
+    name: &dyn Fn(u32) -> String,
+) -> OutOfDate {
+    let rows = |kind, diff: &Diff| {
+        let rows = diff.iter().map(move |(&id, what)| (kind, id, *what));
+        rows.collect::<Vec<_>>()
     };
-    let mut changes = Vec::new();
-    let mut entities = |kind, was: &BTreeMap<u32, Print>, is: &BTreeMap<u32, Print>| {
-        for (&id, p) in was {
-            let what = match is.get(&id) {
-                None => "removed",
-                Some(q) if q.shape != p.shape => "changed",
-                Some(q) if q.pose != p.pose => "moved",
-                Some(_) => continue,
-            };
-            changes.push(change(kind, name(id), what));
-        }
-        let added = is.keys().filter(|id| now.adds && !was.contains_key(id));
-        changes.extend(added.map(|&id| change(kind, name(id), "added")));
-    };
-    entities(ChangeKind::Mesh, &recorded.meshes, now.meshes);
-    entities(ChangeKind::Light, &recorded.lights, now.lights);
-    for (setting, was, is) in settings(baked, &now.scene) {
-        changes.push(change(
-            ChangeKind::Setting,
-            setting.into(),
-            &format!("{was} → {is}"),
-        ));
+    let entities = rows(ChangeKind::Mesh, meshes).into_iter();
+    let entities = entities.chain(rows(ChangeKind::Light, lights));
+    let mut changes: Vec<_> = entities
+        .map(|(kind, id, what)| change(kind, name(id), what))
+        .collect();
+    for (setting, was, is) in settings(baked, now) {
+        let what = format!("{was} → {is}");
+        changes.push(change(ChangeKind::Setting, setting.into(), &what));
     }
-    if baked.environment != now.scene.environment {
+    if baked.environment != now.environment {
         changes.push(change(
             ChangeKind::Environment,
             "environment".into(),

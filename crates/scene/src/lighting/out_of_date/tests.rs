@@ -56,14 +56,21 @@ fn a_set_keeps_its_members_inputs_through_renumbering_and_splits() {
     );
     assert!(moved.inputs.lights.contains_key(&50));
     let colliding = Moves::to_file(&BTreeMap::from([(2, 1)]), 3);
-    assert!(
-        set.remap(&colliding).is_none(),
-        "two ids on one: refused, as entries are"
+    let onto = set.remap(&colliding).unwrap().inputs.meshes;
+    assert_eq!(
+        onto.get(&1).map(|p| p.pose),
+        Some(2),
+        "the moved, live one wins"
     );
     let mut kept = set.clone();
     kept.keep_only(&BTreeSet::from([1]));
     assert_eq!(kept.inputs.meshes.len(), 1);
     assert!(kept.inputs.lights.is_empty() && kept.inputs.scene.is_some());
+    let file = set.for_document(&BTreeSet::from([2]));
+    assert_eq!(
+        file.inputs, set.inputs,
+        "one scene: a deleted entity's row is saved"
+    );
     set.forget(&BTreeSet::from([1, 5]));
     assert_eq!(set.inputs.meshes.keys().copied().collect::<Vec<_>>(), [2]);
     set.clear();

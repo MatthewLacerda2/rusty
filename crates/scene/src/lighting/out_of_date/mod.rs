@@ -63,16 +63,22 @@ impl BakedInputs {
         self.lights.retain(|&id, _| keep(id));
     }
 
-    pub fn remap(&self, moves: &Moves) -> Option<Self> {
-        let map = |prints: &BTreeMap<u32, Print>| -> Option<BTreeMap<u32, Print>> {
-            let moved: BTreeMap<_, _> = prints.iter().map(|(&id, &p)| (moves.to(id), p)).collect();
-            (moved.len() == prints.len()).then_some(moved)
+    /// A deleted entity's row keeps its id, so it gives way to a live one moved onto it.
+    pub fn remap(&self, moves: &Moves) -> Self {
+        let map = |prints: &BTreeMap<u32, Print>| {
+            let mut out = BTreeMap::new();
+            let (moved, kept): (Vec<_>, Vec<_>) = prints
+                .iter()
+                .partition(|(&id, _)| moves.moved(id).is_some());
+            out.extend(kept.into_iter().map(|(&id, &p)| (id, p)));
+            out.extend(moved.into_iter().map(|(&id, &p)| (moves.to(id), p)));
+            out
         };
-        Some(Self {
+        Self {
             scene: self.scene,
-            meshes: map(&self.meshes)?,
-            lights: map(&self.lights)?,
-        })
+            meshes: map(&self.meshes),
+            lights: map(&self.lights),
+        }
     }
 
     /// The first scene's settings stay.

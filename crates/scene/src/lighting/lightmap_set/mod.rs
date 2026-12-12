@@ -96,7 +96,6 @@ impl LightmapSet {
 
     pub fn retain(&mut self, keep: impl Fn(u32) -> bool + Copy) {
         self.entries.retain(|&id, _| keep(id));
-        self.inputs.retain(keep);
         if let Some(own) = &mut self.shown_over {
             own.retain(keep);
         }
@@ -123,7 +122,7 @@ impl LightmapSet {
         let channels: BTreeMap<_, _> = self.channels.iter().map(|(&id, &c)| (to(id), c)).collect();
         let fell_back: BTreeSet<_> = self.fell_back.iter().map(|&id| to(id)).collect();
         let clashed: BTreeMap<_, _> = self.clashed.iter().map(|(&id, &c)| (to(id), c)).collect();
-        let inputs = self.inputs.remap(moves)?;
+        let inputs = self.inputs.remap(moves);
         let whole = entries.len() == self.entries.len()
             && lights.len() == self.lights.len()
             && baked_as.len() == self.baked_as.len()
