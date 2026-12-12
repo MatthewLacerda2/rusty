@@ -5,6 +5,9 @@ use rusty_scene::camera::{active_cameras, set_view_orientation, set_view_positio
 use rusty_scene::Scene;
 
 use super::report::ViewKey;
+use points::{seeded, walkable};
+
+mod points;
 
 /// Metres above the floor a spawn or navmesh viewpoint's eye sits.
 pub const EYE_HEIGHT: f32 = 1.7;
@@ -182,40 +185,6 @@ fn spawn_view(scene: &Scene, nav: &NavigationGraph) -> Option<Viewpoint> {
 fn facing(scene: &Scene, id: u32) -> f32 {
     let forward = scene.world.world_rotation(id) * Vec3::NEG_Z;
     forward.z.atan2(forward.x).to_degrees()
-}
-
-/// Each polygon's centre, on its surface.
-fn walkable(nav: &NavigationGraph) -> impl Iterator<Item = Vec3> + '_ {
-    nav.polygon_tiles().flat_map(move |(_, m)| {
-        m.polys.iter().filter_map(move |p| {
-            let corners = p.vertices().iter().map(|&v| m.world(m.verts[v as usize]));
-            let centre = corners.sum::<Vec3>() / p.vertices().len().max(1) as f32;
-            nav.sample_position(centre, 1.0)
-        })
-    })
-}
-
-fn seeded(nav: &NavigationGraph, floors: usize, n: usize) -> Vec<Vec3> {
-    let mut state = SEED;
-    let mut picked: Vec<usize> = Vec::new();
-    while picked.len() < n.min(floors) {
-        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        let at = ((z ^ (z >> 31)) % floors as u64) as usize;
-        if !picked.contains(&at) {
-            picked.push(at);
-        }
-    }
-    let reach = picked.iter().max().map_or(0, |&i| i + 1);
-    let mut points = vec![None; picked.len()];
-    for (i, centre) in walkable(nav).enumerate().take(reach) {
-        if let Some(k) = picked.iter().position(|&p| p == i) {
-            points[k] = Some(centre);
-        }
-    }
-    points.into_iter().flatten().collect()
 }
 
 fn bounds_centre(scene: &Scene) -> Vec3 {
