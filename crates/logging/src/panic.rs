@@ -6,9 +6,6 @@ use std::backtrace::Backtrace;
 
 use log::Level;
 
-/// Under `rusty::`, so the console keeps it too.
-pub const TARGET: &str = "rusty::panic";
-
 /// Every binary's (`rusty::init`). A test binary keeps std's hook: its panics are its
 /// failures, reported by the test runner.
 pub fn install() {
@@ -20,19 +17,19 @@ pub fn install() {
         );
         let thread = std::thread::current();
         let text = report(thread.name(), &place, &message, &Backtrace::force_capture());
-        if log::log_enabled!(target: TARGET, Level::Error) {
-            log::error!(target: TARGET, "{text}");
+        if log::log_enabled!(Level::Error) {
+            log::error!("[Panic] {text}");
             log::logger().flush();
         } else {
             // No logger, or one filtered to silence (`RUST_LOG=off`): still said.
-            eprintln!("{text}");
+            eprintln!("[Panic] {text}");
         }
     }));
 }
 
 pub fn report(thread: Option<&str>, place: &str, message: &str, trace: &Backtrace) -> String {
     let thread = thread.unwrap_or("<unnamed>");
-    format!("[Panic] thread '{thread}' panicked at {place}: {message}\nbacktrace:\n{trace}")
+    format!("thread '{thread}' panicked at {place}: {message}\nbacktrace:\n{trace}")
 }
 
 /// `panic!`'s payload is a `&str` or a `String`; anything else (`panic_any`) is unnamed.

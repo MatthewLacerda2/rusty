@@ -5,7 +5,7 @@ use super::{message, report};
 #[test]
 fn a_report_names_the_thread_the_place_and_the_message() {
     let text = report(Some("main"), "src/a.rs:3:9", "boom", &Backtrace::disabled());
-    assert!(text.starts_with("[Panic] thread 'main' panicked at src/a.rs:3:9: boom"));
+    assert!(text.starts_with("thread 'main' panicked at src/a.rs:3:9: boom"));
     assert!(text.contains("backtrace:"), "{text}");
     let unnamed = report(None, "x", "y", &Backtrace::disabled());
     assert!(unnamed.contains("thread '<unnamed>'"), "{unnamed}");

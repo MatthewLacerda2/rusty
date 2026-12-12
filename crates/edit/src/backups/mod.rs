@@ -26,11 +26,11 @@ impl Offer {
         let backup = self.backup.display();
         match &self.scene {
             Some(scene) => format!(
-                "[Backup] '{scene}' has a backup newer than its last save: {backup}. Restore \
+                "'{scene}' has a backup newer than its last save: {backup}. Restore \
                  it with Scene.Load(Editor.RestoreBackup(\"{backup}\"))"
             ),
             None => format!(
-                "[Backup] a scene never saved has a backup: {backup}. Open it with \
+                "a scene never saved has a backup: {backup}. Open it with \
                  Scene.Load(\"{backup}\"), then Scene.Save(path)"
             ),
         }
@@ -149,7 +149,7 @@ fn newer_than_its_scene(backup: &Path, scene: Option<&str>) -> bool {
 pub fn announce(dir: &Path) -> Vec<Offer> {
     let found = offers(dir);
     for offer in &found {
-        log::warn!("{}", offer.warning());
+        log::warn!("[Backup] {}", offer.warning());
     }
     found
 }
