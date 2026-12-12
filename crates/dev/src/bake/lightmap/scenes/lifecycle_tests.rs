@@ -11,7 +11,8 @@ use super::tests::lamp;
 use crate::export::lighting::stale_scenes;
 use rusty_components::{LightComponent, LightMode, LightType, ReceiveGi};
 use rusty_edit::authoring::default_light;
-use rusty_edit::scenes::save_all;
+use rusty_edit::load_from_file;
+use rusty_edit::scenes::{load_additive, save_all};
 use rusty_scene::lighting::out_of_date::ChangeKind;
 use rusty_scene::runtime::membership::Member;
 use rusty_scene::Scene;
@@ -101,4 +102,24 @@ fn the_ambient_light_of_the_scene_not_active_counts_once_it_is_active_or_alone()
         "active, it is its input"
     );
     only_level_refused(&root);
+}
+
+/// Reopening a jointly baked pair joins the two saved sets and picks the active scene's record.
+#[test]
+fn a_joint_bake_reopened_together_reads_up_to_date_and_reports_an_edit_in_either_scene() {
+    let (_root, baked, hub, level) = baked_set("reload");
+    save_all(&baked, Some(&hub)).unwrap();
+    let mut scene = Scene::new();
+    load_from_file(&mut scene, &hub).unwrap();
+    load_additive(&mut scene, Some(hub.clone()), &level).unwrap();
+    let stale = scene.lighting_out_of_date();
+    assert!(stale.is_empty(), "reopened: {}", stale.summary());
+    let floor = named(&scene, "Floor");
+    scene.world.transform_mut(floor).unwrap().position.x += 1.0;
+    assert_eq!(kinds(&scene), [ChangeKind::Mesh], "the level's floor moved");
+    scene.world.transform_mut(floor).unwrap().position.x -= 1.0;
+    let handle = scene.loaded.handle_of(&level).unwrap();
+    scene.set_active_scene(handle);
+    let stale = scene.lighting_out_of_date();
+    assert!(stale.is_empty(), "level active: {}", stale.summary());
 }
