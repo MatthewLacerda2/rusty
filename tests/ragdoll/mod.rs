@@ -7,7 +7,7 @@ mod lengths;
 mod mirrored;
 mod own_mirror;
 mod powered;
-pub(crate) mod rig;
+pub mod rig;
 mod switch;
 
 use glam::Vec3;
