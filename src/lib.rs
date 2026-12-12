@@ -27,11 +27,12 @@ pub use rusty_dev as dev;
 #[cfg(feature = "editor")]
 pub use rusty_editor as editor;
 
-/// Start a binary: the logger, then, in a `dev` build, the engine-content check
+/// Start a binary: the logger and its panic hook, then, in a `dev` build, the engine-content check
 /// (`build.rs`): one warning when the `engine/` folder on disk is not the one this
 /// binary was built with. Every binary calls it first (the `binary-init` lint).
 pub fn init() {
     logging::init();
+    logging::panic::install();
     #[cfg(feature = "dev")]
     if let Some(built) = option_env!("RUSTY_ENGINE_CONTENT") {
         core::project::engine_content::register_built(built);

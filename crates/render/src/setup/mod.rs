@@ -83,6 +83,7 @@ impl Renderer {
         present_modes: Vec<wgpu::PresentMode>,
         gpu_permit: Option<budget::Permit>,
     ) -> Self {
+        crate::gpu::device_errors::watch(&device);
         let staging = crate::gpu::ops::Staging::new(&device);
         let gpu = GpuResources::build(&device, (&queue, &staging), config.format);
         let mut renderer = Self::assemble(

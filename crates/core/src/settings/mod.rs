@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod backups;
 pub mod decals;
 pub mod demos;
 pub mod graphics_options;

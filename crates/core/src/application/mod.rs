@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::project::{ProjectFile, ProjectSettings};
 use crate::settings::audio::AudioSettings;
+use crate::settings::backups::BackupSettings;
 use crate::settings::decals::DecalLimits;
 use crate::settings::demos::DemoSettings;
 use crate::settings::graphics_options::{GraphicsOption, GraphicsOptions};
@@ -18,6 +19,7 @@ use crate::settings::origin::OriginSettings;
 use crate::settings::quality::QualityPresets;
 use crate::settings::render_scale::ProjectGraphics;
 
+mod backups;
 mod demo;
 mod game_view;
 mod gizmos;
@@ -79,6 +81,7 @@ pub struct Application {
     audio: AudioSettings,
     logs: LogSettings,
     floating_origin: OriginSettings,
+    backups: BackupSettings,
     read_from: Option<String>,
     path: Option<PathBuf>,
     quit_requested: bool,
@@ -118,6 +121,7 @@ impl Application {
         self.decal_limits = file.decals;
         (self.demos, self.audio, self.logs) = (file.demos, file.audio, file.logs);
         self.floating_origin = file.floating_origin;
+        self.backups = file.backups;
         Ok(())
     }
 
@@ -193,6 +197,7 @@ impl Application {
         file.graphics = self.graphics;
         file.quality = self.quality.clone();
         (file.audio, file.logs) = (self.audio, self.logs);
+        file.backups = self.backups;
         file.write(path)
     }
 }
