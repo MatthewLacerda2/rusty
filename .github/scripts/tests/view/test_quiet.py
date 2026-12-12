@@ -71,6 +71,8 @@ class Lines(unittest.TestCase):
             (ready(), [RECORD], "nothing queues it"),
             (ready(files=("docs/x.md",)), [], "nothing queues it"),
             (ready(owed=("a desktop look",)), [RECORD], "owes: a desktop look"),
+            (ready(verdict="queue", owed=("a desktop look",)), [RECORD], "owes: a desktop look"),  # queued, yet owed
+            (ready(labels=("queue",), owed=("a desktop look",)), [RECORD], "owes: a desktop look"),
             (ready(verdict="round", current=False), [RECORD], "a round came back"),  # a round's fix, readied
             (ready(verdict="round", said="queue", current=False), [RECORD], "past its `queue` verdict"),
             (ready(verdict="hold", current=False), [RECORD], "a round came back"),
