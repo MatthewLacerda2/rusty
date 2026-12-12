@@ -2212,3 +2212,4 @@ numbers):
   rusty's own binaries is the floor under a cold build.
 - **Switching the wrapper on or off does not invalidate `target/`**; cargo rebuilds
   nothing because of it.
+
