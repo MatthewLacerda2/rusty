@@ -52,7 +52,7 @@ pub(crate) fn pose_ragdolls(world: &mut World, res: &mut Resources) {
     let ground = |from: Vec3, accept: &dyn Fn(u32) -> bool| {
         let hit = physics
             .as_ref()?
-            .raycast_hit(from, Vec3::NEG_Y, GET_UP_GROUND_REACH, accept);
+            .first_surface(from, Vec3::NEG_Y, GET_UP_GROUND_REACH, accept);
         hit.map(|h| h.point)
     };
     scene.pose_get_ups(res.frame_dt, &ground);

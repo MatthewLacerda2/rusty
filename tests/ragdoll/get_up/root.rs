@@ -88,3 +88,28 @@ fn ragdoll_get_up_in_lua_says_which_clip_and_nil_without_a_ragdoll() {
     assert_eq!(s.world.world_position(marker), Vec3::new(1.0, 1.0, 0.0));
     assert!(!s.ragdoll_enabled(rig), "it is getting up");
 }
+
+/// The ray down starts inside the trigger and passes through it.
+#[test]
+fn a_trigger_around_the_fallen_body_is_not_the_ground() {
+    use rusty::components::{ColliderComponent, ColliderShape};
+    let mut scene = rusty::scene::Scene::new();
+    rig::floor(&mut scene);
+    let zone = scene.add_entity("Zone".to_string());
+    scene.world.transform_mut(zone).unwrap().position = Vec3::new(0.0, 1.0, 0.0);
+    scene.world.set_static(zone, true);
+    let size = Vec3::new(6.0, 2.0, 6.0);
+    let collider = ColliderComponent {
+        shape: ColliderShape::Box { size },
+        is_trigger: true,
+        ..rusty::edit::authoring::default_collider()
+    };
+    scene.world.set_collider(zone, Some(collider));
+    let rig = rig::character(&mut scene, Vec3::ZERO, false);
+    super::lay(&mut scene, rig, Vec3::ZERO, 0.0, true);
+    let mut gw = super::fallen(scene, rig);
+    assert!(get_up(&gw, rig).is_some());
+    crate::play::run(&mut gw, 1);
+    let root = gw.scene().borrow().world.world_position(rig);
+    assert!(root.y.abs() < 1e-3, "on the floor, not the hips: at {root}");
+}

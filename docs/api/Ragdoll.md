@@ -186,10 +186,11 @@ any ancestor, as for the other calls. In one step it:
    (the next tick): the entity holding the Animator, which root motion moves,
    is turned about +Y so the frame's hips → head direction lies along the
    body's (a rig with no bone named `Head` keeps the root's yaw), moved so its hips lie over the body's hips, and set on the ground
-   under them. The ground is the first collider a ray straight down from the
-   hips hits, the character's own colliders (the Animator's entity and
-   everything under it) aside, within 5 m. With none, the root keeps its
-   height. The placement is measured from the clip as drawn, root motion and
+   under them. The ground is the first solid collider a ray straight down from
+   the hips hits within 5 m: triggers are passed through, a collider the hips
+   lie inside (a prop, another body) is looked past, and so are the
+   character's own colliders (the Animator's entity and everything under it).
+   With none, the root keeps its height. The placement is measured from the clip as drawn, root motion and
    *Bake Into Pose* included, so it needs no rule about which way the clip
    starts.
 5. **Blends**: for `duration` seconds every bone is drawn between the fallen
