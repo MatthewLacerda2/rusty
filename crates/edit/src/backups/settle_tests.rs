@@ -2,8 +2,7 @@
 
 use std::path::Path;
 
-use super::{dismiss, modified_ms, offers, prune, restore, this_runs_untitled_folder};
-use super::{settle_after_save, write, DIR, KEEP};
+use super::{dismiss, folder_name, modified_ms, offers, restore, settle_after_save, write, DIR};
 
 #[test]
 fn a_save_made_while_a_backup_was_still_being_written_is_newer_than_it() {
@@ -78,6 +77,35 @@ fn saving_a_loaded_backup_elsewhere_ends_its_offer() {
 }
 
 #[test]
+fn saving_a_restored_backup_ends_the_offer_of_the_backups_written_since_in_other_folders() {
+    let dir = rusty_test_support::temp::dir();
+    let backups = dir.join(DIR);
+    let restored = backups.join("untitled-424242").join("0000000000001.scene");
+    std::fs::create_dir_all(restored.parent().unwrap()).unwrap();
+    std::fs::write(&restored, "{}").unwrap();
+    let before = restored.to_string_lossy().into_owned();
+    // The dialog's restore backs up into this run's untitled folder; Scene.Load's, under
+    // the backup's own path.
+    let opened = modified_ms(&restored).unwrap();
+    let untitled = write(&backups, None, "{}", opened + 1).unwrap();
+    let loaded = write(&backups, Some(&before), "{}", opened + 2).unwrap();
+    assert_ne!(untitled.parent(), restored.parent());
+    assert_eq!(
+        loaded.parent(),
+        Some(backups.join(folder_name(&before)).as_path())
+    );
+    assert_eq!(offers(&backups).len(), 3);
+    let saved = dir.join("level.scene").to_string_lossy().into_owned();
+    std::fs::write(&saved, "{}").unwrap();
+    let later = std::time::UNIX_EPOCH + std::time::Duration::from_millis(opened + 1000);
+    let file = std::fs::File::options().write(true).open(&saved).unwrap();
+    file.set_modified(later).unwrap();
+    settle_after_save(&backups, Some(&before), &saved);
+    let left = offers(&backups);
+    assert!(left.is_empty(), "every edit is in level.scene: {left:?}");
+}
+
+#[test]
 fn a_file_outside_the_backup_folder_is_refused_and_left_alone() {
     let dir = rusty_test_support::temp::dir();
     let level = dir.join("assets/levels/1.scene");
@@ -87,24 +115,6 @@ fn a_file_outside_the_backup_folder_is_refused_and_left_alone() {
     assert!(restore(&level).is_err());
     assert!(!dir.join("assets/levels/settled").exists());
     assert!(!dir.join("assets/levels.scene").exists() && !dir.join("levels").exists());
-}
-
-#[test]
-fn every_runs_untitled_backups_are_pruned_as_one_scene_and_an_emptied_folder_goes() {
-    let dir = rusty_test_support::temp::dir();
-    let backups = dir.join("backups");
-    let earlier = backups.join("untitled-424242");
-    std::fs::create_dir_all(&earlier).unwrap();
-    std::fs::write(earlier.join("0000000000001.scene"), "{}").unwrap();
-    std::fs::write(earlier.join("settled"), "1").unwrap();
-    for at in 2..(KEEP as u64 + 2) {
-        write(&backups, None, "{}", at).unwrap();
-    }
-    let deleted = prune(&backups, 10 * super::MAX_AGE_MS);
-    assert_eq!(deleted.len(), 1, "only the eleventh newest untitled one");
-    assert!(!earlier.exists(), "its run's folder is empty");
-    let this_run = backups.join(this_runs_untitled_folder().unwrap());
-    assert_eq!(std::fs::read_dir(this_run).unwrap().count(), KEEP);
 }
 
 #[test]

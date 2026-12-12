@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, Once};
+use std::sync::{Mutex, Once, OnceLock};
 use std::thread::ThreadId;
 
 use log::{Level, LevelFilter, Log, Metadata, Record};
@@ -16,8 +16,7 @@ mod one_logger_tests;
 #[cfg(test)]
 mod tests;
 
-/// Records kept between drains; the oldest go past it, so an undrained binary
-/// stays bounded.
+/// Records kept between drains; past it the oldest go.
 const CAPACITY: usize = 100;
 
 /// One kept record: the thread that logged it, and how many times in a row it came.
@@ -32,6 +31,8 @@ static PENDING: Mutex<Vec<Kept>> = Mutex::new(Vec::new());
 
 static PER_THREAD: AtomicBool = AtomicBool::new(false);
 
+static STDERR: OnceLock<env_logger::Logger> = OnceLock::new();
+
 /// Whether [`init`] installed [`Forward`]: `log::set_logger` is once a process.
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 
@@ -39,7 +40,7 @@ pub fn init() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
         let env = env_logger::Env::default().default_filter_or("warn");
-        let stderr = env_logger::Builder::from_env(env).build();
+        let stderr = STDERR.get_or_init(|| env_logger::Builder::from_env(env).build());
         // `warn!` must stay enabled for the console copy even under `RUST_LOG=error`.
         let max = stderr.filter().max(LevelFilter::Warn);
         if log::set_boxed_logger(Box::new(Forward { stderr })).is_ok() {
@@ -114,11 +115,11 @@ fn take_mine(pending: &mut Vec<Kept>, per_thread: bool) -> Vec<Kept> {
     runs
 }
 
-struct Forward {
-    stderr: env_logger::Logger,
+struct Forward<'a> {
+    stderr: &'a env_logger::Logger,
 }
 
-impl Log for Forward {
+impl Log for Forward<'_> {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
         is_kept(metadata) || self.stderr.enabled(metadata)
     }
@@ -140,6 +141,10 @@ impl Log for Forward {
     fn flush(&self) {
         self.stderr.flush();
     }
+}
+
+fn installed_stderr() -> Option<&'static env_logger::Logger> {
+    STDERR.get().filter(|_| INSTALLED.load(Ordering::SeqCst))
 }
 
 fn is_kept(metadata: &Metadata<'_>) -> bool {
