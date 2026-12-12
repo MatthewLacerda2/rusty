@@ -3,7 +3,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-use super::now_ms;
+use super::{crash, now_ms};
 
 const SEGMENTS: u64 = 10;
 
@@ -57,6 +57,7 @@ impl Segments {
             failed: false,
             _lock: lock,
         };
+        crash::register();
         segments.prune(now_ms());
         Ok(segments)
     }
@@ -93,6 +94,7 @@ impl Segments {
         match file {
             Ok(file) => {
                 self.open = Some((n, BufWriter::new(file), 0));
+                crash::opened(Some(path));
                 self.next += 1;
                 true
             }
@@ -105,6 +107,7 @@ impl Segments {
 
     pub(super) fn close(&mut self) {
         if let Some((n, out, bytes)) = self.open.take() {
+            crash::opened(None);
             match out.into_inner() {
                 // Synced, so after a power cut every closed segment reads whole.
                 Ok(file) => drop(file.sync_data()),
@@ -186,4 +189,12 @@ pub fn numbered(dir: &Path) -> Vec<(u64, PathBuf)> {
         .collect();
     found.sort_by_key(|(n, _)| *n);
     found
+}
+
+impl Drop for Segments {
+    fn drop(&mut self) {
+        if self.open.is_some() {
+            crash::opened(None);
+        }
+    }
 }

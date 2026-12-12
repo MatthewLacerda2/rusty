@@ -46,7 +46,7 @@ said beside it, in `saved/logs/` (50 MB by default, the oldest dropped). When th
 developer says "it hitched a minute ago, by the bar", read it instead of asking them
 to reproduce it: `Debug.FrameLog{ last_seconds = 90, over_ms = 33 }` returns the
 slow frames with their tick, camera position, heaviest GPU pass and system
-(`docs/api/Debug.md`, *The frame log*).
+(`docs/api/Debug.md`, *The frame log*). A crash is its `crash` channel's last line.
 
 ## The project
 

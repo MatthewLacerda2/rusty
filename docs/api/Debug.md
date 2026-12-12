@@ -384,6 +384,7 @@ with `jq` or `grep` as through `Debug.FrameLog`.
 | `console` | a record per console line: `level` (`info`, `warn`, `error`) and `msg`, every line as it came, past the console's 100-line buffer. A warning repeated within a frame is one line with `times` (how many); one repeated every frame is one line per frame, so it is found in any look-back |
 | `loads` | a record per finished Play-mode scene load (`Scene.Load`, `Scene.LoadAsync`): `load_ms` and `steps = { <step> = ms }`. An edit-mode load (File → Open) is not timed step by step: its frame's `ms` shows it, beside its `Scene loaded from …` console line |
 | `audio` | a record per audio event, the fields `Debug.AudioEvents` returns, its own `tick` (the sim tick it played on) as `event_tick` |
+| `crash` | a panic (one `catch_unwind` caught included) or a lost GPU device: `msg` is the panic's thread, place, message and backtrace, or the GPU's words. It is appended to the segment being written by the crashing thread, at once, so it is the log's last line when the process ended there, and it is written whatever the other channels say. It sits ahead of the frame lines still waiting in the writer's buffer, which `t` orders; it has no `tick` (`0`). A crash before the log's first line is written finds no file open and is on stderr alone |
 
 **The read.** `last_seconds` keeps the records from the last that many seconds of
 the wall clock; `over_ms` keeps the frame records slower than that and names each
