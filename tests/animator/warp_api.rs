@@ -15,12 +15,9 @@ use super::{run, scene_with_animator};
 
 fn target(scene: &Rc<RefCell<Scene>>, id: u32, name: &str) -> Option<WarpTarget> {
     let s = scene.borrow();
-    s.world
-        .animator(id)
-        .unwrap()
-        .warp_targets
-        .get(name)
-        .cloned()
+    let anim = s.world.animator(id).unwrap();
+    let target = anim.warp_targets.get(name).cloned();
+    target
 }
 
 #[test]

@@ -62,10 +62,9 @@ pub(super) fn step(
     dt: f32,
     layer_base: usize,
     rooted: Option<(&SkinData, &RootBone)>,
-    root: &mut Option<RootMotion>,
-) -> (Vec<Crossed>, Option<Warp>) {
+    (root, warp): (&mut Option<RootMotion>, &mut Option<Warp>),
+) -> Vec<Crossed> {
     let (montages, speed, targets) = (&mut anim.montages, anim.speed, &anim.warp_targets);
-    let mut warp = None;
     let mut events: Vec<Crossed> = std::mem::take(&mut montages.pending)
         .into_iter()
         .map(|info| Crossed {
@@ -102,7 +101,7 @@ pub(super) fn step(
         if let Some(r) = rooted {
             add_root(m, clips, r, &segments, root);
             // The topmost montage's window warps.
-            warp = montage_warp(m, clips, r, &segments, targets).or(warp);
+            *warp = montage_warp(m, clips, r, &segments, targets).or(warp.take());
         }
         if m.out.is_some_and(|o| o.elapsed >= o.duration) {
             events.push(event(MONTAGE_END, 1.0, Some(m.event())));
@@ -111,7 +110,7 @@ pub(super) fn step(
     montages
         .playing
         .retain(|m| !m.out.is_some_and(|o| o.elapsed >= o.duration));
-    (events, warp)
+    events
 }
 
 #[derive(Clone, Copy, Debug)]

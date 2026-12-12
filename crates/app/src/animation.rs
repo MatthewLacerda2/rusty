@@ -17,7 +17,7 @@ use layers::{compose, mask_slots, LayerPose};
 use motion::MotionContext;
 use root_motion::RootBone;
 pub use root_motion::Warp;
-use rusty_asset::animation_graph::{AnimationGraph, LayerBlending};
+use rusty_asset::animation_graph::{AnimationGraph, GraphLayer, LayerBlending};
 use rusty_asset::mesh_data::{JointTransform, SkinData};
 use rusty_components::{
     AnimatorComponent, MeshComponent, Playback, RootMotion, TransformComponent,
@@ -186,22 +186,27 @@ fn step_playheads(
         if state.weight > 0.0 {
             events.extend(layer_events);
         }
-        let covering = graph_layers.get(i).zip(skin).zip(bone.as_ref());
-        let covering = covering.filter(|((layer, skin), bone)| {
-            state.weight > 0.0 && mask_slots(skin, &layer.mask).get(bone.slot()) == Some(&true)
-        });
-        if let (Some(delta), Some(((layer, _), _))) = (layer_root, covering) {
+        let covering = covering(graph_layers.get(i), rooted, state.weight);
+        if let (Some(delta), Some(layer)) = (layer_root, covering) {
             let below = root.unwrap_or_default();
             root = Some(stack(below, delta, layer.blending, state.weight));
         }
     }
     // Montage layer indices start past the base layer (0) and every extra layer (1 to len).
-    let base = graph_layers.len() + 1;
-    let (montage_events, montage_warp) = montage::step(anim, clips, dt, base, rooted, &mut root);
-    events.extend(montage_events);
-    warp = montage_warp.or(warp);
+    let (base, into) = (graph_layers.len() + 1, (&mut root, &mut warp));
+    events.extend(montage::step(anim, clips, dt, base, rooted, into));
     events::sort(&mut events);
     Stepped { events, root, warp }
+}
+
+/// Its mask covers the root bone.
+fn covering<'g>(
+    layer: Option<&'g GraphLayer>,
+    rooted: Option<(&SkinData, &RootBone)>,
+    weight: f32,
+) -> Option<&'g GraphLayer> {
+    let (skin, bone) = rooted?;
+    layer.filter(|l| weight > 0.0 && mask_slots(skin, &l.mask).get(bone.slot()) == Some(&true))
 }
 
 /// The stride follows the legs: root motion is the hips track's travel, which the lengths

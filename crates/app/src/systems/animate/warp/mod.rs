@@ -5,11 +5,38 @@ use glam::{Quat, Vec3};
 
 use crate::animation::root_motion::{wrap_angle, yaw_of};
 use crate::animation::Warp;
-use rusty_components::RootMotion;
+use rusty_components::{AnimatorComponent, RootMotion};
 
 /// Metres: less authored travel left is an in-place clip, whose offset spreads over time.
 const IN_PLACE: f32 = 1e-4;
 const TURN_IN_PLACE: f32 = 1e-4;
+
+/// The step's world-space `motion`, warped when root motion `applies`; else the window's name,
+/// to warn of once, until root motion is on again.
+pub(super) fn apply(
+    anim: &mut AnimatorComponent,
+    warp: Option<Warp>,
+    (motion, applies): (RootMotion, bool),
+    world: impl Fn(RootMotion) -> RootMotion,
+    origin: (Vec3, Quat),
+) -> (RootMotion, Option<String>) {
+    let state = &mut anim.root_motion;
+    let Some(warp) = warp else {
+        state.warned_warp &= !applies;
+        return (motion, None);
+    };
+    if !applies {
+        let first = !std::mem::replace(&mut state.warned_warp, true);
+        return (motion, first.then(|| warp.target.name.clone()));
+    }
+    state.warned_warp = false;
+    let warp = Warp {
+        authored: world(warp.authored),
+        remaining: world(warp.remaining),
+        ..warp
+    };
+    (warped(motion, &warp, origin), None)
+}
 
 /// All world space.
 pub(super) fn warped(

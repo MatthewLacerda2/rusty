@@ -1,6 +1,6 @@
 use glam::{Mat4, Quat, Vec3};
 
-use crate::animation::{self, Warp};
+use crate::animation;
 use crate::resources::Resources;
 use crate::world::World;
 use apply::apply_root_motion;
@@ -36,16 +36,8 @@ pub(crate) fn animate(world: &mut World, res: &mut Resources) {
                 .map_or(RootMotion::ZERO, |m| to_world(m, frame, model));
             let applies = anim.applies_root_motion(skin);
             let world = |m| to_world(m, frame, model);
-            let warp = stepped.warp.map(|w| Warp {
-                authored: world(w.authored),
-                remaining: world(w.remaining),
-                ..w
-            });
-            let motion = match (&warp, applies) {
-                (Some(w), true) => warp::warped(motion, w, origin),
-                _ => motion,
-            };
-            let idle_warp = idle_warp(anim, warp.as_ref(), applies);
+            let (motion, idle_warp) =
+                warp::apply(anim, stepped.warp, (motion, applies), world, origin);
             measured(anim, motion, applies);
             let unknown = skin.and_then(|skin| unknown_bone(anim, skin));
             let writes = mesh.map(|m| animation::bone_writes(anim, m, graph));
@@ -56,18 +48,7 @@ pub(crate) fn animate(world: &mut World, res: &mut Resources) {
         let Some(((states, crossed), writes, applied, (unknown, idle_warp))) = stepped else {
             continue;
         };
-        if let Some(window) = idle_warp {
-            let name = s.world.name(id).map(|n| n.clone()).unwrap_or_default();
-            res.console.borrow_mut().warn(format!(
-                "Animator on '{name}' ({id}): warp window '{window}' has a target but root motion is not applied; it plays as authored (Animator.SetApplyRootMotion)"
-            ));
-        }
-        if let Some(bone) = unknown {
-            let name = s.world.name(id).map(|n| n.clone()).unwrap_or_default();
-            res.console.borrow_mut().warn(format!(
-                "Animator on '{name}' ({id}): root bone '{bone}' is not in its skeleton; root motion moves nothing"
-            ));
-        }
+        warn(&s, res, id, (unknown, idle_warp));
         let queue = &mut res.animation_events;
         queue.states.extend(states.into_iter().map(|c| (id, c)));
         let events = crossed.into_iter().map(|e| (id, e.name, e.montage));
@@ -157,16 +138,23 @@ fn unknown_bone(
     Some(anim.root_bone.clone())
 }
 
-/// Once, until root motion is on again.
-fn idle_warp(anim: &mut AnimatorComponent, warp: Option<&Warp>, applies: bool) -> Option<String> {
-    let state = &mut anim.root_motion;
-    if applies {
-        state.warned_warp = false;
-        return None;
+fn warn(
+    s: &Scene,
+    res: &Resources,
+    id: u32,
+    (unknown, idle_warp): (Option<String>, Option<String>),
+) {
+    let name = || s.world.name(id).map(|n| n.clone()).unwrap_or_default();
+    if let Some(window) = idle_warp {
+        res.console.borrow_mut().warn(format!(
+            "Animator on '{}' ({id}): warp window '{window}' has a target but root motion is not applied; it plays as authored (Animator.SetApplyRootMotion)", name()
+        ));
     }
-    let warp = warp.filter(|_| !state.warned_warp)?;
-    state.warned_warp = true;
-    Some(warp.target.name.clone())
+    if let Some(bone) = unknown {
+        res.console.borrow_mut().warn(format!(
+            "Animator on '{}' ({id}): root bone '{bone}' is not in its skeleton; root motion moves nothing", name()
+        ));
+    }
 }
 
 fn model_in_entity(skin: Option<&SkinData>) -> Option<Mat4> {
