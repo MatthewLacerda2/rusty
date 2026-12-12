@@ -1,10 +1,9 @@
-//! The panic hook: a panic's message, place and backtrace go through the one logger.
-//! Nothing else is written at a crash: a backup of a scene mid-change could be broken.
+//! The panic hook: the message, place and backtrace go through the one logger, then
+//! to `stderr` and the crash sink (the frame log's file), which no filter reaches.
+//! Nothing else is written at a crash: a scene backup mid-change could be broken.
 
 use std::any::Any;
 use std::backtrace::Backtrace;
-
-use log::{Level, Log};
 
 /// Every binary's (`rusty::init`). A test binary keeps std's hook: its panics are its
 /// failures, reported by the test runner.
@@ -19,21 +18,16 @@ pub fn install() {
         let text = report(thread.name(), &place, &message, &Backtrace::force_capture());
         log::error!("[Panic] {text}");
         log::logger().flush();
-        // The console's copy dies with the process: stderr must hold it.
-        if !reaches_stderr(crate::installed_stderr()) {
-            eprintln!("[Panic] {text}");
-        }
+        // A filter (`RUST_LOG`, `quietly`) may have dropped the record: twice beats lost.
+        emit(&text, &mut std::io::stderr());
     }));
 }
 
-/// Whether the hook's own record prints on `stderr` (`rusty_logging::init`'s, `None`
-/// when another logger or none holds the process), not whether any logger takes it.
-pub fn reaches_stderr(stderr: Option<&env_logger::Logger>) -> bool {
-    let metadata = log::Metadata::builder()
-        .level(Level::Error)
-        .target(module_path!())
-        .build();
-    stderr.is_some_and(|stderr| stderr.enabled(&metadata))
+/// What no filter reaches: the panic's line on `stderr` and the crash sink's copy.
+pub fn emit(text: &str, stderr: &mut dyn std::io::Write) {
+    let line = format!("[Panic] {text}");
+    let _ = writeln!(stderr, "{line}");
+    crate::crashed(&line);
 }
 
 pub fn report(thread: Option<&str>, place: &str, message: &str, trace: &Backtrace) -> String {

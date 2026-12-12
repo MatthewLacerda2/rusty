@@ -79,10 +79,12 @@ fn query(opts: Option<Table>) -> mlua::Result<LogQuery> {
     query.limit = whole_count(&opts, "FrameLog", "limit")?;
     query.channel = opts.get::<Option<String>>("channel")?;
     if let Some(ch) = &query.channel {
-        if !LogChannels::NAMES.contains(&ch.as_str()) && ch != "dropped" {
+        if !LogChannels::NAMES.contains(&ch.as_str())
+            && !["dropped", "crash"].contains(&ch.as_str())
+        {
             let known = LogChannels::NAMES.join(", ");
             return Err(err(&format!(
-                "FrameLog: channel {ch:?} is none of {known}, dropped"
+                "FrameLog: channel {ch:?} is none of {known}, dropped, crash"
             )));
         }
     }
