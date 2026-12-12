@@ -6,7 +6,9 @@ use rusty_asset::SkinData;
 impl Scene {
     pub fn build_skin_palettes(&mut self) {
         let mut palette = Vec::new();
-        for owner in self.skinned_ids() {
+        // Each owner's palette reads only its own bones, so the walk's order is free.
+        let owners: Vec<u32> = self.world.skinned_owners().iter().copied().collect();
+        for owner in owners {
             if self.skin_palette(owner, &mut palette) {
                 self.world.set_pose_palette(owner, &palette);
             }
