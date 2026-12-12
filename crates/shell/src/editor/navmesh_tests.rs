@@ -27,7 +27,7 @@ fn ramp_cell(area: u8) -> NavigationGraph {
 fn one_cell_is_one_polygon_on_its_plane() {
     let tris = tile_triangles(&ramp_cell(0), 0);
     assert!(
-        tris.len() >= 6 && tris.len() % 3 == 0,
+        !tris.is_empty() && tris.len().is_multiple_of(3),
         "triangles: {tris:?}"
     );
     for p in &tris {

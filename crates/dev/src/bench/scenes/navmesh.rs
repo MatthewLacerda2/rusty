@@ -4,10 +4,10 @@
 use std::time::Instant;
 
 use super::report::SceneReport;
-use rusty_navigation::NavigationGraph;
-use rusty_scene::Scene;
+use rusty_app::GameWorld;
 
-pub(super) fn push(report: &mut SceneReport, scene: &Scene, nav: &mut NavigationGraph) {
+pub(super) fn push(report: &mut SceneReport, world: &GameWorld) {
+    let (scene, mut nav) = (world.scene().borrow(), world.nav().borrow_mut());
     if nav.polygon_count() == 0 {
         return;
     }
@@ -18,7 +18,7 @@ pub(super) fn push(report: &mut SceneReport, scene: &Scene, nav: &mut Navigation
     let busiest = nav.polygon_tiles().max_by_key(|(k, m)| (m.polys.len(), *k));
     if let Some((key, _)) = busiest {
         let start = Instant::now();
-        nav.rebuild_tile(scene, key);
+        nav.rebuild_tile(&scene, key);
         report.push_value("nav_tile_rebuild_ms", ms(start));
     }
     if let Some((lo, hi)) = nav.walkable_aabb() {

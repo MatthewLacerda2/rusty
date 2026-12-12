@@ -146,11 +146,7 @@ pub fn bench(
     if let Some(r) = harness.renderer() {
         push_gpu_memory(&mut report, r);
     }
-    {
-        let world = harness.world.borrow();
-        let scene = world.scene().borrow();
-        navmesh::push(&mut report, &scene, &mut world.nav().borrow_mut());
-    }
+    navmesh::push(&mut report, &harness.world.borrow());
     notes::push_lights(&mut report, lights);
     let own = root.join(format!("assets/scenes/{scene}.scene"));
     report
