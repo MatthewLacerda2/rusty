@@ -94,8 +94,6 @@ authored_fields!(scene_state {
         ui_time: Frame, No;
         inspected_reflection_probe: EditRuntime, No;
         mesh_reads: Follow, No;
-        // A cache keyed by the scene's id and its revisions: a stale one re-reads itself.
-        lighting_watch: Frame, No;
         disk_text: DiskRecord, No;
         bake_files: DiskRecord, No;
         history: History, No;

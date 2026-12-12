@@ -1,5 +1,5 @@
 //! The scene's lightmap inputs, kept from the World's change logs: an edit frame re-hashes
-//! only what changed. Interior mutability: readers hold `&Scene`.
+//! only what changed. Interior mutability: a holder reads it through `&self`.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -85,31 +85,27 @@ impl Cursors {
 }
 
 impl Watch {
-    /// For `state::marks`: a line said, which no lifecycle should repeat.
-    pub(crate) fn mark(&self) {
-        self.0.borrow_mut().said = Some("marked".into());
-    }
-
-    pub(crate) fn marked(&self) -> bool {
-        self.0.borrow().said.as_deref() == Some("marked")
-    }
-}
-
-impl Scene {
-    pub fn lighting_out_of_date(&self) -> OutOfDate {
-        self.lighting_watch.0.borrow_mut().follow(self);
-        self.lighting_watch.0.borrow().report.clone()
+    pub fn out_of_date(&self, scene: &Scene) -> OutOfDate {
+        self.0.borrow_mut().follow(scene);
+        self.0.borrow().report.clone()
     }
 
     /// Says each new out-of-date answer once, and again after a load.
-    pub fn watch_lighting(&self, path: Option<&str>) {
-        let mut state = self.lighting_watch.0.borrow_mut();
-        state.follow(self);
-        let line = state.report.line(&scene_label(self, path));
+    pub fn say(&self, scene: &Scene, path: Option<&str>) {
+        let mut state = self.0.borrow_mut();
+        state.follow(scene);
+        let line = state.report.line(&scene_label(scene, path));
         if line.is_some() && line != state.said {
             log::warn!("[Lighting] {}", line.as_deref().unwrap_or_default());
         }
         state.said = line;
+    }
+}
+
+impl Scene {
+    /// Re-hashes all: a caller asking every frame keeps a `Watch`.
+    pub fn lighting_out_of_date(&self) -> OutOfDate {
+        Watch::default().out_of_date(self)
     }
 }
 

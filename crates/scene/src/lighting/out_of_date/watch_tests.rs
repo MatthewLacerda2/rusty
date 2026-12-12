@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::{BakedInputs, ChangeKind};
+use super::{BakedInputs, ChangeKind, Watch};
 use crate::create::default_light;
 use crate::test_levels::block;
 use crate::Scene;
@@ -40,8 +40,14 @@ fn bake(scene: &mut Scene) {
     scene.lightmaps.inputs = inputs;
 }
 
+thread_local! {
+    static WATCH: Watch = Watch::default();
+}
+
+/// The kept watch's answer, held equal to a look from scratch.
 fn whats(scene: &Scene) -> Vec<(ChangeKind, String, String)> {
-    let report = scene.lighting_out_of_date();
+    let report = WATCH.with(|w| w.out_of_date(scene));
+    assert_eq!(report, scene.lighting_out_of_date(), "kept equals fresh");
     let rows = report.changes.into_iter();
     rows.map(|c| (c.kind, c.name, c.what)).collect()
 }
@@ -130,11 +136,12 @@ fn a_recoloured_material_reports_its_mesh_changed() {
 #[test]
 fn the_console_hears_each_answer_once() {
     let (mut scene, [floor, ..]) = baked();
-    let quiet = rusty_test_support::logs::during(|| scene.watch_lighting(Some("a/shop.scene")));
+    let watch = Watch::default();
+    let quiet = rusty_test_support::logs::during(|| watch.say(&scene, Some("a/shop.scene")));
     assert!(quiet.is_empty(), "up to date: {quiet:?}");
     scene.world.transform_mut(floor).unwrap().position.z += 2.0;
     let said = rusty_test_support::logs::during(|| {
-        (0..3).for_each(|_| scene.watch_lighting(Some("a/shop.scene")));
+        (0..3).for_each(|_| watch.say(&scene, Some("a/shop.scene")));
     });
     assert_eq!(said.len(), 1, "once, not every frame: {said:?}");
     assert!(said[0].contains("shop.scene: lighting is out of date (1 static mesh moved)"));

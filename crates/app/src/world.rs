@@ -24,7 +24,9 @@ impl super::GameWorld {
         self.resources.model_writes.follow(&mut scene);
         scene.build_skin_palettes();
         let path = self.resources.script_manager.scene_path_cell();
-        scene.watch_lighting(path.borrow().as_deref());
+        self.resources
+            .lighting_watch
+            .say(&scene, path.borrow().as_deref());
     }
 
     /// One paused frame: only queued `Time.Step(n)` steps advance the world, each one

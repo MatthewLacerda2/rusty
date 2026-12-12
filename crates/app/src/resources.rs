@@ -55,6 +55,23 @@ pub struct Resources {
     pub(super) tap: Option<Box<dyn super::TickTap>>,
     pub(super) loading: super::scene_load::Loading,
     pub(super) model_writes: rusty_edit::model_writes::ModelWrites,
+    pub(super) lighting_watch: rusty_scene::lighting::out_of_date::Watch,
+}
+
+type SharedCells = (
+    Rc<RefCell<Storage>>,
+    Rc<RefCell<ScreenSize>>,
+    Rc<RefCell<Application>>,
+);
+
+fn shared_cells(script_manager: &mut ScriptManager) -> SharedCells {
+    let storage = Rc::new(RefCell::new(Storage::new()));
+    script_manager.set_storage(Rc::clone(&storage));
+    let screen = Rc::new(RefCell::new(ScreenSize::default()));
+    script_manager.set_screen_cell(Rc::clone(&screen));
+    let application = Rc::new(RefCell::new(Application::new()));
+    script_manager.set_application_cell(Rc::clone(&application));
+    (storage, screen, application)
 }
 
 fn audio_cell(
@@ -87,14 +104,9 @@ impl Resources {
             Rc::clone(&time),
         );
         let physics = script_manager.physics_cell();
-        let storage = Rc::new(RefCell::new(Storage::new()));
-        script_manager.set_storage(Rc::clone(&storage));
+        let (storage, screen, application) = shared_cells(&mut script_manager);
         let audio = audio_cell(scene, &physics, &mut script_manager);
-        let screen = Rc::new(RefCell::new(ScreenSize::default()));
-        script_manager.set_screen_cell(Rc::clone(&screen));
         let event_system = script_manager.event_system_cell();
-        let application = Rc::new(RefCell::new(Application::new()));
-        script_manager.set_application_cell(Rc::clone(&application));
         Self {
             input,
             nav,
@@ -127,6 +139,7 @@ impl Resources {
             tap: None,
             loading: Default::default(),
             model_writes: Default::default(),
+            lighting_watch: Default::default(),
         }
     }
 

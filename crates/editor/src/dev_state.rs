@@ -18,6 +18,7 @@ pub struct DevEditorState {
     /// settings are the scene's own (`Scene::lighting_settings`).
     pub lightmap_bake: Option<super::inspector::assets::scene::bake::ActiveBake>,
     pub bake_queue: super::inspector::assets::scene::bake_queue::QueueState,
+    pub lighting_watch: rusty_scene::lighting::out_of_date::Watch,
 }
 
 #[cfg(test)]
