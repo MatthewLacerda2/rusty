@@ -25,12 +25,13 @@ issue` answer 403 in a cloud session). Nothing else carries over between turns.
 you review, and name in `--reviewed`:
 
 - **`stage: stop: <why>`**: post nothing, and end with that line. A draft, a
-  `hold`, a verdict that still holds for the head, a record with no verdict line
+  `hold` nobody answered, a verdict that still holds for the head, a record with no verdict line
   (someone decided by hand) and a closed pull request all stop here.
 - **`stage: review`**: no record yet; go to step 3.
 - **`stage: reread`**: a verdict was given on an older head and commits of its own
   followed (a round came back); go to step 5. `rounds sent: K of 2` says how many
-  `round` verdicts it has had.
+  `round` verdicts it has had. A `hold` the orchestrator answered with a round, whose
+  commits came back with fewer than two rounds sent, is a reread too; after two it stops.
 
 ## 3. Review (the first pass)
 

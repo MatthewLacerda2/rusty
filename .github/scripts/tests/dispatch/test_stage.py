@@ -50,10 +50,23 @@ class Where(unittest.TestCase):
             self.assertEqual(found.what, stage.STOP, word)
             self.assertIn("holds for", found.why)
 
-    def test_a_hold_stops_whatever_followed(self):
-        found = stage.where(pull(), [verdict("hold")], current=False)
+    def test_a_hold_on_the_head_or_with_only_merges_after_stops(self):
+        found = stage.where(pull(), [verdict("hold")], current=True)
         self.assertEqual(found.what, stage.STOP)
         self.assertIn("decision for the user", found.why)
+        self.assertEqual(stage.where(pull(), [verdict("hold")], None).what, stage.STOP)
+
+    def test_an_answered_hold_is_a_reread_under_two_rounds(self):
+        for sent in (0, 1):
+            rounds = [verdict("round", at=f"2026-11-1{i}T10:00:00Z") for i in range(sent)]
+            found = stage.where(pull(), [*rounds, verdict("hold", at="2026-11-20T10:00:00Z")], current=False)
+            self.assertEqual((found.what, found.rounds), (stage.REREAD, sent))
+
+    def test_a_hold_after_two_rounds_stays_the_orchestrators(self):
+        rounds = [verdict("round", at=f"2026-11-1{i}T10:00:00Z") for i in range(2)]
+        found = stage.where(pull(), [*rounds, verdict("hold", at="2026-11-20T10:00:00Z")], current=False)
+        self.assertEqual(found.what, stage.STOP)
+        self.assertIn("orchestrator", found.why)
 
     def test_an_unread_compare_stops(self):
         self.assertIn("did not show", stage.where(pull(), [verdict("round")], None).why)
