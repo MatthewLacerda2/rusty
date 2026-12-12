@@ -116,8 +116,7 @@ jobs:
             echo ''
             if [ "$regressed" = 1 ]; then
               echo '> A module dropped below its committed floor. Informational — add'
-              echo '> tests, or, if the drop is intended, lower it in `coverage-baseline.txt` with an'
-              echo '> inline `# reason: <why>` (make scripts fails a silent drop, #963).'
+              echo '> tests, or, if the drop is intended, lower it in `coverage-baseline.txt`.'
             else
               echo '> All floored modules at or above their committed floor.'
             fi

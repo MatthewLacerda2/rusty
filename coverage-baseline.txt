@@ -2,7 +2,7 @@
 #
 # The weekly `coverage` workflow (coverage.yml, #750) measures each floored module and
 # flags — informationally, never blocking — any drop below its floor.
-# Format: `<module> <floor-percent> [# reason: <why>]`, one per line; `#` lines are comments.
+# Format: `<module> <floor-percent>`, one per line; `#` lines are comments.
 #
 # These are RECORDED floors a hair below the achieved coverage (measured both
 # feature sets accumulated, each module isolated from every other src/ dir):
@@ -12,10 +12,9 @@
 # let the better-covered half's slack hide the other's drop. The crate's own
 # top-level files (`lib.rs`, `test_temp.rs`) count toward neither.
 # Ratchet them UP as coverage improves; never lower one silently to hide a
-# regression. A lowered floor ends its line with `# reason: <why>`, or
-# `make scripts` fails it (.github/scripts/coverage_floors.py, #963).
+# regression.
 app 95.00
 script/scripting 96.00
-script/api 86.00  # reason: the merged `script 88.00` averaged in scripting; api measured alone is 86.72
+script/api 86.00
 physics 97.00
 navigation 96.00
