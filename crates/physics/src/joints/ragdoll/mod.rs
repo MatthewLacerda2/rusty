@@ -77,8 +77,6 @@ fn depth(scene: &Scene, id: u32) -> usize {
 }
 
 #[cfg(test)]
-#[path = "ragdoll_cost_tests.rs"]
 mod cost_tests;
 #[cfg(test)]
-#[path = "ragdoll_walk_tests.rs"]
 mod walk_tests;
