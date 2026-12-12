@@ -45,7 +45,7 @@ impl SceneRest {
         rusty_scene::skeleton::strip_bones(&mut entities);
         let mut data = self.data;
         let ids: BTreeSet<u32> = entities.iter().map(|e| e.id).collect();
-        data.lightmaps = data.lightmaps.for_document(&ids);
+        data.lightmaps = data.lightmaps.for_document(&ids, None);
         data.entities = entities;
         data
     }

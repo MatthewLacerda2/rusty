@@ -136,6 +136,8 @@ fn file_takes(scene: &Scene, handle: u32, path: &str) -> bool {
 }
 
 #[cfg(test)]
+mod backup_tests;
+#[cfg(test)]
 mod file_tests;
 #[cfg(test)]
 mod job_tests;
