@@ -22,8 +22,8 @@ it is, the input that shows it and where you found it. Class a bug first
 (`filing-a-bug.md`): the earlier cases of its kind (search answers 403 here, so
 page the REST issue list and grep it), a case or a symptom with the fix that
 scales, one `Kind:` line. An instance of an open root issue goes on that issue as
-a comment. A finding that fails the approval test (it questions the engine's
-design or a convention) is one comment on the open issue titled `Decisions for the
+a comment. A finding that questions the engine's design or a convention
+(root `CLAUDE.md`, *Take the initiative*) is one comment on the open issue titled `Decisions for the
 operator [YYYY-MM-DD]` (page the open issues over REST for the title's prefix; none
 open: create one, labels `human` and `infrastructure`, first line `Human: questions
 for the operator, not work; never started.`), never an issue. The comment's first
@@ -72,6 +72,12 @@ nothing to wait for.
   reads it, labels it `queue`, and the watch merges it the moment its CI is
   green. **Never add the `queue` label yourself**: it is the orchestrator's
   go-ahead after reading your diff.
+- **A hook holds the gates' half of that claim** (`ready_gate.py`): readying is
+  refused unless the gates are stamped at the PR's head on a clean checkout, and
+  the refusal names each missing gate and its command. A gate stamps only the
+  commit it ran on, so **commit before the gates, not after**: a gate run on
+  uncommitted edits stamps nothing usable. A merge of `main` with no hand edit
+  keeps the stamps (*Update once, last*).
 - For a proof run on a draft, dispatch the workflow on the branch instead of
   readying: `gh workflow run ci.yml --ref <branch>` (without `gh`, the GitHub MCP
   `actions_run_trigger` does the same). It runs the gates and nothing else.
@@ -133,9 +139,21 @@ nothing to wait for.
 
 What cloud coders' run logs taught; each one cost a coder real time.
 
-- **A tool call is moved to the background at ten minutes**, and you are woken
-  when it finishes. A cold `make gates` in the container takes longer than that,
-  so split it, one call each, so every result comes back in the call that ran it:
+- **Never let a tool call go to the background, and never end your turn while
+  one runs.** A cloud routine whose turn ends with a job in the background ends
+  for good: the job's result never comes back to it, and its pull request stays
+  a silent draft. So no `run_in_background`, and a call the harness moves to the
+  background at ten minutes is waited for in the foreground before anything else
+  (an `until` loop on its log, each check under ten minutes, until the log shows
+  the run ended). No check can see a coder's turn, so this rule is prose only.
+- **The session starts building `target/` for you.** The session-start hook
+  builds clippy's and the tests' compiles in the background (`target/warm.log`,
+  done at `warm: finished`; `docs/testing.md`, *A cloud session's warm-up*), so
+  read and write first. A gate that prints `Blocking waiting for file lock` is
+  waiting for that build: wait with it, never kill it.
+- **Every call fits in ten minutes.** A cold `make gates` in the container takes
+  far longer, and even warm, the whole `make test` does, so split them, one call
+  each, so every result comes back in the call that ran it:
   1. `make quick-gates` (seconds): the self-checks and every gate in the
      Makefile's `QUICK_GATES`. It is a Makefile fact, not a list copied here, so a
      gate added to the Makefile is run;
@@ -144,10 +162,15 @@ What cloud coders' run logs taught; each one cost a coder real time.
      when your diff can break it, as `make gates` does);
   4. `cargo nextest run --locked --no-run` (warms the default test build);
   5. `cargo nextest run --locked --features dev --no-run` (warms the `dev` one);
-  6. `make test` (now only runs: a few minutes).
-  On a warm branch, after an edit, one call per gate is enough.
+  6. `make test PART=<part>`, one call each, for each part in the order
+     `default`, `dev1`, `dev2`, `dev3`, `dev4`, `doc`: the default suite, the
+     `dev` suite in quarters, the doctests, each about five minutes on a warm build
+     at most. A red CI shard `build-test (dev, k/2)` is parts `dev<k>` and
+     `dev<k+2>`.
+  On a warm branch, after an edit, one call per gate (and per part of `make
+  test`) is enough.
 - **Run each heavy gate once, into a log, then grep it**:
-  `make test > target/test.log 2>&1; echo exit=$?`, then `grep` the log for what
+  `make test PART=dev1 > target/test-dev1.log 2>&1; echo exit=$?`, then `grep` the log for what
   failed. Re-running a gate to see a different slice of its output pays the
   whole run again.
 - **Exit 137 means out of memory**, not a failed test: rerun with
@@ -210,10 +233,12 @@ What cloud coders' run logs taught; each one cost a coder real time.
   **A `Round:` brief's session runs `make round-gates` instead**: `quick-gates`
   plus only the heavy gates and crate tests its diff against `origin/main` can
   break, or the full `make gates` for a change it cannot place (it says which).
-  On a warm `target/`, one call, into a log (`make round-gates >
-  target/round.log 2>&1; echo exit=$?`). On a cold one, run `make round-gates
-  ARGS=--plan` and then each command it prints in a call of its own (the
-  ten-minute limit above): they carry the proptest seed they need. The PR's CI
+  On a warm `target/` whose plan has no `make test PART=` line and a crate
+  or two, one call, into a log (`make round-gates > target/round.log 2>&1; echo
+  exit=$?`). Otherwise (a cold `target/`, a fallback to the full gates, many
+  crates) run `make round-gates ARGS=--plan` and then each command it prints in a
+  call of its own (the ten-minute limit above): they carry the proptest seed they
+  need, and its test runs come in `make test`'s parts. The PR's CI
   still runs everything, and a round that readies red comes back as any red PR.
   **A round's session ends like any other: by marking the pull request ready**
   once its gates are green (*Ready means finished*), even though the brief says
@@ -283,8 +308,8 @@ Beyond what changed, why, the effect and the decisions:
 - Open a **draft** PR on the first commit. Title carries `(#N)`. Body: what
   changed / why / effect / decisions, `Closes #N` (one line per issue).
 - **A PR that leaves its issue open writes `Refs #N`**, and never puts a closing
-  keyword next to a number it doesn't mean to close, even quoted or in backticks
-  (CLAUDE.md, *The closing-keyword trap*). The merge path refuses a keyword not
+  keyword next to a number it doesn't mean to close: GitHub closes an issue on
+  `closes #N` anywhere in a description, even quoted, negated or in backticks. The merge path refuses a keyword not
   alone on its line, so write `Closes #N` on a line of its own.
 - Push often: a dead container takes its uncommitted work with it.
 - Green gates and a branch that holds the latest `main` → mark the PR **ready for
@@ -295,8 +320,7 @@ Beyond what changed, why, the effect and the decisions:
   (`independent-review`): it dispatches a reviewer that never saw your
   reasoning, which one you spawn cannot be. A brief that says the PR "gets an
   independent review" means the orchestrator will run one.
-- ≈3 attempts at the same failure, or a decision that is genuinely the user's:
-  leave the PR as draft with the reason in its description, comment on the
+- A decision that is genuinely the user's: leave the PR as draft with the reason in its description, comment on the
   issue, its first line preferably `Standing down` (a draft that stays a draft
   raises no event, so the comment is what `make queue-events` passes to the
   orchestrator; never open it with `Brief` or `Context update`, which it skips

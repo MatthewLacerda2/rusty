@@ -27,7 +27,8 @@ export PROPTEST_RNG_SEED ?= $(PROPTEST_SEED)
 
 # The gates, in the order `make gates` runs them. The quick ones take seconds; the
 # heavy ones compile, so a cold run passes a cloud tool call's ten-minute limit and
-# is split (`make quick-gates`, then each heavy gate; cloud-brief.md, *The container*).
+# is split (`make quick-gates`, then each heavy gate, `make test` by its PART=s;
+# cloud-brief.md, *The container*).
 # `deny` sits last: its failures are about dependencies (and it needs the network),
 # so a code failure reports first. GATES is exactly the two lists joined —
 # `make scripts` (test_gate_mirror.py) fails when it is anything else.
@@ -36,10 +37,14 @@ HEAVY_GATES := clippy doc test fuzz-check deny
 GATES := $(QUICK_GATES) $(HEAVY_GATES)
 # Checks on the gate runner itself, run before any gate.
 SELF_CHECKS := target-dir inventory
+# Each gate verb that passes stamps `target/gates/<gate>` with the commit it ran on,
+# and the ready-gate hook (.claude/hooks/ready-gate.sh) refuses to ready a pull
+# request whose gates are not stamped at its head (gate_stamp.py's docstring).
+STAMP := python3 .github/scripts/gate_stamp.py
 
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
-.PHONY: help setup compile-cache check gates quick-gates pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene bench-ab bless-converters fuzz-lock
+.PHONY: help setup compile-cache check gates quick-gates stamp-begin pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene bench-ab bless-converters fuzz-lock
 
 help: ## List the verbs
 	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | \
@@ -79,11 +84,18 @@ compile-cache: ## Switch the worktrees' compile cache on (needs sccache); rerun 
 # Under `make gates`, `fuzz-check` builds only when the diff can break the fuzz
 # build, as CI's job does; `make fuzz-check` by name always builds.
 gates: FUZZ_CHECK := --if-changed
-gates: $(SELF_CHECKS) $(GATES) ## Everything CI blocks on, fastest-failing first
+gates: stamp-begin $(SELF_CHECKS) $(GATES) ## Everything CI blocks on, fastest-failing first
+	@$(STAMP) end gates
 	@echo "gates: all green"
 
-quick-gates: $(SELF_CHECKS) $(QUICK_GATES) ## The seconds-long gates and self-checks (all but HEAVY_GATES)
+quick-gates: stamp-begin $(SELF_CHECKS) $(QUICK_GATES) ## The seconds-long gates and self-checks (all but HEAVY_GATES)
+	@$(STAMP) end quick-gates
 	@echo "quick-gates: all green"
+
+# The first prerequisite of `gates` and `quick-gates`: their work is in the other
+# prerequisites, so the state their stamp records is noted before those run.
+stamp-begin:
+	@$(STAMP) begin $(filter gates quick-gates,$(MAKECMDGOALS))
 
 # A `Round:` session's gates (#2452): quick-gates, then only the heavy gates and
 # crate tests the branch's diff against origin/main can break; a change it cannot
@@ -179,16 +191,20 @@ docrefs: ## [gate] Paths, make verbs and namespaces written in the docs exist
 	python3 .github/scripts/docrefs.py
 
 clippy: ## [gate] Clippy: default, dev, the no-editor player build, and tools/lint
+	@$(STAMP) begin clippy
 	cargo clippy --all-targets -- -D warnings
 	cargo clippy --all-targets --features dev -- -D warnings
 	cargo clippy --all-targets --no-default-features -- -D warnings
 	cargo clippy --manifest-path tools/lint/Cargo.toml --all-targets --locked -- -D warnings
+	@$(STAMP) end clippy
 
 # No separate build gate: `cargo test` compiles every binary its feature set
 # enables, exactly as CI relies on (#482).
 doc: ## [gate] Rustdoc with warnings denied, both feature sets
+	@$(STAMP) begin doc
 	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked
 	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --features dev
+	@$(STAMP) end doc
 
 # The default feature set's tests but the gpu group, which the dev set runs: `dev`
 # adds to the default features, so it builds and draws theirs too (docs/testing.md,
@@ -197,23 +213,37 @@ doc: ## [gate] Rustdoc with warnings denied, both feature sets
 # `-E 'not group(gpu*) | (group(gpu*) & package(rusty-<crate>))'`.
 DEFAULT_SUITE := -E 'not group(gpu*)'
 
-# All four runs go on when one fails, as nextest does inside a run (fail-fast off), so
+# The parts of `make test`, each a run that fits one cloud tool call on a warm build
+# (cloud-brief.md, *The container*): `default` (the default suite), `dev1` to `dev4`
+# (the `dev` suite by nextest's `--partition count:k/4`: one of ci.yml's two `dev`
+# shards took about ten minutes in a 4-core container, so a part is half a shard;
+# `count:` nests, so CI's shard k/2 is parts `dev<k>` and `dev<k+2>`) and `doc` (both
+# doctest runs). PART=<part> (or several, space-separated) runs only those; plain
+# `make test`, so `make gates`, runs them all.
+TEST_PARTS := default dev1 dev2 dev3 dev4 doc
+ifneq ($(filter-out $(TEST_PARTS),$(PART)),)
+$(error PART=$(PART): `make test`'s parts are $(TEST_PARTS); name one or more, or leave PART out to run them all)
+endif
+# `true` when PART is unset or names part $(1), for the recipe's `if`.
+test_part = $(if $(PART),$(if $(filter $(1),$(PART)),true,false),true)
+
+# Every run goes on when one fails, as nextest does inside a run (fail-fast off), so
 # one `make test` reports every failure: each run under its own header, and the last
-# line names the runs that failed. The default pass is `DEFAULT_SUITE`, as CI's
-# default entry runs it.
-test: ## [gate] Engine tests (nextest) and doctests, both feature sets (the GPU tests in dev's), on the gates' proptest seed
+# line names the parts that failed; each part that passed is stamped `test-<part>`
+# (`STAMP`). The default pass is `DEFAULT_SUITE`, as CI's default entry runs it.
+test: ## [gate] Engine tests (nextest) and doctests, both feature sets (the GPU tests in dev's), on the gates' proptest seed; PART= runs one part
 	@command -v cargo-nextest >/dev/null 2>&1 || { \
 		echo "test: cargo-nextest is not installed — cargo install --locked cargo-nextest"; exit 1; }
-	@failed=; \
-	echo "== make test: nextest (default)"; \
-	$(TEST) $(DEFAULT_SUITE) || failed="$$failed, nextest (default)"; \
-	echo "== make test: nextest (dev)"; \
-	$(TEST) --features dev || failed="$$failed, nextest (dev)"; \
-	echo "== make test: doctests (default)"; \
-	cargo test --doc --locked || failed="$$failed, doctests (default)"; \
-	echo "== make test: doctests (dev)"; \
-	cargo test --doc --locked --features dev || failed="$$failed, doctests (dev)"; \
-	if [ -n "$$failed" ]; then echo "make test: failed: $${failed#, }"; exit 1; fi
+	@failed=; $(STAMP) begin $(addprefix test-,$(or $(PART),$(TEST_PARTS))); \
+	if $(call test_part,default); then echo "== make test: nextest (default)"; $(TEST) $(DEFAULT_SUITE) || failed="$$failed, default"; fi; \
+	if $(call test_part,dev1); then echo "== make test: nextest (dev, 1/4)"; $(TEST) --features dev --partition count:1/4 || failed="$$failed, dev1"; fi; \
+	if $(call test_part,dev2); then echo "== make test: nextest (dev, 2/4)"; $(TEST) --features dev --partition count:2/4 || failed="$$failed, dev2"; fi; \
+	if $(call test_part,dev3); then echo "== make test: nextest (dev, 3/4)"; $(TEST) --features dev --partition count:3/4 || failed="$$failed, dev3"; fi; \
+	if $(call test_part,dev4); then echo "== make test: nextest (dev, 4/4)"; $(TEST) --features dev --partition count:4/4 || failed="$$failed, dev4"; fi; \
+	if $(call test_part,doc); then echo "== make test: doctests (default)"; cargo test --doc --locked || failed="$$failed, doc (default)"; fi; \
+	if $(call test_part,doc); then echo "== make test: doctests (dev)"; cargo test --doc --locked --features dev || failed="$$failed, doc (dev)"; fi; \
+	$(STAMP) end-test "$$failed" $(or $(PART),$(TEST_PARTS)); \
+	if [ -n "$$failed" ]; then echo "make test: failed: $${failed#, } (each re-runs as make test PART=<part>)"; exit 1; fi
 
 # The GPU suite alone, on one adapter (docs/testing.md, *Which adapters a GPU
 # tolerance holds on*): lavapipe when its Vulkan driver is installed, so a red test
@@ -266,7 +296,9 @@ bless-converters: ## Re-bless crates/asset/src/convert/fingerprints.txt after a 
 # (what `make gates` sets) skips it unless the branch's diff matches ci.yml's
 # `fuzz` filter. The script holds the hint.
 fuzz-check: ## [gate] The fuzz target (fuzz/, its own workspace) still compiles, against the root lock's versions
+	@$(STAMP) begin fuzz-check
 	python3 .github/scripts/fuzz_gate.py check $(FUZZ_CHECK)
+	@$(STAMP) end fuzz-check
 
 # The derived, gitignored fuzz/Cargo.lock: the root lock, pruned to what fuzz/
 # needs (`cargo metadata` resolves without compiling), so the target builds the
@@ -279,9 +311,11 @@ fuzz-lock: ## Derive fuzz/Cargo.lock (gitignored) from the root Cargo.lock; run 
 # The git CLI fetches the advisory DB: cargo-deny's built-in fetcher can't get
 # through the cloud sessions' proxy, and the CLI works everywhere else too.
 deny: ## [gate] Advisories, bans, sources, licenses (cargo-deny)
+	@$(STAMP) begin deny
 	@command -v cargo-deny >/dev/null 2>&1 || { \
 		echo "deny: cargo-deny is not installed — cargo install --locked cargo-deny"; exit 1; }
 	cargo deny check advisories bans sources licenses
+	@$(STAMP) end deny
 
 # ---- merging (#486) --------------------------------------------------------
 

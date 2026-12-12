@@ -20,7 +20,9 @@ What runs, from the files the branch changes against its merge base with
   alone runs only `tools/lint`'s clippy, the line of the `Makefile`'s recipe that
   names it.
 - **The tests of each workspace crate that holds a changed file**, as `make test`
-  runs them: the same four runs over the whole workspace, with nextest's
+  runs them: the same runs over the whole workspace, in the same parts (`PART=`,
+  #2781: the `dev` suite in `make test`'s partitions, so no run outgrows one
+  cloud tool call), with nextest's
   `package(...)` filter narrowing which tests *run*, not what is built. A `-p
   <crate>` build is not the configuration `make test` builds: cargo unifies
   features only across the selected packages, so the root's `editor`/`dev` and
@@ -34,7 +36,9 @@ What runs, from the files the branch changes against its merge base with
   diff matches `ci.yml`'s `fuzz` filter (what `make gates` asks too); **`deny`**
   when `deny.toml` changed.
 
-A change it cannot place falls back to the full `make gates` and says so: the
+A change it cannot place falls back to the full `make gates` and says so, run
+as `make gates` runs it but one command per heavy gate and per part of `make
+test`, so `--plan` prints commands that each fit one cloud tool call: the
 `Makefile`, a workflow or action, `Cargo.lock`, a manifest (it moves features
 and dependencies across the graph, and `deny` and `fuzz-check` read it), a build
 script, the toolchain or cargo/nextest config, any file under a `fixtures/`
@@ -48,7 +52,9 @@ ran, on which commit, what it left to CI, and what CI skips for this diff too
 (its `code` and `fuzz` filters). `--plan` prints the commands, each with the
 gates' proptest seed it needs, and that line, and runs nothing. The suite, the
 seed and the `cargo-nextest` hint are read from the `Makefile` and `ci.yml`, so
-there is one copy of each. Stdlib only.
+there is one copy of each. A run that passes stamps `target/gates/round-gates`
+(`gate_stamp.py`), which the ready hook (`ready_gate.py`) takes for the whole
+plan. Stdlib only.
 """
 
 from __future__ import annotations
@@ -65,6 +71,7 @@ from pathlib import Path
 
 import fuzz_gate
 import gate_mirror
+import gate_stamp
 
 ROOT = fuzz_gate.ROOT
 CI = ".github/workflows/ci.yml"
@@ -113,6 +120,9 @@ class Recipes:
     seed: str  # the gates' proptest seed
     lint_clippy: list[str]  # the clippy recipe's `tools/lint` line
     hint: str  # the `test` recipe's missing-nextest line
+    dev_shards: list[str]  # the `test` recipe's `--partition` values for the `dev` suite
+    heavy: list[str]  # `HEAVY_GATES`, in order
+    parts: list[str]  # `TEST_PARTS`, in order
 
 
 def recipes(makefile: str, ci_yml: str) -> Recipes:
@@ -120,7 +130,11 @@ def recipes(makefile: str, ci_yml: str) -> Recipes:
     seed = re.search(r"^  PROPTEST_RNG_SEED: .* '(\d+)' ", ci_yml, re.M)[1]
     lint = next(c for c in gate_mirror.makefile_gates(makefile)["clippy"] if LINT + "Cargo.toml" in c)
     hint = re.search(r'echo "(test: cargo-nextest is not installed[^"]*)"', makefile)[1]
-    return Recipes(suite[suite.index("-E") + 1], seed, shlex.split(lint), hint)
+    dev = [c.split() for c in gate_mirror.makefile_gates(makefile)["test"] if "--features dev" in c and "--partition" in c]
+    shards = [c[c.index("--partition") + 1] for c in dev]
+    listed = dict(re.findall(r"^([A-Z_]+) := (.*)$", makefile, flags=re.M))
+    return Recipes(suite[suite.index("-E") + 1], seed, shlex.split(lint), hint, shards,
+                   listed["HEAVY_GATES"].split(), listed["TEST_PARTS"].split())
 
 
 def matches(path: str, glob: str) -> bool:
@@ -184,14 +198,15 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str) -> Plan:
     return out
 
 
-def test_commands(crates: list[str], suite: str) -> list[list[str]]:
-    """`make test`'s four runs on the workspace's own feature sets, running `crates`' tests."""
+def test_commands(crates: list[str], suite: str, dev_shards: list[str]) -> list[list[str]]:
+    """`make test`'s runs on the workspace's own feature sets, running `crates`' tests:
+    the `dev` suite once per `dev_shards` partition, as `make test`'s parts split it."""
     picked = " | ".join(f"package(={c})" for c in crates)
     nextest = ["cargo", "nextest", "run", "--locked", "--no-tests=pass"]
     doctest = ["cargo", "test", "--doc", "--locked"]
     return [
         [*nextest, "-E", f"({suite}) & ({picked})"],
-        [*nextest, "--features", "dev", "-E", picked],
+        *([*nextest, "--features", "dev", "--partition", shard, "-E", picked] for shard in dev_shards),
         doctest,
         [*doctest, "--features", "dev"],
     ]
@@ -200,7 +215,7 @@ def test_commands(crates: list[str], suite: str) -> list[list[str]]:
 def steps(p: Plan, r: Recipes) -> list[tuple[str, list[str]]]:
     """The commands to run, in `make gates`' order."""
     if p.fallback:
-        return [("gates", [*MAKE, "gates"])]
+        return full_gates(r)
     out = [("quick-gates", [*MAKE, "quick-gates"])]
     if p.clippy:
         out.append(("clippy", [*MAKE, "clippy"]))
@@ -208,11 +223,26 @@ def steps(p: Plan, r: Recipes) -> list[tuple[str, list[str]]]:
         out.append(("clippy (tools/lint)", r.lint_clippy))
     if p.doc:
         out.append(("doc", [*MAKE, "doc"]))
-    out += [("test", cmd) for cmd in test_commands(p.crates, r.suite)] if p.crates else []
+    out += [("test", cmd) for cmd in test_commands(p.crates, r.suite, r.dev_shards)] if p.crates else []
     if p.fuzz:
         out.append(("fuzz-check", [*MAKE, "fuzz-check"]))
     if p.deny:
         out.append(("deny", [*MAKE, "deny"]))
+    return out
+
+
+def full_gates(r: Recipes) -> list[tuple[str, list[str]]]:
+    """`make gates`, one command per heavy gate and per part of `make test`: the
+    quick gates (with the self-checks), then `HEAVY_GATES` in order, `fuzz-check`
+    asked only when the diff can break it, as `make gates` asks it."""
+    out = [("quick-gates", [*MAKE, "quick-gates"])]
+    for gate in r.heavy:
+        if gate == "test":
+            out += [(f"test ({part})", [*MAKE, "test", f"PART={part}"]) for part in r.parts]
+        elif gate == "fuzz-check":
+            out.append((gate, [*MAKE, gate, "FUZZ_CHECK=--if-changed"]))
+        else:
+            out.append((gate, [*MAKE, gate]))
     return out
 
 
@@ -279,12 +309,14 @@ def main(argv: list[str]) -> int:
     if p.crates and shutil.which("cargo-nextest") is None:
         print(r.hint)
         return 1
+    gate_stamp.begin(["round-gates"], gate_stamp.state())  # the ready hook reads it (#2787)
     for name, cmd in todo:
         print(f"== round-gates: {name}: {shlex.join(cmd)}", flush=True)
         env = {"PROPTEST_RNG_SEED": r.seed, **os.environ}  # `make` exports it; a direct run too
         if subprocess.run(cmd, cwd=ROOT, env=env).returncode != 0:
             print(f"round-gates: {name} failed (above); fix it and run `make round-gates` again.")
             return 1
+    gate_stamp.end(["round-gates"], gate_stamp.state())
     print(line)
     return 0
 
