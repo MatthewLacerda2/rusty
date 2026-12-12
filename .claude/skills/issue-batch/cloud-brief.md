@@ -22,8 +22,8 @@ it is, the input that shows it and where you found it. Class a bug first
 (`filing-a-bug.md`): the earlier cases of its kind (search answers 403 here, so
 page the REST issue list and grep it), a case or a symptom with the fix that
 scales, one `Kind:` line. An instance of an open root issue goes on that issue as
-a comment. A finding that fails the approval test (it questions the engine's
-design or a convention) is one comment on the open issue titled `Decisions for the
+a comment. A finding that questions the engine's design or a convention
+(root `CLAUDE.md`, *Take the initiative*) is one comment on the open issue titled `Decisions for the
 operator [YYYY-MM-DD]` (page the open issues over REST for the title's prefix; none
 open: create one, labels `human` and `infrastructure`, first line `Human: questions
 for the operator, not work; never started.`), never an issue. The comment's first
@@ -279,8 +279,8 @@ Beyond what changed, why, the effect and the decisions:
 - Open a **draft** PR on the first commit. Title carries `(#N)`. Body: what
   changed / why / effect / decisions, `Closes #N` (one line per issue).
 - **A PR that leaves its issue open writes `Refs #N`**, and never puts a closing
-  keyword next to a number it doesn't mean to close, even quoted or in backticks
-  (CLAUDE.md, *The closing-keyword trap*). The merge path refuses a keyword not
+  keyword next to a number it doesn't mean to close: GitHub closes an issue on
+  `closes #N` anywhere in a description, even quoted, negated or in backticks. The merge path refuses a keyword not
   alone on its line, so write `Closes #N` on a line of its own.
 - Push often: a dead container takes its uncommitted work with it.
 - Green gates and a branch that holds the latest `main` → mark the PR **ready for
@@ -291,8 +291,7 @@ Beyond what changed, why, the effect and the decisions:
   (`independent-review`): it dispatches a reviewer that never saw your
   reasoning, which one you spawn cannot be. A brief that says the PR "gets an
   independent review" means the orchestrator will run one.
-- ≈3 attempts at the same failure, or a decision that is genuinely the user's:
-  leave the PR as draft with the reason in its description, comment on the
+- A decision that is genuinely the user's: leave the PR as draft with the reason in its description, comment on the
   issue, its first line preferably `Standing down` (a draft that stays a draft
   raises no event, so the comment is what `make queue-events` passes to the
   orchestrator; never open it with `Brief` or `Context update`, which it skips

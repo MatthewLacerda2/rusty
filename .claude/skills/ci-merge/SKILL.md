@@ -317,8 +317,7 @@ needs an organization-owned repository; moving the repo is the user's call.)
 ## A red ready pull request stays ready
 
 Fixed in the next commit, not sent back to draft. Draft is for unfinished, blocked
-or handed-over work, including the hand-back after ≈3 attempts at the same
-failure, with the reason in the description.
+or handed-over work, with the reason in the description.
 
 ## Updating a branch from `main`, and its conflicts
 

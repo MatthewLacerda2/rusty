@@ -5,9 +5,10 @@ next, is what this prevents. Whoever files a bug (CLAUDE.md, *An agent files wha
 its own finding, labelled `agent`, or the orchestrator when the operator asks for
 one) takes these steps first:
 
-0. **Checks it is worth an issue**: the work, a test or a play-test ran into it,
-   or a named input reaches it as a crash, data loss, a sandbox escape or a
-   determinism break. An edge nobody can hit is dropped; a finding that questions
+0. **Checks it is worth an issue**: the work, a test or a play-test ran into it
+   (a wrong result, a capability the engine lacks), or a named input reaches it as a crash, data loss, a sandbox escape or a
+   determinism break. An edge nobody can hit, a stronger test or a nit is a line in
+   the PR, or dropped; a finding that questions
    a decision is a comment on the open `Decisions for the operator [date]` issue (`cloud-brief.md`), never an issue.
 1. **Looks for earlier cases** of its kind, open and closed, by symbol, module
    and wording. `gh search issues` answers 403 in a cloud session; there, page
@@ -23,7 +24,10 @@ one) takes these steps first:
    number),
    never its own PR. An instance of an **open** root issue is folded into it: a
    comment on the root, or a sub-issue of it, never a sibling issue.
-4. **The second case of a kind with no root issue triggers one.**
+4. **Once is a case; twice is a root.** The second case of a kind with no root
+   issue triggers one, naming the root (the cause, a tool, a check). A kind of
+   bug counts, not only the same bug, if it happened. The same holds beyond bugs:
+   a cause that recurs (a re-brief's, a review round's) gets its fix at the root.
 
 Every bug issue carries one line, `Kind:`, exactly one of:
 
