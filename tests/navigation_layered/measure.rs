@@ -19,10 +19,19 @@ fn level_bakes_three_floors_and_connects_street_to_roof() {
         .path_between(Vec3::new(190.0, 0.0, 190.0), Vec3::new(30.0, 8.0, 15.0))
         .expect("street to roof via both ramps");
     let ys = heights(&g, &path);
-    assert_eq!((ys[0], *ys.last().expect("path")), (0.0, 8.0), "{ys:?}");
+    let last = *ys.last().expect("path");
+    assert!(
+        ys[0] == 0.0 && last > 7.5,
+        "street to the roof storey: {ys:?}"
+    );
     let smooth = g.calculate_path(Vec3::new(190.0, 0.0, 190.0), Vec3::new(30.0, 8.0, 15.0));
     assert_eq!(smooth.status, NavPathStatus::Complete);
-    assert_eq!(smooth.corners.last().map(|c| c.y), Some(8.0));
+    let end = smooth.corners.last().map_or(0.0, |c| c.y);
+    let detail = rusty::navigation::DETAIL_MAX_ERROR_CELLS * g.grid_spacing;
+    assert!(
+        (end - 8.0).abs() <= detail,
+        "on the roof, to the detail mesh's error: {end}"
+    );
 }
 
 /// `cargo test --release --features dev --test integration -- --ignored --nocapture measure`

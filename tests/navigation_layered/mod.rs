@@ -51,17 +51,14 @@ pub fn bake(scene: &mut Scene, bounds: NavBounds) -> NavigationGraph {
     NavigationGraph::from_scene(scene)
 }
 
-/// The middle of each polygon of a corridor.
+/// The middle of each polygon of a corridor, at its detail mesh's height.
 pub fn centres(g: &NavigationGraph, path: &[PolyRef]) -> Vec<Vec3> {
     let centre = |r: &PolyRef| {
         let m = g.tile_polygons(r.tile).expect("a polygon's tile");
         let p = m.polys[r.poly as usize];
         let n = p.vertices().len() as f32;
-        p.vertices()
-            .iter()
-            .map(|&v| m.world(m.verts[v as usize]))
-            .sum::<Vec3>()
-            / n
+        let corners = p.vertices().iter().map(|&v| m.world(m.verts[v as usize]));
+        m.closest_point(r.poly as usize, corners.sum::<Vec3>() / n)
     };
     path.iter().map(centre).collect()
 }

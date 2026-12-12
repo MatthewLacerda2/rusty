@@ -7,6 +7,7 @@ mod root_motion;
 pub mod state;
 #[cfg(test)]
 mod state_tests;
+mod surface;
 mod tick;
 mod turn;
 

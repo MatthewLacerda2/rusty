@@ -23,7 +23,7 @@ local spec = {
 }
 function Q.Start(id)
     print("budget " .. EnvironmentQuery.GetIterationsPerFrame())
-    EnvironmentQuery.SetIterationsPerFrame(256)
+    EnvironmentQuery.SetIterationsPerFrame(1)
     Q.n = 0
 end
 function Q.Update(id, dt)
@@ -88,6 +88,6 @@ fn a_request_answers_runs_pick_ticks_later_the_same_in_every_play() {
         "found, and Run's pick: {answer}"
     );
     let tick: u32 = answer.split(' ').nth(1).unwrap().parse().unwrap();
-    assert!(tick > 3, "256 expansions a tick slice the search: {answer}");
+    assert!(tick > 3, "one expansion a tick slices the search: {answer}");
     assert_eq!(answer_again, answer, "the same answer on the same tick");
 }

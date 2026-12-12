@@ -140,37 +140,6 @@ impl NavigationGraph {
         };
         scene.world.set_world_position(t.id, new_pos);
     }
-
-    /// An unfinished walk drops its axis: a wall slide.
-    pub(super) fn slide(
-        &self,
-        agent: &mut NavMeshAgentComponent,
-        body: Vec3,
-        delta_time: f32,
-    ) -> Vec3 {
-        let current_pos = agent.feet(body);
-        let Some(mut on) = self.poly_under(current_pos) else {
-            agent.velocity = Vec3::ZERO;
-            return body;
-        };
-        let mut final_pos = current_pos;
-        let step = agent.velocity * delta_time;
-        for (axis, d) in [
-            (0, Vec3::new(step.x, 0.0, 0.0)),
-            (2, Vec3::new(0.0, 0.0, step.z)),
-        ] {
-            if d == Vec3::ZERO {
-                continue;
-            }
-            let walk = self.trace(on, final_pos, final_pos + d, |_| true);
-            match walk.hit {
-                false => (final_pos, on) = (final_pos + d, walk.poly),
-                true => agent.velocity[axis] = 0.0,
-            }
-        }
-        final_pos.y = self.closest_on(on, final_pos).y;
-        agent.body(final_pos)
-    }
 }
 
 /// In place: a detach would change archetype and copy every column.

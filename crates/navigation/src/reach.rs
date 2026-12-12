@@ -27,7 +27,8 @@ impl NavigationGraph {
         (area, sizes): (&[u32], &[usize]),
         starts: &[Vec3],
     ) -> Vec<bool> {
-        let walking = sizes.len().saturating_sub(1);
+        let islands = self.island_map().map_or(0, |m| m.sizes.len());
+        let walking = islands.min(sizes.len());
         let mut seed = vec![false; walking];
         if let Some(main) = self.main_floor(area, &sizes[..walking]) {
             seed[main] = true;
@@ -104,7 +105,7 @@ impl NavigationGraph {
         (areas.clone().filter(|&a| !elevated[a]).max_by(largest)).or_else(|| areas.max_by(largest))
     }
 
-    /// Sizes in spans; the last area holds the spans under no polygon.
+    /// Sizes in spans; a last area past the islands holds the spans under no polygon.
     pub fn walk_areas(&self) -> (Vec<u32>, Vec<usize>) {
         let Some(map) = self.island_map() else {
             return (vec![0; self.spans.len()], vec![self.span_count()]);
@@ -122,6 +123,9 @@ impl NavigationGraph {
             };
             area[s.index as usize] = a;
             sizes[a as usize] += 1;
+        }
+        if sizes.last() == Some(&0) {
+            sizes.pop();
         }
         (area, sizes)
     }

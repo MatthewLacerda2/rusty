@@ -36,15 +36,25 @@ impl NavigationGraph {
         to: Vec3,
         allowed: impl Fn(u8) -> bool,
     ) -> NavRaycastHit {
+        self.walk(start, (from, to), allowed).0
+    }
+
+    /// With the edge a hit stopped on, when it was one.
+    pub(crate) fn walk(
+        &self,
+        start: PolyRef,
+        (from, to): (Vec3, Vec3),
+        allowed: impl Fn(u8) -> bool,
+    ) -> (NavRaycastHit, Option<(Vec3, Vec3)>) {
         let mut on = start;
         let mut entered = 0.0;
         for _ in 0..MAX_CROSSINGS {
             let Some((t, edge)) = self.exit(on, from, to) else {
-                return self.stop(on, from.lerp(to, entered), true);
+                return (self.stop(on, from.lerp(to, entered), true), None);
             };
-            if edge.is_none() || t >= 1.0 {
-                return self.stop(on, to, false);
-            }
+            let Some(edge) = edge.filter(|_| t < 1.0) else {
+                return (self.stop(on, to, false), None);
+            };
             let at = from.lerp(to, t);
             // Through a vertex, any edge holding it may lead on: take the furthest walk.
             let mut next: Option<(f32, PolyRef)> = None;
@@ -60,11 +70,13 @@ impl NavigationGraph {
                 }
             }
             let Some((_, to_poly)) = next else {
-                return self.stop(on, at, true);
+                let c = self.corners(on);
+                let wall = (c.at[edge], c.at[(edge + 1) % c.n]);
+                return (self.stop(on, at, true), Some(wall));
             };
             (on, entered) = (to_poly, t);
         }
-        self.stop(on, from.lerp(to, entered), true)
+        (self.stop(on, from.lerp(to, entered), true), None)
     }
 
     /// The parameter and edge it leaves `r` by; `None` when it misses `r`.

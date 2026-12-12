@@ -30,6 +30,12 @@ impl NavigationGraph {
         self.polygon_builds.deferred |= !rects.is_empty();
     }
 
+    /// A test hook: a hand-built graph as a rebake leaves it, every tile's polygons pending.
+    #[doc(hidden)]
+    pub fn defer_all_polygons(&mut self) {
+        self.defer_polygons_over(&[CellRect::all(self)]);
+    }
+
     /// The tiles `defer_polygons_over` left without polygons.
     pub(crate) fn build_deferred_polygons(&mut self) {
         if !std::mem::take(&mut self.polygon_builds.deferred) {
