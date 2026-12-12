@@ -29,6 +29,7 @@ impl AnimatorComponent {
     /// Decided once here, so `animate` and the NavMeshAgent tick never disagree on who moves it.
     pub fn drives_root_motion(&self, skin: Option<&SkinData>) -> bool {
         self.apply_root_motion
+            && !(self.bake_rotation_into_pose && self.bake_position_xz_into_pose)
             && self.is_running()
             && skin.is_some_and(|s| root_chain(s, &self.root_bone).is_some())
     }

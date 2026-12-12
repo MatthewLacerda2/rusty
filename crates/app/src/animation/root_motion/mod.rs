@@ -6,7 +6,7 @@ use glam::{Mat4, Quat, Vec3};
 
 use rusty_asset::anim_data::AnimationClip;
 use rusty_asset::mesh_data::{JointTransform, SkinData};
-use rusty_components::{root_chain, Bounds, RootMotion};
+use rusty_components::{root_chain, AnimatorComponent, Bounds, RootMotion};
 
 use super::clip::sample_joint;
 use super::motion::Pose;
@@ -28,6 +28,15 @@ pub struct RootBone {
     model: Option<Mat4>,
     bind_position: Vec3,
     bind_rotation: Quat,
+    bake: Bake,
+}
+
+/// Which parts of the root bone's motion stay in the pose (Unity's *Bake Into Pose*), and so are
+/// neither stripped from it nor measured as root motion.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Bake {
+    pub rotation: bool,
+    pub position_xz: bool,
 }
 
 impl RootBone {
@@ -40,6 +49,7 @@ impl RootBone {
             model: skin.mesh_to_model_axes(),
             bind_position: Vec3::ZERO,
             bind_rotation: Quat::IDENTITY,
+            bake: Bake::default(),
         };
         let bind = bone.model_matrix(skin, bone.chain.len(), |s| skin.local_bind[s]);
         // lint: allow(world-space) a joint chain in model space, rig data, not the scene hierarchy
@@ -47,6 +57,19 @@ impl RootBone {
         bone.bind_position = position;
         bone.bind_rotation = rotation.normalize();
         Some(bone)
+    }
+
+    /// The animator's root bone, with its *Bake Into Pose* switches.
+    pub fn of(skin: &SkinData, anim: &AnimatorComponent) -> Option<Self> {
+        let bake = Bake {
+            rotation: anim.bake_rotation_into_pose,
+            position_xz: anim.bake_position_xz_into_pose,
+        };
+        Some(Self::resolve(skin, &anim.root_bone)?.baking(bake))
+    }
+
+    pub fn baking(self, bake: Bake) -> Self {
+        Self { bake, ..self }
     }
 
     pub fn slot(&self) -> usize {
@@ -99,9 +122,17 @@ impl RootBone {
         let (from, to) = (self.at(skin, clip, a), self.at(skin, clip, b));
         let mut travel = to.position - from.position;
         travel.y = 0.0;
+        // A turn kept in the pose never turns the mover, so its travel reads in the model's frame.
+        let facing = if self.bake.rotation { 0.0 } else { from.yaw };
         RootMotion {
-            position: Quat::from_rotation_y(-from.yaw) * travel,
-            yaw: wrap_angle(to.yaw - from.yaw),
+            position: match self.bake.position_xz {
+                true => Vec3::ZERO,
+                false => Quat::from_rotation_y(-facing) * travel,
+            },
+            yaw: match self.bake.rotation {
+                true => 0.0,
+                false => wrap_angle(to.yaw - from.yaw),
+            },
         }
     }
 
@@ -122,6 +153,9 @@ impl RootBone {
     }
 
     pub fn strip(&self, skin: &SkinData, pose: &mut Pose) {
+        if self.bake.rotation && self.bake.position_xz {
+            return;
+        }
         if !self
             .chain
             .iter()
@@ -134,8 +168,14 @@ impl RootBone {
         let posed = parent * local(self.slot).matrix();
         // lint: allow(world-space) a joint chain in model space, rig data, not the scene hierarchy
         let (scale, rotation, position) = posed.to_scale_rotation_translation();
-        let rotation = Quat::from_rotation_y(-self.yaw(rotation)) * rotation;
-        let position = Vec3::new(self.bind_position.x, position.y, self.bind_position.z);
+        let rotation = match self.bake.rotation {
+            true => rotation,
+            false => Quat::from_rotation_y(-self.yaw(rotation)) * rotation,
+        };
+        let position = match self.bake.position_xz {
+            true => position,
+            false => Vec3::new(self.bind_position.x, position.y, self.bind_position.z),
+        };
         let held = Mat4::from_scale_rotation_translation(scale, rotation.normalize(), position);
         let held = parent.inverse() * held;
         // lint: allow(world-space) a joint chain in model space, rig data, not the scene hierarchy
@@ -186,6 +226,8 @@ fn wrap_angle(angle: f32) -> f32 {
 
 #[cfg(test)]
 mod armature_tests;
+#[cfg(test)]
+mod bake_tests;
 #[cfg(test)]
 mod bind_tests;
 #[cfg(test)]

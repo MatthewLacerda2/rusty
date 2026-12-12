@@ -162,6 +162,8 @@ mod agent_tests;
 #[cfg(test)]
 mod armature_tests;
 #[cfg(test)]
+mod bake_tests;
+#[cfg(test)]
 mod body_tests;
 #[cfg(test)]
 mod hits_tests;
