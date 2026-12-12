@@ -24,6 +24,8 @@ pub struct PolyRef {
 /// Across border side 0 −x, 1 +z, 2 +x, 3 −z.
 pub(crate) const SIDE: [(i32, i32); 4] = [(-1, 0), (0, 1), (1, 0), (0, -1)];
 
+const EDGE_SLACK_METRES: f32 = 1e-4;
+
 /// The first `n` are set.
 pub(crate) struct Corners {
     pub at: [Vec3; MAX_POLY_VERTS],
@@ -44,7 +46,12 @@ impl Corners {
         let c = self.slice();
         let n = c.len();
         let sign = signed_area(c).signum();
-        n >= 3 && (0..n).all(|i| orient(c[i], c[(i + 1) % n], p) * sign >= -1e-6)
+        let slack = EDGE_SLACK_METRES + 8.0 * f32::EPSILON * p.x.abs().max(p.z.abs());
+        n >= 3
+            && (0..n).all(|i| {
+                let (a, b) = (c[i], c[(i + 1) % n]);
+                orient(a, b, p) * sign >= -slack * xz(b - a).length()
+            })
     }
 }
 

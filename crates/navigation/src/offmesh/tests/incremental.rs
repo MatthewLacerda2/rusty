@@ -75,3 +75,27 @@ fn a_link_edit_alone_rebakes_no_spans() {
     assert_eq!(links(&g), links(&baked(&scene)));
     assert_eq!(g.sync(&scene), Rebake::Unchanged, "and then nothing to do");
 }
+
+#[test]
+fn a_link_added_alone_reaches_the_islands_and_held_searches() {
+    let (mut scene, ladder) = super::ladder();
+    let link = scene.world.offmesh_link_mut(ladder).map(|l| l.clone());
+    scene.world.set_offmesh_link(ladder, None);
+    let mut g = baked(&scene);
+    let foot = g.snap(Vec3::new(8.0, 0.0, 5.0)).expect("the floor");
+    let roof = g.snap(Vec3::new(15.0, 4.0, 5.0)).expect("the roof");
+    let island = crate::request::islands::UNREACHABLE_SEARCH_NODES;
+    assert_eq!(g.search_cap(foot, roof), island, "no way up yet");
+    let (key, reached) = (g.query_key(), [foot.tile].into_iter().collect());
+    scene.world.set_offmesh_link(ladder, link);
+    assert!(matches!(g.sync(&scene), Rebake::Incremental(_)));
+    assert_ne!(
+        g.search_cap(foot, roof),
+        island,
+        "the ladder joins the roof"
+    );
+    assert!(
+        !g.untouched(key, &reached),
+        "a search held at its foot starts afresh"
+    );
+}

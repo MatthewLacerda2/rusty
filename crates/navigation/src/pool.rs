@@ -14,8 +14,8 @@ use rusty_core::collections::Map;
 pub(crate) struct Node {
     pub g: f32,
     pub from: Option<PolyRef>,
-    /// Where the search entered the polygon: the midpoint of the portal it came over, the
-    /// start point, or a link's landing.
+    /// Where the search entered: on the portal (A\*'s bend-least point, the flood's nearest),
+    /// the start, or a link's landing.
     pub pos: Vec3,
 }
 

@@ -71,7 +71,7 @@ impl NavigationGraph {
 
     fn advance(&self, queue: &mut PathQueue, ends: Ends, budget: &mut u32) -> Option<Answer> {
         let PathQueue { active, pool, .. } = queue;
-        if let Some(a) = active.as_mut() {
+        if let Some(a) = active.as_mut().filter(|a| a.search.key != self.query_key()) {
             let mut reached = pool.tiles();
             reached.insert(a.search.goal().tile);
             match self.untouched(a.search.key, &reached) {

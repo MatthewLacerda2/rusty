@@ -21,7 +21,29 @@ pub(crate) struct LinkMove {
     pub data: OffMeshLinkData,
 }
 
+/// Never the link id.
+type LinkWay = (PolyRef, PolyRef, bool, bool, [u32; 8]);
+
 impl NavigationGraph {
+    pub(crate) fn link_ways(&self) -> std::collections::BTreeSet<LinkWay> {
+        let links: Vec<&crate::OffMeshLink> = self.offmesh_links().collect();
+        let bits = |l: &crate::OffMeshLink| {
+            let (s, e) = (l.start.to_array(), l.end.to_array());
+            let f = [s[0], s[1], s[2], e[0], e[1], e[2], l.cost_override];
+            let mut out = [u32::from(l.area); 8];
+            for (o, v) in out.iter_mut().zip(f) {
+                *o = v.to_bits();
+            }
+            out
+        };
+        let ways = self.poly_links.0.iter();
+        ways.filter_map(|&(from, id, forward, to)| {
+            let l = links.get(id as usize)?;
+            Some((from, to, forward, l.bidirectional, bits(l)))
+        })
+        .collect()
+    }
+
     pub(crate) fn index_poly_links(&mut self) {
         let mut out = Vec::new();
         for (id, l) in self.offmesh_links().enumerate() {

@@ -49,6 +49,11 @@ impl NavigationGraph {
         self.index_poly_links();
     }
 
+    /// The link moves out of `tiles` changed, their polygons did not.
+    pub(crate) fn links_changed(&mut self, tiles: Vec<TileKey>) {
+        self.poly_log.record(Some(tiles));
+    }
+
     pub(crate) fn query_key(&self) -> (u64, u64) {
         (self.bake_generation, self.poly_log.epoch)
     }

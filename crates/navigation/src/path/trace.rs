@@ -128,7 +128,7 @@ impl NavigationGraph {
     }
 }
 
-/// `p` lies on the portal's line.
+/// On the portal, not merely beside it: the next edge's portal holds only their shared vertex.
 fn on_portal(a: glam::Vec2, b: glam::Vec2, p: glam::Vec2) -> bool {
     let d = b - a;
     let len = d.length_squared();
@@ -136,5 +136,7 @@ fn on_portal(a: glam::Vec2, b: glam::Vec2, p: glam::Vec2) -> bool {
         return p.distance_squared(a) < 1e-8;
     }
     let t = (p - a).dot(d) / len;
-    (-1e-4..=1.0 + 1e-4).contains(&t)
+    let off = d.perp_dot(p - a).abs() / len.sqrt();
+    let slack = 1e-4 + 8.0 * f32::EPSILON * p.abs().max_element();
+    (-1e-4..=1.0 + 1e-4).contains(&t) && off <= slack
 }

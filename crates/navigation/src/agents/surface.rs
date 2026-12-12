@@ -32,7 +32,7 @@ impl NavigationGraph {
 
 impl NavigationGraph {
     /// A move a wall stops slides on along that wall, once.
-    fn move_along_surface(
+    pub(crate) fn move_along_surface(
         &self,
         on: crate::PolyRef,
         from: Vec3,

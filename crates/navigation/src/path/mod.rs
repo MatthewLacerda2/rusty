@@ -3,6 +3,8 @@
 
 #[cfg(test)]
 mod area_tests;
+#[cfg(test)]
+mod corner_tests;
 mod funnel;
 mod sample;
 #[cfg(test)]
