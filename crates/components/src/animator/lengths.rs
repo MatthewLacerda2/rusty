@@ -18,7 +18,7 @@ const MIN_HEIGHT: f32 = 1e-4;
 #[serde(transparent)]
 pub struct BoneLengths {
     factors: BTreeMap<String, f32>,
-    /// Made when the factors change, not every tick.
+    /// Made when the factors or the skin change, not every tick.
     #[serde(skip)]
     resolved: Option<Lengthened>,
 }
@@ -99,9 +99,39 @@ impl BoneLengths {
 pub struct Lengthened {
     /// Per slot: its parent's factor.
     pub scale: Vec<f32>,
-    names: Vec<String>,
+    /// A re-import replaces the skin in place, keeping names.
+    measured: Measured,
     root_bone: String,
     pub hips: Option<Hips>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Measured {
+    names: Vec<String>,
+    parents: Vec<Option<usize>>,
+    local_bind: Vec<JointTransform>,
+    bind_global: Vec<Mat4>,
+    mesh_inverse: Mat4,
+}
+
+impl Measured {
+    fn of(skin: &SkinData) -> Self {
+        Self {
+            names: skin.names.clone(),
+            parents: skin.parents.clone(),
+            local_bind: skin.local_bind.clone(),
+            bind_global: skin.bind_global.clone(),
+            mesh_inverse: skin.mesh_inverse,
+        }
+    }
+
+    fn matches(&self, skin: &SkinData) -> bool {
+        self.names == skin.names
+            && self.parents == skin.parents
+            && self.local_bind == skin.local_bind
+            && self.bind_global == skin.bind_global
+            && self.mesh_inverse == skin.mesh_inverse
+    }
 }
 
 /// `t' = rest + drop + (t - rest) * ratio`, in the parent's space.
@@ -124,7 +154,7 @@ impl Lengthened {
             .collect();
         let mut out = Self {
             scale,
-            names: skin.names.clone(),
+            measured: Measured::of(skin),
             root_bone: root_bone.to_string(),
             hips: None,
         };
@@ -133,9 +163,7 @@ impl Lengthened {
     }
 
     fn fits(&self, skin: &SkinData, root_bone: &str) -> bool {
-        self.names == skin.names
-            && self.scale.len() == skin.local_bind.len()
-            && self.root_bone == root_bone
+        self.root_bone == root_bone && self.measured.matches(skin)
     }
 
     pub fn ratio(&self) -> f32 {
