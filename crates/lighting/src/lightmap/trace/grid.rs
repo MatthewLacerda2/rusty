@@ -11,7 +11,7 @@ const CLIP_PAD: f32 = 0.5;
 
 pub(super) type Bounds = (Vec3, Vec3);
 
-/// A [`LightGrid`]'s cells: `filled` false when it has none, and every bounded item spills.
+/// A light grid's cells: `filled` false when it has none, and every bounded item spills.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct GridFrame {
     pub origin: Vec3,
@@ -20,7 +20,7 @@ pub struct GridFrame {
     pub filled: bool,
 }
 
-/// One item's place in a [`LightGrid`]: `cells` is the first and last cell it is listed in.
+/// One item's place in a light grid: `cells` is the first and last cell it is listed in.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct GridItem {
     pub global: bool,

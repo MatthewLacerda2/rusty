@@ -97,14 +97,7 @@ impl BakeTree {
             }
         };
         let tris: Vec<BakeTri> = soup.iter().enumerate().map(tri).collect();
-        let normals: Vec<[f32; 9]> = (soup.iter())
-            .map(|t| {
-                let mesh = &scene.meshes[t.mesh as usize];
-                let corner = |k: u32| mesh.normals[mesh.indices[(t.first + k) as usize] as usize];
-                let [a, b, c] = [corner(0), corner(1), corner(2)];
-                [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]
-            })
-            .collect();
+        let normals = corner_normals(scene, &soup);
         let corner = |p: [f32; 3]| glam::Vec3::from_array(p);
         let bounds: Vec<_> = (tris.iter())
             .map(|t| {
@@ -140,6 +133,16 @@ impl BakeTree {
             ("normals", bytes(self.normals.len(), size_of::<[f32; 9]>())),
         ]
     }
+}
+
+fn corner_normals(scene: &BakeScene, soup: &[rusty_lighting::lightmap::Tri]) -> Vec<[f32; 9]> {
+    let normals = |t: &rusty_lighting::lightmap::Tri| {
+        let mesh = &scene.meshes[t.mesh as usize];
+        let corner = |k: u32| mesh.normals[mesh.indices[(t.first + k) as usize] as usize];
+        let [a, b, c] = [corner(0), corner(1), corner(2)];
+        [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]
+    };
+    soup.iter().map(normals).collect()
 }
 
 pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {

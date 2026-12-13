@@ -4,7 +4,7 @@
 use super::super::{layout as tree_layout, BakeTree, GpuBakeTree, GROUP};
 use super::packing::WORKGROUP;
 use crate::gpu::layout_entries::{storage_entry, uniform_entry};
-use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
+use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _};
 
 /// The io group's index; the tree's is [`GROUP`].
 const IO: u32 = 0;
@@ -30,7 +30,25 @@ pub(super) fn entry(binding: u32, b: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> 
     }
 }
 
-/// An io group's binding: a uniform, a read-only storage buffer, or the one it writes.
+pub(super) fn uniform<T>(device: &wgpu::Device, label: &str) -> wgpu::Buffer {
+    let usage = wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST;
+    buffer(device, label, size_of::<T>() as u64, usage)
+}
+
+pub(super) fn bind(
+    device: &wgpu::Device,
+    (layout, label): (&wgpu::BindGroupLayout, &str),
+    buffers: &[&wgpu::Buffer],
+) -> wgpu::BindGroup {
+    let entries: Vec<_> = (0..).zip(buffers).map(|(b, buf)| entry(b, buf)).collect();
+    device.counted_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
+        layout,
+        entries: &entries,
+    })
+}
+
+/// An io group's binding.
 #[derive(Clone, Copy)]
 pub(super) enum Io {
     Uniform,

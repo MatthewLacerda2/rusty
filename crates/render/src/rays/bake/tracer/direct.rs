@@ -1,10 +1,10 @@
 //! `rt/bake_direct.wgsl` on the bake's device: texels in, their direct half out.
 
 use super::super::storage;
-use super::dispatch::{buffer, entry, io_layout, pipeline, Bake, Io};
+use super::dispatch::{bind, buffer, io_layout, pipeline, uniform, Bake, Io};
 use super::lamps::Lamp;
 use super::packing::{chunk, params, Lit, Params, Texel};
-use crate::gpu::ops::{CountedDevice as _, CountedQueue as _};
+use crate::gpu::ops::CountedQueue as _;
 use rusty_lighting::lightmap::{BakeScene, TexelLight};
 use rusty_scene::lighting::settings::BakeSettings;
 
@@ -30,12 +30,7 @@ impl Direct {
         let base = params(scene, settings);
         let chunk = chunk(lamps, base.strata);
         let out_bytes = (chunk * size_of::<Lit>()) as u64;
-        let params = buffer(
-            device,
-            "Bake Direct Params",
-            size_of::<Params>() as u64,
-            U::UNIFORM | U::COPY_DST,
-        );
+        let params = uniform::<Params>(device, "Bake Direct Params");
         let texel_bytes = (chunk * size_of::<Texel>()) as u64;
         let texels = buffer(
             device,
@@ -56,21 +51,13 @@ impl Direct {
             out_bytes,
             U::MAP_READ | U::COPY_DST,
         );
-        let io = io_layout(
+        let (r, u) = (Io::Read, Io::Uniform);
+        let io = io_layout(device, "Bake Direct", &[u, r, r, Io::Write]);
+        let group = bind(
             device,
-            "Bake Direct",
-            &[Io::Uniform, Io::Read, Io::Read, Io::Write],
+            (&io, "Bake Direct"),
+            &[&params, &texels, &lamps, &out],
         );
-        let group = device.counted_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Bake Direct"),
-            layout: &io,
-            entries: &[
-                entry(0, &params),
-                entry(1, &texels),
-                entry(2, &lamps),
-                entry(3, &out),
-            ],
-        });
         let shader = ("rt/bake_direct.wgsl", "cs_direct", "Bake Direct");
         Self {
             pipeline: pipeline(device, (&io, &bake.tree_layout), shader),
