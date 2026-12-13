@@ -137,6 +137,11 @@ fn draw_probe(ui: &mut egui::Ui, i: usize, p: &mut ReflectionProbe, default: u32
         );
         ui.label("Resolution");
     });
+    cube_rows(ui, p);
+    changed
+}
+
+fn cube_rows(ui: &mut egui::Ui, p: &ReflectionProbe) {
     if p.is_realtime() {
         ui.label("Realtime: captured while the game runs; Generate Lighting leaves it");
     }
@@ -148,7 +153,6 @@ fn draw_probe(ui: &mut egui::Ui, i: usize, p: &mut ReflectionProbe, default: u32
     if p.irradiance.is_none() && !p.cubemap_path.is_empty() {
         ui.label("Baked before normalisation: re-bake to darken it in dark corners");
     }
-    changed
 }
 
 fn volume_rows(ui: &mut egui::Ui, i: usize, p: &mut ReflectionProbe) -> bool {
