@@ -68,17 +68,21 @@ fn composite(lit: vec3<f32>, alpha: f32, env_brdf: vec3<f32>, world: vec3<f32>, 
     return vec4<f32>(color + (1.0 - opacity) * behind(world, N, pixel), 1.0);
 }
 
-// `composite`, minus fog and air.
-fn debug_composite(value: vec3<f32>, alpha: f32, world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>) -> vec4<f32> {
+// `composite`, minus fog and air; `lit`'s diffuse took alpha.
+fn debug_composite(value: vec3<f32>, alpha: f32, lit: bool, env_brdf: vec3<f32>, world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>) -> vec4<f32> {
     let m = material();
     var color = value;
-    if (m.blend_mode != 1u && (m.premultiply_diffuse == 1u || m.uses_opaque == 1u)) {
+    var opacity = alpha;
+    if (lit && m.premultiply_diffuse == 1u) {
+        let reflected = max(env_brdf.r, max(env_brdf.g, env_brdf.b));
+        opacity = alpha + (1.0 - alpha) * saturate(reflected);
+    } else if (m.blend_mode != 1u && (m.premultiply_diffuse == 1u || m.uses_opaque == 1u)) {
         color = value * alpha;
     }
     if (m.uses_opaque == 0u) {
-        return vec4<f32>(color, alpha);
+        return vec4<f32>(color, opacity);
     }
-    return vec4<f32>(color + (1.0 - alpha) * behind(world, N, pixel), 1.0);
+    return vec4<f32>(color + (1.0 - opacity) * behind(world, N, pixel), 1.0);
 }
 
 // Under `Rgba16Float`'s largest finite 65504, with room for rounding to f16.

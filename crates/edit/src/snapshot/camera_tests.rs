@@ -28,3 +28,22 @@ fn stop_drops_a_play_cameras_mode_and_keeps_an_edit_cameras() {
     assert_eq!(reused, spawned, "Stop winds the next id back");
     assert_eq!(scene.view_mode(Some(reused)), ViewMode::SHADED);
 }
+
+#[test]
+fn a_load_drops_a_cameras_mode_whose_id_an_incoming_camera_takes() {
+    let mut a = Scene::new();
+    let old = camera(&mut a, "A's camera");
+    let normals = ViewMode::parse("Normals").unwrap();
+    a.cameras.view_modes.set(Some(old), normals);
+    a.cameras.view_modes.set(None, normals);
+    let mut b = Scene::new();
+    let incoming = camera(&mut b, "B's camera");
+    assert_eq!(incoming, old, "the files share the id");
+    crate::serialize::apply_scene_data(&mut a, crate::serialize::to_scene_data(&b));
+    assert_eq!(a.view_mode(Some(incoming)), ViewMode::SHADED);
+    assert_eq!(
+        a.view_mode(None),
+        normals,
+        "the Scene view's is the session's"
+    );
+}

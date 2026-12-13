@@ -66,8 +66,8 @@ impl Class {
     }
 }
 
-/// A load drops entries keyed by an entity it leaves behind, even of a class it leaves be: the
-/// old id may name an incoming one.
+/// A load drops every entry keyed by an old entity, even of a class it leaves be: the incoming
+/// scene's ids are its own, so an old id may name an unrelated incoming entity.
 pub fn promise(class: Class, keyed: Keyed, lifecycle: Lifecycle) -> Outcome {
     let owed = class.owes(lifecycle);
     match (keyed, lifecycle) {

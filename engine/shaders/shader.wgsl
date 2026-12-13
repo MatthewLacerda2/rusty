@@ -245,7 +245,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     let maps = b.maps;
     if (m.is_lit == 0u) {
         if (view_mode::debug_view()) {
-            return transparent::debug_composite(view_mode::unlit(base_color.rgb, geometric, in.world_position), base_color.a, in.world_position, geometric, in.clip_position.xy);
+            return transparent::debug_composite(view_mode::unlit(base_color.rgb, geometric, in.world_position), base_color.a, false, vec3<f32>(0.0), in.world_position, geometric, in.clip_position.xy);
         }
         return vec4<f32>(transparent::fogged(base_color.rgb, in.world_position), base_color.a);
     }
@@ -347,7 +347,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     }
     if (view_mode::debug_view()) {
         let value = view_mode::output(view_mode::ViewInputs(surface.albedo, N, surface.metallic, surface.roughness, emissive, ao, direct, indirect_light + reflection, indirect.source, saturate(abs(dot(N, V)))));
-        return transparent::debug_composite(value, base_color.a, in.world_position, N, in.clip_position.xy);
+        return transparent::debug_composite(value, base_color.a, white, env_brdf, in.world_position, N, in.clip_position.xy);
     }
     lighting_color += emissive;
     ssil_realtime += emissive * f32(lightmap_page == 0u && objects[in.instance.x].in_bake == 0u);

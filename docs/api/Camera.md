@@ -104,8 +104,11 @@ shoot the same view of a scene before and after a change and diff the two.
 
 - **Dev builds only**, like [`Debug`](Debug.md): a shipped player has none of these
   functions and always draws `"Shaded"`.
-- **The mode is the session's, not the scene's**: it is never saved, and Play, Stop and
-  a load keep it (a camera entity's mode goes with its entity).
+- **The mode is the session's, not the scene's**: it is never saved. The Scene view's
+  survives Play, Stop and every load. A camera entity's goes with its entity: Stop keeps an
+  edit-mode camera's and drops one a Play spawned, and a scene load (in edit mode or Play,
+  `DontDestroyOnLoad` survivors included) drops every camera entity's, since the incoming
+  scene's ids may name other cameras.
 - **A camera stack draws in its base camera's mode**, its overlays included.
 - **Post-processing is off** in every mode but `"Shaded"`: exposure, grading and
   tonemapping, bloom, TAA, motion blur, depth of field, SSR, SSIL and the volumetric fog, so
@@ -119,9 +122,11 @@ shoot the same view of a scene before and after a change and diff the two.
   lighting modes) are linear colour, shown as the screen shows any colour.
 - Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded).
   A transparent surface lays its value down as its blend mode lays its lit colour, without
-  fog: an `Alpha` surface's value blends over what is behind it at its opacity (preserve
-  specular included; a refractive or absorbing one still bends and tints what shows
-  through), `Additive` adds it at its opacity, `Premultiply` adds it over what is behind
+  fog: an `Alpha` surface's value blends over what is behind it at its opacity (a
+  refractive or absorbing one still bends and tints what shows through). Preserve specular
+  does too in the material-channel modes; in the lighting modes it blends as its lit colour
+  does in `"Shaded"`, its diffuse at its opacity and its highlights and reflections at full
+  strength. `Additive` adds it at its opacity, `Premultiply` adds it over what is behind
   dimmed by its opacity (its colour is taken as premultiplied), and `Multiply` tints what
   is behind by it.
 - Authored surface-shader blocks (`Shader.*`) splice into the lit colour, so a debug view

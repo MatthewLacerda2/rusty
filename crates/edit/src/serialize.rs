@@ -128,14 +128,19 @@ fn drop_old_world(scene: &mut Scene) {
     }
 }
 
-fn insert_entities(scene: &mut Scene, entities: Vec<rusty_components::Entity>, next_id: u32) {
+/// A document's ids may name old ones: every camera entry goes.
+fn insert_entities(
+    scene: &mut Scene,
+    entities: Vec<rusty_components::Entity>,
+    next_id: u32,
+    from_disk: bool,
+) {
     for entity in entities {
         scene.world.insert_entity(entity);
     }
     scene.world.bump_next_id(next_id);
-    // Stop winds the next id back.
     let world = &scene.world;
-    scene.cameras.retain(|id| world.contains(id));
+    scene.cameras.retain(|id| !from_disk && world.contains(id));
 }
 
 fn apply(scene: &mut Scene, document: RehydratedScene, from_disk: bool) {
@@ -152,6 +157,7 @@ fn apply(scene: &mut Scene, document: RehydratedScene, from_disk: bool) {
         scene,
         std::mem::take(&mut data.entities),
         data.next_entity_id,
+        from_disk,
     );
     scene.selected_entity_id = data.selected_entity_id;
     scene.skybox_path = data.skybox_path;
@@ -174,8 +180,7 @@ fn apply(scene: &mut Scene, document: RehydratedScene, from_disk: bool) {
     let lightmaps = &mut scene.lighting_settings.lightmaps;
     *lightmaps = lightmaps.sanitized();
 
-    // Bones hang before prefab propagation, which rebuilds a linked skinned entity from its
-    // source and would drop its bone overrides.
+    // Before prefab propagation, which rebuilds a linked skinned entity and drops bone overrides.
     scene.hang_on_skeletons(bone_parents, bone_refs);
 
     // Held before the collider AABBs are updated, which read the held shapes.
