@@ -83,9 +83,7 @@ pub fn swap_in_prepared(
     }
     scene.sync_scene_meshes();
     scene.reset_loaded_keeping(survivors);
-    scene.history_cuts.retain(|id| survivors.contains(&id));
-    #[cfg(feature = "dev")]
-    scene.view_modes.retain(|id| survivors.contains(&id));
+    scene.retain_camera_state(|id| survivors.contains(&id));
     scene.pending_destroy.retain(|id| survivors.contains(id));
     scene.land_persistent_decals(decals);
     scene.renew_id();
