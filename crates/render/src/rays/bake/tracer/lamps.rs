@@ -8,6 +8,7 @@ const POINT: u32 = 1;
 const SPOT: u32 = 2;
 const AREA: u32 = 3;
 const BAKES_DIRECT: u32 = 1;
+const GLOBAL: u32 = 2;
 const NO_MASK: u32 = u32::MAX;
 
 /// `position` is an Area light's centre and `direction` its `forward`.
@@ -31,9 +32,10 @@ pub(super) struct Lamp {
 }
 
 impl Lamp {
-    pub fn of(light: &BakeLight) -> Self {
+    /// `global`: `lightmap::SourceTable::lamps_global`'s.
+    pub fn of(light: &BakeLight, global: bool) -> Self {
         let mut lamp = Lamp {
-            flags: u32::from(light.bakes_direct) * BAKES_DIRECT,
+            flags: (u32::from(light.bakes_direct) * BAKES_DIRECT) | (u32::from(global) * GLOBAL),
             mask: light.mask_channel.map_or(NO_MASK, u32::from),
             radiance: light.radiance.to_array(),
             ..Default::default()

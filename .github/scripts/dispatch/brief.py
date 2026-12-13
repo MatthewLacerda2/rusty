@@ -23,6 +23,7 @@ TRUSTED = ghrest.TRUSTED
 STOPS = {"planning", "human"}
 
 FIRST_LINE = re.compile(r"^\W*Brief\b")
+ROUND = re.compile(r"^[\s>*_-]*Round[*_]*\s*:", re.IGNORECASE | re.MULTILINE)
 
 
 class Refused(ValueError):
@@ -38,6 +39,22 @@ def newest(comments: list[dict]) -> dict | None:
     """The newest comment that is a brief, by creation time."""
     briefs = [c for c in comments if is_brief(c.get("body", ""))]
     return max(briefs, key=lambda c: c.get("created_at", ""), default=None)
+
+
+def inherited(found: dict, comments: list[dict]) -> dict | None:
+    """`found` with the `Touches:` line it needs: its own, or for a re-brief (a `Round:` line)
+    the newest earlier trusted brief's, appended. `None` when no brief names one."""
+    body = found.get("body") or ""
+    if model.touches(body):
+        return found
+    if not ROUND.search(body):
+        return None
+    earlier = [c for c in comments if is_brief(c.get("body", "")) and ghrest.can_push(c)
+               and c.get("created_at", "") < found.get("created_at", "") and model.touches(c["body"])]
+    first = max(earlier, key=lambda c: c.get("created_at", ""), default=None)
+    if first is None:
+        return None
+    return {**found, "body": f"{body.rstrip()}\nTouches: {model.touches(first['body'])}\n"}
 
 
 def read(issue: dict, comments: list[dict], force: bool = False) -> dict:
@@ -66,4 +83,7 @@ def read(issue: dict, comments: list[dict], force: bool = False) -> dict:
         who = (brief.get("user") or {}).get("login", "?")
         raise Refused(f"the newest brief on #{number} is by {who}, who cannot push here; "
                       "post the brief again yourself")
-    return brief
+    if (with_touches := inherited(brief, comments)) is None:
+        raise Refused(f"the newest brief on #{number} has no `Touches:` line naming the paths and directories "
+                      "its branch edits (issue-batch, the brief template; a `Round:` brief inherits the first's)")
+    return with_touches
