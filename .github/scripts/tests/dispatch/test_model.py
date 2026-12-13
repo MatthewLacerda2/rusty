@@ -10,6 +10,7 @@ from tests.dispatch.test_routine import BRIEF_URL, NOW
 #: `main`'s directories as rule 3 reads them, with one stored-format marker.
 MAIN = model.Tree(frozenset({"crates", "crates/ui", "crates/ui/src", "crates/ui/src/text", "crates/render",
                              "crates/render/src", "crates/scene", "crates/scene/src", "crates/scene/src/io",
+                             "crates/navigation", "crates/navigation/src", "crates/navigation/src/agents",
                              "docs", "docs/api", ".github", ".github/scripts"}),
                   {"crates/scene/src/io/mod.rs": "the scene file"})
 
