@@ -1360,8 +1360,10 @@ preset's `texture_streaming` on (every seeded preset), the renderer keeps of eac
 only the mip levels its largest use on screen needs, and fewer when the textures pass
 the preset's budget, Unity's *Mipmap Streaming*. Each frame it measures every visible
 object's on-screen height (the camera's frustum and size cull, no GPU feedback), in
-the pixels its texture is sampled at (with TAA upscaling a lower render scale, the
-output's, which the materials' negative mip bias samples), and gives each texture the levels that height needs, plus one: a 1024² map on an object
+the pixels its texture is sampled at, and gives each texture the levels that height
+needs, plus one. Under TAA the materials sample with a mip bias, which the need follows:
+upscaling from a lower render scale samples at the output's levels, and the camera's
+`taa_mip_bias` adds its own (−1 keeps one level more, +1 one fewer). A 1024² map on an object
 40 pixels tall keeps the 128² level and below. A texture falls back only when two
 levels over its need, so a camera moving to and fro does not re-make it every frame.
 Over the budget, the textures farthest from needing their top levels lose them first:
@@ -1387,6 +1389,16 @@ simulation never sees which levels are resident, so determinism is untouched.
   off, is read back whole within a few frames. If its file can no longer be read
   that way (gone, or changed), the console says so once and it keeps its streamed
   size until the file re-loads.
+- **Host memory.** A read holds its texture decoded until it is re-made, at most four
+  at once; a source image (no import cache) is decoded at its full size whatever
+  levels the read skips, so streaming's own peak is about four of the largest such
+  decodes. Freed, a decode goes back to the system: every renderer pins glibc's mmap
+  threshold at 128 KiB (`rusty_render::return_large_frees`), which glibc otherwise
+  raises to the largest block freed so far and keeps later ones in its heap. On
+  lavapipe, 18 reads of three 2048² images left the heap holding 48 MiB more freed
+  memory without the pin, none with it. `make bench-scenes` shows what the reads did
+  (`stream.count.*`) and what the heap holds at the run's end (`heap_in_use_mb`,
+  `heap_held_mb`).
 - **A headless renderer** (the GPU tests, `capture`, the bakes) streams nothing, so
   an image it renders never depends on when a read came back; `make bench-scenes`
   streams as a window does, and `--set texture_streaming.active=false` measures the

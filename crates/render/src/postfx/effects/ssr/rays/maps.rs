@@ -147,12 +147,13 @@ impl HitMaps {
             .filter(|(at, map)| whole || !self.packed[*at as usize].holds(map))
             .map(|(at, _)| at)
             .collect();
-        if stale.is_empty() {
-            return 0;
-        }
         if whole {
             self.texture = array(device, maps.len() as u32);
             self.view = array_view(&self.texture);
+        }
+        if stale.is_empty() {
+            self.packed.truncate(maps.len()); // none worn
+            return 0;
         }
         let mut encoder = device.create_command_encoder(&Default::default());
         for &layer in &stale {
@@ -172,6 +173,13 @@ impl HitMaps {
         let count = stale.len();
         self.unmipped = stale;
         count
+    }
+}
+
+#[cfg(test)]
+impl HitMaps {
+    pub(super) fn layers(&self) -> u32 {
+        self.texture.size().depth_or_array_layers
     }
 }
 
