@@ -74,6 +74,11 @@ def merge_base(rest: dict) -> tuple[str, str]:
         sh(["git", "fetch", "-q", "origin", f"pull/{number}/head"], ROOT)
     sh(["git", "fetch", "-q", "origin", base_ref], ROOT)
     code, out = sh(["git", "merge-base", f"origin/{base_ref}", head], ROOT)
+    for _ in range(4):  # a shallow clone (a cloud session's) holds no merge base yet
+        if code == 0 or sh(["git", "rev-parse", "--is-shallow-repository"], ROOT)[1].strip() != "true":
+            break
+        sh(["git", "fetch", "-q", "--deepen=400", "origin", base_ref, f"pull/{number}/head"], ROOT)
+        code, out = sh(["git", "merge-base", f"origin/{base_ref}", head], ROOT)
     if code != 0:
         raise RuntimeError(f"no merge base of origin/{base_ref} and {head[:12]}")
     return out.strip(), head

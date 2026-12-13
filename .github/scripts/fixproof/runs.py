@@ -17,7 +17,7 @@ Run = Callable[[list[str], Path], tuple[int, str]]
 
 #: nextest's exit codes (`nextest-metadata`'s `NextestExitCode`).
 TESTS_FAILED, NO_TESTS_RUN = 100, 4
-RUST_LINE = re.compile(r"^\s*(PASS|FAIL|SIGSEGV|SIGABRT|SIGKILL|ABORT|TIMEOUT|LEAK-FAIL)\s+\[[^\]]*\]\s+\S+\s+(\S+)", re.M)
+RUST_LINE = re.compile(r"^\s*(PASS|FAIL|SIGSEGV|SIGABRT|SIGKILL|ABORT|TIMEOUT|LEAK-FAIL)\s+\[[^\]]*\]\s+(?:\(\s*\d+/\d+\)\s+)?\S+\s+(\S+)", re.M)
 ERROR_AT = re.compile(r"^\s*-->\s+(\S+?):\d+:\d+", re.M)
 PY_LINE = re.compile(r"^(\w+) \(([\w.]+)\)(?:\n.*?)? \.\.\. (ok|FAIL|ERROR|skipped.*|expected failure|unexpected success)$", re.M)
 

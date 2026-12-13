@@ -9,7 +9,8 @@ from pathlib import Path
 from fixproof import runs, tree
 
 PASS = "        PASS [   0.004s] rusty-ai perception::budget_tests::adds\n"
-FAIL = "        FAIL [   0.004s] rusty-ai perception::budget_tests::caps\n"
+#: nextest 0.9.1xx numbers each line; an older one does not.
+FAIL = "        FAIL [   0.004s] (1/2) rusty-ai perception::budget_tests::caps\n"
 
 
 def runner(*answers: tuple[int, str]):
