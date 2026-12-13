@@ -27,6 +27,10 @@ impl Scene {
         owner: u32,
         parked: &BTreeSet<u32>,
     ) -> Vec<BoneRef> {
+        let lengths = self
+            .world
+            .animator(owner)
+            .is_some_and(|a| !a.bone_lengths.is_empty());
         let Some((skin, bound, pending)) = self.world.mesh(owner).and_then(|m| {
             let pending = !m.skeleton.overrides.is_empty() || !m.skeleton.bodies.is_empty();
             Some((m.skin.clone()?, m.skeleton.bones.clone(), pending))
@@ -65,6 +69,9 @@ impl Scene {
                      its saved transform override was dropped."
                 ),
             }
+        }
+        if lengths {
+            self.settle_bone_lengths(owner);
         }
         let mut refs = Vec::new();
         for (name, body) in bodies {

@@ -60,7 +60,7 @@ fn limit(device: &wgpu::Device) -> u64 {
         .min(limits.max_buffer_size)
 }
 
-fn fits(device: &wgpu::Device, sizes: &[(&'static str, u64)]) -> Result<(), Refused> {
+pub(super) fn fits(device: &wgpu::Device, sizes: &[(&'static str, u64)]) -> Result<(), Refused> {
     let limit = limit(device);
     match sizes.iter().find(|(_, bytes)| *bytes > limit) {
         Some(&(buffer, bytes)) => Err(Refused {

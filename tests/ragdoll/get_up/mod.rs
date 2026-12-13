@@ -2,6 +2,7 @@
 
 mod blend;
 mod interrupt;
+mod lengths;
 mod rigs;
 mod root;
 

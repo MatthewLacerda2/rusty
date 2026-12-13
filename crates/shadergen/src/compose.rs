@@ -58,6 +58,7 @@ pub const MODULES: &[&str] = &[
     "postfx/frame.wgsl",
     "postfx/grade.wgsl",
     "rt/trace.wgsl",
+    "rt/bake.wgsl",
     "postfx/ssr_shade.wgsl",
 ];
 
