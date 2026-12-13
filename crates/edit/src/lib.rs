@@ -14,6 +14,7 @@ pub mod rehydrate;
 pub mod scenes;
 pub mod serialize;
 pub mod snapshot;
+pub mod split;
 
 #[cfg(test)]
 mod base_tests;
