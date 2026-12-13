@@ -16,9 +16,9 @@ no harm. The answer is one of:
   given, since a third round is never sent (`Verdict: hold` instead);
 - [`STOP`], with why: closed or merged, a draft (a coder holds it), the `hold`
   label, a `hold` verdict (a decision for the user) that no commits of its own followed
-  or that came after [`ROUNDS`] rounds (a `hold` the orchestrator answered with a round
-  is a [`REREAD`] when fewer were sent: #2800, PR #2793's hold, answered with a round on
-  2026-12-12, which the shepherd refused to reread), a verdict on this head (or
+  (one the orchestrator answered with a round is a [`REREAD`] while fewer than
+  [`REVIEWS`] reviews are on record), the review cap ([`REVIEWS`] reviews, the newest
+  not a `queue`: the pull request goes to draft and stays there), a verdict on this head (or
   one only merges followed) already, a record with no verdict line (someone
   decided by hand), a head whose history could not be read, or a pull request
   that needs no record (`reviewed.exempt`: non-code but for an agent doc, or a Dependabot bump
@@ -53,6 +53,10 @@ ROUND_BRIEF = re.compile(r"^[ \t]*Round brief:[ \t]*(https://github\.com/[\w.-]+
 #: How many `round` verdicts a pull request may be given; the next pass holds instead.
 ROUNDS = 2
 
+#: How many reviews a pull request gets at most: the third that does not say `queue` turns it
+#: to draft ([`capped`]), and `make coder` sends no further `Round: review` (`coder.py`).
+REVIEWS = 3
+
 
 @dataclass(frozen=True)
 class Stage:
@@ -65,6 +69,22 @@ def rounds(comments: list[dict]) -> int:
     """How many trusted records ended in a `round` verdict."""
     return sum(1 for c in standing.records(comments)
                if (found := standing.VERDICT.findall(c.get("body") or "")) and found[-1][0].lower() == standing.ROUND)
+
+
+def reviews(comments: list[dict]) -> int:
+    """How many trusted records are reviews (`Independent review…`, not a `No review:` waiver)."""
+    return sum(1 for c in standing.records(comments) if reviewed.REVIEWED.match(reviewed.first_line(c.get("body") or "")))
+
+
+def capped(comments: list[dict], word: str) -> bool:
+    """Whether a record answering `word` posted now is the review that ends the loop: the
+    [`REVIEWS`]th (or later) that is not a `queue`."""
+    return word != standing.QUEUE and reviews(comments) + 1 >= REVIEWS
+
+
+def cap_note(url: str) -> str:
+    """The line the pull request's description gets when the loop stops at the cap."""
+    return f"Stopped at the review cap ({REVIEWS} reviews without the go-ahead): {url}"
 
 
 def where(pull: dict, comments: list[dict], current: bool | None) -> Stage:
@@ -86,9 +106,9 @@ def where(pull: dict, comments: list[dict], current: bool | None) -> Stage:
             return Stage(STOP, "it needs no record (`reviewed.exempt`): it changes no code or agent doc, or is a Dependabot bump", sent)
         return Stage(REVIEW, f"no review record: review {head}", sent)
     word, on = verdict
-    if word == standing.HOLD and sent >= ROUNDS:
-        return Stage(STOP, f"its verdict is `hold` on {on[:7]} after {sent} rounds: a decision for the user; "
-                           "a further round and its reread are the orchestrator's", sent)
+    if word != standing.QUEUE and reviews(comments) >= REVIEWS:
+        return Stage(STOP, f"its verdict is `{word}` on {on[:7]} after {REVIEWS} reviews: stopped at the review cap; "
+                           "a fresh issue, a new approach or a close is the operator's call", sent)
     if word == standing.HOLD and current is not False:
         return Stage(STOP, f"its verdict is `hold` on {on[:7]}: a decision for the user", sent)
     if current is None:
