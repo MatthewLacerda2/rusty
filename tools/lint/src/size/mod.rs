@@ -80,10 +80,18 @@ pub fn verdict(base: &Path, args: &[String]) -> Verdict {
     let doc_args = if args.is_empty() { args } else { &listed };
     let (docs, note) = crate::agent_docs::gate(base, doc_args);
     notes.extend(note);
+    let (pointers, note) = crate::doc_pointer::gate(base, doc_args);
+    notes.extend(note);
     let comment = comments::pass(base, &files);
     let (over, unshaped, commented) = (violations.len(), docs.len(), comment.len());
+    let stale = pointers.len();
     let comment = comment.iter().map(ToString::to_string);
-    let findings: Vec<String> = violations.into_iter().chain(docs).chain(comment).collect();
+    let findings: Vec<String> = violations
+        .into_iter()
+        .chain(docs)
+        .chain(pointers)
+        .chain(comment)
+        .collect();
     let mut verdict = Verdict::listed("lint", findings, |_| {
         let mut advice = String::new();
         if over > 0 {
@@ -96,6 +104,12 @@ pub fn verdict(base: &Path, args: &[String]) -> Verdict {
             advice.push_str(&format!(
                 "\n{unshaped} agent-doc finding(s) (`CLAUDE.md`, skill files and \
                  `.claude/agents/` definitions; docs/linting.md, *Agent docs*).\n"
+            ));
+        }
+        if stale > 0 {
+            advice.push_str(&format!(
+                "\n{stale} doc pointer(s) that resolve nowhere (docs/linting.md, *Doc \
+                 pointers*).\n"
             ));
         }
         if commented > 0 {

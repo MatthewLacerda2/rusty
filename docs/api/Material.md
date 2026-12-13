@@ -493,7 +493,7 @@ Both are written to the scene file only when they differ from their defaults.
 A material **names the shader it renders with** — Unity's Material → Shader. The
 name is a surface module baked by `Shader.Bake` (see `Shader.md`): `"enemy_toon"`
 resolves to the project's `assets/shaders/enemy_toon.wgsl` (where bakes land), else
-the engine's `engine/shaders/enemy_toon.wgsl`. No name (the default) is the standard forward
+the engine's `engine/shaders/<name>.wgsl`. No name (the default) is the standard forward
 shader.
 
 ```lua no-run

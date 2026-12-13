@@ -50,7 +50,8 @@ jobs:
   # when a dispatch or push run linted its test merge's tree (#2333), unless the
   # PR changes the decider (the `decider` filter), and on the queue's dispatch
   # when its `base` shows Markdown only (#2789). ci.yml's `changes` job says
-  # how. The docrefs and size-gate steps are unguarded and still run.
+  # how. The size-gate step, which holds the docs' pointers too, is unguarded and
+  # still runs.
   changes:
     timeout-minutes: 5
     runs-on: ubuntu-24.04
@@ -107,7 +108,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)
     steps:
-      # Unguarded (#973): the docrefs step below runs on Markdown-only PRs too.
+      # Unguarded: the size gate below runs on Markdown-only PRs too.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -131,11 +132,6 @@ jobs:
         uses: ./.github/actions/system-libs
         with:
           packages: pkg-config libxkbcommon-dev libwayland-dev libudev-dev libasound2-dev
-      # Not guarded on `code` (#973): a Markdown-only PR is exactly where a stale
-      # path, make verb or namespace slips in. Stdlib Python, no build:
-      # it needs none of the setup above, and runs after it only for the order.
-      - name: Doc references (paths, make verbs and namespaces the docs name exist)
-        run: python3 .github/scripts/docrefs.py
       - name: Format check (whole crate; rustfmt follows mod tree)
         if: needs.changes.outputs.code != 'false'
         run: |
@@ -143,10 +139,10 @@ jobs:
           cargo fmt --manifest-path tools/lint/Cargo.toml --check
       # Not guarded on `code` either: the size gate also holds the agent docs
       # (every `CLAUDE.md`, skill file and `.claude/agents/` definition,
-      # docs/linting.md *Agent docs*), which a Markdown-only PR is exactly where
-      # they grow. `tools/lint` is std-only and
+      # docs/linting.md *Agent docs*) and every doc's pointers (*Doc pointers*),
+      # and a Markdown-only PR is exactly where they grow or go stale. `tools/lint` is std-only and
       # builds cold in seconds, so it needs neither the cache nor the libs.
-      - name: Size gate (full scan, code and agent docs; nothing grandfathered)
+      - name: Size gate (full scan, code, agent docs and doc pointers; nothing grandfathered)
         run: cargo run --quiet --manifest-path tools/lint/Cargo.toml
       - name: Rules (prefix-group; shared Finding + inline allow)
         if: needs.changes.outputs.code != 'false'
