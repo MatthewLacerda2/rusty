@@ -120,6 +120,7 @@ fn draw_agent_avoidance(
         ui.label("Area Mask:");
         let edited = ui.add(egui::DragValue::new(&mut mask).hexadecimal(8, false, true));
         let all = ui.button("All").on_hover_text("Every area").clicked();
+        let all = all && agent.area_mask != u32::MAX;
         if edited.changed() || all {
             if let Some(mut a) = world.nav_agent_mut(id) {
                 nav_ops::set_area_mask(&mut a, if all { u32::MAX } else { mask });

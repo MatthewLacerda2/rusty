@@ -114,7 +114,7 @@ impl World {
         self.ids_with_component_where(keep)
     }
 
-    /// Derived every tick: no change stamp and no Undo note, so a Mesh cursor sees no write.
+    /// Derived every tick: no change stamp and no counted write, so a Mesh cursor sees no write.
     pub fn set_pose_palette(&mut self, id: u32, palette: &[glam::Mat4]) {
         if let Some(mut mesh) = self.derived_mut::<MeshComponent>(id) {
             mesh.pose_palette.clear();

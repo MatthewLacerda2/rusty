@@ -9,7 +9,6 @@ use super::bundle::Core;
 use super::changes::ChangeLogs;
 use super::despawn::RefIndex;
 use super::handles::Handles;
-use super::journal::Journal;
 use super::names::Names;
 use super::world_space::{BoundsQueue, WorldStore};
 
@@ -29,7 +28,7 @@ pub struct World {
     pub(super) activity: ActivityStore,
     /// A `RefCell` so a reader holding `&World` (the renderer) can open and read a cursor.
     pub(super) changes: std::cell::RefCell<ChangeLogs>,
-    pub(super) journal: Journal,
+    pub(super) writes: u64,
     pub(super) refs: Option<RefIndex>,
     pub(super) awaited: BTreeMap<u32, BTreeSet<u32>>,
     pub(super) names: Names,
@@ -54,12 +53,21 @@ impl World {
             bounds: BoundsQueue::default(),
             activity: ActivityStore::default(),
             changes: Default::default(),
-            journal: Journal::default(),
+            writes: 0,
             refs: None,
             awaited: BTreeMap::new(),
             names: Names::default(),
             skinned: Default::default(),
         }
+    }
+
+    /// Entity writes taken (an unmoved Transform is none); `scene::edits` compares two reads.
+    pub fn writes(&self) -> u64 {
+        self.writes
+    }
+
+    pub(super) fn wrote(&mut self) {
+        self.writes = self.writes.wrapping_add(1);
     }
 
     pub fn next_id(&self) -> u32 {
@@ -82,14 +90,14 @@ impl World {
 
     pub fn spawn(&mut self, name: String) -> u32 {
         let id = self.next_id;
-        self.note(id); // before the allocator moves, so an Undo gives the id back
+        self.wrote();
         self.next_id += 1;
         self.place(Entity::new(id, name));
         id
     }
 
     pub fn insert_entity(&mut self, entity: Entity) {
-        self.note(entity.id);
+        self.wrote();
         if entity.id >= self.next_id {
             self.next_id = entity.id + 1;
         }
@@ -132,7 +140,6 @@ impl World {
         self.inner.clear(); // lint: allow(ecs-write) the World is emptied: `new_epoch` below
         self.handles.clear();
         self.order.clear();
-        self.journal = Journal::default();
         self.changes.get_mut().new_epoch();
         self.next_id = 1;
         self.next_seq = 0;

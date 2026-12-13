@@ -96,14 +96,14 @@ fn a_document_naming_a_live_parent_is_listed_at_once() {
     assert!(!w.activity.is_unlisted());
 }
 
-/// Undo puts a step back in id order: a child can arrive before the parent listing it.
+/// A load inserts by id: a child can arrive before the parent listing it.
 #[test]
 fn a_parent_put_back_listing_its_child_lists_it_once() {
     let mut w = World::new();
     w.insert_entity(orphan(1, 2));
     let mut parent = Entity::new(2, "parent".into());
     parent.children = vec![1];
-    w.restore_entity(parent, 0);
+    w.insert_entity(parent);
     assert_eq!(w.children(2), vec![1]);
     w.set_active(2, false);
     assert!(!w.is_active_in_hierarchy(1));

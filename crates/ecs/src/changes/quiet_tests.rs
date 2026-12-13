@@ -12,7 +12,7 @@ fn a_channel_is_quiet_until_a_stamp_lands() {
     w.changes(&mut cursor);
     assert!(w.quiet(&cursor), "read: quiet again");
     w.rewind_changes();
-    assert!(!w.quiet(&cursor), "an Undo step reads Rebuild next");
+    assert!(!w.quiet(&cursor), "a rewind reads Rebuild next");
 }
 
 #[test]

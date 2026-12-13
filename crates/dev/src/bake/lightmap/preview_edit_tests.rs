@@ -71,9 +71,9 @@ fn saved(scene: &Scene, wall: u32) -> Option<rusty_scene::lighting::lightmap_set
 }
 
 #[test]
-fn an_undone_delete_after_a_bake_brings_the_wall_back_with_the_new_entry() {
+fn a_delete_during_a_bake_counts_and_saves_only_live_entities() {
     let (mut scene, wall, _) = scene();
-    let path = scene_path("preview_delete_undo");
+    let path = scene_path("preview_delete");
     bake_scene_lightmaps(&mut scene, Some(&path), &quick()).unwrap();
     let mut stale = scene.lightmaps.get(wall).cloned().unwrap();
     stale.scale_offset = [9.0; 4];
@@ -86,7 +86,7 @@ fn an_undone_delete_after_a_bake_brings_the_wall_back_with_the_new_entry() {
     let mut job = LightmapBakeJob::start(&mut scene, Some(&path), settings, None).unwrap();
     scene.begin_edits();
     scene.destroy_entity(wall);
-    scene.commit_edits(None);
+    scene.commit_edits();
     let (outcome, _) = run(&mut job, &mut scene);
     assert_eq!(outcome, BakeOutcome::Baked(0), "only live entities count");
     let new = scene
@@ -96,12 +96,4 @@ fn an_undone_delete_after_a_bake_brings_the_wall_back_with_the_new_entry() {
         .expect("the bake's entry");
     assert_ne!(new, stale);
     assert_eq!(saved(&scene, wall), None, "a save names no dead entity");
-    scene.undo();
-    assert!(scene.world.contains(wall));
-    assert_eq!(
-        scene.lightmaps.get(wall),
-        Some(&new),
-        "the new bake's entry"
-    );
-    assert_eq!(saved(&scene, wall), Some(new));
 }

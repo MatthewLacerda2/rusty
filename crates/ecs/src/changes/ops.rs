@@ -29,8 +29,8 @@ pub enum Edit {
     Overwrite(bool, bool),
     /// A load's `insert_entity` of a new parent over an orphan already naming it.
     Adopt(bool),
-    UndoFlip,
-    UndoDespawn,
+    /// Despawned, then its document inserted back as a root, as a load revives an id.
+    Revive,
 }
 
 #[doc(hidden)]
@@ -49,8 +49,7 @@ macro_rules! edit_ops {
             1 => Just(Edit::Despawn),
             1 => (flag(), flag()).prop_map(|(s, a)| Edit::Overwrite(s, a)),
             1 => flag().prop_map(Edit::Adopt),
-            1 => Just(Edit::UndoFlip),
-            1 => Just(Edit::UndoDespawn),
+            1 => Just(Edit::Revive),
         ];
         prop_oneof![
             3 => Just(Op::Spawn),
@@ -119,20 +118,12 @@ pub fn apply(w: &mut World, op: &Op) {
             w.replace_entity(doc);
         }
         Edit::Adopt(a) => adopt(w, e, a),
-        Edit::UndoFlip => undo(w, |w| {
-            w.set_active(e, !w.is_active_self(e));
-        }),
-        Edit::UndoDespawn => undo(w, |w| w.despawn(e)),
-    }
-}
-
-/// Puts back every entity the journal recorded, as `scene::undo` does.
-fn undo(w: &mut World, edit: impl FnOnce(&mut World)) {
-    w.journal_resume();
-    edit(w);
-    w.journal_pause();
-    let taken = w.journal_take().expect("the edit wrote");
-    for recorded in taken.before.into_values().flatten() {
-        w.restore_entity(recorded.doc, recorded.seq);
+        Edit::Revive => {
+            let mut doc = w.entity_document(e).expect("live");
+            w.despawn(e);
+            doc.parent_id = None;
+            doc.children.retain(|&c| w.contains(c));
+            w.insert_entity(doc);
+        }
     }
 }

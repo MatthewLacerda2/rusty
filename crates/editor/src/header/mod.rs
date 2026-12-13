@@ -9,7 +9,7 @@ mod unsaved;
 
 #[cfg(feature = "dev")]
 pub(crate) use edit_menu::repl_input_id;
-pub use edit_menu::typing_holds_step;
+pub use edit_menu::typing_holds_edits;
 
 use crate::menu_create;
 use crate::EditorUi;

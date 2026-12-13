@@ -129,9 +129,11 @@ There is no Undo: to take a change back, edit it back, or reload the saved scene
 ### The unsaved mark
 
 The editor's title shows `*` once an edit-mode change
-lands, whether a hand edit or an `eval` line made it; a line or an Inspector edit
-that changes nothing a save writes (a value set to itself, a fold, a selection)
-leaves it off, and so does any edit in Play. A bake that applied what the file could not
+lands, whether a hand edit or an `eval` line made it. What writes nothing to an entity
+or the scene's settings leaves it off: a fold, a selection, an Inspector widget set to
+the value it shows, a Transform set to where it is. Any other write raises it, even one
+that ends where it began (a slider dragged back, a name set to itself), as Unity marks a
+scene dirty at any change. An edit in Play leaves it off. A bake that applied what the file could not
 take (`Lighting.Generate` reading `saved = false`) raises it too, whoever ran it.
 Only a save clears it: the editor's, or a script's `Scene.Save`, which writes the same
 document and bake files; a save that fails, and anything that only looks (a card, a

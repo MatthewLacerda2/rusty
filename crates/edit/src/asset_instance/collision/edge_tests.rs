@@ -2,7 +2,6 @@ use super::chair::write as write_chair;
 use super::tests::{spawn, triangles};
 use crate::asset_instance::instantiate_asset;
 use crate::authoring::rendering::mesh::hold_subdivisions;
-use crate::authoring::{add_component, remove_component, ComponentKind};
 use crate::serialize::to_scene_data;
 use rusty_asset::{sidecar, MeshColliderKind, SubObjectCollider};
 use rusty_scene::Scene;
@@ -38,29 +37,6 @@ fn a_spawn_with_a_collision_mesh_warns_of_no_subdivisions() {
     let id = instantiate_asset(&mut set, &part, None, glam::Vec3::ZERO).unwrap();
     super::set_mesh_shape(&mut set, id, false, Some("Chair_col")).unwrap();
     starts_at_one(&set, id);
-}
-
-#[test]
-fn undoing_an_added_mesh_refits_the_box_to_the_collision_mesh() {
-    let path = write_chair(
-        &rusty_test_support::temp::dir().join("rusty_1960_chair_undo_add.obj"),
-        4,
-        Some("Chair_col"),
-    )
-    .unwrap();
-    let (mut scene, kids) = spawn(&path);
-    let id = kids[0].1;
-    assert!(remove_component(&mut scene, id, ComponentKind::Mesh));
-    scene.clear_undo();
-    scene.begin_edits();
-    assert!(add_component(&mut scene, id, ComponentKind::Mesh));
-    scene.commit_edits(None);
-    assert!(scene.undo().is_some());
-    assert!(scene.world.mesh(id).is_none(), "the Box is gone");
-    let c = scene.world.collider(id).unwrap();
-    assert!(c.shared_mesh.is_some(), "the dense Chair is kept again");
-    assert_eq!(c.aabb_max.y, 0.5, "the box is Chair_col's, not the Chair's");
-    assert_eq!(triangles(&scene, id), 2);
 }
 
 #[test]

@@ -1,5 +1,5 @@
-//! Of several loaded scenes, an event that marks every scene edited (an Undo or Redo, a Stop,
-//! Set Active Scene) backs up and offers only the scene whose document differs from its file;
+//! Of several loaded scenes, an event that marks every scene edited (a Stop, Set Active
+//! Scene) backs up and offers only the scene whose document differs from its file;
 //! a followed reload marks none.
 
 use super::{offers, write_unsaved};
@@ -20,7 +20,7 @@ fn backed_up(event: fn(&mut Scene, &str)) -> (Vec<Option<String>>, String, Strin
     scene.begin_edits();
     let door = scene.find_entity_by_name("Door").unwrap();
     scene.world.set_name(door, "Gate".into());
-    scene.commit_edits(None);
+    scene.commit_edits();
     event(&mut scene, &level);
     assert!(
         scene.edited_since_recorded(&base),
@@ -37,13 +37,6 @@ fn only_level(event: fn(&mut Scene, &str)) {
     let (offered, base, level) = backed_up(event);
     assert!(!offered.contains(&Some(base)), "base matches its file");
     assert_eq!(offered, [Some(level)]);
-}
-
-#[test]
-fn an_undo_then_redo_backs_up_and_offers_only_the_edited_scene() {
-    only_level(|scene, _| {
-        assert!(scene.undo().is_some() && scene.redo().is_some());
-    });
 }
 
 #[test]

@@ -12,8 +12,6 @@ enum Op {
     Parent(usize, Option<usize>),
     SetActive(usize, bool),
     Overwrite(usize, usize),
-    Begin,
-    Undo,
     Load,
     Quiet,
 }
@@ -28,8 +26,6 @@ fn op() -> impl Strategy<Value = Op> {
         2 => (at.clone(), proptest::option::of(at.clone())).prop_map(|(i, p)| Op::Parent(i, p)),
         3 => (at.clone(), any::<bool>()).prop_map(|(i, a)| Op::SetActive(i, a)),
         1 => (at.clone(), name).prop_map(|(i, n)| Op::Overwrite(i, n)),
-        1 => Just(Op::Begin),
-        1 => Just(Op::Undo),
         1 => Just(Op::Load),
         2 => Just(Op::Quiet),
     ]
@@ -73,8 +69,6 @@ fn apply(w: &mut World, op: &Op) {
                 w.replace_entity(doc);
             }
         }
-        Op::Begin => w.journal_resume(),
-        Op::Undo => undo(w),
         Op::Load => {
             let docs = w.collect_entities();
             w.clear();
@@ -82,18 +76,6 @@ fn apply(w: &mut World, op: &Op) {
         }
         Op::Quiet => {}
     }
-}
-
-fn undo(w: &mut World) {
-    w.journal_pause();
-    for (id, before) in w.journal_take().map(|j| j.before).unwrap_or_default() {
-        match before {
-            Some(r) => w.restore_entity(r.doc, r.seq),
-            None if w.contains(id) => w.despawn(id),
-            None => {}
-        }
-    }
-    w.rewind_changes();
 }
 
 fn scanned(w: &World, name: &str) -> Option<u32> {

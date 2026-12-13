@@ -144,7 +144,7 @@ mod tests {
             if let Some(mut t) = scene.world.transform_mut(id) {
                 t.position.x += 1.0;
             }
-            scene.commit_edits(None);
+            scene.commit_edits();
         };
         edit(&h);
         assert!(take_edits(&mut ui, &h.world.borrow()) && ui.is_dirty);

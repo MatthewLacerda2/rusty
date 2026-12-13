@@ -151,12 +151,12 @@ fn draw_culling_mask(
     ui.add_space(3.0);
     ui.label("Culling Mask");
     ui.horizontal(|ui| {
-        if ui.small_button("Everything").clicked() {
+        if ui.small_button("Everything").clicked() && mask != u32::MAX {
             if let Some(mut c) = world.camera_mut(id) {
                 camera_ops::set_culling_mask(&mut c, u32::MAX);
             }
         }
-        if ui.small_button("Nothing").clicked() {
+        if ui.small_button("Nothing").clicked() && mask != 0 {
             if let Some(mut c) = world.camera_mut(id) {
                 camera_ops::set_culling_mask(&mut c, 0);
             }

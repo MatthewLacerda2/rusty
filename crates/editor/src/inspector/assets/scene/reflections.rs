@@ -54,7 +54,7 @@ fn draw_probes(ui: &mut egui::Ui, scene: &mut Scene) {
     let mut remove = None;
     let count = scene.reflection_probes.len();
     let inspected = scene.inspected_reflection_probe.filter(|&i| i < count);
-    scene.inspected_reflection_probe = inspected; // an Undo may have shortened the set
+    scene.inspected_reflection_probe = inspected; // a load or Stop may have shortened the set
     for i in 0..count {
         let mut probe = scene.reflection_probes.probes[i].clone();
         let card = egui::CollapsingHeader::new(format!("Probe {i}"))

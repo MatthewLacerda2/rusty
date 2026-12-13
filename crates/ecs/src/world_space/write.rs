@@ -4,8 +4,8 @@ use crate::World;
 use rusty_components::TransformComponent;
 
 /// A Transform being written: a copy that lands on drop. A changed value queues the entity as
-/// moved, O(1); an unchanged one moves nothing and stamps no change channel (a recording
-/// journal still notes it).
+/// moved, O(1); an unchanged one moves nothing, stamps no change channel and counts no
+/// write ([`World::writes`]).
 pub struct TransformMut<'w> {
     world: &'w mut World,
     id: u32,
@@ -58,7 +58,6 @@ impl World {
         // Compared before the mutable borrow, which stamps: a body physics writes back unmoved
         // names nothing.
         if unchanged {
-            self.note(id);
             return;
         }
         if let Some(mut stored) = self.component_mut::<TransformComponent>(id) {

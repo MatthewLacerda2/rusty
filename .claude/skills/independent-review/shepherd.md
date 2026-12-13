@@ -2,7 +2,7 @@
 
 The `shepherd` agent (`.claude/agents/shepherd.md`) runs these, one turn of one pull
 request's review loop per session. They are this skill's *Dispatch* and *Answering
-the findings*, done by an Opus session in place of the orchestrator, so read
+the findings*, done by a session on the coder's model (Opus without a `Launch:` record) in place of the orchestrator, so read
 `SKILL.md` beside this file first: *When*, *Level*, *Steering, by nature* and
 *Answering the findings* are the rules; this file is the order you apply them in.
 
@@ -108,7 +108,7 @@ escape or a determinism break is an issue you open, labelled `agent` and classed
 Ask only whether the new commits deliver what the last record sent back, and whether
 they made a new problem. Read the record and `git log --no-merges <verdict
 sha>..<head>`. **When the round changed code**, dispatch a fresh `reviewer`
-(`SKILL.md`, *Dispatch*: the `Agent` tool, `subagent_type: "reviewer"`, no `model`)
+(`SKILL.md`, *Dispatch*: the `Agent` tool, the `subagent_type` `make review-level` printed, no `model`)
 with the template's *Reread* prompt, scoped to that range, and check its findings as
 in step 3.4. The whole pull request was read once; a reread that reads it all again
 finds what the first read let pass, one finding a round, and never settles.

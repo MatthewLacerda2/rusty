@@ -138,9 +138,6 @@ impl Scene {
     }
 
     pub(crate) fn keep_membership(&mut self, id: u32, before: Option<Member>) {
-        if self.world.parent_id(id).is_some() {
-            self.keep_dropped_tag(id, before);
-        }
         let loaded = &mut self.loaded;
         if self.world.parent_id(id).is_some() {
             loaded.roots.remove(&id);

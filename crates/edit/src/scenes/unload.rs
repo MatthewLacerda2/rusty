@@ -7,8 +7,8 @@ use rusty_scene::runtime::membership::file::SceneFile;
 
 use rusty_scene::Scene;
 
-/// The active path after it. In edit mode the whole of it is outside Undo: the active
-/// scene's settings it swaps in and the library entries it drops are no level step.
+/// The active path after it. In edit mode none of it is an edit: not the active scene's
+/// settings it swaps in, nor the library entries it drops.
 pub fn unload(scene: &mut Scene, handle: u32) -> Result<Option<String>, String> {
     if scene.is_playing() {
         return scene.unload_scene(handle);

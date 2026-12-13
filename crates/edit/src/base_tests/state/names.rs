@@ -35,16 +35,16 @@ fn a_lifecycle_breaking_its_class_is_flagged_and_one_keeping_it_passes() {
         lifecycle,
         outcome,
     };
-    let forgotten = [seen(Class::Authored, Lifecycle::Undo, Outcome::Left)];
+    let forgotten = [seen(Class::Authored, Lifecycle::Stop, Outcome::Left)];
     let flagged = disagreements(&forgotten);
     assert_eq!(flagged.len(), 1);
     assert!(
-        flagged[0].contains("Undo owes Authored (No) Back"),
+        flagged[0].contains("Stop owes Authored (No) Back"),
         "{flagged:?}"
     );
     let kept = [
-        seen(Class::Authored, Lifecycle::Undo, Outcome::Back),
-        seen(Class::BakeOutput, Lifecycle::Undo, Outcome::Left),
+        seen(Class::Authored, Lifecycle::Stop, Outcome::Back),
+        seen(Class::Frame, Lifecycle::Stop, Outcome::Left),
         // Owed nothing, so whatever happened passes.
         seen(Class::Follow, Lifecycle::Stop, Outcome::Left),
     ];

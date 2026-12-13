@@ -68,69 +68,12 @@ fn an_empty_scene_is_added_with_the_worlds_layers_and_spawns_join_it_when_active
 }
 
 #[test]
-fn undo_of_a_destroy_brings_the_roots_scene_back() {
-    let (mut scene, _, b, child, handle) = authoring();
-    scene.begin_edits();
-    scene.destroy(b);
-    scene.commit_edits(Some("Delete"));
-    assert!(!scene.world.contains(child));
-    scene.undo();
-    assert_eq!(scene.member_of(b), Some(Member::Scene(Some(handle))));
-    assert_eq!(scene.member_of(child), Some(Member::Scene(Some(handle))));
-}
-
-#[test]
-fn undo_of_a_parenting_gives_the_root_its_scene_back() {
-    let (mut scene, _, b, _, handle) = authoring();
-    let other = scene.add_entity("Other".into());
-    scene.move_to_scene(other, handle).unwrap();
-    scene.begin_edits();
-    scene.set_parent(other, Some(b)).unwrap();
-    scene.commit_edits(Some("Parent"));
-    assert_eq!(scene.loaded.tag_of(other), None, "a child carries no tag");
-    scene.undo();
-    assert_eq!(scene.world.parent_id(other), None);
-    assert_eq!(scene.member_of(other), Some(Member::Scene(Some(handle))));
-}
-
-#[test]
 fn a_new_entity_takes_its_parents_scene() {
     let (mut scene, _, b, _, handle) = authoring();
     let stamped = scene.add_entity("Stamped".into());
     scene.set_parent(stamped, Some(b)).unwrap();
     assert_eq!(scene.member_of(stamped), Some(Member::Scene(Some(handle))));
     assert!(!scene.members(Some(0)).contains(&stamped));
-}
-
-#[test]
-fn undo_of_a_first_scene_roots_destroy_after_a_change_of_active_scene_keeps_its_scene() {
-    let (mut scene, a, _, _, handle) = authoring();
-    assert_eq!(
-        scene.loaded.tag_of(a),
-        None,
-        "the first scene's roots start untagged"
-    );
-    scene.begin_edits();
-    scene.destroy(a);
-    scene.commit_edits(Some("Delete"));
-    scene.set_active_scene(handle);
-    scene.undo();
-    assert_eq!(scene.member_of(a), Some(Member::Scene(Some(0))));
-}
-
-#[test]
-fn undo_of_a_destroy_made_before_the_first_join_brings_it_back_to_the_first_scene() {
-    let mut scene = Scene::new();
-    let x = scene.add_entity("X".into());
-    scene.begin_edits();
-    scene.destroy(x);
-    scene.commit_edits(Some("Delete"));
-    let settings = scene.settings();
-    let base = Some("base.scene".to_string());
-    let handle = scene.join_loaded(base, "b.scene".into(), settings, &[], Default::default());
-    scene.set_active_scene(handle);
-    scene.undo();
-    assert_eq!(scene.member_of(x), Some(Member::Scene(Some(0))));
 }
 
 /// An empty scene's document, as the edit crate makes it (`rusty_edit::scenes::add_empty`).

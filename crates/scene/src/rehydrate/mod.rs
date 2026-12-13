@@ -8,7 +8,7 @@ mod imports;
 mod rebuilt;
 mod warned;
 
-pub use adopt::{adopt_or_rehydrate, Keep};
+pub use adopt::adopt_or_rehydrate;
 pub use collider::{refit_collider, Which};
 #[doc(hidden)]
 pub use counts::rebuilds;

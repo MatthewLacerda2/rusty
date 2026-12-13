@@ -122,26 +122,6 @@ pub fn delete_asset(scene: &mut Scene, key: &str, force: bool) -> Result<Deleted
     })
 }
 
-pub fn restore_asset(scene: &mut Scene, deleted: DeletedMaterial) -> Result<(), String> {
-    if deleted.scene != scene.id() {
-        return Err(format!(
-            "material asset {:?} was deleted from another scene",
-            deleted.key
-        ));
-    }
-    let key = deleted.key;
-    scene.materials.insert(key.clone(), deleted.asset);
-    for user in &deleted.moved {
-        if let Err(e) = point(scene, user, Some(&key)) {
-            let user = describe(scene, user);
-            log::warn!("[Material] undo of {key:?}: {user} not restored: {e}");
-        }
-    }
-    let created = deleted.created.into_iter().filter(|m| *m != key);
-    drop_unused(scene, &created.collect::<Vec<_>>());
-    Ok(())
-}
-
 fn move_off(scene: &mut Scene, user: &MaterialUser, created: &mut Vec<String>) {
     let MaterialUser::Slot { id, .. } = *user else {
         let _always = point(scene, user, None);

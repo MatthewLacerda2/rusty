@@ -1,5 +1,6 @@
 //! Every widget of every card, poked: the scene reads dirty exactly when its saved document
-//! changed. A new card is covered without a new test.
+//! changed at some frame of the gesture (a slider dragged back to where it started is an
+//! edit, as Unity marks a scene dirty at any change). A new card is covered without a new test.
 
 use std::collections::BTreeSet;
 
@@ -29,11 +30,14 @@ fn sweep(subject: Subject, skip: &BTreeSet<Key>, mut after: impl FnMut(&Rig)) ->
     let mut changed = 0;
     for &(_, at, drags) in &targets {
         let before = saved(&rig.scene);
+        rig.watch = Some((before.clone(), false));
         rig.poke(at, drags);
+        let passed = rig.watch.take().is_some_and(|(_, differed)| differed);
         let edited = saved(&rig.scene) != before;
         let dirty = rig.editor.is_dirty;
         assert_eq!(
-            dirty, edited,
+            dirty,
+            edited || passed,
             "{subject:?}: the widget at {at:?}, dirty iff saved"
         );
         changed += usize::from(edited);
@@ -103,15 +107,14 @@ fn the_last_third_of_the_added_cards_edits_mark_the_scene() {
 }
 
 #[test]
-fn a_write_of_the_value_already_there_leaves_the_scene_clean() {
-    use rusty_edit::authoring::rendering::mesh as mesh_ops;
+fn a_transform_written_back_unmoved_leaves_the_scene_clean() {
     let mut rig = Rig::new(Subject::Box);
+    let position = rig.scene.world.transform(rig.id).map(|t| t.position);
     rig.scene.begin_edits();
-    if let Some(mut mesh) = rig.scene.world.mesh_mut(rig.id) {
-        let distance = mesh.max_draw_distance;
-        mesh_ops::set_max_draw_distance(&mut mesh, distance);
+    if let (Some(mut t), Some(position)) = (rig.scene.world.transform_mut(rig.id), position) {
+        t.position = position;
     }
-    rig.scene.commit_edits(None);
+    rig.scene.commit_edits();
     assert!(!rig.editor.follow_edits(&mut rig.scene));
     assert!(!rig.editor.is_dirty);
 }

@@ -93,6 +93,8 @@ fn is_root_placement(path: &str) -> bool {
 }
 
 #[cfg(test)]
+mod back_tests;
+#[cfg(test)]
 mod component_tests;
 #[cfg(test)]
 mod list_apply_tests;
@@ -104,5 +106,3 @@ mod size_tests;
 mod source_tests;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod undo_tests;

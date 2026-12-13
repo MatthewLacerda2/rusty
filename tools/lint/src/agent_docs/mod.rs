@@ -52,6 +52,8 @@ pub fn tree(base: &Path) -> Result<Vec<Finding>, String> {
     for path in &tracked {
         found.extend(file(path, &read(&base.join(path))));
     }
+    found.extend(reviewer_bodies(base));
+    found.extend(settings(base));
     Ok(found)
 }
 
@@ -129,6 +131,47 @@ pub fn file(path: &str, source: &str) -> Vec<Finding> {
     }
     found.extend(unexplained(path, source));
     found
+}
+
+const SETTINGS: &str = ".claude/settings.json";
+
+fn settings(base: &Path) -> Vec<Finding> {
+    agent::settings(&read(&base.join(SETTINGS)))
+        .into_iter()
+        .map(|(line, message)| Finding {
+            path: SETTINGS.into(),
+            line,
+            rule: AGENT,
+            message,
+        })
+        .collect()
+}
+
+/// `reviewer-sonnet` and `reviewer-haiku` carry `reviewer`'s body word for word.
+fn reviewer_bodies(base: &Path) -> Vec<Finding> {
+    let [first, rest @ ..] = agent::REVIEWERS else {
+        return Vec::new();
+    };
+    let path = |n: &str| base.join(format!("{AGENTS}{n}.md"));
+    if !path(first).is_file() {
+        return Vec::new(); // `missing_pins` says so
+    }
+    let (_, want) = agent::body(&read(&path(first)));
+    rest.iter()
+        .filter_map(|name| {
+            let (line, got) = agent::body(&read(&path(name)));
+            (got != want && path(name).is_file()).then(|| Finding {
+                path: format!("{AGENTS}{name}.md"),
+                line,
+                rule: AGENT,
+                message: format!(
+                    "the body differs from `{first}.md`'s; the three reviewer definitions \
+                     share one body and differ in `model:` only, so copy `{first}.md`'s \
+                     lines under the frontmatter here"
+                ),
+            })
+        })
+        .collect()
 }
 
 fn missing_skill_md(tracked: &[String]) -> Vec<Finding> {

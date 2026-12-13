@@ -80,6 +80,21 @@ class Start(unittest.TestCase):
         self.assertIn(".claude/agents/shepherd.md", ccr["events"][0]["data"]["message"]["content"])
         self.assertEqual(ccr["environment_id"], "env_cloud")
 
+    def test_the_routine_runs_on_the_coders_model_and_opus_without_a_record(self):
+        from dispatch import model
+        plain = Fake()
+        plain.run("7")
+        self.assertEqual(plain.created()[0]["job_config"]["ccr"]["session_context"]["model"], model.MODEL)
+        fake = Fake()
+        launched = {"body": f"Launch: {model.SONNET} (the default)", "author_association": "OWNER", "created_at": "t"}
+        gh = fake.gh
+        fake.gh = lambda path: ({"number": 7, "title": "Do it", "state": "open", "draft": False, "labels": [],
+                                 "head": {"sha": HEAD}, "body": "Closes #5\n"} if path.endswith("/pulls/7")
+                                else [launched] if path.endswith("/issues/5/comments?per_page=100&page=1")
+                                else gh(path))
+        fake.run("7")
+        self.assertEqual(fake.created()[0]["job_config"]["ccr"]["session_context"]["model"], model.SONNET)
+
     def test_a_stop_starts_none(self):
         fake = Fake(state="merged")
         code, _, err = fake.run("7")

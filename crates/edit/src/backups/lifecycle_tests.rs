@@ -1,5 +1,5 @@
 //! The backup lifecycle's cells the other tests leave: a scene that matches its file again
-//! (an Undo back to it) settles its older backup; a mark that reads clean writes and settles
+//! (edited back to it) settles its older backup; a mark that reads clean writes and settles
 //! nothing, and a match settles only what this run wrote, so a crash backup taken before this
 //! run stays offered.
 
@@ -12,15 +12,19 @@ use rusty_scene::Scene;
 /// Later than any save the test makes, so every backup is newer than its scene.
 const LATER_MS: u64 = u64::MAX / 2;
 
-fn rename_door(scene: &mut Scene) {
+fn rename(scene: &mut Scene, from: &str, to: &str) {
     scene.begin_edits();
-    let door = scene.find_entity_by_name("Door").unwrap();
-    scene.world.set_name(door, "Gate".into());
-    scene.commit_edits(None);
+    let door = scene.find_entity_by_name(from).unwrap();
+    scene.world.set_name(door, to.into());
+    scene.commit_edits();
+}
+
+fn rename_door(scene: &mut Scene) {
+    rename(scene, "Door", "Gate");
 }
 
 #[test]
-fn a_loaded_scene_undone_back_to_its_file_no_longer_offers_its_older_backup() {
+fn a_loaded_scene_edited_back_to_its_file_no_longer_offers_its_older_backup() {
     let dir = rusty_test_support::temp::dir();
     let backups = dir.join("backups");
     let (base, level) = files(&dir);
@@ -29,13 +33,13 @@ fn a_loaded_scene_undone_back_to_its_file_no_longer_offers_its_older_backup() {
     rename_door(&mut scene);
     let t1 = write_unsaved(&backups, &scene, Some(&base), LATER_MS).unwrap();
     assert_eq!(offers(&backups).len(), 1, "T1 holds the rename: {t1:?}");
-    assert!(scene.undo().is_some());
+    rename(&mut scene, "Gate", "Door");
     assert!(scene.edited_since_recorded(&level), "the mark stays edited");
     let t2 = write_unsaved(&backups, &scene, Some(&base), LATER_MS + 1).unwrap();
     assert!(t2.is_empty(), "both scenes match their files: {t2:?}");
     assert!(
         offers(&backups).is_empty(),
-        "T1 would restore the undone rename"
+        "T1 would restore the reverted rename"
     );
     assert!(
         !backups.join(folder_name(&base)).exists(),
@@ -44,23 +48,21 @@ fn a_loaded_scene_undone_back_to_its_file_no_longer_offers_its_older_backup() {
 }
 
 #[test]
-fn a_lone_scene_undone_back_to_its_file_no_longer_offers_its_older_backup() {
+fn a_lone_scene_edited_back_to_its_file_no_longer_offers_its_older_backup() {
     let dir = rusty_test_support::temp::dir();
     let backups = dir.join("backups");
     let path = dir.join("a.scene").to_string_lossy().into_owned();
     let mut scene = Scene::new();
     let crate_ = scene.add_entity("Crate".into());
     save_to_file(&scene, &path).unwrap();
-    scene.begin_edits();
-    scene.world.set_name(crate_, "Barrel".into());
-    scene.commit_edits(None);
+    rename(&mut scene, "Crate", "Barrel");
     assert_eq!(
         write_unsaved(&backups, &scene, Some(&path), LATER_MS)
             .unwrap()
             .len(),
         1
     );
-    assert!(scene.undo().is_some());
+    rename(&mut scene, "Barrel", "Crate");
     let later = write_unsaved(&backups, &scene, Some(&path), LATER_MS + 1).unwrap();
     assert!(later.is_empty(), "the scene matches its file: {later:?}");
     assert!(offers(&backups).is_empty());
@@ -122,7 +124,7 @@ fn a_scene_edited_back_to_its_file_leaves_an_earlier_runs_crash_backup_offered()
     std::fs::create_dir_all(crashed.parent().unwrap()).unwrap();
     std::fs::write(&crashed, "{}").unwrap();
     rename_door(&mut scene);
-    assert!(scene.undo().is_some());
+    rename(&mut scene, "Gate", "Door");
     assert!(scene.edited_since_recorded(&level), "the mark reads edited");
     let written = write_unsaved(&backups, &scene, Some(&base), LATER_MS + 1).unwrap();
     assert!(written.is_empty(), "the set matches its files: {written:?}");

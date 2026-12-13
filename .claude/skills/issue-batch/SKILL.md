@@ -64,9 +64,14 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   anyway; `dispatch/stage.py` `REVIEWS`). An issue whose only kind label is
   `documentation`, with no model label or `Model:` line, is not dispatched: the
   orchestrator writes it (`ARGS=--force` launches a Haiku coder anyway, unless the body names a risk). The `Agent` tool's types are in `.claude/agents/`: `coder` (a local
-  coder) and `reviewer` on the latest Opus, `merge-fixer` (a hand-back's
-  mechanical fix) and `sketcher` (a throwaway scene or prototype) on Sonnet; `agent-docs` holds the pins
-  (`agent_docs::agent::PINS`) and a concrete `model:` on every definition.
+  coder) on the latest Opus, the reviewer on **the coder's model** (`reviewer`,
+  `reviewer-sonnet`, `reviewer-haiku`: the newest `Launch:` comment of the issue the
+  PR closes, Opus without one; `make review-level PR=<n>` prints the `subagent_type`
+  and `make shepherd` launches on the same model), `merge-fixer` (a hand-back's
+  mechanical fix) on Haiku and `sketcher` (a throwaway scene or prototype) on
+  Sonnet; `agent-docs` holds the pins (`agent_docs::agent::PINS`) and refuses any
+  `model:` but `opus`, `sonnet` or `haiku` and any effort past `high`, in the
+  definitions and `.claude/settings.json` alike.
   Dispatch them by `subagent_type` and never pass `model`, which would override
   the pin. The orchestrator's own quick read-only searches run on what it picks.
 - **Model labels.** Sonnet is the default, so most issues carry none. Whoever
@@ -111,10 +116,8 @@ avoid:
   generated, so two component branches touch different lines; what still
   collides is each one's hand-written rows (`inspect!`, `snapshot!`,
   `AddEntry`) when they share an area file;
-- `crates/edit/src/serialize.rs`'s `apply` and `crates/scene/src/undo/level.rs`'s list: every
-  saved `Scene` field adds a line to both, so two such branches pass clippy's
-  50-line cap in `apply`; the level list's check test asks the
-  second to land for its field;
+- `crates/edit/src/serialize.rs`'s `apply`: every saved `Scene` field adds a line
+  to it, so two such branches pass clippy's 50-line cap there;
 - `crates/script/src/api/mod.rs`, `crates/script/src/scripting/callbacks.rs`;
 - `crates/app/src/registry.rs`'s `build()`, where order *is* execution order, so a merge
   that reorders it changes behaviour silently;

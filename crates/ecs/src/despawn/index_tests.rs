@@ -127,10 +127,10 @@ proptest! {
 
 #[test]
 fn a_holder_naming_a_revived_id_again_is_listed() {
-    use ops::{Edit::UndoDespawn, Op::*};
+    use ops::{Edit::Revive, Op::*};
     let holds = Op::Hold(0, 0, Target::At(1));
     let ops = [Op::Base(Spawn), Op::Base(Spawn), holds.clone()];
-    let ops = ops.into_iter().chain([Op::Base(On(1, UndoDespawn)), holds]);
+    let ops = ops.into_iter().chain([Op::Base(On(1, Revive)), holds]);
     let mut w = World::new();
     ops.for_each(|op| run(&mut w, &op).expect("runs"));
     agree(&mut w, &BTreeSet::new()).expect("the index names what the scan names");

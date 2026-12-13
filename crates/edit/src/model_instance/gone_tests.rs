@@ -50,14 +50,13 @@ fn what_the_user_added_under_a_removed_part_moves_up_in_place() {
 }
 
 #[test]
-fn a_scale_factor_change_reshapes_the_open_instance_unrecorded() {
+fn a_scale_factor_change_reshapes_the_open_instance() {
     let (mut scene, _, kit, wall, path) = spawn_then_rename("rusty_1665_scale.gltf");
     assert!(set_model_scale_factor(&mut scene, &path, 0.01).unwrap() > 0);
     assert!(!scene.world.contains(wall));
     let panel = child(&scene, kit, "Panel");
     let at = scene.world.transform(panel).unwrap().position;
     assert!(at.abs_diff_eq(Vec3::new(0.0, 0.0, 0.05), 1e-6), "{at}");
-    assert_eq!(scene.undo(), None, "a re-stamp is no edit to undo");
 }
 
 #[test]

@@ -11,7 +11,7 @@ use rusty_components::{ColliderComponent, MeshComponent};
 
 pub type Geometry = (Shared<Vertex>, Shared<u32>);
 
-/// Equal by data alone: the revision is not an edit (Undo compares the library).
+/// Equal by data alone: the revision is not an edit (`scene::edits` compares the library).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(from = "MeshData", into = "MeshData")]
 pub struct SceneMesh {

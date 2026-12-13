@@ -1,5 +1,5 @@
 //! The editor's selection never names a despawned entity: a destroy made
-//! outside the editor (a script's `Scene.DestroyEntity`, a re-import) is not undone
+//! outside the editor (a script's `Scene.DestroyEntity`, a re-import) is not reverted
 //! by the editor pushing its own copy back into the scene on the next frame.
 
 use super::EditorUi;

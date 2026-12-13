@@ -85,7 +85,7 @@ impl Gather {
     }
 }
 
-/// Those the mark reads edited, built for the writer to compare (an Undo marks every scene).
+/// Those the mark reads edited, built for the writer to compare (a Stop marks every scene).
 fn members(scene: &Scene) -> Vec<Pending> {
     let mut unsaved = Vec::new();
     for handle in scene.loaded.handles() {

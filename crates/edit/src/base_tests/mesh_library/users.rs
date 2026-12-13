@@ -84,25 +84,21 @@ fn one_mesh_on_many_entities_builds_once_and_touches_no_other_user() {
 }
 
 #[test]
-fn a_kept_copy_follows_a_replace_an_undo_and_a_play_load() {
+fn a_kept_copy_follows_a_replace_and_a_play_load() {
     let mut scene = Scene::new();
     scene.define_mesh("plank", triangle(1.0)).unwrap();
     let id = kept_user(&mut scene, "plank");
     assert_eq!(kept_len(&scene, id), 3);
-    scene.begin_edits();
     let mut quad = triangle(2.0);
     quad.positions.push([2.0, 2.0, 0.0]);
     quad.indices.extend([1, 3, 2]);
     scene.define_mesh("plank", quad).unwrap();
-    scene.commit_edits(Some("Replace"));
     assert_eq!(kept_len(&scene, id), 4, "a replace reaches a kept copy");
-    scene.undo();
-    assert_eq!(kept_len(&scene, id), 3, "and so does its Undo");
     let survivors = std::collections::BTreeSet::from([id]);
     let empty = to_scene_data(&Scene::new());
     crate::load::swap_in(&mut scene, empty, "next.scene", &survivors).unwrap();
     assert!(scene.meshes.contains_key("plank"), "a Play load carries it");
-    assert_eq!(kept_len(&scene, id), 3);
+    assert_eq!(kept_len(&scene, id), 4);
 }
 
 #[test]

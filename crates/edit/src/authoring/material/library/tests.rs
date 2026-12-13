@@ -74,24 +74,6 @@ fn force_moves_every_user_to_the_default_material() {
 }
 
 #[test]
-fn restore_undoes_a_forced_delete_in_one_step() {
-    let (mut scene, a, b) = scene();
-    scene.materials.get_mut("tile").unwrap().metallic = 0.7;
-    let deleted = delete_asset(&mut scene, "tile", true).unwrap();
-    restore_asset(&mut scene, deleted).unwrap();
-    assert_eq!(scene.materials["tile"].metallic, 0.7);
-    assert_eq!(scene.world.material(a).unwrap().materials, ["tile", "tile"]);
-    let particles = scene.world.particles(b).unwrap().render.material.clone();
-    assert_eq!(particles.as_deref(), Some("tile"));
-    assert_eq!(scene.decals[0].material.as_deref(), Some("tile"));
-    assert!(
-        !scene.materials.contains_key(&entity_material_key(a)),
-        "the default it made is gone again"
-    );
-    assert_eq!(users(&scene, "tile").len(), 4);
-}
-
-#[test]
 fn deleting_an_entitys_own_material_leaves_it_a_fresh_default() {
     let mut scene = Scene::new();
     let a = scene.add_entity("Box".into());
@@ -104,21 +86,9 @@ fn deleting_an_entitys_own_material_leaves_it_a_fresh_default() {
         ..Default::default()
     };
     scene.materials.insert(own.clone(), red.clone());
-    let deleted = delete_asset(&mut scene, &own, true).unwrap();
+    delete_asset(&mut scene, &own, true).unwrap();
     assert_eq!(
         scene.materials[&own].base_color, [1.0; 3],
         "a fresh default"
     );
-    restore_asset(&mut scene, deleted).unwrap();
-    let back = scene.materials[&own].base_color;
-    assert_eq!(back, red.base_color, "undo brings the old one back");
-}
-
-#[test]
-fn restore_into_another_scene_is_refused() {
-    let (mut scene, ..) = scene();
-    let deleted = delete_asset(&mut scene, "spare", false).unwrap();
-    let mut other = Scene::new();
-    assert!(restore_asset(&mut other, deleted).is_err());
-    assert!(!other.materials.contains_key("spare"));
 }

@@ -37,12 +37,14 @@ pub fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) {
                     r || t || s || l
                 })
                 .inner;
-            if let (true, Some(mut f)) = (edited, world.backdrop_filter_mut(id)) {
-                ops::set_blur_radius(&mut f, b.blur_radius);
-                ops::set_tint(&mut f, glam::Vec4::from_array(tint));
-                ops::set_saturation(&mut f, b.saturation);
-                ops::set_brightness(&mut f, b.brightness);
-                changed = true;
+            if edited {
+                if let Some(mut f) = world.backdrop_filter_mut(id) {
+                    ops::set_blur_radius(&mut f, b.blur_radius);
+                    ops::set_tint(&mut f, glam::Vec4::from_array(tint));
+                    ops::set_saturation(&mut f, b.saturation);
+                    ops::set_brightness(&mut f, b.brightness);
+                    changed = true;
+                }
             }
         },
     );

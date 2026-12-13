@@ -68,7 +68,6 @@ fn a_scale_factor_moves_the_parts_and_keeps_a_hand_edit() {
     let group = child(&scene, kit, "Crate");
     let crate_y = scene.world.transform(group).unwrap().position.y;
     assert!((crate_y - 0.02).abs() < 1e-6, "{crate_y}");
-    assert_eq!(scene.undo(), None, "a re-stamp is no edit to undo");
 }
 
 #[test]

@@ -40,11 +40,13 @@ pub fn draw_navigation(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32)
     draw_ai_perception(ui, world, id);
 }
 
+/// Drawn from a copy, written back only on a change.
 pub fn draw_script(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) {
     let mut remove_index: Option<usize> = None;
-    let Some(mut scripts) = world.scripts_mut(id) else {
+    let Some(shown) = world.scripts(id).map(|s| s.clone()) else {
         return;
     };
+    let mut scripts = shown.clone();
     for (i, script) in scripts.iter_mut().enumerate() {
         let mut remove = false;
         component_card(ui, icon::SCROLL, "Lua Script", Some(&mut remove), |ui| {
@@ -71,6 +73,11 @@ pub fn draw_script(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) {
     }
     if let Some(i) = remove_index {
         scripts.remove(i);
+    }
+    if scripts != shown {
+        if let Some(mut live) = world.scripts_mut(id) {
+            *live = scripts;
+        }
     }
 }
 

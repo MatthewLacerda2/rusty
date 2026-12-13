@@ -40,9 +40,9 @@ fn draw_shadows(
             .add(crate::widgets::slider(&mut cascades, 1..=max))
             .changed()
         {
-            if let Some(mut c) = world.post_processing_mut(id) {
-                vc_ops::volume::set_shadow_cascades(&mut c, cascades);
-            }
+            write_changed(world, id, vc, |c| {
+                vc_ops::volume::set_shadow_cascades(c, cascades)
+            });
         }
     });
     let mut distance = vc.shadows.distance;
@@ -50,11 +50,27 @@ fn draw_shadows(
         ui.label("  Distance:");
         let drag = egui::DragValue::new(&mut distance).speed(1.0).suffix(" m");
         if ui.add(drag).changed() {
-            if let Some(mut c) = world.post_processing_mut(id) {
-                vc_ops::volume::set_shadow_distance(&mut c, distance);
-            }
+            write_changed(world, id, vc, |c| {
+                vc_ops::volume::set_shadow_distance(c, distance)
+            });
         }
     });
+}
+
+/// `op` on a copy, written only on a change: the op clamps.
+fn write_changed(
+    world: &mut rusty_ecs::World,
+    id: u32,
+    vc: &PostProcessingComponent,
+    op: impl FnOnce(&mut PostProcessingComponent),
+) {
+    let mut next = vc.clone();
+    op(&mut next);
+    if next != *vc {
+        if let Some(mut c) = world.post_processing_mut(id) {
+            *c = next;
+        }
+    }
 }
 
 /// The Ambient Occlusion section: on/off, radius and strength, and its

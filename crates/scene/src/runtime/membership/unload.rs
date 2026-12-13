@@ -4,7 +4,7 @@ use super::Member;
 use crate::Scene;
 
 impl Scene {
-    /// Play queues the members' destroys; edit mode despawns them and clears Undo.
+    /// Play queues the members' destroys; edit mode despawns them, no edit.
     pub fn unload_scene(&mut self, handle: u32) -> Result<Option<String>, String> {
         if self.loaded.scenes.len() < 2 {
             return Err("the last loaded scene cannot be unloaded".to_string());

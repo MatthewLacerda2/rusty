@@ -127,7 +127,7 @@ fn draw_masks(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32, p: &Perc
         ("Blocking Mask:", p.blocking_mask, ops::set_blocking_mask),
     ];
     for (label, mask, op) in masks {
-        if let Some(next) = mask_row(ui, label, mask) {
+        if let Some(next) = mask_row(ui, label, mask).filter(|&next| next != mask) {
             write(world, id, |p| op(p, next));
         }
     }

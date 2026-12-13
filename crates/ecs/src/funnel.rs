@@ -23,8 +23,8 @@ impl World {
         self.inner.get::<&mut T>(handle).ok() // lint: allow(ecs-write) the funnel: touched above
     }
 
-    /// For state derived from the other columns (a collider's world box): no journal note, no
-    /// stamp. Never for a value a consumer or an Undo must see.
+    /// For state derived from the other columns (a collider's world box): no counted write, no
+    /// stamp. Never for a value a consumer or an edit must see.
     pub(crate) fn derived_mut<T: hecs::Component>(&mut self, id: u32) -> Option<RefMut<'_, T>> {
         let handle = self.handles.get(id)?;
         // lint: allow(ecs-write) derived state, rebuilt from stamped columns: nothing to report

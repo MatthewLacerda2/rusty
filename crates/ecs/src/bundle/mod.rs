@@ -133,6 +133,15 @@ impl World {
         ids.filter_map(|&id| self.saved_document(id)).collect()
     }
 
+    /// Neither geometry nor skin: what a prefab diff compares (`edit::prefab::pass`).
+    pub fn bare_document(&self, id: u32) -> Option<Entity> {
+        self.document(
+            id,
+            MeshComponent::without_geometry,
+            ColliderComponent::without_geometry,
+        )
+    }
+
     pub fn reference_document(&self, id: u32) -> Option<Entity> {
         self.document(
             id,
