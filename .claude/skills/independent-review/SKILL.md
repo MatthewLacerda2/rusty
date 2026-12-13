@@ -252,7 +252,11 @@ code first, then:
    became of it: fixed (with the commit), dropped (in a word), sent to the user,
    or filed as an `agent` issue (with its number) when it lies outside the branch
    and passes that bar. No findings is said too. It is the record that the review
-   happened. **The merge queue reads it**
+   happened. **A review record also carries one machine line classifying its must-fix
+   findings**, `Findings: bug <n>, edge <n>, tests <n>, paperwork <n>, scope <n>, perf <n>`
+   (`bug`: a case the issue asked for and the code missed; `edge`: one it did not spell out;
+   all zeros when there are none; a `No review:` waiver needs none), which `stage.record`
+   requires and `make model-report` counts. **The merge queue reads it**
    (`.github/scripts/merging/verdict/reviewed.py`): it hands back, before any
    push, a code PR with no comment whose first line is `Independent review…`
    or `No review: <why>` (the written exemption for a PR under *No review*,

@@ -14,6 +14,8 @@ from dispatch import stage
 from merging.verdict import reviewed, standing
 
 HEAD = "c" * 40
+ZEROS = "Findings: bug 0, edge 0, tests 0, paperwork 0, scope 0, perf 0"
+BUG = "Findings: bug 1, edge 0, tests 0, paperwork 0, scope 0, perf 0"
 
 
 def pull(**over) -> dict:
@@ -103,13 +105,13 @@ class Record(unittest.TestCase):
     URL = "https://github.com/o/r/issues/9#issuecomment-501"
 
     def test_it_ends_in_the_verdict_line_the_queue_reads(self):
-        made = stage.record("Independent review (medium)\n\nNo findings.\n", "queue", HEAD)
+        made = stage.record(f"Independent review (medium)\n\nNo findings.\n{ZEROS}\n", "queue", HEAD)
         self.assertTrue(reviewed.decides(made))
         self.assertEqual(standing.said([note(made)]), ("queue", HEAD[:7]))
         self.assertTrue(made.endswith(f"Verdict: queue on {HEAD[:7]}\n"))
 
     def test_a_round_names_its_brief_on_its_own_line(self):
-        made = stage.record("Independent review\n\n- a.rs `f`: wrong", "round", HEAD, self.URL)
+        made = stage.record(f"Independent review\n\n- a.rs `f`: wrong\n{BUG}", "round", HEAD, self.URL)
         self.assertEqual(stage.ROUND_BRIEF.search(made).group(2), "9")
         self.assertEqual(standing.said([note(made)]), ("round", HEAD[:7]))
 
@@ -118,12 +120,21 @@ class Record(unittest.TestCase):
         self.assertEqual(standing.said([note(made)]), ("queue", HEAD[:7]))
 
     def test_it_refuses_what_the_queue_would_not_read(self):
-        for text, word, brief in (("Looks good", "queue", None), ("Independent review", "merge", None),
-                                  ("Independent review", "round", None), ("Independent review", "queue", self.URL),
-                                  ("Independent review\nVerdict: queue on abc1234", "queue", None),
-                                  ("Independent review", "round", "https://example.com/x")):
+        review = f"Independent review\n{ZEROS}"
+        for text, word, brief in (("Looks good", "queue", None), (review, "merge", None),
+                                  (review, "round", None), (review, "queue", self.URL),
+                                  (review + "\nVerdict: queue on abc1234", "queue", None),
+                                  (review, "round", "https://example.com/x")):
             with self.assertRaises(ValueError, msg=(text, word, brief)):
                 stage.record(text, word, HEAD, brief)
+
+    def test_a_review_without_its_findings_line_is_refused_and_a_waiver_needs_none(self):
+        for text in ("Independent review\n\nNo findings.", "Independent review\nFindings: bug 0, edge 0",
+                     "Independent review\nFindings: bug 0, edge 0, tests 0, paperwork 0, scope 0"):
+            with self.assertRaisesRegex(ValueError, "Findings:"):
+                stage.record(text, "queue", HEAD)
+        self.assertIn("Findings: bug 1", stage.record(f"Independent review\n{BUG}", "queue", HEAD))
+        stage.record("No review: documentation only", "queue", HEAD)
 
 
 if __name__ == "__main__":
