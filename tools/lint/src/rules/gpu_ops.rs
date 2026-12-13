@@ -10,7 +10,7 @@ const HOME: &str = "src/render/gpu/ops.rs";
 const ROWS: &str = "the frame's GPU-call rows";
 const WRITES: &str = "the camera stages' write check (`draw::graph::written`)";
 
-const CALLS: [(&str, &str, &str); 10] = [
+const CALLS: [(&str, &str, &str); 11] = [
     ("begin_render_pass", "counted_render_pass", ROWS),
     ("begin_compute_pass", "counted_compute_pass", ROWS),
     ("submit", "counted_submit", ROWS),
@@ -34,6 +34,11 @@ const CALLS: [(&str, &str, &str); 10] = [
     (
         "copy_texture_to_buffer",
         "counted_copy_texture_to_buffer",
+        WRITES,
+    ),
+    (
+        "copy_buffer_to_texture",
+        "counted_copy_buffer_to_texture",
         WRITES,
     ),
     ("clear_buffer", "counted_clear_buffer", WRITES),

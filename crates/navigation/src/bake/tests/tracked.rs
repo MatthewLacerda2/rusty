@@ -63,8 +63,10 @@ fn apply(scene: &mut Scene, op: &Op) {
 }
 
 fn same(a: &NavigationGraph, b: &NavigationGraph) -> bool {
-    let cells = crate::test_support::mesh_cells;
-    (a.bounds(), a.grid_spacing, cells(a)) == (b.bounds(), b.grid_spacing, cells(b))
+    let tiles = |g: &NavigationGraph| -> Vec<_> {
+        g.polygon_tiles().map(|(k, m)| (k, m.clone())).collect()
+    };
+    (a.bounds(), a.grid_spacing, tiles(a)) == (b.bounds(), b.grid_spacing, tiles(b))
 }
 
 proptest! {
@@ -79,7 +81,7 @@ proptest! {
         for (n, op) in ops.iter().enumerate() {
             apply(&mut scene, op);
             fast.sync_changes(&mut scene);
-            full.sync(&scene);
+            crate::test_support::settle(&mut full, &scene);
             prop_assert!(same(&fast, &full), "the navmeshes part after op {}", n);
         }
     }

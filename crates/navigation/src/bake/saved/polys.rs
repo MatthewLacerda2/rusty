@@ -1,11 +1,12 @@
 //! A tile's polygons in the file: vertex count `u32`, vertices (`u16` x, z, `f32` y), polygon
 //! count, polygons (vertex count and area `u8`, vertex indices then neighbours `u16`, detail vertex
-//! and triangle counts `u8`), the detail vertices (three `f32`) and triangles (three `u8`). The
-//! bounds tree is rebuilt on load. An index out of range, a NaN or a count past Detour's limits is
-//! refused whole.
+//! and triangle counts `u8`), the detail vertices (three `f32`) and triangles (three `u8`),
+//! then the height cells (count `u32`; polygon `u16`, cell `u32`, top, centre, slope and floor
+//! `f32`). The bounds tree is rebuilt on load. An index out of range, a NaN or a count past
+//! Detour's limits is refused whole.
 
 use super::bytes::{put, putf, Reader};
-use crate::polymesh::{DetailVert, Poly, PolyDetail, PolyVert, TilePolyMesh};
+use crate::polymesh::{DetailVert, HeightCell, Poly, PolyDetail, PolyVert, TilePolyMesh};
 use crate::{TileKey, MAX_AREAS, MAX_POLY_VERTS, NO_NEIGHBOUR, TILE_EDGE};
 
 pub(super) fn encode(out: &mut Vec<u8>, m: &TilePolyMesh) {
@@ -30,6 +31,15 @@ pub(super) fn encode(out: &mut Vec<u8>, m: &TilePolyMesh) {
         [v.x, v.z, v.y].iter().for_each(|&f| putf(out, f));
     }
     m.detail_tris.iter().for_each(|t| out.extend(t));
+    put(out, m.heights.len() as u32);
+    for h in &m.heights {
+        out.extend(h.poly.to_le_bytes());
+        put(out, h.cell);
+        let s = &h.surface;
+        [h.y, s.centre, s.slope.x, s.slope.y, s.floor]
+            .iter()
+            .for_each(|&f| putf(out, f));
+    }
 }
 
 fn u16_of(r: &mut Reader) -> Result<u16, String> {
@@ -73,8 +83,39 @@ pub(super) fn decode(
         m.polys.push(p);
     }
     detail(r, &mut m)?;
+    heights(r, &mut m, side)?;
     m.rebuild_tree();
     Ok(m)
+}
+
+fn heights(r: &mut Reader, m: &mut TilePolyMesh, side: i32) -> Result<(), String> {
+    let count = r.u32()? as usize;
+    let cells = (side as u64 * side as u64) as u32;
+    m.heights.reserve(count.min(r.0.len() / 26));
+    for _ in 0..count {
+        let (poly, cell) = (u16_of(r)?, r.u32()?);
+        let f = [r.f32()?, r.f32()?, r.f32()?, r.f32()?, r.f32()?];
+        let sound = f[..4].iter().all(|v| v.is_finite()) && f[4] >= 0.0;
+        let after = m
+            .heights
+            .last()
+            .is_none_or(|h| (h.poly, h.cell) < (poly, cell));
+        if !sound || !after || poly as usize >= m.polys.len() || cell >= cells {
+            return Err(bad());
+        }
+        let surface = crate::Surface {
+            centre: f[1],
+            slope: glam::Vec2::new(f[2], f[3]),
+            floor: f[4],
+        };
+        m.heights.push(HeightCell {
+            poly,
+            cell,
+            y: f[0],
+            surface,
+        });
+    }
+    Ok(())
 }
 
 fn verts(r: &mut Reader, m: &mut TilePolyMesh, lattice: u32) -> Result<(), String> {

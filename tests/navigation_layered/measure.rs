@@ -13,7 +13,8 @@ fn level_bakes_three_floors_and_connects_street_to_roof() {
     let mut scene = level::build();
     let g = bake(&mut scene, level::BOUNDS);
     // Block (0,0): first floor over x = 14..38, roof over its east half.
-    let floors: Vec<f32> = g.spans_at(32, 20).iter().map(|s| s.y).collect();
+    let spans = g.baked_spans(&scene);
+    let floors: Vec<f32> = spans.spans_at(32, 20).iter().map(|s| s.y).collect();
     assert_eq!(floors, vec![0.0, 4.0, 8.0], "street, first floor, roof");
     let path = g
         .path_between(Vec3::new(190.0, 0.0, 190.0), Vec3::new(30.0, 8.0, 15.0))
@@ -67,10 +68,10 @@ fn report(spacing: f32, ms: f64, g: &NavigationGraph) {
     let cells = (g.width * g.height) as usize;
     let bytes = g.mesh_bytes();
     eprintln!(
-        "spacing {spacing}: {}x{} = {cells} cells, {} spans, {:.2} MiB, bake {ms:.1} ms",
+        "spacing {spacing}: {}x{} = {cells} cells, {} polygons, {:.2} MiB, bake {ms:.1} ms",
         g.width,
         g.height,
-        g.span_count(),
+        g.polygon_count(),
         bytes as f64 / (1024.0 * 1024.0)
     );
 }

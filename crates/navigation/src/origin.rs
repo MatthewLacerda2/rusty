@@ -1,5 +1,5 @@
 //! A floating-origin shift of the runtime navmesh. Cells sit on the world lattice, so a
-//! shift of whole tiles moves the tiles' keys and keeps every cell and id, and nothing is
+//! shift of whole tiles moves the tiles' keys and keeps every polygon, and nothing is
 //! rebaked; under a tile size or spacing that a 1024 m step does not divide, it rebakes.
 
 use glam::Vec3;
@@ -21,7 +21,7 @@ impl NavigationGraph {
             return;
         };
         self.translate(by, tiles);
-        self.shift_baked(scene, by);
+        self.shift_baked(scene);
         self.requests.get_mut().shift_origin(by);
     }
 
@@ -38,7 +38,7 @@ impl NavigationGraph {
     pub(crate) fn translate(&mut self, by: Vec3, tiles: (i32, i32)) {
         self.tiles.shift(tiles);
         (self.min_x, self.max_x) = (self.min_x + by.x, self.max_x + by.x);
-        // Never vertical (`FloatingOrigin::plan`): the spans' heights stay.
+        // Never vertical (`FloatingOrigin::plan`): the polygons' heights stay.
         (self.min_z, self.max_z) = (self.min_z + by.z, self.max_z + by.z);
         self.offmesh.shift_origin(by);
         // Last: it lands the links, now moved, on the polygons.

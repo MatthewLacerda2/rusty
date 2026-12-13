@@ -112,10 +112,7 @@ pub struct PlannedProbes {
 }
 
 fn survey(scene: &Scene, nav: Option<&NavigationGraph>, floor_cell: f32) -> Option<Site> {
-    let floor = nav.and_then(|nav| {
-        let reach = nav.reachable_spans(&actor_starts(scene));
-        nav.floor_grid(scene.nav_settings.agent_radius, Some(&reach))
-    });
+    let floor = nav.and_then(|nav| nav.floor_grid(scene, Some(&actor_starts(scene))));
     Site::survey(scene, floor, Some(&static_solids(scene)), floor_cell)
 }
 

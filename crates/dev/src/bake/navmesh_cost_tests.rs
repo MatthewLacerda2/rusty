@@ -37,7 +37,7 @@ fn navmesh_bake_cost() {
         let t = Instant::now();
         g.bake(&scene);
         let full = t.elapsed().as_secs_f64();
-        let spans = g.span_count();
+        let polygons = g.polygon_count();
         let mb = g.mesh_bytes() as f64 / 1e6;
         let bytes = NavigationGraph::new(0.0, 1.0, 0.0, 1.0, 1.0).bake_to_bytes(&scene);
         let t = Instant::now();
@@ -55,14 +55,15 @@ fn navmesh_bake_cost() {
         }
         let t = Instant::now();
         let rebake = g.sync(&scene);
+        g.sync(&scene);
         let inc = t.elapsed().as_secs_f64();
         let cells: i64 = match &rebake {
             Rebake::Incremental(rs) => rs.iter().map(|r| r.cells() as i64).sum(),
             _ => -1,
         };
         println!(
-            "{spacing} m: {}x{} cells, {spans} spans, full bake {full:.2} s, graph {mb:.1} MB \
-             (x2 with the pre-erosion copy), peak {} MB; a moved block rebakes {cells} cells \
+            "{spacing} m: {}x{} cells, {polygons} polygons, full bake {full:.2} s, graph {mb:.1} MB, \
+             peak {} MB; a moved block rebakes {cells} cells and rebuilds their tiles \
              in {inc:.3} s; the saved file is {:.1} MB and restores in {load:.2} s",
             g.width,
             g.height,

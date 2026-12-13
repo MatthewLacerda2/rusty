@@ -1,4 +1,6 @@
-use super::super::super::test_support::{add_floor, add_modifier, assert_same_mesh, move_to};
+use super::super::super::test_support::{
+    add_floor, add_modifier, assert_same_mesh, move_to, settle, Baked,
+};
 use super::super::super::{NavBounds, NavigationGraph, Rebake, NOT_WALKABLE_AREA};
 use glam::Vec3;
 use rusty_scene::Scene;
@@ -12,13 +14,13 @@ fn field() -> Scene {
     scene
 }
 
-fn baked(scene: &Scene) -> NavigationGraph {
+fn baked(scene: &Scene) -> Baked {
     let mut g = NavigationGraph::from_scene(scene);
     g.bake(scene);
-    g
+    Baked::of(g, scene)
 }
 
-fn area(g: &NavigationGraph, gx: i32, gz: i32) -> u8 {
+fn area(g: &crate::SpanGrid, gx: i32, gz: i32) -> u8 {
     g.spans_at(gx, gz)[0].area
 }
 
@@ -80,7 +82,7 @@ fn a_volume_above_the_floor_leaves_it_alone() {
 #[test]
 fn volume_edits_rebake_incrementally_to_a_full_bake() {
     let mut scene = field();
-    let mut g = baked(&scene);
+    let mut g = baked(&scene).nav;
     let id = add_modifier(
         &mut scene,
         Vec3::new(5.0, 0.0, 5.0),
@@ -95,15 +97,15 @@ fn volume_edits_rebake_incrementally_to_a_full_bake() {
     ];
     for (i, edit) in edits.iter().enumerate() {
         edit(&mut scene);
-        let outcome = g.sync(&scene);
+        let outcome = settle(&mut g, &scene);
         let Rebake::Incremental(rects) = outcome else {
             panic!("edit {i}: expected an incremental rebake, got {outcome:?}");
         };
         assert!(rects.iter().all(|r| r.cells() < 100), "edit {i}: {rects:?}");
-        assert_same_mesh(&g, &baked(&scene));
+        assert_same_mesh(&g, &baked(&scene).nav);
     }
     assert_eq!(
-        area(&g, 5, 5),
+        area(&g.baked_spans(&scene), 5, 5),
         0,
         "the deactivated volume left Walkable behind"
     );

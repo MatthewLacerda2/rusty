@@ -21,14 +21,15 @@ fn joins(scene: &mut Scene, from: Vec3, to: Vec3) -> Vec<(f32, f32)> {
     let mut refused = Vec::new();
     for r in RADII {
         for grid in GRIDS {
-            let g = bake(scene, r, grid);
+            let nav = bake(scene, r, grid);
+            let g = nav.baked_spans(scene);
             let a = g
                 .span_under(from)
                 .unwrap_or_else(|| panic!("no span at {from} ({r}, {grid})"));
             let b = g
                 .span_under(to)
                 .unwrap_or_else(|| panic!("no span at {to} ({r}, {grid})"));
-            if !arrives(&g, a, b) {
+            if !arrives(&nav, &g, a, b) {
                 refused.push((r, grid));
             }
         }

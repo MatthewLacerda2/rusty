@@ -4,12 +4,12 @@
 
 use glam::Vec3;
 
-use super::{NavigationGraph, SpanRef};
+use super::{SpanGrid, SpanRef};
 
 /// Cells out a snap searches when no polygon holds the point.
 pub const SNAP_RINGS: i32 = 5;
 
-impl NavigationGraph {
+impl SpanGrid {
     pub fn span_under(&self, pos: Vec3) -> Option<SpanRef> {
         let (gx, gz) = self.world_to_grid(pos);
         self.span_in_cell(gx, gz, pos.y)
@@ -35,8 +35,8 @@ mod tests {
     use super::super::NavSpan;
     use super::*;
 
-    fn tower() -> NavigationGraph {
-        let mut g = NavigationGraph::new(0.0, 0.0, 0.0, 0.0, 1.0);
+    fn tower() -> crate::NavigationGraph {
+        let mut g = crate::NavigationGraph::new(0.0, 0.0, 0.0, 0.0, 1.0);
         let floor = |y: f32, ceiling: f32| NavSpan {
             y,
             ceiling,
@@ -51,7 +51,7 @@ mod tests {
         g
     }
 
-    fn picked(g: &NavigationGraph, y: f32) -> f32 {
+    fn picked(g: &crate::NavigationGraph, y: f32) -> f32 {
         let r = g.snap(Vec3::new(0.0, y, 0.0)).expect("a polygon");
         g.closest_on(r, Vec3::new(0.0, y, 0.0)).y
     }
@@ -80,14 +80,16 @@ mod tests {
         );
         assert_eq!(picked(&g, -5.0), 0.0, "under the level: the lowest floor");
         assert_eq!(
-            g.span_under(Vec3::new(0.0, 3.8, 0.0)).map(|s| s.index),
+            g.hand_spans()
+                .and_then(|h| h.span_under(Vec3::new(0.0, 3.8, 0.0)))
+                .map(|s| s.index),
             Some(1)
         );
     }
 
     #[test]
     fn a_point_off_the_polygons_snaps_to_the_nearest() {
-        let mut g = NavigationGraph::new(0.0, 10.0, 0.0, 10.0, 1.0);
+        let mut g = crate::NavigationGraph::new(0.0, 10.0, 0.0, 10.0, 1.0);
         g.set_column(5, 5, &[]);
         let at = Vec3::new(5.0, 0.0, 5.0);
         assert!(g.poly_under(at).is_none());

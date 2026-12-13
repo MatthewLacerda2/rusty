@@ -1,7 +1,6 @@
 //! Tiles of `side` columns, keyed on the world lattice (`(x, z).div_euclid(side)` in cells), so
-//! a key never depends on the bounds. Only a tile holding a span exists. A span id is its tile's
-//! `base` plus its index there: a tile outgrowing its range moves to the store's end, so no write
-//! renumbers another tile. Ids left behind are `dead` until `compact`.
+//! a key never depends on the bounds. [`TileGrid`] is a bake's span store: a span id is its tile's
+//! `base` plus its index there.
 
 use std::ops::Range;
 
@@ -14,6 +13,78 @@ const NONE: u32 = u32::MAX;
 
 /// Unity's ceiling.
 pub const MAX_TILE_SIDE: i32 = 1_024;
+
+/// `origin`: the world column (in cells) of graph cell `(0, 0)`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Lattice {
+    pub side: i32,
+    pub origin: (i32, i32),
+    pub width: i32,
+    pub height: i32,
+}
+
+impl Lattice {
+    pub fn new(origin: (i32, i32), width: i32, height: i32, side: i32) -> Self {
+        Self {
+            side: side.max(1),
+            origin,
+            width,
+            height,
+        }
+    }
+
+    pub fn shift(&mut self, by: TileKey) {
+        let s = self.side;
+        self.origin = (self.origin.0 + by.0 * s, self.origin.1 + by.1 * s);
+    }
+
+    pub fn key_of(&self, gx: i32, gz: i32) -> TileKey {
+        let s = self.side;
+        (
+            (gx + self.origin.0).div_euclid(s),
+            (gz + self.origin.1).div_euclid(s),
+        )
+    }
+
+    /// Past the bounds too.
+    pub fn span(&self, key: TileKey) -> CellRect {
+        let x0 = key.0 * self.side - self.origin.0;
+        let z0 = key.1 * self.side - self.origin.1;
+        CellRect {
+            x0,
+            z0,
+            x1: x0 + self.side - 1,
+            z1: z0 + self.side - 1,
+        }
+    }
+
+    pub fn rect(&self, key: TileKey) -> Option<CellRect> {
+        self.span(key).intersection(self.all())
+    }
+
+    pub fn all(&self) -> CellRect {
+        CellRect {
+            x0: 0,
+            z0: 0,
+            x1: self.width - 1,
+            z1: self.height - 1,
+        }
+    }
+
+    pub fn keys_over(&self, r: CellRect) -> impl Iterator<Item = TileKey> {
+        let (lo, hi) = (self.key_of(r.x0, r.z0), self.key_of(r.x1, r.z1));
+        (lo.1..=hi.1).flat_map(move |tz| (lo.0..=hi.0).map(move |tx| (tx, tz)))
+    }
+
+    pub fn local(&self, gx: i32, gz: i32) -> usize {
+        let s = self.side;
+        let (lx, lz) = (
+            (gx + self.origin.0).rem_euclid(s),
+            (gz + self.origin.1).rem_euclid(s),
+        );
+        (lz * s + lx) as usize
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Tile {
@@ -30,32 +101,38 @@ impl Tile {
 }
 
 #[derive(Clone, Debug)]
-/// `origin`: the world column (in cells) of graph cell `(0, 0)`.
 pub(crate) struct TileGrid {
-    pub side: i32,
-    pub origin: (i32, i32),
-    pub width: i32,
-    pub height: i32,
+    lattice: Lattice,
     first: TileKey,
     across: i32,
     lookup: Vec<u32>,
-    pub(super) tiles: Vec<Option<Tile>>,
+    tiles: Vec<Option<Tile>>,
     free: Vec<u32>,
     pub dead: u32,
 }
 
+impl std::ops::Deref for TileGrid {
+    type Target = Lattice;
+
+    fn deref(&self) -> &Lattice {
+        &self.lattice
+    }
+}
+
 impl TileGrid {
-    pub fn new(origin: (i32, i32), width: i32, height: i32, side: i32) -> Self {
-        let side = side.max(1);
+    pub fn new(lattice: Lattice) -> Self {
+        let Lattice {
+            side,
+            origin,
+            width,
+            height,
+        } = lattice;
         let tile = |v: i32| v.div_euclid(side);
         let first = (tile(origin.0), tile(origin.1));
         let across = tile(origin.0 + width.max(1) - 1) - first.0 + 1;
         let down = tile(origin.1 + height.max(1) - 1) - first.1 + 1;
         Self {
-            side,
-            origin,
-            width,
-            height,
+            lattice,
             first,
             across,
             lookup: vec![NONE; (across * down) as usize],
@@ -63,27 +140,6 @@ impl TileGrid {
             free: Vec::new(),
             dead: 0,
         }
-    }
-
-    pub fn shift(&mut self, by: TileKey) {
-        let s = self.side;
-        self.origin = (self.origin.0 + by.0 * s, self.origin.1 + by.1 * s);
-        self.first = (self.first.0 + by.0, self.first.1 + by.1);
-        for t in self.tiles.iter_mut().flatten() {
-            t.key = (t.key.0 + by.0, t.key.1 + by.1);
-        }
-    }
-
-    pub fn emptied(&self) -> Self {
-        Self::new(self.origin, self.width, self.height, self.side)
-    }
-
-    pub fn key_of(&self, gx: i32, gz: i32) -> TileKey {
-        let s = self.side;
-        (
-            (gx + self.origin.0).div_euclid(s),
-            (gz + self.origin.1).div_euclid(s),
-        )
     }
 
     fn slot_at(&self, key: TileKey) -> Option<usize> {
@@ -99,60 +155,15 @@ impl TileGrid {
         self.tiles[self.slot_at(key)?].as_ref()
     }
 
-    /// Past the bounds too.
-    pub fn span(&self, key: TileKey) -> CellRect {
-        let x0 = key.0 * self.side - self.origin.0;
-        let z0 = key.1 * self.side - self.origin.1;
-        CellRect {
-            x0,
-            z0,
-            x1: x0 + self.side - 1,
-            z1: z0 + self.side - 1,
-        }
-    }
-
-    pub fn rect(&self, key: TileKey) -> Option<CellRect> {
-        let all = CellRect {
-            x0: 0,
-            z0: 0,
-            x1: self.width - 1,
-            z1: self.height - 1,
-        };
-        self.span(key).intersection(all)
-    }
-
-    pub fn keys_over(&self, r: CellRect) -> impl Iterator<Item = TileKey> {
-        let (lo, hi) = (self.key_of(r.x0, r.z0), self.key_of(r.x1, r.z1));
-        (lo.1..=hi.1).flat_map(move |tz| (lo.0..=hi.0).map(move |tx| (tx, tz)))
-    }
-
     pub fn keys(&self) -> Vec<TileKey> {
         let mut keys: Vec<TileKey> = self.tiles.iter().flatten().map(|t| t.key).collect();
         keys.sort_unstable();
         keys
     }
 
-    pub fn bytes(&self) -> usize {
-        let starts: usize = self
-            .tiles
-            .iter()
-            .flatten()
-            .map(|t| t.cell_start.len() * 4)
-            .sum();
-        starts + self.lookup.len() * 4 + self.tiles.len() * std::mem::size_of::<Option<Tile>>()
-    }
-
+    #[cfg(test)]
     pub fn count(&self) -> usize {
         self.tiles.iter().flatten().count()
-    }
-
-    pub fn local(&self, gx: i32, gz: i32) -> usize {
-        let s = self.side;
-        let (lx, lz) = (
-            (gx + self.origin.0).rem_euclid(s),
-            (gz + self.origin.1).rem_euclid(s),
-        );
-        (lz * s + lx) as usize
     }
 
     pub fn range(&self, gx: i32, gz: i32) -> Range<usize> {
@@ -208,7 +219,7 @@ impl TileGrid {
         t.cell_start = starts;
     }
 
-    pub(super) fn claim(&mut self, key: TileKey) -> usize {
+    fn claim(&mut self, key: TileKey) -> usize {
         let slot = self.free.pop().map_or(self.tiles.len(), |s| s as usize);
         if slot == self.tiles.len() {
             self.tiles.push(None);
@@ -218,9 +229,13 @@ impl TileGrid {
         slot
     }
 
-    pub fn remove(&mut self, key: TileKey, store: &mut Vec<NavSpan>) -> Option<Tile> {
-        let slot = self.slot_at(key)?;
-        let t = self.tiles[slot].take()?;
+    fn remove(&mut self, key: TileKey, store: &mut Vec<NavSpan>) {
+        let Some(slot) = self.slot_at(key) else {
+            return;
+        };
+        let Some(t) = self.tiles[slot].take() else {
+            return;
+        };
         let (tx, tz) = (key.0 - self.first.0, key.1 - self.first.1);
         self.lookup[(tz * self.across + tx) as usize] = NONE;
         self.free.push(slot as u32);
@@ -230,24 +245,5 @@ impl TileGrid {
         } else {
             self.dead += t.len();
         }
-        Some(t)
-    }
-
-    pub fn wasteful(&self, store: &[NavSpan]) -> bool {
-        self.dead as usize * 2 > store.len()
-    }
-
-    pub fn compact(&mut self, store: &mut Vec<NavSpan>) {
-        let mut out = Vec::with_capacity(store.len() - self.dead as usize);
-        for key in self.keys() {
-            let slot = self.slot_at(key).expect("a stored key");
-            let t = self.tiles[slot].as_mut().expect("a stored tile");
-            let live = t.base as usize..(t.base + t.len()) as usize;
-            t.base = out.len() as u32;
-            t.cap = t.len();
-            out.extend_from_slice(&store[live]);
-        }
-        *store = out;
-        self.dead = 0;
     }
 }

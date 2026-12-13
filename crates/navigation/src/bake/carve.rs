@@ -1,5 +1,5 @@
 use super::super::obstacle::ObstacleVolume;
-use super::super::{NavSpan, NavigationGraph};
+use super::super::{NavSpan, SpanGrid};
 use super::columns::Columns;
 use super::raster::{self, Solid};
 use super::region::CellRect;
@@ -9,7 +9,7 @@ use super::region::CellRect;
 const CARVE_TOLERANCE: f32 = 0.05;
 
 pub(super) fn carve(
-    g: &NavigationGraph,
+    g: &SpanGrid,
     cols: &mut Columns,
     region: CellRect,
     obstacles: &[&ObstacleVolume],

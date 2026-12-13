@@ -1,0 +1,200 @@
+//! A finished capture into its slot: copied into an `Rgba16Float` array, or encoded for a BC6H
+//! one by the GPU twin of the encoder the bake runs on the CPU.
+
+use block_compression::{BC6HSettings, CompressionVariant, GpuBlockCompressor};
+
+use super::scratch::{face_view, mip_view, Bc6h, Scratch};
+use crate::gpu::ops::CountedEncoder as _;
+use crate::ibl::cubemap::CUBE_FORMAT;
+use crate::ibl::reflection_prefilter::mip_count;
+
+/// `lightmap_page::blocks`' settings.
+const BC6H: CompressionVariant = CompressionVariant::BC6H(BC6HSettings::very_fast());
+const BLOCK: u32 = 16;
+
+type Gpu<'a> = (&'a wgpu::Device, &'a wgpu::Queue);
+
+pub(super) fn into_slot(
+    gpu: Gpu,
+    encoder: &mut wgpu::CommandEncoder,
+    scratch: &mut Scratch,
+    (array, (slot, shift)): (&wgpu::Texture, (u32, u32)),
+) {
+    let to = |level: u32| (level + shift, 6 * slot);
+    if array.format() != CUBE_FORMAT {
+        for level in 0..mip_count(scratch.size) {
+            let (texture, mip) = level_source(scratch, level);
+            copy_level(
+                encoder,
+                (texture, mip),
+                (array, to(level)),
+                scratch.size >> level,
+            );
+        }
+        return;
+    }
+    encode(gpu, encoder, scratch);
+    let blocks = &scratch.bc6h.as_ref().expect("encode built it").blocks;
+    let mut offset = 0;
+    for level in 0..mip_count(scratch.size) {
+        let across = (scratch.size >> level).max(1).div_ceil(4);
+        for face in 0..6 {
+            let (mip, layer) = to(level);
+            copy_blocks(
+                encoder,
+                (blocks, offset),
+                (array, mip, layer + face),
+                across,
+            );
+            offset += u64::from(across * across * BLOCK);
+        }
+    }
+}
+
+fn level_source(scratch: &Scratch, level: u32) -> (&wgpu::Texture, u32) {
+    match level {
+        0 => (&scratch.cube, 0),
+        _ => (&scratch.rough, level - 1),
+    }
+}
+
+fn copy_level(
+    encoder: &mut wgpu::CommandEncoder,
+    (from, mip): (&wgpu::Texture, u32),
+    (array, (to_mip, layer)): (&wgpu::Texture, (u32, u32)),
+    size: u32,
+) {
+    let at = |texture, mip_level, z| wgpu::TexelCopyTextureInfo {
+        texture,
+        mip_level,
+        origin: wgpu::Origin3d { x: 0, y: 0, z },
+        aspect: wgpu::TextureAspect::All,
+    };
+    let extent = wgpu::Extent3d {
+        width: size.max(1),
+        height: size.max(1),
+        depth_or_array_layers: 6,
+    };
+    encoder.counted_copy_texture_to_texture(at(from, mip, 0), at(array, to_mip, layer), extent);
+}
+
+/// Laid out mip by mip, face by face, as `into_slot` copies them.
+fn encode(gpu: Gpu, encoder: &mut wgpu::CommandEncoder, scratch: &mut Scratch) {
+    let (base, levels) = (scratch.size, mip_count(scratch.size));
+    let bc6h = scratch.bc6h.get_or_insert_with(|| bc6h_parts(gpu, base));
+    let mut small = 0;
+    let mut offset = 0;
+    for level in 0..levels {
+        let size = (base >> level).max(1);
+        let (texture, mip) = match level {
+            0 => (&scratch.cube, 0),
+            _ => (&scratch.rough, level - 1),
+        };
+        let first = small * 6;
+        if size < 4 {
+            let block = pad_layers(&bc6h.pad, first);
+            let views = (&mip_view(texture, mip), &block);
+            scratch.passes.pad((gpu.0, encoder), views);
+            small += 1;
+        }
+        let across = size.div_ceil(4);
+        for face in 0..6 {
+            let view = match size < 4 {
+                true => face_view(&bc6h.pad, 0, first + face),
+                false => face_view(texture, mip, face),
+            };
+            let (edge, at) = (across * 4, Some(offset as u32));
+            (bc6h.compressor).add_compression_task(BC6H, &view, edge, edge, &bc6h.blocks, None, at);
+            offset += u64::from(across * across * BLOCK);
+        }
+    }
+    let mut pass = encoder.counted_compute_pass(&wgpu::ComputePassDescriptor {
+        label: Some("Realtime Probe BC6H"),
+        timestamp_writes: None,
+    });
+    bc6h.compressor.compress(&mut pass);
+}
+
+fn pad_layers(pad: &wgpu::Texture, first: u32) -> wgpu::TextureView {
+    pad.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2Array),
+        base_array_layer: first,
+        array_layer_count: Some(6),
+        ..Default::default()
+    })
+}
+
+/// A row short of wgpu's 256-byte alignment is copied alone, which takes any length.
+fn copy_blocks(
+    encoder: &mut wgpu::CommandEncoder,
+    (blocks, offset): (&wgpu::Buffer, u64),
+    (array, mip, layer): (&wgpu::Texture, u32, u32),
+    across: u32,
+) {
+    let row = across * BLOCK;
+    let whole = row.is_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+    let copies = match whole {
+        true => vec![(0, across)],
+        false => (0..across).map(|r| (r, 1)).collect(),
+    };
+    for (first, rows) in copies {
+        let from = wgpu::TexelCopyBufferInfo {
+            buffer: blocks,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: offset + u64::from(first * row),
+                bytes_per_row: whole.then_some(row),
+                rows_per_image: whole.then_some(rows),
+            },
+        };
+        let to = wgpu::TexelCopyTextureInfo {
+            texture: array,
+            mip_level: mip,
+            origin: wgpu::Origin3d {
+                x: 0,
+                y: first * 4,
+                z: layer,
+            },
+            aspect: wgpu::TextureAspect::All,
+        };
+        let extent = wgpu::Extent3d {
+            width: across * 4,
+            height: rows * 4,
+            depth_or_array_layers: 1,
+        };
+        encoder.counted_copy_buffer_to_texture(from, to, extent);
+    }
+}
+
+fn bc6h_parts((device, queue): Gpu, size: u32) -> Bc6h {
+    let levels = mip_count(size);
+    let small = (0..levels).filter(|&l| (size >> l).max(1) < 4).count() as u32;
+    let pad = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Realtime Probe Pad"),
+        size: wgpu::Extent3d {
+            width: 4,
+            height: 4,
+            depth_or_array_layers: 6 * small.max(1),
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba16Float,
+        usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    });
+    let bytes: u64 = (0..levels)
+        .map(|l| u64::from((size >> l).max(1).div_ceil(4).pow(2) * BLOCK * 6))
+        .sum();
+    let blocks = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("Realtime Probe Blocks"),
+        size: bytes,
+        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+        mapped_at_creation: false,
+    });
+    let compressor = GpuBlockCompressor::new(device.clone(), queue.clone());
+    Bc6h {
+        compressor,
+        pad,
+        blocks,
+    }
+}

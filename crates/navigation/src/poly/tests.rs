@@ -1,24 +1,10 @@
 use glam::Vec3;
 
-use crate::{NavPathStatus, NavSpan, NavigationGraph, ALL_AREAS};
+use crate::{NavPathStatus, NavigationGraph, ALL_AREAS};
 
 /// 41 × 11 cells on 16-cell tiles: three tiles across.
 fn strip() -> NavigationGraph {
-    let mut g = NavigationGraph::new(0.0, 40.0, 0.0, 10.0, 1.0);
-    g.tiles = crate::grid::TileGrid::new(g.tiles.origin, g.width, g.height, 16);
-    let flat = NavSpan {
-        y: 0.0,
-        ceiling: f32::INFINITY,
-        area: crate::WALKABLE_AREA,
-        surface: crate::Surface::FLAT,
-    };
-    let all = crate::CellRect::all(&g);
-    let mut cols = crate::bake::Columns::with_capacity(all.cells());
-    (0..all.cells()).for_each(|_| cols.push_column([flat]));
-    g.spans.clear();
-    g.splice(all, &cols);
-    g.rebuild_all_polygons();
-    g
+    NavigationGraph::new_tiled([0.0, 40.0, 0.0, 10.0], 1.0, 16)
 }
 
 #[test]
@@ -84,13 +70,12 @@ fn a_border_with_no_tile_beyond_is_a_wall() {
 fn a_removed_tile_cuts_the_path_and_logs_only_its_ring() {
     let mut g = strip();
     let epoch = g.poly_log.epoch;
-    let rect = g.tiles.span((1, 0));
-    g.defer_polygons_over(&[rect]);
+    assert!(g.remove_tile((1, 0)));
     let gone = g.poly_log.since(epoch).expect("logged");
     assert!(gone.contains(&(1, 0)));
     let path = g.calculate_path(Vec3::new(2.0, 0.0, 5.0), Vec3::new(38.0, 0.0, 5.0));
     assert_ne!(path.status, NavPathStatus::Complete);
-    g.build_deferred_polygons();
+    g.rebuild_all_polygons();
     let path = g.calculate_path(Vec3::new(2.0, 0.0, 5.0), Vec3::new(38.0, 0.0, 5.0));
     assert_eq!(path.status, NavPathStatus::Complete);
 }

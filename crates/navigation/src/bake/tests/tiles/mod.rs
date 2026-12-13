@@ -69,16 +69,15 @@ fn a_generated_drop_link_spans_two_tiles() {
 #[test]
 fn removing_a_tile_leaves_its_neighbours_walkable_up_to_the_border() {
     let mut g = baked(&strip());
-    let cells = |g: &NavigationGraph| {
-        let x = (0..g.width).filter(|&gx| g.tile_of(gx, 0).0 == 0);
-        let column = |gx| (0..g.height).map(move |gz| g.spans_at(gx, gz).to_vec());
-        x.flat_map(column).collect::<Vec<_>>()
-    };
-    let kept = cells(&g);
+    let kept = g.tile_polygons((0, 0)).cloned();
     let (gx, gz) = g.world_to_grid(Vec3::new(40.0, 0.0, 5.0));
-    assert!(g.remove_tile(g.tile_of(gx, gz)), "the tile held spans");
-    assert!(g.spans_at(gx, gz).is_empty());
-    assert_eq!(cells(&g), kept, "tile 0 is untouched");
+    assert!(g.remove_tile(g.tile_of(gx, gz)), "the tile held polygons");
+    assert!(g.tile_polygons(g.tile_of(gx, gz)).is_none());
+    assert_eq!(
+        g.tile_polygons((0, 0)).cloned(),
+        kept,
+        "tile 0 is untouched"
+    );
     let edge = Vec3::new(31.75, 0.0, 5.0);
     assert_eq!(
         g.tile_of(g.world_to_grid(edge).0, 0).0,

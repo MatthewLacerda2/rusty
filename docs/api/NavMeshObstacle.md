@@ -11,8 +11,8 @@ volume reaches is removed, and the agent-radius erosion then pulls the walkable 
 back around the hole like around any wall. Paths route around it; a door that fills a
 doorway closes it. Only the floors the obstacle stands in are cut: a crate on the ground
 leaves the deck above it alone. Removing the obstacle (or turning carving off) re-opens
-the navmesh. Only the cells around the obstacle are rebaked (see `Navigation`, *Keeping
-the navmesh current*).
+the navmesh. Only the tiles around the obstacle are rebuilt from the colliders (see
+`Navigation`, *Keeping the navmesh current*).
 
 **Carve only stationary** (on by default, as in Unity) carves only once the obstacle has
 stood still for `TimeToStationary` seconds (default `0.5`). It counts as moving while any

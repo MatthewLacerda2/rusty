@@ -1,4 +1,4 @@
-use super::super::super::test_support::{add_box, add_floor};
+use super::super::super::test_support::{add_box, add_floor, Baked};
 use super::super::super::{NavBounds, NavigationGraph, NOT_WALKABLE_AREA};
 use glam::Vec3;
 use rusty_components::NavMeshModifierComponent as Modifier;
@@ -28,10 +28,10 @@ pub fn room() -> (Scene, u32, u32) {
     (scene, table, top)
 }
 
-pub fn baked(scene: &Scene) -> NavigationGraph {
+pub fn baked(scene: &Scene) -> Baked {
     let mut g = NavigationGraph::from_scene(scene);
     g.bake(scene);
-    g
+    Baked::of(g, scene)
 }
 
 pub fn set(scene: &mut Scene, id: u32, m: Modifier) {

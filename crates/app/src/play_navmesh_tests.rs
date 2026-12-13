@@ -11,7 +11,7 @@ use rusty_scene::Scene;
 use rusty_script::scripting::ConsoleLogs;
 
 const DT: f32 = 1.0 / 60.0;
-// A first-span floor height no bake of the fixture gives: read back, it proves a restore.
+// A first-vertex height no bake of the fixture gives: read back, it proves a restore.
 const MARK: f32 = 0.125;
 
 fn saved_and_loaded(name: &str, stale: bool) -> GameWorld {
@@ -26,7 +26,7 @@ fn saved(name: &str, stale: bool) -> String {
     add_floor(&mut scene, -4.0, 4.0, -4.0, 4.0);
     let crate_id = add_box(&mut scene, Vec3::ZERO, Vec3::ONE);
     let mut bytes = NavigationGraph::from_scene(&scene).bake_to_bytes(&scene);
-    let at = rusty_navigation::first_baked_span(&bytes).unwrap();
+    let at = rusty_navigation::first_saved_height(&bytes).unwrap();
     bytes[at..at + 4].copy_from_slice(&MARK.to_le_bytes());
     scene.navmesh.bytes = Some(bytes.into());
     if stale {
@@ -37,6 +37,12 @@ fn saved(name: &str, stale: bool) -> String {
     let path = dir.join(name).to_string_lossy().into_owned();
     rusty_edit::save_to_file(&scene, &path).unwrap();
     path
+}
+
+fn first_height(nav: &NavigationGraph) -> f32 {
+    nav.polygon_tiles()
+        .next()
+        .map_or(f32::NAN, |(_, m)| m.verts[0].y)
 }
 
 fn world(scene: Scene) -> GameWorld {
@@ -54,7 +60,11 @@ fn a_saved_navmesh_enters_play_without_a_bake() {
     let mut gw = saved_and_loaded("fresh.scene", false);
     gw.set_playing(true);
     gw.tick(DT);
-    assert_eq!(gw.nav().borrow().spans[0].y, MARK, "restored, not baked");
+    assert_eq!(
+        first_height(&gw.nav().borrow()),
+        MARK,
+        "restored, not baked"
+    );
 }
 
 #[test]
@@ -63,8 +73,8 @@ fn a_stale_saved_navmesh_is_baked_instead() {
     gw.set_playing(true);
     gw.tick(DT);
     let nav = gw.nav().borrow();
-    assert!(!nav.spans.is_empty());
-    assert_ne!(nav.spans[0].y, MARK, "the crate moved: baked in full");
+    assert!(nav.polygon_count() > 0);
+    assert_ne!(first_height(&nav), MARK, "the crate moved: baked in full");
 }
 
 #[test]
@@ -80,7 +90,7 @@ fn a_play_mode_load_restores_the_saved_navmesh_once() {
     gw.tick(DT);
     gw.tick(DT);
     let nav = gw.nav().borrow();
-    assert_eq!(nav.spans[0].y, MARK, "restored, not baked");
+    assert_eq!(first_height(&nav), MARK, "restored, not baked");
     assert_eq!(nav.bake_generation, before + 1, "made once");
 }
 
@@ -90,10 +100,10 @@ fn stop_restores_the_saved_navmesh() {
     gw.set_playing(true);
     gw.tick(DT);
     gw.nav().borrow_mut().bake(&gw.scene().borrow());
-    assert_ne!(gw.nav().borrow().spans[0].y, MARK, "a bake in Play");
+    assert_ne!(first_height(&gw.nav().borrow()), MARK, "a bake in Play");
     gw.set_playing(false);
     gw.tick(DT);
-    assert_eq!(gw.nav().borrow().spans[0].y, MARK, "restored on Stop");
+    assert_eq!(first_height(&gw.nav().borrow()), MARK, "restored on Stop");
 }
 
 #[test]
@@ -102,7 +112,7 @@ fn boot_restores_the_saved_navmesh() {
     let mut scene = Scene::new();
     rusty_edit::load_from_file(&mut scene, &path).unwrap();
     let nav = NavigationGraph::from_scene(&scene);
-    assert_eq!(nav.spans[0].y, MARK, "restored at boot");
+    assert_eq!(first_height(&nav), MARK, "restored at boot");
 }
 
 #[test]

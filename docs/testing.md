@@ -1438,6 +1438,12 @@ every binary's open makes them.
     back, and what is neither a file nor a folder, are left out. A copy or a load
     that fails leaves the row out with a warning, and the bench goes on;
   - `rss_peak_mb`: the process's peak resident memory (`VmHWM`);
+  - with a navmesh: `nav_mb` (what it holds in memory: the polygons, the links
+    landed on them, the island map), `nav_file_mb` (its saved bytes), `nav_tile_rebuild_ms`
+    (the tile with the most polygons and its ring rebuilt from the colliders, as a door
+    opening there rebuilds them) and `nav_first_path_ms` (a path corner to corner of the
+    walkable box, the island map built first, as a first path builds it), each taken once
+    after the measured frames;
   - `gpu_mb`: the renderer's GPU memory after the run, once the device has
     freed what the run dropped (the clock probe). Vulkan reads
     it from wgpu's allocator report, the blocks it reserved from the device

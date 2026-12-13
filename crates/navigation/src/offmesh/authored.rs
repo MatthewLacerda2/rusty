@@ -4,8 +4,8 @@
 
 use glam::Vec3;
 
-use super::super::{NavigationGraph, SpanRef};
-use super::{OffMeshLink, OffMeshLinkKind};
+use super::super::NavigationGraph;
+use super::{LinkEnd, OffMeshLink, OffMeshLinkKind};
 use rusty_components::LINK_SNAP_DISTANCE;
 use rusty_scene::Scene;
 
@@ -55,8 +55,8 @@ impl NavigationGraph {
                     kind: OffMeshLinkKind::Manual,
                     start,
                     end,
-                    from: self.link_end(from),
-                    to: self.link_end(to),
+                    from,
+                    to,
                     bidirectional: k.bidirectional,
                     cost_override: k.cost_override,
                     area: k.area,
@@ -70,38 +70,10 @@ impl NavigationGraph {
         self.offmesh.authored.iter().any(|l| l.owner == Some(id))
     }
 
-    /// On the spans, which a rebake has written before it builds the polygons; ties keep the
-    /// first span in storage order.
-    fn snap_link_end(&self, p: Vec3) -> Option<(Vec3, SpanRef)> {
-        if !p.is_finite() {
-            return None;
-        }
-        let rings = (LINK_SNAP_DISTANCE / self.grid_spacing).ceil() as i32;
-        let (cx, cz) = self.world_to_grid(p);
-        let h = self.grid_spacing * (0.5 - 1e-3);
-        let mut best: Option<(f32, Vec3, SpanRef)> = None;
-        for gz in cz - rings..=cz + rings {
-            for gx in cx - rings..=cx + rings {
-                let c = self.cell_center(gx, gz);
-                for index in self.span_range(gx, gz) {
-                    let s = SpanRef {
-                        gx,
-                        gz,
-                        index: index as u32,
-                    };
-                    let at = Vec3::new(
-                        p.x.clamp(c.x - h, c.x + h),
-                        self.spans[index].y,
-                        p.z.clamp(c.z - h, c.z + h),
-                    );
-                    let d = at.distance_squared(p);
-                    if d <= LINK_SNAP_DISTANCE * LINK_SNAP_DISTANCE && best.is_none_or(|b| d < b.0)
-                    {
-                        best = Some((d, at, s));
-                    }
-                }
-            }
-        }
-        best.map(|(_, at, s)| (at, s))
+    /// On the polygons, which a rebuild lands the links on after it builds them.
+    fn snap_link_end(&self, p: Vec3) -> Option<(Vec3, LinkEnd)> {
+        let at = self.sample_position(p, LINK_SNAP_DISTANCE)?;
+        let (gx, gz) = self.world_cell(at);
+        Some((at, LinkEnd { gx, gz, layer: 0 }))
     }
 }

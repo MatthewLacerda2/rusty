@@ -1,12 +1,13 @@
-use super::super::super::test_support::{add_box, add_floor, add_rotated_box, bake_pinned};
-use super::super::super::NavigationGraph;
+use super::super::super::test_support::{
+    add_box, add_floor, add_rotated_box, bake_pinned_spans, Baked,
+};
 use glam::{Quat, Vec3};
 use rusty_scene::Scene;
 
 const GRADE: f32 = 0.3;
 const THICK: f32 = 0.4;
 
-fn ramp() -> NavigationGraph {
+fn ramp() -> Baked {
     let mut scene = Scene::new();
     add_floor(&mut scene, 0.0, 12.0, 0.0, 10.0);
     let angle = GRADE.atan();
@@ -26,7 +27,7 @@ fn ramp() -> NavigationGraph {
         Vec3::new(12.0, 6.0 * GRADE, 7.0),
     );
     scene.nav_settings.agent_radius = 0.0;
-    bake_pinned(&mut scene)
+    bake_pinned_spans(&mut scene)
 }
 
 fn truth(x: f32) -> f32 {

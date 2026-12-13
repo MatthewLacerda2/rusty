@@ -1,29 +1,33 @@
 ## `Navigation`
 
-The navmesh is a **layered grid** (#454, the compact-heightfield half of Recast): every
-XZ cell holds a list of walkable **spans**, each a floor height plus the open space above
-it. Stacked floors, a catwalk over a corridor and a bridge over a road are all walkable at
-once, and paths climb stairs and ramps from one floor to the next in real `y`. From the
-spans the bake builds **Recast's polygon mesh** (*The polygon mesh*, below), which every
-query and agent reads, as Detour does.
+The navmesh is **Recast's polygon mesh** (*The polygon mesh*, below), which every query and
+agent reads, as Detour does. The bake builds it through a **layered grid** (the
+compact-heightfield half of Recast): every XZ cell holds a list of walkable **spans**, each a
+floor height plus the open space above it, so stacked floors, a catwalk over a corridor and a
+bridge over a road are all walkable at once, and paths climb stairs and ramps from one floor
+to the next in real `y`. The spans exist only while a bake or a tile rebuild runs: what the
+navmesh keeps, in memory and in its file, is the polygons, so its size follows the level's
+shape, not its area.
 
 The cells are held in **tiles** (Recast's and Unity's tiled navmesh): squares of
 `TileSize` (default `32` m, 128 by 128 cells at the default spacing) on the world lattice,
-keyed by where they sit in the world, not by the bounds. Only a tile holding a span exists,
+keyed by where they sit in the world, not by the bounds. Only a tile holding a polygon exists,
 so memory follows the level's geometry, not its bounding box. Each tile is baked, saved and
-rebaked on its own, reading its neighbours' edges, so a border is invisible to an agent: the
+rebuilt on its own, reading its neighbours' edges, so a border is invisible to an agent: the
 spans and links are exactly those one tile over the whole level would give, and the polygons
-of neighbouring tiles join edge to edge (a path differs only as the polygons are cut). A span's
-id is its tile's plus its place in the tile, so a map that grows adds tiles and renumbers
-none. The path search's node budget (`MAX_SEARCH_NODES`) is per request: a very long route
+of neighbouring tiles join edge to edge (a path differs only as the polygons are cut). A map
+that grows adds tiles and rebuilds none of the rest. The path search's node budget (`MAX_SEARCH_NODES`) is per request: a very long route
 across a large map can still come back partial.
 
 The bake reads the **real geometry** of every active, static, non-trigger collider: the
 same shapes physics collides with (rotated boxes, ramps, spheres, capsules, convex hulls
 and triangle meshes), rasterised into each cell column. A ramp bakes as a slope, not a
 plateau at its highest point: each span also keeps the plane of the surface across its
-cell, so a `NavMeshAgent` on a ramp stands on the slope under its feet (the span surface
-under its polygon) and climbs it smoothly, not in one-cell steps (#781). **Where there is no collider there is no navmesh**: no
+cell, so a `NavMeshAgent` on a ramp stands on the slope under its feet and climbs it
+smoothly, not in one-cell steps. An agent stands on its polygon's detail mesh, and where that
+strays more than `STAND_TOLERANCE` (1 cm) from the surface it was built on (a ramp's foot, a
+pool's rim), on that cell's exact surface, which the polygon keeps (Unity's height mesh, kept
+only where the detail mesh is off). **Where there is no collider there is no navmesh**: no
 implicit ground past the level's edge, and an empty scene bakes nothing (as in Unity).
 Carving `NavMeshObstacle`s cut their footprint out of it (see `NavMeshObstacle`),
 `NavMeshModifierVolume`s give parts of it a navigation area with its own cost (below), a
@@ -37,10 +41,14 @@ tick compares the static colliders (shape and world pose; added, removed, moved,
 toggled static or active, and the area a `NavMeshModifier` bakes them as), the carving
 obstacles, the area modifier volumes and the authored off-mesh links against
 what the last bake read; a link change re-snaps the links without rebaking any floor. A
-change dirties the cells its old and new footprints cover; only those cells, plus the
-agent-radius erosion's reach around them, are rebaked. The result is exactly the navmesh
-a full bake of the scene would give, and an agent re-plans only when its path crosses a
-rebaked cell. A tick where no static entity changed skips the static colliders (the
+change dirties the cells its old and new footprints cover; the tiles those cells (plus the
+agent-radius erosion's reach around them) touch, and the ring of tiles around them, are
+**rebuilt from the colliders**: their spans are rasterised for the rebuild and dropped once
+the polygons exist (Recast's rebuild, without Detour's tile cache). The result is exactly the
+navmesh a full bake of the scene would give. An agent re-plans only when its path crosses a
+rebaked cell, and a path search held across ticks carries on unless a tile it reached came
+out different, so a door opening and closing every few ticks never starves a search
+elsewhere. A tick where no static entity changed skips the static colliders (the
 World's change log says so, #1707) and costs one pass over the obstacles, modifier volumes
 and links; a moving dynamic body never costs the static pass. So geometry can move every
 frame (a door swinging shut) and agents see it the same tick. Wherever a scene gets its
@@ -57,16 +65,16 @@ the swap, when the scene it swapped in still matches it.
 ### The saved navmesh (#1887)
 
 A full bake can be **saved beside the scene**, as `<scene>.navmesh` (Unity's baked
-`NavMeshData`), one record per tile: its baked spans, the pre-erosion copy the incremental
-rebake splices, the generated off-mesh links leaving it, its polygons, and a **fingerprint of what that
-tile read** (the static colliders' world triangles, the carving obstacles and the modifier
+`NavMeshData`), one record per tile: the generated off-mesh links leaving it, its polygons
+with their detail mesh and height cells (no span), and a **fingerprint of what that tile
+read** (the static colliders' world triangles, the carving obstacles and the modifier
 volumes within its erosion's and links' reach, the bake settings bar the area costs and
 the bounds, the spacing and tile size, and the part of the tile and its reach that lies inside the bounds, so a
 bounds edge moving through that reach rebakes the tile). It holds
 no entity id and no order: a load that renumbers the level's entities (a
 `DontDestroyOnLoad` survivor already holding one of its ids) keeps the file current. When a
 scene loads or Play starts, every tile whose fingerprint still matches is used as is and
-**only the others are baked**: a file that matches the whole scene means no bake runs, so a
+**only the others are rebuilt** from the colliders, with the ring of tiles around them: a file that matches the whole scene means no bake runs, so a
 shipped game pays no bake on a level load, and a level edited in one corner rebakes that
 corner's tiles alone, under grown bounds too. The per-tick rebake then carries on from it
 exactly as from a bake. A file with no tile still current, another spacing or tile size, or
@@ -92,8 +100,8 @@ Lighting's is, so it never writes the open scene's navmesh beside another scene.
 
 To see the baked navmesh, turn on the Scene view's **NavMesh** gizmo (or
 `Editor.SetGizmo("NavMesh", true)`, [`Editor.md`](Editor.md)): translucent cyan over the
-baked polygons, each on its detail mesh, as Unity draws it (#1910). The tiles an edit-mode
-rebake has touched show their walkable spans until their polygons are built again (*The
+baked polygons, each on its detail mesh, as Unity draws it. The tiles an edit-mode
+rebake has touched show the polygons last built until they are built again (*The
 polygon mesh*, below).
 
 ### The polygon mesh
@@ -107,13 +115,13 @@ nearest a point. Where a walkable area crosses a tile's border, both tiles cut t
 the same corners, so the tiles join edge to edge. A polygon's detail mesh samples only the
 spans of its own region, so a bridge's polygon follows the deck, not the road under it. The
 polygons are saved in `<scene>.navmesh` and drawn by the gizmo, and **every query and agent
-reads them** (*Paths and queries*, below). A rebake rebuilds the polygons of the tiles it
-touched and of the ring of tiles around them, never the rest. In Play (a carving obstacle
-settling, a static object moved) that happens in the same tick, so no query meets a hole. In
-edit mode the touched tiles are built again on the first frame that changes nothing, so
-dragging an object rebakes its spans every frame and builds its tiles' polygons once, when the
-drag stops; until then a query there finds no navmesh. Saving the navmesh bakes it in full,
-polygons included.
+reads them** (*Paths and queries*, below). A rebake rebuilds the tiles it touched and the
+ring of tiles around them, never the rest; a tile whose polygons come out the same is no
+change to a search that reached it. In Play (a carving obstacle settling, a static object
+moved) that happens in the same tick, so no query meets a stale tile. In edit mode the
+touched tiles are rebuilt on the first frame that changes nothing, so dragging an object
+rebuilds its tiles once, when the drag stops; until then a query there reads the polygons
+last built. Saving the navmesh bakes it in full.
 
 | Function | Signature | Returns / Effect |
 |---|---|---|
@@ -123,7 +131,8 @@ polygons included.
 A bake that writes `<scene>.navmesh` also writes **`<scene>.bake/navmesh.json`** (#1980):
 the common fields every bake report opens with ([`Lighting.md`](Lighting.md), *Bake
 reports*), then `grid` (`{ min, max, cellSize, width, height, tileSide }`, `min`/`max` as
-`[x, z]`, `tileSide` in cells), `spans`, `tiles` (how many hold a span), `polygons` (`{ count, fileBytes }`: the polygon mesh, *The polygon mesh* above, and the bytes it takes in `<scene>.navmesh`), `areas` (`{ area, name, spans, squareMetres }` per nav area with any
+`[x, z]`, `tileSide` in cells), `spans` (how many the bake made; it keeps none), `tiles`
+(how many hold a polygon), `polygons` (`{ count, fileBytes }`: the polygon mesh, *The polygon mesh* above, and the bytes it takes in `<scene>.navmesh`), `areas` (`{ area, name, spans, squareMetres }` per nav area with any
 span), `islands`, `offMeshLinks` (`{ generated = { drop, jump }, authored }`) and
 `colliders` (`{ count, triangles, heaviest }`: the colliders the bake read, heaviest
 first, at most 20, each `{ entity, name, triangles }`). An **island** is a walking area:
