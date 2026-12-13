@@ -28,6 +28,7 @@ class Level(unittest.TestCase):
             "renderer": "crates/render/src/draw/mod.rs",
             "physics": "crates/physics/src/shape/mod.rs",
             "ecs": "crates/ecs/src/access.rs",
+            "navigation": "crates/navigation/src/bake/tiles.rs",
         }
         cases_by_path = {
             "engine/shaders/common.wgsl": "renderer",

@@ -77,7 +77,7 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
 - **Model labels.** Sonnet is the default, so most issues carry none. Whoever
   writes an issue sets one when filing it, and the orchestrator again before its
   brief, for what the picker cannot read from the body: **`opus`** for logic where
-  several states combine, or the groundwork stages of a big new system (the
+  several states combine, the groundwork stages of a big new system, a rework of an existing system, or work judged large before it starts (the
   new-directory signal catches the stage that creates the module when it is
   forgotten); **`haiku`** for mechanical work (a one-file change with its tests
   named, a rename, a config change, a doc edit); **`sonnet`** to overrule a risk
