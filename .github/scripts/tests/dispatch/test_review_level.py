@@ -80,7 +80,8 @@ class Level(unittest.TestCase):
 class CommandLine(unittest.TestCase):
     def run_cli(self, files: list[dict] | None) -> tuple[int, str]:
         out = io.StringIO()
-        gh = lambda path: files if "page=1" in path else []  # noqa: E731
+        pull = {"number": 12, "body": "", "head": {"sha": "a" * 40}}
+        gh = lambda path: (files if "page=1" in path else []) if "/files" in path else pull  # noqa: E731
         with mock.patch.object(cli.ghrest, "slug", return_value="o/r"), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             code = cli.main(["12"], gh=gh if files is not None else (lambda path: None), markers=dict,
@@ -90,11 +91,15 @@ class CommandLine(unittest.TestCase):
     def test_prints_a_heading_then_why(self):
         code, out = self.run_cli([{"filename": ".github/scripts/merging/queue/land.py"}])
         self.assertEqual(code, 0)
-        self.assertEqual(out.splitlines(), ["where a miss costs most:", "  merge path: .github/scripts/merging/queue/land.py"])
+        self.assertEqual(out.splitlines()[1:], ["where a miss costs most:", "  merge path: .github/scripts/merging/queue/land.py"])
 
-    def test_no_match_prints_nothing_on_stdout(self):
+    def test_the_first_line_names_the_reviewer_to_dispatch(self):
+        _, out = self.run_cli([{"filename": "src/ui/x.rs"}])
+        self.assertEqual(out.splitlines()[0], "subagent_type: reviewer (no `Launch:` record, Opus)")
+
+    def test_no_match_prints_no_heading(self):
         code, out = self.run_cli([{"filename": "src/ui/x.rs"}])
-        self.assertEqual((code, out), (0, ""))
+        self.assertEqual((code, len(out.splitlines())), (0, 1))
 
     def test_an_unreadable_pr_exits_2(self):
         self.assertEqual(self.run_cli(None)[0], 2)
@@ -104,9 +109,9 @@ class CommandLine(unittest.TestCase):
         files = [{"filename": ".github/workflows/ci.yml"}]
         with mock.patch.object(cli.ghrest, "slug", return_value="o/r"), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            cli.main(["12"], gh=lambda p: files if "page=1" in p else [], markers=dict,
-                     stale=lambda: "review-level: stale")
-        self.assertEqual(out.getvalue().splitlines()[0], "where a miss costs most:")
+            cli.main(["12"], gh=lambda p: (files if "page=1" in p else []) if "/files" in p else {"number": 12},
+                     markers=dict, stale=lambda: "review-level: stale")
+        self.assertEqual(out.getvalue().splitlines()[1], "where a miss costs most:")
         self.assertIn("review-level: stale", err.getvalue())
 
 

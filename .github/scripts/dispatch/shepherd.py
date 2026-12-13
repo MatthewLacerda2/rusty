@@ -89,7 +89,8 @@ def in_flight(listed: list[dict], comments, now: datetime) -> dict[int, dict]:
 
 
 def body(number: int, title: str, environment_id: str, repository: str, now: datetime,
-         event_id: str | None = None) -> dict:
-    """The `create` body for the shepherd of pull request `number`, on the latest Opus."""
+         event_id: str | None = None, model: str = MODEL) -> dict:
+    """The `create` body for the shepherd of pull request `number`, on `model`: the coder's
+    (`dispatch/reviewer.py`), Opus when no record names it."""
     return routine.job(name(number, title), PROMPT.format(number=number, repository=repository),
-                       environment_id, repository, now, event_id, MODEL, ALLOWED_TOOLS)
+                       environment_id, repository, now, event_id, model, ALLOWED_TOOLS)

@@ -122,12 +122,12 @@ class Markers(unittest.TestCase):
 
     def test_the_command_line_reads_both(self):
         files = [{"filename": "src/f/x.rs"}, {"filename": "src/g/mod.rs", "patch": "+//! stored-format: g"}]
-        gh = lambda path: files if "page=1" in path else []  # noqa: E731
+        gh = lambda path: (files if "page=1" in path else []) if "/files" in path else {"number": 7}  # noqa: E731
         out = io.StringIO()
         with mock.patch.object(cli.ghrest, "slug", return_value="o/r"), contextlib.redirect_stdout(out):
             code = cli.main(["7"], gh=gh, markers=lambda: {"src/f/mod.rs": "f"})
         self.assertEqual(code, 0)
-        self.assertEqual(out.getvalue().splitlines(),
+        self.assertEqual(out.getvalue().splitlines()[1:],
                          ["where a miss costs most:", "  stored format (f): src/f/x.rs", "  stored format (g): src/g/mod.rs"])
 
 
