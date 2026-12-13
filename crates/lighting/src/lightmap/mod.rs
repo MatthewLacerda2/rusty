@@ -55,8 +55,11 @@ pub use trace::bench::{trace_texels, TraceCost};
 pub(crate) use trace::cosine_sample;
 // Test hooks: the GPU tracer's.
 #[doc(hidden)]
-pub use trace::hook::{direct_texels, rng_floats};
+pub use trace::hook::{direct_texels, rng_floats, traced_texels};
 pub use trace::TexelLight;
+pub use trace::{
+    source_table, EmitTriRow, EmitterRow, GridFrame, GridItem, SourceTable, NO_EMITTER,
+};
 // The knobs the bake reads, in the scope of the tests' `use super::*`.
 #[cfg(test)]
 use rusty_scene::lighting::settings::{BakeSettings, Denoiser, MAX_PAGE};

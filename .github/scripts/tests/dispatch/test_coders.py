@@ -12,7 +12,7 @@ def queued(*issues: int, rounds=()) -> Board:
     """A full board where `issues` asked in turn (`rounds` with a `Round:` brief), then a slot freed."""
     fake = Board({}, routines=busy(1, 2, 3, 4, 5), pulls=drafts(1, 2, 3, 4, 5))
     for number in issues:
-        fake.open(number, comments=[brief_on(number, body=ROUND if number in rounds else "Brief\n\nx")])
+        fake.open(number, comments=[brief_on(number, body=ROUND if number in rounds else "Brief\n\nTouches: x\nx")])
         fake.run(str(number))
     return fake
 

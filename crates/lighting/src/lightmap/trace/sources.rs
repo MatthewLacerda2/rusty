@@ -21,7 +21,7 @@ pub(super) struct Sources {
     pub grid: LightGrid,
     pub emitters: Vec<Emitter>,
     pub near: LightGrid,
-    by_run: Vec<Vec<u32>>,
+    pub by_run: Vec<Vec<u32>>,
 }
 
 impl Sources {
