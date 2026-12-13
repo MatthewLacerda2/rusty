@@ -1,6 +1,6 @@
-//! Which focus takes Ctrl+Z from the scene: only a text field. The
+//! Which focus holds the editor's edit step open: only a text field. The
 //! viewport and a slider keep focus after their gesture, and the console after
-//! Enter; none of them may leave Undo dead or a step open.
+//! Enter; neither may leave a step open. And Ctrl+Z steps nothing back: there is no Undo.
 
 use super::{repl_input_id, shortcuts, typing_holds_step};
 use crate::EditorUi;
@@ -37,9 +37,9 @@ fn pass(ctx: &egui::Context, focus: Focus, input: egui::RawInput, then: impl FnO
     ctx.end_pass().textures_delta.clear();
 }
 
-/// Press Ctrl+Z with `focus` held; whether the scene's step was undone, whether
-/// the focus would hold an editor step open, and whether the frame reads touched.
-fn press_undo(focus: Focus) -> (bool, bool, bool) {
+/// Press Ctrl+Z with `focus` held; whether the scene's last step is still recorded,
+/// and whether the focus would hold an editor step open.
+fn press_ctrl_z(focus: Focus) -> (bool, bool) {
     let mut scene = Scene::new();
     scene.begin_edits();
     create_entity(&mut scene, "Crate", None);
@@ -60,20 +60,20 @@ fn press_undo(focus: Focus) -> (bool, bool, bool) {
         holds = typing_holds_step(&ctx);
         shortcuts(&mut editor, &ctx, &mut scene);
     });
-    (scene.undo_name().is_none(), holds, editor.history_stepped)
+    (scene.undo_name().is_some(), holds)
 }
 
 #[test]
-fn a_widget_keeping_focus_after_its_gesture_neither_blocks_undo_nor_holds_a_step() {
-    assert_eq!(press_undo(Focus::Widget), (true, false, true));
+fn a_widget_keeping_focus_after_its_gesture_holds_no_step_and_ctrl_z_does_nothing() {
+    assert_eq!(press_ctrl_z(Focus::Widget), (true, false));
 }
 
 #[test]
-fn a_text_field_takes_ctrl_z_and_holds_the_step_while_typed_into() {
-    assert_eq!(press_undo(Focus::TextField), (false, true, false));
+fn a_text_field_holds_the_step_while_typed_into() {
+    assert_eq!(press_ctrl_z(Focus::TextField), (true, true));
 }
 
 #[test]
 fn the_console_edits_its_own_text_but_holds_no_step_open() {
-    assert_eq!(press_undo(Focus::Console), (false, false, false));
+    assert_eq!(press_ctrl_z(Focus::Console), (true, false));
 }
