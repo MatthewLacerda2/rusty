@@ -90,8 +90,6 @@ pub struct EditorUi {
     pub preview_request: Option<PreviewRequest>,
     pub preview_texture_id: Option<egui::TextureId>,
     pub material_delete: inspector::components::material::MaterialDelete,
-    /// An Undo or Redo was asked this frame: its writes are a step of their own.
-    pub history_stepped: bool,
 
     #[cfg(feature = "dev")]
     pub dev: DevEditorState,
@@ -141,7 +139,6 @@ impl EditorUi {
             preview_request: None,
             preview_texture_id: None,
             material_delete: Default::default(),
-            history_stepped: false,
 
             #[cfg(feature = "dev")]
             dev: DevEditorState::default(),

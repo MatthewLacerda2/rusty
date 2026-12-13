@@ -4,19 +4,14 @@ use egui_phosphor::regular as icon;
 use crate::{hierarchy, EditorUi};
 use rusty_scene::Scene;
 
-const UNDO: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Z);
-const REDO: KeyboardShortcut =
-    KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::Z);
-/// Ctrl+Y, Unity's Redo on Windows and Linux.
-const REDO_Y: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Y);
 const DELETE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Delete);
 
-/// The REPL line's widget id: its lines are Undo steps of their own.
+/// The REPL line's widget id: its lines are edit steps of their own.
 pub(crate) fn repl_input_id() -> egui::Id {
     egui::Id::new("rusty.repl_input")
 }
 
-/// Any focused text field but the console holds the Undo step open.
+/// Any focused text field but the console holds the edit step open.
 pub fn typing_holds_step(ctx: &egui::Context) -> bool {
     ctx.text_edit_focused() && ctx.memory(|m| m.focused()) != Some(repl_input_id())
 }
@@ -24,13 +19,6 @@ pub fn typing_holds_step(ctx: &egui::Context) -> bool {
 pub(super) fn shortcuts(editor: &mut EditorUi, ctx: &egui::Context, scene: &mut Scene) {
     if scene.is_playing() || ctx.text_edit_focused() {
         return;
-    }
-    // Redo first: its shortcut is Undo's plus Shift, and egui matches Undo's Shift or not.
-    let redo = ctx.input_mut(|i| i.consume_shortcut(&REDO) || i.consume_shortcut(&REDO_Y));
-    if redo {
-        step(editor, scene, false);
-    } else if ctx.input_mut(|i| i.consume_shortcut(&UNDO)) {
-        step(editor, scene, true);
     }
     let Some(selected) = editor.selected_entity_id else {
         return;
@@ -40,22 +28,11 @@ pub(super) fn shortcuts(editor: &mut EditorUi, ctx: &egui::Context, scene: &mut 
     }
 }
 
-/// The Edit menu: Undo and Redo, each naming its step, then Delete for the
-/// selection; greyed out in Play and when there is nothing to act on.
+/// The Edit menu: Delete for the selection, greyed out in Play and when
+/// nothing is selected. There is no Undo: an edit is taken back by editing it back.
 pub(super) fn edit_menu(editor: &mut EditorUi, ui: &mut egui::Ui, scene: &mut Scene) {
     let playing = scene.is_playing();
     ui.menu_button("Edit", |ui| {
-        let undo = scene.undo_name().map(|n| format!("Undo {n}"));
-        if item(ui, icon::ARROW_U_UP_LEFT, undo, "Undo", &UNDO, playing) {
-            step(editor, scene, true);
-            ui.close();
-        }
-        let redo = scene.redo_name().map(|n| format!("Redo {n}"));
-        if item(ui, icon::ARROW_U_UP_RIGHT, redo, "Redo", &REDO, playing) {
-            step(editor, scene, false);
-            ui.close();
-        }
-        ui.separator();
         let selected = editor.selected_entity_id;
         let delete = selected.map(|_| "Delete".to_owned());
         if item(ui, icon::TRASH, delete, "Delete", &DELETE, playing) {
@@ -67,16 +44,7 @@ pub(super) fn edit_menu(editor: &mut EditorUi, ui: &mut egui::Ui, scene: &mut Sc
     });
 }
 
-fn step(editor: &mut EditorUi, scene: &mut Scene, back: bool) {
-    editor.history_stepped = true;
-    if back {
-        scene.undo();
-    } else {
-        scene.redo();
-    }
-}
-
-/// One menu entry: `label` when there is a step, `fallback` greyed out when not.
+/// One menu entry: `label` when there is something to act on, `fallback` greyed out when not.
 fn item(
     ui: &mut egui::Ui,
     glyph: &str,
