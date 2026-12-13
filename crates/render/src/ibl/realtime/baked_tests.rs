@@ -49,13 +49,23 @@ fn gpu_a_realtime_probe_is_never_normalised_by_the_baked_light() {
     let stored = rusty_scene::Sh9::default();
     scene.reflection_probes.set_irradiance(i, Some(stored));
     frame(&mut r, &scene);
-    let [key, _] = r.realtime_probes.keys(i);
-    let mut placed = scene.reflection_probes.probes[i].clone();
-    placed.cubemap_path = key;
-    let normalised = r.reflection_probes.resident(&placed);
-    assert_eq!(normalised, None, "placed without its stored irradiance");
-    placed.irradiance = None;
-    assert!(r.reflection_probes.resident(&placed).is_some(), "scale 1");
+    let probe = &scene.reflection_probes.probes[i];
+    let placed = r.realtime_probes.placed(i, probe);
+    assert_eq!(
+        placed.irradiance, None,
+        "placed without its stored irradiance"
+    );
+    let resident = r.reflection_probes.resident(&placed);
+    assert!(
+        resident.is_some(),
+        "the probe-ball gizmo finds it as placed"
+    );
+    let normalised = rusty_scene::ReflectionProbe {
+        irradiance: Some(stored),
+        ..placed.into_owned()
+    };
+    let shaded = r.reflection_probes.resident(&normalised);
+    assert_eq!(shaded, None, "its uniform scales by 1");
 }
 
 fn shown_at(r: &Renderer, index: usize) -> f32 {

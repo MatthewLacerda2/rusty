@@ -103,6 +103,22 @@ impl RealtimeProbes {
         Cow::Owned(probes)
     }
 
+    /// As placement keyed it.
+    pub(crate) fn placed<'a>(
+        &self,
+        index: usize,
+        probe: &'a ReflectionProbe,
+    ) -> Cow<'a, ReflectionProbe> {
+        let Some(live) = self.live(index) else {
+            return Cow::Borrowed(probe);
+        };
+        Cow::Owned(ReflectionProbe {
+            cubemap_path: live.key(live.shown),
+            irradiance: None,
+            ..probe.clone()
+        })
+    }
+
     pub(crate) fn back_of(&self, key: &str) -> Option<(String, CubeShape)> {
         let live = self.live.iter().find(|l| l.key(l.shown) == key)?;
         Some((live.key(1 - live.shown), live.shape()))
