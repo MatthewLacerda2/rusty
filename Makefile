@@ -557,12 +557,13 @@ launcher: target-dir ## Put Rusty in the desktop's app search. ARGS=--remove tak
 # Ship a project (#1267): bring its converted sources (.fbx, .blend) up to date, then
 # copy its runtime files and import cache into OUT, leaving those sources behind, so
 # the player runs the result with no converter and no Blender. OUT must be new or
-# empty, outside the project. Both are required: OUT has a default above.
+# empty, outside the project. Both are required: OUT has a default above. A shipped scene
+# with a missing or stale lightmap bake fails it; ARGS=--allow-stale-lighting ships it anyway.
 export: ## Ship a project without its convertible sources. make export PROJECT=~/games/horde OUT=~/builds/horde
 	@test -n "$(PROJECT)" && test "$(origin OUT)" = "command line" || { \
 		echo "export: make export PROJECT=<project dir> OUT=<new or empty folder>" >&2; \
 		exit 1; }
-	cargo run --quiet --locked --features dev --bin export -- --project $(PROJECT) --out $(OUT)
+	cargo run --quiet --locked --features dev --bin export -- --project $(PROJECT) --out $(OUT) $(ARGS)
 
 import: ## Bring a project's import cache up to date in place (models, compressed textures). make import PROJECT=~/games/horde
 	@test -n "$(PROJECT)" || { echo "import: make import PROJECT=<project dir>" >&2; exit 1; }

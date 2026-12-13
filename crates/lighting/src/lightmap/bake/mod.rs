@@ -26,7 +26,10 @@ use assemble::assemble;
 pub use denoise::LightmapDenoiser;
 use denoise::{Chart, Cleaner};
 pub use map::Lightmap;
-pub use progressive::{bake_progressive, Pass, PassSink};
+pub use progressive::{
+    bake_progressive, bake_progressive_with, BakeTexels, ChartLight, Pass, PassAsk, PassProgress,
+    PassSamples, PassSink, PassTracer, VIEW_BATCH,
+};
 pub use view::BakeView;
 
 /// Dense maps cost about 256 bytes a texel of the square, so two large charts
@@ -198,7 +201,8 @@ fn lightmap(
     (map, maps.orphans)
 }
 
-pub(super) fn triangles(scene: &BakeScene) -> Vec<Tri> {
+/// What a bake's rays trace, `BakeRun::occludes` runs only.
+pub fn triangles(scene: &BakeScene) -> Vec<Tri> {
     let mut tris = Vec::new();
     for (m, mesh) in scene.meshes.iter().enumerate() {
         let (seen, blocks) = (mesh.cast_shadows.is_visible(), mesh.cast_shadows.casts());

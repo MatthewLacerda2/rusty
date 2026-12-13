@@ -47,7 +47,7 @@ pub(super) const INDIRECT_CLAMP: f32 = 10.0;
 const ROULETTE: (f32, f32) = (0.05, 0.95);
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct TexelLight {
+pub struct TexelLight {
     pub indirect: Vec3,
     pub direct: Vec3,
     pub indirect_dir: Vec3,

@@ -46,7 +46,7 @@ said beside it, in `saved/logs/` (50 MB by default, the oldest dropped). When th
 developer says "it hitched a minute ago, by the bar", read it instead of asking them
 to reproduce it: `Debug.FrameLog{ last_seconds = 90, over_ms = 33 }` returns the
 slow frames with their tick, camera position, heaviest GPU pass and system
-(`docs/api/Debug.md`, *The frame log*).
+(`docs/api/Debug.md`, *The frame log*). A crash is its `crash` channel's last line.
 
 ## The project
 
@@ -108,6 +108,11 @@ A scene baked before the per-light record (its `lightmaps` object has `lights` b
 over lightmaps that already hold them, so lightmapped surfaces show them doubled, and
 the console says so.
 
+A scene baked before the engine recorded what a lightmap bake read (its `lightmaps`
+object has no `inputs`) never reads out of date in the editor (`docs/api/Lighting.md`,
+*Out of date*), but `make export` refuses it until it is baked again (or is passed
+`ARGS=--allow-stale-lighting`); run Generate Lighting once so later edits are noticed.
+
 An upgrade may also change a texture graph the engine ships (an `engine/…` path
 in a recipe, listed by `Texture.Ops()`), so a material instancing one can bake
 differently after it: rebake (`Material.Rebake`) and look before carrying on.
@@ -153,6 +158,28 @@ function M.OnTakeDamage(id, amount)
 end
 return M
 ```
+
+## Build a character from parts
+
+A character assembled from parts (a robot built in a garage, armour on a
+knight) is one skinned model with the parts hung on its bones and its limb
+lengths set from the build (`docs/api/Animator.md`, *Bone lengths*):
+
+1. **Instantiate the skinned model** that carries the clips, its bones
+   GameObjects under it.
+2. **Hang each part on its bone** by parenting:
+   `Scene.SetParent(arm, Animator.GetBone(robot, "mixamorig:LeftForeArm"))`. A
+   part is a rigid mesh of its own; its thickness is the part's, never a bone's
+   scale.
+3. **Set the lengths from the build** with `Animator.SetBoneLength(robot, bone,
+   factor)`: longer forearms, shorter legs. Every clip, the hip height and the
+   stride follow, and the parts ride on the bones. Which lengths a build allows
+   is the game's rule.
+4. **Then fit the physics** to the built body: `Physics.GenerateHitboxes(robot)`
+   and `Ragdoll.Build(robot)`, after the lengths, and again after a change.
+
+The lengths, the parts and their bones are saved with the scene and with a
+prefab of the character.
 
 ## Start a surface from the engine's library
 

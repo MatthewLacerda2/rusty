@@ -127,7 +127,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   material draws of a still, static, shown object is in it (`rays::traced`,
   `top::Placed::of`); a new way to leave a static object out goes there, and a new
   path that changes a static object without re-deriving it touches the tree.
-  `rays/walk.rs` is the shader's CPU twin, and the tests hold the two equal.
+  `rays/walk.rs` is the shader's CPU twin, and the tests hold the two equal. A bake's is `rays::bake`.
 
 ## Shaders
 - **Shared WGSL is a naga_oil composable module, never a copy.** WGSL has no

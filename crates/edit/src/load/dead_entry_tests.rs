@@ -1,9 +1,11 @@
-//! A Play load's dead lightmap entries go before `make_room` moves an id onto them.
+//! A load's dead lightmap rows never land on a live entity: a Play load's entries go before
+//! `make_room` moves an id onto them, and an additive load drops its recorded bake rows.
 
 use std::collections::BTreeSet;
 
 use crate::to_scene_data;
 use rusty_scene::lighting::lightmap_set::LightmapEntry;
+use rusty_scene::lighting::out_of_date::{BakedInputs, Print};
 use rusty_scene::Scene;
 
 const NO_SIDECAR: &str = "rusty_2617_no_such_dir/level.scene";
@@ -48,4 +50,25 @@ fn a_moved_entity_never_lands_on_a_dead_entrys_lightmap() {
         "the level still draws"
     );
     assert_eq!(s.lightmaps.get(player), None);
+}
+
+#[test]
+fn an_additive_scenes_deleted_mesh_row_never_lands_on_a_world_entity() {
+    let mut s = Scene::new();
+    let gun = ["Player", "Gun"].map(|n| s.add_entity(n.to_string()))[1];
+    let mut piece = Scene::new();
+    let door = piece.add_entity("Door".to_string());
+    let print = |pose| Print { pose, shape: 1 };
+    // The door's row, and one for a mesh deleted since the bake, at the World gun's id.
+    piece.lightmaps.inputs = BakedInputs {
+        meshes: [(door, print(10)), (gun, print(20))].into(),
+        ..Default::default()
+    };
+    let prepared =
+        crate::load::prepare::PreparedScene::from_data(to_scene_data(&piece), NO_SIDECAR);
+    let joined = crate::load::additive::join_prepared(&mut s, prepared);
+    let door = s.find_entity_by_name("Door").unwrap();
+    let rows = &joined.lightmaps.inputs.meshes;
+    assert_eq!(rows.keys().copied().collect::<Vec<_>>(), [door]);
+    assert_eq!(rows[&door].pose, 10, "the live row follows its entity");
 }

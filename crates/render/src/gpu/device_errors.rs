@@ -2,7 +2,7 @@
 //! `wgpu error: …`; this one logs the kind first, then panics as wgpu's does. No device
 //! is recreated: a GPU that fails ends the process, and the developer reopens it.
 
-/// On every device the renderer makes, the window's and the headless ones.
+/// On every device the renderer makes.
 pub(crate) fn watch(device: &wgpu::Device) {
     device.on_uncaptured_error(std::sync::Arc::new(|error: wgpu::Error| {
         log::error!("[GPU] {}", describe(&error));
@@ -12,7 +12,8 @@ pub(crate) fn watch(device: &wgpu::Device) {
     }));
     device.set_device_lost_callback(|reason, message| match lost(reason, &message) {
         Some(line) => {
-            log::error!("[GPU] {line}");
+            // `rusty_logging::CRASH_TARGET`, which render cannot name: the frame log keeps it.
+            log::error!(target: "rusty_crash", "[GPU] {line}");
             log::logger().flush();
         }
         // The renderer dropped its own device: nothing was lost.

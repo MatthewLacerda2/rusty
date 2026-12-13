@@ -82,7 +82,8 @@ fn child() {
     };
     if step == Path::new("export") {
         open(&game, Access::Edit).expect("open the project");
-        rusty_dev::export::export(&out).expect("export the project");
+        // The seeded default scene is unbaked; this test is about the install, not its light.
+        rusty_dev::export::export(&out, true).expect("export the project");
         return;
     }
     let opened = open(&out, Access::Run).expect("open the export");

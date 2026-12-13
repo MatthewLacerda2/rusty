@@ -11,6 +11,7 @@ use serde_json::Value;
 mod audio;
 mod blend;
 mod fbx;
+mod lighting;
 mod scene;
 mod shaders;
 mod textures;
@@ -54,9 +55,15 @@ fn run(mut command: Command) -> Output {
     out
 }
 
+/// The seeded default scene is unbaked: these tests ship it anyway (`lighting.rs` does not).
 fn export(game: &Path, out: &Path) -> Output {
+    export_with(game, out, &["--allow-stale-lighting"])
+}
+
+fn export_with(game: &Path, out: &Path, flags: &[&str]) -> Output {
     let mut command = crate::spawn::engine_bin!("export");
     command.arg("--project").arg(game).arg("--out").arg(out);
+    command.args(flags);
     run(command)
 }
 

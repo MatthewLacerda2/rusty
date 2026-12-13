@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 mod graph_state;
 mod ik;
+mod lengths;
 mod montage;
 mod parameters;
 mod playback;
@@ -10,6 +11,7 @@ mod root_motion;
 mod states;
 mod sync;
 pub use ik::{IkChain, IkConstraint, IkRotation, IkTarget};
+pub use lengths::{BoneLengths, Hips, Lengthened};
 pub use montage::{
     ActiveMontage, MontageEvent, MontageRefused, Montages, MONTAGE_BLEND_OUT, MONTAGE_END,
 };
@@ -46,6 +48,9 @@ pub struct AnimatorComponent {
     pub bake_rotation_into_pose: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub bake_position_xz_into_pose: bool,
+    /// Per-bone length factors (`Animator.SetBoneLength`), by bone name.
+    #[serde(default, skip_serializing_if = "BoneLengths::is_empty")]
+    pub bone_lengths: BoneLengths,
     /// The last step's root motion and what it moved (`Animator.GetRootMotion`);
     /// runtime only, never saved.
     #[serde(skip)]
@@ -92,6 +97,7 @@ impl Default for AnimatorComponent {
             root_bone: String::new(),
             bake_rotation_into_pose: false,
             bake_position_xz_into_pose: false,
+            bone_lengths: BoneLengths::default(),
             root_motion: RootMotionState::default(),
             montages: Montages::default(),
             states: StateTracker::default(),

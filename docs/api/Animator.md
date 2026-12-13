@@ -56,6 +56,8 @@ path + active state are saved with the entity.
 | `Animator.PlayNode` | `(id, node [, layer])` | Jump straight to the named graph node (state) of `layer` (default: the base layer), bypassing all conditions: a hard cut into its clip or blend tree, adopting its loop flag and speed. Returns `true` on success; `false` (with a console warning for a bad graph, unknown layer or unknown node) otherwise. |
 | `Animator.GetBone` | `(id, name)` | The id of the bone GameObject named `name` (the glTF joint name, e.g. `"hand_r"`) in the entity's skeleton, or `nil` when the entity has no skinned mesh or no such bone. Bones are ordinary entities — see *Bones are GameObjects* below. |
 | `Animator.GetClip` | `(id)` | The clip the base layer is playing (`""` before any has played), or `nil` when the entity has no animator. |
+| `Animator.SetBoneLength` | `(id, bone, factor)` | Set `bone`'s **length factor**: it multiplies the offset from `bone` to each of its child joints, in every pose, and the hips follow (see *Bone lengths* below). `factor` must be finite and above 0, and `bone` a bone of the entity's skeleton; otherwise a Lua error and no change. `1` (the default) is the model's length. Saved with the animator, by bone name. |
+| `Animator.GetBoneLength` | `(id, bone)` | `bone`'s length factor (`1` when none was set, or for a name the skeleton lacks), or `nil` when the entity has no animator. |
 | `Animator.GetCurrentNode` | `(id [, layer])` | The active graph node's name in `layer` (default: the base layer), or `nil` when there is no animator/graph/such layer or evaluation hasn't bound it yet. |
 | `Animator.GetCurrentTag` | `(id [, layer])` | The active graph node's **tag** in `layer` (default: the base layer), or `nil` when it has none, or there is no animator/graph/such layer or bound node. Read from the graph asset on each call, so a loaded scene's saved node answers before the first step; a script reacting every tick reads `info.tag` in the state callbacks instead. See *State callbacks*. |
 | `Animator.SetLayerWeight` | `(id, layer, weight)` | Set an extra layer's weight, clamped to `[0, 1]` (0 hides it, 1 applies it fully); returns `true` when set. `layer` is an index (1 = the first extra layer) or the layer's name. The base layer (0) is always at full weight, so it is refused with a warning, as is an unknown layer. |
@@ -615,7 +617,8 @@ else, and is an ordinary entity in every API — `Transform.*`, `Scene.SetParent
 - **The Animator writes the pose.** Each fixed step it writes the sampled local
   Transform of every bone its clips animate, across all layers (a crossfade blends the two poses in
   TRS space: translation and scale lerp, rotation slerps, so limbs keep their
-  length). A bone no playing clip animates is left alone.
+  length). A bone no playing clip animates is left alone (a bone length moves
+  its rest: *Bone lengths*, below).
 - **Later writers override it, in a fixed order each tick.** The Animator writes
   the clip pose; a ragdolled bone is then put back where its physics body is;
   `OnAnimationEvent` handlers (below) run; `LateUpdate` scripts (procedural recoil, a hand-made aim, setting IK targets)
@@ -686,6 +689,60 @@ else, and is an ordinary entity in every API — `Transform.*`, `Scene.SetParent
 
 `Debug.Snapshot()` leaves bones out by default; `Debug.Snapshot({ bones = true })`
 includes them. The editor's Hierarchy shows a skeleton collapsed.
+
+### Bone lengths
+
+A character's limb lengths can differ from its model's, per character and at
+runtime: a garage where a robot is built from parts with longer forearms or
+shorter legs, two fighters stamped from one model with different reach.
+`Animator.SetBoneLength(id, bone, factor)` sets one bone's length factor, the
+same rule the humanoid retarget applies once per import: **rotations come from
+the clip, lengths from the character.**
+
+- **Every pose uses it.** Whatever gives a child joint its local translation (the
+  rest pose, or a clip's translation keys, own or borrowed) is multiplied by its
+  parent bone's factor, through every layer, crossfade and montage. Rotations
+  and scale are the clip's.
+- **The hips follow the legs.** The root bone (`SetRootBone`, by default the
+  skeleton's first root joint: the hips on a humanoid) is placed by the
+  **hip-height ratio**, the character's hip height over the model's, hip height
+  being the root bone's height above the lowest joint of the rest pose. Its
+  height and its offset from rest scale by that ratio, so the feet stay on the
+  ground through a walk. The root bone's own parent factor does not apply to it;
+  a factor on a bone above the root bone moves the whole body.
+- **Root motion follows**: the stride is the hips' travel times the same ratio,
+  so longer legs walk farther per cycle. The turn is the clip's.
+- **The rest pose shows it at once**, in edit mode and in Play: `SetBoneLength`
+  moves the bone's children and the root bone to their lengthened rest (only
+  their position; a per-bone override's rotation stays). A clip-posed bone takes
+  the factor on the next fixed step. Undo puts the factor and the bones back.
+- **What reads the bones agrees.** Two-bone IK reaches with the lengthened limbs;
+  `Ragdoll.Build` after a change builds its joints at the lengthened bones, and a
+  get-up stands into them. Hitboxes follow their bones by parenting and keep the
+  size they were fitted at: run `Physics.GenerateHitboxes` again after changing a
+  skinned body's lengths.
+- **Skinned geometry stretches** by its weights (the bind matrices stay): fine
+  for small factors. A robot's parts are best rigid meshes parented under the
+  bones, which a length moves without stretching.
+- **Per character.** Two entities of one model keep their own factors, a prefab
+  keeps its own, and they are saved with the animator by bone name, in name
+  order. A factor for a bone the model no longer has is dropped on load with a
+  warning in the log, as a bone override is. With every factor at `1` the poses,
+  the root motion and the ragdoll are exactly the model's, and an animator with
+  no factor does no extra work.
+- **Limits are the game's.** The engine takes any finite factor above 0; which
+  lengths a build allows, and whether parts then intersect, is the game's rule.
+
+```lua no-run
+-- A robot with long arms and short legs, built in the garage.
+Animator.SetBoneLength(robot, "mixamorig:LeftForeArm", 1.4)
+Animator.SetBoneLength(robot, "mixamorig:RightForeArm", 1.4)
+for _, leg in ipairs({"LeftUpLeg", "LeftLeg", "RightUpLeg", "RightLeg"}) do
+  Animator.SetBoneLength(robot, "mixamorig:" .. leg, 0.85)
+end
+Physics.GenerateHitboxes(robot)
+Ragdoll.Build(robot)
+```
 
 ### Inverse kinematics (#461)
 
