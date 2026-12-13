@@ -23,6 +23,7 @@ pub mod serialize;
 pub mod settings;
 pub mod skeleton;
 pub mod state;
+pub mod streaming;
 #[doc(hidden)]
 pub mod test_levels;
 pub mod view_mode;
