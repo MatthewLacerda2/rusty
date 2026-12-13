@@ -15,8 +15,7 @@ pub struct Piece {
 /// A world cut into pieces. Paths are relative to the manifest, so the folder moves whole.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WorldManifest {
-    /// The always-loaded scene (Unreal's persistent level). Required: the last loaded
-    /// scene cannot be unloaded, so a world with no base has nothing to stand on.
+    /// The always-loaded scene. Required: the last loaded scene cannot be unloaded.
     pub base: String,
     /// The grid cell the world was cut on.
     pub cell: Vec3,
@@ -24,10 +23,9 @@ pub struct WorldManifest {
 }
 
 impl WorldManifest {
-    /// Indices of the pieces whose box lies within `range` of `point`: the distance from
-    /// the point to the box in 3D (0 inside it), so a deck above a street is not near
-    /// the street unless `range` reaches. A box exactly `range` away counts. A NaN or
-    /// negative `range` selects nothing.
+    /// Pieces whose box is within `range` of `point`, by 3D point-to-box distance (0
+    /// inside), so a deck over a street is not near it. A box exactly `range` away
+    /// counts; a NaN or negative `range` selects nothing.
     pub fn pieces_within(&self, point: Vec3, range: f32) -> BTreeSet<usize> {
         if range.is_nan() || range < 0.0 {
             return BTreeSet::new();
