@@ -3,7 +3,8 @@
 **`Lighting.Generate()`** (#832) is Unity 5's *Generate Lighting* button: every bake a
 scene has, in order, with the scene's own settings, and the result **written** — no
 separate save. It bakes the lightmaps (`Lighting.BakeLightmaps`, below), then the light
-and reflection probes (`Lighting.Bake`), so walls and actors are always lit by the same
+and reflection probes (`Lighting.Bake`; a realtime reflection probe is left as it is,
+`Reflection.md`, *Realtime probes*), so walls and actors are always lit by the same
 bake, then the occlusion culling's PVS (*Occlusion culling*, below). The editor's **"Generate Lighting"** button (the scene inspector) is this exact
 path. The call returns when the bake is done (Unity's `Lightmapping.Bake`); the button
 bakes the same probes a step a frame — one reflection probe or a few light probes —
