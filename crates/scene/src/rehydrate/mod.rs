@@ -91,7 +91,10 @@ fn shared_sub_mesh(
             "'{reference}': the file has no such sub-object"
         ))
     })?;
-    Ok(RehydratedMesh::from_sub_mesh(sub, import.revision))
+    let revision = import
+        .revision_of(&sub.id)
+        .unwrap_or_else(MeshRevision::next);
+    Ok(RehydratedMesh::from_sub_mesh(sub, revision))
 }
 
 fn rehydrate_one(mesh: &crate::MeshComponent, imports: &mut Imports) -> RehydratedMesh {

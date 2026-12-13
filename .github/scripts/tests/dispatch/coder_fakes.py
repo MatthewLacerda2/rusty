@@ -16,7 +16,7 @@ from tests import load
 
 coder = load("coder.py")
 NOW = datetime(2026, 10, 29, 14, 3, tzinfo=timezone.utc)
-BRIEF = {"body": "Brief\n\nBranch: `9-x`.", "created_at": "2026-10-29T10:00:00Z",
+BRIEF = {"body": "Brief\n\nTouches: `x/y.py`.\nBranch: `9-x`.", "created_at": "2026-10-29T10:00:00Z",
          "author_association": "OWNER", "html_url": "https://github.com/o/r/issues/9#issuecomment-501"}
 OLDER = {**BRIEF, "created_at": "2026-10-28T10:00:00Z", "html_url": "https://github.com/o/r/issues/9#issuecomment-400"}
 CHAT = {"body": "Thanks!", "created_at": "2026-10-29T11:00:00Z", "author_association": "NONE",
@@ -98,12 +98,12 @@ def drafts(*issues: int) -> list[dict]:
     return [{"draft": True, "head": {"ref": f"{n}-x"}} for n in issues]
 
 
-def brief_on(number: int, at: str = "2026-10-29T10:00:00Z", comment: int = 1, body: str = "Brief\n\nx") -> dict:
+def brief_on(number: int, at: str = "2026-10-29T10:00:00Z", comment: int = 1, body: str = "Brief\n\nTouches: `x/y.py`.\nx") -> dict:
     return {**BRIEF, "body": body, "created_at": at,
             "html_url": f"https://github.com/o/r/issues/{number}#issuecomment-{number}{comment}"}
 
 
-ROUND = "Brief\nRound: review\n\nfix the findings"
+ROUND = "Brief\nRound: review\nTouches: `x/y.py`.\n\nfix the findings"
 
 
 class Board(Fake):
