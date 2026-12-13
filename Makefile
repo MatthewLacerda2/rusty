@@ -32,7 +32,7 @@ export PROPTEST_RNG_SEED ?= $(PROPTEST_SEED)
 # `deny` sits last: its failures are about dependencies (and it needs the network),
 # so a code failure reports first. GATES is exactly the two lists joined —
 # `make scripts` (test_gate_mirror.py) fails when it is anything else.
-QUICK_GATES := fmt size rules layers determinism components parity test-lint scripts feature-split player-tree docrefs
+QUICK_GATES := fmt size rules layers determinism components parity test-lint scripts feature-split player-tree
 HEAVY_GATES := clippy doc test fuzz-check deny
 GATES := $(QUICK_GATES) $(HEAVY_GATES)
 # Checks on the gate runner itself, run before any gate.
@@ -104,6 +104,15 @@ stamp-begin:
 round-gates: ## A review round's gates: quick-gates plus what the diff touches; ARGS=--plan prints the plan
 	@python3 .github/scripts/round_gates.py $(ARGS)
 
+# A bug fix's test must fail without the fix (#2821): for a PR closing a `bug`
+# issue, its new and changed tests run on the merge base with only the test
+# files laid over it, in a worktree under .claude/worktrees/ with its own
+# target/. CI runs the same as the `fix-proof` job; docs/linting.md has the rule.
+.PHONY: fix-proof
+fix-proof: ## A bug PR's new tests must fail without its fix: PR=<n>
+	@test -n "$(PR)" || { echo "usage: make fix-proof PR=<n>"; exit 2; }
+	@python3 .github/scripts/fix_proof.py --pr $(PR)
+
 check: target-dir fmt size ## Fast edit loop: formatting, size gate, dev-feature clippy
 	cargo clippy --all-targets --features dev
 
@@ -154,7 +163,7 @@ fmt: ## [gate] rustfmt, engine and tools/lint
 	cargo fmt --all --check
 	cargo fmt --manifest-path tools/lint/Cargo.toml --check
 
-size: ## [gate] File-length cap on .rs, .py, .lua and .wgsl, the comment checks, and the agent docs' shape (CLAUDE.md, skills, subagents), full scan (tools/lint)
+size: ## [gate] File-length cap on .rs, .py, .lua and .wgsl, the comment checks, the agent docs' shape (CLAUDE.md, skills, subagents) and the docs' pointers, full scan (tools/lint)
 	$(LINT)
 
 rules: ## [gate] Finding-based rules with inline allows, one module each in tools/lint/src/rules (docs/linting.md lists them)
@@ -184,11 +193,6 @@ feature-split: ## [gate] No dev-dependency turns on a feature the normal build l
 # dev crate: clippy only proves the code never names them.
 player-tree: ## [gate] The player build links no editor or dev layer (docs/linting.md)
 	python3 .github/scripts/player_tree.py
-
-# A path, make verb or API namespace the docs name must exist (#973): agents drive
-# rusty by its docs, and a move that leaves a reference behind sends them searching.
-docrefs: ## [gate] Paths, make verbs and namespaces written in the docs exist
-	python3 .github/scripts/docrefs.py
 
 clippy: ## [gate] Clippy: default, dev, the no-editor player build, and tools/lint
 	@$(STAMP) begin clippy

@@ -72,7 +72,7 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
 | Dependency locks | cargo-deny (`deny.toml`) | **hard gate**: every git dependency is pinned by `rev` (`required-git-spec`); `nalgebra` only through the physics stack and no `cgmath` — glam is the one math crate (#975) |
 | Depth runs one way | `tools/lint -- --rules` (`depth-direction`) | **hard gate**: outside its two homes (`rusty_scene::camera::depth`, `render::gpu`'s `depth`), a non-test line of `src/` that spells a depth compare (`CompareFunction::Less…` / `Greater…`), a projection (`directx::perspective` / `orthographic`) or a depth clear (`LoadOp::Clear(` a number) fails; it names `gpu::depth::NEARER` / `NEARER_OR_EQUAL`, `camera::depth::perspective` / `orthographic` or `gpu::depth::CLEAR`. A shadow map's own ordinary depth takes `// lint: allow(depth-direction) <why>`. Shaders are not scanned (*Rules*, below) |
 | Directory size | `tools/lint -- --rules` (`dir-size`) | **hard gate**: no directory under `src/` holds more than 12 source files directly in it (tests and its `mod.rs` aside); cluster by responsibility into subfolders, or a flat registry of one file per public unit says so with an inline `// lint: allow(dir-size) <why>` in its `mod.rs` (`crates/script/src/api/`). The ≲10 aim prints as a signal (#1367) |
-| Docs name what exists | `make docrefs` (`.github/scripts/docrefs.py`) | **hard gate**: every `src/`, `tests/`, `tools/`, `docs/` or `.github/` path in a tracked `*.md`'s inline code is tracked, every `` `make <verb>` `` is a target, and CLAUDE.md's namespaces each have a `docs/api/` page; placeholders pass, anything else takes `<!-- docrefs: allow <why> -->`. Runs on Markdown-only PRs too (#973) |
+| Docs point at what exists | `make size` (`doc-pointer`) | **hard gate**: in every tracked `.md` but `vendor/`'s, outside fenced code, a backticked path starting at a top-level folder is tracked or gitignored, every `` `make <verb>` `` is a root `Makefile` target, a backticked or linked `.md` file followed by an italic *Section* has a heading or bold lead by that name, and CLAUDE.md's API namespaces each have a `docs/api/` page; placeholders pass, anything else takes `<!-- lint: allow(doc-pointer) <why> -->` (*Doc pointers*, below) |
 | Editor errors reach the developer | `tools/lint -- --rules` (`dropped-result`) | **hard gate**: no non-test line of `crates/editor/src/` or `crates/shell/src/editor/` drops a call's value with `let _ =` or ends a statement in a bare `.ok();` without `// lint: allow(dropped-result) <why>`: an editor action reports its failure through `editor::report::failed`, the console line the REPL prints for an API call's error (#2618) |
 | Editor↔API parity per op | `tools/lint -- --rules` (`api-parity`) | **hard gate**: every `edit::authoring::<module>::set_*` op a non-test line of `crates/editor/src/` names is also named from the API side — a named setter's call in `crates/script/src/api/`, an `op!`/`with!`/`group!` row of the field table `Component.Set` writes through (`edit::authoring::fields`), or a post effect's own row or knob table (#1467) — so anything the inspector writes, Lua can; an editor-only op takes `// lint: allow(api-parity) <why>` at its `fn`, and an allow on an op Lua reaches or no inspector names is stale and fails (#1368) |
 | Editor↔shared-op parity | `tools/lint -- --parity` | every first-class component's inspector card routes its mutations through a shared `edit::authoring` op (never direct field writes through the #344 accessor guard) |
@@ -81,6 +81,7 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
 | Every ECS write is stamped | `tools/lint -- --rules` (`ecs-write`) | **hard gate**: a non-test line of `crates/ecs/src/` that borrows a hecs column mutably (`get::<&mut …>`, `query_one::<(&mut …)>`, `query_mut`) or reshapes the store through `inner.` (`spawn`, `despawn`, `insert`, `remove`, `clear`, …) fails, since a write that skips `World::touch` stamps no change and every change-log consumer misses it; each funnel line, and `World::derived_mut`, takes `// lint: allow(ecs-write) <why>` (#1705) |
 | File length | `tools/lint` | <= 300 lines: every line of a `.rs` file, the lines of code of a `.py`, `.lua` or `.wgsl` one (docstrings, comments and blank lines free, #926, #1015); nothing grandfathered |
 | Finite authoring floats | `tools/lint -- --rules` (`sanitize`) | **hard gate**: every `pub fn set_*` under `crates/edit/src/authoring/` that takes a float (an `f32`/`f64`, a glam vector, or a float struct such as `Curve`) passes it to a `scene::rules` function (a bare `pub fn`: a `rules::sanitize` helper or a bound such as `rules::lens::hold_fov`) at a position that rule holds, or a sibling setter of its file; a rule taking floats and holding none (a pass-through) fails too, so NaN and `±inf` from Lua or the editor take the field's fallback and never reach a field; a value checked another way takes `// lint: allow(sanitize) <why>` (#1361) |
+| Fix proof | `make fix-proof PR=<n>` (`.github/scripts/fix_proof.py`; CI's `fix-proof` job) | **hard gate** on a pull request that closes an issue labelled `bug` (its `Closes #N` lines), passing at once on any other: the merge base with only the PR's test files laid over it (Rust `*_tests.rs`, `tests.rs` and `.rs` under a `tests/` folder, a new one's `mod` line copied from the fix; Python under `.github/scripts/tests/` and `tools/launcher/tests/`; Lua under `tests/`, through the Rust tests naming it) runs only the tests those files add or change (Rust in the cargo workspace that builds the file: the engine's at the root with `--features dev`, `tools/lint`'s in `tools/lint/`), and at least one must fail there, or its file not compile or import (the test reaches the fix's code). Fails "these tests pass without the fix, so they do not prove it", naming them: make one fail without the fix (assert the behaviour the bug broke, not a value that holds either way). A PR changing no test fails too. The exception is a line of the description, `Fix proof: none: <why>` (a GPU-only or real-window bug a container cannot reproduce, a fix whose test is the existing suite), printed as it passes. A build broken outside the test files is no verdict (exit 2). Locally it builds in a worktree under `.claude/worktrees/` with its own `target/` |
 | Folder grouping | `tools/lint -- --rules` | **hard gate** (`prefix-group`): no three sibling `.rs` files share a first word (`nav_agent.rs`, `nav_obstacle.rs`, …); make it a subfolder and drop the prefix (#934) |
 | Full component literals in tests | `tools/lint -- --rules` (`full-literal`) | **hard gate**: test code builds a first-class component with `..rest` or a constructor, never a literal naming every field (#663, #976) |
 | Function ("endpoint") length | clippy `too_many_lines` + `tools/lint -- --determinism` | **hard gate**: `too-many-lines-threshold = 50` (`clippy.toml`), denied crate-wide in `Cargo.toml`'s `[lints]`; its one exception, `Renderer::assemble`, is locked (`ESCAPE`, #961) |
@@ -163,7 +164,6 @@ copies. `vendor/` is not read either: it holds a patched dependency as its upstr
 wrote it (`size::VENDORED`; `vendor/lua-src/PATCH.md`). Until #535 it walked only `src/`,
 so oversized integration-test files passed unseen, and until #541 it skipped `tools/`,
 so the lint crate itself could drift past the cap. Any `target/` directory (cargo
-<!-- docrefs: allow build output, never tracked -->
 build output, e.g. `tools/lint/target/` or `fuzz/target/`) is never descended into.
 It measures what can be committed (#1373): git lists the tracked files and the
 untracked ones `.gitignore` doesn't exclude (`git ls-files --cached --others
@@ -327,7 +327,7 @@ Only **tracked** files are read (`git ls-files`), so a scratch `CLAUDE.md` nobod
 added is not judged, and `.claude/` is reached though it is a dot-directory. The
 commit hook checks the staged agent docs (the folder-has-a-`SKILL.md` check and the
 pinned definitions' presence need the whole tree, so they wait for `make size`). CI runs the size gate on Markdown-only
-pull requests too, beside `docrefs`. The merge queue lints the merged tree of a
+pull requests too. The merge queue lints the merged tree of a
 branch that touches an agent doc, Markdown-only or not (`checks.needs_lint`), since
 two such branches can each fit and overflow merged: when the merge moved its head,
 and when `main` passed it only by Markdown, where the head is merged in a throwaway
@@ -339,6 +339,34 @@ flagged line or in the comment lines right above it (a Markdown file reads only 
 form, and code only `//`, so neither counts the other's quoted in a string); a length cap belongs to no
 line, so an allow anywhere in the file excuses it. An allow without a reason is
 itself a finding (`[allow]`), as in Rust.
+
+## Doc pointers (the size gate)
+Agents drive rusty by its docs, so a pointer a move or a rename left behind sends the
+next one searching. The `doc-pointer` pass (`tools/lint/src/doc_pointer/`) reads every
+tracked `.md` but the vendored crates' (`docs/`, every `CLAUDE.md`, the skills and
+agent definitions, `README.md`, the fixtures' notes), outside fenced code blocks:
+
+- **A path**: an inline code span whose first word starts at a top-level folder of
+  the tree (`crates/`, `.claude/`, `engine/`, …) names a tracked file, a folder
+  holding one, or a path git ignores (`.claude/worktrees/`, `target/warm.log`: what a
+  tool writes, which the tree never holds). A `:line` or `::symbol` suffix is
+  dropped first; a span holding `<`, `*`, `{`, `[`, `…` or `$` is a pattern and passes.
+- **A make verb**: `` `make <verb> …` `` names a target of the root `Makefile`
+  (`VAR=value` words before the verb are skipped).
+- **A section**: a backticked or linked `.md` file, an optional comma, then an
+  italic *Section*, as in `` `docs/testing.md`, *Test games* ``, needs that file to
+  have a heading or a bold lead (`**Teleports.**` opening a paragraph or a list
+  item) by that name. The name may stop where a subtitle or note starts (*Teleports*
+  for `Teleports: ResetHistory (#…)`); case, code ticks and a closing `.` or `:` do
+  not count. A bare file name resolves beside the doc, then at the root. A pointer
+  whose italic wraps onto the paragraph's next line is read across the break.
+- **The namespace list**: each API namespace the root `CLAUDE.md` lists has its
+  `docs/api/<Name>.md`.
+
+Symbol pointers (`module::fn`) are not read: they need the compiler's view. A span
+that only looks like a path (an MCP method name), or an example that is meant not to
+exist, takes `<!-- lint: allow(doc-pointer) <why> -->` on its line or in the comment
+lines right above. The commit hook checks the staged docs against the whole tree.
 
 ## Comments (the size gate)
 Every agent that reads a file pays for its comments, so the comments in code are
@@ -1091,7 +1119,7 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   exact count, or an absence, of what another test can also drive), which a
   scan does not read. Holding the kind is the consumer's job instead: a reader
   of a process-wide log acts on the entries naming its own keys only
-  (`docs/testing.md`, *What is process-wide by nature*).
+  (`docs/testing.md`, *What is process-wide by nature gets a process of its own*).
 - **`test-temp-dir`** — a path under `std::env::temp_dir()` is shared by every test
   process, every worktree and (under `cargo test`) every test
   thread, so a fixed or process-keyed name races. Test code (the *Test code* bullet)

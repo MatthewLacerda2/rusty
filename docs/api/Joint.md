@@ -49,7 +49,7 @@ by default, as in Unity) lets the two joined bodies still collide.
 rotations (Unity's `ConfigurableJoint` slerp drive, Unreal's physical animation;
 #1895), turning the entity's body toward a target relative to the connected one:
 its **rest pose**, or, on a ragdoll bone (see [`Ragdoll`](Ragdoll.md), *Powered
-ragdoll*), the pose its Animator samples. The strength is a stiffness in 1/s²
+ragdoll and hit reactions*), the pose its Animator samples. The strength is a stiffness in 1/s²
 (an acceleration-based motor: scaled by the two joined bodies' own mass, not by
 what hangs further down a chain, which makes a loaded joint softer); the **drive
 damping** (1/s) resists the turning speed, `2·√strength` being critical. `0`
