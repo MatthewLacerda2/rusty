@@ -3,15 +3,11 @@
 // `lighting::lightmap::trace` (`valid`, `shown`, `direct`, `mask`), held equal within noise
 // by `rays::bake::tracer`'s tests. One invocation owns one texel: no atomics.
 
-#import rt::bake::{bake_closest, bake_face_of, BAKE_NONE}
-#import rt::bake_rng::{bake_seed, bake_draw}
+#import rt::bake::{bake_closest, bake_face_of, BAKE_NONE, BAKE_SURFACE_OFFSET as SURFACE_OFFSET, BAKE_PI as PI}
+#import rt::bake_rng::{bake_seed, bake_cosine}
 #import rt::bake_light::{BakeLamp, lamp_arrival, lamp_reaches, LAMP_AREA, LAMP_BAKES_DIRECT, LAMP_NO_MASK, LAMP_FAR}
 #import rt::bake_area::{area, own_lamp, occluded, pair_add, Pair, NONE_LIT, BAKE_T_MIN}
 
-// `trace::SURFACE_OFFSET`, world units.
-const SURFACE_OFFSET: f32 = 1e-3;
-const PI: f32 = 3.14159265358979;
-const TAU: f32 = 6.28318530717959;
 // `trace::validity::PROBES`.
 const VALIDITY_PROBES: u32 = 32u;
 // `DirectParams::flags`.
@@ -58,21 +54,6 @@ fn half_lambert() -> bool {
     return (params.flags & HALF_LAMBERT) != 0u;
 }
 
-// `glam::Vec3::any_orthonormal_pair`'s first, second in `b`: `signum` keeps -0's sign.
-fn cosine_sample(n: vec3<f32>) -> vec3<f32> {
-    let u1 = bake_draw();
-    let u2 = bake_draw();
-    let r = sqrt(u1);
-    let phi = TAU * u2;
-    let local = vec3<f32>(r * cos(phi), r * sin(phi), sqrt(max(1.0 - u1, 0.0)));
-    let sign = select(1.0, -1.0, (bitcast<u32>(n.z) & 0x80000000u) != 0u);
-    let a = -1.0 / (sign + n.z);
-    let b = n.x * n.y * a;
-    let t = vec3<f32>(1.0 + sign * n.x * n.x * a, sign * b, -sign * n.x);
-    let s = vec3<f32>(b, sign + n.y * n.y * a, -n.y);
-    return normalize(t * local.x + s * local.y + n * local.z);
-}
-
 // `Tracer::valid`: few enough probe rays see a back face.
 fn valid(position: vec3<f32>, normal: vec3<f32>) -> bool {
     if params.tolerance <= 0.0 {
@@ -81,7 +62,7 @@ fn valid(position: vec3<f32>, normal: vec3<f32>) -> bool {
     let origin = position + normal * SURFACE_OFFSET;
     var back = 0u;
     for (var i = 0u; i < VALIDITY_PROBES; i++) {
-        let dir = cosine_sample(normal);
+        let dir = bake_cosine(normal);
         let hit = bake_closest(origin, dir, BAKE_T_MIN, LAMP_FAR);
         if hit.at != BAKE_NONE && dot(bake_face_of(hit), dir) >= 0.0 {
             back += 1u;

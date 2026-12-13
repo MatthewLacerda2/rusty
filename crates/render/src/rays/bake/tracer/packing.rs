@@ -8,14 +8,14 @@ use rusty_lighting::lightmap::{stream_seeds, BakeScene, TexelLight};
 use rusty_scene::lighting::settings::BakeSettings;
 use rusty_scene::lighting::DiffuseModel;
 
-/// `rt/bake_direct.wgsl`'s `@workgroup_size`.
+/// Both shaders' `@workgroup_size`.
 pub(super) const WORKGROUP: u32 = 64;
 /// `trace::validity::PROBES`: each texel's validity rays.
 const VALIDITY_RAYS: u64 = 32;
 /// Rays one submission traces at most, by [`chunk`]'s bound per texel: at 10⁸ rays a second, tens
 /// of milliseconds, far under a driver's watchdog (Windows': 2 s) on any level.
 pub(super) const CHUNK_RAYS: u64 = 1 << 22;
-/// Texels a chunk holds: at most 64 Ki (2 MiB in, 3 MiB out), at least a workgroup.
+/// Texels a chunk holds: at most 64 Ki (5 MiB of paths each way), at least a workgroup.
 pub(super) const MAX_CHUNK: usize = 1 << 16;
 pub(super) const MIN_CHUNK: usize = WORKGROUP as usize;
 /// `DirectParams::flags`.
@@ -71,7 +71,7 @@ impl Lit {
     }
 }
 
-fn halves(seed: u64) -> [u32; 2] {
+pub(super) fn halves(seed: u64) -> [u32; 2] {
     [seed as u32, (seed >> 32) as u32]
 }
 

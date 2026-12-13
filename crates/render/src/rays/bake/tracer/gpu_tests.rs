@@ -8,7 +8,7 @@ use rusty_lighting::lightmap::{direct_texels, TexelLight, TexelPoint};
 
 /// Texels whose shadowmask differs: a shadow ray grazing the crate's edge may fall either way
 /// in two traversals. None differ on lavapipe; a desktop GPU's `sin`, `cos` and `sqrt` may tip one.
-const MASK_FLIPS: usize = 6;
+pub(super) const MASK_FLIPS: usize = 6;
 
 fn cpu(
     s: &rusty_lighting::lightmap::BakeScene,
