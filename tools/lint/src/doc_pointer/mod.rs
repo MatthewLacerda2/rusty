@@ -150,7 +150,8 @@ pub fn file(
 ) -> Vec<Finding> {
     let mut found = Vec::new();
     let mut fenced = false;
-    for (i, line) in source.lines().enumerate() {
+    let lines: Vec<&str> = source.lines().collect();
+    for (i, line) in lines.iter().copied().enumerate() {
         if spans::fence(line) {
             fenced = !fenced;
             continue;
@@ -175,11 +176,14 @@ pub fn file(
                 ));
             }
         }
-        for (doc, section) in spans::sections(line) {
-            if missing.contains(doc) {
+        let next = lines
+            .get(i + 1)
+            .filter(|n| !n.trim().is_empty() && !spans::fence(n));
+        for (doc, section) in spans::sections(line, next.copied()) {
+            if missing.contains(doc.as_str()) {
                 continue;
             }
-            let Some(target) = tree.resolve(path, doc) else {
+            let Some(target) = tree.resolve(path, &doc) else {
                 say(format!(
                     "`{doc}` names no tracked file beside this doc or at the root; write \
                      its path from the root, {FIX}"
@@ -189,7 +193,7 @@ pub fn file(
             let offered = cache.entry(target.clone()).or_insert_with(|| {
                 anchors::anchors(&fs::read_to_string(tree.base.join(&target)).unwrap_or_default())
             });
-            if !anchors::offers(offered, section) {
+            if !anchors::offers(offered, &section) {
                 say(format!(
                     "`{target}` has no heading or bold lead *{section}*; point at the \
                      section's name now, {FIX}"

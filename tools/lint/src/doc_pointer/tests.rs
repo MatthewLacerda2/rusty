@@ -28,6 +28,7 @@ fn each_kind_resolves_and_passes() {
     let doc = "`crates/a/src/lib.rs:3`, `crates/a/`, `crates/a/src`, `target/warm.log`\n\
                `make gates`, `make size ARGS=x`, `make <verb>`\n\
                `testing.md`, *Test games*; [t](../docs/testing.md#x) *Testing*\n\
+               a wrapped `docs/testing.md`, *Test\n  games*, read across the break\n\
                ```\n`crates/gone.rs` `make gone`\n```\n";
     assert_eq!(
         messages(&repo("doc-pointer-pass", doc)),
@@ -38,9 +39,9 @@ fn each_kind_resolves_and_passes() {
 #[test]
 fn each_kind_that_resolves_nowhere_is_flagged_with_what_to_do() {
     let doc = "`crates/a/src/gone.rs`\n`make gate`\n`docs/testing.md`, *Demos*\n\
-               `nowhere.md`, *X*\n`crates/gone.md`, *X*\n";
+               `nowhere.md`, *X*\n`crates/gone.md`, *X*\n`docs/testing.md`, *Test\nruns*\n";
     let found = messages(&repo("doc-pointer-flag", doc));
-    assert_eq!(found.len(), 5, "{found:?}");
+    assert_eq!(found.len(), 6, "{found:?}");
     assert!(found[0].starts_with("1: `crates/a/src/gone.rs` is in neither the tree"));
     assert!(found[1].starts_with("2: `make gate` is not a target"));
     assert!(found[2].starts_with("3: `docs/testing.md` has no heading or bold lead *Demos*"));
@@ -48,6 +49,10 @@ fn each_kind_that_resolves_nowhere_is_flagged_with_what_to_do() {
     assert!(
         found[4].starts_with("5: `crates/gone.md` is in neither"),
         "one finding, not two"
+    );
+    assert!(
+        found[5].starts_with("6: `docs/testing.md` has no heading or bold lead *Test runs*"),
+        "a wrapped pointer is read across the break"
     );
     assert!(found.iter().all(|m| m.contains("lint: allow(doc-pointer)")));
 }

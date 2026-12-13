@@ -47,14 +47,34 @@ fn a_verb_is_the_first_word_after_make_past_its_variables() {
 #[test]
 fn a_section_follows_a_backticked_or_linked_md_file() {
     assert_eq!(
-        sections("see `docs/testing.md`, *Test games*, below"),
-        [("docs/testing.md", "Test games")]
+        sections("see `docs/testing.md`, *Test games*, below", None),
+        pairs(&[("docs/testing.md", "Test games")])
     );
-    assert_eq!(sections("(`a.md` *B*)"), [("a.md", "B")]);
+    assert_eq!(sections("(`a.md` *B*)", None), pairs(&[("a.md", "B")]));
     assert_eq!(
-        sections("[Camera](Camera.md#x), *Teleports*"),
-        [("Camera.md", "Teleports")]
+        sections("[Camera](Camera.md#x), *Teleports*", None),
+        pairs(&[("Camera.md", "Teleports")])
     );
+}
+
+fn pairs(want: &[(&str, &str)]) -> Vec<(String, String)> {
+    want.iter()
+        .map(|(f, s)| (f.to_string(), s.to_string()))
+        .collect()
+}
+
+#[test]
+fn a_section_reads_on_across_a_line_break_but_a_pointer_starts_on_its_line() {
+    let line = "see `Graphics.md`, *Screen-space";
+    assert_eq!(
+        sections(line, Some("   indirect lighting*, and `b.md`, *B*")),
+        pairs(&[("Graphics.md", "Screen-space indirect lighting")])
+    );
+    assert_eq!(
+        sections("see [x](a.md),", Some("*Wrapped whole* here")),
+        pairs(&[("a.md", "Wrapped whole")])
+    );
+    assert!(sections(line, None).is_empty());
 }
 
 #[test]
@@ -67,7 +87,7 @@ fn bold_text_web_links_and_loose_italics_are_no_section() {
         "*S* `a.md`",
         "`a b.md` *S*",
     ] {
-        assert!(sections(line).is_empty(), "{line}");
+        assert!(sections(line, None).is_empty(), "{line}");
     }
 }
 

@@ -78,16 +78,22 @@ pub fn verb_of(code: &str) -> Option<&str> {
     named.then_some(verb)
 }
 
-/// `(file, section)` for each `.md` file, backticked or linked, then `, *Section*`.
-pub fn sections(line: &str) -> Vec<(&str, &str)> {
-    let mut pointers: Vec<(usize, &str)> = code_spans(line)
+/// `(file, section)` for each `.md` file, backticked or linked, on `line`, then
+/// `, *Section*`, read on into `next`, the paragraph's next line, when it wraps.
+pub fn sections(line: &str, next: Option<&str>) -> Vec<(String, String)> {
+    let text = match next {
+        Some(next) => format!("{line} {}", next.trim_start()),
+        None => line.to_string(),
+    };
+    let mut pointers: Vec<(usize, &str)> = code_spans(&text)
         .into_iter()
         .filter(|(_, code)| code.ends_with(".md") && !code.contains(char::is_whitespace))
         .collect();
-    pointers.extend(links(line));
+    pointers.extend(links(&text));
     pointers
         .into_iter()
-        .filter_map(|(past, file)| Some((file, italic_after(&line[past..])?)))
+        .filter(|(past, _)| *past <= line.len())
+        .filter_map(|(past, file)| Some((file.into(), italic_after(&text[past..])?.into())))
         .collect()
 }
 

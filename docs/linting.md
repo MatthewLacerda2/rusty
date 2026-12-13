@@ -357,7 +357,8 @@ agent definitions, `README.md`, the fixtures' notes), outside fenced code blocks
   have a heading or a bold lead (`**Teleports.**` opening a paragraph or a list
   item) by that name. The name may stop where a subtitle or note starts (*Teleports*
   for `Teleports: ResetHistory (#…)`); case, code ticks and a closing `.` or `:` do
-  not count. A bare file name resolves beside the doc, then at the root.
+  not count. A bare file name resolves beside the doc, then at the root. A pointer
+  whose italic wraps onto the paragraph's next line is read across the break.
 - **The namespace list**: each API namespace the root `CLAUDE.md` lists has its
   `docs/api/<Name>.md`.
 
