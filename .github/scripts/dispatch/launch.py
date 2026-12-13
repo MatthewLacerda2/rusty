@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Callable
 
 import ghrest
-from dispatch import brief, model, rebriefs, remote, routine, running
+from dispatch import brief, model, remote, routine, running
 
 
 def routines(call) -> list[dict]:
@@ -75,9 +75,9 @@ def taken(number: int, made: dict) -> str:
 
 def create(number: int, issue: dict, found: dict, listed: list[dict], call, repository: str,
            clock: Callable[[], datetime], env: dict, dry: bool, say: Callable[[str], None],
-           comments: list | None = None, force: bool = False) -> int:
+           force: bool = False) -> int:
     """Create (or, `dry`, print) the routine for #`number` on the brief `found`, on the model
-    `model.choose` picks from the issue and its `comments` (#2630): 0 when made or printed, 2 when
+    `model.choose` picks from the issue (#2630): 0 when made or printed, 2 when
     claude.ai failed or when a routine in `listed` was already made on this very brief
     ([`routine.on_brief`]; `force` launches anyway, for a session that died on a brief still
     current). Raises `brief.Refused` when no environment is known.
@@ -90,7 +90,7 @@ def create(number: int, issue: dict, found: dict, listed: list[dict], call, repo
         say(taken(number, made))
         return 2
     env_id = environment_id(env, listed)
-    picked = model.choose(issue, rebriefs.rounds(comments))
+    picked = model.choose(issue)
     made = routine.body(number, issue.get("title", ""), found.get("html_url", ""), env_id, repository, clock(),
                         model=picked.model)
     if dry:

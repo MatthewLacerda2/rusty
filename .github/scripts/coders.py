@@ -73,16 +73,13 @@ def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = N
         if ignored:
             say(ignored)
     repository = ghrest.slug()
-    comments: dict[int, list | None] = {}  # what `read` found, for the model's round count
-
     def read(number: int) -> tuple:
-        comments[number] = ghrest.pages(gh, f"repos/{repository}/issues/{number}/comments")
-        return gh(f"repos/{repository}/issues/{number}"), comments[number]
+        return gh(f"repos/{repository}/issues/{number}"), ghrest.pages(gh, f"repos/{repository}/issues/{number}/comments")
 
     def start(number: int, issue: dict, found: dict, force: bool = False) -> int:
         try:
             return launch.create(number, issue, found, listed, call, repository, clock, env, dry, say,
-                                 comments.get(number), force=force)
+                                 force=force)
         except ValueError as refused:
             say(f"#{number} not launched: {refused}")
             return 2

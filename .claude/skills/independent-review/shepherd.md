@@ -31,7 +31,8 @@ you review, and name in `--reviewed`:
 - **`stage: reread`**: a verdict was given on an older head and commits of its own
   followed (a round came back); go to step 5. `rounds sent: K of 2` says how many
   `round` verdicts it has had. A `hold` the orchestrator answered with a round, whose
-  commits came back with fewer than two rounds sent, is a reread too; after two it stops.
+  commits came back, is a reread too, until the pull request has `stage.REVIEWS` review
+  records without a `queue`: then it stops, whatever the round count.
 
 ## 3. Review (the first pass)
 
@@ -56,7 +57,8 @@ you review, and name in `--reviewed`:
 
 - no must-fix finding: `queue`;
 - must-fix findings and fewer than two rounds sent: `round`;
-- must-fix findings after two rounds: `hold`; a third round is never sent;
+- must-fix findings after two rounds: `hold`; a third round is never sent, and a third
+  review without `queue` ends the loop: `--post` turns the pull request to draft (below);
 - **`hold`, with each item on a `Sent up: <the item, word for word>` line**: a
   finding that questions a decision or a convention (root `CLAUDE.md`, *Take
   the initiative*), and anything you are unsure of. You decide nothing of these.
@@ -83,15 +85,16 @@ escape or a determinism break is an issue you open, labelled `agent` and classed
    commits on top, merge `origin/main` in only if the pull request conflicts,
    never rebase** (`issue-batch`, *The brief is a comment on the issue*).
    Nothing else: the coder reads the issue and the pull request itself.
-3. `make shepherd PR=<n> ARGS='--record <file> --verdict <word> --reviewed <sha>'`,
+3. `make shepherd PR=<n> ARGS='--record <file> --verdict <word> --reviewed <sha> --post'`,
    with the head step 2 named and `--brief <the Brief's comment URL>` on a
    `round`. It reads the loop's stage again and refuses when it is now `stop`
    (another session posted first, or someone decided by hand), or when commits
    of their own followed the head you reviewed: then post nothing and end (the
-   new head's turn reviews it). Otherwise it prints the record with its
-   `Round brief:` and `Verdict:` lines on the head you reviewed: post
-   exactly that, as a comment on the pull request (the GitHub MCP
-   `add_issue_comment`).
+   new head's turn reviews it). Otherwise it posts the record with its
+   `Round brief:` and `Verdict:` lines on the head you reviewed, and on the
+   third review without `queue` turns the pull request to draft with the
+   record's link in its description (the review cap, `stage.REVIEWS`); you do
+   neither. Without `--post` it only prints the record.
 4. **A `round` only:** flip the pull request to draft (the GitHub MCP
    `update_pull_request`, `draft: true`). `make queue-quiet` relaunches the coder
    from the record's `Round brief:` line, working it out from GitHub alone, so

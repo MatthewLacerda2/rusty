@@ -30,7 +30,8 @@ died before its write) is dropped, said, and not launched again unless
 `--over-limit`. It also refuses, exit 2, when a routine for the issue already names
 the very brief it would launch on (`routine.on_brief`; the line's drain pass drops an
 entry in that case): a second launch is a second session on one branch. `--force`
-launches anyway, for a session that died on a brief still current. The decision and the create hold
+launches anyway, for a session that died on a brief still current, or a `Round: review` brief the review cap refused
+(`stage.REVIEWS`: no round once the pull request has three review records). The decision and the create hold
 the line's lock and re-list the routines first, as a `make coders` launch does
 (`dispatch/drain.py`) (#1856; a fired one is placed from its pull
 request and briefs on GitHub, #1866, `dispatch/running.py` says why; a ready pull
@@ -67,7 +68,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import ghrest
-from dispatch import brief, cap, drain, launch, remote, running, waiting
+from dispatch import brief, cap, drain, launch, rebriefs, remote, running, stage, waiting
 
 USAGE = "usage: coder.py ISSUE [--dry-run] [--no-wait] [--over-limit] [--force]"
 FLAGS = ("--dry-run", "--no-wait", "--over-limit", "--force")
@@ -82,6 +83,20 @@ def gh_json(path: str) -> object:
     if done.returncode != 0:
         return None
     return json.loads(done.stdout)
+
+
+def past_cap(gh, repository: str, number: int, found: dict) -> str | None:
+    """Why a `Round: review` brief is refused: #`number`'s pull request already has [`stage.REVIEWS`]
+    review records (the cap, `stage.capped`); `None` for any other brief or a pull request under it."""
+    if rebriefs.round_of(found.get("body") or "") != "review":
+        return None
+    pulls = ghrest.pages(gh, f"repos/{repository}/pulls?state=open")
+    for pull in running.pulls_for(number, pulls or []):
+        thread = ghrest.pages(gh, f"repos/{repository}/issues/{pull['number']}/comments") or []
+        if (seen := stage.reviews(thread)) >= stage.REVIEWS:
+            return (f"#{pull['number']} has {seen} reviews on record, the cap ({stage.REVIEWS}): no further round; "
+                    "a fresh issue, a new approach or a close is the operator's call; --force launches anyway")
+    return None
 
 
 def counted(listed: list[dict], number: int, reader: running.GitHub) -> list[tuple[dict, str]]:
@@ -146,7 +161,7 @@ def already(entries: list[dict], number: int, found: dict, current: list[dict], 
 
 
 def decide(argv: list[str], number: int, issue: dict, found: dict, listed: list[dict],
-           holding: list[tuple[dict, str]], call, clock, env: dict, line: Path, comments: list) -> int:
+           holding: list[tuple[dict, str]], call, clock, env: dict, line: Path) -> int:
     """Launch or queue #`number` on what is true now: the line, the cap and the routines read again."""
     dry, now = "--dry-run" in argv, clock()
     entries = waiting.load(line)
@@ -168,7 +183,7 @@ def decide(argv: list[str], number: int, issue: dict, found: dict, listed: list[
         raise brief.Refused(behind + ". Launch when one is ready and reviewed, or pass --over-limit")
     elif behind:
         return wait(line, entries, number, issue, found, now, dry, behind, "--force" in argv)
-    status = launch.create(number, issue, found, current, call, ghrest.slug(), clock, env, dry, say, comments,
+    status = launch.create(number, issue, found, current, call, ghrest.slug(), clock, env, dry, say,
                            force="--force" in argv)
     if status == 0 and not dry and any(e["issue"] == number for e in entries):
         if failed := waiting.save(line, waiting.without(entries, number)):
@@ -209,13 +224,15 @@ def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = N
         return 2
     try:
         found = brief.read(issue, comments, force="--force" in argv)
+        if "--force" not in argv and (over := past_cap(gh, repository, number, found)):
+            raise brief.Refused(over)
         listed = launch.routines(call)
         holding = counted(listed, number, launch.github(gh, repository, now))
         # the decision and the create under the line's lock, as `make coders` launches (dispatch/drain.py)
         with contextlib.ExitStack() as stack:
             hold(stack, line, number, dry)
             return decide(argv, number, issue, found, listed, holding, call, clock,
-                          os.environ if env is None else env, line, comments)
+                          os.environ if env is None else env, line)
     except ValueError as refused:  # brief.Refused, or a brief URL that is not this issue's
         say(f"refused: {refused}")
         return 1
