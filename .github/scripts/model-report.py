@@ -5,8 +5,8 @@
 and the pull requests over REST and prints, per model and kind label, the
 issues, reviews per issue, rounds that found a `bug`, and pull requests
 stopped at the review cap (`dispatch/model_report.py` has the rules and the
-checkpoint that marks the kinds to move up a model). `--since` keeps the issues
-first launched on or after that date (`2026-12-01` or `2026-12-01T18:00Z`).
+checkpoint that marks the kinds to move up a model). `--since` keeps the table to the issues
+first launched on or after that date; the checkpoint always counts all of them (`2026-12-01` or `2026-12-01T18:00Z`).
 
 A signal, never a gate: exits 0 with the table, 2 when GitHub could not be read
 or the date is not one.
@@ -43,12 +43,13 @@ def main(argv: list[str], gh=gh_json) -> int:
         return 2
     repo = ghrest.slug()
     comments = ghrest.pages(gh, f"repos/{repo}/issues/comments?sort=created&direction=asc")
-    issues = ghrest.pages(gh, f"repos/{repo}/issues?state=all" + (f"&since={since}" if since else ""))
-    pulls = pulls_since(gh, repo, since)
+    issues = ghrest.pages(gh, f"repos/{repo}/issues?state=all")
+    pulls = pulls_since(gh, repo, "")
     if comments is None or issues is None or pulls is None:
         print("model-report: could not read the issues, comments or pull requests from GitHub", file=sys.stderr)
         return 2
-    print(model_report.report(model_report.tally(comments, issues, pulls, since)))
+    total = model_report.tally(comments, issues, pulls)  # the checkpoint counts every issue since the picker landed
+    print(model_report.report(model_report.tally(comments, issues, pulls, since), total))
     return 0
 
 

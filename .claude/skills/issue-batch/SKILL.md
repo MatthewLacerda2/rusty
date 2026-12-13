@@ -430,8 +430,7 @@ start>"`: briefs per issue, issues that took one brief, re-briefs by `Round:`, a
 briefs by the size of the merged pull request, naming each past 2,000 changed
 lines (*An issue that crosses layers is staged*).
 Then `make model-report ARGS="--since <batch start>"`: per model and kind, issues,
-reviews per issue, rounds that found a `bug` and PRs stopped at the cap. **Checkpoint:** once it
-counts 30 Sonnet or Haiku issues, move each kind it marks (over 1 in 4 of a model's issues hit the
+reviews per issue, rounds that found a `bug` and PRs stopped at the cap. **Checkpoint** (counted over every issue since the picker landed, not the batch): once 30 Sonnet or Haiku issues have run, move each kind it marks (over 1 in 4 of a model's issues hit the
 cap or a `bug` round) up a model in `model.choose` in a PR naming its numbers; nothing before.
 A cause that dominates is what the next infrastructure issue attacks (`filing-a-bug.md`,
 step 4: twice is a root), and `unstated` means a re-brief left its

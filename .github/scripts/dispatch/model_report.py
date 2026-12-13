@@ -14,7 +14,7 @@ every time. It joins three things GitHub keeps, with nothing logged on the side:
   note in the description (`stage.cap_note`).
 
 A record written before the `Findings:` line existed is **unclassified**, never
-a round with zero findings. Only issues first launched at or after `since` count.
+a round with zero findings. The table counts only issues first launched at or after `since`; the checkpoint counts all of them.
 
 **The checkpoint** ([`CHECKPOINT`]): once that many issues have run on Sonnet or
 Haiku, each kind where one of them hit the cap or had a round that found a `bug`
@@ -115,18 +115,26 @@ def marked(rows: dict[tuple[str, str], Row]) -> list[tuple[str, str, Row]] | Non
     return [(m, k, r) for m, k, r in cheap if r.flagged > SHARE * r.issues]
 
 
-def report(rows: dict[tuple[str, str], Row]) -> str:
-    """The table per model and kind, then the checkpoint's line."""
+def report(rows: dict[tuple[str, str], Row], total: dict[tuple[str, str], Row] | None = None) -> str:
+    """The table per model and kind over `rows` (the window), then the checkpoint's line over `total`.
+
+    `total` is every issue since the picker landed (`Launch:` comments exist only since then), so the
+    checkpoint counts the 30 and the shares across batches; it defaults to `rows`.
+    """
+    total = rows if total is None else total
+    if not total:
+        return "model report: no issue has a `Launch:` comment"
     if not rows:
-        return "model report: no issue has a `Launch:` comment in the window"
+        rows = {}
     lines = [f"{'model':<18} {'kind':<15} {'issues':>6} {'merged':>6} {'reviews/issue':>13} {'bug rounds':>10} "
              f"{'capped':>6} {'unclassified':>12}"]
     for (name, kind), row in sorted(rows.items()):
         lines.append(f"{name:<18} {kind:<15} {row.issues:>6} {row.merged:>6} {row.reviews / row.issues:>13.2f} "
                      f"{row.bug_rounds:>10} {row.capped:>6} {row.unclassified:>12}")
     lines.append("unclassified: review records with no `Findings:` line, counted apart and never as zero findings")
-    cheap = sum(r.issues for (m, _), r in rows.items() if m in (model.SONNET, model.HAIKU))
-    picked = marked(rows)
+    lines.append("checkpoint, over every issue since the picker landed, not only the window:")
+    cheap = sum(r.issues for (m, _), r in total.items() if m in (model.SONNET, model.HAIKU))
+    picked = marked(total)
     if picked is None:
         lines.append(f"checkpoint: {cheap} of {CHECKPOINT} Sonnet or Haiku issues have run: nothing tightens yet")
     elif not picked:

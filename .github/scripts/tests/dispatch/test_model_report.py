@@ -108,6 +108,14 @@ class Checkpoint(unittest.TestCase):
         self.assertIn("no kind past 1 in 4", model_report.report(self.rows(32, 8)))
 
 
+class Cumulative(unittest.TestCase):
+    def test_the_checkpoint_counts_beyond_the_window(self):
+        total = {(model.SONNET, "feature"): model_report.Row(issues=40, flagged=20)}
+        out = model_report.report({(model.SONNET, "feature"): model_report.Row(issues=3, flagged=0)}, total)
+        self.assertIn("MARK", out)
+        self.assertIn("reached (40", out)
+
+
 class Cli(unittest.TestCase):
     def run_cli(self, *argv: str, fail: bool = False) -> tuple[int, str, str]:
         def gh(path: str):
