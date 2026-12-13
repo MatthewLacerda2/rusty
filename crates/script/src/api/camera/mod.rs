@@ -1,5 +1,7 @@
 pub mod component;
 mod lens;
+#[cfg(feature = "dev")]
+mod view_mode;
 
 use std::cell::RefCell;
 
@@ -19,6 +21,8 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     register_projection(lua, &table, ctx)?;
     register_rays(lua, &table, ctx)?;
     register_reset_history(lua, &table, ctx)?;
+    #[cfg(feature = "dev")]
+    view_mode::register(lua, &table, ctx)?;
     component::register(lua, &table, ctx.scene)?;
 
     lua.globals()

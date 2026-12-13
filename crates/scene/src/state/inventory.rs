@@ -105,6 +105,8 @@ authored_fields!(scene_state {
         lighting_bake_status: Frame, No;
         lighting_queue_requested: Request, No;
         lighting_queue: Frame, No;
+        // A display setting of the session's, as Unity's Draw Mode: Play, Stop and a load keep it.
+        view_modes: Frame, Dropped;
     }
 });
 

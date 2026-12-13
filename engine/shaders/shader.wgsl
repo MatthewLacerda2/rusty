@@ -1,4 +1,4 @@
-#import common::{DecalSurface, PI, VertexInput, blend_joints, cluster_index, local_light_radiance}
+#import common::{DecalSurface, VertexInput, blend_joints, cluster_index, local_light_radiance}
 #import forward::bindings::{bones, camera, cluster_lights, cluster_ranges, decals, draw, instances, lighting, local_lights, material, normal_to_world, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, tangent_to_world, vertex_to_world, vertex_to_world_prev}
 #import lighting::ssr_surface
 #import forward::transparent
@@ -7,13 +7,14 @@
 #import forward::mapping
 #import forward::{detail, parallax}
 #import forward::reflection::{baked_diffuse, environment_brdf, environment_reflection, specular_occlusion}
-#import forward::lighting::{ambient_occlusion, sun_shadow_parts, flat_ambient, fold_decals, indirect_bounce, lamp, lightmap_level, probe_irradiance, ssil_realtime, with_ssil_share}
+#import forward::lighting::{ambient_occlusion, sun_shadow_parts, fold_decals, indirect_bounce, lamp, lightmap_level, ssil_realtime, with_ssil_share}
 #import forward::shadowmask::{baked_occlusion, directional_shadows, local_shadows}
 #import forward::facing::{facing_normal, facing_tangent, seen_from_behind}
 #import forward::specular_aa
-#import forward::lightmap::lightmap_light
+#import forward::lightmap::indirect_diffuse
 #import forward::motion::{motion_texel}
 #import forward::shadow_caster::{casters, shadow_light}
+#import forward::view_mode
 
 struct VertexOutput {
     @invariant @builtin(position) clip_position: vec4<f32>,
@@ -243,6 +244,9 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     let lightmap_lod = b.lightmap_lod;
     let maps = b.maps;
     if (m.is_lit == 0u) {
+        if (view_mode::active()) {
+            return vec4<f32>(view_mode::unlit(base_color.rgb, geometric, in.world_position), base_color.a);
+        }
         return vec4<f32>(transparent::fogged(base_color.rgb, in.world_position), base_color.a);
     }
     let l = layers::lit(surface_in(in), b);
@@ -251,7 +255,8 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     let cluster = l.cluster;
     var surface = l.surface;
     var N = surface.normal;
-    var albedo = surface.albedo;
+    let white = view_mode::lights_white();
+    var albedo = select(surface.albedo, vec3<f32>(1.0), white);
     if (m.blend_mode == 3u) {
         albedo = mix(vec3<f32>(1.0), albedo, base_color.a);
     }
@@ -262,7 +267,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     if (translucent) {
         N = faceForward(N, -V, N);
     }
-    let metallic = surface.metallic;
+    let metallic = select(surface.metallic, 0.0, white);
     // Only highlights take the widened roughness; the environment BRDF's weight, opacity and
     // transparent SSR's fade read `surface.roughness`.
     let roughness = specular_aa::widen(surface.roughness, specular_kernel);
@@ -276,24 +281,16 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     let F90 = dielectric.w + (1.0 - dielectric.w) * metallic;
     let dielectric_reflectivity = max(dielectric.r, max(dielectric.g, dielectric.b));
 
-    var ambient_irradiance: vec3<f32>;
-    var lightmap_specular = vec3<f32>(0.0);
     let lightmap_page = objects[in.instance.x].lightmap_page;
-    if (lightmap_page > 0u) {
-        let baked = lightmap_light(in.lightmap_uv, lightmap_page - 1u, lightmap_lod, objects[in.instance.x].lightmap_directional == 1u, behind, N, geometric, V, F0, F90, roughness);
-        ambient_irradiance = baked.irradiance;
-        lightmap_specular = baked.specular;
-    } else if (objects[in.instance.x].use_sh == 1u) {
-        // `probe_irradiance` returns E; the lightmap and flat ambient already hold E / π.
-        ambient_irradiance = probe_irradiance(in.world_position, N, in.instance) / PI;
-    } else {
-        ambient_irradiance = flat_ambient(N);
-    }
+    // E / π, whichever source lights it (`probe_irradiance` alone returns E).
+    let indirect = indirect_diffuse(in.world_position, in.lightmap_uv, in.instance, lightmap_lod, behind, N, geometric, V, F0, F90, roughness);
+    let ambient_irradiance = indirect.light.irradiance;
     let ao = min(ambient_occlusion(in.clip_position.xy), mapping::occlusion(maps)) * surface.occlusion;
     // The diffuse share is URP's `albedo * oneMinusReflectivity`: what the environment
     // reflection takes, a dielectric's reflectivity, is not diffused too.
     var lighting_color = (ambient_irradiance + indirect_bounce(in.clip_position.xy)) * diffuse_albedo * ((1.0 - dielectric_reflectivity) * (1.0 - metallic)) * ao;
-    lighting_color += lightmap_specular * specular_occlusion(saturate(abs(dot(N, V))), ao, roughness);
+    lighting_color += indirect.light.specular * specular_occlusion(saturate(abs(dot(N, V))), ao, roughness);
+    let indirect_light = lighting_color;
 
     let skip_baked = lightmap_page > 0u;
 
@@ -332,6 +329,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
         lighting_color += lamp(N, V, L, radiance * lit.x, radiance * lit.y, F0, F90, metallic, roughness, diffuse_albedo, m.transmission, light.bounce_baked);
     }
 
+    let direct = lighting_color - indirect_light;
     let R = reflect(-V, N);
     let env_brdf = environment_brdf(F0, F90, dielectric_reflectivity, metallic, surface.roughness, N, V);
     let reflection_weight = env_brdf * specular_occlusion(saturate(abs(dot(N, V))), ao, roughness);
@@ -346,6 +344,9 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     var emissive = m.emissive.rgb;
     if (m.use_emissive_map == 1u) {
         emissive *= mapping::sample(t_emissive, s_emissive, maps).rgb;
+    }
+    if (view_mode::active()) {
+        return vec4<f32>(view_mode::output(view_mode::ViewInputs(surface.albedo, N, surface.metallic, surface.roughness, emissive, ao, direct, indirect_light + reflection, indirect.source, saturate(abs(dot(N, V))))), base_color.a);
     }
     lighting_color += emissive;
     ssil_realtime += emissive * f32(lightmap_page == 0u && objects[in.instance.x].in_bake == 0u);

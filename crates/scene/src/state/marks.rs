@@ -149,6 +149,8 @@ pub const DEV_MARKS: &[Mark] = marks! {
     "lighting_queue_requested" => |s, _| s.lighting_queue_requested = true, s.lighting_queue_requested;
     "lighting_queue" => |s, _| s.lighting_queue = Some(QueueSpot { index: 1, total: 2, scene: "x".into() }),
         s.lighting_queue.as_ref().is_some_and(|q| q.scene == "x");
+    "view_modes" => |s, b| s.view_modes.set(Some(b), crate::view_mode::ViewMode::parse("Albedo").unwrap_or_default()),
+        !s.view_modes.of(Some(b)).shaded();
 };
 
 pub fn all() -> Vec<&'static Mark> {

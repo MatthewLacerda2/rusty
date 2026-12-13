@@ -120,7 +120,9 @@ pub(super) fn cameras(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCt
     let guards = borrow_post_source(ctx.scene, ctx.screen.base_id);
     let post = guards.source();
     let graphics = r.graphics(ctx.editor_mode);
-    ctx.taa_on = taa::runs(view, post, graphics, true, ctx.editor_mode);
+    let view_mode = ctx.scene.view_mode(ctx.screen.base_id);
+    let full = crate::draw::stack::post_fx(true, view_mode);
+    ctx.taa_on = taa::runs(view, post, graphics, full, ctx.editor_mode);
     ctx.scaled = view.scaled_output(&r.device, !taa::upscales(view, ctx.taa_on));
     let commands = ctx.take();
     let pass = StackPass {
@@ -130,8 +132,9 @@ pub(super) fn cameras(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCt
         post,
         output: ctx.scaled.as_ref().unwrap_or(ctx.output),
         editor_mode: ctx.editor_mode,
-        full_post_fx: true,
+        full_post_fx: full,
         motion_frames: 1,
+        view_mode,
     };
     let commands = r.draw_stack(view, ctx.scene, (pass, commands));
     ctx.commands = Some(commands);
@@ -162,6 +165,8 @@ pub(super) fn capture_camera(r: &mut Renderer, view: &mut RenderView, ctx: &mut 
         editor_mode: false,
         full_post_fx: false,
         motion_frames: 1,
+        // A capture lights what it bakes, whatever any camera's mode.
+        view_mode: Default::default(),
     };
     r.draw_stack(view, ctx.scene, (pass, commands)).send();
 }
