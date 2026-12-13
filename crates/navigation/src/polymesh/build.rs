@@ -10,7 +10,8 @@ use super::regions::monotone;
 use super::simplify::simplify;
 use super::triangulate::triangulate;
 use super::{
-    tree, DetailVert, PolyDetail, PolyVert, TilePolyMesh, DETAIL_MAX_ERROR_CELLS, MAX_EDGE_ERROR,
+    tree, DetailVert, PolyDetail, PolyVert, TilePolyMesh, BORDER_CUT, DETAIL_MAX_ERROR_CELLS,
+    MAX_EDGE_ERROR,
 };
 use crate::bake::CellRect;
 use crate::{NavigationGraph, SpanGrid, TileKey};
@@ -37,13 +38,14 @@ fn outline(g: &SpanGrid, key: TileKey) -> (Vec<Contour>, Regions) {
     for (i, &r) in reg.iter().enumerate() {
         area.entry(r).or_insert(compact.spans[i].area);
     }
+    let lattice = (BORDER_CUT / g.grid_spacing).round() as i32;
     let walked = walk_all(g, &compact, &reg);
     let contours = walked
         .into_iter()
         .map(|(region, raw)| Contour {
             area: area.get(&region).copied().unwrap_or(0),
             region,
-            verts: simplify(&raw, MAX_EDGE_ERROR),
+            verts: simplify(&raw, MAX_EDGE_ERROR, lattice),
         })
         .filter(|c| c.verts.len() >= 3)
         .collect();

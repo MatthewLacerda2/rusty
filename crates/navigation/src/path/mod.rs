@@ -7,6 +7,7 @@ mod area_tests;
 mod corner_tests;
 mod funnel;
 mod sample;
+mod shortcut;
 #[cfg(test)]
 mod tests;
 mod trace;
@@ -69,6 +70,8 @@ impl NavigationGraph {
         };
         let first = self.point_on(start, from);
         let last = self.point_on(end, to);
+        let shortened = self.shorten_corridor(polys, (first, last), mask);
+        let polys = shortened.as_slice();
         let (corners, links) = self.pull_route(polys, (first, last), mask);
         NavPath {
             status: if complete {

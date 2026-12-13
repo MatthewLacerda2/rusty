@@ -1,5 +1,4 @@
-//! Polygons join across a shared edge, or a tile border edge the next tile's overlaps within a
-//! step (Detour's portal).
+//! Polygons join across a shared edge or an overlapping tile-border edge (Detour's portal).
 
 mod border;
 mod links;
@@ -14,7 +13,6 @@ pub(crate) use log::PolyLog;
 use crate::polymesh::{Poly, TilePolyMesh, MAX_POLY_VERTS, NO_NEIGHBOUR, TILE_EDGE};
 use crate::{NavigationGraph, TileKey};
 
-/// Ties in a query break on this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PolyRef {
     pub tile: TileKey,
@@ -177,8 +175,23 @@ impl NavigationGraph {
         out
     }
 
+    /// Touching portals to one polygon (a cut border) are one opening.
     pub(crate) fn portal_between(&self, a: PolyRef, b: PolyRef) -> Option<Portal> {
-        self.portals(a).into_iter().find(|p| p.to == b)
+        let mut found = self.portals(a).into_iter().filter(|p| p.to == b);
+        let mut open = found.next()?;
+        for q in found {
+            let joins = |x: Vec3, y: Vec3| x.distance(y) < 1e-3;
+            if joins(open.b, q.a) {
+                open.b = q.b;
+            } else if joins(q.b, open.a) {
+                open.a = q.a;
+            } else if joins(open.a, q.a) {
+                open.a = q.b;
+            } else if joins(open.b, q.b) {
+                open.b = q.a;
+            }
+        }
+        Some(open)
     }
 }
 

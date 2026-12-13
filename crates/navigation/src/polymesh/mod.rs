@@ -1,5 +1,5 @@
 //! Recast's polygon mesh per tile, built from the eroded spans: what every query reads.
-//! Vertices sit on the tile's half-cell lattice; tiles join by portals, not shared vertices.
+//! Vertices sit on the tile's half-cell lattice.
 
 mod build;
 mod compact;
@@ -28,6 +28,9 @@ pub const MAX_EDGE_ERROR: f32 = 1.3;
 
 /// One cell height: half a cell's side, the grid having no vertical voxel.
 pub const DETAIL_MAX_ERROR_CELLS: f32 = 0.5;
+
+/// Metres between the cuts of a tile-border edge (Recast's `maxEdgeLen`).
+pub const BORDER_CUT: f32 = 4.0;
 
 pub const NO_NEIGHBOUR: u16 = u16::MAX;
 
@@ -68,7 +71,7 @@ impl Poly {
     }
 }
 
-/// Detour's `dtPolyDetail`: an index past the polygon's vertices names a detail vertex.
+/// Detour's `dtPolyDetail`: an index past the vertices names a detail vertex.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PolyDetail {
     pub vert_base: u32,

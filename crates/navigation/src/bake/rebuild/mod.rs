@@ -1,6 +1,6 @@
-//! A tile rebuild without Detour's tile cache: the spans are rasterised from the bake's inputs and
-//! dropped once the polygons exist. Tiles join by overlapping portals, so a change rebuilds only
-//! the tiles it touches, from their spans and a one-cell margin.
+//! A tile rebuild without Detour's tile cache: spans are rasterised from the bake's inputs, dropped
+//! once the polygons exist. A change rebuilds only the tiles it touches; `scratch` also rasterises
+//! the erosion reach and the link halo around them.
 
 mod hand;
 
