@@ -82,7 +82,7 @@ from merging.verdict.runlist import base as job_base
 #: the building (empty: the job's own `success` is the proof; it is skipped
 #: whole when there is nothing to build). A matrix job matches by base name, and
 #: its entries may split the steps between them: `build-test`'s default entry
-#: runs the default suite and its two `dev` shards the `dev` one (#2264).
+#: runs the default suite and its `dev` shards the `dev` one (#2264).
 BUILT: dict[str, dict[str, tuple[str, ...]]] = {
     "ci.yml": {
         "build-test": ("Test (engine, default)", "Test (engine, dev features)"),

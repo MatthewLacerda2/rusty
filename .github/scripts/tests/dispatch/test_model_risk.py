@@ -117,3 +117,22 @@ class LaunchLine(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BriefPaths(unittest.TestCase):
+    """#2850: rule 3 reads the brief the launch runs on, not only the issue body."""
+
+    def test_a_sensitive_path_in_the_brief_is_opus_and_the_reason_names_it(self):
+        picked = model.choose({"body": "an SSR bug", "labels": []}, tree=tree,
+                              brief="Brief\n\nBuilds on: crates/render/src/draw/mod.rs.")
+        self.assertEqual(picked, model.Choice(model.MODEL, "names `crates/render/src/draw/mod.rs` in the brief, "
+                                                           "under renderer"))
+
+    def test_a_path_only_on_the_siblings_line_is_not_the_coders(self):
+        brief = "Brief\n\nSiblings in flight: #1 -> crates/physics/src/, crates/foliage/src/.\nBranch: x"
+        self.assertEqual(model.choose({"body": "", "labels": []}, tree=tree, brief=brief).why, "the default")
+
+    def test_the_body_is_read_before_the_brief(self):
+        picked = model.choose({"body": "`crates/physics/src/a.rs`", "labels": []}, tree=tree,
+                              brief="crates/render/src/a.rs")
+        self.assertEqual(picked.why, "names `crates/physics/src/a.rs`, under physics")

@@ -13,13 +13,14 @@ applies it, first match wins:
    the wrong coder.
 2. **A model label** ([`labelled`]), set by whoever writes or briefs the issue:
    `haiku`, `sonnet` or `opus`. Two on one issue are refused, naming both.
-3. **Opus, by risk read from the issue** ([`risk`]): the `architecture` label
+3. **Opus, by risk read from the issue and the brief it launches on** ([`risk`], #2850): the `architecture` label
    (the work is mostly design choices); a path the body names under
    `dispatch/sensitive.py`'s table or a `//! stored-format:` marker, the very
    paths `make review-level` asks the reviewer to read hardest; a path whose
    directory `main` does not have, which is a new module, whose groundwork is
    Opus's ([`new_directory`]). Issues name code by path (CLAUDE.md), which is
-   what makes this readable from the body. Only a path whose first segment is a
+   what makes this readable from the body; a brief names the paths its coder will touch, so its
+   text counts too (the reason says `in the brief`), but not its `Siblings in flight:` line. Only a path whose first segment is a
    top-level directory of `main` is read, so a path relative to a module
    (`dispatch/model.py`) or a URL is never taken for a new one.
 4. **Haiku** for an issue whose only kind label ([`KINDS`]) is `documentation`,
@@ -87,6 +88,7 @@ MODEL_LINE = re.compile(r"[ \t]*Model:[ \t]*(\S*)[ \t]*", re.IGNORECASE)
 FENCE = re.compile(r"[ \t]*(```|~~~)")
 
 #: A repository path in prose: segments joined by `/`, not inside a URL or a longer word.
+SIBLINGS = re.compile(r"\W*Siblings in flight:", re.IGNORECASE)
 PATH = re.compile(r"(?<![\w./:-])((?:\.github|[A-Za-z_][\w-]*)(?:/[\w.-]+)+/?)")
 
 #: The record a launch posts on its issue (#2824): `Launch: <model id> (<reason>)`.
@@ -179,18 +181,27 @@ def new_directory(path: str, dirs: frozenset[str]) -> str | None:
     return None if folder in dirs else folder
 
 
-def risk(issue: dict, tree: Callable[[], Tree]) -> str | None:
-    """Why the issue is Opus's by rule 3, or `None`; `tree` is read only when the body names a path."""
+def own_paths(brief: str) -> list[str]:
+    """The paths the brief names for the coder itself: its `Siblings in flight:` line names other
+    coders' files, which are not this coder's to touch."""
+    mine = "\n".join(line for line in brief.splitlines() if not SIBLINGS.match(line))
+    return named_paths(mine)
+
+
+def risk(issue: dict, tree: Callable[[], Tree], brief: str = "") -> str | None:
+    """Why the issue is Opus's by rule 3, or `None`; the issue body is read first, then the `brief`
+    the launch runs on. `tree` is read only when either names a path."""
     if ARCHITECTURE in board.names(issue.get("labels")):
         return f"labelled `{ARCHITECTURE}`"
-    paths = named_paths(issue.get("body") or "")
+    paths = [(path, "") for path in named_paths(issue.get("body") or "")]
+    paths += [(path, " in the brief") for path in own_paths(brief) if path not in dict(paths)]
     read = tree() if paths else None
-    for path in paths:
+    for path, where in paths:
         if reasons := sensitive.reasons_for(path, read.markers):
-            return f"names `{path}`, under {reasons[0]}"
-    for path in paths:
+            return f"names `{path}`{where}, under {reasons[0]}"
+    for path, where in paths:
         if folder := new_directory(path, read.dirs):
-            return f"names `{path}`, whose directory `{folder}/` main does not have"
+            return f"names `{path}`{where}, whose directory `{folder}/` main does not have"
     return None
 
 
@@ -198,14 +209,14 @@ def documentation_only(issue: dict) -> bool:
     return set(KINDS) & board.names(issue.get("labels")) == {DOCUMENTATION}
 
 
-def choose(issue: dict, *, force: bool = False, tree: Callable[[], Tree] = main_tree) -> Choice:
+def choose(issue: dict, *, force: bool = False, tree: Callable[[], Tree] = main_tree, brief: str = "") -> Choice:
     """The model #`issue`'s coder runs on and why, by the module's five rules; `force` is
-    `make coder ARGS=--force`. Raises `ValueError` for a refused `Model:` line or two model labels."""
+    `make coder ARGS=--force`; `brief` is the text of the `Brief` comment the launch runs on, read by rule 3 too. Raises `ValueError` for a refused `Model:` line or two model labels."""
     if (name := asked(issue)) is not None:
         return Choice(MODELS[name], f"the issue's `Model: {name}` line")
     if (name := labelled(issue)) is not None:
         return Choice(MODELS[name], f"labelled `{name}`")
-    if why := risk(issue, tree):
+    if why := risk(issue, tree, brief):
         return Choice(MODEL, why)
     if force and documentation_only(issue):
         return Choice(HAIKU, f"labelled `{DOCUMENTATION}` alone and forced to a coder")
