@@ -6,6 +6,7 @@ mod montage_options;
 mod parameters;
 mod play_api;
 mod speed_api;
+mod warp_api;
 
 use std::cell::RefCell;
 use std::rc::Rc;

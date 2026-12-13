@@ -10,6 +10,7 @@ mod playhead;
 mod root_motion;
 mod states;
 mod sync;
+mod warp;
 pub use ik::{IkChain, IkConstraint, IkRotation, IkTarget};
 pub use lengths::{BoneLengths, Hips, Lengthened};
 pub use montage::{
@@ -21,6 +22,7 @@ pub use playhead::{wrap_delta, Bounds, Playhead, Step};
 pub use root_motion::{root_chain, RootMotion, RootMotionState};
 pub use states::{NodeStates, Reported, StateCallback, StateEvent, StateInfo, StateTracker};
 pub use sync::{follow_clamped, stored_leaf, LeafTime, SyncSource, SyncState};
+pub use warp::{WarpTarget, WarpTargets};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AnimatorComponent {
@@ -59,6 +61,9 @@ pub struct AnimatorComponent {
     /// so a load or a Play/Stop restore leaves every slot empty.
     #[serde(skip)]
     pub montages: Montages,
+    /// `Animator.SetWarpTarget`'s.
+    #[serde(skip)]
+    pub warp_targets: WarpTargets,
     /// The graph states last reported to the scripts; runtime only.
     #[serde(skip)]
     pub states: StateTracker,
@@ -100,6 +105,7 @@ impl Default for AnimatorComponent {
             bone_lengths: BoneLengths::default(),
             root_motion: RootMotionState::default(),
             montages: Montages::default(),
+            warp_targets: WarpTargets::default(),
             states: StateTracker::default(),
         }
     }

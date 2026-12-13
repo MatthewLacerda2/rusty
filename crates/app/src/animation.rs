@@ -15,8 +15,9 @@ pub use states::state_callbacks;
 
 use layers::{compose, mask_slots, LayerPose};
 use motion::MotionContext;
-use root_motion::RootBone;
-use rusty_asset::animation_graph::{AnimationGraph, LayerBlending};
+pub use root_motion::Warp;
+use root_motion::{stack_warps, RootBone};
+use rusty_asset::animation_graph::{AnimationGraph, GraphLayer, LayerBlending};
 use rusty_asset::mesh_data::{JointTransform, SkinData};
 use rusty_components::{
     AnimatorComponent, MeshComponent, Playback, RootMotion, TransformComponent,
@@ -118,6 +119,7 @@ pub fn advance(
 pub struct Stepped {
     pub events: Vec<Crossed>,
     pub root: Option<RootMotion>,
+    pub warps: Vec<Warp>,
 }
 
 pub fn step(
@@ -134,6 +136,11 @@ pub fn step(
     let stride = skin.and_then(|s| anim.bone_lengths.lengthened(s, &anim.root_bone));
     if let Some(ratio) = stride.map(|l| l.ratio()) {
         stepped.root = stepped.root.map(|m| lengthen(m, ratio));
+        stepped.warps = stepped
+            .warps
+            .into_iter()
+            .map(|w| w.lengthen(ratio))
+            .collect();
     }
     stepped
 }
@@ -156,6 +163,7 @@ fn step_playheads(
         layers,
         parameters,
         speed,
+        warp_targets,
         ..
     } = anim;
     let context = |layer: usize| MotionContext {
@@ -163,37 +171,61 @@ fn step_playheads(
         machine: graph.and_then(|g| g.machine(layer)),
         parameters,
     };
+    let rooted = skin.zip(bone.as_ref());
     let advance_layer = |playback: &mut Playback, layer: usize| {
         let ctx = context(layer);
         let before = ctx.before_step(playback, bone.is_some());
         let (events, step) = ctx.advance(playback, dt, *speed, layer);
-        let root = before.and_then(|b| {
-            let (skin, bone) = (skin?, bone.as_ref()?);
-            ctx.playback_root(skin, bone, playback, step, &b)
-        });
-        (events, root)
+        let root = before.zip(rooted);
+        let root = root.and_then(|(b, (s, bone))| ctx.playback_root(s, bone, playback, step, &b));
+        let warp = rooted.and_then(|r| ctx.node_warp(r, playback, step, warp_targets));
+        (events, root, warp)
     };
-    let (mut events, mut root) = advance_layer(base, 0);
+    let (mut events, mut root, warp) = advance_layer(base, 0);
+    let mut warps: Vec<Warp> = warp.into_iter().collect();
     let graph_layers = graph.map_or(&[][..], |g| &g.layers[..]);
     for (i, state) in layers.iter_mut().enumerate() {
-        let (layer_events, layer_root) = advance_layer(&mut state.playback, i + 1);
-        if state.weight > 0.0 {
-            events.extend(layer_events);
-        }
-        let covering = graph_layers.get(i).zip(skin).zip(bone.as_ref());
-        let covering = covering.filter(|((layer, skin), bone)| {
-            state.weight > 0.0 && mask_slots(skin, &layer.mask).get(bone.slot()) == Some(&true)
-        });
-        if let (Some(delta), Some(((layer, _), _))) = (layer_root, covering) {
-            let below = root.unwrap_or_default();
-            root = Some(stack(below, delta, layer.blending, state.weight));
+        let (layer_events, layer_root, top) = advance_layer(&mut state.playback, i + 1);
+        events.extend(layer_events.into_iter().filter(|_| state.weight > 0.0));
+        let covering = covering(graph_layers.get(i), rooted, state.weight);
+        if let (Some(delta), Some(layer)) = (layer_root, covering) {
+            stack_layer((&mut root, &mut warps), (delta, top), layer, state.weight);
         }
     }
     // Montage layer indices start past the base layer (0) and every extra layer (1 to len).
-    let (rooted, base) = (skin.zip(bone.as_ref()), graph_layers.len() + 1);
-    events.extend(montage::step(anim, clips, dt, base, rooted, &mut root));
+    let (base, into) = (graph_layers.len() + 1, (&mut root, &mut warps));
+    events.extend(montage::step(anim, clips, dt, base, rooted, into));
     events::sort(&mut events);
-    Stepped { events, root }
+    Stepped {
+        events,
+        root,
+        warps,
+    }
+}
+
+fn stack_layer(
+    (root, warps): (&mut Option<RootMotion>, &mut Vec<Warp>),
+    (delta, top): (RootMotion, Option<Warp>),
+    layer: &GraphLayer,
+    weight: f32,
+) {
+    *root = Some(stack(
+        root.unwrap_or_default(),
+        delta,
+        layer.blending,
+        weight,
+    ));
+    stack_warps(warps, top, layer.blending, weight);
+}
+
+/// Its mask covers the root bone.
+fn covering<'g>(
+    layer: Option<&'g GraphLayer>,
+    rooted: Option<(&SkinData, &RootBone)>,
+    weight: f32,
+) -> Option<&'g GraphLayer> {
+    let (skin, bone) = rooted?;
+    layer.filter(|l| weight > 0.0 && mask_slots(skin, &l.mask).get(bone.slot()) == Some(&true))
 }
 
 /// The stride follows the legs: root motion is the hips track's travel, which the lengths
@@ -254,7 +286,7 @@ mod playhead_tests;
 #[doc(hidden)]
 pub mod posed;
 #[cfg(test)]
-mod test_lengths;
+pub(crate) mod test_lengths;
 #[cfg(test)]
 pub(crate) mod test_rig;
 #[cfg(test)]
