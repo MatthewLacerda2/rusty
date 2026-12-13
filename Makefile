@@ -104,6 +104,15 @@ stamp-begin:
 round-gates: ## A review round's gates: quick-gates plus what the diff touches; ARGS=--plan prints the plan
 	@python3 .github/scripts/round_gates.py $(ARGS)
 
+# A bug fix's test must fail without the fix (#2821): for a PR closing a `bug`
+# issue, its new and changed tests run on the merge base with only the test
+# files laid over it, in a worktree under .claude/worktrees/ with its own
+# target/. CI runs the same as the `fix-proof` job; docs/linting.md has the rule.
+.PHONY: fix-proof
+fix-proof: ## A bug PR's new tests must fail without its fix: PR=<n>
+	@test -n "$(PR)" || { echo "usage: make fix-proof PR=<n>"; exit 2; }
+	@python3 .github/scripts/fix_proof.py --pr $(PR)
+
 check: target-dir fmt size ## Fast edit loop: formatting, size gate, dev-feature clippy
 	cargo clippy --all-targets --features dev
 

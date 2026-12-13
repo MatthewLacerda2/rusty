@@ -49,6 +49,9 @@ SETUP: tuple[str, ...] = (
     "Cache Blender",
     "Cache Open Image Denoise",
     "Cache cargo registry + target",
+    # `fix-proof`'s first step reads the pull request and its issues' labels
+    # over REST, nothing the code builds: a failure there is GitHub's.
+    "Does this pull request close a bug?",
     "Driver version (Mesa / lavapipe)",
     "Ensure rustfmt + clippy",
     "Install Blender",
