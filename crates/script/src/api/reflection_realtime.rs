@@ -20,9 +20,9 @@ pub(super) fn register(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scen
     put(
         table,
         "IsFinishedRendering",
-        lua.create_function(move |lua, id: u32| {
+        lua.create_function(move |lua, render: u32| {
             let scene = scene.get(lua)?;
-            let finished = scene.borrow().reflection_probes.renders.is_finished(id);
+            let finished = scene.borrow().reflection_probes.renders.is_finished(render);
             Ok(finished)
         }),
     )
