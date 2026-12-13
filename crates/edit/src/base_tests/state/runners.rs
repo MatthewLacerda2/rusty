@@ -1,6 +1,6 @@
-//! A runner proves its lifecycle ran: a save that fails, or an Undo that undid
-//! nothing, panics instead of passing for an outcome, unless the mark is one
-//! [`IN_PLAY`] names, which the lifecycle refuses by design.
+//! A runner proves its lifecycle ran: a save that fails panics instead of passing
+//! for an outcome, unless the mark is one [`IN_PLAY`] names, which the save refuses
+//! by design.
 
 use std::collections::BTreeSet;
 
@@ -10,19 +10,16 @@ use rusty_scene::state::marks::{base, Mark};
 use rusty_scene::state::{Lifecycle, Outcome};
 use rusty_scene::{read_scene_file, Scene};
 
-/// The marks that enter Play. A save refuses them (`SAVE_IN_PLAY`), and Undo has
-/// nothing to judge them by: in Play `begin_edits` and `undo` are no-ops and
-/// entering Play forgets the history, so no step holds them.
+/// The marks that enter Play. A save refuses them (`SAVE_IN_PLAY`).
 pub const IN_PLAY: &[&str] = &["playing"];
 
-pub fn run(lifecycle: Lifecycle, mark: &Mark) -> Option<Outcome> {
-    Some(match lifecycle {
+pub fn run(lifecycle: Lifecycle, mark: &Mark) -> Outcome {
+    match lifecycle {
         Lifecycle::Save => save(mark),
         Lifecycle::Stop => stop(mark),
-        Lifecycle::Undo => return undo(mark),
         Lifecycle::Load => load(mark),
         Lifecycle::PlayLoad => play_load(mark),
-    })
+    }
 }
 
 fn path(name: &str) -> String {
@@ -74,32 +71,6 @@ fn stop(mark: &Mark) -> Outcome {
         (false, false) => Outcome::Gone,
         (true, _) => Outcome::Left,
     }
-}
-
-fn undo(mark: &Mark) -> Option<Outcome> {
-    let (mut scene, base) = base();
-    scene.begin_edits();
-    // A real edit beside the mark, so a step Undo refused can't pass for `Left`.
-    scene.world.transform_mut(base).expect("live").position.x = 3.0;
-    (mark.set)(&mut scene, base);
-    let in_play = IN_PLAY.contains(&mark.name);
-    assert_eq!(
-        scene.is_playing(),
-        in_play,
-        "{}: listed in IN_PLAY",
-        mark.name
-    );
-    if in_play {
-        return None;
-    }
-    scene.commit_edits(None);
-    assert!(scene.undo().is_some(), "{}: Undo undid a step", mark.name);
-    let x = scene.world.transform(base).map(|t| t.position.x);
-    assert_eq!(x, Some(0.0), "{}: the base's move came back", mark.name);
-    Some(match (mark.is_set)(&scene, base) {
-        true => Outcome::Left,
-        false => Outcome::Back,
-    })
 }
 
 fn load(mark: &Mark) -> Outcome {

@@ -4,6 +4,7 @@ pub mod authored;
 pub mod camera;
 pub mod create;
 pub mod decal;
+pub mod edits;
 pub mod identity;
 pub mod io;
 mod light_mode;
@@ -24,7 +25,6 @@ pub mod skeleton;
 pub mod state;
 #[doc(hidden)]
 pub mod test_levels;
-pub mod undo;
 pub mod world_cache;
 
 pub use camera::{

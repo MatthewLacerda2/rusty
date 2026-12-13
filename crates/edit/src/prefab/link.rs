@@ -16,7 +16,7 @@ use crate::prefab::source::{is_model_source, read_source, rekey, GONE};
 use crate::prefab::structure::reshape;
 use crate::PrefabData;
 use rusty_components::{Entity, EntityRefs};
-use rusty_scene::rehydrate::{adopt_or_rehydrate, Imports, Keep};
+use rusty_scene::rehydrate::{adopt_or_rehydrate, Imports};
 use rusty_scene::Scene;
 
 fn in_instance_space(
@@ -165,7 +165,7 @@ fn rebuild_entity(
         }
     }
     keep_root_placement(&mut rebuilt, placement.as_ref());
-    adopt_or_rehydrate(&mut scene.world, &mut rebuilt, Keep::Current, imports);
+    adopt_or_rehydrate(&mut scene.world, &mut rebuilt, imports);
     scene.world.replace_entity(rebuilt);
     crate::authoring::fields::hold_entity(&mut scene.world, id);
 }

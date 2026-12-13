@@ -2,28 +2,28 @@ use super::{Class, Field, Keyed};
 use crate::Scene;
 
 /// The authored fields, handed to `$then!`: `same` says whether a value is unchanged as an
-/// edit sees it, `put` puts a recorded one back (both in `undo::level`, which expands this).
+/// edit sees it (in `edits::level`, which expands this).
 macro_rules! authored_fields {
     ($then:ident { $($rest:tt)* }) => {
         $then! {
             authored {
-                skybox_path: String => eq, assign;
-                ambient_color: glam::Vec3 => eq_or_bytes, assign;
-                ambient_intensity: f32 => eq_or_bytes, assign;
-                ambient: crate::AmbientSettings => eq_or_bytes, assign;
-                sky: crate::SkySettings => eq_or_bytes, assign;
-                nav_settings: crate::nav_settings::NavMeshSettings => eq_or_bytes, assign;
-                fog: crate::FogSettings => eq_or_bytes, assign;
-                layers: crate::LayerRegistry => eq_or_bytes, assign;
-                collision_matrix: crate::CollisionMatrix => eq_or_bytes, assign;
+                skybox_path: String => eq;
+                ambient_color: glam::Vec3 => eq_or_bytes;
+                ambient_intensity: f32 => eq_or_bytes;
+                ambient: crate::AmbientSettings => eq_or_bytes;
+                sky: crate::SkySettings => eq_or_bytes;
+                nav_settings: crate::nav_settings::NavMeshSettings => eq_or_bytes;
+                fog: crate::FogSettings => eq_or_bytes;
+                layers: crate::LayerRegistry => eq_or_bytes;
+                collision_matrix: crate::CollisionMatrix => eq_or_bytes;
                 materials: crate::revision::Revisioned<std::collections::BTreeMap<String, crate::MaterialAsset>>
-                    => eq_or_bytes, assign;
-                meshes: crate::mesh_library::MeshLibrary => eq, put_meshes;
-                // Placement only: compared and put back around the baked payload.
-                probes: crate::lighting::probe::ProbeVolume => same_probes, put_probes;
+                    => eq_or_bytes;
+                meshes: crate::mesh_library::MeshLibrary => eq;
+                // Placement only: compared around the baked payload.
+                probes: crate::lighting::probe::ProbeVolume => same_probes;
                 reflection_probes: crate::lighting::reflection_probe::ReflectionProbeSet
-                    => same_reflections, put_reflections;
-                lighting_settings: crate::lighting::LightingSettings => eq_or_bytes, assign;
+                    => same_reflections;
+                lighting_settings: crate::lighting::LightingSettings => eq_or_bytes;
             }
             $($rest)*
         }
@@ -33,7 +33,7 @@ pub(crate) use authored_fields;
 
 macro_rules! scene_state {
     (
-        authored { $($authored:ident: $ty:ty => $same:ident, $put:ident;)* }
+        authored { $($authored:ident: $ty:ty => $same:ident;)* }
         other { $($field:ident: $class:ident, $keyed:ident $(as [$($saved:literal),*])?;)* }
         dev { $($dev:ident: $dev_class:ident, $dev_keyed:ident;)* }
     ) => {
@@ -76,15 +76,15 @@ authored_fields!(scene_state {
         id: Identity, No;
         world: Entities, No as ["entities", "next_entity_id"];
         selected_entity_id: Selection, Dropped;
-        decals: EditRuntime, Restored;
-        lightmaps: BakeOutput, Restored;
+        decals: EditRuntime, Dropped;
+        lightmaps: BakeOutput, Dropped;
         // Files beside the scene, not document fields: each saves with the field it names.
         occlusion: BakeOutput, Checked as ["lightmaps"];
         navmesh: BakeOutput, No as ["nav_settings"];
         pending_destroy: Runtime, Dropped;
         playing: Runtime, No;
         loads: Runtime, No;
-        loaded: EditRuntime, Restored;
+        loaded: EditRuntime, Dropped;
         debug_lines: Runtime, No;
         shader_overrides: Runtime, Dropped;
         ragdolls: Runtime, Dropped;
@@ -96,7 +96,7 @@ authored_fields!(scene_state {
         mesh_reads: Follow, No;
         disk_text: DiskRecord, No;
         bake_files: DiskRecord, No;
-        history: History, No;
+        edits: Edits, No;
     }
     dev {
         screen_exposure: Frame, No;

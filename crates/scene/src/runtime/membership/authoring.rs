@@ -7,7 +7,7 @@ use super::{Loaded, Member};
 use crate::Scene;
 
 impl Scene {
-    /// Unity's `MoveGameObjectToScene`, for a root; no Undo step, as steps name no scene.
+    /// Unity's `MoveGameObjectToScene`, for a root: an edit the World's writes do not show.
     pub fn move_to_scene(&mut self, id: u32, handle: u32) -> Result<(), String> {
         if !self.world.contains(id) {
             return Err("no live entity has that id".to_string());
@@ -74,7 +74,7 @@ impl Scene {
         !persistent && !self.loaded.scenes.iter().any(|s| s.file.holds(id))
     }
 
-    /// No step brings a scene back; an edit before it is still an edit.
+    /// An unload is no edit; an edit before it still is.
     pub(super) fn unload_now(&mut self, members: &[u32]) {
         self.unrecorded(|scene| {
             let doomed: BTreeSet<u32> = members
@@ -82,7 +82,7 @@ impl Scene {
                 .flat_map(|&id| scene.destroy_set(id))
                 .collect();
             scene.despawn_batch(&doomed, crate::Despawn::EditMode);
-            scene.clear_undo_keeping_edited();
+            scene.forget_edits_keeping_edited();
         });
     }
 }

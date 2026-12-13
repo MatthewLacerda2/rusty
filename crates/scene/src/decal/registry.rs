@@ -139,28 +139,9 @@ impl DecalSet {
         });
     }
 
-    pub(crate) fn take_owned(&mut self, owners: &BTreeSet<u32>) -> Vec<Decal> {
+    pub(crate) fn drop_owned(&mut self, owners: &BTreeSet<u32>) {
         let owned = |d: &Decal| d.owner.is_some_and(|o| owners.contains(&o.entity));
-        let taken: Vec<Decal> = self.ring.iter().filter(|d| owned(d)).cloned().collect();
         self.retain(|d| !owned(d));
-        taken
-    }
-
-    /// Undoes the owners' Destroy: each back in its blend-order place, no budget applied.
-    pub(crate) fn put_back(&mut self, decals: Vec<Decal>) {
-        for decal in decals {
-            if self.ring.iter().any(|d| d.id == decal.id) {
-                continue;
-            }
-            if decal.retiring {
-                self.counts.evicting += usize::from(decal.evicted);
-            } else {
-                self.counts.add(decal.bucket());
-            }
-            // The ring's spawn order is id order.
-            let at = self.ring.iter().position(|d| d.id > decal.id);
-            self.ring.insert(at.unwrap_or(self.ring.len()), decal);
-        }
     }
 
     /// Stop's snapshot restore: ids count on past every one handed out since.

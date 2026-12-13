@@ -21,20 +21,29 @@ pub(super) struct Rig {
     pub(super) scene: Scene,
     nav: NavigationGraph,
     pub(super) id: u32,
+    subject: Subject,
+    /// A saved document to compare each frame against, and whether one differed.
+    pub(super) watch: Option<(String, bool)>,
+}
+
+/// The subject's scene, built afresh: the same ids every time.
+fn build(subject: Subject) -> (Scene, u32) {
+    let mut scene = Scene::new();
+    let id = create_entity(&mut scene, "Subject", Some(Primitive::Box));
+    if let Subject::With(kind) = subject {
+        add_component(&mut scene, id, kind);
+    }
+    scene.forget_edits();
+    (scene, id)
 }
 
 impl Rig {
     pub(super) fn new(subject: Subject) -> Self {
-        let mut scene = Scene::new();
-        let id = create_entity(&mut scene, "Subject", Some(Primitive::Box));
+        let (scene, id) = build(subject);
         let mut editor = EditorUi::new(Default::default());
-        if let Subject::With(kind) = subject {
-            add_component(&mut scene, id, kind);
-        }
         if subject != Subject::Settings {
             editor.selected_entity_id = Some(id);
         }
-        scene.clear_undo();
         let nav = NavigationGraph::from_scene(&scene);
         let ctx = egui::Context::default();
         let mut rig = Self {
@@ -43,6 +52,8 @@ impl Rig {
             scene,
             nav,
             id,
+            subject,
+            watch: None,
         };
         rig.reset();
         rig
@@ -50,8 +61,7 @@ impl Rig {
 
     /// Back to the scene as built, a fresh Inspector, unmarked.
     pub(super) fn reset(&mut self) {
-        while self.scene.undo().is_some() {}
-        self.scene.take_edited();
+        (self.scene, self.id) = build(self.subject);
         self.ctx.memory_mut(|m| *m = Default::default());
         let selected = self.editor.selected_entity_id;
         self.editor = EditorUi::new(Default::default());
@@ -81,9 +91,12 @@ impl Rig {
         self.ctx.end_pass().textures_delta.clear();
         self.scene.pause_edits();
         if !self.ctx.input(|i| i.pointer.any_down()) {
-            self.scene.commit_edits(None);
+            self.scene.commit_edits();
         }
         self.editor.follow_edits(&mut self.scene);
+        if let Some((base, differed)) = &mut self.watch {
+            *differed |= super::saved(&self.scene) != *base;
+        }
     }
 
     pub(super) fn targets(&self) -> Vec<(Key, Pos2, bool)> {

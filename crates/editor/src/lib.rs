@@ -216,8 +216,8 @@ mod nav_sync_tests;
 mod selection_tests;
 
 #[cfg(test)]
-#[path = "undo_tests.rs"]
-mod undo_tests;
+#[path = "idle_frame_tests.rs"]
+mod idle_frame_tests;
 
 #[cfg(test)]
 #[path = "play_shortcut_tests.rs"]

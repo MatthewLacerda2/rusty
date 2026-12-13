@@ -77,24 +77,6 @@ fn the_collision_mesh_is_rebuilt_on_load() {
 }
 
 #[test]
-fn an_undone_edit_keeps_the_collision_mesh() {
-    let path = write_chair(
-        &rusty_test_support::temp::dir().join("rusty_1960_chair_undo.obj"),
-        4,
-        Some("Chair_col"),
-    )
-    .unwrap();
-    let (mut scene, kids) = spawn(&path);
-    let id = kids[0].1;
-    scene.clear_undo();
-    scene.begin_edits();
-    scene.world.transform_mut(id).unwrap().position = glam::Vec3::X;
-    scene.commit_edits(None);
-    assert!(scene.undo().is_some());
-    assert_eq!(triangles(&scene, id), 2);
-}
-
-#[test]
 fn removing_and_adding_the_mesh_keeps_the_collision_mesh() {
     use crate::authoring::{add_component, remove_component, ComponentKind};
     let path = write_chair(

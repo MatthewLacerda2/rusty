@@ -42,7 +42,7 @@ fn level() -> Scene {
 fn apply(scene: &mut Scene, op: &Op) {
     let pick = |s: &Scene, i: usize| s.world.ids().get(i).copied();
     match op {
-        Op::World(ops::Op::On(_, Edit::UndoFlip | Edit::UndoDespawn)) => {}
+        Op::World(ops::Op::On(_, Edit::Revive)) => {}
         Op::World(op) => ops::apply(&mut scene.world, op),
         Op::Collider(i, trigger) => {
             if let Some(e) = pick(scene, *i) {

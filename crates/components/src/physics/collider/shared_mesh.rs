@@ -64,7 +64,7 @@ impl SharedMesh {
         self.indices = mesh.indices.clone();
     }
 
-    /// What an undo record and a prefab diff keep, as [`MeshComponent::without_geometry`] does.
+    /// What a prefab diff keeps, as [`MeshComponent::without_geometry`] does.
     pub fn without_geometry(&self) -> Self {
         Self {
             primitive_type: self.primitive_type.clone(),

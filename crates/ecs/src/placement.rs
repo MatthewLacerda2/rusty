@@ -22,7 +22,7 @@ impl World {
         self.next_seq = self.next_seq.max(seq + 1);
         self.touch_entity(id, entity.is_static);
         let mut builder = build_bundle(entity, seq);
-        // lint: allow(ecs-write) the funnel: `touch_entity` noted the placement above
+        // lint: allow(ecs-write) the funnel: `touch_entity` counted the placement above
         let handle = self.inner.spawn(builder.build());
         self.handles.insert(id, handle);
         self.stamp_carried(id);
@@ -63,19 +63,6 @@ impl World {
             self.invalidate_activity_below(id);
             self.stamp_hierarchy_below(id);
         }
-    }
-
-    /// Back at its old insertion place, so a save after undoing a destroy keeps its order.
-    pub fn restore_entity(&mut self, entity: Entity, seq: u64) {
-        if self.contains(entity.id) {
-            self.overwrite(entity);
-            return;
-        }
-        let seq_of = |w: &World, id: u32| w.component::<Core>(id).map_or(0, |c| c.seq);
-        let slot = self.order.partition_point(|&id| seq_of(self, id) < seq);
-        self.next_id = self.next_id.max(entity.id + 1);
-        self.place_at(entity, seq, slot);
-        self.invalidate_caches();
     }
 
     pub(crate) fn overwrite(&mut self, entity: Entity) -> bool {

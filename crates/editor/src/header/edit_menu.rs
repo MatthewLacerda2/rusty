@@ -6,13 +6,13 @@ use rusty_scene::Scene;
 
 const DELETE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Delete);
 
-/// The REPL line's widget id: its lines are edit steps of their own.
+/// The REPL line's widget id: each line is an edit window of its own.
 pub(crate) fn repl_input_id() -> egui::Id {
     egui::Id::new("rusty.repl_input")
 }
 
-/// Any focused text field but the console holds the edit step open.
-pub fn typing_holds_step(ctx: &egui::Context) -> bool {
+/// Any focused text field but the console holds the edit window open.
+pub fn typing_holds_edits(ctx: &egui::Context) -> bool {
     ctx.text_edit_focused() && ctx.memory(|m| m.focused()) != Some(repl_input_id())
 }
 
@@ -29,7 +29,7 @@ pub(super) fn shortcuts(editor: &mut EditorUi, ctx: &egui::Context, scene: &mut 
 }
 
 /// The Edit menu: Delete for the selection, greyed out in Play and when
-/// nothing is selected. There is no Undo: an edit is taken back by editing it back.
+/// nothing is selected; it holds nothing else, as an edit is taken back by editing it back.
 pub(super) fn edit_menu(editor: &mut EditorUi, ui: &mut egui::Ui, scene: &mut Scene) {
     let playing = scene.is_playing();
     ui.menu_button("Edit", |ui| {

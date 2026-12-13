@@ -45,23 +45,6 @@ fn the_bake_write_names_only_entities_the_file_holds() {
 }
 
 #[test]
-fn an_undone_delete_finds_its_entry_after_the_bake_write() {
-    let path = scratch("undo");
-    let mut scene = Scene::new();
-    let wall = scene.add_entity("Wall".into());
-    scene.lightmaps.insert(entry(wall));
-    crate::save_to_file(&scene, &path).unwrap();
-    scene.begin_edits();
-    scene.destroy_entity(wall);
-    assert!(scene.commit_edits(None));
-
-    save_lighting(&scene, &path).unwrap();
-    assert!(written_entities(&path).is_empty(), "no live entry to write");
-    scene.undo().expect("a step to undo");
-    assert_eq!(scene.lightmaps.get(wall), Some(&entry(wall)));
-}
-
-#[test]
 fn an_old_files_entry_for_an_entity_it_does_not_hold_is_dropped_on_load() {
     let path = scratch("old_file");
     let mut scene = Scene::new();

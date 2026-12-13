@@ -134,30 +134,6 @@ mod tests {
     }
 
     #[test]
-    fn the_editors_undo_takes_a_delete_back() {
-        let mut editor = EditorUi::new(Default::default());
-        let mut scene = Scene::new();
-        scene.materials.insert("tile".into(), Default::default());
-        let id = scene.add_entity("Floor".into());
-        scene
-            .world
-            .set_material(id, Some(MaterialComponent::new("tile")));
-        let before = rusty_edit::to_scene_data(&scene);
-
-        scene.begin_edits();
-        let delete = MaterialAction::Delete("tile".into());
-        assert!(apply(&mut editor, &mut scene, delete));
-        scene.commit_edits(None);
-        scene.undo();
-        assert_eq!(scene.world.material(id).unwrap().first(), "tile");
-        let after = rusty_edit::to_scene_data(&scene);
-        assert_eq!(
-            serde_json::to_value(after).ok(),
-            serde_json::to_value(before).ok()
-        );
-    }
-
-    #[test]
     fn a_scene_change_drops_the_confirm() {
         let mut editor = EditorUi::new(Default::default());
         let mut scene = Scene::new();

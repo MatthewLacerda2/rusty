@@ -115,8 +115,8 @@ fn take_materials(scene: &mut Scene, data: &mut SceneData) {
 fn drop_old_world(scene: &mut Scene) {
     scene.world.clear();
     scene.reset_loaded();
-    // History names old ids, which the document may reuse.
-    scene.clear_undo();
+    // A load is no edit.
+    scene.forget_edits();
     scene.shader_overrides.clear_all();
     scene.ragdolls = Default::default();
     // Persistent decals: a Play load took them out first; Stop's restore puts its own back.

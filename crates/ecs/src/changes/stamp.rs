@@ -1,5 +1,5 @@
-//! [`World::touch`] notes a column write for the journal and stamps it in one call, so a raw
-//! write cannot do one and forget the other. A subtree's stamping walk runs only while a cursor
+//! [`World::touch`] counts a column write ([`World::writes`]) and stamps it in one call, so a
+//! raw write cannot do one and forget the other. A subtree's stamping walk runs only while a cursor
 //! reads its channel; with none, an `any` keeps `static_revision` moving.
 
 use super::{Activity, Channel, Children, Cut, Layer, WorldPose, STATIC};
@@ -34,7 +34,7 @@ impl Scratch {
 impl World {
     pub(crate) fn touch<T: Channel>(&mut self, id: u32) {
         const { assert!(T::COLUMN, "a derived channel is stamped at its source") };
-        self.note(id);
+        self.wrote();
         if T::STATIC_GEOMETRY && self.is_static(id) {
             self.static_geometry_moved();
         }
@@ -49,7 +49,7 @@ impl World {
     /// Called before the row is written, so a removal stamps the columns it had; a placement then
     /// stamps the new row's with [`World::stamp_carried`].
     pub(crate) fn touch_entity(&mut self, id: u32, is_static: bool) {
-        self.note(id);
+        self.wrote();
         if is_static {
             self.stamp_static(id);
         }

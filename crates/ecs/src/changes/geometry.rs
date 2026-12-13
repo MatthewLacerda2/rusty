@@ -20,7 +20,7 @@ pub struct StaticGeometry {
 }
 
 impl StaticGeometry {
-    /// `true` too on `Rebuild` (a clear, an Undo step, another World).
+    /// `true` too on `Rebuild` (a clear, another World).
     pub fn changed(&mut self, w: &World) -> bool {
         let held = w.read(&mut self.pose, |log, seen| log.skip(seen).then_some(()));
         let now = w.changes.borrow().static_geometry;

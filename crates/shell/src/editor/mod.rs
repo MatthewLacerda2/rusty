@@ -3,6 +3,7 @@ pub mod capture;
 mod cursor_release;
 #[cfg(feature = "dev")]
 pub mod demo;
+mod edits;
 mod game_focus;
 mod icon;
 mod last_scene;
@@ -11,7 +12,6 @@ mod paint;
 mod start;
 mod sync;
 mod title;
-mod undo;
 mod undrawn;
 mod viewport;
 mod watch;

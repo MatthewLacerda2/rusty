@@ -13,7 +13,8 @@ pub enum Class {
     DiskRecord,
     /// The meshes' write-log stamp; every applied document re-stamps it.
     Follow,
-    History,
+    /// Whether an edit landed since the editor looked (`scene::edits`).
+    Edits,
     /// Edit mode's request of the next frame; dropped by Play, Stop, any load.
     Request,
 }
@@ -22,19 +23,12 @@ pub enum Class {
 pub enum Lifecycle {
     Save,
     Stop,
-    Undo,
     Load,
     PlayLoad,
 }
 
 impl Lifecycle {
-    pub const ALL: [Lifecycle; 5] = [
-        Self::Save,
-        Self::Stop,
-        Self::Undo,
-        Self::Load,
-        Self::PlayLoad,
-    ];
+    pub const ALL: [Lifecycle; 4] = [Self::Save, Self::Stop, Self::Load, Self::PlayLoad];
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,12 +41,12 @@ pub enum Outcome {
 
 impl Class {
     pub fn owes(self, lifecycle: Lifecycle) -> Outcome {
-        use Lifecycle::{Load, PlayLoad, Save, Stop, Undo};
+        use Lifecycle::{Load, PlayLoad, Save, Stop};
         use Outcome::{Back, Free, Gone, Left};
         match (self, lifecycle) {
-            (Self::Authored | Self::Entities, Save | Stop | Undo) => Back,
-            (Self::BakeOutput | Self::Selection, Save | Stop) => Back,
-            (Self::BakeOutput | Self::Selection, Undo) => Left,
+            (Self::Authored | Self::Entities | Self::BakeOutput | Self::Selection, Save | Stop) => {
+                Back
+            }
             (Self::Runtime, Save | Stop) => Gone,
             (Self::Runtime, Load) => Free,
             (Self::Runtime | Self::Frame | Self::DiskRecord, PlayLoad) => Left,
@@ -62,10 +56,7 @@ impl Class {
             (Self::Frame, Stop | Load) => Left,
             (Self::Follow, Save) => Gone,
             (Self::Follow, Stop | Load | PlayLoad) => Free,
-            (Self::History, Save | Stop | Load | PlayLoad) => Gone,
-            (Self::History, Undo) => Free,
-            (Self::Request, Save | Stop) => Gone,
-            (_, Undo) => Left,
+            (Self::Edits | Self::Request, Save | Stop) => Gone,
             (_, Load | PlayLoad) => Gone,
         }
     }
@@ -79,7 +70,7 @@ impl Class {
 /// incoming one.
 pub fn promise(class: Class, keyed: Keyed, lifecycle: Lifecycle) -> Outcome {
     match (keyed, lifecycle) {
-        (Keyed::Dropped | Keyed::Restored, Lifecycle::PlayLoad) => Outcome::Gone,
+        (Keyed::Dropped, Lifecycle::PlayLoad) => Outcome::Gone,
         _ => class.owes(lifecycle),
     }
 }
@@ -87,9 +78,8 @@ pub fn promise(class: Class, keyed: Keyed, lifecycle: Lifecycle) -> Outcome {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Keyed {
     No,
+    /// Dropped by the despawn door with its entity.
     Dropped,
-    /// Put back with its entity when the Destroy is undone.
-    Restored,
     /// Checked against a fingerprint on use: a despawn or Play load leaves it.
     Checked,
 }

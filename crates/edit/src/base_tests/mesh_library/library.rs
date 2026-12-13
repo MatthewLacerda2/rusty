@@ -1,5 +1,5 @@
-//! The scene mesh library across save and load, Play and Stop, Undo, a
-//! prefab and a Mesh collider.
+//! The scene mesh library across save and load, Play and Stop, a prefab and
+//! a Mesh collider.
 
 use glam::Vec3;
 
@@ -73,23 +73,6 @@ fn stop_drops_a_play_mesh_and_puts_the_edit_one_back() {
         mesh.revision > played,
         "newer than Play's, so the renderer re-uploads"
     );
-}
-
-#[test]
-fn undo_of_a_replace_brings_the_old_geometry_back_with_a_newer_revision() {
-    let (mut scene, id) = scene_drawing(tetra());
-    scene.begin_edits();
-    scene.define_mesh("piece", triangle(1.0)).unwrap();
-    scene.commit_edits(Some("Replace"));
-    let replaced = scene.world.mesh(id).unwrap().revision;
-    assert_eq!(scene.undo().as_deref(), Some("Replace"));
-    assert_eq!(vertex_count(&scene, id), 4);
-    let mesh = scene.world.mesh(id).unwrap();
-    assert!(mesh.revision > replaced);
-    assert_eq!(mesh.revision, scene.meshes["piece"].revision);
-    drop(mesh);
-    scene.redo();
-    assert_eq!(vertex_count(&scene, id), 3);
 }
 
 #[test]

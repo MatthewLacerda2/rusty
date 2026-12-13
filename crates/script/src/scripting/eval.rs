@@ -2,9 +2,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::manager::ScriptManager;
 
-/// Characters of a console line kept as its edit step's name.
-const STEP_NAME_CHARS: usize = 60;
-
 impl ScriptManager {
     /// A REPL line is first tried as an expression (`return <line>`) so values are
     /// echoed back; if that fails to compile it is run as a statement (assignments,
@@ -23,10 +20,11 @@ impl ScriptManager {
 
         let line = super::HostCall::Eval(trimmed.to_string());
         self.journal.borrow_mut().push(line);
-        // One line, one Undo step; open hand edits become their own. Not in Play.
+        // One line, one edit window, for the unsaved mark; open hand edits close first. Not in
+        // Play.
         let recorded = {
             let mut scene = self.cells.scene.borrow_mut();
-            scene.commit_edits(None);
+            scene.commit_edits();
             let recorded = !scene.is_playing();
             if recorded {
                 scene.begin_edits();
@@ -35,8 +33,7 @@ impl ScriptManager {
         };
         let result = eval_line(lua, trimmed).map_err(|e| e.to_string());
         if recorded {
-            let step: String = trimmed.chars().take(STEP_NAME_CHARS).collect();
-            self.cells.scene.borrow_mut().commit_edits(Some(&step));
+            self.cells.scene.borrow_mut().commit_edits();
         }
         result
     }

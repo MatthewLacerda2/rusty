@@ -1,4 +1,4 @@
-//! Bone lengths through a save and load, a prefab, Play/Stop and Undo: the factors and the
+//! Bone lengths through a save and load, a prefab and Play/Stop: the factors and the
 //! lengthened rest they give come back alike.
 
 use glam::Vec3;
@@ -90,22 +90,6 @@ fn play_and_stop_restore_the_edit_mode_lengths() {
         .expect("a bone of the rig");
     snapshot.restore(&mut scene);
     let hero = scene.find_entity_by_name("Hero").expect("the hero is back");
-    assert_eq!(
-        (factor(&scene, hero), tip(&scene, hero)),
-        (Some(1.5), rest * 1.5)
-    );
-}
-
-#[test]
-fn undo_puts_back_the_factor_and_the_rest() {
-    let (mut scene, hero, rest) = long_hero("lengths_undo");
-    scene.begin_edits();
-    scene
-        .set_bone_length(hero, "Joint0", 1.0)
-        .expect("a bone of the rig");
-    assert!(scene.commit_edits(Some("Bone length")));
-    assert_eq!((factor(&scene, hero), tip(&scene, hero)), (Some(1.0), rest));
-    scene.undo();
     assert_eq!(
         (factor(&scene, hero), tip(&scene, hero)),
         (Some(1.5), rest * 1.5)

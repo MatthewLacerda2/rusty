@@ -1,8 +1,8 @@
-//! Which focus holds the editor's edit step open: only a text field. The
+//! Which focus holds the editor's edit window open: only a text field. The
 //! viewport and a slider keep focus after their gesture, and the console after
-//! Enter; neither may leave a step open. And Ctrl+Z steps nothing back: there is no Undo.
+//! Enter; neither may leave a window open. And Ctrl+Z takes nothing back.
 
-use super::{repl_input_id, shortcuts, typing_holds_step};
+use super::{repl_input_id, shortcuts, typing_holds_edits};
 use crate::EditorUi;
 use rusty_edit::authoring::create_entity;
 use rusty_scene::Scene;
@@ -20,7 +20,7 @@ enum Focus {
 /// Console`), focusing the one `focus` names.
 fn pass(ctx: &egui::Context, focus: Focus, input: egui::RawInput, then: impl FnOnce()) {
     ctx.begin_pass(input);
-    egui::Area::new(egui::Id::new("undo_focus")).show(ctx, |ui| {
+    egui::Area::new(egui::Id::new("held_focus")).show(ctx, |ui| {
         let button = ui.button("slider");
         let mut text = String::new();
         let mut field = egui::TextEdit::singleline(&mut text);
@@ -37,13 +37,13 @@ fn pass(ctx: &egui::Context, focus: Focus, input: egui::RawInput, then: impl FnO
     ctx.end_pass().textures_delta.clear();
 }
 
-/// Press Ctrl+Z with `focus` held; whether the scene's last step is still recorded,
-/// and whether the focus would hold an editor step open.
+/// Press Ctrl+Z with `focus` held; whether the crate made before is still there,
+/// and whether the focus would hold the editor's edit window open.
 fn press_ctrl_z(focus: Focus) -> (bool, bool) {
     let mut scene = Scene::new();
     scene.begin_edits();
-    create_entity(&mut scene, "Crate", None);
-    scene.commit_edits(None);
+    let made = create_entity(&mut scene, "Crate", None);
+    scene.commit_edits();
     let mut editor = EditorUi::new(Default::default());
     let ctx = egui::Context::default();
     pass(&ctx, focus, Default::default(), || {});
@@ -57,23 +57,23 @@ fn press_ctrl_z(focus: Focus) -> (bool, bool) {
     });
     let mut holds = false;
     pass(&ctx, focus, input, || {
-        holds = typing_holds_step(&ctx);
+        holds = typing_holds_edits(&ctx);
         shortcuts(&mut editor, &ctx, &mut scene);
     });
-    (scene.undo_name().is_some(), holds)
+    (scene.world.contains(made), holds)
 }
 
 #[test]
-fn a_widget_keeping_focus_after_its_gesture_holds_no_step_and_ctrl_z_does_nothing() {
+fn a_widget_keeping_focus_after_its_gesture_holds_no_edit_open_and_ctrl_z_does_nothing() {
     assert_eq!(press_ctrl_z(Focus::Widget), (true, false));
 }
 
 #[test]
-fn a_text_field_holds_the_step_while_typed_into() {
+fn a_text_field_holds_the_edit_open_while_typed_into() {
     assert_eq!(press_ctrl_z(Focus::TextField), (true, true));
 }
 
 #[test]
-fn the_console_edits_its_own_text_but_holds_no_step_open() {
+fn the_console_edits_its_own_text_but_holds_no_edit_open() {
     assert_eq!(press_ctrl_z(Focus::Console), (true, false));
 }

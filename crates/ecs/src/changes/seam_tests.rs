@@ -70,14 +70,14 @@ fn a_refreshed_collider_box_is_not_a_collider_edit() {
 }
 
 #[test]
-fn restoring_a_live_entity_names_it_and_its_subtree() {
+fn replacing_a_live_entity_names_it_and_its_subtree() {
     let (mut w, [root, mid, leaf, _]) = chain();
     let mut local = w.change_cursor::<TransformComponent>();
     let mut poses = w.change_cursor::<WorldPose>();
-    let before = w.record(root).expect("live");
+    let before = w.entity_document(root).expect("live");
     w.transform_mut(root).expect("live").position.x = 4.0;
     let _ = (w.changes(&mut local), w.changes(&mut poses));
-    w.restore_entity(before.doc, before.seq);
+    w.replace_entity(before);
     assert_eq!(w.changes(&mut local), Changes::Ids(vec![root]));
     assert_eq!(w.changes(&mut poses), Changes::Ids(vec![root, mid, leaf]));
 }

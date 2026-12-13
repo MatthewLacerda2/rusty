@@ -1,5 +1,4 @@
-//! Undo records a mesh without geometry; a restore takes it from the live mesh of the
-//! same source.
+//! A prefab diff keeps a mesh without geometry; a restore takes it from the live mesh.
 
 use super::{MeshComponent, MeshRevision, Vertex};
 
@@ -67,7 +66,7 @@ impl MeshComponent {
         }
     }
 
-    /// Whether a restore keeps the live geometry, in-place edits included (no Undo step).
+    /// Whether a restore may keep the live geometry, in-place edits included.
     pub fn same_source(&self, other: &Self) -> bool {
         self.primitive_type == other.primitive_type
             && self.asset_ref == other.asset_ref

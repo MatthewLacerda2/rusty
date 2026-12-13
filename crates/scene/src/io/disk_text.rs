@@ -11,7 +11,7 @@ use crate::Scene;
 #[derive(Clone, Default)]
 pub struct DiskText {
     pub(super) last: RefCell<BTreeMap<String, Record>>,
-    pub(crate) saves: crate::undo::Saves,
+    pub(crate) saves: crate::edits::Saves,
 }
 
 #[derive(Clone)]
