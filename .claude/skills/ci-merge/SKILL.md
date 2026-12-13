@@ -56,6 +56,13 @@ scripts` fails when they drift), and `make help` names each gate.
   skip it. `.githooks/pre-push` runs rustfmt on both crates when `HEAD` is pushed
   (`make resolved` runs it by hand). Nothing heavy is caught for you. The full
   list is not run before every push: checkpoint commits stay cheap.
+- **A bug fix's test must fail without the fix.** A PR closing an issue labelled
+  `bug` also meets CI's `fix-proof` job, a hard gate outside `make gates`: its new
+  and changed tests run on the merge base with only its test files laid over it,
+  and one must fail there (or not compile). Run `make fix-proof PR=<n>` before
+  readying; when it says the tests pass without the fix, make one assert what the
+  bug broke. A bug no container reproduces (GPU-only, a real window) writes `Fix
+  proof: none: <why>` on a line of the description (`docs/linting.md`, *Fix proof*).
 - **Human-only checks** go under a heading that starts `For a human`, as `- [ ]`
   items. They never hold the merge; `make checks SINCE=<time>` gathers the
   unticked ones from PRs merged since then. Nothing for a human: no heading, or a

@@ -3,7 +3,7 @@
 This file loads when you work under `.github/scripts/`: the Python behind `make queue`,
 `make queue-status`, `make queue-events`, `make queue-quiet`, `make mergeable`, `make ruleset`, `make blockers`, `make reclaim`, `make checks`, `make conflicts`, `make board`,
 `make coder`, `make coders`, `make shepherd`, `make review-level`, `make rebriefs`, `make coder-cost`, `make mutants-remote`, `make bench-ab` and
-`make test-gpu PR=`, `make round-gates`, and the CI helpers
+`make test-gpu PR=`, `make round-gates`, `make fix-proof`, and the CI helpers
 beside them. The root `CLAUDE.md` keeps the
 project-wide rules (merging is serialized, gates vs. signals, issues and labels); the
 `ci-merge` and `issue-batch` skills say how to *run* this tooling. This file is what a
@@ -55,6 +55,12 @@ coder *changing* it must know.
   decides what to record, and `prose.named`, a token search, how a recorded
   blocker no body states is reported. Prose never deletes: `--lift`, with both
   numbers given, is the only removal.
+- **`.github/scripts/fixproof/` is `make fix-proof`** (CI's `fix-proof` job): which
+  files are tests and which tests a diff touches (`select.py`), the merge base with
+  only those files laid over it (`tree.py`), the runs and what they read
+  (`runs.py`), and the verdict (`__init__.py`); `fix_proof.py` is the command line
+  and its I/O. A test never builds: it fakes the runner, or proves a throwaway
+  Python repository (`tests/fix_proof/fixtures.py`).
 - **GitHub over REST, so the scripts run in cloud sessions.** There GraphQL answers
   403, and `gh pr view/list`, `gh issue list` and `gh repo view` with `--json` are
   GraphQL. New calls go through `gh api repos/{owner}/{repo}/…`, paging with an

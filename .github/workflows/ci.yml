@@ -510,6 +510,80 @@ jobs:
       - name: Check the fuzz target (stable, the root lock's versions)
         run: make fuzz-check
 
+  # A bug fix's test must fail without the fix (#2821). Review rounds kept
+  # finding tests that could not (an env check that passes if the sandbox
+  # regresses, an exact-arithmetic test): this runs them where the fix is not.
+  # On a pull request that closes an issue labelled `bug`, the PR's new and
+  # changed tests run on its merge base with only its test files laid over it
+  # (`make fix-proof PR=<n>`; `.github/scripts/fixproof/` has the rule and the
+  # exception, a `Fix proof: none: <why>` line in the description). Any other
+  # pull request passes at the first step, before a toolchain is installed. A
+  # dispatch (a proof run, the queue's) finds the open pull request by its
+  # branch, and a scheduled one or a train's finds none and passes; a push to
+  # `main` has no fix to prove, and a Markdown-only change no test.
+  fix-proof:
+    needs: changes
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    if: >-
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
+      needs.changes.outputs.code != 'false'
+    permissions:
+      contents: read
+      pull-requests: read  # the description and its closing keywords
+      issues: read         # the closed issues' labels
+    env:
+      # The selected tests may render: lavapipe is installed below, and a
+      # missing adapter fails them instead of skipping them green.
+      RUSTY_REQUIRE_GPU: "1"
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      # The whole history: the merge base of the head and `main` is computed here.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Does this pull request close a bug?
+        id: decide
+        run: python3 .github/scripts/fix_proof.py --decide ${PR:+--pr "$PR"} ${PR:---branch "$BRANCH"}
+      - name: Toolchain (from rust-toolchain.toml)
+        if: steps.decide.outputs.prove == 'true'
+        run: rustup show
+      # Restores the `dev` suite's cache `main` saves from `build-test`, never
+      # saves one (the repository's cache is past its quota): rust-cache keys on
+      # `shared-key` and a hash of the env vars it reads (those starting with
+      # `RUST`, which `RUSTY_*` do), so the key and those vars are build-test's
+      # `dev` entry's. A difference only misses the cache, and the build is cold.
+      - name: Cache cargo registry + target
+        if: steps.decide.outputs.prove == 'true'
+        uses: Swatinem/rust-cache@v2
+        env:
+          RUSTY_REQUIRE_OIDN: "1"
+          RUSTY_OIDN: ${{ github.workspace }}/../oidn
+        with:
+          shared-key: dev-build-test
+          save-if: false
+      - name: System libs for winit/wgpu builds
+        if: steps.decide.outputs.prove == 'true'
+        uses: ./.github/actions/system-libs
+        with:
+          packages: pkg-config libxkbcommon-dev libwayland-dev libudev-dev libasound2-dev
+      - name: Software Vulkan driver (lavapipe)
+        if: steps.decide.outputs.prove == 'true'
+        uses: ./.github/actions/system-libs
+        with:
+          packages: mesa-vulkan-drivers libvulkan1
+      - name: Install cargo-nextest
+        if: steps.decide.outputs.prove == 'true'
+        uses: ./.github/actions/install-tool
+        with:
+          tool: cargo-nextest
+      - name: Run the fix's tests on the merge base
+        if: steps.decide.outputs.prove == 'true'
+        run: python3 .github/scripts/fix_proof.py --in-place ${PR:+--pr "$PR"} ${PR:---branch "$BRANCH"}
+
   # The single required status check for ci.yml (issue #229). `main`'s ruleset,
   # kept as code in `.github/rulesets/main.json` (#491; `make ruleset` checks it is
   # live), requires THIS job from GitHub Actions, not build-test / deny by name, and not strict (the queue may merge a head behind a
@@ -533,7 +607,7 @@ jobs:
   # report a run where nothing was checked as green. That happened on every
   # post-merge run until #480 (`changes` failed, `ci-gate` said success).
   ci-gate:
-    needs: [changes, build-test, blender, deny, fuzz-check]
+    needs: [changes, build-test, blender, deny, fuzz-check, fix-proof]
     # `!cancelled()`, not `always()` (#515): a failed or skipped gating job still
     # reaches this gate and fails it, but a run cancelled because a newer push
     # superseded it (#482) leaves no red `ci-gate` beside the live one.
