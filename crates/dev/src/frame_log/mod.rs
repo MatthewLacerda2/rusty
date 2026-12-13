@@ -17,7 +17,8 @@ mod head;
 mod held;
 pub mod read;
 mod record;
-mod segments;
+pub(crate) mod segments;
+pub(crate) mod shared;
 pub mod writer;
 
 pub use read::{read, LogQuery, LogRead};

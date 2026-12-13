@@ -165,7 +165,7 @@ first.
 - **Reproducible**: run again on an unchanged scene, it writes the same lightmaps,
   light probes, occlusion and reflection cubes, byte for byte; only the bake reports
   beside them (`<scene>.bake/`, their times) change. A reflection capture reads no
-  earlier bake's cubes and sees the scene at time zero (`Reflection.md`, *Bake*).
+  earlier bake's cubes and sees the scene at time zero (`Reflection.md`, *A bake is reproducible*).
 - **In the editor** the lightmap step runs in the background (#808) with a progress
   bar and **Cancel**, and **progressively** (#1970, *Progressive bake*, below): the
   whole scene sharpens in place pass by pass. A cancelled run writes nothing and keeps
@@ -539,10 +539,8 @@ lighting settings (above), whose defaults are the ones listed here.
   writes the scene's previous lightmaps, never a preview, and **Cancel** puts them
   back and removes the preview pages. Edits during the bake reach those hidden
   lightmaps: a deleted entity leaves them and the preview, and
-  `Lighting.ClearLightmaps()` clears them and the preview. The finished bake still
-  keeps the deleted entity's new entry, so an Undo of the delete brings it back lit by
-  this bake; a save writes no entry for an entity the scene no longer holds. Each shown pass
-  costs a display denoise and a preview write, so a smaller `samplesPerPass`
+  `Lighting.ClearLightmaps()` clears them and the preview. A save writes no entry for
+  an entity the scene no longer holds. Each shown pass costs a display denoise and a preview write, so a smaller `samplesPerPass`
   refreshes more often and bakes a little longer. Until the first pass is done the
   card says `first pass`. The texels' state between passes
   is held once, updated in place.

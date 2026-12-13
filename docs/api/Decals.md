@@ -55,8 +55,7 @@ Decals.Spawn(px, py, pz, nx, ny, nz, { material = "blood", size = 1.2, rotation 
 - **`owner`** (an entity id): the decal sticks to that entity. Its box is kept in
   the entity's space, so a bullet hole on a swinging door, a sliding crate or a
   moving car stays on it. While the owner is inactive its decals are hidden (they
-  come back with it); when it is destroyed they are dropped with it, and in the
-  editor an Undo of that Destroy brings them back (#1649). Any entity works,
+  come back with it); when it is destroyed they are dropped with it. Any entity works,
   including a skinned character's **bone** (bones are GameObjects): the mark
   follows that bone rigidly, though it does not bend with the skin around a joint.
   Without an owner a decal stays where it was stamped in world space.

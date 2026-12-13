@@ -288,9 +288,13 @@ premise costs a review round. Before writing a brief:
   on every change never finishes behind something that changes every few ticks;
   and when it makes state process-wide, it says which tests reset that state;
 - a brief for work with a lifecycle (something written, offered, restored,
-  settled, pruned, retried) tables every event against every state, each cell
-  what happens, and asks for a test per cell: a reviewer otherwise finds the
-  missing cells one round at a time;
+  settled, pruned, retried) asks for its invariant on the lifecycle matrix
+  (`docs/testing.md`, *Lifecycle matrix*), which checks it after Play/Stop,
+  save/load, an additive scene, a floating-origin shift and a reload, and every
+  ordered pair; a state the matrix's events don't reach (a retry, a prune) is a row
+  added to its `EVENTS` or, for one change only, a table in the brief, each cell
+  what happens and a test per cell: a reviewer otherwise finds the missing cells
+  one round at a time;
 - verify any claim about a platform or a tool in one command (what a path may
   hold, say);
 - a decision resting on a count or a limit (runners, memory, minutes) writes out

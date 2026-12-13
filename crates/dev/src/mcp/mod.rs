@@ -1,5 +1,6 @@
 pub mod attach;
 pub mod bench;
+pub mod call_log;
 pub mod embed;
 pub mod progress;
 pub mod protocol;
@@ -14,6 +15,7 @@ use std::rc::Rc;
 use serde_json::{json, Value};
 
 use crate::session::Session;
+use call_log::CallLog;
 use protocol::Incoming;
 
 pub trait EvalBackend {
@@ -43,6 +45,16 @@ pub fn run<R: BufRead, W: Write + 'static>(
     input: R,
     output: W,
 ) -> std::io::Result<()> {
+    serve(backend, input, output, &CallLog::off())
+}
+
+/// [`run`], writing one record per `tools/call` to the call log (`docs/mcp.md`, *The call log*).
+pub fn serve<R: BufRead, W: Write + 'static>(
+    backend: &dyn EvalBackend,
+    input: R,
+    output: W,
+    calls: &CallLog,
+) -> std::io::Result<()> {
     let output = Rc::new(RefCell::new(output));
     for line in input.lines() {
         let line = line?;
@@ -50,7 +62,8 @@ pub fn run<R: BufRead, W: Write + 'static>(
             continue;
         }
         let token = progress::token(&line);
-        if let Some(response) = progress::reporting(token, &output, || handle_line(backend, &line))
+        if let Some(response) =
+            progress::reporting(token, &output, || handle_line(backend, &line, calls))
         {
             let mut output = output.borrow_mut();
             writeln!(output, "{response}")?;
@@ -60,22 +73,33 @@ pub fn run<R: BufRead, W: Write + 'static>(
     Ok(())
 }
 
-fn handle_line(backend: &dyn EvalBackend, line: &str) -> Option<String> {
+fn handle_line(backend: &dyn EvalBackend, line: &str, calls: &CallLog) -> Option<String> {
     match protocol::parse(line) {
         Some(Incoming::Request { id, method, params }) => {
-            Some(dispatch(backend, &id, &method, &params))
+            Some(dispatch(backend, &id, &method, &params, calls))
         }
         Some(Incoming::Notification) => None,
         None => Some(protocol::parse_error()),
     }
 }
 
-fn dispatch(backend: &dyn EvalBackend, id: &Value, method: &str, params: &Value) -> String {
+fn dispatch(
+    backend: &dyn EvalBackend,
+    id: &Value,
+    method: &str,
+    params: &Value,
+    calls: &CallLog,
+) -> String {
     let outcome: Result<Value, (i64, String)> = match method {
         "initialize" => Ok(initialize(params)),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(tools::tools_list()),
-        "tools/call" => tools::tools_call(backend, params),
+        "tools/call" => {
+            let started = calls.begin();
+            let outcome = tools::tools_call(backend, params);
+            calls.finish(started, params, &outcome);
+            outcome
+        }
         "resources/list" => Ok(resources::resources_list()),
         "resources/read" => resources::resources_read(params),
         other => Err((-32601, format!("Method not found: {other}"))),
@@ -120,7 +144,7 @@ mod tests {
     fn initialize_echoes_version_and_identifies_the_server() {
         let s = session();
         let req = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}"#;
-        let resp = parse_line(&handle_line(&s, req).unwrap());
+        let resp = parse_line(&handle_line(&s, req, &CallLog::off()).unwrap());
         assert_eq!(resp["id"], json!(1));
         assert_eq!(resp["result"]["protocolVersion"], "2025-03-26");
         assert_eq!(resp["result"]["serverInfo"]["name"], "rusty-session");
@@ -139,7 +163,7 @@ mod tests {
     fn initialize_defaults_the_protocol_version() {
         let s = session();
         let req = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#;
-        let resp = parse_line(&handle_line(&s, req).unwrap());
+        let resp = parse_line(&handle_line(&s, req, &CallLog::off()).unwrap());
         assert_eq!(resp["result"]["protocolVersion"], "2024-11-05");
     }
 
@@ -147,14 +171,14 @@ mod tests {
     fn a_notification_produces_no_response() {
         let s = session();
         let note = r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#;
-        assert!(handle_line(&s, note).is_none());
+        assert!(handle_line(&s, note, &CallLog::off()).is_none());
     }
 
     #[test]
     fn ping_returns_an_empty_result() {
         let s = session();
         let req = r#"{"jsonrpc":"2.0","id":9,"method":"ping"}"#;
-        let resp = parse_line(&handle_line(&s, req).unwrap());
+        let resp = parse_line(&handle_line(&s, req, &CallLog::off()).unwrap());
         assert_eq!(resp["result"], json!({}));
     }
 
@@ -162,14 +186,14 @@ mod tests {
     fn an_unknown_method_is_method_not_found() {
         let s = session();
         let req = r#"{"jsonrpc":"2.0","id":2,"method":"no/such"}"#;
-        let resp = parse_line(&handle_line(&s, req).unwrap());
+        let resp = parse_line(&handle_line(&s, req, &CallLog::off()).unwrap());
         assert_eq!(resp["error"]["code"], json!(-32601));
     }
 
     #[test]
     fn a_malformed_line_yields_a_parse_error() {
         let s = session();
-        let resp = parse_line(&handle_line(&s, "{ not json").unwrap());
+        let resp = parse_line(&handle_line(&s, "{ not json", &CallLog::off()).unwrap());
         assert_eq!(resp["id"], Value::Null);
         assert_eq!(resp["error"]["code"], json!(-32700));
     }

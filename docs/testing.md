@@ -355,6 +355,46 @@ its check and its command changed to match).
   constructor (`MeshComponent::new(primitive, vertices, indices)`), or say why every
   field is the point with `// lint: allow(full-literal) <why>`.
 
+## Lifecycle matrix
+A change that works on its own often breaks when it meets one of the engine's
+lifecycle events: Play and Stop, a save and load, an additive scene beside the active
+one, a floating-origin shift. A change that writes, restores or shifts state is
+checked across all of them with `tests/lifecycle/` (dev builds), instead of a
+hand-picked scenario or two:
+
+```rust
+crate::lifecycle::Matrix::new(|cell| {
+    // Build the scene: `cell.scene()` directly, or `cell.run("Scene.CreateEntity('Box')")`.
+})
+.check("the Box keeps its layer", |cell| {
+    // Read through `cell.scene()` or `cell.eval(line)`; `Err` says what it found.
+    Ok(())
+})
+.holds();
+```
+
+- **What runs.** A fresh headless session (`dev::session::Session`, the one the MCP
+  drives) per ordered pair of events: the setup, a save to the cell's own file, then
+  the checks after the setup, after the first event and after the second. Every event
+  alone and every ordered pair, the same event twice included, is a cell.
+- **The events** are the rows of `lifecycle::events::EVENTS`: Play then Stop; Save
+  then load the saved file (`"Single"`); an additive scene loaded then unloaded; a
+  floating-origin shift during Play then Stop; the scene reloaded from disk with an
+  unsaved edit thrown away. Each confirms what it can (Play began and stopped, the
+  additive scene joined and left, the World shifted, the edit is gone), so a green
+  cell is not an event that silently did nothing.
+- **A failure names its cell and check**: `after Play, then Stop → Save, then load the
+  saved file: Grunt is on layer 3: it is on 0`. `holds` panics listing every failed
+  cell; `failures` returns them, for a test of the matrix itself
+  (`lifecycle::catches`). A pair whose first event already failed is not run on, and
+  a cell two pairs share is reported once.
+- **Name entities, don't hold ids**, in a check: read by name
+  (`scene.find_entity_by_name`), as a load is free to renumber.
+- **Adding an event** is a row in `EVENTS`, a name and a `fn(&mut Cell)` that drives
+  it through the session's Lua (`Cell::run`, as the MCP sends a command) and returns
+  `Err` when it did not happen; every matrix picks it up. Cells grow as the square of
+  the rows, each a session that boots in milliseconds.
+
 ## The test runner: cargo-nextest
 `make test` and CI run the suite with [cargo-nextest](https://nexte.st) (#484),
 configured in `.config/nextest.toml`. Install it once: `cargo install --locked

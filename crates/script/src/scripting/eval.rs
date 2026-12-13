@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::manager::ScriptManager;
 
-/// Characters of a console line kept as its Undo step's name (`Editor.UndoName`).
+/// Characters of a console line kept as its edit step's name.
 const STEP_NAME_CHARS: usize = 60;
 
 impl ScriptManager {

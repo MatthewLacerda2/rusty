@@ -261,11 +261,8 @@ The tools describe themselves; what they don't say:
   and `snapshot`, then `Editor.ExitPlay()` to get the authored scene back and
   `Time.Resume()` last, so the next Play runs live (`docs/api/Editor.md`). Globals
   set before a switch are gone after it;
-- every edit-mode `eval` that changes something is one Undo step: `Editor.Undo()`
-  takes back the last one (the operator's Ctrl+Z does the same), without reloading
-  the scene and losing other unsaved work. The history is cleared when Play starts
-  and when a scene loads, so an edit made before a play-test can't be undone after
-  it (`docs/api/Editor.md`);
+- There is no Undo: to take a change back, edit it back, or reload the saved scene
+  (`Scene.Load`);
 - a long bake (a Dust2-sized `Lighting.Generate()` takes over 30 minutes, past the
   client's tool timeout): attached to the editor, start it with
   `Lighting.GenerateAsync()`, which returns at once, poll `Lighting.IsRunning()`

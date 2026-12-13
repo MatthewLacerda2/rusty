@@ -65,10 +65,8 @@ impl EditorFrontend {
             || self.editor_ui.rect_drag.is_some()
     }
 
-    /// Reading resets `history_stepped`: an Undo or Redo, whose shortcut egui consumed.
-    fn touched(&mut self) -> bool {
-        let stepped = std::mem::take(&mut self.editor_ui.history_stepped);
-        stepped || self.egui_ctx.input(|i| i.events.iter().any(is_user_input))
+    fn touched(&self) -> bool {
+        self.egui_ctx.input(|i| i.events.iter().any(is_user_input))
     }
 }
 

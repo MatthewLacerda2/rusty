@@ -20,7 +20,9 @@ orchestrator only the verdicts that ask something of it:
   left to `quiet.ready_line` on its log line, as before, and is not read
   again until it moves (`updated_at`). One that owes a `Needs:` is named by
   the poll too ([`Shepherding.owing`], once per head, `owes` in `quiet.json`),
-  whatever its label or verdict, and on a head a shepherd was started on (#2796:
+  whatever its `queue` label or verdict (but for the `hold` label or a `round` or
+  `hold` verdict on its head: `quiet.ready_line` leaves those to whoever acts on them),
+  and on a head a shepherd was started on (#2796:
   a shepherd's reread posted `Needs:` and `Verdict: queue` on a pull request
   already ready, so no "turned ready" line came, the watch read it as queued,
   the queue refused it as owed, and nobody said a word for an hour). No shepherd
