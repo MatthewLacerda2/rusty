@@ -25,6 +25,22 @@ class Rule3Risk(unittest.TestCase):
             with self.subTest(body):
                 self.assertEqual(pick("bug", body=body), model.Choice(model.MODEL, why))
 
+    def test_a_sentences_full_stop_is_not_part_of_the_path(self):
+        self.assertEqual(pick("bug", body="Seed it in crates/core/src/random.rs.").why,
+                         "names `crates/core/src/random.rs`, under determinism")
+        self.assertIn("whose directory `crates/foliage/`", pick(body="Add crates/foliage.").why)
+
+    def test_a_sensitive_directory_named_without_its_slash_is_opus(self):
+        for body, named in (("Work in `crates/physics`.", "crates/physics"),
+                            ("in `crates/physics/src` now", "crates/physics/src"),
+                            ("tools/lint/src/determinism", "tools/lint/src/determinism")):
+            with self.subTest(body):
+                self.assertEqual(pick("bug", body=body).model, model.MODEL)
+                self.assertIn(f"names `{named}`, under", pick(body=body).why)
+        self.assertEqual(pick(body="`crates/scene/src/io`").why,
+                         "names `crates/scene/src/io`, under stored format (the scene file)")
+        self.assertEqual(sensitive.reasons_for("crates/physics-extra/src/a.rs"), [])
+
     def test_a_stored_format_marker_covers_its_module(self):
         picked = pick("bug", body="Touch `crates/scene/src/io/save.rs`.")
         self.assertEqual(picked.why, "names `crates/scene/src/io/save.rs`, under stored format (the scene file)")

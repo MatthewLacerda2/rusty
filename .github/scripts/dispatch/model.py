@@ -160,8 +160,9 @@ def labelled(issue: dict) -> str | None:
 
 
 def named_paths(body: str) -> list[str]:
-    """Every repository path the body names, in order, once each."""
-    return list(dict.fromkeys(found.group(1) for found in PATH.finditer(body)))
+    """Every repository path the body names, in order, once each; a sentence's full stop after
+    it (`crates/core/src/random.rs.`) is not part of it."""
+    return list(dict.fromkeys(found.group(1).rstrip(".") for found in PATH.finditer(body)))
 
 
 def new_directory(path: str, dirs: frozenset[str]) -> str | None:
@@ -236,4 +237,5 @@ def stop(issue: dict) -> str | None:
     if set(MODELS) & board.names(issue.get("labels")):
         return None
     return (f"its only kind label is `{DOCUMENTATION}`: the orchestrator writes it (CLAUDE.md, the orchestrator "
-            "writes a doc PR itself); --force launches a Haiku coder, a model label or `Model:` line another")
+            "writes a doc PR itself); --force launches a Haiku coder unless the body names a risk, a model label "
+            "or `Model:` line another")

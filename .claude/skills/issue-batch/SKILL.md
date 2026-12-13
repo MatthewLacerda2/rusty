@@ -63,7 +63,7 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   draft and `make coder` refuses a further `Round: review` (`ARGS=--force` launches
   anyway; `dispatch/stage.py` `REVIEWS`). An issue whose only kind label is
   `documentation`, with no model label or `Model:` line, is not dispatched: the
-  orchestrator writes it (`ARGS=--force` launches a Haiku coder anyway). The `Agent` tool's types are in `.claude/agents/`: `coder` (a local
+  orchestrator writes it (`ARGS=--force` launches a Haiku coder anyway, unless the body names a risk). The `Agent` tool's types are in `.claude/agents/`: `coder` (a local
   coder) and `reviewer` on the latest Opus, `merge-fixer` (a hand-back's
   mechanical fix) and `sketcher` (a throwaway scene or prototype) on Sonnet; `agent-docs` holds the pins
   (`agent_docs::agent::PINS`) and a concrete `model:` on every definition.

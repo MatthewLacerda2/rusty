@@ -93,6 +93,8 @@ TABLE: dict[str, tuple[str, ...]] = {
 }
 
 MARKER = "//! stored-format:"
+#: Who speaks on stderr: both `make review-level` and `make coder` read the markers.
+TOOL = "sensitive paths"
 #: `git grep -E` for a marker line, indented or not.
 PATTERN = r"^[[:space:]]*//! stored-format:"
 
@@ -103,8 +105,9 @@ def covering(path: str, marked: dict[str, str]) -> str | None:
     Both sides are read at their module paths."""
     path = modules.module_path(path)
     marked = {modules.module_path(p): why for p, why in marked.items()}
-    if path in marked:
-        return marked[path]
+    for own in (path, f"{path}/mod.rs"):
+        if own in marked:
+            return marked[own]
     parent = path
     while "/" in parent:
         parent = parent.rsplit("/", 1)[0]
@@ -129,7 +132,7 @@ def tree_markers(rev: str | None = "origin/main", cwd=None) -> dict[str, str]:
     done = subprocess.run(["git", "grep", "-I", "-E", "--full-name", "-e", PATTERN, *tree, "--", "src", modules.CRATES],
                           capture_output=True, text=True, check=False, cwd=cwd)
     if done.returncode not in (0, 1):
-        print(f"review-level: cannot read {rev or 'the working tree'}'s markers"
+        print(f"{TOOL}: cannot read {rev or 'the working tree'}'s markers"
               + ("; reading the working tree" if rev else ""), file=sys.stderr)
         return tree_markers(None, cwd) if rev else {}
     marked = {}
@@ -140,16 +143,20 @@ def tree_markers(rev: str | None = "origin/main", cwd=None) -> dict[str, str]:
         if (why := parse_marker(text)) is not None:
             marked[path] = why
     if not marked:
-        print(f"review-level: no stored-format marker in {rev or 'the working tree'}", file=sys.stderr)
+        print(f"{TOOL}: no stored-format marker in {rev or 'the working tree'}", file=sys.stderr)
     return marked
 
 
 def reasons_for(path: str, marked: dict[str, str] | None = None) -> list[str]:
     """Each responsibility of [`TABLE`] that `path` falls under, then the stored
-    format a marker covering it names."""
+    format a marker covering it names. A directory named without its `/` (`crates/physics/src`)
+    is still that directory, and a crate's folder (`crates/physics`) is its `src/`."""
+    path = path.rstrip("/")
+    if modules.crate_module(path) and path.count("/") == 1:
+        path += "/src"
     at = modules.module_path(path)
     reasons = [why for why, entries in TABLE.items()
-               if any(at == (row := modules.module_path(entry)) or (row.endswith("/") and at.startswith(row))
+               if any(at == (row := modules.module_path(entry)) or (row.endswith("/") and f"{at}/".startswith(row))
                       for entry in entries)]
     if (text := covering(path, marked or {})) is not None:
         reasons.append(f"stored format ({text})")
