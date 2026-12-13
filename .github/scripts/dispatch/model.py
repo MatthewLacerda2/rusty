@@ -65,6 +65,9 @@ HAIKU = "claude-haiku-5-5"
 #: What a `Model:` line or a model label may name, and the id it launches.
 MODELS = {"haiku": HAIKU, "opus": MODEL, "sonnet": SONNET}
 
+#: The `reviewer` definition (`.claude/agents/`) that runs on each model: the coder's model reviews its code.
+REVIEWERS = {MODEL: "reviewer", SONNET: "reviewer-sonnet", HAIKU: "reviewer-haiku"}
+
 #: What is refused by name: dearer than the rule allows (#2824).
 REFUSED = ("fable",)
 
