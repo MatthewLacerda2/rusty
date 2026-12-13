@@ -211,8 +211,9 @@ scene's), in HDR with no grade or tonemap. It never sees a camera's post effects
 mode. It culls nothing (neither the baked occlusion nor the depth cull applies to it).
 
 **When it renders**, by its `refreshMode`, Unity's:
-- `"OnAwake"` renders once when the probe's scene loads, when Play starts or stops, or
-  when the probe turns realtime.
+- `"OnAwake"` renders once when the probe's scene loads (or another scene loads or
+  unloads beside it, which moves the probes' indices), when Play starts or stops, or when
+  the probe turns realtime.
 - `"EveryFrame"` renders every frame.
 - `"ViaScripting"` renders only on `Reflection.Render(index)`; a script waits on
   `Reflection.IsFinishedRendering(id)`. Until its first render the probe shows nothing,
