@@ -153,3 +153,9 @@ fn bake_triangle_of(hit: BakeHit) -> u32 {
 fn bake_run_of(hit: BakeHit) -> BakeRun {
     return bake_runs[bake_tris[hit.at].word & BAKE_RUN];
 }
+
+// The hit triangle's face normal, unnormalized (`lightmap::Tri::normal`).
+fn bake_face_of(hit: BakeHit) -> vec3<f32> {
+    let tri = bake_tris[hit.at];
+    return cross(tri.b - tri.a, tri.c - tri.a);
+}
