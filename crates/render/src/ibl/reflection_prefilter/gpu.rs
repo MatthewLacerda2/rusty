@@ -14,6 +14,11 @@ pub(crate) struct ProbePrefilter {
     pipeline: wgpu::ComputePipeline,
 }
 
+/// One dispatch's bind group per rough mip, with that mip's face size.
+pub(crate) struct RoughPass {
+    groups: Vec<(u32, wgpu::BindGroup)>,
+}
+
 impl ProbePrefilter {
     pub(crate) fn new(device: &wgpu::Device) -> Self {
         let mut registry = ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
@@ -59,17 +64,34 @@ impl ProbePrefilter {
         sizes: &[u32],
     ) -> wgpu::Texture {
         let queue = writes.0;
-        let source =
-            upload(device, writes, chain, base).create_view(&wgpu::TextureViewDescriptor {
-                dimension: Some(wgpu::TextureViewDimension::D2Array),
-                ..Default::default()
-            });
+        let source = upload(device, writes, chain, base);
         let rough = rough_texture(device, sizes);
+        let pass = self.rough_pass((device, queue), (&source, base), &rough);
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("Reflection Probe Prefilter"),
+        });
+        self.record(&mut encoder, &pass);
+        queue.counted_submit(std::iter::once(encoder.finish()));
+        rough
+    }
+
+    /// The bind groups that filter `source`'s chain (every mip, six layers) into `rough`'s mips,
+    /// one per rough mip: built once, so a realtime probe records them update after update.
+    pub(crate) fn rough_pass(
+        &self,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
+        (source, base): (&wgpu::Texture, u32),
+        rough: &wgpu::Texture,
+    ) -> RoughPass {
+        let source = source.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
         let projections = FaceProjections::new();
-        let last = sizes.len() as u32;
-        let groups: Vec<_> = (1..=last)
-            .zip(sizes)
-            .map(|(level, &size)| {
+        let last = rough.mip_level_count();
+        let groups = (1..=last)
+            .map(|level| {
+                let size = (base >> level).max(1);
                 let roughness = level as f32 / last as f32;
                 let params = params([roughness, size as f32, base as f32], &projections);
                 let buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -88,23 +110,20 @@ impl ProbePrefilter {
                 (size, self.group(device, &buffer, &source, &out))
             })
             .collect();
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        RoughPass { groups }
+    }
+
+    pub(crate) fn record(&self, encoder: &mut wgpu::CommandEncoder, rough: &RoughPass) {
+        let mut pass = encoder.counted_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("Reflection Probe Prefilter"),
+            timestamp_writes: None,
         });
-        {
-            let mut pass = encoder.counted_compute_pass(&wgpu::ComputePassDescriptor {
-                label: Some("Reflection Probe Prefilter"),
-                timestamp_writes: None,
-            });
-            pass.set_pipeline(&self.pipeline);
-            for (size, group) in &groups {
-                pass.set_bind_group(crate::gpu::ONLY_GROUP, group, &[]);
-                let n = size.div_ceil(GROUP);
-                pass.dispatch_workgroups(n, n, 6);
-            }
+        pass.set_pipeline(&self.pipeline);
+        for (size, group) in &rough.groups {
+            pass.set_bind_group(crate::gpu::ONLY_GROUP, group, &[]);
+            let n = size.div_ceil(GROUP);
+            pass.dispatch_workgroups(n, n, 6);
         }
-        queue.counted_submit(std::iter::once(encoder.finish()));
-        rough
     }
 
     fn group(
@@ -196,7 +215,8 @@ fn upload(
 }
 
 /// `Rgba16Float` is a storage format WebGPU guarantees, so every adapter takes the compute write.
-fn rough_texture(device: &wgpu::Device, sizes: &[u32]) -> wgpu::Texture {
+/// Sampled too, so a realtime probe's BC6H encoder reads it (`ibl::realtime::write`).
+pub(crate) fn rough_texture(device: &wgpu::Device, sizes: &[u32]) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
         label: Some("Reflection Probe Rough Mips"),
         size: wgpu::Extent3d {
@@ -208,7 +228,9 @@ fn rough_texture(device: &wgpu::Device, sizes: &[u32]) -> wgpu::Texture {
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: wgpu::TextureFormat::Rgba16Float,
-        usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC,
+        usage: wgpu::TextureUsages::STORAGE_BINDING
+            | wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
     })
 }

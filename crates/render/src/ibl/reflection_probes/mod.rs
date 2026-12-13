@@ -26,6 +26,11 @@ pub(crate) const MAX_FACE: u32 = *ReflectionProbe::RESOLUTION.end();
 /// A probe, its cube's shape, and how many mips below the array's base the chain starts.
 type Resident<'a> = (&'a ReflectionProbe, CubeShape, u32);
 
+type Placing<'a, 'p> = (
+    &'a [(&'p ReflectionProbe, CubeShape)],
+    &'a [(String, CubeShape)],
+);
+
 /// A cube to copy in: path, shape, slot, and mips down it lands.
 pub(super) type CubeCopy = (String, CubeShape, usize, u32);
 
@@ -110,7 +115,8 @@ impl ProbeArray {
     fn place(
         &mut self,
         device: &wgpu::Device,
-        wanted: &[(&ReflectionProbe, CubeShape)],
+        (wanted, reserve): Placing,
+        shows: &dyn Fn(&str) -> bool,
         budget: u64,
     ) -> (Vec<CubeCopy>, bool) {
         let kept = admitted(wanted);
@@ -118,7 +124,10 @@ impl ProbeArray {
             self.activate(&[], &[]);
             return (Vec::new(), self.release_if_empty(device));
         }
-        let (face, mips) = self.target_size(&kept);
+        let shapes: Vec<CubeShape> = (kept.iter().map(|k| k.1))
+            .chain(reserve.iter().map(|r| r.1))
+            .collect();
+        let (face, mips) = self.target_size(&shapes);
         let kept: Vec<Resident> = kept
             .into_iter()
             .map(|(p, c)| (p, c, (face / c.size).trailing_zeros()))
@@ -126,11 +135,9 @@ impl ProbeArray {
         if face != self.face || mips != self.mips {
             self.table.clear();
         }
-        let unique = distinct_cubes(&kept);
-        let paths: Vec<&str> = unique
-            .iter()
-            .map(|(p, ..)| p.cubemap_path.as_str())
-            .collect();
+        let mut unique = distinct_cubes(&kept);
+        unique.extend(reserve.iter().map(|(k, c)| (k.as_str(), *c)));
+        let paths: Vec<&str> = unique.iter().map(|(p, _)| *p).collect();
         let room = budget / frame::array_bytes(face, 1, self.format).max(1);
         let plan = self.table.plan(&paths, room as usize);
         let rebuilt = plan.capacity != self.cubes || face != self.face || mips != self.mips;
@@ -143,18 +150,32 @@ impl ProbeArray {
         let copies = (plan.copies.iter())
             .map(|&slot| {
                 let k = plan.slot_of.iter().position(|&s| s == slot).unwrap();
-                let (_, shape, shift) = unique[k];
-                (paths[k].to_string(), shape, slot, shift)
+                let (path, shape) = unique[k];
+                let shift = (face / shape.size).trailing_zeros();
+                (path.to_string(), shape, slot, shift)
             })
             .collect();
-        let layers: Vec<u32> = kept
-            .iter()
-            .map(|r| {
-                plan.slot_of[paths.iter().position(|p| *p == r.0.cubemap_path).unwrap()] as u32
-            })
-            .collect();
-        self.activate(&kept, &layers);
+        let slot_of = |path: &str| plan.slot_of[paths.iter().position(|p| *p == path).unwrap()];
+        let (shown, layers): (Vec<Resident>, Vec<u32>) = (kept.iter())
+            .filter(|r| shows(&r.0.cubemap_path))
+            .map(|r| (*r, slot_of(&r.0.cubemap_path) as u32))
+            .unzip();
+        self.activate(&shown, &layers);
         (copies, rebuilt)
+    }
+
+    pub(in crate::ibl) fn slot(&self, path: &str, size: u32) -> Option<(u32, u32)> {
+        let slot = self.table.slot_of(path)?;
+        let fits = size > 0 && self.face.is_multiple_of(size);
+        fits.then(|| (slot as u32, (self.face / size).trailing_zeros()))
+    }
+
+    pub(in crate::ibl) fn texture(&self) -> &wgpu::Texture {
+        &self.texture
+    }
+
+    pub(in crate::ibl) fn know(&mut self, path: &str, shape: CubeShape) {
+        self.shapes.insert(path.to_string(), Some(shape));
     }
 
     fn fill(
@@ -170,11 +191,11 @@ impl ProbeArray {
         }
     }
 
-    fn target_size(&self, kept: &[(&ReflectionProbe, CubeShape)]) -> (u32, u32) {
-        let face = kept.iter().map(|(_, cube)| cube.size).max().unwrap_or(1);
-        let mips = kept
+    fn target_size(&self, cubes: &[CubeShape]) -> (u32, u32) {
+        let face = cubes.iter().map(|cube| cube.size).max().unwrap_or(1);
+        let mips = cubes
             .iter()
-            .map(|(_, cube)| (face / cube.size).trailing_zeros() + cube.mips)
+            .map(|cube| (face / cube.size).trailing_zeros() + cube.mips)
             .max()
             .unwrap_or(1);
         if self.face == face && mips <= self.mips {
@@ -193,11 +214,11 @@ impl ProbeArray {
     }
 }
 
-fn distinct_cubes<'a>(kept: &[Resident<'a>]) -> Vec<Resident<'a>> {
-    let mut unique: Vec<Resident> = Vec::new();
-    for r in kept {
-        if !unique.iter().any(|u| u.0.cubemap_path == r.0.cubemap_path) {
-            unique.push(*r);
+fn distinct_cubes<'a>(kept: &[Resident<'a>]) -> Vec<(&'a str, CubeShape)> {
+    let mut unique: Vec<(&str, CubeShape)> = Vec::new();
+    for &(probe, shape, _) in kept {
+        if !unique.iter().any(|u| u.0 == probe.cubemap_path) {
+            unique.push((probe.cubemap_path.as_str(), shape));
         }
     }
     unique

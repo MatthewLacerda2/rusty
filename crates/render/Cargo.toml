@@ -24,6 +24,7 @@ rusty-physics = { workspace = true }
 rusty-scene = { workspace = true }
 rusty-shadergen = { workspace = true }
 rusty-ui = { workspace = true }
+block_compression = { workspace = true, features = ["wgpu"] }
 bytemuck = { workspace = true }
 glam = { workspace = true }
 image = { workspace = true }

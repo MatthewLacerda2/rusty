@@ -92,6 +92,12 @@ pub(crate) trait CountedEncoder {
         to: wgpu::TexelCopyBufferInfo<'_>,
         size: wgpu::Extent3d,
     );
+    fn counted_copy_buffer_to_texture(
+        &mut self,
+        from: wgpu::TexelCopyBufferInfo<'_>,
+        to: wgpu::TexelCopyTextureInfo<'_>,
+        size: wgpu::Extent3d,
+    );
     fn counted_clear_buffer(
         &mut self,
         buffer: &wgpu::Buffer,
@@ -146,6 +152,16 @@ impl CountedEncoder for wgpu::CommandEncoder {
     ) {
         note(Target::Buffer(to.buffer), How::Write);
         self.copy_texture_to_buffer(from, to, size);
+    }
+
+    fn counted_copy_buffer_to_texture(
+        &mut self,
+        from: wgpu::TexelCopyBufferInfo<'_>,
+        to: wgpu::TexelCopyTextureInfo<'_>,
+        size: wgpu::Extent3d,
+    ) {
+        note(Target::Texture(to.texture), How::Write);
+        self.copy_buffer_to_texture(from, to, size);
     }
 
     fn counted_clear_buffer(

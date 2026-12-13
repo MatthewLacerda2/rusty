@@ -137,6 +137,7 @@ pub struct Renderer {
     pub skybox_texture: Option<Rc<GpuTexture>>,
     pub skybox_path: String,
     reflection_probes: reflection_probes::ProbeArray,
+    realtime_probes: ibl::realtime::RealtimeProbes,
     sky_reflection: sky_cube::SkyReflection,
     probe_prefilter: std::sync::OnceLock<ibl::reflection_prefilter::gpu::ProbePrefilter>,
     pub shadow_layout: wgpu::BindGroupLayout,
