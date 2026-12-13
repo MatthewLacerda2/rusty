@@ -11,6 +11,25 @@ const CLIP_PAD: f32 = 0.5;
 
 pub(super) type Bounds = (Vec3, Vec3);
 
+/// A [`LightGrid`]'s cells: `filled` false when it has none, and every bounded item spills.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct GridFrame {
+    pub origin: Vec3,
+    pub cell: f32,
+    pub dims: [u32; 3],
+    pub filled: bool,
+}
+
+/// One item's place in a [`LightGrid`]: `cells` is the first and last cell it is listed in.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct GridItem {
+    pub global: bool,
+    pub spills: bool,
+    pub lo: Vec3,
+    pub hi: Vec3,
+    pub cells: Option<([u32; 3], [u32; 3])>,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct LightGrid {
     origin: Vec3,
@@ -123,6 +142,38 @@ impl LightGrid {
 
     fn index(&self, [x, y, z]: [usize; 3]) -> usize {
         (z * self.dims[1] + y) * self.dims[0] + x
+    }
+
+    /// Where the cells lie.
+    pub(super) fn frame(&self) -> GridFrame {
+        GridFrame {
+            origin: self.origin,
+            cell: self.cell,
+            dims: self.dims.map(|d| d as u32),
+            filled: self.starts.len() > 1,
+        }
+    }
+
+    /// Where item `i` of `spheres` (the list the grid was built from) stands: [`Self::near`]
+    /// lists it at `p` when it is global, when `p`'s cell lies in `cells`, or, past the cells,
+    /// when it spills and `p` lies in its box.
+    pub(super) fn item(&self, i: usize, sphere: Option<(Vec3, f32)>) -> GridItem {
+        let global = self.global.contains(&(i as u32));
+        let (lo, hi) = sphere.map_or((Vec3::ZERO, Vec3::ZERO), |(c, r)| {
+            (c - Vec3::splat(r), c + Vec3::splat(r))
+        });
+        let span = self.span();
+        let missed = hi.cmplt(span.0).any() || lo.cmpgt(span.1).any();
+        let cells = (!global && self.starts.len() > 1 && !missed)
+            .then(|| (self.coords(lo), self.coords(hi)))
+            .map(|(a, b)| (a.map(|v| v as u32), b.map(|v| v as u32)));
+        GridItem {
+            global,
+            spills: self.spill.iter().any(|&(j, _)| j == i as u32),
+            lo,
+            hi,
+            cells,
+        }
     }
 
     pub(super) fn near(&self, p: Vec3) -> impl Iterator<Item = usize> + '_ {

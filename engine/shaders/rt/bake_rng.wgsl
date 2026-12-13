@@ -82,3 +82,28 @@ fn bake_jitter() -> vec2<f32> {
 fn bake_below(n: u32) -> u32 {
     return min(u32(bake_draw() * f32(n)), n - 1u);
 }
+
+// The stream where a texel left it: a progressive bake keeps it between passes.
+fn bake_resume(state: vec2<u32>) {
+    bake_state = state;
+}
+
+fn bake_kept() -> vec2<u32> {
+    return bake_state;
+}
+
+// `trace::cosine_sample`, two draws: `glam::Vec3::any_orthonormal_pair`'s first, second in
+// `s`; `signum` keeps -0's sign.
+fn bake_cosine(n: vec3<f32>) -> vec3<f32> {
+    let u1 = bake_draw();
+    let u2 = bake_draw();
+    let r = sqrt(u1);
+    let phi = 6.28318530717959 * u2;
+    let local = vec3<f32>(r * cos(phi), r * sin(phi), sqrt(max(1.0 - u1, 0.0)));
+    let sign = select(1.0, -1.0, (bitcast<u32>(n.z) & 0x80000000u) != 0u);
+    let a = -1.0 / (sign + n.z);
+    let b = n.x * n.y * a;
+    let t = vec3<f32>(1.0 + sign * n.x * n.x * a, sign * b, -sign * n.x);
+    let s = vec3<f32>(b, sign + n.y * n.y * a, -n.y);
+    return normalize(t * local.x + s * local.y + n * local.z);
+}

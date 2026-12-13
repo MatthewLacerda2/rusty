@@ -12,7 +12,7 @@ use super::build::{build, Node, TRIANGLES};
 use super::gpu::{fits, Refused};
 use crate::gpu::layout_entries::{storage_entry, uniform_entry};
 use crate::gpu::ops::CountedDevice as _;
-use rusty_lighting::lightmap::{triangles, BakeScene};
+use rusty_lighting::lightmap::{source_table, triangles, BakeScene, NO_EMITTER};
 
 /// `rt::bake`'s bind group index.
 pub const GROUP: u32 = 1;
@@ -40,7 +40,8 @@ pub(crate) struct BakeRunData {
     pub albedo: [f32; 3],
     pub pad_a: f32,
     pub emission: [f32; 3],
-    pub pad_b: f32,
+    /// Its place in `lightmap::SourceTable::emitters`, or `lightmap::NO_EMITTER`.
+    pub emitter: u32,
 }
 
 #[repr(C)]
@@ -57,17 +58,26 @@ pub struct BakeTree {
     nodes: Vec<Node>,
     tris: Vec<BakeTri>,
     runs: Vec<BakeRunData>,
+    /// Per triangle, in `tris`' order: its vertex normals.
+    normals: Vec<[f32; 9]>,
 }
 
 impl BakeTree {
     pub fn build(scene: &BakeScene) -> Self {
+        Self::with_emitters(scene, &source_table(scene).run_emitters)
+    }
+
+    /// `run_emitters` is `lightmap::SourceTable::run_emitters`.
+    pub fn with_emitters(scene: &BakeScene, run_emitters: &[Vec<u32>]) -> Self {
         let mut base = Vec::with_capacity(scene.meshes.len());
         let mut runs = Vec::new();
-        for mesh in &scene.meshes {
+        for (m, mesh) in scene.meshes.iter().enumerate() {
             base.push(runs.len() as u32);
-            runs.extend(mesh.runs.iter().map(|r| BakeRunData {
-                albedo: r.albedo.to_array(),
-                emission: r.emissive.to_array(),
+            let emitter = |r: usize| run_emitters.get(m).and_then(|e| e.get(r).copied());
+            runs.extend(mesh.runs.iter().enumerate().map(|(r, run)| BakeRunData {
+                albedo: run.albedo.to_array(),
+                emission: run.emissive.to_array(),
+                emitter: emitter(r).unwrap_or(NO_EMITTER),
                 ..Default::default()
             }));
         }
@@ -87,6 +97,14 @@ impl BakeTree {
             }
         };
         let tris: Vec<BakeTri> = soup.iter().enumerate().map(tri).collect();
+        let normals: Vec<[f32; 9]> = (soup.iter())
+            .map(|t| {
+                let mesh = &scene.meshes[t.mesh as usize];
+                let corner = |k: u32| mesh.normals[mesh.indices[(t.first + k) as usize] as usize];
+                let [a, b, c] = [corner(0), corner(1), corner(2)];
+                [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]
+            })
+            .collect();
         let corner = |p: [f32; 3]| glam::Vec3::from_array(p);
         let bounds: Vec<_> = (tris.iter())
             .map(|t| {
@@ -104,6 +122,7 @@ impl BakeTree {
             header,
             nodes,
             tris: order.iter().map(|&i| tris[i as usize]).collect(),
+            normals: order.iter().map(|&i| normals[i as usize]).collect(),
             runs,
         }
     }
@@ -112,12 +131,13 @@ impl BakeTree {
         self.sizes().iter().map(|(_, b)| b).sum::<u64>() + size_of::<Header>() as u64
     }
 
-    fn sizes(&self) -> [(&'static str, u64); 3] {
+    fn sizes(&self) -> [(&'static str, u64); 4] {
         let bytes = |n: usize, one: usize| (n.max(1) * one) as u64;
         [
             ("nodes", bytes(self.nodes.len(), size_of::<Node>())),
             ("triangles", bytes(self.tris.len(), size_of::<BakeTri>())),
             ("runs", bytes(self.runs.len(), size_of::<BakeRunData>())),
+            ("normals", bytes(self.normals.len(), size_of::<[f32; 9]>())),
         ]
     }
 }
@@ -125,7 +145,7 @@ impl BakeTree {
 pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     let stage = wgpu::ShaderStages::COMPUTE;
     let mut entries = vec![uniform_entry(0, stage)];
-    entries.extend((1..4).map(|b| storage_entry(b, stage)));
+    entries.extend((1..5).map(|b| storage_entry(b, stage)));
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Bake Ray Tree"),
         entries: &entries,
@@ -154,7 +174,8 @@ impl GpuBakeTree {
         let nodes = storage(device, "Bake Ray Tree Nodes", &tree.nodes);
         let tris = storage(device, "Bake Ray Tree Triangles", &tree.tris);
         let runs = storage(device, "Bake Ray Tree Runs", &tree.runs);
-        let all = [&header, &nodes, &tris, &runs];
+        let normals = storage(device, "Bake Ray Tree Normals", &tree.normals);
+        let all = [&header, &nodes, &tris, &runs, &normals];
         let entries: Vec<wgpu::BindGroupEntry> = (0..)
             .zip(all)
             .map(|(binding, b)| wgpu::BindGroupEntry {
