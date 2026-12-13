@@ -11,9 +11,9 @@ one job (#2490), overrides them:
   outside a fenced block, the word one of [`MODELS`]. Any other word, or two
   lines, is refused: a guess would launch the wrong coder.
 - **[`CLEAR`], the `sonnet` label, runs on Sonnet** (*clear enough for it: nothing to
-  decide or find out*; `issue-batch`, *Setting `sonnet`*). A `sonnet` issue whose round came back twice ([`ESCALATE`] round briefs by
-  someone who can push, `rebriefs.rounds`) runs on Opus again, and says so:
-  a small model that missed twice is the wrong model for it.
+  decide or find out*; `issue-batch`, *Setting `sonnet`*). Its coder keeps
+  that model for every round: the review loop is capped at three reviews instead
+  (`stage.REVIEWS`), never answered with a bigger model.
 - **Everything else runs on [`MODEL`]**, the latest Opus.
 - **Documentation-only is not dispatched** ([`stop`]): an issue whose only kind
   label ([`KINDS`]) is `documentation`, with no `Model:` line, is refused
@@ -42,9 +42,6 @@ MODELS = {"opus": MODEL, "sonnet": SONNET}
 
 #: The label for an issue clear enough for Sonnet: its coder runs on it.
 CLEAR = "sonnet"
-
-#: How many round briefs move a `sonnet` issue back to Opus: its review sent it back twice.
-ESCALATE = 2
 
 #: The kind labels of CLAUDE.md's table; an issue whose only one is `documentation` is the
 #: orchestrator's to write.
@@ -92,15 +89,12 @@ def asked(issue: dict) -> str | None:
     return name
 
 
-def choose(issue: dict, back: int = 0) -> Choice:
-    """The model #`issue`'s coder runs on and why: its `Model:` line, else its labels; `back` is
-    how many round briefs it has had (`rebriefs.rounds`)."""
+def choose(issue: dict) -> Choice:
+    """The model #`issue`'s coder runs on and why: its `Model:` line, else its labels."""
     if (name := asked(issue)) is not None:
         return Choice(MODELS[name], f"the issue's `Model: {name}` line")
     if CLEAR not in board.names(issue.get("labels")):
         return Choice(MODEL, "the default")
-    if back >= ESCALATE:
-        return Choice(MODEL, f"labelled `{CLEAR}`, but its review sent it back {back} times: back on Opus")
     return Choice(SONNET, f"labelled `{CLEAR}`")
 
 

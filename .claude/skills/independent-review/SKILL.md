@@ -261,7 +261,10 @@ code first, then:
    `queue` takes the PR with no label while its head is that sha or only merges
    followed it (`ci-merge`, *The merge, one tested tree at a time*). The
    outcomes of a later round are a new comment headed `Independent review`
-   with its own verdict line; the newest wins. A measurement that must exist
+   with its own verdict line; the newest wins. **Three reviews at most**: post the record
+   with `make shepherd PR=<n> ARGS='--record <file> --verdict <word> --reviewed <sha> --post'`,
+   which turns the pull request to draft when a third does not say `queue`
+   (`dispatch/stage.py` `REVIEWS`). A measurement that must exist
    before it merges (a desktop measurement, a GPU test on the operator's
    adapter) is a `Needs: <what>` line, which keeps it out until a comment says
    `Done: <what>`. One the PR description asks for goes into the record too,

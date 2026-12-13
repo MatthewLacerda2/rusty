@@ -48,8 +48,10 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   picked; everything that writes or judges code runs on a model its definition
   pins, so the choice never follows the orchestrator's. `make coder` picks the
   cloud coder's from the issue's labels (`dispatch/model.py`): the latest Opus,
-  or Sonnet for a **`sonnet`** one, back on Opus once its review has sent it back
-  twice (two `Round:` briefs). An issue whose only kind label is `documentation`
+  or Sonnet for a **`sonnet`** one, on it for every round. **Three reviews at most**: the
+  third without `Verdict: queue` turns the pull request to draft and `make coder`
+  refuses a further `Round: review` (`ARGS=--force` launches anyway; `dispatch/stage.py`
+  `REVIEWS`). An issue whose only kind label is `documentation`
   is not dispatched: the orchestrator writes it (`ARGS=--force` launches a coder
   anyway); with `sonnet` on it too, the launch is refused naming both. A `Model:`
   line in the body wins over the labels (a whole line `Model: <word>` outside a
