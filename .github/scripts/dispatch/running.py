@@ -54,6 +54,12 @@ its pull request is ready (`cloud-brief.md`). For each issue's newest
   its coder still held a slot until 06:50Z, refusing two re-briefs with four
   coders really running. A pull request closed *before* the fire is an earlier
   round's, so it says nothing about this coder;
+- fired, no open pull request, and a stand-down comment (`merging/view/standing.py`'s
+  `Standing down`) from someone who can push, newer than the fire and than any
+  `Brief` → ended, and said ([`STOOD_DOWN`], #2857): a coder that stood down at once
+  (its brief asked for a plan, or a blocker is open) has stopped, and held its slot
+  until [`FIRST_PUSH`] passed. A stand-down from an earlier round is older than the
+  fire and says nothing;
 - fired, no open pull request, none closed since the fire, the issue open and
   the fire [`FIRST_PUSH`] old or more → ended, and said (`STALE`): a coder
   that stood down or stalled before its first push, or one whose merged pull
@@ -80,6 +86,7 @@ from typing import Callable
 import ghrest
 from dispatch import brief, routine
 from merging.verdict import reviewed
+from merging.view import standing
 from merging.watch import board
 
 #: The most cloud coders at once (the operator, 2026-11-05); `dispatch/cap.py` sets a lower
@@ -96,6 +103,8 @@ VERDICT_QUEUE = re.compile(r"^[ \t]*Verdict:[ \t]*queue\b", re.IGNORECASE | re.M
 #: stalled, and counting it would hold a slot forever (#1866's review).
 FIRST_PUSH = timedelta(hours=2)
 STALE = "no PR in 2 h: ended or stalled"
+#: Why a fired coder with no pull request is not counted once it has said `Standing down` (#2857).
+STOOD_DOWN = "stood down before its first push"
 #: Why a ready pull request with no review record still counts (#2017).
 REVIEWING = "in review"
 #: Why a fired coder's draft on a blocked issue is not counted (#2063); `#M…` follows.
@@ -165,6 +174,13 @@ def rebriefed(comments: list[dict], since: datetime) -> bool:
     return posted is not None and posted > since
 
 
+def stood_down(comments: list[dict], since: datetime) -> bool:
+    """Whether someone who can push posted a stand-down ([`standing.is_standing_down`], the one
+    definition of its wording) after `since`: the coder ended before its first push (#2857)."""
+    return any(ghrest.can_push(c) and standing.is_standing_down(c) and (at := when(c.get("created_at"))) is not None
+               and at > since for c in comments)
+
+
 def state(found: dict, github: GitHub) -> tuple[str, str]:
     """`running`, `ended` or `unknown`, and why, for one issue's newest coder routine."""
     if not fired(found):
@@ -187,13 +203,16 @@ def state(found: dict, github: GitHub) -> tuple[str, str]:
             return "unknown", f"could not read #{number}'s closed pull requests"
         if (done := closed_since(shut, since)) is not None:
             return "ended", "its pull request merged" if done.get("merged_at") else "its pull request closed"
-        if github.now - since >= FIRST_PUSH:
-            return "ended", STALE
     comments = github.comments(number)
     if comments is None:
         return "unknown", f"could not read #{number}'s comments"
     if rebriefed(comments, since):
         return "ended", "a newer brief waits for its relaunch"
+    if not mine:
+        if stood_down(comments, since):
+            return "ended", STOOD_DOWN
+        if github.now - since >= FIRST_PUSH:
+            return "ended", STALE
     if mine:
         blocked = github.blockers(number)
         if blocked is None:
@@ -258,7 +277,7 @@ def coders(routines: list[dict], launching: int,
 def named(placed: str, why: str) -> bool:
     """Whether an uncounted coder is worth saying: one that cannot be placed, one [`STALE`], one
     parked on a blocker ([`BLOCKED`]). `make coder` and `make coders` both name these."""
-    return placed == "unknown" or why == STALE or why.startswith(BLOCKED)
+    return placed == "unknown" or why in (STALE, STOOD_DOWN) or why.startswith(BLOCKED)
 
 
 def describe(found: dict, why: str = "") -> str:

@@ -83,7 +83,8 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   named, a rename, a config change, a doc edit); **`sonnet`** to overrule a risk
   signal the writer judges wrong (a path named only as context, say). Issues name
   code by path and symbol, which is what the risk rule reads, so name the paths a
-  change touches. The review rule does not change with the label:
+  change touches; a brief that names the sensitive paths its coder will touch lets
+  the picker see them too (not those on its `Siblings in flight:` line). The review rule does not change with the label:
   `independent-review` decides as before (`make review-level` only names the paths
   a review reads closest).
 - **A `haiku` or `sonnet` issue rides in a branch in flight** when it edits files that branch
