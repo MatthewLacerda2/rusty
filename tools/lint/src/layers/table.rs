@@ -142,7 +142,15 @@ pub const LAYERS: &[Layer] = &[
             "ui",
         ],
     )
-    .uses(&["bytemuck", "image", "ktx2", "naga_oil", "pollster", "wgpu"]),
+    .uses(&[
+        "block_compression",
+        "bytemuck",
+        "image",
+        "ktx2",
+        "naga_oil",
+        "pollster",
+        "wgpu",
+    ]),
     platform(
         "dev",
         &[

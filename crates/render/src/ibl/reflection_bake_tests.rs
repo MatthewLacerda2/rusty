@@ -39,7 +39,7 @@ fn add_wall(scene: &mut Scene, name: &str, pos: Vec3, scale: Vec3, emissive: [f3
         .set_material(id, Some(rusty_components::MaterialComponent::new(mat_name)));
 }
 
-pub(super) fn colored_room() -> Scene {
+pub(crate) fn colored_room() -> Scene {
     let mut scene = Scene::new();
     let walls = [
         ("PosX", Vec3::X * 6.0, [9.0, 0.0, 0.0]),

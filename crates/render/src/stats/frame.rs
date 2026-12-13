@@ -82,7 +82,7 @@ impl Renderer {
         c.draw_calls += c.ui_draws;
         c.texture_bytes = texture_bytes;
         c.lightmap_bytes = self.lightmaps.gpu_bytes();
-        c.reflection_bytes = self.reflection_probes.gpu_bytes();
+        c.reflection_bytes = self.reflection_probes.gpu_bytes() + self.realtime_probes.gpu_bytes();
         c.mesh_count = self.gpu_meshes.len() as u32;
         c.mesh_bytes = self.gpu_meshes.values().map(mesh_bytes).sum();
         c.cluster_pool_bytes = self.hiz.clusters.pool.leased_bytes();
