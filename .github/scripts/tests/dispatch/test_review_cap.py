@@ -76,6 +76,31 @@ class Post(unittest.TestCase):
         self.assertIn("review cap", sent[2][2]["body"])
         self.assertIn("issuecomment-9", sent[2][2]["body"])
 
+    def run_failing(self, ccr: bool, read: bool):
+        sent = []
+
+        def send(method, path, payload):
+            sent.append((method, path, payload))
+            return None if ccr and "ccr" in path else {"html_url": "https://github.com/o/r/pull/7#issuecomment-9"}
+
+        fake = after("round", "round")
+        fake_gh = fake.gh
+        fake.gh = (lambda path: None if read and "/pulls/7" == path[-8:] else fake_gh(path))
+        done = mock.Mock(returncode=0, stderr="")
+        with mock.patch("ghrest.slug", return_value="o/r"), mock.patch("subprocess.run", return_value=done) as run:
+            code = fake.run("7", "--record", self.text, "--verdict", "hold", "--reviewed", HEAD, "--post", send=send)[0]
+        return code, sent, run
+
+    def test_a_refused_ccr_call_falls_back_to_gh_pr_ready_undo(self):
+        code, sent, run = self.run_failing(ccr=True, read=False)
+        self.assertEqual(code, 0)
+        self.assertIn("--undo", run.call_args[0][0])
+
+    def test_a_failed_description_read_never_writes_the_body(self):
+        code, sent, _ = self.run_failing(ccr=False, read=True)
+        self.assertEqual(code, 2)
+        self.assertNotIn("PATCH", [m for m, *_ in sent])
+
     def test_a_hold_before_the_cap_only_posts(self):
         code, sent = self.run_post(after("round"), "hold")
         self.assertEqual((code, len(sent)), (0, 1))

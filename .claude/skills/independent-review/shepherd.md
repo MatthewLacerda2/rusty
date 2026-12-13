@@ -31,7 +31,8 @@ you review, and name in `--reviewed`:
 - **`stage: reread`**: a verdict was given on an older head and commits of its own
   followed (a round came back); go to step 5. `rounds sent: K of 2` says how many
   `round` verdicts it has had. A `hold` the orchestrator answered with a round, whose
-  commits came back with fewer than two rounds sent, is a reread too; after two it stops.
+  commits came back, is a reread too, until the pull request has `stage.REVIEWS` review
+  records without a `queue`: then it stops, whatever the round count.
 
 ## 3. Review (the first pass)
 

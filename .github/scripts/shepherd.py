@@ -132,6 +132,16 @@ def told(found: stage.Stage) -> str:
     return f"stage: {found.what}: {found.why} (rounds sent: {found.rounds} of {stage.ROUNDS})"
 
 
+def undraft(number: int, repository: str) -> object:
+    """Turn the pull request to draft with `gh pr ready --undo` (GraphQL, so local only); `None` if refused."""
+    done = subprocess.run(["gh", "pr", "ready", "--undo", str(number), "-R", repository],  # graphql-ok: local fallback
+                          capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        say(f"gh pr ready --undo #{number} failed: {done.stderr.strip()[:300]}")
+        return None
+    return {}
+
+
 def post(made: str, pull: dict, comments: list[dict], opts: dict, gh, send, repository: str) -> int:
     """Post `made` on the pull request; at the review cap, also turn it to draft with the record's link."""
     number = pull["number"]
@@ -144,10 +154,14 @@ def post(made: str, pull: dict, comments: list[dict], opts: dict, gh, send, repo
     if not capped:
         return 0
     rest = gh(f"repos/{repository}/pulls/{number}")
-    described = (rest.get("body") or "") if isinstance(rest, dict) else ""
     drafted = send("POST", f"repos/{repository}/pulls/{number}/ccr/convert_to_draft", {})
-    noted = send("PATCH", f"repos/{repository}/pulls/{number}",
-                 {"body": f"{described.rstrip()}\n\n{stage.cap_note(posted['html_url'])}\n"})
+    if drafted is None:  # the `ccr` path is served only in a cloud session; a local machine uses `gh pr ready --undo`
+        drafted = undraft(number, repository)
+    # a failed read never writes the body: a PATCH without the old description would replace it with the note alone
+    noted = None
+    if isinstance(rest, dict):
+        noted = send("PATCH", f"repos/{repository}/pulls/{number}",
+                     {"body": f"{(rest.get('body') or '').rstrip()}\n\n{stage.cap_note(posted['html_url'])}\n"})
     if drafted is None or noted is None:
         say(f"the record is posted, but #{number} is not drafted and noted: turn it to draft and add "
             f"`{stage.cap_note(posted['html_url'])}` to its description")
