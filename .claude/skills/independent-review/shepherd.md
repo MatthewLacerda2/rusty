@@ -71,7 +71,9 @@ escape or a determinism break is an issue you open, labelled `agent` and classed
    the level and why (or `No review: <why>`), then one line per finding with its
    outcome; a measurement that must exist before the merge is a `Needs: <what>` line,
    and so is each one the PR description asks for (its own `Needs` lines or heading),
-   copied word for word: only a record's line holds the merge. A
+   copied word for word, except one a `Done:` by someone who can push already
+   answered (copied again, it is owed again): the queue reads a record's lines, not the
+   description's. A
    look in a window, a listen or a taste call is not one: it stays under *For a
    human*, which never holds a merge (`SKILL.md`, step 2).
    Report, never instruct ("sent back to the coder", not "fix this").

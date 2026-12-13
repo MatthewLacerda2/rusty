@@ -265,7 +265,8 @@ code first, then:
    before it merges (a desktop measurement, a GPU test on the operator's
    adapter) is a `Needs: <what>` line, which keeps it out until a comment says
    `Done: <what>`. One the PR description asks for goes into the record too,
-   word for word: the queue reads only the record's lines. A look, a listen or a taste call is never a `Needs:`: it stays
+   word for word, unless a `Done:` by someone who can push already answered it: the
+   queue reads only the record's lines, and a `Needs:` it reads again is owed again. A look, a listen or a taste call is never a `Needs:`: it stays
    under the PR's *For a human* heading, which holds nothing (`issue-batch`, *A
    human check is never a merge hold*). The newest record decides: one without a verdict line counts
    as the review record and means no verdict, so an older `queue` does not
