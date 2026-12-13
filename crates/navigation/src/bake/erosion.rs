@@ -5,7 +5,7 @@
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
-use super::super::{NavigationGraph, SpanRef};
+use super::super::{SpanGrid, SpanRef};
 use super::columns::Columns;
 use super::region::CellRect;
 
@@ -18,7 +18,7 @@ struct WindowIndex {
 }
 
 impl WindowIndex {
-    fn new(g: &NavigationGraph, window: CellRect) -> Self {
+    fn new(g: &SpanGrid, window: CellRect) -> Self {
         let mut cells = Vec::with_capacity(window.cells());
         let mut len = 0;
         for gz in window.z0..=window.z1 {
@@ -50,7 +50,7 @@ pub(super) fn reach(agent_radius: f32, spacing: f32) -> i32 {
     radius_cells(agent_radius, spacing) + 1
 }
 
-impl NavigationGraph {
+impl SpanGrid {
     pub(super) fn eroded_columns(&self, agent_radius: f32, region: CellRect) -> Columns {
         let radius = radius_cells(agent_radius, self.grid_spacing);
         if radius == 0 {
@@ -112,17 +112,5 @@ impl NavigationGraph {
             }
         }
         dist
-    }
-
-    fn span_refs_in(&self, window: CellRect) -> impl Iterator<Item = SpanRef> + '_ {
-        (window.z0..=window.z1).flat_map(move |gz| {
-            (window.x0..=window.x1).flat_map(move |gx| {
-                self.span_range(gx, gz).map(move |i| SpanRef {
-                    gx,
-                    gz,
-                    index: i as u32,
-                })
-            })
-        })
     }
 }

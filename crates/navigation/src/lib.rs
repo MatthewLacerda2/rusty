@@ -1,6 +1,7 @@
-//! Layered navigation: an XZ grid whose cells each hold a list of walkable spans (stacked floors, a
-//! bridge over a road), baked from the static colliders' triangles into Recast's polygon mesh,
-//! which every query and agent reads.
+//! Layered navigation: Recast's polygon mesh per tile, which every query and agent reads, baked
+//! from the static colliders' triangles through a grid whose cells each hold a list of walkable
+//! spans (stacked floors, a bridge over a road). The spans exist only inside a bake or a tile
+//! rebuild.
 
 // Bare `.unwrap()` is denied here; test code is exempt via clippy.toml.
 #![deny(clippy::unwrap_used)]
@@ -46,19 +47,23 @@ pub use areas::{
     NOT_WALKABLE_AREA, WALKABLE_AREA,
 };
 pub use astar::MAX_SEARCH_NODES;
-pub use bake::{baked_fingerprint, first_baked_span, CellRect, Rebake, Start};
+pub use bake::{
+    baked_fingerprint, first_saved_height, CellFrame, CellGrid, CellRect, Rebake, Start,
+};
 pub use bounds::{bake_collider_ids, NavBounds};
 pub use flood::{Flood, FloodSearch};
 pub use grid::{
-    tile_side, NavSpan, NavigationGraph, SpanRef, TileKey, DEFAULT_MAX_SLOPE, DEFAULT_MAX_STEP,
+    tile_side, NavSpan, NavigationGraph, SpanGrid, SpanRef, TileKey, DEFAULT_MAX_SLOPE,
+    DEFAULT_MAX_STEP,
 };
 pub use obstacle::{tick_obstacles, ObstacleVolume};
 pub use offmesh::{LinkEnd, OffMeshLink, OffMeshLinkData, OffMeshLinkKind};
 pub use path::{path_length, NavPath, NavPathStatus, NavRaycastHit};
 pub use poly::PolyRef;
 pub use polymesh::{
-    BvNode, DetailVert, Poly, PolyDetail, PolyVert, TilePolyMesh, DETAIL_MAX_ERROR_CELLS,
-    MAX_EDGE_ERROR, MAX_POLY_VERTS, NO_NEIGHBOUR, TILE_EDGE,
+    BvNode, DetailVert, HeightCell, Poly, PolyDetail, PolyVert, TilePolyMesh,
+    DETAIL_MAX_ERROR_CELLS, MAX_EDGE_ERROR, MAX_POLY_VERTS, NO_NEIGHBOUR, STAND_TOLERANCE,
+    TILE_EDGE,
 };
 pub use request::islands::UNREACHABLE_SEARCH_NODES;
 pub use request::DEFAULT_ITERATIONS_PER_FRAME;

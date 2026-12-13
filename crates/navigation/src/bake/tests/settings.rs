@@ -1,4 +1,4 @@
-use super::super::super::test_support::{add_box, add_floor, bake_pinned, ground};
+use super::super::super::test_support::{add_box, add_floor, bake_pinned_spans, ground};
 use super::super::super::{NavBounds, NavigationGraph};
 use glam::Vec3;
 use rusty_scene::Scene;
@@ -14,7 +14,7 @@ fn bake_sources_max_step_from_scene_settings() {
         Vec3::new(4.4, 1.0, 4.4),
     );
     scene.nav_settings.agent_radius = 0.0;
-    let mut g = bake_pinned(&mut scene);
+    let mut g = bake_pinned_spans(&mut scene);
     assert!(
         g.link_to(ground(&g, 3, 4), 4, 4).is_none(),
         "1.0 ledge at step 0.5"

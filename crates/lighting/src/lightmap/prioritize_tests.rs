@@ -4,7 +4,7 @@
 use glam::Vec3;
 
 use super::bake::progressive::progressive_on;
-use super::bake::progressive::schedule::{steps, Step};
+use super::bake::progressive::schedule::{steps, PassSamples};
 use super::progressive_tests::camera;
 use super::tests::{floor, quad, settings, wall};
 use super::*;
@@ -43,7 +43,7 @@ fn the_view_converges_before_the_rest() {
 
 #[test]
 fn a_view_of_all_or_none_of_the_scene_runs_every_pass_over_every_texel() {
-    let s = |seen, rest| Step { seen, rest };
+    let s = |seen, rest| PassSamples { seen, rest };
     assert_eq!(steps(10, 4, false), [s(4, 4), s(4, 4), s(2, 2)]);
     let split = steps(10, 4, true);
     assert_eq!(split, [s(4, 4), s(4, 0), s(2, 0), s(0, 4), s(0, 2)]);

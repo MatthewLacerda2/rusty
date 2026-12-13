@@ -43,10 +43,20 @@ impl PolyLog {
 }
 
 impl NavigationGraph {
-    /// Every writer of `polygons` calls it.
+    /// Every writer of `polygons` calls it. The links land anew, and a way that appeared or
+    /// went logs the tiles at both its ends, as `offmesh::index_links` does: a ladder a rebuilt
+    /// floor drops reaches the untouched roof it led to.
     pub(crate) fn polygons_changed(&mut self, tiles: Option<Vec<TileKey>>) {
-        self.poly_log.record(tiles);
+        let before = self.link_ways().clone();
         self.index_poly_links();
+        let ways = before.symmetric_difference(self.link_ways());
+        let ends: BTreeSet<TileKey> = ways.flat_map(|w| [w.0.tile, w.1.tile]).collect();
+        let tiles = tiles.map(|t| {
+            let mut all: BTreeSet<TileKey> = t.into_iter().collect();
+            all.extend(ends);
+            all.into_iter().collect()
+        });
+        self.poly_log.record(tiles);
     }
 
     /// The link moves out of `tiles` changed, their polygons did not.

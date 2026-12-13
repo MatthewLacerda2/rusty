@@ -32,7 +32,27 @@ pub(crate) struct Islands {
     pub(crate) builds: std::cell::Cell<u32>,
 }
 
+impl Islands {
+    /// About: a map entry is counted at its key and value's size.
+    pub(crate) fn heap_bytes(&self) -> usize {
+        let map = self.map.borrow();
+        map.as_ref().map_or(0, |m| {
+            let entry = std::mem::size_of::<(PolyRef, u32)>() + 1;
+            let exits: usize = m.exits.iter().map(|e| e.capacity() * 4).sum();
+            m.island.capacity() * entry + m.sizes.capacity() * 8 + exits
+        })
+    }
+}
+
 impl NavigationGraph {
+    /// A bench hook: the island map dropped, so the next query builds it, as a first path does.
+    #[doc(hidden)]
+    pub fn forget_islands(&self) {
+        if let Ok(mut map) = self.islands.map.try_borrow_mut() {
+            *map = None;
+        }
+    }
+
     pub(crate) fn search_cap(&self, start: PolyRef, goal: PolyRef) -> u32 {
         match self.may_reach(start, goal) {
             true => MAX_SEARCH_NODES,

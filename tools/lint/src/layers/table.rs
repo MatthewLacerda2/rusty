@@ -135,6 +135,7 @@ pub const LAYERS: &[Layer] = &[
             "core",
             "ecs",
             "font",
+            "lighting",
             "physics",
             "scene",
             "shadergen",

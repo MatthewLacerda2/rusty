@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use super::{entity_name, point, Kind, Report, Stages, TOP};
-use rusty_navigation::{bake_collider_ids, baked_fingerprint, NavigationGraph};
+use rusty_navigation::{bake_collider_ids, baked_fingerprint, NavigationGraph, SpanGrid};
 use rusty_physics::collider_world_triangles;
 use rusty_scene::Scene;
 
@@ -17,6 +17,8 @@ pub fn report(
 ) -> Report {
     let fingerprint = baked_fingerprint(bytes).unwrap_or(0);
     let settings = &scene.nav_settings;
+    // A bake keeps no span: the report reads the ones it makes anew.
+    let grid = nav.baked_spans(scene);
     Report::new(Kind::Navmesh, stages, settings, fingerprint, output_bytes).with(json!({
         "grid": {
             "min": [nav.min_x, nav.min_z],
@@ -26,17 +28,17 @@ pub fn report(
             "height": nav.height,
             "tileSide": nav.tile_side(),
         },
-        "spans": nav.span_count(),
+        "spans": grid.span_count(),
         "tiles": nav.tile_count(),
         "polygons": { "count": nav.polygon_count(), "fileBytes": nav.polygon_file_bytes() },
-        "areas": areas(scene, nav),
-        "islands": islands(scene, nav),
+        "areas": areas(scene, &grid),
+        "islands": islands(scene, nav, &grid),
         "offMeshLinks": links(nav),
         "colliders": colliders(scene),
     }))
 }
 
-fn areas(scene: &Scene, nav: &NavigationGraph) -> Value {
+fn areas(scene: &Scene, nav: &SpanGrid) -> Value {
     let mut spans = [0usize; rusty_navigation::MAX_AREAS];
     for s in nav.span_refs().map(|r| nav.spans[r.index as usize]) {
         spans[(s.area as usize).min(spans.len() - 1)] += 1;
@@ -59,10 +61,10 @@ struct Island {
     reachable: bool,
 }
 
-pub(super) fn islands(scene: &Scene, nav: &NavigationGraph) -> Value {
-    let (area, sizes) = nav.walk_areas();
+pub(super) fn islands(scene: &Scene, graph: &NavigationGraph, nav: &SpanGrid) -> Value {
+    let (area, sizes) = graph.walk_areas(nav);
     let starts = crate::bake::lighting::actor_starts(scene);
-    let reach = nav.reachable_spans_in((&area, &sizes), &starts);
+    let reach = graph.reachable_spans_in(nav, (&area, &sizes), &starts);
     let empty = |&spans: &usize| Island {
         spans,
         min: glam::Vec3::INFINITY,

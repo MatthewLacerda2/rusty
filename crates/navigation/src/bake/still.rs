@@ -92,7 +92,7 @@ impl NavigationGraph {
         };
         let watch = self.static_watch.take();
         let rebake = self.sync_inner(scene, still);
-        self.build_deferred_polygons();
+        self.build_deferred_polygons(scene);
         // A bake that re-shaped the grid made a new graph; the watch carries over.
         self.static_watch = watch;
         rebake

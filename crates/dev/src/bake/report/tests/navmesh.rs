@@ -62,7 +62,8 @@ fn a_navmesh_bake_reports_the_unreachable_island() {
         floor["squareMetres"].as_f64() > ledge["squareMetres"].as_f64(),
         "largest first"
     );
-    assert_eq!(report["spans"].as_u64(), Some(nav.span_count() as u64));
+    let spans = nav.baked_spans(&scene).span_count();
+    assert_eq!(report["spans"].as_u64(), Some(spans as u64));
     let polygons = &report["polygons"];
     assert_eq!(polygons["count"].as_u64(), Some(nav.polygon_count() as u64));
     assert!(polygons["count"].as_u64() > Some(0) && polygons["fileBytes"].as_u64() > Some(0));

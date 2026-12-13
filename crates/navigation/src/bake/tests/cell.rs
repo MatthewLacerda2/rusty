@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::super::super::test_support::{add_box, add_floor, arrives, ground};
+use super::super::super::test_support::{add_box, add_floor, arrives_at};
 use super::super::super::{NavBounds, NavigationGraph};
 use rusty_scene::nav_settings::{DEFAULT_AGENT_RADIUS, DEFAULT_GRID_SPACING};
 use rusty_scene::Scene;
@@ -26,12 +26,7 @@ fn crosses(gap: f32, spacing: f32, radius: f32) -> bool {
     );
     let mut g = NavigationGraph::from_scene(&scene);
     g.bake(&scene);
-    let cell = |x: f32| (x / spacing).round() as i32;
-    arrives(
-        &g,
-        ground(&g, cell(1.5), cell(3.0)),
-        ground(&g, cell(8.5), cell(3.0)),
-    )
+    arrives_at(&g, Vec3::new(1.5, 0.0, 3.0), Vec3::new(8.5, 0.0, 3.0))
 }
 
 #[test]

@@ -20,7 +20,7 @@ fn harness_graph_is_the_from_scene_bake_of_its_scene() {
 
     assert_eq!(nav.bounds(), fresh.bounds());
     rusty::navigation::test_support::assert_same_mesh(&nav, &fresh);
-    assert!(!nav.spans.is_empty(), "the yard is walkable");
+    assert!(nav.polygon_count() > 0, "the yard is walkable");
     // The yard spans ±15 × ±22.5; + 2.0 margin + 0.5 radius, snapped outward to the
     // 0.25 m cell.
     assert_eq!(nav.bounds(), NavBounds::new(-17.5, 17.5, -25.0, 25.0));

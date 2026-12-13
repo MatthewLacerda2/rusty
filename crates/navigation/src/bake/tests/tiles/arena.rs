@@ -2,7 +2,7 @@ use std::collections::BinaryHeap;
 
 use glam::Vec3;
 
-use super::super::super::super::test_support::{add_box, add_floor, assert_same_mesh};
+use super::super::super::super::test_support::{add_box, add_floor, assert_same_spans};
 use super::super::super::super::{NavPathStatus, NavigationGraph, SpanRef};
 use super::{baked, links};
 use rusty_scene::Scene;
@@ -33,15 +33,15 @@ fn arena(tile_size: f32) -> Scene {
 
 #[test]
 fn a_tiled_bake_answers_every_path_query_about_as_the_whole_grid_bake_does() {
-    let tiled = baked(&arena(32.0));
-    let whole = baked(&arena(1024.0));
+    let (small, big) = (arena(32.0), arena(1024.0));
+    let (tiled, whole) = (baked(&small), baked(&big));
     assert!(tiled.tile_count() > 30, "{} tiles", tiled.tile_count());
     assert_eq!(
         whole.tile_count(),
         4,
         "the four tiles meeting at the origin hold it all"
     );
-    assert_same_mesh(&tiled, &whole);
+    assert_same_spans(&tiled.baked_spans(&small), &whole.baked_spans(&big));
     assert_eq!(links(&tiled), links(&whole));
     let points = [
         Vec3::new(-95.0, 0.0, -95.0),
@@ -74,14 +74,14 @@ fn a_tiled_bake_answers_every_path_query_about_as_the_whole_grid_bake_does() {
 }
 
 /// Metres to each span, octile over cells and along links: the span path polygons replace.
-fn span_lengths(g: &NavigationGraph, from: Vec3) -> Vec<f32> {
-    let mut dist = vec![f32::INFINITY; g.spans.len()];
-    let Some(start) = g.span_under(from) else {
+fn span_lengths(g: &NavigationGraph, s: &crate::SpanGrid, from: Vec3) -> Vec<f32> {
+    let mut dist = vec![f32::INFINITY; s.spans.len()];
+    let Some(start) = s.span_under(from) else {
         return dist;
     };
     let mut links: Vec<(usize, SpanRef, f32)> = Vec::new();
     let span = |e: crate::LinkEnd| {
-        let index = (g.span_range(e.gx, e.gz).start + e.layer as usize) as u32;
+        let index = (s.span_range(e.gx, e.gz).start + e.layer as usize) as u32;
         SpanRef {
             gx: e.gx,
             gz: e.gz,
@@ -95,7 +95,7 @@ fn span_lengths(g: &NavigationGraph, from: Vec3) -> Vec<f32> {
             links.push((b.index as usize, a, len));
         }
     }
-    let key = |d: f32, s: SpanRef| (std::cmp::Reverse(d.to_bits()), s.index, s.gx, s.gz);
+    let key = |d: f32, r: SpanRef| (std::cmp::Reverse(d.to_bits()), r.index, r.gx, r.gz);
     let mut open = BinaryHeap::from([key(0.0, start)]);
     dist[start.index as usize] = 0.0;
     while let Some((std::cmp::Reverse(d), index, gx, gz)) = open.pop() {
@@ -104,8 +104,8 @@ fn span_lengths(g: &NavigationGraph, from: Vec3) -> Vec<f32> {
             continue;
         }
         let steps = (-1..=1).flat_map(|dx| (-1..=1).map(move |dz| (dx, dz)));
-        let walks = steps.filter_map(|(dx, dz)| g.neighbour(here, dx, dz).filter(|n| *n != here));
-        let walks = walks.map(|n| (n, g.span_world(here).distance(g.span_world(n))));
+        let walks = steps.filter_map(|(dx, dz)| s.neighbour(here, dx, dz).filter(|n| *n != here));
+        let walks = walks.map(|n| (n, s.span_world(here).distance(s.span_world(n))));
         let jumps = links
             .iter()
             .filter(|l| l.0 == index as usize)
@@ -124,6 +124,7 @@ fn span_lengths(g: &NavigationGraph, from: Vec3) -> Vec<f32> {
 #[test]
 fn polygon_paths_reach_what_span_paths_reach_on_a_dust2_sized_map() {
     let g = baked(&arena(32.0));
+    let grid = g.baked_spans(&arena(32.0));
     let points = [
         Vec3::new(-95.0, 0.0, -95.0),
         Vec3::new(95.0, 0.0, 95.0),
@@ -133,9 +134,9 @@ fn polygon_paths_reach_what_span_paths_reach_on_a_dust2_sized_map() {
         Vec3::new(60.0, 0.0, 60.0),
     ];
     for &a in &points {
-        let spans = span_lengths(&g, a);
+        let spans = span_lengths(&g, &grid, a);
         for &b in &points {
-            let span = spans[g.span_under(b).expect("on the spans").index as usize];
+            let span = spans[grid.span_under(b).expect("on the spans").index as usize];
             let path = g.calculate_path(a, b);
             let complete = path.status == NavPathStatus::Complete;
             assert_eq!(complete, span.is_finite(), "{a} -> {b}");

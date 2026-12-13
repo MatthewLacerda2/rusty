@@ -2,7 +2,7 @@
 //! the ground still walkable underneath.
 
 use glam::Vec3;
-use rusty::navigation::{NavBounds, NavigationGraph};
+use rusty::navigation::{NavBounds, NavigationGraph, SpanGrid};
 use rusty::scene::Scene;
 
 use super::{add_box, add_ramp, bake, heights};
@@ -10,6 +10,17 @@ use super::{add_box, add_ramp, bake, heights};
 /// Ground 0..30 × 0..20; ramps over x = 2..8 and 22..28 up to a deck (top 2.5) over
 /// x = 8..22, all over z = 7..13.
 fn bridge() -> NavigationGraph {
+    let mut scene = bridge_scene();
+    bake(&mut scene, NavBounds::new(0.0, 30.0, 0.0, 20.0))
+}
+
+/// The spans its bake makes.
+fn bridge_spans() -> SpanGrid {
+    let mut scene = bridge_scene();
+    bake(&mut scene, NavBounds::new(0.0, 30.0, 0.0, 20.0)).baked_spans(&scene)
+}
+
+fn bridge_scene() -> Scene {
     let mut scene = Scene::new();
     scene.nav_settings.grid_spacing = 1.0;
     scene.nav_settings.max_step = 0.5; // built for a 0.5 m step
@@ -25,12 +36,12 @@ fn bridge() -> NavigationGraph {
     );
     add_ramp(&mut scene, (2.0, 0.0), (8.0, 2.5), (7.0, 13.0));
     add_ramp(&mut scene, (22.0, 2.5), (28.0, 0.0), (7.0, 13.0));
-    bake(&mut scene, NavBounds::new(0.0, 30.0, 0.0, 20.0))
+    scene
 }
 
 #[test]
 fn walkway_and_deck_are_both_walkable() {
-    let g = bridge();
+    let g = bridge_spans();
     let floors: Vec<f32> = g.spans_at(15, 10).iter().map(|s| s.y).collect();
     assert_eq!(floors.len(), 2, "ground and deck: {floors:?}");
     assert_eq!(floors[0], 0.0);
@@ -48,7 +59,7 @@ fn the_walkway_passes_under_the_bridge() {
 
 #[test]
 fn a_ramp_is_a_slope_not_a_plateau() {
-    let g = bridge();
+    let g = bridge_spans();
     let ramp: Vec<f32> = (3..=7)
         .map(|gx| g.spans_at(gx, 10).last().expect("ramp").y)
         .collect();

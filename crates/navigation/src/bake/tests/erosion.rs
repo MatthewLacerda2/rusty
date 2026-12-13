@@ -1,9 +1,10 @@
-use super::super::super::test_support::{add_box, add_floor, arrives, bake_pinned, floors, ground};
-use super::super::super::NavigationGraph;
+use super::super::super::test_support::{
+    add_box, add_floor, arrives, bake_pinned_spans, floors, ground, Baked,
+};
 use glam::Vec3;
 use rusty_scene::Scene;
 
-fn corridor(left: i32, right: i32, radius: f32) -> NavigationGraph {
+fn corridor(left: i32, right: i32, radius: f32) -> Baked {
     let mut scene = Scene::new();
     add_floor(&mut scene, -5.0, 15.0, -5.0, 15.0);
     for x in [left as f32, right as f32] {
@@ -14,7 +15,7 @@ fn corridor(left: i32, right: i32, radius: f32) -> NavigationGraph {
         );
     }
     scene.nav_settings.agent_radius = radius;
-    bake_pinned(&mut scene)
+    bake_pinned_spans(&mut scene)
 }
 
 #[test]
@@ -24,7 +25,7 @@ fn thin_passage_closes_under_erosion() {
         assert!(!g.is_walkable(4, gz), "passage cell (4,{gz}) eroded shut");
     }
     assert!(
-        !arrives(&g, ground(&g, 1, 5), ground(&g, 8, 5)),
+        !arrives(&g.nav, &g, ground(&g, 1, 5), ground(&g, 8, 5)),
         "sides cut apart"
     );
 }
@@ -82,7 +83,7 @@ fn stairs_are_not_an_edge() {
         );
     }
     scene.nav_settings.agent_radius = 1.0;
-    let g = bake_pinned(&mut scene);
+    let g = bake_pinned_spans(&mut scene);
     for gx in 1..=5 {
         assert!(g.is_walkable(gx, 5), "({gx},5) kept across the stair run");
     }

@@ -113,11 +113,12 @@ fn joined(g: &NavigationGraph, from: Vec3, to: Vec3) -> bool {
 
 /// The worst gap between the detail surface and a span's surface, at every walkable cell centre
 /// a polygon covers.
-fn worst_detail_error(g: &NavigationGraph) -> f32 {
+fn worst_detail_error(g: &NavigationGraph, scene: &Scene) -> f32 {
     let mut worst = 0.0f32;
-    for s in g.span_refs() {
+    let spans = g.baked_spans(scene);
+    for s in spans.span_refs() {
         let c = g.cell_center(s.gx, s.gz);
-        let y = g.surface_y(s, c.x, c.z);
+        let y = spans.surface_y(s, c.x, c.z);
         let at = Vec3::new(c.x, y, c.z);
         if let Some((key, p)) = poly_at(g, at, 0.6) {
             let q = g.tile_polygons(key).expect("built").closest_point(p, at);

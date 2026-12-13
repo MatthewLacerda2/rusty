@@ -1,5 +1,5 @@
 //! A settings, spacing or tile-side change is a full bake; a bounds change keeps the tiles
-//! (`grow.rs`). Only off-mesh links are carried.
+//! (`grow.rs`).
 
 mod grow;
 
@@ -10,7 +10,7 @@ use super::modifiers::ModifierVolume;
 use super::raster;
 use super::region::{merge_overlapping, CellRect};
 use super::{link_rect, BakeState, ObstacleVolume};
-use crate::offmesh::{sort_generated, AuthoredKey, LinkEnd, LinkParams};
+use crate::offmesh::AuthoredKey;
 use rusty_physics::collider_world_triangles;
 use rusty_scene::Scene;
 
@@ -27,13 +27,12 @@ pub enum Rebake {
 }
 
 impl NavigationGraph {
-    /// Area costs are not a bake input: a changed cost is adopted here without rebaking, and only
-    /// makes cached agent paths stale. Polygons wait for a sync that changes nothing: a drag
-    /// builds them once, when it stops.
+    /// Area costs are not a bake input: a changed cost only makes cached agent paths stale. The
+    /// rebuild waits for a sync that changes nothing: a drag rebuilds once, when it stops.
     pub fn sync(&mut self, scene: &Scene) -> Rebake {
         let rebake = self.sync_inner(scene, false);
         if rebake == Rebake::Unchanged {
-            self.build_deferred_polygons();
+            self.build_deferred_polygons(scene);
         }
         rebake
     }
@@ -77,75 +76,28 @@ impl NavigationGraph {
             return Rebake::Unchanged;
         }
         dirty.extend(moved);
-        let mut changed = self.rebake_regions(scene, &mut st, dirty);
-        self.defer_polygons_over(&changed);
-        self.offmesh.authored = self.resolve_authored(&st.inputs.link_keys());
-        self.index_links();
+        let mut changed = self.eroded_change(scene, dirty);
+        self.polygon_builds.defer(&changed);
+        if !link_dirty.is_empty() {
+            self.offmesh.authored = self.resolve_authored(&st.inputs.link_keys());
+            self.index_links();
+        }
         changed.extend(link_dirty);
         let changed = merge_overlapping(changed);
         self.bake_generation = self.bake_generation.wrapping_add(1);
-        self.compact_if_wasteful(&mut st);
         let logged = (!regrow).then(|| changed.clone());
         st.log.record(self.bake_generation, logged);
         self.bake_state = Some(st);
         Rebake::Incremental(changed)
     }
 
-    fn compact_if_wasteful(&mut self, st: &mut BakeState) {
-        if st.raw.tiles.wasteful(&st.raw.spans) {
-            st.raw.tiles.compact(&mut st.raw.spans);
-        }
-        let wasteful = self.tiles.wasteful(&self.spans);
-        if wasteful {
-            self.tiles.compact(&mut self.spans);
-        }
-    }
-
-    pub(super) fn rebake_regions(
-        &mut self,
-        scene: &Scene,
-        st: &mut BakeState,
-        dirty: Vec<CellRect>,
-    ) -> Vec<CellRect> {
-        if dirty.is_empty() {
-            return dirty;
-        }
+    /// The cells whose eroded spans a change over `dirty` can move.
+    pub(super) fn eroded_change(&self, scene: &Scene, dirty: Vec<CellRect>) -> Vec<CellRect> {
         let regions =
             merge_overlapping(dirty.into_iter().filter_map(|r| r.clamped(self)).collect());
-        for &r in &regions {
-            let ids = st.inputs.collider_ids_in(r);
-            let volumes = st.inputs.obstacles_in(r);
-            let boxes = st.inputs.modifiers_in(r);
-            st.raw.rebuild_raw(scene, &ids, (&volumes, &boxes), r);
-        }
-        let radius = scene.nav_settings.agent_radius;
-        let reach = erosion::reach(radius, self.grid_spacing);
+        let reach = erosion::reach(scene.nav_settings.agent_radius, self.grid_spacing);
         let grown = regions.iter().filter_map(|r| r.grown(reach).clamped(self));
-        let changed = merge_overlapping(grown.collect());
-        for &r in &changed {
-            let cols = st.raw.eroded_columns(radius, r);
-            self.splice(r, &cols);
-        }
-        self.regenerate_links(&st.raw, scene, &changed);
-        changed
-    }
-
-    fn regenerate_links(&mut self, raw: &NavigationGraph, scene: &Scene, changed: &[CellRect]) {
-        let Some(p) = LinkParams::new(&scene.nav_settings, self.grid_spacing) else {
-            return;
-        };
-        let grown = changed
-            .iter()
-            .filter_map(|&r| p.region(r, self.tiles.origin).clamped(self));
-        let regions = merge_overlapping(grown.collect());
-        let inside = |e: LinkEnd| regions.iter().any(|r| r.contains(e.gx, e.gz));
-        let mut links = std::mem::take(&mut self.offmesh.auto);
-        links.retain(|l| !inside(l.from));
-        for &r in &regions {
-            links.extend(self.generate_links(raw, &p, r));
-        }
-        sort_generated(&mut links);
-        self.offmesh.auto = links;
+        merge_overlapping(grown.collect())
     }
 }
 
@@ -163,7 +115,7 @@ impl BakeState {
             links,
         } = keys;
         let mut dirty = Vec::new();
-        let raw = &self.raw;
+        let raw = g;
         if let Some(colliders) = colliders {
             #[cfg(test)]
             STATIC_DIFFS.with(|n| n.set(n.get() + 1));
