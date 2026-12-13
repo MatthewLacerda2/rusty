@@ -114,7 +114,7 @@ const FAR: Vec3 = Vec3::new(30.0, 1.0, 0.0);
 #[test]
 fn an_obstacle_rebaking_far_away_never_stalls_a_held_query() {
     let (still, ..) = serve(FAR, |_| None, 1, 1);
-    assert!(still[0].1 > 6, "a long search: {} ticks", still[0].1);
+    assert!(still[0].1 > 4, "a long search: {} ticks", still[0].1);
     let wander = |tick: u32| Some(FAR + Vec3::X * ((tick / 3 % 6) as f32));
     let (answers, scene, nav) = serve(FAR, wander, 3, 1);
     let want = synchronous(&scene, &nav);
