@@ -53,6 +53,10 @@ fn cases_for(flag: &str) -> Option<Vec<Case>> {
                 )]),
                 "src/bake/progress.rs:1: [comment-echo]",
             ),
+            (
+                files(&[("docs/a.md", "Run `make gone`.\n")]),
+                "docs/a.md:1: [doc-pointer]",
+            ),
         ],
         "--components" => vec![
             no_registry,
@@ -190,6 +194,11 @@ fn where_git_cannot_list_the_tree_the_report_says_so() {
     );
     assert!(
         verdict.body.contains("agent docs, so they go unchecked"),
+        "{}",
+        verdict.body
+    );
+    assert!(
+        verdict.body.contains("docs' pointers go unchecked"),
         "{}",
         verdict.body
     );
