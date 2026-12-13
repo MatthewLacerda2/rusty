@@ -34,14 +34,16 @@ pub fn split_scene(path: &str, cell: Vec3) -> Result<Split, String> {
     }
     let mut scene = Scene::new();
     crate::load_from_file(&mut scene, path).map_err(|e| e.to_string())?;
-    let source = crate::to_scene_data(&scene);
+    let mut source = crate::to_scene_data(&scene);
     let cut = cut::cut(&scene, &source.entities, cell);
     let (folder, stem) = place(path)?;
     let base_name = format!("{stem}_base.scene");
-    let mut base = source.clone();
+    source.selected_entity_id = None;
+    source.lightmaps = Default::default();
+    source.entities = Vec::new();
+    let template = template(&source);
+    let mut base = source;
     base.entities = cut.base.entities;
-    base.selected_entity_id = None;
-    base.lightmaps = Default::default();
     write(&folder.join(&base_name), &base)?;
     let base_path = folder.join(&base_name).to_string_lossy().into_owned();
     copy_navmesh(path, &base_path)?;
@@ -49,7 +51,7 @@ pub fn split_scene(path: &str, cell: Vec3) -> Result<Split, String> {
     let mut pieces = Vec::new();
     for ([x, y, z], part) in cut.pieces {
         let name = format!("{stem}_{x}_{y}_{z}.scene");
-        write(&folder.join(&name), &piece(&source, part.entities))?;
+        write(&folder.join(&name), &piece(&template, &base, part.entities))?;
         let (min, max) = part.bounds.unwrap_or_default();
         pieces.push(Piece {
             scene: name,
@@ -84,25 +86,34 @@ fn place(path: &str) -> Result<(PathBuf, String), String> {
     Ok((folder, stem.to_string()))
 }
 
-/// The source's settings and its entities' own library entries; no probes or lightmaps, which
-/// the base keeps (lightmaps and occlusion: none, until lighting is generated again).
-fn piece(source: &SceneData, entities: Vec<Entity>) -> SceneData {
-    let mut data = source.clone();
-    let materials: std::collections::BTreeSet<String> = entities
+/// `source` (its entities already taken) with no library or probes: what each piece clones.
+fn template(source: &SceneData) -> SceneData {
+    SceneData {
+        entities: Vec::new(),
+        materials: Default::default(),
+        meshes: Default::default(),
+        probes: Default::default(),
+        reflection_probes: Default::default(),
+        ..source.clone()
+    }
+}
+
+/// The template and the library entries its entities use.
+fn piece(template: &SceneData, base: &SceneData, entities: Vec<Entity>) -> SceneData {
+    let mut data = template.clone();
+    for name in entities.iter().flat_map(crate::scenes::material_users) {
+        if let Some(material) = base.materials.get(&name) {
+            data.materials.insert(name, material.clone());
+        }
+    }
+    let meshes = entities
         .iter()
-        .flat_map(crate::scenes::material_users)
-        .collect();
-    let meshes: std::collections::BTreeSet<String> = entities
-        .iter()
-        .flat_map(|e| scene_mesh_users(e.mesh.as_ref(), e.collider.as_ref()))
-        .map(str::to_string)
-        .collect();
-    data.materials.retain(|name, _| materials.contains(name));
-    data.meshes.retain(|name, _| meshes.contains(name));
-    data.probes = Default::default();
-    data.reflection_probes = Default::default();
-    data.lightmaps = Default::default();
-    data.selected_entity_id = None;
+        .flat_map(|e| scene_mesh_users(e.mesh.as_ref(), e.collider.as_ref()));
+    for name in meshes {
+        if let Some(mesh) = base.meshes.get(name) {
+            data.meshes.insert(name.to_string(), mesh.clone());
+        }
+    }
     data.entities = entities;
     data
 }

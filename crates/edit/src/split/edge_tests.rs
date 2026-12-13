@@ -53,3 +53,32 @@ fn the_navmesh_goes_to_the_base() {
     let piece = dir.join("city_0_0_0.scene").to_string_lossy().into_owned();
     assert!(!rusty_scene::nav_settings::navmesh_path(&piece).exists());
 }
+
+#[test]
+fn a_piece_holds_only_the_library_entries_its_entities_use() {
+    let dir = rusty_test_support::temp::dir();
+    let path = city(&dir);
+    let read = |file: &str| {
+        let text = std::fs::read_to_string(dir.join(file)).unwrap();
+        rusty_scene::parse_scene_text(&text, file).unwrap()
+    };
+    let mut source = read("city.scene");
+    for name in ["Brick", "Unused"] {
+        source
+            .materials
+            .insert(name.into(), rusty_components::MaterialAsset::default());
+    }
+    let a = source.entities.iter_mut().find(|e| e.name == "A").unwrap();
+    a.material = Some(rusty_components::MaterialComponent::new("Brick"));
+    std::fs::write(&path, serde_json::to_string(&source).unwrap()).unwrap();
+    split_scene(&path, Vec3::splat(10.0)).unwrap();
+    assert!(read("city_base.scene").materials.contains_key("Unused"));
+    let piece = read("city_0_0_0.scene");
+    assert!(!piece.materials.contains_key("Unused"));
+    assert!(piece.materials.contains_key("Brick"));
+    let used = piece
+        .entities
+        .iter()
+        .flat_map(crate::scenes::material_users);
+    assert!(used.into_iter().all(|m| piece.materials.contains_key(&m)));
+}
