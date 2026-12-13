@@ -52,7 +52,10 @@ def rust(run: Run, tree: Path, names: list[str], test_files: list[str]) -> Outco
                      "--no-tests", "fail", "-E", rust_filter(names)], tree)
     seen = RUST_LINE.findall(out)
     o = Outcome(failed=sorted({t for s, t in seen if s != "PASS"}), passed=sorted({t for s, t in seen if s == "PASS"}))
-    if code == NO_TESTS_RUN or (code not in (0, TESTS_FAILED) and not o.failed):
+    if code == NO_TESTS_RUN:
+        o.error = ("none of the selected tests ran on the merge base (an `#[ignore]`d test, a Blender one, "
+                   "or a name the filter cannot reach): if it cannot run here, write `Fix proof: none: <why>`")
+    elif code not in (0, TESTS_FAILED) and not o.failed:
         o.error = f"nextest exited {code} with no test failing: not a verdict on the tests (its output is above)"
     return o
 
