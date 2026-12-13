@@ -3,6 +3,8 @@
 
 #[cfg(test)]
 mod probe;
+#[cfg(any(test, feature = "dev"))]
+pub mod tracer;
 
 use wgpu::util::DeviceExt;
 

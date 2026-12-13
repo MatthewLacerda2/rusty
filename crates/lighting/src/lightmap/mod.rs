@@ -2,8 +2,8 @@
 //! emission and `Baked` lights' direct light per texel; dynamic objects keep the light probes.
 //! `rays` and `raster` are shared with `lighting::mesh_maps`.
 //!
-//! The bake is a pure function of (scene, settings, seed): no clock, no unseeded RNG, any thread
-//! count.
+//! The CPU bake is a pure function of (scene, settings, seed), on any thread count. The GPU's
+//! [`PassTracer`] repeats its bits on one adapter and driver, and meets the CPU within noise.
 
 mod atlas;
 mod bake;
@@ -48,10 +48,14 @@ pub(crate) use raster::{rasterize_claims, world_per_uv, Areas, Claim, Surface};
 pub(crate) use rays::Rays;
 pub use rays::{cast, CastAnswer, Tri};
 pub(crate) use rng::Rng;
+pub use rng::{stream_seeds, StreamSeeds};
 #[cfg(feature = "dev")]
 #[doc(hidden)]
 pub use trace::bench::{trace_texels, TraceCost};
 pub(crate) use trace::cosine_sample;
+// Test hooks: the GPU tracer's.
+#[doc(hidden)]
+pub use trace::hook::{direct_texels, rng_floats};
 pub use trace::TexelLight;
 // The knobs the bake reads, in the scope of the tests' `use super::*`.
 #[cfg(test)]

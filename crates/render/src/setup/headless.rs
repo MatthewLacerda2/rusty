@@ -71,6 +71,12 @@ async fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
     adapter.request_device(&descriptor).await.ok()
 }
 
+/// A lightmap bake's own device, made on the bake's thread and dropped with the bake.
+#[cfg(feature = "dev")]
+pub(crate) async fn bake_device() -> Option<(wgpu::Device, wgpu::Queue)> {
+    device().await
+}
+
 async fn pick_adapter(instance: &wgpu::Instance) -> Option<wgpu::Adapter> {
     if let Some(wanted) = wanted_adapter() {
         let adapters = instance.enumerate_adapters(super::BACKENDS).await;

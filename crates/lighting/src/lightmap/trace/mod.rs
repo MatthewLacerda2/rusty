@@ -16,6 +16,8 @@ mod emitter_tests;
 mod grid;
 #[cfg(test)]
 mod grid_tests;
+#[doc(hidden)]
+pub mod hook;
 #[cfg(test)]
 mod mis_tests;
 mod own;

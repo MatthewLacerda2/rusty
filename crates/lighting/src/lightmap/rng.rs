@@ -16,7 +16,7 @@ impl Rng {
     /// Apart from [`Self::new`]'s, so how many paths the texel traces never moves the validity
     /// probes.
     pub(crate) fn probes(seed: u64, mesh: u64, texel: u64) -> Self {
-        Self::new(seed ^ 0x6a09_e667_f3bc_c909, mesh, texel)
+        Self::new(stream_seeds(seed).probes, mesh, texel)
     }
 
     /// Apart from the finished texel's stream, so what is shown between passes never moves it.
@@ -27,6 +27,21 @@ impl Rng {
     pub(crate) fn next_f32(&mut self) -> f32 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         (mix(self.0) >> 40) as f32 / (1u64 << 24) as f32
+    }
+}
+
+/// Seeds for [`Rng::new`], which the GPU's twin takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StreamSeeds {
+    pub probes: u64,
+    /// The GPU's direct light.
+    pub direct: u64,
+}
+
+pub fn stream_seeds(seed: u64) -> StreamSeeds {
+    StreamSeeds {
+        probes: seed ^ 0x6a09_e667_f3bc_c909,
+        direct: seed ^ 0x3c6e_f372_fe94_f82b,
     }
 }
 
