@@ -169,10 +169,19 @@ fn lock(dir: &Path) -> std::io::Result<File> {
 }
 
 pub fn segment_path(dir: &Path, n: u64) -> PathBuf {
-    dir.join(format!("frames-{n}.jsonl"))
+    segment_path_as(dir, "frames", n)
 }
 
 pub fn numbered(dir: &Path) -> Vec<(u64, PathBuf)> {
+    numbered_as(dir, "frames")
+}
+
+/// `<prefix>-<n>.jsonl`: the frame log's naming, for any rolling log kept in a folder.
+pub(crate) fn segment_path_as(dir: &Path, prefix: &str, n: u64) -> PathBuf {
+    dir.join(format!("{prefix}-{n}.jsonl"))
+}
+
+pub(crate) fn numbered_as(dir: &Path, prefix: &str) -> Vec<(u64, PathBuf)> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -182,7 +191,8 @@ pub fn numbered(dir: &Path) -> Vec<(u64, PathBuf)> {
             let name = entry.file_name();
             let n = name
                 .to_str()?
-                .strip_prefix("frames-")?
+                .strip_prefix(prefix)?
+                .strip_prefix('-')?
                 .strip_suffix(".jsonl")?;
             Some((n.parse().ok()?, entry.path()))
         })
