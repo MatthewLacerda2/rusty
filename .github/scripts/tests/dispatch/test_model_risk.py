@@ -25,6 +25,15 @@ class Rule3Risk(unittest.TestCase):
             with self.subTest(body):
                 self.assertEqual(pick("bug", body=body), model.Choice(model.MODEL, why))
 
+    def test_the_navigation_bake_is_opus_and_its_queries_are_not(self):
+        for path in ("bake/", "polymesh/", "poly/"):
+            body = f"Change `crates/navigation/src/{path}`."
+            with self.subTest(path):
+                self.assertEqual(pick("bug", body=body).model, model.MODEL)
+                self.assertIn("under navigation", pick("bug", body=body).why)
+        self.assertEqual(sensitive.reasons_for("crates/navigation/src/agents/mod.rs"), [])
+        self.assertEqual(pick("bug", body="Touches `crates/navigation/src/agents/`.").model, model.SONNET)
+
     def test_a_sentences_full_stop_is_not_part_of_the_path(self):
         self.assertEqual(pick("bug", body="Seed it in crates/core/src/random.rs.").why,
                          "names `crates/core/src/random.rs`, under determinism")

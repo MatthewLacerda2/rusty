@@ -93,6 +93,9 @@ impl Renderer {
         let Some(probe) = scene.reflection_probes.probes.get(i).cloned() else {
             return Ok(());
         };
+        if probe.is_realtime() {
+            return Ok(()); // it captures its own cube while the game runs, and keeps its baked one
+        }
         let default = scene.lighting_settings.reflections.resolution;
         let resolution = clamp_resolution(probe.resolution.unwrap_or(default));
         let baked = self.bake_reflection(scene, &probe, resolution);
