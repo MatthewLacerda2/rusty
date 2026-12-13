@@ -128,6 +128,16 @@ fn drop_old_world(scene: &mut Scene) {
     }
 }
 
+fn insert_entities(scene: &mut Scene, entities: Vec<rusty_components::Entity>, next_id: u32) {
+    for entity in entities {
+        scene.world.insert_entity(entity);
+    }
+    scene.world.bump_next_id(next_id);
+    // Stop winds the next id back.
+    let world = &scene.world;
+    scene.cameras.retain(|id| world.contains(id));
+}
+
 fn apply(scene: &mut Scene, document: RehydratedScene, from_disk: bool) {
     let (mut data, read_at, mut imports) = document.into_parts();
     scene.mesh_reads.at = read_at;
@@ -138,13 +148,11 @@ fn apply(scene: &mut Scene, document: RehydratedScene, from_disk: bool) {
     let bone_parents = rusty_scene::skeleton::take_bone_parents(&mut data.entities);
     let bone_refs = rusty_scene::skeleton::take_bone_refs(&mut data.entities);
     drop_old_world(scene);
-    for entity in data.entities {
-        scene.world.insert_entity(entity);
-    }
-    scene.world.bump_next_id(data.next_entity_id);
-    // Stop winds the next id back.
-    let world = &scene.world;
-    scene.cameras.retain(|id| world.contains(id));
+    insert_entities(
+        scene,
+        std::mem::take(&mut data.entities),
+        data.next_entity_id,
+    );
     scene.selected_entity_id = data.selected_entity_id;
     scene.skybox_path = data.skybox_path;
     scene.ambient_color = data.ambient_color;
