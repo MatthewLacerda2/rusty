@@ -23,7 +23,12 @@ impl LodSelection {
     }
 
     pub(crate) fn hides(&self, id: u32) -> bool {
-        self.hidden.contains(&id)
+        !self.hidden.is_empty() && self.hidden.contains(&id)
+    }
+
+    /// The renderers it hides, in no order.
+    pub(crate) fn hidden(&self) -> impl Iterator<Item = u32> + '_ {
+        self.hidden.iter().copied()
     }
 
     fn build(scene: &Scene, pick: impl Fn(&LodGroupComponent, Mat4) -> Option<usize>) -> Self {

@@ -84,6 +84,8 @@ path + active state are saved with the entity.
 | `Animator.SetBakePositionXZIntoPose` | `(id, bake)` | Unity's *Root Transform Position (XZ): Bake Into Pose* (off by default): `true` keeps the root bone's horizontal travel in the pose, so root motion never moves the entity (a NavMeshAgent walks itself); its turn is still taken. Saved. See *Root motion*. |
 | `Animator.GetBakePositionXZIntoPose` | `(id)` | Whether the root bone's horizontal travel stays in the pose, or `nil` when the entity has no animator. |
 | `Animator.GetRootMotion` | `(id)` | The last fixed step's root motion: `dx, dy, dz, yaw` — the world-space displacement in metres and the turn about the model's up axis in degrees (counter-clockwise seen from above), Unity's `deltaPosition` / `deltaRotation`. Measured whether or not it is applied, so a script can move the entity itself; a part baked into the pose reads zero; `0, 0, 0, 0` while stopped, paused or inactive, and `nil` without an animator. |
+| `Animator.SetWarpTarget` | `(id, name, x, y, z [, yaw])` | Set **warp target** `name`: the world-space point the entity's origin ends on when a warp window named `name` ends, and, with `yaw` (degrees, as `GetRootMotion` reports yaw: about +Y, counter-clockwise seen from above), the facing it ends on (Unreal's Motion Warping, Unity's `MatchTarget`). Only the horizontal part of the point is used. Replaces a target of the same name; a name no window carries is kept and does nothing. Returns `true`, or `false` when the entity has no animator. A non-finite number raises a Lua error and changes nothing. Runtime state, not saved. See *Motion warping*. |
+| `Animator.ClearWarpTarget` | `(id, name)` | Remove warp target `name`, so its windows play as authored again. Returns `true`, or `false` when the entity has no animator. |
 | `Animator.PlayMontage` | `(id, montage [, opts])` | Play a **montage** (#1894) into its slot over the state machine; `true` when it started. `montage` is a montage of the graph or, failing that, a **clip** name played as a one-section montage in `DefaultSlot` with 0.25 s blends, so a quick flinch needs no authoring. `opts`: `rate` (default 1; ≤ 0 is a Lua error), `start_section` (default the first), `slot` (overrides the montage's) and `blend_in` / `blend_out` in seconds (override the montage's own, or the clip fallback's 0.25 s; Unreal's `PlaySlotAnimationAsDynamicMontage`). Whatever the slot was playing is interrupted. An unknown montage, clip, slot or section warns once in the console and returns `false`, and so does an animator whose graph file fails to load (the warning carries the load error): it never falls back to a clip of the same name then. Starts a stopped or paused animator, as `Play` does. See *Montages*. |
 | `Animator.StopMontage` | `(id [, slot [, blend_out]])` | Blend out the montage playing in `slot` (every slot's when omitted) over `blend_out` seconds (default: the montage's own); `true` when one was playing. |
 | `Animator.IsMontagePlaying` | `(id [, slot])` | Whether a montage plays in `slot` (any slot when omitted). One already blending out no longer counts. |
@@ -605,6 +607,95 @@ before `LateUpdate`. Off (the default), the pose plays as authored and the
 entity stays put; `GetRootMotion` still reports what the step would have moved,
 for a script that applies it itself. The flag, the bone name and the two bake
 switches are saved with the animator; the last delta is runtime state.
+
+### Motion warping
+
+A strike authored against one opponent at one distance stops short of a farther
+one and passes through a nearer one. **Motion warping** (Unreal's Motion
+Warping, Unity's `MatchTarget`) moves the character during the wind-up so the
+strike lands, without sliding feet: inside a **warp window** of the clip, the
+root motion is skewed so the entity ends the window on a **target** a script
+sets.
+
+A window is authored data, beside `events`, on a **montage** or on a graph
+**clip node** of any layer (a node playing one clip; a blend-tree node takes
+none):
+
+```json
+{ "name": "Jab", "clip": "JabRight", "slot": "DefaultSlot",
+  "warps": [ { "name": "Strike", "start": 0.10, "end": 0.32 } ] }
+```
+
+`start` and `end` are seconds in the clip, as event times are; a window that
+runs past the clip's end ends with the clip. The graph's
+checks name a bad one by its path (`montages[0].warps[0]: end before start`): an
+empty or repeated name, a negative or non-finite time, an end not after its
+start, or windows on a blend-tree node.
+
+`SetWarpTarget(id, name, x, y, z [, yaw])` gives window `name` its target. While
+the playhead is inside a window that has one, each step's share of the clip's
+**remaining authored travel** to the window's end becomes the same share of the
+**remaining offset** from the entity to the target (Unreal's *Skew Warp*):
+travel along the authored direction scales, and the sideways error is added in
+the same proportion, so the window ends on the target. A `yaw` is reached the
+same way from the remaining authored turn. A clip with almost no travel (or
+turn) left, such as an in-place strike, spreads the offset evenly over the
+window's remaining time instead, so it still closes the distance. Then:
+- the warp is **horizontal and yaw only**, as root motion is; height stays in
+  the pose. There is no maximum distance: whether a target is close enough to
+  warp to is the game's call, made by not setting it;
+- it acts on the root motion the step measured, after the bone lengths'
+  stride and *Bake Into Pose*: a character with longer legs warps to the same
+  point, and a part baked into the pose is neither taken nor warped;
+- the offset is measured each step from where the entity stands, so a target
+  moved mid-window, or set after the window began, is warped to from there;
+- the warped step goes through the same mover as root motion (*Root motion*,
+  above): a CharacterController still stops at a wall, and the warp simply ends
+  short;
+- `Time` scale, the animator's speed and a montage's rate scale it as they scale
+  root motion, so slow motion lands on the same point;
+- a montage that is stopped or interrupted inside a window stops warping; a
+  montage blending in, or a node a crossfade is entering, warps by its weight;
+  a node a crossfade is leaving no longer warps;
+- a warp stacks as the root motion it was measured on does: a montage or an
+  extra layer whose mask covers the root bone warps its own window by its
+  weight, and, in `Override` blending, leaves what is below it `1 − weight` of
+  its warp, none at full weight (a full-body hit reaction mid-lunge ends the
+  lunge's warp); in `Additive` blending what is below keeps all of its warp.
+  A layer or montage that does not move the root neither warps nor scales
+  anything;
+- leaving a window clears nothing: the target stays until `ClearWarpTarget` or
+  a new `SetWarpTarget`, so a looping section or state warps on each pass;
+- it needs root motion applied: with `SetApplyRootMotion` off, a window with a
+  target warns once in the console and plays as authored.
+
+A window with no target plays exactly as authored, and an animator with no
+targets measures nothing extra. `GetRootMotion` reports the warped step.
+Targets are runtime state, like IK targets: a scene load or Play/Stop clears
+them.
+
+**The melee recipe** puts the three tools together. Blend the strike's high,
+mid and low variants by the target's height in a blend tree, warp the root to
+the stand point `target − reach × direction` during the wind-up, and ramp a
+two-bone IK weight on the striking hand over the last frames, so the fist meets
+the contact point:
+
+```lua no-run
+-- Update, while the Jab montage plays (its "Strike" window ends at contact).
+local ex, ey, ez = Transform.GetPosition(id)
+local tx, ty, tz = Transform.GetPosition(target)
+local dx, dz = tx - ex, tz - ez
+local len = math.sqrt(dx * dx + dz * dz)
+local reach = 0.9
+Animator.SetFloat(id, "strikeHeight", ty - ey)
+Animator.SetWarpTarget(id, "Strike", tx - dx / len * reach, ey, tz - dz / len * reach,
+  math.deg(math.atan(dx, dz)))
+Animator.SetIKTarget(id, "RightHand", tx, ty + 1.4, tz)
+Animator.SetIKWeight(id, "RightHand", contactRamp)
+```
+
+Re-setting the target each tick follows a moving opponent; a script that wants
+the strike committed sets it once when the montage starts.
 
 ### Bones are GameObjects (#453)
 

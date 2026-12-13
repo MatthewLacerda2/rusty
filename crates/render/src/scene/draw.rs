@@ -1,13 +1,13 @@
 use glam::{Mat4, Vec3};
 
-use super::RenderObject;
+use super::{RenderObject, RenderScene};
 use crate::draw::batch::sort::{view_depth, TransparentOrder};
 use crate::draw::batch::DrawItem;
 use crate::draw::proxy_volume;
 use crate::draw::visibility::{CameraCulls, ViewCull};
 use crate::gpu::draw_buffers::{push_palette, JointMatrix};
 use crate::motion::{track, MotionHistory};
-use crate::{InstanceData, Renderer};
+use crate::{Frustum, InstanceData, Renderer};
 use rusty_scene::Scene;
 
 /// A mesh's world bounds, `None` when they cannot be known (never culled).
@@ -25,6 +25,21 @@ fn hiz_testable(object: &RenderObject, outline: bool) -> bool {
     !outline && !object.moving
 }
 
+/// The objects a camera's cull looks at, in `objects()` order, each with whether the tree
+/// already found its bounds inside `frustum`; every object while the tree is unbuilt.
+fn candidates<'a>(rs: &'a RenderScene, frustum: &Frustum) -> Vec<(u32, &'a RenderObject, bool)> {
+    let Some((inside, unsure)) = rs.camera_candidates(frustum) else {
+        return rs.objects().map(|(id, o)| (id, o, false)).collect();
+    };
+    let inside = inside.into_iter().map(|id| (id, true));
+    let listed = inside.chain(unsure.into_iter().map(|id| (id, false)));
+    let found = listed.filter_map(|(id, inside)| Some((id, rs.objects.get(&id)?, inside)));
+    let mut listed: Vec<_> = found.collect();
+    listed.sort_unstable_by_key(|&(id, o, _)| (o.seq, id));
+    listed.dedup_by_key(|&mut (id, _, _)| id);
+    listed
+}
+
 impl Renderer {
     pub(crate) fn camera_solids(
         &mut self,
@@ -39,19 +54,9 @@ impl Renderer {
         let retained = self.retained.take(scene.id());
         let (mut culls, mut visible) = (CameraCulls::default(), 0);
         let streams = self.streams_textures();
-        let pvs = &retained.occlusion;
-        let row = view.occlusion.and_then(|eye| pvs.row(eye, view.mask));
-        for (id, object) in retained.objects() {
-            let Some(bounds) = self.cull_object(scene, (id, object), view, &mut culls) else {
-                continue;
-            };
-            if row.as_ref().is_some_and(|row| pvs.hides(row, id)) && !ringed.contains(&id) {
-                culls.occluded += 1;
-                continue;
-            }
-            if !object.resident || object.slots.is_empty() {
-                continue;
-            }
+        let kept = self.cull_scene(scene, &retained, (view, ringed), &mut culls);
+        self.lap("solids.cull");
+        for &(id, object, bounds) in &kept {
             visible += 1;
             if let Some((min, max)) = bounds.filter(|_| streams) {
                 self.see_slots(
@@ -60,12 +65,12 @@ impl Renderer {
                         .share((min + max) * 0.5, (max - min).max_element()),
                 );
             }
-            let at = (id, object, bounds);
             let outline = ringed.contains(&id);
             let testable = bounds.filter(|_| hiz_testable(object, outline));
             if let (Some(tested), Some(bounds)) = (out.tested.as_mut(), testable) {
                 tested.push((object.slot, bounds));
             }
+            let at = (id, object, bounds);
             self.object_items(scene, at, (eye, outline), &mut history, &mut out);
         }
         self.keep_scene(scene.id(), retained);
@@ -81,37 +86,66 @@ impl Renderer {
         }
     }
 
-    fn cull_object(
+    /// The objects a camera keeps, in [`RenderScene::objects`] order whatever the tree's: the
+    /// batches keep the order they are given among equals.
+    fn cull_scene<'a>(
         &self,
         scene: &Scene,
-        (id, object): (u32, &RenderObject),
-        view: &ViewCull,
+        rs: &'a RenderScene,
+        (view, ringed): (&ViewCull, &[u32]),
         culls: &mut CameraCulls,
-    ) -> Option<Bounds> {
+    ) -> Vec<(u32, &'a RenderObject, Bounds)> {
+        let listed = candidates(rs, view.frustum);
+        let drawn = |o: &RenderObject| self.camera_draws(o, view.mask);
+        let lod_hidden = view
+            .lod
+            .hidden()
+            .filter(|id| rs.objects.get(id).is_some_and(drawn));
+        let lod_hidden = lod_hidden.count() as u32;
+        let tested = rs.shown_in(view.mask, !self.capture.static_only) - lod_hidden;
+        let row = view
+            .occlusion
+            .and_then(|eye| rs.occlusion.row(eye, view.mask));
+        let (mut kept, mut in_frustum) = (Vec::new(), 0);
+        for (id, object, inside) in listed {
+            if !drawn(object) || view.lod.hides(id) {
+                continue;
+            }
+            let bounds = self.object_bounds(scene, id, object);
+            let outside = |(min, max): (Vec3, Vec3)| !view.frustum.intersects_aabb(min, max);
+            if !inside && bounds.is_some_and(outside) {
+                continue;
+            }
+            in_frustum += 1;
+            let small = |(min, max): (Vec3, Vec3)| {
+                let centre = (min + max) * 0.5;
+                view.small
+                    .culls_by(object.small, centre, object.local_aabb, object.world)
+            };
+            if bounds.is_some_and(small) {
+                culls.size_culled += 1;
+                continue;
+            }
+            if row.as_ref().is_some_and(|row| rs.occlusion.hides(row, id)) && !ringed.contains(&id)
+            {
+                culls.occluded += 1;
+                continue;
+            }
+            if object.resident && !object.slots.is_empty() {
+                kept.push((id, object, bounds));
+            }
+        }
+        debug_assert!(in_frustum <= tested, "{in_frustum} kept of {tested} tested");
+        culls.lod_hidden += lod_hidden;
+        culls.tested += tested;
+        culls.culled += tested.saturating_sub(in_frustum);
+        kept
+    }
+
+    /// Whether a camera of culling `mask` draws the object at all, before LOD and its bounds.
+    fn camera_draws(&self, object: &RenderObject, mask: u32) -> bool {
         let static_only = self.capture.static_only && !object.is_static;
-        if !object.shown || static_only || !rusty_scene::layer_in_mask(object.layer, view.mask) {
-            return None;
-        }
-        if view.lod.hides(id) {
-            culls.lod_hidden += 1;
-            return None;
-        }
-        culls.tested += 1;
-        let bounds = self.object_bounds(scene, id, object);
-        if bounds.is_some_and(|(min, max)| !view.frustum.intersects_aabb(min, max)) {
-            culls.culled += 1;
-            return None;
-        }
-        let small = |(min, max): (Vec3, Vec3)| {
-            let centre = (min + max) * 0.5;
-            view.small
-                .culls_by(object.small, centre, object.local_aabb, object.world)
-        };
-        if bounds.is_some_and(small) {
-            culls.size_culled += 1;
-            return None;
-        }
-        Some(bounds)
+        object.shown && !static_only && rusty_scene::layer_in_mask(object.layer, mask)
     }
 
     fn object_bounds(&self, scene: &Scene, id: u32, object: &RenderObject) -> Bounds {
@@ -165,3 +199,7 @@ impl Renderer {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "draw_tests.rs"]
+pub(super) mod tests;

@@ -3,6 +3,7 @@ use std::collections::HashMap;
 
 use crate::gpu::draw_buffers::JointMatrix;
 use crate::InstanceData;
+use rusty_core::collections::Map;
 use rusty_scene::{Scene, SceneId};
 
 /// No `PartialEq`: a floating-origin shift continues a history, moved
@@ -54,8 +55,8 @@ pub(crate) struct MotionHistory {
     key: Option<HistoryKey>,
     /// By camera entity, not stack place: a camera swapped in there starts with no last frame.
     cameras: HashMap<Option<u32>, Mat4>,
-    prev: HashMap<u32, Pose>,
-    next: HashMap<u32, Pose>,
+    prev: Map<u32, Pose>,
+    next: Map<u32, Pose>,
     time: Option<f32>,
     cut: bool,
 }
@@ -120,6 +121,7 @@ impl MotionHistory {
     }
 }
 
+/// A still unskinned object keeps `motion` 0: the shader's product is the same.
 pub(crate) fn track(
     history: &mut MotionHistory,
     id: u32,
@@ -128,10 +130,13 @@ pub(crate) fn track(
     instance: &mut InstanceData,
 ) {
     if let Some(prev) = history.pose(id) {
-        // +1: the upload puts the identity at element 0;
-        // `vertex_to_world_prev` reads `bones[motion]`.
-        instance.motion = joints.len() as u32 + 1;
-        joints.push(prev.model.to_cols_array());
+        let still = palette.is_empty() && prev.palette.is_empty() && prev.model == model;
+        if !still {
+            // +1: the upload puts the identity at element 0;
+            // `vertex_to_world_prev` reads `bones[motion]`.
+            instance.motion = joints.len() as u32 + 1;
+            joints.push(prev.model.to_cols_array());
+        }
         if !palette.is_empty() {
             let skin = match prev.palette.len() == palette.len() {
                 true => &prev.palette[..],

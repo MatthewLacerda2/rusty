@@ -30,6 +30,8 @@ pub(crate) struct CasterIndex {
     loose: Vec<u32>,
     per_frame: Vec<u32>,
     strays: BTreeSet<u32>,
+    /// By entry: its object was touched since the build, so the entry's bounds are old.
+    stale: Vec<bool>,
 }
 
 impl CasterIndex {
@@ -52,6 +54,7 @@ impl CasterIndex {
         let slots = slots.map(|(i, e)| (e.id, i as u32)).collect();
         Self {
             slots,
+            stale: vec![false; entries.len()],
             entries,
             nodes,
             loose,
@@ -60,8 +63,12 @@ impl CasterIndex {
         }
     }
 
+    /// The object changed since the build: [`Self::visit`] no longer answers for it, and
+    /// [`Self::unanswered`] lists it until the next build.
     pub(crate) fn touch(&mut self, id: u32) {
-        self.slots.remove(&id);
+        if let Some(at) = self.slots.remove(&id) {
+            self.stale[at as usize] = true;
+        }
         self.strays.insert(id);
     }
 
@@ -95,11 +102,11 @@ impl CasterIndex {
         (bounds == Some((e.lo, e.hi))).then_some(at)
     }
 
-    #[cfg(test)]
     pub(crate) fn id(&self, entry: u32) -> u32 {
         self.entries[entry as usize].id
     }
 
+    /// Each entry whose bounds meet `frustum`, but those touched since the build.
     pub(crate) fn visit(&self, frustum: &Frustum, mut hit: impl FnMut(u32)) {
         let mut stack = Vec::new();
         if !self.nodes.is_empty() {
@@ -115,8 +122,8 @@ impl CasterIndex {
                 n => {
                     let leaf = node.first..node.first + n;
                     let entries = leaf.filter(|&e| {
-                        let e = &self.entries[e as usize];
-                        frustum.intersects_aabb(e.lo, e.hi)
+                        let (stale, e) = (self.stale[e as usize], &self.entries[e as usize]);
+                        !stale && frustum.intersects_aabb(e.lo, e.hi)
                     });
                     entries.for_each(&mut hit);
                 }

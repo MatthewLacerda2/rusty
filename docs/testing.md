@@ -1232,6 +1232,11 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   `.sync`, `.shades`, `.uniforms`, `.masks`, then for the overlay pass
   `.pipelines`, `.blur` (the backdrop chain alone), `.groups` and `.encode`; the
   UI records into the last camera's commands, whose submit is `render.submit`.
+  **So is the camera's solids stage**: `render.solids.cull` (finding the retained
+  objects the camera keeps), `.items` (their draw items: probes, proxy volumes,
+  motion history; mesh particles and the outline's bounds), `.batch` (sorting and
+  grouping the items into batches, and packing them) and `.upload` (writing the
+  instances, joints and object table to the GPU).
   A CPU part is sampled on every frame its stage ran, zero on one that did not
   lap it (`.encode` on a frame that drew no screen UI), so its row is its
   share of the stage and the parts sum to it. A part row sits inside its stage's row, so no sum of `gpu.` or

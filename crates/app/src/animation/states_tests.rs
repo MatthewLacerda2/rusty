@@ -12,6 +12,7 @@ pub(super) const DT: f32 = 1.0 / 60.0;
 pub(super) fn rig() -> (AnimatorComponent, MeshComponent, AnimationGraph) {
     let tagged = |name: &str| GraphNode {
         tag: "attack".to_string(),
+        warps: Vec::new(),
         ..node(name, name)
     };
     let mut graph = graph(

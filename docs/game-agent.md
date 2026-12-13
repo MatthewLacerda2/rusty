@@ -142,6 +142,10 @@ state machine** (`docs/api/Animator.md`, *State callbacks*).
 - **Hits** reach the bot as `OnTakeDamage` (`docs/api/Damage.md`): the bot
   keeps its own health and sets a trigger (`Animator.SetTrigger(id,
   "stagger")`), so getting hit is one more transition of the same graph.
+- **Melee lands where the opponent is**: a strike warps its root motion onto
+  a stand point in front of the target during the wind-up, blends its height
+  variants by the target's height and ramps a hand IK at contact
+  (`docs/api/Animator.md`, *Motion warping*, the melee recipe).
 
 ```lua
 -- bot.lua, on each enemy (the director sets its parameters)

@@ -33,6 +33,7 @@ fn saved_graph() -> String {
                 sync_group: None,
                 sync_markers: Vec::new(),
                 tag: String::new(),
+                warps: Vec::new(),
             }],
             edges: Vec::new(),
             entry: "Run".to_string(),
