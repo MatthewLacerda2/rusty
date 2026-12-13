@@ -74,6 +74,10 @@ fn gpu_a_progressive_bake_through_the_gpu_tracer_hands_out_the_cpus_direct_light
         let texels: Vec<_> = points.iter().map(|&p| (kept.meshes[c], p)).collect();
         let want = direct_texels(&s, &settings, &texels);
         let g = gap(&want, &light);
+        eprintln!(
+            "chart {c}: GPU against CPU: mean {:.2e}, worst {:.2e}",
+            g.mean, g.worst
+        );
         assert!(
             g.mean <= DIRECT_TOLERANCE.0 && g.worst <= DIRECT_TOLERANCE.1,
             "chart {c}: {g:?}"

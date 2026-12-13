@@ -107,3 +107,18 @@ fn gpu_two_runs_of_one_scene_and_seed_are_bit_equal() {
     };
     assert_eq!(bits(run()), bits(run()));
 }
+
+#[test]
+fn gpu_a_scene_without_lights_or_texels_traces_dark_and_empty() {
+    let Some(r) = crate::test_gpu::headless_or_skip(8, 8) else {
+        return;
+    };
+    let mut s = scene(shapes()[0].1);
+    s.lights.clear();
+    let gpu = GpuTracer::new((&r.device, &r.queue), &s, &settings(1)).expect("fits");
+    assert!(gpu.trace(&[]).is_empty());
+    let lit = gpu.trace(&grid());
+    assert!(lit
+        .iter()
+        .all(|t| t.valid && t.direct == Vec3::ZERO && t.mask == glam::Vec4::ONE));
+}
