@@ -118,7 +118,7 @@ def create(number: int, issue: dict, found: dict, listed: list[dict], call, repo
         say(taken(number, made))
         return 2
     env_id = environment_id(env, listed)
-    picked = model.choose(issue, force=force)
+    picked = model.choose(issue, force=force, brief=found.get("body") or "")
     made = routine.body(number, issue.get("title", ""), found.get("html_url", ""), env_id, repository, clock(),
                         model=picked.model)
     if dry:
