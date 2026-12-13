@@ -11,31 +11,41 @@ use rusty_components::{AnimatorComponent, RootMotion};
 const IN_PLACE: f32 = 1e-4;
 const TURN_IN_PLACE: f32 = 1e-4;
 
-/// The step's world-space `motion`, warped when root motion `applies`; else the window's name,
-/// to warn of once, until root motion is on again.
+/// The step's world-space `motion`, warped by each of `warps` when root motion `applies`; else a
+/// window's name, to warn of once, until root motion is on again.
 pub(super) fn apply(
     anim: &mut AnimatorComponent,
-    warp: Option<Warp>,
+    warps: Vec<Warp>,
     (motion, applies): (RootMotion, bool),
     world: impl Fn(RootMotion) -> RootMotion,
     origin: (Vec3, Quat),
 ) -> (RootMotion, Option<String>) {
     let state = &mut anim.root_motion;
-    let Some(warp) = warp else {
+    let Some(first) = warps.first() else {
         state.warned_warp &= !applies;
         return (motion, None);
     };
     if !applies {
-        let first = !std::mem::replace(&mut state.warned_warp, true);
-        return (motion, first.then(|| warp.target.name.clone()));
+        let warn = !std::mem::replace(&mut state.warned_warp, true);
+        return (motion, warn.then(|| first.target.name.clone()));
     }
     state.warned_warp = false;
-    let warp = Warp {
-        authored: world(warp.authored),
-        remaining: world(warp.remaining),
-        ..warp
+    // Each warp skews its own weighted share of the step, so their corrections add.
+    let corrections = warps.into_iter().map(|warp| {
+        let warp = Warp {
+            authored: world(warp.authored),
+            remaining: world(warp.remaining),
+            ..warp
+        };
+        let out = warped(motion, &warp, origin);
+        (out.position - motion.position, out.yaw - motion.yaw)
+    });
+    let (position, yaw) = corrections.fold((Vec3::ZERO, 0.0), |a, c| (a.0 + c.0, a.1 + c.1));
+    let out = RootMotion {
+        position: motion.position + position,
+        yaw: motion.yaw + yaw,
     };
-    (warped(motion, &warp, origin), None)
+    (out, None)
 }
 
 /// All world space.
@@ -90,5 +100,7 @@ mod lengths_tests;
 mod life_tests;
 #[cfg(test)]
 mod rig;
+#[cfg(test)]
+mod stack_tests;
 #[cfg(test)]
 mod tests;

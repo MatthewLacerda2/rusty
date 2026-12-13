@@ -1,6 +1,7 @@
 //! Test hooks for motion warping: a guard whose `Lunge` clip travels 2 m along +X over 1 s, with
 //! the window `Strike` from 0.25 s to 0.75 s (1 m of it), on the montage `Jab` and the graph node
-//! `Lunge`; `Hit` and `HitNode` play the in-place `Strike` clip with the same window.
+//! `Lunge`; `Hit` and `HitNode` play the in-place `Strike` clip with the same window, `Flinch`
+//! with none.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -36,7 +37,8 @@ pub fn graph(entry: &str, warps: bool, looping: bool) -> AnimationGraph {
         ],
         "edges": [],
         "entry": entry,
-        "montages": [montage("Jab", "Lunge"), montage("Hit", "Strike")]
+        "montages": [montage("Jab", "Lunge"), montage("Hit", "Strike"),
+            { "name": "Flinch", "clip": "Strike", "blend_in": 0, "blend_out": 0 }]
     }))
     .expect("a graph")
 }

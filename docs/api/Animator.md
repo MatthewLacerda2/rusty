@@ -618,7 +618,8 @@ root motion is skewed so the entity ends the window on a **target** a script
 sets.
 
 A window is authored data, beside `events`, on a **montage** or on a graph
-**clip node** (a node playing one clip; a blend-tree node takes none):
+**clip node** of any layer (a node playing one clip; a blend-tree node takes
+none):
 
 ```json
 { "name": "Jab", "clip": "JabRight", "slot": "DefaultSlot",
@@ -656,6 +657,13 @@ window's remaining time instead, so it still closes the distance. Then:
 - a montage that is stopped or interrupted inside a window stops warping; a
   montage blending in, or a node a crossfade is entering, warps by its weight;
   a node a crossfade is leaving no longer warps;
+- a warp stacks as the root motion it was measured on does: a montage or an
+  extra layer whose mask covers the root bone warps its own window by its
+  weight, and, in `Override` blending, leaves what is below it `1 − weight` of
+  its warp, none at full weight (a full-body hit reaction mid-lunge ends the
+  lunge's warp); in `Additive` blending what is below keeps all of its warp.
+  A layer or montage that does not move the root neither warps nor scales
+  anything;
 - leaving a window clears nothing: the target stays until `ClearWarpTarget` or
   a new `SetWarpTarget`, so a looping section or state warps on each pass;
 - it needs root motion applied: with `SetApplyRootMotion` off, a window with a

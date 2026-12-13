@@ -10,7 +10,7 @@ use super::clip::{driven_slots, sampled_locals};
 use super::events::Crossed;
 use super::layers::{compose as compose_layer, mask_slots, LayerPose};
 use super::motion::Pose;
-use super::root_motion::{Played, RootBone, Warp};
+use super::root_motion::{stack_warps, Played, RootBone, Warp};
 
 /// Section changes one step may make, at most, so a looping section of almost no length can't
 /// spin.
@@ -62,7 +62,7 @@ pub(super) fn step(
     dt: f32,
     layer_base: usize,
     rooted: Option<(&SkinData, &RootBone)>,
-    (root, warp): (&mut Option<RootMotion>, &mut Option<Warp>),
+    (root, warps): (&mut Option<RootMotion>, &mut Vec<Warp>),
 ) -> Vec<Crossed> {
     let (montages, speed, targets) = (&mut anim.montages, anim.speed, &anim.warp_targets);
     let mut events: Vec<Crossed> = std::mem::take(&mut montages.pending)
@@ -98,10 +98,9 @@ pub(super) fn step(
         if ending && m.blend_out(m.montage.blend_out, false) {
             events.push(event(MONTAGE_BLEND_OUT, 1.0, Some(m.event())));
         }
-        if let Some(r) = rooted {
-            add_root(m, clips, r, &segments, root);
-            // The topmost montage's window warps.
-            *warp = montage_warp(m, clips, r, &segments, targets).or(warp.take());
+        if let Some(r) = rooted.filter(|r| add_root(m, clips, *r, &segments, root)) {
+            let top = montage_warp(m, clips, r, &segments, targets);
+            stack_warps(warps, top, m.slot.blending, m.weight());
         }
         if m.out.is_some_and(|o| o.elapsed >= o.duration) {
             events.push(event(MONTAGE_END, 1.0, Some(m.event())));
@@ -184,20 +183,21 @@ fn ends_within_blend_out(m: &ActiveMontage, rate: f32) -> bool {
     left <= 0.0 || (rate > 0.0 && left / rate <= m.montage.blend_out)
 }
 
+/// Whether it stacked.
 fn add_root(
     m: &ActiveMontage,
     clips: &[AnimationClip],
     (skin, bone): (&SkinData, &RootBone),
     segments: &[Segment],
     root: &mut Option<RootMotion>,
-) {
+) -> bool {
     let weight = m.weight();
     let covers = mask_slots(skin, &m.slot.mask).get(bone.slot()) == Some(&true);
     let Some(clip) = find(clips, &m.montage.clip) else {
-        return;
+        return false;
     };
     if weight <= 0.0 || !covers || !bone.keyed_by(clip) {
-        return;
+        return false;
     }
     // Clip seconds (scale 1), `Open`: `advance` already split the travel at each section's end.
     let delta = segments.iter().fold(RootMotion::ZERO, |acc, seg| {
@@ -205,6 +205,7 @@ fn add_root(
     });
     let below = root.unwrap_or_default();
     *root = Some(super::stack(below, delta, m.slot.blending, weight));
+    true
 }
 
 /// An interrupted montage's windows are as silent as its markers.
@@ -218,15 +219,12 @@ fn montage_warp(
     if targets.is_empty() || m.montage.warps.is_empty() || !m.fires_markers() {
         return None;
     }
-    let clip = find(clips, &m.montage.clip).filter(|c| bone.keyed_by(c))?;
-    if mask_slots(skin, &m.slot.mask).get(bone.slot()) != Some(&true) {
-        return None;
-    }
+    let clip = find(clips, &m.montage.clip)?;
     let played = Played {
         skin,
         bone,
         clip,
-        weight: m.weight(),
+        weight: 1.0,
     };
     let warps = &m.montage.warps;
     segments

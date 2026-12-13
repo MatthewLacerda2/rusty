@@ -1,7 +1,7 @@
 mod blend;
 mod warp;
 
-pub use warp::{Played, Warp};
+pub use warp::{stack_warps, Played, Warp};
 
 use std::f32::consts::{PI, TAU};
 

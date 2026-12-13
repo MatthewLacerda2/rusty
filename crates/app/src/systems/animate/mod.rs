@@ -37,7 +37,7 @@ pub(crate) fn animate(world: &mut World, res: &mut Resources) {
             let applies = anim.applies_root_motion(skin);
             let world = |m| to_world(m, frame, model);
             let (motion, idle_warp) =
-                warp::apply(anim, stepped.warp, (motion, applies), world, origin);
+                warp::apply(anim, stepped.warps, (motion, applies), world, origin);
             measured(anim, motion, applies);
             let unknown = skin.and_then(|skin| unknown_bone(anim, skin));
             let writes = mesh.map(|m| animation::bone_writes(anim, m, graph));

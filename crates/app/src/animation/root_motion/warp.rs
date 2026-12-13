@@ -1,7 +1,7 @@
 //! Motion warping's measure; `systems::animate::warp` skews it onto the target.
 
 use rusty_asset::anim_data::AnimationClip;
-use rusty_asset::animation_graph::WarpWindow;
+use rusty_asset::animation_graph::{LayerBlending, WarpWindow};
 use rusty_asset::mesh_data::SkinData;
 use rusty_components::{
     Bounds, Motion, Playback, Playhead, RootMotion, Step, WarpTarget, WarpTargets,
@@ -18,7 +18,6 @@ pub struct Warp {
     pub authored: RootMotion,
     /// That part's start to the window's end.
     pub remaining: RootMotion,
-    /// That part's clip time over the window's time left.
     pub share: f32,
     /// Its share of the step's root motion.
     pub weight: f32,
@@ -41,6 +40,20 @@ impl Warp {
     }
 }
 
+/// As `animation::stack` stacks root motion.
+pub fn stack_warps(warps: &mut Vec<Warp>, top: Option<Warp>, blending: LayerBlending, weight: f32) {
+    let weight = weight.clamp(0.0, 1.0);
+    if blending == LayerBlending::Override {
+        warps.iter_mut().for_each(|w| w.weight *= 1.0 - weight);
+        warps.retain(|w| w.weight > 0.0);
+    }
+    let top = top.map(|t| Warp {
+        weight: t.weight * weight,
+        ..t
+    });
+    warps.extend(top.filter(|t| t.weight > 0.0));
+}
+
 pub struct Played<'a> {
     pub skin: &'a SkinData,
     pub bone: &'a RootBone,
@@ -60,7 +73,7 @@ impl Played<'_> {
             return None;
         }
         windows.iter().find_map(|window| {
-            // A window past the clip's end ends with the clip, so it still lands.
+            // Past the clip's end it ends with the clip.
             let end = window.end.min(self.clip.duration);
             let (from, to) = (span.0.max(window.start), span.1.min(end));
             let target = targets.get(&window.name).filter(|_| to > from)?;
@@ -80,7 +93,7 @@ impl Played<'_> {
         })
     }
 
-    /// A looping clip's unwrapped `span`: the lap it starts in, then the next.
+    /// A looping clip's unwrapped `span`.
     fn on_bounds(
         &self,
         windows: &[WarpWindow],
