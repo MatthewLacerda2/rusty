@@ -1,47 +1,78 @@
-"""Which model a cloud coder runs on, and why (#1726, #2490, #2630).
+"""Which model a cloud coder runs on, and why (#1726, #2490, #2630, #2824).
 
-The operator's rule (#2630): almost every issue is Opus's; a clear one can go to
-a smaller model; a documentation-only one is the orchestrator's own (CLAUDE.md,
-*The orchestrator writes issues and briefs, never code (a doc or doctrine PR
-aside)*). A label is visible on the board and set where the issue is triaged,
-so the labels decide, and the body's `Model:` line, the operator's decision for
-one job (#2490), overrides them:
+The operator's rule (#2824): **Sonnet by default, Opus where the risk is named,
+Haiku for mechanical work**, and tighten where it fails (`make model-report`).
+Sonnet's briefed issues came back 0.76 review rounds each against 1.17 for the
+rest, at half of Opus's price per token; this is not banking software, and a
+little more breakage, fixed by the review loop, is worth the price. [`choose`]
+applies it, first match wins:
 
-- **A `Model:` line wins** ([`model_lines`]): a whole line `Model: <word>`
-  outside a fenced block, the word one of [`MODELS`]. Any other word, or two
-  lines, is refused: a guess would launch the wrong coder.
-- **[`CLEAR`], the `sonnet` label, runs on Sonnet** (*clear enough for it: nothing to
-  decide or find out*; `issue-batch`, *Setting `sonnet`*). Its coder keeps
-  that model for every round: the review loop is capped at three reviews instead
-  (`stage.REVIEWS`), never answered with a bigger model.
-- **Everything else runs on [`MODEL`]**, the latest Opus.
-- **Documentation-only is not dispatched** ([`stop`]): an issue whose only kind
-  label ([`KINDS`]) is `documentation`, with no `Model:` line, is refused
-  unless forced (`make coder ARGS=--force`). With `sonnet` on it too the two
-  signals disagree (a Sonnet coder, or none), and it is refused naming both.
+1. **A `Model:` line** ([`model_lines`], the operator's decision for one issue,
+   #2490): a whole line `Model: <word>` outside a fenced block, the word one of
+   [`MODELS`]. Any other word, or two lines, is refused: a guess would launch
+   the wrong coder.
+2. **A model label** ([`labelled`]), set by whoever writes or briefs the issue:
+   `haiku`, `sonnet` or `opus`. Two on one issue are refused, naming both.
+3. **Opus, by risk read from the issue** ([`risk`]): the `architecture` label
+   (the work is mostly design choices); a path the body names under
+   `dispatch/sensitive.py`'s table or a `//! stored-format:` marker, the very
+   paths `make review-level` asks the reviewer to read hardest; a path whose
+   directory `main` does not have, which is a new module, whose groundwork is
+   Opus's ([`new_directory`]). Issues name code by path (CLAUDE.md), which is
+   what makes this readable from the body. Only a path whose first segment is a
+   top-level directory of `main` is read, so a path relative to a module
+   (`dispatch/model.py`) or a URL is never taken for a new one.
+4. **Haiku** for an issue whose only kind label ([`KINDS`]) is `documentation`,
+   forced to a coder (`make coder ARGS=--force`).
+5. **Everything else: Sonnet.**
 
-[`choose`] answers the model and the reason, which `make coder` prints (its
-dry run too) and the launch says.
+A coder keeps its model for every round: the review loop is capped at three
+reviews instead (`stage.REVIEWS`), never answered with a bigger model.
+
+**What is refused, never clamped** ([`launchable`]): only the ids in [`MODELS`]
+launch, at an effort in [`EFFORTS`]. Fable, `xhigh` and `max` exit with an error
+naming what was asked (a `Model: fable` line, a routine body, a future default),
+so a rule someone skipped is seen. A routine sends no effort, so its session runs
+at the project default, [`EFFORT`].
+
+**Documentation-only is not dispatched** ([`stop`]): an issue whose only kind
+label is `documentation`, with no `Model:` line and no model label, is the
+orchestrator's to write, refused unless forced.
+
+[`choose`] answers the model and the reason, which `make coder` prints (its dry
+run too); a real launch records it on the issue as [`launch_line`], the machine
+line `make model-report` and the reviewer's model read back ([`parse_launch`]).
 """
 
 from __future__ import annotations
 
 import re
+import subprocess
+import sys
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
 
+from dispatch import sensitive
 from merging.watch import board
 from merging.watch.order import PRIORITY
 
-#: The model a coder runs on when nothing asks for another (#1726). A new generation
-#: changes this line and [`MODELS`], nothing else.
+#: The ids a coder may run on. A new generation changes these lines, nothing else.
 MODEL = "claude-opus-5-5"
 SONNET = "claude-sonnet-5-5"
+HAIKU = "claude-haiku-5-5"
 
-#: What an issue's `Model:` line may ask for (#2490).
-MODELS = {"opus": MODEL, "sonnet": SONNET}
+#: What a `Model:` line or a model label may name, and the id it launches.
+MODELS = {"haiku": HAIKU, "opus": MODEL, "sonnet": SONNET}
 
-#: The label for an issue clear enough for Sonnet: its coder runs on it.
-CLEAR = "sonnet"
+#: What is refused by name: dearer than the rule allows (#2824).
+REFUSED = ("fable",)
+
+#: The effort every launch runs at, and the ones a routine body may carry.
+EFFORT = "medium"
+EFFORTS = ("low", "medium", "high")
+
+ARCHITECTURE = "architecture"
 
 #: The kind labels of CLAUDE.md's table; an issue whose only one is `documentation` is the
 #: orchestrator's to write.
@@ -52,11 +83,39 @@ KINDS = (DOCUMENTATION, *PRIORITY)
 MODEL_LINE = re.compile(r"[ \t]*Model:[ \t]*(\S*)[ \t]*", re.IGNORECASE)
 FENCE = re.compile(r"[ \t]*(```|~~~)")
 
+#: A repository path in prose: segments joined by `/`, not inside a URL or a longer word.
+PATH = re.compile(r"(?<![\w./:-])((?:\.github|[A-Za-z_][\w-]*)(?:/[\w.-]+)+/?)")
+
+#: The record a launch posts on its issue (#2824): `Launch: <model id> (<reason>)`.
+LAUNCH = re.compile(r"Launch: (\S+) \((.*)\)")
+
+ROOT = Path(__file__).resolve().parents[3]
+
 
 @dataclass(frozen=True)
 class Choice:
     model: str
     why: str
+
+
+@dataclass(frozen=True)
+class Tree:
+    """What rule 3 reads of `main`: its directories and its `stored-format` markers."""
+    dirs: frozenset[str]
+    markers: dict[str, str]
+
+
+def main_tree(rev: str = "origin/main", cwd: Path = ROOT) -> Tree:
+    """`rev`'s directories (`HEAD`'s when `rev` cannot be read, said on stderr) and markers.
+    Neither readable leaves no directory, so no path is read as new."""
+    for tree in (rev, "HEAD"):
+        done = subprocess.run(["git", "ls-tree", "-r", "-d", "--name-only", tree], capture_output=True,
+                              text=True, check=False, cwd=cwd)
+        if done.returncode == 0:
+            break
+        print(f"coder: cannot read {tree}'s directories", file=sys.stderr)
+    dirs = frozenset(done.stdout.splitlines()) if done.returncode == 0 else frozenset()
+    return Tree(dirs, sensitive.tree_markers(rev, cwd))
 
 
 def model_lines(issue_body: str) -> list[str]:
@@ -74,8 +133,8 @@ def model_lines(issue_body: str) -> list[str]:
 def asked(issue: dict) -> str | None:
     """The model the issue's `Model:` line names, or `None` without one.
 
-    Raises `ValueError` naming the accepted values for a line that names no model
-    in [`MODELS`], or for two lines."""
+    Raises `ValueError` naming what was asked and the accepted values for a line
+    that names no model in [`MODELS`], or for two lines."""
     lines = model_lines(issue.get("body") or "")
     if not lines:
         return None
@@ -83,28 +142,100 @@ def asked(issue: dict) -> str | None:
     if len(lines) > 1:
         raise ValueError(f"the issue has {len(lines)} `Model:` lines; keep one, naming one of {accepted}")
     name = lines[0].strip().lower()
+    if name in REFUSED:
+        raise ValueError(f"the issue's `Model: {lines[0].strip()}` is refused: a coder runs on one of {accepted}")
     if name not in MODELS:
         raise ValueError(f"the issue's `Model: {lines[0].strip()}` names no model; write one of {accepted}, "
-                         "or drop the line for the labels' choice")
+                         "or drop the line for the picker's choice")
     return name
 
 
-def choose(issue: dict) -> Choice:
-    """The model #`issue`'s coder runs on and why: its `Model:` line, else its labels."""
+def labelled(issue: dict) -> str | None:
+    """The model label on the issue, or `None`; `ValueError` naming both when two are on it."""
+    found = sorted(set(MODELS) & board.names(issue.get("labels")))
+    if len(found) > 1:
+        raise ValueError(f"the issue carries {len(found)} model labels, {', '.join(f'`{n}`' for n in found)}; "
+                         "keep one")
+    return found[0] if found else None
+
+
+def named_paths(body: str) -> list[str]:
+    """Every repository path the body names, in order, once each; a sentence's full stop after
+    it (`crates/core/src/random.rs.`) is not part of it."""
+    return list(dict.fromkeys(found.group(1).rstrip(".") for found in PATH.finditer(body)))
+
+
+def new_directory(path: str, dirs: frozenset[str]) -> str | None:
+    """The directory `path` names or sits in when `main` (`dirs`) lacks it, else `None`. A path
+    ending in `/`, or whose last segment has no `.`, is a directory; any other is a file in one.
+    A path whose first segment is no top-level directory of `main` is not read."""
+    if path.split("/", 1)[0] not in dirs:
+        return None
+    last = path.rstrip("/").rsplit("/", 1)
+    folder = path.rstrip("/") if path.endswith("/") or "." not in last[-1] else last[0]
+    return None if folder in dirs else folder
+
+
+def risk(issue: dict, tree: Callable[[], Tree]) -> str | None:
+    """Why the issue is Opus's by rule 3, or `None`; `tree` is read only when the body names a path."""
+    if ARCHITECTURE in board.names(issue.get("labels")):
+        return f"labelled `{ARCHITECTURE}`"
+    paths = named_paths(issue.get("body") or "")
+    read = tree() if paths else None
+    for path in paths:
+        if reasons := sensitive.reasons_for(path, read.markers):
+            return f"names `{path}`, under {reasons[0]}"
+    for path in paths:
+        if folder := new_directory(path, read.dirs):
+            return f"names `{path}`, whose directory `{folder}/` main does not have"
+    return None
+
+
+def documentation_only(issue: dict) -> bool:
+    return set(KINDS) & board.names(issue.get("labels")) == {DOCUMENTATION}
+
+
+def choose(issue: dict, *, force: bool = False, tree: Callable[[], Tree] = main_tree) -> Choice:
+    """The model #`issue`'s coder runs on and why, by the module's five rules; `force` is
+    `make coder ARGS=--force`. Raises `ValueError` for a refused `Model:` line or two model labels."""
     if (name := asked(issue)) is not None:
         return Choice(MODELS[name], f"the issue's `Model: {name}` line")
-    if CLEAR not in board.names(issue.get("labels")):
-        return Choice(MODEL, "the default")
-    return Choice(SONNET, f"labelled `{CLEAR}`")
+    if (name := labelled(issue)) is not None:
+        return Choice(MODELS[name], f"labelled `{name}`")
+    if why := risk(issue, tree):
+        return Choice(MODEL, why)
+    if force and documentation_only(issue):
+        return Choice(HAIKU, f"labelled `{DOCUMENTATION}` alone and forced to a coder")
+    return Choice(SONNET, "the default")
+
+
+def launchable(context: dict) -> None:
+    """Refuse (`ValueError`, naming what was asked) a routine's `session_context` whose model is
+    not one of [`MODELS`] or whose effort, when it names one, is past `high`."""
+    ids = ", ".join(sorted(MODELS.values()))
+    if (asked_model := context.get("model")) not in MODELS.values():
+        raise ValueError(f"a coder runs on one of {ids}, never {asked_model!r}")
+    if (effort := context.get("effort", EFFORT)) not in EFFORTS:
+        raise ValueError(f"a launch runs at an effort from {EFFORTS[0]} to {EFFORTS[-1]}, never {effort!r}")
+
+
+def launch_line(picked: Choice) -> str:
+    """The first line of the comment a launch posts: `Launch: <model id> (<reason>)`."""
+    return f"Launch: {picked.model} ({picked.why})"
+
+
+def parse_launch(line: str) -> Choice | None:
+    """A [`launch_line`] read back (the reason may hold parentheses), else `None`."""
+    found = LAUNCH.fullmatch(line.strip())
+    return Choice(found.group(1), found.group(2)) if found else None
 
 
 def stop(issue: dict) -> str | None:
-    """Why #`issue` is not dispatched (documentation-only, no `Model:` line), or `None`."""
-    labels = board.names(issue.get("labels"))
-    if set(KINDS) & labels != {DOCUMENTATION} or model_lines(issue.get("body") or ""):
+    """Why #`issue` is not dispatched (documentation-only, no `Model:` line or model label), or `None`."""
+    if not documentation_only(issue) or model_lines(issue.get("body") or ""):
         return None
-    if CLEAR in labels:
-        return (f"labelled `{DOCUMENTATION}` alone and `{CLEAR}`: one says the orchestrator writes it, the "
-                f"other a Sonnet coder; drop one label, or pass --force for the `{CLEAR}` coder")
+    if set(MODELS) & board.names(issue.get("labels")):
+        return None
     return (f"its only kind label is `{DOCUMENTATION}`: the orchestrator writes it (CLAUDE.md, the orchestrator "
-            "writes a doc PR itself); --force launches a coder anyway")
+            "writes a doc PR itself); --force launches a Haiku coder unless the body names a risk, a model label "
+            "or `Model:` line another")

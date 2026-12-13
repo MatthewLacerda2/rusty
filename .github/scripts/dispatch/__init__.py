@@ -9,13 +9,14 @@ mechanical, so they live here, one responsibility per module:
 - [`routine`]: the one-off routine that starts a cloud coder on that brief;
 - [`running`]: how many coders are running, against the limit of five (#1856);
 - [`cap`]: a lower cap on them, set by `make coders --cap N` (#2630);
-- [`model`]: which model a coder runs on, from the issue's labels or its `Model:` line (#2630);
+- [`model`]: which model a coder runs on, from the issue's `Model:` line, labels and named paths (#2824);
 - [`launch`]: creating a coder's routine, shared by `make coder` and the line;
 - [`waiting`]: the coders waiting for a slot: the line, its order and its lock (#2382);
 - [`drain`]: launching from the line, `make coders`' pass and `make coder`'s checks against it;
 - [`remote`]: the claude.ai routines API, reached through `claude mcp serve`;
 - [`shepherd`]: the shepherd's routine, one turn of a pull request's review loop, and its cap (#2629);
 - [`stage`]: where that loop stands, and the record the shepherd posts (#2629);
+- [`sensitive`]: the paths where a miss costs most, read by the review level and the model;
 - [`review_level`]: the paths of a pull request where a miss costs most;
 - [`rebriefs`]: how many briefs issues take, and why each re-brief happened (#1724);
 - [`runlog`]: one coder session's run log, read for its times (#2452);

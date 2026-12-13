@@ -105,9 +105,10 @@ always passed.
 
 What a high level used to buy goes into the prompt instead. **`make review-level
 PR=<n>` names the paths where a miss costs most:** a stored format (scene,
-prefab, save, asset cache), determinism, the scripting sandbox, the merge path.
-It reads them from the PR's own files on GitHub against the table in
-`.github/scripts/dispatch/review_level.py` and the `//! stored-format:` markers
+prefab, save, asset cache), determinism, the scripting sandbox, the merge path,
+the renderer, physics and the ECS. It reads them from the PR's own files on
+GitHub against the table in `.github/scripts/dispatch/sensitive.py` (the one
+`make coder`'s picker launches Opus by) and the `//! stored-format:` markers
 modules carry (`tools/lint`'s `stored-format` rule fails a serde file format
 without one). Paste those paths into the prompt as where to look hardest. A path
 table cannot see everything (a stored format changed through a component's serde

@@ -42,7 +42,7 @@ def newest(comments: list[dict]) -> dict | None:
 
 def read(issue: dict, comments: list[dict], force: bool = False) -> dict:
     """The brief to launch on, or [`Refused`] saying why not: a `Model:` line naming no
-    model, and a documentation-only issue unless `force` (`model.stop`, #2630), too, so a
+    model or two model labels, and a documentation-only issue unless `force` (`model.stop`, #2630), too, so a
     launch is refused before it waits in the line."""
     number = issue.get("number")
     if "pull_request" in issue:
@@ -54,6 +54,7 @@ def read(issue: dict, comments: list[dict], force: bool = False) -> dict:
         raise Refused(f"#{number} is labelled {', '.join(sorted(stops))}: not startable (CLAUDE.md, stage labels)")
     try:
         model.asked(issue)
+        model.labelled(issue)
     except ValueError as why:
         raise Refused(f"#{number}: {why}") from None
     if not force and (why := model.stop(issue)):

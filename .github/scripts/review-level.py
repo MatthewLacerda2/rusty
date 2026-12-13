@@ -3,7 +3,7 @@
 
 `make review-level PR=N` is this. Every review runs at `medium`, so it prints no
 level: a heading line, then each path that falls under the table in
-`dispatch/review_level.py` or a `stored-format` marker (those of `origin/main`'s
+`dispatch/sensitive.py` or a `stored-format` marker (those of `origin/main`'s
 tree plus any the PR's patches add, #1966), read from the PR's files on GitHub.
 Nothing is printed on stdout when no path matches. It warns on stderr when this
 checkout's `dispatch/` differs from `origin/main`'s. `independent-review` pastes
@@ -20,7 +20,7 @@ import subprocess
 import sys
 
 import ghrest
-from dispatch import review_level
+from dispatch import review_level, sensitive
 
 USAGE = "usage: review-level.py PR"
 
@@ -42,7 +42,7 @@ def report(decided: list[tuple[str, str]]) -> str:
     return "\n".join([HEADING, *(f"  {why}: {path}" for why, path in decided)])
 
 
-def main(argv: list[str], gh=gh_json, markers=review_level.tree_markers,
+def main(argv: list[str], gh=gh_json, markers=sensitive.tree_markers,
          stale=review_level.stale_copy) -> int:
     if len(argv) != 1 or not argv[0].lstrip("#").isdigit():
         print(USAGE, file=sys.stderr)

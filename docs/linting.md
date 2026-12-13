@@ -998,8 +998,8 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   one batch (#1946's hull sidecars, #1942's `.animgraph`, PR #1962's `.occlusion`).
   So the module that keeps a file declares it in its top doc comment,
   `//! stored-format: <the file>`: in `mod.rs` it covers the directory and all under
-  it, in `x.rs` that file and `x/`. `.github/scripts/dispatch/review_level.py` reads
-  the markers from `origin/main` and from the PR's own patches; a marker may be
+  it, in `x.rs` that file and `x/`. `.github/scripts/dispatch/sensitive.py` reads
+  the markers from `origin/main`, and `dispatch/review_level.py` from the PR's own patches too; a marker may be
   indented, and both readers share their coverage cases through
   `tools/lint/src/rules/stored_format_cover.tsv`. The rule flags a serde document
   kept on disk with no marker covering it: a file's IO (`written::write`, the one

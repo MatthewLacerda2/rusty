@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from dispatch import review_level
+from dispatch import review_level, sensitive
 from tests import SCRIPTS, load
 
 ROOT = SCRIPTS.parent.parent
@@ -21,13 +21,16 @@ cli = load("review-level.py")
 class Level(unittest.TestCase):
     def test_each_responsibility_is_listed(self):
         cases = {
-            "stored format": "engine/shaders/forward/bindings.wgsl",
+            "stored format": "tests/scene_format/scene.fingerprint",
             "determinism": "clippy.toml",
             "scripting sandbox": "src/script/scripting/sandbox/files.rs",
             "merge path": ".github/workflows/ci.yml",
+            "renderer": "crates/render/src/draw/mod.rs",
+            "physics": "crates/physics/src/shape/mod.rs",
+            "ecs": "crates/ecs/src/access.rs",
         }
         cases_by_path = {
-            "tests/scene_format/scene.fingerprint": "stored format",
+            "engine/shaders/common.wgsl": "renderer",
             ".github/actions/install-tool/action.yml": "merge path",  # #1973
             ".github/scripts/blockers.py": "merge path",  # #2489: it writes what the queue reads
             ".github/scripts/deps/prose.py": "merge path",
@@ -45,14 +48,18 @@ class Level(unittest.TestCase):
                 self.assertTrue(review_level.focus([path]))
 
     def test_everything_else_is_unlisted(self):
-        paths = ["src/render/post/bloom.rs", "docs/api/Scene.md", ".github/scripts/board.py",
+        paths = ["src/ui/post/bloom.rs", "docs/api/Scene.md", ".github/scripts/board.py",
                  "src/scene/io_helpers.rs", "src/script/scripting/sandboxing.rs",
                  "tests/scene_format/trace.rs"]
         self.assertEqual(review_level.focus(paths), [])
 
+    def test_the_bindings_are_a_stored_format_and_the_renderer(self):
+        path = "engine/shaders/forward/bindings.wgsl"
+        self.assertEqual(sensitive.reasons_for(path), ["stored format", "renderer"])
+
     def test_a_file_entry_matches_only_itself(self):
-        self.assertEqual(review_level.reasons_for("clippy.toml"), ["determinism"])
-        self.assertEqual(review_level.reasons_for("clippy.toml.bak"), [])
+        self.assertEqual(sensitive.reasons_for("clippy.toml"), ["determinism"])
+        self.assertEqual(sensitive.reasons_for("clippy.toml.bak"), [])
 
     def test_a_rename_counts_its_old_name(self):
         files = [{"filename": "src/scene/moved.rs", "previous_filename": "src/scene/serialize.rs"},
@@ -62,7 +69,7 @@ class Level(unittest.TestCase):
 
     def test_every_entry_of_the_table_exists(self):
         """A path that moved leaves its row matching nothing: the table would go quiet."""
-        for why, entries in review_level.TABLE.items():
+        for why, entries in sensitive.TABLE.items():
             for entry in entries:
                 with self.subTest(entry):
                     target = ROOT / entry.rstrip("/")
@@ -86,7 +93,7 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(out.splitlines(), ["where a miss costs most:", "  merge path: .github/scripts/merging/queue/land.py"])
 
     def test_no_match_prints_nothing_on_stdout(self):
-        code, out = self.run_cli([{"filename": "src/render/x.rs"}])
+        code, out = self.run_cli([{"filename": "src/ui/x.rs"}])
         self.assertEqual((code, out), (0, ""))
 
     def test_an_unreadable_pr_exits_2(self):

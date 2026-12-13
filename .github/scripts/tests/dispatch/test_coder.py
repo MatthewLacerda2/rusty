@@ -9,12 +9,12 @@ from tests.dispatch.coder_fakes import BRIEF, CHAT, OLDER, Fake, busy, drafts
 
 
 class Launch(unittest.TestCase):
-    def test_creates_the_routine_on_opus_and_prints_its_link(self):
+    def test_creates_the_routine_on_sonnet_by_default_and_prints_its_link(self):
         fake = Fake()
         code, out, _ = fake.run("9")
         self.assertEqual(code, 0)
         [body] = fake.created()
-        self.assertEqual(body["job_config"]["ccr"]["session_context"]["model"], "claude-opus-5-5")
+        self.assertEqual(body["job_config"]["ccr"]["session_context"]["model"], "claude-sonnet-5-5")
         self.assertEqual(body["job_config"]["ccr"]["environment_id"], "env_cloud")
         self.assertIn("https://claude.ai/code/routines/trig_new", out)
 

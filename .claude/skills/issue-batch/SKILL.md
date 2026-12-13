@@ -47,38 +47,44 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
 - **Who runs on what.** The orchestrator runs on whatever model the operator
   picked; everything that writes or judges code runs on a model its definition
   pins, so the choice never follows the orchestrator's. `make coder` picks the
-  cloud coder's from the issue's labels (`dispatch/model.py`): the latest Opus,
-  or Sonnet for a **`sonnet`** one, on it for every round. **Three reviews at most**: the
-  third without `Verdict: queue` turns the pull request to draft and `make coder`
-  refuses a further `Round: review` (`ARGS=--force` launches anyway; `dispatch/stage.py`
-  `REVIEWS`). An issue whose only kind label is `documentation`
-  is not dispatched: the orchestrator writes it (`ARGS=--force` launches a coder
-  anyway); with `sonnet` on it too, the launch is refused naming both. A `Model:`
-  line in the body wins over the labels (a whole line `Model: <word>` outside a
-  fenced block, the word `sonnet` or `opus`, `model.MODELS`; any other word is
-  refused). `ARGS=--dry-run` says which model and why. That line is the
-  operator's decision written on the issue: an orchestrator never adds one on
-  its own. The `Agent` tool's types are in `.claude/agents/`: `coder` (a local
+  cloud coder's from the issue (`dispatch/model.py`, `model.choose`), first match
+  wins: a `Model:` line in the body (a whole line `Model: <word>` outside a fenced
+  block, the word `haiku`, `sonnet` or `opus`; the operator's decision, which an
+  orchestrator never adds on its own); a model label (two are refused); Opus for
+  the `architecture` label, for a path the body names under `make review-level`'s
+  table (`dispatch/sensitive.py`, with the `stored-format` markers) or for a path
+  whose directory `main` lacks (a new module); Haiku for a documentation-only issue
+  forced to a coder; else Sonnet. Only Opus, Sonnet and Haiku launch, at the
+  project's `medium`; Fable, `xhigh` and `max` are refused, never clamped. The coder
+  keeps its model for every round. `ARGS=--dry-run` says which model and why (which
+  rule, which path); a real launch posts `Launch: <model id> (<reason>)` on the
+  issue, with the routine and the brief, the record the model report reads. **Three
+  reviews at most**: the third without `Verdict: queue` turns the pull request to
+  draft and `make coder` refuses a further `Round: review` (`ARGS=--force` launches
+  anyway; `dispatch/stage.py` `REVIEWS`). An issue whose only kind label is
+  `documentation`, with no model label or `Model:` line, is not dispatched: the
+  orchestrator writes it (`ARGS=--force` launches a Haiku coder anyway, unless the body names a risk). The `Agent` tool's types are in `.claude/agents/`: `coder` (a local
   coder) and `reviewer` on the latest Opus, `merge-fixer` (a hand-back's
   mechanical fix) and `sketcher` (a throwaway scene or prototype) on Sonnet; `agent-docs` holds the pins
   (`agent_docs::agent::PINS`) and a concrete `model:` on every definition.
   Dispatch them by `subagent_type` and never pass `model`, which would override
   the pin. The orchestrator's own quick read-only searches run on what it picks.
-- **Setting `sonnet`.** Whoever writes an issue applies the test when filing it,
-  and the orchestrator again before its brief: an issue that passes every point
-  gets `sonnet`. It leaves no design choice open (the names, arguments, defaults and
-  saved fields all stated); it touches no hot path or memory layout (a per-tick
-  system, per-entity storage, a shader); it names the tests that prove it. A new API
-  or saved field the issue spells out is no design choice. The bar is Opus's
-  result: no test gap and no cost in speed or memory, which the second point keeps
-  away from Sonnet. One point it cannot tick keeps it unlabelled, on Opus. The label is the whole decision: `make coder`
-  reads it and launches on Sonnet, so nobody names a model at launch. The review
-  rule does not change with the label: `independent-review` decides as before
-  (`make review-level` only names the paths a review reads closest).
-- **A `sonnet` issue rides in a branch in flight** when it edits files that branch
+- **Model labels.** Sonnet is the default, so most issues carry none. Whoever
+  writes an issue sets one when filing it, and the orchestrator again before its
+  brief, for what the picker cannot read from the body: **`opus`** for logic where
+  several states combine, or the groundwork stages of a big new system (the
+  new-directory signal catches the stage that creates the module when it is
+  forgotten); **`haiku`** for mechanical work (a one-file change with its tests
+  named, a rename, a config change, a doc edit); **`sonnet`** to overrule a risk
+  signal the writer judges wrong (a path named only as context, say). Issues name
+  code by path and symbol, which is what the risk rule reads, so name the paths a
+  change touches. The review rule does not change with the label:
+  `independent-review` decides as before (`make review-level` only names the paths
+  a review reads closest).
+- **A `haiku` or `sonnet` issue rides in a branch in flight** when it edits files that branch
   already edits: that branch's brief takes it, and its PR closes both (a
   `Closes #N` line each), so no second coder, conflict or CI round is paid.
-  Otherwise it gets its own coder, on Sonnet.
+  Otherwise it gets its own coder.
 - Merging stays one at a time, whatever the count.
 - **One worktree per branch**, under `.claude/worktrees/`, off the latest `main`,
   removed the moment it merges. **Never a shared `CARGO_TARGET_DIR`**: worktrees

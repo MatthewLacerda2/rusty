@@ -19,8 +19,8 @@ hand for every coder, built the same way every time:
 - **`allowed_tools` includes `ToolSearch`**: the GitHub MCP tools load through
   it without being listed.
 
-The model is `dispatch/model.py`'s choice (the issue's labels, or its
-`Model:` line), passed in.
+The model is `dispatch/model.py`'s choice, passed in; a body on a model or effort
+it refuses is never built (`model.launchable`).
 
 A re-brief is the same launch again: a new routine whose prompt names the new
 `Brief`. Nothing has to remember the first routine's id; a launch on a brief a
@@ -33,7 +33,7 @@ import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from dispatch.model import MODEL
+from dispatch.model import MODEL, launchable
 
 PROMPT = ("Read `.claude/skills/issue-batch/cloud-brief.md` and follow it.\n"
           "Issue(s): #{number}. Your brief is the comment at {brief}; read it there, not the newest `Brief`.")
@@ -109,8 +109,9 @@ def job(title: str, prompt: str, environment_id: str, repository: str, now: date
         event_id: str | None = None, model: str = MODEL, tools: list[str] | None = None) -> dict:
     """A one-off routine named `title` that starts a cloud session on `prompt`, in
     `repository`, on `model`, with `tools` (the coder's [`ALLOWED_TOOLS`] by default);
-    the shepherd's routine is built here too (`dispatch/shepherd.py`)."""
-    return {
+    the shepherd's routine is built here too (`dispatch/shepherd.py`). A model or effort the
+    picker refuses raises `ValueError` here, so no routine is built on one (`model.launchable`)."""
+    made = {
         "name": title,
         "run_once_at": fire_time(now),
         "enabled": True,
@@ -130,3 +131,5 @@ def job(title: str, prompt: str, environment_id: str, repository: str, now: date
             }}],
         }},
     }
+    launchable(made["job_config"]["ccr"]["session_context"])
+    return made

@@ -28,7 +28,8 @@ class FireTime(unittest.TestCase):
         clock = ticking(timedelta(seconds=70))
         with mock.patch.object(coder.ghrest, "slug", return_value="o/r"), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(coder.main(["9"], gh=fake.gh, call=fake.call, env={}, line=fake.line, clock=clock), 0)
+            self.assertEqual(coder.main(["9"], gh=fake.gh, call=fake.call, env={}, line=fake.line, clock=clock,
+                                        send=fake.send), 0)
         [made] = fake.created()
         self.assertGreater(made["run_once_at"], routine.fire_time(NOW + timedelta(seconds=70)))
 
@@ -37,7 +38,8 @@ class FireTime(unittest.TestCase):
         free(fake, 2)
         cli = __import__("tests").load("coders.py")
         with mock.patch.object(cli.ghrest, "slug", return_value="o/r"), contextlib.redirect_stdout(io.StringIO()):
-            cli.main([], gh=fake.gh, call=fake.call, env={}, line=fake.line, clock=ticking(timedelta(minutes=1)))
+            cli.main([], gh=fake.gh, call=fake.call, env={}, line=fake.line, clock=ticking(timedelta(minutes=1)),
+                     send=fake.send)
         first, second = (b["run_once_at"] for b in fake.created())
         self.assertGreater(second, first)
         self.assertGreater(first, routine.fire_time(NOW))
