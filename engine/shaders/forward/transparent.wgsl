@@ -68,6 +68,19 @@ fn composite(lit: vec3<f32>, alpha: f32, env_brdf: vec3<f32>, world: vec3<f32>, 
     return vec4<f32>(color + (1.0 - opacity) * behind(world, N, pixel), 1.0);
 }
 
+// `composite`, minus fog and air.
+fn debug_composite(value: vec3<f32>, alpha: f32, world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>) -> vec4<f32> {
+    let m = material();
+    var color = value;
+    if (m.blend_mode != 1u && (m.premultiply_diffuse == 1u || m.uses_opaque == 1u)) {
+        color = value * alpha;
+    }
+    if (m.uses_opaque == 0u) {
+        return vec4<f32>(color, alpha);
+    }
+    return vec4<f32>(color + (1.0 - alpha) * behind(world, N, pixel), 1.0);
+}
+
 // Under `Rgba16Float`'s largest finite 65504, with room for rounding to f16.
 const MAX_HDR: f32 = 60000.0;
 

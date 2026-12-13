@@ -147,6 +147,9 @@ mod tests;
 mod encoder_gpu_tests;
 
 #[cfg(all(test, feature = "dev"))]
+#[path = "view_mode_glass_gpu_tests.rs"]
+mod view_mode_glass_gpu_tests;
+#[cfg(all(test, feature = "dev"))]
 #[path = "view_mode_gpu_fixture.rs"]
 mod view_mode_gpu_fixture;
 #[cfg(all(test, feature = "dev"))]

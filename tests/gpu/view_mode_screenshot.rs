@@ -66,6 +66,7 @@ fn a_scenario_diffs_one_view_mode_before_and_after_a_change() {
     let centre = |img: &RgbaImage| img.get_pixel(48, 32).0;
     let want = [0.8f32, 0.2, 0.2].map(|c| (rusty::core::color::linear_to_srgb(c) * 255.0) as i32);
     let got = centre(&before);
+    // 3 of 255: holds on lavapipe; not yet run on a desktop GPU.
     let close = (0..3).all(|k| (got[k] as i32 - want[k]).abs() <= 3);
     assert!(
         close,

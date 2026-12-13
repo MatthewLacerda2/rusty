@@ -117,8 +117,13 @@ shoot the same view of a scene before and after a change and diff the two.
   `"Roughness"`, `"AmbientOcclusion"` and `"IndirectSource"` is the value times 255 in the
   PNG, not a colour the sRGB curve moved. Colour channels (`"Albedo"`, `"Emissive"`, the
   lighting modes) are linear colour, shown as the screen shows any colour.
-- Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded),
-  and a transparent surface's value blends over what is behind it at its opacity.
+- Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded).
+  A transparent surface lays its value down as its blend mode lays its lit colour, without
+  fog: an `Alpha` surface's value blends over what is behind it at its opacity (preserve
+  specular included; a refractive or absorbing one still bends and tints what shows
+  through), `Additive` adds it at its opacity, `Premultiply` adds it over what is behind
+  dimmed by its opacity (its colour is taken as premultiplied), and `Multiply` tints what
+  is behind by it.
 - Authored surface-shader blocks (`Shader.*`) splice into the lit colour, so a debug view
   shows the engine's material channels under them, not the block's look.
 - An **unlit** material shows its colour as albedo and emissive, normal as the

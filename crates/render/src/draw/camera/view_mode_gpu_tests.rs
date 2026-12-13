@@ -69,6 +69,7 @@ fn gpu_direct_and_indirect_add_up_to_lighting_on_white() {
     );
     for k in 0..3 {
         let sum = (direct[k] + indirect[k]).min(1.0);
+        // 0.02 and 0.05 (linear): hold on lavapipe; not yet run on a desktop GPU.
         assert!(
             (sum - both[k]).abs() < 0.02,
             "channel {k}: {sum} vs {}",

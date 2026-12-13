@@ -142,6 +142,9 @@ fn apply(scene: &mut Scene, document: RehydratedScene, from_disk: bool) {
         scene.world.insert_entity(entity);
     }
     scene.world.bump_next_id(data.next_entity_id);
+    // Stop winds the next id back.
+    let world = &scene.world;
+    scene.cameras.retain(|id| world.contains(id));
     scene.selected_entity_id = data.selected_entity_id;
     scene.skybox_path = data.skybox_path;
     scene.ambient_color = data.ambient_color;
