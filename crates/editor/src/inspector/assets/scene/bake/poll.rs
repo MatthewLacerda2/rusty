@@ -126,7 +126,7 @@ fn advance(
         scene.unrecorded(|scene| job.show_preview(scene));
         return None;
     }
-    // A bake is no edit: what it writes never joins an Undo step.
+    // A bake is no edit: what it writes joins no edit window.
     scene.unrecorded(|scene| land_lightmaps(step, scene, log, nav))
 }
 

@@ -1,6 +1,6 @@
-//! The unsaved mark (`EditorUi::is_dirty`), from the Undo history's edits. Only a full save
-//! clears it (`Scene::take_saved`), never a comparison with the file: it also stands for
-//! what is outside the document (a bake's probe SH).
+//! The unsaved mark (`EditorUi::is_dirty`), from `scene::edits`. Only a full save clears it
+//! (`Scene::take_saved`), never a comparison with the file: it also stands for what is
+//! outside the document (a bake's probe SH).
 
 use crate::EditorUi;
 use rusty_scene::Scene;

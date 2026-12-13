@@ -77,7 +77,7 @@ fn draw_scale_factor(ui: &mut egui::Ui, scene: &mut Scene, path: &str) {
     if r.drag_stopped() || (r.changed() && !r.dragged()) {
         ui.data_mut(|d| d.remove::<f32>(held));
         let set = rusty_edit::asset_instance::set_model_scale_factor(scene, path, scale);
-        // The instances rebuild outside the Undo history, so they mark the scene here.
+        // The instances rebuild outside the edit window, so they mark the scene here.
         if set.is_ok_and(|n| n > 0) {
             scene.mark_unsaved();
         }

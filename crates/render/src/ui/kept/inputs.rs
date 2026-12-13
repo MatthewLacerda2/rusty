@@ -109,7 +109,7 @@ fn a_texture_size_the_screen_an_atlas_and_a_new_world_rebuild() {
     assert!(rig.atlases.generation > generation, "the atlas grew");
     assert_eq!(rig.frame(&hud.scene), 0);
     hud.scene.world.rewind_changes();
-    assert_eq!(rig.frame(&hud.scene), 2, "an Undo: every canvas");
+    assert_eq!(rig.frame(&hud.scene), 2, "a rewind: every canvas");
     rig.skip = Some(hud.a);
     assert_eq!(rig.frame(&hud.scene), 0);
     hud.scene.world.text_mut(hud.label).expect("text").text = "AMMO 1".into();

@@ -20,7 +20,7 @@ use crate::load::additive::{join_prepared, Joined};
 use crate::load::prepare::PreparedScene;
 use rusty_scene::Scene;
 
-/// Edit mode's additive load: `path` joins now, outside Undo; a file already loaded is refused.
+/// Edit mode's additive load: `path` joins now, no edit; a file already loaded is refused.
 pub fn load_additive(
     scene: &mut Scene,
     base: Option<String>,

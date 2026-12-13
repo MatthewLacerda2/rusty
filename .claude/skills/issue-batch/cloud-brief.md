@@ -109,7 +109,7 @@ nothing to wait for.
   bake) and a malformed input file (truncated, a value out of range, a NaN):
   they are what independent reviews send back most.
 - **Before readying, list every path that reaches the state you changed**, and
-  test the ones your diff doesn't show: pause and resume, a bake capture, undo, a
+  test the ones your diff doesn't show: pause and resume, a bake capture, a
   scene load, Play/Stop, a recorded demo, a render-texture camera. Grep who writes
   and who reads each field you touched. A branch can pass its gates and break on
   such a path (a voice retuned while paused, a shadow fade inside a bake, a
