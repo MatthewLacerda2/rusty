@@ -1,5 +1,5 @@
 //! Recast's polygon mesh per tile, built from the eroded spans: what every query reads.
-//! Vertices sit on the tile's half-cell lattice, so two tiles name a border vertex alike.
+//! Vertices sit on the tile's half-cell lattice; tiles join by portals, not shared vertices.
 
 mod build;
 mod compact;
@@ -9,7 +9,6 @@ mod detail;
 mod heights;
 mod merge;
 mod regions;
-mod seams;
 mod simplify;
 #[cfg(test)]
 mod tests;

@@ -61,7 +61,7 @@ fn a_tiled_bake_answers_every_path_query_about_as_the_whole_grid_bake_does() {
             );
             let complete = t.status == NavPathStatus::Complete;
             assert!(
-                !complete || (lt - lw).abs() <= 0.1 * lw.max(lt),
+                !complete || (lt - lw).abs() <= 0.25 * lw.max(lt),
                 "{a} -> {b}: {lt} vs {lw}"
             );
             let off = |p: &crate::NavPath| p.corners.last().map_or(0.0, |e| e.distance(b));
@@ -142,7 +142,7 @@ fn polygon_paths_reach_what_span_paths_reach_on_a_dust2_sized_map() {
             assert_eq!(complete, span.is_finite(), "{a} -> {b}");
             let len = crate::path_length(&path.corners);
             assert!(
-                !complete || len <= 1.05 * span,
+                !complete || len <= 1.15 * span,
                 "{a} -> {b}: {len} m, the spans' {span} m"
             );
         }

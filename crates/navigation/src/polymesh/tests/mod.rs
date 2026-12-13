@@ -10,7 +10,7 @@ use std::collections::{BTreeSet, VecDeque};
 use glam::Vec3;
 
 use crate::test_support::add_floor;
-use crate::{NavBounds, NavigationGraph, TileKey, NO_NEIGHBOUR, TILE_EDGE};
+use crate::{NavBounds, NavigationGraph, TileKey};
 use rusty_scene::Scene;
 
 /// A floor over `bounds` (and past it), 0.5 m cells, 8 m tiles.
@@ -52,33 +52,6 @@ fn poly_at(g: &NavigationGraph, at: Vec3, reach: f32) -> Option<(TileKey, usize)
     ((q.x - at.x).abs() < 1e-4 && (q.z - at.z).abs() < 1e-4).then_some((key, p))
 }
 
-/// The tile across `side` that holds the same border edge, and its polygon there.
-fn across(
-    g: &NavigationGraph,
-    key: TileKey,
-    a: Vec3,
-    b: Vec3,
-    side: u16,
-) -> Option<(TileKey, usize)> {
-    let d = [(-1, 0), (0, 1), (1, 0), (0, -1)][side as usize];
-    let next = (key.0 + d.0, key.1 + d.1);
-    let m = g.tile_polygons(next)?;
-    let back = TILE_EDGE | ((side + 2) & 3);
-    m.polys
-        .iter()
-        .position(|p| {
-            let n = p.count as usize;
-            (0..n).any(|e| {
-                let (c, d) = (
-                    m.world(m.verts[p.verts[e] as usize]),
-                    m.world(m.verts[p.verts[(e + 1) % n] as usize]),
-                );
-                p.neis[e] == back && c == b && d == a
-            })
-        })
-        .map(|p| (next, p))
-}
-
 /// Whether polygons join `from` to `to`, across tiles too.
 fn joined(g: &NavigationGraph, from: Vec3, to: Vec3) -> bool {
     let (Some(start), Some(goal)) = (poly_at(g, from, 0.5), poly_at(g, to, 0.5)) else {
@@ -90,20 +63,13 @@ fn joined(g: &NavigationGraph, from: Vec3, to: Vec3) -> bool {
         if (key, p) == goal {
             return true;
         }
-        let m = g.tile_polygons(key).expect("a built tile");
-        let poly = m.polys[p];
-        let n = poly.count as usize;
-        for e in 0..n {
-            let nei = poly.neis[e];
-            let step = match nei {
-                NO_NEIGHBOUR => None,
-                _ if nei & TILE_EDGE != 0 => {
-                    let w = |i: usize| m.world(m.verts[poly.verts[i] as usize]);
-                    across(g, key, w(e), w((e + 1) % n), nei & 3)
-                }
-                _ => Some((key, nei as usize)),
-            };
-            if let Some(s) = step.filter(|s| seen.insert(*s)) {
+        let from = crate::PolyRef {
+            tile: key,
+            poly: p as u16,
+        };
+        for q in g.portals(from) {
+            let s = (q.to.tile, q.to.poly as usize);
+            if seen.insert(s) {
                 queue.push_back(s);
             }
         }

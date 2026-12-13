@@ -1,13 +1,12 @@
-//! A tile's polygons read its spans and the corners its four neighbours put on their borders.
+//! A tile's polygons read its own spans; neighbours join by overlapping portals (`poly::border`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::compact::{Compact, DX, DZ};
+use super::compact::Compact;
 use super::contour::{walk_all, EDGE};
 use super::detail::{detail, edge_points, strictly_inside, Sample};
 use super::merge::{connect, merge};
 use super::regions::monotone;
-use super::seams::{stitch, Contour};
 use super::simplify::simplify;
 use super::triangulate::triangulate;
 use super::{
@@ -18,6 +17,13 @@ use crate::{NavigationGraph, SpanGrid, TileKey};
 
 const MAX_POLYS: usize = 0x7fff;
 const MAX_VERTS: usize = 0xfffe;
+
+#[derive(Clone, Debug)]
+pub(super) struct Contour {
+    pub area: u8,
+    pub region: u32,
+    pub verts: Vec<super::simplify::SVert>,
+}
 
 /// A tile's region of each span: a polygon's detail samples only its own region's.
 pub(super) type Regions = BTreeMap<u32, u32>;
@@ -45,11 +51,11 @@ fn outline(g: &SpanGrid, key: TileKey) -> (Vec<Contour>, Regions) {
 }
 
 impl NavigationGraph {
-    /// The cells a change over `r` rebuilds: the tiles it touches and their ring.
+    /// The cells a change over `r` rebuilds: the tiles it touches, whole.
     pub fn polygon_rect(&self, r: CellRect) -> CellRect {
         let (lo, hi) = (self.tiles.key_of(r.x0, r.z0), self.tiles.key_of(r.x1, r.z1));
-        let lo = self.tiles.span((lo.0 - 1, lo.1 - 1));
-        let hi = self.tiles.span((hi.0 + 1, hi.1 + 1));
+        let lo = self.tiles.span(lo);
+        let hi = self.tiles.span(hi);
         let all = lo.union(hi);
         all.clamped(self).unwrap_or(r)
     }
@@ -78,22 +84,13 @@ impl SpanGrid {
         &self,
         keys: &BTreeSet<TileKey>,
     ) -> BTreeMap<TileKey, Option<TilePolyMesh>> {
-        let next = |k: TileKey, d: usize| (k.0 + DX[d], k.1 + DZ[d]);
-        let mut need = keys.clone();
-        for &k in keys {
-            need.extend((0..4).map(|d| next(k, d)));
-        }
-        let outlined: BTreeMap<TileKey, (Vec<Contour>, Regions)> = need
-            .into_iter()
-            .filter(|&k| self.tiles.tile(k).is_some())
-            .map(|k| (k, outline(self, k)))
-            .collect();
         let mut out = BTreeMap::new();
         for &k in keys {
-            let mesh = outlined.get(&k).map(|own| {
-                let around = [0, 1, 2, 3].map(|d| outlined.get(&next(k, d)).map(|o| &o.0[..]));
-                self.polygons_of(k, own, around)
-            });
+            let mesh = self
+                .tiles
+                .tile(k)
+                .is_some()
+                .then(|| self.polygons_of(k, &outline(self, k)));
             out.insert(k, mesh);
         }
         out
@@ -102,18 +99,15 @@ impl SpanGrid {
     fn polygons_of(
         &self,
         key: TileKey,
-        (own, regions): &(Vec<Contour>, Regions),
-        around: [Option<&[Contour]>; 4],
+        (contours, regions): &(Vec<Contour>, Regions),
     ) -> TilePolyMesh {
         let side = self.tiles.side;
-        let mut contours = own.to_vec();
-        stitch(&mut contours, side, around, 0.5 * self.agent_height);
         let mut m = TilePolyMesh::empty(key, side, self.grid_spacing);
         let mut index: BTreeMap<(i32, i32, u32), u16> = BTreeMap::new();
         let mut portals = BTreeMap::new();
         let mut polys: Vec<(Vec<u16>, u8)> = Vec::new();
         let mut of_region = Vec::new();
-        for c in &contours {
+        for c in contours {
             if m.verts.len() + c.verts.len() > MAX_VERTS || polys.len() + c.verts.len() > MAX_POLYS
             {
                 break;
