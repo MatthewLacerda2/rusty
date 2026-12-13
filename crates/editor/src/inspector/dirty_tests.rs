@@ -109,9 +109,9 @@ fn the_last_third_of_the_added_cards_edits_mark_the_scene() {
 #[test]
 fn a_transform_written_back_unmoved_leaves_the_scene_clean() {
     let mut rig = Rig::new(Subject::Box);
+    let position = rig.scene.world.transform(rig.id).map(|t| t.position);
     rig.scene.begin_edits();
-    if let Some(mut t) = rig.scene.world.transform_mut(rig.id) {
-        let position = t.position;
+    if let (Some(mut t), Some(position)) = (rig.scene.world.transform_mut(rig.id), position) {
         t.position = position;
     }
     rig.scene.commit_edits();

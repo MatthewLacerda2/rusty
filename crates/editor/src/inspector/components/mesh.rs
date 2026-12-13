@@ -60,21 +60,7 @@ pub fn draw_mesh(
             }
         }
     });
-    if let Some(n) = subdivide {
-        edit_mesh(world, id, |mesh| {
-            // lint: allow(dropped-result) the drag's range and the Plane-only row leave the op nothing to refuse
-            let _ = mesh_ops::set_subdivisions(mesh, n);
-        });
-    }
-    if let Some(mode) = casting {
-        edit_mesh(world, id, |mesh| mesh_ops::set_cast_shadows(mesh, mode));
-    }
-    if let Some((distance, size)) = culling {
-        edit_mesh(world, id, |mesh| {
-            mesh_ops::set_max_draw_distance(mesh, distance);
-            mesh_ops::set_min_screen_size(mesh, size);
-        });
-    }
+    apply_shape(world, id, subdivide, casting, culling);
     apply_lighting(world, id, receive, lightmap_scale);
     if remove {
         remove_component(world, id, ComponentKind::Mesh);
@@ -103,6 +89,30 @@ fn drag_row(
             .changed()
     })
     .inner
+}
+
+fn apply_shape(
+    world: &mut rusty_ecs::World,
+    id: u32,
+    subdivide: Option<u32>,
+    casting: Option<ShadowCasting>,
+    culling: Option<(f32, f32)>,
+) {
+    if let Some(n) = subdivide {
+        edit_mesh(world, id, |mesh| {
+            // lint: allow(dropped-result) the drag's range and the Plane-only row leave the op nothing to refuse
+            let _ = mesh_ops::set_subdivisions(mesh, n);
+        });
+    }
+    if let Some(mode) = casting {
+        edit_mesh(world, id, |mesh| mesh_ops::set_cast_shadows(mesh, mode));
+    }
+    if let Some((distance, size)) = culling {
+        edit_mesh(world, id, |mesh| {
+            mesh_ops::set_max_draw_distance(mesh, distance);
+            mesh_ops::set_min_screen_size(mesh, size);
+        });
+    }
 }
 
 fn apply_lighting(
