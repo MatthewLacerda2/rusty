@@ -62,6 +62,12 @@ const REFLECTION_PROBES: FrameStage = sending(stage(
     reflection_probes,
     [&[], &[Environment], &[Environment]],
 ));
+/// Each realtime probe's capture is a render of its own, watched by its own stages.
+const REALTIME_PROBES: FrameStage = sending(stage(
+    "realtime_probes",
+    realtime_probes,
+    [&[], &[Environment], &[Environment]],
+));
 const LIGHTMAPS: FrameStage = sending(stage(
     "lightmaps",
     lightmaps,
@@ -104,6 +110,7 @@ const SHADOWS: FrameStage = stage(
 pub(crate) const FRAME_PASSES: &[FrameStage] = &[
     ASSETS,
     REFLECTION_PROBES,
+    REALTIME_PROBES,
     LIGHTMAPS,
     FOG_VOLUME,
     LIGHTING,
@@ -144,6 +151,7 @@ pub(crate) const FRAME_PASSES: &[FrameStage] = &[
 pub(crate) const CAPTURE_PASSES: &[FrameStage] = &[
     ASSETS,
     REFLECTION_PROBES,
+    REALTIME_PROBES,
     LIGHTMAPS,
     FOG_VOLUME,
     LIGHTING,

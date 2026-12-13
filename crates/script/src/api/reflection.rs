@@ -12,6 +12,7 @@ pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     register_placement(lua, &table, scene)?;
     register_config(lua, &table, scene)?;
     register_settings(lua, &table, scene)?;
+    realtime::register(lua, &table, scene)?;
 
     lua.globals()
         .set("Reflection", table)
@@ -210,6 +211,7 @@ fn read_fields(lua: &Lua, p: &ReflectionProbe, o: Vec3) -> mlua::Result<Table> {
     t.set("manual", p.manual)?;
     t.set("fallback", p.fallback)?;
     t.set("normalised", p.irradiance.is_some())?;
+    realtime::read_modes(&t, p)?;
     Ok(t)
 }
 
@@ -233,6 +235,7 @@ fn write_fields(p: &mut ReflectionProbe, t: &Table, o: Vec3) -> mlua::Result<()>
         let bad = || mlua::Error::runtime(format!("shape {v:?}: \"Box\" or \"Sphere\""));
         p.shape = ProbeShape::named(&v).ok_or_else(bad)?;
     }
+    realtime::write_modes(p, t)?;
     set(t, "radius", &mut p.radius)?;
     if let Some(v) = t.get::<Option<String>>("cubemap")? {
         if v != p.cubemap_path {
@@ -259,6 +262,9 @@ fn set<T: mlua::FromLua>(t: &Table, key: &str, slot: &mut T) -> mlua::Result<()>
     }
     Ok(())
 }
+
+#[path = "reflection_realtime.rs"]
+mod realtime;
 
 #[cfg(test)]
 #[path = "reflection_fallback_tests.rs"]

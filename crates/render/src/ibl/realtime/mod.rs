@@ -3,6 +3,7 @@
 
 mod capture;
 mod passes;
+mod refresh;
 mod scratch;
 mod write;
 
@@ -21,6 +22,8 @@ const KEY: &str = "\0realtime/";
 pub(crate) struct RealtimeProbes {
     live: Vec<Live>,
     scratch: Option<Scratch>,
+    /// What the probes last woke under: a change renders every `OnAwake` probe again.
+    woke: Option<refresh::Wake>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -30,6 +33,8 @@ struct Live {
     size: u32,
     shown: usize,
     ready: [bool; 2],
+    /// Since it woke: a probe turned realtime, or its scene loaded, Played or Stopped.
+    rendered: bool,
 }
 
 impl Live {
@@ -62,6 +67,7 @@ impl RealtimeProbes {
             size: 0,
             shown: 0,
             ready: [false; 2],
+            rendered: false,
         };
         self.live = indices
             .iter()
@@ -91,6 +97,8 @@ impl RealtimeProbes {
                 (live.size, live.ready) = (size, [false; 2]);
             }
             probe.cubemap_path = live.key(live.shown);
+            // Never normalised by the baked light: it shows light the bake never saw.
+            probe.irradiance = None;
         }
         Cow::Owned(probes)
     }
@@ -134,6 +142,7 @@ impl RealtimeProbes {
         if let Some(live) = self.live.iter_mut().find(|l| l.index == index) {
             live.shown = 1 - live.shown;
             live.ready[live.shown] = true;
+            live.rendered = true;
         }
     }
 

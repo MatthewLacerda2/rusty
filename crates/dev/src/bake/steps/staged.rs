@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use glam::Vec3;
 
-use rusty_render::ibl::reflection_bake::{cube_file, BakedCube};
+use rusty_render::ibl::reflection_bake::{cube_file, BakedCube, CUBE_PREFIX};
 use rusty_scene::lighting::reflection_probe::clamp_resolution;
 use rusty_scene::lighting::sh::Sh9;
 use rusty_scene::{ReflectionProbe, ReflectionProbeSet, Scene};
@@ -64,16 +64,25 @@ pub(super) struct StagedCubemaps {
     // A failed commit resumes at this file.
     moved: usize,
     irradiance: Vec<Sh9>,
+    /// By probe index: its staged file, `None` for a realtime probe.
+    order: Vec<Option<usize>>,
+    dir: Option<PathBuf>,
 }
 
 impl StagedCubemaps {
     pub(super) fn len(&self) -> usize {
-        self.files.len()
+        self.order.len()
+    }
+
+    pub(super) fn skip(&mut self, dir: &Path) {
+        self.dir = Some(dir.to_path_buf());
+        self.order.push(None);
     }
 
     pub(super) fn write(&mut self, dir: &Path, baked: &BakedCube) -> Result<(), String> {
         let bytes = &baked.bytes;
-        let target = cube_file(dir, self.files.len());
+        self.dir = Some(dir.to_path_buf());
+        let target = cube_file(dir, self.order.len());
         let mut staged = target.clone().into_os_string();
         staged.push(".baking");
         let staged = PathBuf::from(staged);
@@ -84,6 +93,7 @@ impl StagedCubemaps {
                 staged.display()
             )
         })?;
+        self.order.push(Some(self.files.len()));
         self.files.push((staged, target));
         self.irradiance.push(baked.irradiance);
         Ok(())
@@ -99,11 +109,28 @@ impl StagedCubemaps {
                 .map_err(|e| format!("Failed to write reflection cubemap {path}: {e}"))?;
             self.moved += 1;
         }
-        for (i, ((_, target), sh)) in self.files.iter().zip(&self.irradiance).enumerate() {
-            set.set_cubemap(i, target.to_string_lossy().into_owned());
-            set.set_irradiance(i, Some(*sh));
+        for (i, at) in self.order.iter().enumerate() {
+            let Some(&at) = at.as_ref() else {
+                self.keep_or_drop(set, i);
+                continue;
+            };
+            set.set_cubemap(i, self.files[at].1.to_string_lossy().into_owned());
+            set.set_irradiance(i, Some(self.irradiance[at]));
         }
         Ok(())
+    }
+
+    /// A realtime probe keeps its cube, unless placement moved it off the index owning that file.
+    fn keep_or_drop(&self, set: &mut ReflectionProbeSet, i: usize) {
+        let (Some(dir), Some(p)) = (&self.dir, set.probes.get(i)) else {
+            return;
+        };
+        let path = Path::new(&p.cubemap_path);
+        let named = path.file_name().and_then(|n| n.to_str());
+        let a_cube = named.is_some_and(|n| n.starts_with(CUBE_PREFIX) && n.ends_with(".ktx2"));
+        if a_cube && path.parent() == Some(dir.as_path()) && path != cube_file(dir, i) {
+            set.set_cubemap(i, String::new());
+        }
     }
 }
 

@@ -135,6 +135,10 @@ impl LightingBake {
             return Ok(true);
         };
         let out_dir = out_dir(self.scene_path.as_deref())?;
+        if probe.is_realtime() {
+            self.staged.skip(&out_dir);
+            return Ok(self.staged.len() >= total);
+        }
         say(format!("Baking reflection probe {} of {total}", i + 1));
         let baked = renderer.bake_reflection(scene, probe, *resolution);
         self.staged.write(&out_dir, &baked)?;

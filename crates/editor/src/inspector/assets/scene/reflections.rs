@@ -4,7 +4,7 @@ use crate::inspector::components::transform::drag_angle;
 use crate::widgets::DragRange;
 use rusty_components::transform::{euler_degrees, from_euler_degrees};
 use rusty_scene::lighting::settings::ReflectionSettings;
-use rusty_scene::{ProbeShape, ReflectionProbe, Scene};
+use rusty_scene::{ProbeMode, ProbeShape, ReflectionProbe, RefreshMode, Scene};
 
 /// Cube face edges in pixels, as Unity's probe offers.
 const SIZES: [u32; 8] = [16, 32, 64, 128, 256, 512, 1024, 2048];
@@ -105,6 +105,7 @@ fn draw_probe(ui: &mut egui::Ui, i: usize, p: &mut ReflectionProbe, default: u32
         .checkbox(&mut p.fallback, "Fallback")
         .on_hover_text("What objects outside every probe's box reflect instead of the sky")
         .changed();
+    changed |= mode_rows(ui, i, p);
     changed |= vec_row(ui, "Position", &mut p.position);
     changed |= volume_rows(ui, i, p);
     changed |= ui
@@ -136,6 +137,9 @@ fn draw_probe(ui: &mut egui::Ui, i: usize, p: &mut ReflectionProbe, default: u32
         );
         ui.label("Resolution");
     });
+    if p.is_realtime() {
+        ui.label("Realtime: captured while the game runs; Generate Lighting leaves it");
+    }
     let baked = match p.cubemap_path.is_empty() {
         true => "not baked yet",
         false => p.cubemap_path.as_str(),
@@ -169,6 +173,49 @@ fn volume_rows(ui: &mut egui::Ui, i: usize, p: &mut ReflectionProbe) -> bool {
         }
     }
     changed
+}
+
+/// Unity's *Type* and *Refresh Mode*.
+fn mode_rows(ui: &mut egui::Ui, i: usize, p: &mut ReflectionProbe) -> bool {
+    let mut changed = menu(
+        ui,
+        ("reflection_mode", i),
+        "Type",
+        &mut p.mode,
+        &ProbeMode::ALL,
+    );
+    if p.is_realtime() {
+        let all = &RefreshMode::ALL;
+        changed |= menu(
+            ui,
+            ("reflection_refresh", i),
+            "Refresh mode",
+            &mut p.refresh_mode,
+            all,
+        );
+    }
+    changed
+}
+
+fn menu<T: Copy + PartialEq + std::fmt::Debug>(
+    ui: &mut egui::Ui,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    label: &str,
+    value: &mut T,
+    options: &[T],
+) -> bool {
+    let before = *value;
+    ui.horizontal(|ui| {
+        egui::ComboBox::from_id_salt(id)
+            .selected_text(format!("{value:?}"))
+            .show_ui(ui, |ui| {
+                for &o in options {
+                    ui.selectable_value(value, o, format!("{o:?}"));
+                }
+            });
+        ui.label(label);
+    });
+    *value != before
 }
 
 /// Probe `i`'s *Shape* menu; returns whether it changed.

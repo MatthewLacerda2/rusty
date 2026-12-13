@@ -2,8 +2,10 @@
 
 Place **reflection probes** — the *specular* sibling of light probes. Each probe is a
 capture position, a **volume** for parallax correction and blending (a box, which may
-be turned, or a sphere: HDRP's two shapes), Unity's Reflection Probe settings (Baked
-mode), and a path to its baked **cubemap** (a KTX2 file).
+be turned, or a sphere: HDRP's two shapes), Unity's Reflection Probe settings, and a
+path to its baked **cubemap** (a KTX2 file). A probe is **Baked** (the default) or
+**Realtime**, Unity's two types: a realtime probe captures its cube while the game runs
+([*Realtime probes*](#realtime-probes)).
 
 Each loaded scene keeps its own reflection probes and cubes; these functions read and
 write the **active** scene's, and the probes of every loaded scene are candidates for
@@ -108,6 +110,8 @@ scene that names none leaves the scene without one. A file naming two keeps the 
 | `intensity` | `1` | brightness of the reflection, `0`–`8` |
 | `fallback` | `false` | read-only in `Get`: this is the scene's fallback probe (set it with `SetFallback`) |
 | `normalised` | `false` | read-only in `Get`: the bake stored this probe's irradiance, so its reflection is normalised by the baked light (re-bake a probe baked before it) |
+| `mode` | `"Baked"` | `"Baked"` or `"Realtime"` (Unity's *Type*; case-insensitive, any other name is an error listing them): a realtime probe captures its own cube while the game runs (*Realtime probes*, below) and is always manual |
+| `refreshMode` | `"EveryFrame"` | `"OnAwake"`, `"EveryFrame"` or `"ViaScripting"` (case-insensitive, any other name is an error listing them): when a realtime probe renders; a baked probe keeps it unread |
 | `manual` | `true` from `Add`, `false` when placed | a bake's auto-placement keeps a manual probe as it is and leaves the room it covers to it; it re-places the others (`Lighting.md`, #1737). A hand edit (`Move`, `SetBox`, `Set`, an Inspector field) makes a probe manual, so a tuned box survives the next bake, `local p = Reflection.Get(i); …; Reflection.Set(i, p)` included; `Set{ manual = false }` un-marks a probe that is manual already (on a placed one it is ignored, since a round trip carries the `false` it read), and unticking *Manual* in the Inspector does too |
 
 **Scene defaults** live in the lighting settings (`Lighting.GetSettings()` /
@@ -151,14 +155,17 @@ path and the runtime falls back to the skybox. `Move`/`SetBox`/`SetCubemap`/`Set
 | `Reflection.SetFallback` | `(index \| nil)` | `true`, or `false` for an index past the set (nothing changes) — name the fallback probe, or none with `nil`; any other loses the flag |
 | `Reflection.GetFallback` | `()` | the fallback probe's `index`, or `nil` |
 | `Reflection.SetCubemap` | `(index, path)` | — (point the probe at a baked cubemap KTX2 file) |
-| `Reflection.Set` | `(index, { position?, boxMin?, boxMax?, rotation?, shape?, radius?, cubemap?, boxProjection?, blendDistance?, importance?, resolution?, nearClip?, farClip?, shadows?, intensity?, manual? })` | — (changes only the fields it names, each clamped to its range) |
+| `Reflection.Set` | `(index, { position?, boxMin?, boxMax?, rotation?, shape?, radius?, cubemap?, boxProjection?, blendDistance?, importance?, resolution?, nearClip?, farClip?, shadows?, intensity?, mode?, refreshMode?, manual? })` | — (changes only the fields it names, each clamped to its range) |
 | `Reflection.Get` | `(index)` | every field above as a table, or `nil` |
+| `Reflection.Render` | `(index)` | Unity's `RenderProbe()`: queues a render of a realtime probe and returns its render id (a number), or `nil` for a probe that is not realtime or an index past the set. Any refresh mode takes it; `"ViaScripting"` renders only on it |
+| `Reflection.IsFinishedRendering` | `(id)` | Unity's `IsFinishedRendering`: `true` once that render's new cube shows (from the frame after it rendered), or once its probe was removed or turned baked before it rendered; `false` while it waits, and for an id never returned |
 | `Reflection.Bake` *(dev-only)* | `()` | `true` if the bake ran, `false` if no GPU/software adapter was available (skipped, nothing written or removed) — the real prefiltered cubemap bake. With **no probes it is not a no-op**: it deletes every cube in the scene's `<scene file>.reflections/` folder and returns `true`. Refused with several scenes loaded (*Authoring several scenes* in `Scene.md`) |
 | `Reflection.Remove` | `(index)` | — |
 | `Reflection.Clear` | `()` | — (removes every probe) |
 | `Reflection.Count` | `()` | probe count |
 
-`Bake` is the real reflection bake (#245): for every probe it captures the STATIC scene
+`Bake` is the real reflection bake (#245): for every baked probe (a realtime one is
+left as it is, its fields and any cube it had) it captures the STATIC scene
 to a cubemap from the probe's position (dynamic actors excluded) at its resolution,
 through its clip planes, with or without shadows, in **HDR**: the radiance the forward
 pass computes, with no grade, tonemap or clamp, so a lamp of radiance 40 is 40 in the
@@ -190,3 +197,47 @@ or a stale one removed, and while the
 editor's Generate Lighting or Bake Occlusion runs (see `Lighting.md`). It logs its progress, probe by probe, to stderr as it goes (#1667). It is **dev-only** (an authoring action driving a headless
 renderer), so it is absent from ship builds. Save the scene afterward to persist each
 probe's `cubemap_path` and its stored `irradiance` into the `.scene` document.
+
+### Realtime probes
+
+A probe whose `mode` is `"Realtime"` (Unity's Realtime type) captures its own cube on
+the GPU while the game runs, never from a file, and its reflection follows what changes:
+a lamp switched off, a door opened onto daylight, a moving object.
+
+**What a capture sees** is the scene as the frame draws it: dynamic objects, realtime
+lights, lightmaps and the other probes as the frame placed them (Unity's one reflection
+bounce), through the probe's clip planes and its `shadows`, at its `resolution` (or the
+scene's), in HDR with no grade or tonemap. It never sees a camera's post effects or view
+mode. It culls nothing (neither the baked occlusion nor the depth cull applies to it).
+
+**When it renders**, by its `refreshMode`, Unity's:
+- `"OnAwake"` renders once when the probe's scene loads, when Play starts or stops, or
+  when the probe turns realtime.
+- `"EveryFrame"` renders every frame.
+- `"ViaScripting"` renders only on `Reflection.Render(index)`; a script waits on
+  `Reflection.IsFinishedRendering(id)`. Until its first render the probe shows nothing,
+  and objects reflect what they would without it.
+
+Every update renders all six faces in one frame. A probe that left the resident cubes
+(past the budget or the 32-cube cap, below) and came back renders again as soon as it
+returns, whatever its mode. Realtime probes update in the editor's views too, as in Unity.
+The render runs in the renderer, never the sim: a headless run with no adapter renders
+none, and `IsFinishedRendering` then stays `false`, so a script that waits on it is not
+replayable without a GPU.
+
+**Scale 1.** A realtime probe is never normalised by the baked light (*Normalised by the
+baked light*, above): it exists to show light the bake never saw, so its reflection is
+taken as captured, as every probe's is in Unity. `Get` still reads `normalised` from the
+stored irradiance, which only a baked probe uses.
+
+**What a bake does to one.** Generate Lighting and `Reflection.Bake` bake no cube for a
+realtime probe and leave its fields alone, and auto-placement neither places nor moves
+one: turning a probe realtime makes it manual for good. A probe keeps the cube it was
+baked with, so switching it back to `"Baked"` shows that cube, or the sky if it has none;
+only if a Generate Lighting moved it to another index (placement dropped a probe before
+it) does it lose that cube, whose file belongs to the new index.
+
+**Memory.** A realtime probe holds two cubes of the resident budget (the one shown and
+the one being written), and the first one allocates a capture target of about 1.6 MiB at
+128 texels, freed when the last realtime probe goes (`Debug.Stats().reflection_bytes`
+counts both).
