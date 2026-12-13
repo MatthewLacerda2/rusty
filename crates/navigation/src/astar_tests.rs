@@ -42,7 +42,7 @@ fn an_open_floor_is_one_polygon_and_one_straight_run() {
 /// The boundary at exactly `max_step` passes; `max_step + ε` is rejected.
 #[test]
 fn link_boundary_at_max_step() {
-    let mut g = open(5.0);
+    let mut g = crate::SpanGrid::flat(0.0, 5.0, 0.0, 5.0, 1.0);
     let i = g.span_range(1, 0).start;
     g.spans[i].y = g.max_step;
     assert!(

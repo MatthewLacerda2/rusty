@@ -85,3 +85,28 @@ fn a_link_area_change_alone_reaches_held_searches() {
     });
     assert!(stale, "a search held on the old area starts afresh");
 }
+
+/// A rebuilt floor tile that drops a ladder's foot reaches a search held on the roof tile the
+/// ladder climbs to, though that tile's own polygons come out the same.
+#[test]
+fn a_ladder_foot_carved_away_reaches_a_search_held_on_the_roof_tile() {
+    let (mut scene, ladder) = super::ladder();
+    scene.nav_settings.grid_spacing = 0.5;
+    scene.nav_settings.tile_size = 8.0;
+    crate::test_support::move_to(&mut scene, ladder, Vec3::new(6.0, 0.0, 5.0));
+    scene.world.offmesh_link_mut(ladder).expect("a link").end = Vec3::new(5.0, 4.0, 0.0);
+    let mut g = baked(&scene);
+    g.start_tracked(&mut scene);
+    let roof = g.snap(Vec3::new(11.0, 4.0, 5.0)).expect("the roof").tile;
+    let foot = g.snap(Vec3::new(6.0, 0.0, 5.0)).expect("the floor").tile;
+    assert_ne!(roof, foot, "the ladder climbs across a tile border");
+    let (key, reached) = (g.query_key(), [roof].into_iter().collect());
+    let size = Vec3::new(1.5, 1.0, 1.5);
+    crate::test_support::add_obstacle(&mut scene, Vec3::new(6.0, 0.5, 5.0), size, true);
+    crate::tick_obstacles(&mut scene, 0.1);
+    assert!(matches!(g.sync_changes(&mut scene), Rebake::Incremental(_)));
+    assert!(g
+        .snap(Vec3::new(11.0, 4.0, 5.0))
+        .is_some_and(|r| r.tile == roof));
+    assert!(!g.untouched(key, &reached), "the roof lost its way down");
+}

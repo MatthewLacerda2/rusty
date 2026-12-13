@@ -105,6 +105,7 @@ impl NavigationGraph {
         graph
     }
 
+    /// Round the cell centres the polygons cover.
     pub fn walkable_aabb(&self) -> Option<(Vec3, Vec3)> {
         let baked =
             self.width > 1 && self.height > 1 && self.max_x > self.min_x && self.max_z > self.min_z;
@@ -112,32 +113,39 @@ impl NavigationGraph {
             return None;
         }
         let (mut min, mut max) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
-        for s in self.span_refs() {
-            let w = self.span_world(s);
-            min = min.min(w);
-            max = max.max(w);
+        for m in self.polygons.values() {
+            for p in 0..m.polys.len() {
+                for w in m.detail_triangles(p).flatten() {
+                    min = min.min(w);
+                    max = max.max(w);
+                }
+            }
         }
-        (min.x <= max.x).then_some((min, max))
+        let inset = Vec3::new(0.5, 0.0, 0.5) * self.grid_spacing;
+        let (min, max) = (min + inset, max - inset);
+        (min.x <= max.x && min.z <= max.z).then_some((min, max))
     }
 
-    /// The spans stop `agent_radius` short of the walls, which the plan's `inset` carries.
-    pub fn floor_grid(&self, agent_radius: f32, reachable: Option<&[bool]>) -> Option<FloorGrid> {
+    /// Of the spans `starts` reach (`reach.rs`), or of every span.
+    pub fn floor_grid(&self, scene: &Scene, starts: Option<&[Vec3]>) -> Option<FloorGrid> {
         let baked =
             self.width > 1 && self.height > 1 && self.max_x > self.min_x && self.max_z > self.min_z;
         if !baked {
             return None;
         }
-        let counts = |i: &usize| reachable.is_none_or(|r| r.get(*i).copied().unwrap_or(false));
+        let spans = self.baked_spans(scene);
+        let reachable = starts.map(|s| self.reachable_spans(&spans, s));
+        let counts = |i: &usize| reachable.as_ref().is_none_or(|r| r.get(*i) == Some(&true));
         let mut cells = Vec::with_capacity((self.width * self.height) as usize);
         let mut upper = Vec::new();
         for (gx, gz) in (0..self.height).flat_map(|gz| (0..self.width).map(move |gx| (gx, gz))) {
-            let mut floors = self.span_range(gx, gz).filter(counts);
+            let mut floors = spans.span_range(gx, gz).filter(counts);
             cells.push(floors.next().map(|lowest| FloorCell {
-                floor: self.spans[lowest].y,
-                ceiling: self.spans[lowest].ceiling,
+                floor: spans.spans[lowest].y,
+                ceiling: spans.spans[lowest].ceiling,
             }));
             let cell = cells.len() - 1;
-            upper.extend(floors.map(|i| (cell, self.spans[i].y)));
+            upper.extend(floors.map(|i| (cell, spans.spans[i].y)));
         }
         Some(FloorGrid {
             origin: Vec2::new(self.min_x, self.min_z),
@@ -146,7 +154,7 @@ impl NavigationGraph {
             depth: self.height as usize,
             cells,
             upper,
-            inset: agent_radius.max(0.0),
+            inset: scene.nav_settings.agent_radius.max(0.0),
         })
     }
 

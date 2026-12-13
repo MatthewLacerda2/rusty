@@ -6,7 +6,7 @@ use glam::{Mat4, Vec3};
 use super::super::areas::clamp_area;
 #[cfg(test)]
 use super::super::WALKABLE_AREA;
-use super::super::{NavSpan, NavigationGraph, NOT_WALKABLE_AREA};
+use super::super::{NavSpan, SpanGrid, NOT_WALKABLE_AREA};
 use super::columns::Columns;
 use super::raster;
 use super::region::CellRect;
@@ -34,7 +34,7 @@ impl ModifierVolume {
         })
     }
 
-    pub fn footprint(&self, g: &NavigationGraph) -> Option<CellRect> {
+    pub fn footprint(&self, g: &(impl super::region::CellGrid + ?Sized)) -> Option<CellRect> {
         raster::footprint(g, &self.corners())
     }
 
@@ -81,7 +81,7 @@ fn stronger(a: u8, b: u8) -> u8 {
 }
 
 pub(super) fn apply(
-    g: &NavigationGraph,
+    g: &SpanGrid,
     cols: &mut Columns,
     region: CellRect,
     volumes: &[&ModifierVolume],

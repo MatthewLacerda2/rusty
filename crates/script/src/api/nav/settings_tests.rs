@@ -24,9 +24,13 @@ fn scene_and_nav(min: Vec3, max: Vec3) -> (Rc<RefCell<Scene>>, Rc<RefCell<Naviga
     (Rc::new(RefCell::new(scene)), Rc::new(RefCell::new(nav)))
 }
 
-fn ledge_reachable(nav: &Rc<RefCell<NavigationGraph>>) -> bool {
-    let nav = nav.borrow();
-    nav.link_to(ground(&nav, 3, 4), 4, 4).is_some()
+fn ledge_reachable(scene: &Rc<RefCell<Scene>>, nav: &Rc<RefCell<NavigationGraph>>) -> bool {
+    let spans = nav.borrow().baked_spans(&scene.borrow());
+    spans.link_to(ground(&spans, 3, 4), 4, 4).is_some()
+}
+
+fn floor_at(scene: &Rc<RefCell<Scene>>, nav: &Rc<RefCell<NavigationGraph>>) -> f32 {
+    nav.borrow().baked_spans(&scene.borrow()).spans_at(4, 4)[0].y
 }
 
 #[test]
@@ -37,7 +41,10 @@ fn set_max_step_round_trips_and_rebakes() {
 
     let before: f32 = lua.load("return Navigation.GetMaxStep()").eval().unwrap();
     assert_eq!(before, 0.3, "starts at the default");
-    assert!(!ledge_reachable(&nav), "1.0 ledge blocked at step 0.3");
+    assert!(
+        !ledge_reachable(&scene, &nav),
+        "1.0 ledge blocked at step 0.3"
+    );
 
     lua.load("Navigation.SetMaxStep(1.5)").exec().unwrap();
     let after: f32 = lua.load("return Navigation.GetMaxStep()").eval().unwrap();
@@ -54,7 +61,7 @@ fn set_max_step_round_trips_and_rebakes() {
         "re-bake pushed it into the graph"
     );
     assert!(
-        ledge_reachable(&nav),
+        ledge_reachable(&scene, &nav),
         "1.0 ledge reachable after raising max_step to 1.5"
     );
 }
@@ -87,7 +94,7 @@ fn set_agent_height_round_trips_and_rebakes() {
 
     lua.load("Navigation.SetAgentHeight(0.5)").exec().unwrap();
     assert!(
-        nav.borrow().spans_at(4, 4)[0].y == 0.0,
+        floor_at(&scene, &nav) == 0.0,
         "0.5 agent fits under a 1.0 overhang"
     );
 
@@ -98,7 +105,7 @@ fn set_agent_height_round_trips_and_rebakes() {
         .unwrap();
     assert_eq!(h, 2.0, "getter reflects the write");
     assert!(
-        nav.borrow().spans_at(4, 4)[0].y > 0.0,
+        floor_at(&scene, &nav) > 0.0,
         "2.0 agent cannot fit under a 1.0 overhang — floor dropped on re-bake"
     );
 
@@ -190,7 +197,8 @@ fn set_tile_size_retiles_the_same_mesh() {
     let (scene, nav) = scene_and_nav(Vec3::new(3.6, 0.0, 3.6), Vec3::new(4.4, 0.2, 4.4));
     let lua = Lua::new();
     register(&lua, bind(&lua, &scene), bind(&lua, &nav)).unwrap();
-    let before = rusty_navigation::test_support::mesh_cells(&nav.borrow());
+    let before =
+        rusty_navigation::test_support::mesh_cells(&nav.borrow().baked_spans(&scene.borrow()));
     assert_eq!(
         nav.borrow().tile_side(),
         32,
@@ -200,6 +208,7 @@ fn set_tile_size_retiles_the_same_mesh() {
     let size: f32 = lua.load("return Navigation.GetTileSize()").eval().unwrap();
     assert_eq!(size, 4.0);
     assert_eq!(nav.borrow().tile_side(), 16, "no tile under 16 cells");
-    let after = rusty_navigation::test_support::mesh_cells(&nav.borrow());
+    let after =
+        rusty_navigation::test_support::mesh_cells(&nav.borrow().baked_spans(&scene.borrow()));
     assert_eq!(after, before, "the same spans on other tiles");
 }

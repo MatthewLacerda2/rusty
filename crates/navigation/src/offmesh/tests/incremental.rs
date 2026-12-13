@@ -43,7 +43,7 @@ fn edits_match_a_full_bake(radius: f32, spacing: f32) {
     for (i, edit) in edits.iter().enumerate() {
         let before = links(&g);
         edit(&mut scene);
-        let outcome = g.sync(&scene);
+        let outcome = crate::test_support::settle(&mut g, &scene);
         assert!(matches!(outcome, Rebake::Incremental(_)), "edit {i}");
         assert_eq!(links(&g), links(&baked(&scene)), "edit {i}");
         assert_ne!(links(&g), before, "edit {i} changed some link");
@@ -65,13 +65,15 @@ fn incremental_links_match_a_full_bake_on_a_fine_grid() {
 }
 
 #[test]
-fn a_link_edit_alone_rebakes_no_spans() {
+fn a_link_edit_alone_rebuilds_no_tile() {
     let (mut scene, ids) = level(0.5, 1.0);
     let mut g = baked(&scene);
-    let spans = g.spans.clone();
+    let tiles: Vec<_> = g.polygon_tiles().map(|(k, m)| (k, m.clone())).collect();
     scene.world.offmesh_link_mut(ids[2]).unwrap().bidirectional = false;
     assert!(matches!(g.sync(&scene), Rebake::Incremental(_)));
-    assert_eq!(g.spans, spans);
+    let after: Vec<_> = g.polygon_tiles().map(|(k, m)| (k, m.clone())).collect();
+    assert_eq!(after, tiles);
+    g.sync(&scene);
     assert_eq!(links(&g), links(&baked(&scene)));
     assert_eq!(g.sync(&scene), Rebake::Unchanged, "and then nothing to do");
 }

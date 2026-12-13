@@ -65,7 +65,7 @@ fn path_around_a_wall_turns_only_at_its_end_and_cuts_across() {
 fn raycast_stops_at_the_eroded_edge_of_a_wall() {
     let g = room(Some((-5.0, 15.0)), 1.0);
     assert!(
-        !g.is_walkable(4, 5) && g.is_walkable(3, 5),
+        g.poly_under(v(4.0, 5.0)).is_none() && g.poly_under(v(3.0, 5.0)).is_some(),
         "erosion left x = 3"
     );
     let walk = g

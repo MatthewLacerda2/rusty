@@ -65,10 +65,7 @@ fn renumbered_ids_keep_the_file_current() {
         let at = format!("pad {pad}, reversed {reversed}");
         g.restore(&scene, &bytes)
             .unwrap_or_else(|e| panic!("{at}: {e}"));
-        assert_eq!(
-            format!("{:?}", g.spans),
-            format!("{:?}", baked(&scene).spans)
-        );
+        crate::test_support::assert_same_mesh(&g, &baked(&scene));
         assert_eq!(links(&g), links(&baked(&scene)), "{at}");
         let owners: Vec<_> = g.offmesh.authored.iter().map(|l| l.owner).collect();
         assert_eq!(

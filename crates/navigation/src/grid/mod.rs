@@ -1,36 +1,23 @@
 use glam::Vec3;
 
-mod frame;
+mod spans;
 #[cfg(test)]
 mod tests;
 mod tiles;
 
+pub use spans::{NavSpan, SpanGrid, SpanRef};
+pub(crate) use tiles::Lattice;
+#[cfg(test)]
 pub(crate) use tiles::TileGrid;
 pub use tiles::{TileKey, MAX_TILE_SIDE};
+
+use crate::bake::{CellFrame, CellGrid};
 
 pub use rusty_scene::nav_settings::{
     DEFAULT_GRID_SPACING, DEFAULT_MAX_SLOPE, DEFAULT_MAX_STEP, DEFAULT_TILE_SIZE,
 };
 
-/// `ceiling` is `f32::INFINITY` when the sky is open. Recast's compact-heightfield span.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NavSpan {
-    pub y: f32,
-    pub ceiling: f32,
-    pub area: u8,
-    /// `y` stays the cell's highest point, which connectivity compares.
-    pub surface: super::Surface,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct SpanRef {
-    pub gx: i32,
-    pub gz: i32,
-    pub index: u32,
-}
-
-/// Recast's compact heightfield: a cell's spans are `spans[span_range(..)]`, bottom-up, stored
-/// per tile; `spans` holds dead ids too.
+/// Recast's polygon mesh per tile, keyed on a grid's tile lattice. It keeps no span.
 pub struct NavigationGraph {
     pub min_x: f32,
     pub max_x: f32,
@@ -39,8 +26,7 @@ pub struct NavigationGraph {
     pub grid_spacing: f32,
     pub width: i32,
     pub height: i32,
-    pub(crate) tiles: TileGrid,
-    pub spans: Vec<NavSpan>,
+    pub(crate) tiles: Lattice,
     pub max_step: f32,
     /// Not part of the step rule (`links.rs`).
     pub max_slope: f32,
@@ -49,6 +35,8 @@ pub struct NavigationGraph {
     pub bake_generation: u64,
     pub area_costs: [f32; super::MAX_AREAS],
     pub(super) bake_state: Option<Box<super::bake::BakeState>>,
+    /// The spans a graph written by hand (`new`, `set_column`) stands on.
+    pub(crate) hand: Option<Box<SpanGrid>>,
     pub(super) offmesh: super::offmesh::OffMeshLinks,
     pub(super) static_watch: Option<super::bake::StaticWatch>,
     pub(super) tracked_scene: Option<(rusty_scene::SceneId, super::Start)>,
@@ -61,19 +49,28 @@ pub struct NavigationGraph {
 }
 
 impl NavigationGraph {
+    /// One flat open floor over the bounds, written by hand.
     pub fn new(min_x: f32, max_x: f32, min_z: f32, max_z: f32, spacing: f32) -> Self {
         let side = tile_side(DEFAULT_TILE_SIZE, spacing);
         let mut g = Self::empty(min_x, max_x, min_z, max_z, spacing, side);
-        let flat = NavSpan {
-            y: 0.0,
-            ceiling: f32::INFINITY,
-            area: super::WALKABLE_AREA,
-            surface: super::Surface::FLAT,
-        };
+        g.hand = Some(Box::new(SpanGrid::flat(
+            min_x, max_x, min_z, max_z, spacing,
+        )));
+        g.rebuild_all_polygons();
+        g
+    }
+
+    /// [`Self::new`] on tiles of `side` cells.
+    #[cfg(test)]
+    pub(crate) fn new_tiled(bounds: [f32; 4], spacing: f32, side: i32) -> Self {
+        let [min_x, max_x, min_z, max_z] = bounds;
+        let mut g = Self::empty(min_x, max_x, min_z, max_z, spacing, side);
+        let mut hand = SpanGrid::like(&g);
         let all = crate::CellRect::all(&g);
         let mut cols = crate::bake::Columns::with_capacity(all.cells());
-        (0..all.cells()).for_each(|_| cols.push_column([flat]));
-        g.splice(all, &cols);
+        (0..all.cells()).for_each(|_| cols.push_column([NavSpan::FLAT]));
+        hand.splice(all, &cols);
+        g.hand = Some(Box::new(hand));
         g.rebuild_all_polygons();
         g
     }
@@ -100,14 +97,14 @@ impl NavigationGraph {
             grid_spacing: spacing,
             width,
             height,
-            tiles: TileGrid::new(origin, width, height, side),
-            spans: Vec::new(),
+            tiles: Lattice::new(origin, width, height, side),
             max_step: DEFAULT_MAX_STEP,
             max_slope: DEFAULT_MAX_SLOPE,
             agent_height: super::DEFAULT_AGENT_HEIGHT,
             bake_generation: 0,
             area_costs: [super::MIN_AREA_COST; super::MAX_AREAS],
             bake_state: None,
+            hand: None,
             offmesh: Default::default(),
             static_watch: None,
             tracked_scene: None,
@@ -125,91 +122,51 @@ impl NavigationGraph {
     }
 
     pub fn tile_keys(&self) -> Vec<TileKey> {
-        self.tiles.keys()
-    }
-
-    pub fn mesh_bytes(&self) -> usize {
-        self.spans.len() * std::mem::size_of::<NavSpan>() + self.tiles.bytes()
+        self.polygons.keys().copied().collect()
     }
 
     pub fn tile_count(&self) -> usize {
-        self.tiles.count()
+        self.polygons.len()
+    }
+
+    /// The polygons, the links landed on them and the island map.
+    pub fn mesh_bytes(&self) -> usize {
+        let polys: usize = self.polygons.values().map(|m| m.heap_bytes()).sum();
+        polys + self.poly_links.heap_bytes() + self.islands.heap_bytes()
     }
 
     pub fn tile_of(&self, gx: i32, gz: i32) -> TileKey {
         self.tiles.key_of(gx, gz)
     }
 
-    /// The live spans; `spans.len()` counts dead ids too.
-    pub fn span_count(&self) -> usize {
-        self.spans.len() - self.tiles.dead as usize
-    }
-
-    /// `y` is discarded: which span of the column is meant is `snap.rs`'s job.
+    /// Clamped to the bounds.
     pub fn world_to_grid(&self, pos: Vec3) -> (i32, i32) {
         let (x, z) = self.world_cell(pos);
         (x.clamp(0, self.width - 1), z.clamp(0, self.height - 1))
     }
 
     pub(crate) fn world_cell(&self, pos: Vec3) -> (i32, i32) {
-        let cell = |v: f32, origin: i32| (v / self.grid_spacing).round() as i32 - origin;
-        (
-            cell(pos.x, self.tiles.origin.0),
-            cell(pos.z, self.tiles.origin.1),
-        )
+        self.cell_frame().world_cell(pos)
     }
 
     /// Bounds-independent: on the world lattice.
     pub fn cell_center(&self, gx: i32, gz: i32) -> Vec3 {
-        let s = self.grid_spacing;
-        Vec3::new(
-            (self.tiles.origin.0 + gx) as f32 * s,
-            0.0,
-            (self.tiles.origin.1 + gz) as f32 * s,
-        )
-    }
-
-    pub fn span_world(&self, s: SpanRef) -> Vec3 {
-        let mut w = self.cell_center(s.gx, s.gz);
-        w.y = self.spans[s.index as usize].y;
-        w
+        self.cell_frame().cell_center(gx, gz)
     }
 
     pub fn in_bounds(&self, gx: i32, gz: i32) -> bool {
         gx >= 0 && gx < self.width && gz >= 0 && gz < self.height
     }
+}
 
-    pub(crate) fn index(&self, gx: i32, gz: i32) -> usize {
-        (gz * self.width + gx) as usize
-    }
-
-    pub fn span_range(&self, gx: i32, gz: i32) -> std::ops::Range<usize> {
-        if !self.in_bounds(gx, gz) {
-            return 0..0;
+impl CellGrid for NavigationGraph {
+    fn cell_frame(&self) -> CellFrame {
+        CellFrame {
+            width: self.width,
+            height: self.height,
+            spacing: self.grid_spacing,
+            origin: self.tiles.origin,
         }
-        self.tiles.range(gx, gz)
-    }
-
-    pub fn spans_at(&self, gx: i32, gz: i32) -> &[NavSpan] {
-        &self.spans[self.span_range(gx, gz)]
-    }
-
-    /// A test hook: `test_support::ground` asserts with it.
-    #[doc(hidden)]
-    pub fn is_walkable(&self, gx: i32, gz: i32) -> bool {
-        !self.span_range(gx, gz).is_empty()
-    }
-
-    pub fn span_refs(&self) -> impl Iterator<Item = SpanRef> + '_ {
-        (0..self.height).flat_map(move |gz| {
-            (0..self.width).flat_map(move |gx| {
-                self.span_range(gx, gz).map(move |i| SpanRef {
-                    gx,
-                    gz,
-                    index: i as u32,
-                })
-            })
-        })
     }
 }
 

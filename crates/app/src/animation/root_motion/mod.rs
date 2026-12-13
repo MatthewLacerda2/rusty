@@ -1,4 +1,7 @@
 mod blend;
+mod warp;
+
+pub use warp::{stack_warps, Played, Warp};
 
 use std::f32::consts::{PI, TAU};
 
@@ -213,11 +216,11 @@ fn wrapped(span: (f32, f32), length: f32, piece: impl Fn(f32, f32) -> RootMotion
 }
 
 /// The twist of `q` about +Y, in radians within `(-π, π]`.
-fn yaw_of(q: Quat) -> f32 {
+pub(crate) fn yaw_of(q: Quat) -> f32 {
     wrap_angle(2.0 * q.y.atan2(q.w))
 }
 
-fn wrap_angle(angle: f32) -> f32 {
+pub(crate) fn wrap_angle(angle: f32) -> f32 {
     let wrapped = (angle + PI).rem_euclid(TAU) - PI;
     if wrapped <= -PI {
         wrapped + TAU

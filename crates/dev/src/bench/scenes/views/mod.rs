@@ -1,10 +1,13 @@
 use glam::Vec3;
 
-use rusty_navigation::{NavigationGraph, SpanRef, NOT_WALKABLE_AREA};
+use rusty_navigation::NavigationGraph;
 use rusty_scene::camera::{active_cameras, set_view_orientation, set_view_position};
 use rusty_scene::Scene;
 
 use super::report::ViewKey;
+use points::{seeded, walkable};
+
+mod points;
 
 /// Metres above the floor a spawn or navmesh viewpoint's eye sits.
 pub const EYE_HEIGHT: f32 = 1.7;
@@ -166,12 +169,15 @@ fn no_floor(out: &mut Views, scene: &Scene) {
     out.warnings.push(format!("no navmesh: {used}"));
 }
 
+/// Metres a spawn may stand off its floor.
+const SPAWN_FLOOR_REACH: f32 = 10.0;
+
 fn spawn_view(scene: &Scene, nav: &NavigationGraph) -> Option<Viewpoint> {
     let id = ["PlayerSpawn", "Player"]
         .iter()
         .find_map(|name| scene.find_entity_by_name(name))?;
     let at = scene.world.world_position(id);
-    let floor = nav.span_under(at).map(|s| nav.span_world(s).y);
+    let floor = nav.sample_position(at, SPAWN_FLOOR_REACH).map(|p| p.y);
     let position = Vec3::new(at.x, floor.map_or(at.y, |y| y + EYE_HEIGHT), at.z);
     Some(Viewpoint::pose("spawn".into(), position, facing(scene, id)))
 }
@@ -179,34 +185,6 @@ fn spawn_view(scene: &Scene, nav: &NavigationGraph) -> Option<Viewpoint> {
 fn facing(scene: &Scene, id: u32) -> f32 {
     let forward = scene.world.world_rotation(id) * Vec3::NEG_Z;
     forward.z.atan2(forward.x).to_degrees()
-}
-
-fn walkable(nav: &NavigationGraph) -> impl Iterator<Item = SpanRef> + '_ {
-    nav.span_refs()
-        .filter(|s| nav.spans[s.index as usize].area != NOT_WALKABLE_AREA)
-}
-
-fn seeded(nav: &NavigationGraph, floors: usize, n: usize) -> Vec<Vec3> {
-    let mut state = SEED;
-    let mut picked: Vec<usize> = Vec::new();
-    while picked.len() < n.min(floors) {
-        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        let at = ((z ^ (z >> 31)) % floors as u64) as usize;
-        if !picked.contains(&at) {
-            picked.push(at);
-        }
-    }
-    let reach = picked.iter().max().map_or(0, |&i| i + 1);
-    let mut points = vec![None; picked.len()];
-    for (i, span) in walkable(nav).enumerate().take(reach) {
-        if let Some(k) = picked.iter().position(|&p| p == i) {
-            points[k] = Some(nav.span_world(span));
-        }
-    }
-    points.into_iter().flatten().collect()
 }
 
 fn bounds_centre(scene: &Scene) -> Vec3 {

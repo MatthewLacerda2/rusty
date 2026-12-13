@@ -1,7 +1,9 @@
 use glam::Vec3;
 
-use super::super::super::super::test_support::{add_box, add_floor, assert_same_mesh, move_to};
-use super::super::super::super::{NavSpan, NavigationGraph, Rebake, TileKey};
+use super::super::super::super::test_support::{
+    add_box, add_floor, assert_same_mesh, move_to, settle,
+};
+use super::super::super::super::{NavigationGraph, Rebake, TileKey, TilePolyMesh};
 use rusty_scene::Scene;
 
 fn baked(scene: &Scene) -> NavigationGraph {
@@ -34,21 +36,19 @@ fn level() -> (Scene, u32) {
     (scene, crate_id)
 }
 
-/// A tile's id range and spans: what a renumbering would change.
-fn stored(g: &NavigationGraph, key: TileKey) -> (u32, Vec<NavSpan>) {
-    let t = g.tiles.tile(key).expect("a stored tile");
-    let ids = t.base as usize..(t.base + t.len()) as usize;
-    (t.base, g.spans[ids].to_vec())
+/// A tile's polygons, with their corners in world space: what a rebuild would change.
+fn stored(g: &NavigationGraph, key: TileKey) -> TilePolyMesh {
+    g.tile_polygons(key).expect("a stored tile").clone()
 }
 
 #[test]
-fn growing_the_bounds_bakes_only_the_new_tiles_and_renumbers_none() {
+fn growing_the_bounds_bakes_only_the_new_tiles() {
     let (mut scene, _) = level();
     let mut g = baked(&scene);
     let (west, width, tiles) = (g.tile_of(0, 0), g.width, g.tile_count());
     let kept = stored(&g, west);
     add_floor(&mut scene, 20.0, 60.0, -20.0, 20.0);
-    let Rebake::Incremental(rects) = g.sync(&scene) else {
+    let Rebake::Incremental(rects) = settle(&mut g, &scene) else {
         panic!("a bounds change keeps the tiles");
     };
     assert!(g.width > width && g.tile_count() > tiles, "the map grew");
@@ -56,19 +56,19 @@ fn growing_the_bounds_bakes_only_the_new_tiles_and_renumbers_none() {
         rects.iter().all(|r| r.x0 > width / 2),
         "rebaked only near the old east edge and past it: {rects:?}"
     );
-    assert_eq!(stored(&g, west), kept, "the west tile keeps its ids");
+    assert_eq!(stored(&g, west), kept, "the west tile keeps its polygons");
     assert_same_mesh(&g, &baked(&scene));
     assert_eq!(links(&g), links(&baked(&scene)));
 }
 
 #[test]
-fn growing_west_moves_every_cell_and_keeps_every_id() {
+fn growing_west_moves_every_cell_and_keeps_far_tiles() {
     let (mut scene, _) = level();
     let mut g = baked(&scene);
     let east = g.tile_of(g.width - 1, 0);
     let kept = stored(&g, east);
     add_floor(&mut scene, -60.0, -20.0, -20.0, 20.0);
-    assert!(matches!(g.sync(&scene), Rebake::Incremental(_)));
+    assert!(matches!(settle(&mut g, &scene), Rebake::Incremental(_)));
     assert_eq!(
         g.tile_of(g.width - 1, 0),
         east,
@@ -113,7 +113,7 @@ fn a_restore_under_grown_bounds_keeps_the_tiles_no_change_reaches() {
 }
 
 #[test]
-fn rebakes_that_grow_tiles_never_let_dead_ids_outnumber_live_ones() {
+fn a_slab_moving_across_tiles_rebuilds_to_a_fresh_bake_each_step() {
     let (mut scene, _) = level();
     let slab = add_box(
         &mut scene,
@@ -121,22 +121,13 @@ fn rebakes_that_grow_tiles_never_let_dead_ids_outnumber_live_ones() {
         Vec3::new(-14.0, 2.7, 4.0),
     );
     let mut g = baked(&scene);
-    let (mut moved, mut compacted) = (false, false);
-    for step in 1..24 {
-        let dead = g.tiles.dead;
-        let x = -16.0 + 1.5 * step as f32;
+    for step in 1..8 {
+        let x = -16.0 + 4.5 * step as f32;
         move_to(&mut scene, slab, Vec3::new(x, 2.6, 0.0));
-        assert!(
-            matches!(g.sync(&scene), Rebake::Incremental(_)),
-            "step {step}"
-        );
-        assert!(!g.tiles.wasteful(&g.spans), "step {step}: compacted");
-        moved |= g.tiles.dead > 0;
-        compacted |= dead > 0 && g.tiles.dead == 0;
+        let rebake = settle(&mut g, &scene);
+        assert!(matches!(rebake, Rebake::Incremental(_)), "step {step}");
+        assert_same_mesh(&g, &baked(&scene));
     }
-    assert!(moved && compacted, "tiles moved and were compacted");
-    assert_same_mesh(&g, &baked(&scene));
-    g.sync(&scene);
     let path = g.calculate_path(Vec3::new(-18.0, 0.0, -18.0), Vec3::new(18.0, 0.0, 18.0));
     assert_eq!(path.status, crate::NavPathStatus::Complete);
 }

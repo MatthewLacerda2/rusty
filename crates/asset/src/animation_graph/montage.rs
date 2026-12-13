@@ -6,7 +6,8 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use super::event::check_events;
-use super::{AnimationEvent, AnimationGraph, LayerBlending};
+use super::warp::check_warps;
+use super::{AnimationEvent, AnimationGraph, LayerBlending, WarpWindow};
 
 /// Full-body slot every animator has undeclared (Unreal's name); undeclared it sits above the
 /// declared slots.
@@ -49,6 +50,9 @@ pub struct Montage {
     pub sections: Vec<MontageSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub events: Vec<AnimationEvent>,
+    /// Motion warping's windows, in clip seconds.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warps: Vec<WarpWindow>,
 }
 
 impl Montage {
@@ -61,6 +65,7 @@ impl Montage {
             blend_out: DEFAULT_MONTAGE_BLEND,
             sections: Vec::new(),
             events: Vec::new(),
+            warps: Vec::new(),
         }
     }
 }
@@ -128,6 +133,7 @@ impl AnimationGraph {
             }
             check_sections(&label, &montage.sections, problems);
             check_events(&format!("{label}.events:"), &montage.events, problems);
+            check_warps(&label, &montage.warps, problems);
         }
     }
 }

@@ -3,6 +3,7 @@
 
 use super::event::check_events;
 use super::sync::check_markers;
+use super::warp::check_warps;
 use super::{AnimationGraph, BlendTree, GraphNode, ParameterDeclaration, MAX_TREE_DEPTH};
 
 impl AnimationGraph {
@@ -32,6 +33,12 @@ impl AnimationGraph {
             ));
         }
         check_markers(&label, &node.sync_markers, problems);
+        if node.blend_tree.is_some() && !node.warps.is_empty() {
+            problems.push(format!(
+                "{label} is a blend tree with warp windows; a warp follows one clip's root"
+            ));
+        }
+        check_warps(&label, &node.warps, problems);
         if node.sync_group.as_deref() == Some("") {
             problems.push(format!("{label} has an empty sync group name"));
         }

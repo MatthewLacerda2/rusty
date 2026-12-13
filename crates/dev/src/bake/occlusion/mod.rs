@@ -25,7 +25,7 @@ pub use clocks::CellClocks;
 
 pub fn reach(scene: &Scene, nav: Option<&NavigationGraph>) -> Reach {
     let fresh = nav.filter(|n| n.is_current_for(scene));
-    let floor = fresh.and_then(|n| n.floor_grid(scene.nav_settings.agent_radius, None));
+    let floor = fresh.and_then(|n| n.floor_grid(scene, None));
     floor.map_or_else(Reach::everywhere, |f| Reach::over(scene, &f))
 }
 

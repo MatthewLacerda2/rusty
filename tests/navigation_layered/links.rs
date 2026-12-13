@@ -53,7 +53,8 @@ fn the_level_gets_drops_and_jumps_and_a_moved_crate_matches_a_full_bake() {
         count(OffMeshLinkKind::Jump)
     );
     move_to(&mut scene, crate_id, Vec3::new(104.5, 0.5, 32.5));
-    assert!(matches!(g.sync(&scene), Rebake::Incremental(_)));
+    let rebake = rusty::navigation::test_support::settle(&mut g, &scene);
+    assert!(matches!(rebake, Rebake::Incremental(_)));
     assert_eq!(links(&g), links(&bake(&mut scene, level::BOUNDS)));
 }
 

@@ -73,6 +73,10 @@ impl SlotTable {
         }
     }
 
+    pub(crate) fn slot_of(&self, path: &str) -> Option<usize> {
+        self.paths.iter().position(|p| p.as_deref() == Some(path))
+    }
+
     pub(crate) fn holds_any(&self) -> bool {
         self.paths.iter().any(Option::is_some)
     }
