@@ -152,7 +152,7 @@ JSON-RPC** — engine logs go to stderr or the in-memory console, never stdout.
 
 `session-mcp` appends one JSON line per `tools/call` it serves, in embed and in
 `--attach` mode (an attached call is logged once, by the `session-mcp` that answered
-the agent, not again by the window). Other methods (`ping`, `tools/list`) are not logged.
+the agent, not again by the window). Other requests (a ping, a tool listing) are not logged.
 
 - **Where:** the open project's `saved/logs/mcp-<n>.jsonl`, beside the frame log. With
   no project open, `$XDG_CACHE_HOME/rusty/logs/` (else `~/.cache/rusty/logs/`).
