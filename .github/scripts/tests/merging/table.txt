@@ -1,0 +1,224 @@
+# The merge tooling's state table (#2820): every pull-request state crossed with every event.
+#
+# Each row names one value or a comma-separated set per axis (`world.AXES`, which says what
+# each axis and event means), then `|` and either the outcome or `impossible: <why>`. The
+# outcome is three columns (`world.COLUMNS`):
+#
+#   says    what the quiet watch says after the event, its lines' kinds joined by `+`, `-` for
+#           nothing: `owes` (a `Needs:` waits on a `Done:`), `past` (a round came back past its
+#           verdict), `unreviewed` (no review decision), `unqueued` (reviewed, nothing queues
+#           it), `held` (a `hold` told), `relaunch` (a round's coder relaunched);
+#   starts  `start` when the watch starts a shepherd, `-` when not;
+#   where   `dispatch/stage.where` after the event: `review`, `reread`, `stop`, or `cap`
+#           (stopped at the review cap).
+#
+# Every combination falls in exactly one row: `test_state_table` fails on one in none or in
+# two, naming it, so a new axis value or event is decided here, row by row. A row records what
+# the code does today; a change to these modules' state handling changes its rows in the same
+# pull request. A module joins by adding its column.
+#
+# pr         label         record            head            earlier  owed    started  event  | says starts where
+draft        -             none,byhand       -               0        no      no,yes   push,merge,+queue,+hold,rec:queue,rec:needs,watch                                        | - - stop
+draft        -,queue,hold  none,byhand       -               0        no      no,yes   rec:round                                                                                | relaunch - stop
+draft,ready  -,queue,hold  none,byhand       -               0        no      no,yes   rec:hold                                                                                 | held - stop
+draft        -             none              -               0        no      no       ready                                                                                    | - start review
+draft        -,queue       none              -               0        no      yes      ready                                                                                    | - - review
+draft        queue         none,byhand       -               0        no      no,yes   push,merge,+hold,-label,rec:queue,rec:needs,watch                                        | - - stop
+draft        queue         none              -               0        no      no       ready                                                                                    | - - review
+draft        hold          none,byhand       -               0        no      no,yes   push,merge,+queue,-label,rec:queue,rec:needs,watch                                       | - - stop
+draft        hold          none              -               0        no      no,yes   ready                                                                                    | - - stop
+ready        -             none              -               0        no      no       push,merge,watch                                                                         | - start review
+ready        -             none              -               0        no      no,yes   +queue                                                                                   | - - review
+ready        -,queue       none,byhand       -               0        no      no,yes   +hold,rec:queue,rec:round,draft                                                          | - - stop
+ready        -,queue       none,byhand       -               0        no      no,yes   rec:needs                                                                                | owes - stop
+ready        -             none              -               0        no      yes      push,merge                                                                               | - start review
+ready        -,queue       none              -               0        no      yes      watch                                                                                    | - - review
+ready        queue         none              -               0        no      no       push,merge,watch                                                                         | - - review
+ready        queue,hold    none              -               0        no      no       -label                                                                                   | - start review
+ready        queue         none              -               0        no      yes      push,merge,-label                                                                        | - - review
+ready        hold          none,byhand       -               0        no      no,yes   push,merge,+queue,rec:queue,rec:round,rec:needs,draft,watch                              | - - stop
+ready        hold          none              -               0        no      yes      -label                                                                                   | - - review
+draft        -             byhand            -               0,2      no      no,yes   ready                                                                                    | unqueued - stop
+draft        -             byhand            -               0,2      yes     no,yes   push,merge,+queue,+hold,rec:queue,rec:needs,watch                                        | - - stop
+draft        -,queue,hold  byhand            -               0,2      yes     no,yes   rec:round                                                                                | relaunch - stop
+draft        -,queue,hold  byhand            -               0,2      yes     no,yes   rec:hold                                                                                 | held - stop
+draft        -,queue       byhand            -               0,2      yes     no,yes   ready                                                                                    | owes - stop
+draft        -             byhand            -               2        no      no,yes   push,merge,+queue,+hold,rec:queue,rec:needs,watch                                        | - - stop
+draft        -,queue,hold  byhand            -               2        no      no,yes   rec:round                                                                                | relaunch - stop
+draft        -,queue,hold  byhand            -               2        no      no,yes   rec:hold                                                                                 | held - stop
+draft        queue,hold    byhand            -               0,2      no      no,yes   ready                                                                                    | - - stop
+draft        queue         byhand            -               0,2      yes     no,yes   push,merge,+hold,-label,rec:queue,rec:needs,watch                                        | - - stop
+draft        queue         byhand            -               2        no      no,yes   push,merge,+hold,-label,rec:queue,rec:needs,watch                                        | - - stop
+draft        hold          byhand            -               0,2      yes     no,yes   push,merge,+queue,-label,rec:queue,rec:needs,ready,watch                                 | - - stop
+draft,ready  hold          byhand            -               2        no      no,yes   push,merge,+queue,-label,rec:queue,rec:needs,watch                                       | - - stop
+ready        -             byhand            -               0,2      no      no,yes   push,merge,+queue,watch                                                                  | - - stop
+ready        -,queue       byhand            -               0,2      yes     no,yes   push,merge                                                                               | owes - stop
+ready        -             byhand            -               0,2      yes     no,yes   +queue,+hold,rec:queue,rec:needs,draft,watch                                             | - - stop
+ready        -,queue,hold  byhand            -               0        yes     no,yes   rec:round                                                                                | - - stop
+ready        -,queue,hold  byhand            -               0        yes     no,yes   rec:hold                                                                                 | held - stop
+ready        -,queue       byhand            -               2        no      no,yes   +hold,rec:queue,draft                                                                    | - - stop
+ready        -,queue       byhand            -               2        no,yes  no,yes   rec:round                                                                                | - - cap
+ready        -,queue       byhand            -               2        no,yes  no,yes   rec:hold                                                                                 | held - cap
+ready        -,queue       byhand            -               2        no      no,yes   rec:needs                                                                                | owes - stop
+ready        queue         byhand            -               0,2      no      no,yes   push,merge,-label,watch                                                                  | - - stop
+ready        queue         byhand            -               0,2      yes     no,yes   +hold,-label,rec:queue,rec:needs,draft,watch                                             | - - stop
+ready        hold          byhand            -               0        no      no,yes   -label                                                                                   | - - stop
+ready        hold          byhand            -               0,2      yes     no,yes   push,merge,+queue,rec:queue,rec:needs,draft,watch                                        | - - stop
+ready        hold          byhand            -               0,2      yes     no,yes   -label                                                                                   | owes - stop
+ready        hold          byhand            -               2        no,yes  no,yes   rec:round                                                                                | - - stop
+ready        hold          byhand            -               2        no,yes  no,yes   rec:hold                                                                                 | held - stop
+ready        hold          byhand            -               2        no      no,yes   draft                                                                                    | - - stop
+draft        -             queue,round,hold  on,past,unread  0,2      no,yes  no,yes   push,merge,+queue,+hold,rec:queue,rec:needs                                              | - - stop
+draft        -,queue,hold  queue,round,hold  on,past,unread  0,2      no,yes  no,yes   rec:round                                                                                | relaunch - stop
+draft        -,queue,hold  queue,round,hold  on,past,unread  0,2      no,yes  no,yes   rec:hold                                                                                 | held - stop
+draft        -,queue,hold  queue             on,unread       0,2      no      no,yes   ready,watch                                                                              | - - stop
+draft        -,queue       queue             on              0,2      yes     no,yes   ready                                                                                    | owes - stop
+draft        -,queue,hold  queue,round       on,past,unread  0,2      yes     no,yes   watch                                                                                    | - - stop
+draft        queue         queue,round,hold  on,past,unread  0,2      no,yes  no,yes   push,merge,+hold,-label,rec:queue,rec:needs                                              | - - stop
+draft        hold          queue,round,hold  on,past,unread  0,2      no,yes  no,yes   push,merge,+queue,-label,rec:queue,rec:needs                                             | - - stop
+draft        hold          queue             on,past         0,2      yes     no,yes   ready                                                                                    | - - stop
+ready        -             queue             on,past,unread  0,2      no      no,yes   push                                                                                     | - start reread
+ready        -             queue             on,unread       0,2      no      no,yes   merge,+queue,+hold,rec:queue,draft,watch                                                 | - - stop
+ready        -,queue,hold  queue,round,hold  on,past,unread  0        no,yes  no,yes   rec:round                                                                                | - - stop
+ready        -,queue,hold  queue,round,hold  on,past,unread  0        no,yes  no,yes   rec:hold                                                                                 | held - stop
+ready        -,queue       queue,round,hold  on,past,unread  0,2      no      no,yes   rec:needs                                                                                | owes - stop
+ready        -,queue       queue             on,past,unread  0,2      yes     no,yes   push                                                                                     | past - reread
+ready        -,queue       queue             on              0,2      yes     no,yes   merge                                                                                    | owes - stop
+ready        -             queue             on              0,2      yes     no,yes   +queue,+hold,rec:queue,rec:needs,draft,watch                                             | - - stop
+ready        -,queue       queue,round,hold  on,past,unread  2        no,yes  no,yes   rec:round                                                                                | - - cap
+ready        -,queue       queue,round,hold  on,past,unread  2        no,yes  no,yes   rec:hold                                                                                 | held - cap
+ready        queue         queue             on,past,unread  0,2      no      no,yes   push                                                                                     | - - reread
+ready        queue         queue             on,unread       0,2      no      no,yes   merge,+hold,-label,rec:queue,draft,watch                                                 | - - stop
+ready        queue         queue             on              0,2      yes     no,yes   +hold,-label,rec:queue,rec:needs,draft,watch                                             | - - stop
+ready        hold          queue,round,hold  on,past,unread  0,2      no,yes  no,yes   push,merge,+queue,rec:needs                                                              | - - stop
+ready        hold          queue             on,unread       0,2      no      no,yes   -label,rec:queue,draft,watch                                                             | - - stop
+ready        hold          queue             on              0,2      yes     no,yes   -label                                                                                   | owes - stop
+ready        hold          queue,round,hold  on,past,unread  0,2      yes     no,yes   rec:queue                                                                                | - - stop
+ready        hold          queue             on,past,unread  0,2      yes     no,yes   draft,watch                                                                              | - - stop
+ready        hold          queue,round,hold  on,past,unread  2        no,yes  no,yes   rec:round                                                                                | - - stop
+ready        hold          queue,round,hold  on,past,unread  2        no,yes  no,yes   rec:hold                                                                                 | held - stop
+draft        -             queue             past            0,2      no      no       ready                                                                                    | - start reread
+draft        -,queue,hold  queue,round,hold  past            0,2      no      no,yes   watch                                                                                    | - - stop
+draft        -,queue       queue             past            0,2      no      yes      ready                                                                                    | - - reread
+draft        -,queue       queue             past            0,2      yes     no,yes   ready                                                                                    | past - reread
+draft        queue         queue             past            0,2      no      no       ready                                                                                    | - - reread
+draft        hold          queue,round,hold  past            0,2      no      no,yes   ready                                                                                    | - - stop
+ready        -             queue             past            0,2      no      no       merge,watch                                                                              | - start reread
+ready        -             queue             past            0,2      no,yes  no,yes   +queue                                                                                   | - - reread
+ready        -,queue       queue,round,hold  past            0,2      no,yes  no,yes   +hold,draft                                                                              | - - stop
+ready        -,queue,hold  queue,round,hold  past            0,2      no      no,yes   rec:queue                                                                                | - - stop
+ready        -             queue             past            0,2      no      yes      merge                                                                                    | - start reread
+ready        -,queue       queue             past            0,2      no,yes  yes      watch                                                                                    | - - reread
+ready        -,queue       queue             past            0,2      yes     no,yes   merge                                                                                    | past - reread
+ready        -,queue       queue,round,hold  past,unread     0,2      yes     no,yes   rec:queue,rec:needs                                                                      | owes - stop
+ready        -,queue       queue             past            0,2      yes     no       watch                                                                                    | - - reread
+ready        queue         queue             past            0,2      no      no       merge,watch                                                                              | - - reread
+ready        queue,hold    queue             past            0,2      no      no       -label                                                                                   | - start reread
+ready        queue         queue             past            0,2      no      yes      merge,-label                                                                             | - - reread
+ready        queue         queue             past            0,2      yes     no,yes   -label                                                                                   | - - reread
+ready        hold          queue,round,hold  past            0,2      no      no,yes   draft,watch                                                                              | - - stop
+ready        hold          queue             past            0,2      no      yes      -label                                                                                   | - - reread
+ready        hold          queue             past            0,2      yes     no,yes   -label                                                                                   | past - reread
+draft        -,queue,hold  queue             unread          0,2      yes     no,yes   ready                                                                                    | - - stop
+ready        -             queue             unread          0,2      yes     no,yes   merge,+queue,+hold,draft,watch                                                           | - - stop
+ready        queue         queue             unread          0,2      yes     no,yes   merge,+hold,-label,draft,watch                                                           | - - stop
+ready        hold          queue             unread          0,2      yes     no,yes   -label                                                                                   | - - stop
+draft        -,queue,hold  round,hold        on,unread       0        no,yes  no,yes   ready                                                                                    | - - stop
+draft        -,queue,hold  round             on,unread       0,2      no      no,yes   watch                                                                                    | - - stop
+draft        -,queue       round,hold        on,unread       2        no,yes  no,yes   ready                                                                                    | - - cap
+draft        hold          round,hold        on,unread       2        no,yes  no,yes   ready                                                                                    | - - stop
+ready        -             round,hold        on,past,unread  0        no      no,yes   push                                                                                     | - start reread
+ready        -             round,hold        on,unread       0        no,yes  no,yes   merge,+queue,+hold                                                                       | - - stop
+ready        -,queue,hold  round,hold        on,unread       0,2      no      no,yes   rec:queue                                                                                | - - stop
+ready        -,queue,hold  round             on              0,2      no,yes  no,yes   draft                                                                                    | relaunch - stop
+ready        -,queue,hold  round             on,unread       0        no,yes  no,yes   watch                                                                                    | - - stop
+ready        -,queue       round,hold        on,past,unread  0        yes     no,yes   push                                                                                     | past - reread
+ready        -,queue       round,hold        on              0,2      yes     no,yes   rec:queue,rec:needs                                                                      | owes - stop
+ready        -             round             on,past,unread  2        no      no,yes   push                                                                                     | - start cap
+ready        -             round,hold        on,unread       2        no,yes  no,yes   merge,+queue                                                                             | - - cap
+ready        -,queue       round,hold        on,unread       2        no,yes  no,yes   +hold                                                                                    | - - stop
+ready        -,queue       round             on,unread       2        no,yes  no,yes   watch                                                                                    | - - cap
+ready        -,queue       round,hold        on,past,unread  2        yes     no,yes   push                                                                                     | past - cap
+ready        queue         round,hold        on,past,unread  0        no      no,yes   push                                                                                     | - - reread
+ready        queue         round,hold        on,unread       0        no,yes  no,yes   merge,+hold,-label                                                                       | - - stop
+ready        queue         round             on,unread       2        no      no,yes   push,merge,-label                                                                        | - - cap
+ready        queue         round,hold        on,unread       2        yes     no,yes   merge,-label                                                                             | - - cap
+ready        hold          round,hold        on,unread       0        no,yes  no,yes   -label                                                                                   | - - stop
+ready        hold          round,hold        on,unread       2        no,yes  no,yes   -label                                                                                   | - - cap
+ready        hold          round             on,unread       2        no,yes  no,yes   watch                                                                                    | - - stop
+draft        -             round,hold        past            0        no      no       ready                                                                                    | - start reread
+draft        -,queue       round,hold        past            0        no      yes      ready                                                                                    | - - reread
+draft        -,queue       round,hold        past            0        yes     no,yes   ready                                                                                    | past - reread
+draft        -             round             past            2        no      no       ready                                                                                    | - start cap
+draft        -,queue       round             past            2        no      yes      ready                                                                                    | - - cap
+draft        -,queue       round,hold        past            2        yes     no,yes   ready                                                                                    | past - cap
+draft        queue         round,hold        past            0        no      no       ready                                                                                    | - - reread
+draft        queue         round,hold        past            2        no      no       ready                                                                                    | - - cap
+draft        hold          round,hold        past            0,2      yes     no,yes   ready                                                                                    | - - stop
+ready        -             round,hold        past            0        no      no       merge,watch                                                                              | - start reread
+ready        -             round,hold        past            0        no,yes  no,yes   +queue                                                                                   | - - reread
+ready        -             round,hold        past            0        no      yes      merge                                                                                    | - start reread
+ready        -,queue       round,hold        past            0        no,yes  yes      watch                                                                                    | - - reread
+ready        -,queue       round,hold        past            0        yes     no,yes   merge                                                                                    | past - reread
+ready        -,queue       round,hold        past            0        yes     no       watch                                                                                    | - - reread
+ready        -             round             past            2        no      no       merge,watch                                                                              | - start cap
+ready        -             round,hold        past            2        no,yes  no,yes   +queue                                                                                   | - - cap
+ready        -             round             past            2        no      yes      merge                                                                                    | - start cap
+ready        -,queue       round,hold        past            2        no,yes  yes      watch                                                                                    | - - cap
+ready        -,queue       round,hold        past            2        yes     no,yes   merge                                                                                    | past - cap
+ready        -,queue       round,hold        past            2        yes     no       watch                                                                                    | - - cap
+ready        queue         round,hold        past            0        no      no       merge,watch                                                                              | - - reread
+ready        queue,hold    round,hold        past            0        no      no       -label                                                                                   | - start reread
+ready        queue         round,hold        past            0        no      yes      merge,-label                                                                             | - - reread
+ready        queue         round,hold        past            0        yes     no,yes   -label                                                                                   | - - reread
+ready        queue         round             past            2        no      no       push,merge,watch                                                                         | - - cap
+ready        queue,hold    round             past            2        no      no       -label                                                                                   | - start cap
+ready        queue         round             past            2        no      yes      push,merge,-label                                                                        | - - cap
+ready        queue         round,hold        past            2        yes     no,yes   -label                                                                                   | - - cap
+ready        hold          round,hold        past            0        no      yes      -label                                                                                   | - - reread
+ready        hold          round,hold        past            0        yes     no,yes   -label                                                                                   | past - reread
+ready        hold          round,hold        past            0,2      yes     no,yes   draft,watch                                                                              | - - stop
+ready        hold          round             past            2        no      yes      -label                                                                                   | - - cap
+ready        hold          round,hold        past            2        yes     no,yes   -label                                                                                   | past - cap
+ready        -,queue,hold  round,hold        unread          0,2      no,yes  no,yes   draft                                                                                    | - - stop
+draft        -,queue,hold  hold              on              0,2      no,yes  no,yes   watch                                                                                    | held - stop
+ready        -,queue,hold  hold              on              0,2      no,yes  no,yes   draft                                                                                    | - - stop
+ready        -,queue,hold  hold              on              0        no,yes  no,yes   watch                                                                                    | held - stop
+ready        -,queue       hold              on,past,unread  2        no      no,yes   push                                                                                     | - - cap
+ready        -,queue       hold              on              2        no,yes  no,yes   watch                                                                                    | held - cap
+ready        queue         hold              on,unread       2        no      no,yes   merge,-label                                                                             | - - cap
+ready        hold          hold              on              2        no,yes  no,yes   watch                                                                                    | held - stop
+draft        -,queue,hold  hold              past,unread     0,2      yes     no,yes   watch                                                                                    | - - stop
+draft        -             hold              past            2        no      no,yes   ready                                                                                    | past - cap
+draft        queue         hold              past            2        no      yes      ready                                                                                    | - - cap
+ready        -,queue       hold              past            2        no      no       merge,watch                                                                              | - - cap
+ready        -,queue       hold              past            2        no      yes      merge                                                                                    | - - cap
+ready        queue,hold    hold              past            2        no      no,yes   -label                                                                                   | - - cap
+draft        -,queue,hold  hold              unread          0,2      no      no,yes   watch                                                                                    | - - stop
+ready        -,queue,hold  hold              unread          0        no,yes  no,yes   watch                                                                                    | - - stop
+ready        -,queue       hold              unread          2        no,yes  no,yes   watch                                                                                    | - - cap
+ready        hold          hold              unread          2        no,yes  no,yes   watch                                                                                    | - - stop
+draft,ready  -             none,byhand       -               0        no      no,yes   -label                                                                                   | impossible: it carries no label to remove
+draft        -,queue,hold  none,byhand       -               0        no      no,yes   draft                                                                                    | impossible: it is a draft already
+draft,ready  -,queue,hold  none              -               0        yes     no,yes   push,merge,+queue,+hold,-label,rec:queue,rec:round,rec:hold,rec:needs,ready,draft,watch  | impossible: a `Needs:` is read from a record
+draft,ready  -,queue,hold  none              -               2        no,yes  no,yes   push,merge,+queue,+hold,-label,rec:queue,rec:round,rec:hold,rec:needs,ready,draft,watch  | impossible: earlier records make one of them the newest
+draft,ready  queue         none,byhand       -               0        no      no,yes   +queue                                                                                   | impossible: it carries `queue` already
+draft,ready  hold          none,byhand       -               0        no      no,yes   +hold                                                                                    | impossible: it carries `hold` already
+ready        -,queue,hold  none,byhand       -               0        no      no,yes   ready                                                                                    | impossible: it is ready already
+draft,ready  -,queue,hold  none,byhand       on,past,unread  0,2      no,yes  no,yes   push,merge,+queue,+hold,-label,rec:queue,rec:round,rec:hold,rec:needs,ready,draft,watch  | impossible: no verdict, so no head to stand against it
+draft,ready  -             byhand            -               0,2      yes     no,yes   -label                                                                                   | impossible: it carries no label to remove
+draft        -,queue,hold  byhand            -               0,2      yes     no,yes   draft                                                                                    | impossible: it is a draft already
+draft,ready  -             byhand            -               2        no      no,yes   -label                                                                                   | impossible: it carries no label to remove
+draft        -,queue,hold  byhand            -               2        no      no,yes   draft                                                                                    | impossible: it is a draft already
+draft,ready  queue         byhand            -               0,2      yes     no,yes   +queue                                                                                   | impossible: it carries `queue` already
+draft,ready  queue         byhand            -               2        no      no,yes   +queue                                                                                   | impossible: it carries `queue` already
+draft,ready  hold          byhand            -               0,2      yes     no,yes   +hold                                                                                    | impossible: it carries `hold` already
+draft,ready  hold          byhand            -               2        no      no,yes   +hold                                                                                    | impossible: it carries `hold` already
+ready        -,queue,hold  byhand            -               0,2      yes     no,yes   ready                                                                                    | impossible: it is ready already
+ready        -,queue,hold  byhand            -               2        no      no,yes   ready                                                                                    | impossible: it is ready already
+draft,ready  -,queue,hold  queue,round,hold  -               0,2      no,yes  no,yes   push,merge,+queue,+hold,-label,rec:queue,rec:round,rec:hold,rec:needs,ready,draft,watch  | impossible: a verdict is given on a head
+draft,ready  -             queue,round,hold  on,past,unread  0,2      no,yes  no,yes   -label                                                                                   | impossible: it carries no label to remove
+draft        -,queue,hold  queue,round,hold  on,past,unread  0,2      no,yes  no,yes   draft                                                                                    | impossible: it is a draft already
+draft,ready  queue         queue,round,hold  on,past,unread  0,2      no,yes  no,yes   +queue                                                                                   | impossible: it carries `queue` already
+draft,ready  hold          queue,round,hold  on,past,unread  0,2      no,yes  no,yes   +hold                                                                                    | impossible: it carries `hold` already
+ready        -,queue,hold  queue,round,hold  on,past,unread  0,2      no,yes  no,yes   ready                                                                                    | impossible: it is ready already
