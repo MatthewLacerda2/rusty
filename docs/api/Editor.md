@@ -4,8 +4,7 @@ Mirrors Unity's `EditorApplication.isPlaying` (#1360): enter and leave Play from
 script, the console or an agent, so a play-test needs no one to press Play (by
 hand: the header's Play button, or **Ctrl+P**, which enters and
 leaves Play from wherever the keyboard is, a text field or the Game view holding
-the cursor included, as Unity's does). And
-Unity's `Undo` (#1631): step the edit-mode history back and forth. Registered
+the cursor included, as Unity's does). Registered
 only under the `dev` Cargo feature, like [`Debug`](Debug.md); a shipped game (the
 `player` build) has no `Editor` namespace. A **standalone** run in a dev build (a
 dev-built `player`, the `play` harness) has no edit mode to switch to or from, as
@@ -22,10 +21,6 @@ Unity's `EditorApplication` doesn't exist in a player: there `EnterPlay` and
 | `Editor.PauseDemo` | `([paused])` | `true` when it asked to pause (default) or, with `false`, play the open demo; `false` outside the editor window |
 | `Editor.DemoTick` | `()` | the open demo's current tick, or `nil` with none open |
 | `Editor.DemoLength` | `()` | how many ticks the open demo holds, or `nil` with none open |
-| `Editor.Undo` | `()` | the name of the step it undid; `nil` when there was none, or in Play |
-| `Editor.Redo` | `()` | the name of the step it redid; `nil` when there was none, or in Play |
-| `Editor.UndoName` | `()` | the name of the step `Undo` would revert, or `nil` |
-| `Editor.RedoName` | `()` | the name of the step `Redo` would re-apply, or `nil` |
 | `Editor.SetGizmo` | `(name, on)` | `true` when it set gizmo `name` (a Scene-view one, or the Game view's `"GameGizmos"` or `"Stats"`) on or off; `false` (a no-op, warned) for an unknown name or outside the editor window |
 | `Editor.GetGizmo` | `(name)` | whether gizmo `name` is drawn; `nil` (warned) for an unknown name |
 | `Editor.InspectReflectionProbe` | `(index)` | — : makes reflection probe `index` (0-based, as `Reflection.*` counts) the inspected one, as opening its card in the scene inspector does: its card opens, any other closes, and the Scene view draws its volume (*Scene-view gizmos*). It holds until cleared, its card closed, probes removed (`Reflection.Remove`, `Reflection.Clear`, the card's **Remove**), Generate Lighting moving it, or the scene changing (a load; Stop puts back edit mode's). An index past the probes is an error (`no reflection probe <i>: the scene has <n>`), and nothing changes. `make editor-capture ARGS="--inspect-reflection-probe <i>"` does the same |
@@ -127,55 +122,20 @@ UI.GetScreenSize()                       -- 1920, 1080 once the window has drawn
 Editor.ResetGameViewSize()               -- back to the panel
 ```
 
-### Undo and Redo
+### Undo
 
-Unity's `Undo` (#1631): the same history as **Ctrl+Z** / **Ctrl+Shift+Z** (Ctrl+Y
-redoes too) and **Edit ▸ Undo / Redo**. Every edit-mode change is
-recorded, whoever made it: an Inspector field, the gizmo, the hierarchy, a menu, and
-every API call from the console, a script line or an agent.
+There is no Undo: to take a change back, edit it back, or reload the saved scene (`Scene.Load`).
 
-- **One command line is one step**, named after the line (its first 60 characters):
-  `Scene.SetName(5, "Door")` then `Editor.Undo()` puts the old name back. Lines sent
-  together are still one step each.
-- **A gesture by hand is one step**: a whole slider or gizmo drag, from press to
-  release, named after what it touched (`Edit Door`, `Create Cube`, `Destroy Cube`,
-  `Edit 3 objects`, `Scene Settings`).
-- **What comes back**: each touched entity whole (its components, name, parent,
-  place in the hierarchy and its id: a destroyed entity returns under the same id),
-  and the scene level (Scene Settings, ambient light, fog, layers, the material
-  library, where the light and reflection probes sit, the bake's settings).
-  Selection is not part of a step.
-- **A bake is never undone**, as in Unity: the lightmaps, the probes' baked light
-  and the reflection probes' cubemaps are left as the last bake made them, so
-  undoing a setting after Generate Lighting keeps the bake. A probe an Undo puts
-  back takes the baked light of the probe the bake left at its position (matched
-  by position, since a bake re-places the set); one with none there keeps what was
-  recorded. A bake is no step
-  either: the probes Generate Lighting places never join an edit, and a destroyed
-  entity brought back by Undo keeps its lightmap. A skinned entity comes back
-  bound to its bones.
-- **Ids are never reused.** Undoing a create retires its id; Redo brings the
-  entity back under it, and the next new entity takes a fresh one.
-- **Edit mode only.** Nothing is recorded in Play, the history is cleared when Play
-  starts (Stop already restores Play's changes) and when a scene is loaded, and in
-  Play `Undo` / `Redo` do nothing and return `nil`. A new edit clears Redo. The
-  history keeps the last 200 steps.
-- An undo is an edit: the scene has unsaved changes after it, as after any other.
-- **The unsaved mark follows the history.** The editor's title shows `*` once a step
-  lands, whether a hand edit or an `eval` line made it; a line or an Inspector edit
-  that changes nothing a save writes (a value set to itself, a fold, a selection)
-  leaves it off, and so does any edit in Play. A bake that applied what the file could not
-  take (`Lighting.Generate` reading `saved = false`) raises it too, whoever ran it.
-  Only a save clears it: the editor's, or a script's `Scene.Save`, which writes the same
-  document and bake files; a save that fails, and anything that only looks (a card, a
-  status poll), leave it standing.
+### The unsaved mark
 
-```lua
-Scene.SetName(5, "Door")
-Editor.UndoName()            -- 'Scene.SetName(5, "Door")'
-Editor.Undo()                -- the old name is back
-Editor.Redo()                -- "Door" again
-```
+The editor's title shows `*` once an edit-mode change
+lands, whether a hand edit or an `eval` line made it; a line or an Inspector edit
+that changes nothing a save writes (a value set to itself, a fold, a selection)
+leaves it off, and so does any edit in Play. A bake that applied what the file could not
+take (`Lighting.Generate` reading `saved = false`) raises it too, whoever ran it.
+Only a save clears it: the editor's, or a script's `Scene.Save`, which writes the same
+document and bake files; a save that fails, and anything that only looks (a card, a
+status poll), leave it standing.
 
 ### Play
 
@@ -242,14 +202,14 @@ writes a backup of each open scene with unsaved edits **on entering Play** and *
 over the scene. A save leaves them alone. Nothing is written at the moment of a crash:
 the scene may be mid-change there. A headless session writes none. A backup holds the
 bytes a save of the scene would write. With one scene open it costs the frame only what
-changed since the last backup, except the first after opening it, an Undo or Redo, or a
+changed since the last backup, except the first after opening it, or a
 Stop, which reads the whole scene; with several loaded, each one with unsaved edits is
-read whole, and after an Undo or Redo, a Stop, a bake or Set Active Scene so is every
+read whole, and after a Stop, a bake or Set Active Scene so is every
 other, in every backup until the next save. The comparison with each scene's file, the
 text and the write happen off the frame. A scene with no edit since it was opened or saved
-gets no backup. One whose edits were all undone, so it matches its file again, gets none
+gets no backup. One whose edits were all edited back, so it matches its file again, gets none
 either, and its backups up to the last one this run took are no longer offered: restoring
-one would bring the undone edits back. A crash backup an earlier run left stays offered
+one would bring the reverted edits back. A crash backup an earlier run left stays offered
 while this run has taken none of that scene.
 
 - **Where:** `cache/scene-backups/<scene>/<unix milliseconds>.scene` under the project

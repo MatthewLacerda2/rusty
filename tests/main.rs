@@ -100,6 +100,8 @@ mod harness_workspace;
 #[cfg(feature = "dev")]
 mod input_harness;
 #[cfg(feature = "dev")]
+mod lifecycle;
+#[cfg(feature = "dev")]
 mod lua_determinism;
 #[cfg(feature = "dev")]
 mod mcp_attach;

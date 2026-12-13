@@ -345,8 +345,7 @@ none, the one *Add Component* attaches), mesh particles and a decal to no materi
 (the engine default, and the decal's own texture). An absent `name` is an error. The
 deletion saves with the scene. A `.prefab` file is never a user: it carries its own
 copy of every material it names, which instancing it merges back in. The editor's
-Material card has the same **Delete** (a confirm lists the users) and one *Undo*
-that restores the asset and every slot it moved.
+Material card has the same **Delete** (a confirm lists the users).
 
 ```lua with=id
 Material.DefineAsset("checker", { base_color = {0.5, 0.5, 0.5} })

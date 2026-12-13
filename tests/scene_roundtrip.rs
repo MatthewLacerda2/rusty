@@ -33,22 +33,39 @@ fn save_load_preserves_values_and_rehydrates_mesh() {
     assert!(!e.mesh.as_ref().unwrap().vertices.is_empty());
 }
 
+/// The layer registry and an entity's layer hold through every lifecycle event, a
+/// save and load among them.
+#[cfg(feature = "dev")]
 #[test]
-fn save_load_preserves_layer_names_and_entity_layer() {
+fn layer_names_and_an_entity_layer_hold_through_the_lifecycle() {
+    crate::lifecycle::Matrix::new(|cell| {
+        let mut scene = cell.scene().borrow_mut();
+        scene.layers.set_name(3, "Enemy");
+        let id = scene.add_entity("Grunt".to_string());
+        scene.world.set_layer(id, 3);
+    })
+    .check("layer 3 is named Enemy", |cell| {
+        let scene = cell.scene().borrow();
+        let (name, index) = (scene.layers.name(3), scene.layers.index_of("Enemy"));
+        match (name, index) {
+            ("Enemy", Some(3)) => Ok(()),
+            got => Err(format!("name and index are {got:?}")),
+        }
+    })
+    .check("Grunt is on layer 3", |cell| {
+        let scene = cell.scene().borrow();
+        let id = scene.find_entity_by_name("Grunt").ok_or("no Grunt")?;
+        match scene.world.layer(id) {
+            3 => Ok(()),
+            got => Err(format!("it is on {got}")),
+        }
+    })
+    .holds();
+}
+
+#[test]
+fn the_default_layer_keeps_its_name() {
     let mut scene = Scene::new();
-    scene.layers.set_name(3, "Enemy");
-    let id = scene.add_entity("Grunt".to_string());
-    scene.world.set_layer(id, 3);
-
-    let path = tmp("rusty_layers_roundtrip.scene");
-    rusty::edit::save_to_file(&scene, &path).unwrap();
-
-    let mut loaded = Scene::new();
-    rusty::edit::load_from_file(&mut loaded, &path).unwrap();
-    // The registry name and the entity's layer index both survive the round-trip.
-    assert_eq!(loaded.layers.name(3), "Enemy");
-    assert_eq!(loaded.layers.index_of("Enemy"), Some(3));
-    assert_eq!(loaded.world.layer(id), 3);
     scene.layers.set_name(0, "NotDefault");
     assert_eq!(scene.layers.name(0), "Default");
 }

@@ -52,8 +52,7 @@ shadows ([`Light`](Light.md#cast-shadows)), culled like the rest.
   leaves the other entities drawing it untouched.
 - **Saved with the scene.** In edit mode the library is saved in the scene file
   (`meshes`, left out while empty) and an entity saves only the name it draws.
-  `Mesh.Create`, `SetSharedMesh` and `DeleteAsset` are undone by Undo like any
-  edit. A loaded file is held to the same rules as `Create`: an entry with bad
+  A loaded file is held to the same rules as `Create`: an entry with bad
   data or a bad name (an index past the last vertex, normals or UVs not one per
   vertex, a primitive's name) is dropped with a console warning naming it, and
   the entities drawing it draw nothing, as for a missing model. In Play, a
