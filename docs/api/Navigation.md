@@ -42,7 +42,7 @@ toggled static or active, and the area a `NavMeshModifier` bakes them as), the c
 obstacles, the area modifier volumes and the authored off-mesh links against
 what the last bake read; a link change re-snaps the links without rebaking any floor. A
 change dirties the cells its old and new footprints cover; the tiles those cells (plus the
-agent-radius erosion's reach around them) touch, and the ring of tiles around them, are
+agent-radius erosion's reach around them) touch are
 **rebuilt from the colliders**: their spans are rasterised for the rebuild and dropped once
 the polygons exist (Recast's rebuild, without Detour's tile cache). The result is exactly the
 navmesh a full bake of the scene would give. An agent re-plans only when its path crosses a
@@ -74,7 +74,7 @@ bounds edge moving through that reach rebakes the tile). It holds
 no entity id and no order: a load that renumbers the level's entities (a
 `DontDestroyOnLoad` survivor already holding one of its ids) keeps the file current. When a
 scene loads or Play starts, every tile whose fingerprint still matches is used as is and
-**only the others are rebuilt** from the colliders, with the ring of tiles around them: a file that matches the whole scene means no bake runs, so a
+**only the others are rebuilt** from the colliders: a file that matches the whole scene means no bake runs, so a
 shipped game pays no bake on a level load, and a level edited in one corner rebakes that
 corner's tiles alone, under grown bounds too. The per-tick rebake then carries on from it
 exactly as from a bake. A file with no tile still current, another spacing or tile size, or
@@ -115,8 +115,8 @@ nearest a point. Where a walkable area crosses a tile's border, both tiles cut t
 the same corners, so the tiles join edge to edge. A polygon's detail mesh samples only the
 spans of its own region, so a bridge's polygon follows the deck, not the road under it. The
 polygons are saved in `<scene>.navmesh` and drawn by the gizmo, and **every query and agent
-reads them** (*Paths and queries*, below). A rebake rebuilds the tiles it touched and the
-ring of tiles around them, never the rest; a tile whose polygons come out the same is no
+reads them** (*Paths and queries*, below). A rebake rebuilds only the tiles it touched, never the rest (tiles join by
+overlapping portals, so a neighbour is not rebuilt); a tile whose polygons come out the same is no
 change to a search that reached it. In Play (a carving obstacle settling, a static object
 moved) that happens in the same tick, so no query meets a stale tile. In edit mode the
 touched tiles are rebuilt on the first frame that changes nothing, so dragging an object
