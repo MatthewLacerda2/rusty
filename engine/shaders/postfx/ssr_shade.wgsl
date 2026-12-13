@@ -19,8 +19,8 @@
 @group(2) @binding(5) var s_rays_clamp: sampler;
 // `rays::maps`.
 @group(2) @binding(6) var t_rays_maps: texture_2d_array<f32>;
-// By material record: base colour layer, metallic layer.
-@group(2) @binding(7) var<storage, read> rays_map_layers: array<vec2<u32>>;
+// By material record: base colour layer, emissive layer, metallic layer, padding.
+@group(2) @binding(7) var<storage, read> rays_map_layers: array<vec4<u32>>;
 @group(2) @binding(8) var s_rays_repeat: sampler;
 
 const NO_LAYER: u32 = 0xffffffffu;
@@ -39,9 +39,9 @@ fn eval_sh(n: vec3<f32>, o: ObjectData) -> vec3<f32> {
     return max(out, vec3<f32>(0.0));
 }
 
-fn map_layers(record: u32) -> vec2<u32> {
+fn map_layers(record: u32) -> vec4<u32> {
     if (record >= arrayLength(&rays_map_layers)) {
-        return vec2<u32>(NO_LAYER);
+        return vec4<u32>(NO_LAYER);
     }
     return rays_map_layers[record];
 }
@@ -109,10 +109,14 @@ fn shade(hit: Hit, origin: vec3<f32>, d: vec3<f32>, t0: f32) -> vec3<f32> {
         albedo *= textureSampleLevel(t_rays_maps, s_rays_repeat, uv, layers.x, lod).rgb;
     }
     var mask = 1.0;
-    if (layers.y != NO_LAYER) {
-        let texel = textureSampleLevel(t_rays_maps, s_rays_repeat, uv, layers.y, lod);
+    if (layers.z != NO_LAYER) {
+        let texel = textureSampleLevel(t_rays_maps, s_rays_repeat, uv, layers.z, lod);
         mask = map_factor(texel, m.use_metallic_map, 2u);
     }
     let diffuse = albedo * (1.0 - clamp(m.metallic * mask, 0.0, 1.0));
-    return diffuse * irradiance(o, uvs, p, n) + m.emissive.rgb;
+    var emissive = m.emissive.rgb;
+    if (layers.y != NO_LAYER && m.use_emissive_map == 1u) {
+        emissive *= textureSampleLevel(t_rays_maps, s_rays_repeat, uv, layers.y, lod).rgb;
+    }
+    return diffuse * irradiance(o, uvs, p, n) + emissive;
 }

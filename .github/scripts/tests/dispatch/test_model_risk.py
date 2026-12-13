@@ -25,6 +25,15 @@ class Rule3Risk(unittest.TestCase):
             with self.subTest(body):
                 self.assertEqual(pick("bug", body=body), model.Choice(model.MODEL, why))
 
+    def test_the_navigation_bake_is_opus_and_its_queries_are_not(self):
+        for path in ("bake/", "polymesh/", "poly/"):
+            body = f"Change `crates/navigation/src/{path}`."
+            with self.subTest(path):
+                self.assertEqual(pick("bug", body=body).model, model.MODEL)
+                self.assertIn("under navigation", pick("bug", body=body).why)
+        self.assertEqual(sensitive.reasons_for("crates/navigation/src/agents/mod.rs"), [])
+        self.assertEqual(pick("bug", body="Touches `crates/navigation/src/agents/`.").model, model.SONNET)
+
     def test_a_sentences_full_stop_is_not_part_of_the_path(self):
         self.assertEqual(pick("bug", body="Seed it in crates/core/src/random.rs.").why,
                          "names `crates/core/src/random.rs`, under determinism")
@@ -120,19 +129,25 @@ if __name__ == "__main__":
 
 
 class BriefPaths(unittest.TestCase):
-    """#2850: rule 3 reads the brief the launch runs on, not only the issue body."""
+    """#2863: rule 3 reads the brief's `Touches:` line, and no other line of it."""
 
-    def test_a_sensitive_path_in_the_brief_is_opus_and_the_reason_names_it(self):
+    def test_a_sensitive_path_on_touches_is_opus_and_the_reason_names_it(self):
         picked = model.choose({"body": "an SSR bug", "labels": []}, tree=tree,
-                              brief="Brief\n\nBuilds on: crates/render/src/draw/mod.rs.")
-        self.assertEqual(picked, model.Choice(model.MODEL, "names `crates/render/src/draw/mod.rs` in the brief, "
+                              brief="Brief\n\nTouches: `crates/render/src/draw/mod.rs`.\nBranch: x")
+        self.assertEqual(picked, model.Choice(model.MODEL, "touches `crates/render/src/draw/mod.rs`, "
                                                            "under renderer"))
 
-    def test_a_path_only_on_the_siblings_line_is_not_the_coders(self):
-        brief = "Brief\n\nSiblings in flight: #1 -> crates/physics/src/, crates/foliage/src/.\nBranch: x"
+    def test_a_path_only_on_the_siblings_or_builds_on_line_is_not_the_coders(self):
+        brief = ("Brief\n\nTouches: `docs/api/UI.md`.\nBuilds on: crates/render/src/a.rs.\n"
+                 "Siblings in flight: #1 -> crates/physics/src/, crates/foliage/src/.\nBranch: x")
         self.assertEqual(model.choose({"body": "", "labels": []}, tree=tree, brief=brief).why, "the default")
+
+    def test_a_new_directory_on_touches_is_opus(self):
+        picked = model.choose({"body": "", "labels": []}, tree=tree, brief="Brief\nTouches: crates/foliage/src/")
+        self.assertIn("touches `crates/foliage/src/`, whose directory `crates/foliage/src/` main does not have",
+                      picked.why)
 
     def test_the_body_is_read_before_the_brief(self):
         picked = model.choose({"body": "`crates/physics/src/a.rs`", "labels": []}, tree=tree,
-                              brief="crates/render/src/a.rs")
+                              brief="Touches: crates/render/src/a.rs")
         self.assertEqual(picked.why, "names `crates/physics/src/a.rs`, under physics")

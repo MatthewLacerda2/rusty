@@ -77,14 +77,15 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
 - **Model labels.** Sonnet is the default, so most issues carry none. Whoever
   writes an issue sets one when filing it, and the orchestrator again before its
   brief, for what the picker cannot read from the body: **`opus`** for logic where
-  several states combine, or the groundwork stages of a big new system (the
+  several states combine, the groundwork stages of a big new system, a rework of an existing system, or work judged large before it starts (the
   new-directory signal catches the stage that creates the module when it is
   forgotten); **`haiku`** for mechanical work (a one-file change with its tests
   named, a rename, a config change, a doc edit); **`sonnet`** to overrule a risk
   signal the writer judges wrong (a path named only as context, say). Issues name
   code by path and symbol, which is what the risk rule reads, so name the paths a
-  change touches; a brief that names the sensitive paths its coder will touch lets
-  the picker see them too (not those on its `Siblings in flight:` line). The review rule does not change with the label:
+  change touches; a brief's required `Touches:` line is read by the picker too
+  (`make coder` refuses a brief without one; a `Round:` brief inherits the first's), and
+  no other line of the brief is. The review rule does not change with the label:
   `independent-review` decides as before (`make review-level` only names the paths
   a review reads closest).
 - **A `haiku` or `sonnet` issue rides in a branch in flight** when it edits files that branch
@@ -271,10 +272,15 @@ coder live in [`cloud-brief.md`](cloud-brief.md); change them there, once.
 Brief
 
 Branch: `N-short-slug`.
+Touches: <the paths and directories this branch edits; required>.
 Builds on: <what merged that it must build on, as "PR #N, Seam">.
 Siblings in flight: <branch/issue → the files it edits; stay out of them>.
 Decisions: <anything already settled, or "none">.
 ```
+
+`Touches:` is required, and the only line the picker reads for paths: a
+sensitive one there (the renderer, say) picks Opus, one only on `Siblings in
+flight:` does not. A re-brief with a `Round:` line may omit it.
 
 Add to it when it applies: a shared file a merge left near the 300-line cap, the
 `Cargo.lock` owner.

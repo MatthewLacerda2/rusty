@@ -1,12 +1,15 @@
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use super::ReflectionProbe;
+use super::{ProbeRenders, ReflectionProbe};
 use crate::lighting::sh::Sh9;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ReflectionProbeSet {
     pub probes: Vec<ReflectionProbe>,
+    /// `Reflection.Render`'s requests, never saved.
+    #[serde(skip)]
+    pub renders: ProbeRenders,
 }
 
 impl ReflectionProbeSet {
@@ -94,19 +97,22 @@ impl ReflectionProbeSet {
     pub fn remove(&mut self, index: usize) {
         if index < self.probes.len() {
             self.probes.remove(index);
+            self.renders.removed(index);
         }
     }
 
     pub fn clear(&mut self) {
         self.probes.clear();
+        self.renders.clear();
     }
 }
 
 /// A non-finite stored irradiance (a damaged file) goes, so the probe scales by 1, not NaN.
-/// The fallback stays manual, so a bake's placement never deletes it.
+/// The fallback and a realtime probe stay manual, so a bake's placement never deletes or moves
+/// them.
 fn hold(p: &mut ReflectionProbe) {
     p.clamp_settings();
-    p.manual |= p.fallback;
+    p.manual |= p.fallback || p.is_realtime();
     if p.irradiance
         .is_some_and(|sh| sh.coeffs.as_flattened().iter().any(|c| !c.is_finite()))
     {

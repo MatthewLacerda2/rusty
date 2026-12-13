@@ -6,21 +6,22 @@ use rusty_components::FALLOFF_EPSILON_SQ;
 use rusty_core::color::luminance;
 
 #[derive(Clone, Copy, Debug)]
-struct EmitTri {
-    a: Vec3,
-    e1: Vec3,
-    e2: Vec3,
-    normal: Vec3,
-    upto: f32,
+pub(super) struct EmitTri {
+    pub a: Vec3,
+    pub e1: Vec3,
+    pub e2: Vec3,
+    pub normal: Vec3,
+    /// The area of this triangle and every one before it.
+    pub upto: f32,
 }
 
 #[derive(Clone, Debug)]
 pub(super) struct Emitter {
-    radiance: Vec3,
-    tris: Vec<EmitTri>,
-    area: f32,
-    lo: Vec3,
-    hi: Vec3,
+    pub radiance: Vec3,
+    pub tris: Vec<EmitTri>,
+    pub area: f32,
+    pub lo: Vec3,
+    pub hi: Vec3,
 }
 
 /// In multiples of the emitter's `√area`: past it a bounce ray finds it about once in 800.
