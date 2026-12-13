@@ -89,6 +89,7 @@ impl crate::Scene {
     pub fn view_mode(&self, camera: Option<u32>) -> ViewMode {
         #[cfg(feature = "dev")]
         return self.view_modes.of(camera);
+        // lint: allow(gpu-default-only) ship stub: "Shaded", what the dev GPU tests draw with no mode set
         #[cfg(not(feature = "dev"))]
         {
             let _ = camera;
