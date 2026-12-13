@@ -273,5 +273,8 @@ mod fallback_tests;
 #[path = "reflection_origin_tests.rs"]
 mod origin_tests;
 #[cfg(test)]
+#[path = "reflection_realtime_tests.rs"]
+mod realtime_tests;
+#[cfg(test)]
 #[path = "reflection_tests.rs"]
 mod tests;

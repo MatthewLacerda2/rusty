@@ -173,3 +173,11 @@ mod capture_tests;
 #[cfg(test)]
 #[path = "face_tests.rs"]
 mod face_tests;
+
+#[cfg(test)]
+#[path = "mode_tests.rs"]
+mod mode_tests;
+
+#[cfg(test)]
+#[path = "baked_tests.rs"]
+mod baked_tests;

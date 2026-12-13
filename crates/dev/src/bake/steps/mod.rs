@@ -227,6 +227,8 @@ impl LightingBake {
 }
 
 #[cfg(test)]
+mod realtime_tests;
+#[cfg(test)]
 mod snapshot_tests;
 #[cfg(test)]
 mod staged_tests;

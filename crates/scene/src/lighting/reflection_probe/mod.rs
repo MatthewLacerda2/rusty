@@ -183,6 +183,9 @@ mod projection_far_tests;
 #[path = "projection_tests.rs"]
 mod projection_tests;
 #[cfg(test)]
+#[path = "realtime_tests.rs"]
+mod realtime_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 #[path = "volume_tests.rs"]
