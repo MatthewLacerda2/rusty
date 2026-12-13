@@ -89,6 +89,57 @@ fn pipeline(
     })
 }
 
+struct Buffers {
+    params: wgpu::Buffer,
+    texels: wgpu::Buffer,
+    lamps: wgpu::Buffer,
+    out: wgpu::Buffer,
+    staging: wgpu::Buffer,
+}
+
+impl Buffers {
+    /// Sized for `chunk` texels a submission.
+    fn new(device: &wgpu::Device, chunk: usize, lamps: &[Lamp]) -> Self {
+        use wgpu::BufferUsages as U;
+        let one = [Lamp::default()];
+        let lamps = if lamps.is_empty() { &one[..] } else { lamps };
+        let out_bytes = (chunk * size_of::<Lit>()) as u64;
+        let texel_bytes = (chunk * size_of::<Texel>()) as u64;
+        let params_bytes = size_of::<Params>() as u64;
+        Self {
+            params: buffer(
+                device,
+                "Bake Direct Params",
+                params_bytes,
+                U::UNIFORM | U::COPY_DST,
+            ),
+            texels: buffer(
+                device,
+                "Bake Direct Texels",
+                texel_bytes,
+                U::STORAGE | U::COPY_DST,
+            ),
+            lamps: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Bake Direct Lamps"),
+                contents: bytemuck::cast_slice(lamps),
+                usage: U::STORAGE,
+            }),
+            out: buffer(
+                device,
+                "Bake Direct Light",
+                out_bytes,
+                U::STORAGE | U::COPY_SRC,
+            ),
+            staging: buffer(
+                device,
+                "Bake Direct Read",
+                out_bytes,
+                U::MAP_READ | U::COPY_DST,
+            ),
+        }
+    }
+}
+
 impl Direct {
     /// The tree too large for the device is refused with its buffer, size and limit.
     pub fn new(
@@ -103,42 +154,15 @@ impl Direct {
             },
         )?;
         let base = params(scene, settings);
-        let mut lamps: Vec<Lamp> = scene.lights.iter().map(Lamp::of).collect();
+        let lamps: Vec<Lamp> = scene.lights.iter().map(Lamp::of).collect();
         let chunk = chunk(&lamps, base.strata);
-        if lamps.is_empty() {
-            lamps.push(Lamp::default());
-        }
-        let lamps = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Bake Direct Lamps"),
-            contents: bytemuck::cast_slice(&lamps),
-            usage: wgpu::BufferUsages::STORAGE,
-        });
-        use wgpu::BufferUsages as U;
-        let params = buffer(
-            device,
-            "Bake Direct Params",
-            size_of::<Params>() as u64,
-            U::UNIFORM | U::COPY_DST,
-        );
-        let texels = buffer(
-            device,
-            "Bake Direct Texels",
-            (chunk * size_of::<Texel>()) as u64,
-            U::STORAGE | U::COPY_DST,
-        );
-        let out_bytes = (chunk * size_of::<Lit>()) as u64;
-        let out = buffer(
-            device,
-            "Bake Direct Light",
-            out_bytes,
-            U::STORAGE | U::COPY_SRC,
-        );
-        let staging = buffer(
-            device,
-            "Bake Direct Read",
-            out_bytes,
-            U::MAP_READ | U::COPY_DST,
-        );
+        let Buffers {
+            params,
+            texels,
+            lamps,
+            out,
+            staging,
+        } = Buffers::new(device, chunk, &lamps);
         let io = io_layout(device);
         let group = device.counted_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Bake Direct"),
