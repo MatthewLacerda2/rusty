@@ -76,6 +76,14 @@ impl Scene {
         sets.into_iter().flat_map(|(_, s)| &s.probes).collect()
     }
 
+    /// Where the active scene's reflection probes start in `reflection_candidates`.
+    pub fn own_reflection_offset(&self) -> usize {
+        let handle = self.own_handle();
+        let sets = self.in_load_order(&self.reflection_probes, |p| &p.reflection);
+        let before = sets.iter().take_while(|(h, _)| *h != handle);
+        before.map(|(_, s)| s.probes.len()).sum()
+    }
+
     /// Every loaded scene's probes with one fallback, the active scene's (Unity's environment
     /// reflection); another's is an ordinary probe.
     pub fn reflection_candidates(&self) -> Cow<'_, [ReflectionProbe]> {
