@@ -1,6 +1,7 @@
 use std::io::{self, BufReader};
 use std::process::exit;
 
+use rusty::dev::mcp::call_log::{CallLog, Mode};
 use rusty::dev::mcp::{self, attach::SocketClient, embed::Embedded, EvalBackend};
 use rusty::dev::session::{self, Session};
 
@@ -21,17 +22,21 @@ fn main() {
 
     // Pick the backend: `--attach [<addr>]` forwards to a running window's socket;
     // otherwise boot an in-process headless world (honouring `--project` / scene args).
-    let backend: Box<dyn EvalBackend> = match attach_address(&args) {
-        Some(addr) => Box::new(SocketClient::new(addr)),
-        None => Box::new(Embedded::new(boot_embedded(&args))),
+    let (backend, mode): (Box<dyn EvalBackend>, Mode) = match attach_address(&args) {
+        Some(addr) => (Box::new(SocketClient::new(addr)), Mode::Attach),
+        None => (
+            Box::new(Embedded::new(boot_embedded(&args))),
+            Mode::Headless,
+        ),
     };
 
     let stdin = io::stdin();
     let stdout = io::stdout();
-    if let Err(e) = mcp::run(
+    if let Err(e) = mcp::serve(
         backend.as_ref(),
         BufReader::new(stdin.lock()),
         stdout.lock(),
+        &CallLog::new(mode),
     ) {
         eprintln!("session-mcp: stdio error: {}", e);
         exit(2);
