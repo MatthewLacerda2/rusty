@@ -2,6 +2,7 @@
 //! the denoiser.
 
 use super::cornell::{cornell, settings, ALL};
+use super::packing::MIN_CHUNK;
 use super::{GpuTracer, INDIRECT_TOLERANCE};
 use glam::Vec3;
 use rusty_core::color::luminance;
@@ -80,4 +81,30 @@ fn gpu_a_whole_progressive_bake_writes_the_cpus_pages_within_noise() {
         flips <= super::gpu_tests::MASK_FLIPS,
         "{flips} mask texels differ"
     );
+}
+
+#[test]
+fn gpu_a_bake_sent_in_the_smallest_chunks_writes_the_same_bits() {
+    let Some(r) = crate::test_gpu::headless_or_skip(8, 8) else {
+        return;
+    };
+    let s = cornell(ALL);
+    let settings = bake_settings(23);
+    let bake = |small: bool| -> Vec<u32> {
+        let mut tracer = GpuTracer::new((&r.device, &r.queue), &s, &settings).expect("fits");
+        if small {
+            (tracer.direct.chunk, tracer.gather.chunk) = (MIN_CHUNK, MIN_CHUNK);
+        }
+        let progress = BakeProgress::default();
+        let mut sink = |_: Pass, _: Vec<Lightmap>| {};
+        let maps = bake_progressive_with(&s, &settings, &progress, (None, &mut sink), &mut tracer);
+        let maps = maps.expect("not cancelled");
+        assert!(maps.iter().map(|m| m.covered()).sum::<usize>() > 4 * MIN_CHUNK);
+        let texels = maps
+            .iter()
+            .flat_map(|m| m.texels())
+            .flat_map(|t| t.to_array());
+        texels.map(f32::to_bits).collect()
+    };
+    assert_eq!(bake(false), bake(true));
 }

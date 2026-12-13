@@ -26,6 +26,8 @@ mod paths;
 mod pick_tests;
 mod sources;
 mod table;
+#[cfg(test)]
+mod table_tests;
 mod validity;
 
 pub(super) use direct::arrival;
