@@ -1,13 +1,13 @@
 //! The GPU tracer bakes through the pass seam: every texel counted, and the light it hands out
-//! is the CPU's direct half of the same texels.
+//! is the CPU's finished light of the same texels.
 
 use std::sync::Mutex;
 
-use super::compare::gap;
-use super::scenes::{scene, settings, shapes};
-use super::{GpuTracer, DIRECT_TOLERANCE};
+use super::compare::{gap, indirect_gap};
+use super::cornell::{cornell, settings, ALL};
+use super::{GpuTracer, DIRECT_TOLERANCE, INDIRECT_TOLERANCE};
 use rusty_lighting::lightmap::{
-    bake_progressive_with, direct_texels, BakeProgress, BakeTexels, ChartLight, Lightmap, Pass,
+    bake_progressive_with, traced_texels, BakeProgress, BakeTexels, ChartLight, Lightmap, Pass,
     PassAsk, PassProgress, PassTracer, TexelLight, TexelPoint,
 };
 
@@ -40,17 +40,16 @@ impl PassTracer for Kept {
 }
 
 #[test]
-fn gpu_a_progressive_bake_through_the_gpu_tracer_hands_out_the_cpus_direct_light() {
+fn gpu_a_progressive_bake_through_the_gpu_tracer_hands_out_the_cpus_light() {
     let Some(r) = crate::test_gpu::headless_or_skip(8, 8) else {
         return;
     };
-    let s = scene(shapes()[2].1);
+    let s = cornell(ALL);
     let settings = rusty_scene::lighting::settings::BakeSettings {
         texels_per_unit: 2.0,
         max_lightmap_size: 16,
-        samples: 6,
         samples_per_pass: 2,
-        ..settings(5)
+        ..settings(5, 6, 3)
     };
     let gpu = GpuTracer::new((&r.device, &r.queue), &s, &settings).expect("fits");
     let mut kept = Kept {
@@ -72,21 +71,21 @@ fn gpu_a_progressive_bake_through_the_gpu_tracer_hands_out_the_cpus_direct_light
     assert!(!charts.is_empty());
     for (c, points, light) in charts {
         let texels: Vec<_> = points.iter().map(|&p| (kept.meshes[c], p)).collect();
-        let want = direct_texels(&s, &settings, &texels);
-        let g = gap(&want, &light);
+        let want = traced_texels(&s, &settings, &texels);
+        let (g, i) = (gap(&want, &light), indirect_gap(&want, &light));
         eprintln!(
-            "chart {c}: GPU against CPU: mean {:.2e}, worst {:.2e}",
-            g.mean, g.worst
+            "chart {c}: GPU against CPU: direct mean {:.2e}, worst {:.2e}; indirect mean {:.2e}, worst {:.2e}",
+            g.mean, g.worst, i.mean, i.worst
         );
         assert!(
             g.mean <= DIRECT_TOLERANCE.0 && g.worst <= DIRECT_TOLERANCE.1,
             "chart {c}: {g:?}"
         );
+        assert!(
+            i.mean <= INDIRECT_TOLERANCE.0 && i.worst <= INDIRECT_TOLERANCE.1,
+            "chart {c}: {i:?}"
+        );
         let valid = |l: &[TexelLight]| l.iter().map(|t| t.valid).collect::<Vec<_>>();
         assert_eq!(valid(&want), valid(&light), "chart {c}");
-        assert!(
-            light.iter().all(|t| t.indirect == glam::Vec3::ZERO),
-            "no indirect light yet"
-        );
     }
 }

@@ -1,5 +1,5 @@
-//! Test hooks: the CPU's twin of the GPU tracer's direct half, for `render`'s tests to hold the
-//! two equal within noise.
+//! Test hooks: the CPU's twins of the GPU tracer, for `render`'s tests to hold the two equal
+//! within noise.
 
 use super::super::bake::triangles;
 use super::super::input::BakeScene;
@@ -45,6 +45,35 @@ pub fn direct_texels(
         }
     };
     texels.iter().map(light).collect()
+}
+
+/// Each `(mesh, point)`'s finished light, as the GPU tracer's last pass hands it out: the
+/// texel's paths drawn from its own stream (`Rng::new(seed, mesh, texel)`, as a CPU bake draws
+/// them), all `settings.samples` of them, and its direct half as [`direct_texels`] draws it.
+pub fn traced_texels(
+    scene: &BakeScene,
+    settings: &BakeSettings,
+    texels: &[(u64, TexelPoint)],
+) -> Vec<TexelLight> {
+    let rays = Rays::build(triangles(scene));
+    let tracer = Tracer::new(scene, &rays);
+    let direct = direct_texels(scene, settings, texels);
+    let light = |(&(mesh, p), direct): (&(u64, TexelPoint), TexelLight)| {
+        if !direct.valid {
+            return direct;
+        }
+        let mut rng = Rng::new(settings.seed, mesh, p.index as u64);
+        let mut paths = super::Paths::default();
+        let samples = (settings.samples, settings.bounces);
+        tracer.gather(p.position, p.normal, samples, &mut rng, &mut paths);
+        let n = settings.samples.max(1) as f32;
+        TexelLight {
+            indirect: paths.sum / n,
+            indirect_dir: paths.dir / n,
+            ..direct
+        }
+    };
+    texels.iter().zip(direct).map(light).collect()
 }
 
 /// The first `n` draws of the texel stream `Rng::new(seed, mesh, texel)`.
