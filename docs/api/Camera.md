@@ -99,7 +99,7 @@ on its own. A mode is set **per camera**: `Camera.SetViewMode(id, name)` for a c
 (a render-texture camera too), `nil` for the main view, and `Editor.SetSceneViewMode(name)`
 for the editor's Scene view (the free view camera, which is also the view a scene with no
 camera entity shows). Then take the frame as any other: a harness screenshot
-(`Harness.Screenshot`), an agent's MCP screenshot, the Game or Scene view. A `play` scenario calls it like any script, so it can
+(`Harness.Screenshot`), the Game or Scene view. A `play` scenario calls it like any script, so it can
 shoot the same view of a scene before and after a change and diff the two.
 
 - **Dev builds only**, like [`Debug`](Debug.md): a shipped player has none of these
@@ -117,6 +117,10 @@ shoot the same view of a scene before and after a change and diff the two.
   `"Roughness"`, `"AmbientOcclusion"` and `"IndirectSource"` is the value times 255 in the
   PNG, not a colour the sRGB curve moved. Colour channels (`"Albedo"`, `"Emissive"`, the
   lighting modes) are linear colour, shown as the screen shows any colour.
+- Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded),
+  and a transparent surface's value blends over what is behind it at its opacity.
+- Authored surface-shader blocks (`Shader.*`) splice into the lit colour, so a debug view
+  shows the engine's material channels under them, not the block's look.
 - An **unlit** material shows its colour as albedo and emissive, normal as the
   geometric one, roughness 1, no light, and `IndirectSource`'s *none*.
 
