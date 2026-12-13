@@ -60,7 +60,7 @@ coder *changing* it must know.
   only those files laid over it (`tree.py`), the runs and what they read
   (`runs.py`), and the verdict (`__init__.py`); `fix_proof.py` is the command line
   and its I/O. A test never builds: it fakes the runner, or proves a throwaway
-  Python repository (`tests/fix_proof/fixtures.py`).
+  Python repository (`.github/scripts/tests/fix_proof/fixtures.py`).
 - **GitHub over REST, so the scripts run in cloud sessions.** There GraphQL answers
   403, and `gh pr view/list`, `gh issue list` and `gh repo view` with `--json` are
   GraphQL. New calls go through `gh api repos/{owner}/{repo}/…`, paging with an
