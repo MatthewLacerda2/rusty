@@ -6,7 +6,8 @@ use crate::{NO_NEIGHBOUR, TILE_EDGE};
 
 #[test]
 fn a_flat_floor_is_one_polygon_per_tile() {
-    let g = baked(&floored(24.0, 16.0));
+    let scene = floored(24.0, 16.0);
+    let g = baked(&scene);
     let tiles = polygons(&g);
     assert_eq!(tiles.len(), g.tile_count(), "every tile has its polygons");
     for (key, polys) in &tiles {
@@ -14,7 +15,7 @@ fn a_flat_floor_is_one_polygon_per_tile() {
         assert_eq!(polys[0].len(), 4, "a rectangle: {:?}", polys[0]);
         assert!(polys[0].iter().all(|v| v.y == 0.0));
     }
-    assert_eq!(worst_detail_error(&g), 0.0);
+    assert_eq!(worst_detail_error(&g, &scene), 0.0);
     let inner = g.tile_polygons((1, 0)).expect("the middle tile");
     let open = inner.polys[0]
         .neighbours()
@@ -46,9 +47,9 @@ fn a_ramp_is_covered_and_its_detail_follows_it() {
     let g = baked(&scene);
     let tol = crate::DETAIL_MAX_ERROR_CELLS * g.grid_spacing;
     assert!(
-        worst_detail_error(&g) <= tol,
+        worst_detail_error(&g, &scene) <= tol,
         "{} > {tol}",
-        worst_detail_error(&g)
+        worst_detail_error(&g, &scene)
     );
     assert!(
         poly_at(&g, Vec3::new(6.0, 1.6, 8.0), 0.3).is_some(),
@@ -82,9 +83,9 @@ fn stairs_join_floor_to_landing_with_detail_on_every_step() {
     let g = baked(&scene);
     let tol = crate::DETAIL_MAX_ERROR_CELLS * g.grid_spacing;
     assert!(
-        worst_detail_error(&g) <= tol,
+        worst_detail_error(&g, &scene) <= tol,
         "{} > {tol}",
-        worst_detail_error(&g)
+        worst_detail_error(&g, &scene)
     );
     assert!(joined(
         &g,

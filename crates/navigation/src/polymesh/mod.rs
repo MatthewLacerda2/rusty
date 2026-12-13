@@ -1,4 +1,4 @@
-//! Recast's polygon mesh per tile, built from the eroded spans; no query reads it yet.
+//! Recast's polygon mesh per tile, built from the eroded spans: what every query reads.
 //! Vertices sit on the tile's half-cell lattice, so two tiles name a border vertex alike.
 
 mod build;
@@ -6,6 +6,7 @@ mod compact;
 mod contour;
 mod deferred;
 mod detail;
+mod heights;
 mod merge;
 mod regions;
 mod seams;
@@ -18,6 +19,7 @@ mod triangulate;
 use glam::Vec3;
 
 pub(crate) use deferred::PolygonBuilds;
+pub use heights::{HeightCell, STAND_TOLERANCE};
 pub use tree::BvNode;
 
 pub const MAX_POLY_VERTS: usize = 6;
@@ -86,6 +88,8 @@ pub struct TilePolyMesh {
     pub detail_verts: Vec<DetailVert>,
     pub detail_tris: Vec<[u8; 3]>,
     pub tree: Vec<BvNode>,
+    /// Sorted by polygon, then cell.
+    pub heights: Vec<HeightCell>,
 }
 
 impl TilePolyMesh {
@@ -115,6 +119,20 @@ impl TilePolyMesh {
             Some(extra) => self.detail_world(self.detail_verts[d.vert_base as usize + extra]),
         };
         tris.iter().map(move |t| t.map(vert))
+    }
+
+    /// Its arrays' memory.
+    pub fn heap_bytes(&self) -> usize {
+        fn of<T>(v: &Vec<T>) -> usize {
+            v.capacity() * std::mem::size_of::<T>()
+        }
+        of(&self.verts)
+            + of(&self.polys)
+            + of(&self.detail)
+            + of(&self.detail_verts)
+            + of(&self.detail_tris)
+            + of(&self.tree)
+            + of(&self.heights)
     }
 
     pub(crate) fn rebuild_tree(&mut self) {

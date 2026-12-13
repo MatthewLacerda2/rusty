@@ -10,6 +10,13 @@ use crate::{in_mask, NavigationGraph, OffMeshLinkData};
 #[derive(Default)]
 pub(crate) struct PolyLinks(Vec<(PolyRef, u32, bool, PolyRef)>, LinkWays);
 
+impl PolyLinks {
+    pub(crate) fn heap_bytes(&self) -> usize {
+        let moves = self.0.capacity() * std::mem::size_of::<(PolyRef, u32, bool, PolyRef)>();
+        moves + self.1.len() * std::mem::size_of::<LinkWay>()
+    }
+}
+
 pub(crate) struct LinkMove {
     pub to: PolyRef,
     /// Its two ends.

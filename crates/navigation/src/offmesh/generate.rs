@@ -2,7 +2,7 @@
 //! rebake regenerates whole buckets and matches a full bake.
 
 use super::super::bake::CellRect;
-use super::super::{NavMeshSettings, NavigationGraph, SpanRef};
+use super::super::{NavMeshSettings, SpanGrid, SpanRef};
 use super::{OffMeshLink, OffMeshLinkKind};
 
 const DIRS: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
@@ -61,10 +61,10 @@ impl LinkParams {
     }
 }
 
-impl NavigationGraph {
+impl SpanGrid {
     pub(in super::super) fn generate_links(
         &self,
-        raw: &NavigationGraph,
+        raw: &SpanGrid,
         p: &LinkParams,
         region: CellRect,
     ) -> Vec<OffMeshLink> {
@@ -102,7 +102,7 @@ impl NavigationGraph {
 
     fn ledge_link(
         &self,
-        raw: &NavigationGraph,
+        raw: &SpanGrid,
         p: &LinkParams,
         s: SpanRef,
         dx: i32,
@@ -159,7 +159,7 @@ impl NavigationGraph {
         None
     }
 
-    fn open_at(&self, gx: i32, gz: i32, y: f32, g: &NavigationGraph) -> bool {
+    fn open_at(&self, gx: i32, gz: i32, y: f32, g: &SpanGrid) -> bool {
         let spans = self.spans_at(gx, gz);
         let (lo, hi) = (y + g.max_step, y + g.agent_height);
         spans.is_empty() || spans.iter().any(|u| u.y <= lo && u.ceiling >= hi)

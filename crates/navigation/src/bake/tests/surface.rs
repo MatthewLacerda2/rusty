@@ -1,11 +1,11 @@
 use super::super::super::test_support::{
-    add_box, add_box_with, add_floor, bake_pinned, floors, ground,
+    add_box, add_box_with, add_floor, bake_pinned_spans, floors, ground, Baked,
 };
 use super::super::super::NavigationGraph;
 use glam::Vec3;
 use rusty_scene::Scene;
 
-fn stairs() -> NavigationGraph {
+fn stairs() -> Baked {
     let mut scene = Scene::new();
     add_floor(&mut scene, 0.0, 10.0, 0.0, 10.0);
     for i in 1..=3 {
@@ -17,7 +17,7 @@ fn stairs() -> NavigationGraph {
         );
     }
     scene.nav_settings.agent_radius = 0.0;
-    bake_pinned(&mut scene)
+    bake_pinned_spans(&mut scene)
 }
 
 #[test]
@@ -37,11 +37,11 @@ fn stairs_bake_one_rising_span_per_cell() {
 #[test]
 fn no_geometry_no_navmesh() {
     let g = NavigationGraph::from_scene(&Scene::new());
-    assert!(g.spans.is_empty());
+    assert_eq!(g.polygon_count(), 0);
     let mut scene = Scene::new();
     add_floor(&mut scene, 2.0, 4.0, 2.0, 4.0);
     scene.nav_settings.agent_radius = 0.0;
-    let g = bake_pinned(&mut scene);
+    let g = bake_pinned_spans(&mut scene);
     assert!(g.is_walkable(3, 3));
     assert!(
         !g.is_walkable(6, 6),
@@ -59,7 +59,7 @@ fn wall_top_is_a_span_nothing_links_to() {
         Vec3::new(4.4, 3.0, 4.4),
     );
     scene.nav_settings.agent_radius = 0.0;
-    let g = bake_pinned(&mut scene);
+    let g = bake_pinned_spans(&mut scene);
     assert_eq!(
         floors(&g, 4, 4),
         vec![3.0],
@@ -92,7 +92,7 @@ fn dynamic_and_trigger_colliders_are_not_baked() {
         .expect("collider")
         .is_trigger = true;
     scene.nav_settings.agent_radius = 0.0;
-    let g = bake_pinned(&mut scene);
+    let g = bake_pinned_spans(&mut scene);
     assert_eq!(floors(&g, 4, 4), vec![0.0]);
     assert_eq!(floors(&g, 6, 6), vec![0.0]);
 }
@@ -114,7 +114,7 @@ fn bake_is_deterministic_and_order_independent() {
         }
         scene.nav_settings.max_step = 0.8;
         scene.nav_settings.grid_spacing = 0.5;
-        bake_pinned(&mut scene)
+        bake_pinned_spans(&mut scene)
     };
     let (a, b) = (make(false), make(false));
     let cells = crate::test_support::mesh_cells;

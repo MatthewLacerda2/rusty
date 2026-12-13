@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use glam::Vec3;
 use rusty::components::NavMeshObstacleComponent;
+use rusty::navigation::test_support::settle;
 use rusty::navigation::{NavigationGraph, Rebake};
 use rusty::scene::Scene;
 
@@ -48,13 +49,13 @@ fn level_edits_rebake_locally_and_match_a_full_bake() {
     );
     let mut g = bake(&mut scene, level::BOUNDS);
     move_to(&mut scene, crate_id, Vec3::new(104.5, 0.5, 32.5));
-    let Rebake::Incremental(rects) = g.sync(&scene) else {
+    let Rebake::Incremental(rects) = settle(&mut g, &scene) else {
         panic!("a moved crate rebakes incrementally");
     };
     let cells: usize = rects.iter().map(|r| r.cells()).sum();
     assert!(cells < 200, "{cells} cells rebaked");
     add_carving_obstacle(&mut scene, Vec3::new(37.0, 1.0, 37.5));
-    assert!(matches!(g.sync(&scene), Rebake::Incremental(_)));
+    assert!(matches!(settle(&mut g, &scene), Rebake::Incremental(_)));
     assert_same(&g, &bake(&mut scene, level::BOUNDS));
 }
 
@@ -82,11 +83,11 @@ fn measure_rebake_full_vs_incremental() {
         assert_eq!(unchanged, Rebake::Unchanged);
         move_to(&mut scene, crate_id, Vec3::new(104.5, 0.5, 32.5));
         let start = Instant::now();
-        g.sync(&scene);
+        settle(&mut g, &scene);
         let moved = ms(start);
         add_carving_obstacle(&mut scene, Vec3::new(37.0, 1.0, 37.5));
         let start = Instant::now();
-        g.sync(&scene);
+        settle(&mut g, &scene);
         let carved = ms(start);
         eprintln!(
             "spacing {spacing}: {} cells; full bake {full:.2} ms; unchanged sync {idle:.3} ms; \

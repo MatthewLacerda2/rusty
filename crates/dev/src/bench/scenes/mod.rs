@@ -4,6 +4,7 @@ mod fold;
 pub mod import;
 pub mod load;
 mod measure;
+mod navmesh;
 mod notes;
 pub mod profile;
 pub mod report;
@@ -145,6 +146,7 @@ pub fn bench(
     if let Some(r) = harness.renderer() {
         push_gpu_memory(&mut report, r);
     }
+    navmesh::push(&mut report, &harness.world.borrow());
     notes::push_lights(&mut report, lights);
     let own = root.join(format!("assets/scenes/{scene}.scene"));
     report

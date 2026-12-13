@@ -1,6 +1,10 @@
-//! Test hooks: the box colliders and span lookups other crates' navigation tests bake with.
+//! Test hooks: the box colliders other crates' navigation tests bake with.
 
-use super::{NavBounds, NavigationGraph, SpanRef, ALL_AREAS};
+mod baked;
+
+pub use baked::*;
+
+use super::{NavBounds, NavigationGraph};
 use glam::{Quat, Vec3};
 use rusty_scene::{ColliderComponent, ColliderShape, Scene};
 
@@ -52,21 +56,6 @@ pub fn bake_pinned(scene: &mut Scene) -> NavigationGraph {
     g
 }
 
-/// Panics when the cell has none.
-pub fn ground(g: &NavigationGraph, gx: i32, gz: i32) -> SpanRef {
-    let index = g.span_range(gx, gz).start;
-    assert!(g.is_walkable(gx, gz), "cell ({gx},{gz}) has no span");
-    SpanRef {
-        gx,
-        gz,
-        index: index as u32,
-    }
-}
-
-pub fn floors(g: &NavigationGraph, gx: i32, gz: i32) -> Vec<f32> {
-    g.spans_at(gx, gz).iter().map(|s| s.y).collect()
-}
-
 /// A box `NavMeshObstacle` of `size` centred at `center`; `carve` turns carving
 /// on, carving at once rather than after standing still.
 pub fn add_obstacle(scene: &mut Scene, center: Vec3, size: Vec3, carve: bool) -> u32 {
@@ -104,42 +93,4 @@ pub fn move_to(scene: &mut Scene, id: u32, position: Vec3) {
     if let Some(mut t) = scene.world.transform_mut(id) {
         t.position = position;
     }
-}
-
-/// Every cell's spans, row by row: the mesh, whatever ids its tiles gave them.
-pub fn mesh_cells(g: &NavigationGraph) -> Vec<Vec<crate::NavSpan>> {
-    let cells = (0..g.height).flat_map(|gz| (0..g.width).map(move |gx| (gx, gz)));
-    cells.map(|(gx, gz)| g.spans_at(gx, gz).to_vec()).collect()
-}
-
-/// Cell by cell: where each tile stores its spans is no part of the mesh.
-pub fn assert_same_mesh(a: &NavigationGraph, b: &NavigationGraph) {
-    assert_eq!((a.width, a.height), (b.width, b.height), "the grids differ");
-    let bits = |g: &NavigationGraph| -> Vec<Vec<(u32, u32, u8)>> {
-        let cells = (0..g.height).flat_map(|gz| (0..g.width).map(move |gx| (gx, gz)));
-        cells
-            .map(|(gx, gz)| {
-                let spans = g.spans_at(gx, gz).iter();
-                spans
-                    .map(|s| (s.y.to_bits(), s.ceiling.to_bits(), s.area))
-                    .collect()
-            })
-            .collect()
-    };
-    let counts = |c: &Vec<Vec<_>>| c.iter().map(Vec::len).collect::<Vec<_>>();
-    let (a, b) = (bits(a), bits(b));
-    assert_eq!(counts(&a), counts(&b), "per-cell span counts differ");
-    assert_eq!(a, b, "span heights or areas differ");
-}
-
-pub fn arrives(g: &NavigationGraph, from: SpanRef, to: SpanRef) -> bool {
-    let at = |s: SpanRef| {
-        let w = g.span_world(s);
-        let p = glam::Vec3::new(w.x, g.surface_y(s, w.x, w.z), w.z);
-        g.poly_under(p).map(|r| (r, p))
-    };
-    let (Some(a), Some(b)) = (at(from), at(to)) else {
-        return false;
-    };
-    g.find_path_masked(a, b, ALL_AREAS).1
 }

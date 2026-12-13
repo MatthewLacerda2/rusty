@@ -1,9 +1,6 @@
-//! `raw` is the pre-erosion spans: a column's depend on that column alone, so a dirty rectangle's
-//! are rebuilt and spliced in.
+//! What a bake keeps: its inputs, which a tile rebuild rasterises again, and the change log.
 
 use std::collections::VecDeque;
-
-use glam::Vec3;
 
 use super::super::NavigationGraph;
 use super::inputs::{collider_keys, obstacle_keys, BakeInputs, Source};
@@ -18,7 +15,6 @@ use rusty_scene::Scene;
 const LOG_LEN: usize = 64;
 
 pub struct BakeState {
-    pub(super) raw: NavigationGraph,
     pub(super) inputs: BakeInputs,
     pub(super) log: ChangeLog,
 }
@@ -63,12 +59,8 @@ impl NavigationGraph {
 }
 
 impl NavigationGraph {
-    pub(crate) fn shift_baked(&mut self, scene: &mut Scene, by: Vec3) {
+    pub(crate) fn shift_baked(&mut self, scene: &mut Scene) {
         if let Some(st) = self.bake_state.as_mut() {
-            // The same lattice as the graph's, so whole tiles too.
-            if let Some(tiles) = st.raw.whole_tiles(by) {
-                st.raw.translate(by, tiles);
-            }
             let inputs = &mut st.inputs;
             rekey(&mut inputs.colliders, collider_keys(scene));
             rekey(&mut inputs.obstacles, obstacle_keys(scene));

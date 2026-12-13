@@ -19,8 +19,6 @@ fn a_restore_is_the_graph_a_full_bake_gives() {
     let mut g = NavigationGraph::from_scene(&scene);
     g.restore(&scene, &bytes).expect("a fresh file matches");
     assert_same_mesh(&g, &baked(&scene));
-    let surfaces = |g: &NavigationGraph| format!("{:?}", g.spans);
-    assert_eq!(surfaces(&g), surfaces(&baked(&scene)), "surfaces too");
     assert_eq!(links(&g), links(&baked(&scene)));
     assert_eq!(
         (g.width, g.height, g.grid_spacing),
@@ -36,7 +34,7 @@ fn a_stale_file_is_refused_and_the_graph_left_as_it_was() {
     let mut g = NavigationGraph::new(0.0, 3.0, 0.0, 3.0, 1.0);
     let err = g.restore(&scene, &bytes).expect_err("the crate moved");
     assert!(err.contains("changed"), "{err}");
-    assert_eq!((g.width, g.spans.len(), g.bake_generation), (4, 16, 0));
+    assert_eq!((g.width, g.tile_count(), g.bake_generation), (4, 1, 0));
     let mut settings = level().0;
     settings.nav_settings.agent_height = 1.5;
     assert!(
@@ -71,7 +69,7 @@ fn a_restored_graph_rebakes_only_what_changed() {
         "the record matches the scene"
     );
     move_to(&mut scene, crate_id, Vec3::new(2.5, 0.5, 6.0));
-    let Rebake::Incremental(rects) = g.sync(&scene) else {
+    let Rebake::Incremental(rects) = crate::test_support::settle(&mut g, &scene) else {
         panic!("a moved crate rebakes incrementally");
     };
     let cells: usize = rects.iter().map(|r| r.cells()).sum();
@@ -109,9 +107,9 @@ fn a_reshaping_bake_keeps_tracking_the_scene() {
 fn an_empty_scene_round_trips() {
     let scene = rusty_scene::Scene::new();
     let (written, bytes) = saved(&scene);
-    assert!(written.spans.is_empty());
+    assert_eq!(written.tile_count(), 0);
     let mut g = NavigationGraph::new(0.0, 1.0, 0.0, 1.0, 1.0);
     g.restore(&scene, &bytes).expect("an empty bake matches");
-    assert!(g.spans.is_empty());
+    assert_eq!(g.tile_count(), 0);
     assert_eq!((g.width, g.height), (written.width, written.height));
 }

@@ -3,30 +3,22 @@
 
 use glam::Vec3;
 
-use crate::{NavSpan, NavigationGraph, ALL_AREAS};
+use crate::{NavigationGraph, ALL_AREAS};
 
 /// An arm across z ≥ 8 and a leg at x ≤ 3; the tile border squares the leg's polygon off at
 /// the corner. `o` moves it off the origin.
 fn ell(o: f32) -> NavigationGraph {
-    let mut g = NavigationGraph::new(o, o + 15.0, o, o + 15.0, 1.0);
-    g.tiles = crate::grid::TileGrid::new(g.tiles.origin, g.width, g.height, 8);
-    let flat = NavSpan {
-        y: 0.0,
-        ceiling: f32::INFINITY,
-        area: crate::WALKABLE_AREA,
-        surface: crate::Surface::FLAT,
-    };
-    let all = crate::CellRect::all(&g);
-    let mut cols = crate::bake::Columns::with_capacity(all.cells());
-    for gz in 0..g.height {
-        for gx in 0..g.width {
-            let open = gz >= 8 || gx <= 3;
-            cols.push_column(open.then_some(flat));
+    let mut g = NavigationGraph::new_tiled([o, o + 15.0, o, o + 15.0], 1.0, 8);
+    let (w, h) = (g.width, g.height);
+    g.edit_spans(|spans| {
+        for gz in 0..h {
+            for gx in 0..w {
+                if !(gz >= 8 || gx <= 3) {
+                    spans.set_column(gx, gz, &[]);
+                }
+            }
         }
-    }
-    g.spans.clear();
-    g.splice(all, &cols);
-    g.rebuild_all_polygons();
+    });
     g
 }
 

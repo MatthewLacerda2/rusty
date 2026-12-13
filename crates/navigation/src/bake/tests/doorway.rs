@@ -1,4 +1,4 @@
-use super::super::super::test_support::{add_box, add_floor, arrives, ground, move_to};
+use super::super::super::test_support::{add_box, add_floor, arrives_at, move_to};
 use super::super::super::{NavBounds, NavigationGraph};
 use glam::Vec3;
 use rusty_scene::Scene;
@@ -23,15 +23,10 @@ pub(super) fn doorway() -> Scene {
 }
 
 pub(super) fn through(g: &NavigationGraph) -> bool {
-    arrives(g, ground(g, 3, 5), ground(g, 17, 5))
+    arrives_at(g, Vec3::new(3.0, 0.0, 5.0), Vec3::new(17.0, 0.0, 5.0))
 }
 
-/// An edit-mode sync, then the unchanged one that builds the polygons it deferred.
-pub(super) fn settle(g: &mut NavigationGraph, scene: &Scene) -> crate::Rebake {
-    let rebake = g.sync(scene);
-    g.sync(scene);
-    rebake
-}
+pub(super) use super::super::super::test_support::settle;
 
 pub(super) fn baked(scene: &Scene) -> NavigationGraph {
     let mut g = NavigationGraph::from_scene(scene);

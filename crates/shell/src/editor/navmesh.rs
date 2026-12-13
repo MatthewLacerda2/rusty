@@ -1,18 +1,15 @@
 //! The NavMesh gizmo's shell half: `render` may not import `navigation`, so
 //! the shell, which holds the graph, turns it into world-space triangles and hands
-//! them to the renderer (`Renderer::set_navmesh`): the bake's polygons, or a
-//! hand-built tile's spans. Nothing is built while the gizmo is off, or while the
-//! Game tab is shown.
+//! them to the renderer (`Renderer::set_navmesh`): the polygons' detail meshes.
+//! Nothing is built while the gizmo is off, or while the Game tab is shown.
 
 use glam::Vec3;
 
 use rusty_core::application::{Gizmo, SceneGizmos};
-use rusty_navigation::{
-    CellRect, NavigationGraph, SpanRef, TileKey, TilePolyMesh, NOT_WALKABLE_AREA,
-};
+use rusty_navigation::{CellRect, NavigationGraph, TilePolyMesh};
 use rusty_render::{NavMeshPatch, NavMeshRevision, NavMeshSource, Renderer};
 
-/// How far above its floor a span's quad is drawn, in metres.
+/// How far above its floor a polygon is drawn, in metres.
 pub(crate) const LIFT: f32 = 0.03;
 
 /// A tile's side, in cells: one draw each.
@@ -111,9 +108,8 @@ pub(crate) fn tile_triangles(nav: &NavigationGraph, tile: usize) -> Vec<Vec3> {
     let (lo, hi) = (nav.tile_of(rect.x0, rect.z0), nav.tile_of(rect.x1, rect.z1));
     for tz in lo.1..=hi.1 {
         for tx in lo.0..=hi.0 {
-            match nav.tile_polygons((tx, tz)) {
-                Some(m) => polygons(nav, m, rect, &mut out),
-                None => spans(nav, (tx, tz), rect, &mut out),
+            if let Some(m) = nav.tile_polygons((tx, tz)) {
+                polygons(nav, m, rect, &mut out);
             }
         }
     }
@@ -135,43 +131,6 @@ fn polygons(nav: &NavigationGraph, m: &TilePolyMesh, rect: CellRect, out: &mut V
             }
         }
     }
-}
-
-fn spans(nav: &NavigationGraph, key: TileKey, rect: CellRect, out: &mut Vec<Vec3>) {
-    for gz in rect.z0..=rect.z1 {
-        for gx in rect.x0..=rect.x1 {
-            if nav.tile_of(gx, gz) != key {
-                continue;
-            }
-            for index in nav.span_range(gx, gz) {
-                if nav.spans[index].area != NOT_WALKABLE_AREA {
-                    let s = SpanRef {
-                        gx,
-                        gz,
-                        index: index as u32,
-                    };
-                    out.extend(quad(nav, s));
-                }
-            }
-        }
-    }
-}
-
-/// The span's cell, its corners on its floor plane, as two triangles.
-fn quad(nav: &NavigationGraph, s: SpanRef) -> [Vec3; 6] {
-    let half = 0.5 * nav.grid_spacing;
-    let c = nav.cell_center(s.gx, s.gz);
-    let corner = |dx: f32, dz: f32| {
-        let (x, z) = (c.x + dx * half, c.z + dz * half);
-        Vec3::new(x, nav.surface_y(s, x, z) + LIFT, z)
-    };
-    let [a, b, cc, d] = [
-        corner(-1.0, -1.0),
-        corner(1.0, -1.0),
-        corner(1.0, 1.0),
-        corner(-1.0, 1.0),
-    ];
-    [a, b, cc, a, cc, d]
 }
 
 #[cfg(test)]

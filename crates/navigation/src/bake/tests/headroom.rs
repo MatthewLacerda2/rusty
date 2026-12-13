@@ -1,9 +1,8 @@
-use super::super::super::test_support::{add_box, add_floor, bake_pinned, floors};
-use super::super::super::NavigationGraph;
+use super::super::super::test_support::{add_box, add_floor, bake_pinned_spans, floors, Baked};
 use glam::Vec3;
 use rusty_scene::Scene;
 
-fn overhang(bottom: f32, agent_height: f32) -> NavigationGraph {
+fn overhang(bottom: f32, agent_height: f32) -> Baked {
     let mut scene = Scene::new();
     add_floor(&mut scene, 0.0, 10.0, 0.0, 10.0);
     add_box(
@@ -13,7 +12,7 @@ fn overhang(bottom: f32, agent_height: f32) -> NavigationGraph {
     );
     scene.nav_settings.agent_radius = 0.0;
     scene.nav_settings.agent_height = agent_height;
-    bake_pinned(&mut scene)
+    bake_pinned_spans(&mut scene)
 }
 
 #[test]
