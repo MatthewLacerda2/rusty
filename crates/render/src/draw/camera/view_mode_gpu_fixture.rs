@@ -71,6 +71,7 @@ pub(super) fn shot(r: &mut Renderer, scene: &mut Scene, cam: Option<u32>, mode: 
     centre(r, scene)
 }
 
+/// 3 of 255: measured on lavapipe (worst seen 1); a desktop GPU's is owed.
 pub(super) fn near(got: [u8; 3], want: [u8; 3], what: &str) {
     let close = (0..3).all(|k| got[k].abs_diff(want[k]) <= 3);
     assert!(close, "{what}: got {got:?}, want about {want:?}");
