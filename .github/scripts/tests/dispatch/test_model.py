@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from dispatch import brief, model, rebriefs, routine
+from dispatch import brief, model, routine
 from tests.dispatch.test_routine import BRIEF_URL, NOW
 
 
@@ -55,14 +55,11 @@ class Labels(unittest.TestCase):
         picked = model.choose(issue("bug", "sonnet", body="Model: opus"))
         self.assertEqual(picked, model.Choice(model.MODEL, "the issue's `Model: opus` line"))
 
-    def test_a_sonnet_issue_sent_back_twice_goes_back_to_opus(self):
-        once = [briefed("Brief\nx"), briefed("Brief\nRound: review\ny")]
-        twice = [*once, briefed("Brief\nRound: ci\nz"), briefed("Brief\nRound: review", who="NONE")]
-        self.assertEqual(model.choose(issue("sonnet"), rebriefs.rounds(once)).model, model.SONNET)
-        picked = model.choose(issue("sonnet"), rebriefs.rounds(twice))
-        self.assertEqual(picked.model, model.MODEL)
-        self.assertIn("sent it back 2 times", picked.why)
-        self.assertEqual(model.choose(issue("bug"), 5).model, model.MODEL)
+    def test_a_sonnet_issue_keeps_its_model_however_often_it_came_back(self):
+        self.assertEqual(model.choose(issue("sonnet")).model, model.SONNET)
+        self.assertFalse(hasattr(model, "ESCALATE"))
+        with self.assertRaises(TypeError):
+            model.choose(issue("sonnet"), 5)
 
     def test_documentation_only_is_the_orchestrators_unless_forced(self):
         doc = issue("documentation")

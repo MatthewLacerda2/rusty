@@ -20,7 +20,7 @@ you send up word for word, and what you post.
   the round you send.
 - **You file only what someone hits.** A defect outside the branch goes the way the
   root `CLAUDE.md` says (*An agent files what someone hit*).
-- **Post only what `--record` printed**: it refuses once the loop stands at a stop,
+- **Post only through `--record … --post`**: it refuses once the loop stands at a stop,
   so two starts on one head never post two records.
 
 End with a few lines: the pull request, the verdict, one line per finding with its

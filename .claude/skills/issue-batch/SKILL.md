@@ -48,8 +48,10 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   picked; everything that writes or judges code runs on a model its definition
   pins, so the choice never follows the orchestrator's. `make coder` picks the
   cloud coder's from the issue's labels (`dispatch/model.py`): the latest Opus,
-  or Sonnet for a **`sonnet`** one, back on Opus once its review has sent it back
-  twice (two `Round:` briefs). An issue whose only kind label is `documentation`
+  or Sonnet for a **`sonnet`** one, on it for every round. **Three reviews at most**: the
+  third without `Verdict: queue` turns the pull request to draft and `make coder`
+  refuses a further `Round: review` (`ARGS=--force` launches anyway; `dispatch/stage.py`
+  `REVIEWS`). An issue whose only kind label is `documentation`
   is not dispatched: the orchestrator writes it (`ARGS=--force` launches a coder
   anyway); with `sonnet` on it too, the launch is refused naming both. A `Model:`
   line in the body wins over the labels (a whole line `Model: <word>` outside a
@@ -286,9 +288,13 @@ premise costs a review round. Before writing a brief:
   on every change never finishes behind something that changes every few ticks;
   and when it makes state process-wide, it says which tests reset that state;
 - a brief for work with a lifecycle (something written, offered, restored,
-  settled, pruned, retried) tables every event against every state, each cell
-  what happens, and asks for a test per cell: a reviewer otherwise finds the
-  missing cells one round at a time;
+  settled, pruned, retried) asks for its invariant on the lifecycle matrix
+  (`docs/testing.md`, *Lifecycle matrix*), which checks it after Play/Stop,
+  save/load, an additive scene, a floating-origin shift and a reload, and every
+  ordered pair; a state the matrix's events don't reach (a retry, a prune) is a row
+  added to its `EVENTS` or, for one change only, a table in the brief, each cell
+  what happens and a test per cell: a reviewer otherwise finds the missing cells
+  one round at a time;
 - verify any claim about a platform or a tool in one command (what a path may
   hold, say);
 - a decision resting on a count or a limit (runners, memory, minutes) writes out

@@ -62,11 +62,11 @@ class Where(unittest.TestCase):
             found = stage.where(pull(), [*rounds, verdict("hold", at="2026-11-20T10:00:00Z")], current=False)
             self.assertEqual((found.what, found.rounds), (stage.REREAD, sent))
 
-    def test_a_hold_after_two_rounds_stays_the_orchestrators(self):
+    def test_a_hold_on_the_third_review_stops_at_the_cap(self):
         rounds = [verdict("round", at=f"2026-11-1{i}T10:00:00Z") for i in range(2)]
         found = stage.where(pull(), [*rounds, verdict("hold", at="2026-11-20T10:00:00Z")], current=False)
         self.assertEqual(found.what, stage.STOP)
-        self.assertIn("orchestrator", found.why)
+        self.assertIn("review cap", found.why)
 
     def test_an_unread_compare_stops(self):
         self.assertIn("did not show", stage.where(pull(), [verdict("round")], None).why)
