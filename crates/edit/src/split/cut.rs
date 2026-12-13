@@ -61,8 +61,8 @@ pub(super) fn cut(scene: &Scene, document: &[Entity], cell: Vec3) -> Cut {
     }
 }
 
-/// Each entity's group: an instance (a load rebuilds missing parts), an owner with all hung
-/// from its bones, an `Animator` with its hierarchy.
+/// Each entity's group: an instance, an owner with all hung from its bones, an `Animator`
+/// with its hierarchy.
 fn groups(document: &[Entity], by_id: &BTreeMap<u32, &Entity>) -> BTreeMap<u32, u32> {
     let mut up: BTreeMap<u32, u32> = document.iter().map(|e| (e.id, e.id)).collect();
     let mut join = |a: u32, b: u32| {

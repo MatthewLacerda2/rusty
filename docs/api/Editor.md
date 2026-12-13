@@ -304,10 +304,13 @@ Editor.SplitScene("scenes/city.scene", { x = 64, y = 16, z = 64 }) -- floors of 
   holders, empties) goes to the base, with the scene's navmesh, light and reflection
   probes. A cell with nothing in it writes no piece.
 - **What loads right only in one file stays in one**, placed by its members' bounds
-  together (the cell of their union's centre, or the base when none has bounds): a model or
-  prefab instance whole, since a load rebuilds a linked instance's missing parts; an object
-  with everything hung from its bones and below them, since the skeleton is rebuilt from
-  its `Mesh`; and an object with an `Animator` with its whole hierarchy.
+  together (the cell of their union's centre, or the base when none has bounds): a model
+  instance whole, since a load rebuilds a model instance's missing parts and a piece holding
+  only some would come back with them duplicated; a prefab instance whole, since a load
+  re-applies its source only to the members the file holds under their root, so a member cut
+  away from its root would stop following its source; an object with everything hung from
+  its bones and below them, since the skeleton is rebuilt from its `Mesh`; and an object
+  with an `Animator` with its whole hierarchy.
 - **The hierarchy reads the same.** A file lacking an object's parent (or any ancestor)
   holds a copy of it as a *pivot*: the same name and transform, active and static state,
   and no component. The same ancestor may be a pivot in several pieces.
