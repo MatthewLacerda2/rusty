@@ -18,10 +18,12 @@ pub(super) struct Cut {
     pub dropped: Vec<String>,
 }
 
+/// A file's entities and their world box; `None` keys the base.
+type Home = (BTreeSet<u32>, Option<(Vec3, Vec3)>);
+
 /// Bounded entities go to the cell of their bounds' centre, the rest to the base.
 pub(super) fn cut(scene: &Scene, document: &[Entity], cell: Vec3) -> Cut {
-    let mut homes: BTreeMap<Option<[i32; 3]>, (BTreeSet<u32>, Option<(Vec3, Vec3)>)> =
-        BTreeMap::new();
+    let mut homes: BTreeMap<Option<[i32; 3]>, Home> = BTreeMap::new();
     homes.entry(None).or_default();
     for entity in document {
         let bounds = world_bounds(scene, entity.id);
