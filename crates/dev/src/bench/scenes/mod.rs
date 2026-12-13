@@ -143,6 +143,10 @@ pub fn bench(
     if let Some(bytes) = crate::memory::rss_peak_bytes() {
         report.push_value("rss_peak_mb", mb(bytes));
     }
+    if let Some(heap) = crate::memory::heap() {
+        report.push_value("heap_in_use_mb", mb(heap.in_use));
+        report.push_value("heap_held_mb", mb(heap.held));
+    }
     if let Some(r) = harness.renderer() {
         push_gpu_memory(&mut report, r);
     }
@@ -199,6 +203,16 @@ fn push_gpu_memory(report: &mut SceneReport, r: &rusty_render::Renderer) {
         report.gpu_mb_source = Some(gpu.source.to_string());
     }
     push_resident(report, &r.frame_counters);
+    push_streamed(report, r.stream_counts());
+}
+
+/// Over the whole run, the load's frame included.
+fn push_streamed(report: &mut SceneReport, c: rusty_render::StreamCounts) {
+    report.push_value("stream.count.reads", c.reads as f64);
+    report.push_value("stream.count.rereads", c.rereads as f64);
+    report.push_value("stream.count.levels_read", c.levels as f64);
+    report.push_value("stream.count.read_mb", mb(c.bytes));
+    report.push_value("stream.count.shrinks", c.shrinks as f64);
 }
 
 fn push_resident(report: &mut SceneReport, counters: &rusty_render::RenderCounters) {

@@ -36,7 +36,7 @@ fn settings() -> BakeSettings {
 }
 
 fn baked(n: usize) -> (u64, u64, usize) {
-    crate::memory::return_large_frees();
+    rusty_render::return_large_frees();
     let progress = BakeProgress::observed(Arc::new(MeshClocks::default()));
     let s = settings();
     let maps = bake_on(&slivers(n), &s, &progress, WORKERS).expect("ran");

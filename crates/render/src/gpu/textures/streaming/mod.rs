@@ -13,6 +13,7 @@ use crate::render_texture::is_render_texture;
 use crate::scene::residency::scene_maps;
 use crate::{GpuTexture, Renderer};
 use plan::Candidate;
+pub use reads::StreamCounts;
 use rusty_asset::MapRef;
 use rusty_scene::Scene;
 
@@ -64,6 +65,7 @@ pub(crate) struct MipStreaming {
     /// Per material group: the largest share of the view's height it covered.
     seen: Vec<f32>,
     reads: Option<reads::Reads>,
+    shrinks: u64,
     /// Uploads a read was turned down for.
     given_up: BTreeMap<MapRef, reads::Asked>,
     warned: bool,
@@ -75,6 +77,7 @@ impl MipStreaming {
             allowed,
             seen: Vec::new(),
             reads: None,
+            shrinks: 0,
             given_up: BTreeMap::new(),
             warned: false,
         }
@@ -96,6 +99,14 @@ impl MipStreaming {
 impl Renderer {
     pub fn stream_textures(&mut self, allowed: bool) {
         self.streaming.allowed = allowed;
+    }
+
+    pub fn stream_counts(&self) -> StreamCounts {
+        let reads = self.streaming.reads.as_ref();
+        StreamCounts {
+            shrinks: self.streaming.shrinks,
+            ..reads.map(|r| r.counts).unwrap_or_default()
+        }
     }
 
     pub(crate) fn streams_textures(&self) -> bool {
@@ -203,6 +214,7 @@ impl Renderer {
         };
         let gave_up = self.gave_up_on(map, tex);
         let made = self.shrunk(tex, by);
+        self.streaming.shrinks += 1;
         self.replace_texture(map, made);
         if let Some(now) = gave_up.then(|| self.gpu_textures.get(map)).flatten() {
             let of = Rc::downgrade(now);

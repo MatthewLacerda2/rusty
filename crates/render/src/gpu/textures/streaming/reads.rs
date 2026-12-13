@@ -1,6 +1,6 @@
 //! Upgrades' and restores' reads off the frame; one the file turns down gives up.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{channel, Receiver, Sender};
 
 use crate::gpu::textures::{decode_skipping, Decoded, TextureKind};
@@ -18,6 +18,23 @@ pub(super) const IN_FLIGHT: usize = 4;
 type Job = (MapRef, TextureKind, u32);
 pub(super) type Done = (MapRef, u32, Option<Decoded>);
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StreamCounts {
+    pub reads: u64,
+    pub rereads: u64,
+    pub bytes: u64,
+    pub levels: u64,
+    pub shrinks: u64,
+}
+
+impl StreamCounts {
+    fn read(&mut self, decoded: Option<&Decoded>, again: bool) {
+        self.reads += 1;
+        self.rereads += u64::from(again);
+        self.bytes += decoded.map_or(0, Decoded::texel_bytes);
+    }
+}
+
 /// The upload a read was asked for, dropped if re-made; Weak, so its address never recurs.
 pub(super) type Asked = std::rc::Weak<crate::GpuTexture>;
 
@@ -30,6 +47,8 @@ pub(super) struct Reads {
     pending: BTreeMap<MapRef, (u32, Asked)>,
     /// Asked, not yet taken: what [`IN_FLIGHT`] caps.
     pub in_flight: usize,
+    pub counts: StreamCounts,
+    read: BTreeSet<MapRef>,
 }
 
 impl Reads {
@@ -62,6 +81,8 @@ impl Reads {
             features,
             pending: BTreeMap::new(),
             in_flight: 0,
+            counts: StreamCounts::default(),
+            read: BTreeSet::new(),
         }
     }
 
@@ -85,6 +106,8 @@ impl Reads {
     pub(super) fn take(&mut self) -> Option<(Done, Option<Asked>)> {
         let done = self.done.try_recv().ok()?;
         self.in_flight -= 1;
+        let again = !self.read.insert(done.0.clone());
+        self.counts.read(done.2.as_ref(), again);
         let asked = self.pending.remove(&done.0).map(|(_, of)| of);
         Some((done, asked))
     }
@@ -161,6 +184,9 @@ impl crate::Renderer {
             true => self.shrunk(&read, skip - kept.dropped),
             false => read,
         };
+        if let Some(reads) = self.streaming.reads.as_mut() {
+            reads.counts.levels += u64::from(mips.dropped - skip.max(kept.dropped));
+        }
         self.replace_texture(&map, made);
     }
 

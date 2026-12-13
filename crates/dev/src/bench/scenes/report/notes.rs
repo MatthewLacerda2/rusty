@@ -40,6 +40,7 @@ impl SceneReport {
         let notes = notes.into_iter().chain(self.clock_notes());
         let notes = notes.chain(self.part_notes());
         let notes = notes.chain(self.load_notes());
+        let notes = notes.chain(self.memory_notes());
         let notes = notes.chain(self.editor_notes());
         let notes = notes.chain(self.comparison_notes(first));
         for (_, note) in notes.filter(|(on, _)| *on) {
@@ -90,6 +91,24 @@ impl SceneReport {
 }
 
 impl SceneReport {
+    fn memory_notes(&self) -> [(bool, &'static str); 2] {
+        [
+            (
+                self.row("stream.count.reads").is_some(),
+                "(stream.count.<what>: texture mip streaming over the whole run, the load's \
+                 frame included: files read to grow or restore a texture, re-reads of one an \
+                 earlier read had grown, the levels they brought back, the MB of texels they \
+                 handed over, textures re-made smaller)",
+            ),
+            (
+                self.row("heap_held_mb").is_some(),
+                "(heap_in_use_mb, heap_held_mb: the allocator's own count at the run's end, \
+                 what live allocations use and what it holds from the system; the gap is \
+                 freed memory it keeps)",
+            ),
+        ]
+    }
+
     fn load_notes(&self) -> [(bool, &'static str); 3] {
         let timed = self.row("load.document").is_some();
         [

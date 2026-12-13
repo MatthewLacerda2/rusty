@@ -17,3 +17,20 @@ pub fn gpu_memory(device: &wgpu::Device) -> Option<GpuMemory> {
     }
     None
 }
+
+/// On glibc, a freed block of 128 KiB or more goes back to the system; elsewhere a no-op.
+/// glibc otherwise raises that threshold to the largest block freed (up to 32 MiB) and
+/// keeps later ones in its heap: each streaming read's whole decode would stay resident.
+pub fn return_large_frees() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        // glibc's `malloc.h`.
+        const M_MMAP_THRESHOLD: std::ffi::c_int = -3;
+        unsafe extern "C" {
+            fn mallopt(param: std::ffi::c_int, value: std::ffi::c_int) -> std::ffi::c_int;
+        }
+        // SAFETY: `mallopt` only sets a malloc tunable; any value is accepted or
+        // refused (returning 0), never undefined.
+        unsafe { mallopt(M_MMAP_THRESHOLD, 128 << 10) };
+    }
+}

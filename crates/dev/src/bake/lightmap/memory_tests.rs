@@ -75,7 +75,7 @@ pub(crate) fn kept(maps: &[Lightmap]) -> u64 {
 
 pub(crate) fn bake(n: usize, side: f32, denoiser: Denoiser) -> (u64, u64) {
     // As a real bake: frees handed back, progress observed.
-    crate::memory::return_large_frees();
+    rusty_render::return_large_frees();
     let observed = BakeProgress::observed(Arc::new(MeshClocks::default()));
     let progress = match denoiser {
         Denoiser::Oidn => observed.with_denoiser(Arc::new(Oidn::with_devices(WORKERS))),
