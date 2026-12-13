@@ -3,6 +3,8 @@
 
 #[cfg(feature = "dev")]
 mod city;
+#[cfg(feature = "dev")]
+mod lifecycle;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -74,21 +76,6 @@ fn off_by_default_a_far_world_stays_put() {
         scene.borrow().world.transform(cam).unwrap().position.x,
         30_000.0
     );
-}
-
-#[test]
-fn stop_puts_the_world_back_where_it_was_authored() {
-    let (scene, cam, _) = camera_at(Vec3::new(30_000.0, 0.0, 0.0));
-    let scene = Rc::new(RefCell::new(scene));
-    let mut game = playing(scene.clone(), 10.0);
-    turned_on(&game);
-    run(&mut game, 2);
-    assert!(scene.borrow().world.transform(cam).unwrap().position.x < 1_000.0);
-    game.set_playing(false);
-    run(&mut game, 1);
-    let s = scene.borrow();
-    assert_eq!(s.world.transform(cam).unwrap().position.x, 30_000.0);
-    assert!(s.loaded.origin.is_zero(), "edit mode is authored space");
 }
 
 #[test]
