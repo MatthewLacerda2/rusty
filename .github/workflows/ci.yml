@@ -196,13 +196,16 @@ jobs:
   # build/test steps are guarded on `code`, so a Markdown-only PR is a fast no-op
   # success (issue #218).
   #
-  # Three parallel jobs, not one (#2264): the default suite, and the `dev` suite
-  # split in two by nextest's `--partition`. Run one after the other they took
+  # Five parallel jobs, not one (#2264): the default suite, and the `dev` suite
+  # split in four by nextest's `--partition` (it was two until #2817: the second
+  # of two ran 23.3 of its 30 minutes while the first ran 14, the shards' times
+  # swinging 9 to 23 minutes from run to run on which heavy tests a split dealt
+  # one, so the split gets small shards instead of a longer limit). Run one after the other they took
   # 23.5 minutes on a fast runner and passed 30 on a slow one (the same tests run
   # about 30 % slower from runner to runner), so a green suite was cancelled
   # before its doctests. Each entry reports as `build-test (<features>, <shard>)`,
   # which the scripts read by its base name `build-test`; `ci-gate` waits on all
-  # three, so any one failing or cancelled turns it red. A shard is a whole job,
+  # five, so any one failing or cancelled turns it red. A shard is a whole job,
   # not a step, so the timeout below bounds each one. The doctests run once per
   # feature set, on its first shard, and the lint xtask once, beside the default
   # suite. The matrix holds only what names a job: every key would show in it.
@@ -224,11 +227,15 @@ jobs:
       matrix:
         include:
           - { features: default, shard: 1/1 }
-          - { features: dev, shard: 1/2 }
-          - { features: dev, shard: 2/2 }
+          - { features: dev, shard: 1/4 }
+          - { features: dev, shard: 2/4 }
+          - { features: dev, shard: 3/4 }
+          - { features: dev, shard: 4/4 }
     # A guard against a hang, not a budget a shard must fit: the slowest shares
-    # are the two `dev` shards, which run the gpu group (355 s and 562 s of nextest
-    # in run 44351591966); the default entry, which leaves that group to them, 73 s.
+    # are the `dev` shards, which run the gpu group (the two of run 44351591966
+    # took 355 s and 562 s of nextest, the one of run 49047960324 1190 s); the
+    # default entry, which leaves that group to them, 73 s. The `dev` count is
+    # `make test`'s: its parts `dev1` to `dev4` are these shards, one for one.
     timeout-minutes: 30
     # The one Ubuntu image: every Ubuntu job in `.github/workflows/`, and every
     # cache key that names an image, names this one (`test_runner_image.py` in
@@ -270,8 +277,8 @@ jobs:
       # a job that never runs on `main` borrows a `shared-key` with one that does.
       # One cache per feature set: rust-cache keys on the job's id, which every
       # matrix entry shares, so without `key` the first job to finish on `main`
-      # would save its feature set's build for all three. The two `dev` shards
-      # build the same thing and share one entry; the second save finds it there.
+      # would save its feature set's build for all of them. The four `dev` shards
+      # build the same thing and share one entry; the later saves find it there.
       - name: Cache cargo registry + target
         if: needs.changes.outputs.code != 'false'
         uses: Swatinem/rust-cache@v2
