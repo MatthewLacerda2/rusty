@@ -76,6 +76,10 @@ coder *changing* it must know.
   `tests/` directory. Blank lines, `#` comments and docstrings are free; a string that
   is data (`X = """…"""`) is code. A violation says `(lines of code)`, so don't compare
   it with `wc -l`.
+- **The merge state table** (`.github/scripts/tests/merging/table.txt`) crosses every pull-request state with
+  every event for `merging/view/quiet.py`, `merging/view/shepherding.py` and
+  `dispatch/stage.py`: a change to how they handle a state updates its rows in the same pull
+  request, and a new state or event (`.github/scripts/tests/merging/world.py`'s `AXES`) is decided row by row.
 - **`make scripts` also holds CI to what the tooling assumes**: every `make gates`
   command appears in `ci.yml`/`lint.yml` (`test_gate_mirror.py`), and every suite job
   sets `RUSTY_REQUIRE_GPU=1` with the GPU caps kept equal (`test_gpu_config.py`). A

@@ -24,7 +24,8 @@ does, so this follows the same log ([`events.Tail`]) and:
   it, or on a head with commits of its own past its standing verdict (a round
   came back; it stays quiet only while the head is the verdict's, or only
   merges followed) ([`ready_line`]), or owing a `Needs:` no `Done:` answered,
-  whatever its label or verdict, said once per head (#2796); a hand-back, a held Dependabot bump, a state file
+  whatever its `queue` label or verdict, said once per head (#2796), but for the `hold`
+  label or a `round` or `hold` verdict on its head, which someone acts on already; a hand-back, a held Dependabot bump, a state file
   not written, a lost mutation request, a supervisor or watch that stopped
   (the lines [`events.KEEP`] passes, less the board's own); a new `bug` issue
   ([`new_bugs`]); a red gating run on `main` ([`red_main`]); and a coder's
