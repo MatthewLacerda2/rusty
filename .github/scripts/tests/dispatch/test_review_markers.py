@@ -8,7 +8,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from dispatch import review_level
+from dispatch import review_level, sensitive
 from tests import SCRIPTS, load
 
 ROOT = SCRIPTS.parent.parent
@@ -49,8 +49,8 @@ class Markers(unittest.TestCase):
     def tree(self, *answers) -> tuple[dict[str, str], list, str]:
         run, calls = fake_git(*answers)
         err = io.StringIO()
-        with mock.patch.object(review_level.subprocess, "run", run), contextlib.redirect_stderr(err):
-            return review_level.tree_markers(), calls, err.getvalue()
+        with mock.patch.object(sensitive.subprocess, "run", run), contextlib.redirect_stderr(err):
+            return sensitive.tree_markers(), calls, err.getvalue()
 
     def test_the_occlusion_marker_lists_pr_1962(self):
         marked, calls, err = self.tree(grep(0, GREP_1962))
@@ -61,7 +61,7 @@ class Markers(unittest.TestCase):
         decided = review_level.focus(PR_1962, marked)
         self.assertTrue(decided)
         self.assertIn("src/scene/lighting/occlusion/gather.rs", [path for _, path in decided])
-        self.assertTrue(all(".occlusion" in why for why, _ in decided), decided)
+        self.assertTrue(all(".occlusion" in why for why, path in decided if path.startswith("src/scene/")), decided)
 
     def test_an_unreadable_main_falls_back_to_the_tree_and_says_so(self):
         marked, calls, err = self.tree(grep(128), grep(0, "src/a/mod.rs://! stored-format: a\n"))
@@ -86,7 +86,7 @@ class Markers(unittest.TestCase):
                       "crates/scene/src/lighting/occlusion/gather.rs"]:
             with self.subTest(owner):
                 lines = (ROOT / owner).read_text().splitlines()
-                self.assertTrue(any(review_level.parse_marker(line) for line in lines))
+                self.assertTrue(any(sensitive.parse_marker(line) for line in lines))
 
     def test_coverage_reads_the_shared_table_as_the_lint_rule_does(self):
         table = ROOT / "tools/lint/src/rules/stored_format_cover.tsv"
@@ -95,24 +95,24 @@ class Markers(unittest.TestCase):
         for row in rows:
             path, marked, want = row.split("\t")
             with self.subTest(row):
-                got = review_level.covering(path, dict.fromkeys(marked.split(","), "x"))
+                got = sensitive.covering(path, dict.fromkeys(marked.split(","), "x"))
                 self.assertEqual(got is not None, want == "yes")
 
     def test_a_marker_covers_its_directory_or_its_file(self):
         marked = {"src/a/mod.rs": "a", "src/b.rs": "b", "src/c/d.rs": "d"}
-        self.assertEqual(review_level.covering("src/a/x/y.rs", marked), "a")
-        self.assertEqual(review_level.covering("src/b/y.rs", marked), "b")
-        self.assertEqual(review_level.covering("src/b.rs", marked), "b")
-        self.assertEqual(review_level.covering("src/c/d.rs", marked), "d")
-        self.assertIsNone(review_level.covering("src/c/e.rs", marked))
-        self.assertIsNone(review_level.covering("src/bb/y.rs", marked))
-        self.assertEqual(review_level.reasons_for("src/a/z.rs", marked), ["stored format (a)"])
+        self.assertEqual(sensitive.covering("src/a/x/y.rs", marked), "a")
+        self.assertEqual(sensitive.covering("src/b/y.rs", marked), "b")
+        self.assertEqual(sensitive.covering("src/b.rs", marked), "b")
+        self.assertEqual(sensitive.covering("src/c/d.rs", marked), "d")
+        self.assertIsNone(sensitive.covering("src/c/e.rs", marked))
+        self.assertIsNone(sensitive.covering("src/bb/y.rs", marked))
+        self.assertEqual(sensitive.reasons_for("src/a/z.rs", marked), ["stored format (a)"])
 
     def test_a_moved_module_is_covered_as_it_was(self):
         marked = {"crates/a/src/lib.rs": "a", "src/b/mod.rs": "b"}
-        self.assertEqual(review_level.covering("crates/a/src/x/y.rs", marked), "a")
-        self.assertEqual(review_level.covering("crates/b/src/y.rs", marked), "b")
-        self.assertIsNone(review_level.covering("crates/a/build.rs", marked))
+        self.assertEqual(sensitive.covering("crates/a/src/x/y.rs", marked), "a")
+        self.assertEqual(sensitive.covering("crates/b/src/y.rs", marked), "b")
+        self.assertIsNone(sensitive.covering("crates/a/build.rs", marked))
 
     def test_a_marker_a_pr_adds_counts(self):
         files = [{"filename": "src/new/mod.rs", "patch": "@@ -1 +1,3 @@\n //! x\n+//!\n+//! stored-format: `.new`"},
@@ -122,12 +122,12 @@ class Markers(unittest.TestCase):
 
     def test_the_command_line_reads_both(self):
         files = [{"filename": "src/f/x.rs"}, {"filename": "src/g/mod.rs", "patch": "+//! stored-format: g"}]
-        gh = lambda path: files if "page=1" in path else []  # noqa: E731
+        gh = lambda path: (files if "page=1" in path else []) if "/files" in path else {"number": 7}  # noqa: E731
         out = io.StringIO()
         with mock.patch.object(cli.ghrest, "slug", return_value="o/r"), contextlib.redirect_stdout(out):
             code = cli.main(["7"], gh=gh, markers=lambda: {"src/f/mod.rs": "f"})
         self.assertEqual(code, 0)
-        self.assertEqual(out.getvalue().splitlines(),
+        self.assertEqual(out.getvalue().splitlines()[1:],
                          ["where a miss costs most:", "  stored format (f): src/f/x.rs", "  stored format (g): src/g/mod.rs"])
 
 

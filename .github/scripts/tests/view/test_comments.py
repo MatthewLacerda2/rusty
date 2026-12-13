@@ -37,7 +37,8 @@ class Comments(unittest.TestCase):
 
     def test_the_orchestrators_own_note_does_not_pass(self):
         self.assertEqual(run([comment(1, 10, "Context update\n\n#2088 merged."),
-                              comment(2, 10, "**Context update:** main moved")], briefed), [])
+                              comment(2, 10, "**Context update:** main moved"),
+                              comment(3, 10, "Launch: claude-sonnet-5-5 (the default)\n\nRoutine: x")], briefed), [])
 
     def test_a_comment_on_an_issue_with_no_brief_does_not_pass(self):
         listed = [comment(1, 11, "Some discussion"), comment(2, 12, "A note on the PR's issue")]

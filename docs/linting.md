@@ -304,15 +304,19 @@ growing back. Four rules:
   skill folder without a `SKILL.md` fails, since it is never loaded.
 - **`agent`**: a subagent definition is at most 60 lines (it is the helper's whole
   standing brief, paid on every dispatch); it opens with `---`, a `name:` equal to
-  its file's stem, a non-empty `description:`, a `model:` that is concrete (`opus`,
-  `sonnet`, `haiku`, `fable` or a full `claude-…` id; never `inherit` or absent, which
-  follow the orchestrator's model), and a closing `---`. Every top-level key is one
+  its file's stem, a non-empty `description:`, a `model:` that is `opus`, `sonnet` or
+  `haiku` (never `inherit`, absent, a full `claude-…` id or `fable`), an `effort:` no
+  higher than `high`, and a closing `---`. Every top-level key is one
   Claude Code documents for a subagent file (`agent_docs::agent::KEYS`), since the
-  harness ignores an unknown or misspelt key without a word. The definitions the
-  orchestration rule pins (`agent_docs::agent::PINS`: `coder`, `reviewer` and
-  `shepherd` on `opus`) must exist and say that model, so changing who writes or judges code is an
-  edit to that table, not one word in a Markdown file. A pinned definition names
-  the alias, not a full id (`claude-opus-…`), since the alias follows the latest
+  harness ignores an unknown or misspelt key without a word. `.claude/settings.json`'s
+  `model` and `effortLevel` meet the same rule: Fable and efforts past `high` are not
+  used in this project. The definitions the
+  orchestration rule pins (`agent_docs::agent::PINS`: `coder` and `shepherd` on `opus`,
+  the three reviewers on `opus`, `sonnet` and `haiku`, `merge-fixer` on `haiku`, `sketcher`
+  on `sonnet`) must exist and say that model, so changing who writes or judges code is an
+  edit to that table, not one word in a Markdown file. The three `reviewer*` definitions
+  share one body, which the gate compares. A pinned definition names
+  the alias, not a full id, since the alias follows the latest
   model. A key is read as YAML reads it (`model:opus`, with no space, is no `model`
   key), and a trailing ` # comment` on an unquoted value is dropped.
 - **`history`**: no `#123`, `owner/repo#123`, `…/issues/123`, `…/pull/123` or
@@ -998,8 +1002,8 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   one batch (#1946's hull sidecars, #1942's `.animgraph`, PR #1962's `.occlusion`).
   So the module that keeps a file declares it in its top doc comment,
   `//! stored-format: <the file>`: in `mod.rs` it covers the directory and all under
-  it, in `x.rs` that file and `x/`. `.github/scripts/dispatch/review_level.py` reads
-  the markers from `origin/main` and from the PR's own patches; a marker may be
+  it, in `x.rs` that file and `x/`. `.github/scripts/dispatch/sensitive.py` reads
+  the markers from `origin/main`, and `dispatch/review_level.py` from the PR's own patches too; a marker may be
   indented, and both readers share their coverage cases through
   `tools/lint/src/rules/stored_format_cover.tsv`. The rule flags a serde document
   kept on disk with no marker covering it: a file's IO (`written::write`, the one

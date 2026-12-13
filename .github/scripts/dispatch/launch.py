@@ -4,12 +4,21 @@ Both launch the same way (#2382): the routine [`create`] makes is the one
 `dispatch/routine.py` builds on the brief `brief.read` checked, in the cloud
 environment [`environment_id`] finds. What reads GitHub to place a fired coder
 ([`github`]) is here too, so both count the running coders from one reader.
+
+**Every launch records its model on the issue** ([`record`], #2824): one comment
+whose first line is `model.launch_line`, `Launch: <model id> (<reason>)`, then
+the routine's link and the brief it ran. `make model-report` and the reviewer's
+model read it back, so the script writes it, never a model, and a dry run posts
+nothing. A record GitHub refuses is said, and the launch still counts: the
+routine exists either way.
 """
 
 from __future__ import annotations
 
 import functools
 import json
+import subprocess
+import sys
 from datetime import datetime
 from typing import Callable
 
@@ -61,6 +70,24 @@ def github(gh, repository: str, now: datetime) -> running.GitHub:
                           issue=lambda n: gh(f"repos/{repository}/issues/{n}"), now=now, closed=closed)
 
 
+def gh_send(method: str, path: str, payload: dict) -> object:
+    """A REST write (`gh api -X METHOD path --input -`); the answer, or `None` when GitHub refused."""
+    done = subprocess.run(["gh", "api", "-X", method, path, "--input", "-"], input=json.dumps(payload),
+                          capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        print(f"coder: {method} {path} failed: {done.stderr.strip()[:300]}", file=sys.stderr)
+        return None
+    try:
+        return json.loads(done.stdout) if done.stdout.strip() else {}
+    except ValueError:
+        return {}
+
+
+def record(picked: model.Choice, made_id: str, brief_url: str) -> str:
+    """The `Launch:` comment's body: the machine line, then the routine and the brief."""
+    return f"{model.launch_line(picked)}\n\nRoutine: {routine.ROUTINES_URL}{made_id}\nBrief: {brief_url}\n"
+
+
 def trigger_id(answer: object) -> str | None:
     if not isinstance(answer, dict):
         return None
@@ -75,9 +102,10 @@ def taken(number: int, made: dict) -> str:
 
 def create(number: int, issue: dict, found: dict, listed: list[dict], call, repository: str,
            clock: Callable[[], datetime], env: dict, dry: bool, say: Callable[[str], None],
-           force: bool = False) -> int:
+           force: bool = False, send: Callable[[str, str, dict], object] = gh_send) -> int:
     """Create (or, `dry`, print) the routine for #`number` on the brief `found`, on the model
-    `model.choose` picks from the issue (#2630): 0 when made or printed, 2 when
+    `model.choose` picks from the issue (#2824; `force`, `make coder --force`, is its rule 4 too)
+    and recorded on it through `send` ([`record`]): 0 when made or printed, 2 when
     claude.ai failed or when a routine in `listed` was already made on this very brief
     ([`routine.on_brief`]; `force` launches anyway, for a session that died on a brief still
     current). Raises `brief.Refused` when no environment is known.
@@ -90,7 +118,7 @@ def create(number: int, issue: dict, found: dict, listed: list[dict], call, repo
         say(taken(number, made))
         return 2
     env_id = environment_id(env, listed)
-    picked = model.choose(issue)
+    picked = model.choose(issue, force=force)
     made = routine.body(number, issue.get("title", ""), found.get("html_url", ""), env_id, repository, clock(),
                         model=picked.model)
     if dry:
@@ -106,4 +134,8 @@ def create(number: int, issue: dict, found: dict, listed: list[dict], call, repo
     print(f"coder: #{number} on {picked.model} ({picked.why}), starts at {made['run_once_at']} "
           f"(brief {found.get('html_url', '')})")
     print(f"coder: routine {made_id}: {routine.ROUTINES_URL}{made_id} (its run links the session)")
+    if send("POST", f"repos/{repository}/issues/{number}/comments",
+            {"body": record(picked, made_id, found.get("html_url", ""))}) is None:
+        say(f"launched, but the `Launch:` record on #{number} was refused; post it by hand: "
+            f"{model.launch_line(picked)}")
     return 0

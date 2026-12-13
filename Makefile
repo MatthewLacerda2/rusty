@@ -430,7 +430,7 @@ reclaim: ## Remove merged worktrees nothing is using (and their target/) and fin
 # cloud coder (through `claude mcp serve`, so the
 # claude.ai token stays inside claude); running it again is the re-brief launch.
 # It refuses a closed, `planning` or `human` issue, and a documentation-only one
-# unless ARGS=--force; a `sonnet` label runs it on Sonnet (#2630). A sixth running
+# unless ARGS=--force; `dispatch/model.py` picks the model (#2824). A sixth running
 # coder, or one past the cap `coders ARGS='--cap N'` sets (#1856;
 # a re-brief never counts against itself) waits in a line under .git/ (#2382),
 # ARGS=--no-wait refuses instead, ARGS=--over-limit launches anyway. `coders`
@@ -452,7 +452,7 @@ shepherd: ## Start the shepherd of a pull request's review loop. make shepherd P
 	@test -n "$(PR)" || { echo "shepherd: which pull request? e.g. make shepherd PR=2629" >&2; exit 1; }
 	@python3 .github/scripts/shepherd.py $(PR) $(ARGS)
 
-review-level: ## The paths of a PR where a miss costs most, for an independent review's prompt. make review-level PR=1570
+review-level: ## The reviewer subagent_type (the coder's model) and the paths of a PR where a miss costs most, for an independent review's prompt. make review-level PR=1570
 	@test -n "$(PR)" || { echo "review-level: which pull request? e.g. make review-level PR=1570" >&2; exit 1; }
 	@python3 .github/scripts/review-level.py $(PR)
 

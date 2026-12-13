@@ -26,7 +26,8 @@ Two kinds pass:
 
 The orchestrator comments as the same account as every coder, so its own
 comments are told apart by their first line, not their author ([`OWN`]): its
-`Brief`s and its notes, headed `Context update`, are skipped. A note of its own
+`Brief`s, its notes, headed `Context update`, and the `Launch:` record
+`make coder` posts (#2824) are skipped. A note of its own
 under any other heading passes: a spurious line costs a glance, a missed
 hand-back hours.
 
@@ -55,7 +56,7 @@ KEEP_SEEN = 300
 FIRST_LINE = re.compile(r"^\W*Standing down\b", re.IGNORECASE)
 
 # The orchestrator's own comments on a batch issue, by first line.
-OWN = re.compile(r"^\W*(Brief|Context update)\b", re.IGNORECASE)
+OWN = re.compile(r"^\W*(?:(?:Brief|Context update)\b|Launch:)", re.IGNORECASE)
 
 # What [`in_batch`] answers: a trusted `Brief` on an open issue, on a closed
 # one, or only an open pull request closing it.
@@ -72,7 +73,7 @@ def is_standing_down(comment: dict) -> bool:
 
 
 def is_own(comment: dict) -> bool:
-    """A comment the orchestrator posts itself: a `Brief` or a `Context update` note."""
+    """A comment the orchestrator posts itself: a `Brief`, a `Context update` note or a `Launch:` record."""
     return bool(OWN.match(first_line(comment.get("body", ""))))
 
 

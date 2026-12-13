@@ -12,7 +12,17 @@ fn rules(found: &[Finding]) -> Vec<&str> {
 const SKILL_MD_OK: &str = "---\nname: s\ndescription: Use it.\n---\n";
 
 fn agent_md(name: &str) -> String {
-    format!("---\nname: {name}\ndescription: Use it.\nmodel: opus\n---\n")
+    let model = agent::PINS
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map_or("opus", |(_, m)| m);
+    format!("---\nname: {name}\ndescription: Use it.\nmodel: {model}\n---\n\nBody.\n")
+}
+
+fn track_every_pin(repo: &Repo, but: &[&str]) {
+    for (name, _) in agent::PINS.iter().filter(|(n, _)| !but.contains(n)) {
+        repo.file(&format!(".claude/agents/{name}.md"), &agent_md(name));
+    }
 }
 
 #[test]
@@ -93,9 +103,7 @@ fn the_tree_reads_tracked_files_only_and_flags_a_skill_folder_without_skill_md()
     repo.file("CLAUDE.md", "ok\n");
     repo.file(".claude/skills/s/SKILL.md", SKILL_MD_OK);
     repo.file(".claude/skills/orphan/notes.md", "notes\n");
-    repo.file(".claude/agents/coder.md", &agent_md("coder"));
-    repo.file(".claude/agents/reviewer.md", &agent_md("reviewer"));
-    repo.file(".claude/agents/shepherd.md", &agent_md("shepherd"));
+    track_every_pin(&repo, &[]);
     repo.git(&["add", "."]);
     // Untracked: never read, however wrong.
     repo.file("scratch/CLAUDE.md", &blank(MAX_CLAUDE_MD_LINES + 1));
@@ -133,12 +141,37 @@ fn a_definition_is_held_to_its_cap_its_frontmatter_and_history() {
 #[test]
 fn the_tree_flags_a_pinned_definition_it_does_not_track() {
     let repo = Repo::new("agent-docs-pins", true);
-    repo.file(".claude/agents/coder.md", &agent_md("coder"));
-    repo.file(".claude/agents/shepherd.md", &agent_md("shepherd"));
+    track_every_pin(&repo, &["reviewer"]);
     repo.git(&["add", "."]);
     let found = tree(&repo.0).expect("git lists the tree");
     assert_eq!(rules(&found), [AGENT], "{found:?}");
     assert_eq!(found[0].path, ".claude/agents/reviewer.md");
+}
+
+#[test]
+fn the_three_reviewers_share_one_body_and_the_settings_hold_the_rule() {
+    let repo = Repo::new("agent-docs-reviewers", true);
+    track_every_pin(&repo, &["reviewer-haiku"]);
+    let drifted = agent_md("reviewer-haiku").replace("Body.", "Another body.");
+    repo.file(".claude/agents/reviewer-haiku.md", &drifted);
+    repo.file(
+        ".claude/settings.json",
+        "{\n  \"model\": \"fable\",\n  \"effortLevel\": \"xhigh\"\n}\n",
+    );
+    repo.git(&["add", "."]);
+    let found = tree(&repo.0).expect("git lists the tree");
+    let at: Vec<(&str, usize)> = found.iter().map(|f| (f.path.as_str(), f.line)).collect();
+    assert_eq!(
+        at,
+        [
+            (".claude/agents/reviewer-haiku.md", 6),
+            (".claude/settings.json", 2),
+            (".claude/settings.json", 3)
+        ],
+        "{found:?}"
+    );
+    assert!(found[0].message.contains("differs from `reviewer.md`"));
+    assert!(found[1].message.contains("not used in this project"));
 }
 
 #[test]

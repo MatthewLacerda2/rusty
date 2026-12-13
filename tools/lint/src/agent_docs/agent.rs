@@ -24,12 +24,26 @@ pub const KEYS: &[&str] = &[
     "experimental",
 ];
 
-pub const ALIASES: &[&str] = &["opus", "sonnet", "haiku", "fable"];
+/// The only models this project pins: Fable is dearer than the rule allows.
+pub const ALIASES: &[&str] = &["opus", "sonnet", "haiku"];
+
+/// The efforts this project runs at, `high` the most (`dispatch/model.py`'s `EFFORTS`).
+pub const EFFORTS: &[&str] = &["low", "medium", "high"];
+
+/// What every refusal ends on, so the reader learns the rule and not only the line.
+pub const NOT_USED: &str = "Fable and efforts past `high` are not used in this project";
+
+/// The three `reviewer` definitions share one body; the model is the only difference.
+pub const REVIEWERS: &[&str] = &["reviewer", "reviewer-sonnet", "reviewer-haiku"];
 
 pub const PINS: &[(&str, &str)] = &[
     ("coder", "opus"),
+    ("merge-fixer", "haiku"),
     ("reviewer", "opus"),
+    ("reviewer-haiku", "haiku"),
+    ("reviewer-sonnet", "sonnet"),
     ("shepherd", "opus"),
+    ("sketcher", "sonnet"),
 ];
 
 pub fn check(stem: &str, source: &str) -> Vec<(usize, String)> {
@@ -58,7 +72,50 @@ pub fn check(stem: &str, source: &str) -> Vec<(usize, String)> {
         )),
     }
     found.extend(model_problem(stem, value(&lines, "model")));
+    found.extend(effort_problem(value(&lines, "effort")));
     found
+}
+
+fn effort_problem(effort: Option<(usize, String)>) -> Option<(usize, String)> {
+    let (at, e) = effort?;
+    (!EFFORTS.contains(&e.as_str())).then(|| {
+        (
+            at,
+            format!("`effort: {e}` is past `high`; use `medium`, or `low` or `high` where it is needed. {NOT_USED}"),
+        )
+    })
+}
+
+/// `.claude/settings.json`'s `model` and `effortLevel`, each held to the same rule.
+pub fn settings(source: &str) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    for (i, line) in source.lines().enumerate() {
+        let Some((key, value)) = line.trim().split_once(':') else {
+            continue;
+        };
+        let value = value.trim().trim_end_matches(',').trim_matches('"');
+        let (allowed, what) = match key.trim().trim_matches('"') {
+            "model" => (ALIASES, "model"),
+            "effortLevel" => (EFFORTS, "effortLevel"),
+            _ => continue,
+        };
+        if !allowed.contains(&value) {
+            let msg = format!(
+                "`{what}: {value}` is not one of {}; {NOT_USED}",
+                allowed.join(", ")
+            );
+            found.push((i + 1, msg));
+        }
+    }
+    found
+}
+
+/// The lines after the frontmatter: what the three `reviewer` definitions share.
+pub fn body(source: &str) -> (usize, String) {
+    let lines: Vec<&str> = source.lines().collect();
+    let close = lines.iter().skip(1).position(|l| l.trim_end() == "---");
+    let start = close.map_or(0, |c| c + 2);
+    (start + 1, lines[start.min(lines.len())..].join("\n"))
 }
 
 fn unknown_keys<'a>(lines: &'a [&'a str]) -> impl Iterator<Item = (usize, String)> + 'a {
@@ -85,16 +142,16 @@ fn model_problem(stem: &str, model: Option<(usize, String)>) -> Option<(usize, S
         return Some((
             1,
             "the frontmatter has no `model:`, so it runs on whatever dispatched it; pin \
-             one (`opus`, `sonnet`, `haiku`, `fable` or a full model id)"
+             one (`opus`, `sonnet` or `haiku`)"
                 .into(),
         ));
     };
-    if !(ALIASES.contains(&m.as_str()) || m.starts_with("claude-")) {
+    if !ALIASES.contains(&m.as_str()) {
         return Some((
             at,
             format!(
-                "`model: {m}` is no concrete model (`inherit` follows the orchestrator); \
-                 pin `opus`, `sonnet`, `haiku`, `fable` or a full model id"
+                "`model: {m}` is not `opus`, `sonnet` or `haiku` (`inherit` follows the \
+                 orchestrator, a full id stops following the latest); {NOT_USED}"
             ),
         ));
     }

@@ -92,7 +92,7 @@ class Honoured(unittest.TestCase):
 
 
 class Dispatched(unittest.TestCase):
-    def test_a_minor_issue_launches_on_sonnet_and_says_why(self):
+    def test_a_sonnet_labelled_issue_launches_on_sonnet_and_says_why(self):
         fake = board()
         fake.issues[9][0]["labels"] = [{"name": "sonnet"}]
         code, out, _ = fake.run("9")
@@ -108,7 +108,7 @@ class Dispatched(unittest.TestCase):
         self.assertEqual(fake.run("9", "--force")[0], 0)
         fake.pulls, fake.routines = [], busy()
         fake.coders()
-        self.assertEqual((fake.launched(), models(fake)), ([9], [model.MODEL]))
+        self.assertEqual((fake.launched(), models(fake)), ([9], [model.HAIKU]))  # rule 4, through the line
 
 
 if __name__ == "__main__":

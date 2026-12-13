@@ -51,7 +51,7 @@ def show(places: list[tuple[dict, str, str]], entries: list[dict], ceiling: int)
 
 
 def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = None,
-         env: dict | None = None, line: Path | None = None, clock=None) -> int:
+         env: dict | None = None, line: Path | None = None, clock=None, send=launch.gh_send) -> int:
     dry, flags = "--dry-run" in argv, [a for a in argv if a != "--dry-run"]
     if flags and (len(flags) != 2 or flags[0] != "--cap"):
         print("usage: coders.py [--dry-run] [--cap N]", file=sys.stderr)
@@ -79,7 +79,7 @@ def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = N
     def start(number: int, issue: dict, found: dict, force: bool = False) -> int:
         try:
             return launch.create(number, issue, found, listed, call, repository, clock, env, dry, say,
-                                 force=force)
+                                 force=force, send=send)
         except ValueError as refused:
             say(f"#{number} not launched: {refused}")
             return 2

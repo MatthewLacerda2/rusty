@@ -19,7 +19,7 @@ fn a_trailing_comment_is_cut_from_an_unquoted_model() {
     let commented = def("helper", "model: opus  # the reviewer's\n");
     assert!(problems("helper", &commented).is_empty());
     let quoted = problems("helper", &def("helper", "model: \"opus # x\"\n"));
-    assert!(quoted[0].contains("is no concrete model"), "{quoted:?}");
+    assert!(quoted[0].contains("is not `opus`"), "{quoted:?}");
 }
 
 #[test]
@@ -27,8 +27,8 @@ fn optional_documented_keys_and_concrete_models_pass() {
     let optional = "model: sonnet\nisolation: worktree\ndisallowedTools: Edit\n\
                     tools: Read, Grep\neffort: high\n";
     assert!(problems("helper", &def("helper", optional)).is_empty());
-    for m in ["opus", "haiku", "fable", "claude-opus-5-5"] {
-        let one = def("helper", &format!("model: {m}\n"));
+    for m in ["opus", "sonnet", "haiku"] {
+        let one = def("helper", &format!("model: {m}\neffort: medium\n"));
         assert!(problems("helper", &one).is_empty(), "{m}");
     }
     let hooks = "model: opus\nhooks:\n  PreToolUse:\n    - matcher: Bash\n";
@@ -43,7 +43,47 @@ fn optional_documented_keys_and_concrete_models_pass() {
 fn a_missing_or_inherited_model_fails() {
     assert!(problems("helper", &def("helper", ""))[0].contains("no `model:`"));
     let inherit = problems("helper", &def("helper", "model: inherit\n"));
-    assert!(inherit[0].contains("`model: inherit` is no concrete model"));
+    assert!(inherit[0].contains("`model: inherit` is not"));
+}
+
+#[test]
+fn fable_a_full_id_and_an_effort_past_high_are_flagged_and_say_why() {
+    for m in ["fable", "claude-opus-5-5"] {
+        let found = check("helper", &def("helper", &format!("model: {m}\n")));
+        assert_eq!(found.len(), 1, "{m}: {found:?}");
+        assert_eq!(found[0].0, 4);
+        assert!(found[0].1.contains("not used in this project"), "{found:?}");
+    }
+    for e in ["xhigh", "max"] {
+        let found = check(
+            "helper",
+            &def("helper", &format!("model: opus\neffort: {e}\n")),
+        );
+        assert_eq!(found.len(), 1, "{e}: {found:?}");
+        assert_eq!(found[0].0, 5);
+        assert!(found[0].1.contains("efforts past `high`"), "{found:?}");
+    }
+}
+
+#[test]
+fn the_pins_hold_the_merge_fixer_on_haiku_and_a_reviewer_per_model() {
+    let pins: std::collections::BTreeMap<_, _> = super::PINS.iter().copied().collect();
+    assert_eq!(pins["merge-fixer"], "haiku");
+    assert_eq!(pins["reviewer"], "opus");
+    assert_eq!(pins["reviewer-sonnet"], "sonnet");
+    assert_eq!(pins["reviewer-haiku"], "haiku");
+    assert_eq!(pins["sketcher"], "sonnet");
+    let found = problems("merge-fixer", &def("merge-fixer", "model: sonnet\n"));
+    assert!(found[0].contains("pinned to `model: haiku`"), "{found:?}");
+}
+
+#[test]
+fn the_settings_models_and_efforts_are_held_to_the_same_rule() {
+    assert!(
+        super::settings("{\n  \"effortLevel\": \"medium\",\n  \"model\": \"opus\"\n}").is_empty()
+    );
+    let bad = super::settings("{\n  \"model\": \"fable\",\n  \"effortLevel\": \"max\"\n}");
+    assert_eq!(bad.iter().map(|b| b.0).collect::<Vec<_>>(), [2, 3]);
 }
 
 #[test]
@@ -60,11 +100,6 @@ fn a_pinned_definition_on_another_model_fails() {
     let found = problems("reviewer", &def("reviewer", "model: sonnet\n"));
     assert_eq!(found.len(), 1);
     assert!(found[0].contains("pinned to `model: opus`"));
-    let full_id = problems("reviewer", &def("reviewer", "model: claude-opus-5-5\n"));
-    assert!(
-        full_id[0].contains("the alias and not a full id"),
-        "{full_id:?}"
-    );
     assert!(problems("coder", &def("coder", "model: opus\n")).is_empty());
 }
 

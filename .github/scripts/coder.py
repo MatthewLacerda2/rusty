@@ -14,8 +14,10 @@ It refuses, and starts nothing, when the issue is closed, is labelled
 `planning` or `human`, has no brief, or has a brief from someone who cannot push
 (`dispatch/brief.py`), and when its only kind label is `documentation`, the
 orchestrator's to write, unless `--force` (#2630). The coder runs on the model
-`dispatch/model.py` picks: the issue's `Model:` line, else Sonnet for a `sonnet`
-label, else the latest Opus; the launch, and its dry run, say which and why.
+`dispatch/model.py` picks (#2824): the issue's `Model:` line, else its model label,
+else Opus where the issue names a risk, else Haiku for a forced documentation-only
+issue, else Sonnet; the launch, and its dry run, say which and why, and a real
+launch records it on the issue in a `Launch:` comment.
 When the cap's count (`dispatch/cap.py`: [`running.LIMIT`], or the lower cap
 `make coders ARGS='--cap N'` set, #2630) of coders on other issues are
 already waiting to fire or running, it puts the issue in the waiting line
@@ -161,7 +163,7 @@ def already(entries: list[dict], number: int, found: dict, current: list[dict], 
 
 
 def decide(argv: list[str], number: int, issue: dict, found: dict, listed: list[dict],
-           holding: list[tuple[dict, str]], call, clock, env: dict, line: Path) -> int:
+           holding: list[tuple[dict, str]], call, clock, env: dict, line: Path, send=launch.gh_send) -> int:
     """Launch or queue #`number` on what is true now: the line, the cap and the routines read again."""
     dry, now = "--dry-run" in argv, clock()
     entries = waiting.load(line)
@@ -184,7 +186,7 @@ def decide(argv: list[str], number: int, issue: dict, found: dict, listed: list[
     elif behind:
         return wait(line, entries, number, issue, found, now, dry, behind, "--force" in argv)
     status = launch.create(number, issue, found, current, call, ghrest.slug(), clock, env, dry, say,
-                           force="--force" in argv)
+                           force="--force" in argv, send=send)
     if status == 0 and not dry and any(e["issue"] == number for e in entries):
         if failed := waiting.save(line, waiting.without(entries, number)):
             say(f"launched, but could not take #{number} out of the waiting line {line}: {failed}; "
@@ -207,7 +209,7 @@ def hold(stack: contextlib.ExitStack, line: Path, number: int, dry: bool) -> Non
 
 
 def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = None,
-         env: dict | None = None, line: Path | None = None, clock=None) -> int:
+         env: dict | None = None, line: Path | None = None, clock=None, send=launch.gh_send) -> int:
     args = [a for a in argv if a not in FLAGS]
     if len(args) != 1 or not args[0].lstrip("#").isdigit():
         say(USAGE)
@@ -232,7 +234,7 @@ def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = N
         with contextlib.ExitStack() as stack:
             hold(stack, line, number, dry)
             return decide(argv, number, issue, found, listed, holding, call, clock,
-                          os.environ if env is None else env, line)
+                          os.environ if env is None else env, line, send)
     except ValueError as refused:  # brief.Refused, or a brief URL that is not this issue's
         say(f"refused: {refused}")
         return 1

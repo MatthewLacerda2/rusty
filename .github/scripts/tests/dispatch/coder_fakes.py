@@ -39,6 +39,7 @@ class Fake:
         self.comments = [BRIEF] if comments is None else comments
         self.create = create
         self.calls: list[dict] = []
+        self.posted: list[tuple[str, dict]] = []  # the `Launch:` records (#2824), by path
         home = tempfile.mkdtemp()  # the waiting line (#2382), never this checkout's .git
         weakref.finalize(self, shutil.rmtree, home, True)
         self.line = Path(home, "merge-queue", "coders-waiting.json")
@@ -69,11 +70,16 @@ class Fake:
             self.routines = {**self.routines, "data": [*self.routines["data"], made]}
         return status, answer if answer is not None else {"trigger": {"id": "trig_new"}}
 
+    def send(self, method: str, path: str, payload: dict) -> object:
+        self.posted.append((path, payload))
+        return {"id": len(self.posted)}
+
     def run(self, *argv: str, env: dict | None = None) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
         with mock.patch.object(coder.ghrest, "slug", return_value="o/r"), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = coder.main(list(argv), gh=self.gh, call=self.call, now=NOW, env=env or {}, line=self.line)
+            code = coder.main(list(argv), gh=self.gh, call=self.call, now=NOW, env=env or {}, line=self.line,
+                             send=self.send)
         return code, out.getvalue(), err.getvalue()
 
     def created(self) -> list[dict]:
@@ -132,5 +138,5 @@ class Board(Fake):
         cli, out = load("coders.py"), io.StringIO()
         with mock.patch.object(cli.ghrest, "slug", return_value="o/r"), contextlib.redirect_stdout(out), \
                 contextlib.redirect_stderr(out):
-            code = cli.main(list(argv), gh=self.gh, call=self.call, now=NOW, env={}, line=self.line)
+            code = cli.main(list(argv), gh=self.gh, call=self.call, now=NOW, env={}, line=self.line, send=self.send)
         return code, out.getvalue()

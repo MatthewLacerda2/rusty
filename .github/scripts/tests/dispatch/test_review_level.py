@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from dispatch import review_level
+from dispatch import review_level, sensitive
 from tests import SCRIPTS, load
 
 ROOT = SCRIPTS.parent.parent
@@ -21,13 +21,16 @@ cli = load("review-level.py")
 class Level(unittest.TestCase):
     def test_each_responsibility_is_listed(self):
         cases = {
-            "stored format": "engine/shaders/forward/bindings.wgsl",
+            "stored format": "tests/scene_format/scene.fingerprint",
             "determinism": "clippy.toml",
             "scripting sandbox": "src/script/scripting/sandbox/files.rs",
             "merge path": ".github/workflows/ci.yml",
+            "renderer": "crates/render/src/draw/mod.rs",
+            "physics": "crates/physics/src/shape/mod.rs",
+            "ecs": "crates/ecs/src/access.rs",
         }
         cases_by_path = {
-            "tests/scene_format/scene.fingerprint": "stored format",
+            "engine/shaders/common.wgsl": "renderer",
             ".github/actions/install-tool/action.yml": "merge path",  # #1973
             ".github/scripts/blockers.py": "merge path",  # #2489: it writes what the queue reads
             ".github/scripts/deps/prose.py": "merge path",
@@ -45,14 +48,18 @@ class Level(unittest.TestCase):
                 self.assertTrue(review_level.focus([path]))
 
     def test_everything_else_is_unlisted(self):
-        paths = ["src/render/post/bloom.rs", "docs/api/Scene.md", ".github/scripts/board.py",
+        paths = ["src/ui/post/bloom.rs", "docs/api/Scene.md", ".github/scripts/board.py",
                  "src/scene/io_helpers.rs", "src/script/scripting/sandboxing.rs",
                  "tests/scene_format/trace.rs"]
         self.assertEqual(review_level.focus(paths), [])
 
+    def test_the_bindings_are_a_stored_format_and_the_renderer(self):
+        path = "engine/shaders/forward/bindings.wgsl"
+        self.assertEqual(sensitive.reasons_for(path), ["stored format", "renderer"])
+
     def test_a_file_entry_matches_only_itself(self):
-        self.assertEqual(review_level.reasons_for("clippy.toml"), ["determinism"])
-        self.assertEqual(review_level.reasons_for("clippy.toml.bak"), [])
+        self.assertEqual(sensitive.reasons_for("clippy.toml"), ["determinism"])
+        self.assertEqual(sensitive.reasons_for("clippy.toml.bak"), [])
 
     def test_a_rename_counts_its_old_name(self):
         files = [{"filename": "src/scene/moved.rs", "previous_filename": "src/scene/serialize.rs"},
@@ -62,7 +69,7 @@ class Level(unittest.TestCase):
 
     def test_every_entry_of_the_table_exists(self):
         """A path that moved leaves its row matching nothing: the table would go quiet."""
-        for why, entries in review_level.TABLE.items():
+        for why, entries in sensitive.TABLE.items():
             for entry in entries:
                 with self.subTest(entry):
                     target = ROOT / entry.rstrip("/")
@@ -73,7 +80,8 @@ class Level(unittest.TestCase):
 class CommandLine(unittest.TestCase):
     def run_cli(self, files: list[dict] | None) -> tuple[int, str]:
         out = io.StringIO()
-        gh = lambda path: files if "page=1" in path else []  # noqa: E731
+        pull = {"number": 12, "body": "", "head": {"sha": "a" * 40}}
+        gh = lambda path: (files if "page=1" in path else []) if "/files" in path else pull  # noqa: E731
         with mock.patch.object(cli.ghrest, "slug", return_value="o/r"), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             code = cli.main(["12"], gh=gh if files is not None else (lambda path: None), markers=dict,
@@ -83,11 +91,15 @@ class CommandLine(unittest.TestCase):
     def test_prints_a_heading_then_why(self):
         code, out = self.run_cli([{"filename": ".github/scripts/merging/queue/land.py"}])
         self.assertEqual(code, 0)
-        self.assertEqual(out.splitlines(), ["where a miss costs most:", "  merge path: .github/scripts/merging/queue/land.py"])
+        self.assertEqual(out.splitlines()[1:], ["where a miss costs most:", "  merge path: .github/scripts/merging/queue/land.py"])
 
-    def test_no_match_prints_nothing_on_stdout(self):
-        code, out = self.run_cli([{"filename": "src/render/x.rs"}])
-        self.assertEqual((code, out), (0, ""))
+    def test_the_first_line_names_the_reviewer_to_dispatch(self):
+        _, out = self.run_cli([{"filename": "src/ui/x.rs"}])
+        self.assertEqual(out.splitlines()[0], "subagent_type: reviewer (no `Launch:` record, Opus)")
+
+    def test_no_match_prints_no_heading(self):
+        code, out = self.run_cli([{"filename": "src/ui/x.rs"}])
+        self.assertEqual((code, len(out.splitlines())), (0, 1))
 
     def test_an_unreadable_pr_exits_2(self):
         self.assertEqual(self.run_cli(None)[0], 2)
@@ -97,9 +109,9 @@ class CommandLine(unittest.TestCase):
         files = [{"filename": ".github/workflows/ci.yml"}]
         with mock.patch.object(cli.ghrest, "slug", return_value="o/r"), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            cli.main(["12"], gh=lambda p: files if "page=1" in p else [], markers=dict,
-                     stale=lambda: "review-level: stale")
-        self.assertEqual(out.getvalue().splitlines()[0], "where a miss costs most:")
+            cli.main(["12"], gh=lambda p: (files if "page=1" in p else []) if "/files" in p else {"number": 12},
+                     markers=dict, stale=lambda: "review-level: stale")
+        self.assertEqual(out.getvalue().splitlines()[1], "where a miss costs most:")
         self.assertIn("review-level: stale", err.getvalue())
 
 
