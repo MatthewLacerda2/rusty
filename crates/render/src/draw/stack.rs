@@ -9,6 +9,7 @@ use crate::postfx::effects::{self, taa, volumetric_fog, EffectCx, PassCx};
 use crate::postfx::params::{frame_params, PostSource};
 use crate::{RenderView, Renderer};
 use rusty_core::settings::GraphicsSettings;
+use rusty_scene::view_mode::ViewMode;
 use rusty_scene::{Camera, Scene};
 
 fn reads_history(
@@ -40,6 +41,14 @@ pub(crate) struct StackPass<'a> {
     pub editor_mode: bool,
     pub full_post_fx: bool,
     pub motion_frames: u32,
+    /// The base camera's, for the whole stack.
+    pub view_mode: ViewMode,
+}
+
+/// A debug view skips the post stack, so a buffer reads as its value (SSIL too: it would
+/// bounce the view's colour).
+pub(crate) fn post_fx(full: bool, view_mode: ViewMode) -> bool {
+    full && view_mode.shaded()
 }
 
 impl Renderer {

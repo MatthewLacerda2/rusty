@@ -41,6 +41,7 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
         lua.create_function(move |lua, ()| Ok(scene.get(lua)?.borrow().is_playing())),
     )?;
     probe_verbs(&table, lua, scene)?;
+    view_mode_verbs(&table, lua, scene)?;
     demo_verbs(&table, lua, app, console)?;
     gizmo_verbs(&table, lua, app, console)?;
     super::backup::verbs(&table, lua, app, scene)?;
@@ -92,6 +93,30 @@ fn probe_verbs(table: &mlua::Table, lua: &mlua::Lua, scene: ApiCell<Scene>) -> R
         lua.create_function(move |lua, ()| Ok(scene.get(lua)?.borrow().inspected_reflection_probe)),
     )?;
     Ok(())
+}
+
+/// The Scene view's draw mode: the free view camera's (`rusty_scene::view_mode`).
+fn view_mode_verbs(table: &mlua::Table, lua: &mlua::Lua, scene: ApiCell<Scene>) -> Reg {
+    put(
+        table,
+        "SetSceneViewMode",
+        lua.create_function(move |lua, name: String| {
+            let mode = rusty_scene::view_mode::ViewMode::parse(&name)
+                .map_err(|e| mlua::Error::runtime(format!("Editor.SetSceneViewMode: {e}")))?;
+            scene
+                .get(lua)?
+                .borrow_mut()
+                .cameras
+                .view_modes
+                .set(None, mode);
+            Ok(())
+        }),
+    )?;
+    put(
+        table,
+        "GetSceneViewMode",
+        lua.create_function(move |lua, ()| Ok(scene.get(lua)?.borrow().view_mode(None).name())),
+    )
 }
 
 fn demo_verbs(

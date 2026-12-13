@@ -14,6 +14,9 @@
 | `Camera.ScreenToWorldRay` | `(x, y)` | `ox, oy, oz, dx, dy, dz` — the ray's origin (on the near plane) and unit direction |
 | `Camera.MouseRay` | `()` | `ScreenToWorldRay`'s six values for the ray under the cursor — see below |
 | `Camera.ResetHistory` | `([id])` | — the next frame of camera `id`'s view (the main camera when omitted or `nil`) starts every history over; see *Teleports* |
+| `Camera.SetViewMode` | `(id, name)` | — **dev builds only**: camera `id` (the main view when `nil`) draws the debug view mode `name` from the next frame; see *Debug view modes*. An unknown name is an error listing the names, and so is an entity with no camera |
+| `Camera.GetViewMode` | `([id])` | **dev builds only**: the view mode's name camera `id` draws (the main view when omitted or `nil`), `"Shaded"` unless set |
+| `Camera.ViewModes` | `()` | **dev builds only**: every view mode's name, sorted |
 
 **Which pose these move (#1619).** Following Unity, where `Camera.main` is a
 GameObject: when the scene has a **main camera** — the active screen camera entity
@@ -87,6 +90,70 @@ end
 
 For markers that follow an entity every tick, prefer a world anchor
 (`RectTransform.SetWorldAnchor`) — the layout does this for you, with edge clamping.
+
+### Debug view modes
+
+Unity's scene-view *Draw Mode* and Unreal's *View Modes*: a camera draws one thing at a
+time instead of its lit colour, so a screenshot answers "is it the material or the light?"
+on its own. A mode is set **per camera**: `Camera.SetViewMode(id, name)` for a camera entity
+(a render-texture camera too), `nil` for the main view, and `Editor.SetSceneViewMode(name)`
+for the editor's Scene view (the free view camera, which is also the view a scene with no
+camera entity shows). Then take the frame as any other: a harness screenshot
+(`Harness.Screenshot`), the Game or Scene view. A `play` scenario calls it like any script, so it can
+shoot the same view of a scene before and after a change and diff the two.
+
+- **Dev builds only**, like [`Debug`](Debug.md): a shipped player has none of these
+  functions and always draws `"Shaded"`.
+- **The mode is the session's, not the scene's**: it is never saved. The Scene view's
+  survives Play, Stop and every load. A camera entity's goes with its entity: Stop keeps an
+  edit-mode camera's and drops one a Play spawned, and a scene load (in edit mode or Play,
+  `DontDestroyOnLoad` survivors included) drops every camera entity's, since the incoming
+  scene's ids may name other cameras.
+- **A camera stack draws in its base camera's mode**, its overlays included.
+- **Post-processing is off** in every mode but `"Shaded"`: exposure, grading and
+  tonemapping, bloom, TAA, motion blur, depth of field, SSR, SSIL and the volumetric fog, so
+  a buffer reads as its value. SSIL's bounce reads the frame's own colour, which a debug
+  view replaces, so it is off in the lighting modes too. SSAO stays: it is part of
+  `"AmbientOcclusion"` and the indirect light. Fog is not applied.
+- Reflection probe captures and bakes always draw `"Shaded"`, whatever any camera's mode.
+- **Data channels read as their value**: a pixel of `"Normals"`, `"Metallic"`,
+  `"Roughness"`, `"AmbientOcclusion"` and `"IndirectSource"` is the value times 255 in the
+  PNG, not a colour the sRGB curve moved. Colour channels (`"Albedo"`, `"Emissive"`, the
+  lighting modes) are linear colour, shown as the screen shows any colour.
+- Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded).
+  A transparent surface lays its value down as its blend mode lays its lit colour, without
+  fog: an `Alpha` surface's value blends over what is behind it at its opacity (a
+  refractive or absorbing one still bends and tints what shows through). Preserve specular
+  does too in the material-channel modes; in the lighting modes it blends as its lit colour
+  does in `"Shaded"`, its diffuse at its opacity and its highlights and reflections at full
+  strength. `Additive` adds it at its opacity, `Premultiply` adds it over what is behind
+  dimmed by its opacity (its colour is taken as premultiplied), and `Multiply` tints what
+  is behind by it.
+- Authored surface-shader blocks (`Shader.*`) splice into the lit colour, so a debug view
+  shows the engine's material channels under them, not the block's look.
+- An **unlit** material shows its colour as albedo and emissive, normal as the
+  geometric one, roughness 1, no light, and `IndirectSource`'s *none*.
+
+| Mode | Shows |
+|---|---|
+| `"Albedo"` | the base colour after its map, detail map and decals, unshaded |
+| `"AmbientOcclusion"` | the occlusion indirect light gets: the material's AO map times SSAO |
+| `"DirectOnly"` | the direct lights alone (sun and local lights, after shadows) on a white, non-metal surface with the material's normal and roughness |
+| `"Emissive"` | the emitted colour, after its map |
+| `"IndirectOnly"` | the indirect light alone on that white surface: lightmap, light probes or proxy volume, flat ambient, and reflections. What a bake produced, alone: the best check of a bake |
+| `"IndirectSource"` | a flat tint per source of indirect diffuse, shaded by facing: lightmap green (51, 204, 51), light probe blue (51, 102, 255), proxy volume magenta (230, 77, 230), flat ambient orange (255, 102, 26), unlit dark grey (26, 26, 26), sRGB at full facing. A static mesh that fell back to probes, or a dynamic one outside the probe field, shows at a glance |
+| `"LightingOnly"` | `"DirectOnly"` plus `"IndirectOnly"` |
+| `"Metallic"` | metallic, 0 black to 1 white |
+| `"Normals"` | the shading normal in world space, after its normal map, as `n * 0.5 + 0.5` (+X red, +Y green, +Z blue) |
+| `"Roughness"` | perceptual roughness, 0 black to 1 white |
+| `"Shaded"` | the lit, post-processed frame: the default |
+
+```lua no-run
+-- in a `play` scenario
+Camera.SetViewMode(nil, "IndirectSource")
+Harness.Screenshot("out/indirect_source.png")
+Camera.SetViewMode(nil, "Shaded")
+```
 
 ### Camera entities: projection and render textures (#430)
 

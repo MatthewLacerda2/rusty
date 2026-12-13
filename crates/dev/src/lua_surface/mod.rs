@@ -42,3 +42,5 @@ mod game_view_tests;
 mod gizmo_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod view_mode_tests;

@@ -23,7 +23,7 @@ impl HistoryKey {
             scene: scene.id(),
             base,
             playing: scene.is_playing(),
-            cuts: scene.history_cuts.of(base),
+            cuts: scene.cameras.cuts.of(base),
             origin: scene.loaded.origin.offset_f32(),
         }
     }
