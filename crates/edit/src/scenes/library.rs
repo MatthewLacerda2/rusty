@@ -11,7 +11,7 @@ use crate::authoring::material::entity_users;
 use crate::load::additive::rename_entity_mesh;
 use crate::prefab::merge::{rename_entity_material, uniquify};
 
-fn material_users(entity: &Entity) -> Vec<String> {
+pub(crate) fn material_users(entity: &Entity) -> Vec<String> {
     let slots = entity.material.iter().flat_map(|m| &m.materials);
     let emitted = entity
         .particles
