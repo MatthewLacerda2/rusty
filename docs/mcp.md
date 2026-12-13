@@ -150,7 +150,7 @@ JSON-RPC** — engine logs go to stderr or the in-memory console, never stdout.
 
 ## The call log
 
-`session-mcp` appends one JSON line per `tools/call` it serves, in embed and in
+`session-mcp` appends one JSON line per tool call it serves, in embed and in
 `--attach` mode (an attached call is logged once, by the `session-mcp` that answered
 the agent, not again by the window). Other requests (a ping, a tool listing) are not logged.
 
