@@ -2,7 +2,7 @@ use super::super::super::raster::TexelPoint;
 use super::super::super::rng::Rng;
 use super::super::super::trace::{Paths, Shown, TexelLight, Tracer};
 use super::super::pool;
-use super::schedule::Step;
+use super::schedule::PassSamples;
 use rusty_scene::lighting::settings::BakeSettings;
 
 #[derive(Debug)]
@@ -16,9 +16,9 @@ pub(super) struct Texel {
 
 pub(super) type Charts = Vec<Vec<Vec<Texel>>>;
 
-pub(super) fn fresh(points: Vec<Vec<TexelPoint>>, heads: &[(usize, u32)], seed: u64) -> Charts {
+pub(super) fn fresh(points: Vec<Vec<TexelPoint>>, meshes: &[u64], seed: u64) -> Charts {
     let chart = |(c, chart): (usize, Vec<TexelPoint>)| {
-        let mesh = heads[c].0 as u64;
+        let mesh = meshes[c];
         let texel = move |point: TexelPoint| Texel {
             rng: Rng::new(seed, mesh, point.index as u64),
             point,
@@ -34,8 +34,8 @@ pub(super) fn fresh(points: Vec<Vec<TexelPoint>>, heads: &[(usize, u32)], seed: 
 pub(super) struct Work<'a> {
     pub tracer: &'a Tracer<'a>,
     pub settings: &'a BakeSettings,
-    pub done: Step,
-    pub step: Step,
+    pub done: PassSamples,
+    pub step: PassSamples,
     pub last: bool,
     pub show: bool,
 }
