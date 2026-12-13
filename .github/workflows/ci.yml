@@ -547,7 +547,9 @@ jobs:
           fetch-depth: 0
       - name: Does this pull request close a bug?
         id: decide
-        run: python3 .github/scripts/fix_proof.py --decide ${PR:+--pr "$PR"} ${PR:---branch "$BRANCH"}
+        run: |
+          if [ -n "$PR" ]; then set -- --pr "$PR"; else set -- --branch "$BRANCH"; fi
+          python3 .github/scripts/fix_proof.py --decide "$@"
       - name: Toolchain (from rust-toolchain.toml)
         if: steps.decide.outputs.prove == 'true'
         run: rustup show
@@ -582,7 +584,9 @@ jobs:
           tool: cargo-nextest
       - name: Run the fix's tests on the merge base
         if: steps.decide.outputs.prove == 'true'
-        run: python3 .github/scripts/fix_proof.py --in-place ${PR:+--pr "$PR"} ${PR:---branch "$BRANCH"}
+        run: |
+          if [ -n "$PR" ]; then set -- --pr "$PR"; else set -- --branch "$BRANCH"; fi
+          python3 .github/scripts/fix_proof.py --in-place "$@"
 
   # The single required status check for ci.yml (issue #229). `main`'s ruleset,
   # kept as code in `.github/rulesets/main.json` (#491; `make ruleset` checks it is
