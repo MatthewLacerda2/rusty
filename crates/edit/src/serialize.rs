@@ -128,7 +128,7 @@ fn drop_old_world(scene: &mut Scene) {
     }
 }
 
-/// A document's ids may name old ones: every camera entry goes.
+/// A document's ids may name old ones: every camera entity's entry goes.
 fn insert_entities(
     scene: &mut Scene,
     entities: Vec<rusty_components::Entity>,
