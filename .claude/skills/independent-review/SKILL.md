@@ -264,7 +264,8 @@ code first, then:
    with its own verdict line; the newest wins. A measurement that must exist
    before it merges (a desktop measurement, a GPU test on the operator's
    adapter) is a `Needs: <what>` line, which keeps it out until a comment says
-   `Done: <what>`. A look, a listen or a taste call is never a `Needs:`: it stays
+   `Done: <what>`. One the PR description asks for goes into the record too,
+   word for word: the queue reads only the record's lines. A look, a listen or a taste call is never a `Needs:`: it stays
    under the PR's *For a human* heading, which holds nothing (`issue-batch`, *A
    human check is never a merge hold*). The newest record decides: one without a verdict line counts
    as the review record and means no verdict, so an older `queue` does not
