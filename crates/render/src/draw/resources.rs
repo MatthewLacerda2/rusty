@@ -123,6 +123,7 @@ impl Renderer {
         let (culls, visible) = self.camera_solids(scene, (&view, eye, &ringed), out, history);
         let mesh_particles = self.push_mesh_particles(scene, cam, (&mut opaque, &mut transparent));
         let outline_bounds = self.outline_bounds(scene, &ringed);
+        self.lap("solids.items");
         SolidResources {
             draws: self.upload_solids((opaque, transparent, order), (&joints, &proxies.data)),
             culls,
@@ -149,6 +150,7 @@ impl Renderer {
         let records = &self.retained.records;
         let draws = FrameDraws::build((opaque, transparent), records, (self.instancing, order));
         let uniforms = draws.pack();
+        self.lap("solids.batch");
         self.draw_buffers.upload(
             &self.device,
             &self.queue,
@@ -164,6 +166,7 @@ impl Renderer {
         );
         self.retained.objects.end_camera();
         self.frame_counters.render_upload_bytes += self.draw_buffers.take_written();
+        self.lap("solids.upload");
         draws
     }
 }

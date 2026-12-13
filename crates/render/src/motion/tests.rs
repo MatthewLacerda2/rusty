@@ -136,3 +136,22 @@ fn velocity_is_written_only_where_motion_blur_runs() {
 fn an_instance_is_16_bytes_its_history_in_the_joints() {
     assert_eq!(std::mem::size_of::<InstanceData>(), 16);
 }
+
+#[test]
+fn a_still_object_keeps_no_joint() {
+    let (k, mut h) = (key(SceneId::next(), None), MotionHistory::default());
+    let frame = |h: &mut MotionHistory, id, model| {
+        let (mut joints, mut instance) = (Vec::new(), InstanceData::IDENTITY);
+        h.begin(k, &one(Mat4::IDENTITY));
+        track(h, id, (model, &[]), &mut joints, &mut instance);
+        h.end();
+        (instance.motion, joints.len())
+    };
+    assert_eq!(frame(&mut h, 9, at(1.0)), (0, 0), "first drawn");
+    assert_eq!(frame(&mut h, 9, at(1.0)), (0, 0), "still: the same product");
+    assert_eq!(
+        frame(&mut h, 9, at(2.0)),
+        (1, 1),
+        "moved: last frame's matrix"
+    );
+}

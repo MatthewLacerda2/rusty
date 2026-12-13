@@ -35,11 +35,11 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   static bakes' key is `RenderScene::statics_key`, refolded only when a static object
   was re-derived. A new input a shadow reads is kept or read per frame the same way,
   and `passes::shadows::statics_key` (the from-scratch digest the tests compare)
-  folds it too. A sweep gathers through the scene's BVH of its static objects
-  (`scene/casters/`), rebuilt when that key moves: a new path that moves a
-  static object's bounds or flags without re-deriving it touches it there
-  (`Gathering::touch`, as a pose does), or the sweeps miss it where it went;
-  `casters/gather_gpu_tests.rs` and the equivalence tests hold the gather exact.
+  folds it too. A sweep and a camera's cull (`camera_candidates`, which tests what the tree
+  can't answer for and sorts back to `objects()` order) gather through the scene's BVH of
+  its statics (`scene/casters/`), rebuilt when that key moves: a path moving a static's
+  bounds or flags without re-deriving it touches it (`Gathering::touch`, as a pose does);
+  `gather_gpu_tests.rs` and the equivalence tests (`tree_equals_walk`) hold both exact.
 - **What an object holds lives on the GPU in its slot**: its
   `ObjectData` (world matrix, probe SH, lightmap) sits at its slot of the object table
   (`scene/table.rs`), written where it changed (`gpu/draw_buffers/objects.rs`). A

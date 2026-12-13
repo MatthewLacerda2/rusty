@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use glam::Vec3;
@@ -66,8 +67,8 @@ impl OpaqueOrder {
     }
 }
 
-pub(crate) fn front_to_back(mut items: Vec<DrawItem>, order: OpaqueOrder) -> Vec<DrawItem> {
-    items.sort_by(|a, b| a.key.cmp(&b.key).then(a.depth.total_cmp(&b.depth)));
+pub(crate) fn front_to_back(items: Vec<DrawItem>, order: OpaqueOrder) -> Vec<DrawItem> {
+    let items = by_key_then_depth(items);
     let mut runs: Vec<((u8, i32), Range<usize>)> = Vec::new();
     for (i, item) in items.iter().enumerate() {
         let bucket = depth_bucket(item.depth);
@@ -87,9 +88,49 @@ pub(crate) fn front_to_back(mut items: Vec<DrawItem>, order: OpaqueOrder) -> Vec
         .collect()
 }
 
+fn by_key_then_depth(items: Vec<DrawItem>) -> Vec<DrawItem> {
+    let mut keys: BTreeMap<BatchKey, usize> = BTreeMap::new();
+    let mut runs: Vec<Vec<DrawItem>> = Vec::new();
+    let mut last: Option<(BatchKey, usize)> = None;
+    for item in items {
+        let at = match last.filter(|(key, _)| *key == item.key) {
+            Some((_, at)) => at,
+            None => *keys.entry(item.key).or_insert_with(|| {
+                runs.push(Vec::new());
+                runs.len() - 1
+            }),
+        };
+        last = Some((item.key, at));
+        runs[at].push(item);
+    }
+    let mut sorted = Vec::with_capacity(runs.iter().map(Vec::len).sum());
+    for at in keys.into_values() {
+        let mut run = std::mem::take(&mut runs[at]);
+        run.sort_by(|a, b| a.depth.total_cmp(&b.depth));
+        sorted.append(&mut run);
+    }
+    sorted
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gathering_by_key_orders_as_a_stable_sort_by_key_then_depth() {
+        let meshes = ["Wall", "Crate", "Barrel"];
+        let items = || {
+            (0..60u32).map(|i| {
+                let depth = [3.0, 1.0, 1.0, f32::NAN, 2.0][(i * 7 % 5) as usize];
+                super::super::tests::at(meshes[(i * 5 % 3) as usize], i as f32, depth)
+            })
+        };
+        let mut sorted: Vec<DrawItem> = items().collect();
+        sorted.sort_by(|a, b| a.key.cmp(&b.key).then(a.depth.total_cmp(&b.depth)));
+        let tag = |v: Vec<DrawItem>| v.iter().map(|d| d.instance.object).collect::<Vec<_>>();
+        assert_eq!(tag(by_key_then_depth(items().collect())), tag(sorted));
+        assert!(by_key_then_depth(Vec::new()).is_empty());
+    }
 
     #[test]
     fn farthest_first_along_the_view_axis() {

@@ -1,0 +1,141 @@
+//! The camera's cull through the static tree against the walk over every object it replaced.
+
+use glam::Vec3;
+
+use super::{Bounds, RenderScene};
+use crate::draw::visibility::{CameraCulls, ViewCull};
+use crate::lod::LodSelection;
+use crate::{Frustum, Renderer};
+use rusty_scene::{Camera, Scene};
+
+/// The walk the tree replaced: every object in `objects()` order, tested one by one.
+fn walk(r: &Renderer, scene: &Scene, rs: &RenderScene, view: &ViewCull) -> (Vec<u32>, CameraCulls) {
+    let mut culls = CameraCulls::default();
+    let row = view
+        .occlusion
+        .and_then(|eye| rs.occlusion.row(eye, view.mask));
+    let mut kept = Vec::new();
+    for (id, object) in rs.objects() {
+        if !r.camera_draws(object, view.mask) {
+            continue;
+        }
+        if view.lod.hides(id) {
+            culls.lod_hidden += 1;
+            continue;
+        }
+        culls.tested += 1;
+        let bounds: Bounds = r.object_bounds(scene, id, object);
+        if bounds.is_some_and(|(min, max)| !view.frustum.intersects_aabb(min, max)) {
+            culls.culled += 1;
+            continue;
+        }
+        let small = |(min, max): (Vec3, Vec3)| {
+            let centre = (min + max) * 0.5;
+            (view.small).culls_by(object.small, centre, object.local_aabb, object.world)
+        };
+        if bounds.is_some_and(small) {
+            culls.size_culled += 1;
+            continue;
+        }
+        if row.as_ref().is_some_and(|row| rs.occlusion.hides(row, id)) {
+            culls.occluded += 1;
+            continue;
+        }
+        if object.resident && !object.slots.is_empty() {
+            kept.push(id);
+        }
+    }
+    (kept, culls)
+}
+
+/// Cameras that see all, part and none of a yard laid along x at z = -4.
+fn cameras() -> [Camera; 4] {
+    [
+        Camera::new(Vec3::new(0.0, 1.0, 3.0), -90.0, -10.0),
+        Camera::new(Vec3::new(-3.0, 1.0, -4.0), 0.0, 0.0),
+        Camera::new(Vec3::new(0.0, 1.0, 3.0), 90.0, 0.0),
+        Camera::new(Vec3::new(0.0, 40.0, -4.0), -90.0, -89.0),
+    ]
+}
+
+/// The tree's cull keeps what the walk keeps, in its order, and counts what it counts, for
+/// each camera and a few culling masks.
+pub(in crate::scene) fn tree_equals_walk(r: &Renderer, scene: &Scene) -> Result<(), String> {
+    let rs = r
+        .retained
+        .scene(scene.id())
+        .ok_or("the scene is not kept")?;
+    for cam in cameras() {
+        let frustum = Frustum::from_view_proj(cam.projection_matrix(1.0) * cam.view_matrix());
+        let lod = LodSelection::for_camera(scene, &cam);
+        for mask in [u32::MAX, 1, !1] {
+            let view = ViewCull {
+                mask,
+                lod: &lod,
+                frustum: &frustum,
+                small: r.small_object_cull(&cam),
+                occlusion: r.occlusion_eye(&cam),
+            };
+            let mut culls = CameraCulls::default();
+            let tree = r.cull_scene(scene, rs, (&view, &[]), &mut culls);
+            let tree: Vec<u32> = tree.into_iter().map(|(id, _, _)| id).collect();
+            let walked = walk(r, scene, rs, &view);
+            if (&tree, culls) != (&walked.0, walked.1) {
+                let at = (cam.position, mask);
+                return Err(format!("{at:?}: tree {tree:?} {culls:?}, walk {walked:?}"));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn gpu_a_static_prop_moved_out_of_view_or_hidden_by_its_lod_is_culled_as_the_walk_culls_it() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(super::super::fixture::RES, 32) else {
+        return;
+    };
+    let mut scene = super::super::fixture::yard(6);
+    let ids = scene.world.ids_with_mesh();
+    for &id in &ids {
+        scene.world.set_static(id, true);
+    }
+    let (moved, grouped) = (ids[1], ids[2]);
+    let group = scene.add_entity("Group".to_string());
+    scene.set_parent(grouped, Some(group)).unwrap();
+    let level = |screen_height, renderers| rusty_components::LodLevel {
+        screen_height,
+        renderers,
+    };
+    let levels = vec![level(2.0, vec![grouped]), level(0.0, vec![])];
+    let lod = rusty_components::LodGroupComponent { levels, size: 1.0 };
+    scene.world.set_lod_group(group, Some(lod));
+    r.extract_scene(&scene);
+    tree_equals_walk(&r, &scene).unwrap();
+    scene.world.transform_mut(moved).unwrap().position = Vec3::new(500.0, 0.0, -4.0);
+    r.extract_scene(&scene);
+    let rs = r.retained.scene(scene.id()).unwrap();
+    assert_eq!(
+        rs.caster_index().strays(),
+        1,
+        "the tree is not rebuilt for one move"
+    );
+    tree_equals_walk(&r, &scene).unwrap();
+    let cam = cameras()[0].clone();
+    let frustum = Frustum::from_view_proj(cam.projection_matrix(1.0) * cam.view_matrix());
+    let lod = LodSelection::for_camera(&scene, &cam);
+    let view = ViewCull {
+        mask: u32::MAX,
+        lod: &lod,
+        frustum: &frustum,
+        small: r.small_object_cull(&cam),
+        occlusion: None,
+    };
+    let mut culls = CameraCulls::default();
+    let kept = r.cull_scene(&scene, rs, (&view, &[]), &mut culls);
+    let kept: Vec<u32> = kept.into_iter().map(|(id, _, _)| id).collect();
+    assert!(
+        !kept.contains(&moved) && !kept.contains(&grouped),
+        "{kept:?}"
+    );
+    assert_eq!((culls.lod_hidden, culls.culled), (1, 1), "{culls:?}");
+}
