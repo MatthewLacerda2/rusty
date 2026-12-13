@@ -1,25 +1,36 @@
-//! The bake's pass seam on the GPU (`rt/bake_direct.wgsl`): validity, direct light and
-//! shadowmask; no indirect light yet.
+//! The bake's pass seam on the GPU: validity, direct light and shadowmask
+//! (`rt/bake_direct.wgsl`), traced once, at the first pass; then each pass's paths
+//! (`rt/bake_gather.wgsl`), every texel keeping its stream and sums between passes.
 
+mod direct;
 mod dispatch;
+mod gather;
 mod lamps;
 mod packing;
+mod passes;
+mod paths;
+mod sources;
+mod tolerance;
 
-use dispatch::Direct;
+use direct::Direct;
+use dispatch::Bake;
+use gather::Gather;
 use packing::Texel;
-use rusty_lighting::lightmap::{
-    BakeScene, BakeTexels, ChartLight, PassAsk, PassProgress, PassTracer, TexelLight,
-};
+use paths::PathTexel;
+use rusty_lighting::lightmap::{source_table, BakeScene, BakeTexels, TexelLight, TexelPoint};
 use rusty_scene::lighting::settings::BakeSettings;
 
-/// GPU against CPU direct light, `(mean, worst)` texel over the peak luminance: two CPU seeds
-/// differ by (0.0072, 0.092) at 64 samples (`tests`); lavapipe.
-pub const DIRECT_TOLERANCE: (f32, f32) = (0.01, 0.15);
+use super::BakeTree;
+
+pub use tolerance::{DIRECT_TOLERANCE, INDIRECT_TOLERANCE};
 
 pub struct GpuTracer {
+    bake: Bake,
     direct: Direct,
+    gather: Gather,
+    settings: BakeSettings,
     texels: Option<BakeTexels>,
-    light: Option<Vec<Vec<TexelLight>>>,
+    light: Option<Vec<Vec<(TexelLight, PathTexel)>>>,
     failed: Option<String>,
 }
 
@@ -29,8 +40,14 @@ impl GpuTracer {
         scene: &BakeScene,
         settings: &BakeSettings,
     ) -> Result<Self, String> {
+        let table = source_table(scene);
+        let bake = Bake::new(gpu, &BakeTree::with_emitters(scene, &table.run_emitters))?;
+        let picked = sources::picked(scene, &table);
         Ok(Self {
-            direct: Direct::new(gpu, scene, settings)?,
+            direct: Direct::new(&bake, (scene, settings), &picked.lamps),
+            gather: Gather::new(&bake, settings, &picked),
+            bake,
+            settings: *settings,
             texels: None,
             light: None,
             failed: None,
@@ -42,79 +59,55 @@ impl GpuTracer {
         self.failed.as_deref()
     }
 
-    /// The tests' way in.
-    pub fn trace(&self, texels: &[(u32, rusty_lighting::lightmap::TexelPoint)]) -> Vec<TexelLight> {
+    /// The tests' way in: each texel's direct half.
+    pub fn trace(&self, texels: &[(u32, TexelPoint)]) -> Vec<TexelLight> {
         let texels: Vec<Texel> = texels.iter().map(|&(m, p)| texel(m, p)).collect();
-        let traced = self.direct.trace(&texels, &|| false);
+        let traced = self.direct.trace(&self.bake, &texels, &|| false);
         traced.unwrap_or_else(|e| panic!("{e}")).unwrap_or_default()
     }
 
-    fn light(&mut self, texels: &BakeTexels, progress: PassProgress) -> Option<()> {
-        if self.light.is_some() {
-            return Some(());
-        }
-        let mut flat = Vec::new();
-        for (c, chart) in texels.charts.iter().enumerate() {
-            let Ok(mesh) = u32::try_from(texels.meshes[c]) else {
-                self.failed = Some(format!("mesh {} is past the GPU's u32", texels.meshes[c]));
-                return None;
-            };
-            flat.extend(chart.iter().map(|&p| texel(mesh, p)));
-        }
-        let mut lit = match self.direct.trace(&flat, &|| progress.is_cancelled()) {
-            Ok(lit) => lit?.into_iter(),
-            Err(e) => {
-                self.failed = Some(e);
-                return None;
+    /// The tests' way in: each texel's finished light, as `lightmap::traced_texels` draws it.
+    pub fn traced(&self, texels: &[(u32, TexelPoint)]) -> Vec<TexelLight> {
+        let direct = self.trace(texels);
+        let mut paths: Vec<PathTexel> = (texels.iter())
+            .map(|&(m, p)| PathTexel::of(&texel(m, p)))
+            .collect();
+        let s = &self.settings;
+        let (samples, per_pass) = (s.samples.max(1), s.samples_per_pass.max(1));
+        let mut done = 0;
+        while done < samples {
+            let count = per_pass.min(samples - done);
+            for (p, d) in paths.iter_mut().zip(&direct) {
+                p.paths = if d.valid { count } else { 0 };
             }
-        };
-        let charts = texels.charts.iter();
-        self.light = Some(
-            charts
-                .map(|c| lit.by_ref().take(c.len()).collect())
-                .collect(),
-        );
-        Some(())
+            let traced = self.gather.trace(&self.bake, &mut paths, &|| false);
+            traced.unwrap_or_else(|e| panic!("{e}"));
+            done += count;
+        }
+        let light = |(d, p): (&TexelLight, &PathTexel)| finished(*d, p, s.samples);
+        direct.iter().zip(&paths).map(light).collect()
     }
 }
 
-fn texel(mesh: u32, p: rusty_lighting::lightmap::TexelPoint) -> Texel {
+/// `direct` with its paths' indirect light over `n` samples.
+fn finished(direct: TexelLight, paths: &PathTexel, n: u32) -> TexelLight {
+    if !direct.valid {
+        return direct;
+    }
+    let (indirect, indirect_dir) = paths.mean(n);
+    TexelLight {
+        indirect,
+        indirect_dir,
+        ..direct
+    }
+}
+
+fn texel(mesh: u32, p: TexelPoint) -> Texel {
     Texel {
         position: p.position.to_array(),
         mesh,
         normal: p.normal.to_array(),
         index: p.index,
-    }
-}
-
-impl PassTracer for GpuTracer {
-    fn begin(&mut self, texels: BakeTexels) {
-        self.texels = Some(texels);
-        self.light = None;
-    }
-
-    fn pass(&mut self, ask: PassAsk, progress: PassProgress, out: &ChartLight) -> Option<()> {
-        let texels = self.texels.take()?;
-        if progress.is_cancelled() {
-            return None;
-        }
-        for (c, chart) in texels.charts.iter().enumerate() {
-            let traced = (0..chart.len()).filter(|&i| ask.step.of(texels.sees(c, i)) > 0);
-            progress.advance(traced.count() as u64);
-        }
-        if ask.wants_light() {
-            self.light(&texels, progress)?;
-            let light = self.light.as_ref()?;
-            for (c, chart) in texels.charts.iter().enumerate() {
-                out(c, chart.clone(), light[c].clone());
-            }
-        }
-        if ask.last {
-            self.light = None;
-        } else {
-            self.texels = Some(texels);
-        }
-        Some(())
     }
 }
 
@@ -148,7 +141,13 @@ pub fn bake_progressive_gpu(
 #[cfg(test)]
 mod compare;
 #[cfg(test)]
+mod cornell;
+#[cfg(test)]
 mod gpu_tests;
+#[cfg(test)]
+mod indirect_gpu_tests;
+#[cfg(test)]
+mod pages_gpu_tests;
 #[cfg(test)]
 mod rng_gpu_tests;
 #[cfg(test)]

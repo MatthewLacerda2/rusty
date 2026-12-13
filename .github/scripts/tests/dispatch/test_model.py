@@ -60,7 +60,7 @@ class Rule1ModelLine(unittest.TestCase):
             pick(body="Model: Fable")
         self.assertIn("`Model: Fable` is refused", str(raised.exception))
         with self.assertRaises(brief.Refused):
-            brief.read(issue(body="Model: fable"), [briefed("Brief\nx")])
+            brief.read(issue(body="Model: fable"), [briefed("Brief\nTouches: x\n")])
 
 
 class Rule2Label(unittest.TestCase):
@@ -77,7 +77,7 @@ class Rule2Label(unittest.TestCase):
             pick("haiku", "opus")
         self.assertIn("`haiku`, `opus`", str(raised.exception))
         with self.assertRaises(brief.Refused):
-            brief.read(issue("bug", "opus", "sonnet"), [briefed("Brief\nx")])
+            brief.read(issue("bug", "opus", "sonnet"), [briefed("Brief\nTouches: x\n")])
 
     def test_a_sonnet_issue_keeps_its_model_however_often_it_came_back(self):
         self.assertFalse(hasattr(model, "ESCALATE"))
@@ -99,8 +99,8 @@ class Rule4And5(unittest.TestCase):
         doc = issue("documentation")
         self.assertIn("the orchestrator writes it", model.stop(doc))
         with self.assertRaises(brief.Refused):
-            brief.read(doc, [briefed("Brief\nx")])
-        self.assertEqual(brief.read(doc, [briefed("Brief\nx")], force=True)["body"], "Brief\nx")
+            brief.read(doc, [briefed("Brief\nTouches: x\n")])
+        self.assertEqual(brief.read(doc, [briefed("Brief\nTouches: x\n")], force=True)["body"], "Brief\nTouches: x\n")
         for dispatched in (issue("documentation", "bug"), issue("documentation", body="Model: sonnet"),
                            issue("documentation", "haiku"), issue()):
             with self.subTest(dispatched["labels"]):

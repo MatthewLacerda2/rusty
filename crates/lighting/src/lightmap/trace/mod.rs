@@ -25,10 +25,15 @@ mod paths;
 #[cfg(test)]
 mod pick_tests;
 mod sources;
+mod table;
+#[cfg(test)]
+mod table_tests;
 mod validity;
 
 pub(super) use direct::arrival;
+pub use grid::{GridFrame, GridItem};
 pub(super) use paths::{Paths, Shown};
+pub use table::{source_table, EmitTriRow, EmitterRow, SourceTable, NO_EMITTER};
 
 use super::input::{BakeRun, BakeScene};
 use super::rays::{Hit, Rays};
