@@ -19,8 +19,8 @@ applies it, first match wins:
    paths `make review-level` asks the reviewer to read hardest; a path whose
    directory `main` does not have, which is a new module, whose groundwork is
    Opus's ([`new_directory`]). Issues name code by path (CLAUDE.md), which is
-   what makes this readable from the body; a brief names the paths its coder will touch, so its
-   text counts too (the reason says `in the brief`), but not its `Siblings in flight:` line. Only a path whose first segment is a
+   what makes this readable from the body; a brief's required `Touches:` line names the paths
+   its coder edits, so it counts too (the reason says `touches`), and no other line of the brief does. Only a path whose first segment is a
    top-level directory of `main` is read, so a path relative to a module
    (`dispatch/model.py`) or a URL is never taken for a new one.
 4. **Haiku** for an issue whose only kind label ([`KINDS`]) is `documentation`,
@@ -88,7 +88,7 @@ MODEL_LINE = re.compile(r"[ \t]*Model:[ \t]*(\S*)[ \t]*", re.IGNORECASE)
 FENCE = re.compile(r"[ \t]*(```|~~~)")
 
 #: A repository path in prose: segments joined by `/`, not inside a URL or a longer word.
-SIBLINGS = re.compile(r"\W*Siblings in flight:", re.IGNORECASE)
+TOUCHES = re.compile(r"^[ \t>*_-]*Touches[*_]*[ \t]*:[*_ \t]*(\S.*)$", re.IGNORECASE | re.MULTILINE)
 PATH = re.compile(r"(?<![\w./:-])((?:\.github|[A-Za-z_][\w-]*)(?:/[\w.-]+)+/?)")
 
 #: The record a launch posts on its issue (#2824): `Launch: <model id> (<reason>)`.
@@ -181,11 +181,16 @@ def new_directory(path: str, dirs: frozenset[str]) -> str | None:
     return None if folder in dirs else folder
 
 
+def touches(brief: str) -> str | None:
+    """The text of the brief's `Touches:` line (the paths its coder edits), or `None` without one."""
+    found = TOUCHES.search(brief or "")
+    return found.group(1) if found else None
+
+
 def own_paths(brief: str) -> list[str]:
-    """The paths the brief names for the coder itself: its `Siblings in flight:` line names other
-    coders' files, which are not this coder's to touch."""
-    mine = "\n".join(line for line in brief.splitlines() if not SIBLINGS.match(line))
-    return named_paths(mine)
+    """The paths on the brief's `Touches:` line: the rest of a brief names other coders' files
+    (`Siblings in flight:`) or context (`Builds on:`), which are not this coder's to touch."""
+    return named_paths(touches(brief) or "")
 
 
 def risk(issue: dict, tree: Callable[[], Tree], brief: str = "") -> str | None:
@@ -194,14 +199,14 @@ def risk(issue: dict, tree: Callable[[], Tree], brief: str = "") -> str | None:
     if ARCHITECTURE in board.names(issue.get("labels")):
         return f"labelled `{ARCHITECTURE}`"
     paths = [(path, "") for path in named_paths(issue.get("body") or "")]
-    paths += [(path, " in the brief") for path in own_paths(brief) if path not in dict(paths)]
+    paths += [(path, " touched") for path in own_paths(brief) if path not in dict(paths)]
     read = tree() if paths else None
     for path, where in paths:
         if reasons := sensitive.reasons_for(path, read.markers):
-            return f"names `{path}`{where}, under {reasons[0]}"
+            return f"{'touches' if where else 'names'} `{path}`, under {reasons[0]}"
     for path, where in paths:
         if folder := new_directory(path, read.dirs):
-            return f"names `{path}`{where}, whose directory `{folder}/` main does not have"
+            return f"{'touches' if where else 'names'} `{path}`, whose directory `{folder}/` main does not have"
     return None
 
 
