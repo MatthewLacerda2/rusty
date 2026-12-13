@@ -293,7 +293,7 @@ scene that is always loaded, one piece per grid cell, and the world manifest
 (`*.world.json`) naming them, the format the world streamer reads. It reads the scene's
 **file**, not the open World, so save first; it works in edit mode and in Play alike.
 
-```lua
+```lua no-run
 Editor.SplitScene("scenes/city.scene", 64)                       -- 64 m cubes
 Editor.SplitScene("scenes/city.scene", { x = 64, y = 16, z = 64 }) -- floors of 16 m
 -- "scenes/city.world.json"
