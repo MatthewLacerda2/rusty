@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 
 from dispatch import running
-from tests.dispatch.test_running import FIRED, SOON, hub, note
+from tests.dispatch.test_running import FIRED, hub, note
 
 AFTER = "2026-11-07T04:00:00Z"
 BEFORE = "2026-11-07T03:00:00Z"
