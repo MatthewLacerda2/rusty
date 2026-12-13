@@ -82,7 +82,7 @@ mod pairs;
 pub(crate) mod switches;
 mod uploads;
 pub use crate::gpu::ops::OpCounts;
-pub use memory::{gpu_memory, GpuMemory};
+pub use memory::{gpu_memory, return_large_frees, GpuMemory};
 pub use switches::{EarlyFlushes, RenderSwitch, RenderSwitches};
 pub use uploads::Uploads;
 

@@ -65,7 +65,6 @@ pub(super) fn load(renderer: &mut Renderer, paths: &[String]) -> (u64, u64) {
 
 pub(super) fn set_up(name: &str) -> Option<(Renderer, std::path::PathBuf)> {
     rss_peak_bytes()?;
-    crate::memory::return_large_frees();
     let renderer = rusty_render::test_gpu::headless_or_skip(16, 16)?;
     let dir = rusty_test_support::temp::dir().join(format!("{name}_{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("made");

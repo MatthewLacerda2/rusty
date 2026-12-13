@@ -61,7 +61,7 @@ impl LightmapBakeJob {
         let input = gather_bake_input(scene);
         let inputs = BakedInputs::of(scene, &settings);
         super::fits::fits(&input, &settings, true)?;
-        crate::memory::return_large_frees();
+        rusty_render::return_large_frees();
         let (progress, measure) = Measure::start(&settings, started.elapsed());
         let lights = rusty_lighting::lightmap::taken_lights(scene);
         let shadowmask = input.shadowmask.clone();
