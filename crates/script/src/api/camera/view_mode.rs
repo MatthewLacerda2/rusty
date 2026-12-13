@@ -32,7 +32,7 @@ pub(super) fn register(lua: &Lua, table: &mlua::Table, ctx: &ApiCtx) -> Reg {
             let key = camera_key(&scene, "SetViewMode", id)?;
             let mode = ViewMode::parse(&name)
                 .map_err(|e| mlua::Error::runtime(format!("Camera.SetViewMode: {e}")))?;
-            scene.view_modes.set(key, mode);
+            scene.cameras.view_modes.set(key, mode);
             Ok(())
         }),
     )?;

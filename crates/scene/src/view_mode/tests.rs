@@ -94,3 +94,16 @@ fn the_camera_doc_names_every_mode() {
         );
     }
 }
+
+#[cfg(feature = "dev")]
+#[test]
+fn a_destroyed_camera_takes_its_mode_and_the_free_view_keeps_its() {
+    let normals = ViewMode::parse("Normals").expect("listed");
+    let mut scene = crate::Scene::new();
+    let cam = scene.add_entity("Cam".into());
+    scene.cameras.view_modes.set(Some(cam), normals);
+    scene.cameras.view_modes.set(None, normals);
+    scene.destroy_entity(cam);
+    assert_eq!(scene.view_mode(Some(cam)), ViewMode::SHADED);
+    assert_eq!(scene.view_mode(None), normals);
+}

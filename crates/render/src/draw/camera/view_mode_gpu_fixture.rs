@@ -64,7 +64,10 @@ pub(super) fn centre(r: &mut Renderer, scene: &Scene) -> [u8; 3] {
 }
 
 pub(super) fn shot(r: &mut Renderer, scene: &mut Scene, cam: Option<u32>, mode: &str) -> [u8; 3] {
-    scene.view_modes.set(cam, ViewMode::parse(mode).unwrap());
+    scene
+        .cameras
+        .view_modes
+        .set(cam, ViewMode::parse(mode).unwrap());
     centre(r, scene)
 }
 

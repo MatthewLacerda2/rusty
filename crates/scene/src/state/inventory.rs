@@ -88,8 +88,8 @@ authored_fields!(scene_state {
         debug_lines: Runtime, No;
         shader_overrides: Runtime, Dropped;
         ragdolls: Runtime, Dropped;
-        // A stale count only cuts a view once more.
-        history_cuts: Frame, Dropped;
+        // A stale cut only cuts a view once more; a view mode is the session's, as Draw Mode.
+        cameras: Frame, Dropped;
         shader_time: Frame, No;
         ui_time: Frame, No;
         inspected_reflection_probe: EditRuntime, No;
@@ -105,8 +105,6 @@ authored_fields!(scene_state {
         lighting_bake_status: Frame, No;
         lighting_queue_requested: Request, No;
         lighting_queue: Frame, No;
-        // A display setting of the session's, as Unity's Draw Mode: Play, Stop and a load keep it.
-        view_modes: Frame, Dropped;
     }
 });
 

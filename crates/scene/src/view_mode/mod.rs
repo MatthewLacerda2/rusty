@@ -86,16 +86,9 @@ impl ViewModes {
 }
 
 impl crate::Scene {
-    /// What each camera entity keeps by id (its history cuts, its view mode), kept for `keep`'s.
-    pub fn retain_camera_state(&mut self, mut keep: impl FnMut(u32) -> bool) {
-        self.history_cuts.retain(&mut keep);
-        #[cfg(feature = "dev")]
-        self.view_modes.retain(keep);
-    }
-
     pub fn view_mode(&self, camera: Option<u32>) -> ViewMode {
         #[cfg(feature = "dev")]
-        return self.view_modes.of(camera);
+        return self.cameras.view_modes.of(camera);
         // lint: allow(gpu-default-only) ship stub: "Shaded", what the dev GPU tests draw with no mode set
         #[cfg(not(feature = "dev"))]
         {

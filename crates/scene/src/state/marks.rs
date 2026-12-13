@@ -115,7 +115,7 @@ pub const MARKS: &[Mark] = marks! {
     "ragdolls" => |s, b| s.ragdolls.track(b, Default::default()), s.ragdolls.animated(b).is_some();
     "debug_lines" => |s, _| s.debug_lines.push(Vec3::ZERO, Vec3::X, [1.0; 4], 7),
         s.debug_lines.lines().len() == 1;
-    "history_cuts" => |s, b| s.history_cuts.cut(Some(b)), s.history_cuts.of(Some(b)) == 1;
+    "cameras" => |s, b| s.cameras.cuts.cut(Some(b)), s.cameras.cuts.of(Some(b)) == 1;
     "shader_time" => |s, _| s.shader_time = 7.5, s.shader_time == 7.5;
     "ui_time" => |s, _| s.ui_time = 7.5, s.ui_time == 7.5;
     "inspected_reflection_probe" => |s, _| s.inspected_reflection_probe = Some(7),
@@ -149,8 +149,6 @@ pub const DEV_MARKS: &[Mark] = marks! {
     "lighting_queue_requested" => |s, _| s.lighting_queue_requested = true, s.lighting_queue_requested;
     "lighting_queue" => |s, _| s.lighting_queue = Some(QueueSpot { index: 1, total: 2, scene: "x".into() }),
         s.lighting_queue.as_ref().is_some_and(|q| q.scene == "x");
-    "view_modes" => |s, b| s.view_modes.set(Some(b), crate::view_mode::ViewMode::parse("Albedo").unwrap_or_default()),
-        !s.view_modes.of(Some(b)).shaded();
 };
 
 pub fn all() -> Vec<&'static Mark> {

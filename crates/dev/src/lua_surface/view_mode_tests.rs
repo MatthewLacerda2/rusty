@@ -38,6 +38,7 @@ fn a_view_mode_is_per_camera_and_an_unknown_name_lists_the_names() {
         .world
         .scene
         .borrow()
+        .cameras
         .view_modes
         .of(Some(cam.parse().unwrap()))
         .shaded());

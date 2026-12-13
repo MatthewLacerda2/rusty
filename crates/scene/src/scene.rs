@@ -73,10 +73,7 @@ pub struct Scene {
     pub lighting_queue_requested: bool,
     #[cfg(feature = "dev")]
     pub lighting_queue: Option<crate::lighting::bake_status::QueueSpot>,
-    #[cfg(feature = "dev")]
-    /// Each camera's debug view mode; read through `Scene::view_mode`.
-    pub view_modes: crate::view_mode::ViewModes,
-    pub history_cuts: crate::camera::HistoryCuts,
+    pub cameras: crate::camera::CameraState,
     pub shader_overrides: crate::shader_overrides::ShaderOverrides,
     pub ragdolls: crate::skeleton::RagdollRuntime,
     pub mesh_reads: crate::mesh_library::MeshReads,
@@ -85,10 +82,6 @@ pub struct Scene {
 }
 
 impl Default for Scene {
-    #[expect(
-        clippy::too_many_lines,
-        reason = "a flat one-line-per-field constructor: its length is the struct's width"
-    )]
     fn default() -> Self {
         Self {
             id: SceneId::next(),
@@ -133,9 +126,7 @@ impl Default for Scene {
             lighting_queue_requested: false,
             #[cfg(feature = "dev")]
             lighting_queue: None,
-            #[cfg(feature = "dev")]
-            view_modes: Default::default(),
-            history_cuts: Default::default(),
+            cameras: Default::default(),
             shader_overrides: Default::default(),
             ragdolls: Default::default(),
             mesh_reads: Default::default(),
