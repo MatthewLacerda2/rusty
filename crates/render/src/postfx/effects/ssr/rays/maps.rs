@@ -1,6 +1,5 @@
-//! The static materials' base colour and metallic maps in one array a ray hit reads, a
-//! layer a map at `SIZE` with mips. A metallic texel's sRGB round trip keeps it within an
-//! 8-bit step.
+//! Static materials' maps in one array a ray hit reads, a layer a map at `SIZE` with mips.
+//! A metallic texel's sRGB round trip keeps it within an 8-bit step.
 
 use std::rc::{Rc, Weak};
 
@@ -17,29 +16,34 @@ use rusty_scene::Scene;
 
 /// `ssr_rays.wgsl`'s `NO_LAYER`.
 const NO_LAYER: u32 = u32::MAX;
+/// Per [`Role`], padded to a `vec4<u32>`.
+type Layers = [u32; 4];
+const NONE: Layers = [NO_LAYER; 4];
 /// `ssr_rays.wgsl`'s `fs_resample` target.
 const SIZE: u32 = 256;
 
-/// In `rays_map_layers`' order; sorted first, a base colour keeps its layer past the limit.
+/// In `rays_map_layers`' order, which keeps a layer past the limit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Role {
     BaseColour,
+    Emissive,
     Metallic,
 }
 
 impl Role {
-    const ALL: [Role; 2] = [Role::BaseColour, Role::Metallic];
+    const ALL: [Role; 3] = [Role::BaseColour, Role::Emissive, Role::Metallic];
 
     fn map(self, m: &MaterialAsset) -> Option<&MapRef> {
         match self {
             Role::BaseColour => m.base_color_map.as_ref(),
+            Role::Emissive => m.emissive_map.as_ref(),
             Role::Metallic => m.metallic_map.as_ref(),
         }
     }
 
     fn kind(self) -> TextureKind {
         match self {
-            Role::BaseColour => TextureKind::Colour,
+            Role::BaseColour | Role::Emissive => TextureKind::Colour,
             Role::Metallic => TextureKind::Mask,
         }
     }
@@ -52,7 +56,7 @@ pub(super) struct HitMaps {
     pub repeat: wgpu::Sampler,
     texture: wgpu::Texture,
     packed: Vec<Packed>,
-    slots: Vec<[u32; 2]>,
+    slots: Vec<Layers>,
     unmipped: Vec<u32>,
 }
 
@@ -109,8 +113,8 @@ fn array(device: &wgpu::Device, layers: u32) -> wgpu::Texture {
     })
 }
 
-fn layers_buffer(device: &wgpu::Device, slots: &[[u32; 2]]) -> wgpu::Buffer {
-    let none = [[NO_LAYER; 2]];
+fn layers_buffer(device: &wgpu::Device, slots: &[Layers]) -> wgpu::Buffer {
+    let none = [NONE];
     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("SSR Rays Map Layers"),
         contents: bytemuck::cast_slice(if slots.is_empty() { &none } else { slots }),
@@ -216,7 +220,7 @@ impl Renderer {
         let textures = layered(&mut keys, limit, resident);
         self.pack_ray_maps(&textures);
         let records = &self.retained.records;
-        let mut slots = vec![[NO_LAYER; 2]; records.table().records().0.len()];
+        let mut slots = vec![NONE; records.table().records().0.len()];
         for (name, key) in worn {
             let Ok(layer) = keys.binary_search(&key) else {
                 continue;
