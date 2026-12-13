@@ -1,6 +1,7 @@
 //! Ray-traced static geometry: a two-level tree traced in `rt/trace.wgsl` on any adapter.
 
 mod ahead;
+pub mod bake;
 pub(crate) mod build;
 mod frame;
 mod gpu;

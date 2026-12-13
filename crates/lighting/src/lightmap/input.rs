@@ -60,8 +60,12 @@ impl BakeMesh {
     }
 
     pub fn run_at(&self, index: u32) -> &BakeRun {
+        &self.runs[self.run_index(index)]
+    }
+
+    pub fn run_index(&self, index: u32) -> usize {
         let k = self.runs.partition_point(|r| r.end <= index);
-        &self.runs[k.min(self.runs.len() - 1)]
+        k.min(self.runs.len() - 1)
     }
 }
 
