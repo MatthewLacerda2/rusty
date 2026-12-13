@@ -44,7 +44,7 @@ STAMP := python3 .github/scripts/gate_stamp.py
 
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
-.PHONY: help setup compile-cache check gates quick-gates stamp-begin pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene bench-ab bless-converters fuzz-lock
+.PHONY: help setup compile-cache check gates quick-gates stamp-begin pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene bench-ab bless-converters fuzz-lock
 
 help: ## List the verbs
 	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | \
@@ -463,6 +463,13 @@ review-level: ## The paths of a PR where a miss costs most, for an independent r
 # GitHub could not be read.
 rebriefs: ## Briefs per issue, re-briefs by Round and, in a window, by PR size. ARGS="--since 2026-10-29" sets the window
 	@python3 .github/scripts/rebriefs.py $(ARGS)
+
+# Joins each issue's `Launch:` comment, its pull requests' review records
+# (`Findings:` lines) and the review cap's note: per model and kind label, issues,
+# reviews per issue, bug rounds, capped (#2826). A signal, never a gate: exits 0,
+# or 2 when GitHub could not be read.
+model-report: ## Review outcomes by model and kind label, and the checkpoint that tightens the picker. ARGS="--since 2026-12-01"
+	@python3 .github/scripts/model-report.py $(ARGS)
 
 # Reads the run log of every coder routine the routines API still lists (its 20
 # newest) and keeps the numbers in .git/coder-cost.json. Needs the claude.ai login.

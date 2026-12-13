@@ -111,7 +111,7 @@ class Record(unittest.TestCase):
 
     def setUp(self):
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as text:
-            text.write("Independent review (medium: the paths named no trigger)\n\nNo findings.\n")
+            text.write("Independent review (medium: the paths named no trigger)\n\nNo findings.\n\nFindings: bug 0, edge 0, tests 0, paperwork 0, scope 0, perf 0\n")
         self.text = text.name
 
     def post(self, fake: Fake, reviewed: str = HEAD, *more: str) -> tuple[int, str, str]:

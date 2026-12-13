@@ -29,7 +29,8 @@ no harm. The answer is one of:
 reads is never typed by a model. A `round` names its `Brief` comment on its own
 line ([`ROUND_BRIEF`]), which the quiet watch reads to relaunch the coder
 (`merging/view/shepherding.py`). It refuses a text that `reviewed.decides` would
-not take as a record, and a verdict word outside `queue|round|hold`.
+not take as a record, a review record without its `Findings:` line ([`findings`]), and a
+verdict word outside `queue|round|hold`.
 
 Pure; `shepherd.py` reads GitHub for it.
 """
@@ -58,6 +59,15 @@ ROUNDS = 2
 REVIEWS = 3
 
 
+#: The kinds a review record classifies its must-fix findings by (`make model-report` counts them):
+#: `bug` a case the issue asked for and the code missed, `edge` one it did not spell out.
+FINDING_KINDS = ("bug", "edge", "tests", "paperwork", "scope", "perf")
+
+#: The machine line of a review record: `Findings: bug 0, edge 1, tests 0, paperwork 0, scope 0, perf 0`.
+FINDINGS = re.compile(r"^[ \t]*Findings:[ \t]*" + r",[ \t]*".join(f"{kind}[ \\t]+(\\d+)" for kind in FINDING_KINDS)
+                      + r"[ \t\r]*$", re.M)
+
+
 @dataclass(frozen=True)
 class Stage:
     what: str
@@ -74,6 +84,13 @@ def rounds(comments: list[dict]) -> int:
 def reviews(comments: list[dict]) -> int:
     """How many trusted records are reviews (`Independent review…`, not a `No review:` waiver)."""
     return sum(1 for c in standing.records(comments) if reviewed.REVIEWED.match(reviewed.first_line(c.get("body") or "")))
+
+
+def findings(body: str) -> dict[str, int] | None:
+    """The counts of a record's `Findings:` line by kind, or `None` for a record that has none
+    (written before the line existed) or one malformed."""
+    found = FINDINGS.findall(body or "")
+    return dict(zip(FINDING_KINDS, map(int, found[-1]))) if found else None
 
 
 def capped(comments: list[dict], word: str) -> bool:
@@ -130,6 +147,10 @@ def record(text: str, word: str, head: str, brief: str | None = None) -> str:
     if not reviewed.decides(text):
         raise ValueError("the record's first line must be `Independent review…` or `No review: <why>`"
                          " (`merging/verdict/reviewed.py`), or the queue does not read it")
+    if reviewed.REVIEWED.match(reviewed.first_line(text)) and findings(text) is None:
+        raise ValueError("a review record carries a `Findings:` line counting its must-fix findings by kind: "
+                         f"`Findings: {', '.join(f'{kind} 0' for kind in FINDING_KINDS)}` (all zeros when it has none); "
+                         "`bug` is a case the issue asked for and the code missed, `edge` one it did not spell out")
     if standing.VERDICT.search(text) or ROUND_BRIEF.search(text):
         raise ValueError("the text carries its own `Verdict:` or `Round brief:` line; leave both to this script")
     if (word == standing.ROUND) != bool(brief):

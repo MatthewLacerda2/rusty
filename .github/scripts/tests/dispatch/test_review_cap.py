@@ -54,7 +54,7 @@ class Where(unittest.TestCase):
 class Post(unittest.TestCase):
     def setUp(self):
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as text:
-            text.write("Independent review (medium: x)\n\nOne decision for the user.\n")
+            text.write("Independent review (medium: x)\n\nOne decision for the user.\n\nFindings: bug 0, edge 0, tests 0, paperwork 0, scope 0, perf 0\n")
         self.text = text.name
 
     def run_post(self, fake: Fake, word: str) -> tuple[int, list]:
