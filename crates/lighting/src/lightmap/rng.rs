@@ -30,7 +30,7 @@ impl Rng {
     }
 }
 
-/// Seeds for [`Rng::new`], which the GPU's twin takes.
+/// Seeds for the texel stream `Rng::new` starts, which the GPU's twin takes too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StreamSeeds {
     pub probes: u64,

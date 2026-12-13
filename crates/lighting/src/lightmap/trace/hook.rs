@@ -47,7 +47,7 @@ pub fn direct_texels(
     texels.iter().map(light).collect()
 }
 
-/// The first `n` draws of [`Rng::new`]`(seed, mesh, texel)`.
+/// The first `n` draws of the texel stream `Rng::new(seed, mesh, texel)`.
 pub fn rng_floats(seed: u64, mesh: u64, texel: u64, n: usize) -> Vec<f32> {
     let mut rng = Rng::new(seed, mesh, texel);
     (0..n).map(|_| rng.next_f32()).collect()
