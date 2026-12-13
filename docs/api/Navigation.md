@@ -13,9 +13,9 @@ The cells are held in **tiles** (Recast's and Unity's tiled navmesh): squares of
 `TileSize` (default `32` m, 128 by 128 cells at the default spacing) on the world lattice,
 keyed by where they sit in the world, not by the bounds. Only a tile holding a polygon exists,
 so memory follows the level's geometry, not its bounding box. Each tile is baked, saved and
-rebuilt on its own, reading its neighbours' edges, so a border is invisible to an agent: the
-spans and links are exactly those one tile over the whole level would give, and the polygons
-of neighbouring tiles join edge to edge (a path differs only as the polygons are cut). A map
+rebuilt on its own, so a border is invisible to an agent: the spans and links are exactly those
+one tile over the whole level would give, and the polygons of neighbouring tiles join through
+portals where their border edges overlap (a path may differ a little, as the polygons are cut). A map
 that grows adds tiles and rebuilds none of the rest. The path search's node budget (`MAX_SEARCH_NODES`) is per request: a very long route
 across a large map can still come back partial.
 
@@ -42,7 +42,7 @@ toggled static or active, and the area a `NavMeshModifier` bakes them as), the c
 obstacles, the area modifier volumes and the authored off-mesh links against
 what the last bake read; a link change re-snaps the links without rebaking any floor. A
 change dirties the cells its old and new footprints cover; the tiles those cells (plus the
-agent-radius erosion's reach around them) touch, and the ring of tiles around them, are
+agent-radius erosion's reach around them) touch are
 **rebuilt from the colliders**: their spans are rasterised for the rebuild and dropped once
 the polygons exist (Recast's rebuild, without Detour's tile cache). The result is exactly the
 navmesh a full bake of the scene would give. An agent re-plans only when its path crosses a
@@ -74,7 +74,7 @@ bounds edge moving through that reach rebakes the tile). It holds
 no entity id and no order: a load that renumbers the level's entities (a
 `DontDestroyOnLoad` survivor already holding one of its ids) keeps the file current. When a
 scene loads or Play starts, every tile whose fingerprint still matches is used as is and
-**only the others are rebuilt** from the colliders, with the ring of tiles around them: a file that matches the whole scene means no bake runs, so a
+**only the others are rebuilt** from the colliders: a file that matches the whole scene means no bake runs, so a
 shipped game pays no bake on a level load, and a level edited in one corner rebakes that
 corner's tiles alone, under grown bounds too. The per-tick rebake then carries on from it
 exactly as from a bake. A file with no tile still current, another spacing or tile size, or
@@ -111,12 +111,13 @@ spans split into regions (Recast's monotone partition: one run per row, so no re
 hole), each region's outline simplified to within 1.3 cells, cut into convex polygons of at
 most six corners, with a **detail mesh** that follows the ground inside each polygon (stairs,
 ramps, uneven floors) to within half a cell's side, and a bounds tree to find the polygon
-nearest a point. Where a walkable area crosses a tile's border, both tiles cut that border at
-the same corners, so the tiles join edge to edge. A polygon's detail mesh samples only the
+nearest a point. A tile reads only its own spans: where a walkable area crosses a tile's border, both tiles
+cut that border at the same 4 m lattice, and the stretches where the two edges overlap (at
+heights within a step) are the portals that join them. A polygon's detail mesh samples only the
 spans of its own region, so a bridge's polygon follows the deck, not the road under it. The
 polygons are saved in `<scene>.navmesh` and drawn by the gizmo, and **every query and agent
-reads them** (*Paths and queries*, below). A rebake rebuilds the tiles it touched and the
-ring of tiles around them, never the rest; a tile whose polygons come out the same is no
+reads them** (*Paths and queries*, below). A rebake rebuilds only the tiles it touched, never the rest (tiles join by
+overlapping portals, so a neighbour is not rebuilt); a tile whose polygons come out the same is no
 change to a search that reached it. In Play (a carving obstacle settling, a static object
 moved) that happens in the same tick, so no query meets a stale tile. In edit mode the
 touched tiles are rebuilt on the first frame that changes nothing, so dragging an object
@@ -136,7 +137,7 @@ reports*), then `grid` (`{ min, max, cellSize, width, height, tileSide }`, `min`
 span), `islands`, `offMeshLinks` (`{ generated = { drop, jump }, authored }`) and
 `colliders` (`{ count, triangles, heaviest }`: the colliders the bake read, heaviest
 first, at most 20, each `{ entity, name, triangles }`). An **island** is a walking area:
-polygons joined edge to edge, counted in the spans under them (spans under no polygon, such
+polygons joined through their edges and portals, counted in the spans under them (spans under no polygon, such
 as a column too small to make one, count as one more island); `islands` is
 `{ count, unreachable, list }`, the list
 largest first (at most 256), each `{ spans, squareMetres, min, max, centre, reachable }`
@@ -159,8 +160,10 @@ overhead. A point over no polygon (a wall, a hole) uses the nearest one, up to 5
 Paths are found as Detour finds them: **A\* over the polygons**, then **corners by the
 funnel** (Detour's `findStraightPath`), so a path across an open room is one straight run
 (two corners: start and end) and a path round a wall turns only at a corner of the eroded
-mesh. The funnel never leaves the polygons A\* chose, so the path keeps the agent-radius
-clearance the bake eroded off every wall. A move costs its straight length times the area
+mesh. Before the funnel, the corridor is shortened where a straight walk between two of its
+corners stays on the mesh over areas the corridor already crosses (Detour's
+`optimizePathVisibility`), since A\* enters each polygon at one point. The funnel never leaves
+the corridor, so the path keeps the agent-radius clearance the bake eroded off every wall. A move costs its straight length times the area
 cost of the polygon it crosses, each polygon entered on its edge where the way on bends
 least (Detour's costs, portal to portal); `Flood` and the EQS path tests measure the same
 way. A path is a table:

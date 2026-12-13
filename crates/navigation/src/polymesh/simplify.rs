@@ -1,5 +1,5 @@
-//! Recast's `rcSimplifyContour`: only walls are refined, so both sides of any other edge keep the
-//! same corners.
+//! Recast's `rcSimplifyContour`: only walls are refined; a tile-border edge is cut on a lattice so
+//! both neighbours cut it at the same points.
 
 use super::contour::RawVert;
 
@@ -12,7 +12,8 @@ pub(super) struct SVert {
     pub nei: u32,
 }
 
-pub(super) fn simplify(raw: &[RawVert], max_error: f32) -> Vec<SVert> {
+/// `lattice`: cells between the cuts of a tile-border edge.
+pub(super) fn simplify(raw: &[RawVert], max_error: f32, lattice: i32) -> Vec<SVert> {
     let n = raw.len();
     if n < 3 {
         return Vec::new();
@@ -54,10 +55,32 @@ pub(super) fn simplify(raw: &[RawVert], max_error: f32) -> Vec<SVert> {
             keep.insert(at + 1, f);
         }
     }
-    corners(raw, &keep)
+    corners(raw, &cut_borders(raw, &keep, lattice))
 }
 
-/// The kept corners, each with the edge leaving it, joined where two fall on one cell.
+/// `keep` with each tile-border edge's raw vertices on the lattice added.
+fn cut_borders(raw: &[RawVert], keep: &[usize], lattice: i32) -> Vec<usize> {
+    let n = raw.len();
+    let mut out = Vec::with_capacity(keep.len());
+    for (i, &a) in keep.iter().enumerate() {
+        out.push(a);
+        let b = keep[(i + 1) % keep.len()];
+        if lattice <= 0 || raw[(a + 1) % n].nei & super::contour::EDGE == 0 {
+            continue;
+        }
+        let along = |v: RawVert| if raw[a].x != raw[b].x { v.x } else { v.z };
+        let mut k = (a + 1) % n;
+        while k != b {
+            if along(raw[k]).rem_euclid(lattice) == 0 {
+                out.push(k);
+            }
+            k = (k + 1) % n;
+        }
+    }
+    out
+}
+
+/// The kept corners, each with its leaving edge.
 fn corners(raw: &[RawVert], keep: &[usize]) -> Vec<SVert> {
     let n = raw.len();
     let mut out: Vec<SVert> = keep
@@ -83,7 +106,7 @@ fn corners(raw: &[RawVert], keep: &[usize]) -> Vec<SVert> {
     out
 }
 
-/// Walked in one direction whichever way round the outline goes (Recast's consistent order).
+/// Walked in one direction whichever way round the outline goes.
 fn farthest(raw: &[RawVert], a: usize, b: usize) -> Option<(usize, f32)> {
     let n = raw.len();
     let (pa, pb) = (raw[a], raw[b]);

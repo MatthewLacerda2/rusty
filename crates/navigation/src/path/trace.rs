@@ -13,7 +13,7 @@ pub struct NavRaycastHit {
     pub poly: PolyRef,
 }
 
-/// Past this many polygons a walk is a hit.
+/// Past this many polygons: a hit.
 const MAX_CROSSINGS: usize = 4_096;
 
 impl NavigationGraph {
@@ -43,10 +43,22 @@ impl NavigationGraph {
     pub(crate) fn walk(
         &self,
         start: PolyRef,
-        (from, to): (Vec3, Vec3),
+        ray: (Vec3, Vec3),
         allowed: impl Fn(u8) -> bool,
     ) -> (NavRaycastHit, Option<(Vec3, Vec3)>) {
+        self.walk_through(start, ray, allowed, &mut Vec::new())
+    }
+
+    /// [`Self::walk`], pushing each polygon the ray stood in to `crossed`.
+    pub(crate) fn walk_through(
+        &self,
+        start: PolyRef,
+        (from, to): (Vec3, Vec3),
+        allowed: impl Fn(u8) -> bool,
+        crossed: &mut Vec<PolyRef>,
+    ) -> (NavRaycastHit, Option<(Vec3, Vec3)>) {
         let mut on = start;
+        crossed.push(on);
         let mut entered = 0.0;
         for _ in 0..MAX_CROSSINGS {
             let Some((t, edge)) = self.exit(on, from, to) else {
@@ -56,7 +68,7 @@ impl NavigationGraph {
                 return (self.stop(on, to, false), None);
             };
             let at = from.lerp(to, t);
-            // Through a vertex, any edge holding it may lead on: take the furthest walk.
+            // Through a vertex: the furthest walk.
             let mut next: Option<(f32, PolyRef)> = None;
             for p in self.portals(on) {
                 if !allowed(self.poly_area(p.to)) || !on_portal(xz(p.a), xz(p.b), xz(at)) {
@@ -75,6 +87,7 @@ impl NavigationGraph {
                 return (self.stop(on, at, true), Some(wall));
             };
             (on, entered) = (to_poly, t);
+            crossed.push(on);
         }
         (self.stop(on, from.lerp(to, entered), true), None)
     }
@@ -128,7 +141,7 @@ impl NavigationGraph {
     }
 }
 
-/// On the portal, not merely beside it: the next edge's portal holds only their shared vertex.
+/// On the portal, not merely beside it.
 fn on_portal(a: glam::Vec2, b: glam::Vec2, p: glam::Vec2) -> bool {
     let d = b - a;
     let len = d.length_squared();

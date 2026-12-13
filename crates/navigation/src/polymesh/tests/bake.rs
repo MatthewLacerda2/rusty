@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::{across, baked, floored, polygons};
+use super::{baked, floored, polygons};
 use crate::test_support::add_box;
 use crate::TILE_EDGE;
 
@@ -23,24 +23,28 @@ fn cluttered() -> rusty_scene::Scene {
 }
 
 #[test]
-fn neighbouring_tiles_border_edges_match_vertex_for_vertex() {
+fn neighbouring_tiles_portals_cover_every_border_edge_they_share() {
     let g = baked(&cluttered());
     let mut edges = 0;
-    for (key, m) in g.polygon_tiles() {
-        for p in &m.polys {
-            let n = p.count as usize;
-            for e in 0..n {
-                if p.neis[e] & TILE_EDGE == 0 || p.neis[e] == crate::NO_NEIGHBOUR {
-                    continue;
-                }
-                let w = |i: usize| m.world(m.verts[p.verts[i] as usize]);
-                let (a, b) = (w(e), w((e + 1) % n));
-                assert!(
-                    across(&g, key, a, b, p.neis[e] & 3).is_some(),
-                    "tile {key:?}: border edge {a} → {b} has no twin"
-                );
-                edges += 1;
+    for r in g.poly_refs() {
+        let Some((m, p)) = g.poly(r) else { continue };
+        let n = p.count as usize;
+        let portals = g.portals(r);
+        for e in 0..n {
+            if p.neis[e] & TILE_EDGE == 0 || p.neis[e] == crate::NO_NEIGHBOUR {
+                continue;
             }
+            let w = |i: usize| m.world(m.verts[p.verts[i] as usize]);
+            let (a, b) = (w(e), w((e + 1) % n));
+            let covered: f32 = (portals.iter().filter(|q| q.edge == e))
+                .map(|q| q.a.distance(q.b))
+                .sum();
+            assert!(
+                (covered - a.distance(b)).abs() < 0.01,
+                "tile {:?}: border edge {a} → {b} is covered {covered} m",
+                r.tile
+            );
+            edges += 1;
         }
     }
     assert!(edges > 20, "the level crosses tile borders: {edges}");

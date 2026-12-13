@@ -1,5 +1,5 @@
 //! A refused file changes nothing; else tiles whose fingerprint matches are installed and the rest
-//! rebuilt from the colliders, with their ring. Authored links are re-snapped, not saved.
+//! rebuilt from the colliders. Authored links are re-snapped, not saved.
 //!
 //! stored-format: the `<scene>.navmesh` bytes and their fingerprint
 
