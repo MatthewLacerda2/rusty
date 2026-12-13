@@ -74,9 +74,12 @@ fn reimport_where(
         let asset = imported
             .entry(reference.path)
             .or_insert_with_key(|file| rusty_asset::imported(Path::new(file)).ok());
-        let sub = asset
-            .as_ref()
-            .and_then(|a| Some((a.sub_mesh(&reference.sub_object)?, a.revision)));
+        let sub = asset.as_ref().and_then(|a| {
+            Some((
+                a.sub_mesh(&reference.sub_object)?,
+                a.revision_of(&reference.sub_object)?,
+            ))
+        });
         let linked = scene.world.prefab_link(id).is_some();
         let before = linked.then(|| scene.world.reference_document(id)).flatten();
         if sub.is_some_and(|sub| reimport_entity_mesh(scene, id, sub, rig)) {
