@@ -116,10 +116,8 @@ avoid:
   generated, so two component branches touch different lines; what still
   collides is each one's hand-written rows (`inspect!`, `snapshot!`,
   `AddEntry`) when they share an area file;
-- `crates/edit/src/serialize.rs`'s `apply` and `crates/scene/src/undo/level.rs`'s list: every
-  saved `Scene` field adds a line to both, so two such branches pass clippy's
-  50-line cap in `apply`; the level list's check test asks the
-  second to land for its field;
+- `crates/edit/src/serialize.rs`'s `apply`: every saved `Scene` field adds a line
+  to it, so two such branches pass clippy's 50-line cap there;
 - `crates/script/src/api/mod.rs`, `crates/script/src/scripting/callbacks.rs`;
 - `crates/app/src/registry.rs`'s `build()`, where order *is* execution order, so a merge
   that reorders it changes behaviour silently;

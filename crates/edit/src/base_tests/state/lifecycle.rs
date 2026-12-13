@@ -42,9 +42,7 @@ fn every_lifecycle_keeps_every_class_promise() {
     for mark in all() {
         let field = field_of(mark);
         for lifecycle in Lifecycle::ALL {
-            let Some(outcome) = run(lifecycle, mark) else {
-                continue;
-            };
+            let outcome = run(lifecycle, mark);
             observed.push(Observed {
                 mark: mark.name,
                 class: mark.part.unwrap_or(field.class),

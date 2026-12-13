@@ -27,11 +27,13 @@ pub fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) {
             .inner;
         let i = ui.checkbox(&mut interactable, "Interactable").changed();
         let b = ui.checkbox(&mut blocks, "Blocks Raycasts").changed();
-        if let (true, Some(mut g)) = (a || i || b, world.canvas_group_mut(id)) {
-            group_ops::set_alpha(&mut g, alpha);
-            group_ops::set_interactable(&mut g, interactable);
-            group_ops::set_blocks_raycasts(&mut g, blocks);
-            changed = true;
+        if a || i || b {
+            if let Some(mut g) = world.canvas_group_mut(id) {
+                group_ops::set_alpha(&mut g, alpha);
+                group_ops::set_interactable(&mut g, interactable);
+                group_ops::set_blocks_raycasts(&mut g, blocks);
+                changed = true;
+            }
         }
     });
     if remove {

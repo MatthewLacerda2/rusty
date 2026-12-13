@@ -50,7 +50,7 @@ impl Rig {
                 }
             });
         ctx.end_pass().textures_delta.clear();
-        scene.commit_edits(None);
+        scene.commit_edits();
         editor.follow_edits(scene);
     }
 
@@ -80,15 +80,12 @@ impl Rig {
             .expect("the Edit menu is open")
     }
 
-    /// The crate and its lid are gone, the selection cleared, and Undo brings
-    /// both back.
-    fn assert_deleted_then_undone(mut self) {
+    /// The crate and its lid are gone, the selection cleared, the scene unsaved.
+    fn assert_deleted(self) {
         let alive = |s: &Scene| self.ids.map(|id| s.world.contains(id));
         assert_eq!(alive(&self.scene), [false, false], "the subtree goes");
         assert_eq!(self.editor.selected_entity_id, None);
         assert!(self.editor.is_dirty);
-        self.scene.undo();
-        assert_eq!(alive(&self.scene), [true, true], "one Undo step");
     }
 }
 
@@ -104,7 +101,7 @@ fn key(key: Key, modifiers: Modifiers) -> Vec<Event> {
 }
 
 #[test]
-fn edit_delete_removes_the_selection_and_undo_brings_it_back() {
+fn edit_delete_removes_the_selection_and_marks_the_scene() {
     let mut rig = Rig::new();
     // The menu bar's Area takes a sizing pass before it lays out where it clicks.
     rig.frame(vec![], false);
@@ -114,7 +111,7 @@ fn edit_delete_removes_the_selection_and_undo_brings_it_back() {
     rig.frame(vec![], false);
     let item = rig.delete_item();
     rig.click(item);
-    rig.assert_deleted_then_undone();
+    rig.assert_deleted();
 }
 
 #[test]
@@ -126,5 +123,5 @@ fn the_delete_key_removes_the_selection_unless_a_text_field_has_it() {
     // A fresh context: the text field loses the keyboard.
     rig.ctx = egui::Context::default();
     rig.frame(key(Key::Delete, Modifiers::NONE), false);
-    rig.assert_deleted_then_undone();
+    rig.assert_deleted();
 }

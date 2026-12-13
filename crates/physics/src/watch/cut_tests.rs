@@ -1,7 +1,7 @@
 //! A stated teleport (`World::cut_pose`) puts a dynamic or kinematic body at its
 //! Transform, velocity kept (`PhysicsWorld::warp_bodies`). Its cursor opens with the
 //! world, not with the lazy change watch, so a teleport in a script's `Start` lands; a log
-//! it cannot read (an Undo step, a clear) warps every dynamic body, since the Transform is
+//! it cannot read (a clear, a rewind) warps every dynamic body, since the Transform is
 //! then the authority.
 use glam::Vec3;
 
@@ -74,7 +74,7 @@ fn a_log_nobody_can_read_puts_every_dynamic_body_where_its_transform_says() {
     physics.step(&mut scene, DT);
     moved(&mut scene, id, Vec3::new(0.0, 50.0, 0.0));
     scene.world.cut_pose(id);
-    scene.world.rewind_changes(); // an Undo step: every cursor reads Rebuild
+    scene.world.rewind_changes(); // every cursor reads Rebuild, as after a clear
     physics.step(&mut scene, DT);
     assert_eq!(y(&scene, id), 50.0, "the Transform is the authority");
 }

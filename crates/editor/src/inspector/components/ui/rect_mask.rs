@@ -33,9 +33,11 @@ pub fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) {
                 ui.add(drag).changed()
             })
             .inner;
-        if let (true, Some(mut m)) = (soft, world.rect_mask_mut(id)) {
-            mask_ops::set_feather(&mut m, feather);
-            changed = true;
+        if soft {
+            if let Some(mut m) = world.rect_mask_mut(id) {
+                mask_ops::set_feather(&mut m, feather);
+                changed = true;
+            }
         }
     });
     if remove {
@@ -52,9 +54,11 @@ pub fn draw_mask(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) {
     let mut changed = false;
     component_card(ui, icon::CIRCLE_DASHED, "Mask", Some(&mut remove), |ui| {
         let toggled = ui.checkbox(&mut show, "Show Mask Graphic").changed();
-        if let (true, Some(mut m)) = (toggled, world.mask_mut(id)) {
-            mask_ops::set_show_mask_graphic(&mut m, show);
-            changed = true;
+        if toggled {
+            if let Some(mut m) = world.mask_mut(id) {
+                mask_ops::set_show_mask_graphic(&mut m, show);
+                changed = true;
+            }
         }
     });
     if remove {

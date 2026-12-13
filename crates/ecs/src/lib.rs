@@ -21,9 +21,6 @@ mod descendants_tests;
 mod despawn;
 mod funnel;
 mod handles;
-pub mod journal;
-#[cfg(test)]
-mod journal_tests;
 mod names;
 #[cfg(test)]
 mod names_tests;
@@ -41,6 +38,8 @@ mod static_revision_tests;
 pub mod walks;
 pub mod world;
 mod world_space;
+#[cfg(test)]
+mod writes_tests;
 
 pub use access::{CompMut, CompRef};
 pub use bundle::{DocumentCursors, Documents, Refreshed, SavedDocuments};
@@ -49,7 +48,6 @@ pub use changes::{
     StaticSet, WorldPose,
 };
 pub use descendants::{Descendants, HierarchyPath};
-pub use journal::{Journaled, Recorded};
 pub use world::World;
 pub use world_space::{ColliderMut, TransformMut};
 

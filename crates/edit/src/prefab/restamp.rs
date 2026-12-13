@@ -11,7 +11,7 @@ use crate::prefab::source::{is_model_source, node_paths, read_source};
 use rusty_scene::rehydrate::Imports;
 use rusty_scene::Scene;
 
-/// No Undo step when an instance is rebuilt; with none linked, `refit` runs in the caller's step.
+/// An instance rebuilt is no edit; with none linked, `refit` runs in the caller's edit window.
 /// Takes each instance's edits as overrides against the model as it was, runs `refit`, then
 /// rebuilds each from the model as it imports now. `refit` skips static meshed parts, rebuilt
 /// anyway, and gone nodes; a skinned part is left to it: its rig and bones are the refit's.

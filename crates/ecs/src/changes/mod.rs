@@ -1,7 +1,7 @@
 //! Change detection, as Bevy's `Changed<T>`: one log per channel, read through cursors. A mutable
 //! borrow counts as a change (over-reporting is safe; a missed write is the bug). A read answers
-//! the ids stamped since, ascending, or `Rebuild` after a clear, restore, Undo step or a dropped
-//! tail.
+//! the ids stamped since, ascending, or `Rebuild` after a clear, a read from another World or a
+//! dropped tail.
 
 #[cfg(test)]
 mod carried_tests;
@@ -89,7 +89,6 @@ pub(crate) struct ChangeLogs {
     logs: Vec<Log>,
     index: Vec<u32>,
     names: Vec<&'static str>,
-    rewinds: u64,
     scratch: stamp::Scratch,
     static_geometry: u64,
 }
@@ -108,7 +107,6 @@ impl Default for ChangeLogs {
             logs: Vec::new(),
             index: Vec::new(),
             names: Vec::new(),
-            rewinds: 0,
             scratch: Default::default(),
             static_geometry: 0,
         };
@@ -142,7 +140,6 @@ impl ChangeLogs {
 
     pub(crate) fn new_epoch(&mut self) {
         self.epoch = fresh_epoch();
-        self.rewinds += 1;
         self.static_geometry += 1;
         self.logs.iter_mut().for_each(Log::reset);
     }
@@ -153,14 +150,10 @@ impl ChangeLogs {
 }
 
 impl World {
+    /// A test hook: every cursor reads `Rebuild` next.
+    #[doc(hidden)]
     pub fn rewind_changes(&mut self) {
         self.changes.get_mut().new_epoch();
-    }
-
-    /// A test hook: `scene::undo`'s tests count the rewinds a step costs.
-    #[doc(hidden)]
-    pub fn change_rewinds(&self) -> u64 {
-        self.changes.borrow().rewinds
     }
 
     pub fn change_cursor<T: Channel>(&self) -> Cursor<T> {

@@ -49,20 +49,9 @@ pub fn scene_digest(scene: &Scene) -> String {
     rows.collect()
 }
 
-/// The shared World edit, then what a scene Undo adds: an undone entity's parent lists it again.
+/// The shared World edit.
 pub fn world_op(w: &mut rusty_ecs::World, op: &ops::Op) {
-    use ops::{Edit, Op};
-    let undone = match op {
-        Op::On(i, Edit::UndoFlip | Edit::UndoDespawn) => w.ids().get(*i).copied(),
-        _ => None,
-    };
     ops::apply(w, op);
-    if let Some(e) = undone {
-        if let Some(p) = w.parent_id(e).filter(|&p| !w.children(p).contains(&e)) {
-            w.add_child(p, e);
-        }
-        w.rewind_changes();
-    }
 }
 
 /// As exact text: `{:?}` prints an `f32` that reads back to the same bits.

@@ -66,7 +66,7 @@ impl DocumentCursors {
         }
     }
 
-    /// `None`: every entity (a clear, a restore, an Undo step).
+    /// `None`: every entity (a clear, another World).
     pub fn read(&mut self, world: &World) -> Option<BTreeSet<u32>> {
         let mut ids = Some(BTreeSet::new());
         read(world, &mut self.core, &mut ids);

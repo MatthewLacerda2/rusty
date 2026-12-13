@@ -3,7 +3,7 @@ use super::ops::{apply, Edit, Op};
 use crate::{Activity, World, WorldPose};
 
 #[test]
-fn undoing_a_despawn_keeps_the_child_in_its_parents_subtree() {
+fn a_revived_parent_keeps_its_live_child_in_its_subtree() {
     use Edit::*;
     let ops = [
         Op::Spawn,
@@ -11,7 +11,7 @@ fn undoing_a_despawn_keeps_the_child_in_its_parents_subtree() {
         Op::On(0, Adopt(true)),
         Op::On(1, Despawn),
         Op::On(0, Adopt(false)),
-        Op::On(0, UndoDespawn),
+        Op::On(0, Revive),
         Op::Read,
         Op::On(2, SetActive(true)),
         Op::Read,

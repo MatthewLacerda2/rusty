@@ -114,7 +114,7 @@ mod tests {
     use rusty_components::MaterialComponent;
 
     #[test]
-    fn ask_then_delete_then_undo_round_trips_the_library() {
+    fn ask_then_delete_takes_the_material_out_of_the_library() {
         let mut editor = EditorUi::new(Default::default());
         let mut scene = Scene::new();
         scene.materials.insert("tile".into(), Default::default());
@@ -131,30 +131,6 @@ mod tests {
         assert!(apply(&mut editor, &mut scene, delete));
         assert!(editor.material_delete.confirm.is_none());
         assert!(!scene.materials.contains_key("tile"));
-    }
-
-    #[test]
-    fn the_editors_undo_takes_a_delete_back() {
-        let mut editor = EditorUi::new(Default::default());
-        let mut scene = Scene::new();
-        scene.materials.insert("tile".into(), Default::default());
-        let id = scene.add_entity("Floor".into());
-        scene
-            .world
-            .set_material(id, Some(MaterialComponent::new("tile")));
-        let before = rusty_edit::to_scene_data(&scene);
-
-        scene.begin_edits();
-        let delete = MaterialAction::Delete("tile".into());
-        assert!(apply(&mut editor, &mut scene, delete));
-        scene.commit_edits(None);
-        scene.undo();
-        assert_eq!(scene.world.material(id).unwrap().first(), "tile");
-        let after = rusty_edit::to_scene_data(&scene);
-        assert_eq!(
-            serde_json::to_value(after).ok(),
-            serde_json::to_value(before).ok()
-        );
     }
 
     #[test]

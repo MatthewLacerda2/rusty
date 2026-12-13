@@ -81,7 +81,7 @@ fn fresh_baselines(
     let mut docs: Vec<Entity> = scratch
         .entity_ids()
         .into_iter()
-        .filter_map(|id| scratch.world.record(id).map(|r| r.doc))
+        .filter_map(|id| scratch.world.bare_document(id))
         .collect();
     scratch.bone_doc_refs(&mut docs);
     let mut out = BTreeMap::new();

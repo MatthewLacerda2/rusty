@@ -1,6 +1,5 @@
-//! Drawing the editor is no edit: the Inspector borrows a selected
-//! entity's components mutably every frame to show them, and a frame that only
-//! shows must leave the Undo history as it was, whatever the entity carries.
+//! Drawing the editor is no edit: a frame that only shows leaves the unsaved mark
+//! off, whatever the selected entity carries.
 
 use super::EditorUi;
 use rusty_edit::authoring::{add_component, create_entity, ComponentKind, Primitive};
@@ -8,8 +7,8 @@ use rusty_navigation::NavigationGraph;
 use rusty_scene::Scene;
 use rusty_script::scripting::ConsoleLogs;
 
-/// One editor frame with no input, recorded as a full edit.
-fn idle_frame(editor: &mut EditorUi, scene: &mut Scene) {
+/// One editor frame with no input, recorded as a full edit: whether an edit landed.
+fn idle_frame(editor: &mut EditorUi, scene: &mut Scene) -> bool {
     let ctx = egui::Context::default();
     let mut nav = NavigationGraph::from_scene(scene);
     let (mut console, mut playing) = (ConsoleLogs::new(), false);
@@ -17,11 +16,11 @@ fn idle_frame(editor: &mut EditorUi, scene: &mut Scene) {
     ctx.begin_pass(egui::RawInput::default());
     editor.draw(&ctx, scene, &mut console, &mut nav, &mut playing, None);
     ctx.end_pass().textures_delta.clear();
-    scene.commit_edits(None);
+    scene.commit_edits()
 }
 
 #[test]
-fn showing_a_fully_dressed_entity_records_no_step() {
+fn showing_a_fully_dressed_entity_is_no_edit() {
     let mut scene = Scene::new();
     let id = create_entity(&mut scene, "Everything", Some(Primitive::Box));
     let kinds = [
@@ -42,16 +41,14 @@ fn showing_a_fully_dressed_entity_records_no_step() {
     }
     let mut editor = EditorUi::new(Default::default());
     editor.selected_entity_id = Some(id);
-    for _ in 0..3 {
-        idle_frame(&mut editor, &mut scene);
+    for frame in 0..3 {
+        let edited = idle_frame(&mut editor, &mut scene);
+        assert!(
+            !edited,
+            "frame {frame}: a frame that only shows edits nothing"
+        );
     }
-    assert_eq!(
-        scene.undo_name(),
-        None,
-        "a frame that only shows edits nothing"
-    );
     // Nothing selected: the Inspector shows Scene Settings.
     editor.selected_entity_id = None;
-    idle_frame(&mut editor, &mut scene);
-    assert_eq!(scene.undo_name(), None);
+    assert!(!idle_frame(&mut editor, &mut scene));
 }

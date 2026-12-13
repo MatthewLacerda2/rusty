@@ -37,7 +37,7 @@ pub fn write_unsaved(
 }
 
 /// `None`: the scene matches its file; its folder is settled up to this run's newest backup
-/// there, so none holding edits since undone is offered, and an earlier run's newer one is.
+/// there, so none holding edits since reverted is offered, and an earlier run's newer one is.
 pub fn write_pending(dir: &Path, pending: Pending, now_ms: u64) -> Result<Option<PathBuf>, String> {
     let (scene, recorded) = (pending.scene.clone(), pending.recorded.clone());
     let mut data = pending.finish();

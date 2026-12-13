@@ -98,7 +98,7 @@ fn an_activity_toggle_above_a_static_collider_is_a_change() {
 fn a_rewound_or_cleared_world_is_a_change() {
     let (mut scene, mut g, ..) = yard();
     scene.world.rewind_changes();
-    assert!(!still(&mut scene, &mut g), "an Undo step");
+    assert!(!still(&mut scene, &mut g), "a rewind");
     let entities = scene.world.collect_entities();
     scene.world.clear();
     entities

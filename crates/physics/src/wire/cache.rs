@@ -1,7 +1,7 @@
 //! A wire is rebuilt when an input of its shape moves: the Collider, the entity's
 //! Mesh or CharacterController, the world scale (within a relative 1e-5, so a turning
 //! parent's float noise is no change) and whether its body is dynamic (a concave mesh is
-//! decomposed on one). A log that cannot say (a load, an Undo, another scene) forgets every wire.
+//! decomposed on one). A log that cannot say (a load, another scene) forgets every wire.
 //! A mesh physics refuses is kept as refused, so its warning is logged once per change.
 
 use std::collections::BTreeMap;

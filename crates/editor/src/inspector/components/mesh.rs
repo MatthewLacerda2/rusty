@@ -4,7 +4,7 @@ use super::card::{component_card, remove_component};
 use super::particles::widgets::combo;
 use crate::widgets::DragRange;
 use rusty_components::mesh::primitives::MAX_PLANE_SUBDIVISIONS;
-use rusty_components::{ReceiveGi, ShadowCasting};
+use rusty_components::{MeshComponent, ReceiveGi, ShadowCasting};
 use rusty_edit::authoring::rendering::mesh as mesh_ops;
 use rusty_edit::authoring::ComponentKind;
 
@@ -60,17 +60,7 @@ pub fn draw_mesh(
             }
         }
     });
-    if let (Some(n), Some(mut mesh)) = (subdivide, world.mesh_mut(id)) {
-        // lint: allow(dropped-result) the drag's range and the Plane-only row leave the op nothing to refuse
-        let _ = mesh_ops::set_subdivisions(&mut mesh, n);
-    }
-    if let (Some(mode), Some(mut mesh)) = (casting, world.mesh_mut(id)) {
-        mesh_ops::set_cast_shadows(&mut mesh, mode);
-    }
-    if let (Some((distance, size)), Some(mut mesh)) = (culling, world.mesh_mut(id)) {
-        mesh_ops::set_max_draw_distance(&mut mesh, distance);
-        mesh_ops::set_min_screen_size(&mut mesh, size);
-    }
+    apply_shape(world, id, subdivide, casting, culling);
     apply_lighting(world, id, receive, lightmap_scale);
     if remove {
         remove_component(world, id, ComponentKind::Mesh);
@@ -101,17 +91,50 @@ fn drag_row(
     .inner
 }
 
+fn apply_shape(
+    world: &mut rusty_ecs::World,
+    id: u32,
+    subdivide: Option<u32>,
+    casting: Option<ShadowCasting>,
+    culling: Option<(f32, f32)>,
+) {
+    if let Some(n) = subdivide {
+        edit_mesh(world, id, |mesh| {
+            // lint: allow(dropped-result) the drag's range and the Plane-only row leave the op nothing to refuse
+            let _ = mesh_ops::set_subdivisions(mesh, n);
+        });
+    }
+    if let Some(mode) = casting {
+        edit_mesh(world, id, |mesh| mesh_ops::set_cast_shadows(mesh, mode));
+    }
+    if let Some((distance, size)) = culling {
+        edit_mesh(world, id, |mesh| {
+            mesh_ops::set_max_draw_distance(mesh, distance);
+            mesh_ops::set_min_screen_size(mesh, size);
+        });
+    }
+}
+
 fn apply_lighting(
     world: &mut rusty_ecs::World,
     id: u32,
     receive: Option<ReceiveGi>,
     scale: Option<f32>,
 ) {
-    if let (Some(gi), Some(mut mesh)) = (receive, world.mesh_mut(id)) {
-        mesh_ops::set_receive_gi(&mut mesh, gi);
+    if let Some(gi) = receive {
+        edit_mesh(world, id, |mesh| mesh_ops::set_receive_gi(mesh, gi));
     }
-    if let (Some(scale), Some(mut mesh)) = (scale, world.mesh_mut(id)) {
-        mesh_ops::set_scale_in_lightmap(&mut mesh, scale);
+    if let Some(scale) = scale {
+        edit_mesh(world, id, |mesh| {
+            mesh_ops::set_scale_in_lightmap(mesh, scale)
+        });
+    }
+}
+
+/// A mutable borrow is a write (`World::writes`): taken only for a change.
+fn edit_mesh(world: &mut rusty_ecs::World, id: u32, edit: impl FnOnce(&mut MeshComponent)) {
+    if let Some(mut mesh) = world.mesh_mut(id) {
+        edit(&mut mesh);
     }
 }
 

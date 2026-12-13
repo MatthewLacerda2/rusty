@@ -74,28 +74,6 @@ fn a_reimport_reaches_every_instance_and_they_share_it() {
 }
 
 #[test]
-fn an_undo_that_keeps_the_live_mesh_keeps_it_shared() {
-    let (mut scene, ids, path) = level("rusty_sharing_undo", 2);
-    scene.begin_edits();
-    scene.world.transform_mut(ids[0]).unwrap().position.x = 3.0;
-    scene.commit_edits(None);
-    let from = copies();
-    assert!(scene.undo().is_some());
-    assert_eq!(
-        copies() - from,
-        0,
-        "the live geometry is adopted, not copied"
-    );
-    let buffers = cached(&path);
-    for &id in ids.iter() {
-        assert!(
-            shares(&scene, id, &buffers),
-            "entity {id}: the cache's buffers"
-        );
-    }
-}
-
-#[test]
 fn play_then_stop_leaves_every_instance_on_the_caches_buffers() {
     let (mut scene, ids, path) = level("rusty_sharing_stop", 4);
     let snapshot = crate::snapshot::SceneSnapshot::capture(&scene);

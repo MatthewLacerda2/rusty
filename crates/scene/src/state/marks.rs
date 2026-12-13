@@ -129,14 +129,14 @@ pub const MARKS: &[Mark] = marks! {
         s.is_disk_text("marked.scene", "marked");
     "bake_files" => |s, _| s.bake_files.loaded(std::path::Path::new("marked.occlusion"), None, None),
         s.bake_files.has(std::path::Path::new("marked.occlusion"));
-    "history" => |s, b| {
+    "edits" => |s, b| {
             s.begin_edits();
             if let Some(mut t) = s.world.transform_mut(b) {
                 t.position.y = 2.0;
             }
-            s.commit_edits(Some("Marked"))
+            s.commit_edits()
         },
-        s.undo_name() == Some("Marked") && s.world.contains(b);
+        s.edit_landed() && s.world.contains(b);
 };
 
 #[cfg(feature = "dev")]

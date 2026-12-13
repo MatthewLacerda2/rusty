@@ -99,16 +99,15 @@ fn an_overwrite_stamps_the_columns_it_dropped_and_the_ones_it_gained() {
 }
 
 #[test]
-fn a_restored_entity_is_stamped_on_its_columns() {
+fn a_revived_entity_is_stamped_on_its_columns() {
     let mut w = World::new();
     let id = w.next_id();
     let mut doc = casing(id);
     doc.nav_mesh_modifier = Some(NavMeshModifierComponent::default());
     w.insert_entity(doc.clone());
-    let seq = w.seq(id).expect("live");
     w.despawn(id);
     let mut c = Cursors::open(&w);
-    w.restore_entity(doc, seq);
+    w.insert_entity(doc);
     let [collider, _, text, modifier, _] = c.read(&w);
     assert_eq!([collider, modifier], [ids(&[id]), ids(&[id])]);
     assert_eq!(text, ids(&[]));

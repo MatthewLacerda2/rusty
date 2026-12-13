@@ -70,8 +70,8 @@ fn scene_save_of_a_loaded_file_spelled_another_way_saves_that_scene() {
 }
 
 #[test]
-fn an_edit_mode_unload_from_the_console_is_no_undo_step() {
-    let [base, a, _] = scenes("authoring_unload_undo");
+fn an_edit_mode_unload_from_the_console_leaves_the_base_file_as_saved() {
+    let [base, a, _] = scenes("authoring_unload_base");
     let before = std::fs::read_to_string(&base).unwrap();
     let (mut gw, _) = world_at(&base);
     gw.init_edit_runtime().unwrap();
@@ -79,8 +79,6 @@ fn an_edit_mode_unload_from_the_console_is_no_undo_step() {
     // The active scene's fog is A's; the unload brings the base's back.
     eval(&gw, &format!("Scene.SetActiveScene('{a}')"));
     eval(&gw, &format!("Scene.Unload('{a}')"));
-    assert_eq!(gw.scene().borrow().undo_name(), None, "no level step");
-    assert_eq!(gw.scene().borrow_mut().undo(), None);
     eval(&gw, "Scene.Save()");
     let after = std::fs::read_to_string(&base).unwrap();
     assert_eq!(after, before, "none of A's settings reach the base");

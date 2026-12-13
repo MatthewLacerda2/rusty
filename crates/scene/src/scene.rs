@@ -78,7 +78,7 @@ pub struct Scene {
     pub ragdolls: crate::skeleton::RagdollRuntime,
     pub mesh_reads: crate::mesh_library::MeshReads,
     pub(crate) disk_text: crate::io::DiskText,
-    pub(crate) history: crate::undo::UndoStack,
+    pub(crate) edits: crate::edits::EditWindow,
 }
 
 impl Default for Scene {
@@ -131,7 +131,7 @@ impl Default for Scene {
             ragdolls: Default::default(),
             mesh_reads: Default::default(),
             disk_text: Default::default(),
-            history: Default::default(),
+            edits: Default::default(),
         }
     }
 }

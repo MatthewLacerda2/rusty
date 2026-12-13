@@ -100,7 +100,7 @@ fn gpu_a_move_re_places_the_moved_subtree_alone() {
 }
 
 #[test]
-fn gpu_an_undo_and_a_load_rebuild_what_a_fresh_build_holds() {
+fn gpu_a_rewind_and_a_load_rebuild_what_a_fresh_build_holds() {
     let Some((mut r, pair)) = crate::test_gpu::headless_pair_or_skip(RES, RES) else {
         return;
     };
@@ -109,8 +109,8 @@ fn gpu_an_undo_and_a_load_rebuild_what_a_fresh_build_holds() {
     let id = scene.world.ids_with_mesh()[2];
     scene.world.transform_mut(id).unwrap().position = Vec3::new(0.0, 2.0, -3.0);
     scene.world.rewind_changes();
-    let (_, undone) = frame(&mut r, &scene);
-    assert_eq!(extracted(&undone), (6, 0), "an Undo rebuilds");
+    let (_, rewound) = frame(&mut r, &scene);
+    assert_eq!(extracted(&rewound), (6, 0), "a rewind rebuilds");
     assert_eq!(held(&r, &scene), fresh(&mut r, &scene));
     let mut loaded = yard(6);
     loaded.world.transform_mut(id).unwrap().position = Vec3::new(0.0, 2.0, -3.0);

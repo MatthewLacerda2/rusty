@@ -43,7 +43,7 @@ fn cursors_on_one_channel_read_at_their_own_pace() {
 }
 
 #[test]
-fn a_cleared_world_an_undo_step_and_another_world_read_rebuild() {
+fn a_cleared_world_a_rewind_and_another_world_read_rebuild() {
     let (mut w, _) = world_of(2);
     let mut cursor = w.change_cursor::<TransformComponent>();
     w.clear();
@@ -56,17 +56,17 @@ fn a_cleared_world_an_undo_step_and_another_world_read_rebuild() {
 
     let (mut w, ids) = world_of(2);
     let mut cursor = w.change_cursor::<TransformComponent>();
-    let recorded = w.record(ids[1]).expect("live");
+    let doc = w.entity_document(ids[1]).expect("live");
     w.despawn(ids[1]);
     let _ = w.changes(&mut cursor);
-    w.restore_entity(recorded.doc, recorded.seq);
+    w.insert_entity(doc);
     assert_eq!(
         w.changes(&mut cursor),
         Changes::Ids(vec![ids[1]]),
-        "restored"
+        "revived"
     );
     w.rewind_changes();
-    assert_eq!(w.changes(&mut cursor), Changes::Rebuild, "an Undo step");
+    assert_eq!(w.changes(&mut cursor), Changes::Rebuild, "rewound");
 
     let (other, _) = world_of(1);
     assert_eq!(

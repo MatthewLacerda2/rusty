@@ -33,7 +33,7 @@ impl Scene {
         }
         if playing && !self.playing {
             self.loads.enter_play();
-            self.clear_undo();
+            self.forget_edits();
             self.forget_perception();
         }
         if !playing && self.playing {
@@ -91,9 +91,7 @@ impl Scene {
             !(self.playing && why == Despawn::EditMode),
             "an edit-mode despawn of {ids:?} in Play skips script teardown; use Scene::destroy"
         );
-        // Taken before the World forgets them, so Undo can bring them back.
-        let decals = self.decals.take_owned(ids);
-        self.keep_dropped(ids, decals);
+        self.decals.drop_owned(ids);
         let orphans: Vec<(u32, Option<super::membership::Member>)> = ids
             .iter()
             .flat_map(|&id| self.world.children(id))

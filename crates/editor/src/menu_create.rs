@@ -82,7 +82,7 @@ mod tests {
 
         scene.begin_edits();
         spawn(&mut editor, &mut scene, "GameObject", None);
-        scene.commit_edits(None);
+        scene.commit_edits();
         let empty = editor.selected_entity_id.expect("empty selected");
         let empty_is_bare = !scene.world.has_mesh(empty) && !scene.world.has_light(empty);
         assert!(empty_is_bare, "empty = transform only");
