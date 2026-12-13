@@ -29,10 +29,10 @@ it behaves identically to the editor and uses the same default values.
 | `Scene.GetScript` | `(id, name)` | the entity's live script instance named `name`, or `nil` (also for a `nil` id) — see below |
 | `Scene.Save` | `([path])` | the written path — with several scenes loaded, a bare `Save()` writes each to its own file and returns the active one's path; see *Authoring several scenes* |
 | `Scene.New` | `([path])` | `nil` — with a `path`, Unity's `NewScene` in `Additive` mode: an empty scene at `path` joins the loaded ones (edit mode only; errors when a file is already there or `path` is loaded); see *Authoring several scenes*. With none, the editor's File ▸ New: the World becomes an empty scene (no entities, default ambient, sky and layers) with no current scene file, so `GetActivePath()` reads `nil` and a bare `Save()` errors until `Save(path)` names one. An unsaved scene is discarded without asking, as `Load` discards it; an open editor drops its entity selection and its unsaved mark. Edit mode only: errors during Play |
-| `Scene.Load` | `(path, [mode])` | `nil`, or in edit mode a warning string when the scene loaded but its lighting sidecar did not (errors, naming `path`, if there is no file there). `mode` is Unity's `LoadSceneMode`, `"Single"` (the default) or `"Additive"`, any case — see *Additive scenes*; in edit mode an `"Additive"` load joins at once, outside Undo, errors when `path` is already loaded (the first scene's included), and returns a warning string when the scene's layers differ or it carries bakes it does not apply |
+| `Scene.Load` | `(path, [mode])` | `nil`, or in edit mode a warning string when the scene loaded but its lighting sidecar did not (errors, naming `path`, if there is no file there). `mode` is Unity's `LoadSceneMode`, `"Single"` (the default) or `"Additive"`, any case — see *Additive scenes*; in edit mode an `"Additive"` load joins at once, errors when `path` is already loaded (the first scene's included), and returns a warning string when the scene's layers differ or it carries bakes it does not apply |
 | `Scene.LoadAsync` | `(path, [mode])` | Unity's `LoadSceneAsync`: an operation id (an integer) for the load, prepared in the background and swapped in on a later tick — see *Loading scenes*. In edit mode the scene loads at once, as `Load`, and the operation is already done (errors, naming `path`, if there is no file there). `mode` as `Load`'s |
-| `Scene.Unload` | `(path)` | — Unity's `UnloadSceneAsync`: the loaded scene at `path` (the `"Single"` one or an additive one) leaves the loaded set at once and its entities are destroyed at the tick's tail (errors when `path` is not loaded, and for the last loaded scene); in edit mode they are removed at once, outside Undo — see *Additive scenes* |
-| `Scene.MoveTo` | `(id, path)` | — Unity's `SceneManager.MoveGameObjectToScene`: the root `id` and its children join the loaded scene at `path` (errors for a child, a dead id, or a `path` not loaded); no Undo step |
+| `Scene.Unload` | `(path)` | — Unity's `UnloadSceneAsync`: the loaded scene at `path` (the `"Single"` one or an additive one) leaves the loaded set at once and its entities are destroyed at the tick's tail (errors when `path` is not loaded, and for the last loaded scene); in edit mode they are removed at once — see *Additive scenes* |
+| `Scene.MoveTo` | `(id, path)` | — Unity's `SceneManager.MoveGameObjectToScene`: the root `id` and its children join the loaded scene at `path` (errors for a child, a dead id, or a `path` not loaded) |
 | `Scene.SetActiveScene` | `(path)` | — Unity's `SetActiveScene`: the loaded scene at `path` becomes the active one, whose settings the World takes and which run-time spawns join (errors when `path` is not loaded) |
 | `Scene.GetLoaded` | `()` | array of the loaded scenes' paths, in load order (the `"Single"` one first; `""` for a scene with no file) |
 | `Scene.Of` | `(id)` | the path of the scene the entity belongs to, Unity's `gameObject.scene`: its root's scene, or `"DontDestroyOnLoad"` under a `DontDestroyOnLoad` root (`nil` for a missing or `nil` id, and for a scene with no file) |
@@ -493,17 +493,13 @@ started empty with `Scene.New(path)`.
 - **An edit-mode unload** takes the scene's entities, and the materials and library
   meshes it brought that no other loaded scene holds and no staying entity uses (a
   root moved out of it keeps what it wears), so the next `Scene.Save()` writes nothing
-  of it, a material it made since the join and never saved included. It is no Undo
-  step: an Undo after it brings back none of its settings. An edit made before it in
+  of it, a material it made since the join and never saved included. An edit made before it in
   the same console line still marks the scene unsaved.
 - **Unsaved edits are per file.** The editor's hierarchy shows one group per loaded
   scene, the active one in bold and an unsaved one marked `*`; a group's right-click
   menu makes it the active scene, saves it, or unloads it. A file changed on disk
   reloads that scene alone (several changed at once each reload): the others keep
-  their unsaved edits. One Undo history covers them all; undoing a deleted root puts
-  it back in the scene it was in, while `MoveTo`,
-  `New(path)`, an additive load and an unload are no Undo steps (an edit-mode unload
-  clears the history).
+  their unsaved edits.
 - **Play and Stop:** Play starts with the scenes loaded as they are, and Stop puts the
   same scenes, active scene and memberships back; a scene unloaded during Play comes
   back saved or unsaved as it was before Play.
@@ -714,7 +710,7 @@ The instance **root's position and rotation are always the instance's own**: the
 come from the source and are never overrides. A source applied to during Play reaches
 the edit-mode instances on Stop, each keeping its own edits.
 
-The overrides are exactly the instance's current diff: an edit the author undoes (a
+The overrides are exactly the instance's current diff: an edit the author reverts (a
 component removed and re-added, a collider shape switched back, an added component
 removed) leaves no override behind. So an override on a component or field the source
 has **removed** is dropped; Unity keeps it as an "unused override", rusty doesn't.

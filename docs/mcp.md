@@ -39,7 +39,7 @@ the session in-process — no subprocess, no async runtime, no extra dependency.
 
 ## What it exposes
 
-<!-- docrefs: allow MCP's JSON-RPC method names, not repo paths -->
+<!-- lint: allow(doc-pointer) MCP's JSON-RPC method names, not repo paths -->
 **Tools** (`tools/list`, `tools/call`):
 
 - `eval` — evaluate one line of the rusty Lua API against the live world, in edit
@@ -99,7 +99,7 @@ the open project's root.
 A tool whose Lua *fails* reports the error in-band (`isError: true` with the message
 as text), per MCP convention — the agent sees it and recovers, the server stays up.
 
-<!-- docrefs: allow MCP's JSON-RPC method names, not repo paths -->
+<!-- lint: allow(doc-pointer) MCP's JSON-RPC method names, not repo paths -->
 **Long calls report progress** (#1999). A `tools/call` (or any request) whose
 `params._meta.progressToken` is set, as the MCP spec's progress utility has it, gets
 a `notifications/progress` for that token for each progress line a bake prints while

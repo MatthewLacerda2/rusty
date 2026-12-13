@@ -56,11 +56,11 @@ class Fake:
         self.calls.append(arguments)
         return (200, self.routines) if arguments["action"] == "list" else (201, {"id": "trig_1"})
 
-    def run(self, *argv: str) -> tuple[int, str, str]:
+    def run(self, *argv: str, send=None) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
                 mock.patch("ghrest.slug", return_value="o/r"):
-            code = cli.main(list(argv), gh=self.gh, call=self.call, now=NOW, env={})
+            code = cli.main(list(argv), gh=self.gh, call=self.call, now=NOW, env={}, **({} if send is None else {"send": send}))
         return code, out.getvalue(), err.getvalue()
 
     def created(self) -> list[dict]:

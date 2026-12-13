@@ -32,7 +32,7 @@ export PROPTEST_RNG_SEED ?= $(PROPTEST_SEED)
 # `deny` sits last: its failures are about dependencies (and it needs the network),
 # so a code failure reports first. GATES is exactly the two lists joined —
 # `make scripts` (test_gate_mirror.py) fails when it is anything else.
-QUICK_GATES := fmt size rules layers determinism components parity test-lint scripts feature-split player-tree docrefs
+QUICK_GATES := fmt size rules layers determinism components parity test-lint scripts feature-split player-tree
 HEAVY_GATES := clippy doc test fuzz-check deny
 GATES := $(QUICK_GATES) $(HEAVY_GATES)
 # Checks on the gate runner itself, run before any gate.
@@ -154,7 +154,7 @@ fmt: ## [gate] rustfmt, engine and tools/lint
 	cargo fmt --all --check
 	cargo fmt --manifest-path tools/lint/Cargo.toml --check
 
-size: ## [gate] File-length cap on .rs, .py, .lua and .wgsl, the comment checks, and the agent docs' shape (CLAUDE.md, skills, subagents), full scan (tools/lint)
+size: ## [gate] File-length cap on .rs, .py, .lua and .wgsl, the comment checks, the agent docs' shape (CLAUDE.md, skills, subagents) and the docs' pointers, full scan (tools/lint)
 	$(LINT)
 
 rules: ## [gate] Finding-based rules with inline allows, one module each in tools/lint/src/rules (docs/linting.md lists them)
@@ -184,11 +184,6 @@ feature-split: ## [gate] No dev-dependency turns on a feature the normal build l
 # dev crate: clippy only proves the code never names them.
 player-tree: ## [gate] The player build links no editor or dev layer (docs/linting.md)
 	python3 .github/scripts/player_tree.py
-
-# A path, make verb or API namespace the docs name must exist (#973): agents drive
-# rusty by its docs, and a move that leaves a reference behind sends them searching.
-docrefs: ## [gate] Paths, make verbs and namespaces written in the docs exist
-	python3 .github/scripts/docrefs.py
 
 clippy: ## [gate] Clippy: default, dev, the no-editor player build, and tools/lint
 	@$(STAMP) begin clippy

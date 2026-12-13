@@ -345,8 +345,7 @@ none, the one *Add Component* attaches), mesh particles and a decal to no materi
 (the engine default, and the decal's own texture). An absent `name` is an error. The
 deletion saves with the scene. A `.prefab` file is never a user: it carries its own
 copy of every material it names, which instancing it merges back in. The editor's
-Material card has the same **Delete** (a confirm lists the users) and one *Undo*
-that restores the asset and every slot it moved.
+Material card has the same **Delete** (a confirm lists the users).
 
 ```lua with=id
 Material.DefineAsset("checker", { base_color = {0.5, 0.5, 0.5} })
@@ -493,7 +492,7 @@ Both are written to the scene file only when they differ from their defaults.
 A material **names the shader it renders with** — Unity's Material → Shader. The
 name is a surface module baked by `Shader.Bake` (see `Shader.md`): `"enemy_toon"`
 resolves to the project's `assets/shaders/enemy_toon.wgsl` (where bakes land), else
-the engine's `engine/shaders/enemy_toon.wgsl`. No name (the default) is the standard forward
+the engine's `engine/shaders/<name>.wgsl`. No name (the default) is the standard forward
 shader.
 
 ```lua no-run

@@ -40,7 +40,6 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
         "IsPlaying",
         lua.create_function(move |lua, ()| Ok(scene.get(lua)?.borrow().is_playing())),
     )?;
-    undo_verbs(&table, lua, scene)?;
     probe_verbs(&table, lua, scene)?;
     demo_verbs(&table, lua, app, console)?;
     gizmo_verbs(&table, lua, app, console)?;
@@ -66,34 +65,6 @@ fn request(app: &RefCell<Application>, console: &RefCell<ConsoleLogs>, playing: 
     }
     app.request_play(playing);
     true
-}
-
-fn undo_verbs(table: &mlua::Table, lua: &mlua::Lua, scene: ApiCell<Scene>) -> Reg {
-    put(
-        table,
-        "Undo",
-        lua.create_function(move |lua, ()| Ok(scene.get(lua)?.borrow_mut().undo())),
-    )?;
-    put(
-        table,
-        "Redo",
-        lua.create_function(move |lua, ()| Ok(scene.get(lua)?.borrow_mut().redo())),
-    )?;
-    put(
-        table,
-        "UndoName",
-        lua.create_function(move |lua, ()| {
-            Ok(scene.get(lua)?.borrow().undo_name().map(str::to_string))
-        }),
-    )?;
-    put(
-        table,
-        "RedoName",
-        lua.create_function(move |lua, ()| {
-            Ok(scene.get(lua)?.borrow().redo_name().map(str::to_string))
-        }),
-    )?;
-    Ok(())
 }
 
 fn probe_verbs(table: &mlua::Table, lua: &mlua::Lua, scene: ApiCell<Scene>) -> Reg {

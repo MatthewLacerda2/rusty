@@ -60,7 +60,8 @@ file is what a coder changing the tool must keep.
   finding, on a manifest, takes none, and `ui-coverage`, whose widget finding takes
   Lua's allow anywhere in its script.
 - **What holds Markdown rides the size gate, not `--rules`**: `agent_docs/` (every
-  `CLAUDE.md`, skill file and subagent definition) runs in `make size`, which the commit hook and CI's
+  `CLAUDE.md`, skill file and subagent definition) and `doc_pointer/` (every doc's
+  pointers) run in `make size`, which the commit hook and CI's
   Markdown-only runs reach and `--rules` does not. It still reports `Finding`s and
   reads the shared allow, whose Markdown form is `<!-- lint: allow(<rule>) <why> -->`.
 - **The comment checks ride the size gate** (`comments/`), over the files it

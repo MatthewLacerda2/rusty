@@ -806,7 +806,7 @@ the clip, lengths from the character.**
 - **The rest pose shows it at once**, in edit mode and in Play: `SetBoneLength`
   moves the bone's children and the root bone to their lengthened rest (only
   their position; a per-bone override's rotation stays). A clip-posed bone takes
-  the factor on the next fixed step. Undo puts the factor and the bones back.
+  the factor on the next fixed step.
 - **What reads the bones agrees.** Two-bone IK reaches with the lengthened limbs;
   `Ragdoll.Build` after a change builds its joints at the lengthened bones, and a
   get-up stands into them. Hitboxes follow their bones by parenting and keep the

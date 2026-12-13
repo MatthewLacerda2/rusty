@@ -4,6 +4,7 @@ mod comments;
 mod components;
 mod dead_pub;
 mod determinism;
+mod doc_pointer;
 mod gates;
 mod layers;
 mod modules;
