@@ -10,7 +10,8 @@ use crate::Scene;
 pub struct Saves(Cell<Option<bool>>);
 
 impl Scene {
-    /// Since the last call; a write that changes nothing saved is no edit.
+    /// Since the last call: any counted entity write in an edit window is an edit, even one
+    /// that ends where it began (a slider dragged back); a setting counts once it differs.
     pub fn take_edited(&mut self) -> bool {
         std::mem::take(&mut self.edits.edited)
     }
