@@ -11,6 +11,27 @@ pub(super) fn model(name: &str) -> PathBuf {
     path
 }
 
+fn rev(i: &crate::Imported) -> crate::MeshRevision {
+    i.revision_of(&i.sub_meshes[0].id).unwrap()
+}
+
+#[test]
+fn each_sub_mesh_of_a_model_has_its_own_revision_and_every_instance_of_it_the_same() {
+    let dir = rusty_test_support::temp::dir().join("rusty_import_revisions");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("pair.obj");
+    let tri = |name: &str| format!("o {name}\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1\n");
+    std::fs::write(&path, tri("A") + &tri("B")).unwrap();
+    let first = imported(&path).unwrap();
+    let (a, b) = (&first.sub_meshes[0].id, &first.sub_meshes[1].id);
+    assert_ne!(first.revision_of(a), first.revision_of(b));
+    assert_eq!(
+        imported(&path).unwrap().revision_of(a),
+        first.revision_of(a)
+    );
+    assert_eq!(first.revision_of("missing"), None);
+}
+
 #[test]
 fn a_file_is_parsed_once_and_shared() {
     let path = model("once");
@@ -19,10 +40,7 @@ fn a_file_is_parsed_once_and_shared() {
     for _ in 0..40 {
         let again = imported(&path).unwrap();
         assert!(Arc::ptr_eq(&first.asset, &again.asset));
-        assert_eq!(
-            again.revision, first.revision,
-            "instances share one revision"
-        );
+        assert_eq!(rev(&again), rev(&first), "instances share one revision");
     }
     assert_eq!(parses() - before, 1);
 }
@@ -42,13 +60,13 @@ fn a_written_source_is_parsed_again_and_its_sidecar_is_not_followed() {
     rusty_core::fs::written::note_written(&path.to_string_lossy());
     let second = imported(&path).unwrap();
     assert!(
-        second.revision > first.revision,
+        rev(&second) > rev(&first),
         "a real re-import is new geometry"
     );
     // A sidecar save that keeps the geometry settings keeps the import.
     let meta = sidecar::meta_path(&path);
     rusty_core::fs::written::note_written(&meta.to_string_lossy());
-    assert_eq!(imported(&path).unwrap().revision, second.revision);
+    assert_eq!(rev(&imported(&path).unwrap()), rev(&second));
     let before = parses();
     sidecar::import_and_sync_sidecar(&path).unwrap();
     let modified = std::fs::metadata(&meta).unwrap().modified().unwrap();
@@ -83,7 +101,7 @@ fn a_geometry_setting_is_a_different_key() {
     let unit = imported(&path).unwrap();
     sidecar::set_scale(&path, 2.0).unwrap();
     let doubled = imported(&path).unwrap();
-    assert!(doubled.revision > unit.revision);
+    assert!(rev(&doubled) > rev(&unit));
     let x = |i: &Imported| i.sub_meshes[0].vertices[0].position[0];
     assert_eq!(x(&doubled), 2.0 * x(&unit));
 }
@@ -97,7 +115,7 @@ fn a_file_another_process_rewrote_is_parsed_again() {
     std::fs::write(&path, text).unwrap();
     let second = imported(&path).unwrap();
     assert_eq!(second.sub_mesh_ids(), vec!["Renamed".to_string()]);
-    assert!(second.revision > first.revision);
+    assert!(rev(&second) > rev(&first));
 }
 
 #[test]
@@ -147,6 +165,6 @@ fn a_converted_source_hits_with_its_source_gone() {
     std::fs::remove_file(&path).unwrap();
     let before = parses();
     let again = imported(&path).unwrap();
-    assert_eq!(again.revision, first.revision);
+    assert_eq!(rev(&again), rev(&first));
     assert_eq!(parses(), before, "served from the cache");
 }

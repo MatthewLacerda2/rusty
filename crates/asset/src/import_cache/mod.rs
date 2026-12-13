@@ -34,15 +34,21 @@ pub const BUDGET_BYTES: usize = 512 << 20;
 #[derive(Clone, Debug)]
 pub struct Imported {
     pub asset: Arc<ImportedAsset>,
-    pub revision: MeshRevision,
+    revisions: Arc<[MeshRevision]>,
 }
 
 impl Imported {
     pub fn new(asset: ImportedAsset) -> Self {
+        let revisions = asset.sub_meshes.iter().map(|_| MeshRevision::next());
         Self {
+            revisions: revisions.collect(),
             asset: Arc::new(asset),
-            revision: MeshRevision::next(),
         }
+    }
+
+    pub fn revision_of(&self, id: &str) -> Option<MeshRevision> {
+        let at = self.asset.sub_meshes.iter().position(|m| m.id == id)?;
+        self.revisions.get(at).copied()
     }
 }
 
