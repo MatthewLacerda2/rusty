@@ -140,13 +140,7 @@ pub fn bench(
         super::verbs::keep_top(&mut report.rows);
     }
     handed(&mut report, extra, own);
-    if let Some(bytes) = crate::memory::rss_peak_bytes() {
-        report.push_value("rss_peak_mb", mb(bytes));
-    }
-    if let Some(heap) = crate::memory::heap() {
-        report.push_value("heap_in_use_mb", mb(heap.in_use));
-        report.push_value("heap_held_mb", mb(heap.held));
-    }
+    push_host_memory(&mut report);
     if let Some(r) = harness.renderer() {
         push_gpu_memory(&mut report, r);
     }
@@ -191,6 +185,16 @@ fn handed(report: &mut SceneReport, extra: &Extra, own: Load) {
     if let Some(round) = &extra.editor {
         report.rows.extend(round.rows.iter().cloned());
         report.warnings.extend(round.warnings.iter().cloned());
+    }
+}
+
+fn push_host_memory(report: &mut SceneReport) {
+    if let Some(bytes) = crate::memory::rss_peak_bytes() {
+        report.push_value("rss_peak_mb", mb(bytes));
+    }
+    if let Some(heap) = crate::memory::heap() {
+        report.push_value("heap_in_use_mb", mb(heap.in_use));
+        report.push_value("heap_held_mb", mb(heap.held));
     }
 }
 

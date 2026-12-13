@@ -39,8 +39,7 @@ impl SceneReport {
         ];
         let notes = notes.into_iter().chain(self.clock_notes());
         let notes = notes.chain(self.part_notes());
-        let notes = notes.chain(self.load_notes());
-        let notes = notes.chain(self.memory_notes());
+        let notes = notes.chain(self.load_notes()).chain(self.memory_notes());
         let notes = notes.chain(self.editor_notes());
         let notes = notes.chain(self.comparison_notes(first));
         for (_, note) in notes.filter(|(on, _)| *on) {
