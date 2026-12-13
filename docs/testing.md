@@ -277,10 +277,10 @@ its check and its command changed to match).
   branch, which lavapipe hides and Metal does not.
 - CI (`.github/workflows/ci.yml`) and `make test` run the engine suite with
   **cargo-nextest** plus `cargo test --doc`, both feature sets; the lint xtask keeps
-  plain `cargo test`. On Linux, `build-test` is a matrix of three parallel jobs
+  plain `cargo test`. On Linux, `build-test` is a matrix of five parallel jobs
   (#2264): `build-test (default, 1/1)` runs the default suite (all but the GPU group,
   which the `dev` suite runs: *Which suite runs the GPU tests*), and `build-test (dev,
-  1/2)` and `(dev, 2/2)` split the `dev` one with nextest's `--partition count:k/2`;
+  1/4)` to `(dev, 4/4)` split the `dev` one with nextest's `--partition count:k/4`;
   each prints its twenty slowest tests (step *Slowest tests*, read from the shard's own `junit.xml`), and each runs the GPU and
   OIDN canaries again on its own runner (step *Canaries*), since a partition puts each
   canary in one shard only. Each feature set's first shard also runs its doctests, and
@@ -409,8 +409,8 @@ which caches it, #1973). What it buys over `cargo test`:
   sets), and fails at the end if any did.
 - **In parts that each fit one cloud tool call**: `make test PART=<part>` runs one of
   `default` (the default suite), `dev1` to `dev4` (the `dev` suite by nextest's
-  `--partition count:k/4`, which nests in CI's two `dev` shards: a red `build-test
-  (dev, k/2)` re-runs as `PART="dev<k> dev<k+2>"`) and `doc` (both doctest runs);
+  `--partition count:k/4`, CI's four `dev` shards one for one: a red `build-test
+  (dev, k/4)` re-runs as `PART=dev<k>`) and `doc` (both doctest runs);
   plain `make test` runs them all.
 - **A hang is named, not waited out**: a test is flagged SLOW after 60 s and killed
   after 5 min.
@@ -631,7 +631,7 @@ Where they actually run is not uniform, and it is worth knowing before you rely 
 
 | CI job | Adapter | GPU tests |
 |---|---|---|
-| `build-test (dev, k/2)` (ubuntu) | Mesa **lavapipe** (software Vulkan, #489) | run, on the CPU |
+| `build-test (dev, k/4)` (ubuntu) | Mesa **lavapipe** (software Vulkan, #489) | run, on the CPU |
 | `build-test (default, 1/1)` (ubuntu) | lavapipe | compiled, not run, but the canary |
 | `make test-gpu` (the operator's desktop) | a real GPU | run, against real VRAM; not CI |
 

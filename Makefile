@@ -219,9 +219,8 @@ DEFAULT_SUITE := -E 'not group(gpu*)'
 
 # The parts of `make test`, each a run that fits one cloud tool call on a warm build
 # (cloud-brief.md, *The container*): `default` (the default suite), `dev1` to `dev4`
-# (the `dev` suite by nextest's `--partition count:k/4`: one of ci.yml's two `dev`
-# shards took about ten minutes in a 4-core container, so a part is half a shard;
-# `count:` nests, so CI's shard k/2 is parts `dev<k>` and `dev<k+2>`) and `doc` (both
+# (the `dev` suite by nextest's `--partition count:k/4`: ci.yml's four `dev` shards,
+# one for one, a part about five minutes on a warm build in a 4-core container) and `doc` (both
 # doctest runs). PART=<part> (or several, space-separated) runs only those; plain
 # `make test`, so `make gates`, runs them all.
 TEST_PARTS := default dev1 dev2 dev3 dev4 doc
