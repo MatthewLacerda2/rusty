@@ -1,4 +1,4 @@
-use super::view_mode_gpu_fixture::{centre, near, shot, srgb, wall, ALBEDO, RES};
+use super::gpu_fixture::{centre, near, shot, srgb, wall, ALBEDO, RES};
 use rusty_scene::view_mode::VIEW_MODES;
 
 #[test]

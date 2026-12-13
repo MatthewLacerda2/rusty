@@ -1,6 +1,6 @@
 //! A debug view on a transparent surface lays its value down as its blend does in `"Shaded"`.
 
-use super::view_mode_gpu_fixture::{near, shot, srgb, wall, ALBEDO, RES};
+use super::gpu_fixture::{near, shot, srgb, wall, ALBEDO, RES};
 use glam::Vec3;
 use rusty_components::{MaterialAsset, MaterialComponent, RenderMode};
 use rusty_scene::create::{create_entity, Primitive};
