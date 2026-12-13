@@ -61,6 +61,8 @@ fn gpu_taa_upscaling_at_half_scale_keeps_the_levels_the_output_samples() {
     assert!(native >= 2, "the box is far enough to stream: {native}");
     assert!(
         half <= native,
-        "at 0.5 the -1 mip bias samples the output's levels: {half} left out, {native} at native"
+        "TAAU at 0.5 left out {half} levels, more than {native} at native: the need was \
+         measured at the render scale's height, not the output's the materials sample \
+         (`stream_mips`' mip_bias, from `taa::history::sample_bias`)"
     );
 }

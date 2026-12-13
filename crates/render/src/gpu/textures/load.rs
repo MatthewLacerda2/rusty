@@ -187,6 +187,16 @@ pub(crate) struct Decoded {
     loaded: texture_import::Loaded,
 }
 
+impl Decoded {
+    /// What the read handed over: a compressed cache's levels, or a source decoded whole.
+    pub(crate) fn texel_bytes(&self) -> u64 {
+        match &self.loaded.texels {
+            Texels::Blocks(b) => b.levels.iter().map(|l| l.len() as u64).sum(),
+            Texels::Image(img) => img.as_bytes().len() as u64,
+        }
+    }
+}
+
 pub(crate) fn decode(map: &MapRef, kind: TextureKind, features: wgpu::Features) -> Option<Decoded> {
     decode_skipping(map, kind, features, 0)
 }

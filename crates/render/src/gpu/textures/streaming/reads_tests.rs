@@ -44,3 +44,29 @@ fn a_nearer_target_waits_for_the_read_in_flight_and_the_cap_counts_every_read() 
     ask(&mut reads, &maps[0], 1);
     assert_eq!(reads.in_flight, 1, "taken back: the nearer target is asked");
 }
+
+#[test]
+fn a_read_taken_but_not_installed_counts_as_a_read_and_nothing_more() {
+    let mut reads = Reads::new(wgpu::Features::empty());
+    let map = gradient("reads_stale", 16);
+    ask(&mut reads, &map, 2);
+    let start = Instant::now();
+    while reads.take().is_none() {
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "no read came back"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!((reads.counts.reads, reads.counts.rereads), (1, 0));
+    assert_eq!(
+        (reads.counts.bytes, reads.counts.levels),
+        (0, 0),
+        "dropped as stale"
+    );
+    reads.installed(&map, 64, 2);
+    assert_eq!(reads.counts.rereads, 0, "the first install grows it");
+    reads.installed(&map, 64, 2);
+    assert_eq!(reads.counts.rereads, 1, "the second grows it back");
+    assert_eq!((reads.counts.bytes, reads.counts.levels), (128, 4));
+}

@@ -1138,10 +1138,12 @@ scene.reflection_probes.probes[].irradiance.coeffs[]: tuple(3)
 scene.reflection_probes.probes[].irradiance.coeffs[][]: f32
 scene.reflection_probes.probes[].irradiance: option
 scene.reflection_probes.probes[].manual: bool
+scene.reflection_probes.probes[].mode: enum Baked|Realtime
 scene.reflection_probes.probes[].near_clip: f32
 scene.reflection_probes.probes[].position: tuple(3)
 scene.reflection_probes.probes[].position[]: f32
 scene.reflection_probes.probes[].radius: f32
+scene.reflection_probes.probes[].refresh_mode: enum OnAwake|EveryFrame|ViaScripting
 scene.reflection_probes.probes[].resolution: option
 scene.reflection_probes.probes[].resolution: u32
 scene.reflection_probes.probes[].rotation: tuple(4)

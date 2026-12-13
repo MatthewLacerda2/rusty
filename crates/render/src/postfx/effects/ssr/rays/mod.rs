@@ -143,4 +143,8 @@ impl Renderer {
     pub(crate) fn ssr_layers_packed(&self) -> usize {
         self.ssr_rays.layers_packed
     }
+
+    pub(crate) fn ssr_array_layers(&self) -> Option<u32> {
+        self.ssr_rays.maps.as_ref().map(|m| m.layers())
+    }
 }
