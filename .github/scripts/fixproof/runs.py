@@ -1,16 +1,19 @@
 """Running the selected tests on the merge base, and reading what failed.
 
 `run` is the caller's: `run(cmd, cwd) -> (returncode, combined output)`. Rust
-runs through nextest with `--features dev`, which builds every test the default
-suite builds and the `dev` ones besides; Python through `unittest`, from the
-directory `make scripts` imports it from.
+runs through nextest in the cargo workspace that builds the test file
+([`workspace_of`]): the engine's at the root, with `--features dev`, which builds
+every test the default suite builds and the `dev` ones besides; a standalone
+crate (`tools/lint`, its own `[workspace]`) in its own directory, as `make
+test-lint` runs it. Python runs through `unittest`, from the directory `make
+scripts` imports it from.
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Callable
 
 Run = Callable[[list[str], Path], tuple[int, str]]
@@ -19,6 +22,7 @@ Run = Callable[[list[str], Path], tuple[int, str]]
 TESTS_FAILED, NO_TESTS_RUN = 100, 4
 RUST_LINE = re.compile(r"^\s*(PASS|FAIL|SIGSEGV|SIGABRT|SIGKILL|ABORT|TIMEOUT|LEAK-FAIL)\s+\[[^\]]*\]\s+(?:\(\s*\d+/\d+\)\s+)?\S+\s+(\S+)", re.M)
 ERROR_AT = re.compile(r"^\s*-->\s+(\S+?):\d+:\d+", re.M)
+WORKSPACE = re.compile(r"^\s*\[workspace\]", re.M)
 PY_LINE = re.compile(r"^(\w+) \(([\w.]+)\)(?:\n.*?)? \.\.\. (ok|FAIL|ERROR|skipped.*|expected failure|unexpected success)$", re.M)
 
 
@@ -38,18 +42,32 @@ def rust_filter(names: list[str]) -> str:
     return " | ".join(f"test(/(^|::){re.escape(n)}$/)" for n in names)
 
 
-def rust(run: Run, tree: Path, names: list[str], test_files: list[str]) -> Outcome:
-    """Build the merge base with the test files, then run `names` there."""
-    code, out = run(["cargo", "nextest", "run", "--locked", "--features", "dev", "--no-run"], tree)
+def workspace_of(tree: Path, path: str) -> str:
+    """The directory under `tree` of the cargo workspace that builds the Rust file
+    `path`: the nearest `Cargo.toml` above it that declares a `[workspace]`
+    (`""`, the engine's, when none below the root does)."""
+    for parent in PurePosixPath(path).parents:
+        manifest = tree / parent / "Cargo.toml"
+        if str(parent) != "." and manifest.is_file() and WORKSPACE.search(manifest.read_text(errors="replace")):
+            return str(parent)
+    return ""
+
+
+def rust(run: Run, tree: Path, names: list[str], test_files: list[str], workspace: str = "") -> Outcome:
+    """Build the merge base with the test files, then run `names` there, in the
+    cargo workspace at `tree / workspace` (`test_files` are under it)."""
+    at_dir, features = (tree / workspace, []) if workspace else (tree, ["--features", "dev"])
+    prefix = f"{workspace}/" if workspace else ""
+    code, out = run(["cargo", "nextest", "run", "--locked", *features, "--no-run"], at_dir)
     if code != 0:
-        at = sorted({m for m in ERROR_AT.findall(out) if m in test_files})
+        at = sorted({prefix + m for m in ERROR_AT.findall(out) if prefix + m in test_files})
         if at:
             return Outcome(unbuilt=[f"{p}: does not compile without the fix" for p in at])
         return Outcome(error="the merge base did not build, and no error points into a test file: "
                              "not a verdict on the tests (the build's output is above)")
-    code, out = run(["cargo", "nextest", "run", "--locked", "--features", "dev", "--no-fail-fast",
+    code, out = run(["cargo", "nextest", "run", "--locked", *features, "--no-fail-fast",
                      "--status-level", "pass", "--final-status-level", "none",
-                     "--no-tests", "fail", "-E", rust_filter(names)], tree)
+                     "--no-tests", "fail", "-E", rust_filter(names)], at_dir)
     seen = RUST_LINE.findall(out)
     o = Outcome(failed=sorted({t for s, t in seen if s != "PASS"}), passed=sorted({t for s, t in seen if s == "PASS"}))
     if code == NO_TESTS_RUN:

@@ -3,6 +3,7 @@ nextest run's output and exit status read."""
 
 from __future__ import annotations
 
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -31,6 +32,19 @@ class Declaration(unittest.TestCase):
         self.assertIsNone(tree.declaration("mod other;\n", "crates/s/src/load_tests.rs"))
 
 
+class Workspace(unittest.TestCase):
+    def test_a_test_file_builds_in_the_nearest_manifest_declaring_a_workspace(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for at, text in {"": "[workspace]\n", "crates/ai": "[package]\nversion.workspace = true\n",
+                             "tools/lint": "[package]\n\n[workspace]\n"}.items():
+                (root / at).mkdir(parents=True, exist_ok=True)
+                (root / at / "Cargo.toml").write_text(text)
+            self.assertEqual(runs.workspace_of(root, "crates/ai/src/budget_tests.rs"), "")
+            self.assertEqual(runs.workspace_of(root, "tests/scene/load.rs"), "")
+            self.assertEqual(runs.workspace_of(root, "tools/lint/src/size/listing_tests.rs"), "tools/lint")
+
+
 class RustRun(unittest.TestCase):
     FILES = ["crates/ai/src/perception/budget_tests.rs"]
 
@@ -47,6 +61,18 @@ class RustRun(unittest.TestCase):
 
     def test_no_test_matched_is_no_verdict(self):
         self.assertTrue(runs.rust(runner((0, ""), (4, "")), Path("."), ["adds"], self.FILES).error)
+
+    def test_a_standalone_crate_builds_and_runs_where_it_lives(self):
+        calls = []
+        answers = [(101, "error[E0425]: x\n  --> src/size/listing_tests.rs:4:5\n")]
+
+        def run(cmd, cwd):
+            calls.append((cmd, cwd))
+            return answers.pop(0)
+
+        o = runs.rust(run, Path("t"), ["lists"], ["tools/lint/src/size/listing_tests.rs"], "tools/lint")
+        self.assertEqual(calls[0], (["cargo", "nextest", "run", "--locked", "--no-run"], Path("t/tools/lint")))
+        self.assertEqual(o.unbuilt, ["tools/lint/src/size/listing_tests.rs: does not compile without the fix"])
 
     def test_the_filter_anchors_each_name(self):
         self.assertEqual(runs.rust_filter(["a_b"]), "test(/(^|::)a_b$/)")

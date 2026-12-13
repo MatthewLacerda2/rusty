@@ -5,7 +5,8 @@ A test file is one that holds tests alone, so it can be laid over the merge base
 without the fix:
 
 - **Rust:** a `<x>_tests.rs` sibling, a `tests.rs`, or any `.rs` under a `tests/`
-  directory (the root's integration binary and a crate's own `tests/` folders).
+  directory (the root's integration binary and a crate's own `tests/` folders),
+  `tools/lint`'s included: it runs in the workspace that builds it (`runs.workspace_of`).
   A `#[cfg(test)] mod tests` inside a source file is part of the fix's file, so it
   cannot be applied apart from it.
 - **Python:** a `.py` under `.github/scripts/tests/` or `tools/launcher/tests/`,

@@ -3,7 +3,8 @@
 
 The rule and its incidents are in `fixproof/__init__.py`. This is the I/O: the
 pull request and its issues' labels over REST (`ghrest`), the merge base and the
-tree it is laid in with `git`, the runs with `cargo nextest` and `unittest`.
+tree it is laid in with `git`, the runs with `cargo nextest`
+(in the cargo workspace that builds each test file) and `unittest`.
 
 - `--pr N`: the pull request; `--branch NAME` finds the open one whose head is
   that branch (a dispatch run has no pull request in its event), and passes when
@@ -100,24 +101,25 @@ def checkout(root: Path, number: int, base: str, in_place: bool) -> Path:
     return where
 
 
-def selection(at: Path, head: str, base: str, laid: tree.Laid) -> tuple[list[str], dict[str, list[str]]]:
-    """The Rust test names, and the Python ids by the directory they run from."""
-    rust: set[str] = set()
+def selection(at: Path, head: str, base: str, laid: tree.Laid) -> tuple[dict[str, set[str]], dict[str, list[str]]]:
+    """The Rust test names by the cargo workspace that builds them (`""`: the
+    engine's), and the Python ids by the directory they run from."""
+    rust: dict[str, set[str]] = {}
     python: dict[str, list[str]] = {}
     lua_sources = {str(p.relative_to(at)): p.read_text(errors="replace") for p in (at / "tests").rglob("*.rs")}
     for kind, paths in laid.files.items():
         for path in paths:
             if kind == "lua":
-                rust |= set(select.lua_tests(path, lua_sources))
+                rust.setdefault("", set()).update(select.lua_tests(path, lua_sources))
                 continue
             new = sh(["git", "cat-file", "-e", f"{base}:{path}"], at)[0] != 0
             lines = None if new else select.touched(sh(["git", "diff", "-U0", base, head, "--", path], at)[1])
             text = (at / path).read_text(errors="replace")
             if kind == "rust" and path not in laid.undeclared:
-                rust |= set(select.rust_tests(text, lines))
+                rust.setdefault(runs.workspace_of(at, path), set()).update(select.rust_tests(text, lines))
             elif kind == "python":
                 python.setdefault(select.python_module(path)[0], []).extend(select.python_tests(path, text, lines))
-    return sorted(rust), python
+    return {w: names for w, names in rust.items() if names}, python
 
 
 def prove(root: Path, number: int, base: str, head: str, in_place: bool = False) -> int:
@@ -131,15 +133,14 @@ def prove(root: Path, number: int, base: str, head: str, in_place: bool = False)
         print(f"  {note}")
     rust, python = selection(at, head, base, laid)
     outcomes = [runs.Outcome(unbuilt=[f"{p}: not built without the fix" for p in laid.undeclared])]
-    for name in rust:
-        print(f"  runs: {name}")
-    if rust:
-        rust_files = laid.files.get("rust", [])
-        outcomes.append(runs.rust(lambda c, w: sh(c, w, echo=True), at, rust, rust_files))
+    for workspace, names in sorted(rust.items()):
+        print("".join(f"  runs: {n}{f' (in {workspace}/)' if workspace else ''}\n" for n in sorted(names)), end="")
+        files = [f for f in laid.files.get("rust", []) if runs.workspace_of(at, f) == workspace]
+        outcomes.append(runs.rust(lambda c, w: sh(c, w, echo=True), at, sorted(names), files, workspace))
     for top, ids in python.items():
         print("".join(f"  runs: {i}\n" for i in ids), end="")
         outcomes.append(runs.python(lambda c, w: sh(c, w, echo=True), at / top, ids))
-    status, lines = verdict(outcomes, len(rust) + sum(map(len, python.values())) + len(laid.undeclared))
+    status, lines = verdict(outcomes, sum(map(len, rust.values())) + sum(map(len, python.values())) + len(laid.undeclared))
     print("\n".join(lines))
     print(f"fix-proof: took {time.monotonic() - started:.0f} s")
     return status
