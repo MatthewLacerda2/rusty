@@ -1,12 +1,12 @@
-//! The cut itself, over a loaded scene and its document: which file each entity goes to.
+//! Which file each entity goes to.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use glam::{IVec3, Vec3};
 use rusty_components::EntityRefs;
+use rusty_scene::prefab_link::instance::instance_root;
 use rusty_scene::{Entity, Scene};
 
-/// One file's entities, in document order, and a piece's world box.
 pub(super) struct Part {
     pub entities: Vec<Entity>,
     pub bounds: Option<(Vec3, Vec3)>,
@@ -18,23 +18,32 @@ pub(super) struct Cut {
     pub dropped: Vec<String>,
 }
 
-/// A file's entities and their world box; `None` keys the base.
 type Home = (BTreeSet<u32>, Option<(Vec3, Vec3)>);
 
-/// Bounded entities go to the cell of their bounds' centre, the rest to the base.
+/// A group goes whole to the cell of its bounds' centre; one without, to the base.
 pub(super) fn cut(scene: &Scene, document: &[Entity], cell: Vec3) -> Cut {
+    let by_id: BTreeMap<u32, &Entity> = document.iter().map(|e| (e.id, e)).collect();
+    let top = groups(scene, document, &by_id);
+    let bounds: BTreeMap<u32, (Vec3, Vec3)> = document
+        .iter()
+        .filter_map(|e| Some((e.id, world_bounds(scene, e.id)?)))
+        .collect();
+    let mut group_bounds: BTreeMap<u32, (Vec3, Vec3)> = BTreeMap::new();
+    for (id, &(lo, hi)) in &bounds {
+        let union = group_bounds.entry(top[id]).or_insert((lo, hi));
+        *union = (union.0.min(lo), union.1.max(hi));
+    }
     let mut homes: BTreeMap<Option<[i32; 3]>, Home> = BTreeMap::new();
     homes.entry(None).or_default();
     for entity in document {
-        let bounds = world_bounds(scene, entity.id);
-        let home = bounds.map(|(lo, hi)| index((lo + hi) * 0.5, cell));
+        let group = group_bounds.get(&top[&entity.id]);
+        let home = group.map(|&(lo, hi)| index((lo + hi) * 0.5, cell));
         let (ids, union) = homes.entry(home).or_default();
         ids.insert(entity.id);
-        if let Some((lo, hi)) = bounds {
+        if let Some(&(lo, hi)) = bounds.get(&entity.id) {
             *union = Some(union.map_or((lo, hi), |(a, b)| (a.min(lo), b.max(hi))));
         }
     }
-    let by_id: BTreeMap<u32, &Entity> = document.iter().map(|e| (e.id, e)).collect();
     let mut dropped = Vec::new();
     let mut part = |ids: &BTreeSet<u32>, bounds| Part {
         entities: file(document, &by_id, ids, &mut dropped),
@@ -53,13 +62,52 @@ pub(super) fn cut(scene: &Scene, document: &[Entity], cell: Vec3) -> Cut {
     }
 }
 
+/// Each entity's group: an instance (a load rebuilds missing parts), an owner with all hung
+/// from its bones, an `Animator` with its hierarchy.
+fn groups(
+    scene: &Scene,
+    document: &[Entity],
+    by_id: &BTreeMap<u32, &Entity>,
+) -> BTreeMap<u32, u32> {
+    let mut up: BTreeMap<u32, u32> = document.iter().map(|e| (e.id, e.id)).collect();
+    let find = |up: &BTreeMap<u32, u32>, mut id: u32| {
+        while let Some(&next) = up.get(&id).filter(|&&n| n != id) {
+            id = next;
+        }
+        id
+    };
+    let mut join = |a: u32, b: u32| {
+        let (a, b) = (find(&up, a), find(&up, b));
+        if a != b && up.contains_key(&b) {
+            up.insert(a.max(b), a.min(b));
+        }
+    };
+    for entity in document {
+        if let Some(root) = instance_root(scene, entity.id) {
+            join(entity.id, root);
+        }
+        let mut at = Some(entity);
+        while let Some(here) = at {
+            let parent = here.parent_id;
+            if let Some(owner) = parent.filter(|_| !here.parent_bone.is_empty()) {
+                join(entity.id, owner);
+            }
+            if here.id != entity.id && here.animator.is_some() {
+                join(entity.id, here.id);
+            }
+            at = parent.and_then(|p| by_id.get(&p).copied());
+        }
+    }
+    document.iter().map(|e| (e.id, find(&up, e.id))).collect()
+}
+
 fn index(point: Vec3, cell: Vec3) -> [i32; 3] {
-    // `as` saturates: a point past i32's range lands in the last cell, never wraps.
+    // `as` saturates, never wraps.
     let IVec3 { x, y, z } = (point / cell).floor().as_ivec3();
     [x, y, z]
 }
 
-/// Its own mesh's and collider's world boxes; a non-finite one counts as none.
+/// Its mesh's and collider's world box; a non-finite one counts as none.
 fn world_bounds(scene: &Scene, id: u32) -> Option<(Vec3, Vec3)> {
     let world = &scene.world;
     let mesh = world
@@ -96,16 +144,18 @@ fn file(
         };
         kept.children.retain(|&c| held(c));
         kept.parent_id = kept.parent_id.filter(|&p| held(p));
+        // A pivot holds no component: a reference to one is cut.
+        let whole = |id: u32| ids.contains(&id);
         kept.each_ref(&mut |field, target| {
-            if !held(target) {
+            if !whole(target) {
                 let to = by_id.get(&target).map_or("", |e| e.name.as_str());
                 dropped.push(format!(
-                    "'{}' ({}) {field} names '{to}' ({target}) in another file",
+                    "'{}' ({}) {field} names '{to}' ({target}), whole only in another file",
                     entity.name, entity.id
                 ));
             }
         });
-        kept.remap_refs(&|id| held(id).then_some(id));
+        kept.remap_refs(&|id| whole(id).then_some(id));
         out.push(kept);
     }
     out

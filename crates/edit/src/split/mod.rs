@@ -20,7 +20,7 @@ pub struct Split {
     /// The manifest's path, spelled as the source's folder was.
     pub manifest: String,
     pub pieces: usize,
-    /// References between two files, which neither writes (Unity's rule across scenes).
+    /// References to an object whole only in another file, which no file writes.
     pub dropped: Vec<String>,
 }
 
@@ -140,5 +140,7 @@ fn copy_navmesh(source: &str, base: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod edge_tests;
+#[cfg(test)]
+mod group_tests;
 #[cfg(test)]
 mod tests;

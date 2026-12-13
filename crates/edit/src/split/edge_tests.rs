@@ -1,8 +1,11 @@
+use std::path::Path;
+
 use glam::Vec3;
+use rusty_components::JointComponent;
 use rusty_scene::streaming::WorldManifest;
 
 use super::split_scene;
-use super::tests::city;
+use super::tests::{city, loaded};
 
 #[test]
 fn a_piece_box_holds_its_entities_bounds_not_the_grid_cell() {
@@ -81,4 +84,37 @@ fn a_piece_holds_only_the_library_entries_its_entities_use() {
         .iter()
         .flat_map(crate::scenes::material_users);
     assert!(used.into_iter().all(|m| piece.materials.contains_key(&m)));
+}
+
+#[test]
+fn a_reference_to_an_object_held_only_as_a_pivot_is_dropped_and_reported() {
+    let dir = rusty_test_support::temp::dir();
+    let path = city(&dir);
+    let mut source = loaded(Path::new(&path));
+    let (b, d) = (
+        source.find_entity_by_name("B"),
+        source.find_entity_by_name("D"),
+    );
+    let joint = JointComponent {
+        connected_body: b,
+        ..JointComponent::default()
+    };
+    source.world.set_joint(d.unwrap(), Some(joint));
+    crate::save_to_file(&source, &path).unwrap();
+    let split = split_scene(&path, Vec3::splat(10.0)).unwrap();
+    assert!(
+        split
+            .dropped
+            .iter()
+            .any(|w| w.contains("'D'") && w.contains("'B'")),
+        "{:?}",
+        split.dropped
+    );
+    let piece = loaded(&dir.join("city_2_0_0.scene"));
+    let d = piece.find_entity_by_name("D").unwrap();
+    assert_eq!(
+        piece.world.joint(d).unwrap().connected_body,
+        None,
+        "not pointed at the pivot"
+    );
 }

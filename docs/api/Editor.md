@@ -303,6 +303,11 @@ Editor.SplitScene("scenes/city.scene", { x = 64, y = 16, z = 64 }) -- floors of 
   goes to the cell holding its bounds' centre; everything else (lights, cameras, script
   holders, empties) goes to the base, with the scene's navmesh, light and reflection
   probes. A cell with nothing in it writes no piece.
+- **What loads right only in one file stays in one**, placed by its members' bounds
+  together (the cell of their union's centre, or the base when none has bounds): a model or
+  prefab instance whole, since a load rebuilds a linked instance's missing parts; an object
+  with everything hung from its bones and below them, since the skeleton is rebuilt from
+  its `Mesh`; and an object with an `Animator` with its whole hierarchy.
 - **The hierarchy reads the same.** A file lacking an object's parent (or any ancestor)
   holds a copy of it as a *pivot*: the same name and transform, active and static state,
   and no component. The same ancestor may be a pivot in several pieces.
@@ -315,6 +320,6 @@ Editor.SplitScene("scenes/city.scene", { x = 64, y = 16, z = 64 }) -- floors of 
 - Each piece keeps the scene's settings and only the library materials and meshes its
   objects use; the base keeps the whole library. Lightmaps and occlusion culling are not
   carried: generate lighting again on the streamed world. A reference between two files (a joint, an LOD
-  group naming an object cut elsewhere) is not written, as across any two scenes, and the
-  console warns once per reference.
+  group naming an object cut elsewhere, or held there only as a pivot) is not written, as
+  across any two scenes, and the console warns once per reference.
 

@@ -50,7 +50,7 @@ pub(super) fn city(dir: &Path) -> String {
     path
 }
 
-fn loaded(path: &Path) -> Scene {
+pub(super) fn loaded(path: &Path) -> Scene {
     let mut scene = Scene::new();
     crate::load_from_file(&mut scene, &path.to_string_lossy()).unwrap();
     scene
