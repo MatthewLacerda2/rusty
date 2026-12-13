@@ -40,7 +40,7 @@ struct ViewInputs {
     facing: f32,
 };
 
-fn active() -> bool {
+fn debug_view() -> bool {
     return camera.view.x != 0u;
 }
 

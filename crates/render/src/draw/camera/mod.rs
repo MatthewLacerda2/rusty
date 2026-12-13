@@ -146,6 +146,13 @@ mod tests;
 #[path = "encoder_gpu_tests.rs"]
 mod encoder_gpu_tests;
 
+#[cfg(all(test, feature = "dev"))]
+#[path = "view_mode_gpu_fixture.rs"]
+mod view_mode_gpu_fixture;
+#[cfg(all(test, feature = "dev"))]
+#[path = "view_mode_gpu_tests.rs"]
+mod view_mode_gpu_tests;
+
 #[cfg(test)]
 thread_local! {
     pub(crate) static SPLIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };

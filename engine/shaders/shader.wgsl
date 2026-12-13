@@ -244,7 +244,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     let lightmap_lod = b.lightmap_lod;
     let maps = b.maps;
     if (m.is_lit == 0u) {
-        if (view_mode::active()) {
+        if (view_mode::debug_view()) {
             return vec4<f32>(view_mode::unlit(base_color.rgb, geometric, in.world_position), base_color.a);
         }
         return vec4<f32>(transparent::fogged(base_color.rgb, in.world_position), base_color.a);
@@ -345,7 +345,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     if (m.use_emissive_map == 1u) {
         emissive *= mapping::sample(t_emissive, s_emissive, maps).rgb;
     }
-    if (view_mode::active()) {
+    if (view_mode::debug_view()) {
         return vec4<f32>(view_mode::output(view_mode::ViewInputs(surface.albedo, N, surface.metallic, surface.roughness, emissive, ao, direct, indirect_light + reflection, indirect.source, saturate(abs(dot(N, V))))), base_color.a);
     }
     lighting_color += emissive;

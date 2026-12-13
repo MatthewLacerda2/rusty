@@ -91,5 +91,6 @@ mod toksvig;
 mod transparent_sorting_screenshot;
 mod transparent_surfaces;
 mod ui;
+mod view_mode_screenshot;
 mod warm;
 mod world_ui;

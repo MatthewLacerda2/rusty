@@ -37,6 +37,7 @@ pub const MODULES: &[&str] = &[
     "sky/motion.wgsl",
     "sky/air.wgsl",
     "forward/bindings.wgsl",
+    "forward/view_mode.wgsl",
     "forward/maps.wgsl",
     "forward/mapping.wgsl",
     "forward/detail.wgsl",
