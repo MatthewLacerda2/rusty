@@ -129,16 +129,11 @@ fn drop_old_world(scene: &mut Scene) {
 }
 
 /// A document's ids may name old ones: every camera entity's entry goes.
-fn insert_entities(
-    scene: &mut Scene,
-    entities: Vec<rusty_components::Entity>,
-    next_id: u32,
-    from_disk: bool,
-) {
-    for entity in entities {
+fn insert_entities(scene: &mut Scene, data: &mut SceneData, from_disk: bool) {
+    for entity in std::mem::take(&mut data.entities) {
         scene.world.insert_entity(entity);
     }
-    scene.world.bump_next_id(next_id);
+    scene.world.bump_next_id(data.next_entity_id);
     let world = &scene.world;
     scene.cameras.retain(|id| !from_disk && world.contains(id));
 }
@@ -153,12 +148,7 @@ fn apply(scene: &mut Scene, document: RehydratedScene, from_disk: bool) {
     let bone_parents = rusty_scene::skeleton::take_bone_parents(&mut data.entities);
     let bone_refs = rusty_scene::skeleton::take_bone_refs(&mut data.entities);
     drop_old_world(scene);
-    insert_entities(
-        scene,
-        std::mem::take(&mut data.entities),
-        data.next_entity_id,
-        from_disk,
-    );
+    insert_entities(scene, &mut data, from_disk);
     scene.selected_entity_id = data.selected_entity_id;
     scene.skybox_path = data.skybox_path;
     scene.ambient_color = data.ambient_color;
