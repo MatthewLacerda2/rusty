@@ -148,6 +148,34 @@ inlined there.
 The transport is MCP stdio: newline-delimited JSON-RPC 2.0. **stdout carries only
 JSON-RPC** — engine logs go to stderr or the in-memory console, never stdout.
 
+## The call log
+
+`session-mcp` appends one JSON line per tool call it serves, in embed and in
+`--attach` mode (an attached call is logged once, by the `session-mcp` that answered
+the agent, not again by the window). Other requests (a ping, a tool listing) are not logged.
+
+- **Where:** `saved/logs/mcp-<n>.jsonl` of the project the process works in, beside the
+  frame log. An embedded (headless) `session-mcp` writes to the project it opened
+  (`--project <dir>`, else `./project`). An `--attach` one never opens a project (the
+  window exposes no project path), so it writes to the project in its own working
+  directory, normally the game project the agent's client started it in. With no project
+  there, both write to `$XDG_CACHE_HOME/rusty/logs/` (else `~/.cache/rusty/logs/`).
+- **Rotation:** three files of up to 30 MB. When the newest would pass 30 MB the oldest
+  is deleted and a new one starts, so the log holds about 90 MB. Two `session-mcp`
+  processes on one project append whole lines under a per-write lock.
+- **A record:** `t` (wall-clock ms since the epoch, when the call arrived), `ms` (how
+  long it took), `tool`, `params` (the arguments, whole), `ok`, `error` (when `ok` is
+  false: the engine's error text or the protocol error), `result` (the first 4 KiB of
+  the text result) with `result_bytes` (its full size; a non-text block is named by
+  kind and size, never inlined), `session` (one id per process) and `mode`
+  (`headless` or `attach`).
+
+```
+jq -c 'select(.ok == false or .ms > 1000) | {t, tool, ms, error, params}' saved/logs/mcp-*.jsonl
+```
+
+The clock lives in this dev-only layer; nothing here reaches the sim.
+
 ## Running it
 
 ```
