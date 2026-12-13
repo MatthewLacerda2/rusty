@@ -1,6 +1,7 @@
 //! A rolling log that several processes append to: each line is one write under a lock held
 //! for that write alone, so a second process neither interleaves nor prunes under the first.
 //! The frame log's one-writer `Segments` cannot serve it: its lock lasts the process.
+//! Sharing `Segments`' file naming and listing is enough; its lock is not shared.
 
 use std::fs::OpenOptions;
 use std::io::Write;

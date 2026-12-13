@@ -154,8 +154,12 @@ JSON-RPC** — engine logs go to stderr or the in-memory console, never stdout.
 `--attach` mode (an attached call is logged once, by the `session-mcp` that answered
 the agent, not again by the window). Other requests (a ping, a tool listing) are not logged.
 
-- **Where:** the open project's `saved/logs/mcp-<n>.jsonl`, beside the frame log. With
-  no project open, `$XDG_CACHE_HOME/rusty/logs/` (else `~/.cache/rusty/logs/`).
+- **Where:** `saved/logs/mcp-<n>.jsonl` of the project the process works in, beside the
+  frame log. An embedded (headless) `session-mcp` writes to the project it opened
+  (`--project <dir>`, else `./project`). An `--attach` one never opens a project (the
+  window exposes no project path), so it writes to the project in its own working
+  directory, normally the game project the agent's client started it in. With no project
+  there, both write to `$XDG_CACHE_HOME/rusty/logs/` (else `~/.cache/rusty/logs/`).
 - **Rotation:** three files of up to 30 MB. When the newest would pass 30 MB the oldest
   is deleted and a new one starts, so the log holds about 90 MB. Two `session-mcp`
   processes on one project append whole lines under a per-write lock.
