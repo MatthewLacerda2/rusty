@@ -95,9 +95,10 @@ impl SceneReport {
             (
                 self.row("stream.count.reads").is_some(),
                 "(stream.count.<what>: texture mip streaming over the whole run, the load's \
-                 frame included: files read to grow or restore a texture, re-reads of one an \
-                 earlier read had grown, the levels they brought back, the MB of texels they \
-                 handed over, textures re-made smaller)",
+                 frame included: files read to grow or restore a texture, installed or not; of \
+                 the installed ones, re-reads of a texture an earlier one had grown, the levels \
+                 they brought back and the MB of texels they handed over; textures re-made \
+                 smaller)",
             ),
             (
                 self.row("heap_held_mb").is_some(),

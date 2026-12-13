@@ -1488,11 +1488,11 @@ every binary's open makes them.
     holds from the system, so a gap between them is freed memory it keeps;
   - `stream.count.<what>`: texture mip streaming over the whole run, the load's
     frame included (`docs/api/Texture.md`, *Mip streaming*): `reads` (files read to
-    grow or restore a texture, installed or not), `rereads` (reads of a texture an
-    earlier read had already grown: shrunk and grown back), `levels_read` (the top
-    levels the installed reads brought back), `read_mb` (the texels they handed
-    over: a compressed cache's levels, or an image decoded whole) and `shrinks`
-    (textures re-made smaller); zero with streaming off;
+    grow or restore a texture, installed or not), `rereads` (installed reads of a
+    texture an earlier installed read had already grown: shrunk and grown back),
+    `levels_read` (the top levels the installed reads brought back), `read_mb` (the
+    texels they handed over: a compressed cache's levels, or an image decoded whole)
+    and `shrinks` (textures re-made smaller); zero with streaming off;
   - with a navmesh: `nav_mb` (what it holds in memory: the polygons, the links
     landed on them, the island map), `nav_file_mb` (its saved bytes), `nav_tile_rebuild_ms`
     (the tile with the most polygons and its ring rebuilt from the colliders, as a door
