@@ -138,7 +138,7 @@ fn a_settings_table_names_size_band_and_rays() {
                   thickness_rays = 8 }",
     )
     .unwrap();
-    assert_eq!(s.size, rusty_procgen::image_buf::Size::new(64, 16));
+    assert_eq!(s.size, rusty_snyder::image_buf::Size::new(64, 16));
     assert_eq!(s.curvature_radius, Some(0.003));
     assert_eq!(s.ao_distance, Some(0.1));
     assert_eq!((s.ao_rays, s.thickness_rays), (256, 8));

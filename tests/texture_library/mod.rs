@@ -5,8 +5,8 @@ use std::path::PathBuf;
 
 use rusty::core::project::{engine_dir, ContentRoots};
 use rusty::edit::authoring::material::load_recipe;
-use rusty::procgen::recipe::TextureRecipe;
-use rusty::procgen::{runner::evaluate_many, Image};
+use rusty::snyder::recipe::TextureRecipe;
+use rusty::snyder::{runner::evaluate_many, Image};
 use serde_json::{json, Value};
 
 /// The size of a bake the bar measures: small enough to stay fast, large enough that a

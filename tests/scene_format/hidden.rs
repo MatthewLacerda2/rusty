@@ -119,7 +119,7 @@ impl<'de> MapAccess<'de> for Flat<'_, '_> {
 }
 
 /// Places whose type reads a whole `serde_json::Value` and parses it itself, so the
-/// tracer sees only `any`: each gets one valid sample. A procgen recipe node is its
+/// tracer sees only `any`: each gets one valid sample. A Snyder recipe node is its
 /// own format (strictly parsed, its op internally tagged), not the scene's.
 pub fn opaque(path: &str) -> Option<Value> {
     path.ends_with(".maps.nodes[]")

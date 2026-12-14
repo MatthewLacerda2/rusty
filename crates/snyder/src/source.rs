@@ -1,4 +1,4 @@
-//! procgen is sim code and reads no files: the caller decodes them and hands them in.
+//! Snyder is sim code and reads no files: the caller decodes them and hands them in.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;

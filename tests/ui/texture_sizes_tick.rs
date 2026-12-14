@@ -9,8 +9,8 @@ use rusty::components::{
 };
 use rusty::core::input::InputState;
 use rusty::navigation::NavigationGraph;
-use rusty::procgen::{bake::bake_to_png, Image, Slot};
 use rusty::scene::Scene;
+use rusty::snyder::{bake::bake_to_png, Image, Slot};
 
 fn fitted_image(texture: &str) -> Scene {
     let mut scene = Scene::new();

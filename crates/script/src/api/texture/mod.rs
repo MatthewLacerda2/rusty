@@ -17,7 +17,7 @@ use from_lua::parse_recipe;
 use rusty_asset::sidecar::{check_bake_size, prepare_bake};
 use rusty_core::project::ContentRoots;
 use rusty_edit::authoring::material::{load_recipe, Loaded};
-use rusty_procgen::{bake_recipe, bake_set, check_set, set_paths, Slot, TextureRecipe};
+use rusty_snyder::{bake_recipe, bake_set, check_set, set_paths, Slot, TextureRecipe};
 
 pub fn register(lua: &Lua) -> Reg {
     let table = lua.create_table().map_err(|e| e.to_string())?;

@@ -1,4 +1,4 @@
-//! One row per op, one file per op (`crates/procgen/src/CLAUDE.md`, *Adding an op*; the
+//! One row per op, one file per op (`crates/snyder/src/CLAUDE.md`, *Adding an op*; the
 //! test-only `dummy` is the worked example). `recipe`'s catalog and socket tests hold every
 //! row to the parser.
 // sorted: one module per family; an op's own enum is named through it (`catalog::<family>::<op>::<Enum>`)

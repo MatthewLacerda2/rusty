@@ -3,7 +3,7 @@
 //! generators do (`resolution.rs`). Each is a sampler over the unit tile, so this
 //! holds unless a param slipped into pixels.
 
-use rusty::procgen::{evaluate, Image, TextureRecipe};
+use rusty::snyder::{evaluate, Image, TextureRecipe};
 
 /// One node per new kind or param, each set off its default.
 const OPS: &[&str] = &[

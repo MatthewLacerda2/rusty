@@ -2,7 +2,7 @@ use glam::Vec4;
 
 use super::{Baked, Margin, MeshMap, MARGIN};
 use crate::lightmap::{run_pool, BakeProgress, TexelPoint};
-use rusty_procgen::image_buf::{Image, Rgba, Size};
+use rusty_snyder::image_buf::{Image, Rgba, Size};
 
 /// Points evaluated per block, 16 bytes each: what a map buffers before its image.
 pub(super) const BLOCK: usize = 1 << 18;

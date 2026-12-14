@@ -3,9 +3,9 @@ use mlua::{Lua, Table, Value};
 use crate::api::lua_json::to_lua;
 use rusty_core::project::ContentRoots;
 use rusty_edit::authoring::material::{listed_graphs, read_graph};
-use rusty_procgen::graph::ParamDecl;
-use rusty_procgen::recipe::{Lit, OpInfo, OpParam, OPS};
-use rusty_procgen::TextureRecipe;
+use rusty_snyder::graph::ParamDecl;
+use rusty_snyder::recipe::{Lit, OpInfo, OpParam, OPS};
+use rusty_snyder::TextureRecipe;
 
 pub fn ops_table(lua: &Lua, roots: &ContentRoots) -> mlua::Result<Table> {
     let mut rows = OPS
@@ -148,7 +148,7 @@ mod tests {
             )
             .eval()
             .unwrap();
-        assert_eq!(count, rusty_procgen::recipe::OPS.len());
+        assert_eq!(count, rusty_snyder::recipe::OPS.len());
         assert_eq!((category.as_str(), inputs), ("generator", 0));
         assert_eq!(
             (octaves, required, kinds.as_str()),
@@ -189,7 +189,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             count,
-            rusty_procgen::recipe::OPS.len() + 1,
+            rusty_snyder::recipe::OPS.len() + 1,
             "broken one left out"
         );
         assert_eq!(path, "textures/wear.graph.json");

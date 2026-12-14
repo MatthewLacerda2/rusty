@@ -65,8 +65,8 @@ fn a_frozen_frame_outside_play_reads_ui_texture_sizes() {
     scene.borrow_mut().world.set_image(id, Some(img));
     let mut game = edit_game(&scene);
     game.time().borrow_mut().pause();
-    let image = rusty_procgen::Image::new(8);
-    rusty_procgen::bake::bake_to_png(&image, rusty_procgen::Slot::BaseColor, &path).unwrap();
+    let image = rusty_snyder::Image::new(8);
+    rusty_snyder::bake::bake_to_png(&image, rusty_snyder::Slot::BaseColor, &path).unwrap();
 
     advance(&mut game, 0.02);
     let size = game.resources.screen.borrow().textures().get(&path);

@@ -1,4 +1,4 @@
-//! The test-only `dummy` op, the worked example for `crates/procgen/src/CLAUDE.md`'s *Adding
+//! The test-only `dummy` op, the worked example for `crates/snyder/src/CLAUDE.md`'s *Adding
 //! an op*: two inputs, a trailing optional mask and an enum `output` with a default. Every
 //! catalog-wide test runs on it.
 use serde::{Deserialize, Serialize};

@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 
 use crate::authoring::material::{self as mat, MaterialLibrary};
 use rusty_components::RenderFace;
-use rusty_procgen::recipe::{Checker, Node, OpKind};
-use rusty_procgen::TextureRecipe;
 use rusty_scene::{MaterialAsset, RenderMode};
 use rusty_shadergen::recipe::ParamValue;
 use rusty_shadergen::{BlockSel, PassKind, ShaderRecipe};
+use rusty_snyder::recipe::{Checker, Node, OpKind};
+use rusty_snyder::TextureRecipe;
 
 pub const FLOOR: &str = "checker";
 pub const DECK: &str = "deck";

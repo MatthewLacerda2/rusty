@@ -1,8 +1,8 @@
 //! A stochastic node's own `seed`: two nodes that differ only by it differ.
 //! That every seeded op changes with its seed, and that 0 bakes what no seed does,
-//! is checked op by op from the catalog in `procgen::ops`'s `seed_tests`.
+//! is checked op by op from the catalog in `snyder::ops`'s `seed_tests`.
 
-use rusty::procgen::{evaluate, TextureRecipe};
+use rusty::snyder::{evaluate, TextureRecipe};
 
 /// FNV-1a over the output pixels' bit patterns.
 fn fingerprint(json: &str) -> u64 {

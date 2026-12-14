@@ -5,8 +5,8 @@ use std::path::Path;
 use rusty_core::naming::variant_case::decode;
 use rusty_core::paths::to_slash;
 use rusty_core::project::{ContentRoots, ENGINE_PREFIX};
-use rusty_procgen::graph::{Graphs, EXTENSION};
-use rusty_procgen::TextureRecipe;
+use rusty_snyder::graph::{Graphs, EXTENSION};
+use rusty_snyder::TextureRecipe;
 
 pub fn read_graphs(recipe: &TextureRecipe, roots: &ContentRoots) -> Result<Graphs, String> {
     let mut graphs = Graphs::new();

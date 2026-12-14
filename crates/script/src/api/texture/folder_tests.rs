@@ -7,7 +7,7 @@ const SET: &str = r#"return { resolution = 8,
   nodes = { { id = "c", op = "constant", color = { 1, 1, 1, 1 } } },
   outputs = { base_color = "c" } }"#;
 
-fn recipe() -> rusty_procgen::TextureRecipe {
+fn recipe() -> rusty_snyder::TextureRecipe {
     let lua = Lua::new();
     parse_recipe(&lua.load(SET).eval().unwrap()).unwrap()
 }
