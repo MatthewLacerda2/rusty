@@ -39,6 +39,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     rusty::core::project::answer_help(&args, USAGE);
     let mut a = scenes::args::parse(args).unwrap_or_else(|e| fail(&e));
+    rusty::core::project::positionals(&a.rest, 1).unwrap_or_else(|e| fail(&e));
     let Some(project) = a.project.take() else {
         fail("bench-scenes needs --project")
     };

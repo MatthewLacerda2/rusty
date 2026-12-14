@@ -87,6 +87,10 @@ fn from_here(p: &str) -> PathBuf {
 
 /// The scenario (optional with `--demo`) and the output folder, or the usage.
 fn positional(args: &[String], demo: bool) -> (Option<PathBuf>, PathBuf) {
+    let args = rusty::core::project::positionals(args, 2).unwrap_or_else(|e| {
+        eprintln!("play: {e}\n{USAGE}");
+        exit(2);
+    });
     match args {
         [scenario, out] => (Some(from_here(scenario)), from_here(out)),
         [out] if demo => (None, from_here(out)),

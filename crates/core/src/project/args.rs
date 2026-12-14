@@ -41,9 +41,19 @@ pub fn take_value(args: &mut Vec<String>, flag: &str) -> Result<Option<String>, 
     Ok(Some(value))
 }
 
+/// The arguments left once a binary took its flags, all positional and at most
+/// `most` of them; otherwise the first it does not recognise, named.
+pub fn positionals(rest: &[String], most: usize) -> Result<&[String], String> {
+    let unknown = rest.iter().find(|a| a.starts_with('-') && a.len() > 1);
+    match unknown.or(rest.get(most)) {
+        Some(arg) => Err(format!("unknown argument {arg}")),
+        None => Ok(rest),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::asks_for_help;
+    use super::{asks_for_help, positionals};
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(ToString::to_string).collect()
@@ -55,5 +65,24 @@ mod tests {
         assert!(asks_for_help(&args(&["--project", "game", "-h"])));
         assert!(!asks_for_help(&args(&[])));
         assert!(!asks_for_help(&args(&["--helpful", "-hx", "help"])));
+    }
+
+    #[test]
+    fn leftovers_past_the_positionals_or_unknown_flags_are_named() {
+        assert_eq!(
+            positionals(&args(&["s.scene"]), 1),
+            Ok(&args(&["s.scene"])[..])
+        );
+        assert_eq!(
+            positionals(&args(&["-"]), 1),
+            Ok(&args(&["-"])[..]),
+            "stdin's dash"
+        );
+        assert_eq!(positionals(&args(&[]), 0), Ok(&args(&[])[..]));
+        let refused = |list: &[&str], most| positionals(&args(list), most).unwrap_err();
+        assert_eq!(refused(&["--emtpy"], 1), "unknown argument --emtpy");
+        assert_eq!(refused(&["a", "-x"], 2), "unknown argument -x");
+        assert_eq!(refused(&["a", "b"], 1), "unknown argument b");
+        assert_eq!(refused(&["a"], 0), "unknown argument a");
     }
 }
