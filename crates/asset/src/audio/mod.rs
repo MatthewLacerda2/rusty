@@ -34,7 +34,6 @@ pub fn decode_file(path: &str) -> Result<DecodedAudio, String> {
     decode_source(Box::new(file), path)
 }
 
-/// `name` is what a warning about damage calls the clip.
 fn decode_bytes(bytes: Vec<u8>, name: &str) -> Result<DecodedAudio, String> {
     decode_source(Box::new(Cursor::new(bytes)), name)
 }
@@ -84,22 +83,26 @@ fn decode_source(source: Box<dyn MediaSource>, name: &str) -> Result<DecodedAudi
         buffer.copy_to_vec_interleaved(&mut chunk);
         samples.extend_from_slice(&chunk);
     }
-    if samples.is_empty() || channels == 0 {
-        return Err(match damaged.first() {
-            Some(why) => format!("no packet decodes ({why})"),
-            None => "no samples".to_string(),
-        });
-    }
-    if let Some(why) = damaged.first() {
-        let n = damaged.len();
-        log::warn!("[Asset] {name}: the file is damaged: {n} packet(s) left out ({why})");
-    }
     let channels = u16::try_from(channels).map_err(|_| "too many channels")?;
+    report_damage(&damaged, samples.is_empty() || channels == 0, name)?;
     Ok(DecodedAudio {
         channels,
         sample_rate,
         samples,
     })
+}
+
+fn report_damage(damaged: &[&str], empty: bool, name: &str) -> Result<(), String> {
+    match (damaged.first(), empty) {
+        (Some(why), true) => Err(format!("no packet decodes ({why})")),
+        (None, true) => Err("no samples".to_string()),
+        (Some(why), false) => {
+            let n = damaged.len();
+            log::warn!("[Asset] {name}: the file is damaged: {n} packet(s) left out ({why})");
+            Ok(())
+        }
+        (None, false) => Ok(()),
+    }
 }
 
 #[cfg(test)]
