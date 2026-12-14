@@ -10,7 +10,8 @@ resolved 3D spatial state, tune [occlusion](#occlusion), and drive the
 [mixer](#mixer-groups-snapshots-and-ducking): groups (buses) with volume, filters,
 a reverb send and [effects](#group-effects), snapshots, and ducking, and read back the listener's
 [reverb zones](#reverb-zones). Decode is `.ogg` (Vorbis) / `.wav` / `.mp3`, path-cached;
-a clip that fails to decode logs one warning naming the file and plays nothing.
+a clip that fails to decode logs one warning naming the file and plays nothing; a
+damaged packet inside one is left out with a warning, and the rest plays.
 
 **Clip formats.** Ship **WAV** for one-shots and loops, **OGG** (Vorbis) for music and
 long dialogue, where size matters (a 3-minute stereo track is ~30 MB as WAV, ~3 MB as

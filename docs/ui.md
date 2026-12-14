@@ -240,7 +240,7 @@ entity's laid-out rect (after rotation and scale). Adding one also adds a
 | `font_size` | The **em** size in reference units (as in Unity and CSS). |
 | `color` | Fill, display-space RGBA with straight alpha. |
 | `alignment` | Where the block sits in the rect: Unity's nine anchors, `TopLeft` … `BottomRight`. Each line aligns horizontally on its own. |
-| `wrap` | Break lines at word boundaries to fit the rect's width (a word wider than the rect breaks between characters). Off: only `\n` breaks. |
+| `wrap` | Break lines at spaces to fit the rect's width (a word wider than the rect breaks between characters). A no-break space (U+00A0, U+2007, U+202F) never breaks: `10\u{a0}km` stays on one line. Off: only `\n` breaks. |
 | `overflow` | `Overflow` spills past the rect. `Truncate` keeps only the lines that fit its height entirely (and, unwrapped, cuts characters past its right edge). `Ellipsis` truncates and ends the last kept line with `…` (`...` if the font lacks it). |
 | `line_spacing` | Line pitch multiplier (1 = the font's ascent + descent + line gap). |
 | `letter_spacing` | Extra advance per character, in ems (once per cluster: see *Shaping*). |
