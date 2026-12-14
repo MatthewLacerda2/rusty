@@ -11,7 +11,7 @@ use super::tests::{fitted_image, temp_png, tick};
 use super::TextureSizeReader;
 use crate::TextureSizes;
 use rusty_core::fs::freshness::MISS_RETRY_FRAMES;
-use rusty_procgen::{bake::bake_to_png, Image, Slot};
+use rusty_snyder::{bake::bake_to_png, Image, Slot};
 
 /// A fresh reader and an empty table.
 fn fresh() -> (TextureSizeReader, Rc<TextureSizes>) {

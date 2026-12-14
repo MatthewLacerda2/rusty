@@ -1,8 +1,8 @@
-use rusty::procgen::{evaluate, TextureRecipe};
+use rusty::snyder::{evaluate, TextureRecipe};
 
-use crate::procgen::seams::assert_seamless;
+use crate::snyder::seams::assert_seamless;
 
-fn bake(res: u32, count: u32, extra: &str, inputs: &str) -> rusty::procgen::Image {
+fn bake(res: u32, count: u32, extra: &str, inputs: &str) -> rusty::snyder::Image {
     let json = format!(
         r#"{{ "resolution": {res}, "seed": 7, "nodes": [
       {{ "id": "s", "op": "shape", "kind": "circle", "size": [0.9, 0.9], "softness": 0.3 }},

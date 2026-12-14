@@ -1,9 +1,9 @@
-use rusty::procgen::bake::Slot;
-use rusty::procgen::recipe::{
+use rusty::snyder::bake::Slot;
+use rusty::snyder::recipe::{
     Blur, BlurKind, Brick, BrickOutput, BumpToNormal, Cavity, Curvature, Distance, Node, OpKind,
     TextureRecipe, WhiteNoise,
 };
-use rusty::procgen::{bake_recipe, evaluate, Image, Size, Sources};
+use rusty::snyder::{bake_recipe, evaluate, Image, Size, Sources};
 
 use super::node;
 use super::seams::{generators, seam_and_interior};
@@ -80,7 +80,7 @@ fn a_256_by_64_recipe_bakes_a_256_by_64_png_that_tiles_on_both_axes() {
         }
     }
     let (_, nodes) = recipes().remove(0);
-    let path = tmp("rusty_procgen_trim_sheet.png");
+    let path = tmp("rusty_snyder_trim_sheet.png");
     let recipe = TextureRecipe::new(0, nodes).with_size([256, 64]);
     bake_recipe(&recipe, &Sources::new(), Slot::BaseColor, &path).expect("bakes");
     let png = image::open(&path).expect("the PNG loads back");

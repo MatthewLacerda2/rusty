@@ -1,12 +1,12 @@
 //! The hard-surface ops — `shape`, `tile` scatter, brick `random` / `bevel` —
-//! keep the two procgen promises (seamless, resolution-independent) and bake
-//! byte-identically for a seed. The generators' seams are swept in `procgen_seams`.
+//! keep the two Snyder promises (seamless, resolution-independent) and bake
+//! byte-identically for a seed. The generators' seams are swept in `snyder_seams`.
 
-use rusty::procgen::recipe::{Brick, BrickOutput, Node, OpKind, Shape, ShapeKind, Tile};
+use rusty::snyder::recipe::{Brick, BrickOutput, Node, OpKind, Shape, ShapeKind, Tile};
 
-use crate::procgen::bake_seeded;
-use crate::procgen::resolution::assert_resolution_independent;
-use crate::procgen::seams::{assert_seamless, bake, node};
+use crate::snyder::bake_seeded;
+use crate::snyder::resolution::assert_resolution_independent;
+use crate::snyder::seams::{assert_seamless, bake, node};
 
 fn shape(kind: ShapeKind, softness: f32) -> Node {
     let op = OpKind::Shape(Shape {

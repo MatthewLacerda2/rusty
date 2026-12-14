@@ -3,12 +3,12 @@
 //! op whose params used to be in pixels (`blur`, `bump_to_normal`) or that resampled
 //! nearest-neighbour (`mapping`) is exercised.
 
-use rusty::procgen::recipe::{
+use rusty::snyder::recipe::{
     Blur, BlurKind, BumpToNormal, Cavity, Checker, Curvature, Mapping, Node, Noise, NoiseKind,
     OpKind, Param,
 };
-use rusty::procgen::runner::stats::node_stats;
-use rusty::procgen::Image;
+use rusty::snyder::runner::stats::node_stats;
+use rusty::snyder::Image;
 
 use super::node;
 

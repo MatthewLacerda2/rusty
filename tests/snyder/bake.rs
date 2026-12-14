@@ -1,7 +1,7 @@
 use crate::temp::path as tmp;
-use rusty::procgen::bake::{encode, Slot};
-use rusty::procgen::recipe::{Constant, Node, Noise, NoiseKind, OpKind, TextureRecipe};
-use rusty::procgen::{bake_recipe, evaluate, Sources};
+use rusty::snyder::bake::{encode, Slot};
+use rusty::snyder::recipe::{Constant, Node, Noise, NoiseKind, OpKind, TextureRecipe};
+use rusty::snyder::{bake_recipe, evaluate, Sources};
 
 fn noise_recipe(resolution: u32, seed: u64) -> TextureRecipe {
     TextureRecipe::new(
@@ -66,7 +66,7 @@ fn perlin_noise_wraps_left_to_right_and_top_to_bottom() {
 #[test]
 fn srgb_vs_linear_encoding_is_applied_per_slot() {
     // Mid linear gray encodes brighter as sRGB color, unchanged as linear data.
-    let img = rusty::procgen::Image::filled(2, [0.5, 0.5, 0.5, 1.0]);
+    let img = rusty::snyder::Image::filled(2, [0.5, 0.5, 0.5, 1.0]);
     let color = encode(&img, Slot::BaseColor).get_pixel(0, 0).0[0];
     let data = encode(&img, Slot::Roughness).get_pixel(0, 0).0[0];
     assert_eq!(data, 128, "linear roughness keeps 0.5 -> 128");

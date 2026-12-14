@@ -7,7 +7,7 @@ use mlua::Value;
 use crate::api::lua_json::{decode, recipe_json};
 use rusty_components::MaterialAsset;
 use rusty_edit::authoring::material::{material_fields, SurfaceField, SurfaceKind, SurfaceValue};
-use rusty_procgen::TextureRecipe;
+use rusty_snyder::TextureRecipe;
 
 #[derive(Default)]
 pub struct Validated {

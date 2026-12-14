@@ -3,11 +3,11 @@
 //! biggest jump between two neighbouring pixels inside the tile. Params deliberately
 //! include fractional counts, the values that used to open a seam.
 
-use rusty::procgen::recipe::{
+use rusty::snyder::recipe::{
     Brick, Cavity, Curvature, Gradient, GradientKind, Mapping, Node, Noise, NoiseKind, OpKind,
 };
-use rusty::procgen::recipe::{NoiseKind::*, VoronoiOutput::*, WaveKind};
-use rusty::procgen::Image;
+use rusty::snyder::recipe::{NoiseKind::*, VoronoiOutput::*, WaveKind};
+use rusty::snyder::Image;
 
 use serde_json::json;
 
@@ -119,7 +119,7 @@ fn height_ops_keep_a_seamless_height_seamless() {
         rows: 6.0,
         cols: 3.0,
         mortar: 0.08,
-        output: rusty::procgen::recipe::BrickOutput::Mask,
+        output: rusty::snyder::recipe::BrickOutput::Mask,
         seed: 0,
     });
     let curvature = OpKind::Curvature(Curvature {

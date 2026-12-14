@@ -2,7 +2,7 @@
 //! *PBR Validate* range), roughness, normals and height that use their range, and
 //! maps that tile.
 
-use rusty::procgen::Image;
+use rusty::snyder::Image;
 
 /// The PBR and range checks on one set, in `OUTPUTS` order.
 pub fn maps_fail(maps: &[Image], metal: Option<&Image>) -> Vec<(&'static str, String)> {

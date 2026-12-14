@@ -2,7 +2,7 @@
 //! covered in `math.rs`. Each op is exercised through the public runner
 //! (`evaluate`) on a tiny recipe, so the test pins observable pixel behaviour.
 
-use rusty::procgen::recipe::{BlendMode, Checker, Gradient, GradientKind, Mix, OpKind};
+use rusty::snyder::recipe::{BlendMode, Checker, Gradient, GradientKind, Mix, OpKind};
 
 use super::super::{constant, node, run};
 

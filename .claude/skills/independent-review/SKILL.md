@@ -41,7 +41,7 @@ does **work the engine does itself**:
 
 - **engine mechanism**: the renderer and `engine/shaders/`, physics,
   navigation, animation, the sim's systems and resources, the scripting VM and
-  its sandbox, procgen and shadergen;
+  its sandbox, snyder and shadergen;
 - **the API surface**: a Lua namespace added, or a function's behaviour changed;
 - **a stored format or determinism**: the scene, prefab or save format, an asset
   cache or sidecar, anything a sim module reads that could carry a clock, an

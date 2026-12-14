@@ -1,8 +1,8 @@
 //! Image-by-image math, the min/max/divide blends, `auto_levels` and sRGB hex
 //! colours.
 
-use rusty::procgen::recipe::TextureRecipe;
-use rusty::procgen::{evaluate, Image};
+use rusty::snyder::recipe::TextureRecipe;
+use rusty::snyder::{evaluate, Image};
 
 /// Bake a recipe given as JSON, reading its `output` (or last) node.
 fn bake(json: &str) -> Image {

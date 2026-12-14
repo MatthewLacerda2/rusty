@@ -61,8 +61,8 @@ mod tests {
     #[test]
     fn same_recipe_and_seed_bakes_identical_bytes() {
         let dir = rusty_test_support::temp::dir();
-        let a = dir.join("rusty_procgen_det_a.png");
-        let b = dir.join("rusty_procgen_det_b.png");
+        let a = dir.join("rusty_snyder_det_a.png");
+        let b = dir.join("rusty_snyder_det_b.png");
         let recipe = TextureRecipe::new(
             64,
             vec![Node {

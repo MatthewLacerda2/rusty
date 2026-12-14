@@ -1,7 +1,7 @@
 use super::freshness_tests::{centre, emissive_scene, temp_png};
 use crate::gpu::textures::TextureKind;
-use rusty_procgen::bake::{bake_to_png, encode};
-use rusty_procgen::{Image, Slot};
+use rusty_snyder::bake::{bake_to_png, encode};
+use rusty_snyder::{Image, Slot};
 
 #[test]
 fn gpu_a_16_bit_data_map_draws_like_its_8_bit_twin() {

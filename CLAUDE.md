@@ -36,7 +36,7 @@ not authoring tooling that calls an external service.
 - **auxmd.md** *(gitignored)* — the operator's scratchpad; read it if pointed there.
 - **Nested CLAUDE.md files** carry one area's rules and load only when you read files
   there: `.github/scripts/CLAUDE.md` (merge and batch tooling), `tools/lint/CLAUDE.md`,
-  `crates/render/src/CLAUDE.md` (with `engine/shaders/`), `crates/procgen/src/CLAUDE.md`
+  `crates/render/src/CLAUDE.md` (with `engine/shaders/`), `crates/snyder/src/CLAUDE.md`
   and `crates/zimmer/CLAUDE.md` (the synthesiser).
 
 **Three skills carry the working protocols**: `issue-batch` (issues from board to

@@ -1,14 +1,14 @@
 //! The organic ops — domain warp, ridged / turbulence noise, Voronoi F2 / edges —
-//! keep the two procgen promises (seamless, resolution-independent) and bake
-//! byte-identically for a seed. The generators' seams are swept in `procgen_seams`.
+//! keep the two Snyder promises (seamless, resolution-independent) and bake
+//! byte-identically for a seed. The generators' seams are swept in `snyder_seams`.
 
-use rusty::procgen::recipe::{
+use rusty::snyder::recipe::{
     Node, Noise, NoiseKind, OpKind, Voronoi, VoronoiMetric, VoronoiOutput, Warp,
 };
 
-use crate::procgen::bake_seeded;
-use crate::procgen::resolution::assert_resolution_independent;
-use crate::procgen::seams::{assert_seamless, bake, node};
+use crate::snyder::bake_seeded;
+use crate::snyder::resolution::assert_resolution_independent;
+use crate::snyder::seams::{assert_seamless, bake, node};
 
 fn noise(id: &str, kind: NoiseKind, scale: f32) -> Node {
     let op = OpKind::Noise(Noise {

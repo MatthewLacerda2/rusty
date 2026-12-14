@@ -2,7 +2,7 @@
 //! generator + color ops are covered in `basic.rs`. Each op is exercised through
 //! the public runner (`evaluate`) so the test pins observable pixel behaviour.
 
-use rusty::procgen::recipe::{
+use rusty::snyder::recipe::{
     Blur, BlurKind, BumpToNormal, Checker, Clamp, Gradient, GradientKind, MapRange, OpKind,
 };
 

@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use super::*;
 use rusty_asset::MapRef;
 use rusty_core::paths::to_slash;
-use rusty_procgen::recipe::{Checker, Node, OpKind};
-use rusty_procgen::TextureRecipe;
+use rusty_snyder::recipe::{Checker, Node, OpKind};
+use rusty_snyder::TextureRecipe;
 
 fn recipe(resolution: u32, slots: &[&str]) -> TextureRecipe {
     let mut r = TextureRecipe::new(
