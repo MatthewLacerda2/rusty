@@ -11,7 +11,8 @@ resolved 3D spatial state, tune [occlusion](#occlusion), and drive the
 a reverb send and [effects](#group-effects), snapshots, and ducking, and read back the listener's
 [reverb zones](#reverb-zones). Decode is `.ogg` (Vorbis) / `.wav` / `.mp3`, path-cached;
 a clip that fails to decode logs one warning naming the file and plays nothing; a
-damaged packet inside one is left out with a warning, and the rest plays.
+damaged packet inside one is left out with a warning, and the rest plays (an `.mp3` with
+one is not converted, below).
 
 **Clip formats.** Ship **WAV** for one-shots and loops, **OGG** (Vorbis) for music and
 long dialogue, where size matters (a 3-minute stereo track is ~30 MB as WAV, ~3 MB as
@@ -23,7 +24,8 @@ sample and loops have no silence at the seam. Channels and sample rate are kept 
 source has them (a mono MP3 stays mono, a stereo one stereo; the stereo rule under
 `spatial_blend` applies as for any clip). A `clip` that still names a converted
 `foo.mp3` plays `foo.wav`. An MP3 not converted yet still plays, trimmed the same way,
-until the next refresh replaces it.
+until the next refresh replaces it. One with a damaged packet is never converted: the
+refresh keeps it and says why, since the `.wav` would lose that packet for good.
 
 `Play`/`Stop`/`PlayAt` return a `bool` that is `true` when the maestro accepted the
 voice; on the **headless harness the audio backend is a no-op**, so playback makes no

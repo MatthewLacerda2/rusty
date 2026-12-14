@@ -57,7 +57,7 @@ fn a_converted_loop_has_no_silence_at_the_seam() {
 #[test]
 fn the_wav_writer_keeps_stereo_channels_apart() {
     let samples: Vec<f32> = (0..200).flat_map(|i| [tone(i), -0.25]).collect();
-    let audio = decode_bytes(wav::encode(2, 22_050, &samples), "stereo").unwrap();
+    let audio = decode_whole(wav::encode(2, 22_050, &samples)).unwrap();
     assert_eq!(
         (audio.channels, audio.sample_rate, audio.frames()),
         (2, 22_050, 200)
