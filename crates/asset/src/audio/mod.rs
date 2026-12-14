@@ -102,6 +102,15 @@ fn decode_packets(source: Box<dyn MediaSource>) -> Result<Decoded, String> {
         buffer.copy_to_vec_interleaved(&mut chunk);
         samples.extend_from_slice(&chunk);
     }
+    finish(channels, sample_rate, samples, damaged)
+}
+
+fn finish(
+    channels: usize,
+    rate: u32,
+    samples: Vec<f32>,
+    damaged: Vec<&'static str>,
+) -> Result<Decoded, String> {
     let channels = u16::try_from(channels).map_err(|_| "too many channels")?;
     if samples.is_empty() || channels == 0 {
         return Err(damaged.first().map_or("no samples".to_string(), |why| {
@@ -110,7 +119,7 @@ fn decode_packets(source: Box<dyn MediaSource>) -> Result<Decoded, String> {
     }
     let audio = DecodedAudio {
         channels,
-        sample_rate,
+        sample_rate: rate,
         samples,
     };
     Ok((audio, damaged))
