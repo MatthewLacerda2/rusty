@@ -9,6 +9,7 @@ use std::fs::File;
 use std::io::Cursor;
 
 use symphonia::core::codecs::CodecParameters;
+use symphonia::core::errors::Error;
 use symphonia::core::formats::TrackType;
 use symphonia::core::io::{MediaSource, MediaSourceStream};
 
@@ -30,16 +31,18 @@ impl DecodedAudio {
 /// The runtime's decoder too (`audio::device::decode`).
 pub fn decode_file(path: &str) -> Result<DecodedAudio, String> {
     let file = File::open(path).map_err(|e| e.to_string())?;
-    decode_source(Box::new(file))
+    decode_source(Box::new(file), path)
 }
 
-fn decode_bytes(bytes: Vec<u8>) -> Result<DecodedAudio, String> {
-    decode_source(Box::new(Cursor::new(bytes)))
+/// `name` is what a warning about damage calls the clip.
+fn decode_bytes(bytes: Vec<u8>, name: &str) -> Result<DecodedAudio, String> {
+    decode_source(Box::new(Cursor::new(bytes)), name)
 }
 
 /// Symphonia decoders run gapless: an MP3 with a LAME/Xing header comes out with encoder delay
-/// and padding trimmed.
-fn decode_source(source: Box<dyn MediaSource>) -> Result<DecodedAudio, String> {
+/// and padding trimmed. A damaged packet (symphonia's recoverable `DecodeError`) is skipped
+/// with a warning, as players do; any other error, or nothing decoded, fails the clip.
+fn decode_source(source: Box<dyn MediaSource>, name: &str) -> Result<DecodedAudio, String> {
     let stream = MediaSourceStream::new(source, Default::default());
     // No extension hint: the probe sniffs the container from the bytes.
     let mut reader = symphonia::default::get_probe()
@@ -62,11 +65,19 @@ fn decode_source(source: Box<dyn MediaSource>) -> Result<DecodedAudio, String> {
         .map_err(|e| e.to_string())?;
     let (mut samples, mut chunk) = (Vec::new(), Vec::new());
     let (mut channels, mut sample_rate) = (0, params.sample_rate.unwrap_or(0));
+    let mut damaged: Vec<&str> = Vec::new();
     while let Some(packet) = reader.next_packet().map_err(|e| e.to_string())? {
         if packet.track_id != track_id {
             continue;
         }
-        let buffer = decoder.decode(&packet).map_err(|e| e.to_string())?;
+        let buffer = match decoder.decode(&packet) {
+            Ok(buffer) => buffer,
+            Err(Error::DecodeError(why)) => {
+                damaged.push(why);
+                continue;
+            }
+            Err(e) => return Err(e.to_string()),
+        };
         channels = buffer.spec().channels().count();
         sample_rate = buffer.spec().rate();
         chunk.clear();
@@ -74,7 +85,14 @@ fn decode_source(source: Box<dyn MediaSource>) -> Result<DecodedAudio, String> {
         samples.extend_from_slice(&chunk);
     }
     if samples.is_empty() || channels == 0 {
-        return Err("no samples".to_string());
+        return Err(match damaged.first() {
+            Some(why) => format!("no packet decodes ({why})"),
+            None => "no samples".to_string(),
+        });
+    }
+    if let Some(why) = damaged.first() {
+        let n = damaged.len();
+        log::warn!("[Asset] {name}: the file is damaged: {n} packet(s) left out ({why})");
     }
     let channels = u16::try_from(channels).map_err(|_| "too many channels")?;
     Ok(DecodedAudio {
@@ -84,5 +102,7 @@ fn decode_source(source: Box<dyn MediaSource>) -> Result<DecodedAudio, String> {
     })
 }
 
+#[cfg(test)]
+mod damaged_tests;
 #[cfg(test)]
 mod tests;

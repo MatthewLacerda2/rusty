@@ -62,7 +62,7 @@ pub fn resolve_clip_path(path: &str) -> Cow<'_, str> {
 /// cache drops the old one.
 fn convert(mp3: &Path, wav: &Path) -> Result<(), String> {
     let bytes = std::fs::read(mp3).map_err(|e| e.to_string())?;
-    let audio = decode_bytes(bytes)?;
+    let audio = decode_bytes(bytes, &mp3.display().to_string())?;
     let encoded = wav::encode(audio.channels, audio.sample_rate, &audio.samples);
     rusty_core::fs::written::write(wav, &encoded).map_err(|e| e.to_string())?;
     std::fs::remove_file(mp3).map_err(|e| e.to_string())
