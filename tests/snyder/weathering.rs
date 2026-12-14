@@ -1,14 +1,14 @@
 //! The mask-driven `mix` and the height-derived masks (`cavity`,
 //! `curvature`): what each one picks out, and byte-identical bakes per seed. Their
-//! seams and resolution independence are swept in `procgen_seams` / `_resolution`.
+//! seams and resolution independence are swept in `snyder_seams` / `_resolution`.
 
-use rusty::procgen::recipe::{
+use rusty::snyder::recipe::{
     BlendMode, Brick, Cavity, Clamp, Constant, Curvature, Gradient, MapRange, Mix, Node, Noise,
     NoiseKind, OpKind, TextureRecipe,
 };
-use rusty::procgen::{evaluate, Image};
+use rusty::snyder::{evaluate, Image};
 
-use crate::procgen::seams::{bake, node};
+use crate::snyder::seams::{bake, node};
 
 const RES: usize = 64;
 
@@ -32,7 +32,7 @@ fn bricks() -> Node {
         rows: 4.0,
         cols: 2.0,
         mortar: 0.1,
-        output: rusty::procgen::recipe::BrickOutput::Mask,
+        output: rusty::snyder::recipe::BrickOutput::Mask,
         seed: 0,
     });
     node("h", op, &[])
@@ -41,7 +41,7 @@ fn bricks() -> Node {
 #[test]
 fn a_mask_picks_a_where_black_and_the_blend_where_white() {
     let linear = OpKind::Gradient(Gradient {
-        kind: rusty::procgen::recipe::GradientKind::Linear,
+        kind: rusty::snyder::recipe::GradientKind::Linear,
     });
     let step = OpKind::MapRange(MapRange {
         from_min: 0.5,

@@ -1,9 +1,9 @@
 //! The `image` op: a decoded file feeds a recipe like any generator.
 
-use rusty::procgen::recipe::{ImageEncoding, ImageTexture, OpKind, TextureRecipe};
-use rusty::procgen::{evaluate, evaluate_with, Source, Sources};
+use rusty::snyder::recipe::{ImageEncoding, ImageTexture, OpKind, TextureRecipe};
+use rusty::snyder::{evaluate, evaluate_with, Source, Sources};
 
-use crate::procgen::node;
+use crate::snyder::node;
 
 /// A 4×4 PNG whose texel `(x, y)` holds R = 17·(4y + x), G = 255 − R, B = 85,
 /// A = 255, encoded as bytes.

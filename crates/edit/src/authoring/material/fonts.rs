@@ -4,7 +4,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use rusty_core::project::ContentRoots;
-use rusty_procgen::{FontHandle, Sources, TextureRecipe};
+use rusty_snyder::{FontHandle, Sources, TextureRecipe};
 
 /// Bytes: far past any real face, short of reading a misnamed video into memory.
 const MAX_FONT_BYTES: u64 = 64 << 20;
@@ -68,7 +68,7 @@ fn parsed() -> &'static Mutex<BTreeMap<PathBuf, (Stamp, FontHandle)>> {
 mod tests {
     use super::super::load_recipe;
     use rusty_core::project::ContentRoots;
-    use rusty_procgen::TextureRecipe;
+    use rusty_snyder::TextureRecipe;
 
     fn text_recipe(font: &str) -> TextureRecipe {
         let node = serde_json::json!({ "id": "sign", "op": "text", "text": "EXIT", "font": font });
@@ -89,7 +89,7 @@ mod tests {
         let loaded =
             load_recipe(&text_recipe("fonts/sign.ttf"), &ContentRoots::new(&root)).unwrap();
         let font = loaded.sources.font("fonts/sign.ttf").unwrap();
-        rusty_procgen::evaluate_with(&loaded.recipe, &loaded.sources).unwrap();
+        rusty_snyder::evaluate_with(&loaded.recipe, &loaded.sources).unwrap();
         let again = load_recipe(&text_recipe("fonts/sign.ttf"), &ContentRoots::new(&root)).unwrap();
         let kept = again.sources.font("fonts/sign.ttf").unwrap();
         assert!(

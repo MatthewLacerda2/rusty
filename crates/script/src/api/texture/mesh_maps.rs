@@ -9,8 +9,8 @@ use crate::api::Reg;
 use rusty_asset::sidecar::{check_bake_size, prepare_bake};
 use rusty_asset::SubMesh;
 use rusty_lighting::mesh_maps::{bake, Faces, MeshMap, MeshSource, Settings, MAX_RESOLUTION};
-use rusty_procgen::bake::bake_to_png;
-use rusty_procgen::image_buf::Size;
+use rusty_snyder::bake::bake_to_png;
+use rusty_snyder::image_buf::Size;
 
 /// The square map's edge in texels when a call names none; `docs/api/Texture.md` states it.
 pub(super) const DEFAULT_RESOLUTION: u32 = 1024;

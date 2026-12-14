@@ -1,5 +1,5 @@
-use rusty::procgen::recipe::Node;
-use rusty::procgen::{evaluate, Image, TextureRecipe};
+use rusty::snyder::recipe::Node;
+use rusty::snyder::{evaluate, Image, TextureRecipe};
 use serde_json::{json, Value};
 
 use super::seams::seam_and_interior;

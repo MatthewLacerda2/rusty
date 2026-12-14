@@ -1,7 +1,7 @@
 use glam::{Vec2, Vec3};
 
 use super::{bake, MeshMap, MeshSource, Settings};
-use rusty_procgen::image_buf::Image;
+use rusty_snyder::image_buf::Image;
 
 pub(super) fn bake_all(
     mesh: &MeshSource,

@@ -8,8 +8,8 @@ use rusty_asset::sidecar::{check_bake_size, prepare_bake};
 use rusty_asset::MapRef;
 use rusty_core::paths::to_slash;
 use rusty_core::project::ContentRoots;
-use rusty_procgen::{bake_set, check_set, set_paths, Slot};
 use rusty_scene::MaterialAsset;
+use rusty_snyder::{bake_set, check_set, set_paths, Slot};
 
 pub const MAPS_DIR: &str = rusty_core::project::TEXTURES_DIR;
 

@@ -1,5 +1,5 @@
 [package]
-name = "rusty-procgen"
+name = "rusty-snyder"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

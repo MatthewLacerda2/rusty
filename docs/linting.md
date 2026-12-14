@@ -1356,7 +1356,7 @@ fails too (`STALE_WAIVER`): its component is no longer discovered, or the axis i
 present after all (`material api` was, once `crates/script/src/api/material/` landed), so a
 waiver can't outlive its reason and hide a later regression. A waiver is never a silent skip — its rationale lives in code and is reviewable in
 `git`. To add one, add a row to `WAIVERS` with a clear justification; to revisit one,
-delete the row and the gate will demand the artifact again. The particle system is on
+delete the row and the gate will demand the artifact again. MBay, the particle system, is on
 neither list — it is the gate's first fully-green component, satisfied on all axes.
 
 ## Editor↔shared-op parity (`--parity`)

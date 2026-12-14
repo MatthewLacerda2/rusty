@@ -138,8 +138,8 @@ fn paused_steps_lay_out_with_texture_sizes_read_before_each_step() {
     let size = |game: &GameWorld| game.resources.ui_layout.get(icon).map(|r| r.rect.1);
     assert_eq!(size(&game), Some(glam::Vec2::ZERO));
     game.time().borrow_mut().pause();
-    let image = rusty_procgen::Image::new(8);
-    rusty_procgen::bake::bake_to_png(&image, rusty_procgen::Slot::BaseColor, &path).unwrap();
+    let image = rusty_snyder::Image::new(8);
+    rusty_snyder::bake::bake_to_png(&image, rusty_snyder::Slot::BaseColor, &path).unwrap();
     // Two steps in one frame: the size is read before the first, not once per frame.
     game.time().borrow_mut().request_steps(2);
     advance(&mut game, 0.5);

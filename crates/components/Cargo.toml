@@ -11,7 +11,7 @@ workspace = true
 [dependencies]
 rusty-asset = { workspace = true }
 rusty-core = { workspace = true }
-rusty-procgen = { workspace = true }
+rusty-snyder = { workspace = true }
 glam = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

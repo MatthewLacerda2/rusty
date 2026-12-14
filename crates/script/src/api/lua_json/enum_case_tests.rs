@@ -3,9 +3,9 @@ use serde_json::{json, Map, Value as Json};
 
 use super::*;
 use rusty_components::{GradientKind, UiGradient};
-use rusty_procgen::recipe::{sample_required, OpInfo, OpKind, OPS};
-use rusty_procgen::TextureRecipe;
 use rusty_shadergen::{PassKind, ShaderRecipe};
+use rusty_snyder::recipe::{sample_required, OpInfo, OpKind, OPS};
+use rusty_snyder::TextureRecipe;
 
 fn eval(lua: &Lua, src: &str) -> Value {
     lua.load(src).eval().unwrap()

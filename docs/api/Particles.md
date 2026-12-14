@@ -1,5 +1,8 @@
 ## `Particles`
 
+**MBay**, rusty's particle system. MBay is the system's name; its API is this
+`Particles` namespace.
+
 Drive an entity's particle emitter (`ParticleEmitterComponent`). `Emit`/`Burst`
 spawn at the entity's world position (a child's included) through the emitter's
 own seeded path, so scripted emission stays

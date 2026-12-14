@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use rusty::procgen::recipe::TextureRecipe;
-use rusty::procgen::{evaluate, Image};
+use rusty::snyder::recipe::TextureRecipe;
+use rusty::snyder::{evaluate, Image};
 
 /// Voronoi cells at `scale`, shrunk off their edges into islands, a grey each;
 /// `cells` names each cell by its own colour. The gap between islands is wide

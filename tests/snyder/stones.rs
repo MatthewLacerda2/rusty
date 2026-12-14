@@ -1,13 +1,13 @@
 //! The ops in a graph: the *cobblestone* example (docs/api/Texture.md) bevels
 //! Chebyshev Voronoi cells with `distance` and layers a detail normal over them.
-//! The bevel and the blend keep the two procgen promises: seamless and
+//! The bevel and the blend keep the two Snyder promises: seamless and
 //! resolution-independent.
 
-use rusty::procgen::recipe::{Node, TextureRecipe};
-use rusty::procgen::{evaluate, Image};
+use rusty::snyder::recipe::{Node, TextureRecipe};
+use rusty::snyder::{evaluate, Image};
 
-use crate::procgen::resolution::assert_resolution_independent;
-use crate::procgen::seams::assert_seamless;
+use crate::snyder::resolution::assert_resolution_independent;
+use crate::snyder::seams::assert_seamless;
 
 /// The cobblestone normal map, as the docs write it, plus a grain blended over it.
 const RECIPE: &str = r##"{

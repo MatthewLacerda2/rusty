@@ -1,5 +1,5 @@
 use super::*;
-use rusty_procgen::recipe::{ImageEncoding, ImageTexture, Node, OpKind};
+use rusty_snyder::recipe::{ImageEncoding, ImageTexture, Node, OpKind};
 use std::path::Path;
 
 fn image_recipe(path: &str) -> TextureRecipe {
@@ -56,7 +56,7 @@ fn a_file_that_does_not_decode_fails_the_bake_naming_the_node() {
     std::fs::create_dir_all(root.join("textures")).unwrap();
     std::fs::write(root.join("textures").join("cut.png"), b"\x89PNG trunc").unwrap();
     let loaded = load_recipe(&image_recipe("textures/cut.png"), &ContentRoots::new(&root)).unwrap();
-    let err = rusty_procgen::evaluate_with(&loaded.recipe, &loaded.sources).unwrap_err();
+    let err = rusty_snyder::evaluate_with(&loaded.recipe, &loaded.sources).unwrap_err();
     let err = err.to_string();
     assert!(
         err.contains("\"photo\"") && err.contains("textures/cut.png"),

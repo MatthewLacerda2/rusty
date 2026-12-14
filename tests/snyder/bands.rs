@@ -1,4 +1,4 @@
-use rusty::procgen::{evaluate, with_bands, TextureRecipe};
+use rusty::snyder::{evaluate, with_bands, TextureRecipe};
 
 const PREFIX: &str = r#"
     { "id": "h", "op": "brick", "rows": 4, "cols": 2, "mortar": 0.06 },

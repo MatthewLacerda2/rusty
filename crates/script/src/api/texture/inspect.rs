@@ -4,10 +4,10 @@ use super::from_lua::parse_recipe;
 use super::put;
 use crate::api::Reg;
 
-use rusty_procgen::image_buf::Rgba;
-use rusty_procgen::runner::preview::write_preview;
-use rusty_procgen::runner::stats::{stats, NodeStats};
-use rusty_procgen::TextureRecipe;
+use rusty_snyder::image_buf::Rgba;
+use rusty_snyder::runner::preview::write_preview;
+use rusty_snyder::runner::stats::{stats, NodeStats};
+use rusty_snyder::TextureRecipe;
 
 pub(super) fn register(lua: &Lua, table: &Table) -> Reg {
     put(

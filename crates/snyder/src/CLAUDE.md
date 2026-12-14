@@ -1,6 +1,6 @@
-# crates/procgen — Snyder, the procedural texture graph
+# crates/snyder — Snyder, the procedural texture graph
 
-Area rules for `crates/procgen/src/`. Project-wide rules stay in the root `CLAUDE.md`.
+Area rules for `crates/snyder/src/`. Project-wide rules stay in the root `CLAUDE.md`.
 
 ## Adding an op
 An op is **one file plus one row**, the way a post effect is a module in
@@ -97,7 +97,7 @@ the mask, and an `output` enum param written `OpParam { default:
 Some(Lit::Text("…")), ..choice("output", &[…]) }`.
 
 ## Rules
-- **Determinism.** procgen is a sim module: a stochastic op draws from
+- **Determinism.** snyder is a sim module: a stochastic op draws from
   `hash` with the node's seed (`cx.seed`), never `rand` or a clock, so a recipe
   bakes byte-identically.
 - **Tiling.** A periodic param is a whole count of periods per tile

@@ -14,8 +14,8 @@ mod stones;
 mod tile_sampler;
 mod weathering;
 
-use rusty::procgen::recipe::{Constant, Node, OpKind, TextureRecipe};
-use rusty::procgen::{evaluate, Image};
+use rusty::snyder::recipe::{Constant, Node, OpKind, TextureRecipe};
+use rusty::snyder::{evaluate, Image};
 
 /// Node `id` running `op` over the nodes named in `inputs`.
 pub fn node(id: &str, op: OpKind, inputs: &[&str]) -> Node {
