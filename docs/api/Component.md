@@ -33,7 +33,7 @@ bits (`culling_mask = -1` is every layer). A list entry that holds nothing (a
 `Selectable`'s unset `sprites`) reads as a `nil` hole, and `Set` keeps the
 entries after it; `{}` is an empty list where a list is expected.
 A table-valued field (`Collider.shape`, `Camera.target_texture`) is written whole:
-read it with `Get`, change it, `Set` it back. Runtime state (a particle system's
+read it with `Get`, change it, `Set` it back. Runtime state (MBay's
 live particles, a trail's points) is not a field and never appears.
 
 ### The inspector's rules, not a backdoor
