@@ -10,26 +10,20 @@ fn main() {
     rusty::init();
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     rusty::core::project::answer_help(&args, USAGE);
-    let project = rusty::core::project::take_flag(&mut args);
-    let Ok(project) = project else {
-        eprintln!("{USAGE}");
-        exit(2);
-    };
-    if args == ["--import-only"] {
-        import_only(project);
-    }
+    let project = rusty::core::project::take_flag(&mut args).unwrap_or_else(|e| usage(&e));
     take_bake(&args, &project);
-    let allow_stale_lighting = take_allow_stale(&mut args);
-    let [flag, out] = args.as_slice() else {
-        eprintln!("{USAGE}");
-        exit(2);
+    let allow_stale_lighting = take_switch(&mut args, rusty::dev::export::lighting::ALLOW_STALE);
+    let import = take_switch(&mut args, "--import-only");
+    let out = rusty::core::project::take_value(&mut args, "--out").unwrap_or_else(|e| usage(&e));
+    rusty::core::project::positionals(&args, 0).unwrap_or_else(|e| usage(&e));
+    let out = match (import, out) {
+        (true, None) if !allow_stale_lighting => import_only(project),
+        (false, Some(out)) => out,
+        (true, _) => usage("--import-only takes nothing else"),
+        (false, None) => usage("--out <dir>, --import-only or --bake: say which"),
     };
-    if flag != "--out" {
-        eprintln!("{USAGE}");
-        exit(2);
-    }
     // Named from the launch directory; opening the project moves it.
-    let out = absolute(out).unwrap_or_else(|_| PathBuf::from(out));
+    let out = absolute(&out).unwrap_or_else(|_| PathBuf::from(&out));
     // Checked before opening: `open` would fill a stray folder with a skeleton.
     let dir = rusty::core::project::locate(project);
     if let Err(e) = rusty::dev::export::check(&dir, &out) {
@@ -62,11 +56,16 @@ fn main() {
     }
 }
 
-fn take_allow_stale(args: &mut Vec<String>) -> bool {
-    let allow = rusty::dev::export::lighting::ALLOW_STALE;
-    let given = args.iter().any(|a| a == allow);
-    args.retain(|a| a != allow);
+fn take_switch(args: &mut Vec<String>, flag: &str) -> bool {
+    let given = args.iter().any(|a| a == flag);
+    args.retain(|a| a != flag);
     given
+}
+
+/// A command line it cannot read: print `error` and the usage, exit 2.
+fn usage(error: &str) -> ! {
+    eprintln!("export: {error}\n{USAGE}");
+    exit(2);
 }
 
 /// Never returns when `args` ask for a bake.
@@ -74,10 +73,7 @@ fn take_bake(args: &[String], project: &Option<PathBuf>) {
     match rusty::dev::bake::queue::cli::parse(args) {
         Ok(Some(command)) => bake(project.clone(), command),
         Ok(None) => {}
-        Err(e) => {
-            eprintln!("export: {e}\n{USAGE}");
-            exit(2);
-        }
+        Err(e) => usage(&e),
     }
 }
 

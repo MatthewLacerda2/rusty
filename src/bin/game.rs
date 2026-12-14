@@ -16,7 +16,10 @@ fn main() {
         .map_or_else(game::games_dir, |dir| {
             std::path::absolute(dir).unwrap_or_default()
         });
-    if args == ["--list"] {
+    if take_switch(&mut args, "--list") {
+        if let Some(extra) = args.first() {
+            usage(&format!("--list takes only --games, not {extra}"));
+        }
         for found in game::all(&games).unwrap_or_else(|e| fail(&e)) {
             println!("{}", found.name);
         }
@@ -30,7 +33,10 @@ fn main() {
     {
         pairs.push(pair);
     }
-    let [name] = args.as_slice() else { usage("") };
+    let positional = rusty::core::project::positionals(&args, 1);
+    let [name] = positional.unwrap_or_else(|e| usage(&e)) else {
+        usage("")
+    };
     let params = Params::parse(pairs.iter().map(String::as_str)).unwrap_or_else(|e| usage(&e));
     let found = game::find(&games, name).unwrap_or_else(|e| fail(&e));
     let out = out.map_or_else(|| game::default_out(name), PathBuf::from);
