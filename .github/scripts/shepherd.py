@@ -13,7 +13,7 @@ request's review loop stands (`dispatch/stage.py`):
   ready with no standing verdict; the orchestrator or the operator may run it
   by hand, and the `queue` label and `Needs:` still override what it decides.
   Needs the `claude` CLI signed in to claude.ai (`dispatch/remote.py`), as
-  `make coder` does, and `RUSTY_CLOUD_ENV` when no coder routine exists yet.
+  `make coder` does.
 - **`--stage`: where the loop stands**, one line, `stage: review|reread|stop:
   <why> (rounds sent: K of 2); head <sha>`, the full head to review and to
   name in `--reviewed`; the shepherd's session runs it at its start and
@@ -219,7 +219,7 @@ def start(number: int, pull: dict, found: stage.Stage, call, gh, repository: str
         return 3
     picked = reviewer.choose(pull, lambda n: ghrest.pages(gh, f"repos/{repository}/issues/{n}/comments"))
     say(f"#{number} is reviewed on {picked.model}: {picked.why}")
-    made = routine.body(number, pull.get("title", ""), launch.environment_id(env, listed), repository, now,
+    made = routine.body(number, pull.get("title", ""), launch.environment_id(env), repository, now,
                         model=picked.model)
     if dry:
         print(json.dumps(made, indent=2))

@@ -12,10 +12,6 @@ NOW = datetime(2026, 10, 29, 14, 3, 41, tzinfo=timezone.utc)
 BRIEF_URL = "https://github.com/o/r/issues/42#issuecomment-1001"
 
 
-def made(name: str, env: str, at: str) -> dict:
-    return {"name": name, "created_at": at, "job_config": {"ccr": {"environment_id": env}}}
-
-
 class Time(unittest.TestCase):
     def test_fires_ahead_on_the_minute_in_utc(self):
         self.assertEqual(routine.fire_time(NOW), "2026-10-29T14:05:00Z")
@@ -36,23 +32,6 @@ class Name(unittest.TestCase):
         self.assertLessEqual(len(cut), routine.NAME_LENGTH)
         self.assertTrue(cut.startswith("rusty #1569 make coder"))
         self.assertFalse(cut.endswith(" "))
-
-
-class Environment(unittest.TestCase):
-    def test_the_newest_coder_routine_names_it(self):
-        routines = [
-            made("rusty #1 old", "env_old", "2026-10-01T00:00:00Z"),
-            made("weekly report", "env_other", "2026-10-29T00:00:00Z"),
-            made("rusty #2 new", "env_new", "2026-10-28T00:00:00Z"),
-        ]
-        self.assertEqual(routine.environment(routines), "env_new")
-
-    def test_a_sibling_projects_routines_answer_when_they_fill_the_list(self):
-        self.assertEqual(routine.environment([made("scorsese #9 x", "env_shared", "2026-10-29T00:00:00Z")]), "env_shared")
-
-    def test_none_without_a_coder_routine(self):
-        self.assertIsNone(routine.environment([made("weekly report", "env_other", "2026-10-29T00:00:00Z")]))
-        self.assertIsNone(routine.environment([]))
 
 
 class Body(unittest.TestCase):

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import unittest
 
+from dispatch import routine
 from tests.dispatch.coder_fakes import BRIEF, CHAT, OLDER, Fake, busy, drafts
 
 
@@ -15,7 +16,7 @@ class Launch(unittest.TestCase):
         self.assertEqual(code, 0)
         [body] = fake.created()
         self.assertEqual(body["job_config"]["ccr"]["session_context"]["model"], "claude-sonnet-5-5")
-        self.assertEqual(body["job_config"]["ccr"]["environment_id"], "env_cloud")
+        self.assertEqual(body["job_config"]["ccr"]["environment_id"], routine.ENVIRONMENT, "not the newest routine's")
         self.assertIn("https://claude.ai/code/routines/trig_new", out)
 
     def test_the_prompt_names_the_checked_brief_and_no_other_comment(self):
@@ -26,7 +27,7 @@ class Launch(unittest.TestCase):
         self.assertNotIn(OLDER["html_url"], prompt)
         self.assertNotIn(CHAT["html_url"], prompt)
 
-    def test_rusty_cloud_env_skips_the_lookup(self):
+    def test_rusty_cloud_env_overrides_the_projects_environment(self):
         fake = Fake()
         self.assertEqual(fake.run("9", env={"RUSTY_CLOUD_ENV": "env_set"})[0], 0)
         self.assertEqual([c["action"] for c in fake.calls], ["list", "list", "create"])  # the 2nd under the lock

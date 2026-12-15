@@ -2303,7 +2303,8 @@ A cache that cannot start (a failed download, a refused key, R2 down) is switche
 and the job or session builds as before. A refused upload
 (the read key's 403) is counted as a cache write error and the build goes on.
 
-**Switching it on.** The cloud environment `rusty-cargo` carries the read key under
+**Switching it on.** The cloud environment `rusty-cargo`, where `make coder` and
+`make shepherd` start every session (`routine.ENVIRONMENT`), carries the read key under
 sccache's own names (`SCCACHE_BUCKET`, `SCCACHE_ENDPOINT`, `SCCACHE_REGION`,
 `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`). When `SCCACHE_BUCKET` is set, the
 session-start hook (its `cache` line) installs the pinned sccache, starts the

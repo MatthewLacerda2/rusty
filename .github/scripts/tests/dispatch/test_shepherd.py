@@ -18,7 +18,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
-from dispatch import running, shepherd
+from dispatch import routine, running, shepherd
 from merging.verdict import reviewed, standing
 from tests import load
 
@@ -78,7 +78,7 @@ class Start(unittest.TestCase):
         ccr = body["job_config"]["ccr"]
         self.assertIn("Agent", ccr["session_context"]["allowed_tools"])
         self.assertIn(".claude/agents/shepherd.md", ccr["events"][0]["data"]["message"]["content"])
-        self.assertEqual(ccr["environment_id"], "env_cloud")
+        self.assertEqual(ccr["environment_id"], routine.ENVIRONMENT, "not the newest routine's")
 
     def test_the_routine_runs_on_the_coders_model_and_opus_without_a_record(self):
         from dispatch import model

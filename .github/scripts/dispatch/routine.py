@@ -13,9 +13,8 @@ hand for every coder, built the same way every time:
 - **`run_once_at` is computed**, a minute or two ahead: the API refuses a time
   already past, and `date -d`'s spelling is not portable.
 - **The environment is `anthropic_cloud`**, never a `bridge` one (that is this
-  machine; #504). The routines API cannot list environments, so its id comes
-  from `RUSTY_CLOUD_ENV`, or else from the newest coder routine already made
-  (every one of them was made in it, by this rule): see [`environment`].
+  machine; #504). The routines API cannot list environments, so its id is
+  written here, [`ENVIRONMENT`]; `RUSTY_CLOUD_ENV` overrides it for one launch.
 - **`allowed_tools` includes `ToolSearch`**: the GitHub MCP tools load through
   it without being listed.
 
@@ -44,11 +43,10 @@ ALLOWED_TOOLS = ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "Skill", "Todo
 NAME_PREFIX = "rusty #"
 NAME_LENGTH = 60
 
-#: Whose routines show the cloud environment. The API lists only the account's 20
-#: newest and offers no paging that works, so on 2026-11-02 scorsese's filled the
-#: list and `make coder` refused here. Both projects use one `anthropic_cloud`
-#: environment, and both name a routine this way, so either answers.
-ENVIRONMENT_FROM = (NAME_PREFIX, "scorsese #")
+#: The cloud environment every coder and shepherd runs in: `rusty-cargo`, the one that carries
+#: the shared compile cache's read key (`docs/testing.md`, *The shared compile cache*). In any
+#: other, a session compiles everything and nothing says so. An id, not a secret.
+ENVIRONMENT = "env_01J61WwA2GcVsbcguTdMgWti"
 
 #: How far ahead the routine fires; the API refuses a time already past.
 LEAD = timedelta(minutes=2)
@@ -83,16 +81,6 @@ def on_brief(listed: list[dict], number: int, url: str) -> dict | None:
         prompts = [((e.get("data") or {}).get("message") or {}).get("content") for e in events if isinstance(e, dict)]
         if found and any(isinstance(p, str) and named.search(p) for p in prompts):
             return made
-    return None
-
-
-def environment(routines: list[dict]) -> str | None:
-    """The environment of the newest coder routine, or `None` when there is none."""
-    coders = [r for r in routines if str(r.get("name", "")).startswith(ENVIRONMENT_FROM)]
-    for routine in sorted(coders, key=lambda r: r.get("created_at", ""), reverse=True):
-        found = (((routine.get("job_config") or {}).get("ccr") or {}).get("environment_id"))
-        if found:
-            return found
     return None
 
 
