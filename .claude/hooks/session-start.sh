@@ -117,6 +117,13 @@ compile_cache() {
     local line
     while IFS= read -r line; do export_var "${line%%=*}" "${line#*=}" >/dev/null; done \
         < <(.github/scripts/compile_cache.sh env)
+    # Every `CARGO_*` variable is part of every Rust entry's key, and a CI runner has
+    # no CARGO_HTTP_CAINFO: the container's proxy CA moves into cargo's config file,
+    # which the key does not read, and the variable goes.
+    if [ -n "${CARGO_HTTP_CAINFO:-}" ]; then
+        printf '[http]\ncainfo = "%s"\n' "$CARGO_HTTP_CAINFO" > /opt/cargo/config.toml || return 1
+        grep -qxF 'unset CARGO_HTTP_CAINFO' "$ENV_FILE" 2>/dev/null || echo 'unset CARGO_HTTP_CAINFO' >> "$ENV_FILE"
+    fi
     echo "on: sccache reads s3://$SCCACHE_BUCKET, CARGO_HOME=/opt/cargo"
 }
 
@@ -126,6 +133,7 @@ cache_env() {
     grep -qx 'export RUSTC_WRAPPER=sccache' "$ENV_FILE" 2>/dev/null && [ -n "${SCCACHE_BUCKET:-}" ] || return 0
     local line
     while IFS= read -r line; do export "${line?}"; done < <(.github/scripts/compile_cache.sh env)
+    ! grep -qxF 'unset CARGO_HTTP_CAINFO' "$ENV_FILE" || unset CARGO_HTTP_CAINFO
 }
 
 fetch() {

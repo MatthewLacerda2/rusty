@@ -2325,12 +2325,34 @@ mount at `/home/user/rusty`, the path a cloud session works in. What that gives:
   dependencies (their `CARGO_HOME` matches) and probably miss rusty's own crates
   and whatever builds on a build-script crate. Build scripts and proc-macros are
   never cached by sccache, in any run.
-- Any `CARGO_*` variable set on one side only, or a different toolchain directory,
-  can still miss; the first hit-rate reading says whether one does.
+- **Every `CARGO_*` variable is part of every Rust entry's key**, and so is cargo's
+  colour setting: a variable set on one side only misses every entry. The cloud
+  container sets `CARGO_HTTP_CAINFO` (its proxy's CA bundle), so the hook writes it to
+  `/opt/cargo/config.toml` and unsets the variable; with it set, a rebuild hit 0 of 892
+  Rust compiles, without it 1,012 of 1,028 (98%), 331 s against 557 s.
+- **Pull-request runs** check out at `/home/runner/work/rusty/rusty`, and sccache
+  hashes the working directory and `CARGO_MANIFEST_DIR`, so they miss rusty's own
+  crates; they also restore `target/` from `rust-cache`, so the bucket gains them
+  little. No job prints their hit rate yet.
+- A different toolchain directory (`/home/runner/.rustup` against `/root/.rustup`) did
+  not stop the hits above.
 
 `CARGO_INCREMENTAL=0` is part of the list, because sccache declines a crate compiled
 incrementally; the price is that a changed crate recompiles in full on each edit in
-a session.
+a session. Measured in a cloud session (the `dev` test build from an empty `target/`,
+the bucket filled by `main`):
+
+| `CARGO_INCREMENTAL` | empty `target/` | one-line edit to `rusty-dev` | Rust hit rate |
+|---|---|---|---|
+| `0` (the list) | 108 s | 26 s | 98% |
+| unset (cargo's default) | 318 s | 11 s | 0% |
+
+The unset row is not a fair cold time: the variable is itself part of every key, so
+none of the writer's entries matched, the dependencies compiled too, and the edit
+row is the comparison that holds (incremental is faster on an edit). A fair "on"
+would need the writer and the sessions to set incrementality in cargo's config file
+instead of the environment. `0` is kept: the cold build is paid in every session, the
+edit a few times. (sccache refuses to start under `CARGO_INCREMENTAL=1`.)
 
 **Reading the hit rate.** `sccache --show-stats` in the session (`Cache hits rate`,
 with `Cache misses` and `Non-cacheable calls`); `fill`'s job summary prints the
