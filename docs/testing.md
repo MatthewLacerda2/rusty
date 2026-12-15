@@ -2329,10 +2329,11 @@ mount at `/home/user/rusty`, the path a cloud session works in. What that gives:
   colour setting: a variable set on one side only misses every entry. The cloud
   container sets `CARGO_HTTP_CAINFO` (its proxy's CA bundle), so the hook writes it to
   `/opt/cargo/config.toml` and unsets the variable; with it set, a rebuild hit 0 of 892
-  Rust compiles, without it 1,012 of 1,028 (98%), 331 s against 557 s. The pull-request
-  runs of `ci.yml` use `rust-cache`, which sets `CARGO_TERM_COLOR` and
-  `CARGO_PROFILE_DEV_DEBUG`, so those runs miss what the writer (which does not use it)
-  stored; they restore `target/` from `rust-cache` and gain little from the bucket.
+  Rust compiles, without it 1,012 of 1,028 (98%), 331 s against 557 s.
+- **Pull-request runs** check out at `/home/runner/work/rusty/rusty`, and sccache
+  hashes the working directory and `CARGO_MANIFEST_DIR`, so they miss rusty's own
+  crates; they also restore `target/` from `rust-cache`, so the bucket gains them
+  little. No job prints their hit rate yet.
 - A different toolchain directory (`/home/runner/.rustup` against `/root/.rustup`) did
   not stop the hits above.
 
@@ -2351,8 +2352,7 @@ none of the writer's entries matched, the dependencies compiled too, and the edi
 row is the comparison that holds (incremental is faster on an edit). A fair "on"
 would need the writer and the sessions to set incrementality in cargo's config file
 instead of the environment. `0` is kept: the cold build is paid in every session, the
-edit a few times.
-sccache refuses to start under `CARGO_INCREMENTAL=1`.
+edit a few times. (sccache refuses to start under `CARGO_INCREMENTAL=1`.)
 
 **Reading the hit rate.** `sccache --show-stats` in the session (`Cache hits rate`,
 with `Cache misses` and `Non-cacheable calls`); `fill`'s job summary prints the
