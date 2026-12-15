@@ -201,8 +201,10 @@ the tile.
   masks nest, each edge of the intersection keeps the feather of the mask it came
   from, so a soft list inside a hard panel fades only at the list's own edges.
 - **`Mask`** (#428) — Unity's `Mask`: the subtree *below* the entity is clipped to
-  the entity's own graphic — its `Image` (texture alpha times colour alpha), else
-  its `Shape` (#425: the SDF's antialiased coverage), else its rect. An `Ellipse`
+  the entity's own graphic — its `Image` (texture and gradient-stop alpha), else
+  its `Shape` (#425: the SDF's antialiased coverage), else its rect. It decides
+  *where* the subtree shows, not how faded it is: the flat colour alpha and the
+  `CanvasGroup` alpha are not coverage, so a translucent pane keeps solid children. An `Ellipse`
   Shape or a circle sprite makes a round minimap — an `Image` showing
   `"rt:minimap"` under it — a soft-edged sprite a feathered one, a `Filled` radial
   image or a `Ring` arc a radial wipe.

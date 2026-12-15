@@ -1,7 +1,18 @@
 use glam::{Vec2, Vec4};
 
 use super::gpu_fixture::{element, hidden_mask, minimap, texture_file, Frames, SIZE};
-use rusty_components::{MaskComponent, RectMaskComponent};
+use rusty_components::{GradientStop, MaskComponent, RectMaskComponent, UiGradient};
+
+fn fade() -> UiGradient {
+    let stop = |t, a| GradientStop {
+        t,
+        color: Vec4::new(1.0, 1.0, 1.0, a),
+    };
+    UiGradient {
+        stops: vec![stop(0.0, 0.5), stop(1.0, 1.0)],
+        ..Default::default()
+    }
+}
 
 #[test]
 fn gpu_a_still_mask_is_drawn_once_and_again_only_when_an_input_changes() {
@@ -23,6 +34,12 @@ fn gpu_a_still_mask_is_drawn_once_and_again_only_when_an_input_changes() {
     assert_ne!(red, first, "and it is drawn red");
 
     scene.world.shape_mut(mask).expect("shape").color.w = 0.5;
+    assert_eq!(
+        frames.frame(&mut renderer, &scene).0,
+        0,
+        "colour alpha is no input"
+    );
+    scene.world.shape_mut(mask).expect("shape").gradient = Some(fade());
     assert_eq!(frames.frame(&mut renderer, &scene).0, 1, "its graphic");
     let mut rt = scene.world.rect_transform_mut(mask).expect("rect");
     rt.size_delta = Vec2::splat(40.0);
@@ -71,13 +88,13 @@ fn gpu_a_redrawn_parent_mask_redraws_its_children_and_a_live_source_every_frame(
     let mut frames = Frames::new(&renderer);
     assert_eq!(frames.frame(&mut renderer, &scene).0, 2, "both drawn first");
     assert_eq!(frames.frame(&mut renderer, &scene).0, 0, "both kept");
-    scene.world.shape_mut(mask).expect("shape").color.w = 0.5;
+    scene.world.shape_mut(mask).expect("shape").gradient = Some(fade());
     assert_eq!(
         frames.frame(&mut renderer, &scene).0,
         2,
         "the child samples it"
     );
-    scene.world.image_mut(map).expect("map").color.w = 0.5;
+    scene.world.image_mut(map).expect("map").gradient = Some(fade());
     assert_eq!(frames.frame(&mut renderer, &scene).0, 1, "the child alone");
 
     scene.world.image_mut(map).expect("map").texture = Some("rt:live".into());
