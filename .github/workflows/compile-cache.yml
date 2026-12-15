@@ -1,0 +1,93 @@
+name: compile-cache
+# The one writer of the shared compile cache (`docs/testing.md`, *The shared
+# compile cache*). A push to `main` builds what the gates build, the way a cloud
+# coder's session does, with sccache uploading what the R2 bucket lacks; the
+# coders' sessions and the other workflows only read it.
+#
+# Why it is its own workflow and job: whoever can write to the bucket can plant a
+# compiled crate every later build trusts, and a build runs arbitrary code. The
+# write key therefore exists only as a secret of the `compile-cache-write`
+# environment, whose deployment branches are `main` alone, and only this job names
+# that environment. A repository secret would be readable by a `pull_request` run
+# of any branch pushed here. `test_compile_cache.py` holds both: no
+# other workflow names the write key, and this job keeps its environment and its
+# push-to-`main` trigger.
+#
+# What it must reproduce, because a hit needs identical inputs: the checkout at
+# `/home/user/rusty` (a bind mount of the workspace; build-script crates hash
+# their output directory), `CARGO_HOME=/opt/cargo`, the toolchain and the builds
+# `warm_target.py` reads from the Makefile, which is also what the cloud
+# session-start hook builds. Not a gate: nothing waits on it, and `ci-gate` does
+# not list it.
+on:
+  push:
+    branches: [main]
+    # A Markdown-only merge compiles nothing new.
+    paths-ignore: ["**/*.md"]
+
+permissions:
+  contents: read
+
+# The newest `main` is the only one worth filling: a push waiting behind a running
+# fill is replaced by a newer one, and a running fill is never cut short.
+concurrency:
+  group: compile-cache
+  cancel-in-progress: false
+
+jobs:
+  fill:
+    # The one Ubuntu image of every gating job (`test_runner_image.py`).
+    runs-on: ubuntu-24.04
+    # A cold fill of the whole workspace compiles for about 30 minutes on four cores.
+    timeout-minutes: 90
+    environment: compile-cache-write
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show
+      - name: System libs for winit/wgpu builds
+        uses: ./.github/actions/system-libs
+        with:
+          packages: pkg-config libxkbcommon-dev libwayland-dev libudev-dev libasound2-dev
+      # The cloud coder's checkout path, so the build-script crates' output
+      # directories hash alike. A bind mount, not a symlink: cargo reads the
+      # physical working directory.
+      - name: Checkout at the coders' path
+        run: |
+          sudo mkdir -p /home/user/rusty
+          sudo mount --bind "$GITHUB_WORKSPACE" /home/user/rusty
+      # Before the cache step: the test builds below are `cargo nextest`, and an
+      # install after it would put the tool under /opt/cargo/bin.
+      - name: Install cargo-nextest
+        uses: ./.github/actions/install-tool
+        with:
+          tool: cargo-nextest
+      - name: Compile cache (sccache)
+        uses: ./.github/actions/compile-cache
+        with:
+          access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          bucket: ${{ vars.R2_BUCKET }}
+          endpoint: ${{ vars.R2_ENDPOINT }}
+      # `warm_target.py` builds the clippy lines and the `default` and `dev` test
+      # builds of the Makefile, and `fuzz-check`'s compile: what a coder's gates
+      # compile. It reports no build's result, so this step does: a build that
+      # exits non-zero (a missing tool, say) leaves its entries unwritten, and
+      # readers would only miss them, so it fails the job.
+      - name: Build what the gates build
+        working-directory: /home/user/rusty
+        run: |
+          python3 .github/scripts/warm_target.py | tee "$RUNNER_TEMP/warm.log"
+          if grep -E '^== warm: exit [1-9]' "$RUNNER_TEMP/warm.log"; then
+            echo "::error::a build exited non-zero, so its entries were not written"
+            exit 1
+          fi
+      - name: Hit rate
+        if: always()
+        run: |
+          command -v sccache >/dev/null || { echo "the cache was off"; exit 0; }
+          sccache --show-stats | tee stats.txt
+          { echo '### sccache'; echo '```'; cat stats.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
