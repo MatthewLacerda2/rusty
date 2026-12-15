@@ -2325,8 +2325,16 @@ mount at `/home/user/rusty`, the path a cloud session works in. What that gives:
   dependencies (their `CARGO_HOME` matches) and probably miss rusty's own crates
   and whatever builds on a build-script crate. Build scripts and proc-macros are
   never cached by sccache, in any run.
-- Any `CARGO_*` variable set on one side only, or a different toolchain directory,
-  can still miss; the first hit-rate reading says whether one does.
+- **Every `CARGO_*` variable is part of every Rust entry's key**, and so is cargo's
+  colour setting: a variable set on one side only misses every entry. The cloud
+  container sets `CARGO_HTTP_CAINFO` (its proxy's CA bundle), so the hook writes it to
+  `/opt/cargo/config.toml` and unsets the variable; with it set, a rebuild hit 0 of 892
+  Rust compiles, without it 1,012 of 1,028 (98%), 331 s against 557 s. The pull-request
+  runs of `ci.yml` use `rust-cache`, which sets `CARGO_TERM_COLOR` and
+  `CARGO_PROFILE_DEV_DEBUG`, so those runs miss what the writer (which does not use it)
+  stored; they restore `target/` from `rust-cache` and gain little from the bucket.
+- A different toolchain directory (`/home/runner/.rustup` against `/root/.rustup`) did
+  not stop the hits above.
 
 `CARGO_INCREMENTAL=0` is part of the list, because sccache declines a crate compiled
 incrementally; the price is that a changed crate recompiles in full on each edit in
