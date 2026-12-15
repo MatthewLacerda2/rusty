@@ -2274,9 +2274,60 @@ numbers):
 - **Switching the wrapper on or off does not invalidate `target/`**; cargo rebuilds
   nothing because of it.
 
+## The shared compile cache (sccache on R2)
+
+A cloud session starts on a fresh machine with an empty `target/`, and compiling
+is about nine tenths of its gate time. The shared cache gives it the compiled
+crates `main` already built: sccache sits in front of rustc and, per compiler call,
+asks one Cloudflare R2 bucket for the result under a hash of the call's inputs.
+Entries are content hashes, so one bucket holds every version side by side and a
+branch never overwrites another's. A crate the branch changed misses, and so does
+everything that imports it; every other crate, the ~450 outside libraries
+included, is downloaded. Linking is never cached (it is about a second a program).
+
+**Who reads, who writes.** Only CI's push to `main` writes
+(`.github/workflows/compile-cache.yml`, job `fill`: it builds what the gates build,
+as `warm_target.py` reads it from the `Makefile`). Everyone else holds a read-only
+key: a cloud coder's session, the pull-request and merge-queue runs of `ci.yml`
+(`build-test`, `blender`, `fix-proof`) and nothing on the desktop, which keeps its
+local cache above. A key that could write would let a session plant a compiled
+crate every later build trusts, and a build runs arbitrary code. So the write key
+is a secret of the GitHub environment `compile-cache-write`, whose deployment
+branches are `main` alone, and no other workflow names it (`test_compile_cache.py`
+holds that; a repository secret would be readable by a `pull_request` run of any
+branch pushed here). Inside a job, only the step that starts the sccache server
+holds a key, so cargo, build scripts and tests never see it. A refused upload
+(the read key's 403) is counted as a cache write error and the build goes on.
+
+**Switching it on.** The cloud environment `rusty-cargo` carries the read key under
+sccache's own names (`SCCACHE_BUCKET`, `SCCACHE_ENDPOINT`, `SCCACHE_REGION`,
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`). When `SCCACHE_BUCKET` is set, the
+session-start hook (its `cache` line) installs the pinned sccache, starts the
+server before the warm-up and exports what the build must run with; in any other
+environment it does nothing and a session builds as before. Both sides read that
+list from `.github/scripts/compile_cache.sh env`, with the sccache version, so
+they cannot drift. CI's jobs call `.github/actions/compile-cache`, which does the
+same where the bucket and key are present (not for a fork or Dependabot run).
+
+**A hit needs identical inputs.** Measured with a local sccache (two crates, serde
+and thiserror): a different `CARGO_HOME` missed every entry, and a different
+checkout path missed the crates whose build scripts write into `target/` (3 of 8)
+and nothing else. So the writer uses `CARGO_HOME=/opt/cargo`, the same toolchain
+(`rust-toolchain.toml`), the same feature sets and flags, and builds in a bind
+mount at `/home/user/rusty`, the path a cloud session works in. A branch checked
+out elsewhere (a worktree, say) misses those crates. `CARGO_INCREMENTAL=0` is part
+of the list, because sccache declines a crate compiled incrementally; the price is
+that a changed crate recompiles in full on each edit in a session.
+
+**Reading the hit rate.** `sccache --show-stats` in the session (`Cache hits rate`,
+with `Cache misses` and `Non-cacheable calls`); `fill`'s job summary prints the
+same after each push to `main`. A low rate means an input differs between the
+writer and the reader: compare the `rustc` command lines' paths and flags.
+`target/warm.log` says how long the warm-up took.
+
 ## A cloud session's warm-up
 
-sccache does not reach a cloud container, and every cloud session starts with an
+Without the shared cache, every cloud session starts with an
 empty `target/`, so its gates compile the whole workspace: in a 4-core container a
 one-line round's `make round-gates` took about 16.5 minutes from empty, about 15 of
 them compiling. So the session-start hook (`.claude/hooks/session-start.sh`, its

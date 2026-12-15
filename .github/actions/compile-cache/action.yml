@@ -1,0 +1,66 @@
+# Switch the shared compile cache on for this job: sccache in front of rustc,
+# backed by the R2 bucket CI's `main` push fills (`docs/testing.md`, *The shared
+# compile cache*). Every job that compiles calls it right after the toolchain
+# step and before `rust-cache`, which hashes the variables this sets.
+#
+# - What the build runs with (CARGO_HOME, the wrapper, incremental off) comes
+#   from `.github/scripts/compile_cache.sh`, the file the cloud session-start hook
+#   reads too, so the writer and every reader build with the same inputs.
+# - Without a bucket or a key (a fork's run, a Dependabot run) it does nothing and
+#   the job builds as it did before.
+# - The keys are read only by the step that starts the sccache server, so what
+#   cargo runs afterwards (build scripts, proc-macros, tests) never sees them. A
+#   pull request's call passes the read-only key; only `compile-cache.yml`'s job,
+#   which runs on a push to `main` in the `compile-cache-write` environment,
+#   passes the write key (`test_compile_cache.py` holds that).
+# - The calling step's `name:` is what the jobs API reports and what
+#   `merging/verdict/setup.py`'s `SETUP` matches; keep it (`Compile cache (sccache)`).
+name: Compile cache (sccache on R2)
+description: Put sccache in front of rustc, reading (and, with the write key, filling) the shared R2 bucket.
+inputs:
+  access-key-id:
+    description: The R2 token's access key id; the read-only one except in the `main` writer.
+    required: false
+    default: ""
+  secret-access-key:
+    description: The R2 token's secret.
+    required: false
+    default: ""
+  bucket:
+    description: The R2 bucket's name (the repository variable R2_BUCKET).
+    required: false
+    default: ""
+  endpoint:
+    description: The R2 S3 endpoint (the repository variable R2_ENDPOINT).
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Install sccache and start its server
+      shell: bash
+      env:
+        BUCKET: ${{ inputs.bucket }}
+        ENDPOINT: ${{ inputs.endpoint }}
+        AWS_ACCESS_KEY_ID: ${{ inputs.access-key-id }}
+        AWS_SECRET_ACCESS_KEY: ${{ inputs.secret-access-key }}
+      run: |
+        set -euo pipefail
+        if [ -z "$BUCKET" ] || [ -z "$ENDPOINT" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+          echo "compile-cache: off (no bucket or key in this run)"
+          exit 0
+        fi
+        script="$GITHUB_ACTION_PATH/../../scripts/compile_cache.sh"
+        bin="$HOME/.sccache-bin"
+        "$script" install "$bin"
+        echo "$bin" >> "$GITHUB_PATH"
+        sudo install -d -o "$(id -u)" /opt/cargo
+        "$script" env >> "$GITHUB_ENV"
+        {
+          echo "SCCACHE_BUCKET=$BUCKET"
+          echo "SCCACHE_ENDPOINT=$ENDPOINT"
+        } >> "$GITHUB_ENV"
+        # Only this process holds the keys: the server inherits them, cargo does not.
+        # shellcheck disable=SC2046 # one KEY=VALUE word per line, none with a space
+        env $("$script" env) SCCACHE_BUCKET="$BUCKET" SCCACHE_ENDPOINT="$ENDPOINT" "$bin/sccache" --start-server
+        echo "compile-cache: on, $BUCKET"

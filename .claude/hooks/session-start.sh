@@ -32,7 +32,10 @@ DENY=0.20.2
 
 SUDO=
 [ "$(id -u)" -eq 0 ] || SUDO=sudo
-BIN="${CARGO_HOME:-$HOME/.cargo}/bin"
+# The tools live in rustup's own bin directory, which the compile cache's
+# `CARGO_HOME` (below) does not move.
+BIN="$HOME/.cargo/bin"
+[ -n "${CARGO_HOME:-}" ] && [ "$CARGO_HOME" != /opt/cargo ] && BIN="$CARGO_HOME/bin"
 failed=0
 
 # `step NAME FUNCTION`: run it, time it, and on failure say so without stopping.
@@ -93,6 +96,35 @@ fresh_main() {
     echo "origin/main $(git rev-parse --short origin/main); HEAD $(git rev-list --count HEAD..origin/main) behind"
 }
 
+compile_cache() {
+    # The shared compile cache (docs/testing.md, *The shared compile cache*): only
+    # where the environment carries the bucket and its read-only key (sccache's own
+    # variable names), so any other session builds exactly as before. The step
+    # runs in a subshell: it writes the build's variables to the env file, and the
+    # main shell exports them after it (`cache_env`). The server starts here,
+    # ahead of the warm-up, so the warm-up reads the cache too.
+    [ -n "${SCCACHE_BUCKET:-}" ] || { echo "off: no SCCACHE_BUCKET in this environment"; return; }
+    .github/scripts/compile_cache.sh install "$BIN" >/dev/null || return 1
+    $SUDO install -d -o "$(id -u)" /opt/cargo || return 1
+    local line
+    while IFS= read -r line; do export_var "${line%%=*}" "${line#*=}" >/dev/null; done \
+        < <(.github/scripts/compile_cache.sh env)
+    # Already running (a resumed session): `--start-server` then fails, and the
+    # server there is the one to use.
+    env $(.github/scripts/compile_cache.sh env | tr '\n' ' ') "$BIN/sccache" --start-server >/dev/null 2>&1 \
+        || "$BIN/sccache" --show-stats >/dev/null 2>&1 \
+        || { echo "sccache would not start; builds compile everything"; return 1; }
+    echo "on: sccache reads s3://$SCCACHE_BUCKET, CARGO_HOME=/opt/cargo"
+}
+
+# The build's variables, in this shell too, for the steps below and the warm-up:
+# the step above ran in a subshell. Only when it switched the cache on.
+cache_env() {
+    grep -qx 'export RUSTC_WRAPPER=sccache' "$ENV_FILE" 2>/dev/null && [ -n "${SCCACHE_BUCKET:-}" ] || return 0
+    local line
+    while IFS= read -r line; do export "${line?}"; done < <(.github/scripts/compile_cache.sh env)
+}
+
 fetch() {
     # Warm the crate cache so build, clippy and test start compiling at once.
     cargo fetch --quiet && echo "crate cache warm"
@@ -145,6 +177,8 @@ step path path
 case ":$PATH:" in *":$BIN:"*) ;; *) PATH="$BIN:$PATH" ;; esac  # for the steps below too
 step main fresh_main
 step toolchain toolchain
+step cache compile_cache
+cache_env
 step apt-libs apt_libs
 step fetch fetch
 step lint-tool lint_tool
