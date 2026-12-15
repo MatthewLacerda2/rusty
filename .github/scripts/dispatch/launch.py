@@ -2,7 +2,7 @@
 
 Both launch the same way (#2382): the routine [`create`] makes is the one
 `dispatch/routine.py` builds on the brief `brief.read` checked, in the cloud
-environment [`environment_id`] finds. What reads GitHub to place a fired coder
+environment [`environment_id`] names. What reads GitHub to place a fired coder
 ([`github`]) is here too, so both count the running coders from one reader.
 
 **Every launch records its model on the issue** ([`record`], #2824): one comment

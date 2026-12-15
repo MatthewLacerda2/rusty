@@ -223,7 +223,8 @@ script keeps, and why:
   `isolation: "remote"` falls back to a local worktree here. The API cannot list
   environments, so the script names the project's own, `rusty-cargo`
   (`routine.ENVIRONMENT`), which carries the shared compile cache's read key;
-  `RUSTY_CLOUD_ENV` overrides it for one launch.
+  `RUSTY_CLOUD_ENV`, read as the routine is created, overrides it (a launch that
+  waits in line loses it).
 - **What it refuses:** a closed issue, a `planning` or `human` one, and a brief by
   someone who cannot push. A refused launch is never queued.
 - **A launch at CLAUDE.md's limit waits its turn**: it joins the waiting line

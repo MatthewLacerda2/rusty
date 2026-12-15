@@ -52,7 +52,7 @@ import sys
 from datetime import datetime, timezone
 
 import ghrest
-from dispatch import brief, launch, remote, reviewer, stage
+from dispatch import launch, remote, reviewer, stage
 from dispatch import shepherd as routine
 from dispatch.routine import ROUTINES_URL
 from merging.queue import verdicts
@@ -256,9 +256,6 @@ def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = N
     try:
         return start(number, pull, found, call, gh, repository, now or datetime.now(timezone.utc),
                      os.environ if env is None else env, "--dry-run" in opts)
-    except brief.Refused as refused:
-        say(f"refused: {refused}")
-        return 1
     except remote.RemoteError as failed:
         say(str(failed))
         return 2

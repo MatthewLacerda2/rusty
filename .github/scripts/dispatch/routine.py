@@ -14,7 +14,8 @@ hand for every coder, built the same way every time:
   already past, and `date -d`'s spelling is not portable.
 - **The environment is `anthropic_cloud`**, never a `bridge` one (that is this
   machine; #504). The routines API cannot list environments, so its id is
-  written here, [`ENVIRONMENT`]; `RUSTY_CLOUD_ENV` overrides it for one launch.
+  written here, [`ENVIRONMENT`]; `RUSTY_CLOUD_ENV`, read as the
+  routine is created, overrides it (a launch that waits in line loses it).
 - **`allowed_tools` includes `ToolSearch`**: the GitHub MCP tools load through
   it without being listed.
 
@@ -45,7 +46,8 @@ NAME_LENGTH = 60
 
 #: The cloud environment every coder and shepherd runs in: `rusty-cargo`, the one that carries
 #: the shared compile cache's read key (`docs/testing.md`, *The shared compile cache*). In any
-#: other, a session compiles everything and nothing says so. An id, not a secret.
+#: other, a session compiles everything, and only the hook's `cache: off` line says so. An id,
+#: not a secret.
 ENVIRONMENT = "env_01J61WwA2GcVsbcguTdMgWti"
 
 #: How far ahead the routine fires; the API refuses a time already past.
