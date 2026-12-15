@@ -20,8 +20,8 @@ that over every coder routine the routines API still lists.
   An issue thread GitHub did not answer is not kept as unknown: the session is
   named among the skipped and read again next time (#2456's review).
 - **The listing holds only the account's 20 newest routines**, so what
-  each run measured is kept in [`FILE`] under the common git directory, by session id, through `merging/state.py`; a later run
-  adds to it. A session still running is not kept: it is named and read again
+  each run measured is kept in [`FILE`] under the common git directory, by
+  session id, through `merging/state.py`; a later run adds to it. A session still running is not kept: it is named and read again
   next time.
 - **A kept record is the finished session's.** A coder that ends its turn while
   a dispatched run works (`dispatch/running.py`'s docstring) has a `result:`
