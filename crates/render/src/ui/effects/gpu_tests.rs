@@ -33,12 +33,6 @@ fn gpu_a_still_mask_is_drawn_once_and_again_only_when_an_input_changes() {
     assert_eq!(passes, 0, "only the masked content changed");
     assert_ne!(red, first, "and it is drawn red");
 
-    scene.world.shape_mut(mask).expect("shape").color.w = 0.5;
-    assert_eq!(
-        frames.frame(&mut renderer, &scene).0,
-        0,
-        "colour alpha is no input"
-    );
     scene.world.shape_mut(mask).expect("shape").gradient = Some(fade());
     assert_eq!(frames.frame(&mut renderer, &scene).0, 1, "its graphic");
     let mut rt = scene.world.rect_transform_mut(mask).expect("rect");

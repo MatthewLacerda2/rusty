@@ -88,3 +88,15 @@ fn gpu_a_gradient_alpha_still_feathers_the_mask() {
         "the opaque end shows the red child"
     );
 }
+
+#[test]
+fn gpu_a_mask_is_not_redrawn_for_its_colour_alpha() {
+    let Some(mut renderer) = crate::test_gpu::headless_or_skip(SIZE, SIZE) else {
+        return;
+    };
+    let (mut scene, _, mask, _) = super::gpu_fixture::minimap();
+    let mut frames = Frames::new(&renderer);
+    frames.frame(&mut renderer, &scene);
+    scene.world.shape_mut(mask).expect("shape").color.w = 0.5;
+    assert_eq!(frames.frame(&mut renderer, &scene).0, 0, "colour alpha");
+}
