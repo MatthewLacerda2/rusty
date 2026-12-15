@@ -2,7 +2,7 @@
 
 Both launch the same way (#2382): the routine [`create`] makes is the one
 `dispatch/routine.py` builds on the brief `brief.read` checked, in the cloud
-environment [`environment_id`] finds. What reads GitHub to place a fired coder
+environment [`environment_id`] names. What reads GitHub to place a fired coder
 ([`github`]) is here too, so both count the running coders from one reader.
 
 **Every launch records its model on the issue** ([`record`], #2824): one comment
@@ -23,7 +23,7 @@ from datetime import datetime
 from typing import Callable
 
 import ghrest
-from dispatch import brief, model, remote, routine, running
+from dispatch import model, remote, routine, running
 
 
 def routines(call) -> list[dict]:
@@ -34,15 +34,9 @@ def routines(call) -> list[dict]:
     return answer.get("data") or []
 
 
-def environment_id(env: dict, listed: list[dict]) -> str:
-    """`RUSTY_CLOUD_ENV`, or the environment the newest coder routine ran in."""
-    if env.get("RUSTY_CLOUD_ENV"):
-        return env["RUSTY_CLOUD_ENV"]
-    found = routine.environment(listed)
-    if found is None:
-        raise brief.Refused("no coder routine exists to take the environment from: set RUSTY_CLOUD_ENV "
-                            "to the id of the anthropic_cloud environment (claude.ai/code, Environments)")
-    return found
+def environment_id(env: dict) -> str:
+    """`RUSTY_CLOUD_ENV`, or the project's own environment."""
+    return env.get("RUSTY_CLOUD_ENV") or routine.ENVIRONMENT
 
 
 def github(gh, repository: str, now: datetime) -> running.GitHub:
@@ -108,7 +102,7 @@ def create(number: int, issue: dict, found: dict, listed: list[dict], call, repo
     and recorded on it through `send` ([`record`]): 0 when made or printed, 2 when
     claude.ai failed or when a routine in `listed` was already made on this very brief
     ([`routine.on_brief`]; `force` launches anyway, for a session that died on a brief still
-    current). Raises `brief.Refused` when no environment is known.
+    current).
 
     The fire time is taken from `clock` here, as the create is made, never from a time the
     command read at its start (the review of #2393): `routine.fire_time` leaves as little as a
@@ -117,7 +111,7 @@ def create(number: int, issue: dict, found: dict, listed: list[dict], call, repo
     if not force and (made := routine.on_brief(listed, number, found.get("html_url", ""))):
         say(taken(number, made))
         return 2
-    env_id = environment_id(env, listed)
+    env_id = environment_id(env)
     picked = model.choose(issue, force=force, brief=found.get("body") or "")
     made = routine.body(number, issue.get("title", ""), found.get("html_url", ""), env_id, repository, clock(),
                         model=picked.model)

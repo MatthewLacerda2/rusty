@@ -221,8 +221,10 @@ script keeps, and why:
 - **Environment: `anthropic_cloud`**, never a `bridge` one (`archlinux:…` is this
   machine). That choice is what makes it remote; the `Agent` tool's
   `isolation: "remote"` falls back to a local worktree here. The API cannot list
-  environments, so the script takes the one the newest `rusty #…` routine ran in;
-  `RUSTY_CLOUD_ENV` names it on an account with none yet.
+  environments, so the script names the project's own, `rusty-cargo`
+  (`routine.ENVIRONMENT`), which carries the shared compile cache's read key;
+  `RUSTY_CLOUD_ENV`, read as the routine is created, overrides it (a launch that
+  waits in line loses it).
 - **What it refuses:** a closed issue, a `planning` or `human` one, and a brief by
   someone who cannot push. A refused launch is never queued.
 - **A launch at CLAUDE.md's limit waits its turn**: it joins the waiting line

@@ -13,7 +13,7 @@ request's review loop stands (`dispatch/stage.py`):
   ready with no standing verdict; the orchestrator or the operator may run it
   by hand, and the `queue` label and `Needs:` still override what it decides.
   Needs the `claude` CLI signed in to claude.ai (`dispatch/remote.py`), as
-  `make coder` does, and `RUSTY_CLOUD_ENV` when no coder routine exists yet.
+  `make coder` does.
 - **`--stage`: where the loop stands**, one line, `stage: review|reread|stop:
   <why> (rounds sent: K of 2); head <sha>`, the full head to review and to
   name in `--reviewed`; the shepherd's session runs it at its start and
@@ -52,7 +52,7 @@ import sys
 from datetime import datetime, timezone
 
 import ghrest
-from dispatch import brief, launch, remote, reviewer, stage
+from dispatch import launch, remote, reviewer, stage
 from dispatch import shepherd as routine
 from dispatch.routine import ROUTINES_URL
 from merging.queue import verdicts
@@ -219,7 +219,7 @@ def start(number: int, pull: dict, found: stage.Stage, call, gh, repository: str
         return 3
     picked = reviewer.choose(pull, lambda n: ghrest.pages(gh, f"repos/{repository}/issues/{n}/comments"))
     say(f"#{number} is reviewed on {picked.model}: {picked.why}")
-    made = routine.body(number, pull.get("title", ""), launch.environment_id(env, listed), repository, now,
+    made = routine.body(number, pull.get("title", ""), launch.environment_id(env), repository, now,
                         model=picked.model)
     if dry:
         print(json.dumps(made, indent=2))
@@ -256,9 +256,6 @@ def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = N
     try:
         return start(number, pull, found, call, gh, repository, now or datetime.now(timezone.utc),
                      os.environ if env is None else env, "--dry-run" in opts)
-    except brief.Refused as refused:
-        say(f"refused: {refused}")
-        return 1
     except remote.RemoteError as failed:
         say(str(failed))
         return 2

@@ -49,9 +49,9 @@ could not launch one without a Claude session.
 `--dry-run` prints the routine it would create and creates nothing; at the
 limit it says where the issue would wait, writes nothing and takes no lock. Needs the
 `claude` CLI signed in to claude.ai (the routines API is reached through
-`claude mcp serve`, `dispatch/remote.py`) and `gh`. `RUSTY_CLOUD_ENV` names the
-`anthropic_cloud` environment's id when no coder routine exists yet to read it
-from. Exits 0 on a launch or a place in the line, 1 on a refusal or a usage
+`claude mcp serve`, `dispatch/remote.py`) and `gh`. `RUSTY_CLOUD_ENV`
+launches in another cloud environment than `routine.ENVIRONMENT`. Exits 0 on a
+launch or a place in the line, 1 on a refusal or a usage
 error, 2 when GitHub or claude.ai failed, the line could not be written or its
 lock opened (with an empty line and a slot free, a launch goes ahead without the
 lock, saying so) (after
