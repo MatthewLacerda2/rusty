@@ -39,13 +39,15 @@ print_env() {
     # key, so a different one misses every entry. CARGO_INCREMENTAL=0: sccache
     # declines a crate compiled incrementally, so rusty's own unchanged crates come
     # from the cache only with it off. The idle timeout of 0 keeps the server
-    # alive between a long build's calls.
+    # alive between a long build's calls; ignoring its I/O errors makes a server
+    # that dies mid-build fall back to compiling, not to failing.
     cat <<'ENV'
 CARGO_HOME=/opt/cargo
 RUSTC_WRAPPER=sccache
 CARGO_INCREMENTAL=0
 SCCACHE_REGION=auto
 SCCACHE_IDLE_TIMEOUT=0
+SCCACHE_IGNORE_SERVER_IO_ERROR=1
 ENV
 }
 

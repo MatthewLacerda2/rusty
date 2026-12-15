@@ -106,14 +106,17 @@ compile_cache() {
     [ -n "${SCCACHE_BUCKET:-}" ] || { echo "off: no SCCACHE_BUCKET in this environment"; return; }
     .github/scripts/compile_cache.sh install "$BIN" >/dev/null || return 1
     $SUDO install -d -o "$(id -u)" /opt/cargo || return 1
+    # Already running (a resumed session): `--start-server` then fails, and the
+    # server there is the one to use. The variables reach the env file only once a
+    # server answers: a wrapper with no server fails every build.
+    # `--start-server` returns before the server has checked its storage, so a
+    # rustc call through it is the probe: it fails when the bucket or key is refused.
+    env $(.github/scripts/compile_cache.sh env | tr '\n' ' ') "$BIN/sccache" --start-server >/dev/null 2>&1
+    "$BIN/sccache" rustc -vV >/dev/null 2>&1 \
+        || { "$BIN/sccache" --stop-server >/dev/null 2>&1; echo "sccache does not work here; builds compile everything"; return 1; }
     local line
     while IFS= read -r line; do export_var "${line%%=*}" "${line#*=}" >/dev/null; done \
         < <(.github/scripts/compile_cache.sh env)
-    # Already running (a resumed session): `--start-server` then fails, and the
-    # server there is the one to use.
-    env $(.github/scripts/compile_cache.sh env | tr '\n' ' ') "$BIN/sccache" --start-server >/dev/null 2>&1 \
-        || "$BIN/sccache" --show-stats >/dev/null 2>&1 \
-        || { echo "sccache would not start; builds compile everything"; return 1; }
     echo "on: sccache reads s3://$SCCACHE_BUCKET, CARGO_HOME=/opt/cargo"
 }
 

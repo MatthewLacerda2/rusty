@@ -6,10 +6,12 @@
 # - What the build runs with (CARGO_HOME, the wrapper, incremental off) comes
 #   from `.github/scripts/compile_cache.sh`, the file the cloud session-start hook
 #   reads too, so the writer and every reader build with the same inputs.
-# - Without a bucket or a key (a fork's run, a Dependabot run) it does nothing and
-#   the job builds as it did before.
-# - The keys are read only by the step that starts the sccache server, so what
-#   cargo runs afterwards (build scripts, proc-macros, tests) never sees them. A
+# - Without a bucket or a key (a fork's run, a Dependabot run), or when sccache
+#   cannot be installed or started, it does nothing and the job builds as before.
+# - The keys are passed only to the step that starts the sccache server, so what
+#   cargo runs afterwards does not inherit them. (A process of the same user can
+#   still read the server's environment; what keeps the write key safe is that
+#   only code already on `main` runs where it exists.) A
 #   pull request's call passes the read-only key; only `compile-cache.yml`'s job,
 #   which runs on a push to `main` in the `compile-cache-write` environment,
 #   passes the write key (`test_compile_cache.py` holds that).
@@ -45,22 +47,32 @@ runs:
         AWS_ACCESS_KEY_ID: ${{ inputs.access-key-id }}
         AWS_SECRET_ACCESS_KEY: ${{ inputs.secret-access-key }}
       run: |
-        set -euo pipefail
+        set -uo pipefail
         if [ -z "$BUCKET" ] || [ -z "$ENDPOINT" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
           echo "compile-cache: off (no bucket or key in this run)"
           exit 0
         fi
+        # A cache is an optimisation: a failed download, a rotated key or R2 being
+        # down switches it off and the job builds as before, never fails it (a
+        # failed setup step is re-run and handed back to the queue as the runners').
+        # The variables reach GITHUB_ENV only once a server answers.
+        off() { echo "compile-cache: off ($1)"; exit 0; }
         script="$GITHUB_ACTION_PATH/../../scripts/compile_cache.sh"
         bin="$HOME/.sccache-bin"
-        "$script" install "$bin"
+        "$script" install "$bin" || off "sccache did not install"
+        sudo install -d -o "$(id -u)" /opt/cargo || off "no /opt/cargo"
+        # Only this process holds the keys: the server inherits them, cargo does not
+        # (a process of the same user could still read the server's environment, so
+        # the real boundary is which job holds the key at all).
+        # shellcheck disable=SC2046 # one KEY=VALUE word per line, none with a space
+        env $("$script" env) SCCACHE_BUCKET="$BUCKET" SCCACHE_ENDPOINT="$ENDPOINT" "$bin/sccache" --start-server
+        # `--start-server` returns before the server checks its storage; a rustc call is the probe.
+        "$bin/sccache" rustc -vV >/dev/null 2>&1 \
+          || { "$bin/sccache" --stop-server >/dev/null 2>&1; off "sccache does not work here (bucket or key refused?)"; }
         echo "$bin" >> "$GITHUB_PATH"
-        sudo install -d -o "$(id -u)" /opt/cargo
         "$script" env >> "$GITHUB_ENV"
         {
           echo "SCCACHE_BUCKET=$BUCKET"
           echo "SCCACHE_ENDPOINT=$ENDPOINT"
         } >> "$GITHUB_ENV"
-        # Only this process holds the keys: the server inherits them, cargo does not.
-        # shellcheck disable=SC2046 # one KEY=VALUE word per line, none with a space
-        env $("$script" env) SCCACHE_BUCKET="$BUCKET" SCCACHE_ENDPOINT="$ENDPOINT" "$bin/sccache" --start-server
         echo "compile-cache: on, $BUCKET"

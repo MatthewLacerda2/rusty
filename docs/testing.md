@@ -2282,8 +2282,8 @@ crates `main` already built: sccache sits in front of rustc and, per compiler ca
 asks one Cloudflare R2 bucket for the result under a hash of the call's inputs.
 Entries are content hashes, so one bucket holds every version side by side and a
 branch never overwrites another's. A crate the branch changed misses, and so does
-everything that imports it; every other crate, the ~450 outside libraries
-included, is downloaded. Linking is never cached (it is about a second a program).
+everything that imports it; the other library crates are downloaded (build scripts
+and proc-macros are compiled in every session). Linking is never cached (it is about a second a program).
 
 **Who reads, who writes.** Only CI's push to `main` writes
 (`.github/workflows/compile-cache.yml`, job `fill`: it builds what the gates build,
@@ -2296,7 +2296,11 @@ is a secret of the GitHub environment `compile-cache-write`, whose deployment
 branches are `main` alone, and no other workflow names it (`test_compile_cache.py`
 holds that; a repository secret would be readable by a `pull_request` run of any
 branch pushed here). Inside a job, only the step that starts the sccache server
-holds a key, so cargo, build scripts and tests never see it. A refused upload
+is given a key, so cargo and what it runs do not inherit it; a process of the same user
+could still read the server's environment, so the boundary is which job holds the key,
+and the one that holds the write key runs only code already on `main`.
+A cache that cannot start (a failed download, a refused key, R2 down) is switched off,
+and the job or session builds as before. A refused upload
 (the read key's 403) is counted as a cache write error and the build goes on.
 
 **Switching it on.** The cloud environment `rusty-cargo` carries the read key under
@@ -2309,15 +2313,24 @@ list from `.github/scripts/compile_cache.sh env`, with the sccache version, so
 they cannot drift. CI's jobs call `.github/actions/compile-cache`, which does the
 same where the bucket and key are present (not for a fork or Dependabot run).
 
-**A hit needs identical inputs.** Measured with a local sccache (two crates, serde
-and thiserror): a different `CARGO_HOME` missed every entry, and a different
-checkout path missed the crates whose build scripts write into `target/` (3 of 8)
-and nothing else. So the writer uses `CARGO_HOME=/opt/cargo`, the same toolchain
+**A hit needs identical inputs.** Measured with a local sccache (two registry
+crates, serde and thiserror): a different `CARGO_HOME` missed every entry, and a
+different checkout path missed the crates whose build scripts write into `target/`
+(3 of 8). So the writer uses `CARGO_HOME=/opt/cargo`, the same toolchain
 (`rust-toolchain.toml`), the same feature sets and flags, and builds in a bind
-mount at `/home/user/rusty`, the path a cloud session works in. A branch checked
-out elsewhere (a worktree, say) misses those crates. `CARGO_INCREMENTAL=0` is part
-of the list, because sccache declines a crate compiled incrementally; the price is
-that a changed crate recompiles in full on each edit in a session.
+mount at `/home/user/rusty`, the path a cloud session works in. What that gives:
+- **A cloud session** at that path hits the dependencies; rusty's own crates hit
+  while their inputs are unchanged.
+- **CI's pull-request runs and worktrees** check out elsewhere, so they hit the
+  dependencies (their `CARGO_HOME` matches) and probably miss rusty's own crates
+  and whatever builds on a build-script crate. Build scripts and proc-macros are
+  never cached by sccache, in any run.
+- Any `CARGO_*` variable set on one side only, or a different toolchain directory,
+  can still miss; the first hit-rate reading says whether one does.
+
+`CARGO_INCREMENTAL=0` is part of the list, because sccache declines a crate compiled
+incrementally; the price is that a changed crate recompiles in full on each edit in
+a session.
 
 **Reading the hit rate.** `sccache --show-stats` in the session (`Cache hits rate`,
 with `Cache misses` and `Non-cacheable calls`); `fill`'s job summary prints the

@@ -22,9 +22,19 @@ from tests.workflows import WORKFLOW_DIR, jobs, read
 GITHUB = Path(__file__).resolve().parents[2]
 WRITER = "compile-cache.yml"
 #: The write key's two secrets (the read key's are `R2_READ_*`, which these do not match).
-WRITE_KEY = re.compile(r"secrets\.R2_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY)\b")
+WRITE_KEY = re.compile(
+    r"secrets\.R2_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY)\b"  # written out
+    r"|secrets\[\s*['\"]R2_(?:ACCESS|SECRET)"  # by index
+    r"|toJSON\(\s*secrets\s*\)"  # all of them
+    r"|^\s*environment:\s*['\"]?compile-cache-write",  # the environment that holds them
+    re.M,
+)
 #: Triggers that run code a branch controls.
-BRANCH_CODE = re.compile(r"^\s{2}(?:pull_request|pull_request_target|workflow_dispatch|schedule|workflow_run):", re.M)
+BRANCH_CODE = re.compile(
+    r"^\s{2}(?:pull_request|pull_request_target|workflow_dispatch|schedule|workflow_run):"  # block form
+    r"|^on:.*(?:pull_request|workflow_dispatch|schedule|workflow_run)",  # `on: [push, ...]`
+    re.M,
+)
 
 
 def holders(files: dict[str, str]) -> list[str]:
@@ -59,6 +69,14 @@ class WriteKey(unittest.TestCase):
         leak = "on: pull_request\njobs:\n  b:\n    steps:\n      - with:\n          k: ${{ secrets.R2_SECRET_ACCESS_KEY }}\n"
         self.assertEqual(holders({"ci.yml": leak}), ["ci.yml"])
 
+    def test_other_ways_to_reach_it_are_flagged(self):
+        for leak in ("k: ${{ secrets['R2_SECRET_ACCESS_KEY'] }}", "k: ${{ toJSON(secrets) }}",
+                     "    environment: compile-cache-write", "    environment: 'compile-cache-write'"):
+            with self.subTest(leak=leak):
+                self.assertEqual(holders({"other.yml": leak}), ["other.yml"])
+        # A comment naming the environment is not a use of it.
+        self.assertEqual(holders({"action.yml": "# runs in the `compile-cache-write` environment"}), [])
+
     def test_the_read_key_and_the_writer_pass(self):
         read_only = "k: ${{ secrets.R2_READ_ACCESS_KEY_ID }} ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}"
         self.assertEqual(holders({"ci.yml": read_only, WRITER: "k: ${{ secrets.R2_ACCESS_KEY_ID }}"}), [])
@@ -72,6 +90,7 @@ class WriteKey(unittest.TestCase):
             (text.replace("    environment: compile-cache-write\n", ""), "environment"),
             (text.replace("github.ref == 'refs/heads/main'", "true"), "main"),
             (text.replace("on:\n  push:", "on:\n  pull_request:\n  push:"), "triggered"),
+            (text.replace("on:\n  push:", "on: [push, workflow_dispatch]\nx:\n  push:"), "triggered"),
         ):
             with self.subTest(what=what):
                 self.assertTrue(any(what in p for p in writer_problems(broken)), what)

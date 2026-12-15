@@ -59,6 +59,12 @@ jobs:
         run: |
           sudo mkdir -p /home/user/rusty
           sudo mount --bind "$GITHUB_WORKSPACE" /home/user/rusty
+      # Before the cache step: the test builds below are `cargo nextest`, and an
+      # install after it would put the tool under /opt/cargo/bin.
+      - name: Install cargo-nextest
+        uses: ./.github/actions/install-tool
+        with:
+          tool: cargo-nextest
       - name: Compile cache (sccache)
         uses: ./.github/actions/compile-cache
         with:
@@ -68,13 +74,20 @@ jobs:
           endpoint: ${{ vars.R2_ENDPOINT }}
       # `warm_target.py` builds the clippy lines and the `default` and `dev` test
       # builds of the Makefile, and `fuzz-check`'s compile: what a coder's gates
-      # compile. It reports no build's result (the gates do that), so a red build
-      # fills what it compiled and the job stays green.
+      # compile. It reports no build's result, so this step does: a build that
+      # exits non-zero (a missing tool, say) leaves its entries unwritten, and
+      # readers would only miss them, so it fails the job.
       - name: Build what the gates build
         working-directory: /home/user/rusty
-        run: python3 .github/scripts/warm_target.py
+        run: |
+          python3 .github/scripts/warm_target.py | tee "$RUNNER_TEMP/warm.log"
+          if grep -E '^== warm: exit [1-9]' "$RUNNER_TEMP/warm.log"; then
+            echo "::error::a build exited non-zero, so its entries were not written"
+            exit 1
+          fi
       - name: Hit rate
         if: always()
         run: |
+          command -v sccache >/dev/null || { echo "the cache was off"; exit 0; }
           sccache --show-stats | tee stats.txt
           { echo '### sccache'; echo '```'; cat stats.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
