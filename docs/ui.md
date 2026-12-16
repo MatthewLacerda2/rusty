@@ -741,7 +741,8 @@ Each widget's inspector fields (its script's `fields` schema) and owner API:
 
 - **Button** — clicks with the left button, or Enter while focused. Its state
   colours are the `Selectable`'s ColorTint on its own Image.
-- **Toggle** — `Background/Checkmark` fades in and out with a `Tween`. Clicking
+- **Toggle** — `Background/Checkmark` fades in and out with a `Tween`, snapping to the state on every
+  (re)activation, since a deactivated entity's tweens stop. Clicking
   the label toggles too. Under an ancestor carrying `toggle_group.lua` it is a
   radio button: the group keeps at most one on (exactly one unless
   `allow_switch_off`; clicking the on one then does nothing). **Toggle Group** in

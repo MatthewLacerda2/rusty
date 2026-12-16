@@ -54,6 +54,11 @@ function Toggle.Awake(id)
     check = Scene.FindChild(id, "Background/Checkmark")
     group = find_group(id)
     if group then group.register(Toggle) end
+end
+
+-- Snaps the checkmark to the state: runs after `Awake` on first activation and on every
+-- re-activation, which finds a fade that deactivation cut off (tweens stop with their entity).
+function Toggle.OnEnable()
     show(true)
 end
 
