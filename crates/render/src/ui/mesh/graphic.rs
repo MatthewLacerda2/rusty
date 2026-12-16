@@ -58,7 +58,9 @@ fn push_image_tris(
 
 #[derive(Clone, Copy)]
 pub(in crate::ui) enum Coverage {
-    Own,
+    /// What a Mask clips by: the graphic's texture, gradient-stop and edge alpha, with the flat
+    /// colour's alpha (and the group's) dropped.
+    Shape,
     Flat(f32),
 }
 
@@ -69,24 +71,18 @@ pub(in crate::ui) fn push_graphic(
     rect: &UiRect,
     coverage: Coverage,
 ) -> UiSource {
-    let paint = |gradient, color: Vec4| match coverage {
-        Coverage::Own => Fill::new(gradient, color),
+    let paint = |gradient| match coverage {
+        Coverage::Shape => Fill::new(gradient, Vec4::ONE),
         Coverage::Flat(a) => Fill::new(None, Vec4::new(1.0, 1.0, 1.0, a)),
     };
     if let Some(image) = frame.world.image(id) {
-        let fill = paint(image.gradient.as_ref(), image.color);
+        let fill = paint(image.gradient.as_ref());
         return push_image_tris(mesh, frame, rect, &image, fill);
     }
     if let Some(shape) = frame.world.shape(id) {
-        push_shape_body(
-            mesh,
-            frame,
-            rect,
-            &shape,
-            paint(shape.gradient.as_ref(), shape.color),
-        );
+        push_shape_body(mesh, frame, rect, &shape, paint(shape.gradient.as_ref()));
         return UiSource::Solid;
     }
-    let fill = paint(None, Vec4::ONE);
+    let fill = paint(None);
     push_image_tris(mesh, frame, rect, &ImageComponent::default(), fill)
 }
