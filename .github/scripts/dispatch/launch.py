@@ -7,7 +7,8 @@ environment [`environment_id`] names. What reads GitHub to place a fired coder
 
 **Every launch records its model on the issue** ([`record`], #2824): one comment
 whose first line is `model.launch_line`, `Launch: <model id> (<reason>)`, then
-the routine's link and the brief it ran. `make model-report` and the reviewer's
+the routine's link (a local coder's `subagent_type`, [`local`], #2891) and the
+brief it ran. `make model-report` and the reviewer's
 model read it back, so the script writes it, never a model, and a dry run posts
 nothing. A record GitHub refuses is said, and the launch still counts: the
 routine exists either way.
@@ -80,6 +81,25 @@ def gh_send(method: str, path: str, payload: dict) -> object:
 def record(picked: model.Choice, made_id: str, brief_url: str) -> str:
     """The `Launch:` comment's body: the machine line, then the routine and the brief."""
     return f"{model.launch_line(picked)}\n\nRoutine: {routine.ROUTINES_URL}{made_id}\nBrief: {brief_url}\n"
+
+
+def local(number: int, issue: dict, found: dict, repository: str, dry: bool, say: Callable[[str], None],
+          force: bool = False, send: Callable[[str, str, dict], object] = gh_send) -> int:
+    """Name the local coder for #`number` on the brief `found` (#2891): print the `Agent` tool's
+    `subagent_type` pinned to the model `model.choose` picks, and record the launch on the issue
+    as a cloud one is, `Local:` where that says `Routine:`. No routine, slot or line: the
+    orchestrator dispatches the agent and counts the local limit itself. `dry` records nothing."""
+    picked = model.choose(issue, force=force, brief=found.get("body") or "")
+    name = model.CODERS[picked.model]
+    print(f"subagent_type: {name} ({picked.why})")
+    if dry:
+        say(f"dry run: nothing recorded (brief {found.get('html_url', '')})")
+        return 0
+    body = (f"{model.launch_line(picked)}\n\nLocal: the `Agent` tool's `{name}`\n"
+            f"Brief: {found.get('html_url', '')}\n")
+    if send("POST", f"repos/{repository}/issues/{number}/comments", {"body": body}) is None:
+        say(f"the `Launch:` record on #{number} was refused; post it by hand: {model.launch_line(picked)}")
+    return 0
 
 
 def trigger_id(answer: object) -> str | None:

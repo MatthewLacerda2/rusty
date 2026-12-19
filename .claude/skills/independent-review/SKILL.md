@@ -70,7 +70,7 @@ And on demand: when the user asks for a PR to be reviewed, open or merged
   **The reviewer runs on the model the coder ran on**: `reviewer` (Opus),
   `reviewer-sonnet` or `reviewer-haiku`, one body in three pinned definitions
   (`.claude/agents/`), chosen by the newest `Launch:` comment of the issue the
-  PR closes (`dispatch/reviewer.py`); with none (a local coder, a hand-written PR)
+  PR closes (`dispatch/reviewer.py`); with none (a hand-written PR)
   it is `reviewer`, and the line says so. The definition pins the model whatever
   model orchestrates, and an argument would override it. **Never `"fork"`**: a fork inherits the orchestrator's context, and with it
   the bias this skill exists to avoid. The definition gives it its own worktree:

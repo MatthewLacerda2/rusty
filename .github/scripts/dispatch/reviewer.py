@@ -2,9 +2,9 @@
 
 The operator's decision: the reviewer runs on the model that wrote the code, not always on
 Opus. The coder's model is the newest `Launch: <model id> (<reason>)` comment on an issue the
-pull request closes, which `make coder` posts (`model.launch_line`, read back by
-`model.parse_launch`). A pull request with no such record (a local coder, a hand-written
-one, a comment nobody who can push wrote) is reviewed on Opus, and the answer says why.
+pull request closes, which `make coder` posts for a cloud coder and a local one alike
+(`model.launch_line`, read back by `model.parse_launch`). A pull request with no such record
+(a hand-written one, a comment nobody who can push wrote) is reviewed on Opus, and the answer says why.
 
 `make review-level` prints the `subagent_type` this picks for `independent-review`, and
 `make shepherd` launches its routine on the same model. A cheaper reviewer may pass what
