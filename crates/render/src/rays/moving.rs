@@ -150,24 +150,9 @@ impl Renderer {
                 self.upload_rays(&mut tree, false, id);
             }
         } else if rebuilt {
-            let layout = self.retained.ray_layout(&self.device);
-            let gpu = (&self.device, &self.queue, layout);
-            let missing = tree.missing(&tree.moving.placed);
-            let RayTree {
-                meshes,
-                moving,
-                gpu: held,
-                ..
-            } = &mut tree;
-            let joined: Vec<(MeshHandle, &MeshTree)> = (missing.iter())
-                .filter_map(|h| meshes.get(h).map(|(_, t)| (*h, t)))
-                .collect();
-            let placed = held
-                .as_mut()
-                .map(|g| g.moving(gpu, &joined, &moving.placed));
-            match placed {
-                Some(Ok(grown)) => self.frame_counters.ray_tree_growths += grown,
-                _ => {
+            match self.place_moving(&mut tree) {
+                Some(grown) => self.frame_counters.ray_tree_growths += grown,
+                None => {
                     self.upload_rays(&mut tree, false, id);
                     rebuilt = changed;
                 }
@@ -177,5 +162,22 @@ impl Renderer {
         self.frame_counters.ray_mesh_builds += built.meshes;
         self.retained.scene_mut(id)?.rays = tree;
         Some(())
+    }
+
+    /// The growths it took; `None` when it must go whole.
+    fn place_moving(&self, tree: &mut RayTree) -> Option<u32> {
+        let layout = self.retained.ray_layout(&self.device);
+        let gpu = (&self.device, &self.queue, layout);
+        let missing = tree.missing(&tree.moving.placed);
+        let RayTree {
+            meshes,
+            moving,
+            gpu: held,
+            ..
+        } = tree;
+        let joined: Vec<(MeshHandle, &MeshTree)> = (missing.iter())
+            .filter_map(|h| meshes.get(h).map(|(_, t)| (*h, t)))
+            .collect();
+        held.as_mut()?.moving(gpu, &joined, &moving.placed).ok()
     }
 }
