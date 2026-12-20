@@ -113,7 +113,7 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   responsibility, never by parallelism; **a branch is written in a cloud session by default**. **The orchestrator is the
   local session**, which also does what needs this machine (GPU checks, benches, bakes, a real window).
   **It writes issues and briefs, never code** (a doc or doctrine PR aside);
-  **a coder, cloud or local, runs on Sonnet unless the issue names a risk (Opus) or follows what the code already shows (Haiku)**, `model.choose`; reviewers on the model of the coder they review (Opus without a record), the merge-fixer on Haiku, a throwaway scene's `sketcher` on Sonnet (`issue-batch`).
+  **a coder, cloud or local, runs on Sonnet unless the issue names a risk (Opus) or follows what the code already shows (Haiku)**, `model.choose`; every reviewer on Opus (one on the coder's model shares its blind spots), the merge-fixer on Haiku, a throwaway scene's `sketcher` on Sonnet (`issue-batch`).
 - **Dependencies (not batches).** Record how issues relate with GitHub's native
   **relationships** (`Blocked by` / `Blocks`, **sub-issues** for literal groundwork), not
   only in prose (`make blockers ARGS=--fix`), when one lays groundwork for, eases, or would
