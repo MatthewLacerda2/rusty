@@ -28,6 +28,7 @@ pub const VIEW_MODES: &[Row] = &[
     row("Normals", 2),
     row("Roughness", 4),
     row("Shaded", 0),
+    row("ShadowCascades", 12),
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

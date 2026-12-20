@@ -207,19 +207,29 @@ fn sample_cascade(c: i32, world_pos: vec3<f32>, N: vec3<f32>, NdotL: f32) -> f32
     return lit / taps;
 }
 
-// y: fade-out over the last tenth of the shadow distance (0 inside, 1 past it or with
-// no cascade).
-fn sun_shadow_parts(world_pos: vec3<f32>, N: vec3<f32>) -> vec2<f32> {
+fn shadow_cascade(world_pos: vec3<f32>) -> i32 {
     let count = i32(shadow.params.x);
-    let distance = shadow.params.y;
     let depth = dot(world_pos - shadow.view_pos.xyz, shadow.view_dir.xyz);
-    if (count == 0 || depth >= distance) {
-        return vec2<f32>(1.0, 1.0);
+    if (count == 0 || depth >= shadow.params.y) {
+        return -1;
     }
     var c = 0;
     while (c < count - 1 && depth > shadow.splits[c]) {
         c = c + 1;
     }
+    return c;
+}
+
+// y: fade-out over the last tenth of the shadow distance (0 inside, 1 past it or with
+// no cascade).
+fn sun_shadow_parts(world_pos: vec3<f32>, N: vec3<f32>) -> vec2<f32> {
+    let c = shadow_cascade(world_pos);
+    if (c < 0) {
+        return vec2<f32>(1.0, 1.0);
+    }
+    let count = i32(shadow.params.x);
+    let distance = shadow.params.y;
+    let depth = dot(world_pos - shadow.view_pos.xyz, shadow.view_dir.xyz);
     let NdotL = clamp(dot(N, normalize(-lighting.dir_lights[0].direction)), 0.0, 1.0);
     var lit = sample_cascade(c, world_pos, N, NdotL);
 

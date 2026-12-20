@@ -5,3 +5,4 @@ mod glass_gpu_tests;
 mod gpu_fixture;
 mod gpu_tests;
 mod light_count_tests;
+mod shadow_cascade_tests;

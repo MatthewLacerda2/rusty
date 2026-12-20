@@ -7,7 +7,7 @@
 #import forward::mapping
 #import forward::{detail, parallax}
 #import forward::reflection::{baked_diffuse, environment_brdf, environment_reflection, specular_occlusion}
-#import forward::lighting::{ambient_occlusion, sun_shadow_parts, fold_decals, indirect_bounce, lamp, lightmap_level, ssil_realtime, with_ssil_share}
+#import forward::lighting::{ambient_occlusion, shadow_cascade, sun_shadow_parts, fold_decals, indirect_bounce, lamp, lightmap_level, ssil_realtime, with_ssil_share}
 #import forward::shadowmask::{baked_occlusion, directional_shadows, local_shadows}
 #import forward::facing::{facing_normal, facing_tangent, seen_from_behind}
 #import forward::specular_aa
@@ -245,7 +245,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     let maps = b.maps;
     if (m.is_lit == 0u) {
         if (view_mode::debug_view()) {
-            return transparent::debug_composite(view_mode::unlit(base_color.rgb, geometric, in.world_position), base_color.a, false, vec3<f32>(0.0), in.world_position, geometric, in.clip_position.xy);
+            return transparent::debug_composite(view_mode::unlit(base_color.rgb, geometric, in.world_position, shadow_cascade(in.world_position)), base_color.a, false, vec3<f32>(0.0), in.world_position, geometric, in.clip_position.xy);
         }
         return vec4<f32>(transparent::fogged(base_color.rgb, in.world_position), base_color.a);
     }
@@ -346,7 +346,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
         emissive *= mapping::sample(t_emissive, s_emissive, maps).rgb;
     }
     if (view_mode::debug_view()) {
-        let value = view_mode::output(view_mode::ViewInputs(surface.albedo, N, surface.metallic, surface.roughness, emissive, ao, direct, indirect_light + reflection, indirect.source, saturate(abs(dot(N, V))), f32(range.y)));
+        let value = view_mode::output(view_mode::ViewInputs(surface.albedo, N, surface.metallic, surface.roughness, emissive, ao, direct, indirect_light + reflection, indirect.source, saturate(abs(dot(N, V))), f32(range.y), shadow_cascade(in.world_position)));
         return transparent::debug_composite(value, base_color.a, white, env_brdf, in.world_position, N, in.clip_position.xy);
     }
     lighting_color += emissive;
