@@ -66,6 +66,7 @@ fn camera_value(cam: &Camera) -> Value {
         "pos": vec3(cam.position),
         "yaw": cam.yaw,
         "pitch": cam.pitch,
+        "roll": cam.roll(),
         "fov": cam.fov,
     })
 }

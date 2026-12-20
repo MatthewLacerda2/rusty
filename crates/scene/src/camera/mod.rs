@@ -12,7 +12,8 @@ pub use lens::{held_fov, held_lens, Lens, MAX_LENS_EXTENT};
 pub use main::{active_cameras, camera_volume, main_camera, render_order, screen_cameras};
 pub use projection::ScreenPoint;
 pub use view::{
-    look_rotation, set_view_fov, set_view_orientation, set_view_position, sync_pose_from_scene,
+    look_rotation, roll_of_up, set_view_fov, set_view_orientation, set_view_position,
+    sync_pose_from_scene, up_for_roll,
 };
 
 use crate::{layer_in_mask, ClearFlags, Scene};
@@ -81,6 +82,11 @@ impl Camera {
         self.forward().cross(self.up).normalize()
     }
 
+    /// The view's roll in degrees about its forward, in `-180..180`; zero upright.
+    pub fn roll(&self) -> f32 {
+        roll_of_up(self.forward(), self.up)
+    }
+
     pub fn build_view_projection(&self, aspect: f32) -> Mat4 {
         self.projection_matrix(aspect) * self.view_matrix()
     }
@@ -144,13 +150,15 @@ pub fn camera_for_entity(base: &Camera, scene: &Scene, id: u32) -> Option<Camera
 
 pub fn pose_at(cam: &mut Camera, world: Mat4) {
     let (yaw, pitch) = yaw_pitch_from_matrix(world);
-    // Upright (a cube face's `up` never reaches it), except straight up or down,
-    // where Y is the forward and the entity's own up names the screen top.
+    // The entity's up is the view's up: unrolled, it stays exactly Y. Vertical, it names the top.
     let forward = (-world.col(2).truncate()).normalize_or_zero();
+    let own_up = world.col(1).truncate().normalize_or_zero();
     cam.up = if forward.x.hypot(forward.z) < VERTICAL_EPSILON {
-        world.col(1).truncate().normalize_or_zero()
-    } else {
+        own_up
+    } else if roll_of_up(forward, own_up) == 0.0 {
         Vec3::Y
+    } else {
+        own_up
     };
     cam.position = world.col(3).truncate();
     cam.yaw = yaw;

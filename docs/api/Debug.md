@@ -488,7 +488,7 @@ Top level:
 {
   "frame": 0,
   "play_state": "editor",            // or "playing"
-  "camera": { "pos": [x,y,z], "yaw": .., "pitch": .., "fov": .. },
+  "camera": { "pos": [x,y,z], "yaw": .., "pitch": .., "roll": .., "fov": .. },
   "entities": [ <entity>, ... ]
 }
 ```
