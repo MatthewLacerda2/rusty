@@ -108,6 +108,27 @@ class Checkpoint(unittest.TestCase):
         self.assertIn("no kind past 1 in 4", model_report.report(self.rows(32, 8)))
 
 
+class Total(unittest.TestCase):
+    def table(self, rows: dict) -> list[str]:
+        return model_report.report(rows).split("\n")
+
+    def test_a_total_sums_the_kinds_and_pools_the_reviews(self):
+        rows = {(model.SONNET, "bug"): model_report.Row(issues=1, reviews=1, bug_rounds=0, merged=1),
+                (model.SONNET, "infrastructure"): model_report.Row(issues=3, reviews=6, bug_rounds=2, capped=1, merged=0)}
+        total = next(line for line in self.table(rows) if line.startswith(f"{model.SONNET:<18} total"))
+        self.assertEqual(total.split()[2:], ["4", "1", "1.75", "2", "1", "0"])
+
+    def test_a_model_with_one_kind_still_prints_its_total(self):
+        rows = {(model.HAIKU, "feature"): model_report.Row(issues=2, reviews=2, merged=2)}
+        self.assertTrue(any(line.startswith(f"{model.HAIKU:<18} total") for line in self.table(rows)))
+
+    def test_the_checkpoint_marks_stay_on_the_kind_rows(self):
+        rows = {(model.SONNET, "bug"): model_report.Row(issues=16, flagged=5),
+                (model.SONNET, "feature"): model_report.Row(issues=16, flagged=5)}
+        marks = [line for line in self.table(rows) if line.startswith("  MARK")]
+        self.assertEqual(marks, [f"  MARK {model.SONNET} {k}: 5 of 16 issues hit the cap or a bug round" for k in ("bug", "feature")])
+
+
 class Cumulative(unittest.TestCase):
     def test_the_checkpoint_counts_beyond_the_window(self):
         total = {(model.SONNET, "feature"): model_report.Row(issues=40, flagged=20)}
