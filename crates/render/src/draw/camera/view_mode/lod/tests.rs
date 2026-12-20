@@ -1,17 +1,16 @@
 use glam::Vec3;
 
-use super::gpu_fixture::{near, shot, wall};
+use super::super::gpu_fixture::{near, shot, wall};
+
 use rusty_components::{LodGroupComponent, LodLevel, MaterialComponent};
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::Scene;
 
 /// `LodLevel`'s tints per level, and a mesh in no LOD Group (`docs/api/Camera.md`).
-const TINTS: [[u8; 3]; 3] = [[240, 240, 240], [70, 200, 70], [70, 110, 240]];
-const NO_GROUP: [u8; 3] = [128, 128, 128];
+pub(super) const TINTS: [[u8; 3]; 3] = [[240, 240, 240], [70, 200, 70], [70, 110, 240]];
+pub(super) const NO_GROUP: [u8; 3] = [128, 128, 128];
 
-/// The wall fixture with two more boxes on the same spot, and a three-level group over the
-/// three boxes, its origin at `depth` in front of the camera. Level `n` shows at `depth`
-/// about `1, 3, 8` m under the default lens (`lod_level_tests` names those distances).
+/// The wall with two more boxes on its spot and a three-level group over them, at `depth`.
 fn three_levels(depth: f32) -> (Scene, u32) {
     let (mut scene, cam) = wall();
     let wall_id = scene.find_entity_by_name("Wall").unwrap();
@@ -56,9 +55,10 @@ fn place(scene: &mut Scene, group: u32, ids: &[u32], depth: f32) {
 
 #[test]
 fn gpu_lod_level_each_level_reads_its_own_tint_at_three_distances() {
-    let Some(mut r) =
-        crate::test_gpu::headless_or_skip(super::gpu_fixture::RES, super::gpu_fixture::RES)
-    else {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(
+        super::super::gpu_fixture::RES,
+        super::super::gpu_fixture::RES,
+    ) else {
         return;
     };
     for (level, depth) in [1.0_f32, 3.0, 8.0].into_iter().enumerate() {
@@ -73,9 +73,10 @@ fn gpu_lod_level_each_level_reads_its_own_tint_at_three_distances() {
 
 #[test]
 fn gpu_lod_level_a_mesh_in_no_group_reads_grey() {
-    let Some(mut r) =
-        crate::test_gpu::headless_or_skip(super::gpu_fixture::RES, super::gpu_fixture::RES)
-    else {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(
+        super::super::gpu_fixture::RES,
+        super::super::gpu_fixture::RES,
+    ) else {
         return;
     };
     let (mut scene, cam) = wall();
@@ -88,9 +89,10 @@ fn gpu_lod_level_a_mesh_in_no_group_reads_grey() {
 
 #[test]
 fn gpu_lod_level_shaded_again_gives_the_picture_from_before() {
-    let Some(mut r) =
-        crate::test_gpu::headless_or_skip(super::gpu_fixture::RES, super::gpu_fixture::RES)
-    else {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(
+        super::super::gpu_fixture::RES,
+        super::super::gpu_fixture::RES,
+    ) else {
         return;
     };
     let (mut scene, cam) = three_levels(3.0);
