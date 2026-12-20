@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use super::{Report, Samples};
 
-/// Ms the GPU probe takes on an M4 at its top GPU clock, 1470 MHz: re-measure it when
+/// Ms the GPU probe takes at the reference GPU's top clock, 1470 MHz: re-measure it when
 /// `ClockProbe`'s load changes.
 pub const REFERENCE_MS: f64 = 0.13;
 
@@ -16,11 +16,11 @@ pub fn speed(before: Option<f64>, after: Option<f64>) -> Option<f64> {
     Some(REFERENCE_MS / probe_ms)
 }
 
-/// Steps in the CPU probe's chain; each (a shift, an xor, a multiply: ~5 cycles on x86_64
-/// and Apple silicon) waits on the last, so the time is steps × cycles ÷ clock.
+/// Steps in the CPU probe's chain; each (a shift, an xor, a multiply: ~5 cycles on x86_64)
+/// waits on the last, so the time is steps × cycles ÷ clock.
 const CPU_STEPS: u32 = 100_000;
 
-/// Ms of [`CPU_STEPS`] steps at ~5 cycles and 4.4 GHz, an M4 performance core's top clock;
+/// Ms of [`CPU_STEPS`] steps at ~5 cycles and 4.4 GHz, a performance core's top clock;
 /// derived, not measured: re-derive it when the chain changes.
 pub const CPU_REFERENCE_MS: f64 = 0.114;
 
