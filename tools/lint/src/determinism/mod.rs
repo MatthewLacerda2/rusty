@@ -44,9 +44,10 @@ const OPT_OUTS: &[&str] = &[
 ];
 
 /// The rule a `lint: allow(…)` names to excuse one statement's opt-out, meant for
-/// process-wide state (`set_current_dir`) and for one clock read a sweep takes
-/// (a file's age, where the operator's word stands in for the reason): the gate does
-/// not check which call it is.
+/// process-wide state (`set_current_dir`) and for the one clock read the operator
+/// allowed (a file's age in `test_support::sweep`; the operator's word stands in for
+/// the reason). The gate does not check which call it excuses, so a new clock read
+/// is asked for first.
 const STATEMENT_OPT_OUT: &str = "statement-opt-out";
 
 pub fn verdict(base: &Path, _: &[String]) -> Verdict {

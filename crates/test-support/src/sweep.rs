@@ -1,4 +1,4 @@
-//! Removes stale temp folders and old converter work files, once per run.
+//! Removes stale temp folders and old converter work files, once per process.
 
 use std::path::Path;
 use std::time::Duration;
@@ -16,7 +16,7 @@ pub fn stale_imports() {
     sweep_stale(&std::env::temp_dir().join("rusty-import"));
 }
 
-/// Only a file's own metadata is read, so a symlink is never followed.
+/// Reads the folder's own entries; a symlink among them is never followed.
 fn sweep_stale(root: &Path) {
     let Ok(entries) = std::fs::read_dir(root) else {
         return;
@@ -31,10 +31,10 @@ fn sweep_stale(root: &Path) {
         let Ok(modified) = meta.modified() else {
             continue;
         };
-        // lint: allow(statement-opt-out) the file's age, the sweep's one clock read; the operator's word
+        // lint: allow(statement-opt-out) the file's age: the one clock read the operator allowed
         #[expect(
             clippy::disallowed_methods,
-            reason = "a file's age is read against the wall clock, once per run, to bound the import folder"
+            reason = "a file's age is read against the wall clock, once per process, to bound the import folder"
         )]
         let age = modified.elapsed().ok();
         if is_stale(age) {
