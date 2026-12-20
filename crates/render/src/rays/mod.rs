@@ -279,6 +279,8 @@ mod kept_gpu_tests;
 #[cfg(test)]
 mod limit_gpu_tests;
 #[cfg(test)]
+mod moving_gpu_tests;
+#[cfg(test)]
 mod trace_gpu_tests;
 #[cfg(test)]
 mod walk_tests;

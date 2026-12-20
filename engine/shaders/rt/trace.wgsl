@@ -215,7 +215,10 @@ fn rt_walk(top: u32, o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
 fn trace_closest(origin: vec3<f32>, dir: vec3<f32>, t_max: f32) -> Hit {
     let still = rt_walk(rt_header.top, origin, dir, t_max, false);
     let moving = rt_walk(rt_header.moving, origin, dir, still.t, false);
-    return select(still, moving, moving.tri != RT_NONE);
+    if moving.tri != RT_NONE {
+        return moving;
+    }
+    return still;
 }
 
 // Whether anything blocks the ray: a shadow ray.

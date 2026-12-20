@@ -25,7 +25,7 @@ pub(super) struct Moving {
 }
 
 /// `super::traced`, of a rigid object that is not static.
-fn moving_traced(o: &RenderObject, layers: u32) -> bool {
+pub(super) fn moving_traced(o: &RenderObject, layers: u32) -> bool {
     let layer = rusty_scene::layer_in_mask(o.layer, layers);
     !o.is_static && o.shown && o.resident && !o.palette && !o.moving && layer
 }

@@ -2,7 +2,7 @@ use glam::{Quat, Vec3};
 
 use super::build::Leaf;
 use super::fixtures::{rays, trs, Fixture};
-use super::probe::trace;
+use super::probe::trace_tops;
 use super::top::{MORE, TOP_LEAF};
 use super::walk::trace_closest;
 use rusty_components::RenderFace;
@@ -12,6 +12,11 @@ use rusty_scene::Scene;
 /// A room, a stair, a few turned cubes and a floor: every object static, the cubes
 /// drawn from both sides.
 pub(super) fn level() -> Scene {
+    level_with(false)
+}
+
+/// [`level`], its turned cubes moving when `moving`.
+pub(super) fn level_with(moving: bool) -> Scene {
     let mut scene = Scene::new();
     scene.skybox_path = String::new();
     let both = rusty_components::MaterialAsset {
@@ -43,23 +48,25 @@ pub(super) fn level() -> Scene {
             None,
         );
     }
-    for i in 0..9 {
-        let turn = Quat::from_rotation_y(0.4 * i as f32) * Quat::from_rotation_x(0.2);
-        let at = Vec3::new((i % 3) as f32 * 1.5 - 3.0, 1.0, (i / 3) as f32 * 1.5);
-        place(
-            Primitive::Box,
-            trs(Vec3::splat(0.7), turn, at),
-            Some("both"),
-        );
+    let cubes: Vec<u32> = (0..9)
+        .map(|i| {
+            let turn = Quat::from_rotation_y(0.4 * i as f32) * Quat::from_rotation_x(0.2);
+            let at = Vec3::new((i % 3) as f32 * 1.5 - 3.0, 1.0, (i / 3) as f32 * 1.5);
+            let world = trs(Vec3::splat(0.7), turn, at);
+            place(Primitive::Box, world, Some("both"))
+        })
+        .collect();
+    for id in cubes {
+        scene.world.set_static(id, !moving);
     }
     scene
 }
 
 #[test]
 fn gpu_the_shader_hits_what_the_cpu_walk_hits() {
-    for leaf in [None, Some(Leaf { max: 8, cost: 1.0 })] {
+    for (leaf, moving) in [(None, false), (Some(Leaf { max: 8, cost: 1.0 }), true)] {
         TOP_LEAF.set(leaf);
-        let several = agrees();
+        let several = agrees(moving);
         TOP_LEAF.set(None);
         assert_eq!(
             several,
@@ -69,19 +76,23 @@ fn gpu_the_shader_hits_what_the_cpu_walk_hits() {
     }
 }
 
-/// Whether a top leaf held several instances.
-fn agrees() -> bool {
+/// Whether a top leaf held several instances; with `moving`, the cubes in the moving top.
+fn agrees(moving: bool) -> bool {
     let Some(mut r) = crate::test_gpu::headless_or_skip(8, 8) else {
         return TOP_LEAF.get().is_some();
     };
-    let scene = level();
+    let scene = level_with(moving);
     r.extract_scene(&scene);
-    let packed = r.ray_tree(&scene).expect("extracted").packed();
-    assert!(packed.instances.len() >= 15, "every static solid is traced");
+    r.take_rays(&scene, moving).expect("fits");
+    r.release_rays();
+    let tree = r.ray_tree(&scene).expect("extracted");
+    assert_eq!(tree.moving_count(), if moving { 9 } else { 0 });
+    let packed = tree.packed();
+    assert!(packed.instances.len() >= 15, "every solid is traced");
     let mut eyes = Fixture::one(0, glam::Mat4::IDENTITY);
     eyes.eyes = (Vec3::new(-4.0, 0.2, -1.0), Vec3::new(5.0, 3.0, 4.0));
     let rays = rays(&eyes, 2000);
-    let gpu = trace(&mut r, &scene, &rays);
+    let gpu = trace_tops(&mut r, &scene, &rays, moving);
     let (mut hits, mut ties) = (0, 0);
     for (&(o, d, reach), &(theirs, any)) in rays.iter().zip(&gpu) {
         let ours = trace_closest(&packed, o, d, reach);

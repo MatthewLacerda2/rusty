@@ -3,7 +3,7 @@
 use super::super::fixture::MIRROR;
 use super::{mean, room, shot};
 
-fn green_map() -> String {
+pub(super) fn green_map() -> String {
     let img = image::RgbaImage::from_pixel(8, 8, image::Rgba([20, 220, 20, 255]));
     let path = rusty_test_support::temp::dir().join("rusty_ssr_rays_green.png");
     img.save(&path).unwrap();
