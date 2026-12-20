@@ -125,11 +125,21 @@ fn a_roll_survives_yaw_under_a_scaled_parent() {
 
 #[test]
 fn a_rolled_view_tilts_its_right() {
-    let (mut scene, id) = scene_with_camera();
-    let mut base = Camera::new(Vec3::ZERO, -90.0, 0.0);
-    set_view_orientation(&mut base, &mut scene, -90.0, 0.0, 30.0);
     let upright = Camera::new(Vec3::ZERO, -90.0, 0.0);
-    let cam = game_camera_from_scene(&base, &scene);
-    assert!((cam.right().dot(upright.right()) - 30.0_f32.to_radians().cos()).abs() < 1e-4);
-    let _ = id;
+    for roll in [30.0_f32, -30.0] {
+        let (mut scene, _) = scene_with_camera();
+        let mut base = Camera::new(Vec3::ZERO, -90.0, 0.0);
+        set_view_orientation(&mut base, &mut scene, -90.0, 0.0, roll);
+        let cam = game_camera_from_scene(&base, &scene);
+        let t = roll.to_radians();
+        assert!(
+            (cam.right().dot(upright.right()) - t.cos()).abs() < 1e-4,
+            "roll {roll}"
+        );
+        // The sign: +30 tips the right toward +up, -30 toward -up.
+        assert!(
+            (cam.right().dot(upright.up) - t.sin()).abs() < 1e-4,
+            "roll {roll}"
+        );
+    }
 }

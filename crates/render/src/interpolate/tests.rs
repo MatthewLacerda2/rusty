@@ -144,6 +144,27 @@ fn a_camera_entity_is_posed_blended() {
 }
 
 #[test]
+fn a_rolled_camera_under_a_scaled_parent_keeps_its_roll_between_ticks() {
+    let mut scene = Scene::new();
+    let rig = create_entity(&mut scene, "Rig", None);
+    let id = create_entity(&mut scene, "Eye", None);
+    scene.world.set_camera(id, Some(CameraComponent::default()));
+    scene.set_parent(id, Some(rig)).unwrap();
+    scene.world.transform_mut(rig).unwrap().scale = Vec3::new(1.0, 2.0, 1.0);
+    scene.world.transform_mut(id).unwrap().rotation =
+        glam::Quat::from_rotation_z(30f32.to_radians());
+    let mut poses = DrawPoses::default();
+    poses.record(&scene);
+    place(&mut scene, id, 1.0);
+    poses.record(&scene);
+    poses.set_alpha(0.5);
+    let base = Camera::new(Vec3::ZERO, 0.0, 0.0);
+    let mut camera = rusty_scene::game_camera_from_scene(&base, &scene);
+    poses.pose_camera(&mut camera, &scene, id);
+    assert!((camera.roll() - 30.0).abs() < 1e-3, "{}", camera.roll());
+}
+
+#[test]
 fn a_lost_pose_is_never_blended_through() {
     let turned = |angle| Pose {
         pos: Vec3::ZERO,
