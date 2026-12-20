@@ -1,7 +1,7 @@
 //! Removes stale temp folders and old converter work files, once per run.
 
 use std::path::Path;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 const IMPORT_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -11,17 +11,13 @@ pub fn dead_processes() {
     sweep(&std::env::temp_dir().join("rusty-tests"), gone);
 }
 
-/// `rusty-import`'s files older than [`IMPORT_MAX_AGE`]; the folder is
-/// `asset::convert::temp_path`'s.
+/// `rusty-import`'s files older than [`IMPORT_MAX_AGE`].
 pub fn stale_imports() {
-    sweep_stale(
-        &std::env::temp_dir().join("rusty-import"),
-        SystemTime::now(),
-    );
+    sweep_stale(&std::env::temp_dir().join("rusty-import"));
 }
 
 /// Only a file's own metadata is read, so a symlink is never followed.
-fn sweep_stale(root: &Path, now: SystemTime) {
+fn sweep_stale(root: &Path) {
     let Ok(entries) = std::fs::read_dir(root) else {
         return;
     };
@@ -35,13 +31,21 @@ fn sweep_stale(root: &Path, now: SystemTime) {
         let Ok(modified) = meta.modified() else {
             continue;
         };
-        if now
-            .duration_since(modified)
-            .is_ok_and(|age| age > IMPORT_MAX_AGE)
-        {
+        // lint: allow(statement-opt-out) the file's age, the sweep's one clock read; the operator's word
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a file's age is read against the wall clock, once per run, to bound the import folder"
+        )]
+        let age = modified.elapsed().ok();
+        if is_stale(age) {
             let _ = std::fs::remove_file(entry.path());
         }
     }
+}
+
+/// `None` is a future date: kept.
+fn is_stale(age: Option<Duration>) -> bool {
+    age.is_some_and(|age| age > IMPORT_MAX_AGE)
 }
 
 /// Removes the folder of every pid `gone` reports as no longer running.
@@ -99,35 +103,46 @@ mod tests {
         let _ = std::fs::remove_dir_all(mine.join("sweep-keeps-mine"));
     }
 
-    fn dated(path: &Path, now: SystemTime, ago: i64) {
-        std::fs::write(path, "work").unwrap();
-        let when = if ago >= 0 {
-            now - Duration::from_secs(ago as u64)
-        } else {
-            now + Duration::from_secs(ago.unsigned_abs())
-        };
-        std::fs::File::options()
-            .write(true)
-            .open(path)
-            .unwrap()
-            .set_modified(when)
-            .unwrap();
+    #[test]
+    fn the_age_rule_takes_only_a_file_past_the_bound() {
+        let day = Duration::from_secs(24 * 60 * 60);
+        assert!(is_stale(Some(day + Duration::from_secs(1))));
+        assert!(
+            !is_stale(Some(day)),
+            "a file exactly at the bound was swept"
+        );
+        assert!(!is_stale(Some(Duration::from_secs(60 * 60))));
+        assert!(!is_stale(None), "a file dated in the future was swept");
     }
+
+    /// Dates `path` `shift` seconds from its write time, earlier when positive.
+    fn dated(path: &Path, shift: i64) {
+        std::fs::write(path, "work").unwrap();
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        let written = file.metadata().unwrap().modified().unwrap();
+        let when = if shift >= 0 {
+            written - Duration::from_secs(shift as u64)
+        } else {
+            written + Duration::from_secs(shift.unsigned_abs())
+        };
+        file.set_modified(when).unwrap();
+    }
+
+    const DAY: i64 = 24 * 60 * 60;
 
     #[test]
     fn a_file_past_the_age_bound_goes_and_a_younger_or_future_one_stays() {
         let root = crate::temp::dir().join("imports");
         std::fs::create_dir_all(&root).unwrap();
-        let now = SystemTime::now();
         let (old, young, future) = (
             root.join("old.bctex"),
             root.join("young.bctex"),
             root.join("future.bctex"),
         );
-        dated(&old, now, 2 * 24 * 60 * 60);
-        dated(&young, now, 60 * 60);
-        dated(&future, now, -60 * 60);
-        sweep_stale(&root, now);
+        dated(&old, 2 * DAY);
+        dated(&young, 60 * 60);
+        dated(&future, -60 * 60);
+        sweep_stale(&root);
         assert!(
             !old.exists(),
             "a file past the age bound survived the sweep"
@@ -141,14 +156,13 @@ mod tests {
         let base = crate::temp::dir().join("imports-shape");
         let root = base.join("rusty-import");
         std::fs::create_dir_all(root.join("import-locks")).unwrap();
-        let now = SystemTime::now();
         let lock = root.join("import-locks").join("a.lock");
-        dated(&lock, now, 2 * 24 * 60 * 60);
+        dated(&lock, 2 * DAY);
         let target = base.join("target.bin");
-        dated(&target, now, 2 * 24 * 60 * 60);
+        dated(&target, 2 * DAY);
         #[cfg(target_os = "linux")]
         std::os::unix::fs::symlink(&target, root.join("link.bctex")).unwrap();
-        sweep_stale(&root, now);
+        sweep_stale(&root);
         assert!(lock.exists(), "a subfolder's file was swept");
         assert!(target.exists(), "a link's target was swept");
         #[cfg(target_os = "linux")]
@@ -161,6 +175,6 @@ mod tests {
     #[test]
     fn a_missing_folder_is_no_error() {
         let root = crate::temp::dir().join("imports-missing");
-        sweep_stale(&root, SystemTime::now());
+        sweep_stale(&root);
     }
 }
