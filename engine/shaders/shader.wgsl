@@ -1,5 +1,5 @@
 #import common::{DecalSurface, VertexInput, blend_joints, cluster_index, local_light_radiance}
-#import forward::bindings::{bones, camera, cluster_lights, cluster_ranges, decals, draw, instances, lighting, local_lights, material, normal_to_world, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, tangent_to_world, vertex_to_world, vertex_to_world_prev}
+#import forward::bindings::{bones, camera, cluster_lights, cluster_ranges, decals, draw, instances, lighting, lod_level_of, local_lights, material, normal_to_world, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, tangent_to_world, vertex_to_world, vertex_to_world_prev}
 #import lighting::ssr_surface
 #import forward::transparent
 #import forward::layers
@@ -245,7 +245,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     let maps = b.maps;
     if (m.is_lit == 0u) {
         if (view_mode::debug_view()) {
-            return transparent::debug_composite(view_mode::unlit(base_color.rgb, geometric, in.world_position, shadow_cascade(in.world_position)), base_color.a, false, vec3<f32>(0.0), in.world_position, geometric, in.clip_position.xy);
+            return transparent::debug_composite(view_mode::unlit(base_color.rgb, geometric, in.world_position, shadow_cascade(in.world_position), lod_level_of(in.instance.z)), base_color.a, false, vec3<f32>(0.0), in.world_position, geometric, in.clip_position.xy);
         }
         return vec4<f32>(transparent::fogged(base_color.rgb, in.world_position), base_color.a);
     }
@@ -346,7 +346,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
         emissive *= mapping::sample(t_emissive, s_emissive, maps).rgb;
     }
     if (view_mode::debug_view()) {
-        let value = view_mode::output(view_mode::ViewInputs(surface.albedo, N, surface.metallic, surface.roughness, emissive, ao, direct, indirect_light + reflection, indirect.source, saturate(abs(dot(N, V))), f32(range.y), shadow_cascade(in.world_position)));
+        let value = view_mode::output(view_mode::ViewInputs(surface.albedo, N, surface.metallic, surface.roughness, emissive, ao, direct, indirect_light + reflection, indirect.source, saturate(abs(dot(N, V))), f32(range.y), shadow_cascade(in.world_position), lod_level_of(in.instance.z)));
         return transparent::debug_composite(value, base_color.a, white, env_brdf, in.world_position, N, in.clip_position.xy);
     }
     lighting_color += emissive;

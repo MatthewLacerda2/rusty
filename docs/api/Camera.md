@@ -120,7 +120,7 @@ shoot the same view of a scene before and after a change and diff the two.
   `"AmbientOcclusion"` and the indirect light. Fog is not applied.
 - Reflection probe captures and bakes always draw `"Shaded"`, whatever any camera's mode.
 - **Data channels read as their value**: a pixel of `"Normals"`, `"Metallic"`,
-  `"Roughness"`, `"AmbientOcclusion"`, `"IndirectSource"`, `"LightCount"` and `"ShadowCascades"` is the value times 255 in the
+  `"Roughness"`, `"AmbientOcclusion"`, `"IndirectSource"`, `"LightCount"`, `"ShadowCascades"` and `"LodLevel"` is the value times 255 in the
   PNG, not a colour the sRGB curve moved. Colour channels (`"Albedo"`, `"Emissive"`, the
   lighting modes) are linear colour, shown as the screen shows any colour.
 - Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded).
@@ -151,6 +151,7 @@ shoot the same view of a scene before and after a change and diff the two.
 | `"Normals"` | the shading normal in world space, after its normal map, as `n * 0.5 + 0.5` (+X red, +Y green, +Z blue) |
 | `"Roughness"` | perceptual roughness, 0 black to 1 white |
 | `"Shaded"` | the lit, post-processed frame: the default |
+| `"LodLevel"` | each mesh tinted by the LOD level its camera drew, a flat tint shaded by facing as `"IndirectSource"` is: level 0 white (240, 240, 240), 1 green (70, 200, 70), 2 blue (70, 110, 240), 3 yellow (230, 210, 60), 4 and past red (230, 70, 70), a mesh in no LOD Group grey (128, 128, 128), sRGB at full facing. A renderer listed in two levels takes the one shown. The picture is the camera's own: two cameras at different distances each show their level |
 | `"ShadowCascades"` | the sun's shadow cascade the pixel falls in, a flat tint per cascade, shaded by facing as `"IndirectSource"` is: cascade 0 red (230, 70, 70), 1 green (70, 200, 70), 2 blue (70, 110, 240), 3 yellow (230, 210, 60), none dark grey (26, 26, 26), sRGB at full facing. A pixel in a blend band shows the nearer cascade, the one the shadow samples there. None is drawn past the shadow distance, or with no sun. A surface with Receive Shadows off, or unlit, shows its cascade too: the split is a property of the place |
 
 ```lua no-run

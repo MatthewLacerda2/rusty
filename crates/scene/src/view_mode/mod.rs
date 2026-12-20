@@ -24,6 +24,7 @@ pub const VIEW_MODES: &[Row] = &[
     row("IndirectSource", 10),
     row("LightCount", 11),
     row("LightingOnly", 7),
+    row("LodLevel", 14),
     row("Metallic", 3),
     row("Normals", 2),
     row("Roughness", 4),
@@ -36,6 +37,8 @@ pub struct ViewMode(u32);
 
 impl ViewMode {
     pub const SHADED: ViewMode = ViewMode(0);
+    /// `LodLevel`: each mesh tinted by the LOD level its camera drew.
+    pub const LOD_LEVEL: ViewMode = ViewMode(14);
 
     pub fn parse(name: &str) -> Result<ViewMode, String> {
         VIEW_MODES
