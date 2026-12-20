@@ -88,9 +88,10 @@ fn camera_uniform_matches_wgsl_layout() {
         ("ssil", offset_of!(CameraUniform, ssil)),
         ("lod", offset_of!(CameraUniform, lod)),
         ("volumetric", offset_of!(CameraUniform, volumetric)),
+        ("view", offset_of!(CameraUniform, view)),
     ];
     assert_layout("CameraUniforms", &pairs, size_of::<CameraUniform>());
-    assert_eq!(size_of::<CameraUniform>(), 384);
+    assert_eq!(size_of::<CameraUniform>(), 400);
 }
 
 #[test]

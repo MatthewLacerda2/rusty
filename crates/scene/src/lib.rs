@@ -26,6 +26,7 @@ pub mod state;
 pub mod streaming;
 #[doc(hidden)]
 pub mod test_levels;
+pub mod view_mode;
 pub mod world_cache;
 
 pub use camera::{

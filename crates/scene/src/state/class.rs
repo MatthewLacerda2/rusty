@@ -66,12 +66,14 @@ impl Class {
     }
 }
 
-/// A Play load drops entries keyed by an entity it leaves behind: the old id may name an
-/// incoming one.
+/// A `Load` or `PlayLoad` (a `"Single"` one) drops every entry keyed by an old entity, even of
+/// a class it leaves be: an old id may name an unrelated incoming entity.
 pub fn promise(class: Class, keyed: Keyed, lifecycle: Lifecycle) -> Outcome {
+    let owed = class.owes(lifecycle);
     match (keyed, lifecycle) {
         (Keyed::Dropped, Lifecycle::PlayLoad) => Outcome::Gone,
-        _ => class.owes(lifecycle),
+        (Keyed::Dropped, Lifecycle::Load) if owed == Outcome::Left => Outcome::Gone,
+        _ => owed,
     }
 }
 
