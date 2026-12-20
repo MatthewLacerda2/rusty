@@ -385,7 +385,7 @@ where it reads best. -->
 - [`Probe`](Probe.md)
 - [`Reflection`](Reflection.md)
 - [`Lighting`](Lighting.md)
-- [`Particles`](Particles.md)
+- [`Particles`](Particles.md) — MBay, the particle system
 - [`Trail`](Trail.md)
 - [`Line`](Line.md)
 - [`Audio`](Audio.md)

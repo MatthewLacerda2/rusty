@@ -9,8 +9,8 @@ use rusty_asset::sidecar::{set_texture, Compression, TextureSettings, TextureTyp
 use rusty_asset::texture_import::refresh;
 use rusty_asset::MapRef;
 use rusty_core::color::f16_to_f32;
-use rusty_procgen::recipe::{BumpToNormal, Node, Noise, NoiseKind, OpKind};
-use rusty_procgen::{bake::bake_to_png, evaluate, Slot, TextureRecipe};
+use rusty_snyder::recipe::{BumpToNormal, Node, Noise, NoiseKind, OpKind};
+use rusty_snyder::{bake::bake_to_png, evaluate, Slot, TextureRecipe};
 
 const SIDE: u32 = 128;
 

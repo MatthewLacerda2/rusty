@@ -89,6 +89,8 @@ impl Renderer {
         gpu_permit: Option<budget::Permit>,
     ) -> Self {
         crate::gpu::device_errors::watch(&device);
+        // Freed streaming decodes must not stay resident.
+        crate::stats::return_large_frees();
         let staging = crate::gpu::ops::Staging::new(&device);
         let gpu = GpuResources::build(&device, (&queue, &staging), config.format);
         let mut renderer = Self::assemble(

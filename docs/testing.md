@@ -266,7 +266,7 @@ its check and its command changed to match).
   test file.
 - The sim must stay deterministic (fixed timestep, seeded RNG, no wall-clock in the
   tick) so harness/scenario tests are reproducible.
-- A bake (a procgen texture, a capture) is byte-identical **on one machine**, not
+- A bake (a Snyder texture, a capture) is byte-identical **on one machine**, not
   across architectures: `f32` transcendentals come from each machine's libm, so
   aarch64 and x86_64 differ in the last bits (#1487). A test compares two
   bakes made on the same machine, never a bake against a committed hash or pixel bytes.
@@ -1482,7 +1482,17 @@ every binary's open makes them.
     so the copy stands alone and the project is only ever read; a link looping
     back, and what is neither a file nor a folder, are left out. A copy or a load
     that fails leaves the row out with a warning, and the bench goes on;
-  - `rss_peak_mb`: the process's peak resident memory (`VmHWM`);
+  - `rss_peak_mb`: the process's peak resident memory (`VmHWM`); beside it
+    `heap_in_use_mb` and `heap_held_mb`, the allocator's own count at the run's end
+    (glibc's `mallinfo2`; absent elsewhere): what live allocations use and what it
+    holds from the system, so a gap between them is freed memory it keeps;
+  - `stream.count.<what>`: texture mip streaming over the whole run, the load's
+    frame included (`docs/api/Texture.md`, *Mip streaming*): `reads` (files read to
+    grow or restore a texture, installed or not), `rereads` (installed reads of a
+    texture an earlier installed read had already grown: shrunk and grown back),
+    `levels_read` (the top levels the installed reads brought back), `read_mb` (the
+    texels they handed over: a compressed cache's levels, or an image decoded whole)
+    and `shrinks` (textures re-made smaller); zero with streaming off;
   - with a navmesh: `nav_mb` (what it holds in memory: the polygons, the links
     landed on them, the island map), `nav_file_mb` (its saved bytes), `nav_tile_rebuild_ms`
     (the tile with the most polygons and its ring rebuilt from the colliders, as a door
@@ -2264,9 +2274,96 @@ numbers):
 - **Switching the wrapper on or off does not invalidate `target/`**; cargo rebuilds
   nothing because of it.
 
+## The shared compile cache (sccache on R2)
+
+A cloud session starts on a fresh machine with an empty `target/`, and compiling
+is about nine tenths of its gate time. The shared cache gives it the compiled
+crates `main` already built: sccache sits in front of rustc and, per compiler call,
+asks one Cloudflare R2 bucket for the result under a hash of the call's inputs.
+Entries are content hashes, so one bucket holds every version side by side and a
+branch never overwrites another's. A crate the branch changed misses, and so does
+everything that imports it; the other library crates are downloaded (build scripts
+and proc-macros are compiled in every session). Linking is never cached (it is about a second a program).
+
+**Who reads, who writes.** Only CI's push to `main` writes
+(`.github/workflows/compile-cache.yml`, job `fill`: it builds what the gates build,
+as `warm_target.py` reads it from the `Makefile`). Everyone else holds a read-only
+key: a cloud coder's session, the pull-request and merge-queue runs of `ci.yml`
+(`build-test`, `blender`, `fix-proof`) and nothing on the desktop, which keeps its
+local cache above. A key that could write would let a session plant a compiled
+crate every later build trusts, and a build runs arbitrary code. So the write key
+is a secret of the GitHub environment `compile-cache-write`, whose deployment
+branches are `main` alone, and no other workflow names it (`test_compile_cache.py`
+holds that; a repository secret would be readable by a `pull_request` run of any
+branch pushed here). Inside a job, only the step that starts the sccache server
+is given a key, so cargo and what it runs do not inherit it; a process of the same user
+could still read the server's environment, so the boundary is which job holds the key,
+and the one that holds the write key runs only code already on `main`.
+A cache that cannot start (a failed download, a refused key, R2 down) is switched off,
+and the job or session builds as before. A refused upload
+(the read key's 403) is counted as a cache write error and the build goes on.
+
+**Switching it on.** The cloud environment `rusty-cargo`, where `make coder` and
+`make shepherd` start every session (`routine.ENVIRONMENT`), carries the read key under
+sccache's own names (`SCCACHE_BUCKET`, `SCCACHE_ENDPOINT`, `SCCACHE_REGION`,
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`). When `SCCACHE_BUCKET` is set, the
+session-start hook (its `cache` line) installs the pinned sccache, starts the
+server before the warm-up and exports what the build must run with; in any other
+environment it does nothing and a session builds as before. Both sides read that
+list from `.github/scripts/compile_cache.sh env`, with the sccache version, so
+they cannot drift. CI's jobs call `.github/actions/compile-cache`, which does the
+same where the bucket and key are present (not for a fork or Dependabot run).
+
+**A hit needs identical inputs.** Measured with a local sccache (two registry
+crates, serde and thiserror): a different `CARGO_HOME` missed every entry, and a
+different checkout path missed the crates whose build scripts write into `target/`
+(3 of 8). So the writer uses `CARGO_HOME=/opt/cargo`, the same toolchain
+(`rust-toolchain.toml`), the same feature sets and flags, and builds in a bind
+mount at `/home/user/rusty`, the path a cloud session works in. What that gives:
+- **A cloud session** at that path hits the dependencies; rusty's own crates hit
+  while their inputs are unchanged.
+- **CI's pull-request runs and worktrees** check out elsewhere, so they hit the
+  dependencies (their `CARGO_HOME` matches) and probably miss rusty's own crates
+  and whatever builds on a build-script crate. Build scripts and proc-macros are
+  never cached by sccache, in any run.
+- **Every `CARGO_*` variable is part of every Rust entry's key**, and so is cargo's
+  colour setting: a variable set on one side only misses every entry. The cloud
+  container sets `CARGO_HTTP_CAINFO` (its proxy's CA bundle), so the hook writes it to
+  `/opt/cargo/config.toml` and unsets the variable; with it set, a rebuild hit 0 of 892
+  Rust compiles, without it 1,012 of 1,028 (98%), 331 s against 557 s.
+- **Pull-request runs** check out at `/home/runner/work/rusty/rusty`, and sccache
+  hashes the working directory and `CARGO_MANIFEST_DIR`, so they miss rusty's own
+  crates; they also restore `target/` from `rust-cache`, so the bucket gains them
+  little. No job prints their hit rate yet.
+- A different toolchain directory (`/home/runner/.rustup` against `/root/.rustup`) did
+  not stop the hits above.
+
+`CARGO_INCREMENTAL=0` is part of the list, because sccache declines a crate compiled
+incrementally; the price is that a changed crate recompiles in full on each edit in
+a session. Measured in a cloud session (the `dev` test build from an empty `target/`,
+the bucket filled by `main`):
+
+| `CARGO_INCREMENTAL` | empty `target/` | one-line edit to `rusty-dev` | Rust hit rate |
+|---|---|---|---|
+| `0` (the list) | 108 s | 26 s | 98% |
+| unset (cargo's default) | 318 s | 11 s | 0% |
+
+The unset row is not a fair cold time: the variable is itself part of every key, so
+none of the writer's entries matched, the dependencies compiled too, and the edit
+row is the comparison that holds (incremental is faster on an edit). A fair "on"
+would need the writer and the sessions to set incrementality in cargo's config file
+instead of the environment. `0` is kept: the cold build is paid in every session, the
+edit a few times. (sccache refuses to start under `CARGO_INCREMENTAL=1`.)
+
+**Reading the hit rate.** `sccache --show-stats` in the session (`Cache hits rate`,
+with `Cache misses` and `Non-cacheable calls`); `fill`'s job summary prints the
+same after each push to `main`. A low rate means an input differs between the
+writer and the reader: compare the `rustc` command lines' paths and flags.
+`target/warm.log` says how long the warm-up took.
+
 ## A cloud session's warm-up
 
-sccache does not reach a cloud container, and every cloud session starts with an
+Without the shared cache, every cloud session starts with an
 empty `target/`, so its gates compile the whole workspace: in a 4-core container a
 one-line round's `make round-gates` took about 16.5 minutes from empty, about 15 of
 them compiling. So the session-start hook (`.claude/hooks/session-start.sh`, its

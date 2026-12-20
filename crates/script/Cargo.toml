@@ -21,7 +21,7 @@ rusty-ecs = { workspace = true }
 rusty-lighting = { workspace = true }
 rusty-navigation = { workspace = true }
 rusty-physics = { workspace = true }
-rusty-procgen = { workspace = true }
+rusty-snyder = { workspace = true }
 rusty-edit = { workspace = true }
 rusty-scene = { workspace = true }
 rusty-shadergen = { workspace = true }

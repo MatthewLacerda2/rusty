@@ -64,7 +64,8 @@ once, its encoder delay and padding trimmed, written as a 16-bit PCM `.wav` besi
 carries WAV, never MP3. OGG is never converted. The same refresh runs whenever a project
 is opened to author it (the editor, an agent session, a `play` run, `make export`) and
 whenever the editor's window regains focus; the shipped player, which boots read-only,
-never runs it. `make export` fails on an `.mp3` the refresh can't convert, and warns of one
+never runs it. An `.mp3` with a damaged packet is kept, not converted (`skipped`, reason
+`damaged: …`), so the source is never lost. `make export` fails on an `.mp3` the refresh can't convert, and warns of one
 left because a `.wav` of its name already exists (that `.wav` ships; no `.mp3` does). It
 also fails on a shipped scene whose lightmaps are missing or out of date
 (`docs/api/Lighting.md`, *Exporting checks every scene it ships*). Each

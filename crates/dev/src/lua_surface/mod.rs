@@ -10,6 +10,7 @@ mod debug;
 mod editor;
 mod game_view;
 mod generate;
+mod split;
 
 use std::sync::Once;
 

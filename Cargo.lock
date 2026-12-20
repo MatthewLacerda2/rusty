@@ -2913,12 +2913,12 @@ dependencies = [
  "rusty-navigation",
  "rusty-physics",
  "rusty-preview",
- "rusty-procgen",
  "rusty-render",
  "rusty-scene",
  "rusty-script",
  "rusty-shadergen",
  "rusty-shell",
+ "rusty-snyder",
  "rusty-test-support",
  "rusty-time",
  "rusty-ui",
@@ -3009,7 +3009,7 @@ dependencies = [
  "glam 0.33.12",
  "rusty-asset",
  "rusty-core",
- "rusty-procgen",
+ "rusty-snyder",
  "rusty-test-support",
  "serde",
  "serde_json",
@@ -3084,9 +3084,9 @@ dependencies = [
  "rusty-components",
  "rusty-core",
  "rusty-ecs",
- "rusty-procgen",
  "rusty-scene",
  "rusty-shadergen",
+ "rusty-snyder",
  "rusty-test-support",
  "serde",
  "serde_json",
@@ -3141,8 +3141,8 @@ dependencies = [
  "rusty-asset",
  "rusty-components",
  "rusty-core",
- "rusty-procgen",
  "rusty-scene",
+ "rusty-snyder",
  "rusty-test-support",
  "serde_json",
 ]
@@ -3207,19 +3207,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rusty-procgen"
-version = "0.1.0"
-dependencies = [
- "glam 0.33.12",
- "image",
- "rusty-core",
- "rusty-font",
- "rusty-test-support",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "rusty-render"
 version = "0.1.0"
 dependencies = [
@@ -3240,9 +3227,9 @@ dependencies = [
  "rusty-font",
  "rusty-lighting",
  "rusty-physics",
- "rusty-procgen",
  "rusty-scene",
  "rusty-shadergen",
+ "rusty-snyder",
  "rusty-test-support",
  "rusty-ui",
  "wgpu",
@@ -3283,9 +3270,9 @@ dependencies = [
  "rusty-lighting",
  "rusty-navigation",
  "rusty-physics",
- "rusty-procgen",
  "rusty-scene",
  "rusty-shadergen",
+ "rusty-snyder",
  "rusty-test-support",
  "rusty-time",
  "rusty-ui",
@@ -3332,15 +3319,28 @@ dependencies = [
  "rusty-editor",
  "rusty-logging",
  "rusty-navigation",
- "rusty-procgen",
  "rusty-render",
  "rusty-scene",
  "rusty-script",
+ "rusty-snyder",
  "rusty-test-support",
  "rusty-time",
  "smithay-clipboard",
  "wgpu",
  "winit",
+]
+
+[[package]]
+name = "rusty-snyder"
+version = "0.1.0"
+dependencies = [
+ "glam 0.33.12",
+ "image",
+ "rusty-core",
+ "rusty-font",
+ "rusty-test-support",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3367,8 +3367,8 @@ dependencies = [
  "rusty-core",
  "rusty-ecs",
  "rusty-font",
- "rusty-procgen",
  "rusty-scene",
+ "rusty-snyder",
  "rusty-test-support",
  "rusty-time",
 ]

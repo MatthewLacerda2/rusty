@@ -46,8 +46,8 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   nothing.
 - **Who runs on what.** The orchestrator runs on whatever model the operator
   picked; everything that writes or judges code runs on a model its definition
-  pins, so the choice never follows the orchestrator's. `make coder` picks the
-  cloud coder's from the issue (`dispatch/model.py`, `model.choose`), first match
+  pins, so the choice never follows the orchestrator's. `make coder` picks a
+  coder's, cloud or local, from the issue (`dispatch/model.py`, `model.choose`), first match
   wins: a `Model:` line in the body (a whole line `Model: <word>` outside a fenced
   block, the word `haiku`, `sonnet` or `opus`; the operator's decision, which an
   orchestrator never adds on its own); a model label (two are refused); Opus for
@@ -63,8 +63,9 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   draft and `make coder` refuses a further `Round: review` (`ARGS=--force` launches
   anyway; `dispatch/stage.py` `REVIEWS`). An issue whose only kind label is
   `documentation`, with no model label or `Model:` line, is not dispatched: the
-  orchestrator writes it (`ARGS=--force` launches a Haiku coder anyway, unless the body names a risk). The `Agent` tool's types are in `.claude/agents/`: `coder` (a local
-  coder) on the latest Opus, the reviewer on **the coder's model** (`reviewer`,
+  orchestrator writes it (`ARGS=--force` launches a Haiku coder anyway, unless the body names a risk). The `Agent` tool's types are in `.claude/agents/`: a local coder on **the model the picker names** (`coder` on Opus,
+  `coder-sonnet`, `coder-haiku`: `make coder ISSUE=<n> ARGS=--local` prints the `subagent_type` and posts the same
+  `Launch:` record), the reviewer on **the coder's model** (`reviewer`,
   `reviewer-sonnet`, `reviewer-haiku`: the newest `Launch:` comment of the issue the
   PR closes, Opus without one; `make review-level PR=<n>` prints the `subagent_type`
   and `make shepherd` launches on the same model), `merge-fixer` (a hand-back's
@@ -74,20 +75,38 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   definitions and `.claude/settings.json` alike.
   Dispatch them by `subagent_type` and never pass `model`, which would override
   the pin. The orchestrator's own quick read-only searches run on what it picks.
-- **Model labels.** Sonnet is the default, so most issues carry none. Whoever
-  writes an issue sets one when filing it, and the orchestrator again before its
-  brief, for what the picker cannot read from the body: **`opus`** for logic where
-  several states combine, or the groundwork stages of a big new system (the
-  new-directory signal catches the stage that creates the module when it is
-  forgotten); **`haiku`** for mechanical work (a one-file change with its tests
-  named, a rename, a config change, a doc edit); **`sonnet`** to overrule a risk
-  signal the writer judges wrong (a path named only as context, say). Issues name
-  code by path and symbol, which is what the risk rule reads, so name the paths a
-  change touches; a brief's required `Touches:` line is read by the picker too
-  (`make coder` refuses a brief without one; a `Round:` brief inherits the first's), and
-  no other line of the brief is. The review rule does not change with the label:
-  `independent-review` decides as before (`make review-level` only names the paths
-  a review reads closest).
+- **Model labels.** Sonnet is the default, so an issue carries a label only where
+  the writer reads more than the picker can. Whoever writes an issue sets one when
+  filing it, and the orchestrator again before its brief. **Price the three close
+  together**: Haiku sits a little under Sonnet and Sonnet a little under Opus, the
+  first gap the wider, so Haiku is a slightly weaker Sonnet, not a typist.
+  - **`haiku`: the code already shows how.** The issue can name what the change
+    follows (a sibling on `main` by symbol or path, or the Unity behaviour it
+    copies) and the tests that prove it, and leaves nothing to design, find out or
+    measure: one more of a kind that exists (an option on an API call with its
+    doc, a property beside its siblings on a component, a registry row); a bug
+    that is a *case*, its cause named, in one module; tests for behaviour that
+    exists; a message, CLI help, a doc edit, a rename, a config change, a
+    dependency bump. An issue that fits but does not name its sibling and tests
+    gets them written in before the label.
+  - **Never `haiku`, whatever the size**: logic where several states combine (a
+    small fix to the merge tooling's states is the model case); a bug whose cause
+    is not known yet; performance work, which is a measurement and a judgement; a
+    change across layers; an open decision; what the risk rule reads, unless the
+    change there is mechanical (a rename, a message).
+  - **`opus`** for logic where several states combine, the groundwork stages of a
+    big new system, a rework of an existing system, or work judged large before it
+    starts (the new-directory signal catches the stage that creates the module
+    when it is forgotten).
+  - **`sonnet`** to overrule a risk signal the writer judges wrong (a path named
+    only as context, say).
+
+  Issues name code by path and symbol, which is what the risk rule reads, so name
+  the paths a change touches; a brief's required `Touches:` line is read by the
+  picker too (`make coder` refuses a brief without one; a `Round:` brief inherits
+  the first's), and no other line of the brief is. The review rule does not change
+  with the label: `independent-review` decides as before (`make review-level` only
+  names the paths a review reads closest).
 - **A `haiku` or `sonnet` issue rides in a branch in flight** when it edits files that branch
   already edits: that branch's brief takes it, and its PR closes both (a
   `Closes #N` line each), so no second coder, conflict or CI round is paid.
@@ -203,9 +222,10 @@ a primitive reproduction can pass while the real case still fails, and each revi
 round spent before the check may be polishing the wrong fix. Local builds: check
 `free -g` and `df -h` first, and give each heavy build half the cores
 (`CARGO_BUILD_JOBS`) when another may overlap it. Never run `cargo mutants`
-locally during a batch. A local coder is the `Agent` tool's `coder` type, its
-prompt the issue number and its `Brief` comment's URL: it follows the same
-`cloud-brief.md`.
+locally during a batch. A local coder is briefed like a cloud one: post the
+`Brief`, run `make coder ISSUE=N ARGS=--local`, and dispatch the `Agent` tool's
+`subagent_type` it prints (no `model` argument), its prompt the issue number and
+its `Brief` comment's URL: it follows the same `cloud-brief.md`.
 
 **Launching a cloud coder: post the `Brief`, then `make coder ISSUE=N`.**
 It reads the newest `Brief` comment on #N and creates the one-off routine that
@@ -221,8 +241,10 @@ script keeps, and why:
 - **Environment: `anthropic_cloud`**, never a `bridge` one (`archlinux:…` is this
   machine). That choice is what makes it remote; the `Agent` tool's
   `isolation: "remote"` falls back to a local worktree here. The API cannot list
-  environments, so the script takes the one the newest `rusty #…` routine ran in;
-  `RUSTY_CLOUD_ENV` names it on an account with none yet.
+  environments, so the script names the project's own, `rusty-cargo`
+  (`routine.ENVIRONMENT`), which carries the shared compile cache's read key;
+  `RUSTY_CLOUD_ENV`, read as the routine is created, overrides it (a launch that
+  waits in line loses it).
 - **What it refuses:** a closed issue, a `planning` or `human` one, and a brief by
   someone who cannot push. A refused launch is never queued.
 - **A launch at CLAUDE.md's limit waits its turn**: it joins the waiting line

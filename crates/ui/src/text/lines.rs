@@ -54,7 +54,7 @@ pub fn break_lines(items: &[Item], max_width: Option<f32>, empty: LineMetrics) -
         for (i, it) in paragraph.iter().enumerate() {
             let right = end_pen(&line) + it.advance;
             let over = max_width.is_some_and(|w| right > w + EPS);
-            if over && !it.is_space() && !it.joins && !line.is_empty() {
+            if over && !it.breaks() && !it.joins && !line.is_empty() {
                 let tail = match last_space.take() {
                     Some(b) => line.split_off(b + 1),
                     None => {
@@ -68,7 +68,7 @@ pub fn break_lines(items: &[Item], max_width: Option<f32>, empty: LineMetrics) -
                 line = tail;
                 soft = true;
             }
-            let breakable = it.is_space() && !paragraph.get(i + 1).is_some_and(|n| n.joins);
+            let breakable = it.breaks() && !paragraph.get(i + 1).is_some_and(|n| n.joins);
             if breakable {
                 if line.is_empty() && soft {
                     // A soft break swallows the space it lands on.

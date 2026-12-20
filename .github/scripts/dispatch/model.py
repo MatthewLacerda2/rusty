@@ -1,7 +1,8 @@
-"""Which model a cloud coder runs on, and why (#1726, #2490, #2630, #2824).
+"""Which model a coder runs on, cloud or local, and why (#1726, #2490, #2630, #2824, #2891).
 
 The operator's rule (#2824): **Sonnet by default, Opus where the risk is named,
-Haiku for mechanical work**, and tighten where it fails (`make model-report`).
+Haiku where the code already shows how** (#2891), and tighten where it fails
+(`make model-report`).
 Sonnet's briefed issues came back 0.76 review rounds each against 1.17 for the
 rest, at half of Opus's price per token; this is not banking software, and a
 little more breakage, fixed by the review loop, is worth the price. [`choose`]
@@ -13,6 +14,12 @@ applies it, first match wins:
    the wrong coder.
 2. **A model label** ([`labelled`]), set by whoever writes or briefs the issue:
    `haiku`, `sonnet` or `opus`. Two on one issue are refused, naming both.
+   `haiku` is how Haiku gets its work (#2891): the operator prices Haiku 5.5 a
+   little under Sonnet 5.5, the gap wider than Sonnet's to Opus, so it takes what
+   follows something already on `main` with its tests named and nothing to
+   design, find out or measure (`issue-batch`, *Model labels*, has the test).
+   That is a judgement of the issue, not of its paths, so it is a label and no
+   rule here; read before rule 3, it says a change on a risky path is mechanical.
 3. **Opus, by risk read from the issue and the brief it launches on** ([`risk`], #2850): the `architecture` label
    (the work is mostly design choices); a path the body names under
    `dispatch/sensitive.py`'s table or a `//! stored-format:` marker, the very
@@ -29,6 +36,12 @@ applies it, first match wins:
 
 A coder keeps its model for every round: the review loop is capped at three
 reviews instead (`stage.REVIEWS`), never answered with a bigger model.
+
+**A local coder is picked the same way** (#2891): `make coder ARGS=--local`
+(`launch.local`) answers the `Agent` tool's `subagent_type` pinned to the model
+([`CODERS`]). It was pinned to Opus before, for no reason but that nothing asked
+[`choose`]: a branch is local because it needs the machine, which says nothing
+about how hard its code is.
 
 **What is refused, never clamped** ([`launchable`]): only the ids in [`MODELS`]
 launch, at an effort in [`EFFORTS`]. Fable, `xhigh` and `max` exit with an error
@@ -65,6 +78,9 @@ HAIKU = "claude-haiku-5-5"
 
 #: What a `Model:` line or a model label may name, and the id it launches.
 MODELS = {"haiku": HAIKU, "opus": MODEL, "sonnet": SONNET}
+
+#: The local `coder` definition (`.claude/agents/`) that runs on each model (#2891).
+CODERS = {MODEL: "coder", SONNET: "coder-sonnet", HAIKU: "coder-haiku"}
 
 #: The `reviewer` definition (`.claude/agents/`) that runs on each model: the coder's model reviews its code.
 REVIEWERS = {MODEL: "reviewer", SONNET: "reviewer-sonnet", HAIKU: "reviewer-haiku"}

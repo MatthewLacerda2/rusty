@@ -152,7 +152,7 @@ fn an_engine_graph_is_read_from_the_engine_folder_nested_ones_too_and_nothing_wa
     );
     let loaded = load_recipe(&instancing(RUST), &roots).unwrap();
     assert_eq!(loaded.recipe.outputs["albedo"], "g/inner/c");
-    let image = rusty_procgen::evaluate_with(&loaded.recipe, &loaded.sources).unwrap();
+    let image = rusty_snyder::evaluate_with(&loaded.recipe, &loaded.sources).unwrap();
     assert_eq!(
         image.pixels()[0],
         [0.0, 1.0, 0.0, 1.0],
@@ -197,7 +197,7 @@ fn an_engine_instance_bakes_as_its_nodes_pasted_by_hand_and_keeps_its_spelling()
     let instanced = instancing(RUST);
     let bake = |recipe: &TextureRecipe| {
         let loaded = load_recipe(recipe, &roots).unwrap();
-        rusty_procgen::evaluate_with(&loaded.recipe, &loaded.sources)
+        rusty_snyder::evaluate_with(&loaded.recipe, &loaded.sources)
             .unwrap()
             .pixels()
             .to_vec()

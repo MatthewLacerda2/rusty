@@ -2,7 +2,7 @@ use glam::{Vec2, Vec3};
 
 use super::fixtures::{bake_all, cell, cube, l_shape};
 use super::{MeshMap, MeshSource};
-use rusty_procgen::image_buf::Image;
+use rusty_snyder::image_buf::Image;
 
 const S: u32 = 96;
 
@@ -127,7 +127,7 @@ fn a_thin_slab_reads_thinner_than_a_cube() {
 
 #[test]
 fn one_margin_pass_fills_the_ring_around_a_texel_and_no_farther() {
-    let size = rusty_procgen::image_buf::Size {
+    let size = rusty_snyder::image_buf::Size {
         width: 7,
         height: 4,
     };

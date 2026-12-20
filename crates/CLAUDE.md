@@ -126,7 +126,7 @@ manifest, the row, then the compiler names every path left to fix.
   may depend on) splits: the crate keeps its own half, and the half checking the
   crate above moves to that crate's tests, through the lower crate's public API.
   One naming a crate *below* that the row does not list (a test baking with
-  `procgen`) takes `rusty-<x>` as a `[dev-dependencies]` entry and names it
+  `snyder`) takes `rusty-<x>` as a `[dev-dependencies]` entry and names it
   `rusty_<x>::`: the table's `deps` are live code's. Forward the crate's `dev` /
   `editor` features to it as to any sibling (*Features*). *Below* means an earlier
   row; `make layers` flags a dev-dependency on the crate itself or on one at or

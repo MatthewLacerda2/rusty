@@ -2,7 +2,7 @@ use glam::{Vec2, Vec3};
 
 use super::fixtures::{bake_with, cell, cube, l_shape, quad};
 use super::{curvature, rays, Baked, MeshMap, MeshSource, Settings};
-use rusty_procgen::image_buf::{Image, Size};
+use rusty_snyder::image_buf::{Image, Size};
 
 fn one(mesh: &MeshSource, map: MeshMap, settings: Settings) -> Image {
     bake_with(mesh, &[map], &settings).unwrap().remove(0).1

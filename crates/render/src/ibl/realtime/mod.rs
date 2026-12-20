@@ -3,6 +3,7 @@
 
 mod capture;
 mod passes;
+mod refresh;
 mod scratch;
 mod write;
 
@@ -21,6 +22,8 @@ const KEY: &str = "\0realtime/";
 pub(crate) struct RealtimeProbes {
     live: Vec<Live>,
     scratch: Option<Scratch>,
+    /// What the probes last woke under: a change renders every `OnAwake` probe again.
+    woke: Option<refresh::Wake>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -30,6 +33,8 @@ struct Live {
     size: u32,
     shown: usize,
     ready: [bool; 2],
+    /// Since it woke: a probe turned realtime, or its scene loaded, Played or Stopped.
+    rendered: bool,
 }
 
 impl Live {
@@ -62,6 +67,7 @@ impl RealtimeProbes {
             size: 0,
             shown: 0,
             ready: [false; 2],
+            rendered: false,
         };
         self.live = indices
             .iter()
@@ -91,8 +97,26 @@ impl RealtimeProbes {
                 (live.size, live.ready) = (size, [false; 2]);
             }
             probe.cubemap_path = live.key(live.shown);
+            // Never normalised by the baked light: it shows light the bake never saw.
+            probe.irradiance = None;
         }
         Cow::Owned(probes)
+    }
+
+    /// As placement keyed it.
+    pub(crate) fn placed<'a>(
+        &self,
+        index: usize,
+        probe: &'a ReflectionProbe,
+    ) -> Cow<'a, ReflectionProbe> {
+        let Some(live) = self.live(index) else {
+            return Cow::Borrowed(probe);
+        };
+        Cow::Owned(ReflectionProbe {
+            cubemap_path: live.key(live.shown),
+            irradiance: None,
+            ..probe.clone()
+        })
     }
 
     pub(crate) fn back_of(&self, key: &str) -> Option<(String, CubeShape)> {
@@ -134,6 +158,7 @@ impl RealtimeProbes {
         if let Some(live) = self.live.iter_mut().find(|l| l.index == index) {
             live.shown = 1 - live.shown;
             live.ready[live.shown] = true;
+            live.rendered = true;
         }
     }
 
@@ -164,3 +189,11 @@ mod capture_tests;
 #[cfg(test)]
 #[path = "face_tests.rs"]
 mod face_tests;
+
+#[cfg(test)]
+#[path = "mode_tests.rs"]
+mod mode_tests;
+
+#[cfg(test)]
+#[path = "baked_tests.rs"]
+mod baked_tests;

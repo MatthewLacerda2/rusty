@@ -88,6 +88,8 @@ TABLE: dict[str, tuple[str, ...]] = {
     "renderer": ("engine/shaders/", "crates/render/src/"),
     # the solver and the character controller every shooter's movement rests on (#2824)
     "physics": ("crates/physics/src/",),
+    # the navmesh's build and rebuild: a per-change hot path where path quality and frame time trade
+    "navigation": ("crates/navigation/src/bake/", "crates/navigation/src/polymesh/", "crates/navigation/src/poly/"),
     # the entity store every system reads and writes (#2824)
     "ecs": ("crates/ecs/src/",),
 }

@@ -25,7 +25,7 @@ pub use height::{HEIGHT_SCALE_MAX, HEIGHT_STEPS_MAX, HEIGHT_STEPS_MIN};
 pub use mapping::UvMapping;
 use mapping::{default_blend_sharpness, default_tiling};
 use rusty_asset::MapRef;
-use rusty_procgen::TextureRecipe;
+use rusty_snyder::TextureRecipe;
 use surface::{default_ior, default_one, white};
 pub use surface::{BlendMode, RefractionModel, RenderFace, RenderMode};
 pub use temporal::{TaaReactive, MAX_REACTIVE};

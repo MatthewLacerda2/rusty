@@ -12,6 +12,7 @@ fn the_frame_runs_its_stages_in_todays_order() {
         [
             "assets",
             "reflection_probes",
+            "realtime_probes",
             "lightmaps",
             "fog_volume",
             "lighting",

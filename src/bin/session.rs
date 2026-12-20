@@ -16,7 +16,10 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     rusty::core::project::answer_help(&args, USAGE);
 
-    let (boot_scene, project) = session::boot_from_args(&args);
+    let (boot_scene, project) = session::boot_from_args(&args).unwrap_or_else(|e| {
+        eprintln!("session: {e}\n{USAGE}");
+        exit(2);
+    });
 
     let mut sess = match Session::boot(&boot_scene, project) {
         Ok(s) => s,

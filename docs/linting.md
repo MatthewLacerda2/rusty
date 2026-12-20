@@ -311,11 +311,11 @@ growing back. Four rules:
   harness ignores an unknown or misspelt key without a word. `.claude/settings.json`'s
   `model` and `effortLevel` meet the same rule: Fable and efforts past `high` are not
   used in this project. The definitions the
-  orchestration rule pins (`agent_docs::agent::PINS`: `coder` and `shepherd` on `opus`,
-  the three reviewers on `opus`, `sonnet` and `haiku`, `merge-fixer` on `haiku`, `sketcher`
+  orchestration rule pins (`agent_docs::agent::PINS`: `shepherd` on `opus`, the three
+  coders and the three reviewers on `opus`, `sonnet` and `haiku`, `merge-fixer` on `haiku`, `sketcher`
   on `sonnet`) must exist and say that model, so changing who writes or judges code is an
-  edit to that table, not one word in a Markdown file. The three `reviewer*` definitions
-  share one body, which the gate compares. A pinned definition names
+  edit to that table, not one word in a Markdown file. The three `coder*` definitions share one body, and so do the three
+  `reviewer*` ones, which the gate compares (`agent_docs::agent::FAMILIES`). A pinned definition names
   the alias, not a full id, since the alias follows the latest
   model. A key is read as YAML reads it (`model:opus`, with no space, is no `model`
   key), and a trailing ` # comment` on an unquoted value is dropped.
@@ -1356,7 +1356,7 @@ fails too (`STALE_WAIVER`): its component is no longer discovered, or the axis i
 present after all (`material api` was, once `crates/script/src/api/material/` landed), so a
 waiver can't outlive its reason and hide a later regression. A waiver is never a silent skip — its rationale lives in code and is reviewable in
 `git`. To add one, add a row to `WAIVERS` with a clear justification; to revisit one,
-delete the row and the gate will demand the artifact again. The particle system is on
+delete the row and the gate will demand the artifact again. MBay, the particle system, is on
 neither list — it is the gate's first fully-green component, satisfied on all axes.
 
 ## Editor↔shared-op parity (`--parity`)

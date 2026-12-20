@@ -26,7 +26,16 @@ pub(super) fn reflection_probes(r: &mut Renderer, _: &mut RenderView, ctx: &mut 
     if ctx.capture && !r.capture.static_only {
         return;
     }
+    r.follow_realtime_probes(ctx.scene);
     r.update_reflection_probes(ctx.scene, ctx.camera.position);
+}
+
+/// A capture never refreshes one: it is one already, or a bake, which sees no realtime probe.
+pub(super) fn realtime_probes(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
+    if ctx.capture {
+        return;
+    }
+    r.refresh_realtime_probes(ctx.scene, ctx.camera.position);
 }
 
 pub(super) fn lightmaps(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {

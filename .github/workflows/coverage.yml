@@ -87,7 +87,7 @@ jobs:
         # package's src/ and tools/; `.github/scripts/coverage-ignore.py`
         # builds that regex from `crates/` and the baseline (#965), so a new module
         # is excluded the day it lands instead of leaking into every floored
-        # number (audio, procgen, shadergen and preview each did, while the
+        # number (audio, snyder, shadergen and preview each did, while the
         # lists were typed here by hand).
         # Informational: a drop below a floor is flagged but the step never exits
         # non-zero (and the job is continue-on-error regardless), honouring

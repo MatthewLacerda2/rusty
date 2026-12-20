@@ -25,7 +25,7 @@ kind up a model in the picker; nothing tightens before it. A signal, never a gat
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 
 import ghrest
 from dispatch import model, rebriefs, sizes, stage
@@ -36,6 +36,8 @@ CHECKPOINT = 30
 #: A kind is marked past this share of a model's issues in it (more than 1 in 4).
 SHARE = 0.25
 UNLABELLED = "unlabelled"
+#: The row a model's kinds are summed into, after them.
+TOTAL = "total"
 #: The line of a pull request description the review cap writes (`stage.cap_note`).
 CAPPED = re.compile(r"^Stopped at the review cap\b", re.M)
 
@@ -51,6 +53,10 @@ class Row:
     capped: int = 0  # issues with a pull request stopped at the cap
     flagged: int = 0  # issues that hit the cap or had a bug round
     merged: int = 0
+
+    def __add__(self, other: Row) -> Row:
+        """Field-by-field sum: a model's total over its kinds (reviews per issue is then all reviews over all issues)."""
+        return Row(*(a + b for a, b in zip(astuple(self), astuple(other))))
 
 
 def kind_of(labels: list[dict]) -> str:
@@ -115,6 +121,12 @@ def marked(rows: dict[tuple[str, str], Row]) -> list[tuple[str, str, Row]] | Non
     return [(m, k, r) for m, k, r in cheap if r.flagged > SHARE * r.issues]
 
 
+def _line(name: str, kind: str, row: Row) -> str:
+    """One table row: a kind's, or a model's `total` over its kinds."""
+    return (f"{name:<18} {kind:<15} {row.issues:>6} {row.merged:>6} {row.reviews / row.issues:>13.2f} "
+            f"{row.bug_rounds:>10} {row.capped:>6} {row.unclassified:>12}")
+
+
 def report(rows: dict[tuple[str, str], Row], total: dict[tuple[str, str], Row] | None = None) -> str:
     """The table per model and kind over `rows` (the window), then the checkpoint's line over `total`.
 
@@ -128,9 +140,11 @@ def report(rows: dict[tuple[str, str], Row], total: dict[tuple[str, str], Row] |
         rows = {}
     lines = [f"{'model':<18} {'kind':<15} {'issues':>6} {'merged':>6} {'reviews/issue':>13} {'bug rounds':>10} "
              f"{'capped':>6} {'unclassified':>12}"]
-    for (name, kind), row in sorted(rows.items()):
-        lines.append(f"{name:<18} {kind:<15} {row.issues:>6} {row.merged:>6} {row.reviews / row.issues:>13.2f} "
-                     f"{row.bug_rounds:>10} {row.capped:>6} {row.unclassified:>12}")
+    for name in sorted({name for name, _ in rows}):
+        kinds = sorted((kind, row) for (model_name, kind), row in rows.items() if model_name == name)
+        for kind, row in kinds:
+            lines.append(_line(name, kind, row))
+        lines.append(_line(name, TOTAL, sum((row for _, row in kinds), Row())))
     lines.append("unclassified: review records with no `Findings:` line, counted apart and never as zero findings")
     lines.append("checkpoint, over every issue since the picker landed, not only the window:")
     cheap = sum(r.issues for (m, _), r in total.items() if m in (model.SONNET, model.HAIKU))

@@ -3,7 +3,7 @@ use glam::{Vec2, Vec3};
 use super::fixtures::{bake_with, cube, quad};
 use super::{MeshMap, MeshSource, Settings};
 use crate::lightmap::rasterize_claims;
-use rusty_procgen::image_buf::{Image, Size};
+use rusty_snyder::image_buf::{Image, Size};
 
 pub(super) const S: u32 = 32;
 pub(super) const UV: (Vec2, Vec2) = (Vec2::splat(0.25), Vec2::splat(0.75));

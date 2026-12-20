@@ -1,7 +1,7 @@
 use mlua::Value;
 
 use crate::api::lua_json::recipe_from_lua;
-use rusty_procgen::TextureRecipe;
+use rusty_snyder::TextureRecipe;
 
 pub fn parse_recipe(value: &Value) -> Result<TextureRecipe, String> {
     recipe_from_lua(value)

@@ -390,8 +390,7 @@ its own view when its `post_fx` is on. With TAA on (#1702), each frame is drawn
 jittered and SSIL rebuilds and reprojects its points through that frame's jittered
 camera, so last frame's light is read where it was drawn; the sub-pixel shift moves
 its samples by under a texel at half resolution, which the accumulate averages like
-its own noise, and TAA's resolve runs after, over the lit image. **Budget**: a target of 1.5 ms at 1080p, half resolution, on a
-base M-series GPU, **not yet measured** (`Debug.Stats().gpu_passes.ssil` times it;
+its own noise, and TAA's resolve runs after, over the lit image. **Budget**: a target of 1.5 ms at 1080p, half resolution, **not yet measured** (`Debug.Stats().gpu_passes.ssil` times it;
 lavapipe has no timer). Its **quality** sets the samples and resolution (see
 *Quality presets*):
 the seeded `Medium` preset gathers 6, 8 or 12 samples at half resolution at its
@@ -453,8 +452,8 @@ froxel grid is 8 bytes a froxel: 160×90×64 is 7.4 MB, and a view running it ho
 (this frame and its history) beside the renderer's one integrated grid. That grid
 is sized for the camera that runs last, so a render-texture camera whose `Custom`
 grid differs from the screen's makes it reallocate twice a frame: give both the
-same grid. An M4 is
-expected to take 0.5–1 ms at 160×90×64, **not yet measured**
+same grid. Expected to
+take 0.5–1 ms at 160×90×64, **not yet measured**
 (`Debug.Stats().gpu_passes.volumetric_fog` times it; `volumetric_froxels` counts the
 froxels lit). The player's `volumetric_fog` option gates it.
 Tween paths: `Graphics.volumetric_fog.mean_free_path`, `Graphics.volumetric_fog.anisotropy`, `Graphics.volumetric_fog.base_height`, `Graphics.volumetric_fog.maximum_height`, `Graphics.volumetric_fog.depth_extent`, `Graphics.volumetric_fog.global_light_probe_dimmer`.
@@ -570,12 +569,13 @@ under `"RayMarching"`. Its hit is shaded as diffuse (no specular at the hit, so 
 the material is a full metal it reflects only its emission): the material's base colour
 (a base colour map is read from a shared 256×256 copy with mips, at its UV0 and the
 material's tiling, at a mip from the ray's footprint, so a far hit does not alias) times
-its diffuse share, `1 - metallic`, times its light, plus its emission. That `metallic` is
+its diffuse share, `1 - metallic`, times its light, plus its emission (its emissive map
+included, read from the same copy at the same mip, as the forward pass masks it). That `metallic` is
 the one the forward pass shades with, its metallic map included, read from the same copy
 at the same mip; so a metal-roughness material whose map is 0 in places reflects lit
 there. The copy holds as many maps as the device's texture array has layers, base colour
-maps first: a map past that limit is not read, and its material's hit takes the scalar
-alone. Its light is the lightmap at the
+maps first, then emissive maps, then metallic ones: a map past that limit is not read, and
+its material's hit takes the scalar alone. Its light is the lightmap at the
 hit (every light's bounce and `Baked` lights' direct light, so an Area light, which
 always bakes, is reflected in full), or its probe light without one, plus each `Mixed`
 or `Realtime` directional light's direct light, shadowed by a ray against the static

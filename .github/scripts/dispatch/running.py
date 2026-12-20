@@ -68,9 +68,8 @@ its pull request is ready (`cloud-brief.md`). For each issue's newest
 
 A stalled coder (draft, no newer brief, no open blocker) counts until the orchestrator deals
 with it, which is the right pressure; the refusal names every counted routine
-and when it fired, and `--over-limit` launches anyway. The routines list holds
-only the account's 20 newest routines (`routine.ENVIRONMENT_FROM`), so a coder
-pushed off it by 20 newer ones is not seen.
+and when it fired, and `--over-limit` launches anyway. The routines listing reads
+every page, so a coder is seen however many newer routines the account holds.
 
 A re-brief is not one more coder: the issue being launched is left out of
 the count, so its own earlier routine never blocks it.

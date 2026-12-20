@@ -6,28 +6,13 @@ pub fn rss_now_bytes() -> Option<u64> {
     now()
 }
 
-/// On glibc, freed chart buffers go back to the system, as `fits`' estimate counts on;
-/// elsewhere a no-op.
-pub fn return_large_frees() {
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
-    {
-        // `M_MMAP_THRESHOLD` in glibc's `malloc.h`; pinned at its default, 128 KiB, so glibc
-        // stops raising it as large blocks are freed.
-        const M_MMAP_THRESHOLD: std::ffi::c_int = -3;
-        unsafe extern "C" {
-            fn mallopt(param: std::ffi::c_int, value: std::ffi::c_int) -> std::ffi::c_int;
-        }
-        // SAFETY: `mallopt` only sets a malloc tunable; any value is accepted or
-        // refused (returning 0), never undefined.
-        unsafe { mallopt(M_MMAP_THRESHOLD, 128 << 10) };
-    }
-}
-
 #[cfg(test)]
 mod decoded_gpu_tests;
 mod heap;
 #[cfg(test)]
 mod lightmaps_gpu_tests;
+#[cfg(test)]
+mod streamed_gpu_tests;
 #[cfg(test)]
 mod textures_gpu_tests;
 pub use heap::{heap, Heap};

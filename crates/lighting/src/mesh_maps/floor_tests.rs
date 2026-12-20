@@ -4,7 +4,7 @@ use super::curvature::Curvature;
 use super::fixtures::{cell, cube};
 use super::floor::{sig, Radii, Raised, MIN_TEXELS};
 use super::{Baked, MeshMap, MeshSource, Settings};
-use rusty_procgen::image_buf::Image;
+use rusty_snyder::image_buf::Image;
 
 const SIZE: u32 = 64;
 

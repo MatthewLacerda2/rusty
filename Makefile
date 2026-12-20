@@ -397,7 +397,7 @@ blockers: ## Diff body "Blocked by #N" against GitHub, both ways: ARGS='--fix [N
 # whose body's first line is not `Human: <reason>` (#2666, #2702). A signal: it also
 # runs weekly (board.yml, into the run summary) and exits 1 on findings.
 .PHONY: board
-board: ## Stray branches, stale assignments, unlabelled issues, bugs with no Kind, humans without a first-line reason. ARGS="--hours 48" sets the age
+board: ## Stray branches, stale assignments, unlabelled issues, bugs with no Kind, humans without a first-line reason, label descriptions that differ from CLAUDE.md. ARGS="--hours 48" sets the age
 	@python3 .github/scripts/board.py $(ARGS)
 
 # Human checks never hold a merge, so after a batch they are scattered across
@@ -434,9 +434,11 @@ reclaim: ## Remove merged worktrees nothing is using (and their target/) and fin
 # a re-brief never counts against itself) waits in a line under .git/ (#2382),
 # ARGS=--no-wait refuses instead, ARGS=--over-limit launches anyway. `coders`
 # prints who runs and who waits, and launches from the line while slots are free.
-# ARGS=--dry-run prints the routine and creates nothing. `review-level` prints
+# ARGS=--dry-run prints the routine and creates nothing. ARGS=--local names the
+# local coder's subagent_type on the picked model and records the launch, with no
+# routine (#2891). `review-level` prints
 # the paths where a miss costs most, for an independent review's prompt.
-coder: ## Start the cloud coder on an issue's newest Brief. make coder ISSUE=1569, ARGS=--dry-run creates nothing
+coder: ## Start the cloud coder on an issue's newest Brief. make coder ISSUE=1569, ARGS=--dry-run creates nothing, ARGS=--local names the local coder instead
 	@test -n "$(ISSUE)" || { echo "coder: which issue? e.g. make coder ISSUE=1569" >&2; exit 1; }
 	@python3 .github/scripts/coder.py $(ISSUE) $(ARGS)
 
