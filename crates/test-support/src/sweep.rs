@@ -8,7 +8,8 @@ pub fn dead_processes() {
     sweep(&std::env::temp_dir().join("rusty-tests"), gone);
 }
 
-fn sweep(root: &Path, alive: impl Fn(u32) -> bool) {
+/// Removes the folder of every pid `gone` reports as no longer running.
+fn sweep(root: &Path, gone: impl Fn(u32) -> bool) {
     let Ok(entries) = std::fs::read_dir(root) else {
         return;
     };
@@ -16,7 +17,7 @@ fn sweep(root: &Path, alive: impl Fn(u32) -> bool) {
         let Some(pid) = entry.file_name().to_str().and_then(|s| s.parse().ok()) else {
             continue;
         };
-        if !alive(pid) {
+        if gone(pid) {
             let _ = std::fs::remove_dir_all(entry.path());
         }
     }
@@ -37,8 +38,28 @@ mod tests {
         let (dead, live) = (root.join("4000000000"), root.join("4000000001"));
         std::fs::create_dir_all(dead.join("t")).unwrap();
         std::fs::create_dir_all(live.join("t")).unwrap();
-        sweep(&root, |pid| pid == 4_000_000_001);
+        sweep(&root, |pid| pid == 4_000_000_000);
         assert!(!dead.exists(), "a gone pid's folder survived the sweep");
         assert!(live.join("t").is_dir(), "a live pid's folder was swept");
+    }
+
+    #[test]
+    fn the_running_process_is_never_gone() {
+        assert!(!gone(std::process::id()), "the running pid read as gone");
+    }
+
+    #[test]
+    fn dead_processes_keeps_the_running_process_folder() {
+        let mine = std::env::temp_dir()
+            .join("rusty-tests")
+            .join(std::process::id().to_string());
+        let marker = mine.join("sweep-keeps-mine").join("t");
+        std::fs::create_dir_all(&marker).unwrap();
+        dead_processes();
+        assert!(
+            marker.is_dir(),
+            "dead_processes swept the running pid's folder"
+        );
+        let _ = std::fs::remove_dir_all(mine.join("sweep-keeps-mine"));
     }
 }
