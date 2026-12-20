@@ -103,6 +103,8 @@ mod pool_made_tests;
 #[cfg(test)]
 mod pool_tests;
 #[cfg(test)]
+mod preview_denoise_tests;
+#[cfg(test)]
 mod prioritize_tests;
 #[cfg(test)]
 mod probe_check_tests;

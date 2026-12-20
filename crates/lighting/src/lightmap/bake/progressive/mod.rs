@@ -202,10 +202,11 @@ impl Run<'_> {
     /// The pass's maps in chart order; none when the pass wants no light back.
     fn pass(&self, tracer: &mut dyn PassTracer, ask: PassAsk) -> Option<Vec<Lightmap>> {
         let (heads, progress) = (self.heads, self.progress);
+        // A preview takes the filter, not the trained denoiser.
         let cleaner = Cleaner {
             denoiser: self.settings.denoiser,
             radius: self.settings.filter_radius,
-            trained: progress.denoiser(),
+            trained: if ask.show { None } else { progress.denoiser() },
         };
         let maps: Vec<Mutex<Option<Lightmap>>> = heads.iter().map(|_| Mutex::new(None)).collect();
         let out = |c: usize, points: Vec<TexelPoint>, light: Vec<TexelLight>| {
