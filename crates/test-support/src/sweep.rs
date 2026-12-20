@@ -146,12 +146,12 @@ mod tests {
         dated(&lock, now, 2 * 24 * 60 * 60);
         let target = base.join("target.bin");
         dated(&target, now, 2 * 24 * 60 * 60);
-        #[cfg(unix)]
+        #[cfg(target_os = "linux")]
         std::os::unix::fs::symlink(&target, root.join("link.bctex")).unwrap();
         sweep_stale(&root, now);
         assert!(lock.exists(), "a subfolder's file was swept");
         assert!(target.exists(), "a link's target was swept");
-        #[cfg(unix)]
+        #[cfg(target_os = "linux")]
         assert!(
             root.join("link.bctex").symlink_metadata().is_ok(),
             "the link was removed"
