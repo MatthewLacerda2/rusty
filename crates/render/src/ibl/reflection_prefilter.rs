@@ -29,7 +29,7 @@ impl PrefilteredCubemap {
     }
 }
 
-/// Mirrors `probe_reflection`'s `lod` in `engine/shaders/forward/reflection.wgsl`, past
+/// Mirrors `probe_reflection`'s `lod` in `engine/shaders/lighting/environment.wgsl`, past
 /// `mip_base`: change both together.
 pub fn roughness_to_mip(roughness: f32, level_count: u32) -> f32 {
     roughness.clamp(0.0, 1.0) * (level_count.max(1) - 1) as f32

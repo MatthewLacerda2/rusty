@@ -83,6 +83,10 @@ impl ProbeArray {
         pack_blend(self.active.blend(centre))
     }
 
+    pub(crate) fn active(&self) -> &[ReflectionProbe] {
+        self.active.probes()
+    }
+
     pub(crate) fn resident(&self, probe: &ReflectionProbe) -> Option<usize> {
         self.active.probes().iter().position(|r| r == probe)
     }

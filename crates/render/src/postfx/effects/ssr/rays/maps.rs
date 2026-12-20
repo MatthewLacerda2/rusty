@@ -16,7 +16,7 @@ use rusty_scene::Scene;
 
 /// `ssr_rays.wgsl`'s `NO_LAYER`.
 const NO_LAYER: u32 = u32::MAX;
-/// Per [`Role`], padded to a `vec4<u32>`.
+/// Per [`Role`], a `vec4<u32>`.
 type Layers = [u32; 4];
 const NONE: Layers = [NO_LAYER; 4];
 /// `ssr_rays.wgsl`'s `fs_resample` target.
@@ -28,23 +28,30 @@ enum Role {
     BaseColour,
     Emissive,
     Metallic,
+    Roughness,
 }
 
 impl Role {
-    const ALL: [Role; 3] = [Role::BaseColour, Role::Emissive, Role::Metallic];
+    const ALL: [Role; 4] = [
+        Role::BaseColour,
+        Role::Emissive,
+        Role::Metallic,
+        Role::Roughness,
+    ];
 
     fn map(self, m: &MaterialAsset) -> Option<&MapRef> {
         match self {
             Role::BaseColour => m.base_color_map.as_ref(),
             Role::Emissive => m.emissive_map.as_ref(),
             Role::Metallic => m.metallic_map.as_ref(),
+            Role::Roughness => m.roughness_map.as_ref(),
         }
     }
 
     fn kind(self) -> TextureKind {
         match self {
             Role::BaseColour | Role::Emissive => TextureKind::Colour,
-            Role::Metallic => TextureKind::Mask,
+            Role::Metallic | Role::Roughness => TextureKind::Mask,
         }
     }
 }
