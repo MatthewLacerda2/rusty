@@ -1,5 +1,6 @@
-//! The billboard basis falls back when the camera looks straight up or down: forward × Y collapses
-//! and every quad would vanish. `depth_ops: None` makes the depth read-only so the same texture
+//! The billboard basis is the view's own right and up at every pitch, with a Z fallback only when
+//! `up` is parallel to forward: a zero basis would make every quad vanish.
+//! `depth_ops: None` makes the depth read-only so the same texture
 //! can be sampled in this pass.
 
 use crate::gpu::groups;
