@@ -67,11 +67,9 @@ And on demand: when the user asks for a PR to be reviewed, open or merged
 
 - **A fresh local agent**: the `Agent` tool with the `subagent_type` that `make
   review-level PR=<n>` prints on its first line, and no `model` argument.
-  **The reviewer runs on the model the coder ran on**: `reviewer` (Opus),
-  `reviewer-sonnet` or `reviewer-haiku`, one body in three pinned definitions
-  (`.claude/agents/`), chosen by the newest `Launch:` comment of the issue the
-  PR closes (`dispatch/reviewer.py`); with none (a hand-written PR)
-  it is `reviewer`, and the line says so. The definition pins the model whatever
+  **Every reviewer runs on Opus**, whatever model wrote the code (a reviewer on
+  the coder's model shares its blind spots): `reviewer`, pinned in
+  `.claude/agents/`. The definition pins the model whatever
   model orchestrates, and an argument would override it. **Never `"fork"`**: a fork inherits the orchestrator's context, and with it
   the bias this skill exists to avoid. The definition gives it its own worktree:
   `code-review` checks the PR out to read it, and in the shared main checkout
@@ -307,7 +305,7 @@ links the fix.
 
 - Dispatching a `fork`: it is the orchestrator again, with its blind spots.
 - Dispatching `general-purpose`, or passing `model`: the reviewer then runs on
-  whatever model orchestrates, not the one the coder ran on; so does a
+  whatever model orchestrates, not Opus; so does a
   `subagent_type` other than the one `make review-level` printed.
 - Pasting the `Brief` or a summary "to save it time"; it then reviews the
   summary, not the code.

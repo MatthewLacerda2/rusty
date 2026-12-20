@@ -92,8 +92,8 @@ exits non-zero, or says *unconfirmed*. Its exit statuses are in `ci-merge`.
 
 Per pull request:
 
-0. **The shepherd runs the review loop**, not you: a cloud routine on the
-   coder's model, Opus without a `Launch:` record (`.claude/agents/shepherd.md`, its steps in
+0. **The shepherd runs the review loop**, not you: a cloud routine on
+   Opus (`.claude/agents/shepherd.md`, its steps in
    `independent-review/shepherd.md`), one fresh session per turn, started by
    `make queue-quiet` or by hand with `make shepherd PR=N`. It reviews (or
    writes `No review: <why>`), posts the record and its verdict, writes a

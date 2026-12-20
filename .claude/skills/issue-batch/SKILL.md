@@ -65,10 +65,8 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   `documentation`, with no model label or `Model:` line, is not dispatched: the
   orchestrator writes it (`ARGS=--force` launches a Haiku coder anyway, unless the body names a risk). The `Agent` tool's types are in `.claude/agents/`: a local coder on **the model the picker names** (`coder` on Opus,
   `coder-sonnet`, `coder-haiku`: `make coder ISSUE=<n> ARGS=--local` prints the `subagent_type` and posts the same
-  `Launch:` record), the reviewer on **the coder's model** (`reviewer`,
-  `reviewer-sonnet`, `reviewer-haiku`: the newest `Launch:` comment of the issue the
-  PR closes, Opus without one; `make review-level PR=<n>` prints the `subagent_type`
-  and `make shepherd` launches on the same model), `merge-fixer` (a hand-back's
+  `Launch:` record), the reviewer on **Opus** whatever the coder's model (`reviewer`;
+  `make review-level PR=<n>` prints the `subagent_type`, `make shepherd` launches on Opus), `merge-fixer` (a hand-back's
   mechanical fix) on Haiku and `sketcher` (a throwaway scene or prototype) on
   Sonnet; `agent-docs` holds the pins (`agent_docs::agent::PINS`) and refuses any
   `model:` but `opus`, `sonnet` or `haiku` and any effort past `high`, in the

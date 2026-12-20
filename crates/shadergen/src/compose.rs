@@ -40,6 +40,7 @@ pub const MODULES: &[&str] = &[
     "forward/view_mode.wgsl",
     "forward/maps.wgsl",
     "forward/mapping.wgsl",
+    "forward/mip_level.wgsl",
     "forward/detail.wgsl",
     "forward/parallax.wgsl",
     "forward/facing.wgsl",

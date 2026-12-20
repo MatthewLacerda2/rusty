@@ -2,7 +2,7 @@
 
 The `shepherd` agent (`.claude/agents/shepherd.md`) runs these, one turn of one pull
 request's review loop per session. They are this skill's *Dispatch* and *Answering
-the findings*, done by a session on the coder's model (Opus without a `Launch:` record) in place of the orchestrator, so read
+the findings*, done by a session on Opus in place of the orchestrator, so read
 `SKILL.md` beside this file first: *When*, *Level*, *Steering, by nature* and
 *Answering the findings* are the rules; this file is the order you apply them in.
 

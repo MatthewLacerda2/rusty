@@ -11,6 +11,17 @@ fn the_light_count_cap_is_the_cluster_cap() {
     assert!(wgsl.contains(&want), "view_mode.wgsl lacks `{want}`");
 }
 
+#[test]
+fn the_mip_level_clamp_is_the_trilinear_anisotropy() {
+    let at = rusty_core::project::checkout().join("engine/shaders/forward/mip_level.wgsl");
+    let wgsl = std::fs::read_to_string(&at).unwrap_or_else(|e| panic!("{}: {e}", at.display()));
+    let want = format!(
+        "const ANISO_CLAMP: f32 = {}.0;",
+        crate::gpu::textures::TRILINEAR_ANISOTROPY
+    );
+    assert!(wgsl.contains(&want), "mip_level.wgsl lacks `{want}`");
+}
+
 /// Every `.wgsl` file under `dir`, recursively, as (path, text).
 fn shaders(dir: &std::path::Path, out: &mut Vec<(std::path::PathBuf, String)>) {
     for entry in std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())) {

@@ -26,6 +26,7 @@ pub const VIEW_MODES: &[Row] = &[
     row("LightingOnly", 7),
     row("LodLevel", 14),
     row("Metallic", 3),
+    row("MipLevel", 13),
     row("Normals", 2),
     row("Roughness", 4),
     row("Shaded", 0),

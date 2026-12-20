@@ -20,10 +20,13 @@ const VIEW_INDIRECT_ONLY: u32 = 9u;
 const VIEW_INDIRECT_SOURCE: u32 = 10u;
 const VIEW_LIGHT_COUNT: u32 = 11u;
 const VIEW_SHADOW_CASCADES: u32 = 12u;
+const VIEW_MIP_LEVEL: u32 = 13u;
 const VIEW_LOD_LEVEL: u32 = 14u;
 
+const NO_MAP_MIP: f32 = 1000.0;
+
 // The most local lights a cluster lists, `render::clusters::MAX_CLUSTER_LIGHTS`: the top of
-// `LightCount`'s ramp. A test holds the two equal.
+// `LightCount`'s ramp.
 const LIGHT_COUNT_CAP: f32 = 32.0;
 
 // Where a surface's indirect diffuse comes from, `IndirectSource`'s tints.
@@ -49,6 +52,8 @@ struct ViewInputs {
     lights: f32,
     // The sun's cascade, -1 for none, for `ShadowCascades`.
     cascade: i32,
+    // `MipLevel`; `NO_MAP_MIP` with no map.
+    mip: f32,
     // `LodLevel`'s level, -1 none.
     lod: i32,
 };
@@ -119,6 +124,17 @@ fn lod_tint(l: i32) -> vec3<f32> {
     }
 }
 
+fn mip_colour(level: f32) -> vec3<f32> {
+    if (level >= NO_MAP_MIP) {
+        return data(vec3<f32>(0.5));
+    }
+    let l = select(level, 0.0, abs(level) < 0.01);
+    if (l < 0.0) {
+        return data(vec3<f32>(1.0, 0.0, 1.0));
+    }
+    return data(heat(l / 8.0));
+}
+
 fn output(v: ViewInputs) -> vec3<f32> {
     let m = camera.view.x;
     if (m == VIEW_ALBEDO) {
@@ -147,14 +163,16 @@ fn output(v: ViewInputs) -> vec3<f32> {
         return data(cascade_tint(v.cascade) * (0.5 + 0.5 * v.facing));
     } else if (m == VIEW_LOD_LEVEL) {
         return data(lod_tint(v.lod) * (0.5 + 0.5 * v.facing));
+    } else if (m == VIEW_MIP_LEVEL) {
+        return mip_colour(v.mip);
     }
     // A mode the table has and this switch lacks: loud magenta.
     return vec3<f32>(1.0, 0.0, 1.0);
 }
 
 // An unlit surface: its colour is all it emits, and no light reaches it.
-fn unlit(color: vec3<f32>, normal: vec3<f32>, at: vec3<f32>, cascade: i32, lod: i32) -> vec3<f32> {
+fn unlit(color: vec3<f32>, normal: vec3<f32>, at: vec3<f32>, cascade: i32, mip: f32, lod: i32) -> vec3<f32> {
     let none = vec3<f32>(0.0);
     let facing = saturate(abs(dot(normal, normalize(camera.camera_pos - at))));
-    return output(ViewInputs(color, normal, 0.0, 1.0, color, 1.0, none, none, SOURCE_NONE, facing, 0.0, cascade, lod));
+    return output(ViewInputs(color, normal, 0.0, 1.0, color, 1.0, none, none, SOURCE_NONE, facing, 0.0, cascade, mip, lod));
 }

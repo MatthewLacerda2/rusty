@@ -6,6 +6,8 @@ mod load;
 pub(crate) mod mips;
 mod panorama;
 mod sampler;
+#[cfg(all(test, feature = "dev"))]
+pub(crate) use sampler::TRILINEAR_ANISOTROPY;
 pub(crate) mod streaming;
 mod uncached;
 
