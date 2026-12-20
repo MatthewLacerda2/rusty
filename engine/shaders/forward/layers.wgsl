@@ -3,10 +3,12 @@
 #import common::{DecalSurface, cluster_index}
 #import forward::bindings::{camera, material, s_diffuse, s_metallic, s_normal, s_roughness, t_diffuse, t_metallic, t_normal, t_roughness}
 #import forward::mapping
+#import forward::mip_level
 #import forward::{detail, parallax}
 #import forward::lighting::{fold_decals, lightmap_level}
 #import forward::facing::{facing_normal, facing_tangent, seen_from_behind}
 #import forward::specular_aa
+#import forward::view_mode::NO_MAP_MIP
 
 struct VertexIn {
     world_position: vec3<f32>,
@@ -44,6 +46,15 @@ fn base(in: VertexIn) -> SurfaceBase {
         discard;
     }
     return SurfaceBase(base_color, behind, geometric, lightmap_lod, specular_kernel, maps);
+}
+
+// `MipLevel`'s level, or `NO_MAP_MIP`. Takes derivatives:
+// call it in uniform control flow.
+fn base_mip(maps: mapping::MapCoords) -> f32 {
+    if (material().use_texture == 0u) {
+        return NO_MAP_MIP;
+    }
+    return mip_level::mip_level(t_diffuse, maps);
 }
 
 struct SurfaceLayers {

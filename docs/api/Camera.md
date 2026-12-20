@@ -120,7 +120,7 @@ shoot the same view of a scene before and after a change and diff the two.
   `"AmbientOcclusion"` and the indirect light. Fog is not applied.
 - Reflection probe captures and bakes always draw `"Shaded"`, whatever any camera's mode.
 - **Data channels read as their value**: a pixel of `"Normals"`, `"Metallic"`,
-  `"Roughness"`, `"AmbientOcclusion"`, `"IndirectSource"`, `"LightCount"` and `"ShadowCascades"` is the value times 255 in the
+  `"Roughness"`, `"AmbientOcclusion"`, `"IndirectSource"`, `"LightCount"`, `"MipLevel"` and `"ShadowCascades"` is the value times 255 in the
   PNG, not a colour the sRGB curve moved. Colour channels (`"Albedo"`, `"Emissive"`, the
   lighting modes) are linear colour, shown as the screen shows any colour.
 - Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded).
@@ -148,10 +148,11 @@ shoot the same view of a scene before and after a change and diff the two.
 | `"LightCount"` | the number of local lights the pixel's cluster lists, as a heat ramp from 0 to the cluster's cap of 32 (`render::clusters::MAX_CLUSTER_LIGHTS`), read as `"IndirectSource"` reads its tints: the ramp's value times 255 in the PNG. The stops are 0 dark grey (26, 26, 26), 8 blue (0, 0, 255), 16 green (0, 255, 0), 24 yellow (255, 255, 0) and 32 red (255, 0, 0), with a straight blend between them; a cluster at its cap may have dropped lights. It counts the lights listed, not those that reach the pixel, and directional lights are not in it. An unlit surface runs no light loop and shows 0 |
 | `"LightingOnly"` | `"DirectOnly"` plus `"IndirectOnly"` |
 | `"Metallic"` | metallic, 0 black to 1 white |
+| `"MipLevel"` | the mip level the base colour map is read at, as the sampler picks it: the level follows the shorter axis of the texel-to-pixel footprint, held to the longer over 16 taps (the anisotropy clamp of `Trilinear`, the default filter), and held to the map's last resident mip, so a one-level map reads level 0 however far it is. There is no TAA bias: a debug view turns TAA off. A `Bilinear` or `Point` map is shown as if `Trilinear`, since the shader cannot see its filter. Triplanar shows its heaviest projection's level. The level is counted on the mips resident now, the ones the shader is bound to. The colours, with a straight blend between stops: below 0 magenta (255, 0, 255), the map stretched over its surface, too small for it; 0 dark grey (26, 26, 26), a texel to a pixel; 2 blue (0, 0, 255); 4 green (0, 255, 0); 6 yellow (255, 255, 0); 8 and above red (255, 0, 0). A level within 0.01 of 0 counts as 0. No base colour map is mid grey (128, 128, 128). An unlit surface shows its level too. Flat, not shaded by facing |
 | `"Normals"` | the shading normal in world space, after its normal map, as `n * 0.5 + 0.5` (+X red, +Y green, +Z blue) |
 | `"Roughness"` | perceptual roughness, 0 black to 1 white |
 | `"Shaded"` | the lit, post-processed frame: the default |
-| `"ShadowCascades"` | the sun's shadow cascade the pixel falls in, a flat tint per cascade, shaded by facing as `"IndirectSource"` is: cascade 0 red (230, 70, 70), 1 green (70, 200, 70), 2 blue (70, 110, 240), 3 yellow (230, 210, 60), none dark grey (26, 26, 26), sRGB at full facing. A pixel in a blend band shows the nearer cascade, the one the shadow samples there. None is drawn past the shadow distance, or with no sun. A surface with Receive Shadows off, or unlit, shows its cascade too: the split is a property of the place |
+| `"ShadowCascades"` | the sun's shadow cascade the pixel falls in, a flat tint per cascade, shaded by facing as `"IndirectSource"` is: cascade 0 red (230, 70, 70), 1 green (70, 200, 70), 2 blue (70, 110, 240), 3 yellow (230, 210, 60), none dark grey (26, 26, 26), sRGB at full facing. In a blend band (the last tenth before a split) the shadow mixes both cascades, more of the farther one towards the split; the tint shows the nearer. None is drawn past the shadow distance, or with no sun. A surface with Receive Shadows off, or unlit, shows its cascade too: the split is a property of the place |
 
 ```lua no-run
 -- in a `play` scenario
