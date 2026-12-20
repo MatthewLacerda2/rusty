@@ -27,12 +27,27 @@ import ghrest
 from dispatch import model, remote, routine, running
 
 
+MAX_PAGES = 50  # 1,000 routines at the API's 20 a page; the account holds a few hundred at most
+
+
 def routines(call) -> list[dict]:
-    """The account's routines, as the routines API lists them."""
-    status, answer = call({"action": "list"})
-    if status != 200 or not isinstance(answer, dict):
-        raise remote.RemoteError(f"listing routines answered HTTP {status}: {str(answer)[:300]}")
-    return answer.get("data") or []
+    """Every routine the account holds: the routines API answers in pages (`has_more`,
+    `next_cursor`), and each is followed. A page that fails raises, as the first does: a
+    partial list would under-count the running coders and fail the cap open."""
+    listed: list[dict] = []
+    arguments: dict = {"action": "list"}
+    for _ in range(MAX_PAGES):
+        status, answer = call(arguments)
+        if status != 200 or not isinstance(answer, dict):
+            raise remote.RemoteError(f"listing routines answered HTTP {status}: {str(answer)[:300]}")
+        listed.extend(answer.get("data") or [])
+        if not answer.get("has_more"):
+            return listed
+        cursor = answer.get("next_cursor")
+        if not cursor:
+            raise remote.RemoteError("listing routines said more follow but gave no cursor; a partial list would under-count")
+        arguments = {"action": "list", "cursor": cursor}
+    raise remote.RemoteError(f"listing routines ran past {MAX_PAGES} pages; the cursor does not end")
 
 
 def environment_id(env: dict) -> str:
