@@ -94,9 +94,9 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(out.splitlines()[1:], ["where a miss costs most:", "  merge path: .github/scripts/merging/queue/land.py"])
 
-    def test_the_first_line_names_the_reviewer_to_dispatch(self):
+    def test_the_first_line_names_the_reviewer_to_dispatch_whatever_model_wrote_the_code(self):
         _, out = self.run_cli([{"filename": "src/ui/x.rs"}])
-        self.assertEqual(out.splitlines()[0], "subagent_type: reviewer (no `Launch:` record, Opus)")
+        self.assertEqual(out.splitlines()[0], "subagent_type: reviewer (every review runs on Opus)")
 
     def test_no_match_prints_no_heading(self):
         code, out = self.run_cli([{"filename": "src/ui/x.rs"}])
