@@ -10,8 +10,8 @@ const LEVEL_4: [u8; 3] = [0, 255, 0];
 /// The colour of a whole-number level's `heat` stop.
 fn stop(level: f32) -> [u8; 3] {
     match level {
-        l if l == 2.0 => LEVEL_2,
-        l if l == 4.0 => LEVEL_4,
+        2.0 => LEVEL_2,
+        4.0 => LEVEL_4,
         l => panic!("no stop for level {l}"),
     }
 }
