@@ -22,6 +22,7 @@ pub const VIEW_MODES: &[Row] = &[
     row("Emissive", 5),
     row("IndirectOnly", 9),
     row("IndirectSource", 10),
+    row("LightCount", 11),
     row("LightingOnly", 7),
     row("Metallic", 3),
     row("Normals", 2),

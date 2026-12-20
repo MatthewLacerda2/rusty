@@ -1,5 +1,7 @@
 //! The debug view modes' GPU tests (`rusty_scene::view_mode`).
 
+mod cap_tests;
 mod glass_gpu_tests;
 mod gpu_fixture;
 mod gpu_tests;
+mod light_count_tests;
