@@ -21,6 +21,11 @@ use rusty_scene::{Scene, SceneId};
 
 fn billboard_basis(camera: &Camera) -> (Vec3, Vec3) {
     let forward = camera.forward();
+    // A rolled view turns its billboards with it; an unrolled one keeps the world's Y below.
+    if camera.up != Vec3::Y {
+        let right = forward.cross(camera.up).normalize_or_zero();
+        return (right, right.cross(forward).normalize_or_zero());
+    }
     // Within about 8° of straight up or down, Z is the reference axis.
     let reference = if forward.y.abs() > 0.99 {
         Vec3::Z
@@ -223,3 +228,7 @@ impl Renderer {
 #[cfg(test)]
 #[path = "sprite_gpu_tests.rs"]
 mod sprite_gpu_tests;
+
+#[cfg(test)]
+#[path = "draw_tests.rs"]
+mod draw_tests;

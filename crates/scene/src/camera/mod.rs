@@ -36,7 +36,7 @@ pub struct Camera {
     pub background_color: [f32; 3],
     pub projection: Projection,
     pub use_occlusion_culling: bool,
-    /// +Y, but a cube-capture face sets its own.
+    /// +Y, but a cube-capture face or a rolled main camera sets it.
     pub up: Vec3,
     scene_lens: bool,
 }
@@ -82,7 +82,7 @@ impl Camera {
         self.forward().cross(self.up).normalize()
     }
 
-    /// The view's roll in degrees about its forward, in `-180..180`; zero upright.
+    /// Roll in degrees about the forward, `-180..180`; zero upright.
     pub fn roll(&self) -> f32 {
         roll_of_up(self.forward(), self.up)
     }
@@ -143,14 +143,18 @@ pub fn game_camera_from_scene(base: &Camera, scene: &Scene) -> Camera {
 pub fn camera_for_entity(base: &Camera, scene: &Scene, id: u32) -> Option<Camera> {
     let c = scene.world.camera(id)?;
     let mut cam = base.clone();
-    pose_at(&mut cam, scene.world.local_to_world(id));
+    let pose = scene.world.world_pose(id)?;
+    pose_at(
+        &mut cam,
+        Mat4::from_rotation_translation(pose.rot, pose.pos),
+    );
     apply_lens(&mut cam, &c);
     Some(cam)
 }
 
 pub fn pose_at(cam: &mut Camera, world: Mat4) {
     let (yaw, pitch) = yaw_pitch_from_matrix(world);
-    // The entity's up is the view's up: unrolled, it stays exactly Y. Vertical, it names the top.
+    // The entity's up is the view's: unrolled, exactly Y. Vertical, the top.
     let forward = (-world.col(2).truncate()).normalize_or_zero();
     let own_up = world.col(1).truncate().normalize_or_zero();
     cam.up = if forward.x.hypot(forward.z) < VERTICAL_EPSILON {

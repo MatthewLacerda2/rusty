@@ -51,3 +51,17 @@ fn set_roll_reads_back_and_survives_a_yaw_change() {
     let roll = game.camera().borrow().roll();
     assert!((roll + 45.0).abs() < 1e-2, "roll {roll}");
 }
+
+#[test]
+fn play_then_stop_gives_back_the_authored_roll() {
+    let (mut game, _scene, cam) = session("return {}", "rusty_2884_roll_stop.lua");
+    run(&mut game, 1);
+    let eval = |line: &str| game.script_manager().eval(line).expect("evaluates");
+    eval(&format!("Transform.SetRotation({cam}, 0, -90, 30)"));
+    run(&mut game, 1);
+    assert!((game.camera().borrow().roll() - 30.0).abs() < 1e-2);
+    game.set_playing(false);
+    run(&mut game, 1);
+    let roll = game.camera().borrow().roll();
+    assert!(roll.abs() < 1e-2, "roll {roll} after Stop");
+}

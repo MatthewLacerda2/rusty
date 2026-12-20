@@ -103,3 +103,33 @@ fn roll_round_trips_through_up() {
         assert!((roll_of_up(forward, up) - roll).abs() < 1e-3, "{roll}");
     }
 }
+
+#[test]
+fn a_roll_survives_yaw_under_a_scaled_parent() {
+    for scale in [Vec3::new(1.0, 2.0, 1.0), Vec3::new(2.0, 1.0, 1.0)] {
+        let (mut scene, id) = scene_with_camera();
+        let rig = scene.add_entity("Rig".to_string());
+        scene.world.transform_mut(rig).expect("t").scale = scale;
+        scene.set_parent(id, Some(rig)).expect("parent");
+        let mut base = Camera::new(Vec3::ZERO, 0.0, 0.0);
+        set_view_orientation(&mut base, &mut scene, 0.0, 0.0, 30.0);
+        for k in 1..=10 {
+            let yaw = -90.0 + 7.0 * k as f32;
+            let roll = base.roll();
+            set_view_orientation(&mut base, &mut scene, yaw, 0.0, roll);
+        }
+        let read = game_camera_from_scene(&base, &scene).roll();
+        assert!((read - 30.0).abs() < 1e-2, "{scale:?}: {read}");
+    }
+}
+
+#[test]
+fn a_rolled_view_tilts_its_right() {
+    let (mut scene, id) = scene_with_camera();
+    let mut base = Camera::new(Vec3::ZERO, -90.0, 0.0);
+    set_view_orientation(&mut base, &mut scene, -90.0, 0.0, 30.0);
+    let upright = Camera::new(Vec3::ZERO, -90.0, 0.0);
+    let cam = game_camera_from_scene(&base, &scene);
+    assert!((cam.right().dot(upright.right()) - 30.0_f32.to_radians().cos()).abs() < 1e-4);
+    let _ = id;
+}
