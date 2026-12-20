@@ -1,36 +1,10 @@
 use glam::Vec3;
 
-use super::probe::{read, trace, trace_tops};
+use super::grow_gpu_tests::step;
+use super::probe::{trace, trace_tops};
 use super::trace_gpu_tests::level_with;
 use crate::Renderer;
 use rusty_scene::create::{create_entity, Primitive};
-use rusty_scene::Scene;
-
-/// A frame of SSR with the moving top: its GPU copy equals a fresh packing; returns (static
-/// top rebuilds, moving top rebuilds, moving objects).
-fn step(r: &mut Renderer, scene: &Scene) -> (u32, u32, usize) {
-    r.frame_counters = Default::default();
-    r.extract_scene(scene);
-    r.take_rays(scene, true).expect("fits");
-    r.release_rays();
-    let tree = &r.retained.scene(scene.id()).expect("extracted").rays;
-    let packed = tree.packed();
-    let gpu = tree.gpu.as_ref().expect("uploaded");
-    let want: [(&wgpu::Buffer, &[u8]); 4] = [
-        (&gpu.moving_header, bytemuck::bytes_of(&packed.header)),
-        (&gpu.nodes, bytemuck::cast_slice(&packed.nodes)),
-        (&gpu.instances, bytemuck::cast_slice(&packed.instances)),
-        (&gpu.faces, bytemuck::cast_slice(&packed.faces)),
-    ];
-    let count = tree.moving_count();
-    let want: Vec<(wgpu::Buffer, Vec<u8>)> = want.map(|(b, w)| (b.clone(), w.to_vec())).into();
-    for (i, (buffer, want)) in want.iter().enumerate() {
-        let bytes = read(r, buffer);
-        assert!(bytes[..want.len()] == *want, "GPU buffer {i} differs");
-    }
-    let c = r.frame_counters;
-    (c.ray_tree_rebuilds, c.ray_moving_rebuilds, count)
-}
 
 #[test]
 fn gpu_the_moving_top_follows_each_edit_and_never_rebuilds_the_static_one() {
@@ -61,7 +35,12 @@ fn gpu_the_moving_top_follows_each_edit_and_never_rebuilds_the_static_one() {
     let many: Vec<u32> = (0..40)
         .map(|_| create_entity(&mut scene, "Crate", Some(Primitive::Box)))
         .collect();
-    assert_eq!(step(&mut r, &scene).2, 47, "past the room the buffers had");
+    assert_eq!(
+        step(&mut r, &scene),
+        (0, 1, 47),
+        "past the room the buffers had"
+    );
+    assert_eq!(r.frame_counters.ray_tree_growths, 1, "which grew once");
     scene.world.despawn_all(&many.into_iter().collect());
     assert_eq!(step(&mut r, &scene), (0, 1, 7));
     r.take_rays(&scene, false).expect("fits");

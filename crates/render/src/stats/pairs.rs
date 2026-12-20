@@ -62,7 +62,7 @@ impl RenderCounters {
         pairs
     }
 
-    fn memory_pairs(&self) -> [(&'static str, u64); 10] {
+    fn memory_pairs(&self) -> [(&'static str, u64); 11] {
         [
             ("texture_bytes", self.texture_bytes),
             ("lightmap_bytes", self.lightmap_bytes),
@@ -74,6 +74,7 @@ impl RenderCounters {
             ("ray_tree_rebuilds", self.ray_tree_rebuilds.into()),
             ("ray_mesh_builds", self.ray_mesh_builds.into()),
             ("ray_moving_rebuilds", self.ray_moving_rebuilds.into()),
+            ("ray_tree_growths", self.ray_tree_growths.into()),
         ]
     }
 

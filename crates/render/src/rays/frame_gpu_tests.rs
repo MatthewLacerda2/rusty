@@ -35,7 +35,7 @@ fn gpu_a_taken_tree_stays_as_taken_until_the_frame_releases_it() {
     r.release_rays();
     let (built, next) = rebuilds(&mut r, &scene);
     assert_eq!(built, 1, "the next frame rebuilds it");
-    assert!(next != taken);
+    assert!(next == taken, "in place, under the same group");
 }
 
 #[test]

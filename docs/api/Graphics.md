@@ -570,8 +570,11 @@ under `"RayMarching"`, unless the quality's `trace_dynamic_objects` is on (off a
 level of the seeded presets; a preset's field, or `Custom` through
 `SetSsrTraceDynamicObjects`, turns it on): then a ray also hits what an opaque material
 draws of a shown object that is not static, where it is this frame, through a second,
-small tree over those objects alone, rebuilt on a frame one of them moved (`Debug.Stats`
-`ray_moving_rebuilds`; the static objects' tree is never rebuilt for it). A skinned mesh,
+small tree over those objects alone. What a moving object costs: that small tree rebuilt
+on a frame one of them moved (`Debug.Stats` `ray_moving_rebuilds`), its mesh's tree built
+once and written after the ones already held, and the tree's buffers grown when they run
+out of room, rarely, as each growth leaves half again as much (`ray_tree_growths`); the
+static objects' tree is never rebuilt or uploaded again for it. A skinned mesh,
 a material whose vertices move (wind, a vertex offset), a `Transparent` or `Cutout`
 material, a trail and particles are never hit. A moving object's ray hit is shaded as a
 static one's, and also shadows a ray hit's directional light. The resolve's history

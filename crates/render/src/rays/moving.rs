@@ -1,16 +1,16 @@
-//! The moving objects' top: a second, small top over the shared mesh trees, packed and
-//! walked after the static one, regathered on a frame one moved and written in place, so
-//! the static top never rebuilds for it. Only `moving_bind_group`'s header names it.
+//! The moving objects' top: a second, small top over the shared mesh trees, walked after
+//! the static one, regathered on a frame one moved and written in place (`place.rs`), so
+//! the static top is never rebuilt or uploaded again for it.
+
+use std::collections::BTreeSet;
 
 use glam::Vec3;
 
 use super::ahead::Ahead;
-use super::build::Node;
-use super::gpu::{count, GpuTree, NODE};
-use super::top::{self, Header, Instance, Placed, Roots};
+use super::mesh::MeshTree;
+use super::top::Placed;
 use super::{camera_layers, RayTree, Rebuilt, Resident};
-use crate::gpu::ops::CountedQueue as _;
-use crate::scene::{RenderObject, RenderScene};
+use crate::scene::{MeshHandle, RenderObject, RenderScene};
 use crate::Renderer;
 use rusty_scene::{Scene, SceneId};
 
@@ -47,17 +47,17 @@ impl RayTree {
         self.gpu.as_ref().map(|g| &g.moving_group)
     }
 
-    /// `Some` when the moving objects changed; `true` when a mesh tree joined.
+    /// Whether the moving objects changed.
     fn regather(
         &mut self,
         rs: &RenderScene,
         scene: &Scene,
         (resident, ahead): (Resident, Ahead),
         built: &mut Rebuilt,
-    ) -> Option<bool> {
+    ) -> bool {
         let layers = camera_layers(scene);
         if self.moving.fresh && self.moving.layers == Some(layers) {
-            return None;
+            return false;
         }
         let (mut placed, mut centres, mut geometry) = (Vec::new(), Vec::new(), false);
         for (id, o) in rs
@@ -76,10 +76,10 @@ impl RayTree {
         }
         (self.moving.fresh, self.moving.layers) = (true, Some(layers));
         if placed == self.moving.placed && !geometry {
-            return None;
+            return false;
         }
         self.keep_moving(placed, centres);
-        Some(geometry)
+        true
     }
 
     fn clear_moving(&mut self) -> bool {
@@ -96,6 +96,26 @@ impl RayTree {
         self.moving.generation += 1;
     }
 
+    pub(super) fn used(&self) -> BTreeSet<MeshHandle> {
+        let placed = self.placed.iter().chain(&self.moving.placed);
+        placed.map(|p| p.mesh).collect()
+    }
+
+    /// Kept mesh trees `placed` names and the GPU lacks.
+    pub(super) fn missing(&self, placed: &[Placed]) -> Vec<MeshHandle> {
+        let Some(gpu) = &self.gpu else {
+            return Vec::new();
+        };
+        let mut missing: Vec<MeshHandle> = placed
+            .iter()
+            .map(|p| p.mesh)
+            .filter(|h| self.meshes.contains_key(h) && !gpu.roots.contains_key(h))
+            .collect();
+        missing.sort_unstable();
+        missing.dedup();
+        missing
+    }
+
     #[cfg(test)]
     pub(crate) fn moving_count(&self) -> usize {
         self.moving.placed.len()
@@ -103,14 +123,14 @@ impl RayTree {
 }
 
 impl Renderer {
-    /// Empty unless `on`.
+    /// Empty unless `on`; refused, retried once they shrank.
     pub(super) fn refresh_moving(&mut self, id: SceneId, scene: &Scene, on: bool) -> Option<()> {
-        let held = &self.retained.scene(id)?.rays;
-        if held.held || held.refused() {
+        if self.retained.scene(id)?.rays.held {
             return Some(());
         }
         let mut tree = std::mem::take(&mut self.retained.scene_mut(id)?.rays);
         let mut built = Rebuilt::default();
+        let before = tree.moving.placed.len();
         let changed = if on {
             let mut prebuilt = std::mem::take(&mut self.retained.ray_meshes);
             let rs = self.retained.scene(id)?;
@@ -121,53 +141,41 @@ impl Renderer {
             self.retained.ray_meshes = prebuilt;
             changed
         } else {
-            tree.clear_moving().then_some(false)
+            tree.clear_moving()
         };
-        let meshes = tree.meshes.iter().map(|(&h, (_, t))| (h, t));
-        let (roots, _) = top::roots(meshes);
-        let placed = &tree.moving.placed;
-        let in_place = changed == Some(false)
-            && (tree.gpu.as_mut()).is_some_and(|g| g.moving(&self.queue, &roots, placed));
-        if changed.is_some() && !in_place {
-            self.upload_rays(&mut tree, false, id);
+        let written = tree.gpu.as_ref().is_none_or(|g| g.moving_written);
+        let mut rebuilt = changed || (!written && !tree.refused());
+        if tree.refused() {
+            if changed && tree.moving.placed.len() < before {
+                self.upload_rays(&mut tree, false, id);
+            }
+        } else if rebuilt {
+            let layout = self.retained.ray_layout(&self.device);
+            let gpu = (&self.device, &self.queue, layout);
+            let missing = tree.missing(&tree.moving.placed);
+            let RayTree {
+                meshes,
+                moving,
+                gpu: held,
+                ..
+            } = &mut tree;
+            let joined: Vec<(MeshHandle, &MeshTree)> = (missing.iter())
+                .filter_map(|h| meshes.get(h).map(|(_, t)| (*h, t)))
+                .collect();
+            let placed = held
+                .as_mut()
+                .map(|g| g.moving(gpu, &joined, &moving.placed));
+            match placed {
+                Some(Ok(grown)) => self.frame_counters.ray_tree_growths += grown,
+                _ => {
+                    self.upload_rays(&mut tree, false, id);
+                    rebuilt = changed;
+                }
+            }
         }
-        self.frame_counters.ray_moving_rebuilds += u32::from(changed.is_some());
+        self.frame_counters.ray_moving_rebuilds += u32::from(rebuilt);
         self.frame_counters.ray_mesh_builds += built.meshes;
         self.retained.scene_mut(id)?.rays = tree;
         Some(())
-    }
-}
-
-impl GpuTree {
-    /// After the static top; `false` without room.
-    fn moving(&mut self, queue: &wgpu::Queue, roots: &Roots, placed: &[Placed]) -> bool {
-        let at = self.after;
-        let moving = &top::top(roots, placed, at);
-        let end = moving.end(at);
-        let room = u64::from(end.node) <= count::<Node>(&self.nodes)
-            && u64::from(end.instance) <= count::<Instance>(&self.instances)
-            && u64::from(end.face) <= count::<u32>(&self.faces);
-        if !room {
-            return false;
-        }
-        let write = |b: &wgpu::Buffer, offset: u64, bytes: &[u8]| {
-            if !bytes.is_empty() {
-                queue.counted_write_buffer(b, offset, bytes);
-            }
-        };
-        let nodes = bytemuck::cast_slice(&moving.nodes);
-        write(&self.nodes, NODE * u64::from(at.node), nodes);
-        let instance = std::mem::size_of::<Instance>() as u64 * u64::from(at.instance);
-        let instances = bytemuck::cast_slice(&moving.instances);
-        write(&self.instances, instance, instances);
-        let faces = bytemuck::cast_slice(&moving.faces);
-        write(&self.faces, 4 * u64::from(at.face), faces);
-        let header = Header {
-            instances: end.instance,
-            moving: moving.root,
-            ..self.header_value
-        };
-        queue.counted_write_buffer(&self.moving_header, 0, bytemuck::bytes_of(&header));
-        true
     }
 }

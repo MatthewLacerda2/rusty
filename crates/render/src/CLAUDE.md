@@ -125,9 +125,9 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   (`hit_record`, above a face word's cull bits). Only what an opaque material draws of a still,
   static, shown object is in it (`rays::traced`, `top::Placed::of`); a new way to leave one
   out goes there, and a path changing a static object without re-deriving it touches the tree.
-  **Rigid moving objects get a second top** (`rays/moving.rs`), walked after it, regathered
-  after `RayTree::touch_moving` and written in place; only `moving_bind_group` names it (SSR's,
-  with `trace_dynamic_objects`). `rays/walk.rs` is the shader's CPU twin. A bake's: `rays::bake`.
+  **Rigid moving objects get a second top** (`rays/moving.rs`, SSR's `moving_bind_group`);
+  after a whole upload all is written in place, a buffer out of room grown by a GPU copy
+  (`rays/place.rs`). `rays/walk.rs` is the shader's CPU twin. A bake's: `rays::bake`.
 
 ## Shaders
 - **Shared WGSL is a naga_oil composable module, never a copy.** WGSL has no
