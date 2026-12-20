@@ -23,6 +23,8 @@ Unity's `EditorApplication` doesn't exist in a player: there `EnterPlay` and
 | `Editor.DemoLength` | `()` | how many ticks the open demo holds, or `nil` with none open |
 | `Editor.SetGizmo` | `(name, on)` | `true` when it set gizmo `name` (a Scene-view one, or the Game view's `"GameGizmos"` or `"Stats"`) on or off; `false` (a no-op, warned) for an unknown name or outside the editor window |
 | `Editor.GetGizmo` | `(name)` | whether gizmo `name` is drawn; `nil` (warned) for an unknown name |
+| `Editor.SetSceneViewMode` | `(name)` | — : the Scene view (the free view camera) draws debug view mode `name` from the next frame, Unity's *Draw Mode* menu ([`Camera.md`](Camera.md), *Debug view modes*). An unknown name is an error listing the names |
+| `Editor.GetSceneViewMode` | `()` | the Scene view's view mode name, `"Shaded"` unless set |
 | `Editor.InspectReflectionProbe` | `(index)` | — : makes reflection probe `index` (0-based, as `Reflection.*` counts) the inspected one, as opening its card in the scene inspector does: its card opens, any other closes, and the Scene view draws its volume (*Scene-view gizmos*). It holds until cleared, its card closed, probes removed (`Reflection.Remove`, `Reflection.Clear`, the card's **Remove**), Generate Lighting moving it, or the scene changing (a load; Stop puts back edit mode's). An index past the probes is an error (`no reflection probe <i>: the scene has <n>`), and nothing changes. `make editor-capture ARGS="--inspect-reflection-probe <i>"` does the same |
 | `Editor.ClearInspectedReflectionProbe` | `()` | — : no reflection probe is inspected, as closing its card does |
 | `Editor.InspectedReflectionProbe` | `()` | the inspected reflection probe's index, or `nil` |

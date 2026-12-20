@@ -57,6 +57,8 @@ impl SceneSnapshot {
     }
 }
 
+#[cfg(all(test, feature = "dev"))]
+mod camera_tests;
 #[cfg(test)]
 mod held_tests;
 #[cfg(test)]

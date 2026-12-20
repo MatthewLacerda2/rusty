@@ -5,8 +5,9 @@
 #define_import_path forward::lightmap
 
 #import common::PI
-#import forward::bindings::{lighting, s_linear_clamp, t_lightmap_dirs, t_lightmaps}
-#import forward::lighting::{decode_lightmap_direction, diffuse_response, lightmap_direction_rebalance, specular_response}
+#import forward::bindings::{lighting, objects, s_linear_clamp, t_lightmap_dirs, t_lightmaps}
+#import forward::lighting::{decode_lightmap_direction, diffuse_response, flat_ambient, lightmap_direction_rebalance, probe_irradiance, specular_response}
+#import forward::view_mode::{SOURCE_FLAT_AMBIENT, SOURCE_LIGHTMAP, SOURCE_PROBE, SOURCE_PROXY_VOLUME}
 
 // A lightmapped surface's baked light: `irradiance` its E / pi, the Lambert response `* albedo`
 // gives as a realtime light's does, and `specular` the directional page's lobe (zero without
@@ -15,6 +16,25 @@ struct LightmapLight {
     irradiance: vec3<f32>,
     specular: vec3<f32>,
 };
+
+struct IndirectDiffuse {
+    light: LightmapLight,
+    source: u32,
+};
+
+fn indirect_diffuse(at: vec3<f32>, uv: vec2<f32>, instance: vec3<u32>, lod: f32, behind: bool, N: vec3<f32>, Ng: vec3<f32>, V: vec3<f32>, F0: vec3<f32>, F90: f32, roughness: f32) -> IndirectDiffuse {
+    let object = objects[instance.x];
+    if (object.lightmap_page > 0u) {
+        let light = lightmap_light(uv, object.lightmap_page - 1u, lod, object.lightmap_directional == 1u, behind, N, Ng, V, F0, F90, roughness);
+        return IndirectDiffuse(light, SOURCE_LIGHTMAP);
+    }
+    let none = vec3<f32>(0.0);
+    if (object.use_sh == 1u) {
+        let source = select(SOURCE_PROBE, SOURCE_PROXY_VOLUME, instance.z != 0u);
+        return IndirectDiffuse(LightmapLight(probe_irradiance(at, N, instance) / PI, none), source);
+    }
+    return IndirectDiffuse(LightmapLight(flat_ambient(N), none), SOURCE_FLAT_AMBIENT);
+}
 
 fn lightmap_light(uv: vec2<f32>, layer: u32, lod: f32, directional: bool, behind: bool, N: vec3<f32>, Ng: vec3<f32>, V: vec3<f32>, F0: vec3<f32>, F90: f32, roughness: f32) -> LightmapLight {
     var out = LightmapLight(textureSampleLevel(t_lightmaps, s_linear_clamp, uv, layer, lod).rgb, vec3<f32>(0.0));

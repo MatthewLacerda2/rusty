@@ -65,3 +65,21 @@ fn a_play_load_keeping_a_keyed_entry_is_flagged() {
     assert_eq!(disagreements(&[seen(Keyed::Dropped)]).len(), 1);
     assert!(disagreements(&[seen(Keyed::No)]).is_empty());
 }
+
+/// A document load too: a keyed field of a class it leaves be is flagged if it keeps an entry.
+#[test]
+fn a_load_keeping_a_keyed_entry_is_flagged() {
+    let seen = |keyed, outcome| Observed {
+        mark: "cameras",
+        class: Class::Frame,
+        keyed,
+        lifecycle: Lifecycle::Load,
+        outcome,
+    };
+    assert_eq!(
+        disagreements(&[seen(Keyed::Dropped, Outcome::Left)]).len(),
+        1
+    );
+    assert!(disagreements(&[seen(Keyed::Dropped, Outcome::Gone)]).is_empty());
+    assert!(disagreements(&[seen(Keyed::No, Outcome::Left)]).is_empty());
+}

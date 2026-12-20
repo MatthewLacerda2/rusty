@@ -45,6 +45,7 @@ struct CameraUniforms {
     // x: log2(scene/output) under TAAU, else 0.
     lod: vec4<f32>,
     volumetric: vec4<f32>,
+    view: vec4<u32>,
 };
 
 // Mirrors `AmbientLightUniform`.
