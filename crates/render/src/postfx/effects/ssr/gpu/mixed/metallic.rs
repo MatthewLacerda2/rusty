@@ -1,4 +1,5 @@
-//! A `metallic = 1` cube whose metallic map is 0 on one half is reflected lit there.
+//! A `metallic = 1` cube whose metallic map is 0 on one half is reflected lit there, and
+//! reflects its green probe on the other: a metal hit is all specular.
 
 use super::super::fixture::{rgb, H, MIRROR, W};
 use super::{room, shot};
@@ -16,9 +17,9 @@ fn half_metal_map() -> String {
     path.to_string_lossy().into_owned()
 }
 
-fn green_map() -> String {
-    let img = image::RgbaImage::from_pixel(8, 8, image::Rgba([20, 220, 20, 255]));
-    let path = rusty_test_support::temp::dir().join("rusty_ssr_rays_metal_green.png");
+fn magenta_map() -> String {
+    let img = image::RgbaImage::from_pixel(8, 8, image::Rgba([220, 20, 220, 255]));
+    let path = rusty_test_support::temp::dir().join("rusty_ssr_rays_metal_magenta.png");
     img.save(&path).unwrap();
     path.to_string_lossy().into_owned()
 }
@@ -29,6 +30,7 @@ fn metal_room(metallic_map: Option<&str>, base_color_map: Option<&str>) -> Scene
     (cube.emissive, cube.base_color, cube.metallic) = ([0.0; 3], [1.0; 3], 1.0);
     cube.metallic_map = metallic_map.map(|m| m.to_string().into());
     cube.base_color_map = base_color_map.map(|m| m.to_string().into());
+    super::specular_tests::probed(&mut s, &super::specular_tests::green_probe());
     s
 }
 
@@ -49,13 +51,18 @@ fn halves(frame: &[u8]) -> [[i32; 3]; 2] {
 
 const SEAM: u32 = 4;
 
+/// Lit by its diffuse: no channel leads by the probe's green.
 fn lit(c: [i32; 3]) -> bool {
-    c.iter().any(|&v| v > 20)
+    c.iter().any(|&v| v > 20) && !green(c)
 }
 
-/// The 1 half reads at most 6 on Metal.
+/// The metal's: the probe's green, about [7, 192, 7] on lavapipe.
+fn green(c: [i32; 3]) -> bool {
+    c[1] > c[0] + 40 && c[1] > c[2] + 40
+}
+
 fn dark(c: [i32; 3]) -> bool {
-    c.iter().all(|&v| v < 12)
+    c.iter().all(|&v| v < 30)
 }
 
 fn split(r: &mut Renderer, scene: &Scene, what: &str) -> [[i32; 3]; 2] {
@@ -71,19 +78,25 @@ fn gpu_mixed_shades_a_hit_by_its_metallic_map_with_or_without_a_base_colour_map(
     };
     let metal = half_metal_map();
     let [zero, one] = split(&mut r, &metal_room(None, None), "none");
-    assert!(dark(zero) && dark(one), "a full metal: {zero:?} {one:?}");
+    assert!(green(zero) && green(one), "a full metal: {zero:?} {one:?}");
     let [zero, one] = split(&mut r, &metal_room(Some(&metal), None), "alone");
     assert!(lit(zero), "the map's 0 half is reflected lit: {zero:?}");
-    assert!(dark(one), "its 1 half, a metal, black: {one:?}");
-    let green = green_map();
-    let both = metal_room(Some(&metal), Some(&green));
+    assert!(
+        green(one),
+        "its 1 half, a metal, reflects the probe: {one:?}"
+    );
+    let magenta = magenta_map();
+    let both = metal_room(Some(&metal), Some(&magenta));
     let [zero, one] = split(&mut r, &both, "with a base colour map");
     let [red, g, blue] = zero;
     assert!(
-        g > red + 20 && g > blue + 20,
-        "the 0 half is green: {zero:?}"
+        red > g + 20 && blue > g + 20,
+        "the 0 half is magenta: {zero:?}"
     );
-    assert!(dark(one), "the 1 half stays black: {one:?}");
+    assert!(
+        dark(one),
+        "the 1 half's magenta F0 keeps little of the green: {one:?}"
+    );
 }
 
 #[test]
@@ -93,12 +106,12 @@ fn gpu_mixed_follows_a_metallic_map_added_and_removed_by_an_edit() {
     };
     let mut scene = metal_room(None, None);
     let [zero, _] = split(&mut r, &scene, "before the edit");
-    assert!(dark(zero), "a full metal: {zero:?}");
+    assert!(green(zero), "a full metal: {zero:?}");
     let metal = half_metal_map();
     scene.materials.get_mut("cube").unwrap().metallic_map = Some(metal.into());
     let [zero, _] = split(&mut r, &scene, "added");
     assert!(lit(zero), "the added map's 0 half is lit: {zero:?}");
     scene.materials.get_mut("cube").unwrap().metallic_map = None;
     let [zero, _] = split(&mut r, &scene, "removed");
-    assert!(dark(zero), "removed, a full metal again: {zero:?}");
+    assert!(green(zero), "removed, a full metal again: {zero:?}");
 }

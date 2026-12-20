@@ -7,6 +7,8 @@ mod follow;
 mod kept;
 mod metallic;
 mod ripples;
+mod rough_tests;
+mod specular_tests;
 mod streamed;
 mod transparent;
 

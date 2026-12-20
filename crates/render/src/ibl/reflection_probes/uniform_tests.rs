@@ -45,7 +45,7 @@ fn a_probe_without_stored_irradiance_is_not_normalised_and_the_fallback_is_flagg
 #[test]
 fn the_cpu_normalisation_mirrors_the_shaders_constants() {
     use super::{NORMALISE_BIAS, STORED_FLOOR};
-    let wgsl = include_str!("../../../../../engine/shaders/forward/reflection.wgsl");
+    let wgsl = include_str!("../../../../../engine/shaders/lighting/environment.wgsl");
     for (name, value) in [
         ("STORED_FLOOR", STORED_FLOOR),
         ("NORMALISE_BIAS", NORMALISE_BIAS),

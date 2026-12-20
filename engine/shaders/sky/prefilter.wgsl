@@ -1,6 +1,6 @@
 // The sky is captured into a cube and GGX-prefiltered into a roughness mip chain, Unity's skybox
 // as default reflection probe: mip 0 is the sky and each later mip roughness `mip / (mips - 1)`,
-// read at `roughness * (mips - 1)` by `forward::reflection::sky_reflection`. A panorama is
+// read at `roughness * (mips - 1)` by `lighting::environment::sky_reflection`. A panorama is
 // sampled at the mip whose texel matches each sample's solid angle (filtered importance
 // sampling), so a few taps blur without sparkle. `common::procedural_sky` is affine in the
 // ambient colour, so a procedural cube stores two terms (rgb: ambient 0, a: what ambient 1 adds)

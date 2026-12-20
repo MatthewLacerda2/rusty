@@ -5,16 +5,15 @@
 #import forward::layers
 #import forward::ssr_rays
 #import forward::mapping
-#import forward::{detail, parallax}
-#import forward::reflection::{baked_diffuse, environment_brdf, environment_reflection, specular_occlusion}
+#import forward::{detail, parallax, specular_aa, view_mode}
+#import lighting::environment::{baked_diffuse, environment_brdf}
+#import forward::reflection::{environment_reflection, specular_occlusion}
 #import forward::lighting::{ambient_occlusion, shadow_cascade, sun_shadow_parts, fold_decals, indirect_bounce, lamp, lightmap_level, ssil_realtime, with_ssil_share}
 #import forward::shadowmask::{baked_occlusion, directional_shadows, local_shadows}
 #import forward::facing::{facing_normal, facing_tangent, seen_from_behind}
-#import forward::specular_aa
 #import forward::lightmap::indirect_diffuse
 #import forward::motion::{motion_texel}
 #import forward::shadow_caster::{casters, shadow_light}
-#import forward::view_mode
 
 struct VertexOutput {
     @invariant @builtin(position) clip_position: vec4<f32>,

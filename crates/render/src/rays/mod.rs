@@ -45,6 +45,7 @@ pub struct RayTree {
     /// Kept until released (`frame.rs`).
     held: bool,
     fallback_said: bool,
+    generation: u64,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -95,6 +96,10 @@ impl RayTree {
         }
     }
 
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
+    }
+
     pub fn refused(&self) -> bool {
         self.refused.is_some()
     }
@@ -136,6 +141,7 @@ impl RayTree {
         self.placed = placed;
         self.layers = Some(layers);
         self.stale = false;
+        self.generation += 1;
         built.top += 1;
         Some(if geometry {
             Changed::Geometry
