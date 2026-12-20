@@ -1,11 +1,47 @@
-//! Removes the temp folders of processes that no longer run, once per run.
+//! Removes stale temp folders and old converter work files, once per run.
 
 use std::path::Path;
+use std::time::{Duration, SystemTime};
+
+const IMPORT_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// `<temp>/rusty-tests/<pid>/`, of every pid that is gone.
 pub fn dead_processes() {
     // lint: allow(test-temp-dir) the sweep reads the per-pid root, the one place that keys it
     sweep(&std::env::temp_dir().join("rusty-tests"), gone);
+}
+
+/// `rusty-import`'s files older than [`IMPORT_MAX_AGE`]; the folder is
+/// `asset::convert::temp_path`'s.
+pub fn stale_imports() {
+    sweep_stale(
+        &std::env::temp_dir().join("rusty-import"),
+        SystemTime::now(),
+    );
+}
+
+/// Only a file's own metadata is read, so a symlink is never followed.
+fn sweep_stale(root: &Path, now: SystemTime) {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        if !meta.is_file() {
+            continue;
+        }
+        let Ok(modified) = meta.modified() else {
+            continue;
+        };
+        if now
+            .duration_since(modified)
+            .is_ok_and(|age| age > IMPORT_MAX_AGE)
+        {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 /// Removes the folder of every pid `gone` reports as no longer running.
@@ -61,5 +97,70 @@ mod tests {
             "dead_processes swept the running pid's folder"
         );
         let _ = std::fs::remove_dir_all(mine.join("sweep-keeps-mine"));
+    }
+
+    fn dated(path: &Path, now: SystemTime, ago: i64) {
+        std::fs::write(path, "work").unwrap();
+        let when = if ago >= 0 {
+            now - Duration::from_secs(ago as u64)
+        } else {
+            now + Duration::from_secs(ago.unsigned_abs())
+        };
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(when)
+            .unwrap();
+    }
+
+    #[test]
+    fn a_file_past_the_age_bound_goes_and_a_younger_or_future_one_stays() {
+        let root = crate::temp::dir().join("imports");
+        std::fs::create_dir_all(&root).unwrap();
+        let now = SystemTime::now();
+        let (old, young, future) = (
+            root.join("old.bctex"),
+            root.join("young.bctex"),
+            root.join("future.bctex"),
+        );
+        dated(&old, now, 2 * 24 * 60 * 60);
+        dated(&young, now, 60 * 60);
+        dated(&future, now, -60 * 60);
+        sweep_stale(&root, now);
+        assert!(
+            !old.exists(),
+            "a file past the age bound survived the sweep"
+        );
+        assert!(young.exists(), "a file inside the age bound was swept");
+        assert!(future.exists(), "a file dated in the future was swept");
+    }
+
+    #[test]
+    fn a_subfolder_and_a_symlink_out_of_the_folder_are_not_touched() {
+        let base = crate::temp::dir().join("imports-shape");
+        let root = base.join("rusty-import");
+        std::fs::create_dir_all(root.join("import-locks")).unwrap();
+        let now = SystemTime::now();
+        let lock = root.join("import-locks").join("a.lock");
+        dated(&lock, now, 2 * 24 * 60 * 60);
+        let target = base.join("target.bin");
+        dated(&target, now, 2 * 24 * 60 * 60);
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&target, root.join("link.bctex")).unwrap();
+        sweep_stale(&root, now);
+        assert!(lock.exists(), "a subfolder's file was swept");
+        assert!(target.exists(), "a link's target was swept");
+        #[cfg(unix)]
+        assert!(
+            root.join("link.bctex").symlink_metadata().is_ok(),
+            "the link was removed"
+        );
+    }
+
+    #[test]
+    fn a_missing_folder_is_no_error() {
+        let root = crate::temp::dir().join("imports-missing");
+        sweep_stale(&root, SystemTime::now());
     }
 }

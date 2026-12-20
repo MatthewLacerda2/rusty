@@ -9,6 +9,7 @@ pub fn dir() -> PathBuf {
     let mut claimed = CLAIMED.lock().unwrap_or_else(PoisonError::into_inner);
     if claimed.is_empty() {
         crate::sweep::dead_processes();
+        crate::sweep::stale_imports();
     }
     if claimed.insert(name) {
         match std::fs::remove_dir_all(&dir) {
