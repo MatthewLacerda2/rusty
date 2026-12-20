@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: The independent reviewer of one rusty pull request on Opus, dispatched by the `independent-review` skill (the `reviewer-sonnet` and `reviewer-haiku` definitions are its twins on the coder's model). It reads the PR as an outsider and reports findings; it never edits, pushes, comments or builds.
+description: The independent reviewer of one rusty pull request on Opus, dispatched by the `independent-review` skill. It reads the PR as an outsider and reports findings; it never edits, pushes, comments or builds.
 model: opus
 effort: medium
 isolation: worktree

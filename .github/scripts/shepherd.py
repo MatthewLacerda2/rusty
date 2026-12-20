@@ -5,7 +5,7 @@
 request's review loop stands (`dispatch/stage.py`):
 
 - **bare: start the shepherd**, a one-off cloud routine
-  whose session follows `.claude/agents/shepherd.md` for PR #N, on the coder's model (Opus when no `Launch:` record names it, `dispatch/reviewer.py`)
+  whose session follows `.claude/agents/shepherd.md` for PR #N, on Opus, whatever model wrote the code
   (`dispatch/shepherd.py`). It refuses (exit 1) when the loop has nothing to do
   (a stop: why is said) or a shepherd for #N is still in flight, and answers
   exit 3 when [`shepherd.CAP`] are in flight already: the quiet watch asks
@@ -52,7 +52,7 @@ import sys
 from datetime import datetime, timezone
 
 import ghrest
-from dispatch import launch, remote, reviewer, stage
+from dispatch import launch, remote, stage
 from dispatch import shepherd as routine
 from dispatch.routine import ROUTINES_URL
 from merging.queue import verdicts
@@ -217,10 +217,7 @@ def start(number: int, pull: dict, found: stage.Stage, call, gh, repository: str
         say(f"{len(flying)} shepherds in flight, the cap is {routine.CAP}: "
             f"{', '.join(f'#{n}' for n in sorted(flying))}; ask again when one posts its record")
         return 3
-    picked = reviewer.choose(pull, lambda n: ghrest.pages(gh, f"repos/{repository}/issues/{n}/comments"))
-    say(f"#{number} is reviewed on {picked.model}: {picked.why}")
-    made = routine.body(number, pull.get("title", ""), launch.environment_id(env), repository, now,
-                        model=picked.model)
+    made = routine.body(number, pull.get("title", ""), launch.environment_id(env), repository, now)
     if dry:
         print(json.dumps(made, indent=2))
         say(f"dry run: nothing created; #{number} {told(found)}")

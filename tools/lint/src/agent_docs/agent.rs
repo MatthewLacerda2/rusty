@@ -34,10 +34,7 @@ pub const EFFORTS: &[&str] = &["low", "medium", "high"];
 pub const NOT_USED: &str = "Fable and efforts past `high` are not used in this project";
 
 /// Definitions sharing one body, the model the only difference; the first is copied.
-pub const FAMILIES: &[&[&str]] = &[
-    &["coder", "coder-sonnet", "coder-haiku"],
-    &["reviewer", "reviewer-sonnet", "reviewer-haiku"],
-];
+pub const FAMILIES: &[&[&str]] = &[&["coder", "coder-sonnet", "coder-haiku"]];
 
 pub const PINS: &[(&str, &str)] = &[
     ("coder", "opus"),
@@ -45,8 +42,6 @@ pub const PINS: &[(&str, &str)] = &[
     ("coder-sonnet", "sonnet"),
     ("merge-fixer", "haiku"),
     ("reviewer", "opus"),
-    ("reviewer-haiku", "haiku"),
-    ("reviewer-sonnet", "sonnet"),
     ("shepherd", "opus"),
     ("sketcher", "sonnet"),
 ];

@@ -453,7 +453,7 @@ shepherd: ## Start the shepherd of a pull request's review loop. make shepherd P
 	@test -n "$(PR)" || { echo "shepherd: which pull request? e.g. make shepherd PR=2629" >&2; exit 1; }
 	@python3 .github/scripts/shepherd.py $(PR) $(ARGS)
 
-review-level: ## The reviewer subagent_type (the coder's model) and the paths of a PR where a miss costs most, for an independent review's prompt. make review-level PR=1570
+review-level: ## The reviewer subagent_type (always Opus) and the paths of a PR where a miss costs most, for an independent review's prompt. make review-level PR=1570
 	@test -n "$(PR)" || { echo "review-level: which pull request? e.g. make review-level PR=1570" >&2; exit 1; }
 	@python3 .github/scripts/review-level.py $(PR)
 
