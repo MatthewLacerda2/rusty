@@ -143,6 +143,7 @@ shoot the same view of a scene before and after a change and diff the two.
 | `"Emissive"` | the emitted colour, after its map |
 | `"IndirectOnly"` | the indirect light alone on that white surface: lightmap, light probes or proxy volume, flat ambient, and reflections. What a bake produced, alone: the best check of a bake |
 | `"IndirectSource"` | a flat tint per source of indirect diffuse, shaded by facing: lightmap green (51, 204, 51), light probe blue (51, 102, 255), proxy volume magenta (230, 77, 230), flat ambient orange (255, 102, 26), unlit dark grey (26, 26, 26), sRGB at full facing. A static mesh that fell back to probes, or a dynamic one outside the probe field, shows at a glance |
+| `"LightCount"` | the number of local lights the pixel's cluster lists, as a heat ramp from 0 to the cluster's cap of 32 (`render::clusters::MAX_CLUSTER_LIGHTS`): dark grey at 0, then blue, green, yellow and red at 32; a cluster at its cap may have dropped lights. It counts the lights listed, not those that reach the pixel, and directional lights are not in it. An unlit surface runs no light loop and shows 0 |
 | `"LightingOnly"` | `"DirectOnly"` plus `"IndirectOnly"` |
 | `"Metallic"` | metallic, 0 black to 1 white |
 | `"Normals"` | the shading normal in world space, after its normal map, as `n * 0.5 + 0.5` (+X red, +Y green, +Z blue) |

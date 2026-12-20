@@ -18,6 +18,11 @@ const VIEW_LIGHTING_ONLY: u32 = 7u;
 const VIEW_DIRECT_ONLY: u32 = 8u;
 const VIEW_INDIRECT_ONLY: u32 = 9u;
 const VIEW_INDIRECT_SOURCE: u32 = 10u;
+const VIEW_LIGHT_COUNT: u32 = 11u;
+
+// The most local lights a cluster lists, `render::clusters::MAX_CLUSTER_LIGHTS`: the top of
+// `LightCount`'s ramp. A test holds the two equal.
+const LIGHT_COUNT_CAP: f32 = 32.0;
 
 // Where a surface's indirect diffuse comes from, `IndirectSource`'s tints.
 const SOURCE_NONE: u32 = 0u;
@@ -38,6 +43,8 @@ struct ViewInputs {
     source: u32,
     // |N·V|, shading `IndirectSource`'s flat tints so shapes read.
     facing: f32,
+    // Local lights the pixel's cluster lists, for `LightCount`.
+    lights: f32,
 };
 
 fn debug_view() -> bool {
@@ -48,6 +55,24 @@ fn debug_view() -> bool {
 fn lights_white() -> bool {
     let m = camera.view.x;
     return m == VIEW_LIGHTING_ONLY || m == VIEW_DIRECT_ONLY || m == VIEW_INDIRECT_ONLY;
+}
+
+// A count from 0 to 1 on a ramp: dark grey at 0, then blue, green, yellow and red at 1.
+fn heat(t: f32) -> vec3<f32> {
+    let x = clamp(t, 0.0, 1.0) * 4.0;
+    let grey = vec3<f32>(0.1, 0.1, 0.1);
+    let blue = vec3<f32>(0.0, 0.0, 1.0);
+    let green = vec3<f32>(0.0, 1.0, 0.0);
+    let yellow = vec3<f32>(1.0, 1.0, 0.0);
+    let red = vec3<f32>(1.0, 0.0, 0.0);
+    if (x < 1.0) {
+        return mix(grey, blue, x);
+    } else if (x < 2.0) {
+        return mix(blue, green, x - 1.0);
+    } else if (x < 3.0) {
+        return mix(green, yellow, x - 2.0);
+    }
+    return mix(yellow, red, x - 3.0);
 }
 
 // A data channel reads as its value in the sRGB target: decoded here, encoded back on write.
@@ -88,6 +113,8 @@ fn output(v: ViewInputs) -> vec3<f32> {
         return v.indirect;
     } else if (m == VIEW_INDIRECT_SOURCE) {
         return data(source_tint(v.source) * (0.5 + 0.5 * v.facing));
+    } else if (m == VIEW_LIGHT_COUNT) {
+        return heat(v.lights / LIGHT_COUNT_CAP);
     }
     // A mode the table has and this switch lacks: loud magenta.
     return vec3<f32>(1.0, 0.0, 1.0);
@@ -97,5 +124,5 @@ fn output(v: ViewInputs) -> vec3<f32> {
 fn unlit(color: vec3<f32>, normal: vec3<f32>, at: vec3<f32>) -> vec3<f32> {
     let none = vec3<f32>(0.0);
     let facing = saturate(abs(dot(normal, normalize(camera.camera_pos - at))));
-    return output(ViewInputs(color, normal, 0.0, 1.0, color, 1.0, none, none, SOURCE_NONE, facing));
+    return output(ViewInputs(color, normal, 0.0, 1.0, color, 1.0, none, none, SOURCE_NONE, facing, 0.0));
 }
