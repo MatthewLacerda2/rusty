@@ -94,3 +94,20 @@ fn equal_candidates_rank_by_the_nearer_capture_then_the_index() {
         "lower index on a tie"
     );
 }
+
+#[test]
+fn blend_inputs_move_with_the_volume_and_not_with_the_cube_or_intensity() {
+    let mut set = two_rooms();
+    let before = set.probes[0].blend_inputs();
+    set.edit(0, |p| {
+        p.cubemap_path = "another.ktx2".into();
+        p.intensity = 3.0;
+    });
+    assert_eq!(
+        set.probes[0].blend_inputs(),
+        before,
+        "nothing a blend reads"
+    );
+    set.edit(0, |p| p.box_max.x += 1.0);
+    assert_ne!(set.probes[0].blend_inputs(), before, "the volume grew");
+}
