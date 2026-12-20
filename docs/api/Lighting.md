@@ -525,8 +525,11 @@ lighting settings (above), whose defaults are the ones listed here.
   mesh: each pass adds `samplesPerPass` paths (default `8`, `1`–`4096`; eight passes at
   the default 64 samples) to every texel, up to `samples`. After each pass but the last
   the live scene shows the lightmaps as they stand: the paths so far averaged, buried
-  texels filled, the bounce smoothed by the Gaussian filter at the settings' radius (the
-  denoiser runs on the last pass only), packed into pages. A writer
+  texels filled, the bounce cleaned for display by the `denoiser` setting, packed into
+  pages. What a preview shows follows that setting: `"Oidn"` and `"Filter"` smooth the
+  bounce with the Gaussian filter at the settings' radius (the trained denoiser runs on
+  the last pass only, under `"Oidn"`); `"None"` shows the raw trace, as *Denoising*
+  below says. A writer
   thread beside the bake stores them as `lightmap_preview_<bake>_*` pages in the scene's
   lightmap folder (uncompressed PNGs of one level, no BC encode, while the trace goes
   on; a page a pass left unchanged is not written again); a pass still unshown when
