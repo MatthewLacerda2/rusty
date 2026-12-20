@@ -163,29 +163,6 @@ fn normal_level(t: texture_2d<f32>, c: MapCoords) -> f32 {
     return level + camera.lod.x;
 }
 
-const ANISO_CLAMP: f32 = 16.0;
-
-fn aniso_level(size: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> f32 {
-    let a = length(dx * size);
-    let b = length(dy * size);
-    let longer = max(a, b);
-    let shorter = min(a, b);
-    return log2(max(max(shorter, longer / ANISO_CLAMP), 1e-12));
-}
-
-fn mip_level(t: texture_2d<f32>, c: MapCoords) -> f32 {
-    let size = vec2<f32>(textureDimensions(t));
-    var level = aniso_level(size, c.dx, c.dy);
-    if (material().uv_mapping == TRIPLANAR) {
-        let x = aniso_level(size, dpdx(c.x), dpdy(c.x));
-        let y = aniso_level(size, dpdx(c.y), dpdy(c.y));
-        let z = aniso_level(size, dpdx(c.z), dpdy(c.z));
-        let heavy = max(c.weights.x, max(c.weights.y, c.weights.z));
-        level = select(select(z, y, c.weights.y == heavy), x, c.weights.x == heavy);
-    }
-    return level + camera.lod.x;
-}
-
 struct NormalSample {
     normal: vec3<f32>,
     length: f32,

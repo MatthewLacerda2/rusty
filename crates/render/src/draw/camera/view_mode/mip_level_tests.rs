@@ -1,7 +1,6 @@
 //! `MipLevel` on the wall fixture.
 
 use super::gpu_fixture::{near, shot, wall, RES};
-use crate::gpu::textures::TRILINEAR_ANISOTROPY;
 use rusty_asset::MapRef;
 use rusty_components::LightComponent;
 use rusty_scene::camera::DEFAULT_FOV;
@@ -13,33 +12,33 @@ const DEPTH: f32 = 2.9;
 /// The wall's width in metres.
 const WIDTH: f32 = 8.0;
 /// The map's side, in texels.
-const MAP: u32 = 16;
+pub(super) const MAP: u32 = 16;
 
-const LEVEL_0: [u8; 3] = [26, 26, 26];
-const LEVEL_2: [u8; 3] = [0, 0, 255];
+pub(super) const LEVEL_0: [u8; 3] = [26, 26, 26];
+pub(super) const LEVEL_2: [u8; 3] = [0, 0, 255];
 const MAGENTA: [u8; 3] = [255, 0, 255];
 const NO_MAP: [u8; 3] = [128, 128, 128];
 
 /// The tiling that reads the map texel to pixel.
-fn texel_to_pixel() -> f32 {
+pub(super) fn texel_to_pixel() -> f32 {
     let pixels_per_metre = RES as f32 / (2.0 * DEPTH * (DEFAULT_FOV.to_radians() / 2.0).tan());
     pixels_per_metre * WIDTH / MAP as f32
 }
 
-/// A map named apart per test.
-fn map_png(name: &str) -> MapRef {
+/// A square map named apart per test.
+pub(super) fn map_png(name: &str, side: u32) -> MapRef {
     let path = rusty_test_support::temp::dir().join(format!("mip_level_{name}.png"));
-    image::RgbaImage::from_pixel(MAP, MAP, image::Rgba([200, 200, 200, 255]))
+    image::RgbaImage::from_pixel(side, side, image::Rgba([200, 200, 200, 255]))
         .save(&path)
         .expect("a test image");
     MapRef::new(path.to_string_lossy().into_owned())
 }
 
 /// `wall()` with its base colour map set and tiled `tiling` times across the face.
-fn textured(name: &str, tiling: f32) -> (Scene, u32) {
+pub(super) fn textured(name: &str, tiling: f32) -> (Scene, u32) {
     let (mut scene, cam) = wall();
     let asset = scene.materials.get_mut("Wall").unwrap();
-    asset.base_color_map = Some(map_png(name));
+    asset.base_color_map = Some(map_png(name, MAP));
     asset.tiling = [tiling, tiling];
     (scene, cam)
 }
@@ -116,29 +115,5 @@ fn gpu_mip_level_an_unlit_surface_shows_its_level() {
         shot(&mut r, &mut scene, Some(cam), "MipLevel"),
         LEVEL_2,
         "unlit, four times the tiling",
-    );
-}
-
-/// `mapping::aniso_level`'s rule, in texels.
-fn aniso_twin(a: f32, b: f32) -> f32 {
-    let (longer, shorter) = (a.max(b), a.min(b));
-    let clamp = TRILINEAR_ANISOTROPY as f32;
-    shorter.max(longer / clamp).max(1e-12).log2()
-}
-
-#[test]
-fn an_anisotropic_footprint_follows_its_shorter_axis_held_to_the_clamp() {
-    assert_eq!(aniso_twin(1.0, 1.0), 0.0, "square: level 0");
-    assert_eq!(aniso_twin(2.0, 2.0), 1.0, "square: the shorter axis");
-    assert_eq!(
-        aniso_twin(2.0, 1.0),
-        0.0,
-        "a 2:1 footprint filters two taps"
-    );
-    assert_eq!(aniso_twin(64.0, 1.0), 2.0, "four taps on the long axis");
-    assert_eq!(
-        aniso_twin(512.0, 1.0),
-        5.0,
-        "over the clamp, held to 16 taps"
     );
 }

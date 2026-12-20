@@ -1,7 +1,7 @@
 use rusty_asset::sidecar::{FilterMode, TextureSettings, WrapMode};
 
 /// The anisotropy clamp `Trilinear` samples with. `"MipLevel"`'s `ANISO_CLAMP` in
-/// `engine/shaders/forward/mapping.wgsl` mirrors it; a test holds the two equal.
+/// `engine/shaders/forward/mip_level.wgsl` mirrors it; a test holds the two equal.
 pub(crate) const TRILINEAR_ANISOTROPY: u16 = 16;
 
 pub(crate) fn sampler(device: &wgpu::Device, settings: &TextureSettings) -> wgpu::Sampler {
