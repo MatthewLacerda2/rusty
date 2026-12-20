@@ -238,7 +238,7 @@ pub fn apply(scene: &mut Scene, camera: &mut rusty_scene::Camera, view: &View, t
             pitch,
         } => {
             set_view_position(camera, scene, *position);
-            set_view_orientation(camera, scene, *yaw, *pitch);
+            set_view_orientation(camera, scene, *yaw, *pitch, 0.0);
         }
     }
 }

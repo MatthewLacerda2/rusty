@@ -8,6 +8,7 @@
 | `Camera.GetRight` | `()` | `x, y, z` (unit right vector) |
 | `Camera.GetYaw` / `SetYaw` | `()` / `(yaw)` | degrees |
 | `Camera.GetPitch` / `SetPitch` | `()` / `(pitch)` | degrees (clamped ±89) |
+| `Camera.GetRoll` / `SetRoll` | `()` / `(roll)` | degrees, about the view's forward, in `Transform.SetRotation`'s sign (`SetRoll(r)` on an upright camera is the rotation `Transform.SetRotation(pitch, -90 - yaw, r)` gives); reads back in `-180..180`. Works on the free view camera too |
 | `Camera.GetFov` / `SetFov` | `()` / `(fov)` | the **vertical** field of view, in degrees (clamped 1–179); the main camera entity's field of view when there is one (same as `SetFieldOfView` on it), else the free view camera's |
 | `Camera.VerticalToHorizontalFov` / `HorizontalToVerticalFov` | `(degrees, aspect)` | degrees: the same view's angle along the other axis at `aspect` (width / height), Unity's `VerticalToHorizontalFieldOfView` / `HorizontalToVerticalFieldOfView`. A 90° horizontal view at 16:9 is about 58.7° vertical. As in Unity, neither checks its input (an aspect of 0 or a NaN passes through); `SetFieldOfView` holds the result to 1–179 |
 | `Camera.WorldToScreen` | `(x, y, z [, canvas])` | `sx, sy, depth, onScreen` — see below |
@@ -21,15 +22,16 @@
 **Which pose these move (#1619).** Following Unity, where `Camera.main` is a
 GameObject: when the scene has a **main camera** — the active screen camera entity
 with the lowest render order, the one the player and the editor's Game view show —
-the main view *is* that entity's Transform. `SetPosition` / `SetYaw` / `SetPitch`
-write its **world** position and rotation (rotation rebuilt from yaw and pitch, so
-any roll is dropped; each setter keeps the other angle), and every getter,
+the main view *is* that entity's Transform. `SetPosition` / `SetYaw` / `SetPitch` /
+`SetRoll` write its **world** position and rotation (rotation rebuilt from yaw, pitch and
+roll; each setter keeps the other angles, and `SetPosition` and `SetFov` never touch the roll), and every getter,
 `WorldToScreen`, `ScreenToWorldRay` and `MouseRay` read it, so moving the entity with
 `Transform.*` moves them too. `GetFov` / `SetFov` read and write that entity's
 field of view (Unity's `Camera.main.fieldOfView`), and the projections use its
 whole lens. The window, the Game view, headless screenshots, world-space UI
 (`UI.GetRect`, `UI.Raycast`, `UI.Click`), the audio listener and `Debug.Snapshot`
-all see this one view, in the same frame it moves. Yaw reads back in `-180..180`.
+all see this one view, in the same frame it moves, its roll included: a camera entity rolled
+by its Transform (a banked chase cam) rolls the picture. Yaw reads back in `-180..180`.
 With **no** camera entity, these drive the free view camera instead.
 
 **In edit mode this moves the authored camera.** Outside Play, `Camera.Set*` (fov
