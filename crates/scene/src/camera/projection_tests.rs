@@ -91,3 +91,30 @@ fn screen_ray_round_trips_points_on_the_near_and_far_planes() {
         );
     }
 }
+
+/// The camera looking down -Z, rolled `roll` degrees the engine's way (a positive roll leans `up`
+/// toward -X, the view's right).
+fn rolled(roll: f32) -> Camera {
+    let mut cam = camera();
+    let (s, c) = roll.to_radians().sin_cos();
+    cam.up = Vec3::Y * c - Vec3::X * s;
+    cam
+}
+
+#[test]
+fn a_rolled_view_turns_a_point_about_the_centre_by_the_roll() {
+    // A square screen, so the view's angles hold on screen: a point to the view's right sits on
+    // the centre's horizontal. The scene turns against the roll: +30 lands the point at -30.
+    let square = Vec2::new(900.0, 900.0);
+    let centre = square * 0.5;
+    let point = Vec3::new(1.0, 0.0, -2.0);
+    let offset = |roll: f32| rolled(roll).world_to_screen(point, square).position - centre;
+    let upright = offset(0.0);
+    assert!(upright.x > 0.0 && upright.y.abs() < 1e-2, "{upright:?}");
+    for (roll, want) in [(30.0_f32, -30.0_f32), (-30.0, 30.0)] {
+        let turned = offset(roll);
+        let angle = turned.y.atan2(turned.x).to_degrees();
+        assert!((angle - want).abs() < 0.1, "roll {roll}: {angle}");
+        assert!((turned.length() - upright.length()).abs() < 1e-2);
+    }
+}

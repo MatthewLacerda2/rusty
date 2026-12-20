@@ -156,7 +156,10 @@ impl DrawPoses {
 
     pub fn pose_camera(&self, camera: &mut Camera, scene: &Scene, id: u32) {
         if self.blends(scene, id).is_some() {
-            rusty_scene::camera::pose_at(camera, self.world(scene, id));
+            if let Some(pose) = self.pose(scene, id) {
+                let rigid = Mat4::from_rotation_translation(pose.rot, pose.pos);
+                rusty_scene::camera::pose_at(camera, rigid);
+            }
         }
     }
 }
