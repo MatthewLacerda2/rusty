@@ -8,4 +8,5 @@ pub mod models;
 pub mod panorama;
 pub mod process;
 pub mod rebakes;
+mod sweep;
 pub mod temp;
