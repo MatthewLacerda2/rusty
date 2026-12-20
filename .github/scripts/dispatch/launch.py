@@ -41,9 +41,12 @@ def routines(call) -> list[dict]:
         if status != 200 or not isinstance(answer, dict):
             raise remote.RemoteError(f"listing routines answered HTTP {status}: {str(answer)[:300]}")
         listed.extend(answer.get("data") or [])
-        if not answer.get("has_more") or not answer.get("next_cursor"):
+        if not answer.get("has_more"):
             return listed
-        arguments = {"action": "list", "cursor": answer["next_cursor"]}
+        cursor = answer.get("next_cursor")
+        if not cursor:
+            raise remote.RemoteError("listing routines said more follow but gave no cursor; a partial list would under-count")
+        arguments = {"action": "list", "cursor": cursor}
     raise remote.RemoteError(f"listing routines ran past {MAX_PAGES} pages; the cursor does not end")
 
 
