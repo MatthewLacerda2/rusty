@@ -97,7 +97,7 @@ impl<'a> CameraCtx<'a> {
             traces,
             ssil,
             volumetric,
-            lod: LodSelection::for_camera(scene, cam),
+            lod: LodSelection::for_view(scene, cam, stack.view_mode),
             uniform: CameraUniform {
                 view_proj: view_proj.to_cols_array(),
                 camera_pos: cam.position.to_array(),

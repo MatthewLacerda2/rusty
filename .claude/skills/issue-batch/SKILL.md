@@ -86,7 +86,10 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
     that is a *case*, its cause named, in one module; tests for behaviour that
     exists; a message, CLI help, a doc edit, a rename, a config change, a
     dependency bump. An issue that fits but does not name its sibling and tests
-    gets them written in before the label.
+    gets them written in before the label. A `haiku` brief lists each test by
+    name and each place the change reaches beyond the named files (a doc that
+    restates it, another caller): Haiku gets the core right and drops the list's
+    tail.
   - **Never `haiku`, whatever the size**: logic where several states combine (a
     small fix to the merge tooling's states is the model case); a bug whose cause
     is not known yet; performance work, which is a measurement and a judgement; a
