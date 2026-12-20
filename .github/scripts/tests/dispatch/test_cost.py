@@ -93,9 +93,9 @@ class Report(unittest.TestCase):
                "b": {"issue": 8, "kind": "first", "cause": "", "fired": "2026-11-19T00:00:00Z",
                      "init": 100, "first_edit": None, "end": 400, "gates": 0, "gates_reading": 0, "turns": 2}}
 
-    def test_it_says_the_listing_limit_the_tokens_and_the_split(self):
+    def test_it_says_the_listing_reads_every_page_the_tokens_and_the_split(self):
         told = cost.report(self.RECORDS, 1, ["#9 cse_q: still running"])
-        self.assertIn("20 newest routines", told)
+        self.assertIn("reads every page", told)
         self.assertIn("tokens are not in the run log", told)
         self.assertIn("skipped #9 cse_q: still running", told)
         self.assertIn("rounds: 1 sessions; cold start (sandbox + reading) median 15%", told)

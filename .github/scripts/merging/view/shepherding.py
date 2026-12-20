@@ -52,7 +52,7 @@ orchestrator only the verdicts that ask something of it:
     once; a routines listing or a waiting line not read waits for the next
     poll. A relaunch, or a routine or waiting place that shows one, is also
     kept by the record's id in `quiet.json` (`relaunched`), so "once" does not
-    rest on the routines API listing only the account's newest 20. One line
+    rest on the routines listing alone. One line
     says the relaunch; a failed one is said once per stream and tried again on
     each poll;
   - **a `hold`**, or a `round` with no `Round brief:` line: one line ([`told`]),
