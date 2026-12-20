@@ -1,4 +1,4 @@
-//! These tests bite only where GPU copies sit in resident memory (lavapipe, Apple silicon):
+//! These tests bite only where GPU copies sit in resident memory (lavapipe):
 //! on a discrete GPU they cannot fail.
 
 use std::path::Path;
