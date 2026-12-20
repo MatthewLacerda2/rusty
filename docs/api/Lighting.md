@@ -525,13 +525,17 @@ lighting settings (above), whose defaults are the ones listed here.
   mesh: each pass adds `samplesPerPass` paths (default `8`, `1`–`4096`; eight passes at
   the default 64 samples) to every texel, up to `samples`. After each pass but the last
   the live scene shows the lightmaps as they stand: the paths so far averaged, buried
-  texels filled, the bounce cleaned by the denoiser, packed into pages. A writer
+  texels filled, the bounce cleaned for display by the `denoiser` setting, packed into
+  pages. What a preview shows follows that setting: `"Oidn"` and `"Filter"` smooth the
+  bounce with the Gaussian filter at the settings' radius (the trained denoiser runs on
+  the last pass only, under `"Oidn"`); `"None"` shows the raw trace, as *Denoising*
+  below says. A writer
   thread beside the bake stores them as `lightmap_preview_<bake>_*` pages in the scene's
   lightmap folder (uncompressed PNGs of one level, no BC encode, while the trace goes
   on; a page a pass left unchanged is not written again); a pass still unshown when
   the next is in is skipped and its pages removed,
   and while the writer is busy the bake builds no preview at all, so a pass that
-  would only be dropped costs no denoise. The card and the log say
+  would only be dropped costs no filter pass. The card and the log say
   the passes done, the samples so far and the time left at the pace since the first
   pass (`[LightmapBake] lightmaps pass 3/8 (24/64 samples), ~3 min 5 s left`).
   **The finished bake's bytes are the one-shot bake's** at the same settings and seed:
@@ -541,7 +545,7 @@ lighting settings (above), whose defaults are the ones listed here.
   back and removes the preview pages. Edits during the bake reach those hidden
   lightmaps: a deleted entity leaves them and the preview, and
   `Lighting.ClearLightmaps()` clears them and the preview. A save writes no entry for
-  an entity the scene no longer holds. Each shown pass costs a display denoise and a preview write, so a smaller `samplesPerPass`
+  an entity the scene no longer holds. Each shown pass costs a display filter and a preview write, so a smaller `samplesPerPass`
   refreshes more often and bakes a little longer. Until the first pass is done the
   card says `first pass`. The texels' state between passes
   is held once, updated in place.
