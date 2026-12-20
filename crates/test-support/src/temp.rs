@@ -7,6 +7,9 @@ pub fn dir() -> PathBuf {
     let dir = keyed_path(&name);
     // One lock for the check and the filesystem work: a test name is claimed once.
     let mut claimed = CLAIMED.lock().unwrap_or_else(PoisonError::into_inner);
+    if claimed.is_empty() {
+        crate::sweep::dead_processes();
+    }
     if claimed.insert(name) {
         match std::fs::remove_dir_all(&dir) {
             Ok(()) => {}
