@@ -104,11 +104,12 @@ shoot the same view of a scene before and after a change and diff the two.
 
 - **Dev builds only**, like [`Debug`](Debug.md): a shipped player has none of these
   functions and always draws `"Shaded"`.
-- **The mode is the session's, not the scene's**: it is never saved. The Scene view's
-  survives Play, Stop and every load. A camera entity's goes with its entity: Stop keeps an
-  edit-mode camera's and drops one a Play spawned, and a scene load (in edit mode or Play,
-  `DontDestroyOnLoad` survivors included) drops every camera entity's, since the incoming
-  scene's ids may name other cameras.
+- **The mode is a one-call debug setting, never saved: set it again after a load.** The
+  Scene view's survives Play, Stop and every load. A camera entity's is kept by entity id:
+  Stop after a plain Play keeps an edit camera's and drops one a Play spawned; a `"Single"`
+  load, in edit mode or in Play, drops every camera entity's, `DontDestroyOnLoad` survivors
+  included; an `"Additive"` load drops none. Stop after a `"Single"` load in Play brings the
+  edit cameras back `"Shaded"`, or with the mode of a Play camera that had taken the id.
 - **A camera stack draws in its base camera's mode**, its overlays included.
 - **Post-processing is off** in every mode but `"Shaded"`: exposure, grading and
   tonemapping, bloom, TAA, motion blur, depth of field, SSR, SSIL and the volumetric fog, so

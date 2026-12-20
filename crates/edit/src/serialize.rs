@@ -128,7 +128,7 @@ fn drop_old_world(scene: &mut Scene) {
     }
 }
 
-/// A document's ids may name old ones: every camera entity's entry goes.
+/// Stop keeps camera entries whose ids came back; a document load drops them all.
 fn insert_entities(scene: &mut Scene, data: &mut SceneData, from_disk: bool) {
     for entity in std::mem::take(&mut data.entities) {
         scene.world.insert_entity(entity);
