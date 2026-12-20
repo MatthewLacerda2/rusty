@@ -1,25 +1,56 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use glam::Mat4;
 
 use rusty_components::{LodGroupComponent, Projection};
+use rusty_scene::view_mode::ViewMode;
 use rusty_scene::{Camera, Scene};
+
+/// `InstanceData::proxy_volume`'s top 4 bits hold the level.
+pub(crate) const LEVEL_SHIFT: u32 = 28;
+const LEVEL_CAP: usize = 14;
+
+/// `InstanceData::proxy_volume` for one mesh: the volume's base in the low bits, its level + 1
+/// on top.
+pub(crate) fn packed_proxy(volume: u32, level: Option<usize>) -> u32 {
+    debug_assert!(
+        volume >> LEVEL_SHIFT == 0,
+        "a proxy volume's base {volume} overflows the low {LEVEL_SHIFT} bits"
+    );
+    volume | level.map_or(0, |i| (i.min(LEVEL_CAP) as u32 + 1) << LEVEL_SHIFT)
+}
 
 #[derive(Debug, Default)]
 pub(crate) struct LodSelection {
     hidden: HashSet<u32>,
+    /// Each shown renderer's level, filled only under `LodLevel`.
+    levels: BTreeMap<u32, usize>,
 }
 
 impl LodSelection {
     pub(crate) fn for_camera(scene: &Scene, cam: &Camera) -> Self {
-        Self::build(scene, |group, world| {
+        Self::build(scene, false, |group, world| {
+            let height = screen_height(group.size * max_scale(world), cam, world);
+            group.level_at(height)
+        })
+    }
+
+    /// `for_camera`, also keeping levels under `LodLevel`.
+    pub(crate) fn for_view(scene: &Scene, cam: &Camera, mode: ViewMode) -> Self {
+        let track = mode == ViewMode::LOD_LEVEL;
+        Self::build(scene, track, |group, world| {
             let height = screen_height(group.size * max_scale(world), cam, world);
             group.level_at(height)
         })
     }
 
     pub(crate) fn finest(scene: &Scene) -> Self {
-        Self::build(scene, |_, _| Some(0))
+        Self::build(scene, false, |_, _| Some(0))
+    }
+
+    /// The level a renderer shows, `None` for a mesh in no LOD Group or outside `LodLevel`.
+    pub(crate) fn level(&self, id: u32) -> Option<usize> {
+        self.levels.get(&id).copied()
     }
 
     pub(crate) fn hides(&self, id: u32) -> bool {
@@ -31,8 +62,13 @@ impl LodSelection {
         self.hidden.iter().copied()
     }
 
-    fn build(scene: &Scene, pick: impl Fn(&LodGroupComponent, Mat4) -> Option<usize>) -> Self {
+    fn build(
+        scene: &Scene,
+        track: bool,
+        pick: impl Fn(&LodGroupComponent, Mat4) -> Option<usize>,
+    ) -> Self {
         let mut hidden = HashSet::new();
+        let mut levels = BTreeMap::new();
         for id in scene.world.ids_with_lod_group() {
             if !scene.world.is_active_in_hierarchy(id) {
                 continue;
@@ -40,12 +76,15 @@ impl LodSelection {
             let Some(group) = scene.world.lod_group(id) else {
                 continue;
             };
-            let shown =
-                pick(&group, scene.world.local_to_world(id)).and_then(|i| group.levels.get(i));
-            let keep = |r: &u32| shown.is_some_and(|l| l.renderers.contains(r));
+            let picked = pick(&group, scene.world.local_to_world(id));
+            let shown = picked.and_then(|i| group.levels.get(i).map(|l| (i, l)));
+            let keep = |r: &u32| shown.is_some_and(|(_, l)| l.renderers.contains(r));
             hidden.extend(group.renderers().filter(|r| !keep(r)));
+            if let (true, Some((i, level))) = (track, shown) {
+                levels.extend(level.renderers.iter().map(|&r| (r, i)));
+            }
         }
-        Self { hidden }
+        Self { hidden, levels }
     }
 }
 

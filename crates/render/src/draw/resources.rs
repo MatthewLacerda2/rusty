@@ -118,6 +118,7 @@ impl Renderer {
             transparent: &mut transparent,
             joints: &mut joints,
             proxies: &mut proxies,
+            lod,
             tested: hiz.then_some(&mut tested),
         };
         let (culls, visible) = self.camera_solids(scene, (&view, eye, &ringed), out, history);
