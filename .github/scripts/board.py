@@ -41,7 +41,7 @@ ever. This is the noticing. It lists:
   text in its row of CLAUDE.md's *Labels* table, and a table label GitHub lacks. The
   table is the source; each finding names both texts and the `gh label` command that
   makes GitHub match it. GitHub labels the table does not list are not findings. A
-  labels read that fails is one line, never a finding per label.
+  labels read that fails ends the run (exit 2) with one line, never a finding.
 
 What/Why headings are not checked: CLAUDE.md leaves how an issue reads to
 Claude (#922 retired the template). The one exception is the `Kind:` line on a
@@ -166,11 +166,9 @@ def table_labels(md: str) -> dict[str, str]:
     return dict(LABEL_ROW.findall(section))
 
 
-def label_findings(table: dict[str, str], labels: list[dict] | None) -> list[str]:
+def label_findings(table: dict[str, str], labels: list[dict]) -> list[str]:
     """The table is the source: a label whose GitHub description differs, and a table label
-    GitHub lacks. `labels` is None when the read failed; that is one line, not one per label."""
-    if labels is None:
-        return ["labels: GitHub's labels could not be read, so no description was compared"]
+    GitHub lacks."""
     theirs = {lb["name"]: lb.get("description") or "" for lb in labels}
     found = []
     for name, text in table.items():
@@ -184,13 +182,14 @@ def label_findings(table: dict[str, str], labels: list[dict] | None) -> list[str
     return found
 
 
-def read_labels(gh: "Gh", repo: str) -> list[dict] | None:
-    """GitHub's labels, or None when the read fails: `fail` has said why on stderr, and the
-    audit goes on without them."""
+def read_labels(gh: "Gh", repo: str) -> list[dict]:
+    """GitHub's labels. A failed read is exit 2 like the issues read (`fail` has said why on
+    stderr first): the audit could not run, which is not a finding."""
     try:
         return gh.pages(f"repos/{repo}/labels")
     except SystemExit:
-        return None
+        fail("GitHub's labels could not be read, so no description was compared")
+        raise
 
 
 def box_findings(issues: list[Issue]) -> list[str]:

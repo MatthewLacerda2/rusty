@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The label check: a GitHub description that differs from CLAUDE.md's table is named, and so is
-a table label GitHub lacks. The table is the source. A failed labels read is one line."""
+a table label GitHub lacks. The table is the source. A failed labels read exits 2 with one line."""
 
 from __future__ import annotations
 
@@ -67,19 +67,15 @@ class Findings(unittest.TestCase):
             {"name": "planning", "description": "Approach still being discussed."},
             {"name": "queue", "description": "Go-ahead"}]), [])
 
-    def test_a_failed_read_is_one_line_not_one_per_label(self):
-        out = board.label_findings(self.table, None)
-        self.assertEqual(len(out), 1)
-        self.assertIn("could not be read", out[0])
-
 
 class Read(unittest.TestCase):
-    def test_a_failed_labels_read_is_none_and_said_on_stderr(self):
+    def test_a_failed_labels_read_is_an_exit_2_that_says_why_on_stderr(self):
         def gh(argv, **_):
             return subprocess.CompletedProcess(argv, 1, "", "HTTP 500")
         err = io.StringIO()
-        with contextlib.redirect_stderr(err):
-            self.assertIsNone(board.read_labels(board.Gh(gh), "o/r"))
+        with self.assertRaises(SystemExit) as stop, contextlib.redirect_stderr(err):
+            board.read_labels(board.Gh(gh), "o/r")
+        self.assertEqual(stop.exception.code, 2)
         self.assertIn("HTTP 500", err.getvalue())
 
     def test_a_good_read_is_the_label_list(self):
@@ -87,7 +83,7 @@ class Read(unittest.TestCase):
             return subprocess.CompletedProcess(argv, 0, json.dumps([{"name": "bug", "description": "x"}]), "")
         self.assertEqual(board.read_labels(board.Gh(gh), "o/r"), [{"name": "bug", "description": "x"}])
 
-    def test_main_says_a_failed_read_once_and_keeps_going(self):
+    def test_main_exits_2_and_says_a_failed_read_once(self):
         def gh(argv, **_):
             path = argv[2].split("?")[0]
             if path == "repos/o/r/labels":
@@ -96,10 +92,11 @@ class Read(unittest.TestCase):
                       "repos/o/r/pulls?state=open": []}.get(argv[2].split("&per_page=")[0], [])
             return subprocess.CompletedProcess(argv, 0, json.dumps(answer), "")
         out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = board.main([], board.Gh(gh), repo="o/r", now=NOW, claude_md=MD)
-        self.assertEqual(code, 1)
-        self.assertEqual(out.getvalue().count("labels: GitHub's labels could not be read"), 1)
+        with self.assertRaises(SystemExit) as stop, contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(err):
+            board.main([], board.Gh(gh), repo="o/r", now=NOW, claude_md=MD)
+        self.assertEqual(stop.exception.code, 2)
+        self.assertEqual(err.getvalue().count("GitHub's labels could not be read"), 1)
         self.assertNotIn("label description:", out.getvalue())
         self.assertNotIn("label missing:", out.getvalue())
 
