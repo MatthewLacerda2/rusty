@@ -23,7 +23,7 @@ fn a_capture_drops_the_effect_an_option_forbids() {
     {
         let (mut cam, mut scene) = (world.camera().borrow_mut(), world.scene().borrow_mut());
         set_view_position(&mut cam, &mut scene, Vec3::new(0.0, 0.0, 5.0));
-        set_view_orientation(&mut cam, &mut scene, -90.0, 0.0);
+        set_view_orientation(&mut cam, &mut scene, -90.0, 0.0, 0.0);
     }
     let mut host = CaptureHost::new();
     let mut shot = |allow: bool, name: &str| {

@@ -1,5 +1,6 @@
-//! The billboard basis falls back when the camera looks straight up or down: forward × Y collapses
-//! and every quad would vanish. `depth_ops: None` makes the depth read-only so the same texture
+//! The billboard basis is the view's own right and up at every pitch, with a Z fallback only when
+//! `up` is parallel to forward: a zero basis would make every quad vanish.
+//! `depth_ops: None` makes the depth read-only so the same texture
 //! can be sampled in this pass.
 
 use crate::gpu::groups;
@@ -19,17 +20,15 @@ use rusty_components::particle::ParticleBlend;
 use rusty_scene::Camera;
 use rusty_scene::{Scene, SceneId};
 
+/// The view's own right and up at every pitch, so billboards turn with the view.
 fn billboard_basis(camera: &Camera) -> (Vec3, Vec3) {
     let forward = camera.forward();
-    // Within about 8° of straight up or down, Z is the reference axis.
-    let reference = if forward.y.abs() > 0.99 {
-        Vec3::Z
-    } else {
-        Vec3::Y
-    };
-    let right = forward.cross(reference).normalize_or_zero();
-    let up = right.cross(forward).normalize_or_zero();
-    (right, up)
+    let mut right = forward.cross(camera.up).normalize_or_zero();
+    if right == Vec3::ZERO {
+        // `up` parallel to forward: Z is the reference, so the basis is never zero.
+        right = forward.cross(Vec3::Z).normalize_or_zero();
+    }
+    (right, right.cross(forward).normalize_or_zero())
 }
 
 struct ParticleBatch {
@@ -223,3 +222,7 @@ impl Renderer {
 #[cfg(test)]
 #[path = "sprite_gpu_tests.rs"]
 mod sprite_gpu_tests;
+
+#[cfg(test)]
+#[path = "draw_tests.rs"]
+mod draw_tests;

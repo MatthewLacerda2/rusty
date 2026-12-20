@@ -1309,8 +1309,12 @@ layer table. The same `disallowed-methods` list bans process-wide state
 (`std::env::{set_var, remove_var, set_current_dir}`, #977), which a sim module may
 own for one statement: that statement's `#[expect(clippy::disallowed_methods, …)]`
 sits under `// lint: allow(statement-opt-out) <why>` (`project::open`), and
-`--determinism` accepts it there and nowhere else. Test code in a sim module is not exempt: a sim test has no reason to
-read the clock either. The integration suite (`tests/`) is outside the gate's scan,
+`--determinism` accepts it there and nowhere else. The marker is for process-wide
+state. A clock read may use it only where the operator allowed that one statement,
+today `test_support::sweep`'s file-age read, which runs at a process's first
+`temp::dir()`; the written reason is required either way. The gate does not check
+which call is excused, so a new clock read is asked for first. Test code in a sim
+module is not exempt: a sim test has no reason to read the clock either. The integration suite (`tests/`) is outside the gate's scan,
 like test code in the other guards; a test that times a bake allows the lints on
 its own module (`tests/navigation_layered/mod.rs`).
 
