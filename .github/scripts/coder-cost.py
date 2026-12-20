@@ -8,8 +8,8 @@ the seconds of sandbox, reading (to the first edit), gates and the rest, and its
 turns; then, for first briefs and for rounds, the cold start's median share and
 its spread, and the pooled split. `dispatch/cost.py` and `dispatch/runlog.py` have
 the rules. What it measured is kept in `.git/coder-cost.json`, so a later run adds
-to it (the listing holds only the 20 newest routines), and a kept session whose
-listing moved since is read again, its old record dropped.
+to it, and a kept session whose listing moved since is read again, its old record
+dropped.
 
 Its own verb rather than `make rebriefs ARGS=--cost`: `rebriefs` counts comments
 on GitHub and needs nothing else, this one needs the claude.ai login behind

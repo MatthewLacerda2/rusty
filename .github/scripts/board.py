@@ -37,6 +37,12 @@ ever. This is the noticing. It lists:
   operator [date]`. One box holds the operator's open questions; a second one
   (two agents made one in the same minute) is merged into the older.
 
+- **label description**: a GitHub label whose description differs from the italic
+  text in its row of CLAUDE.md's *Labels* table, and a table label GitHub lacks. The
+  table is the source; each finding names both texts and the `gh label` command that
+  makes GitHub match it. GitHub labels the table does not list are not findings. A
+  labels read that fails is one line, never a finding per label.
+
 What/Why headings are not checked: CLAUDE.md leaves how an issue reads to
 Claude (#922 retired the template). The one exception is the `Kind:` line on a
 bug issue (#1173), which the operator decided.
@@ -61,10 +67,13 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from urllib.parse import quote
 
 USAGE = "usage: board.py [--hours N]"
 PAGE = 100
+CLAUDE_MD = Path(__file__).resolve().parents[2] / "CLAUDE.md"
+LABEL_ROW = re.compile(r"^\|\s*\*\*([a-z0-9_-]+)\*\*\s*\|\s*\*(.+?)\*\s*\|", re.M)
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 TYPES = {"infrastructure", "architecture", "bug", "foundation", "feature", "documentation"}
 BOX = "Decisions for the operator"
@@ -147,6 +156,41 @@ def issue_findings(issues: list[Issue], branches: list[Branch], open_prs: list[d
             found.append(f"no human reason: #{i.number} {i.title}: {why}")
     found += box_findings(issues)
     return found
+
+
+def table_labels(md: str) -> dict[str, str]:
+    """CLAUDE.md's `### Labels` table: each label's italic description, the text GitHub shows."""
+    if "\n### Labels\n" not in md:
+        fail("CLAUDE.md has no `### Labels` table to compare GitHub's label descriptions with")
+    section = md.split("\n### Labels\n", 1)[1].split("\n#", 1)[0]
+    return dict(LABEL_ROW.findall(section))
+
+
+def label_findings(table: dict[str, str], labels: list[dict] | None) -> list[str]:
+    """The table is the source: a label whose GitHub description differs, and a table label
+    GitHub lacks. `labels` is None when the read failed; that is one line, not one per label."""
+    if labels is None:
+        return ["labels: GitHub's labels could not be read, so no description was compared"]
+    theirs = {lb["name"]: lb.get("description") or "" for lb in labels}
+    found = []
+    for name, text in table.items():
+        if name not in theirs:
+            found.append(f"label missing: `{name}` is in CLAUDE.md's table, not on GitHub: "
+                         f"`gh label create {name} --description \"{text}\"`")
+        elif theirs[name] != text:
+            found.append(f"label description: `{name}` reads \"{theirs[name]}\" on GitHub, "
+                         f"CLAUDE.md's table says \"{text}\": "
+                         f"`gh label edit {name} --description \"{text}\"`")
+    return found
+
+
+def read_labels(gh: "Gh", repo: str) -> list[dict] | None:
+    """GitHub's labels, or None when the read fails: `fail` has said why on stderr, and the
+    audit goes on without them."""
+    try:
+        return gh.pages(f"repos/{repo}/labels")
+    except SystemExit:
+        return None
 
 
 def box_findings(issues: list[Issue]) -> list[str]:
@@ -295,7 +339,7 @@ def repo_name(runner=subprocess.run) -> str:
 
 
 def main(argv: list[str], gh: Gh | None = None, repo: str | None = None,
-         now: datetime | None = None) -> int:
+         now: datetime | None = None, claude_md: str | None = None) -> int:
     hours = 24
     if argv:
         if len(argv) != 2 or argv[0] != "--hours" or not argv[1].isdigit():
@@ -303,8 +347,10 @@ def main(argv: list[str], gh: Gh | None = None, repo: str | None = None,
         hours = int(argv[1])
     gh, repo = gh or Gh(), repo or repo_name()
     branches, issues, open_prs = gather(gh, repo)
+    table = table_labels(CLAUDE_MD.read_text() if claude_md is None else claude_md)
     now = now or datetime.now(timezone.utc)
     found = branch_findings(branches, now, hours) + issue_findings(issues, branches, open_prs, now, hours)
+    found += label_findings(table, read_labels(gh, repo))
     print(f"## Board: {len(found)} finding(s)\n")
     print("\n".join(f"- {line}" for line in found) if found else
           f"Nothing stale: {len(branches)} branch(es), {len(issues)} open issue(s).")
