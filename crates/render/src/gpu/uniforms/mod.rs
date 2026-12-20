@@ -38,6 +38,8 @@ pub(crate) struct CameraUniform {
     pub ssil: [f32; 4],
     pub lod: [f32; 4],
     pub volumetric: [f32; 4],
+    /// x: `rusty_scene::view_mode::ViewMode::id`.
+    pub view: [u32; 4],
 }
 
 #[repr(C)]

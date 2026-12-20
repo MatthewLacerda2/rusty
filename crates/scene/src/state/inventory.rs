@@ -88,8 +88,8 @@ authored_fields!(scene_state {
         debug_lines: Runtime, No;
         shader_overrides: Runtime, Dropped;
         ragdolls: Runtime, Dropped;
-        // A stale count only cuts a view once more.
-        history_cuts: Frame, Dropped;
+        // A stale cut only cuts a view once more; a view mode is the session's, as Draw Mode.
+        cameras: Frame, Dropped;
         shader_time: Frame, No;
         ui_time: Frame, No;
         inspected_reflection_probe: EditRuntime, No;

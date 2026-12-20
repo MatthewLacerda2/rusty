@@ -5,6 +5,22 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HistoryCuts(BTreeMap<Option<u32>, u32>);
 
+/// What a camera keeps by entity, `None` the free view camera; a despawn or load drops an id's.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CameraState {
+    pub cuts: HistoryCuts,
+    #[cfg(feature = "dev")]
+    pub view_modes: crate::view_mode::ViewModes,
+}
+
+impl CameraState {
+    pub fn retain(&mut self, mut keep: impl FnMut(u32) -> bool) {
+        self.cuts.retain(&mut keep);
+        #[cfg(feature = "dev")]
+        self.view_modes.retain(keep);
+    }
+}
+
 impl HistoryCuts {
     pub fn cut(&mut self, camera: Option<u32>) {
         let n = self.0.entry(camera).or_default();

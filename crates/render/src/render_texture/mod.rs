@@ -8,7 +8,7 @@ use std::rc::Rc;
 use slots::frames_since;
 pub use slots::RenderTextures;
 
-use crate::draw::stack::StackPass;
+use crate::draw::stack::{post_fx, StackPass};
 use crate::postfx::params::borrow_post_source;
 use crate::{RenderView, Renderer, TextureCamera};
 use rusty_asset::MapRef;
@@ -77,6 +77,7 @@ impl Renderer {
             };
             let motion_frames = frames_since(slot.drawn_on, frame);
             let guards = borrow_post_source(scene, Some(cam.id));
+            let view_mode = scene.view_mode(Some(cam.id));
             let pass = StackPass {
                 stack: std::slice::from_ref(&cam.camera),
                 entities: &[Some(cam.id)],
@@ -84,8 +85,9 @@ impl Renderer {
                 post: guards.source(),
                 output: &target,
                 editor_mode: false,
-                full_post_fx: cam.target.post_fx,
+                full_post_fx: post_fx(cam.target.post_fx, view_mode),
                 motion_frames,
+                view_mode,
             };
             let mut last = self.draw_stack(&mut slot.view, scene, (pass, commands));
             copy_to_front(last.encoder(), &slot.view, &slot.front.texture);
