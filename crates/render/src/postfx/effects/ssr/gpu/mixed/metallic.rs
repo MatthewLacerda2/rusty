@@ -30,7 +30,7 @@ fn metal_room(metallic_map: Option<&str>, base_color_map: Option<&str>) -> Scene
     (cube.emissive, cube.base_color, cube.metallic) = ([0.0; 3], [1.0; 3], 1.0);
     cube.metallic_map = metallic_map.map(|m| m.to_string().into());
     cube.base_color_map = base_color_map.map(|m| m.to_string().into());
-    super::specular_tests::probed(&mut s, &super::specular_tests::green_probe());
+    super::specular::probed(&mut s, &super::specular::green_probe());
     s
 }
 

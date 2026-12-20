@@ -1,6 +1,10 @@
 //! A ray hit's specular: a metal reflects the environment along its own reflected ray (the
 //! probe its object reads, else the sky), not black; a dielectric adds only its small reflection.
 
+mod blend_key;
+mod rough;
+mod unlit;
+
 use glam::Vec3;
 
 use super::super::fixture::{Surface, MIRROR};

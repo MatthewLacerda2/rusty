@@ -1,7 +1,7 @@
-use glam::Vec3;
+use glam::{Quat, Vec3};
 
 use super::volume::ProbeFrame;
-use super::{ReflectionProbe, ReflectionProbeSet};
+use super::{ProbeShape, ReflectionProbe, ReflectionProbeSet};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ProbeBlend {
@@ -11,9 +11,35 @@ pub struct ProbeBlend {
     pub second_weight: f32,
 }
 
+/// All a blend reads of a probe (`influence`, `pick`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BlendInputs {
+    position: Vec3,
+    box_min: Vec3,
+    box_max: Vec3,
+    rotation: Quat,
+    shape: ProbeShape,
+    radius: f32,
+    blend_distance: f32,
+    importance: i32,
+}
+
 impl ReflectionProbe {
     pub fn influence(&self, point: Vec3) -> f32 {
         falloff(self.volume_distance_sq(point), self.blend_distance)
+    }
+
+    pub fn blend_inputs(&self) -> BlendInputs {
+        BlendInputs {
+            position: self.position,
+            box_min: self.box_min,
+            box_max: self.box_max,
+            rotation: self.rotation,
+            shape: self.shape,
+            radius: self.radius,
+            blend_distance: self.blend_distance,
+            importance: self.importance,
+        }
     }
 }
 

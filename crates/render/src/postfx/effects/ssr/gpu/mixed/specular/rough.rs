@@ -3,7 +3,7 @@
 
 use glam::Vec3;
 
-use super::specular_tests::{cube, probe_cube, probed, reading, METAL};
+use super::{cube, probe_cube, probed, reading, METAL};
 use rusty_scene::Scene;
 
 /// Roughness in green (glTF's), 0 all over.
@@ -34,7 +34,7 @@ fn red(c: [i32; 3]) -> bool {
 
 #[test]
 fn gpu_mixed_a_metal_hit_reads_its_probe_at_its_roughness_and_roughness_map() {
-    let Some(mut r) = super::super::fixture::renderer() else {
+    let Some(mut r) = super::super::super::fixture::renderer() else {
         return;
     };
     let sharp = reading(&mut r, "roughness 0", &metal(0.0, None));

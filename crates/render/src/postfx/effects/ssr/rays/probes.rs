@@ -1,16 +1,19 @@
 //! Each static object's reflection-probe blend by its slot, as the forward pass packs it into
 //! an instance (`ReflectionProbes::probe_for` at the object's centre): a ray hit reads the probe
 //! the surface reads on screen (`ssr_shade.wgsl`'s `rays_probe_blends`). Redone only when the
-//! tracing scene, its ray tree's placed objects or the resident probes changed.
+//! tracing scene, its ray tree's placed objects or what a blend reads of the resident probes
+//! (`ReflectionProbe::blend_inputs`) changed: a realtime probe's new cube or a tweened
+//! `intensity` redoes nothing.
 
 use wgpu::util::DeviceExt;
 
 use crate::Renderer;
-use rusty_scene::{ReflectionProbe, SceneId};
+use rusty_scene::lighting::reflection_probe::BlendInputs;
+use rusty_scene::SceneId;
 
 pub(super) struct HitProbes {
     pub buffer: wgpu::Buffer,
-    key: (SceneId, u64, Vec<ReflectionProbe>),
+    key: (SceneId, u64, Vec<BlendInputs>),
     blends: Vec<u32>,
 }
 
@@ -26,7 +29,12 @@ impl Renderer {
     /// After the frame placed its probes; `owner`'s static objects' blends.
     pub(super) fn ray_probe_blends(&mut self, owner: SceneId) -> Option<wgpu::Buffer> {
         let rs = self.retained.scene(owner)?;
-        let probes = self.reflection_probes.active().to_vec();
+        let probes = self
+            .reflection_probes
+            .active()
+            .iter()
+            .map(|p| p.blend_inputs())
+            .collect();
         let key = (owner, rs.rays.generation(), probes);
         let held = self.ssr_rays.probes.as_ref();
         if let Some(held) = held.filter(|h| h.key == key) {

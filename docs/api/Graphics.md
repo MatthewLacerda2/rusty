@@ -565,8 +565,12 @@ screen or hidden behind something, where `"RayMarching"` shows the probe or the 
 ray sees only what the ray-traced scene holds: what an opaque material draws of a
 static, shown, still object (see `Debug.Stats` `ray_tree_bytes`); a moving object is
 reflected while on screen, through the march, and drops to the probe when off it, as
-under `"RayMarching"`. Its hit is shaded as the forward pass shades the surface, short of
-what needs the screen or a second bounce. Its diffuse is the material's base colour (a base
+under `"RayMarching"`. Its hit is shaded more simply than the forward pass shades the
+surface. It takes the face's flat normal, with no smooth vertex normals and no normal map,
+so a curved metal reflects in facets; it reads no occlusion map; a directional light adds
+only diffuse light, no specular highlight; and a directional lightmap adds no specular. An
+unlit material's hit (a light's own mesh) is its unlit colour, unlit and reflecting
+nothing, as it draws on screen. Otherwise its diffuse is the material's base colour (a base
 colour map is read from a shared 256×256 copy with mips, at its UV0 and the material's
 tiling, at a mip from the ray's footprint, so a far hit does not alias) times its diffuse
 share, `(1 - reflectivity) * (1 - metallic)`, times its light. Its specular is the

@@ -123,8 +123,8 @@ fn environment(slot: u32, p: vec3<f32>, R: vec3<f32>, n: vec3<f32>, roughness: f
     return blended_reflection(k, first, second, rays_lighting.refl_probes[0], t_rays_probes, t_rays_sky, fill, s_rays_clamp, p, R, n, roughness, baked);
 }
 
-// The forward pass's lighting, short of what needs a screen or a second bounce: diffuse
-// over the baked and directional light, plus the environment's split-sum specular.
+// Simpler than the forward pass (`docs/api/Graphics.md` lists what it leaves out): diffuse
+// plus the environment's split-sum specular, one bounce. Unlit: its colour, as `surface_color`.
 fn shade(hit: Hit, origin: vec3<f32>, d: vec3<f32>, t0: f32) -> vec3<f32> {
     let record = hit_record(hit);
     let m = rays_materials[record];
@@ -138,6 +138,9 @@ fn shade(hit: Hit, origin: vec3<f32>, d: vec3<f32>, t0: f32) -> vec3<f32> {
     var albedo = m.color_tint.rgb;
     if (layers.x != NO_LAYER && m.use_texture == 1u) {
         albedo *= textureSampleLevel(t_rays_maps, s_rays_repeat, uv, layers.x, lod).rgb;
+    }
+    if (m.is_lit == 0u) {
+        return albedo;
     }
     var mask = 1.0;
     if (layers.z != NO_LAYER) {
