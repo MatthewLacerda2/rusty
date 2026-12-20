@@ -111,6 +111,7 @@ class Main(unittest.TestCase):
                  "body": "Kind: #9", "parent_issue_url": "https://api.github.com/repos/o/r/issues/9"},
                 {"number": 4, "title": "pr", "labels": [], "pull_request": {}}],
             "repos/o/r/pulls?state=open": [],
+            "repos/o/r/labels": [],
         }
 
         def gh(argv, **_):
@@ -118,7 +119,7 @@ class Main(unittest.TestCase):
             return subprocess.CompletedProcess(argv, 0, json.dumps(answers[path]), "")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = board.main([], board.Gh(gh), repo="o/r", now=NOW)
+            code = board.main([], board.Gh(gh), repo="o/r", now=NOW, claude_md="\n### Labels\n")
         self.assertEqual(code, 1)
         self.assertIn("## Board: 2 finding(s)", out.getvalue())
         self.assertNotIn("#4", out.getvalue())

@@ -56,6 +56,7 @@ class Gather(unittest.TestCase):
                  "assignees": [], "body": "Human: speakers"},
                 {"number": 5, "title": "t5", "labels": [{"name": "feature"}], "assignees": []}],
             "repos/o/r/pulls?state=open": [],
+            "repos/o/r/labels": [],
         }
 
         def gh(argv, **_):
@@ -63,7 +64,7 @@ class Gather(unittest.TestCase):
             asked.append(path)
             return subprocess.CompletedProcess(argv, 0, json.dumps(answers[path]), "")
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(board.main([], board.Gh(gh), repo="o/r", now=NOW), 0)
+            self.assertEqual(board.main([], board.Gh(gh), repo="o/r", now=NOW, claude_md="\n### Labels\n"), 0)
         self.assertFalse([p for p in asked if p.endswith("/comments")])
 
 
