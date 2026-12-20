@@ -55,7 +55,7 @@ orchestrator's to write, refused unless forced.
 
 [`choose`] answers the model and the reason, which `make coder` prints (its dry
 run too); a real launch records it on the issue as [`launch_line`], the machine
-line `make model-report` and the reviewer's model read back ([`parse_launch`]).
+line `make model-report` reads back ([`parse_launch`]).
 """
 
 from __future__ import annotations
@@ -82,8 +82,8 @@ MODELS = {"haiku": HAIKU, "opus": MODEL, "sonnet": SONNET}
 #: The local `coder` definition (`.claude/agents/`) that runs on each model (#2891).
 CODERS = {MODEL: "coder", SONNET: "coder-sonnet", HAIKU: "coder-haiku"}
 
-#: The `reviewer` definition (`.claude/agents/`) that runs on each model: the coder's model reviews its code.
-REVIEWERS = {MODEL: "reviewer", SONNET: "reviewer-sonnet", HAIKU: "reviewer-haiku"}
+#: The `reviewer` definition (`.claude/agents/`): every review runs on Opus (`MODEL`), whatever model wrote the code.
+REVIEWER = "reviewer"
 
 #: What is refused by name: dearer than the rule allows (#2824).
 REFUSED = ("fable",)

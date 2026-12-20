@@ -8,8 +8,7 @@ environment [`environment_id`] names. What reads GitHub to place a fired coder
 **Every launch records its model on the issue** ([`record`], #2824): one comment
 whose first line is `model.launch_line`, `Launch: <model id> (<reason>)`, then
 the routine's link (a local coder's `subagent_type`, [`local`], #2891) and the
-brief it ran. `make model-report` and the reviewer's
-model read it back, so the script writes it, never a model, and a dry run posts
+brief it ran. `make model-report` reads it back, so the script writes it, never a model, and a dry run posts
 nothing. A record GitHub refuses is said, and the launch still counts: the
 routine exists either way.
 """
