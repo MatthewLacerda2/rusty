@@ -565,17 +565,25 @@ screen or hidden behind something, where `"RayMarching"` shows the probe or the 
 ray sees only what the ray-traced scene holds: what an opaque material draws of a
 static, shown, still object (see `Debug.Stats` `ray_tree_bytes`); a moving object is
 reflected while on screen, through the march, and drops to the probe when off it, as
-under `"RayMarching"`. Its hit is shaded as diffuse (no specular at the hit, so where
-the material is a full metal it reflects only its emission): the material's base colour
-(a base colour map is read from a shared 256×256 copy with mips, at its UV0 and the
-material's tiling, at a mip from the ray's footprint, so a far hit does not alias) times
-its diffuse share, `1 - metallic`, times its light, plus its emission (its emissive map
-included, read from the same copy at the same mip, as the forward pass masks it). That `metallic` is
-the one the forward pass shades with, its metallic map included, read from the same copy
-at the same mip; so a metal-roughness material whose map is 0 in places reflects lit
-there. The copy holds as many maps as the device's texture array has layers, base colour
-maps first, then emissive maps, then metallic ones: a map past that limit is not read, and
-its material's hit takes the scalar alone. Its light is the lightmap at the
+under `"RayMarching"`. Its hit is shaded as the forward pass shades the surface, short of
+what needs the screen or a second bounce. Its diffuse is the material's base colour (a base
+colour map is read from a shared 256×256 copy with mips, at its UV0 and the material's
+tiling, at a mip from the ray's footprint, so a far hit does not alias) times its diffuse
+share, `(1 - reflectivity) * (1 - metallic)`, times its light. Its specular is the
+environment's: the reflection probes the object's own centre blends on screen (else the
+fallback probe or the sky), read along the direction reflected about the hit's normal at
+the hit's roughness and weighted by the forward pass's split-sum environment BRDF, so a
+full metal reflects the probe or the sky tinted by its base colour, not black, and a
+non-metal adds only its small dielectric reflection (its `ior` and `specular`; its
+specular maps are not read). It is one bounce: no ray leaves the hit, so a metal seen in a
+reflection never shows ray-traced reflections of its own. Its emission is added (its
+emissive map included, read from the same copy at the same mip, as the forward pass masks
+it). Its `metallic` and `roughness` are the ones the forward pass shades with, their maps
+included, read from the same copy at the same mip; so a metal-roughness material whose
+metallic map is 0 in places reflects lit there. The copy holds as many maps as the
+device's texture array has layers, base colour maps first, then emissive, metallic and
+roughness ones: a map past that limit is not read, and its material's hit takes the scalar
+alone. Its light is the lightmap at the
 hit (every light's bounce and `Baked` lights' direct light, so an Area light, which
 always bakes, is reflected in full), or its probe light without one, plus each `Mixed`
 or `Realtime` directional light's direct light, shadowed by a ray against the static
