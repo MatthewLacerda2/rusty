@@ -397,7 +397,7 @@ blockers: ## Diff body "Blocked by #N" against GitHub, both ways: ARGS='--fix [N
 # whose body's first line is not `Human: <reason>` (#2666, #2702). A signal: it also
 # runs weekly (board.yml, into the run summary) and exits 1 on findings.
 .PHONY: board
-board: ## Stray branches, stale assignments, unlabelled issues, bugs with no Kind, humans without a first-line reason. ARGS="--hours 48" sets the age
+board: ## Stray branches, stale assignments, unlabelled issues, bugs with no Kind, humans without a first-line reason, label descriptions that differ from CLAUDE.md. ARGS="--hours 48" sets the age
 	@python3 .github/scripts/board.py $(ARGS)
 
 # Human checks never hold a merge, so after a batch they are scattered across

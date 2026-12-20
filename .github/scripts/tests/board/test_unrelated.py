@@ -30,10 +30,11 @@ def fake(answers: dict, broken: dict):
 
 def run(branches: list[str], broken: dict) -> tuple[int, str, str]:
     answers = {"repos/o/r/branches": [{"name": n} for n in branches],
-               "repos/o/r/issues?state=open": [], "repos/o/r/pulls?state=open": []}
+               "repos/o/r/issues?state=open": [], "repos/o/r/pulls?state=open": [],
+               "repos/o/r/labels": []}
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        code = board.main([], fake(answers, broken), repo="o/r", now=NOW)
+        code = board.main([], fake(answers, broken), repo="o/r", now=NOW, claude_md="\n### Labels\n")
     return code, out.getvalue(), err.getvalue()
 
 

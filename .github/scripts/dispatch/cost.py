@@ -19,8 +19,7 @@ that over every coder routine the routines API still lists.
   (`rebriefs.briefs_by_issue`) says which, and a round's `Round:` line its cause.
   An issue thread GitHub did not answer is not kept as unknown: the session is
   named among the skipped and read again next time (#2456's review).
-- **The listing holds only the account's 20 newest routines**, so what
-  each run measured is kept in [`FILE`] under the common git directory, by
+- **The listing reads every page**, but a run's measure is kept in [`FILE`] under the common git directory, by
   session id, through `merging/state.py`; a later run adds to it. A
   session still running is not kept: it is named and read again next time.
 - **A kept record is the finished session's.** A coder that ends its turn while
@@ -53,7 +52,6 @@ FILE = "coder-cost.json"
 MOST_PAGES = 100
 SESSION = re.compile(r"^[\w-]{1,100}$")
 BRIEF = re.compile(r"#issuecomment-(\d+)")
-LISTED = 20
 
 
 @dataclass
@@ -217,7 +215,7 @@ def summary(label: str, records: list[dict]) -> list[str]:
 
 def report(records: dict[str, dict], fresh: int, skipped: list[str]) -> str:
     lines = [f"coder-cost: {len(records)} sessions measured ({fresh} read now, the rest kept in .git/{FILE});"
-             f" the routines API lists only the account's {LISTED} newest routines",
+             " the routines listing reads every page",
              "coder-cost: tokens are not in the run log: not counted"]
     lines += [f"  skipped {why}" for why in skipped]
     ordered = sorted(records.items(), key=lambda item: str(item[1].get("fired") or ""))
