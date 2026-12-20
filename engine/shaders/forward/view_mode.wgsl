@@ -114,7 +114,7 @@ fn output(v: ViewInputs) -> vec3<f32> {
     } else if (m == VIEW_INDIRECT_SOURCE) {
         return data(source_tint(v.source) * (0.5 + 0.5 * v.facing));
     } else if (m == VIEW_LIGHT_COUNT) {
-        return heat(v.lights / LIGHT_COUNT_CAP);
+        return data(heat(v.lights / LIGHT_COUNT_CAP));
     }
     // A mode the table has and this switch lacks: loud magenta.
     return vec3<f32>(1.0, 0.0, 1.0);
