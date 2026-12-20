@@ -6,6 +6,7 @@ pub(crate) mod build;
 mod frame;
 mod gpu;
 mod mesh;
+mod moving;
 #[cfg(any(test, feature = "dev"))]
 pub mod probe;
 mod top;
@@ -46,6 +47,7 @@ pub struct RayTree {
     held: bool,
     fallback_said: bool,
     generation: u64,
+    moving: moving::Moving,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -72,7 +74,7 @@ impl RayTree {
     #[cfg(any(test, feature = "dev"))]
     pub(crate) fn packed(&self) -> Packed {
         let meshes = self.meshes.iter().map(|(&h, (_, t))| (h, t));
-        top::pack(meshes, &self.placed, true).0
+        top::pack(meshes, (&self.placed, &self.moving.placed), true).0
     }
 
     /// Only placed meshes: what a fresh build holds.
@@ -80,7 +82,8 @@ impl RayTree {
     fn placed_only(&self) -> Packed {
         let placed = |h: &MeshHandle| self.placed.iter().any(|p| p.mesh == *h);
         let meshes = self.meshes.iter().filter(|(h, _)| placed(h));
-        top::pack(meshes.map(|(&h, (_, t))| (h, t)), &self.placed, true).0
+        let meshes = meshes.map(|(&h, (_, t))| (h, t));
+        top::pack(meshes, (&self.placed, &[]), true).0
     }
 
     #[cfg(any(test, feature = "dev"))]
@@ -208,12 +211,16 @@ impl Renderer {
             .gpu
             .take()
             .filter(|_| top_only && tree.refused.is_none());
+        let tops = (&tree.placed[..], &tree.moving.placed[..]);
         let kept = kept.and_then(|k| {
-            let (top, geometry) = top::pack(meshes(), &tree.placed, false);
-            k.top(gpu, &top, geometry)
+            let (top, at) = top::pack(meshes(), tops, false);
+            k.top(gpu, &top, at)
         });
         let uploaded = kept.map_or_else(
-            || gpu::GpuTree::whole(gpu, &top::pack(meshes(), &tree.placed, true).0),
+            || {
+                let (whole, at) = top::pack(meshes(), tops, true);
+                gpu::GpuTree::whole(gpu, &whole, at)
+            },
             Ok,
         );
         match uploaded {

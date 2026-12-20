@@ -16,11 +16,12 @@ const RT_FRONT: u32 = 1u;
 const RT_BACK: u32 = 2u;
 const RT_RECORD_SHIFT: u32 = 2u;
 
+// `moving`: `rays/moving.rs`' top.
 struct RtHeader {
     top: u32,
     instances: u32,
-    pad_a: u32,
-    pad_b: u32,
+    moving: u32,
+    pad: u32,
 };
 
 struct RtNode {
@@ -124,14 +125,14 @@ fn rt_local(inst: RtInstance, o: vec3<f32>, d: vec3<f32>) -> RtRay {
 
 // Both levels in one loop over one stack: an instance's entries sit above `base`, and
 // popping down to it returns the ray to world space. A popped node is tested again.
-fn rt_walk(o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
+fn rt_walk(top: u32, o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
     var hit = Hit(t_max, RT_NONE, RT_NONE, vec2<f32>(0.0), RT_NONE);
-    if rt_header.top == RT_NONE {
+    if top == RT_NONE {
         return hit;
     }
     let world = rt_ray(o, d);
     var ray = world;
-    var n = rt_nodes[rt_header.top];
+    var n = rt_nodes[top];
     if rt_enters(ray, n, hit.t) > 3.0e38 {
         return hit;
     }
@@ -210,14 +211,19 @@ fn rt_walk(o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
     return hit;
 }
 
-// The closest static surface along `dir` before `t_max` (world units of `dir`'s length).
+// The closest surface along `dir` before `t_max` (world units of `dir`'s length).
 fn trace_closest(origin: vec3<f32>, dir: vec3<f32>, t_max: f32) -> Hit {
-    return rt_walk(origin, dir, t_max, false);
+    let still = rt_walk(rt_header.top, origin, dir, t_max, false);
+    let moving = rt_walk(rt_header.moving, origin, dir, still.t, false);
+    return select(still, moving, moving.tri != RT_NONE);
 }
 
-// Whether anything static blocks the ray before `t_max`: a shadow ray.
+// Whether anything blocks the ray: a shadow ray.
 fn trace_any(origin: vec3<f32>, dir: vec3<f32>, t_max: f32) -> bool {
-    return rt_walk(origin, dir, t_max, true).tri != RT_NONE;
+    if rt_walk(rt_header.top, origin, dir, t_max, true).tri != RT_NONE {
+        return true;
+    }
+    return rt_walk(rt_header.moving, origin, dir, t_max, true).tri != RT_NONE;
 }
 
 fn hit_found(hit: Hit) -> bool {

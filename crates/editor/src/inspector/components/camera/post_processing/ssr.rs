@@ -58,12 +58,14 @@ fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32, vc: &PostProce
         );
         count_row(
             ui,
-            (world, id),
+            (&mut *world, id),
             label,
             divisor,
             1..=MAX_RESOLUTION_DIVISOR,
             set,
         );
+        let (label, on) = ("    Trace Dynamic Objects", vc.ssr.trace_dynamic_objects);
+        toggle(ui, (world, id), label, on, ssr::set_trace_dynamic_objects);
     }
 }
 

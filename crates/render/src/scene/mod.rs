@@ -166,6 +166,8 @@ pub(crate) struct RenderScene {
     casters: casters::Gathering,
     library_meshes: Vec<String>,
     pub(crate) rays: crate::rays::RayTree,
+    /// The objects that are not static: the moving ray top's candidates.
+    dynamic: BTreeSet<u32>,
 }
 
 impl RenderScene {
@@ -174,8 +176,21 @@ impl RenderScene {
         self.order.values().map(|&id| (id, &self.objects[&id]))
     }
 
+    /// The objects that are not static, by id.
+    pub(crate) fn dynamic_objects(&self) -> impl Iterator<Item = (u32, &RenderObject)> {
+        self.dynamic.iter().map(|&id| (id, &self.objects[&id]))
+    }
+
     fn set(&mut self, id: u32, object: Option<RenderObject>) {
         let old = self.objects.remove(&id);
+        let dynamic = |o: &Option<RenderObject>| o.as_ref().is_some_and(|o| !o.is_static);
+        if dynamic(&old) || dynamic(&object) {
+            self.rays.touch_moving();
+        }
+        match dynamic(&object) {
+            true => self.dynamic.insert(id),
+            false => self.dynamic.remove(&id),
+        };
         self.casters.count(old.as_ref(), object.as_ref());
         if let Some(old) = old {
             self.order.remove(&old.seq);
@@ -216,6 +231,7 @@ impl RenderScene {
             table.release(object.slot);
         }
         self.objects.clear();
+        self.dynamic.clear();
         self.order.clear();
         self.by_material.clear();
         self.casting = None;
