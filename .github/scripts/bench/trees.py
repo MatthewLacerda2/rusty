@@ -53,6 +53,8 @@ from pathlib import Path
 from merging.watch import tenancy
 
 MAIN_TREE = "bench-main"
+# `make test-gpu PR=`'s one warm tree (`bench/gpu_tree.py`, #2934): re-pointed per PR, kept like `bench-main`.
+GPU_TREE = "test-gpu"
 
 # How a run's worktree lock reads; the PID follows.
 LOCK_REASON = "bench-ab pid"
@@ -91,6 +93,11 @@ def main_checkout(git=run) -> Path:
     """The main checkout (the common git dir's parent), wherever this runs from."""
     common = Path(git(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"]).strip())
     return common.parent
+
+
+def common_dir(root: Path) -> Path:
+    """The shared git directory of the main checkout `root` (where repository-wide locks live)."""
+    return root / ".git"
 
 
 def heads(listing: str) -> dict[str, str]:

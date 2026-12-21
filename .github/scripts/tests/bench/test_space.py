@@ -89,10 +89,11 @@ class TestGpu(unittest.TestCase):
         return subprocess.run(["make", "-n", "--no-print-directory", "test-gpu", *args], cwd=SCRIPTS.parent.parent,
                               capture_output=True, text=True, check=True).stdout
 
-    def test_a_green_pr_run_deletes_its_tree_s_debug_build_only_after_the_tests(self):
+    def test_a_pr_run_keeps_its_build_and_runs_the_tests_in_the_warm_tree(self):
         line = self.recipe("PR=5")
-        self.assertIn('cargo nextest run --locked --features dev -E \'group(gpu*)\' && rm -rf "$tree/target/debug"', line)
-        self.assertNotIn("target/release", line.split("&& rm -rf")[1], "the bench's build stays")
+        self.assertIn("pr-tree.py 5 -- env RUSTY_REQUIRE_GPU=1", line)
+        self.assertIn("cargo nextest run --locked --features dev -E 'group(gpu*)'", line)
+        self.assertNotIn("rm -rf", line, "a green run no longer deletes the build (#2934)")
 
     def test_a_local_run_deletes_nothing(self):
         self.assertNotIn("rm -rf", self.recipe())

@@ -757,7 +757,7 @@ first, so a number tuned there is first seen failing on the second, by whoever r
 - **A pull request that changes the renderer** (`crates/render/`, `engine/shaders/`,
   what a bake writes) gets the same run before it merges: CI's GPU tests run on
   lavapipe only, so the orchestrator runs `make test-gpu` on the operator's desktop
-  on its head (`make test-gpu PR=<n>`) and the `Gates` line names the adapter.
+  on its head merged with `main` (`make test-gpu PR=<n>`, one warm tree) and the `Gates` line names the adapter.
 
 **Concurrency is capped.** A `Renderer` is a device, the full pipeline set and shadow
 maps, and a software adapter (lavapipe) allocates all of that in system RAM shared with rustc — so
@@ -1837,13 +1837,18 @@ as it is. Each scene's section opens with the warnings its legs' reports carry (
 missing bake, textures drawn uncompressed, console errors), each once, a warning
 not every leg wrote marked with the legs that did: the table is what gets read, so
 a scene benched without its bake says so there, not only in a leg's output. `make test-gpu PR=<n> [FILTER='<nextest filter>']` runs GPU tests on a
-PR's head in the same `pr-<n>-head` tree, but as pushed: no `main` merged in, no
-timed-run lock and none of the refusals above. It refuses a tree a live
-`make bench-ab` run holds, whose sources it would otherwise swap mid-build, and a
-disk without room for the `dev` test build, the largest build a tree takes (the
-same check and refusal as `make bench-ab`'s). **A green run then deletes that
-tree's `target/debug`**, so each PR measured does not keep its test build; a red
-run keeps it warm for the fix's re-run, and the bench's `target/release` stays.
+PR's head **merged with `main`** (locally, never pushed) in **one warm tree**,
+`.claude/worktrees/test-gpu`, re-pointed to each PR in turn (`bench/gpu_tree.py`).
+A green run keeps its `dev` test build, so the next PR's run recompiles only what
+the two heads differ by, minutes where a cold build took 40 to 50; `make reclaim`
+keeps the tree by name, as it keeps `bench-main`, and says so. The tree's `HEAD` is
+proved to hold both the PR's head and `main`'s tip before any test starts, and a
+conflict refuses, saying to update the branch. **Two runs never share the tree**:
+a second `make test-gpu PR=` refuses at once, naming the first's PID and PR, and
+so does one while a `make bench-ab` run holds the tree. **Before a run the disk is
+checked** (the same check and refusal as `make bench-ab`'s, the warm build counted
+as built): only when the disk is short for that does the run delete the warm
+`target/debug`, say so, and build cold; a disk short even for that refuses.
 `make reclaim` works on a full disk: it judges without a git write, deletes the
 build output of the trees it removes before any git command that writes, and says a
 git write refused for lack of space as a full disk, naming the largest trees.
