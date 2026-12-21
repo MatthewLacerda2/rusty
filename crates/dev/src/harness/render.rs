@@ -104,6 +104,15 @@ impl Harness {
         world.scene().borrow_mut().screen_exposure = self.capture.exposure;
     }
 
+    /// Whether a frame has been drawn to read (none without a GPU adapter).
+    pub fn has_frame(&self) -> bool {
+        self.capture.idle_at.is_some()
+    }
+
+    pub fn mean_rgb(&self, x: u32, y: u32, width: u32, height: u32) -> Result<[f64; 3], String> {
+        self.capture.mean_rgb(x, y, width, height)
+    }
+
     pub fn renderer(&mut self) -> Option<&mut rusty_render::Renderer> {
         let (width, height) = self.size();
         self.capture.renderer(width, height)
