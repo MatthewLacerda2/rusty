@@ -203,20 +203,18 @@ impl Renderer {
                 let group = batch.gpu.and_then(|key| pr.gpu.emitters.get(&key));
                 match group.and_then(|e| e.groups.as_ref()) {
                     Some((_, draw)) => {
-                        pass.set_pipeline(match counting {
-                            true => pr.counting_pipeline(true),
-                            false => pr.gpu_pipeline_for(batch.blend, reactive),
-                        });
+                        pass.set_pipeline(
+                            pr.pipeline_in((true, counting), (batch.blend, reactive)),
+                        );
                         pass.set_bind_group(groups::DRAW, draw, &[]);
                         pass.draw_indexed(0..6, 0, batch.instances.clone());
                         pass.set_bind_group(groups::DRAW, &pr.globals_bind_group, &[]);
                     }
                     None if batch.gpu.is_some() => {}
                     None => {
-                        pass.set_pipeline(match counting {
-                            true => pr.counting_pipeline(false),
-                            false => pr.pipeline_for(batch.blend, reactive),
-                        });
+                        pass.set_pipeline(
+                            pr.pipeline_in((false, counting), (batch.blend, reactive)),
+                        );
                         pass.draw_indexed(0..6, 0, batch.instances.clone());
                     }
                 }

@@ -33,6 +33,16 @@ fn make(device: &wgpu::Device, size: (u32, u32)) -> OverdrawTarget {
     }
 }
 
+/// The target at the scene's size, made when the mode first draws and again after a resize.
+fn fit(device: &wgpu::Device, view: &mut RenderView) {
+    let extent = view.post_fx.scene_hdr.texture.size();
+    let size = (extent.width, extent.height);
+    let target = view.post_fx.targets.get_or(|| make(device, size));
+    if target.size != size {
+        *target = make(device, size);
+    }
+}
+
 const ZERO: wgpu::Color = wgpu::Color {
     r: 0.0,
     g: 0.0,
@@ -54,18 +64,9 @@ impl Renderer {
             view.post_fx.targets.remove::<OverdrawTarget>();
             return;
         }
-        let extent = view.post_fx.scene_hdr.texture.size();
-        let size = (extent.width, extent.height);
-        let device = &self.device;
-        let target = view.post_fx.targets.get_or(|| make(device, size));
-        if target.size != size {
-            *target = make(device, size);
-        }
-        let target = view
-            .post_fx
-            .targets
-            .get::<OverdrawTarget>()
-            .expect("fitted above");
+        fit(&self.device, view);
+        let target = view.post_fx.targets.get::<OverdrawTarget>();
+        let target = target.expect("fitted above");
         let primed = self.primes_by(view, prepass);
         let load = match is_first {
             true => wgpu::LoadOp::Clear(ZERO),

@@ -78,18 +78,12 @@ impl ParticleRenderer {
             ("vs_gpu", None),
         );
 
-        let overdraw = |label, draw, vertex| {
-            let groups = Groups {
-                global: layouts.camera_lighting,
-                scene: Some(layouts.depth),
-                material: Some(layouts.texture),
-                draw,
-            };
-            let layout = groups.layout(device, label);
-            overdraw_pipeline(device, label, (&shader, &layout), vertex)
-        };
-        let sprite_overdraw = overdraw("Particle Overdraw", &globals.layout, instances);
-        let gpu_overdraw = overdraw("GPU Particle Overdraw", &gpu.draw_layout, ("vs_gpu", None));
+        let (sprite_overdraw, gpu_overdraw) = counting_pipelines(
+            device,
+            shared,
+            (&globals.layout, &gpu.draw_layout),
+            instances,
+        );
 
         let indices: [u16; 6] = [0, 1, 2, 0, 2, 3];
         let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -128,19 +122,27 @@ impl ParticleRenderer {
         self.gpu_pipelines.pipeline_for(blend, reactive)
     }
 
-    /// Where a camera draws `"Overdraw"`, the counting twin of `pipeline_for`'s.
-    pub(crate) fn counting_pipeline(&self, gpu: bool) -> &wgpu::RenderPipeline {
-        match gpu {
-            true => self.gpu_overdraw.get(),
-            false => self.overdraw.get(),
+    /// `pipeline_for`'s or `gpu_pipeline_for`'s, or where a camera draws `"Overdraw"` the counting
+    /// twin of it.
+    pub(crate) fn pipeline_in(
+        &self,
+        (gpu, counting): (bool, bool),
+        (blend, reactive): (ParticleBlend, bool),
+    ) -> &wgpu::RenderPipeline {
+        match (gpu, counting) {
+            (true, true) => self.gpu_overdraw.get(),
+            (false, true) => self.overdraw.get(),
+            (true, false) => self.gpu_pipeline_for(blend, reactive),
+            (false, false) => self.pipeline_for(blend, reactive),
         }
     }
 
     pub(crate) fn lazy_pipelines(&self) -> Vec<&LazyPipeline> {
         let mut all = self.pipelines.lazy().to_vec();
         all.extend(self.gpu_pipelines.lazy());
-        #[cfg(feature = "dev")]
-        all.extend([&self.overdraw, &self.gpu_overdraw]);
+        if cfg!(feature = "dev") {
+            all.extend([&self.overdraw, &self.gpu_overdraw]);
+        }
         all
     }
 }
@@ -160,4 +162,27 @@ fn blend_pipelines(
     };
     let layout = groups.layout(device, label);
     BlendPipelines::new(device, label, (shader, &layout), vertex)
+}
+
+/// `"Overdraw"`'s twins of the sprite and GPU sprite pipelines.
+fn counting_pipelines(
+    device: &wgpu::Device,
+    (shader, layouts): (&wgpu::ShaderModule, &SharedLayouts),
+    (sprites, gpu): (&wgpu::BindGroupLayout, &wgpu::BindGroupLayout),
+    instances: (&'static str, Option<wgpu::VertexBufferLayout<'static>>),
+) -> (LazyPipeline, LazyPipeline) {
+    let make = |label, draw, vertex| {
+        let groups = Groups {
+            global: layouts.camera_lighting,
+            scene: Some(layouts.depth),
+            material: Some(layouts.texture),
+            draw,
+        };
+        let layout = groups.layout(device, label);
+        overdraw_pipeline(device, label, (shader, &layout), vertex)
+    };
+    (
+        make("Particle Overdraw", sprites, instances),
+        make("GPU Particle Overdraw", gpu, ("vs_gpu", None)),
+    )
 }
