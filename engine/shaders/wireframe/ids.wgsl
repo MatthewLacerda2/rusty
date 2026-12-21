@@ -3,7 +3,9 @@ enable primitive_index;
 //
 // Draws every solid the camera drew, from the same mesh, instance, per-draw uniform and bone
 // palette, into a two-channel integer target: which instance (plus one; zero is nothing) and
-// which of its triangles. Vertices are placed by the forward pass's own `vertex_to_world`, so
+// which of its triangles. A camera stack's cameras write into the one target, so the instance
+// carries the camera's place in the stack above bit 24 (an instance index stays below it).
+// Vertices are placed by the forward pass's own `vertex_to_world`, so
 // the lines agree with the surface about where it is, how it is posed and which LOD it shows;
 // a surface shader's vertex blocks are not run. `lines.wgsl` draws a line where the ID changes.
 // No material is read: a cutout's clipped texels keep their triangles' lines.
@@ -21,7 +23,7 @@ fn vs_ids(model: VertexInput, @builtin(instance_index) instance: u32) -> IdVerte
     var out: IdVertex;
     let world = vertex_to_world(model, instance) * vec4<f32>(model.position, 1.0);
     out.clip_position = camera.view_proj * world;
-    out.instance = instance;
+    out.instance = instance + (u32(camera.stack.x) << 24u);
     return out;
 }
 

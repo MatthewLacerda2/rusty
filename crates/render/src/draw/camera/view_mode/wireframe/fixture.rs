@@ -70,6 +70,21 @@ pub(super) fn quad(depth: f32, size: f32) -> (Scene, u32) {
     (scene, cam)
 }
 
+/// A plane `size` wide at `at`, on `layer`, standing up and facing the camera at the origin
+/// (or away from it, with `away`).
+pub(super) fn plane(scene: &mut Scene, (at, size): (Vec3, Vec3), (layer, away): (u8, bool)) -> u32 {
+    let id = create_entity(scene, "Plane", Some(Primitive::Plane));
+    let tilt = std::f32::consts::FRAC_PI_2 * if away { -1.0 } else { 1.0 };
+    {
+        let mut t = scene.world.transform_mut(id).unwrap();
+        t.position = at;
+        t.rotation = Quat::from_rotation_x(tilt);
+        t.scale = size;
+    }
+    scene.world.set_layer(id, layer);
+    id
+}
+
 pub(super) fn frame(r: &mut Renderer, scene: &mut Scene, cam: Option<u32>, mode: &str) -> Frame {
     scene
         .cameras

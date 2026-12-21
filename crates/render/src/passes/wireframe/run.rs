@@ -7,16 +7,24 @@ use crate::timing::GpuPass;
 use crate::{RenderView, Renderer};
 use rusty_scene::view_mode::ViewMode;
 
+/// Where a camera stands in its stack.
+#[derive(Clone, Copy)]
+pub(crate) struct Turn {
+    pub last: bool,
+    pub overlay: bool,
+}
+
 impl Renderer {
-    /// The mode's lines over `output`, which holds the camera's image. Every solid the
-    /// camera drew goes into the ID pass, opaque and transparent, with no hiz cull: what a
-    /// camera hid by depth the ID pass's own depth test hides again.
+    /// One camera's turn: its solids, opaque and transparent, go into the ID target with no
+    /// hiz cull (the ID pass's depth test hides again what depth hid). The last camera then
+    /// draws the lines over `output`.
     pub(crate) fn draw_wireframe(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
         view: &mut RenderView,
         solids: &SolidResources,
         (mode, output): (ViewMode, &wgpu::TextureView),
+        turn: Turn,
     ) {
         if !self.wireframe.supported {
             warn_once();
@@ -33,7 +41,10 @@ impl Renderer {
             view.wireframe = Some(targets);
         }
         let targets = view.wireframe.as_ref().expect("allocated above");
-        self.record_ids(encoder, targets, solids);
+        self.record_ids(encoder, targets, solids, turn.overlay);
+        if !turn.last {
+            return;
+        }
         let pipeline = match mode {
             ViewMode::WIREFRAME => &self.wireframe.alone,
             _ => &self.wireframe.over,
@@ -64,7 +75,13 @@ impl Renderer {
         encoder: &mut wgpu::CommandEncoder,
         targets: &WireframeTargets,
         solids: &SolidResources,
+        overlay: bool,
     ) {
+        // An overlay keeps the IDs under it; any other camera replaces the image.
+        let ids = match overlay {
+            true => wgpu::LoadOp::Load,
+            false => wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+        };
         let mut pass = encoder.counted_render_pass(&wgpu::RenderPassDescriptor {
             multiview_mask: None,
             label: Some("Wireframe Id Pass"),
@@ -73,7 +90,7 @@ impl Renderer {
                 view: &targets.ids,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    load: ids,
                     store: wgpu::StoreOp::Store,
                 },
             })],
@@ -88,15 +105,19 @@ impl Renderer {
             timestamp_writes: self.gpu_timer.writes(GpuPass::Outline),
             occlusion_query_set: None,
         });
-        pass.set_pipeline(self.wireframe.ids.get());
         pass.set_bind_group(groups::GLOBAL, &self.global_bind_group, &[]);
         // The ID pass reads nothing from the scene group; the no-AO one satisfies the layout.
         pass.set_bind_group(groups::SCENE, &self.shadow_bind_group, &[]);
         let draws = &solids.draws;
+        let mut bound = None;
         for batch in draws.opaque.iter().chain(draws.transparent.iter()) {
             let Some(gpu_mesh) = self.gpu_mesh_of(batch.key.mesh) else {
                 continue;
             };
+            if bound != Some(batch.key.facing) {
+                pass.set_pipeline(self.wireframe.ids.get(batch.key.facing));
+                bound = Some(batch.key.facing);
+            }
             pass.set_vertex_buffer(0, gpu_mesh.vertex_buffer.slice(..));
             pass.set_index_buffer(gpu_mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             let offsets = DrawBuffers::offsets(batch.uniform_slot);

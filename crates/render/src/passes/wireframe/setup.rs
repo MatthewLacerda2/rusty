@@ -2,18 +2,18 @@ use super::{FEATURE, ID_FORMAT};
 use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::mesh::vertex_layout;
 use crate::gpu::ops::CountedDevice as _;
-use crate::gpu::pipelines::LazyPipeline;
+use crate::gpu::pipelines::{FacedPipeline, Facing, LazyPipeline};
 use crate::gpu::shaders::ShaderRegistry;
 use std::sync::Arc;
 
 /// The pipelines are built on a first line drawn, so a device without [`FEATURE`], which
 /// cannot make the ID shader, never builds one.
 pub(crate) struct WireframePasses {
-    pub(super) ids: LazyPipeline,
+    pub(super) ids: FacedPipeline,
     pub(super) alone: LazyPipeline,
     pub(super) over: LazyPipeline,
     pub(super) lines_layout: wgpu::BindGroupLayout,
-    pub(super) supported: bool,
+    pub(crate) supported: bool,
 }
 
 impl WireframePasses {
@@ -26,10 +26,14 @@ impl WireframePasses {
         let lines_layout = lines_layout(device);
         let mut load = |file: &str| Arc::new(registry.compose(file));
         let (ids_module, lines_module) = (load("wireframe/ids.wgsl"), load("wireframe/lines.wgsl"));
-        let forward_layout = forward_layout.clone();
-        let ids = LazyPipeline::new(device, move |device| {
-            let shader = shader_module(device, "Wireframe Id Shader", &ids_module);
-            ids_pipeline(device, &shader, &forward_layout)
+        // A pipeline per facing, as the outline mask has: a face the camera culled draws no
+        // line and hides none.
+        let ids = FacedPipeline::new(|facing| {
+            let (module, layout) = (ids_module.clone(), forward_layout.clone());
+            LazyPipeline::new(device, move |device| {
+                let shader = shader_module(device, "Wireframe Id Shader", &module);
+                ids_pipeline(device, (&shader, &layout), facing)
+            })
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Wireframe Lines Pipeline Layout"),
@@ -52,6 +56,17 @@ impl WireframePasses {
         }
     }
 
+    /// Every pipeline, for the warm-up, only where the mode can be drawn: a dev build whose
+    /// adapter has [`FEATURE`]. A shipped player never sets a mode, and the ID shader cannot
+    /// be made without the feature.
+    pub(crate) fn lazy_pipelines(&self) -> Vec<&LazyPipeline> {
+        // lint: allow(gpu-default-only) only the warm-up reads it, so no rendered path differs
+        if !cfg!(feature = "dev") || !self.supported {
+            return Vec::new();
+        }
+        self.ids.lazies().chain([&self.alone, &self.over]).collect()
+    }
+
     pub(super) fn lines_group(
         &self,
         device: &wgpu::Device,
@@ -70,8 +85,8 @@ impl WireframePasses {
 
 fn ids_pipeline(
     device: &wgpu::Device,
-    shader: &wgpu::ShaderModule,
-    layout: &wgpu::PipelineLayout,
+    (shader, layout): (&wgpu::ShaderModule, &wgpu::PipelineLayout),
+    facing: Facing,
 ) -> wgpu::RenderPipeline {
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Wireframe Id Pipeline"),
@@ -92,8 +107,7 @@ fn ids_pipeline(
                 write_mask: wgpu::ColorWrites::ALL,
             })],
         }),
-        // Both faces: a missing or flipped face is what the view is for.
-        primitive: wgpu::PrimitiveState::default(),
+        primitive: facing.primitive(wgpu::PrimitiveState::default()),
         depth_stencil: Some(wgpu::DepthStencilState {
             format: crate::gpu::DEPTH_FORMAT,
             depth_write_enabled: Some(true),

@@ -4,6 +4,7 @@
 use super::CameraCtx;
 use crate::draw::pass::{PassClear, ScenePassFrame};
 use crate::passes::ssao::SsaoFrame;
+use crate::passes::wireframe::Turn;
 use crate::postfx::effects::ssr;
 use crate::{RenderView, Renderer};
 use rusty_scene::view_mode::ViewMode;
@@ -129,9 +130,16 @@ pub(super) fn post_fx(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraC
 
 pub(super) fn wireframe(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     let mode = ctx.stack.view_mode;
-    if ctx.is_last && mode.lines() {
+    if mode.lines() {
+        let turn = Turn {
+            last: ctx.is_last,
+            overlay: ctx.overlay,
+        };
         let encoder = ctx.commands.encoder();
-        r.draw_wireframe(encoder, view, &ctx.solids, (mode, ctx.stack.output));
+        r.draw_wireframe(encoder, view, &ctx.solids, (mode, ctx.stack.output), turn);
+    } else if ctx.is_last {
+        // Out of the mode: the ID and depth targets (8 bytes and 4 per pixel) go this frame.
+        view.wireframe = None;
     }
 }
 
