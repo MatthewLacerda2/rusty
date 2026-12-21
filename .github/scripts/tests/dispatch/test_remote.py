@@ -46,10 +46,10 @@ for line in sys.stdin:
 '''
 
 
-# Starts up in 0.6 s, answers the first call after a hang or at once, every later call at once.
+# Starts up in 1.8 s, answers the first call after a hang or at once, every later call at once.
 SLOW_START = r'''
 import json, sys, time
-time.sleep(0.6)
+time.sleep(1.8)
 mode, calls = sys.argv[1], 0
 for line in sys.stdin:
     message = json.loads(line)
@@ -167,18 +167,18 @@ class OneSession(unittest.TestCase):
             self.assertEqual(ask({"action": "list"})[0], 201)
 
     def test_the_first_request_shares_one_deadline_with_the_start_up(self):
-        # start-up takes 0.6 s of a 1 s budget; the call then has 0.4 s, and the server hangs on it
+        # start-up takes 1.8 s of a 3 s budget; the call then has 1.2 s, and the server hangs on it
         slow = (sys.executable, "-c", SLOW_START, "hang")
         began = time.monotonic()
-        with self.assertRaises(remote.RemoteError), remote.Session(slow, timeout=1.0) as session:
+        with self.assertRaises(remote.RemoteError), remote.Session(slow, timeout=3.0) as session:
             session.call({"action": "list"})
-        self.assertLess(time.monotonic() - began, 1.5)
+        self.assertLess(time.monotonic() - began, 4.5)
 
     def test_a_later_request_has_a_deadline_of_its_own(self):
         slow = (sys.executable, "-c", SLOW_START, "answer")
-        with remote.Session(slow, timeout=1.0) as session:
+        with remote.Session(slow, timeout=3.0) as session:
             session.call({"action": "list"})
-            time.sleep(0.5)  # the start-up's budget is long gone
+            time.sleep(1.5)  # the start-up's budget is long gone
             self.assertEqual(session.call({"action": "list"})[0], 200)
 
     def test_a_fake_call_is_used_as_it_is(self):

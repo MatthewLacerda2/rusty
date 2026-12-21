@@ -79,14 +79,11 @@ def path(root: str = ".") -> Path:
     return Path(root, done.stdout.strip() or ".git", FILE)
 
 
-#: Pages a routines listing is budgeted for (20 routines a page: a hundred routines).
-LISTING_PAGES = 5
-
-#: How long a command waits for another session's hold on the line: one hold covers a routines
-#: listing and a create. A request takes at most `remote.TIMEOUT_SECONDS` (the first of a
-#: session, start-up included), so the listing takes at most `LISTING_PAGES` of them, the
-#: create one more, and 20 s are left for the lock's own work: 6 * 90 + 20 = 560 s.
-WAIT_SECONDS = (LISTING_PAGES + 1) * remote.TIMEOUT_SECONDS + 20
+#: How long a command waits for another session's hold on the line. A normal hold is a routines
+#: listing (about 12 s for 31 pages in one session) and one create of up to `remote.TIMEOUT_SECONDS`.
+#: This is how long a command is patient, not a worst-case bound; it stays well inside
+#: `merging/view/chores.py`'s `TIMEOUT_SECONDS`.
+WAIT_SECONDS = 2 * remote.TIMEOUT_SECONDS + 20
 
 
 class Busy(remote.RemoteError):
