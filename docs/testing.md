@@ -757,7 +757,7 @@ first, so a number tuned there is first seen failing on the second, by whoever r
 - **A pull request that changes the renderer** (`crates/render/`, `engine/shaders/`,
   what a bake writes) gets the same run before it merges: CI's GPU tests run on
   lavapipe only, so the orchestrator runs `make test-gpu` on the operator's desktop
-  on its head (`make test-gpu PR=<n>`) and the `Gates` line names the adapter.
+  on its head merged with `main` (`make test-gpu PR=<n>`, one tree) and the `Gates` line names the adapter.
 
 **Concurrency is capped.** A `Renderer` is a device, the full pipeline set and shadow
 maps, and a software adapter (lavapipe) allocates all of that in system RAM shared with rustc — so
@@ -765,7 +765,11 @@ unbounded parallel renderers exhausted memory and failed *unrelated* tests with 
 `Queue::write_texture: Not enough memory left.` (#366). Two caps, one per runner, each
 **2**: 3 on a 4-core CI runner was no faster on the lighter `dev` shard and slower on
 the busier one, since lavapipe renders on the CPU and a third renderer only shares the
-cores (#985, #2363).
+cores (#985, #2363). `make test-gpu` on a hardware adapter (an empty `ADAPTER` is the machine's own GPU) runs the `desktop` nextest
+profile, the same tests in a group of **4**: a real GPU does not share lavapipe's RAM, and
+four was fastest measured on a 4-core, 8-thread desktop (53 tests: 94.6 s at four, 85.7 s at
+six, 83.6 s at eight; the whole suite about 22 minutes against 43 at two). CI and lavapipe
+keep the group of 2; `.github/scripts/tests/test_gpu_config.py` holds the two filters equal.
 
 - **nextest (the gate):** every test is its own process, so nothing in-process can see
   its neighbours. The GPU **test group** in `.config/nextest.toml` bounds how many GPU
@@ -1839,13 +1843,26 @@ as it is. Each scene's section opens with the warnings its legs' reports carry (
 missing bake, textures drawn uncompressed, console errors), each once, a warning
 not every leg wrote marked with the legs that did: the table is what gets read, so
 a scene benched without its bake says so there, not only in a leg's output. `make test-gpu PR=<n> [FILTER='<nextest filter>']` runs GPU tests on a
-PR's head in the same `pr-<n>-head` tree, but as pushed: no `main` merged in, no
-timed-run lock and none of the refusals above. It refuses a tree a live
-`make bench-ab` run holds, whose sources it would otherwise swap mid-build, and a
-disk without room for the `dev` test build, the largest build a tree takes (the
-same check and refusal as `make bench-ab`'s). **A green run then deletes that
-tree's `target/debug`**, so each PR measured does not keep its test build; a red
-run keeps it warm for the fix's re-run, and the bench's `target/release` stays.
+PR's head **merged with `main`** (locally, never pushed) in **one tree**,
+`.claude/worktrees/test-gpu`, re-pointed to each PR in turn (`bench/gpu_tree.py`;
+`make reclaim` keeps it by name, as it keeps `bench-main`). **A green run deletes its
+`target/debug`**, so the tree does not hold about 14 GB on a disk that runs near full; a
+red run keeps it for that PR's re-run only (`target/test-gpu-pr` names the PR; another PR's
+run deletes the build first, saying so, and its disk check charges the cold figure). Keeping it warm saved under 4 minutes of a run
+that is almost all tests (43 minutes at two at a time, about 22 at four). **The tree is
+exactly the merge, or nothing runs**: the merge commit is built without touching the
+tree (`git merge-tree`, then `commit-tree` with both parents) and checked out once;
+before that the tree is cleaned (a leftover `index.lock`, an open merge, `reset --hard`,
+`clean -ffdx` excluding only `target/`, so no ignored file an earlier run wrote survives), and a `HEAD` that does not hold both
+commits, or a `git status --porcelain --ignored` that lists more than `target/`, stops the run before any test.
+A conflict refuses, saying to update the branch. **Two runs never share the tree**:
+a second `make test-gpu PR=` refuses at once, naming the first's PID and PR; the
+tests run as a child that inherits the lock, so it stays held until they end even if
+the parent is killed. Any live `make bench-ab` (whatever PR) refuses the run too: a
+build beside timed legs spoils them. **The disk is checked** after the fetch and the
+merge commit, before the checkout (so a wrong number, no network or a conflict costs
+nothing): the `dev` test build's figure (`space.NEEDS`) less what an unfinished run
+left built, refusing naming `make reclaim` and the largest trees.
 `make reclaim` works on a full disk: it judges without a git write, deletes the
 build output of the trees it removes before any git command that writes, and says a
 git write refused for lack of space as a full disk, naming the largest trees.
