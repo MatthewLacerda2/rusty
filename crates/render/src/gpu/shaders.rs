@@ -109,9 +109,10 @@ mod tests {
     /// modules retry until a pass adds none, as imports fix no order.
     fn register_walk(registry: &mut ShaderRegistry, base: &str) -> Vec<String> {
         let (mut pending, mut tops) = (Vec::new(), Vec::new());
+        let registered = compose::files();
         for name in walk(std::path::Path::new(base)) {
             let source = std::fs::read_to_string(format!("{base}/{name}")).unwrap();
-            if compose::MODULES.contains(&name.as_str()) {
+            if registered.contains(&name) {
                 continue;
             }
             if source.contains("#define_import_path") {
@@ -196,8 +197,8 @@ mod tests {
 
         let dir = rusty_test_support::temp::dir().join("rusty-722");
         std::fs::create_dir_all(&dir).unwrap();
-        for module in compose::MODULES {
-            let to = dir.join(module);
+        for module in compose::files() {
+            let to = dir.join(&module);
             std::fs::create_dir_all(to.parent().unwrap()).unwrap();
             std::fs::copy(
                 format!("{}/{module}", rusty_shadergen::engine_shader_dir()),
