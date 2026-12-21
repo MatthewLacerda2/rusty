@@ -1,5 +1,5 @@
-//! Recast's `rcSimplifyContour`: only walls are refined; a tile-border edge is cut on a lattice so
-//! both neighbours cut it at the same points.
+//! Recast's `rcSimplifyContour`; a tile-border edge is also cut on a lattice both neighbours
+//! share, and refined in height (`poly::BORDER_RISE_OF_STEP`).
 
 use super::contour::RawVert;
 
@@ -12,8 +12,15 @@ pub(super) struct SVert {
     pub nei: u32,
 }
 
-/// `lattice`: cells between the cuts of a tile-border edge.
-pub(super) fn simplify(raw: &[RawVert], max_error: f32, lattice: i32) -> Vec<SVert> {
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Border {
+    /// Cells between the lattice cuts.
+    pub lattice: i32,
+    /// Metres.
+    pub rise: f32,
+}
+
+pub(super) fn simplify(raw: &[RawVert], max_error: f32, border: Border) -> Vec<SVert> {
     let n = raw.len();
     if n < 3 {
         return Vec::new();
@@ -55,29 +62,58 @@ pub(super) fn simplify(raw: &[RawVert], max_error: f32, lattice: i32) -> Vec<SVe
             keep.insert(at + 1, f);
         }
     }
-    corners(raw, &cut_borders(raw, &keep, lattice))
+    corners(raw, &cut_borders(raw, &keep, border))
 }
 
-/// `keep` with each tile-border edge's raw vertices on the lattice added.
-fn cut_borders(raw: &[RawVert], keep: &[usize], lattice: i32) -> Vec<usize> {
+/// `keep` with each tile-border edge's lattice points and height corners added.
+fn cut_borders(raw: &[RawVert], keep: &[usize], border: Border) -> Vec<usize> {
     let n = raw.len();
     let mut out = Vec::with_capacity(keep.len());
     for (i, &a) in keep.iter().enumerate() {
         out.push(a);
         let b = keep[(i + 1) % keep.len()];
-        if lattice <= 0 || raw[(a + 1) % n].nei & super::contour::EDGE == 0 {
+        if raw[(a + 1) % n].nei & super::contour::EDGE == 0 {
             continue;
         }
         let along = |v: RawVert| if raw[a].x != raw[b].x { v.x } else { v.z };
+        let mut from = a;
         let mut k = (a + 1) % n;
         while k != b {
-            if along(raw[k]).rem_euclid(lattice) == 0 {
+            if border.lattice > 0 && along(raw[k]).rem_euclid(border.lattice) == 0 {
+                rise(raw, (from, k), border.rise, &mut out);
                 out.push(k);
+                from = k;
             }
             k = (k + 1) % n;
         }
+        rise(raw, (from, b), border.rise, &mut out);
     }
     out
+}
+
+/// The raw vertices, in order, keeping `a..b` within `limit` of each height it skips (and so of
+/// the raw edge, linear between them).
+fn rise(raw: &[RawVert], (a, b): (usize, usize), limit: f32, out: &mut Vec<usize>) {
+    let n = raw.len();
+    let gap = (b + n - a) % n;
+    if gap < 2 {
+        return;
+    }
+    let (pa, pb) = (raw[a], raw[b]);
+    let from_a = |v: RawVert| ((v.x - pa.x).abs() + (v.z - pa.z).abs()) as f32;
+    let run = from_a(pb).max(1.0);
+    let worst = (1..gap)
+        .map(|j| {
+            let k = (a + j) % n;
+            let t = from_a(raw[k]) / run;
+            (k, (raw[k].y - (pa.y + (pb.y - pa.y) * t)).abs())
+        })
+        .max_by(|x, y| x.1.total_cmp(&y.1));
+    if let Some((k, _)) = worst.filter(|w| w.1 > limit) {
+        rise(raw, (a, k), limit, out);
+        out.push(k);
+        rise(raw, (k, b), limit, out);
+    }
 }
 
 /// The kept corners, each with its leaving edge.

@@ -7,13 +7,14 @@ use super::contour::{walk_all, EDGE};
 use super::detail::{detail, edge_points, strictly_inside, Sample};
 use super::merge::{connect, merge};
 use super::regions::monotone;
-use super::simplify::simplify;
+use super::simplify::{simplify, Border};
 use super::triangulate::triangulate;
 use super::{
     tree, DetailVert, PolyDetail, PolyVert, TilePolyMesh, BORDER_CUT, DETAIL_MAX_ERROR_CELLS,
     MAX_EDGE_ERROR,
 };
 use crate::bake::CellRect;
+use crate::poly::BORDER_RISE_OF_STEP;
 use crate::{NavigationGraph, SpanGrid, TileKey};
 
 const MAX_POLYS: usize = 0x7fff;
@@ -38,14 +39,17 @@ fn outline(g: &SpanGrid, key: TileKey) -> (Vec<Contour>, Regions) {
     for (i, &r) in reg.iter().enumerate() {
         area.entry(r).or_insert(compact.spans[i].area);
     }
-    let lattice = (BORDER_CUT / g.grid_spacing).round() as i32;
+    let border = Border {
+        lattice: (BORDER_CUT / g.grid_spacing).round() as i32,
+        rise: BORDER_RISE_OF_STEP * g.max_step,
+    };
     let walked = walk_all(g, &compact, &reg);
     let contours = walked
         .into_iter()
         .map(|(region, raw)| Contour {
             area: area.get(&region).copied().unwrap_or(0),
             region,
-            verts: simplify(&raw, MAX_EDGE_ERROR, lattice),
+            verts: simplify(&raw, MAX_EDGE_ERROR, border),
         })
         .filter(|c| c.verts.len() >= 3)
         .collect();

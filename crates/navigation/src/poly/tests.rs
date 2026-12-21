@@ -79,3 +79,21 @@ fn a_removed_tile_cuts_the_path_and_logs_only_its_ring() {
     let path = g.calculate_path(Vec3::new(2.0, 0.0, 5.0), Vec3::new(38.0, 0.0, 5.0));
     assert_eq!(path.status, NavPathStatus::Complete);
 }
+
+#[test]
+fn a_cut_border_s_pieces_join_whole_when_they_wrap_past_vertex_0() {
+    let to = super::PolyRef {
+        tile: (1, 0),
+        poly: 0,
+    };
+    let piece = |edge: usize, z0: f32, z1: f32| super::Portal {
+        to,
+        edge,
+        a: Vec3::new(32.0, 0.0, z0),
+        b: Vec3::new(32.0, 0.0, z1),
+    };
+    // Edges e4, e5, e0 run on along the border; a polygon's portals come out e0 first.
+    let found = vec![piece(0, 8.0, 12.0), piece(4, 0.0, 4.0), piece(5, 4.0, 8.0)];
+    let open = super::join_pieces(found).expect("one opening");
+    assert_eq!((open.a.z, open.b.z), (0.0, 12.0), "all 12 m of it");
+}

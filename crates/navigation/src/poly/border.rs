@@ -1,13 +1,16 @@
-//! Two tiles join where a border edge of one overlaps a border edge of the other on the shared
-//! line, at heights within a step at both ends of the overlap.
+//! Tiles join where their border edges overlap, over the part within a step in height.
 
 use glam::Vec3;
 
 use super::{PolyRef, Portal, SIDE};
+
+/// Of `max_step`: a border edge's most height error (`polymesh::simplify`). Both tiles read one
+/// corner height where an agent crosses, so they differ by at most `2 × 0.25 × max_step`, a step.
+pub(crate) const BORDER_RISE_OF_STEP: f32 = 0.25;
 use crate::polymesh::TILE_EDGE;
 use crate::{NavigationGraph, TileKey};
 
-/// Distances along a border: z for a side on x, x for a side on z.
+/// Along a border: z on an x side, x on a z side.
 #[derive(Clone, Copy)]
 struct Line(bool);
 
@@ -33,14 +36,14 @@ impl Line {
         (self.at(p).min(self.at(q)), self.at(p).max(self.at(q)))
     }
 
-    /// The stretch of `ours` that `theirs` overlaps within `step` of height, running as `ours`.
+    /// The stretch of `ours` that `theirs` overlaps within `step`, running as `ours`.
     fn overlap(self, ours: (Vec3, Vec3), theirs: (Vec3, Vec3), step: f32) -> Option<(Vec3, Vec3)> {
         let ((lo, hi), (lo2, hi2)) = (self.span(ours), self.span(theirs));
-        let (s0, s1) = (lo.max(lo2), hi.min(hi2));
-        let near = |t: f32| (self.height(ours, t) - self.height(theirs, t)).abs() <= step;
-        if s1 - s0 <= 1e-4 || !(near(s0) && near(s1)) {
-            return None;
-        }
+        let (s0, s1) = within(
+            (lo.max(lo2), hi.min(hi2)),
+            |t| self.height(ours, t) - self.height(theirs, t),
+            step,
+        )?;
         let (a, b) = ours;
         let point = |t: f32| {
             let run = self.at(b) - self.at(a);
@@ -62,8 +65,26 @@ impl Line {
     }
 }
 
+/// Where in `s0..s1` the linear `|gap| <= step`.
+fn within((s0, s1): (f32, f32), gap: impl Fn(f32) -> f32, step: f32) -> Option<(f32, f32)> {
+    if s1 - s0 <= 1e-4 {
+        return None;
+    }
+    let (g0, g1) = (gap(s0), gap(s1));
+    let (lo, hi) = match g1 != g0 {
+        true => {
+            let (u, v) = ((-step - g0) / (g1 - g0), (step - g0) / (g1 - g0));
+            (u.min(v).max(0.0), u.max(v).min(1.0))
+        }
+        false if g0.abs() <= step => (0.0, 1.0),
+        false => return None,
+    };
+    let (a, b) = (s0 + (s1 - s0) * lo, s0 + (s1 - s0) * hi);
+    (b - a > 1e-4).then_some((a, b))
+}
+
 impl NavigationGraph {
-    /// The portals over border edge `e` (`a..b`) of a polygon of `tile`, on `side`.
+    /// The portals over border edge `e` of a `tile` polygon, on `side`.
     pub(super) fn border_portals(
         &self,
         tile: TileKey,

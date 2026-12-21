@@ -7,6 +7,7 @@ mod log;
 
 use glam::{Vec2, Vec3};
 
+pub(crate) use border::BORDER_RISE_OF_STEP;
 pub(crate) use links::PolyLinks;
 pub(crate) use log::PolyLog;
 
@@ -175,24 +176,30 @@ impl NavigationGraph {
         out
     }
 
-    /// Touching portals to one polygon (a cut border) are one opening.
+    /// Touching portals to one polygon (a cut border) are one opening, in any order found.
     pub(crate) fn portal_between(&self, a: PolyRef, b: PolyRef) -> Option<Portal> {
-        let mut found = self.portals(a).into_iter().filter(|p| p.to == b);
-        let mut open = found.next()?;
-        for q in found {
-            let joins = |x: Vec3, y: Vec3| x.distance(y) < 1e-3;
-            if joins(open.b, q.a) {
-                open.b = q.b;
-            } else if joins(q.b, open.a) {
-                open.a = q.a;
-            } else if joins(open.a, q.a) {
-                open.a = q.b;
-            } else if joins(open.b, q.b) {
-                open.b = q.a;
-            }
-        }
-        Some(open)
+        join_pieces(self.portals(a).into_iter().filter(|p| p.to == b).collect())
     }
+}
+
+fn join_pieces(mut rest: Vec<Portal>) -> Option<Portal> {
+    let joins = |x: Vec3, y: Vec3| x.distance(y) < 1e-3;
+    let mut open = (!rest.is_empty()).then(|| rest.remove(0))?;
+    while let Some(i) = rest.iter().position(|q| {
+        joins(open.b, q.a) || joins(q.b, open.a) || joins(open.a, q.a) || joins(open.b, q.b)
+    }) {
+        let q = rest.swap_remove(i);
+        if joins(open.b, q.a) {
+            open.b = q.b;
+        } else if joins(q.b, open.a) {
+            open.a = q.a;
+        } else if joins(open.a, q.a) {
+            open.a = q.b;
+        } else {
+            open.b = q.a;
+        }
+    }
+    Some(open)
 }
 
 #[cfg(test)]
