@@ -12,6 +12,20 @@ from bench import legs
 MAIN, PR = Path("/t/main/bench-scenes"), Path("/t/pr/bench-scenes")
 
 
+def binary(argv):
+    """The leg's binary: the argument before `--project`."""
+    return argv[argv.index("--project") - 1]
+
+
+def cache_of(argv):
+    """The shader cache directory a leg's command sets (both variables must agree)."""
+    nv = next(a for a in argv if a.startswith("__GL_SHADER_DISK_CACHE_PATH="))
+    mesa = next(a for a in argv if a.startswith("MESA_SHADER_CACHE_DIR="))
+    cache = nv.split("=", 1)[1]
+    assert mesa.split("=", 1)[1] == cache
+    return Path(cache)
+
+
 class Legs(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -22,7 +36,7 @@ class Legs(unittest.TestCase):
         ran = []
         done = legs.run(self.plan, self.ask, ["cap", "--"], lambda argv: ran.append(argv) or 0)
         self.assertEqual([leg.name for leg, _ in done], ["main", "pr", "main-again"])
-        self.assertEqual([argv[2] for argv in ran], [str(MAIN), str(PR), str(MAIN)])
+        self.assertEqual([binary(argv) for argv in ran], [str(MAIN), str(PR), str(MAIN)])
         first = str(self.root / "main")
         self.assertNotIn("--before", ran[0])
         for argv in ran[1:]:
@@ -30,8 +44,38 @@ class Legs(unittest.TestCase):
         self.assertEqual([argv[-1] for argv in ran], [first, str(self.root / "pr"), str(self.root / "main-again")])
         for argv in ran:
             self.assertEqual(argv[:2], ["cap", "--"], "each leg in the scope")
+            self.assertEqual(argv[2], "env", "each leg's shader cache set on its command")
             self.assertEqual(argv[argv.index("--set") + 1], "gpu_occlusion_culling=true")
             self.assertEqual(argv[argv.index("--scenes") + 1], "a,b")
+
+    def test_each_leg_gets_a_shader_cache_of_its_own_empty_and_removed_after(self):
+        seen = []
+
+        def runner(argv):
+            cache = cache_of(argv)
+            seen.append((cache, cache.is_dir(), list(cache.iterdir())))
+            return 0
+
+        legs.run(self.plan, self.ask, [], runner)
+        caches = [cache for cache, _, _ in seen]
+        self.assertEqual(len(set(caches)), 3, "two legs never share a cache")
+        for cache, is_dir, contents in seen:
+            self.assertTrue(is_dir)
+            self.assertEqual(contents, [], "empty when the leg starts")
+        for cache in caches:
+            self.assertFalse(cache.exists(), "removed when the run returns")
+            self.assertEqual(cache.parent, self.plan[0].out.parent, "beside the report folder, not in /tmp")
+
+    def test_a_leg_fails_or_stops_and_its_shader_cache_is_still_removed(self):
+        failed = []
+        legs.run(self.plan, self.ask, [], lambda argv: failed.append(cache_of(argv)) or 1)
+        self.assertFalse(failed[0].exists())
+        stopped = []
+        said = lambda leg: "cargo (PID 9)" if leg.name == "pr" else None
+        with self.assertRaises(legs.Stopped):
+            legs.run(self.plan, self.ask, [], lambda argv: stopped.append(cache_of(argv)) or 0, said)
+        self.assertEqual(len(stopped), 1)
+        self.assertFalse(stopped[0].exists())
 
     def test_load_runs_pass_through_only_when_asked(self):
         self.assertNotIn("--load-runs", legs.command(self.plan[0], self.ask))
