@@ -140,7 +140,6 @@ local daylight = light("Daylight", "DirectionalLight", cx, 5, 0)
 Transform.SetRotation(daylight, -45, 20, 0)
 Light.SetIntensity(daylight, 0.7)
 Light.SetCastShadows(daylight, true)
-Graphics.SetShadowCascades(4)
 -- Dynamic pillars, near and far: both inside the cascades.
 Scene.SetStatic(block("Pillar", "wall", cx, 1.5, 0, 0.8, 3.0, 0.8), false)
 Scene.SetStatic(block("Pillar2", "wall", cx + 3.5, 1.5, 0, 0.8, 3.0, 0.8), false)
@@ -165,7 +164,7 @@ Scene.AddScript(views, "assets/scripts/viewpoints.lua")
 -- Each viewpoint's own volume, so `make bench-scenes` draws a room as its scenario does.
 for _, camera in ipairs(Scene.GetChildren(views)) do
     Scene.AddComponent(camera, "PostProcessing")
-    Component.Set(camera, "PostProcessing", { ssr = {
+    Component.Set(camera, "PostProcessing", { shadows = { cascades = 4, distance = 60 }, ssr = {
         -- SSR off in the metal room: only its probe is reflected
         active = Scene.GetName(camera) ~= "MetalView", quality = "Custom", tracing = "Mixed", min_smoothness = 0.1,
         trace_dynamic_objects = Scene.GetName(camera) == "MoversView",
