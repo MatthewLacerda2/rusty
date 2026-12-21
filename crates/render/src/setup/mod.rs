@@ -180,6 +180,7 @@ impl Renderer {
             outline: forward.outline,
             wireframe: forward.wireframe,
             prepass_pipeline: forward.prepass_pipeline,
+            overdraw: forward.overdraw,
             ssao,
             grade_bake,
             ssr_rays: Default::default(),

@@ -35,6 +35,10 @@ impl Renderer {
         all.extend(self.shadow_renderer.lazy_pipelines());
         all.extend(self.mip_generator.lazy_pipelines());
         all.push(self.opaque_copy.lazy_pipeline());
+        // The debug view `Camera.SetViewMode` is dev-only: a shipped player builds none of them.
+        if crate::passes::overdraw::WARMED {
+            all.extend(self.overdraw.lazies());
+        }
         all.extend(self.surface_shaders.lazy_pipelines());
         all.extend(self.wireframe.lazy_pipelines());
         if editor_overlays {

@@ -3,6 +3,7 @@ use super::super::{
     TransparentBlend, TransparentPipelines, VelocityPipelines,
 };
 use super::SurfaceShaders;
+use crate::passes::overdraw::{Count, Counting};
 
 /// A batch the prepass leaves out (`BatchKey::in_prepass`: an unlit solid) keeps the depth-writing
 /// pipeline.
@@ -16,6 +17,10 @@ pub(crate) enum SolidPass<'a> {
     SsrSurface(&'a TransparentPipelines),
     DepthPostpass(&'a DepthPostpassPipelines, bool),
     MotionPostpass(&'a DepthPostpassPipelines),
+    /// `"Overdraw"`'s count: the standard module's pipelines, or the variant's own where the
+    /// surface has an authored block (its vertices may move, its fragments cut) and a baked
+    /// `fs_overdraw`.
+    Overdraw(&'a Counting, Count),
 }
 
 impl<'a> SolidPass<'a> {
@@ -72,6 +77,11 @@ impl SurfaceShaders {
             SolidPass::DepthPostpass(standard, velocity) => variant
                 .map_or(standard, |v| &v.depth_postpass)
                 .get(velocity, facing),
+            SolidPass::Overdraw(standard, kind) => variant
+                .and_then(|v| v.overdraw.as_ref())
+                .unwrap_or(standard)
+                .get(kind)
+                .get(facing),
             SolidPass::MotionPostpass(standard) => variant
                 .map_or(standard, |v| &v.depth_postpass)
                 .motion(facing),

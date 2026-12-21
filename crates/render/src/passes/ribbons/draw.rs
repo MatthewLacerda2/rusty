@@ -9,7 +9,6 @@ use super::RibbonGlobals;
 use crate::draw::batch::sort::{back_to_front, view_depth};
 use crate::gpu::uniforms::FogUniform;
 use crate::passes::particles::ParticleDraws;
-use crate::postfx::effects::taa;
 use crate::timing::GpuPass;
 use crate::{GpuTexture, RenderView, Renderer};
 use rusty_asset::MapRef;
@@ -118,13 +117,17 @@ impl Renderer {
         let rr = &self.ribbon_renderer;
         {
             let reactive = view.post_fx.taa_reactive().is_some();
+            let counting = crate::passes::overdraw::counts(view).is_some();
             let mut pass = effect_pass(encoder, view, self.gpu_timer.writes(GpuPass::Ribbons));
             pass.set_bind_group(GLOBALS, &rr.globals_bind_group, &[]);
             pass.set_vertex_buffer(0, vertices.slice(..));
             pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
             for (draw, texture) in ribbons.draws.iter().zip(textures) {
                 let tex = texture.as_deref().unwrap_or(&rr.white);
-                pass.set_pipeline(rr.pipeline_for(draw.blend, reactive));
+                pass.set_pipeline(match counting {
+                    true => rr.counting_pipeline(),
+                    false => rr.pipeline_for(draw.blend, reactive),
+                });
                 pass.set_bind_group(TEXTURE, &tex.bind_group, &[]);
                 pass.draw_indexed(draw.first..draw.first + draw.count, 0, 0..1);
             }
@@ -140,7 +143,7 @@ fn effect_pass<'e>(
     encoder.counted_render_pass(&wgpu::RenderPassDescriptor {
         multiview_mask: None,
         label: Some("Ribbon Pass"),
-        color_attachments: &taa::reactive::hdr_attachments(view),
+        color_attachments: &crate::passes::overdraw::attachments(view),
         depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
             view: &view.depth_view,
             depth_ops: Some(wgpu::Operations {

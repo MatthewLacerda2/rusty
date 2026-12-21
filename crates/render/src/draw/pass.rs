@@ -181,7 +181,7 @@ impl Renderer {
         OpaqueOrder::primed(self.primes_by(view, screen_space || self.hiz_culls(cam)))
     }
 
-    fn primes_by(&self, view: &RenderView, prepass: bool) -> bool {
+    pub(crate) fn primes_by(&self, view: &RenderView, prepass: bool) -> bool {
         let on = self.depth_priming && self.priming_recommended;
         // A view's own forward pipeline (the shader preview) has no primed twin.
         on && prepass && !view.has_forward_override()
