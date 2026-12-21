@@ -78,3 +78,21 @@ fn gpu_one_host_serves_two_scenes_at_two_sizes() {
          must reproduce the first shot exactly"
     );
 }
+
+#[test]
+fn region_mean_averages_the_rectangle_cut_to_the_frame() {
+    // 2x2 frame: red, green / blue, white.
+    let pixels = [
+        255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
+    ];
+    let all = super::region_mean(&pixels, (2, 2), (0, 0, 2, 2)).unwrap();
+    assert_eq!(all, [127.5, 127.5, 127.5]);
+    let top_right = super::region_mean(&pixels, (2, 2), (1, 0, 9, 1)).unwrap();
+    assert_eq!(
+        top_right,
+        [0.0, 255.0, 0.0],
+        "a rectangle past the edge is cut to it"
+    );
+    assert!(super::region_mean(&pixels, (2, 2), (2, 0, 1, 1)).is_err());
+    assert!(super::region_mean(&pixels, (2, 2), (0, 0, 0, 1)).is_err());
+}
