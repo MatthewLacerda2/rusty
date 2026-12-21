@@ -272,7 +272,8 @@ shaders and script components are edited by agents like any other code: before
 A shader splits through **naga_oil modules**, since WGSL has no `#include`. A module
 names itself with `#define_import_path` (`forward::bindings`, `forward::lighting`,
 `sky::noise`) and is listed in `shadergen::compose::MODULES`, in dependency order,
-so every engine shader, bake and preview composes against it. **A name leaves
+so every engine shader, bake and preview composes against it. A debug view mode's file
+and its dispatch come from `VIEW_MODES` instead (`compose::sources`). **A name leaves
 `common` only when common alone calls it** (`sky_fbm`): a baked shader on disk
 imports from it by name. One with its recipe beside it is re-baked against the
 engine's current shaders at its next load (`shadergen::rebake`, #1638), but a

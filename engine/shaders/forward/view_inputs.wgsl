@@ -36,6 +36,9 @@ struct ViewInputs {
     mip: f32,
     // `LodLevel`'s level, -1 none.
     lod: i32,
+    // `LightmapDensity`: the raw lightmap UV (xy), the edge in texels the next bake gives the
+    // mesh (z, 0 for none), and 1 when the packer held that edge at the page's cap (w).
+    density: vec4<f32>,
 };
 
 // A count from 0 to 1 on a ramp: dark grey at 0, then blue, green, yellow and red at 1.

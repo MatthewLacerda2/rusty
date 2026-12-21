@@ -1,0 +1,86 @@
+//! The lightmap density the next bake would give a mesh, for the `"LightmapDensity"` view.
+
+use glam::Vec3;
+use rusty_asset::MapRef;
+use rusty_components::MeshComponent;
+use rusty_scene::lighting::settings::BakeSettings;
+use rusty_scene::Scene;
+
+use super::atlas::max_map_edge;
+use super::input::{drawn_runs, BakeMesh, BakeRun, BakeScene, MapEncoding};
+use super::raster::{lightmap_size, MIN_RESOLUTION};
+
+impl BakeMesh {
+    pub fn of_entity(
+        scene: &Scene,
+        id: u32,
+        mesh: &MeshComponent,
+        indices: Vec<u32>,
+        runs: Vec<BakeRun>,
+    ) -> Self {
+        let matrix = scene.world.local_to_world(id);
+        let normal_matrix = matrix.inverse().transpose();
+        BakeMesh {
+            entity: id,
+            positions: mesh
+                .vertices
+                .iter()
+                .map(|v| matrix.transform_point3(Vec3::from(v.position)))
+                .collect(),
+            normals: mesh
+                .vertices
+                .iter()
+                .map(|v| {
+                    let n = normal_matrix.transform_vector3(Vec3::from(v.normal));
+                    n.try_normalize().unwrap_or(Vec3::Y)
+                })
+                .collect(),
+            lightmap_uvs: mesh.vertices.iter().map(|v| v.lightmap_uv.into()).collect(),
+            indices,
+            runs,
+            cast_shadows: mesh.cast_shadows,
+            scale_in_lightmap: mesh.scale_in_lightmap,
+            receive_gi: mesh.receive_gi,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Density {
+    pub edge: u32,
+    pub clamped: bool,
+}
+
+impl BakeScene {
+    pub fn density(scene: &Scene, id: u32, settings: &BakeSettings) -> Density {
+        let none = Density::default();
+        let Some(mesh) = scene.world.mesh(id) else {
+            return none;
+        };
+        if !Self::takes_mesh(scene, id) || mesh.is_skinned() {
+            return none;
+        }
+        let (indices, runs) = drawn_runs(scene, id, &mesh, &no_maps);
+        if indices.is_empty() {
+            return none;
+        }
+        let bake = BakeMesh::of_entity(scene, id, &mesh, indices, runs);
+        if !bake.receives_lightmap() {
+            return none;
+        }
+        let texels = settings.texels_per_unit * bake.scale_in_lightmap;
+        let max = max_map_edge(settings.page());
+        let Some(edge) = lightmap_size(&bake, texels, max) else {
+            return none;
+        };
+        let wanted = lightmap_size(&bake, texels, u32::MAX).unwrap_or(edge);
+        Density {
+            edge,
+            clamped: wanted > max.max(MIN_RESOLUTION),
+        }
+    }
+}
+
+fn no_maps(_: &MapRef, _: MapEncoding) -> Option<Vec3> {
+    None
+}

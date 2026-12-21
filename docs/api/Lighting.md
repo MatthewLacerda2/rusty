@@ -740,6 +740,8 @@ lighting settings (above), whose defaults are the ones listed here.
   the mesh gets **no lightmap** and reads the **light probes** at runtime, as in Unity,
   while still blocking and bouncing light in the bake as its `cast_shadows` says. A
   value read from a file is held to the same range when the scene or prefab loads.
+  Before a bake, `"LightmapDensity"` ([`Camera`](Camera.md)) shows the texel size each mesh would
+  get from `texelsPerUnit` and this field, so a density is chosen without spending one.
 - **Receive Global Illumination** (Unity's *MeshRenderer* setting): where a static mesh
   takes its baked indirect light from, the Mesh component's `receive_gi` field,
   `"Lightmaps"` (the default, and what a file without it reads) or `"LightProbes"`,

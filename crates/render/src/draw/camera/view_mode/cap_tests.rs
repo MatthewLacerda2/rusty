@@ -82,3 +82,29 @@ fn only_the_masking_helpers_read_the_packed_proxy_value_raw() {
         }
     }
 }
+
+/// `ObjectData::in_bake` packs three things (`render::gpu::uniforms`'s `pack_in_bake`), so a
+/// shader reads it only through its helpers, never raw.
+#[test]
+fn only_the_in_bake_helpers_read_the_packed_value_raw() {
+    let dir = rusty_core::project::checkout().join("engine/shaders");
+    let mut all = Vec::new();
+    shaders(&dir, &mut all);
+    for (path, text) in &all {
+        for (n, line) in text.lines().enumerate() {
+            if !line.contains(".in_bake") || line.trim_start().starts_with("//") {
+                continue;
+            }
+            let helper = ["in_bake_flag(", "in_bake_clamped(", "lightmap_edge("]
+                .iter()
+                .any(|h| line.contains(h));
+            assert!(
+                helper,
+                "{}:{}: reads `in_bake` raw: {}",
+                path.display(),
+                n + 1,
+                line.trim()
+            );
+        }
+    }
+}

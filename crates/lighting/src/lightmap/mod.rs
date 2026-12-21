@@ -7,6 +7,7 @@
 
 mod atlas;
 mod bake;
+mod density;
 use rusty_scene::lighting::page::encode;
 mod filter;
 mod input;
@@ -33,6 +34,7 @@ pub use bake::{
     ChartLight, Lightmap, LightmapDenoiser, Pass, PassAsk, PassProgress, PassSamples, PassSink,
     PassTracer, ASSEMBLE_ALONE, VIEW_BATCH,
 };
+pub use density::Density;
 pub use encode::{
     decode_direction, decode_mask, decode_rgbm, encode_directions, encode_masks, encode_texels,
 };
@@ -78,6 +80,8 @@ mod casting_tests;
 mod coverage_tests;
 #[cfg(test)]
 mod denoise_tests;
+#[cfg(test)]
+mod density_tests;
 #[cfg(test)]
 mod direction_tests;
 #[cfg(test)]

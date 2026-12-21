@@ -15,7 +15,7 @@ mod ambient_skybox_gpu_tests;
 #[cfg(test)]
 mod procedural_sky_gpu_tests;
 
-pub(crate) use instance::{InstanceData, ObjectData};
+pub(crate) use instance::{pack_in_bake, InstanceData, ObjectData};
 pub(crate) use material::{
     DetailUniform, DrawUniform, LevelMapsUniform, MappingUniform, MaterialData, SurfaceUniform,
     MATERIAL_DATA_WORDS,

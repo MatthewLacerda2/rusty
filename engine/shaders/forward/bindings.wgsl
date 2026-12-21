@@ -105,6 +105,7 @@ fn lod_level_of(packed: u32) -> i32 {
     return i32(packed >> 28u) - 1;
 }
 
+
 @group(0) @binding(0)
 var<uniform> camera: CameraUniforms;
 
