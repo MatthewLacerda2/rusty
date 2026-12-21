@@ -29,6 +29,7 @@ if not Harness.Render() then
 end
 Harness.Expect(Graphics.GetExposureMode() == "Fixed", "the exposure is fixed")
 Harness.Screenshot("cache/test/shots/floor_view.png")
+Harness.Expect(Debug.Stats{ window = 1 }.ssr_ray_texels.last > 0, "the room's volume traces SSR rays")
 
 -- The spot shows in the panel at its mirror image.
 local image_x = 2 * PANEL_X - SPOT[1]

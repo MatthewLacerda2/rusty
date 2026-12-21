@@ -34,7 +34,9 @@ Harness.Screenshot("cache/test/shots/movers_off.png")
 local on, on_stats = frame(true)
 Harness.Screenshot("cache/test/shots/movers_on.png")
 Harness.Log(string.format("mirror band: off %.1f, on %.1f; moving rebuilds off %s on %s", off, on, tostring(off_stats.ray_moving_rebuilds.last), tostring(on_stats.ray_moving_rebuilds.last)))
+-- lavapipe: off 42.4, on 104.1.
 Harness.Expect(on > off + 3, string.format("the movers show in the mirror only with the switch on (off %.1f, on %.1f)", off, on))
+Harness.Expect(on_stats.ssr_ray_texels.last > 0, "the room's volume traces SSR rays")
 Harness.Expect(off_stats.ray_moving_rebuilds.last == 0, "the switch off rebuilds no moving ray tree")
 Harness.Expect(on_stats.ray_moving_rebuilds.last >= 1, "the switch on rebuilds it the frame the movers moved")
 

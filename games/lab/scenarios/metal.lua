@@ -23,6 +23,6 @@ local sr, sg, sb = patch(49.0, 1.0, -1.5, 25)
 local pr, pg, pb = patch(49.0, 1.5, 3.0, 10)
 local function green(r, g, b) return g > 1.3 * r and g > 1.3 * b end
 Harness.Log(string.format("sphere rgb %.0f/%.0f/%.0f, panel rgb %.0f/%.0f/%.0f", sr, sg, sb, pr, pg, pb))
--- Measured on lavapipe (llvmpipe): see the PR.
+-- lavapipe: sphere 112/235/124, panel 148/233/152.
 Harness.Expect(green(sr, sg, sb) and sg > 30, "the steel sphere shows the probe's green")
 Harness.Expect(green(pr, pg, pb) and pg > 30, "the brushed panel shows the probe's green")

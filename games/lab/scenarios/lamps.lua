@@ -43,6 +43,6 @@ local without_lamp = floor_luma(98.0, 2.0, 5)
 Harness.Log(string.format("floor under the point lamp %.1f, lamp off %.1f", with_lamp, without_lamp))
 
 -- lavapipe: shadows 80.3 and 118.0 against 138.2 and 149.8; lamp floor 129.3, 40.0 off.
-Harness.Expect(near_dark < 0.9 * near_lit, "the near pillar's shadow is darker than the floor beside it")
+Harness.Expect(near_dark < 0.75 * near_lit, "the near pillar's shadow is darker than the floor beside it")
 Harness.Expect(far_dark < 0.9 * far_lit, "the far pillar's shadow is darker than the floor beside it")
 Harness.Expect(with_lamp > 1.5 * without_lamp, "a point lamp lights its floor: darker with it off")

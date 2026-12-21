@@ -112,7 +112,8 @@ impl CaptureHost {
         Ok(Some(frame))
     }
 
-    /// `Harness.Mean`: the mean colour (0 to 255) of a rectangle of the last drawn frame.
+    /// `Harness.Mean`: the mean colour (0 to 255) of a rectangle of the last drawn frame, as the
+    /// PNG holds it: display-encoded, after the post effects and tonemapping.
     pub fn mean_rgb(&self, x: u32, y: u32, width: u32, height: u32) -> Result<[f64; 3], String> {
         let (Some(renderer), Some(view)) = (self.renderer.as_ref(), self.view.as_ref()) else {
             return Err("capture host has no rendered frame to read".to_string());
