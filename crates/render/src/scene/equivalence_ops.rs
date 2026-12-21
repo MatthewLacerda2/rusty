@@ -58,6 +58,12 @@ pub(super) fn r_op() -> impl Strategy<Value = R> {
     ]
 }
 
+/// `texelsPerUnit` moves to one of four densities: a bake setting every retained object's
+/// density reads.
+fn density(scene: &mut Scene, k: u8) {
+    scene.lighting_settings.lightmaps.texels_per_unit = [4.0, 8.0, 16.0, 0.5][k as usize];
+}
+
 pub(super) fn edit(r: &mut Renderer, scene: &mut Scene, op: &R) {
     let pick = |s: &Scene, i: usize| s.world.ids().get(i).copied();
     let kinds = [Primitive::Box, Primitive::Sphere, Primitive::Plane];
@@ -89,9 +95,7 @@ pub(super) fn edit(r: &mut Renderer, scene: &mut Scene, op: &R) {
                 first.and_then(|f| s.world.light(f).map(|c| (*c).clone()));
             s.world.set_light(id, sun.filter(|_| l));
         }),
-        R::Density(k) => {
-            scene.lighting_settings.lightmaps.texels_per_unit = [4.0, 8.0, 16.0, 0.5][k as usize]
-        }
+        R::Density(k) => density(scene, k),
         R::Lightmap(i, l) => on(scene, pick(scene, i), |s, id| match l {
             0 => drop(s.lightmaps.remove(id)),
             1 => s.lightmaps.took_in_baked(id),
