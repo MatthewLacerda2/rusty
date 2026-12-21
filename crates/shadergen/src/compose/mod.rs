@@ -98,9 +98,15 @@ fn read(base: &str, module: &str) -> Result<String, String> {
     std::fs::read_to_string(&path).map_err(|e| format!("cannot read {path}: {e}"))
 }
 
+/// Adds `@builtin(primitive_index)`, which only `wireframe/ids.wgsl` reads.
+fn new_composer() -> Composer {
+    let wanted = naga::valid::Capabilities::default() | naga::valid::Capabilities::PRIMITIVE_INDEX;
+    Composer::default().with_capabilities(wanted)
+}
+
 /// Every engine module, with this thread's view modes.
 pub fn composer_with_common(base: &str) -> Result<Composer, String> {
-    let mut composer = Composer::default();
+    let mut composer = new_composer();
     for (module, source) in sources(base, &rows())? {
         add_engine(&mut composer, &module, &source)?;
     }
@@ -144,9 +150,9 @@ pub fn listed(base: &str) -> Vec<String> {
     out
 }
 
-/// [`composer_with_common`] for an older tree: modules that fail come back with their reason.
+/// [`composer_with_common`] for an older tree: failing modules come back with their reason.
 pub fn composer_lenient(base: &str) -> (Composer, Vec<(String, String)>) {
-    let mut composer = Composer::default();
+    let mut composer = new_composer();
     let mut broken = Vec::new();
     for module in listed(base) {
         if let Err(why) = add_listed(&mut composer, base, &module) {

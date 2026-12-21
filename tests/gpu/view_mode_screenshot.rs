@@ -21,7 +21,7 @@ Harness.Screenshot(OUT .. "before.png")
 Harness.Screenshot(OUT .. "again.png")
 Material.SetColor(ball, {0.2, 0.2, 0.8})
 Harness.Screenshot(OUT .. "after.png")
-Harness.Expect(not pcall(Camera.SetViewMode, nil, "Wireframe"), "an unknown mode")
+Harness.Expect(not pcall(Camera.SetViewMode, nil, "Sepia"), "an unknown mode")
 "#;
 
 fn diff(x: &RgbaImage, y: &RgbaImage) -> f64 {
