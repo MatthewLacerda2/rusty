@@ -22,6 +22,7 @@ fn binaries() -> Vec<(&'static str, Command)> {
         ("game", engine_bin!("game")),
         ("editor-capture", engine_bin!("editor-capture")),
         ("bench-scenes", engine_bin!("bench-scenes")),
+        ("shader-cost", engine_bin!("shader-cost")),
     ]
 }
 

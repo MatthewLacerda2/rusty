@@ -30,6 +30,7 @@ glam = { workspace = true }
 image = { workspace = true }
 ktx2 = { workspace = true }
 log = { workspace = true }
+naga = { workspace = true, features = ["spv-out"] }
 naga_oil = { workspace = true }
 pollster = { workspace = true }
 wgpu = { workspace = true }

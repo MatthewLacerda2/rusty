@@ -14,6 +14,16 @@ pub(crate) fn register_modules(registry: &mut ShaderRegistry) {
     }
 }
 
+/// [`register_modules`] for a tree that may lack one: the first that does not register.
+pub(crate) fn try_register_modules(registry: &mut ShaderRegistry) -> Result<(), String> {
+    for module in POST_EFFECTS.iter().filter_map(|e| e.module) {
+        if !registry.has_module(module) {
+            registry.try_add_module(module)?;
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn module_of(effect: &super::PostEffect) -> &'static str {
     let name = effect.name;
     effect

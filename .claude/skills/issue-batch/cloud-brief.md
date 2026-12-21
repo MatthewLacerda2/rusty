@@ -282,6 +282,10 @@ Beyond what changed, why, the effect and the decisions:
   or two sentences. Say what you did *not* check (motion, a real GPU, cost, taste):
   those stay under *For a human*. Your look catches broken; the operator judges
   good. The independent review treats a missing line as a finding.
+- **A branch that touches `engine/shaders/` runs `make shader-cost BASE=origin/main`**
+  (`docs/testing.md`, *Shader size*) and pastes its **flagged rows** into the PR, or says
+  none were flagged. A flagged shader grew past 10% compiled: name the desktop timing
+  it needs under *For a human*. A signal: it never blocks a ready.
 - **A change that is visible or plays differently is proved on the test game
   that covers it** (`make game-test NAME=<game>`, `docs/testing.md`, *Test
   games*), and the `Looked at` line names the game and its shots. If no game

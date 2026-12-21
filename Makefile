@@ -44,7 +44,7 @@ STAMP := python3 .github/scripts/gate_stamp.py
 
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
-.PHONY: help setup compile-cache check gates quick-gates stamp-begin pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene bench-ab bless-converters fuzz-lock
+.PHONY: help setup compile-cache check gates quick-gates stamp-begin pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene bench-ab shader-cost bless-converters fuzz-lock
 
 help: ## List the verbs
 	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | \
@@ -625,6 +625,13 @@ bench-scenes: ## Benchmark a project's own scenes. make bench-scenes PROJECT=~/g
 ray-scene: ## The ray-traced tree's size, build and 1080p trace time per scene. make ray-scene PROJECT=<dir> [SCENES=a,b]
 	@test -n "$(PROJECT)" || { echo "ray-scene: make ray-scene PROJECT=<project dir> [SCENES=a,b]" >&2; exit 1; }
 	cargo run --release --quiet --features dev --bin bench-scenes -- --project $(PROJECT) $(if $(SCENES),--scenes $(SCENES)) --rays out/bench/scenes
+
+# Compiled shader size per entry point (SPIR-V instructions, and the entry function with its calls
+# inlined), and with BASE=<ref> given (the default BASE of comment-only is not taken) the change against that ref's shaders, each row past +10% flagged.
+# A signal, never a gate, and never in CI; docs/testing.md, *Shader size*. The binary is built from
+# this checkout and reads BASE's engine/shaders from a detached worktree.
+shader-cost: ## Compiled shader size per entry point. make shader-cost [BASE=<ref>]
+	@python3 .github/scripts/shader-cost.py $(if $(filter command line,$(origin BASE)),--base $(BASE))
 
 # A pull request's measured rows (#2381): `main`, the PR's head, `main` again, back to
 # back, each built in a detached worktree of its own; the second `main` leg is each
