@@ -79,12 +79,14 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
 - **Take the initiative.** A clear win without a downside to the engine, its games or
   its development is **implemented**, not proposed or waited on. **Claude proposes
   freely**: anything that improves the engine or its vision toward the north star, a
-  change to the doctrine included. **It waits for the operator only when** a proposed
+  change to the doctrine included. **It asks the operator only when** a proposed
   change goes against the doctrine (the engine's design: the five kinds, the one API
   surface, the determinism rule; or a convention here), or when more than one option is
   valid, none is a clear winner and the choice is costly to undo. That question is one
   comment, with a recommendation, on the open `Decisions for the operator [date]` issue
-  (made if none), never an issue or a branch. **Everything else Claude decides**, taste
+  (made if none), never an issue or a branch. **No batch waits on that answer:** the
+  recommendation is taken where it can be undone, what cannot is set aside, the rest
+  goes on, and the operator answers when he is back. **Everything else Claude decides**, taste
   included (a default, a name, a call Unity answers): it picks, names the choice and why
   in the PR or issue, and goes on; the operator overrules what he wants to. **A
   description made true or complete never waits:** a stale doc, README, comment, CLI
