@@ -10,9 +10,11 @@ pub(crate) fn limit_for_tests(bytes: Option<u64>) {
 }
 
 impl Renderer {
-    /// Held as taken until released; `None` when refused or not yet extracted.
-    pub(crate) fn take_rays(&mut self, scene: &Scene) -> Option<wgpu::BindGroup> {
+    /// Held as taken until released; `None` when refused or not yet extracted. With
+    /// `moving`, the group walks the moving objects' top too, and otherwise empties it.
+    pub(crate) fn take_rays(&mut self, scene: &Scene, moving: bool) -> Option<wgpu::BindGroup> {
         self.refresh_rays(scene.id(), scene)?;
+        self.refresh_moving(scene.id(), scene, moving)?;
         let tree = &mut self.retained.scene_mut(scene.id())?.rays;
         tree.held = true;
         if tree.refused() {
@@ -27,7 +29,10 @@ impl Renderer {
             return None;
         }
         tree.fallback_said = false;
-        tree.bind_group().cloned()
+        match moving {
+            true => tree.moving_bind_group().cloned(),
+            false => tree.bind_group().cloned(),
+        }
     }
 
     pub(crate) fn release_rays(&mut self) {

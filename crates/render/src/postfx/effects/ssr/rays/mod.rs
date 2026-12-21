@@ -32,15 +32,16 @@ pub(crate) struct SsrRays {
     maps: Option<maps::HitMaps>,
     probes: Option<probes::HitProbes>,
     shade: Kept<ShadeKey, wgpu::BindGroup>,
-    /// Map arrays built from nothing, for the tests.
+    /// For the tests: map arrays built from nothing, layers packed, the statics' and the
+    /// moving objects' probe blends computed.
     #[cfg(test)]
     maps_builds: u32,
-    /// Layers of the map array packed, for the tests.
     #[cfg(test)]
     layers_packed: usize,
-    /// Probe blends computed, for the tests.
     #[cfg(test)]
     probe_builds: u32,
+    #[cfg(test)]
+    moving_probe_builds: u32,
 }
 
 impl SsrRays {
@@ -59,6 +60,11 @@ pub(crate) fn traces(post: PostSource, graphics: GraphicsSettings, full: bool) -
     mixed && super::ssr_enabled(post, graphics, full)
 }
 
+fn dynamic_objects(post: PostSource, graphics: GraphicsSettings) -> bool {
+    let ssr = post.volume.map(|vc| &vc.ssr);
+    ssr.is_some_and(|ssr| super::march(ssr, graphics).trace_dynamic_objects)
+}
+
 impl Renderer {
     /// Before any pass records.
     pub(crate) fn begin_ssr_rays(&mut self, scene: &Scene, post: PostSource, editor_mode: bool) {
@@ -73,7 +79,8 @@ impl Renderer {
             return;
         }
         self.ssr_rays.owner = Some(scene.id());
-        self.ssr_rays.tree = self.take_rays(scene);
+        let moving = dynamic_objects(post, graphics);
+        self.ssr_rays.tree = self.take_rays(scene, moving);
         if self.ssr_rays.tree.is_some() {
             self.refresh_ray_maps(scene);
         }
@@ -157,6 +164,10 @@ impl Renderer {
 
     pub(crate) fn ssr_probe_builds(&self) -> u32 {
         self.ssr_rays.probe_builds
+    }
+
+    pub(crate) fn ssr_moving_probe_builds(&self) -> u32 {
+        self.ssr_rays.moving_probe_builds
     }
 
     pub(crate) fn ssr_layers_packed(&self) -> usize {

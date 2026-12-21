@@ -42,6 +42,7 @@ pub struct Ssr {
     pub ray_min_smoothness: f32,
     pub ray_length: f32,
     pub trace_resolution_divisor: u32,
+    pub trace_dynamic_objects: bool,
 }
 
 impl Ssr {
@@ -76,6 +77,7 @@ impl Default for Ssr {
             ray_min_smoothness: 0.7,
             ray_length: 50.0,
             trace_resolution_divisor: 2,
+            trace_dynamic_objects: false,
         }
     }
 }

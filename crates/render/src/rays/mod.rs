@@ -6,6 +6,8 @@ pub(crate) mod build;
 mod frame;
 mod gpu;
 mod mesh;
+mod moving;
+mod place;
 #[cfg(any(test, feature = "dev"))]
 pub mod probe;
 mod top;
@@ -46,6 +48,7 @@ pub struct RayTree {
     held: bool,
     fallback_said: bool,
     generation: u64,
+    moving: moving::Moving,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -68,11 +71,17 @@ impl RayTree {
         self.stale = true;
     }
 
-    /// As on the GPU, every kept mesh included.
+    /// The meshes placed or on the GPU: as there until a mover brings one.
     #[cfg(any(test, feature = "dev"))]
     pub(crate) fn packed(&self) -> Packed {
-        let meshes = self.meshes.iter().map(|(&h, (_, t))| (h, t));
-        top::pack(meshes, &self.placed, true).0
+        let used = self.used();
+        let held = |h: &MeshHandle| self.gpu.as_ref().is_some_and(|g| g.roots.contains_key(h));
+        let meshes = self
+            .meshes
+            .iter()
+            .filter(|(h, _)| used.contains(h) || held(h));
+        let meshes = meshes.map(|(&h, (_, t))| (h, t));
+        top::pack(meshes, (&self.placed, &self.moving.placed), true).0
     }
 
     /// Only placed meshes: what a fresh build holds.
@@ -80,7 +89,8 @@ impl RayTree {
     fn placed_only(&self) -> Packed {
         let placed = |h: &MeshHandle| self.placed.iter().any(|p| p.mesh == *h);
         let meshes = self.meshes.iter().filter(|(h, _)| placed(h));
-        top::pack(meshes.map(|(&h, (_, t))| (h, t)), &self.placed, true).0
+        let meshes = meshes.map(|(&h, (_, t))| (h, t));
+        top::pack(meshes, (&self.placed, &[]), true).0
     }
 
     #[cfg(any(test, feature = "dev"))]
@@ -199,21 +209,24 @@ impl Renderer {
         Some(())
     }
 
-    /// Only the top when `top_only` and it fits; an empty tree when refused.
+    /// In place when `top_only` can; else whole.
     fn upload_rays(&self, tree: &mut RayTree, top_only: bool, id: SceneId) {
         let layout = self.retained.ray_layout(&self.device);
         let gpu = (&self.device, &self.queue, layout);
-        let meshes = || tree.meshes.iter().map(|(&h, (_, t))| (h, t));
-        let kept = tree
-            .gpu
-            .take()
-            .filter(|_| top_only && tree.refused.is_none());
-        let kept = kept.and_then(|k| {
-            let (top, geometry) = top::pack(meshes(), &tree.placed, false);
-            k.top(gpu, &top, geometry)
-        });
+        let held = top_only && tree.refused.is_none() && tree.missing(&tree.placed).is_empty();
+        let kept = tree.gpu.take().filter(|_| held);
+        let kept = kept.and_then(|mut k| (k.top(gpu, &tree.placed) == Ok(true)).then_some(k));
+        let used = tree.used();
+        let meshes = || {
+            let meshes = tree.meshes.iter().filter(|(h, _)| used.contains(h));
+            meshes.map(|(&h, (_, t))| (h, t))
+        };
+        let tops = (&tree.placed[..], &tree.moving.placed[..]);
         let uploaded = kept.map_or_else(
-            || gpu::GpuTree::whole(gpu, &top::pack(meshes(), &tree.placed, true).0),
+            || {
+                let (whole, at) = top::pack(meshes(), tops, true);
+                gpu::GpuTree::whole(gpu, &whole, (at, top::roots(meshes()).0))
+            },
             Ok,
         );
         match uploaded {
@@ -268,9 +281,13 @@ mod fixtures;
 #[cfg(test)]
 mod frame_gpu_tests;
 #[cfg(test)]
+mod grow_gpu_tests;
+#[cfg(test)]
 mod kept_gpu_tests;
 #[cfg(test)]
 mod limit_gpu_tests;
+#[cfg(test)]
+mod moving_gpu_tests;
 #[cfg(test)]
 mod trace_gpu_tests;
 #[cfg(test)]

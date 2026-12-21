@@ -98,6 +98,11 @@ impl Fixture {
     }
 
     pub(super) fn packed(&self) -> Packed {
+        self.split(self.objects.len())
+    }
+
+    /// The first `statics` objects in the static top, the rest in the moving one.
+    pub(super) fn split(&self, statics: usize) -> Packed {
         let trees: Vec<MeshTree> = self
             .meshes
             .iter()
@@ -113,9 +118,10 @@ impl Fixture {
             })
             .collect();
         let meshes = trees.iter().enumerate();
+        let (statics, moving) = placed.split_at(statics);
         pack(
             meshes.map(|(i, t)| (MeshHandle(i as u32), t)),
-            &placed,
+            (statics, moving),
             true,
         )
         .0

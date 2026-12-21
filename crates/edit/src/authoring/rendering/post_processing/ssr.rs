@@ -46,6 +46,10 @@ pub fn set_trace_resolution_divisor(vc: &mut PostProcessingComponent, divisor: u
     vc.ssr.trace_resolution_divisor = divisor.clamp(1, MAX_RESOLUTION_DIVISOR);
 }
 
+pub fn set_trace_dynamic_objects(vc: &mut PostProcessingComponent, on: bool) {
+    vc.ssr.trace_dynamic_objects = on;
+}
+
 pub const EFFECT: Effect = Effect {
     name: "ssr",
     field: effect!(ssr, |c, v: Ssr| {
@@ -59,6 +63,7 @@ pub const EFFECT: Effect = Effect {
         set_ray_min_smoothness(c, v.ray_min_smoothness);
         set_ray_length(c, v.ray_length);
         set_trace_resolution_divisor(c, v.trace_resolution_divisor);
+        set_trace_dynamic_objects(c, v.trace_dynamic_objects);
     }),
     knobs: &[
         Knob {

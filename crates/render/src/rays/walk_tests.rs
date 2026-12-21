@@ -117,3 +117,24 @@ fn a_ray_stops_at_its_reach() {
     assert!(trace_closest(&p, Vec3::Z * 5.0, -Vec3::Z, 4.4).is_none());
     assert!(!trace_any(&p, Vec3::Z * 5.0, -Vec3::Z, 4.4));
 }
+
+#[test]
+fn objects_split_across_both_tops_are_hit_as_in_one() {
+    for f in Fixture::all() {
+        let (one, split) = (f.packed(), f.split(f.objects.len() / 2));
+        assert_ne!(split.header.moving, super::top::NONE, "{}", f.name);
+        for (o, d, reach) in rays(&f, 400) {
+            let (a, b) = (
+                trace_closest(&one, o, d, reach),
+                trace_closest(&split, o, d, reach),
+            );
+            assert_eq!(
+                a.map(|h| (h.t, h.slot)),
+                b.map(|h| (h.t, h.slot)),
+                "{}",
+                f.name
+            );
+            assert_eq!(trace_any(&split, o, d, reach), b.is_some());
+        }
+    }
+}

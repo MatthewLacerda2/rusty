@@ -63,6 +63,8 @@ pub struct SsrQuality {
     /// *Mixed*: the traced rays run at this divisor of the march's resolution (1 full, 2 half;
     /// at most `MAX_RESOLUTION_DIVISOR`).
     pub trace_resolution_divisor: u32,
+    /// *Mixed*: the rays also hit rigid moving objects (a second, small tree over them).
+    pub trace_dynamic_objects: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

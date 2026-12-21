@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use glam::{Mat4, Vec3};
 
 use super::build::{build, Leaf, Node, INSTANCES};
@@ -46,15 +48,17 @@ pub(crate) struct Instance {
     pub runs: u32,
 }
 
+/// Each top's root, or [`NONE`].
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct Header {
     pub top: u32,
     pub instances: u32,
-    pub pad: [u32; 2],
+    pub moving: u32,
+    pub pad: u32,
 }
 
-/// The whole tree as the GPU holds it: every mesh's nodes, then the top's.
+/// As the GPU holds it: the meshes' nodes, the static top's, the moving top's.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Packed {
     pub header: Header,
@@ -70,6 +74,7 @@ impl Packed {
     pub(crate) fn empty() -> Self {
         let header = Header {
             top: NONE,
+            moving: NONE,
             ..Header::default()
         };
         Self {
@@ -113,18 +118,61 @@ fn slot_face(slot: &crate::scene::SlotDraw) -> u32 {
     code | slot.key.record << face::RECORD_SHIFT
 }
 
-/// Packs `meshes` and the top over `placed`, and the meshes' node count; without
-/// `whole`, only the top's nodes and no triangle.
-pub(crate) fn pack<'a>(
-    meshes: impl Iterator<Item = (MeshHandle, &'a MeshTree)>,
-    placed: &[Placed],
-    whole: bool,
-) -> (Packed, u32) {
-    let mut p = Packed::default();
-    let mut roots = std::collections::BTreeMap::new();
-    let (mut node_base, mut tri_base) = (0, 0);
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Bases {
+    pub node: u32,
+    pub instance: u32,
+    pub face: u32,
+}
+
+pub(crate) type Roots = BTreeMap<MeshHandle, Option<(u32, Node)>>;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Top {
+    pub root: u32,
+    pub nodes: Vec<Node>,
+    pub instances: Vec<Instance>,
+    pub faces: Vec<u32>,
+}
+
+impl Top {
+    pub(crate) fn end(&self, at: Bases) -> Bases {
+        Bases {
+            node: at.node + self.nodes.len() as u32,
+            instance: at.instance + self.instances.len() as u32,
+            face: at.face + self.faces.len() as u32,
+        }
+    }
+}
+
+/// And the meshes' node count.
+pub(crate) fn roots<'a>(meshes: impl Iterator<Item = (MeshHandle, &'a MeshTree)>) -> (Roots, u32) {
+    let mut roots = Roots::new();
+    let mut node_base = 0;
     for (handle, tree) in meshes {
-        if whole {
+        roots.insert(handle, tree.nodes.first().map(|n| (node_base, *n)));
+        node_base += tree.nodes.len() as u32;
+    }
+    (roots, node_base)
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Layout {
+    pub geometry: u32,
+    pub moving: Bases,
+}
+
+/// Without `whole`, only the tops' nodes and no triangle.
+pub(crate) fn pack<'a>(
+    meshes: impl Iterator<Item = (MeshHandle, &'a MeshTree)> + Clone,
+    (placed, moving): (&[Placed], &[Placed]),
+    whole: bool,
+) -> (Packed, Layout) {
+    let mut p = Packed::default();
+    let (roots, geometry) = roots(meshes.clone());
+    if whole {
+        let (mut node_base, mut tri_base) = (0, 0);
+        for (_, tree) in meshes {
             let rebased = tree.nodes.iter().map(|&n| Node {
                 first: n.first + if n.count == 0 { node_base } else { tri_base },
                 ..n
@@ -132,44 +180,69 @@ pub(crate) fn pack<'a>(
             p.nodes.extend(rebased);
             p.tris.extend_from_slice(&tree.tris);
             p.uvs.extend_from_slice(&tree.uvs);
+            node_base += tree.nodes.len() as u32;
+            tri_base += tree.tris.len() as u32;
         }
-        let root = tree.nodes.first().map(|n| (node_base, *n));
-        roots.insert(handle, root);
-        node_base += tree.nodes.len() as u32;
-        tri_base += tree.tris.len() as u32;
     }
-    let geometry = node_base;
-    let (mut instances, mut bounds) = (Vec::new(), Vec::new());
+    let at = Bases {
+        node: geometry,
+        ..Bases::default()
+    };
+    let statics = top(&roots, placed, at);
+    let after = statics.end(at);
+    let moving = top(&roots, moving, after);
+    p.header = Header {
+        top: statics.root,
+        instances: after.instance + moving.instances.len() as u32,
+        moving: moving.root,
+        pad: 0,
+    };
+    for t in [statics, moving] {
+        p.nodes.extend(t.nodes);
+        p.instances.extend(t.instances);
+        p.faces.extend(t.faces);
+    }
+    let layout = Layout {
+        geometry,
+        moving: after,
+    };
+    (p, layout)
+}
+
+pub(crate) fn top(roots: &Roots, placed: &[Placed], at: Bases) -> Top {
+    let (mut instances, mut bounds, mut faces) = (Vec::new(), Vec::new(), Vec::new());
     for o in placed {
         let Some(&Some((root, node))) = roots.get(&o.mesh) else {
             continue;
         };
-        let (instance, bound) = instance(o, (root, node), p.faces.len() as u32);
+        let (instance, bound) = instance(o, (root, node), at.face + faces.len() as u32);
         instances.push(instance);
         bounds.push(bound);
-        p.faces.extend_from_slice(&o.faces);
+        faces.extend_from_slice(&o.faces);
     }
-    let (top, order) = build(&bounds, top_leaf());
-    let base = geometry;
-    let rebased = top.iter().map(|&n| Node {
-        first: n.first + if n.count == 0 { base } else { 0 },
+    if instances.is_empty() {
+        let root = NONE;
+        return Top {
+            root,
+            ..Top::default()
+        };
+    }
+    let (tree, order) = build(&bounds, top_leaf());
+    let nodes = tree.iter().map(|&n| Node {
+        first: n.first + if n.count == 0 { at.node } else { at.instance },
         ..n
     });
-    p.nodes.extend(rebased);
-    p.instances = order.iter().map(|&i| instances[i as usize]).collect();
-    for leaf in top.iter().filter(|n| n.count > 1) {
+    let mut instances: Vec<Instance> = order.iter().map(|&i| instances[i as usize]).collect();
+    for leaf in tree.iter().filter(|n| n.count > 1) {
         let followed = leaf.first as usize..(leaf.first + leaf.count - 1) as usize;
-        p.instances[followed]
-            .iter_mut()
-            .for_each(|i| i.runs |= MORE);
+        instances[followed].iter_mut().for_each(|i| i.runs |= MORE);
     }
-    let top = if p.instances.is_empty() { NONE } else { base };
-    p.header = Header {
-        top,
-        instances: p.instances.len() as u32,
-        pad: [0; 2],
-    };
-    (p, geometry)
+    Top {
+        root: at.node,
+        nodes: nodes.collect(),
+        instances,
+        faces,
+    }
 }
 
 fn instance(o: &Placed, (root, node): (u32, Node), faces: u32) -> (Instance, (Vec3, Vec3)) {
