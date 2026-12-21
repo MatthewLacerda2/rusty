@@ -18,6 +18,7 @@ pub(crate) enum Count {
 }
 
 /// One module's counting pipelines: a variant's own vertex stage must test the depth it wrote.
+/// A variant's set is built on the mode's first use, never warmed.
 pub(crate) struct Counting {
     primed: FacedPipeline,
     drawn: FacedPipeline,
