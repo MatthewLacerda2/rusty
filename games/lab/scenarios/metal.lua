@@ -1,5 +1,7 @@
--- A metal sphere and a rough metal panel under a bright reflection probe: both pick
--- up the probe, neither is black.
+-- A metal sphere and a rough metal panel under a bright reflection probe, in a room whose
+-- walls are saturated green (no sky or lamp in the lab is): with SSR off for this room the
+-- probe is all the metals reflect, so they must show its green, and a missing probe shows
+-- grey or black.
 
 Harness.Step(2)
 Camera.SetPosition(44.5, 1.6, -3.5)
@@ -11,14 +13,14 @@ if not Harness.Render() then
     return
 end
 Harness.Screenshot("cache/test/shots/metal_view.png")
-local function luma(x, y, w, h)
-    local r, g, b = Harness.Mean(x, y, w, h)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+local function patch(x, y, z, half)
+    local sx, sy = Camera.WorldToScreen(x, y, z)
+    return Harness.Mean(math.floor(sx) - half, math.floor(720 - sy) - half, 2 * half, 2 * half)
 end
-local sx, sy = Camera.WorldToScreen(49.0, 1.0, -1.5)
-local sphere = luma(math.floor(sx) - 25, math.floor(720 - sy) - 25, 50, 50)
-local px, py = Camera.WorldToScreen(49.0, 1.5, 3.0)
-local panel = luma(math.floor(px) - 10, math.floor(720 - py) - 10, 20, 20)
-Harness.Log(string.format("sphere %.1f, panel %.1f", sphere, panel))
-Harness.Expect(sphere > 30, "the steel sphere reflects the probe")
-Harness.Expect(panel > 30, "the brushed panel reflects the probe")
+local sr, sg, sb = patch(49.0, 1.0, -1.5, 25)
+local pr, pg, pb = patch(49.0, 1.5, 3.0, 10)
+local function green(r, g, b) return g > 1.3 * r and g > 1.3 * b end
+Harness.Log(string.format("sphere rgb %.0f/%.0f/%.0f, panel rgb %.0f/%.0f/%.0f", sr, sg, sb, pr, pg, pb))
+-- Measured on lavapipe (llvmpipe): see the PR.
+Harness.Expect(green(sr, sg, sb) and sg > 30, "the steel sphere shows the probe's green")
+Harness.Expect(green(pr, pg, pb) and pg > 30, "the brushed panel shows the probe's green")

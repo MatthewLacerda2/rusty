@@ -34,28 +34,32 @@ local function noise(name, slot, scale, stops)
 end
 
 local rough = noise("floor_mr", "metallic_roughness", 3.0, {
-    { pos = 0.0, color = { 0, 0.15, 0, 1 } }, { pos = 1.0, color = { 0, 0.45, 0, 1 } } })
+    { pos = 0.0, color = { 0, 0.1, 0, 1 } }, { pos = 1.0, color = { 0, 0.5, 0, 1 } } })
 local tiles = noise("floor_base_color", "base_color", 4.0, {
-    { pos = 0.0, color = { 0.45, 0.4, 0.35, 1 } }, { pos = 1.0, color = { 0.8, 0.75, 0.7, 1 } } })
+    { pos = 0.0, color = { 0.04, 0.04, 0.035, 1 } }, { pos = 1.0, color = { 0.1, 0.09, 0.085, 1 } } })
 Material.DefineAsset("wall", { base_color = { 0.7, 0.68, 0.64 }, roughness = 0.9 })
 Material.DefineAsset("mirror", { base_color = { 0.95, 0.95, 0.95 }, metallic = 1.0, roughness = 0.0 })
-Material.DefineAsset("frame", { base_color = { 0.9, 0.85, 0.8 }, metallic = 1.0, roughness = 0.35 })
+Material.DefineAsset("frame", { base_color = { 0.9, 0.08, 0.05 }, metallic = 1.0, roughness = 0.35 })
+Material.DefineAsset("greenwall", { base_color = { 0.1, 0.8, 0.12 }, roughness = 0.9, emissive = { 0.05, 0.9, 0.1 } })
 Material.DefineAsset("gloss", { base_color_map = tiles, roughness_map = rough,
     uv_mapping = "Planar", world_size = 2.0 })
 Material.DefineAsset("steel", { base_color = { 0.95, 0.95, 0.95 }, metallic = 1.0, roughness = 0.05 })
 Material.DefineAsset("brushed", { base_color = { 0.9, 0.9, 0.9 }, metallic = 1.0, roughness = 0.6 })
 Material.DefineAsset("red", { base_color = { 0.9, 0.1, 0.05 }, roughness = 0.5, emissive = { 3.0, 0.4, 0.2 } })
 Material.DefineAsset("blue", { base_color = { 0.1, 0.2, 0.9 }, roughness = 0.5, emissive = { 0.2, 0.5, 3.0 } })
+Material.DefineAsset("dimglow", { base_color = { 1, 1, 1 }, emissive = { 1.0, 1.0, 0.9 } })
 Material.DefineAsset("glow", { base_color = { 1, 1, 1 }, emissive = { 6.0, 6.0, 5.5 } })
 
--- A closed room round (cx, 0, 0).
-local function room(name, cx, floor_material)
+-- `opts.open` leaves the roof off, so the one sun reaches the room.
+local function room(name, cx, floor_material, opts)
+    opts = opts or {}
+    local wall = opts.wall or "wall"
     block(name .. "Floor", floor_material or "wall", cx, -0.1, 0, 2 * W + 0.4, 0.2, 2 * D + 0.4)
-    block(name .. "Ceiling", "wall", cx, H + 0.1, 0, 2 * W + 0.4, 0.2, 2 * D + 0.4)
-    block(name .. "WallW", "wall", cx - W - 0.1, H / 2, 0, 0.2, H, 2 * D)
-    block(name .. "WallE", "wall", cx + W + 0.1, H / 2, 0, 0.2, H, 2 * D)
-    block(name .. "WallN", "wall", cx, H / 2, D + 0.1, 2 * W + 0.4, H, 0.2)
-    block(name .. "WallS", "wall", cx, H / 2, -D - 0.1, 2 * W + 0.4, H, 0.2)
+    if not opts.open then block(name .. "Ceiling", "wall", cx, H + 0.1, 0, 2 * W + 0.4, 0.2, 2 * D + 0.4) end
+    block(name .. "WallW", wall, cx - W - 0.1, H / 2, 0, 0.2, H, 2 * D)
+    block(name .. "WallE", wall, cx + W + 0.1, H / 2, 0, 0.2, H, 2 * D)
+    block(name .. "WallN", wall, cx, H / 2, D + 0.1, 2 * W + 0.4, H, 0.2)
+    block(name .. "WallS", wall, cx, H / 2, -D - 0.1, 2 * W + 0.4, H, 0.2)
 end
 
 local function light(name, kind, x, y, z)
@@ -65,7 +69,6 @@ local function light(name, kind, x, y, z)
     return id
 end
 
--- Room 1: mirror
 local cx = ROOMS.mirror * STEP
 room("Mirror", cx)
 block("Mirror", "mirror", cx - W + 0.03, 1.8, 0, 0.04, 3.0, 8.0)
@@ -80,18 +83,16 @@ end
 local lamp = light("MirrorLamp", "PointLight", cx + 2, 3.0, 0)
 Light.SetIntensity(lamp, 40)
 
--- Room 2: floor
 cx = ROOMS.floor * STEP
-room("Floor", cx, "gloss")
+room("Floor", cx, "gloss", { open = true })
 block("Panel", "mirror", cx - 1.0, 1.5, 0, 0.04, 3.0, 6.0)
-local sun = light("FloorSun", "DirectionalLight", cx, 5, 0)
-Light.SetMode(sun, "Mixed")
-Transform.SetRotation(sun, -40, 60, 0)
-Light.SetIntensity(sun, 3.0)
+-- What the floor's grazing specular reflects, through the probe.
+block("FloorGlow", "dimglow", cx + W - 0.05, 1.0, 0, 0.1, 2.0, 8.0)
+local floor_probe = Reflection.Add(cx, 2.0, 0, W - 0.5, H / 2 - 0.2, D - 0.5)
+Reflection.Set(floor_probe, { intensity = 1.0 })
 
--- Room 3: metal
 cx = ROOMS.metal * STEP
-room("Metal", cx)
+room("Metal", cx, nil, { wall = "greenwall" })
 local sphere = Scene.CreateEntity("MetalSphere", "Sphere")
 Transform.SetPosition(sphere, cx + 1.0, 1.0, -1.5)
 Transform.SetLocalScale(sphere, 1.4, 1.4, 1.4)
@@ -104,9 +105,8 @@ end
 local metal_lamp = light("MetalLamp", "PointLight", cx - 2, 3.0, 0)
 Light.SetIntensity(metal_lamp, 30)
 local probe = Reflection.Add(cx, 2.0, 0, W - 0.5, H / 2 - 0.2, D - 0.5)
-Reflection.Set(probe, { intensity = 4.0 })
+Reflection.Set(probe, { intensity = 1.5 })
 
--- Room 4: movers
 cx = ROOMS.movers * STEP
 room("Movers", cx)
 block("MoversMirror", "mirror", cx - W + 0.03, 1.8, 0, 0.04, 3.0, 8.0)
@@ -123,9 +123,8 @@ Scene.AddScript(ball, "assets/scripts/sway.lua", { reach = 1.5, period = 5 })
 local movers_lamp = light("MoversLamp", "PointLight", cx + 1, 3.2, 0)
 Light.SetIntensity(movers_lamp, 40)
 
--- Room 5: lamps
 cx = ROOMS.lamps * STEP
-room("Lamps", cx)
+room("Lamps", cx, nil, { open = true })
 for i, z in ipairs({ -3, 0, 3 }) do
     local area = light("AreaLamp" .. i, "AreaLight", cx - 3, 3.5, z)
     Light.SetAreaSize(area, 1.5, 0.5)
@@ -140,9 +139,11 @@ Transform.SetRotation(daylight, -45, 20, 0)
 Light.SetIntensity(daylight, 2.0)
 Light.SetCastShadows(daylight, true)
 Graphics.SetShadowCascades(4)
+-- Dynamic pillars, near and far: both inside the cascades.
 Scene.SetStatic(block("Pillar", "wall", cx, 1.5, 0, 0.8, 3.0, 0.8), false)
+Scene.SetStatic(block("Pillar2", "wall", cx + 3.5, 1.5, 0, 0.8, 3.0, 0.8), false)
 
--- One viewpoint a room, all active; Play keeps the first.
+-- One camera a room; Play keeps the first.
 local views = Scene.CreateEntity("Viewpoints")
 local VIEWS = {
     { "Mirror", ROOMS.mirror, -0.5, 1.6, 0, 180 },
@@ -159,14 +160,15 @@ for _, v in ipairs(VIEWS) do
     Transform.SetRotation(id, 0, -90 - v[6], 0)
 end
 Scene.AddScript(views, "assets/scripts/viewpoints.lua")
-Scene.AddComponent(Scene.GetChildren(views)[1], "PostProcessing")
-
-Graphics.SetExposureMode("Fixed")
-Graphics.SetExposure(0)
-Graphics.SetSsrActive(true)
-Graphics.SetSsrMinSmoothness(0.1)
-Graphics.SetSsrTracing("Mixed")
-Graphics.SetSsrQuality("Custom")
+-- Each viewpoint's own volume, so `make bench-scenes` draws a room as its scenario does.
+for _, camera in ipairs(Scene.GetChildren(views)) do
+    Scene.AddComponent(camera, "PostProcessing")
+    Component.Set(camera, "PostProcessing", { ssr = {
+        -- SSR off in the metal room: only its probe is reflected
+        active = Scene.GetName(camera) ~= "MetalView", quality = "Custom", tracing = "Mixed", min_smoothness = 0.1,
+        trace_dynamic_objects = Scene.GetName(camera) == "MoversView",
+    } })
+end
 
 Scene.Save(SCENE)
 if p.bake then
