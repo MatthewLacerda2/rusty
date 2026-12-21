@@ -93,7 +93,7 @@ impl NavigationGraph {
     }
 
     /// The parameter and edge it leaves `r` by; `None` when it misses `r`.
-    fn exit(&self, r: PolyRef, from: Vec3, to: Vec3) -> Option<(f32, Option<usize>)> {
+    pub(super) fn exit(&self, r: PolyRef, from: Vec3, to: Vec3) -> Option<(f32, Option<usize>)> {
         let c = self.corners(r);
         let v = c.slice();
         let n = v.len();

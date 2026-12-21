@@ -31,6 +31,7 @@ fn a_nan_or_a_wrong_format_is_refused() {
         );
     };
     refused(&|b| b[4] = 9);
+    refused(&|b| b[4] -= 1); // the format before
     refused(&|b| b[0] = b'X');
     refused(&|b| b[16..20].copy_from_slice(&f32::NAN.to_le_bytes()));
 }

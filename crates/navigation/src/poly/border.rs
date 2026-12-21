@@ -5,7 +5,8 @@ use glam::Vec3;
 use super::{PolyRef, Portal, SIDE};
 
 /// Of `max_step`: a border edge's most height error (`polymesh::simplify`). Both tiles read one
-/// corner height where an agent crosses, so they differ by at most `2 × 0.25 × max_step`, a step.
+/// corner height where an agent crosses, so they differ by at most `2 × 0.25 × max_step`, half a
+/// step.
 pub(crate) const BORDER_RISE_OF_STEP: f32 = 0.25;
 use crate::polymesh::TILE_EDGE;
 use crate::{NavigationGraph, TileKey};
