@@ -16,7 +16,7 @@ fn at(steps: &[Step], name: &str) -> usize {
 fn the_chain_stands_where_post_fx_runs_in_its_declared_order() {
     let frame = frame();
     assert!(!frame.iter().any(|s| s.name == "post_fx"));
-    let (count, outline) = (at(&frame, "count"), at(&frame, "outline"));
+    let (count, outline) = (at(&frame, "count"), at(&frame, "wireframe"));
     let chain: Vec<&str> = frame[count + 1..outline].iter().map(|s| s.name).collect();
     let names: Vec<&str> = chain_steps().map(|s| s.name).collect();
     assert_eq!(chain, names);

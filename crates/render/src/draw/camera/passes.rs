@@ -169,6 +169,11 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         ],
     ),
     stage(
+        "overdraw",
+        overdraw,
+        [&[CameraUniform, SolidDraws, Culled, SceneDepth], &[], &[]],
+    ),
+    stage(
         "depth_postpass",
         depth_postpass,
         [&GLOBALS_AND_SOLIDS, &[SceneDepth, Velocity], &[]],
@@ -197,6 +202,11 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         ],
     ),
     stage(
+        "overdraw_ramp",
+        overdraw_ramp,
+        [&[SceneDepth], &[SceneColor], &[]],
+    ),
+    stage(
         "gizmo_depth",
         gizmo_depth,
         [&[SceneDepth], &[GizmoDepth], &[]],
@@ -211,6 +221,11 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         run: post_fx,
         declared: Declared::Chain,
     },
+    stage(
+        "wireframe",
+        wireframe,
+        [&GLOBALS_AND_SOLIDS, &[ChainOutput], &[]],
+    ),
     stage(
         "outline",
         outline,

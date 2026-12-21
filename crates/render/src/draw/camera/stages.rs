@@ -4,8 +4,10 @@
 use super::CameraCtx;
 use crate::draw::pass::{PassClear, ScenePassFrame};
 use crate::passes::ssao::SsaoFrame;
+use crate::passes::wireframe::Turn;
 use crate::postfx::effects::ssr;
 use crate::{RenderView, Renderer};
+use rusty_scene::view_mode::ViewMode;
 use rusty_scene::ClearFlags;
 
 pub(super) fn upload_camera(r: &mut Renderer, _: &mut RenderView, ctx: &mut CameraCtx) {
@@ -41,11 +43,11 @@ const OPEN_CLEAR: PassClear = PassClear {
 
 pub(super) fn scene_pass(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     let frame = ScenePassFrame {
-        clear: match r.capture.ambient_sky {
-            true => OPEN_CLEAR,
-            false => {
-                PassClear::for_pass(ctx.is_first, ctx.cam.clear_flags, ctx.cam.background_color)
-            }
+        clear: match (r.capture.ambient_sky, ctx.stack.view_mode) {
+            (true, _) => OPEN_CLEAR,
+            // The lines are all `"Wireframe"` shows: no sky, no background colour.
+            (_, ViewMode::WIREFRAME) if !ctx.overlay => OPEN_CLEAR,
+            _ => PassClear::for_pass(ctx.is_first, ctx.cam.clear_flags, ctx.cam.background_color),
         },
         ssao: ctx
             .ssao
@@ -126,6 +128,21 @@ pub(super) fn post_fx(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraC
     }
 }
 
+pub(super) fn wireframe(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
+    let mode = ctx.stack.view_mode;
+    if mode.lines() {
+        let turn = Turn {
+            last: ctx.is_last,
+            overlay: ctx.overlay,
+        };
+        let encoder = ctx.commands.encoder();
+        r.draw_wireframe(encoder, view, &ctx.solids, (mode, ctx.stack.output), turn);
+    } else if ctx.is_last {
+        // Out of the mode: the ID and depth targets (8 bytes and 4 per pixel) go this frame.
+        view.wireframe = None;
+    }
+}
+
 pub(super) fn outline(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     if ctx.is_last {
         let encoder = ctx.commands.encoder();
@@ -157,5 +174,18 @@ pub(super) fn handles(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraC
         r.draw_handles(encoder, view, ctx.scene, ctx.stack.output, ctx.cam.position);
     } else if game_gizmos(view, ctx) {
         r.draw_game_gizmos(view, ctx);
+    }
+}
+
+pub(super) fn overdraw(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
+    let (mode, first) = (ctx.stack.view_mode, ctx.is_first);
+    let prepass = ctx.screen_space() || ctx.solids.culled.is_some() || ctx.solids.floored;
+    let encoder = ctx.commands.encoder();
+    r.count_overdraw(encoder, view, (mode, first, prepass), &ctx.solids);
+}
+
+pub(super) fn overdraw_ramp(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
+    if ctx.is_last && crate::passes::overdraw::drawn_by(ctx.stack.view_mode) {
+        r.draw_overdraw_ramp(ctx.commands.encoder(), view);
     }
 }

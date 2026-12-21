@@ -1,0 +1,63 @@
+use super::super::gpu_fixture::{centre, near, shot, RES};
+use super::fixture::{empty, layers, read, slab};
+use crate::{readback, RenderView, OFFSCREEN_FORMAT};
+use glam::Vec3;
+use rusty_components::particle::{Particle, ParticleEmitterComponent};
+use rusty_scene::Camera;
+
+fn renderer() -> Option<crate::Renderer> {
+    crate::test_gpu::headless_or_skip(RES, RES)
+}
+
+#[test]
+fn gpu_a_particle_adds_a_layer_over_the_wall() {
+    let Some(mut r) = renderer() else { return };
+    let (mut scene, cam) = empty();
+    slab(&mut scene, "Wall", -3.0, None);
+    let id = scene.add_entity("Sparks".into());
+    let mut emitter = ParticleEmitterComponent::default();
+    let at = Vec3::new(0.0, 0.0, -2.0);
+    emitter.runtime.particles = vec![Particle::at(at, 2.0, [1.0; 4], 99.0)];
+    scene.world.set_particles(id, Some(emitter));
+    near(read(&mut r, &mut scene, cam), layers(2), "wall and sprite");
+}
+
+#[test]
+fn gpu_shaded_is_unchanged_after_the_mode() {
+    let Some(mut r) = renderer() else { return };
+    let (mut scene, cam) = empty();
+    slab(&mut scene, "Wall", -3.0, None);
+    let shaded = shot(&mut r, &mut scene, Some(cam), "Shaded");
+    assert_ne!(read(&mut r, &mut scene, cam), shaded, "the mode shows");
+    assert_eq!(shot(&mut r, &mut scene, Some(cam), "Shaded"), shaded);
+}
+
+#[test]
+fn gpu_the_free_cameras_mode_stays_off_the_entitys_view() {
+    let Some(mut r) = renderer() else { return };
+    let (mut scene, cam) = empty();
+    slab(&mut scene, "Wall", -3.0, None);
+    let shaded = centre(&mut r, &scene);
+    assert_eq!(shot(&mut r, &mut scene, None, "Overdraw"), shaded);
+    near(read(&mut r, &mut scene, cam), layers(1), "the entity's");
+}
+
+#[test]
+fn gpu_the_count_follows_a_resize() {
+    let Some(mut r) = renderer() else { return };
+    let (mut scene, cam) = empty();
+    slab(&mut scene, "Wall", -3.0, None);
+    slab(&mut scene, "Near", -2.0, Some(super::fixture::glass()));
+    shot(&mut r, &mut scene, Some(cam), "Overdraw");
+    let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, RES, RES);
+    for size in [RES, RES * 2, RES / 2] {
+        view.resize(&r.device, size, size);
+        let out = view.color_target_view().unwrap();
+        let eye = Camera::new(Vec3::ZERO, -90.0, 0.0);
+        r.render(&mut view, &scene, &eye, &out, false);
+        let target = view.color_target().unwrap();
+        let px = readback::read_texture_rgba8(&r.device, &r.queue, target, size, size);
+        let i = ((size / 2 * size + size / 2) * 4) as usize;
+        near([px[i], px[i + 1], px[i + 2]], layers(2), &format!("{size}"));
+    }
+}

@@ -20,7 +20,7 @@ use wgpu::util::DeviceExt;
 use crate::gpu::groups::Groups;
 use crate::gpu::pipelines::LazyPipeline;
 use crate::gpu::shaders::ShaderRegistry;
-use crate::passes::blended::{BlendPipelines, Globals};
+use crate::passes::blended::{overdraw_pipeline, BlendPipelines, Globals};
 use crate::GpuTexture;
 use instance::{ParticleGlobals, ParticleInstance};
 use rusty_components::particle::ParticleBlend;
@@ -34,6 +34,9 @@ pub(crate) struct SharedLayouts<'a> {
 pub struct ParticleRenderer {
     pipelines: BlendPipelines,
     gpu_pipelines: BlendPipelines,
+    /// `"Overdraw"`'s counting twins of the two.
+    overdraw: LazyPipeline,
+    gpu_overdraw: LazyPipeline,
     pub(crate) gpu: gpu::GpuParticles,
     pub(crate) globals_buffer: wgpu::Buffer,
     pub(crate) globals_bind_group: wgpu::BindGroup,
@@ -59,7 +62,13 @@ impl ParticleRenderer {
 
         let shared = (&shader, &layouts);
         let instances = ("vs_main", Some(ParticleInstance::desc()));
-        let pipelines = blend_pipelines(device, "Particle", shared, &globals.layout, instances);
+        let pipelines = blend_pipelines(
+            device,
+            "Particle",
+            shared,
+            &globals.layout,
+            instances.clone(),
+        );
         let gpu = gpu::GpuParticles::new(device, registry);
         let gpu_pipelines = blend_pipelines(
             device,
@@ -67,6 +76,13 @@ impl ParticleRenderer {
             shared,
             &gpu.draw_layout,
             ("vs_gpu", None),
+        );
+
+        let (sprite_overdraw, gpu_overdraw) = counting_pipelines(
+            device,
+            shared,
+            (&globals.layout, &gpu.draw_layout),
+            instances,
         );
 
         let indices: [u16; 6] = [0, 1, 2, 0, 2, 3];
@@ -79,6 +95,8 @@ impl ParticleRenderer {
         Self {
             pipelines,
             gpu_pipelines,
+            overdraw: sprite_overdraw,
+            gpu_overdraw,
             gpu,
             globals_buffer: globals.buffer,
             globals_bind_group: globals.bind_group,
@@ -104,9 +122,27 @@ impl ParticleRenderer {
         self.gpu_pipelines.pipeline_for(blend, reactive)
     }
 
+    /// `pipeline_for`'s or `gpu_pipeline_for`'s, or where a camera draws `"Overdraw"` the counting
+    /// twin of it.
+    pub(crate) fn pipeline_in(
+        &self,
+        (gpu, counting): (bool, bool),
+        (blend, reactive): (ParticleBlend, bool),
+    ) -> &wgpu::RenderPipeline {
+        match (gpu, counting) {
+            (true, true) => self.gpu_overdraw.get(),
+            (false, true) => self.overdraw.get(),
+            (true, false) => self.gpu_pipeline_for(blend, reactive),
+            (false, false) => self.pipeline_for(blend, reactive),
+        }
+    }
+
     pub(crate) fn lazy_pipelines(&self) -> Vec<&LazyPipeline> {
         let mut all = self.pipelines.lazy().to_vec();
         all.extend(self.gpu_pipelines.lazy());
+        if crate::passes::overdraw::WARMED {
+            all.extend([&self.overdraw, &self.gpu_overdraw]);
+        }
         all
     }
 }
@@ -126,4 +162,27 @@ fn blend_pipelines(
     };
     let layout = groups.layout(device, label);
     BlendPipelines::new(device, label, (shader, &layout), vertex)
+}
+
+/// `"Overdraw"`'s twins of the sprite and GPU sprite pipelines.
+fn counting_pipelines(
+    device: &wgpu::Device,
+    (shader, layouts): (&wgpu::ShaderModule, &SharedLayouts),
+    (sprites, gpu): (&wgpu::BindGroupLayout, &wgpu::BindGroupLayout),
+    instances: (&'static str, Option<wgpu::VertexBufferLayout<'static>>),
+) -> (LazyPipeline, LazyPipeline) {
+    let make = |label, draw, vertex| {
+        let groups = Groups {
+            global: layouts.camera_lighting,
+            scene: Some(layouts.depth),
+            material: Some(layouts.texture),
+            draw,
+        };
+        let layout = groups.layout(device, label);
+        overdraw_pipeline(device, label, (shader, &layout), vertex)
+    };
+    (
+        make("Particle Overdraw", sprites, instances),
+        make("GPU Particle Overdraw", gpu, ("vs_gpu", None)),
+    )
 }

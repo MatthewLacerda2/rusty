@@ -66,7 +66,7 @@ impl ShaderRegistry {
         })
     }
 
-    fn compose(&mut self, name: &str) -> compose::Module {
+    pub(crate) fn compose(&mut self, name: &str) -> compose::Module {
         let path = format!("{}/{name}", self.base);
         let source = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("ShaderRegistry: cannot read {path}: {e}"));

@@ -91,6 +91,7 @@ pub struct Renderer {
     probe_ball_pipeline: gpu::pipelines::LazyPipeline,
     navmesh: draw::NavMeshGizmo,
     outline: passes::outline::OutlinePasses,
+    wireframe: passes::wireframe::WireframePasses,
 
     pub camera_lighting_layout: wgpu::BindGroupLayout,
     pub entity_bones_layout: wgpu::BindGroupLayout,
@@ -147,6 +148,7 @@ pub struct Renderer {
     pub shadow_uniform_buffer: wgpu::Buffer,
     pub shadow_bind_group: wgpu::BindGroup,
     pub(crate) opaque_copy: passes::transparent::OpaqueCopyPass,
+    pub(crate) overdraw: passes::overdraw::OverdrawPasses,
     pub(crate) prepass_pipeline: gpu::pipelines::PrepassPipelines,
     pub(crate) ssao: passes::ssao::SsaoRenderer,
     pub(crate) grade_bake: postfx::grade::GradeBake,

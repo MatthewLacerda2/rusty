@@ -82,6 +82,8 @@ fn fs_prepass(in: VertexOutput) {
     prepass_clip(in);
 }
 
+@fragment fn fs_overdraw(in: VertexOutput) -> @location(0) f32 { prepass_clip(in); return 1.0; }
+
 // Fills only what a clip reads; the tangent stays zero.
 @vertex
 fn vs_shadow(model: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {

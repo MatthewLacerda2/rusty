@@ -112,19 +112,22 @@ shoot the same view of a scene before and after a change and diff the two.
   load, in edit mode or in Play, drops every camera entity's, `DontDestroyOnLoad` survivors
   included; an `"Additive"` load drops none. Stop after a `"Single"` load in Play brings the
   edit cameras back `"Shaded"`, or with the mode of a Play camera that had taken the id.
-- **A camera stack draws in its base camera's mode**, its overlays included.
+- **A camera stack draws in its base camera's mode**, its overlays included. In `"Wireframe"` and
+  `"ShadedWireframe"` every camera of the stack gets its lines: an overlay's solids cover the base's
+  lines where they draw, as they cover its image, and an overlay that draws nothing leaves them.
 - **Post-processing is off** in every mode but `"Shaded"`: exposure, grading and
   tonemapping, bloom, TAA, motion blur, depth of field, SSR, SSIL and the volumetric fog, so
   a buffer reads as its value. SSIL's bounce reads the frame's own colour, which a debug
   view replaces, so it is off in the lighting modes too. SSAO stays: it is part of
-  `"AmbientOcclusion"` and the indirect light. Fog is not applied.
+  `"AmbientOcclusion"` and the indirect light. Fog is not applied, except in `"ShadedWireframe"`,
+  which is the `"Shaded"` image (fog included) under its lines.
 - Reflection probe captures and bakes always draw `"Shaded"`, whatever any camera's mode.
 - **Data channels read as their value**: a pixel of `"Normals"`, `"Metallic"`,
   `"Roughness"`, `"AmbientOcclusion"`, `"IndirectSource"`, `"LightCount"`, `"LodLevel"`,
-  `"MipLevel"` and `"ShadowCascades"` is the value times 255 in the
+  `"MipLevel"`, `"Overdraw"` and `"ShadowCascades"` is the value times 255 in the
   PNG, not a colour the sRGB curve moved. Colour channels (`"Albedo"`, `"Emissive"`, the
   lighting modes) are linear colour, shown as the screen shows any colour.
-- Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded).
+- Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded), except in `"Wireframe"`, which clears to black.
   A transparent surface lays its value down as its blend mode lays its lit colour, without
   fog: an `Alpha` surface's value blends over what is behind it at its opacity (a
   refractive or absorbing one still bends and tints what shows through). Preserve specular
@@ -134,7 +137,8 @@ shoot the same view of a scene before and after a change and diff the two.
   dimmed by its opacity (its colour is taken as premultiplied), and `Multiply` tints what
   is behind by it.
 - Authored surface-shader blocks (`Shader.*`) splice into the lit colour, so a debug view
-  shows the engine's material channels under them, not the block's look.
+  shows the engine's material channels under them, not the block's look; `"ShadedWireframe"`
+  is the exception, being the `"Shaded"` image under its lines.
 - An **unlit** material shows its colour as albedo and emissive, normal as the
   geometric one, roughness 1, no light, and `IndirectSource`'s *none*.
 
@@ -152,9 +156,12 @@ shoot the same view of a scene before and after a change and diff the two.
 | `"Metallic"` | metallic, 0 black to 1 white |
 | `"MipLevel"` | the mip level the base colour map is read at, as the sampler picks it: the level follows the shorter axis of the texel-to-pixel footprint, held to the longer over 16 taps (the anisotropy clamp of `Trilinear`, the default filter), and held to the map's last resident mip, so a one-level map reads level 0 however far it is. There is no TAA bias: a debug view turns TAA off. A `Bilinear` or `Point` map is shown as if `Trilinear`, since the shader cannot see its filter. Triplanar shows its heaviest projection's level. The level is counted on the mips resident now, the ones the shader is bound to. The colours, with a straight blend between stops: below 0 magenta (255, 0, 255), the map stretched over its surface, too small for it; 0 dark grey (26, 26, 26), a texel to a pixel; 2 blue (0, 0, 255); 4 green (0, 255, 0); 6 yellow (255, 255, 0); 8 and above red (255, 0, 0). A level within 0.01 of 0 counts as 0. No base colour map is mid grey (128, 128, 128). An unlit surface shows its level too. Flat, not shaded by facing |
 | `"Normals"` | the shading normal in world space, after its normal map, as `n * 0.5 + 0.5` (+X red, +Y green, +Z blue) |
+| `"Overdraw"` | a heat map of the layers each pixel paid for: black for none, then the `"LightCount"` ramp's stops at 1 layer (13, 13, 140), 2 blue (0, 0, 255), 4 green (0, 255, 0), 6 yellow (255, 255, 0) and 8 and above red (255, 0, 0), the ramp's value times 255 in the PNG. Every fragment the camera's forward pass shades adds one layer: opaque and cutout surfaces count as that pass tests them (after the depth prepass where the camera has one, so only the nearest layer counts; in draw order against the depth so far where it has none), a cutout's discarded pixels not at all; transparent surfaces, sprite particles, mesh particles and ribbons count wherever they are not behind an opaque surface, each one a layer whatever its opacity. A surface with an authored shader is counted with its own vertex stage, moved UVs and cuts, so moved vertices and dissolved fragments count where they are drawn; its counting pipelines are built the first time a camera draws the mode (a hitch, never warmed), and a shader baked before the mode existed is counted as the standard one. Two limits stay: on a camera with a depth prepass, unlit surfaces are tested against the finished depth, so overlapping unlit ones read 1; and a debug view turns SSIL off, so a camera whose prepass only SSIL asks for is counted without one. The ramp replaces the whole frame: the sky and world-space UI do not show. The count is a pass of its own, only while a camera draws the mode: `"Shaded"` pays nothing |
 | `"Roughness"` | perceptual roughness, 0 black to 1 white |
 | `"Shaded"` | the lit, post-processed frame: the default |
+| `"ShadedWireframe"` | the `"Shaded"` image without post-processing, with the triangles' edges drawn over it as `"Wireframe"` draws them, in hot pink (255, 89, 218 as sRGB), which reads on a light surface and a dark one |
 | `"ShadowCascades"` | the sun's shadow cascade the pixel falls in, a flat tint per cascade, shaded by facing as `"IndirectSource"` is: cascade 0 red (230, 70, 70), 1 green (70, 200, 70), 2 blue (70, 110, 240), 3 yellow (230, 210, 60), none dark grey (26, 26, 26), sRGB at full facing. In a blend band (the last tenth before a split) the shadow mixes both cascades, more of the farther one towards the split; the tint shows the nearer. None is drawn past the shadow distance, or with no sun. A surface with Receive Shadows off, or unlit, shows its cascade too: the split is a property of the place |
+| `"Wireframe"` | the triangles' edges, white (243, 243, 243 as sRGB) lines on black, with no sky. A pixel is on a line where its triangle differs from a neighbour's, so a line is **one pixel wide** at any distance and on a grazing face, and a triangle another hides has none (the lines are depth-tested against the camera's own solids). It draws the mesh the camera drew: a skinned mesh in its pose, every instance, the LOD level shown (a broken LOD or a missing face shows at a glance), a cutout material's whole triangles, and transparent meshes as opaque ones. A face the camera culls (the back of a one-sided surface, or a mirrored mesh's, as `"Shaded"` shows it) draws no line and hides none. A surface shader's vertex blocks (`Shader.*`) are not run, so a waving mesh lines its unmoved shape; the GPU's occlusion cull does not run, so what the cull hid is drawn only if depth shows it. A dense mesh far away fills every pixel with lines. Needs the GPU's `primitive-index` feature (lavapipe and every desktop Vulkan adapter have it); without it the view draws no lines and a warning says so once |
 
 ```lua no-run
 -- in a `play` scenario

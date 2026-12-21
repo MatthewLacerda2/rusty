@@ -29,6 +29,8 @@ pub(crate) struct SurfacePipelines {
     pub primed: super::PrimedPipelines,
     pub transparent: super::TransparentPipelines,
     pub depth_postpass: super::DepthPostpassPipelines,
+    /// `"Overdraw"`'s count: built on first use, `None` without a baked `fs_overdraw`.
+    pub overdraw: Option<crate::passes::overdraw::Counting>,
     pub cut: Option<CutPipelines>,
 }
 
@@ -126,6 +128,11 @@ impl SurfaceShaders {
         self.get(id)?.cut.as_ref()
     }
 
+    #[cfg(all(test, feature = "dev"))]
+    pub(crate) fn overdraw_counted(&self, id: usize) -> Option<bool> {
+        self.get(id).map(|p| p.overdraw.is_some())
+    }
+
     fn rebuild(&mut self, device: &wgpu::Device, i: usize) {
         let dirs: Vec<&str> = self.dirs.iter().map(String::as_str).collect();
         let module = resolve_module(&dirs, &self.slots[i].name);
@@ -183,13 +190,15 @@ impl SurfaceShaders {
             }
         }
         let cuts = has(CUT_PREPASS, fragment) && has(CUT_SHADOW, fragment);
+        let counted = has("fs_overdraw", fragment);
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Surface Variant Shader"),
             source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned(module)),
         });
         let layouts = [&self.layout, &self.shadow_layout];
-        let pipelines = super::surface_pipelines(device, &shader, self.format, layouts, cuts);
+        let pipelines =
+            super::surface_pipelines(device, &shader, self.format, layouts, cuts, counted);
         match pollster::block_on(scope.pop()) {
             Some(e) => Err(e.to_string()),
             None => Ok((pipelines, baked.layout(path)?)),
