@@ -114,6 +114,6 @@ impl Renderer {
 fn warn_once() {
     static TOLD: std::sync::Once = std::sync::Once::new();
     TOLD.call_once(|| {
-        log::warn!("the Wireframe view modes draw no lines: this GPU lacks primitive-index");
+        log::warn!("[Wireframe] the view modes draw no lines: this GPU lacks primitive-index");
     });
 }
