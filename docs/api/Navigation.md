@@ -90,7 +90,7 @@ scene and writes the file. A scene save writes the navmesh the scene holds to it
 so *Save As* carries it along and a scene baked before its first save gets its file on that
 save; a save never bakes. Generate Lighting does not bake the navmesh: the two are
 independent, as in Unity. Re-run `Navigation.Bake()` after editing the level: the file is
-only a head start, and a stale one costs the changed tiles' bake on load, nothing more. A save rewrites
+only a head start, and a stale one costs the changed tiles' bake on load, plus their neighbours' within the erosion's reach, nothing more. A save rewrites
 the file only when the scene baked since it last read or wrote it (or the path is new, a
 *Save As*): a Dust2-sized navmesh is tens of MB. It is the rule every bake file beside a
 scene follows ([`Lighting`](Lighting.md#bake-files-and-the-scene-save)): a save never
