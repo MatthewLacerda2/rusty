@@ -74,7 +74,7 @@ fn density(scene: &mut Scene, op: &R) {
             let mode = rusty_scene::view_mode::ViewMode::parse(mode).expect("registered");
             scene.cameras.view_modes.set(None, mode);
         }
-        // Without `dev` no mode can be set; the flag is only Debug-printed.
+        // lint: allow(gpu-default-only) no mode exists without `dev`; the flag is only Debug-printed
         #[cfg(not(feature = "dev"))]
         R::DensityView(on) => {
             let _ = on;
