@@ -75,17 +75,21 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   the pin. The orchestrator's own quick read-only searches run on what it picks.
 - **Model labels.** Sonnet is the default, so an issue carries a label only where
   the writer reads more than the picker can. Whoever writes an issue sets one when
-  filing it, and the orchestrator again before its brief. **Price the three close
-  together**: Haiku sits a little under Sonnet and Sonnet a little under Opus, the
-  first gap the wider, so Haiku is a slightly weaker Sonnet, not a typist.
+  filing it, and the orchestrator again before its brief. **Label from the two
+  ends**: `haiku` where the code already shows how, `opus` where a miss costs most
+  or the shape is still open; Sonnet is whatever is neither. Haiku's misses are
+  predictable (the core right, the tail of a list dropped), so a precise plan
+  moves work to it, not a small diff.
   - **`haiku`: the code already shows how.** The issue can name what the change
     follows (a sibling on `main` by symbol or path, or the Unity behaviour it
     copies) and the tests that prove it, and leaves nothing to design, find out or
-    measure: one more of a kind that exists (an option on an API call with its
+    measure, whatever the path: one more of a kind that exists (an option on an API call with its
     doc, a property beside its siblings on a component, a registry row); a bug
     that is a *case*, its cause named, in one module; tests for behaviour that
     exists; a message, CLI help, a doc edit, a rename, a config change, a
-    dependency bump. An issue that fits but does not name its sibling and tests
+    dependency bump; a change across layers when a sibling on `main` already
+    crosses the same ones (a debug view mode: its table row, shader branch, docs
+    row and tests). An issue that fits but does not name its sibling and tests
     gets them written in before the label. A `haiku` brief lists each test by
     name and each place the change reaches beyond the named files (a doc that
     restates it, another caller): Haiku gets the core right and drops the list's
@@ -93,8 +97,7 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   - **Never `haiku`, whatever the size**: logic where several states combine (a
     small fix to the merge tooling's states is the model case); a bug whose cause
     is not known yet; performance work, which is a measurement and a judgement; a
-    change across layers; an open decision; what the risk rule reads, unless the
-    change there is mechanical (a rename, a message).
+    change across layers no sibling shows; an open decision.
   - **`opus`** for logic where several states combine, the groundwork stages of a
     big new system, a rework of an existing system, or work judged large before it
     starts (the new-directory signal catches the stage that creates the module
