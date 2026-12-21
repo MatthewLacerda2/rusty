@@ -6,8 +6,8 @@
 // arrays the same way on the CPU, and the tests hold the two equal.
 
 const RT_NONE: u32 = 0xffffffffu;
-// `rays::build::STACK`: both levels' depth caps plus one, which a test holds equal.
-const RT_STACK: u32 = 97u;
+// `rays::build::STACK`, which a test holds equal.
+const RT_STACK: u32 = 98u;
 // A stack entry naming an instance, not a node.
 const RT_ENTER: u32 = 0x80000000u;
 // On `RtInstance::runs`: the next instance is in the same top leaf.
@@ -123,25 +123,28 @@ fn rt_local(inst: RtInstance, o: vec3<f32>, d: vec3<f32>) -> RtRay {
     return rt_ray(lo, ld);
 }
 
-// Both levels in one loop over one stack: an instance's entries sit above `base`, and
-// popping down to it returns the ray to world space. A popped node is tested again.
-fn rt_walk(top: u32, o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
+// Both levels of both tops in one loop over one stack: an instance's entries sit above
+// `base`, popped down to it the ray is back in world space. The moving root waits at
+// the bottom. A popped node is tested again.
+fn rt_walk(o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
     var hit = Hit(t_max, RT_NONE, RT_NONE, vec2<f32>(0.0), RT_NONE);
-    if top == RT_NONE {
-        return hit;
-    }
     let world = rt_ray(o, d);
     var ray = world;
-    var n = rt_nodes[top];
-    if rt_enters(ray, n, hit.t) > 3.0e38 {
-        return hit;
-    }
     var stack: array<u32, RT_STACK>;
     var sp = 0u;
+    if rt_header.moving != RT_NONE {
+        stack[0] = rt_header.moving;
+        sp = 1u;
+    }
+    var n = RtNode();
+    var pop = true;
+    if rt_header.top != RT_NONE {
+        n = rt_nodes[rt_header.top];
+        pop = rt_enters(ray, n, hit.t) > 3.0e38;
+    }
     var base = 0u;
     var inst = RT_NONE;
     var at = RtInstance();
-    var pop = false;
     loop {
         if pop {
             if inst != RT_NONE && sp == base {
@@ -213,20 +216,12 @@ fn rt_walk(top: u32, o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
 
 // The closest surface along `dir` before `t_max` (world units of `dir`'s length).
 fn trace_closest(origin: vec3<f32>, dir: vec3<f32>, t_max: f32) -> Hit {
-    let still = rt_walk(rt_header.top, origin, dir, t_max, false);
-    let moving = rt_walk(rt_header.moving, origin, dir, still.t, false);
-    if moving.tri != RT_NONE {
-        return moving;
-    }
-    return still;
+    return rt_walk(origin, dir, t_max, false);
 }
 
-// Whether anything blocks the ray: a shadow ray.
+// A shadow ray.
 fn trace_any(origin: vec3<f32>, dir: vec3<f32>, t_max: f32) -> bool {
-    if rt_walk(rt_header.top, origin, dir, t_max, true).tri != RT_NONE {
-        return true;
-    }
-    return rt_walk(rt_header.moving, origin, dir, t_max, true).tri != RT_NONE;
+    return rt_walk(origin, dir, t_max, true).tri != RT_NONE;
 }
 
 fn hit_found(hit: Hit) -> bool {
