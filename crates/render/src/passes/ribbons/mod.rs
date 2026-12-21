@@ -76,7 +76,7 @@ impl RibbonRenderer {
 
     pub(crate) fn lazy_pipelines(&self) -> Vec<&LazyPipeline> {
         let mut all = self.pipelines.lazy().to_vec();
-        if cfg!(feature = "dev") {
+        if crate::passes::overdraw::WARMED {
             all.push(&self.overdraw);
         }
         all

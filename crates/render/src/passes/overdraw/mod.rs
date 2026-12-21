@@ -1,7 +1,6 @@
-//! `"Overdraw"`: after the forward pass, one layer per shaded fragment is counted into a float
-//! target (`fs_overdraw`, additive), then drawn on a ramp over the frame. Opaque solids count as
-//! the forward pass tests them; translucents and particles test the opaque depth. The target
-//! lives in `PostFx::targets` only while a camera draws the mode.
+//! `"Overdraw"`: one layer per shaded fragment is counted into a float target (`fs_overdraw`,
+//! additive), then drawn on a ramp over the frame. The target lives in `PostFx::targets` only
+//! while a camera draws the mode.
 
 mod pipelines;
 mod record;
@@ -9,6 +8,11 @@ mod record;
 pub(crate) use pipelines::{Count, Counting, OverdrawPasses};
 
 use rusty_scene::view_mode::ViewMode;
+
+/// Whether the mode's pipelines are warmed at start-up: `Camera.SetViewMode` is dev-only, so a
+/// shipped player builds none.
+// lint: allow(gpu-default-only) no ship build can draw the mode; the dev suite's warm-up test holds the list
+pub(crate) const WARMED: bool = cfg!(feature = "dev");
 
 /// The mode's name in `rusty_core::view_mode::VIEW_MODES`.
 pub(crate) const NAME: &str = "Overdraw";

@@ -106,7 +106,7 @@ fn gpu_warm_pipelines_builds_every_lazy_pipeline() {
             + 6
             // `"Overdraw"` (dev builds only): three faced sets and the ramp, two sprite twins,
             // the ribbon twin.
-            + if cfg!(feature = "dev") { 3 * F + 1 + 3 } else { 0 }
+            + if crate::passes::overdraw::WARMED { 3 * F + 1 + 3 } else { 0 }
     );
     assert!(every.iter().all(|p| !p.is_built()), "headless stays lazy");
 
