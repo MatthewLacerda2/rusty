@@ -124,7 +124,7 @@ shoot the same view of a scene before and after a change and diff the two.
   `"MipLevel"` and `"ShadowCascades"` is the value times 255 in the
   PNG, not a colour the sRGB curve moved. Colour channels (`"Albedo"`, `"Emissive"`, the
   lighting modes) are linear colour, shown as the screen shows any colour.
-- Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded).
+- Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded), except in `"Wireframe"`, which clears to black.
   A transparent surface lays its value down as its blend mode lays its lit colour, without
   fog: an `Alpha` surface's value blends over what is behind it at its opacity (a
   refractive or absorbing one still bends and tints what shows through). Preserve specular
@@ -154,7 +154,9 @@ shoot the same view of a scene before and after a change and diff the two.
 | `"Normals"` | the shading normal in world space, after its normal map, as `n * 0.5 + 0.5` (+X red, +Y green, +Z blue) |
 | `"Roughness"` | perceptual roughness, 0 black to 1 white |
 | `"Shaded"` | the lit, post-processed frame: the default |
+| `"ShadedWireframe"` | the `"Shaded"` image without post-processing, with the triangles' edges drawn over it as `"Wireframe"` draws them, in hot pink (255, 26, 179), which reads on a light surface and a dark one |
 | `"ShadowCascades"` | the sun's shadow cascade the pixel falls in, a flat tint per cascade, shaded by facing as `"IndirectSource"` is: cascade 0 red (230, 70, 70), 1 green (70, 200, 70), 2 blue (70, 110, 240), 3 yellow (230, 210, 60), none dark grey (26, 26, 26), sRGB at full facing. In a blend band (the last tenth before a split) the shadow mixes both cascades, more of the farther one towards the split; the tint shows the nearer. None is drawn past the shadow distance, or with no sun. A surface with Receive Shadows off, or unlit, shows its cascade too: the split is a property of the place |
+| `"Wireframe"` | the triangles' edges, white (230, 230, 230) lines on black, with no sky. A pixel is on a line where its triangle differs from a neighbour's, so a line is **one pixel wide** at any distance and on a grazing face, and a triangle another hides has none (the lines are depth-tested against the camera's own solids). It draws the mesh the camera drew: a skinned mesh in its pose, every instance, the LOD level shown (a broken LOD or a missing face shows at a glance), a cutout material's whole triangles, and transparent meshes as opaque ones. Both faces count, so a back face hidden by depth draws none and a lone one-sided face draws its edges. A surface shader's vertex blocks (`Shader.*`) are not run, so a waving mesh lines its unmoved shape; the GPU's occlusion cull does not run, so what the cull hid is drawn only if depth shows it. A dense mesh far away fills every pixel with lines. Needs the GPU's `primitive-index` feature (lavapipe and every desktop Vulkan adapter have it); without it the view draws no lines and a warning says so once |
 
 ```lua no-run
 -- in a `play` scenario

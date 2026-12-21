@@ -1,0 +1,140 @@
+use super::{FEATURE, ID_FORMAT};
+use crate::gpu::fullscreen::Fullscreen;
+use crate::gpu::mesh::vertex_layout;
+use crate::gpu::ops::CountedDevice as _;
+use crate::gpu::pipelines::LazyPipeline;
+use crate::gpu::shaders::ShaderRegistry;
+use std::sync::Arc;
+
+/// The pipelines are built on a first line drawn, so a device without [`FEATURE`], which
+/// cannot make the ID shader, never builds one.
+pub(crate) struct WireframePasses {
+    pub(super) ids: LazyPipeline,
+    pub(super) alone: LazyPipeline,
+    pub(super) over: LazyPipeline,
+    pub(super) lines_layout: wgpu::BindGroupLayout,
+    pub(super) supported: bool,
+}
+
+impl WireframePasses {
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        registry: &mut ShaderRegistry,
+        forward_layout: &wgpu::PipelineLayout,
+        output_format: wgpu::TextureFormat,
+    ) -> Self {
+        let supported = device.features().contains(FEATURE);
+        let lines_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("Wireframe Lines Layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Uint,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            }],
+        });
+        let lines_pipeline_layout =
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("Wireframe Lines Pipeline Layout"),
+                bind_group_layouts: &[Some(&lines_layout)],
+                immediate_size: 0,
+            });
+        let mut load = |file: &str| Arc::new(registry.compose(file));
+        let (ids_module, lines_module) = (load("wireframe/ids.wgsl"), load("wireframe/lines.wgsl"));
+        let forward_layout = forward_layout.clone();
+        let ids = LazyPipeline::new(device, move |device| {
+            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("Wireframe Id Shader"),
+                source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned((*ids_module).clone())),
+            });
+            ids_pipeline(device, &shader, &forward_layout)
+        });
+        let line = |fs: &'static str| {
+            let (module, layout) = (lines_module.clone(), lines_pipeline_layout.clone());
+            LazyPipeline::new(device, move |device| {
+                let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("Wireframe Lines Shader"),
+                    source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned((*module).clone())),
+                });
+                let target = wgpu::ColorTargetState {
+                    format: output_format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                };
+                Fullscreen {
+                    label: "Wireframe Lines Pipeline",
+                    shader: &shader,
+                    layout: &layout,
+                    vs: "vs_fullscreen",
+                    fs,
+                }
+                .colour(device, &[Some(target)])
+            })
+        };
+        Self {
+            ids,
+            alone: line("fs_alone"),
+            over: line("fs_over"),
+            lines_layout,
+            supported,
+        }
+    }
+
+    pub(super) fn lines_group(
+        &self,
+        device: &wgpu::Device,
+        ids: &wgpu::TextureView,
+    ) -> wgpu::BindGroup {
+        device.counted_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Wireframe Lines Bind Group"),
+            layout: &self.lines_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(ids),
+            }],
+        })
+    }
+}
+
+fn ids_pipeline(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    layout: &wgpu::PipelineLayout,
+) -> wgpu::RenderPipeline {
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Wireframe Id Pipeline"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: shader,
+            entry_point: Some("vs_ids"),
+            compilation_options: Default::default(),
+            buffers: &[Some(vertex_layout())],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: shader,
+            entry_point: Some("fs_ids"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: ID_FORMAT,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        // Both faces: a missing or flipped face is what the view is for.
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: crate::gpu::DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(crate::gpu::depth::NEARER),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}

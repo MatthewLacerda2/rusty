@@ -116,7 +116,7 @@ impl<'a> CameraCtx<'a> {
                 ssil: [ssil.as_ref().map_or(0.0, |_| 1.0), 0.0, 0.0, 0.0],
                 lod: [shared.taa.mip_bias, 0.0, 0.0, 0.0],
                 volumetric: VolumetricPlan::camera_slot(plan),
-                view: [stack.view_mode.id(), 0, 0, 0],
+                view: [stack.view_mode.shader_id(), 0, 0, 0],
             },
             clusters,
             solids: SolidResources::default(),

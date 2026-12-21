@@ -16,6 +16,9 @@ impl ViewMode {
     /// `LodLevel`: each mesh tinted by the LOD level its camera drew.
     pub const LOD_LEVEL: ViewMode = ViewMode(14);
 
+    pub const WIREFRAME: ViewMode = ViewMode(16);
+    pub const SHADED_WIREFRAME: ViewMode = ViewMode(17);
+
     pub fn parse(name: &str) -> Result<ViewMode, String> {
         rows()
             .iter()
@@ -33,6 +36,19 @@ impl ViewMode {
             .iter()
             .find(|row| row.id == self.0)
             .map_or("Shaded", |row| row.name)
+    }
+
+    /// The id the forward shader gets: `ShadedWireframe` is `"Shaded"` under its lines.
+    pub fn shader_id(self) -> u32 {
+        match self {
+            Self::SHADED_WIREFRAME => Self::SHADED.0,
+            _ => self.0,
+        }
+    }
+
+    /// Whether `render::passes::wireframe` draws lines over the image.
+    pub fn lines(self) -> bool {
+        self == Self::WIREFRAME || self == Self::SHADED_WIREFRAME
     }
 
     pub fn shaded(self) -> bool {
