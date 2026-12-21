@@ -2,9 +2,9 @@
 """`pr-tree.py N [-- CMD...]` — PR #N's head merged with `main` in the one warm GPU-test tree (#2934).
 
 `make test-gpu PR=<n>` runs here: the tree `test-gpu` under `.claude/worktrees/`
-is re-pointed to the PR's head (read from origin's `refs/pull/<n>/head` by sha),
-`main` is merged in locally (never pushed), both are proved ancestors of the
-tree's `HEAD`, and `CMD` then runs in it, building into the tree's own `target/`.
+holds the PR's head (read from origin's `refs/pull/<n>/head` by sha) with `main`
+merged in, as one commit built locally (never pushed) and checked out once; both are
+proved ancestors of the tree's `HEAD` and the tree is clean, and `CMD` then runs in it, building into the tree's own `target/`.
 The build is kept for the next PR (`bench/gpu_tree.py` says how, and why a second
 run refuses while one holds the tree, and when the disk check deletes the build).
 Without `CMD` it prints the tree's path and holds nothing afterwards.
@@ -36,8 +36,13 @@ def main(argv) -> int:
     try:
         root = trees.main_checkout()
         handle = gpu_tree.hold(root, pr)
+    except RuntimeError as e:
+        print(f"pr-tree: {e}", file=sys.stderr)
+        return 1
+    try:
         tree, head = gpu_tree.prepare(root, pr)
     except RuntimeError as e:
+        handle.close()
         said = str(e)
         if root is not None and space.said_full(said) and not said.startswith("refused"):
             said = space.full(said, root, subprocess.run)
@@ -48,7 +53,7 @@ def main(argv) -> int:
         print(tree)
         return 0
     try:
-        return gpu_tree.run_tests(tree, cmd)
+        return gpu_tree.run_tests(tree, cmd, handle)
     finally:
         handle.close()
 

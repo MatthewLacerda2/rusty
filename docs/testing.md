@@ -1841,14 +1841,24 @@ PR's head **merged with `main`** (locally, never pushed) in **one warm tree**,
 `.claude/worktrees/test-gpu`, re-pointed to each PR in turn (`bench/gpu_tree.py`).
 A green run keeps its `dev` test build, so the next PR's run recompiles only what
 the two heads differ by, minutes where a cold build took 40 to 50; `make reclaim`
-keeps the tree by name, as it keeps `bench-main`, and says so. The tree's `HEAD` is
-proved to hold both the PR's head and `main`'s tip before any test starts, and a
+keeps the tree by name, as it keeps `bench-main`, and says so. **The tree is exactly
+the merge, or nothing runs**: the merge commit is built without touching the tree
+(`git merge-tree`, then `commit-tree` with both parents) and checked out once, so
+only files that differ from the last run get new modification times; before that the
+tree is cleaned (a leftover `index.lock`, an open merge, `reset --hard`, `clean -fd`,
+never `-x`, so `target/` stays), and a `HEAD` that does not hold both commits, or a
+`git status --porcelain` that is not empty, stops the run before any test. A
 conflict refuses, saying to update the branch. **Two runs never share the tree**:
-a second `make test-gpu PR=` refuses at once, naming the first's PID and PR, and
-so does one while a `make bench-ab` run holds the tree. **Before a run the disk is
-checked** (the same check and refusal as `make bench-ab`'s, the warm build counted
-as built): only when the disk is short for that does the run delete the warm
-`target/debug`, say so, and build cold; a disk short even for that refuses.
+a second `make test-gpu PR=` refuses at once, naming the first's PID and PR; the
+tests run as a child that inherits the lock, so it stays held until they end even if
+the parent is killed. Any live `make bench-ab` (whatever PR) refuses the run too: a
+build beside timed legs spoils them. **The disk is checked** after the fetch and the
+merge commit, before the checkout (so a wrong number, no network or a conflict costs
+nothing): a warm run needs 5 GiB free, and the cold figure (`space.COLD_FREE`) when
+`Cargo.lock` or `rust-toolchain.toml` differs from the commit the tree was last built
+at; a warm `target/debug` over 20 GiB is deleted first, and said. Short of that, the
+warm build is deleted (and said) only when `free + build` reaches the cold figure;
+otherwise the run refuses and keeps it.
 `make reclaim` works on a full disk: it judges without a git write, deletes the
 build output of the trees it removes before any git command that writes, and says a
 git write refused for lack of space as a full disk, naming the largest trees.

@@ -461,6 +461,6 @@ The platform layer (`shell`, `render`, `dev`) is unfloored. CI runs on Linux onl
 and its GPU tests run on lavapipe with `RUSTY_REQUIRE_GPU=1`, so a green run means
 they rendered. Lavapipe is a software adapter, so CI proves no real-GPU behaviour:
 that check is `make test-gpu` on the operator's desktop, which the orchestrator runs
-(`make test-gpu PR=<n>`: the head merged with `main`, in one warm tree, so the second run on is incremental; one run at a time, a second refuses naming the first) for a pull request that changes the renderer
+(`make test-gpu PR=<n>`: the head merged with `main`, in one warm tree, so the second run on is incremental; one run at a time, a second refuses naming the first, as does a live `make bench-ab`) for a pull request that changes the renderer
 (`crates/render/`, `engine/shaders/`, what a bake writes) or a GPU tolerance, before
 it merges (`docs/testing.md`, *Which adapters a GPU tolerance holds on*).

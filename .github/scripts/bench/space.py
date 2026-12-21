@@ -29,9 +29,8 @@ GIB = 2**30
 # What a cold build writes into a tree's `target/<profile>`, measured: a bench
 # tree's release `bench-scenes` is about 1.7 GiB (the operator's desktop); a
 # `make test-gpu PR=` build of the `dev` test profile 11 GiB there (PR #2419) and
-# 8.7 GiB in a 4-core Linux cloud container (#2436: 6 min 35 s cold, which is also what
-# a re-run pays after a green run deletes it). Rounded up, so a build that grows
-# a little still fits.
+# 8.7 GiB in a 4-core Linux cloud container (#2436: 6 min 35 s cold). Rounded up, so a
+# build that grows a little still fits.
 NEEDS = {"release": 2 * GIB, "debug": 12 * GIB}
 # Each binary a build links, beyond what `NEEDS` holds, counted when the profile's
 # folder lacks it, the first binary included: `bench-scenes` is what `NEEDS`
@@ -44,6 +43,12 @@ NEEDS = {"release": 2 * GIB, "debug": 12 * GIB}
 # for `play`). Rounded up, as `NEEDS` is.
 EXTRA = {"bench-scenes": 0, "play": GIB // 4}
 HEADROOM = 2 * GIB  # left free after the build: git, logs, the queue supervisor
+# `make test-gpu PR=`'s warm tree (`bench/gpu_tree.py`): a warm run (same `Cargo.lock` and
+# toolchain as the build it keeps) needs this much free; a cold one, the figure below;
+# a kept `target/debug` over `WARM_MAX` is deleted before a run rather than carried.
+WARM_FREE = 5 * GIB
+COLD_FREE = NEEDS["debug"] + HEADROOM
+WARM_MAX = 20 * GIB
 SHOWN = 5  # trees named in a refusal, largest first
 # What git and the OS say when a write found the disk full (the kernel's; git's own; another).
 FULL = ("no space left on device", "out of diskspace", "disk full")
