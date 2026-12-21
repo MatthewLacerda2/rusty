@@ -79,7 +79,7 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
 - **Take the initiative.** A clear win without a downside to the engine, its games or
   its development is **implemented**, not proposed or waited on. **Claude proposes
   freely**: anything that improves the engine or its vision toward the north star, a
-  change to the doctrine included. **It waits for the operator only when** a proposed
+  change to the doctrine included. **It asks the operator only when** a proposed
   change goes against the doctrine (the engine's design: the five kinds, the one API
   surface, the determinism rule; or a convention here), or when more than one option is
   valid, none is a clear winner and the choice is costly to undo. That question is one

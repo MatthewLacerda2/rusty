@@ -244,8 +244,9 @@ code first, then:
    hands: a local coder is resumed with `SendMessage`; a cloud coder gets a new
    `Brief` comment listing them and a fresh routine (`issue-batch`, *The brief
    is a comment on the issue*). Anything declined gets its reason. A finding that
-   needs a decision no rule settles goes to the user, and the PR goes to draft
-   naming it.
+   needs a decision no rule settles goes to the user on the `Decisions for the
+   operator` issue, with a recommendation: one that can be undone is sent back to
+   the coder as the decision taken; one that cannot sends the PR to draft, naming it.
 2. **One PR comment, headed `Independent review`**, lists every finding and what
    became of it: fixed (with the commit), dropped (in a word), sent to the user,
    or filed as an `agent` issue (with its number) when it lies outside the branch

@@ -419,9 +419,11 @@ the `Kind:` line every bug issue carries and what `make board` checks of it:
 ## Hand-backs and human checks
 
 **Save, ask, move on.** On a decision that is genuinely the user's (the five
-kinds, a departure from the issue): push, mark the PR draft,
-write the reason in the description and an issue comment, and take the next
-startable work. The branch stops, never the batch. A call the issue did not
+kinds, a departure from the issue): post the question with a recommendation on the
+`Decisions for the operator` issue. Where the recommendation can be undone, the
+branch goes on with it, named in the description; where it cannot, push, mark the
+PR draft, write the reason in the description and an issue comment, and take the
+next startable work. Nothing waits for the answer. A call the issue did not
 foresee is not the user's when Unity has an answer.
 
 **A human check is never a merge hold.** A real window, speakers, taste: it goes
