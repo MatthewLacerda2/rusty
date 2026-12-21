@@ -147,6 +147,7 @@ pub const LAYERS: &[Layer] = &[
         "bytemuck",
         "image",
         "ktx2",
+        "naga",
         "naga_oil",
         "pollster",
         "wgpu",

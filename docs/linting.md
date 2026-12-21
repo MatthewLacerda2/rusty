@@ -1431,7 +1431,7 @@ The rule is deliberately narrow:
   where a `Result` should propagate, `.expect(...)` where the invariant is real and
   local; reach for the bare `.unwrap()` nowhere in the sim core.
 - **Sim only.** The platform layer (the table's non-sim rows) is exempt —
-  e.g. `render/gpu/shaders.rs` panicking at boot on a bad shader is fail-fast-at-startup,
+  e.g. `render/gpu/shaders/mod.rs` panicking at boot on a bad shader is fail-fast-at-startup,
   not a mid-sim hazard. The determinism guard's exemption is the same platform layer.
 - **Tests exempt.** `clippy.toml`'s `allow-unwrap-in-tests = true` lets test code
   unwrap freely, so no per-test `#[allow]` noise.

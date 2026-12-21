@@ -1,5 +1,4 @@
-//! The one `naga_oil` composition path: engine shaders, authored-shader loaders and the
-//! bake all compose here, so a bake validates with exactly the code that loads it.
+//! The one `naga_oil` composition path: shaders, loaders and the bake all compose here.
 
 pub mod view_modes;
 
@@ -8,8 +7,7 @@ use rusty_core::view_mode::{rows, Row, VIEW_MODES};
 
 pub use naga::Module;
 
-/// In dependency order: a module is registered after the modules it imports; [`sources`]
-/// splices the view modes in.
+/// In dependency order; [`sources`] splices the view modes in.
 pub const MODULES: &[&str] = &[
     "depth.wgsl",
     "fullscreen.wgsl",
@@ -82,8 +80,7 @@ pub fn files() -> Vec<String> {
     files
 }
 
-/// What a composer registers, in order: `rows`' modes and dispatch go before
-/// [`view_modes::GATHER`].
+/// What a composer registers, in order: `rows`' modes precede [`view_modes::GATHER`].
 pub fn sources(base: &str, rows: &[Row]) -> Result<Vec<(String, String)>, String> {
     let mut out = Vec::new();
     for module in MODULES {
@@ -104,18 +101,74 @@ fn read(base: &str, module: &str) -> Result<String, String> {
 pub fn composer_with_common(base: &str) -> Result<Composer, String> {
     let mut composer = Composer::default();
     for (module, source) in sources(base, &rows())? {
-        composer
-            .add_composable_module(ComposableModuleDescriptor {
-                source: &source,
-                file_path: &module,
-                // `common.wgsl` has no `#define_import_path`: without this name
-                // `add_composable_module` fails with `NoModuleName`.
-                as_name: (module == "common.wgsl").then(|| "common".to_owned()),
-                ..Default::default()
-            })
-            .map_err(|e| format!("{module} failed to compose: {e:?}"))?;
+        add_engine(&mut composer, &module, &source)?;
     }
     Ok(composer)
+}
+
+fn add_engine(composer: &mut Composer, module: &str, source: &str) -> Result<(), String> {
+    composer
+        .add_composable_module(ComposableModuleDescriptor {
+            source,
+            file_path: module,
+            // `common.wgsl` has no `#define_import_path`: without this name
+            // `add_composable_module` fails with `NoModuleName`.
+            as_name: (module == "common.wgsl").then(|| "common".to_owned()),
+            ..Default::default()
+        })
+        .map(|_| ())
+        .map_err(|e| format!("{module} failed to compose: {e:?}"))
+}
+
+/// What [`composer_lenient`] registers from `base`: [`MODULES`] plus the tree's view modes.
+pub fn listed(base: &str) -> Vec<String> {
+    let mut modes: Vec<String> = std::fs::read_dir(format!("{base}/{}", view_modes::DIR))
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.ends_with(".wgsl"))
+        .map(|name| format!("{}/{name}", view_modes::DIR))
+        .collect();
+    modes.sort();
+    if !modes.is_empty() {
+        modes.push(view_modes::DISPATCH.to_owned());
+    }
+    let mut out = Vec::new();
+    for module in MODULES {
+        if *module == view_modes::GATHER {
+            out.append(&mut modes);
+        }
+        out.push((*module).to_owned());
+    }
+    out
+}
+
+/// [`composer_with_common`] for an older tree: modules that fail come back with their reason.
+pub fn composer_lenient(base: &str) -> (Composer, Vec<(String, String)>) {
+    let mut composer = Composer::default();
+    let mut broken = Vec::new();
+    for module in listed(base) {
+        if let Err(why) = add_listed(&mut composer, base, &module) {
+            broken.push((module, why));
+        }
+    }
+    (composer, broken)
+}
+
+/// One module of [`listed`]; the dispatch covers the rows whose file `base` holds.
+pub fn add_listed(composer: &mut Composer, base: &str, module: &str) -> Result<(), String> {
+    let source = if module == view_modes::DISPATCH {
+        let held: Vec<Row> = rows()
+            .into_iter()
+            .filter(|row| {
+                std::path::Path::new(&format!("{base}/{}", view_modes::file(row))).is_file()
+            })
+            .collect();
+        view_modes::dispatch(&held)
+    } else {
+        read(base, module)?
+    };
+    add_engine(composer, module, &source)
 }
 
 pub fn add_module(composer: &mut Composer, base: &str, module: &str) -> Result<(), String> {
