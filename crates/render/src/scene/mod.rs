@@ -2,6 +2,8 @@ mod casters;
 mod classes;
 #[cfg(test)]
 mod classes_gpu_tests;
+#[cfg(all(test, feature = "dev"))]
+mod density_record_gpu_tests;
 mod draw;
 #[cfg(test)]
 mod equivalence_ops;

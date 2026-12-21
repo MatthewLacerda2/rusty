@@ -45,8 +45,9 @@ fn a_base_before_the_registry_with_one_self_contained_file_still_measures_it() {
         #import forward::mapping::MapCoords\n\
         fn debug_view() -> bool { return false; }\n\
         fn lights_white() -> bool { return false; }\n\
-        fn lit(surface: DecalSurface, N: vec3<f32>, V: vec3<f32>, emissive: vec3<f32>, ao: f32, direct: vec3<f32>, indirect: vec3<f32>, source: u32, lights: u32, at: vec3<f32>, maps: MapCoords, instance: vec3<u32>) -> vec3<f32> { return emissive; }\n\
-        fn unlit(color: vec3<f32>, normal: vec3<f32>, at: vec3<f32>, maps: MapCoords, instance: vec3<u32>) -> vec3<f32> { return color; }\n";
+        fn lightmap_uv(baked: vec2<f32>, raw: vec2<f32>) -> vec2<f32> { return baked; }\n\
+        fn lit(surface: DecalSurface, N: vec3<f32>, V: vec3<f32>, emissive: vec3<f32>, ao: f32, direct: vec3<f32>, indirect: vec3<f32>, source: u32, lights: u32, at: vec3<f32>, maps: MapCoords, instance: vec3<u32>, uv: vec2<f32>) -> vec3<f32> { return emissive; }\n\
+        fn unlit(color: vec3<f32>, normal: vec3<f32>, at: vec3<f32>, maps: MapCoords, instance: vec3<u32>, uv: vec2<f32>) -> vec3<f32> { return color; }\n";
     std::fs::write(format!("{tree}/forward/view_mode.wgsl"), old).unwrap();
     measures_shader(&tree);
     std::fs::remove_dir_all(&tree).ok();

@@ -244,6 +244,7 @@ impl Renderer {
             sky_reflection: global.sky_reflection,
             probe_prefilter: Default::default(),
             capture: Default::default(),
+            density_view: false,
             switches: RenderSwitches::ON,
             retained: Default::default(),
             draw_poses: Default::default(),

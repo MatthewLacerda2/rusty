@@ -15,6 +15,8 @@ impl ViewMode {
     pub const SHADED: ViewMode = ViewMode(0);
     /// `LodLevel`: each mesh tinted by the LOD level its camera drew.
     pub const LOD_LEVEL: ViewMode = ViewMode(14);
+    /// `LightmapDensity`: lightmap texels as the next bake sizes them.
+    pub const LIGHTMAP_DENSITY: ViewMode = ViewMode(15);
 
     pub const WIREFRAME: ViewMode = ViewMode(16);
     pub const SHADED_WIREFRAME: ViewMode = ViewMode(17);
@@ -38,7 +40,7 @@ impl ViewMode {
             .map_or("Shaded", |row| row.name)
     }
 
-    /// The id the forward shader gets: `ShadedWireframe` is `"Shaded"` under its lines.
+    /// The forward shader's id: `ShadedWireframe` is `"Shaded"`.
     pub fn shader_id(self) -> u32 {
         match self {
             Self::SHADED_WIREFRAME => Self::SHADED.0,
@@ -80,16 +82,32 @@ impl ViewModes {
         self.0.get(&camera).copied().unwrap_or_default()
     }
 
+    pub fn any(&self, mode: ViewMode) -> bool {
+        self.0.values().any(|&m| m == mode)
+    }
+
     pub fn retain(&mut self, mut keep: impl FnMut(u32) -> bool) {
         self.0.retain(|id, _| id.is_none_or(&mut keep));
     }
 }
 
 impl crate::Scene {
+    /// Whether any camera, the free one included, draws `mode`; dev builds only.
+    pub fn any_view_mode(&self, mode: ViewMode) -> bool {
+        #[cfg(feature = "dev")]
+        return self.cameras.view_modes.any(mode);
+        // lint: allow(gpu-default-only) ship stub: no camera draws a view mode
+        #[cfg(not(feature = "dev"))]
+        {
+            let _ = mode;
+            false
+        }
+    }
+
     pub fn view_mode(&self, camera: Option<u32>) -> ViewMode {
         #[cfg(feature = "dev")]
         return self.cameras.view_modes.of(camera);
-        // lint: allow(gpu-default-only) ship stub: "Shaded", what the dev GPU tests draw with no mode set
+        // lint: allow(gpu-default-only) ship stub: Shaded
         #[cfg(not(feature = "dev"))]
         {
             let _ = camera;

@@ -38,6 +38,7 @@ pub const VIEW_MODES: &[Row] = &[
     row("IndirectSource", 10),
     row("LightCount", 11),
     on_white("LightingOnly", 7),
+    row("LightmapDensity", 15),
     row("LodLevel", 14),
     row("Metallic", 3),
     row("MipLevel", 13),

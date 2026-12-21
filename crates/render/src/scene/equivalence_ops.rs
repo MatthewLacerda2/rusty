@@ -18,6 +18,8 @@ pub(super) enum R {
     Override(usize, bool),
     Light(usize, bool),
     Lightmap(usize, u8),
+    Density(u8),
+    DensityView(bool),
     Probe(u8),
     Capture(bool),
     Unmesh(usize),
@@ -43,6 +45,8 @@ pub(super) fn r_op() -> impl Strategy<Value = R> {
         2 => (at(), any::<bool>()).prop_map(|(i, s)| R::Override(i, s)),
         1 => (at(), any::<bool>()).prop_map(|(i, l)| R::Light(i, l)),
         1 => (at(), 0u8..4).prop_map(|(i, l)| R::Lightmap(i, l)),
+        1 => (0u8..4).prop_map(R::Density),
+        1 => any::<bool>().prop_map(R::DensityView),
         1 => (0u8..6).prop_map(R::Probe),
         1 => any::<bool>().prop_map(R::Capture),
         1 => at().prop_map(R::Unmesh),
@@ -54,6 +58,29 @@ pub(super) fn r_op() -> impl Strategy<Value = R> {
         1 => Just(R::Unblend),
         4 => Just(R::Frame),
     ]
+}
+
+/// `texelsPerUnit` moves to one of four densities, or the free camera enters or leaves
+/// `LightmapDensity`: what every retained object's density reads.
+fn density(scene: &mut Scene, op: &R) {
+    match *op {
+        R::Density(k) => {
+            scene.lighting_settings.lightmaps.texels_per_unit = [4.0, 8.0, 16.0, 0.5][k as usize];
+        }
+        // The view-mode map exists in dev builds only.
+        #[cfg(feature = "dev")]
+        R::DensityView(on) => {
+            let mode = if on { "LightmapDensity" } else { "Shaded" };
+            let mode = rusty_scene::view_mode::ViewMode::parse(mode).expect("registered");
+            scene.cameras.view_modes.set(None, mode);
+        }
+        // lint: allow(gpu-default-only) no mode exists without `dev`; the flag is only Debug-printed
+        #[cfg(not(feature = "dev"))]
+        R::DensityView(on) => {
+            let _ = on;
+        }
+        _ => {}
+    }
 }
 
 pub(super) fn edit(r: &mut Renderer, scene: &mut Scene, op: &R) {
@@ -87,6 +114,7 @@ pub(super) fn edit(r: &mut Renderer, scene: &mut Scene, op: &R) {
                 first.and_then(|f| s.world.light(f).map(|c| (*c).clone()));
             s.world.set_light(id, sun.filter(|_| l));
         }),
+        R::Density(_) | R::DensityView(_) => density(scene, op),
         R::Lightmap(i, l) => on(scene, pick(scene, i), |s, id| match l {
             0 => drop(s.lightmaps.remove(id)),
             1 => s.lightmaps.took_in_baked(id),

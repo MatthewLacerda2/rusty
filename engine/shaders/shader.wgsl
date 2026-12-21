@@ -5,7 +5,7 @@
 #import forward::layers
 #import forward::ssr_rays
 #import forward::mapping
-#import forward::{detail, parallax, specular_aa, view_mode}
+#import forward::{bake_bits, detail, parallax, specular_aa, view_mode}
 #import lighting::environment::{baked_diffuse, environment_brdf}
 #import forward::reflection::{environment_reflection, specular_occlusion}
 #import forward::lighting::{ambient_occlusion, sun_shadow_parts, fold_decals, indirect_bounce, lamp, lightmap_level, ssil_realtime, with_ssil_share}
@@ -46,7 +46,7 @@ fn forward_vertex(model: VertexInput, instance: u32) -> VertexOutput {
     let drawn = instances[instance];
     out.instance = vec3<u32>(drawn.object, drawn.reflection_probe, drawn.proxy_volume);
     let st = objects[drawn.object].lightmap_st;
-    out.lightmap_uv = model.lightmap_uv * st.xy + st.zw;
+    out.lightmap_uv = view_mode::lightmap_uv(model.lightmap_uv * st.xy + st.zw, model.lightmap_uv);
     return out;
 }
 
@@ -246,7 +246,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     let maps = b.maps;
     if (m.is_lit == 0u) {
         if (view_mode::debug_view()) {
-            return transparent::debug_composite(view_mode::unlit(base_color.rgb, geometric, in.world_position, maps, in.instance), base_color.a, false, vec3<f32>(0.0), in.world_position, geometric, in.clip_position.xy);
+            return transparent::debug_composite(view_mode::unlit(base_color.rgb, geometric, in.world_position, maps, in.instance, in.lightmap_uv), base_color.a, false, vec3<f32>(0.0), in.world_position, geometric, in.clip_position.xy);
         }
         return vec4<f32>(transparent::fogged(base_color.rgb, in.world_position), base_color.a);
     }
@@ -347,11 +347,11 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
         emissive *= mapping::sample(t_emissive, s_emissive, maps).rgb;
     }
     if (view_mode::debug_view()) {
-        let value = view_mode::lit(surface, N, V, emissive, ao, direct, indirect_light + reflection, indirect.source, range.y, in.world_position, maps, in.instance);
+        let value = view_mode::lit(surface, N, V, emissive, ao, direct, indirect_light + reflection, indirect.source, range.y, in.world_position, maps, in.instance, in.lightmap_uv);
         return transparent::debug_composite(value, base_color.a, white, env_brdf, in.world_position, N, in.clip_position.xy);
     }
     lighting_color += emissive;
-    ssil_realtime += emissive * f32(lightmap_page == 0u && objects[in.instance.x].in_bake == 0u);
+    ssil_realtime += emissive * f32(lightmap_page == 0u && !bake_bits::in_bake_flag(objects[in.instance.x].in_bake));
     ssil_realtime *= (1.0 - surface_fog);
 
     return transparent::composite(lighting_color, base_color.a, env_brdf, in.world_position, N, in.clip_position.xy);

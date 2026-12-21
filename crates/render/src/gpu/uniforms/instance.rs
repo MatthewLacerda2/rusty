@@ -1,6 +1,21 @@
 //! Both records mirror their namesakes in `engine/shaders/forward/bindings.wgsl`: change both
 //! together.
 
+use rusty_lighting::lightmap::Density;
+
+/// `ObjectData::in_bake`'s bits, read by `forward::bake_bits`: bit 0 the baked flag, bit 1 the
+/// density held at the page's cap, bits 16..31 the density's edge in texels (0 for none).
+const CLAMPED_BIT: u32 = 1 << 1;
+const EDGE_SHIFT: u32 = 16;
+
+pub(crate) fn pack_in_bake(baked: bool, density: Density) -> u32 {
+    debug_assert!(
+        density.edge < 1 << (32 - EDGE_SHIFT),
+        "an edge past 16 bits"
+    );
+    u32::from(baked) | (u32::from(density.clamped) * CLAMPED_BIT) | (density.edge << EDGE_SHIFT)
+}
+
 #[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct ObjectData {
@@ -53,6 +68,33 @@ impl InstanceData {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn in_bake_packs_the_flag_the_clamp_and_the_edge() {
+        let none = Density::default();
+        assert_eq!(pack_in_bake(false, none), 0);
+        assert_eq!(
+            pack_in_bake(true, none),
+            1,
+            "the flag alone reads as before"
+        );
+        let edge = Density {
+            edge: 16,
+            clamped: false,
+        };
+        let packed = pack_in_bake(true, edge);
+        assert_eq!(packed & 1, 1);
+        assert_eq!(packed >> EDGE_SHIFT, 16);
+        assert_eq!(packed & CLAMPED_BIT, 0);
+        let held = Density {
+            edge: 1024,
+            clamped: true,
+        };
+        let packed = pack_in_bake(false, held);
+        assert_eq!(packed & 1, 0, "an unbaked mesh keeps its flag clear");
+        assert_eq!(packed & CLAMPED_BIT, CLAMPED_BIT);
+        assert_eq!(packed >> EDGE_SHIFT, 1024);
+    }
 
     #[test]
     fn records_keep_the_shader_layouts_size() {

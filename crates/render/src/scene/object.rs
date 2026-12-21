@@ -176,7 +176,14 @@ impl Renderer {
         let posed = object.resident && !object.palette;
         object.bounds = posed.then(|| transform_aabb(min, max, model));
         let at = (model, object.centre(object.bounds));
-        let data = solid_object(scene, id, at, &self.capture, &self.lightmaps);
+        let data = solid_object(
+            scene,
+            id,
+            at,
+            &self.capture,
+            &self.lightmaps,
+            self.density_view,
+        );
         self.retained.objects.write(object.slot, data);
         for slot in &mut object.slots {
             slot.key.facing = Facing::of(model, slot.face);

@@ -102,30 +102,8 @@ impl BakeScene {
             if indices.is_empty() {
                 continue;
             }
-            let matrix = scene.world.local_to_world(id);
-            let normal_matrix = matrix.inverse().transpose();
-            out.meshes.push(BakeMesh {
-                entity: id,
-                positions: mesh
-                    .vertices
-                    .iter()
-                    .map(|v| matrix.transform_point3(Vec3::from(v.position)))
-                    .collect(),
-                normals: mesh
-                    .vertices
-                    .iter()
-                    .map(|v| {
-                        let n = normal_matrix.transform_vector3(Vec3::from(v.normal));
-                        n.try_normalize().unwrap_or(Vec3::Y)
-                    })
-                    .collect(),
-                lightmap_uvs: mesh.vertices.iter().map(|v| v.lightmap_uv.into()).collect(),
-                indices,
-                runs,
-                cast_shadows: mesh.cast_shadows,
-                scale_in_lightmap: mesh.scale_in_lightmap,
-                receive_gi: mesh.receive_gi,
-            });
+            out.meshes
+                .push(BakeMesh::of_entity(scene, id, &mesh, indices, runs));
         }
         out.gather_lights(scene);
         out
@@ -159,7 +137,7 @@ fn once_per_path<'a>(
 }
 
 /// A slot past the last run layers over it, judged by its own material.
-fn drawn_runs(
+pub(super) fn drawn_runs(
     scene: &Scene,
     id: u32,
     mesh: &MeshComponent,
