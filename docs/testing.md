@@ -1438,7 +1438,10 @@ every binary's open makes them.
     first load in this run is reported apart as `load_cold_ms`. It is cold in the
     page cache only when nothing read the scene's files before it: after a scene
     sharing its assets, or in `bench-ab`'s second and third legs, it is one more
-    warm sample. A report from before these rows holds its one first load under
+    warm sample of the page cache, not of the shader cache: every `bench-ab` leg
+    starts with an empty shader cache of its own (*A pull request's measured rows*),
+    so each leg's `load_cold_ms` holds every pipeline's compile and compares between
+    legs. A report from before these rows holds its one first load under
     `load_ms`, so it compares with `load_cold_ms`, not with today's `load_ms`.
     With `LOAD_RUNS=1` the one load stands as `load_ms`, the first, and
     with no spread. The import cache is as the project holds it: its converted
@@ -1713,6 +1716,11 @@ PR's head, and on `main` again, each built in a detached worktree of its own und
 `.claude/worktrees/` with its own `target/`, both heads read from origin and fetched
 by sha (`refs/pull/<n>/head`), so no local ref sits where another git process could
 move it.
+Each leg runs with an empty shader cache of its own (`__GL_SHADER_DISK_CACHE_PATH` and
+`MESA_SHADER_CACHE_DIR`, made beside its report folder and removed when the leg ends, `legs.run`),
+so a shared cache at its size cap cannot make one leg's first load compile pipelines the other
+cached: every leg's `load_cold_ms` compiles them all.
+
 **The PR's leg is its head with the measured `main` merged in** (locally, never
 pushed), so the legs differ by the PR's diff alone and a PR branched before a
 speed-up merged does not show it as a regression; a conflict refuses, saying to
