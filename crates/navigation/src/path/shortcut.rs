@@ -1,13 +1,13 @@
-//! Detour's `optimizePathVisibility`: where a straight walk from a funnel corner to a later one
-//! stays on the mesh and costs no more, area by area, than the corridor it replaces, its polygons
-//! replace that stretch. One funnel serves: past a corner, the funnel's own way on is shortest.
+//! Detour's `optimizePathVisibility`: a straight walk between two funnel corners replaces the
+//! corridor between them when it ends on the far corner's floor and costs no more than that
+//! stretch, each leg charged on its own run.
 
 use glam::Vec3;
 
 use super::super::poly::{flat, PolyRef};
 use super::super::{in_mask, NavigationGraph};
 
-/// Corners ahead a shortcut is tried to, farthest first.
+/// Corners a shortcut tries ahead, farthest first.
 const LOOKAHEAD: usize = 6;
 
 /// Metres: on a polygon, or at a target.
@@ -32,17 +32,21 @@ impl NavigationGraph {
         while c + 2 < corners.len() {
             let pos = corners[c];
             let reach = (corners.len() - 1 - c).min(2 + LOOKAHEAD);
-            let shortcut = (2..=reach).rev().find_map(|k| {
+            let held = self.held_at(&path, idx, &corners[c..=c + reach]);
+            let shortcut = (2..held.len()).rev().find_map(|k| {
                 let mut crossed = Vec::new();
                 let to = corners[c + k];
                 let allowed = |a| in_mask(mask, a);
                 let (hit, _) = self.walk_through(path[idx], (pos, to), allowed, &mut crossed);
                 let end = crossed.last().copied()?;
-                let e = path[idx..].iter().rposition(|&p| p == end)? + idx;
-                let landed = !hit.hit && flat(hit.position, to) <= CLOSE;
-                let legs = corners[c..=c + k].windows(2);
-                let detour: f32 = legs
-                    .map(|w| self.line_cost(&path[idx..=e], w[0], w[1]))
+                let mut run = path[held[k]..].iter().take_while(|&&r| self.holds(r, to));
+                let e = run.position(|&r| r == end)? + held[k];
+                let landed = !hit.hit && self.level_with(hit.position, to);
+                let detour: f32 = (0..k)
+                    .map(|i| {
+                        let leg = &path[held[i]..=held[i + 1]];
+                        self.line_cost(leg, corners[c + i], corners[c + i + 1])
+                    })
                     .sum();
                 let cheaper = landed && self.line_cost(&crossed, pos, to) <= detour + CLOSE;
                 cheaper.then_some((k, e, crossed))
@@ -55,12 +59,10 @@ impl NavigationGraph {
                     k
                 }
                 None => {
-                    let next = corners[c + 1];
-                    let near = |r: &PolyRef| flat(self.closest_on(*r, next), next) <= CLOSE;
-                    let Some(j) = path[idx..].iter().position(near) else {
+                    let Some(&j) = held.get(1) else {
                         break;
                     };
-                    idx += j;
+                    idx = j;
                     1
                 }
             };
@@ -69,7 +71,29 @@ impl NavigationGraph {
         path
     }
 
-    /// A\*'s charge for `from..to` through `polys`: each stretch's length times its area cost.
+    /// Per corner, the first index from the last one's that holds it; stops at an unheld one.
+    fn held_at(&self, path: &[PolyRef], from: usize, corners: &[Vec3]) -> Vec<usize> {
+        let mut held = vec![from];
+        for &p in &corners[1..] {
+            let at = *held.last().unwrap_or(&from);
+            let Some(j) = path[at..].iter().position(|&r| self.holds(r, p)) else {
+                break;
+            };
+            held.push(at + j);
+        }
+        held
+    }
+
+    /// Within a step of `r`'s floor: another floor at the same x and z does not hold `p`.
+    fn holds(&self, r: PolyRef, p: Vec3) -> bool {
+        self.level_with(self.closest_on(r, p), p)
+    }
+
+    fn level_with(&self, a: Vec3, b: Vec3) -> bool {
+        flat(a, b) <= CLOSE && (a.y - b.y).abs() <= self.max_step.max(CLOSE)
+    }
+
+    /// A\*'s charge for `from..to` along `polys`, the leg's run: length times area cost.
     pub(super) fn line_cost(&self, polys: &[PolyRef], from: Vec3, to: Vec3) -> f32 {
         let (len, mut t, mut cost) = (from.distance(to), 0.0f32, 0.0);
         let mut last = None;

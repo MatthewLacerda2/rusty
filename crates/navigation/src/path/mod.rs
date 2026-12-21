@@ -5,6 +5,8 @@
 mod area_tests;
 #[cfg(test)]
 mod corner_tests;
+#[cfg(test)]
+mod floor_tests;
 mod funnel;
 mod sample;
 mod shortcut;

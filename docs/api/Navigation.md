@@ -74,9 +74,11 @@ bounds edge moving through that reach rebakes the tile). It holds
 no entity id and no order: a load that renumbers the level's entities (a
 `DontDestroyOnLoad` survivor already holding one of its ids) keeps the file current. When a
 scene loads or Play starts, every tile whose fingerprint still matches is used as is and
-**only the others are rebuilt** from the colliders: a file that matches the whole scene means no bake runs, so a
-shipped game pays no bake on a level load, and a level edited in one corner rebakes that
-corner's tiles alone, under grown bounds too. The per-tick rebake then carries on from it
+**only the others are rebuilt** from the colliders, each grown by the erosion's reach (the agent
+radius), so the tiles that reach crosses into, normally a stale tile's neighbours, are
+rebuilt with it: a file that matches the whole scene means no bake runs, so a shipped game
+pays no bake on a level load, and a level edited in one corner rebakes that corner's tiles
+and their neighbours alone, under grown bounds too. The per-tick rebake then carries on from it
 exactly as from a bake. A file with no tile still current, another spacing or tile size, or
 a truncated or malformed file is ignored with one console warning, and Play bakes in full,
 as with no file: never a crash and never a half-loaded navmesh. Area costs are read at
