@@ -128,7 +128,7 @@ impl SurfaceShaders {
         self.get(id)?.cut.as_ref()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "dev"))]
     pub(crate) fn overdraw_counted(&self, id: usize) -> Option<bool> {
         self.get(id).map(|p| p.overdraw.is_some())
     }
