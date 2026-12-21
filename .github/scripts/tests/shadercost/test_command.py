@@ -83,6 +83,12 @@ class AssemblerMoved(Commits):
     def test_no_change_does_not(self):
         self.assertFalse(cmd.assembler_moved(self.fork))
 
+    def test_a_test_by_where_it_is_does_not(self):
+        for name in ("pack_tests/lens.rs", "ssr/gpu/packing.rs", "tests/a.rs", "ssr/gpu_fixture.rs"):
+            git("reset", "-q", "--hard", self.fork, cwd=self.repo)
+            self.commit_file(name)
+            self.assertFalse(cmd.assembler_moved(self.fork), name)
+
 
 class Dirty(Commits):
     def test_an_untracked_wgsl_is_an_uncommitted_change_and_other_files_are_not(self):

@@ -77,3 +77,18 @@ class AssembledShaders(unittest.TestCase):
         text, _ = shadercost.compare({self.A: (10, 10)}, {self.A: (10, 10)})
         self.assertIn("1 entry points unchanged", text)
         self.assertNotIn("not compared", text)
+
+
+class SkippedAndFailed(unittest.TestCase):
+    A = ("postfx/composite (assembled)", "fs_main")
+
+    def test_a_skipped_shader_that_failed_to_compose_is_a_failure(self):
+        text, flagged = shadercost.compare({self.A: (10, 10)}, {}, None, {self.A[0]: "boom"}, {self.A[0]})
+        self.assertIn("failed (head)", text)
+        self.assertNotIn("not compared (", text.split("Failed to measure")[0].split("|---")[1])
+        self.assertIn("1 failed to measure", text)
+        self.assertEqual(flagged, [])
+
+    def test_a_skipped_shader_that_measured_is_not_compared(self):
+        text, _ = shadercost.compare({self.A: (10, 10)}, {self.A: (20, 20)}, None, None, {self.A[0]})
+        self.assertIn("not compared", text)

@@ -107,25 +107,27 @@ pub(crate) fn skipped(_name: &str) -> Option<&'static str> {
     None
 }
 
-/// [`try_register_walk`] that panics on a module that does not register.
+/// [`try_register_walk`] past every module the renderer's composer registers
+/// ([`compose::files`]), panicking on a module that does not register.
 #[cfg(test)]
 pub(crate) fn register_walk(registry: &mut ShaderRegistry, base: &str) -> Vec<String> {
-    let (tops, broken) = try_register_walk(registry, base);
+    let (tops, broken) = try_register_walk(registry, base, &compose::files());
     if let Some((name, why)) = broken.first() {
         panic!("ShaderRegistry: {name}: {why}");
     }
     tops
 }
 
-/// Registers the modules `new` lacks and returns the top-level shaders, and each module that
-/// failed (an unreadable file too); modules retry until a pass adds none.
+/// Registers the modules `registered` lacks; returns the top-level shaders and each module that
+/// failed (unreadable too). Modules retry until a pass adds none.
 pub(crate) fn try_register_walk(
     registry: &mut ShaderRegistry,
     base: &str,
+    registered: &[String],
 ) -> (Vec<String>, Vec<(String, String)>) {
     let (mut pending, mut tops, mut unread) = (Vec::new(), Vec::new(), Vec::new());
     for name in walk(std::path::Path::new(base)) {
-        if compose::MODULES.contains(&name.as_str()) {
+        if registered.contains(&name) {
             continue;
         }
         let path = format!("{base}/{name}");
@@ -222,8 +224,8 @@ mod tests {
 
         let dir = rusty_test_support::temp::dir().join("rusty-722");
         std::fs::create_dir_all(&dir).unwrap();
-        for module in compose::MODULES {
-            let to = dir.join(module);
+        for module in compose::files() {
+            let to = dir.join(&module);
             std::fs::create_dir_all(to.parent().unwrap()).unwrap();
             std::fs::copy(
                 format!("{}/{module}", rusty_shadergen::engine_shader_dir()),

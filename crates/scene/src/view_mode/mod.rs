@@ -1,37 +1,12 @@
 //! Debug view modes (Unity's *Draw Mode*): what a camera draws instead of its lit colour,
 //! dev builds only (`docs/api/Camera.md`, *Debug view modes*). A mode is a row of
-//! [`VIEW_MODES`] and a `VIEW_<NAME>` case of `forward/view_mode.wgsl`, held equal by tests.
+//! [`VIEW_MODES`] (`rusty_core::view_mode`) and its `forward/view_modes/<name>.wgsl`;
+//! `crates/render/src/CLAUDE.md`, *Adding a debug view mode*.
 
 use std::collections::BTreeMap;
 
-#[derive(Clone, Copy, Debug)]
-pub struct Row {
-    pub name: &'static str,
-    pub id: u32,
-}
-
-const fn row(name: &'static str, id: u32) -> Row {
-    Row { name, id }
-}
-
-/// Sorted by name; `id` is what the shader switches on.
-pub const VIEW_MODES: &[Row] = &[
-    row("Albedo", 1),
-    row("AmbientOcclusion", 6),
-    row("DirectOnly", 8),
-    row("Emissive", 5),
-    row("IndirectOnly", 9),
-    row("IndirectSource", 10),
-    row("LightCount", 11),
-    row("LightingOnly", 7),
-    row("LodLevel", 14),
-    row("Metallic", 3),
-    row("MipLevel", 13),
-    row("Normals", 2),
-    row("Roughness", 4),
-    row("Shaded", 0),
-    row("ShadowCascades", 12),
-];
+use rusty_core::view_mode::rows;
+pub use rusty_core::view_mode::{Row, VIEW_MODES};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ViewMode(u32);
@@ -42,7 +17,7 @@ impl ViewMode {
     pub const LOD_LEVEL: ViewMode = ViewMode(14);
 
     pub fn parse(name: &str) -> Result<ViewMode, String> {
-        VIEW_MODES
+        rows()
             .iter()
             .find(|row| row.name == name)
             .map(|row| ViewMode(row.id))
@@ -54,7 +29,7 @@ impl ViewMode {
     }
 
     pub fn name(self) -> &'static str {
-        VIEW_MODES
+        rows()
             .iter()
             .find(|row| row.id == self.0)
             .map_or("Shaded", |row| row.name)
@@ -65,8 +40,11 @@ impl ViewMode {
     }
 }
 
+/// Sorted.
 pub fn names() -> Vec<&'static str> {
-    VIEW_MODES.iter().map(|row| row.name).collect()
+    let mut names: Vec<_> = rows().iter().map(|row| row.name).collect();
+    names.sort_unstable();
+    names
 }
 
 /// By camera entity, `None` the free view camera; one not listed draws `"Shaded"`.

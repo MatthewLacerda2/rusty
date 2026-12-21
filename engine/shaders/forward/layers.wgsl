@@ -8,7 +8,7 @@
 #import forward::lighting::{fold_decals, lightmap_level}
 #import forward::facing::{facing_normal, facing_tangent, seen_from_behind}
 #import forward::specular_aa
-#import forward::view_mode::NO_MAP_MIP
+#import forward::view_inputs::NO_MAP_MIP
 
 struct VertexIn {
     world_position: vec3<f32>,

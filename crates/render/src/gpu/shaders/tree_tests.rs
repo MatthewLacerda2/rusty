@@ -52,7 +52,11 @@ fn a_broken_module_fails_the_shaders_that_import_it_and_not_the_walk() {
     );
     // naga_oil reads a module's body when a shader imports it, so the walk registers it.
     let mut registry = ShaderRegistry::new(&tree);
-    let (tops, modules) = try_register_walk(&mut registry, &tree);
+    let (tops, modules) = try_register_walk(
+        &mut registry,
+        &tree,
+        &rusty_shadergen::compose::listed(&tree),
+    );
     assert!(tops.contains(&"user_2933.wgsl".to_string()));
     assert!(modules.is_empty(), "{modules:?}");
     let (rows, failed) = costs(&tree);

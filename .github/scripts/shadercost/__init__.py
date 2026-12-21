@@ -54,19 +54,20 @@ def compare(base: dict, head: dict, base_failed: dict | None = None,
     the tree that lacks it: that reads `failed (head)` or `failed (base)`, counted in
     the last line, never as a shader that appeared or went. Changed rows are listed,
     unchanged ones are counted, so the table stays what moved. A shader in `skip` is listed
-    as `not compared` and counted, never flagged: its two sides are one tree's text."""
+    as `not compared` and counted, never flagged: its two sides are one tree's text. One that
+    failed to measure is a failure first."""
     base_failed, head_failed = base_failed or {}, head_failed or {}
     head_row = "| shader | entry | instr base | instr head | inlined base | inlined head | change | |"
     lines, flagged, same, failures, skipped = [], [], 0, 0, 0
     keys = set(base) | set(head)
     for key in sorted(keys):
         (bi, bn), (hi, hn) = base.get(key, (0, 0)), head.get(key, (0, 0))
-        if key[0] in skip:
+        failed = ("failed (head)" if key[0] in head_failed and key not in head
+                  else "failed (base)" if key[0] in base_failed and key not in base else "")
+        if key[0] in skip and not failed:
             lines.append(f"| {key[0]} | {key[1]} | {bi} | {hi} | {bn} | {hn} | {NOT_COMPARED} | |")
             skipped += 1
             continue
-        failed = ("failed (head)" if key[0] in head_failed and key not in head
-                  else "failed (base)" if key[0] in base_failed and key not in base else "")
         if (bi, bn) == (hi, hn) and not failed:
             same += 1
             continue

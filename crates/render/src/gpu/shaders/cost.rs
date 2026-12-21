@@ -47,7 +47,7 @@ fn compose_all(base: &str) -> Vec<Composed> {
         base: base.to_string(),
         added: Vec::new(),
     };
-    let (tops, mut unregistered) = try_register_walk(&mut registry, base);
+    let (tops, mut unregistered) = try_register_walk(&mut registry, base, &compose::listed(base));
     retry_modules(&mut registry, base, &mut broken, &mut unregistered);
     let (unread, unregistered): (Vec<_>, Vec<_>) = unregistered
         .into_iter()
@@ -185,6 +185,9 @@ fn expand(id: u32, functions: &[(u32, usize, Vec<u32>)], depth: usize) -> usize 
             .sum::<usize>()
 }
 
+#[cfg(test)]
+#[path = "mode_tests.rs"]
+mod mode_tests;
 #[cfg(test)]
 #[path = "table_tests.rs"]
 mod table_tests;

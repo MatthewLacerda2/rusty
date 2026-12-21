@@ -62,7 +62,14 @@ def heading(ref: str, base: str, head: str, dirty: bool) -> str:
 def assembler_moved(base: str) -> bool:
     """Whether the Rust assembling the two code-built shaders differs from `base` (tests left out)."""
     names = git("diff", "--name-only", base, "--", ASSEMBLERS).splitlines()
-    return any(not (n.endswith("tests.rs") or "/tests/" in n) for n in names)
+    return any(not is_test(n) for n in names)
+
+
+def is_test(name: str) -> bool:
+    """A test file by where it is: a `tests`, `pack_tests` or `gpu` directory, or `*tests.rs`, `*fixture.rs`."""
+    path = Path(name)
+    return (path.name.endswith(("tests.rs", "fixture.rs"))
+            or any(d in ("tests", "pack_tests", "gpu") for d in path.parent.parts))
 
 
 def main(argv=None) -> int:

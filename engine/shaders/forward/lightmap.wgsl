@@ -7,7 +7,7 @@
 #import common::PI
 #import forward::bindings::{lighting, objects, proxy_volume_of, s_linear_clamp, t_lightmap_dirs, t_lightmaps}
 #import forward::lighting::{decode_lightmap_direction, diffuse_response, flat_ambient, lightmap_direction_rebalance, probe_irradiance, specular_response}
-#import forward::view_mode::{SOURCE_FLAT_AMBIENT, SOURCE_LIGHTMAP, SOURCE_PROBE, SOURCE_PROXY_VOLUME}
+#import forward::view_inputs::{SOURCE_FLAT_AMBIENT, SOURCE_LIGHTMAP, SOURCE_PROBE, SOURCE_PROXY_VOLUME}
 
 // A lightmapped surface's baked light: `irradiance` its E / pi, the Lambert response `* albedo`
 // gives as a realtime light's does, and `specular` the directional page's lobe (zero without
