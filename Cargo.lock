@@ -3216,6 +3216,7 @@ dependencies = [
  "image",
  "ktx2",
  "log",
+ "naga",
  "naga_oil",
  "pollster",
  "proptest",

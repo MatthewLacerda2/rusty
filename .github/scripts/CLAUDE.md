@@ -2,7 +2,7 @@
 
 This file loads when you work under `.github/scripts/`: the Python behind `make queue`,
 `make queue-status`, `make queue-events`, `make queue-quiet`, `make mergeable`, `make ruleset`, `make blockers`, `make reclaim`, `make checks`, `make conflicts`, `make board`,
-`make coder`, `make coders`, `make shepherd`, `make review-level`, `make rebriefs`, `make coder-cost`, `make mutants-remote`, `make bench-ab` and
+`make coder`, `make coders`, `make shepherd`, `make review-level`, `make rebriefs`, `make coder-cost`, `make mutants-remote`, `make bench-ab`, `make shader-cost` and
 `make test-gpu PR=`, `make round-gates`, `make fix-proof`, and the CI helpers
 beside them. The root `CLAUDE.md` keeps the
 project-wide rules (merging is serialized, gates vs. signals, issues and labels); the
@@ -52,6 +52,9 @@ coder *changing* it must know.
   tree is put back at its bare head) and the table, written from the legs that
   finished when a run stops (`legs.Stopped`). `bench-ab.py` and `pr-tree.py` are only the command lines. A test never
   builds or benches: the legs take a stub runner.
+- **`.github/scripts/shadercost/` is `make shader-cost`'s table**: parsing the `shader-cost`
+  binary's rows and setting two trees' against each other, each row past +10% flagged;
+  `shader-cost.py` is the command line and builds nothing but that binary.
 - **`.github/scripts/deps/` reads what an issue body says about its dependencies**
   for `make blockers` (`blockers.py`, the command line and the audit): `prose.stated`
   decides what to record, and `prose.named`, a token search, how a recorded

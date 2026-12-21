@@ -1848,6 +1848,31 @@ run keeps it warm for the fix's re-run, and the bench's `target/release` stays.
 build output of the trees it removes before any git command that writes, and says a
 git write refused for lack of space as a full disk, naming the largest trees.
 
+### Shader size: `make shader-cost`
+
+No container can time a GPU, but it can see a compiled shader double: a function a shader
+calls twice is one function in the SPIR-V module and two copies once a driver inlines it, so
+the cost of a double-inlined loop shows in size before it shows in frames. `make shader-cost`
+prints, for every entry point of every shader under `engine/shaders/`, the SPIR-V
+**instructions** of the module written for that entry point alone, and **inlined**: the entry
+function with each call replaced by its callee, which is the column an inlining change moves.
+Shaders compose through `gpu::shaders::compose_all`, the registry path the renderer loads
+them by, and `gpu::shaders::cost` writes each entry point through naga's SPIR-V backend as wgpu
+does (a test holds every shader the renderer loads by name in the table).
+
+`make shader-cost BASE=<ref>` sets this tree against `<ref>` (`origin/main`, a sha): the
+`shader-cost` binary is built from this checkout and reads `<ref>`'s `engine/shaders/` from a
+detached worktree (`.claude/worktrees/shader-cost-base`, reused), so a ref from before the
+tool existed measures too. It lists the entry points that changed and **flags** each whose
+instructions or inlined size grew past 10%, new entry points included. A shader that does not
+compose from the other tree's files is a `failed` line on stderr, not a row.
+
+It is a signal, never a gate, and never runs in CI: a flagged row says a shader change needs
+a desktop timing (`make bench-ab`, a GPU pass time) before it merges. A branch that touches
+`engine/shaders/` pastes the flagged rows of `make shader-cost BASE=origin/main` into its PR.
+Size is not time (a bigger shader can run faster, a loop's trip count is invisible to it):
+an unflagged change proves nothing, a flagged one only asks for the measurement.
+
 ### GPU time and the GPU clock (#862)
 A laptop GPU does not run at one speed. On Apple silicon the governor re-picks the
 clock many times a second from how busy the GPU has been: an M4 moves between 338
