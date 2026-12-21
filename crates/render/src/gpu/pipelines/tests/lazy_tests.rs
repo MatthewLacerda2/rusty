@@ -104,6 +104,9 @@ fn gpu_warm_pipelines_builds_every_lazy_pipeline() {
             // SSR's accumulating resolve, its Mixed rays, their merge, the base
             // colours' resample, the translucents' rays and their bound.
             + 6
+            // `"Overdraw"`: three faced sets and the ramp, two sprite twins, the ribbon twin.
+            + (3 * F + 1)
+            + 3
     );
     assert!(every.iter().all(|p| !p.is_built()), "headless stays lazy");
 

@@ -35,9 +35,7 @@ impl Renderer {
         all.extend(self.shadow_renderer.lazy_pipelines());
         all.extend(self.mip_generator.lazy_pipelines());
         all.push(self.opaque_copy.lazy_pipeline());
-        if cfg!(feature = "dev") {
-            all.extend(self.overdraw.lazies());
-        }
+        all.extend(self.overdraw.lazies());
         all.extend(self.surface_shaders.lazy_pipelines());
         if editor_overlays {
             all.push(&self.line_pipeline);
