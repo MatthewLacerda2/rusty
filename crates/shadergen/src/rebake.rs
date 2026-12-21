@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use super::bake::{assembled, bake_recipe};
-use super::compose::MODULES;
+use super::compose::sources;
 use super::engine_shader_dir;
 use super::recipe::ShaderRecipe;
 use rusty_core::collections::{Map, Set};
@@ -29,10 +29,8 @@ pub fn engine_hash(engine_shaders: &str) -> Result<u64, String> {
         return Ok(*hash);
     }
     let mut bytes = Vec::new();
-    for name in MODULES {
-        let path = format!("{engine_shaders}/{name}");
-        let source =
-            std::fs::read_to_string(&path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    // The checked-in table's modes, never a test's added rows: the hash is cached per directory.
+    for (name, source) in sources(engine_shaders, rusty_core::view_mode::VIEW_MODES)? {
         bytes.push(0);
         bytes.extend_from_slice(name.as_bytes());
         bytes.push(0);

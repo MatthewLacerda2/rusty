@@ -5,21 +5,9 @@ fn checkout_text(path: &str) -> String {
     std::fs::read_to_string(&at).unwrap_or_else(|e| panic!("{}: {e}", at.display()))
 }
 
-/// `IndirectOnly` → `INDIRECT_ONLY`, the shader constant's spelling.
-fn shouty(name: &str) -> String {
-    let mut out = String::new();
-    for (i, c) in name.chars().enumerate() {
-        if c.is_uppercase() && i > 0 {
-            out.push('_');
-        }
-        out.push(c.to_ascii_uppercase());
-    }
-    out
-}
-
 #[test]
 fn rows_are_sorted_by_name_with_unique_ids() {
-    let sorted = names().windows(2).all(|w| w[0] < w[1]);
+    let sorted = VIEW_MODES.windows(2).all(|w| w[0].name < w[1].name);
     assert!(sorted, "VIEW_MODES must stay sorted by name: {:?}", names());
     let mut ids: Vec<u32> = VIEW_MODES.iter().map(|r| r.id).collect();
     ids.sort_unstable();
@@ -63,36 +51,21 @@ fn shaded_unlists_a_camera_and_retain_keeps_the_free_view() {
     );
 }
 
-/// Each row but `"Shaded"` is a `const VIEW_<NAME>: u32 = <id>u;` the shader switches on, and
-/// the shader declares no mode the table lacks.
+/// The doc's view-mode table is hand-written, row for row the table's, both ways.
 #[test]
-fn the_forward_shader_switches_on_every_row() {
-    let wgsl = checkout_text("engine/shaders/forward/view_mode.wgsl");
-    let declared = wgsl
-        .lines()
-        .filter(|l| l.starts_with("const VIEW_"))
-        .count();
-    for row in VIEW_MODES.iter().filter(|r| r.id != 0) {
-        let line = format!("const VIEW_{}: u32 = {}u;", shouty(row.name), row.id);
-        assert!(wgsl.contains(&line), "view_mode.wgsl lacks `{line}`");
-    }
-    assert_eq!(
-        declared,
-        VIEW_MODES.len() - 1,
-        "a VIEW_ constant no row names"
-    );
-}
-
-#[test]
-fn the_camera_doc_names_every_mode() {
+fn the_camera_doc_lists_exactly_the_modes() {
     let doc = checkout_text("docs/api/Camera.md");
-    for name in names() {
-        let row = format!("| `\"{name}\"` |");
-        assert!(
-            doc.contains(&row),
-            "docs/api/Camera.md's view-mode table lacks `{row}`"
-        );
-    }
+    let documented: Vec<&str> = doc
+        .lines()
+        .filter_map(|line| line.strip_prefix("| `\""))
+        .filter_map(|rest| rest.split_once("\"` |").map(|(name, _)| name))
+        .collect();
+    assert_eq!(
+        documented,
+        names(),
+        "docs/api/Camera.md's view-mode table (`| `\"<Name>\"` | <what it shows> |`, sorted) \
+         lists exactly VIEW_MODES' names"
+    );
 }
 
 #[cfg(feature = "dev")]
