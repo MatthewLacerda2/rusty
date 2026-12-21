@@ -48,6 +48,19 @@ class TextOnly(unittest.TestCase):
         self.assertFalse(text_only("FOO := a \\\n# one\n", "FOO := a \\\n# two\n"))
         self.assertFalse(text_only("FOO := a \\\n# one\n", "FOO := a \\\n"))
 
+    def test_a_comment_gaining_a_trailing_backslash_is_not_text(self):
+        # make reads the comment onto the next line, so the variable below is no longer set
+        self.assertFalse(text_only("# note\nFOO := a\n", "# note \\\nFOO := a\n"))
+
+    def test_a_comment_losing_a_trailing_backslash_is_not_text(self):
+        self.assertFalse(text_only("# note \\\nFOO := a\n", "# note\nFOO := a\n"))
+
+    def test_a_comment_above_a_target_gaining_a_backslash_is_not_text(self):
+        self.assertFalse(text_only(GATES, "# note \\\n" + GATES))
+
+    def test_a_chain_of_continued_comments_is_kept_whole(self):
+        self.assertFalse(text_only("FOO := a\n", "# a \\\n# b\nFOO := a\n"))
+
     def test_a_define_body_is_not_a_comment(self):
         self.assertFalse(text_only("define X\n# a\nendef\n", "define X\n# b\nendef\n"))
 
@@ -70,6 +83,16 @@ class Plans(unittest.TestCase):
         with_makefile = round_gates.steps(plan_with_makefile("Makefile", "crates/time/src/clock.rs"), RECIPES)
         rust_only = round_gates.steps(round_gates.plan(["crates/time/src/clock.rs"], MEMBERS, CI), RECIPES)
         self.assertEqual(with_makefile, rust_only)
+
+    def test_a_plain_comment_edit_plans_quick_gates_only(self):
+        p = plan_with_makefile("Makefile")
+        self.assertIsNone(p.fallback)
+        self.assertEqual(round_gates.steps(p, RECIPES),
+                         [("quick-gates", ["make", "--no-print-directory", "quick-gates"])])
+
+    def test_a_comment_gaining_a_backslash_plans_everything(self):
+        self.assertIsNotNone(round_gates.plan(["Makefile"], MEMBERS, CI,
+                                              makefile_text=text_only("# note\nFOO := a\n", "# note \\\nFOO := a\n")).fallback)
 
     def test_without_the_text_flag_a_makefile_still_falls_back(self):
         self.assertIn("Makefile", round_gates.plan(["Makefile"], MEMBERS, CI).fallback)

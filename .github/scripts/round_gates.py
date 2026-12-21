@@ -168,8 +168,10 @@ def crate_of(path: str, members: dict[str, str]) -> str | None:
 def text_only_form(makefile: str) -> list[str]:
     """The `Makefile` with its text-only parts removed: comment lines, and the help after
     `##` on a target line (the text before it, right-stripped). A recipe line (a tab
-    first), a line continuing a backslash line and a `define` body are never comments,
-    so a change to any of them is kept and compared."""
+    first), a line continuing a backslash line and a `define` body are never comments;
+    a comment ending in a backslash, with the chain of comment lines it continues into,
+    is kept whole, since make reads it onto the next line, so a change to any of them is
+    kept and compared."""
     out: list[str] = []
     continued = in_define = False  # the previous line ends in a backslash / inside `define`
     for line in makefile.splitlines():
@@ -178,7 +180,7 @@ def text_only_form(makefile: str) -> list[str]:
             in_define = not re.match(r"endef\b", line)
         elif re.match(r"define\b", line):
             in_define = True
-        elif line.startswith("#") and not was_continued:
+        elif line.startswith("#") and not was_continued and not continued:
             continue
         elif HELP_TARGET.match(line) and "##" in line and not line.endswith("\\"):
             out.append(line.split("##", 1)[0].rstrip())
