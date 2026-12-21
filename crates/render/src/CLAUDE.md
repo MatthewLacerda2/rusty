@@ -15,21 +15,19 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   the opt-out stays at the root, never in a file below it.
 
 ## The retained scene
-- **A camera's mesh solids come from `render::scene`, not a walk of the ECS**. The
-  extract (`Renderer::extract_scene`, once per frame in the `extract` frame stage) keeps one
-  `RenderObject` per mesh entity per scene, updated from the change log
-  (`ecs::changes`): a move re-places the object, any other change re-derives it, and a
-  frame that changed nothing walks no object. A camera only culls the objects and
-  adds what it decides itself. Batch keys name a mesh by its interned `MeshHandle`;
-  `Renderer::gpu_mesh_of` resolves one.
-- **A new per-object input is kept or read per camera, on purpose.** Kept: derive it
-  in `extract_object` or `pose_object`, and make sure whatever changes it re-derives
-  the object (a change channel, a scene value's revision read in `scene/inputs.rs`
-  (`scene::revision`), or
-  `Retained::touch` at the renderer-side write, for an input every key reads). Per
-  camera: read it in `scene/draw.rs`. `scene/inputs.rs` lists every input by which
-  way it is held. Add a case to `scene/equivalence_tests.rs`, which holds that an
-  incrementally kept scene equals one built from scratch.
+- **A camera's mesh solids come from `render::scene`, not a walk of the ECS**. The extract
+  (`Renderer::extract_scene`, once per frame in the `extract` frame stage) keeps one
+  `RenderObject` per mesh entity per scene, updated from the change log (`ecs::changes`): a
+  move re-places the object, any other change re-derives it, and a frame that changed
+  nothing walks no object. A camera only culls the objects and adds what it decides itself.
+  Batch keys name a mesh by its interned `MeshHandle`; `Renderer::gpu_mesh_of` resolves one.
+- **A new per-object input is kept or read per camera, on purpose.** Kept: derive it in
+  `extract_object` or `pose_object`, and make sure whatever changes it re-derives the object
+  (a change channel, a scene value's revision read in `scene/inputs.rs` (`scene::revision`),
+  or `Retained::touch` at the renderer-side write, for an input every key reads). Per
+  camera: read it in `scene/draw.rs`. `scene/inputs.rs` lists every input by which way it is
+  held. Add a case to `scene/equivalence_tests.rs`, which holds that an incrementally kept
+  scene equals one built from scratch.
 - **The shadow sweeps gather from the objects too**: a caster's
   cast mode, clips and static-bake terms are kept on its `RenderObject`, and the
   static bakes' key is `RenderScene::statics_key`, refolded only when a static object
@@ -40,75 +38,69 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   its statics (`scene/casters/`), rebuilt when that key moves: a path moving a static's
   bounds or flags without re-deriving it touches it (`Gathering::touch`, as a pose does);
   `gather_gpu_tests.rs` and the equivalence tests (`tree_equals_walk`) hold both exact.
-- **What an object holds lives on the GPU in its slot**: its
-  `ObjectData` (world matrix, probe SH, lightmap) sits at its slot of the object table
-  (`scene/table.rs`), written where it changed (`gpu/draw_buffers/objects.rs`). A
-  camera's `InstanceData` is 16 bytes naming the slot plus what the camera decides
-  (reflection probes, proxy volume, motion history in the joint array). A new
-  per-object value the shader reads goes into `ObjectData` (Rust and
-  `forward/bindings.wgsl`), written in `pose_object`; a per-view one into
-  `InstanceData`, and the fragment stage gets it through `VertexOutput::instance`,
-  which binds 8 of its 16 storage buffers and never the instances.
-- **A material's record lives on the GPU in its slot too**: one
-  `MaterialData` per (scene, library material, `Variant`) in the material table
-  (`scene/records.rs`), written where it changed; a batch key names the slot
-  (`BatchKey::record`) and carries what the CPU decides a pass by
-  (`BatchKey::traits`). Each frame names a slot by its value class's least slot
-  (`scene/classes.rs`, `MaterialRecords::rep`) before it batches, so equal records
-  under different names (each entity's own `Material.Set*` material) share a draw;
-  a record is written only through `MaterialRecords`, which keeps the classes. A library edit that moves only a record's values (a colour,
-  a scalar, the params: `records::rekeys` false) rewrites its records and param buffer
-  in place and re-derives no object; any other edit re-derives only the objects naming
-  that material (`RenderScene::by_material`). A record never reads the entity: a
-  per-object input is a `Variant`, the object record, or the instance.
-- **Occlusion culling reads the scene's baked PVS** (`scene/occlusion/`):
-  one per loaded scene (`Scene::pvs_sets`), each hiding only that scene's
-  members, and re-checked against a baked object's fingerprint only after
-  that static object changed (a whole bind when the PVS, the objects or the
-  `LODGroup`s' renderers changed); it may keep what is hidden, and culls what a
-  camera sees only through a gap the bake's sampled points miss (about a metre,
-  `docs/api/Lighting.md`, *What it can miss*). A new path that decides what a camera draws reads it through
-  `Renderer::occlusion_eye`, so a capture, an orthographic camera and a far near
-  plane cull nothing. A light's shadow views read it through
+- **What an object holds lives on the GPU in its slot**: its `ObjectData` (world matrix,
+  probe SH, lightmap) sits at its slot of the object table (`scene/table.rs`), written where
+  it changed (`gpu/draw_buffers/objects.rs`). A camera's `InstanceData` is 16 bytes naming
+  the slot plus what the camera decides (reflection probes, proxy volume, motion history in
+  the joint array). A new per-object value the shader reads goes into `ObjectData` (Rust and
+  `forward/bindings.wgsl`), written in `pose_object`; a per-view one into `InstanceData`,
+  and the fragment stage gets it through `VertexOutput::instance`, which binds 8 of its 16
+  storage buffers and never the instances.
+- **A material's record lives on the GPU in its slot too**: one `MaterialData` per (scene,
+  library material, `Variant`) in the material table (`scene/records.rs`), written where it
+  changed; a batch key names the slot (`BatchKey::record`) and carries what the CPU decides
+  a pass by (`BatchKey::traits`). Each frame names a slot by its value class's least slot
+  (`scene/classes.rs`, `MaterialRecords::rep`) before it batches, so equal records under
+  different names (each entity's own `Material.Set*` material) share a draw; a record is
+  written only through `MaterialRecords`, which keeps the classes. A library edit that moves
+  only a record's values (a colour, a scalar, the params: `records::rekeys` false) rewrites
+  its records and param buffer in place and re-derives no object; any other edit re-derives
+  only the objects naming that material (`RenderScene::by_material`). A record never reads
+  the entity: a per-object input is a `Variant`, the object record, or the instance.
+- **Occlusion culling reads the scene's baked PVS** (`scene/occlusion/`): one per loaded
+  scene (`Scene::pvs_sets`), each hiding only that scene's members, and re-checked against a
+  baked object's fingerprint only after that static object changed (a whole bind when the
+  PVS, the objects or the `LODGroup`s' renderers changed); it may keep what is hidden, and
+  culls what a camera sees only through a gap the bake's sampled points miss (about a metre,
+  `docs/api/Lighting.md`, *What it can miss*). A new path that decides what a camera draws
+  reads it through `Renderer::occlusion_eye`, so a capture, an orthographic camera and a far
+  near plane cull nothing. A light's shadow views read it through
   `OcclusionBinding::shadow_row` (the light's cell, culling nothing while a matching
-  occluder casts no shadow) and only for a tile whose statics are drawn into it.
-  A light inherits the camera's gap caveat, and a still light's cached tile keeps
-  a shadow so lost until it re-bakes.
-- **Then the GPU culls what is left by depth** (`passes::hiz`): a camera's
-  draws are decided in this order: mask, LOD, frustum and size (`scene/draw.rs`),
-  the PVS row, then its `occlusion` stage, which draws last frame's visible set's
-  depth, builds the Hi-Z pyramid and tests every opaque instance's bounds, leaving
-  `SolidResources::culled`: the kept instances and one indirect draw per opaque
-  batch. Every pass that draws the opaque batches goes through
-  `Renderer::draw_solids` with it (the forward and velocity pass; the depth
-  prepass (SSAO's, SSIL's or the priming one) draws only its late set, `Culled::late`, over phase one's kept depth, so a
-  new pass that draws depth before the forward pass loads that depth too); the batches are an `OpaqueBatches`, which hands out no slice, so the
-  compiler refuses them to `draw_batches` (the translucents' path), which would draw
-  what the cull hid. A transparent batch is never culled. `Renderer::hiz_culls` says which camera culls (the preset's
-  `gpu_occlusion_culling`, the camera's flag, no capture), and the stage skips one
-  testing fewer than `passes::hiz::MIN_INSTANCES` objects and drawing no batch by
-  cluster (`Renderer::hiz_draws_enough`), leaving it drawn as with the flag off but still primed
-  (`SolidResources::floored`: a prepass of its few batches under the forward pass); an object is tested
-  only when `camera_solids` lists it in `CameraSolids::tested`, so a new kind of
-  instance (a particle, a ringed object) stays drawn unless it adds itself there.
-  A material whose vertices move past the mesh's bounds (`RenderObject::moving`)
-  is never listed (`scene/draw.rs`, `hiz_testable`).
-  What those indirect draws drew is the GPU's: `Debug.Stats`' `triangles` takes it
-  from their args, read back with the stage's counts (`passes::hiz::drawn`), so a
-  new pass drawing through `Culled` counts its calls on the CPU and its triangles
-  from that read (`RenderCounters::add_read_draws`), the batches' whole count
-  standing in only until a read has come back.
-- **A big mesh is then culled by cluster** (`passes::hiz::clusters`): the
-  import splits a static mesh of at least `asset::clusters::MIN_TRIANGLES` into
-  clusters and reorders its indices to match (`MeshComponent::clusters`, valid
-  only at the revision it was built for, so an edit drops it), and its GPU mesh
-  leases rows of the renderer's one cluster table and a copy of its indices in one
-  pool (`GpuMesh::clusters`, `clusters::pool`), so each cluster stage is one
-  dispatch for the frame. In phase two a batch of such a
-  mesh is drawn per instance from the camera's compacted cluster indices
-  (`Culled::clusters`, `ClusterDraws`): `Renderer::draw_solids` does that for
-  every opaque pass, so a new opaque pass gets it for free. Phase one still draws
-  whole meshes. A cluster test reads the same pyramid through
+  occluder casts no shadow) and only for a tile whose statics are drawn into it. A light
+  inherits the camera's gap caveat, and a still light's cached tile keeps a shadow so lost
+  until it re-bakes.
+- **Then the GPU culls what is left by depth** (`passes::hiz`): a camera's draws are decided
+  in this order: mask, LOD, frustum and size (`scene/draw.rs`), the PVS row, then its
+  `occlusion` stage, which draws last frame's visible set's depth, builds the Hi-Z pyramid
+  and tests every opaque instance's bounds, leaving `SolidResources::culled`: the kept
+  instances and one indirect draw per opaque batch. Every pass that draws the opaque batches
+  goes through `Renderer::draw_solids` with it (the forward and velocity pass; the depth
+  prepass (SSAO's, SSIL's or the priming one) draws only its late set, `Culled::late`, over
+  phase one's kept depth, so a new pass that draws depth before the forward pass loads that
+  depth too); the batches are an `OpaqueBatches`, which hands out no slice, so the compiler
+  refuses them to `draw_batches` (the translucents' path), which would draw what the cull
+  hid. A transparent batch is never culled. `Renderer::hiz_culls` says which camera culls
+  (the preset's `gpu_occlusion_culling`, the camera's flag, no capture), and the stage skips
+  one testing fewer than `passes::hiz::MIN_INSTANCES` objects and drawing no batch by
+  cluster (`Renderer::hiz_draws_enough`), leaving it drawn as with the flag off but still
+  primed (`SolidResources::floored`: a prepass of its few batches under the forward pass);
+  an object is tested only when `camera_solids` lists it in `CameraSolids::tested`, so a new
+  kind of instance (a particle, a ringed object) stays drawn unless it adds itself there. A
+  material whose vertices move past the mesh's bounds (`RenderObject::moving`) is never
+  listed (`scene/draw.rs`, `hiz_testable`). What those indirect draws drew is the GPU's:
+  `Debug.Stats`' `triangles` takes it from their args, read back with the stage's counts
+  (`passes::hiz::drawn`), so a new pass drawing through `Culled` counts its calls on the CPU
+  and its triangles from that read (`RenderCounters::add_read_draws`), the batches' whole
+  count standing in only until a read has come back.
+- **A big mesh is then culled by cluster** (`passes::hiz::clusters`): the import splits a
+  static mesh of at least `asset::clusters::MIN_TRIANGLES` into clusters and reorders its
+  indices to match (`MeshComponent::clusters`, valid only at the revision it was built for,
+  so an edit drops it), and its GPU mesh leases rows of the renderer's one cluster table and
+  a copy of its indices in one pool (`GpuMesh::clusters`, `clusters::pool`), so each cluster
+  stage is one dispatch for the frame. In phase two a batch of such a mesh is drawn per
+  instance from the camera's compacted cluster indices (`Culled::clusters`, `ClusterDraws`):
+  `Renderer::draw_solids` does that for every opaque pass, so a new opaque pass gets it for
+  free. Phase one still draws whole meshes. A cluster test reads the same pyramid through
   `hiz/hidden.wgsl`'s `hidden`, the module both cull shaders import.
 - **Rays trace the scene's static geometry through `render::rays`**: a two-level tree (one
   per mesh, shared by its instances, and a top one over the static objects) kept on
@@ -150,10 +142,9 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
 - `render::gpu::shaders::ShaderRegistry` reads shaders from disk at runtime, so a
   shader edit needs no Rust rebuild.
 - **A mip level that varies from pixel to pixel is read through a sampler**
-  (`textureSampleLevel` at the texel's centre), and its size is the first level's
-  halved: `textureLoad` and `textureDimensions` at such a level read the wrong level
-  on lavapipe while NVIDIA and Metal read the right one. A level uniform across
-  the draw may use either.
+  (`textureSampleLevel` at the texel's centre), and its size is the first level's halved:
+  `textureLoad` and `textureDimensions` at such a level read the wrong level on lavapipe
+  while NVIDIA and Metal read the right one. A level uniform across the draw may use either.
 - wgpu, naga and naga_oil upgrade as a unit (`Cargo.toml`).
 
 ## Reuse `render::gpu` before building a layout or pipeline by hand
@@ -197,11 +188,10 @@ row per registry** (each folder's `mod` list counts as one), and edits no shared
 struct, shader body or list position. Group a family (`grading/`, `lens/`) the same way
 in every layer. The vignette, the smallest real effect, is the worked example: grep
 `vignette` for every file and row.
-- **Settings** — `components/rendering/post_processing/<effect>.rs` (serde, `Default`,
-  the clamp constants) and one field on `PostProcessingComponent`, plus its line in
-  that struct's `Default` (the compiler asks for it: the volume applies by default, so
-  the impl is written out). A camera effect keeps its knobs on `CameraComponent`,
-  named `<effect>_…`.
+- **Settings** — `components/rendering/post_processing/<effect>.rs` (serde, `Default`, the
+  clamp constants) and one field on `PostProcessingComponent`, plus its line in that
+  struct's `Default` (the compiler asks for it: the volume applies by default, so the impl
+  is written out). A camera effect keeps its knobs on `CameraComponent`, named `<effect>_…`.
 - **Ops** — `edit/authoring/rendering/post_processing/<effect>.rs`: its ops, its
   `Effect` (its field-table row through `effect!`, and its `Knob`s, which give the
   Inspector's sliders, `Graphics.Get/Set<api>` pairs and the `Graphics.<effect>.<knob>`
@@ -212,18 +202,17 @@ in every layer. The vignette, the smallest real effect, is the worked example: g
   `Section` with its display `order` and `group`, and its row in `SECTIONS`
   (`CAMERA_SECTIONS` for a camera effect).
 - **Render** — `render/postfx/effects/<effect>.rs` (or a folder) and its row in
-  `POST_EFFECTS`: composite functions (`Phase::Hdr` before the grade, `Phase::Display`
-  after it), grade functions (the LUT bake) and/or passes (`Pass::Scene` before the
-  composite, `Pass::Ldr` after it; TAA has one of each), **each placed by the order
-  it declares**. Its WGSL is a module at `engine/shaders/postfx/effects/<effect>.wgsl` with
-  `#define_import_path postfx::effects::<effect>`: a function takes the colour, the
-  `Frag` (composite only), one `texture_2d<f32>` per composite texture and one `vec4`
-  per slot it declares, reads the chain's bindings from `postfx::frame`, and leaves
-  the colour as it was when its slots say it is off. Its `pack` writes only its own
-  slots. A pass with pipelines of its own adds them to `effects::Passes` (and lazy
-  ones to its `lazy_pipelines`). Its per-view targets are its own type in
-  `PostFx::targets` (`effects::Targets`: `get_or` while it runs, `remove` when it
-  doesn't; a resize drops every slot), never a `PostFx` field.
+  `POST_EFFECTS`: composite functions (`Phase::Hdr` before the grade, `Phase::Display` after
+  it), grade functions (the LUT bake) and/or passes (`Pass::Scene` before the composite,
+  `Pass::Ldr` after it; TAA has one of each), **each placed by the order it declares**. Its
+  WGSL is a module at `engine/shaders/postfx/effects/<effect>.wgsl` with
+  `#define_import_path postfx::effects::<effect>`: a function takes the colour, the `Frag`
+  (composite only), one `texture_2d<f32>` per composite texture and one `vec4` per slot it
+  declares, reads the chain's bindings from `postfx::frame`, and leaves the colour as it was
+  when its slots say it is off. Its `pack` writes only its own slots. A pass with pipelines
+  of its own adds them to `effects::Passes` (and lazy ones to its `lazy_pipelines`). Its
+  per-view targets are its own type in `PostFx::targets` (`effects::Targets`: `get_or` while
+  it runs, `remove` when it doesn't; a resize drops every slot), never a `PostFx` field.
 - **Touches** — each pass's `touches(reads, last, writes)`: its targets as `Effect("<effect>")`,
   `scene_color` as `postfx::reads::SCENE_COLOR`, a history in `last` and `writes`; a composite
   lists its passes' targets in `reads`. The order check walks the chain where `post_fx` runs,
@@ -266,6 +255,17 @@ in every layer. The vignette, the smallest real effect, is the worked example: g
   Inspector's sections. The gate's own cases (`tests/post_effect_cases/`) fill those two
   with the renderer's names and cannot see either missing: `tests/post_effect_layers.rs`
   hands the real ones in, and catches a missing registrar or Inspector section.
+
+## Adding a debug view mode
+A view mode is **one WGSL file and one row**, plus its docs row; no shared shader is edited
+(`"Normals"` is the plain example, `"MipLevel"` one with a new input). The row goes in
+`rusty_core::view_mode::VIEW_MODES` (sorted, a fresh `id`, `on_white` for a lighting mode),
+the only list: the composer generates the dispatch from it (`shadergen::compose::view_modes`).
+The file is `engine/shaders/forward/view_modes/<snake_name>.wgsl`, module
+`forward::view_modes::<snake_name>`, `fn color(v: ViewInputs) -> vec3<f32>`, a data channel
+through `data()`. A new input is a `ViewInputs` field (`forward/view_inputs.wgsl`) and its
+value in `forward/view_mode.wgsl`'s `lit` and `unlit`. Docs: its row in `docs/api/Camera.md`'s
+table. Tests: copy `gpu_tests.rs`'s on `gpu_fixture::wall`; `added_mode_tests.rs` adds one.
 
 ## GPU tests
 - **The name says it renders**: in-crate tests are named `gpu_*`, integration tests

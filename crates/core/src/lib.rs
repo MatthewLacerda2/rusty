@@ -18,6 +18,7 @@ pub mod quiet;
 pub mod random;
 pub mod settings;
 pub mod storage;
+pub mod view_mode;
 pub mod wake;
 
 /// For `named_enum!`'s expansion: a crate calling the macro needs no serde dependency.
