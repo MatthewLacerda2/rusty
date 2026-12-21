@@ -6,9 +6,13 @@ read only the first page let the coder count miss a running coder past the twent
 
 from __future__ import annotations
 
+import json
+import sys
 import unittest
+from unittest import mock
 
-from dispatch import launch, remote
+from dispatch import launch, remote, running
+from tests.dispatch.test_running import FIRED, hub, pr
 
 
 def page(names: list[str], cursor: str | None = None) -> dict:
@@ -63,6 +67,54 @@ class Paging(unittest.TestCase):
         with self.assertRaisesRegex(remote.RemoteError, str(launch.MAX_PAGES)):
             launch.routines(api)
         self.assertEqual(len(api.calls), launch.MAX_PAGES)
+
+
+class LaterPages(unittest.TestCase):
+    def test_a_fired_coder_with_a_draft_on_page_two_is_counted(self):
+        api = Pages((200, page([f"rusty #{n} x" for n in range(100, 120)], cursor="c1")),
+                    (200, {"data": [FIRED], "has_more": False}))
+        counted, _ = running.coders(launch.routines(api), 0, hub([pr(2, True)]))
+        self.assertEqual([found["name"] for found, _ in counted], [FIRED["name"]])
+
+
+# A stand-in for `claude mcp serve` that lists routines: two pages, or the second never comes.
+LISTING = r'''
+import json, sys
+mode = sys.argv[1]
+for line in sys.stdin:
+    message = json.loads(line)
+    ident, method = message.get("id"), message.get("method")
+    if method == "initialize":
+        result = {}
+    elif method == "tools/call":
+        cursor = message["params"]["arguments"].get("cursor")
+        if cursor and mode == "dies":
+            sys.exit(1)
+        body = {"data": [{"name": "rusty #1 a" if not cursor else "rusty #2 b"}], "has_more": not cursor}
+        if not cursor:
+            body["next_cursor"] = "c1"
+        told = {"status": 200, "json": json.dumps(body)}
+        result = {"content": [{"type": "text", "text": json.dumps(told)}]}
+    else:
+        continue
+    print(json.dumps({"jsonrpc": "2.0", "id": ident, "result": result}), flush=True)
+'''
+
+
+class RealPath(unittest.TestCase):
+    """`launch.routines(remote.call)`, as every command calls it, with only the server swapped."""
+
+    def serving(self, mode: str):
+        return mock.patch.object(remote, "SERVE", (sys.executable, "-c", LISTING, mode))
+
+    def test_two_pages_come_back_through_the_real_call(self):
+        with self.serving("ok"):
+            names = [found["name"] for found in launch.routines(remote.call)]
+        self.assertEqual(names, ["rusty #1 a", "rusty #2 b"])
+
+    def test_a_server_that_dies_on_page_two_is_a_remote_error(self):
+        with self.serving("dies"), self.assertRaises(remote.RemoteError):
+            launch.routines(remote.call)
 
 
 if __name__ == "__main__":
