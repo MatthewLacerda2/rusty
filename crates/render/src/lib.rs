@@ -91,6 +91,7 @@ pub struct Renderer {
     probe_ball_pipeline: gpu::pipelines::LazyPipeline,
     navmesh: draw::NavMeshGizmo,
     outline: passes::outline::OutlinePasses,
+    wireframe: passes::wireframe::WireframePasses,
 
     pub camera_lighting_layout: wgpu::BindGroupLayout,
     pub entity_bones_layout: wgpu::BindGroupLayout,

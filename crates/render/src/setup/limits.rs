@@ -1,6 +1,7 @@
 /// Features a device takes only where its adapter has them, so each needs a path without it.
-pub(crate) const OPTIONAL: wgpu::Features =
-    crate::gpu::textures::compressed::FEATURE.union(crate::passes::hiz::FEATURE);
+pub(crate) const OPTIONAL: wgpu::Features = crate::gpu::textures::compressed::FEATURE
+    .union(crate::passes::hiz::FEATURE)
+    .union(crate::passes::wireframe::FEATURE);
 
 // lint: allow(gpu-default-only) only the window's device takes it; every GPU test renders headless, which never does
 pub(crate) const WINDOW: wgpu::Features = match cfg!(feature = "dev") {

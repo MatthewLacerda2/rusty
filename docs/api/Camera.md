@@ -112,19 +112,22 @@ shoot the same view of a scene before and after a change and diff the two.
   load, in edit mode or in Play, drops every camera entity's, `DontDestroyOnLoad` survivors
   included; an `"Additive"` load drops none. Stop after a `"Single"` load in Play brings the
   edit cameras back `"Shaded"`, or with the mode of a Play camera that had taken the id.
-- **A camera stack draws in its base camera's mode**, its overlays included.
+- **A camera stack draws in its base camera's mode**, its overlays included. In `"Wireframe"` and
+  `"ShadedWireframe"` every camera of the stack gets its lines: an overlay's solids cover the base's
+  lines where they draw, as they cover its image, and an overlay that draws nothing leaves them.
 - **Post-processing is off** in every mode but `"Shaded"`: exposure, grading and
   tonemapping, bloom, TAA, motion blur, depth of field, SSR, SSIL and the volumetric fog, so
   a buffer reads as its value. SSIL's bounce reads the frame's own colour, which a debug
   view replaces, so it is off in the lighting modes too. SSAO stays: it is part of
-  `"AmbientOcclusion"` and the indirect light. Fog is not applied.
+  `"AmbientOcclusion"` and the indirect light. Fog is not applied, except in `"ShadedWireframe"`,
+  which is the `"Shaded"` image (fog included) under its lines.
 - Reflection probe captures and bakes always draw `"Shaded"`, whatever any camera's mode.
 - **Data channels read as their value**: a pixel of `"Normals"`, `"Metallic"`,
   `"Roughness"`, `"AmbientOcclusion"`, `"IndirectSource"`, `"LightCount"`, `"LodLevel"`,
   `"MipLevel"` and `"ShadowCascades"` is the value times 255 in the
   PNG, not a colour the sRGB curve moved. Colour channels (`"Albedo"`, `"Emissive"`, the
   lighting modes) are linear colour, shown as the screen shows any colour.
-- Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded).
+- Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded), except in `"Wireframe"`, which clears to black.
   A transparent surface lays its value down as its blend mode lays its lit colour, without
   fog: an `Alpha` surface's value blends over what is behind it at its opacity (a
   refractive or absorbing one still bends and tints what shows through). Preserve specular
@@ -134,7 +137,8 @@ shoot the same view of a scene before and after a change and diff the two.
   dimmed by its opacity (its colour is taken as premultiplied), and `Multiply` tints what
   is behind by it.
 - Authored surface-shader blocks (`Shader.*`) splice into the lit colour, so a debug view
-  shows the engine's material channels under them, not the block's look.
+  shows the engine's material channels under them, not the block's look; `"ShadedWireframe"`
+  is the exception, being the `"Shaded"` image under its lines.
 - An **unlit** material shows its colour as albedo and emissive, normal as the
   geometric one, roughness 1, no light, and `IndirectSource`'s *none*.
 
@@ -154,7 +158,9 @@ shoot the same view of a scene before and after a change and diff the two.
 | `"Normals"` | the shading normal in world space, after its normal map, as `n * 0.5 + 0.5` (+X red, +Y green, +Z blue) |
 | `"Roughness"` | perceptual roughness, 0 black to 1 white |
 | `"Shaded"` | the lit, post-processed frame: the default |
+| `"ShadedWireframe"` | the `"Shaded"` image without post-processing, with the triangles' edges drawn over it as `"Wireframe"` draws them, in hot pink (255, 89, 218 as sRGB), which reads on a light surface and a dark one |
 | `"ShadowCascades"` | the sun's shadow cascade the pixel falls in, a flat tint per cascade, shaded by facing as `"IndirectSource"` is: cascade 0 red (230, 70, 70), 1 green (70, 200, 70), 2 blue (70, 110, 240), 3 yellow (230, 210, 60), none dark grey (26, 26, 26), sRGB at full facing. In a blend band (the last tenth before a split) the shadow mixes both cascades, more of the farther one towards the split; the tint shows the nearer. None is drawn past the shadow distance, or with no sun. A surface with Receive Shadows off, or unlit, shows its cascade too: the split is a property of the place |
+| `"Wireframe"` | the triangles' edges, white (243, 243, 243 as sRGB) lines on black, with no sky. A pixel is on a line where its triangle differs from a neighbour's, so a line is **one pixel wide** at any distance and on a grazing face, and a triangle another hides has none (the lines are depth-tested against the camera's own solids). It draws the mesh the camera drew: a skinned mesh in its pose, every instance, the LOD level shown (a broken LOD or a missing face shows at a glance), a cutout material's whole triangles, and transparent meshes as opaque ones. A face the camera culls (the back of a one-sided surface, or a mirrored mesh's, as `"Shaded"` shows it) draws no line and hides none. A surface shader's vertex blocks (`Shader.*`) are not run, so a waving mesh lines its unmoved shape; the GPU's occlusion cull does not run, so what the cull hid is drawn only if depth shows it. A dense mesh far away fills every pixel with lines. Needs the GPU's `primitive-index` feature (lavapipe and every desktop Vulkan adapter have it); without it the view draws no lines and a warning says so once |
 
 ```lua no-run
 -- in a `play` scenario

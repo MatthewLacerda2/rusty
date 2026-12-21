@@ -30,6 +30,7 @@ fn stages_run_in_the_frames_order() {
             "gizmo_depth",
             "count",
             "post_fx",
+            "wireframe",
             "outline",
             "handles",
         ]

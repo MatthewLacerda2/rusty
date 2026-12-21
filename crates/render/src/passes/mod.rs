@@ -6,3 +6,4 @@ pub(crate) mod ribbons;
 pub(crate) mod shadows;
 pub(crate) mod ssao;
 pub(crate) mod transparent;
+pub(crate) mod wireframe;
