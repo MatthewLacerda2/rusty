@@ -1,8 +1,8 @@
 """#2826: `make model-report` reads `Launch:` comments, review records' `Findings:` lines and each pull request's outcome.
 
 Must count a Sonnet issue merged in one review, a Sonnet one stopped at the cap and an Opus one per model and kind;
-count a record with no `Findings:` line as unclassified, never as zero; mark a kind past 1 in 4 only once 30
-Sonnet or Haiku issues ran; and be a report, so the script exits 0 and 2 only for GitHub or a bad date.
+count a record with no `Findings:` line as unclassified, never as zero; mark a kind past 1 in 4 with at least 4 issues only once
+30 Sonnet or Haiku issues ran; and be a report, so the script exits 0 and 2 only for GitHub or a bad date.
 """
 
 from __future__ import annotations
@@ -127,6 +127,47 @@ class Total(unittest.TestCase):
                 (model.SONNET, "feature"): model_report.Row(issues=16, flagged=5)}
         marks = [line for line in self.table(rows) if line.startswith("  MARK")]
         self.assertEqual(marks, [f"  MARK {model.SONNET} {k}: 5 of 16 issues hit the cap or a bug round" for k in ("bug", "feature")])
+
+
+class Minimum(unittest.TestCase):
+    """A kind needs `MINIMUM` issues of its model before it is marked; under it, the report says how many more."""
+
+    def report(self, issues: int, flagged: int) -> str:
+        return model_report.report({(model.SONNET, "feature"): model_report.Row(issues=issues, flagged=flagged),
+                                    (model.HAIKU, "documentation"): model_report.Row(issues=30)})
+
+    def test_one_of_one_is_unmarked_and_says_three_more_are_needed(self):
+        out = self.report(1, 1)
+        self.assertNotIn("MARK", out)
+        self.assertIn("1 of 1 issues hit the cap or a bug round, under the minimum of 4: needs 3 more issues", out)
+
+    def test_three_of_three_is_unmarked_and_says_one_more_is_needed(self):
+        out = self.report(3, 3)
+        self.assertNotIn("MARK", out)
+        self.assertIn("needs 1 more issue before", out)
+
+    def test_two_of_four_is_marked(self):
+        marks = model_report.marked({(model.SONNET, "feature"): model_report.Row(issues=4, flagged=2),
+                                     (model.HAIKU, "documentation"): model_report.Row(issues=30)})
+        self.assertEqual([(m, k) for m, k, _ in marks], [(model.SONNET, "feature")])
+
+    def test_one_of_four_is_not_marked_and_not_held(self):
+        out = self.report(4, 1)
+        self.assertNotIn("MARK", out)
+        self.assertNotIn("more issue", out)
+
+    def test_zero_of_two_says_nothing(self):
+        out = self.report(2, 0)
+        self.assertNotIn("MARK", out)
+        self.assertNotIn("more issue", out)
+
+    def test_a_total_row_over_the_minimum_prints_no_mark(self):
+        rows = {(model.SONNET, "bug"): model_report.Row(issues=3, flagged=1),
+                (model.SONNET, "feature"): model_report.Row(issues=3, flagged=1),
+                (model.HAIKU, "documentation"): model_report.Row(issues=30)}
+        out = model_report.report(rows)
+        self.assertIn(f"{model.SONNET:<18} total", out)
+        self.assertNotIn("MARK", out)
 
 
 class Cumulative(unittest.TestCase):

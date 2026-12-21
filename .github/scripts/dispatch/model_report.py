@@ -18,7 +18,8 @@ a round with zero findings. The table counts only issues first launched at or af
 
 **The checkpoint** ([`CHECKPOINT`]): once that many issues have run on Sonnet or
 Haiku, each kind where one of them hit the cap or had a round that found a `bug`
-on more than 1 in 4 of its issues is marked. The orchestrator moves a marked
+on more than 1 in 4 of its issues, and on at least [`MINIMUM`] of its issues, is marked;
+a kind under the minimum that would be marked is named with how many more it needs. The orchestrator moves a marked
 kind up a model in the picker; nothing tightens before it. A signal, never a gate.
 """
 
@@ -35,6 +36,8 @@ from merging.verdict import reviewed, standing
 CHECKPOINT = 30
 #: A kind is marked past this share of a model's issues in it (more than 1 in 4).
 SHARE = 0.25
+#: A kind needs this many of a model's issues before it can be marked: the smallest count where "over 1 in 4" is more than one issue.
+MINIMUM = 4
 UNLABELLED = "unlabelled"
 #: The row a model's kinds are summed into, after them.
 TOTAL = "total"
@@ -113,12 +116,22 @@ def tally(comments: list[dict], issues: list[dict], pulls: list[dict], since: st
     return rows
 
 
+def _cheap(rows: dict[tuple[str, str], Row]) -> list[tuple[str, str, Row]]:
+    """The Sonnet and Haiku rows, sorted by `(model, kind)`."""
+    return [(m, k, r) for (m, k), r in sorted(rows.items()) if m in (model.SONNET, model.HAIKU)]
+
+
 def marked(rows: dict[tuple[str, str], Row]) -> list[tuple[str, str, Row]] | None:
-    """The `(model, kind)` pairs past [`SHARE`], `None` while fewer than [`CHECKPOINT`] issues ran on Sonnet or Haiku."""
-    cheap = [(m, k, r) for (m, k), r in sorted(rows.items()) if m in (model.SONNET, model.HAIKU)]
+    """The `(model, kind)` pairs past [`SHARE`] with at least [`MINIMUM`] issues, `None` while fewer than [`CHECKPOINT`] issues ran on Sonnet or Haiku."""
+    cheap = _cheap(rows)
     if sum(r.issues for _, _, r in cheap) < CHECKPOINT:
         return None
-    return [(m, k, r) for m, k, r in cheap if r.flagged > SHARE * r.issues]
+    return [(m, k, r) for m, k, r in cheap if r.issues >= MINIMUM and r.flagged > SHARE * r.issues]
+
+
+def held(rows: dict[tuple[str, str], Row]) -> list[tuple[str, str, Row]]:
+    """The Sonnet or Haiku pairs past [`SHARE`] that [`MINIMUM`] keeps unmarked, each short of issues."""
+    return [(m, k, r) for m, k, r in _cheap(rows) if r.issues < MINIMUM and r.flagged > SHARE * r.issues]
 
 
 def _line(name: str, kind: str, row: Row) -> str:
@@ -151,10 +164,18 @@ def report(rows: dict[tuple[str, str], Row], total: dict[tuple[str, str], Row] |
     picked = marked(total)
     if picked is None:
         lines.append(f"checkpoint: {cheap} of {CHECKPOINT} Sonnet or Haiku issues have run: nothing tightens yet")
-    elif not picked:
-        lines.append(f"checkpoint: reached ({cheap} Sonnet or Haiku issues): no kind past 1 in 4 hitting the cap or a bug round")
-    else:
+        return "\n".join(lines)
+    short = held(total)
+    if picked:
         lines.append(f"checkpoint: reached ({cheap} Sonnet or Haiku issues): move these kinds up a model in `model.choose`, "
                      "in a PR naming this table:")
         lines += [f"  MARK {m} {k}: {r.flagged} of {r.issues} issues hit the cap or a bug round" for m, k, r in picked]
+    elif short:
+        lines.append(f"checkpoint: reached ({cheap} Sonnet or Haiku issues): no kind marked yet")
+    else:
+        lines.append(f"checkpoint: reached ({cheap} Sonnet or Haiku issues): no kind past 1 in 4 hitting the cap or a bug round")
+    for m, k, r in short:
+        more = MINIMUM - r.issues
+        lines.append(f"  {m} {k}: {r.flagged} of {r.issues} issues hit the cap or a bug round, under the minimum of {MINIMUM}: "
+                     f"needs {more} more issue{'s' if more > 1 else ''} before it can be marked")
     return "\n".join(lines)
