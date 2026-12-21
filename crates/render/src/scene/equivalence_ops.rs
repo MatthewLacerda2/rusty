@@ -7,7 +7,6 @@ use rusty_components::{LightComponent, MaterialComponent, RenderMode};
 use rusty_ecs::changes::ops::{apply, Op};
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::lighting::lightmap_set::LightmapEntry;
-use rusty_scene::view_mode::ViewMode;
 use rusty_scene::Scene;
 
 #[derive(Clone, Debug)]
@@ -61,10 +60,27 @@ pub(super) fn r_op() -> impl Strategy<Value = R> {
     ]
 }
 
-/// `texelsPerUnit` moves to one of four densities: a bake setting every retained object's
-/// density reads.
-fn density(scene: &mut Scene, k: u8) {
-    scene.lighting_settings.lightmaps.texels_per_unit = [4.0, 8.0, 16.0, 0.5][k as usize];
+/// `texelsPerUnit` moves to one of four densities, or the free camera enters or leaves
+/// `LightmapDensity`: what every retained object's density reads.
+fn density(scene: &mut Scene, op: &R) {
+    match *op {
+        R::Density(k) => {
+            scene.lighting_settings.lightmaps.texels_per_unit = [4.0, 8.0, 16.0, 0.5][k as usize];
+        }
+        // The view-mode map exists in dev builds only.
+        #[cfg(feature = "dev")]
+        R::DensityView(on) => {
+            let mode = if on { "LightmapDensity" } else { "Shaded" };
+            let mode = rusty_scene::view_mode::ViewMode::parse(mode).expect("registered");
+            scene.cameras.view_modes.set(None, mode);
+        }
+        // Without `dev` no mode can be set; the flag is only Debug-printed.
+        #[cfg(not(feature = "dev"))]
+        R::DensityView(on) => {
+            let _ = on;
+        }
+        _ => {}
+    }
 }
 
 pub(super) fn edit(r: &mut Renderer, scene: &mut Scene, op: &R) {
@@ -98,12 +114,7 @@ pub(super) fn edit(r: &mut Renderer, scene: &mut Scene, op: &R) {
                 first.and_then(|f| s.world.light(f).map(|c| (*c).clone()));
             s.world.set_light(id, sun.filter(|_| l));
         }),
-        R::Density(k) => density(scene, k),
-        R::DensityView(on) => {
-            let mode = if on { "LightmapDensity" } else { "Shaded" };
-            let mode = ViewMode::parse(mode).expect("a registered mode");
-            scene.cameras.view_modes.set(None, mode);
-        }
+        R::Density(_) | R::DensityView(_) => density(scene, op),
         R::Lightmap(i, l) => on(scene, pick(scene, i), |s, id| match l {
             0 => drop(s.lightmaps.remove(id)),
             1 => s.lightmaps.took_in_baked(id),
