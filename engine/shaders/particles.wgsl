@@ -208,6 +208,8 @@ fn soft_fade(in: VsOut) -> f32 {
     return clamp(gap / in.soft, 0.0, 1.0);
 }
 
+@fragment fn fs_overdraw(in: VsOut) -> @location(0) f32 { return 1.0; }
+
 @fragment
 fn fs_alpha(in: VsOut) -> @location(0) vec4<f32> {
     return alpha_color(in);

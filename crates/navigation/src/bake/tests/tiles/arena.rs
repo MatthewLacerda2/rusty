@@ -61,7 +61,7 @@ fn a_tiled_bake_answers_every_path_query_about_as_the_whole_grid_bake_does() {
             );
             let complete = t.status == NavPathStatus::Complete;
             assert!(
-                !complete || (lt - lw).abs() <= 0.1 * lw.max(lt),
+                !complete || (lt - lw).abs() <= 0.10 * lw.max(lt),
                 "{a} -> {b}: {lt} vs {lw}"
             );
             let off = |p: &crate::NavPath| p.corners.last().map_or(0.0, |e| e.distance(b));

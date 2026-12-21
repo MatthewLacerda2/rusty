@@ -10,7 +10,7 @@ use super::super::super::grid::MAX_TILE_SIDE;
 use super::super::super::{OffMeshLink, TileKey};
 
 const MAGIC: &[u8; 4] = b"RNAV";
-pub(super) const FORMAT: u32 = 5;
+pub(super) const FORMAT: u32 = 6;
 const MAX_TILE_CELLS: u64 = (MAX_TILE_SIDE as u64) * (MAX_TILE_SIDE as u64);
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -46,6 +46,7 @@ pub(crate) struct ForwardPasses {
     pub outline: crate::passes::outline::OutlinePasses,
     pub wireframe: crate::passes::wireframe::WireframePasses,
     pub prepass_pipeline: pipelines::PrepassPipelines,
+    pub overdraw: crate::passes::overdraw::OverdrawPasses,
     pub skybox_renderer: skybox::SkyboxRenderer,
 }
 
@@ -251,6 +252,9 @@ fn create_forward_passes(
             registry,
             &pl.layout,
             output_format,
+        ),
+        overdraw: crate::passes::overdraw::OverdrawPasses::new(
+            device, shader, &pl.layout, registry,
         ),
         prepass_pipeline: pl.prepass,
         skybox_renderer,
