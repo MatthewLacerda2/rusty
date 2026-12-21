@@ -90,7 +90,7 @@ class TestGpu(unittest.TestCase):
                               capture_output=True, text=True, check=True).stdout
 
     def test_a_pr_run_runs_the_tests_in_the_one_tree(self):
-        line = self.recipe("PR=5")
+        line = self.recipe("ADAPTER=llvmpipe", "PR=5")
         self.assertIn("pr-tree.py 5 -- env RUSTY_REQUIRE_GPU=1", line)
         self.assertIn("cargo nextest run --locked --features dev -E 'group(gpu*)'", line)
         self.assertNotIn("--profile", line, "lavapipe keeps the default profile's group of two")
@@ -102,7 +102,7 @@ class TestGpu(unittest.TestCase):
             self.assertNotIn("--profile", self.recipe(f"ADAPTER={adapter}"))
 
     def test_a_local_run_deletes_nothing(self):
-        self.assertNotIn("rm -rf", self.recipe())
+        self.assertNotIn("rm -rf", self.recipe("ADAPTER=llvmpipe"))
 
 
 if __name__ == "__main__":

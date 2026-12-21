@@ -15,8 +15,10 @@ the tree (`git merge-tree --write-tree`, then `git commit-tree` with both parent
 [`merge_commit`]), and that one commit is checked out. A conflict refuses, saying to
 update the branch. Before the checkout the tree
 is made clean ([`clean`]: a leftover `index.lock`, an open merge, `reset --hard`,
-`clean -fd`, never `-x`, so `target/` stays), and [`prove`] asks that `HEAD` holds
-both commits and `git status --porcelain` is empty *before* any test starts.
+then `clean -ffdx -e /target`, which also removes ignored files, so none of the
+previous PR's seeded files reach the next PR's tests; `target/` alone is kept), and
+[`prove`] asks that `HEAD` holds both commits and `git status --porcelain --ignored`
+shows nothing but `target/` *before* any test starts.
 
 **Two runs never share the tree** ([`hold`]): an `flock` on `test-gpu.lock` in the
 git directory, held for the whole run, tests included: the tests run as a child
