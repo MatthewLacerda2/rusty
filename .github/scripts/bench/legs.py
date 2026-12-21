@@ -14,11 +14,17 @@ Each leg runs in a memory-capped scope of its own where the machine gives one
 written down: a leg that runs away is stopped instead of swapping the next
 leg's timings. Where there is none (no user session) the legs run plain
 and the run says so.
+
+Each leg also starts with a shader cache of its own, empty, removed when the leg
+ends (`cache_env`): a shared cache at its size cap would compile one leg's
+pipelines on every load and cache the other's, so a leg's first load would
+measure the cache, not the change.
 """
 
 from __future__ import annotations
 
 import shutil
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -86,6 +92,11 @@ def command(leg: Leg, ask: Ask) -> list[str]:
     return argv + [str(leg.out)]
 
 
+def cache_env(cache: Path) -> list[str]:
+    """`env` assignments pointing the NVIDIA and Mesa shader caches at `cache`."""
+    return [f"__GL_SHADER_DISK_CACHE_PATH={cache}", f"MESA_SHADER_CACHE_DIR={cache}"]
+
+
 def available_bytes(meminfo: str) -> int | None:
     """`MemAvailable` from `/proc/meminfo`'s text, in bytes."""
     for line in meminfo.splitlines():
@@ -106,18 +117,26 @@ def scope(cap: int | None, has_systemd: bool) -> tuple[list[str], str]:
 def run(legs: list[Leg], ask: Ask, prefix: list[str], runner, before_each=None) -> list[tuple[Leg, int]]:
     """Run each leg in order through `runner(argv) -> exit code`, stopping at a failed one.
 
+    Each leg gets an empty shader cache of its own, made beside its report folder
+    (same disk, not `/tmp`) and removed when the leg ends, however it ends.
     `before_each(leg)` returns a refusal to stop on (a build started mid-run), or `None`:
     [`Stopped`] is raised with the legs run so far.
     """
     done = []
     for leg in legs:
-        said = before_each(leg) if before_each else None
-        if said:
-            raise Stopped(f"before the {leg.name} leg: {said}", done)
-        if leg.out.exists():
-            shutil.rmtree(leg.out)
-        code = runner(prefix + command(leg, ask))
-        done.append((leg, code))
+        leg.out.parent.mkdir(parents=True, exist_ok=True)
+        cache = Path(tempfile.mkdtemp(prefix=".shader-cache-", dir=leg.out.parent))
+        try:
+            said = before_each(leg) if before_each else None
+            if said:
+                raise Stopped(f"before the {leg.name} leg: {said}", done)
+            if leg.out.exists():
+                shutil.rmtree(leg.out)
+            argv = prefix + ["env", *cache_env(cache)] + command(leg, ask)
+            code = runner(argv)
+            done.append((leg, code))
+        finally:
+            shutil.rmtree(cache, ignore_errors=True)
         if code != 0:
             break
     return done

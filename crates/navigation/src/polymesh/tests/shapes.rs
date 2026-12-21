@@ -5,23 +5,41 @@ use crate::test_support::{add_box, add_rotated_box};
 use crate::{NO_NEIGHBOUR, TILE_EDGE};
 
 #[test]
-fn a_flat_floor_is_one_polygon_per_tile() {
+fn a_flat_floor_covers_each_tile_with_few_polygons() {
     let scene = floored(24.0, 16.0);
     let g = baked(&scene);
     let tiles = polygons(&g);
     assert_eq!(tiles.len(), g.tile_count(), "every tile has its polygons");
     for (key, polys) in &tiles {
-        assert_eq!(polys.len(), 1, "tile {key:?}: {polys:?}");
-        assert_eq!(polys[0].len(), 4, "a rectangle: {:?}", polys[0]);
-        assert!(polys[0].iter().all(|v| v.y == 0.0));
+        // A border edge is cut every `BORDER_CUT` metres, which can need a second polygon.
+        assert!(polys.len() <= 2, "tile {key:?}: {polys:?}");
+        assert!(polys.iter().flatten().all(|v| v.y == 0.0));
+        let area: f32 = polys.iter().map(|p| shoelace(p)).sum();
+        let (lo, hi) = polys.iter().flatten().fold(
+            (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+            |(lo, hi), v| (lo.min(*v), hi.max(*v)),
+        );
+        let rect = (hi.x - lo.x) * (hi.z - lo.z);
+        assert!(
+            (area - rect).abs() < 1e-3,
+            "tile {key:?} has holes: {area} of {rect}"
+        );
     }
     assert_eq!(worst_detail_error(&g, &scene), 0.0);
     let inner = g.tile_polygons((1, 0)).expect("the middle tile");
-    let open = inner.polys[0]
-        .neighbours()
-        .iter()
-        .filter(|&&n| n & TILE_EDGE != 0 && n != NO_NEIGHBOUR);
-    assert_eq!(open.count(), 3, "open on its three inner sides");
+    let open: std::collections::BTreeSet<u16> = (inner.polys.iter())
+        .flat_map(|p| p.neighbours())
+        .filter(|&&n| n & TILE_EDGE != 0 && n != NO_NEIGHBOUR)
+        .map(|&n| n & 3)
+        .collect();
+    assert_eq!(open.len(), 3, "open on its three inner sides");
+}
+
+fn shoelace(p: &[Vec3]) -> f32 {
+    let twice: f32 = (0..p.len())
+        .map(|i| p[i].x * p[(i + 1) % p.len()].z - p[(i + 1) % p.len()].x * p[i].z)
+        .sum();
+    twice.abs() / 2.0
 }
 
 #[test]

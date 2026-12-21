@@ -1,6 +1,6 @@
-//! A tile rebuild without Detour's tile cache: the spans are rasterised from the bake's inputs and
-//! dropped once the polygons exist. A tile stitches to its neighbours' outlines (`seams`), so a
-//! change rebuilds the tiles it touches and their ring, from the spans of a ring more.
+//! A tile rebuild without Detour's tile cache: spans are rasterised from the bake's inputs, dropped
+//! once the polygons exist. A change rebuilds only the tiles it touches; `scratch` also rasterises
+//! the erosion reach and the link halo around them.
 
 mod hand;
 
@@ -11,9 +11,6 @@ use super::region::{merge_overlapping, CellRect};
 use crate::offmesh::{sort_generated, LinkEnd, LinkParams};
 use crate::{NavigationGraph, SpanGrid, TileKey};
 use rusty_scene::Scene;
-
-/// −x, +z, +x, −z.
-const AROUND: [(i32, i32); 4] = [(-1, 0), (0, 1), (1, 0), (0, -1)];
 
 struct Scratch {
     raw: SpanGrid,
@@ -59,18 +56,14 @@ impl NavigationGraph {
         }
     }
 
-    /// Over `keys`, their ring and what a link from `links` reads, a cell wider.
+    /// Over `keys` and what a link from `links` reads, a cell wider.
     fn scratch_for(
         &self,
         scene: &Scene,
         keys: &BTreeSet<TileKey>,
         (links, halo): (&[CellRect], i32),
     ) -> Scratch {
-        let mut outlined = keys.clone();
-        for &(x, z) in keys {
-            outlined.extend(AROUND.iter().map(|&(dx, dz)| (x + dx, z + dz)));
-        }
-        let tiles = outlined.iter().map(|&k| self.tiles.span(k).grown(1));
+        let tiles = keys.iter().map(|&k| self.tiles.span(k).grown(1));
         let near = links.iter().map(|r| r.grown(halo));
         let eroded = merge_overlapping(tiles.chain(near).filter_map(|r| r.clamped(self)).collect());
         self.scratch(scene, &eroded)

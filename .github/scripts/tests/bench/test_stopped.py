@@ -35,9 +35,10 @@ class Busy(Fake):
                 return super().run(argv, **kw)
             report = Path(argv[-1]) / "yard-0123abcd" / "a.json"
             report.parent.mkdir(parents=True, exist_ok=True)
-            avg = 2.0 if "pr-7-head" in argv[0] else 4.0
+            binary = argv[argv.index("--project") - 1]  # the leg's command follows its `env` cache prefix
+            avg = 2.0 if "pr-7-head" in binary else 4.0
             report.write_text(json.dumps({"rows": [{"metric": "cpu_ms", "avg": avg}]}))
-            self.log.append(("run", argv[0], Path(argv[-1])))
+            self.log.append(("run", binary, Path(argv[-1])))
             return subprocess.CompletedProcess(argv, 0, "", "")
         busy = len(self.runs()) >= self.busy_at and self.polls != 0
         if busy and self.polls is not None:
