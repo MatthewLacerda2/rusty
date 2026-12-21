@@ -53,6 +53,7 @@ fn gpu_lightmaps_rebind_on_colour_pages_and_match_direction_shapes() {
             (Mat4::IDENTITY, glam::Vec3::ZERO),
             &Default::default(),
             &maps,
+            true,
         )
     };
     assert_eq!(instance(1).lightmap_directional, 1, "lightmapped");

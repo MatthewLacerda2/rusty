@@ -113,6 +113,7 @@ fn gpu_solid_object_packs_the_density_the_bake_would_size() {
         (glam::Mat4::IDENTITY, Vec3::ZERO),
         &Default::default(),
         &maps,
+        true,
     );
     let d = BakeScene::density(&scene, id, &scene.lighting_settings.lightmaps.sanitized());
     assert!(d.edge > 0, "a static wall is sized by the next bake");

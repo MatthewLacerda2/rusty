@@ -134,7 +134,7 @@ fn gpu_an_additive_scene_s_object_reads_its_own_page_of_the_one_array() {
     maps.bind_parts(device, writes, &scene.lightmaps.part_lists());
     let object = |id| {
         let at = (glam::Mat4::IDENTITY, glam::Vec3::ZERO);
-        crate::draw::uniforms::solid_object(&scene, id, at, &Default::default(), &maps)
+        crate::draw::uniforms::solid_object(&scene, id, at, &Default::default(), &maps, true)
     };
     assert_eq!(object(wall).lightmap_page, 1);
     assert_eq!(object(wall).lightmap_st, [0.5, 0.5, 0.5, 0.0]);

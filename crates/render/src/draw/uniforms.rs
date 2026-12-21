@@ -143,10 +143,20 @@ pub(crate) fn solid_object(
     (model_matrix, centre): (Mat4, Vec3),
     capture: &crate::ibl::cubemap_capture::CaptureMode,
     lightmaps: &Lightmaps,
+    density_view: bool,
 ) -> ObjectData {
     let (use_sh, sh) = entity_probe_sh(scene, id, centre, capture);
     let entry = scene.lightmaps.get(id);
     let lightmap = entry.and_then(|l| Some((l, lightmaps.page(l.page)?)));
+    // Sizing a density is paid only while a camera draws `LightmapDensity`; otherwise edge 0.
+    let density = match density_view {
+        true => rusty_lighting::lightmap::BakeScene::density(
+            scene,
+            id,
+            &scene.lighting_settings.lightmaps.sanitized(),
+        ),
+        false => Default::default(),
+    };
     ObjectData {
         model_matrix: model_matrix.to_cols_array(),
         use_sh,
@@ -155,11 +165,7 @@ pub(crate) fn solid_object(
         lightmap_st: lightmap.map_or([0.0; 4], |(l, p)| l.scale_offset.map(|v| v * p.scale)),
         in_bake: pack_in_bake(
             scene.lightmaps.holds_bake() && bakes_mesh(scene, id),
-            rusty_lighting::lightmap::BakeScene::density(
-                scene,
-                id,
-                &scene.lighting_settings.lightmaps.sanitized(),
-            ),
+            density,
         ),
         sh,
         occlusion: probe_occlusion_at(scene, centre),

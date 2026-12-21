@@ -6,6 +6,7 @@ mod glass_gpu_tests;
 mod gpu_fixture;
 mod gpu_tests;
 mod light_count_tests;
+mod lightmap_density_pack_tests;
 mod lightmap_density_tests;
 mod lod;
 mod mip_level_clamp_tests;

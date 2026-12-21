@@ -15,6 +15,8 @@ impl ViewMode {
     pub const SHADED: ViewMode = ViewMode(0);
     /// `LodLevel`: each mesh tinted by the LOD level its camera drew.
     pub const LOD_LEVEL: ViewMode = ViewMode(14);
+    /// `LightmapDensity`: each static mesh's lightmap texels as the next bake would size them.
+    pub const LIGHTMAP_DENSITY: ViewMode = ViewMode(15);
 
     pub fn parse(name: &str) -> Result<ViewMode, String> {
         rows()
@@ -64,12 +66,29 @@ impl ViewModes {
         self.0.get(&camera).copied().unwrap_or_default()
     }
 
+    /// Whether any camera, the free view camera included, draws `mode`.
+    pub fn any(&self, mode: ViewMode) -> bool {
+        self.0.values().any(|&m| m == mode)
+    }
+
     pub fn retain(&mut self, mut keep: impl FnMut(u32) -> bool) {
         self.0.retain(|id, _| id.is_none_or(&mut keep));
     }
 }
 
 impl crate::Scene {
+    /// Whether any camera, the free camera included, draws `mode` (dev builds only).
+    pub fn any_view_mode(&self, mode: ViewMode) -> bool {
+        #[cfg(feature = "dev")]
+        return self.cameras.view_modes.any(mode);
+        // lint: allow(gpu-default-only) ship stub: no camera draws a view mode
+        #[cfg(not(feature = "dev"))]
+        {
+            let _ = mode;
+            false
+        }
+    }
+
     pub fn view_mode(&self, camera: Option<u32>) -> ViewMode {
         #[cfg(feature = "dev")]
         return self.cameras.view_modes.of(camera);

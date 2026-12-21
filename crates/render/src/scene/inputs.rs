@@ -29,6 +29,7 @@ pub(super) struct RendererInputs {
     pub lightmaps_layout: u64,
     pub static_only: bool,
     pub probe_bounce: bool,
+    pub density_view: bool,
 }
 
 pub(super) enum Dirty {
@@ -60,7 +61,7 @@ pub(super) struct Inputs {
     probes: Vec<SetStamp<Revision>>,
     pub probe_change: Option<FieldChange>,
     renderer: RendererInputs,
-    density: (u32, u32),
+    density: Option<(u32, u32)>,
     pub uploads_seen: u64,
     pub render_textures_seen: u64,
     pub regroup: bool,
@@ -88,7 +89,7 @@ impl Inputs {
             probes: probe_stamps(scene),
             probe_change: None,
             renderer,
-            density: density_key(scene),
+            density: density_key(scene, renderer.density_view),
             uploads_seen: 0,
             render_textures_seen: 0,
             regroup: true,
@@ -116,7 +117,7 @@ impl Inputs {
         let mut posed = BTreeSet::new();
         take(w.changes(&mut self.pose), &mut posed);
         rebuild |= std::mem::replace(&mut self.renderer, renderer) != renderer;
-        let density = density_key(scene);
+        let density = density_key(scene, renderer.density_view);
         rebuild |= std::mem::replace(&mut self.density, density) != density;
         let library = self.library.edited(&scene.materials);
         rebuild |= self.lightmaps.refresh(&scene.lightmaps);
@@ -139,9 +140,11 @@ impl Inputs {
     }
 }
 
-fn density_key(scene: &Scene) -> (u32, u32) {
-    let bake = scene.lighting_settings.lightmaps.sanitized();
-    (bake.texels_per_unit.to_bits(), bake.page())
+fn density_key(scene: &Scene, density_view: bool) -> Option<(u32, u32)> {
+    density_view.then(|| {
+        let bake = scene.lighting_settings.lightmaps.sanitized();
+        (bake.texels_per_unit.to_bits(), bake.page())
+    })
 }
 
 fn probe_stamps(scene: &Scene) -> Vec<SetStamp<Revision>> {

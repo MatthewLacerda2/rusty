@@ -172,6 +172,8 @@ pub struct Renderer {
     scene_depth_layout: wgpu::BindGroupLayout,
 
     capture: ibl::cubemap_capture::CaptureMode,
+    /// Whether a camera draws `LightmapDensity` this frame: the objects then pack their density.
+    pub(crate) density_view: bool,
     switches: RenderSwitches,
 
     pub(crate) retained: scene::Retained,

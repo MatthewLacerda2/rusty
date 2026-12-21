@@ -9,6 +9,7 @@ use crate::passes::shadows::UnbakedCasters;
 use crate::Renderer;
 use rusty_scene::lighting::probe::change::FieldChange;
 use rusty_scene::lighting::probe::ProbeField;
+use rusty_scene::view_mode::ViewMode;
 use rusty_scene::{Scene, SceneId};
 
 impl Renderer {
@@ -44,10 +45,14 @@ impl Renderer {
             lightmaps_layout: self.lightmaps.layout(),
             static_only: self.capture.static_only,
             probe_bounce: self.capture.probe_bounce,
+            density_view: self.density_view,
         }
     }
 
     fn update_objects(&mut self, scene: &Scene, rs: &mut RenderScene) -> ExtractStats {
+        // Read once a frame: any camera in `LightmapDensity` (free camera included)
+        // packs densities.
+        self.density_view = scene.any_view_mode(ViewMode::LIGHTMAP_DENSITY);
         let now = self.renderer_inputs();
         let (dirty, library) = match &mut rs.inputs {
             Some(inputs) => inputs.read(scene, now),

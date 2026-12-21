@@ -11,6 +11,7 @@ use super::input::{drawn_runs, BakeMesh, BakeRun, BakeScene, MapEncoding};
 use super::raster::{lightmap_size, MIN_RESOLUTION};
 
 impl BakeMesh {
+    /// The bake's full mesh: its placed positions and normals, the UVs and flags.
     pub fn of_entity(
         scene: &Scene,
         id: u32,
@@ -20,6 +21,28 @@ impl BakeMesh {
     ) -> Self {
         let matrix = scene.world.local_to_world(id);
         let normal_matrix = matrix.inverse().transpose();
+        let mut bake = Self::placed(scene, id, mesh, indices, runs);
+        bake.normals = mesh
+            .vertices
+            .iter()
+            .map(|v| {
+                let n = normal_matrix.transform_vector3(Vec3::from(v.normal));
+                n.try_normalize().unwrap_or(Vec3::Y)
+            })
+            .collect();
+        bake
+    }
+
+    /// What sizing reads: the placed positions, the lightmap UVs and the flags. No normals, which
+    /// only the bake's sampling reads.
+    pub fn placed(
+        scene: &Scene,
+        id: u32,
+        mesh: &MeshComponent,
+        indices: Vec<u32>,
+        runs: Vec<BakeRun>,
+    ) -> Self {
+        let matrix = scene.world.local_to_world(id);
         BakeMesh {
             entity: id,
             positions: mesh
@@ -27,20 +50,13 @@ impl BakeMesh {
                 .iter()
                 .map(|v| matrix.transform_point3(Vec3::from(v.position)))
                 .collect(),
-            normals: mesh
-                .vertices
-                .iter()
-                .map(|v| {
-                    let n = normal_matrix.transform_vector3(Vec3::from(v.normal));
-                    n.try_normalize().unwrap_or(Vec3::Y)
-                })
-                .collect(),
             lightmap_uvs: mesh.vertices.iter().map(|v| v.lightmap_uv.into()).collect(),
             indices,
             runs,
             cast_shadows: mesh.cast_shadows,
             scale_in_lightmap: mesh.scale_in_lightmap,
             receive_gi: mesh.receive_gi,
+            ..Default::default()
         }
     }
 }
@@ -64,7 +80,7 @@ impl BakeScene {
         if indices.is_empty() {
             return none;
         }
-        let bake = BakeMesh::of_entity(scene, id, &mesh, indices, runs);
+        let bake = BakeMesh::placed(scene, id, &mesh, indices, runs);
         if !bake.receives_lightmap() {
             return none;
         }

@@ -3,7 +3,7 @@
 
 use rusty_lighting::lightmap::Density;
 
-/// `ObjectData::in_bake`'s bits, read by `forward::bindings`: bit 0 the baked flag, bit 1 the
+/// `ObjectData::in_bake`'s bits, read by `forward::bake_bits`: bit 0 the baked flag, bit 1 the
 /// density held at the page's cap, bits 16..31 the density's edge in texels (0 for none).
 const CLAMPED_BIT: u32 = 1 << 1;
 const EDGE_SHIFT: u32 = 16;
