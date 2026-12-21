@@ -52,6 +52,13 @@ class Fake:
         if "/comments" in path:
             number = int(path.split("/issues/")[1].split("/")[0])
             return self.threads.get(number, self.comments) if "page=1" in path else []
+        if "/issues?" in path:  # the open-issues listing: pull requests come with them on GitHub
+            if not (self.issue and self.issue.get("state") == "open" and "page=1" in path):
+                return []
+            # this fake answers every issue as `self.issue`, so each routine's issue is open too
+            named = [{"number": int(r["name"].split("#")[1].split()[0])} for r in self.routines["data"]
+                     if r.get("name", "").startswith("rusty #")]
+            return [self.issue, *named]
         return self.issue
 
     def call(self, arguments: dict):
@@ -118,6 +125,8 @@ class Board(Fake):
                                 "labels": [{"name": n} for n in labels]}, [brief_on(number)] if comments is None else comments)
 
     def gh(self, path: str):
+        if "/issues?" in path:
+            return [i for i, _ in self.issues.values() if i["state"] == "open"] if "page=1" in path else []
         if "/issues/" in path and "/dependencies/" not in path:
             number = int(path.split("/issues/")[1].split("/")[0].split("?")[0])
             if number in self.issues:

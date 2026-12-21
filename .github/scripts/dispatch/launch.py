@@ -63,8 +63,9 @@ def environment_id(env: dict) -> str:
 def github(gh, repository: str, now: datetime) -> running.GitHub:
     """What placing a fired coder reads from GitHub, over REST (#1866): one listing of open
     pull requests, and per issue its comments and, when its pull request is a draft, its
-    recorded blockers (#2063), or, when it has no open pull request, itself and its closed
-    pull requests. Those come from one page of the newest closed pull requests,
+    recorded blockers (#2063), or, when it has no open pull request, whether it is open (one listing of the
+    open issues, read at most once; an issue it lacks and a fresh fire is read by itself) and its
+    closed pull requests. Those come from one page of the newest closed pull requests,
     read at most once (#1913): a coder's PR closed after its fire is hours old at most."""
     pulls = ghrest.pages(gh, f"repos/{repository}/pulls?state=open")
     if pulls is None:
@@ -76,13 +77,19 @@ def github(gh, repository: str, now: datetime) -> running.GitHub:
         got = newest_closed()
         return running.pulls_for(number, got) if isinstance(got, list) else None
 
+    @functools.cache
+    def open_numbers() -> set[int] | None:
+        got = ghrest.pages(gh, f"repos/{repository}/issues?state=open")
+        return None if got is None else {i["number"] for i in got if "pull_request" not in i}
+
     def blockers(number: int) -> list[int] | None:
         got = gh(ghrest.blocked_by(repository, number))
         return ghrest.open_blockers(got) if isinstance(got, list) else None
 
     return running.GitHub(pulls=pulls, blockers=blockers,
                           comments=lambda n: ghrest.pages(gh, f"repos/{repository}/issues/{n}/comments"),
-                          issue=lambda n: gh(f"repos/{repository}/issues/{n}"), now=now, closed=closed)
+                          issue=lambda n: gh(f"repos/{repository}/issues/{n}"), open_issues=open_numbers,
+                          now=now, closed=closed)
 
 
 def gh_send(method: str, path: str, payload: dict) -> object:
