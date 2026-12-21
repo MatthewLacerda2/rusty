@@ -159,3 +159,16 @@ pub(super) fn handles(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraC
         r.draw_game_gizmos(view, ctx);
     }
 }
+
+pub(super) fn overdraw(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
+    let (mode, first) = (ctx.stack.view_mode, ctx.is_first);
+    let prepass = ctx.screen_space() || ctx.solids.culled.is_some() || ctx.solids.floored;
+    let encoder = ctx.commands.encoder();
+    r.count_overdraw(encoder, view, (mode, first, prepass), &ctx.solids);
+}
+
+pub(super) fn overdraw_ramp(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
+    if ctx.is_last && crate::passes::overdraw::drawn_by(ctx.stack.view_mode) {
+        r.draw_overdraw_ramp(ctx.commands.encoder(), view);
+    }
+}

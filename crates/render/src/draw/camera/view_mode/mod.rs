@@ -9,4 +9,5 @@ mod light_count_tests;
 mod lod;
 mod mip_level_clamp_tests;
 mod mip_level_tests;
+mod overdraw;
 mod shadow_cascade_tests;

@@ -16,6 +16,8 @@ pub(crate) enum SolidPass<'a> {
     SsrSurface(&'a TransparentPipelines),
     DepthPostpass(&'a DepthPostpassPipelines, bool),
     MotionPostpass(&'a DepthPostpassPipelines),
+    /// `"Overdraw"`'s count: one pipeline set for every material, the forward shader's own.
+    Overdraw(&'a FacedPipeline),
 }
 
 impl<'a> SolidPass<'a> {
@@ -72,6 +74,7 @@ impl SurfaceShaders {
             SolidPass::DepthPostpass(standard, velocity) => variant
                 .map_or(standard, |v| &v.depth_postpass)
                 .get(velocity, facing),
+            SolidPass::Overdraw(counting) => counting.get(facing),
             SolidPass::MotionPostpass(standard) => variant
                 .map_or(standard, |v| &v.depth_postpass)
                 .motion(facing),

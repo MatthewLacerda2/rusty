@@ -4,7 +4,7 @@ pub(crate) mod strip;
 use crate::gpu::pipelines::LazyPipeline;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::gpu::uniforms::FogUniform;
-use crate::passes::blended::{BlendPipelines, Globals};
+use crate::passes::blended::{overdraw_pipeline, BlendPipelines, Globals};
 use crate::{GpuTexture, Renderer};
 use rusty_components::ParticleBlend;
 use strip::RibbonVertex;
@@ -19,6 +19,8 @@ pub(crate) struct RibbonGlobals {
 
 pub struct RibbonRenderer {
     pipelines: BlendPipelines,
+    /// `"Overdraw"`'s counting twin of the four.
+    overdraw: LazyPipeline,
     pub(crate) globals_buffer: wgpu::Buffer,
     pub(crate) globals_bind_group: wgpu::BindGroup,
     pub(crate) white: GpuTexture,
@@ -48,6 +50,12 @@ impl RibbonRenderer {
                 (&shader, &layout),
                 ("vs_main", Some(RibbonVertex::desc())),
             ),
+            overdraw: overdraw_pipeline(
+                device,
+                "Ribbon Overdraw",
+                (&shader, &layout),
+                ("vs_main", Some(RibbonVertex::desc())),
+            ),
             globals_buffer: globals.buffer,
             globals_bind_group: globals.bind_group,
             white: Renderer::create_white_texture((device, writes), texture_layout),
@@ -62,7 +70,14 @@ impl RibbonRenderer {
         self.pipelines.pipeline_for(blend, reactive)
     }
 
-    pub(crate) fn lazy_pipelines(&self) -> [&LazyPipeline; 4] {
-        self.pipelines.lazy()
+    pub(crate) fn counting_pipeline(&self) -> &wgpu::RenderPipeline {
+        self.overdraw.get()
+    }
+
+    pub(crate) fn lazy_pipelines(&self) -> Vec<&LazyPipeline> {
+        let mut all = self.pipelines.lazy().to_vec();
+        #[cfg(feature = "dev")]
+        all.push(&self.overdraw);
+        all
     }
 }

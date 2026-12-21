@@ -147,6 +147,7 @@ pub struct Renderer {
     pub shadow_uniform_buffer: wgpu::Buffer,
     pub shadow_bind_group: wgpu::BindGroup,
     pub(crate) opaque_copy: passes::transparent::OpaqueCopyPass,
+    pub(crate) overdraw: passes::overdraw::OverdrawPasses,
     pub(crate) prepass_pipeline: gpu::pipelines::PrepassPipelines,
     pub(crate) ssao: passes::ssao::SsaoRenderer,
     pub(crate) grade_bake: postfx::grade::GradeBake,

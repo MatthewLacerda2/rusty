@@ -179,6 +179,7 @@ impl Renderer {
             navmesh: forward.navmesh,
             outline: forward.outline,
             prepass_pipeline: forward.prepass_pipeline,
+            overdraw: forward.overdraw,
             ssao,
             grade_bake,
             ssr_rays: Default::default(),

@@ -45,6 +45,7 @@ pub(crate) struct ForwardPasses {
     pub navmesh: NavMeshGizmo,
     pub outline: crate::passes::outline::OutlinePasses,
     pub prepass_pipeline: pipelines::PrepassPipelines,
+    pub overdraw: crate::passes::overdraw::OverdrawPasses,
     pub skybox_renderer: skybox::SkyboxRenderer,
 }
 
@@ -245,6 +246,9 @@ fn create_forward_passes(
         probe_ball_pipeline: ball_pipeline(device, registry, &pl.layout, output_format),
         navmesh: NavMeshGizmo::new(device, registry, &pl.layout, output_format),
         outline: OutlinePasses::new(device, registry, &pl.layout, output_format),
+        overdraw: crate::passes::overdraw::OverdrawPasses::new(
+            device, shader, &pl.layout, registry,
+        ),
         prepass_pipeline: pl.prepass,
         skybox_renderer,
     }
