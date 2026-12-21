@@ -3,6 +3,8 @@
 -- from the reflected ray's own line, panel removed.
 
 Harness.Step(2)
+Scene.SetActive(Scene.FindEntityByName("MirrorView"), false)
+Scene.SetActive(Scene.FindChild(Scene.FindEntityByName("Viewpoints"), "FloorView"), true)
 local W, H = 1280, 720 -- the harness's default Game view
 local PANEL_X = 23.02 -- the panel's face
 local CAM = { 27.5, 1.2 }

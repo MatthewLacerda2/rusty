@@ -63,9 +63,10 @@ local function room(name, cx, floor_material, opts)
 end
 
 local function light(name, kind, x, y, z)
-    local id = Scene.CreateEntity(name, kind)
+    local area = kind == "AreaLight"
+    local id = Scene.CreateEntity(name, area and "PointLight" or kind)
     Transform.SetPosition(id, x, y, z)
-    if kind ~= "AreaLight" then Light.SetMode(id, "Realtime") end
+    if area then Light.SetType(id, "Area") else Light.SetMode(id, "Realtime") end
     return id
 end
 
@@ -128,15 +129,16 @@ room("Lamps", cx, nil, { open = true })
 for i, z in ipairs({ -3, 0, 3 }) do
     local area = light("AreaLamp" .. i, "AreaLight", cx - 3, 3.5, z)
     Light.SetAreaSize(area, 1.5, 0.5)
-    Transform.SetRotation(area, 90, 0, 0)
+    Light.SetIntensity(area, 40)
+    Transform.SetRotation(area, -90, 0, 0)
 end
 for i, z in ipairs({ -2, 2 }) do
     local point = light("PointLamp" .. i, "PointLight", cx + 2, 2.5, z)
-    Light.SetIntensity(point, 25)
+    Light.SetIntensity(point, 6)
 end
 local daylight = light("Daylight", "DirectionalLight", cx, 5, 0)
 Transform.SetRotation(daylight, -45, 20, 0)
-Light.SetIntensity(daylight, 2.0)
+Light.SetIntensity(daylight, 0.7)
 Light.SetCastShadows(daylight, true)
 Graphics.SetShadowCascades(4)
 -- Dynamic pillars, near and far: both inside the cascades.

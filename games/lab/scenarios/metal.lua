@@ -4,6 +4,8 @@
 -- grey or black.
 
 Harness.Step(2)
+Scene.SetActive(Scene.FindEntityByName("MirrorView"), false)
+Scene.SetActive(Scene.FindChild(Scene.FindEntityByName("Viewpoints"), "MetalView"), true)
 Camera.SetPosition(44.5, 1.6, -3.5)
 Camera.SetYaw(math.deg(math.atan(2.0, 4.5)))
 Camera.SetPitch(-5)

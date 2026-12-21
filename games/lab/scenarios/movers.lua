@@ -3,6 +3,8 @@
 -- tree is rebuilt only then.
 
 Harness.Step(2)
+Scene.SetActive(Scene.FindEntityByName("MirrorView"), false)
+Scene.SetActive(Scene.FindChild(Scene.FindEntityByName("Viewpoints"), "MoversView"), true)
 Camera.SetPosition(71.5, 1.6, 0)
 Camera.SetYaw(180)
 Camera.SetPitch(0)
@@ -16,6 +18,8 @@ end
 local function frame(trace)
     Graphics.SetSsrTraceDynamicObjects(trace)
     Camera.ResetHistory()
+    Harness.Render() -- the switch rebuilds once
+    Harness.Step(1)
     Harness.Render()
     return band(), Debug.Stats{ window = 1 }
 end
@@ -29,7 +33,7 @@ local off, off_stats = frame(false)
 Harness.Screenshot("cache/test/shots/movers_off.png")
 local on, on_stats = frame(true)
 Harness.Screenshot("cache/test/shots/movers_on.png")
-Harness.Log(string.format("mirror band: off %.1f, on %.1f", off, on))
+Harness.Log(string.format("mirror band: off %.1f, on %.1f; moving rebuilds off %s on %s", off, on, tostring(off_stats.ray_moving_rebuilds.last), tostring(on_stats.ray_moving_rebuilds.last)))
 Harness.Expect(on > off + 3, string.format("the movers show in the mirror only with the switch on (off %.1f, on %.1f)", off, on))
 Harness.Expect(off_stats.ray_moving_rebuilds.last == 0, "the switch off rebuilds no moving ray tree")
 Harness.Expect(on_stats.ray_moving_rebuilds.last >= 1, "the switch on rebuilds it the frame the movers moved")
