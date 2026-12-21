@@ -64,3 +64,37 @@ fn a_broken_module_fails_the_shaders_that_import_it_and_not_the_walk() {
     assert!(rows.iter().any(|r| r.shader == "postfx/copy.wgsl"));
     std::fs::remove_dir_all(&tree).ok();
 }
+
+#[test]
+fn a_module_renamed_since_still_measures_every_shader() {
+    // `common.wgsl` is listed and imports `sky::noise`, which this tree keeps in another file.
+    let noise = std::fs::read_to_string(format!(
+        "{}/sky/noise.wgsl",
+        rusty_shadergen::engine_shader_dir()
+    ))
+    .unwrap();
+    let tree = copy_without(
+        "rusty-2933-renamed",
+        "sky/noise.wgsl",
+        &[("sky/value_noise.wgsl", &noise)],
+    );
+    let (rows, failed) = costs(&tree);
+    let all = costs(rusty_shadergen::engine_shader_dir()).0;
+    assert!(failed.is_empty(), "{failed:?}");
+    assert_eq!(rows.len(), all.len());
+    std::fs::remove_dir_all(&tree).ok();
+}
+
+#[test]
+fn a_wgsl_file_that_cannot_be_read_is_a_failure_with_its_path() {
+    let tree = copy_without("rusty-2933-unread", "", &[]);
+    std::fs::write(format!("{tree}/unread_2933.wgsl"), [0xff, 0xfe, 0xfd]).unwrap();
+    let (rows, failed) = costs(&tree);
+    let (_, why) = failed
+        .iter()
+        .find(|(s, _)| s == "unread_2933.wgsl")
+        .unwrap_or_else(|| panic!("not reported: {failed:?}"));
+    assert!(why.contains("unread_2933.wgsl"), "{why}");
+    assert!(rows.iter().any(|r| r.shader == "postfx/copy.wgsl"));
+    std::fs::remove_dir_all(&tree).ok();
+}

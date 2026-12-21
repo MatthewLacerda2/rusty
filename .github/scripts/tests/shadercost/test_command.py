@@ -59,3 +59,37 @@ class Commits(unittest.TestCase):
         self.assertIn("b" * 12, line)
         self.assertIn("merge base of origin/main", line)
         self.assertIn("uncommitted", line)
+
+
+class AssemblerMoved(Commits):
+    DIR = "crates/render/src/postfx/effects"
+
+    def commit_file(self, name: str) -> str:
+        path = self.repo / self.DIR / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x")
+        git("add", "-A", cwd=self.repo)
+        git("commit", "-q", "-m", name, cwd=self.repo)
+        return self.fork
+
+    def test_a_change_to_the_assembling_rust_moves_them(self):
+        self.commit_file("assemble.rs")
+        self.assertTrue(cmd.assembler_moved(self.fork))
+
+    def test_a_change_to_its_tests_alone_does_not(self):
+        self.commit_file("assemble_tests.rs")
+        self.assertFalse(cmd.assembler_moved(self.fork))
+
+    def test_no_change_does_not(self):
+        self.assertFalse(cmd.assembler_moved(self.fork))
+
+
+class Dirty(Commits):
+    def test_an_untracked_wgsl_is_an_uncommitted_change_and_other_files_are_not(self):
+        (self.repo / "notes.txt").write_text("x")
+        self.assertFalse(cmd.commits("main")[2])
+        (self.repo / "new.wgsl").write_text("x")
+        self.assertTrue(cmd.commits("main")[2])
+
+    def test_the_heading_says_with_uncommitted_changes(self):
+        self.assertIn("(with uncommitted changes)", cmd.heading("main", "a" * 40, "b" * 40, True))

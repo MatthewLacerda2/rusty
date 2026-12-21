@@ -85,27 +85,28 @@ pub fn composer_lenient(base: &str) -> (Composer, Vec<(String, String)>) {
     let mut composer = Composer::default();
     let mut broken = Vec::new();
     for module in MODULES {
-        let path = format!("{base}/{module}");
-        let added = std::fs::read_to_string(&path)
-            .map_err(|e| format!("cannot read {path}: {e}"))
-            .and_then(|source| {
-                composer
-                    .add_composable_module(ComposableModuleDescriptor {
-                        source: &source,
-                        file_path: module,
-                        // `common.wgsl` has no `#define_import_path`: without this name
-                        // `add_composable_module` fails with `NoModuleName`.
-                        as_name: (*module == "common.wgsl").then(|| "common".to_owned()),
-                        ..Default::default()
-                    })
-                    .map(|_| ())
-                    .map_err(|e| format!("{module} failed to compose: {e:?}"))
-            });
-        if let Err(why) = added {
+        if let Err(why) = add_listed(&mut composer, base, module) {
             broken.push(((*module).to_string(), why));
         }
     }
     (composer, broken)
+}
+
+/// One module of [`MODULES`] into `composer`; a caller retries it once its imports register.
+pub fn add_listed(composer: &mut Composer, base: &str, module: &str) -> Result<(), String> {
+    let path = format!("{base}/{module}");
+    let source = std::fs::read_to_string(&path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    composer
+        .add_composable_module(ComposableModuleDescriptor {
+            source: &source,
+            file_path: module,
+            // `common.wgsl` has no `#define_import_path`: without this name
+            // `add_composable_module` fails with `NoModuleName`.
+            as_name: (module == "common.wgsl").then(|| "common".to_owned()),
+            ..Default::default()
+        })
+        .map(|_| ())
+        .map_err(|e| format!("{module} failed to compose: {e:?}"))
 }
 
 pub fn add_module(composer: &mut Composer, base: &str, module: &str) -> Result<(), String> {

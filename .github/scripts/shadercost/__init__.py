@@ -11,6 +11,9 @@ Either column growing past `FLAG` (10%) flags the row.
 from __future__ import annotations
 
 FLAG = 0.10
+# The two shaders the renderer assembles in code: their text is the head's code for both trees.
+ASSEMBLED = ("postfx/composite (assembled)", "postfx/lut_bake (assembled)")
+NOT_COMPARED = "not compared (assembled by the head's code)"
 
 
 def parse(text: str) -> tuple[dict[tuple[str, str], tuple[int, int]], dict[str, str]]:
@@ -44,19 +47,24 @@ def table(rows) -> str:
 
 
 def compare(base: dict, head: dict, base_failed: dict | None = None,
-            head_failed: dict | None = None) -> tuple[str, list[str]]:
+            head_failed: dict | None = None, skip: frozenset | set = frozenset()) -> tuple[str, list[str]]:
     """The two tables side by side, and the flagged rows alone (each a table line).
 
     A row in only one tree is `new` or `gone`, unless its shader failed to measure in
     the tree that lacks it: that reads `failed (head)` or `failed (base)`, counted in
     the last line, never as a shader that appeared or went. Changed rows are listed,
-    unchanged ones are counted, so the table stays what moved."""
+    unchanged ones are counted, so the table stays what moved. A shader in `skip` is listed
+    as `not compared` and counted, never flagged: its two sides are one tree's text."""
     base_failed, head_failed = base_failed or {}, head_failed or {}
     head_row = "| shader | entry | instr base | instr head | inlined base | inlined head | change | |"
-    lines, flagged, same, failures = [], [], 0, 0
+    lines, flagged, same, failures, skipped = [], [], 0, 0, 0
     keys = set(base) | set(head)
     for key in sorted(keys):
         (bi, bn), (hi, hn) = base.get(key, (0, 0)), head.get(key, (0, 0))
+        if key[0] in skip:
+            lines.append(f"| {key[0]} | {key[1]} | {bi} | {hi} | {bn} | {hn} | {NOT_COMPARED} | |")
+            skipped += 1
+            continue
         failed = ("failed (head)" if key[0] in head_failed and key not in head
                   else "failed (base)" if key[0] in base_failed and key not in base else "")
         if (bi, bn) == (hi, hn) and not failed:
@@ -74,8 +82,10 @@ def compare(base: dict, head: dict, base_failed: dict | None = None,
             lines.append(f"| {shader} | | | | | | failed ({side}) | |")
             failures += 1
     out = [head_row, "|---|---|--:|--:|--:|--:|--:|---|", *lines]
-    out.append(f"\n{same} entry points unchanged, {len(lines) - failures} changed, {len(flagged)} flagged "
-               f"(grew past {FLAG:.0%} in instructions or inlined), {failures} failed to measure.")
+    out.append(f"\n{same} entry points unchanged, {len(lines) - failures - skipped} changed, {len(flagged)} flagged "
+               f"(grew past {FLAG:.0%} in instructions or inlined), {failures} failed to measure"
+               + (f", {skipped} not compared (the Rust assembling them changed: the PR says why they are fine)."
+                  if skipped else "."))
     reasons = [f"- {side}: {s}: {why}" for side, bad in (("head", head_failed), ("base", base_failed))
                for s, why in sorted(bad.items())]
     return "\n".join(out + (["", "Failed to measure:", *reasons] if reasons else [])), flagged

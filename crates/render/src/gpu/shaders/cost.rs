@@ -47,7 +47,28 @@ fn compose_all(base: &str) -> Vec<Composed> {
         base: base.to_string(),
         added: Vec::new(),
     };
-    let (tops, unregistered) = try_register_walk(&mut registry, base);
+    let (tops, mut unregistered) = try_register_walk(&mut registry, base);
+    while !broken.is_empty() {
+        let before = broken.len() + unregistered.len();
+        broken = std::mem::take(&mut broken)
+            .into_iter()
+            .filter_map(|(name, _)| {
+                compose::add_listed(&mut registry.composer, base, &name)
+                    .err()
+                    .map(|why| (name, why))
+            })
+            .collect();
+        unregistered = std::mem::take(&mut unregistered)
+            .into_iter()
+            .filter_map(|(name, _)| registry.try_add_module(&name).err().map(|why| (name, why)))
+            .collect();
+        if broken.len() + unregistered.len() == before {
+            break;
+        }
+    }
+    let (unread, unregistered): (Vec<_>, Vec<_>) = unregistered
+        .into_iter()
+        .partition(|(_, why)| why.starts_with("cannot read "));
     broken.extend(unregistered);
     let names: Vec<&str> = broken.iter().map(|(n, _)| n.as_str()).collect();
     let note = if names.is_empty() {
@@ -55,7 +76,7 @@ fn compose_all(base: &str) -> Vec<Composed> {
     } else {
         format!(" (modules not loaded from this tree: {})", names.join(", "))
     };
-    let mut out: Vec<Composed> = Vec::new();
+    let mut out: Vec<Composed> = unread.into_iter().map(|(n, why)| (n, Err(why))).collect();
     for name in tops {
         let path = format!("{base}/{name}");
         let module = std::fs::read_to_string(&path)
@@ -106,7 +127,7 @@ fn entry_costs(shader: &str, module: &naga::Module) -> Result<Vec<Cost>, String>
         .collect()
 }
 
-/// A module's instruction count and its first entry point expanded through its calls.
+/// A module's instruction count and its first entry point, calls expanded.
 fn sizes(words: &[u32]) -> (usize, usize) {
     let (mut total, mut entry) = (0, None);
     let mut functions: Vec<(u32, usize, Vec<u32>)> = Vec::new();

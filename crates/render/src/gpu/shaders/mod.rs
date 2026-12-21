@@ -118,19 +118,24 @@ pub(crate) fn register_walk(registry: &mut ShaderRegistry, base: &str) -> Vec<St
 }
 
 /// Registers the modules `new` lacks and returns the top-level shaders, and each module that
-/// failed with its reason; modules retry until a pass adds none, as imports fix no order.
+/// failed (an unreadable file too); modules retry until a pass adds none.
 pub(crate) fn try_register_walk(
     registry: &mut ShaderRegistry,
     base: &str,
 ) -> (Vec<String>, Vec<(String, String)>) {
-    let (mut pending, mut tops) = (Vec::new(), Vec::new());
+    let (mut pending, mut tops, mut unread) = (Vec::new(), Vec::new(), Vec::new());
     for name in walk(std::path::Path::new(base)) {
-        let Ok(source) = std::fs::read_to_string(format!("{base}/{name}")) else {
-            continue;
-        };
         if compose::MODULES.contains(&name.as_str()) {
             continue;
         }
+        let path = format!("{base}/{name}");
+        let source = match std::fs::read_to_string(&path) {
+            Ok(source) => source,
+            Err(e) => {
+                unread.push((name, format!("cannot read {path}: {e}")));
+                continue;
+            }
+        };
         if source.contains("#define_import_path") {
             pending.push(name);
         } else if skipped(&name).is_none() {
@@ -146,7 +151,8 @@ pub(crate) fn try_register_walk(
             }
         }
         if failed.is_empty() || failed.len() == before {
-            return (tops, failed);
+            unread.extend(failed);
+            return (tops, unread);
         }
         pending = failed.into_iter().map(|(name, _)| name).collect();
     }

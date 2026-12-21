@@ -60,3 +60,20 @@ class Compare(unittest.TestCase):
         text, _ = shadercost.compare({}, {}, {}, {"x.wgsl": "broken"})
         self.assertIn("| x.wgsl |", text)
         self.assertIn("failed (head)", text)
+
+
+class AssembledShaders(unittest.TestCase):
+    A = ("postfx/composite (assembled)", "fs_composite")
+
+    def test_a_skipped_shader_is_listed_counted_and_never_flagged(self):
+        text, flagged = shadercost.compare({self.A: (10, 10)}, {self.A: (90, 90)},
+                                           skip=frozenset(shadercost.ASSEMBLED))
+        self.assertEqual(flagged, [])
+        self.assertIn("not compared (assembled by the head's code)", text)
+        self.assertIn("1 not compared", text)
+        self.assertIn("0 changed", text)
+
+    def test_an_assembled_shader_unchanged_is_counted_unchanged_when_not_skipped(self):
+        text, _ = shadercost.compare({self.A: (10, 10)}, {self.A: (10, 10)})
+        self.assertIn("1 entry points unchanged", text)
+        self.assertNotIn("not compared", text)

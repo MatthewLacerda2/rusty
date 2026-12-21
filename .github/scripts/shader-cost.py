@@ -28,6 +28,7 @@ from bench import trees
 import shadercost
 
 TREE = "shader-cost-base"
+ASSEMBLERS = "crates/render/src/postfx/effects"
 
 
 def measure(shaders: str | None) -> tuple[dict, dict]:
@@ -48,12 +49,20 @@ def commits(ref: str) -> tuple[str, str, bool]:
     """The merge base of `ref` and `HEAD`, `HEAD`, and whether the tree holds uncommitted changes."""
     head = git("rev-parse", "--verify", "HEAD^{commit}")
     git("rev-parse", "--verify", f"{ref}^{{commit}}")
-    return git("merge-base", ref, "HEAD"), head, bool(git("status", "--porcelain", "--untracked-files=no"))
+    changes = git("status", "--porcelain", "--untracked-files=all").splitlines()
+    dirty = any(not l.startswith("??") or l.endswith(".wgsl") for l in changes)
+    return git("merge-base", ref, "HEAD"), head, dirty
 
 
 def heading(ref: str, base: str, head: str, dirty: bool) -> str:
     return (f"shader-cost: base {base[:12]} (merge base of {ref} and HEAD) vs head {head[:12]}"
-            f"{' plus uncommitted changes' if dirty else ''}")
+            f"{' (with uncommitted changes)' if dirty else ''}")
+
+
+def assembler_moved(base: str) -> bool:
+    """Whether the Rust assembling the two code-built shaders differs from `base` (tests left out)."""
+    names = git("diff", "--name-only", base, "--", ASSEMBLERS).splitlines()
+    return any(not (n.endswith("tests.rs") or "/tests/" in n) for n in names)
 
 
 def main(argv=None) -> int:
@@ -63,12 +72,13 @@ def main(argv=None) -> int:
     root, me, locked = trees.main_checkout(), os.getpid(), []
     try:
         head, head_failed = measure(None)
-        base, base_failed, said = None, {}, ""
+        base, base_failed, said, skip = None, {}, "", frozenset()
         if given.base:
             sha, head_sha, dirty = commits(given.base)
             tree = trees.take(root, TREE, sha, me, locked)
             base, base_failed = measure(str(tree / "engine" / "shaders"))
             said = heading(given.base, sha, head_sha, dirty)
+            skip = frozenset(shadercost.ASSEMBLED) if assembler_moved(sha) else skip
     except RuntimeError as e:
         print(f"shader-cost: {e}", file=sys.stderr)
         return 1
@@ -80,7 +90,7 @@ def main(argv=None) -> int:
         text, flagged = "", []
     else:
         print(said + "\n")
-        text, flagged = shadercost.compare(base, head, base_failed, head_failed)
+        text, flagged = shadercost.compare(base, head, base_failed, head_failed, skip)
         print(text)
         if flagged:
             print("\nFlagged (paste these rows into the PR):\n")
