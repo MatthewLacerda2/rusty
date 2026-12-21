@@ -105,6 +105,15 @@ nothing to wait for.
   survivors in code this branch wrote. The line is the whole ask: write it, mark
   the PR ready and end. A branch that changed no Rust gets no run even when it
   asks.
+- **Every test you add, or whose assertions you change, is seen to fail.**
+  Before readying, break what it guards (stub the function, revert the fix,
+  flip the mask or constant it holds), run it, see it fail for that reason, and
+  restore. A test that still passes is rewritten until it fails. The PR's
+  description says, test by test, what was broken. A test edited only to follow
+  a rename or a signature owes nothing. One this session cannot see fail (a
+  real-GPU-only bug, a Blender test) is named in the description with why, as
+  `Fix proof: none: <why>` is. A test that passes either way is the finding
+  reviews send back most.
 - **Before readying, check your change at its edges**: zero, one and a
   Dust2-sized level (memory held, work per frame, the first frame after a load or
   bake) and a malformed input file (truncated, a value out of range, a NaN):
