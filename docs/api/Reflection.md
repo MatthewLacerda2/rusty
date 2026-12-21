@@ -147,6 +147,10 @@ the skybox). `Bake` produces those cubemaps; until a probe is baked it has no cu
 path and the runtime falls back to the skybox. `Move`/`SetBox`/`SetCubemap`/`Set`/
 `Remove` on an out-of-range index are no-ops, and `Get` returns `nil`.
 
+In `Set` and `Get`, `position`, `boxMin`, `boxMax` and `rotation` are tables with
+named fields, `{ x = 10, y = 2.5, z = -4 }` (`rotation` as Euler angles in degrees),
+never an array: `{ 10, 2.5, -4 }` raises an error.
+
 | Function | Signature | Returns |
 |---|---|---|
 | `Reflection.Add` | `(x, y, z, halfX, halfY, halfZ)` | the new probe's `index` (box is centred on the position with the given half-extents; the probe is manual) |
