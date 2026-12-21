@@ -79,8 +79,10 @@ def path(root: str = ".") -> Path:
     return Path(root, done.stdout.strip() or ".git", FILE)
 
 
-#: How long a command waits for another session's hold on the line: one hold covers a routines
-#: listing and a create, each up to `remote.TIMEOUT_SECONDS`.
+#: How long a command waits for another session's hold on the line. A normal hold is a routines
+#: listing (about 12 s for 31 pages in one session) and one create of up to `remote.TIMEOUT_SECONDS`.
+#: This is how long a command is patient, not a worst-case bound; it stays well inside
+#: `merging/view/chores.py`'s `TIMEOUT_SECONDS`.
 WAIT_SECONDS = 2 * remote.TIMEOUT_SECONDS + 20
 
 

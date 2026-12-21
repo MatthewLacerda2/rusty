@@ -178,6 +178,7 @@ impl Renderer {
             probe_ball_pipeline: forward.probe_ball_pipeline,
             navmesh: forward.navmesh,
             outline: forward.outline,
+            wireframe: forward.wireframe,
             prepass_pipeline: forward.prepass_pipeline,
             overdraw: forward.overdraw,
             ssao,

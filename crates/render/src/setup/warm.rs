@@ -40,6 +40,7 @@ impl Renderer {
             all.extend(self.overdraw.lazies());
         }
         all.extend(self.surface_shaders.lazy_pipelines());
+        all.extend(self.wireframe.lazy_pipelines());
         if editor_overlays {
             all.push(&self.line_pipeline);
             all.push(&self.vertex_line_pipeline);

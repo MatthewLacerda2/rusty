@@ -222,6 +222,11 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         declared: Declared::Chain,
     },
     stage(
+        "wireframe",
+        wireframe,
+        [&GLOBALS_AND_SOLIDS, &[ChainOutput], &[]],
+    ),
+    stage(
         "outline",
         outline,
         [&GLOBALS_AND_SOLIDS, &[ChainOutput], &[]],

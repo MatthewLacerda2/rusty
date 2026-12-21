@@ -45,7 +45,9 @@ pub const VIEW_MODES: &[Row] = &[
     row("Overdraw", 18),
     row("Roughness", 4),
     row("Shaded", 0),
+    row("ShadedWireframe", 17),
     row("ShadowCascades", 12),
+    row("Wireframe", 16),
 ];
 
 /// `IndirectOnly` → `indirect_only`: its WGSL file and module.
