@@ -22,14 +22,72 @@ def runner(*answers: tuple[int, str]):
 class Declaration(unittest.TestCase):
     def test_the_mod_line_and_its_attributes(self):
         text = "mod budget;\n\n#[cfg(test)]\nmod budget_tests;\n"
-        self.assertEqual(tree.declaration(text, "crates/ai/src/perception/budget_tests.rs"),
+        self.assertEqual(tree.declaration(text, "crates/ai/src/perception/budget_tests.rs", "crates/ai/src/perception/mod.rs"),
                          ["#[cfg(test)]", "mod budget_tests;"])
 
     def test_a_path_attribute_and_a_tests_folder(self):
         text = '#[cfg(test)]\n#[path = "load_tests.rs"]\nmod tests;\n'
-        self.assertEqual(len(tree.declaration(text, "crates/s/src/load_tests.rs")), 3)
-        self.assertEqual(tree.declaration("#[cfg(test)]\nmod tests;\n", "crates/s/src/a/tests/mod.rs")[-1], "mod tests;")
-        self.assertIsNone(tree.declaration("mod other;\n", "crates/s/src/load_tests.rs"))
+        self.assertEqual(len(tree.declaration(text, "crates/s/src/load_tests.rs", "crates/s/src/lib.rs")), 3)
+        self.assertEqual(tree.declaration("#[cfg(test)]\nmod tests;\n", "crates/s/src/a/tests/mod.rs", "crates/s/src/a/mod.rs")[-1], "mod tests;")
+        self.assertIsNone(tree.declaration("mod other;\n", "crates/s/src/load_tests.rs", "crates/s/src/mod.rs"))
+        self.assertIsNone(tree.declaration("mod features;\n", "x/tests/features.rs", "x/mod.rs"))
+
+
+def files_at_head(files: dict[str, str]):
+    """`git show <head>:<path>` answered from `files`, as the merge base's tree reads it."""
+    def git(args, cwd):
+        path = args[1].split(":", 1)[1]
+        return (0, files[path]) if path in files else (128, "")
+    return git
+
+
+class Declare(unittest.TestCase):
+    """`declare` copies a test file's `mod` line onto the declaring file of the merge base,
+    and only where Rust resolves that line to the test file's path."""
+
+    def laid(self, base: dict[str, str], head: dict[str, str], path: str, sources: list[str]):
+        with tempfile.TemporaryDirectory() as d:
+            tree_dir = Path(d)
+            for at, text in base.items():
+                (tree_dir / at).parent.mkdir(parents=True, exist_ok=True)
+                (tree_dir / at).write_text(text)
+            how = tree.declare(files_at_head(head), tree_dir, "head", path, sources)
+            return how, {at: (tree_dir / at).read_text() for at in base}
+
+    def test_a_features_module_and_its_tests_module_do_not_copy_into_each_other(self):
+        # `x/mod.rs` declares `x/features.rs`; `x/tests/mod.rs` declares `x/tests/features.rs`.
+        # Only the second declaration reaches the test file, so only it is copied.
+        head = {"x/mod.rs": "mod features;\n", "x/tests/mod.rs": "mod features;\n"}
+        base = {"x/mod.rs": "pub fn a() {}\n", "x/tests/mod.rs": "\n"}
+        how, after = self.laid(base, head, "x/tests/features.rs",
+                               ["x/features.rs", "x/mod.rs", "x/tests/mod.rs"])
+        self.assertEqual(how, "declared")
+        self.assertEqual(after["x/mod.rs"], "pub fn a() {}\n")
+        self.assertIn("mod features;", after["x/tests/mod.rs"])
+
+    def test_a_test_module_beside_its_source_is_copied(self):
+        how, after = self.laid({"x/mod.rs": "pub mod budget;\n"}, {"x/mod.rs": "#[cfg(test)]\nmod budget_tests;\n"},
+                               "x/budget_tests.rs", ["x/mod.rs"])
+        self.assertEqual(how, "declared")
+        self.assertIn("mod budget_tests;", after["x/mod.rs"])
+
+    def test_a_tests_module_of_a_non_mod_file_is_copied_into_that_file(self):
+        how, after = self.laid({"x/foo.rs": "pub fn f() {}\n"}, {"x/foo.rs": "#[cfg(test)]\nmod tests;\n"},
+                               "x/foo/tests.rs", ["x/foo.rs"])
+        self.assertEqual(how, "declared")
+        self.assertIn("mod tests;", after["x/foo.rs"])
+
+    def test_a_tests_module_of_a_mod_file_resolves_to_its_folder(self):
+        how, after = self.laid({"x/mod.rs": "\n", "x/tests/mod.rs": "\n"},
+                               {"x/mod.rs": "#[cfg(test)]\nmod tests;\n"}, "x/tests/mod.rs", ["x/mod.rs"])
+        self.assertEqual(how, "declared")
+        self.assertIn("mod tests;", after["x/mod.rs"])
+
+    def test_a_path_attribute_is_matched_by_its_file(self):
+        head = {"x/mod.rs": '#[cfg(test)]\n#[path = "foo_tests.rs"]\nmod tests;\n'}
+        how, after = self.laid({"x/mod.rs": "\n"}, head, "x/foo_tests.rs", ["x/mod.rs"])
+        self.assertEqual(how, "declared")
+        self.assertIn('#[path = "foo_tests.rs"]', after["x/mod.rs"])
 
 
 class Workspace(unittest.TestCase):

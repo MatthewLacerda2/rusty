@@ -52,7 +52,7 @@ class InReview(unittest.TestCase):
 
     def test_comments_that_cannot_be_read_are_unknown(self):
         blind = running.GitHub(pulls=[pr(2, False)], blockers=lambda n: [], comments=lambda n: None, issue=lambda n: {"state": "open"},
-                               now=running.when(AT), closed=lambda n: [])
+                               open_issues=lambda: {2}, now=running.when(AT), closed=lambda n: [])
         self.assertEqual(placed(FIRED, blind), "unknown")
 
     def test_a_rebrief_of_the_issue_in_review_is_not_counted_against_itself(self):
