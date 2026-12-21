@@ -24,7 +24,7 @@ fn gpu_the_targets_are_dropped_on_the_first_frame_out_of_the_mode() {
         (ViewMode::SHADED, false),
     ] {
         scene.cameras.view_modes.set(Some(cam), mode);
-        r.render(&mut view, &mut scene, &eye, &out, false);
+        r.render(&mut view, &scene, &eye, &out, false);
         assert_eq!(view.wireframe.is_some(), held, "{}", mode.name());
     }
 }
