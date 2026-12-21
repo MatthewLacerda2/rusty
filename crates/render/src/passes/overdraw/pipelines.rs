@@ -7,13 +7,58 @@ use crate::gpu::shaders::ShaderRegistry;
 use crate::gpu::DEPTH_FORMAT;
 use crate::postfx::HDR_FORMAT;
 
+#[derive(Clone, Copy)]
+pub(crate) enum Count {
+    /// After a prepass: its depth test, read-only.
+    Primed,
+    /// No prepass: draw order against a scratch depth.
+    Drawn,
+    /// Translucents: the opaque depth, none written.
+    Glass,
+}
+
+/// One module's counting pipelines: a variant's own vertex stage must test the depth it wrote.
+pub(crate) struct Counting {
+    primed: FacedPipeline,
+    drawn: FacedPipeline,
+    glass: FacedPipeline,
+}
+
+impl Counting {
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        shader: &wgpu::ShaderModule,
+        layout: &wgpu::PipelineLayout,
+    ) -> Self {
+        use crate::gpu::depth::{NEARER, NEARER_OR_EQUAL};
+        let lazy = |label, write, compare| {
+            FacedPipeline::lazy(device, shader, layout, counting(label, write, compare))
+        };
+        Self {
+            primed: lazy("Overdraw Primed Pipeline", false, NEARER_OR_EQUAL),
+            drawn: lazy("Overdraw Pipeline", true, NEARER),
+            glass: lazy("Overdraw Glass Pipeline", false, NEARER),
+        }
+    }
+
+    pub(crate) fn get(&self, kind: Count) -> &FacedPipeline {
+        match kind {
+            Count::Primed => &self.primed,
+            Count::Drawn => &self.drawn,
+            Count::Glass => &self.glass,
+        }
+    }
+
+    pub(crate) fn lazies(&self) -> impl Iterator<Item = &LazyPipeline> {
+        [&self.primed, &self.drawn, &self.glass]
+            .into_iter()
+            .flat_map(FacedPipeline::lazies)
+    }
+}
+
 pub(crate) struct OverdrawPasses {
-    /// Opaque solids after a prepass: the forward pass's primed test, depth read-only.
-    pub primed: FacedPipeline,
-    /// Opaque solids with no prepass: in draw order against the depth so far.
-    pub drawn: FacedPipeline,
-    /// Translucents: tested against the opaque depth, none written.
-    pub glass: FacedPipeline,
+    /// The standard shader's counting pipelines.
+    pub standard: Counting,
     pub(super) ramp_layout: wgpu::BindGroupLayout,
     pub(super) ramp: LazyPipeline,
 }
@@ -76,7 +121,6 @@ impl OverdrawPasses {
         layout: &wgpu::PipelineLayout,
         registry: &mut ShaderRegistry,
     ) -> Self {
-        use crate::gpu::depth::{NEARER, NEARER_OR_EQUAL};
         let ramp_shader = registry.load(device, "overdraw_ramp.wgsl", "Overdraw Ramp Shader");
         let ramp_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("Overdraw Ramp Layout"),
@@ -103,34 +147,13 @@ impl OverdrawPasses {
             .colour(device, &[Some(target)])
         });
         Self {
-            primed: FacedPipeline::lazy(
-                device,
-                shader,
-                layout,
-                counting("Overdraw Primed Pipeline", false, NEARER_OR_EQUAL),
-            ),
-            drawn: FacedPipeline::lazy(
-                device,
-                shader,
-                layout,
-                counting("Overdraw Pipeline", true, NEARER),
-            ),
-            glass: FacedPipeline::lazy(
-                device,
-                shader,
-                layout,
-                counting("Overdraw Glass Pipeline", false, NEARER),
-            ),
+            standard: Counting::new(device, shader, layout),
             ramp_layout,
             ramp,
         }
     }
 
     pub(crate) fn lazies(&self) -> impl Iterator<Item = &LazyPipeline> {
-        let faced = [&self.primed, &self.drawn, &self.glass];
-        faced
-            .into_iter()
-            .flat_map(FacedPipeline::lazies)
-            .chain(std::iter::once(&self.ramp))
+        self.standard.lazies().chain(std::iter::once(&self.ramp))
     }
 }

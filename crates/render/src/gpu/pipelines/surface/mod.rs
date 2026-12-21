@@ -29,6 +29,8 @@ pub(crate) struct SurfacePipelines {
     pub primed: super::PrimedPipelines,
     pub transparent: super::TransparentPipelines,
     pub depth_postpass: super::DepthPostpassPipelines,
+    /// `"Overdraw"`'s count with this module's own vertex stage.
+    pub overdraw: crate::passes::overdraw::Counting,
     pub cut: Option<CutPipelines>,
 }
 

@@ -8,7 +8,14 @@ impl SurfacePipelines {
         let cut = self.cut.iter();
         let prepass = cut.clone().flat_map(|c| c.prepass.twins());
         let shadow = cut.map(|c| &c.two_sided_shadow);
-        self.forward.twins().chain(prepass).chain(shadow)
+        // The counting pipelines draw only in a debug view, which a shipped game cannot ask for.
+        let counting = cfg!(feature = "dev").then(|| self.overdraw.lazies());
+        let counting = counting.into_iter().flatten();
+        self.forward
+            .twins()
+            .chain(prepass)
+            .chain(shadow)
+            .chain(counting)
     }
 }
 

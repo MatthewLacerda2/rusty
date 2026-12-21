@@ -140,7 +140,9 @@ impl ParticleRenderer {
     pub(crate) fn lazy_pipelines(&self) -> Vec<&LazyPipeline> {
         let mut all = self.pipelines.lazy().to_vec();
         all.extend(self.gpu_pipelines.lazy());
-        all.extend([&self.overdraw, &self.gpu_overdraw]);
+        if cfg!(feature = "dev") {
+            all.extend([&self.overdraw, &self.gpu_overdraw]);
+        }
         all
     }
 }

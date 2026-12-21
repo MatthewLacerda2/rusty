@@ -100,6 +100,7 @@ pub(crate) fn surface_pipelines(
             set.faced(ssr_surface_spec()),
         ),
         depth_postpass: DepthPostpassPipelines::new(device, shader, layout),
+        overdraw: crate::passes::overdraw::Counting::new(device, shader, layout),
         cut: cut.then(|| surface::CutPipelines {
             prepass: prepass_set(device, shader, layout, CUT_PREPASS),
             shadow: shadow(Facing::Ccw),

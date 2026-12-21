@@ -6,7 +6,7 @@
 mod pipelines;
 mod record;
 
-pub(crate) use pipelines::OverdrawPasses;
+pub(crate) use pipelines::{Count, Counting, OverdrawPasses};
 
 use rusty_scene::view_mode::ViewMode;
 

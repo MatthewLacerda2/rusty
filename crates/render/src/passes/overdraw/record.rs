@@ -1,4 +1,4 @@
-use super::{counts, drawn_by, OverdrawTarget, FORMAT};
+use super::{counts, drawn_by, Count, OverdrawTarget, FORMAT};
 use crate::draw::resources::SolidResources;
 use crate::gpu::bind_entry as entry;
 use crate::gpu::fullscreen::color_pass;
@@ -72,10 +72,9 @@ impl Renderer {
             true => wgpu::LoadOp::Clear(ZERO),
             false => wgpu::LoadOp::Load,
         };
-        let passes = &self.overdraw;
-        let (depth, ops, pipelines) = match primed {
-            true => (&view.depth_view, None, &passes.primed),
-            false => (&target.depth, Some(crate::gpu::depth::CLEAR), &passes.drawn),
+        let (depth, ops, kind) = match primed {
+            true => (&view.depth_view, None, Count::Primed),
+            false => (&target.depth, Some(crate::gpu::depth::CLEAR), Count::Drawn),
         };
         self.count_pass(
             encoder,
@@ -83,7 +82,11 @@ impl Renderer {
             (depth, ops),
             |pass, this| {
                 let batches = (&solids.draws.opaque, solids.culled.as_ref());
-                this.draw_solids(pass, batches, SolidPass::Overdraw(pipelines));
+                this.draw_solids(
+                    pass,
+                    batches,
+                    SolidPass::Overdraw(&this.overdraw.standard, kind),
+                );
             },
         );
         if solids.draws.transparent.is_empty() {
@@ -98,7 +101,7 @@ impl Renderer {
             ),
             (&view.depth_view, None),
             |pass, this| {
-                let glass = SolidPass::Overdraw(&this.overdraw.glass);
+                let glass = SolidPass::Overdraw(&this.overdraw.standard, Count::Glass);
                 this.draw_batches(pass, &solids.draws.transparent, glass);
             },
         );
