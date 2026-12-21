@@ -198,6 +198,9 @@ Paste every list whose trigger the PR hits.
   re-render: check only that the line is there and covers what the diff
   changes. A missing line, or one that skips a change the diff makes visible,
   is a finding.
+  A diff under `engine/shaders/` also carries the flagged rows of `make shader-cost
+  BASE=origin/main` (or says none were flagged); a missing line is a finding, and
+  a flagged row with no desktop measurement named under *For a human* is one too.
 - **API surface**: `docs/api/` matches what the code does, not only what exists;
   errors a script can trigger reach the console instead of a panic; argument
   shapes match the namespace's siblings; the editor can do the same thing.

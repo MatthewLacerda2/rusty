@@ -81,6 +81,14 @@ path = "src/bin/bench_scenes.rs"
 test = false
 required-features = ["dev", "editor"]
 
+# Compiled shader size per entry point (`make shader-cost`): a signal for a shader change
+# that doubles a shader, which no container can time. Dev-only, like `play`.
+[[bin]]
+name = "shader-cost"
+path = "src/bin/shader_cost.rs"
+test = false
+required-features = ["dev"]
+
 # Ship a project (#1267): refresh the import cache, copy the runtime files, leave the
 # convertible sources behind. Dev-only, since it may run Blender.
 [[bin]]

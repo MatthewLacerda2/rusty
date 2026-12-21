@@ -61,6 +61,7 @@ pub mod mesh;
 pub(crate) mod ops;
 pub(crate) mod pipelines;
 pub(crate) mod shaders;
+pub use shaders::cost as shader_cost;
 pub(crate) mod textures;
 pub(crate) mod uniforms;
 

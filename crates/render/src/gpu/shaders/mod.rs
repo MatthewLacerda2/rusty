@@ -1,3 +1,5 @@
+pub mod cost;
+
 use naga_oil::compose::Composer;
 
 use rusty_shadergen::compose;
@@ -10,21 +12,27 @@ pub struct ShaderRegistry {
 
 impl ShaderRegistry {
     pub fn new(base: impl Into<String>) -> Self {
+        Self::try_new(base).unwrap_or_else(|e| panic!("ShaderRegistry: {e}"))
+    }
+
+    pub(crate) fn try_new(base: impl Into<String>) -> Result<Self, String> {
         let base = base.into();
-        let composer =
-            compose::composer_with_common(&base).unwrap_or_else(|e| panic!("ShaderRegistry: {e}"));
-        Self {
+        let composer = compose::composer_with_common(&base)?;
+        Ok(Self {
             composer,
             base,
             added: Vec::new(),
-        }
+        })
     }
 
-    #[cfg(test)]
-    fn try_add_module(&mut self, module: &str) -> Result<(), String> {
+    pub(crate) fn try_add_module(&mut self, module: &str) -> Result<(), String> {
         compose::add_module(&mut self.composer, &self.base, module)?;
         self.added.push(module.to_string());
         Ok(())
+    }
+
+    pub(crate) fn has_module(&self, module: &str) -> bool {
+        self.added.iter().any(|m| m == module)
     }
 
     pub fn add_module(&mut self, module: &str) {
@@ -39,7 +47,7 @@ impl ShaderRegistry {
     /// Compose `source` (labelled `name` in errors) into a validated naga module.
     ///
     /// # Panics
-    /// On a shader error, as [`load`](Self::load) does.
+    /// On a shader error.
     pub fn compose_source(&mut self, source: &str, name: &str) -> compose::Module {
         compose::compose(&mut self.composer, source, name)
             .unwrap_or_else(|e| panic!("ShaderRegistry: {name} failed to compose: {e}"))
@@ -75,69 +83,88 @@ impl ShaderRegistry {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::ShaderRegistry;
-    use rusty_shadergen::compose;
-    use rusty_shadergen::validate::validate;
-
-    /// Every `.wgsl` under `dir`, as paths relative to it, sorted.
-    fn walk(dir: &std::path::Path) -> Vec<String> {
-        fn go(root: &std::path::Path, at: &std::path::Path, out: &mut Vec<String>) {
-            for entry in std::fs::read_dir(at).unwrap() {
-                let path = entry.unwrap().path();
-                if path.is_dir() {
-                    go(root, &path, out);
-                } else if path.extension().is_some_and(|e| e == "wgsl") {
-                    let rel = path.strip_prefix(root).unwrap();
-                    out.push(rel.to_string_lossy().replace('\\', "/"));
-                }
+/// Every `.wgsl` under `dir`, as paths relative to it, sorted.
+pub(crate) fn walk(dir: &std::path::Path) -> Vec<String> {
+    fn go(root: &std::path::Path, at: &std::path::Path, out: &mut Vec<String>) {
+        for entry in std::fs::read_dir(at).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                go(root, &path, out);
+            } else if path.extension().is_some_and(|e| e == "wgsl") {
+                let rel = path.strip_prefix(root).unwrap();
+                out.push(rel.to_string_lossy().replace('\\', "/"));
             }
         }
-        let mut out = Vec::new();
-        go(dir, dir, &mut out);
-        out.sort();
-        out
     }
+    let mut out = Vec::new();
+    go(dir, dir, &mut out);
+    out.sort();
+    out
+}
 
-    /// Files that cannot compose on their own, each with its reason.
-    fn skipped(_name: &str) -> Option<&'static str> {
-        None
+/// Files that cannot compose on their own, each with its reason.
+pub(crate) fn skipped(_name: &str) -> Option<&'static str> {
+    None
+}
+
+/// [`try_register_walk`] past every module the renderer's composer registers
+/// ([`compose::files`]), panicking on a module that does not register.
+#[cfg(test)]
+pub(crate) fn register_walk(registry: &mut ShaderRegistry, base: &str) -> Vec<String> {
+    let (tops, broken) = try_register_walk(registry, base, &compose::files());
+    if let Some((name, why)) = broken.first() {
+        panic!("ShaderRegistry: {name}: {why}");
     }
+    tops
+}
 
-    /// Registers the modules `new` lacks and returns the top-level shaders;
-    /// modules retry until a pass adds none, as imports fix no order.
-    fn register_walk(registry: &mut ShaderRegistry, base: &str) -> Vec<String> {
-        let (mut pending, mut tops) = (Vec::new(), Vec::new());
-        let registered = compose::files();
-        for name in walk(std::path::Path::new(base)) {
-            let source = std::fs::read_to_string(format!("{base}/{name}")).unwrap();
-            if registered.contains(&name) {
+/// Registers the modules `registered` lacks; returns the top-level shaders and each module that
+/// failed (unreadable too). Modules retry until a pass adds none.
+pub(crate) fn try_register_walk(
+    registry: &mut ShaderRegistry,
+    base: &str,
+    registered: &[String],
+) -> (Vec<String>, Vec<(String, String)>) {
+    let (mut pending, mut tops, mut unread) = (Vec::new(), Vec::new(), Vec::new());
+    for name in walk(std::path::Path::new(base)) {
+        if registered.contains(&name) {
+            continue;
+        }
+        let path = format!("{base}/{name}");
+        let source = match std::fs::read_to_string(&path) {
+            Ok(source) => source,
+            Err(e) => {
+                unread.push((name, format!("cannot read {path}: {e}")));
                 continue;
             }
-            if source.contains("#define_import_path") {
-                pending.push(name);
-            } else if skipped(&name).is_none() {
-                tops.push(name);
-            }
+        };
+        if source.contains("#define_import_path") {
+            pending.push(name);
+        } else if skipped(&name).is_none() {
+            tops.push(name);
         }
-        while !pending.is_empty() {
-            let before = pending.len();
-            let mut failed = Vec::new();
-            for name in pending {
-                if registry.try_add_module(&name).is_err() {
-                    failed.push(name);
-                }
-            }
-            pending = failed;
-            if pending.len() == before {
-                for name in &pending {
-                    registry.add_module(name); // panics, naming the file and why
-                }
-            }
-        }
-        tops
     }
+    loop {
+        let before = pending.len();
+        let mut failed = Vec::new();
+        for name in pending {
+            if let Err(why) = registry.try_add_module(&name) {
+                failed.push((name, why));
+            }
+        }
+        if failed.is_empty() || failed.len() == before {
+            unread.extend(failed);
+            return (tops, unread);
+        }
+        pending = failed.into_iter().map(|(name, _)| name).collect();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{register_walk, walk, ShaderRegistry};
+    use rusty_shadergen::compose;
+    use rusty_shadergen::validate::validate;
 
     /// Every shader of `engine/shaders/` composes without a GPU.
     #[test]
