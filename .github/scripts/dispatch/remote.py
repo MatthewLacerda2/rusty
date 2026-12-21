@@ -29,11 +29,15 @@ import contextlib
 import json
 import subprocess
 import threading
+import time
 
 #: Claude Code's own tools as an MCP server, over stdio.
 SERVE = ("claude", "mcp", "serve")
 
-#: The longest a call may take: start-up plus one HTTP round trip.
+#: The longest one [`call`] or [`answer`] may take in all: start-up plus one HTTP round trip.
+#: Inside a [`Session`] the first request's deadline is what this leaves after start-up (as
+#: one call's is), and each later request has the whole of it again, so a run of `n` requests
+#: takes at most `n * TIMEOUT_SECONDS` (`dispatch/waiting.py` does that arithmetic).
 TIMEOUT_SECONDS = 90
 
 PROTOCOL = "2025-06-18"
@@ -66,13 +70,17 @@ class Session:
 
     A start-up costs seconds, so a listing that follows many pages opens one session, not
     one process a page. Every way out ends the process: a clean exit, an error, a timeout
-    (each request has its own [`TIMEOUT_SECONDS`]) and an interrupt.
+    (the first request is out of time `timeout` seconds after the start, the later ones each
+    `timeout` after they are sent) and an interrupt. A session is callable like [`call`], so
+    it stands where `remote.call` does.
     """
 
-    def __init__(self, command: tuple[str, ...] = SERVE, timeout: float = TIMEOUT_SECONDS):
-        self.command, self.timeout, self.process, self.ident = command, timeout, None, 1
+    def __init__(self, command: tuple[str, ...] | None = None, timeout: float = TIMEOUT_SECONDS):
+        self.command, self.timeout = command or SERVE, timeout
+        self.process, self.ident, self.started, self.first = None, 1, 0.0, True
 
     def __enter__(self) -> "Session":
+        self.started = time.monotonic()
         try:
             self.process = subprocess.Popen(list(self.command), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                             stderr=subprocess.DEVNULL, text=True)
@@ -101,7 +109,11 @@ class Session:
     def _ask(self, method: str, params: dict) -> dict:
         """One request and its answer, killed if it outlasts the timeout."""
         ident, self.ident = self.ident, self.ident + 1
-        timer = threading.Timer(self.timeout, self.process.kill)
+        limit = self.timeout
+        if method == "tools/call" and self.first:  # the deadline that began at start-up
+            limit = max(self.timeout - (time.monotonic() - self.started), 0.0)
+        self.first = self.first and method == "initialize"
+        timer = threading.Timer(limit, self.process.kill)
         timer.start()
         try:
             self.process.stdin.write(_request(ident, method, params))
@@ -130,14 +142,17 @@ class Session:
         status, body, _ = self.answer(arguments)
         return status, body
 
+    __call__ = call
+
 
 def reuse(ask):
-    """A context yielding the callable that answers a run of calls: one [`Session`] when `ask`
-    is [`call`] (every page of a listing shares one process), else `ask` itself, a fake."""
+    """A context yielding a callable with [`call`]'s signature and errors that answers a run of
+    calls: one [`Session`] when `ask` is [`call`] (every page of a listing shares one process),
+    else `ask` itself, a fake."""
     return Session() if ask is call else contextlib.nullcontext(ask)
 
 
-def call(arguments: dict, command: tuple[str, ...] = SERVE, timeout: float = TIMEOUT_SECONDS) -> tuple[int, object]:
+def call(arguments: dict, command: tuple[str, ...] | None = None, timeout: float = TIMEOUT_SECONDS) -> tuple[int, object]:
     """Run `RemoteTrigger` with `arguments`; the HTTP status and the parsed body.
 
     Raises [`RemoteError`] when `claude` is missing, times out, or the tool
@@ -148,7 +163,7 @@ def call(arguments: dict, command: tuple[str, ...] = SERVE, timeout: float = TIM
     return status, body
 
 
-def answer(arguments: dict, command: tuple[str, ...] = SERVE,
+def answer(arguments: dict, command: tuple[str, ...] | None = None,
            timeout: float = TIMEOUT_SECONDS) -> tuple[int, object, str]:
     """[`call`], and the answer's `summary` text too (`""` when it has none)."""
     with Session(command, timeout) as session:

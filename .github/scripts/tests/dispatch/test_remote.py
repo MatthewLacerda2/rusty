@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 import unittest
 from unittest import mock
 
@@ -42,6 +43,27 @@ for line in sys.stdin:
             result = {"content": [{"type": "text", "text": json.dumps({"status": 201, "json": body})}]}
         print(json.dumps({"jsonrpc": "2.0", "method": "notifications/progress"}), flush=True)
         print(json.dumps({"jsonrpc": "2.0", "id": ident, "result": result}), flush=True)
+'''
+
+
+# Starts up in 0.6 s, answers the first call after a hang or at once, every later call at once.
+SLOW_START = r'''
+import json, sys, time
+time.sleep(0.6)
+mode, calls = sys.argv[1], 0
+for line in sys.stdin:
+    message = json.loads(line)
+    ident, method = message.get("id"), message.get("method")
+    if method == "initialize":
+        result = {}
+    elif method == "tools/call":
+        calls += 1
+        if mode == "hang" and calls == 1:
+            time.sleep(30)
+        result = {"content": [{"type": "text", "text": json.dumps({"status": 200, "json": "{}"})}]}
+    else:
+        continue
+    print(json.dumps({"jsonrpc": "2.0", "id": ident, "result": result}), flush=True)
 '''
 
 
@@ -139,6 +161,25 @@ class OneSession(unittest.TestCase):
             session.call({"action": "list"})
             raise KeyboardInterrupt
         self.assertTrue(self.spawned.ended())
+
+    def test_a_session_is_callable_like_remote_call(self):
+        with mock.patch.object(remote, "SERVE", serve("ok")), remote.reuse(remote.call) as ask:
+            self.assertEqual(ask({"action": "list"})[0], 201)
+
+    def test_the_first_request_shares_one_deadline_with_the_start_up(self):
+        # start-up takes 0.6 s of a 1 s budget; the call then has 0.4 s, and the server hangs on it
+        slow = (sys.executable, "-c", SLOW_START, "hang")
+        began = time.monotonic()
+        with self.assertRaises(remote.RemoteError), remote.Session(slow, timeout=1.0) as session:
+            session.call({"action": "list"})
+        self.assertLess(time.monotonic() - began, 1.5)
+
+    def test_a_later_request_has_a_deadline_of_its_own(self):
+        slow = (sys.executable, "-c", SLOW_START, "answer")
+        with remote.Session(slow, timeout=1.0) as session:
+            session.call({"action": "list"})
+            time.sleep(0.5)  # the start-up's budget is long gone
+            self.assertEqual(session.call({"action": "list"})[0], 200)
 
     def test_a_fake_call_is_used_as_it_is(self):
         fake = lambda arguments: (200, {})
