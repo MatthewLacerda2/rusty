@@ -49,7 +49,7 @@ pub(super) fn sphere(scene: &mut Scene, at: Vec3, radius: f32, cut: (u32, u32)) 
     let (vertices, indices) = generate_sphere(radius, cut.0, cut.1);
     let id = scene.add_entity(format!("Sphere{}-{}", cut.0, cut.1));
     scene.world.transform_mut(id).unwrap().position = at;
-    let mesh = MeshComponent::new(&format!("Sphere{}-{}", cut.0, cut.1), vertices, indices);
+    let mesh = MeshComponent::new(format!("Sphere{}-{}", cut.0, cut.1), vertices, indices);
     scene.world.set_mesh(id, Some(mesh));
     id
 }

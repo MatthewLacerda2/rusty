@@ -23,56 +23,24 @@ impl WireframePasses {
         forward_layout: &wgpu::PipelineLayout,
         output_format: wgpu::TextureFormat,
     ) -> Self {
-        let supported = device.features().contains(FEATURE);
-        let lines_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("Wireframe Lines Layout"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Uint,
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            }],
-        });
-        let lines_pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("Wireframe Lines Pipeline Layout"),
-                bind_group_layouts: &[Some(&lines_layout)],
-                immediate_size: 0,
-            });
+        let lines_layout = lines_layout(device);
         let mut load = |file: &str| Arc::new(registry.compose(file));
         let (ids_module, lines_module) = (load("wireframe/ids.wgsl"), load("wireframe/lines.wgsl"));
         let forward_layout = forward_layout.clone();
         let ids = LazyPipeline::new(device, move |device| {
-            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("Wireframe Id Shader"),
-                source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned((*ids_module).clone())),
-            });
+            let shader = shader_module(device, "Wireframe Id Shader", &ids_module);
             ids_pipeline(device, &shader, &forward_layout)
         });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Wireframe Lines Pipeline Layout"),
+            bind_group_layouts: &[Some(&lines_layout)],
+            immediate_size: 0,
+        });
         let line = |fs: &'static str| {
-            let (module, layout) = (lines_module.clone(), lines_pipeline_layout.clone());
+            let (module, layout) = (lines_module.clone(), pipeline_layout.clone());
             LazyPipeline::new(device, move |device| {
-                let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                    label: Some("Wireframe Lines Shader"),
-                    source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned((*module).clone())),
-                });
-                let target = wgpu::ColorTargetState {
-                    format: output_format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                };
-                Fullscreen {
-                    label: "Wireframe Lines Pipeline",
-                    shader: &shader,
-                    layout: &layout,
-                    vs: "vs_fullscreen",
-                    fs,
-                }
-                .colour(device, &[Some(target)])
+                let shader = shader_module(device, "Wireframe Lines Shader", &module);
+                lines_pipeline(device, (&shader, &layout), (fs, output_format))
             })
         };
         Self {
@@ -80,7 +48,7 @@ impl WireframePasses {
             alone: line("fs_alone"),
             over: line("fs_over"),
             lines_layout,
-            supported,
+            supported: device.features().contains(FEATURE),
         }
     }
 
@@ -137,4 +105,47 @@ fn ids_pipeline(
         multiview_mask: None,
         cache: None,
     })
+}
+
+fn shader_module(device: &wgpu::Device, label: &str, module: &naga::Module) -> wgpu::ShaderModule {
+    device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some(label),
+        source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned(module.clone())),
+    })
+}
+
+fn lines_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Wireframe Lines Layout"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Uint,
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        }],
+    })
+}
+
+fn lines_pipeline(
+    device: &wgpu::Device,
+    (shader, layout): (&wgpu::ShaderModule, &wgpu::PipelineLayout),
+    (fs, format): (&'static str, wgpu::TextureFormat),
+) -> wgpu::RenderPipeline {
+    let target = wgpu::ColorTargetState {
+        format,
+        blend: None,
+        write_mask: wgpu::ColorWrites::ALL,
+    };
+    Fullscreen {
+        label: "Wireframe Lines Pipeline",
+        shader,
+        layout,
+        vs: "vs_fullscreen",
+        fs,
+    }
+    .colour(device, &[Some(target)])
 }
