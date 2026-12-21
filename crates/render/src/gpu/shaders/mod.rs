@@ -136,10 +136,10 @@ pub(crate) fn register_walk(registry: &mut ShaderRegistry, base: &str) -> Vec<St
     tops
 }
 
+type Composed = (String, Result<compose::Module, String>);
+
 /// Every top-level shader under `base`, composed as the renderer does.
-pub(crate) fn compose_all(
-    base: &str,
-) -> Result<Vec<(String, Result<compose::Module, String>)>, String> {
+pub(crate) fn compose_all(base: &str) -> Result<Vec<Composed>, String> {
     let mut registry = ShaderRegistry::try_new(base)?;
     Ok(register_walk(&mut registry, base)
         .into_iter()
