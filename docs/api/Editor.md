@@ -23,6 +23,8 @@ Unity's `EditorApplication` doesn't exist in a player: there `EnterPlay` and
 | `Editor.DemoLength` | `()` | how many ticks the open demo holds, or `nil` with none open |
 | `Editor.SetGizmo` | `(name, on)` | `true` when it set gizmo `name` (a Scene-view one, or the Game view's `"GameGizmos"` or `"Stats"`) on or off; `false` (a no-op, warned) for an unknown name or outside the editor window |
 | `Editor.GetGizmo` | `(name)` | whether gizmo `name` is drawn; `nil` (warned) for an unknown name |
+| `Editor.SetSceneViewMode` | `(name)` | — : the Scene view (the free view camera) draws debug view mode `name` from the next frame, Unity's *Draw Mode* menu ([`Camera.md`](Camera.md), *Debug view modes*). An unknown name is an error listing the names |
+| `Editor.GetSceneViewMode` | `()` | the Scene view's view mode name, `"Shaded"` unless set |
 | `Editor.InspectReflectionProbe` | `(index)` | — : makes reflection probe `index` (0-based, as `Reflection.*` counts) the inspected one, as opening its card in the scene inspector does: its card opens, any other closes, and the Scene view draws its volume (*Scene-view gizmos*). It holds until cleared, its card closed, probes removed (`Reflection.Remove`, `Reflection.Clear`, the card's **Remove**), Generate Lighting moving it, or the scene changing (a load; Stop puts back edit mode's). An index past the probes is an error (`no reflection probe <i>: the scene has <n>`), and nothing changes. `make editor-capture ARGS="--inspect-reflection-probe <i>"` does the same |
 | `Editor.ClearInspectedReflectionProbe` | `()` | — : no reflection probe is inspected, as closing its card does |
 | `Editor.InspectedReflectionProbe` | `()` | the inspected reflection probe's index, or `nil` |
@@ -35,6 +37,7 @@ Unity's `EditorApplication` doesn't exist in a player: there `EnterPlay` and
 | `Editor.SetBackupPruning` | `(on)` | — : whether old scene backups are deleted (on by default), kept in `project.rusty` under `"backups": { "prune": … }` in the editor and the session |
 | `Editor.GetBackupPruning` | `()` | whether old scene backups are deleted |
 | `Editor.GetGameViewSize` | `()` | `{ mode, width, height, low_resolution }`: `mode` is `"Free"`, `"Aspect"` or `"Fixed"`, `width` and `height` the aspect's or the size's (absent for `"Free"`) |
+| `Editor.SplitScene` | `(path, cell)` | the world manifest's path, once it cut the scene file at `path` on a 3D grid of `cell` (a number, or an `{x, y, z}` table, in metres) and wrote its pieces, base and manifest beside it (*Splitting a scene for streaming*, below). Errors for a missing or unreadable scene and for a cell not finite and positive on every axis, writing nothing |
 
 ### Scene-view gizmos
 
@@ -284,3 +287,44 @@ changes nothing.
 - Closing, by the timeline's button, by Stop or by quitting the editor, leaves the
   replay, puts the edit scene back and resumes recording Play sessions. There is no `CloseDemo`: it is
   `Editor.ExitPlay()`.
+
+## Splitting a scene for streaming
+
+`Editor.SplitScene(path, cell)` turns one authored scene into a streamed world: a base
+scene that is always loaded, one piece per grid cell, and the world manifest
+(`*.world.json`) naming them, the format the world streamer reads. It reads the scene's
+**file**, not the open World, so save first; it works in edit mode and in Play alike.
+
+```lua no-run
+Editor.SplitScene("scenes/city.scene", 64)                       -- 64 m cubes
+Editor.SplitScene("scenes/city.scene", { x = 64, y = 16, z = 64 }) -- floors of 16 m
+-- "scenes/city.world.json"
+```
+
+- **Where each GameObject goes.** One with world bounds (its own `Mesh` or `Collider`)
+  goes to the cell holding its bounds' centre; everything else (lights, cameras, script
+  holders, empties) goes to the base, with the scene's navmesh, light and reflection
+  probes. A cell with nothing in it writes no piece.
+- **What loads right only in one file stays in one**, placed by its members' bounds
+  together (the cell of their union's centre, or the base when none has bounds): a model
+  instance whole, since a load rebuilds a model instance's missing parts and a piece holding
+  only some would come back with them duplicated; a prefab instance whole, since a load
+  re-applies its source only to the members the file holds under their root, so a member cut
+  away from its root would stop following its source; an object with everything hung from
+  its bones and below them, since the skeleton is rebuilt from its `Mesh`; and an object
+  with an `Animator` with its whole hierarchy.
+- **The hierarchy reads the same.** A file lacking an object's parent (or any ancestor)
+  holds a copy of it as a *pivot*: the same name and transform, active and static state,
+  and no component. The same ancestor may be a pivot in several pieces.
+- **A piece's box** in the manifest is the union of its objects' world bounds, not the grid
+  cell, so an object crossing a cell line is still inside its piece's box.
+- **The files**, beside the source: `<scene>_base.scene`, `<scene>_<x>_<y>_<z>.scene`
+  (signed cell indices: the cell from `(x·cell.x, y·cell.y, z·cell.z)` up) and
+  `<scene>.world.json`. A split overwrites the files of an earlier one, and leaves an
+  earlier one's pieces it no longer writes (another cell size) in place.
+- Each piece keeps the scene's settings and only the library materials and meshes its
+  objects use; the base keeps the whole library. Lightmaps and occlusion culling are not
+  carried: generate lighting again on the streamed world. A reference between two files (a joint, an LOD
+  group naming an object cut elsewhere, or held there only as a pivot) is not written, as
+  across any two scenes, and the console warns once per reference.
+

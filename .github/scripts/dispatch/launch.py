@@ -2,13 +2,13 @@
 
 Both launch the same way (#2382): the routine [`create`] makes is the one
 `dispatch/routine.py` builds on the brief `brief.read` checked, in the cloud
-environment [`environment_id`] finds. What reads GitHub to place a fired coder
+environment [`environment_id`] names. What reads GitHub to place a fired coder
 ([`github`]) is here too, so both count the running coders from one reader.
 
 **Every launch records its model on the issue** ([`record`], #2824): one comment
 whose first line is `model.launch_line`, `Launch: <model id> (<reason>)`, then
-the routine's link and the brief it ran. `make model-report` and the reviewer's
-model read it back, so the script writes it, never a model, and a dry run posts
+the routine's link (a local coder's `subagent_type`, [`local`], #2891) and the
+brief it ran. `make model-report` reads it back, so the script writes it, never a model, and a dry run posts
 nothing. A record GitHub refuses is said, and the launch still counts: the
 routine exists either way.
 """
@@ -23,33 +23,49 @@ from datetime import datetime
 from typing import Callable
 
 import ghrest
-from dispatch import brief, model, remote, routine, running
+from dispatch import model, remote, routine, running
+
+
+MAX_PAGES = 50  # 1,000 routines at the API's 20 a page; the account holds a few hundred at most
 
 
 def routines(call) -> list[dict]:
-    """The account's routines, as the routines API lists them."""
-    status, answer = call({"action": "list"})
-    if status != 200 or not isinstance(answer, dict):
-        raise remote.RemoteError(f"listing routines answered HTTP {status}: {str(answer)[:300]}")
-    return answer.get("data") or []
+    """Every routine the account holds: the routines API answers in pages (`has_more`,
+    `next_cursor`), and each is followed, all through one `claude mcp serve` session
+    ([`remote.reuse`]). A page that fails raises, as the first does: a partial list would
+    under-count the running coders and fail the cap open."""
+    with remote.reuse(call) as ask:
+        return _pages(ask)
 
 
-def environment_id(env: dict, listed: list[dict]) -> str:
-    """`RUSTY_CLOUD_ENV`, or the environment the newest coder routine ran in."""
-    if env.get("RUSTY_CLOUD_ENV"):
-        return env["RUSTY_CLOUD_ENV"]
-    found = routine.environment(listed)
-    if found is None:
-        raise brief.Refused("no coder routine exists to take the environment from: set RUSTY_CLOUD_ENV "
-                            "to the id of the anthropic_cloud environment (claude.ai/code, Environments)")
-    return found
+def _pages(call) -> list[dict]:
+    listed: list[dict] = []
+    arguments: dict = {"action": "list"}
+    for _ in range(MAX_PAGES):
+        status, answer = call(arguments)
+        if status != 200 or not isinstance(answer, dict):
+            raise remote.RemoteError(f"listing routines answered HTTP {status}: {str(answer)[:300]}")
+        listed.extend(answer.get("data") or [])
+        if not answer.get("has_more"):
+            return listed
+        cursor = answer.get("next_cursor")
+        if not cursor:
+            raise remote.RemoteError("listing routines said more follow but gave no cursor; a partial list would under-count")
+        arguments = {"action": "list", "cursor": cursor}
+    raise remote.RemoteError(f"listing routines ran past {MAX_PAGES} pages; the cursor does not end")
+
+
+def environment_id(env: dict) -> str:
+    """`RUSTY_CLOUD_ENV`, or the project's own environment."""
+    return env.get("RUSTY_CLOUD_ENV") or routine.ENVIRONMENT
 
 
 def github(gh, repository: str, now: datetime) -> running.GitHub:
     """What placing a fired coder reads from GitHub, over REST (#1866): one listing of open
     pull requests, and per issue its comments and, when its pull request is a draft, its
-    recorded blockers (#2063), or, when it has no open pull request, itself and its closed
-    pull requests. Those come from one page of the newest closed pull requests,
+    recorded blockers (#2063), or, when it has no open pull request, whether it is open (one listing of the
+    open issues, read at most once; an issue it lacks and a fresh fire is read by itself) and its
+    closed pull requests. Those come from one page of the newest closed pull requests,
     read at most once (#1913): a coder's PR closed after its fire is hours old at most."""
     pulls = ghrest.pages(gh, f"repos/{repository}/pulls?state=open")
     if pulls is None:
@@ -61,13 +77,19 @@ def github(gh, repository: str, now: datetime) -> running.GitHub:
         got = newest_closed()
         return running.pulls_for(number, got) if isinstance(got, list) else None
 
+    @functools.cache
+    def open_numbers() -> set[int] | None:
+        got = ghrest.pages(gh, f"repos/{repository}/issues?state=open")
+        return None if got is None else {i["number"] for i in got if "pull_request" not in i}
+
     def blockers(number: int) -> list[int] | None:
         got = gh(ghrest.blocked_by(repository, number))
         return ghrest.open_blockers(got) if isinstance(got, list) else None
 
     return running.GitHub(pulls=pulls, blockers=blockers,
                           comments=lambda n: ghrest.pages(gh, f"repos/{repository}/issues/{n}/comments"),
-                          issue=lambda n: gh(f"repos/{repository}/issues/{n}"), now=now, closed=closed)
+                          issue=lambda n: gh(f"repos/{repository}/issues/{n}"), open_issues=open_numbers,
+                          now=now, closed=closed)
 
 
 def gh_send(method: str, path: str, payload: dict) -> object:
@@ -86,6 +108,25 @@ def gh_send(method: str, path: str, payload: dict) -> object:
 def record(picked: model.Choice, made_id: str, brief_url: str) -> str:
     """The `Launch:` comment's body: the machine line, then the routine and the brief."""
     return f"{model.launch_line(picked)}\n\nRoutine: {routine.ROUTINES_URL}{made_id}\nBrief: {brief_url}\n"
+
+
+def local(number: int, issue: dict, found: dict, repository: str, dry: bool, say: Callable[[str], None],
+          force: bool = False, send: Callable[[str, str, dict], object] = gh_send) -> int:
+    """Name the local coder for #`number` on the brief `found` (#2891): print the `Agent` tool's
+    `subagent_type` pinned to the model `model.choose` picks, and record the launch on the issue
+    as a cloud one is, `Local:` where that says `Routine:`. No routine, slot or line: the
+    orchestrator dispatches the agent and counts the local limit itself. `dry` records nothing."""
+    picked = model.choose(issue, force=force, brief=found.get("body") or "")
+    name = model.CODERS[picked.model]
+    print(f"subagent_type: {name} ({picked.why})")
+    if dry:
+        say(f"dry run: nothing recorded (brief {found.get('html_url', '')})")
+        return 0
+    body = (f"{model.launch_line(picked)}\n\nLocal: the `Agent` tool's `{name}`\n"
+            f"Brief: {found.get('html_url', '')}\n")
+    if send("POST", f"repos/{repository}/issues/{number}/comments", {"body": body}) is None:
+        say(f"the `Launch:` record on #{number} was refused; post it by hand: {model.launch_line(picked)}")
+    return 0
 
 
 def trigger_id(answer: object) -> str | None:
@@ -108,7 +149,7 @@ def create(number: int, issue: dict, found: dict, listed: list[dict], call, repo
     and recorded on it through `send` ([`record`]): 0 when made or printed, 2 when
     claude.ai failed or when a routine in `listed` was already made on this very brief
     ([`routine.on_brief`]; `force` launches anyway, for a session that died on a brief still
-    current). Raises `brief.Refused` when no environment is known.
+    current).
 
     The fire time is taken from `clock` here, as the create is made, never from a time the
     command read at its start (the review of #2393): `routine.fire_time` leaves as little as a
@@ -117,8 +158,8 @@ def create(number: int, issue: dict, found: dict, listed: list[dict], call, repo
     if not force and (made := routine.on_brief(listed, number, found.get("html_url", ""))):
         say(taken(number, made))
         return 2
-    env_id = environment_id(env, listed)
-    picked = model.choose(issue, force=force)
+    env_id = environment_id(env)
+    picked = model.choose(issue, force=force, brief=found.get("body") or "")
     made = routine.body(number, issue.get("title", ""), found.get("html_url", ""), env_id, repository, clock(),
                         model=picked.model)
     if dry:

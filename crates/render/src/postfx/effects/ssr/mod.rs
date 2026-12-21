@@ -36,6 +36,7 @@ pub(crate) fn march(ssr: &Ssr, graphics: GraphicsSettings) -> SsrQuality {
         steps: ssr.steps,
         step_length: ssr.step_length,
         trace_resolution_divisor: ssr.trace_resolution_divisor,
+        trace_dynamic_objects: ssr.trace_dynamic_objects,
     };
     let m = ssr.quality.pick(&graphics.quality.ssr, custom);
     SsrQuality {
@@ -44,6 +45,7 @@ pub(crate) fn march(ssr: &Ssr, graphics: GraphicsSettings) -> SsrQuality {
             .step_length
             .clamp(Ssr::MIN_STEP_LENGTH, Ssr::MAX_STEP_LENGTH),
         trace_resolution_divisor: m.trace_resolution_divisor.clamp(1, MAX_RESOLUTION_DIVISOR),
+        trace_dynamic_objects: m.trace_dynamic_objects,
     }
 }
 

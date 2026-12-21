@@ -169,6 +169,21 @@ pub(crate) fn trace(
     scene: &Scene,
     rays: &[(Vec3, Vec3, f32)],
 ) -> Vec<(Option<Hit>, bool)> {
+    trace_tops(r, scene, rays, false)
+}
+
+/// [`trace`]; with `moving`, through the group SSR takes for both tops.
+#[cfg(test)]
+pub(crate) fn trace_tops(
+    r: &mut Renderer,
+    scene: &Scene,
+    rays: &[(Vec3, Vec3, f32)],
+    moving: bool,
+) -> Vec<(Option<Hit>, bool)> {
+    if moving {
+        r.take_rays(scene, true).expect("the scene was extracted");
+        r.release_rays();
+    }
     r.ray_tree(scene).expect("the scene was extracted");
     let p = probe(
         r,
@@ -192,10 +207,10 @@ pub(crate) fn trace(
         (rays.len() * size_of::<ProbeHit>()) as u64,
     );
     let io = group(r, &p.io, &[(0, &input), (1, &out)]);
-    let tree = r
-        .retained
-        .scene(scene.id())
-        .and_then(|s| s.rays.bind_group().cloned());
+    let tree = r.retained.scene(scene.id()).and_then(|s| match moving {
+        true => s.rays.moving_bind_group().cloned(),
+        false => s.rays.bind_group().cloned(),
+    });
     let tree = tree.expect("uploaded above");
     let n = ((rays.len() as u32).div_ceil(64), 1);
     dispatch(r, &p, (&io, &tree), n, None);

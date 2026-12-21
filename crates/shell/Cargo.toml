@@ -45,5 +45,5 @@ smithay-clipboard = { workspace = true }
 
 [dev-dependencies]
 rusty-components = { workspace = true }
-rusty-procgen = { workspace = true }
+rusty-snyder = { workspace = true }
 rusty-test-support = { workspace = true }

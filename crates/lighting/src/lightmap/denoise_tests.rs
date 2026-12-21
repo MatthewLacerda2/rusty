@@ -12,13 +12,13 @@ use super::tests::{floor, settings, sun, wall};
 use super::*;
 
 #[derive(Clone, Copy)]
-enum Mock {
+pub(super) enum Mock {
     Flatten,
     Fail,
     Poison,
 }
 
-struct Lent(Mock, AtomicUsize);
+pub(super) struct Lent(pub(super) Mock, pub(super) AtomicUsize);
 
 impl LightmapDenoiser for Lent {
     fn denoise(&self, image: &mut [Vec3], size: u32, _: bool) -> Result<(), String> {
@@ -35,7 +35,7 @@ impl LightmapDenoiser for Lent {
     }
 }
 
-fn scene() -> BakeScene {
+pub(super) fn scene() -> BakeScene {
     BakeScene {
         shadowmask: Default::default(),
         meshes: vec![floor(), wall()],
@@ -45,7 +45,7 @@ fn scene() -> BakeScene {
     }
 }
 
-fn with(denoiser: Denoiser, radius: u32) -> BakeSettings {
+pub(super) fn with(denoiser: Denoiser, radius: u32) -> BakeSettings {
     BakeSettings {
         denoiser,
         filter_radius: radius,

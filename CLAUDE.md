@@ -36,7 +36,7 @@ not authoring tooling that calls an external service.
 - **auxmd.md** *(gitignored)* — the operator's scratchpad; read it if pointed there.
 - **Nested CLAUDE.md files** carry one area's rules and load only when you read files
   there: `.github/scripts/CLAUDE.md` (merge and batch tooling), `tools/lint/CLAUDE.md`,
-  `crates/render/src/CLAUDE.md` (with `engine/shaders/`), `crates/procgen/src/CLAUDE.md`
+  `crates/render/src/CLAUDE.md` (with `engine/shaders/`), `crates/snyder/src/CLAUDE.md`
   and `crates/zimmer/CLAUDE.md` (the synthesiser).
 
 **Three skills carry the working protocols**: `issue-batch` (issues from board to
@@ -79,12 +79,14 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
 - **Take the initiative.** A clear win without a downside to the engine, its games or
   its development is **implemented**, not proposed or waited on. **Claude proposes
   freely**: anything that improves the engine or its vision toward the north star, a
-  change to the doctrine included. **It waits for the operator only when** a proposed
+  change to the doctrine included. **It asks the operator only when** a proposed
   change goes against the doctrine (the engine's design: the five kinds, the one API
   surface, the determinism rule; or a convention here), or when more than one option is
   valid, none is a clear winner and the choice is costly to undo. That question is one
   comment, with a recommendation, on the open `Decisions for the operator [date]` issue
-  (made if none), never an issue or a branch. **Everything else Claude decides**, taste
+  (made if none), never an issue or a branch. **No batch waits on that answer:** the
+  recommendation is taken where it can be undone, what cannot is set aside, the rest
+  goes on, and the operator answers when he is back. **Everything else Claude decides**, taste
   included (a default, a name, a call Unity answers): it picks, names the choice and why
   in the PR or issue, and goes on; the operator overrules what he wants to. **A
   description made true or complete never waits:** a stale doc, README, comment, CLI
@@ -113,7 +115,7 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   responsibility, never by parallelism; **a branch is written in a cloud session by default**. **The orchestrator is the
   local session**, which also does what needs this machine (GPU checks, benches, bakes, a real window).
   **It writes issues and briefs, never code** (a doc or doctrine PR aside);
-  **cloud coders run on Sonnet unless the issue names a risk (Opus) or is mechanical (Haiku)**, `model.choose`; local coders on the latest Opus, reviewers on the model of the coder they review (Opus without a record), the merge-fixer on Haiku, a throwaway scene's `sketcher` on Sonnet (`issue-batch`).
+  **a coder, cloud or local, runs on Sonnet unless the issue names a risk (Opus) or follows what the code already shows (Haiku)**, `model.choose`; every reviewer on Opus (one on the coder's model shares its blind spots), the merge-fixer on Haiku, a throwaway scene's `sketcher` on Sonnet (`issue-batch`).
 - **Dependencies (not batches).** Record how issues relate with GitHub's native
   **relationships** (`Blocked by` / `Blocks`, **sub-issues** for literal groundwork), not
   only in prose (`make blockers ARGS=--fix`), when one lays groundwork for, eases, or would
@@ -161,12 +163,12 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
 | **documentation** | *Edit/add documentation.* | how the engine is used, not how it is built |
 | **feature** | *Feature or improvement.* | makes the game's development easier |
 | **foundation** | *Groundworks for game development.* | makes the **engine itself** more complete (stage 2, above the guardrails), or cheaper where it is slow |
-| **haiku** | *Mechanical work for a Haiku coder: one file, its tests named, nothing to decide.* | its cloud coder runs on Haiku (`make coder`); set by whoever writes or briefs the issue (`issue-batch`, *Model labels*) |
+| **haiku** | *Follows what the code already shows: a sibling and its tests named, nothing to decide.* | its coder runs on Haiku (`make coder`); set by whoever writes or briefs the issue (`issue-batch`, *Model labels*) |
 | **hold** | *Keep this pull request out of the merge queue.* | the override by hand: no take, whatever its `queue` label or review verdict |
 | **human** | *AI can't do this end-to-end.* | needs a human in the loop |
 | **infrastructure** | *Improves engine or agentic development.* | the **development process**: the lint gate, CI, the harness, the bench |
-| **opus** | *A risk the picker cannot read from the issue: its cloud coder runs on Opus.* | its cloud coder runs on Opus (`make coder`); set by whoever writes or briefs the issue (`issue-batch`, *Model labels*) |
-| **sonnet** | *Clear enough for a Sonnet coder: nothing to decide or find out.* | its cloud coder runs on Sonnet (`make coder`) even where the picker reads a risk; set by whoever writes or briefs the issue (`issue-batch`, *Model labels*) |
+| **opus** | *A risk the picker cannot read from the issue: its coder runs on Opus.* | its coder runs on Opus (`make coder`); set by whoever writes or briefs the issue (`issue-batch`, *Model labels*) |
+| **sonnet** | *Clear enough for a Sonnet coder: nothing to decide or find out.* | its coder runs on Sonnet (`make coder`) even where the picker reads a risk; set by whoever writes or briefs the issue (`issue-batch`, *Model labels*) |
 | **planning** | *Approach still being discussed. Do not start.* | an issue it would change is **blocked by** it |
 
 ## Architecture — the conceptual model

@@ -93,6 +93,13 @@ pub(super) fn register(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scen
         |vc| vc.ssr.trace_resolution_divisor,
         ssr::set_trace_resolution_divisor,
     )?;
+    register_flag(
+        lua,
+        (table, scene),
+        "SsrTraceDynamicObjects",
+        |vc| vc.ssr.trace_dynamic_objects,
+        ssr::set_trace_dynamic_objects,
+    )?;
     register_names(lua, table, scene)?;
     super::knobs::register(lua, table, scene, ssr::EFFECT.knobs)
 }

@@ -223,6 +223,9 @@ impl Renderer {
 #[path = "chain_gpu_tests.rs"]
 mod chain_gpu_tests;
 #[cfg(test)]
+#[path = "coverage_gpu_tests.rs"]
+mod coverage_gpu_tests;
+#[cfg(test)]
 #[path = "gpu_fixture.rs"]
 mod gpu_fixture;
 #[cfg(test)]

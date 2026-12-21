@@ -55,7 +55,7 @@ impl Ray {
 /// The closest hit before `t_max`, or `None`.
 #[cfg(test)]
 pub(crate) fn trace_closest(p: &Packed, o: Vec3, d: Vec3, t_max: f32) -> Option<Hit> {
-    walk(p, (o, d, t_max), false, &mut Counts::default())
+    counted(p, (o, d, t_max), &mut Counts::default())
 }
 
 #[cfg(test)]
@@ -137,16 +137,9 @@ impl Walk {
     }
 }
 
-/// Both levels in one loop over one stack, as `rt_walk`.
+/// Both tops in one loop over one stack, as `rt_walk`.
 fn walk(p: &Packed, (o, d, t_max): (Vec3, Vec3, f32), any: bool, c: &mut Counts) -> Option<Hit> {
-    if p.header.top == NONE {
-        return None;
-    }
     let world = Ray::new(o, d);
-    let mut n = p.nodes[p.header.top as usize];
-    if world.enters(&n, t_max) == MISS {
-        return None;
-    }
     let mut w = Walk {
         world,
         ray: world,
@@ -156,6 +149,12 @@ fn walk(p: &Packed, (o, d, t_max): (Vec3, Vec3, f32), any: bool, c: &mut Counts)
         base: 0,
         inst: None,
     };
+    if p.header.moving != NONE {
+        w.push(p.header.moving);
+    }
+    let top = (p.header.top != NONE).then(|| p.nodes[p.header.top as usize]);
+    let entered = top.filter(|n| world.enters(n, t_max) != MISS);
+    let mut n = entered.or_else(|| w.pop(p, (o, d), c))?;
     let mut best = None;
     loop {
         c.nodes += 1;

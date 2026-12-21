@@ -50,6 +50,7 @@ games! {
     arena,
     city,
     fruit,
+    lab,
     runner,
     showroom,
     smoke,

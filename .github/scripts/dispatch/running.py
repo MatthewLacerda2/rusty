@@ -54,17 +54,27 @@ its pull request is ready (`cloud-brief.md`). For each issue's newest
   its coder still held a slot until 06:50Z, refusing two re-briefs with four
   coders really running. A pull request closed *before* the fire is an earlier
   round's, so it says nothing about this coder;
+- fired, no open pull request, and a stand-down comment (`merging/view/standing.py`'s
+  `Standing down`) from someone who can push, newer than the fire and than any
+  `Brief` → ended, and said ([`STOOD_DOWN`], #2857): a coder that stood down at once
+  (its brief asked for a plan, or a blocker is open) has stopped, and held its slot
+  until [`FIRST_PUSH`] passed. A stand-down from an earlier round is older than the
+  fire and says nothing;
 - fired, no open pull request, none closed since the fire, the issue open and
   the fire [`FIRST_PUSH`] old or more → ended, and said (`STALE`): a coder
   that stood down or stalled before its first push, or one whose merged pull
   request is past the one page of closed ones read ([`GitHub.closed`]);
 - fired, no open pull request, and the issue closed (merged) → ended.
 
+Whether the issue is open comes from **one listing of the open issues** (`GitHub.open_issues`,
+read at most once a pass), never one read per coder: a number missing from it is closed once
+the fire is [`FIRST_PUSH`] old, while a younger fire is read by itself, since the listing lags
+a just-filed issue. A listing that cannot be read leaves those coders *unknown*.
+
 A stalled coder (draft, no newer brief, no open blocker) counts until the orchestrator deals
 with it, which is the right pressure; the refusal names every counted routine
-and when it fired, and `--over-limit` launches anyway. The routines list holds
-only the account's 20 newest routines (`routine.ENVIRONMENT_FROM`), so a coder
-pushed off it by 20 newer ones is not seen.
+and when it fired, and `--over-limit` launches anyway. The routines listing reads
+every page, so a coder is seen however many newer routines the account holds.
 
 A re-brief is not one more coder: the issue being launched is left out of
 the count, so its own earlier routine never blocks it.
@@ -80,6 +90,7 @@ from typing import Callable
 import ghrest
 from dispatch import brief, routine
 from merging.verdict import reviewed
+from merging.view import standing
 from merging.watch import board
 
 #: The most cloud coders at once (the operator, 2026-11-05); `dispatch/cap.py` sets a lower
@@ -96,6 +107,8 @@ VERDICT_QUEUE = re.compile(r"^[ \t]*Verdict:[ \t]*queue\b", re.IGNORECASE | re.M
 #: stalled, and counting it would hold a slot forever (#1866's review).
 FIRST_PUSH = timedelta(hours=2)
 STALE = "no PR in 2 h: ended or stalled"
+#: Why a fired coder with no pull request is not counted once it has said `Standing down` (#2857).
+STOOD_DOWN = "stood down before its first push"
 #: Why a ready pull request with no review record still counts (#2017).
 REVIEWING = "in review"
 #: Why a fired coder's draft on a blocked issue is not counted (#2063); `#M…` follows.
@@ -108,7 +121,7 @@ BRANCH = re.compile(r"^(\d+)-")
 @dataclass
 class GitHub:
     """What placing a fired coder reads: the open pull requests, per issue its comments,
-    itself and its closed pull requests, and the time now (to age a fire against
+    itself and its closed pull requests, the open issues as one listing, and the time now (to age a fire against
     [`FIRST_PUSH`]). `closed` is read only for an issue with no open pull request; the
     caller may answer it from one page of the newest closed pull requests (#1913)."""
 
@@ -118,6 +131,9 @@ class GitHub:
     blockers: Callable[[int], list[int] | None]
     comments: Callable[[int], list | None]
     issue: Callable[[int], dict | None]
+    #: The numbers of the open issues, read once per pass and only when asked, pull requests
+    #: left out; `None` when the listing cannot be read.
+    open_issues: Callable[[], set[int] | None]
     now: datetime
     closed: Callable[[int], list | None]
 
@@ -165,6 +181,13 @@ def rebriefed(comments: list[dict], since: datetime) -> bool:
     return posted is not None and posted > since
 
 
+def stood_down(comments: list[dict], since: datetime) -> bool:
+    """Whether someone who can push posted a stand-down ([`standing.is_standing_down`], the one
+    definition of its wording) after `since`: the coder ended before its first push (#2857)."""
+    return any(ghrest.can_push(c) and standing.is_standing_down(c) and (at := when(c.get("created_at"))) is not None
+               and at > since for c in comments)
+
+
 def state(found: dict, github: GitHub) -> tuple[str, str]:
     """`running`, `ended` or `unknown`, and why, for one issue's newest coder routine."""
     if not fired(found):
@@ -177,23 +200,26 @@ def state(found: dict, github: GitHub) -> tuple[str, str]:
     if mine and not any(p.get("draft") for p in mine):
         return in_review(mine, github)
     if not mine:
-        got = github.issue(number)
-        if got is None:
+        opened = issue_open(number, since, github)
+        if opened is None:
             return "unknown", f"could not read #{number}"
-        if got.get("state") != "open":
+        if not opened:
             return "ended", f"#{number} is closed"
         shut = github.closed(number)
         if shut is None:
             return "unknown", f"could not read #{number}'s closed pull requests"
         if (done := closed_since(shut, since)) is not None:
             return "ended", "its pull request merged" if done.get("merged_at") else "its pull request closed"
-        if github.now - since >= FIRST_PUSH:
-            return "ended", STALE
     comments = github.comments(number)
     if comments is None:
         return "unknown", f"could not read #{number}'s comments"
     if rebriefed(comments, since):
         return "ended", "a newer brief waits for its relaunch"
+    if not mine:
+        if stood_down(comments, since):
+            return "ended", STOOD_DOWN
+        if github.now - since >= FIRST_PUSH:
+            return "ended", STALE
     if mine:
         blocked = github.blockers(number)
         if blocked is None:
@@ -201,6 +227,21 @@ def state(found: dict, github: GitHub) -> tuple[str, str]:
         if blocked:
             return "ended", f"{BLOCKED} " + ", ".join(f"#{b}" for b in blocked)
     return "running", "draft pull request" if mine else "no pull request yet"
+
+
+def issue_open(number: int, since: datetime, github: GitHub) -> bool | None:
+    """Whether issue `number` is open, `None` when unreadable. The open-issues listing answers
+    it: a number in it is open, and one missing is closed once the fire is [`FIRST_PUSH`] old or
+    more. A younger fire may name an issue GitHub's listing lags behind, so it is read by itself."""
+    listed = github.open_issues()
+    if listed is None:
+        return None
+    if number in listed:
+        return True
+    if github.now - since >= FIRST_PUSH:
+        return False
+    got = github.issue(number)
+    return None if got is None else got.get("state") == "open"
 
 
 def in_review(ready: list[dict], github: GitHub) -> tuple[str, str]:
@@ -258,7 +299,7 @@ def coders(routines: list[dict], launching: int,
 def named(placed: str, why: str) -> bool:
     """Whether an uncounted coder is worth saying: one that cannot be placed, one [`STALE`], one
     parked on a blocker ([`BLOCKED`]). `make coder` and `make coders` both name these."""
-    return placed == "unknown" or why == STALE or why.startswith(BLOCKED)
+    return placed == "unknown" or why in (STALE, STOOD_DOWN) or why.startswith(BLOCKED)
 
 
 def describe(found: dict, why: str = "") -> str:

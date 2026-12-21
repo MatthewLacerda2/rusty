@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 
 use rusty_core::paths::{outside_root, shown};
 use rusty_core::project::ContentRoots;
-use rusty_procgen::graph::expand;
-use rusty_procgen::{Source, Sources, TextureRecipe};
+use rusty_snyder::graph::expand;
+use rusty_snyder::{Source, Sources, TextureRecipe};
 
 static WARNED: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
 
@@ -19,7 +19,7 @@ pub struct Loaded {
     pub sources: Sources,
 }
 
-/// Evaluate only what this returns: procgen reads no files, so the graphs and images load here.
+/// Evaluate only what this returns: Snyder reads no files, so the graphs and images load here.
 pub fn load_recipe(recipe: &TextureRecipe, roots: &ContentRoots) -> Result<Loaded, String> {
     let graphs = super::graphs::read_graphs(recipe, roots)?;
     let expanded = expand(recipe, &graphs)?;

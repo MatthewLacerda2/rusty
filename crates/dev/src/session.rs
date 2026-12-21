@@ -80,16 +80,27 @@ impl Session {
     }
 }
 
-pub fn boot_from_args(args: &[String]) -> (BootPlan, ProjectSource) {
+/// `[--project <dir>] [<scene>|--empty]`; any other argument is refused, by name,
+/// before the project opens.
+pub fn boot_from_args(args: &[String]) -> Result<(BootPlan, ProjectSource), String> {
     let mut rest = args.to_vec();
+    let mut scene = rest.clone();
+    rusty_core::project::take_flag(&mut scene)?;
+    let empty = scene.iter().any(|a| a == "--empty");
+    scene.retain(|a| a != "--empty");
+    let path = match rusty_core::project::positionals(&scene, 1)? {
+        [path] if empty => return Err(format!("--empty and the scene {path}: give one")),
+        [path] => Some(path.clone()),
+        _ => None,
+    };
     let opened = rusty_core::project::open_from_args(&mut rest, Access::Edit);
     seed();
-    let plan = match rest.first().map(String::as_str) {
-        Some("--empty") => BootPlan::default(),
-        Some(path) => BootPlan::of(path),
+    let plan = match path {
+        _ if empty => BootPlan::default(),
+        Some(path) => BootPlan::of(&path),
         None => boot_scene(&opened),
     };
-    (plan, ProjectSource::bound(&opened))
+    Ok((plan, ProjectSource::bound(&opened)))
 }
 
 pub(crate) fn seeded_boot_scene(opened: &rusty_core::project::Opened) -> BootPlan {

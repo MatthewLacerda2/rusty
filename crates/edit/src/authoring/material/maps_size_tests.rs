@@ -1,8 +1,8 @@
 use rusty_asset::sidecar::texture;
 use rusty_asset::MapRef;
-use rusty_procgen::catalog::Constant;
-use rusty_procgen::recipe::{Node, OpKind};
-use rusty_procgen::TextureRecipe;
+use rusty_snyder::catalog::Constant;
+use rusty_snyder::recipe::{Node, OpKind};
+use rusty_snyder::TextureRecipe;
 
 use super::*;
 

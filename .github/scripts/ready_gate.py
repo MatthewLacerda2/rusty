@@ -242,7 +242,8 @@ def needed_here() -> list[str]:
     meta, paths = round_gates.workspace(), fuzz_gate.changed_paths()
     if isinstance(meta, str) or paths is None:
         return required(round_gates.Plan(fallback="cannot plan"), r)
-    return required(round_gates.plan(paths, meta[0], (ROOT / round_gates.CI).read_text()), r)
+    text = round_gates.makefile_text_change(paths)
+    return required(round_gates.plan(paths, meta[0], (ROOT / round_gates.CI).read_text(), text), r)
 
 
 def check(ready: Ready) -> str | None:

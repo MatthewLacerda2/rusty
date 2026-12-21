@@ -12,6 +12,7 @@ fn fresh(r: &Renderer, scene: &Scene) -> ReflectionProbeSet {
     held.sort_by_key(|&(i, _)| i);
     ReflectionProbeSet {
         probes: held.into_iter().map(|(_, p)| p).collect(),
+        ..Default::default()
     }
 }
 

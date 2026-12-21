@@ -44,7 +44,7 @@ STAMP := python3 .github/scripts/gate_stamp.py
 
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
-.PHONY: help setup compile-cache check gates quick-gates stamp-begin pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene bench-ab bless-converters fuzz-lock
+.PHONY: help setup compile-cache check gates quick-gates stamp-begin pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene bench-ab shader-cost bless-converters fuzz-lock
 
 help: ## List the verbs
 	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | \
@@ -219,9 +219,8 @@ DEFAULT_SUITE := -E 'not group(gpu*)'
 
 # The parts of `make test`, each a run that fits one cloud tool call on a warm build
 # (cloud-brief.md, *The container*): `default` (the default suite), `dev1` to `dev4`
-# (the `dev` suite by nextest's `--partition count:k/4`: one of ci.yml's two `dev`
-# shards took about ten minutes in a 4-core container, so a part is half a shard;
-# `count:` nests, so CI's shard k/2 is parts `dev<k>` and `dev<k+2>`) and `doc` (both
+# (the `dev` suite by nextest's `--partition count:k/4`: ci.yml's four `dev` shards,
+# one for one, a part about five minutes on a warm build in a 4-core container) and `doc` (both
 # doctest runs). PART=<part> (or several, space-separated) runs only those; plain
 # `make test`, so `make gates`, runs them all.
 TEST_PARTS := default dev1 dev2 dev3 dev4 doc
@@ -260,17 +259,18 @@ ADAPTER ?= $(if $(wildcard /usr/share/vulkan/icd.d/lvp_icd*.json),llvmpipe,)
 # `group(gpu*)`: the tests .config/nextest.toml puts in its `gpu` group, so the
 # naming rule stays written in that one file.
 GPU_TESTS := -E 'group(gpu*)'
-# PR=<n> runs them on that pull request's head, checked out detached in its own
-# worktree (`.github/scripts/pr-tree.py`) and built into that tree's own target/
-# (CARGO_TARGET_DIR set to it, so neither an exported shared dir nor a cargo config
-# builds or runs another tree's tests); FILTER='<nextest filter>' runs that filter
-# instead of the gpu group. A green PR= run then deletes that tree's target/debug
-# (#2436: the dev test build is about 11 GiB a PR, and a day of them filled a disk;
-# pr-tree.py refuses a disk without room for one): a red run keeps it warm for the
-# fix's re-run, and the bench's target/release stays.
-TEST_GPU_DROP = rm -rf "$$tree/target/debug" && echo "test-gpu: green, so $$tree/target/debug (the dev test build) is deleted; a re-run rebuilds it"
-test-gpu: ## The GPU tests alone (the dev feature set's), on ADAPTER (lavapipe when installed). PR=<n> on a PR's head; FILTER='<nextest filter>'
-	$(if $(PR),tree=$$(python3 .github/scripts/pr-tree.py $(PR)) && cd "$$tree" && CARGO_TARGET_DIR="$$tree/target" )RUSTY_REQUIRE_GPU=1 WGPU_ADAPTER_NAME='$(ADAPTER)' $(TEST) --features dev $(if $(FILTER),-E '$(FILTER)',$(GPU_TESTS))$(if $(PR), && $(TEST_GPU_DROP))
+# PR=<n> runs them on that pull request's head merged with main, in the one tree
+# `test-gpu` under .claude/worktrees/ (`.github/scripts/pr-tree.py`, `bench/gpu_tree.py`),
+# built into its own target/ (CARGO_TARGET_DIR set to it, so neither an exported shared dir
+# nor a cargo config runs another tree's tests). A green run deletes that tree's
+# target/debug (the dev build is about 14 GiB; a warm one saves under 4 minutes); a red one
+# keeps it for the fix's re-run. A second run while one holds the tree refuses, naming it.
+# FILTER='<nextest filter>' runs that filter instead of the gpu group. A hardware ADAPTER
+# (an empty one is the machine's own GPU) runs the `desktop` nextest profile: four GPU tests at once where lavapipe's CI gets two
+# (.config/nextest.toml; docs/testing.md, *Concurrency is capped*).
+GPU_PROFILE := $(if $(filter llvmpipe lavapipe,$(ADAPTER)),, --profile desktop)
+test-gpu: ## The GPU tests alone (the dev feature set's), on ADAPTER (lavapipe when installed; a hardware one runs 4 at once). PR=<n> on a PR's head merged with main; FILTER='<nextest filter>'
+	$(if $(PR),python3 .github/scripts/pr-tree.py $(PR) -- )env RUSTY_REQUIRE_GPU=1 WGPU_ADAPTER_NAME='$(ADAPTER)' $(TEST)$(GPU_PROFILE) --features dev $(if $(FILTER),-E '$(FILTER)',$(GPU_TESTS))
 
 # Fresh proptest seeds, as the scheduled ci run draws (#1852): a signal, never a gate. A case
 # it finds is written to proptest-regressions/ and committed with its fix
@@ -398,7 +398,7 @@ blockers: ## Diff body "Blocked by #N" against GitHub, both ways: ARGS='--fix [N
 # whose body's first line is not `Human: <reason>` (#2666, #2702). A signal: it also
 # runs weekly (board.yml, into the run summary) and exits 1 on findings.
 .PHONY: board
-board: ## Stray branches, stale assignments, unlabelled issues, bugs with no Kind, humans without a first-line reason. ARGS="--hours 48" sets the age
+board: ## Stray branches, stale assignments, unlabelled issues, bugs with no Kind, humans without a first-line reason, label descriptions that differ from CLAUDE.md. ARGS="--hours 48" sets the age
 	@python3 .github/scripts/board.py $(ARGS)
 
 # Human checks never hold a merge, so after a batch they are scattered across
@@ -435,9 +435,11 @@ reclaim: ## Remove merged worktrees nothing is using (and their target/) and fin
 # a re-brief never counts against itself) waits in a line under .git/ (#2382),
 # ARGS=--no-wait refuses instead, ARGS=--over-limit launches anyway. `coders`
 # prints who runs and who waits, and launches from the line while slots are free.
-# ARGS=--dry-run prints the routine and creates nothing. `review-level` prints
+# ARGS=--dry-run prints the routine and creates nothing. ARGS=--local names the
+# local coder's subagent_type on the picked model and records the launch, with no
+# routine (#2891). `review-level` prints
 # the paths where a miss costs most, for an independent review's prompt.
-coder: ## Start the cloud coder on an issue's newest Brief. make coder ISSUE=1569, ARGS=--dry-run creates nothing
+coder: ## Start the cloud coder on an issue's newest Brief. make coder ISSUE=1569, ARGS=--dry-run creates nothing, ARGS=--local names the local coder instead
 	@test -n "$(ISSUE)" || { echo "coder: which issue? e.g. make coder ISSUE=1569" >&2; exit 1; }
 	@python3 .github/scripts/coder.py $(ISSUE) $(ARGS)
 
@@ -452,7 +454,7 @@ shepherd: ## Start the shepherd of a pull request's review loop. make shepherd P
 	@test -n "$(PR)" || { echo "shepherd: which pull request? e.g. make shepherd PR=2629" >&2; exit 1; }
 	@python3 .github/scripts/shepherd.py $(PR) $(ARGS)
 
-review-level: ## The reviewer subagent_type (the coder's model) and the paths of a PR where a miss costs most, for an independent review's prompt. make review-level PR=1570
+review-level: ## The reviewer subagent_type (always Opus) and the paths of a PR where a miss costs most, for an independent review's prompt. make review-level PR=1570
 	@test -n "$(PR)" || { echo "review-level: which pull request? e.g. make review-level PR=1570" >&2; exit 1; }
 	@python3 .github/scripts/review-level.py $(PR)
 
@@ -623,6 +625,13 @@ bench-scenes: ## Benchmark a project's own scenes. make bench-scenes PROJECT=~/g
 ray-scene: ## The ray-traced tree's size, build and 1080p trace time per scene. make ray-scene PROJECT=<dir> [SCENES=a,b]
 	@test -n "$(PROJECT)" || { echo "ray-scene: make ray-scene PROJECT=<project dir> [SCENES=a,b]" >&2; exit 1; }
 	cargo run --release --quiet --features dev --bin bench-scenes -- --project $(PROJECT) $(if $(SCENES),--scenes $(SCENES)) --rays out/bench/scenes
+
+# Compiled shader size per entry point (SPIR-V instructions, and the entry function with its calls
+# inlined), and with BASE=<ref> given (the default BASE of comment-only is not taken) the change against that ref's shaders, each row past +10% flagged.
+# A signal, never a gate, and never in CI; docs/testing.md, *Shader size*. The binary is built from
+# this checkout and reads BASE's engine/shaders from a detached worktree.
+shader-cost: ## Compiled shader size per entry point. make shader-cost [BASE=<ref>]
+	@python3 .github/scripts/shader-cost.py $(if $(filter command line,$(origin BASE)),--base $(BASE))
 
 # A pull request's measured rows (#2381): `main`, the PR's head, `main` again, back to
 # back, each built in a detached worktree of its own; the second `main` leg is each

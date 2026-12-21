@@ -17,15 +17,17 @@ A record written before the `Findings:` line existed is **unclassified**, never
 a round with zero findings. The table counts only issues first launched at or after `since`; the checkpoint counts all of them.
 
 **The checkpoint** ([`CHECKPOINT`]): once that many issues have run on Sonnet or
-Haiku, each kind where one of them hit the cap or had a round that found a `bug`
-on more than 1 in 4 of its issues is marked. The orchestrator moves a marked
-kind up a model in the picker; nothing tightens before it. A signal, never a gate.
+Haiku, each kind with at least [`MINIMUM`] issues run on one of them, where more
+than 1 in 4 of those hit the cap or had a round that found a `bug`, is marked; a
+kind under the minimum that would be marked is named with how many more it
+needs. The orchestrator moves a marked kind up a model in the picker; nothing
+tightens before it. A signal, never a gate.
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 
 import ghrest
 from dispatch import model, rebriefs, sizes, stage
@@ -35,7 +37,11 @@ from merging.verdict import reviewed, standing
 CHECKPOINT = 30
 #: A kind is marked past this share of a model's issues in it (more than 1 in 4).
 SHARE = 0.25
+#: A kind needs this many of a model's issues before it can be marked: the smallest count where "over 1 in 4" is more than one issue.
+MINIMUM = 4
 UNLABELLED = "unlabelled"
+#: The row a model's kinds are summed into, after them.
+TOTAL = "total"
 #: The line of a pull request description the review cap writes (`stage.cap_note`).
 CAPPED = re.compile(r"^Stopped at the review cap\b", re.M)
 
@@ -51,6 +57,10 @@ class Row:
     capped: int = 0  # issues with a pull request stopped at the cap
     flagged: int = 0  # issues that hit the cap or had a bug round
     merged: int = 0
+
+    def __add__(self, other: Row) -> Row:
+        """Field-by-field sum: a model's total over its kinds (reviews per issue is then all reviews over all issues)."""
+        return Row(*(a + b for a, b in zip(astuple(self), astuple(other))))
 
 
 def kind_of(labels: list[dict]) -> str:
@@ -107,12 +117,28 @@ def tally(comments: list[dict], issues: list[dict], pulls: list[dict], since: st
     return rows
 
 
+def _cheap(rows: dict[tuple[str, str], Row]) -> list[tuple[str, str, Row]]:
+    """The Sonnet and Haiku rows, sorted by `(model, kind)`."""
+    return [(m, k, r) for (m, k), r in sorted(rows.items()) if m in (model.SONNET, model.HAIKU)]
+
+
 def marked(rows: dict[tuple[str, str], Row]) -> list[tuple[str, str, Row]] | None:
-    """The `(model, kind)` pairs past [`SHARE`], `None` while fewer than [`CHECKPOINT`] issues ran on Sonnet or Haiku."""
-    cheap = [(m, k, r) for (m, k), r in sorted(rows.items()) if m in (model.SONNET, model.HAIKU)]
+    """The `(model, kind)` pairs past [`SHARE`] with at least [`MINIMUM`] issues, `None` while fewer than [`CHECKPOINT`] issues ran on Sonnet or Haiku."""
+    cheap = _cheap(rows)
     if sum(r.issues for _, _, r in cheap) < CHECKPOINT:
         return None
-    return [(m, k, r) for m, k, r in cheap if r.flagged > SHARE * r.issues]
+    return [(m, k, r) for m, k, r in cheap if r.issues >= MINIMUM and r.flagged > SHARE * r.issues]
+
+
+def held(rows: dict[tuple[str, str], Row]) -> list[tuple[str, str, Row]]:
+    """The Sonnet or Haiku pairs past [`SHARE`] that [`MINIMUM`] keeps unmarked, each short of issues."""
+    return [(m, k, r) for m, k, r in _cheap(rows) if r.issues < MINIMUM and r.flagged > SHARE * r.issues]
+
+
+def _line(name: str, kind: str, row: Row) -> str:
+    """One table row: a kind's, or a model's `total` over its kinds."""
+    return (f"{name:<18} {kind:<15} {row.issues:>6} {row.merged:>6} {row.reviews / row.issues:>13.2f} "
+            f"{row.bug_rounds:>10} {row.capped:>6} {row.unclassified:>12}")
 
 
 def report(rows: dict[tuple[str, str], Row], total: dict[tuple[str, str], Row] | None = None) -> str:
@@ -128,19 +154,29 @@ def report(rows: dict[tuple[str, str], Row], total: dict[tuple[str, str], Row] |
         rows = {}
     lines = [f"{'model':<18} {'kind':<15} {'issues':>6} {'merged':>6} {'reviews/issue':>13} {'bug rounds':>10} "
              f"{'capped':>6} {'unclassified':>12}"]
-    for (name, kind), row in sorted(rows.items()):
-        lines.append(f"{name:<18} {kind:<15} {row.issues:>6} {row.merged:>6} {row.reviews / row.issues:>13.2f} "
-                     f"{row.bug_rounds:>10} {row.capped:>6} {row.unclassified:>12}")
+    for name in sorted({name for name, _ in rows}):
+        kinds = sorted((kind, row) for (model_name, kind), row in rows.items() if model_name == name)
+        for kind, row in kinds:
+            lines.append(_line(name, kind, row))
+        lines.append(_line(name, TOTAL, sum((row for _, row in kinds), Row())))
     lines.append("unclassified: review records with no `Findings:` line, counted apart and never as zero findings")
     lines.append("checkpoint, over every issue since the picker landed, not only the window:")
     cheap = sum(r.issues for (m, _), r in total.items() if m in (model.SONNET, model.HAIKU))
     picked = marked(total)
     if picked is None:
         lines.append(f"checkpoint: {cheap} of {CHECKPOINT} Sonnet or Haiku issues have run: nothing tightens yet")
-    elif not picked:
-        lines.append(f"checkpoint: reached ({cheap} Sonnet or Haiku issues): no kind past 1 in 4 hitting the cap or a bug round")
-    else:
+        return "\n".join(lines)
+    short = held(total)
+    if picked:
         lines.append(f"checkpoint: reached ({cheap} Sonnet or Haiku issues): move these kinds up a model in `model.choose`, "
                      "in a PR naming this table:")
         lines += [f"  MARK {m} {k}: {r.flagged} of {r.issues} issues hit the cap or a bug round" for m, k, r in picked]
+    elif short:
+        lines.append(f"checkpoint: reached ({cheap} Sonnet or Haiku issues): no kind marked yet")
+    else:
+        lines.append(f"checkpoint: reached ({cheap} Sonnet or Haiku issues): no kind past 1 in 4 hitting the cap or a bug round")
+    for m, k, r in short:
+        more = MINIMUM - r.issues
+        lines.append(f"  {m} {k}: {r.flagged} of {r.issues} issues hit the cap or a bug round, under the minimum of {MINIMUM}: "
+                     f"needs {more} more issue{'s' if more > 1 else ''} before it can be marked")
     return "\n".join(lines)

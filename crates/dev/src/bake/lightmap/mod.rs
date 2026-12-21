@@ -56,7 +56,7 @@ pub fn bake_scene_lightmaps_logged(
     let input = gather_bake_input(scene);
     let inputs = BakedInputs::of(scene, settings);
     fits::fits(&input, settings, false)?;
-    crate::memory::return_large_frees();
+    rusty_render::return_large_frees();
     stages.lap("gather");
     let targets = scenes::Targets::of(scene, scene_path)?;
     let run = logged::bake_logged(&input, settings, log, &targets)?;

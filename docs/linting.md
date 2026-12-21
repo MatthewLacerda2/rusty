@@ -136,7 +136,7 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
 | Test source shape | `tools/lint -- --rules` (`test-inner-cfg`, `test-user-workspace`, `test-gpu-entry`) | **hard gate**: no inner `#![cfg]` in `tests/`, no user workspace in tests, a GPU only through `headless_or_skip` (#980) |
 | Test temp dirs | `tools/lint -- --rules` | **hard gate** (`test-temp-dir`): test code writes under `rusty_test_support::temp::dir()` (in-crate) / `crate::temp::dir()` (`tests/`), never a bare `std::env::temp_dir()` (#999) |
 | Tests write no process-wide static | `tools/lint -- --rules` (`test-static-write`) | **hard gate**: a test line, or a production line inside a `fn` documented as a test hook, never writes a `static` declared outside a `thread_local!` (`.store(`, `.swap(`, `.fetch_*(`, `.compare_exchange*(`, `.set(`, `.get_or_init(`, `.write()`, or a `.lock()` guard written through, a rustfmt-split chain included): the one-process run shares it between every test of the binary; keep the state on the value, in a `thread_local!` or in a child process, or take `// lint: allow(test-static-write) <why>` (#2422) |
-| Tests | nextest + `cargo test --doc` (`make test`) | **hard gate**: the engine's tests and doctests, both feature sets; the GPU tests run on lavapipe, in the `dev` set (`docs/testing.md`, *Which suite runs the GPU tests*). In CI, `build-test` runs as three parallel jobs, the default suite and the `dev` suite in two shards, each with the timeout to itself (#2264) |
+| Tests | nextest + `cargo test --doc` (`make test`) | **hard gate**: the engine's tests and doctests, both feature sets; the GPU tests run on lavapipe, in the `dev` set (`docs/testing.md`, *Which suite runs the GPU tests*). In CI, `build-test` runs as five parallel jobs, the default suite and the `dev` suite in four shards, each with the timeout to itself (#2264) |
 | `tools/lint` stays std-only | `make test-lint` | its `Cargo.lock` names one package, itself (#935) |
 
 ## The `*_tests.rs` sibling rule
@@ -311,11 +311,11 @@ growing back. Four rules:
   harness ignores an unknown or misspelt key without a word. `.claude/settings.json`'s
   `model` and `effortLevel` meet the same rule: Fable and efforts past `high` are not
   used in this project. The definitions the
-  orchestration rule pins (`agent_docs::agent::PINS`: `coder` and `shepherd` on `opus`,
-  the three reviewers on `opus`, `sonnet` and `haiku`, `merge-fixer` on `haiku`, `sketcher`
+  orchestration rule pins (`agent_docs::agent::PINS`: `shepherd` on `opus`, the three
+  coders on `opus`, `sonnet` and `haiku`, the one `reviewer` on `opus`, `merge-fixer` on `haiku`, `sketcher`
   on `sonnet`) must exist and say that model, so changing who writes or judges code is an
-  edit to that table, not one word in a Markdown file. The three `reviewer*` definitions
-  share one body, which the gate compares. A pinned definition names
+  edit to that table, not one word in a Markdown file. The three `coder*` definitions share one body, which the gate compares
+  (`agent_docs::agent::FAMILIES`); the `reviewer` has no twins. A pinned definition names
   the alias, not a full id, since the alias follows the latest
   model. A key is read as YAML reads it (`model:opus`, with no space, is no `model`
   key), and a trailing ` # comment` on an unquoted value is dropped.
@@ -1309,8 +1309,12 @@ layer table. The same `disallowed-methods` list bans process-wide state
 (`std::env::{set_var, remove_var, set_current_dir}`, #977), which a sim module may
 own for one statement: that statement's `#[expect(clippy::disallowed_methods, …)]`
 sits under `// lint: allow(statement-opt-out) <why>` (`project::open`), and
-`--determinism` accepts it there and nowhere else. Test code in a sim module is not exempt: a sim test has no reason to
-read the clock either. The integration suite (`tests/`) is outside the gate's scan,
+`--determinism` accepts it there and nowhere else. The marker is for process-wide
+state. A clock read may use it only where the operator allowed that one statement,
+today `test_support::sweep`'s file-age read, which runs at a process's first
+`temp::dir()`; the written reason is required either way. The gate does not check
+which call is excused, so a new clock read is asked for first. Test code in a sim
+module is not exempt: a sim test has no reason to read the clock either. The integration suite (`tests/`) is outside the gate's scan,
 like test code in the other guards; a test that times a bake allows the lints on
 its own module (`tests/navigation_layered/mod.rs`).
 
@@ -1356,7 +1360,7 @@ fails too (`STALE_WAIVER`): its component is no longer discovered, or the axis i
 present after all (`material api` was, once `crates/script/src/api/material/` landed), so a
 waiver can't outlive its reason and hide a later regression. A waiver is never a silent skip — its rationale lives in code and is reviewable in
 `git`. To add one, add a row to `WAIVERS` with a clear justification; to revisit one,
-delete the row and the gate will demand the artifact again. The particle system is on
+delete the row and the gate will demand the artifact again. MBay, the particle system, is on
 neither list — it is the gate's first fully-green component, satisfied on all axes.
 
 ## Editor↔shared-op parity (`--parity`)
@@ -1427,7 +1431,7 @@ The rule is deliberately narrow:
   where a `Result` should propagate, `.expect(...)` where the invariant is real and
   local; reach for the bare `.unwrap()` nowhere in the sim core.
 - **Sim only.** The platform layer (the table's non-sim rows) is exempt —
-  e.g. `render/gpu/shaders.rs` panicking at boot on a bad shader is fail-fast-at-startup,
+  e.g. `render/gpu/shaders/mod.rs` panicking at boot on a bad shader is fail-fast-at-startup,
   not a mid-sim hazard. The determinism guard's exemption is the same platform layer.
 - **Tests exempt.** `clippy.toml`'s `allow-unwrap-in-tests = true` lets test code
   unwrap freely, so no per-test `#[allow]` noise.

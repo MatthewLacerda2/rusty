@@ -45,6 +45,9 @@ fn shade_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             texture_entry(6, d2a),
             storage_entry(7, frag),
             sampler_entry(8),
+            texture_entry(10, wgpu::TextureViewDimension::Cube),
+            texture_entry(11, wgpu::TextureViewDimension::CubeArray),
+            storage_entry(12, frag),
         ],
     })
 }

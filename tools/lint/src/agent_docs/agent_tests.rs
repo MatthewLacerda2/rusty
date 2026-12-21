@@ -66,12 +66,14 @@ fn fable_a_full_id_and_an_effort_past_high_are_flagged_and_say_why() {
 }
 
 #[test]
-fn the_pins_hold_the_merge_fixer_on_haiku_and_a_reviewer_per_model() {
+fn the_pins_hold_the_merge_fixer_on_haiku_and_a_coder_per_model_and_one_reviewer_on_opus() {
     let pins: std::collections::BTreeMap<_, _> = super::PINS.iter().copied().collect();
     assert_eq!(pins["merge-fixer"], "haiku");
+    assert_eq!(pins["coder"], "opus");
+    assert_eq!(pins["coder-sonnet"], "sonnet");
+    assert_eq!(pins["coder-haiku"], "haiku");
     assert_eq!(pins["reviewer"], "opus");
-    assert_eq!(pins["reviewer-sonnet"], "sonnet");
-    assert_eq!(pins["reviewer-haiku"], "haiku");
+    assert!(!pins.contains_key("reviewer-sonnet") && !pins.contains_key("reviewer-haiku"));
     assert_eq!(pins["sketcher"], "sonnet");
     let found = problems("merge-fixer", &def("merge-fixer", "model: sonnet\n"));
     assert!(found[0].contains("pinned to `model: haiku`"), "{found:?}");

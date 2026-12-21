@@ -81,6 +81,14 @@ path = "src/bin/bench_scenes.rs"
 test = false
 required-features = ["dev", "editor"]
 
+# Compiled shader size per entry point (`make shader-cost`): a signal for a shader change
+# that doubles a shader, which no container can time. Dev-only, like `play`.
+[[bin]]
+name = "shader-cost"
+path = "src/bin/shader_cost.rs"
+test = false
+required-features = ["dev"]
+
 # Ship a project (#1267): refresh the import cache, copy the runtime files, leave the
 # convertible sources behind. Dev-only, since it may run Blender.
 [[bin]]
@@ -166,7 +174,7 @@ rusty-core = { path = "crates/core" }
 rusty-time = { path = "crates/time" }
 rusty-font = { path = "crates/font" }
 rusty-asset = { path = "crates/asset" }
-rusty-procgen = { path = "crates/procgen" }
+rusty-snyder = { path = "crates/snyder" }
 rusty-shadergen = { path = "crates/shadergen" }
 rusty-components = { path = "crates/components" }
 rusty-ecs = { path = "crates/ecs" }
@@ -312,7 +320,7 @@ rusty-scene = { workspace = true }
 rusty-ecs = { workspace = true }
 rusty-components = { workspace = true }
 rusty-shadergen = { workspace = true }
-rusty-procgen = { workspace = true }
+rusty-snyder = { workspace = true }
 rusty-asset = { workspace = true }
 rusty-core = { workspace = true }
 rusty-font = { workspace = true }

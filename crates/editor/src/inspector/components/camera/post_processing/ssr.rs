@@ -51,20 +51,26 @@ fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32, vc: &PostProce
     let range = Ssr::MIN_STEP_LENGTH..=Ssr::MAX_STEP_LENGTH;
     knob_row(ui, (&mut *world, id), row, vc, range);
     if vc.ssr.tracing == SsrTracing::Mixed {
-        let divisor = vc.ssr.trace_resolution_divisor;
-        let (label, set) = (
-            "    Trace Resolution Divisor:",
-            ssr::set_trace_resolution_divisor,
-        );
-        count_row(
-            ui,
-            (world, id),
-            label,
-            divisor,
-            1..=MAX_RESOLUTION_DIVISOR,
-            set,
-        );
+        mixed_custom_rows(ui, world, id, vc);
     }
+}
+
+/// `Custom`'s *Mixed* knobs: the trace's divisor and whether it hits moving objects.
+fn mixed_custom_rows(
+    ui: &mut egui::Ui,
+    world: &mut rusty_ecs::World,
+    id: u32,
+    vc: &PostProcessingComponent,
+) {
+    let divisor = vc.ssr.trace_resolution_divisor;
+    let (label, set) = (
+        "    Trace Resolution Divisor:",
+        ssr::set_trace_resolution_divisor,
+    );
+    let range = 1..=MAX_RESOLUTION_DIVISOR;
+    count_row(ui, (&mut *world, id), label, divisor, range, set);
+    let (label, on) = ("    Trace Dynamic Objects", vc.ssr.trace_dynamic_objects);
+    toggle(ui, (world, id), label, on, ssr::set_trace_dynamic_objects);
 }
 
 /// The *Algorithm* selector.

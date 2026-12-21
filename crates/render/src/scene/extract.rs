@@ -214,6 +214,8 @@ impl Renderer {
                     rs.occlusion.touch(id);
                     rs.casters.touch(id);
                     rs.rays.touch();
+                } else {
+                    rs.rays.touch_moving();
                 }
             }
         }

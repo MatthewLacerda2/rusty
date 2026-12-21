@@ -67,7 +67,10 @@ fn nested_masks_chain_and_hidden_graphics_only_shape_the_clip() {
     let masks: Vec<_> = mesh.masks.iter().map(|m| (m.id, m.clip.mask)).collect();
     assert_eq!(masks, [(outer, None), (inner, Some(outer))]);
     let first = mesh.masks[1].range.start as usize;
-    assert_eq!(mesh.vertices[first].color[3], 0.5);
+    assert_eq!(
+        mesh.vertices[first].color[3], 1.0,
+        "colour alpha is no coverage"
+    );
     let drawn: Vec<UiClip> = mesh.batches.iter().map(|b| b.clip).collect();
     assert_eq!(drawn.len(), 2, "the hidden inner graphic draws nothing");
     assert_eq!(drawn[0].mask, None);

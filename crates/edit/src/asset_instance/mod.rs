@@ -60,7 +60,9 @@ pub fn instantiate_imported(
         Some(rehydrate::asset_mesh_component_of(
             &reference,
             sub_mesh,
-            asset.revision,
+            asset
+                .revision_of(sub)
+                .unwrap_or_else(rusty_asset::MeshRevision::next),
         )),
     );
     scene.sync_skeleton(id);

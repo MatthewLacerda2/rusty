@@ -20,6 +20,6 @@ image = { workspace = true }
 log = { workspace = true }
 
 [dev-dependencies]
-rusty-procgen = { workspace = true }
+rusty-snyder = { workspace = true }
 rusty-test-support = { workspace = true }
 rusty-time = { workspace = true }

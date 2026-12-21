@@ -24,12 +24,16 @@ impl Renderer {
         if !gizmos.on(Gizmo::ReflectionProbes) {
             return Vec::new();
         }
-        let resident = |p| self.reflection_probes.resident(p);
+        let offset = scene.own_reflection_offset();
+        let resident = |i, p| {
+            let placed = self.realtime_probes.placed(offset + i, p);
+            self.reflection_probes.resident(&placed)
+        };
         let origin = scene.loaded.origin.offset_f32();
-        (scene.reflection_probes.probes.iter())
-            .map(|p| {
+        (scene.reflection_probes.probes.iter().enumerate())
+            .map(|(i, p)| {
                 let slot = draws.push(ball_placement(p.position - origin), [1.0; 4]);
-                (slot, resident_instance(resident(p)))
+                (slot, resident_instance(resident(i, p)))
             })
             .collect()
     }

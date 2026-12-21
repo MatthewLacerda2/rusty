@@ -16,7 +16,7 @@ rusty-asset = { workspace = true }
 rusty-components = { workspace = true }
 rusty-core = { workspace = true }
 rusty-ecs = { workspace = true }
-rusty-procgen = { workspace = true }
+rusty-snyder = { workspace = true }
 rusty-scene = { workspace = true }
 rusty-shadergen = { workspace = true }
 glam = { workspace = true }

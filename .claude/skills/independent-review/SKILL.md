@@ -41,7 +41,7 @@ does **work the engine does itself**:
 
 - **engine mechanism**: the renderer and `engine/shaders/`, physics,
   navigation, animation, the sim's systems and resources, the scripting VM and
-  its sandbox, procgen and shadergen;
+  its sandbox, snyder and shadergen;
 - **the API surface**: a Lua namespace added, or a function's behaviour changed;
 - **a stored format or determinism**: the scene, prefab or save format, an asset
   cache or sidecar, anything a sim module reads that could carry a clock, an
@@ -67,11 +67,9 @@ And on demand: when the user asks for a PR to be reviewed, open or merged
 
 - **A fresh local agent**: the `Agent` tool with the `subagent_type` that `make
   review-level PR=<n>` prints on its first line, and no `model` argument.
-  **The reviewer runs on the model the coder ran on**: `reviewer` (Opus),
-  `reviewer-sonnet` or `reviewer-haiku`, one body in three pinned definitions
-  (`.claude/agents/`), chosen by the newest `Launch:` comment of the issue the
-  PR closes (`dispatch/reviewer.py`); with none (a local coder, a hand-written PR)
-  it is `reviewer`, and the line says so. The definition pins the model whatever
+  **Every reviewer runs on Opus**, whatever model wrote the code (a reviewer on
+  the coder's model shares its blind spots): `reviewer`, pinned in
+  `.claude/agents/`. The definition pins the model whatever
   model orchestrates, and an argument would override it. **Never `"fork"`**: a fork inherits the orchestrator's context, and with it
   the bias this skill exists to avoid. The definition gives it its own worktree:
   `code-review` checks the PR out to read it, and in the shared main checkout
@@ -200,6 +198,9 @@ Paste every list whose trigger the PR hits.
   re-render: check only that the line is there and covers what the diff
   changes. A missing line, or one that skips a change the diff makes visible,
   is a finding.
+  A diff under `engine/shaders/` also carries the flagged rows of `make shader-cost
+  BASE=origin/main` (or says none were flagged); a missing line is a finding, and
+  a flagged row with no desktop measurement named under *For a human* is one too.
 - **API surface**: `docs/api/` matches what the code does, not only what exists;
   errors a script can trigger reach the console instead of a panic; argument
   shapes match the namespace's siblings; the editor can do the same thing.
@@ -246,8 +247,9 @@ code first, then:
    hands: a local coder is resumed with `SendMessage`; a cloud coder gets a new
    `Brief` comment listing them and a fresh routine (`issue-batch`, *The brief
    is a comment on the issue*). Anything declined gets its reason. A finding that
-   needs a decision no rule settles goes to the user, and the PR goes to draft
-   naming it.
+   needs a decision no rule settles goes to the user on the `Decisions for the
+   operator` issue, with a recommendation: one that can be undone is sent back to
+   the coder as the decision taken; one that cannot sends the PR to draft, naming it.
 2. **One PR comment, headed `Independent review`**, lists every finding and what
    became of it: fixed (with the commit), dropped (in a word), sent to the user,
    or filed as an `agent` issue (with its number) when it lies outside the branch
@@ -307,7 +309,7 @@ links the fix.
 
 - Dispatching a `fork`: it is the orchestrator again, with its blind spots.
 - Dispatching `general-purpose`, or passing `model`: the reviewer then runs on
-  whatever model orchestrates, not the one the coder ran on; so does a
+  whatever model orchestrates, not Opus; so does a
   `subagent_type` other than the one `make review-level` printed.
 - Pasting the `Brief` or a summary "to save it time"; it then reviews the
   summary, not the code.

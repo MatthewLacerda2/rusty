@@ -266,7 +266,7 @@ its check and its command changed to match).
   test file.
 - The sim must stay deterministic (fixed timestep, seeded RNG, no wall-clock in the
   tick) so harness/scenario tests are reproducible.
-- A bake (a procgen texture, a capture) is byte-identical **on one machine**, not
+- A bake (a Snyder texture, a capture) is byte-identical **on one machine**, not
   across architectures: `f32` transcendentals come from each machine's libm, so
   aarch64 and x86_64 differ in the last bits (#1487). A test compares two
   bakes made on the same machine, never a bake against a committed hash or pixel bytes.
@@ -277,10 +277,10 @@ its check and its command changed to match).
   branch, which lavapipe hides and Metal does not.
 - CI (`.github/workflows/ci.yml`) and `make test` run the engine suite with
   **cargo-nextest** plus `cargo test --doc`, both feature sets; the lint xtask keeps
-  plain `cargo test`. On Linux, `build-test` is a matrix of three parallel jobs
+  plain `cargo test`. On Linux, `build-test` is a matrix of five parallel jobs
   (#2264): `build-test (default, 1/1)` runs the default suite (all but the GPU group,
   which the `dev` suite runs: *Which suite runs the GPU tests*), and `build-test (dev,
-  1/2)` and `(dev, 2/2)` split the `dev` one with nextest's `--partition count:k/2`;
+  1/4)` to `(dev, 4/4)` split the `dev` one with nextest's `--partition count:k/4`;
   each prints its twenty slowest tests (step *Slowest tests*, read from the shard's own `junit.xml`), and each runs the GPU and
   OIDN canaries again on its own runner (step *Canaries*), since a partition puts each
   canary in one shard only. Each feature set's first shard also runs its doctests, and
@@ -409,8 +409,8 @@ which caches it, #1973). What it buys over `cargo test`:
   sets), and fails at the end if any did.
 - **In parts that each fit one cloud tool call**: `make test PART=<part>` runs one of
   `default` (the default suite), `dev1` to `dev4` (the `dev` suite by nextest's
-  `--partition count:k/4`, which nests in CI's two `dev` shards: a red `build-test
-  (dev, k/2)` re-runs as `PART="dev<k> dev<k+2>"`) and `doc` (both doctest runs);
+  `--partition count:k/4`, CI's four `dev` shards one for one: a red `build-test
+  (dev, k/4)` re-runs as `PART=dev<k>`) and `doc` (both doctest runs);
   plain `make test` runs them all.
 - **A hang is named, not waited out**: a test is flagged SLOW after 60 s and killed
   after 5 min.
@@ -631,7 +631,7 @@ Where they actually run is not uniform, and it is worth knowing before you rely 
 
 | CI job | Adapter | GPU tests |
 |---|---|---|
-| `build-test (dev, k/2)` (ubuntu) | Mesa **lavapipe** (software Vulkan, #489) | run, on the CPU |
+| `build-test (dev, k/4)` (ubuntu) | Mesa **lavapipe** (software Vulkan, #489) | run, on the CPU |
 | `build-test (default, 1/1)` (ubuntu) | lavapipe | compiled, not run, but the canary |
 | `make test-gpu` (the operator's desktop) | a real GPU | run, against real VRAM; not CI |
 
@@ -757,7 +757,7 @@ first, so a number tuned there is first seen failing on the second, by whoever r
 - **A pull request that changes the renderer** (`crates/render/`, `engine/shaders/`,
   what a bake writes) gets the same run before it merges: CI's GPU tests run on
   lavapipe only, so the orchestrator runs `make test-gpu` on the operator's desktop
-  on its head (`make test-gpu PR=<n>`) and the `Gates` line names the adapter.
+  on its head merged with `main` (`make test-gpu PR=<n>`, one tree) and the `Gates` line names the adapter.
 
 **Concurrency is capped.** A `Renderer` is a device, the full pipeline set and shadow
 maps, and a software adapter (lavapipe) allocates all of that in system RAM shared with rustc — so
@@ -765,7 +765,11 @@ unbounded parallel renderers exhausted memory and failed *unrelated* tests with 
 `Queue::write_texture: Not enough memory left.` (#366). Two caps, one per runner, each
 **2**: 3 on a 4-core CI runner was no faster on the lighter `dev` shard and slower on
 the busier one, since lavapipe renders on the CPU and a third renderer only shares the
-cores (#985, #2363).
+cores (#985, #2363). `make test-gpu` on a hardware adapter (an empty `ADAPTER` is the machine's own GPU) runs the `desktop` nextest
+profile, the same tests in a group of **4**: a real GPU does not share lavapipe's RAM, and
+four was fastest measured on a 4-core, 8-thread desktop (53 tests: 94.6 s at four, 85.7 s at
+six, 83.6 s at eight; the whole suite about 22 minutes against 43 at two). CI and lavapipe
+keep the group of 2; `.github/scripts/tests/test_gpu_config.py` holds the two filters equal.
 
 - **nextest (the gate):** every test is its own process, so nothing in-process can see
   its neighbours. The GPU **test group** in `.config/nextest.toml` bounds how many GPU
@@ -969,6 +973,7 @@ recipe and scripts are committed; the project is regenerable output.
 | `arena` | The CS:GO yardstick in miniature: a two-floor deathmatch from primitives (a staircase, a ladder link, a drop, a crate to jump onto, a 10 cm wall bullets go through), snowman bots on `NavMeshAgent` + `AIPerception` + `EnvironmentQuery` (its time-sliced `Request` / `Poll`) fighting everyone, raycast guns with spread and recoil, a magazine and reload, a smoke grenade that blocks sight, and the shared shooter HUD and viewmodel (`games/shared/hud.lua`, below). Scenarios: `nav` (every spawn reaches every room and both floors), `match` (bots reach the kill limit, each scores and dies), `shot` (a wallbang hurts, a 40 cm wall stops it), `hud` (the player's fire, ammo and health reach the HUD; its `hud` shot), `menu` (Escape opens the pause menu and stops the sim, its sensitivity slider reaches the player, Escape closes it; its `menu` shot). The pause menu (`scripts/menu.lua`) is a frosted, rounded window (`Shape`, `BackdropFilter`, `Mask`, a `CanvasGroup` fade) holding a column of rows (`LayoutGroup`, `LayoutElement`) with every widget: sliders, a quality dropdown, a toggle, a toggle group, an input field, a scroll view of the key bindings (its `RectMask` feathered, its scrollbar reset on open) and buttons. The recipe bakes the navmesh and saves it with the scene, so Play restores it instead of baking on its first tick. `--param size=dust2` lays out 25 blocks, 120 m a side, for map-scale work, and `--param bake=true` adds a Generate Lighting at the showroom's lowest settings (lightmaps, probes, reflections, occlusion; about a minute and a half per generation at the default size on a software adapter); both run on request. |
 | `city` | A large world to prove against: a Manhattan-style grid of primitives (long avenues along Z, shorter cross streets along X), each street segment one mesh strip of 14 triangles (asphalt, curbs, sidewalks), each intersection one tile of 34, rectangular blocks filled with box buildings of up to six stacked boxes (taller toward the core), lamps, signs and traffic signals on the sidewalks, and a barrier at the edge. `size` (metres a side), `objects` (the exact number of entities; the buildings take what the streets, poles and edge leave), `levels` (decks stacked over the avenues on pillars), `seed`, `origin` (metres added to x and z, to place the city far from zero) and `navmesh` (bake the tiled navmesh and save it with the scene, so Play restores it; off by default, when the city stays out of the navmesh, since the bake would be most of the game's test) are parameters; the default is 400 m and 3,000 objects. Its six cameras (seven with decks: street, cross street, rooftop, high above, inside a building, a far corner) are the bench's viewpoints, all active in the saved scene, which is what the bench reads; Play (its `Start` turns the rest off) and the shots keep the street one. Scenario `layout` (the entity count, the one Play camera, the asphalt and curb heights, and with `navmesh` a straight walk down an avenue over a tile border). Full size, for a world loaded in pieces: `make game NAME=city ARGS="--param size=1000 --param objects=50000 --param navmesh=true"`, then `make import PROJECT=target/games/city` (a generated game's textures are not imported yet, and `make bench-ab` refuses an un-imported project), then `make bench-scenes PROJECT=target/games/city` or `make bench-ab PR=<n> PROJECT=target/games/city`. |
 | `fruit` | A slice-the-fruit arcade game in 3D: rigidbody fruit and bombs thrown in bursts on a no-collision layer, a mouse swipe hit-tested on screen against the moving bodies, a cut splitting a fruit into two halves with a juice burst, lives, score, combo, a game-over banner and zimmer sounds; scenarios `slice` (injected swipe), `bomb`, `miss`, `waves`. |
+| `lab` | The renderer's hard cases, one room each (24 m apart along X), from primitives and Snyder textures, each with a scenario that reads pixels (`Harness.Mean`, below) and `Debug.Stats` counters at a fixed exposure, so a renderer change is proved on lavapipe without a game project, and `make bench-scenes` / `make bench-ab` on `target/games/lab` time it (`make import PROJECT=target/games/lab` first, as for `city`). **Viewpoints** (five cameras under `Viewpoints`, each with its own `PostProcessing` volume; all active in the saved scene, Play keeps the first, and each scenario but `baked` switches to its room's camera; `shots.lua` has the same five; the bench reports 17 viewpoints: these five plus 12 navmesh points): `mirror` (-0.5, 1.6, 0) looking -X at a flat mirror (SSR *Mixed*) that shows a red metal window frame and three rafters behind the camera; `floor` (27.5, 1.2, 0) looking -X at a glossy non-metal floor (roughness map, dark planar albedo, a bright panel on the east wall in its probe) and a mirror panel (the `floor` scenario tilts it up, so the floor the panel reflects is below the frame); `metal` (44.5, 1.6, -3.5) at a steel sphere and a brushed metal panel in a green room under a reflection probe, SSR off; `movers` (71.5, 1.6, 0) looking -X at a mirror that shows an emissive cube and ball swaying behind the camera, `trace_dynamic_objects` on; `lamps` (92, 1.6, 0) looking +X in an open-roofed room at three baked area lamps, two point lights and the scene's one sun with four cascades over two dynamic pillars. The sun lights the two open-roofed rooms; the others are closed. Scenarios: `mirror` (frame bars and a rafter in the mirror are red, bars over half their direct brightness, no sun leaks into the closed room, no static ray tree rebuilt after the first frame), `floor` (the strip of floor the mirror shows, which the camera does not see, matches the same spot seen directly from the reflected ray's line, within 25%), `movers` (the mirror shows the movers only with `trace_dynamic_objects` on; `ray_moving_rebuilds` 0 off and at least 1 on; a mover rebuilds no static tree), `metal` (both metals show the probe's green), `lamps` (both pillars' shadows are darker than the floor beside them; a point lamp's floor darkens with it off), `baked` (a small bake in the scenario: the floor under the area lamps is brighter than the floor far from them, and stays with them off; the bake takes about 13 s). `baked` leaves its own `lab_baked.scene` in the project, so after `make game-test` pass `SCENES=lab` to the bench. Thresholds carry what they were measured on, lavapipe; the scenarios also pass on an RTX 2060 (Vulkan). `--param bake=true` bakes the whole scene's lighting in the recipe. |
 | `runner` | An endless runner: a kinematic runner at rising speed in three lanes (jump, slide, lane change), a following camera, seeded chunks built ahead and destroyed behind (the entity count stays flat), crates and barrels dropped as rigidbodies that settle the same way every load, dust, sparks and a trail, a crash on any hit, a distance counter; a dodging bot (`runner/bot.lua`) drives four scenarios and two in-run shots. |
 | `showroom` | Lighting and reflections in one interior room: a polished floor (SSR from a minimum smoothness of 0.1), a mirror, a clear and a tinted glass pane, a drinking glass before the mirror, a lacquered pedestal (`ior`, `KHR_materials_specular`), an emissive sign, daylight through a window, a turned box and a sphere reflection probe, six light probes and a ball rolling through them with a proxy volume, a placard on a world-space canvas by the pedestal and a marker label (`RectTransform.SetWorldAnchor`) over the drinking glass. Scenarios: `load`, `ball` (its probe light rises in the sun), `probes` (the volumes drawn as gizmos), `bake` (only with `--param bake=true`: a tiny Generate Lighting, applied on load). |
 | `smoke` | The generator's own proof: a floor, a crate with a Snyder texture, a looping zimmer blip and `mover.lua` sliding it along +X, a sun, a camera; one scenario asserting the crate moved, two shots. |
@@ -1100,6 +1105,7 @@ Harness.AssertBudget{ draw_calls = 2000, lights_dropped = 0, fixed_update_ms = 4
   (`frames`, `drawn_frames` and the count metrics), so a replay stays byte-identical; `<out_dir>/stats.json` holds everything, per-system
   timings included.
 - Budgets are **opt-in per scenario**, never a CI gate of their own.
+- `Harness.Mean(x, y, w, h)` returns `r, g, b` (0 to 255): the mean colour of a rectangle of the frame the last `Render` or `Screenshot` drew, as the PNG holds it: **display-encoded, after the post effects and tonemapping**, so it is no scene-linear radiance and moves with the volume's exposure. `x` and `y` count from its top left as in the PNG; a negative one is an error (as is a rectangle wholly outside the frame), a rectangle partly outside is cut to the frame. It returns nothing where no frame was drawn (no GPU adapter), so a scenario that reads pixels skips there as a shot does. The Game view is 1280x720 unless `play --size` says otherwise; `Camera.WorldToScreen` (bottom-left origin, so `row = height - sy`) finds where a world point lands.
 - `Harness.Render()` draws the current frame without writing a PNG — the cheap way to
   get render counters and GPU time (`gpu_ms`, `gpu_passes`, #835) every tick.
 - **The live window is measured too** (#2205): in a `dev` build every frame the
@@ -1482,7 +1488,17 @@ every binary's open makes them.
     so the copy stands alone and the project is only ever read; a link looping
     back, and what is neither a file nor a folder, are left out. A copy or a load
     that fails leaves the row out with a warning, and the bench goes on;
-  - `rss_peak_mb`: the process's peak resident memory (`VmHWM`);
+  - `rss_peak_mb`: the process's peak resident memory (`VmHWM`); beside it
+    `heap_in_use_mb` and `heap_held_mb`, the allocator's own count at the run's end
+    (glibc's `mallinfo2`; absent elsewhere): what live allocations use and what it
+    holds from the system, so a gap between them is freed memory it keeps;
+  - `stream.count.<what>`: texture mip streaming over the whole run, the load's
+    frame included (`docs/api/Texture.md`, *Mip streaming*): `reads` (files read to
+    grow or restore a texture, installed or not), `rereads` (installed reads of a
+    texture an earlier installed read had already grown: shrunk and grown back),
+    `levels_read` (the top levels the installed reads brought back), `read_mb` (the
+    texels they handed over: a compressed cache's levels, or an image decoded whole)
+    and `shrinks` (textures re-made smaller); zero with streaming off;
   - with a navmesh: `nav_mb` (what it holds in memory: the polygons, the links
     landed on them, the island map), `nav_file_mb` (its saved bytes), `nav_tile_rebuild_ms`
     (the tile with the most polygons and its ring rebuilt from the colliders, as a door
@@ -1827,16 +1843,65 @@ as it is. Each scene's section opens with the warnings its legs' reports carry (
 missing bake, textures drawn uncompressed, console errors), each once, a warning
 not every leg wrote marked with the legs that did: the table is what gets read, so
 a scene benched without its bake says so there, not only in a leg's output. `make test-gpu PR=<n> [FILTER='<nextest filter>']` runs GPU tests on a
-PR's head in the same `pr-<n>-head` tree, but as pushed: no `main` merged in, no
-timed-run lock and none of the refusals above. It refuses a tree a live
-`make bench-ab` run holds, whose sources it would otherwise swap mid-build, and a
-disk without room for the `dev` test build, the largest build a tree takes (the
-same check and refusal as `make bench-ab`'s). **A green run then deletes that
-tree's `target/debug`**, so each PR measured does not keep its test build; a red
-run keeps it warm for the fix's re-run, and the bench's `target/release` stays.
+PR's head **merged with `main`** (locally, never pushed) in **one tree**,
+`.claude/worktrees/test-gpu`, re-pointed to each PR in turn (`bench/gpu_tree.py`;
+`make reclaim` keeps it by name, as it keeps `bench-main`). **A green run deletes its
+`target/debug`**, so the tree does not hold about 14 GB on a disk that runs near full; a
+red run keeps it for that PR's re-run only (`target/test-gpu-pr` names the PR; another PR's
+run deletes the build first, saying so, and its disk check charges the cold figure). Keeping it warm saved under 4 minutes of a run
+that is almost all tests (43 minutes at two at a time, about 22 at four). **The tree is
+exactly the merge, or nothing runs**: the merge commit is built without touching the
+tree (`git merge-tree`, then `commit-tree` with both parents) and checked out once;
+before that the tree is cleaned (a leftover `index.lock`, an open merge, `reset --hard`,
+`clean -ffdx` excluding only `target/`, so no ignored file an earlier run wrote survives), and a `HEAD` that does not hold both
+commits, or a `git status --porcelain --ignored` that lists more than `target/`, stops the run before any test.
+A conflict refuses, saying to update the branch. **Two runs never share the tree**:
+a second `make test-gpu PR=` refuses at once, naming the first's PID and PR; the
+tests run as a child that inherits the lock, so it stays held until they end even if
+the parent is killed. Any live `make bench-ab` (whatever PR) refuses the run too: a
+build beside timed legs spoils them. **The disk is checked** after the fetch and the
+merge commit, before the checkout (so a wrong number, no network or a conflict costs
+nothing): the `dev` test build's figure (`space.NEEDS`) less what an unfinished run
+left built, refusing naming `make reclaim` and the largest trees.
 `make reclaim` works on a full disk: it judges without a git write, deletes the
 build output of the trees it removes before any git command that writes, and says a
 git write refused for lack of space as a full disk, naming the largest trees.
+
+### Shader size: `make shader-cost`
+
+No container can time a GPU, but it can see a compiled shader double: a function a shader
+calls twice is one function in the SPIR-V module and two copies once a driver inlines it, so
+the cost of a double-inlined loop shows in size before it shows in frames. `make shader-cost`
+prints, for every entry point of every shader under `engine/shaders/` and for the two the
+renderer assembles in code (the post-FX composite `fs_composite` and the grading LUT bake
+`cs_bake`, built from the measured tree's own modules), the SPIR-V
+**instructions** of the module written for that entry point alone, and **inlined**: the entry
+function with each call replaced by its callee, which is the column an inlining change moves.
+Shaders compose through `gpu::shaders::cost::compose_all`, the registry path the renderer loads
+them by, and `gpu::shaders::cost` writes each entry point through naga's SPIR-V backend as wgpu
+does (a test holds every shader the renderer loads, by name, by a variable path or through
+`load_source`, in the table). The size is naga's, with its default bounds checks, not exactly
+what a driver compiles.
+
+`make shader-cost BASE=<ref>` sets this tree against the **merge base** of `<ref>` and `HEAD`
+(so a branch behind `main` never answers for what `main` changed); both are the worktree `make`
+was called from, and the first line names both commits by sha. The `shader-cost` binary is built
+from this checkout and reads that commit's `engine/shaders/` from a detached worktree
+(`.claude/worktrees/shader-cost-base`, taken and locked as `make bench-ab` does), so a ref from
+before the tool existed measures too. It lists the entry points that changed and **flags** each
+whose instructions or inlined size grew past 10%, new entry points included. A tree is measured
+with its own module list: a module the other tree lacks costs only the shaders that import it,
+and a shader that does not measure there reads `failed (head)` or `failed (base)` (never `gone`
+or `new`), with its reason, counted in the last line; a failure in the head exits non-zero. The two
+assembled shaders are built from the head's Rust for both trees, so when `BASE`'s diff touches
+`crates/render/src/postfx/effects/` (tests aside) their rows read `not compared (assembled by
+the head's code)`, are counted in the last line, and the PR's author says why they are fine.
+
+It is a signal, never a gate, and never runs in CI: a flagged row says a shader change needs
+a desktop timing (`make bench-ab`, a GPU pass time) before it merges. A branch that touches
+`engine/shaders/` pastes the flagged rows of `make shader-cost BASE=origin/main` into its PR.
+Size is not time (a bigger shader can run faster, a loop's trip count is invisible to it):
+an unflagged change proves nothing, a flagged one only asks for the measurement.
 
 ### GPU time and the GPU clock (#862)
 A laptop GPU does not run at one speed. On Apple silicon the governor re-picks the
@@ -2264,9 +2329,96 @@ numbers):
 - **Switching the wrapper on or off does not invalidate `target/`**; cargo rebuilds
   nothing because of it.
 
+## The shared compile cache (sccache on R2)
+
+A cloud session starts on a fresh machine with an empty `target/`, and compiling
+is about nine tenths of its gate time. The shared cache gives it the compiled
+crates `main` already built: sccache sits in front of rustc and, per compiler call,
+asks one Cloudflare R2 bucket for the result under a hash of the call's inputs.
+Entries are content hashes, so one bucket holds every version side by side and a
+branch never overwrites another's. A crate the branch changed misses, and so does
+everything that imports it; the other library crates are downloaded (build scripts
+and proc-macros are compiled in every session). Linking is never cached (it is about a second a program).
+
+**Who reads, who writes.** Only CI's push to `main` writes
+(`.github/workflows/compile-cache.yml`, job `fill`: it builds what the gates build,
+as `warm_target.py` reads it from the `Makefile`). Everyone else holds a read-only
+key: a cloud coder's session, the pull-request and merge-queue runs of `ci.yml`
+(`build-test`, `blender`, `fix-proof`) and nothing on the desktop, which keeps its
+local cache above. A key that could write would let a session plant a compiled
+crate every later build trusts, and a build runs arbitrary code. So the write key
+is a secret of the GitHub environment `compile-cache-write`, whose deployment
+branches are `main` alone, and no other workflow names it (`test_compile_cache.py`
+holds that; a repository secret would be readable by a `pull_request` run of any
+branch pushed here). Inside a job, only the step that starts the sccache server
+is given a key, so cargo and what it runs do not inherit it; a process of the same user
+could still read the server's environment, so the boundary is which job holds the key,
+and the one that holds the write key runs only code already on `main`.
+A cache that cannot start (a failed download, a refused key, R2 down) is switched off,
+and the job or session builds as before. A refused upload
+(the read key's 403) is counted as a cache write error and the build goes on.
+
+**Switching it on.** The cloud environment `rusty-cargo`, where `make coder` and
+`make shepherd` start every session (`routine.ENVIRONMENT`), carries the read key under
+sccache's own names (`SCCACHE_BUCKET`, `SCCACHE_ENDPOINT`, `SCCACHE_REGION`,
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`). When `SCCACHE_BUCKET` is set, the
+session-start hook (its `cache` line) installs the pinned sccache, starts the
+server before the warm-up and exports what the build must run with; in any other
+environment it does nothing and a session builds as before. Both sides read that
+list from `.github/scripts/compile_cache.sh env`, with the sccache version, so
+they cannot drift. CI's jobs call `.github/actions/compile-cache`, which does the
+same where the bucket and key are present (not for a fork or Dependabot run).
+
+**A hit needs identical inputs.** Measured with a local sccache (two registry
+crates, serde and thiserror): a different `CARGO_HOME` missed every entry, and a
+different checkout path missed the crates whose build scripts write into `target/`
+(3 of 8). So the writer uses `CARGO_HOME=/opt/cargo`, the same toolchain
+(`rust-toolchain.toml`), the same feature sets and flags, and builds in a bind
+mount at `/home/user/rusty`, the path a cloud session works in. What that gives:
+- **A cloud session** at that path hits the dependencies; rusty's own crates hit
+  while their inputs are unchanged.
+- **CI's pull-request runs and worktrees** check out elsewhere, so they hit the
+  dependencies (their `CARGO_HOME` matches) and probably miss rusty's own crates
+  and whatever builds on a build-script crate. Build scripts and proc-macros are
+  never cached by sccache, in any run.
+- **Every `CARGO_*` variable is part of every Rust entry's key**, and so is cargo's
+  colour setting: a variable set on one side only misses every entry. The cloud
+  container sets `CARGO_HTTP_CAINFO` (its proxy's CA bundle), so the hook writes it to
+  `/opt/cargo/config.toml` and unsets the variable; with it set, a rebuild hit 0 of 892
+  Rust compiles, without it 1,012 of 1,028 (98%), 331 s against 557 s.
+- **Pull-request runs** check out at `/home/runner/work/rusty/rusty`, and sccache
+  hashes the working directory and `CARGO_MANIFEST_DIR`, so they miss rusty's own
+  crates; they also restore `target/` from `rust-cache`, so the bucket gains them
+  little. No job prints their hit rate yet.
+- A different toolchain directory (`/home/runner/.rustup` against `/root/.rustup`) did
+  not stop the hits above.
+
+`CARGO_INCREMENTAL=0` is part of the list, because sccache declines a crate compiled
+incrementally; the price is that a changed crate recompiles in full on each edit in
+a session. Measured in a cloud session (the `dev` test build from an empty `target/`,
+the bucket filled by `main`):
+
+| `CARGO_INCREMENTAL` | empty `target/` | one-line edit to `rusty-dev` | Rust hit rate |
+|---|---|---|---|
+| `0` (the list) | 108 s | 26 s | 98% |
+| unset (cargo's default) | 318 s | 11 s | 0% |
+
+The unset row is not a fair cold time: the variable is itself part of every key, so
+none of the writer's entries matched, the dependencies compiled too, and the edit
+row is the comparison that holds (incremental is faster on an edit). A fair "on"
+would need the writer and the sessions to set incrementality in cargo's config file
+instead of the environment. `0` is kept: the cold build is paid in every session, the
+edit a few times. (sccache refuses to start under `CARGO_INCREMENTAL=1`.)
+
+**Reading the hit rate.** `sccache --show-stats` in the session (`Cache hits rate`,
+with `Cache misses` and `Non-cacheable calls`); `fill`'s job summary prints the
+same after each push to `main`. A low rate means an input differs between the
+writer and the reader: compare the `rustc` command lines' paths and flags.
+`target/warm.log` says how long the warm-up took.
+
 ## A cloud session's warm-up
 
-sccache does not reach a cloud container, and every cloud session starts with an
+Without the shared cache, every cloud session starts with an
 empty `target/`, so its gates compile the whole workspace: in a 4-core container a
 one-line round's `make round-gates` took about 16.5 minutes from empty, about 15 of
 them compiling. So the session-start hook (`.claude/hooks/session-start.sh`, its

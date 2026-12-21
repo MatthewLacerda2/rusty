@@ -1,5 +1,8 @@
 ## `Particles`
 
+**MBay**, rusty's particle system. MBay is the system's name; its API is this
+`Particles` namespace.
+
 Drive an entity's particle emitter (`ParticleEmitterComponent`). `Emit`/`Burst`
 spawn at the entity's world position (a child's included) through the emitter's
 own seeded path, so scripted emission stays
@@ -158,7 +161,7 @@ set by the emitter's `inherit_velocity`.
 
 **Render modes.** `mode` is one of (case-insensitive):
 
-- `"billboard"` (default) — a quad facing the camera, spun by the particle's rotation.
+- `"billboard"` (default) — a quad facing the camera, turned with the view's roll (so it tilts with a rolled camera, and stays square to the screen at any pitch), spun by the particle's rotation.
 - `"stretched"` — a quad stretched along the particle's velocity: length =
   `size × length_scale + speed × speed_scale` (`SetStretch`). Sparks, tracers,
   shell-ejection streaks. A particle at rest draws as a billboard.

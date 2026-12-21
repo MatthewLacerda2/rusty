@@ -11,6 +11,9 @@ const BAKE_BLOCKS: u32 = 0x80000000u;
 const BAKE_RUN: u32 = 0x3fffffffu;
 // `rays::build::MAX_DEPTH` plus one.
 const BAKE_STACK: u32 = 49u;
+// `trace::SURFACE_OFFSET`, world units: a ray leaves a surface this far along its normal.
+const BAKE_SURFACE_OFFSET: f32 = 1e-3;
+const BAKE_PI: f32 = 3.14159265358979;
 
 struct BakeHeader {
     root: u32,
@@ -35,11 +38,12 @@ struct BakeTri {
     pad: u32,
 };
 
+// `emitter`: the run's place in `lightmap::SourceTable::emitters`, or `BAKE_NONE`.
 struct BakeRun {
     albedo: vec3<f32>,
     pad_a: f32,
     emission: vec3<f32>,
-    pad_b: f32,
+    emitter: u32,
 };
 
 // `t` from the ray's origin, not from `t_min`; a miss has `at == BAKE_NONE`.
@@ -53,6 +57,8 @@ struct BakeHit {
 @group(1) @binding(1) var<storage, read> bake_nodes: array<BakeNode>;
 @group(1) @binding(2) var<storage, read> bake_tris: array<BakeTri>;
 @group(1) @binding(3) var<storage, read> bake_runs: array<BakeRun>;
+// Per triangle, in `bake_tris`' order: its three vertex normals, nine floats.
+@group(1) @binding(4) var<storage, read> bake_normals: array<f32>;
 
 fn bake_enters(o: vec3<f32>, inv: vec3<f32>, node: BakeNode, reach: f32) -> f32 {
     let t1 = (node.lo - o) * inv;
@@ -158,4 +164,41 @@ fn bake_run_of(hit: BakeHit) -> BakeRun {
 fn bake_face_of(hit: BakeHit) -> vec3<f32> {
     let tri = bake_tris[hit.at];
     return cross(tri.b - tri.a, tri.c - tri.a);
+}
+
+fn bake_corner_normal(at: u32, corner: u32) -> vec3<f32> {
+    let k = at * 9u + corner * 3u;
+    return vec3<f32>(bake_normals[k], bake_normals[k + 1u], bake_normals[k + 2u]);
+}
+
+// `glam::Vec3::try_normalize`: `ok` false for a zero or non-finite length.
+struct BakeUnit {
+    ok: bool,
+    v: vec3<f32>,
+};
+
+fn bake_try_normalize(v: vec3<f32>) -> BakeUnit {
+    let rcp = 1.0 / length(v);
+    let ok = rcp > 0.0 && rcp <= 3.40282347e38;
+    return BakeUnit(ok, select(vec3<f32>(0.0), v * rcp, ok));
+}
+
+// The hit's shading normal, `Tracer::surface`'s: the vertex normals by the barycentrics,
+// else the face's, else up.
+fn bake_normal_of(hit: BakeHit) -> vec3<f32> {
+    let w = vec3<f32>(1.0 - hit.bary.x - hit.bary.y, hit.bary.x, hit.bary.y);
+    let n = w.x * bake_corner_normal(hit.at, 0u) + w.y * bake_corner_normal(hit.at, 1u)
+        + w.z * bake_corner_normal(hit.at, 2u);
+    let shading = bake_try_normalize(n);
+    if shading.ok {
+        return shading.v;
+    }
+    let face = bake_try_normalize(bake_face_of(hit));
+    return select(vec3<f32>(0.0, 1.0, 0.0), face.v, face.ok);
+}
+
+// The hit's point on its triangle, `a + e1 u + e2 v`.
+fn bake_point_of(hit: BakeHit) -> vec3<f32> {
+    let tri = bake_tris[hit.at];
+    return tri.a + (tri.b - tri.a) * hit.bary.x + (tri.c - tri.a) * hit.bary.y;
 }

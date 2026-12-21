@@ -40,5 +40,42 @@ class Record(unittest.TestCase):
         self.assertIn("post it by hand: Launch: claude-sonnet-5-5 (the default)", err)
 
 
+class Local(unittest.TestCase):
+    """#2891: `--local` names the local coder pinned to the picked model and records the launch."""
+
+    def test_it_names_the_definition_and_records_it_without_a_routine(self):
+        fake = Fake(issue={"number": 9, "title": "Do it", "state": "open", "labels": [{"name": "haiku"}]})
+        code, out, _ = fake.run("9", "--local")
+        self.assertEqual((code, fake.calls), (0, []), "no routine listed or created")
+        self.assertEqual(out.splitlines(), ["subagent_type: coder-haiku (labelled `haiku`)"])
+        [(path, payload)] = fake.posted
+        lines = payload["body"].splitlines()
+        self.assertEqual((path, lines[0]), ("repos/o/r/issues/9/comments", "Launch: claude-haiku-5-5 (labelled `haiku`)"))
+        self.assertIn("Local: the `Agent` tool's `coder-haiku`", lines)
+        self.assertIn(f"Brief: {BRIEF['html_url']}", lines)
+
+    def test_the_default_and_a_named_risk_pick_their_definitions(self):
+        self.assertIn("subagent_type: coder-sonnet (the default)", Fake().run("9", "--local")[1])
+        risky = Fake(issue={"number": 9, "title": "Do it", "state": "open", "labels": [],
+                            "body": "Edit `crates/render/src/draw/mod.rs`."})
+        self.assertIn("subagent_type: coder (names `crates/render/src/draw/mod.rs`", risky.run("9", "--local")[1])
+
+    def test_a_dry_run_records_nothing(self):
+        fake = Fake()
+        code, out, err = fake.run("9", "--local", "--dry-run")
+        self.assertEqual((code, fake.posted, fake.calls), (0, [], []))
+        self.assertIn("subagent_type: coder-sonnet", out)
+        self.assertIn("nothing recorded", err)
+
+    def test_it_refuses_what_a_cloud_launch_refuses(self):
+        fake = Fake(issue={"number": 9, "title": "Do it", "state": "open", "labels": [{"name": "planning"}]})
+        code, out, err = fake.run("9", "--local")
+        self.assertEqual((code, out, fake.posted), (1, "", []))
+        self.assertIn("labelled planning", err)
+
+    def test_every_model_that_launches_has_a_local_definition(self):
+        self.assertEqual(set(model.CODERS), set(model.MODELS.values()))
+
+
 if __name__ == "__main__":
     unittest.main()

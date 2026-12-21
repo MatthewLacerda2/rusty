@@ -2,7 +2,7 @@ use glam::{Vec2, Vec3};
 
 use super::fixtures::{bake_with, cube, l_shape, quad};
 use super::{MeshMap, MeshSource, Settings};
-use rusty_procgen::image_buf::Image;
+use rusty_snyder::image_buf::Image;
 
 const S: u32 = 256;
 const SLAB: (f32, f32) = (0.5, 0.55);

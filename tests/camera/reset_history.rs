@@ -34,7 +34,7 @@ fn a_script_cuts_the_main_camera_or_the_one_it_names() {
     let mut game = playing(Rc::clone(&scene), 10.0);
     run(&mut game, 2);
     let s = scene.borrow();
-    let cuts = |id| s.history_cuts.of(id);
+    let cuts = |id| s.cameras.cuts.of(id);
     assert_eq!(cuts(Some(main)), 2, "no id and nil cut the main camera");
     assert_eq!(cuts(Some(monitor)), 1, "a named camera");
     assert_eq!(cuts(Some(bare)), 0, "an entity with no camera");

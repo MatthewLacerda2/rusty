@@ -23,8 +23,10 @@ pub mod serialize;
 pub mod settings;
 pub mod skeleton;
 pub mod state;
+pub mod streaming;
 #[doc(hidden)]
 pub mod test_levels;
+pub mod view_mode;
 pub mod world_cache;
 
 pub use camera::{
@@ -36,7 +38,7 @@ pub use lighting::io::{sidecar_path, LightingData};
 pub use lighting::probe::{Probe, ProbeGrid, ProbeVolume};
 pub use lighting::probe_fill::analytic_fill;
 pub use lighting::reflection_probe::{
-    PreparedProbes, ProbeShape, ReflectionProbe, ReflectionProbeSet,
+    PreparedProbes, ProbeMode, ProbeShape, ReflectionProbe, ReflectionProbeSet, RefreshMode,
 };
 pub use lighting::sh::Sh9;
 pub use runtime::despawn::Despawn;

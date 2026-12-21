@@ -16,7 +16,7 @@ def issue(state: str = "open", labels: tuple[str, ...] = ("infrastructure",)) ->
     return {"number": 7, "state": state, "labels": [{"name": n} for n in labels]}
 
 
-BRIEF = "Brief\n\nBranch: `7-x`.\nDecisions: none.\n"
+BRIEF = "Brief\n\nBranch: `7-x`.\nTouches: `x/y.py`.\nDecisions: none.\n"
 
 
 class Finding(unittest.TestCase):
@@ -44,6 +44,23 @@ class Read(unittest.TestCase):
     def test_an_old_model_line_changes_nothing(self):
         old = BRIEF + "Model: Haiku\n"
         self.assertEqual(brief.read(issue(), [comment(old)])["body"], old)
+
+    def test_a_brief_without_touches_is_refused_naming_the_template(self):
+        with self.assertRaisesRegex(brief.Refused, "`Touches:` line"):
+            brief.read(issue(), [comment("Brief\n\nBranch: `7-x`.\nSiblings in flight: crates/render/src/.\n")])
+        with self.assertRaisesRegex(brief.Refused, "`Touches:` line"):
+            brief.read(issue(), [comment("Brief\n\nTouches:\nBranch: `7-x`.\n")])
+
+    def test_a_round_brief_inherits_the_first_briefs_touches(self):
+        first = comment(BRIEF, "2026-10-28T10:00:00Z")
+        later = comment("Brief\n\nRound: ci\nBranch: `7-x`.\n", "2026-10-29T10:00:00Z")
+        found = brief.read(issue(), [first, later])
+        self.assertIn("Touches: `x/y.py`.", found["body"])
+        self.assertEqual(found["html_url"], later["html_url"])
+        with self.assertRaisesRegex(brief.Refused, "`Touches:` line"):
+            brief.read(issue(), [later])  # no first brief to inherit from
+        with self.assertRaisesRegex(brief.Refused, "`Touches:` line"):  # a first brief is no round
+            brief.read(issue(), [first, comment("Brief\n\nBranch: `7-x`.\n", "2026-10-29T10:00:00Z")])
 
     def test_refusals(self):
         cases = {

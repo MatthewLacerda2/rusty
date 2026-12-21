@@ -52,7 +52,7 @@ pub fn tree(base: &Path) -> Result<Vec<Finding>, String> {
     for path in &tracked {
         found.extend(file(path, &read(&base.join(path))));
     }
-    found.extend(reviewer_bodies(base));
+    found.extend(family_bodies(base));
     found.extend(settings(base));
     Ok(found)
 }
@@ -147,9 +147,16 @@ fn settings(base: &Path) -> Vec<Finding> {
         .collect()
 }
 
-/// `reviewer-sonnet` and `reviewer-haiku` carry `reviewer`'s body word for word.
-fn reviewer_bodies(base: &Path) -> Vec<Finding> {
-    let [first, rest @ ..] = agent::REVIEWERS else {
+/// Every definition of a family carries its first's body word for word (`agent::FAMILIES`).
+fn family_bodies(base: &Path) -> Vec<Finding> {
+    agent::FAMILIES
+        .iter()
+        .flat_map(|family| one_family(base, family))
+        .collect()
+}
+
+fn one_family(base: &Path, family: &[&str]) -> Vec<Finding> {
+    let [first, rest @ ..] = family else {
         return Vec::new();
     };
     let path = |n: &str| base.join(format!("{AGENTS}{n}.md"));
@@ -165,9 +172,9 @@ fn reviewer_bodies(base: &Path) -> Vec<Finding> {
                 line,
                 rule: AGENT,
                 message: format!(
-                    "the body differs from `{first}.md`'s; the three reviewer definitions \
-                     share one body and differ in `model:` only, so copy `{first}.md`'s \
-                     lines under the frontmatter here"
+                    "the body differs from `{first}.md`'s; the `{first}` definitions share \
+                     one body and differ in `model:` only, so copy `{first}.md`'s lines \
+                     under the frontmatter here"
                 ),
             })
         })

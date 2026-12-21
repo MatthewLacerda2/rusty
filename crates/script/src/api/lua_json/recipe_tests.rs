@@ -3,9 +3,9 @@ use std::collections::BTreeMap;
 use mlua::{Lua, Value};
 
 use super::*;
-use rusty_procgen::recipe::{Checker, Node, OpKind};
-use rusty_procgen::TextureRecipe;
 use rusty_shadergen::recipe::{BlockSel, ParamValue, PassKind, ShaderRecipe};
+use rusty_snyder::recipe::{Checker, Node, OpKind};
+use rusty_snyder::TextureRecipe;
 
 fn read<T: DeserializeOwned>(lua: &Lua, json: &str) -> Result<T, String> {
     recipe_from_lua(&Value::String(lua.create_string(json).unwrap()))

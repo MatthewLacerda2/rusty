@@ -1,5 +1,7 @@
 pub mod component;
 mod lens;
+#[cfg(feature = "dev")]
+mod view_mode;
 
 use std::cell::RefCell;
 
@@ -19,6 +21,8 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     register_projection(lua, &table, ctx)?;
     register_rays(lua, &table, ctx)?;
     register_reset_history(lua, &table, ctx)?;
+    #[cfg(feature = "dev")]
+    view_mode::register(lua, &table, ctx)?;
     component::register(lua, &table, ctx.scene)?;
 
     lua.globals()
@@ -74,19 +78,23 @@ fn register_position(lua: &mlua::Lua, table: &mlua::Table, ctx: &ApiCtx) -> Reg 
     )
 }
 
-/// `GetYaw` / `SetYaw` and `GetPitch` / `SetPitch` (pitch clamped to ±89°). Each
-/// setter keeps the other angle the view has now.
+/// `GetYaw` / `SetYaw`, `GetPitch` / `SetPitch` (pitch clamped to ±89°) and `GetRoll` /
+/// `SetRoll` (degrees, `Transform.SetRotation`'s sign). Each setter keeps the other angles
+/// the view has now.
 fn register_orientation(lua: &mlua::Lua, table: &mlua::Table, ctx: &ApiCtx) -> Reg {
     let (camera, scene) = (ctx.camera, ctx.scene);
-    let turn = move |lua: &mlua::Lua, yaw: Option<f32>, pitch: Option<f32>| {
+    let turn = move |lua: &mlua::Lua, yaw: Option<f32>, pitch: Option<f32>, roll: Option<f32>| {
         let (camera, scene) = (camera.get(lua)?, scene.get(lua)?);
         let now = view(&camera, &scene);
-        let (yaw, pitch) = (yaw.unwrap_or(now.yaw), pitch.unwrap_or(now.pitch));
+        let yaw = yaw.unwrap_or(now.yaw);
+        let pitch = pitch.unwrap_or(now.pitch);
+        let roll = roll.unwrap_or(now.roll());
         set_view_orientation(
             &mut camera.borrow_mut(),
             &mut scene.borrow_mut(),
             yaw,
             pitch,
+            roll,
         );
         Ok(())
     };
@@ -98,7 +106,7 @@ fn register_orientation(lua: &mlua::Lua, table: &mlua::Table, ctx: &ApiCtx) -> R
     put(
         table,
         "SetYaw",
-        lua.create_function(move |lua, yaw: f32| turn(lua, Some(yaw), None)),
+        lua.create_function(move |lua, yaw: f32| turn(lua, Some(yaw), None, None)),
     )?;
 
     put(
@@ -109,7 +117,19 @@ fn register_orientation(lua: &mlua::Lua, table: &mlua::Table, ctx: &ApiCtx) -> R
     put(
         table,
         "SetPitch",
-        lua.create_function(move |lua, pitch: f32| turn(lua, None, Some(pitch))),
+        lua.create_function(move |lua, pitch: f32| turn(lua, None, Some(pitch), None)),
+    )?;
+
+    let (camera, scene) = (ctx.camera, ctx.scene);
+    put(
+        table,
+        "GetRoll",
+        lua.create_function(move |lua, ()| Ok(view(&*camera.get(lua)?, &*scene.get(lua)?).roll())),
+    )?;
+    put(
+        table,
+        "SetRoll",
+        lua.create_function(move |lua, roll: f32| turn(lua, None, None, Some(roll))),
     )
 }
 
@@ -212,7 +232,7 @@ fn register_reset_history(lua: &mlua::Lua, table: &mlua::Table, ctx: &ApiCtx) ->
                 Some(id) if scene.world.camera(id).is_some() => Some(id),
                 Some(_) => return Ok(()),
             };
-            scene.history_cuts.cut(camera);
+            scene.cameras.cuts.cut(camera);
             if let Some(id) = camera {
                 scene.world.cut_pose(id); // and the pose: no blend from the old spot
             }

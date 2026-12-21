@@ -23,7 +23,7 @@ fn assert_pose(cam: &Camera, position: Vec3, yaw: f32, pitch: f32) {
 fn look_rotation_inverts_the_entity_pose() {
     for (yaw, pitch) in [(0.0, 0.0), (-90.0, 0.0), (135.0, 30.0), (-45.0, -89.0)] {
         let (mut scene, id) = scene_with_camera();
-        scene.world.transform_mut(id).expect("t").rotation = look_rotation(yaw, pitch);
+        scene.world.transform_mut(id).expect("t").rotation = look_rotation(yaw, pitch, 0.0);
         let base = Camera::new(Vec3::ZERO, 0.0, 0.0);
         let cam = game_camera_from_scene(&base, &scene);
         assert_pose(&cam, Vec3::ZERO, yaw, pitch);
@@ -42,7 +42,7 @@ fn setting_the_view_moves_the_main_camera_entity() {
     let mut camera = Camera::new(Vec3::ZERO, 0.0, 0.0);
 
     set_view_position(&mut camera, &mut scene, Vec3::new(1.0, 2.0, 3.0));
-    set_view_orientation(&mut camera, &mut scene, 30.0, 120.0);
+    set_view_orientation(&mut camera, &mut scene, 30.0, 120.0, 0.0);
 
     assert_pose(&camera, Vec3::new(1.0, 2.0, 3.0), 30.0, MAX_PITCH);
     let world = scene.world.local_to_world(id).col(3).truncate();
@@ -62,7 +62,7 @@ fn the_view_camera_mirrors_the_entity_and_keeps_its_own_without_one() {
     let mut empty = Scene::new();
     let mut free = Camera::new(Vec3::ONE, 10.0, 5.0);
     sync_pose_from_scene(&mut free, &empty);
-    set_view_orientation(&mut free, &mut empty, 20.0, -5.0);
+    set_view_orientation(&mut free, &mut empty, 20.0, -5.0, 0.0);
     assert_pose(&free, Vec3::ONE, 20.0, -5.0);
 }
 
@@ -77,7 +77,7 @@ fn a_vertical_camera_keeps_its_heading_when_tilted() {
         let view = game_camera_from_scene(&camera, &scene);
         assert!((view.yaw - 30.0).abs() < 1e-2, "yaw {}", view.yaw);
 
-        set_view_orientation(&mut camera, &mut scene, view.yaw, -60.0);
+        set_view_orientation(&mut camera, &mut scene, view.yaw, -60.0, 0.0);
         let tilted = game_camera_from_scene(&camera, &scene);
         assert_pose(&tilted, Vec3::ZERO, view.yaw, -60.0);
     }

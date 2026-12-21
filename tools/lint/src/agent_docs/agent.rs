@@ -33,15 +33,15 @@ pub const EFFORTS: &[&str] = &["low", "medium", "high"];
 /// What every refusal ends on, so the reader learns the rule and not only the line.
 pub const NOT_USED: &str = "Fable and efforts past `high` are not used in this project";
 
-/// The three `reviewer` definitions share one body; the model is the only difference.
-pub const REVIEWERS: &[&str] = &["reviewer", "reviewer-sonnet", "reviewer-haiku"];
+/// Definitions sharing one body, the model the only difference; the first is copied.
+pub const FAMILIES: &[&[&str]] = &[&["coder", "coder-sonnet", "coder-haiku"]];
 
 pub const PINS: &[(&str, &str)] = &[
     ("coder", "opus"),
+    ("coder-haiku", "haiku"),
+    ("coder-sonnet", "sonnet"),
     ("merge-fixer", "haiku"),
     ("reviewer", "opus"),
-    ("reviewer-haiku", "haiku"),
-    ("reviewer-sonnet", "sonnet"),
     ("shepherd", "opus"),
     ("sketcher", "sonnet"),
 ];
@@ -110,7 +110,7 @@ pub fn settings(source: &str) -> Vec<(usize, String)> {
     found
 }
 
-/// The lines after the frontmatter: what the three `reviewer` definitions share.
+/// The lines after the frontmatter: what a family shares.
 pub fn body(source: &str) -> (usize, String) {
     let lines: Vec<&str> = source.lines().collect();
     let close = lines.iter().skip(1).position(|l| l.trim_end() == "---");

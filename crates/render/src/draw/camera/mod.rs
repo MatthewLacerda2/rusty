@@ -97,7 +97,7 @@ impl<'a> CameraCtx<'a> {
             traces,
             ssil,
             volumetric,
-            lod: LodSelection::for_camera(scene, cam),
+            lod: LodSelection::for_view(scene, cam, stack.view_mode),
             uniform: CameraUniform {
                 view_proj: view_proj.to_cols_array(),
                 camera_pos: cam.position.to_array(),
@@ -116,6 +116,7 @@ impl<'a> CameraCtx<'a> {
                 ssil: [ssil.as_ref().map_or(0.0, |_| 1.0), 0.0, 0.0, 0.0],
                 lod: [shared.taa.mip_bias, 0.0, 0.0, 0.0],
                 volumetric: VolumetricPlan::camera_slot(plan),
+                view: [stack.view_mode.id(), 0, 0, 0],
             },
             clusters,
             solids: SolidResources::default(),
@@ -144,6 +145,9 @@ mod tests;
 #[cfg(test)]
 #[path = "encoder_gpu_tests.rs"]
 mod encoder_gpu_tests;
+
+#[cfg(all(test, feature = "dev"))]
+mod view_mode;
 
 #[cfg(test)]
 thread_local! {

@@ -16,7 +16,7 @@ from tests import load
 
 coder = load("coder.py")
 NOW = datetime(2026, 10, 29, 14, 3, tzinfo=timezone.utc)
-BRIEF = {"body": "Brief\n\nBranch: `9-x`.", "created_at": "2026-10-29T10:00:00Z",
+BRIEF = {"body": "Brief\n\nTouches: `x/y.py`.\nBranch: `9-x`.", "created_at": "2026-10-29T10:00:00Z",
          "author_association": "OWNER", "html_url": "https://github.com/o/r/issues/9#issuecomment-501"}
 OLDER = {**BRIEF, "created_at": "2026-10-28T10:00:00Z", "html_url": "https://github.com/o/r/issues/9#issuecomment-400"}
 CHAT = {"body": "Thanks!", "created_at": "2026-10-29T11:00:00Z", "author_association": "NONE",
@@ -52,6 +52,13 @@ class Fake:
         if "/comments" in path:
             number = int(path.split("/issues/")[1].split("/")[0])
             return self.threads.get(number, self.comments) if "page=1" in path else []
+        if "/issues?" in path:  # the open-issues listing: pull requests come with them on GitHub
+            if not (self.issue and self.issue.get("state") == "open" and "page=1" in path):
+                return []
+            # this fake answers every issue as `self.issue`, so each routine's issue is open too
+            named = [{"number": int(r["name"].split("#")[1].split()[0])} for r in self.routines["data"]
+                     if r.get("name", "").startswith("rusty #")]
+            return [self.issue, *named]
         return self.issue
 
     def call(self, arguments: dict):
@@ -98,12 +105,12 @@ def drafts(*issues: int) -> list[dict]:
     return [{"draft": True, "head": {"ref": f"{n}-x"}} for n in issues]
 
 
-def brief_on(number: int, at: str = "2026-10-29T10:00:00Z", comment: int = 1, body: str = "Brief\n\nx") -> dict:
+def brief_on(number: int, at: str = "2026-10-29T10:00:00Z", comment: int = 1, body: str = "Brief\n\nTouches: `x/y.py`.\nx") -> dict:
     return {**BRIEF, "body": body, "created_at": at,
             "html_url": f"https://github.com/o/r/issues/{number}#issuecomment-{number}{comment}"}
 
 
-ROUND = "Brief\nRound: review\n\nfix the findings"
+ROUND = "Brief\nRound: review\nTouches: `x/y.py`.\n\nfix the findings"
 
 
 class Board(Fake):
@@ -118,6 +125,8 @@ class Board(Fake):
                                 "labels": [{"name": n} for n in labels]}, [brief_on(number)] if comments is None else comments)
 
     def gh(self, path: str):
+        if "/issues?" in path:
+            return [i for i, _ in self.issues.values() if i["state"] == "open"] if "page=1" in path else []
         if "/issues/" in path and "/dependencies/" not in path:
             number = int(path.split("/issues/")[1].split("/")[0].split("?")[0])
             if number in self.issues:

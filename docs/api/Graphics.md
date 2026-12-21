@@ -119,6 +119,7 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.GetSsrRayMinSmoothness` / `SetSsrRayMinSmoothness` | `()` / `(smoothness)` | `number`: under `"Mixed"` tracing, the smoothness a surface needs for its misses to trace a ray (clamped 0–1, **default `0.7`**, roughness 0.3; read as never below `min_smoothness`, so it keeps the value asked for when that one moves) |
 | `Graphics.GetSsrStepLength` / `SetSsrStepLength` | `()` / `(units)` | `number`: the `Custom` march's step, world units (clamped 0.05–2, **default `0.375`**) |
 | `Graphics.GetSsrSteps` / `SetSsrSteps` | `()` / `(n)` | `number`: the `Custom` march's step count (clamped 1–256, **default `32`**) |
+| `Graphics.GetSsrTraceDynamicObjects` / `SetSsrTraceDynamicObjects` | `()` / `(bool)` | `bool`: whether the `Custom` quality's `"Mixed"` rays also hit rigid moving objects (**default `false`**, as at every preset's level; see *Screen-space reflections*) |
 | `Graphics.GetSsrTraceResolutionDivisor` / `SetSsrTraceResolutionDivisor` | `()` / `(n)` | `number`: the `Custom` quality's divisor of the march's resolution `"Mixed"`'s rays trace at (1 full, 2 half; clamped 1–4, **default `2`**) |
 | `Graphics.GetSsrTracing` / `SetSsrTracing` | `()` / `(name)` | HDRP's *Tracing*: `"RayMarching"` (**default**) marches the screen alone; `"Mixed"` also traces a ray against the static scene where the march misses (names are case-insensitive, an unknown one raises an error listing them; see *Screen-space reflections*) |
 | `Graphics.GetTaaActive` / `SetTaaActive` | `()` / `(bool)` | `bool` (**default `false`**; `false` with no screen camera; see *TAA*) |
@@ -390,8 +391,7 @@ its own view when its `post_fx` is on. With TAA on (#1702), each frame is drawn
 jittered and SSIL rebuilds and reprojects its points through that frame's jittered
 camera, so last frame's light is read where it was drawn; the sub-pixel shift moves
 its samples by under a texel at half resolution, which the accumulate averages like
-its own noise, and TAA's resolve runs after, over the lit image. **Budget**: a target of 1.5 ms at 1080p, half resolution, on a
-base M-series GPU, **not yet measured** (`Debug.Stats().gpu_passes.ssil` times it;
+its own noise, and TAA's resolve runs after, over the lit image. **Budget**: a target of 1.5 ms at 1080p, half resolution, **not yet measured** (`Debug.Stats().gpu_passes.ssil` times it;
 lavapipe has no timer). Its **quality** sets the samples and resolution (see
 *Quality presets*):
 the seeded `Medium` preset gathers 6, 8 or 12 samples at half resolution at its
@@ -453,8 +453,8 @@ froxel grid is 8 bytes a froxel: 160×90×64 is 7.4 MB, and a view running it ho
 (this frame and its history) beside the renderer's one integrated grid. That grid
 is sized for the camera that runs last, so a render-texture camera whose `Custom`
 grid differs from the screen's makes it reallocate twice a frame: give both the
-same grid. An M4 is
-expected to take 0.5–1 ms at 160×90×64, **not yet measured**
+same grid. Expected to
+take 0.5–1 ms at 160×90×64, **not yet measured**
 (`Debug.Stats().gpu_passes.volumetric_fog` times it; `volumetric_froxels` counts the
 froxels lit). The player's `volumetric_fog` option gates it.
 Tween paths: `Graphics.volumetric_fog.mean_free_path`, `Graphics.volumetric_fog.anisotropy`, `Graphics.volumetric_fog.base_height`, `Graphics.volumetric_fog.maximum_height`, `Graphics.volumetric_fog.depth_extent`, `Graphics.volumetric_fog.global_light_probe_dimmer`.
@@ -564,17 +564,45 @@ units (HDRP's *Ray Length*, default 50), its hit fading out over that reach's la
 fifth. So a glossy floor or a mirror reflects what is behind the camera, above the
 screen or hidden behind something, where `"RayMarching"` shows the probe or the sky. A
 ray sees only what the ray-traced scene holds: what an opaque material draws of a
-static, shown, still object (see `Debug.Stats` `ray_tree_bytes`); a moving object is
+static, shown, still object (see `Debug.Stats` `ray_tree_bytes`). A moving object is
 reflected while on screen, through the march, and drops to the probe when off it, as
-under `"RayMarching"`. Its hit is shaded as diffuse (no specular at the hit, so where
-the material is a full metal it reflects only its emission): the material's base colour
-(a base colour map is read from a shared 256×256 copy with mips, at its UV0 and the
-material's tiling, at a mip from the ray's footprint, so a far hit does not alias) times
-its diffuse share, `1 - metallic`, times its light, plus its emission. That `metallic` is
-the one the forward pass shades with, its metallic map included, read from the same copy
-at the same mip; so a metal-roughness material whose map is 0 in places reflects lit
-there. The copy holds as many maps as the device's texture array has layers, base colour
-maps first: a map past that limit is not read, and its material's hit takes the scalar
+under `"RayMarching"`, unless the quality's `trace_dynamic_objects` is on (off at every
+level of the seeded presets; a preset's field, or `Custom` through
+`SetSsrTraceDynamicObjects`, turns it on): then a ray also hits what an opaque material
+draws of a shown object that is not static, where it is this frame, through a second,
+small tree over those objects alone. What a moving object costs: that small tree rebuilt
+on a frame one of them moved (`Debug.Stats` `ray_moving_rebuilds`), its mesh's tree built
+once and written after the ones already held, and the tree's buffers grown when they run
+out of room, rarely, as each growth leaves half again as much (`ray_tree_growths`); the
+static objects' tree is never rebuilt or uploaded again for it. A skinned mesh,
+a material whose vertices move (wind, a vertex offset), a `Transparent` or `Cutout`
+material, a trail and particles are never hit. A moving object's ray hit is shaded as a
+static one's, and also shadows a ray hit's directional light. The resolve's history
+follows the reflecting surface, not what it reflects, so under `"PBRAccumulation"` a fast
+mover's reflection may trail. Its cost on the RTX 2060 is not measured yet; off, it costs
+an empty walk per ray. Its hit is shaded more simply than the forward pass shades the
+surface. It takes the face's flat normal, with no smooth vertex normals and no normal map,
+so a curved metal reflects in facets; it reads no occlusion map, no detail maps and no
+decals; a directional light adds
+only diffuse light, no specular highlight; and a directional lightmap adds no specular. An
+unlit material's hit (a light's own mesh) is its unlit colour, unlit and reflecting
+nothing, as it draws on screen. Otherwise its diffuse is the material's base colour (a base
+colour map is read from a shared 256×256 copy with mips, at its UV0 and the material's
+tiling, at a mip from the ray's footprint, so a far hit does not alias) times its diffuse
+share, `(1 - reflectivity) * (1 - metallic)`, times its light. Its specular is the
+environment's: the reflection probes the object's own centre blends on screen (else the
+fallback probe or the sky), read along the direction reflected about the hit's normal at
+the hit's roughness and weighted by the forward pass's split-sum environment BRDF, so a
+full metal reflects the probe or the sky tinted by its base colour, not black, and a
+non-metal adds only its small dielectric reflection (its `ior` and `specular`; its
+specular maps are not read). It is one bounce: no ray leaves the hit, so a metal seen in a
+reflection never shows ray-traced reflections of its own. Its emission is added (its
+emissive map included, read from the same copy at the same mip, as the forward pass masks
+it). Its `metallic` and `roughness` are the ones the forward pass shades with, their maps
+included, read from the same copy at the same mip; so a metal-roughness material whose
+metallic map is 0 in places reflects lit there. The copy holds as many maps as the
+device's texture array has layers, base colour maps first, then emissive, metallic and
+roughness ones: a map past that limit is not read, and its material's hit takes the scalar
 alone. Its light is the lightmap at the
 hit (every light's bounce and `Baked` lights' direct light, so an Area light, which
 always bakes, is reflected in full), or its probe light without one, plus each `Mixed`
@@ -623,10 +651,11 @@ The cost is the rays themselves (`ssr_rays`, and `ssr_transparent_rays` for the
 translucents; the march, the resolve and the opaque forward pass do not move, and the
 transparent pass reads up to eight more texels a pixel), so its levers are the ones that decide how many rays run and how far:
 `trace_resolution_divisor`, `ray_min_smoothness` (fewer surfaces trace) and
-`ray_length`.
+`ray_length`, and `trace_dynamic_objects` adds the moving objects' rays.
 Tween paths: `Graphics.ssr.step_length`, `Graphics.ssr.min_smoothness`,
 `Graphics.ssr.ray_min_smoothness`, `Graphics.ssr.ray_length` (a count, as `steps` and
-`trace_resolution_divisor`, does not tween; nor do the `tracing` and `algorithm` names).
+`trace_resolution_divisor`, does not tween; nor do the `tracing` and `algorithm` names,
+nor the `trace_dynamic_objects` switch).
 
 <!-- effect: bloom -->
 #### Bloom
@@ -1191,7 +1220,7 @@ Every post effect with a cost carries a **quality** on its camera or volume (#15
 HDRP's model: `"Low"`, `"Medium"` or `"High"` take that effect's values from the
 **running quality preset**, its row for that level, and `"Custom"` takes the values
 authored beside it (SSAO's and SSIL's `samples` and `resolution_divisor`, SSR's `steps`,
-`step_length` and `trace_resolution_divisor`, bloom's and depth of field's `resolution_divisor`, motion blur's
+`step_length`, `trace_resolution_divisor` and `trace_dynamic_objects`, bloom's and depth of field's `resolution_divisor`, motion blur's
 `samples`, volumetric fog's `resolution` and `slices`). A new volume and camera start at `"Medium"`. A preset never turns an
 effect off: an effect a camera has on (and the player allows) runs, at the quality
 its settings say. The Inspector shows each effect's quality, and its `Custom` fields

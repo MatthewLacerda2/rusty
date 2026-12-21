@@ -30,13 +30,14 @@ glam = { workspace = true }
 image = { workspace = true }
 ktx2 = { workspace = true }
 log = { workspace = true }
+naga = { workspace = true, features = ["spv-out"] }
 naga_oil = { workspace = true }
 pollster = { workspace = true }
 wgpu = { workspace = true }
 
 [dev-dependencies]
 rusty-test-support = { workspace = true }
-rusty-procgen = { workspace = true }
+rusty-snyder = { workspace = true }
 proptest = { workspace = true }
 # The ray tree's tests check its hits against parry's ray cast.
 rapier3d = { workspace = true }

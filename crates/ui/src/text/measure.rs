@@ -39,6 +39,11 @@ impl Item {
         self.ch.is_whitespace() && !self.joins
     }
 
+    /// A space a line may break at: not a no-break one.
+    pub fn breaks(&self) -> bool {
+        self.is_space() && !matches!(self.ch, '\u{a0}' | '\u{2007}' | '\u{202f}')
+    }
+
     pub fn cut(&mut self) {
         self.advance = self.bare;
     }

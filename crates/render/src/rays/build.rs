@@ -12,10 +12,10 @@ pub(crate) struct Leaf {
 pub(crate) const TRIANGLES: Leaf = Leaf { max: 8, cost: 1.0 };
 pub(crate) const INSTANCES: Leaf = Leaf { max: 1, cost: 1.0 };
 pub(crate) const MAX_DEPTH: usize = 48;
-/// The two-level walk's one stack: a far child per level of each tree, and the
-/// instance entered; `rt/trace.wgsl`'s `RT_STACK` (`build_tests`).
+/// The walk's one stack: a far child per level of each tree, the instance entered, and
+/// the waiting moving root; `rt/trace.wgsl`'s `RT_STACK` (`build_tests`).
 #[cfg(any(test, feature = "dev"))]
-pub(crate) const STACK: usize = 2 * MAX_DEPTH + 1;
+pub(crate) const STACK: usize = 2 * MAX_DEPTH + 2;
 
 /// One node of a flattened tree, as the shader reads it: a leaf holds `count`
 /// primitives from `first`; an inner node (`count` 0) has children `first` and `first + 1`.

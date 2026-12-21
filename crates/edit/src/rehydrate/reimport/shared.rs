@@ -3,7 +3,7 @@ use std::path::Path;
 
 use crate::prefab::diff::masked;
 use crate::prefab::live::shift_baseline;
-use rusty_asset::{AssetRef, Imported};
+use rusty_asset::{AssetRef, Imported, MeshRevision};
 use rusty_components::ColliderShape;
 use rusty_scene::rehydrate::{bounds_of, install_sub_mesh, refit_collider, warn_once_of, Which};
 use rusty_scene::Scene;
@@ -72,7 +72,12 @@ fn reimport_one(
     };
     let mut mesh = shared.reference();
     match sub {
-        Some(sub) => install_sub_mesh(&mut mesh, sub, asset.revision),
+        Some(sub) => {
+            let revision = asset
+                .revision_of(&sub.id)
+                .unwrap_or_else(MeshRevision::next);
+            install_sub_mesh(&mut mesh, sub, revision);
+        }
         None => warn_gone(id, &format!("{file}::{}", reference.sub_object)),
     }
     shared.take_geometry(&mesh);

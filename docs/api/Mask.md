@@ -2,9 +2,12 @@
 
 Read and tune an entity's `MaskComponent` (#428) — Unity's `Mask`. Every graphic
 *below* the entity is clipped to the entity's own graphic: its `Image`'s texture
-alpha times its colour alpha, else its [`Shape`](Shape.md)'s coverage, else its
+alpha (and gradient-stop alpha), else its [`Shape`](Shape.md)'s coverage, else its
 rect — so an `Ellipse` Shape or a circle sprite gives a round minimap and a
-soft-edged sprite a feathered edge.
+soft-edged sprite a feathered edge. A Mask decides *where* the subtree shows, not how
+faded it is: the graphic's flat colour alpha and the `CanvasGroup` alpha do not
+count, so a translucent pane (colour alpha 0.55, even 0) still shows its children
+in full, and a faded group fades them once. The graphic itself draws as usual.
 Nested masks multiply, to any depth, and a `RectMask` above still applies. The
 pointer cannot hit a child outside the mask's rect. Works on screen and world
 canvases alike. Add or remove one with `Scene.AddComponent(id, "Mask")` /

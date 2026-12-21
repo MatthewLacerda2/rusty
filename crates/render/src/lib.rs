@@ -43,6 +43,7 @@ pub use frustum::{transform_aabb, Frustum, SkinBounds};
 pub(crate) use frustum::{SmallLimits, SmallObjectCull};
 pub use gpu::mesh::MeshId;
 pub use gpu::ops::STAGING_BUDGET;
+pub use gpu::textures::streaming::StreamCounts;
 pub use gpu::textures::GpuTexture;
 pub use ibl::cubemap_capture::{CubemapCapture, CubemapFace};
 pub use ibl::probe::bake::{project_cubemap, project_light_probe, DEFAULT_BAKE_RESOLUTION};
@@ -50,7 +51,9 @@ pub use ibl::probe::bounce::{BakedDirect, BounceReport, CONVERGENCE_EPSILON, MAX
 pub use ibl::probe::capture::ProbeCapture;
 pub use setup::headless::{gpu_required, ADAPTER_ENV, OFFSCREEN_FORMAT, REQUIRE_GPU_ENV};
 pub use setup::SurfaceWindow;
-pub use stats::{gpu_memory, GpuMemory, OpCounts, RenderCounters, StaleOcclusion, Uploads};
+pub use stats::{
+    gpu_memory, return_large_frees, GpuMemory, OpCounts, RenderCounters, StaleOcclusion, Uploads,
+};
 pub use stats::{EarlyFlushes, RenderSwitch, RenderSwitches};
 pub use timing::{ClockProbe, FrameCost, GpuPart, GpuPass, GpuTimes};
 pub use view::{PixelSize, RenderView};

@@ -27,7 +27,14 @@ impl Imports {
             let Some(file) = mesh.asset_ref.as_deref().and_then(super::asset_ref_file) else {
                 return false;
             };
-            let current = self.of(&file).is_ok_and(|i| i.revision == mesh.revision);
+            let sub = mesh
+                .asset_ref
+                .as_deref()
+                .and_then(|r| rusty_asset::AssetRef::parse(r).ok());
+            let revision = |i: Imported| sub.and_then(|s| i.revision_of(&s.sub_object));
+            let current = self
+                .of(&file)
+                .is_ok_and(|i| revision(i) == Some(mesh.revision));
             if current {
                 self.confirmed.insert(file);
             }

@@ -147,3 +147,5 @@ mod lifecycle_tests;
 mod record_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod uv_print_tests;

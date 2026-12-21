@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`coder.py N [--dry-run] [--no-wait] [--over-limit] [--force]` — start the cloud coder for issue #N (#1569).
+"""`coder.py N [--dry-run] [--no-wait] [--over-limit] [--force] [--local]` — start the cloud coder for issue #N (#1569).
 
 `make coder ISSUE=N` is this. It reads the newest comment on #N whose first line
 is `Brief`, and creates a one-off routine that starts a cloud session on it a
@@ -17,7 +17,10 @@ orchestrator's to write, unless `--force` (#2630). The coder runs on the model
 `dispatch/model.py` picks (#2824): the issue's `Model:` line, else its model label,
 else Opus where the issue names a risk, else Haiku for a forced documentation-only
 issue, else Sonnet; the launch, and its dry run, say which and why, and a real
-launch records it on the issue in a `Launch:` comment.
+launch records it on the issue in a `Launch:` comment. `--local` (#2891) is the
+same choice for a branch that needs this machine: after the same refusals it prints
+the `subagent_type` of the local coder pinned to that model and posts the record,
+and creates no routine, so it reads neither the limit nor the line.
 When the cap's count (`dispatch/cap.py`: [`running.LIMIT`], or the lower cap
 `make coders ARGS='--cap N'` set, #2630) of coders on other issues are
 already waiting to fire or running, it puts the issue in the waiting line
@@ -49,9 +52,9 @@ could not launch one without a Claude session.
 `--dry-run` prints the routine it would create and creates nothing; at the
 limit it says where the issue would wait, writes nothing and takes no lock. Needs the
 `claude` CLI signed in to claude.ai (the routines API is reached through
-`claude mcp serve`, `dispatch/remote.py`) and `gh`. `RUSTY_CLOUD_ENV` names the
-`anthropic_cloud` environment's id when no coder routine exists yet to read it
-from. Exits 0 on a launch or a place in the line, 1 on a refusal or a usage
+`claude mcp serve`, `dispatch/remote.py`) and `gh`. `RUSTY_CLOUD_ENV`
+launches in another cloud environment than `routine.ENVIRONMENT`. Exits 0 on a
+launch or a place in the line, 1 on a refusal or a usage
 error, 2 when GitHub or claude.ai failed, the line could not be written or its
 lock opened (with an empty line and a slot free, a launch goes ahead without the
 lock, saying so) (after
@@ -72,8 +75,8 @@ from pathlib import Path
 import ghrest
 from dispatch import brief, cap, drain, launch, rebriefs, remote, running, stage, waiting
 
-USAGE = "usage: coder.py ISSUE [--dry-run] [--no-wait] [--over-limit] [--force]"
-FLAGS = ("--dry-run", "--no-wait", "--over-limit", "--force")
+USAGE = "usage: coder.py ISSUE [--dry-run] [--no-wait] [--over-limit] [--force] [--local]"
+FLAGS = ("--dry-run", "--no-wait", "--over-limit", "--force", "--local")
 
 
 def say(message: str) -> None:
@@ -228,6 +231,8 @@ def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = N
         found = brief.read(issue, comments, force="--force" in argv)
         if "--force" not in argv and (over := past_cap(gh, repository, number, found)):
             raise brief.Refused(over)
+        if "--local" in argv:
+            return launch.local(number, issue, found, repository, dry, say, "--force" in argv, send)
         listed = launch.routines(call)
         holding = counted(listed, number, launch.github(gh, repository, now))
         # the decision and the create under the line's lock, as `make coders` launches (dispatch/drain.py)

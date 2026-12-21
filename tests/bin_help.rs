@@ -1,5 +1,6 @@
-//! Every engine binary answers `--help`/`-h` with usage and exits 0 before opening a project,
-//! window or session. The table is held equal to `Cargo.toml`'s `[[bin]]` names. Gated on `dev`.
+//! Every engine binary answers `--help`/`-h` with usage and exits 0, and refuses an argument it
+//! does not know by name with status 2, before opening a project, window or session. The table is
+//! held equal to `Cargo.toml`'s `[[bin]]` names. Gated on `dev`.
 
 use std::process::{Command, Output, Stdio};
 use std::time::Duration;
@@ -21,6 +22,7 @@ fn binaries() -> Vec<(&'static str, Command)> {
         ("game", engine_bin!("game")),
         ("editor-capture", engine_bin!("editor-capture")),
         ("bench-scenes", engine_bin!("bench-scenes")),
+        ("shader-cost", engine_bin!("shader-cost")),
     ]
 }
 
@@ -68,19 +70,25 @@ fn every_binary_prints_its_usage_for_help_and_exits() {
 }
 
 #[test]
-fn the_editor_refuses_an_argument_it_does_not_know() {
+fn every_binary_refuses_an_argument_it_does_not_know_by_name() {
+    for (name, command) in binaries() {
+        let out = run(name, command, &["--no-such-flag"]);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(2), "`{name}`: {stderr}");
+        assert!(
+            stderr.contains("unknown argument --no-such-flag"),
+            "`{name}`: {stderr}"
+        );
+    }
     let out = run(
-        "rusty",
-        crate::spawn::engine_bin!("rusty"),
-        &["--no-such-flag"],
+        "session",
+        crate::spawn::engine_bin!("session"),
+        &["a.scene", "b.scene"],
     );
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(2), "{stderr}");
-    assert!(
-        stderr.contains("unknown argument --no-such-flag"),
-        "{stderr}"
-    );
-    assert!(stderr.contains("usage: rusty"), "{stderr}");
+    assert!(stderr.contains("unknown argument b.scene"), "{stderr}");
+    assert!(stderr.contains("usage: session"), "{stderr}");
 }
 
 #[test]

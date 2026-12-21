@@ -12,8 +12,8 @@ use super::lightmap::{world_per_uv, Surface, TexelPoint};
 pub use floor::Raised;
 pub use overlap::Stacked;
 use rays::MeshRays;
-use rusty_procgen::image_buf::{Image, Size};
-use rusty_procgen::Slot;
+use rusty_snyder::image_buf::{Image, Size};
+use rusty_snyder::Slot;
 pub use settings::{Faces, Settings, MAX_RAYS};
 pub use source::MeshSource;
 

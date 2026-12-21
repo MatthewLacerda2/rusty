@@ -29,7 +29,7 @@ pub(in crate::ui) fn push_mask(
         return;
     };
     let start = mesh.vertices.len() as u32;
-    let source = push_graphic(mesh, frame, id, rect, Coverage::Own);
+    let source = push_graphic(mesh, frame, id, rect, Coverage::Shape);
     let end = mesh.vertices.len() as u32;
     mesh.masks.push(MaskDraw {
         id,

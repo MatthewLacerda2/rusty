@@ -6,7 +6,9 @@ mod fog;
 mod follow;
 mod kept;
 mod metallic;
+mod moving;
 mod ripples;
+mod specular;
 mod streamed;
 mod transparent;
 

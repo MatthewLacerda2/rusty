@@ -1,5 +1,5 @@
 //! Clusters through layout: a mark and a ligature under letter spacing,
-//! style tags, overflow cuts and synthesized styles.
+//! style tags, overflow cuts, synthesized styles and the no-break spaces.
 
 use glam::Vec2;
 
@@ -114,4 +114,27 @@ fn an_accent_on_a_space_is_drawn_and_a_mark_carries_its_lines_baseline() {
     );
     assert_eq!(g[0].baseline, g[1].baseline);
     assert!(g[2].baseline < g[0].baseline && g[2].baseline == g[3].baseline);
+}
+
+#[test]
+fn a_no_break_space_glues_its_words_and_still_draws_nothing() {
+    let wide = layout_text(&text("alpha beta gamma"), WIDE).size.x;
+    let rect = Vec2::new(wide * 0.8, 500.0);
+    let rows = |s: &str| {
+        let l = layout_text(&text(s), rect);
+        let first = l
+            .glyphs
+            .iter()
+            .filter(|g| g.baseline == l.glyphs[0].baseline);
+        (l.lines, first.count(), l.glyphs.len())
+    };
+    assert_eq!(
+        rows("alpha beta gamma"),
+        (2, 9, 14),
+        "'alpha beta' / 'gamma'"
+    );
+    for nbsp in ['\u{a0}', '\u{2007}', '\u{202f}'] {
+        let s = format!("alpha beta{nbsp}gamma");
+        assert_eq!(rows(&s), (2, 5, 14), "{nbsp:?}: 'alpha' / 'beta gamma'");
+    }
 }

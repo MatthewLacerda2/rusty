@@ -97,6 +97,14 @@ struct InstanceData {
     motion: u32,
 };
 
+fn proxy_volume_of(packed: u32) -> u32 {
+    return packed & 0x0FFFFFFFu;
+}
+
+fn lod_level_of(packed: u32) -> i32 {
+    return i32(packed >> 28u) - 1;
+}
+
 @group(0) @binding(0)
 var<uniform> camera: CameraUniforms;
 

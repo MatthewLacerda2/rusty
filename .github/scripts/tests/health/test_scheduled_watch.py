@@ -6,6 +6,7 @@ scheduler's own red, since a broken scheduler starts nothing.
 from __future__ import annotations
 
 import re
+import shutil
 import unittest
 
 from tests import SCRIPTS
@@ -37,6 +38,7 @@ class Watched(unittest.TestCase):
         self.assertNotEqual(watch_faults("    workflows: [ci]\n", "WATCHED='ci'\n"), [])
         self.assertNotEqual(watch_faults("", sh), [])
 
+    @unittest.skipUnless(shutil.which("jq"), "the stubbed gh filters with jq")
     def test_the_schedulers_own_run_is_filed(self):
         self.assertIn("state=red", health({**SCHEDULED, "name": "scheduled", "event": "schedule"}))
 

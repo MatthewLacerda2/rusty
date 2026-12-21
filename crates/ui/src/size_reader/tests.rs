@@ -14,8 +14,8 @@ use rusty_components::{
     RectTransformComponent,
 };
 use rusty_core::fs::freshness::MISS_RETRY_FRAMES;
-use rusty_procgen::{bake::bake_to_png, Image, Slot};
 use rusty_scene::Scene;
+use rusty_snyder::{bake::bake_to_png, Image, Slot};
 use rusty_test_support::rebakes::{follows_rebakes, Bake};
 
 /// A canvas holding one Image of `texture`, fitted to its preferred size.

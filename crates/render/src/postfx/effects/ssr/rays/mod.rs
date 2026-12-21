@@ -4,6 +4,7 @@
 
 mod maps;
 mod pass;
+mod probes;
 mod targets;
 pub(crate) mod transparent;
 
@@ -19,7 +20,7 @@ use rusty_components::SsrTracing;
 use rusty_core::settings::GraphicsSettings;
 use rusty_scene::{Scene, SceneId};
 
-type ShadeKey = ([wgpu::Buffer; 4], [wgpu::TextureView; 3]);
+type ShadeKey = ([wgpu::Buffer; 5], [wgpu::TextureView; 5]);
 
 /// What *Mixed* built, kept for the scene that traces (`owner`) across renders that do not
 /// (the editor's Inspector preview renders a second scene each frame); freed when the owner
@@ -29,19 +30,25 @@ pub(crate) struct SsrRays {
     tree: Option<wgpu::BindGroup>,
     owner: Option<SceneId>,
     maps: Option<maps::HitMaps>,
+    probes: Option<probes::HitProbes>,
     shade: Kept<ShadeKey, wgpu::BindGroup>,
-    /// Map arrays built from nothing, for the tests.
+    /// For the tests: map arrays built from nothing, layers packed, the statics' and the
+    /// moving objects' probe blends computed.
     #[cfg(test)]
     maps_builds: u32,
-    /// Layers of the map array packed, for the tests.
     #[cfg(test)]
     layers_packed: usize,
+    #[cfg(test)]
+    probe_builds: u32,
+    #[cfg(test)]
+    moving_probe_builds: u32,
 }
 
 impl SsrRays {
     fn free(&mut self) {
         self.owner = None;
         self.maps = None;
+        self.probes = None;
         self.shade = Kept::default();
     }
 }
@@ -51,6 +58,11 @@ pub(crate) fn traces(post: PostSource, graphics: GraphicsSettings, full: bool) -
         .volume
         .is_some_and(|vc| vc.ssr.tracing == SsrTracing::Mixed);
     mixed && super::ssr_enabled(post, graphics, full)
+}
+
+fn dynamic_objects(post: PostSource, graphics: GraphicsSettings) -> bool {
+    let ssr = post.volume.map(|vc| &vc.ssr);
+    ssr.is_some_and(|ssr| super::march(ssr, graphics).trace_dynamic_objects)
 }
 
 impl Renderer {
@@ -67,7 +79,8 @@ impl Renderer {
             return;
         }
         self.ssr_rays.owner = Some(scene.id());
-        self.ssr_rays.tree = self.take_rays(scene);
+        let moving = dynamic_objects(post, graphics);
+        self.ssr_rays.tree = self.take_rays(scene, moving);
         if self.ssr_rays.tree.is_some() {
             self.refresh_ray_maps(scene);
         }
@@ -81,26 +94,32 @@ impl Renderer {
     /// `None` under `RayMarching` or a refused tree.
     pub(crate) fn ssr_ray_groups(&mut self) -> Option<(wgpu::BindGroup, wgpu::BindGroup)> {
         let tree = self.ssr_rays.tree.clone()?;
+        let blends = self.ray_probe_blends(self.ssr_rays.owner?)?;
         let maps = self.ssr_rays.maps.as_ref()?;
         let (objects, materials) = self.draw_buffers.shade_buffers();
         let lightmaps = self.lightmaps.binding();
+        let sky = self.sky_reflection.view(self.skybox_texture.as_deref());
         let key = (
             [
                 self.lighting_buffer.clone(),
                 objects.clone(),
                 materials.clone(),
                 maps.layers.clone(),
+                blends,
             ],
             [
                 lightmaps.pages.clone(),
                 lightmaps.masks.clone(),
                 maps.view.clone(),
+                sky.clone(),
+                self.reflection_probes.view.clone(),
             ],
         );
         let layout = &self.post_passes.ssr.rays.shade;
         let device = &self.device;
         let shade = self.ssr_rays.shade.get(key.clone(), || {
-            let ([lighting, objects, materials, layers], [pages, masks, hit_maps]) = &key;
+            let ([lighting, objects, materials, layers, blends], views) = &key;
+            let [pages, masks, hit_maps, sky, probes] = views;
             let view = |v| wgpu::BindingResource::TextureView(v);
             let sampler = |s| wgpu::BindingResource::Sampler(s);
             device.counted_bind_group(&wgpu::BindGroupDescriptor {
@@ -116,6 +135,9 @@ impl Renderer {
                     entry(6, view(hit_maps)),
                     entry(7, layers.as_entire_binding()),
                     entry(8, sampler(&maps.repeat)),
+                    entry(10, view(sky)),
+                    entry(11, view(probes)),
+                    entry(12, blends.as_entire_binding()),
                 ],
             })
         });
@@ -140,7 +162,19 @@ impl Renderer {
         self.ssr_rays.maps_builds
     }
 
+    pub(crate) fn ssr_probe_builds(&self) -> u32 {
+        self.ssr_rays.probe_builds
+    }
+
+    pub(crate) fn ssr_moving_probe_builds(&self) -> u32 {
+        self.ssr_rays.moving_probe_builds
+    }
+
     pub(crate) fn ssr_layers_packed(&self) -> usize {
         self.ssr_rays.layers_packed
+    }
+
+    pub(crate) fn ssr_array_layers(&self) -> Option<u32> {
+        self.ssr_rays.maps.as_ref().map(|m| m.layers())
     }
 }

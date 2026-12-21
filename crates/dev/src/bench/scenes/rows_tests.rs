@@ -121,3 +121,22 @@ fn resident_bytes_by_kind_are_rows_in_mib() {
         "a kind the scene lacks reads 0"
     );
 }
+
+#[test]
+fn streaming_counts_are_rows_read_bytes_in_mib() {
+    let counts = rusty_render::StreamCounts {
+        reads: 5,
+        rereads: 2,
+        bytes: 3 << 20,
+        levels: 7,
+        shrinks: 4,
+    };
+    let mut report = SceneReport::default();
+    push_streamed(&mut report, counts);
+    let at = |k: &str| report.row(k).map(|r| r.avg);
+    assert_eq!(at("stream.count.reads"), Some(5.0));
+    assert_eq!(at("stream.count.rereads"), Some(2.0));
+    assert_eq!(at("stream.count.levels_read"), Some(7.0));
+    assert_eq!(at("stream.count.read_mb"), Some(3.0));
+    assert_eq!(at("stream.count.shrinks"), Some(4.0));
+}

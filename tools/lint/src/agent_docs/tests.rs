@@ -149,11 +149,27 @@ fn the_tree_flags_a_pinned_definition_it_does_not_track() {
 }
 
 #[test]
-fn the_three_reviewers_share_one_body_and_the_settings_hold_the_rule() {
-    let repo = Repo::new("agent-docs-reviewers", true);
-    track_every_pin(&repo, &["reviewer-haiku"]);
-    let drifted = agent_md("reviewer-haiku").replace("Body.", "Another body.");
-    repo.file(".claude/agents/reviewer-haiku.md", &drifted);
+fn a_coder_definition_whose_body_drifts_from_coder_md_is_flagged() {
+    let repo = Repo::new("agent-docs-coders", true);
+    track_every_pin(&repo, &[]);
+    repo.git(&["add", "."]);
+    assert!(tree(&repo.0).expect("git lists the tree").is_empty());
+    let drifted = agent_md("coder-haiku").replace("Body.", "Another body.");
+    repo.file(".claude/agents/coder-haiku.md", &drifted);
+    let found = tree(&repo.0).expect("git lists the tree");
+    assert_eq!(rules(&found), [AGENT], "{found:?}");
+    assert_eq!(found[0].path, ".claude/agents/coder-haiku.md");
+    assert!(found[0].message.contains("differs from `coder.md`"));
+}
+
+#[test]
+fn the_settings_rule_holds_in_the_tree_with_a_wrong_pin_flagged() {
+    let repo = Repo::new("agent-docs-settings", true);
+    track_every_pin(&repo, &[]);
+    repo.file(
+        ".claude/agents/reviewer.md",
+        &agent_md("reviewer").replace("model: opus", "model: sonnet"),
+    );
     repo.file(
         ".claude/settings.json",
         "{\n  \"model\": \"fable\",\n  \"effortLevel\": \"xhigh\"\n}\n",
@@ -164,13 +180,13 @@ fn the_three_reviewers_share_one_body_and_the_settings_hold_the_rule() {
     assert_eq!(
         at,
         [
-            (".claude/agents/reviewer-haiku.md", 6),
+            (".claude/agents/reviewer.md", 4),
             (".claude/settings.json", 2),
             (".claude/settings.json", 3)
         ],
         "{found:?}"
     );
-    assert!(found[0].message.contains("differs from `reviewer.md`"));
+    assert!(found[0].message.contains("pinned to `model: opus`"));
     assert!(found[1].message.contains("not used in this project"));
 }
 

@@ -201,8 +201,10 @@ the tile.
   masks nest, each edge of the intersection keeps the feather of the mask it came
   from, so a soft list inside a hard panel fades only at the list's own edges.
 - **`Mask`** (#428) — Unity's `Mask`: the subtree *below* the entity is clipped to
-  the entity's own graphic — its `Image` (texture alpha times colour alpha), else
-  its `Shape` (#425: the SDF's antialiased coverage), else its rect. An `Ellipse`
+  the entity's own graphic — its `Image` (texture and gradient-stop alpha), else
+  its `Shape` (#425: the SDF's antialiased coverage), else its rect. It decides
+  *where* the subtree shows, not how faded it is: the flat colour alpha and the
+  `CanvasGroup` alpha are not coverage, so a translucent pane keeps solid children. An `Ellipse`
   Shape or a circle sprite makes a round minimap — an `Image` showing
   `"rt:minimap"` under it — a soft-edged sprite a feathered one, a `Filled` radial
   image or a `Ring` arc a radial wipe.
@@ -240,7 +242,7 @@ entity's laid-out rect (after rotation and scale). Adding one also adds a
 | `font_size` | The **em** size in reference units (as in Unity and CSS). |
 | `color` | Fill, display-space RGBA with straight alpha. |
 | `alignment` | Where the block sits in the rect: Unity's nine anchors, `TopLeft` … `BottomRight`. Each line aligns horizontally on its own. |
-| `wrap` | Break lines at word boundaries to fit the rect's width (a word wider than the rect breaks between characters). Off: only `\n` breaks. |
+| `wrap` | Break lines at spaces to fit the rect's width (a word wider than the rect breaks between characters). A no-break space (U+00A0, U+2007, U+202F) never breaks: `10\u{a0}km` stays on one line. Off: only `\n` breaks. |
 | `overflow` | `Overflow` spills past the rect. `Truncate` keeps only the lines that fit its height entirely (and, unwrapped, cuts characters past its right edge). `Ellipsis` truncates and ends the last kept line with `…` (`...` if the font lacks it). |
 | `line_spacing` | Line pitch multiplier (1 = the font's ascent + descent + line gap). |
 | `letter_spacing` | Extra advance per character, in ems (once per cluster: see *Shaping*). |
@@ -739,7 +741,8 @@ Each widget's inspector fields (its script's `fields` schema) and owner API:
 
 - **Button** — clicks with the left button, or Enter while focused. Its state
   colours are the `Selectable`'s ColorTint on its own Image.
-- **Toggle** — `Background/Checkmark` fades in and out with a `Tween`. Clicking
+- **Toggle** — `Background/Checkmark` fades in and out with a `Tween`, snapping to the state on every
+  (re)activation, since a deactivated entity's tweens stop. Clicking
   the label toggles too. Under an ancestor carrying `toggle_group.lua` it is a
   radio button: the group keeps at most one on (exactly one unless
   `allow_switch_off`; clicking the on one then does nothing). **Toggle Group** in

@@ -77,7 +77,8 @@ nothing to wait for.
   the refusal names each missing gate and its command. A gate stamps only the
   commit it ran on, so **commit before the gates, not after**: a gate run on
   uncommitted edits stamps nothing usable. A merge of `main` with no hand edit
-  keeps the stamps (*Update once, last*).
+  keeps the stamps (*Update once, last*). A refusal is never a reason to stand
+  down: run each gate it names, one call apiece, and ready again.
 - For a proof run on a draft, dispatch the workflow on the branch instead of
   readying: `gh workflow run ci.yml --ref <branch>` (without `gh`, the GitHub MCP
   `actions_run_trigger` does the same). It runs the gates and nothing else.
@@ -165,8 +166,7 @@ What cloud coders' run logs taught; each one cost a coder real time.
   6. `make test PART=<part>`, one call each, for each part in the order
      `default`, `dev1`, `dev2`, `dev3`, `dev4`, `doc`: the default suite, the
      `dev` suite in quarters, the doctests, each about five minutes on a warm build
-     at most. A red CI shard `build-test (dev, k/2)` is parts `dev<k>` and
-     `dev<k+2>`.
+     at most. A red CI shard `build-test (dev, k/4)` is part `dev<k>`.
   On a warm branch, after an edit, one call per gate (and per part of `make
   test`) is enough.
 - **Run each heavy gate once, into a log, then grep it**:
@@ -282,6 +282,10 @@ Beyond what changed, why, the effect and the decisions:
   or two sentences. Say what you did *not* check (motion, a real GPU, cost, taste):
   those stay under *For a human*. Your look catches broken; the operator judges
   good. The independent review treats a missing line as a finding.
+- **A branch that touches `engine/shaders/` runs `make shader-cost BASE=origin/main`**
+  (`docs/testing.md`, *Shader size*) and pastes its **flagged rows** into the PR, or says
+  none were flagged. A flagged shader grew past 10% compiled: name the desktop timing
+  it needs under *For a human*. A signal: it never blocks a ready.
 - **A change that is visible or plays differently is proved on the test game
   that covers it** (`make game-test NAME=<game>`, `docs/testing.md`, *Test
   games*), and the `Looked at` line names the game and its shots. If no game
@@ -325,3 +329,6 @@ Beyond what changed, why, the effect and the decisions:
   raises no event, so the comment is what `make queue-events` passes to the
   orchestrator; never open it with `Brief` or `Context update`, which it skips
   as the orchestrator's own), and stop.
+- **A session that stood down is finished.** A later comment on its pull request
+  or issue is not addressed to it: a fresh session takes any next round, so it
+  neither pushes nor edits the description again.

@@ -1,6 +1,7 @@
 mod blend;
 mod inspected;
 mod projection;
+mod realtime;
 mod set;
 mod volume;
 
@@ -10,7 +11,8 @@ use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
 use super::sh::Sh9;
-pub use blend::{PreparedProbes, ProbeBlend};
+pub use blend::{BlendInputs, PreparedProbes, ProbeBlend};
+pub use realtime::{listed, ProbeMode, ProbeRenders, RefreshMode};
 pub use set::ReflectionProbeSet;
 pub use volume::ProbeFrame;
 
@@ -59,6 +61,10 @@ pub struct ReflectionProbe {
     pub irradiance: Option<Sh9>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub fallback: bool,
+    #[serde(skip_serializing_if = "is_default")]
+    pub mode: ProbeMode,
+    #[serde(skip_serializing_if = "is_default")]
+    pub refresh_mode: RefreshMode,
 }
 
 impl Default for ReflectionProbe {
@@ -95,6 +101,8 @@ impl ReflectionProbe {
             manual: false,
             irradiance: None,
             fallback: false,
+            mode: ProbeMode::Baked,
+            refresh_mode: RefreshMode::EveryFrame,
         }
     }
 
@@ -133,6 +141,16 @@ pub const DEFAULT_RADIUS: f32 = 5.0;
 /// Metres: the floor on a radius and on the fade span `past_influence` divides by.
 pub(super) const MIN_RADIUS: f32 = 0.01;
 
+impl ReflectionProbe {
+    pub fn is_realtime(&self) -> bool {
+        self.mode == ProbeMode::Realtime
+    }
+}
+
+fn is_default<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
+}
+
 fn is_identity(q: &Quat) -> bool {
     *q == Quat::IDENTITY
 }
@@ -164,6 +182,9 @@ mod projection_far_tests;
 #[cfg(test)]
 #[path = "projection_tests.rs"]
 mod projection_tests;
+#[cfg(test)]
+#[path = "realtime_tests.rs"]
+mod realtime_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

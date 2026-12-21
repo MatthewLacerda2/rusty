@@ -6,6 +6,7 @@ use crate::draw::batch::DrawItem;
 use crate::draw::proxy_volume;
 use crate::draw::visibility::{CameraCulls, ViewCull};
 use crate::gpu::draw_buffers::{push_palette, JointMatrix};
+use crate::lod::{packed_proxy, LodSelection};
 use crate::motion::{track, MotionHistory};
 use crate::{Frustum, InstanceData, Renderer};
 use rusty_scene::Scene;
@@ -18,6 +19,8 @@ pub(crate) struct CameraSolids<'a> {
     pub transparent: &'a mut Vec<(DrawItem, TransparentOrder)>,
     pub joints: &'a mut Vec<JointMatrix>,
     pub proxies: &'a mut proxy_volume::Frame,
+    /// The camera's LOD selection, for `LodLevel`.
+    pub lod: &'a LodSelection,
     pub tested: Option<&'a mut Vec<(u32, (Vec3, Vec3))>>,
 }
 
@@ -171,11 +174,13 @@ impl Renderer {
         let mut instance = InstanceData::of(object.slot);
         instance.reflection_probe = self.reflection_probes.probe_for(centre);
         let use_sh = self.retained.objects.get(object.slot).use_sh == 1;
+        let mut volume = 0;
         // A capture bakes the probes a proxy volume samples, so it binds none.
         if use_sh && !self.capture.static_only {
             let at = (object.world, object.local_aabb);
-            instance.proxy_volume = self.proxy_volumes.push(scene, id, at, out.proxies);
+            volume = self.proxy_volumes.push(scene, id, at, out.proxies);
         }
+        instance.proxy_volume = packed_proxy(volume, out.lod.level(id));
         let bone_base = push_palette(out.joints, palette);
         if let Some(history) = history.as_deref_mut().filter(|_| object.writes_velocity()) {
             let pose = (object.world, palette);

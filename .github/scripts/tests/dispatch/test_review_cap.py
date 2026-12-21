@@ -113,7 +113,7 @@ class Post(unittest.TestCase):
 
 
 PULLS = [{"number": 105, "head": {"ref": "9-x"}, "draft": True}]
-ROUND = {**BRIEF, "body": "Brief\n\nRound: review\nBranch: `9-x`."}
+ROUND = {**BRIEF, "body": "Brief\n\nRound: review\nTouches: x\nBranch: `9-x`."}
 
 
 class Coder(unittest.TestCase):
@@ -126,7 +126,7 @@ class Coder(unittest.TestCase):
 
     def test_other_rounds_and_a_pull_request_under_the_cap_launch(self):
         self.assertEqual(CoderFake(comments=[ROUND], pulls=PULLS, threads={105: reviews("round", "hold")}).run("9")[0], 0)
-        ci = {**BRIEF, "body": "Brief\n\nRound: ci"}
+        ci = {**BRIEF, "body": "Brief\n\nRound: ci\nTouches: x"}
         self.assertEqual(CoderFake(comments=[ci], pulls=PULLS, threads={105: reviews("round", "round", "hold")}).run("9")[0], 0)
 
 

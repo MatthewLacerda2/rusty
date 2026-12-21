@@ -1,7 +1,8 @@
-"""Which model a cloud coder runs on, and why (#1726, #2490, #2630, #2824).
+"""Which model a coder runs on, cloud or local, and why (#1726, #2490, #2630, #2824, #2891).
 
 The operator's rule (#2824): **Sonnet by default, Opus where the risk is named,
-Haiku for mechanical work**, and tighten where it fails (`make model-report`).
+Haiku where the code already shows how** (#2891), and tighten where it fails
+(`make model-report`).
 Sonnet's briefed issues came back 0.76 review rounds each against 1.17 for the
 rest, at half of Opus's price per token; this is not banking software, and a
 little more breakage, fixed by the review loop, is worth the price. [`choose`]
@@ -13,13 +14,20 @@ applies it, first match wins:
    the wrong coder.
 2. **A model label** ([`labelled`]), set by whoever writes or briefs the issue:
    `haiku`, `sonnet` or `opus`. Two on one issue are refused, naming both.
-3. **Opus, by risk read from the issue** ([`risk`]): the `architecture` label
+   `haiku` is how Haiku gets its work (#2891): the operator prices Haiku 5.5 a
+   little under Sonnet 5.5, the gap wider than Sonnet's to Opus, so it takes what
+   follows something already on `main` with its tests named and nothing to
+   design, find out or measure (`issue-batch`, *Model labels*, has the test).
+   That is a judgement of the issue, not of its paths, so it is a label and no
+   rule here; read before rule 3, it says a change on a risky path is mechanical.
+3. **Opus, by risk read from the issue and the brief it launches on** ([`risk`], #2850): the `architecture` label
    (the work is mostly design choices); a path the body names under
    `dispatch/sensitive.py`'s table or a `//! stored-format:` marker, the very
    paths `make review-level` asks the reviewer to read hardest; a path whose
    directory `main` does not have, which is a new module, whose groundwork is
    Opus's ([`new_directory`]). Issues name code by path (CLAUDE.md), which is
-   what makes this readable from the body. Only a path whose first segment is a
+   what makes this readable from the body; a brief's required `Touches:` line names the paths
+   its coder edits, so it counts too (the reason says `touches`), and no other line of the brief does. Only a path whose first segment is a
    top-level directory of `main` is read, so a path relative to a module
    (`dispatch/model.py`) or a URL is never taken for a new one.
 4. **Haiku** for an issue whose only kind label ([`KINDS`]) is `documentation`,
@@ -28,6 +36,12 @@ applies it, first match wins:
 
 A coder keeps its model for every round: the review loop is capped at three
 reviews instead (`stage.REVIEWS`), never answered with a bigger model.
+
+**A local coder is picked the same way** (#2891): `make coder ARGS=--local`
+(`launch.local`) answers the `Agent` tool's `subagent_type` pinned to the model
+([`CODERS`]). It was pinned to Opus before, for no reason but that nothing asked
+[`choose`]: a branch is local because it needs the machine, which says nothing
+about how hard its code is.
 
 **What is refused, never clamped** ([`launchable`]): only the ids in [`MODELS`]
 launch, at an effort in [`EFFORTS`]. Fable, `xhigh` and `max` exit with an error
@@ -41,7 +55,7 @@ orchestrator's to write, refused unless forced.
 
 [`choose`] answers the model and the reason, which `make coder` prints (its dry
 run too); a real launch records it on the issue as [`launch_line`], the machine
-line `make model-report` and the reviewer's model read back ([`parse_launch`]).
+line `make model-report` reads back ([`parse_launch`]).
 """
 
 from __future__ import annotations
@@ -65,8 +79,11 @@ HAIKU = "claude-haiku-5-5"
 #: What a `Model:` line or a model label may name, and the id it launches.
 MODELS = {"haiku": HAIKU, "opus": MODEL, "sonnet": SONNET}
 
-#: The `reviewer` definition (`.claude/agents/`) that runs on each model: the coder's model reviews its code.
-REVIEWERS = {MODEL: "reviewer", SONNET: "reviewer-sonnet", HAIKU: "reviewer-haiku"}
+#: The local `coder` definition (`.claude/agents/`) that runs on each model (#2891).
+CODERS = {MODEL: "coder", SONNET: "coder-sonnet", HAIKU: "coder-haiku"}
+
+#: The `reviewer` definition (`.claude/agents/`): every review runs on Opus (`MODEL`), whatever model wrote the code.
+REVIEWER = "reviewer"
 
 #: What is refused by name: dearer than the rule allows (#2824).
 REFUSED = ("fable",)
@@ -87,6 +104,7 @@ MODEL_LINE = re.compile(r"[ \t]*Model:[ \t]*(\S*)[ \t]*", re.IGNORECASE)
 FENCE = re.compile(r"[ \t]*(```|~~~)")
 
 #: A repository path in prose: segments joined by `/`, not inside a URL or a longer word.
+TOUCHES = re.compile(r"^[ \t>*_-]*Touches[*_]*[ \t]*:[*_ \t]*(\S.*)$", re.IGNORECASE | re.MULTILINE)
 PATH = re.compile(r"(?<![\w./:-])((?:\.github|[A-Za-z_][\w-]*)(?:/[\w.-]+)+/?)")
 
 #: The record a launch posts on its issue (#2824): `Launch: <model id> (<reason>)`.
@@ -179,18 +197,32 @@ def new_directory(path: str, dirs: frozenset[str]) -> str | None:
     return None if folder in dirs else folder
 
 
-def risk(issue: dict, tree: Callable[[], Tree]) -> str | None:
-    """Why the issue is Opus's by rule 3, or `None`; `tree` is read only when the body names a path."""
+def touches(brief: str) -> str | None:
+    """The text of the brief's `Touches:` line (the paths its coder edits), or `None` without one."""
+    found = TOUCHES.search(brief or "")
+    return found.group(1) if found else None
+
+
+def own_paths(brief: str) -> list[str]:
+    """The paths on the brief's `Touches:` line: the rest of a brief names other coders' files
+    (`Siblings in flight:`) or context (`Builds on:`), which are not this coder's to touch."""
+    return named_paths(touches(brief) or "")
+
+
+def risk(issue: dict, tree: Callable[[], Tree], brief: str = "") -> str | None:
+    """Why the issue is Opus's by rule 3, or `None`; the issue body is read first, then the `brief`
+    the launch runs on. `tree` is read only when either names a path."""
     if ARCHITECTURE in board.names(issue.get("labels")):
         return f"labelled `{ARCHITECTURE}`"
-    paths = named_paths(issue.get("body") or "")
+    paths = [(path, "") for path in named_paths(issue.get("body") or "")]
+    paths += [(path, " touched") for path in own_paths(brief) if path not in dict(paths)]
     read = tree() if paths else None
-    for path in paths:
+    for path, where in paths:
         if reasons := sensitive.reasons_for(path, read.markers):
-            return f"names `{path}`, under {reasons[0]}"
-    for path in paths:
+            return f"{'touches' if where else 'names'} `{path}`, under {reasons[0]}"
+    for path, where in paths:
         if folder := new_directory(path, read.dirs):
-            return f"names `{path}`, whose directory `{folder}/` main does not have"
+            return f"{'touches' if where else 'names'} `{path}`, whose directory `{folder}/` main does not have"
     return None
 
 
@@ -198,14 +230,14 @@ def documentation_only(issue: dict) -> bool:
     return set(KINDS) & board.names(issue.get("labels")) == {DOCUMENTATION}
 
 
-def choose(issue: dict, *, force: bool = False, tree: Callable[[], Tree] = main_tree) -> Choice:
+def choose(issue: dict, *, force: bool = False, tree: Callable[[], Tree] = main_tree, brief: str = "") -> Choice:
     """The model #`issue`'s coder runs on and why, by the module's five rules; `force` is
-    `make coder ARGS=--force`. Raises `ValueError` for a refused `Model:` line or two model labels."""
+    `make coder ARGS=--force`; `brief` is the text of the `Brief` comment the launch runs on, read by rule 3 too. Raises `ValueError` for a refused `Model:` line or two model labels."""
     if (name := asked(issue)) is not None:
         return Choice(MODELS[name], f"the issue's `Model: {name}` line")
     if (name := labelled(issue)) is not None:
         return Choice(MODELS[name], f"labelled `{name}`")
-    if why := risk(issue, tree):
+    if why := risk(issue, tree, brief):
         return Choice(MODEL, why)
     if force and documentation_only(issue):
         return Choice(HAIKU, f"labelled `{DOCUMENTATION}` alone and forced to a coder")

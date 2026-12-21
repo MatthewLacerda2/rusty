@@ -5,7 +5,7 @@
 request's review loop stands (`dispatch/stage.py`):
 
 - **bare: start the shepherd**, a one-off cloud routine
-  whose session follows `.claude/agents/shepherd.md` for PR #N, on the coder's model (Opus when no `Launch:` record names it, `dispatch/reviewer.py`)
+  whose session follows `.claude/agents/shepherd.md` for PR #N, on Opus, whatever model wrote the code
   (`dispatch/shepherd.py`). It refuses (exit 1) when the loop has nothing to do
   (a stop: why is said) or a shepherd for #N is still in flight, and answers
   exit 3 when [`shepherd.CAP`] are in flight already: the quiet watch asks
@@ -13,7 +13,7 @@ request's review loop stands (`dispatch/stage.py`):
   ready with no standing verdict; the orchestrator or the operator may run it
   by hand, and the `queue` label and `Needs:` still override what it decides.
   Needs the `claude` CLI signed in to claude.ai (`dispatch/remote.py`), as
-  `make coder` does, and `RUSTY_CLOUD_ENV` when no coder routine exists yet.
+  `make coder` does.
 - **`--stage`: where the loop stands**, one line, `stage: review|reread|stop:
   <why> (rounds sent: K of 2); head <sha>`, the full head to review and to
   name in `--reviewed`; the shepherd's session runs it at its start and
@@ -52,7 +52,7 @@ import sys
 from datetime import datetime, timezone
 
 import ghrest
-from dispatch import brief, launch, remote, reviewer, stage
+from dispatch import launch, remote, stage
 from dispatch import shepherd as routine
 from dispatch.routine import ROUTINES_URL
 from merging.queue import verdicts
@@ -217,10 +217,7 @@ def start(number: int, pull: dict, found: stage.Stage, call, gh, repository: str
         say(f"{len(flying)} shepherds in flight, the cap is {routine.CAP}: "
             f"{', '.join(f'#{n}' for n in sorted(flying))}; ask again when one posts its record")
         return 3
-    picked = reviewer.choose(pull, lambda n: ghrest.pages(gh, f"repos/{repository}/issues/{n}/comments"))
-    say(f"#{number} is reviewed on {picked.model}: {picked.why}")
-    made = routine.body(number, pull.get("title", ""), launch.environment_id(env, listed), repository, now,
-                        model=picked.model)
+    made = routine.body(number, pull.get("title", ""), launch.environment_id(env), repository, now)
     if dry:
         print(json.dumps(made, indent=2))
         say(f"dry run: nothing created; #{number} {told(found)}")
@@ -256,9 +253,6 @@ def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = N
     try:
         return start(number, pull, found, call, gh, repository, now or datetime.now(timezone.utc),
                      os.environ if env is None else env, "--dry-run" in opts)
-    except brief.Refused as refused:
-        say(f"refused: {refused}")
-        return 1
     except remote.RemoteError as failed:
         say(str(failed))
         return 2

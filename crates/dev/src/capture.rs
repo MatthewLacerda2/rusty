@@ -112,6 +112,26 @@ impl CaptureHost {
         Ok(Some(frame))
     }
 
+    /// `Harness.Mean`: the mean colour (0 to 255) of a rectangle of the last drawn frame, as the
+    /// PNG holds it: display-encoded, after the post effects and tonemapping.
+    pub fn mean_rgb(&self, x: u32, y: u32, width: u32, height: u32) -> Result<[f64; 3], String> {
+        let (Some(renderer), Some(view)) = (self.renderer.as_ref(), self.view.as_ref()) else {
+            return Err("capture host has no rendered frame to read".to_string());
+        };
+        let target = view
+            .color_target()
+            .ok_or_else(|| "capture view owns no colour target".to_string())?;
+        let size = view.size();
+        let pixels = readback::read_texture_rgba8(
+            &renderer.device,
+            &renderer.queue,
+            target,
+            size.width,
+            size.height,
+        );
+        region_mean(&pixels, (size.width, size.height), (x, y, width, height))
+    }
+
     pub fn write_png(&self, path: impl AsRef<Path>) -> Result<(), String> {
         let (Some(renderer), Some(view)) = (self.renderer.as_ref(), self.view.as_ref()) else {
             return Err("capture host has no rendered frame to write".to_string());
@@ -129,6 +149,36 @@ impl CaptureHost {
         );
         readback::write_png(path, size.width, size.height, &pixels)
     }
+}
+
+/// The mean of the RGBA8 `pixels` (`size` wide and high) inside `rect` = (x, y, width, height).
+fn region_mean(
+    pixels: &[u8],
+    size: (u32, u32),
+    rect: (u32, u32, u32, u32),
+) -> Result<[f64; 3], String> {
+    let (x, y, width, height) = rect;
+    let (x1, y1) = (
+        x.saturating_add(width).min(size.0),
+        y.saturating_add(height).min(size.1),
+    );
+    if x >= x1 || y >= y1 {
+        return Err(format!(
+            "the rectangle {width}x{height} at ({x}, {y}) is empty or outside the {}x{} frame",
+            size.0, size.1
+        ));
+    }
+    let mut sum = [0.0f64; 3];
+    for row in y..y1 {
+        for col in x..x1 {
+            let at = (row as usize * size.0 as usize + col as usize) * 4;
+            for (channel, total) in sum.iter_mut().enumerate() {
+                *total += f64::from(pixels[at + channel]);
+            }
+        }
+    }
+    let count = f64::from((x1 - x) * (y1 - y));
+    Ok(sum.map(|total| total / count))
 }
 
 #[cfg(test)]

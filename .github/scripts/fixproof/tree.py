@@ -48,17 +48,23 @@ def changes(git: Git, root: Path, base: str, head: str) -> list[tuple[str, str]]
     return found
 
 
-def module_name(path: str) -> str:
-    """The name a `mod` line gives the Rust file at `path`."""
-    p = PurePosixPath(path)
-    return p.parent.name if p.name == "mod.rs" else p.stem
+def resolves_to(declaring: str, name: str, path: str) -> bool:
+    """Whether a plain `mod <name>;` in the file at `declaring` names the file at
+    `path`, by Rust's rules: beside a `mod.rs`, `lib.rs` or `main.rs` it is
+    `<dir>/<name>.rs` or `<dir>/<name>/mod.rs`; beside any other `foo.rs` it is
+    `<dir>/foo/<name>.rs` or `<dir>/foo/<name>/mod.rs`."""
+    d = PurePosixPath(declaring)
+    folder = d.parent if d.name in ("mod.rs", "lib.rs", "main.rs") else d.parent / d.stem
+    return PurePosixPath(path) in (folder / f"{name}.rs", folder / name / "mod.rs")
 
 
-def declaration(text: str, path: str) -> list[str] | None:
-    """The `mod` line in `text` that declares the file at `path`, with the attribute
-    lines above it, or `None`."""
+def declaration(text: str, path: str, declaring: str) -> list[str] | None:
+    """The `mod` line in `text`, the file at `declaring`, that declares the file at
+    `path`, with the attribute lines above it, or `None`. A `mod` under a
+    `#[path = "…"]` attribute is matched by that path's file name; a plain one by
+    [`resolves_to`]."""
     lines = text.splitlines()
-    name, base = module_name(path), PurePosixPath(path).name
+    base = PurePosixPath(path).name
     for i, line in enumerate(lines):
         mod = re.match(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;", line)
         if not mod:
@@ -68,7 +74,11 @@ def declaration(text: str, path: str) -> list[str] | None:
             top -= 1
         attrs = lines[top:i]
         named = [a for a in attrs if "path" in a and '"' in a]
-        if (named and any(a.split('"')[1].endswith(base) for a in named)) or (not named and mod.group(1) == name):
+        if named:
+            matched = any(a.split('"')[1].endswith(base) for a in named)
+        else:
+            matched = resolves_to(declaring, mod.group(1), path)
+        if matched:
             return lines[top:i + 1]
     return None
 
@@ -84,7 +94,7 @@ def declare(git: Git, tree: Path, head: str, path: str, sources: list[str]) -> s
         if PurePosixPath(src).parent not in (near, near.parent):
             continue
         code, text = git(["show", f"{head}:{src}"], tree)
-        lines = declaration(text, path) if code == 0 else None
+        lines = declaration(text, path, src) if code == 0 else None
         if not lines:
             continue
         target = tree / src

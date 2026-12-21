@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use super::{decode_bytes, wav};
+use super::{decode_whole, wav};
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Refresh {
@@ -25,7 +25,8 @@ impl Refresh {
 
 /// Convert every `.mp3` under `root` to a `.wav` beside it and remove the `.mp3`. One whose
 /// `.wav` sibling exists is left alone (never overwrite), as is one that fails to decode (maybe
-/// still being copied; the next refresh retries).
+/// still being copied; the next refresh retries) or has a damaged packet (converting would
+/// lose it; the `.mp3` still plays, minus that packet).
 pub fn refresh(root: &Path) -> Refresh {
     let mut mp3s = Vec::new();
     collect_mp3s(root, &mut mp3s);
@@ -62,7 +63,7 @@ pub fn resolve_clip_path(path: &str) -> Cow<'_, str> {
 /// cache drops the old one.
 fn convert(mp3: &Path, wav: &Path) -> Result<(), String> {
     let bytes = std::fs::read(mp3).map_err(|e| e.to_string())?;
-    let audio = decode_bytes(bytes)?;
+    let audio = decode_whole(bytes)?;
     let encoded = wav::encode(audio.channels, audio.sample_rate, &audio.samples);
     rusty_core::fs::written::write(wav, &encoded).map_err(|e| e.to_string())?;
     std::fs::remove_file(mp3).map_err(|e| e.to_string())
