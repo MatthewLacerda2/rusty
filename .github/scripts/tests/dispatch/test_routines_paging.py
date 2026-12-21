@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import unittest
 
-from dispatch import launch, remote
+from dispatch import launch, remote, running
+from tests.dispatch.test_running import FIRED, hub, pr
 
 
 def page(names: list[str], cursor: str | None = None) -> dict:
@@ -63,6 +64,14 @@ class Paging(unittest.TestCase):
         with self.assertRaisesRegex(remote.RemoteError, str(launch.MAX_PAGES)):
             launch.routines(api)
         self.assertEqual(len(api.calls), launch.MAX_PAGES)
+
+
+class LaterPages(unittest.TestCase):
+    def test_a_fired_coder_with_a_draft_on_page_two_is_counted(self):
+        api = Pages((200, page([f"rusty #{n} x" for n in range(100, 120)], cursor="c1")),
+                    (200, {"data": [FIRED], "has_more": False}))
+        counted, _ = running.coders(launch.routines(api), 0, hub([pr(2, True)]))
+        self.assertEqual([found["name"] for found, _ in counted], [FIRED["name"]])
 
 
 if __name__ == "__main__":

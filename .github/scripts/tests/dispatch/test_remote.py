@@ -9,13 +9,14 @@ from __future__ import annotations
 import json
 import sys
 import unittest
+from unittest import mock
 
 from dispatch import remote
 
 # A stand-in for `claude mcp serve`: answers `initialize`, then the tool call
 # the way the mode in argv says.
 FAKE = r'''
-import json, sys
+import json, os, sys
 mode = sys.argv[1]
 print("a log line, not the protocol", flush=True)
 for line in sys.stdin:
@@ -32,6 +33,8 @@ for line in sys.stdin:
         elif mode == "log":
             told = {"status": 200, "json": json.dumps({"next_cursor": None}), "summary": "[t] init: x"}
             result = {"content": [{"type": "text", "text": json.dumps(told)}]}
+        elif mode == "pid":
+            result = {"content": [{"type": "text", "text": json.dumps({"status": 200, "json": json.dumps({"pid": os.getpid()})})}]}
         elif mode == "garbage":
             result = {"content": [{"type": "text", "text": "not json"}]}
         else:
@@ -82,6 +85,66 @@ class Call(unittest.TestCase):
         request = json.loads(remote._request(2, "tools/call", {"name": "RemoteTrigger"}))
         self.assertEqual(request, {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
                                    "params": {"name": "RemoteTrigger"}})
+
+
+class Spawned:
+    """`subprocess.Popen`, remembering each process it started."""
+
+    real = remote.subprocess.Popen
+
+    def __init__(self):
+        self.started = []
+
+    def __call__(self, *args, **kwargs):
+        self.started.append(self.real(*args, **kwargs))
+        return self.started[-1]
+
+    def ended(self) -> bool:
+        return all(process.poll() is not None for process in self.started)
+
+
+class OneSession(unittest.TestCase):
+    """#2903: every page of a listing is answered by one process, which is always ended."""
+
+    def setUp(self):
+        self.spawned = Spawned()
+        patch = mock.patch.object(remote.subprocess, "Popen", self.spawned)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_one_process_serves_three_calls(self):
+        with remote.Session(serve("pid")) as session:
+            pids = {session.call({"action": "list"})[1]["pid"] for _ in range(3)}
+        self.assertEqual(len(pids), 1)
+        self.assertEqual(len(self.spawned.started), 1)
+
+    def test_the_process_is_ended_after_the_last_call(self):
+        with remote.Session(serve("ok")) as session:
+            session.call({"action": "list"})
+        self.assertTrue(self.spawned.ended())
+
+    def test_the_process_is_ended_on_an_error(self):
+        with self.assertRaises(remote.RemoteError), remote.Session(serve("refuse")) as session:
+            session.call({"action": "list"})
+        self.assertTrue(self.spawned.ended())
+
+    def test_the_process_is_ended_on_a_timeout(self):
+        hang = (sys.executable, "-c", "import time; time.sleep(60)")
+        with self.assertRaises(remote.RemoteError), remote.Session(hang, timeout=0.5):
+            pass
+        self.assertTrue(self.spawned.ended())
+
+    def test_the_process_is_ended_on_an_interrupt(self):
+        with self.assertRaises(KeyboardInterrupt), remote.Session(serve("ok")) as session:
+            session.call({"action": "list"})
+            raise KeyboardInterrupt
+        self.assertTrue(self.spawned.ended())
+
+    def test_a_fake_call_is_used_as_it_is(self):
+        fake = lambda arguments: (200, {})
+        with remote.reuse(fake) as ask:
+            self.assertIs(ask, fake)
+        self.assertEqual(self.spawned.started, [])
 
 
 if __name__ == "__main__":

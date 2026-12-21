@@ -31,8 +31,14 @@ MAX_PAGES = 50  # 1,000 routines at the API's 20 a page; the account holds a few
 
 def routines(call) -> list[dict]:
     """Every routine the account holds: the routines API answers in pages (`has_more`,
-    `next_cursor`), and each is followed. A page that fails raises, as the first does: a
-    partial list would under-count the running coders and fail the cap open."""
+    `next_cursor`), and each is followed, all through one `claude mcp serve` session
+    ([`remote.reuse`]). A page that fails raises, as the first does: a partial list would
+    under-count the running coders and fail the cap open."""
+    with remote.reuse(call) as ask:
+        return _pages(ask)
+
+
+def _pages(call) -> list[dict]:
     listed: list[dict] = []
     arguments: dict = {"action": "list"}
     for _ in range(MAX_PAGES):

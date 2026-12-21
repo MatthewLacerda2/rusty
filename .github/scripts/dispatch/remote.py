@@ -25,6 +25,7 @@ the summary ([`answer`]; `dispatch/runlog.py` reads it, #2452).
 
 from __future__ import annotations
 
+import contextlib
 import json
 import subprocess
 import threading
@@ -60,6 +61,82 @@ def _answer(stdout, ident: int) -> dict:
     raise RemoteError("claude mcp serve ended without answering")
 
 
+class Session:
+    """One `claude mcp serve` process answering any number of calls (#2903).
+
+    A start-up costs seconds, so a listing that follows many pages opens one session, not
+    one process a page. Every way out ends the process: a clean exit, an error, a timeout
+    (each request has its own [`TIMEOUT_SECONDS`]) and an interrupt.
+    """
+
+    def __init__(self, command: tuple[str, ...] = SERVE, timeout: float = TIMEOUT_SECONDS):
+        self.command, self.timeout, self.process, self.ident = command, timeout, None, 1
+
+    def __enter__(self) -> "Session":
+        try:
+            self.process = subprocess.Popen(list(self.command), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                            stderr=subprocess.DEVNULL, text=True)
+        except FileNotFoundError as missing:
+            raise RemoteError(f"{self.command[0]} is not installed: {missing}") from missing
+        try:
+            self._ask("initialize", {"protocolVersion": PROTOCOL, "capabilities": {},
+                                     "clientInfo": {"name": "rusty-dispatch", "version": "1"}})
+            self.process.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
+        except BaseException:
+            self.__exit__(None, None, None)
+            raise
+        return self
+
+    def __exit__(self, *_) -> None:
+        process = self.process
+        if process.stdin and not process.stdin.closed:
+            try:
+                process.stdin.close()
+            except OSError:
+                pass  # the pipe is already broken; the kill below is what ends it
+        process.kill()
+        process.wait()
+        process.stdout.close()
+
+    def _ask(self, method: str, params: dict) -> dict:
+        """One request and its answer, killed if it outlasts the timeout."""
+        ident, self.ident = self.ident, self.ident + 1
+        timer = threading.Timer(self.timeout, self.process.kill)
+        timer.start()
+        try:
+            self.process.stdin.write(_request(ident, method, params))
+            self.process.stdin.flush()
+            return _answer(self.process.stdout, ident)
+        except (BrokenPipeError, OSError) as broken:
+            raise RemoteError(f"claude mcp serve: {broken}") from broken
+        finally:
+            timer.cancel()
+
+    def answer(self, arguments: dict) -> tuple[int, object, str]:
+        """[`answer`] on this session."""
+        result = self._ask("tools/call", {"name": "RemoteTrigger", "arguments": arguments})
+        text = "".join(part.get("text", "") for part in result.get("content") or [])
+        if result.get("isError"):
+            raise RemoteError(f"RemoteTrigger refused the call: {text}")
+        try:
+            told = json.loads(text)
+            body = told.get("json")
+            return int(told["status"]), json.loads(body) if body else None, str(told.get("summary") or "")
+        except (json.JSONDecodeError, KeyError, TypeError, ValueError) as odd:
+            raise RemoteError(f"RemoteTrigger answered something unexpected: {text[:300]}") from odd
+
+    def call(self, arguments: dict) -> tuple[int, object]:
+        """[`call`] on this session."""
+        status, body, _ = self.answer(arguments)
+        return status, body
+
+
+def reuse(ask):
+    """A context yielding the callable that answers a run of calls: one [`Session`] when `ask`
+    is [`call`] (every page of a listing shares one process), else `ask` itself, a fake."""
+    return Session() if ask is call else contextlib.nullcontext(ask)
+
+
 def call(arguments: dict, command: tuple[str, ...] = SERVE, timeout: float = TIMEOUT_SECONDS) -> tuple[int, object]:
     """Run `RemoteTrigger` with `arguments`; the HTTP status and the parsed body.
 
@@ -74,38 +151,5 @@ def call(arguments: dict, command: tuple[str, ...] = SERVE, timeout: float = TIM
 def answer(arguments: dict, command: tuple[str, ...] = SERVE,
            timeout: float = TIMEOUT_SECONDS) -> tuple[int, object, str]:
     """[`call`], and the answer's `summary` text too (`""` when it has none)."""
-    try:
-        process = subprocess.Popen(list(command), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                   stderr=subprocess.DEVNULL, text=True)
-    except FileNotFoundError as missing:
-        raise RemoteError(f"{command[0]} is not installed: {missing}") from missing
-    timer = threading.Timer(timeout, process.kill)
-    timer.start()
-    try:
-        process.stdin.write(_request(1, "initialize", {
-            "protocolVersion": PROTOCOL, "capabilities": {},
-            "clientInfo": {"name": "rusty-dispatch", "version": "1"}}))
-        process.stdin.flush()
-        _answer(process.stdout, 1)
-        process.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
-        process.stdin.write(_request(2, "tools/call", {"name": "RemoteTrigger", "arguments": arguments}))
-        process.stdin.flush()
-        result = _answer(process.stdout, 2)
-    except (BrokenPipeError, OSError) as broken:
-        raise RemoteError(f"claude mcp serve: {broken}") from broken
-    finally:
-        timer.cancel()
-        if process.stdin and not process.stdin.closed:
-            process.stdin.close()
-        process.kill()
-        process.wait()
-        process.stdout.close()
-    text = "".join(part.get("text", "") for part in result.get("content") or [])
-    if result.get("isError"):
-        raise RemoteError(f"RemoteTrigger refused the call: {text}")
-    try:
-        told = json.loads(text)
-        body = told.get("json")
-        return int(told["status"]), json.loads(body) if body else None, str(told.get("summary") or "")
-    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as odd:
-        raise RemoteError(f"RemoteTrigger answered something unexpected: {text[:300]}") from odd
+    with Session(command, timeout) as session:
+        return session.answer(arguments)
