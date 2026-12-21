@@ -144,6 +144,26 @@ fn register_harness_actions(lua: &Lua, harness: &Shared, t: &mlua::Table) -> Lua
         })?,
     )?;
 
+    // Mean(x, y, w, h) -> r, g, b: nothing without a drawn frame (no GPU adapter).
+    let h = Rc::clone(harness);
+    t.set(
+        "Mean",
+        lua.create_function(move |_, (x, y, w, hgt): (u32, u32, u32, u32)| {
+            let h = h.borrow();
+            if !h.has_frame() {
+                return Ok(mlua::MultiValue::new());
+            }
+            let [r, g, b] = h
+                .mean_rgb(x, y, w, hgt)
+                .map_err(mlua::Error::RuntimeError)?;
+            Ok(mlua::MultiValue::from_vec(vec![
+                mlua::Value::Number(r),
+                mlua::Value::Number(g),
+                mlua::Value::Number(b),
+            ]))
+        })?,
+    )?;
+
     let h = Rc::clone(harness);
     t.set(
         "Render",

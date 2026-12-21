@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use super::{engine_hash, fingerprint, recipe_path, refresh_against, Refresh};
-use crate::compose::MODULES;
+use crate::compose::files;
 use crate::recipe::{BlockSel, PassKind, ShaderRecipe};
 use crate::{bake_recipe, validate::validate};
 
@@ -16,7 +16,7 @@ pub(crate) fn engine_copy(tag: &str) -> (PathBuf, String) {
 /// `engine_hash` caches per directory, so a changed engine is a second copy, never an
 /// edit of the first.
 pub(crate) fn copy_engine(engine: &Path) -> String {
-    for name in MODULES.iter().chain(&["shader.wgsl"]) {
+    for name in files().iter().map(String::as_str).chain(["shader.wgsl"]) {
         let to = engine.join(name);
         std::fs::create_dir_all(to.parent().unwrap()).unwrap();
         std::fs::copy(format!("{}/{name}", crate::engine_shader_dir()), to).unwrap();
