@@ -53,7 +53,7 @@ from pathlib import Path
 from merging.watch import tenancy
 
 MAIN_TREE = "bench-main"
-# `make test-gpu PR=`'s one warm tree (`bench/gpu_tree.py`, #2934): re-pointed per PR, kept like `bench-main`.
+# `make test-gpu PR=`'s one tree (`bench/gpu_tree.py`, #2934): re-pointed per PR, kept by name like `bench-main`.
 GPU_TREE = "test-gpu"
 
 # How a run's worktree lock reads; the PID follows.

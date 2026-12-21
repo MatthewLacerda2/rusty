@@ -163,15 +163,6 @@ class Tree(unittest.TestCase):
         repo.run()
         self.assertEqual((tree / "b.txt").stat().st_mtime_ns, old)
 
-    def test_cargo_lock_changing_since_the_last_build_is_seen(self):
-        repo = Repo()
-        tree, head = repo.run()
-        (tree / "target" / "debug").mkdir()
-        self.assertFalse(gpu_tree.toolchain_changed(tree, head))
-        new = commit(repo.origin, {"Cargo.lock": "2\n"}, "lock bump")
-        git(repo.root, "fetch", "-q", "origin", new)
-        self.assertTrue(gpu_tree.toolchain_changed(tree, new))
-
 
 if __name__ == "__main__":
     unittest.main()

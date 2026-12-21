@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""`pr-tree.py N [-- CMD...]` — PR #N's head merged with `main` in the one warm GPU-test tree (#2934).
+"""`pr-tree.py N [-- CMD...]` — PR #N's head merged with `main` in the one GPU-test tree (#2934).
 
 `make test-gpu PR=<n>` runs here: the tree `test-gpu` under `.claude/worktrees/`
 holds the PR's head (read from origin's `refs/pull/<n>/head` by sha) with `main`
 merged in, as one commit built locally (never pushed) and checked out once; both are
 proved ancestors of the tree's `HEAD` and the tree is clean, and `CMD` then runs in it, building into the tree's own `target/`.
-The build is kept for the next PR (`bench/gpu_tree.py` says how, and why a second
-run refuses while one holds the tree, and when the disk check deletes the build).
+A green run deletes the tree's `target/debug`, a red one keeps it (`bench/gpu_tree.py` says why,
+and why a second run refuses while one holds the tree).
 Without `CMD` it prints the tree's path and holds nothing afterwards.
 
 Exits 1 on a refusal or a failed fetch, merge or proof, printing nothing on

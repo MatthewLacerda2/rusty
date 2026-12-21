@@ -89,11 +89,16 @@ class TestGpu(unittest.TestCase):
         return subprocess.run(["make", "-n", "--no-print-directory", "test-gpu", *args], cwd=SCRIPTS.parent.parent,
                               capture_output=True, text=True, check=True).stdout
 
-    def test_a_pr_run_keeps_its_build_and_runs_the_tests_in_the_warm_tree(self):
+    def test_a_pr_run_runs_the_tests_in_the_one_tree(self):
         line = self.recipe("PR=5")
         self.assertIn("pr-tree.py 5 -- env RUSTY_REQUIRE_GPU=1", line)
         self.assertIn("cargo nextest run --locked --features dev -E 'group(gpu*)'", line)
-        self.assertNotIn("rm -rf", line, "a green run no longer deletes the build (#2934)")
+        self.assertNotIn("--profile", line, "lavapipe keeps the default profile's group of two")
+
+    def test_a_hardware_adapter_runs_four_at_once_and_lavapipe_keeps_two(self):
+        self.assertIn("--profile desktop", self.recipe("ADAPTER=NVIDIA"))
+        for adapter in ("llvmpipe", "lavapipe"):
+            self.assertNotIn("--profile", self.recipe(f"ADAPTER={adapter}"))
 
     def test_a_local_run_deletes_nothing(self):
         self.assertNotIn("rm -rf", self.recipe())

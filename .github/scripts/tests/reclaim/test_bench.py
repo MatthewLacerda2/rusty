@@ -39,7 +39,7 @@ class BenchTrees(unittest.TestCase):
             self.assertIn("warm main tree", why)
 
 
-    def test_the_warm_gpu_test_tree_is_kept_and_named(self):
+    def test_the_gpu_test_tree_is_kept_and_named(self):
         for locked in (None, "bench-ab pid 5"):
             action, why = judge("test-gpu", locked, alive=False)
             self.assertEqual(action, "keep")

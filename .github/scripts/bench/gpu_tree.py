@@ -1,18 +1,17 @@
-"""`make test-gpu PR=<n>`'s one warm tree (#2934).
+"""`make test-gpu PR=<n>`'s one tree (#2934).
 
-It used to check each PR's head out in a `pr-<n>-head` tree and delete that tree's
-`target/debug` after a green run, so seven runs in a batch were seven cold builds
-of the `dev` test profile, about 45 minutes each on the desktop. Now one tree,
-[`trees.GPU_TREE`], is re-pointed to each PR's head and its build is kept, so the
-next run recompiles only what the two heads differ by (as `bench-main` is kept
-for `make bench-ab`; `make reclaim` keeps it by name).
+It used to check each PR's head out in a `pr-<n>-head` tree. Now one tree,
+[`trees.GPU_TREE`], is re-pointed to each PR's head and `make reclaim` keeps it by
+name, as it keeps `bench-main`. Its `target/debug` is **not** kept after a green run
+(about 14 GB on a disk that runs near full, for under 4 minutes saved: the run is
+its tests, 43 minutes at two at a time and about 22 at four, `make test-gpu`'s
+`desktop` profile). A red run keeps the build for the fix's re-run.
 
 **The run proves the PR's head merged with `main`, exactly.** The head and `main`
 are fetched by sha ([`trees.fetch`]), the merge commit is built without touching
 the tree (`git merge-tree --write-tree`, then `git commit-tree` with both parents:
-[`merge_commit`]), and that one commit is checked out, so only the files that
-differ from the last run get new modification times and cargo rebuilds no more than
-that. A conflict refuses, saying to update the branch. Before the checkout the tree
+[`merge_commit`]), and that one commit is checked out. A conflict refuses, saying to
+update the branch. Before the checkout the tree
 is made clean ([`clean`]: a leftover `index.lock`, an open merge, `reset --hard`,
 `clean -fd`, never `-x`, so `target/` stays), and [`prove`] asks that `HEAD` holds
 both commits and `git status --porcelain` is empty *before* any test starts.
@@ -25,14 +24,9 @@ once naming the first's PID and PR, rather than swapping sources under a build.
 Any live `make bench-ab` (its timed-run lock), whatever PR it measures, refuses
 too: a build beside timed legs spoils them.
 
-**Disk** ([`disk`]), checked after the lock, the fetch and the merge commit (a
-wrong number, no network or a conflict costs nothing) and before the checkout. A
-warm run needs [`space.WARM_FREE`] free; a run whose `Cargo.lock` or
-`rust-toolchain.toml` differs from the commit the tree was last built at needs
-the cold figure, as does one whose warm `target/debug` is over
-[`space.WARM_MAX`] (deleted first, and said). When free space is short for the run's
-need, the warm build is deleted only if `free + build >= the cold need`, and said;
-otherwise the run refuses and keeps it.
+**Disk**: checked after the lock, the fetch and the merge commit (a wrong number,
+no network or a conflict costs nothing) and before the checkout, as the cold
+`dev` build's figure less what an unfinished run left built (`space.refusal`).
 """
 
 from __future__ import annotations
@@ -47,7 +41,6 @@ from bench import refuse, space, trees
 from merging.watch import lock as flock
 
 LOCK = "test-gpu.lock"
-BUILT_AT = ".built-at"  # in the tree's `target/`: the commit its build was last started at
 
 
 def hold(root: Path, pr: int):
@@ -104,51 +97,6 @@ def merge_commit(root: Path, pr: int, pr_sha: str, main_sha: str, git=trees.run)
                 "-m", f"test-gpu: PR #{pr} merged with main {main_sha[:9]}"]).strip()
 
 
-def toolchain_changed(tree: Path, sha: str, git=trees.run) -> bool:
-    """Does `Cargo.lock` or `rust-toolchain.toml` differ between the commit the tree was last built at and `sha`?
-    Unknown counts as yes."""
-    built = tree / "target" / BUILT_AT
-    if not (tree / "target" / "debug").exists():
-        return False
-    try:
-        old = built.read_text().strip()
-        git(["git", "-C", str(tree), "diff", "--quiet", old, sha, "--", "Cargo.lock", "rust-toolchain.toml"])
-    except (OSError, RuntimeError):
-        return True
-    return False
-
-
-def disk(root: Path, tree: Path, changed: bool, what: str, run, free=None) -> list[str]:
-    """The disk check; returns the lines saying what it deleted, raises `refused: ...` when the run does not fit.
-
-    The warm `target/debug` goes first when over [`space.WARM_MAX`]; then a warm run needs
-    [`space.WARM_FREE`] free, a cold one (`changed`, or the build gone) [`space.COLD_FREE`]. Short of its
-    need, the build is deleted only when `free + build` reaches the cold figure: else it stays."""
-    free = free or (lambda p: shutil.disk_usage(p).free)
-    base = root / ".claude" / "worktrees"
-    where = base if base.is_dir() else root
-    debug = tree / "target" / "debug"
-    said = []
-    build = space.du(debug, run)
-    if build > space.WARM_MAX:
-        shutil.rmtree(debug, ignore_errors=True)
-        said.append(f"the warm {debug} was {space.gib(build)}, over {space.gib(space.WARM_MAX)}: deleted, "
-                    f"this run builds it cold")
-        build = 0
-    need = space.WARM_FREE if build and not changed else space.COLD_FREE
-    left = free(where)
-    if left >= need:
-        return said
-    if build and left + build >= space.COLD_FREE:
-        shutil.rmtree(debug, ignore_errors=True)
-        said.append(f"{space.gib(left)} free is short for {what} (needs {space.gib(need)}): the warm {debug} "
-                    f"({space.gib(build)}) was deleted, this run builds it cold")
-        return said
-    kept = f"; deleting the warm {debug} ({space.gib(build)}) would not make room, so it stays" if build else ""
-    raise RuntimeError(f"refused: {space.gib(left)} free on the disk holding {base}, and {what} needs "
-                       f"{space.gib(need)}{kept}: {space.advice(root, run)}")
-
-
 def prove(tree: Path, pr_sha: str, main_sha: str, git=trees.run) -> str:
     """The tree's `HEAD`, once it holds both the PR's head and `main`'s and the tree is clean; else raises."""
     head = git(["git", "-C", str(tree), "rev-parse", "HEAD"]).strip()
@@ -180,21 +128,25 @@ def prepare(root: Path, pr: int, git=trees.run, run=subprocess.run, free=None) -
     main_sha, pr_sha = trees.fetch(pr, git, again=f"`make test-gpu PR={pr}`")
     merged = merge_commit(root, pr, pr_sha, main_sha, git)
     clean(tree, git)
-    for line in disk(root, tree, toolchain_changed(tree, merged, git), f"`make test-gpu PR={pr}`'s dev test build",
-                     run, free):
-        print(f"pr-tree: {line}", flush=True, file=sys.stderr)
+    said = space.refusal(root, [(tree, "debug")], f"`make test-gpu PR={pr}`'s dev test build", run, free)
+    if said:
+        raise RuntimeError(f"refused: {said}")
     trees.checkout(root, trees.GPU_TREE, merged, git)
     head = prove(tree, pr_sha, main_sha, git)
-    (tree / "target").mkdir(exist_ok=True)
-    (tree / "target" / BUILT_AT).write_text(head + "\n")
     return tree, head
 
 
 def run_tests(tree: Path, argv: list[str], handle=None) -> int:
     """`argv` in `tree`, building into its own `target/` (never an exported shared dir).
 
-    The child inherits the lock's descriptor, so the lock outlives a killed parent."""
+    The child inherits the lock's descriptor, so the lock outlives a killed parent. A green
+    run deletes `target/debug` and says so; a red one keeps it for the fix's re-run."""
     env = trees.build_env()
     env["CARGO_TARGET_DIR"] = str(tree / "target")
     keep = (handle.fileno(),) if handle is not None else ()
-    return subprocess.run(argv, cwd=tree, env=env, pass_fds=keep).returncode
+    code = subprocess.run(argv, cwd=tree, env=env, pass_fds=keep).returncode
+    if code == 0:
+        shutil.rmtree(tree / "target" / "debug", ignore_errors=True)
+        print(f"pr-tree: green, so {tree}/target/debug (the dev test build) is deleted; a re-run rebuilds it",
+              file=sys.stderr)
+    return code

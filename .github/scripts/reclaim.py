@@ -108,8 +108,8 @@ restarted into it.
 nothing. Its `main` tree (`bench.trees.MAIN_TREE`) is kept by its name, never
 judged finished: it is detached at an `origin/main` commit, and its warm
 release build is most of the next run's wait. `make test-gpu PR=`'s one
-warm tree (`bench.trees.GPU_TREE`, `test-gpu`) is kept the same way, named in
-the listing, since its dev test build is most of a run's wait (#2934). A PR's tree (`pr-<n>-head`,
+tree (`bench.trees.GPU_TREE`, `test-gpu`) is kept the same way, named in
+the listing: it is re-pointed per PR, and a green run has deleted its build (#2934). A PR's tree (`pr-<n>-head`,
 `bench.trees.pr_of_tree`) is judged by the PR its name carries, whatever commit
 it is detached at: a power cut mid-run leaves it at the run's local merge
 commit, which no PR holds, and its release `target/` would outlive the PR.
@@ -199,7 +199,7 @@ def finished(wt: Worktree, facts: Facts) -> tuple[bool, str]:
     if wt.path.name == bench_trees.MAIN_TREE:
         return False, "`make bench-ab`'s warm main tree, kept between runs (`git worktree remove` it for the disk)"
     if wt.path.name == bench_trees.GPU_TREE:
-        return False, "`make test-gpu PR=`'s warm tree (`test-gpu`), kept between runs (`git worktree remove` it for the disk)"
+        return False, "`make test-gpu PR=`'s one tree (`test-gpu`), kept between runs (`git worktree remove` it for the disk)"
     done, why = by_pull_request(wt, facts)
     if done or not facts.reviewer or facts.prs is None or "OPEN" in facts.prs:
         return done, why
