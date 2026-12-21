@@ -107,6 +107,9 @@ fn gpu_warm_pipelines_builds_every_lazy_pipeline() {
             // The wireframe's ID pipeline per facing and its two line pipelines, on an adapter
             // with primitive-index.
             + if renderer.wireframe.supported { F + 2 } else { 0 }
+            // `"Overdraw"` (dev builds only): three faced sets and the ramp, two sprite twins,
+            // the ribbon twin.
+            + if crate::passes::overdraw::WARMED { 3 * F + 1 + 3 } else { 0 }
     );
     assert!(every.iter().all(|p| !p.is_built()), "headless stays lazy");
 

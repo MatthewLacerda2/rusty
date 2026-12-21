@@ -169,6 +169,11 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         ],
     ),
     stage(
+        "overdraw",
+        overdraw,
+        [&[CameraUniform, SolidDraws, Culled, SceneDepth], &[], &[]],
+    ),
+    stage(
         "depth_postpass",
         depth_postpass,
         [&GLOBALS_AND_SOLIDS, &[SceneDepth, Velocity], &[]],
@@ -195,6 +200,11 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
             &[SceneColor, SceneDepth, TaaReactive, EffectDraws],
             &[],
         ],
+    ),
+    stage(
+        "overdraw_ramp",
+        overdraw_ramp,
+        [&[SceneDepth], &[SceneColor], &[]],
     ),
     stage(
         "gizmo_depth",

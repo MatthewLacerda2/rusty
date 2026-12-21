@@ -32,8 +32,11 @@ pub fn entry_points(instances: &[Instance], layout: &ParamLayout) -> String {
     out
 }
 
-/// SSR's translucent prepass draws the surface the forward pass shades: the same moved UVs
-/// and the same cuts.
+/// `shader.wgsl`'s `"Overdraw"` count, character for character.
+const OVERDRAW_SURFACE: &str = "fn fs_overdraw(in: VertexOutput) -> @location(0) f32 {";
+
+/// SSR's translucent prepass and the `"Overdraw"` count draw the surface the forward pass
+/// shades: the same moved UVs and the same cuts.
 pub fn ssr_surface(
     body: &str,
     instances: &[Instance],
@@ -44,16 +47,22 @@ pub fn ssr_surface(
     if cuts.is_empty() && moved.is_none() {
         return Ok(body.to_string());
     }
-    if !body.contains(SSR_SURFACE) {
-        return Err(
-            "surface base shader is missing the expected fs_ssr_transparent signature".into(),
-        );
-    }
     let param = if moved.is_some() { "in_raw" } else { "in" };
     let cut: String = cuts.iter().map(|c| format!("    _ = {c};\n")).collect();
     let opening = moved.unwrap_or_default();
-    let opened = format!(
-        "fn fs_ssr_transparent({param}: VertexOutput) -> @location(0) vec4<f32> {{\n{opening}{cut}"
-    );
-    Ok(body.replacen(SSR_SURFACE, &opened, 1))
+    let mut body = body.to_string();
+    for (signature, ret, entry) in [
+        (SSR_SURFACE, "vec4<f32>", "fs_ssr_transparent"),
+        (OVERDRAW_SURFACE, "f32", "fs_overdraw"),
+    ] {
+        if !body.contains(signature) {
+            return Err(format!(
+                "surface base shader is missing the expected {entry} signature"
+            ));
+        }
+        let opened =
+            format!("fn {entry}({param}: VertexOutput) -> @location(0) {ret} {{\n{opening}{cut}");
+        body = body.replacen(signature, &opened, 1);
+    }
+    Ok(body)
 }

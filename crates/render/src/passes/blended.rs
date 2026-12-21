@@ -144,3 +144,51 @@ pub(crate) fn additive_blend() -> wgpu::BlendState {
         alpha: wgpu::BlendComponent::OVER,
     }
 }
+
+/// `"Overdraw"`'s twin of a family's pipelines (`fs_overdraw`): the same vertex stage, layout and
+/// depth test, adding one layer per fragment into the count (`passes::overdraw`).
+pub(crate) fn overdraw_pipeline(
+    device: &wgpu::Device,
+    label: &'static str,
+    (shader, layout): (&wgpu::ShaderModule, &wgpu::PipelineLayout),
+    (entry, vertex): (&'static str, Option<wgpu::VertexBufferLayout<'static>>),
+) -> LazyPipeline {
+    let (shader, layout) = (shader.clone(), layout.clone());
+    LazyPipeline::new(device, move |device| {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some(entry),
+                compilation_options: Default::default(),
+                buffers: &[vertex.clone()][..usize::from(vertex.is_some())],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_overdraw"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: crate::passes::overdraw::FORMAT,
+                    blend: Some(crate::passes::overdraw::add()),
+                    write_mask: wgpu::ColorWrites::RED,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(crate::gpu::depth::NEARER_OR_EQUAL),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
+    })
+}

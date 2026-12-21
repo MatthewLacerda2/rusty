@@ -13,7 +13,6 @@ use wgpu::util::DeviceExt;
 use super::instance::{Eye, ParticleGlobals, ParticleInstance};
 use super::runs::{collect_runs, EmitterRun, Sprites};
 use crate::gpu::uniforms::FogUniform;
-use crate::postfx::effects::taa;
 use crate::timing::GpuPass;
 use crate::{GpuTexture, RenderView, Renderer};
 use rusty_components::particle::ParticleBlend;
@@ -177,11 +176,12 @@ impl Renderer {
             .as_ref()
             .expect("scene depth bind group built");
         let reactive = view.post_fx.taa_reactive().is_some();
+        let counting = crate::passes::overdraw::counts(view).is_some();
         {
             let mut pass = encoder.counted_render_pass(&wgpu::RenderPassDescriptor {
                 multiview_mask: None,
                 label: Some("Particle Pass"),
-                color_attachments: &taa::reactive::hdr_attachments(view),
+                color_attachments: &crate::passes::overdraw::attachments(view),
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &view.depth_view,
                     depth_ops: None,
@@ -203,14 +203,18 @@ impl Renderer {
                 let group = batch.gpu.and_then(|key| pr.gpu.emitters.get(&key));
                 match group.and_then(|e| e.groups.as_ref()) {
                     Some((_, draw)) => {
-                        pass.set_pipeline(pr.gpu_pipeline_for(batch.blend, reactive));
+                        pass.set_pipeline(
+                            pr.pipeline_in((true, counting), (batch.blend, reactive)),
+                        );
                         pass.set_bind_group(groups::DRAW, draw, &[]);
                         pass.draw_indexed(0..6, 0, batch.instances.clone());
                         pass.set_bind_group(groups::DRAW, &pr.globals_bind_group, &[]);
                     }
                     None if batch.gpu.is_some() => {}
                     None => {
-                        pass.set_pipeline(pr.pipeline_for(batch.blend, reactive));
+                        pass.set_pipeline(
+                            pr.pipeline_in((false, counting), (batch.blend, reactive)),
+                        );
                         pass.draw_indexed(0..6, 0, batch.instances.clone());
                     }
                 }
