@@ -6,6 +6,8 @@ Scene.SetActive(Scene.FindChild(Scene.FindEntityByName("Viewpoints"), "LampsView
 for _, name in ipairs({ "Daylight", "PointLamp1", "PointLamp2" }) do
     Scene.SetActive(Scene.FindEntityByName(name), false)
 end
+-- Bake a copy: a bake writes beside its scene, and the other scenarios load the original.
+Scene.Save("assets/scenes/lab_baked.scene")
 Lighting.SetSettings({ texelsPerUnit = 1, samples = 8, bounces = 1,
     maxLightmapSize = 64, denoiser = "None", prioritizeView = false })
 Lighting.Generate()
