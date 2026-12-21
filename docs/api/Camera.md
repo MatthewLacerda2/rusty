@@ -127,7 +127,7 @@ shoot the same view of a scene before and after a change and diff the two.
   `"MipLevel"`, `"Overdraw"` and `"ShadowCascades"` is the value times 255 in the
   PNG, not a colour the sRGB curve moved. Colour channels (`"Albedo"`, `"Emissive"`, the
   lighting modes) are linear colour, shown as the screen shows any colour.
-- Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded), except in `"Wireframe"`, which clears to black.
+- Only the scene's surfaces change: the sky draws as it does in `"Shaded"` (ungraded), except in `"Wireframe"` and `"Overdraw"`, where it is black.
   A transparent surface lays its value down as its blend mode lays its lit colour, without
   fog: an `Alpha` surface's value blends over what is behind it at its opacity (a
   refractive or absorbing one still bends and tints what shows through). Preserve specular
