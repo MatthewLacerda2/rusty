@@ -112,8 +112,9 @@ hole), each region's outline simplified to within 1.3 cells, cut into convex pol
 most six corners, with a **detail mesh** that follows the ground inside each polygon (stairs,
 ramps, uneven floors) to within half a cell's side, and a bounds tree to find the polygon
 nearest a point. A tile reads only its own spans: where a walkable area crosses a tile's border, both tiles
-cut that border at the same 4 m lattice, and the stretches where the two edges overlap (at
-heights within a step) are the portals that join them. A polygon's detail mesh samples only the
+cut that border at the same 4 m lattice and follow its height to within a quarter step, and the
+stretches where the two edges overlap at heights within a step are the portals that join them,
+so every stretch of border an agent can step across joins. A polygon's detail mesh samples only the
 spans of its own region, so a bridge's polygon follows the deck, not the road under it. The
 polygons are saved in `<scene>.navmesh` and drawn by the gizmo, and **every query and agent
 reads them** (*Paths and queries*, below). A rebake rebuilds only the tiles it touched, never the rest (tiles join by
@@ -161,8 +162,10 @@ Paths are found as Detour finds them: **A\* over the polygons**, then **corners 
 funnel** (Detour's `findStraightPath`), so a path across an open room is one straight run
 (two corners: start and end) and a path round a wall turns only at a corner of the eroded
 mesh. Before the funnel, the corridor is shortened where a straight walk between two of its
-corners stays on the mesh over areas the corridor already crosses (Detour's
-`optimizePathVisibility`), since A\* enters each polygon at one point. The funnel never leaves
+corners stays on the mesh and costs no more, each stretch weighed by its area cost, than the
+stretch of corridor it replaces (Detour's `optimizePathVisibility`), since A\* enters each
+polygon at one point; so a path never cuts through a costly area A\* went round. A corridor
+that takes an off-mesh link is not shortened: its path is the funnel's alone. The funnel never leaves
 the corridor, so the path keeps the agent-radius clearance the bake eroded off every wall. A move costs its straight length times the area
 cost of the polygon it crosses, each polygon entered on its edge where the way on bends
 least (Detour's costs, portal to portal); `Flood` and the EQS path tests measure the same
