@@ -1,4 +1,4 @@
-mod features;
+mod feature_union;
 mod fold;
 mod names;
 mod workspace;
