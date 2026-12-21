@@ -7,6 +7,7 @@ use rusty_components::{LightComponent, MaterialComponent, RenderMode};
 use rusty_ecs::changes::ops::{apply, Op};
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::lighting::lightmap_set::LightmapEntry;
+use rusty_scene::view_mode::ViewMode;
 use rusty_scene::Scene;
 
 #[derive(Clone, Debug)]
@@ -19,6 +20,7 @@ pub(super) enum R {
     Light(usize, bool),
     Lightmap(usize, u8),
     Density(u8),
+    DensityView(bool),
     Probe(u8),
     Capture(bool),
     Unmesh(usize),
@@ -45,6 +47,7 @@ pub(super) fn r_op() -> impl Strategy<Value = R> {
         1 => (at(), any::<bool>()).prop_map(|(i, l)| R::Light(i, l)),
         1 => (at(), 0u8..4).prop_map(|(i, l)| R::Lightmap(i, l)),
         1 => (0u8..4).prop_map(R::Density),
+        1 => any::<bool>().prop_map(R::DensityView),
         1 => (0u8..6).prop_map(R::Probe),
         1 => any::<bool>().prop_map(R::Capture),
         1 => at().prop_map(R::Unmesh),
@@ -96,6 +99,11 @@ pub(super) fn edit(r: &mut Renderer, scene: &mut Scene, op: &R) {
             s.world.set_light(id, sun.filter(|_| l));
         }),
         R::Density(k) => density(scene, k),
+        R::DensityView(on) => {
+            let mode = if on { "LightmapDensity" } else { "Shaded" };
+            let mode = ViewMode::parse(mode).expect("a registered mode");
+            scene.cameras.view_modes.set(None, mode);
+        }
         R::Lightmap(i, l) => on(scene, pick(scene, i), |s, id| match l {
             0 => drop(s.lightmaps.remove(id)),
             1 => s.lightmaps.took_in_baked(id),

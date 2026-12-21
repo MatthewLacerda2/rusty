@@ -22,6 +22,8 @@ fn holds(r: &mut Renderer, ops: &[R]) -> Result<(), TestCaseError> {
             r.extract_scene(&scene);
             r.extract_scene(&other);
             for s in [&scene, &other] {
+                // The mode is read at each extract: `fresh` sees the one of the last scene.
+                r.extract_scene(s);
                 let kept = held(r, s);
                 prop_assert_eq!(kept, fresh(r, s), "after {:?}", ops);
             }
