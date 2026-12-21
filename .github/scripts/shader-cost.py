@@ -2,19 +2,24 @@
 """`shader-cost.py [--base REF]`: compiled shader size per entry point, and its change against `REF`.
 
 `make shader-cost [BASE=<ref>]` is this. The `shader-cost` binary is built once, from
-this checkout; with `--base` it measures this tree's `engine/shaders/` and `REF`'s,
-the latter a detached worktree under `.claude/worktrees/` (`bench/trees.py`, as `make
-bench-ab` uses) read as a shader directory by the same binary, so a `REF` from before
-the binary existed measures too. A shader the head's composer cannot compose from
-`REF`'s files is a `failed` line, not a row.
+this checkout; with `--base` it measures this tree's `engine/shaders/` and the **merge
+base** of `REF` and `HEAD`'s, so a branch behind `main` never answers for what `main`
+changed. `REF` and `HEAD` are the worktree `make` was called from, and the first line
+names both commits by sha. The base is a detached worktree under `.claude/worktrees/`
+(`bench/trees.py`, taken and locked as `make bench-ab` does) read as a shader directory
+by the same binary, so a `REF` from before the binary existed measures too. A shader
+that does not measure in one tree reads `failed (head)` or `failed (base)`, never `gone`
+or `new`.
 
 A signal, never a gate (CLAUDE.md, *Gates vs. signals*): it runs on request, never in CI.
-Exits 0 with a table, 1 when nothing could be measured, 2 on a usage error.
+Exits 0 with a table, 1 when nothing could be measured or a shader failed in the head,
+2 on a usage error.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -25,43 +30,66 @@ import shadercost
 TREE = "shader-cost-base"
 
 
-def measure(shaders: str | None) -> tuple[dict, str]:
-    """The binary's rows for a shader directory (this tree's when `None`), and its stderr."""
+def measure(shaders: str | None) -> tuple[dict, dict]:
+    """The binary's rows and failed shaders for a shader directory (this tree's when `None`)."""
     cmd = ["cargo", "run", "--quiet", "--locked", "--features", "dev", "--bin", "shader-cost", "--"]
     done = subprocess.run(cmd + (["--shaders", shaders] if shaders else []), text=True, capture_output=True)
     if done.returncode != 0:
         raise RuntimeError(done.stderr.strip() or "shader-cost failed")
-    return shadercost.parse(done.stdout), done.stderr.strip()
+    return shadercost.parse(done.stdout)
 
 
-def base_dir(ref: str) -> str:
-    """`ref`'s `engine/shaders` in a detached worktree (the tree is reused by the next run)."""
-    root = trees.main_checkout()
-    sha = trees.run(["git", "rev-parse", "--verify", f"{ref}^{{commit}}"], cwd=root).strip()
-    return str(trees.checkout(root, TREE, sha) / "engine" / "shaders")
+def git(*argv: str) -> str:
+    """`git` in the worktree `make` was called from: `HEAD` and a branch name are its own."""
+    return trees.run(["git", *argv], cwd=Path.cwd()).strip()
+
+
+def commits(ref: str) -> tuple[str, str, bool]:
+    """The merge base of `ref` and `HEAD`, `HEAD`, and whether the tree holds uncommitted changes."""
+    head = git("rev-parse", "--verify", "HEAD^{commit}")
+    git("rev-parse", "--verify", f"{ref}^{{commit}}")
+    return git("merge-base", ref, "HEAD"), head, bool(git("status", "--porcelain", "--untracked-files=no"))
+
+
+def heading(ref: str, base: str, head: str, dirty: bool) -> str:
+    return (f"shader-cost: base {base[:12]} (merge base of {ref} and HEAD) vs head {head[:12]}"
+            f"{' plus uncommitted changes' if dirty else ''}")
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="shader-cost.py")
-    p.add_argument("--base", help="a ref (origin/main, a sha) to set this tree's sizes against")
+    p.add_argument("--base", help="a ref (origin/main, a sha); this tree is set against its merge base with HEAD")
     given = p.parse_args(argv)
+    root, me, locked = trees.main_checkout(), os.getpid(), []
     try:
-        head, head_err = measure(None)
-        base, base_err = measure(base_dir(given.base)) if given.base else (None, "")
+        head, head_failed = measure(None)
+        base, base_failed, said = None, {}, ""
+        if given.base:
+            sha, head_sha, dirty = commits(given.base)
+            tree = trees.take(root, TREE, sha, me, locked)
+            base, base_failed = measure(str(tree / "engine" / "shaders"))
+            said = heading(given.base, sha, head_sha, dirty)
     except RuntimeError as e:
         print(f"shader-cost: {e}", file=sys.stderr)
         return 1
-    for line in (head_err, base_err):
-        if line:
-            print(line, file=sys.stderr)
+    finally:
+        for tree in locked:
+            trees.unlock(root, tree, me)
     if base is None:
         print(shadercost.table((s, e, i, n) for (s, e), (i, n) in sorted(head.items())))
-        return 0
-    text, flagged = shadercost.compare(base, head)
-    print(text)
-    if flagged:
-        print("\nFlagged (paste these rows into the PR):\n")
-        print("\n".join(flagged))
+        text, flagged = "", []
+    else:
+        print(said + "\n")
+        text, flagged = shadercost.compare(base, head, base_failed, head_failed)
+        print(text)
+        if flagged:
+            print("\nFlagged (paste these rows into the PR):\n")
+            print("\n".join(flagged))
+    if head_failed:
+        print(f"\nshader-cost: {len(head_failed)} shader(s) failed to measure in the head:", file=sys.stderr)
+        for shader, why in sorted(head_failed.items()):
+            print(f"  {shader}: {why}", file=sys.stderr)
+        return 1
     return 0
 
 

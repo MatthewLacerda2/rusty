@@ -25,10 +25,14 @@ impl ShaderRegistry {
         })
     }
 
-    fn try_add_module(&mut self, module: &str) -> Result<(), String> {
+    pub(crate) fn try_add_module(&mut self, module: &str) -> Result<(), String> {
         compose::add_module(&mut self.composer, &self.base, module)?;
         self.added.push(module.to_string());
         Ok(())
+    }
+
+    pub(crate) fn has_module(&self, module: &str) -> bool {
+        self.added.iter().any(|m| m == module)
     }
 
     pub fn add_module(&mut self, module: &str) {
@@ -103,12 +107,27 @@ pub(crate) fn skipped(_name: &str) -> Option<&'static str> {
     None
 }
 
-/// Registers the modules `new` lacks and returns the top-level shaders;
-/// modules retry until a pass adds none, as imports fix no order.
+/// [`try_register_walk`] that panics on a module that does not register.
+#[cfg(test)]
 pub(crate) fn register_walk(registry: &mut ShaderRegistry, base: &str) -> Vec<String> {
+    let (tops, broken) = try_register_walk(registry, base);
+    if let Some((name, why)) = broken.first() {
+        panic!("ShaderRegistry: {name}: {why}");
+    }
+    tops
+}
+
+/// Registers the modules `new` lacks and returns the top-level shaders, and each module that
+/// failed with its reason; modules retry until a pass adds none, as imports fix no order.
+pub(crate) fn try_register_walk(
+    registry: &mut ShaderRegistry,
+    base: &str,
+) -> (Vec<String>, Vec<(String, String)>) {
     let (mut pending, mut tops) = (Vec::new(), Vec::new());
     for name in walk(std::path::Path::new(base)) {
-        let source = std::fs::read_to_string(format!("{base}/{name}")).unwrap();
+        let Ok(source) = std::fs::read_to_string(format!("{base}/{name}")) else {
+            continue;
+        };
         if compose::MODULES.contains(&name.as_str()) {
             continue;
         }
@@ -118,39 +137,19 @@ pub(crate) fn register_walk(registry: &mut ShaderRegistry, base: &str) -> Vec<St
             tops.push(name);
         }
     }
-    while !pending.is_empty() {
+    loop {
         let before = pending.len();
         let mut failed = Vec::new();
         for name in pending {
-            if registry.try_add_module(&name).is_err() {
-                failed.push(name);
+            if let Err(why) = registry.try_add_module(&name) {
+                failed.push((name, why));
             }
         }
-        pending = failed;
-        if pending.len() == before {
-            for name in &pending {
-                registry.add_module(name); // panics, naming the file and why
-            }
+        if failed.is_empty() || failed.len() == before {
+            return (tops, failed);
         }
+        pending = failed.into_iter().map(|(name, _)| name).collect();
     }
-    tops
-}
-
-type Composed = (String, Result<compose::Module, String>);
-
-/// Every top-level shader under `base`, composed as the renderer does.
-pub(crate) fn compose_all(base: &str) -> Result<Vec<Composed>, String> {
-    let mut registry = ShaderRegistry::try_new(base)?;
-    Ok(register_walk(&mut registry, base)
-        .into_iter()
-        .map(|name| {
-            let path = format!("{base}/{name}");
-            let module = std::fs::read_to_string(&path)
-                .map_err(|e| format!("cannot read {path}: {e}"))
-                .and_then(|source| compose::compose(&mut registry.composer, &source, &path));
-            (name, module)
-        })
-        .collect())
 }
 
 #[cfg(test)]

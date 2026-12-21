@@ -71,23 +71,41 @@ pub const MODULES: &[&str] = &[
 ];
 
 pub fn composer_with_common(base: &str) -> Result<Composer, String> {
+    let (composer, broken) = composer_lenient(base);
+    match broken.into_iter().next() {
+        Some((_, why)) => Err(why),
+        None => Ok(composer),
+    }
+}
+
+/// [`composer_with_common`] for a tree that may not hold every module of [`MODULES`]
+/// (an older commit's): a module that is missing or does not compose is left out and
+/// returned with its reason, and the rest are registered.
+pub fn composer_lenient(base: &str) -> (Composer, Vec<(String, String)>) {
     let mut composer = Composer::default();
+    let mut broken = Vec::new();
     for module in MODULES {
         let path = format!("{base}/{module}");
-        let source =
-            std::fs::read_to_string(&path).map_err(|e| format!("cannot read {path}: {e}"))?;
-        composer
-            .add_composable_module(ComposableModuleDescriptor {
-                source: &source,
-                file_path: module,
-                // `common.wgsl` has no `#define_import_path`: without this name
-                // `add_composable_module` fails with `NoModuleName`.
-                as_name: (*module == "common.wgsl").then(|| "common".to_owned()),
-                ..Default::default()
-            })
-            .map_err(|e| format!("{module} failed to compose: {e:?}"))?;
+        let added = std::fs::read_to_string(&path)
+            .map_err(|e| format!("cannot read {path}: {e}"))
+            .and_then(|source| {
+                composer
+                    .add_composable_module(ComposableModuleDescriptor {
+                        source: &source,
+                        file_path: module,
+                        // `common.wgsl` has no `#define_import_path`: without this name
+                        // `add_composable_module` fails with `NoModuleName`.
+                        as_name: (*module == "common.wgsl").then(|| "common".to_owned()),
+                        ..Default::default()
+                    })
+                    .map(|_| ())
+                    .map_err(|e| format!("{module} failed to compose: {e:?}"))
+            });
+        if let Err(why) = added {
+            broken.push(((*module).to_string(), why));
+        }
     }
-    Ok(composer)
+    (composer, broken)
 }
 
 pub fn add_module(composer: &mut Composer, base: &str, module: &str) -> Result<(), String> {

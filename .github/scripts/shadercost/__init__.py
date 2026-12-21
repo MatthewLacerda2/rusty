@@ -13,14 +13,18 @@ from __future__ import annotations
 FLAG = 0.10
 
 
-def parse(text: str) -> dict[tuple[str, str], tuple[int, int]]:
-    """`{(shader, entry): (instructions, inlined)}` from the binary's stdout."""
-    rows = {}
+def parse(text: str) -> tuple[dict[tuple[str, str], tuple[int, int]], dict[str, str]]:
+    """`({(shader, entry): (instructions, inlined)}, {shader: reason})` from the binary's stdout.
+
+    A `failed<TAB>shader<TAB>reason` line is a shader that did not measure."""
+    rows, failed = {}, {}
     for line in text.splitlines():
         parts = line.split("\t")
         if len(parts) == 4:
             rows[(parts[0], parts[1])] = (int(parts[2]), int(parts[3]))
-    return rows
+        elif len(parts) == 3 and parts[0] == "failed":
+            failed[parts[1]] = parts[2]
+    return rows, failed
 
 
 def grew(before: int, after: int) -> bool:
@@ -39,25 +43,39 @@ def table(rows) -> str:
     return "\n".join(out)
 
 
-def compare(base: dict, head: dict) -> tuple[str, list[str]]:
+def compare(base: dict, head: dict, base_failed: dict | None = None,
+            head_failed: dict | None = None) -> tuple[str, list[str]]:
     """The two tables side by side, and the flagged rows alone (each a table line).
 
-    A row in only one tree is `new` or `gone`; changed rows are listed, unchanged
-    ones are counted, so the table stays what moved."""
+    A row in only one tree is `new` or `gone`, unless its shader failed to measure in
+    the tree that lacks it: that reads `failed (head)` or `failed (base)`, counted in
+    the last line, never as a shader that appeared or went. Changed rows are listed,
+    unchanged ones are counted, so the table stays what moved."""
+    base_failed, head_failed = base_failed or {}, head_failed or {}
     head_row = "| shader | entry | instr base | instr head | inlined base | inlined head | change | |"
-    lines, flagged, same = [], [], 0
-    for key in sorted(set(base) | set(head)):
+    lines, flagged, same, failures = [], [], 0, 0
+    keys = set(base) | set(head)
+    for key in sorted(keys):
         (bi, bn), (hi, hn) = base.get(key, (0, 0)), head.get(key, (0, 0))
-        if (bi, bn) == (hi, hn):
+        failed = ("failed (head)" if key[0] in head_failed and key not in head
+                  else "failed (base)" if key[0] in base_failed and key not in base else "")
+        if (bi, bn) == (hi, hn) and not failed:
             same += 1
             continue
-        flag = grew(bi, hi) or grew(bn, hn)
-        what = "gone" if key not in head else pct(bn, hn)
+        flag = not failed and (grew(bi, hi) or grew(bn, hn))
+        what = failed or ("gone" if key not in head else pct(bn, hn))
         line = f"| {key[0]} | {key[1]} | {bi} | {hi} | {bn} | {hn} | {what} | {'**flag**' if flag else ''} |"
+        failures += bool(failed)
         lines.append(line)
         if flag:
             flagged.append(line)
+    for side, bad in (("head", head_failed), ("base", base_failed)):
+        for shader in sorted(s for s in bad if not any(k[0] == s for k in keys)):
+            lines.append(f"| {shader} | | | | | | failed ({side}) | |")
+            failures += 1
     out = [head_row, "|---|---|--:|--:|--:|--:|--:|---|", *lines]
-    out.append(f"\n{same} entry points unchanged, {len(lines)} changed, {len(flagged)} flagged "
-               f"(grew past {FLAG:.0%} in instructions or inlined).")
-    return "\n".join(out), flagged
+    out.append(f"\n{same} entry points unchanged, {len(lines) - failures} changed, {len(flagged)} flagged "
+               f"(grew past {FLAG:.0%} in instructions or inlined), {failures} failed to measure.")
+    reasons = [f"- {side}: {s}: {why}" for side, bad in (("head", head_failed), ("base", base_failed))
+               for s, why in sorted(bad.items())]
+    return "\n".join(out + (["", "Failed to measure:", *reasons] if reasons else [])), flagged

@@ -38,5 +38,25 @@ class Compare(unittest.TestCase):
         self.assertIn("gone", text)
 
     def test_the_binarys_rows_round_trip_and_junk_lines_are_skipped(self):
-        rows = shadercost.parse("a.wgsl\tvs\t10\t12\nnot a row\nb.wgsl\tfs\t3\t3\n")
+        rows, failed = shadercost.parse("a.wgsl\tvs\t10\t12\nnot a row\nb.wgsl\tfs\t3\t3\nfailed\tc.wgsl\twhy not\n")
         self.assertEqual(rows, {("a.wgsl", "vs"): (10, 12), ("b.wgsl", "fs"): (3, 3)})
+        self.assertEqual(failed, {"c.wgsl": "why not"})
+
+    def test_a_shader_that_failed_in_the_head_is_not_gone(self):
+        text, flagged = shadercost.compare({K: (9, 9)}, {}, {}, {K[0]: "no module"})
+        self.assertIn("failed (head)", text)
+        self.assertNotIn("gone", text)
+        self.assertIn("1 failed to measure", text)
+        self.assertIn("no module", text)
+        self.assertEqual(flagged, [])
+
+    def test_a_shader_that_failed_in_the_base_is_not_new(self):
+        text, flagged = shadercost.compare({}, {K: (9, 9)}, {K[0]: "no module"}, {})
+        self.assertIn("failed (base)", text)
+        self.assertNotIn("new", text)
+        self.assertEqual(flagged, [])
+
+    def test_a_failure_with_no_rows_on_either_side_still_has_a_line(self):
+        text, _ = shadercost.compare({}, {}, {}, {"x.wgsl": "broken"})
+        self.assertIn("| x.wgsl |", text)
+        self.assertIn("failed (head)", text)

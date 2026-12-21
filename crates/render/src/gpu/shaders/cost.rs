@@ -2,8 +2,10 @@
 
 use naga::back::spv;
 use naga::valid::{Capabilities, ValidationFlags, Validator};
+use rusty_shadergen::compose;
 
-use super::compose_all;
+use super::{try_register_walk, ShaderRegistry};
+use crate::postfx::effects::assemble;
 
 const OP_ENTRY_POINT: u32 = 15;
 const OP_FUNCTION: u32 = 54;
@@ -17,24 +19,66 @@ pub struct Cost {
     pub entry: String,
     /// Instructions of the module written for this entry point alone.
     pub instructions: usize,
-    /// The entry function with every call expanded: a function called twice counts twice.
+    /// The entry function with every call expanded.
     pub inlined: usize,
 }
 
-/// Every entry point under `base`, sorted, and a line per shader that failed.
-///
-/// # Errors
-/// When the shared modules under `base` do not compose.
-pub fn costs(base: &str) -> Result<(Vec<Cost>, Vec<String>), String> {
+/// Every entry point under `base`, sorted, and each shader that failed with its reason.
+/// A module `base` lacks fails only the shaders importing it.
+pub fn costs(base: &str) -> (Vec<Cost>, Vec<(String, String)>) {
     let (mut rows, mut failed) = (Vec::new(), Vec::new());
-    for (name, module) in compose_all(base)? {
+    for (name, module) in compose_all(base) {
         match module.and_then(|m| entry_costs(&name, &m)) {
             Ok(found) => rows.extend(found),
-            Err(e) => failed.push(format!("{name}: {e}")),
+            Err(e) => failed.push((name, e)),
         }
     }
     rows.sort_by(|a, b| (&a.shader, &a.entry).cmp(&(&b.shader, &b.entry)));
-    Ok((rows, failed))
+    (rows, failed)
+}
+
+type Composed = (String, Result<compose::Module, String>);
+
+/// The top-level files, then the two the renderer assembles.
+fn compose_all(base: &str) -> Vec<Composed> {
+    let (composer, mut broken) = compose::composer_lenient(base);
+    let mut registry = ShaderRegistry {
+        composer,
+        base: base.to_string(),
+        added: Vec::new(),
+    };
+    let (tops, unregistered) = try_register_walk(&mut registry, base);
+    broken.extend(unregistered);
+    let names: Vec<&str> = broken.iter().map(|(n, _)| n.as_str()).collect();
+    let note = if names.is_empty() {
+        String::new()
+    } else {
+        format!(" (modules not loaded from this tree: {})", names.join(", "))
+    };
+    let mut out: Vec<Composed> = Vec::new();
+    for name in tops {
+        let path = format!("{base}/{name}");
+        let module = std::fs::read_to_string(&path)
+            .map_err(|e| format!("cannot read {path}: {e}"))
+            .and_then(|source| compose::compose(&mut registry.composer, &source, &path))
+            .map_err(|e| e + &note);
+        out.push((name, module));
+    }
+    let registered = assemble::try_register_modules(&mut registry);
+    for (name, source) in [
+        (
+            assemble::COMPOSITE,
+            assemble::composite_source as fn() -> String,
+        ),
+        (assemble::BAKE, assemble::bake_source),
+    ] {
+        let module = registered
+            .clone()
+            .and_then(|()| compose::compose(&mut registry.composer, &source(), name))
+            .map_err(|e| e + &note);
+        out.push((name.to_string(), module));
+    }
+    out
 }
 
 fn entry_costs(shader: &str, module: &naga::Module) -> Result<Vec<Cost>, String> {
@@ -111,5 +155,11 @@ fn expand(id: u32, functions: &[(u32, usize, Vec<u32>)], depth: usize) -> usize 
 }
 
 #[cfg(test)]
+#[path = "table_tests.rs"]
+mod table_tests;
+#[cfg(test)]
 #[path = "cost_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "tree_tests.rs"]
+mod tree_tests;

@@ -1853,19 +1853,27 @@ git write refused for lack of space as a full disk, naming the largest trees.
 No container can time a GPU, but it can see a compiled shader double: a function a shader
 calls twice is one function in the SPIR-V module and two copies once a driver inlines it, so
 the cost of a double-inlined loop shows in size before it shows in frames. `make shader-cost`
-prints, for every entry point of every shader under `engine/shaders/`, the SPIR-V
+prints, for every entry point of every shader under `engine/shaders/` and for the two the
+renderer assembles in code (the post-FX composite `fs_composite` and the grading LUT bake
+`cs_bake`, built from the measured tree's own modules), the SPIR-V
 **instructions** of the module written for that entry point alone, and **inlined**: the entry
 function with each call replaced by its callee, which is the column an inlining change moves.
 Shaders compose through `gpu::shaders::compose_all`, the registry path the renderer loads
 them by, and `gpu::shaders::cost` writes each entry point through naga's SPIR-V backend as wgpu
-does (a test holds every shader the renderer loads by name in the table).
+does (a test holds every shader the renderer loads, by name, by a variable path or through
+`load_source`, in the table). The size is naga's, with its default bounds checks, not exactly
+what a driver compiles.
 
-`make shader-cost BASE=<ref>` sets this tree against `<ref>` (`origin/main`, a sha): the
-`shader-cost` binary is built from this checkout and reads `<ref>`'s `engine/shaders/` from a
-detached worktree (`.claude/worktrees/shader-cost-base`, reused), so a ref from before the
-tool existed measures too. It lists the entry points that changed and **flags** each whose
-instructions or inlined size grew past 10%, new entry points included. A shader that does not
-compose from the other tree's files is a `failed` line on stderr, not a row.
+`make shader-cost BASE=<ref>` sets this tree against the **merge base** of `<ref>` and `HEAD`
+(so a branch behind `main` never answers for what `main` changed); both are the worktree `make`
+was called from, and the first line names both commits by sha. The `shader-cost` binary is built
+from this checkout and reads that commit's `engine/shaders/` from a detached worktree
+(`.claude/worktrees/shader-cost-base`, taken and locked as `make bench-ab` does), so a ref from
+before the tool existed measures too. It lists the entry points that changed and **flags** each
+whose instructions or inlined size grew past 10%, new entry points included. A tree is measured
+with its own module list: a module the other tree lacks costs only the shaders that import it,
+and a shader that does not measure there reads `failed (head)` or `failed (base)` (never `gone`
+or `new`), with its reason, counted in the last line; a failure in the head exits non-zero.
 
 It is a signal, never a gate, and never runs in CI: a flagged row says a shader change needs
 a desktop timing (`make bench-ab`, a GPU pass time) before it merges. A branch that touches
