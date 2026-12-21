@@ -2,6 +2,7 @@
 
 use super::super::gpu_fixture::{near, shot, RES};
 use super::fixture::{empty, layers, read, slab};
+use crate::gpu::pipelines::surface::STANDARD;
 use rusty_shadergen::recipe::{BlockSel, PassKind, ShaderRecipe};
 use rusty_shadergen::{bake_recipe, engine_shader_dir, DEFAULT_OUT_DIR};
 
@@ -29,10 +30,16 @@ fn stripped() -> Baked {
     bake_recipe(&recipe, engine_shader_dir(), DEFAULT_OUT_DIR).expect("bakes");
     let path = format!("{DEFAULT_OUT_DIR}/{name}.wgsl");
     let text = std::fs::read_to_string(&path).unwrap();
-    let start = text.find("fn fs_overdraw").expect("the entry is baked");
-    let start = text[..start].rfind("@fragment").expect("its attribute");
-    let end = start + text[start..].find("\n}\n").expect("its end") + 3;
-    std::fs::write(&path, format!("{}{}", &text[..start], &text[end..])).unwrap();
+    let at = text.find("fn fs_overdraw").expect("the entry is baked");
+    let start = text[..at].rfind("@fragment").expect("its attribute");
+    // `fs_overdraw` is one line: cut to the end of that line, never past it.
+    let end = at + text[at..].find('\n').expect("its line ends") + 1;
+    let cut = format!("{}{}", &text[..start], &text[end..]);
+    assert!(
+        cut.contains("fn vs_shadow") && !cut.contains("fs_overdraw"),
+        "the cut takes only fs_overdraw"
+    );
+    std::fs::write(&path, cut).unwrap();
     Baked(name)
 }
 
@@ -47,6 +54,13 @@ fn gpu_a_module_without_the_count_entry_is_counted_as_the_standard() {
     let key = scene.ensure_material_key(wall).unwrap();
     scene.materials.get_mut(&key).unwrap().shader = Some(old.0.clone());
     shot(&mut r, &mut scene, Some(cam), "Shaded");
+    let id = r.surface_shaders.pipeline_id(&r.device, Some(&old.0));
+    assert_ne!(id, STANDARD, "the module without the entry is accepted");
+    assert_eq!(
+        r.surface_shaders.overdraw_counted(id),
+        Some(false),
+        "its count is None: the standard counting set"
+    );
     r.warm_pipelines(true);
     near(
         read(&mut r, &mut scene, cam),

@@ -128,6 +128,11 @@ impl SurfaceShaders {
         self.get(id)?.cut.as_ref()
     }
 
+    #[cfg(test)]
+    pub(crate) fn overdraw_counted(&self, id: usize) -> Option<bool> {
+        self.get(id).map(|p| p.overdraw.is_some())
+    }
+
     fn rebuild(&mut self, device: &wgpu::Device, i: usize) {
         let dirs: Vec<&str> = self.dirs.iter().map(String::as_str).collect();
         let module = resolve_module(&dirs, &self.slots[i].name);
