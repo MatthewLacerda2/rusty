@@ -56,10 +56,10 @@ Harness.Expect(s.ray_tree_bytes.last > 0, "the mirror traces a ray tree")
 
 -- The one sun, over the open-roofed rooms, leaves this closed room as it was.
 look(0)
-local with_sun = luma(Harness.Mean(300, 200, 100, 100))
+local with_sun = luma(Harness.Mean(400, 650, 200, 60))
 Scene.SetActive(Scene.FindEntityByName("Daylight"), false)
 Harness.Step(1)
 Harness.Render()
-local without_sun = luma(Harness.Mean(300, 200, 100, 100))
+local without_sun = luma(Harness.Mean(400, 650, 200, 60))
 Harness.Log(string.format("closed room %.2f with the sun, %.2f without", with_sun, without_sun))
 Harness.Expect(math.abs(with_sun - without_sun) < 1, "no sun leaks into the closed room")
