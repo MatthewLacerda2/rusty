@@ -23,7 +23,7 @@ pub struct Cost {
     pub inlined: usize,
 }
 
-/// Every entry point under `base`, sorted, and each shader that failed with its reason.
+/// Every entry point under `base`, sorted, and each failed shader with its reason.
 /// A module `base` lacks fails only the shaders importing it.
 pub fn costs(base: &str) -> (Vec<Cost>, Vec<(String, String)>) {
     let (mut rows, mut failed) = (Vec::new(), Vec::new());
@@ -39,7 +39,7 @@ pub fn costs(base: &str) -> (Vec<Cost>, Vec<(String, String)>) {
 
 type Composed = (String, Result<compose::Module, String>);
 
-/// The top-level files, then the two the renderer assembles.
+/// The top-level files, then the two assembled.
 fn compose_all(base: &str) -> Vec<Composed> {
     let (composer, mut broken) = compose::composer_lenient(base);
     let mut registry = ShaderRegistry {
@@ -48,24 +48,7 @@ fn compose_all(base: &str) -> Vec<Composed> {
         added: Vec::new(),
     };
     let (tops, mut unregistered) = try_register_walk(&mut registry, base);
-    while !broken.is_empty() {
-        let before = broken.len() + unregistered.len();
-        broken = std::mem::take(&mut broken)
-            .into_iter()
-            .filter_map(|(name, _)| {
-                compose::add_listed(&mut registry.composer, base, &name)
-                    .err()
-                    .map(|why| (name, why))
-            })
-            .collect();
-        unregistered = std::mem::take(&mut unregistered)
-            .into_iter()
-            .filter_map(|(name, _)| registry.try_add_module(&name).err().map(|why| (name, why)))
-            .collect();
-        if broken.len() + unregistered.len() == before {
-            break;
-        }
-    }
+    retry_modules(&mut registry, base, &mut broken, &mut unregistered);
     let (unread, unregistered): (Vec<_>, Vec<_>) = unregistered
         .into_iter()
         .partition(|(_, why)| why.starts_with("cannot read "));
@@ -100,6 +83,33 @@ fn compose_all(base: &str) -> Vec<Composed> {
         out.push((name.to_string(), module));
     }
     out
+}
+
+/// Registers the failed modules again until a pass adds none.
+fn retry_modules(
+    registry: &mut ShaderRegistry,
+    base: &str,
+    broken: &mut Vec<(String, String)>,
+    unregistered: &mut Vec<(String, String)>,
+) {
+    while !broken.is_empty() {
+        let before = broken.len() + unregistered.len();
+        *broken = std::mem::take(broken)
+            .into_iter()
+            .filter_map(|(name, _)| {
+                compose::add_listed(&mut registry.composer, base, &name)
+                    .err()
+                    .map(|why| (name, why))
+            })
+            .collect();
+        *unregistered = std::mem::take(unregistered)
+            .into_iter()
+            .filter_map(|(name, _)| registry.try_add_module(&name).err().map(|why| (name, why)))
+            .collect();
+        if broken.len() + unregistered.len() == before {
+            break;
+        }
+    }
 }
 
 fn entry_costs(shader: &str, module: &naga::Module) -> Result<Vec<Cost>, String> {
