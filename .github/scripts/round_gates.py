@@ -14,6 +14,9 @@ What runs, from the files the branch changes against its merge base with
 `origin/main` (committed, edited and new, as `fuzz_gate.changed_paths` reads them):
 
 - **`quick-gates`, always.** Seconds, and the only gates a docs-only diff gets.
+- **`quick-gates` alone** for a `Makefile` change that moves text only (comments, the
+  help after `##`): `quick-gates` runs `scripts`, the gate mirror that reads the
+  `Makefile`. Any other `Makefile` change falls back.
 - **`clippy`** when any `.rs` of the workspace changed: it compiles every crate's
   targets, so a signature change that breaks a dependent's code or tests is caught
   here even though only the changed crates' tests run. A change under `tools/lint`
@@ -162,12 +165,68 @@ def crate_of(path: str, members: dict[str, str]) -> str | None:
     return None
 
 
-def plan(paths: list[str], members: dict[str, str], ci_yml: str) -> Plan:
-    """Which gates `paths` can break. Pure, so the tests need no git or cargo."""
+def text_only_form(makefile: str) -> list[str]:
+    """The `Makefile` with its text-only parts removed: comment lines, and the help after
+    `##` on a target line (the text before it, right-stripped). A recipe line (a tab
+    first), a line continuing a backslash line and a `define` body are never comments,
+    so a change to any of them is kept and compared."""
+    out: list[str] = []
+    continued = in_define = False  # the previous line ends in a backslash / inside `define`
+    for line in makefile.splitlines():
+        was_continued, continued = continued, line.endswith("\\")
+        if in_define:
+            in_define = not re.match(r"endef\b", line)
+        elif re.match(r"define\b", line):
+            in_define = True
+        elif line.startswith("#") and not was_continued:
+            continue
+        elif HELP_TARGET.match(line) and "##" in line and not line.endswith("\\"):
+            out.append(line.split("##", 1)[0].rstrip())
+            continue
+        out.append(line)
+    return out
+
+
+HELP_TARGET = re.compile(r"[^\t#=:\s][^=:]*:(?!=)")  # a target line, not `X := …`
+
+
+def makefile_text_only(old: str | None, new: str | None) -> bool:
+    """Whether a `Makefile` change moves text only: the two versions read the same once
+    `text_only_form` removes it. An unreadable version (`None`) plans everything."""
+    return old is not None and new is not None and text_only_form(old) == text_only_form(new)
+
+
+def makefile_text_change(paths: list[str]) -> bool:
+    """Whether this branch's `Makefile` change is text only, against the merge base with
+    `origin/main` (what `fuzz_gate.changed_paths` diffs against). False when it is not
+    changed, or either version cannot be read."""
+    if "Makefile" not in paths:
+        return False
+    base = subprocess.run(["git", "merge-base", "origin/main", "HEAD"], cwd=ROOT,
+                          capture_output=True, text=True)
+    if base.returncode != 0 or not base.stdout.strip():
+        return False
+    try:
+        old = subprocess.run(["git", "show", f"{base.stdout.strip()}:Makefile"], cwd=ROOT,
+                             capture_output=True, check=True).stdout.decode()
+        new = (ROOT / "Makefile").read_text()
+    except (subprocess.CalledProcessError, OSError, UnicodeDecodeError):
+        return False
+    return makefile_text_only(old, new)
+
+
+def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: bool = False) -> Plan:
+    """Which gates `paths` can break. Pure, so the tests need no git or cargo.
+
+    `makefile_text`: the `Makefile`'s change moves text only (`makefile_text_only`). Then it
+    plans nothing of its own: `quick-gates` already runs `scripts`, the gate mirror that
+    reads the `Makefile`, and no recipe or variable is changed for any other gate to read."""
     out = Plan()
     read_md = code_read_markdown(ci_yml)
     crates: set[str] = set()
     for path in sorted(paths):
+        if path == "Makefile" and makefile_text:
+            continue
         why = next((why for glob, why in FALLBACK if matches(path, glob)), None)
         crate = crate_of(path, members)
         if path == "build.rs" or (path.endswith("/build.rs") and path.rsplit("/", 1)[0] in members):
@@ -297,7 +356,7 @@ def main(argv: list[str]) -> int:
     elif paths is None:
         p, total = Plan(fallback="git cannot say what the branch changes (no origin/main?)"), meta[1]
     else:
-        p, total = plan(paths, meta[0], ci_yml), meta[1]
+        p, total = plan(paths, meta[0], ci_yml, makefile_text_change(paths)), meta[1]
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                           capture_output=True, text=True).stdout.strip() or "HEAD"
     line = summary(p, head, total)
