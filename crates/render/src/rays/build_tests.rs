@@ -64,11 +64,11 @@ fn nothing_builds_no_node() {
 }
 
 #[test]
-fn the_shader_stack_is_both_depth_caps_plus_one() {
+fn the_shader_stack_is_both_depth_caps_plus_two() {
     let shader = include_str!("../../../../engine/shaders/rt/trace.wgsl");
     let want = format!("const RT_STACK: u32 = {}u;", super::STACK);
     assert!(
         shader.contains(&want),
-        "rt/trace.wgsl's RT_STACK must read `{want}` (rays::build::STACK, 2 * MAX_DEPTH + 1)"
+        "rt/trace.wgsl's RT_STACK must read `{want}` (rays::build::STACK, 2 * MAX_DEPTH + 2)"
     );
 }

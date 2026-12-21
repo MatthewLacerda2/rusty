@@ -60,19 +60,12 @@ pub(crate) fn trace_closest(p: &Packed, o: Vec3, d: Vec3, t_max: f32) -> Option<
 
 #[cfg(test)]
 pub(crate) fn trace_any(p: &Packed, o: Vec3, d: Vec3, t_max: f32) -> bool {
-    let tops = [p.header.top, p.header.moving];
-    let c = &mut Counts::default();
-    tops.iter()
-        .any(|&top| walk(p, top, (o, d, t_max), true, c).is_some())
+    walk(p, (o, d, t_max), true, &mut Counts::default()).is_some()
 }
 
-/// `trace_closest`, adding what it did to `counts`: the static top, then the moving top's
-/// nearer hit.
+/// `trace_closest`, adding what it did to `counts`.
 pub(crate) fn counted(p: &Packed, ray: (Vec3, Vec3, f32), counts: &mut Counts) -> Option<Hit> {
-    let still = walk(p, p.header.top, ray, false, counts);
-    let (o, d, t_max) = ray;
-    let reach = still.map_or(t_max, |h| h.t);
-    walk(p, p.header.moving, (o, d, reach), false, counts).or(still)
+    walk(p, ray, false, counts)
 }
 
 /// `rt/trace.wgsl`'s `RT_ENTER`.
@@ -144,22 +137,9 @@ impl Walk {
     }
 }
 
-/// The top rooted at `top`, both levels in one loop over one stack, as `rt_walk`.
-fn walk(
-    p: &Packed,
-    top: u32,
-    (o, d, t_max): (Vec3, Vec3, f32),
-    any: bool,
-    c: &mut Counts,
-) -> Option<Hit> {
-    if top == NONE {
-        return None;
-    }
+/// Both tops in one loop over one stack, as `rt_walk`.
+fn walk(p: &Packed, (o, d, t_max): (Vec3, Vec3, f32), any: bool, c: &mut Counts) -> Option<Hit> {
     let world = Ray::new(o, d);
-    let mut n = p.nodes[top as usize];
-    if world.enters(&n, t_max) == MISS {
-        return None;
-    }
     let mut w = Walk {
         world,
         ray: world,
@@ -169,6 +149,12 @@ fn walk(
         base: 0,
         inst: None,
     };
+    if p.header.moving != NONE {
+        w.push(p.header.moving);
+    }
+    let top = (p.header.top != NONE).then(|| p.nodes[p.header.top as usize]);
+    let entered = top.filter(|n| world.enters(n, t_max) != MISS);
+    let mut n = entered.or_else(|| w.pop(p, (o, d), c))?;
     let mut best = None;
     loop {
         c.nodes += 1;
