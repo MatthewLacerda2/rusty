@@ -17,10 +17,11 @@ A record written before the `Findings:` line existed is **unclassified**, never
 a round with zero findings. The table counts only issues first launched at or after `since`; the checkpoint counts all of them.
 
 **The checkpoint** ([`CHECKPOINT`]): once that many issues have run on Sonnet or
-Haiku, each kind where one of them hit the cap or had a round that found a `bug`
-on more than 1 in 4 of its issues, and on at least [`MINIMUM`] of its issues, is marked;
-a kind under the minimum that would be marked is named with how many more it needs. The orchestrator moves a marked
-kind up a model in the picker; nothing tightens before it. A signal, never a gate.
+Haiku, each kind with at least [`MINIMUM`] issues run on one of them, where more
+than 1 in 4 of those hit the cap or had a round that found a `bug`, is marked; a
+kind under the minimum that would be marked is named with how many more it
+needs. The orchestrator moves a marked kind up a model in the picker; nothing
+tightens before it. A signal, never a gate.
 """
 
 from __future__ import annotations
