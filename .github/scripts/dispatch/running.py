@@ -66,6 +66,11 @@ its pull request is ready (`cloud-brief.md`). For each issue's newest
   request is past the one page of closed ones read ([`GitHub.closed`]);
 - fired, no open pull request, and the issue closed (merged) → ended.
 
+Whether the issue is open comes from **one listing of the open issues** (`GitHub.open_issues`,
+read at most once a pass), never one read per coder: a number missing from it is closed once
+the fire is [`FIRST_PUSH`] old, while a younger fire is read by itself, since the listing lags
+a just-filed issue. A listing that cannot be read leaves those coders *unknown*.
+
 A stalled coder (draft, no newer brief, no open blocker) counts until the orchestrator deals
 with it, which is the right pressure; the refusal names every counted routine
 and when it fired, and `--over-limit` launches anyway. The routines listing reads
@@ -116,7 +121,7 @@ BRANCH = re.compile(r"^(\d+)-")
 @dataclass
 class GitHub:
     """What placing a fired coder reads: the open pull requests, per issue its comments,
-    itself and its closed pull requests, and the time now (to age a fire against
+    itself and its closed pull requests, the open issues as one listing, and the time now (to age a fire against
     [`FIRST_PUSH`]). `closed` is read only for an issue with no open pull request; the
     caller may answer it from one page of the newest closed pull requests (#1913)."""
 
@@ -126,6 +131,9 @@ class GitHub:
     blockers: Callable[[int], list[int] | None]
     comments: Callable[[int], list | None]
     issue: Callable[[int], dict | None]
+    #: The numbers of the open issues, read once per pass and only when asked, pull requests
+    #: left out; `None` when the listing cannot be read.
+    open_issues: Callable[[], set[int] | None]
     now: datetime
     closed: Callable[[int], list | None]
 
@@ -192,10 +200,10 @@ def state(found: dict, github: GitHub) -> tuple[str, str]:
     if mine and not any(p.get("draft") for p in mine):
         return in_review(mine, github)
     if not mine:
-        got = github.issue(number)
-        if got is None:
+        opened = issue_open(number, since, github)
+        if opened is None:
             return "unknown", f"could not read #{number}"
-        if got.get("state") != "open":
+        if not opened:
             return "ended", f"#{number} is closed"
         shut = github.closed(number)
         if shut is None:
@@ -219,6 +227,21 @@ def state(found: dict, github: GitHub) -> tuple[str, str]:
         if blocked:
             return "ended", f"{BLOCKED} " + ", ".join(f"#{b}" for b in blocked)
     return "running", "draft pull request" if mine else "no pull request yet"
+
+
+def issue_open(number: int, since: datetime, github: GitHub) -> bool | None:
+    """Whether issue `number` is open, `None` when unreadable. The open-issues listing answers
+    it: a number in it is open, and one missing is closed once the fire is [`FIRST_PUSH`] old or
+    more. A younger fire may name an issue GitHub's listing lags behind, so it is read by itself."""
+    listed = github.open_issues()
+    if listed is None:
+        return None
+    if number in listed:
+        return True
+    if github.now - since >= FIRST_PUSH:
+        return False
+    got = github.issue(number)
+    return None if got is None else got.get("state") == "open"
 
 
 def in_review(ready: list[dict], github: GitHub) -> tuple[str, str]:
