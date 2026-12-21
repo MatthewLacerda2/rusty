@@ -1,5 +1,4 @@
-//! Polygons join across a shared edge, or a tile border edge the next tile's overlaps within a
-//! step (Detour's portal).
+//! Polygons join across a shared edge or an overlapping tile-border edge (Detour's portal).
 
 mod border;
 mod links;
@@ -8,13 +7,13 @@ mod log;
 
 use glam::{Vec2, Vec3};
 
+pub(crate) use border::BORDER_RISE_OF_STEP;
 pub(crate) use links::PolyLinks;
 pub(crate) use log::PolyLog;
 
 use crate::polymesh::{Poly, TilePolyMesh, MAX_POLY_VERTS, NO_NEIGHBOUR, TILE_EDGE};
 use crate::{NavigationGraph, TileKey};
 
-/// Ties in a query break on this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PolyRef {
     pub tile: TileKey,
@@ -177,9 +176,30 @@ impl NavigationGraph {
         out
     }
 
+    /// Touching portals to one polygon (a cut border) are one opening, in any order found.
     pub(crate) fn portal_between(&self, a: PolyRef, b: PolyRef) -> Option<Portal> {
-        self.portals(a).into_iter().find(|p| p.to == b)
+        join_pieces(self.portals(a).into_iter().filter(|p| p.to == b).collect())
     }
+}
+
+fn join_pieces(mut rest: Vec<Portal>) -> Option<Portal> {
+    let joins = |x: Vec3, y: Vec3| x.distance(y) < 1e-3;
+    let mut open = (!rest.is_empty()).then(|| rest.remove(0))?;
+    while let Some(i) = rest.iter().position(|q| {
+        joins(open.b, q.a) || joins(q.b, open.a) || joins(open.a, q.a) || joins(open.b, q.b)
+    }) {
+        let q = rest.swap_remove(i);
+        if joins(open.b, q.a) {
+            open.b = q.b;
+        } else if joins(q.b, open.a) {
+            open.a = q.a;
+        } else if joins(open.a, q.a) {
+            open.a = q.b;
+        } else {
+            open.b = q.a;
+        }
+    }
+    Some(open)
 }
 
 #[cfg(test)]

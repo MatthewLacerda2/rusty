@@ -1501,8 +1501,8 @@ every binary's open makes them.
     and `shrinks` (textures re-made smaller); zero with streaming off;
   - with a navmesh: `nav_mb` (what it holds in memory: the polygons, the links
     landed on them, the island map), `nav_file_mb` (its saved bytes), `nav_tile_rebuild_ms`
-    (the tile with the most polygons and its ring rebuilt from the colliders, as a door
-    opening there rebuilds them) and `nav_first_path_ms` (a path corner to corner of the
+    (the tile with the most polygons rebuilt from the colliders, as a door opening there
+    rebuilds it) and `nav_first_path_ms` (a path corner to corner of the
     walkable box, the island map built first, as a first path builds it), each taken once
     after the measured frames;
   - `gpu_mb`: the renderer's GPU memory after the run, once the device has

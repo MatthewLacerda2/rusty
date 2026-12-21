@@ -99,3 +99,35 @@ fn a_runtime_cost_change_reroutes_without_a_rebake() {
     assert_ne!(g.bake_generation, generation, "cached agent paths go stale");
     assert!(!crosses_mud(&g, &g.calculate_path(FROM, TO)));
 }
+
+/// A band the route must cross at x = 10, and a blob at x = 25 (z up to 7.5) it can go round.
+fn band_and_blob() -> Scene {
+    let mut scene = strip(10.0, 10.0);
+    scene.nav_settings.bounds = Some(NavBounds::new(0.0, 40.0, 0.0, 10.0));
+    add_floor(&mut scene, 20.0, 41.0, -1.0, 11.0);
+    add_modifier(
+        &mut scene,
+        Vec3::new(25.0, 0.0, 3.5),
+        Vec3::new(4.0, 2.0, 8.0),
+        MUD,
+    );
+    scene
+}
+
+#[test]
+fn a_shortcut_never_cuts_through_a_costly_area_the_route_went_round() {
+    let g = baked(&band_and_blob());
+    let path = g.calculate_path(FROM, Vec3::new(38.0, 0.0, 3.0));
+    assert_eq!(path.status, NavPathStatus::Complete);
+    let at_blob = path.corners.windows(2).find_map(|w| {
+        let (a, b) = (w[0], w[1]);
+        let t = (25.0 - a.x) / (b.x - a.x);
+        (a.x <= 25.0 && 25.0 < b.x).then_some(a.z + (b.z - a.z) * t)
+    });
+    let z = at_blob.expect("the path passes x = 25");
+    assert!(
+        z >= 7.5,
+        "round the blob, not through it: {:?}",
+        path.corners
+    );
+}

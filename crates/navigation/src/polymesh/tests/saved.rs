@@ -33,7 +33,7 @@ fn a_restore_gives_the_polygons_a_bake_gives() {
 }
 
 #[test]
-fn a_restore_with_one_stale_tile_rebuilds_it_and_its_ring() {
+fn a_restore_with_one_stale_tile_keeps_the_current_ones_and_matches_a_bake() {
     let (mut scene, id) = level();
     let bytes = NavigationGraph::from_scene(&scene).bake_to_bytes(&scene);
     move_to(&mut scene, id, Vec3::new(19.5, 1.0, 11.5));
