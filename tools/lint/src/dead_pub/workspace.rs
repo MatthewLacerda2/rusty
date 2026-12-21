@@ -1,3 +1,4 @@
+use super::features;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -204,7 +205,19 @@ pub fn macro_reexport(member: &Member) -> String {
 
 pub fn manifest(root_toml: &str, all: &[Deps], members: &[String]) -> String {
     let external = |n: &String| !members.contains(n);
-    let line = |n: &str| format!("{n} = {{ workspace = true }}\n");
+    let wanted = features::asked(all);
+    let line = |n: &str| match wanted.get(n) {
+        Some((features, true)) if !features.is_empty() => {
+            format!(
+                "{n} = {{ workspace = true, default-features = true, features = {features:?} }}\n"
+            )
+        }
+        Some((features, false)) if !features.is_empty() => {
+            format!("{n} = {{ workspace = true, features = {features:?} }}\n")
+        }
+        Some((_, true)) => format!("{n} = {{ workspace = true, default-features = true }}\n"),
+        _ => format!("{n} = {{ workspace = true }}\n"),
+    };
     let mut normal: Vec<&String> = all
         .iter()
         .flat_map(|d| d.normal.iter().map(|e| &e.0))
