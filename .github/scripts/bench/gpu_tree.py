@@ -5,7 +5,9 @@ It used to check each PR's head out in a `pr-<n>-head` tree. Now one tree,
 name, as it keeps `bench-main`. Its `target/debug` is **not** kept after a green run
 (about 14 GB on a disk that runs near full, for under 4 minutes saved: the run is
 its tests, 43 minutes at two at a time and about 22 at four, `make test-gpu`'s
-`desktop` profile). A red run keeps the build for the fix's re-run.
+`desktop` profile). A red run keeps the build for the fix's re-run, and only for
+that PR's: `target/test-gpu-pr` names the PR the build is for, and another PR's run
+deletes it first, saying so ([`stale_build`]), so its disk check charges the cold figure.
 
 **The run proves the PR's head merged with `main`, exactly.** The head and `main`
 are fetched by sha ([`trees.fetch`]), the merge commit is built without touching
@@ -41,6 +43,7 @@ from bench import refuse, space, trees
 from merging.watch import lock as flock
 
 LOCK = "test-gpu.lock"
+BUILD_FOR = "test-gpu-pr"  # inside `target/`: the PR the kept `target/debug` was built for
 
 
 def hold(root: Path, pr: int):
@@ -80,7 +83,24 @@ def clean(tree: Path, git=trees.run) -> None:
     if (gitdir / "MERGE_HEAD").exists():
         git(["git", "-C", str(tree), "merge", "--abort"])
     git(["git", "-C", str(tree), "reset", "--quiet", "--hard"])
-    git(["git", "-C", str(tree), "clean", "--quiet", "-fd"])
+    git(["git", "-C", str(tree), "clean", "--quiet", "-ffdx", "-e", "/target"])
+
+
+def stale_build(tree: Path, pr: int) -> None:
+    """Deletes `target/debug` unless it was left by a run of PR `pr`, saying so."""
+    target = tree / "target"
+    note = target / BUILD_FOR
+    built_for = note.read_text().strip() if note.exists() else None
+    if built_for != str(pr) and (target / "debug").exists():
+        shutil.rmtree(target / "debug", ignore_errors=True)
+        print(f"pr-tree: {target}/debug was built for PR #{built_for or '?'}, not #{pr}: deleted, "
+              f"so this run builds cold", file=sys.stderr)
+
+
+def note_build(tree: Path, pr: int) -> None:
+    """Notes in `target/` the PR this run's build is for."""
+    (tree / "target").mkdir(parents=True, exist_ok=True)
+    (tree / "target" / BUILD_FOR).write_text(f"{pr}\n")
 
 
 def merge_commit(root: Path, pr: int, pr_sha: str, main_sha: str, git=trees.run) -> str:
@@ -105,9 +125,10 @@ def prove(tree: Path, pr_sha: str, main_sha: str, git=trees.run) -> str:
             git(["git", "-C", str(tree), "merge-base", "--is-ancestor", sha, head])
         except RuntimeError:
             raise RuntimeError(f"{tree} is at {head[:9]}, which does not hold {name} {sha[:9]}: not running") from None
-    dirty = git(["git", "-C", str(tree), "status", "--porcelain"]).strip()
+    lines = git(["git", "-C", str(tree), "status", "--porcelain", "--ignored"]).splitlines()
+    dirty = [ln for ln in lines if ln.strip() != "!! target/"]
     if dirty:
-        raise RuntimeError(f"{tree} is not exactly the merge ({dirty.splitlines()[0]} ...): not running")
+        raise RuntimeError(f"{tree} is not exactly the merge ({dirty[0]} ...): not running")
     return head
 
 
@@ -128,10 +149,12 @@ def prepare(root: Path, pr: int, git=trees.run, run=subprocess.run, free=None) -
     main_sha, pr_sha = trees.fetch(pr, git, again=f"`make test-gpu PR={pr}`")
     merged = merge_commit(root, pr, pr_sha, main_sha, git)
     clean(tree, git)
+    stale_build(tree, pr)
     said = space.refusal(root, [(tree, "debug")], f"`make test-gpu PR={pr}`'s dev test build", run, free)
     if said:
         raise RuntimeError(f"refused: {said}")
     trees.checkout(root, trees.GPU_TREE, merged, git)
+    note_build(tree, pr)
     head = prove(tree, pr_sha, main_sha, git)
     return tree, head
 

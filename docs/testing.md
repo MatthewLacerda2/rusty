@@ -765,7 +765,7 @@ unbounded parallel renderers exhausted memory and failed *unrelated* tests with 
 `Queue::write_texture: Not enough memory left.` (#366). Two caps, one per runner, each
 **2**: 3 on a 4-core CI runner was no faster on the lighter `dev` shard and slower on
 the busier one, since lavapipe renders on the CPU and a third renderer only shares the
-cores (#985, #2363). `make test-gpu` on a hardware adapter runs the `desktop` nextest
+cores (#985, #2363). `make test-gpu` on a hardware adapter (an empty `ADAPTER` is the machine's own GPU) runs the `desktop` nextest
 profile, the same tests in a group of **4**: a real GPU does not share lavapipe's RAM, and
 four was fastest measured on a 4-core, 8-thread desktop (53 tests: 94.6 s at four, 85.7 s at
 six, 83.6 s at eight; the whole suite about 22 minutes against 43 at two). CI and lavapipe
@@ -1845,13 +1845,14 @@ PR's head **merged with `main`** (locally, never pushed) in **one tree**,
 `.claude/worktrees/test-gpu`, re-pointed to each PR in turn (`bench/gpu_tree.py`;
 `make reclaim` keeps it by name, as it keeps `bench-main`). **A green run deletes its
 `target/debug`**, so the tree does not hold about 14 GB on a disk that runs near full; a
-red run keeps it for the fix's re-run. Keeping it warm saved under 4 minutes of a run
+red run keeps it for that PR's re-run only (`target/test-gpu-pr` names the PR; another PR's
+run deletes the build first, saying so, and its disk check charges the cold figure). Keeping it warm saved under 4 minutes of a run
 that is almost all tests (43 minutes at two at a time, about 22 at four). **The tree is
 exactly the merge, or nothing runs**: the merge commit is built without touching the
 tree (`git merge-tree`, then `commit-tree` with both parents) and checked out once;
 before that the tree is cleaned (a leftover `index.lock`, an open merge, `reset --hard`,
-`clean -fd`, never `-x`, so `target/` stays), and a `HEAD` that does not hold both
-commits, or a `git status --porcelain` that is not empty, stops the run before any test.
+`clean -ffdx` excluding only `target/`, so no ignored file an earlier run wrote survives), and a `HEAD` that does not hold both
+commits, or a `git status --porcelain --ignored` that lists more than `target/`, stops the run before any test.
 A conflict refuses, saying to update the branch. **Two runs never share the tree**:
 a second `make test-gpu PR=` refuses at once, naming the first's PID and PR; the
 tests run as a child that inherits the lock, so it stays held until they end even if

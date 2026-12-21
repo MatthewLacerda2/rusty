@@ -266,9 +266,9 @@ GPU_TESTS := -E 'group(gpu*)'
 # target/debug (the dev build is about 14 GiB; a warm one saves under 4 minutes); a red one
 # keeps it for the fix's re-run. A second run while one holds the tree refuses, naming it.
 # FILTER='<nextest filter>' runs that filter instead of the gpu group. A hardware ADAPTER
-# runs the `desktop` nextest profile: four GPU tests at once where lavapipe's CI gets two
+# (an empty one is the machine's own GPU) runs the `desktop` nextest profile: four GPU tests at once where lavapipe's CI gets two
 # (.config/nextest.toml; docs/testing.md, *Concurrency is capped*).
-GPU_PROFILE := $(if $(filter-out llvmpipe lavapipe,$(ADAPTER)), --profile desktop)
+GPU_PROFILE := $(if $(filter llvmpipe lavapipe,$(ADAPTER)),, --profile desktop)
 test-gpu: ## The GPU tests alone (the dev feature set's), on ADAPTER (lavapipe when installed; a hardware one runs 4 at once). PR=<n> on a PR's head merged with main; FILTER='<nextest filter>'
 	$(if $(PR),python3 .github/scripts/pr-tree.py $(PR) -- )env RUSTY_REQUIRE_GPU=1 WGPU_ADAPTER_NAME='$(ADAPTER)' $(TEST)$(GPU_PROFILE) --features dev $(if $(FILTER),-E '$(FILTER)',$(GPU_TESTS))
 

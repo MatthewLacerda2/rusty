@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -77,7 +78,7 @@ class Lock(unittest.TestCase):
         code = ("import sys\nfrom pathlib import Path\nfrom bench import gpu_tree\n"
                 "h = gpu_tree.hold(Path(sys.argv[1]), 7)\n"
                 "gpu_tree.run_tests(Path(sys.argv[1]), ['sleep', '30'], h)\n")
-        parent = subprocess.Popen([sys.executable, "-c", code, str(root)], cwd=SCRIPTS)
+        parent = subprocess.Popen([sys.executable, "-c", code, str(root)], cwd=SCRIPTS, start_new_session=True)
         try:
             time.sleep(1.5)
             parent.kill()
@@ -85,7 +86,10 @@ class Lock(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "another `make test-gpu"):
                 gpu_tree.hold(root, 9)
         finally:
-            subprocess.run(["pkill", "-f", "sleep 30"], check=False)
+            try:
+                os.killpg(parent.pid, signal.SIGKILL)  # the run's own group: its test child, by id
+            except ProcessLookupError:
+                pass
         time.sleep(0.5)
         gpu_tree.hold(root, 9).close()
 

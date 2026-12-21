@@ -97,6 +97,7 @@ class TestGpu(unittest.TestCase):
 
     def test_a_hardware_adapter_runs_four_at_once_and_lavapipe_keeps_two(self):
         self.assertIn("--profile desktop", self.recipe("ADAPTER=NVIDIA"))
+        self.assertIn("--profile desktop", self.recipe("ADAPTER="), "empty is the machine's own GPU")
         for adapter in ("llvmpipe", "lavapipe"):
             self.assertNotIn("--profile", self.recipe(f"ADAPTER={adapter}"))
 
