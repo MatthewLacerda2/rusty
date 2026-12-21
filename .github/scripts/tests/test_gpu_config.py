@@ -99,6 +99,12 @@ class Cap(unittest.TestCase):
     def test_every_gpu_override_keeps_the_one_filter(self):
         self.assertEqual(len(gpu_filters(NEXTEST)), 1)
 
+    def test_the_desktop_profile_runs_the_same_tests_in_a_bigger_group(self):
+        desktop = NEXTEST["profile"]["desktop"]["overrides"]
+        self.assertEqual({o["filter"] for o in desktop}, gpu_filters(NEXTEST))
+        self.assertEqual({o["test-group"] for o in desktop}, {"gpu-desktop"})
+        self.assertEqual(NEXTEST["test-groups"]["gpu-desktop"]["max-threads"], 4)
+
     def test_a_split_budget_is_refused(self):
         split = ('#[cfg(target_os = "linux")]\npub(crate) const MAX_CONCURRENT_HEADLESS: usize = 2;\n'
                  '#[cfg(not(target_os = "linux"))]\npub(crate) const MAX_CONCURRENT_HEADLESS: usize = 3;\n')

@@ -23,6 +23,11 @@ status-level = "slow"
 # The number and what measured it: docs/testing.md, *Concurrency is capped*.
 [test-groups]
 gpu = { max-threads = 2 }
+# `make test-gpu` on a hardware adapter (the `desktop` profile below): a real GPU has
+# the memory lavapipe's system RAM lacks, and four at a time measured fastest on a
+# 4-core, 8-thread desktop (53 tests: 94.6 s at four, 85.7 s at six, 83.6 s at eight;
+# the whole suite about 22 minutes against 43 at two). CI and lavapipe keep `gpu`.
+gpu-desktop = { max-threads = 4 }
 
 # Which tests are GPU tests is a naming rule, enforced at runtime: a test that builds
 # a headless renderer without matching this filter panics and names the rule
@@ -64,3 +69,10 @@ success-output = "final"
 [profile.ci]
 [profile.ci.junit]
 path = "junit.xml"
+
+# `make test-gpu` with a hardware ADAPTER: the same GPU tests (the one filter above), in
+# the group of four. Its profile's overrides come first, so they win over the default's.
+[profile.desktop]
+[[profile.desktop.overrides]]
+filter = '(kind(test) & test(/^gpu::/)) | test(/(^|::)gpu_[^:]*$/)'
+test-group = "gpu-desktop"

@@ -89,13 +89,20 @@ class TestGpu(unittest.TestCase):
         return subprocess.run(["make", "-n", "--no-print-directory", "test-gpu", *args], cwd=SCRIPTS.parent.parent,
                               capture_output=True, text=True, check=True).stdout
 
-    def test_a_green_pr_run_deletes_its_tree_s_debug_build_only_after_the_tests(self):
-        line = self.recipe("PR=5")
-        self.assertIn('cargo nextest run --locked --features dev -E \'group(gpu*)\' && rm -rf "$tree/target/debug"', line)
-        self.assertNotIn("target/release", line.split("&& rm -rf")[1], "the bench's build stays")
+    def test_a_pr_run_runs_the_tests_in_the_one_tree(self):
+        line = self.recipe("ADAPTER=llvmpipe", "PR=5")
+        self.assertIn("pr-tree.py 5 -- env RUSTY_REQUIRE_GPU=1", line)
+        self.assertIn("cargo nextest run --locked --features dev -E 'group(gpu*)'", line)
+        self.assertNotIn("--profile", line, "lavapipe keeps the default profile's group of two")
+
+    def test_a_hardware_adapter_runs_four_at_once_and_lavapipe_keeps_two(self):
+        self.assertIn("--profile desktop", self.recipe("ADAPTER=NVIDIA"))
+        self.assertIn("--profile desktop", self.recipe("ADAPTER="), "empty is the machine's own GPU")
+        for adapter in ("llvmpipe", "lavapipe"):
+            self.assertNotIn("--profile", self.recipe(f"ADAPTER={adapter}"))
 
     def test_a_local_run_deletes_nothing(self):
-        self.assertNotIn("rm -rf", self.recipe())
+        self.assertNotIn("rm -rf", self.recipe("ADAPTER=llvmpipe"))
 
 
 if __name__ == "__main__":
