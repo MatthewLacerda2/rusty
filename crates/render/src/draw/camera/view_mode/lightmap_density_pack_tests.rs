@@ -81,24 +81,6 @@ fn gpu_a_mesh_with_no_lightmap_uvs_packs_no_density() {
     assert_eq!(pack(&r, &scene, id, true) >> 16, 0, "no UV area: edge 0");
 }
 
-/// The shader's `ssil_realtime` line reads `in_bake_flag` = bit 0 only.
-#[test]
-fn gpu_the_baked_flag_reads_the_same_with_an_edge_packed_above_it() {
-    let Some(r) = crate::test_gpu::headless_or_skip(4, 4) else {
-        return;
-    };
-    let (mut scene, _) = static_wall(Vec3::new(8.0, 8.0, 0.2));
-    let id = scene.find_entity_by_name("Wall").unwrap();
-    let flag = |p: u32| p & 1 != 0;
-    let unbaked = pack(&r, &scene, id, true);
-    scene.lightmaps.took_in_baked(id);
-    let baked = pack(&r, &scene, id, true);
-    assert!(unbaked >> 16 > 0 && baked >> 16 > 0, "an edge is packed");
-    assert!(!flag(unbaked), "an unbaked mesh reads unbaked");
-    assert!(flag(baked), "a baked mesh reads baked");
-    assert_eq!(baked >> 16, unbaked >> 16, "the edge does not depend on it");
-}
-
 #[test]
 fn gpu_lightmap_density_checker_changes_one_texel_over_on_a_mesh_never_baked() {
     use super::gpu_fixture::{shot, RES};
@@ -106,7 +88,7 @@ fn gpu_lightmap_density_checker_changes_one_texel_over_on_a_mesh_never_baked() {
         return;
     };
     let (mut scene, cam) = static_wall(Vec3::new(8.0, 8.0, 0.2));
-    scene.lighting_settings.lightmaps.texels_per_unit = 1.0;
+    scene.lighting_settings.lightmaps.texels_per_unit = 2.0;
     shot(&mut r, &mut scene, Some(cam), "LightmapDensity");
     let mut view = crate::RenderView::offscreen(&r.device, crate::OFFSCREEN_FORMAT, RES, RES);
     let out = view.color_target_view().unwrap();
@@ -120,7 +102,12 @@ fn gpu_lightmap_density_checker_changes_one_texel_over_on_a_mesh_never_baked() {
         RES,
     );
     let row = (RES / 2 * RES * 4) as usize;
-    let greens: std::collections::BTreeSet<u8> =
-        (0..RES as usize).map(|x| px[row + x * 4 + 1]).collect();
-    assert!(greens.len() >= 2, "a checker alternates: {greens:?}");
+    let greens: Vec<u8> = (0..RES as usize).map(|x| px[row + x * 4 + 1]).collect();
+    // The checker's own step: green is 200 at full and 120 at 60%, far past the facing shade.
+    assert!(
+        greens.windows(2).any(|w| w[0].abs_diff(w[1]) >= 40),
+        "two neighbouring cells differ by the checker's step: {greens:?}"
+    );
+    assert!(greens.iter().any(|&g| g > 160), "a full cell: {greens:?}");
+    assert!(greens.iter().any(|&g| g < 140), "a 60% cell: {greens:?}");
 }

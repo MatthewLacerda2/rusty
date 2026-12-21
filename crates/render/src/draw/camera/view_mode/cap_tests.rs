@@ -56,6 +56,18 @@ fn the_packed_level_shift_and_mask_are_the_rust_packing() {
 }
 
 #[test]
+fn the_baked_flag_mask_is_the_rust_flag_bit() {
+    let flag = crate::gpu::uniforms::pack_in_bake(true, Default::default());
+    assert_eq!(flag.count_ones(), 1, "the baked flag is one bit");
+    let at = rusty_core::project::checkout().join("engine/shaders/forward/bake_bits.wgsl");
+    let wgsl = std::fs::read_to_string(&at).unwrap_or_else(|e| panic!("{}: {e}", at.display()));
+    assert!(
+        wgsl.contains(&format!("(packed & {flag}u) != 0u")),
+        "bake_bits.wgsl's in_bake_flag lacks the mask {flag}u"
+    );
+}
+
+#[test]
 fn only_the_masking_helpers_read_the_packed_proxy_value_raw() {
     let dir = rusty_core::project::checkout().join("engine/shaders");
     let mut all = Vec::new();
