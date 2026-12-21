@@ -122,7 +122,7 @@ fn a_shortcut_never_cuts_through_a_costly_area_the_route_went_round() {
     let at_blob = path.corners.windows(2).find_map(|w| {
         let (a, b) = (w[0], w[1]);
         let t = (25.0 - a.x) / (b.x - a.x);
-        (a.x <= 25.0 && 25.0 < b.x).then(|| a.z + (b.z - a.z) * t)
+        (a.x <= 25.0 && 25.0 < b.x).then_some(a.z + (b.z - a.z) * t)
     });
     let z = at_blob.expect("the path passes x = 25");
     assert!(
