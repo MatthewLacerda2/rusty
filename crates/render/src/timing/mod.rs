@@ -46,6 +46,7 @@ rusty_core::named_enum! {
         PostFx = "post_fx",
         Outline = "outline",
         Ui = "ui",
+        RealtimeProbes = "realtime_probes",
     }
 }
 
@@ -55,6 +56,7 @@ const PAIRS: u32 = 256;
 pub struct GpuTimer {
     queries: Option<Queries>,
     cpu: frame::CpuFrame,
+    charged: Cell<Option<GpuPass>>,
     #[cfg(test)]
     pub(crate) asked: Cell<u32>,
     #[cfg(test)]
@@ -65,7 +67,7 @@ struct Queries {
     set: wgpu::QuerySet,
     /// Nanoseconds per timestamp tick (`Queue::get_timestamp_period`).
     period_ns: f64,
-    /// Whether a frame is being recorded: passes outside `render` are not timed.
+    /// Whether a frame is recording; passes outside one go untimed.
     open: Cell<bool>,
     frame: RefCell<Vec<Pair>>,
     overflowed: Cell<bool>,
@@ -102,6 +104,7 @@ impl GpuTimer {
         Self {
             queries: None,
             cpu: Default::default(),
+            charged: Cell::new(None),
             #[cfg(test)]
             asked: Cell::new(0),
             #[cfg(test)]
@@ -117,6 +120,10 @@ impl GpuTimer {
         self.queries.as_ref().is_some_and(|q| q.open.get())
     }
 
+    pub(crate) fn charge(&self, pass: Option<GpuPass>) -> Option<GpuPass> {
+        self.charged.replace(pass)
+    }
+
     pub(crate) fn begin_frame(&self) {
         if !self.cpu.begin() {
             return;
@@ -128,6 +135,9 @@ impl GpuTimer {
     }
 
     pub(crate) fn end_frame(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        if self.cpu.aside {
+            return;
+        }
         let frame = self.cost().frames.wrapping_add(1);
         if let Some(q) = &mut self.queries {
             q.open.set(false);

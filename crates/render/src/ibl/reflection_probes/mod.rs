@@ -31,6 +31,11 @@ type Placing<'a, 'p> = (
     &'a [(String, CubeShape)],
 );
 
+pub(super) type Shown<'a> = (
+    &'a dyn Fn(&str) -> bool,
+    &'a dyn Fn(&str) -> Option<(String, f32)>,
+);
+
 /// A cube to copy in: path, shape, slot, and mips down it lands.
 pub(super) type CubeCopy = (String, CubeShape, usize, u32);
 
@@ -120,7 +125,7 @@ impl ProbeArray {
         &mut self,
         device: &wgpu::Device,
         (wanted, reserve): Placing,
-        shows: &dyn Fn(&str) -> bool,
+        (shows, fades): Shown,
         budget: u64,
     ) -> (Vec<CubeCopy>, bool) {
         let kept = admitted(wanted);
@@ -165,6 +170,7 @@ impl ProbeArray {
             .map(|r| (*r, slot_of(&r.0.cubemap_path) as u32))
             .unzip();
         self.activate(&shown, &layers);
+        self.fade(&shown, fades);
         (copies, rebuilt)
     }
 
@@ -206,6 +212,17 @@ impl ProbeArray {
             return (face, self.mips);
         }
         (face, mips)
+    }
+
+    fn fade(&mut self, shown: &[Resident], fades: &dyn Fn(&str) -> Option<(String, f32)>) {
+        for (uniform, (probe, ..)) in self.uniforms.iter_mut().zip(shown) {
+            let Some((old, weight)) = fades(&probe.cubemap_path) else {
+                continue;
+            };
+            if let Some(slot) = self.table.slot_of(&old) {
+                uniform.fade = [slot as f32, weight, 0.0, 0.0];
+            }
+        }
     }
 
     fn activate(&mut self, kept: &[Resident], layers: &[u32]) {

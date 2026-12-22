@@ -3,12 +3,13 @@
 
 #define_import_path lighting::reflection_probe
 
-// Mirrors the Rust `ReflectionProbeUniform` byte for byte. `rotation` turns a world vector into
+// Mirrors `ReflectionProbeUniform`. `rotation` turns a world vector into
 // the volume's frame (identity for a world-aligned box); `shape.x` is 1 for a sphere of radius
 // `shape.y`, `shape.z` the blend distance and `shape.w` the fade span past it. Probes on one
 // cube share its `layer`; `mip_base` is where its prefiltered chain starts. `params`: x the
 // intensity, y box projection (1 on), z the fallback flag (only ever slot 0), w 1 when
-// `irradiance` holds the stored irradiance's luminance as 9 L2 SH coefficients, convolved over pi.
+// `irradiance` holds its luminance as 9 L2 SH coefficients, over pi.
+// `fade`: old cube's layer, weight.
 struct ReflectionProbe {
     center: vec3<f32>,
     mip_base: f32,
@@ -20,6 +21,7 @@ struct ReflectionProbe {
     irradiance: array<vec4<f32>, 3>,
     rotation: vec4<f32>,
     shape: vec4<f32>,
+    fade: vec4<f32>,
 };
 
 // Twin of `volume::rotate`; `q` is (`xyz`, `w`): an identity adds an exact zero.

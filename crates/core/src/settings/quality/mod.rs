@@ -81,6 +81,13 @@ pub struct TextureStreaming {
     pub budget_mb: u32,
 }
 
+/// Unity's toggle, plus a budget.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RealtimeReflectionProbes {
+    pub active: bool,
+    pub faces_per_frame: u32,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct QualityValues {
@@ -104,6 +111,8 @@ pub struct QualityValues {
     pub gpu_cluster_culling: bool,
     #[serde(deserialize_with = "partial::texture_streaming")]
     pub texture_streaming: TextureStreaming,
+    #[serde(deserialize_with = "partial::realtime_reflection_probes")]
+    pub realtime_reflection_probes: RealtimeReflectionProbes,
 }
 
 crate::named_enum! {

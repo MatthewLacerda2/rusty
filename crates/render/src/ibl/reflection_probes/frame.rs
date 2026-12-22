@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use glam::Vec3;
 
-use super::{ProbeArray, MAX_REFLECTION_PROBES, SPARE_SLOTS};
+use super::{ProbeArray, Shown, MAX_REFLECTION_PROBES, SPARE_SLOTS};
 use crate::ibl::cubemap::{read_cube_shape, CubeShape, Refusal};
 use crate::ibl::realtime::is_key;
 use crate::{RenderSwitch, Renderer};
@@ -49,8 +49,10 @@ impl Renderer {
         let wanted: Vec<_> = wanted.into_iter().map(|(i, s)| (&probes[i], s)).collect();
         let realtime = &self.realtime_probes;
         let shows = |path: &str| !is_key(path) || realtime.ready(path);
+        let fades = |path: &str| realtime.fading(path);
+        let shown: Shown = (&shows, &fades);
         let (copies, rebuilt) =
-            (self.reflection_probes).place(&self.device, (&wanted, &reserve), &shows, budget);
+            (self.reflection_probes).place(&self.device, (&wanted, &reserve), shown, budget);
         self.global_bind_group_dirty |= rebuilt;
         self.copy_reflection_cubes(copies)
     }
@@ -70,7 +72,16 @@ impl Renderer {
                 break;
             }
             let path = probes[i].cubemap_path.as_str();
-            let back = self.realtime_probes.back_of(path);
+            let exempt = wanted.iter().all(|&(j, _)| probes[j].fallback);
+            let mut back = self.realtime_probes.back_of(path);
+            // Room for one: update over it.
+            if let Some((_, shape)) = &back {
+                let pair = array_bytes(face.max(shape.size), paths.len() + 2 + SPARE_SLOTS, format);
+                if paths.len() + 2 > MAX_REFLECTION_PROBES || (!exempt && pair > budget) {
+                    back = None;
+                }
+                self.realtime_probes.pair(path, back.is_some());
+            }
             let mut cubes: Vec<String> = std::iter::once(path.to_string())
                 .chain(back.iter().map(|(k, _)| k.clone()))
                 .filter(|c| !paths.contains(c))
@@ -80,7 +91,6 @@ impl Renderer {
             }
             let held = paths.len() + cubes.len() + SPARE_SLOTS;
             // No budget until a non-fallback probe is in, so a far fallback never evicts it.
-            let exempt = wanted.iter().all(|&(j, _)| probes[j].fallback);
             let over = |size: u32| !exempt && array_bytes(face.max(size), held, format) > budget;
             if over(0) {
                 continue;

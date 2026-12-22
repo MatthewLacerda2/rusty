@@ -113,7 +113,7 @@ fn gpu_update_refuses_a_cube_that_does_not_fit() {
     let cubes = (&wanted[..], &[][..]);
     let update = AssertUnwindSafe(|| {
         r.reflection_probes
-            .place(&r.device, cubes, &shows, u64::MAX)
+            .place(&r.device, cubes, (&shows, &|_: &str| None), u64::MAX)
     });
     let err = std::panic::catch_unwind(update).expect_err("the assert trips");
     let message = (err.downcast_ref::<&str>().map(|m| m.to_string()))

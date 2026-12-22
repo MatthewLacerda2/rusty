@@ -47,6 +47,13 @@ impl RenderCounters {
             ("sky_reflection_bakes", self.sky_reflection_bakes.into()),
             ("opaque_copies", self.opaque_copies.into()),
         ]);
+        pairs.extend([
+            ("realtime_probe_faces", self.realtime_probe_faces.into()),
+            (
+                "realtime_probes_waiting",
+                self.realtime_probes_waiting.into(),
+            ),
+        ]);
         pairs.extend(self.memory_pairs());
         pairs.extend([
             ("render_extracted", self.render_extracted.into()),

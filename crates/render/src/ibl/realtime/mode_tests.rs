@@ -4,20 +4,27 @@ use glam::Vec3;
 
 use super::room_tests::{lit_room, read_slot, RES};
 use crate::{CubemapFace, RenderView, Renderer, OFFSCREEN_FORMAT};
-use rusty_scene::{Camera, ProbeMode, RefreshMode, Scene};
+use rusty_scene::{Camera, ProbeMode, RefreshMode, Scene, TimeSlicing};
 
+/// A frame with room for a whole `NoTimeSlicing` update.
 pub(super) fn frame(r: &mut Renderer, scene: &Scene) {
+    r.quality.realtime_reflection_probes.faces_per_frame = 7;
+    draw(r, scene);
+}
+
+pub(super) fn draw(r: &mut Renderer, scene: &Scene) {
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, 16, 16);
     let out = view.color_target_view().unwrap();
     let eye = Camera::new(Vec3::ZERO, -90.0, 0.0);
     r.render(&mut view, scene, &eye, &out, false);
 }
 
-/// Probe 0 made realtime in the lit room.
-fn realtime(refresh: RefreshMode) -> Scene {
+/// Probe 0 made realtime in the lit room, each update whole in its frame.
+pub(super) fn realtime(refresh: RefreshMode) -> Scene {
     let mut scene = lit_room();
     scene.reflection_probes.edit(0, |p| {
         (p.mode, p.refresh_mode) = (ProbeMode::Realtime, refresh);
+        p.time_slicing = TimeSlicing::NoTimeSlicing;
     });
     scene
 }
@@ -29,7 +36,8 @@ pub(super) fn realtime_at(scene: &mut Scene, refresh: RefreshMode) -> usize {
     set.probes.push(probe);
     let i = set.len() - 1;
     set.edit(i, |p| {
-        (p.mode, p.refresh_mode) = (ProbeMode::Realtime, refresh)
+        (p.mode, p.refresh_mode) = (ProbeMode::Realtime, refresh);
+        p.time_slicing = TimeSlicing::NoTimeSlicing;
     });
     i
 }
