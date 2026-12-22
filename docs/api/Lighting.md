@@ -668,6 +668,12 @@ lighting settings (above), whose defaults are the ones listed here.
   - **The light probes never follow it**: they are traced on the CPU whatever it says
     (`Probe.md`), a few seconds' work at Dust2 size.
   - The adapter is the one the engine renders headless on: `WGPU_ADAPTER_NAME` picks another.
+  - **How fast.** On an RTX 2060 against 8 CPU threads, a level of 5.4 million texels and
+    50 Area lights at 256 samples took 64 s against 349 s. The denoiser runs on the CPU
+    under both, so few samples with `"OIDN"` gain less: a Dust2-sized level at 64 samples
+    took 28 s against 52 s, and 5.5 s against 35 s with `"None"`.
+  - **The window keeps drawing** during a GPU bake, slower, since both share the GPU: a level
+    that draws in 19 ms alone took about 115 ms a frame.
   - **Which one ran, and why**, is in the console (`lightmapper CPU (Auto: there is no
     GPU)`), in `Lighting.GetBakeStatus()`'s message once done, and in the lightmap bake
     report (`lightmapper`, *Bake reports*, below).
@@ -675,6 +681,7 @@ lighting settings (above), whose defaults are the ones listed here.
   scene's ray tree, its lights and emitters, one pass's texels, the driver's own share),
   erring high. The static triangles set it, then the lights: texels go up a chunk at a time,
   so lowering `texelsPerUnit` or `maxLightmapSize` does not lower it.
+  On an RTX 2060 a bake took between a third and two thirds of its estimate.
   - **Past what the GPU has free**, the bake does not start: a blocking call errors,
     `GenerateAsync` reads `refused`, a bake queue's scene `failed`. The message names the
     estimate, what is free, what holds the peak and what to do: free some (close what

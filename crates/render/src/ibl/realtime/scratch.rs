@@ -1,5 +1,6 @@
 //! The capture target all realtime probes share, sized to the one it holds faces of.
 
+use crate::gpu::ops::CountedDevice as _;
 use block_compression::GpuBlockCompressor;
 
 use super::passes::CapturePasses;
@@ -83,7 +84,7 @@ impl Scratch {
 }
 
 fn cube_texture(device: &wgpu::Device, size: u32, levels: u32) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
+    device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("Realtime Probe Capture Cube"),
         size: wgpu::Extent3d {
             width: size,

@@ -45,7 +45,8 @@ test-group = "gpu"
 # canary names the adapter the GPU suite rendered on, and each test that holds a GPU
 # tolerance prints what it measured (docs/testing.md, *Which adapters*). A new
 # tolerance test that prints its values adds itself here, as the test games do with
-# their CPU time in yardsticks (docs/testing.md, *Test games*).
+# their CPU time in yardsticks (docs/testing.md, *Test games*), and the costly steps
+# theirs (*A costly step's budget*).
 [[profile.default.overrides]]
 filter = """
 test(/(^|::)test_gpu::tests::gpu_adapter_present_when_required$/)
@@ -61,6 +62,7 @@ test(/(^|::)test_gpu::tests::gpu_adapter_present_when_required$/)
 | test(/(^|::)memory::decoded_gpu_tests::gpu_cached_textures_peak_at_most_a_staging_budget_past_the_same_decoded$/)
 | test(/(^|::)memory::streamed_gpu_tests::gpu_streaming_reads_keep_nothing_freed_in_the_heap$/)
 | test(/^gpu::test_games::/)
+| (kind(test) & test(/^step_budget::/))
 | (kind(test) & test(/^gpu::camera_background::a_solid_colour_camera_clears_to_its_background$/))
 """
 success-output = "final"

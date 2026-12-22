@@ -71,6 +71,10 @@ impl DrawnFrame<'_> {
         push(session, &mut self.stats.recent.gpu_passes, at, name, ms);
     }
 
+    pub fn ends_as(&mut self, key: &'static str) {
+        self.stats.recent.ends_as = Some(key);
+    }
+
     pub fn rendered(&mut self) {
         self.rendered = true;
     }
@@ -116,6 +120,7 @@ impl FrameStats {
 
     pub fn record_frame(&mut self, in_session: bool, f: impl FnOnce(&mut DrawnFrame<'_>)) {
         let opened = self.recent.stamp(false);
+        self.recent.ends_as = None;
         let mut frame = DrawnFrame {
             stats: self,
             in_session,
@@ -136,6 +141,10 @@ impl FrameStats {
         if let Some((at, in_session)) = self.recent.open.take() {
             let session = in_session.then_some(&mut self.metrics);
             push(session, &mut self.recent.metrics, at, key, value);
+            if let Some(also) = self.recent.ends_as.take() {
+                let session = in_session.then_some(&mut self.metrics);
+                push(session, &mut self.recent.metrics, at, also, value);
+            }
         }
     }
 

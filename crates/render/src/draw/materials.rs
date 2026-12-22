@@ -51,6 +51,11 @@ impl Renderer {
             Some(owner)
         });
         let paths = material_texture_paths(material.map(|(_, asset)| asset));
+        self.group_index(paths, owner)
+    }
+
+    /// The group binding `paths` and `owner`'s params, made if none does.
+    pub(crate) fn group_index(&mut self, paths: MapPaths, owner: Option<ParamOwner>) -> usize {
         let key = (
             std::array::from_fn(|i| self.resolved_key(paths[i].as_ref())),
             owner,

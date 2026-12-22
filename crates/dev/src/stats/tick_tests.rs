@@ -1,6 +1,6 @@
+use rusty_app::Prepared;
 use rusty_app::{GameWorld, PlayTransition, SceneLoader, TapPoint, TickTap};
 use rusty_core::frame_stats::FrameStats;
-use rusty_edit::load::prepare::PreparedScene;
 
 use super::stats_load_tests::world_with_level;
 use super::verbs::{advance, drive};
@@ -20,7 +20,7 @@ impl SceneLoader for Loader {
     fn finished(&mut self, op: u32) -> bool {
         self.job == Some(op)
     }
-    fn take(&mut self, _op: u32) -> Result<PreparedScene, String> {
+    fn take(&mut self, _op: u32) -> Result<Prepared, String> {
         self.job = None;
         advance(NAP);
         Err("a fixture prepares nothing".into())

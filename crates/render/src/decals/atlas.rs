@@ -1,5 +1,5 @@
-use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
+use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _};
 use std::collections::{HashMap, HashSet};
 
 use image::imageops::FilterType;
@@ -147,7 +147,7 @@ impl DecalAtlas {
 }
 
 fn create(device: &wgpu::Device, layers: u32) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
+    device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("Decal Atlas"),
         size: wgpu::Extent3d {
             width: LAYER_SIZE,

@@ -18,6 +18,7 @@ fn drawn(draw_calls: u32, gpu: Option<f64>) -> WindowFrame {
         cpu_ms: 1.5,
         stages: Vec::new(),
         gpu,
+        level_change: false,
     };
     WindowFrame {
         last_wall_ms: 16.0,

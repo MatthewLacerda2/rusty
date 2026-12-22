@@ -1036,7 +1036,7 @@ itself and reads its user + system time, so a busy machine slows a game's clock 
 not its count. Bare CPU seconds still move with load (a shared SMT core, all-core
 clocks, a contended cache), so the test divides them by a **yardstick**: the median
 CPU time of the engine's own work, 240 ticks of the default scene in a fresh headless
-harness (`tests/gpu/test_games/calibrate.rs`), which a test thread samples in slices
+harness (`tests/yardstick.rs`), which a test thread samples in slices
 for as long as the game runs, meeting the same load in the same window. The first tick,
 which bakes the scene's navmesh, is left out: timed, a faster bake would shrink the unit
 and put an unchanged game over its budget, and a slower one would hide a game's growth. A game's CPU
@@ -1099,6 +1099,33 @@ byte-equal to the source: edit the source, then copy it over.
   parameter may offer a tiny, lowest-resolution one, off unless asked for.
 - The generator clears its output folder before writing, but only one it made
   (it holds `.test-game`): `OUT` naming any other non-empty folder is refused.
+
+## A costly step's budget
+
+One engine step that costs a hitch has a budget of CPU time in CI, in the test games'
+yardsticks (*Test games*): a change that makes it several times slower fails
+`tests/step_budget/`, not the next desktop bench. No renderer runs. A step is one row of
+`steps!` in `tests/step_budget/mod.rs`, named as its `make bench-scenes` row without the
+unit:
+
+| Row | What it runs | Read | Budget |
+|---|---|---|---|
+| `nav_tile_rebuild` | a door opens or shuts in a tile as busy as the full-size `city`'s busiest, and `sync_changes` rebuilds the tile | 0.63 to 0.93 | 2.3 |
+| `nav_first_path` | the first path after it, into the next tile, on 64 tiles | 0.014 to 0.021 | 0.045 |
+
+- **Read** is the range over ten runs in a 4-vCPU container, idle and loaded. A budget is about 3× the
+  usual reading, so noise passes and only a larger regression fails; a smaller one is
+  `make bench-scenes`' to find.
+- The test is a debug build: its milliseconds are not the bench's, and only the yardsticks
+  compare. The step runs seven times, each beside a slice of the yardstick, and the medians
+  are compared. Only the test's own thread is counted.
+- **Where a step has a count, a test holds it exactly beside the time**, since a count never
+  flakes: `NavigationGraph::last_rebuilt` says how many tiles a door rebuilt and how many
+  cells it rasterised, one tile and its erosion's margin.
+- Each log carries every row's line, passing too. **Adding a step** is a line in `steps!` and
+  a function that sets it up once and returns the closure that runs and times it
+  (`yardstick::spent` around the step alone); set its budget from ten runs, and see it fail
+  with the slowness it guards against put back.
 
 ## Performance budgets (frame stats, #433)
 A scenario can assert on performance the same way it asserts on behaviour. The harness
@@ -1215,7 +1242,8 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   so is `triangles` on a camera the cull draws: its culled passes' share is read from their
   indirect draws), and
   the frame's GPU calls `render_passes`, `compute_passes`, `submits`,
-  `bind_groups_created`, `buffer_writes` (counted through `render::gpu::ops`; a
+  `bind_groups_created`, `buffer_writes` (counted through `render::gpu::ops`, as
+  the quiet `textures_created`, `buffers_grown` and `pipelines_built` are; a
   render-CPU fix whose timing moves inside the spread proves itself by these).
   **Those are the counters every table prints; the bench reports every counter.**
   The rows are derived, not listed: every `Debug.Stats` key
@@ -1264,7 +1292,7 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   and render-texture camera. So `render_textures` holds only what drawing the
   render textures does around their cameras: a render-texture camera's own passes
   land in `scene`, `solids` and the other pass rows, beside the screen cameras'.
-  Last, `finish` (the
+  Last, `release` (what a scene left behind let go) and `finish` (the
   frame's counters and its GPU timestamps' resolve). Each set ends with an `other`
   row, what no part held: for `render.` and `gpu.` timer overhead, a few
   microseconds, where a stage left untimed would show; for `cpu.` the tick's own
@@ -1446,7 +1474,8 @@ every binary's open makes them.
     spread; `play_rss_mb` (the resident memory, `VmRSS`, after Play
     entry less before it) is the **first run's** alone,
     what one Play costs a fresh editor: Stop frees the snapshot and the Play scene,
-    but the pages stay resident and the later runs' Play re-uses them.
+    but the pages stay resident and the later runs' Play re-uses them;
+  - `level_change_ms` and `level_change.<part>`: *A level change's rows*, below.
 
   The round's process is its own, so the game rows' `rss_peak_mb` never holds a
   Play snapshot. Nothing is written into the project: the world's store has no
@@ -1456,6 +1485,25 @@ every binary's open makes them.
   that fails is said, and the scene is benched without it. A last run without
   the round's rows (an `EDITOR=0` run, or one from before the round) gives them
   no change column, and the rest compares.
+- **A level change's rows** (`dev::bench::scenes::level`, driven by
+  `shell::editor::capture::bench::level`): after the editor round, a renderer of its own
+  plays the scene and loads it over itself through `Scene.LoadAsync`, `LEVEL_CHANGES`
+  times (9), the way a window does: prepared on the worker, warmed a slice a frame, its
+  first tick in the frame that swaps it. Every frame is waited on until the GPU finished,
+  so a row holds CPU and GPU both, where a window's `wall_ms` overlaps them. Each row is
+  the loads' average with its spread, and the spread's high end is the worst load:
+  - `level_change_ms`: the load's longest frame, from the call to 10 frames past the swap;
+    `level_change.warm_ms`, `level_change.swap_ms` and `level_change.after_ms`: the
+    longest before the swap, the swap's own, and the longest after it;
+  - `level_change.load_ms` and `level_change.load_<step>_ms`: the swap's own steps
+    (`docs/api/Debug.md`, `load_ms`), inside `level_change.swap_ms`;
+  - `level_change.renderer_ms` and `level_change.render.<stage>`: the renderer's CPU time
+    on the swap's frame and its split (`render.<stage>`, above);
+  - `level_change.count.<counter>`: what that frame made (`docs/api/Debug.md`,
+    `level_change_<count>`).
+
+  `make level-change PROJECT=<dir> [SCENES=a,b] [RES=WxH]` prints these rows alone, in
+  well under a minute a scene, and keeps no report.
 - **the report**: every `Harness.Bench` row (`cpu.<system>` and `render.<stage>`
   included, *Benchmark*, above) over the viewpoints (the average of their averages,
   the worst p95 and the viewpoint it came from), then over the runs: the average,
@@ -1539,7 +1587,8 @@ every binary's open makes them.
     volumes), `nav_tile_erosion_ms`, `nav_tile_polygons_ms` and `nav_tile_sync_ms` (the tile
     swapped in, the links landed again), and `nav_first_path_ms` (the first path after that
     change, corner to corner of the walkable box: the island map repaired, then the search),
-    each taken once after the measured frames;
+    each taken once after the measured frames; CI holds the rebuild and the first path to a
+    budget (*A costly step's budget*);
   - `gpu_mb`: the renderer's GPU memory after the run, once the device has
     freed what the run dropped (the clock probe). Vulkan reads
     it from wgpu's allocator report, the blocks it reserved from the device
@@ -1742,9 +1791,13 @@ Like `make bench`, it is a release build and a signal, never a gate: it is not i
 `make gates` or CI.
 
 ### A pull request's measured rows: `make bench-ab` (#2381)
-A performance PR's row is measured on the operator's desktop with
+A performance PR whose work is only the CPU's (navigation, physics, a script API) measures its
+row in its container: `main` and the head in turn, three runs each, by the same report's row or
+a timed test. It owes a desktop row only where its issue names a limit in ms and the
+container's figure is over two thirds of it. Any other performance PR's row is measured on
+the operator's desktop with
 `make bench-ab PR=<n> PROJECT=<dir> [STRESS=1] [SCENES=a,b] [RUNS=n] [LOAD_RUNS=n] [RES=WxH] [SET=key=value] [EDITOR=0]`,
-never by hand. It runs `bench-scenes` three times back to back: on `main`, on the
+never by hand. `bench-ab` runs `bench-scenes` three times back to back: on `main`, on the
 PR's head, and on `main` again, each built in a detached worktree of its own under
 `.claude/worktrees/` with its own `target/`, both heads read from origin and fetched
 by sha (`refs/pull/<n>/head`), so no local ref sits where another git process could

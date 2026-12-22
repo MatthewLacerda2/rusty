@@ -1,4 +1,4 @@
-use crate::gpu::ops::{CountedQueue as _, Writes};
+use crate::gpu::ops::{CountedDevice as _, CountedQueue as _, Writes};
 use std::collections::BTreeMap;
 
 use rusty_asset::lut::{self, Lut};
@@ -104,7 +104,7 @@ pub(crate) fn neutral(device: &wgpu::Device) -> wgpu::TextureView {
 }
 
 fn texture(device: &wgpu::Device, n: u32) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
+    device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("Color Lookup"),
         size: wgpu::Extent3d {
             width: n,

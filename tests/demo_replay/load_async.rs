@@ -2,10 +2,10 @@
 //! load of the same file on the same tick leaves, and a demo recorded with the loader
 //! finishing late replays bit for bit on a loader that finishes at another moment.
 
+use rusty::app::Prepared;
 use rusty::app::{Inline, SceneLoader};
 use rusty::dev::demo::{self, state_digest, Demo, Destination};
 use rusty::dev::harness::Harness;
-use rusty::edit::load::prepare::PreparedScene;
 use rusty::scene::Scene;
 
 use super::replay;
@@ -47,7 +47,7 @@ impl SceneLoader for Late {
         self.asked += 1;
         self.asked > self.after && self.inner.finished(op)
     }
-    fn take(&mut self, op: u32) -> Result<PreparedScene, String> {
+    fn take(&mut self, op: u32) -> Result<Prepared, String> {
         self.inner.take(op)
     }
     fn cancel(&mut self) {

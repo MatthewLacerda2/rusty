@@ -1,5 +1,6 @@
 mod history;
 
+use crate::gpu::ops::CountedDevice as _;
 pub(crate) use history::{shifted_view, track, HistoryKey, MotionHistory};
 
 use crate::postfx::effects::ssr::ssr_accumulates;
@@ -95,7 +96,7 @@ impl MotionVectors {
 
 fn create_target(device: &wgpu::Device, size: PixelSize) -> PfxTarget {
     use wgpu::TextureUsages as U;
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("Velocity Target"),
         size: wgpu::Extent3d {
             width: size.width,

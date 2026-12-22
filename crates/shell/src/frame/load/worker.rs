@@ -3,19 +3,19 @@ use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use rusty_app::{prepare_counted, PrepareSteps, SceneLoader};
-use rusty_edit::load::prepare::PreparedScene;
+use rusty_app::{prepare_counted, PrepareSteps, Prepared, SceneLoader};
+
 use rusty_render::warm::Warming;
 use rusty_scene::serialize::SceneData;
 
-type Prepared = Result<PreparedScene, String>;
+type Answered = Result<Prepared, String>;
 
-type Answer = (Prepared, Option<Warming>);
+type Answer = (Answered, Option<Warming>);
 
 struct Job {
     op: u32,
     rx: Receiver<Answer>,
-    done: Option<Prepared>,
+    done: Option<Answered>,
     abandoned: Arc<AtomicBool>,
     steps: Arc<PrepareSteps>,
     warm: Option<Warming>,
@@ -64,7 +64,7 @@ fn spawn(
             let prepare = || prepare_counted(&path, &abandoned, &steps);
             let prepared = rusty_asset::cook::par::beside_play(prepare);
             // Planned here too, so the tick thread never walks the scene document.
-            let plan = |p: &PreparedScene| Warming::plan(p.data());
+            let plan = |p: &Prepared| Warming::plan(p.data());
             let warm = prepared.as_ref().ok().filter(|_| warms).map(plan);
             drop(tx.send((prepared, warm)));
         });
@@ -129,7 +129,7 @@ impl SceneLoader for Threaded {
         }
     }
 
-    fn take(&mut self, op: u32) -> Prepared {
+    fn take(&mut self, op: u32) -> Answered {
         match self.job.take_if(|job| job.op == op) {
             Some(mut job) => (job.done.take()).unwrap_or_else(|| {
                 job.rx

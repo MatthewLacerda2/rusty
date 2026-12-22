@@ -77,7 +77,7 @@ fn pass_names_are_stable_and_unique() {
 #[test]
 fn a_disabled_timer_hands_out_no_writes() {
     let timer = GpuTimer::disabled();
-    timer.begin_frame();
+    timer.begin_frame(false);
     assert!(timer.queries.is_none());
     assert!(timer.writes(GpuPass::Forward).is_none());
     assert!(timer.compute_writes(GpuPass::SkyReflection).is_none());
