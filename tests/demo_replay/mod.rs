@@ -15,7 +15,7 @@ mod forwards;
 mod hosts;
 mod index;
 mod index_edges;
-mod load_async;
+pub mod load_async;
 mod load_progress;
 mod play_bin;
 mod screen_size;
