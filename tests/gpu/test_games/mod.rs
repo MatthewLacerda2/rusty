@@ -8,7 +8,6 @@
 )]
 
 mod budget;
-mod calibrate;
 mod failing;
 mod measure;
 mod shots;
@@ -17,7 +16,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 use std::time::Duration;
 
-/// CPU budget of one game's `game --test`, in `calibrate` yardsticks. `lab`, the heaviest, reads
+/// CPU budget of one game's `game --test`, in yardsticks. `lab`, the heaviest, reads
 /// 719 in a 4-vCPU container, so 1,000 is about 40% over it (`docs/testing.md`, *Test games*,
 /// says how to re-measure).
 const BUDGET: f64 = 1000.0;
@@ -78,12 +77,12 @@ fn mismatch(found: &[String], listed: &[&str]) -> Option<String> {
 }
 
 fn passes_within_budget(name: &str) {
-    let sampler = calibrate::Sampler::start();
+    let sampler = crate::yardstick::Sampler::start();
     let run = measure::run(&mut game_command(name, None), HANG);
     let samples = sampler.finish();
     let budget = budget::Budget {
         units: BUDGET,
-        unit: calibrate::median(&samples),
+        unit: crate::yardstick::median(&samples),
     };
     let stdout = String::from_utf8_lossy(&run.output.stdout);
     let stderr = String::from_utf8_lossy(&run.output.stderr);

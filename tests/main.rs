@@ -124,6 +124,8 @@ mod scenario_api;
 #[cfg(feature = "dev")]
 mod script_timers;
 #[cfg(feature = "dev")]
+mod step_budget;
+#[cfg(feature = "dev")]
 mod streaming;
 #[cfg(feature = "dev")]
 mod structural_authoring;
@@ -131,6 +133,8 @@ mod structural_authoring;
 mod time_scale;
 #[cfg(feature = "dev")]
 mod tweens;
+#[cfg(feature = "dev")]
+mod yardstick;
 
 // Need a GPU or software adapter (skip without one); under one `gpu::` path so a runner tells them
 // apart by name.

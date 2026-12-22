@@ -118,11 +118,10 @@ pub(crate) struct LightingUniform {
     pub dir_lights: [DirectionalLightUniform; MAX_DIRECTIONAL_LIGHTS],
     pub num_dir_lights: u32,
     pub sky_textured: f32,
-    pub env_reflection: f32,
     pub diffuse_wrap: f32,
     pub baked_specular: f32,
     pub shadowmask: f32,
     pub masks_bound: f32,
-    pub _pad_baked_specular: f32,
+    pub _pad_baked_specular: [f32; 2],
     pub refl_probes: [ReflectionProbeUniform; MAX_REFLECTION_PROBES],
 }

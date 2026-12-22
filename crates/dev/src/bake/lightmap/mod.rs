@@ -173,7 +173,7 @@ pub fn gather_bake_input(scene: &Scene) -> BakeScene {
     BakeScene::gather(scene, &texture_average)
 }
 
-fn texture_average(map: &MapRef, encoding: MapEncoding) -> Option<Vec3> {
+pub(in crate::bake) fn texture_average(map: &MapRef, encoding: MapEncoding) -> Option<Vec3> {
     let file = map.file()?;
     let rgba = image::open(file).ok()?.to_rgba8();
     Some(average_texels(

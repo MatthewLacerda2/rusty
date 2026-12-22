@@ -580,8 +580,9 @@ a material whose vertices move (wind, a vertex offset), a `Transparent` or `Cuto
 material, a trail and particles are never hit. A moving object's ray hit is shaded as a
 static one's, and also shadows a ray hit's directional light. The resolve's history
 follows the reflecting surface, not what it reflects, so under `"PBRAccumulation"` a fast
-mover's reflection may trail. Its cost on the RTX 2060 is not measured yet; off, it costs
-an empty walk per ray. Its hit is shaded more simply than the forward pass shades the
+mover's reflection may trail. On the RTX 2060, `games/lab`'s moving objects add
+0.05 ms to `gpu.ssr_rays` with hardware rays, and nothing above noise on the software path;
+off, they cost an empty walk per ray. Its hit is shaded more simply than the forward pass shades the
 surface. It takes the face's flat normal, with no smooth vertex normals and no normal map,
 so a curved metal reflects in facets; it reads no occlusion map, no detail maps and no
 decals; a directional light adds

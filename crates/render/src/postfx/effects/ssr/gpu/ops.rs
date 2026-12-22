@@ -10,6 +10,9 @@ const SSR: OpCounts = OpCounts {
     submits: 0,
     bind_groups_created: 0,
     buffer_writes: 1,
+    textures_created: 0,
+    buffers_grown: 0,
+    pipelines_built: 0,
 };
 
 fn still(r: &mut Renderer, on: bool) -> OpCounts {
@@ -29,6 +32,9 @@ fn minus(a: OpCounts, b: OpCounts) -> OpCounts {
         submits: a.submits - b.submits,
         bind_groups_created: a.bind_groups_created - b.bind_groups_created,
         buffer_writes: a.buffer_writes - b.buffer_writes,
+        textures_created: a.textures_created - b.textures_created,
+        buffers_grown: a.buffers_grown - b.buffers_grown,
+        pipelines_built: a.pipelines_built - b.pipelines_built,
     }
 }
 

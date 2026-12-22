@@ -3,12 +3,8 @@
 #import lighting::environment::{unpack_blend, probe_slot, blended_reflection, SkyFill}
 #import forward::bindings::{lighting, s_linear_clamp, t_refl_cube, t_skybox}
 
-// `lighting::environment`'s functions over the forward pass's group 0. A light-probe capture
-// turns the reflection off: Unity's light-probe bake carries no specular.
+// `lighting::environment`'s functions over the forward pass's group 0.
 fn environment_reflection(world_pos: vec3<f32>, raw_r: vec3<f32>, N: vec3<f32>, roughness: f32, blend: u32, baked: vec2<f32>) -> vec3<f32> {
-    if (lighting.env_reflection < 0.5) {
-        return vec3<f32>(0.0);
-    }
     let k = unpack_blend(blend);
     let first = lighting.refl_probes[probe_slot(k.first)];
     let second = lighting.refl_probes[probe_slot(k.second)];

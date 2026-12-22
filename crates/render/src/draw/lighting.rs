@@ -16,7 +16,6 @@ pub(crate) fn default_lighting_uniform(scene: &Scene) -> LightingUniform {
         dir_lights: [bytemuck::Zeroable::zeroed(); MAX_DIRECTIONAL_LIGHTS],
         num_dir_lights: 0,
         sky_textured: 0.0,
-        env_reflection: 1.0,
         diffuse_wrap: match scene.lighting_settings.diffuse_model {
             DiffuseModel::Lambert => 0.0,
             DiffuseModel::HalfLambert => 1.0,
@@ -24,7 +23,7 @@ pub(crate) fn default_lighting_uniform(scene: &Scene) -> LightingUniform {
         baked_specular: 1.0,
         shadowmask: 0.0,
         masks_bound: 0.0,
-        _pad_baked_specular: 0.0,
+        _pad_baked_specular: [0.0; 2],
         refl_probes: [Default::default(); MAX_REFLECTION_PROBES],
     }
 }
@@ -144,9 +143,6 @@ pub(crate) fn apply_capture(uniform: &mut LightingUniform, capture: CaptureMode)
         for probe in &mut uniform.refl_probes {
             probe.params[3] = 0.0;
         }
-    }
-    if capture.ambient_sky {
-        uniform.env_reflection = 0.0;
     }
 }
 

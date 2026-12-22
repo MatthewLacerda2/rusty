@@ -1,3 +1,4 @@
+use crate::gpu::ops::CountedDevice as _;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -11,7 +12,7 @@ pub struct RenderTextures {
     pub(super) frame: u64,
 }
 
-pub(super) struct Slot {
+pub(crate) struct Slot {
     pub(super) view: RenderView,
     /// What consumers sample, copied from `view` after each draw, so a camera seeing its own
     /// monitor never reads the target it writes.
@@ -20,6 +21,9 @@ pub(super) struct Slot {
     pub(super) size: (u32, u32),
     pub(super) drawn_on: Option<u64>,
 }
+
+/// Made by a load's warm-up, by path; taken by the first frame that draws them.
+pub(crate) type Spares = HashMap<String, Slot>;
 
 impl RenderTextures {
     /// Each texture camera's sampled copy (`draw::graph::tags`).
@@ -44,10 +48,19 @@ pub(super) fn is_due(drawn_on: Option<u64>, frame: u64, every: u32) -> bool {
 }
 
 impl Renderer {
+    pub(crate) fn spare_render_texture(&mut self, path: &str, size: (u32, u32)) {
+        let live = self.gpu_textures.get(path).map(|t| t.texture.size());
+        if live.is_some_and(|s| (s.width, s.height) == size) {
+            return;
+        }
+        let slot = self.new_render_texture(size.0, size.1);
+        self.retained.spare_targets.insert(path.to_owned(), slot);
+    }
+
     pub(super) fn new_render_texture(&mut self, width: u32, height: u32) -> Slot {
         let (w, h) = (width.max(1), height.max(1));
         let view = RenderView::offscreen(&self.device, OFFSCREEN_FORMAT, w, h);
-        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = self.device.counted_texture(&wgpu::TextureDescriptor {
             label: Some("Render Texture"),
             size: wgpu::Extent3d {
                 width: w,

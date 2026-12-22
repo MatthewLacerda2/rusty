@@ -33,7 +33,7 @@ fn a_job_is_prepared_off_the_thread_and_taken_by_its_operation() {
     let prepared = loader
         .take(4)
         .expect("waits for the thread, then hands it over");
-    assert_eq!(prepared.path(), path);
+    assert_eq!(prepared.scene.path(), path);
     assert!(!loader.finished(4), "a job is taken once");
 }
 

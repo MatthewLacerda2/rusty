@@ -21,26 +21,56 @@ pub fn load_one(run: &Run, scene: &str, file: &Path) {
     scenes::load::write(file, &load).unwrap_or_else(|e| fail(&e));
 }
 
+/// `make level-change`: each scene loaded over itself.
+pub fn level_changes_all(run: &Run, names: &[String]) {
+    use rusty::shell::editor::capture::bench;
+    for scene in names {
+        let mut game = editor_world(run, scene);
+        let opts = round(run, run.out.join("level-change.save"));
+        let rows = bench::level::rows(&mut game, &opts);
+        let rows = rows.unwrap_or_else(|e| fail(&format!("{scene}: {e}")));
+        let report = scenes::SceneReport {
+            scene: scene.clone(),
+            size: run.opts.size,
+            rows,
+            ..Default::default()
+        };
+        println!("{}", report.render(None));
+    }
+}
+
 /// Run the editor round on `scene` in this process and keep it at `file`.
 pub fn editor_one(run: &Run, scene: &str, file: &Path) {
     use rusty::shell::editor::capture::bench;
-    let opened = open(run, &run.project, "the project");
-    let path = opened.root.join(format!("assets/scenes/{scene}.scene"));
-    let world = bench::editor_world(&path.to_string_lossy(), opened.settings);
-    let mut game = world.unwrap_or_else(|e| fail(&format!("{scene}: editor round: {e}")));
-    let opts = bench::Round {
-        size: run.opts.size,
-        warmup: run.opts.warmup,
-        frames: run.opts.frames,
-        runs: run.opts.runs,
-        warm: run.opts.warm,
-        switches: run.opts.switches,
-        save_dir: file.with_extension("save"),
-    };
+    let mut game = editor_world(run, scene);
+    let opts = round(run, file.with_extension("save"));
     let round = bench::round(&mut game, &opts);
     match round.unwrap_or_else(|e| fail(&format!("{scene}: editor round: {e}"))) {
         Some(round) => scenes::editor::write(file, &round).unwrap_or_else(|e| fail(&e)),
         None => eprintln!("bench-scenes: {scene}: no adapter: no editor round"),
+    }
+}
+
+fn editor_world(run: &Run, scene: &str) -> rusty::app::GameWorld {
+    let opened = open(run, &run.project, "the project");
+    let path = opened.root.join(format!("assets/scenes/{scene}.scene"));
+    let world = rusty::shell::editor::capture::bench::editor_world(
+        &path.to_string_lossy(),
+        opened.settings,
+    );
+    world.unwrap_or_else(|e| fail(&format!("{scene}: editor round: {e}")))
+}
+
+fn round(run: &Run, save_dir: std::path::PathBuf) -> rusty::shell::editor::capture::bench::Round {
+    rusty::shell::editor::capture::bench::Round {
+        size: run.opts.size,
+        warmup: run.opts.warmup,
+        frames: run.opts.frames,
+        runs: run.opts.runs,
+        level_changes: scenes::level::LEVEL_CHANGES,
+        warm: run.opts.warm,
+        switches: run.opts.switches,
+        save_dir,
     }
 }
 

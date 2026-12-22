@@ -124,8 +124,8 @@ impl GpuTimer {
         self.charged.replace(pass)
     }
 
-    pub(crate) fn begin_frame(&self) {
-        if !self.cpu.begin() {
+    pub(crate) fn begin_frame(&self, level_change: bool) {
+        if !self.cpu.begin(level_change) {
             return;
         }
         if let Some(q) = &self.queries {
@@ -183,3 +183,7 @@ mod parts_tests;
 #[cfg(test)]
 #[path = "budget_gpu_tests.rs"]
 mod budget_gpu_tests;
+
+#[cfg(test)]
+#[path = "level_change_gpu_tests.rs"]
+mod level_change_gpu_tests;

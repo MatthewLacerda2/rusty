@@ -1,4 +1,4 @@
-//! The budget reads CPU time in yardsticks (`calibrate`), not wall time
+//! The budget reads CPU time in yardsticks (`crate::yardstick`), not wall time
 //! nor bare CPU seconds: a child that sleeps far past its budget passes,
 //! one that spins past it fails, one that hangs is killed at the wall-time ceiling, and one
 //! doing twice the work fails a bar its single dose meets.
@@ -6,9 +6,9 @@
 use std::process::Command;
 use std::time::Duration;
 
-use super::calibrate;
 use super::measure;
 use super::measure::Measured;
+use crate::yardstick;
 
 pub(super) struct Budget {
     pub units: f64,
@@ -114,8 +114,8 @@ fn a_child_that_hangs_is_killed_at_the_ceiling() {
 
 #[test]
 fn the_sampler_takes_slices_through_its_window() {
-    let sampler = calibrate::Sampler::start();
-    std::thread::sleep(calibrate::IDLE * 2);
+    let sampler = yardstick::Sampler::start();
+    std::thread::sleep(yardstick::IDLE * 2);
     let slices = sampler.finish();
     assert!(slices.len() >= 3, "{} slices", slices.len());
     assert!(slices.iter().all(|s| *s > Duration::ZERO), "{slices:?}");
@@ -123,8 +123,8 @@ fn the_sampler_takes_slices_through_its_window() {
 
 #[test]
 fn the_yardstick_spends_cpu_on_this_thread() {
-    let samples = calibrate::samples(5);
+    let samples = yardstick::samples(5);
     assert_eq!(samples.len(), 5);
-    let unit = calibrate::median(&samples);
+    let unit = yardstick::median(&samples);
     assert!(unit > Duration::from_millis(10), "{unit:?}");
 }

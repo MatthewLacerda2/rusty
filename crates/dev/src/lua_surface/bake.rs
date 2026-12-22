@@ -61,7 +61,8 @@ fn register_probe(lua: &Lua, ctx: &ApiCtx) -> Reg {
             shadowmask_note(&scene, console, false);
             let mut log = BakeLog::to_console(console);
             probe_bake::bake_scene_probes_at(&mut scene, path.as_deref(), &mut log)
-                .map_err(mlua::Error::external)
+                .map_err(mlua::Error::external)?;
+            Ok(true)
         }),
     )
 }
@@ -123,7 +124,7 @@ fn register_lighting(lua: &Lua, ctx: &ApiCtx) -> Reg {
                 &mut log,
             )
             .map_err(mlua::Error::external)?;
-            Ok(report.ran_light_bake || report.ran_reflection_bake)
+            Ok(report.ran_reflection_bake)
         }),
     )
 }

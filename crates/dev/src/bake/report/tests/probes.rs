@@ -23,7 +23,9 @@ fn a_dynamic_object_far_from_every_probe_is_listed() {
     }
     let report = report(&scene, &crate::bake::report::Stages::start(), 0).to_json();
     assert_common(&report, Kind::Probes);
-    assert_eq!(report["threads"], "gpu", "a GPU capture says so");
+    let workers = crate::bake::report::threads();
+    assert_eq!(report["threads"], workers, "traced on the CPU");
+    assert_eq!(report["settings"]["samples"], 64 * 8, "rays a probe");
     assert_eq!(report["count"], 2);
     assert_eq!(report["bounds"]["max"], serde_json::json!([2.0, 0.0, 0.0]));
     let far = &report["farObjects"];
@@ -54,18 +56,14 @@ fn a_probe_set_with_no_probes_reports_nothing_near() {
 #[test]
 fn the_timeline_gives_each_stage_its_own_time() {
     let mut t = Timeline::default();
-    let light = |bounce| Stage::Light {
-        bounce,
-        done: 0,
-        total: 4,
-    };
+    let light = |done| Stage::Light { done, total: 4 };
     let reflection = |done| Stage::Reflection { done, total: 2 };
     let start = std::time::Instant::now();
     let ms = std::time::Duration::from_millis;
     let stages = [
+        light(0),
         light(1),
-        light(1),
-        light(2),
+        light(3),
         reflection(0),
         reflection(1),
         Stage::Done,
@@ -73,22 +71,17 @@ fn the_timeline_gives_each_stage_its_own_time() {
     for (at, stage) in [0, 2, 5, 9, 14, 20].into_iter().zip(stages) {
         t.note_at(stage, start + ms(at));
     }
-    assert_eq!(t.bounces, [ms(5), ms(4)], "bounce 1 had two steps");
+    assert_eq!(t.light, ms(9), "every step of the trace");
     assert_eq!(t.reflections, [ms(5), ms(6)]);
     let (light, reflection) = t.stages();
-    let names: Vec<_> = light
-        .to_json()
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|s| s["name"].clone())
-        .collect();
-    assert_eq!(names, ["bounce 1", "bounce 2"]);
+    let light = light.to_json();
+    assert_eq!(light[0]["name"], "trace");
+    assert_eq!(light.as_array().map(Vec::len), Some(1));
     assert_eq!(reflection.total(), t.reflections.iter().sum());
 }
 
 #[test]
-fn the_fingerprint_moves_with_a_colour_the_capture_reads() {
+fn the_fingerprint_moves_with_a_colour_the_bake_reads() {
     use rusty_components::{MaterialAsset, MaterialComponent};
     let mut scene = Scene::new();
     let wall = create_entity(&mut scene, "Wall", Some(Primitive::Box));

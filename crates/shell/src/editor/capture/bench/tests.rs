@@ -61,6 +61,7 @@ fn gpu_the_editor_round_measures_frames_play_stop_and_save_and_writes_nothing() 
         warmup: 1,
         frames: 2,
         runs: 2,
+        level_changes: 2,
         warm: false,
         switches: rusty_render::RenderSwitches::ON,
         save_dir: save_dir.clone(),
@@ -101,6 +102,23 @@ fn has_its_rows(round: &EditorRound) {
             round.rows
         );
     }
+    for metric in [
+        "level_change_ms",
+        "level_change.swap_ms",
+        "level_change.renderer_ms",
+    ] {
+        assert!(
+            row(metric).is_some_and(|r| r.avg > 0.0),
+            "{metric}: {:?}",
+            round.rows
+        );
+    }
+    let extracted = row("level_change.count.render_extracted").map(|r| (r.lo, r.hi));
+    assert_eq!(
+        extracted,
+        Some((1.0, 1.0)),
+        "the floor, on each load's swap"
+    );
     let views = ["editor.render.handles", "editor.render.outline"];
     for metric in views
         .into_iter()

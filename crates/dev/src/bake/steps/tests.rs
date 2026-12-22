@@ -1,7 +1,9 @@
 use glam::Vec3;
 
 use super::super::lighting::{start_lighting, LightingBakeParams};
-use super::{Stage, LIGHT_PROBES_PER_STEP};
+use super::super::probe::bake_scene_probes;
+use super::super::progress::BakeLog;
+use super::Stage;
 use rusty_scene::Scene;
 
 pub(super) fn probed(name: &str, light: usize, reflection: usize) -> (Scene, String) {
@@ -23,7 +25,7 @@ pub(super) fn probed(name: &str, light: usize, reflection: usize) -> (Scene, Str
 }
 
 #[test]
-fn gpu_each_step_bakes_a_reflection_probe_or_a_few_light_probes() {
+fn gpu_the_light_probes_trace_then_each_step_bakes_a_reflection_probe() {
     let (mut scene, path) = probed("steps", 6, 3);
     let params = LightingBakeParams::default();
     let mut job = start_lighting(&scene, Some(&path), None, params).unwrap();
@@ -36,11 +38,12 @@ fn gpu_each_step_bakes_a_reflection_probe_or_a_few_light_probes() {
         let now = job.stage();
         match (last, now) {
             (Stage::Light { done: a, .. }, Stage::Light { done: b, .. }) => {
-                assert!(b <= a + LIGHT_PROBES_PER_STEP, "{last:?} → {now:?}")
+                assert!(a <= b && b <= 6, "{last:?} → {now:?}")
             }
             (Stage::Reflection { done: a, .. }, Stage::Reflection { done: b, .. }) => {
                 assert_eq!(b, a + 1, "one reflection probe a step")
             }
+            (Stage::Reflection { .. }, Stage::Light { .. }) => panic!("{last:?} → {now:?}"),
             _ => {}
         }
         last = now;
@@ -50,10 +53,9 @@ fn gpu_each_step_bakes_a_reflection_probe_or_a_few_light_probes() {
         let line = format!("Baking reflection probe {i} of 3");
         assert!(lines.contains(&line), "{line} in {lines:?}");
     }
-    assert!(
-        lines.iter().any(|l| l.contains("bounce 1, 6 probe(s)")),
-        "{lines:?}"
-    );
+    let light = "Baking light probes: 6 probe(s)";
+    let said = lines.iter().filter(|l| *l == light).count();
+    assert_eq!(said, 1, "{lines:?}");
     let baked = &scene.reflection_probes.probes;
     assert!(
         baked.iter().all(|p| !p.cubemap_path.is_empty()),
@@ -63,18 +65,10 @@ fn gpu_each_step_bakes_a_reflection_probe_or_a_few_light_probes() {
 }
 
 #[test]
-fn gpu_stepping_bakes_what_one_call_bakes() {
+fn stepping_bakes_what_one_call_bakes() {
     let (mut stepped, path) = probed("same", 3, 0);
     let (mut whole, _) = probed("same", 3, 0);
-    let Some(mut r) = rusty_render::test_gpu::headless_or_skip(8, 8) else {
-        return;
-    };
-    r.bake_probes(
-        &mut whole,
-        rusty_render::DEFAULT_BAKE_RESOLUTION,
-        rusty_lighting::lightmap::probe_direct,
-    );
-    drop(r);
+    bake_scene_probes(&mut whole, &mut BakeLog::off()).unwrap();
     let params = LightingBakeParams::default();
     let mut job = start_lighting(&stepped, Some(&path), None, params).unwrap();
     while !job.step(&mut stepped, &mut |_| {}).unwrap() {}
