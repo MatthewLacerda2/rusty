@@ -67,7 +67,7 @@ pub(super) fn unload(scene: &mut Scene, handle: u32) -> Option<Option<String>> {
 }
 
 impl OpenWorld {
-    fn settle(&mut self, scene: &Scene) {
+    pub(super) fn settle(&mut self, scene: &Scene) {
         let paths = &self.paths;
         let (loaded, failed) = (&mut self.loaded, &mut self.failed);
         self.pending.retain(|&piece, &mut op| {

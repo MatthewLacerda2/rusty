@@ -92,10 +92,14 @@ impl Streaming {
 
     pub fn loaded(scene: &Scene) -> Result<Vec<String>, String> {
         let world = scene.loads.streaming.world.as_ref().ok_or(NOT_OPEN)?;
+        // `pending` holds a piece that activated since the last step.
         let mut paths: Vec<String> = world
             .loaded
             .keys()
-            .map(|&i| world.paths[i].clone())
+            .chain(world.pending.keys())
+            .map(|&i| &world.paths[i])
+            .filter(|path| scene.loaded.handle_of(path).is_some())
+            .cloned()
             .collect();
         paths.sort();
         Ok(paths)
@@ -103,7 +107,9 @@ impl Streaming {
 
     /// The base and other scenes stay. An unload returns the active path.
     pub fn close(scene: &mut Scene) -> Result<Option<Option<String>>, String> {
-        let world = scene.loads.streaming.world.take().ok_or(NOT_OPEN)?;
+        let mut world = scene.loads.streaming.world.take().ok_or(NOT_OPEN)?;
+        // A piece may have activated since the last step.
+        world.settle(scene);
         for &op in world.pending.values() {
             scene.loads.cancel(op);
         }

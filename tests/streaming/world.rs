@@ -107,6 +107,21 @@ fn closing_unloads_what_it_loaded_and_leaves_the_base_and_other_scenes() {
 }
 
 #[test]
+fn closing_right_after_an_activation_unloads_that_piece_too() {
+    let city = City::open("stream_close_fresh");
+    city.walk_to(Vec3::new(5.0, 0.0, 5.0));
+    while !city.with(|s| Streaming::activated(s)) {
+        city.step(1);
+    }
+    // In the World, and the streamer has not stepped since.
+    assert!(city.has("Box0"));
+    assert!(city.loaded().contains(&"city_0_0_0.scene".into()));
+    city.with(Streaming::close).unwrap();
+    city.step(1);
+    assert!(!city.has("Box0") && !city.has("Box1"), "left behind");
+}
+
+#[test]
 fn a_piece_that_leaves_range_before_it_activates_is_cancelled() {
     let city = City::open("stream_cancel");
     city.set_loader(Late::new(8));
