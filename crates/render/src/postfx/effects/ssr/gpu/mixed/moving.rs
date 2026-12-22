@@ -6,6 +6,7 @@ use glam::Vec3;
 use super::super::fixture::{place, H, MIRROR, W};
 use super::{eye, mean, red_share, room, shot, statics_only, ABOVE};
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
+use rusty_scene::create::{primitive_mesh_component, Primitive};
 use rusty_scene::Scene;
 
 /// One frame: the floor's red share and (static top, moving top) rebuilds.
@@ -104,11 +105,15 @@ fn gpu_mixed_a_moving_mirror_shows_no_speckle_of_itself() {
 }
 
 #[test]
-fn gpu_mixed_takes_a_moving_cubes_tree_from_the_warm_up_on_its_first_frame() {
+fn gpu_mixed_takes_a_moving_balls_tree_from_the_warm_up_on_its_first_frame() {
     let Some(mut r) = super::super::fixture::renderer() else {
         return;
     };
-    let scene = room(MIRROR, false, |_| {});
+    let mut scene = room(MIRROR, false, |_| {});
+    // Not the floor's box, whose tree the static floor would bring.
+    let cube = scene.find_entity_by_name("Cube").unwrap();
+    let ball = primitive_mesh_component(Primitive::Sphere);
+    scene.world.set_mesh(cube, ball);
     let sparse = r#"{"entities": [], "next_entity_id": 1, "selected_entity_id": null}"#;
     let mut data = rusty_scene::parse_scene_text(sparse, "warm.scene").unwrap();
     data.entities = scene.world.collect_entities();
