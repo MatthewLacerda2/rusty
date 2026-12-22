@@ -87,3 +87,21 @@ fn render_returns_an_id_only_for_a_realtime_probe() {
         .unwrap();
     assert!(!never, "an id never returned");
 }
+
+#[test]
+fn time_slicing_and_fade_time_read_and_write_as_the_other_fields() {
+    let (lua, _) = lua_with_probe();
+    let read = "local p = Reflection.Get(0) return p.timeSlicing, p.fadeTime";
+    let start: (String, f32) = lua.load(read).eval().unwrap();
+    assert_eq!(start, ("AllFacesAtOnce".into(), 0.5));
+    lua.load("Reflection.Set(0, { timeSlicing = 'individualfaces', fadeTime = 25 })")
+        .exec()
+        .unwrap();
+    let set: (String, f32) = lua.load(read).eval().unwrap();
+    assert_eq!(set, ("IndividualFaces".into(), 10.0));
+    let err = (lua.load("Reflection.Set(0, { timeSlicing = 'Slow' })"))
+        .exec()
+        .unwrap_err();
+    let list = r#""AllFacesAtOnce", "IndividualFaces" or "NoTimeSlicing""#;
+    assert!(err.to_string().contains(list), "{err}");
+}
