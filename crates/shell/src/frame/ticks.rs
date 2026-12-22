@@ -8,6 +8,7 @@ pub struct FixedTicks {
     /// `f64` so a long session's remainder never drifts off the tick. Negative: lent.
     owed: f64,
     restart: bool,
+    extra: u32,
 }
 
 impl FixedTicks {
@@ -36,15 +37,24 @@ impl FixedTicks {
         self.owed -= f64::from(ticks) * f64::from(FIXED_DELTA_TIME);
     }
 
-    /// How far the remainder is into the next tick, `0..=1`: the frame's blend between the last
-    /// two ticks (`render::interpolate`).
+    /// How far apart are the poses a frame blends (`render::interpolate`).
+    pub fn blend_over(&mut self, ticks: u32) {
+        self.extra = ticks.saturating_sub(1);
+    }
+
+    /// The frame's place between those poses, `0..=1`.
     pub fn alpha(&self) -> f32 {
-        (self.owed / f64::from(FIXED_DELTA_TIME)).clamp(0.0, 1.0) as f32
+        let extra = f64::from(self.extra);
+        let into = extra + self.owed / f64::from(FIXED_DELTA_TIME);
+        (into / (extra + 1.0)).clamp(0.0, 1.0) as f32
     }
 
     /// Drop the remainder and the next frame's time: the sim was off the tick.
     pub fn clear(&mut self) {
-        (self.owed, self.restart) = (0.0, true);
+        *self = Self {
+            restart: true,
+            ..Default::default()
+        };
     }
 }
 

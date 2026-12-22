@@ -412,7 +412,8 @@ to its own file: *Authoring several scenes*, below.
 - **When it lands:** as a `"Single"` load, at a tick's tail (`LoadAsync`: once ready),
   one load a tick in request order; its scripts `Awake` / `OnEnable` / `Start` at the
   next tick's head, which a window runs before it draws the scene (*Loading scenes*).
-  The scenes already loaded keep their pace: the frame's other ticks still run. Physics takes its bodies in on the next step, as it takes a
+  The scenes already loaded keep their pace: the frame's other ticks still run, and
+  what moves in them is drawn moving evenly across the join. Physics takes its bodies in on the next step, as it takes a
   spawned entity's. The active scene stays the active one.
 - **`Scene.Unload(path)`** removes the scene from the loaded set at the call and
   destroys its entities at the tick's tail, exactly as `Scene.DestroyEntity` on each

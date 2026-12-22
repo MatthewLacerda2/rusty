@@ -9,7 +9,7 @@ use rusty_scene::{Scene, ScriptComponent};
 
 /// `<tag>/<name>.scene`: one entity, `name`, whose `Start` lifts it 1 m, then runs `also`, and
 /// whose `Update` lifts it 1 cm a tick.
-fn write_scene(tag: &str, name: &str, also: &str) -> String {
+pub(super) fn write_scene(tag: &str, name: &str, also: &str) -> String {
     let dir = rusty_test_support::temp::dir().join(format!("rusty_2968_{tag}"));
     std::fs::create_dir_all(&dir).unwrap();
     let lua = paths::to_slash(&dir.join(format!("{name}.lua")));
@@ -33,8 +33,8 @@ fn write_scene(tag: &str, name: &str, also: &str) -> String {
 }
 
 /// The windowed loop, `raw` seconds a frame.
-struct Window {
-    game: GameWorld,
+pub(super) struct Window {
+    pub(super) game: GameWorld,
     ticks: FixedTicks,
     poses: DrawPoses,
 }
@@ -46,7 +46,7 @@ impl Window {
     }
 
     /// In Play, past the entry frame, with `code` run.
-    fn running(code: &str) -> Self {
+    pub(super) fn running(code: &str) -> Self {
         let mut window = Self::over(playing_world());
         window.frame(FIXED_DELTA_TIME);
         window.frame(FIXED_DELTA_TIME); // the entry's cost is not owed
@@ -54,13 +54,13 @@ impl Window {
         window
     }
 
-    fn frame(&mut self, raw: f32) -> PlayTransition {
+    pub(super) fn frame(&mut self, raw: f32) -> PlayTransition {
         let step = Step::of(&mut self.ticks, &mut self.poses);
         advance_sim(&mut self.game, step, raw)
     }
 
     /// Where the frame draws entity `name`, if it is loaded.
-    fn drawn(&self, name: &str) -> Option<f32> {
+    pub(super) fn drawn(&self, name: &str) -> Option<f32> {
         let scene = self.game.scene().borrow();
         let id = scene.world.find_by_name(name)?;
         Some(self.poses.world(&scene, id).w_axis.y)

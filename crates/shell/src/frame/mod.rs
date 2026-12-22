@@ -136,6 +136,9 @@ mod frame_tests;
 #[path = "load/first_tick_tests.rs"]
 mod load_first_tick_tests;
 #[cfg(test)]
+#[path = "load/smooth_tests.rs"]
+mod load_smooth_tests;
+#[cfg(test)]
 #[path = "load/tick_tests.rs"]
 mod load_tick_tests;
 #[cfg(test)]

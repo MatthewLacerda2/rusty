@@ -63,7 +63,7 @@ fn run_ticks(
     mut owed: u32,
     mut fresh: bool,
 ) -> PlayTransition {
-    let mut lent = 0;
+    let (mut lent, mut span) = (0, 0);
     loop {
         if owed > 0 {
             owed -= 1;
@@ -79,19 +79,22 @@ fn run_ticks(
             step.clear();
             return transition;
         }
-        if fresh {
-            step.poses.clear();
-        }
-        step.poses.record(&game.scene().borrow());
+        span += 1;
         let landed = loaded.landed(game);
         if landed == Some(LoadMode::Single) {
-            // The rest of the frame and the load's time are not owed to the new scene.
+            // Nor is the load's own time owed.
             step.clear();
             owed = 0;
         }
         fresh = landed.is_some();
+        if !fresh {
+            // A scene must not blend from where it landed.
+            step.poses.record(&game.scene().borrow());
+            step.ticks.blend_over(span);
+            span = 0;
+        }
     }
-    // Still fresh (the cap, a pause): its first tick must not wait.
+    // Still fresh (the cap, a pause): do not delay it.
     if !fresh {
         step.ticks.lend(lent);
     }
