@@ -101,7 +101,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   instance from the camera's compacted cluster indices (`Culled::clusters`, `ClusterDraws`):
   `Renderer::draw_solids` does that for every opaque pass, so a new opaque pass gets it for
   free. Phase one still draws whole meshes. A cluster test reads the same pyramid through
-  `hiz/hidden.wgsl`'s `hidden`, the module both cull shaders import.
+  `hiz/hidden.wgsl`; both cull shaders import it and `hiz/scan.wgsl`, which keeps a batch's order.
 - **Rays trace the scene's static geometry through `render::rays`**: a two-level tree (one
   per mesh, shared by its instances, and a top one over the static objects) kept on
   `RenderScene::rays`, rebuilt only after `RayTree::touch` (the hooks that touch the casters)

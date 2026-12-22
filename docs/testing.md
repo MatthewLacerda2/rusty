@@ -1279,8 +1279,9 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   captures (`Renderer::time_stages`): the window, the editor and the player never
   pay for them. Every GPU pass prints every run (0 when it did not run), so the
   rows are stable. **The Hi-Z stage is also split into its parts** (#2401), on
-  frames a culling camera ran it: `gpu.occlusion.select`, `.phase_one` (the visible
-  set's depth draw), `.pyramid`, `.test` (the instance test and compaction) and
+  frames a culling camera ran it: `gpu.occlusion.select` (last frame's visible
+  set, flagged and compacted), `.phase_one` (that set's depth draw), `.pyramid`,
+  `.test` (the instance test and compaction) and
   `.clusters` (the cluster cull, zero on a frame that draws nothing by cluster),
   summing to `gpu.occlusion`, with `.clusters` split again into its dispatches
   (#2406): `.clusters_test`, `.clusters_scan` and `.clusters_copy`, summing to it

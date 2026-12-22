@@ -29,13 +29,9 @@ impl Renderer {
         let pair = |part| split.then(|| timer.part_compute_writes(part)).flatten();
         let open = pair(GpuPart::OcclusionSelect);
         let encoder = ctx.commands.encoder();
-        let mut select = encoder.counted_compute_pass(&wgpu::ComputePassDescriptor {
-            label: Some("Hi-Z Select"),
-            timestamp_writes: open,
-        });
-        dispatch(&mut select, (&self.hiz.select, &groups[0]), per_instance(n));
-        let early = (&self.hiz.compact_early, &groups[0]);
-        dispatch(&mut select, early, workgroups(batches));
+        let mut select = begin(encoder, "Hi-Z Select", open);
+        self.hiz
+            .record_select(&mut select, &groups[0], (n, batches));
         drop(select);
         self.lap(lap_of(GpuPart::OcclusionSelect));
         let phase_one = split.then(|| timer.part_writes(GpuPart::OcclusionPhaseOne));
@@ -136,6 +132,18 @@ impl Renderer {
             self.lap(lap_of(GpuPart::OcclusionClusters));
         }
         drawn
+    }
+}
+
+impl super::HiZ {
+    pub(super) fn record_select(
+        &self,
+        pass: &mut wgpu::ComputePass,
+        group: &wgpu::BindGroup,
+        (n, batches): (u32, u32),
+    ) {
+        dispatch(pass, (&self.select, group), per_instance(n));
+        dispatch(pass, (&self.compact_early, group), workgroups(batches));
     }
 }
 
