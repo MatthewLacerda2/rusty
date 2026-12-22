@@ -48,6 +48,43 @@ pub struct LightmapBakeJob {
     ran: Ran,
 }
 
+struct Work {
+    input: BakeScene,
+    settings: BakeSettings,
+    plan: Plan,
+    view: Option<BakeView>,
+    encoder: Encoder,
+    targets: Targets,
+    taken: Taken,
+    progress: Arc<BakeProgress>,
+}
+
+impl Work {
+    fn run(self) -> Encoded {
+        let (input, settings, mut encoder) = (self.input, self.settings, self.encoder);
+        let (view, progress) = (self.view, &*self.progress);
+        let started = Instant::now();
+        let cpu =
+            |sink: &mut dyn PassSink| bake_progressive(&input, &settings, progress, view, sink);
+        let on = (view, &mut encoder as &mut dyn PassSink);
+        let baked = self.plan.run((&input, &settings), progress, on, cpu);
+        // Joins the preview writer, so no preview page lands after the bake.
+        drop(encoder);
+        let traced = Instant::now();
+        let encode = |(maps, ran): (Option<_>, Ran)| {
+            let Some(maps) = maps else {
+                return Ok(None);
+            };
+            let split = encode_split(maps, &self.targets, settings.page(), progress)?;
+            Ok(split.map(|pages| {
+                let pages = pages.into_iter().map(|p| labelled(p, &self.taken));
+                (pages.collect(), traced - started, traced.elapsed(), ran)
+            }))
+        };
+        (baked.and_then(encode), input)
+    }
+}
+
 impl LightmapBakeJob {
     /// Bakes every loaded scene, each written beside its own file; Generate Lighting, which
     /// starts it, refuses several scenes itself, as its probes and occlusion are one scene's.
@@ -75,39 +112,21 @@ impl LightmapBakeJob {
         let static_meshes = lightmap_receivers(&input);
         let progress = Arc::new(progress);
         let previews = Previews::new(&scene_path);
+        let taken = (lights, shadowmask);
         let watch = Arc::clone(&progress);
-        let view = view.filter(|_| settings.prioritize_view);
-        let (page, taken) = (settings.page(), (lights, shadowmask));
-        let split = targets.clone();
-        let mut encoder = Encoder::start(&previews, page, taken.clone(), Arc::clone(&progress))?;
+        let work = Work {
+            encoder: Encoder::start(&previews, settings.page(), taken.clone(), watch)?,
+            view: view.filter(|_| settings.prioritize_view),
+            targets: targets.clone(),
+            progress: Arc::clone(&progress),
+            input,
+            settings,
+            plan,
+            taken,
+        };
         let worker = thread::Builder::new()
             .name("lightmap-bake".into())
-            .spawn(move || {
-                let started = Instant::now();
-                let read = (&input, &settings);
-                let cpu = |sink: &mut dyn PassSink| {
-                    bake_progressive(&input, &settings, &watch, view, sink)
-                };
-                let baked = plan.run(read, &watch, (view, &mut encoder), cpu);
-                // Joins the preview writer, so no preview page lands after the bake.
-                drop(encoder);
-                let traced = Instant::now();
-                let encoded = match baked {
-                    Ok((Some(maps), ran)) => {
-                        encode_split(maps, &split, page, &watch).map(|pages| {
-                            let times = (traced - started, traced.elapsed());
-                            let label = |p| labelled(p, &taken);
-                            pages.map(|p| {
-                                let pages = p.into_iter().map(label).collect();
-                                (pages, times.0, times.1, ran)
-                            })
-                        })
-                    }
-                    Ok((None, _)) => Ok(None),
-                    Err(e) => Err(e),
-                };
-                (encoded, input)
-            })
+            .spawn(move || work.run())
             .map_err(|e| format!("start the bake: {e}"))?;
         Ok(Self {
             progress,
@@ -181,7 +200,7 @@ impl LightmapBakeJob {
         self.progress.is_cancelled()
     }
 
-    /// What it runs on; once polled `Baked`, what it ran on.
+    /// What it runs on; once `Baked`, ran on.
     pub fn ran(&self) -> &Ran {
         &self.ran
     }

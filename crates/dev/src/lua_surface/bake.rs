@@ -14,6 +14,7 @@ pub(super) fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     register_reflection(lua, ctx)?;
     register_lighting(lua, ctx)?;
     register_lightmaps(lua, ctx)?;
+    register_clear_lightmaps(lua, ctx)?;
     register_navigation(lua, ctx)
 }
 
@@ -186,9 +187,13 @@ fn register_lightmaps(lua: &Lua, ctx: &ApiCtx) -> Reg {
                 Ok(baked.maps)
             },
         ),
-    )?;
+    )
+}
+
+fn register_clear_lightmaps(lua: &Lua, ctx: &ApiCtx) -> Reg {
+    let scene = ctx.scene;
     put(
-        &table,
+        &global_table(lua, "Lighting")?,
         "ClearLightmaps",
         lua.create_function(move |lua, ()| {
             scene.get(lua)?.borrow_mut().lightmaps.clear();

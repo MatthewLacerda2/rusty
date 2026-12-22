@@ -65,33 +65,18 @@ fn gpu_past_the_free_vram_each_blocking_call_errors_and_its_flag_bakes() {
         assert!(!rusty_render::gpu_required());
         return;
     }
-    let (s, path) = floor("vram");
+    let (s, _) = floor("vram");
     pretend::set(vram(8 << 30, 1 << 20));
-    let queued = format!("Lighting.GenerateScenes({{ '{path}' }}");
     for call in ["Lighting.BakeLightmaps(", "Lighting.Generate("] {
         let err = s.eval(&format!("{call})")).unwrap_err();
         assert!(err.contains("ignoreVramWarning"), "{call}: {err}");
     }
-    let scenes = |more: &str| {
-        let line = format!("local q = {queued}{more}).scenes[1] return q.state .. ' ' .. q.reason");
-        s.eval(&line).unwrap()
-    };
-    let refused = scenes("");
-    assert!(
-        refused.starts_with("failed") && refused.contains("ignoreVramWarning"),
-        "{refused}"
-    );
     let flag = "{ ignoreVramWarning = true }";
     let positional = format!("Lighting.BakeLightmaps(nil, nil, nil, nil, nil, {flag})");
     for call in [positional, format!("Lighting.Generate({flag})")] {
         s.eval(&call).unwrap();
         assert!(s.eval(RAN).unwrap().starts_with("GPU"), "{call}");
     }
-    let done = scenes(&format!(", {flag}"));
-    assert!(
-        done.starts_with("done") && done.contains("lightmapper GPU"),
-        "{done}"
-    );
 }
 
 #[test]

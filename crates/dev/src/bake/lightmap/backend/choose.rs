@@ -69,6 +69,11 @@ pub fn choose(
         }
         Some(g) => g,
     };
+    fits(gpu, auto, needs, ask)
+}
+
+/// `gpu`'s memory checked against the estimate.
+fn fits(gpu: &GpuFacts, auto: bool, needs: VramEstimate, ask: BakeAsk) -> Result<Choice, String> {
     let why = match auto {
         true => "Auto: a GPU was found",
         false => "the scene's setting",
@@ -83,41 +88,34 @@ pub fn choose(
     let Some(vram) = gpu.vram else {
         return Ok(on_gpu(None));
     };
-    let peak = needs.peak();
-    let unknown = match vram.free {
-        Some(_) => "",
-        None => " (how much is free is unknown: the driver does not say)",
-    };
-    if peak > vram.total {
-        let has = format!("{} {} has in all{unknown}", gb(vram.total), gpu.name);
-        if auto {
-            let why = format!("Auto: the GPU bake needs {}, past the {has}", gb(peak));
-            return Ok(Ran::cpu(why).into());
+    let (peak, name) = (needs.peak(), &gpu.name);
+    let total = format!("{} {name} has in all", gb(vram.total));
+    match vram.free {
+        _ if peak > vram.total => {
+            let has = total + if vram.free.is_none() { UNKNOWN } else { "" };
+            if auto {
+                let why = format!("Auto: the GPU bake needs {}, past the {has}", gb(peak));
+                return Ok(Ran::cpu(why).into());
+            }
+            Err(past(needs, &has, ""))
         }
-        return Err(past(needs, &has, ""));
-    }
-    let Some(free) = vram.free else {
-        let line = format!(
-            "this lightmap bake needs about {} of GPU memory of the {} {} has{unknown}",
-            gb(peak),
-            gb(vram.total),
-            gpu.name
-        );
-        return Ok(on_gpu(Some(line)));
-    };
-    if peak <= free {
-        return Ok(on_gpu(None));
-    }
-    let has = format!("{} {} has free", gb(free), gpu.name);
-    match ask.ignore_vram_warning {
-        true => Ok(on_gpu(Some(past(needs, &has, "")))),
-        false => Err(past(
-            needs,
-            &has,
-            ", or ask again with { ignoreVramWarning = true } to bake on the GPU anyway",
-        )),
+        None => Ok(on_gpu(Some(format!(
+            "this lightmap bake needs about {} of GPU memory of the {total}{UNKNOWN}",
+            gb(peak)
+        )))),
+        Some(free) if peak <= free => Ok(on_gpu(None)),
+        Some(free) => {
+            let has = format!("{} {name} has free", gb(free));
+            match ask.ignore_vram_warning {
+                true => Ok(on_gpu(Some(past(needs, &has, "")))),
+                false => Err(past(needs, &has, ANYWAY)),
+            }
+        }
     }
 }
+
+const UNKNOWN: &str = " (how much is free is unknown: the driver does not say)";
+const ANYWAY: &str = ", or ask again with { ignoreVramWarning = true } to bake on the GPU anyway";
 
 /// In MB under a gigabyte, where a small bake's parts would all read 0.0 GB.
 fn gb(bytes: u64) -> String {
