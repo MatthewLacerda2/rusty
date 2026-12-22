@@ -1,4 +1,5 @@
 use super::clusters::plan::Plan;
+use super::clusters::workgroups;
 use super::clusters::ClusterDraws;
 use super::cull::CameraCull;
 use super::drawn::Layout;
@@ -32,7 +33,9 @@ impl Renderer {
             label: Some("Hi-Z Select"),
             timestamp_writes: open,
         });
-        dispatch(&mut select, (&self.hiz.select, &groups[0]), batches);
+        dispatch(&mut select, (&self.hiz.select, &groups[0]), per_instance(n));
+        let early = (&self.hiz.compact_early, &groups[0]);
+        dispatch(&mut select, early, workgroups(batches));
         drop(select);
         self.lap(lap_of(GpuPart::OcclusionSelect));
         let phase_one = split.then(|| timer.part_writes(GpuPart::OcclusionPhaseOne));
@@ -98,8 +101,8 @@ impl Renderer {
             match part {
                 GpuPart::OcclusionPyramid => pyramid.build(&self.device, &self.hiz, pass, depth),
                 GpuPart::OcclusionTest => {
-                    dispatch(pass, (&self.hiz.test, &groups[1]), n);
-                    dispatch(pass, (&self.hiz.compact, &groups[1]), batches);
+                    dispatch(pass, (&self.hiz.test, &groups[1]), per_instance(n));
+                    dispatch(pass, (&self.hiz.compact, &groups[1]), workgroups(batches));
                 }
                 GpuPart::OcclusionSelect | GpuPart::OcclusionPhaseOne => {
                     unreachable!("recorded by `cull_by_hiz` before phase one ends")
@@ -224,13 +227,17 @@ fn label_of(part: GpuPart) -> &'static str {
     }
 }
 
-fn dispatch(
+/// 64: `hiz.wgsl`'s workgroup size.
+pub(super) fn per_instance(n: u32) -> (u32, u32) {
+    (n.div_ceil(64), 1)
+}
+
+pub(super) fn dispatch(
     pass: &mut wgpu::ComputePass,
     (pipeline, group): (&crate::gpu::pipelines::LazyCompute, &wgpu::BindGroup),
-    count: u32,
+    (x, y): (u32, u32),
 ) {
     pass.set_pipeline(pipeline.get());
     pass.set_bind_group(crate::gpu::ONLY_GROUP, group, &[]);
-    // 64: `hiz.wgsl`'s workgroup size.
-    pass.dispatch_workgroups(count.div_ceil(64), 1, 1);
+    pass.dispatch_workgroups(x, y, 1);
 }
