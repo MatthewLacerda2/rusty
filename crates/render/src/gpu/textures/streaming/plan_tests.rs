@@ -66,6 +66,14 @@ fn over_the_budget_the_unseen_then_the_farthest_lose_levels_first() {
 }
 
 #[test]
+fn unseen_textures_give_levels_evenly() {
+    let maps = [0; 4].map(|_| texture(512, 0, None));
+    let one_each: u64 = maps.iter().map(|c| c.bytes(1)).sum();
+    assert_eq!(plan(&maps, 0, one_each).targets, [1; 4]);
+    assert_eq!(plan(&maps, 0, one_each - 1).targets, [2, 1, 1, 1]);
+}
+
+#[test]
 fn the_budget_holds_the_total_and_says_when_it_cannot() {
     let maps: Vec<_> = (0..4).map(|_| texture(512, 0, Some(512.0))).collect();
     let budget = 1 << 20;

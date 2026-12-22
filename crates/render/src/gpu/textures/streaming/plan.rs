@@ -12,6 +12,9 @@ const GAP: f32 = 2.0;
 /// The largest texture side.
 const MOST_PIXELS: f32 = 16384.0;
 
+/// Past any drawn one's spare levels.
+const UNSEEN: f32 = 1000.0;
+
 pub(crate) struct Candidate {
     /// In texels.
     pub side: u32,
@@ -38,7 +41,7 @@ impl Candidate {
     /// Levels beyond its need; negative when short.
     fn spare(&self, dropped: u32) -> f32 {
         match self.pixels {
-            None => f32::INFINITY,
+            None => UNSEEN - dropped as f32,
             Some(px) => {
                 let need = self.side as f32 / px.clamp(1.0, MOST_PIXELS);
                 need.log2() - MARGIN - dropped as f32
@@ -57,7 +60,7 @@ pub(crate) struct Plan {
     pub over: bool,
 }
 
-/// In bytes; `others` are the textures that do not stream.
+/// In bytes; `others` do not stream.
 pub(crate) fn plan(candidates: &[Candidate], others: u64, budget: u64) -> Plan {
     let targets: Vec<u32> = candidates.iter().map(Candidate::start).collect();
     let held = candidates.iter().zip(&targets).map(|(c, &t)| c.bytes(t));

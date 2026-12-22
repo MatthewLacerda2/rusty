@@ -1368,8 +1368,8 @@ upscaling from a lower render scale samples at the output's levels, and the came
 40 pixels tall needs the 128² level and below.
 
 When there is no room, the textures farthest from needing their top levels lose them
-first: those not drawn lately, then those whose levels most outsize what is drawn. Two
-rules keep textures from being shrunk and read back over and over:
+first: those not drawn lately, a level each in turn, then those whose levels most outsize
+what is drawn. Two rules keep textures from being shrunk and read back over and over:
 
 - **A level moves only from a texture at least two levels better off** than the one that
   grows, each measured against its own need. It does not move back until the needs
