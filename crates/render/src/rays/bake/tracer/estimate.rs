@@ -84,12 +84,12 @@ impl VramEstimate {
     }
 }
 
-/// Each occluding run's triangles, and whether it glows.
+/// Each traced run's triangles, and whether it glows.
 fn run_triangles(mesh: &BakeMesh) -> impl Iterator<Item = (u64, bool)> + '_ {
     let end = mesh.indices.len() as u32;
     let starts = std::iter::once(0).chain(mesh.runs.iter().map(|r| r.end));
     (starts.zip(&mesh.runs))
-        .filter(|(_, run)| run.occludes)
+        .filter(|(_, run)| run.occludes || run.emits())
         .map(move |(start, run)| {
             let count = run.end.min(end).saturating_sub(start).div_ceil(3);
             (u64::from(count), run.emissive != Vec3::ZERO)

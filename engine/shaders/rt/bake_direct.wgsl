@@ -3,7 +3,7 @@
 // `lighting::lightmap::trace` (`valid`, `shown`, `direct`, `mask`), held equal within noise
 // by `rays::bake::tracer`'s tests. One invocation owns one texel: no atomics.
 
-#import rt::bake::{bake_closest, bake_face_of, BAKE_NONE, BAKE_SURFACE_OFFSET as SURFACE_OFFSET, BAKE_PI as PI}
+#import rt::bake::{bake_closest, bake_side, BAKE_NONE, BAKE_SURFACE_OFFSET as SURFACE_OFFSET, BAKE_PI as PI}
 #import rt::bake_rng::{bake_seed, bake_cosine}
 #import rt::bake_light::{BakeLamp, lamp_arrival, lamp_reaches, LAMP_AREA, LAMP_BAKES_DIRECT, LAMP_NO_MASK, LAMP_FAR}
 #import rt::bake_area::{area, own_lamp, occluded, pair_add, Pair, NONE_LIT, BAKE_T_MIN}
@@ -64,7 +64,7 @@ fn valid(position: vec3<f32>, normal: vec3<f32>) -> bool {
     for (var i = 0u; i < VALIDITY_PROBES; i++) {
         let dir = bake_cosine(normal);
         let hit = bake_closest(origin, dir, BAKE_T_MIN, LAMP_FAR);
-        if hit.at != BAKE_NONE && dot(bake_face_of(hit), dir) >= 0.0 {
+        if hit.at != BAKE_NONE && bake_side(hit, dir) == 0.0 {
             back += 1u;
         }
     }
@@ -83,10 +83,10 @@ fn direct(point: vec3<f32>, normal: vec3<f32>) -> Pair {
         }
         if lamp.kind == LAMP_AREA {
             if lamp_reaches(lamp, point) {
-                sum = pair_add(sum, area(lamp, point, normal, params.strata, half_lambert(), probe));
+                sum = pair_add(sum, area(lamp, i, point, normal, params.strata, half_lambert(), probe));
             }
         } else {
-            sum = pair_add(sum, own_lamp(lamp, point, normal, vec2<f32>(0.0), 1.0, half_lambert()));
+            sum = pair_add(sum, own_lamp(lamp, i, point, normal, vec2<f32>(0.0), 1.0, half_lambert()));
         }
     }
     return sum;
@@ -101,7 +101,7 @@ fn mask(point: vec3<f32>) -> vec4<f32> {
             continue;
         }
         let a = lamp_arrival(lamp, point, vec2<f32>(0.0));
-        if a.ok && occluded(point, a) {
+        if a.ok && occluded(i, point, a) {
             out[lamp.mask] = 0.0;
         }
     }

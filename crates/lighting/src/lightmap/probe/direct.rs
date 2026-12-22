@@ -14,10 +14,13 @@ use rusty_scene::lighting::sh::Sh9;
 
 pub(super) fn direct_sh(scene: &BakeScene, rays: &Rays, p: Vec3) -> Sh9 {
     let mut sh = Sh9::zero();
-    for light in scene.lights.iter().filter(|l| l.bakes_direct) {
+    for (i, light) in scene.lights.iter().enumerate() {
+        if !light.bakes_direct {
+            continue;
+        }
         let mut add = |u: Vec2, weight: f32| {
             if let Some((to_light, distance, received)) = arrival(light, p, u) {
-                if !rays.occluded(p, to_light, T_MIN, distance) {
+                if !rays.shaded(i, p, to_light, (T_MIN, distance)) {
                     sh.add_sample(to_light, received, weight);
                 }
             }

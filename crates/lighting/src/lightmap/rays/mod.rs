@@ -16,7 +16,13 @@ pub struct Tri {
     pub first: u32,
     pub seen: bool,
     pub blocks: bool,
+    /// Emits and stops no ray: a Transparent run's.
+    pub glows: bool,
+    /// The light it never shades ([`super::BakeMesh::lamp`]), or [`NO_LAMP`].
+    pub lamp: u32,
 }
+
+pub const NO_LAMP: u32 = u32::MAX;
 
 impl Tri {
     pub(crate) fn new(a: Vec3, b: Vec3, c: Vec3, mesh: u32, first: u32) -> Self {
@@ -28,7 +34,13 @@ impl Tri {
             first,
             seen: true,
             blocks: true,
+            glows: false,
+            lamp: NO_LAMP,
         }
+    }
+
+    pub(super) fn shades(&self, lamp: usize) -> bool {
+        self.blocks && self.lamp != lamp as u32
     }
 
     pub(super) fn with(self, seen: bool, blocks: bool) -> Self {
@@ -47,6 +59,8 @@ impl Tri {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Hit {
     pub tri: usize,
+    /// From the ray's origin.
+    pub t: f32,
     pub u: f32,
     pub v: f32,
 }
@@ -95,7 +109,7 @@ impl Rays {
         let mesh = self.mesh.as_ref()?;
         let ray = Ray::new(origin + dir * t_min, dir);
         let boxes = NodeRay::new(&ray);
-        let (tri, (_, weights)) = mesh.bvh().find_best(
+        let (tri, (toi, weights)) = mesh.bvh().find_best(
             t_max - t_min,
             |node, best| boxes.cast(node, best),
             |i, best| match self.tris[i as usize].seen {
@@ -105,13 +119,47 @@ impl Rays {
         )?;
         Some(Hit {
             tri: tri as usize,
+            t: t_min + toi,
             u: weights.y,
             v: weights.z,
         })
     }
 
-    pub(super) fn occluded(&self, origin: Vec3, dir: Vec3, t_min: f32, t_max: f32) -> bool {
-        self.occluded_by(origin, dir, (t_min, t_max), |i| self.tris[i].blocks)
+    /// Whether `lamp`'s light along `dir` is stopped.
+    pub(super) fn shaded(&self, lamp: usize, origin: Vec3, dir: Vec3, range: (f32, f32)) -> bool {
+        self.occluded_by(origin, dir, range, |i| self.tris[i].shades(lamp))
+    }
+
+    /// Every triangle `glows` crossed between `t_min` and `t_max`, in no order.
+    pub(super) fn each_glowing(
+        &self,
+        origin: Vec3,
+        dir: Vec3,
+        (t_min, t_max): (f32, f32),
+        mut found: impl FnMut(Hit),
+    ) {
+        self.count();
+        let Some(mesh) = self.mesh.as_ref() else {
+            return;
+        };
+        let ray = Ray::new(origin + dir * t_min, dir);
+        let reach = t_max - t_min;
+        let boxes = NodeRay::new(&ray);
+        mesh.bvh().traverse(|node| {
+            if boxes.cast(node, reach) == f32::MAX {
+                return TraversalAction::Prune;
+            }
+            let leaf = node.leaf_data().filter(|&i| self.tris[i as usize].glows);
+            if let Some((i, (toi, w))) = leaf.and_then(|i| Some((i, hit(mesh, i, &ray, reach)?))) {
+                found(Hit {
+                    tri: i as usize,
+                    t: t_min + toi,
+                    u: w.y,
+                    v: w.z,
+                });
+            }
+            TraversalAction::Continue
+        });
     }
 
     pub(crate) fn occluded_by(

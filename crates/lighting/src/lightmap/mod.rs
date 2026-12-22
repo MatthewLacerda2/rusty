@@ -19,6 +19,7 @@ mod progress;
 mod raster;
 mod rays;
 mod rng;
+mod sides;
 mod trace;
 
 pub use atlas::{
@@ -53,7 +54,7 @@ pub use raster::TexelPoint;
 pub use raster::{lightmap_size, MIN_RESOLUTION};
 pub(crate) use raster::{rasterize_claims, world_per_uv, Areas, Claim, Surface};
 pub(crate) use rays::Rays;
-pub use rays::{cast, CastAnswer, Tri};
+pub use rays::{cast, CastAnswer, Tri, NO_LAMP};
 pub(crate) use rng::Rng;
 pub use rng::{stream_seeds, StreamSeeds};
 #[cfg(feature = "dev")]
@@ -98,6 +99,8 @@ mod import_tests;
 #[cfg(test)]
 mod inset_tests;
 #[cfg(test)]
+mod lamp_mesh_tests;
+#[cfg(test)]
 mod mask_tests;
 #[cfg(test)]
 mod occlusion_map_tests;
@@ -135,6 +138,8 @@ mod seam_tests;
 mod shadow_probe_tests;
 #[cfg(test)]
 mod share_tests;
+#[cfg(test)]
+mod sides_tests;
 #[cfg(test)]
 mod skybox_tests;
 #[cfg(test)]

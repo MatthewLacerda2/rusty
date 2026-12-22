@@ -12,6 +12,7 @@ use rusty_scene::AmbientRadiance;
 const EMIT_GLOBAL: u32 = 1;
 const EMIT_SPILLS: u32 = 2;
 const EMIT_CELLS: u32 = 4;
+const EMIT_TWO_SIDED: u32 = 8;
 const HALF_LAMBERT: u32 = 1;
 const SKY_SH: u32 = 2;
 
@@ -76,7 +77,8 @@ fn emitter(row: &EmitterRow) -> Emitter {
     let near = row.near;
     let flags = (u32::from(near.global) * EMIT_GLOBAL)
         | (u32::from(near.spills) * EMIT_SPILLS)
-        | (u32::from(near.cells.is_some()) * EMIT_CELLS);
+        | (u32::from(near.cells.is_some()) * EMIT_CELLS)
+        | (u32::from(row.two_sided) * EMIT_TWO_SIDED);
     let (cells_lo, cells_hi) = near.cells.unwrap_or_default();
     Emitter {
         radiance: row.radiance.to_array(),

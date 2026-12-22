@@ -75,6 +75,7 @@ pub const MODULES: &[&str] = &[
     "rt/bake_area.wgsl",
     "rt/bake_emit.wgsl",
     "rt/bake_nee.wgsl",
+    "rt/bake_glow.wgsl",
     "postfx/ssr_shade.wgsl",
 ];
 

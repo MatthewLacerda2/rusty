@@ -7,7 +7,7 @@ use super::input::{BakeMesh, BakeRun, BakeScene, MapEncoding};
 use super::progress::BakeProgress;
 use rusty_asset::MapRef;
 use rusty_components::mesh::{clip_runs, material_runs};
-use rusty_components::{MaterialAsset, MeshComponent};
+use rusty_components::{MaterialAsset, MeshComponent, RenderFace};
 use rusty_core::collections::Map;
 use rusty_scene::Scene;
 
@@ -53,8 +53,10 @@ impl UnreadScene {
             if indices.is_empty() {
                 continue;
             }
-            out.meshes
-                .push(BakeMesh::of_entity(scene, id, &mesh, indices, Vec::new()));
+            let mut baked = BakeMesh::of_entity(scene, id, &mesh, indices, Vec::new());
+            let mirrored = scene.world.local_to_world(id).determinant() < 0.0;
+            baked.turn_to_drawn_side(&drawn_faces(&drawn), mirrored);
+            out.meshes.push(baked);
             draws.push(drawn.into_iter().map(Draw::owned).collect());
         }
         out.gather_lights(scene);
@@ -95,6 +97,24 @@ fn once_per_path<'a>(
                 .or_insert_with(|| map_average(map, encoding))
         })
     }
+}
+
+/// Its opaque layer's.
+fn drawn_faces<M: Borrow<MaterialAsset>>(draws: &[Draw<M>]) -> Vec<(u32, RenderFace)> {
+    let of = |d: &Draw<M>| match d.material.as_ref().map(M::borrow) {
+        Some(m) => (m.render_face, !m.is_transparent()),
+        None => (RenderFace::Front, true),
+    };
+    let mut runs: Vec<(u32, RenderFace, bool)> = Vec::new();
+    for draw in draws {
+        let (face, opaque) = of(draw);
+        match runs.last_mut().filter(|_| draw.layered) {
+            Some(last) if opaque && !last.2 => (last.1, last.2) = (face, true),
+            Some(_) => {}
+            None => runs.push((draw.end, face, opaque)),
+        }
+    }
+    runs.into_iter().map(|(end, face, _)| (end, face)).collect()
 }
 
 struct Draw<M> {
@@ -170,6 +190,9 @@ fn runs_of<M: Borrow<MaterialAsset>>(
             (last.occludes, last.albedo) = (true, run.albedo);
         }
     }
+    for (run, (_, face)) in runs.iter_mut().zip(drawn_faces(draws)) {
+        run.two_sided = face == RenderFace::Both;
+    }
     runs
 }
 
@@ -182,6 +205,7 @@ fn surface(material: Option<&MaterialAsset>, map_average: &MapAverage<'_>) -> Ba
             albedo: Vec3::ONE,
             emissive: Vec3::ZERO,
             occludes: true,
+            two_sided: false,
         };
     };
     let average = |map: &Option<MapRef>, encoding| {
@@ -205,5 +229,6 @@ fn surface(material: Option<&MaterialAsset>, map_average: &MapAverage<'_>) -> Ba
         albedo: albedo.clamp(Vec3::ZERO, Vec3::ONE),
         emissive: emissive * blend,
         occludes: !m.is_transparent(),
+        two_sided: false,
     }
 }

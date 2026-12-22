@@ -39,6 +39,7 @@ fn run(end: u32) -> BakeRun {
         albedo,
         emissive,
         occludes: true,
+        two_sided: false,
     }
 }
 

@@ -15,6 +15,7 @@ fn a_triangle_carries_its_flags_and_its_run() {
         albedo: Vec3::splat(albedo),
         emissive: Vec3::X * albedo,
         occludes: true,
+        two_sided: false,
     };
     let last = scene.meshes.last_mut().expect("the room has meshes");
     last.runs = vec![two(0.1), BakeRun { end: 6, ..two(0.9) }];

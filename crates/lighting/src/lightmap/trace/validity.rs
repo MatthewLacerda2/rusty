@@ -24,7 +24,7 @@ impl Tracer<'_> {
             .filter(|_| {
                 let dir = cosine_sample(normal, rng);
                 let hit = self.rays.closest(origin, dir, T_MIN, f32::MAX);
-                hit.is_some_and(|h| self.rays.tris[h.tri].normal().dot(dir) >= 0.0)
+                hit.is_some_and(|h| self.side(&self.rays.tris[h.tri], dir).is_none())
             })
             .count() as f32;
         PROBES as f32 - back >= tolerance * PROBES as f32
