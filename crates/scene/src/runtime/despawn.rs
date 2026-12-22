@@ -110,6 +110,7 @@ impl Scene {
         for id in ids {
             self.loaded.persistent.remove(id);
             self.loaded.forget(*id);
+            self.loads.streaming.forget(*id);
             self.lightmaps.remove(*id);
         }
         for (child, before) in orphans {

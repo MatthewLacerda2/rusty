@@ -6,8 +6,11 @@
 pub mod manifest;
 
 mod check;
+mod streamer;
+mod tick;
 
 pub use manifest::{Piece, WorldManifest};
+pub use streamer::Streaming;
 
 #[cfg(test)]
 mod tests;

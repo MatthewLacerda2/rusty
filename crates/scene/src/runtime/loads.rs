@@ -95,6 +95,7 @@ pub struct SceneLoads {
     status: BTreeMap<u32, LoadStatus>,
     /// The waiting operation's progress, 0 to 100 percent, as the host last published it.
     loaded: u8,
+    pub streaming: crate::streaming::Streaming,
 }
 
 impl SceneLoads {
@@ -149,6 +150,25 @@ impl SceneLoads {
                 self.status.insert(old.op, LoadStatus::Replaced);
             }
         }
+    }
+
+    pub fn cancel(&mut self, op: u32) -> bool {
+        let queued = |p: &Pending| matches!(&p.kind, Kind::Async(a) if a.op == op);
+        let Some(at) = self.pending.iter().position(queued) else {
+            return false;
+        };
+        if at == 0 {
+            self.loaded = 0;
+        }
+        self.pending.remove(at);
+        self.status.insert(op, LoadStatus::Replaced);
+        true
+    }
+
+    pub fn is_pending(&self, path: &str) -> bool {
+        self.pending.iter().any(|p| match &p.kind {
+            Kind::Sync(queued) | Kind::Async(AsyncOp { path: queued, .. }) => queued == path,
+        })
     }
 
     fn front(&self) -> Option<&Kind> {
@@ -270,3 +290,7 @@ impl SceneLoads {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "loads_tests.rs"]
+mod tests;
