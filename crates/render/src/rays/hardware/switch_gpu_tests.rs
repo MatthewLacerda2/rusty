@@ -4,6 +4,8 @@ use super::gpu_tests::{apart, both, eyes, faces, renderer};
 use super::FAIL;
 use crate::rays::probe::trace_tops;
 use crate::rays::trace_gpu_tests::level_with;
+use rusty_scene::create::{create_entity, Primitive};
+use rusty_scene::Scene;
 
 #[test]
 fn gpu_switching_the_hardware_off_and_on_traces_the_same_scene_through_each() {
@@ -52,4 +54,19 @@ fn gpu_a_failure_walks_in_the_shader_from_then_on_and_is_said_once() {
     trace_tops(&mut r, &other, &rays, true);
     assert_eq!(r.ray_trees_in_hardware(), 0, "and so does the next scene's");
     assert_eq!(said(), 0, "said once");
+}
+
+#[test]
+fn gpu_an_empty_scene_misses_and_takes_its_first_object_in_place() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let mut scene = Scene::new();
+    scene.skybox_path = String::new();
+    let down = vec![(Vec3::Y * 5.0, Vec3::NEG_Y, 10.0)];
+    let hits = both(&mut r, &scene, &down);
+    assert!(hits.iter().all(|h| h[0] == (None, false)), "{hits:?}");
+    create_entity(&mut scene, "Mover", Some(Primitive::Box));
+    let hits = both(&mut r, &scene, &down);
+    assert!(hits.iter().all(|h| h[0].1), "{hits:?}");
 }
