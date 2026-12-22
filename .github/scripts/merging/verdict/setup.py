@@ -63,6 +63,7 @@ SETUP: tuple[str, ...] = (
     "Software Vulkan driver (lavapipe)",
     "System libs for winit/wgpu builds",
     "Toolchain (from rust-toolchain.toml)",
+    "Tools for TAA's quality (ffmpeg, numpy)",
 )
 
 
