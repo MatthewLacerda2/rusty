@@ -112,7 +112,8 @@ stamp-begin:
 
 # A `Round:` session's gates (#2452): quick-gates, then only the heavy gates and
 # crate tests the branch's diff against origin/main can break; a change it cannot
-# place runs `make gates`. Its last line goes in the PR. ARGS=--plan runs nothing.
+# place runs `make gates`. Its `Round gates on` and `gates-summary:` lines go in the
+# PR. ARGS=--plan runs nothing.
 .PHONY: round-gates
 round-gates: ## A review round's gates: quick-gates plus what the diff touches; ARGS=--plan prints the plan
 	@python3 .github/scripts/round_gates.py $(ARGS)

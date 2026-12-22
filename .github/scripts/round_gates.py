@@ -50,10 +50,11 @@ reads (`ci.yml`'s `code` filter: `docs/api/` is read by tests in several
 crates), any path outside a crate that no rule here names (`engine/`, `games/`:
 read by many crates), and a `cargo metadata` that fails.
 
-It ends with one line a coder pastes into the PR under the round's heading: what
-ran, on which commit, what it left to CI, and what CI skips for this diff too
-(its `code` and `fuzz` filters). `--plan` prints the commands, each with the
-gates' proptest seed it needs, and that line, and runs nothing. The suite, the
+Its `Round gates on <sha>:` line is what a coder pastes into the PR under the
+round's heading: what ran, on which commit, what it left to CI, and what CI skips
+for this diff too (its `code` and `fuzz` filters). A run that passes prints its
+`gates-summary:` times after it. `--plan` prints the commands, each with the
+gates' proptest seed it needs, and the `Round gates on` line, and runs nothing. The suite, the
 seed and the `cargo-nextest` hint are read from the `Makefile` and `ci.yml`, so
 there is one copy of each. A run that passes stamps `target/gates/round-gates`
 (`gate_stamp.py`), which the ready hook (`ready_gate.py`) takes for the whole
