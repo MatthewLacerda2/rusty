@@ -88,21 +88,19 @@ pub fn measure(
     r.ray_tree(scene)?;
     r.queue.counted_submit(std::iter::empty());
     r.device.poll(wgpu::PollType::wait_indefinitely()).ok();
-    let build_ms = start.elapsed().as_secs_f64() * 1000.0;
+    let build_ms = start.elapsed().as_secs_f64() * 1e3;
     let tree = &r.retained.scene(scene.id())?.rays;
     let packed = tree.packed();
-    let (gpu_bytes, group_tree) = (tree.gpu_bytes(), tree.bind_group()?.clone());
-    let path = tree.path()?;
+    let (gpu_bytes, path) = (tree.gpu_bytes(), tree.path()?);
+    let group_tree = tree.bind_group()?.clone();
     let timer = Stamps::new(&r.device, &r.queue);
     let mut clock = Clock::Gpu;
     let uniform = eye(r, camera, size);
     let pixels = u64::from(size.0) * u64::from(size.1);
     let groups = (size.0.div_ceil(8), size.1.div_ceil(8));
+    let eye_entry = entry(2, wgpu::BufferBindingType::Uniform);
     let mut time = |entry_point, binding, bytes| {
-        let io = [
-            entry(2, wgpu::BufferBindingType::Uniform),
-            entry(binding, storage(false)),
-        ];
+        let io = [eye_entry, entry(binding, storage(false))];
         let p = probe(r, path, entry_point, &io);
         let out = rw(r, "Ray Probe Out", pixels * bytes);
         let io = group(r, &p.io, &[(2, &uniform), (binding, &out)]);

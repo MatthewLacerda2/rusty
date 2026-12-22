@@ -25,6 +25,9 @@ pub(super) fn renderer() -> Option<Renderer> {
 }
 
 pub(super) type Rays = Vec<(Vec3, Vec3, f32)>;
+/// A ray's closest hit, and whether any was met.
+type Answer = (Option<Hit>, bool);
+type Hits = Vec<Answer>;
 
 pub(super) fn eyes(n: usize) -> Rays {
     let mut eyes = Fixture::one(0, Mat4::IDENTITY);
@@ -33,7 +36,7 @@ pub(super) fn eyes(n: usize) -> Rays {
 }
 
 /// Each path's hits.
-pub(super) fn both(r: &mut Renderer, scene: &Scene, rays: &Rays) -> [Vec<(Option<Hit>, bool)>; 2] {
+pub(super) fn both(r: &mut Renderer, scene: &Scene, rays: &Rays) -> [Hits; 2] {
     [Path::Shader, Path::Hardware].map(|path| {
         assert!(r.trace_through(path));
         r.extract_scene(scene);
@@ -43,8 +46,8 @@ pub(super) fn both(r: &mut Renderer, scene: &Scene, rays: &Rays) -> [Vec<(Option
 
 /// Rays the paths tell apart: by distance, or by the object where one is not in the other's
 /// place.
-pub(super) fn apart([walked, asked]: &[Vec<(Option<Hit>, bool)>; 2]) -> usize {
-    let differs = |(a, b): &(&(Option<Hit>, bool), &(Option<Hit>, bool))| match (a.0, b.0) {
+pub(super) fn apart([walked, asked]: &[Hits; 2]) -> usize {
+    let differs = |(a, b): &(&Answer, &Answer)| match (a.0, b.0) {
         (Some(x), Some(y)) => (x.t - y.t).abs() > 1e-3 || a.1 != b.1,
         (x, y) => x.is_some() != y.is_some() || a.1 != b.1,
     };

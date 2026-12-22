@@ -186,12 +186,8 @@ pub(crate) fn trace_tops(
     }
     let tree = r.ray_tree(scene).expect("the scene was extracted");
     let path = tree.path().expect("uploaded");
-    let p = probe(
-        r,
-        path,
-        "cs_rays",
-        &[entry(0, storage(true)), entry(1, storage(false))],
-    );
+    let io = [entry(0, storage(true)), entry(1, storage(false))];
+    let p = probe(r, path, "cs_rays", &io);
     let words: Vec<[f32; 8]> = rays
         .iter()
         .map(|&(o, d, t)| [o.x, o.y, o.z, t, d.x, d.y, d.z, 0.0])
