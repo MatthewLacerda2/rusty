@@ -64,8 +64,8 @@ pub fn bake_scene_probes_at(
     let mut times = Timeline::default();
     times.note(Stage::Light { done: 0, total });
     let work = Work::of(scene, &scene.probes);
-    let run = |p: &BakeProgress| work.run(p).ok_or_else(|| "never cancelled".to_string());
-    let light = watch(&BakeProgress::default(), read, log, run)?;
+    let run = |(p, _): &Counted| work.run(p).ok_or_else(|| "never cancelled".to_string());
+    let light = watch(&(BakeProgress::default(), total as u64), read, log, run)?;
     write_light(&mut scene.probes, &light);
     times.note(Stage::Done);
     log.finish();
@@ -79,11 +79,14 @@ pub fn bake_scene_probes_at(
     Ok(())
 }
 
-fn read(progress: &BakeProgress) -> Progress {
+/// The trace's progress, and the probes it is over: known before it starts.
+type Counted = (BakeProgress, u64);
+
+fn read((progress, total): &Counted) -> Progress {
     Progress {
         step: Step::LightProbes,
         done: progress.done(),
-        total: progress.total(),
+        total: *total,
         meshes: None,
     }
 }
