@@ -2,7 +2,7 @@
 
 This file loads when you work under `.github/scripts/`: the Python behind `make queue`,
 `make queue-status`, `make queue-events`, `make queue-quiet`, `make mergeable`, `make ruleset`, `make blockers`, `make reclaim`, `make checks`, `make conflicts`, `make board`,
-`make coder`, `make coders`, `make shepherd`, `make review-level`, `make rebriefs`, `make coder-cost`, `make mutants-remote`, `make bench-ab`, `make shader-cost` and
+`make coder`, `make coders`, `make shepherd`, `make review-level`, `make rebriefs`, `make coder-cost`, `make mutants-remote`, `make bench-ab`, `make shader-cost`, `make taa-quality` and
 `make test-gpu PR=`, `make round-gates`, `make fix-proof`, and the CI helpers
 beside them. The root `CLAUDE.md` keeps the
 project-wide rules (merging is serialized, gates vs. signals, issues and labels); the
@@ -12,7 +12,8 @@ coder *changing* it must know.
 ## Shape
 - **Python, stdlib only.** Each script is a few `gh` and `git` calls and a verdict: no
   third-party import, nothing to install, so it runs as checked out on any machine and
-  in any cloud session.
+  in any cloud session. The one exception is `taaquality/measure.py` (numpy, and `ffmpeg`
+  run beside it), imported only after `taaquality.missing` found both.
 - **`.github/scripts/merging/` is the merge path, one responsibility per module.**
   `merging/verdict/` answers "may this pull request merge?" (`make mergeable`, and the
   queue before every merge); `merging/queue/` merges `main` in, checks, pushes, waits
@@ -55,6 +56,11 @@ coder *changing* it must know.
 - **`.github/scripts/shadercost/` is `make shader-cost`'s table**: parsing the `shader-cost`
   binary's rows and setting two trees' against each other, each row past +10% flagged;
   `shader-cost.py` is the command line and builds nothing but that binary.
+- **`.github/scripts/taaquality/` is `make taa-quality`**: the modes, arguments and tables
+  (`__init__.py`, stdlib), one `play` run a mode (`render.py`, with `scenario.lua`) and the
+  scores and crops (`measure.py`); `taa-quality.py` is the command line. The settling, the
+  drift, the move and the measures are fixed: a change makes every kept table incomparable.
+  `make scripts` tests what needs no numpy; `tests/gpu/taa_quality.rs` runs the verb.
 - **`.github/scripts/deps/` reads what an issue body says about its dependencies**
   for `make blockers` (`blockers.py`, the command line and the audit): `prose.stated`
   decides what to record, and `prose.named`, a token search, how a recorded

@@ -98,13 +98,14 @@ impl SceneReport {
                  frame included: files read to grow or restore a texture, installed or not; of \
                  the installed ones, re-reads of a texture an earlier one had grown, the levels \
                  they brought back and the MB of texels they handed over; textures re-made \
-                 smaller)",
+                 smaller; in_flight: reads at the run's end, each holding a decoded texture)",
             ),
             (
                 self.row("heap_held_mb").is_some(),
                 "(heap_in_use_mb, heap_held_mb: the allocator's own count at the run's end, \
                  what live allocations use and what it holds from the system; the gap is \
-                 freed memory it keeps)",
+                 freed memory it keeps; heap_idle_mb: in use once the GPU has finished, so what \
+                 the last frames had dropped is out of it)",
             ),
         ]
     }

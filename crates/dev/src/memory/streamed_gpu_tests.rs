@@ -60,6 +60,13 @@ fn frames(r: &mut Renderer, scene: &Scene, n: u32) {
     }
 }
 
+/// Draws `far` with no budget: every level is let go.
+fn starve(r: &mut Renderer, far: &Scene) {
+    let budget = std::mem::take(&mut r.quality.texture_streaming.budget_mb);
+    frames(r, far, 40);
+    r.quality.texture_streaming.budget_mb = budget;
+}
+
 fn freed() -> u64 {
     let h = heap().expect("glibc");
     h.held.saturating_sub(h.in_use)
@@ -79,11 +86,11 @@ fn gpu_streaming_reads_keep_nothing_freed_in_the_heap() {
             .map(|i| noise(&format!("streamed_heap_{i}"), i as u32 + 1))
             .collect();
         let (near, far) = (boxes(&maps, 1.5), boxes(&maps, 200.0));
-        frames(&mut r, &far, 40);
+        starve(&mut r, &far);
         let before = freed();
         for _ in 0..6 {
             frames(&mut r, &near, 40);
-            frames(&mut r, &far, 40);
+            starve(&mut r, &far);
         }
         let (after, reads) = (freed(), r.stream_counts().reads);
         println!(
