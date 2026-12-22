@@ -14,7 +14,7 @@ use super::build::{build, Node, TRIANGLES};
 use super::gpu::{fits, Refused};
 use crate::gpu::layout_entries::{storage_entry, uniform_entry};
 use crate::gpu::ops::CountedDevice as _;
-use rusty_lighting::lightmap::{source_table, triangles, BakeScene, NO_EMITTER};
+use rusty_lighting::lightmap::{source_table, triangles, BakeMesh, BakeRun, BakeScene, NO_EMITTER};
 
 /// `rt::bake`'s bind group index.
 pub const GROUP: u32 = 1;
@@ -88,13 +88,7 @@ impl BakeTree {
         let mut runs = Vec::new();
         for (m, mesh) in scene.meshes.iter().enumerate() {
             base.push(runs.len() as u32);
-            let emitter = |r: usize| run_emitters.get(m).and_then(|e| e.get(r).copied());
-            runs.extend(mesh.runs.iter().enumerate().map(|(r, run)| BakeRunData {
-                albedo: run.albedo.to_array(),
-                emission: run.emissive.to_array(),
-                emitter: emitter(r).unwrap_or(NO_EMITTER),
-                flags: u32::from(run.two_sided) * TWO_SIDED,
-            }));
+            runs.extend(run_data(mesh, run_emitters.get(m)));
         }
         assert!(runs.len() <= RUN as usize, "a bake's runs fit the run bits");
         let soup = triangles(scene);
@@ -154,6 +148,20 @@ impl BakeTree {
             ),
         ]
     }
+}
+
+fn run_data<'a>(
+    mesh: &'a BakeMesh,
+    emitters: Option<&'a Vec<u32>>,
+) -> impl Iterator<Item = BakeRunData> + 'a {
+    let emitter = move |r: usize| emitters.and_then(|e| e.get(r).copied());
+    let data = move |(r, run): (usize, &BakeRun)| BakeRunData {
+        albedo: run.albedo.to_array(),
+        emission: run.emissive.to_array(),
+        emitter: emitter(r).unwrap_or(NO_EMITTER),
+        flags: u32::from(run.two_sided) * TWO_SIDED,
+    };
+    mesh.runs.iter().enumerate().map(data)
 }
 
 fn corners(scene: &BakeScene, soup: &[rusty_lighting::lightmap::Tri]) -> Vec<[Corner; 3]> {
