@@ -69,6 +69,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -371,14 +372,20 @@ def main(argv: list[str]) -> int:
         print(r.hint)
         return 1
     gate_stamp.begin(["round-gates"], gate_stamp.state())  # the ready hook reads it (#2787)
+    laps: list[tuple[str, int]] = []
     for name, cmd in todo:
         print(f"== round-gates: {name}: {shlex.join(cmd)}", flush=True)
         env = {"PROPTEST_RNG_SEED": r.seed, **os.environ}  # `make` exports it; a direct run too
-        if subprocess.run(cmd, cwd=ROOT, env=env).returncode != 0:
+        started = time.time()
+        code = subprocess.run(cmd, cwd=ROOT, env=env).returncode
+        laps.append((name, round(time.time() - started)))
+        print(f"gate-time: {name} {laps[-1][1]}s")
+        if code != 0:
             print(f"round-gates: {name} failed (above); fix it and run `make round-gates` again.")
             return 1
     gate_stamp.end(["round-gates"], gate_stamp.state())
     print(line)
+    print(gate_stamp.summary_line(laps, gate_stamp.cache_part()))  # last, so a `| tail` keeps it (#2958)
     return 0
 
 

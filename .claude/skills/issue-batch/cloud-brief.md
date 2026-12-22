@@ -282,7 +282,8 @@ What cloud coders' run logs taught; each one cost a coder real time.
 Beyond what changed, why, the effect and the decisions:
 
 - **A `Gates` line:** what ran green, on which head commit, and what didn't run
-  and why (no real GPU, a human check). After your own update from `main` it is
+  and why (no real GPU, a human check), with the last `gates-summary:` line the
+  gates printed pasted in. After your own update from `main` it is
   re-run or marked stale; an update the merge queue pushes later dates it for
   you. A round's is `make round-gates`' last line, pasted under the round's
   heading: what ran, on which commit, what it left to CI and what CI skips too.
