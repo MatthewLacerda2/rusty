@@ -59,7 +59,7 @@ fn a_map_worn_near_one_way_and_far_the_other_is_not_read_at_each_turn() {
     let mut maps = [0; 4].map(|_| texture(512, 9, None));
     let mut late = 0;
     for at in 0..FRAMES {
-        let ahead = at / TURN % 2 == 0;
+        let ahead = (at / TURN).is_multiple_of(2);
         let sizes = match ahead {
             true => [Some(400.0), Some(400.0), None, None],
             false => [Some(40.0), None, Some(400.0), Some(400.0)],
