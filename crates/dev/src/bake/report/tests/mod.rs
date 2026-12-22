@@ -2,6 +2,7 @@ mod navmesh;
 mod occlusion;
 mod probes;
 mod reflections;
+mod vertex_colors;
 
 use serde_json::json;
 

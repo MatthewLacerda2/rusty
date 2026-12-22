@@ -46,6 +46,14 @@ pub(crate) struct BakeRunData {
     pub emitter: u32,
 }
 
+/// A triangle corner's vertex normal and its linear vertex colour, RGBA8.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub(crate) struct Corner {
+    pub normal: [f32; 3],
+    pub color: u32,
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 struct Header {
@@ -60,8 +68,8 @@ pub struct BakeTree {
     nodes: Vec<Node>,
     tris: Vec<BakeTri>,
     runs: Vec<BakeRunData>,
-    /// Per triangle, in `tris`' order: its vertex normals.
-    normals: Vec<[f32; 9]>,
+    /// Per triangle, in `tris`' order.
+    corners: Vec<[Corner; 3]>,
 }
 
 impl BakeTree {
@@ -99,7 +107,7 @@ impl BakeTree {
             }
         };
         let tris: Vec<BakeTri> = soup.iter().enumerate().map(tri).collect();
-        let normals = corner_normals(scene, &soup);
+        let corners = corners(scene, &soup);
         let corner = |p: [f32; 3]| glam::Vec3::from_array(p);
         let bounds: Vec<_> = (tris.iter())
             .map(|t| {
@@ -117,7 +125,7 @@ impl BakeTree {
             header,
             nodes,
             tris: order.iter().map(|&i| tris[i as usize]).collect(),
-            normals: order.iter().map(|&i| normals[i as usize]).collect(),
+            corners: order.iter().map(|&i| corners[i as usize]).collect(),
             runs,
         }
     }
@@ -132,19 +140,26 @@ impl BakeTree {
             ("nodes", bytes(self.nodes.len(), size_of::<Node>())),
             ("triangles", bytes(self.tris.len(), size_of::<BakeTri>())),
             ("runs", bytes(self.runs.len(), size_of::<BakeRunData>())),
-            ("normals", bytes(self.normals.len(), size_of::<[f32; 9]>())),
+            (
+                "corners",
+                bytes(self.corners.len(), size_of::<[Corner; 3]>()),
+            ),
         ]
     }
 }
 
-fn corner_normals(scene: &BakeScene, soup: &[rusty_lighting::lightmap::Tri]) -> Vec<[f32; 9]> {
-    let normals = |t: &rusty_lighting::lightmap::Tri| {
+fn corners(scene: &BakeScene, soup: &[rusty_lighting::lightmap::Tri]) -> Vec<[Corner; 3]> {
+    let corners = |t: &rusty_lighting::lightmap::Tri| {
         let mesh = &scene.meshes[t.mesh as usize];
-        let corner = |k: u32| mesh.normals[mesh.indices[(t.first + k) as usize] as usize];
-        let [a, b, c] = [corner(0), corner(1), corner(2)];
-        [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]
+        [0, 1, 2].map(|k| {
+            let at = mesh.indices[(t.first + k) as usize] as usize;
+            Corner {
+                normal: mesh.normals[at].to_array(),
+                color: u32::from_le_bytes(mesh.color_at(at)),
+            }
+        })
     };
-    soup.iter().map(normals).collect()
+    soup.iter().map(corners).collect()
 }
 
 pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
@@ -179,8 +194,8 @@ impl GpuBakeTree {
         let nodes = storage(device, "Bake Ray Tree Nodes", &tree.nodes);
         let tris = storage(device, "Bake Ray Tree Triangles", &tree.tris);
         let runs = storage(device, "Bake Ray Tree Runs", &tree.runs);
-        let normals = storage(device, "Bake Ray Tree Normals", &tree.normals);
-        let all = [&header, &nodes, &tris, &runs, &normals];
+        let corners = storage(device, "Bake Ray Tree Corners", &tree.corners);
+        let all = [&header, &nodes, &tris, &runs, &corners];
         let entries: Vec<wgpu::BindGroupEntry> = (0..)
             .zip(all)
             .map(|(binding, b)| wgpu::BindGroupEntry {

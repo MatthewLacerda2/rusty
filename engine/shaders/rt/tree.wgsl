@@ -10,6 +10,8 @@ const RT_MORE: u32 = 0x80000000u;
 const RT_FRONT: u32 = 1u;
 const RT_BACK: u32 = 2u;
 const RT_RECORD_SHIFT: u32 = 2u;
+// `rays::mesh::LOW`: an `RtTri` word's bits under its top byte.
+const RT_LOW: u32 = 0xffffffu;
 
 // `moving`: `rays/moving.rs`' top, its instances from `first`.
 struct RtHeader {
@@ -26,11 +28,14 @@ struct RtNode {
     count: u32,
 };
 
+// Low 24 bits: the run, `b`'s and `c`'s colours; top bytes: `a`'s.
 struct RtTri {
     a: vec3<f32>,
-    run: u32,
-    b: vec4<f32>,
-    c: vec4<f32>,
+    word_a: u32,
+    b: vec3<f32>,
+    word_b: u32,
+    c: vec3<f32>,
+    word_c: u32,
 };
 
 // Per corner: UV0 in xy, the lightmap UV in zw.

@@ -3,14 +3,21 @@ use glam::Vec3;
 use super::build::{build, Node};
 use rusty_components::mesh::{clip_runs, Vertex};
 
-/// A triangle's corners and its run (its material slot in the mesh).
+/// `rt/tree.wgsl`'s `RT_LOW`: a [`Tri`] word's bits under its top byte.
+pub(crate) const LOW: u32 = 0xff_ffff;
+
+/// A triangle's corners, its run (its material slot in the mesh) and its corners' vertex
+/// colours. The words' [`LOW`] bits hold the run, then the second and third corners' RGB;
+/// their top bytes, a channel each, the first corner's.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct Tri {
     pub a: [f32; 3],
-    pub run: u32,
-    pub b: [f32; 4],
-    pub c: [f32; 4],
+    pub word_a: u32,
+    pub b: [f32; 3],
+    pub word_b: u32,
+    pub c: [f32; 3],
+    pub word_c: u32,
 }
 
 /// Per corner: UV0 in `xy`, the lightmap UV in `zw`.
@@ -24,8 +31,12 @@ pub(crate) struct TriUv {
 
 impl Tri {
     pub(crate) fn corners(&self) -> [Vec3; 3] {
-        let at = |p: &[f32]| Vec3::new(p[0], p[1], p[2]);
-        [at(&self.a), at(&self.b), at(&self.c)]
+        [self.a, self.b, self.c].map(Vec3::from_array)
+    }
+
+    #[cfg(any(test, feature = "dev"))]
+    pub(crate) fn run(&self) -> u32 {
+        self.word_a & LOW
     }
 }
 
@@ -46,6 +57,7 @@ impl MeshTree {
         let mut tris = Vec::new();
         let mut uvs = Vec::new();
         let runs = clip_runs(ranges, indices.len() as u32);
+        assert!(runs.len() <= LOW as usize, "a mesh's runs fit the run bits");
         for (run, range) in runs.iter().enumerate() {
             let range = range.start as usize..range.end as usize;
             for corners in indices[range].chunks_exact(3) {
@@ -79,7 +91,8 @@ fn triangle(vertices: &[Vertex], corners: &[u32], run: u32) -> Option<(Tri, TriU
     if !(area > 0.0 && area.is_finite()) {
         return None;
     }
-    let at = |v: &Vertex| [v.position[0], v.position[1], v.position[2], 0.0];
+    let word = |low: u32, channel: usize| low | u32::from(a.color[channel]) << 24;
+    let rgb = |v: &Vertex| u32::from_le_bytes(v.color) & LOW;
     let uv = |v: &Vertex| {
         [
             v.tex_coords[0],
@@ -90,9 +103,11 @@ fn triangle(vertices: &[Vertex], corners: &[u32], run: u32) -> Option<(Tri, TriU
     };
     let tri = Tri {
         a: a.position,
-        run,
-        b: at(b),
-        c: at(c),
+        word_a: word(run, 0),
+        b: b.position,
+        word_b: word(rgb(b), 1),
+        c: c.position,
+        word_c: word(rgb(c), 2),
     };
     Some((
         tri,
