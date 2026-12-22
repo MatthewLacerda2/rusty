@@ -1013,18 +1013,19 @@ defaults (`BUDGET` in `tests/gpu/test_games/mod.rs`). The test reaps the `game` 
 itself and reads its user + system time, so a busy machine slows a game's clock but
 not its count. Bare CPU seconds still move with load (a shared SMT core, all-core
 clocks, a contended cache), so the test divides them by a **yardstick**: the median
-CPU time of the engine's own work, 60 ticks of the default scene in a fresh headless
+CPU time of the engine's own work, 240 ticks of the default scene in a fresh headless
 harness (`tests/gpu/test_games/calibrate.rs`), which a test thread samples in slices
-for as long as the game runs, meeting the same load in the same window. A game's CPU
+for as long as the game runs, meeting the same load in the same window. The first tick,
+which bakes the scene's navmesh, is left out: timed, a faster bake would shrink the unit
+and put an unchanged game over its budget, and a slower one would hide a game's growth. A game's CPU
 is mostly its sim's tick, so a slice of the same code meets load as the game does,
 where a synthetic loop met it far harder. The sampler sleeps 1.5 s between slices of
-about 0.16 s (plus an untimed 0.08 s harness build), so it costs about 14% of one core
-beside the game. **The yardstick cancels about four fifths of a machine's load, not
-all**: on an 8-core SMT desktop `runner` reads 238 to 249 yardsticks alone and 277 to
-284 beside a full-parallel cold `cargo build` (1.15×), where its CPU time rose 1.92×
-(before its long run was halved; the heaviest game is now `showroom`, 216 on CI's
-ubuntu, and `BUDGET`'s comment has every count). So the bar of 380 catches a
-regression of about 1.6× on an idle machine and about 1.35× under heavy load.
+about 0.2 s (plus the harness build and that first tick, untimed), so it costs under a fifth
+of one core beside the game. **The yardstick cancels about four fifths of a machine's load, not
+all**: on an 8-core SMT desktop `runner` read 1.15× its yardsticks beside a full-parallel
+cold `cargo build`, where its CPU time rose 1.92×. The bar is one for every game, set by
+the heaviest, `lab` (`BUDGET`'s comment has its count), so the bar of 1,000 catches a
+1.4× regression of `lab` and only a larger one of a lighter game.
 A game over budget fails by name with its CPU time and its yardsticks, so the game
 whose defaults grew is the one made cheaper. Wall time is only a hang guard: a game
 still running after `HANG` (450 s) is killed and fails as hung. CPU time counts every
