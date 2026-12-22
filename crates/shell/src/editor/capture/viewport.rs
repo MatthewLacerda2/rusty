@@ -36,6 +36,7 @@ pub(super) fn render_viewport(
         *game.script_manager().graphics_cell().borrow(),
         display_scale,
     );
+    renderer.apply_hardware_rays(&game.resources.application.borrow());
     let scale = renderer.render_scale(scene_tab);
     let (renderer, view) = host.frame(px, py, scale)?;
     let target = view.color_target_view()?;

@@ -1,16 +1,20 @@
-//! Ray-traced static geometry: a two-level tree traced in `rt/trace.wgsl` on any adapter.
+//! Ray-traced geometry: a two-level tree walked in `rt/trace.wgsl`, or asked of the GPU
+//! (`hardware`).
 
 mod ahead;
 pub mod bake;
+mod bind;
 pub(crate) mod build;
 mod frame;
 mod gpu;
+pub(crate) mod hardware;
 mod mesh;
 mod moving;
 mod place;
 #[cfg(any(test, feature = "dev"))]
 pub mod probe;
 mod top;
+mod upload;
 #[cfg(any(test, feature = "dev"))]
 pub(crate) mod walk;
 
@@ -18,11 +22,14 @@ use std::collections::BTreeMap;
 
 use ahead::Ahead;
 pub(crate) use ahead::{prebuild, Prebuilt};
+pub(crate) use bind::layout;
 #[cfg(test)]
 pub(crate) use frame::limit_for_tests;
-pub(crate) use gpu::layout;
+pub(crate) use frame::Taken;
 #[cfg(any(test, feature = "dev"))]
 pub(crate) use top::Packed;
+
+pub use hardware::Path;
 
 use crate::scene::{MeshHandle, RenderObject, RenderScene};
 use crate::Renderer;
@@ -84,7 +91,7 @@ impl RayTree {
         top::pack(meshes, (&self.placed, &self.moving.placed), true).0
     }
 
-    /// Only placed meshes: what a fresh build holds.
+    /// What a fresh build holds.
     #[cfg(test)]
     fn placed_only(&self) -> Packed {
         let placed = |h: &MeshHandle| self.placed.iter().any(|p| p.mesh == *h);
@@ -116,6 +123,10 @@ impl RayTree {
 
     pub fn bind_group(&self) -> Option<&wgpu::BindGroup> {
         self.gpu.as_ref().map(|g| &g.group)
+    }
+
+    pub fn path(&self) -> Option<Path> {
+        self.gpu.as_ref().map(gpu::GpuTree::path)
     }
 
     fn rebuild(
@@ -166,7 +177,7 @@ fn traced(o: &RenderObject, layers: u32) -> bool {
     o.is_static && o.shown && o.resident && !o.palette && !o.moving && layer
 }
 
-/// The layers active cameras draw; every layer with none.
+/// What active cameras draw; every layer with none.
 fn camera_layers(scene: &Scene) -> u32 {
     let world = &scene.world;
     let cameras = world.ids_with_camera().into_iter();
@@ -200,55 +211,15 @@ impl Renderer {
         let mut ahead = |h, rev| prebuilt.remove(&(meshes.id(h).clone(), rev));
         let changed = tree.rebuild(rs, scene, (&resident, &mut ahead), &mut built);
         self.retained.ray_meshes = prebuilt;
-        if changed.is_some() || tree.gpu.is_none() {
-            self.upload_rays(&mut tree, changed == Some(Changed::Top), id);
+        let same_path = tree.refused() || tree.path() == Some(self.ray_path());
+        if changed.is_some() || !same_path || tree.gpu.is_none() {
+            let top_only = changed == Some(Changed::Top) && same_path;
+            self.upload_rays(&mut tree, top_only, id);
         }
         self.frame_counters.ray_tree_rebuilds += built.top;
         self.frame_counters.ray_mesh_builds += built.meshes;
         self.retained.scene_mut(id)?.rays = tree;
         Some(())
-    }
-
-    /// In place when `top_only` can; else whole.
-    fn upload_rays(&self, tree: &mut RayTree, top_only: bool, id: SceneId) {
-        let layout = self.retained.ray_layout(&self.device);
-        let gpu = (&self.device, &self.queue, layout);
-        let held = top_only && tree.refused.is_none() && tree.missing(&tree.placed).is_empty();
-        let kept = tree.gpu.take().filter(|_| held);
-        let kept = kept.and_then(|mut k| (k.top(gpu, &tree.placed) == Ok(true)).then_some(k));
-        let used = tree.used();
-        let meshes = || {
-            let meshes = tree.meshes.iter().filter(|(h, _)| used.contains(h));
-            meshes.map(|(&h, (_, t))| (h, t))
-        };
-        let tops = (&tree.placed[..], &tree.moving.placed[..]);
-        let uploaded = kept.map_or_else(
-            || {
-                let (whole, at) = top::pack(meshes(), tops, true);
-                gpu::GpuTree::whole(gpu, &whole, (at, top::roots(meshes()).0))
-            },
-            Ok,
-        );
-        match uploaded {
-            Ok(uploaded) => {
-                tree.refused = None;
-                tree.gpu = Some(uploaded);
-            }
-            Err(refused) => {
-                if tree.refused.is_none() {
-                    log::warn!(
-                        "[Render] the ray-traced tree of scene {id:?} is not uploaded: its {} buffer \
-                         would take {} bytes, past this GPU's limit of {}; rays miss \
-                         everything in the scene until it fits",
-                        refused.buffer,
-                        refused.bytes,
-                        refused.limit
-                    );
-                }
-                tree.refused = Some(refused);
-                tree.gpu = Some(gpu::GpuTree::empty(gpu));
-            }
-        }
     }
 
     #[cfg(test)]
@@ -271,6 +242,11 @@ impl Renderer {
 
     pub(crate) fn ray_tree_bytes(&self) -> u64 {
         self.retained.scenes().map(|rs| rs.rays.gpu_bytes()).sum()
+    }
+
+    pub(crate) fn ray_trees_in_hardware(&self) -> u32 {
+        let paths = self.retained.scenes().filter_map(|rs| rs.rays.path());
+        paths.filter(|&p| p == Path::Hardware).count() as u32
     }
 }
 

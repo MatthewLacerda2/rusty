@@ -18,9 +18,8 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
 - **A camera's mesh solids come from `render::scene`, not a walk of the ECS**. The extract
   (`Renderer::extract_scene`, once per frame in the `extract` frame stage) keeps one
   `RenderObject` per mesh entity per scene, updated from the change log (`ecs::changes`): a
-  move re-places the object, any other change re-derives it, and a frame that changed
-  nothing walks no object. A camera only culls the objects and adds what it decides itself.
-  Batch keys name a mesh by its interned `MeshHandle`; `Renderer::gpu_mesh_of` resolves one.
+  move re-places the object, any other change re-derives it, and a frame that changed nothing
+  walks no object. Batch keys name a mesh by its `MeshHandle` (`Renderer::gpu_mesh_of`).
 - **A new per-object input is kept or read per camera, on purpose.** Kept: derive it in
   `extract_object` or `pose_object`, and make sure whatever changes it re-derives the object
   (a change channel, a scene value's revision read in `scene/inputs.rs` (`scene::revision`),
@@ -33,11 +32,12 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   static bakes' key is `RenderScene::statics_key`, refolded only when a static object
   was re-derived. A new input a shadow reads is kept or read per frame the same way,
   and `passes::shadows::statics_key` (the from-scratch digest the tests compare)
-  folds it too. A sweep and a camera's cull (`camera_candidates`, which tests what the tree
-  can't answer for and sorts back to `objects()` order) gather through the scene's BVH of
-  its statics (`scene/casters/`), rebuilt when that key moves: a path moving a static's
-  bounds or flags without re-deriving it touches it (`Gathering::touch`, as a pose does);
-  `gather_gpu_tests.rs` and the equivalence tests (`tree_equals_walk`) hold both exact.
+  folds it too. A sweep and a camera's cull (`camera_candidates`) gather through the scene's
+  BVH of its statics (`scene/casters/`), rebuilt when that key moves (`tree_equals_walk`).
+- **A static opaque object's draws are kept as a row** (`scene/statics/`), gathered with no
+  `DrawItem`, nearest depth bucket first by a counting sort (`NearestFirst`). A path changing a static without re-deriving it touches it there and
+  in the BVH (as a pose does), which draws it item by item until a rebuild; so does what one
+  camera decides (an outline, a proxy volume: `cull_scene`). `draws_as_items` holds both equal.
 - **What an object holds lives on the GPU in its slot**: its `ObjectData` (world matrix,
   probe SH, lightmap) sits at its slot of the object table (`scene/table.rs`), written where
   it changed (`gpu/draw_buffers/objects.rs`). A camera's `InstanceData` is 16 bytes naming
@@ -70,7 +70,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   inherits the camera's gap caveat, and a still light's cached tile keeps a shadow so lost
   until it re-bakes.
 - **Then the GPU culls what is left by depth** (`passes::hiz`): a camera's draws are decided
-  in this order: mask, LOD, frustum and size (`scene/draw.rs`), the PVS row, then its
+  in this order: mask, LOD, frustum and size (`scene/cull.rs`), the PVS row, then its
   `occlusion` stage, which draws last frame's visible set's depth, builds the Hi-Z pyramid
   and tests every opaque instance's bounds, leaving `SolidResources::culled`: the kept
   instances and one indirect draw per opaque batch. Every pass that draws the opaque batches
@@ -107,16 +107,16 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   `RenderScene::rays`, rebuilt only after `RayTree::touch` (the hooks that touch the casters)
   left a static object placed or drawn otherwise, or an active camera's culling mask changed,
   and built the first time `Renderer::ray_tree` is asked. A pass tracing every frame takes it
-  with `Renderer::take_rays` before any pass records and holds it until `release_rays` (an
-  upload rewrites nodes a recorded bind group walks); a load's warm-up builds mesh trees ahead
-  (`rays::prebuild`) when its volume traces SSR's *Mixed*. A mesh's tree lives as long as its
-  `GpuMesh`, at its revision. A tree past the device's limits is refused whole (an empty one is
-  bound, `gpu_bytes` 0, said once). A shader imports `rt::trace` (`trace_closest`,
-  `trace_any`, `hit_uvs`) and binds `RayTree::bind_group` at `rays::GROUP`; a hit names the
-  object's slot, so the rest comes from `ObjectData`, and its run's material record slot
-  (`hit_record`, above a face word's cull bits). Only what an opaque material draws of a still,
-  static, shown object is in it (`rays::traced`, `top::Placed::of`); a new way to leave one
-  out goes there, and a path changing a static object without re-deriving it touches the tree.
+  with `Renderer::take_rays` before any pass records and holds it until `release_rays`; a
+  load's warm-up builds mesh trees ahead (`rays::prebuild`) when its volume traces SSR's
+  *Mixed*. A mesh's tree lives as long as its `GpuMesh`, at its revision. A tree past the
+  device's limits is refused whole, said once. A shader imports `rt::trace` and binds the tree
+  at `rays::GROUP`; a hit names the object's slot and its run's material record (`hit_record`).
+  Only what an opaque material draws of a still, static, shown object is in it (`rays::traced`,
+  `top::Placed::of`); a new way to leave one out goes there, and a path changing a static
+  object without re-deriving it touches the tree. With ray queries `rt::trace` asks the GPU's
+  structures (`rays/hardware/`, `rt::query`), else, or after a failure, it walks: a pipeline
+  over it is a `RayPipeline`, picked by the path the tree came with (`rays::Taken`).
   **Rigid moving objects get a second top** (`rays/moving.rs`, SSR's `moving_bind_group`);
   after a whole upload all is written in place, a buffer out of room grown by a GPU copy
   (`rays/place.rs`). `rays/walk.rs` is the shader's CPU twin. A bake's: `rays::bake`.

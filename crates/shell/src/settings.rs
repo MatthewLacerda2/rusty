@@ -37,6 +37,10 @@ pub fn apply_graphics(shell: &mut Shell, game: &GameWorld) {
     let display_scale = game.resources.screen.borrow().display_scale();
     let graphics = *game.script_manager().graphics_cell().borrow();
     shell.renderer.apply_graphics(graphics, display_scale);
+    #[cfg(feature = "dev")]
+    shell
+        .renderer
+        .apply_hardware_rays(&game.resources.application.borrow());
 }
 
 /// A sim input (`Video.GetDisplayScale`): reported at boot before the first tick, and by the

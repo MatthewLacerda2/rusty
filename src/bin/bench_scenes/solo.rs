@@ -6,6 +6,9 @@ use std::path::Path;
 use std::process::exit;
 
 use rusty::dev::bench::scenes::{self, import, profile};
+use rusty::render::rays::probe::{measure, Clock, Measure};
+use rusty::render::rays::Path as RayPath;
+use rusty::render::RenderSwitch;
 
 use super::{fail, open, Run};
 
@@ -98,11 +101,10 @@ pub fn profile_one(run: &Run, scene: &str) {
     }
 }
 
-/// `make ray-scene`: each scene's ray-traced tree, measured.
+/// `make ray-scene`: each scene's ray-traced tree, on each path.
 pub fn rays_all(run: &Run, names: &[String]) {
-    use rusty::render::rays::probe::{measure, Clock};
     println!(
-        "scene | triangles | instances | meshes | GPU MiB | build ms | output | trace ms | Mrays/s | clock | hit px | instances/ray | nodes/ray | triangles/ray"
+        "scene | path | triangles | instances | meshes | GPU MiB | build ms | output | trace ms | Mrays/s | clock | hit px | instances/ray | nodes/ray | triangles/ray"
     );
     for scene in names {
         let opened = open(run, &run.project, "the project");
@@ -115,21 +117,37 @@ pub fn rays_all(run: &Run, names: &[String]) {
         let Some(r) = harness.renderer() else {
             fail("no GPU adapter")
         };
-        let Some(m) = measure(r, &edit, &camera, (1920, 1080)) else {
-            fail(&format!("{scene}: the renderer holds no extract of it"))
-        };
-        let mib = m.gpu_bytes as f64 / f64::from(1 << 20);
-        let clock = match m.clock {
-            Clock::Gpu => "GPU timestamps",
-            Clock::Wall => "wall (no timestamps)",
-        };
-        let c = m.per_ray;
-        for (output, ms) in [("lean 4 B/px", m.lean_ms), ("full hit 32 B/px", m.full_ms)] {
-            let mrays = m.rays_per_second(ms) / 1e6;
-            println!(
-                "{scene} | {} | {} | {} | {mib:.1} | {:.1} | {output} | {ms:.2} | {mrays:.0} | {clock} | {} | {:.2} | {:.1} | {:.1}",
-                m.triangles, m.instances, m.meshes, m.build_ms, m.hit_pixels, c.instances, c.nodes, c.tris
-            );
+        let mut switches = run.opts.switches;
+        for on in [false, true] {
+            switches.set(RenderSwitch::HardwareRays, on);
+            r.set_switches(switches);
+            let Some(m) = measure(r, &edit, &camera, (1920, 1080)) else {
+                fail(&format!("{scene}: the renderer holds no extract of it"))
+            };
+            if on && m.path == RayPath::Shader {
+                break;
+            }
+            print_rays(scene, &m);
         }
+    }
+}
+
+fn print_rays(scene: &str, m: &Measure) {
+    let mib = m.gpu_bytes as f64 / f64::from(1 << 20);
+    let clock = match m.clock {
+        Clock::Gpu => "GPU timestamps",
+        Clock::Wall => "wall (no timestamps)",
+    };
+    let path = match m.path {
+        RayPath::Shader => "shader",
+        RayPath::Hardware => "hardware",
+    };
+    let c = m.per_ray;
+    for (output, ms) in [("lean 4 B/px", m.lean_ms), ("full hit 32 B/px", m.full_ms)] {
+        let mrays = m.rays_per_second(ms) / 1e6;
+        println!(
+            "{scene} | {path} | {} | {} | {} | {mib:.1} | {:.1} | {output} | {ms:.2} | {mrays:.0} | {clock} | {} | {:.2} | {:.1} | {:.1}",
+            m.triangles, m.instances, m.meshes, m.build_ms, m.hit_pixels, c.instances, c.nodes, c.tris
+        );
     }
 }

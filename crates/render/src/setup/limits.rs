@@ -1,7 +1,10 @@
-/// Features a device takes only where its adapter has them, so each needs a path without it.
+use crate::rays::hardware as rays;
+
+/// Taken only where the adapter has them: each needs a path without it.
 pub(crate) const OPTIONAL: wgpu::Features = crate::gpu::textures::compressed::FEATURE
     .union(crate::passes::hiz::FEATURE)
-    .union(crate::passes::wireframe::FEATURE);
+    .union(crate::passes::wireframe::FEATURE)
+    .union(rays::FEATURE);
 
 // lint: allow(gpu-default-only) only the window's device takes it; every GPU test renders headless, which never does
 pub(crate) const WINDOW: wgpu::Features = match cfg!(feature = "dev") {
@@ -19,8 +22,40 @@ pub(crate) const SAMPLERS_PER_STAGE: u32 = 32;
 /// Storage buffers per stage: twice wgpu's default; lavapipe reports 48.
 pub(crate) const STORAGE_BUFFERS_PER_STAGE: u32 = 16;
 
-pub(crate) fn device_limits() -> wgpu::Limits {
-    let defaults = wgpu::Limits::default();
+/// `wanted` where had, and the floors.
+pub(crate) fn descriptor(
+    adapter: &wgpu::Adapter,
+    wanted: wgpu::Features,
+    label: Option<&'static str>,
+) -> wgpu::DeviceDescriptor<'static> {
+    let mut features = adapter.features() & wanted;
+    if adapter
+        .limits()
+        .max_acceleration_structures_per_shader_stage
+        < rays::BOUND
+    {
+        features.remove(rays::FEATURE);
+    }
+    let experimental_features = match features.contains(rays::FEATURE) {
+        // SAFETY: the token accepts that wgpu's ray queries may hold bugs of their own.
+        true => unsafe { wgpu::ExperimentalFeatures::enabled() },
+        false => wgpu::ExperimentalFeatures::disabled(),
+    };
+    wgpu::DeviceDescriptor {
+        required_features: features,
+        required_limits: device_limits(features),
+        experimental_features,
+        label,
+        ..Default::default()
+    }
+}
+
+fn device_limits(features: wgpu::Features) -> wgpu::Limits {
+    let mut defaults = wgpu::Limits::default();
+    if features.contains(rays::FEATURE) {
+        defaults = defaults.using_minimum_supported_acceleration_structure_values();
+        defaults.max_acceleration_structures_per_shader_stage = rays::BOUND;
+    }
     wgpu::Limits {
         max_sampled_textures_per_shader_stage: defaults
             .max_sampled_textures_per_shader_stage
@@ -42,7 +77,7 @@ pub(crate) fn bake_limits(adapter: &wgpu::Limits) -> wgpu::Limits {
     wgpu::Limits {
         max_storage_buffer_binding_size: adapter.max_storage_buffer_binding_size,
         max_buffer_size: adapter.max_buffer_size,
-        ..device_limits()
+        ..device_limits(wgpu::Features::empty())
     }
 }
 
@@ -58,7 +93,7 @@ mod tests {
 
     #[test]
     fn the_device_asks_for_the_engines_floors_and_nothing_else_moves() {
-        let limits = device_limits();
+        let limits = device_limits(wgpu::Features::empty());
         let raised = wgpu::Limits {
             max_sampled_textures_per_shader_stage: 25,
             max_samplers_per_shader_stage: 32,
@@ -66,6 +101,15 @@ mod tests {
             ..wgpu::Limits::default()
         };
         assert_eq!(limits, raised);
+        let traced = device_limits(rays::FEATURE);
+        assert_eq!(traced.max_acceleration_structures_per_shader_stage, 2);
+        assert!(traced.max_tlas_instance_count > 50_000);
+        let buffers = wgpu::Limits {
+            max_storage_buffers_per_shader_stage: traced.max_storage_buffers_per_shader_stage,
+            max_samplers_per_shader_stage: traced.max_samplers_per_shader_stage,
+            ..limits.clone()
+        };
+        assert_eq!(buffers, limits, "ray queries move no other floor");
     }
 
     #[cfg(feature = "dev")]
@@ -83,7 +127,7 @@ mod tests {
         let engine = wgpu::Limits {
             max_storage_buffer_binding_size: 4 << 30,
             max_buffer_size: 3 << 30,
-            ..device_limits()
+            ..device_limits(wgpu::Features::empty())
         };
         assert_eq!(limits, engine);
     }

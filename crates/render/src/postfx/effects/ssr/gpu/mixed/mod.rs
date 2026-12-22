@@ -7,6 +7,7 @@ mod follow;
 mod kept;
 mod metallic;
 mod moving;
+mod paths;
 mod ripples;
 mod specular;
 mod streamed;
