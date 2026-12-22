@@ -1,4 +1,4 @@
-//! SSR's *Mixed* tracing (HDRP's): the march's misses traced against the static scene and
+//! SSR's *Mixed* tracing (HDRP's): the march's misses traced against the scene and
 //! merged into its hits (`postfx/ssr_rays.wgsl`), and the translucents' rays (`transparent`).
 //! Nothing here exists under `RayMarching`.
 

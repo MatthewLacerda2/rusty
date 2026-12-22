@@ -26,7 +26,7 @@ const fn march(steps: u32, step_length: f32) -> SsrQuality {
         steps,
         step_length,
         trace_resolution_divisor: 2,
-        trace_dynamic_objects: false,
+        trace_dynamic_objects: true,
     }
 }
 

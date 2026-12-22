@@ -12,6 +12,8 @@ use crate::gpu::textures::TextureKind;
 use crate::stats::Uploads;
 use crate::{MeshId, Renderer};
 use rusty_asset::MapRef;
+use rusty_components::{Ssr, SsrTracing};
+use rusty_core::settings::quality::EffectQuality;
 use rusty_scene::serialize::SceneData;
 
 #[derive(Debug, PartialEq)]
@@ -19,7 +21,7 @@ enum Item {
     Mesh(usize),
     Texture(MapRef, TextureKind),
     Lightmaps,
-    /// A static mesh's ray tree, when SSR traces rays (*Mixed*): its first traced frame
+    /// A mesh's ray tree, when SSR traces rays (*Mixed*): its first traced frame
     /// takes it instead of building it.
     RayMesh(usize),
 }
@@ -96,28 +98,23 @@ impl Warming {
     }
 }
 
-/// Whether a volume in `data` traces SSR's rays.
-fn traces_rays(data: &SceneData) -> bool {
-    let volumes = data
-        .entities
-        .iter()
-        .filter_map(|e| e.post_processing.as_ref());
-    volumes
-        .into_iter()
-        .any(|v| v.ssr.active && v.ssr.tracing == rusty_components::SsrTracing::Mixed)
-}
-
+/// The meshes the volumes' rays may hit: rigid moving ones too, unless every tracing volume's
+/// own `Custom` values leave them out (the running preset is not known here).
 fn ray_meshes(data: &SceneData) -> Vec<Item> {
-    if !traces_rays(data) {
+    let volumes = (data.entities.iter()).filter_map(|e| e.post_processing.as_ref());
+    let tracing: Vec<&Ssr> = (volumes.map(|v| &v.ssr))
+        .filter(|s| s.active && s.tracing == SsrTracing::Mixed)
+        .collect();
+    if tracing.is_empty() {
         return Vec::new();
     }
+    let moving =
+        (tracing.iter()).any(|s| s.quality != EffectQuality::Custom || s.trace_dynamic_objects);
     let mut seen = BTreeSet::new();
-    let statics = data
-        .entities
-        .iter()
-        .enumerate()
-        .filter(|(_, e)| e.is_static);
-    let meshes = statics.filter_map(|(i, e)| Some((i, e.mesh.as_ref()?)));
+    let meshes = (data.entities.iter().enumerate())
+        .filter_map(|(i, e)| Some((i, e.is_static, e.mesh.as_ref()?)))
+        .filter(|(_, is_static, m)| *is_static || (moving && !m.is_skinned()))
+        .map(|(i, _, m)| (i, m));
     meshes
         .filter(|(_, m)| has_geometry(&m.vertices, &m.indices))
         .filter(|(_, m)| seen.insert((MeshId::from_mesh(m), m.revision)))

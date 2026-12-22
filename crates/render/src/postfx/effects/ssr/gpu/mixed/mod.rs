@@ -46,6 +46,12 @@ pub(super) fn room(
     s
 }
 
+/// Switches the moving objects' rays off.
+pub(super) fn statics_only(v: &mut PostProcessingComponent) {
+    v.ssr.quality = rusty_core::settings::quality::EffectQuality::Custom;
+    v.ssr.trace_dynamic_objects = false;
+}
+
 pub(super) fn shot(r: &mut Renderer, scene: &Scene) -> Vec<u8> {
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, W, H);
     shot_in(r, &mut view, scene)
@@ -138,8 +144,8 @@ fn gpu_mixed_leaves_a_cube_past_its_reach_a_rough_floor_and_a_moving_cube_to_the
         room(satin, true, |v| v.ssr.ray_min_smoothness = 0.9),
     );
     assert!(rough < 0.02, "rougher than ray_min_smoothness: {rough}");
-    let moving = reflected(&mut r, room(MIRROR, false, |_| {}));
-    assert!(moving < 0.02, "a cube that is not static: {moving}");
+    let moving = reflected(&mut r, room(MIRROR, false, statics_only));
+    assert!(moving < 0.02, "a moving cube, the switch off: {moving}");
 }
 
 #[test]
