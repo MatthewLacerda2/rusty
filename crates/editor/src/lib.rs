@@ -222,3 +222,5 @@ mod idle_frame_tests;
 #[cfg(test)]
 #[path = "play_shortcut_tests.rs"]
 mod play_shortcut_tests;
+
+// A throwaway line: #3007 proves a run narrowed to this crate on it.
