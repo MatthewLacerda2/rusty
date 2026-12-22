@@ -3,7 +3,7 @@
 
 use glam::Vec3;
 
-use super::gpu_tests::{boxes, dropped, gradient, starve};
+use super::gpu_tests::{boxes, dropped, gradient};
 use crate::{RenderView, OFFSCREEN_FORMAT};
 use rusty_asset::MapRef;
 use rusty_components::CameraComponent;
@@ -30,7 +30,6 @@ fn settled_at(scale: f32, map: &MapRef, scene: &Scene) -> u32 {
         return u32::MAX;
     };
     r.stream_textures(true);
-    starve(&mut r, scene, RES, &[map]);
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, RES, RES);
     view.set_render_scale(RenderScale::new(scale));
     view.resize(&r.device, RES, RES);
@@ -39,8 +38,12 @@ fn settled_at(scale: f32, map: &MapRef, scene: &Scene) -> u32 {
     for _ in 0..200 {
         let out = view.color_target_view().unwrap();
         r.render(&mut view, scene, &eye, &out, false);
+        if last.is_none() {
+            let most = r.gpu_textures[map].mips.expect("streamed").most;
+            r.stream_down(map, most);
+        }
         let now = dropped(&r, map);
-        if r.streaming.pending() == 0 && last == Some(now) {
+        if r.streaming.pending() == 0 && last == Some(now) && r.stream_counts().reads > 0 {
             return now;
         }
         last = Some(now);
