@@ -217,8 +217,7 @@ parallelise the work and stagger the compiles. Everything a container can prove
 never the one-at-a-time merge. A branch goes local only when it needs the machine:
 a real GPU (performance, driver races, `make test-gpu`), the display, the speakers, the
 operator's files or keys, or a measurement (a GPU performance PR's measured row is
-`make bench-ab PR=<n> PROJECT=<dir>`, with `STRESS=1` for a sim PR's stress-yard
-rows, run on the desktop by the local session, never a script outside the repository). With the coding in the cloud and the orchestrating local, the local session also takes what needs the machine (*The orchestrator's loop*). Once the local-only proof
+`make bench-ab PR=<n> PROJECT=<dir>`, run on the desktop by the local session, never a script outside the repository). With the coding in the cloud and the orchestrating local, the local session also takes what needs the machine (*The orchestrator's loop*). Once the local-only proof
 is in the PR, the rest of the branch can go to the cloud. **A bug seen only in the
 real case** (the operator's scene, this machine's driver, a load measurement) gets
 that check on the branch's first implementation, before its independent review:
