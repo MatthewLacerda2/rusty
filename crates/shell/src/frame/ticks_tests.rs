@@ -53,3 +53,13 @@ fn the_frame_after_a_clear_owes_nothing() {
     assert_eq!(ticks.alpha(), 0.0);
     assert_eq!(ticks.owe(FIXED_DELTA_TIME), 1, "then the tick as before");
 }
+
+#[test]
+fn a_lent_tick_is_waited_out_before_the_next_is_owed() {
+    let mut ticks = FixedTicks::default();
+    ticks.lend(1);
+    assert_eq!(ticks.alpha(), 0.0);
+    let half = FIXED_DELTA_TIME / 2.0;
+    let owed: Vec<u32> = (0..6).map(|_| ticks.owe(half)).collect();
+    assert_eq!(owed, [0, 0, 0, 1, 0, 1], "one tick late, then on the clock");
+}

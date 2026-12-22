@@ -1,6 +1,8 @@
 //! One level over a `BakeScene`'s world-space triangles, traced in `rt/bake.wgsl`; built once
 //! per bake, on the bake's own device.
 
+#[cfg(feature = "dev")]
+pub mod backend;
 #[cfg(test)]
 mod probe;
 #[cfg(any(test, feature = "dev"))]
@@ -198,11 +200,19 @@ impl GpuBakeTree {
 fn storage<T: bytemuck::Pod>(device: &wgpu::Device, label: &str, items: &[T]) -> wgpu::Buffer {
     let one = [T::zeroed()];
     let items = if items.is_empty() { &one[..] } else { items };
-    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+    let bytes: &[u8] = bytemuck::cast_slice(items);
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some(label),
-        contents: bytemuck::cast_slice(items),
+        size: bytes.len() as u64,
         usage: wgpu::BufferUsages::STORAGE,
-    })
+        mapped_at_creation: true,
+    });
+    // A failed allocation maps nothing: the device's error handler hears why.
+    if let Ok(mut mapped) = buffer.slice(..).get_mapped_range_mut() {
+        mapped.slice(..).copy_from_slice(bytes);
+    }
+    buffer.unmap();
+    buffer
 }
 
 #[cfg(test)]

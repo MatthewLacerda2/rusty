@@ -66,7 +66,10 @@ fn gpu_a_requested_bake_runs_to_its_end_on_undrawn_frames() {
         editor.frame_work(&ctx, &mut sc, &mut console, &mut nav, false, Paint::Undrawn);
         drop(sc);
         if frame == 0 {
-            assert!(!scene.borrow().lighting_bake_requested, "taken at once");
+            assert!(
+                scene.borrow().lighting_bake_requested.is_none(),
+                "taken at once"
+            );
             assert!(status(&s).starts_with("running"), "{}", status(&s));
         }
         if editor.dev.lightmap_bake.is_none() {

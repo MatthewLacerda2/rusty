@@ -95,6 +95,9 @@ fn progressive_through(
     (sink, tracer): (&mut dyn PassSink, &mut dyn PassTracer),
 ) -> Option<Vec<Lightmap>> {
     let (heads, points) = receivers(scene, settings);
+    if progress.is_cancelled() {
+        return None;
+    }
     let seen = match view {
         Some((v, rays)) => Some(v.seen(rays, &points, threads, progress)?),
         None => None,

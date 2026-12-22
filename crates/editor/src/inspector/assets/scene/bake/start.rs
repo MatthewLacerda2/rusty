@@ -9,13 +9,18 @@ use rusty_dev::bake::lightmap::LightmapBakeJob;
 use rusty_dev::bake::occlusion::{reach, unsaved_materials_warning, OcclusionBakeJob};
 use rusty_lighting::lightmap::BakeView;
 use rusty_navigation::NavigationGraph;
-use rusty_scene::lighting::bake_status::{BakeProgress, BakeStatus};
+use rusty_scene::lighting::bake_status::{BakeAsk, BakeProgress, BakeStatus};
 use rusty_scene::Scene;
 use rusty_script::scripting::ConsoleLogs;
 
 /// Start the lightmap step of the live scene in the background. It writes to the
 /// open scene's file, never to whichever scene asset the card shows.
-pub(super) fn start(editor: &mut EditorUi, scene: &mut Scene, console: &mut ConsoleLogs) {
+pub(super) fn start(
+    editor: &mut EditorUi,
+    scene: &mut Scene,
+    console: &mut ConsoleLogs,
+    ask: BakeAsk,
+) {
     let Some(path) = editor.current_scene_path() else {
         return not_started(
             scene,
@@ -26,9 +31,10 @@ pub(super) fn start(editor: &mut EditorUi, scene: &mut Scene, console: &mut Cons
     let settings = scene.lighting_settings.lightmaps;
     let several = rusty_edit::scenes::refuse_several_for_bake(scene, "Generate Lighting");
     let view = Some(scene_view(editor));
-    match several.and_then(|()| LightmapBakeJob::start(scene, Some(&path), settings, view)) {
+    match several.and_then(|()| LightmapBakeJob::start(scene, Some(&path), settings, view, ask)) {
         Ok(job) => {
-            console.info("Generating lighting in the background…".into());
+            let ran = job.ran();
+            console.info(format!("Generating lighting in the background, {ran}…"));
             warn_unsaved(scene, &path, console);
             editor.dev.lightmap_bake = Some(ActiveBake {
                 step: Step::Lightmaps(job),
@@ -49,11 +55,11 @@ fn not_started(scene: &mut Scene, console: &mut ConsoleLogs, line: String) {
 
 /// A script's `Lighting.GenerateAsync()`: press the button for it, once.
 pub(super) fn take_request(editor: &mut EditorUi, scene: &mut Scene, console: &mut ConsoleLogs) {
-    if !std::mem::take(&mut scene.lighting_bake_requested) {
+    let Some(ask) = scene.lighting_bake_requested.take() else {
         return;
-    }
+    };
     if editor.dev.lightmap_bake.is_none() {
-        return start(editor, scene, console);
+        return start(editor, scene, console, ask);
     }
     let line = "Lighting.GenerateAsync: a bake was already running".to_string();
     console.error(line.clone());

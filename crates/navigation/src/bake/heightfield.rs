@@ -10,27 +10,44 @@ use super::plane::{top_plane, Plane, TOP_EPS};
 use super::raster::Solid;
 use super::region::CellRect;
 
-/// Metres: solids this close touch, so a crate resting on a floor merges into one solid.
+/// Metres: a crate resting on a floor merges into it.
 const TOUCH_EPS: f32 = 1e-3;
 
 impl SpanGrid {
-    pub(super) fn build_columns(&self, mut solids: Vec<Solid>, region: CellRect) -> Columns {
-        solids.sort_by_key(|s| s.cell);
-        let groups = solids.chunk_by_mut(|a, b| a.cell == b.cell);
-        groups.for_each(|g| g.sort_by(order));
+    pub(super) fn build_columns(&self, solids: &[Solid], region: CellRect) -> Columns {
+        let (mut solids, ends) = self.by_cell(solids, region);
         let mut out = Columns::with_capacity(region.cells());
         let mut next = 0;
         let mut column = Vec::new();
-        for gz in region.z0..=region.z1 {
-            for gx in region.x0..=region.x1 {
-                let cell = self.index(gx, gz) as u32;
-                let end = next + solids[next..].partition_point(|s| s.cell == cell);
-                merge_column(&solids[next..end], self.max_step, &mut column);
-                out.push_column(open_spans(&column, self.agent_height));
-                next = end;
-            }
+        for end in ends {
+            let cell = &mut solids[next..end];
+            cell.sort_by(order);
+            merge_column(cell, self.max_step, &mut column);
+            out.push_column(open_spans(&column, self.agent_height));
+            next = end;
         }
         out
+    }
+
+    /// A counting sort; and where each cell's solids end.
+    fn by_cell(&self, solids: &[Solid], region: CellRect) -> (Vec<Solid>, Vec<usize>) {
+        let local = |s: &Solid| {
+            let (gx, gz) = (s.cell as i32 % self.width, s.cell as i32 / self.width);
+            ((gz - region.z0) * region.width() + gx - region.x0) as usize
+        };
+        let mut ends = vec![0; region.cells()];
+        solids.iter().for_each(|s| ends[local(s)] += 1);
+        let mut before = 0;
+        for e in &mut ends {
+            before += std::mem::replace(e, before);
+        }
+        let mut out = solids.to_vec();
+        for s in solids {
+            let at = &mut ends[local(s)];
+            out[*at] = *s;
+            *at += 1;
+        }
+        (out, ends)
     }
 }
 

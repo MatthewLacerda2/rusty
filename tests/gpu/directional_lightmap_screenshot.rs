@@ -70,6 +70,7 @@ fn shot(directional: bool) -> Option<image::RgbImage> {
     std::fs::create_dir_all(&dir).unwrap();
     let mut scene = scene(&dir);
     let settings = BakeSettings {
+        lightmapper: rusty::scene::lighting::settings::Lightmapper::Cpu,
         texels_per_unit: 8.0,
         samples: 16,
         bounces: 1,

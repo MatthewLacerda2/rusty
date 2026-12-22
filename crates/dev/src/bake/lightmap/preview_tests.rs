@@ -32,7 +32,8 @@ pub(super) fn showing(scene: &mut Scene, path: &str) -> (LightmapBakeJob, Pass) 
         samples_per_pass: 1,
         ..quick()
     };
-    let mut job = LightmapBakeJob::start(scene, Some(path), slow, None).unwrap();
+    let mut job =
+        LightmapBakeJob::start(scene, Some(path), slow, None, Default::default()).unwrap();
     for _ in 0..12_000 {
         if let Some(pass) = job.show_preview(scene) {
             return (job, pass);
@@ -82,7 +83,9 @@ fn a_finished_progressive_bake_writes_the_one_shot_pages() {
     let one_shot = std::fs::read(&sync.lightmaps.pages[0]).unwrap();
     let (mut scene, _, _) = scene();
     let path = scene_path("preview_done");
-    let mut job = LightmapBakeJob::start(&mut scene, Some(&path), settings, None).unwrap();
+    let mut job =
+        LightmapBakeJob::start(&mut scene, Some(&path), settings, None, Default::default())
+            .unwrap();
     let (outcome, shown) = run(&mut job, &mut scene);
     assert_eq!(outcome, BakeOutcome::Baked(1));
     assert!(shown <= 2, "two passes before the last, at most: {shown}");

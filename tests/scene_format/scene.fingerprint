@@ -910,6 +910,7 @@ scene.lighting_settings.lightmaps.denoiser: enum Oidn|Filter|None
 scene.lighting_settings.lightmaps.direct_samples: u32
 scene.lighting_settings.lightmaps.directional: bool
 scene.lighting_settings.lightmaps.filter_radius: u32
+scene.lighting_settings.lightmaps.lightmapper: enum Auto|Gpu|Cpu
 scene.lighting_settings.lightmaps.max_lightmap_size: u32
 scene.lighting_settings.lightmaps.prioritize_view: bool
 scene.lighting_settings.lightmaps.samples: u32
@@ -952,6 +953,7 @@ scene.lightmaps.inputs.scene.settings.denoiser: enum Oidn|Filter|None
 scene.lightmaps.inputs.scene.settings.direct_samples: u32
 scene.lightmaps.inputs.scene.settings.directional: bool
 scene.lightmaps.inputs.scene.settings.filter_radius: u32
+scene.lightmaps.inputs.scene.settings.lightmapper: enum Auto|Gpu|Cpu
 scene.lightmaps.inputs.scene.settings.max_lightmap_size: u32
 scene.lightmaps.inputs.scene.settings.prioritize_view: bool
 scene.lightmaps.inputs.scene.settings.samples: u32
@@ -1130,6 +1132,7 @@ scene.reflection_probes.probes[].box_min: tuple(3)
 scene.reflection_probes.probes[].box_min[]: f32
 scene.reflection_probes.probes[].box_projection: bool
 scene.reflection_probes.probes[].cubemap_path: string
+scene.reflection_probes.probes[].fade_time: f32
 scene.reflection_probes.probes[].fallback: bool
 scene.reflection_probes.probes[].far_clip: f32
 scene.reflection_probes.probes[].importance: i32
@@ -1151,6 +1154,7 @@ scene.reflection_probes.probes[].rotation: tuple(4)
 scene.reflection_probes.probes[].rotation[]: f32
 scene.reflection_probes.probes[].shadows: bool
 scene.reflection_probes.probes[].shape: enum Box|Sphere
+scene.reflection_probes.probes[].time_slicing: enum AllFacesAtOnce|IndividualFaces|NoTimeSlicing
 scene.selected_entity_id: option
 scene.selected_entity_id: u32
 scene.sky.cloud_coverage: f32

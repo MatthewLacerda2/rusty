@@ -7,6 +7,7 @@ use super::scratch::{face_view, mip_view, Bc6h, Scratch};
 use crate::gpu::ops::CountedEncoder as _;
 use crate::ibl::cubemap::CUBE_FORMAT;
 use crate::ibl::reflection_prefilter::mip_count;
+use crate::timing::{GpuPass, GpuTimer};
 
 /// `lightmap_page::blocks`' settings.
 const BC6H: CompressionVariant = CompressionVariant::BC6H(BC6HSettings::very_fast());
@@ -16,7 +17,7 @@ type Gpu<'a> = (&'a wgpu::Device, &'a wgpu::Queue);
 
 pub(super) fn into_slot(
     gpu: Gpu,
-    encoder: &mut wgpu::CommandEncoder,
+    (encoder, timer): (&mut wgpu::CommandEncoder, &GpuTimer),
     scratch: &mut Scratch,
     (array, (slot, shift)): (&wgpu::Texture, (u32, u32)),
 ) {
@@ -33,7 +34,7 @@ pub(super) fn into_slot(
         }
         return;
     }
-    encode(gpu, encoder, scratch);
+    encode(gpu, (encoder, timer), scratch);
     let blocks = &scratch.bc6h.as_ref().expect("encode built it").blocks;
     let mut offset = 0;
     for level in 0..mip_count(scratch.size) {
@@ -79,7 +80,11 @@ fn copy_level(
 }
 
 /// Laid out mip by mip, face by face, as `into_slot` copies them.
-fn encode(gpu: Gpu, encoder: &mut wgpu::CommandEncoder, scratch: &mut Scratch) {
+fn encode(
+    gpu: Gpu,
+    (encoder, timer): (&mut wgpu::CommandEncoder, &GpuTimer),
+    scratch: &mut Scratch,
+) {
     let (base, levels) = (scratch.size, mip_count(scratch.size));
     let bc6h = scratch.bc6h.get_or_insert_with(|| bc6h_parts(gpu, base));
     let mut small = 0;
@@ -94,7 +99,7 @@ fn encode(gpu: Gpu, encoder: &mut wgpu::CommandEncoder, scratch: &mut Scratch) {
         if size < 4 {
             let block = pad_layers(&bc6h.pad, first);
             let views = (&mip_view(texture, mip), &block);
-            scratch.passes.pad((gpu.0, encoder), views);
+            scratch.passes.pad((gpu.0, encoder, timer), views);
             small += 1;
         }
         let across = size.div_ceil(4);
@@ -110,7 +115,7 @@ fn encode(gpu: Gpu, encoder: &mut wgpu::CommandEncoder, scratch: &mut Scratch) {
     }
     let mut pass = encoder.counted_compute_pass(&wgpu::ComputePassDescriptor {
         label: Some("Realtime Probe BC6H"),
-        timestamp_writes: None,
+        timestamp_writes: timer.compute_writes(GpuPass::RealtimeProbes),
     });
     bc6h.compressor.compress(&mut pass);
 }

@@ -2,7 +2,7 @@
 //! across frames; `Lighting.Generate()` runs the same ones in line, so the two never drift.
 
 use crate::bake::lighting::{run_to_end, start_lighting, LightingBakeParams, LightingBakeReport};
-use crate::bake::lightmap::bake_scene_lightmaps_logged;
+use crate::bake::lightmap::{bake_scene_lightmaps_logged, Baked};
 use crate::bake::occlusion::summary::occlusion_summary;
 use crate::bake::occlusion::{
     bake_occlusion_logged, generate_occlusion_logged, reach, BakedOcclusion,
@@ -13,15 +13,16 @@ use rusty_edit::scenes::refuse_several_for_bake;
 use rusty_edit::{save_lighting, LightingSave, LIGHTING_IN_PLAY};
 use rusty_lighting::occlusion::OcclusionBakeReport;
 use rusty_navigation::NavigationGraph;
+use rusty_scene::lighting::bake_status::BakeAsk;
 use rusty_scene::Scene;
 
 pub const UNSAVED: &str = "save the scene before generating lighting";
 
 pub const UNSAVED_OCCLUSION: &str = "save the scene before baking occlusion";
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct GenerateReport {
-    pub lightmaps: usize,
+    pub lightmaps: Baked,
     pub probes: LightingBakeReport,
     pub occlusion: OcclusionBakeReport,
     // Wall-clock milliseconds.
@@ -35,12 +36,13 @@ impl GenerateReport {
         let p = &self.probes;
         let mut line = format!(
             "Generated lighting: {} lightmap(s), {} light probe(s), {} reflection probe(s)",
-            self.lightmaps, p.light_probes, p.reflection_probes
+            self.lightmaps.maps, p.light_probes, p.reflection_probes
         );
         match self.occlusion_kept {
             true => line.push_str(", occlusion unchanged, kept"),
             false => line.push_str(&occlusion_summary(&self.occlusion, self.occlusion_ms)),
         }
+        line.push_str(&format!("; {}", self.lightmaps.ran));
         line.push_str(match self.saved {
             LightingSave::Written => "; saved",
             LightingSave::NeedsSceneSave => "; save the scene to keep it",
@@ -53,6 +55,7 @@ pub fn generate_lighting(
     scene: &mut Scene,
     scene_path: Option<&str>,
     nav: Option<&NavigationGraph>,
+    ask: BakeAsk,
     say: &mut dyn FnMut(String),
     log: &mut BakeLog,
 ) -> Result<GenerateReport, String> {
@@ -65,7 +68,7 @@ pub fn generate_lighting(
     // Past the lightmaps, a failure leaves applied lighting the file lacks, as the editor's
     // button marks it (`inspector::assets::scene::bake::poll`).
     scene.unrecorded(|scene| {
-        let lightmaps = bake_scene_lightmaps_logged(scene, Some(path), &settings, log)?;
+        let lightmaps = bake_scene_lightmaps_logged(scene, Some(path), &settings, ask, log)?;
         let lit = light(scene, path, nav, say, log);
         let (probes, saved) = lit.inspect_err(|_| scene.mark_unsaved())?;
         let occlusion = generate_occlusion_logged(scene, reach(scene, nav), log);
@@ -119,7 +122,7 @@ pub fn write_lighting(scene: &Scene, path: &str) -> Result<LightingSave, String>
 pub fn finish(
     scene: &mut Scene,
     path: &str,
-    (lightmaps, probes, saved): (usize, LightingBakeReport, LightingSave),
+    (lightmaps, probes, saved): (Baked, LightingBakeReport, LightingSave),
     mut occlusion: BakedOcclusion,
 ) -> Result<GenerateReport, String> {
     refuse_in_play(scene)?;

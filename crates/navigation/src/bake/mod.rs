@@ -22,6 +22,7 @@ mod sync;
 mod tests;
 
 pub(crate) use columns::Columns;
+pub use rebuild::Phase;
 pub(crate) use region::merge_overlapping;
 pub use region::{CellFrame, CellGrid, CellRect};
 pub use saved::{baked_fingerprint, first_saved_height};
@@ -107,7 +108,7 @@ impl NavigationGraph {
         }
         for (&key, ids) in &by_tile {
             if let Some(tile) = raw.tiles.rect(key) {
-                raw.rebuild_raw(scene, ids, volumes, tile);
+                raw.rebuild_raw(scene, ids, volumes, tile, &mut |_| {});
             }
         }
         (raw, rects)
@@ -135,12 +136,15 @@ impl SpanGrid {
         ids: &[u32],
         (obstacles, modifiers): (&[&ObstacleVolume], &[&ModifierVolume]),
         region: CellRect,
+        lap: rebuild::Lap,
     ) {
         let (solids, _) = raster::rasterize(self, scene, ids, region);
-        let mut cols = self.build_columns(solids, region);
+        let mut cols = self.build_columns(&solids, region);
+        lap(Phase::Raster);
         carve::carve(self, &mut cols, region, obstacles);
         modifiers::apply(self, &mut cols, region, modifiers);
         self.splice(region, &cols);
+        lap(Phase::Carve);
     }
 }
 

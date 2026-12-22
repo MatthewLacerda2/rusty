@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use glam::Vec2;
 
-use super::fits::{check, covered, estimate, result_bytes, Estimate};
+use super::fits::{check, covered, estimate, result_bytes, Estimate, Held};
 use crate::memory::Machine;
 use rusty_lighting::lightmap::{BakeMesh, BakeScene};
 use rusty_scene::lighting::settings::{BakeSettings, Denoiser};
@@ -90,26 +90,28 @@ fn the_estimate_grows_by_the_maps_covered_texels_alone() {
     };
     let texels = 500 * 500;
     let (one, four) = (
-        estimate(&scene(2), &s, false, 2),
-        estimate(&scene(8), &s, false, 2),
+        estimate(&scene(2), &s, Held::OneShot, 2),
+        estimate(&scene(8), &s, Held::OneShot, 2),
     );
     let extra = 6 * texels * result_bytes(&s, false);
     assert_eq!(four.peak() - one.peak(), extra, "{one} / {four}");
-    let progressive = estimate(&scene(2), &s, true, 2);
+    let progressive = estimate(&scene(2), &s, Held::Progressive, 2);
     assert!(
         progressive.peak() > one.peak(),
         "a progressive bake keeps every texel's state"
     );
+    let gpu = estimate(&scene(2), &s, Held::Gpu, 2);
+    assert!(gpu.peak() > progressive.peak(), "and a GPU one more of it");
     let oidn = BakeSettings {
         denoiser: Denoiser::Oidn,
         ..s
     };
     assert!(
-        estimate(&scene(2), &oidn, false, 2).peak() > one.peak(),
+        estimate(&scene(2), &oidn, Held::OneShot, 2).peak() > one.peak(),
         "OIDN adds its charts"
     );
     assert_eq!(
-        estimate(&BakeScene::default(), &s, false, 8),
+        estimate(&BakeScene::default(), &s, Held::OneShot, 8),
         Estimate::default(),
         "nothing to bake"
     );
@@ -136,7 +138,7 @@ fn charts_past_the_gate_count_one_assembly_and_smaller_ones_each_their_own() {
             ..Default::default()
         };
         let scene = crate::bake::lightmap::memory_tests::planes(2, 20.0);
-        estimate(&scene, &s, false, threads).in_flight
+        estimate(&scene, &s, Held::OneShot, threads).in_flight
     };
     // 500² squares lie under `ASSEMBLE_ALONE` (512²), so two assemble at once; 1000² squares
     // lie past it, so the second only traces beside the first's assembly.

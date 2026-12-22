@@ -16,6 +16,7 @@ mod bake {
     }
 }
 
+mod probe_modes;
 mod reflections;
 
 use crate::EditorUi;

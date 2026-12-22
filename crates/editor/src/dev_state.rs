@@ -14,9 +14,10 @@ pub struct DevEditorState {
     pub show_play_console: bool,
     /// The demo open on the Game view's timeline, if any.
     pub demo: Option<super::demo::DemoView>,
-    /// The Generate Lighting running in the background, if any. Its
-    /// settings are the scene's own (`Scene::lighting_settings`).
+    /// Its settings are the scene's own (`Scene::lighting_settings`).
     pub lightmap_bake: Option<super::inspector::assets::scene::bake::ActiveBake>,
+    /// Dropped with their scene.
+    pub leaving_bakes: rusty_dev::bake::lightmap::Leaving,
     pub bake_queue: super::inspector::assets::scene::bake_queue::QueueState,
     pub lighting_watch: rusty_scene::lighting::out_of_date::Watch,
 }

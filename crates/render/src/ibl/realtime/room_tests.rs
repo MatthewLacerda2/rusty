@@ -54,7 +54,8 @@ pub(super) fn lit_room() -> Scene {
 
 /// Probe 0 made realtime and updated: its shown cube's `(slot, shift)`.
 pub(super) fn update(r: &mut Renderer, scene: &Scene) -> (u32, u32) {
-    r.realtime_probes.set(&[0]);
+    r.realtime_probes
+        .set(&[(0, scene.reflection_probes.probes[0].id.get())]);
     r.update_reflection_probes(scene, Vec3::ZERO);
     assert!(r.render_realtime_faces(scene, 0, &CubemapFace::ALL));
     assert!(r.finish_realtime_probe(0), "the back cube holds a slot");

@@ -67,3 +67,25 @@ pub(super) fn monotone(c: &Compact) -> (Vec<u32>, u32) {
     }
     (reg, next)
 }
+
+pub(super) struct Regions {
+    base: usize,
+    of: Vec<Option<u32>>,
+}
+
+impl Regions {
+    pub fn new(compact: &Compact, reg: &[u32]) -> Self {
+        let mut of = vec![None; compact.stored];
+        for (s, &r) in compact.spans.iter().zip(reg) {
+            of[s.span.index as usize - compact.base] = Some(r);
+        }
+        Self {
+            base: compact.base,
+            of,
+        }
+    }
+
+    pub fn get(&self, index: usize) -> Option<u32> {
+        *self.of.get(index.checked_sub(self.base)?)?
+    }
+}

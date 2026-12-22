@@ -119,4 +119,22 @@ fn a_preset_naming_only_a_budget_keeps_streaming_on() {
     assert_eq!((tight.active, tight.budget_mb), (true, 64));
 }
 
+#[test]
+fn the_probe_budget_is_seeded_and_read_over_medium() {
+    let seeded: Vec<_> = (QualityPresets::default().presets.iter())
+        .map(|p| p.values.realtime_reflection_probes)
+        .map(|r| (r.active, r.faces_per_frame))
+        .collect();
+    assert_eq!(seeded, [(true, 1), (true, 2), (true, 6)]);
+    let text = r#"{ "presets": [ { "name": "Off",
+        "realtime_reflection_probes": { "active": false } } ] }"#;
+    let presets: QualityPresets = serde_json::from_str(text).unwrap();
+    let off = presets
+        .get("Off")
+        .unwrap()
+        .values
+        .realtime_reflection_probes;
+    assert_eq!((off.active, off.faces_per_frame), (false, 2));
+}
+
 mod seed_rows;

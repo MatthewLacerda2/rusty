@@ -26,6 +26,9 @@ pub(super) struct Compact {
     pub origin: (i32, i32),
     pub cell_start: Vec<u32>,
     pub spans: Vec<CSpan>,
+    /// Where the tile's spans begin in the grid's store, and how many there are.
+    pub base: usize,
+    pub stored: usize,
 }
 
 impl Compact {
@@ -35,6 +38,8 @@ impl Compact {
             key.0 * side - g.tiles.origin.0,
             key.1 * side - g.tiles.origin.1,
         );
+        let tile = g.tiles.tile(key);
+        let (base, stored) = tile.map_or((0, 0), |t| (t.base as usize, t.len() as usize));
         let mut cell_start = Vec::with_capacity((side * side) as usize + 1);
         let mut spans = Vec::new();
         cell_start.push(0);
@@ -61,32 +66,53 @@ impl Compact {
             origin,
             cell_start,
             spans,
+            base,
+            stored,
         };
         c.connect(g);
         c
     }
 
+    /// Within the tile every link is read once, from each side, then matched.
     fn connect(&mut self, g: &SpanGrid) {
+        let Some(tile) = g.tiles.tile(g.tiles.key_of(self.origin.0, self.origin.1)) else {
+            return;
+        };
+        let range = |lx: i32, lz: i32| {
+            let l = (lz * self.side + lx) as usize;
+            self.base + tile.cell_start[l] as usize..self.base + tile.cell_start[l + 1] as usize
+        };
+        let inside = |v: i32| (0..self.side).contains(&v);
+        let ways: Vec<[Option<u32>; 4]> = (0..self.spans.len())
+            .map(|i| {
+                let (s, (lx, lz)) = (self.spans[i].span, self.cell(i));
+                [0, 1, 2, 3].map(|d| {
+                    let (nx, nz) = (lx + DX[d], lz + DZ[d]);
+                    (inside(nx) && inside(nz))
+                        .then(|| g.link_among(s, range(nx, nz)))
+                        .flatten()
+                })
+            })
+            .collect();
+        let mut local = vec![u32::MAX; self.stored];
+        for (i, s) in self.spans.iter().enumerate() {
+            local[s.span.index as usize - self.base] = i as u32;
+        }
         for i in 0..self.spans.len() {
-            let s = self.spans[i].span;
+            let (s, (lx, lz)) = (self.spans[i].span, self.cell(i));
             for d in 0..4 {
-                let Some(n) = linked(g, s, d) else {
-                    continue;
-                };
-                let (lx, lz) = (n.gx - self.origin.0, n.gz - self.origin.1);
-                let inside = (0..self.side).contains(&lx) && (0..self.side).contains(&lz);
-                self.spans[i].con[d] = match inside {
-                    true => self.find(lx, lz, n).map_or(Con::None, Con::Inner),
-                    false => Con::Edge,
+                let edge = !(inside(lx + DX[d]) && inside(lz + DZ[d]));
+                self.spans[i].con[d] = match ways[i][d] {
+                    Some(n) => match local[n as usize - self.base] {
+                        u32::MAX => Con::None,
+                        n if ways[n as usize][(d + 2) & 3] == Some(s.index) => Con::Inner(n),
+                        _ => Con::None,
+                    },
+                    None if edge && linked(g, s, d).is_some() => Con::Edge,
+                    None => Con::None,
                 };
             }
         }
-    }
-
-    fn find(&self, lx: i32, lz: i32, s: SpanRef) -> Option<u32> {
-        let cell = (lz * self.side + lx) as usize;
-        (self.cell_start[cell]..self.cell_start[cell + 1])
-            .find(|&i| self.spans[i as usize].span == s)
     }
 
     pub fn cell(&self, i: usize) -> (i32, i32) {

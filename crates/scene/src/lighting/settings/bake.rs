@@ -33,9 +33,37 @@ impl Denoiser {
     }
 }
 
+/// What traces a lightmap bake; `Auto` takes a GPU that is not a software adapter.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Lightmapper {
+    #[default]
+    Auto,
+    Gpu,
+    Cpu,
+}
+
+impl Lightmapper {
+    pub const ALL: [Lightmapper; 3] = [Lightmapper::Auto, Lightmapper::Gpu, Lightmapper::Cpu];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Lightmapper::Auto => "Auto",
+            Lightmapper::Gpu => "GPU",
+            Lightmapper::Cpu => "CPU",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|l| l.name().eq_ignore_ascii_case(name))
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct BakeSettings {
+    pub lightmapper: Lightmapper,
     pub texels_per_unit: f32,
     pub samples: u32,
     pub direct_samples: u32,
@@ -53,6 +81,7 @@ pub struct BakeSettings {
 impl Default for BakeSettings {
     fn default() -> Self {
         Self {
+            lightmapper: Lightmapper::Auto,
             texels_per_unit: 8.0,
             samples: Self::DEFAULT_SAMPLES,
             direct_samples: 0,
