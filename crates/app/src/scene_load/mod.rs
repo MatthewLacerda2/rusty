@@ -123,10 +123,7 @@ fn activate(
     prepared: Prepared,
     probe: &mut Option<Box<dyn LoadProbe>>,
 ) -> String {
-    let Prepared {
-        scene: mut prepared,
-        ahead,
-    } = prepared;
+    let (mut prepared, ahead) = (prepared.scene, prepared.ahead);
     let path = prepared.path().to_string();
     let baked = prepared.take_baked_navmesh();
     let (survivors, outgoing) = {
