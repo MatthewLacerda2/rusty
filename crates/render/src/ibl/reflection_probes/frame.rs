@@ -51,8 +51,12 @@ impl Renderer {
         let shows = |path: &str| !is_key(path) || realtime.ready(path);
         let fades = |path: &str| realtime.fading(path);
         let shown: Shown = (&shows, &fades);
-        let (copies, rebuilt) =
-            (self.reflection_probes).place(&self.device, (&wanted, &reserve), shown, budget);
+        let (copies, rebuilt) = (self.reflection_probes).place(
+            (&self.device, &self.queue),
+            (&wanted, &reserve),
+            shown,
+            budget,
+        );
         self.global_bind_group_dirty |= rebuilt;
         self.copy_reflection_cubes(copies)
     }

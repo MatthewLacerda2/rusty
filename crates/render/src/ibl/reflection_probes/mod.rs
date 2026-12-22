@@ -2,6 +2,7 @@
 //! memory.
 
 mod admit;
+mod carry;
 mod frame;
 mod gpu;
 mod pack;
@@ -36,7 +37,7 @@ pub(super) type Shown<'a> = (
     &'a dyn Fn(&str) -> Option<(String, f32)>,
 );
 
-/// A cube to copy in: path, shape, slot, and mips down it lands.
+/// A cube to copy in: path, shape, slot, mips down it lands.
 pub(super) type CubeCopy = (String, CubeShape, usize, u32);
 
 pub(crate) struct ProbeArray {
@@ -123,7 +124,7 @@ impl ProbeArray {
 
     fn place(
         &mut self,
-        device: &wgpu::Device,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
         (wanted, reserve): Placing,
         (shows, fades): Shown,
         budget: u64,
@@ -141,30 +142,35 @@ impl ProbeArray {
             .into_iter()
             .map(|(p, c)| (p, c, (face / c.size).trailing_zeros()))
             .collect();
+        let mut unique = distinct_cubes(&kept);
+        unique.extend(reserve.iter().map(|(k, c)| (k.as_str(), *c)));
+        let held = carry::held(&self.table, &unique);
         if face != self.face || mips != self.mips {
             self.table.clear();
         }
-        let mut unique = distinct_cubes(&kept);
-        unique.extend(reserve.iter().map(|(k, c)| (k.as_str(), *c)));
         let paths: Vec<&str> = unique.iter().map(|(p, _)| *p).collect();
         let room = budget / frame::array_bytes(face, 1, self.format).max(1);
         let plan = self.table.plan(&paths, room as usize);
-        let rebuilt = plan.capacity != self.cubes || face != self.face || mips != self.mips;
+        let slot_of = |path: &str| plan.slot_of[paths.iter().position(|p| *p == path).unwrap()];
+        // Moving a resident cube changes one of these.
+        let rebuilt = plan.capacity != self.cubes || (face, mips) != (self.face, self.mips);
         if rebuilt {
             self.cubes = plan.capacity;
+            let old = self.texture.clone();
             (self.texture, self.view) =
                 gpu::array_texture(device, face, mips, self.cubes, self.format);
             (self.face, self.mips) = (face, mips);
+            carry::carry((device, queue), (&old, &self.texture), &held, slot_of);
         }
         let copies = (plan.copies.iter())
-            .map(|&slot| {
+            .filter_map(|&slot| {
                 let k = plan.slot_of.iter().position(|&s| s == slot).unwrap();
                 let (path, shape) = unique[k];
                 let shift = (face / shape.size).trailing_zeros();
-                (path.to_string(), shape, slot, shift)
+                let carried = held.iter().any(|h| h.path == path);
+                (!carried).then(|| (path.to_string(), shape, slot, shift))
             })
             .collect();
-        let slot_of = |path: &str| plan.slot_of[paths.iter().position(|p| *p == path).unwrap()];
         let (shown, layers): (Vec<Resident>, Vec<u32>) = (kept.iter())
             .filter(|r| shows(&r.0.cubemap_path))
             .map(|r| (*r, slot_of(&r.0.cubemap_path) as u32))

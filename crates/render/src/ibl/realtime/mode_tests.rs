@@ -32,7 +32,8 @@ pub(super) fn realtime(refresh: RefreshMode) -> Scene {
 /// A realtime copy of probe 0, in its place: its index.
 pub(super) fn realtime_at(scene: &mut Scene, refresh: RefreshMode) -> usize {
     let set = &mut scene.reflection_probes;
-    let probe = set.probes[0].clone();
+    let mut probe = set.probes[0].clone();
+    probe.id = Default::default();
     set.probes.push(probe);
     let i = set.len() - 1;
     set.edit(i, |p| {

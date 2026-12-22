@@ -41,7 +41,8 @@ fn gpu_a_realtime_probe_holds_two_slots_of_the_budget() {
     let Some(mut r) = uncompressed() else {
         return;
     };
-    r.realtime_probes.set(&[0]);
+    let id = scene.reflection_probes.probes[0].id.get();
+    r.realtime_probes.set(&[(0, id)]);
     r.update_reflection_probes(&scene, Vec3::ZERO);
     assert_eq!(
         r.reflection_probes.loads, 4,
@@ -77,7 +78,8 @@ fn gpu_a_realtime_probe_past_the_budget_is_left_out_as_a_baked_one_is() {
         .reflection_probes
         .edit(1, |p| p.position = Vec3::new(0.1, 0.0, 0.0));
     scene.lighting_settings.reflections.budget_mb = 0;
-    r.realtime_probes.set(&[0]);
+    let id = scene.reflection_probes.probes[0].id.get();
+    r.realtime_probes.set(&[(0, id)]);
     r.update_reflection_probes(&scene, Vec3::new(4.0, 0.0, 0.0));
     assert_eq!(
         r.reflection_probes.loads, 1,

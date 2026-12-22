@@ -1,4 +1,5 @@
 mod blend;
+mod id;
 mod inspected;
 mod projection;
 mod realtime;
@@ -12,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::sh::Sh9;
 pub use blend::{BlendInputs, PreparedProbes, ProbeBlend};
+pub use id::ProbeId;
 pub use realtime::{listed, ProbeMode, ProbeRenders, RefreshMode, TimeSlicing};
 pub use set::ReflectionProbeSet;
 pub use volume::ProbeFrame;
@@ -70,6 +72,8 @@ pub struct ReflectionProbe {
     /// Seconds.
     #[serde(skip_serializing_if = "is_default_fade")]
     pub fade_time: f32,
+    #[serde(skip)]
+    pub id: ProbeId,
 }
 
 impl Default for ReflectionProbe {
@@ -112,6 +116,7 @@ impl ReflectionProbe {
             refresh_mode: RefreshMode::EveryFrame,
             time_slicing: TimeSlicing::AllFacesAtOnce,
             fade_time: Self::DEFAULT_FADE_TIME,
+            id: ProbeId::default(),
         }
     }
 

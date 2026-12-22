@@ -1,8 +1,9 @@
 //! Realtime reflection probes, captured and prefiltered on the GPU into two slots each of the
-//! probe array (shown and back). Nothing is allocated without one.
+//! probe array.
 
 mod capture;
 mod live;
+mod owed;
 mod passes;
 mod refresh;
 mod scratch;
@@ -28,9 +29,12 @@ pub(crate) struct RealtimeProbes {
     /// What the probes last woke under: a change renders every `OnAwake` probe again.
     woke: Option<refresh::Wake>,
     job: Option<Job>,
-    /// Refreshes so far, which a wait counts in.
+    /// Refreshes so far.
     frame: u64,
-    /// The UI clock, at the last frame.
+    /// `frame` at the editor's last activity.
+    mark: u64,
+    owed: bool,
+    /// The last UI clock.
     time: Option<f32>,
     pub(crate) stats: ProbeFrameStats,
 }
@@ -53,11 +57,13 @@ pub(crate) fn is_key(path: &str) -> bool {
 }
 
 impl RealtimeProbes {
-    /// Indices into `Renderer::bindable_probes`.
-    pub(crate) fn set(&mut self, indices: &[usize]) {
-        let kept = |i: &usize| self.live.iter().find(|l| l.index == *i).copied();
-        let fresh = |&index| Live {
+    /// `(index in `bindable_probes`, id)`.
+    pub(crate) fn set(&mut self, probes: &[(usize, u64)]) {
+        let kept = |id| self.live.iter().find(|l| l.id == id).copied();
+        let fresh = |index, id| Live {
             index,
+            id,
+            began: 0,
             size: 0,
             shown: 0,
             ready: [false; 2],
@@ -66,20 +72,20 @@ impl RealtimeProbes {
             since: None,
             fade: None,
         };
-        self.live = indices
-            .iter()
-            .map(|i| kept(i).unwrap_or(fresh(i)))
+        self.live = (probes.iter())
+            .map(|&(index, id)| match kept(id) {
+                Some(live) => Live { index, ..live },
+                None => fresh(index, id),
+            })
             .collect();
         if self.live.is_empty() {
             self.scratch = None;
         }
-        if self
-            .job
-            .as_ref()
-            .is_some_and(|j| !indices.contains(&j.index))
-        {
-            self.job = None;
-        }
+        self.job = self.job.take().and_then(|mut job| {
+            let id = job.probe.id.get();
+            job.index = self.live.iter().find(|l| l.id == id)?.index;
+            Some(job)
+        });
     }
 
     /// A realtime probe's path becomes its shown cube's key.
@@ -208,3 +214,11 @@ mod held_tests;
 #[cfg(test)]
 #[path = "budget_tests.rs"]
 mod budget_tests;
+
+#[cfg(test)]
+#[path = "shift_tests.rs"]
+mod shift_tests;
+
+#[cfg(test)]
+#[path = "owed_tests.rs"]
+mod owed_tests;

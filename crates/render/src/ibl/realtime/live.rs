@@ -7,6 +7,10 @@ use crate::ibl::reflection_prefilter::mip_count;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Live {
     pub index: usize,
+    /// The probe's own, which its cubes and update follow as indices shift.
+    pub id: u64,
+    /// The refresh its last finished update began on.
+    pub began: u64,
     /// Texels.
     pub size: u32,
     pub shown: usize,
@@ -29,7 +33,7 @@ pub(super) struct Fade {
 
 impl Live {
     pub fn key(&self, half: usize) -> String {
-        format!("{KEY}{}/{half}/{}", self.index, self.size)
+        format!("{KEY}{}/{half}/{}", self.id, self.size)
     }
 
     pub fn shape(&self) -> CubeShape {
@@ -70,14 +74,14 @@ impl RealtimeProbes {
     }
 
     /// A finished cube fades in only over one that showed.
-    pub(super) fn show(&mut self, index: usize, back: bool, fade: f32) {
+    pub(super) fn show(&mut self, index: usize, (back, began): (bool, u64), fade: f32) {
         if let Some(live) = self.live.iter_mut().find(|l| l.index == index) {
             let had = live.ready[live.shown];
             if back {
                 live.shown = 1 - live.shown;
             }
             live.ready[live.shown] = true;
-            (live.rendered, live.since) = (true, None);
+            (live.rendered, live.since, live.began) = (true, None, began);
             live.fade = (back && had && fade > 0.0).then_some(Fade {
                 elapsed: 0.0,
                 length: fade,

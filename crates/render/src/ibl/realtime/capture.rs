@@ -31,15 +31,15 @@ impl Renderer {
         (index, probe): (usize, &ReflectionProbe),
         faces: &[CubemapFace],
     ) -> bool {
-        if self.realtime_probes.live(index).is_none() {
+        let Some(id) = self.realtime_probes.live(index).map(|l| l.id) else {
             return false;
-        }
+        };
         let mut probe = probe.clone();
         probe.clamp_settings();
         let size = super::probe_size(&probe, scene.lighting_settings.reflections.resolution);
         let mut scratch = self.take_scratch(size);
-        if scratch.owner != Some(index) {
-            (scratch.owner, scratch.done) = (Some(index), [false; 6]);
+        if scratch.owner != Some(id) {
+            (scratch.owner, scratch.done) = (Some(id), [false; 6]);
         }
         let lens = CaptureLens {
             near: probe.near_clip,
@@ -73,7 +73,7 @@ impl Renderer {
     pub(crate) fn finish_realtime_probe(&mut self, index: usize) -> bool {
         let written = self.filter_realtime_cube(index, 0..PREFILTER_STEPS);
         if let Some(back) = written {
-            self.realtime_probes.show(index, back, 0.0);
+            self.realtime_probes.show(index, (back, 0), 0.0);
         }
         written.is_some()
     }
@@ -86,8 +86,9 @@ impl Renderer {
     ) -> Option<bool> {
         let live = self.realtime_probes.live(index).copied()?;
         let mut scratch = self.realtime_probes.scratch.take()?;
-        let whole =
-            scratch.owner == Some(index) && scratch.done == [true; 6] && scratch.size == live.size;
+        let whole = scratch.owner == Some(live.id)
+            && scratch.done == [true; 6]
+            && scratch.size == live.size;
         let back = live.paired.then(|| live.key(1 - live.shown));
         let back = back.and_then(|k| self.reflection_probes.slot(&k, live.size));
         let shown = self

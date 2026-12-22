@@ -217,9 +217,9 @@ scene's), in HDR with no grade or tonemap. It never sees a camera's post effects
 mode. It culls nothing (neither the baked occlusion nor the depth cull applies to it).
 
 **When it renders**, by its `refreshMode`, Unity's:
-- `"OnAwake"` renders once when the probe's scene loads (or another scene loads or
-  unloads beside it, which moves the probes' indices), when Play starts or stops, or when
-  the probe turns realtime.
+- `"OnAwake"` renders once when the probe's scene loads, when Play starts or stops, when
+  the probe turns realtime, or when the number of probes changes (`Reflection.Add` or
+  `Remove`, another scene loading or unloading beside it).
 - `"EveryFrame"` renders every frame.
 - `"ViaScripting"` renders only on `Reflection.Render(index)`; a script waits on
   `Reflection.IsFinishedRendering(id)`. Until its first render the probe shows nothing,
@@ -258,10 +258,18 @@ the one due longest goes next, ties to the one whose volume is nearer the camera
 way gets the next update. With `active = false` no probe renders: each keeps the last cube it
 finished, or shows the sky if it never finished one, and renders stay unfinished.
 
+**In the editor outside Play**, which draws only after input, it draws on until every due
+update has landed, and until each `"EveryFrame"` probe has finished one begun since the last
+input; then it rests.
+
+**A probe's cubes are its own.** Removing a probe or unloading a scene ahead of it moves its
+index, and its shown cube and update go with it. A change of the resident cubes' size or
+number keeps them too.
+
 **What restarts an update under way:** its probe's `resolution` changing, the probe being removed
 or losing its cubes' room, a scene load (which also drops the shown cubes), Play or Stop (which
-keep them), another scene loading or unloading if it moved the probe, and `active = false`.
-Anything else, moving the probe included, is picked up by the next update.
+keep them), and `active = false`. Anything else, moving the probe included, is picked up by the
+next update.
 
 **The fade** (`fadeTime`, an engine addition). A finished cube fades in over the shown one over
 `fadeTime` seconds of the game's unscaled time, so a paused `Time.timeScale` doesn't freeze it.

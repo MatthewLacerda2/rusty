@@ -17,13 +17,12 @@ pub(super) struct Wake {
 }
 
 impl RealtimeProbes {
-    /// A load drops the cubes; Play and Stop keep them. All restart the update under way, as
-    /// does a count change that moved its probe.
-    fn follow(&mut self, indices: &[usize], wake: Wake, probes: &[ReflectionProbe]) {
+    /// A load drops the cubes; Play and Stop keep them; all restart the update.
+    fn follow(&mut self, wake: Wake, probes: &[ReflectionProbe]) {
         if let Some(woke) = self.woke.filter(|&w| w != wake) {
-            let same = (woke.scene, woke.playing) == (wake.scene, wake.playing);
-            let kept = |j: &Job| same && probes.get(j.index) == Some(&j.probe);
-            self.job = self.job.take().filter(kept);
+            if (woke.scene, woke.playing) != (wake.scene, wake.playing) {
+                self.job = None;
+            }
             for live in &mut self.live {
                 (live.rendered, live.fade) = (false, None);
                 if woke.scene != wake.scene {
@@ -32,7 +31,11 @@ impl RealtimeProbes {
             }
         }
         self.woke = Some(wake);
-        self.set(indices);
+        let realtime: Vec<(usize, u64)> = (probes.iter().enumerate())
+            .filter(|(_, p)| p.is_realtime())
+            .map(|(i, p)| (i, p.id.get()))
+            .collect();
+        self.set(&realtime);
     }
 
     fn next(
@@ -74,16 +77,12 @@ impl Renderer {
             return;
         }
         let probes = self.bindable_probes(scene);
-        let indices: Vec<usize> = (probes.iter().enumerate())
-            .filter(|(_, p)| p.is_realtime())
-            .map(|(i, _)| i)
-            .collect();
         let wake = Wake {
             scene: scene.id(),
             playing: scene.is_playing(),
             probes: probes.len(),
         };
-        self.realtime_probes.follow(&indices, wake, &probes);
+        self.realtime_probes.follow(wake, &probes);
         (self.realtime_probes).advance(scene.ui_time, scene.is_playing());
     }
 
@@ -122,6 +121,8 @@ impl Renderer {
         };
         let waiting = self.realtime_probes.live.iter().filter(waits).count();
         self.realtime_probes.stats.waiting = waiting as u32;
+        self.realtime_probes.owed =
+            budget.active && budget.faces_per_frame > 0 && self.owes_a_cube(&probes);
         self.realtime_probes.stats.pending = budget.active
             && budget.faces_per_frame > 0
             && (self.realtime_probes.job.is_some() || waiting > 0);
@@ -191,7 +192,8 @@ impl Renderer {
                 true => 0.0,
                 false => probe.fade_time,
             };
-            self.realtime_probes.show(job.index, back, fade);
+            self.realtime_probes
+                .show(job.index, (back, job.began), fade);
             if let Some(local) = job.index.checked_sub(scene.own_reflection_offset()) {
                 scene
                     .reflection_probes
@@ -202,7 +204,7 @@ impl Renderer {
         }
     }
 
-    /// The update under way, unless its probe changed size or lost its slots, else a new one.
+    /// The one under way if its probe kept size and slots, else a new one.
     fn job_in_progress(
         &mut self,
         scene: &Scene,
@@ -235,6 +237,7 @@ impl Renderer {
             faces: 0,
             steps: 0,
             through: scene.reflection_probes.renders.issued(),
+            began: self.realtime_probes.frame,
         })
     }
 
@@ -251,7 +254,7 @@ impl Renderer {
         }
     }
 
-    fn holds_slot(&self, live: &Live) -> bool {
+    pub(super) fn holds_slot(&self, live: &Live) -> bool {
         let slot = |half: usize| self.reflection_probes.slot(&live.key(half), live.size);
         slot(live.shown).is_some() || (live.paired && slot(1 - live.shown).is_some())
     }

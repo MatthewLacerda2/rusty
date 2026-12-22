@@ -24,6 +24,8 @@ pub(super) struct Job {
     pub steps: usize,
     /// The newest `Reflection.Render` id it covers.
     pub through: u32,
+    /// The refresh it started on.
+    pub began: u64,
 }
 
 impl Job {
