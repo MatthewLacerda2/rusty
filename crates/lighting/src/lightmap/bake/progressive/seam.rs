@@ -44,11 +44,10 @@ impl PassAsk {
     }
 }
 
-/// A tracer's view of the bake's [`BakeProgress`].
+/// A tracer's view of [`BakeProgress`].
 #[derive(Clone, Copy, Debug)]
 pub struct PassProgress<'a> {
     bake: &'a BakeProgress,
-    /// Lightmap edges, a chart each.
     sizes: &'a [u32],
 }
 
