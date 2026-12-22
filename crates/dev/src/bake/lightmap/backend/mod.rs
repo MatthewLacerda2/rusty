@@ -83,6 +83,9 @@ impl Plan {
         (view, sink): (Option<BakeView>, &mut dyn PassSink),
         cpu: impl FnOnce(&mut dyn PassSink) -> Option<Vec<Lightmap>>,
     ) -> Result<(Option<Vec<Lightmap>>, Ran), String> {
+        if progress.is_cancelled() {
+            return Ok((None, self.ran.clone()));
+        }
         let Some(gpu) = &self.gpu else {
             return Ok((cpu(sink), self.ran.clone()));
         };
@@ -90,6 +93,7 @@ impl Plan {
         let lose_at = self.pretend.lose_at;
         let why = match gpu.bake(input, settings, progress, (view, &mut *sink), lose_at) {
             Ok(maps) => return Ok((maps, self.ran.clone())),
+            Err(_) if progress.is_cancelled() => return Ok((None, self.ran.clone())),
             Err(why) => why,
         };
         if !self.auto {

@@ -3,7 +3,7 @@
 use super::{BakeAdapter, Faults, VramEstimate};
 use crate::rays::bake::tracer::cornell::{cornell, ALL};
 use crate::rays::bake::tracer::GpuTracer;
-use rusty_lighting::lightmap::{BakeProgress, Lightmap, Pass};
+use rusty_lighting::lightmap::{BakeProgress, Lightmap, Pass, PassSink};
 use rusty_scene::lighting::settings::{BakeSettings, Denoiser};
 
 fn settings() -> BakeSettings {
@@ -40,6 +40,18 @@ fn gpu_a_lost_device_ends_the_bake_with_its_reason_at_any_pass() {
         let why = bake(&on, Some(pass)).expect_err("the device is gone");
         assert!(why.contains("lost"), "{why}");
     }
+}
+
+/// Whoever cancelled may be waiting to end the process, so no pass is asked for.
+#[test]
+fn gpu_a_bake_cancelled_before_its_first_pass_never_reaches_it() {
+    let Some(on) = adapter() else { return };
+    let mut sink = |_: Pass, _: Vec<Lightmap>| {};
+    let progress = BakeProgress::default();
+    progress.cancel();
+    let to = (None, &mut sink as &mut dyn PassSink);
+    let baked = on.bake(&cornell(ALL), &settings(), &progress, to, Some(0));
+    assert!(matches!(baked, Ok(None)), "{:?}", baked.err());
 }
 
 #[test]

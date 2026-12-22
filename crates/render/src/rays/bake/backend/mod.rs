@@ -64,8 +64,14 @@ impl BakeAdapter {
             let made = pollster::block_on(crate::setup::headless::bake_device(&self.adapter));
             let (device, queue) = made.map_err(|e| format!("no device: {e}"))?;
             faults.watch(&device);
+            if progress.is_cancelled() {
+                return Ok(None);
+            }
             let tracer = GpuTracer::new((&device, &queue), scene, settings)?;
             faults.check()?;
+            if progress.is_cancelled() {
+                return Ok(None);
+            }
             let mut tracer = Watched {
                 tracer,
                 device,

@@ -23,6 +23,8 @@ fn a_bake_is_dropped_when_the_scene_is_reloaded_under_the_same_path() {
     let ctx = egui::Context::default();
     poll(&mut editor, &ctx, &mut scene, &mut console, &nav);
     assert!(editor.dev.lightmap_bake.is_none());
+    let left = !editor.dev.leaving_bakes.is_empty();
+    assert!(left, "the frame did not wait for the worker");
     let (line, level) = console.messages.last().unwrap();
     assert_eq!(*level, LogLevel::Warning, "{line}");
     assert!(line.contains("dropped"), "{line}");

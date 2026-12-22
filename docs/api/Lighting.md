@@ -522,7 +522,8 @@ every pass) and then the pages it encodes ("Encoding page k of n"), and **Cancel
 the bake, during the trace or the encode, and keeps the previous lightmaps. The result
 is applied when the bake finishes, byte-identical to the script verb's on the same
 lightmapper; a bake whose
-scene was swapped out meanwhile is dropped. The script verb itself stays synchronous
+scene was swapped out meanwhile is dropped. Quitting the editor during a bake cancels it and
+waits for it to stop first. The script verb itself stays synchronous
 and one-shot, as does `Lighting.Generate()`. An argument left out takes the scene's
 lighting settings (above), whose defaults are the ones listed here.
 

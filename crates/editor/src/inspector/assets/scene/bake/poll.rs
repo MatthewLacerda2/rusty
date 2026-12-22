@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::outcome::{done, dropped, fail, fail_occlusion, verb};
-use super::Step;
+use super::{ActiveBake, Step};
 use crate::EditorUi;
 use rusty_dev::bake::generate_lighting::{apply_occlusion, finish, start_probes, write_lighting};
 use rusty_dev::bake::lightmap::{BakeOutcome, Baked};
@@ -49,12 +49,16 @@ pub(super) fn paced(
     budget: Option<Duration>,
 ) {
     let was_busy = scene.bake_busy();
+    editor.dev.leaving_bakes.reap();
     super::take_request(editor, scene, log);
     let until = budget.map(|b| Instant::now() + b);
     drive(editor, ctx, scene, log, nav, until);
     scene.lighting_bake_running = editor.dev.lightmap_bake.is_some();
     if let Some(active) = &editor.dev.lightmap_bake {
         scene.lighting_bake_status = BakeStatus::Running(active.progress());
+    }
+    if !editor.dev.leaving_bakes.is_empty() {
+        ctx.request_repaint_after(PROGRESS_REPAINT);
     }
     if was_busy && !scene.bake_busy() {
         ctx.request_repaint();
@@ -89,7 +93,13 @@ fn drive(
         if let (Step::Lightmaps(job), true) = (&mut active.step, active.scene == scene.id()) {
             scene.unrecorded(|scene| job.restore(scene));
         }
-        editor.dev.lightmap_bake = None;
+        if let Some(ActiveBake {
+            step: Step::Lightmaps(job),
+            ..
+        }) = editor.dev.lightmap_bake.take()
+        {
+            editor.dev.leaving_bakes.add(job);
+        }
         return;
     }
     loop {

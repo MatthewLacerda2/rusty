@@ -17,6 +17,7 @@ pub mod backend;
 mod encoder;
 pub mod fits;
 pub mod job;
+mod leaving;
 pub(in crate::bake) mod logged;
 mod measure;
 mod pages;
@@ -28,6 +29,7 @@ use backend::Plan;
 pub use backend::Ran;
 use fits::Held;
 pub use job::{BakeOutcome, LightmapBakeJob};
+pub use leaving::Leaving;
 pub use pages::{encode_pages, EncodedPages};
 #[cfg(test)]
 use write::content_tag;
@@ -197,6 +199,8 @@ mod covered_tests;
 mod fits_tests;
 #[cfg(test)]
 mod job_tests;
+#[cfg(test)]
+mod leaving_tests;
 #[cfg(test)]
 mod limits_tests;
 #[cfg(test)]

@@ -20,7 +20,7 @@ use rusty_scene::lighting::settings::BakeSettings;
 use rusty_scene::Scene;
 
 /// One `EncodedPages` per target scene, in its order.
-type Encoded = (
+pub(super) type Encoded = (
     Result<Option<(Vec<EncodedPages>, Duration, Duration, Ran)>, String>,
     BakeScene,
 );
@@ -41,8 +41,8 @@ pub struct LightmapBakeJob {
     inputs: BakedInputs,
     static_meshes: usize,
     previews: Previews,
-    /// When the first pass was seen done, and the texels traced by then: the time left is
-    /// paced from there, past the first pass's validity probes.
+    /// When the first pass was seen done, and the texels traced by then, past its validity
+    /// probes.
     paced_from: Option<(Instant, u64)>,
     measure: Measure,
     ran: Ran,
@@ -212,6 +212,15 @@ impl LightmapBakeJob {
         self.worker.as_ref().is_none_or(|w| w.is_finished())
     }
 
+    pub(super) fn into_worker(mut self) -> Option<JoinHandle<Encoded>> {
+        self.worker.take()
+    }
+
+    #[cfg(test)]
+    pub(super) fn watch_worker(&self) -> std::sync::Weak<BakeProgress> {
+        Arc::downgrade(&self.progress)
+    }
+
     pub fn poll(&mut self, scene: &mut Scene) -> Option<BakeOutcome> {
         if !self.worker.as_ref()?.is_finished() {
             return None;
@@ -247,10 +256,14 @@ impl LightmapBakeJob {
     }
 }
 
+/// Waits: a process ending under a worker in the GPU driver crashes.
 impl Drop for LightmapBakeJob {
     fn drop(&mut self) {
         self.progress.cancel();
         self.previews.clear();
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
     }
 }
 
