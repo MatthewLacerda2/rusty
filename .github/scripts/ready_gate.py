@@ -231,7 +231,7 @@ def pr_head(ready: Ready) -> str | None:
 
 def needed_here() -> list[str]:
     """The gates this checkout's diff asks for, as `make gates` plans them."""
-    return required(gate_plan.here()[0], gate_run.current())
+    return required(gate_plan.here(), gate_run.current())
 
 
 def check(ready: Ready) -> str | None:

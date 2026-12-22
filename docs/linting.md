@@ -28,8 +28,9 @@ it before readying a PR (`make gates ALL=1` runs everything CI blocks on). `make
   false "my gates pass". What merges is proved by a green `ci` and `lint` run of
   exactly its tree: the merge queue's push of a head it merged `main` into, its
   dispatch of both workflows on a head it takes without pushing that nothing built,
-  at the take or once a draft's run in flight then ends unbuilt (with `base`, so a Markdown-only change skips its build as a pull request's run
-  does; `merging/queue/proof.py`), or a train's `merge-train/*` dispatch. A proof
+  at the take or once a draft's run in flight then ends unbuilt (with `base`, so only what the diff can break runs, as in a pull request's run;
+  `merging/queue/proof.py`), or a train's `merge-train/*` dispatch (its `base` is
+  the `main` it is built on, so its members' union). A proof
   dispatch (`gh workflow run ci.yml --ref <branch>`) on a head holding `main` is
   that run already. The required checks `ci-gate` and `lint-gate` report on every
   head from the run of the event that brought it, a draft's included (green,
@@ -136,7 +137,7 @@ it before readying a PR (`make gates ALL=1` runs everything CI blocks on). `make
 | Test source shape | `tools/lint -- --rules` (`test-inner-cfg`, `test-user-workspace`, `test-gpu-entry`) | **hard gate**: no inner `#![cfg]` in `tests/`, no user workspace in tests, a GPU only through `headless_or_skip` (#980) |
 | Test temp dirs | `tools/lint -- --rules` | **hard gate** (`test-temp-dir`): test code writes under `rusty_test_support::temp::dir()` (in-crate) / `crate::temp::dir()` (`tests/`), never a bare `std::env::temp_dir()` (#999) |
 | Tests write no process-wide static | `tools/lint -- --rules` (`test-static-write`) | **hard gate**: a test line, or a production line inside a `fn` documented as a test hook, never writes a `static` declared outside a `thread_local!` (`.store(`, `.swap(`, `.fetch_*(`, `.compare_exchange*(`, `.set(`, `.get_or_init(`, `.write()`, or a `.lock()` guard written through, a rustfmt-split chain included): the one-process run shares it between every test of the binary; keep the state on the value, in a `thread_local!` or in a child process, or take `// lint: allow(test-static-write) <why>` (#2422) |
-| Tests | nextest + `cargo test --doc` (`make test`) | **hard gate**: the engine's tests and doctests, both feature sets; the GPU tests run on lavapipe, in the `dev` set (`docs/testing.md`, *Which suite runs the GPU tests*). In CI, `build-test` runs as five parallel jobs, the default suite and the `dev` suite in four shards, each with the timeout to itself (#2264) |
+| Tests | nextest + `cargo test --doc` (`make test`) | **hard gate**: the engine's tests and doctests, both feature sets; the GPU tests run on lavapipe, in the `dev` set (`docs/testing.md`, *Which suite runs the GPU tests*). In CI, `build-test` runs as five parallel jobs, the default suite and the `dev` suite in four shards, each with the timeout to itself (#2264), over the tests the diff can break (*What the gates run*) |
 | `tools/lint` stays std-only | `make test-lint` | its `Cargo.lock` names one package, itself (#935) |
 
 ## The `*_tests.rs` sibling rule
@@ -217,6 +218,29 @@ tests that name it, every gate for a shared test helper. A change it cannot plac
 `make gates ARGS=--plan` prints the steps, the readers chosen and the `Gates on`
 line; `make gates STEP=<step>` runs one; `make gates ALL=1` runs everything.
 
+**CI asks the same plan, with dependents** (`.github/scripts/ci_plan.py`, in `ci.yml`'s
+`changes` job): `build-test` runs the tests of the changed crates *and of every crate
+that depends on one* (`cargo metadata`), the last look before `main` and the only one
+that would see a physics change break navigation. The root package depends on every
+crate, so its integration tests run whenever a crate's do; its GPU ones (`tests/gpu/`)
+only when a crate they reach changed, or `tests/` itself in a way that reaches them. The
+crates they reach are read from the sources (`gate_gpu.py`), not listed: the ones their
+files name, the helpers they use and the binaries they start (`game`, for the test
+games), with every crate those are built from; a name it cannot follow runs them. A pull request, the queue's update or dispatch, a push to `main` and a
+train are each planned from their own diff; a dispatch without `base` (a proof run, the
+nightly run of `main`) runs everything. What the plan cannot place runs everything, and
+so does a change to the plan's own code or a plan that failed. A shard still builds the
+whole workspace (a `-p` build unifies features differently) unless the diff can break no
+engine test: then the `dev` shards end at once and the default one runs the lint
+xtask's tests alone.
+
+**A narrowed run says what it narrowed to.** `ci-gate` prints each crate run and each
+one skipped, with why, and its first step's name is the plan in one line
+(`merging/verdict/planned.py`): `make mergeable` refuses a run whose plan was made for
+another diff than the head's, one that printed none, and one that ran no test though a
+crate changed; `ci-gate` is red when the plan names tests and no shard ran, and shard
+`dev 1/4` when the plan's filter matches no test.
+
 ## Where it runs
 - **Commit hook:** `.githooks/pre-commit` → `make pre-commit`: `cargo fmt --check`
   (and `tools/lint`'s, when a staged file is under it) and the size gate on the staged
@@ -235,8 +259,8 @@ line; `make gates STEP=<step>` runs one; `make gates ALL=1` runs everything.
   only when a pushed tip is `HEAD` and lets any other push through; `make resolved`
   runs the same two checks on the working tree unconditionally.
   `git push --no-verify` skips it.
-- **Before readying a PR:** `make gates` (*What the gates run*, below). CI still
-  runs everything.
+- **Before readying a PR:** `make gates` (*What the gates run*, below). CI adds
+  the tests of the crates that depend on the changed ones.
 - **CI:** `.github/workflows/{ci,lint}.yml` — the durable layer; survives `--no-verify`.
 
 ## The lint policy lives in `Cargo.toml`

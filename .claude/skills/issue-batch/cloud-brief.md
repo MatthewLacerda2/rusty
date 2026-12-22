@@ -240,8 +240,8 @@ What cloud coders' run logs taught; each one cost a coder real time.
 - `make gates` (foreground, split as *The container* says) before readying, on a
   first brief and a `Round:` one alike. It runs what your diff against
   `origin/main` can break, or every gate for a change it cannot place (it says
-  which); CI and the merge queue still run everything, so a branch that readies
-  red comes back like any red PR. **A round's session ends like any other: by
+  which); CI and the merge queue also run the tests of the crates that depend on
+  what you changed, so a branch that readies red comes back like any red PR. **A round's session ends like any other: by
   marking the pull request ready** once its gates are green (*Ready means
   finished*), even though the brief says "add commits on top". A round that ends
   on a draft says why in a `Standing down` comment; `make queue-quiet` says a

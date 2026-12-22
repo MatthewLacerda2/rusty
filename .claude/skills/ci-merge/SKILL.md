@@ -20,7 +20,7 @@ The steps and the traps. `CLAUDE.md` says why merging is serialized; this is how
   work moves. CI's gating jobs skip drafts and readying starts no run: a ready
   head is built by a push to it, a proof dispatch, or the queue, which updates a
   head behind `main` (the push builds it) and dispatches `lint.yml` and `ci.yml`
-  on one it takes without pushing that nothing built, with `base` so a
+  on one it takes without pushing that nothing built, with `base` so only what the diff can break runs and a
   Markdown-only change skips its build, and again during its wait if a draft's
   run in flight at the take ends having built nothing (`merging/queue/proof.py`).
 - **The description** says what changed, why it belongs in rusty (the project-level
@@ -236,7 +236,8 @@ red train; a train that found nobody to ride with its first. A train's take coun
 as one pass for those behind it in the aging count.
 
 The tip is pushed to `merge-train/<main>-<a>-<b>…` (never forced) and `lint.yml`
-then `ci.yml` are dispatched on it. It is checked first as step 2 (compiled
+then `ci.yml` are dispatched on it, with the `main` it is built on as `base`: `ci`
+runs the tests any member can break. It is checked first as step 2 (compiled
 unless `--no-check`, `tools/lint`'s passes either way; a violation splits the
 train and hands no member back; a checkout failure is a machine failure). Its
 runs are read like a PR's. The branch is deleted once they settle. Then:
@@ -305,6 +306,10 @@ What `make mergeable` asks:
   run is gate-green with nothing compiled; `changes` succeeding proves nothing.
   A push to a ready PR builds nothing either when a dispatch or push run built its
   test merge tree (`changes` names it; it makes the head checked: no re-run).
+- **`ci`'s plan is one of this diff.** `build-test` runs only the tests the diff can
+  break (`docs/linting.md`, *What the gates run*), and `ci-gate`'s first step is named
+  by that plan. A run that planned another diff, or printed no plan, is refused:
+  dispatch `ci.yml` on the branch with no `base`, which runs everything.
 - **Every run on the commit.** A red run beside a green one refuses. A cancelled
   run is ignored only when a non-cancelled run of the same workflow on the commit
   is still going (wait) or was created no earlier; otherwise it refuses.
