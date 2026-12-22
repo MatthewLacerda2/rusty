@@ -7,7 +7,7 @@ use super::packing::{MAX_CHUNK, MIN_CHUNK, WORKGROUP};
 /// What a chunk should last: on an RTX 2060 shorter ones slow the bake for few frames more.
 const TARGET: Duration = Duration::from_millis(50);
 /// Texels a GPU traces side by side: fewer last as long as their slowest one.
-pub(super) const FULL: usize = 1 << 12;
+const FULL: usize = 1 << 12;
 /// Past it a chunk shrinks even under [`FULL`], far from a driver's watchdog (2 s on some).
 const SLOW: Duration = Duration::from_millis(250);
 
