@@ -114,7 +114,7 @@ class LaunchLine(unittest.TestCase):
     def test_it_reads_back_what_it_wrote(self):
         picked = model.Choice(model.MODEL, "names `x`, under stored format (the scene file)")
         line = model.launch_line(picked)
-        self.assertEqual(line, f"Launch: claude-opus-5-5 ({picked.why})")
+        self.assertEqual(line, f"Launch: {model.MODEL} ({picked.why})")
         self.assertEqual(model.parse_launch(line), picked)
         self.assertIsNone(model.parse_launch("Launched it"))
 

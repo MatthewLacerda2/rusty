@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from dispatch import routine
+from dispatch import model, routine
 from tests import SCRIPTS
 
 NOW = datetime(2026, 10, 29, 14, 3, 41, tzinfo=timezone.utc)
@@ -54,7 +54,7 @@ class Body(unittest.TestCase):
 
     def test_model_environment_repository_and_tools(self):
         context = self.ccr["session_context"]
-        self.assertEqual(context["model"], "claude-opus-5-5")
+        self.assertEqual(context["model"], model.MODEL)
         self.assertEqual(self.ccr["environment_id"], "env_x")
         self.assertEqual(context["sources"], [{"git_repository": {"url": "https://github.com/o/r"}}])
         self.assertIn("ToolSearch", context["allowed_tools"])
