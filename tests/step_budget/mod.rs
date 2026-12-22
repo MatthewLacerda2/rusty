@@ -32,7 +32,7 @@ macro_rules! steps {
 
 steps! {
     // named as its `make bench-scenes` row, without the unit
-    nav_first_path: navmesh::first_path, 0.3;
+    nav_first_path: navmesh::first_path, 0.045;
     nav_tile_rebuild: navmesh::tile_rebuild, 2.3;
 }
 

@@ -1036,7 +1036,7 @@ itself and reads its user + system time, so a busy machine slows a game's clock 
 not its count. Bare CPU seconds still move with load (a shared SMT core, all-core
 clocks, a contended cache), so the test divides them by a **yardstick**: the median
 CPU time of the engine's own work, 240 ticks of the default scene in a fresh headless
-harness (`tests/gpu/test_games/calibrate.rs`), which a test thread samples in slices
+harness (`tests/yardstick.rs`), which a test thread samples in slices
 for as long as the game runs, meeting the same load in the same window. The first tick,
 which bakes the scene's navmesh, is left out: timed, a faster bake would shrink the unit
 and put an unchanged game over its budget, and a slower one would hide a game's growth. A game's CPU
@@ -1099,6 +1099,33 @@ byte-equal to the source: edit the source, then copy it over.
   parameter may offer a tiny, lowest-resolution one, off unless asked for.
 - The generator clears its output folder before writing, but only one it made
   (it holds `.test-game`): `OUT` naming any other non-empty folder is refused.
+
+## A costly step's budget
+
+One engine step that costs a hitch has a budget of CPU time in CI, in the test games'
+yardsticks (*Test games*): a change that makes it several times slower fails
+`tests/step_budget/`, not the next desktop bench. No renderer runs. A step is one row of
+`steps!` in `tests/step_budget/mod.rs`, named as its `make bench-scenes` row without the
+unit:
+
+| Row | What it runs | Read | Budget |
+|---|---|---|---|
+| `nav_tile_rebuild` | a door opens or shuts in a tile as busy as the full-size `city`'s busiest, and `sync_changes` rebuilds the tile | 0.63 to 0.93 | 2.3 |
+| `nav_first_path` | the first path after it, into the next tile, on 64 tiles | 0.014 to 0.021 | 0.045 |
+
+- **Read** is the range over ten runs in a 4-vCPU container, idle and loaded. A budget is about 3× the
+  usual reading, so noise passes and only a larger regression fails; a smaller one is
+  `make bench-scenes`' to find.
+- The test is a debug build: its milliseconds are not the bench's, and only the yardsticks
+  compare. The step runs seven times, each beside a slice of the yardstick, and the medians
+  are compared. Only the test's own thread is counted.
+- **Where a step has a count, a test holds it exactly beside the time**, since a count never
+  flakes: `NavigationGraph::last_rebuilt` says how many tiles a door rebuilt and how many
+  cells it rasterised, one tile and its erosion's margin.
+- Each log carries every row's line, passing too. **Adding a step** is a line in `steps!` and
+  a function that sets it up once and returns the closure that runs and times it
+  (`yardstick::spent` around the step alone); set its budget from ten runs, and see it fail
+  with the slowness it guards against put back.
 
 ## Performance budgets (frame stats, #433)
 A scenario can assert on performance the same way it asserts on behaviour. The harness
@@ -1539,7 +1566,8 @@ every binary's open makes them.
     volumes), `nav_tile_erosion_ms`, `nav_tile_polygons_ms` and `nav_tile_sync_ms` (the tile
     swapped in, the links landed again), and `nav_first_path_ms` (the first path after that
     change, corner to corner of the walkable box: the island map repaired, then the search),
-    each taken once after the measured frames;
+    each taken once after the measured frames; CI holds the rebuild and the first path to a
+    budget (*A costly step's budget*);
   - `gpu_mb`: the renderer's GPU memory after the run, once the device has
     freed what the run dropped (the clock probe). Vulkan reads
     it from wgpu's allocator report, the blocks it reserved from the device

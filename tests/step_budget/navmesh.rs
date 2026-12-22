@@ -1,5 +1,5 @@
 //! A door in a level of tiles as busy as the full-size city's busiest (41 polygons), opened and
-//! shut through the call Play's tick makes.
+//! shut as in Play.
 
 use std::time::Duration;
 
@@ -21,7 +21,6 @@ struct Level {
     scene: Scene,
     nav: NavigationGraph,
     door: u32,
-    edge: f32,
 }
 
 impl Level {
@@ -37,12 +36,7 @@ impl Level {
         }
         let door = add_obstacle(&mut scene, DOOR, Vec3::new(2.0, 2.0, 0.3), true);
         let nav = NavigationGraph::from_scene(&scene);
-        let mut level = Self {
-            scene,
-            nav,
-            door,
-            edge,
-        };
+        let mut level = Self { scene, nav, door };
         level.nav.sync_changes(&mut level.scene);
         level.path();
         level
@@ -58,10 +52,11 @@ impl Level {
         assert!(matches!(rebake, Rebake::Incremental(_)), "{rebake:?}");
     }
 
+    /// From the door's tile into the next: short, so the search does not hide the island map's
+    /// repair.
     fn path(&self) {
-        let far = self.edge - 2.0;
-        let (from, to) = (Vec3::new(2.0, 0.0, 2.0), Vec3::new(far, 0.0, far));
-        let path = self.nav.calculate_path(from, to);
+        let (from, to) = (TILE + 2.0, 2.0 * TILE + 2.0);
+        let path = (self.nav).calculate_path(Vec3::new(from, 0.0, from), Vec3::new(to, 0.0, to));
         assert_eq!(path.status, NavPathStatus::Complete);
     }
 }
@@ -92,7 +87,7 @@ pub(super) fn tile_rebuild() -> Box<dyn FnMut() -> Duration> {
     })
 }
 
-/// `nav_first_path_ms`: corner to corner, the first path after the door's change.
+/// `nav_first_path_ms`: the first path after it.
 pub(super) fn first_path() -> Box<dyn FnMut() -> Duration> {
     let mut level = Level::new(FAR);
     Box::new(move || {
