@@ -25,6 +25,7 @@ pub struct StreamCounts {
     pub bytes: u64,
     pub levels: u64,
     pub shrinks: u64,
+    pub in_flight: u64,
 }
 
 /// The upload a read was asked for, dropped if re-made; Weak, so its address never recurs.
@@ -93,6 +94,11 @@ impl Reads {
             let decoded = decode_skipping(&job.0, kind, self.features, skip);
             let _ = self.back.send((job.0, skip, decoded));
         }
+    }
+
+    pub(super) fn coming(&self, map: &MapRef, now: &std::rc::Rc<GpuTexture>) -> Option<u32> {
+        let (skip, of) = self.pending.get(map)?;
+        of.ptr_eq(&std::rc::Rc::downgrade(now)).then_some(*skip)
     }
 
     pub(super) fn take(&mut self) -> Option<(Done, Option<Asked>)> {

@@ -3,7 +3,7 @@
 
 use glam::Vec3;
 
-use super::gpu_tests::{boxes, dropped, gradient};
+use super::gpu_tests::{boxes, dropped, gradient, starve};
 use crate::{RenderView, OFFSCREEN_FORMAT};
 use rusty_asset::MapRef;
 use rusty_components::CameraComponent;
@@ -24,12 +24,13 @@ fn taa_box(map: &MapRef, z: f32) -> Scene {
     scene
 }
 
-/// Settled levels left out, drawn at `scale`.
+/// Levels left out once grown back to the need, drawn at `scale`.
 fn settled_at(scale: f32, map: &MapRef, scene: &Scene) -> u32 {
     let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
         return u32::MAX;
     };
     r.stream_textures(true);
+    starve(&mut r, scene, RES, &[map]);
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, RES, RES);
     view.set_render_scale(RenderScale::new(scale));
     view.resize(&r.device, RES, RES);

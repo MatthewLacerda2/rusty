@@ -1,8 +1,9 @@
-//! Unity's mip streaming: a material's texture keeps the levels its use on screen needs.
+//! Unity's mip streaming: textures keep their levels until the budget is short.
 
 mod plan;
 mod reads;
 mod shrink;
+mod sight;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -64,6 +65,7 @@ pub(crate) struct MipStreaming {
     pub(crate) allowed: bool,
     /// Per material group: the largest share of the view's height it covered.
     seen: Vec<f32>,
+    sights: sight::Sights,
     reads: Option<reads::Reads>,
     shrinks: u64,
     /// Uploads a read was turned down for.
@@ -76,6 +78,7 @@ impl MipStreaming {
         Self {
             allowed,
             seen: Vec::new(),
+            sights: sight::Sights::default(),
             reads: None,
             shrinks: 0,
             given_up: BTreeMap::new(),
@@ -105,6 +108,7 @@ impl Renderer {
         let reads = self.streaming.reads.as_ref();
         StreamCounts {
             shrinks: self.streaming.shrinks,
+            in_flight: reads.map_or(0, |r| r.in_flight as u64),
             ..reads.map(|r| r.counts).unwrap_or_default()
         }
     }
@@ -123,11 +127,9 @@ impl Renderer {
         self.streaming
             .given_up
             .retain(|_, of| of.strong_count() > 0);
-        let pixels = self.seen_pixels(&seen, height as f32 * (-mip_bias).exp2());
-        let (maps, mut candidates, restores) = self.candidates(scene);
-        for (candidate, map) in candidates.iter_mut().zip(&maps) {
-            candidate.pixels = pixels.get(map.as_str()).copied();
-        }
+        let drawn = self.seen_pixels(&seen, height as f32 * (-mip_bias).exp2());
+        self.streaming.sights.note(drawn);
+        let (maps, candidates, restores) = self.candidates(scene);
         let plan = match active && !candidates.is_empty() {
             true => {
                 let streamed: u64 = candidates.iter().map(|c| c.bytes(c.dropped)).sum();
@@ -136,7 +138,7 @@ impl Renderer {
                     .map(super::compressed::gpu_bytes)
                     .sum();
                 let budget = u64::from(self.quality.texture_streaming.budget_mb) << 20;
-                plan::plan(&candidates, all - streamed, Some(budget))
+                plan::plan(&candidates, all - streamed, budget)
             }
             false => plan::Plan {
                 targets: vec![0; candidates.len()],
@@ -195,7 +197,7 @@ impl Renderer {
                 continue;
             };
             match others.contains(map) || is_render_texture(map.as_str()) {
-                false => both.push((map.clone(), candidate(tex, mips))),
+                false => both.push((map.clone(), self.candidate(map, tex, mips))),
                 true if mips.dropped > 0 && !self.gave_up_on(map, tex) => {
                     restores.push(map.clone())
                 }
@@ -206,6 +208,21 @@ impl Renderer {
         restores.sort();
         let (maps, candidates) = both.into_iter().unzip();
         (maps, candidates, restores)
+    }
+
+    fn candidate(&self, map: &MapRef, tex: &Rc<GpuTexture>, mips: Mips) -> Candidate {
+        let (w, h) = mips.full_size;
+        let sight = self.streaming.sights.of(map.as_str());
+        let reads = self.streaming.reads.as_ref();
+        Candidate {
+            side: w.max(h),
+            dropped: mips.dropped,
+            coming: reads.and_then(|r| r.coming(map, tex)),
+            most: mips.most,
+            pixels: sight.map(|(pixels, _)| pixels),
+            grows: sight.is_some_and(|(_, drawn)| drawn) && !self.gave_up_on(map, tex),
+            levels: mips.level_bytes(tex.texture.format()),
+        }
     }
 
     fn drop_levels(&mut self, map: &MapRef, by: u32) {
@@ -245,17 +262,6 @@ impl Renderer {
     }
 }
 
-fn candidate(tex: &GpuTexture, mips: Mips) -> Candidate {
-    let (w, h) = mips.full_size;
-    Candidate {
-        side: w.max(h),
-        dropped: mips.dropped,
-        most: mips.most,
-        pixels: None,
-        levels: mips.level_bytes(tex.texture.format()),
-    }
-}
-
 #[cfg(test)]
 mod plan_tests;
 
@@ -264,6 +270,12 @@ pub(super) mod gpu_tests;
 
 #[cfg(test)]
 mod budget_gpu_tests;
+
+#[cfg(test)]
+mod churn_gpu_tests;
+
+#[cfg(test)]
+mod sight_tests;
 
 #[cfg(test)]
 mod compressed_gpu_tests;
