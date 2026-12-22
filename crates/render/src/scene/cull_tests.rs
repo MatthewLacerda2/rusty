@@ -58,7 +58,19 @@ fn cameras() -> [Camera; 4] {
     ]
 }
 
-/// The tree's cull keeps what the walk keeps, in its order, and counts what it counts, for
+/// The ids the tree's cull keeps, by its rows and item by item.
+fn culled(r: &Renderer, scene: &Scene, view: &ViewCull) -> (Vec<u32>, CameraCulls) {
+    let rs = r.retained.scene(scene.id()).expect("extracted");
+    let mut culls = CameraCulls::default();
+    let of = (rs, &rs.statics);
+    let kept = r.cull_scene(scene, of, (view, &[], None), &mut culls);
+    let rows = kept.rows.rows().map(|row| rs.statics.id(row));
+    let mut ids: Vec<u32> = rows.chain(kept.items.iter().map(|i| i.0)).collect();
+    ids.sort_unstable();
+    (ids, culls)
+}
+
+/// The tree's cull keeps what the walk keeps, and counts what it counts, for
 /// each camera and a few culling masks.
 pub(in crate::scene) fn tree_equals_walk(r: &Renderer, scene: &Scene) -> Result<(), String> {
     let rs = r
@@ -76,13 +88,12 @@ pub(in crate::scene) fn tree_equals_walk(r: &Renderer, scene: &Scene) -> Result<
                 small: r.small_object_cull(&cam),
                 occlusion: r.occlusion_eye(&cam),
             };
-            let mut culls = CameraCulls::default();
-            let tree = r.cull_scene(scene, rs, (&view, &[]), &mut culls);
-            let tree: Vec<u32> = tree.into_iter().map(|(id, _, _)| id).collect();
-            let walked = walk(r, scene, rs, &view);
-            if (&tree, culls) != (&walked.0, walked.1) {
+            let tree = culled(r, scene, &view);
+            let mut walked = walk(r, scene, rs, &view);
+            walked.0.sort_unstable();
+            if tree != walked {
                 let at = (cam.position, mask);
-                return Err(format!("{at:?}: tree {tree:?} {culls:?}, walk {walked:?}"));
+                return Err(format!("{at:?}: tree {tree:?}, walk {walked:?}"));
             }
         }
     }
@@ -130,9 +141,7 @@ fn gpu_a_static_prop_moved_out_of_view_or_hidden_by_its_lod_is_culled_as_the_wal
         small: r.small_object_cull(&cam),
         occlusion: None,
     };
-    let mut culls = CameraCulls::default();
-    let kept = r.cull_scene(&scene, rs, (&view, &[]), &mut culls);
-    let kept: Vec<u32> = kept.into_iter().map(|(id, _, _)| id).collect();
+    let (kept, culls) = culled(&r, &scene, &view);
     assert!(
         !kept.contains(&moved) && !kept.contains(&grouped),
         "{kept:?}"

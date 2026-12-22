@@ -56,5 +56,6 @@ pub fn share_world(host: &mut CaptureHost, world: &GameWorld, width: u32, height
             *world.script_manager().graphics_cell().borrow(),
             display_scale,
         );
+        renderer.apply_hardware_rays(&world.resources.application.borrow());
     }
 }

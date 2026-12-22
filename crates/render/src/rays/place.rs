@@ -2,11 +2,13 @@
 //! a buffer short of room grows by a GPU copy.
 
 use super::build::Node;
-use super::gpu::{fits, groups, limit, Gpu, GpuTree, Refused, NODE, STORAGE};
+use super::gpu::{fits, limit, tri_usage, Gpu, GpuTree, Refused, NODE, STORAGE};
+use super::hardware::{Geometry, Top};
 use super::mesh::{MeshTree, Tri, TriUv};
-use super::top::{self, Bases, Header, Instance, Placed, NONE};
+use super::top::{self, Bases, Header, Instance, Place, Placed, Root, NONE};
 use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
 use crate::scene::MeshHandle;
+use rusty_components::mesh::MeshRevision;
 
 fn write<T: bytemuck::Pod>(queue: &wgpu::Queue, b: &wgpu::Buffer, at: u32, items: &[T]) {
     if !items.is_empty() {
@@ -53,7 +55,7 @@ impl GpuTree {
             top: statics.root,
             instances: past.instance,
             moving: NONE,
-            pad: 0,
+            first: past.instance,
         };
         let header = bytemuck::bytes_of(&self.header_value);
         queue.counted_write_buffer(&self.header, 0, header);
@@ -61,20 +63,38 @@ impl GpuTree {
         let node = if appended { self.after.node } else { end };
         self.after = Bases { node, ..past };
         self.moving_written = false;
+        self.build(gpu, &[], (Top::Statics, &statics.places));
         Ok(true)
+    }
+
+    /// The hardware's structures after the buffers; the shader's path if they fail.
+    fn build(&mut self, gpu: Gpu, joined: &[(MeshHandle, MeshRevision)], top: (Top, &[Place])) {
+        let Some(mut held) = self.hardware.take() else {
+            return;
+        };
+        let geometry = Geometry {
+            tris: &self.tris,
+            roots: &self.roots,
+            joined,
+        };
+        let built = held.build((gpu.0, gpu.1), geometry, &[top]);
+        let grown = gpu.2.held(built);
+        self.hardware = grown.map(|_| held);
+        if grown != Some(false) {
+            self.regroup(gpu);
+        }
     }
 
     /// The growths it took.
     pub(super) fn moving(
         &mut self,
         gpu: Gpu,
-        meshes: &[(MeshHandle, &MeshTree)],
+        meshes: &[(MeshHandle, MeshRevision, &MeshTree)],
         placed: &[Placed],
     ) -> Result<u32, Refused> {
         let (mut node, mut tri) = (self.after.node, self.tris_used);
-        for &(handle, tree) in meshes {
-            self.roots
-                .insert(handle, tree.nodes.first().map(|n| (node, *n)));
+        for &(handle, _, tree) in meshes {
+            self.roots.insert(handle, Root::of(tree, node, tri));
             node += tree.nodes.len() as u32;
             tri += tree.tris.len() as u32;
         }
@@ -90,7 +110,7 @@ impl GpuTree {
         let grown = self.grow(gpu, need)?;
         let queue = gpu.1;
         let (mut node, mut tri) = (self.after.node, self.tris_used);
-        for &(_, tree) in meshes {
+        for &(_, _, tree) in meshes {
             let rebased: Vec<Node> = tree
                 .nodes
                 .iter()
@@ -116,12 +136,15 @@ impl GpuTree {
         queue.counted_write_buffer(&self.moving_header, 0, bytemuck::bytes_of(&header));
         (self.after.node, self.tris_used) = (at.node, tri);
         self.moving_written = true;
+        let joined: Vec<_> = meshes.iter().map(|&(h, rev, _)| (h, rev)).collect();
+        self.build(gpu, &joined, (Top::Movers, &moving.places));
         Ok(grown)
     }
 
     /// 1 when one grew; refused, unchanged, past the limit.
-    fn grow(&mut self, (device, queue, layout): Gpu, need: Need) -> Result<u32, Refused> {
-        let limit = limit(device);
+    fn grow(&mut self, gpu: Gpu, need: Need) -> Result<u32, Refused> {
+        let (device, queue, _) = gpu;
+        let (limit, tri_usage) = (limit(device), tri_usage(self.path()));
         let Self {
             nodes,
             tris,
@@ -152,22 +175,17 @@ impl GpuTree {
             let made = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(name),
                 size: grown,
-                usage: STORAGE,
+                usage: match *name {
+                    "triangles" => tri_usage,
+                    _ => STORAGE,
+                },
                 mapped_at_creation: false,
             });
             encoder.counted_copy_buffer_to_buffer((b, 0), (&made, 0), b.size());
             **b = made;
         }
         queue.counted_submit(std::iter::once(encoder.finish()));
-        let storage = [
-            &self.nodes,
-            &self.tris,
-            &self.uvs,
-            &self.instances,
-            &self.faces,
-        ];
-        let headers = (&self.header, &self.moving_header);
-        (self.group, self.moving_group) = groups(device, layout, headers, storage);
+        self.regroup(gpu);
         Ok(1)
     }
 }

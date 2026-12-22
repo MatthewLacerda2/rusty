@@ -1015,10 +1015,13 @@ path and compares every file; then runs each `scenarios/*.lua` as `play` does, o
 the project's startup scene, replays the demo each run recorded (a step of its
 own, `scenario <name>'s demo replays`, results in `cache/test/<scenario>/replay/`:
 one that diverges fails, since a scenario's every act on the world is recorded),
-and takes the shots. It prints one `ok`/`FAIL` line per
+and takes the shots. A shot is drawn in edit mode through the main camera, moved
+to the shot's pose, with every other screen camera off (render-texture cameras stay on),
+so each shot has the main camera's lens and post-processing. It prints one `ok`/`FAIL` line per
 step and exits 1 when one failed. Results go to the project's `cache/test/<scenario>/`
 (`results.json`, `console.log`) and the shots to `cache/test/shots/<name>.png`; open
-them with `Read`. A shot fails only when it is all one colour: rendering changes too
+them with `Read`. A shot fails only when it is all one colour, or the same bytes as
+another PNG there (a scenario's included), and then both are named: rendering changes too
 often for a golden image to hold, so the shots are for looking. Without a GPU or
 lavapipe a shot is logged as skipped, as every GPU test skips. The same command runs
 locally, in a worktree and in a cloud session: every clone has `games/`, and each
@@ -1301,9 +1304,10 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   `.pipelines`, `.blur` (the backdrop chain alone), `.groups` and `.encode`; the
   UI records into the last camera's commands, whose submit is `render.submit`.
   **So is the camera's solids stage**: `render.solids.cull` (finding the retained
-  objects the camera keeps), `.items` (their draw items: probes, proxy volumes,
-  motion history; mesh particles and the outline's bounds), `.batch` (sorting and
-  grouping the items into batches, and packing them) and `.upload` (writing the
+  objects the camera keeps), `.items` (gathering the kept statics' instances into their
+  batches; the draw items of every other object: probes, proxy volumes, motion history;
+  mesh particles and the outline's bounds), `.batch` (sorting and grouping the items,
+  joining them to the statics' batches, and packing them) and `.upload` (writing the
   instances, joints and object table to the GPU).
   A CPU part is sampled on every frame its stage ran, zero on one that did not
   lap it (`.encode` on a frame that drew no screen UI), so its row is its
@@ -1641,6 +1645,7 @@ every binary's open makes them.
     | `render.clustered_lights` | the point, spot and area lights in the cluster lists (the global group, bindings 8, 9) | every cluster's light range empty (the lights stay at binding 7); the decal lists stay, and so do the lamps' shadow tiles in the atlas: `render.shadows` takes those |
     | `render.ssao` | the SSAO pass, in every view (the Scene view's too) | the 1x1 white AO, as with `option.ssao=false` |
     | `render.ssil` | the SSIL pass, in every view (the Scene view's too) | no indirect term, as with `option.ssil=false` |
+    | `render.hardware_rays` | the GPU's ray tracing hardware under SSR's *Mixed* rays, where it has any | the same rays walked in the shader. The one switch that changes a pipeline and a bind group layout: the walk's compiles on its first frame, in the warm-up. A game that calls `Debug.SetHardwareRays` overrides it |
 
   Each takes `true` or `false`. The editor round takes the quality fields and
   the switches as the game rounds do; for SSAO and SSIL in its rows, use the

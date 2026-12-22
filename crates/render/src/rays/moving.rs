@@ -12,6 +12,7 @@ use super::top::Placed;
 use super::{camera_layers, RayTree, Rebuilt, Resident};
 use crate::scene::{MeshHandle, RenderObject, RenderScene};
 use crate::Renderer;
+use rusty_components::mesh::MeshRevision;
 use rusty_scene::{Scene, SceneId};
 
 #[derive(Default)]
@@ -166,8 +167,7 @@ impl Renderer {
 
     /// The growths it took; `None` when it must go whole.
     fn place_moving(&self, tree: &mut RayTree) -> Option<u32> {
-        let layout = self.retained.ray_layout(&self.device);
-        let gpu = (&self.device, &self.queue, layout);
+        let gpu = (&self.device, &self.queue, &self.retained.ray_support);
         let missing = tree.missing(&tree.moving.placed);
         let RayTree {
             meshes,
@@ -175,8 +175,8 @@ impl Renderer {
             gpu: held,
             ..
         } = tree;
-        let joined: Vec<(MeshHandle, &MeshTree)> = (missing.iter())
-            .filter_map(|h| meshes.get(h).map(|(_, t)| (*h, t)))
+        let joined: Vec<(MeshHandle, MeshRevision, &MeshTree)> = (missing.iter())
+            .filter_map(|h| meshes.get(h).map(|(rev, t)| (*h, *rev, t)))
             .collect();
         held.as_mut()?.moving(gpu, &joined, &moving.placed).ok()
     }

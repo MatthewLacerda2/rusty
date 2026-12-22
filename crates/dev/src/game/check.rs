@@ -1,9 +1,13 @@
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use super::{generate, tree, Game, Params, SHOTS};
 use crate::harness::Harness;
 use crate::scenario;
 use rusty_core::project::{boot_scene, Access, Opened};
+use rusty_scene::camera::screen_cameras;
+use rusty_scene::Scene;
 
 fn test_dir(out: &Path) -> PathBuf {
     out.join("cache").join("test")
@@ -142,7 +146,10 @@ end
 fn shots(out: &Path, scene: &str, opened: &Opened, report: &mut Report) -> Result<(), String> {
     let dir = test_dir(out).join("shots");
     let harness = Harness::in_user_workspace(&dir, scene, opened.settings.clone())?;
-    let run = scenario::run_code(harness, SHOTS_SCENARIO, SHOTS)?;
+    let world = harness.world.borrow().scene().clone();
+    let run = main_camera_alone(&world, || {
+        scenario::run_code(harness, SHOTS_SCENARIO, SHOTS)
+    })?;
     report.step(
         run.passed,
         format!("shots ({})", run.results_path.display()),
@@ -154,8 +161,8 @@ fn shots(out: &Path, scene: &str, opened: &Opened, report: &mut Report) -> Resul
         .filter(|p| p.extension().is_some_and(|x| x == "png"))
         .collect();
     pngs.sort();
-    for png in pngs {
-        let flat = one_colour(&png)?;
+    for png in &pngs {
+        let flat = one_colour(png)?;
         let verdict = if flat {
             "is all one colour"
         } else {
@@ -163,7 +170,51 @@ fn shots(out: &Path, scene: &str, opened: &Opened, report: &mut Report) -> Resul
         };
         report.step(!flat, format!("shot {} {verdict}", png.display()));
     }
+    for (first, again) in same_bytes(&pngs)? {
+        let (first, again) = (first.display(), again.display());
+        report.step(
+            false,
+            format!("shots {first} and {again} are the same image"),
+        );
+    }
     Ok(())
+}
+
+/// Runs `shoot` with the main camera, which the shots move, as the only screen camera
+/// on: any other would draw over it. The others are on again afterwards.
+fn main_camera_alone<T>(scene: &RefCell<Scene>, shoot: impl FnOnce() -> T) -> T {
+    let others: Vec<u32> = screen_cameras(&scene.borrow())
+        .into_iter()
+        .skip(1)
+        .collect();
+    switch_cameras(&mut scene.borrow_mut(), &others, false);
+    let shot = shoot();
+    switch_cameras(&mut scene.borrow_mut(), &others, true);
+    shot
+}
+
+fn switch_cameras(scene: &mut Scene, ids: &[u32], on: bool) {
+    for &id in ids {
+        if let Some(mut camera) = scene.world.camera_mut(id) {
+            camera.active = on;
+        }
+    }
+}
+
+/// Each file whose bytes an earlier one already has, after that earlier one.
+fn same_bytes(files: &[PathBuf]) -> Result<Vec<(&Path, &Path)>, String> {
+    let mut seen: BTreeMap<Vec<u8>, &Path> = BTreeMap::new();
+    let mut same = Vec::new();
+    for file in files {
+        let bytes = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
+        match seen.get(&bytes) {
+            Some(first) => same.push((*first, file.as_path())),
+            None => {
+                seen.insert(bytes, file);
+            }
+        }
+    }
+    Ok(same)
 }
 
 fn one_colour(path: &Path) -> Result<bool, String> {
@@ -175,47 +226,5 @@ fn one_colour(path: &Path) -> Result<bool, String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{compared_differences, one_colour};
-
-    fn png(name: &str, image: &image::RgbaImage) -> std::path::PathBuf {
-        let path = rusty_test_support::temp::dir().join(name);
-        image.save(&path).unwrap();
-        path
-    }
-
-    #[test]
-    fn a_flat_image_is_one_colour_and_one_differing_pixel_is_not() {
-        let mut image = image::RgbaImage::from_pixel(8, 4, image::Rgba([0, 0, 0, 255]));
-        assert!(one_colour(&png("flat.png", &image)).unwrap());
-        image.put_pixel(7, 3, image::Rgba([0, 0, 1, 255]));
-        assert!(!one_colour(&png("dot.png", &image)).unwrap());
-    }
-
-    #[test]
-    fn a_scenes_bake_reports_are_left_out_and_everything_else_is_compared() {
-        let dir = rusty_test_support::temp::dir().join("bake-reports");
-        let differing = [
-            std::path::PathBuf::from("assets/scenes/x.scene.bake/probes.json"),
-            std::path::PathBuf::from("assets/scenes/x.scene.bake/sub/probes.json"),
-            std::path::PathBuf::from("assets/bread.bake/probes.json"),
-            std::path::PathBuf::from("assets/scenes/x.scene.lighting.json"),
-        ];
-        for (side, text) in [("a", "1"), ("b", "2")] {
-            for rel in &differing {
-                let path = dir.join(side).join(rel);
-                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-                std::fs::write(path, text).unwrap();
-            }
-        }
-        let differ = compared_differences(&dir.join("a"), &dir.join("b")).unwrap();
-        assert_eq!(differ, &differing[2..], "the reports alone are left out");
-    }
-
-    #[test]
-    fn a_file_that_is_no_png_is_an_error() {
-        let path = rusty_test_support::temp::dir().join("broken.png");
-        std::fs::write(&path, b"not a png").unwrap();
-        assert!(one_colour(&path).is_err());
-    }
-}
+#[path = "check_tests.rs"]
+mod tests;
