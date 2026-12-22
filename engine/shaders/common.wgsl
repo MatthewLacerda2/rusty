@@ -81,12 +81,12 @@ struct LightingUniforms {
     dir_lights: array<DirectionalLight, 4>,
     num_dir_lights: u32,
     sky_textured: f32,
-    env_reflection: f32,
     diffuse_wrap: f32,
     baked_specular: f32,
     shadowmask: f32,
     masks_bound: f32,
     // Scalars: a vec3 would align to 16 and move `refl_probes`.
+    baked_specular_pad_b: f32,
     baked_specular_pad_c: f32,
     refl_probes: array<ReflectionProbe, 32>,
 };

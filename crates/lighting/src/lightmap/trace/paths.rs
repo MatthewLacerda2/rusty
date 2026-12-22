@@ -1,10 +1,12 @@
-use std::f32::consts::PI;
+use std::f32::consts::{PI, TAU};
 
 use glam::{Vec3, Vec4};
 
 use super::super::rng::Rng;
+use super::emitter::Emitter;
 use super::sources::Picks;
-use super::{TexelLight, Tracer, SURFACE_OFFSET};
+use super::{clamp_indirect, TexelLight, Tracer, SURFACE_OFFSET, T_MIN};
+use rusty_scene::lighting::sh::Sh9;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(in crate::lightmap) struct Paths {
@@ -93,4 +95,110 @@ impl Tracer<'_> {
             mask: self.mask(origin).to_array(),
         }
     }
+
+    /// A light probe's radiance, all but the lamps' direct light.
+    pub(in crate::lightmap) fn probe(
+        &self,
+        position: Vec3,
+        (rays, bounces): (u32, u32),
+        rng: &mut Rng,
+    ) -> Sh9 {
+        let (mut sh, mut picks) = (Sh9::zero(), Picks::default());
+        let lamps = self.emitters_around(position);
+        let rays = rays.max(1);
+        let turn = (rng.next_f32(), rng.next_f32());
+        let mut add = |dir: Vec3, radiance: Vec3, weight: f32| {
+            // One bad material or lamp loses its rays, never the whole probe.
+            if radiance.is_finite() {
+                sh.add_sample(dir, radiance, weight / rays as f32);
+            }
+        };
+        for i in 0..rays {
+            if let Some((dir, seen)) = self.emitter_seen(position, &lamps, rng) {
+                add(dir, seen, 1.0);
+            }
+            let dir = sphere_point(i, rays, turn);
+            let seen = self.seen((position, dir), bounces.max(1), &lamps, rng, &mut picks);
+            add(dir, seen, 1.0 / SPHERE_PDF);
+        }
+        sh
+    }
+
+    /// Every emitter, however far: a probe's few rays would else find a small one by luck.
+    fn emitters_around(&self, point: Vec3) -> Around {
+        let mut total = 0.0;
+        let weigh = |e: &Emitter| {
+            let w = f64::from(e.weight_around(point));
+            total += if w.is_finite() { w } else { 0.0 };
+            total
+        };
+        Around {
+            upto: self.sources.emitters.iter().map(weigh).collect(),
+        }
+    }
+
+    fn emitter_seen(&self, point: Vec3, lamps: &Around, rng: &mut Rng) -> Option<(Vec3, Vec3)> {
+        let k = lamps.pick(rng)?;
+        let emitter = &self.sources.emitters[k];
+        let u = [rng.next_f32(), rng.next_f32(), rng.next_f32()];
+        let (dir, d, cos_emit) = emitter.aim(point, u)?;
+        let hidden = (self.rays).occluded_by(point, dir, (T_MIN, d), |i| self.rays.tris[i].seen);
+        let pdf = lamps.chance(k) * emitter.pdf(d, cos_emit) + SPHERE_PDF;
+        (!hidden).then(|| (dir, emitter.radiance() / pdf))
+    }
+
+    fn seen(
+        &self,
+        (point, dir): (Vec3, Vec3),
+        bounces: u32,
+        lamps: &Around,
+        rng: &mut Rng,
+        picks: &mut Picks,
+    ) -> Vec3 {
+        let Some(hit) = self.rays.closest(point, dir, T_MIN, f32::MAX) else {
+            return self.sky(dir);
+        };
+        let Some((at, normal, m)) = self.surface(&hit, dir) else {
+            return Vec3::ZERO;
+        };
+        let glow = self.glow(&hit, point, dir, SPHERE_PDF, |k| lamps.chance(k));
+        let lit = self.next_event(at, normal, (true, bounces > 1), rng, picks);
+        let (further, _) = self.walk((at, normal, m.albedo), 1..bounces, rng, picks);
+        glow + clamp_indirect(m.albedo * lit.0 / PI + further)
+    }
+}
+
+/// The emitters' pick weights at one point, summed up to each.
+struct Around {
+    upto: Vec<f64>,
+}
+
+impl Around {
+    fn total(&self) -> f64 {
+        self.upto.last().copied().unwrap_or(0.0)
+    }
+
+    fn pick(&self, rng: &mut Rng) -> Option<usize> {
+        let at = f64::from(rng.next_f32()) * self.total();
+        Some(self.upto.partition_point(|&u| u <= at)).filter(|&k| k < self.upto.len())
+    }
+
+    fn chance(&self, k: usize) -> f32 {
+        let before = k.checked_sub(1).map_or(0.0, |j| self.upto[j]);
+        match self.total() > 0.0 {
+            true => ((self.upto[k] - before) / self.total()) as f32,
+            false => 0.0,
+        }
+    }
+}
+
+const SPHERE_PDF: f32 = 1.0 / (2.0 * TAU);
+
+/// A golden-angle spiral; `turn`, in 0..1, moves all `n` points, so their mean over it is exact.
+fn sphere_point(i: u32, n: u32, turn: (f32, f32)) -> Vec3 {
+    const GOLDEN: f64 = 0.618_033_988_749_894_9;
+    let y = 1.0 - 2.0 * (i as f32 + turn.0) / n as f32;
+    let phi = TAU * ((f64::from(i) * GOLDEN).fract() as f32 + turn.1);
+    let r = (1.0 - y * y).max(0.0).sqrt();
+    Vec3::new(r * phi.cos(), y, r * phi.sin())
 }

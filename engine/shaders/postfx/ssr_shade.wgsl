@@ -113,9 +113,6 @@ fn probe_blend(slot: u32) -> u32 {
 // The forward pass's environment reflection (`forward::reflection`) over the rays' bindings,
 // along `R` at `roughness`: the object's own probe blend, else the fallback probe or the sky.
 fn environment(slot: u32, p: vec3<f32>, R: vec3<f32>, n: vec3<f32>, roughness: f32, baked: vec2<f32>) -> vec3<f32> {
-    if (rays_lighting.env_reflection < 0.5) {
-        return vec3<f32>(0.0);
-    }
     let k = unpack_blend(probe_blend(slot));
     let first = rays_lighting.refl_probes[probe_slot(k.first)];
     let second = rays_lighting.refl_probes[probe_slot(k.second)];

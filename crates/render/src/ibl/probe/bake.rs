@@ -1,27 +1,10 @@
 use glam::Vec3;
 
-use super::bounce::BakedDirect;
 use super::capture::ProbeCapture;
 use crate::ibl::cube_sample::{face_uv, FaceProjections};
-use crate::{CubemapCapture, CubemapFace, Renderer};
+use crate::{CubemapCapture, CubemapFace};
 use rusty_scene::lighting::sh::Sh9;
-use rusty_scene::{AmbientRadiance, Scene};
-
-/// In texels per face: an L2 SH keeps three bands, so a small cube already over-samples it.
-pub const DEFAULT_BAKE_RESOLUTION: u32 = 32;
-
-impl Renderer {
-    /// A test hook: the probe tests bake one probe, direct light only.
-    pub fn bake_probe(&mut self, scene: &Scene, position: Vec3, resolution: u32) -> Sh9 {
-        let capture = self.capture_light_probe(scene, position, resolution, false);
-        project_light_probe(&capture, scene.drawn_ambient().radiance())
-    }
-
-    /// A test hook: the dev bake's step tests.
-    pub fn bake_probes(&mut self, scene: &mut Scene, resolution: u32, direct: BakedDirect) {
-        self.bake_probes_multibounce(scene, resolution, direct);
-    }
-}
+use rusty_scene::AmbientRadiance;
 
 /// A test hook: the bake and HDR tests project synthetic captures.
 pub fn project_cubemap(capture: &CubemapCapture) -> Sh9 {
@@ -68,3 +51,6 @@ fn texel_solid_angle(u: f32, v: f32, res: u32) -> f32 {
 #[cfg(test)]
 #[path = "bake_tests.rs"]
 mod probe_bake_tests;
+#[cfg(test)]
+#[path = "hdr_finite_tests.rs"]
+mod probe_hdr_finite_tests;

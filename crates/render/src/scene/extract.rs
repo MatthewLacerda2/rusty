@@ -44,7 +44,6 @@ impl Renderer {
             revision: self.retained.inputs,
             lightmaps_layout: self.lightmaps.layout(),
             static_only: self.capture.static_only,
-            probe_bounce: self.capture.probe_bounce,
             density_view: self.density_view,
         }
     }

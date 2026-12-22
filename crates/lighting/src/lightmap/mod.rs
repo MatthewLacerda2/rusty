@@ -1,5 +1,5 @@
 //! Baked lightmaps for static meshes with a second UV: a CPU path tracer bakes bounce, sky,
-//! emission and `Baked` lights' direct light per texel; dynamic objects keep the light probes.
+//! emission and `Baked` lights' direct light per texel, and the light probes.
 //! `rays` and `raster` are shared with `lighting::mesh_maps`.
 //!
 //! The CPU bake is a pure function of (scene, settings, seed), on any thread count. The GPU's
@@ -13,7 +13,7 @@ mod filter;
 mod input;
 mod lights;
 mod pages;
-mod probe_direct;
+mod probe;
 mod progress;
 mod raster;
 mod rays;
@@ -42,7 +42,10 @@ pub use input::{BakeLight, BakeMesh, BakeRun, BakeScene, LightShape, MapAverage,
 pub use lights::area::AreaShape;
 pub use lights::{assign_channels, taken_lights, MaskChannels, TakenLights, MASK_CHANNELS};
 pub use pages::{colour_page, direction_levels, direction_page, level_count, levels, mask_levels};
-pub use probe_direct::{baked_direct_sh, mixed_occlusion, probe_direct};
+pub use probe::{bake_probes, ProbeLight};
+// Test hooks.
+#[doc(hidden)]
+pub use probe::{baked_direct_sh, mixed_occlusion};
 pub use progress::{BakeObserver, BakeProgress};
 pub use raster::TexelPoint;
 pub use raster::{lightmap_size, MIN_RESOLUTION};

@@ -4,7 +4,6 @@ use serde_json::{json, Value};
 
 use super::{entity_name, point, Kind, Report, Stages, TOP};
 use crate::bake::steps::Stage;
-use rusty_render::DEFAULT_BAKE_RESOLUTION;
 use rusty_scene::lighting::probe::{ProbeVolume, BLEND_PROBES};
 use rusty_scene::Scene;
 
@@ -15,7 +14,7 @@ pub const FAR: f32 = 8.0;
 #[derive(Debug, Default)]
 pub struct Timeline {
     last: Option<(Stage, Instant)>,
-    pub bounces: Vec<Duration>,
+    pub light: Duration,
     pub reflections: Vec<Duration>,
 }
 
@@ -28,31 +27,34 @@ impl Timeline {
         let Some((was, at)) = self.last.replace((stage, now)) else {
             return;
         };
-        let (list, i) = match was {
-            Stage::Light { bounce, .. } => (&mut self.bounces, bounce.max(1) as usize - 1),
-            Stage::Reflection { done, .. } => (&mut self.reflections, done),
-            Stage::Done => return,
-        };
-        if list.len() <= i {
-            list.resize(i + 1, Duration::ZERO);
+        let took = now.saturating_duration_since(at);
+        match was {
+            Stage::Light { .. } => self.light += took,
+            Stage::Reflection { done, .. } => {
+                let list = &mut self.reflections;
+                list.resize(list.len().max(done + 1), Duration::ZERO);
+                list[done] += took;
+            }
+            Stage::Done => {}
         }
-        list[i] += now.saturating_duration_since(at);
     }
 
     pub fn stages(&self) -> (Stages, Stages) {
         let (mut light, mut reflection) = (Stages::start(), Stages::start());
-        for (b, took) in self.bounces.iter().enumerate() {
-            light.push(&format!("bounce {}", b + 1), *took);
-        }
+        light.push("trace", self.light);
         reflection.push("capture", self.reflections.iter().sum());
         (light, reflection)
     }
 }
 
-pub fn keep_both(scene: &Scene, path: &str, timeline: &Timeline) {
+/// The reflection probes' only when they were baked, so a skipped bake leaves their last one.
+pub fn keep_both(scene: &Scene, path: &str, timeline: &Timeline, reflections: bool) {
     let (light, reflection) = timeline.stages();
     let print = scene_fingerprint(scene);
     super::keep(path, report(scene, &light, print));
+    if !reflections {
+        return;
+    }
     let dir = crate::bake::reflection::reflection_dir(path);
     let times = &timeline.reflections;
     super::keep(
@@ -69,13 +71,18 @@ pub fn report(scene: &Scene, stages: &Stages, scene_print: u64) -> Report {
     // Plus 16 bytes: the `Vec4` shadowmask occlusion each probe carries beside its SH.
     let per_probe = std::mem::size_of::<rusty_scene::lighting::sh::Sh9>() + 16;
     let output = (probes.len() * per_probe) as u64;
-    let settings = json!({ "resolution": DEFAULT_BAKE_RESOLUTION, "blendProbes": BLEND_PROBES });
+    let s = scene.lighting_settings.lightmaps.sanitized();
+    let settings = json!({
+        "samples": s.probe_sample_count(),
+        "bounces": s.bounces,
+        "seed": s.seed,
+        "blendProbes": BLEND_PROBES,
+    });
     let (min, max) = bounds(volume);
     Report::new(Kind::Probes, stages, settings, fingerprint, output).with(json!({
         "count": probes.len(),
         "manual": probes.iter().filter(|p| p.manual).count(),
         "bounds": { "min": min.map(point), "max": max.map(point) },
-        "bounces": stages.to_json(),
         "sampling": if volume.grid().is_some() { "grid" } else { "nearest" },
         "farObjects": far_objects(scene, volume),
     }))

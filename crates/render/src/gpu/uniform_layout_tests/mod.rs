@@ -105,10 +105,6 @@ fn lighting_uniform_matches_wgsl_layout() {
         ),
         ("sky_textured", offset_of!(LightingUniform, sky_textured)),
         (
-            "env_reflection",
-            offset_of!(LightingUniform, env_reflection),
-        ),
-        (
             "baked_specular",
             offset_of!(LightingUniform, baked_specular),
         ),

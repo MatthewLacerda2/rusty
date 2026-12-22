@@ -3,13 +3,7 @@ use crate::bake::steps::Stage;
 
 #[test]
 fn a_probe_step_with_nothing_to_bake_says_nothing() {
-    let light = |total| {
-        stage_progress(Stage::Light {
-            bounce: 1,
-            done: 0,
-            total,
-        })
-    };
+    let light = |total| stage_progress(Stage::Light { done: 0, total });
     let reflection = |total| stage_progress(Stage::Reflection { done: 0, total });
     assert_eq!((light(0), reflection(0)), (None, None));
     assert_eq!(
