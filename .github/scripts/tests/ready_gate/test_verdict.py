@@ -80,7 +80,7 @@ class Stamps(unittest.TestCase):
     def test_a_test_part_is_stamped_only_when_none_of_its_runs_failed(self):
         parts = list(RECIPES.parts)
         self.assertEqual(gate_stamp.passed_parts("", parts), parts)
-        self.assertEqual(gate_stamp.passed_parts(", dev2, doc (dev)", parts), ["default", "dev1", "dev3", "dev4"])
+        self.assertEqual(gate_stamp.passed_parts(", dev2, doc (dev)", parts), [p for p in parts if p not in ("dev2", "doc")])
         self.assertEqual(gate_stamp.passed_parts(", doc (default)", ["doc"]), [])
 
     def test_every_makefile_failure_label_names_a_part(self):

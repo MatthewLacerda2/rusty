@@ -60,19 +60,12 @@ impl Renderer {
 
 async fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
     let adapter = pick_adapter(instance()).await?;
-    let descriptor = descriptor(&adapter, "Headless Screenshot Device");
+    let descriptor =
+        super::limits::descriptor(&adapter, WANTED, Some("Headless Screenshot Device"));
     adapter.request_device(&descriptor).await.ok()
 }
 
-fn descriptor(adapter: &wgpu::Adapter, label: &'static str) -> wgpu::DeviceDescriptor<'static> {
-    let wanted = wgpu::Features::TIMESTAMP_QUERY | super::limits::OPTIONAL;
-    wgpu::DeviceDescriptor {
-        required_features: adapter.features() & wanted,
-        required_limits: super::limits::device_limits(),
-        label: Some(label),
-        ..Default::default()
-    }
-}
+const WANTED: wgpu::Features = wgpu::Features::TIMESTAMP_QUERY.union(super::limits::OPTIONAL);
 
 /// The adapter every headless device is made on, for a lightmap bake.
 #[cfg(feature = "dev")]
@@ -85,10 +78,12 @@ pub(crate) async fn bake_adapter() -> Option<wgpu::Adapter> {
 pub(crate) async fn bake_device(
     adapter: &wgpu::Adapter,
 ) -> Result<(wgpu::Device, wgpu::Queue), wgpu::RequestDeviceError> {
+    // It walks in the shader.
+    let wanted = WANTED.difference(crate::rays::hardware::FEATURE);
     let descriptor = wgpu::DeviceDescriptor {
         memory_hints: wgpu::MemoryHints::MemoryUsage,
         required_limits: super::limits::bake_limits(&adapter.limits()),
-        ..descriptor(adapter, "Lightmap Bake Device")
+        ..super::limits::descriptor(adapter, wanted, Some("Lightmap Bake Device"))
     };
     adapter.request_device(&descriptor).await
 }

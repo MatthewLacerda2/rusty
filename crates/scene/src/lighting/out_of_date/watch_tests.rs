@@ -7,7 +7,7 @@ use crate::Scene;
 use rusty_components::{LightComponent, LightMode, LightType, MaterialAsset, MaterialComponent};
 
 /// A static floor wearing material `stone`, a dynamic crate, a baked lamp, and a bake of it.
-fn baked() -> (Scene, [u32; 3]) {
+pub(super) fn baked() -> (Scene, [u32; 3]) {
     let mut scene = Scene::new();
     let floor = block(
         &mut scene,
@@ -45,14 +45,14 @@ thread_local! {
 }
 
 /// The kept watch's answer, held equal to a look from scratch.
-fn whats(scene: &Scene) -> Vec<(ChangeKind, String, String)> {
+pub(super) fn whats(scene: &Scene) -> Vec<(ChangeKind, String, String)> {
     let report = WATCH.with(|w| w.out_of_date(scene));
     assert_eq!(report, scene.lighting_out_of_date(), "kept equals fresh");
     let rows = report.changes.into_iter();
     rows.map(|c| (c.kind, c.name, c.what)).collect()
 }
 
-fn row(kind: ChangeKind, name: &str, what: &str) -> (ChangeKind, String, String) {
+pub(super) fn row(kind: ChangeKind, name: &str, what: &str) -> (ChangeKind, String, String) {
     (kind, name.into(), what.into())
 }
 

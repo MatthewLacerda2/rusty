@@ -54,12 +54,7 @@ impl Renderer {
 
         // 3. Create Device & Queue
         let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                required_features: adapter.features() & limits::WINDOW,
-                required_limits: limits::device_limits(),
-                label: None,
-                ..Default::default()
-            })
+            .request_device(&limits::descriptor(&adapter, limits::WINDOW, None))
             .await
             .map_err(|e| format!("failed to create a GPU device: {e}"))?;
 

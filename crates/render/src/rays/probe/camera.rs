@@ -7,6 +7,7 @@ use wgpu::util::DeviceExt;
 use super::counts::{per_ray, PerRay};
 use super::{dispatch, entry, group, probe, read, rw, storage, ProbeHit};
 use crate::gpu::ops::CountedQueue as _;
+use crate::rays::Path;
 use crate::timing::Stamps;
 use crate::Renderer;
 use rusty_scene::{Camera, Scene};
@@ -40,8 +41,10 @@ pub struct Measure {
     /// Writing the whole hit, 32 bytes a pixel.
     pub full_ms: f64,
     pub clock: Clock,
+    pub path: Path,
     pub pixels: u64,
     pub hit_pixels: u64,
+    /// The shader's walk's, on either path.
     pub per_ray: PerRay,
 }
 
@@ -72,7 +75,7 @@ fn eye(r: &Renderer, camera: &Camera, size: (u32, u32)) -> wgpu::Buffer {
 }
 
 /// Builds `scene`'s tree anew and traces each pixel of `size` from `camera`, lean and
-/// full, each the median of five, and counts a sample of the rays' work on the CPU
+/// full, each the median of five, counting a sample of rays' work on the CPU
 /// twin; `None` before the scene's first extract.
 pub fn measure(
     r: &mut Renderer,
@@ -85,21 +88,20 @@ pub fn measure(
     r.ray_tree(scene)?;
     r.queue.counted_submit(std::iter::empty());
     r.device.poll(wgpu::PollType::wait_indefinitely()).ok();
-    let build_ms = start.elapsed().as_secs_f64() * 1000.0;
+    let build_ms = start.elapsed().as_secs_f64() * 1e3;
     let tree = &r.retained.scene(scene.id())?.rays;
     let packed = tree.packed();
-    let (gpu_bytes, group_tree) = (tree.gpu_bytes(), tree.bind_group()?.clone());
+    let (gpu_bytes, path) = (tree.gpu_bytes(), tree.path()?);
+    let group_tree = tree.bind_group()?.clone();
     let timer = Stamps::new(&r.device, &r.queue);
     let mut clock = Clock::Gpu;
     let uniform = eye(r, camera, size);
     let pixels = u64::from(size.0) * u64::from(size.1);
     let groups = (size.0.div_ceil(8), size.1.div_ceil(8));
+    let eye_entry = entry(2, wgpu::BufferBindingType::Uniform);
     let mut time = |entry_point, binding, bytes| {
-        let io = [
-            entry(2, wgpu::BufferBindingType::Uniform),
-            entry(binding, storage(false)),
-        ];
-        let p = probe(r, entry_point, &io);
+        let io = [eye_entry, entry(binding, storage(false))];
+        let p = probe(r, path, entry_point, &io);
         let out = rw(r, "Ray Probe Out", pixels * bytes);
         let io = group(r, &p.io, &[(2, &uniform), (binding, &out)]);
         let run = || dispatch(r, &p, (&io, &group_tree), groups, timer.as_ref());
@@ -125,6 +127,7 @@ pub fn measure(
         lean_ms,
         full_ms,
         clock,
+        path,
         pixels,
         hit_pixels: depths.iter().filter(|&&t| t >= 0.0).count() as u64,
         per_ray: per_ray(&packed, inv_view_proj(camera, size), camera.position, size),

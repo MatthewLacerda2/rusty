@@ -6,7 +6,7 @@ use crate::gpu::draw_buffers::{FrameUpload, JointMatrix};
 use crate::lod::LodSelection;
 use crate::motion::MotionHistory;
 use crate::passes::outline::{outlined, OutlineBounds};
-use crate::scene::CameraSolids;
+use crate::scene::{CameraSolids, StaticRuns};
 use crate::{Frustum, Renderer};
 use glam::Vec3;
 use rusty_core::application::{Gizmo, SceneGizmos};
@@ -94,7 +94,7 @@ impl Renderer {
     ) -> SolidResources {
         let eye = (cam.position, cam.forward());
         let (mut opaque, mut transparent, mut joints) = (Vec::new(), Vec::new(), Vec::new());
-        let mut tested = Vec::new();
+        let (mut tested, mut statics) = (Vec::new(), StaticRuns::default());
         let hiz = self.hiz_culls(cam);
         let limits = self.device.limits();
         let binding = limits.max_storage_buffer_binding_size;
@@ -116,6 +116,7 @@ impl Renderer {
         let out = CameraSolids {
             opaque: &mut opaque,
             transparent: &mut transparent,
+            statics: &mut statics,
             joints: &mut joints,
             proxies: &mut proxies,
             lod,
@@ -126,7 +127,10 @@ impl Renderer {
         let outline_bounds = self.outline_bounds(scene, &ringed);
         self.lap("solids.items");
         SolidResources {
-            draws: self.upload_solids((opaque, transparent, order), (&joints, &proxies.data)),
+            draws: self.upload_solids(
+                (statics, opaque, transparent, order),
+                (&joints, &proxies.data),
+            ),
             culls,
             visible,
             mesh_particles,
@@ -139,7 +143,8 @@ impl Renderer {
 
     fn upload_solids(
         &mut self,
-        (opaque, mut transparent, order): (
+        (statics, opaque, mut transparent, order): (
+            StaticRuns,
             Vec<DrawItem>,
             Vec<(DrawItem, TransparentOrder)>,
             OpaqueOrder,
@@ -149,7 +154,11 @@ impl Renderer {
         transparent_order(&mut transparent);
         let transparent = transparent.into_iter().map(|(item, _)| item).collect();
         let records = &self.retained.records;
-        let draws = FrameDraws::build((opaque, transparent), records, (self.instancing, order));
+        let draws = FrameDraws::build(
+            (statics, opaque, transparent),
+            records,
+            (self.instancing, order),
+        );
         let uniforms = draws.pack();
         self.lap("solids.batch");
         self.draw_buffers.upload(

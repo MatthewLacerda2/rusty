@@ -9,10 +9,17 @@ pub(crate) fn limit_for_tests(bytes: Option<u64>) {
     super::gpu::LIMIT.set(bytes);
 }
 
+/// A frame's tree: its group, and the path whose pipelines take it.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Taken {
+    pub group: wgpu::BindGroup,
+    pub path: super::Path,
+}
+
 impl Renderer {
     /// Held as taken until released; `None` when refused or not yet extracted. With
     /// `moving`, the group walks the moving objects' top too, and otherwise empties it.
-    pub(crate) fn take_rays(&mut self, scene: &Scene, moving: bool) -> Option<wgpu::BindGroup> {
+    pub(crate) fn take_rays(&mut self, scene: &Scene, moving: bool) -> Option<Taken> {
         self.refresh_rays(scene.id(), scene)?;
         self.refresh_moving(scene.id(), scene, moving)?;
         let tree = &mut self.retained.scene_mut(scene.id())?.rays;
@@ -29,10 +36,14 @@ impl Renderer {
             return None;
         }
         tree.fallback_said = false;
-        match moving {
-            true => tree.moving_bind_group().cloned(),
-            false => tree.bind_group().cloned(),
-        }
+        let group = match moving {
+            true => tree.moving_bind_group(),
+            false => tree.bind_group(),
+        };
+        Some(Taken {
+            group: group?.clone(),
+            path: tree.path()?,
+        })
     }
 
     pub(crate) fn release_rays(&mut self) {

@@ -24,7 +24,7 @@ fn taa_box(map: &MapRef, z: f32) -> Scene {
     scene
 }
 
-/// Settled levels left out, drawn at `scale`.
+/// Levels left out once grown back to the need, drawn at `scale`.
 fn settled_at(scale: f32, map: &MapRef, scene: &Scene) -> u32 {
     let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
         return u32::MAX;
@@ -38,8 +38,12 @@ fn settled_at(scale: f32, map: &MapRef, scene: &Scene) -> u32 {
     for _ in 0..200 {
         let out = view.color_target_view().unwrap();
         r.render(&mut view, scene, &eye, &out, false);
+        if last.is_none() {
+            let most = r.gpu_textures[map].mips.expect("streamed").most;
+            r.stream_down(map, most);
+        }
         let now = dropped(&r, map);
-        if r.streaming.pending() == 0 && last == Some(now) {
+        if r.streaming.pending() == 0 && last == Some(now) && r.stream_counts().reads > 0 {
             return now;
         }
         last = Some(now);

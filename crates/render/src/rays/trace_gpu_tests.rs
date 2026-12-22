@@ -5,6 +5,7 @@ use super::fixtures::{rays, trs, Fixture};
 use super::probe::trace_tops;
 use super::top::{MORE, TOP_LEAF};
 use super::walk::trace_closest;
+use super::Path;
 use rusty_components::RenderFace;
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::Scene;
@@ -63,29 +64,35 @@ pub(super) fn level_with(moving: bool) -> Scene {
 }
 
 #[test]
-fn gpu_the_shader_hits_what_the_cpu_walk_hits() {
-    for (leaf, moving) in [(None, false), (Some(Leaf { max: 8, cost: 1.0 }), true)] {
-        TOP_LEAF.set(leaf);
-        let several = agrees(moving);
-        TOP_LEAF.set(None);
-        assert_eq!(
-            several,
-            leaf.is_some(),
-            "top leaves of one instance, or several"
-        );
+fn gpu_both_paths_hit_what_the_cpu_walk_hits() {
+    for path in [Path::Shader, Path::Hardware] {
+        for (leaf, moving) in [(None, false), (Some(Leaf { max: 8, cost: 1.0 }), true)] {
+            TOP_LEAF.set(leaf);
+            let several = agrees(path, moving);
+            TOP_LEAF.set(None);
+            assert_eq!(
+                several,
+                leaf.is_some(),
+                "top leaves of one instance, or several"
+            );
+        }
     }
 }
 
 /// Whether a top leaf held several instances; with `moving`, the cubes in the moving top.
-fn agrees(moving: bool) -> bool {
+fn agrees(path: Path, moving: bool) -> bool {
     let Some(mut r) = crate::test_gpu::headless_or_skip(8, 8) else {
         return TOP_LEAF.get().is_some();
     };
+    if !r.trace_through(path) {
+        return TOP_LEAF.get().is_some();
+    }
     let scene = level_with(moving);
     r.extract_scene(&scene);
     r.take_rays(&scene, moving).expect("fits");
     r.release_rays();
     let tree = r.ray_tree(&scene).expect("extracted");
+    assert_eq!(tree.path(), Some(path));
     assert_eq!(tree.moving_count(), if moving { 9 } else { 0 });
     let packed = tree.packed();
     assert!(packed.instances.len() >= 15, "every solid is traced");

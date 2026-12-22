@@ -28,6 +28,10 @@
 #   15:33-15:55 UTC, `azure.archive.ubuntu.com` and then `archive.ubuntu.com`
 #   over HTTP timed out on every index, so retrying one mirror could not pass.
 #   Timeouts are short so a dead mirror costs minutes, not a quarter-hour.
+#   A download gets `DOWNLOAD_LIMIT` seconds (150): a mirror that stalls is
+#   given up on well before a whole install's 600 s, and the next one is tried
+#   with the packages still to fetch. The `--fix-broken` install keeps its 600 s,
+#   since killing it halfway leaves dpkg broken.
 # - Either way it ends by asking dpkg whether every package asked for is
 #   installed, and fails naming the ones that are not: a mirror that answers
 #   `update` with warnings only (apt exits 0 on a failed fetch) or a half-done
@@ -39,6 +43,7 @@ shift 2
 packages=("$@")
 attempts=${ATTEMPTS:-3}
 pause=${PAUSE:-20}
+download_limit=${DOWNLOAD_LIMIT:-150}
 apt=(apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o "Dir::Cache::archives=$dir")
 # shellcheck disable=SC2206 # a glob list, split on purpose
 sources=(${APT_SOURCES:-/etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/*})
@@ -76,7 +81,7 @@ from_mirror() {
   for try in $(seq 1 "$attempts"); do
     if sudo timeout 180 "${apt[@]}" update \
       && { [ "$repair" = false ] || sudo timeout 600 "${apt[@]}" install -y --fix-broken; } \
-      && sudo timeout 600 "${apt[@]}" install -y --download-only "${packages[@]}"; then
+      && sudo timeout "$download_limit" "${apt[@]}" install -y --download-only "${packages[@]}"; then
       sudo "${apt[@]}" install -y --no-download "${packages[@]}"
       return 0
     fi
