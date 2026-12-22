@@ -99,7 +99,7 @@ impl ProbeArray {
         self.format
     }
 
-    /// As a real GPU would, where the device has BC. Call before any cube is resident.
+    /// As on a real GPU. Call before any cube is resident.
     #[cfg(test)]
     pub(crate) fn force_bc6h(&mut self, device: &wgpu::Device) {
         self.format = gpu::cube_format(device.features(), wgpu::DeviceType::DiscreteGpu);
