@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
+import subprocess
 import unittest
+from unittest import mock
 
 import gate_plan
 import gate_run
@@ -64,6 +66,28 @@ class Fallback(unittest.TestCase):
         self.assertEqual(commands["test-dev1"][0][-2:], ["test", "PART=dev1"])
         self.assertEqual(commands["fuzz-check"][0][-1], "FUZZ_CHECK=--if-changed")
         self.assertEqual(gate_run.steps(gate_plan.Plan(fallback="x"), RECIPES), gate_run.full(RECIPES))
+
+
+class Stamps(unittest.TestCase):
+    """A step leaves the stamp the ready hook asks for."""
+
+    def run_step(self, cmd: list[str], code: int) -> tuple[list, list]:
+        done = subprocess.CompletedProcess(cmd, code)
+        with mock.patch.object(gate_run.gate_stamp, "begin") as begin, \
+             mock.patch.object(gate_run.gate_stamp, "end") as end, \
+             mock.patch.object(gate_run.gate_stamp, "state", return_value="s"), \
+             mock.patch.object(gate_run.subprocess, "run", return_value=done), mock.patch("builtins.print"):
+            gate_run.run_step("test-dev1", [cmd], "1")
+        return begin.call_args_list, end.call_args_list
+
+    def test_a_narrowed_run_is_stamped_only_when_it_passes(self):
+        begun, ended = self.run_step(["cargo", "nextest"], 0)
+        self.assertEqual((len(begun), len(ended)), (1, 1))
+        self.assertEqual(ended[0].args[0], ["test-dev1"])
+        self.assertEqual(self.run_step(["cargo", "nextest"], 1)[1], [])
+
+    def test_a_make_verb_stamps_itself(self):
+        self.assertEqual(self.run_step(["make", "clippy"], 0), ([], []))
 
 
 class Summary(unittest.TestCase):

@@ -169,7 +169,7 @@ def skips_gpu(changed: list[str], sources: dict[str, str]) -> bool:
             return False
         tops.add(top)
     for top in tops:
-        uses = re.compile(rf"\bcrate::(?:{top}\b|\{{[^;]*\b{top}\b)")
+        uses = re.compile(rf"\b(?:crate|super)::(?:{top}\b|\{{[^;]*\b{top}\b)")
         own = (f"tests/{top}.rs", f"tests/{top}/")
         for file, text in sources.items():
             if not file.startswith("tests/") or file.startswith(own) or file == "tests/main.rs":

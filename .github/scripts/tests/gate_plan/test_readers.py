@@ -87,6 +87,7 @@ class Gpu(unittest.TestCase):
         self.assertFalse(self.skips("tests/streaming/mod.rs", tests__gpu__x="use crate::streaming::w;"))
         self.assertFalse(self.skips("tests/streaming/mod.rs", tests__gpu__x="use crate::{layout, streaming};"))
         self.assertFalse(self.skips("tests/streaming/mod.rs", tests__other="fn gpu_a() { crate::streaming::w(); }"))
+        self.assertFalse(self.skips("tests/streaming/mod.rs", tests__gpu__x="use super::super::streaming::w;"))
         self.assertFalse(self.skips("tests/streaming/a.rs", tests__streaming__a="fn gpu_b() {}"))
 
     def test_the_plan_leaves_them_out(self):
