@@ -2,7 +2,7 @@
 
 use glam::Vec3;
 
-use super::mode_tests::{frame, realtime, shown};
+use super::mode_tests::{frame, realtime, shown, uncompressed};
 use super::room_tests::RES;
 use crate::Renderer;
 use rusty_scene::{RefreshMode, Scene, TimeSlicing};
@@ -30,7 +30,7 @@ fn finishes_in(r: &mut Renderer, scene: &Scene, id: u32) -> usize {
 
 /// The frames left after `change`: 9 where the update goes on, 14 where it starts over.
 fn after(change: impl FnOnce(&mut Scene)) -> Option<usize> {
-    let mut r = crate::test_gpu::headless_or_skip(RES, RES)?;
+    let mut r = uncompressed()?;
     let (mut scene, id) = under_way(&mut r);
     change(&mut scene);
     Some(finishes_in(&mut r, &scene, id))
@@ -66,7 +66,7 @@ fn gpu_a_resolution_change_play_and_a_load_start_the_update_over() {
 
 #[test]
 fn gpu_a_render_asked_during_an_update_waits_for_the_next() {
-    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+    let Some(mut r) = uncompressed() else {
         return;
     };
     let (scene, first) = under_way(&mut r);
@@ -78,7 +78,7 @@ fn gpu_a_render_asked_during_an_update_waits_for_the_next() {
 
 #[test]
 fn gpu_an_every_frame_probe_that_always_moves_still_updates() {
-    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+    let Some(mut r) = uncompressed() else {
         return;
     };
     let mut scene = realtime(RefreshMode::EveryFrame);

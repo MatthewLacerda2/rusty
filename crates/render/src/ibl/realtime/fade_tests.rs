@@ -2,8 +2,7 @@
 
 use glam::Vec3;
 
-use super::mode_tests::{frame, realtime};
-use super::room_tests::RES;
+use super::mode_tests::{frame, realtime, uncompressed};
 use crate::{readback, RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_components::{MaterialAsset, MaterialComponent};
 use rusty_scene::{Camera, MeshComponent, RefreshMode, Scene};
@@ -62,7 +61,7 @@ fn old_weight(r: &Renderer) -> f32 {
 
 #[test]
 fn gpu_a_finished_update_fades_in_over_the_fade_time() {
-    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+    let Some(mut r) = uncompressed() else {
         return;
     };
     let mut scene = mirror(&mut r);
@@ -84,7 +83,7 @@ fn gpu_a_finished_update_fades_in_over_the_fade_time() {
 
 #[test]
 fn gpu_a_zero_fade_time_and_an_every_frame_unsliced_probe_swap_at_once() {
-    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+    let Some(mut r) = uncompressed() else {
         return;
     };
     let mut scene = mirror(&mut r);
@@ -101,10 +100,9 @@ fn gpu_a_zero_fade_time_and_an_every_frame_unsliced_probe_swap_at_once() {
 
 #[test]
 fn gpu_a_probe_with_room_for_one_cube_updates_over_it() {
-    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+    let Some(mut r) = uncompressed() else {
         return;
     };
-    r.reflection_probes.force_uncompressed();
     let mut scene = mirror(&mut r);
     // A fallback and the probe the eye is in are kept past any budget; 1 MiB then holds the
     // realtime probe's one 64-texel cube beside them, not two.

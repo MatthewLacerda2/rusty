@@ -1,12 +1,11 @@
 //! Each slicing mode through the frame: how many frames an update takes, and that the shown cube
 //! changes only at its end.
 
-use super::mode_tests::{frame, lamp_off, realtime, shown, DARKER};
-use super::room_tests::RES;
+use super::mode_tests::{frame, lamp_off, realtime, shown, uncompressed, DARKER};
 use rusty_scene::{RefreshMode, TimeSlicing};
 
 fn frames_to_show(slicing: TimeSlicing) -> Option<(usize, Vec<u32>)> {
-    let mut r = crate::test_gpu::headless_or_skip(RES, RES)?;
+    let mut r = uncompressed()?;
     let mut scene = realtime(RefreshMode::ViaScripting);
     let ask = |scene: &rusty_scene::Scene| scene.reflection_probes.request_render(0).unwrap();
     ask(&scene);

@@ -2,8 +2,7 @@
 
 use glam::Vec3;
 
-use super::mode_tests::{draw, frame, realtime, realtime_at, shown};
-use super::room_tests::RES;
+use super::mode_tests::{draw, frame, realtime, realtime_at, shown, uncompressed};
 use crate::Renderer;
 use rusty_scene::{RefreshMode, Scene};
 
@@ -48,7 +47,7 @@ fn order(r: &mut Renderer, scene: &Scene, ids: &[u32], budget: u32) -> Vec<usize
 
 #[test]
 fn gpu_one_face_a_frame_serves_the_longest_due_then_the_nearest() {
-    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+    let Some(mut r) = uncompressed() else {
         return;
     };
     let scene = three();
@@ -72,7 +71,7 @@ fn gpu_one_face_a_frame_serves_the_longest_due_then_the_nearest() {
 
 #[test]
 fn gpu_an_inactive_budget_renders_nothing_and_keeps_the_cubes() {
-    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+    let Some(mut r) = uncompressed() else {
         return;
     };
     let scene = three();

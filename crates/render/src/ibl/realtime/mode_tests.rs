@@ -126,3 +126,10 @@ fn gpu_a_via_scripting_probe_renders_only_when_asked_and_says_when_it_shows() {
     let dark = shown(&r, 0).unwrap();
     assert!(dark < lit * DARKER, "the asked render: {dark} < {lit}");
 }
+
+/// Uncompressed: no BC6H encoder to build.
+pub(super) fn uncompressed() -> Option<Renderer> {
+    let mut r = crate::test_gpu::headless_or_skip(RES, RES)?;
+    r.reflection_probes.force_uncompressed();
+    Some(r)
+}
