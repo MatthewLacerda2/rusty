@@ -15,7 +15,7 @@ class Record(unittest.TestCase):
         [(path, payload)] = fake.posted
         self.assertEqual(path, "repos/o/r/issues/9/comments")
         lines = payload["body"].splitlines()
-        self.assertEqual(lines[0], "Launch: claude-opus-5-5 (labelled `opus`)")
+        self.assertEqual(lines[0], f"Launch: {model.MODEL} (labelled `opus`)")
         self.assertEqual(model.parse_launch(lines[0]), model.Choice(model.MODEL, "labelled `opus`"))
         self.assertIn("Routine: https://claude.ai/code/routines/trig_new", lines)
         self.assertIn(f"Brief: {BRIEF['html_url']}", lines)
@@ -25,7 +25,7 @@ class Record(unittest.TestCase):
                            "body": "Edit `crates/render/src/draw/mod.rs`."})
         code, _, err = fake.run("9", "--dry-run")
         self.assertEqual((code, fake.posted), (0, []))
-        self.assertIn("claude-opus-5-5, names `crates/render/src/draw/mod.rs`, under renderer", err)
+        self.assertIn(f"{model.MODEL}, names `crates/render/src/draw/mod.rs`, under renderer", err)
 
     def test_a_failed_create_posts_nothing(self):
         fake = Fake(create=(500, {"error": "down"}))
@@ -37,7 +37,7 @@ class Record(unittest.TestCase):
         fake.send = lambda method, path, payload: None
         code, _, err = fake.run("9")
         self.assertEqual((code, len(fake.created())), (0, 1))
-        self.assertIn("post it by hand: Launch: claude-sonnet-5-5 (the default)", err)
+        self.assertIn(f"post it by hand: Launch: {model.SONNET} (the default)", err)
 
 
 class Local(unittest.TestCase):
