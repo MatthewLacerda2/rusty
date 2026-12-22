@@ -208,10 +208,7 @@ fn read_primitive(
         .map(|t| t.into_f32().collect())
         .unwrap_or_default();
 
-    let colors: Vec<[u8; 4]> = reader
-        .read_colors(0)
-        .map(|c| c.into_rgba_f32().map(|c| c.map(unorm8)).collect())
-        .unwrap_or_default();
+    let colors = reader.read_colors(0).map(rgba8).unwrap_or_default();
 
     let joints: Vec<[u16; 4]> = reader
         .read_joints(0)
@@ -250,8 +247,9 @@ fn read_primitive(
     Some((own, local, normals.is_some()))
 }
 
-fn unorm8(channel: f32) -> u8 {
-    (channel * 255.0).round() as u8
+fn rgba8(colors: gltf::mesh::util::ReadColors) -> Vec<[u8; 4]> {
+    let unorm8 = |channel: f32| (channel * 255.0).round() as u8;
+    colors.into_rgba_f32().map(|c| c.map(unorm8)).collect()
 }
 
 fn corners(primitive: &gltf::Primitive) -> usize {
