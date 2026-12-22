@@ -673,6 +673,15 @@ under `tests/gpu/` fails rather than skips, and
 capture path wrongly reports no adapter. Without the variable (any local machine)
 the skip contract above is unchanged.
 
+**A software adapter holds reflection cubes as half floats** (`reflection_probes::gpu::cube_format`),
+not the BC6H a real GPU gets: lavapipe takes minutes to compile the realtime probes'
+encoder, 2 to 3 on CI's runners and past nextest's 300 s kill on some cloud machines. A
+test about BC6H asks for it (`ProbeArray::force_bc6h`). The one that runs the encoder,
+`gpu_a_realtime_capture_matches_the_bake_per_face_and_mip`, waits for it where
+`RUSTY_REQUIRE_GPU=1`; elsewhere it stops after a minute and prints `[gpu] SKIPPED: BC6H
+encoding is not tested here`, which nextest shows on a passing run
+(`test_gpu::slow::skip_past`).
+
 **OIDN tests skip the same way** (#1884): the lightmap denoiser's tests
 (`dev::bake::denoise::tests` and `bake_tests`) need Open Image Denoise installed and skip without it.
 CI's `build-test` (the pinned release, where `RUSTY_OIDN` points) installs it and set `RUSTY_REQUIRE_OIDN=1`, which turns the canary

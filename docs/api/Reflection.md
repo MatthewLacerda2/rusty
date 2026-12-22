@@ -128,12 +128,12 @@ farther ones that fit are still taken; the nearest is always kept, and so is the
 fallback probe (above). They share one
 texture whose face is the largest resident cube's, so a 128 cube costs 128 KiB there and a 512 one 2 MiB
 (BC6H, a byte a texel, with its mips; 1 MiB and 16 MiB of half floats on a GPU without BC
-compression, where cubes are decoded when they load; `Debug.Stats().reflection_bytes`
+compression and on a software renderer (lavapipe), where cubes are decoded when they load; `Debug.Stats().reflection_bytes`
 is what the texture takes) and a smaller cube rides in its
 lower mips. That
 texture is the only copy of a resident cube (a file is read, copied in and dropped), and
 it keeps two spare cubes inside the budget for the ones that just left range, so a
-256 MiB budget shades with 32 cubes, the cap, at 128 or at 512 (14 of 512 on a GPU without BC), and pacing back and forth across its
+256 MiB budget shades with 32 cubes, the cap, at 128 or at 512 (14 of 512 in half floats), and pacing back and forth across its
 edge reads nothing from disk. A cube is judged by
 its file header before it is read, and once the budget is full no file is read at
 all. A cubemap whose size is not a power of two up to 2048 is skipped with
