@@ -70,6 +70,20 @@ fn a_refused_frame_is_retried_later_not_in_a_spin_and_not_forgotten() {
 }
 
 #[test]
+fn an_owed_frame_is_drawn_and_is_not_activity() {
+    let mut pacer = settled();
+    let seen = pacer.activities();
+    pacer.owe();
+    pacer.drew();
+    assert_eq!(pacer.next(ASLEEP, Instant::now()), Next::Now);
+    pacer.drew();
+    assert_eq!(pacer.next(ASLEEP, Instant::now()), Next::Idle);
+    assert_eq!(pacer.activities(), seen);
+    pacer.activity();
+    assert_ne!(pacer.activities(), seen);
+}
+
+#[test]
 fn time_asleep_is_not_a_step_while_a_running_game_keeps_its_real_one() {
     assert_eq!(ASLEEP.frame_step(3600.0), MAXIMUM_DELTA_TIME);
     assert_eq!(ASLEEP.frame_step(0.016), 0.016);

@@ -69,7 +69,10 @@ fn blended_reflection(k: ProbeBlend, first: ReflectionProbe, second: ReflectionP
 fn probe_reflection(p: ReflectionProbe, cubes: texture_cube_array<f32>, s: sampler, world_pos: vec3<f32>, R: vec3<f32>, b: array<f32, 9>, roughness: f32, baked: vec2<f32>) -> vec3<f32> {
     let dir = select(R, parallax_correct(p, world_pos, R), p.params.y > 0.5);
     let lod = p.mip_base + roughness * (p.mip_count - 1.0);
-    let cube = textureSampleLevel(cubes, s, dir, p.layer, lod).rgb;
+    var cube = textureSampleLevel(cubes, s, dir, p.layer, lod).rgb;
+    if (p.fade.y > 0.0) {
+        cube = mix(cube, textureSampleLevel(cubes, s, dir, u32(p.fade.x), lod).rgb, p.fade.y);
+    }
     return cube * p.params.x * probe_normalisation(p, b, baked);
 }
 

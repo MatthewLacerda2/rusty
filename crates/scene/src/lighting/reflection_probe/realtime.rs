@@ -1,4 +1,4 @@
-//! Unity's probe type and refresh mode, and `Reflection.Render`'s ledger.
+//! Unity's probe modes, and `Reflection.Render`'s ledger.
 
 use std::cell::RefCell;
 
@@ -19,6 +19,28 @@ pub enum RefreshMode {
     #[default]
     EveryFrame,
     ViaScripting,
+}
+
+/// Unity's name.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TimeSlicing {
+    #[default]
+    AllFacesAtOnce,
+    IndividualFaces,
+    NoTimeSlicing,
+}
+
+impl TimeSlicing {
+    pub const ALL: [Self; 3] = [
+        Self::AllFacesAtOnce,
+        Self::IndividualFaces,
+        Self::NoTimeSlicing,
+    ];
+
+    /// Case-insensitive.
+    pub fn named(name: &str) -> Option<Self> {
+        named(&Self::ALL, name)
+    }
 }
 
 impl ProbeMode {
@@ -77,6 +99,16 @@ impl ProbeRenders {
     pub fn is_finished(&self, id: u32) -> bool {
         let r = self.0.borrow();
         id >= 1 && id <= r.issued && !r.pending.iter().any(|&(p, _)| p == id)
+    }
+
+    /// The newest id.
+    pub fn issued(&self) -> u32 {
+        self.0.borrow().issued
+    }
+
+    /// Later requests wait.
+    pub fn finish_through(&self, index: usize, id: u32) {
+        (self.0.borrow_mut().pending).retain(|&(p, i)| i != index || p > id);
     }
 
     /// Each probe once, oldest request first.

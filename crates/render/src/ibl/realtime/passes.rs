@@ -2,9 +2,12 @@
 
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _};
 use crate::gpu::shaders::ShaderRegistry;
+use crate::timing::{GpuPass, GpuTimer};
 
 /// `cs_mirror`'s and `cs_halve`'s workgroup edge.
 const GROUP: u32 = 8;
+
+type Recording<'a> = (&'a wgpu::Device, &'a mut wgpu::CommandEncoder, &'a GpuTimer);
 
 pub(super) struct CapturePasses {
     mirror: wgpu::ComputePipeline,
@@ -36,13 +39,13 @@ impl CapturePasses {
 
     pub(super) fn mirror(
         &self,
-        (device, encoder): (&wgpu::Device, &mut wgpu::CommandEncoder),
+        (device, encoder, timer): Recording,
         (face, out): (&wgpu::TextureView, &wgpu::TextureView),
         size: u32,
     ) {
         let group = bind(device, &self.mirror, &[(0, face), (1, out)]);
         let n = size.div_ceil(GROUP);
-        run(encoder, &self.mirror, &group, [n, n, 1]);
+        run((encoder, timer), &self.mirror, &group, [n, n, 1]);
     }
 
     pub(super) fn halve_group(
@@ -57,20 +60,21 @@ impl CapturePasses {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         groups: &[(u32, wgpu::BindGroup)],
+        timer: &GpuTimer,
     ) {
         for (size, group) in groups {
             let n = size.div_ceil(GROUP);
-            run(encoder, &self.halve, group, [n, n, 6]);
+            run((encoder, timer), &self.halve, group, [n, n, 6]);
         }
     }
 
     pub(super) fn pad(
         &self,
-        (device, encoder): (&wgpu::Device, &mut wgpu::CommandEncoder),
+        (device, encoder, timer): Recording,
         (small, block): (&wgpu::TextureView, &wgpu::TextureView),
     ) {
         let group = bind(device, &self.pad, &[(4, small), (5, block)]);
-        run(encoder, &self.pad, &group, [1, 1, 6]);
+        run((encoder, timer), &self.pad, &group, [1, 1, 6]);
     }
 }
 
@@ -93,14 +97,14 @@ fn bind(
 }
 
 fn run(
-    encoder: &mut wgpu::CommandEncoder,
+    (encoder, timer): (&mut wgpu::CommandEncoder, &GpuTimer),
     pipeline: &wgpu::ComputePipeline,
     group: &wgpu::BindGroup,
     [x, y, z]: [u32; 3],
 ) {
     let mut pass = encoder.counted_compute_pass(&wgpu::ComputePassDescriptor {
         label: Some("Realtime Probe Capture"),
-        timestamp_writes: None,
+        timestamp_writes: timer.compute_writes(GpuPass::RealtimeProbes),
     });
     pass.set_pipeline(pipeline);
     pass.set_bind_group(crate::gpu::ONLY_GROUP, group, &[]);

@@ -17,6 +17,8 @@ pub(crate) struct ReflectionProbeUniform {
     pub irradiance: [[f32; 4]; 3],
     pub rotation: [f32; 4],
     pub shape: [f32; 4],
+    /// x the layer of the cube a realtime probe fades from, y its weight (0: no fade).
+    pub fade: [f32; 4],
 }
 
 impl ReflectionProbeUniform {
@@ -44,6 +46,7 @@ impl ReflectionProbeUniform {
                 frame.influence,
                 frame.fade,
             ],
+            fade: [0.0; 4],
         }
     }
 }

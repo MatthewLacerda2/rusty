@@ -84,3 +84,16 @@ fn gpu_an_aside_render_inside_a_frame_keeps_the_frames_gpu_call_counts() {
     assert_eq!(frame.submits, 2, "the frame's two calls, whole: {frame:?}");
     assert_eq!(frame.render_passes, 0, "and none of the aside's: {frame:?}");
 }
+
+/// A realtime probe's face renders end inside the frame that asked for them.
+#[test]
+fn gpu_an_aside_end_leaves_the_frame_open() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(16, 16) else {
+        return;
+    };
+    r.gpu_timer.begin_frame();
+    r.aside(|r| r.gpu_timer.end_frame(&r.device, &r.queue));
+    assert_eq!(r.frame_cost().frames, 0, "still open");
+    r.gpu_timer.end_frame(&r.device, &r.queue);
+    assert_eq!(r.frame_cost().frames, 1);
+}
