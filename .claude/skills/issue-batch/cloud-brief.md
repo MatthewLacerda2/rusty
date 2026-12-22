@@ -282,10 +282,13 @@ What cloud coders' run logs taught; each one cost a coder real time.
 Beyond what changed, why, the effect and the decisions:
 
 - **A `Gates` line:** what ran green, on which head commit, and what didn't run
-  and why (no real GPU, a human check). After your own update from `main` it is
-  re-run or marked stale; an update the merge queue pushes later dates it for
-  you. A round's is `make round-gates`' last line, pasted under the round's
-  heading: what ran, on which commit, what it left to CI and what CI skips too.
+  and why (no real GPU, a human check), with the gates' times pasted in: a
+  one-call run's `gates-summary:` line; on a split run, the `gate-time:` line of
+  every gate and test part, from all the calls, joined on one line. After your
+  own update from `main` it is re-run or marked stale; an update the merge queue
+  pushes later dates it for you. A round's also carries `make round-gates`'
+  `Round gates on <sha>:` line, pasted under the round's heading: what ran, on
+  which commit, what it left to CI and what CI skips too.
 - **A `Looked at` line** on a branch that changes what is drawn (above): for
   each before/after pair, the scene, what was rendered and what you saw, in one
   or two sentences. Say what you did *not* check (motion, a real GPU, cost, taste):

@@ -91,7 +91,7 @@ def makefile_gates(text: str) -> dict[str, list[str]]:
 
 #: The stamp a gate writes when it passes (`gate_stamp.py`): bookkeeping for the
 #: ready hook, run only locally.
-STAMP = re.compile(r"^python3 \S*gate_stamp\.py ")
+STAMP = re.compile(r"^(python3 \S*gate_stamp\.py |\$\(if \$\(filter gates,\$\(MAKECMDGOALS\)\),:,\$\(STAMP\) \w+\))")
 #: What a run-on recipe does besides its commands: the flag it keeps, a header it
 #: prints, and the verdict at the end.
 BOOKKEEPING = re.compile(r"^(rc=0|failed=.*|echo .*|exit .*|if .*|then .*|fi)$")
