@@ -375,8 +375,12 @@ namespaces hand out ids, not objects, so Unity's `AsyncOperation` is polled thro
   if Play's first tick loads another scene (a bootstrap scene's `Start()`), that edit
   scene keeps only what it drew, and Stop reads the rest again. Decal maps live in
   their own atlas and are not released.
-- **What stays on the tick:** the swap itself — the outgoing scene's teardown, the
-  World replaced, the physics world built and the navmesh restored.
+- **What stays on the tick:** the swap itself — the outgoing scene's teardown, then
+  the World, physics world and navmesh built off the tick put in place. With a
+  `DontDestroyOnLoad` survivor the physics world and the navmesh are built there
+  instead, over it, and the entities too when an id has to make way for a survivor's.
+  An `"Additive"` load tears nothing down: its entities join the World there, and
+  physics and the navmesh pick them up as they do a spawn's.
 - **Loading screens:** a `DontDestroyOnLoad` canvas, shown before the call and
   hidden once the operation is done:
 

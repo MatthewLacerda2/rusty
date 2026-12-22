@@ -5,3 +5,4 @@
 mod first_frame;
 mod ops;
 mod prefab;
+mod shader_first;

@@ -161,7 +161,9 @@ fn merge_meshes(scene: &mut Scene, incoming: &Scene) -> BTreeMap<String, String>
                 unique
             }
         };
-        scene.meshes.insert(name, mesh.clone());
+        let mut mesh = mesh.clone();
+        mesh.outrank();
+        scene.meshes.insert(name, mesh);
     }
     renames
 }

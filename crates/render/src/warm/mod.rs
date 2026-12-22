@@ -19,6 +19,8 @@ use rusty_scene::serialize::SceneData;
 pub struct Warming {
     items: Vec<Item>,
     next: usize,
+    /// The first item may take many frames, and what a load starts is started once.
+    started: bool,
     decoding: Option<decode::Decoding>,
     compiling: Option<Compiling>,
     pub uploads: Uploads,
@@ -40,6 +42,7 @@ impl Warming {
         Self {
             items: plan::items(data),
             next: 0,
+            started: false,
             decoding: None,
             compiling: None,
             uploads: Uploads::default(),
@@ -74,7 +77,7 @@ impl Renderer {
         if warming.is_done() {
             return false;
         }
-        if warming.next == 0 {
+        if !std::mem::replace(&mut warming.started, true) {
             self.retained.ray_meshes.clear(); // an earlier load's, never taken
             self.retained.spare_targets.clear();
             let shaders = plan::shaders(&warming.items);

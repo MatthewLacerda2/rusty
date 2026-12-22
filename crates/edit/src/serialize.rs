@@ -2,6 +2,7 @@
 
 use crate::authoring::material::fold_pending;
 use rusty_scene::lighting::lightmap_set::LightmapSet;
+use rusty_scene::mesh_library::SceneMesh;
 use rusty_scene::serialize::{RehydratedScene, SceneData};
 use rusty_scene::{Entity, Scene};
 use std::collections::BTreeSet;
@@ -103,12 +104,7 @@ pub fn staged(mut document: RehydratedScene) -> Scene {
 }
 
 pub(crate) fn adopt(scene: &mut Scene, mut staged: Scene) {
-    // Newer than any live one.
-    for (name, entry) in &mut staged.meshes {
-        if scene.meshes.contains_key(name) {
-            entry.revision = rusty_components::MeshRevision::next();
-        }
-    }
+    staged.meshes.values_mut().for_each(SceneMesh::outrank);
     drop_old_world(scene);
     scene.world.adopt(staged.world);
     scene.cameras.retain(|_| false);

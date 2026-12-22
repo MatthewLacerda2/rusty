@@ -30,6 +30,11 @@ impl SceneMesh {
         })
     }
 
+    /// Past a deleted mesh's upload.
+    pub fn outrank(&mut self) {
+        self.revision = MeshRevision::next();
+    }
+
     pub fn indices(&self) -> Shared<u32> {
         match self.built.get() {
             Some((_, indices)) => indices.clone(),
