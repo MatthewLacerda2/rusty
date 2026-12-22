@@ -1105,8 +1105,8 @@ TAA rebuilds the output-resolution image from the jittered samples of many frame
 instead of the bilinear upscale. It is sharper than the bilinear upscale in most
 views and softer than native: `0.67` keeps shapes and edges clean and loses some fine
 texture, `0.5` loses most of it. Thin lines stay whole at both, bright strips with their
-glow (*A thin line keeps its light*, above); while the camera drifts, fences and bars
-under a pixel wide still break up. Depth of field runs before it, at the scaled size; TAA then
+glow (*A thin line keeps its light*, above); a fast camera move still softens a fence's
+bars. Depth of field runs before it, at the scaled size; TAA then
 upscales, and everything after it (motion blur, the exposure meter, bloom, the
 composite with the grade, the authored effects) runs at the output's size on the
 resolved image and writes the screen, so bloom, film grain, a screen-space pattern
