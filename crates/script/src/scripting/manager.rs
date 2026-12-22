@@ -36,6 +36,8 @@ pub struct ScriptManager {
     pub(super) classes: super::loader::ScriptClasses,
     pub(super) spawn_cursor: Option<Cursor<Vec<ScriptComponent>>>,
     pub(super) requeued: BTreeSet<u32>,
+    /// A scene joined the World: the next `init_scripts` also wakes what its `Start`s make.
+    pub(super) scene_joined: bool,
     pub(super) cells: ApiCells,
     /// Empty, the working directory, for the editor and the player; the headless harness
     /// sets its own.
@@ -60,6 +62,7 @@ impl ScriptManager {
             classes: Default::default(),
             spawn_cursor: None,
             requeued: BTreeSet::new(),
+            scene_joined: false,
             cells: ApiCells::new(scene, input, nav, console, camera, time),
             workspace: PathBuf::new(),
             play_seed: DEFAULT_SEED,
@@ -122,6 +125,7 @@ impl ScriptManager {
         self.classes = Default::default();
         self.spawn_cursor = None;
         self.requeued.clear();
+        self.scene_joined = false;
     }
 
     pub fn shutdown(&mut self) {

@@ -19,6 +19,7 @@ use super::harness::Harness;
 use super::stats;
 use rusty_core::frame_stats::FrameStats;
 use rusty_render::ClockProbe;
+use rusty_scene::streaming::Streaming;
 use sample::{sample, Speeds};
 
 pub fn measure(harness: &mut Harness, ticks: u32) -> Report {
@@ -39,6 +40,7 @@ pub(crate) fn measure_posed(
     time_probe(probe, harness);
     clock::cpu_probe_ms();
     let mut verbs = verbs::Window::start();
+    let mut slowest_activation: Option<f64> = None;
     for _ in 0..ticks {
         if harness.world.borrow().quit_requested() {
             break;
@@ -47,9 +49,22 @@ pub(crate) fn measure_posed(
         let drawn = frame.as_ref().map(|(f, wall_ms)| (f, *wall_ms));
         sample(&mut samples, &harness.stats.borrow(), drawn, speed);
         verbs.sample(&mut samples, &harness.stats.borrow(), speed.cpu);
+        let took = activation_ms(harness, speed.cpu);
+        slowest_activation = slowest_activation.into_iter().chain(took).reduce(f64::max);
         samples.end_frame();
     }
+    if let Some(ms) = slowest_activation {
+        samples.push("stream_activation_max_ms", ms);
+    }
     (samples.report(), samples)
+}
+
+/// The tick's time, when a streamed piece activated on it.
+fn activation_ms(harness: &Harness, cpu: Option<f64>) -> Option<f64> {
+    let world = harness.world.borrow();
+    let activated = Streaming::activated(&world.scene().borrow());
+    let tick = harness.stats.borrow().get("frame_ms")?.last;
+    activated.then(|| tick * cpu.unwrap_or(1.0))
 }
 
 /// What `frame_ms` leaves out of the tick: each `run_part` of `app::probe`, as
@@ -113,6 +128,9 @@ mod query_cost_tests;
 #[cfg(test)]
 #[path = "run_tests.rs"]
 mod run_tests;
+#[cfg(test)]
+#[path = "stream_tests.rs"]
+mod stream_tests;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
