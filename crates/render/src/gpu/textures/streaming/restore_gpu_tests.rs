@@ -1,4 +1,4 @@
-use super::gpu_tests::{boxes, draw, dropped, gradient, settle, RES};
+use super::gpu_tests::{boxes, draw, dropped, gradient, settle, starve, RES};
 use rusty_components::ImageComponent;
 
 #[test]
@@ -9,7 +9,7 @@ fn gpu_a_streamed_texture_a_ui_image_starts_drawing_comes_back_whole() {
     r.stream_textures(true);
     let map = gradient("stream_restore", 64);
     let mut scene = boxes(&[(&map, 150.0)]);
-    settle(&mut r, &scene, RES, &[&map]);
+    starve(&mut r, &scene, RES, &[&map]);
     assert!(dropped(&r, &map) >= 4, "far: streamed down");
     let id = scene.add_entity("Image".to_string());
     let image = ImageComponent {
@@ -33,7 +33,7 @@ fn gpu_streaming_turned_off_restores_a_streamed_texture() {
     r.stream_textures(true);
     let map = gradient("stream_restore_off", 64);
     let scene = boxes(&[(&map, 150.0)]);
-    settle(&mut r, &scene, RES, &[&map]);
+    starve(&mut r, &scene, RES, &[&map]);
     assert!(dropped(&r, &map) >= 4, "far: streamed down");
     r.quality.texture_streaming.active = false;
     settle(&mut r, &scene, RES, &[&map]);
@@ -48,7 +48,7 @@ fn gpu_a_streamed_texture_made_the_sky_is_sampled_whole() {
     r.stream_textures(true);
     let map = gradient("stream_restore_sky", 64);
     let mut scene = boxes(&[(&map, 150.0)]);
-    settle(&mut r, &scene, RES, &[&map]);
+    starve(&mut r, &scene, RES, &[&map]);
     assert!(dropped(&r, &map) >= 4, "far: streamed down");
     scene.skybox_path = map.as_str().to_owned();
     draw(&mut r, &scene, RES);
@@ -73,7 +73,7 @@ fn gpu_a_restore_the_file_turns_down_is_given_up_not_asked_every_frame() {
     r.stream_textures(true);
     let map = gradient("stream_restore_gone", 64);
     let mut scene = boxes(&[(&map, 150.0)]);
-    settle(&mut r, &scene, RES, &[&map]);
+    starve(&mut r, &scene, RES, &[&map]);
     let was = dropped(&r, &map);
     assert!(was >= 4, "far: streamed down");
     gradient("stream_restore_gone", 256); // more levels than the upload knew
@@ -95,7 +95,7 @@ fn gpu_a_read_with_fewer_levels_than_asked_is_given_up() {
     r.stream_textures(true);
     let map = gradient("stream_restore_fewer", 64);
     let mut scene = boxes(&[(&map, 150.0)]);
-    settle(&mut r, &scene, RES, &[&map]);
+    starve(&mut r, &scene, RES, &[&map]);
     let was = dropped(&r, &map);
     gradient("stream_restore_fewer", 32); // one level short of the whole chain asked for
     scene.skybox_path = map.as_str().to_owned();

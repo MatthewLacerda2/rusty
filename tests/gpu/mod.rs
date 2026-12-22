@@ -87,6 +87,7 @@ mod specular_aa_screenshot;
 mod ssao_screenshot;
 mod stopped_unload_lightmaps;
 mod taa_cut_screenshot;
+mod taa_quality;
 mod test_games;
 mod toksvig;
 mod transparent_sorting_screenshot;

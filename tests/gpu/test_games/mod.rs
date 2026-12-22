@@ -11,6 +11,7 @@ mod budget;
 mod calibrate;
 mod failing;
 mod measure;
+mod shots;
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -54,6 +55,7 @@ games! {
     runner,
     showroom,
     smoke,
+    taa,
     tetris,
     topple,
 }

@@ -53,6 +53,11 @@ impl LodSelection {
         self.levels.get(&id).copied()
     }
 
+    /// The renderers with a level to show.
+    pub(crate) fn levelled(&self) -> impl Iterator<Item = u32> + '_ {
+        self.levels.keys().copied()
+    }
+
     pub(crate) fn hides(&self, id: u32) -> bool {
         !self.hidden.is_empty() && self.hidden.contains(&id)
     }

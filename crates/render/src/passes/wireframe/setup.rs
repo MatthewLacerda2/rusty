@@ -1,4 +1,4 @@
-use super::{FEATURE, ID_FORMAT};
+use super::{FEATURE, ID_FORMAT, WARMED};
 use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::mesh::vertex_layout;
 use crate::gpu::ops::CountedDevice as _;
@@ -60,8 +60,7 @@ impl WireframePasses {
     /// adapter has [`FEATURE`]. A shipped player never sets a mode, and the ID shader cannot
     /// be made without the feature.
     pub(crate) fn lazy_pipelines(&self) -> Vec<&LazyPipeline> {
-        // lint: allow(gpu-default-only) only the warm-up reads it, so no rendered path differs
-        if !cfg!(feature = "dev") || !self.supported {
+        if !WARMED || !self.supported {
             return Vec::new();
         }
         self.ids.lazies().chain([&self.alone, &self.over]).collect()

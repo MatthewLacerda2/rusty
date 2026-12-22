@@ -1,4 +1,4 @@
-use super::gpu_tests::{boxes, dropped, gradient, settle, RES};
+use super::gpu_tests::{boxes, dropped, gradient, settle, starve, RES};
 use crate::gpu::textures::compressed::FEATURE;
 use crate::scene::Variant;
 use rusty_asset::sidecar::{set_texture, TextureSettings, TextureType};
@@ -27,7 +27,7 @@ fn gpu_a_compressed_texture_streams_down_and_back_whole_blocks() {
     }
     r.stream_textures(true);
     let map = imported("stream_bc7", TextureType::Default);
-    settle(&mut r, &boxes(&[(&map, 150.0)]), RES, &[&map]);
+    starve(&mut r, &boxes(&[(&map, 150.0)]), RES, &[&map]);
     let far = &r.gpu_textures[&map].texture;
     assert!(far.format().is_compressed());
     assert_eq!(
@@ -62,7 +62,7 @@ fn gpu_a_streamed_normal_map_moves_its_variance_and_its_records_follow() {
         .expect("a BC5 upload's table");
     let before = record(&r);
     r.stream_textures(true);
-    settle(&mut r, &scene, RES, &[&map]);
+    starve(&mut r, &scene, RES, &[&map]);
     let by = dropped(&r, &map);
     assert!(by > 0);
     let table = r.gpu_textures[&map].normal_variance.unwrap();

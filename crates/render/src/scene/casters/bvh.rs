@@ -10,6 +10,7 @@ const LEAF: usize = 4;
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Entry {
     id: u32,
+    slot: u32,
     lo: Vec3,
     hi: Vec3,
 }
@@ -18,8 +19,11 @@ struct Entry {
 struct Node {
     lo: Vec3,
     hi: Vec3,
+    /// Its entries, contiguous.
     first: u32,
-    count: u32,
+    end: u32,
+    /// Its second child, the first being the next node; 0 for a leaf.
+    second: u32,
 }
 
 #[derive(Default)]
@@ -35,14 +39,17 @@ pub(crate) struct CasterIndex {
 }
 
 impl CasterIndex {
-    pub(crate) fn build(objects: impl Iterator<Item = (u32, Option<(Vec3, Vec3)>, bool)>) -> Self {
+    /// Of each object's (id, slot), bounds, and whether its shadow is drawn every frame.
+    pub(crate) fn build(
+        objects: impl Iterator<Item = ((u32, u32), Option<(Vec3, Vec3)>, bool)>,
+    ) -> Self {
         let (mut entries, mut loose, mut per_frame) = (Vec::new(), Vec::new(), Vec::new());
-        for (id, bounds, frame) in objects {
+        for ((id, slot), bounds, frame) in objects {
             if frame {
                 per_frame.push(id);
             }
             match bounds.filter(|(lo, hi)| lo.is_finite() && hi.is_finite()) {
-                Some((lo, hi)) => entries.push(Entry { id, lo, hi }),
+                Some((lo, hi)) => entries.push(Entry { id, slot, lo, hi }),
                 None => loose.push(id),
             }
         }
@@ -106,6 +113,10 @@ impl CasterIndex {
         self.entries[entry as usize].id
     }
 
+    pub(crate) fn slot(&self, entry: u32) -> u32 {
+        self.entries[entry as usize].slot
+    }
+
     /// Each entry whose bounds meet `frustum`, but those touched since the build.
     pub(crate) fn visit(&self, frustum: &Frustum, mut hit: impl FnMut(u32)) {
         let mut stack = Vec::new();
@@ -117,15 +128,15 @@ impl CasterIndex {
             if !frustum.intersects_aabb(node.lo, node.hi) {
                 continue;
             }
-            match node.count {
-                0 => stack.extend([node.first, at + 1]),
-                n => {
-                    let leaf = node.first..node.first + n;
-                    let entries = leaf.filter(|&e| {
-                        let (stale, e) = (self.stale[e as usize], &self.entries[e as usize]);
-                        !stale && frustum.intersects_aabb(e.lo, e.hi)
-                    });
-                    entries.for_each(&mut hit);
+            let inside = frustum.contains_aabb(node.lo, node.hi);
+            if !inside && node.second != 0 {
+                stack.extend([node.second, at + 1]);
+                continue;
+            }
+            for e in node.first..node.end {
+                let (stale, entry) = (self.stale[e as usize], &self.entries[e as usize]);
+                if !stale && (inside || frustum.intersects_aabb(entry.lo, entry.hi)) {
+                    hit(e);
                 }
             }
         }
@@ -138,12 +149,12 @@ fn split(nodes: &mut Vec<Node>, entries: &mut [Entry], base: u32) {
         |(lo, hi), e| (lo.min(e.lo), hi.max(e.hi)),
     );
     let at = nodes.len();
-    let count = entries.len() as u32;
     nodes.push(Node {
         lo,
         hi,
         first: base,
-        count,
+        end: base + entries.len() as u32,
+        second: 0,
     });
     if entries.len() <= LEAF {
         return;
@@ -160,8 +171,7 @@ fn split(nodes: &mut Vec<Node>, entries: &mut [Entry], base: u32) {
     split(nodes, left, base);
     let second = nodes.len() as u32;
     split(nodes, right, base + mid as u32);
-    nodes[at].first = second;
-    nodes[at].count = 0;
+    nodes[at].second = second;
 }
 
 #[cfg(test)]

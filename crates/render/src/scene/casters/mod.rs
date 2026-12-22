@@ -84,7 +84,7 @@ impl RenderScene {
             let statics = self.objects().filter(|(_, o)| o.is_static);
             let statics = statics.map(|(id, o)| {
                 let per_frame = o.moving || unbaked.holds(id, o.casting.culls_small());
-                (id, o.bounds, per_frame)
+                ((id, o.slot), o.bounds, per_frame)
             });
             self.casters.index = CasterIndex::build(statics);
             self.casters.key = Some(key);
@@ -122,17 +122,21 @@ impl RenderScene {
         near
     }
 
-    /// Where a camera's cull starts: the statics whose indexed bounds meet `frustum`, and the
-    /// objects the tree cannot answer for, tested one by one. `None` before the first build;
-    /// neither list is ordered.
-    pub(crate) fn camera_candidates(&self, frustum: &Frustum) -> Option<(Vec<u32>, Vec<u32>)> {
+    /// Where a camera's cull starts: gives `inside` each static whose indexed bounds meet
+    /// `frustum`, by (id, slot), and returns the statics the tree cannot answer for, each once.
+    /// `None` before the first build.
+    pub(crate) fn camera_candidates(
+        &self,
+        frustum: &Frustum,
+        mut inside: impl FnMut(u32, u32),
+    ) -> Option<Vec<u32>> {
         self.casters.key?;
         let index = &self.casters.index;
-        let mut inside = Vec::new();
-        index.visit(frustum, |e| inside.push(index.id(e)));
+        index.visit(frustum, |e| inside(index.id(e), index.slot(e)));
         let mut unsure: Vec<u32> = index.unanswered().collect();
-        unsure.extend(self.casters.dynamic.iter().copied());
-        Some((inside, unsure))
+        unsure.sort_unstable();
+        unsure.dedup();
+        Some(unsure)
     }
 
     /// The shown objects a camera of culling `mask` would test, the moving ones only

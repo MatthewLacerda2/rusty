@@ -1336,11 +1336,11 @@ what it removed. The baked PVS reads neither switch. A project made before the s
 full), and keeps it: set both keys to `false` there to get the new default.
 
 `texture_streaming` is Unity's `QualitySettings.streamingMipmapsActive` and
-`streamingMipmapsMemoryBudget`: whether a material's textures keep only the mip levels
-their use on screen needs, and how many megabytes of textures (streamed or not) may be
-resident at once ([`Texture`](Texture.md), *Mip streaming*). Every seeded preset
-streams, with a budget of 256 MB (`Low`), 512 (`Medium`, Unity's default) or 1024
-(`High`):
+`streamingMipmapsMemoryBudget`: whether a material's textures give up mip levels when
+memory is short, those their use on screen needs least first, and how many megabytes of
+textures (streamed or not) may be resident at once ([`Texture`](Texture.md), *Mip
+streaming*). Every seeded preset streams, with a budget of 256 MB (`Low`), 512
+(`Medium`, Unity's default) or 1024 (`High`):
 
 ```lua
 Graphics.SetQualityPreset("Low", { texture_streaming = { budget_mb = 128 } })

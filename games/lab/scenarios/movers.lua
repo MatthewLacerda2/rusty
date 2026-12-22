@@ -30,7 +30,6 @@ if not Harness.Render() then
     return
 end
 local off, off_stats = frame(false)
-Harness.Screenshot("cache/test/shots/movers_off.png")
 local on, on_stats = frame(true)
 Harness.Screenshot("cache/test/shots/movers_on.png")
 Harness.Log(string.format("mirror band: off %.1f, on %.1f; moving rebuilds off %s on %s", off, on, tostring(off_stats.ray_moving_rebuilds.last), tostring(on_stats.ray_moving_rebuilds.last)))
