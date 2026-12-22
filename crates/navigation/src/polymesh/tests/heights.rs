@@ -4,6 +4,7 @@ use super::{baked, floored};
 use crate::polymesh::STAND_TOLERANCE;
 use crate::test_support::{add_box, add_rotated_box};
 use crate::{NavigationGraph, SpanRef, TilePolyMesh};
+use rusty_scene::Scene;
 
 /// Whether polygon `p` leaves the surface of `s` anywhere on the cell's quarter-cell lattice,
 /// asked of the mesh point by point.
@@ -19,10 +20,9 @@ fn sampled(m: &TilePolyMesh, p: usize, g: &crate::SpanGrid, s: SpanRef) -> bool 
     })
 }
 
-#[test]
-fn a_kept_cell_is_one_the_whole_lattice_finds_off_the_polygon() {
+/// A curb, a kerbside plank, a ramp across the grid's axes and a shallow dish of slabs.
+fn uneven() -> Scene {
     let mut scene = floored(24.0, 24.0);
-    // A curb, a kerbside plank, a ramp across the grid's axes and a shallow dish of slabs.
     add_box(
         &mut scene,
         Vec3::new(2.0, 0.0, 3.0),
@@ -45,6 +45,12 @@ fn a_kept_cell_is_one_the_whole_lattice_finds_off_the_polygon() {
             at + Vec3::new(r, y, r),
         );
     }
+    scene
+}
+
+#[test]
+fn a_kept_cell_is_one_the_whole_lattice_finds_off_the_polygon() {
+    let scene = uneven();
     let g = baked(&scene);
     let spans = g.baked_spans(&scene);
     let (mut kept, mut level) = (0, 0);

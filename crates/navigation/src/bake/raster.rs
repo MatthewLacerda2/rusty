@@ -155,19 +155,8 @@ fn clip_into_cells(
     let (x0, z0, x1, z1) = (cells.x0, cells.z0, cells.x1, cells.z1);
     let s = g.grid_spacing;
     let half = s * (0.5 - EDGE_EPS);
-    let tri_poly: Poly = (
-        [
-            tri[0],
-            tri[1],
-            tri[2],
-            Vec3::ZERO,
-            Vec3::ZERO,
-            Vec3::ZERO,
-            Vec3::ZERO,
-            Vec3::ZERO,
-        ],
-        3,
-    );
+    let mut tri_poly: Poly = ([Vec3::ZERO; 8], 3);
+    tri_poly.0[..3].copy_from_slice(&tri);
     // Most are: only which cells is left.
     let level = tri[0].y == tri[1].y && tri[0].y == tri[2].y;
     for gz in z0..=z1 {
