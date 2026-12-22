@@ -31,6 +31,9 @@ impl Scene {
                 "Play stopped"
             });
         }
+        if playing != self.playing {
+            self.streaming = Default::default();
+        }
         if playing && !self.playing {
             self.loads.enter_play();
             self.forget_edits();
@@ -110,6 +113,7 @@ impl Scene {
         for id in ids {
             self.loaded.persistent.remove(id);
             self.loaded.forget(*id);
+            self.streaming.forget(*id);
             self.lightmaps.remove(*id);
         }
         for (child, before) in orphans {

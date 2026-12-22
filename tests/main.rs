@@ -124,6 +124,8 @@ mod scenario_api;
 #[cfg(feature = "dev")]
 mod script_timers;
 #[cfg(feature = "dev")]
+mod streaming;
+#[cfg(feature = "dev")]
 mod structural_authoring;
 #[cfg(feature = "dev")]
 mod time_scale;
