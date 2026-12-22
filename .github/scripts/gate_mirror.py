@@ -24,7 +24,7 @@ A gate that runs locally but not in CI is a false green on every pull request, s
   job whose one-line `- { …, shard: k/n }` entries it read complete. A split
   whose matrix it cannot read is flagged, never passed.
 
-- a suite `make test` runs in parts (`PART=dev1` .. `dev4`, #2781) nests in CI's
+- a suite `make test` runs in parts (`PART=dev1` .. `dev8`, #2781) nests in CI's
   split of it (`local_split_gaps`): its `--partition count:k/n` runs list each `k`
   of `1..n` once, and `n` is a multiple of the shard count `m` of CI's split of the
   same command. `count:` deals tests out in turn, so CI's shard `j/m` is exactly the
