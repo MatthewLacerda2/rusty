@@ -34,6 +34,7 @@ impl Tri {
         [self.a, self.b, self.c].map(Vec3::from_array)
     }
 
+    #[cfg(any(test, feature = "dev"))]
     pub(crate) fn run(&self) -> u32 {
         self.word_a & LOW
     }
