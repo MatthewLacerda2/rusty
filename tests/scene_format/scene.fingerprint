@@ -1130,6 +1130,7 @@ scene.reflection_probes.probes[].box_min: tuple(3)
 scene.reflection_probes.probes[].box_min[]: f32
 scene.reflection_probes.probes[].box_projection: bool
 scene.reflection_probes.probes[].cubemap_path: string
+scene.reflection_probes.probes[].fade_time: f32
 scene.reflection_probes.probes[].fallback: bool
 scene.reflection_probes.probes[].far_clip: f32
 scene.reflection_probes.probes[].importance: i32
@@ -1151,6 +1152,7 @@ scene.reflection_probes.probes[].rotation: tuple(4)
 scene.reflection_probes.probes[].rotation[]: f32
 scene.reflection_probes.probes[].shadows: bool
 scene.reflection_probes.probes[].shape: enum Box|Sphere
+scene.reflection_probes.probes[].time_slicing: enum AllFacesAtOnce|IndividualFaces|NoTimeSlicing
 scene.selected_entity_id: option
 scene.selected_entity_id: u32
 scene.sky.cloud_coverage: f32
