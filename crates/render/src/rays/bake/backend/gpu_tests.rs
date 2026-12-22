@@ -58,7 +58,7 @@ fn gpu_an_error_no_call_returns_is_kept_and_the_first_one_wins() {
         mapped_at_creation: false,
     });
     let first = faults.first().expect("a buffer past the limit is refused");
-    device.destroy();
+    faults.note("a later one".into());
     assert_eq!(faults.first(), Some(first));
 }
 
