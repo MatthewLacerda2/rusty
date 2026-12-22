@@ -16,7 +16,7 @@ use wgpu::util::DeviceExt;
 
 #[cfg(test)]
 use super::walk::Hit;
-use super::GROUP;
+use super::{Path, GROUP};
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _};
 use crate::timing::Stamps;
 
@@ -58,16 +58,16 @@ struct Probe {
     pipeline: wgpu::ComputePipeline,
 }
 
-fn probe(r: &Renderer, entry_point: &str, io: &[wgpu::BindGroupLayoutEntry]) -> Probe {
+fn probe(r: &Renderer, path: Path, entry_point: &str, io: &[wgpu::BindGroupLayoutEntry]) -> Probe {
     let device = &r.device;
     let mut shaders =
         crate::gpu::shaders::ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
-    let module = shaders.load(device, "rt/probe.wgsl", "Ray Probe");
+    let module = shaders.load_with(device, ("rt/probe.wgsl", "Ray Probe"), path.defines());
     let io = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Ray Probe"),
         entries: io,
     });
-    let rays = r.retained.ray_layout(device);
+    let rays = r.retained.ray_support.layout(device, path);
     let mut groups = vec![None; GROUP as usize + 1];
     (groups[IO as usize], groups[GROUP as usize]) = (Some(&io), Some(rays));
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -184,12 +184,10 @@ pub(crate) fn trace_tops(
         r.take_rays(scene, true).expect("the scene was extracted");
         r.release_rays();
     }
-    r.ray_tree(scene).expect("the scene was extracted");
-    let p = probe(
-        r,
-        "cs_rays",
-        &[entry(0, storage(true)), entry(1, storage(false))],
-    );
+    let tree = r.ray_tree(scene).expect("the scene was extracted");
+    let path = tree.path().expect("uploaded");
+    let io = [entry(0, storage(true)), entry(1, storage(false))];
+    let p = probe(r, path, "cs_rays", &io);
     let words: Vec<[f32; 8]> = rays
         .iter()
         .map(|&(o, d, t)| [o.x, o.y, o.z, t, d.x, d.y, d.z, 0.0])

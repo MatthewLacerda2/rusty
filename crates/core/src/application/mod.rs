@@ -23,6 +23,8 @@ mod backups;
 mod demo;
 mod game_view;
 mod gizmos;
+#[cfg(feature = "dev")]
+mod hardware_rays;
 mod host;
 mod loading;
 mod logs;
@@ -93,6 +95,8 @@ pub struct Application {
     gizmos: gizmos::GizmoDesk,
     game_view: game_view::GameViewDesk,
     loading_priority: LoadingPriority,
+    #[cfg(feature = "dev")]
+    hardware_rays: Option<bool>,
 }
 
 impl Application {

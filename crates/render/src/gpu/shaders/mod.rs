@@ -67,15 +67,28 @@ impl ShaderRegistry {
     }
 
     pub(crate) fn compose(&mut self, name: &str) -> compose::Module {
+        self.compose_with(name, &[])
+    }
+
+    pub(crate) fn compose_with(&mut self, name: &str, defines: &[&str]) -> compose::Module {
         let path = format!("{}/{name}", self.base);
         let source = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("ShaderRegistry: cannot read {path}: {e}"));
-        compose::compose(&mut self.composer, &source, &path)
+        compose::compose_with(&mut self.composer, &source, &path, defines)
             .unwrap_or_else(|e| panic!("ShaderRegistry: {path} failed to compose: {e}"))
     }
 
     pub fn load(&mut self, device: &wgpu::Device, name: &str, label: &str) -> wgpu::ShaderModule {
-        let naga_module = self.compose(name);
+        self.load_with(device, (name, label), &[])
+    }
+
+    pub(crate) fn load_with(
+        &mut self,
+        device: &wgpu::Device,
+        (name, label): (&str, &str),
+        defines: &[&str],
+    ) -> wgpu::ShaderModule {
+        let naga_module = self.compose_with(name, defines);
         device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(label),
             source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned(naga_module)),
@@ -177,6 +190,24 @@ mod tests {
                 !module.entry_points.is_empty(),
                 "{name} composed but has no entry points"
             );
+        }
+    }
+
+    #[test]
+    fn the_tracing_shaders_compose_with_hardware_rays() {
+        let mut registry = ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
+        for name in [
+            "rt/probe.wgsl",
+            "postfx/ssr_rays.wgsl",
+            "postfx/ssr_transparent.wgsl",
+        ] {
+            let queries = |m: &compose::Module| {
+                let ray = |t: &naga::Type| matches!(t.inner, naga::TypeInner::RayQuery { .. });
+                m.types.iter().any(|(_, t)| ray(t))
+            };
+            let hardware = registry.compose_with(name, &[compose::HARDWARE_RAYS]);
+            assert!(queries(&hardware), "{name} asks ray queries");
+            assert!(!queries(&registry.compose(name)), "{name} walks without");
         }
     }
 

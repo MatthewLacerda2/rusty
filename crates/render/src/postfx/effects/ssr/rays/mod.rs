@@ -15,6 +15,7 @@ use crate::gpu::bind_entry as entry;
 use crate::gpu::kept::Kept;
 use crate::gpu::ops::CountedDevice as _;
 use crate::postfx::params::PostSource;
+use crate::rays::Taken;
 use crate::Renderer;
 use rusty_components::SsrTracing;
 use rusty_core::settings::GraphicsSettings;
@@ -27,7 +28,7 @@ type ShadeKey = ([wgpu::Buffer; 5], [wgpu::TextureView; 5]);
 /// stops tracing or leaves the retained scenes.
 #[derive(Default)]
 pub(crate) struct SsrRays {
-    tree: Option<wgpu::BindGroup>,
+    tree: Option<Taken>,
     owner: Option<SceneId>,
     maps: Option<maps::HitMaps>,
     probes: Option<probes::HitProbes>,
@@ -92,7 +93,7 @@ impl Renderer {
     }
 
     /// `None` under `RayMarching` or a refused tree.
-    pub(crate) fn ssr_ray_groups(&mut self) -> Option<(wgpu::BindGroup, wgpu::BindGroup)> {
+    pub(crate) fn ssr_ray_groups(&mut self) -> Option<(Taken, wgpu::BindGroup)> {
         let tree = self.ssr_rays.tree.clone()?;
         let blends = self.ray_probe_blends(self.ssr_rays.owner?)?;
         let maps = self.ssr_rays.maps.as_ref()?;

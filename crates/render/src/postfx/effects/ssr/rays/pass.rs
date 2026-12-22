@@ -7,6 +7,8 @@ use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::pipelines::LazyPipeline;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::postfx::HDR_FORMAT;
+use crate::rays::hardware::{self, RayPipeline};
+use crate::rays::Taken;
 use crate::timing::{GpuPass, GpuTimer};
 
 const INPUTS: u32 = 0;
@@ -19,7 +21,7 @@ pub(crate) struct RayPasses {
     pub(super) shade: wgpu::BindGroupLayout,
     pub(super) merged: wgpu::BindGroupLayout,
     source: wgpu::BindGroupLayout,
-    ray: LazyPipeline,
+    ray: RayPipeline,
     merge: LazyPipeline,
     resample: LazyPipeline,
     pub(super) transparent: super::transparent::TransparentRayPass,
@@ -86,7 +88,8 @@ impl RayPasses {
         registry: &mut ShaderRegistry,
         (inputs, march): (&wgpu::BindGroupLayout, &wgpu::BindGroupLayout),
     ) -> Self {
-        let shader = registry.load(device, "postfx/ssr_rays.wgsl", "SSR Rays Shader");
+        let file = "postfx/ssr_rays.wgsl";
+        let shader = hardware::load(device, registry, file);
         let shade = shade_layout(device);
         let transparent =
             super::transparent::TransparentRayPass::new(device, registry, (inputs, &shade));
@@ -94,26 +97,14 @@ impl RayPasses {
             label: Some("SSR Rays Merge Layout"),
             entries: &[texture_entry(9, wgpu::TextureViewDimension::D2)],
         });
-        let tree = crate::rays::layout(device);
-        let ray_layout = pipeline_layout(device, &[inputs, march, &shade, &tree]);
         let merge_layout = pipeline_layout(device, &[inputs, march, &merged]);
-        let shader2 = shader.clone();
         let (source, resample) = resample_pipeline(device, shader.clone());
-        let ray = LazyPipeline::new(device, move |device| {
-            Fullscreen {
-                label: "SSR Rays Pipeline",
-                shader: &shader,
-                layout: &ray_layout,
-                vs: "vs_fullscreen",
-                fs: "fs_ray",
-            }
-            .colour(device, &[Some(opaque_target(RAY_FORMAT))])
-        });
+        let ray = RayPipeline::new(device, (file, &shader), [inputs, march, &shade]);
         let merge = LazyPipeline::new(device, move |device| {
             let targets = [HDR_FORMAT; 2].map(|f| Some(opaque_target(f)));
             Fullscreen {
                 label: "SSR Rays Merge Pipeline",
-                shader: &shader2,
+                shader: &shader,
                 layout: &merge_layout,
                 vs: "vs_fullscreen",
                 fs: "fs_merge",
@@ -133,7 +124,7 @@ impl RayPasses {
 
     pub(crate) fn lazy_pipelines(&self) -> [&LazyPipeline; 5] {
         let [rays, bound] = self.transparent.lazy_pipelines();
-        [&self.ray, &self.merge, &self.resample, rays, bound]
+        [self.ray.warmed(), &self.merge, &self.resample, rays, bound]
     }
 
     /// Draws `source` over all of `target`, a base colour layer's first level.
@@ -164,7 +155,7 @@ impl RayPasses {
 pub(crate) struct RayGroups<'a> {
     pub inputs: &'a wgpu::BindGroup,
     pub shade: &'a wgpu::BindGroup,
-    pub tree: &'a wgpu::BindGroup,
+    pub tree: &'a Taken,
 }
 
 /// Traces the march's misses into the rays' target, then merges them with the march's hits
@@ -181,11 +172,11 @@ pub(crate) fn trace_and_merge(
     let (open, close) = timer.render_span(GpuPass::SsrRays);
     {
         let mut pass = begin(encoder, "SSR Rays", &[(&t.rays, clear)], open);
-        pass.set_pipeline(passes.ray.get());
+        pass.set_pipeline(passes.ray.get(groups.tree.path));
         pass.set_bind_group(INPUTS, groups.inputs, &[]);
         pass.set_bind_group(MARCH, &t.march_group, &[]);
         pass.set_bind_group(SHADE, groups.shade, &[]);
-        pass.set_bind_group(crate::rays::GROUP, groups.tree, &[]);
+        pass.set_bind_group(crate::rays::GROUP, &groups.tree.group, &[]);
         pass.draw(0..3, 0..1);
     }
     let targets = tops.map(|v| (v, clear));

@@ -2,12 +2,14 @@
 
 pub mod view_modes;
 
-use naga_oil::compose::{ComposableModuleDescriptor, Composer, NagaModuleDescriptor};
+use naga_oil::compose::{
+    ComposableModuleDescriptor, Composer, NagaModuleDescriptor, ShaderDefValue,
+};
 use rusty_core::view_mode::{rows, Row, VIEW_MODES};
 
 pub use naga::Module;
 
-/// In dependency order; [`sources`] splices the view modes in.
+/// In dependency order; [`sources`] splices view modes in.
 pub const MODULES: &[&str] = &[
     "depth.wgsl",
     "fullscreen.wgsl",
@@ -64,6 +66,8 @@ pub const MODULES: &[&str] = &[
     "postfx/params.wgsl",
     "postfx/frame.wgsl",
     "postfx/grade.wgsl",
+    "rt/tree.wgsl",
+    "rt/query.wgsl",
     "rt/trace.wgsl",
     "rt/bake.wgsl",
     "rt/bake_rng.wgsl",
@@ -74,7 +78,7 @@ pub const MODULES: &[&str] = &[
     "postfx/ssr_shade.wgsl",
 ];
 
-/// Every engine module file a composer reads.
+/// Every file a composer reads.
 pub fn files() -> Vec<String> {
     let mut files: Vec<String> = MODULES.iter().map(|m| (*m).to_owned()).collect();
     files.extend(view_modes::files(VIEW_MODES));
@@ -98,13 +102,14 @@ fn read(base: &str, module: &str) -> Result<String, String> {
     std::fs::read_to_string(&path).map_err(|e| format!("cannot read {path}: {e}"))
 }
 
-/// Adds `@builtin(primitive_index)`, which only `wireframe/ids.wgsl` reads.
+/// For `wireframe/ids.wgsl` and `rt/query.wgsl`.
 fn new_composer() -> Composer {
-    let wanted = naga::valid::Capabilities::default() | naga::valid::Capabilities::PRIMITIVE_INDEX;
-    Composer::default().with_capabilities(wanted)
+    use naga::valid::Capabilities;
+    let wanted = Capabilities::PRIMITIVE_INDEX | Capabilities::RAY_QUERY;
+    Composer::default().with_capabilities(Capabilities::default() | wanted)
 }
 
-/// Every engine module, with this thread's view modes.
+/// With this thread's view modes.
 pub fn composer_with_common(base: &str) -> Result<Composer, String> {
     let mut composer = new_composer();
     for (module, source) in sources(base, &rows())? {
@@ -195,10 +200,24 @@ pub fn add_source(composer: &mut Composer, module: &str, source: &str) -> Result
 }
 
 pub fn compose(composer: &mut Composer, source: &str, file_path: &str) -> Result<Module, String> {
+    compose_with(composer, source, file_path, &[])
+}
+
+/// Under it `rt::trace` asks the GPU's ray queries.
+pub const HARDWARE_RAYS: &str = "HARDWARE_RAYS";
+
+pub fn compose_with(
+    composer: &mut Composer,
+    source: &str,
+    file_path: &str,
+    defines: &[&str],
+) -> Result<Module, String> {
+    let on = |name: &&str| ((*name).to_owned(), ShaderDefValue::Bool(true));
     composer
         .make_naga_module(NagaModuleDescriptor {
             source,
             file_path,
+            shader_defs: defines.iter().map(on).collect(),
             ..Default::default()
         })
         .map_err(|e| format!("{e:?}"))
