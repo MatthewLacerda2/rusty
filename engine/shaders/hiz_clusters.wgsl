@@ -7,6 +7,7 @@
 
 #import depth
 #import hiz::hidden::{hidden, Eye}
+#import hiz::scan::{flat, scan, CHUNK, PER_LANE}
 
 struct Params {
     view_proj: mat4x4<f32>,
@@ -55,11 +56,6 @@ struct Cluster {
 @group(0) @binding(10) var<storage, read> chunks: array<vec2<u32>>;
 @group(1) @binding(0) var<storage, read> clusters: array<Cluster>;
 @group(1) @binding(1) var<storage, read> mesh_indices: array<u32>;
-
-// A dispatch past 65,535 workgroups spills into `y`.
-fn flat(group: vec3<u32>, groups: vec3<u32>) -> u32 {
-    return group.y * groups.x + group.x;
-}
 
 // Cosine past the cone's cutoff a view needs before its cluster faces away.
 const CONE_MARGIN: f32 = 1e-3;
@@ -155,9 +151,6 @@ fn cs_cluster_test(
     }
 }
 
-const CHUNK: u32 = 256u;
-var<workgroup> sums: array<vec2<u32>, 64>;
-
 @compute @workgroup_size(64)
 fn cs_cluster_scan(
     @builtin(workgroup_id) group: vec3<u32>,
@@ -174,36 +167,25 @@ fn cs_cluster_scan(
     for (var chunk = 0u; chunk < job.clusters; chunk += CHUNK) {
         var keep = vec4<u32>(0u);
         var count = vec4<u32>(0u);
-        for (var i = 0u; i < 4u; i++) {
-            let k = chunk + lane * 4u + i;
+        for (var i = 0u; i < PER_LANE; i++) {
+            let k = chunk + lane * PER_LANE + i;
             if k < job.clusters && state[base + 1u + 2u * k] != 0u {
                 keep[i] = 1u;
                 count[i] = bitcast<u32>(clusters[job.cluster_first + k].max.w);
             }
         }
         let own = vec2<u32>(keep.x + keep.y + keep.z + keep.w, count.x + count.y + count.z + count.w);
-        sums[lane] = own;
-        workgroupBarrier();
-        for (var d = 1u; d < 64u; d <<= 1u) {
-            var v = sums[lane];
-            if lane >= d {
-                v += sums[lane - d];
-            }
-            workgroupBarrier();
-            sums[lane] = v;
-            workgroupBarrier();
-        }
-        var at = before + sums[lane] - own;
+        let sums = scan(lane, own);
+        var at = before + sums.before;
         // In place: the chunk's verdicts were read above, and kept cluster `m` has `m <= k`.
-        for (var i = 0u; i < 4u; i++) {
+        for (var i = 0u; i < PER_LANE; i++) {
             if keep[i] != 0u {
-                state[base + 1u + 2u * at.x] = chunk + lane * 4u + i;
+                state[base + 1u + 2u * at.x] = chunk + lane * PER_LANE + i;
                 state[base + 2u + 2u * at.x] = job.out_first + at.y;
                 at += vec2<u32>(1u, count[i]);
             }
         }
-        before += sums[63];
-        workgroupBarrier();
+        before += sums.all;
     }
     if lane == 0u {
         state[base] = before.x;
