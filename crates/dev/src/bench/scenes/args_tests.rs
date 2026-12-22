@@ -62,3 +62,11 @@ fn rays_is_a_switch() {
     assert_eq!(a.rest, ["out"]);
     assert!(!parse(argv(&["out"])).unwrap().rays);
 }
+
+#[test]
+fn level_change_is_a_switch() {
+    let a = parse(argv(&["--level-change", "out"])).unwrap();
+    assert!(a.level_change);
+    assert_eq!(a.rest, ["out"]);
+    assert!(!parse(argv(&["out"])).unwrap().level_change);
+}

@@ -147,7 +147,7 @@ pub(super) fn upload(
     (levels, srgb): (u32, bool),
 ) -> wgpu::Texture {
     let (width, height) = image.dimensions();
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: extent(width, height),
         mip_level_count: levels,

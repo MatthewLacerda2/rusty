@@ -193,7 +193,7 @@ fn white_texture(device: &wgpu::Device, (queue, staging): Writes) -> wgpu::Textu
         height: 1,
         depth_or_array_layers: 1,
     };
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("UI White"),
         size,
         mip_level_count: 1,

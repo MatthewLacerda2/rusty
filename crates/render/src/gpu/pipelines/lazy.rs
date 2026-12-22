@@ -25,7 +25,10 @@ impl<P> LazyPipeline<P> {
     }
 
     pub(crate) fn get(&self) -> &P {
-        self.cell.get_or_init(|| (self.build)(&self.device))
+        self.cell.get_or_init(|| {
+            crate::gpu::ops::pipeline_built();
+            (self.build)(&self.device)
+        })
     }
 
     #[cfg(test)]

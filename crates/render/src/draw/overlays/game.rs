@@ -3,7 +3,7 @@
 
 use crate::draw::camera::buffer::Slot;
 use crate::draw::camera::CameraCtx;
-use crate::gpu::ops::CountedEncoder as _;
+use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _};
 use crate::gpu::DEPTH_FORMAT;
 use crate::postfx::effects::taa;
 use crate::{RenderView, Renderer};
@@ -16,7 +16,7 @@ impl Renderer {
             .as_ref()
             .is_none_or(|(kept, _)| kept.size() != size);
         if stale {
-            let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            let texture = self.device.counted_texture(&wgpu::TextureDescriptor {
                 label: Some("Game Gizmo Depth"),
                 size,
                 mip_level_count: 1,

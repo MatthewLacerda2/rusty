@@ -2,6 +2,7 @@ pub mod args;
 pub mod editor;
 mod fold;
 pub mod import;
+pub mod level;
 pub mod load;
 mod measure;
 mod navmesh;

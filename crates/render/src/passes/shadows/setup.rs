@@ -3,6 +3,7 @@ use super::layouts::{caster_entries, clip_layout, global_group, global_layout};
 use super::ShadowRenderer;
 use crate::gpu::groups::Groups;
 use crate::gpu::mesh::vertex_layout;
+use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::pipelines::winding::Facing;
 use crate::gpu::pipelines::LazyPipeline;
 
@@ -46,8 +47,8 @@ impl ShadowRenderer {
                 .collect()
         };
 
-        let static_texture = device.create_texture(&desc);
-        let active_texture = device.create_texture(&desc);
+        let static_texture = device.counted_texture(&desc);
+        let active_texture = device.counted_texture(&desc);
         let active_view = active_texture.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
             ..Default::default()

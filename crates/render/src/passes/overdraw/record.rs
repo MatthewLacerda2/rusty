@@ -12,7 +12,7 @@ use crate::{RenderView, Renderer};
 use rusty_scene::view_mode::ViewMode;
 
 fn make(device: &wgpu::Device, size: (u32, u32)) -> OverdrawTarget {
-    let depth = device.create_texture(&wgpu::TextureDescriptor {
+    let depth = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("Overdraw Depth"),
         size: wgpu::Extent3d {
             width: size.0,

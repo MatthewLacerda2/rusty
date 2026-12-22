@@ -1,3 +1,4 @@
+use crate::gpu::ops::CountedDevice as _;
 use image::{DynamicImage, ImageBuffer, Rgba};
 
 use super::extent;
@@ -40,7 +41,7 @@ pub(super) fn upload(
     levels: u32,
 ) -> wgpu::Texture {
     let (width, height) = image.dimensions();
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: extent(width, height),
         mip_level_count: levels,

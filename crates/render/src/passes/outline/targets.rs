@@ -1,5 +1,6 @@
 use super::setup::{OutlinePasses, EDGE_UNIFORM_SIZE};
 use super::MASK_FORMAT;
+use crate::gpu::ops::CountedDevice as _;
 
 pub(crate) struct SelectionMask {
     size: (u32, u32),
@@ -23,7 +24,7 @@ impl SelectionMask {
         height: u32,
     ) -> Self {
         let target = |label| {
-            let texture = device.create_texture(&wgpu::TextureDescriptor {
+            let texture = device.counted_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width,

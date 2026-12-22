@@ -128,6 +128,15 @@ impl NavigationGraph {
         start
     }
 
+    /// [`Self::start_tracked_with`] with the work done by [`Self::restored_ahead`].
+    pub fn start_tracked_from(&mut self, scene: &mut Scene, restored: Self) -> Start {
+        let watch = StaticWatch::open(&mut scene.world);
+        self.take_over(restored);
+        self.static_watch = Some(watch);
+        self.tracked_scene = Some((scene.id(), Start::Restored));
+        Start::Restored
+    }
+
     pub fn baked_bytes(scene: &Scene) -> Vec<u8> {
         let b = crate::NavBounds::EMPTY_SCENE;
         let spacing = rusty_scene::nav_settings::DEFAULT_GRID_SPACING;

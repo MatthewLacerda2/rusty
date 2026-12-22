@@ -1,3 +1,4 @@
+use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::DEPTH_FORMAT;
 
 pub(super) fn create_depth(
@@ -5,7 +6,7 @@ pub(super) fn create_depth(
     width: u32,
     height: u32,
 ) -> (wgpu::Texture, wgpu::TextureView) {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("View Depth Texture"),
         size: wgpu::Extent3d {
             width,
@@ -53,10 +54,10 @@ pub(super) fn create_color_target(
     // its UI then blends in linear.
     if alias != format {
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let texture = device.create_texture(&desc(&aliased));
+        let texture = device.counted_texture(&desc(&aliased));
         if pollster::block_on(scope.pop()).is_none() {
             return (texture, alias);
         }
     }
-    (device.create_texture(&desc(&plain)), format)
+    (device.counted_texture(&desc(&plain)), format)
 }

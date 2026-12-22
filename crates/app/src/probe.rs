@@ -81,10 +81,7 @@ impl GameWorld {
         }
     }
 
-    pub(super) fn take_load(
-        &mut self,
-        op: u32,
-    ) -> Result<rusty_edit::load::prepare::PreparedScene, String> {
+    pub(super) fn take_load(&mut self, op: u32) -> Result<super::scene_load::Prepared, String> {
         let res = &mut self.resources;
         let loader = &mut res.loading.loader;
         match res.probe.as_mut().filter(|_| loader.prepares_inline()) {

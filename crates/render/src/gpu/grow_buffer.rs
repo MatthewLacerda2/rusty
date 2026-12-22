@@ -99,6 +99,7 @@ fn allocate(
     usage: wgpu::BufferUsages,
     size: u64,
 ) -> wgpu::Buffer {
+    crate::gpu::ops::buffer_grown();
     device.create_buffer(&wgpu::BufferDescriptor {
         label: Some(label),
         size,

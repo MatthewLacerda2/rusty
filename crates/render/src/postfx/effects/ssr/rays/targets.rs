@@ -22,7 +22,7 @@ fn target(
     format: wgpu::TextureFormat,
 ) -> wgpu::TextureView {
     use wgpu::TextureUsages as U;
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
             width: size.0.max(1),

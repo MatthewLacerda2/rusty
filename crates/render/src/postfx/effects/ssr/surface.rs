@@ -1,3 +1,4 @@
+use crate::gpu::ops::CountedDevice as _;
 use crate::postfx::effects::Targets;
 use crate::postfx::{PfxTarget, PostFx};
 use crate::PixelSize;
@@ -50,7 +51,7 @@ pub(crate) fn target_state(write_mask: wgpu::ColorWrites) -> wgpu::ColorTargetSt
 
 fn create(device: &wgpu::Device, size: PixelSize, label: &str) -> PfxTarget {
     use wgpu::TextureUsages as U;
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
             width: size.width,

@@ -19,6 +19,7 @@ pub(super) struct Recent {
     pub(super) tick_marks: VecDeque<Stamp>,
     pub(super) drawn_marks: VecDeque<Stamp>,
     pub(super) open: Option<(Stamp, bool)>,
+    pub(super) ends_as: Option<&'static str>,
 }
 
 impl Recent {
