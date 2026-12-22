@@ -33,6 +33,12 @@ impl Change {
                 .push(Row::value(format!("level_change.{key}"), s.last));
         }
         let row = |name: &str, value| Row::value(format!("level_change.{name}"), value);
+        // The frame's last tick is the new scene's first.
+        let tick = stats.get("frame_ms").map_or(0.0, |s| s.last);
+        self.split.push(row("tick_ms", tick));
+        let systems = stats.tick_systems.iter();
+        self.split
+            .extend(systems.map(|(name, ms)| row(&format!("cpu.{name}"), *ms)));
         self.split.push(row("renderer_ms", drawn.cpu_ms));
         let stages = drawn.stages.iter();
         self.split
