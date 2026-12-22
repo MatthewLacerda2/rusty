@@ -12,6 +12,7 @@ mod ripples;
 mod specular;
 mod streamed;
 mod transparent;
+mod viewmodel;
 
 use glam::Vec3;
 

@@ -181,7 +181,8 @@ pub(crate) fn trace_tops(
     moving: bool,
 ) -> Vec<(Option<Hit>, bool)> {
     if moving {
-        r.take_rays(scene, true).expect("the scene was extracted");
+        r.take_rays(scene, Some(u32::MAX))
+            .expect("the scene was extracted");
         r.release_rays();
     }
     let tree = r.ray_tree(scene).expect("the scene was extracted");

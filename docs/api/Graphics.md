@@ -566,7 +566,8 @@ screen or hidden behind something, where `"RayMarching"` shows the probe or the 
 ray sees only what the ray-traced scene holds: what an opaque material draws of a shown
 object. The static ones are in one tree (see `Debug.Stats` `ray_tree_bytes`); a moving
 object is hit where it is this frame, through a second, small tree over those that are
-not static, with the same reach, smoothness and resolution. The quality's
+not static, with the same reach, smoothness and resolution, and only where the screen's
+base camera draws its layer, so a gun only an overlay camera draws is not hit. The quality's
 `trace_dynamic_objects` decides that: on at every level of the seeded presets, and turned off
 by a preset's field, or for `Custom` by `SetSsrTraceDynamicObjects(false)`. Off, a moving
 object is reflected while on screen, through the march, and drops to the probe when off it, as

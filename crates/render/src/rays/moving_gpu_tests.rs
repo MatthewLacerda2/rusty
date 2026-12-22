@@ -43,7 +43,7 @@ fn gpu_the_moving_top_follows_each_edit_and_never_rebuilds_the_static_one() {
     assert_eq!(r.frame_counters.ray_tree_growths, 1, "which grew once");
     scene.world.despawn_all(&many.into_iter().collect());
     assert_eq!(step(&mut r, &scene), (0, 1, 7));
-    r.take_rays(&scene, false).expect("fits");
+    r.take_rays(&scene, None).expect("fits");
     r.release_rays();
     let tree = r.ray_tree(&scene).expect("extracted");
     assert_eq!(tree.moving_count(), 0, "off empties the moving top");
