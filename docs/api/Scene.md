@@ -338,20 +338,28 @@ namespaces hand out ids, not objects, so Unity's `AsyncOperation` is polled thro
   ends the operation `"failed"`, reported to the console, and the current scene keeps
   running.
 - **The GPU warm-up:** before a windowed host reports the operation ready, the
-  renderer uploads what the prepared scene draws with, while the current scene still
-  draws: each mesh's buffers, every material map, the sky's panorama and the
-  lightmap pages. Image files are read and decoded on a worker thread; a frame only
-  uploads them. It spends at most a frame's budget at it, Unity's
+  renderer makes what the prepared scene draws with, while the current scene still
+  draws: each mesh's buffers, every material map, the textures of its UI images,
+  particles, trails and lines, the sky's panorama, the lightmap pages, its materials'
+  custom shaders and bind groups, the targets of its active texture cameras
+  (`target_texture`), and room for its records in the renderer's tables. Image files are
+  read and decoded, and shaders compiled, on worker threads; a frame only takes what they
+  finished. It spends at most a frame's budget at it, Unity's
   `Application.backgroundLoadingPriority` (`Application.SetBackgroundLoadingPriority`:
   4 ms a frame by default), and at least one resource a frame, so the new scene's
-  first frame finds them made (`Debug.Stats()`'s `asset_uploads` reads `0` there).
-  The budget is checked between resources, so one resource can run past it by its
-  own GPU upload (a texture's levels and mips, a lightmap page array). A retry of the
-  level already loaded makes nothing: its meshes and maps are still resident.
-  Still made on that frame: its material bind groups and object records, its
+  first frame finds them made (`Debug.Stats()`'s `level_change_asset_uploads` and
+  `level_change_pipelines_built` read `0`; its other `level_change_<count>` rows say what
+  was left to that frame). The budget is checked between resources, so one resource can
+  run past it by its own GPU upload (a texture's levels and mips, a lightmap page array).
+  A retry of the level already loaded makes nothing: its meshes, maps, shaders and
+  groups are still resident.
+  Still made on that frame: its objects' records, the shadows of its static objects, the
+  bind group of a material whose custom shader has parameters, its
   reflection probes' cubes, the meshes of its own library (`Mesh.Create`), a new
   sky's panorama binding and reflection cube, the mesh of a `.prefab` edited since
-  the scene was saved, and the textures of its particles, ribbons, decals and UI.
+  the scene was saved, a texture camera's post effects, and whatever its scripts make in
+  `Awake`, `Start` and the first `Update` (a decal, a HUD's textures, a camera with a
+  `target_texture` the level before had not), which no file names.
   Headless hosts warm nothing; their first frame uploads it all.
 - **What the old scene leaves:** after the new scene's first frame, the renderer
   releases the meshes, textures and lightmap page arrays no loaded scene still uses

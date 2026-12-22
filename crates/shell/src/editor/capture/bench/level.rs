@@ -63,7 +63,8 @@ fn change(
         let ms = frame(host, game, ticks, size)?;
         let drawn = host.last_frame.as_ref().filter(|f| f.level_change);
         if let Some(drawn) = drawn {
-            change.swap(ms, drawn);
+            let stats = game.script_manager().stats_cell();
+            change.swap(ms, drawn, &stats.borrow());
             for _ in 0..AFTER {
                 change.after(frame(host, game, ticks, size)?);
             }

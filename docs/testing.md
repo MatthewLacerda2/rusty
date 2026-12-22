@@ -1452,6 +1452,8 @@ every binary's open makes them.
   - `level_change_ms`: the load's longest frame, from the call to 10 frames past the swap;
     `level_change.warm_ms`, `level_change.swap_ms` and `level_change.after_ms`: the
     longest before the swap, the swap's own, and the longest after it;
+  - `level_change.load_ms` and `level_change.load_<step>_ms`: the swap's own steps
+    (`docs/api/Debug.md`, `load_ms`), inside `level_change.swap_ms`;
   - `level_change.renderer_ms` and `level_change.render.<stage>`: the renderer's CPU time
     on the swap's frame and its split (`render.<stage>`, above);
   - `level_change.count.<counter>`: what that frame made (`docs/api/Debug.md`,

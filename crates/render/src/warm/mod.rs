@@ -2,32 +2,25 @@
 //! the old scene still draws.
 
 mod decode;
+mod first_use;
+mod plan;
 
-use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use crate::debug_meshes::{has_geometry, stale_uploads, UploadCandidate};
-use crate::draw::map_slots::material_maps;
+use crate::debug_meshes::{stale_uploads, UploadCandidate};
+use crate::gpu::pipelines::surface::Compiling;
 use crate::gpu::textures::TextureKind;
 use crate::stats::Uploads;
 use crate::{MeshId, Renderer};
+use plan::Item;
 use rusty_asset::MapRef;
 use rusty_scene::serialize::SceneData;
-
-#[derive(Debug, PartialEq)]
-enum Item {
-    Mesh(usize),
-    Texture(MapRef, TextureKind),
-    Lightmaps,
-    /// A static mesh's ray tree, when SSR traces rays (*Mixed*): its first traced frame
-    /// takes it instead of building it.
-    RayMesh(usize),
-}
 
 pub struct Warming {
     items: Vec<Item>,
     next: usize,
     decoding: Option<decode::Decoding>,
+    compiling: Option<Compiling>,
     pub uploads: Uploads,
     token: Arc<()>,
 }
@@ -44,33 +37,11 @@ impl std::fmt::Debug for Warming {
 
 impl Warming {
     pub fn plan(data: &SceneData) -> Self {
-        let mut items = meshes(data);
-        let mut seen = BTreeSet::new();
-        let mut texture = |map: MapRef, kind: TextureKind| {
-            if seen.insert((map.clone(), kind)) {
-                items.push(Item::Texture(map, kind));
-            }
-        };
-        let worn: BTreeSet<&str> = (data.entities.iter())
-            .flat_map(|e| e.material.iter().flat_map(|m| m.materials.iter()))
-            .map(String::as_str)
-            .collect();
-        for material in worn.into_iter().filter_map(|name| data.materials.get(name)) {
-            for (map, kind) in material_maps(Some(material)) {
-                texture(map, kind);
-            }
-        }
-        if !data.skybox_path.is_empty() {
-            texture(MapRef::from(data.skybox_path.as_str()), TextureKind::Colour);
-        }
-        if !data.lightmaps.pages.is_empty() {
-            items.push(Item::Lightmaps);
-        }
-        items.extend(ray_meshes(data));
         Self {
-            items,
+            items: plan::items(data),
             next: 0,
             decoding: None,
+            compiling: None,
             uploads: Uploads::default(),
             token: Arc::new(()),
         }
@@ -96,49 +67,6 @@ impl Warming {
     }
 }
 
-/// Whether a volume in `data` traces SSR's rays.
-fn traces_rays(data: &SceneData) -> bool {
-    let volumes = data
-        .entities
-        .iter()
-        .filter_map(|e| e.post_processing.as_ref());
-    volumes
-        .into_iter()
-        .any(|v| v.ssr.active && v.ssr.tracing == rusty_components::SsrTracing::Mixed)
-}
-
-fn ray_meshes(data: &SceneData) -> Vec<Item> {
-    if !traces_rays(data) {
-        return Vec::new();
-    }
-    let mut seen = BTreeSet::new();
-    let statics = data
-        .entities
-        .iter()
-        .enumerate()
-        .filter(|(_, e)| e.is_static);
-    let meshes = statics.filter_map(|(i, e)| Some((i, e.mesh.as_ref()?)));
-    meshes
-        .filter(|(_, m)| has_geometry(&m.vertices, &m.indices))
-        .filter(|(_, m)| seen.insert((MeshId::from_mesh(m), m.revision)))
-        .map(|(i, _)| Item::RayMesh(i))
-        .collect()
-}
-
-fn meshes(data: &SceneData) -> Vec<Item> {
-    let candidates = data.entities.iter().enumerate().filter_map(|(i, e)| {
-        let mesh = e.mesh.as_ref()?;
-        Some(UploadCandidate {
-            id: MeshId::from_mesh(mesh),
-            revision: mesh.revision,
-            entity: i as u32,
-            has_geometry: has_geometry(&mesh.vertices, &mesh.indices),
-        })
-    });
-    let slots = stale_uploads(candidates, |_| None).into_values();
-    slots.map(|(_, i)| Item::Mesh(i as usize)).collect()
-}
-
 impl Renderer {
     /// Makes the next resource; returns whether it did: `false` when done, or while the next is
     /// still read on a worker (retry next frame).
@@ -148,6 +76,9 @@ impl Renderer {
         }
         if warming.next == 0 {
             self.retained.ray_meshes.clear(); // an earlier load's, never taken
+            self.retained.spare_targets.clear();
+            let shaders = plan::shaders(&warming.items);
+            warming.compiling = self.surface_shaders.compile_ahead(&self.device, shaders);
         }
         let frame = std::mem::take(&mut self.uploads);
         let pages = std::mem::take(&mut self.lightmaps.uploads);
@@ -192,6 +123,26 @@ impl Renderer {
                 if let Some(tree) = crate::rays::prebuild(mesh) {
                     self.retained.ray_meshes.insert(key, tree);
                 }
+                true
+            }
+            Item::Shader(name) => match &mut warming.compiling {
+                Some(compiling) => self.surface_shaders.install_ahead(compiling, name),
+                None => true,
+            },
+            Item::Material(name) => {
+                self.warm_material(&data.materials[name]);
+                true
+            }
+            Item::RenderTexture(path, size) => {
+                self.spare_render_texture(path, *size);
+                true
+            }
+            Item::UiTexture(map) => {
+                self.warm_ui_texture(&map.clone());
+                true
+            }
+            Item::Records { objects, materials } => {
+                self.warm_records(*objects, *materials);
                 true
             }
             Item::Lightmaps => {
@@ -244,3 +195,6 @@ impl Renderer {
 #[cfg(test)]
 #[path = "plan_tests.rs"]
 mod plan_tests;
+
+#[cfg(test)]
+mod room_gpu_tests;

@@ -4,6 +4,7 @@ use super::fold::over_runs;
 use super::report::Row;
 use crate::capture::RenderedFrame;
 use crate::stats::MADE;
+use rusty_core::frame_stats::FrameStats;
 
 /// Loads a scene's round makes: a hitch shows on some loads and not on others.
 pub const LEVEL_CHANGES: u32 = 9;
@@ -24,8 +25,13 @@ impl Change {
     }
 
     /// The frame that swapped the new scene in and drew it.
-    pub fn swap(&mut self, ms: f64, drawn: &RenderedFrame) {
+    pub fn swap(&mut self, ms: f64, drawn: &RenderedFrame, stats: &FrameStats) {
         self.swap_ms = ms;
+        // The load probe's steps, `load_ms` their sum.
+        for (key, s) in stats.metrics.iter().filter(|(k, _)| k.starts_with("load_")) {
+            self.split
+                .push(Row::value(format!("level_change.{key}"), s.last));
+        }
         let row = |name: &str, value| Row::value(format!("level_change.{name}"), value);
         self.split.push(row("renderer_ms", drawn.cpu_ms));
         let stages = drawn.stages.iter();

@@ -115,6 +115,7 @@ impl Renderer {
             None if unloaded => {}
             None => return,
         }
+        self.retained.spare_targets.clear();
         let released = self.release_unused_meshes();
         if released.clustered {
             self.retry_refused(scene);

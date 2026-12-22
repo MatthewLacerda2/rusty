@@ -1,0 +1,70 @@
+use std::collections::BTreeMap;
+
+use crate::Renderer;
+use rusty_shadergen::recipe::{BlockSel, ParamValue, PassKind, ShaderRecipe};
+use rusty_shadergen::{bake_recipe, engine_shader_dir};
+
+fn bake(dir: &str, name: &str) {
+    let color = ParamValue::Vector(vec![0.0, 0.0, 1.0]);
+    let recipe = ShaderRecipe {
+        pass: PassKind::Surface,
+        name: name.into(),
+        blocks: vec![BlockSel {
+            id: "tint".into(),
+            params: BTreeMap::from([("color".to_string(), color)]),
+        }],
+    };
+    bake_recipe(&recipe, engine_shader_dir(), dir).expect("bake succeeds");
+}
+
+fn renderer(tag: &str) -> Option<(Renderer, String)> {
+    let dir = rusty_test_support::temp::dir().join(format!("rusty_ahead_{tag}"));
+    std::fs::create_dir_all(&dir).unwrap();
+    let dir = dir.to_str().unwrap().to_owned();
+    let mut r = crate::test_gpu::headless_or_skip(16, 16)?;
+    r.surface_shaders.set_dirs(vec![dir.clone()]);
+    Some((r, dir))
+}
+
+/// Compiles `name` ahead, `between` running once the worker began, and settles it.
+fn ahead(r: &mut Renderer, name: &str, between: impl FnOnce()) {
+    let names = std::iter::once(name.to_owned());
+    let shaders = &mut r.surface_shaders;
+    let mut compiling = shaders.compile_ahead(&r.device, names).expect("unbuilt");
+    between();
+    while !shaders.install_ahead(&mut compiling, name) {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn gpu_a_shader_compiled_ahead_is_not_built_by_its_first_draw() {
+    let Some((mut r, dir)) = renderer("once") else {
+        return;
+    };
+    bake(&dir, "blue");
+    ahead(&mut r, "blue", || ());
+    ahead(&mut r, "missing", || ());
+    let id = r.surface_shaders.pipeline_id(&r.device, Some("blue"));
+    assert_ne!(id, super::STANDARD);
+    let missing = r.surface_shaders.pipeline_id(&r.device, Some("missing"));
+    assert_eq!(missing, super::STANDARD, "a failure stands, said once");
+    assert_eq!(r.surface_shaders.builds(), 0, "neither compiled in a frame");
+    let again = std::iter::once("blue".to_owned());
+    assert!((r.surface_shaders.compile_ahead(&r.device, again)).is_none());
+}
+
+#[test]
+fn gpu_a_shader_rewritten_while_it_compiled_is_left_to_its_first_draw() {
+    let Some((mut r, dir)) = renderer("rewritten") else {
+        return;
+    };
+    bake(&dir, "blue");
+    ahead(&mut r, "blue", || bake(&dir, "blue"));
+    assert!(
+        !r.surface_shaders.is_built("blue"),
+        "it may hold the old file"
+    );
+    r.surface_shaders.pipeline_id(&r.device, Some("blue"));
+    assert_eq!(r.surface_shaders.builds(), 1);
+}
