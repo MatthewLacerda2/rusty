@@ -72,8 +72,8 @@ from merging.watch import board
 from merging.watch.order import PRIORITY
 
 #: The ids a coder may run on. A new generation changes these lines, nothing else.
-MODEL = "claude-opus-5-5"
-SONNET = "claude-sonnet-5-5"
+MODEL = "claude-opus-5-6"
+SONNET = "claude-sonnet-5-6"
 HAIKU = "claude-haiku-5-5"
 
 #: What a `Model:` line or a model label may name, and the id it launches.

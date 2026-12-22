@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import unittest
 
-from dispatch import routine
+from dispatch import model, routine
 from tests.dispatch.coder_fakes import BRIEF, CHAT, OLDER, Fake, busy, drafts
 
 
@@ -15,7 +15,7 @@ class Launch(unittest.TestCase):
         code, out, _ = fake.run("9")
         self.assertEqual(code, 0)
         [body] = fake.created()
-        self.assertEqual(body["job_config"]["ccr"]["session_context"]["model"], "claude-sonnet-5-5")
+        self.assertEqual(body["job_config"]["ccr"]["session_context"]["model"], model.SONNET)
         self.assertEqual(body["job_config"]["ccr"]["environment_id"], routine.ENVIRONMENT, "not the newest routine's")
         self.assertIn("https://claude.ai/code/routines/trig_new", out)
 
