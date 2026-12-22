@@ -30,11 +30,14 @@ impl BakeMesh {
                 n.try_normalize().unwrap_or(Vec3::Y)
             })
             .collect();
+        if mesh.has_vertex_colors() {
+            bake.colors = mesh.vertices.iter().map(|v| v.color).collect();
+        }
         bake
     }
 
-    /// What sizing reads: the placed positions, the lightmap UVs and the flags. No normals, which
-    /// only the bake's sampling reads.
+    /// What sizing reads: the placed positions, the lightmap UVs and the flags. No normals or
+    /// colours, which only the bake's sampling reads.
     pub fn placed(
         scene: &Scene,
         id: u32,

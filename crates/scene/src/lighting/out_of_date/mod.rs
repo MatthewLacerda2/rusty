@@ -24,6 +24,8 @@ mod compare_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod vertex_color_tests;
+#[cfg(test)]
 mod watch_tests;
 
 /// Where an entity is, and what it is.

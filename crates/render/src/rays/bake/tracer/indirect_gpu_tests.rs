@@ -106,3 +106,28 @@ fn gpu_two_runs_of_the_cornell_box_are_bit_equal() {
     assert!(a.iter().any(|t| t.indirect != glam::Vec3::ZERO));
     assert_eq!(bits(a), bits(b));
 }
+
+#[test]
+fn gpu_vertex_colours_tint_the_bounce_as_the_cpus() {
+    let Some(r) = crate::test_gpu::headless_or_skip(8, 8) else {
+        return;
+    };
+    let mut s = cornell(ALL);
+    let settings = settings(19, SAMPLES, 3);
+    let plain = cpu(&s, &settings);
+    for mesh in &mut s.meshes {
+        mesh.colors = vec![
+            [255, 26, 0, 255],
+            [0, 230, 26, 0],
+            [26, 0, 255, 9],
+            [255; 4],
+        ];
+    }
+    let (want, got) = (cpu(&s, &settings), gpu(&r, &s, &settings));
+    let moved = indirect_gap(&plain, &want).mean;
+    assert!(
+        moved > 1.5 * INDIRECT_TOLERANCE.0,
+        "the colours show: {moved}"
+    );
+    matches("vertex colours", &want, &got, true);
+}

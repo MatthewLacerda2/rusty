@@ -10,7 +10,7 @@
 #import lighting::environment::{baked_diffuse, blended_reflection, environment_brdf, probe_slot, unpack_blend, SkyFill}
 #import forward::bindings::{MaterialData, ObjectData}
 #import forward::maps::map_factor
-#import rt::trace::{Hit, trace_any, hit_uvs, hit_record, hit_normal}
+#import rt::trace::{Hit, trace_any, hit_color, hit_uvs, hit_record, hit_normal}
 #import postfx::ssr_view::t_velocity
 
 @group(2) @binding(0) var<uniform> rays_lighting: LightingUniforms;
@@ -135,7 +135,7 @@ fn shade(hit: Hit, origin: vec3<f32>, d: vec3<f32>, t0: f32) -> vec3<f32> {
     let layers = map_layers(record);
     let uv = uvs.xy * m.uv_st.xy + m.uv_st.zw;
     let lod = map_lod(hit.t, t0, m.uv_st.xy);
-    var albedo = m.color_tint.rgb;
+    var albedo = m.color_tint.rgb * hit_color(hit);
     if (layers.x != NO_LAYER && m.use_texture == 1u) {
         albedo *= textureSampleLevel(t_rays_maps, s_rays_repeat, uv, layers.x, lod).rgb;
     }

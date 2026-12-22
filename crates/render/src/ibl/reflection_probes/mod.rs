@@ -18,7 +18,7 @@ pub(crate) use self::pack::pack_blend;
 use self::slots::SlotTable;
 pub(crate) use self::slots::{MAX_REFLECTION_PROBES, SPARE_SLOTS};
 pub(crate) use self::uniform::ReflectionProbeUniform;
-use super::cubemap::{CubeShape, CubemapTexture, CUBE_FORMAT};
+use super::cubemap::{CubeShape, CubemapTexture};
 use rusty_scene::{PreparedProbes, ReflectionProbe};
 
 /// In texels: the largest face a probe bakes at.
@@ -60,13 +60,7 @@ pub(crate) struct ProbeArray {
 impl ProbeArray {
     pub(crate) fn new(device: &wgpu::Device) -> Self {
         let (texture, view) = gpu::stand_in(device);
-        let format = match device
-            .features()
-            .contains(wgpu::Features::TEXTURE_COMPRESSION_BC)
-        {
-            true => CUBE_FORMAT,
-            false => wgpu::TextureFormat::Rgba16Float,
-        };
+        let format = gpu::cube_format(device.features(), device.adapter_info().device_type);
         Self {
             texture,
             view,
@@ -105,7 +99,12 @@ impl ProbeArray {
         self.format
     }
 
-    /// Holds cubes as `Rgba16Float`, as an adapter without BC would; lavapipe has BC.
+    /// As on a real GPU. Call before any cube is resident.
+    #[cfg(test)]
+    pub(crate) fn force_bc6h(&mut self, device: &wgpu::Device) {
+        self.format = gpu::cube_format(device.features(), wgpu::DeviceType::DiscreteGpu);
+    }
+
     /// Call before any cube is resident.
     #[cfg(test)]
     pub(crate) fn force_uncompressed(&mut self) {
@@ -194,7 +193,7 @@ impl ProbeArray {
         self.shapes.insert(path.to_string(), Some(shape));
     }
 
-    fn fill(
+    pub(in crate::ibl) fn fill(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,

@@ -31,8 +31,11 @@ pub(super) fn first(packed: u32) -> usize {
     (packed & 63) as usize - 1
 }
 
+/// In BC6H, as a real GPU holds them: a baked cube is copied in, so no encoder is compiled.
 pub(super) fn renderer() -> Option<Renderer> {
-    crate::test_gpu::headless_or_skip(4, 4)
+    let mut renderer = crate::test_gpu::headless_or_skip(4, 4)?;
+    renderer.reflection_probes.force_bc6h(&renderer.device);
+    Some(renderer)
 }
 
 pub(super) fn uncompressed() -> Option<Renderer> {

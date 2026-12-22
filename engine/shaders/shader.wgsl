@@ -13,7 +13,7 @@
 #import forward::facing::{facing_normal, facing_tangent, seen_from_behind}
 #import forward::lightmap::indirect_diffuse
 #import forward::motion::{motion_texel}
-#import forward::shadow_caster::{casters, shadow_light}
+#import forward::shadow_caster::{casters, clip_caster, shadow_light}
 
 struct VertexOutput {
     @invariant @builtin(position) clip_position: vec4<f32>,
@@ -23,6 +23,7 @@ struct VertexOutput {
     @location(3) world_tangent: vec4<f32>,
     @location(4) @interpolate(flat) instance: vec3<u32>,
     @location(5) lightmap_uv: vec2<f32>,
+    @location(6) color: vec4<f32>,
 };
 
 @vertex
@@ -47,6 +48,7 @@ fn forward_vertex(model: VertexInput, instance: u32) -> VertexOutput {
     out.instance = vec3<u32>(drawn.object, drawn.reflection_probe, drawn.proxy_volume);
     let st = objects[drawn.object].lightmap_st;
     out.lightmap_uv = view_mode::lightmap_uv(model.lightmap_uv * st.xy + st.zw, model.lightmap_uv);
+    out.color = model.color;
     return out;
 }
 
@@ -67,7 +69,7 @@ fn world_vertex(model: VertexInput, to_world: mat4x4<f32>, world_pos: vec4<f32>)
 
 fn prepass_clip(in: VertexOutput) {
     let m = material();
-    var alpha = m.color_tint.a;
+    var alpha = m.color_tint.a * in.color.a;
     if (m.use_texture == 1u) {
         let maps = mapping::coords(in.tex_coords, in.world_position, normalize(in.world_normal));
         alpha *= mapping::sample(t_diffuse, s_diffuse, maps).a;
@@ -102,16 +104,12 @@ fn vs_shadow(model: VertexInput, @builtin(instance_index) instance: u32) -> Vert
     out.world_normal = moved.normal;
     out.tex_coords = model.tex_coords;
     out.instance = vec3<u32>(instance, 0u, 0u);
+    out.color = model.color;
     return out;
 }
 
 fn shadow_clip(in: VertexOutput) {
-    let caster = casters[in.instance.x];
-    // Sampled whatever `use_texture` says: it is per instance, so a branch on it is not uniform.
-    let texel = mapping::sample_any(t_diffuse, s_diffuse, caster.terms, in.tex_coords, in.world_position, normalize(in.world_normal)).a;
-    if (select(1.0, texel, caster.use_texture == 1u) < caster.alpha_cutoff) {
-        discard;
-    }
+    clip_caster(casters[in.instance.x], in.tex_coords, in.world_position, in.world_normal, in.color.a);
 }
 
 @fragment
@@ -156,6 +154,7 @@ struct VelocityVertex {
     @location(5) lightmap_uv: vec2<f32>,
     @location(6) clip_now: vec4<f32>,
     @location(7) clip_prev: vec4<f32>,
+    @location(8) color: vec4<f32>,
 };
 
 struct VelocityTargets {
@@ -172,7 +171,7 @@ fn vs_velocity(model: VertexInput, @builtin(instance_index) instance: u32) -> Ve
     return VelocityVertex(
         v.clip_position, v.world_position, v.world_normal, v.tex_coords,
         v.world_tangent, v.instance, v.lightmap_uv,
-        v.clip_position, camera.prev_view_proj * vec4<f32>(prev.position, prev_world.w),
+        v.clip_position, camera.prev_view_proj * vec4<f32>(prev.position, prev_world.w), v.color,
     );
 }
 
@@ -184,7 +183,7 @@ fn fs_velocity(in: VelocityVertex) -> VelocityTargets {
 fn velocity_targets(in: VelocityVertex) -> VelocityTargets {
     let v = VertexOutput(
         in.clip_position, in.world_position, in.world_normal, in.tex_coords,
-        in.world_tangent, in.instance, in.lightmap_uv,
+        in.world_tangent, in.instance, in.lightmap_uv, in.color,
     );
     return VelocityTargets(with_ssil_share(transparent::finite_hdr(surface_color(v))), velocity_texel(in));
 }
@@ -233,7 +232,7 @@ fn fs_ssr_transparent(in: VertexOutput) -> @location(0) vec4<f32> {
 }
 
 fn surface_in(in: VertexOutput) -> layers::VertexIn {
-    return layers::VertexIn(in.world_position, in.world_normal, in.tex_coords, in.world_tangent, in.lightmap_uv);
+    return layers::VertexIn(in.world_position, in.world_normal, in.tex_coords, in.world_tangent, in.lightmap_uv, in.color);
 }
 
 fn surface_color(in: VertexOutput) -> vec4<f32> {

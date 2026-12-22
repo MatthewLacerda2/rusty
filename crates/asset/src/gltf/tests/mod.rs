@@ -1,7 +1,8 @@
 //! The import read end to end: topology, malformed files and out-of-bounds accessors,
-//! the fuzz corpus, the second UV set.
+//! the fuzz corpus, the second UV set, the vertex colours.
 
 mod bounds;
+mod color;
 mod corpus;
 mod import;
 mod malformed;

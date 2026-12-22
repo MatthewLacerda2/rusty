@@ -220,5 +220,9 @@ mod budget_tests;
 mod shift_tests;
 
 #[cfg(test)]
+#[path = "rebuilt_tests.rs"]
+mod rebuilt_tests;
+
+#[cfg(test)]
 #[path = "owed_tests.rs"]
 mod owed_tests;

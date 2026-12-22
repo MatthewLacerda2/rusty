@@ -438,6 +438,16 @@ visible fallback.
 > when present, else generated from positions + UVs at import — so it works on imported
 > meshes and the engine's procedural primitives alike (#207).
 
+> **Vertex colours multiply the base colour.** A mesh whose glTF carries `COLOR_0` draws as
+> its material's base colour (tint times map) times the vertex colour, blended across each
+> triangle, its alpha times the vertex alpha: one shared material can draw every building in
+> its own paint and still batch. It is always on, as glTF asks, read as linear (no sRGB
+> decode) and kept at 8 bits a channel, floats clamped to `[0, 1]`. A `Cutout` clips by the
+> vertex alpha too, in its shadow as on screen; an `Opaque` surface ignores it. Emission is
+> not tinted. Reflections, probe captures and lightmap bakes see the same colour. A mesh
+> without `COLOR_0`, an `.obj`, an `.fbx` (its colours are not converted) and every built-in
+> primitive are white, which changes nothing.
+
 > **Imported materials.** Instantiating a glTF model populates the material library
 > from the file's authored metallic-roughness materials and points each sub-object's
 > entity at the matching library entries via its `MaterialComponent`, one slot per

@@ -12,7 +12,7 @@ use crate::ImportSettings;
 /// The cooking code's version: bump it whenever what a cook writes changes (the
 /// tangents, the unwrap, the clusters, or this file's layout). `version::tests`
 /// fails when the output changes at the same version, naming the bump.
-pub const COOKER_VERSION: u32 = 3;
+pub const COOKER_VERSION: u32 = 4;
 
 pub fn stamp(read: &Path, settings: &ImportSettings) -> Option<u64> {
     let mut made_by = format!("v{COOKER_VERSION}");
