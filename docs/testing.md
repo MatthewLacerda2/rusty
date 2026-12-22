@@ -681,7 +681,8 @@ test about BC6H asks for it (`ProbeArray::force_bc6h`). The one that runs the en
 `gpu_a_realtime_capture_matches_the_bake_per_face_and_mip`, waits for it where
 `RUSTY_REQUIRE_GPU=1`; elsewhere it stops after a minute and prints `[gpu] SKIPPED: BC6H
 encoding is not tested here`, which nextest shows on a passing run
-(`test_gpu::slow::skip_past`).
+(`test_gpu::slow::skip_past`). The skip ends the process without its exit handlers: the
+driver is still compiling, and tearing it down under that thread crashes.
 
 **OIDN tests skip the same way** (#1884): the lightmap denoiser's tests
 (`dev::bake::denoise::tests` and `bake_tests`) need Open Image Denoise installed and skip without it.
