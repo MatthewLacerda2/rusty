@@ -99,7 +99,7 @@ impl Residency {
         self.left += left;
         let changed = joined + left > 0;
         self.time(samples.values("wall_ms").last().copied(), changed);
-        if changed || self.ticks % GPU_EVERY == 0 {
+        if changed || self.ticks.is_multiple_of(GPU_EVERY) {
             let gpu = harness
                 .renderer()
                 .and_then(|r| rusty_render::gpu_memory(&r.device));
