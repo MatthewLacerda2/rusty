@@ -2,18 +2,41 @@
 //! may change what the loader reports.
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
-use rusty_edit::load::prepare::{staged, PreparedScene, SceneSidecars};
+use rusty_edit::load::prepare::{PreparedScene, SceneSidecars};
 use rusty_navigation::NavigationGraph;
-use rusty_scene::serialize::RehydratedScene;
+use rusty_physics::PhysicsWorld;
+use rusty_scene::serialize::{RehydratedScene, SceneData};
 
 use super::super::game::GameWorld;
+
+pub struct Prepared {
+    pub scene: PreparedScene,
+    pub(super) ahead: Option<Ahead>,
+}
+
+pub(super) struct Ahead {
+    pub physics: PhysicsWorld,
+    pub nav: Option<NavigationGraph>,
+}
+
+impl Prepared {
+    pub fn data(&self) -> &SceneData {
+        self.scene.data()
+    }
+}
+
+impl From<PreparedScene> for Prepared {
+    fn from(scene: PreparedScene) -> Self {
+        Self { scene, ahead: None }
+    }
+}
 
 /// `finished` is asked every tick head, so never waits; `take` may; `start` drops any
 /// earlier job.
 pub trait SceneLoader: std::any::Any {
     fn start(&mut self, op: u32, path: String);
     fn finished(&mut self, op: u32) -> bool;
-    fn take(&mut self, op: u32) -> Result<PreparedScene, String>;
+    fn take(&mut self, op: u32) -> Result<Prepared, String>;
     fn cancel(&mut self);
     /// From 0 to 1, a script's `progress` (x 0.9) before ready; 0 when unknown.
     fn progress(&mut self, _op: u32) -> f32 {
@@ -27,7 +50,7 @@ pub trait SceneLoader: std::any::Any {
 
 pub struct Loading {
     pub(crate) loader: Box<dyn SceneLoader>,
-    pub(crate) ready: Option<(u32, PreparedScene)>,
+    pub(crate) ready: Option<(u32, Prepared)>,
 }
 
 impl Default for Loading {
@@ -53,7 +76,7 @@ impl SceneLoader for Inline {
         self.job.as_ref().is_some_and(|(at, _)| *at == op)
     }
 
-    fn take(&mut self, op: u32) -> Result<PreparedScene, String> {
+    fn take(&mut self, op: u32) -> Result<Prepared, String> {
         match self.job.take_if(|(at, _)| *at == op) {
             Some((_, path)) => prepare_in_background(&path, &AtomicBool::new(false)),
             None => Err(format!("no load operation {op} was started")),
@@ -72,7 +95,7 @@ impl SceneLoader for Inline {
 pub const ABANDONED: &str = "the load was abandoned";
 
 /// Stamps the write log first, so a model written meanwhile is still followed.
-pub fn prepare_in_background(path: &str, abandoned: &AtomicBool) -> Result<PreparedScene, String> {
+pub fn prepare_in_background(path: &str, abandoned: &AtomicBool) -> Result<Prepared, String> {
     prepare_counted(path, abandoned, &PrepareSteps::default())
 }
 
@@ -107,7 +130,7 @@ pub fn prepare_counted(
     path: &str,
     abandoned: &AtomicBool,
     steps: &PrepareSteps,
-) -> Result<PreparedScene, String> {
+) -> Result<Prepared, String> {
     let step = || match abandoned.load(Ordering::Relaxed) {
         true => Err(ABANDONED.to_string()),
         false => {
@@ -121,31 +144,37 @@ pub fn prepare_counted(
     let data = rusty_scene::read_scene_file(path)?;
     step()?;
     let sidecars = SceneSidecars::read(path);
-    if sidecars.has_navmesh() {
+    let saved = sidecars.saved_navmesh();
+    if saved.is_some() {
         steps.total.store(3, Ordering::Relaxed);
     }
     let document = RehydratedScene::read_since(data, read_at);
     step()?;
-    let baked = match sidecars.has_navmesh() {
-        true => None,
-        false => Some(bake_navmesh(&document, step)?),
+    let mut scene = PreparedScene::new(path.to_string(), document, sidecars);
+    let staged = scene.stage();
+    let baked = match &saved {
+        Some(_) => None,
+        None => {
+            step()?;
+            Some(NavigationGraph::baked_bytes(staged))
+        }
     };
-    step()?;
-    let mut prepared = PreparedScene::new(path.to_string(), document, sidecars);
+    let bytes = saved
+        .as_deref()
+        .or(baked.as_deref())
+        .expect("saved or baked");
+    let ahead = Ahead {
+        physics: PhysicsWorld::from_scene(staged),
+        nav: NavigationGraph::restored_ahead(staged, bytes),
+    };
     if let Some(bytes) = baked {
-        prepared.set_baked_navmesh(bytes);
+        scene.set_baked_navmesh(bytes);
     }
-    Ok(prepared)
-}
-
-/// Staging applies the document as activation will again: warnings are left to that one.
-fn bake_navmesh(
-    document: &RehydratedScene,
-    step: impl Fn() -> Result<(), String>,
-) -> Result<Vec<u8>, String> {
-    let scene = rusty_core::quiet::quietly(|| staged(document.clone()));
     step()?;
-    Ok(NavigationGraph::baked_bytes(&scene))
+    Ok(Prepared {
+        scene,
+        ahead: Some(ahead),
+    })
 }
 
 impl GameWorld {

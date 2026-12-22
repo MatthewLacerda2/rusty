@@ -37,6 +37,20 @@ pub(super) fn sync_table<T: Slotted>(
     grew
 }
 
+pub(super) fn make_room<T: Slotted>(
+    (device, queue): (&wgpu::Device, &wgpu::Queue),
+    buffer: &mut GrowBuffer,
+    table: &SlotTable<T>,
+    more: u32,
+) -> bool {
+    let bytes = table.slots_with(more) as u64 * std::mem::size_of::<T>() as u64;
+    let grew = buffer.reserve(device, bytes);
+    if grew {
+        buffer.write_at(queue, 0, bytemuck::cast_slice(table.records().0));
+    }
+    grew
+}
+
 impl DrawBuffers {
     pub(super) fn sync_objects(
         &mut self,

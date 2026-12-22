@@ -31,7 +31,7 @@ pub(super) struct Cube {
 
 impl Cube {
     pub(super) fn new(device: &wgpu::Device, label: &str) -> Self {
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
+        let texture = device.counted_texture(&wgpu::TextureDescriptor {
             label: Some(label),
             size: wgpu::Extent3d {
                 width: SKY_FACE,
@@ -109,7 +109,7 @@ impl Filter {
             })
             .collect();
         let black = device
-            .create_texture(&wgpu::TextureDescriptor {
+            .counted_texture(&wgpu::TextureDescriptor {
                 label: Some("Sky Reflection Black Panorama"),
                 size: wgpu::Extent3d::default(),
                 mip_level_count: 1,

@@ -30,7 +30,7 @@ impl Pyramid {
     pub(crate) fn new(device: &wgpu::Device, (w, h): (u32, u32)) -> Self {
         let count = level_count(w, h);
         let (bw, bh) = base(w, h);
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
+        let texture = device.counted_texture(&wgpu::TextureDescriptor {
             label: Some("Hi-Z Pyramid"),
             size: wgpu::Extent3d {
                 width: bw,

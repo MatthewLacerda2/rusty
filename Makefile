@@ -1,6 +1,6 @@
 # rusty's gates, runnable in one command (#485).
 #
-#   make gates       everything CI blocks on, fastest-failing first
+#   make gates       the gates this branch's diff can break (ALL=1: everything)
 #   make quick-gates the seconds-long gates and self-checks (the cloud split, #1179)
 #   make check       the fast edit loop
 #   make pre-commit  what the commit hook runs (formatting + size gate, staged files)
@@ -25,9 +25,9 @@ TEST := cargo nextest run --locked
 PROPTEST_SEED := $(shell sed -n "s/^  PROPTEST_RNG_SEED: .* '\([0-9][0-9]*\)' .*/\1/p" .github/workflows/ci.yml)
 export PROPTEST_RNG_SEED ?= $(PROPTEST_SEED)
 
-# The gates, in the order `make gates` runs them. The quick ones take seconds; the
+# The gates, in the order `make gates ALL=1` runs them. The quick ones take seconds; the
 # heavy ones compile, so a cold run passes a cloud tool call's ten-minute limit and
-# is split (`make quick-gates`, then each heavy gate, `make test` by its PART=s;
+# is split (`make gates STEP=<step>`, the tests by `make test`'s parts;
 # cloud-brief.md, *The container*).
 # `deny` sits last: its failures are about dependencies (and it needs the network),
 # so a code failure reports first. GATES is exactly the two lists joined —
@@ -41,13 +41,13 @@ SELF_CHECKS := target-dir inventory
 # and the ready-gate hook (.claude/hooks/ready-gate.sh) refuses to ready a pull
 # request whose gates are not stamped at its head (gate_stamp.py's docstring).
 STAMP := python3 .github/scripts/gate_stamp.py
-# `make test` starts and ends a run's times itself, except inside `make gates`, which does.
+# `make test` starts and ends a run's times itself, except inside `make gates ALL=1`, which does.
 STAMP_RESET := $(if $(filter gates,$(MAKECMDGOALS)),:,$(STAMP) reset)
 STAMP_SUMMARY := $(if $(filter gates,$(MAKECMDGOALS)),:,$(STAMP) summary)
 
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
-.PHONY: help setup compile-cache check gates quick-gates stamp-begin $(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)) pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene bench-ab shader-cost taa-quality bless-converters fuzz-lock
+.PHONY: help setup compile-cache check gates quick-gates stamp-begin $(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)) pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene level-change bench-ab shader-cost taa-quality bless-converters fuzz-lock
 
 help: ## List the verbs
 	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | \
@@ -88,13 +88,23 @@ compile-cache: ## Switch the worktrees' compile cache on (needs sccache); rerun 
 # heavy gate times itself between its own `begin` and `end`. `.NOTPARALLEL` keeps the order.
 TIMED_QUICK := $(foreach g,$(SELF_CHECKS) $(QUICK_GATES),$(g) lap-$(g))
 
-# Under `make gates`, `fuzz-check` builds only when the diff can break the fuzz
-# build, as CI's job does; `make fuzz-check` by name always builds.
+# `make gates` runs what the branch's diff against origin/main can break
+# (gate_plan.py): quick-gates, then only the heavy gates and tests it can break, every
+# gate for a change it cannot place. ARGS=--plan prints the steps and the PR's `Gates
+# on` line, running nothing; STEP=<step> runs one, so each fits one cloud tool call.
+# ALL=1 runs every gate, in order, whatever the diff. Under ALL=1, `fuzz-check` builds
+# only when the diff can break the fuzz build, as CI's job does; `make fuzz-check` by
+# name always builds.
+ifeq ($(ALL),1)
 gates: FUZZ_CHECK := --if-changed
-gates: stamp-begin $(TIMED_QUICK) $(HEAVY_GATES) ## Everything CI blocks on, fastest-failing first
+gates: stamp-begin $(TIMED_QUICK) $(HEAVY_GATES)
 	@$(STAMP) end gates
 	@echo "gates: all green"
 	@$(STAMP) summary
+else
+gates: ## The gates the branch's diff can break; ALL=1 runs every one, ARGS=--plan prints, STEP= runs one
+	@python3 .github/scripts/gate_run.py $(if $(STEP),--step $(STEP)) $(ARGS)
+endif
 
 quick-gates: stamp-begin $(TIMED_QUICK) ## The seconds-long gates and self-checks (all but HEAVY_GATES)
 	@$(STAMP) end quick-gates
@@ -109,14 +119,6 @@ $(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)): lap-%:
 stamp-begin:
 	@$(STAMP) reset
 	@$(STAMP) begin $(filter gates quick-gates,$(MAKECMDGOALS))
-
-# A `Round:` session's gates (#2452): quick-gates, then only the heavy gates and
-# crate tests the branch's diff against origin/main can break; a change it cannot
-# place runs `make gates`. Its `Round gates on` and `gates-summary:` lines go in the
-# PR. ARGS=--plan runs nothing.
-.PHONY: round-gates
-round-gates: ## A review round's gates: quick-gates plus what the diff touches; ARGS=--plan prints the plan
-	@python3 .github/scripts/round_gates.py $(ARGS)
 
 # A bug fix's test must fail without the fix (#2821): for a PR closing a `bug`
 # issue, its new and changed tests run on the merge base with only the test
@@ -237,7 +239,7 @@ DEFAULT_SUITE := -E 'not group(gpu*) | test(=gpu::pipelines::lazy_tests::gpu_war
 # (the `dev` suite by nextest's `--partition count:k/8`: ci.yml's four `dev` shards,
 # two local parts each, `dev<k>` and `dev<k+4>` making up shard k of 4) and `doc` (both
 # doctest runs). PART=<part> (or several, space-separated) runs only those; plain
-# `make test`, so `make gates`, runs them all. A part that took longer than
+# `make test`, so `make gates ALL=1`, runs them all. A part that took longer than
 # gate_stamp.py's `PART_LIMIT` says so.
 TEST_PARTS := default dev1 dev2 dev3 dev4 dev5 dev6 dev7 dev8 doc
 ifneq ($(filter-out $(TEST_PARTS),$(PART)),)
@@ -318,7 +320,7 @@ bless-converters: ## Re-bless crates/asset/src/convert/fingerprints.txt after a 
 # pinned stable toolchain (a check builds libfuzzer-sys; only *running* it needs
 # nightly, docs/testing.md), against a lock it first derives from the root one
 # (`make fuzz-lock`), `--locked`, into `target/fuzz`. `FUZZ_CHECK=--if-changed`
-# (what `make gates` sets) skips it unless the branch's diff matches ci.yml's
+# (what `make gates ALL=1` sets) skips it unless the branch's diff matches ci.yml's
 # `fuzz` filter. The script holds the hint.
 fuzz-check: ## [gate] The fuzz target (fuzz/, its own workspace) still compiles, against the root lock's versions
 	@$(STAMP) begin fuzz-check
@@ -647,6 +649,13 @@ bench-scenes: ## Benchmark a project's own scenes. make bench-scenes PROJECT=~/g
 ray-scene: ## The ray-traced tree's size, build and 1080p trace time per scene, in the shader and in hardware. make ray-scene PROJECT=<dir> [SCENES=a,b]
 	@test -n "$(PROJECT)" || { echo "ray-scene: make ray-scene PROJECT=<project dir> [SCENES=a,b]" >&2; exit 1; }
 	cargo run --release --quiet --features dev --bin bench-scenes -- --project $(PROJECT) $(if $(SCENES),--scenes $(SCENES)) --rays out/bench/scenes
+
+# Each scene loaded over itself in Play nine times, as a window loads it (docs/testing.md,
+# *A level change's rows*): the longest frame, and what the renderer spent and made on the
+# frame that first drew the new scene. bench-scenes' editor round holds the same rows.
+level-change: ## A level change's worst frame and its split per scene. make level-change PROJECT=<dir> [SCENES=a,b] [RES=WxH]
+	@test -n "$(PROJECT)" || { echo "level-change: make level-change PROJECT=<project dir> [SCENES=a,b] [RES=WxH]" >&2; exit 1; }
+	cargo run --release --quiet --features dev --bin bench-scenes -- --project $(PROJECT) $(if $(SCENES),--scenes $(SCENES)) $(if $(RES),--size $(RES)) --level-change out/bench/scenes
 
 # Compiled shader size per entry point (SPIR-V instructions, and the entry function with its calls
 # inlined), and with BASE=<ref> given (the default BASE of comment-only is not taken) the change against that ref's shaders, each row past +10% flagged.

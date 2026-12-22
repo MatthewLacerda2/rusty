@@ -21,7 +21,7 @@ fn gpu_a_taken_tree_stays_as_taken_until_the_frame_releases_it() {
     let mut scene = level();
     let ids = scene.world.ids_with_mesh();
     r.extract_scene(&scene);
-    let taken = r.take_rays(&scene, false).expect("fits");
+    let taken = r.take_rays(&scene, None).expect("fits");
     scene.world.transform_mut(ids[3]).unwrap().position += Vec3::Y;
     let (built, held) = rebuilds(&mut r, &scene);
     assert_eq!(

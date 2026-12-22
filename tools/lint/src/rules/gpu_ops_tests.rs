@@ -16,8 +16,8 @@ fn a_raw_call_in_a_render_module_is_flagged_naming_its_helper() {
     assert_eq!(found.len(), 1);
     assert_eq!((found[0].rule, found[0].line), (RULE, 2));
     assert!(found[0].message.contains("counted_render_pass"));
-    let all = "q.submit(x);\nq.write_buffer(b, 0, d);\nd.create_bind_group(&g);\ne.begin_compute_pass(&c);\n";
-    assert_eq!(check_file("crates/render/src/lib.rs", all).len(), 4);
+    let all = "q.submit(x);\nq.write_buffer(b, 0, d);\nd.create_bind_group(&g);\nd.create_texture(&t);\ne.begin_compute_pass(&c);\n";
+    assert_eq!(check_file("crates/render/src/lib.rs", all).len(), 5);
     let texture = check_file(
         "crates/render/src/gpu/lightmaps/upload.rs",
         "q.write_texture(to, d, l, s);\n",

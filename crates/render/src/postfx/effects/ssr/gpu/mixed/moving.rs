@@ -1,19 +1,13 @@
-//! *Mixed* with `trace_dynamic_objects`: a moving cube is traced where it is each frame, by
-//! its own top, and only while the switch is on.
+//! *Mixed* over moving objects, on by default (`trace_dynamic_objects`): a moving cube is traced
+//! where it is each frame, by its own top, and only while the switch is on.
 
 use glam::Vec3;
 
 use super::super::fixture::{place, H, MIRROR, W};
-use super::{eye, mean, red_share, room, shot, ABOVE};
+use super::{eye, mean, red_share, room, shot, statics_only, ABOVE};
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
-use rusty_components::PostProcessingComponent;
-use rusty_core::settings::quality::EffectQuality;
+use rusty_scene::create::{primitive_mesh_component, Primitive};
 use rusty_scene::Scene;
-
-fn dynamic(v: &mut PostProcessingComponent) {
-    v.ssr.quality = EffectQuality::Custom;
-    v.ssr.trace_dynamic_objects = true;
-}
 
 /// One frame: the floor's red share and (static top, moving top) rebuilds.
 fn frame(r: &mut Renderer, view: &mut RenderView, scene: &Scene) -> (f32, (u32, u32)) {
@@ -29,13 +23,13 @@ fn frame(r: &mut Renderer, view: &mut RenderView, scene: &Scene) -> (f32, (u32, 
 }
 
 #[test]
-fn gpu_mixed_reflects_a_moving_cube_where_it_is_only_with_trace_dynamic_objects() {
+fn gpu_mixed_reflects_a_moving_cube_where_it_is_unless_trace_dynamic_objects_is_off() {
     let Some(mut r) = super::super::fixture::renderer() else {
         return;
     };
-    let off = red_share(&shot(&mut r, &room(MIRROR, false, |_| {})));
-    assert!(off < 0.02, "every preset leaves it out: {off}");
-    let mut scene = room(MIRROR, false, dynamic);
+    let off = red_share(&shot(&mut r, &room(MIRROR, false, statics_only)));
+    assert!(off < 0.02, "switched off, it is left out: {off}");
+    let mut scene = room(MIRROR, false, |_| {});
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, W, H);
     frame(&mut r, &mut view, &scene);
     let (on, _) = frame(&mut r, &mut view, &scene);
@@ -70,7 +64,7 @@ fn gpu_mixed_shades_a_moving_hit_as_a_static_one() {
         return;
     };
     let lit = |cube_static: bool| {
-        let mut s = room(MIRROR, cube_static, dynamic);
+        let mut s = room(MIRROR, cube_static, |_| {});
         let cube = s.materials.get_mut("cube").unwrap();
         (cube.emissive, cube.base_color) = ([0.0; 3], [1.0; 3]);
         cube.base_color_map = Some(super::albedo::green_map().into());
@@ -93,7 +87,7 @@ fn gpu_mixed_a_moving_mirror_shows_no_speckle_of_itself() {
         return;
     };
     let mut floor = |floor_static: bool| {
-        let mut s = room(MIRROR, true, dynamic);
+        let mut s = room(MIRROR, true, |_| {});
         let floor = s.find_entity_by_name("Floor").unwrap();
         s.world.set_static(floor, floor_static);
         shot(&mut r, &s)
@@ -108,4 +102,25 @@ fn gpu_mixed_a_moving_mirror_shows_no_speckle_of_itself() {
         off < 0.01,
         "{off} of the frame differs from a static mirror"
     );
+}
+
+#[test]
+fn gpu_mixed_takes_a_moving_balls_tree_from_the_warm_up_on_its_first_frame() {
+    let Some(mut r) = super::super::fixture::renderer() else {
+        return;
+    };
+    let mut scene = room(MIRROR, false, |_| {});
+    // Not the floor's box, whose tree the static floor would bring.
+    let cube = scene.find_entity_by_name("Cube").unwrap();
+    let ball = primitive_mesh_component(Primitive::Sphere);
+    scene.world.set_mesh(cube, ball);
+    let sparse = r#"{"entities": [], "next_entity_id": 1, "selected_entity_id": null}"#;
+    let mut data = rusty_scene::parse_scene_text(sparse, "warm.scene").unwrap();
+    data.entities = scene.world.collect_entities();
+    let mut warming = crate::warm::Warming::plan(&data);
+    while r.warm_step(&data, &mut warming) {}
+    let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, W, H);
+    let (seen, _) = frame(&mut r, &mut view, &scene);
+    assert!(seen > 0.5, "traced on the first frame: {seen}");
+    assert_eq!(r.frame_counters.ray_mesh_builds, 0, "built in the warm-up");
 }

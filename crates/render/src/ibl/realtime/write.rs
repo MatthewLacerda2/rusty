@@ -4,7 +4,7 @@
 use block_compression::{BC6HSettings, CompressionVariant, GpuBlockCompressor};
 
 use super::scratch::{face_view, mip_view, Bc6h, Scratch};
-use crate::gpu::ops::CountedEncoder as _;
+use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _};
 use crate::ibl::cubemap::CUBE_FORMAT;
 use crate::ibl::reflection_prefilter::mip_count;
 use crate::timing::{GpuPass, GpuTimer};
@@ -173,7 +173,7 @@ fn copy_blocks(
 fn bc6h_parts((device, queue): Gpu, size: u32) -> Bc6h {
     let levels = mip_count(size);
     let small = (0..levels).filter(|&l| (size >> l).max(1) < 4).count() as u32;
-    let pad = device.create_texture(&wgpu::TextureDescriptor {
+    let pad = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("Realtime Probe Pad"),
         size: wgpu::Extent3d {
             width: 4,

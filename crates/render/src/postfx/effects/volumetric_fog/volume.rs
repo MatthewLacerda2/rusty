@@ -1,5 +1,6 @@
 //! One texel stands in while no camera runs the fog; a grid of another size
 //! replaces it and the caller rebuilds group 0.
+use crate::gpu::ops::CountedDevice as _;
 
 /// Renders without a camera running volumetric fog before the grid is let go.
 pub(crate) const IDLE_RENDERS: u32 = 4;
@@ -76,7 +77,7 @@ pub(crate) fn froxel_grid(
     [w, h, d]: [u32; 3],
     label: &str,
 ) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
+    device.counted_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
             width: w,

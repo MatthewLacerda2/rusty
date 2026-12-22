@@ -69,7 +69,7 @@ fn gpu_an_aside_render_inside_a_frame_keeps_the_frames_gpu_call_counts() {
     let camera = Camera::new(glam::Vec3::new(0.0, 0.0, 4.0), -90.0, 0.0);
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, 16, 16);
     let out = view.color_target_view().unwrap();
-    r.begin_frame_clocks();
+    r.begin_frame_clocks(false);
     r.queue.counted_submit(std::iter::empty());
     let drew = r.aside(|r| {
         r.render(&mut view, &scene, &camera, &out, false);
@@ -91,7 +91,7 @@ fn gpu_an_aside_end_leaves_the_frame_open() {
     let Some(mut r) = crate::test_gpu::headless_or_skip(16, 16) else {
         return;
     };
-    r.gpu_timer.begin_frame();
+    r.gpu_timer.begin_frame(false);
     r.aside(|r| r.gpu_timer.end_frame(&r.device, &r.queue));
     assert_eq!(r.frame_cost().frames, 0, "still open");
     r.gpu_timer.end_frame(&r.device, &r.queue);

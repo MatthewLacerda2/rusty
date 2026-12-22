@@ -127,8 +127,6 @@ fn gpu_a_probe_bake_writes_both_reports() {
         (probes["count"].as_u64(), probes["manual"].as_u64()),
         (Some(1), Some(1))
     );
-    assert!(
-        !probes["bounces"].as_array().unwrap().is_empty(),
-        "{probes}"
-    );
+    assert_eq!(probes["stages"][0]["name"], "trace", "{probes}");
+    assert_eq!(probes["settings"]["bounces"], 5, "{probes}");
 }

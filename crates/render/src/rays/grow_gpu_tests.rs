@@ -38,7 +38,7 @@ fn on_gpu(r: &Renderer, scene: &Scene) -> Packed {
 pub(super) fn step(r: &mut Renderer, scene: &Scene) -> (u32, u32, usize) {
     r.frame_counters = Default::default();
     r.extract_scene(scene);
-    r.take_rays(scene, true).expect("fits");
+    r.take_rays(scene, Some(u32::MAX)).expect("fits");
     r.release_rays();
     let tree = &r.retained.scene(scene.id()).expect("extracted").rays;
     let (packed, count) = (tree.packed(), tree.moving_count());
@@ -113,12 +113,12 @@ fn gpu_a_tree_refused_for_a_moving_object_recovers_once_it_is_gone() {
     LIMIT.set(gpu.buffers().iter().map(|b| b.size()).max());
     let (ball, _) = sphere(&mut scene);
     r.extract_scene(&scene);
-    let refused = r.take_rays(&scene, true).is_none();
+    let refused = r.take_rays(&scene, Some(u32::MAX)).is_none();
     r.release_rays();
     assert!(refused, "the ball's triangles pass the lowered limit");
     scene.world.despawn(ball);
     r.extract_scene(&scene);
-    let taken = r.take_rays(&scene, true).is_some();
+    let taken = r.take_rays(&scene, Some(u32::MAX)).is_some();
     r.release_rays();
     LIMIT.set(None);
     TRI_ROOM.set(None);

@@ -6,7 +6,7 @@ use std::rc::{Rc, Weak};
 use wgpu::util::DeviceExt;
 
 use super::pass::RayPasses;
-use crate::gpu::ops::CountedQueue as _;
+use crate::gpu::ops::{CountedDevice as _, CountedQueue as _};
 use crate::gpu::textures::mips::view_format;
 use crate::gpu::textures::{GpuTexture, TextureKind};
 use crate::Renderer;
@@ -104,7 +104,7 @@ fn sampler(device: &wgpu::Device, mode: wgpu::AddressMode) -> wgpu::Sampler {
 
 fn array(device: &wgpu::Device, layers: u32) -> wgpu::Texture {
     use wgpu::TextureUsages as U;
-    device.create_texture(&wgpu::TextureDescriptor {
+    device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("SSR Rays Maps"),
         size: wgpu::Extent3d {
             width: SIZE,

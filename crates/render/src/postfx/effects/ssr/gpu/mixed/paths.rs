@@ -14,10 +14,7 @@ fn gpu_mixed_draws_the_same_frame_through_the_hardware_and_the_shader() {
     if !r.trace_through(Path::Hardware) {
         return;
     }
-    let moving = room(MIRROR, false, |v| {
-        v.ssr.quality = rusty_core::settings::quality::EffectQuality::Custom;
-        v.ssr.trace_dynamic_objects = true;
-    });
+    let moving = room(MIRROR, false, |_| {});
     let scenes = [
         ("a static cube", room(MIRROR, true, |_| {})),
         ("a moving cube", moving),

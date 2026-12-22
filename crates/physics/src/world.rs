@@ -86,6 +86,11 @@ impl PhysicsWorld {
         world
     }
 
+    pub fn landed(mut self, world: &rusty_ecs::World) -> Self {
+        self.tracked.cuts = Some(world.change_cursor());
+        self
+    }
+
     pub(super) fn warp_bodies(&mut self, scene: &Scene) {
         let Some(cursor) = self.tracked.cuts.as_mut() else {
             return;

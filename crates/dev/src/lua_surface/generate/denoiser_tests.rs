@@ -78,3 +78,17 @@ fn direct_samples_read_back_follow_samples_at_zero_and_clamp() {
         "clamped to samples' range"
     );
 }
+
+#[test]
+fn the_light_probe_sample_multiplier_reads_back_and_clamps() {
+    let s = Session::new("").expect("an empty session boots");
+    let read = "return Lighting.GetSettings().lightProbeSampleMultiplier";
+    assert_eq!(s.eval(read).unwrap(), "8", "the default");
+    for (set, got) in [(4, "4"), (0, "1"), (1000, "64")] {
+        s.eval(&format!(
+            "Lighting.SetSettings{{ lightProbeSampleMultiplier = {set} }}"
+        ))
+        .unwrap();
+        assert_eq!(s.eval(read).unwrap(), got, "set to {set}");
+    }
+}

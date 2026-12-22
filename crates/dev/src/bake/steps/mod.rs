@@ -2,43 +2,36 @@
 //! a script. It bakes planned copies and applies them only at `commit`, so a dropped or
 //! failed bake changes nothing.
 
+use std::time::Duration;
+
 use super::lighting::{LightingBakeReport, PlannedProbes};
+use super::probe::{write_light, ProbeTrace};
 use super::reflection::{out_dir, prune_stale, reflection_dir, UNSAVED};
 use super::report::probes::Timeline;
 use glam::Vec3;
-use rusty_lighting::lightmap::probe_direct;
-use rusty_render::ibl::probe::solve::BounceSolve;
-pub use rusty_render::ibl::probe::solve::PROBES_CHANGED;
-use rusty_render::{Renderer, DEFAULT_BAKE_RESOLUTION};
+use rusty_render::Renderer;
+use rusty_scene::lighting::probe::ProbeVolume;
 use rusty_scene::{ReflectionProbeSet, Scene};
 use staged::{ReflectionSnapshot, StagedCubemaps};
 
 mod staged;
 
-/// Four 32-texel light probes are still a fraction of the one default 128-texel reflection
-/// probe a reflection step bakes.
-const LIGHT_PROBES_PER_STEP: usize = 4;
+/// `step`'s and `commit`'s error when the scene's probes changed; the editor matches it.
+pub const PROBES_CHANGED: &str = "the probes changed during the bake, so nothing was applied";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
-    Light {
-        bounce: u32,
-        done: usize,
-        total: usize,
-    },
-    Reflection {
-        done: usize,
-        total: usize,
-    },
+    Light { done: usize, total: usize },
+    Reflection { done: usize, total: usize },
     Done,
 }
 
 pub struct LightingBake {
+    /// The reflection probes' alone.
     renderer: Option<Renderer>,
-    // Probes to bake and no adapter: commit applies nothing, unlike an empty plan.
-    skipped: bool,
-    light: BounceSolve,
-    light_done: bool,
+    trace: ProbeTrace,
+    said: bool,
+    light: ProbeVolume,
     scene_path: Option<String>,
     planned: ReflectionProbeSet,
     kept: Vec<usize>,
@@ -79,12 +72,14 @@ impl LightingBake {
         if !planned.reflections.is_empty() {
             scene_path.ok_or(UNSAVED)?;
         }
-        let any = !planned.light.is_empty() || !planned.reflections.is_empty();
+        let any = !planned.reflections.is_empty();
         let renderer = any
             .then(|| pollster::block_on(Renderer::new_headless(64, 64)))
             .flatten();
         if any && renderer.is_none() {
-            log::warn!("[LightingBake] no GPU/software adapter available — skipping bake");
+            log::warn!(
+                "[LightingBake] no GPU/software adapter available — skipping the reflection probes"
+            );
         }
         Self::on(renderer, scene, scene_path, planned, report)
     }
@@ -99,14 +94,12 @@ impl LightingBake {
         if !planned.reflections.is_empty() {
             scene_path.ok_or(UNSAVED)?;
         }
-        report.ran_light_bake = planned.light.is_empty() || renderer.is_some();
         report.ran_reflection_bake = planned.reflections.is_empty() || renderer.is_some();
         let default = scene.lighting_settings.reflections.resolution;
-        let any = !planned.light.is_empty() || !planned.reflections.is_empty();
         Ok(Self {
-            skipped: any && renderer.is_none(),
-            light: BounceSolve::of(planned.light, DEFAULT_BAKE_RESOLUTION, probe_direct),
-            light_done: renderer.is_none(),
+            trace: ProbeTrace::start(scene, &planned.light)?,
+            said: planned.light.is_empty(),
+            light: planned.light,
             renderer,
             scene_path: scene_path.map(str::to_owned),
             reflections: ReflectionSnapshot::of(&planned.reflections, default),
@@ -120,10 +113,24 @@ impl LightingBake {
     }
 
     pub fn step(&mut self, scene: &mut Scene, say: &mut dyn FnMut(String)) -> Result<bool, String> {
+        self.step_waiting(scene, say, Duration::ZERO)
+    }
+
+    /// [`Self::step`], waiting for the light probes' trace.
+    pub(super) fn step_waiting(
+        &mut self,
+        scene: &mut Scene,
+        say: &mut dyn FnMut(String),
+        up_to: Duration,
+    ) -> Result<bool, String> {
         self.refuse_changed(scene)?;
         self.times.note(self.stage());
-        if !self.light_done {
-            self.step_light(scene, say);
+        if !std::mem::replace(&mut self.said, true) {
+            let total = self.trace.counts().1;
+            say(format!("Baking light probes: {total} probe(s)"));
+        }
+        if self.tracing() {
+            self.trace.poll(up_to)?;
             return Ok(false);
         }
         let total = self.reflections.len();
@@ -150,13 +157,21 @@ impl LightingBake {
         if self.stage() != Stage::Done {
             return Err("the probe bake has not finished".into());
         }
-        if self.skipped {
-            return Ok(());
+        let light = (self.trace.light()).ok_or("the light-probe bake has not finished")?;
+        write_light(&mut self.light, light);
+        if self.report.ran_reflection_bake {
+            self.commit_reflections(scene)?;
         }
-        let light = self
-            .light
-            .baked()
-            .ok_or("the light-probe bake has not finished")?;
+        scene.probes = self.light.clone();
+        self.times.note(Stage::Done);
+        if let Some(path) = self.scene_path.as_deref() {
+            let ran = self.report.ran_reflection_bake;
+            super::report::probes::keep_both(scene, path, &self.times, ran);
+        }
+        Ok(())
+    }
+
+    fn commit_reflections(&mut self, scene: &mut Scene) -> Result<(), String> {
         let mut reflections = self.planned.clone();
         for (i, &from) in self.kept.iter().enumerate() {
             // The live probe, so an edit the cube is not baked from (a box) survives.
@@ -164,15 +179,10 @@ impl LightingBake {
             reflections.probes[i] = live.ok_or(PROBES_CHANGED)?;
         }
         self.staged.commit(&mut reflections)?;
-        if let (true, Some(path)) = (self.report.ran_reflection_bake, self.scene_path.as_deref()) {
+        if let Some(path) = self.scene_path.as_deref() {
             prune_stale(&reflection_dir(path), self.staged.len())?;
         }
-        scene.probes = light.clone();
         scene.replace_reflection_probes(reflections);
-        self.times.note(Stage::Done);
-        if let Some(path) = self.scene_path.as_deref() {
-            super::report::probes::keep_both(scene, path, &self.times);
-        }
         Ok(())
     }
 
@@ -183,34 +193,16 @@ impl LightingBake {
         }
     }
 
-    fn step_light(&mut self, scene: &mut Scene, say: &mut dyn FnMut(String)) {
-        let Some(renderer) = self.renderer.as_mut() else {
-            self.light_done = true;
-            return;
-        };
-        for _ in 0..LIGHT_PROBES_PER_STEP {
-            let (bounce, done, total) = self.light.progress();
-            if done == 0 && total > 0 {
-                say(format!(
-                    "Baking light probes: bounce {bounce}, {total} probe(s)"
-                ));
-            }
-            if self.light.step(renderer, scene).is_some() {
-                self.light_done = true;
-                return;
-            }
-        }
+    /// The light probes still trace: a frame can only wait.
+    pub fn tracing(&self) -> bool {
+        self.trace.light().is_none()
     }
 
     pub fn stage(&self) -> Stage {
         let total = self.reflections.len();
-        if !self.light_done {
-            let (bounce, done, total) = self.light.progress();
-            Stage::Light {
-                bounce,
-                done,
-                total,
-            }
+        if self.tracing() {
+            let (done, total) = self.trace.counts();
+            Stage::Light { done, total }
         } else if self.staged.len() < total && self.renderer.is_some() {
             Stage::Reflection {
                 done: self.staged.len(),

@@ -39,7 +39,7 @@ impl Renderer {
         output: &wgpu::TextureView,
         editor_mode: bool,
     ) {
-        self.begin_frame_clocks();
+        self.begin_frame_clocks(self.retained.residency.changes_level(scene));
         let main = rusty_scene::camera::main_camera(scene).filter(|_| !editor_mode);
         let mut blended = camera.clone();
         if let Some(id) = main {
@@ -81,7 +81,7 @@ impl Renderer {
         camera: &Camera,
         output: &wgpu::TextureView,
     ) {
-        self.begin_frame_clocks();
+        self.begin_frame_clocks(false);
         let mut ctx = FrameCtx::capture(scene, camera, output);
         self.run_frame(view, &mut ctx, ("CAPTURE_PASSES", CAPTURE_PASSES));
         self.gpu_timer.end_frame(&self.device, &self.queue);

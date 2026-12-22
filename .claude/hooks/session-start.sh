@@ -170,7 +170,7 @@ nextest() {
     prebuilt cargo-nextest "$NEXTEST" "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-$NEXTEST/cargo-nextest-$NEXTEST-x86_64-unknown-linux-gnu.tar.gz"
 }
 deny() {
-    # `make gates` ends on cargo-deny.
+    # `make gates` ends on cargo-deny when it plans it.
     prebuilt cargo-deny "$DENY" "https://github.com/EmbarkStudios/cargo-deny/releases/download/$DENY/cargo-deny-$DENY-x86_64-unknown-linux-musl.tar.gz"
 }
 

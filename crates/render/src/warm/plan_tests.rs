@@ -1,7 +1,8 @@
 use super::{Item, Warming};
 use crate::gpu::textures::TextureKind;
 use rusty_asset::MapRef;
-use rusty_components::{MaterialComponent, MeshRevision};
+use rusty_components::{MaterialComponent, MeshRevision, PostProcessingComponent, Ssr, SsrTracing};
+use rusty_core::settings::quality::EffectQuality;
 use rusty_scene::create::{primitive_mesh_component, Primitive};
 use rusty_scene::parse_scene_text;
 use rusty_scene::serialize::SceneData;
@@ -78,11 +79,9 @@ fn a_sky_and_lightmap_pages_are_listed_and_progress_counts_what_is_made() {
     let mut warming = Warming::plan(&data);
     let sky = Item::Texture(MapRef::from("sky.hdr"), TextureKind::Colour);
     assert!(warming.items.contains(&sky), "as the panorama loads it");
-    assert_eq!(
-        warming.items.last(),
-        Some(&Item::Lightmaps),
-        "last: a worker"
-    );
+    let at = |want: &Item| warming.items.iter().position(|i| i == want).unwrap();
+    let group = Item::Material("mapped".into());
+    assert!(at(&sky) < at(&Item::Lightmaps) && at(&Item::Lightmaps) < at(&group));
     assert_eq!((warming.progress(), warming.is_done()), (0.0, false));
     warming.next = warming.len() / 2;
     let half = warming.next as f32 / warming.len() as f32;
@@ -92,10 +91,96 @@ fn a_sky_and_lightmap_pages_are_listed_and_progress_counts_what_is_made() {
 }
 
 #[test]
+fn what_binds_maps_and_shaders_is_listed_once_after_them() {
+    let mut scene = scene();
+    let emitter = scene.add_entity("Sparks".into());
+    let mut sparks = rusty_components::particle::ParticleEmitterComponent {
+        texture: Some(MapRef::from("spark.png")),
+        ..Default::default()
+    };
+    sparks.render.material = Some("debris".into());
+    scene.world.set_particles(emitter, Some(sparks));
+    for name in ["A", "B"] {
+        let icon = scene.add_entity(name.into());
+        let image = rusty_components::ImageComponent {
+            texture: Some(MapRef::from("icon.png")),
+            ..Default::default()
+        };
+        scene.world.set_image(icon, Some(image));
+    }
+    for (name, active) in [("map", true), ("off", false)] {
+        let camera = scene.add_entity(name.into());
+        let target = rusty_components::RenderTarget::new(name, 128, 64);
+        let to_texture = rusty_components::CameraComponent {
+            target_texture: Some(target),
+            ..Default::default()
+        };
+        scene.world.set_camera(camera, Some(to_texture));
+        scene.world.set_active(camera, active);
+    }
+    let debris = MaterialAsset {
+        base_color_map: Some(MapRef::from("rubble.png")),
+        shader: Some("scorched".into()),
+        ..MaterialAsset::default()
+    };
+    scene.materials.insert("debris".into(), debris);
+    let items = Warming::plan(&document(&scene)).items;
+    let colour = |path: &str| Item::Texture(MapRef::from(path), TextureKind::Colour);
+    let last_map = (items.iter().rposition(|i| matches!(i, Item::Texture(..)))).unwrap();
+    for map in ["spark.png", "icon.png", "rubble.png", "albedo.png"] {
+        assert!(items.contains(&colour(map)), "{map}: {items:?}");
+    }
+    let records = Item::Records {
+        objects: 3,
+        materials: 2,
+    };
+    let want = [
+        Item::Shader("scorched".into()),
+        Item::UiTexture(MapRef::from("icon.png")),
+        Item::Material("mapped".into()),
+        Item::RenderTexture("rt:map".into(), (128, 64)),
+        records,
+    ];
+    assert_eq!(items[last_map + 1..], want, "each once, no inactive camera");
+}
+
+#[test]
 fn a_scene_with_nothing_to_draw_is_warm_at_once() {
     let mut empty = Scene::new();
     empty.skybox_path = String::new();
     let warming = Warming::plan(&document(&empty));
     assert!(warming.is_empty() && warming.is_done());
     assert_eq!(warming.progress(), 1.0);
+}
+
+#[test]
+fn a_volume_tracing_rays_lists_its_static_and_rigid_moving_meshes_trees() {
+    let mut scene = scene();
+    let ids = scene.world.ids_with_mesh();
+    scene.world.set_static(ids[0], true);
+    let skinned = scene.add_entity("Skinned".into());
+    let mut mesh = primitive_mesh_component(Primitive::Capsule).unwrap();
+    mesh.skin = Some(Default::default());
+    scene.world.set_mesh(skinned, Some(mesh));
+    let camera = scene.add_entity("Camera".into());
+    let mut trees = |tune: fn(&mut Ssr)| {
+        let mut volume = PostProcessingComponent::default();
+        tune(&mut volume.ssr);
+        scene.world.set_post_processing(camera, Some(volume));
+        let data = document(&scene);
+        let items = Warming::plan(&data).items.into_iter();
+        let trees = items.filter_map(|i| match i {
+            Item::RayMesh(at) => Some(data.entities[at].id),
+            _ => None,
+        });
+        trees.collect::<Vec<u32>>()
+    };
+    assert_eq!(trees(|_| {}), [0; 0], "no volume traces");
+    let mixed = |s: &mut Ssr| s.tracing = SsrTracing::Mixed;
+    assert_eq!(trees(mixed), [ids[0], ids[2]], "no skinned capsule");
+    let off = |s: &mut Ssr| {
+        (s.tracing, s.quality) = (SsrTracing::Mixed, EffectQuality::Custom);
+        s.trace_dynamic_objects = false;
+    };
+    assert_eq!(trees(off), [ids[0]], "the static box");
 }

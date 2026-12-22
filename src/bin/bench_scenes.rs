@@ -6,14 +6,14 @@ mod children;
 use children::{bench_scene, cold_import, Benched};
 #[path = "bench_scenes/solo.rs"]
 mod solo;
-use solo::{editor_one, import_one, load_one, profile_one, rays_all};
+use solo::{editor_one, import_one, level_changes_all, load_one, profile_one, rays_all};
 
 use rusty::core::project::Opened;
 use rusty::dev::bench::scenes::{self, import, profile, report, set::Overrides, Extra, Options};
 
 const USAGE: &str = "usage: bench-scenes --project <dir> [--scenes <a,b>] [--size <W>x<H>] [--runs <n>] \
      [--load-runs <n>] [--before <dir>] [--set <k=v>]... [--profile] [--import] [--script] [--no-editor] [--walk <ticks>] \
-     <out_dir> | --project <dir> --pending-imports | --project <dir> [--scenes <a,b>] --rays <out_dir>";
+     <out_dir> | --project <dir> --pending-imports | --project <dir> [--scenes <a,b>] --rays <out_dir> | --project <dir> [--scenes <a,b>] [--size <W>x<H>] --level-change <out_dir>";
 
 /// What one invocation was asked for.
 struct Run {
@@ -94,6 +94,9 @@ fn main() {
 fn dispatch(run: &Run, a: scenes::args::Args, key: String) {
     if a.rays {
         return rays_all(run, &scene_names(run, a.list.as_deref()));
+    }
+    if a.level_change {
+        return level_changes_all(run, &scene_names(run, a.list.as_deref()));
     }
     if let (Some(scene), Some(file)) = (&a.one, &a.editor_out) {
         return editor_one(run, scene, file);

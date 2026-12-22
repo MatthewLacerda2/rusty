@@ -40,7 +40,7 @@ pub(super) fn draw_settings(ui: &mut egui::Ui, s: &mut BakeSettings) {
     draw_progressive(ui, s);
 }
 
-/// The paths per texel and Unity's *Direct Samples* beside them.
+/// The paths per texel, with Unity's *Direct Samples* and *Light Probe Sample Multiplier*.
 fn draw_samples(ui: &mut egui::Ui, s: &mut BakeSettings) {
     let samples = egui::DragValue::new(&mut s.samples).ranged(BakeSettings::SAMPLES);
     row(
@@ -63,6 +63,14 @@ fn draw_samples(ui: &mut egui::Ui, s: &mut BakeSettings) {
          From 50 up a probe prices a fully lit or hidden panel at a fixed 24 or 52 rays, \
          so this only prices penumbrae; under 50 every panel takes every point, so 49 \
          costs more than 64 and only about 25 or under is cheaper",
+    );
+    let probes = egui::DragValue::new(&mut s.light_probe_sample_multiplier)
+        .ranged(BakeSettings::LIGHT_PROBE_SAMPLE_MULTIPLIER);
+    row(
+        ui,
+        probes,
+        "Light probe multiplier",
+        "A light probe traces this many times Samples; too few and neighbours disagree",
     );
 }
 

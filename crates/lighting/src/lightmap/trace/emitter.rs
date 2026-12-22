@@ -95,6 +95,10 @@ impl Emitter {
         if corners.into_iter().all(|c| (c - point).dot(normal) <= 0.0) {
             return 0.0;
         }
+        self.weight_around(point)
+    }
+
+    pub(super) fn weight_around(&self, point: Vec3) -> f32 {
         let d2 = (point.clamp(self.lo, self.hi) - point).length_squared();
         luminance(self.radiance) * self.area / d2.max(self.area / std::f32::consts::PI)
     }
@@ -122,6 +126,17 @@ impl Emitter {
         normal: Vec3,
         u: [f32; 3],
     ) -> Option<(Vec3, f32, Vec3, f32)> {
+        let (dir, d, cos_emit) = self.aim(point, u)?;
+        let cos_recv = dir.dot(normal);
+        if cos_recv <= 0.0 {
+            return None;
+        }
+        let scale = cos_emit * cos_recv * self.area / (d * d).max(FALLOFF_EPSILON_SQ);
+        Some((dir, d, self.radiance * scale, self.pdf(d, cos_emit)))
+    }
+
+    /// The direction, distance and emitting cosine to a point drawn over its area.
+    pub(super) fn aim(&self, point: Vec3, u: [f32; 3]) -> Option<(Vec3, f32, f32)> {
         let at = u[0] * self.area;
         let k = self
             .tris
@@ -139,11 +154,7 @@ impl Emitter {
             return None;
         }
         let dir = offset / d;
-        let (cos_emit, cos_recv) = (-dir.dot(t.normal), dir.dot(normal));
-        if cos_emit <= 0.0 || cos_recv <= 0.0 {
-            return None;
-        }
-        let scale = cos_emit * cos_recv * self.area / (d * d).max(FALLOFF_EPSILON_SQ);
-        Some((dir, d, self.radiance * scale, self.pdf(d, cos_emit)))
+        let cos_emit = -dir.dot(t.normal);
+        (cos_emit > 0.0).then_some((dir, d, cos_emit))
     }
 }

@@ -1,4 +1,4 @@
-// SSR's *Mixed* tracing: `fs_ray` traces the march's misses against the static scene and
+// SSR's *Mixed* tracing: `fs_ray` traces the march's misses against the scene and
 // shades the hits as the forward pass shades a surface (`ssr_shade`); `fs_merge` folds them
 // into the march's hits.
 

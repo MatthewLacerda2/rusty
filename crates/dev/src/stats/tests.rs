@@ -44,6 +44,7 @@ fn render_counters_fold_in_with_the_renderer_time() {
         counters,
         cpu_ms: 1.5,
         stages: Vec::new(),
+        level_change: false,
         gpu: None,
     };
     record_render(&mut stats, &frame);

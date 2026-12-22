@@ -43,7 +43,11 @@ fn a_prepared_scene_is_held_until_it_is_warm() {
     assert!(!loader.finished(1), "prepared, not warm");
     assert_eq!(loader.progress(1), 0.5, "the prepare's half, none warmed");
     let (data, warming) = loader.to_warm().expect("a box to warm");
-    assert_eq!((data.entities.len(), warming.len()), (1, 1));
+    assert_eq!(
+        (data.entities.len(), warming.len()),
+        (1, 2),
+        "and its record"
+    );
     let warmed = loader.take(1).expect("a replay may take it cold");
     assert_eq!(warmed.data().entities.len(), 1);
     assert!(loader.to_warm().is_none(), "taken: nothing to warm");

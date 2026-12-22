@@ -9,6 +9,9 @@ pub struct FrameCost {
     /// CPU ms from the frame's start to its end: recording it, not the GPU's work.
     pub cpu_ms: f64,
     pub frames: u64,
+    /// The frame first drew a scene loaded over another during Play: its stages are timed
+    /// whether [`Renderer::time_stages`] is on or not.
+    pub level_change: bool,
 }
 
 impl GpuTimer {
@@ -29,14 +32,17 @@ pub(super) struct CpuFrame {
     stages: Vec<(&'static str, f64)>,
     pub(super) aside: bool,
     staged: bool,
+    level_change: Cell<bool>,
 }
 
 impl CpuFrame {
-    pub(super) fn begin(&self) -> bool {
+    pub(super) fn begin(&self, level_change: bool) -> bool {
         if !self.aside {
             let now = Instant::now();
             self.started.set(Some(now));
-            self.lapped.set(self.staged.then_some(now));
+            self.level_change.set(level_change);
+            self.lapped
+                .set((self.staged || level_change).then_some(now));
             self.laps.borrow_mut().clear();
         }
         !self.aside
@@ -62,6 +68,7 @@ impl CpuFrame {
         if let Some(start) = self.started.take() {
             self.cost.cpu_ms = start.elapsed().as_secs_f64() * 1000.0;
             self.cost.frames = self.cost.frames.wrapping_add(1);
+            self.cost.level_change = self.level_change.get();
             self.stages = std::mem::take(&mut *self.laps.borrow_mut());
         }
     }
