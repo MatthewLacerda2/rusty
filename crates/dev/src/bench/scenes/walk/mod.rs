@@ -123,8 +123,11 @@ impl Residency {
 fn resident(harness: &Harness) -> (BTreeSet<String>, usize) {
     let world = harness.world.borrow();
     let scene = world.scene().borrow();
+    // The active scene is the base, listed only once another joins it.
+    let active = scene.loaded.active_of_set();
     let handles = scene.loaded.handles().into_iter();
     let loaded = handles
+        .filter(|&h| Some(h) != active)
         .filter_map(|h| scene.loaded.path_of(h).map(String::from))
         .collect();
     (loaded, scene.world.len())
