@@ -109,6 +109,11 @@ impl<T: Slotted> SlotTable<T> {
         runs
     }
 
+    /// How long the table is once `more` slots are allocated.
+    pub(crate) fn slots_with(&self, more: u32) -> usize {
+        self.records.len() + (more as usize).saturating_sub(self.free.len())
+    }
+
     #[cfg(test)]
     pub(crate) fn live(&self) -> usize {
         self.records.len() - self.free.len()
@@ -166,6 +171,15 @@ mod tests {
             t.write(slot, at(slot as f32));
         }
         assert_eq!(t.take_dirty(), vec![1..near + 1, far..far + 1]);
+    }
+
+    #[test]
+    fn room_for_more_counts_the_free_slots_first() {
+        let mut t = ObjectTable::default();
+        let (a, _) = (t.alloc(), t.alloc());
+        assert_eq!(t.slots_with(4), 7, "the identity, two kept, four more");
+        t.release(a);
+        assert_eq!((t.slots_with(1), t.slots_with(4)), (3, 6));
     }
 
     #[test]

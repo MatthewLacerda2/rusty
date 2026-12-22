@@ -1,5 +1,5 @@
 use super::load::Loaded;
-use crate::gpu::ops::{CountedQueue as _, Writes};
+use crate::gpu::ops::{CountedDevice as _, CountedQueue as _, Writes};
 
 pub(crate) struct LightmapArray {
     pub shape: (u32, u32),
@@ -102,7 +102,7 @@ pub(crate) fn create(
     layers: u32,
     levels: u32,
 ) -> LightmapArray {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("Lightmap Pages"),
         size: wgpu::Extent3d {
             width: edge,

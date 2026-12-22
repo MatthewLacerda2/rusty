@@ -69,8 +69,12 @@ pub fn window_frame(
     let render = (cost.frames != frames_before).then(|| RenderedFrame {
         counters: renderer.frame_counters,
         cpu_ms: cost.cpu_ms,
-        // The window reads no stages, so none is copied on every live frame.
-        stages: Vec::new(),
+        // Copied for a level change alone, never on every live frame.
+        stages: match cost.level_change {
+            true => renderer.frame_stages().to_vec(),
+            false => Vec::new(),
+        },
+        level_change: cost.level_change,
         gpu: renderer.take_gpu_times(),
     });
     WindowFrame {

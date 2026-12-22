@@ -4,11 +4,16 @@ use std::process::Command; // lint: allow(subprocess) re-runs this test binary a
 const CHILD_VAR: &str = "RUSTY_TEST_ALONE";
 
 /// What nextest sets in a test's process when it runs one test a process.
-const NEXTEST_MODE: (&str, &str) = ("NEXTEST_EXECUTION_MODE", "process-per-test");
+pub const NEXTEST_MODE: (&str, &str) = ("NEXTEST_EXECUTION_MODE", "process-per-test");
 
 /// What the child prints, before the test's path, once the body has returned:
 /// the parent passes only when it reads it.
 const RAN: &str = "process::alone ran ";
+
+/// Whether this process runs one test.
+pub fn is_own() -> bool {
+    std::env::var(NEXTEST_MODE.0).is_ok_and(|mode| mode == NEXTEST_MODE.1)
+}
 
 #[macro_export]
 macro_rules! alone {
@@ -26,9 +31,8 @@ pub fn alone(test: &str, body: impl FnOnce()) {
     if let Err(said) = named(path, std::thread::current().name()) {
         panic!("{said}");
     }
-    let own = std::env::var(NEXTEST_MODE.0).is_ok_and(|mode| mode == NEXTEST_MODE.1);
     let in_child = std::env::var(CHILD_VAR).is_ok_and(|child| child == path);
-    if own || in_child {
+    if is_own() || in_child {
         body();
         if in_child {
             println!("{RAN}{path}");

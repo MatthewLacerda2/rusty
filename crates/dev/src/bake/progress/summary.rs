@@ -40,7 +40,7 @@ pub(super) fn lines(
         .zip(ends)
         .map(|(run, to)| {
             let took = duration(to.saturating_sub(run.from));
-            format!("[Lighting] {} took {took}{}", step(run.step), size(run))
+            format!("[Lighting] {} took {took}{}", run.step.name(), size(run))
         })
         .collect();
     out.extend(denoised.map(|(charts, busy)| {
@@ -57,19 +57,12 @@ pub(super) fn lines(
     out
 }
 
-fn step(step: Step) -> String {
-    match step {
-        Step::LightProbes { bounce, .. } => format!("light probes (bounce {bounce})"),
-        other => other.name().to_string(),
-    }
-}
-
 fn size(run: &StepRun) -> String {
     let unit = match run.step {
         Step::Lightmaps => "texels",
         Step::LightmapPages => "pages",
         Step::Occlusion => "cells",
-        Step::LightProbes { .. } | Step::ReflectionProbes => "probes",
+        Step::LightProbes | Step::ReflectionProbes => "probes",
         Step::WritingLightmaps | Step::ProbePlacement | Step::Saving => return String::new(),
     };
     match run.total {

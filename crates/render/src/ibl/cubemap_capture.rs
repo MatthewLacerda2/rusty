@@ -1,6 +1,7 @@
 //! Faces are read from the HDR scene target before the composite (no grade, tonemap or
 //! clamp), each row-major, top to bottom.
 
+use crate::gpu::ops::CountedDevice as _;
 use glam::Vec3;
 
 use super::faces::mirror_rows;
@@ -135,7 +136,7 @@ impl Renderer {
     }
 
     pub(crate) fn face_target(device: &wgpu::Device, resolution: u32) -> wgpu::Texture {
-        device.create_texture(&wgpu::TextureDescriptor {
+        device.counted_texture(&wgpu::TextureDescriptor {
             label: Some("Cubemap Face Target"),
             size: wgpu::Extent3d {
                 width: resolution,
@@ -163,11 +164,7 @@ fn lens_camera(position: Vec3, face: CubemapFace, lens: CaptureLens) -> Camera {
 pub(crate) struct CaptureMode {
     /// Only `is_static` entities, so dynamic actors never bake into a probe.
     pub static_only: bool,
-    /// Bounce ≥2 of the probe bake: every static surface takes probe SH, not only probe readers.
-    pub probe_bounce: bool,
     pub shadows: bool,
-    /// A light probe's: no sky, black clear, the CPU adds the ambient, as Unity bakes them.
-    pub ambient_sky: bool,
 }
 
 impl CaptureMode {
@@ -183,9 +180,7 @@ impl Default for CaptureMode {
     fn default() -> Self {
         Self {
             static_only: false,
-            probe_bounce: false,
             shadows: true,
-            ambient_sky: false,
         }
     }
 }
@@ -194,7 +189,6 @@ impl Default for CaptureMode {
 pub(crate) enum CaptureSky {
     Drawn,
     Reflection(CaptureLens),
-    Ambient { bounce: bool },
     Live(CaptureLens),
 }
 
@@ -202,20 +196,18 @@ impl CaptureSky {
     fn mode(self) -> CaptureMode {
         CaptureMode {
             static_only: !matches!(self, Self::Live(_)),
-            probe_bounce: matches!(self, Self::Ambient { bounce: true }),
             shadows: self.lens().shadows,
-            ambient_sky: matches!(self, Self::Ambient { .. }),
         }
     }
 
     fn reads_open(self) -> bool {
-        matches!(self, Self::Reflection(_) | Self::Ambient { .. })
+        matches!(self, Self::Reflection(_))
     }
 
     fn lens(self) -> CaptureLens {
         match self {
             Self::Reflection(lens) | Self::Live(lens) => lens,
-            Self::Drawn | Self::Ambient { .. } => CaptureLens::default(),
+            Self::Drawn => CaptureLens::default(),
         }
     }
 }

@@ -1,6 +1,7 @@
 //! A whole progressive bake on the GPU writes the pages the CPU's writes, within noise, after
 //! the denoiser.
 
+use super::chunk::Chunk;
 use super::cornell::{cornell, settings, ALL};
 use super::packing::MIN_CHUNK;
 use super::{GpuTracer, INDIRECT_TOLERANCE};
@@ -93,7 +94,8 @@ fn gpu_a_bake_sent_in_the_smallest_chunks_writes_the_same_bits() {
     let bake = |small: bool| -> Vec<u32> {
         let mut tracer = GpuTracer::new((&r.device, &r.queue), &s, &settings).expect("fits");
         if small {
-            (tracer.direct.chunk, tracer.gather.chunk) = (MIN_CHUNK, MIN_CHUNK);
+            tracer.direct.chunk = MIN_CHUNK;
+            tracer.gather.chunk = Chunk::new(MIN_CHUNK);
         }
         let progress = BakeProgress::default();
         let mut sink = |_: Pass, _: Vec<Lightmap>| {};

@@ -89,7 +89,8 @@ fn agrees(path: Path, moving: bool) -> bool {
     }
     let scene = level_with(moving);
     r.extract_scene(&scene);
-    r.take_rays(&scene, moving).expect("fits");
+    r.take_rays(&scene, moving.then_some(u32::MAX))
+        .expect("fits");
     r.release_rays();
     let tree = r.ray_tree(&scene).expect("extracted");
     assert_eq!(tree.path(), Some(path));

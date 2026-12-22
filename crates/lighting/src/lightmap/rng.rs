@@ -24,6 +24,10 @@ impl Rng {
         Self::new(seed ^ 0xbb67_ae85_84ca_a73b, mesh, texel)
     }
 
+    pub(crate) fn light_probe(seed: u64, index: u64) -> Self {
+        Self::new(seed ^ 0xa54f_f53a_5f1d_36f1, 0, index)
+    }
+
     pub(crate) fn next_f32(&mut self) -> f32 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         (mix(self.0) >> 40) as f32 / (1u64 << 24) as f32

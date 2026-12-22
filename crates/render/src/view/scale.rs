@@ -1,4 +1,5 @@
 use super::{PixelSize, RenderView};
+use crate::gpu::ops::CountedDevice as _;
 use crate::postfx::PostFxContext;
 use crate::timing::GpuPass;
 use crate::Renderer;
@@ -48,7 +49,7 @@ pub(super) fn upscale_source(
     scene: PixelSize,
 ) -> Option<wgpu::Texture> {
     (output != scene).then(|| {
-        device.create_texture(&wgpu::TextureDescriptor {
+        device.counted_texture(&wgpu::TextureDescriptor {
             label: Some("View Scaled Scene"),
             size: wgpu::Extent3d {
                 width: scene.width,

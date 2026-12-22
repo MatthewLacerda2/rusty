@@ -6,10 +6,10 @@ import unittest
 
 import gate_mirror
 import gate_stamp
-import round_gates
+import gate_plan
 from ready_gate import command, missing, refusal, required
 
-from ..round_gates.fixtures import RECIPES, plan
+from ..gate_plan.fixtures import RECIPES, plan
 
 HEAD, OLD = "a" * 40, "b" * 40
 PARTS = [f"test-{p}" for p in RECIPES.parts]
@@ -26,7 +26,7 @@ def stamped(*gates: str, sha: str = HEAD, clean: bool = True) -> dict:
 
 class Required(unittest.TestCase):
     def test_a_fallback_asks_every_gate_make_gates_runs_by_its_parts(self):
-        self.assertEqual(required(round_gates.Plan(fallback="Makefile"), RECIPES), FULL)
+        self.assertEqual(required(gate_plan.Plan(fallback="Makefile"), RECIPES), FULL)
         self.assertEqual(required(plan("Makefile"), RECIPES), FULL)
 
     def test_markdown_no_code_reads_asks_quick_gates_alone(self):
@@ -50,7 +50,7 @@ class Missing(unittest.TestCase):
         gaps = missing(["clippy"], stamped("clippy", clean=False), at_head)
         self.assertEqual(gaps, [("clippy", f"ran on a dirty tree at {HEAD[:10]}")])
 
-    def test_the_round_plan_stamped_at_head_passes(self):
+    def test_the_plan_stamped_at_head_passes(self):
         needed = required(plan("crates/physics/src/lib.rs"), RECIPES)
         self.assertEqual(missing(needed, stamped(*needed), at_head), [])
         self.assertEqual([g for g, _ in missing(needed, stamped(*needed[:-1]), at_head)], [needed[-1]])
@@ -58,16 +58,15 @@ class Missing(unittest.TestCase):
     def test_markdown_only_passes_on_quick_gates(self):
         self.assertEqual(missing(["quick-gates"], stamped("quick-gates"), at_head), [])
 
-    def test_gates_or_round_gates_as_a_whole_pass_alone(self):
+    def test_gates_as_a_whole_passes_alone(self):
         self.assertEqual(missing(FULL, stamped("gates"), at_head), [])
-        self.assertEqual(missing(FULL, stamped("round-gates"), at_head), [])
         self.assertTrue(missing(FULL, stamped("gates", sha=OLD), at_head))
 
     def test_the_refusal_names_each_gate_and_its_command(self):
         text = refusal(HEAD, [("test-dev2", "not stamped"), ("fuzz-check", "not stamped")])
-        self.assertIn("`make test PART=dev2`", text)
-        self.assertIn("`make fuzz-check FUZZ_CHECK=--if-changed`", text)
-        self.assertEqual(command("quick-gates"), "make quick-gates")
+        self.assertIn("`make gates STEP=test-dev2`", text)
+        self.assertIn("`make gates STEP=fuzz-check`", text)
+        self.assertEqual(command("quick-gates"), "make gates STEP=quick-gates")
 
 
 class Stamps(unittest.TestCase):
@@ -80,12 +79,12 @@ class Stamps(unittest.TestCase):
     def test_a_test_part_is_stamped_only_when_none_of_its_runs_failed(self):
         parts = list(RECIPES.parts)
         self.assertEqual(gate_stamp.passed_parts("", parts), parts)
-        self.assertEqual(gate_stamp.passed_parts(", dev2, doc (dev)", parts), ["default", "dev1", "dev3", "dev4"])
+        self.assertEqual(gate_stamp.passed_parts(", dev2, doc (dev)", parts), [p for p in parts if p not in ("dev2", "doc")])
         self.assertEqual(gate_stamp.passed_parts(", doc (default)", ["doc"]), [])
 
     def test_every_makefile_failure_label_names_a_part(self):
         labels = [l.split('failed="$$failed, ')[1].split('"')[0]
-                  for l in round_gates.ROOT.joinpath("Makefile").read_text().splitlines() if 'failed="$$failed, ' in l]
+                  for l in gate_plan.ROOT.joinpath("Makefile").read_text().splitlines() if 'failed="$$failed, ' in l]
         self.assertTrue(labels)
         for label in labels:
             self.assertEqual(gate_stamp.passed_parts(", " + label, list(RECIPES.parts)).__len__(),
@@ -94,7 +93,7 @@ class Stamps(unittest.TestCase):
     def test_the_stamp_lines_are_not_gate_commands_ci_owes(self):
         self.assertTrue(gate_mirror.STAMP.match("python3 .github/scripts/gate_stamp.py end clippy"))
         self.assertFalse(gate_mirror.STAMP.match("python3 .github/scripts/fuzz_gate.py check"))
-        gates = gate_mirror.makefile_gates(round_gates.ROOT.joinpath("Makefile").read_text())
+        gates = gate_mirror.makefile_gates(gate_plan.ROOT.joinpath("Makefile").read_text())
         self.assertFalse([c for cmds in gates.values() for c in cmds if "gate_stamp" in c])
 
 

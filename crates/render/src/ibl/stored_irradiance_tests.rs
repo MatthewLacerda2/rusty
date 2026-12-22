@@ -6,6 +6,7 @@ use super::reflection_bake_tests::colored_room;
 use crate::ibl::reflection_probes::uniform::{luminance_sh, normalisation};
 use crate::Renderer;
 use rusty_core::color::luminance;
+use rusty_lighting::lightmap::{bake_probes, BakeProgress, BakeScene};
 use rusty_scene::create::{primitive_mesh_component, Primitive};
 use rusty_scene::lighting::sh::Sh9;
 use rusty_scene::{AmbientMode, Scene};
@@ -62,7 +63,7 @@ fn gpu_an_open_sky_probe_stores_what_a_light_probe_holds() {
         scene.world.set_static(floor, true);
         scene.world.transform_mut(floor).unwrap().scale = Vec3::splat(10.0);
         let at = Vec3::Y;
-        let light_probe = luminance(renderer.bake_probe(&scene, at, RES).eval(Vec3::Y)) / PI;
+        let light_probe = luminance(traced(&scene, at).eval(Vec3::Y)) / PI;
         let stored = stored_sh(&mut renderer, scene, at, name);
         let ratio = normalisation(luminance_sh(stored), Vec3::Y, light_probe);
         let lum = luminance(stored.eval(Vec3::Y)) / PI;
@@ -80,6 +81,14 @@ fn gpu_an_open_sky_probe_stores_what_a_light_probe_holds() {
             "{name}: stored {lum} vs light probe {light_probe}"
         );
     }
+}
+
+/// The light probe Generate Lighting bakes there.
+fn traced(scene: &Scene, at: Vec3) -> Sh9 {
+    let input = BakeScene::gather(scene, &|_, _| None);
+    let settings = scene.lighting_settings.lightmaps;
+    let lit = bake_probes(&input, &settings, &[at], &BakeProgress::default());
+    lit.expect("never cancelled")[0].sh
 }
 
 fn stored_sh(renderer: &mut Renderer, mut scene: Scene, at: Vec3, name: &str) -> Sh9 {

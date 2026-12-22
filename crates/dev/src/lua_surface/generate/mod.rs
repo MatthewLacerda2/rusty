@@ -19,6 +19,7 @@ pub(super) struct Overrides {
     pub texels_per_unit: Option<f32>,
     pub samples: Option<u32>,
     pub direct_samples: Option<u32>,
+    pub light_probe_sample_multiplier: Option<u32>,
     pub bounces: Option<u32>,
     pub seed: Option<u64>,
     pub directional: Option<bool>,
@@ -36,6 +37,9 @@ impl Overrides {
             texels_per_unit: self.texels_per_unit.unwrap_or(base.texels_per_unit),
             samples: self.samples.unwrap_or(base.samples),
             direct_samples: self.direct_samples.unwrap_or(base.direct_samples),
+            light_probe_sample_multiplier: self
+                .light_probe_sample_multiplier
+                .unwrap_or(base.light_probe_sample_multiplier),
             bounces: self.bounces.unwrap_or(base.bounces),
             seed: self.seed.unwrap_or(base.seed),
             directional: self.directional.unwrap_or(base.directional),
@@ -55,6 +59,7 @@ impl Overrides {
             texels_per_unit: t.get("texelsPerUnit")?,
             samples: t.get("samples")?,
             direct_samples: t.get("directSamples")?,
+            light_probe_sample_multiplier: t.get("lightProbeSampleMultiplier")?,
             bounces: t.get("bounces")?,
             seed: t.get("seed")?,
             directional: t.get("directional")?,
@@ -151,6 +156,8 @@ fn register_settings(lua: &Lua, table: &Table, scene: ApiCell<Scene>) -> Reg {
             out.set("texelsPerUnit", s.texels_per_unit)?;
             out.set("samples", s.samples)?;
             out.set("directSamples", s.direct_samples)?;
+            let probes = s.light_probe_sample_multiplier;
+            out.set("lightProbeSampleMultiplier", probes)?;
             out.set("bounces", s.bounces)?;
             out.set("seed", s.seed)?;
             out.set("directional", s.directional)?;

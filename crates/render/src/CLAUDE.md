@@ -117,9 +117,9 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   object without re-deriving it touches the tree. With ray queries `rt::trace` asks the GPU's
   structures (`rays/hardware/`, `rt::query`), else, or after a failure, it walks: a pipeline
   over it is a `RayPipeline`, picked by the path the tree came with (`rays::Taken`).
-  **Rigid moving objects get a second top** (`rays/moving.rs`, SSR's `moving_bind_group`);
-  after a whole upload all is written in place, a buffer out of room grown by a GPU copy
-  (`rays/place.rs`). `rays/walk.rs` is the shader's CPU twin. A bake's: `rays::bake`.
+  **Rigid moving objects get a second top** (`rays/moving.rs`, SSR's `moving_bind_group`),
+  gathered on the tracing camera's mask; after a whole upload all is written in place, a buffer
+  out of room grown by a GPU copy (`rays/place.rs`). `rays/walk.rs` is the shader's CPU twin. A bake's: `rays::bake`.
 
 ## Shaders
 - **Shared WGSL is a naga_oil composable module, never a copy.** WGSL has no

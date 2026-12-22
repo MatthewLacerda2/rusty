@@ -11,7 +11,7 @@ use rusty_script::scripting::ConsoleLogs;
 use std::time::Duration;
 
 /// Runs the bake with `budget` a frame; returns how many frames ended inside the
-/// probe stage and the console's lines.
+/// reflection probes and the console's lines.
 fn frames_in_probes(tag: &str, budget: Option<Duration>) -> (usize, Vec<String>) {
     let path = rusty_test_support::temp::dir().join(format!("bake_budget_{tag}.scene"));
     let path = path.to_string_lossy().into_owned();
@@ -35,7 +35,7 @@ fn frames_in_probes(tag: &str, budget: Option<Duration>) -> (usize, Vec<String>)
         let Some(active) = &editor.dev.lightmap_bake else {
             break;
         };
-        frames += usize::from(matches!(active.step, Step::Probes { .. }));
+        frames += usize::from(matches!(&active.step, Step::Probes { job, .. } if !job.tracing()));
         std::thread::sleep(Duration::from_millis(1));
     }
     assert!(editor.dev.lightmap_bake.is_none(), "{:?}", console.messages);
@@ -45,8 +45,8 @@ fn frames_in_probes(tag: &str, budget: Option<Duration>) -> (usize, Vec<String>)
     )
 }
 
-/// A budget no step outlasts takes the whole probe stage in the frame that enters
-/// it, where one step a frame needs a frame per probe.
+/// A budget no step outlasts takes every reflection probe in the frame the light probes'
+/// trace ends, where one step a frame needs a frame per probe.
 #[test]
 fn gpu_an_undrawn_frame_takes_probe_steps_for_its_budget() {
     let (stepped, said) = frames_in_probes("one", None);

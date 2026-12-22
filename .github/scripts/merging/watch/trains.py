@@ -225,11 +225,11 @@ class Yard:
         if refused:
             return outcomes.STOPPED, [refused]
         try:
-            refused = self.fx.dispatch(name)
+            refused = self.fx.dispatch(name, train.base)
             if refused:
                 return outcomes.STOPPED, [refused]
             self.fx.say(f"watch: testing {', '.join(f'#{n}' for n in train.numbers)} together on {name} ({train.tip[:7]}).")
             paths = [p for car in train.cars for p in self.fx.files(car.number, car.head) or []]
-            return self.fx.wait(train.tip, tick, paths)
+            return self.fx.wait(train, tick, paths)
         finally:
             self.fx.delete(name)

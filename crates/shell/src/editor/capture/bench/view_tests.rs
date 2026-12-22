@@ -19,6 +19,7 @@ fn gpu_the_scene_view_is_wider_with_the_hierarchy_closed() {
         warmup: 0,
         frames: 1,
         runs: 1,
+        level_changes: 0,
         warm: false,
         switches: rusty_render::RenderSwitches::ON,
         save_dir: rusty_test_support::temp::dir().join("editor_view_unused"),

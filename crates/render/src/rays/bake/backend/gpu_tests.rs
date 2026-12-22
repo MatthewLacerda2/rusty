@@ -86,7 +86,7 @@ fn gpu_the_estimate_is_over_what_the_allocator_took() {
     let tracer = GpuTracer::new((&device, &queue), &scene, &settings).expect("fits");
     let report = took();
     let bytes = report.total_allocated_bytes - before;
-    let estimate = VramEstimate::of(&scene, &settings);
+    let estimate = VramEstimate::of(&scene);
     let buffers = estimate.peak() - estimate.device;
     eprintln!(
         "took {bytes} of {buffers}, reserved {}",

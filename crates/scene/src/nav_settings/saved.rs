@@ -37,8 +37,8 @@ pub struct NavmeshFile {
 }
 
 impl NavmeshFile {
-    pub fn has_bytes(&self) -> bool {
-        matches!(self.read, Ok(Some(_)))
+    pub fn bytes(&self) -> Option<Arc<[u8]>> {
+        self.read.as_ref().ok()?.clone()
     }
 }
 

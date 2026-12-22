@@ -1,5 +1,5 @@
 //! Baked lightmaps for static meshes with a second UV: a CPU path tracer bakes bounce, sky,
-//! emission and `Baked` lights' direct light per texel; dynamic objects keep the light probes.
+//! emission and `Baked` lights' direct light per texel, and the light probes.
 //! `rays` and `raster` are shared with `lighting::mesh_maps`.
 //!
 //! The CPU bake is a pure function of (scene, settings, seed), on any thread count. The GPU's
@@ -10,10 +10,11 @@ mod bake;
 mod density;
 use rusty_scene::lighting::page::encode;
 mod filter;
+mod gather;
 mod input;
 mod lights;
 mod pages;
-mod probe_direct;
+mod probe;
 mod progress;
 mod raster;
 mod rays;
@@ -38,11 +39,15 @@ pub use density::Density;
 pub use encode::{
     decode_direction, decode_mask, decode_rgbm, encode_directions, encode_masks, encode_texels,
 };
-pub use input::{BakeLight, BakeMesh, BakeRun, BakeScene, LightShape, MapAverage, MapEncoding};
+pub use gather::{MapAverage, UnreadScene};
+pub use input::{BakeLight, BakeMesh, BakeRun, BakeScene, LightShape, MapEncoding};
 pub use lights::area::AreaShape;
 pub use lights::{assign_channels, taken_lights, MaskChannels, TakenLights, MASK_CHANNELS};
 pub use pages::{colour_page, direction_levels, direction_page, level_count, levels, mask_levels};
-pub use probe_direct::{baked_direct_sh, mixed_occlusion, probe_direct};
+pub use probe::{bake_probes, ProbeLight};
+// Test hooks.
+#[doc(hidden)]
+pub use probe::{baked_direct_sh, mixed_occlusion};
 pub use progress::{BakeObserver, BakeProgress};
 pub use raster::TexelPoint;
 pub use raster::{lightmap_size, MIN_RESOLUTION};
@@ -97,6 +102,8 @@ mod mask_tests;
 #[cfg(test)]
 mod occlusion_map_tests;
 #[cfg(test)]
+mod order_tests;
+#[cfg(test)]
 mod pages_bc_tests;
 #[cfg(test)]
 mod pages_tests;
@@ -138,6 +145,8 @@ mod slit_probe_tests;
 mod sliver_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod unread_tests;
 #[cfg(test)]
 mod validity_tests;
 #[cfg(test)]

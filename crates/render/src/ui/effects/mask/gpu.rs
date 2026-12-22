@@ -1,3 +1,4 @@
+use crate::gpu::ops::CountedDevice as _;
 use std::collections::HashMap;
 
 use super::key::{DrawnInputs, MaskInputs};
@@ -62,7 +63,7 @@ impl MaskTargets {
 }
 
 fn create(device: &wgpu::Device, w: u32, h: u32) -> MaskTarget {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("UI Mask"),
         size: wgpu::Extent3d {
             width: w,

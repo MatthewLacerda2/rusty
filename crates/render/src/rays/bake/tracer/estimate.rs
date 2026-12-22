@@ -2,16 +2,15 @@
 
 use super::super::super::build::Node;
 use super::super::{BakeRunData, BakeTri, Corner};
-use super::gather::paths::{settings_chunk, PathTexel};
+use super::gather::paths::PathTexel;
 use super::lamps::Lamp;
-use super::packing::{chunk, params, Lit, Texel};
+use super::packing::{Lit, Texel, MAX_CHUNK};
 use super::sources::{EmitTri, Emitter};
 use glam::Vec3;
 use rusty_lighting::lightmap::{BakeMesh, BakeScene};
-use rusty_scene::lighting::settings::BakeSettings;
 
-/// The driver's context and part-filled allocator blocks: a guess held high.
-const DEVICE: u64 = 256 << 20;
+/// The driver's context and part-filled blocks: < 50 MB on an RTX 2060.
+const DEVICE: u64 = 128 << 20;
 
 /// Bytes, each buffer counted with its staging copy:
 ///
@@ -29,7 +28,7 @@ pub struct VramEstimate {
 }
 
 impl VramEstimate {
-    pub fn of(scene: &BakeScene, settings: &BakeSettings) -> Self {
+    pub fn of(scene: &BakeScene) -> Self {
         let size = |n: u64, one: usize| 2 * n.max(1) * one as u64;
         let (mut tris, mut runs) = (0, 0);
         let (mut emitters, mut glowing) = (0, 0);
@@ -42,8 +41,7 @@ impl VramEstimate {
             }
         }
         let lamps: Vec<Lamp> = scene.lights.iter().map(|l| Lamp::of(l, true)).collect();
-        let direct = chunk(&lamps, params(scene, settings).strata) as u64;
-        let gather = settings_chunk(settings) as u64;
+        let chunk = MAX_CHUNK as u64;
         let one = |n: u64, one: usize| n * one as u64;
         let buffers = [
             ("triangles", one(tris, size_of::<BakeTri>())),
@@ -61,9 +59,9 @@ impl VramEstimate {
             lights: 2 * size(lamps.len() as u64, size_of::<Lamp>())
                 + size(emitters, size_of::<Emitter>())
                 + size(glowing, size_of::<EmitTri>()),
-            texels: size(direct, size_of::<Texel>())
-                + size(direct, size_of::<Lit>())
-                + 2 * size(gather, size_of::<PathTexel>()),
+            texels: size(chunk, size_of::<Texel>())
+                + size(chunk, size_of::<Lit>())
+                + 2 * size(chunk, size_of::<PathTexel>()),
             device: DEVICE,
             largest: largest.unwrap_or_default(),
         }

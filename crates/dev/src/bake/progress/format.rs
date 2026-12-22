@@ -9,14 +9,9 @@ pub(super) fn progress(
     then: &str,
 ) -> String {
     let at = format!("[Lighting] {}", clock(elapsed));
-    let what = match p.step {
-        Step::LightProbes { bounce, max } => {
-            format!("light probes, bounce {bounce} of at most {max}:")
-        }
-        other => other.name().to_string(),
-    };
+    let what = p.step.name();
     if p.total == 0 {
-        return format!("{at} {} preparing{then}", what.trim_end_matches(':'));
+        return format!("{at} {what} preparing{then}");
     }
     let percent = p.done.min(p.total) * 100 / p.total;
     let counts = match (p.step, p.meshes) {
@@ -33,17 +28,13 @@ pub(super) fn progress(
     let mut line = format!("{at} {what} {percent}% ({counts})");
     if let Some(left) = left {
         line.push_str(&format!(", ~{} left", duration(left)));
-        if matches!(p.step, Step::LightProbes { .. }) {
-            line.push_str(" in this bounce");
-        }
     }
     line.push_str(then);
     line
 }
 
 pub(super) fn then(plan: &[Step], step: Step) -> String {
-    let kind = std::mem::discriminant(&step);
-    let Some(at) = plan.iter().position(|s| std::mem::discriminant(s) == kind) else {
+    let Some(at) = plan.iter().position(|&s| s == step) else {
         return String::new();
     };
     let rest: Vec<&str> = plan[at + 1..].iter().map(|s| s.name()).collect();

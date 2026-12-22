@@ -1,5 +1,5 @@
 use super::atlas::{GlyphAtlas, WIDTH};
-use crate::gpu::ops::{CountedQueue as _, Writes};
+use crate::gpu::ops::{CountedDevice as _, CountedQueue as _, Writes};
 use crate::ui::{bind, UiRenderer};
 
 pub(crate) struct AtlasGpu {
@@ -29,7 +29,7 @@ impl UiRenderer {
 }
 
 fn create(device: &wgpu::Device, height: u32) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
+    device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("UI Glyph Atlas"),
         size: wgpu::Extent3d {
             width: WIDTH,

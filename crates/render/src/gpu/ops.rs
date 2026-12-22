@@ -1,6 +1,8 @@
 //! Counts are per thread: two renderers on one thread never nest frames, and a render inside
 //! a frame goes through `Renderer::aside`.
 
+pub use super::staging::STAGING_BUDGET;
+pub(crate) use super::staging::{Staging, Writes};
 use crate::draw::graph::written::{note, note_attachments, How, Target};
 use std::cell::Cell;
 use std::panic::Location;
@@ -12,16 +14,23 @@ pub struct OpCounts {
     pub submits: u32,
     pub bind_groups_created: u32,
     pub buffer_writes: u32,
+    pub textures_created: u32,
+    pub buffers_grown: u32,
+    /// A surface shader compiled counts one.
+    pub pipelines_built: u32,
 }
 
 impl OpCounts {
-    pub fn pairs(&self) -> [(&'static str, u64); 5] {
+    pub fn pairs(&self) -> [(&'static str, u64); 8] {
         [
             ("render_passes", self.render_passes.into()),
             ("compute_passes", self.compute_passes.into()),
             ("submits", self.submits.into()),
             ("bind_groups_created", self.bind_groups_created.into()),
             ("buffer_writes", self.buffer_writes.into()),
+            ("textures_created", self.textures_created.into()),
+            ("buffers_grown", self.buffers_grown.into()),
+            ("pipelines_built", self.pipelines_built.into()),
         ]
     }
 }
@@ -33,6 +42,9 @@ thread_local! {
         submits: 0,
         bind_groups_created: 0,
         buffer_writes: 0,
+        textures_created: 0,
+        buffers_grown: 0,
+        pipelines_built: 0,
     }) };
 }
 
@@ -63,6 +75,14 @@ fn bump(add: impl FnOnce(&mut OpCounts)) {
         add(&mut n);
         c.set(n);
     });
+}
+
+pub(crate) fn buffer_grown() {
+    bump(|n| n.buffers_grown += 1);
+}
+
+pub(crate) fn pipeline_built() {
+    bump(|n| n.pipelines_built += 1);
 }
 
 pub(crate) trait CountedEncoder {
@@ -231,65 +251,23 @@ impl CountedQueue for wgpu::Queue {
         let staged = staging.make_room(self);
         note(Target::Texture(to.texture), How::Upload);
         self.write_texture(to, data, layout, size);
-        staging.since.set(staged + data.len() as u64);
-        staging.seq.set(submit_seq());
-    }
-}
-
-pub(crate) type Writes<'a> = (&'a wgpu::Queue, &'a Staging);
-
-/// Texture bytes between two of `Staging`'s own submits: two 2048² BC7 textures with
-/// mips (5.6 MB each), or one 2048² RGBA8 base level.
-/// A test hook: `dev`'s memory tests bound staging by it.
-pub const STAGING_BUDGET: u64 = 16 << 20;
-
-/// Bounds the host memory `write_texture` stages until a submit, submitting past the budget.
-pub(crate) struct Staging {
-    device: wgpu::Device,
-    since: Cell<u64>,
-    seq: Cell<u64>,
-    submitted: Cell<Option<wgpu::SubmissionIndex>>,
-}
-
-impl Staging {
-    pub(crate) fn new(device: &wgpu::Device) -> Self {
-        Self {
-            device: device.clone(),
-            since: Cell::new(0),
-            seq: Cell::new(submit_seq()),
-            submitted: Cell::new(None),
-        }
-    }
-
-    fn make_room(&self, queue: &wgpu::Queue) -> u64 {
-        if submit_seq() != self.seq.get() {
-            return 0;
-        }
-        let staged = self.since.get();
-        if staged < STAGING_BUDGET {
-            return staged;
-        }
-        if let Some(last) = self.submitted.take() {
-            let wait = wgpu::PollType::Wait {
-                submission_index: Some(last),
-                timeout: None,
-            };
-            if let Err(e) = self.device.poll(wait) {
-                log::warn!("[Render] waiting for a texture upload failed: {e}");
-            }
-        }
-        self.submitted.set(Some(queue.counted_submit([])));
-        0
+        staging.staged(staged + data.len() as u64);
     }
 }
 
 pub(crate) trait CountedDevice {
     fn counted_bind_group(&self, desc: &wgpu::BindGroupDescriptor<'_>) -> wgpu::BindGroup;
+    fn counted_texture(&self, desc: &wgpu::TextureDescriptor<'_>) -> wgpu::Texture;
 }
 
 impl CountedDevice for wgpu::Device {
     fn counted_bind_group(&self, desc: &wgpu::BindGroupDescriptor<'_>) -> wgpu::BindGroup {
         bump(|n| n.bind_groups_created += 1);
         self.create_bind_group(desc)
+    }
+
+    fn counted_texture(&self, desc: &wgpu::TextureDescriptor<'_>) -> wgpu::Texture {
+        bump(|n| n.textures_created += 1);
+        self.create_texture(desc)
     }
 }

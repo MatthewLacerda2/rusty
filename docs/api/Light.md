@@ -44,10 +44,10 @@ Where the two cross depends on the range: for a range of 4.4 the new curve is 1.
 the old at 2 m and drops below it past about 2.35 m. An existing scene's lamps want
 their intensity re-tuned, and a rebake; nothing is rescaled for you.
 Inverse-square has no ceiling close in, so four places bound it: a lit particle
-floors the distance at half its sprite's size; an Area light's stand-in in a probe
-or reflection capture floors it at `√(area / π)`, which gives the panel's true
-`π × intensity` up against it; the lightmap bake clamps each bounce path's light
-at 10 (Blender Cycles' *Clamp Indirect* default), never a texel's own direct
+floors the distance at half its sprite's size; an Area light's stand-in in a
+reflection capture floors it at `√(area / π)`, which gives the panel's true
+`π × intensity` up against it; the lightmap and light-probe bakes clamp each bounce path's light
+at 10 (Blender Cycles' *Clamp Indirect* default), never a texel's or probe's own direct
 light; and a drawn pixel is held below half-float's limit (60000), so bloom never
 reads an infinity.
 
@@ -160,7 +160,7 @@ whether it bounces, emits and is lightmapped.
   still seen: it bounces its colour, its emission still lights the scene, and it is
   lightmapped. An `Off` glowing sign still lights the wall beside it.
 - `"ShadowsOnly"` blocks light, but nothing sees it: it bounces nothing, emits
-  nothing, gets no lightmap and is left out of the probe captures.
+  nothing, gets no lightmap and is left out of the reflection captures.
 - The editor picks and outlines by what is drawn: clicking a `"ShadowsOnly"` mesh in
   the viewport selects nothing, and selecting it in the hierarchy draws no outline.
 
@@ -348,7 +348,7 @@ What to know:
   static shadow stays where it was baked until the next bake.
 - **Switching back to `"BakedIndirect"`** draws as a `BakedIndirect` scene at once
   (the mask is ignored); a light that fell back stays `Baked` until the next bake.
-- **Bake captures** (the light and reflection probes) draw a `Mixed` light as
+- **Bake captures** (the reflection probes) draw a `Mixed` light as
   `BakedIndirect` does: shadowed by realtime maps that hold every static caster.
 - **Costs.** One RGBA8 shadowmask page with mips per lightmap page (5.25 MiB on the
   GPU for a 1024² page, with its three levels), one `vec4` per probe in the lighting sidecar, and in the

@@ -20,7 +20,7 @@ The steps and the traps. `CLAUDE.md` says why merging is serialized; this is how
   work moves. CI's gating jobs skip drafts and readying starts no run: a ready
   head is built by a push to it, a proof dispatch, or the queue, which updates a
   head behind `main` (the push builds it) and dispatches `lint.yml` and `ci.yml`
-  on one it takes without pushing that nothing built, with `base` so a
+  on one it takes without pushing that nothing built, with `base` so only what the diff can break runs and a
   Markdown-only change skips its build, and again during its wait if a draft's
   run in flight at the take ends having built nothing (`merging/queue/proof.py`).
 - **The description** says what changed, why it belongs in rusty (the project-level
@@ -34,12 +34,14 @@ The steps and the traps. `CLAUDE.md` says why merging is serialized; this is how
 
 ## Before marking a pull request ready
 
-    make gates           # a review round's session: make round-gates
+    make gates           # what the diff can break; ALL=1: everything
 
-All green, fastest-failing first (a round's: only those its diff can break), run
+All green, fastest-failing first, run
 on the committed tree: each gate that passes stamps the commit it ran on, and the
 ready hook refuses a PR whose head lacks them (`docs/linting.md`, *The ready hook*).
-The `Makefile`'s `GATES` list mirrors `.github/workflows/{ci,lint}.yml` (`make
+A change the plan
+cannot place runs every gate (`.github/scripts/gate_plan.py` says which). The
+`Makefile`'s `GATES` list mirrors `.github/workflows/{ci,lint}.yml` (`make
 scripts` fails when they drift), and `make help` names each gate.
 
 - **Both feature sets, always.** Half the crate is behind `dev` (the harness, the
@@ -234,7 +236,8 @@ red train; a train that found nobody to ride with its first. A train's take coun
 as one pass for those behind it in the aging count.
 
 The tip is pushed to `merge-train/<main>-<a>-<b>…` (never forced) and `lint.yml`
-then `ci.yml` are dispatched on it. It is checked first as step 2 (compiled
+then `ci.yml` are dispatched on it, with the `main` it is built on as `base`: `ci`
+runs the tests any member can break. It is checked first as step 2 (compiled
 unless `--no-check`, `tools/lint`'s passes either way; a violation splits the
 train and hands no member back; a checkout failure is a machine failure). Its
 runs are read like a PR's. The branch is deleted once they settle. Then:
@@ -303,6 +306,10 @@ What `make mergeable` asks:
   run is gate-green with nothing compiled; `changes` succeeding proves nothing.
   A push to a ready PR builds nothing either when a dispatch or push run built its
   test merge tree (`changes` names it; it makes the head checked: no re-run).
+- **`ci`'s plan is one of this diff.** `build-test` runs only the tests the diff can
+  break (`docs/linting.md`, *What the gates run*), and `ci-gate`'s first step is named
+  by that plan. A run that planned another diff, or printed no plan, is refused:
+  dispatch `ci.yml` on the branch with no `base`, which runs everything.
 - **Every run on the commit.** A red run beside a green one refuses. A cancelled
   run is ignored only when a non-cancelled run of the same workflow on the commit
   is still going (wait) or was created no earlier; otherwise it refuses.
@@ -373,7 +380,7 @@ After an update, re-check any claim **about the base** the branch measured (the 
 survivor count, a coverage number, a byte-identical proof): a measurement against an older `main`
 is stale. The queue dates the Gates line on each update it pushes (`updated by the queue to main at
 <main>; local gates not re-run; CI judged <head>`). A performance PR's **measured row**, owed before
-it queues, is `make bench-ab PR=<n> PROJECT=<dir>`'s table (`docs/testing.md`, *A pull request's measured rows*).
+it queues, is `make bench-ab PR=<n> PROJECT=<dir>`'s table (`docs/testing.md`, *A pull request's measured rows*); CPU-only work's is the container's own table (`issue-batch`, *Where a branch runs*).
 
 ## The same-commit obligations
 

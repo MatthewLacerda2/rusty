@@ -18,8 +18,9 @@ pub(crate) struct Taken {
 
 impl Renderer {
     /// Held as taken until released; `None` when refused or not yet extracted. With
-    /// `moving`, the group walks the moving objects' top too, and otherwise empties it.
-    pub(crate) fn take_rays(&mut self, scene: &Scene, moving: bool) -> Option<Taken> {
+    /// `moving`, the group walks the top of the moving objects on those layers too (the
+    /// tracing camera's culling mask), and otherwise empties it.
+    pub(crate) fn take_rays(&mut self, scene: &Scene, moving: Option<u32>) -> Option<Taken> {
         self.refresh_rays(scene.id(), scene)?;
         self.refresh_moving(scene.id(), scene, moving)?;
         let tree = &mut self.retained.scene_mut(scene.id())?.rays;
@@ -37,8 +38,8 @@ impl Renderer {
         }
         tree.fallback_said = false;
         let group = match moving {
-            true => tree.moving_bind_group(),
-            false => tree.bind_group(),
+            Some(_) => tree.moving_bind_group(),
+            None => tree.bind_group(),
         };
         Some(Taken {
             group: group?.clone(),
