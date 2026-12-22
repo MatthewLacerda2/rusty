@@ -44,6 +44,29 @@ pub(crate) fn depth_bucket(depth: f32) -> i32 {
     (depth.max(NEAREST).log2() * BUCKETS_PER_OCTAVE).floor() as i32
 }
 
+/// The last starts 2.4 km out.
+const BUCKETS: usize = 64;
+
+pub(crate) fn nearest_first(rows: impl Iterator<Item = (u32, f32)>) -> Vec<u32> {
+    let first = depth_bucket(NEAREST);
+    let last = first + BUCKETS as i32 - 1;
+    let bucket = |depth| (depth_bucket(depth).min(last) - first) as usize;
+    let rows: Vec<(u32, usize)> = rows.map(|(row, depth)| (row, bucket(depth))).collect();
+    let mut starts = [0; BUCKETS + 1];
+    for &(_, bucket) in &rows {
+        starts[bucket + 1] += 1;
+    }
+    for at in 1..BUCKETS {
+        starts[at] += starts[at - 1];
+    }
+    let mut ordered = vec![0; rows.len()];
+    for (row, bucket) in rows {
+        ordered[starts[bucket]] = row;
+        starts[bucket] += 1;
+    }
+    ordered
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum OpaqueOrder {
     #[default]

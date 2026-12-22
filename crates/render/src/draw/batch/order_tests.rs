@@ -1,4 +1,4 @@
-use super::sort::depth_bucket;
+use super::sort::{depth_bucket, nearest_first};
 use super::tests::{at, batched, item, meshes, name, tags};
 use super::{FrameDraws, OpaqueOrder};
 use crate::scene::{MaterialRecords, StaticRun, StaticRuns};
@@ -70,6 +70,16 @@ fn buckets_grow_with_distance_and_clamp_at_the_camera() {
 }
 
 #[test]
+fn rows_go_nearest_bucket_first_and_keep_their_order_inside_one() {
+    let of = |depths: &[f32]| nearest_first((0..).zip(depths.iter().copied()));
+    assert_eq!(of(&[40.0, 10.5, 2.0, 10.0]), [2, 1, 3, 0]);
+    // Behind the camera and a NaN are nearest; all past the last bucket share it.
+    let ends = [f32::INFINITY, 1.0, 1e9, f32::NAN, 1e4, -5.0];
+    assert_eq!(of(&ends), [3, 5, 1, 0, 2, 4]);
+    assert!(of(&[]).is_empty());
+}
+
+#[test]
 fn without_instancing_the_given_order_is_kept() {
     let opaque = vec![at("Far", 0.0, 40.0), at("Near", 1.0, 5.0)];
     let draws = batched((opaque, Vec::new()), false);
@@ -115,7 +125,7 @@ fn a_kept_run_shares_its_draw_with_items_and_draws_at_its_nearest() {
         how,
     );
     assert_eq!(meshes(&draws), ["Wall", "Box", "Crate"]);
-    // The kept order first, whatever the depths, then the items nearest first.
+    // The kept rows first, in the order they were given, then the items nearest first.
     assert_eq!(tags(&draws), [6.0, 0.0, 7.0, 5.0, 1.0, 2.0]);
     let slots: Vec<_> = draws.opaque.iter().map(|b| b.uniform_slot).collect();
     assert_eq!(slots, [0, 1, 2]);

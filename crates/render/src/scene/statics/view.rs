@@ -4,7 +4,7 @@ use std::sync::Arc;
 use glam::Vec3;
 
 use super::{Row, Statics};
-use crate::draw::batch::sort::view_depth;
+use crate::draw::batch::sort::{nearest_first, view_depth};
 use crate::draw::batch::BatchKey;
 use crate::ibl::reflection_probes::ProbeArray;
 use crate::motion::MotionHistory;
@@ -33,7 +33,7 @@ impl Seen {
             .is_some_and(|w| w >> (row % 64) & 1 == 1)
     }
 
-    /// Ascending, so a batch's instances keep one order.
+    /// Ascending, so rows a camera orders alike keep one order.
     pub(crate) fn rows(&self) -> impl Iterator<Item = u32> + '_ {
         self.0.iter().enumerate().flat_map(|(at, &word)| {
             let mut left = word;
@@ -130,8 +130,17 @@ impl Statics {
             end += rows as usize;
         }
         let mut instances = vec![InstanceData::IDENTITY; end];
-        let mut visible = 0;
-        for at in seen.rows() {
+        let centre = |at: u32| {
+            let (min, max) = self.rows[at as usize].bounds;
+            (min + max) * 0.5
+        };
+        // Front to back inside each batch too, or its far instances are shaded and then covered.
+        let depths = seen
+            .rows()
+            .map(|at| (at, view_depth(centre(at), eye, forward)));
+        let ordered = nearest_first(depths);
+        let visible = ordered.len() as u32;
+        for at in ordered {
             let row = &self.rows[at as usize];
             let (min, max) = row.bounds;
             let centre = (min + max) * 0.5;
@@ -155,7 +164,6 @@ impl Statics {
             if let Some(tested) = tested.as_deref_mut() {
                 tested.push((row.slot, row.bounds));
             }
-            visible += 1;
         }
         runs.retain(|run| !run.instances.is_empty());
         (StaticRuns { instances, runs }, visible)

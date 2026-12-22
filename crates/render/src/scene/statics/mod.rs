@@ -1,5 +1,5 @@
-//! A static opaque object's draws, kept until it changes: a camera pays its visibility test and
-//! its instance, no draw item or sort.
+//! A static opaque object's draws, kept until it changes: a camera pays its visibility test,
+//! its depth bucket and its instance, no draw item.
 
 mod view;
 

@@ -1,13 +1,14 @@
 use glam::Vec3;
 
 use super::tests::{holds, rows, solids, statics};
+use crate::draw::batch::sort::{depth_bucket, view_depth};
 use crate::ibl::reflection_probes::gpu_tests::cube_file;
 use crate::lod::{LodSelection, LEVEL_SHIFT};
 use crate::scene::fixture::{eye, frame, RES};
 use crate::{Frustum, InstanceData, Renderer};
 use rusty_components::{LightProbeProxyVolumeComponent, LodGroupComponent, LodLevel, ReceiveGi};
 use rusty_scene::view_mode::ViewMode;
-use rusty_scene::Scene;
+use rusty_scene::{Camera, Scene};
 
 /// The visible instances `of` says yes to.
 fn count(r: &mut Renderer, scene: &Scene, of: fn(&InstanceData) -> bool) -> u32 {
@@ -93,4 +94,47 @@ fn gpu_a_kept_row_picks_its_reflection_probe_again_when_the_probes_change() {
     frame(&mut r, &scene);
     assert_eq!(count(&mut r, &scene, probed), 0, "the probe is gone");
     assert_eq!(rows(&r, &scene), kept, "no row dropped");
+}
+
+/// Each opaque batch's instances as drawn, by object slot.
+fn batches(r: &mut Renderer, scene: &Scene, cam: &Camera) -> Vec<Vec<u32>> {
+    let draws = solids(r, scene, cam).draws;
+    let of = |run: std::ops::Range<u32>| {
+        let drawn = &draws.instances[run.start as usize..run.end as usize];
+        drawn.iter().map(|i| i.object).collect()
+    };
+    draws
+        .opaque
+        .iter()
+        .map(|b| of(b.instances.clone()))
+        .collect()
+}
+
+#[test]
+fn gpu_opposed_cameras_each_draw_a_batchs_kept_rows_nearest_bucket_first() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+        return;
+    };
+    let scene = statics();
+    frame(&mut r, &scene);
+    let along = |x, yaw| Camera::new(Vec3::new(x, 0.0, -4.0), yaw, 0.0);
+    let mut drawn = Vec::new();
+    for cam in [along(-1.5, 0.0), along(5.0, 180.0)] {
+        let mut batches = batches(&mut r, &scene, &cam);
+        let rs = r.retained.scene(scene.id()).unwrap();
+        let bucket = |slot: &u32| {
+            let (_, o) = rs.objects().find(|(_, o)| o.slot == *slot).unwrap();
+            assert!(rs.statics.row(*slot).is_some(), "drawn from its row");
+            depth_bucket(view_depth(o.centre(o.bounds), cam.position, cam.forward()))
+        };
+        for batch in &mut batches {
+            let buckets: Vec<i32> = batch.iter().map(bucket).collect();
+            assert!(buckets.is_sorted(), "{:?}: {buckets:?}", cam.position);
+            assert!(buckets[0] + 3 < buckets[buckets.len() - 1], "{buckets:?}");
+            batch.sort_unstable();
+        }
+        batches.sort_unstable();
+        drawn.push(batches);
+    }
+    assert_eq!(drawn[0], drawn[1], "both draw every prop");
 }
