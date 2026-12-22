@@ -31,7 +31,10 @@ fn probing(name: &str) -> (EditorUi, Scene, String) {
     editor.dev.lightmap_bake = Some(ActiveBake {
         step: Step::Probes {
             job: Box::new(job),
-            lightmaps: 0,
+            lightmaps: super::Baked {
+                maps: 0,
+                ran: rusty_dev::bake::lightmap::Ran::cpu("test"),
+            },
             path: path.clone(),
         },
         scene: scene.id(),

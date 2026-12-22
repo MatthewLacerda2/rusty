@@ -123,6 +123,16 @@ impl<'a> BakeLog<'a> {
         });
     }
 
+    /// A line the console keeps too.
+    pub fn say(&mut self, text: String) {
+        if let Some((_, out)) = self.on.as_mut() {
+            out(Line {
+                text,
+                milestone: true,
+            });
+        }
+    }
+
     pub fn mesh_costs(&mut self, meshes: Vec<MeshCost>) {
         if self.is_on() {
             self.meshes = meshes;

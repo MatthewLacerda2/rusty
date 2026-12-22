@@ -46,7 +46,10 @@ fn gpu_a_request_starts_the_buttons_job_runs_and_reports() {
     let scene = s.world().scene().clone();
     frame(&mut editor, &mut scene.borrow_mut(), &mut console);
     assert!(editor.dev.lightmap_bake.is_some(), "{:?}", console.messages);
-    assert!(!scene.borrow().lighting_bake_requested, "taken once");
+    assert!(
+        scene.borrow().lighting_bake_requested.is_none(),
+        "taken once"
+    );
     assert_eq!(s.eval("Lighting.IsRunning()").unwrap(), "true");
     run_out(&mut editor, &scene, &mut console);
     assert_eq!(s.eval("Lighting.IsRunning()").unwrap(), "false");

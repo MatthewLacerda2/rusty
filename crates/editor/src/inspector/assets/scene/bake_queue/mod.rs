@@ -131,7 +131,7 @@ fn settle(editor: &mut EditorUi, (scene, console, nav): Ctx) -> Result<bool, Str
     ));
     match open(editor, (scene, console, nav), &file) {
         Ok(()) => {
-            scene.lighting_bake_requested = true;
+            scene.lighting_bake_requested = Some(running(editor)?.runner.queue().ask());
             scene.lighting_bake_status = BakeStatus::Requested;
             running(editor)?.current = Some((index, file));
         }

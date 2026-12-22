@@ -1,6 +1,7 @@
 use glam::Vec3;
+use rusty_scene::lighting::bake_status::BakeAsk;
 
-use super::{generate_lighting, GenerateReport, UNSAVED};
+use super::{generate_lighting, Baked, GenerateReport, UNSAVED};
 use crate::bake::progress::{BakeLog, Line};
 use rusty_components::{ColliderComponent, ColliderShape};
 use rusty_edit::authoring::{primitive_mesh_component, Primitive};
@@ -26,6 +27,7 @@ fn saved_floor(name: &str) -> (Scene, String) {
     };
     scene.world.set_collider(floor, Some(collider));
     let s = &mut scene.lighting_settings.lightmaps;
+    s.lightmapper = rusty_scene::lighting::settings::Lightmapper::Cpu;
     (s.texels_per_unit, s.samples, s.bounces, s.max_lightmap_size) = (2.0, 4, 1, 32);
     rusty_edit::save_to_file(&scene, &path).unwrap();
     (scene, path)
@@ -37,7 +39,14 @@ fn gpu_generate_bakes_lightmaps_then_probes_and_writes_the_scene() {
     let (tick, lines) = (std::cell::Cell::new(0), std::cell::RefCell::new(Vec::new()));
     let clock = || std::time::Duration::from_secs(tick.replace(tick.get() + 1));
     let mut log = BakeLog::new(clock, |l: Line| lines.borrow_mut().push(l.text));
-    let report = generate_lighting(&mut scene, Some(&path), None, &mut |_| {}, &mut log);
+    let report = generate_lighting(
+        &mut scene,
+        Some(&path),
+        None,
+        BakeAsk::default(),
+        &mut |_| {},
+        &mut log,
+    );
     drop(log);
     let report = report.unwrap();
     let lines = lines.into_inner();
@@ -46,14 +55,15 @@ fn gpu_generate_bakes_lightmaps_then_probes_and_writes_the_scene() {
         "{lines:?}"
     );
     assert!(
-        lines[1].starts_with("[Lighting] 0:01 lightmaps"),
+        lines[1].starts_with("[Lighting] lightmapper CPU")
+            && lines[2].starts_with("[Lighting] 0:01 lightmaps"),
         "{lines:?}"
     );
     assert!(lines
         .iter()
         .any(|l| l.starts_with("[Lighting] occlusion took")));
     assert!(lines.last().unwrap().starts_with("[Lighting] done in"));
-    assert_eq!(report.lightmaps, 1);
+    assert_eq!(report.lightmaps.maps, 1);
     assert!(report.probes.auto_placed_light, "the probe step ran after");
     assert_eq!(report.saved, LightingSave::Written);
 
@@ -72,6 +82,7 @@ fn gpu_generate_bakes_with_the_scenes_settings() {
         &mut scene,
         Some(&path),
         None,
+        BakeAsk::default(),
         &mut |_| {},
         &mut BakeLog::off(),
     )
@@ -83,7 +94,14 @@ fn gpu_generate_bakes_with_the_scenes_settings() {
 fn an_unsaved_scene_cannot_generate() {
     let mut scene = Scene::new();
     assert_eq!(
-        generate_lighting(&mut scene, None, None, &mut |_| {}, &mut BakeLog::off()),
+        generate_lighting(
+            &mut scene,
+            None,
+            None,
+            BakeAsk::default(),
+            &mut |_| {},
+            &mut BakeLog::off()
+        ),
         Err(UNSAVED.to_string())
     );
 }
@@ -91,7 +109,7 @@ fn an_unsaved_scene_cannot_generate() {
 #[test]
 fn the_summary_says_whether_the_scene_needs_saving() {
     let mut report = GenerateReport {
-        lightmaps: 2,
+        lightmaps: Baked::on_cpu(2),
         probes: Default::default(),
         occlusion: Default::default(),
         occlusion_ms: 0,
@@ -100,7 +118,8 @@ fn the_summary_says_whether_the_scene_needs_saving() {
     };
     assert_eq!(
         report.summary(),
-        "Generated lighting: 2 lightmap(s), 0 light probe(s), 0 reflection probe(s); saved"
+        "Generated lighting: 2 lightmap(s), 0 light probe(s), 0 reflection probe(s); \
+         lightmapper CPU (test); saved"
     );
     report.saved = LightingSave::NeedsSceneSave;
     assert!(report.summary().ends_with("; save the scene to keep it"));
@@ -115,6 +134,7 @@ fn generate_is_refused_in_play() {
         &mut scene,
         Some(&path),
         None,
+        BakeAsk::default(),
         &mut |_| {},
         &mut BakeLog::off(),
     );
@@ -134,6 +154,7 @@ fn a_script_bake_is_refused_while_the_editors_runs() {
         &mut scene,
         Some(&path),
         None,
+        BakeAsk::default(),
         &mut |_| {},
         &mut BakeLog::off(),
     );

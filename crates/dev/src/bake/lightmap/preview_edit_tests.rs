@@ -83,7 +83,9 @@ fn a_delete_during_a_bake_counts_and_saves_only_live_entities() {
         samples_per_pass: 1,
         ..quick()
     };
-    let mut job = LightmapBakeJob::start(&mut scene, Some(&path), settings, None).unwrap();
+    let mut job =
+        LightmapBakeJob::start(&mut scene, Some(&path), settings, None, Default::default())
+            .unwrap();
     scene.begin_edits();
     scene.destroy_entity(wall);
     scene.commit_edits();

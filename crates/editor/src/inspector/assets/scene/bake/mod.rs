@@ -1,11 +1,12 @@
 use std::path::Path;
 
 use egui_phosphor::regular as icon;
+use rusty_scene::lighting::bake_status::BakeAsk;
 use rusty_scene::lighting::out_of_date::Watch;
 
 use crate::EditorUi;
 use rusty_dev::bake::lighting::LightingBakeReport;
-use rusty_dev::bake::lightmap::LightmapBakeJob;
+use rusty_dev::bake::lightmap::{Baked, LightmapBakeJob};
 use rusty_dev::bake::occlusion::OcclusionBakeJob;
 use rusty_dev::bake::steps::LightingBake;
 use rusty_navigation::NavigationGraph;
@@ -22,6 +23,11 @@ use progress::draw_progress;
 use settings::{draw_diffuse_model, draw_mixed_mode, draw_settings};
 use start::{start, start_occlusion, take_request};
 
+/// Pressing the button decides.
+const PRESSED: BakeAsk = BakeAsk {
+    ignore_vram_warning: true,
+};
+
 pub struct ActiveBake {
     step: Step,
     scene: SceneId,
@@ -29,22 +35,24 @@ pub struct ActiveBake {
 }
 
 enum Step {
-    /// The lightmaps, on their worker.
     Lightmaps(LightmapBakeJob),
     Probes {
         job: Box<LightingBake>,
-        lightmaps: usize,
+        lightmaps: Baked,
         path: String,
     },
     Occlusion {
         job: OcclusionBakeJob,
-        lightmaps: usize,
+        lightmaps: Baked,
         probes: LightingBakeReport,
         saved: rusty_edit::LightingSave,
         path: String,
     },
     /// Bake Occlusion: the PVS alone.
-    OcclusionOnly { job: OcclusionBakeJob, path: String },
+    OcclusionOnly {
+        job: OcclusionBakeJob,
+        path: String,
+    },
 }
 
 impl ActiveBake {
@@ -113,7 +121,7 @@ pub fn draw(
         draw_mixed_mode(ui, &mut settings.mixed_lighting_mode);
     });
     if generate.clicked() {
-        start(editor, scene, console);
+        start(editor, scene, console, PRESSED);
     }
     if occlusion.clicked() {
         start_occlusion(editor, scene, console, nav);
@@ -157,6 +165,8 @@ pub(crate) mod async_tests;
 mod budget_tests;
 #[cfg(test)]
 mod drop_tests;
+#[cfg(test)]
+mod lightmapper_tests;
 #[cfg(test)]
 mod occlusion_drop_tests;
 #[cfg(test)]

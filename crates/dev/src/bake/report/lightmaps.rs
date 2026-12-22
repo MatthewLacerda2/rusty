@@ -4,18 +4,19 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use super::{entity_name, point, secs, Kind, Report, Stages};
-use crate::bake::lightmap::EncodedPages;
+use crate::bake::lightmap::{EncodedPages, Ran};
 use crate::bake::progress::MeshTime;
 use rusty_components::ReceiveGi;
 use rusty_lighting::lightmap::{BakeLight, BakeMesh, BakeScene, LightShape};
 use rusty_scene::lighting::settings::BakeSettings;
 use rusty_scene::Scene;
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Measured {
     pub times: Vec<MeshTime>,
     pub denoised: Option<(u64, Duration)>,
     pub peak_memory: Option<u64>,
+    pub ran: Ran,
 }
 
 pub fn report(
@@ -44,7 +45,14 @@ pub fn report(
     let denoise = measured
         .denoised
         .map(|(charts, busy)| json!({ "charts": charts, "seconds": secs(busy) }));
+    let ran = &measured.ran;
+    let (tracer, threads) = match ran.gpu {
+        Some(_) => ("GPU", json!("gpu")),
+        None => ("CPU", super::workers(Kind::Lightmaps)),
+    };
     Report::new(Kind::Lightmaps, stages, settings, fingerprint, output_bytes).with(json!({
+        "threads": threads,
+        "lightmapper": { "ran": tracer, "adapter": ran.gpu, "why": ran.why },
         "maps": pages.maps,
         "pageSize": pages.page_size,
         "pages": occupancy(pages),
@@ -72,7 +80,8 @@ fn mesh_rows(
     let mut texels_lit = vec![0u64; input.lights.len()];
     let mut meshes = Vec::new();
     let entries: BTreeMap<u32, _> = pages.entries.iter().map(|e| (e.entity, e)).collect();
-    let busy_of: BTreeMap<u32, _> = measured.times.iter().map(|t| (t.entity, t.busy)).collect();
+    let timed = measured.times.iter().filter(|t| !t.busy.is_zero());
+    let busy_of: BTreeMap<u32, _> = timed.map(|t| (t.entity, t.busy)).collect();
     for (mesh, lights) in input.meshes.iter().zip(&reach) {
         let Some(entry) = entries.get(&mesh.entity) else {
             continue;
@@ -82,9 +91,7 @@ fn mesh_rows(
         let texels = w as u64 * h as u64;
         lights.iter().for_each(|&l| texels_lit[l] += texels);
         let busy = busy_of.get(&mesh.entity).copied();
-        let rate = busy
-            .filter(|b| !b.is_zero())
-            .map(|b| (texels as f64 / b.as_secs_f64()).round());
+        let rate = busy.map(|b| (texels as f64 / b.as_secs_f64()).round());
         meshes.push((
             busy,
             json!({
