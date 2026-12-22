@@ -88,6 +88,7 @@ impl Renderer {
         rs.refold_casting();
         rs.occlusion.refresh(scene);
         rs.refresh_casters(scene);
+        rs.statics.refresh(&rs.objects);
         stats
     }
 
@@ -217,6 +218,7 @@ impl Renderer {
                 if object.is_static {
                     rs.occlusion.touch(id);
                     rs.casters.touch(id);
+                    rs.statics.touch(id, object.slot);
                     rs.rays.touch();
                 } else {
                     rs.rays.touch_moving();

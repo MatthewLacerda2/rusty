@@ -18,5 +18,8 @@ pub(crate) use targets::WireframeTargets;
 /// The ID pass's `@builtin(primitive_index)`.
 pub(crate) const FEATURE: wgpu::Features = wgpu::Features::PRIMITIVE_INDEX;
 
+// lint: allow(gpu-default-only) only the warm-up reads it, and both suites count its list
+pub(crate) const WARMED: bool = cfg!(feature = "dev");
+
 /// Instance (plus one, so zero is nothing) and triangle.
 const ID_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg32Uint;
