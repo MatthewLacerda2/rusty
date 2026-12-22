@@ -144,8 +144,9 @@ branch (`pr<n>`, `pr<n>-review`) outlives your worktree in the shared
 repository. You are read-only: no edits, commits, pushes or comments,
 and no builds.
 
-A ready PR has passed its gates (the build, clippy, every test) before it was
-readied, and CI runs them all again on its head before it merges. Whether it
+A ready PR has passed every gate its change can break (the build, clippy, the
+tests of the crates it changes) before it was readied, and CI runs them all on its
+head before it merges. Whether it
 compiles or a test passes is not your question: spend the read on what the
 tests cannot see (a case no test covers, a doc that now says the wrong thing,
 an interaction with a system the diff does not name).

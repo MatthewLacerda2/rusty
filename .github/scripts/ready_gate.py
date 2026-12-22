@@ -17,10 +17,10 @@ request's `draft` to false, creates one that is not a draft
 (`*create_pull_request`) or names `ready_for_review`. Any other call passes at once.
 
 It lets the call through when the checkout is clean, its `HEAD` is the pull
-request's head, and the gates are stamped at `HEAD`: `gates` or `round-gates` as a
-whole, or each gate `round_gates.py` plans for the diff against `origin/main`
-(every gate `make gates` runs, `make test` by its parts, when the plan falls back;
-`quick-gates` alone for Markdown no code reads). A stamp also holds at a commit
+request's head, and the gates are stamped at `HEAD`: `gates` as a whole, or each
+step `gate_plan.py` plans for the diff against `origin/main` (every gate, `make test`
+by its parts, when the plan falls back; `quick-gates` alone for Markdown no code
+reads). A stamp also holds at a commit
 that is a merge of `main` into the stamped one with no hand edit (`git merge-tree`
 writes `HEAD`'s tree from its parents, and the second is in `origin/main`): the
 cloud brief's *Update once, last* asks no gate list again after that. Otherwise
@@ -43,15 +43,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-import fuzz_gate
+import gate_plan
+import gate_run
 import gate_stamp
 import ghrest
 import ready_shell
-import round_gates
 
-ROOT = round_gates.ROOT
+ROOT = gate_plan.ROOT
 ESCAPE = "RUSTY_READY_WITHOUT_GATES"
-WHOLE = ("gates", "round-gates")
+WHOLE = "gates"
 JUDGED = "RUSTY_READY_GATE_DIR_RESOLVED"  # set for the copy a worktree runs: its cwd is final
 MERGES = 8  # how many merges of `main` back a stamp is followed
 
@@ -162,26 +162,19 @@ def escape(tool: str, args: dict, env: dict[str, str]) -> str | None:
     return env.get(ESCAPE, "").strip() or None
 
 
-def required(p: round_gates.Plan, r: round_gates.Recipes) -> list[str]:
-    """The stamps a plan asks for: every gate `make gates` runs on a fallback."""
-    tests = [f"test-{part}" for part in r.parts]
-    if p.fallback:
-        return ["quick-gates", *(g for h in r.heavy for g in (tests if h == "test" else [h]))]
-    picked = [("clippy", p.clippy or p.lint_clippy), ("doc", p.doc), ("test", bool(p.crates)),
-              ("fuzz-check", p.fuzz), ("deny", p.deny)]
-    return ["quick-gates", *(g for name, on in picked if on for g in (tests if name == "test" else [name]))]
+def required(p: gate_plan.Plan, r: gate_run.Recipes) -> list[str]:
+    """The stamps a plan asks for: its steps' names."""
+    return [name for name, _ in gate_run.steps(p, r)]
 
 
 def command(gate: str) -> str:
-    if gate.startswith("test-"):
-        return f"make test PART={gate[5:]}"
-    return "make fuzz-check FUZZ_CHECK=--if-changed" if gate == "fuzz-check" else f"make {gate}"
+    return f"make gates STEP={gate}"
 
 
 def missing(needed: list[str], stamps: dict[str, tuple[str, bool] | None],
             covers: Callable[[str], bool]) -> list[tuple[str, str]]:
     """(gate, why) for each needed gate not stamped clean at a commit that covers `HEAD`;
-    nothing when `gates` or `round-gates` is."""
+    nothing when `gates` is."""
     def why(gate: str) -> str | None:
         stamp = stamps.get(gate)
         if stamp is None:
@@ -190,15 +183,15 @@ def missing(needed: list[str], stamps: dict[str, tuple[str, bool] | None],
         if not clean:
             return f"ran on a dirty tree at {sha[:10]}"
         return None if covers(sha) else f"stamped at {sha[:10]}, not HEAD"
-    if any(why(whole) is None for whole in WHOLE):
+    if why(WHOLE) is None:
         return []
     return [(g, w) for g in needed if (w := why(g)) is not None]
 
 
 def refusal(head: str, gaps: list[tuple[str, str]]) -> str:
-    lines = [f"ready-gate: this pull request claims its gates pass, but at HEAD {head[:10]}:"]
+    lines = [f"ready-gate: this pull request claims the gates its change can break pass, but at HEAD {head[:10]}:"]
     lines += [f"  {gate}: {why} — run `{command(gate)}`" for gate, why in gaps]
-    lines.append("Run each on the committed, clean tree (or `make round-gates`), then ready again. "
+    lines.append("Run each on the committed, clean tree (or `make gates`, all of them), then ready again. "
                  f"No gates to run (the orchestrator's doc PR)? Prefix the command with {ESCAPE}=\"<reason>\".")
     return "\n".join(lines)
 
@@ -237,13 +230,8 @@ def pr_head(ready: Ready) -> str | None:
 
 
 def needed_here() -> list[str]:
-    """The gates this checkout's diff asks for, as `make round-gates` plans them."""
-    r = round_gates.recipes((ROOT / "Makefile").read_text(), (ROOT / round_gates.CI).read_text())
-    meta, paths = round_gates.workspace(), fuzz_gate.changed_paths()
-    if isinstance(meta, str) or paths is None:
-        return required(round_gates.Plan(fallback="cannot plan"), r)
-    text = round_gates.makefile_text_change(paths)
-    return required(round_gates.plan(paths, meta[0], (ROOT / round_gates.CI).read_text(), text), r)
+    """The gates this checkout's diff asks for, as `make gates` plans them."""
+    return required(gate_plan.here()[0], gate_run.current())
 
 
 def check(ready: Ready) -> str | None:
@@ -260,7 +248,7 @@ def check(ready: Ready) -> str | None:
         return (f"ready-gate: the pull request's head is {remote[:10]}, this checkout's HEAD is {head[:10]}; "
                 "push (or check out the branch), run the gates, then ready.")
     needed = needed_here()
-    stamps = {name: gate_stamp.read(name) for name in [*needed, *WHOLE]}
+    stamps = {name: gate_stamp.read(name) for name in [*needed, WHOLE]}
     gaps = missing(needed, stamps, lambda sha: covers(sha, head))
     return refusal(head, gaps) if gaps else None
 

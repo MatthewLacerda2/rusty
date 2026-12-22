@@ -14,7 +14,7 @@ target could stop building with nothing red (#2200).
 - **`check`** (`make fuzz-check`) seeds, then compiles the target on the pinned
   stable toolchain, `--locked` to the seeded lock, into `target/fuzz` so the
   tooling that measures and sweeps `target/` covers it. It is a second cold build
-  of the engine, so under `make gates` it runs only when the branch's diff touches
+  of the engine, so under `make gates ALL=1` it runs only when the branch's diff touches
   what can break that build: the paths of `ci.yml`'s `fuzz` filter, read from
   there so the local gate and CI's `fuzz-check` job ask the same question of one
   list. Run by name it always runs. CI's job calls `make fuzz-check` itself, so

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Every `make gates` gate runs in CI with the same command (#964).
+"""Every gate in `make gates ALL=1` runs in CI with the same command (#964).
 
-CLAUDE.md asks that every check run "in `make gates` and CI", and the Makefile's
+CLAUDE.md asks that every check run "in `make gates ALL=1` and CI", and the Makefile's
 `GATES` recipes are re-typed by hand as steps of `.github/workflows/{ci,lint}.yml`.
 A gate that runs locally but not in CI is a false green on every pull request, so
 `tests/test_gate_mirror.py` holds the two together through this module:
@@ -30,7 +30,7 @@ A gate that runs locally but not in CI is a false green on every pull request, s
   same command. `count:` deals tests out in turn, so CI's shard `j/m` is exactly the
   local parts `k ≡ j (mod m)`, and a red shard is re-run locally by its parts.
 
-The comparison is one way: CI may run more than `make gates` (the canaries,
+The comparison is one way: CI may run more than `make gates ALL=1` (the canaries,
 the JUnit copies), never less. Stdlib only, a text parser for the narrow YAML
 the workflows use; no build.
 """

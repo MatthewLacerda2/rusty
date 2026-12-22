@@ -2372,7 +2372,7 @@ needs, and `make fuzz-check` runs that first, then checks `--locked`. So the
 target builds the versions the root's gates prove, and a root bump needs nothing
 done here; only the fuzz-only crates (`libfuzzer-sys`, `arbitrary`) come from
 outside the root lock, pinned exactly in `fuzz/Cargo.toml`. It is a second cold
-engine build, so CI's `fuzz-check` job and `make gates` run it only when the diff
+engine build, so CI's `fuzz-check` job and `make gates ALL=1` run it only when the diff
 matches `ci.yml`'s `fuzz` filter (and print that they skipped otherwise); by name
 it always runs. The fuzzing itself is **local-first / on-demand**:
 
@@ -2398,7 +2398,7 @@ operator wants; a short time-boxed CI smoke batch could be added later, started 
 The agentic workflow runs issues concurrently in isolated git **worktrees**
 (`.claude/worktrees/`), and each worktree gets its **own** Cargo `target/`. Since
 #483 (one test binary) and #487 (the dev profile) that is ~2.5 GB after a dev build
-and test compile and ~4.5 GB once `make gates` has built every feature set — it
+and test compile and ~4.5 GB once `make gates ALL=1` has built every feature set — it
 used to be 12–16 GB. Disk still fails loudest, as `No space left on device` at the
 **link** step (the tell-tale ENOSPC), but it is rarely what runs out now.
 
@@ -2418,7 +2418,7 @@ re-measure rather than trust them.
 Policy when driving parallel sub-agents:
 
 - **At most two heavy builds at once** — a cold build of a fresh `target/` or a
-  `make gates` run; incremental rebuilds don't count. Serialize the rest. (A PR that
+  `make gates ALL=1` run; incremental rebuilds don't count. Serialize the rest. (A PR that
   shares files with another in-flight PR must wait anyway — see the
   serialized-merge rule in `CLAUDE.md`.)
 - **Half the cores each when two may overlap** — `CARGO_BUILD_JOBS=4` on 8 cores
@@ -2565,7 +2565,7 @@ writer and the reader: compare the `rustc` command lines' paths and flags.
 
 Without the shared cache, every cloud session starts with an
 empty `target/`, so its gates compile the whole workspace: in a 4-core container a
-one-line round's `make round-gates` took about 16.5 minutes from empty, about 15 of
+one-line round's gates took about 16.5 minutes from empty, about 15 of
 them compiling. So the session-start hook (`.claude/hooks/session-start.sh`, its
 `warm` line) starts `.github/scripts/warm_target.py` detached and niced: it builds
 the workspace's clippy lines, the `default` and `dev` test builds (`--no-run`) and
