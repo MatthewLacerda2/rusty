@@ -9,7 +9,7 @@ use crate::{readback, RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_scene::create::{create_entity, default_post_processing, Primitive};
 use rusty_scene::{Camera, Scene};
 
-const RES: u32 = 96;
+pub(crate) const RES: u32 = 96;
 
 fn block(scene: &mut Scene, position: Vec3, scale: Vec3, shader: Option<&str>) -> u32 {
     let id = create_entity(scene, "Block", Some(Primitive::Box));
@@ -41,7 +41,7 @@ pub(crate) fn dissolve(scene: &Rc<RefCell<Scene>>, id: u32, d: &Dissolve, amount
     set_param(scene, id, "dissolve.amount", amount);
 }
 
-fn frame(r: &mut Renderer, scene: &Scene, cam: &Camera) -> Vec<u8> {
+pub(crate) fn frame(r: &mut Renderer, scene: &Scene, cam: &Camera) -> Vec<u8> {
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, RES, RES);
     let out = view.color_target_view().unwrap();
     r.render(&mut view, scene, cam, &out, false);
