@@ -523,8 +523,9 @@ with it.
 ### Lightmaps
 
 `Lighting.BakeLightmaps()` (#438) bakes per-texel lighting for **static geometry**: bounce
-light, the sky, emissive surfaces, and the direct light of `Baked` lights (see the light
-**Mode** in [`Light`](Light.md)). It is the lightmap half of Generate Lighting; the
+light, the sky, emissive surfaces (`Transparent` ones too), and the direct light of `Baked`
+lights (see the light **Mode** in [`Light`](Light.md)). What a surface gives by its render
+mode and `render_face` is in [`Probe`](Probe.md): the probes trace the same scene. It is the lightmap half of Generate Lighting; the
 editor's button runs the same bake as its first step, in the background (#808) and
 progressively (#1970): the window stays live, a progress bar counts texels done (over
 every pass) and then the pages it encodes ("Encoding page k of n"), and **Cancel** stops
@@ -708,8 +709,11 @@ lighting settings (above), whose defaults are the ones listed here.
   samples and at 4096. `0` keeps every texel; `1` drops any that sees a back face.
   **One-sided geometry counts as inside:** a floor under a single quad roof sees
   only the roof's back, so at `0.9` its texels are dropped and filled from the
-  floor's lit part beyond the roof. The bake has no *Double Sided GI* yet, so close
-  such geometry (a box, not a plane) or lower the tolerance for that scene. A
+  floor's lit part beyond the roof. Close such geometry (a box, not a plane), draw it
+  on both sides (`render_face = "Both"`, whose back counts as a front here, as Unity's
+  *Double Sided Global Illumination*), or lower the tolerance for that scene. The other
+  way round, a **closed** `Both` mesh no longer marks the texels inside it: the floor under
+  a two-sided crate stays valid and bakes dark, so keep closed meshes on `"Front"`. A
   chart with no valid texel at all (a box's face resting on a floor or against a
   neighbour, which is ordinary content) is filled from the charts beside it, as
   before, and the bake log says how many in one info line, never a warning.

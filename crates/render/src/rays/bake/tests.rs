@@ -3,7 +3,7 @@
 
 use glam::Vec3;
 
-use super::{BakeTree, BLOCKS, NONE, RUN, SEEN};
+use super::{BakeTree, BLOCKS, GLOWS, NONE, RUN, SEEN, TWO_SIDED};
 use rusty_components::ShadowCasting;
 use rusty_lighting::lightmap::{triangles, BakeRun, BakeScene};
 
@@ -33,6 +33,25 @@ fn a_triangle_carries_its_flags_and_its_run() {
     }
     let casting = |c| scene.meshes.iter().any(|m| m.cast_shadows == c);
     assert!(casting(ShadowCasting::Off) && casting(ShadowCasting::ShadowsOnly));
+}
+
+#[test]
+fn a_glowing_glass_run_is_in_the_tree_and_stops_nothing() {
+    let mut scene = super::gpu_tests::room();
+    let solid = BakeTree::build(&scene);
+    assert_eq!(solid.header.glowing, 0);
+    let run = &mut scene.meshes[0].runs[0];
+    (run.occludes, run.two_sided) = (false, true);
+    let clear = BakeTree::build(&scene);
+    assert_eq!(clear.tris.len(), solid.tris.len() - 2, "clear glass is out");
+    scene.meshes[0].runs[0].emissive = Vec3::X;
+    let tree = BakeTree::build(&scene);
+    let glowing: Vec<_> = tree.tris.iter().filter(|t| t.word & GLOWS != 0).collect();
+    assert_eq!((glowing.len(), tree.header.glowing), (2, 2));
+    for t in glowing {
+        assert_eq!(t.word & (SEEN | BLOCKS), 0);
+        assert_eq!(tree.runs[(t.word & RUN) as usize].flags, TWO_SIDED);
+    }
 }
 
 #[test]
