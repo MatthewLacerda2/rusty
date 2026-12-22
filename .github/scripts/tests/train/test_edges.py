@@ -63,10 +63,10 @@ class Effects(unittest.TestCase):
 
     def test_a_dispatch_retries_a_blip_and_not_a_refusal(self):
         runner, calls = answers((1, "connection reset by peer"), (0, ""))
-        self.assertIsNone(rails.dispatch("o/r", "merge-train/x", runner=runner, sleep=lambda s: None))
+        self.assertIsNone(rails.dispatch("o/r", "merge-train/x", "abc", runner=runner, sleep=lambda s: None))
         self.assertEqual(len(calls), 3)  # lint twice, then ci
         runner, calls = answers((1, "HTTP 422"))
-        self.assertIn("lint.yml", rails.dispatch("o/r", "merge-train/x", runner=runner, sleep=lambda s: None))
+        self.assertIn("lint.yml", rails.dispatch("o/r", "merge-train/x", "abc", runner=runner, sleep=lambda s: None))
         self.assertEqual(len(calls), 1)  # nothing dispatched after it
 
     def test_a_failed_checkout_is_the_machines_failure(self):

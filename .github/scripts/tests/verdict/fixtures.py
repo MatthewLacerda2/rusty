@@ -39,6 +39,11 @@ def job(name: str, conclusion: str, steps: list[dict] | None = None) -> dict:
     return {"name": name, "conclusion": conclusion, "steps": steps or []}
 
 
+def gate(plan: str = "Plan whole: a fixture.") -> dict:
+    """A green `ci-gate` that printed `plan` as its first step's name (#3007)."""
+    return job("ci-gate", "success", [{"name": plan, "conclusion": "success"}])
+
+
 def built(workflow: str) -> list[dict]:
     """The jobs of a run that genuinely checked a code change."""
     if workflow == "ci":
@@ -47,7 +52,7 @@ def built(workflow: str) -> list[dict]:
             job("build-test", "success", [{"name": "Test (engine, dev features)", "conclusion": "success"}]),
             job("blender", "success"),
             job("deny", "success"),
-            job("ci-gate", "success"),
+            gate(),
             job("coverage", "skipped"),
         ]
     return [job("changes", "success"), job("lint", "success"), job("lint-gate", "success")]

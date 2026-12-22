@@ -6,7 +6,7 @@ queue polls on the same states rather than restating them.
 
 from __future__ import annotations
 
-from merging.verdict import absent, changes, protocol, runlist
+from merging.verdict import absent, changes, planned, protocol, runlist
 
 
 # The per-workflow states [`assess`] returns, most decisive first. A polling
@@ -128,7 +128,8 @@ def judge(
     every workflow run on the head commit (any workflow — this filters),
     `jobs` maps a run's id to its jobs (with steps), `files` is the changed
     paths. What the pull request claims is judged before any run
-    ([`protocol.refusal`]): it is wrong whatever CI says.
+    ([`protocol.refusal`]): it is wrong whatever CI says. A green `ci` run answers
+    only for the diff it planned its tests from ([`planned.refusal`], #3007).
     """
     sha = pull.get("headRefOid", "")
     if pull.get("isDraft"):
@@ -150,8 +151,16 @@ def judge(
                 return False, lines
 
     lines = [line for _, said in states.values() for line in said]
+    ci = [r for r in runlist.live(runlist.by_gates(runlist.runs_for(runs, sha, "ci"), jobs, "ci")) if ran_something(r, jobs, "ci")]
+    unplanned = [planned.refusal(jobs.get(r.get("id"), []), planned.changed(pull)) for r in ci]
+    if all(unplanned):
+        return False, [
+            f"`ci` passed on {sha[:7]}, but {unplanned[0]}.",
+            "CI runs only the tests its diff can break (#3007), so a run answers for the diff it planned."
+            " Dispatch `ci` on this head with no `base` (`gh workflow run ci.yml --ref <branch>`): it runs every test.",
+            *lines,
+        ]
     if changes.needs_drift_run(files):
-        ci = [r for r in runlist.live(runlist.by_gates(runlist.runs_for(runs, sha, "ci"), jobs, "ci")) if ran_something(r, jobs, "ci")]
         if not any(changes.drift_ran(r, jobs) for r in ci):
             return False, [
                 f"`ci` passed on {sha[:7]}, but it never ran the doc-drift tests.",

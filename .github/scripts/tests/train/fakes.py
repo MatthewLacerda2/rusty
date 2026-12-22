@@ -50,7 +50,7 @@ class Fx:
             start=lambda: build.Train("main", "main"), git=git(clashing),
             files=lambda n, h: [f["path"] for f in self.by[n]["files"]],
             green=lambda n, h: None if n in self.running_own else n not in self.red_own, claims=lambda n: None, check=lambda sha: self.broken,
-            push=lambda t: self.pushed.append(t.numbers), dispatch=lambda name: None, wait=self.wait,
+            push=lambda t: self.pushed.append(t.numbers), dispatch=self.dispatch, wait=self.wait,
             delete=self.deleted.append, look=lambda n: self.by[n], squash=self.squash,
             main_state=self.main_state, say=lambda *a: self.said.append(a[0]), pause=lambda s: None, bots=pulls.BOTS,
             dry_run=False, no_merge=False,
@@ -60,7 +60,11 @@ class Fx:
     def yard(self) -> trains.Yard:
         return trains.Yard(self.ns)
 
-    def wait(self, sha, tick, paths=()):
+    def dispatch(self, name, base):
+        self.dispatched = (name, base)
+
+    def wait(self, train, tick, paths=()):
+        sha = train.tip
         self.paths = list(paths)  # every member's files, as the tip carries them (#1932)
         verdict = self.verdicts.pop(0) if len(self.verdicts) > 1 else self.verdicts[0]
         return verdict, [f"the train {sha} is {verdict}."]

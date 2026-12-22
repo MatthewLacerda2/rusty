@@ -75,13 +75,13 @@ class Rails(unittest.TestCase):
             calls.append(argv)
             return subprocess.CompletedProcess(argv, 0, "", "")
 
-        self.assertIsNone(rails.dispatch("o/r", "merge-train/x", runner=runner))
+        self.assertIsNone(rails.dispatch("o/r", "merge-train/x", "abc", runner=runner))
         self.assertEqual([c[4] for c in calls], [f"repos/o/r/actions/workflows/{w}/dispatches" for w in ("lint.yml", "ci.yml")])
-        self.assertTrue(all(c[-1] == "ref=merge-train/x" for c in calls))
+        self.assertTrue(all(c[-3:] == ["ref=merge-train/x", "-f", "inputs[base]=abc"] for c in calls))
 
     def test_a_refused_dispatch_says_why(self):
         runner = lambda argv, **kw: subprocess.CompletedProcess(argv, 1, "", "HTTP 422")
-        self.assertIn("HTTP 422", rails.dispatch("o/r", "merge-train/x", runner=runner))
+        self.assertIn("HTTP 422", rails.dispatch("o/r", "merge-train/x", "abc", runner=runner))
 
     def test_only_train_branches_are_left_behind(self):
         listing = "a\trefs/heads/merge-train/abc-1-2\nb\trefs/heads/main\nc\trefs/heads/1785-merge-train\n"

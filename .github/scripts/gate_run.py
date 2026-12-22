@@ -68,15 +68,19 @@ def current() -> Recipes:
     return recipes((ROOT / "Makefile").read_text(), (ROOT / CI).read_text())
 
 
+def alone(p: Plan) -> list[gate_plan.gate_readers.Reader]:
+    """The readers whose module runs by name: its crate's tests do not run whole."""
+    whole = [c for c in p.crates if not (c == ROOT_PACKAGE and p.root_skips_gpu)]
+    return [r for r in p.readers if r.module is not None and r.crate not in whole]
+
+
 def picked(p: Plan) -> str:
     """The nextest filterset of the tests the plan runs."""
     terms = []
     for crate in p.crates:
         skip = " & not group(gpu*)" if crate == ROOT_PACKAGE and p.root_skips_gpu else ""
         terms.append(f"(package(={crate}){skip})" if skip else f"package(={crate})")
-    for r in p.readers:
-        if r.module is not None and r.crate not in p.crates:
-            terms.append(f"(package(={r.crate}) & test(/^{r.module}::/))")
+    terms += [f"(package(={r.crate}) & test(/^{r.module}::/))" for r in alone(p)]
     return " | ".join(dict.fromkeys(terms))
 
 
@@ -139,7 +143,7 @@ def summary(p: Plan, head: str, total_crates: int) -> str:
         gpu = f", {ROOT_PACKAGE}'s without its GPU tests" if p.root_skips_gpu else ""
         ran.append(f"tests of {', '.join(p.crates)} (default + dev, nextest's package() filter over "
                    f"the workspace build, so make test's features{gpu}) and the workspace's doctests")
-    modules = [f"{x.crate}::{x.module}" for x in p.readers if x.module and x.crate not in p.crates]
+    modules = [f"{x.crate}::{x.module}" for x in alone(p)]
     if modules:
         ran.append(f"the tests reading the changed files: {', '.join(modules)}")
     ran += [g for g, on in (("fuzz-check", p.fuzz), ("deny", p.deny)) if on]
