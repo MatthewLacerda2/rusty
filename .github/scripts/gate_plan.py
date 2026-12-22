@@ -50,7 +50,8 @@ that depends on a changed one, the last look before `main`. A crate that names a
 changed one only for its tests (`[dev-dependencies]`) is run, and what depends on
 *it* is not: nothing of the change is in what it builds for others. The root package
 depends on every crate, so its integration tests run for any of them; its GPU tests
-only when `render`, or a crate `render` uses, is reached (or `tests/` changed as above).
+only when a crate they reach changed, read from their sources (`gate_gpu.py`), or
+`tests/` did as above.
 Stdlib only.
 """
 
@@ -63,12 +64,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import fuzz_gate
+import gate_gpu
 import gate_readers
 
 ROOT = fuzz_gate.ROOT
 CI = ".github/workflows/ci.yml"
 ROOT_PACKAGE = "rusty"
-RENDER = "rusty-render"
 # The root package's own directories; the rest of the root is classed below.
 ROOT_DIRS = ("src/", "tests/")
 # Unplaceable: (glob, why) — any match runs `make gates` in full.
@@ -278,8 +279,11 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
     out.crates = out.changed if uses is None else sorted(dependents(set(out.changed), uses))
     out.root_skips_gpu = bool(root_changes) and gate_readers.skips_gpu(root_changes, all_sources())
     if uses is not None:
+        engine = set(out.changed) - {ROOT_PACKAGE}
+        reached = gate_gpu.reached(all_sources(), uses) if engine else set()
         untouched = ROOT_PACKAGE in out.crates and ROOT_PACKAGE not in out.changed
-        out.root_skips_gpu = (untouched or out.root_skips_gpu) and RENDER not in out.crates and ROOT_PACKAGE not in embeds
+        out.root_skips_gpu = ((untouched or out.root_skips_gpu) and ROOT_PACKAGE not in embeds
+                              and reached is not None and not engine & reached)
     return out
 
 

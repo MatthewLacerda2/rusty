@@ -28,7 +28,14 @@ class Outputs(unittest.TestCase):
         report = got["report"].splitlines()
         self.assertIn("runs rusty-editor: the diff changes it, or a page it reads", report)
         self.assertTrue(any(l.startswith("skips rusty-render: ") for l in report))
-        self.assertTrue(any(l.startswith("skips rusty's GPU tests") for l in report))
+        self.assertFalse(any(l.startswith("skips rusty's GPU tests") for l in report))
+        self.assertTrue(planned.parse(got["line"]).gpu)
+
+    def test_a_root_test_alone_skips_the_gpu_ones_and_says_so(self):
+        got = decided("tests/tweens.rs")
+        self.assertIn("(package(=rusty) & not group(gpu*))", got["dev"])
+        self.assertIn("skips rusty's GPU tests", got["report"])
+        self.assertFalse(planned.parse(got["line"]).gpu)
 
     def test_every_crate_is_run_or_skipped_by_name(self):
         names = {p["name"] for p in ci_plan.gate_plan.metadata()}
@@ -40,11 +47,11 @@ class Outputs(unittest.TestCase):
         self.assertEqual((got["engine"], got["default"], got["dev"]), ("false", "", ""))
         self.assertEqual(planned.parse(got["line"]).kind, planned.NONE)
 
-    def test_an_api_page_runs_its_readers_and_no_render_test(self):
+    def test_an_api_page_runs_the_crate_that_embeds_it_and_no_render_test(self):
         got = decided("docs/api/Streaming.md")
-        self.assertIn("api_doc_drift::", got["dev"])
+        self.assertIn("runs rusty-script: the diff changes it, or a page it reads", got["report"])
+        self.assertIn("package(=rusty) ", got["dev"])
         self.assertNotIn("rusty-render", got["dev"])
-        self.assertIn("tests/api_doc_drift.rs reads docs/api/Streaming.md", got["report"])
 
     def test_a_file_read_by_tests_alone_runs_them_and_no_doctest(self):
         reader = ci_plan.gate_plan.gate_readers.Reader("tests/a.rs", "rusty", "a")

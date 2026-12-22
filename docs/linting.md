@@ -223,8 +223,10 @@ line; `make gates STEP=<step>` runs one; `make gates ALL=1` runs everything.
 that depends on one* (`cargo metadata`), the last look before `main` and the only one
 that would see a physics change break navigation. The root package depends on every
 crate, so its integration tests run whenever a crate's do; its GPU ones (`tests/gpu/`)
-only when `render` or a crate `render` uses changed, or `tests/` itself in a way that
-reaches them. A pull request, the queue's update or dispatch, a push to `main` and a
+only when a crate they reach changed, or `tests/` itself in a way that reaches them. The
+crates they reach are read from the sources (`gate_gpu.py`), not listed: the ones their
+files name, the helpers they use and the binaries they start (`game`, for the test
+games), with every crate those are built from; a name it cannot follow runs them. A pull request, the queue's update or dispatch, a push to `main` and a
 train are each planned from their own diff; a dispatch without `base` (a proof run, the
 nightly run of `main`) runs everything. What the plan cannot place runs everything, and
 so does a change to the plan's own code or a plan that failed. A shard still builds the

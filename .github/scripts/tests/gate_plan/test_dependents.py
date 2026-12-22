@@ -40,12 +40,12 @@ class Edges(unittest.TestCase):
 
 
 class Dependents(unittest.TestCase):
-    def test_an_editor_change_runs_no_render_test_and_no_gpu_test_of_the_root(self):
+    def test_an_editor_change_runs_no_render_test_and_the_roots_gpu_tests_that_name_it(self):
         p = plan("crates/editor/src/lib.rs")
         self.assertIsNone(p.fallback)
         self.assertEqual((p.changed, p.crates), (["rusty-editor"], ["rusty", "rusty-editor", "rusty-shell"]))
-        self.assertTrue(p.root_skips_gpu)
-        self.assertIn("(package(=rusty) & not group(gpu*))", gate_run.picked(p))
+        self.assertFalse(p.root_skips_gpu)
+        self.assertNotIn("group(gpu*)", gate_run.picked(p))
         self.assertNotIn("rusty-render", gate_run.picked(p))
 
     def test_a_physics_change_runs_its_dependents_and_the_gpu_tests(self):
@@ -63,9 +63,9 @@ class Dependents(unittest.TestCase):
     def test_a_coder_runs_the_changed_crate_alone(self):
         self.assertEqual(plan("crates/physics/src/world.rs", dependents=False).crates, ["rusty-physics"])
 
-    def test_a_root_gpu_test_that_changed_runs_beside_a_crate_render_never_uses(self):
-        self.assertFalse(plan("crates/editor/src/lib.rs", "tests/gpu/taa_quality.rs").root_skips_gpu)
-        self.assertTrue(plan("crates/editor/src/lib.rs", "tests/tweens.rs").root_skips_gpu)
+    def test_a_root_test_no_gpu_test_reaches_leaves_them_out(self):
+        self.assertIn("(package(=rusty) & not group(gpu*))", gate_run.picked(plan("tests/tweens.rs")))
+        self.assertFalse(plan("tests/tweens.rs", "tests/gpu/taa_quality.rs").root_skips_gpu)
 
     def test_the_binaries_the_gpu_tests_start_run_them(self):
         self.assertFalse(plan("src/bin/play.rs").root_skips_gpu)
@@ -97,7 +97,7 @@ class Tooling(unittest.TestCase):
                 self.assertIsNotNone(plan(path).fallback)
 
     def test_the_plans_own_code_runs_every_test(self):
-        for name in ("ci_plan.py", "gate_plan.py", "gate_readers.py", "gate_run.py", "fuzz_gate.py"):
+        for name in ("ci_plan.py", "gate_gpu.py", "gate_plan.py", "gate_readers.py", "gate_run.py", "fuzz_gate.py"):
             self.assertIn("decides what runs", plan(f".github/scripts/{name}").fallback)
 
 

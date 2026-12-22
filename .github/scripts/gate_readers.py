@@ -15,7 +15,7 @@ reads that page alone. What a reader runs:
 - test code with no test in it (a shared helper): every gate, since any test may use it.
 
 The same sources say whether a change to the root package's `tests/` can reach its GPU
-tests (`skips_gpu`). Pure over the sources it is given, so the tests need no cargo.
+tests (`skips_gpu`); `gate_gpu.py` says which crates those reach. Pure over the sources it is given, so the tests need no cargo.
 """
 
 from __future__ import annotations

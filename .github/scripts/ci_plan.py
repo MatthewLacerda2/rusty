@@ -63,8 +63,8 @@ def report(p: Plan, names: list[str]) -> str:
             for c in p.crates]
     said += [f"runs {r.crate}'s {r.module}:: tests: {r.file} reads {p.why[r.file]}" for r in gate_run.alone(p)]
     if p.root_skips_gpu:
-        said.append(f"skips {ROOT_PACKAGE}'s GPU tests (tests/gpu/): neither render, a crate render uses nor what "
-                    "they share changed")
+        said.append(f"skips {ROOT_PACKAGE}'s GPU tests (tests/gpu/): neither a crate they reach nor what they "
+                    "share changed")
     skipped = [n for n in names if n not in p.crates]
     why = "the diff changes neither it nor a crate it depends on"
     return "\n".join(said + [f"skips {n}: {why}" for n in skipped])

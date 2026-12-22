@@ -64,7 +64,8 @@ coder *changing* it must know.
 - **One plan says what a diff can break**: `gate_plan.py`, pure over the changed paths, the
   workspace and the sources. `gate_run.py` asks it for a coder, `ci_plan.py` for `ci.yml`
   with the crates that depend on the changed ones. `merging/verdict/planned.py` writes and
-  reads the line a run prints it in, and holds that line to the head's diff. A new rule about
+  reads the line a run prints it in, and holds that line to the head's diff. `gate_gpu.py`
+  reads which crates `tests/gpu/` reaches from the sources. A new rule about
   a path goes in `gate_plan.py`; what it cannot place, or a plan that failed, runs everything.
 - **`.github/scripts/deps/` reads what an issue body says about its dependencies**
   for `make blockers` (`blockers.py`, the command line and the audit): `prose.stated`
