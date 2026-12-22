@@ -53,7 +53,18 @@
     "sessionUrl": false
   },
   "effortLevel": "medium",
+  "modelSettings": {
+    "claude-opus-5-6": {
+      "effortLevel": "low"
+    },
+    "claude-sonnet-5-6": {
+      "effortLevel": "medium"
+    },
+    "claude-haiku-5-5": {
+      "effortLevel": "medium"
+    }
+  },
   "env": {
-    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium"
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "low"
   }
 }

@@ -6,7 +6,7 @@ environment [`environment_id`] names. What reads GitHub to place a fired coder
 ([`github`]) is here too, so both count the running coders from one reader.
 
 **Every launch records its model on the issue** ([`record`], #2824): one comment
-whose first line is `model.launch_line`, `Launch: <model id> (<reason>)`, then
+whose first line is `model.launch_line`, `Launch: <model id> at <effort> (<reason>)`, then
 the routine's link (a local coder's `subagent_type`, [`local`], #2891) and the
 brief it ran. `make model-report` reads it back, so the script writes it, never a model, and a dry run posts
 nothing. A record GitHub refuses is said, and the launch still counts: the
@@ -105,9 +105,20 @@ def gh_send(method: str, path: str, payload: dict) -> object:
         return {}
 
 
-def record(picked: model.Choice, made_id: str, brief_url: str) -> str:
-    """The `Launch:` comment's body: the machine line, then the routine and the brief."""
-    return f"{model.launch_line(picked)}\n\nRoutine: {routine.ROUTINES_URL}{made_id}\nBrief: {brief_url}\n"
+def record(line: str, made_id: str, brief_url: str) -> str:
+    """The `Launch:` comment's body: the machine line `line`, then the routine and the brief."""
+    return f"{line}\n\nRoutine: {routine.ROUTINES_URL}{made_id}\nBrief: {brief_url}\n"
+
+
+def launch_line_or_say(picked: model.Choice, say: Callable[[str], None]) -> str | None:
+    """[`model.launch_line`], which reads the effort from the settings file, or `None` after saying why
+    it could not be read: a launch that cannot name its effort launches nothing, so it is read before
+    anything is created or printed."""
+    try:
+        return model.launch_line(picked)
+    except (OSError, ValueError) as error:
+        say(f"cannot read the effort {picked.model} runs at from {model.SETTINGS}: {error}; nothing was launched")
+        return None
 
 
 def local(number: int, issue: dict, found: dict, repository: str, dry: bool, say: Callable[[str], None],
@@ -118,14 +129,16 @@ def local(number: int, issue: dict, found: dict, repository: str, dry: bool, say
     orchestrator dispatches the agent and counts the local limit itself. `dry` records nothing."""
     picked = model.choose(issue, force=force, brief=found.get("body") or "")
     name = model.CODERS[picked.model]
+    if (line := launch_line_or_say(picked, say)) is None:
+        return 2
     print(f"subagent_type: {name} ({picked.why})")
     if dry:
-        say(f"dry run: nothing recorded (brief {found.get('html_url', '')})")
+        say(f"dry run: nothing recorded; it would run on {picked.model} at {model.effort_of(picked.model)}, "
+            f"{picked.why} (brief {found.get('html_url', '')})")
         return 0
-    body = (f"{model.launch_line(picked)}\n\nLocal: the `Agent` tool's `{name}`\n"
-            f"Brief: {found.get('html_url', '')}\n")
+    body = f"{line}\n\nLocal: the `Agent` tool's `{name}`\nBrief: {found.get('html_url', '')}\n"
     if send("POST", f"repos/{repository}/issues/{number}/comments", {"body": body}) is None:
-        say(f"the `Launch:` record on #{number} was refused; post it by hand: {model.launch_line(picked)}")
+        say(f"the `Launch:` record on #{number} was refused; post it by hand: {line}")
     return 0
 
 
@@ -160,12 +173,14 @@ def create(number: int, issue: dict, found: dict, listed: list[dict], call, repo
         return 2
     env_id = environment_id(env)
     picked = model.choose(issue, force=force, brief=found.get("body") or "")
+    if (line := launch_line_or_say(picked, say)) is None:
+        return 2
     made = routine.body(number, issue.get("title", ""), found.get("html_url", ""), env_id, repository, clock(),
                         model=picked.model)
     if dry:
         print(json.dumps(made, indent=2))
-        say(f"dry run: nothing created; it would run on {picked.model}, {picked.why} "
-            f"(brief {found.get('html_url', '')})")
+        say(f"dry run: nothing created; it would run on {picked.model} at {model.effort_of(picked.model)}, "
+            f"{picked.why} (brief {found.get('html_url', '')})")
         return 0
     status, answer = call({"action": "create", "body": made})
     made_id = trigger_id(answer)
@@ -176,7 +191,6 @@ def create(number: int, issue: dict, found: dict, listed: list[dict], call, repo
           f"(brief {found.get('html_url', '')})")
     print(f"coder: routine {made_id}: {routine.ROUTINES_URL}{made_id} (its run links the session)")
     if send("POST", f"repos/{repository}/issues/{number}/comments",
-            {"body": record(picked, made_id, found.get("html_url", ""))}) is None:
-        say(f"launched, but the `Launch:` record on #{number} was refused; post it by hand: "
-            f"{model.launch_line(picked)}")
+            {"body": record(line, made_id, found.get("html_url", ""))}) is None:
+        say(f"launched, but the `Launch:` record on #{number} was refused; post it by hand: {line}")
     return 0

@@ -99,9 +99,10 @@ And on demand: when the user asks for a PR to be reviewed, open or merged
 
 ### Level
 
-`code-review` takes an effort level; **every review runs at `medium`**, as every
-agent does (`effortLevel` in `.claude/settings.json`, `effort:` in each agent
-definition). Only the operator's own sessions run higher. Called without a level,
+`code-review` takes a review level; **every review is run at `medium`**. That is how
+thorough the review is, not the model's effort: the reviewer runs on Opus at `low`,
+Sonnet and Haiku agents at `medium` (`modelSettings` in `.claude/settings.json`; `effort:` in
+each agent definition, `effortLevel` in `.claude/settings.json` as the fallback). Only the operator's own sessions run higher. Called without a level,
 `code-review` reuses whatever was typed last in the session, so `medium` is
 always passed.
 

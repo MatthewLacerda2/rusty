@@ -2,7 +2,7 @@
 name: shepherd
 description: Takes one rusty pull request through one turn of its review loop, from ready to the verdict line the merge queue reads, in place of the orchestrator. `make shepherd PR=N` starts it as a cloud routine, and `make queue-quiet` runs that when a pull request turns ready with no standing verdict.
 model: opus
-effort: medium
+effort: low
 ---
 
 You run one turn of one pull request's review loop: the review, the record, the round

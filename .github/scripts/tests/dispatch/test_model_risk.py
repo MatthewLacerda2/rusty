@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import unittest
 
-from dispatch import model, routine, sensitive
+from dispatch import model, routine, sensitive, shepherd
 from tests import SCRIPTS
 from tests.dispatch.test_model import MAIN, pick, tree
 from tests.dispatch.test_routine import BRIEF_URL, NOW
@@ -104,19 +105,44 @@ class Refused(unittest.TestCase):
         for effort in model.EFFORTS:
             model.launchable({"model": model.HAIKU, "effort": effort})
 
-    def test_a_routine_sends_no_effort_so_it_runs_at_medium(self):
-        made = routine.body(42, "t", BRIEF_URL, "e", "o/r", NOW, model=model.SONNET)
-        self.assertNotIn("effort", made["job_config"]["ccr"]["session_context"])
-        self.assertEqual(model.EFFORT, "medium")
+    def test_a_routine_names_no_effort_the_settings_file_sets_it(self):
+        for name in model.MODELS:
+            with self.subTest(name):
+                made = routine.body(42, "t", BRIEF_URL, "e", "o/r", NOW, model=model.MODELS[name])
+                self.assertNotIn("effort", made["job_config"]["ccr"]["session_context"])
+
+    def test_the_shepherd_runs_on_opus_and_names_no_effort(self):
+        made = shepherd.body(42, "t", "e", "o/r", NOW)
+        context = made["job_config"]["ccr"]["session_context"]
+        self.assertEqual(context["model"], model.MODEL)
+        self.assertNotIn("effort", context)
+
+    def test_the_effort_each_model_runs_at_is_its_settings_entry(self):
+        for name, wanted in (("opus", "low"), ("sonnet", "medium"), ("haiku", "medium")):
+            with self.subTest(name):
+                self.assertEqual(model.effort_of(model.MODELS[name]), wanted)
+
+    def test_every_model_the_picker_launches_has_a_settings_entry(self):
+        settings = json.loads(model.SETTINGS.read_text(encoding="utf-8"))
+        for name, model_id in model.MODELS.items():
+            with self.subTest(name):
+                self.assertIn(settings["modelSettings"][model_id]["effortLevel"], model.EFFORTS)
+
+    def test_an_unknown_model_falls_back_to_the_settings_default(self):
+        self.assertEqual(model.effort_of("claude-fable-5-2"), model.EFFORT)
 
 
 class LaunchLine(unittest.TestCase):
     def test_it_reads_back_what_it_wrote(self):
         picked = model.Choice(model.MODEL, "names `x`, under stored format (the scene file)")
         line = model.launch_line(picked)
-        self.assertEqual(line, f"Launch: {model.MODEL} ({picked.why})")
+        self.assertEqual(line, f"Launch: {model.MODEL} at low ({picked.why})")
         self.assertEqual(model.parse_launch(line), picked)
         self.assertIsNone(model.parse_launch("Launched it"))
+
+    def test_a_record_written_before_the_effort_was_named_still_reads_back(self):
+        old = f"Launch: {model.MODEL} (the default)"
+        self.assertEqual(model.parse_launch(old), model.Choice(model.MODEL, "the default"))
 
     def test_the_repository_root_is_found(self):
         self.assertEqual(model.ROOT, SCRIPTS.parent.parent)
