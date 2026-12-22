@@ -1056,8 +1056,8 @@ flash, a shadow crossing a calm floor) is as sharp as URP's; on a thin line, a r
 flash does linger (*A thin line keeps its light*, above). On a pixel already
 blinking under the jitter (a textured surface, an edge; more of the image while TAA
 upscales), a lone flash's end lingers: on a noise ceiling it sits a level or more
-over URP's for 29 frames after the flash at `0.5` (35 at render scale `0.67`),
-starting at 23 levels against URP's 9; at `1`, 32 frames (39), starting at 29. So
+over URP's for 26 frames after the flash at `0.5` (25 at render scale `0.67`),
+starting at 20 levels against URP's 9; at `1`, 28 frames (34), starting at 30. So
 the default holds a still view (a held aim at glossy reflections, a menu scene)
 and softens a fast gun's muzzle flashes on a wall from the third shot: a shooter
 whose flashes and strobes are the point lowers it, or sets `0` for URP's resolve;

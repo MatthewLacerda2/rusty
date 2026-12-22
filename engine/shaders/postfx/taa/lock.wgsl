@@ -23,8 +23,6 @@ const DARK_LINE: i32 = 1;
 const BRIGHT_LINE: i32 = 2;
 
 const CONTRAST: f32 = 2.0;
-// About how far the bicubic history overshoots a peak.
-const OVERSHOOT: f32 = 1.25;
 const MOST_PATIENCE: f32 = 14.0;
 
 // Eight bits in the fraction of a surface texel's camera index: what a half float holds there up
@@ -91,14 +89,13 @@ fn fresh(line: i32) -> Lock {
     return Lock(0.0, 1.0, line == BRIGHT_LINE);
 }
 
-// `raw` is the history's luma, `range` the 3×3's. Patience is earned by coming back from a gap, so
-// a line lit for a moment (a muzzle flash on a cable) goes dark with its light.
-fn next(then: Lock, raw: f32, range: vec2<f32>, line: i32) -> Lock {
-    let within = raw * OVERSHOOT >= range.x && raw <= range.y * OVERSHOOT;
+// `range` is the 3×3's luma: contrast there is a line missed by a hair. Patience is earned by
+// coming back from a gap, so one lit for a moment (a muzzle flash on a cable) goes dark at once.
+fn next(then: Lock, range: vec2<f32>, line: i32) -> Lock {
     if (then.age <= 0.0 || (line != NO_LINE && (line == BRIGHT_LINE) != then.bright)) {
         return fresh(line);
     }
-    if (line != NO_LINE || (within && apart(range.x, range.y))) {
+    if (line != NO_LINE || apart(range.x, range.y)) {
         let gap = then.age - 1.0;
         let earned = min(2.0 * floor(0.5 * gap) + 2.0, MOST_PATIENCE);
         let shrunk = max(then.patience - 2.0, min(then.patience, 2.0));

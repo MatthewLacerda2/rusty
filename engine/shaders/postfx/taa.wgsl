@@ -203,7 +203,7 @@ fn past_of(px: Pixel) -> Past {
     var held = locks::NONE;
     if (lockable(px) && change.y <= 0.0) {
         let range = vec2<f32>(px.frame.whole.lo.x, px.frame.whole.hi.x);
-        held = locks::next(lock_history(prev_uv), raw.x, range, px.line);
+        held = locks::next(lock_history(prev_uv), range, px.line);
     }
     return Past(prev_uv, raw, change, weight, held, true);
 }
