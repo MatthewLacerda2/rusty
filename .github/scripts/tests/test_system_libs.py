@@ -34,7 +34,16 @@ ALLOW = re.compile(r"#\s*system-libs:\s*\S")
 # `dpkg -i` and `--no-download` mark packages installed in $STATE.
 FAKES = {
     "sudo": 'exec "$@"\n',
-    "timeout": 'shift; exec "$@"\n',
+    # Reports the limit it was given. With MIRROR=stall the first download hangs
+    # and is killed (exit 124, as `timeout` does), so the next mirror must finish.
+    "timeout": r"""limit=$1; shift
+echo "timeout-limit $limit"
+case " $* " in
+  *" --download-only "*) if [ "$MIRROR" = stall ] && [ ! -e "$STATE.stalled" ]; then
+      touch "$STATE.stalled"; echo "download stalled"; exit 124; fi;;
+esac
+exec "$@"
+""",
     "sleep": "true\n",
     "apt-get": r"""echo "apt-get $*" >> "$LOG"
 dir=$(printf '%s\n' "$@" | sed -n 's/^Dir::Cache::archives=//p')
@@ -61,7 +70,8 @@ def direct_calls(text: str) -> list[str]:
             if not m.group(0).lstrip().startswith("#") and not ALLOW.search(m.group(0))]
 
 
-def install(hit: bool, mirror: str = "up", dpkg: str = "ok", cached: tuple[str, ...] = ()) -> tuple[int, str, str, list[str]]:
+def install(hit: bool, mirror: str = "up", dpkg: str = "ok", cached: tuple[str, ...] = (),
+            extra: dict[str, str] | None = None) -> tuple[int, str, str, list[str]]:
     """Run install.sh for `pkg-a pkg-b` with the fakes; (status, output, the call log, installed)."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -77,7 +87,7 @@ def install(hit: bool, mirror: str = "up", dpkg: str = "ok", cached: tuple[str, 
         env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "LOG": str(root / "log"),
                "STATE": str(root / "state"), "MIRROR": mirror, "DPKG": dpkg,
                "SOURCES": str(root / "mirrors.txt"), "APT_SOURCES": str(root / "mirrors.txt"),
-               "FALLBACKS": "https://one.example/ubuntu https://two.example/ubuntu"}
+               "FALLBACKS": "https://one.example/ubuntu https://two.example/ubuntu", **(extra or {})}
         done = subprocess.run([str(INSTALL), str(archive), "true" if hit else "false", "pkg-a", "pkg-b"],
                               env=env, capture_output=True, text=True, check=False)
         log = (root / "log").read_text() if (root / "log").exists() else ""
@@ -135,6 +145,20 @@ class Install(unittest.TestCase):
         status, out, _log, _state = install(hit=True, mirror="down", cached=("pkg-a",))
         self.assertNotEqual(status, 0)
         self.assertIn("pkg-b", out)
+
+    def test_a_stalled_download_gives_up_and_the_next_mirror_installs(self):
+        status, out, log, state = install(hit=False, mirror="stall")
+        self.assertEqual(status, 0, out)
+        self.assertIn("download stalled", out)
+        self.assertIn("timeout-limit 150", out, "a download is cut off at 150 s, not the install's 600 s")
+        self.assertIn("the mirror failed (attempt 1 of 3)", out)
+        self.assertEqual(sorted(state), ["pkg-a", "pkg-b"], "the packages still install from the next mirror")
+
+    def test_the_download_limit_is_a_variable(self):
+        status, out, _log, _state = install(hit=False, extra={"DOWNLOAD_LIMIT": "7"})
+        self.assertEqual(status, 0, out)
+        self.assertIn("timeout-limit 7", out)
+        self.assertNotIn("timeout-limit 600", out, "the download no longer takes the 600 s limit")
 
     def test_a_broken_cache_falls_back_to_the_mirror(self):
         status, out, log, state = install(hit=True, dpkg="broken", cached=("pkg-a", "pkg-b"))
