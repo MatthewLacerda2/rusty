@@ -1,6 +1,8 @@
 //! The bake's device and what both halves' dispatches share: a chunk a submission, each read
 //! back before the next is sent.
 
+use std::time::{Duration, Instant};
+
 use super::super::{layout as tree_layout, BakeTree, GpuBakeTree, GROUP};
 use super::packing::WORKGROUP;
 use crate::gpu::layout_entries::{storage_entry, uniform_entry};
@@ -130,14 +132,14 @@ impl Bake {
     }
 
     /// One chunk: `count` invocations of `pipeline` over `group`, then `bytes` of `out` read
-    /// back through `staging`.
+    /// back through `staging`, with how long the GPU took.
     pub fn run<T: bytemuck::Pod>(
         &self,
         (pipeline, group): (&wgpu::ComputePipeline, &wgpu::BindGroup),
         count: u32,
         (out, staging): (&wgpu::Buffer, &wgpu::Buffer),
         bytes: u64,
-    ) -> Result<Vec<T>, String> {
+    ) -> Result<(Vec<T>, Duration), String> {
         let mut encoder = self.device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.counted_compute_pass(&Default::default());
@@ -147,6 +149,7 @@ impl Bake {
             pass.dispatch_workgroups(count.div_ceil(WORKGROUP), 1, 1);
         }
         encoder.counted_copy_buffer_to_buffer((out, 0), (staging, 0), bytes);
+        let sent = Instant::now();
         self.queue.counted_submit(std::iter::once(encoder.finish()));
         let slice = staging.slice(..bytes);
         let (send, receive) = std::sync::mpsc::channel();
@@ -155,6 +158,7 @@ impl Bake {
         });
         (self.device.poll(wgpu::PollType::wait_indefinitely()))
             .map_err(|e| format!("the GPU stopped answering: {e}"))?;
+        let took = sent.elapsed();
         (receive.recv().map_err(|e| e.to_string())?)
             .map_err(|e| format!("the bake's light could not be read back: {e}"))?;
         let read = {
@@ -162,6 +166,6 @@ impl Bake {
             bytemuck::cast_slice::<u8, T>(&mapped).to_vec()
         };
         staging.unmap();
-        Ok(read)
+        Ok((read, took))
     }
 }
