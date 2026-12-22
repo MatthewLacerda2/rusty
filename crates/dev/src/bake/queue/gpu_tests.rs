@@ -5,10 +5,13 @@ use std::path::{Path, PathBuf};
 use glam::Vec3;
 
 use super::live::run_beside;
-use super::{read, resolve, Read, Runner, Selection, State};
+use super::{read, resolve, Read, Resumed, Runner, Selection, State};
+use crate::bake::lightmap::backend::pretend::busy_gpu;
 use crate::bake::lightmap::lightmap_dir;
 use crate::bake::progress::BakeLog;
 use rusty_edit::authoring::{primitive_mesh_component, Primitive};
+use rusty_scene::lighting::bake_status::BakeAsk;
+use rusty_scene::lighting::settings::Lightmapper;
 use rusty_scene::Scene;
 
 fn floor_scene(file: &Path) {
@@ -26,6 +29,7 @@ fn floor_scene(file: &Path) {
         t.position = Vec3::new(0.0, 0.5, 0.0);
     }
     let s = &mut scene.lighting_settings.lightmaps;
+    s.lightmapper = Lightmapper::Cpu;
     (s.texels_per_unit, s.samples, s.bounces, s.max_lightmap_size) = (1.0, 2, 1, 32);
     s.denoiser = rusty_scene::lighting::settings::Denoiser::None;
     rusty_edit::save_to_file(&scene, &file.to_string_lossy()).unwrap();
@@ -88,4 +92,42 @@ fn gpu_a_scene_that_cannot_bake_fails_and_the_next_still_bakes() {
     let why = queue.scenes[1].reason.clone().unwrap_or_default();
     assert!(!why.is_empty(), "the failure says why");
     assert!(baked(&root, "c.scene"));
+}
+
+#[test]
+fn gpu_past_the_free_vram_a_scene_fails_and_the_queues_flag_bakes_every_one_a_resume_included() {
+    if !busy_gpu() {
+        return;
+    }
+    let root = project("vram", &["a.scene", "b.scene"]);
+    for name in ["a.scene", "b.scene"] {
+        let file = root.join("assets/scenes").join(name);
+        let file = file.to_string_lossy();
+        let mut scene = Scene::new();
+        rusty_edit::load_from_file(&mut scene, &file).unwrap();
+        scene.lighting_settings.lightmaps.lightmapper = Lightmapper::Auto;
+        rusty_edit::save_to_file(&scene, &file).unwrap();
+    }
+    let all = || resolve(&root, &Selection::All { except: vec![] });
+    let ends = |mut runner: Runner| {
+        run_beside(&mut runner, &[], &mut |_| {}, &mut BakeLog::off()).unwrap();
+        let scenes = runner.queue().scenes.iter();
+        let end = |e: &super::Entry| (e.state, e.reason.clone().unwrap_or_default());
+        scenes.map(end).collect::<Vec<_>>()
+    };
+    for (state, why) in ends(Runner::start(&root, all()).unwrap()) {
+        assert_eq!(state, State::Failed);
+        assert!(why.contains("ignoreVramWarning"), "{why}");
+    }
+    let ask = BakeAsk {
+        ignore_vram_warning: true,
+    };
+    drop(Runner::start_asking(&root, all(), ask).unwrap());
+    let Resumed::Runner(resumed) = Runner::resume(&root).unwrap() else {
+        panic!("two scenes are left")
+    };
+    for (state, why) in ends(resumed) {
+        assert_eq!(state, State::Done, "{why}");
+        assert!(why.contains("lightmapper GPU"), "{why}");
+    }
 }

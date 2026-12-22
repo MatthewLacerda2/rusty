@@ -39,11 +39,28 @@ impl Lattice {
     }
 
     pub fn key_of(&self, gx: i32, gz: i32) -> TileKey {
-        let s = self.side;
         (
-            (gx + self.origin.0).div_euclid(s),
-            (gz + self.origin.1).div_euclid(s),
+            self.split(gx + self.origin.0).0,
+            self.split(gz + self.origin.1).0,
         )
+    }
+
+    /// Its tile, its place there. Asked per span: a shift beats a division.
+    fn split(&self, v: i32) -> (i32, i32) {
+        let s = self.side;
+        match s.count_ones() == 1 {
+            true => (v >> s.trailing_zeros(), v & (s - 1)),
+            false => (v.div_euclid(s), v.rem_euclid(s)),
+        }
+    }
+
+    /// Row-major.
+    pub fn local(&self, gx: i32, gz: i32) -> usize {
+        let (lx, lz) = (
+            self.split(gx + self.origin.0).1,
+            self.split(gz + self.origin.1).1,
+        );
+        (lz * self.side + lx) as usize
     }
 
     /// Past the bounds too.
@@ -74,15 +91,6 @@ impl Lattice {
     pub fn keys_over(&self, r: CellRect) -> impl Iterator<Item = TileKey> {
         let (lo, hi) = (self.key_of(r.x0, r.z0), self.key_of(r.x1, r.z1));
         (lo.1..=hi.1).flat_map(move |tz| (lo.0..=hi.0).map(move |tx| (tx, tz)))
-    }
-
-    pub fn local(&self, gx: i32, gz: i32) -> usize {
-        let s = self.side;
-        let (lx, lz) = (
-            (gx + self.origin.0).rem_euclid(s),
-            (gz + self.origin.1).rem_euclid(s),
-        );
-        (lz * s + lx) as usize
     }
 }
 
@@ -167,10 +175,12 @@ impl TileGrid {
     }
 
     pub fn range(&self, gx: i32, gz: i32) -> Range<usize> {
-        let Some(t) = self.tile(self.key_of(gx, gz)) else {
+        let (tx, lx) = self.split(gx + self.origin.0);
+        let (tz, lz) = self.split(gz + self.origin.1);
+        let Some(t) = self.tile((tx, tz)) else {
             return 0..0;
         };
-        let l = self.local(gx, gz);
+        let l = (lz * self.side + lx) as usize;
         let base = t.base as usize;
         base + t.cell_start[l] as usize..base + t.cell_start[l + 1] as usize
     }

@@ -2,7 +2,7 @@ pub(crate) mod budget;
 pub(crate) mod build;
 pub(crate) mod gpu_rule;
 pub(crate) mod headless;
-mod limits;
+pub(crate) mod limits;
 pub(crate) mod resize;
 mod shadow_system;
 pub(crate) mod textures;

@@ -2,9 +2,6 @@
 //! Distances come from the pre-erosion surface (one shrink, not iterated); `radius_cells == 0` is a
 //! no-op. Verdicts for a rectangle depend only on pre-erosion spans within [`reach`] cells of it.
 
-use std::cmp::Reverse;
-use std::collections::BinaryHeap;
-
 use super::super::{SpanGrid, SpanRef};
 use super::columns::Columns;
 use super::region::CellRect;
@@ -77,37 +74,38 @@ impl SpanGrid {
     fn boundary_distances(&self, local: &WindowIndex, threshold: u32) -> Vec<u32> {
         let window = local.window;
         let mut dist = vec![u32::MAX; local.len];
-        let mut queue = BinaryHeap::new();
+        // By distance; a step costs 2 at least, so no ring grows while it is read.
+        let mut rings: Vec<Vec<SpanRef>> = vec![Vec::new(); threshold as usize];
         for s in self.span_refs_in(window) {
             if CARDINALS
                 .iter()
-                .any(|&(dx, dz)| self.neighbour(s, dx, dz).is_none())
+                .any(|&(dx, dz)| self.link_to(s, s.gx + dx, s.gz + dz).is_none())
             {
                 dist[local.of(s.gx, s.gz, s.index as usize)] = 0;
-                queue.push(Reverse((0, s.index, s.gx, s.gz)));
+                rings[0].push(s);
             }
         }
-        while let Some(Reverse((d, index, gx, gz))) = queue.pop() {
-            if d > dist[local.of(gx, gz, index as usize)] {
-                continue;
-            }
-            let here = SpanRef { gx, gz, index };
-            let steps = CARDINALS
-                .iter()
-                .map(|&m| (m, 2))
-                .chain(DIAGONALS.iter().map(|&m| (m, 3)));
-            for ((dx, dz), cost) in steps {
-                let Some(n) = self.neighbour(here, dx, dz) else {
-                    continue;
-                };
-                if !window.contains(n.gx, n.gz) {
+        for d in 0..threshold {
+            for here in std::mem::take(&mut rings[d as usize]) {
+                if d > dist[local.of(here.gx, here.gz, here.index as usize)] {
                     continue;
                 }
-                let nd = d + cost;
-                let slot = &mut dist[local.of(n.gx, n.gz, n.index as usize)];
-                if nd < threshold && nd < *slot {
-                    *slot = nd;
-                    queue.push(Reverse((nd, n.index, n.gx, n.gz)));
+                let steps = CARDINALS
+                    .iter()
+                    .map(|&m| (m, d + 2))
+                    .chain(DIAGONALS.iter().map(|&m| (m, d + 3)));
+                for ((dx, dz), nd) in steps.filter(|s| s.1 < threshold) {
+                    if !window.contains(here.gx + dx, here.gz + dz) {
+                        continue;
+                    }
+                    let Some(n) = self.neighbour(here, dx, dz) else {
+                        continue;
+                    };
+                    let slot = &mut dist[local.of(n.gx, n.gz, n.index as usize)];
+                    if nd < *slot {
+                        *slot = nd;
+                        rings[nd as usize].push(n);
+                    }
                 }
             }
         }

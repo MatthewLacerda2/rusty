@@ -1,7 +1,7 @@
 //! The test games' yardstick: thread CPU time of [`TICKS`] ticks of the default
-//! scene in a fresh [`Harness`], sampled while the game runs ([`Sampler`]). It meets the
-//! machine load the game does, where a synthetic workload met far more: a game's CPU over it
-//! is its own work.
+//! scene in a fresh [`Harness`], sampled while the game runs ([`Sampler`]). It meets
+//! the load the game does. The first tick bakes the navmesh and is left out: a faster bake
+//! would shrink the unit.
 
 use std::path::Path;
 use std::sync::mpsc;
@@ -12,8 +12,8 @@ use rusty::dev::harness::Harness;
 
 const BOT: &str = "assets/scripts/bot.lua";
 
-/// One second of ticks a slice.
-const TICKS: u32 = 60;
+/// Four seconds of ticks a slice.
+const TICKS: u32 = 240;
 
 /// Between slices: nonstop sampling would compete with the game.
 pub(super) const IDLE: Duration = Duration::from_millis(1500);
@@ -55,12 +55,15 @@ impl Sampler {
 
 fn slice(out: &Path) -> Duration {
     let harness = Harness::new(out, BOT);
+    harness.step(1);
+    let polygons = harness.world.borrow().nav().borrow().polygon_count();
+    assert!(polygons > 0, "the first tick bakes the navmesh, untimed");
     let start = thread_cpu();
     harness.step(TICKS);
     let spent = thread_cpu().saturating_sub(start);
     assert_eq!(
         harness.frame(),
-        u64::from(TICKS),
+        u64::from(TICKS) + 1,
         "the yardstick's scene steps every tick"
     );
     spent

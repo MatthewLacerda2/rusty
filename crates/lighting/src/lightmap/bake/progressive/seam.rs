@@ -3,19 +3,18 @@
 use super::super::super::progress::BakeProgress;
 use super::super::super::raster::TexelPoint;
 use super::super::super::trace::TexelLight;
-use super::super::pool::BATCH;
+use super::super::pool::{self, BATCH};
 use super::schedule::PassSamples;
 
-/// Texels per entry of [`BakeTexels::seen`].
+/// Texels per [`BakeTexels::seen`] entry.
 pub const VIEW_BATCH: usize = BATCH;
 
 #[derive(Debug)]
 pub struct BakeTexels {
     pub charts: Vec<Vec<TexelPoint>>,
-    /// Indices in `BakeScene::meshes`, seeding the samples.
+    /// In `BakeScene::meshes`; seeds the samples.
     pub meshes: Vec<u64>,
-    /// Per chart and [`VIEW_BATCH`] texels, whether a bake view sees them: they take
-    /// [`PassSamples::seen`].
+    /// Per chart and batch: a view sees it, so it takes [`PassSamples::seen`].
     pub seen: Option<Vec<Vec<bool>>>,
 }
 
@@ -33,7 +32,7 @@ pub struct PassAsk {
     pub done: PassSamples,
     /// None on a shown pass: it resolves what is held.
     pub step: PassSamples,
-    /// The final light; the tracer may drop its texels after.
+    /// The final light: its texels may go.
     pub last: bool,
     pub show: bool,
 }
@@ -65,13 +64,21 @@ impl<'a> PassProgress<'a> {
         self.0.batch_started(chart);
     }
 
-    /// Times a batch begun on this thread; [`Self::advance`] counts it.
+    /// Times, not counts, a batch begun on this thread.
     pub fn batch_finished(&self, chart: usize, texels: usize) {
         self.0.batch_finished(chart, texels);
     }
 
     pub fn is_cancelled(&self) -> bool {
         self.0.is_cancelled()
+    }
+
+    /// `finish` each chart, on every core; `None` once cancelled.
+    pub fn each_chart(&self, charts: usize, finish: impl Fn(usize) + Sync) -> Option<()> {
+        let empty: Vec<Vec<()>> = vec![Vec::new(); charts];
+        let none = |_: usize, _: usize, _: &[()]| Vec::<()>::new();
+        let finish = |c: usize, _: Vec<()>, _: Vec<()>| finish(c);
+        pool::run(empty, super::workers(), self.0, none, finish).map(drop)
     }
 }
 
@@ -81,7 +88,7 @@ pub type ChartLight<'a> = dyn Fn(usize, Vec<TexelPoint>, Vec<TexelLight>) + Sync
 pub trait PassTracer {
     fn begin(&mut self, texels: BakeTexels);
 
-    /// Hands every chart to `out` once when [`PassAsk::wants_light`]; counts texels
-    /// through [`PassProgress::advance`]; `None` once cancelled.
+    /// Hands every chart to `out` once if [`PassAsk::wants_light`]; counts by
+    /// [`PassProgress::advance`]; `None` once cancelled.
     fn pass(&mut self, ask: PassAsk, progress: PassProgress, out: &ChartLight) -> Option<()>;
 }

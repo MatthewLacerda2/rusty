@@ -1,5 +1,5 @@
-//! A play-mode `Scene.Load` in the windowed loop: the tick that swapped the
-//! scene ends its frame, the load's time is not owed, and no pose blends across it.
+//! A play-mode `Scene.Load` in the windowed loop: the new scene's first tick ends the
+//! swap's frame, the load's time is not owed, and no pose blends across it.
 
 use super::frame_tests::playing_world;
 use super::*;
@@ -61,20 +61,21 @@ fn loading(tag: &str) -> (GameWorld, u32, FixedTicks, DrawPoses) {
 }
 
 #[test]
-fn the_tick_that_loads_ends_its_frame_and_the_load_is_not_owed() {
+fn the_new_scenes_first_tick_ends_the_frame_and_the_load_is_not_owed() {
     let (mut game, _, mut ticks, mut poses) = loading("owe");
     let (before, frame) = (game.scene().borrow().id(), game.play_frame());
     advance_sim(&mut game, Step::of(&mut ticks, &mut poses), 0.1); // six ticks owed
     assert_ne!(game.scene().borrow().id(), before, "the level loaded");
-    assert_eq!(game.play_frame(), frame + 1, "no tick after the load's");
+    assert_eq!(game.play_frame(), frame + 2, "the load's tick, then one");
     advance_sim(&mut game, Step::of(&mut ticks, &mut poses), 0.3); // the load's cost
-    assert_eq!(game.play_frame(), frame + 1, "the load's time is not owed");
-    advance_sim(
-        &mut game,
-        Step::of(&mut ticks, &mut poses),
-        FIXED_DELTA_TIME,
-    );
-    assert_eq!(game.play_frame(), frame + 2, "then the clock runs again");
+    assert_eq!(game.play_frame(), frame + 2, "the load's time is not owed");
+    let mut tick = || {
+        let step = Step::of(&mut ticks, &mut poses);
+        advance_sim(&mut game, step, FIXED_DELTA_TIME);
+        game.play_frame()
+    };
+    assert_eq!(tick(), frame + 2, "the lent tick is paid back");
+    assert_eq!(tick(), frame + 3, "then the clock runs again");
 }
 
 #[test]

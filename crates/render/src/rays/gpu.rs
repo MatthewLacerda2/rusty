@@ -70,10 +70,7 @@ pub(super) fn limit(device: &wgpu::Device) -> u64 {
     if let Some(limit) = LIMIT.get() {
         return limit;
     }
-    let limits = device.limits();
-    limits
-        .max_storage_buffer_binding_size
-        .min(limits.max_buffer_size)
+    crate::setup::limits::storage_buffer(&device.limits())
 }
 
 fn tri_room() -> usize {
