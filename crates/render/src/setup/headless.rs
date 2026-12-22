@@ -60,21 +60,37 @@ impl Renderer {
 
 async fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
     let adapter = pick_adapter(instance()).await?;
-    let wanted = wgpu::Features::TIMESTAMP_QUERY | super::limits::OPTIONAL;
-    let features = adapter.features() & wanted;
-    let descriptor = wgpu::DeviceDescriptor {
-        required_features: features,
-        required_limits: super::limits::device_limits(),
-        label: Some("Headless Screenshot Device"),
-        ..Default::default()
-    };
+    let descriptor = descriptor(&adapter, "Headless Screenshot Device");
     adapter.request_device(&descriptor).await.ok()
+}
+
+fn descriptor(adapter: &wgpu::Adapter, label: &'static str) -> wgpu::DeviceDescriptor<'static> {
+    let wanted = wgpu::Features::TIMESTAMP_QUERY | super::limits::OPTIONAL;
+    wgpu::DeviceDescriptor {
+        required_features: adapter.features() & wanted,
+        required_limits: super::limits::device_limits(),
+        label: Some(label),
+        ..Default::default()
+    }
+}
+
+/// The adapter every headless device is made on, for a lightmap bake.
+#[cfg(feature = "dev")]
+pub(crate) async fn bake_adapter() -> Option<wgpu::Adapter> {
+    pick_adapter(instance()).await
 }
 
 /// A lightmap bake's own device, made on the bake's thread and dropped with the bake.
 #[cfg(feature = "dev")]
-pub(crate) async fn bake_device() -> Option<(wgpu::Device, wgpu::Queue)> {
-    device().await
+pub(crate) async fn bake_device(
+    adapter: &wgpu::Adapter,
+) -> Result<(wgpu::Device, wgpu::Queue), wgpu::RequestDeviceError> {
+    let descriptor = wgpu::DeviceDescriptor {
+        memory_hints: wgpu::MemoryHints::MemoryUsage,
+        required_limits: super::limits::bake_limits(&adapter.limits()),
+        ..descriptor(adapter, "Lightmap Bake Device")
+    };
+    adapter.request_device(&descriptor).await
 }
 
 async fn pick_adapter(instance: &wgpu::Instance) -> Option<wgpu::Adapter> {

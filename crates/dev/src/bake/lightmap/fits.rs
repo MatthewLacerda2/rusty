@@ -8,8 +8,7 @@ use crate::bake::denoise::budget;
 use crate::bake::progress::format::gb;
 use crate::memory::Machine;
 
-// Bytes per texel: in flight and progressive per covered texel, the rest per texel of their
-// square.
+// Bytes per texel: in flight and `Held` per covered texel, the rest per texel of their square.
 /// A worker's chart: a texel's point (32 bytes) and its traced light (80).
 pub const IN_FLIGHT_PER_TEXEL: u64 = 112;
 
@@ -20,6 +19,26 @@ pub const PAGE_PER_TEXEL: u64 = 128;
 pub const EXPAND_PER_TEXEL: u64 = 64;
 
 pub const PROGRESSIVE_PER_TEXEL: u64 = 116;
+
+/// A texel's point, the record sent, the light read back, the state kept.
+pub const GPU_PER_TEXEL: u64 = 32 + 32 + 80 + 160;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Held {
+    OneShot,
+    Progressive,
+    Gpu,
+}
+
+impl Held {
+    fn per_texel(self) -> u64 {
+        match self {
+            Held::OneShot => 0,
+            Held::Progressive => PROGRESSIVE_PER_TEXEL,
+            Held::Gpu => GPU_PER_TEXEL,
+        }
+    }
+}
 
 /// Bytes a finished map keeps per covered texel; mirrors `Lightmap::kept_bytes`.
 pub fn result_bytes(settings: &BakeSettings, masked: bool) -> u64 {
@@ -37,8 +56,7 @@ pub struct Estimate {
 
 impl Estimate {
     pub fn peak(&self) -> u64 {
-        // A chart is denoised while assembled, so the larger stands for both; the pages come
-        // after, so the peak takes the larger again.
+        // A chart is denoised while assembled; the pages come after both.
         let work = self.in_flight.max(self.oidn);
         self.maps + self.progressive + work.max(self.pages)
     }
@@ -72,7 +90,7 @@ pub fn covered(mesh: &BakeMesh, edge: u32) -> u64 {
         area += f64::from((b - a).perp_dot(c - a).abs()) / 2.0;
         perimeter += f64::from(a.distance(b) + b.distance(c) + c.distance(a));
     }
-    // The UVs' area plus a texel-wide ring along every edge (the conservative raster).
+    // Conservative raster: a texel-wide ring along every edge.
     let e = f64::from(edge);
     let square = u64::from(edge) * u64::from(edge);
     ((area * e * e + perimeter * e).ceil() as u64).min(square)
@@ -81,7 +99,7 @@ pub fn covered(mesh: &BakeMesh, edge: u32) -> u64 {
 pub fn estimate(
     input: &BakeScene,
     settings: &BakeSettings,
-    progressive: bool,
+    held: Held,
     threads: usize,
 ) -> Estimate {
     let max = max_map_edge(settings.page());
@@ -119,10 +137,7 @@ pub fn estimate(
         in_flight,
         oidn,
         pages: page * PAGE_PER_TEXEL + largest * EXPAND_PER_TEXEL,
-        progressive: match progressive {
-            true => all * PROGRESSIVE_PER_TEXEL,
-            false => 0,
-        },
+        progressive: all * held.per_texel(),
     }
 }
 
@@ -158,8 +173,8 @@ pub fn check(
     Ok(())
 }
 
-pub fn fits(input: &BakeScene, settings: &BakeSettings, progressive: bool) -> Result<(), String> {
+/// [`estimate`] on this machine's cores.
+pub fn here(input: &BakeScene, settings: &BakeSettings, held: Held) -> Estimate {
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let estimate = estimate(input, settings, progressive, threads);
-    check(estimate, settings, crate::memory::machine())
+    estimate(input, settings, held, threads)
 }

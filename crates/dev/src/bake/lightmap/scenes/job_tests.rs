@@ -8,7 +8,8 @@ fn the_editor_s_bake_writes_each_loaded_scene_s_pages_beside_its_own_file() {
     let (mut scene, floor, b) = two_scenes("job", true);
     let a = scene.loaded.path_of(0).unwrap().to_string();
     let b_path = scene.loaded.path_of(b).unwrap().to_string();
-    let mut job = LightmapBakeJob::start(&mut scene, Some(&a), quick(), None).unwrap();
+    let mut job =
+        LightmapBakeJob::start(&mut scene, Some(&a), quick(), None, Default::default()).unwrap();
     assert_eq!(run(&mut job, &mut scene).0, BakeOutcome::Baked(2));
     let own = scene.scene_lightmaps(Some(b));
     let beside = |pages: &[String], path: &str| {

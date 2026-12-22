@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use super::backend::Ran;
 use super::{keep_report, lend_denoiser, EncodedPages};
 use crate::bake::denoise::Oidn;
 use crate::bake::progress::MeshClocks;
@@ -34,7 +35,7 @@ impl Measure {
         (scene, scene_path): (&Scene, &str),
         input: &BakeScene,
         pages: &EncodedPages,
-        [trace, encode, write]: [Duration; 3],
+        ([trace, encode, write], ran): ([Duration; 3], Ran),
     ) {
         let mut stages = Stages::start();
         stages.push("gather", self.gathered);
@@ -45,6 +46,7 @@ impl Measure {
             times: self.clocks.times(),
             denoised: self.oidn.as_ref().map(|o| o.spent()),
             peak_memory: crate::memory::rss_peak_bytes(),
+            ran,
         };
         let read = (input, &self.settings);
         keep_report(scene, scene_path, read, (pages, &measured), &stages);

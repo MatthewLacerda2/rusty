@@ -92,7 +92,7 @@ fn nothing_is_out_of_date_without_a_record_or_a_difference() {
 }
 
 #[test]
-fn the_order_only_knobs_are_not_compared() {
+fn the_order_only_knobs_and_the_lightmapper_are_not_compared() {
     let recorded = BakedInputs {
         scene: Some(scene_inputs()),
         ..BakedInputs::default()
@@ -106,6 +106,7 @@ fn the_order_only_knobs_are_not_compared() {
     };
     now.scene.settings.samples_per_pass = 1;
     now.scene.settings.prioritize_view = !now.scene.settings.prioritize_view;
+    now.scene.settings.lightmapper = crate::lighting::settings::Lightmapper::Cpu;
     assert!(compare(&recorded, &now, &name).is_empty());
 }
 

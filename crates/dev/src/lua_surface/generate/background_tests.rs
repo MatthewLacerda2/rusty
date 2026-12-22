@@ -23,7 +23,7 @@ fn a_headless_session_refuses_and_names_the_blocking_verb() {
     let err = s.eval("Lighting.GenerateAsync()").unwrap_err();
     assert!(err.contains("Lighting.Generate()"), "{err}");
     assert_eq!(s.eval("Lighting.IsRunning()").unwrap(), "false");
-    assert!(!s.world().scene().borrow().lighting_bake_requested);
+    assert!(s.world().scene().borrow().lighting_bake_requested.is_none());
 }
 
 #[test]
@@ -55,7 +55,7 @@ fn a_running_bake_is_refused_and_reads_as_running() {
 fn a_request_reads_as_running_and_holds_off_another_bake() {
     let s = hosted("requested", true);
     assert_eq!(s.eval("Lighting.GenerateAsync()").unwrap(), "true");
-    assert!(s.world().scene().borrow().lighting_bake_requested);
+    assert!(s.world().scene().borrow().lighting_bake_requested.is_some());
     assert_eq!(s.eval("Lighting.IsRunning()").unwrap(), "true");
     let again = s.eval("Lighting.GenerateAsync()").unwrap_err();
     assert!(again.contains("already running"), "{again}");

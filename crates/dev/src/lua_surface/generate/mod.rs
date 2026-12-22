@@ -5,8 +5,9 @@ use mlua::{Lua, Table};
 use super::super::bake::generate_lighting::{bake_occlusion_only, generate_lighting};
 use super::super::bake::occlusion::unsaved_materials_warning;
 use super::super::bake::progress::BakeLog;
+use rusty_scene::lighting::bake_status::BakeAsk;
 use rusty_scene::lighting::settings::ReflectionSettings;
-use rusty_scene::lighting::settings::{BakeSettings, Denoiser};
+use rusty_scene::lighting::settings::{BakeSettings, Denoiser, Lightmapper};
 use rusty_scene::lighting::{DiffuseModel, MixedLightingMode};
 use rusty_scene::Scene;
 use rusty_script::api::{global_table, put, ApiCell, ApiCtx, Reg};
@@ -14,6 +15,7 @@ use rusty_script::scripting::ConsoleLogs;
 
 #[derive(Default)]
 pub(super) struct Overrides {
+    pub lightmapper: Option<Lightmapper>,
     pub texels_per_unit: Option<f32>,
     pub samples: Option<u32>,
     pub direct_samples: Option<u32>,
@@ -30,6 +32,7 @@ pub(super) struct Overrides {
 impl Overrides {
     pub(super) fn apply(&self, base: BakeSettings) -> BakeSettings {
         BakeSettings {
+            lightmapper: self.lightmapper.unwrap_or(base.lightmapper),
             texels_per_unit: self.texels_per_unit.unwrap_or(base.texels_per_unit),
             samples: self.samples.unwrap_or(base.samples),
             direct_samples: self.direct_samples.unwrap_or(base.direct_samples),
@@ -48,6 +51,7 @@ impl Overrides {
 
     fn from_table(t: &Table) -> mlua::Result<Self> {
         Ok(Self {
+            lightmapper: lightmapper(t)?,
             texels_per_unit: t.get("texelsPerUnit")?,
             samples: t.get("samples")?,
             direct_samples: t.get("directSamples")?,
@@ -69,7 +73,8 @@ pub(super) fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     put(
         &table,
         "Generate",
-        lua.create_function(move |lua, ()| {
+        lua.create_function(move |lua, opts: Option<Table>| {
+            let ask = bake_ask(opts)?;
             let (scene, scene_path) = (scene.get(lua)?, scene_path.get(lua)?);
             let (nav, console) = (nav.get(lua)?, console.get(lua)?);
             let (path, nav) = (scene_path.borrow(), nav.borrow());
@@ -77,11 +82,11 @@ pub(super) fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
             let mut say = |line| console.borrow_mut().info(line);
             let mut log = BakeLog::to_console(&console);
             let (path, nav) = (path.as_deref(), Some(&*nav));
-            let report = generate_lighting(&mut scene, path, nav, &mut say, &mut log)
+            let report = generate_lighting(&mut scene, path, nav, ask, &mut say, &mut log)
                 .map_err(mlua::Error::external)?;
             warn_unsaved(&console, &scene, path);
             let out = lua.create_table()?;
-            out.set("lightmaps", report.lightmaps)?;
+            out.set("lightmaps", report.lightmaps.maps)?;
             out.set("lightProbes", report.probes.light_probes)?;
             out.set("reflectionProbes", report.probes.reflection_probes)?;
             out.set("occlusionCells", report.occlusion.cells)?;
@@ -142,6 +147,7 @@ fn register_settings(lua: &Lua, table: &Table, scene: ApiCell<Scene>) -> Reg {
             let settings = scene.get(lua)?.borrow().lighting_settings;
             let (s, r) = (settings.lightmaps, settings.reflections);
             let out = lua.create_table()?;
+            out.set("lightmapper", s.lightmapper.name())?;
             out.set("texelsPerUnit", s.texels_per_unit)?;
             out.set("samples", s.samples)?;
             out.set("directSamples", s.direct_samples)?;
@@ -183,6 +189,23 @@ fn set_settings(scene: &mut rusty_scene::Scene, t: &Table) -> mlua::Result<()> {
     settings.lightmaps = overrides.apply(settings.lightmaps);
     settings.reflections = reflections;
     Ok(())
+}
+
+/// The options table of a call that starts a lightmap bake.
+pub(super) fn bake_ask(opts: Option<Table>) -> mlua::Result<BakeAsk> {
+    let ignore = opts.map(|t| t.get::<Option<bool>>("ignoreVramWarning"));
+    Ok(BakeAsk {
+        ignore_vram_warning: ignore.transpose()?.flatten().unwrap_or(false),
+    })
+}
+
+fn lightmapper(t: &Table) -> mlua::Result<Option<Lightmapper>> {
+    let Some(name) = t.get::<Option<String>>("lightmapper")? else {
+        return Ok(None);
+    };
+    Lightmapper::from_name(&name).map(Some).ok_or_else(|| {
+        mlua::Error::runtime(format!("unknown lightmapper '{name}' (Auto, GPU or CPU)"))
+    })
 }
 
 fn denoiser(t: &Table) -> mlua::Result<Option<Denoiser>> {
@@ -238,6 +261,8 @@ mod queue;
 
 #[cfg(test)]
 mod denoiser_tests;
+#[cfg(test)]
+mod lightmapper_tests;
 #[cfg(test)]
 mod out_of_date_tests;
 #[cfg(test)]

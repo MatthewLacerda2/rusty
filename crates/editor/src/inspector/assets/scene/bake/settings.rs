@@ -2,11 +2,12 @@
 //! the scene's lighting settings, as `Lighting.SetSettings{…}` edits them.
 
 use crate::widgets::DragRange;
-use rusty_scene::lighting::settings::{BakeSettings, Denoiser};
+use rusty_scene::lighting::settings::{BakeSettings, Denoiser, Lightmapper};
 use rusty_scene::lighting::{DiffuseModel, MixedLightingMode};
 
 /// The scene's lightmap knobs.
 pub(super) fn draw_settings(ui: &mut egui::Ui, s: &mut BakeSettings) {
+    draw_lightmapper(ui, &mut s.lightmapper);
     let texels = egui::DragValue::new(&mut s.texels_per_unit).ranged(BakeSettings::TEXELS_PER_UNIT);
     row(
         ui,
@@ -86,6 +87,22 @@ fn draw_progressive(ui: &mut egui::Ui, s: &mut BakeSettings) {
         .on_hover_text(
             "After the whole scene's first pass, what the Scene view's camera sees gets \
              all its passes first, then the rest gets theirs",
+        );
+}
+
+/// Unity's *Lightmapper*.
+fn draw_lightmapper(ui: &mut egui::Ui, lightmapper: &mut Lightmapper) {
+    egui::ComboBox::from_label("Lightmapper")
+        .selected_text(lightmapper.name())
+        .show_ui(ui, |ui| {
+            for l in Lightmapper::ALL {
+                ui.selectable_value(lightmapper, l, l.name());
+            }
+        })
+        .response
+        .on_hover_text(
+            "What traces the lightmaps: Auto takes the GPU where there is one, and the CPU \
+             where there is none or the GPU fails",
         );
 }
 
