@@ -1287,7 +1287,7 @@ Every report opens with the same fields:
 | `threads` | what the bake ran on: the CPU workers it used for `lightmaps` and `occlusion` (every core; `"gpu"` for lightmaps traced on one), `1` for `navmesh` (one thread), `"gpu"` for `probes` and `reflections` (a GPU capture) |
 | `stages` | `{ name, seconds }` per stage, in order; `wallSeconds` is their total |
 | `settings` | the settings the bake used |
-| `inputFingerprint` | a hash of every input the bake read, hex: the same scene and settings give the same one, and a change to anything the bake reads (for the probes and reflections: the static geometry, its materials' colours, emission and textures, the lights, ambient, sky, skybox, fog, the lightmaps and the lighting settings) gives another |
+| `inputFingerprint` | a hash of every input the bake read, hex: the same scene and settings give the same one, and a change to anything the bake reads (for the probes and reflections: the static geometry, its vertex colours, its materials' colours, emission and textures, the lights, ambient, sky, skybox, fog, the lightmaps and the lighting settings) gives another |
 | `outputBytes` | the bytes it wrote (for the light probes, the SH they carry: their sidecar is written with the scene's lighting) |
 
 Then each kind's own:

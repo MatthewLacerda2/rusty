@@ -197,13 +197,15 @@ pub(super) fn charts(mesh: &BakeMesh) -> usize {
         .count()
 }
 
-fn fingerprint(input: &BakeScene, settings: &BakeSettings) -> u64 {
+pub(super) fn fingerprint(input: &BakeScene, settings: &BakeSettings) -> u64 {
     let mut hash = rusty_core::hash::Content::default();
     for m in &input.meshes {
         hash.write(&m.entity.to_le_bytes());
         hash.write(bytemuck::cast_slice(&m.positions));
         hash.write(bytemuck::cast_slice(&m.normals));
         hash.write(bytemuck::cast_slice(&m.lightmap_uvs));
+        // The bake reads no vertex alpha.
+        m.colors.iter().for_each(|c| hash.write(&c[..3]));
         hash.write(bytemuck::cast_slice(&m.indices));
         let rest = (&m.runs, m.cast_shadows, m.scale_in_lightmap);
         hash.write(format!("{rest:?}").as_bytes());
