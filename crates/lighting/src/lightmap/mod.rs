@@ -10,6 +10,7 @@ mod bake;
 mod density;
 use rusty_scene::lighting::page::encode;
 mod filter;
+mod gather;
 mod input;
 mod lights;
 mod pages;
@@ -38,7 +39,8 @@ pub use density::Density;
 pub use encode::{
     decode_direction, decode_mask, decode_rgbm, encode_directions, encode_masks, encode_texels,
 };
-pub use input::{BakeLight, BakeMesh, BakeRun, BakeScene, LightShape, MapAverage, MapEncoding};
+pub use gather::{MapAverage, UnreadScene};
+pub use input::{BakeLight, BakeMesh, BakeRun, BakeScene, LightShape, MapEncoding};
 pub use lights::area::AreaShape;
 pub use lights::{assign_channels, taken_lights, MaskChannels, TakenLights, MASK_CHANNELS};
 pub use pages::{colour_page, direction_levels, direction_page, level_count, levels, mask_levels};
@@ -141,6 +143,8 @@ mod slit_probe_tests;
 mod sliver_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod unread_tests;
 #[cfg(test)]
 mod validity_tests;
 #[cfg(test)]

@@ -10,7 +10,7 @@ use rusty_scene::lighting::sh::Sh9;
 use rusty_scene::{AmbientMode, MaterialComponent, Scene};
 use rusty_test_support::panorama::fixture as panorama_fixture;
 
-fn floor_scene(mode: Option<LightMode>) -> Scene {
+pub(super) fn floor_scene(mode: Option<LightMode>) -> Scene {
     let mut scene = Scene::new();
     scene.ambient_intensity = 0.0;
     scene.materials.insert(

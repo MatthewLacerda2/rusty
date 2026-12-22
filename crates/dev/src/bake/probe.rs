@@ -5,40 +5,38 @@ use std::sync::{mpsc, Arc};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use super::lightmap::gather_bake_input;
 use super::lightmap::logged::watch;
+use super::lightmap::texture_average;
 use super::progress::{BakeLog, Progress, Step};
 use super::report::{self, probes::Timeline};
 use super::steps::Stage;
 use glam::Vec3;
-use rusty_lighting::lightmap::{bake_probes, BakeProgress, BakeScene, ProbeLight};
+use rusty_lighting::lightmap::{bake_probes, BakeProgress, ProbeLight, UnreadScene};
 use rusty_scene::lighting::probe::ProbeVolume;
 use rusty_scene::lighting::settings::BakeSettings;
 use rusty_scene::Scene;
 
 const PANICKED: &str = "the light-probe bake worker panicked";
 
-/// Everything the trace reads.
+/// Everything the trace reads but the pixels of the scene's maps, which `run` decodes.
 struct Work {
-    input: BakeScene,
+    input: UnreadScene,
     settings: BakeSettings,
     positions: Vec<Vec3>,
 }
 
 impl Work {
     fn of(scene: &Scene, volume: &ProbeVolume) -> Self {
-        let mut input = gather_bake_input(scene);
-        // The channels the frame masks by, never freshly assigned ones.
-        input.use_recorded_channels(scene);
         Self {
-            input,
+            input: UnreadScene::for_probes(scene),
             settings: scene.lighting_settings.lightmaps.sanitized(),
             positions: volume.probes().iter().map(|p| p.position).collect(),
         }
     }
 
-    fn run(&self, progress: &BakeProgress) -> Option<Vec<ProbeLight>> {
-        bake_probes(&self.input, &self.settings, &self.positions, progress)
+    fn run(self, progress: &BakeProgress) -> Option<Vec<ProbeLight>> {
+        let input = self.input.read(&texture_average, progress)?;
+        bake_probes(&input, &self.settings, &self.positions, progress)
     }
 }
 
@@ -91,8 +89,8 @@ fn read((progress, total): &Counted) -> Progress {
     }
 }
 
-/// The trace in the background. Dropped, it is cancelled and waited for: at most one probe a
-/// worker.
+/// The trace in the background. Dropped, it is cancelled and waited for: at most one map
+/// decoded, or one probe a worker.
 pub(super) struct ProbeTrace {
     progress: Arc<BakeProgress>,
     total: usize,
@@ -162,3 +160,7 @@ impl Drop for ProbeTrace {
 #[cfg(test)]
 #[path = "probe_tests.rs"]
 mod probe_tests;
+
+#[cfg(test)]
+#[path = "probe_maps_tests.rs"]
+mod probe_maps_tests;

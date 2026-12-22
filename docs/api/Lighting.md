@@ -183,8 +183,8 @@ first.
   whole scene sharpens in place pass by pass. A cancelled run writes nothing and keeps
   the old lighting. When
   the lightmaps land they are applied (the reflection probes are captured under them), then the
-  probe step runs (the light probes trace in the background, then each reflection probe
-  takes a frame) and the console logs one summary line at the end.
+  probe step runs (the light probes trace in the background, which is also where the materials' maps are
+  read for their average colour, then each reflection probe takes a frame) and the console logs one summary line at the end.
   The probe step's placement is planned whole in the frame it starts: about 0.75 s
   in a release build on a Dust2-sized level (10 × 10 rooms of 20 m and a 40 m tower:
   0.41 s for the occupancy grid and floor plan, 0.05 s for the reflection probes,

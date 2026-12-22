@@ -4,10 +4,12 @@
 mod direct;
 #[cfg(test)]
 mod edge_tests;
+mod levels;
 #[cfg(test)]
 mod tests;
 
 pub use direct::{baked_direct_sh, mixed_occlusion};
+pub(super) use levels::coarser_levels;
 
 use glam::{Vec3, Vec4};
 
