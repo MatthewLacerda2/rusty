@@ -687,7 +687,7 @@ encoding is not tested here`, which nextest shows on a passing run
 driver is still compiling, and tearing it down under that thread crashes.
 
 **OIDN tests skip the same way** (#1884): the lightmap denoiser's tests
-(`dev::bake::denoise::tests` and `bake_tests`) need Open Image Denoise installed and skip without it.
+(`dev::bake::denoise::tests`, `bake_tests` and `device::tests`) need Open Image Denoise installed and skip without it.
 CI's `build-test` (the pinned release, where `RUSTY_OIDN` points) installs it and set `RUSTY_REQUIRE_OIDN=1`, which turns the canary
 `oidn_is_present_where_ci_requires_it` into a failure when OIDN does not open. The
 other jobs build `--features dev` without it (rusty opens OIDN at run time, never

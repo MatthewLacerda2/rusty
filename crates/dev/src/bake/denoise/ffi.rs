@@ -3,13 +3,16 @@ use std::path::{Path, PathBuf};
 
 use libloading::Library;
 
+use super::device::DeviceKind;
+
+mod copied;
+
 pub const RUSTY_OIDN: &str = "RUSTY_OIDN";
 
 pub const INSTALL: &str = "install Open Image Denoise 2 (Arch: `pacman -S \
     openimagedenoise`; elsewhere the release from github.com/RenderKit/oidn/releases, \
     with RUSTY_OIDN naming its folder)";
 
-const OIDN_DEVICE_TYPE_CPU: c_int = 1;
 const OIDN_FORMAT_FLOAT3: c_int = 3;
 
 /// OIDN's `maxMemoryMB`, past which an image is cleaned in tiles: fixed, never the machine's,
@@ -22,6 +25,7 @@ pub const KEEP_TEXELS: usize = 128 * 128;
 
 type RawDevice = *mut c_void;
 type Filter = *mut c_void;
+type Buffer = *mut c_void;
 
 const NAMES: &[&str] = &["libOpenImageDenoise.so.2", "libOpenImageDenoise.so"];
 
@@ -53,6 +57,21 @@ pub struct Api {
     set_int: unsafe extern "C" fn(Filter, *const c_char, c_int),
     commit_filter: unsafe extern "C" fn(Filter),
     execute_filter: unsafe extern "C" fn(Filter),
+    new_buffer: unsafe extern "C" fn(RawDevice, usize) -> Buffer,
+    write_buffer: unsafe extern "C" fn(Buffer, usize, usize, *const c_void),
+    read_buffer: unsafe extern "C" fn(Buffer, usize, usize, *mut c_void),
+    release_buffer: unsafe extern "C" fn(Buffer),
+    set_buffer_image: unsafe extern "C" fn(
+        Filter,
+        *const c_char,
+        Buffer,
+        c_int,
+        usize,
+        usize,
+        usize,
+        usize,
+        usize,
+    ),
     release_filter: unsafe extern "C" fn(Filter),
     /// Kept open while the calls above live: they point into it.
     _library: Library,
@@ -62,6 +81,7 @@ pub struct Device {
     api: &'static Api,
     device: RawDevice,
     filters: [Filter; 2],
+    copied: bool,
 }
 
 // SAFETY: an OIDN device may be used from any thread, one call at a time; each
@@ -128,6 +148,11 @@ impl Api {
                 set_int: get!("oidnSetFilterInt"),
                 commit_filter: get!("oidnCommitFilter"),
                 execute_filter: get!("oidnExecuteFilter"),
+                new_buffer: get!("oidnNewBuffer"),
+                write_buffer: get!("oidnWriteBuffer"),
+                read_buffer: get!("oidnReadBuffer"),
+                release_buffer: get!("oidnReleaseBuffer"),
+                set_buffer_image: get!("oidnSetFilterImage"),
                 release_filter: get!("oidnReleaseFilter"),
                 _library: library,
             })
@@ -135,25 +160,42 @@ impl Api {
     }
 
     pub fn device(&'static self, threads: Option<u32>) -> Result<Device, String> {
-        // SAFETY: a device handle from `new_device` is only used through the
-        // `Device` that owns it, and set before it is committed; names are C
-        // strings.
-        let device = unsafe { (self.new_device)(OIDN_DEVICE_TYPE_CPU) };
+        self.open_device(DeviceKind::Cpu, threads)
+    }
+
+    pub fn gpu(&'static self, kind: DeviceKind) -> Result<Device, String> {
+        let mut device = self.open_device(kind, None)?;
+        device.copied = true;
+        Ok(device)
+    }
+
+    fn open_device(
+        &'static self,
+        kind: DeviceKind,
+        threads: Option<u32>,
+    ) -> Result<Device, String> {
+        // SAFETY: a handle from `new_device` is only used through the `Device` that owns
+        // it, and set before it is committed; names are C strings.
+        let device = unsafe { (self.new_device)(kind.code()) };
         if device.is_null() {
-            return Err("Open Image Denoise has no CPU device here".into());
+            self.error(device)?;
+            return Err(format!("Open Image Denoise has no {kind} device here"));
         }
         let device = Device {
             api: self,
             device,
             filters: [std::ptr::null_mut(); 2],
+            copied: false,
         };
         // SAFETY: as above.
         unsafe {
-            if let Some(n) = threads {
-                (self.set_device_int)(device.device, c"numThreads".as_ptr(), n as c_int);
+            if kind == DeviceKind::Cpu {
+                if let Some(n) = threads {
+                    (self.set_device_int)(device.device, c"numThreads".as_ptr(), n as c_int);
+                }
+                // Never pinned to cores: several devices run beside the bake's workers.
+                (self.set_device_bool)(device.device, c"setAffinity".as_ptr(), false);
             }
-            // Never pinned to cores: several devices run beside the bake's workers.
-            (self.set_device_bool)(device.device, c"setAffinity".as_ptr(), false);
             (self.commit_device)(device.device);
         }
         self.error(device.device)?;
@@ -192,19 +234,23 @@ impl Device {
             return Err(format!("a {n}² image of {} texels", color.len()));
         }
         let filter = self.filter(directional)?;
-        // SAFETY: both images are `n`² packed FLOAT3 texels that outlive this
-        // execution; the filter is re-committed with them before it runs, so it
-        // never reads a previous call's images; names are C strings.
-        unsafe {
-            for (name, image) in [
-                (c"color", color.as_mut_ptr()),
-                (c"output", output.as_mut_ptr()),
-            ] {
-                let at = image.cast::<c_void>();
-                (self.api.set_image)(filter, name.as_ptr(), at, OIDN_FORMAT_FLOAT3, n, n, 0, 0, 0);
-            }
-            (self.api.commit_filter)(filter);
-            (self.api.execute_filter)(filter);
+        match self.copied {
+            true => self.run_copied(filter, color, output, n)?,
+            // SAFETY: both images are `n`² packed FLOAT3 texels that outlive this
+            // execution; the filter is re-committed with them before it runs, so it
+            // never reads a previous call's images; names are C strings.
+            false => unsafe {
+                for (name, image) in [
+                    (c"color", color.as_mut_ptr()),
+                    (c"output", output.as_mut_ptr()),
+                ] {
+                    let at = image.cast::<c_void>();
+                    let set = self.api.set_image;
+                    set(filter, name.as_ptr(), at, OIDN_FORMAT_FLOAT3, n, n, 0, 0, 0);
+                }
+                (self.api.commit_filter)(filter);
+                (self.api.execute_filter)(filter);
+            },
         }
         let ran = self.api.error(self.device);
         if n * n > KEEP_TEXELS {

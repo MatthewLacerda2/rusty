@@ -58,7 +58,7 @@ pub(super) fn job(name: &str, settings: BakeSettings) -> (BakeOutcome, Vec<u8>, 
     (outcome, page, job.ran().to_string())
 }
 
-const LOST: Pretend = Pretend {
+pub(super) const LOST: Pretend = Pretend {
     real: true,
     vram: None,
     buffer: None,

@@ -163,6 +163,9 @@ impl BakeProgress {
         for count in counts {
             count.store(0, Ordering::Relaxed);
         }
+        if let Some(denoiser) = self.denoiser() {
+            denoiser.bake_restarted_on_cpu();
+        }
     }
 
     pub(super) fn set_total(&self, total: u64, meshes: u64) {

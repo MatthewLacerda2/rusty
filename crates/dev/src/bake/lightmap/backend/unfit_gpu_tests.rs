@@ -9,7 +9,7 @@ use crate::bake::lightmap::{
     bake_scene_lightmaps, gather_bake_input, BakeOutcome, LightmapBakeJob,
 };
 use crate::memory::Machine;
-use rusty_scene::lighting::settings::Lightmapper;
+use rusty_scene::lighting::settings::{BakeSettings, Denoiser, Lightmapper};
 
 /// Under `pretend`, `Auto` bakes on the CPU because of `why`, blocking and in the background.
 fn auto_bakes_on_the_cpu(name: &str, pretend: Pretend, why: &str) {
@@ -84,5 +84,20 @@ fn gpu_with_no_mesh_to_lightmap_a_busy_gpu_refuses_nothing() {
         let job = LightmapBakeJob::start(&mut scene, Some(&path), settings, None, ask);
         let why = job.expect("not refused").ran().to_string();
         assert!(why.contains("no mesh takes a lightmap"), "{why}");
+    }
+}
+
+#[test]
+fn gpu_the_estimate_counts_the_denoiser_only_under_oidn() {
+    if !busy_gpu() {
+        return;
+    }
+    for (denoiser, counted) in [(Denoiser::Oidn, true), (Denoiser::Filter, false)] {
+        let settings = BakeSettings {
+            denoiser,
+            ..on(Lightmapper::Gpu)
+        };
+        let why = blocking("unfit_denoiser", &settings).unwrap_err();
+        assert_eq!(why.contains("the denoiser "), counted, "{why}");
     }
 }

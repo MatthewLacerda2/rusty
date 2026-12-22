@@ -9,6 +9,7 @@ use rusty_lighting::lightmap::LightmapDenoiser;
 use rusty_scene::lighting::settings::{BakeSettings, Denoiser};
 
 pub mod budget;
+pub mod device;
 pub mod ffi;
 
 pub use ffi::{INSTALL, RUSTY_OIDN};
@@ -43,6 +44,7 @@ pub struct Oidn {
     nanos: AtomicU64,
     warned: AtomicBool,
     budget: budget::Budget,
+    gpu: device::Gpu,
 }
 
 impl Default for Oidn {
@@ -60,7 +62,17 @@ impl Oidn {
             nanos: AtomicU64::new(0),
             warned: AtomicBool::new(false),
             budget: budget::Budget::default(),
+            gpu: device::Gpu::default(),
         }
+    }
+
+    pub fn on_gpu(self) -> Self {
+        self.gpu.want(&device::DeviceKind::GPUS);
+        self
+    }
+
+    pub fn used(&self) -> device::Used {
+        self.gpu.used()
     }
 
     pub fn spent(&self) -> (u64, Duration) {
@@ -104,6 +116,10 @@ impl Oidn {
         (directional, charts_left): (bool, usize),
     ) -> Result<(), String> {
         let api = library()?;
+        if let Some(took) = self.gpu.lightmap(api, color, output, size, directional) {
+            self.add_busy(took);
+            return Ok(());
+        }
         let threads = self.threads(color.len(), charts_left);
         let mut slot = self.slot();
         if slot.as_ref().is_none_or(|(made, _)| *made != threads) {
@@ -114,9 +130,13 @@ impl Oidn {
         let (_, device) = slot.as_mut().expect("made above");
         let from = Instant::now();
         let ran = device.lightmap(color, output, size, directional);
-        self.nanos
-            .fetch_add(from.elapsed().as_nanos() as u64, Ordering::Relaxed);
+        self.add_busy(from.elapsed());
         ran
+    }
+
+    fn add_busy(&self, took: Duration) {
+        self.nanos
+            .fetch_add(took.as_nanos() as u64, Ordering::Relaxed);
     }
 }
 
@@ -131,6 +151,10 @@ impl LightmapDenoiser for Oidn {
         let ask = (directional, charts_left);
         self.budget
             .run(image.len(), || self.clean(image, size, ask))
+    }
+
+    fn bake_restarted_on_cpu(&self) {
+        self.gpu.leave();
     }
 }
 
@@ -156,11 +180,12 @@ impl Oidn {
     }
 }
 
-pub fn lent(settings: &BakeSettings) -> Option<Arc<Oidn>> {
+pub fn lent(settings: &BakeSettings, on_gpu: bool) -> Option<Arc<Oidn>> {
     if settings.denoiser != Denoiser::Oidn {
         return None;
     }
     match library() {
+        Ok(_) if on_gpu => Some(Arc::new(Oidn::default().on_gpu())),
         Ok(_) => Some(Arc::new(Oidn::default())),
         Err(why) => {
             log::warn!("[LightmapBake] {}", missing(&why, settings.samples));
