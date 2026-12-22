@@ -193,7 +193,7 @@ impl ProbeArray {
         self.shapes.insert(path.to_string(), Some(shape));
     }
 
-    fn fill(
+    pub(in crate::ibl) fn fill(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,

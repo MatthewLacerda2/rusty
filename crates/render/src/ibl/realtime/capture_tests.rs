@@ -78,14 +78,14 @@ const ENCODER_LIMIT: Duration = Duration::from_secs(60);
 fn gpu_a_realtime_capture_matches_the_bake_per_face_and_mip() {
     skip_past(
         ("BC6H encoding", limit_unless_required(ENCODER_LIMIT)),
-        |encoded| {
+        |ran| {
             let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
                 return;
             };
             r.reflection_probes.force_bc6h(&r.device);
             let format = r.reflection_probes.format();
             update(&mut r, &lit_room());
-            encoded();
+            ran.once_idle(&r.device);
             // Again, into the other half, by the encoder kept from the first.
             check(r, format == CUBE_FORMAT);
         },
