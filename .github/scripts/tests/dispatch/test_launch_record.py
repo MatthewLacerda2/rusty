@@ -25,7 +25,7 @@ class Record(unittest.TestCase):
                            "body": "Edit `crates/render/src/draw/mod.rs`."})
         code, _, err = fake.run("9", "--dry-run")
         self.assertEqual((code, fake.posted), (0, []))
-        self.assertIn(f"{model.MODEL}, names `crates/render/src/draw/mod.rs`, under renderer", err)
+        self.assertIn(f"it would run on {model.MODEL} at low, names `crates/render/src/draw/mod.rs`, under renderer", err)
 
     def test_a_failed_create_posts_nothing(self):
         fake = Fake(create=(500, {"error": "down"}))
