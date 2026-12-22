@@ -1505,9 +1505,11 @@ every binary's open makes them.
   - with a navmesh: `nav_mb` (what it holds in memory: the polygons, the links
     landed on them, the island map), `nav_file_mb` (its saved bytes), `nav_tile_rebuild_ms`
     (the tile with the most polygons rebuilt from the colliders, as a door opening there
-    rebuilds it) and `nav_first_path_ms` (a path corner to corner of the
-    walkable box, the island map built first, as a first path builds it), each taken once
-    after the measured frames;
+    rebuilds it) and its parts, `nav_tile_raster_ms`, `nav_tile_carve_ms` (obstacles and area
+    volumes), `nav_tile_erosion_ms`, `nav_tile_polygons_ms` and `nav_tile_sync_ms` (the tile
+    swapped in, the links landed again), and `nav_first_path_ms` (the first path after that
+    change, corner to corner of the walkable box: the island map repaired, then the search),
+    each taken once after the measured frames;
   - `gpu_mb`: the renderer's GPU memory after the run, once the device has
     freed what the run dropped (the clock probe). Vulkan reads
     it from wgpu's allocator report, the blocks it reserved from the device
