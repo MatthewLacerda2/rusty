@@ -26,7 +26,7 @@ fn frames_in_probes(tag: &str, budget: Option<Duration>) -> (usize, Vec<String>)
     }
     rusty_edit::save_to_file(&scene, &path).unwrap();
     let mut console = ConsoleLogs::new();
-    start(&mut editor, &mut scene, &mut console);
+    start(&mut editor, &mut scene, &mut console, Default::default());
     let nav = NavigationGraph::new(-8.0, 8.0, -8.0, 8.0, 1.0);
     let ctx = egui::Context::default();
     let mut frames = 0;

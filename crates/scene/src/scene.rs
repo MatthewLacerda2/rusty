@@ -66,7 +66,7 @@ pub struct Scene {
     pub lighting_bake_running: bool,
     #[cfg(feature = "dev")]
     /// `Lighting.GenerateAsync()` waiting for the editor's next frame; Play refuses meanwhile.
-    pub lighting_bake_requested: bool,
+    pub lighting_bake_requested: Option<crate::lighting::bake_status::BakeAsk>,
     #[cfg(feature = "dev")]
     pub lighting_bake_status: crate::lighting::bake_status::BakeStatus,
     #[cfg(feature = "dev")]
@@ -119,7 +119,7 @@ impl Default for Scene {
             #[cfg(feature = "dev")]
             lighting_bake_running: false,
             #[cfg(feature = "dev")]
-            lighting_bake_requested: false,
+            lighting_bake_requested: None,
             #[cfg(feature = "dev")]
             lighting_bake_status: Default::default(),
             #[cfg(feature = "dev")]

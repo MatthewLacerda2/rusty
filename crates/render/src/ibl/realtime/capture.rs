@@ -1,31 +1,45 @@
-//! A realtime probe's update: faces into the capture target, then all six into its back slot.
+//! A realtime probe's update: faces into the capture target, then the prefilter into its slot.
 
 use super::scratch::{face_view, Scratch};
+use super::slicing::{step_items, PREFILTER_STEPS};
 use crate::gpu::ops::CountedQueue as _;
 use crate::ibl::cubemap_capture::{CaptureLens, CaptureSky};
 use crate::ibl::reflection_prefilter::gpu::ProbePrefilter;
+use crate::ibl::reflection_prefilter::mip_count;
+use crate::timing::GpuPass;
 use crate::{CubemapFace, Renderer};
-use rusty_scene::Scene;
+use rusty_scene::{ReflectionProbe, Scene};
 
 impl Renderer {
-    /// Faces another probe left in the capture target are dropped.
+    #[cfg(test)]
     pub(crate) fn render_realtime_faces(
         &mut self,
         scene: &Scene,
         index: usize,
         faces: &[CubemapFace],
     ) -> bool {
-        if self.realtime_probes.live(index).is_none() {
-            return false;
+        match self.bindable_probes(scene).get(index).cloned() {
+            Some(probe) => self.capture_realtime_faces(scene, (index, &probe), faces),
+            None => false,
         }
-        let Some(mut probe) = self.bindable_probes(scene).get(index).cloned() else {
+    }
+
+    /// Faces another probe left in the capture target are dropped.
+    pub(super) fn capture_realtime_faces(
+        &mut self,
+        scene: &Scene,
+        (index, probe): (usize, &ReflectionProbe),
+        faces: &[CubemapFace],
+    ) -> bool {
+        let Some(id) = self.realtime_probes.live(index).map(|l| l.id) else {
             return false;
         };
+        let mut probe = probe.clone();
         probe.clamp_settings();
         let size = super::probe_size(&probe, scene.lighting_settings.reflections.resolution);
         let mut scratch = self.take_scratch(size);
-        if scratch.owner != Some(index) {
-            (scratch.owner, scratch.done) = (Some(index), [false; 6]);
+        if scratch.owner != Some(id) {
+            (scratch.owner, scratch.done) = (Some(id), [false; 6]);
         }
         let lens = CaptureLens {
             near: probe.near_clip,
@@ -45,7 +59,8 @@ impl Renderer {
             let mut encoder = r.device.create_command_encoder(&Default::default());
             let hdr = &view.post_fx.scene_hdr.view;
             let out = face_view(cube, 0, face as u32);
-            passes.mirror((&r.device, &mut encoder), (hdr, &out), size);
+            let on = (&r.device, &mut encoder, &r.gpu_timer);
+            passes.mirror(on, (hdr, &out), size);
             r.queue.counted_submit([encoder.finish()]);
             done[face as usize] = true;
         });
@@ -53,35 +68,71 @@ impl Renderer {
         true
     }
 
-    /// False, writing nothing, while a face is missing or the back cube holds no slot.
+    /// The whole prefilter at once. False with a face missing or no slot.
+    #[cfg(test)]
     pub(crate) fn finish_realtime_probe(&mut self, index: usize) -> bool {
-        let Some(live) = self.realtime_probes.live(index).copied() else {
-            return false;
-        };
-        let back = live.key(1 - live.shown);
-        let Some(mut scratch) = self.realtime_probes.scratch.take() else {
-            return false;
-        };
-        let whole =
-            scratch.owner == Some(index) && scratch.done == [true; 6] && scratch.size == live.size;
-        let slot = (self.reflection_probes.slot(&back, scratch.size)).filter(|_| whole);
-        if let Some(slot) = slot {
-            self.aside(|r| r.write_realtime_cube(&mut scratch, slot));
-            self.realtime_probes.show_back(index);
-            scratch.done = [false; 6];
+        let written = self.filter_realtime_cube(index, 0..PREFILTER_STEPS);
+        if let Some(back) = written {
+            self.realtime_probes.show(index, (back, 0, false), 0.0);
         }
-        self.realtime_probes.scratch = Some(scratch);
-        slot.is_some()
+        written.is_some()
     }
 
-    fn write_realtime_cube(&mut self, scratch: &mut Scratch, slot: (u32, u32)) {
+    /// The last step writes the back slot, else over the shown one: `Some(wrote the back)`.
+    pub(super) fn filter_realtime_cube(
+        &mut self,
+        index: usize,
+        steps: std::ops::Range<usize>,
+    ) -> Option<bool> {
+        let live = self.realtime_probes.live(index).copied()?;
+        let mut scratch = self.realtime_probes.scratch.take()?;
+        let whole = scratch.owner == Some(live.id)
+            && scratch.done == [true; 6]
+            && scratch.size == live.size;
+        let back = live.paired.then(|| live.key(1 - live.shown));
+        let back = back.and_then(|k| self.reflection_probes.slot(&k, live.size));
+        let shown = self
+            .reflection_probes
+            .slot(&live.key(live.shown), live.size);
+        let target = back.or(shown).filter(|_| whole);
+        let written = target.and_then(|slot| {
+            let last = steps.end == PREFILTER_STEPS;
+            self.aside(|r| r.record_prefilter(&mut scratch, steps, last.then_some(slot)));
+            last.then(|| {
+                scratch.done = [false; 6];
+                back.is_some()
+            })
+        });
+        self.realtime_probes.scratch = Some(scratch);
+        written
+    }
+
+    /// The pieces are the source chain's halving, then one dispatch per rough mip.
+    fn record_prefilter(
+        &mut self,
+        scratch: &mut Scratch,
+        steps: std::ops::Range<usize>,
+        slot: Option<(u32, u32)>,
+    ) {
         let prefilter = self.prefilter();
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        scratch.passes.halve(&mut encoder, &scratch.halves);
-        prefilter.record(&mut encoder, &scratch.rough_pass);
-        let array = self.reflection_probes.texture();
-        let gpu = (&self.device, &self.queue);
-        super::write::into_slot(gpu, &mut encoder, scratch, (array, slot));
+        let levels = mip_count(scratch.size) as usize;
+        for item in steps.flat_map(|step| step_items(levels, step)) {
+            match item.checked_sub(1) {
+                None => (scratch.passes).halve(&mut encoder, &scratch.halves, &self.gpu_timer),
+                Some(mip) => {
+                    let pass = (&scratch.rough_pass, mip..mip + 1);
+                    let writes = self.gpu_timer.compute_writes(GpuPass::RealtimeProbes);
+                    prefilter.record_mips(&mut encoder, pass, writes);
+                }
+            }
+        }
+        if let Some(slot) = slot {
+            let array = self.reflection_probes.texture();
+            let gpu = (&self.device, &self.queue);
+            let into = (array, slot);
+            super::write::into_slot(gpu, (&mut encoder, &self.gpu_timer), scratch, into);
+        }
         self.queue.counted_submit([encoder.finish()]);
     }
 

@@ -2,13 +2,16 @@
 //! pass's paths added, the same records out.
 
 use super::super::storage;
+
 use wgpu::util::DeviceExt as _;
 
 use super::dispatch::{bind, buffer, io_layout, pipeline, uniform, Bake, Io};
-use super::paths::{gather_chunk, GatherParams, PathTexel};
 use super::sources::Picked;
 use crate::gpu::ops::CountedQueue as _;
+use paths::{settings_chunk, GatherParams, PathTexel};
 use rusty_scene::lighting::settings::BakeSettings;
+
+pub(super) mod paths;
 
 pub(crate) struct Gather {
     pipeline: wgpu::ComputePipeline,
@@ -25,8 +28,7 @@ impl Gather {
     pub fn new(bake: &Bake, settings: &BakeSettings, picked: &Picked) -> Self {
         use wgpu::BufferUsages as U;
         let device = &bake.device;
-        let per_pass = settings.samples_per_pass.clamp(1, settings.samples.max(1));
-        let chunk = gather_chunk(per_pass, settings.bounces);
+        let chunk = settings_chunk(settings);
         let bytes = (chunk * size_of::<PathTexel>()) as u64;
         let params = uniform::<GatherParams>(device, "Bake Gather Params");
         let rw = U::STORAGE | U::COPY_DST | U::COPY_SRC;

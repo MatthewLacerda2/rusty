@@ -35,6 +35,22 @@ pub(crate) fn device_limits() -> wgpu::Limits {
     }
 }
 
+/// A lightmap bake's: the engine's, with storage buffers as large as the adapter takes, since a
+/// level's triangles pass wgpu's default 128 MiB.
+#[cfg(feature = "dev")]
+pub(crate) fn bake_limits(adapter: &wgpu::Limits) -> wgpu::Limits {
+    wgpu::Limits {
+        max_storage_buffer_binding_size: adapter.max_storage_buffer_binding_size,
+        max_buffer_size: adapter.max_buffer_size,
+        ..device_limits()
+    }
+}
+
+/// The largest storage buffer `limits` allow, bound whole.
+pub(crate) fn storage_buffer(limits: &wgpu::Limits) -> u64 {
+    (limits.max_storage_buffer_binding_size).min(limits.max_buffer_size)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -50,6 +66,26 @@ mod tests {
             ..wgpu::Limits::default()
         };
         assert_eq!(limits, raised);
+    }
+
+    #[cfg(feature = "dev")]
+    #[test]
+    fn a_bakes_device_takes_the_adapters_buffers_and_the_engines_other_floors() {
+        let adapter = wgpu::Limits {
+            max_storage_buffer_binding_size: 4 << 30,
+            max_buffer_size: 3 << 30,
+            max_bind_groups: 8,
+            ..wgpu::Limits::default()
+        };
+        let limits = bake_limits(&adapter);
+        assert_eq!(limits.max_storage_buffer_binding_size, 4 << 30);
+        assert_eq!(storage_buffer(&limits), 3 << 30, "the lesser of the two");
+        let engine = wgpu::Limits {
+            max_storage_buffer_binding_size: 4 << 30,
+            max_buffer_size: 3 << 30,
+            ..device_limits()
+        };
+        assert_eq!(limits, engine);
     }
 
     #[test]

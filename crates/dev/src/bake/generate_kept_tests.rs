@@ -1,4 +1,5 @@
 use glam::Vec3;
+use rusty_scene::lighting::bake_status::BakeAsk;
 use serde_json::Value;
 
 use super::{apply_occlusion, bake_occlusion_only, generate_lighting, GenerateReport};
@@ -21,6 +22,7 @@ fn saved() -> (Scene, String) {
 
 fn cheap(mut level: Scene) -> Scene {
     let s = &mut level.lighting_settings.lightmaps;
+    s.lightmapper = rusty_scene::lighting::settings::Lightmapper::Cpu;
     (s.texels_per_unit, s.samples, s.bounces, s.max_lightmap_size) = (0.5, 1, 1, 16);
     let r = &mut level.lighting_settings.reflections;
     // Reflection probes are most of a Generate's time on lavapipe.
@@ -45,7 +47,14 @@ fn generate(scene: &mut Scene, path: &str) -> (GenerateReport, Vec<String>) {
     let mut log = BakeLog::new(std::time::Duration::default, |l: Line| {
         lines.borrow_mut().push(l.text)
     });
-    let report = generate_lighting(scene, Some(path), None, &mut |_| {}, &mut log);
+    let report = generate_lighting(
+        scene,
+        Some(path),
+        None,
+        BakeAsk::default(),
+        &mut |_| {},
+        &mut log,
+    );
     drop(log);
     (report.unwrap(), lines.into_inner())
 }

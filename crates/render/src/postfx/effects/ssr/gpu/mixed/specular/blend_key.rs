@@ -3,7 +3,7 @@
 //! volume moved does.
 
 use super::{cube, green_probe, probed, reading, METAL};
-use rusty_scene::{ProbeMode, RefreshMode};
+use rusty_scene::{ProbeMode, RefreshMode, TimeSlicing};
 
 #[test]
 fn gpu_mixed_hit_blends_skip_an_every_frame_probe_and_follow_its_volume() {
@@ -15,7 +15,10 @@ fn gpu_mixed_hit_blends_skip_an_every_frame_probe_and_follow_its_volume() {
     scene.reflection_probes.edit(0, |p| {
         (p.mode, p.refresh_mode) = (ProbeMode::Realtime, RefreshMode::EveryFrame);
         p.resolution = Some(8);
+        p.time_slicing = TimeSlicing::NoTimeSlicing;
     });
+    // Room for the whole update, so the probe shows from the first frame.
+    r.quality.realtime_reflection_probes.faces_per_frame = 7;
     reading(&mut r, "an every-frame probe", &scene);
     let builds = r.ssr_probe_builds();
     scene.reflection_probes.edit(0, |p| p.intensity = 2.0);

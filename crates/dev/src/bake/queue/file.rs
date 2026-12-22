@@ -5,6 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
+use rusty_scene::lighting::bake_status::BakeAsk;
 use serde::{Deserialize, Serialize};
 
 pub const QUEUE_PATH: &str = "cache/bake-queue.json";
@@ -72,6 +73,9 @@ pub struct Queue {
     /// The last process to run it; the lock says whether it lives.
     #[serde(default)]
     pub owner: Option<u32>,
+    /// `ignoreVramWarning`, for every scene, a resumed one included.
+    #[serde(default)]
+    pub ignore_vram_warning: bool,
     pub scenes: Vec<Entry>,
 }
 
@@ -79,7 +83,14 @@ impl Queue {
     pub fn new(paths: Vec<String>) -> Self {
         Self {
             owner: Some(std::process::id()),
+            ignore_vram_warning: false,
             scenes: paths.into_iter().map(Entry::pending).collect(),
+        }
+    }
+
+    pub fn ask(&self) -> BakeAsk {
+        BakeAsk {
+            ignore_vram_warning: self.ignore_vram_warning,
         }
     }
 

@@ -272,6 +272,13 @@ The tools describe themselves; what they don't say:
   (a hidden window is not yet tried: if the attached editor stops answering while
   hidden, bake headless).
   `Editor.EnterPlay()` errors until the bake ended.
+  Lightmaps bake on the GPU where there is one. **Refused for GPU memory** (`needs about
+  … of GPU memory`): free some first if you can (another program, a second editor), and
+  bake again. Else pass `{ ignoreVramWarning = true }` when the estimate is only a little
+  past what is free (it errs high, and under `lightmapper = "Auto"` a GPU that runs out
+  falls back to the CPU), or set `lightmapper = "CPU"` in `Lighting.SetSettings` for a
+  slower bake that needs none. A lower `texelsPerUnit` does not help here
+  (`docs/api/Lighting.md`, *Choosing the backend*).
   Headless, `Lighting.Generate()` is the only way; it sends progress to a client
   that asks for it (a progress token), which may or may not keep the call alive;
 - to bake a whole game (every scene, or all but some), use the bake queue, not one

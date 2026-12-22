@@ -47,13 +47,14 @@ pub fn run_beside(
 ) -> Result<bool, String> {
     let root = runner.root().to_path_buf();
     let total = runner.queue().scenes.len();
+    let ask = runner.queue().ask();
     let mut reopen = false;
     while let Some((index, path)) = runner.start_next()? {
         say(format!(
             "[Lighting] bake queue: scene {} of {total}: {path}",
             index + 1
         ));
-        let outcome = bake_scene(&root, &path, say, log);
+        let outcome = bake_scene(&root, &path, ask, say, log);
         if let Outcome::Failed(why) = &outcome {
             say(format!("[Lighting] bake queue: {path} failed: {why}"));
         }

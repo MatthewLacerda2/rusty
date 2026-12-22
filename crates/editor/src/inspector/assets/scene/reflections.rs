@@ -1,10 +1,11 @@
 use egui_phosphor::regular as icon;
 
+use super::probe_modes::mode_rows;
 use crate::inspector::components::transform::drag_angle;
 use crate::widgets::DragRange;
 use rusty_components::transform::{euler_degrees, from_euler_degrees};
 use rusty_scene::lighting::settings::ReflectionSettings;
-use rusty_scene::{ProbeMode, ProbeShape, ReflectionProbe, RefreshMode, Scene};
+use rusty_scene::{ProbeShape, ReflectionProbe, Scene};
 
 /// Cube face edges in pixels, as Unity's probe offers.
 const SIZES: [u32; 8] = [16, 32, 64, 128, 256, 512, 1024, 2048];
@@ -177,49 +178,6 @@ fn volume_rows(ui: &mut egui::Ui, i: usize, p: &mut ReflectionProbe) -> bool {
         }
     }
     changed
-}
-
-/// Unity's *Type* and *Refresh Mode*.
-fn mode_rows(ui: &mut egui::Ui, i: usize, p: &mut ReflectionProbe) -> bool {
-    let mut changed = menu(
-        ui,
-        ("reflection_mode", i),
-        "Type",
-        &mut p.mode,
-        &ProbeMode::ALL,
-    );
-    if p.is_realtime() {
-        let all = &RefreshMode::ALL;
-        changed |= menu(
-            ui,
-            ("reflection_refresh", i),
-            "Refresh mode",
-            &mut p.refresh_mode,
-            all,
-        );
-    }
-    changed
-}
-
-fn menu<T: Copy + PartialEq + std::fmt::Debug>(
-    ui: &mut egui::Ui,
-    id: impl std::hash::Hash + std::fmt::Debug,
-    label: &str,
-    value: &mut T,
-    options: &[T],
-) -> bool {
-    let before = *value;
-    ui.horizontal(|ui| {
-        egui::ComboBox::from_id_salt(id)
-            .selected_text(format!("{value:?}"))
-            .show_ui(ui, |ui| {
-                for &o in options {
-                    ui.selectable_value(value, o, format!("{o:?}"));
-                }
-            });
-        ui.label(label);
-    });
-    *value != before
 }
 
 /// Probe `i`'s *Shape* menu; returns whether it changed.

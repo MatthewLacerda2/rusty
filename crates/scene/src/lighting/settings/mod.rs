@@ -6,7 +6,7 @@ use super::reflection_probe::clamp_resolution;
 
 mod bake;
 
-pub use bake::{page_edge, BakeSettings, Denoiser, MAX_PAGE, MIN_PAGE};
+pub use bake::{page_edge, BakeSettings, Denoiser, Lightmapper, MAX_PAGE, MIN_PAGE};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -131,3 +131,5 @@ impl ReflectionSettings {
 mod diffuse_tests;
 #[cfg(test)]
 mod direct_samples_tests;
+#[cfg(test)]
+mod lightmapper_tests;

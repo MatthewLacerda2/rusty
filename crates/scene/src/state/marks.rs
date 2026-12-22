@@ -8,7 +8,7 @@ use super::Class;
 use crate::create::{create_entity, Primitive};
 use crate::decal::DecalSpec;
 #[cfg(feature = "dev")]
-use crate::lighting::bake_status::{BakeStatus, QueueSpot};
+use crate::lighting::bake_status::{BakeAsk, BakeStatus, QueueSpot};
 use crate::lighting::lightmap_set::LightmapEntry;
 use crate::lighting::reflection_probe::ReflectionProbe;
 use crate::{Scene, SceneId};
@@ -143,7 +143,8 @@ pub const MARKS: &[Mark] = marks! {
 pub const DEV_MARKS: &[Mark] = marks! {
     "screen_exposure" => |s, _| s.screen_exposure = Some(7.5), s.screen_exposure == Some(7.5);
     "lighting_bake_running" => |s, _| s.lighting_bake_running = true, s.lighting_bake_running;
-    "lighting_bake_requested" => |s, _| s.lighting_bake_requested = true, s.lighting_bake_requested;
+    "lighting_bake_requested" => |s, _| s.lighting_bake_requested = Some(BakeAsk::default()),
+        s.lighting_bake_requested.is_some();
     "lighting_bake_status" => |s, _| s.lighting_bake_status = BakeStatus::Done("x".into()),
         s.lighting_bake_status == BakeStatus::Done("x".into());
     "lighting_queue_requested" => |s, _| s.lighting_queue_requested = true, s.lighting_queue_requested;

@@ -6,7 +6,7 @@ publish.workspace = true
 license.workspace = true
 
 [features]
-dev = ["rusty-asset/dev", "rusty-core/dev", "rusty-lighting/dev", "rusty-physics/dev", "rusty-scene/dev", "rusty-shadergen/dev"]
+dev = ["dep:ash", "rusty-asset/dev", "rusty-core/dev", "rusty-lighting/dev", "rusty-physics/dev", "rusty-scene/dev", "rusty-shadergen/dev"]
 editor = ["rusty-asset/editor", "rusty-core/editor", "rusty-physics/editor", "rusty-shadergen/editor"]
 
 [lints]
@@ -24,6 +24,7 @@ rusty-physics = { workspace = true }
 rusty-scene = { workspace = true }
 rusty-shadergen = { workspace = true }
 rusty-ui = { workspace = true }
+ash = { workspace = true, optional = true }
 block_compression = { workspace = true, features = ["wgpu"] }
 bytemuck = { workspace = true }
 glam = { workspace = true }

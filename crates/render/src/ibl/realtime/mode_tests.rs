@@ -4,20 +4,27 @@ use glam::Vec3;
 
 use super::room_tests::{lit_room, read_slot, RES};
 use crate::{CubemapFace, RenderView, Renderer, OFFSCREEN_FORMAT};
-use rusty_scene::{Camera, ProbeMode, RefreshMode, Scene};
+use rusty_scene::{Camera, ProbeMode, RefreshMode, Scene, TimeSlicing};
 
+/// A frame with room for a whole `NoTimeSlicing` update.
 pub(super) fn frame(r: &mut Renderer, scene: &Scene) {
+    r.quality.realtime_reflection_probes.faces_per_frame = 7;
+    draw(r, scene);
+}
+
+pub(super) fn draw(r: &mut Renderer, scene: &Scene) {
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, 16, 16);
     let out = view.color_target_view().unwrap();
     let eye = Camera::new(Vec3::ZERO, -90.0, 0.0);
     r.render(&mut view, scene, &eye, &out, false);
 }
 
-/// Probe 0 made realtime in the lit room.
-fn realtime(refresh: RefreshMode) -> Scene {
+/// Probe 0 made realtime in the lit room, each update whole in its frame.
+pub(super) fn realtime(refresh: RefreshMode) -> Scene {
     let mut scene = lit_room();
     scene.reflection_probes.edit(0, |p| {
         (p.mode, p.refresh_mode) = (ProbeMode::Realtime, refresh);
+        p.time_slicing = TimeSlicing::NoTimeSlicing;
     });
     scene
 }
@@ -25,11 +32,13 @@ fn realtime(refresh: RefreshMode) -> Scene {
 /// A realtime copy of probe 0, in its place: its index.
 pub(super) fn realtime_at(scene: &mut Scene, refresh: RefreshMode) -> usize {
     let set = &mut scene.reflection_probes;
-    let probe = set.probes[0].clone();
+    let mut probe = set.probes[0].clone();
+    probe.id = Default::default();
     set.probes.push(probe);
     let i = set.len() - 1;
     set.edit(i, |p| {
-        (p.mode, p.refresh_mode) = (ProbeMode::Realtime, refresh)
+        (p.mode, p.refresh_mode) = (ProbeMode::Realtime, refresh);
+        p.time_slicing = TimeSlicing::NoTimeSlicing;
     });
     i
 }
@@ -117,4 +126,11 @@ fn gpu_a_via_scripting_probe_renders_only_when_asked_and_says_when_it_shows() {
     assert!(scene.reflection_probes.renders.is_finished(again));
     let dark = shown(&r, 0).unwrap();
     assert!(dark < lit * DARKER, "the asked render: {dark} < {lit}");
+}
+
+/// Uncompressed: no BC6H encoder to build.
+pub(super) fn uncompressed() -> Option<Renderer> {
+    let mut r = crate::test_gpu::headless_or_skip(RES, RES)?;
+    r.reflection_probes.force_uncompressed();
+    Some(r)
 }
