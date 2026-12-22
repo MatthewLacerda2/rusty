@@ -6,6 +6,7 @@ use crate::api::entity_arg::EntityArg;
 use crate::api::ApiCell;
 use rusty_scene::streaming::Streaming;
 use rusty_scene::Scene;
+use std::path::Path;
 
 pub fn register(
     lua: &mlua::Lua,
@@ -25,8 +26,8 @@ fn register_world(lua: &mlua::Lua, t: &mlua::Table, scene: ApiCell<Scene>) -> Re
         "Open",
         lua.create_function(move |lua, manifest: String| {
             let scene = scene.get(lua)?;
-            let root = rusty_core::project::root();
-            let opened = Streaming::open(&mut scene.borrow_mut(), &root, &manifest);
+            // Empty root: paths stay relative, as `Scene.Load` keeps them.
+            let opened = Streaming::open(&mut scene.borrow_mut(), Path::new(""), &manifest);
             opened.map_err(err)
         }),
     )?;

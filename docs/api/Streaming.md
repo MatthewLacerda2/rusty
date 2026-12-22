@@ -8,11 +8,22 @@ source loaded and drops the far ones. Make the cut with [`Editor.SplitScene`](Ed
 which writes the base, the pieces and a `*.world.json` manifest beside the scene.
 
 ```lua no-run
-Streaming.Open("scenes/city.world.json")          -- the base loads and becomes the active scene
-Streaming.SetSource(Scene.FindEntityByName("Player"))
+Streaming.Open("scenes/city.world.json")          -- queues the base; it enters the World at the end of this step
 Streaming.SetRange(40, 60)                        -- load within 40 m of a piece, unload past 60 m
+-- on a later step, once the base is in the World:
+Streaming.SetSource(Scene.FindEntityByName("Player"))
 ```
 
+- **Set the source after the base has loaded.** `Open` only queues the base, which enters the
+  World at the end of the step. A source set on the line after `Open` finds the old scene: a
+  `Player` missing there raises `no entity (nil id)`, and one the old scene holds is dropped
+  when the base loads, so nothing streams and no message says so. Set it from a later step, once
+  `Scene.FindEntityByName` finds it.
+- **The source must be in the base, spawned at run time, or survive the load.** `Editor.SplitScene`
+  writes an object with its own `Mesh` or `Collider` into a piece, so a player with a capsule
+  `Collider` is not in the base: it does not exist after `Open`, and no source can be set. Put the
+  source in the base, spawn it with `Scene.Instantiate`, or keep it with `Scene.DontDestroyOnLoad`
+  so it survives the base's load (a source set before the base loads holds only that way).
 - **Play only.** Every call but a refusal needs a Play: `Open` refuses outside it, with
   `the world streamer runs only in Play`. Stop closes the streamer, as another `"Single"` load does.
 - **A piece is a box, not a cell.** A piece counts as near when the distance from the source to

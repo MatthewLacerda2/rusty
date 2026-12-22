@@ -5,6 +5,7 @@ mod city;
 mod demo;
 mod lifecycle;
 mod lua;
+mod paths;
 mod range;
 mod world;
 
