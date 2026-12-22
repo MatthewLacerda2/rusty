@@ -1003,18 +1003,23 @@ box then holds only what surrounds it, and URP's blend weighs a bright colour do
 such a line used to dim, lose its bloom and break into dashes. A pixel found on a line
 (both sides across it at least twice as dark, or both twice as bright, and the line
 goes on along it) is locked: a bright one is averaged in light, as supersampling would,
-and once the line has been missed and come back, its history is kept through the frames
-that miss it. A pixel-wide emissive line
+and once the line has twice been missed and come back, its history is kept through the
+frames that miss it. A line crossing pixels as the view moves brings its lock along. A pixel-wide emissive line
 settles within a few percent of the 2× supersampled brightness, at native scale and at
 `0.67` (lavapipe). The lock lets go once the line has gone unseen for longer
 than the jitter hid it before: a pixel-wide line taken away or put out is gone within 2
 frames, or 4 at `0.67`; one much thinner than a pixel can linger up to 8 frames, or 14 while TAA upscales.
-A line lit for a single frame (a muzzle flash on a cable) goes dark with its light. If the
-jitter misses it during a flash of a few frames, it shows for up to 2 frames after. Flashes
-that keep coming back within the jitter's cycle (8 frames, up to 14 while TAA upscales) look
-just like a line the jitter keeps missing, so from the second one the line glows on between
-them: lit to 20 every 6 frames, a pixel-wide line stays between about 1 and 4 (lavapipe), where a
-line lit every 10 frames goes dark each time at native scale but not at `0.67`.
+A lock keeps the light the line had when it earned it, to within a stop, never light
+gained since: a flash on a lit or pale line shows and goes as it would without the lock,
+one or many (a 0.3-pixel line lit to 20 every 6 frames is at most 1.4 times as bright
+between flashes as with no locks; lavapipe), and a light switched on earns its hold anew.
+A dark line that stands off what is behind it by about 1 % of its distance (a cable 5 cm
+off a wall 5 m away) also goes dark with each flash of automatic fire.
+**What still glows:** a line lit again and again that, unlit, is within 2× of the brightness
+of a surface it lies closer to than that, since nothing then shows it is there: lit to 20
+every 6 frames, it stays between about 1 and 4 from the third flash on. A line a third of a
+pixel thick lit every 2 or 3 frames does too, wherever it is. A light that brightens the
+surface about as much as the line makes no line, so neither locks.
 Never locked: a reactive pixel (below), one just revealed, a line moving against what
 is behind it by more than a tenth of a pixel a frame (it would trail), a lone bright
 dot (a glint), and any pixel at quality `VeryLow` or `Low`. There is no setting, and it
@@ -1052,12 +1057,12 @@ frames apart 40 % the third time, then a quarter. A strobe, a flickering light, 
 wall or the viewmodel are softened so, the faster the more, and nearly removed at
 `1`. A
 lone change on a pixel that was not blinking (a light switched on, a single muzzle
-flash, a shadow crossing a calm floor) is as sharp as URP's; on a thin line, a repeated
-flash does linger (*A thin line keeps its light*, above). On a pixel already
+flash, a shadow crossing a calm floor) is as sharp as URP's; on a thin line, some
+repeated flashes linger (*A thin line keeps its light*, above). On a pixel already
 blinking under the jitter (a textured surface, an edge; more of the image while TAA
 upscales), a lone flash's end lingers: on a noise ceiling it sits a level or more
 over URP's for 26 frames after the flash at `0.5` (25 at render scale `0.67`),
-starting at 20 levels against URP's 9; at `1`, 28 frames (34), starting at 30. So
+starting at 20 levels against URP's 9; at `1`, 31 frames (34), starting at 30. So
 the default holds a still view (a held aim at glossy reflections, a menu scene)
 and softens a fast gun's muzzle flashes on a wall from the third shot: a shooter
 whose flashes and strobes are the point lowers it, or sets `0` for URP's resolve;

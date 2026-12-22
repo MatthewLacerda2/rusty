@@ -9,8 +9,11 @@
 #import numeric
 #import postfx::taa::io::{taa, t_current, t_history, s_linear, t_flicker_history, current, MAX_CAMERAS, MAX_HDR}
 #import postfx::taa::reactive::reactivity
-#import postfx::taa::surface::{Front, frontmost, depth_mismatch, lock_history}
+#import postfx::taa::surface::{Front, frontmost, depth_mismatch}
+#import postfx::taa::clamp::{Box, into_box}
+#import postfx::taa::line as lines
 #import postfx::taa::lock as locks
+#import postfx::taa::memory::{lock_history, packed}
 #import postfx::taa_flicker
 #import postfx::ycocg
 
@@ -75,7 +78,8 @@ struct Pixel {
     frame: Frame,
     uv: vec2<f32>,
     front: Front,
-    line: i32,
+    line: lines::Line,
+    at: vec2<i32>,
 };
 
 @fragment
@@ -129,17 +133,12 @@ fn resolved(pos: vec4<f32>) -> Pixel {
     let uv = pos.xy * taa.size.zw;
     let front = frontmost(p);
     let frame = Frame(here, Box(lo, hi), whole, 1.0, reactivity(p, front.own.y));
-    var line = locks::NO_LINE;
-    if (locks::apart(whole.lo.x, whole.hi.x)) {
-        line = locks::line_through(&lumas, 5);
+    var line = lines::NOWHERE;
+    if (lines::apart(whole.lo.x, whole.hi.x)) {
+        line = lines::line_through(&lumas, 5, p);
     }
-    return Pixel(frame, uv, front, line);
+    return Pixel(frame, uv, front, line, p);
 }
-
-struct Box {
-    lo: vec3<f32>,
-    hi: vec3<f32>,
-};
 
 struct Frame {
     here: vec4<f32>,
@@ -194,7 +193,10 @@ fn past_of(px: Pixel) -> Past {
     }
     let inside = all(abs(prev_uv - 0.5) <= vec2<f32>(0.5));
     if (taa.knobs.z < 0.5 || !inside || !numeric::finite3(sampled)) {
-        let first = locks::fresh(select(locks::NO_LINE, px.line, lockable(px)));
+        var first = locks::NONE;
+        if (lockable(px)) {
+            first = locks::fresh(px.line);
+        }
         return Past(prev_uv, vec3<f32>(0.0), vec2<f32>(0.0), 0.0, first, false);
     }
     let change = change_of(px.front.motion, prev_uv, px.front.near);
@@ -203,7 +205,7 @@ fn past_of(px: Pixel) -> Past {
     var held = locks::NONE;
     if (lockable(px) && change.y <= 0.0) {
         let range = vec2<f32>(px.frame.whole.lo.x, px.frame.whole.hi.x);
-        held = locks::next(lock_history(prev_uv), range, px.line);
+        held = locks::next(lock_history(prev_uv, px.line), range, px.line, px.at);
     }
     return Past(prev_uv, raw, change, weight, held, true);
 }
@@ -215,14 +217,22 @@ fn lockable(px: Pixel) -> bool {
 }
 
 fn surface(px: Pixel, past: Past) -> vec2<f32> {
-    return px.front.own + vec2<f32>(0.0, locks::pack(past.lock));
+    return packed(px.front.own, past.lock);
 }
 
-// Clamped to a line in sight, so its light goes out at once.
+// Clamped to a line in sight, so its light goes out at once, and out of sight to the light the
+// lock knows. More than either is a flash's.
 fn locked_history(px: Pixel, past: Past) -> vec3<f32> {
     let whole = px.frame.whole;
-    return select(past.raw, clamp(past.raw, whole.lo, whole.hi), locks::in_sight(past.lock));
+    if (locks::in_sight(past.lock)) {
+        let washed = past.raw.x > WASHED * whole.hi.x;
+        return select(clamp(past.raw, whole.lo, whole.hi), into_box(past.raw, px.frame.box), washed);
+    }
+    let earned = select(0.0, locks::light_of(past.lock), locks::is_bright(past.lock));
+    return past.raw * min(1.0, max(whole.hi.x, earned) / max(past.raw.x, 1e-6));
 }
+
+const WASHED: f32 = 1.1;
 
 fn mixed(frame: Frame, history: vec3<f32>, weight: f32, in_light: bool) -> vec4<f32> {
     let center = ycocg::from_rgb(frame.here.rgb);
@@ -243,7 +253,7 @@ fn blend(px: Pixel) -> ResolveOut {
     let locked = locks::holds(past.lock);
     let boxed = into_box(past.raw, px.frame.box);
     let history = select(boxed, locked_history(px, past), locked);
-    return ResolveOut(mixed(px.frame, history, past.weight, locked && past.lock.bright), surface(px, past));
+    return ResolveOut(mixed(px.frame, history, past.weight, locked && past.lock.steady && locks::is_bright(past.lock)), surface(px, past));
 }
 
 fn blend_held(px: Pixel) -> HeldOut {
@@ -260,25 +270,8 @@ fn blend_held(px: Pixel) -> HeldOut {
     let calm = vec3<f32>(held, boxed.yz * select(0.0, held / boxed.x, boxed.x > 1e-6));
     let locked = locks::holds(past.lock);
     let history = select(calm, locked_history(px, past), locked);
-    let color = mixed(px.frame, history, past.weight, locked && past.lock.bright);
+    let color = mixed(px.frame, history, past.weight, locked && past.lock.steady && locks::is_bright(past.lock));
     return HeldOut(color, surface(px, past), taa_flicker::texel(luma, f));
-}
-
-const FLAT_BOX_MIN_HALF_EXTENT: f32 = 6.1e-5;
-
-// URP's `ClipToAABBCenter` (Playdead's) keeps hue where a clamp would shift it.
-fn into_box(h: vec3<f32>, box: Box) -> vec3<f32> {
-    let lo = box.lo;
-    let hi = box.hi;
-    if (taa.levels.x < 3.0) {
-        return clamp(h, lo, hi);
-    }
-    let center = 0.5 * (hi + lo);
-    let extents = max(0.5 * (hi - lo), vec3<f32>(FLAT_BOX_MIN_HALF_EXTENT));
-    let offset = h - center;
-    let unit = abs(offset / extents);
-    let most = max(unit.x, max(unit.y, unit.z));
-    return select(h, center + offset / most, most > 1.0);
 }
 
 const BLACKMAN_HARRIS_FIT_EXPONENT: f32 = -2.29;
@@ -339,9 +332,9 @@ fn upscaled(pos: vec4<f32>) -> Pixel {
     let front = frontmost(base);
     // Trusted to its nearest sample's weight: a far one only nudges it.
     let frame = Frame(here, Box(lo, hi), whole, nearest, reactivity(base, front.own.y));
-    var line = locks::NO_LINE;
-    if (locks::apart(whole.lo.x, whole.hi.x)) {
-        line = locks::line_around(at + shift);
+    var line = lines::NOWHERE;
+    if (lines::apart(whole.lo.x, whole.hi.x)) {
+        line = lines::line_around(at + shift);
     }
-    return Pixel(frame, uv, front, line);
+    return Pixel(frame, uv, front, line, base);
 }

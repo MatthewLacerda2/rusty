@@ -2,7 +2,7 @@
 #define_import_path postfx::taa::surface
 
 #import numeric
-#import postfx::taa::lock as locks
+#import postfx::taa::memory::{bits_of, LAST_CAMERA}
 #import postfx::taa::io::{taa, t_velocity, t_surface_history, MAX_CAMERAS, MAX_HDR}
 
 struct Front {
@@ -59,17 +59,17 @@ fn surface_of(p: vec2<i32>, t: vec4<f32>) -> vec2<f32> {
     let uv = (vec2<f32>(p) + 0.5) / vec2<f32>(textureDimensions(t_velocity));
     let ndc = (uv * 2.0 - 1.0) * vec2<f32>(1.0, -1.0);
     let side = ndc * lens.xy * mix(1.0, t.z, lens.z);
-    return vec2<f32>(min(length(vec3<f32>(side, t.z)), MAX_HDR), t.w);
+    return vec2<f32>(min(length(vec3<f32>(side, t.z)), MAX_HDR), min(t.w, f32(LAST_CAMERA)));
 }
 
 // Across cameras, by stack order: a higher camera's surface gone (a gun bobbing off a
 // wall) is a reveal, one arriving is not.
 fn reveal_gap(then: vec2<f32>, now: vec2<f32>) -> f32 {
-    let camera = floor(then.y);
+    let camera = f32(bits_of(then.y) >> 12u);
     if (camera != now.y) {
         return select(0.0, MAX_HDR, camera > now.y);
     }
-    return max(now.x - then.x, 0.0) / max(then.x, 1e-4);
+    return max(now.x - abs(then.x), 0.0) / max(abs(then.x), 1e-4);
 }
 
 // FSR2's depth clip: the least gap in its 3×3, so a sub-pixel wire the jitter moved
@@ -87,10 +87,4 @@ fn depth_mismatch(at: vec2<f32>, now: vec2<f32>) -> f32 {
         }
     }
     return best;
-}
-
-fn lock_history(prev_uv: vec2<f32>) -> locks::Lock {
-    let last = vec2<i32>(textureDimensions(t_surface_history)) - 1;
-    let at = clamp(vec2<i32>(floor(prev_uv * taa.size.xy)), vec2<i32>(0), last);
-    return locks::unpack(textureLoad(t_surface_history, at, 0).y);
 }
