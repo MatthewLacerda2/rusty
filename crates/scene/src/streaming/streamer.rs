@@ -9,7 +9,7 @@ use super::WorldManifest;
 use crate::runtime::loads::LoadMode;
 use crate::Scene;
 
-/// Play only: Play, Stop and another `"Single"` load close it.
+/// Play only: Stop and another `"Single"` load close it.
 #[derive(Debug, Default)]
 pub struct Streaming {
     pub(super) world: Option<OpenWorld>,
@@ -40,7 +40,7 @@ impl Streaming {
         if !scene.is_playing() {
             return Err("the world streamer runs only in Play".to_string());
         }
-        if scene.streaming.world.is_some() {
+        if scene.loads.streaming.world.is_some() {
             return Err("a world is already open: close it first".to_string());
         }
         let world = WorldManifest::load(project, manifest)?;
@@ -49,7 +49,7 @@ impl Streaming {
         let base = at(&world.base);
         let pieces = world.pieces.iter().map(|p| at(&p.scene)).collect();
         scene.loads.request_in(base.clone(), LoadMode::Single);
-        scene.streaming.world = Some(OpenWorld {
+        scene.loads.streaming.world = Some(OpenWorld {
             manifest: world,
             base,
             paths: pieces,
@@ -65,7 +65,7 @@ impl Streaming {
 
     pub fn set_source(scene: &mut Scene, id: u32) -> Result<(), String> {
         let exists = scene.world.contains(id);
-        let world = scene.streaming.world.as_mut().ok_or(NOT_OPEN)?;
+        let world = scene.loads.streaming.world.as_mut().ok_or(NOT_OPEN)?;
         if !exists {
             return Err(format!("no entity {id} to stream around"));
         }
@@ -75,7 +75,7 @@ impl Streaming {
 
     /// Metres from a piece's box.
     pub fn set_range(scene: &mut Scene, load: f32, unload: f32) -> Result<(), String> {
-        let world = scene.streaming.world.as_mut().ok_or(NOT_OPEN)?;
+        let world = scene.loads.streaming.world.as_mut().ok_or(NOT_OPEN)?;
         if load.is_nan() || unload.is_nan() || load < 0.0 || unload < 0.0 {
             return Err(format!(
                 "ranges must be numbers of 0 or more, not {load} and {unload}"
@@ -91,7 +91,7 @@ impl Streaming {
     }
 
     pub fn loaded(scene: &Scene) -> Result<Vec<String>, String> {
-        let world = scene.streaming.world.as_ref().ok_or(NOT_OPEN)?;
+        let world = scene.loads.streaming.world.as_ref().ok_or(NOT_OPEN)?;
         let mut paths: Vec<String> = world
             .loaded
             .keys()
@@ -103,7 +103,7 @@ impl Streaming {
 
     /// The base and other scenes stay. An unload returns the active path.
     pub fn close(scene: &mut Scene) -> Result<Option<Option<String>>, String> {
-        let world = scene.streaming.world.take().ok_or(NOT_OPEN)?;
+        let world = scene.loads.streaming.world.take().ok_or(NOT_OPEN)?;
         for &op in world.pending.values() {
             scene.loads.cancel(op);
         }
@@ -127,27 +127,6 @@ impl Streaming {
     pub(crate) fn forget(&mut self, id: u32) {
         if let Some(world) = self.world.as_mut() {
             world.source = world.source.filter(|&s| s != id);
-        }
-    }
-
-    /// For the field inventory.
-    pub(crate) fn stand_in(source: u32) -> Self {
-        Self {
-            world: Some(OpenWorld {
-                manifest: WorldManifest {
-                    base: String::new(),
-                    cell: glam::Vec3::ONE,
-                    pieces: Vec::new(),
-                },
-                base: String::new(),
-                paths: Vec::new(),
-                opening: false,
-                source: Some(source),
-                ranges: None,
-                loaded: BTreeMap::new(),
-                pending: BTreeMap::new(),
-                failed: BTreeSet::new(),
-            }),
         }
     }
 }

@@ -105,8 +105,6 @@ pub const MARKS: &[Mark] = marks! {
     "pending_destroy" => |s, b| s.pending_destroy.push(b), s.pending_destroy.contains(&b);
     "playing" => |s, _| s.playing = true, s.is_playing();
     "loads" => |s, _| s.loads.request("marked.scene".into()), s.loads.has_pending();
-    "streaming" => |s, b| s.streaming = crate::streaming::Streaming::stand_in(b),
-        s.streaming.source() == Some(b);
     "loaded" => |s, b| {
             s.loaded.tag(b, 7);
             s.loaded.persistent.insert(b);

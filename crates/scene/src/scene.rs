@@ -52,8 +52,6 @@ pub struct Scene {
     pub pending_destroy: Vec<u32>,
     pub(crate) playing: bool,
     pub loads: crate::runtime::loads::SceneLoads,
-    /// The open streamed world, in Play only.
-    pub streaming: crate::streaming::Streaming,
     /// The scene files loaded into the World and which one each root belongs to.
     pub loaded: crate::runtime::membership::LoadedScenes,
     pub debug_lines: crate::runtime::debug_lines::DebugLines,
@@ -111,7 +109,6 @@ impl Default for Scene {
             pending_destroy: Vec::new(),
             playing: false,
             loads: Default::default(),
-            streaming: Default::default(),
             loaded: Default::default(),
             debug_lines: Default::default(),
             shader_time: 0.0,

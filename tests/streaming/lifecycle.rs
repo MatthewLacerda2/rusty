@@ -35,7 +35,7 @@ fn open_and_walk(cell: &mut Cell) -> Result<(), String> {
 
 fn nothing_left(cell: &Cell) -> Result<(), String> {
     let scene = cell.scene().borrow();
-    if scene.streaming.is_open() || scene.loads.has_pending() {
+    if scene.loads.streaming.is_open() || scene.loads.has_pending() {
         return Err("the streamer or a load is still there".to_string());
     }
     match ["Box0", "Box1"]

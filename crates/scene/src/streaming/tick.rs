@@ -13,7 +13,7 @@ use crate::Scene;
 impl Streaming {
     /// An unload returns the active path.
     pub fn tick(scene: &mut Scene) -> Option<Option<String>> {
-        let mut world = scene.streaming.world.take()?;
+        let mut world = scene.loads.streaming.world.take()?;
         if world.opening && !scene.loads.is_pending(&world.base) {
             log::warn!(
                 "[Scene] streaming: the base {} did not load, so the world is closed",
@@ -26,13 +26,13 @@ impl Streaming {
             world.settle(scene);
             active = world.stream(scene);
         }
-        scene.streaming.world = Some(world);
+        scene.loads.streaming.world = Some(world);
         active
     }
 
     /// True until the next tick.
     pub fn activated(scene: &Scene) -> bool {
-        scene.streaming.world.as_ref().is_some_and(|world| {
+        scene.loads.streaming.world.as_ref().is_some_and(|world| {
             let done = |&op: &u32| scene.loads.status(op) == Some(LoadStatus::Done);
             world.pending.values().any(done)
         })
@@ -40,13 +40,13 @@ impl Streaming {
 
     /// Only the open world's base keeps the streamer.
     pub fn on_single_load(scene: &mut Scene, path: &str, survivors: &BTreeSet<u32>) {
-        let Some(mut world) = scene.streaming.world.take() else {
+        let Some(mut world) = scene.loads.streaming.world.take() else {
             return;
         };
         if world.opening && world.base == path {
             world.opening = false;
             world.source = world.source.filter(|id| survivors.contains(id));
-            scene.streaming.world = Some(world);
+            scene.loads.streaming.world = Some(world);
             return;
         }
         for &op in world.pending.values() {

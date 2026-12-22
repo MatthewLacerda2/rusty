@@ -95,6 +95,7 @@ pub struct SceneLoads {
     status: BTreeMap<u32, LoadStatus>,
     /// The waiting operation's progress, 0 to 100 percent, as the host last published it.
     loaded: u8,
+    pub streaming: crate::streaming::Streaming,
 }
 
 impl SceneLoads {

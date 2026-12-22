@@ -99,7 +99,7 @@ fn closing_unloads_what_it_loaded_and_leaves_the_base_and_other_scenes() {
     );
     city.walk_to(Vec3::new(15.0, 0.0, 5.0));
     city.step(6);
-    city.with(|s| Streaming::close(s)).unwrap();
+    city.with(Streaming::close).unwrap();
     city.step(1);
     assert!(!city.has("Box0") && !city.has("Box1") && !city.has("Box2"));
     assert!(city.has("Walker") && city.has("Extra"));

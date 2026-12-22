@@ -17,7 +17,7 @@ fn open_and_the_ranges_refuse_what_they_cannot_hold() {
     assert!(refusal(open("missing.world.json")).contains("missing.world.json"));
     let closed = refusal(city.with(|s| Streaming::set_range(s, 1.0, 2.0)));
     assert!(closed.contains("no world is open"), "{closed}");
-    assert!(city.with(|s| Streaming::close(s)).is_err());
+    assert!(city.with(Streaming::close).is_err());
     open("city.world.json").unwrap();
     assert!(refusal(open("city.world.json")).contains("already open"));
     for (load, unload) in [(2.0, 2.0), (3.0, 1.0), (-1.0, 2.0), (f32::NAN, 2.0)] {
@@ -40,7 +40,7 @@ fn a_destroyed_source_holds_what_is_loaded_until_another_is_set() {
     city.lua("Scene.DestroyEntity(Scene.FindEntityByName('Walker'))");
     city.step(10);
     assert_eq!(city.loaded(), held);
-    assert_eq!(city.with(|s| s.streaming.source()), None);
+    assert_eq!(city.with(|s| s.loads.streaming.source()), None);
     city.lua("local w = Scene.CreateEntity('Walker'); Transform.SetPosition(w, 45, 0, 5)");
     let walker = city.entity("Walker");
     city.with(|s| Streaming::set_source(s, walker)).unwrap();
@@ -78,7 +78,7 @@ fn a_single_load_of_another_scene_closes_the_world_and_drops_its_queued_pieces()
     city.lua(&format!("Scene.Load('{other}')"));
     city.step(10);
     assert!(city.has("Other") && !city.has("Box0"));
-    assert!(!city.with(|s| s.streaming.is_open() || s.loads.has_pending()));
+    assert!(!city.with(|s| s.loads.streaming.is_open() || s.loads.has_pending()));
 }
 
 #[test]
@@ -102,5 +102,5 @@ fn a_base_that_fails_to_load_closes_the_world() {
     city.with(|s| Streaming::open(s, &dir, "city.world.json"))
         .unwrap();
     city.step(3);
-    assert!(!city.with(|s| s.streaming.is_open()));
+    assert!(!city.with(|s| s.loads.streaming.is_open()));
 }
