@@ -223,7 +223,14 @@ is in the PR, the rest of the branch can go to the cloud. **A bug seen only in t
 real case** (the operator's scene, this machine's driver, a load measurement) gets
 that check on the branch's first implementation, before its independent review:
 a primitive reproduction can pass while the real case still fails, and each review
-round spent before the check may be polishing the wrong fix. Local builds: check
+round spent before the check may be polishing the wrong fix. **So does a pull request
+that changes the GPU's work per frame**: its brief tells the coder to end on a draft
+that says *waiting for the desktop*; the local session runs `make bench-ab` and
+`make test-gpu` on it, posts the rows, then readies it (the hook's escape, naming the
+coder's stamps) or briefs a round. lavapipe shows the picture is right, never what it
+costs. **Work that runs on the CPU alone is measured in the container**, before and
+after; it owes a desktop row only where the container's figure is over two thirds of its
+limit. Local builds: check
 `free -g` and `df -h` first, and give each heavy build half the cores
 (`CARGO_BUILD_JOBS`) when another may overlap it. Never run `cargo mutants`
 locally during a batch. A local coder is briefed like a cloud one: post the
