@@ -149,6 +149,20 @@ impl World {
         self.awaited.clear();
     }
 
+    pub fn adopt(&mut self, staged: World) -> World {
+        let mut changes = self.changes.take();
+        changes.new_epoch();
+        changes.reset_scratch();
+        let writes = self.writes.wrapping_add(staged.writes).wrapping_add(1);
+        let changes = changes.into();
+        let adopted = World {
+            changes,
+            writes,
+            ..staged
+        };
+        std::mem::replace(self, adopted)
+    }
+
     pub fn contains(&self, id: u32) -> bool {
         self.handles.get(id).is_some()
     }

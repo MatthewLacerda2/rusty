@@ -91,9 +91,46 @@ pub fn apply_scene_data(scene: &mut Scene, data: SceneData) {
     scene.loaded.origin.focus = None;
 }
 
-pub fn apply_rehydrated(scene: &mut Scene, mut document: RehydratedScene) {
+pub fn apply_rehydrated(scene: &mut Scene, document: RehydratedScene) {
+    adopt(scene, staged(document));
+}
+
+pub fn staged(mut document: RehydratedScene) -> Scene {
+    let mut scene = Scene::new();
     drop_dead_lightmaps(document.data_mut());
-    apply(scene, document, true);
+    apply(&mut scene, document, true);
+    scene
+}
+
+pub(crate) fn adopt(scene: &mut Scene, mut staged: Scene) {
+    // Newer than any live one.
+    for (name, entry) in &mut staged.meshes {
+        if scene.meshes.contains_key(name) {
+            entry.revision = rusty_components::MeshRevision::next();
+        }
+    }
+    drop_old_world(scene);
+    scene.world.adopt(staged.world);
+    scene.cameras.retain(|_| false);
+    scene.mesh_reads.at = staged.mesh_reads.at;
+    scene.materials = staged.materials;
+    scene.meshes = staged.meshes;
+    scene.selected_entity_id = staged.selected_entity_id;
+    scene.skybox_path = staged.skybox_path;
+    scene.ambient_color = staged.ambient_color;
+    scene.ambient_intensity = staged.ambient_intensity;
+    scene.ambient = staged.ambient;
+    scene.nav_settings = staged.nav_settings;
+    scene.fog = staged.fog;
+    scene.sky = staged.sky;
+    scene.layers = staged.layers;
+    scene.collision_matrix = staged.collision_matrix;
+    scene.probes = staged.probes;
+    scene.reflection_probes = staged.reflection_probes;
+    scene.inspected_reflection_probe = None;
+    scene.lightmaps = staged.lightmaps;
+    scene.lighting_settings = staged.lighting_settings;
+    scene.sync_scene_meshes();
 }
 
 pub fn apply_world_data(scene: &mut Scene, data: SceneData) {
@@ -128,7 +165,7 @@ fn drop_old_world(scene: &mut Scene) {
     }
 }
 
-/// Stop keeps camera entries whose ids came back; a document load drops them all.
+/// Stop keeps camera entries whose ids came back.
 fn insert_entities(scene: &mut Scene, data: &mut SceneData, from_disk: bool) {
     for entity in std::mem::take(&mut data.entities) {
         scene.world.insert_entity(entity);

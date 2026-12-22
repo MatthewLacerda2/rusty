@@ -305,8 +305,9 @@ scene with the scene file at `path` (`"Single"`, the default mode). `Scene.Load(
 #### Loading in the background (#2123)
 
 **`Scene.LoadAsync(path)`** is Unity's `SceneManager.LoadSceneAsync`: the next scene
-is read, its meshes rebuilt, its sidecars read and its navmesh baked (when none is
-saved) off the tick, while the current scene keeps running and drawing; then it is
+is read, its meshes rebuilt, its sidecars read, its entities, physics world and
+navmesh built off the tick (the navmesh baked when none is saved), while the current
+scene keeps running and drawing; then it is
 swapped in at a tick's tail exactly as `Scene.Load` swaps — same unload lifecycle,
 same `DontDestroyOnLoad` survivors, same world. It returns an **operation id**: rusty's
 namespaces hand out ids, not objects, so Unity's `AsyncOperation` is polled through

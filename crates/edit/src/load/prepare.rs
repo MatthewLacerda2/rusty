@@ -1,6 +1,9 @@
 use rusty_scene::lighting::io::{read_lighting_sidecar, LightingFile};
 use rusty_scene::nav_settings::{read_navmesh, NavmeshFile};
 use rusty_scene::serialize::{RehydratedScene, SceneData};
+use rusty_scene::Scene;
+
+pub use crate::serialize::staged;
 
 pub struct SceneSidecars {
     pub(super) navmesh: NavmeshFile,
@@ -15,8 +18,8 @@ impl SceneSidecars {
         }
     }
 
-    pub fn has_navmesh(&self) -> bool {
-        self.navmesh.has_bytes()
+    pub fn saved_navmesh(&self) -> Option<std::sync::Arc<[u8]>> {
+        self.navmesh.bytes()
     }
 }
 
@@ -26,6 +29,8 @@ pub struct PreparedScene {
     pub(super) document: RehydratedScene,
     pub(super) sidecars: SceneSidecars,
     pub(super) baked_navmesh: Option<Vec<u8>>,
+    /// `document` staged, for the swap to adopt.
+    pub(super) staged: Option<Box<Scene>>,
 }
 
 impl PreparedScene {
@@ -35,6 +40,7 @@ impl PreparedScene {
             document,
             sidecars,
             baked_navmesh: None,
+            staged: None,
         }
     }
 
@@ -52,6 +58,13 @@ impl PreparedScene {
         self.document.data()
     }
 
+    /// Does the swap's work on the entities now, on the calling thread.
+    pub fn stage(&mut self) -> &mut Scene {
+        let document = &self.document;
+        let staged = (self.staged).get_or_insert_with(|| Box::new(staged(document.clone())));
+        staged
+    }
+
     pub fn set_baked_navmesh(&mut self, bytes: Vec<u8>) {
         self.baked_navmesh = Some(bytes);
     }
@@ -59,10 +72,4 @@ impl PreparedScene {
     pub fn take_baked_navmesh(&mut self) -> Option<Vec<u8>> {
         self.baked_navmesh.take()
     }
-}
-
-pub fn staged(document: RehydratedScene) -> rusty_scene::Scene {
-    let mut scene = rusty_scene::Scene::new();
-    crate::serialize::apply_rehydrated(&mut scene, document);
-    scene
 }
