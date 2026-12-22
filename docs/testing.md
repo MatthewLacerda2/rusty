@@ -634,15 +634,17 @@ Where they actually run is not uniform, and it is worth knowing before you rely 
 | CI job | Adapter | GPU tests |
 |---|---|---|
 | `build-test (dev, k/4)` (ubuntu) | Mesa **lavapipe** (software Vulkan, #489) | run, on the CPU |
-| `build-test (default, 1/1)` (ubuntu) | lavapipe | compiled, not run, but the canary |
+| `build-test (default, 1/1)` (ubuntu) | lavapipe | compiled, not run, but the canary and the warm-up's count |
 | `make test-gpu` (the operator's desktop) | a real GPU | run, against real VRAM; not CI |
 
 ### Which suite runs the GPU tests
 The `dev` suite (#2352). The default-feature suite, `make test`'s first pass and CI's
-`build-test (default, 1/1)`, runs nextest with `-E 'not group(gpu*)'` (the Makefile's
-`DEFAULT_SUITE`, `make test-explore`'s default pass too): it **compiles every test
+`build-test (default, 1/1)`, runs nextest with the Makefile's `DEFAULT_SUITE`
+(`make test-explore`'s default pass too), `-E 'not group(gpu*) | test(=…)'`: it **compiles every test
 target** of the default build, so a default-only build break still fails, and runs
-every test except the `gpu` group. `--features dev` only adds to the default
+every test except the `gpu` group, but for the one GPU test it names, the pipeline
+warm-up's count (`gpu::pipelines::lazy_tests`): the list it counts leaves the `dev`-only
+view modes out, so each suite has its own number. `--features dev` only adds to the default
 features, so the `dev` run builds and draws each of those GPU tests too; what it
 cannot see is code that exists only *without* `dev`. So the split rests on `dev`
 only *adding* code, and the `gpu-default-only` lint (`docs/linting.md`) checks the
@@ -1514,14 +1516,17 @@ every binary's open makes them.
   - `rss_peak_mb`: the process's peak resident memory (`VmHWM`); beside it
     `heap_in_use_mb` and `heap_held_mb`, the allocator's own count at the run's end
     (glibc's `mallinfo2`; absent elsewhere): what live allocations use and what it
-    holds from the system, so a gap between them is freed memory it keeps;
+    holds from the system, so a gap between them is freed memory it keeps.
+    `heap_idle_mb` is what is in use once the GPU has finished the run's frames, what
+    they dropped freed;
   - `stream.count.<what>`: texture mip streaming over the whole run, the load's
     frame included (`docs/api/Texture.md`, *Mip streaming*): `reads` (files read to
     grow or restore a texture, installed or not), `rereads` (installed reads of a
     texture an earlier installed read had already grown: shrunk and grown back),
     `levels_read` (the top levels the installed reads brought back), `read_mb` (the
-    texels they handed over: a compressed cache's levels, or an image decoded whole)
-    and `shrinks` (textures re-made smaller); zero with streaming off;
+    texels they handed over: a compressed cache's levels, or an image decoded whole),
+    `shrinks` (textures re-made smaller) and `in_flight` (reads at the run's end, each
+    holding its texture decoded); zero with streaming off;
   - with a navmesh: `nav_mb` (what it holds in memory: the polygons, the links
     landed on them, the island map), `nav_file_mb` (its saved bytes), `nav_tile_rebuild_ms`
     (the tile with the most polygons rebuilt from the colliders, as a door opening there

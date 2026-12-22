@@ -1356,19 +1356,28 @@ Texture.Bake({
 ### Mip streaming
 
 A texture a material draws is not always resident whole: with the running quality
-preset's `texture_streaming` on (every seeded preset), the renderer keeps of each
-only the mip levels its largest use on screen needs, and fewer when the textures pass
-the preset's budget, Unity's *Mipmap Streaming*. Each frame it measures every visible
-object's on-screen height (the camera's frustum and size cull, no GPU feedback), in
-the pixels its texture is sampled at, and gives each texture the levels that height
-needs, plus one. Under TAA the materials sample with a mip bias, which the need follows:
+preset's `texture_streaming` on (every seeded preset), the textures share the preset's
+budget by what each one's largest use on screen needs, Unity's *Mipmap Streaming*. As in
+Unity, a texture keeps the levels it has until the budget is short. Each frame the
+renderer measures every visible object's on-screen height (the camera's frustum and size
+cull, no GPU feedback), in the pixels its texture is sampled at: a texture needs the
+levels that height shows, plus one, and one drawn with fewer grows back to them. Under
+TAA the materials sample with a mip bias, which the need follows:
 upscaling from a lower render scale samples at the output's levels, and the camera's
 `taa_mip_bias` adds its own (−1 keeps one level more, +1 one fewer). A 1024² map on an object
-40 pixels tall keeps the 128² level and below. A texture falls back only when two
-levels over its need, so a camera moving to and fro does not re-make it every frame.
-Over the budget, the textures farthest from needing their top levels lose them first:
-those nothing drew this frame, then those whose levels most outsize what is drawn. A texture nothing has seen
-since keeps what it has until the budget asks.
+40 pixels tall needs the 128² level and below.
+
+When there is no room, the textures farthest from needing their top levels lose them
+first: those not drawn lately, a level each in turn, then those whose levels most outsize
+what is drawn. Two rules keep textures from being shrunk and read back over and over:
+
+- **A level moves only from a texture at least two levels better off** than the one that
+  grows, each measured against its own need. It does not move back until the needs
+  themselves change by as much, about twice the size on screen.
+- **A texture's largest use stands for 120 drawn frames** (two seconds at 60 fps) after
+  it. A glance away and back does not free what was looked at. The price: when the
+  budget cannot hold both, a texture turned to may stay a level or two short until what
+  was behind the camera has been out of view that long, then it reaches its level.
 
 Leaving levels out is a GPU copy, in the frame; bringing them back reads them from the
 import cache's copy (the `.bctex`, skipping the levels above) or the image, on a
@@ -1392,13 +1401,16 @@ simulation never sees which levels are resident, so determinism is untouched.
 - **Host memory.** A read holds its texture decoded until it is re-made, at most four
   at once; a source image (no import cache) is decoded at its full size whatever
   levels the read skips, so streaming's own peak is about four of the largest such
-  decodes. Freed, a decode goes back to the system: every renderer pins glibc's mmap
+  decodes. Nothing else outlives a read or a shrink: on lavapipe, 180 re-reads of
+  1024² images left the heap in use within 1 MiB of where it was once none was in
+  flight. What a GPU's driver keeps of its own per texture is not covered by that.
+  Freed, a decode goes back to the system: every renderer pins glibc's mmap
   threshold at 128 KiB (`rusty_render::return_large_frees`), which glibc otherwise
   raises to the largest block freed so far and keeps later ones in its heap. On
   lavapipe, 18 reads of three 2048² images left the heap holding 48 MiB more freed
   memory without the pin, none with it. `make bench-scenes` shows what the reads did
   (`stream.count.*`) and what the heap holds at the run's end (`heap_in_use_mb`,
-  `heap_held_mb`).
+  `heap_held_mb`, and `heap_idle_mb` once the GPU has finished).
 - **A headless renderer** (the GPU tests, `capture`, the bakes) streams nothing, so
   an image it renders never depends on when a read came back; `make bench-scenes`
   streams as a window does, and `--set texture_streaming.active=false` measures the

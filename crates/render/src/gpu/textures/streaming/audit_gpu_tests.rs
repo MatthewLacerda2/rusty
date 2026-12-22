@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::gpu_tests::{boxes, dropped, gradient, settle, RES};
+use super::gpu_tests::{boxes, dropped, gradient, settle, starve, RES};
 use crate::gpu::textures::compressed::FEATURE;
 
 #[test]
@@ -13,7 +13,7 @@ fn gpu_a_streamed_down_texture_is_audited_at_the_size_it_loads() {
     let file = map.file().expect("a file");
     let cache = rusty_asset::texture_import::cache_file(&file).expect("a cache path");
     let _ = std::fs::remove_file(cache);
-    settle(&mut r, &boxes(&[(&map, 150.0)]), RES, &[&map]);
+    starve(&mut r, &boxes(&[(&map, 150.0)]), RES, &[&map]);
     assert!(dropped(&r, &map) >= 4, "far: down to a few texels a side");
     if !r.device.features().contains(FEATURE) {
         return;
@@ -33,7 +33,7 @@ fn gpu_streaming_counts_a_second_read_of_a_map_as_a_reread() {
     let map = gradient("stream_counted", 64);
     let (far, near) = (boxes(&[(&map, 150.0)]), boxes(&[(&map, 2.0)]));
     for _ in 0..2 {
-        settle(&mut r, &far, RES, &[&map]);
+        starve(&mut r, &far, RES, &[&map]);
         settle(&mut r, &near, RES, &[&map]);
     }
     let counts = r.stream_counts();
