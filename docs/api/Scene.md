@@ -244,7 +244,9 @@ scene with the scene file at `path` (`"Single"`, the default mode). `Scene.Load(
   would, in the same order (children before parents). Its timers and coroutines stop, its sounds stop, and UI focus, hover
   and press state on it is dropped. Physics and the navmesh are rebuilt from the
   new scene. The new scene's scripts `Awake` / `OnEnable` / `Start` at the head
-  of the next tick, before any `Update` — like spawned entities.
+  of the next tick, before any `Update` — like spawned entities. Scripts their
+  `Start`s attach (a widget from `UI.Create`, `AddScript`) load and wake before that
+  `Update` too, as on entering Play, after a load of either mode.
 - **`Scene.DontDestroyOnLoad(id)`** keeps the entity **and its children** alive
   across loads — the music player, the game manager, the persistent HUD canvas.
   Survivors keep their **ids**, components and running scripts, timers and
