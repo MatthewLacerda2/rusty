@@ -74,7 +74,21 @@ impl ScriptManager {
         });
     }
 
+    /// A scene load joined its entities to the World.
+    pub fn note_scene_load(&mut self) {
+        self.scene_joined = true;
+    }
+
+    /// The tick's init phase. After a scene load it runs a second pass, so what the new
+    /// scripts' `Start`s made is awake before the first `Update`, as on entering Play.
     pub fn init_scripts(&mut self) {
+        self.init_pass();
+        if std::mem::take(&mut self.scene_joined) {
+            self.init_pass();
+        }
+    }
+
+    fn init_pass(&mut self) {
         self.load_new_scripts();
         self.dispatch_disabled();
         self.dispatch_pending(|i| !i.awoken, AWAKE, |i| i.awoken = true);

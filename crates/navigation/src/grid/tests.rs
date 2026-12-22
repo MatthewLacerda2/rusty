@@ -124,3 +124,17 @@ fn a_tile_side_is_a_whole_number_of_cells_from_16() {
     assert_eq!(tile_side(-3.0, 1.0), 32);
     assert_eq!(tile_side(1e9, 0.25), MAX_TILE_SIDE, "Unity's ceiling");
 }
+
+#[test]
+fn a_column_s_tile_is_its_floored_quotient_on_any_side() {
+    for side in [16_i32, 100, 128] {
+        let l = Lattice::new((-300, -7), 600, 600, side);
+        for gx in 0..600_i32 {
+            let (x, z) = (gx - 300, gx - 7);
+            let key = (x.div_euclid(side), z.div_euclid(side));
+            assert_eq!(l.key_of(gx, gx), key, "side {side}, column {x}, {z}");
+            let place = z.rem_euclid(side) * side + x.rem_euclid(side);
+            assert_eq!(l.local(gx, gx), place as usize);
+        }
+    }
+}

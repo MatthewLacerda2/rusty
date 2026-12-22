@@ -388,6 +388,8 @@ crate::lifecycle::Matrix::new(|cell| {
   cell; `failures` returns them, for a test of the matrix itself
   (`lifecycle::catches`). A pair whose first event already failed is not run on, and
   a cell two pairs share is reported once.
+- **State that only exists in Play** (the world streamer) is set up with
+  `Matrix::during_play`, run inside every Play the events enter.
 - **Name entities, don't hold ids**, in a check: read by name
   (`scene.find_entity_by_name`), as a load is free to renumber.
 - **Adding an event** is a row in `EVENTS`, a name and a `fn(&mut Cell)` that drives
@@ -1013,18 +1015,19 @@ defaults (`BUDGET` in `tests/gpu/test_games/mod.rs`). The test reaps the `game` 
 itself and reads its user + system time, so a busy machine slows a game's clock but
 not its count. Bare CPU seconds still move with load (a shared SMT core, all-core
 clocks, a contended cache), so the test divides them by a **yardstick**: the median
-CPU time of the engine's own work, 60 ticks of the default scene in a fresh headless
+CPU time of the engine's own work, 240 ticks of the default scene in a fresh headless
 harness (`tests/gpu/test_games/calibrate.rs`), which a test thread samples in slices
-for as long as the game runs, meeting the same load in the same window. A game's CPU
+for as long as the game runs, meeting the same load in the same window. The first tick,
+which bakes the scene's navmesh, is left out: timed, a faster bake would shrink the unit
+and put an unchanged game over its budget, and a slower one would hide a game's growth. A game's CPU
 is mostly its sim's tick, so a slice of the same code meets load as the game does,
 where a synthetic loop met it far harder. The sampler sleeps 1.5 s between slices of
-about 0.16 s (plus an untimed 0.08 s harness build), so it costs about 14% of one core
-beside the game. **The yardstick cancels about four fifths of a machine's load, not
-all**: on an 8-core SMT desktop `runner` reads 238 to 249 yardsticks alone and 277 to
-284 beside a full-parallel cold `cargo build` (1.15×), where its CPU time rose 1.92×
-(before its long run was halved; the heaviest game is now `showroom`, 216 on CI's
-ubuntu, and `BUDGET`'s comment has every count). So the bar of 380 catches a
-regression of about 1.6× on an idle machine and about 1.35× under heavy load.
+about 0.2 s (plus the harness build and that first tick, untimed), so it costs under a fifth
+of one core beside the game. **The yardstick cancels about four fifths of a machine's load, not
+all**: on an 8-core SMT desktop `runner` read 1.15× its yardsticks beside a full-parallel
+cold `cargo build`, where its CPU time rose 1.92×. The bar is one for every game, set by
+the heaviest, `lab` (`BUDGET`'s comment has its count), so the bar of 1,000 catches a
+1.4× regression of `lab` and only a larger one of a lighter game.
 A game over budget fails by name with its CPU time and its yardsticks, so the game
 whose defaults grew is the one made cheaper. Wall time is only a hang guard: a game
 still running after `HANG` (450 s) is killed and fails as hung. CPU time counts every
@@ -1204,7 +1207,10 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   recorded partway through (a change channel that opens late) counts as zero on
   the window's frames before it. Each window samples on its own, so a counter
   first recorded in the firefight window averages over that window's frames and
-  has no row in the quiet window (absent there, not zero). Beyond the
+  has no row in the quiet window (absent there, not zero). A window in which a
+  streamed piece activated (world streaming) also has `stream_activation_max_ms`,
+  the longest tick that activated one, at the reference CPU clock: a piece too
+  big to activate in one tick shows there. Beyond the
   ones named above a counter is **quiet**, in every window: the report file
   (`bench.json`, its `firefight.<row>` rows too, and `<scene>.json`, its rows
   marked `"quiet": true`) holds it always, the printed table only when its average
@@ -1505,9 +1511,11 @@ every binary's open makes them.
   - with a navmesh: `nav_mb` (what it holds in memory: the polygons, the links
     landed on them, the island map), `nav_file_mb` (its saved bytes), `nav_tile_rebuild_ms`
     (the tile with the most polygons rebuilt from the colliders, as a door opening there
-    rebuilds it) and `nav_first_path_ms` (a path corner to corner of the
-    walkable box, the island map built first, as a first path builds it), each taken once
-    after the measured frames;
+    rebuilds it) and its parts, `nav_tile_raster_ms`, `nav_tile_carve_ms` (obstacles and area
+    volumes), `nav_tile_erosion_ms`, `nav_tile_polygons_ms` and `nav_tile_sync_ms` (the tile
+    swapped in, the links landed again), and `nav_first_path_ms` (the first path after that
+    change, corner to corner of the walkable box: the island map repaired, then the search),
+    each taken once after the measured frames;
   - `gpu_mb`: the renderer's GPU memory after the run, once the device has
     freed what the run dropped (the clock probe). Vulkan reads
     it from wgpu's allocator report, the blocks it reserved from the device

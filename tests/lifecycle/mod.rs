@@ -12,6 +12,7 @@ type Check = (&'static str, Box<dyn Fn(&Cell) -> Result<(), String>>);
 pub struct Matrix {
     setup: Box<dyn Fn(&mut Cell)>,
     checks: Vec<Check>,
+    during_play: Option<cell::DuringPlay>,
 }
 
 impl Matrix {
@@ -20,7 +21,14 @@ impl Matrix {
         Self {
             setup: Box::new(setup),
             checks: Vec::new(),
+            during_play: None,
         }
+    }
+
+    /// Run inside every Play the events enter, for state that only exists in Play.
+    pub fn during_play(mut self, run: impl Fn(&mut Cell) -> Result<(), String> + 'static) -> Self {
+        self.during_play = Some(std::rc::Rc::new(run));
+        self
     }
 
     pub fn check(
@@ -48,6 +56,7 @@ impl Matrix {
         let n = events::EVENTS.len();
         for (index, (a, b)) in (0..n).flat_map(|a| (0..n).map(move |b| (a, b))).enumerate() {
             let mut cell = Cell::new(index);
+            cell.during_play = self.during_play.clone();
             (self.setup)(&mut cell);
             if let Err(why) = cell.save() {
                 return vec![format!("the setup's scene did not save: {why}")];

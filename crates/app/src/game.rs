@@ -219,6 +219,9 @@ impl GameWorld {
         // Unity stops play-mode audio at exit; mixer changes are discarded as the scene's are.
         self.resources.audio.borrow_mut().exit_play();
         self.resources.play_hold = None;
+        // The free camera isn't snapshotted.
+        let shifted = self.world.scene.borrow().loaded.origin.offset_f32();
+        self.resources.camera.borrow_mut().position += shifted;
         self.world.scene.borrow_mut().set_playing(false);
         if let Some(snapshot) = self.resources.edit_snapshot.take() {
             snapshot.restore(&mut self.world.scene.borrow_mut());

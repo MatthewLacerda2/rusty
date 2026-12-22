@@ -22,14 +22,14 @@ pub(super) fn level(dir: &std::path::Path) -> String {
 }
 
 /// A loader whose job reports finished only after `after` asks: a worker still running.
-pub(super) struct Late {
+pub struct Late {
     inner: Inline,
     after: u32,
     asked: u32,
 }
 
 impl Late {
-    pub(super) fn new(after: u32) -> Self {
+    pub fn new(after: u32) -> Self {
         Self {
             inner: Inline::default(),
             after,

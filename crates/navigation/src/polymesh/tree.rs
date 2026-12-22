@@ -1,9 +1,9 @@
 //! Detour's `createBVTree`, built from the polygons, never saved.
 
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 use super::detail::tri_height;
-use super::{PolyVert, TilePolyMesh};
+use super::{PolyVert, TilePolyMesh, MAX_POLY_VERTS};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BvNode {
@@ -101,42 +101,52 @@ impl TilePolyMesh {
 
     pub fn closest_point(&self, p: usize, at: Vec3) -> Vec3 {
         let poly = &self.polys[p];
-        let corners: Vec<Vec3> = poly
-            .vertices()
-            .iter()
-            .map(|&v| self.world(self.verts[v as usize]))
-            .collect();
-        let n = corners.len();
-        let inside = (0..n).all(|i| {
-            let (a, b) = (corners[i], corners[(i + 1) % n]);
-            (b.x - a.x) * (at.z - a.z) - (at.x - a.x) * (b.z - a.z) <= 0.0
-        });
-        let flat = match inside {
-            true => glam::Vec2::new(at.x, at.z),
-            false => (0..n)
-                .map(|i| closest_on_segment(corners[i], corners[(i + 1) % n], at))
-                .min_by(|a, b| {
-                    let d = |q: &glam::Vec2| q.distance_squared(glam::Vec2::new(at.x, at.z));
-                    d(a).total_cmp(&d(b))
-                })
-                .unwrap_or(glam::Vec2::new(at.x, at.z)),
-        };
-        let y = self.detail_height(p, flat).unwrap_or(corners[0].y);
+        let mut corners = [Vec3::ZERO; MAX_POLY_VERTS];
+        for (c, &v) in corners.iter_mut().zip(poly.vertices()) {
+            *c = self.world(self.verts[v as usize]);
+        }
+        let flat = closest_flat(&corners[..poly.vertices().len()], at);
+        let y = first_height(self.detail_triangles(p), flat).unwrap_or(corners[0].y);
         Vec3::new(flat.x, y, flat.y)
-    }
-
-    fn detail_height(&self, p: usize, at: glam::Vec2) -> Option<f32> {
-        let xzy = |v: Vec3| (v.x, v.z, v.y);
-        self.detail_triangles(p)
-            .find_map(|[a, b, c]| tri_height(xzy(a), xzy(b), xzy(c), (at.x, at.y)))
     }
 }
 
-fn closest_on_segment(a: Vec3, b: Vec3, p: Vec3) -> glam::Vec2 {
+pub(super) fn holds(corners: &[Vec3], at: Vec3) -> bool {
+    let n = corners.len();
+    (0..n).all(|i| {
+        let (a, b) = (corners[i], corners[(i + 1) % n]);
+        (b.x - a.x) * (at.z - a.z) - (at.x - a.x) * (b.z - a.z) <= 0.0
+    })
+}
+
+/// On XZ, of the convex outline `corners`.
+pub(super) fn closest_flat(corners: &[Vec3], at: Vec3) -> Vec2 {
+    let n = corners.len();
+    let here = Vec2::new(at.x, at.z);
+    if holds(corners, at) {
+        return here;
+    }
+    (0..n)
+        .map(|i| closest_on_segment(corners[i], corners[(i + 1) % n], at))
+        .min_by(|a, b| {
+            let d = |q: &Vec2| q.distance_squared(here);
+            d(a).total_cmp(&d(b))
+        })
+        .unwrap_or(here)
+}
+
+/// Of the first triangle holding `at`.
+pub(super) fn first_height(tris: impl Iterator<Item = [Vec3; 3]>, at: Vec2) -> Option<f32> {
+    let xzy = |v: Vec3| (v.x, v.z, v.y);
+    let mut tris = tris;
+    tris.find_map(|[a, b, c]| tri_height(xzy(a), xzy(b), xzy(c), (at.x, at.y)))
+}
+
+fn closest_on_segment(a: Vec3, b: Vec3, p: Vec3) -> Vec2 {
     let (a, b, p) = (
-        glam::Vec2::new(a.x, a.z),
-        glam::Vec2::new(b.x, b.z),
-        glam::Vec2::new(p.x, p.z),
+        Vec2::new(a.x, a.z),
+        Vec2::new(b.x, b.z),
+        Vec2::new(p.x, p.z),
     );
     let d = b - a;
     let t = match d.length_squared() > 0.0 {
