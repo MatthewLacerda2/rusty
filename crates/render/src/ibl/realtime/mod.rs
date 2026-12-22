@@ -1,17 +1,21 @@
 //! Realtime reflection probes, captured and prefiltered on the GPU into two slots each of the
-//! probe array (shown and back), with no readback. Nothing is allocated without one.
+//! probe array.
 
 mod capture;
+mod live;
+mod owed;
 mod passes;
 mod refresh;
 mod scratch;
+mod slicing;
 mod write;
 
 use std::borrow::Cow;
 
+use self::live::Live;
 use self::scratch::Scratch;
+use self::slicing::Job;
 use super::cubemap::CubeShape;
-use super::reflection_prefilter::mip_count;
 use rusty_scene::lighting::reflection_probe::clamp_resolution;
 use rusty_scene::ReflectionProbe;
 
@@ -24,30 +28,24 @@ pub(crate) struct RealtimeProbes {
     scratch: Option<Scratch>,
     /// What the probes last woke under: a change renders every `OnAwake` probe again.
     woke: Option<refresh::Wake>,
+    job: Option<Job>,
+    /// Refreshes so far.
+    frame: u64,
+    /// `frame` at the editor's last activity.
+    mark: u64,
+    owed: bool,
+    /// The last UI clock.
+    time: Option<f32>,
+    pub(crate) stats: ProbeFrameStats,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Live {
-    index: usize,
-    /// Texels.
-    size: u32,
-    shown: usize,
-    ready: [bool; 2],
-    /// Since it woke: a probe turned realtime, or its scene loaded, Played or Stopped.
-    rendered: bool,
-}
-
-impl Live {
-    fn key(&self, half: usize) -> String {
-        format!("{KEY}{}/{half}/{}", self.index, self.size)
-    }
-
-    fn shape(&self) -> CubeShape {
-        CubeShape {
-            size: self.size,
-            mips: mip_count(self.size),
-        }
-    }
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct ProbeFrameStats {
+    pub faces: u32,
+    /// Due, and given no budget.
+    pub waiting: u32,
+    /// Another draw advances an update.
+    pub pending: bool,
 }
 
 fn probe_size(probe: &ReflectionProbe, default: u32) -> u32 {
@@ -59,23 +57,35 @@ pub(crate) fn is_key(path: &str) -> bool {
 }
 
 impl RealtimeProbes {
-    /// Indices into `Renderer::bindable_probes`.
-    pub(crate) fn set(&mut self, indices: &[usize]) {
-        let kept = |i: &usize| self.live.iter().find(|l| l.index == *i).copied();
-        let fresh = |&index| Live {
+    /// `(index in `bindable_probes`, id)`.
+    pub(crate) fn set(&mut self, probes: &[(usize, u64)]) {
+        let kept = |id| self.live.iter().find(|l| l.id == id).copied();
+        let fresh = |index, id| Live {
             index,
+            id,
+            began: 0,
             size: 0,
             shown: 0,
             ready: [false; 2],
             rendered: false,
+            paired: true,
+            since: None,
+            fade: None,
         };
-        self.live = indices
-            .iter()
-            .map(|i| kept(i).unwrap_or(fresh(i)))
+        self.live = (probes.iter())
+            .map(|&(index, id)| match kept(id) {
+                Some(live) => Live { index, ..live },
+                None => fresh(index, id),
+            })
             .collect();
         if self.live.is_empty() {
             self.scratch = None;
         }
+        self.job = self.job.take().and_then(|mut job| {
+            let id = job.probe.id.get();
+            job.index = self.live.iter().find(|l| l.id == id)?.index;
+            Some(job)
+        });
     }
 
     /// A realtime probe's path becomes its shown cube's key.
@@ -94,7 +104,7 @@ impl RealtimeProbes {
             };
             let size = probe_size(probe, default);
             if size != live.size {
-                (live.size, live.ready) = (size, [false; 2]);
+                (live.size, live.ready, live.fade) = (size, [false; 2], None);
             }
             probe.cubemap_path = live.key(live.shown);
             // Never normalised by the baked light: it shows light the bake never saw.
@@ -133,9 +143,8 @@ impl RealtimeProbes {
     }
 
     pub(crate) fn lost(&mut self, key: &str) {
-        if let Some(at) = self.position(key) {
-            let (i, half) = at;
-            self.live[i].ready[half] = false;
+        if let Some((i, half)) = self.position(key) {
+            (self.live[i].ready[half], self.live[i].fade) = (false, None);
         }
     }
 
@@ -152,14 +161,6 @@ impl RealtimeProbes {
 
     fn live(&self, index: usize) -> Option<&Live> {
         self.live.iter().find(|l| l.index == index)
-    }
-
-    fn show_back(&mut self, index: usize) {
-        if let Some(live) = self.live.iter_mut().find(|l| l.index == index) {
-            live.shown = 1 - live.shown;
-            live.ready[live.shown] = true;
-            live.rendered = true;
-        }
     }
 
     /// Shown first.
@@ -197,3 +198,27 @@ mod mode_tests;
 #[cfg(test)]
 #[path = "baked_tests.rs"]
 mod baked_tests;
+
+#[cfg(test)]
+#[path = "slice_tests.rs"]
+mod slice_tests;
+
+#[cfg(test)]
+#[path = "fade_tests.rs"]
+mod fade_tests;
+
+#[cfg(test)]
+#[path = "held_tests.rs"]
+mod held_tests;
+
+#[cfg(test)]
+#[path = "budget_tests.rs"]
+mod budget_tests;
+
+#[cfg(test)]
+#[path = "shift_tests.rs"]
+mod shift_tests;
+
+#[cfg(test)]
+#[path = "owed_tests.rs"]
+mod owed_tests;

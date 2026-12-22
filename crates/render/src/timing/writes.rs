@@ -49,6 +49,10 @@ impl GpuTimer {
             return None;
         }
         let submit = crate::gpu::commands::pair_tag();
+        let (pass, part) = match self.charged.get() {
+            Some(charged) => (charged, None),
+            None => (pass, part),
+        };
         frame.push(Pair { pass, part, submit });
         Some((&q.set, at))
     }

@@ -6,8 +6,8 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use rusty_time::MAXIMUM_DELTA_TIME;
 use winit::window::Window;
 
-/// Frames drawn after one trigger, since some of what a frame shows arrives later (a GPU
-/// readback lands frames after its request).
+/// Frames drawn after one trigger, since some of what a frame shows arrives later (GPU
+/// readbacks).
 const SETTLE_FRAMES: u8 = 8;
 
 /// The wait before retrying a frame the swapchain refused, so a window hidden for hours
@@ -40,6 +40,7 @@ pub(super) enum Next {
 #[derive(Debug)]
 pub struct Pacer {
     settling: u8,
+    activities: u64,
     retry_at: Option<Instant>,
 }
 
@@ -47,6 +48,7 @@ impl Default for Pacer {
     fn default() -> Self {
         Self {
             settling: SETTLE_FRAMES,
+            activities: 0,
             retry_at: None,
         }
     }
@@ -56,6 +58,18 @@ impl Pacer {
     /// Something happened that can change what is shown.
     pub(super) fn activity(&mut self) {
         self.settling = SETTLE_FRAMES;
+        self.activities += 1;
+    }
+
+    #[cfg(any(feature = "editor", test))]
+    pub(super) fn activities(&self) -> u64 {
+        self.activities
+    }
+
+    #[cfg(any(feature = "editor", test))]
+    /// One more frame; not activity.
+    pub(super) fn owe(&mut self) {
+        self.settling = self.settling.max(2); // `drew` takes one
     }
 
     /// Settle as after input when `changed`: a scene swap with no input (a game's
@@ -81,7 +95,7 @@ impl Pacer {
             return Next::Now;
         };
         match (self.retry_at, next) {
-            // Nothing reaches the screen before the retry, so nothing else counts.
+            // Nothing shows before the retry.
             (Some(retry), _) if retry > now => Next::At(retry),
             (Some(_), _) => Next::Now,
             _ if self.settling > 0 => Next::Now,

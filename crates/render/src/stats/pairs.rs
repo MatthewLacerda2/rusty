@@ -47,6 +47,7 @@ impl RenderCounters {
             ("sky_reflection_bakes", self.sky_reflection_bakes.into()),
             ("opaque_copies", self.opaque_copies.into()),
         ]);
+        pairs.extend(self.probe_pairs());
         pairs.extend(self.memory_pairs());
         pairs.extend([
             ("render_extracted", self.render_extracted.into()),
@@ -60,6 +61,14 @@ impl RenderCounters {
         pairs.extend(self.uploads.pairs());
         pairs.extend(self.ops.pairs());
         pairs
+    }
+
+    fn probe_pairs(&self) -> [(&'static str, u64); 2] {
+        let waiting = self.realtime_probes_waiting.into();
+        [
+            ("realtime_probe_faces", self.realtime_probe_faces.into()),
+            ("realtime_probes_waiting", waiting),
+        ]
     }
 
     fn memory_pairs(&self) -> [(&'static str, u64); 11] {

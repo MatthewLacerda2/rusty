@@ -52,6 +52,7 @@ pub struct EditorFrontend {
     follow: watch::follow::SceneFollow,
     last_scene: Option<String>,
     repaint_at: Option<std::time::Instant>,
+    seen_activities: u64,
     title: title::Title,
     backups: rusty_editor::backups::Schedule,
 }
@@ -91,6 +92,7 @@ impl EditorFrontend {
             follow: watch::follow::SceneFollow::new(),
             last_scene: None,
             repaint_at: None,
+            seen_activities: 0,
             title: title::Title::new(),
             backups: Default::default(),
         }
@@ -263,12 +265,30 @@ impl Frontend for EditorFrontend {
         let ppp = shell.window.scale_factor() as f32;
         self.update_game_focus(game, &interaction);
         self.game_view = game_focus::game_view(&interaction, ppp);
-        // Now: the layout gave the panel rect, and egui samples this render when it paints.
+        // Now: egui samples this when it paints.
+        self.mark_probes(shell);
         self.render_viewport_scene(shell, game, &interaction, ppp);
+        self.owe_probe_frames(shell);
         self.recorded_viewport_interaction(game, &interaction, ppp);
         self.render_preview(shell, ppp);
 
         self.paint(shell, target);
+    }
+}
+
+impl EditorFrontend {
+    fn mark_probes(&mut self, shell: &mut Shell) {
+        let now = shell.pacer.activities();
+        if std::mem::replace(&mut self.seen_activities, now) != now {
+            shell.renderer.mark_realtime_probes();
+        }
+    }
+
+    /// Sliced updates outlast input frames.
+    fn owe_probe_frames(&self, shell: &mut Shell) {
+        if shell.renderer.take_realtime_probes_owed() {
+            shell.pacer.owe();
+        }
     }
 }
 

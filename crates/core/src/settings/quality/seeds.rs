@@ -1,6 +1,6 @@
 use super::{
-    levels, QualityValues, ShadowmaskMode, SsaoQuality, SsilQuality, SsrQuality, TextureStreaming,
-    VolumetricFogQuality,
+    levels, QualityValues, RealtimeReflectionProbes, ShadowmaskMode, SsaoQuality, SsilQuality,
+    SsrQuality, TextureStreaming, VolumetricFogQuality,
 };
 
 const fn ssao(samples: u32, resolution_divisor: u32) -> SsaoQuality {
@@ -42,6 +42,13 @@ const fn froxels(resolution: u32, slices: u32) -> VolumetricFogQuality {
     VolumetricFogQuality { resolution, slices }
 }
 
+const fn probes(faces_per_frame: u32) -> RealtimeReflectionProbes {
+    RealtimeReflectionProbes {
+        active: true,
+        faces_per_frame,
+    }
+}
+
 /// The `Low` preset: an integrated GPU's floor.
 pub(super) fn low() -> QualityValues {
     QualityValues {
@@ -57,6 +64,7 @@ pub(super) fn low() -> QualityValues {
         gpu_occlusion_culling: false,
         gpu_cluster_culling: false,
         texture_streaming: streaming(256),
+        realtime_reflection_probes: probes(1),
     }
 }
 
@@ -75,6 +83,7 @@ pub(super) fn medium() -> QualityValues {
         gpu_occlusion_culling: false,
         gpu_cluster_culling: false,
         texture_streaming: streaming(512),
+        realtime_reflection_probes: probes(2),
     }
 }
 
@@ -93,5 +102,6 @@ pub(super) fn high() -> QualityValues {
         gpu_occlusion_culling: false,
         gpu_cluster_culling: false,
         texture_streaming: streaming(1024),
+        realtime_reflection_probes: probes(6),
     }
 }
