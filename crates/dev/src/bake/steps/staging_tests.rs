@@ -75,20 +75,24 @@ fn a_bake_refused_for_no_scene_path_keeps_the_old_lighting() {
 }
 
 #[test]
-fn without_an_adapter_nothing_is_applied() {
+fn without_an_adapter_only_the_light_probes_are_baked() {
     let mut scene = lit_room();
     let was = old(&scene);
     let (planned, report) = plan_probes(&scene, None, params());
     assert!(report.auto_placed_light && report.auto_placed_reflection);
     let path = saved_path("no_adapter");
     let mut job = LightingBake::on(None, &scene, Some(&path), planned, report).unwrap();
-    assert!(
-        job.step(&mut scene, &mut |_| {}).unwrap(),
-        "nothing to step"
-    );
-    job.commit(&mut scene).unwrap();
-    assert!(!job.report().ran_light_bake && !job.report().ran_reflection_bake);
+    while !job.step(&mut scene, &mut |_| {}).unwrap() {}
     assert_old_lighting(&scene, &was);
+    job.commit(&mut scene).unwrap();
+    assert!(!job.report().ran_reflection_bake);
+    assert_eq!(
+        scene.reflection_probes.probes, was.1.probes,
+        "the old cubes"
+    );
+    assert_eq!(scene.probes.probes().len(), report.light_probes);
+    let lit = |p: &rusty_scene::lighting::probe::Probe| p.sh != Default::default();
+    assert!(scene.probes.probes().iter().all(lit), "traced on the CPU");
 }
 
 #[test]

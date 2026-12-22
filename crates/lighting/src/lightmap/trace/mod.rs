@@ -2,6 +2,7 @@
 //! by albedo.
 
 use std::f32::consts::{PI, TAU};
+use std::ops::Range;
 
 use glam::{Vec2, Vec3, Vec4};
 
@@ -49,8 +50,7 @@ pub(super) const T_MIN: f32 = 1e-4;
 /// Cycles' *Clamp Indirect* default: a path is scaled down, hue kept, until its
 /// brightest channel is at most this. The texel's own direct light is never clamped.
 pub(super) const INDIRECT_CLAMP: f32 = 10.0;
-/// Russian roulette survival: never below the low bound (no firefly
-/// reweighting), never above the high one.
+/// Russian roulette survival's bounds: the low one stops firefly reweighting.
 const ROULETTE: (f32, f32) = (0.05, 0.95);
 
 #[derive(Clone, Copy, Debug)]
@@ -102,17 +102,32 @@ impl<'a> Tracer<'a> {
 
     fn path(
         &self,
-        mut origin: Vec3,
-        mut normal: Vec3,
+        origin: Vec3,
+        normal: Vec3,
         bounces: u32,
         rng: &mut Rng,
         picks: &mut Picks,
     ) -> (Vec3, Vec3) {
-        let bounces = bounces.max(1);
         let (own, own_dir) = self.next_event(origin, normal, (false, true), rng, picks);
-        let (mut radiance, mut throughput) = (Vec3::ZERO, Vec3::ONE);
-        let mut first = Vec3::ZERO;
-        for depth in 0..bounces {
+        let from = (origin, normal, Vec3::ONE);
+        let (radiance, first) = self.walk(from, 0..bounces.max(1), rng, picks);
+        let total = own / PI + radiance;
+        let clamped = clamp_indirect(total);
+        let scale = luminance(clamped) / luminance(total).max(f32::MIN_POSITIVE);
+        let dir = (own_dir / PI + first * luminance(radiance)) * scale.min(1.0);
+        (clamped, dir)
+    }
+
+    /// `picks` holds the start's own `next_event`.
+    fn walk(
+        &self,
+        (mut origin, mut normal, mut throughput): (Vec3, Vec3, Vec3),
+        depths: Range<u32>,
+        rng: &mut Rng,
+        picks: &mut Picks,
+    ) -> (Vec3, Vec3) {
+        let (mut radiance, mut first) = (Vec3::ZERO, Vec3::ZERO);
+        for depth in depths.clone() {
             if depth >= 2 {
                 let p = throughput.max_element().clamp(ROULETTE.0, ROULETTE.1);
                 if rng.next_f32() >= p {
@@ -121,7 +136,7 @@ impl<'a> Tracer<'a> {
                 throughput /= p;
             }
             let dir = cosine_sample(normal, rng);
-            if depth == 0 {
+            if depth == depths.start {
                 first = dir;
             }
             let Some(hit) = self.rays.closest(origin, dir, T_MIN, f32::MAX) else {
@@ -131,8 +146,10 @@ impl<'a> Tracer<'a> {
             let Some((point, hit_normal, albedo)) = self.surface(&hit, dir) else {
                 break;
             };
-            radiance += throughput * self.glow(&hit, origin, normal, dir, picks);
-            let more = depth + 1 < bounces;
+            let pdf = normal.dot(dir) / PI;
+            radiance += throughput
+                * self.glow(&hit, origin, dir, pdf, |k| picks.chance(Source::Emitter(k)));
+            let more = depth + 1 < depths.end;
             let lit = self
                 .next_event(point, hit_normal, (true, more), rng, picks)
                 .0;
@@ -140,14 +157,17 @@ impl<'a> Tracer<'a> {
             throughput *= albedo;
             (origin, normal) = (point, hit_normal);
         }
-        let total = own / PI + radiance;
-        let clamped = clamp_indirect(total);
-        let scale = luminance(clamped) / luminance(total).max(f32::MIN_POSITIVE);
-        let dir = (own_dir / PI + first * luminance(radiance)) * scale.min(1.0);
-        (clamped, dir)
+        (radiance, first)
     }
 
-    fn glow(&self, hit: &Hit, origin: Vec3, normal: Vec3, dir: Vec3, picks: &Picks) -> Vec3 {
+    fn glow(
+        &self,
+        hit: &Hit,
+        origin: Vec3,
+        dir: Vec3,
+        pdf: f32,
+        chance: impl Fn(usize) -> f32,
+    ) -> Vec3 {
         let tri = &self.rays.tris[hit.tri];
         let Some(k) = self.sources.emitter_at(self.scene, tri) else {
             return Vec3::ZERO;
@@ -155,8 +175,8 @@ impl<'a> Tracer<'a> {
         let emitter = &self.sources.emitters[k];
         let at = tri.a + tri.e1 * hit.u + tri.e2 * hit.v;
         let cos_emit = -dir.dot(tri.normal().normalize_or_zero());
-        let light = picks.chance(Source::Emitter(k)) * emitter.pdf(at.distance(origin), cos_emit);
-        emitter.radiance() * balance(normal.dot(dir) / PI, light)
+        let light = chance(k) * emitter.pdf(at.distance(origin), cos_emit);
+        emitter.radiance() * balance(pdf, light)
     }
 
     fn surface(&self, hit: &Hit, dir: Vec3) -> Option<(Vec3, Vec3, Vec3)> {

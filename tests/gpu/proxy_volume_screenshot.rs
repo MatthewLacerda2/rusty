@@ -27,6 +27,8 @@ fn add(scene: &mut Scene, position: Vec3, scale: Vec3, is_static: bool) -> u32 {
 }
 
 pub(super) fn baked_room() -> Option<(Scene, u32)> {
+    // The bake needs no adapter; the shots do.
+    rusty::render::test_gpu::headless_or_skip(SIZE, SIZE)?;
     let mut scene = Scene::new();
     crate::gpu::black_sky(&mut scene);
     scene.ambient_intensity = 0.0;
@@ -62,9 +64,8 @@ pub(super) fn baked_room() -> Option<(Scene, u32)> {
     );
     let (min, max) = (Vec3::new(-0.8, 0.2, -0.45), Vec3::new(0.8, 2.2, 0.75));
     scene.probes.fill_grid(min, max, 0.6);
-    bake_scene_probes(&mut scene, &mut BakeLog::off())
-        .unwrap()
-        .then_some((scene, locker))
+    bake_scene_probes(&mut scene, &mut BakeLog::off()).unwrap();
+    Some((scene, locker))
 }
 
 /// Mean red of the locker's top and foot from +X, the lamp's side.

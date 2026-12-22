@@ -97,9 +97,10 @@ fn change(kind: ChangeKind, name: String, what: &str) -> Change {
     }
 }
 
-/// `samplesPerPass` and `prioritizeView` only order the work, and every `lightmapper` bakes the
-/// same light within noise; `filterRadius` counts unless both
-/// bakes' denoiser is `None`, the one that ignores it (the Gaussian also runs after OIDN).
+/// `samplesPerPass` and `prioritizeView` only order the work, `lightProbeSampleMultiplier` is the
+/// light probes' alone, and every `lightmapper` bakes the same light within noise; `filterRadius`
+/// counts unless both bakes' denoiser is `None`, the one that ignores it (the Gaussian also runs
+/// after OIDN).
 fn settings(was: &SceneInputs, is: &SceneInputs) -> Vec<(&'static str, String, String)> {
     let filtered = [was, is]
         .iter()

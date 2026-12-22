@@ -136,7 +136,7 @@ pub fn bytes_under(path: &std::path::Path) -> u64 {
     entries.flatten().map(|e| bytes_under(&e.path())).sum()
 }
 
-/// The occlusion bake runs on this many workers; the lightmap tracer reads
+/// The occlusion bake runs on this many workers; the lightmap and probe tracer reads
 /// `available_parallelism` itself, so [`workers`] holds only while both agree.
 pub fn threads() -> usize {
     std::thread::available_parallelism().map_or(1, |n| n.get())
@@ -144,9 +144,9 @@ pub fn threads() -> usize {
 
 pub fn workers(kind: Kind) -> Value {
     match kind {
-        Kind::Lightmaps | Kind::Occlusion => json!(threads()),
+        Kind::Lightmaps | Kind::Probes | Kind::Occlusion => json!(threads()),
         Kind::Navmesh => json!(1),
-        Kind::Probes | Kind::Reflections => json!("gpu"),
+        Kind::Reflections => json!("gpu"),
     }
 }
 

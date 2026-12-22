@@ -40,7 +40,9 @@ fn an_emitters_two_mis_shares_sum_to_its_light() {
         let dir = cosine_sample(normal, &mut rng);
         if let Some(hit) = rays.closest(point, dir, T_MIN, f32::MAX) {
             if tracer.surface(&hit, dir).is_some() {
-                bounce += tracer.glow(&hit, point, normal, dir, &picks);
+                bounce += tracer.glow(&hit, point, dir, normal.dot(dir) / PI, |k| {
+                    picks.chance(super::Source::Emitter(k))
+                });
             }
         }
     }

@@ -72,28 +72,26 @@ fn a_step_prints_at_most_once_per_interval_but_every_step_change() {
 }
 
 #[test]
-fn a_bounce_is_its_own_step_and_its_eta_says_so() {
-    let probes = |bounce, done| Progress {
-        step: Step::LightProbes { bounce, max: 5 },
+fn light_probes_are_one_step_with_an_eta() {
+    let probes = |done| Progress {
+        step: Step::LightProbes,
         done,
         total: 120,
         meshes: None,
     };
     let lines = logged(|log, at| {
         at(0);
-        log.observe(probes(1, 0));
+        log.observe(probes(0));
         at(60);
-        log.observe(probes(1, 60));
-        log.observe(probes(2, 0));
+        log.observe(probes(60));
     });
     assert_eq!(
         lines[1].text,
-        "[Lighting] 1:00 light probes, bounce 1 of at most 5: 50% (60/120 probes), ~1 min 0 s left in this bounce"
+        "[Lighting] 1:00 light probes 50% (60/120 probes), ~1 min 0 s left"
     );
-    assert_eq!(lines.len(), 3, "a new bounce prints at once");
     assert!(
-        !lines[2].milestone,
-        "the job's own line says the bounce in the console"
+        !lines[1].milestone,
+        "the job's own line says the step in the console"
     );
 }
 
