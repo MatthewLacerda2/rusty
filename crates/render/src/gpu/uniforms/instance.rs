@@ -43,7 +43,7 @@ impl ObjectData {
 }
 
 #[repr(C)]
-#[derive(Copy, Clone, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+#[derive(Copy, Clone, Debug, PartialEq, Default, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct InstanceData {
     pub object: u32,
     // Each field below is 0 for none: the sky alone, no proxy volume, no motion history.

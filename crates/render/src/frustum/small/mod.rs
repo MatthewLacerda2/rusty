@@ -44,6 +44,18 @@ impl SmallObjectCull {
         (min, max): (Vec3, Vec3),
         world: Mat4,
     ) -> bool {
+        self.culls_sized(limits, centre, || {
+            (max - min).max_element() * max_scale(world)
+        })
+    }
+
+    /// [`Self::culls_by`], for an object whose longest side in the world is `size`.
+    pub(crate) fn culls_sized(
+        &self,
+        limits: SmallLimits,
+        centre: Vec3,
+        size: impl FnOnce() -> f32,
+    ) -> bool {
         let Some((eye, fov, projection)) = self.lens else {
             return false;
         };
@@ -53,10 +65,8 @@ impl SmallObjectCull {
         if limits.max_draw_distance > 0.0 && distance > limits.max_draw_distance {
             return true;
         }
-        limits.min_screen_size > 0.0 && {
-            let size = (max - min).max_element() * max_scale(world);
-            relative_height(size, distance, fov, projection) < limits.min_screen_size
-        }
+        limits.min_screen_size > 0.0
+            && relative_height(size(), distance, fov, projection) < limits.min_screen_size
     }
 }
 

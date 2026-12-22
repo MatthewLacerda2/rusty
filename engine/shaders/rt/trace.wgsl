@@ -1,65 +1,14 @@
 #define_import_path rt::trace
 
-// The ray-traced scene: `render::rays`' packed tree of the static geometry. The
-// structs mirror `rays::build::Node`, `rays::mesh::{Tri, TriUv}` and
-// `rays::top::{Instance, Header}` byte for byte; `rays/walk.rs` walks the same
-// arrays the same way on the CPU, and the tests hold the two equal.
+// The ray-traced scene, traced: the shader's walk of `render::rays`' packed tree, which
+// `rays/walk.rs` walks the same way on the CPU, or, under `HARDWARE_RAYS`, the GPU's ray
+// queries (`rt::query`). The tests hold the three equal.
 
-const RT_NONE: u32 = 0xffffffffu;
-// `rays::build::STACK`, which a test holds equal.
-const RT_STACK: u32 = 98u;
-// A stack entry naming an instance, not a node.
-const RT_ENTER: u32 = 0x80000000u;
-// On `RtInstance::runs`: the next instance is in the same top leaf.
-const RT_MORE: u32 = 0x80000000u;
-const RT_FRONT: u32 = 1u;
-const RT_BACK: u32 = 2u;
-const RT_RECORD_SHIFT: u32 = 2u;
-
-// `moving`: `rays/moving.rs`' top.
-struct RtHeader {
-    top: u32,
-    instances: u32,
-    moving: u32,
-    pad: u32,
-};
-
-struct RtNode {
-    lo: vec3<f32>,
-    first: u32,
-    hi: vec3<f32>,
-    count: u32,
-};
-
-struct RtTri {
-    a: vec3<f32>,
-    run: u32,
-    b: vec4<f32>,
-    c: vec4<f32>,
-};
-
-// Per corner: UV0 in xy, the lightmap UV in zw.
-struct RtTriUv {
-    a: vec4<f32>,
-    b: vec4<f32>,
-    c: vec4<f32>,
-};
-
-struct RtInstance {
-    row_x: vec4<f32>,
-    row_y: vec4<f32>,
-    row_z: vec4<f32>,
-    root: u32,
-    slot: u32,
-    faces: u32,
-    runs: u32,
-};
-
-struct RtRay {
-    o: vec3<f32>,
-    d: vec3<f32>,
-    inv: vec3<f32>,
-};
+#import rt::tree::{RtTri, RtNode, RtInstance, rt_header, rt_nodes, rt_tris, rt_uvs, rt_instances, rt_faces}
+#import rt::tree::{RT_NONE, RT_MORE, RT_FRONT, RT_BACK, RT_RECORD_SHIFT}
+#ifdef HARDWARE_RAYS
+#import rt::query::rt_query
+#endif
 
 // A miss has `tri == RT_NONE` and `t` the ray's reach.
 struct Hit {
@@ -70,12 +19,25 @@ struct Hit {
     inst: u32,
 };
 
-@group(3) @binding(0) var<uniform> rt_header: RtHeader;
-@group(3) @binding(1) var<storage, read> rt_nodes: array<RtNode>;
-@group(3) @binding(2) var<storage, read> rt_tris: array<RtTri>;
-@group(3) @binding(3) var<storage, read> rt_uvs: array<RtTriUv>;
-@group(3) @binding(4) var<storage, read> rt_instances: array<RtInstance>;
-@group(3) @binding(5) var<storage, read> rt_faces: array<u32>;
+#ifdef HARDWARE_RAYS
+fn rt_walk(o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
+    let f = rt_query(o, d, t_max, any);
+    if f.inst == RT_NONE {
+        return Hit(t_max, RT_NONE, RT_NONE, vec2<f32>(0.0), RT_NONE);
+    }
+    return Hit(f.t, rt_instances[f.inst].slot, f.tri, f.bary, f.inst);
+}
+#else
+// `rays::build::STACK`, which a test holds equal.
+const RT_STACK: u32 = 98u;
+// A stack entry naming an instance, not a node.
+const RT_ENTER: u32 = 0x80000000u;
+
+struct RtRay {
+    o: vec3<f32>,
+    d: vec3<f32>,
+    inv: vec3<f32>,
+};
 
 fn rt_inv(d: vec3<f32>) -> vec3<f32> {
     return 1.0 / select(d, vec3<f32>(1e-30), abs(d) < vec3<f32>(1e-30));
@@ -213,6 +175,7 @@ fn rt_walk(o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
     }
     return hit;
 }
+#endif
 
 // The closest surface along `dir` before `t_max` (world units of `dir`'s length).
 fn trace_closest(origin: vec3<f32>, dir: vec3<f32>, t_max: f32) -> Hit {

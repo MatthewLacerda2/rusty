@@ -1,8 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use glam::Vec3;
 
+use rusty_core::collections::Map;
 use rusty_scene::lighting::occlusion::gather::Fingerprints;
 use rusty_scene::lighting::occlusion::{OcclusionData, SceneOcclusion};
 use rusty_scene::revision::Revision;
@@ -17,7 +18,7 @@ pub(crate) struct ScenePvs {
     stale: bool,
     touched: BTreeSet<u32>,
     prints: Fingerprints,
-    unchanged: BTreeMap<u32, u32>,
+    unchanged: Map<u32, u32>,
     changed: BTreeSet<u32>,
     broken: BTreeSet<u32>,
     silent: BTreeSet<u32>,
@@ -199,7 +200,8 @@ impl ScenePvs {
 
     #[cfg(test)]
     pub(super) fn state(&self) -> BindingState {
-        let unchanged = self.unchanged.iter().map(|(&e, &i)| (e, i)).collect();
+        let mut unchanged: Vec<_> = self.unchanged.iter().map(|(&e, &i)| (e, i)).collect();
+        unchanged.sort_unstable();
         let usable = self.data.is_some() && self.usable();
         // A broken bake's layers are never read.
         let silent = self.silent.iter().copied().collect();
