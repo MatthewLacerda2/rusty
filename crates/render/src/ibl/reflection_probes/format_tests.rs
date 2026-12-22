@@ -21,6 +21,34 @@ fn bc6h_cubes_fit_eight_times_as_many_in_the_budget() {
 }
 
 #[test]
+fn only_an_adapter_that_is_not_software_holds_cubes_in_bc6h() {
+    use super::super::gpu::cube_format;
+    use wgpu::DeviceType::{Cpu, DiscreteGpu, IntegratedGpu, Other, VirtualGpu};
+    use wgpu::TextureFormat::{Bc6hRgbUfloat, Rgba16Float};
+    let bc = wgpu::Features::TEXTURE_COMPRESSION_BC;
+    for real in [DiscreteGpu, IntegratedGpu, VirtualGpu, Other] {
+        assert_eq!(cube_format(bc, real), Bc6hRgbUfloat, "{real:?}");
+        let none = wgpu::Features::empty();
+        assert_eq!(cube_format(none, real), Rgba16Float, "{real:?} without BC");
+    }
+    assert_eq!(cube_format(bc, Cpu), Rgba16Float, "software");
+}
+
+#[test]
+fn gpu_a_renderer_picks_its_cube_format_by_its_own_adapter() {
+    let Some(r) = crate::test_gpu::headless_or_skip(4, 4) else {
+        return;
+    };
+    let bc = (r.device.features()).contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
+    let software = r.device.adapter_info().device_type == wgpu::DeviceType::Cpu;
+    let want = match bc && !software {
+        true => wgpu::TextureFormat::Bc6hRgbUfloat,
+        false => wgpu::TextureFormat::Rgba16Float,
+    };
+    assert_eq!(r.reflection_probes.format(), want, "software: {software}");
+}
+
+#[test]
 fn gpu_mipped_cubes_are_resident_compressed_or_decoded() {
     for decode in [false, true] {
         let Some(mut r) = (if decode { uncompressed() } else { renderer() }) else {
