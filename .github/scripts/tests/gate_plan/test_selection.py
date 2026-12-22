@@ -1,15 +1,16 @@
-"""Which gates a round's paths select, and which paths fall back to `make gates`."""
+"""Which gates a round's paths select, and which paths fall back to `every gate."""
 
 from __future__ import annotations
 
 import unittest
 
-import round_gates
+import gate_plan
+import gate_run
 
 from .fixtures import RECIPES, plan, steps
 
-QUICK = [("quick-gates", ["make", "--no-print-directory", "quick-gates"])]
-GATES = round_gates.full_gates(RECIPES)
+QUICK = [("quick-gates", [["make", "--no-print-directory", "quick-gates"]])]
+GATES = gate_run.full(RECIPES)
 
 
 class Selection(unittest.TestCase):
@@ -29,7 +30,7 @@ class Selection(unittest.TestCase):
 
     def test_a_docs_only_diff_runs_quick_gates_alone(self):
         p = plan("docs/testing.md", "crates/render/src/CLAUDE.md", "README.md")
-        self.assertEqual(round_gates.steps(p, None), QUICK)
+        self.assertEqual(gate_run.steps(p, RECIPES), QUICK)
         self.assertFalse(p.code)
 
     def test_tooling_outside_rust_runs_quick_gates_alone(self):
@@ -40,15 +41,15 @@ class Selection(unittest.TestCase):
         self.assertTrue(p.lint_clippy)
         self.assertEqual((p.clippy, p.crates, p.doc), (False, [], False))
         names = [name for name, _ in steps("tools/lint/src/main.rs")]
-        self.assertEqual(names, ["quick-gates", "clippy (tools/lint)"])
-        self.assertIn("tools/lint/Cargo.toml", steps("tools/lint/src/main.rs")[1][1])
+        self.assertEqual(names, ["quick-gates", "clippy"])
+        self.assertEqual(steps("tools/lint/src/main.rs")[1][1], [RECIPES.lint_clippy])
 
     def test_a_workspace_change_beside_tools_lint_runs_make_clippy_once(self):
         names = [name for name, _ in steps("tools/lint/src/main.rs", "crates/time/src/clock.rs")]
-        self.assertIn("clippy", names)
-        self.assertNotIn("clippy (tools/lint)", names)
+        self.assertEqual(names.count("clippy"), 1)
+        self.assertEqual(dict(steps("tools/lint/src/main.rs", "crates/time/src/clock.rs"))["clippy"][0][-1], "clippy")
 
-    def test_markdown_code_reads_inside_a_crate_runs_that_crate(self):
+    def test_markdown_code_reads_runs_its_readers(self):
         p = plan("crates/core/src/project/game_claude.md")
         self.assertEqual((p.fallback, p.crates, p.clippy, p.code), (None, ["rusty-core"], False, True))
 
@@ -63,13 +64,13 @@ class Fallback(unittest.TestCase):
     def test_unplaceable_changes_run_everything(self):
         for path in ("Makefile", ".github/workflows/ci.yml", "Cargo.lock", "Cargo.toml",
                      "crates/core/Cargo.toml", "build.rs", "crates/core/build.rs",
-                     ".config/nextest.toml", "rust-toolchain.toml", "docs/api/Physics.md",
+                     ".config/nextest.toml", "rust-toolchain.toml",
                      "engine/shaders/pbr.wgsl", "games/arena/main.lua"):
             with self.subTest(path=path):
                 p = plan("crates/time/src/clock.rs", path)
                 self.assertIn(path, p.fallback)
-                self.assertEqual(round_gates.steps(p, RECIPES), GATES)
-                self.assertIn("make gates in full", round_gates.summary(p, "abc", 4))
+                self.assertEqual(gate_run.steps(p, RECIPES), GATES)
+                self.assertIn("every gate", gate_run.summary(p, "abc", 4))
 
     def test_a_fixture_falls_back_wherever_it_lives(self):
         for path in ("tests/fixtures/scene.json", "crates/physics/tests/fixtures/box.gltf",

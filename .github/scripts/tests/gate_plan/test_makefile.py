@@ -1,10 +1,11 @@
-"""`round_gates`: a `Makefile` change that moves only text plans quick-gates, not the suite."""
+"""`gate_plan`: a `Makefile` change that moves only text plans quick-gates, not the suite."""
 
 from __future__ import annotations
 
 import unittest
 
-import round_gates
+import gate_plan
+import gate_run
 
 from .fixtures import CI, MEMBERS, RECIPES
 
@@ -13,11 +14,11 @@ GATES = "gates: stamp ## Everything CI blocks on\n\t@echo gates\n"
 
 
 def text_only(old: str | None, new: str | None) -> bool:
-    return round_gates.makefile_text_only(old, new)
+    return gate_plan.makefile_text_only(old, new)
 
 
-def plan_with_makefile(*paths: str) -> round_gates.Plan:
-    return round_gates.plan(list(paths), MEMBERS, CI, makefile_text=True)
+def plan_with_makefile(*paths: str) -> gate_plan.Plan:
+    return gate_plan.plan(list(paths), MEMBERS, CI, makefile_text=True)
 
 
 class TextOnly(unittest.TestCase):
@@ -76,26 +77,26 @@ class Plans(unittest.TestCase):
     def test_help_text_alone_plans_quick_gates_only(self):
         p = plan_with_makefile("Makefile")
         self.assertIsNone(p.fallback)
-        self.assertEqual(round_gates.steps(p, RECIPES),
-                         [("quick-gates", ["make", "--no-print-directory", "quick-gates"])])
+        self.assertEqual(gate_run.steps(p, RECIPES),
+                         [("quick-gates", [["make", "--no-print-directory", "quick-gates"]])])
 
     def test_help_text_plus_a_rust_file_plans_that_files_gates_too(self):
-        with_makefile = round_gates.steps(plan_with_makefile("Makefile", "crates/time/src/clock.rs"), RECIPES)
-        rust_only = round_gates.steps(round_gates.plan(["crates/time/src/clock.rs"], MEMBERS, CI), RECIPES)
+        with_makefile = gate_run.steps(plan_with_makefile("Makefile", "crates/time/src/clock.rs"), RECIPES)
+        rust_only = gate_run.steps(gate_plan.plan(["crates/time/src/clock.rs"], MEMBERS, CI), RECIPES)
         self.assertEqual(with_makefile, rust_only)
 
     def test_a_plain_comment_edit_plans_quick_gates_only(self):
         p = plan_with_makefile("Makefile")
         self.assertIsNone(p.fallback)
-        self.assertEqual(round_gates.steps(p, RECIPES),
-                         [("quick-gates", ["make", "--no-print-directory", "quick-gates"])])
+        self.assertEqual(gate_run.steps(p, RECIPES),
+                         [("quick-gates", [["make", "--no-print-directory", "quick-gates"]])])
 
     def test_a_comment_gaining_a_backslash_plans_everything(self):
-        self.assertIsNotNone(round_gates.plan(["Makefile"], MEMBERS, CI,
+        self.assertIsNotNone(gate_plan.plan(["Makefile"], MEMBERS, CI,
                                               makefile_text=text_only("# note\nFOO := a\n", "# note \\\nFOO := a\n")).fallback)
 
     def test_without_the_text_flag_a_makefile_still_falls_back(self):
-        self.assertIn("Makefile", round_gates.plan(["Makefile"], MEMBERS, CI).fallback)
+        self.assertIn("Makefile", gate_plan.plan(["Makefile"], MEMBERS, CI).fallback)
 
 
 if __name__ == "__main__":

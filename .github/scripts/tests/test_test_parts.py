@@ -1,6 +1,6 @@
 """`make test`'s `dev` parts add up to the whole `dev` suite, no test twice.
 
-`TEST_PARTS` names the parts the ready hook and `make round-gates` read, and the
+`TEST_PARTS` names the parts the ready hook and `make gates` read, and the
 `test` recipe has a line per part. nextest's `--partition count:k/n` deals the
 suite out in turn, so parts `dev1` to `devN` cover it exactly once when `devK`
 runs `count:K/N`, whatever its own stamp and failure note are named after.
