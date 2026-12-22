@@ -1,7 +1,6 @@
 //! `make taa-quality` runs end to end: the test game generated, two modes rendered at a tiny
-//! size, scored and drawn as crops. The numbers it prints are a signal; what is held here is
-//! what must be true of any engine: no anti-aliasing leaves a still view still, and the
-//! view's frames are deleted once measured.
+//! size, scored and drawn as crops. Its numbers are a signal, so only what holds for any
+//! engine is asserted.
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -45,9 +44,10 @@ fn the_verb_measures_a_view_of_the_test_game() {
     let scores = std::fs::read_to_string(view.join("scores.json")).unwrap();
     let scores: serde_json::Value = serde_json::from_str(&scores).unwrap();
     let score = |mode: &str, column: &str| scores["modes"][mode][column].as_f64().unwrap();
-    assert_eq!(score("none", "flicker"), 0.0, "{stdout}");
+    // 0.00 as printed: the deviation of equal f32s rounds.
+    assert!(score("none", "flicker") < 0.005, "{stdout}");
     assert_eq!(score("none", "first_psnr"), score("none", "still_psnr"));
-    // Settling is what TAA is for: its first frame after a cut is aliased, its 96th is not.
+    // TAA's first frame after a cut is aliased, its 96th is not.
     let (first, still) = (score("taa", "first_psnr"), score("taa", "still_psnr"));
     assert!(still > first + 1.0, "{stdout}");
     assert!(stdout.contains("mode      | still psnr"), "{stdout}");

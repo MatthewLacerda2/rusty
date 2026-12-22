@@ -91,9 +91,12 @@ class Command(unittest.TestCase):
         self.assertIn("missing ffmpeg (how)", err)
 
     def test_what_cannot_run_is_refused_before_the_build(self):
-        for argv in (("--scene", "a.scene"), ("--before", "/nowhere/out"), ("--modes", "x"), ("--res", "1x1")):
+        for argv, why in ((("--scene", "a.scene"), "give PROJECT too"), (("--before", "/nowhere/out"), "one folder"),
+                          (("--modes", "x"), "unknown mode"), (("--res", "1x1"), "each side")):
             with self.subTest(argv=argv):
-                self.assertEqual(self.said(*argv)[0], 2)
+                status, err = self.said(*argv)
+                self.assertEqual(status, 2)
+                self.assertIn(why, err)
 
     def test_a_failed_check_is_said_rather_than_scored(self):
         with tempfile.TemporaryDirectory() as tmp:
