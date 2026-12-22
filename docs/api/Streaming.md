@@ -1,0 +1,54 @@
+## `Streaming`
+
+Load a large world a piece at a time, as a source walks through it (#2501, `crates/script/src/api/streaming.rs`,
+the streamer in `crates/scene/src/streaming/`). It is Unity's additive scene loading driven by
+distance instead of by hand. The world is cut into **pieces** (one scene file per grid cell, with
+its own box in space) and a **base** that is always loaded; `Streaming` keeps the pieces near a
+source loaded and drops the far ones. Make the cut with [`Editor.SplitScene`](Editor.md#splitting-a-scene-for-streaming),
+which writes the base, the pieces and a `*.world.json` manifest beside the scene.
+
+```lua no-run
+Streaming.Open("scenes/city.world.json")          -- the base loads and becomes the active scene
+Streaming.SetSource(Scene.FindEntityByName("Player"))
+Streaming.SetRange(40, 60)                        -- load within 40 m of a piece, unload past 60 m
+```
+
+- **Play only.** Every call but a refusal needs a Play: `Open` refuses outside it, with
+  `the world streamer runs only in Play`. Stop closes the streamer, as another `"Single"` load does.
+- **A piece is a box, not a cell.** A piece counts as near when the distance from the source to
+  the piece's box is within the range (0 inside the box), so a deck over a street is not near
+  it. The box is the one the manifest records, the union of the piece's objects' bounds.
+- **Two ranges, not one.** A piece **loads** once the source comes within the load range and
+  **unloads** only once it goes beyond the unload range. Between the two it keeps whatever state
+  it had, so a source pacing at the edge loads a piece once, not on every step. `SetRange`
+  refuses `unload <= load`, a negative number and NaN, each with a message that names the values.
+- **A loading piece is absent.** A piece is listed by `GetLoaded` only once it has loaded and
+  is in the World. Its entities do not exist until then, so a script that needs one waits for
+  it to appear, rather than assuming the piece is there because the source is near it.
+- **The base is the active scene.** It loads as a `"Single"` load and stays. Pieces are added to
+  the World beside it, and the base is never unloaded by the streamer, so anything in it is
+  always present. Scenes loaded with `Scene.Load(..., "Additive")` are not the streamer's and are
+  never unloaded by it.
+- **Nothing streams until a range is set.** A world opened with no `SetRange` (or no
+  `SetSource`) loads only its base.
+- **A source that goes away holds the World as it is.** Destroying the source entity stops
+  nothing: what is loaded stays until another source is set with `SetSource`.
+- **A stacked pair loads by level.** A source on a deck above a street loads the deck's piece
+  and not the street's piece beneath it, since the distance is measured in 3D.
+
+| Function | Signature | Returns |
+|---|---|---|
+| `Streaming.Open` | `(manifest)` | — opens the world: queues its base. The manifest path is absolute or relative to the project root; the pieces are read relative to the manifest. Refuses outside Play, when a world is already open, or when the manifest cannot be read |
+| `Streaming.SetSource` | `(id)` | — the entity the pieces stream around. Refuses when no world is open, or the id is no entity |
+| `Streaming.SetRange` | `(load, unload)` | — the two ranges in metres, see above. Refuses when no world is open, and a value that is negative, NaN, or an unload range not greater than the load range |
+| `Streaming.GetLoaded` | `()` | the scene paths of the pieces now loaded, sorted. Refuses when no world is open |
+| `Streaming.Close` | `()` | — unloads every piece the streamer loaded and leaves the base and every other scene. Refuses when no world is open |
+
+**Close, then open again.** `Close` returns the streamer to nothing open, so a second
+`Streaming.Open` may follow it. Pieces the streamer loaded are unloaded, and a piece still
+loading when `Close` runs is cancelled, not loaded late.
+
+```lua no-run
+Streaming.Close()                 -- every piece it loaded is gone; the base and others stay
+print(#Streaming.GetLoaded())     -- refused: no world is open
+```
