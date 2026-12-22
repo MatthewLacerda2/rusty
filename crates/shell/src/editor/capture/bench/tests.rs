@@ -61,6 +61,7 @@ fn gpu_the_editor_round_measures_frames_play_stop_and_save_and_writes_nothing() 
         warmup: 1,
         frames: 2,
         runs: 2,
+        level_changes: 0,
         warm: false,
         switches: rusty_render::RenderSwitches::ON,
         save_dir: save_dir.clone(),

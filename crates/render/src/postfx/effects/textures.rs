@@ -93,7 +93,7 @@ pub(super) fn bound_views<'a>(
 
 /// Never written: wgpu zero-fills a new texture.
 fn black(device: &wgpu::Device) -> wgpu::TextureView {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("PostFX No Effect Texture"),
         size: wgpu::Extent3d {
             width: 1,

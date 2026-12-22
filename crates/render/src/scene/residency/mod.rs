@@ -51,6 +51,10 @@ impl Residency {
         scene.is_playing() && self.main == Some((scene.id(), false))
     }
 
+    pub(crate) fn changes_level(&self, scene: &Scene) -> bool {
+        scene.is_playing() && (self.main).is_some_and(|(id, played)| played && id != scene.id())
+    }
+
     pub(crate) fn warmed(&mut self, token: &Arc<()>, id: MeshId) {
         self.warmup(token).meshes.insert(id);
     }
@@ -91,6 +95,7 @@ impl Renderer {
     /// Residency settles before the frame's counters, so they read what is left resident.
     pub(crate) fn finish_main_frame(&mut self, view: &crate::RenderView, scene: &Scene, bias: f32) {
         self.settle_residency(scene);
+        self.lap("release");
         self.stream_mips(scene, view.scene_size().height, bias);
         self.finish_counters(view);
     }

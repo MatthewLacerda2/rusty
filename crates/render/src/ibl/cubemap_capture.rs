@@ -1,6 +1,7 @@
 //! Faces are read from the HDR scene target before the composite (no grade, tonemap or
 //! clamp), each row-major, top to bottom.
 
+use crate::gpu::ops::CountedDevice as _;
 use glam::Vec3;
 
 use super::faces::mirror_rows;
@@ -135,7 +136,7 @@ impl Renderer {
     }
 
     pub(crate) fn face_target(device: &wgpu::Device, resolution: u32) -> wgpu::Texture {
-        device.create_texture(&wgpu::TextureDescriptor {
+        device.counted_texture(&wgpu::TextureDescriptor {
             label: Some("Cubemap Face Target"),
             size: wgpu::Extent3d {
                 width: resolution,

@@ -1,3 +1,4 @@
+use crate::gpu::ops::CountedDevice as _;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -47,7 +48,7 @@ impl Renderer {
     pub(super) fn new_render_texture(&mut self, width: u32, height: u32) -> Slot {
         let (w, h) = (width.max(1), height.max(1));
         let view = RenderView::offscreen(&self.device, OFFSCREEN_FORMAT, w, h);
-        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = self.device.counted_texture(&wgpu::TextureDescriptor {
             label: Some("Render Texture"),
             size: wgpu::Extent3d {
                 width: w,

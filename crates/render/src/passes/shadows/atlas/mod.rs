@@ -5,7 +5,7 @@ mod hysteresis;
 mod plan;
 mod slots;
 mod sweep;
-use crate::gpu::ops::CountedQueue as _;
+use crate::gpu::ops::{CountedDevice as _, CountedQueue as _};
 pub(crate) use plan::{plan, AtlasPlan, Tile, ATLAS_SIZE, MAX_TILES};
 pub(crate) use slots::{Frame, ShadowSlots};
 
@@ -138,7 +138,7 @@ fn light_space_bytes(tiles: &[Tile]) -> Vec<u8> {
 }
 
 fn depth_texture(device: &wgpu::Device, label: &str) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
+    device.counted_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
             width: ATLAS_SIZE,

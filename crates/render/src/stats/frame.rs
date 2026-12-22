@@ -16,8 +16,8 @@ impl Renderer {
             .map(|t| &t.texture)
     }
 
-    pub(crate) fn begin_frame_clocks(&mut self) {
-        self.gpu_timer.begin_frame();
+    pub(crate) fn begin_frame_clocks(&mut self, level_change: bool) {
+        self.gpu_timer.begin_frame(level_change);
         // Zero the GPU call counts: what ran before the render is counted on no frame.
         crate::gpu::ops::take();
     }

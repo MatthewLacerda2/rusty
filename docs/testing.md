@@ -1200,7 +1200,8 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   so is `triangles` on a camera the cull draws: its culled passes' share is read from their
   indirect draws), and
   the frame's GPU calls `render_passes`, `compute_passes`, `submits`,
-  `bind_groups_created`, `buffer_writes` (counted through `render::gpu::ops`; a
+  `bind_groups_created`, `buffer_writes` (counted through `render::gpu::ops`, as
+  the quiet `textures_created`, `buffers_grown` and `pipelines_built` are; a
   render-CPU fix whose timing moves inside the spread proves itself by these).
   **Those are the counters every table prints; the bench reports every counter.**
   The rows are derived, not listed: every `Debug.Stats` key
@@ -1249,7 +1250,7 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   and render-texture camera. So `render_textures` holds only what drawing the
   render textures does around their cameras: a render-texture camera's own passes
   land in `scene`, `solids` and the other pass rows, beside the screen cameras'.
-  Last, `finish` (the
+  Last, `release` (what a scene left behind let go) and `finish` (the
   frame's counters and its GPU timestamps' resolve). Each set ends with an `other`
   row, what no part held: for `render.` and `gpu.` timer overhead, a few
   microseconds, where a stage left untimed would show; for `cpu.` the tick's own
@@ -1430,7 +1431,8 @@ every binary's open makes them.
     spread; `play_rss_mb` (the resident memory, `VmRSS`, after Play
     entry less before it) is the **first run's** alone,
     what one Play costs a fresh editor: Stop frees the snapshot and the Play scene,
-    but the pages stay resident and the later runs' Play re-uses them.
+    but the pages stay resident and the later runs' Play re-uses them;
+  - `level_change_ms` and `level_change.<part>`: *A level change's rows*, below.
 
   The round's process is its own, so the game rows' `rss_peak_mb` never holds a
   Play snapshot. Nothing is written into the project: the world's store has no
@@ -1440,6 +1442,23 @@ every binary's open makes them.
   that fails is said, and the scene is benched without it. A last run without
   the round's rows (an `EDITOR=0` run, or one from before the round) gives them
   no change column, and the rest compares.
+- **A level change's rows** (`dev::bench::scenes::level`, driven by
+  `shell::editor::capture::bench::level`): after the editor round, a renderer of its own
+  plays the scene and loads it over itself through `Scene.LoadAsync`, `LEVEL_CHANGES`
+  times (9), the way a window does: prepared on the worker, warmed a slice a frame, its
+  first tick in the frame that swaps it. Every frame is waited on until the GPU finished,
+  so a row holds CPU and GPU both, where a window's `wall_ms` overlaps them. Each row is
+  the loads' average with its spread, and the spread's high end is the worst load:
+  - `level_change_ms`: the load's longest frame, from the call to 10 frames past the swap;
+    `level_change.warm_ms`, `level_change.swap_ms` and `level_change.after_ms`: the
+    longest before the swap, the swap's own, and the longest after it;
+  - `level_change.renderer_ms` and `level_change.render.<stage>`: the renderer's CPU time
+    on the swap's frame and its split (`render.<stage>`, above);
+  - `level_change.count.<counter>`: what that frame made (`docs/api/Debug.md`,
+    `level_change_<count>`).
+
+  `make level-change PROJECT=<dir> [SCENES=a,b] [RES=WxH]` prints these rows alone, in
+  well under a minute a scene, and keeps no report.
 - **the report**: every `Harness.Bench` row (`cpu.<system>` and `render.<stage>`
   included, *Benchmark*, above) over the viewpoints (the average of their averages,
   the worst p95 and the viewpoint it came from), then over the runs: the average,

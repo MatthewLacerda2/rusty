@@ -137,6 +137,7 @@ impl SurfaceShaders {
         let dirs: Vec<&str> = self.dirs.iter().map(String::as_str).collect();
         let module = resolve_module(&dirs, &self.slots[i].name);
         self.builds += 1;
+        crate::gpu::ops::pipeline_built();
         let built = match &module {
             Some(path) => self.build(device, path),
             None => Err(format!(
