@@ -69,8 +69,11 @@ fn line_around(at: vec2<f32>) -> i32 {
     for (var i = 0; i < 16; i++) {
         lumas[i] = ycocg::from_rgb(current(first + vec2<i32>(i % 4, i / 4)).rgb).x;
     }
-    let above = max(line_through(&lumas, 5), line_through(&lumas, 6));
-    return max(above, max(line_through(&lumas, 9), line_through(&lumas, 10)));
+    var found = NO_LINE;
+    for (var i = 0; i < 4; i++) {
+        found = max(found, line_through(&lumas, 5 + i % 2 + 4 * (i / 2)));
+    }
+    return found;
 }
 
 fn fresh(line: i32) -> Lock {

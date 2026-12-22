@@ -129,7 +129,11 @@ fn resolved(pos: vec4<f32>) -> Pixel {
     let uv = pos.xy * taa.size.zw;
     let front = frontmost(p);
     let frame = Frame(here, Box(lo, hi), whole, 1.0, reactivity(p, front.own.y));
-    return Pixel(frame, uv, front, locks::line_through(&lumas, 5));
+    var line = locks::NO_LINE;
+    if (locks::apart(whole.lo.x, whole.hi.x)) {
+        line = locks::line_through(&lumas, 5);
+    }
+    return Pixel(frame, uv, front, line);
 }
 
 struct Box {
@@ -335,5 +339,9 @@ fn upscaled(pos: vec4<f32>) -> Pixel {
     let front = frontmost(base);
     // Trusted to its nearest sample's weight: a far one only nudges it.
     let frame = Frame(here, Box(lo, hi), whole, nearest, reactivity(base, front.own.y));
-    return Pixel(frame, uv, front, locks::line_around(at + shift));
+    var line = locks::NO_LINE;
+    if (locks::apart(whole.lo.x, whole.hi.x)) {
+        line = locks::line_around(at + shift);
+    }
+    return Pixel(frame, uv, front, line);
 }

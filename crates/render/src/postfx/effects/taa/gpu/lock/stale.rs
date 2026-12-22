@@ -1,7 +1,7 @@
 use glam::IVec3;
 
 use super::super::fixture::{eye, frame, renderer};
-use super::line::{furthest, lined, step, steps, view_at, wall, GLOW};
+use super::line::{furthest, lined, raise, step, steps, view_at, wall, GLOW};
 use crate::motion::gpu_fixture::{H, W};
 use crate::postfx::effects::taa::params::Rules;
 use crate::{RenderView, Renderer};
@@ -11,29 +11,33 @@ use rusty_scene::Scene;
 const SETTLE: u32 = 24;
 const AFTER: u32 = 4;
 
-/// After `cut`, a view that held the line's locks draws `s` as a new view does, frame by frame.
-fn starts_over(r: &mut Renderer, what: &str, s: &Scene, cut: &dyn Fn(&Renderer, &mut RenderView)) {
+/// A view that held the line's locks before `cut` draws as a new view does, frame by frame.
+fn starts_over(r: &mut Renderer, what: &str, cut: &dyn Fn(&Renderer, &mut RenderView, &mut Scene)) {
     let rules = Rules::default();
-    let mut v = view_at(r, 0.5);
-    let before = lined(1.0);
-    steps(r, &mut v, (&before, rules), SETTLE);
-    cut(r, &mut v);
+    let (mut v, mut s) = (view_at(r, 0.5), lined(1.0));
+    steps(r, &mut v, (&s, rules), SETTLE);
+    cut(r, &mut v, &mut s);
     let mut new = view_at(r, v.render_scale().get());
     for f in 1..=AFTER {
-        let (a, b) = (step(r, &mut v, s, rules), step(r, &mut new, s, rules));
+        let (a, b) = (step(r, &mut v, &s, rules), step(r, &mut new, &s, rules));
         assert!(a == b, "{what}, frame {f}: a lock outlived it");
     }
 }
 
 #[test]
-fn gpu_no_lock_outlives_a_scene_load_or_a_render_scale_change() {
+fn gpu_no_lock_outlives_a_scene_load() {
     let Some(mut r) = renderer() else { return };
-    starts_over(&mut r, "a scene load", &wall(), &|_, _| {});
-    let rescale = |r: &Renderer, v: &mut RenderView| {
+    starts_over(&mut r, "a scene load", &|_, _, s| *s = wall());
+}
+
+#[test]
+fn gpu_no_lock_outlives_a_render_scale_change() {
+    let Some(mut r) = renderer() else { return };
+    starts_over(&mut r, "a render scale", &|r, v, s| {
+        raise(s, 900.0);
         v.set_render_scale(RenderScale::new(0.67));
         v.resize(&r.device, W, H);
-    };
-    starts_over(&mut r, "a render scale", &wall(), &rescale);
+    });
 }
 
 #[test]

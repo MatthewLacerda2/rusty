@@ -123,7 +123,7 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.GetSsrTraceResolutionDivisor` / `SetSsrTraceResolutionDivisor` | `()` / `(n)` | `number`: the `Custom` quality's divisor of the march's resolution `"Mixed"`'s rays trace at (1 full, 2 half; clamped 1–4, **default `2`**) |
 | `Graphics.GetSsrTracing` / `SetSsrTracing` | `()` / `(name)` | HDRP's *Tracing*: `"RayMarching"` (**default**) marches the screen alone; `"Mixed"` also traces a ray against the static scene where the march misses (names are case-insensitive, an unknown one raises an error listing them; see *Screen-space reflections*) |
 | `Graphics.GetTaaActive` / `SetTaaActive` | `()` / `(bool)` | `bool` (**default `false`**; `false` with no screen camera; see *TAA*) |
-| `Graphics.GetTaaAntiFlicker` / `SetTaaAntiFlicker` | `()` / `(value)` | `number`: HDRP's *Anti-Flicker*, how far a still pixel blinking under the jitter holds its history (clamped 0–1, **default `0.5`**, HDRP's; `0` is URP's resolve; see *TAA*, *Anti-Flicker* for what it softens) |
+| `Graphics.GetTaaAntiFlicker` / `SetTaaAntiFlicker` | `()` / `(value)` | `number`: HDRP's *Anti-Flicker*, how far a still pixel blinking under the jitter holds its history (clamped 0–1, **default `0.5`**, HDRP's; `0` holds nothing; see *TAA*, *Anti-Flicker* for what it softens) |
 | `Graphics.GetTaaBaseBlendFactor` / `SetTaaBaseBlendFactor` | `()` / `(value)` | `number`: URP's *Base Blend Factor*, the history's share for a still pixel (frame influence is `1 - base`; clamped 0.6–0.98, **default `0.9`**; see *TAA*) |
 | `Graphics.GetTaaContrastAdaptiveSharpening` / `SetTaaContrastAdaptiveSharpening` | `()` / `(value)` | `number`: RCAS strength, on the tonemapped image after the resolve (clamped 0–1, **default `0`**: no sharpen; see *TAA*) |
 | `Graphics.GetTaaJitterScale` / `SetTaaJitterScale` | `()` / `(value)` | `number`: URP's *Jitter Scale* on the sub-pixel jitter (clamped 0–1, **default `1`**; see *TAA*) |
@@ -964,11 +964,28 @@ when both are the same grey, which the colour clamp alone cannot tell apart. The
 distance, not the depth along the view axis, so a fast flick of the camera is no
 reveal. Across a camera stack the order decides: where a viewmodel's gun moves off
 a wall the wall is a reveal, and where it arrives over one nothing is. A still
-pixel blends as URP's except where the *Anti-Flicker* below holds one that keeps
-blinking (on by default; at `0` a still pixel blends exactly as URP's). These are
+pixel blends as URP's except where it is on a locked line or where the *Anti-Flicker*
+below holds one that keeps blinking (on by default; at `0` a still pixel off a line
+blends exactly as URP's). These are
 fixed constants for now. The distances cost each TAA camera half again its colour
 history: 24 bytes a pixel, 50 MB at 1920×1080, before the Anti-Flicker's frames
 (83 MB in all by default, below).
+
+**A thin line keeps its light** (#2972, FSR2's *locks*). In some frames the jitter
+misses a line about a pixel wide (an LED strip, a lit cable, a railing) and the colour
+box then holds only what surrounds it, and URP's blend weighs a bright colour down, so
+such a line used to dim, lose its bloom and break into dashes. A pixel found on a line
+(both sides across it at least twice as dark, or both twice as bright, and the line
+goes on along it) is locked: its history is kept through the frames that miss it, and
+a bright line's is averaged in light, as supersampling would. A pixel-wide emissive line
+settles within a few percent of the 2× supersampled brightness, at native scale and at
+`0.67` (lavapipe). The lock lets go once the line has gone unseen for longer
+than the jitter usually hides it: a pixel-wide line taken away or put out is gone in 2
+frames, or 4 at `0.67`; one much thinner than a pixel can linger up to 8 frames, or 14 while TAA upscales.
+Never locked: a reactive pixel (below), one just revealed, a line moving against what
+is behind it by more than a tenth of a pixel a frame (it would trail), a lone bright
+dot (a glint), and any pixel at quality `VeryLow` or `Low`. There is no setting, and it
+takes no memory of its own.
 
 **Anti-Flicker** (#2228, HDRP's; on by default at HDRP's `0.5`). URP's colour box is the
 current frame's own, so where some sub-pixel offsets give a patch a very
@@ -990,8 +1007,8 @@ found it, a panning view's worst one-frame blink at `1` against URP's (RTX
 against 9; a pixel, 13 against 14; from 2 pixels a frame, the same as URP's. What it costs a pixel-a-frame pan: the image sits within 2 levels
 of URP's, with no trail behind the bulb's edge. A revealed or reactive pixel is
 never held. On (the default), each TAA camera keeps 16 bytes a pixel more (83 MB
-in all at 1920×1080); at `0` the resolve is URP's, bit for bit, and costs nothing
-more.
+in all at 1920×1080); at `0` the resolve is URP's but for the rules above, and costs
+nothing more.
 
 **What it softens**, measured on a still view (lavapipe; in rendered frames, so
 the time scales with the frame rate): a one-frame flash repeated on a still pixel
@@ -1061,8 +1078,9 @@ FSR2 do the same, at the same place): the scene renders at the scaled size and
 TAA rebuilds the output-resolution image from the jittered samples of many frames,
 instead of the bilinear upscale. It is sharper than the bilinear upscale in most
 views and softer than native: `0.67` keeps shapes and edges clean and loses some fine
-texture, `0.5` loses most of it. Railings and cords stay whole at `0.5`; thin bright
-strips and distant fences break up at both. Depth of field runs before it, at the scaled size; TAA then
+texture, `0.5` loses most of it. Thin lines stay whole at both, bright strips with their
+glow (*A thin line keeps its light*, above); while the camera drifts, fences and bars
+under a pixel wide still break up. Depth of field runs before it, at the scaled size; TAA then
 upscales, and everything after it (motion blur, the exposure meter, bloom, the
 composite with the grade, the authored effects) runs at the output's size on the
 resolved image and writes the screen, so bloom, film grain, a screen-space pattern
@@ -1132,7 +1150,7 @@ HDRP's camera setting of that name; see *Anti-Flicker* above.
 reprojects off the image is dropped at every level (URP's `VeryLow` keeps it);
 while TAA upscales, the box is always the 3×3 the reconstruction reads, narrowed
 by the variance from `Medium` up; and rusty's reveal and reactive rules, and the
-anti-flicker, run at every level.
+anti-flicker, run at every level, the thin lines' locks from `Medium` up.
 
 **Contrast Adaptive Sharpening** (#1847, URP's TAA *Contrast Adaptive Sharpening*)
 runs AMD's RCAS where URP does, in the final post pass: on the tonemapped image
