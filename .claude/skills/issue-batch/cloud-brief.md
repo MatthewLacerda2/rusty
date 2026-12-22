@@ -173,9 +173,10 @@ What cloud coders' run logs taught; each one cost a coder real time.
   4. `cargo nextest run --locked --no-run` (warms the default test build);
   5. `cargo nextest run --locked --features dev --no-run` (warms the `dev` one);
   6. `make test PART=<part>`, one call each, for each part in the order
-     `default`, `dev1`, `dev2`, `dev3`, `dev4`, `doc`: the default suite, the
-     `dev` suite in quarters, the doctests, each about five minutes on a warm build
-     at most. A red CI shard `build-test (dev, k/4)` is part `dev<k>`.
+     the Makefile's `TEST_PARTS`: `default` (the default suite), `dev1` to `dev8` (the
+     `dev` suite in eighths) and `doc` (the doctests), each meant to end inside one
+     call on a warm build. A red CI shard `build-test (dev, k/4)` is parts `dev<k>`
+     and `dev<k+4>`. A part that warns it took over 420 s gets a line in the PR.
   On a warm branch, after an edit, one call per gate (and per part of `make
   test`) is enough.
 - **Run each heavy gate once, into a log, then grep it**:
