@@ -1,7 +1,8 @@
 use super::{Item, Warming};
 use crate::gpu::textures::TextureKind;
 use rusty_asset::MapRef;
-use rusty_components::{MaterialComponent, MeshRevision};
+use rusty_components::{MaterialComponent, MeshRevision, PostProcessingComponent, Ssr, SsrTracing};
+use rusty_core::settings::quality::EffectQuality;
 use rusty_scene::create::{primitive_mesh_component, Primitive};
 use rusty_scene::parse_scene_text;
 use rusty_scene::serialize::SceneData;
@@ -150,4 +151,36 @@ fn a_scene_with_nothing_to_draw_is_warm_at_once() {
     let warming = Warming::plan(&document(&empty));
     assert!(warming.is_empty() && warming.is_done());
     assert_eq!(warming.progress(), 1.0);
+}
+
+#[test]
+fn a_volume_tracing_rays_lists_its_static_and_rigid_moving_meshes_trees() {
+    let mut scene = scene();
+    let ids = scene.world.ids_with_mesh();
+    scene.world.set_static(ids[0], true);
+    let skinned = scene.add_entity("Skinned".into());
+    let mut mesh = primitive_mesh_component(Primitive::Capsule).unwrap();
+    mesh.skin = Some(Default::default());
+    scene.world.set_mesh(skinned, Some(mesh));
+    let camera = scene.add_entity("Camera".into());
+    let mut trees = |tune: fn(&mut Ssr)| {
+        let mut volume = PostProcessingComponent::default();
+        tune(&mut volume.ssr);
+        scene.world.set_post_processing(camera, Some(volume));
+        let data = document(&scene);
+        let items = Warming::plan(&data).items.into_iter();
+        let trees = items.filter_map(|i| match i {
+            Item::RayMesh(at) => Some(data.entities[at].id),
+            _ => None,
+        });
+        trees.collect::<Vec<u32>>()
+    };
+    assert_eq!(trees(|_| {}), [0; 0], "no volume traces");
+    let mixed = |s: &mut Ssr| s.tracing = SsrTracing::Mixed;
+    assert_eq!(trees(mixed), [ids[0], ids[2]], "no skinned capsule");
+    let off = |s: &mut Ssr| {
+        (s.tracing, s.quality) = (SsrTracing::Mixed, EffectQuality::Custom);
+        s.trace_dynamic_objects = false;
+    };
+    assert_eq!(trees(off), [ids[0]], "the static box");
 }
