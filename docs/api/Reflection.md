@@ -269,7 +269,8 @@ number keeps them too.
 **What restarts an update under way:** its probe's `resolution` changing, the probe being removed
 or losing its cubes' room, a scene load (which also drops the shown cubes), Play or Stop (which
 keep them), and `active = false`. Anything else, moving the probe included, is picked up by the
-next update.
+next update. A change in the number of probes doesn't restart one either: it finishes, and an
+`"OnAwake"` probe then renders once more.
 
 **The fade** (`fadeTime`, an engine addition). A finished cube fades in over the shown one over
 `fadeTime` seconds of the game's unscaled time, so a paused `Time.timeScale` doesn't freeze it.
