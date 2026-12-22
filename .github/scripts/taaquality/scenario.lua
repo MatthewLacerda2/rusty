@@ -51,8 +51,8 @@ set_mode() -- a game's own `Start` may have changed it
 tick(0, 0)
 Harness.Expect(Graphics.GetTaaActive() == RUN.taa and Graphics.GetFxaaActive() == RUN.fxaa
     and math.abs(Graphics.GetRenderScale() - RUN.scale) < 0.001,
-    MODE .. ": the Graphics setters took (if not, the main camera has no active PostProcessing "
-    .. "component, add one; or a script sets them every tick)")
+    MODE .. ": the Graphics setters took (if not, the scene has no active screen camera, "
+    .. "or a script sets them every tick)")
 Camera.ResetHistory()
 Harness.Screenshot(OUT .. "/first.png")
 Harness.Screenshot(OUT .. "/still.png", { settle = 96 })

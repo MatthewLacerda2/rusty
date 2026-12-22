@@ -1932,8 +1932,9 @@ make taa-quality OUT=~/taa/shop PROJECT=~/games/shop SCENE=assets/scenes/shop.sc
 It needs numpy and `ffmpeg`, and says so where one is missing. `VIEW` is a pose (position,
 then yaw and pitch in degrees, as `Camera.GetPosition()`, `GetYaw()` and `GetPitch()` print
 them) or the names of entities whose pose to take; a project without `VIEW` is seen from its
-main camera. That camera needs an active `PostProcessing` component. Point it at something
-worth judging: a blank wall scores every mode the same.
+main camera, which has to exist: TAA's settings are its own. A mode whose settings did not
+hold (a script writing them every tick) stops the run rather than being scored. Point it at
+something worth judging: a blank wall scores every mode the same.
 
 Each mode is one release `play` run over the same sim frames: a still view settled for 96
 frames, 8 more frames of it, a slow drift (a third of a pixel a frame at 1080p), then a fast
@@ -1962,8 +1963,8 @@ them with `Read`: `look_1_most_detail_still`, `look_2_most_taa_flicker_still` an
 `look_4_flicker_maps` is white where a still view flickers. With `BEFORE`, the change of every
 score follows the table; a mode only one run has is named, and another size is refused. A
 view's raw frames (about 1.5 GB at 1080p) are deleted once it is measured; `KEEP=1` keeps
-them. On a software adapter use a small `RES`: ten modes of one view at 480×270 took about
-three minutes in a 4-core container.
+them. On a software adapter use a small `RES`: all five views at 320×180 took about nine
+minutes in a 4-core container, after the release build.
 
 ### GPU time and the GPU clock (#862)
 A laptop GPU does not run at one speed. On Apple silicon the governor re-picks the
