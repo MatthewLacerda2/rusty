@@ -35,7 +35,7 @@ pub use grid::{GridFrame, GridItem};
 pub(super) use paths::{Paths, Shown};
 pub use table::{source_table, EmitTriRow, EmitterRow, SourceTable, NO_EMITTER};
 
-use super::input::{BakeRun, BakeScene};
+use super::input::BakeScene;
 use super::rays::{Hit, Rays};
 use super::rng::Rng;
 use direct::balance;
@@ -128,7 +128,7 @@ impl<'a> Tracer<'a> {
                 radiance += throughput * self.sky(dir);
                 break;
             };
-            let Some((point, hit_normal, m)) = self.surface(&hit, dir) else {
+            let Some((point, hit_normal, albedo)) = self.surface(&hit, dir) else {
                 break;
             };
             radiance += throughput * self.glow(&hit, origin, normal, dir, picks);
@@ -136,8 +136,8 @@ impl<'a> Tracer<'a> {
             let lit = self
                 .next_event(point, hit_normal, (true, more), rng, picks)
                 .0;
-            radiance += throughput * m.albedo * lit / PI;
-            throughput *= m.albedo;
+            radiance += throughput * albedo * lit / PI;
+            throughput *= albedo;
             (origin, normal) = (point, hit_normal);
         }
         let total = own / PI + radiance;
@@ -159,7 +159,7 @@ impl<'a> Tracer<'a> {
         emitter.radiance() * balance(normal.dot(dir) / PI, light)
     }
 
-    fn surface(&self, hit: &Hit, dir: Vec3) -> Option<(Vec3, Vec3, &BakeRun)> {
+    fn surface(&self, hit: &Hit, dir: Vec3) -> Option<(Vec3, Vec3, Vec3)> {
         let tri = &self.rays.tris[hit.tri];
         if tri.normal().dot(dir) >= 0.0 {
             return None;
@@ -171,7 +171,15 @@ impl<'a> Tracer<'a> {
             .try_normalize()
             .unwrap_or(tri.normal().try_normalize().unwrap_or(Vec3::Y));
         let point = tri.a + tri.e1 * hit.u + tri.e2 * hit.v;
-        Some((point + n * SURFACE_OFFSET, n, mesh.run_at(tri.first)))
+        let mut albedo = mesh.run_at(tri.first).albedo;
+        if !mesh.colors.is_empty() {
+            let color = |k: u32| {
+                let [r, g, b, _] = mesh.color_at(at(k)).map(f32::from);
+                Vec3::new(r, g, b) / 255.0
+            };
+            albedo *= w.x * color(0) + w.y * color(1) + w.z * color(2);
+        }
+        Some((point + n * SURFACE_OFFSET, n, albedo))
     }
 
     /// Visibility per light, not light: the shader multiplies the live attenuation by it, as

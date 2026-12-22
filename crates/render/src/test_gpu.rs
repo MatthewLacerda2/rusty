@@ -26,6 +26,25 @@ pub(crate) fn black_sky(scene: &mut rusty_scene::Scene) {
     scene.skybox_path = path.to_string_lossy().into_owned();
 }
 
+/// Gives `id` a mesh of its own, its vertices coloured: the primitives' ids are shared.
+#[cfg(test)]
+pub(crate) fn paint(
+    scene: &mut rusty_scene::Scene,
+    id: u32,
+    color: impl Fn(&rusty_components::mesh::Vertex) -> [u8; 4],
+) {
+    let mesh = scene.world.mesh(id).expect("a mesh").clone();
+    let vertices = mesh.vertices.iter().map(|v| v.with_color(color(v)));
+    let vertices: Vec<_> = vertices.collect();
+    let name = rusty_core::hash::content(bytemuck::cast_slice(&vertices));
+    let painted = rusty_scene::MeshComponent::new(
+        format!("Painted {name:x}"),
+        vertices,
+        mesh.indices.clone(),
+    );
+    scene.world.set_mesh(id, Some(painted));
+}
+
 /// Runs `source`'s `main` (`@workgroup_size(1)`) on a 64×2 grid; returns binding 0's 256 `vec4`s.
 #[cfg(test)]
 pub(crate) fn run_probe(

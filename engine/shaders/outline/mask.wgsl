@@ -17,6 +17,7 @@ struct MaskVertex {
     // Where a world-mapped material reads its albedo.
     @location(1) world_position: vec3<f32>,
     @location(2) world_normal: vec3<f32>,
+    @location(3) alpha: f32,
 };
 
 @vertex
@@ -28,6 +29,7 @@ fn vs_mask(model: VertexInput, @builtin(instance_index) instance: u32) -> MaskVe
     out.tex_coords = model.tex_coords;
     out.world_position = world.xyz;
     out.world_normal = normal_to_world(to_world, model.normal);
+    out.alpha = model.color.a;
     return out;
 }
 
@@ -38,7 +40,7 @@ fn vs_mask(model: VertexInput, @builtin(instance_index) instance: u32) -> MaskVe
 fn fs_mask(in: MaskVertex) -> @location(0) vec4<f32> {
     let m = material();
     if (m.use_cutout == 1u) {
-        var alpha = m.color_tint.a;
+        var alpha = m.color_tint.a * in.alpha;
         if (m.use_texture == 1u) {
             let maps = mapping::coords(in.tex_coords, in.world_position, normalize(in.world_normal));
             alpha *= mapping::sample(t_diffuse, s_diffuse, maps).a;
