@@ -45,7 +45,7 @@ fn each_step_takes_until_the_next_begins_and_they_add_up() {
 #[test]
 fn the_plan_and_the_work_between_steps_are_counted_and_add_up() {
     let probes = Progress {
-        step: Step::LightProbes { bounce: 1, max: 5 },
+        step: Step::LightProbes,
         done: 0,
         total: 9,
         meshes: None,
@@ -75,7 +75,7 @@ fn the_plan_and_the_work_between_steps_are_counted_and_add_up() {
             "[Lighting] lightmap pages took 2 s (3 pages)",
             "[Lighting] writing lightmaps took 3 s",
             "[Lighting] probe placement took 5 s",
-            "[Lighting] light probes (bounce 1) took 10 s (9 probes)",
+            "[Lighting] light probes took 10 s (9 probes)",
             "[Lighting] saving took 10 s",
             "[Lighting] done in 40 s",
         ]

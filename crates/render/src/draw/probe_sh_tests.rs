@@ -29,8 +29,5 @@ fn a_static_mesh_reads_probes_only_at_scale_in_lightmap_zero() {
         ..runtime
     };
     let in_bake = entity_probe_sh(&scene, id, Vec3::ZERO, &bake).0;
-    assert_eq!(
-        in_bake, 0,
-        "a bounce-1 bake capture never reads its own probes"
-    );
+    assert_eq!(in_bake, 0, "a bake capture never reads its own probes");
 }

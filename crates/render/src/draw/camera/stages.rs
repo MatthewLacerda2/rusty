@@ -43,10 +43,9 @@ const OPEN_CLEAR: PassClear = PassClear {
 
 pub(super) fn scene_pass(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     let frame = ScenePassFrame {
-        clear: match (r.capture.ambient_sky, ctx.stack.view_mode) {
-            (true, _) => OPEN_CLEAR,
+        clear: match ctx.stack.view_mode {
             // The lines are all `"Wireframe"` shows: no sky, no background colour.
-            (_, ViewMode::WIREFRAME) if !ctx.overlay => OPEN_CLEAR,
+            ViewMode::WIREFRAME if !ctx.overlay => OPEN_CLEAR,
             _ => PassClear::for_pass(ctx.is_first, ctx.cam.clear_flags, ctx.cam.background_color),
         },
         ssao: ctx

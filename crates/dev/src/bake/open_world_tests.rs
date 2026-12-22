@@ -77,7 +77,7 @@ fn gpu_a_bake_after_a_lightmap_uv_reimport_lights_the_open_world() {
     scene.probes.add_probe(Vec3::Y);
     assert_eq!(
         bake_scene_probes(&mut scene, &mut crate::bake::progress::BakeLog::off()),
-        Ok(true)
+        Ok(())
     );
     let open = brightness(&mut editor, &scene, "open").unwrap();
 

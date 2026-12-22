@@ -1,9 +1,9 @@
 use super::tests::{lightmaps, logged};
 use super::{BakeLog, Progress, Step};
 
-fn probes(bounce: u32) -> Progress {
+fn probes() -> Progress {
     Progress {
-        step: Step::LightProbes { bounce, max: 5 },
+        step: Step::LightProbes,
         done: 0,
         total: 10,
         meshes: None,
@@ -17,8 +17,7 @@ fn the_plan_is_said_once_and_each_line_names_what_is_left() {
         log.plan(&Step::GENERATE);
         log.observe(lightmaps(0, 0, (0, 0)));
         at(10);
-        log.observe(probes(1));
-        log.observe(probes(2));
+        log.observe(probes());
         log.observe(Progress {
             step: Step::Occlusion,
             done: 0,
@@ -32,8 +31,7 @@ fn the_plan_is_said_once_and_each_line_names_what_is_left() {
         [
             "[Lighting] steps: lightmaps → lightmap pages → light probes → reflection probes → occlusion",
             "[Lighting] 0:00 lightmaps preparing (then: lightmap pages, light probes, reflection probes, occlusion)",
-            "[Lighting] 0:10 light probes, bounce 1 of at most 5: 0% (0/10 probes) (then: reflection probes, occlusion)",
-            "[Lighting] 0:10 light probes, bounce 2 of at most 5: 0% (0/10 probes) (then: reflection probes, occlusion)",
+            "[Lighting] 0:10 light probes 0% (0/10 probes) (then: reflection probes, occlusion)",
             "[Lighting] 0:10 occlusion 0% (0/9 cells)",
         ]
     );

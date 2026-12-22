@@ -13,7 +13,7 @@ use rusty_lighting::lightmap::{
 use rusty_scene::lighting::settings::BakeSettings;
 
 /// How often the calling thread reads the counters; the log decides what prints.
-const POLL: Duration = Duration::from_millis(200);
+pub(in crate::bake) const POLL: Duration = Duration::from_millis(200);
 
 pub(super) struct Run {
     /// One per target scene, in its order.

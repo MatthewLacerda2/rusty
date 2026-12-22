@@ -3,7 +3,7 @@
 
 Every cloud session starts with an empty `target/`, and a coder's gates were 59% of
 a review round's session (`make coder-cost`). Timed in a 4-core container on a
-one-line round in one crate, `make round-gates` took about 16.5 minutes from empty,
+one-line round in one crate, a round's gates took about 16.5 minutes from empty,
 and about 15 of them were compiling: clippy's three workspace builds about 3.5
 minutes, the `default` and `dev` test builds about 8.5 (nextest's `Finished` lines),
 while the tests the round picked ran in seconds. The same steps after a second
@@ -21,7 +21,7 @@ runs waits on cargo's lock (`Blocking waiting for file lock`) for work it would 
 anyway. Left out: `doc` (rustdoc re-documents the workspace on every run, warm or
 cold, so warming saves nothing), `tools/lint`'s clippy (its own `target/`, seconds)
 and the doctests (seconds). Measured after a 13-minute warm-up and a third one-line
-edit, the same round's `make round-gates` took 413 s, against 994 s from empty.
+edit, the same round's gates took 413 s, against 994 s from empty.
 
 A second start while one runs does nothing (a lock on `target/warm.lock`). The log
 is `target/warm.log`; its last line is `warm: finished` with the minutes taken.
