@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use super::super::{NavSpan, SpanGrid};
 use super::region::CellRect;
 
@@ -24,9 +26,22 @@ impl Columns {
         self.cell_start.push(self.spans.len() as u32);
     }
 
+    fn copy_run(&self, cells: Range<usize>, starts: &mut Vec<u32>, spans: &mut Vec<NavSpan>) {
+        let ends = &self.cell_start[cells.start..=cells.end];
+        append(ends, &self.spans, starts, spans);
+    }
+
     pub fn column(&self, i: usize) -> &[NavSpan] {
         &self.spans[self.cell_start[i] as usize..self.cell_start[i + 1] as usize]
     }
+}
+
+/// The columns between `ends` of `from`, appended.
+fn append(ends: &[u32], from: &[NavSpan], starts: &mut Vec<u32>, spans: &mut Vec<NavSpan>) {
+    let (first, last) = (ends[0], ends[ends.len() - 1]);
+    let at = spans.len() as u32;
+    spans.extend_from_slice(&from[first as usize..last as usize]);
+    starts.extend(ends[1..].iter().map(|e| at + e - first));
 }
 
 impl SpanGrid {
@@ -45,19 +60,40 @@ impl SpanGrid {
             let mut starts = Vec::with_capacity((side * side) as usize + 1);
             let mut spans = Vec::new();
             starts.push(0);
+            // The columns the region leaves on either side of it are copied by the run: most of a
+            // rebuild's tiles are touched by a margin alone.
+            let new = region.intersection(rect);
             for gz in z0..z0 + side {
-                for gx in x0..x0 + side {
-                    if region.contains(gx, gz) {
-                        let i = (gz - region.z0) * region.width() + gx - region.x0;
-                        spans.extend_from_slice(cols.column(i as usize));
-                    } else if rect.contains(gx, gz) {
-                        spans.extend_from_slice(self.spans_at(gx, gz));
-                    }
-                    starts.push(spans.len() as u32);
+                let new = new.filter(|r| gz >= r.z0 && gz <= r.z1);
+                let (from, to) = new.map_or((x0, x0), |r| (r.x0, r.x1 + 1));
+                self.copy_run((x0, from, gz), &mut starts, &mut spans);
+                if from < to {
+                    let row = ((gz - region.z0) * region.width() - region.x0) as usize;
+                    let at = |gx: i32| row.wrapping_add(gx as usize);
+                    cols.copy_run(at(from)..at(to), &mut starts, &mut spans);
                 }
+                self.copy_run((to, x0 + side, gz), &mut starts, &mut spans);
             }
             self.tiles.write(key, starts, &spans, &mut self.spans);
         }
+    }
+
+    /// The tile's own columns `x0..x1` of a row, appended.
+    fn copy_run(
+        &self,
+        (x0, x1, gz): (i32, i32, i32),
+        starts: &mut Vec<u32>,
+        spans: &mut Vec<NavSpan>,
+    ) {
+        let held = self.tiles.key_of(x0, gz);
+        let Some(t) = self.tiles.tile(held).filter(|_| x0 < x1) else {
+            let end = spans.len() as u32;
+            starts.extend((x0..x1).map(|_| end));
+            return;
+        };
+        let first = self.tiles.local(x0, gz);
+        let ends = &t.cell_start[first..=first + (x1 - x0) as usize];
+        append(ends, &self.spans[t.base as usize..], starts, spans);
     }
 
     /// One column's spans replaced, as a bake would write them.

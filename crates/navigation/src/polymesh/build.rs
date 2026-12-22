@@ -6,7 +6,7 @@ use super::compact::Compact;
 use super::contour::{walk_all, EDGE};
 use super::detail::{detail, edge_points, strictly_inside, Sample};
 use super::merge::{connect, merge};
-use super::regions::monotone;
+use super::regions::{monotone, Regions};
 use super::simplify::{simplify, Border};
 use super::triangulate::triangulate;
 use super::{
@@ -27,14 +27,10 @@ pub(super) struct Contour {
     pub verts: Vec<super::simplify::SVert>,
 }
 
-/// A tile's region of each span: a polygon's detail samples only its own region's.
-pub(super) type Regions = BTreeMap<u32, u32>;
-
 fn outline(g: &SpanGrid, key: TileKey) -> (Vec<Contour>, Regions) {
     let compact = Compact::new(g, key);
     let (reg, _) = monotone(&compact);
-    let regions = (compact.spans.iter().zip(&reg)).map(|(s, &r)| (s.span.index, r));
-    let regions = regions.collect();
+    let regions = Regions::new(&compact, &reg);
     let mut area = BTreeMap::new();
     for (i, &r) in reg.iter().enumerate() {
         area.entry(r).or_insert(compact.spans[i].area);
@@ -154,7 +150,7 @@ impl SpanGrid {
         let reach = 0.5 * self.agent_height;
         let corner = m.corner;
         for (poly, &region) in m.polys.iter().zip(of) {
-            let own = |index: usize| regions.get(&(index as u32)).is_none_or(|&r| r == region);
+            let own = |index: usize| regions.get(index).is_none_or(|r| r == region);
             let height_at =
                 |x: f32, z: f32, near: f32| self.height_near(corner, (x, z), near, (reach, &own));
             let corners: Vec<PolyVert> = poly
@@ -248,7 +244,7 @@ impl SpanGrid {
                         gz,
                         index: index as u32,
                     };
-                    if regions.get(&(index as u32)) == Some(&region) {
+                    if regions.get(index) == Some(region) {
                         out.push(Sample {
                             x,
                             z,

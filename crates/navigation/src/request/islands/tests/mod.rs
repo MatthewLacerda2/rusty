@@ -1,3 +1,5 @@
+mod repair;
+
 use glam::Vec3;
 
 use super::super::super::astar::MAX_SEARCH_NODES;
@@ -57,17 +59,4 @@ fn a_goal_in_a_masked_out_area_ends_partial_beside_it() {
         end.distance(goal) < 4.5,
         "at the masked square's edge: {end}"
     );
-}
-
-#[test]
-fn the_map_is_built_once_per_change_of_the_polygons() {
-    let mut g = level();
-    let (a, b) = (Vec3::new(2.0, 0.0, 2.0), Vec3::new(38.0, 0.0, 38.0));
-    g.calculate_path(a, b);
-    g.calculate_path(b, a);
-    assert_eq!(g.islands.builds.get(), 1, "built once for both");
-    g.by_hand(&level_scene());
-    g.set_column(20, 20, &[]);
-    g.calculate_path(a, b);
-    assert_eq!(g.islands.builds.get(), 2, "the polygons changed");
 }

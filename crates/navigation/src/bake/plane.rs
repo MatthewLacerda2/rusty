@@ -14,15 +14,28 @@ pub(super) struct Plane {
     pub slope: Vec2,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Incline {
+    from: Vec3,
+    slope: Vec2,
+}
+
+impl Incline {
+    pub fn at(self, centre: Vec2) -> Plane {
+        let Self { from, slope } = self;
+        let y = from.y + slope.dot(centre - Vec2::new(from.x, from.z));
+        Plane { y, slope }
+    }
+}
+
 impl Plane {
-    pub fn of(t: [Vec3; 3], centre: Vec2) -> Option<Self> {
+    pub fn of(t: [Vec3; 3]) -> Option<Incline> {
         let n = (t[1] - t[0]).cross(t[2] - t[0]);
         if n.y.abs() <= f32::EPSILON * n.length() {
             return None;
         }
         let slope = Vec2::new(-n.x / n.y, -n.z / n.y);
-        let y = t[0].y + slope.dot(centre - Vec2::new(t[0].x, t[0].z));
-        Some(Self { y, slope })
+        Some(Incline { from: t[0], slope })
     }
 
     pub fn surface(plane: Option<Self>, top: f32, floor: f32) -> Surface {
@@ -85,15 +98,17 @@ mod tests {
             Vec3::new(1.0, 0.0, 0.0),
             Vec3::new(0.0, 0.3, 1.0),
         ];
-        let p = Plane::of(tri, Vec2::new(0.5, 0.5)).expect("not vertical");
+        let p = Plane::of(tri)
+            .expect("not vertical")
+            .at(Vec2::new(0.5, 0.5));
         assert!((p.y - 0.15).abs() < 1e-6);
         assert!((p.slope - Vec2::new(0.0, 0.3)).length() < 1e-6);
         let wall = [Vec3::ZERO, Vec3::X, Vec3::Y];
-        assert_eq!(Plane::of(wall, Vec2::ZERO), None);
+        assert!(Plane::of(wall).is_none());
         // A big wall whose normal keeps a rounding-level y is still a wall: the
         // tolerance scales with the normal's length.
         let big = [Vec3::ZERO, Vec3::X * 100.0, Vec3::new(0.0, 100.0, 1e-6)];
-        assert_eq!(Plane::of(big, Vec2::ZERO), None);
+        assert!(Plane::of(big).is_none());
     }
 
     #[test]

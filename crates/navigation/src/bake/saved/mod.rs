@@ -87,7 +87,7 @@ impl NavigationGraph {
         }));
         let rects: Vec<CellRect> = stale.iter().filter_map(|&k| g.tiles.rect(k)).collect();
         let changed = g.eroded_change(scene, rects);
-        g.rebuild_over(scene, &changed);
+        g.rebuild_over(scene, &changed, &mut |_| {});
         let mut state = *g.bake_state.take().expect("set above");
         g.offmesh.authored = g.resolve_authored(&state.inputs.link_keys());
         g.index_links();

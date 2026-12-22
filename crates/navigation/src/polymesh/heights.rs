@@ -3,6 +3,7 @@
 
 use glam::{Vec2, Vec3};
 
+use super::detail::Face;
 use super::TilePolyMesh;
 use crate::{SpanGrid, SpanRef, Surface, TileKey};
 
@@ -52,16 +53,16 @@ impl SpanGrid {
         &self,
         m: &TilePolyMesh,
         key: TileKey,
-        (of, regions): (&[u32], &super::build::Regions),
+        (of, regions): (&[u32], &super::regions::Regions),
     ) -> Vec<HeightCell> {
         let side = self.tiles.side;
         let origin = (
             key.0 * side - self.tiles.origin.0,
             key.1 * side - self.tiles.origin.1,
         );
-        let half = 0.5 * self.grid_spacing;
         let mut out = Vec::new();
         for (p, &region) in of.iter().enumerate().take(m.polys.len()) {
+            let mut face = Face::of(m, p);
             let mut lo = (i32::MAX, i32::MAX);
             let mut hi = (i32::MIN, i32::MIN);
             for &v in m.polys[p].vertices() {
@@ -75,7 +76,7 @@ impl SpanGrid {
                     let (gx, gz) = (origin.0 + lx, origin.1 + lz);
                     let c = self.cell_center(gx, gz);
                     for index in self.span_range(gx, gz) {
-                        if regions.get(&(index as u32)) != Some(&region) {
+                        if regions.get(index) != Some(region) {
                             continue;
                         }
                         let s = SpanRef {
@@ -87,7 +88,7 @@ impl SpanGrid {
                         let kept = out
                             .last()
                             .is_some_and(|h: &HeightCell| (h.poly, h.cell) == (p as u16, cell));
-                        if !kept && self.strays(m, p, s, (c, half)) {
+                        if !kept && face.strays(self, s, c) {
                             out.push(HeightCell {
                                 poly: p as u16,
                                 cell,
@@ -100,24 +101,5 @@ impl SpanGrid {
             }
         }
         out
-    }
-
-    /// On a quarter-cell lattice, each point brought onto the polygon.
-    fn strays(&self, m: &TilePolyMesh, p: usize, s: SpanRef, (c, half): (Vec3, f32)) -> bool {
-        let reach = half * std::f32::consts::SQRT_2 + 1e-4;
-        let steps = [-1.0, -0.5, 0.0, 0.5, 1.0];
-        let points = steps.iter().flat_map(|&dx| steps.map(|dz| (dx, dz)));
-        let mut touched = false;
-        let mut worst = 0.0f32;
-        for (dx, dz) in points {
-            let at = Vec3::new(c.x + dx * half, 0.0, c.z + dz * half);
-            let q = m.closest_point(p, at);
-            if Vec2::new(q.x - c.x, q.z - c.z).length() > reach {
-                continue;
-            }
-            touched = true;
-            worst = worst.max((q.y - self.surface_y(s, q.x, q.z)).abs());
-        }
-        touched && worst > STAND_TOLERANCE
     }
 }
