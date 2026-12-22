@@ -50,7 +50,7 @@ fn matches(name: &str, want: &[TexelLight], got: &[TexelLight], direct: bool) {
 }
 
 fn gpu(r: &crate::Renderer, s: &BakeScene, settings: &BakeSettings) -> Vec<TexelLight> {
-    let tracer = GpuTracer::new((&r.device, &r.queue), s, settings).expect("fits");
+    let mut tracer = GpuTracer::new((&r.device, &r.queue), s, settings).expect("fits");
     tracer.traced(&floor())
 }
 

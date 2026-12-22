@@ -49,7 +49,7 @@ impl Plan {
         let facts: Option<GpuFacts> = found.as_ref().map(|a| pretend.facts(a.facts()));
         let gpu_ram = fits::here(input, settings, Held::Gpu);
         let needs = Needs {
-            vram: VramEstimate::of(input, settings),
+            vram: VramEstimate::of(input),
             ram: gpu_ram.peak(),
             machine: machine.map(|m| m.total),
         };

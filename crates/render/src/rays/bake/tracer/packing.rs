@@ -12,10 +12,10 @@ use rusty_scene::lighting::DiffuseModel;
 pub(super) const WORKGROUP: u32 = 64;
 /// `trace::validity::PROBES`: each texel's validity rays.
 const VALIDITY_RAYS: u64 = 32;
-/// Rays one submission traces at most, by [`chunk`]'s bound per texel: at 10⁸ rays a second, tens
-/// of milliseconds, far under a driver's watchdog (Windows': 2 s) on any level.
+/// Rays a bake's first submission traces at most, by [`chunk`]'s bound per texel: tens of
+/// milliseconds at 10⁸ rays a second. The next are timed (`super::chunk`).
 pub(super) const CHUNK_RAYS: u64 = 1 << 22;
-/// Texels a chunk holds: at most 64 Ki (5 MiB of paths each way), at least a workgroup.
+/// Texels a chunk holds: at most 64 Ki (every buffer's room), at least a workgroup.
 pub(super) const MAX_CHUNK: usize = 1 << 16;
 pub(super) const MIN_CHUNK: usize = WORKGROUP as usize;
 /// `DirectParams::flags`.
@@ -89,7 +89,7 @@ pub(super) fn params(scene: &BakeScene, settings: &BakeSettings) -> Params {
     }
 }
 
-/// Texels a chunk holds: [`CHUNK_RAYS`] over the most rays one texel can cast.
+/// Texels the first chunk holds: [`CHUNK_RAYS`] over the most rays one texel can cast.
 pub(super) fn chunk(lamps: &[Lamp], strata: u32) -> usize {
     let per = VALIDITY_RAYS + lamps.iter().map(|l| l.rays(strata)).sum::<u64>();
     ((CHUNK_RAYS / per) as usize).clamp(MIN_CHUNK, MAX_CHUNK)
