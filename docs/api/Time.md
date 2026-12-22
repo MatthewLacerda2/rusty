@@ -26,7 +26,10 @@ windowed loop adds each frame's wall-clock seconds to an accumulator and runs ev
 whole tick now owed, so a 144 Hz display runs a tick on about every second or third
 frame, and a 30 Hz one two ticks per frame. A frame adds at most 1/3 s (Unity's
 `Time.maximumDeltaTime`), so a hitch runs at most 20 ticks and the game slows rather
-than spiralling. Entering or leaving Play runs one tick in that frame. Edit mode is not
+than spiralling. Entering or leaving Play runs one tick in that frame. A frame that
+loads a scene runs the scene's first tick before drawing it, on loan from the time to
+come: the next tick waits that much longer ([`Scene.md`](Scene.md), *Loading scenes*).
+Edit mode is not
 on the tick: there each frame advances by its own wall-clock time, as it always has.
 
 The accumulator adds **unscaled** time: `SetTimeScale` scales each tick's `deltaTime`

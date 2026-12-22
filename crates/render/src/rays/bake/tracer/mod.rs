@@ -4,19 +4,19 @@
 
 mod direct;
 mod dispatch;
+pub mod estimate;
 mod gather;
 mod lamps;
 mod packing;
 mod passes;
-mod paths;
 mod sources;
 mod tolerance;
 
 use direct::Direct;
 use dispatch::Bake;
+use gather::paths::PathTexel;
 use gather::Gather;
 use packing::Texel;
-use paths::PathTexel;
 use rusty_lighting::lightmap::{source_table, BakeScene, BakeTexels, TexelLight, TexelPoint};
 use rusty_scene::lighting::settings::BakeSettings;
 
@@ -111,37 +111,14 @@ fn texel(mesh: u32, p: TexelPoint) -> Texel {
     }
 }
 
-/// The progressive bake on the GPU, on a device made for it: a dev hook.
-#[cfg(feature = "dev")]
-pub fn bake_progressive_gpu(
-    scene: &BakeScene,
-    settings: &BakeSettings,
-    progress: &rusty_lighting::lightmap::BakeProgress,
-    (view, sink): (
-        Option<rusty_lighting::lightmap::BakeView>,
-        &mut dyn rusty_lighting::lightmap::PassSink,
-    ),
-) -> Result<Option<Vec<rusty_lighting::lightmap::Lightmap>>, String> {
-    let (device, queue) = pollster::block_on(crate::setup::headless::bake_device())
-        .ok_or_else(|| "no GPU adapter for the bake".to_owned())?;
-    let mut tracer = GpuTracer::new((&device, &queue), scene, settings)?;
-    let maps = rusty_lighting::lightmap::bake_progressive_with(
-        scene,
-        settings,
-        progress,
-        (view, sink),
-        &mut tracer,
-    );
-    match tracer.failed.take() {
-        Some(e) => Err(e),
-        None => Ok(maps),
-    }
-}
-
 #[cfg(test)]
 mod compare;
 #[cfg(test)]
-mod cornell;
+pub(super) mod cornell;
+#[cfg(test)]
+mod estimate_tests;
+#[cfg(test)]
+mod finish_gpu_tests;
 #[cfg(test)]
 mod gpu_tests;
 #[cfg(test)]

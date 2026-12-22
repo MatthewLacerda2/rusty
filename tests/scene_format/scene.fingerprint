@@ -910,6 +910,7 @@ scene.lighting_settings.lightmaps.denoiser: enum Oidn|Filter|None
 scene.lighting_settings.lightmaps.direct_samples: u32
 scene.lighting_settings.lightmaps.directional: bool
 scene.lighting_settings.lightmaps.filter_radius: u32
+scene.lighting_settings.lightmaps.lightmapper: enum Auto|Gpu|Cpu
 scene.lighting_settings.lightmaps.max_lightmap_size: u32
 scene.lighting_settings.lightmaps.prioritize_view: bool
 scene.lighting_settings.lightmaps.samples: u32
@@ -952,6 +953,7 @@ scene.lightmaps.inputs.scene.settings.denoiser: enum Oidn|Filter|None
 scene.lightmaps.inputs.scene.settings.direct_samples: u32
 scene.lightmaps.inputs.scene.settings.directional: bool
 scene.lightmaps.inputs.scene.settings.filter_radius: u32
+scene.lightmaps.inputs.scene.settings.lightmapper: enum Auto|Gpu|Cpu
 scene.lightmaps.inputs.scene.settings.max_lightmap_size: u32
 scene.lightmaps.inputs.scene.settings.prioritize_view: bool
 scene.lightmaps.inputs.scene.settings.samples: u32

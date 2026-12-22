@@ -66,6 +66,10 @@ impl NavigationGraph {
         self.poly_links = PolyLinks(out, ways);
     }
 
+    pub(crate) fn link_steps(&self) -> impl Iterator<Item = (PolyRef, PolyRef)> + '_ {
+        self.poly_links.0.iter().map(|&(from, _, _, to)| (from, to))
+    }
+
     /// The link moves out of `here`, in a fixed order. A move costs at least the distance it
     /// covers, so A\*'s heuristic stays admissible.
     pub(crate) fn poly_link_moves(&self, here: PolyRef) -> impl Iterator<Item = LinkMove> + '_ {

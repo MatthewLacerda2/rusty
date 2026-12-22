@@ -7,9 +7,13 @@ use std::rc::Rc;
 use rusty::dev::session::Session;
 use rusty::scene::Scene;
 
+/// What a matrix does inside each Play an event runs, before the event's own work.
+pub(super) type DuringPlay = Rc<dyn Fn(&mut Cell) -> Result<(), String>>;
+
 pub struct Cell {
     session: Session,
     dir: PathBuf,
+    pub(super) during_play: Option<DuringPlay>,
 }
 
 impl Cell {
@@ -21,7 +25,16 @@ impl Cell {
         let extra_path = dir.join("additive.scene");
         rusty::edit::save_to_file(&extra, &extra_path.to_string_lossy()).expect("additive scene");
         let session = Session::new("").expect("session boots in edit mode");
-        Self { session, dir }
+        Self {
+            session,
+            dir,
+            during_play: None,
+        }
+    }
+
+    /// The cell's own folder, for the files a setup writes.
+    pub fn dir(&self) -> &std::path::Path {
+        &self.dir
     }
 
     pub fn scene(&self) -> &Rc<RefCell<Scene>> {
@@ -55,7 +68,11 @@ impl Cell {
         self.run("Time.Pause()")?;
         self.run("Editor.EnterPlay()")?;
         self.expect("Editor.IsPlaying()", "true", "Play began")?;
-        let during = during(self);
+        let entered = match self.during_play.clone() {
+            Some(run) => run(self),
+            None => Ok(()),
+        };
+        let during = entered.and_then(|()| during(self));
         self.run("Editor.ExitPlay()")?;
         self.run("Time.Resume()")?;
         during?;

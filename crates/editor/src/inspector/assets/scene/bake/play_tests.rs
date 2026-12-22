@@ -95,7 +95,7 @@ fn a_request_that_never_starts_repaints_at_once() {
         !frame_repaints_now(&mut editor, &mut scene, &mut console),
         "idle"
     );
-    scene.lighting_bake_requested = true;
+    scene.lighting_bake_requested = Some(Default::default());
     assert!(
         scene.play_refusal().is_some(),
         "the header saw Play refused"

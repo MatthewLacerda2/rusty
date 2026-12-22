@@ -1,7 +1,12 @@
 //! Recast's detail mesh. An edge is sampled from its lower corner, so both polygons on it (and
 //! both tiles on a border) add the same points.
 
+mod face;
+mod held;
+
 use super::{DetailVert, PolyVert};
+pub(super) use face::Face;
+use held::{split, Held, USED};
 
 pub(super) const MAX_EDGE_EXTRA: usize = 8;
 /// With [`MAX_EDGE_EXTRA`] on six edges, within Detour's 255 vertices and triangles.
@@ -118,24 +123,26 @@ pub(super) fn detail(
         split(&mut pts, &mut tris, (e.x, e.z, e.y));
         extra.push(*e);
     }
-    let mut used = vec![false; samples.len()];
+    let mut held: Vec<Held> = samples
+        .iter()
+        .map(|s| Held::find(&pts, &tris, 0, *s))
+        .collect();
     for _ in 0..MAX_DETAIL_EXTRA {
         let mut worst: Option<(f32, usize)> = None;
-        for (k, s) in samples.iter().enumerate() {
-            let Some(h) = height(&pts, &tris, (s.x as f32, s.z as f32)) else {
-                continue;
-            };
-            let err = (h - s.y).abs();
-            if !used[k] && err > tol && worst.is_none_or(|(w, _)| err > w) {
-                worst = Some((err, k));
+        for (k, h) in held.iter().enumerate() {
+            if h.err > tol && worst.is_none_or(|(w, _)| h.err > w) {
+                worst = Some((h.err, k));
             }
         }
         let Some((_, k)) = worst else {
             break;
         };
-        used[k] = true;
         let s = samples[k];
-        split(&mut pts, &mut tris, (s.x as f32, s.z as f32, s.y));
+        let cut = split(&mut pts, &mut tris, (s.x as f32, s.z as f32, s.y));
+        for (h, s) in held.iter_mut().zip(&samples) {
+            h.follow(&pts, &tris, &cut, *s);
+        }
+        held[k].err = USED;
         extra.push(DetailVert {
             x: s.x as f32,
             z: s.z as f32,
@@ -143,34 +150,6 @@ pub(super) fn detail(
         });
     }
     (extra, tris)
-}
-
-fn split(pts: &mut Vec<Pt>, tris: &mut Vec<[u8; 3]>, p: Pt) {
-    let at = pts.len() as u8;
-    pts.push(p);
-    let mut next = Vec::with_capacity(tris.len() + 2);
-    for &t in tris.iter() {
-        let Some(w) = weights(
-            pts[t[0] as usize],
-            pts[t[1] as usize],
-            pts[t[2] as usize],
-            (p.0, p.1),
-        ) else {
-            next.push(t);
-            continue;
-        };
-        // A piece's area is the weight of the corner it leaves out.
-        for (sub, w) in [
-            ([t[0], t[1], at], w[2]),
-            ([t[1], t[2], at], w[0]),
-            ([t[2], t[0], at], w[1]),
-        ] {
-            if w > EPS {
-                next.push(sub);
-            }
-        }
-    }
-    *tris = next;
 }
 
 /// Per cell, the span nearest the polygon's own surface: not a deck above or a road below.

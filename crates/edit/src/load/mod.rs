@@ -40,7 +40,7 @@ pub fn swap_in_prepared(
     survivors: &BTreeSet<u32>,
 ) -> Result<(), String> {
     let PreparedScene {
-        path: _,
+        path,
         mut document,
         sidecars,
         baked_navmesh: _, // taken before the swap, by `app::scene_load::activate`
@@ -83,6 +83,7 @@ pub fn swap_in_prepared(
     }
     scene.sync_scene_meshes();
     scene.reset_loaded_keeping(survivors);
+    rusty_scene::streaming::Streaming::on_single_load(scene, &path, survivors);
     scene.cameras.retain(|id| survivors.contains(&id));
     scene.pending_destroy.retain(|id| survivors.contains(id));
     scene.land_persistent_decals(decals);

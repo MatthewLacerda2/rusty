@@ -52,6 +52,7 @@ fn baked_shot(model: DiffuseModel, name: &str) -> image::RgbImage {
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("level.scene").to_string_lossy().into_owned();
     let settings = BakeSettings {
+        lightmapper: rusty::scene::lighting::settings::Lightmapper::Cpu,
         texels_per_unit: 24.0,
         samples: 4,
         bounces: 1,

@@ -1,4 +1,4 @@
-use mlua::Lua;
+use mlua::{Lua, Table};
 
 use crate::bake::generate_lighting::refuse_while_baking;
 use rusty_edit::LIGHTING_IN_PLAY;
@@ -15,7 +15,8 @@ pub(super) fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     put(
         &table,
         "GenerateAsync",
-        lua.create_function(move |lua, ()| {
+        lua.create_function(move |lua, opts: Option<Table>| {
+            let ask = super::bake_ask(opts)?;
             let refuse = |why: &str| Err(mlua::Error::runtime(why.to_string()));
             let app = app.get(lua)?;
             if !app.borrow().bake_host() {
@@ -31,7 +32,7 @@ pub(super) fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
             if scene_path.get(lua)?.borrow().is_none() {
                 return refuse("Lighting.GenerateAsync: save the scene first");
             }
-            scene.lighting_bake_requested = true;
+            scene.lighting_bake_requested = Some(ask);
             scene.lighting_bake_status = BakeStatus::Requested;
             // The editor sleeps outside Play: wake it for a frame to take the request.
             rusty_core::wake::frame();

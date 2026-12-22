@@ -62,6 +62,9 @@ pub(super) fn apply_scene_load(world: &mut World, res: &mut Resources) {
         },
         Due::Async { op, path, mode } => activate_ready(world, res, op, &path, mode, &mut probe),
     };
+    if loaded.is_some() {
+        res.script_manager.note_scene_load();
+    }
     if let Some(probe) = probe.as_mut() {
         probe.finish(loaded.as_deref(), &mut res.console.borrow_mut());
     }
@@ -211,6 +214,9 @@ mod scene_load_probe_tests;
 #[cfg(test)]
 #[path = "progress_tests.rs"]
 mod scene_load_progress_tests;
+#[cfg(test)]
+#[path = "start_spawn_tests.rs"]
+mod scene_load_start_spawn_tests;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod scene_load_tests;

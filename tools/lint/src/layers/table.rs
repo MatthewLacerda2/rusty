@@ -143,6 +143,7 @@ pub const LAYERS: &[Layer] = &[
         ],
     )
     .uses(&[
+        "ash",
         "block_compression",
         "bytemuck",
         "image",

@@ -79,6 +79,7 @@ pub(super) fn register(app: &mut App) {
             super::systems::particles::carry_local_particles,
         )
         .add_system(Stage::FixedUpdate, super::systems::trails::tick_trails)
+        .add_system(Stage::FixedUpdate, stream_world)
         .add_system(Stage::FixedUpdate, apply_destroys)
         .add_system(Stage::FixedUpdate, super::systems::decals::tick_decals)
         .add_system(Stage::FixedUpdate, super::scene_load::apply_scene_load)
@@ -112,6 +113,13 @@ fn serve_queries(_world: &mut World, res: &mut Resources) {
 
 fn late_update_scripts(_world: &mut World, res: &mut Resources) {
     res.script_manager.late_update_scripts(res.frame_dt);
+}
+
+fn stream_world(world: &mut World, res: &mut Resources) {
+    let unloaded = rusty_scene::streaming::Streaming::tick(&mut world.scene.borrow_mut());
+    if let Some(active) = unloaded {
+        *res.script_manager.scene_path_cell().borrow_mut() = active;
+    }
 }
 
 /// Unity's end-of-frame `Object.Destroy`: a destroyed entity took part in the whole tick.
