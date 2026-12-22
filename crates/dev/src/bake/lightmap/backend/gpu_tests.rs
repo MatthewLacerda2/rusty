@@ -23,7 +23,7 @@ pub(super) fn adapter() -> bool {
     found
 }
 
-fn blocking(name: &str, settings: &BakeSettings) -> Result<(Vec<u8>, Value), String> {
+pub(super) fn blocking(name: &str, settings: &BakeSettings) -> Result<(Vec<u8>, Value), String> {
     let mut scene = scene().0;
     let path = scene_path(name);
     bake_scene_lightmaps(&mut scene, Some(&path), settings)?;
@@ -35,7 +35,7 @@ fn written(scene: &Scene, path: &str) -> (Vec<u8>, Value) {
     (page, read(path, Kind::Lightmaps).unwrap())
 }
 
-fn job(name: &str, settings: BakeSettings) -> (BakeOutcome, Vec<u8>, String) {
+pub(super) fn job(name: &str, settings: BakeSettings) -> (BakeOutcome, Vec<u8>, String) {
     let mut scene = scene().0;
     let path = scene_path(name);
     let ask = Default::default();
@@ -61,6 +61,8 @@ fn job(name: &str, settings: BakeSettings) -> (BakeOutcome, Vec<u8>, String) {
 const LOST: Pretend = Pretend {
     real: true,
     vram: None,
+    buffer: None,
+    machine: None,
     lose_at: Some(1),
 };
 

@@ -1,12 +1,12 @@
-use super::{choose, BakeAsk, BakeSettings, Choice, GpuFacts, Lightmapper, VramEstimate};
+use super::{choose, BakeAsk, BakeSettings, Choice, GpuFacts, Lightmapper, Needs, VramEstimate};
 use rusty_render::rays::bake::backend::Vram;
 
-const GB: u64 = 1 << 30;
-const IGNORE: BakeAsk = BakeAsk {
+pub(super) const GB: u64 = 1 << 30;
+pub(super) const IGNORE: BakeAsk = BakeAsk {
     ignore_vram_warning: true,
 };
 
-fn card(free: Option<u64>) -> GpuFacts {
+pub(super) fn card(free: Option<u64>) -> GpuFacts {
     GpuFacts {
         name: "Card".into(),
         software: false,
@@ -14,16 +14,23 @@ fn card(free: Option<u64>) -> GpuFacts {
             total: 6 * GB,
             free,
         }),
+        buffer: 4 * GB,
     }
 }
 
 /// `peak` GB, most of it the tree's.
-fn needs(peak: u64) -> VramEstimate {
-    VramEstimate {
+pub(super) fn needs(peak: u64) -> Needs {
+    let vram = VramEstimate {
         tree: (peak - 1) * GB,
         lights: 0,
         texels: 0,
         device: GB,
+        largest: ("triangles", GB),
+    };
+    Needs {
+        vram,
+        ram: 8 * GB,
+        machine: Some(16 * GB),
     }
 }
 

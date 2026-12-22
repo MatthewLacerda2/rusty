@@ -2,6 +2,7 @@
 
 use std::cell::Cell;
 
+use crate::memory::Machine;
 use rusty_render::rays::bake::backend::{BakeAdapter, GpuFacts, Vram};
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -9,6 +10,10 @@ pub struct Pretend {
     /// A software adapter passes for a real one.
     pub real: bool,
     pub vram: Option<Vram>,
+    /// The largest storage buffer it takes.
+    pub buffer: Option<u64>,
+    /// The machine's RAM, free and in all.
+    pub machine: Option<Machine>,
     /// The pass that loses the device.
     pub lose_at: Option<u32>,
 }
@@ -29,7 +34,7 @@ pub fn busy_gpu() -> bool {
             total: 8 << 30,
             free: Some(1 << 20),
         }),
-        lose_at: None,
+        ..Default::default()
     });
     let found = BakeAdapter::find().is_some();
     assert!(found || !rusty_render::gpu_required(), "no adapter");
@@ -46,6 +51,7 @@ impl Pretend {
             name: found.name.clone(),
             software: found.software && !self.real,
             vram: self.vram.or(found.vram),
+            buffer: self.buffer.unwrap_or(found.buffer),
         }
     }
 }

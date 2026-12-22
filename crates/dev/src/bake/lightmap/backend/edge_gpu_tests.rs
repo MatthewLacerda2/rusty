@@ -1,4 +1,4 @@
-//! A GPU bake with nothing to trace, and one cancelled.
+//! A bake with nothing to trace, and one cancelled on the GPU.
 
 use super::gpu_tests::{adapter, on};
 use crate::bake::lightmap::tests::{scene, scene_path};
@@ -7,7 +7,7 @@ use rusty_scene::lighting::settings::{BakeSettings, Lightmapper};
 use rusty_scene::Scene;
 
 #[test]
-fn gpu_an_empty_scene_bakes_nothing_on_the_gpu_and_a_cancel_there_ends_it() {
+fn gpu_an_empty_scene_bakes_nothing_and_a_cancel_on_the_gpu_ends_it() {
     if !adapter() {
         return;
     }

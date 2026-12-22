@@ -38,7 +38,7 @@ fn vram(total: u64, free: u64) -> Pretend {
     Pretend {
         real: true,
         vram: Some(vram),
-        lose_at: None,
+        ..Default::default()
     }
 }
 

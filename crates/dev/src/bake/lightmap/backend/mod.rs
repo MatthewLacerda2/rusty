@@ -1,7 +1,7 @@
 //! A lightmap bake's tracer: chosen before it starts, then run, `Auto` falling back to the CPU
 //! when the GPU fails.
 
-use super::fits::Held;
+use super::fits::{self, Estimate, Held};
 use rusty_lighting::lightmap::{BakeProgress, BakeScene, BakeView, Lightmap, PassSink};
 use rusty_render::rays::bake::backend::{BakeAdapter, GpuFacts, VramEstimate};
 use rusty_scene::lighting::bake_status::BakeAsk;
@@ -11,7 +11,7 @@ mod choose;
 #[doc(hidden)]
 pub mod pretend;
 
-pub use choose::{choose, Choice, Ran};
+pub use choose::{choose, Choice, Needs, Ran};
 use pretend::Pretend;
 
 pub struct Plan {
@@ -23,36 +23,56 @@ pub struct Plan {
 }
 
 impl Plan {
-    /// Refused past the GPU's free memory unless `ask` ignores it; a warning goes to the log,
-    /// which the console shows.
-    pub fn of(input: &BakeScene, settings: &BakeSettings, ask: BakeAsk) -> Result<Self, String> {
+    /// Refused past the machine's RAM, or past the GPU's free memory unless `ask` ignores it; a
+    /// warning goes to the log, which the console shows. `on_cpu` is what a CPU bake would hold.
+    pub fn of(
+        input: &BakeScene,
+        settings: &BakeSettings,
+        ask: BakeAsk,
+        on_cpu: Held,
+    ) -> Result<Self, String> {
         let pretend = pretend::now();
+        let auto = settings.lightmapper == Lightmapper::Auto;
+        let cpu_ram = fits::here(input, settings, on_cpu);
+        if cpu_ram == Estimate::default() {
+            // Nothing to trace: no memory check may hold back the probes that bake after it.
+            return Ok(Self {
+                ran: Ran::cpu("no mesh takes a lightmap"),
+                gpu: None,
+                auto,
+                pretend,
+            });
+        }
+        let machine = pretend.machine.or_else(crate::memory::machine);
         let wants = settings.lightmapper != Lightmapper::Cpu;
         let found = wants.then(BakeAdapter::find).flatten();
         let facts: Option<GpuFacts> = found.as_ref().map(|a| pretend.facts(a.facts()));
-        let needs = VramEstimate::of(input, settings);
+        let gpu_ram = fits::here(input, settings, Held::Gpu);
+        let needs = Needs {
+            vram: VramEstimate::of(input, settings),
+            ram: gpu_ram.peak(),
+            machine: machine.map(|m| m.total),
+        };
         let choice = choose(settings, facts.as_ref(), needs, ask)?;
         if let Some(line) = &choice.warning {
             log::warn!("[LightmapBake] {line}");
         }
+        let gpu = found.filter(|_| choice.ran.gpu.is_some());
+        match gpu {
+            Some(_) => fits::check(gpu_ram, settings, machine)
+                .map_err(|why| format!("{why}, or set lightmapper = \"CPU\", which holds less"))?,
+            None => fits::check(cpu_ram, settings, machine)?,
+        }
         Ok(Self {
-            gpu: found.filter(|_| choice.ran.gpu.is_some()),
+            gpu,
             ran: choice.ran,
-            auto: settings.lightmapper == Lightmapper::Auto,
+            auto,
             pretend,
         })
     }
 
     pub fn ran(&self) -> &Ran {
         &self.ran
-    }
-
-    /// What the bake holds in RAM, `on_cpu` when it runs there.
-    pub fn held(&self, on_cpu: Held) -> Held {
-        match self.gpu {
-            Some(_) => Held::Gpu,
-            None => on_cpu,
-        }
     }
 
     /// `None` maps once cancelled. `cpu` bakes the same scene on the CPU, into the same sink.
@@ -88,3 +108,5 @@ impl Plan {
 mod edge_gpu_tests;
 #[cfg(test)]
 mod gpu_tests;
+#[cfg(test)]
+mod unfit_gpu_tests;

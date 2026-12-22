@@ -117,7 +117,7 @@ impl PassTracer for GpuTracer {
         }
         if ask.wants_light() {
             let light = self.light.as_ref()?;
-            for (c, chart) in texels.charts.iter().enumerate() {
+            progress.each_chart(texels.charts.len(), |c| {
                 let n = |i: usize| match ask.last {
                     true => self.settings.samples,
                     false => {
@@ -128,8 +128,8 @@ impl PassTracer for GpuTracer {
                 let lit = (light[c].iter().enumerate())
                     .map(|(i, (d, p))| finished(*d, p, n(i)))
                     .collect();
-                out(c, chart.clone(), lit);
-            }
+                out(c, texels.charts[c].clone(), lit);
+            })?;
         }
         if ask.last {
             self.light = None;

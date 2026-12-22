@@ -14,7 +14,7 @@ fn a_logged_bake_is_byte_identical_to_an_unlogged_one() {
     let input = gather_bake_input(&scene);
     let settings = quick();
     let read = (&input, &settings);
-    let plan = Plan::of(&input, &settings, BakeAsk::default()).unwrap();
+    let plan = Plan::of(&input, &settings, BakeAsk::default(), Held::OneShot).unwrap();
     let path = scene_path("logged_bytes");
     let mut plain = bake_logged(read, &plan, &mut BakeLog::off(), &Targets::one(&path)).unwrap();
     let (plain, untimed) = (plain.pages.remove(0), plain.measured.times);

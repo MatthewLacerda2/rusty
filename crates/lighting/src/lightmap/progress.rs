@@ -133,7 +133,7 @@ impl BakeProgress {
         self.pages_done.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// Noticed within a few texels, or between two encode levels.
+    /// Noticed within a few texels (a GPU's chunk), or between two charts or encode levels.
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::Relaxed);
     }
@@ -191,8 +191,7 @@ impl BakeProgress {
         self.done.fetch_add(texels, Ordering::Relaxed);
     }
 
-    /// Texels the pool counted that were only looked at (Prioritize View); stops at 0 since a
-    /// cancel mid-check counted fewer.
+    /// Texels only looked at (Prioritize View); stops at 0: a cancel counted fewer.
     pub(super) fn take_back(&self, texels: u64) {
         let less = |done: u64| Some(done.saturating_sub(texels));
         let _ = self

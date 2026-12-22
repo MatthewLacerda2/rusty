@@ -173,8 +173,8 @@ pub fn check(
     Ok(())
 }
 
-pub fn fits(input: &BakeScene, settings: &BakeSettings, held: Held) -> Result<(), String> {
+/// [`estimate`] on this machine's cores.
+pub fn here(input: &BakeScene, settings: &BakeSettings, held: Held) -> Estimate {
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let estimate = estimate(input, settings, held, threads);
-    check(estimate, settings, crate::memory::machine())
+    estimate(input, settings, held, threads)
 }

@@ -118,6 +118,8 @@ pub(super) mod cornell;
 #[cfg(test)]
 mod estimate_tests;
 #[cfg(test)]
+mod finish_gpu_tests;
+#[cfg(test)]
 mod gpu_tests;
 #[cfg(test)]
 mod indirect_gpu_tests;

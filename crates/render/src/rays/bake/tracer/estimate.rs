@@ -10,10 +10,10 @@ use glam::Vec3;
 use rusty_lighting::lightmap::{BakeMesh, BakeScene};
 use rusty_scene::lighting::settings::BakeSettings;
 
-/// The driver's context and the unfilled ends of the allocator's blocks: a guess held high.
+/// The driver's context and part-filled allocator blocks: a guess held high.
 const DEVICE: u64 = 256 << 20;
 
-/// Bytes by what holds them, each buffer counted beside the staging copy it is uploaded through:
+/// Bytes, each buffer counted with its staging copy:
 ///
 /// - `tree`: a triangle and its normals, two nodes a triangle (one fewer in fact); each run;
 /// - `lights`: each light for both shaders; an emitter a glowing run, and its triangles;
@@ -24,6 +24,8 @@ pub struct VramEstimate {
     pub lights: u64,
     pub texels: u64,
     pub device: u64,
+    /// The largest buffer, but for the nodes: their count is only bounded.
+    pub largest: (&'static str, u64),
 }
 
 impl VramEstimate {
@@ -42,6 +44,15 @@ impl VramEstimate {
         let lamps: Vec<Lamp> = scene.lights.iter().map(|l| Lamp::of(l, true)).collect();
         let direct = chunk(&lamps, params(scene, settings).strata) as u64;
         let gather = settings_chunk(settings) as u64;
+        let one = |n: u64, one: usize| n * one as u64;
+        let buffers = [
+            ("triangles", one(tris, size_of::<BakeTri>())),
+            ("material runs", one(runs, size_of::<BakeRunData>())),
+            ("lights", one(lamps.len() as u64, size_of::<Lamp>())),
+            ("emitters", one(emitters, size_of::<Emitter>())),
+            ("emitters' triangles", one(glowing, size_of::<EmitTri>())),
+        ];
+        let largest = buffers.into_iter().max_by_key(|b| b.1);
         Self {
             tree: size(tris, size_of::<BakeTri>())
                 + size(tris, size_of::<[f32; 9]>())
@@ -54,6 +65,7 @@ impl VramEstimate {
                 + size(direct, size_of::<Lit>())
                 + 2 * size(gather, size_of::<PathTexel>()),
             device: DEVICE,
+            largest: largest.unwrap_or_default(),
         }
     }
 

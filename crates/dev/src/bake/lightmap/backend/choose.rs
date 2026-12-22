@@ -46,13 +46,22 @@ impl From<Ran> for Choice {
     }
 }
 
+/// What a bake on the GPU takes.
+#[derive(Clone, Copy, Debug)]
+pub struct Needs {
+    pub vram: VramEstimate,
+    /// Its peak in the machine's RAM, beside the machine's total.
+    pub ram: u64,
+    pub machine: Option<u64>,
+}
+
 const NO_GPU: &str = "lightmapper is \"GPU\" and no GPU was found, not even a software one: \
     install its Vulkan driver, or set lightmapper = \"Auto\" or \"CPU\"";
 
 pub fn choose(
     settings: &BakeSettings,
     gpu: Option<&GpuFacts>,
-    needs: VramEstimate,
+    needs: Needs,
     ask: BakeAsk,
 ) -> Result<Choice, String> {
     let auto = match settings.lightmapper {
@@ -69,7 +78,33 @@ pub fn choose(
         }
         Some(g) => g,
     };
-    fits(gpu, auto, needs, ask)
+    if let Some(why) = never(gpu, needs) {
+        if auto {
+            return Ok(Ran::cpu(format!("Auto: {why}")).into());
+        }
+        return Err(format!(
+            "lightmapper is \"GPU\" and {why}: bake fewer static triangles, or set \
+             lightmapper = \"CPU\""
+        ));
+    }
+    if let Some(total) = needs.machine.filter(|&total| auto && needs.ram > total) {
+        let (ram, total) = (gb(needs.ram), gb(total));
+        let why = format!("Auto: the GPU bake holds {ram} of RAM, past the {total} there is");
+        return Ok(Ran::cpu(why).into());
+    }
+    fits(gpu, auto, needs.vram, ask)
+}
+
+/// Why `gpu` cannot hold the scene, whatever memory is free.
+fn never(gpu: &GpuFacts, needs: Needs) -> Option<String> {
+    let (what, bytes) = needs.vram.largest;
+    (bytes > gpu.buffer).then(|| {
+        let (bytes, most) = (gb(bytes), gb(gpu.buffer));
+        format!(
+            "the scene's {what} take {bytes}, past the {most} {} holds in one buffer",
+            gpu.name
+        )
+    })
 }
 
 /// `gpu`'s memory checked against the estimate.
@@ -136,6 +171,9 @@ fn past(needs: VramEstimate, has: &str, more: &str) -> String {
     )
 }
 
+#[cfg(test)]
+#[path = "choose_never_tests.rs"]
+mod never_tests;
 #[cfg(test)]
 #[path = "choose_tests.rs"]
 mod tests;

@@ -87,6 +87,7 @@ pub(crate) async fn bake_device(
 ) -> Result<(wgpu::Device, wgpu::Queue), wgpu::RequestDeviceError> {
     let descriptor = wgpu::DeviceDescriptor {
         memory_hints: wgpu::MemoryHints::MemoryUsage,
+        required_limits: super::limits::bake_limits(&adapter.limits()),
         ..descriptor(adapter, "Lightmap Bake Device")
     };
     adapter.request_device(&descriptor).await

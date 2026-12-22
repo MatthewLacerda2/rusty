@@ -102,8 +102,7 @@ impl LightmapBakeJob {
         let started = Instant::now();
         let input = gather_bake_input(scene);
         let inputs = BakedInputs::of(scene, &settings);
-        let plan = Plan::of(&input, &settings, ask)?;
-        super::fits::fits(&input, &settings, plan.held(Held::Progressive))?;
+        let plan = Plan::of(&input, &settings, ask, Held::Progressive)?;
         let ran = plan.ran().clone();
         rusty_render::return_large_frees();
         let (progress, measure) = Measure::start(&settings, started.elapsed());

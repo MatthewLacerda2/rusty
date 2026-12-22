@@ -23,6 +23,8 @@ pub struct GpuFacts {
     /// It draws on the CPU, as lavapipe.
     pub software: bool,
     pub vram: Option<Vram>,
+    /// One storage buffer's most bytes.
+    pub buffer: u64,
 }
 
 #[derive(Debug)]
@@ -39,6 +41,7 @@ impl BakeAdapter {
             name: info.name,
             software: info.device_type == wgpu::DeviceType::Cpu,
             vram: vram::read(&adapter),
+            buffer: crate::setup::limits::storage_buffer(&adapter.limits()),
         };
         Some(Self { adapter, facts })
     }

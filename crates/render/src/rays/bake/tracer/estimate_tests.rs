@@ -1,4 +1,4 @@
-use super::super::BakeTree;
+use super::super::{BakeTree, BakeTri};
 use super::cornell::{cornell, settings, ALL};
 use super::estimate::VramEstimate;
 use super::sources::picked;
@@ -49,6 +49,12 @@ fn the_estimate_covers_the_tree_and_the_sources_at_one_box_and_at_many() {
         );
         assert_eq!(e.rows().iter().map(|r| r.1).sum::<u64>(), e.peak());
         assert!(e.rows().is_sorted_by(|a, b| a.1 >= b.1), "largest first");
+        let tris = rusty_lighting::lightmap::triangles(&scene).len() * size_of::<BakeTri>();
+        assert_eq!(
+            e.largest,
+            ("triangles", tris as u64),
+            "exact, so it may refuse"
+        );
     }
 }
 

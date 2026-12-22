@@ -70,8 +70,7 @@ pub fn bake_scene_lightmaps_logged(
     spill::sweep(scene_path);
     let input = gather_bake_input(scene);
     let inputs = BakedInputs::of(scene, settings);
-    let plan = Plan::of(&input, settings, ask)?;
-    fits::fits(&input, settings, plan.held(Held::OneShot))?;
+    let plan = Plan::of(&input, settings, ask, Held::OneShot)?;
     rusty_render::return_large_frees();
     stages.lap("gather");
     let targets = scenes::Targets::of(scene, scene_path)?;

@@ -646,9 +646,14 @@ lighting settings (above), whose defaults are the ones listed here.
     a software adapter (lavapipe). Whether the GPU is busy does not count. When the GPU
     fails midway (an allocation refused, the device lost), the bake starts again on the
     CPU, with a console warning naming the failure.
+  - `"Auto"` also takes the CPU, and says why, when the GPU could never hold the bake
+    (*GPU memory*, below) or when the bake's state on a GPU passes the machine's own RAM
+    (*Memory*, below: a CPU bake keeps far less).
   - `"GPU"` takes any adapter, a software one included, and fails with the reason when
-    there is none or it fails midway.
+    there is none, it could never hold the bake or it fails midway.
   - `"CPU"` never looks for a GPU: for the same bytes on any machine, or a GPU a game needs.
+  - A scene where no mesh takes a lightmap has nothing to trace: it is reported as the CPU's
+    whatever the setting, and no memory check holds back its probes or occlusion.
   - The adapter is the one the engine renders headless on: `WGPU_ADAPTER_NAME` picks another.
   - **Which one ran, and why**, is in the console (`lightmapper CPU (Auto: there is no
     GPU)`), in `Lighting.GetBakeStatus()`'s message once done, and in the lightmap bake
@@ -667,7 +672,8 @@ lighting settings (above), whose defaults are the ones listed here.
     keeps it for all its scenes, resumed ones included. The editor's button always bakes,
     with the warning.
   - **Past all the GPU has**, `"Auto"` bakes on the CPU and says so; `"GPU"` is refused,
-    flag or not.
+    flag or not. So too when one buffer passes the largest the GPU takes (the static
+    triangles', 48 bytes each: about 89 million where that is 4 GB).
   - Free memory is the driver's own figure (`VK_EXT_memory_budget`), which counts what other
     programs hold. A driver without it is checked against its total alone, and the console
     says the free amount is unknown.
@@ -749,7 +755,8 @@ lighting settings (above), whose defaults are the ones listed here.
   starts, a bake estimates its peak from those (erring high) and warns, naming
   what holds the peak (finished maps, in flight, OIDN, pages) and the settings to
   lower, when it passes the memory the machine has free (`MemAvailable`); it is
-  refused with the same message when it passes all the machine has. Both are held to the process's memory
+  refused with the same message when it passes all the machine has (a GPU bake under
+  `lightmapper = "Auto"` goes to the CPU first, and is refused only past that too). Both are held to the process's memory
   cgroup (v2) when one caps it (`systemd-run -p MemoryMax=…`, a container's
   limit): the cap is the total, and what is free is the cap less what the cgroup
   uses (its inactive file cache counted free). Its last console line and its
