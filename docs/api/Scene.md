@@ -235,10 +235,23 @@ scene with the scene file at `path` (`"Single"`, the default mode). `Scene.Load(
   the call still sees the old scene, and `Scene.GetActivePath()` still names the
   old file until the swap.
 - **A window does not catch up on the load.** In the editor's Play and the
-  player, the tick that swapped the scene is its frame's last, and the time the
-  load took is not owed to the game (as on entering Play), so the new scene opens
-  without a burst of catch-up ticks, and no pose of the outgoing scene is blended
-  into its first frames. A headless run steps one tick at a time either way.
+  player, the frame that swaps a scene in runs that scene's first tick and no other
+  after it, and the time the load took is not owed to the game (as on entering
+  Play), so the new scene opens without a burst of catch-up ticks, and no pose of
+  the outgoing scene is blended into its first frames. A headless run steps one tick
+  at a time either way.
+- **A window draws a loaded scene only once its scripts have started.** That first
+  tick runs before the frame draws, so `Awake`, `OnEnable`, `Start` and one `Update`
+  shape the first picture, as in Unity: a camera `Start` turns, or an object it
+  hides, is never seen as authored. It holds for `Load` and `LoadAsync`, `"Single"`
+  and `"Additive"`, and for a load made as Play begins. The tick is lent, not added:
+  the next one comes a tick later, so the game keeps its pace and a demo replays the
+  same. A `Start` that loads another scene has it swapped in within that same tick,
+  so the frame runs the next scene's first tick too and draws only the last of
+  them, up to 8 such ticks a frame. While the game is paused (`Time.Pause`), only
+  the ticks `Time.Step` asks for run, so a scene that a step swaps in shows as
+  authored until the next step; so does a demo opened in the editor, which stands
+  on the exact tick its timeline names.
 - **Unload lifecycle.** Every script of the outgoing scene gets `OnDisable` (if
   its entity was active) then `OnDestroy`, exactly as `Scene.DestroyEntity`
   would, in the same order (children before parents). Its timers and coroutines stop, its sounds stop, and UI focus, hover
@@ -398,7 +411,8 @@ to its own file: *Authoring several scenes*, below.
   sees it dead, and loading that scene again gives new ids.
 - **When it lands:** as a `"Single"` load, at a tick's tail (`LoadAsync`: once ready),
   one load a tick in request order; its scripts `Awake` / `OnEnable` / `Start` at the
-  next tick's head. Physics takes its bodies in on the next step, as it takes a
+  next tick's head, which a window runs before it draws the scene (*Loading scenes*).
+  The scenes already loaded keep their pace: the frame's other ticks still run. Physics takes its bodies in on the next step, as it takes a
   spawned entity's. The active scene stays the active one.
 - **`Scene.Unload(path)`** removes the scene from the loaded set at the call and
   destroys its entities at the tick's tail, exactly as `Scene.DestroyEntity` on each

@@ -5,7 +5,7 @@ const TICK_SLACK: f64 = 1e-6;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FixedTicks {
-    /// `f64` so a long session's remainder never drifts off the tick.
+    /// `f64` so a long session's remainder never drifts off the tick. Negative: lent.
     owed: f64,
     restart: bool,
 }
@@ -24,9 +24,16 @@ impl FixedTicks {
         };
         self.owed += f64::from(frame);
         let tick = f64::from(FIXED_DELTA_TIME);
-        let whole = (self.owed / tick + TICK_SLACK).floor();
-        self.owed = (self.owed - whole * tick).max(0.0);
+        let whole = (self.owed / tick + TICK_SLACK).floor().max(0.0);
+        if whole > 0.0 {
+            self.owed = (self.owed - whole * tick).max(0.0);
+        }
         whole as u32
+    }
+
+    /// `ticks` ran early: later frames wait them out.
+    pub fn lend(&mut self, ticks: u32) {
+        self.owed -= f64::from(ticks) * f64::from(FIXED_DELTA_TIME);
     }
 
     /// How far the remainder is into the next tick, `0..=1`: the frame's blend between the last
@@ -35,8 +42,7 @@ impl FixedTicks {
         (self.owed / f64::from(FIXED_DELTA_TIME)).clamp(0.0, 1.0) as f32
     }
 
-    /// Drop the remainder and the next frame's time: the sim was off the tick (edit mode, a
-    /// pause, a Play transition, a scene load).
+    /// Drop the remainder and the next frame's time: the sim was off the tick.
     pub fn clear(&mut self) {
         (self.owed, self.restart) = (0.0, true);
     }
