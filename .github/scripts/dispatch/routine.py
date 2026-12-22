@@ -33,7 +33,7 @@ import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from dispatch.model import MODEL, launchable
+from dispatch.model import MODEL, effort_of, launchable
 
 PROMPT = ("Read `.claude/skills/issue-batch/cloud-brief.md` and follow it.\n"
           "Issue(s): #{number}. Your brief is the comment at {brief}; read it there, not the newest `Brief`.")
@@ -109,6 +109,7 @@ def job(title: str, prompt: str, environment_id: str, repository: str, now: date
             "environment_id": environment_id,
             "session_context": {
                 "model": model,
+                "effort": effort_of(model),
                 "sources": [{"git_repository": {"url": f"https://github.com/{repository}"}}],
                 "allowed_tools": tools or ALLOWED_TOOLS,
             },

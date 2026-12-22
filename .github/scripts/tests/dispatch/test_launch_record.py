@@ -15,7 +15,7 @@ class Record(unittest.TestCase):
         [(path, payload)] = fake.posted
         self.assertEqual(path, "repos/o/r/issues/9/comments")
         lines = payload["body"].splitlines()
-        self.assertEqual(lines[0], f"Launch: {model.MODEL} (labelled `opus`)")
+        self.assertEqual(lines[0], f"Launch: {model.MODEL} at low (labelled `opus`)")
         self.assertEqual(model.parse_launch(lines[0]), model.Choice(model.MODEL, "labelled `opus`"))
         self.assertIn("Routine: https://claude.ai/code/routines/trig_new", lines)
         self.assertIn(f"Brief: {BRIEF['html_url']}", lines)
@@ -37,7 +37,7 @@ class Record(unittest.TestCase):
         fake.send = lambda method, path, payload: None
         code, _, err = fake.run("9")
         self.assertEqual((code, len(fake.created())), (0, 1))
-        self.assertIn(f"post it by hand: Launch: {model.SONNET} (the default)", err)
+        self.assertIn(f"post it by hand: Launch: {model.SONNET} at medium (the default)", err)
 
 
 class Local(unittest.TestCase):
@@ -50,7 +50,7 @@ class Local(unittest.TestCase):
         self.assertEqual(out.splitlines(), ["subagent_type: coder-haiku (labelled `haiku`)"])
         [(path, payload)] = fake.posted
         lines = payload["body"].splitlines()
-        self.assertEqual((path, lines[0]), ("repos/o/r/issues/9/comments", "Launch: claude-haiku-5-5 (labelled `haiku`)"))
+        self.assertEqual((path, lines[0]), ("repos/o/r/issues/9/comments", "Launch: claude-haiku-5-5 at medium (labelled `haiku`)"))
         self.assertIn("Local: the `Agent` tool's `coder-haiku`", lines)
         self.assertIn(f"Brief: {BRIEF['html_url']}", lines)
 

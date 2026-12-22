@@ -46,8 +46,9 @@ about how hard its code is.
 **What is refused, never clamped** ([`launchable`]): only the ids in [`MODELS`]
 launch, at an effort in [`EFFORTS`]. Fable, `xhigh` and `max` exit with an error
 naming what was asked (a `Model: fable` line, a routine body, a future default),
-so a rule someone skipped is seen. A routine sends no effort, so its session runs
-at the project default, [`EFFORT`].
+so a rule someone skipped is seen. A routine names its effort from [`EFFORT_OF`],
+beside the model, so every route that builds one (the coder's, the shepherd's) gets
+the same effort for the same model.
 
 **Documentation-only is not dispatched** ([`stop`]): an issue whose only kind
 label is `documentation`, with no `Model:` line and no model label, is the
@@ -88,7 +89,10 @@ REVIEWER = "reviewer"
 #: What is refused by name: dearer than the rule allows (#2824).
 REFUSED = ("fable",)
 
-#: The effort every launch runs at, and the ones a routine body may carry.
+#: The effort each model's sessions run at. Opus does at `low` what 5.5 needed `medium` for,
+#: and costs less; Sonnet and Haiku stay at `medium`. `.claude/settings.json`'s `effortLevel`
+#: is the fallback for a session that names none, so it stays `medium`: it cannot differ by model.
+EFFORT_OF = {MODEL: "low", SONNET: "medium", HAIKU: "medium"}
 EFFORT = "medium"
 EFFORTS = ("low", "medium", "high")
 
@@ -107,8 +111,9 @@ FENCE = re.compile(r"[ \t]*(```|~~~)")
 TOUCHES = re.compile(r"^[ \t>*_-]*Touches[*_]*[ \t]*:[*_ \t]*(\S.*)$", re.IGNORECASE | re.MULTILINE)
 PATH = re.compile(r"(?<![\w./:-])((?:\.github|[A-Za-z_][\w-]*)(?:/[\w.-]+)+/?)")
 
-#: The record a launch posts on its issue (#2824): `Launch: <model id> (<reason>)`.
-LAUNCH = re.compile(r"Launch: (\S+) \((.*)\)")
+#: The record a launch posts on its issue (#2824): `Launch: <model id> at <effort> (<reason>)`;
+#: a record without the effort (written before it was named) reads back too.
+LAUNCH = re.compile(r"Launch: (\S+)(?: at \w+)? \((.*)\)")
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -254,9 +259,15 @@ def launchable(context: dict) -> None:
         raise ValueError(f"a launch runs at an effort from {EFFORTS[0]} to {EFFORTS[-1]}, never {effort!r}")
 
 
+def effort_of(model_id: str) -> str:
+    """The effort a routine on `model_id` names: its [`EFFORT_OF`] entry, else [`EFFORT`] for an
+    id the picker refuses (`launchable` refuses it by name, so this is never built)."""
+    return EFFORT_OF.get(model_id, EFFORT)
+
+
 def launch_line(picked: Choice) -> str:
-    """The first line of the comment a launch posts: `Launch: <model id> (<reason>)`."""
-    return f"Launch: {picked.model} ({picked.why})"
+    """The first line of the comment a launch posts: `Launch: <model id> at <effort> (<reason>)`."""
+    return f"Launch: {picked.model} at {effort_of(picked.model)} ({picked.why})"
 
 
 def parse_launch(line: str) -> Choice | None:
