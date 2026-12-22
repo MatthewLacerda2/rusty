@@ -361,8 +361,8 @@ jobs:
       # runs one of the two test steps, under its own name: the scripts look for
       # each by name (`proved_tree.BUILT`, `verdict.changes.DRIFT_STEP_WORDS`).
       # The two steps do not run the same set: the default entry compiles every
-      # test target but runs every test except the `gpu` group (`-E 'not
-      # group(gpu*)'`, as `make test`'s default pass), which the `dev` shards run,
+      # test target but runs every test except the `gpu` group (`make test`'s
+      # `DEFAULT_SUITE`, which adds the warm-up's count), which the `dev` shards run,
       # `dev` adding to the default features (docs/testing.md, *Which suite runs
       # the GPU tests*; the `gpu-default-only` lint holds the premise). Each
       # test step builds first (`--no-run`), then runs the tests alone.
@@ -372,7 +372,7 @@ jobs:
           rc=0
           cargo nextest run --no-run --locked || rc=$?
           if [ "$rc" = 0 ]; then
-            cargo nextest run --profile ci --locked -E 'not group(gpu*)' --partition "count:${{ matrix.shard }}" || rc=$?
+            cargo nextest run --profile ci --locked -E 'not group(gpu*) | test(=gpu::pipelines::lazy_tests::gpu_warm_pipelines_builds_every_lazy_pipeline)' --partition "count:${{ matrix.shard }}" || rc=$?
           fi
           cp target/nextest/ci/junit.xml junit-default.xml || true
           exit "$rc"

@@ -634,15 +634,17 @@ Where they actually run is not uniform, and it is worth knowing before you rely 
 | CI job | Adapter | GPU tests |
 |---|---|---|
 | `build-test (dev, k/4)` (ubuntu) | Mesa **lavapipe** (software Vulkan, #489) | run, on the CPU |
-| `build-test (default, 1/1)` (ubuntu) | lavapipe | compiled, not run, but the canary |
+| `build-test (default, 1/1)` (ubuntu) | lavapipe | compiled, not run, but the canary and the warm-up's count |
 | `make test-gpu` (the operator's desktop) | a real GPU | run, against real VRAM; not CI |
 
 ### Which suite runs the GPU tests
 The `dev` suite (#2352). The default-feature suite, `make test`'s first pass and CI's
-`build-test (default, 1/1)`, runs nextest with `-E 'not group(gpu*)'` (the Makefile's
-`DEFAULT_SUITE`, `make test-explore`'s default pass too): it **compiles every test
+`build-test (default, 1/1)`, runs nextest with the Makefile's `DEFAULT_SUITE`
+(`make test-explore`'s default pass too), `-E 'not group(gpu*) | test(=…)'`: it **compiles every test
 target** of the default build, so a default-only build break still fails, and runs
-every test except the `gpu` group. `--features dev` only adds to the default
+every test except the `gpu` group, but for the one GPU test it names, the pipeline
+warm-up's count (`gpu::pipelines::lazy_tests`): the list it counts leaves the `dev`-only
+view modes out, so each suite has its own number. `--features dev` only adds to the default
 features, so the `dev` run builds and draws each of those GPU tests too; what it
 cannot see is code that exists only *without* `dev`. So the split rests on `dev`
 only *adding* code, and the `gpu-default-only` lint (`docs/linting.md`) checks the
