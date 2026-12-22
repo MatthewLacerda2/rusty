@@ -46,7 +46,7 @@ class Commands(unittest.TestCase):
     def test_plan_prints_test_runs_with_the_seed(self):
         nextest = round_gates.test_commands(["rusty-time"], RECIPES.suite, RECIPES.dev_shards)[0]
         self.assertTrue(round_gates.shown(nextest, "1784").startswith("PROPTEST_RNG_SEED=1784 cargo nextest"))
-        self.assertIn("'(not group(gpu*)) & (package(=rusty-time))'", round_gates.shown(nextest, "1"))
+        self.assertIn(f"'({RECIPES.suite}) & (package(=rusty-time))'", round_gates.shown(nextest, "1"))
         self.assertEqual(round_gates.shown(["make", "clippy"], "1784"), "make clippy")
 
 

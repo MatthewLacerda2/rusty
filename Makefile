@@ -228,8 +228,9 @@ doc: ## [gate] Rustdoc with warnings denied, both feature sets
 # adds to the default features, so it builds and draws theirs too (docs/testing.md,
 # *Which suite runs the GPU tests*; the `gpu-default-only` lint holds the premise).
 # A crate whose render path differs without `dev` widens it in both callers, e.g.
-# `-E 'not group(gpu*) | (group(gpu*) & package(rusty-<crate>))'`.
-DEFAULT_SUITE := -E 'not group(gpu*)'
+# `-E 'not group(gpu*) | (group(gpu*) & package(rusty-<crate>))'`. One GPU test runs
+# in both, by name: the warm-up's count, whose list leaves `dev`'s view modes out.
+DEFAULT_SUITE := -E 'not group(gpu*) | test(=gpu::pipelines::lazy_tests::gpu_warm_pipelines_builds_every_lazy_pipeline)'
 
 # The parts of `make test`, each a run that fits one cloud tool call on a warm build
 # (cloud-brief.md, *The container*): `default` (the default suite), `dev1` to `dev4`

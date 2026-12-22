@@ -7,6 +7,7 @@ with no command, and a stray clippy flag must each be flagged.
 
 from __future__ import annotations
 
+import re
 import unittest
 
 import gate_mirror
@@ -87,6 +88,13 @@ class Today(unittest.TestCase):
                          [("test", "cargo nextest run --locked -E 'not group(gpu)'")])
         self.assertEqual(gaps(makefile.replace(" $(DEFAULT_SUITE)", ""), step.format(same)),
                          [("test", "cargo nextest run --locked")])
+
+    def test_every_test_the_default_suite_names_exists(self):
+        """nextest passes a `test(=…)` that matches nothing, so a rename would drop it silently."""
+        suite = re.search(r"^DEFAULT_SUITE := (.*)$", (gate_mirror.ROOT / "Makefile").read_text(), re.M)[1]
+        source = "".join(p.read_text() for p in (gate_mirror.ROOT / "crates").glob("*/src/**/*.rs"))
+        for name in re.findall(r"test\(=([\w:]+)\)", suite):
+            self.assertIn(f"fn {name.rsplit('::', 1)[-1]}()", source, f"DEFAULT_SUITE (Makefile, ci.yml) names {name}")
 
     def test_clippy_adds_only_deny_warnings(self):
         gates, ci = gate_mirror.load()
