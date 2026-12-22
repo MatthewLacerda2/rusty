@@ -1,7 +1,9 @@
 use glam::{Mat4, Vec3};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::gpu::draw_buffers::JointMatrix;
+use crate::scene::{Poses, Seen};
 use crate::InstanceData;
 use rusty_core::collections::Map;
 use rusty_scene::{Scene, SceneId};
@@ -50,6 +52,18 @@ pub(crate) struct Pose {
     pub palette: Vec<Mat4>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Drawn<'a> {
+    pub model: Mat4,
+    pub palette: &'a [Mat4],
+}
+
+struct DrawnStatics {
+    poses: Arc<Poses>,
+    seen: Seen,
+    shift: Vec3,
+}
+
 #[derive(Default)]
 pub(crate) struct MotionHistory {
     key: Option<HistoryKey>,
@@ -57,6 +71,8 @@ pub(crate) struct MotionHistory {
     cameras: HashMap<Option<u32>, Mat4>,
     prev: Map<u32, Pose>,
     next: Map<u32, Pose>,
+    prev_statics: Vec<DrawnStatics>,
+    next_statics: Vec<DrawnStatics>,
     time: Option<f32>,
     cut: bool,
 }
@@ -69,6 +85,7 @@ impl MotionHistory {
         }
         self.key = Some(key);
         self.next.clear();
+        self.next_statics.clear();
         self.cut = self.cameras.is_empty();
         let prev = cameras
             .iter()
@@ -89,6 +106,9 @@ impl MotionHistory {
         for pose in self.prev.values_mut() {
             pose.model = Mat4::from_translation(by) * pose.model;
         }
+        for statics in &mut self.prev_statics {
+            statics.shift += by;
+        }
     }
 
     /// Call after `begin`, which forgets the last frame's time on a cut.
@@ -100,8 +120,36 @@ impl MotionHistory {
         self.cut
     }
 
-    pub(crate) fn pose(&self, id: u32) -> Option<&Pose> {
-        self.prev.get(&id)
+    pub(crate) fn pose(&self, id: u32) -> Option<Drawn<'_>> {
+        if let Some(Pose { model, palette }) = self.prev.get(&id) {
+            let model = *model;
+            return Some(Drawn { model, palette });
+        }
+        self.prev_statics.iter().find_map(|statics| {
+            let row = statics.poses.row_of(id);
+            let row = row.filter(|&row| statics.seen.contains(row))?;
+            let model = match statics.poses.world(row) {
+                still if statics.shift == Vec3::ZERO => still,
+                moved => Mat4::from_translation(statics.shift) * moved,
+            };
+            Some(Drawn {
+                model,
+                palette: &[],
+            })
+        })
+    }
+
+    pub(crate) fn drew(&self, poses: &Arc<Poses>) -> bool {
+        let same = |s: &DrawnStatics| Arc::ptr_eq(&s.poses, poses) && s.shift == Vec3::ZERO;
+        !self.prev_statics.is_empty() && self.prev_statics.iter().all(same)
+    }
+
+    pub(crate) fn record_statics(&mut self, poses: Arc<Poses>, seen: Seen) {
+        self.next_statics.push(DrawnStatics {
+            poses,
+            seen,
+            shift: Vec3::ZERO,
+        });
     }
 
     pub(crate) fn record(&mut self, id: u32, model: Mat4, palette: &[Mat4]) {
@@ -114,6 +162,7 @@ impl MotionHistory {
 
     pub(crate) fn end(&mut self) {
         std::mem::swap(&mut self.prev, &mut self.next);
+        std::mem::swap(&mut self.prev_statics, &mut self.next_statics);
     }
 
     pub(crate) fn clear(&mut self) {
@@ -139,7 +188,7 @@ pub(crate) fn track(
         }
         if !palette.is_empty() {
             let skin = match prev.palette.len() == palette.len() {
-                true => &prev.palette[..],
+                true => prev.palette,
                 false => palette,
             };
             joints.extend(skin.iter().map(Mat4::to_cols_array));

@@ -18,9 +18,8 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
 - **A camera's mesh solids come from `render::scene`, not a walk of the ECS**. The extract
   (`Renderer::extract_scene`, once per frame in the `extract` frame stage) keeps one
   `RenderObject` per mesh entity per scene, updated from the change log (`ecs::changes`): a
-  move re-places the object, any other change re-derives it, and a frame that changed
-  nothing walks no object. A camera only culls the objects and adds what it decides itself.
-  Batch keys name a mesh by its interned `MeshHandle`; `Renderer::gpu_mesh_of` resolves one.
+  move re-places the object, any other change re-derives it, and a frame that changed nothing
+  walks no object. Batch keys name a mesh by its `MeshHandle` (`Renderer::gpu_mesh_of`).
 - **A new per-object input is kept or read per camera, on purpose.** Kept: derive it in
   `extract_object` or `pose_object`, and make sure whatever changes it re-derives the object
   (a change channel, a scene value's revision read in `scene/inputs.rs` (`scene::revision`),
@@ -33,11 +32,12 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   static bakes' key is `RenderScene::statics_key`, refolded only when a static object
   was re-derived. A new input a shadow reads is kept or read per frame the same way,
   and `passes::shadows::statics_key` (the from-scratch digest the tests compare)
-  folds it too. A sweep and a camera's cull (`camera_candidates`, which tests what the tree
-  can't answer for and sorts back to `objects()` order) gather through the scene's BVH of
-  its statics (`scene/casters/`), rebuilt when that key moves: a path moving a static's
-  bounds or flags without re-deriving it touches it (`Gathering::touch`, as a pose does);
-  `gather_gpu_tests.rs` and the equivalence tests (`tree_equals_walk`) hold both exact.
+  folds it too. A sweep and a camera's cull (`camera_candidates`) gather through the scene's
+  BVH of its statics (`scene/casters/`), rebuilt when that key moves (`tree_equals_walk`).
+- **A static opaque object's draws are kept as a row** (`scene/statics/`), gathered with no
+  `DrawItem` and no sort. A path changing a static without re-deriving it touches it there and
+  in the BVH (as a pose does), which draws it item by item until a rebuild; so does what one
+  camera decides (an outline, a proxy volume: `cull_scene`). `draws_as_items` holds both equal.
 - **What an object holds lives on the GPU in its slot**: its `ObjectData` (world matrix,
   probe SH, lightmap) sits at its slot of the object table (`scene/table.rs`), written where
   it changed (`gpu/draw_buffers/objects.rs`). A camera's `InstanceData` is 16 bytes naming

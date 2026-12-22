@@ -1,5 +1,7 @@
 use super::sort::depth_bucket;
 use super::tests::{at, batched, item, meshes, name, tags};
+use super::{FrameDraws, OpaqueOrder};
+use crate::scene::{MaterialRecords, StaticRun, StaticRuns};
 
 #[test]
 fn layered_walls_draw_nearest_first_whatever_the_given_order() {
@@ -85,4 +87,36 @@ fn instancing_off_is_one_draw_per_entity_in_scene_order() {
     assert_eq!(draws.opaque.len(), 3);
     assert_eq!(tags(&draws), [0.0, 1.0, 2.0]);
     assert!(draws.opaque.iter().all(|b| b.instances.len() == 1));
+}
+
+#[test]
+fn a_kept_run_shares_its_draw_with_items_and_draws_at_its_nearest() {
+    let kept = |mesh, nearest, instances| StaticRun {
+        key: at(mesh, 0.0, 0.0).key,
+        nearest,
+        share: 0.0,
+        instances,
+    };
+    let statics = StaticRuns {
+        instances: [7.0, 5.0, 6.0]
+            .map(|tag| at("A", tag, 0.0).instance)
+            .to_vec(),
+        runs: vec![kept("Crate", 30.0, 0..2), kept("Wall", 3.0, 2..3)],
+    };
+    let items = vec![
+        at("Crate", 2.0, 60.0),
+        at("Crate", 1.0, 40.0),
+        at("Box", 0.0, 8.0),
+    ];
+    let how = (true, OpaqueOrder::Unranked);
+    let draws = FrameDraws::build(
+        (statics, items, Vec::new()),
+        &MaterialRecords::default(),
+        how,
+    );
+    assert_eq!(meshes(&draws), ["Wall", "Box", "Crate"]);
+    // The kept order first, whatever the depths, then the items nearest first.
+    assert_eq!(tags(&draws), [6.0, 0.0, 7.0, 5.0, 1.0, 2.0]);
+    let slots: Vec<_> = draws.opaque.iter().map(|b| b.uniform_slot).collect();
+    assert_eq!(slots, [0, 1, 2]);
 }

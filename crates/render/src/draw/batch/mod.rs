@@ -10,7 +10,7 @@ pub(crate) use traits::RecordTraits;
 use std::ops::Range;
 
 use crate::gpu::pipelines::Facing;
-use crate::scene::{MaterialRecords, MeshHandle};
+use crate::scene::{MaterialRecords, MeshHandle, StaticRuns};
 use crate::InstanceData;
 
 /// What two solids must share to be drawn by one instanced call. Field order is the derived `Ord`
@@ -81,23 +81,58 @@ pub(crate) struct FrameDraws {
 
 impl FrameDraws {
     pub(crate) fn build(
-        (mut opaque, mut transparent): (Vec<DrawItem>, Vec<DrawItem>),
+        (mut statics, mut opaque, mut transparent): (StaticRuns, Vec<DrawItem>, Vec<DrawItem>),
         records: &MaterialRecords,
         (instancing, order): (bool, OpaqueOrder),
     ) -> Self {
         for item in opaque.iter_mut().chain(&mut transparent) {
             item.key.record = records.rep(item.key.record);
         }
-        match instancing {
-            true => opaque = sort::front_to_back(opaque, order),
-            // Stable: the given order holds inside a rank.
-            false => opaque.sort_by_key(|item| order.rank(&item.key)),
+        for run in &mut statics.runs {
+            run.key.record = records.rep(run.key.record);
         }
         let mut out = Self::default();
-        out.opaque = OpaqueBatches::new(out.push_runs(opaque, instancing, 0), order);
+        let batches = match instancing {
+            true => out.push_opaque(
+                sort::front_to_back((statics.runs, opaque), order),
+                &statics.instances,
+            ),
+            false => {
+                debug_assert!(statics.runs.is_empty(), "a kept run is instanced");
+                // Stable: the given order holds inside a rank.
+                opaque.sort_by_key(|item| order.rank(&item.key));
+                out.push_runs(opaque, false, 0)
+            }
+        };
+        out.opaque = OpaqueBatches::new(batches, order);
         let base = out.opaque.len() as u32;
         out.transparent = out.push_runs(transparent, instancing, base);
         out
+    }
+
+    /// A batch per run: its kept instances, then its items.
+    fn push_opaque(&mut self, runs: Vec<sort::Run>, kept: &[InstanceData]) -> Vec<DrawBatch> {
+        let mut batches = Vec::with_capacity(runs.len());
+        for (slot, run) in (0..).zip(runs) {
+            let first = self.instances.len() as u32;
+            for at in run.statics {
+                self.instances.extend_from_slice(&kept[at]);
+            }
+            let items = self.instances.len() as u32;
+            let batch = DrawBatch {
+                key: run.key,
+                uniform_slot: slot,
+                instances: first..items + run.items.len() as u32,
+            };
+            for (index, item) in (items..).zip(run.items) {
+                if item.outline {
+                    self.outline.push(OutlineDraw::of(&batch, index));
+                }
+                self.instances.push(item.instance);
+            }
+            batches.push(batch);
+        }
+        batches
     }
 
     fn push_runs(&mut self, items: Vec<DrawItem>, merge: bool, slot_base: u32) -> Vec<DrawBatch> {

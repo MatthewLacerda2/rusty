@@ -4,6 +4,7 @@ use std::ops::Range;
 use glam::Vec3;
 
 use super::{BatchKey, DrawItem};
+use crate::scene::StaticRun;
 
 pub(crate) fn view_depth(pos: Vec3, cam_pos: Vec3, cam_fwd: Vec3) -> f32 {
     (pos - cam_pos).dot(cam_fwd)
@@ -32,7 +33,7 @@ pub(crate) fn transparent_order<T>(items: &mut [(T, TransparentOrder)]) {
 }
 
 /// Buckets per doubling of depth: each spans about 19% of its distance, so the
-/// order is finer near the camera, where a surface covers the most pixels.
+/// order is finer near the camera.
 const BUCKETS_PER_OCTAVE: f32 = 4.0;
 
 /// Metres: a solid nearer than this (beside or behind the camera) shares the first bucket.
@@ -67,49 +68,55 @@ impl OpaqueOrder {
     }
 }
 
-pub(crate) fn front_to_back(items: Vec<DrawItem>, order: OpaqueOrder) -> Vec<DrawItem> {
-    let items = by_key_then_depth(items);
-    let mut runs: Vec<((u8, i32), Range<usize>)> = Vec::new();
-    for (i, item) in items.iter().enumerate() {
-        let bucket = depth_bucket(item.depth);
-        match runs.last_mut() {
-            Some(((_, nearest), run)) if items[run.start].key == item.key => {
-                *nearest = (*nearest).min(bucket);
-                run.end = i + 1;
-            }
-            _ => runs.push(((order.rank(&item.key), bucket), i..i + 1)),
-        }
-    }
-    runs.sort_by_key(|&(at, _)| at);
-    let mut slots: Vec<Option<DrawItem>> = items.into_iter().map(Some).collect();
-    runs.into_iter()
-        .flat_map(|(_, run)| run)
-        .map(|i| slots[i].take().expect("each item is in exactly one run"))
-        .collect()
+pub(super) struct Run {
+    pub key: BatchKey,
+    pub statics: Vec<Range<usize>>,
+    pub items: Vec<DrawItem>,
+    nearest: i32,
 }
 
-fn by_key_then_depth(items: Vec<DrawItem>) -> Vec<DrawItem> {
+pub(super) fn front_to_back(of: (Vec<StaticRun>, Vec<DrawItem>), order: OpaqueOrder) -> Vec<Run> {
+    let mut runs = by_key_then_depth(of);
+    runs.sort_by_key(|run| (order.rank(&run.key), run.nearest));
+    runs
+}
+
+fn by_key_then_depth((statics, items): (Vec<StaticRun>, Vec<DrawItem>)) -> Vec<Run> {
     let mut keys: BTreeMap<BatchKey, usize> = BTreeMap::new();
-    let mut runs: Vec<Vec<DrawItem>> = Vec::new();
+    let mut runs: Vec<Run> = Vec::new();
+    let mut run_of = |runs: &mut Vec<Run>, key: BatchKey| {
+        *keys.entry(key).or_insert_with(|| {
+            runs.push(Run {
+                key,
+                statics: Vec::new(),
+                items: Vec::new(),
+                nearest: i32::MAX,
+            });
+            runs.len() - 1
+        })
+    };
+    for kept in statics {
+        let at = run_of(&mut runs, kept.key);
+        let run = &mut runs[at];
+        run.nearest = run.nearest.min(depth_bucket(kept.nearest));
+        run.statics.push(kept.instances);
+    }
     let mut last: Option<(BatchKey, usize)> = None;
     for item in items {
         let at = match last.filter(|(key, _)| *key == item.key) {
             Some((_, at)) => at,
-            None => *keys.entry(item.key).or_insert_with(|| {
-                runs.push(Vec::new());
-                runs.len() - 1
-            }),
+            None => run_of(&mut runs, item.key),
         };
         last = Some((item.key, at));
-        runs[at].push(item);
+        runs[at].items.push(item);
     }
-    let mut sorted = Vec::with_capacity(runs.iter().map(Vec::len).sum());
-    for at in keys.into_values() {
-        let mut run = std::mem::take(&mut runs[at]);
-        run.sort_by(|a, b| a.depth.total_cmp(&b.depth));
-        sorted.append(&mut run);
+    for run in &mut runs {
+        run.items.sort_by(|a, b| a.depth.total_cmp(&b.depth));
+        let buckets = run.items.iter().map(|item| depth_bucket(item.depth));
+        run.nearest = buckets.fold(run.nearest, i32::min);
     }
-    sorted
+    runs.sort_by_key(|run| run.key);
+    runs
 }
 
 #[cfg(test)]
@@ -128,8 +135,10 @@ mod tests {
         let mut sorted: Vec<DrawItem> = items().collect();
         sorted.sort_by(|a, b| a.key.cmp(&b.key).then(a.depth.total_cmp(&b.depth)));
         let tag = |v: Vec<DrawItem>| v.iter().map(|d| d.instance.object).collect::<Vec<_>>();
-        assert_eq!(tag(by_key_then_depth(items().collect())), tag(sorted));
-        assert!(by_key_then_depth(Vec::new()).is_empty());
+        let runs = by_key_then_depth((Vec::new(), items().collect()));
+        let gathered = runs.into_iter().flat_map(|run| run.items).collect();
+        assert_eq!(tag(gathered), tag(sorted));
+        assert!(by_key_then_depth((Vec::new(), Vec::new())).is_empty());
     }
 
     #[test]

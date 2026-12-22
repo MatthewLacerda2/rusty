@@ -40,6 +40,15 @@ impl Frustum {
         }
         true
     }
+
+    /// Whether the box is wholly inside, so any box in it passes [`Self::intersects_aabb`].
+    pub(crate) fn contains_aabb(&self, min: Vec3, max: Vec3) -> bool {
+        self.planes.iter().all(|plane| {
+            let n = plane.truncate();
+            let nearest = Vec3::select(n.cmpge(Vec3::ZERO), min, max);
+            n.dot(nearest) + plane.w >= 0.0
+        })
+    }
 }
 
 pub fn transform_aabb(local_min: Vec3, local_max: Vec3, world: Mat4) -> (Vec3, Vec3) {
