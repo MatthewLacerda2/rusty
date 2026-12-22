@@ -31,13 +31,15 @@ pub(crate) fn paint(
     id: u32,
     color: impl Fn(&rusty_components::mesh::Vertex) -> [u8; 4],
 ) {
-    static PAINTED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let n = PAINTED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mesh = scene.world.mesh(id).expect("a mesh").clone();
     let vertices = mesh.vertices.iter().map(|v| v.with_color(color(v)));
     let vertices: Vec<_> = vertices.collect();
-    let painted =
-        rusty_scene::MeshComponent::new(format!("Painted {n}"), vertices, mesh.indices.clone());
+    let name = rusty_core::hash::content(bytemuck::cast_slice(&vertices));
+    let painted = rusty_scene::MeshComponent::new(
+        format!("Painted {name:x}"),
+        vertices,
+        mesh.indices.clone(),
+    );
     scene.world.set_mesh(id, Some(painted));
 }
 

@@ -10,7 +10,8 @@ use rusty::edit::authoring::{instantiate_asset, material as mat_ops};
 use rusty::scene::{Camera, Scene};
 
 const FRONT: [u8; 4] = [255, 102, 26, 255];
-const SIDE: [u8; 4] = [51, 153, 255, 255];
+/// Its alpha 0, which an Opaque material ignores.
+const SIDE: [u8; 4] = [51, 153, 255, 0];
 const TINT: [f32; 3] = [0.9, 0.6, 0.8];
 const SIZE: (u32, u32) = (96, 64);
 
