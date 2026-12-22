@@ -411,6 +411,7 @@ where it reads best. -->
 - [`Shape`](Shape.md)
 - [`Application`](Application.md)
 - [`Storage`](Storage.md)
+- [`Streaming`](Streaming.md)
 - [`Debug`](Debug.md)
 - [`Editor`](Editor.md)
 
