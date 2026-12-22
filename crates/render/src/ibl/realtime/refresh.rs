@@ -116,6 +116,9 @@ impl Renderer {
         let waits = |l: &&Live| l.since.is_some() && l.fade.is_none() && !worked.contains(&l.index);
         let waiting = self.realtime_probes.live.iter().filter(waits).count();
         self.realtime_probes.stats.waiting = waiting as u32;
+        self.realtime_probes.stats.pending = budget.active
+            && budget.faces_per_frame > 0
+            && (self.realtime_probes.job.is_some() || waiting > 0);
         if shown {
             self.update_reflection_probes(scene, camera_pos);
         }

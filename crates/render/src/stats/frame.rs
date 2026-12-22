@@ -85,6 +85,7 @@ impl Renderer {
         c.reflection_bytes = self.reflection_probes.gpu_bytes() + self.realtime_probes.gpu_bytes();
         c.realtime_probe_faces = self.realtime_probes.stats.faces;
         c.realtime_probes_waiting = self.realtime_probes.stats.waiting;
+        c.history_passes += u32::from(self.realtime_probes.stats.pending);
         c.mesh_count = self.gpu_meshes.len() as u32;
         c.mesh_bytes = self.gpu_meshes.values().map(mesh_bytes).sum();
         c.cluster_pool_bytes = self.hiz.clusters.pool.leased_bytes();

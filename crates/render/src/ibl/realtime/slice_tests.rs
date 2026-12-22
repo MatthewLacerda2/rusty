@@ -22,11 +22,14 @@ fn frames_to_show(slicing: TimeSlicing) -> Option<(usize, Vec<u32>)> {
         frame(&mut r, &scene);
         faces.push(r.frame_counters.realtime_probe_faces);
         let now = shown(&r, 0).expect("never blank");
+        let pending = r.frame_counters.history_passes > 0;
         if scene.reflection_probes.renders.is_finished(id) {
+            assert!(!pending, "nothing left to draw");
             assert!(now < lit * DARKER, "the new cube: {now} < {lit}");
             return Some((n, faces));
         }
         assert_eq!(now, lit, "{slicing:?} changed the shown cube at frame {n}");
+        assert!(pending, "a settle draws on, frame {n}");
     }
     panic!("{slicing:?} never finished");
 }

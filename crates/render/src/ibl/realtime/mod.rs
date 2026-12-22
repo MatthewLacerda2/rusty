@@ -40,6 +40,8 @@ pub(crate) struct ProbeFrameStats {
     pub faces: u32,
     /// Due, and given no budget.
     pub waiting: u32,
+    /// Another draw advances an update.
+    pub pending: bool,
 }
 
 fn probe_size(probe: &ReflectionProbe, default: u32) -> u32 {

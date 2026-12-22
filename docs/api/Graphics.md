@@ -1240,7 +1240,8 @@ without one, the middle preset):
     "volumetric_fog": { "low": { "resolution": 64, "slices": 32 }, … },
     "ui_blur_divisor": 4, "shadowmask_mode": "Shadowmask", "gpu_occlusion_culling": false,
     "gpu_cluster_culling": false,
-    "texture_streaming": { "active": true, "budget_mb": 256 } }, … ] }
+    "texture_streaming": { "active": true, "budget_mb": 256 },
+    "realtime_reflection_probes": { "active": true, "faces_per_frame": 1 } }, … ] }
 ```
 
 A new project is seeded with `Low`, `Medium` and `High` (`Medium` first); the game may
@@ -1263,6 +1264,12 @@ are the seeded `Medium` preset's (a key a preset doesn't have is refused when th
 file loads). The editor re-reads the presets from `project.rusty` at each Play and
 before each write, so a hand edit to the file reaches the next Play, and a save
 made from the editor (a build setting, another preset) keeps it.
+
+`realtime_reflection_probes` is Unity's *Realtime Reflection Probes* toggle (`active`) with a
+per-frame budget (`faces_per_frame`, the face renders a frame does over every realtime probe,
+a probe's whole prefilter counting as one more): the seeded `Low`, `Medium` and `High` hold 1, 2
+and 6, not yet measured. `Graphics.SetQualityPreset("Low", { realtime_reflection_probes = {
+active = false } })` stops them updating on `Low` ([`Reflection`](Reflection.md#realtime-probes)).
 
 `SetQuality(name)` selects one (the editor's **Config** menu lists them too); the
 running preset's values reach the renderer next frame, and bloom reallocates its
