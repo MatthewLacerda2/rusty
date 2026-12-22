@@ -22,9 +22,13 @@ pub struct Vertex {
     /// The lightmap UV: glTF `TEXCOORD_1`, Blender's second UV map. All zeros on a
     /// mesh without one, which the lightmap bake reads as "no lightmap".
     pub lightmap_uv: [f32; 2],
+    /// glTF `COLOR_0`, linear, multiplying base colour and alpha.
+    pub color: [u8; 4],
 }
 
 impl Vertex {
+    pub const WHITE: [u8; 4] = [255; 4];
+
     pub fn new(pos: Vec3, norm: Vec3, uv: [f32; 2]) -> Self {
         Self {
             position: pos.to_array(),
@@ -34,11 +38,17 @@ impl Vertex {
             joint_weights: [1.0, 0.0, 0.0, 0.0],
             tangent: [1.0, 0.0, 0.0, 1.0],
             lightmap_uv: [0.0, 0.0],
+            color: Self::WHITE,
         }
     }
 
     pub fn with_lightmap_uv(mut self, uv: [f32; 2]) -> Self {
         self.lightmap_uv = uv;
+        self
+    }
+
+    pub fn with_color(mut self, color: [u8; 4]) -> Self {
+        self.color = color;
         self
     }
 

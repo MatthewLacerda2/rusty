@@ -16,6 +16,7 @@ struct VertexIn {
     tex_coords: vec2<f32>,
     world_tangent: vec4<f32>,
     lightmap_uv: vec2<f32>,
+    color: vec4<f32>,
 };
 
 // What `shader.wgsl` reads before the lit/unlit split, and a lit surface's maps and decals.
@@ -36,7 +37,7 @@ fn base(in: VertexIn) -> SurfaceBase {
     // The unflipped normal: a two-sided flip inside a pixel quad is not curvature.
     let specular_kernel = specular_aa::kernel(normalize(in.world_normal));
     let maps = parallax::displace(mapping::coords(in.tex_coords, in.world_position, geometric), in.world_position, geometric);
-    var base_color = m.color_tint;
+    var base_color = m.color_tint * in.color;
     if (m.use_texture == 1u) {
         base_color *= mapping::sample(t_diffuse, s_diffuse, maps);
     }

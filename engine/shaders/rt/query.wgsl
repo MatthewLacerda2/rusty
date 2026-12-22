@@ -5,7 +5,7 @@ enable wgpu_ray_query;
 // index is its place in its top, and its custom data its mesh's first triangle.
 
 #import rt::tree::{rt_header, rt_tris, rt_instances, rt_faces}
-#import rt::tree::{RT_NONE, RT_MORE, RT_FRONT, RT_BACK}
+#import rt::tree::{RT_NONE, RT_MORE, RT_FRONT, RT_BACK, RT_LOW}
 
 @group(3) @binding(6) var rt_statics: acceleration_structure;
 @group(3) @binding(7) var rt_movers: acceleration_structure;
@@ -21,7 +21,7 @@ struct RtFound {
 // Whether the material of the hit's run draws the face the ray met.
 fn rt_draws(first: u32, hit: RayIntersection) -> bool {
     let at = rt_instances[first + hit.instance_index];
-    let run = rt_tris[hit.instance_custom_data + hit.primitive_index].run;
+    let run = rt_tris[hit.instance_custom_data + hit.primitive_index].word_a & RT_LOW;
     if run >= (at.runs & ~RT_MORE) {
         return false;
     }

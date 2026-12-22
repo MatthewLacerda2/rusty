@@ -6,7 +6,7 @@
 // atomics. Each texel's stream and sums stay with the tracer between passes, so a texel
 // draws the stream a CPU bake draws for it, `Rng::new(seed, mesh, texel)`.
 
-#import rt::bake::{bake_closest, bake_face_of, bake_normal_of, bake_point_of, bake_run_of, bake_tris, BAKE_NONE, BAKE_SURFACE_OFFSET, BAKE_PI, BakeHit}
+#import rt::bake::{bake_albedo_of, bake_closest, bake_face_of, bake_normal_of, bake_point_of, bake_run_of, bake_tris, BAKE_NONE, BAKE_SURFACE_OFFSET, BAKE_PI, BakeHit}
 #import rt::bake_rng::{bake_seed, bake_resume, bake_kept, bake_draw, bake_cosine}
 #import rt::bake_light::{bake_luminance, LAMP_FAR}
 #import rt::bake_area::{Pair, BAKE_T_MIN}
@@ -105,7 +105,7 @@ fn path(start: vec3<f32>, start_normal: vec3<f32>) -> Pair {
         }
         let hit_normal = bake_normal_of(hit);
         let point = bake_point_of(hit) + hit_normal * BAKE_SURFACE_OFFSET;
-        let albedo = bake_run_of(hit).albedo;
+        let albedo = bake_albedo_of(hit);
         radiance += throughput * glow(hit, last, dir);
         let more = depth + 1u < bounces;
         let event = next_event(point, hit_normal, true, more);

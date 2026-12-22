@@ -1,8 +1,8 @@
 #define_import_path rt::bake
 
 // A lightmap bake's ray tree (`render::rays::bake`): one level over world-space triangles.
-// The structs mirror `bake::{BakeTri, BakeRunData, Header}` and `rays::build::Node` byte for
-// byte. As the CPU bake's `lighting::lightmap::rays`: both faces hit, a ray starts `t_min`
+// The structs mirror `bake::{BakeTri, BakeRunData, Corner, Header}` and `rays::build::Node` byte
+// for byte. As the CPU bake's `lighting::lightmap::rays`: both faces hit, a ray starts `t_min`
 // along itself, and a triangle stops it only when its flags hold one of the bits it needs.
 
 const BAKE_NONE: u32 = 0xffffffffu;
@@ -46,6 +46,11 @@ struct BakeRun {
     emitter: u32,
 };
 
+struct BakeCorner {
+    normal: vec3<f32>,
+    color: u32,
+};
+
 // `t` from the ray's origin, not from `t_min`; a miss has `at == BAKE_NONE`.
 struct BakeHit {
     t: f32,
@@ -57,8 +62,8 @@ struct BakeHit {
 @group(1) @binding(1) var<storage, read> bake_nodes: array<BakeNode>;
 @group(1) @binding(2) var<storage, read> bake_tris: array<BakeTri>;
 @group(1) @binding(3) var<storage, read> bake_runs: array<BakeRun>;
-// Per triangle, in `bake_tris`' order: its three vertex normals, nine floats.
-@group(1) @binding(4) var<storage, read> bake_normals: array<f32>;
+// Three per triangle, in `bake_tris`' order.
+@group(1) @binding(4) var<storage, read> bake_corners: array<BakeCorner>;
 
 fn bake_enters(o: vec3<f32>, inv: vec3<f32>, node: BakeNode, reach: f32) -> f32 {
     let t1 = (node.lo - o) * inv;
@@ -167,8 +172,18 @@ fn bake_face_of(hit: BakeHit) -> vec3<f32> {
 }
 
 fn bake_corner_normal(at: u32, corner: u32) -> vec3<f32> {
-    let k = at * 9u + corner * 3u;
-    return vec3<f32>(bake_normals[k], bake_normals[k + 1u], bake_normals[k + 2u]);
+    return bake_corners[at * 3u + corner].normal;
+}
+
+fn bake_corner_color(at: u32, corner: u32) -> vec3<f32> {
+    return unpack4x8unorm(bake_corners[at * 3u + corner].color).rgb;
+}
+
+fn bake_albedo_of(hit: BakeHit) -> vec3<f32> {
+    let w = vec3<f32>(1.0 - hit.bary.x - hit.bary.y, hit.bary.x, hit.bary.y);
+    let color = w.x * bake_corner_color(hit.at, 0u) + w.y * bake_corner_color(hit.at, 1u)
+        + w.z * bake_corner_color(hit.at, 2u);
+    return bake_run_of(hit).albedo * color;
 }
 
 // `glam::Vec3::try_normalize`: `ok` false for a zero or non-finite length.

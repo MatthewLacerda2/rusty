@@ -16,7 +16,7 @@ impl MeshId {
 
 /// `Vertex`'s fields in order, at `VertexInput`'s locations (`engine/shaders/common.wgsl`):
 /// change all three together.
-const ATTRIBS: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array![
+const ATTRIBS: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
     0 => Float32x3,
     1 => Float32x3,
     2 => Float32x2,
@@ -24,6 +24,7 @@ const ATTRIBS: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array![
     4 => Float32x4,
     5 => Float32x4,
     6 => Float32x2,
+    7 => Unorm8x4,
 ];
 
 pub fn vertex_layout() -> wgpu::VertexBufferLayout<'static> {
