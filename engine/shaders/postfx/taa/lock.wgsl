@@ -9,14 +9,14 @@
 #import postfx::ycocg
 
 struct Lock {
-    // The frames in a row it may go unseen: 0 for no lock, else even, up to 14
+    // The frames unseen it holds through: 0 until it comes back from some, else even, up to 14
     patience: f32,
-    misses: f32,
+    // 0 for no line, 1 for one in sight, then 1 more each frame unseen
+    age: f32,
     bright: bool,
-    seen: bool,
 };
 
-const NONE: Lock = Lock(0.0, 0.0, false, false);
+const NONE: Lock = Lock(0.0, 0.0, false);
 
 const NO_LINE: i32 = 0;
 const DARK_LINE: i32 = 1;
@@ -30,12 +30,20 @@ const MOST_PATIENCE: f32 = 14.0;
 // Eight bits in the fraction of a surface texel's camera index: what a half float holds there up
 // to the eighth camera.
 fn pack(lock: Lock) -> f32 {
-    return (lock.patience * 16.0 + lock.misses * 2.0 + select(0.0, 1.0, lock.bright)) / 256.0;
+    return (lock.patience * 16.0 + lock.age * 2.0 + select(0.0, 1.0, lock.bright)) / 256.0;
 }
 
 fn unpack(surface: f32) -> Lock {
     let bits = u32(round(fract(surface) * 256.0));
-    return Lock(f32((bits >> 5u) * 2u), f32((bits >> 1u) & 15u), (bits & 1u) == 1u, false);
+    return Lock(f32((bits >> 5u) * 2u), f32((bits >> 1u) & 15u), (bits & 1u) == 1u);
+}
+
+fn in_sight(lock: Lock) -> bool {
+    return lock.age == 1.0;
+}
+
+fn holds(lock: Lock) -> bool {
+    return lock.age > 0.0 && lock.age <= lock.patience + 1.0;
 }
 
 fn apart(a: f32, b: f32) -> bool {
@@ -80,24 +88,24 @@ fn fresh(line: i32) -> Lock {
     if (line == NO_LINE) {
         return NONE;
     }
-    return Lock(taa.flicker.z, 0.0, line == BRIGHT_LINE, true);
+    return Lock(0.0, 1.0, line == BRIGHT_LINE);
 }
 
-// `raw` is the history's luma, `range` the 3×3's. Patience shrinks to just over the gaps the jitter
-// really leaves, so a line seen every frame lets go in the third after it is gone. A flat 3×3
-// never shows a line, so a lock on a wall runs out.
+// `raw` is the history's luma, `range` the 3×3's. Patience is earned by coming back from a gap, so
+// a line lit for a moment (a muzzle flash on a cable) goes dark with its light.
 fn next(then: Lock, raw: f32, range: vec2<f32>, line: i32) -> Lock {
-    if (then.patience <= 0.0) {
+    let within = raw * OVERSHOOT >= range.x && raw <= range.y * OVERSHOOT;
+    if (then.age <= 0.0 || (line != NO_LINE && (line == BRIGHT_LINE) != then.bright)) {
         return fresh(line);
     }
-    let within = raw * OVERSHOOT >= range.x && raw <= range.y * OVERSHOOT;
     if (line != NO_LINE || (within && apart(range.x, range.y))) {
-        let patience = max(2.0 * floor(0.5 * then.misses) + 2.0, then.patience - 2.0);
-        let bright = select(then.bright, line == BRIGHT_LINE, line != NO_LINE);
-        return Lock(min(patience, MOST_PATIENCE), 0.0, bright, true);
+        let gap = then.age - 1.0;
+        let earned = min(2.0 * floor(0.5 * gap) + 2.0, MOST_PATIENCE);
+        let shrunk = max(then.patience - 2.0, min(then.patience, 2.0));
+        return Lock(select(shrunk, max(then.patience, earned), gap > 0.0), 1.0, then.bright);
     }
-    if (then.misses < then.patience) {
-        return Lock(then.patience, then.misses + 1.0, then.bright, false);
+    if (then.age <= taa.flicker.z) {
+        return Lock(then.patience, then.age + 1.0, then.bright);
     }
     return NONE;
 }

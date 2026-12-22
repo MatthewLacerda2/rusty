@@ -221,7 +221,7 @@ fn surface(px: Pixel, past: Past) -> vec2<f32> {
 // Clamped to a line in sight, so its light goes out at once.
 fn locked_history(px: Pixel, past: Past) -> vec3<f32> {
     let whole = px.frame.whole;
-    return select(past.raw, clamp(past.raw, whole.lo, whole.hi), past.lock.seen);
+    return select(past.raw, clamp(past.raw, whole.lo, whole.hi), locks::in_sight(past.lock));
 }
 
 fn mixed(frame: Frame, history: vec3<f32>, weight: f32, in_light: bool) -> vec4<f32> {
@@ -240,10 +240,10 @@ fn blend(px: Pixel) -> ResolveOut {
     if (!past.ok) {
         return ResolveOut(px.frame.here, surface(px, past));
     }
-    let locked = past.lock.patience > 0.0;
+    let locked = locks::holds(past.lock);
     let boxed = into_box(past.raw, px.frame.box);
     let history = select(boxed, locked_history(px, past), locked);
-    return ResolveOut(mixed(px.frame, history, past.weight, past.lock.bright), surface(px, past));
+    return ResolveOut(mixed(px.frame, history, past.weight, locked && past.lock.bright), surface(px, past));
 }
 
 fn blend_held(px: Pixel) -> HeldOut {
@@ -258,9 +258,9 @@ fn blend_held(px: Pixel) -> HeldOut {
     // YCoCg's chroma is in light, not a ratio: scaled with the held luma, it keeps the
     // clamp's hue.
     let calm = vec3<f32>(held, boxed.yz * select(0.0, held / boxed.x, boxed.x > 1e-6));
-    let locked = past.lock.patience > 0.0;
+    let locked = locks::holds(past.lock);
     let history = select(calm, locked_history(px, past), locked);
-    let color = mixed(px.frame, history, past.weight, past.lock.bright);
+    let color = mixed(px.frame, history, past.weight, locked && past.lock.bright);
     return HeldOut(color, surface(px, past), taa_flicker::texel(luma, f));
 }
 

@@ -1002,12 +1002,19 @@ misses a line about a pixel wide (an LED strip, a lit cable, a railing) and the 
 box then holds only what surrounds it, and URP's blend weighs a bright colour down, so
 such a line used to dim, lose its bloom and break into dashes. A pixel found on a line
 (both sides across it at least twice as dark, or both twice as bright, and the line
-goes on along it) is locked: its history is kept through the frames that miss it, and
-a bright line's is averaged in light, as supersampling would. A pixel-wide emissive line
+goes on along it) is locked: a bright one is averaged in light, as supersampling would,
+and once the line has been missed and come back, its history is kept through the frames
+that miss it. A pixel-wide emissive line
 settles within a few percent of the 2× supersampled brightness, at native scale and at
 `0.67` (lavapipe). The lock lets go once the line has gone unseen for longer
-than the jitter usually hides it: a pixel-wide line taken away or put out is gone in 2
+than the jitter hid it before: a pixel-wide line taken away or put out is gone within 2
 frames, or 4 at `0.67`; one much thinner than a pixel can linger up to 8 frames, or 14 while TAA upscales.
+A line lit for a single frame (a muzzle flash on a cable) goes dark with its light. If the
+jitter misses it during a flash of a few frames, it shows for up to 2 frames after. Flashes
+that keep coming back within the jitter's cycle (8 frames, up to 14 while TAA upscales) look
+just like a line the jitter keeps missing, so from the second one the line glows on between
+them: lit to 20 every 6 frames, a pixel-wide line stays between about 1 and 4 (lavapipe), where a
+line lit every 10 frames goes dark each time at native scale but not at `0.67`.
 Never locked: a reactive pixel (below), one just revealed, a line moving against what
 is behind it by more than a tenth of a pixel a frame (it would trail), a lone bright
 dot (a glint), and any pixel at quality `VeryLow` or `Low`. There is no setting, and it
@@ -1045,7 +1052,8 @@ frames apart 40 % the third time, then a quarter. A strobe, a flickering light, 
 wall or the viewmodel are softened so, the faster the more, and nearly removed at
 `1`. A
 lone change on a pixel that was not blinking (a light switched on, a single muzzle
-flash, a shadow crossing a calm floor) is as sharp as URP's. On a pixel already
+flash, a shadow crossing a calm floor) is as sharp as URP's; on a thin line, a repeated
+flash does linger (*A thin line keeps its light*, above). On a pixel already
 blinking under the jitter (a textured surface, an edge; more of the image while TAA
 upscales), a lone flash's end lingers: on a noise ceiling it sits a level or more
 over URP's for 29 frames after the flash at `0.5` (35 at render scale `0.67`),

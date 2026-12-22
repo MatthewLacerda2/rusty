@@ -1,3 +1,4 @@
+mod flash;
 mod light;
 mod line;
 mod release;
