@@ -1622,7 +1622,7 @@ every binary's open makes them.
     | `render.clustered_lights` | the point, spot and area lights in the cluster lists (the global group, bindings 8, 9) | every cluster's light range empty (the lights stay at binding 7); the decal lists stay, and so do the lamps' shadow tiles in the atlas: `render.shadows` takes those |
     | `render.ssao` | the SSAO pass, in every view (the Scene view's too) | the 1x1 white AO, as with `option.ssao=false` |
     | `render.ssil` | the SSIL pass, in every view (the Scene view's too) | no indirect term, as with `option.ssil=false` |
-    | `render.hardware_rays` | the GPU's ray tracing hardware under SSR's *Mixed* rays, where it has any | the same rays walked in the shader. The one switch that changes a pipeline and a bind group layout: the walk's compiles on its first frame, in the warm-up |
+    | `render.hardware_rays` | the GPU's ray tracing hardware under SSR's *Mixed* rays, where it has any | the same rays walked in the shader. The one switch that changes a pipeline and a bind group layout: the walk's compiles on its first frame, in the warm-up. A game that calls `Debug.SetHardwareRays` overrides it |
 
   Each takes `true` or `false`. The editor round takes the quality fields and
   the switches as the game rounds do; for SSAO and SSIL in its rows, use the

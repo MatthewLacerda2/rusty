@@ -1,5 +1,7 @@
 #[cfg(feature = "dev")]
 use crate::Renderer;
+#[cfg(feature = "dev")]
+use rusty_core::application::Application;
 use rusty_core::settings::graphics_options::{GraphicsOption, GraphicsOptions};
 use rusty_scene::lighting::lightmap_set::LightmapSet;
 
@@ -107,6 +109,13 @@ impl Default for RenderSwitches {
 impl Renderer {
     pub fn set_switches(&mut self, switches: RenderSwitches) {
         self.switches = switches;
+    }
+
+    /// What `Debug.SetHardwareRays` last asked for, if anything did.
+    pub fn apply_hardware_rays(&mut self, app: &Application) {
+        if let Some(on) = app.hardware_rays() {
+            self.switches.set(RenderSwitch::HardwareRays, on);
+        }
     }
 }
 

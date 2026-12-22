@@ -15,7 +15,11 @@ impl Renderer {
     pub(crate) fn trace_through(&mut self, path: Path) -> bool {
         let on = path == Path::Hardware;
         self.switches.set(RenderSwitch::HardwareRays, on);
-        self.ray_path() == path
+        let taken = self.ray_path() == path;
+        if !taken {
+            eprintln!("[rays] skipped: this adapter has no ray queries");
+        }
+        taken
     }
 }
 

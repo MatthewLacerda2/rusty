@@ -47,6 +47,7 @@ mod fog;
 mod frame_stats_render;
 mod fxaa_screenshot;
 mod gizmo_screenshot;
+mod hardware_rays;
 mod harness_size_screenshot;
 mod hdr_overflow_screenshot;
 mod height_map;
