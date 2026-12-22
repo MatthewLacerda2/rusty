@@ -999,10 +999,13 @@ path and compares every file; then runs each `scenarios/*.lua` as `play` does, o
 the project's startup scene, replays the demo each run recorded (a step of its
 own, `scenario <name>'s demo replays`, results in `cache/test/<scenario>/replay/`:
 one that diverges fails, since a scenario's every act on the world is recorded),
-and takes the shots. It prints one `ok`/`FAIL` line per
+and takes the shots. A shot is drawn in edit mode through the main camera, moved
+to the shot's pose, with every other screen camera off (render-texture cameras stay on),
+so each shot has the main camera's lens and post-processing. It prints one `ok`/`FAIL` line per
 step and exits 1 when one failed. Results go to the project's `cache/test/<scenario>/`
 (`results.json`, `console.log`) and the shots to `cache/test/shots/<name>.png`; open
-them with `Read`. A shot fails only when it is all one colour: rendering changes too
+them with `Read`. A shot fails only when it is all one colour, or the same bytes as
+another PNG there (a scenario's included), and then both are named: rendering changes too
 often for a golden image to hold, so the shots are for looking. Without a GPU or
 lavapipe a shot is logged as skipped, as every GPU test skips. The same command runs
 locally, in a worktree and in a cloud session: every clone has `games/`, and each
