@@ -29,7 +29,7 @@ impl NavigationGraph {
         (area, sizes): (&[u32], &[usize]),
         starts: &[Vec3],
     ) -> Vec<bool> {
-        let islands = self.island_map().map_or(0, |m| m.sizes.len());
+        let islands = self.island_map().map_or(0, |m| m.count());
         let walking = islands.min(sizes.len());
         let mut seed = vec![false; walking];
         if let Some(main) = main_floor(spans, area, &sizes[..walking]) {
@@ -83,7 +83,7 @@ impl NavigationGraph {
         let Some(map) = self.island_map() else {
             return (vec![0; spans.spans.len()], vec![spans.span_count()]);
         };
-        let off = map.sizes.len() as u32;
+        let off = map.count() as u32;
         let mut sizes = vec![0usize; off as usize + 1];
         let mut area = vec![off; spans.spans.len()];
         let mut cache: Map<crate::PolyRef, u32> = Map::default();
