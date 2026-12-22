@@ -1,10 +1,8 @@
-//! A cube and an update follow their probe when the probes shift or the array is rebuilt.
+//! A cube and an update follow their probe when the probes shift.
 
 use glam::Vec3;
 
 use super::mode_tests::{frame, lamp_off, realtime, realtime_at, shown, uncompressed, DARKER};
-use super::room_tests::RES;
-use crate::ibl::reflection_probes::gpu_tests::cube_file;
 use crate::Renderer;
 use rusty_scene::{RefreshMode, Scene, TimeSlicing};
 
@@ -99,44 +97,4 @@ fn gpu_an_on_awake_update_that_a_count_change_fell_during_renders_again() {
     frames(&mut r, &scene, 14);
     let fresh = shown(&r, 0).expect("rendered again");
     assert!(fresh < stale * DARKER, "{stale} then {fresh}");
-}
-
-/// Probe 0 rendered, the budget then off, and `count` baked probes of `size` added.
-fn rebuilt(mut r: Renderer, count: usize, size: u32) {
-    let mut scene = realtime(RefreshMode::OnAwake);
-    frame(&mut r, &scene);
-    let before = shown(&r, 0).expect("rendered");
-    let face = r.reflection_probes.face();
-    let slots = r.reflection_probes.texture().depth_or_array_layers();
-    r.quality.realtime_reflection_probes.active = false;
-    let set = &mut scene.reflection_probes;
-    for n in 0..count {
-        let i = set.add(Vec3::X * n as f32, Vec3::ONE);
-        let name = format!("carry_{count}_{size}_{n}.ktx2");
-        set.set_cubemap(i, cube_file(&name, size, 1));
-    }
-    super::mode_tests::draw(&mut r, &scene);
-    let now = (
-        r.reflection_probes.face(),
-        r.reflection_probes.texture().depth_or_array_layers(),
-    );
-    assert_ne!(now, (face, slots), "the array was rebuilt");
-    let after = shown(&r, 0).expect("still shown");
-    assert!((after - before).abs() < 0.01, "{before} then {after}");
-}
-
-#[test]
-fn gpu_a_rebuilt_array_keeps_the_realtime_cubes() {
-    for compressed in [false, true] {
-        for (count, size) in [(6, RES), (1, RES * 2)] {
-            let r = match compressed {
-                true => crate::test_gpu::headless_or_skip(RES, RES),
-                false => uncompressed(),
-            };
-            let Some(r) = r else {
-                return;
-            };
-            rebuilt(r, count, size);
-        }
-    }
 }

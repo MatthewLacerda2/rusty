@@ -1,10 +1,13 @@
+use std::time::Duration;
+
 use glam::Vec3;
 
 use super::room_tests::{lit_room, read_slot, update, RES};
-use crate::ibl::cubemap::parse_ktx2_cubemap_mips;
+use crate::ibl::cubemap::{parse_ktx2_cubemap_mips, CUBE_FORMAT};
 use crate::ibl::cubemap_capture::CaptureLens;
 use crate::ibl::reflection_prefilter::source::decode_face;
 use crate::ibl::reflection_prefilter::TEXEL_BYTES;
+use crate::test_gpu::slow::{limit_unless_required, skip_past};
 use crate::{CubemapFace, Renderer};
 use rusty_scene::{ReflectionProbe, Scene};
 
@@ -67,12 +70,26 @@ fn check(mut r: Renderer, encoded: bool) {
     }
 }
 
+/// lavapipe compiles the encoder in 2 to 3 minutes on CI's runners and past nextest's 300 s kill
+/// on some cloud containers.
+const ENCODER_LIMIT: Duration = Duration::from_secs(60);
+
 #[test]
 fn gpu_a_realtime_capture_matches_the_bake_per_face_and_mip() {
-    let Some(r) = crate::test_gpu::headless_or_skip(RES, RES) else {
-        return;
-    };
-    check(r, true);
+    skip_past(
+        ("BC6H encoding", limit_unless_required(ENCODER_LIMIT)),
+        |ran| {
+            let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+                return;
+            };
+            r.reflection_probes.force_bc6h(&r.device);
+            let format = r.reflection_probes.format();
+            update(&mut r, &lit_room());
+            ran.once_idle(&r.device);
+            // Again, into the other half, by the encoder kept from the first.
+            check(r, format == CUBE_FORMAT);
+        },
+    );
 }
 
 #[test]
