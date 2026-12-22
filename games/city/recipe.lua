@@ -1,6 +1,6 @@
 -- `objects` is the scene's exact entity count: buildings fill what the rest leaves.
 
-local p = { size = 400, objects = 3000, levels = 1, seed = 1, origin = 0, navmesh = false, pieces = false }
+local p = { size = 400, objects = 3000, levels = 1, seed = 1, origin = 0, navmesh = false, pieces = false, walk = 6 }
 for key, value in pairs(... or {}) do
     if p[key] == nil then error("city: unknown parameter '" .. key .. "'") end
     p[key] = value
@@ -319,6 +319,6 @@ if views.Deck then
 end
 
 local SCENE, BOOT = "assets/scenes/city.scene", "assets/scenes/city_boot.scene"
-Scene.Save(SCENE); if p.navmesh then Navigation.Bake(); Scene.Save(SCENE) end
-if p.pieces then Editor.SplitScene(SCENE, p.pieces); Scene.New(); Scene.AddScript(Scene.CreateEntity("Streamer"), "assets/scripts/streamer.lua"); Scene.Save(BOOT) end
+local cut = dofile("assets/scripts/cut.lua"); cut.walk(city, p); Scene.Save(SCENE); if p.navmesh then Navigation.Bake(); Scene.Save(SCENE) end
+if p.pieces then cut.cut(SCENE, BOOT, p) end
 Application.SetStartupScene(p.pieces and BOOT or SCENE)

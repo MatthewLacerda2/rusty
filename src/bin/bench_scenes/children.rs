@@ -17,6 +17,14 @@ pub enum Benched {
 }
 
 pub fn bench_scene(run: &Run, scene: &str, import_ms: Option<f64>) -> Benched {
+    if let Some(ticks) = run.walk {
+        let mut walked = child(run, &run.project, scene);
+        walked.args(["--walk", &ticks.to_string()]);
+        return match walked.status().is_ok_and(|s| s.success()) {
+            true => Benched::Done,
+            false => Benched::Failed,
+        };
+    }
     let loads = run.out.join(".loads");
     let _ = std::fs::remove_dir_all(&loads);
     if !earlier_loads(run, scene, &loads) {

@@ -98,12 +98,14 @@ impl SceneReport {
         let comparable = previous.filter(|p| self.same_shape(p));
         let (w, h) = self.size;
         let runs = self.runs.max(1);
+        // Only the walk (`--walk`) measures no viewpoint.
+        let over = match self.views.len() {
+            0 => format!("a walk of {} frames", self.frames),
+            n => format!("{n} viewpoints x {} frames x {runs} runs", self.frames),
+        };
         let mut out = format!(
-            "bench-scenes: {} — {} viewpoints x {} frames x {runs} runs at {w}x{h}, {} loads\n",
-            self.scene,
-            self.views.len(),
-            self.frames,
-            self.loads
+            "bench-scenes: {} — {over} at {w}x{h}, {} loads\n",
+            self.scene, self.loads
         );
         out.push_str(&self.run_notes());
         let against = self.compared_with().0;

@@ -10,6 +10,7 @@ pub mod profile;
 pub mod report;
 pub mod set;
 pub mod views;
+pub mod walk;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
