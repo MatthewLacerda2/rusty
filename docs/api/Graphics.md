@@ -1059,8 +1059,10 @@ off.
 **With a render scale below 1, TAA upscales** (TAAU, #1702; URP's STP and HDRP's
 FSR2 do the same, at the same place): the scene renders at the scaled size and
 TAA rebuilds the output-resolution image from the jittered samples of many frames,
-instead of the bilinear upscale, so `0.67` looks close to native and `0.5` keeps
-thin wires whole. Depth of field runs before it, at the scaled size; TAA then
+instead of the bilinear upscale. It is sharper than the bilinear upscale in most
+views and softer than native: `0.67` keeps shapes and edges clean and loses some fine
+texture, `0.5` loses most of it. Railings and cords stay whole at `0.5`; thin bright
+strips and distant fences break up at both. Depth of field runs before it, at the scaled size; TAA then
 upscales, and everything after it (motion blur, the exposure meter, bloom, the
 composite with the grade, the authored effects) runs at the output's size on the
 resolved image and writes the screen, so bloom, film grain, a screen-space pattern
