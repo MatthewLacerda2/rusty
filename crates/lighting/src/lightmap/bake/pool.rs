@@ -97,15 +97,24 @@ where
     L: Send,
     T: Send,
 {
-    let charts = charts.into_iter().map(batches).collect();
+    let charts: Vec<_> = charts.into_iter().map(batches).collect();
     let trace =
         |c: usize, b: usize, items: &mut [P]| (trace(c, b * BATCH, items), items.len() as u64);
     let finish = |c: usize, items: Vec<Vec<P>>, out: Vec<L>| finish(c, flat(items), out);
-    run_batched(charts, threads, progress, &|_, _| false, trace, finish)
+    let order: Vec<usize> = (0..charts.len()).collect();
+    run_batched(
+        (charts, &order),
+        threads,
+        progress,
+        &|_, _| false,
+        trace,
+        finish,
+    )
 }
 
+/// [`run`], each chart's items made by the first worker to reach it, the charts taken in `order`.
 pub(crate) fn run_made<P, L, T>(
-    counts: &[usize],
+    (counts, order): (&[usize], &[usize]),
     make: impl Fn(usize) -> Vec<P> + Sync,
     threads: usize,
     progress: &BakeProgress,
@@ -122,7 +131,7 @@ where
         |c: usize, b: usize, items: &mut [P]| (trace(c, b * BATCH, items), items.len() as u64);
     let finish = |c: usize, items: Vec<Vec<P>>, out: Vec<L>| finish(c, flat(items), out);
     run_slots(
-        (slots, &make),
+        (slots, order, &make),
         threads,
         progress,
         &|_, _| false,
@@ -132,7 +141,7 @@ where
 }
 
 pub(crate) fn run_batched<P, L, T>(
-    charts: Vec<Vec<Vec<P>>>,
+    (charts, order): (Vec<Vec<Vec<P>>>, &[usize]),
     threads: usize,
     progress: &BakeProgress,
     first: &(dyn Fn(usize, usize) -> bool + Sync),
@@ -146,7 +155,7 @@ where
 {
     let slots = charts.into_iter().map(Slot::new).collect();
     run_slots(
-        (slots, &|_| Vec::new()),
+        (slots, order, &|_| Vec::new()),
         threads,
         progress,
         first,
@@ -158,7 +167,7 @@ where
 type Make<'a, P> = dyn Fn(usize) -> Vec<P> + Sync + 'a;
 
 fn run_slots<P, L, T>(
-    (slots, make): (Vec<Slot<P, L, T>>, &Make<P>),
+    (slots, order, make): (Vec<Slot<P, L, T>>, &[usize], &Make<P>),
     threads: usize,
     progress: &BakeProgress,
     first: &(dyn Fn(usize, usize) -> bool + Sync),
@@ -170,9 +179,9 @@ where
     L: Send,
     T: Send,
 {
-    let mut queue: Vec<(usize, usize)> = (slots.iter().enumerate())
-        .flat_map(|(c, slot)| (0..slot.batches.len()).map(move |b| (c, b)))
-        .collect();
+    debug_assert_eq!(order.len(), slots.len());
+    let batches_of = |&c: &usize| (0..slots[c].batches.len()).map(move |b| (c, b));
+    let mut queue: Vec<(usize, usize)> = order.iter().flat_map(batches_of).collect();
     queue.sort_by_key(|&(c, b)| !first(c, b));
     let next = AtomicUsize::new(0);
     let work = || loop {
