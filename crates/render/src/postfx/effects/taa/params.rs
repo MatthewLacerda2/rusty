@@ -24,7 +24,9 @@ pub(crate) const LOCK_FRAMES: u32 = 8;
 pub(crate) const LOCK_MOST: u32 = 14;
 pub(crate) const LOCK_DRIFT: f32 = 0.1;
 
-const _: () = assert!(LOCK_FRAMES <= LOCK_MOST && LOCK_FRAMES % 2 == 0 && LOCK_MOST % 2 == 0);
+const _: () = assert!(
+    LOCK_FRAMES <= LOCK_MOST && LOCK_FRAMES.is_multiple_of(2) && LOCK_MOST.is_multiple_of(2)
+);
 const _: () = assert!(STILL_PIXELS < MOVING_PIXELS);
 const _: () = assert!(DISOCCLUSION_START < DISOCCLUSION_FULL);
 const _: () = assert!(FRAME_INFLUENCE < MOVING_FRAME_INFLUENCE && MOVING_FRAME_INFLUENCE <= 1.0);
