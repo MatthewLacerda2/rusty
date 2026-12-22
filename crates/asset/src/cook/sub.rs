@@ -102,6 +102,7 @@ pub fn digest(sub: &SubMesh) -> u64 {
             v.joint_indices
                 .iter()
                 .for_each(|j| buf.extend_from_slice(&j.to_le_bytes()));
+            buf.extend_from_slice(&v.color);
         }
         hash.write(&buf);
     }
@@ -125,6 +126,6 @@ pub fn digest(sub: &SubMesh) -> u64 {
     hash.finish()
 }
 
-/// The bytes [`digest`] reads of one vertex: 14 floats and 4 joint indices.
-const VERTEX: usize = 18 * 4;
+/// The bytes [`digest`] reads of one vertex: 14 floats, 4 joint indices and the colour.
+const VERTEX: usize = 19 * 4;
 const BATCH: usize = 1024;

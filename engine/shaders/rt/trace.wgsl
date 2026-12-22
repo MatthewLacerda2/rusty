@@ -6,7 +6,7 @@
 // arrays the same way on the CPU, and the tests hold the two equal.
 
 const RT_NONE: u32 = 0xffffffffu;
-// `rays::build::STACK`, which a test holds equal.
+// `rays::build::STACK`.
 const RT_STACK: u32 = 98u;
 // A stack entry naming an instance, not a node.
 const RT_ENTER: u32 = 0x80000000u;
@@ -15,6 +15,7 @@ const RT_MORE: u32 = 0x80000000u;
 const RT_FRONT: u32 = 1u;
 const RT_BACK: u32 = 2u;
 const RT_RECORD_SHIFT: u32 = 2u;
+const RT_LOW: u32 = 0xffffffu;
 
 // `moving`: `rays/moving.rs`' top.
 struct RtHeader {
@@ -31,11 +32,14 @@ struct RtNode {
     count: u32,
 };
 
+// Low 24 bits: the run, `b`'s and `c`'s colours; top bytes: `a`'s.
 struct RtTri {
     a: vec3<f32>,
-    run: u32,
-    b: vec4<f32>,
-    c: vec4<f32>,
+    word_a: u32,
+    b: vec3<f32>,
+    word_b: u32,
+    c: vec3<f32>,
+    word_c: u32,
 };
 
 // Per corner: UV0 in xy, the lightmap UV in zw.
@@ -98,8 +102,8 @@ fn rt_ray(o: vec3<f32>, d: vec3<f32>) -> RtRay {
 
 // Moller-Trumbore, culled as the run's material draws: x t, yz barycentrics.
 fn rt_triangle(r: RtRay, tri: RtTri, code: u32, reach: f32) -> vec3<f32> {
-    let e1 = tri.b.xyz - tri.a;
-    let e2 = tri.c.xyz - tri.a;
+    let e1 = tri.b - tri.a;
+    let e2 = tri.c - tri.a;
     let p = cross(r.d, e2);
     let det = dot(e1, p);
     let need = select(RT_BACK, RT_FRONT, det > 0.0);
@@ -200,7 +204,8 @@ fn rt_walk(o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
             let runs = at.runs & ~RT_MORE;
             for (var k = n.first; k < n.first + n.count; k++) {
                 let tri = rt_tris[k];
-                let code = select(0u, rt_faces[at.faces + tri.run], tri.run < runs);
+                let run = tri.word_a & RT_LOW;
+                let code = select(0u, rt_faces[at.faces + run], run < runs);
                 let found = rt_triangle(ray, tri, code, hit.t);
                 if found.x > 0.0 {
                     hit = Hit(found.x, at.slot, k, found.yz, inst);
@@ -228,10 +233,9 @@ fn hit_found(hit: Hit) -> bool {
     return hit.tri != RT_NONE;
 }
 
-// The run's record slot.
 fn hit_record(hit: Hit) -> u32 {
     let at = rt_instance_of(hit);
-    let run = rt_tris[hit.tri].run;
+    let run = rt_tris[hit.tri].word_a & RT_LOW;
     return rt_faces[at.faces + run] >> RT_RECORD_SHIFT;
 }
 
@@ -242,7 +246,7 @@ fn rt_instance_of(hit: Hit) -> RtInstance {
 // Faces `d`.
 fn hit_normal(hit: Hit, d: vec3<f32>) -> vec3<f32> {
     let tri = rt_tris[hit.tri];
-    let n = cross(tri.b.xyz - tri.a, tri.c.xyz - tri.a);
+    let n = cross(tri.b - tri.a, tri.c - tri.a);
     let at = rt_instance_of(hit);
     let world = at.row_x.xyz * n.x + at.row_y.xyz * n.y + at.row_z.xyz * n.z;
     return faceForward(normalize(world), d, world);
@@ -253,4 +257,11 @@ fn hit_uvs(hit: Hit) -> vec4<f32> {
     let uv = rt_uvs[hit.tri];
     let w = 1.0 - hit.bary.x - hit.bary.y;
     return uv.a * w + uv.b * hit.bary.x + uv.c * hit.bary.y;
+}
+
+fn hit_color(hit: Hit) -> vec3<f32> {
+    let tri = rt_tris[hit.tri];
+    let a = vec3<f32>(vec3<u32>(tri.word_a, tri.word_b, tri.word_c) >> vec3<u32>(24u)) / 255.0;
+    let w = 1.0 - hit.bary.x - hit.bary.y;
+    return a * w + unpack4x8unorm(tri.word_b).rgb * hit.bary.x + unpack4x8unorm(tri.word_c).rgb * hit.bary.y;
 }

@@ -104,6 +104,10 @@ impl MeshComponent {
         self.vertices.iter().any(|v| v.lightmap_uv != [0.0, 0.0])
     }
 
+    pub fn has_vertex_colors(&self) -> bool {
+        self.vertices.iter().any(|v| v.color[..3] != [255; 3])
+    }
+
     pub fn new(
         primitive_type: impl Into<String>,
         vertices: impl Into<Shared<Vertex>>,
