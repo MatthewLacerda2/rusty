@@ -4,6 +4,7 @@ pub(super) mod fixture;
 pub(in crate::postfx::effects) mod flicker;
 mod ghost;
 mod knobs;
+mod lock;
 mod reactive;
 mod resolve;
 mod reveal;

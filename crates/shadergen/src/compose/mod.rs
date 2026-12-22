@@ -16,6 +16,8 @@ pub const MODULES: &[&str] = &[
     "postfx/ycocg.wgsl",
     "postfx/taa_flicker.wgsl",
     "postfx/taa/io.wgsl",
+    "postfx/taa/lock.wgsl",
+    "postfx/taa/reactive.wgsl",
     "postfx/taa/surface.wgsl",
     "hiz/hidden.wgsl",
     "reactive.wgsl",

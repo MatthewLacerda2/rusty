@@ -2,12 +2,15 @@
 #define_import_path postfx::taa::surface
 
 #import numeric
+#import postfx::taa::lock as locks
 #import postfx::taa::io::{taa, t_velocity, t_surface_history, MAX_CAMERAS, MAX_HDR}
 
 struct Front {
     motion: vec2<f32>,
     near: vec2<f32>,
     own: vec2<f32>,
+    // Its 3×3's motions apart, in pixels
+    spread: f32,
 };
 
 // A higher camera of the stack (`.w`) is in front whatever the depths say, so a gun 0.6
@@ -30,6 +33,7 @@ fn frontmost(p: vec2<i32>) -> Front {
     var front = here;
     // URP's motion quality: 2 the 3×3, 1 its 5-tap cross, 0 none.
     let dilation = taa.levels.y;
+    var spread = 0.0;
     if (dilation >= 1.0) {
         for (var y = -1; y <= 1; y++) {
             for (var x = -1; x <= 1; x++) {
@@ -40,11 +44,12 @@ fn frontmost(p: vec2<i32>) -> Front {
                 if (in_front(t, front)) {
                     front = t;
                 }
+                spread = max(spread, length((t.xy - here.xy) * 0.5 * taa.size.xy));
             }
         }
     }
     let motion = select(vec2<f32>(0.0), front.xy, numeric::finite2(front.xy));
-    return Front(motion, surface_of(p, front), surface_of(p, here));
+    return Front(motion, surface_of(p, front), surface_of(p, here), spread);
 }
 
 // A camera turn leaves a static point's distance alone, where its view depth changes: a
@@ -60,8 +65,9 @@ fn surface_of(p: vec2<i32>, t: vec4<f32>) -> vec2<f32> {
 // Across cameras, by stack order: a higher camera's surface gone (a gun bobbing off a
 // wall) is a reveal, one arriving is not.
 fn reveal_gap(then: vec2<f32>, now: vec2<f32>) -> f32 {
-    if (then.y != now.y) {
-        return select(0.0, MAX_HDR, then.y > now.y);
+    let camera = floor(then.y);
+    if (camera != now.y) {
+        return select(0.0, MAX_HDR, camera > now.y);
     }
     return max(now.x - then.x, 0.0) / max(then.x, 1e-4);
 }
@@ -81,4 +87,10 @@ fn depth_mismatch(at: vec2<f32>, now: vec2<f32>) -> f32 {
         }
     }
     return best;
+}
+
+fn lock_history(prev_uv: vec2<f32>) -> locks::Lock {
+    let last = vec2<i32>(textureDimensions(t_surface_history)) - 1;
+    let at = clamp(vec2<i32>(floor(prev_uv * taa.size.xy)), vec2<i32>(0), last);
+    return locks::unpack(textureLoad(t_surface_history, at, 0).y);
 }
