@@ -1,7 +1,7 @@
 use super::plan::{plan, Candidate};
 
 /// A square RGBA8 chain of `side` texels, drawn this frame when it has a size.
-fn texture(side: u32, dropped: u32, pixels: Option<f32>) -> Candidate {
+pub(super) fn texture(side: u32, dropped: u32, pixels: Option<f32>) -> Candidate {
     let full = 32 - side.leading_zeros();
     let levels = (0..full).map(|m| u64::from((side >> m).max(1)).pow(2) * 4);
     Candidate {

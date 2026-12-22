@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use super::plan::plan;
+use super::plan_tests::texture;
 use super::sight::{Sights, HOLD};
 
 fn frame(sights: &mut Sights, drawn: Option<f32>) {
@@ -32,4 +34,54 @@ fn a_texture_drawn_smaller_takes_the_smaller_size_after_the_hold() {
     assert_eq!(sights.of("map"), Some((40.0, true)));
     frame(&mut sights, Some(90.0));
     assert_eq!(sights.of("map"), Some((90.0, true)), "larger at once");
+}
+
+#[test]
+fn a_size_repeated_just_below_the_largest_stands_once_the_largest_is_too_old() {
+    let mut sights = Sights::default();
+    let mut drawn = vec![400.0];
+    drawn.extend((2..HOLD).map(|i| 385.0 + (i * 7 % 11) as f32));
+    drawn.extend([40.0; HOLD as usize + 5]);
+    for (at, &pixels) in drawn.iter().enumerate() {
+        frame(&mut sights, Some(pixels));
+        let window = &drawn[(at + 1).saturating_sub(HOLD as usize)..=at];
+        let largest = window.iter().copied().fold(0.0, f32::max);
+        assert_eq!(sights.of("map"), Some((largest, true)), "frame {at}");
+    }
+}
+
+/// Map 0 is near one way and far the other; 1 is worn ahead, 2 and 3 behind.
+#[test]
+fn a_map_worn_near_one_way_and_far_the_other_is_not_read_at_each_turn() {
+    const FRAMES: u32 = 6000;
+    const TURN: u32 = 45;
+    let mut sights = Sights::default();
+    let mut maps = [0; 4].map(|_| texture(512, 9, None));
+    let mut late = 0;
+    for at in 0..FRAMES {
+        let ahead = at / TURN % 2 == 0;
+        let sizes = match ahead {
+            true => [Some(400.0), Some(400.0), None, None],
+            false => [Some(40.0), None, Some(400.0), Some(400.0)],
+        };
+        let varied =
+            |i: u32, px: f32| px * (1.0 - 0.05 * ((at * 37 + i * 13) % 101) as f32 / 100.0);
+        let drawn = (0..4).zip(sizes);
+        sights.note(
+            drawn
+                .filter_map(|(i, px)| Some((i.to_string(), varied(i, px?))))
+                .collect(),
+        );
+        for (i, map) in maps.iter_mut().enumerate() {
+            let sight = sights.of(&i.to_string());
+            map.pixels = sight.map(|(px, _)| px);
+            map.grows = sight.is_some_and(|(_, drawn)| drawn);
+        }
+        let targets = plan(&maps, 0, 2_200_000).targets;
+        for (map, target) in maps.iter_mut().zip(targets) {
+            late += u32::from(target != map.dropped && at >= FRAMES / 10);
+            map.dropped = target;
+        }
+    }
+    assert_eq!(late, 0, "levels still moved after the first turns");
 }
