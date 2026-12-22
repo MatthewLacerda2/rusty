@@ -115,16 +115,20 @@ fn a_volume_tracing_rays_lists_its_static_and_rigid_moving_meshes_trees() {
         let mut volume = PostProcessingComponent::default();
         tune(&mut volume.ssr);
         scene.world.set_post_processing(camera, Some(volume));
-        let plan = Warming::plan(&document(&scene));
-        let trees = plan.items.iter().filter(|i| matches!(i, Item::RayMesh(_)));
-        trees.count()
+        let data = document(&scene);
+        let items = Warming::plan(&data).items.into_iter();
+        let trees = items.filter_map(|i| match i {
+            Item::RayMesh(at) => Some(data.entities[at].id),
+            _ => None,
+        });
+        trees.collect::<Vec<u32>>()
     };
-    assert_eq!(trees(|_| {}), 0, "no volume traces");
+    assert_eq!(trees(|_| {}), [0; 0], "no volume traces");
     let mixed = |s: &mut Ssr| s.tracing = SsrTracing::Mixed;
-    assert_eq!(trees(mixed), 2, "the static box, the moving sphere");
+    assert_eq!(trees(mixed), [ids[0], ids[2]], "no skinned capsule");
     let off = |s: &mut Ssr| {
         (s.tracing, s.quality) = (SsrTracing::Mixed, EffectQuality::Custom);
         s.trace_dynamic_objects = false;
     };
-    assert_eq!(trees(off), 1, "the static box");
+    assert_eq!(trees(off), [ids[0]], "the static box");
 }
