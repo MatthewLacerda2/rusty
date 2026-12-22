@@ -122,12 +122,6 @@ impl OpenWorld {
 
     /// Nearest first, ties by index. Others' loads are left alone.
     fn request(&mut self, scene: &mut Scene, at: Vec3, wanted: &BTreeSet<usize>) {
-        let held: BTreeSet<String> = scene
-            .loaded
-            .handles()
-            .into_iter()
-            .filter_map(|h| scene.loaded.path_of(h).map(paths::stored))
-            .collect();
         let mut missing: Vec<(f32, usize)> = wanted
             .iter()
             .copied()
@@ -135,11 +129,19 @@ impl OpenWorld {
                 !self.loaded.contains_key(i)
                     && !self.pending.contains_key(i)
                     && !self.failed.contains(i)
-                    && !held.contains(&self.paths[*i])
-                    && !scene.loads.is_pending(&self.paths[*i])
             })
             .map(|i| (self.manifest.pieces[i].distance_squared(at), i))
             .collect();
+        if missing.is_empty() {
+            return;
+        }
+        let handles = scene.loaded.handles().into_iter();
+        let held: BTreeSet<String> = handles
+            .filter_map(|h| scene.loaded.path_of(h).map(paths::stored))
+            .collect();
+        missing.retain(|&(_, i)| {
+            !held.contains(&self.paths[i]) && !scene.loads.is_pending(&self.paths[i])
+        });
         missing.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         for (_, piece) in missing {
             let path = self.paths[piece].clone();

@@ -388,6 +388,8 @@ crate::lifecycle::Matrix::new(|cell| {
   cell; `failures` returns them, for a test of the matrix itself
   (`lifecycle::catches`). A pair whose first event already failed is not run on, and
   a cell two pairs share is reported once.
+- **State that only exists in Play** (the world streamer) is set up with
+  `Matrix::during_play`, run inside every Play the events enter.
 - **Name entities, don't hold ids**, in a check: read by name
   (`scene.find_entity_by_name`), as a load is free to renumber.
 - **Adding an event** is a row in `EVENTS`, a name and a `fn(&mut Cell)` that drives
@@ -1204,7 +1206,10 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   recorded partway through (a change channel that opens late) counts as zero on
   the window's frames before it. Each window samples on its own, so a counter
   first recorded in the firefight window averages over that window's frames and
-  has no row in the quiet window (absent there, not zero). Beyond the
+  has no row in the quiet window (absent there, not zero). A window in which a
+  streamed piece activated (world streaming) also has `stream_activation_max_ms`,
+  the longest tick that activated one, at the reference CPU clock: a piece too
+  big to activate in one tick shows there. Beyond the
   ones named above a counter is **quiet**, in every window: the report file
   (`bench.json`, its `firefight.<row>` rows too, and `<scene>.json`, its rows
   marked `"quiet": true`) holds it always, the printed table only when its average

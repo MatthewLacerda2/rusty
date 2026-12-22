@@ -289,3 +289,7 @@ impl SceneLoads {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "loads_tests.rs"]
+mod tests;
