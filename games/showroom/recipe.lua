@@ -153,7 +153,7 @@ Transform.SetRotation(camera, 0, 60, 0)
 Graphics.SetSsrActive(true)
 Graphics.SetSsrMinSmoothness(0.1)
 
--- Few and small probes: each costs a GPU capture per bounce, and the generation
+-- Few and small probes: a reflection probe is six GPU captures, and the generation
 -- has to take seconds on a software adapter.
 for _, x in ipairs({ -W + 1, 0, BALL_TO }) do
     for _, y in ipairs({ 0.4, 2.0 }) do Probe.Add(x, y, BALL_Z) end

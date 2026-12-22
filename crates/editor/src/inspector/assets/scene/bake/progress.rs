@@ -25,7 +25,7 @@ impl ActiveBake {
             }
             Step::Probes { job, .. } => {
                 let counts = match job.stage() {
-                    Stage::Light { done, total, .. } | Stage::Reflection { done, total } => {
+                    Stage::Light { done, total } | Stage::Reflection { done, total } => {
                         (done, total)
                     }
                     Stage::Done => (1, 1),
@@ -77,15 +77,11 @@ pub(super) fn draw_progress(ui: &mut egui::Ui, editor: &mut EditorUi) {
     });
 }
 
-/// The probe step's bar: which pass or set on a line above, `i / n` in the bar, so
+/// The probe step's bar: which set on a line above, `i / n` in the bar, so
 /// the text fits the inspector's default width.
 fn draw_probe_progress(ui: &mut egui::Ui, stage: Stage) {
     let (done, total, title) = match stage {
-        Stage::Light {
-            bounce,
-            done,
-            total,
-        } => (done, total, format!("Light probes, bounce {bounce}")),
+        Stage::Light { done, total } => (done, total, "Light probes".to_string()),
         Stage::Reflection { done, total } => (done, total, "Reflection probes".to_string()),
         Stage::Done => (1, 1, "Saving…".to_string()),
     };

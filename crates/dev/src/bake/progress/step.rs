@@ -1,16 +1,11 @@
 use super::Progress;
 use crate::bake::steps::Stage;
-use rusty_render::ibl::probe::bounce::MAX_BOUNCES;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     Lightmaps,
     LightmapPages,
-    LightProbes {
-        bounce: u32,
-        // The solve stops at `max` or when it converges.
-        max: u32,
-    },
+    LightProbes,
     ReflectionProbes,
     Occlusion,
     WritingLightmaps,
@@ -19,11 +14,10 @@ pub enum Step {
 }
 
 impl Step {
-    // `format::then` matches a step by kind, so this bounce and max are placeholders.
     pub const GENERATE: [Step; 5] = [
         Step::Lightmaps,
         Step::LightmapPages,
-        Step::LightProbes { bounce: 1, max: 1 },
+        Step::LightProbes,
         Step::ReflectionProbes,
         Step::Occlusion,
     ];
@@ -32,7 +26,7 @@ impl Step {
         match self {
             Step::Lightmaps => "lightmaps",
             Step::LightmapPages => "lightmap pages",
-            Step::LightProbes { .. } => "light probes",
+            Step::LightProbes => "light probes",
             Step::ReflectionProbes => "reflection probes",
             Step::Occlusion => "occlusion",
             Step::WritingLightmaps => "writing lightmaps",
@@ -44,18 +38,7 @@ impl Step {
 
 pub fn stage_progress(stage: Stage) -> Option<Progress> {
     let (step, done, total) = match stage {
-        Stage::Light {
-            bounce,
-            done,
-            total,
-        } => (
-            Step::LightProbes {
-                bounce,
-                max: MAX_BOUNCES,
-            },
-            done,
-            total,
-        ),
+        Stage::Light { done, total } => (Step::LightProbes, done, total),
         Stage::Reflection { done, total } => (Step::ReflectionProbes, done, total),
         Stage::Done => return None,
     };

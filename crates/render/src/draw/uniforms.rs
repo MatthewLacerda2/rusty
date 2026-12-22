@@ -188,7 +188,7 @@ fn entity_probe_sh(
 ) -> (u32, [[f32; 4]; 9]) {
     let probe_lit =
         || !capture.static_only && scene.world.mesh(id).is_some_and(|m| m.reads_probes());
-    if scene.world.is_static(id) && !capture.probe_bounce && !probe_lit() {
+    if scene.world.is_static(id) && !probe_lit() {
         return (0, [[0.0; 4]; 9]);
     }
     probe_sh_at(scene, centre)

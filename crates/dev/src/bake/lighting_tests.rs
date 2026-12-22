@@ -56,10 +56,10 @@ fn gpu_auto_places_both_sets_on_empty_scene() {
         report.reflection_probes > 0,
         "subdivision produced reflection probes"
     );
-    if !report.ran_light_bake {
+    assert_eq!(scene.probes.probes().len(), report.light_probes);
+    if !report.ran_reflection_bake {
         return;
     }
-    assert_eq!(scene.probes.probes().len(), report.light_probes);
     assert_eq!(scene.reflection_probes.len(), report.reflection_probes);
 }
 
@@ -90,7 +90,7 @@ fn gpu_manual_probes_survive_a_replacement() {
     let second = bake(&mut scene);
     assert!(first.auto_placed_light && first.auto_placed_reflection);
     assert_eq!(first, second, "a re-placement places the same");
-    if !first.ran_light_bake {
+    if !first.ran_reflection_bake {
         return;
     }
     assert_manual_kept(&scene, &manual);

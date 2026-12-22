@@ -28,7 +28,6 @@ pub(super) struct RendererInputs {
     pub revision: u64,
     pub lightmaps_layout: u64,
     pub static_only: bool,
-    pub probe_bounce: bool,
     pub density_view: bool,
 }
 

@@ -757,7 +757,7 @@ first, so a number tuned there is first seen failing on the second, by whoever r
   `RUSTY_REQUIRE_GPU` says, so a mistyped name is never a green run that rendered
   nothing. A test red on a real GPU and green on lavapipe, on the same commit, is the
   driver, not the change. The variable steers every headless renderer, not only the
-  tests: the probe and reflection bakes, `dev::capture`'s screenshots and
+  tests: the reflection bakes, `dev::capture`'s screenshots and
   `Debug.Preview`. The windowed renderer ignores it, so left exported in a shell, an
   editor draws its window on the real GPU and bakes on the named adapter.
 - **Every run names its adapter and its values**: the canary
