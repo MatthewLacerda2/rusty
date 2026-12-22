@@ -3,7 +3,8 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use super::{
-    seeds, Levels, SsaoQuality, SsilQuality, SsrQuality, TextureStreaming, VolumetricFogQuality,
+    seeds, Levels, RealtimeReflectionProbes, SsaoQuality, SsilQuality, SsrQuality,
+    TextureStreaming, VolumetricFogQuality,
 };
 
 /// Write `patch` over `base` key by key, `path` naming where for a refusal. A key
@@ -71,4 +72,11 @@ pub(super) fn texture_streaming<'de, D: Deserializer<'de>>(
     d: D,
 ) -> Result<TextureStreaming, D::Error> {
     over(d, seeds::medium().texture_streaming, "texture_streaming.")
+}
+
+pub(super) fn realtime_reflection_probes<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<RealtimeReflectionProbes, D::Error> {
+    let base = seeds::medium().realtime_reflection_probes;
+    over(d, base, "realtime_reflection_probes.")
 }

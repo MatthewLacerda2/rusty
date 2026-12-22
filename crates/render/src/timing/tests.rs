@@ -64,7 +64,8 @@ fn pass_names_are_stable_and_unique() {
             "lens_flare",
             "post_fx",
             "outline",
-            "ui"
+            "ui",
+            "realtime_probes"
         ]
     );
     // `from_ticks` indexes by discriminant: ALL must list the variants in order.

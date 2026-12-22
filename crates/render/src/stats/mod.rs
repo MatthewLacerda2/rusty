@@ -58,6 +58,8 @@ pub struct RenderCounters {
     pub ssr_surface_passes: u32,
     pub grade_lut_bakes: u32,
     pub sky_reflection_bakes: u32,
+    pub realtime_probe_faces: u32,
+    pub realtime_probes_waiting: u32,
     pub opaque_copies: u32,
     pub texture_bytes: u64,
     pub lightmap_bytes: u64,

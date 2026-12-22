@@ -1,4 +1,5 @@
 mod blend;
+mod id;
 mod inspected;
 mod projection;
 mod realtime;
@@ -12,7 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use super::sh::Sh9;
 pub use blend::{BlendInputs, PreparedProbes, ProbeBlend};
-pub use realtime::{listed, ProbeMode, ProbeRenders, RefreshMode};
+pub use id::ProbeId;
+pub use realtime::{listed, ProbeMode, ProbeRenders, RefreshMode, TimeSlicing};
 pub use set::ReflectionProbeSet;
 pub use volume::ProbeFrame;
 
@@ -65,6 +67,13 @@ pub struct ReflectionProbe {
     pub mode: ProbeMode,
     #[serde(skip_serializing_if = "is_default")]
     pub refresh_mode: RefreshMode,
+    #[serde(skip_serializing_if = "is_default")]
+    pub time_slicing: TimeSlicing,
+    /// Seconds.
+    #[serde(skip_serializing_if = "is_default_fade")]
+    pub fade_time: f32,
+    #[serde(skip)]
+    pub id: ProbeId,
 }
 
 impl Default for ReflectionProbe {
@@ -79,6 +88,8 @@ impl ReflectionProbe {
     /// Metres: keeps the capture's near plane off zero.
     pub const MIN_NEAR_CLIP: f32 = 0.01;
     pub const INTENSITY: RangeInclusive<f32> = 0.0..=8.0;
+    pub const FADE_TIME: RangeInclusive<f32> = 0.0..=10.0;
+    pub const DEFAULT_FADE_TIME: f32 = 0.5;
 
     pub fn new(position: Vec3, half_extents: Vec3) -> Self {
         let he = half_extents.abs();
@@ -103,6 +114,9 @@ impl ReflectionProbe {
             fallback: false,
             mode: ProbeMode::Baked,
             refresh_mode: RefreshMode::EveryFrame,
+            time_slicing: TimeSlicing::AllFacesAtOnce,
+            fade_time: Self::DEFAULT_FADE_TIME,
+            id: ProbeId::default(),
         }
     }
 
@@ -115,6 +129,8 @@ impl ReflectionProbe {
         let (lo, hi) = (*Self::INTENSITY.start(), *Self::INTENSITY.end());
         self.intensity = finite_or(self.intensity, 1.0).clamp(lo, hi);
         self.radius = finite_or(self.radius, DEFAULT_RADIUS).max(MIN_RADIUS);
+        let (lo, hi) = (*Self::FADE_TIME.start(), *Self::FADE_TIME.end());
+        self.fade_time = finite_or(self.fade_time, Self::DEFAULT_FADE_TIME).clamp(lo, hi);
         self.rotation = match self.rotation.is_finite() && self.rotation.length() > 1e-6 {
             true => self.rotation.normalize(),
             false => Quat::IDENTITY,
@@ -161,6 +177,10 @@ fn is_box(shape: &ProbeShape) -> bool {
 
 fn is_default_radius(r: &f32) -> bool {
     *r == DEFAULT_RADIUS
+}
+
+fn is_default_fade(t: &f32) -> bool {
+    *t == ReflectionProbe::DEFAULT_FADE_TIME
 }
 
 fn finite_or(value: f32, fallback: f32) -> f32 {
