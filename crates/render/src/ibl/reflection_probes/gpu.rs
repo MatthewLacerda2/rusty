@@ -1,4 +1,4 @@
-use super::super::cubemap::CubemapTexture;
+use super::super::cubemap::{CubemapTexture, CUBE_FORMAT};
 use super::super::upload::block_extent;
 use super::ProbeArray;
 use crate::gpu::ops::CountedEncoder as _;
@@ -21,6 +21,19 @@ impl ProbeArray {
         (self.texture, self.view) = stand_in(device);
         (self.face, self.mips, self.cubes) = (1, 1, 1);
         true
+    }
+}
+
+/// Half floats on a software adapter too: lavapipe takes minutes to compile the realtime
+/// probes' BC6H encoder (`ibl::realtime::write`), and draws no faster from BC6H.
+pub(super) fn cube_format(
+    features: wgpu::Features,
+    adapter: wgpu::DeviceType,
+) -> wgpu::TextureFormat {
+    let encodes = adapter != wgpu::DeviceType::Cpu;
+    match encodes && features.contains(wgpu::Features::TEXTURE_COMPRESSION_BC) {
+        true => CUBE_FORMAT,
+        false => wgpu::TextureFormat::Rgba16Float,
     }
 }
 

@@ -33,8 +33,9 @@ fn gpu_every_mip_reads_its_colour_compressed_or_decoded() {
         let Some(mut r) = crate::test_gpu::headless_or_skip(4, 4) else {
             return;
         };
-        if decode {
-            r.reflection_probes.force_uncompressed();
+        match decode {
+            true => r.reflection_probes.force_uncompressed(),
+            false => r.reflection_probes.force_bc6h(&r.device),
         }
         let path = chained_cube(&format!("upload_{decode}.ktx2"), 16);
         let cube = r.load_cubemap_mips(&path, read_cube_shape(&path).unwrap());
