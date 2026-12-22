@@ -1,7 +1,6 @@
 use glam::{Mat4, Vec3};
 
-use super::statics::Statics;
-use super::{RenderObject, RenderScene, Seen, StaticRuns};
+use super::{RenderObject, StaticRuns};
 use crate::draw::batch::sort::{view_depth, TransparentOrder};
 use crate::draw::batch::DrawItem;
 use crate::draw::proxy_volume;
@@ -13,7 +12,7 @@ use crate::{InstanceData, Renderer};
 use rusty_scene::Scene;
 
 /// A mesh's world bounds, `None` when they cannot be known (never culled).
-type Bounds = Option<(Vec3, Vec3)>;
+pub(super) type Bounds = Option<(Vec3, Vec3)>;
 
 pub(crate) struct CameraSolids<'a> {
     pub opaque: &'a mut Vec<DrawItem>,
@@ -28,13 +27,6 @@ pub(crate) struct CameraSolids<'a> {
 
 fn hiz_testable(object: &RenderObject, outline: bool) -> bool {
     !outline && !object.moving
-}
-
-/// What a camera keeps: its static rows, and the objects drawn item by item, in
-/// [`RenderScene::objects`] order.
-struct Kept<'a> {
-    rows: Seen,
-    items: Vec<(u32, &'a RenderObject, Bounds)>,
 }
 
 impl Renderer {
@@ -101,141 +93,6 @@ impl Renderer {
         }
     }
 
-    fn cull_scene<'a>(
-        &self,
-        scene: &Scene,
-        (rs, statics): (&'a RenderScene, &Statics),
-        (view, ringed, history): (&ViewCull, &[u32], Option<&MotionHistory>),
-        culls: &mut CameraCulls,
-    ) -> Kept<'a> {
-        let object = |id: u32| Some((id, rs.objects.get(&id)?));
-        let row_of = |o: u32| self.instancing.then(|| statics.row(o)).flatten();
-        let pvs = view
-            .occlusion
-            .and_then(|eye| rs.occlusion.row(eye, view.mask));
-        let hidden = |id| pvs.as_ref().is_some_and(|row| rs.occlusion.hides(row, id));
-        // The rows this camera does not draw as they are kept.
-        let mut aside = statics.none_seen();
-        let mut lod_hidden = 0;
-        for (_, o) in view.lod.hidden().filter_map(object) {
-            lod_hidden += u32::from(self.camera_draws(o, view.mask));
-            row_of(o.slot).into_iter().for_each(|row| aside.insert(row));
-        }
-        let mut listed: Vec<(u32, &RenderObject, bool)> = Vec::new();
-        let ringed_or_volumes = ringed.iter().chain(&self.proxy_volumes.holders).copied();
-        for (id, o) in ringed_or_volumes
-            .chain(view.lod.levelled())
-            .filter_map(object)
-        {
-            if let Some(row) = row_of(o.slot) {
-                aside.insert(row);
-                listed.push((id, o, false));
-            }
-        }
-        let (mut rows, mut in_frustum) = (statics.none_seen(), 0);
-        let mut keep = |row: u32| {
-            let at = statics.at(row);
-            if aside.contains(row as usize) || !rusty_scene::layer_in_mask(at.layer, view.mask) {
-                return;
-            }
-            in_frustum += 1;
-            if at.small(&view.small) {
-                culls.size_culled += 1;
-            } else if hidden(statics.id(row)) {
-                culls.occluded += 1;
-            } else {
-                rows.insert(row);
-            }
-        };
-        let mut others = Vec::new();
-        let unsure = rs.camera_candidates(view.frustum, |id, slot| match row_of(slot) {
-            Some(row) => keep(row),
-            None => others.push(id),
-        });
-        listed.extend(
-            others
-                .into_iter()
-                .filter_map(object)
-                .map(|(id, o)| (id, o, true)),
-        );
-        match unsure {
-            Some(unsure) => {
-                for (id, o) in unsure.into_iter().filter_map(object) {
-                    match row_of(o.slot) {
-                        Some(row) => {
-                            let (min, max) = statics.at(row).bounds;
-                            if view.frustum.intersects_aabb(min, max) {
-                                keep(row);
-                            }
-                        }
-                        None => listed.push((id, o, false)),
-                    }
-                }
-                listed.extend(rs.dynamic_objects().map(|(id, o)| (id, o, false)));
-            }
-            None => listed = rs.objects().map(|(id, o)| (id, o, false)).collect(),
-        }
-        listed.sort_unstable_by_key(|&(id, o, _)| (o.seq, id));
-        listed.dedup_by_key(|&mut (id, _, _)| id);
-        let mut items = Vec::new();
-        for (id, object, inside) in listed {
-            if !self.camera_draws(object, view.mask) || view.lod.hides(id) {
-                continue;
-            }
-            let bounds = self.object_bounds(scene, id, object);
-            let outside = |(min, max): (Vec3, Vec3)| !view.frustum.intersects_aabb(min, max);
-            if !inside && bounds.is_some_and(outside) {
-                continue;
-            }
-            in_frustum += 1;
-            let small = |(min, max): (Vec3, Vec3)| {
-                let centre = (min + max) * 0.5;
-                view.small
-                    .culls_by(object.small, centre, object.local_aabb, object.world)
-            };
-            if bounds.is_some_and(small) {
-                culls.size_culled += 1;
-                continue;
-            }
-            if hidden(id) && !ringed.contains(&id) {
-                culls.occluded += 1;
-                continue;
-            }
-            if object.resident && !object.slots.is_empty() {
-                items.push((id, object, bounds));
-            }
-        }
-        let moved = history
-            .map(|h| statics.take_moved(&mut rows, h))
-            .unwrap_or_default();
-        if !moved.is_empty() {
-            let moved = moved.into_iter().filter_map(|row| object(statics.id(row)));
-            items.extend(moved.map(|(id, o)| (id, o, o.bounds)));
-            items.sort_unstable_by_key(|&(id, o, _)| (o.seq, id));
-        }
-        let tested = rs.shown_in(view.mask, !self.capture.static_only) - lod_hidden;
-        debug_assert!(in_frustum <= tested, "{in_frustum} kept of {tested} tested");
-        culls.lod_hidden += lod_hidden;
-        culls.tested += tested;
-        culls.culled += tested.saturating_sub(in_frustum);
-        Kept { rows, items }
-    }
-
-    /// Whether a camera of culling `mask` draws the object at all, before LOD and its bounds.
-    fn camera_draws(&self, object: &RenderObject, mask: u32) -> bool {
-        let static_only = self.capture.static_only && !object.is_static;
-        object.shown && !static_only && rusty_scene::layer_in_mask(object.layer, mask)
-    }
-
-    fn object_bounds(&self, scene: &Scene, id: u32, object: &RenderObject) -> Bounds {
-        if !object.palette {
-            return object.bounds;
-        }
-        let mesh = scene.world.mesh(id)?;
-        self.gpu_mesh_of(object.mesh)?
-            .world_bounds(&mesh, object.world)
-    }
-
     fn object_items(
         &mut self,
         scene: &Scene,
@@ -280,7 +137,3 @@ impl Renderer {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "draw_tests.rs"]
-pub(super) mod tests;

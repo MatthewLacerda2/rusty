@@ -70,7 +70,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   inherits the camera's gap caveat, and a still light's cached tile keeps a shadow so lost
   until it re-bakes.
 - **Then the GPU culls what is left by depth** (`passes::hiz`): a camera's draws are decided
-  in this order: mask, LOD, frustum and size (`scene/draw.rs`), the PVS row, then its
+  in this order: mask, LOD, frustum and size (`scene/cull.rs`), the PVS row, then its
   `occlusion` stage, which draws last frame's visible set's depth, builds the Hi-Z pyramid
   and tests every opaque instance's bounds, leaving `SolidResources::culled`: the kept
   instances and one indirect draw per opaque batch. Every pass that draws the opaque batches

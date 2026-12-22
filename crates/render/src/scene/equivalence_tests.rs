@@ -33,8 +33,8 @@ fn holds(r: &mut Renderer, ops: &[R]) -> Result<(), TestCaseError> {
             let shadows = shadow_ops::kept_equals_fresh(r, &scene)
                 .and_then(|()| occlusion_ops::kept_equals_fresh(r, &scene))
                 .and_then(|()| r.rays_kept_equal_fresh(&scene))
-                .and_then(|()| super::draw::tests::tree_equals_walk(r, &scene))
-                .and_then(|()| super::draw::tests::tree_equals_walk(r, &other));
+                .and_then(|()| super::cull::tests::tree_equals_walk(r, &scene))
+                .and_then(|()| super::cull::tests::tree_equals_walk(r, &other));
             prop_assert!(shadows.is_ok(), "{:?} after {:?}", shadows, ops);
             let rows = [&scene, &other].into_iter().try_for_each(|s| {
                 let kept = r.retained.scene(s.id()).expect("extracted");

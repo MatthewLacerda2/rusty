@@ -2,6 +2,7 @@ mod casters;
 mod classes;
 #[cfg(test)]
 mod classes_gpu_tests;
+mod cull;
 #[cfg(all(test, feature = "dev"))]
 mod density_record_gpu_tests;
 mod draw;
