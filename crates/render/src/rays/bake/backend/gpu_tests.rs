@@ -42,16 +42,16 @@ fn gpu_a_lost_device_ends_the_bake_with_its_reason_at_any_pass() {
     }
 }
 
-/// Whoever cancelled may be waiting to end the process, so no pass is asked for.
 #[test]
-fn gpu_a_bake_cancelled_before_its_first_pass_never_reaches_it() {
+fn gpu_a_cancelled_bake_ends_before_it_lays_out_its_texels() {
     let Some(on) = adapter() else { return };
     let mut sink = |_: Pass, _: Vec<Lightmap>| {};
     let progress = BakeProgress::default();
     progress.cancel();
     let to = (None, &mut sink as &mut dyn PassSink);
-    let baked = on.bake(&cornell(ALL), &settings(), &progress, to, Some(0));
+    let baked = on.bake(&cornell(ALL), &settings(), &progress, to, None);
     assert!(matches!(baked, Ok(None)), "{:?}", baked.err());
+    assert_eq!(progress.total(), 0);
 }
 
 #[test]
