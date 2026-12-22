@@ -5,6 +5,7 @@ use super::equivalence_ops::{edit, library, r_op, R};
 use super::fixture::{fresh, held, table_holds, yard, RES};
 use super::occlusion::ops::{self as occlusion_ops, baked_yard};
 use super::shadow_ops;
+use super::statics::tests::{draws_as_items, rows_equal_fresh};
 use crate::Renderer;
 
 fn holds(r: &mut Renderer, ops: &[R]) -> Result<(), TestCaseError> {
@@ -32,9 +33,14 @@ fn holds(r: &mut Renderer, ops: &[R]) -> Result<(), TestCaseError> {
             let shadows = shadow_ops::kept_equals_fresh(r, &scene)
                 .and_then(|()| occlusion_ops::kept_equals_fresh(r, &scene))
                 .and_then(|()| r.rays_kept_equal_fresh(&scene))
-                .and_then(|()| super::draw::tests::tree_equals_walk(r, &scene))
-                .and_then(|()| super::draw::tests::tree_equals_walk(r, &other));
+                .and_then(|()| super::cull::tests::tree_equals_walk(r, &scene))
+                .and_then(|()| super::cull::tests::tree_equals_walk(r, &other));
             prop_assert!(shadows.is_ok(), "{:?} after {:?}", shadows, ops);
+            let rows = [&scene, &other].into_iter().try_for_each(|s| {
+                let kept = r.retained.scene(s.id()).expect("extracted");
+                rows_equal_fresh(kept).and_then(|()| draws_as_items(r, s))
+            });
+            prop_assert!(rows.is_ok(), "{:?} after {:?}", rows, ops);
         }
     }
     Ok(())

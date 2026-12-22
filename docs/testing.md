@@ -1295,9 +1295,10 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   `.pipelines`, `.blur` (the backdrop chain alone), `.groups` and `.encode`; the
   UI records into the last camera's commands, whose submit is `render.submit`.
   **So is the camera's solids stage**: `render.solids.cull` (finding the retained
-  objects the camera keeps), `.items` (their draw items: probes, proxy volumes,
-  motion history; mesh particles and the outline's bounds), `.batch` (sorting and
-  grouping the items into batches, and packing them) and `.upload` (writing the
+  objects the camera keeps), `.items` (gathering the kept statics' instances into their
+  batches; the draw items of every other object: probes, proxy volumes, motion history;
+  mesh particles and the outline's bounds), `.batch` (sorting and grouping the items,
+  joining them to the statics' batches, and packing them) and `.upload` (writing the
   instances, joints and object table to the GPU).
   A CPU part is sampled on every frame its stage ran, zero on one that did not
   lap it (`.encode` on a frame that drew no screen UI), so its row is its

@@ -2,6 +2,7 @@ mod casters;
 mod classes;
 #[cfg(test)]
 mod classes_gpu_tests;
+mod cull;
 #[cfg(all(test, feature = "dev"))]
 mod density_record_gpu_tests;
 mod draw;
@@ -36,6 +37,7 @@ mod shadow_ops;
 mod stack_blend_gpu_tests;
 #[cfg(test)]
 mod stack_gpu_tests;
+mod statics;
 mod table;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -48,6 +50,7 @@ pub(crate) use object::{RenderObject, SlotDraw};
 pub(crate) use occlusion::fixture as occlusion_fixture;
 pub(crate) use occlusion::{OcclusionBinding, Rows};
 pub(crate) use records::{MaterialRecords, Variant};
+pub(crate) use statics::{Poses, Seen, StaticRun, StaticRuns};
 pub(crate) use table::{ObjectTable, SlotTable, Slotted};
 
 use crate::passes::shadows::UnbakedCasters;
@@ -166,6 +169,7 @@ pub(crate) struct RenderScene {
     casting: Option<u64>,
     pub(crate) occlusion: OcclusionBinding,
     casters: casters::Gathering,
+    statics: statics::Statics,
     library_meshes: Vec<String>,
     pub(crate) rays: crate::rays::RayTree,
     /// The objects that are not static: the moving ray top's candidates.
@@ -196,7 +200,7 @@ impl RenderScene {
         self.casters.count(old.as_ref(), object.as_ref());
         if let Some(old) = old {
             self.order.remove(&old.seq);
-            self.forget_casting(id, old.is_static);
+            self.forget_casting(id, &old);
             for name in &old.materials {
                 let users = self.by_material.get_mut(name).expect("indexed with it");
                 users.remove(&id);
@@ -206,7 +210,7 @@ impl RenderScene {
             }
         }
         if let Some(object) = object {
-            self.forget_casting(id, object.is_static);
+            self.forget_casting(id, &object);
             self.order.insert(object.seq, id);
             for name in &object.materials {
                 self.by_material.entry(name.clone()).or_default().insert(id);
@@ -239,12 +243,14 @@ impl RenderScene {
         self.casting = None;
         self.occlusion.forget();
         self.casters = casters::Gathering::default();
+        self.statics = statics::Statics::default();
         self.rays = crate::rays::RayTree::default();
     }
 
-    fn forget_casting(&mut self, id: u32, is_static: bool) {
-        if is_static {
+    fn forget_casting(&mut self, id: u32, object: &RenderObject) {
+        if object.is_static {
             self.casting = None;
+            self.statics.touch(id, object.slot);
             self.occlusion.touch(id);
             self.casters.touch(id);
             self.rays.touch();

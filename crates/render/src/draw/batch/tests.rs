@@ -1,6 +1,6 @@
 use super::{BatchKey, DrawItem, FrameDraws, OpaqueOrder, RecordTraits};
 use crate::scene::MaterialRecords;
-use crate::scene::MeshHandle;
+use crate::scene::{MeshHandle, StaticRuns};
 use crate::InstanceData;
 
 /// The mesh names these tests draw, sorted: a name's handle is its index, so
@@ -53,7 +53,11 @@ pub(super) fn ordered(
     items: (Vec<DrawItem>, Vec<DrawItem>),
     how: (bool, OpaqueOrder),
 ) -> FrameDraws {
-    FrameDraws::build(items, &MaterialRecords::default(), how)
+    FrameDraws::build(
+        (StaticRuns::default(), items.0, items.1),
+        &MaterialRecords::default(),
+        how,
+    )
 }
 
 pub(super) fn batched(items: (Vec<DrawItem>, Vec<DrawItem>), instancing: bool) -> FrameDraws {
