@@ -575,7 +575,8 @@ lighting settings (above), whose defaults are the ones listed here.
   bounces its material's colour as one average per material: the base colour times its
   base-colour map's average, darkened by its occlusion map's average at its
   `OcclusionStrength` ([`Material`](Material.md)), so a recess's shade bakes the same
-  bounce whether the albedo or the occlusion map carries it. A mesh at
+  bounce whether the albedo or the occlusion map carries it. A mesh's vertex colours
+  multiply that average where a ray lands, not averaged; their alpha is not read. A mesh at
   Scale In Lightmap `0` (below) gets no lightmap and reads the light probes. Dynamic objects keep
   the light probes; bake those with `Lighting.Bake()` so both read the same lights.
 - **What it bakes.** A deterministic CPU path tracer: `samples` (default `64`, enough for OIDN, below) paths
@@ -811,7 +812,7 @@ lighting settings (above), whose defaults are the ones listed here.
   drops the references (the files stay until the next bake).
 - **Out of date** (Unity's Lighting window). A lightmap bake records what it read in the
   scene file's `lightmaps` block (`inputs`): each baked static mesh's world matrix and
-  shape (its triangles, normals and lightmap UVs, its material runs and what the bake
+  shape (its triangles, normals, lightmap UVs and vertex colours, its material runs and what the bake
   reads of each material: colours, emission, alpha, the texture each map names, not a
   texture's pixels; its Cast Shadows, Scale In Lightmap and Receive Global Illumination),
   each taken light's matrix and baked fields (type, mode, colour, intensity, range, cones,

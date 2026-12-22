@@ -80,7 +80,8 @@ never parses a `.blend` itself. Levels of detail
 follow the Unity / Blender naming convention: objects named `Crate_LOD0`,
 `Crate_LOD1`, … import as one `Crate` carrying an `LODGroup` that shows one level at
 a time by on-screen size (see `docs/api/LODGroup.md`). A mesh's second UV map (glTF
-`TEXCOORD_1`) is its lightmap UV for baked lighting ([`Lighting`](docs/api/Lighting.md)).
+`TEXCOORD_1`) is its lightmap UV for baked lighting ([`Lighting`](docs/api/Lighting.md)), and
+its vertex colours (`COLOR_0`) multiply its material's base colour ([`Material`](docs/api/Material.md)).
 
 The editor picks up a file changed outside the engine without a restart, as Unity's
 asset refresh does: a model re-exported from Blender, a texture saved from an image
