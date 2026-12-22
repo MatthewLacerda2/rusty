@@ -1,7 +1,7 @@
 //! The tracer behind the seam: the direct half traced at a bake's first pass, then each pass's
 //! paths of the texels it asks for.
 
-use super::paths::PathTexel;
+use super::gather::paths::PathTexel;
 use super::{finished, texel, GpuTracer};
 use rusty_lighting::lightmap::{
     BakeTexels, ChartLight, PassAsk, PassProgress, PassTracer, TexelLight,

@@ -78,7 +78,7 @@ fn the_summary_counts_the_never_culled_and_says_a_level_too_large() {
         ..Default::default()
     };
     let mut report = GenerateReport {
-        lightmaps: 0,
+        lightmaps: crate::bake::lightmap::Baked::on_cpu(0),
         probes: Default::default(),
         occlusion,
         occlusion_ms: 5,

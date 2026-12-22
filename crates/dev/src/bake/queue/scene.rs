@@ -9,15 +9,17 @@ use crate::bake::navmesh::bake_navmesh;
 use crate::bake::progress::BakeLog;
 use rusty_edit::LightingSave;
 use rusty_navigation::NavigationGraph;
+use rusty_scene::lighting::bake_status::BakeAsk;
 use rusty_scene::Scene;
 
 pub fn bake_scene(
     root: &Path,
     path: &str,
+    ask: BakeAsk,
     say: &mut dyn FnMut(String),
     log: &mut BakeLog,
 ) -> Outcome {
-    match bake(&at(root, path), say, log) {
+    match bake(&at(root, path), ask, say, log) {
         Ok(summary) => Outcome::Done(summary),
         Err(why) => Outcome::Failed(why),
     }
@@ -35,7 +37,12 @@ pub fn has_navigation(scene: &Scene) -> bool {
     scene.navmesh.bytes.is_some() || !scene.world.ids_with_nav_agent().is_empty()
 }
 
-fn bake(file: &str, say: &mut dyn FnMut(String), log: &mut BakeLog) -> Result<String, String> {
+fn bake(
+    file: &str,
+    ask: BakeAsk,
+    say: &mut dyn FnMut(String),
+    log: &mut BakeLog,
+) -> Result<String, String> {
     if !Path::new(file).is_file() {
         return Err(format!("no scene file at '{file}'"));
     }
@@ -51,7 +58,7 @@ fn bake(file: &str, say: &mut dyn FnMut(String), log: &mut BakeLog) -> Result<St
         true => bake_navmesh(&mut scene, &mut nav, Some(file))?.is_some(),
         false => false,
     };
-    let report = generate_lighting(&mut scene, Some(file), Some(&nav), say, log)?;
+    let report = generate_lighting(&mut scene, Some(file), Some(&nav), ask, say, log)?;
     if report.saved == LightingSave::NeedsSceneSave {
         rusty_edit::save_to_file(&scene, file)?;
     }

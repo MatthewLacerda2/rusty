@@ -133,13 +133,31 @@ impl BakeProgress {
         self.pages_done.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// Noticed within a few texels per worker, or between two encode levels.
+    /// Noticed within a few texels, or between two encode levels.
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::Relaxed);
     }
 
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::Relaxed)
+    }
+
+    /// For a bake begun again; a cancel stays.
+    pub fn restart(&self) {
+        let counts = [
+            &self.done,
+            &self.total,
+            &self.meshes_done,
+            &self.meshes_total,
+            &self.passes_done,
+            &self.passes_total,
+            &self.samples_done,
+            &self.view_done,
+            &self.samples_total,
+        ];
+        for count in counts {
+            count.store(0, Ordering::Relaxed);
+        }
     }
 
     pub(super) fn set_total(&self, total: u64, meshes: u64) {

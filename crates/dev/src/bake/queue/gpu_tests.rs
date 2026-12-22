@@ -26,6 +26,7 @@ fn floor_scene(file: &Path) {
         t.position = Vec3::new(0.0, 0.5, 0.0);
     }
     let s = &mut scene.lighting_settings.lightmaps;
+    s.lightmapper = rusty_scene::lighting::settings::Lightmapper::Cpu;
     (s.texels_per_unit, s.samples, s.bounces, s.max_lightmap_size) = (1.0, 2, 1, 32);
     s.denoiser = rusty_scene::lighting::settings::Denoiser::None;
     rusty_edit::save_to_file(&scene, &file.to_string_lossy()).unwrap();

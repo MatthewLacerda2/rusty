@@ -69,6 +69,7 @@ fn bake(scene: &mut Scene, name: &str) {
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("level.scene").to_string_lossy().into_owned();
     let settings = BakeSettings {
+        lightmapper: rusty::scene::lighting::settings::Lightmapper::Cpu,
         texels_per_unit: 2.0,
         samples: 32,
         bounces: 2,

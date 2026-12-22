@@ -3210,6 +3210,7 @@ dependencies = [
 name = "rusty-render"
 version = "0.1.0"
 dependencies = [
+ "ash",
  "block_compression",
  "bytemuck",
  "glam 0.33.12",

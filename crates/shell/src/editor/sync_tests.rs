@@ -25,5 +25,5 @@ fn a_command_on_an_editor_that_never_drew_is_accepted() {
     let set = s.eval(r#"Editor.SetGizmo("NavMesh", true)"#);
     assert_eq!(set.as_deref(), Ok("true"));
     assert_eq!(s.eval("Lighting.GenerateAsync()").as_deref(), Ok("true"));
-    assert!(s.world().scene().borrow().lighting_bake_requested);
+    assert!(s.world().scene().borrow().lighting_bake_requested.is_some());
 }

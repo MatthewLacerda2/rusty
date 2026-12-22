@@ -1,0 +1,51 @@
+//! A test hook, `editor`'s too: what this thread's next bakes take the GPU found for.
+
+use std::cell::Cell;
+
+use rusty_render::rays::bake::backend::{BakeAdapter, GpuFacts, Vram};
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Pretend {
+    /// A software adapter passes for a real one.
+    pub real: bool,
+    pub vram: Option<Vram>,
+    /// The pass that loses the device.
+    pub lose_at: Option<u32>,
+}
+
+thread_local! {
+    static NOW: Cell<Option<Pretend>> = const { Cell::new(None) };
+}
+
+pub fn set(pretend: Pretend) {
+    NOW.set(Some(pretend));
+}
+
+/// The GPU found, real and with a megabyte of its memory free; `false`, no adapter: skip.
+pub fn busy_gpu() -> bool {
+    set(Pretend {
+        real: true,
+        vram: Some(Vram {
+            total: 8 << 30,
+            free: Some(1 << 20),
+        }),
+        lose_at: None,
+    });
+    let found = BakeAdapter::find().is_some();
+    assert!(found || !rusty_render::gpu_required(), "no adapter");
+    found
+}
+
+pub(super) fn now() -> Pretend {
+    NOW.get().unwrap_or_default()
+}
+
+impl Pretend {
+    pub(super) fn facts(&self, found: &GpuFacts) -> GpuFacts {
+        GpuFacts {
+            name: found.name.clone(),
+            software: found.software && !self.real,
+            vram: self.vram.or(found.vram),
+        }
+    }
+}

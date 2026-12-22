@@ -199,6 +199,9 @@ rusty-test-support = { path = "crates/test-support" }
 
 winit = { version = "0.30.13" }
 wgpu = { version = "30.0.1", features = ["naga-ir"] }
+# The free VRAM a GPU lightmap bake checks (`render::rays::bake::backend::vram`), which wgpu does
+# not report. The version `wgpu-hal` links: they upgrade as a unit.
+ash = { version = "0.38", default-features = false, features = ["std"] }
 # WGSL only (`shadergen`): its default `glsl` front end would build naga's GLSL parser for nothing.
 naga_oil = { version = "0.23", default-features = false }
 # The IR `naga_oil` composes into, named directly so GPU-free shader composition

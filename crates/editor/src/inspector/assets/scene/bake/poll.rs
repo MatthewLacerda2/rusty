@@ -4,7 +4,7 @@ use super::outcome::{done, dropped, fail, fail_occlusion, verb};
 use super::Step;
 use crate::EditorUi;
 use rusty_dev::bake::generate_lighting::{apply_occlusion, finish, start_probes, write_lighting};
-use rusty_dev::bake::lightmap::BakeOutcome;
+use rusty_dev::bake::lightmap::{BakeOutcome, Baked};
 use rusty_dev::bake::occlusion::{reach, OcclusionBakeJob};
 use rusty_dev::bake::steps::PROBES_CHANGED;
 use rusty_edit::LightingSave;
@@ -140,7 +140,10 @@ fn land_lightmaps(
         return None;
     };
     let lightmaps = match job.poll(scene)? {
-        BakeOutcome::Baked(n) => n,
+        BakeOutcome::Baked(maps) => Baked {
+            maps,
+            ran: job.ran().clone(),
+        },
         BakeOutcome::Cancelled => {
             let line = "Generate Lighting cancelled; kept the old lighting".to_string();
             log.info(line.clone());
@@ -195,7 +198,7 @@ fn advance_probes(
                 Ok(occlusion) => {
                     *step = Step::Occlusion {
                         job: occlusion,
-                        lightmaps: *lightmaps,
+                        lightmaps: lightmaps.clone(),
                         probes: job.report(),
                         saved,
                         path: std::mem::take(path),
@@ -231,7 +234,7 @@ fn advance_occlusion(step: &mut Step, scene: &mut Scene, log: &mut ConsoleLogs) 
         Ok(baked) => baked,
         Err(e) => return fail(scene, log, e, needs_save),
     };
-    let lighting = (*lightmaps, *probes, *saved);
+    let lighting = (lightmaps.clone(), *probes, *saved);
     match scene.unrecorded(|scene| finish(scene, path, lighting, baked)) {
         Ok(report) => Some(done(scene, log, report.summary(), needs_save)),
         Err(e) => fail(scene, log, e, true),

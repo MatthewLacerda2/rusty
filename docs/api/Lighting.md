@@ -67,26 +67,26 @@ first.
 
 | Function | Signature | Returns |
 |---|---|---|
-| `Lighting.Generate` *(dev-only)* | `()` | `{ lightmaps, lightProbes, reflectionProbes, occlusionCells, occlusionObjects, occlusionBytes, occlusionNeverCulled, saved }` (the occlusion fields `0` when nothing occludes, or when the level is too large to cull; a PVS kept unchanged reports its own counts, *Occlusion culling*, below) |
-| `Lighting.GenerateAsync` *(dev-only)* | `()` | `true` once the editor's Generate Lighting job is asked for; returns at once (*Generate Lighting*, above). Errors during Play or once it is asked for, while a bake runs, on an unsaved scene, and in a host with no editor window to step the job |
+| `Lighting.Generate` *(dev-only)* | `([{ ignoreVramWarning? }])` | `{ lightmaps, lightProbes, reflectionProbes, occlusionCells, occlusionObjects, occlusionBytes, occlusionNeverCulled, saved }` (the occlusion fields `0` when nothing occludes, or when the level is too large to cull; a PVS kept unchanged reports its own counts, *Occlusion culling*, below). `ignoreVramWarning` bakes on the GPU past its free memory (*Choosing the backend*, below), here and in each call that takes it |
+| `Lighting.GenerateAsync` *(dev-only)* | `([{ ignoreVramWarning? }])` | `true` once the editor's Generate Lighting job is asked for; returns at once (*Generate Lighting*, above). Errors during Play or once it is asked for, while a bake runs, on an unsaved scene, and in a host with no editor window to step the job |
 | `Lighting.IsRunning` *(dev-only)* | `()` | `true` while the editor's Generate Lighting or Bake Occlusion runs, or a `GenerateAsync` waits to start it |
 | `Lighting.GetBakeStatus` *(dev-only)* | `()` | `{ state, message }`: the editor's last background bake (the button's, `GenerateAsync`'s or the bake queue's). `state` is `idle`, `requested`, `running`, `done`, `cancelled`, `failed` or `refused`; `message` is its summary or why, `nil` until it ended; while the editor's bake queue runs it says where the queue is (`scene 2 of 3: assets/scenes/tower-bar.scene, lighting (lightmap pages) 42%`) |
-| `Lighting.GenerateScenes` *(dev-only)* | `(scenes)` | `{ scenes = { { path, state, reason, attempts, startedMs, finishedMs }, … }, failed }`: each scene baked in order, in this call (*Bake queue*, below). `scenes` is a list of project-relative paths, `"all"`, or `{ all = true, except = { … } }`; an ask that names no scene is refused, and an unfinished queue is left as it was |
-| `Lighting.GenerateScenesAsync` *(dev-only)* | `(scenes)` | `true` once the editor's bake queue is asked for; returns at once. Refused as `GenerateAsync` is, on unsaved changes to the open scene (with several loaded, any of them), and when it names no scene, which leaves an unfinished queue as it was |
+| `Lighting.GenerateScenes` *(dev-only)* | `(scenes, [{ ignoreVramWarning? }])` | `{ scenes = { { path, state, reason, attempts, startedMs, finishedMs }, … }, failed }`: each scene baked in order, in this call (*Bake queue*, below). `scenes` is a list of project-relative paths, `"all"`, or `{ all = true, except = { … } }`; an ask that names no scene is refused, and an unfinished queue is left as it was |
+| `Lighting.GenerateScenesAsync` *(dev-only)* | `(scenes, [{ ignoreVramWarning? }])` | `true` once the editor's bake queue is asked for; returns at once. Refused as `GenerateAsync` is, on unsaved changes to the open scene (with several loaded, any of them), and when it names no scene, which leaves an unfinished queue as it was |
 | `Lighting.GetBakeQueue` *(dev-only)* | `()` | the queue file as `GenerateScenes` returns it, plus `owner` (the last process to run it), `running` (a live process bakes it now) and `unfinished`; `nil` when there is none, or when the file is unreadable (said in the console) |
 | `Lighting.ResumeBakeQueue` *(dev-only)* | `()` | `{ resumed, message, scenes }`: the unfinished queue continued, in this call headless or by the editor's queue in the editor; `resumed` is `false`, with why in `message`, when there is no queue or it is finished |
 | `Lighting.BakeOcclusion` *(dev-only)* | `()` | `{ cells, objects, occluders, neverCulled, bytes, tooLarge }` — only Generate Lighting's occlusion step (*Occlusion culling*, below), written beside the scene; the counts `0` when nothing occludes, and `tooLarge` (a boolean) `true`, with `cells` and `bytes` `0` and no PVS kept, when the level is too large to cull |
-| `Lighting.GetSettings` *(dev-only)* | `()` | `{ texelsPerUnit, samples, directSamples, bounces, seed, directional, maxLightmapSize, denoiser, backfaceTolerance, samplesPerPass, prioritizeView, diffuseModel, mixedLightingMode, reflectionResolution, reflectionBudgetMB, reflectionMaxProbes }` |
+| `Lighting.GetSettings` *(dev-only)* | `()` | `{ lightmapper, texelsPerUnit, samples, directSamples, bounces, seed, directional, maxLightmapSize, denoiser, backfaceTolerance, samplesPerPass, prioritizeView, diffuseModel, mixedLightingMode, reflectionResolution, reflectionBudgetMB, reflectionMaxProbes }` |
 | `Lighting.IsOutOfDate` *(dev-only)* | `()` | `false` when the lightmaps match the scene (or no bake recorded what it read), else a list of what changed since the bake, one `{ kind, name, what }` each: `kind` `"mesh"`, `"light"`, `"setting"` or `"environment"`; `name` the entity's name (`#id` when it has none or is gone), the setting's `GetSettings` name or `"environment"`; `what` `"moved"`, `"changed"`, `"added"` or `"removed"`, or `"old → new"` for a setting (*Out of date*, below) |
-| `Lighting.SetSettings` *(dev-only)* | `({ texelsPerUnit?, samples?, directSamples?, bounces?, seed?, directional?, maxLightmapSize?, denoiser?, backfaceTolerance?, samplesPerPass?, prioritizeView?, diffuseModel?, mixedLightingMode?, reflectionResolution?, reflectionBudgetMB?, reflectionMaxProbes? })` | — |
+| `Lighting.SetSettings` *(dev-only)* | `({ lightmapper?, texelsPerUnit?, samples?, directSamples?, bounces?, seed?, directional?, maxLightmapSize?, denoiser?, backfaceTolerance?, samplesPerPass?, prioritizeView?, diffuseModel?, mixedLightingMode?, reflectionResolution?, reflectionBudgetMB?, reflectionMaxProbes? })` | — |
 | `Lighting.Bake` *(dev-only)* | `([probeSpacing], [reflectionRegion])` | `true` if at least one GPU bake ran, `false` if both skipped (no adapter); refused with several scenes loaded (*One scene loaded*, below) |
-| `Lighting.BakeLightmaps` *(dev-only)* | `([texelsPerUnit], [samples], [bounces], [seed], [directional])` | number of lightmaps written; with several scenes loaded, bakes them together and writes each scene's pages and file in edit mode, refused during Play (*Lightmaps per loaded scene*, below) |
+| `Lighting.BakeLightmaps` *(dev-only)* | `([texelsPerUnit], [samples], [bounces], [seed], [directional], [{ ignoreVramWarning? }])` | number of lightmaps written; with several scenes loaded, bakes them together and writes each scene's pages and file in edit mode, refused during Play (*Lightmaps per loaded scene*, below) |
 | `Lighting.ClearLightmaps` *(dev-only)* | `()` | — |
 | `Lighting.GetBakeReport` *(dev-only)* | `(kind)` | the last report the `kind` bake (`"lightmaps"`, `"probes"`, `"reflections"` or `"occlusion"`) wrote beside the open scene, as a table (*Bake reports*, below); `nil` when the scene is unsaved or that bake never wrote one; an unknown kind errors |
 
 ### Generate Lighting
 
-- **Settings live with the scene** (Unity's Lighting Settings): texels per unit, samples,
+- **Settings live with the scene** (Unity's Lighting Settings): the lightmapper, texels per unit, samples,
   direct samples, bounces, seed, Max Lightmap Size, the denoiser, Backface Tolerance, the directional mode and
   the progressive bake's samples per pass and Prioritize View are saved in the scene file's
   `lighting_settings` block, so a rebake never asks for them again.
@@ -103,6 +103,10 @@ first.
   *Reflection Probes* section (see `Reflection.md`). A scene whose settings are all
   at their defaults leaves the block out of its file. `Lighting.BakeLightmaps` takes the
   same settings for every argument it is not given.
+- **The lightmapper** (`lightmapper`, Unity's setting of that name) is what traces the
+  lightmaps: `"Auto"` (the default), `"GPU"` or `"CPU"`, read in any case; an unknown
+  name is an error and changes nothing. The editor's card has it as the **"Lightmapper"**
+  dropdown. Every lightmap bake follows it (*Choosing the backend*, below).
 - **The denoiser** (`denoiser`, #1884, Unity's Lightmapping *Denoiser* and *Filter*) cleans the baked
   bounce: `"OIDN"` (the default), `"Filter"` or `"None"`, read in any case; an unknown
   name is an error and changes nothing. The editor's card picks it under the bake knobs.
@@ -163,7 +167,8 @@ first.
   `<scene>.lightmaps/` and `<scene>.reflections/`); errors otherwise. The
   probe step needs a GPU/software adapter and skips gracefully without one, as
   `Lighting.Bake` does.
-- **Reproducible**: run again on an unchanged scene, it writes the same lightmaps,
+- **Reproducible**: run again on an unchanged scene, on the same lightmapper (and, on a
+  GPU, the same adapter and driver), it writes the same lightmaps,
   light probes, occlusion and reflection cubes, byte for byte; only the bake reports
   beside them (`<scene>.bake/`, their times) change. A reflection capture reads no
   earlier bake's cubes and sees the scene at time zero (`Reflection.md`, *A bake is reproducible*).
@@ -515,7 +520,8 @@ editor's button runs the same bake as its first step, in the background (#808) a
 progressively (#1970): the window stays live, a progress bar counts texels done (over
 every pass) and then the pages it encodes ("Encoding page k of n"), and **Cancel** stops
 the bake, during the trace or the encode, and keeps the previous lightmaps. The result
-is applied when the bake finishes, byte-identical to the script verb's; a bake whose
+is applied when the bake finishes, byte-identical to the script verb's on the same
+lightmapper; a bake whose
 scene was swapped out meanwhile is dropped. The script verb itself stays synchronous
 and one-shot, as does `Lighting.Generate()`. An argument left out takes the scene's
 lighting settings (above), whose defaults are the ones listed here.
@@ -578,10 +584,12 @@ lighting settings (above), whose defaults are the ones listed here.
   bounce whether the albedo or the occlusion map carries it. A mesh at
   Scale In Lightmap `0` (below) gets no lightmap and reads the light probes. Dynamic objects keep
   the light probes; bake those with `Lighting.Bake()` so both read the same lights.
-- **What it bakes.** A deterministic CPU path tracer: `samples` (default `64`, enough for OIDN, below) paths
+- **What it bakes.** A deterministic path tracer, on the GPU or the CPU (*Choosing the backend*, below): `samples` (default `64`, enough for OIDN, below) paths
   per texel, `bounces` (default `5`, where Unity starts at `2`, so a level lit only by its bake reaches rooms the sun never does) surfaces deep, seeded by `seed` (default `0`) — the
-  same scene and seed always write byte-identical lightmaps, however many cores ran it
-  (on any machine under the `"Filter"` denoiser; on one machine under OIDN).
+  same scene and seed always write byte-identical lightmaps on the CPU, however many cores
+  ran it (on any machine under the `"Filter"` denoiser; on one machine under OIDN). On a
+  GPU they repeat byte for byte on one adapter and driver; another GPU, or the CPU, bakes
+  the same light within the noise of its `samples`, not the same bytes.
   Each surface a path lands on aims one shadow ray at one source picked from the lamps
   in range and the emissive surfaces near it, by how much each could light it (#1883,
   Unity's Progressive Lightmapper does the same): a level with 150 lamps bakes about as
@@ -633,6 +641,36 @@ lighting settings (above), whose defaults are the ones listed here.
   95% of texels, and a slit 1/16 of its width lets its light through on 98%.
   A texel buried inside other geometry (floor under a crate) is filled from its neighbours rather than baked black (*Backface
   Tolerance*, below). No GPU is needed; it runs headless.
+- **Choosing the backend** (`lightmapper`, Unity's *Progressive GPU* and *Progressive CPU*).
+  - `"Auto"` takes the GPU when the machine has one, and the CPU when it has none or only
+    a software adapter (lavapipe). Whether the GPU is busy does not count. When the GPU
+    fails midway (an allocation refused, the device lost), the bake starts again on the
+    CPU, with a console warning naming the failure.
+  - `"GPU"` takes any adapter, a software one included, and fails with the reason when
+    there is none or it fails midway.
+  - `"CPU"` never looks for a GPU: for the same bytes on any machine, or a GPU a game needs.
+  - The adapter is the one the engine renders headless on: `WGPU_ADAPTER_NAME` picks another.
+  - **Which one ran, and why**, is in the console (`lightmapper CPU (Auto: there is no
+    GPU)`), in `Lighting.GetBakeStatus()`'s message once done, and in the lightmap bake
+    report (`lightmapper`, *Bake reports*, below).
+- **GPU memory.** Before it starts, a GPU bake estimates its peak from what it uploads (the
+  scene's ray tree, its lights and emitters, one pass's texels, the driver's own share),
+  erring high. The static triangles set it, then the lights: texels go up a chunk at a time,
+  so lowering `texelsPerUnit` or `maxLightmapSize` does not lower it.
+  - **Past what the GPU has free**, the bake does not start: a blocking call errors,
+    `GenerateAsync` reads `refused`, a bake queue's scene `failed`. The message names the
+    estimate, what is free, what holds the peak and what to do: free some (close what
+    else holds it, or bake fewer static triangles), set `lightmapper = "CPU"`, or ask again with
+    `{ ignoreVramWarning = true }`, the last argument of every call that starts a lightmap
+    bake (`Lighting.BakeLightmaps(nil, nil, nil, nil, nil, { ignoreVramWarning = true })`).
+    With it the bake runs on the GPU and the message is a console warning. A bake queue
+    keeps it for all its scenes, resumed ones included. The editor's button always bakes,
+    with the warning.
+  - **Past all the GPU has**, `"Auto"` bakes on the CPU and says so; `"GPU"` is refused,
+    flag or not.
+  - Free memory is the driver's own figure (`VK_EXT_memory_budget`), which counts what other
+    programs hold. A driver without it is checked against its total alone, and the console
+    says the free amount is unknown.
 - **Backface Tolerance** (`backfaceTolerance`, #1949, Unity's setting of that name,
   default `0.9`, `0`–`1`). Each texel shoots 32 probe rays of its own; it is
   *valid* when at least that share of them reach a front face or escape. A texel
@@ -704,7 +742,8 @@ lighting settings (above), whose defaults are the ones listed here.
   killed by a quit or a power cut left is removed by the next bake of any scene
   of the project: each bake holds a file lock on its own folder, which the system
   drops with the process, so a folder whose lock is free is a dead bake's. The editor's bake (progressive) also keeps every
-  texel's sums between passes, about 116 bytes a covered texel. So a bake's memory
+  texel's sums between passes, about 116 bytes a covered texel, and a bake on the GPU about
+  304, a script's included. So a bake's memory
   grows with `texelsPerUnit`² and `maxLightmapSize`² (the largest map and the
   page), and with the scene only by its lightmaps' covered texels. Before it
   starts, a bake estimates its peak from those (erring high) and warns, naming
@@ -827,7 +866,7 @@ lighting settings (above), whose defaults are the ones listed here.
   re-tuned, switched to `Realtime` or deleted, a static mesh or baked light added, a
   setting or the environment changed: each makes it out of date. A dynamic object moved,
   a material renamed, and `samplesPerPass` or `prioritizeView` (which only order the
-  work) do not, nor does `filterRadius` when both the bake and the scene use the `None`
+  work) or `lightmapper` (the same light within noise) do not, nor does `filterRadius` when both the bake and the scene use the `None`
   denoiser, the one that ignores it; neither does a texture repainted under the same path.
   With several scenes loaded, each scene keeps its own bake's record and saves only its
   own, a scene whose meshes all took probes included. A bake of several scenes reads the
@@ -1236,7 +1275,7 @@ Every report opens with the same fields:
 | `kind` | the report's kind |
 | `engine` | the engine commit that baked it (the one the project file records) |
 | `timestamp` | when it was written, Unix seconds |
-| `threads` | what the bake ran on: the CPU workers it used for `lightmaps` and `occlusion` (every core), `1` for `navmesh` (one thread), `"gpu"` for `probes` and `reflections` (a GPU capture) |
+| `threads` | what the bake ran on: the CPU workers it used for `lightmaps` and `occlusion` (every core; `"gpu"` for lightmaps traced on one), `1` for `navmesh` (one thread), `"gpu"` for `probes` and `reflections` (a GPU capture) |
 | `stages` | `{ name, seconds }` per stage, in order; `wallSeconds` is their total |
 | `settings` | the settings the bake used |
 | `inputFingerprint` | a hash of every input the bake read, hex: the same scene and settings give the same one, and a change to anything the bake reads (for the probes and reflections: the static geometry, its materials' colours, emission and textures, the lights, ambient, sky, skybox, fog, the lightmaps and the lighting settings) gives another |
@@ -1244,10 +1283,11 @@ Every report opens with the same fields:
 
 Then each kind's own:
 
-- **`lightmaps`:** `maps`, `pageSize`, `pages` (`{ page, maps, occupancy }`, the share of
+- **`lightmaps`:** `lightmapper` (`{ ran, adapter, why }`: `"GPU"` or `"CPU"`, the GPU's name
+  or `nil`, and why that one), `maps`, `pageSize`, `pages` (`{ page, maps, occupancy }`, the share of
   the page's texels its maps cover), `meshes`, slowest first (`{ entity, name, page, size,
   texels, charts, seconds, texelsPerSecond, lightsInReach, requestedDensity,
-  actualDensity }`: `seconds` is worker time over every thread, the densities are texels
+  actualDensity }`: `seconds` is worker time over every thread, `nil` on the GPU, which traces every mesh at once, the densities are texels
   per metre asked for (texels per unit × Scale In Lightmap) and got), `zeroScaleInLightmap`
   (the meshes left out at Scale In Lightmap 0), `receiveLightProbes` (the meshes left
   out because their Receive Global Illumination is `LightProbes`), `denoise` (`{ charts, seconds }`, `nil`

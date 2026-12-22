@@ -5,6 +5,7 @@ use std::path::Path;
 
 use mlua::{Lua, Table, Value};
 
+use super::bake_ask;
 use crate::bake::progress::BakeLog;
 use crate::bake::queue::live::{live_files, refuse, run_beside};
 use crate::bake::queue::{read, resolve, Owner, Queue, Read, Resumed, Runner, Selection};
@@ -57,14 +58,16 @@ fn register_generate(lua: &Lua, table: &Table, ctx: &ApiCtx) -> Reg {
     put(
         table,
         "GenerateScenes",
-        lua.create_function(move |lua, which: Value| {
+        lua.create_function(move |lua, (which, opts): (Value, Option<Table>)| {
+            let ask = bake_ask(opts)?;
             let selection = selection("GenerateScenes", which)?;
             let (scene, path) = (&*scene.get(lua)?, &*scene_path.get(lua)?);
             let open = path.borrow().clone();
             let heading = app.get(lua)?.borrow().play_heading();
             refuse(&scene.borrow(), open.as_deref(), heading).map_err(runtime)?;
             let paths = resolve(root(), &selection);
-            let mut runner = Runner::start(root(), paths).map_err(named("GenerateScenes"))?;
+            let mut runner =
+                Runner::start_asking(root(), paths, ask).map_err(named("GenerateScenes"))?;
             run_live(lua, &mut runner, (scene, open), &*console.get(lua)?)
         }),
     )
@@ -104,7 +107,8 @@ fn register_async(lua: &Lua, table: &Table, ctx: &ApiCtx) -> Reg {
     put(
         table,
         "GenerateScenesAsync",
-        lua.create_function(move |lua, which: Value| {
+        lua.create_function(move |lua, (which, opts): (Value, Option<Table>)| {
+            let ask = bake_ask(opts)?;
             let selection = selection("GenerateScenesAsync", which)?;
             if !app.get(lua)?.borrow().bake_host() {
                 return Err(runtime(NO_QUEUE_HOST.into()));
@@ -116,7 +120,7 @@ fn register_async(lua: &Lua, table: &Table, ctx: &ApiCtx) -> Reg {
             refuse(&scene.borrow(), Some(&open), heading).map_err(runtime)?;
             // Let go: the editor takes it from the file.
             let paths = resolve(root(), &selection);
-            drop(Runner::start(root(), paths).map_err(named("GenerateScenesAsync"))?);
+            drop(Runner::start_asking(root(), paths, ask).map_err(named("GenerateScenesAsync"))?);
             ask_editor(&mut scene.borrow_mut());
             Ok(true)
         }),
