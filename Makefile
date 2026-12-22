@@ -47,7 +47,7 @@ STAMP_SUMMARY := $(if $(filter gates,$(MAKECMDGOALS)),:,$(STAMP) summary)
 
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
-.PHONY: help setup compile-cache check gates quick-gates stamp-begin $(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)) pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene bench-ab shader-cost taa-quality bless-converters fuzz-lock
+.PHONY: help setup compile-cache check gates quick-gates stamp-begin $(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)) pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene level-change bench-ab shader-cost taa-quality bless-converters fuzz-lock
 
 help: ## List the verbs
 	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | \
@@ -647,6 +647,13 @@ bench-scenes: ## Benchmark a project's own scenes. make bench-scenes PROJECT=~/g
 ray-scene: ## The ray-traced tree's size, build and 1080p trace time per scene, in the shader and in hardware. make ray-scene PROJECT=<dir> [SCENES=a,b]
 	@test -n "$(PROJECT)" || { echo "ray-scene: make ray-scene PROJECT=<project dir> [SCENES=a,b]" >&2; exit 1; }
 	cargo run --release --quiet --features dev --bin bench-scenes -- --project $(PROJECT) $(if $(SCENES),--scenes $(SCENES)) --rays out/bench/scenes
+
+# Each scene loaded over itself in Play nine times, as a window loads it (docs/testing.md,
+# *A level change's rows*): the longest frame, and what the renderer spent and made on the
+# frame that first drew the new scene. bench-scenes' editor round holds the same rows.
+level-change: ## A level change's worst frame and its split per scene. make level-change PROJECT=<dir> [SCENES=a,b] [RES=WxH]
+	@test -n "$(PROJECT)" || { echo "level-change: make level-change PROJECT=<project dir> [SCENES=a,b] [RES=WxH]" >&2; exit 1; }
+	cargo run --release --quiet --features dev --bin bench-scenes -- --project $(PROJECT) $(if $(SCENES),--scenes $(SCENES)) $(if $(RES),--size $(RES)) --level-change out/bench/scenes
 
 # Compiled shader size per entry point (SPIR-V instructions, and the entry function with its calls
 # inlined), and with BASE=<ref> given (the default BASE of comment-only is not taken) the change against that ref's shaders, each row past +10% flagged.

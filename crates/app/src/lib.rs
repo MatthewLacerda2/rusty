@@ -22,8 +22,8 @@ pub use resources::Resources;
 #[doc(hidden)]
 pub use scene_load::project_fixture;
 pub use scene_load::{
-    load_boot_scene, prepare_counted, prepare_in_background, Inline, PrepareSteps, ProjectSource,
-    SceneLoader, ABANDONED,
+    load_boot_scene, prepare_counted, prepare_in_background, Inline, PrepareSteps, Prepared,
+    ProjectSource, SceneLoader, ABANDONED,
 };
 pub use schedule::Schedule;
 pub use stage::Stage;

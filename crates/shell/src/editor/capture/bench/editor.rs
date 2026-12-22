@@ -83,6 +83,7 @@ impl Editor {
                 cpu_ms,
                 stages,
                 gpu,
+                level_change: false,
             },
             view,
         });

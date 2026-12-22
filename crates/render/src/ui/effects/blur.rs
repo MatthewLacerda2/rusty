@@ -1,3 +1,4 @@
+use crate::gpu::ops::CountedDevice as _;
 use std::collections::HashMap;
 
 use super::backdrop::blur_level;
@@ -15,7 +16,7 @@ struct Level {
 
 fn level(device: &wgpu::Device, format: wgpu::TextureFormat, (w, h): (u32, u32)) -> Level {
     let raw_format = format.remove_srgb_suffix();
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("UI Backdrop Blur"),
         size: wgpu::Extent3d {
             width: w,

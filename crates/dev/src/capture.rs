@@ -25,6 +25,8 @@ pub struct RenderedFrame {
     pub cpu_ms: f64,
     pub stages: Vec<(&'static str, f64)>,
     pub gpu: Option<GpuTimes>,
+    /// The first frame of a level loaded over another (`FrameCost::level_change`).
+    pub level_change: bool,
 }
 
 /// Holds a slot of the headless budget (`render::setup::budget`) while its renderer
@@ -96,13 +98,14 @@ impl CaptureHost {
             .color_target_view()
             .ok_or_else(|| "capture view owns no colour target".to_string())?;
         renderer.render(view, scene, camera, &target, false);
-        let cpu_ms = renderer.frame_cost().cpu_ms;
+        let cost = renderer.frame_cost();
         renderer.wait_idle();
         let idle_at = crate::stats::now();
         let exposure = view.settled_exposure(&renderer.device);
         let frame = RenderedFrame {
             counters: renderer.frame_counters,
-            cpu_ms,
+            cpu_ms: cost.cpu_ms,
+            level_change: cost.level_change,
             stages: renderer.frame_stages().to_vec(),
             gpu: renderer.take_gpu_times(),
         };

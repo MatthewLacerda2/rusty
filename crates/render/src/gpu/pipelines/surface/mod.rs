@@ -6,22 +6,22 @@
 //! builds [`CutPipelines`] reading the same params, so a dissolved fragment casts no shadow and
 //! fills no SSAO depth.
 
+mod ahead;
+mod build;
 mod pass;
 mod upkeep;
 
-use std::{collections::HashMap, path::Path};
-use wgpu::naga::ShaderStage;
+use std::collections::HashMap;
 
 use rusty_core::fs::written::written_since;
-use rusty_shadergen::assemble::{CUT_PREPASS, CUT_SHADOW};
-use rusty_shadergen::params::{resolve_module, ParamLayout};
-use rusty_shadergen::{baked, compose, engine_shader_dir, DEFAULT_OUT_DIR};
+use rusty_shadergen::params::ParamLayout;
 
 pub(crate) const STANDARD: usize = 0;
 
 pub(crate) use pass::SolidPass;
 
-type Built = (SurfacePipelines, ParamLayout);
+pub(crate) use ahead::Compiling;
+use build::{Builder, Built};
 
 pub(crate) struct SurfacePipelines {
     pub forward: super::FacedPipeline,
@@ -49,10 +49,7 @@ struct Slot {
 }
 
 pub(crate) struct SurfaceShaders {
-    layout: wgpu::PipelineLayout,
-    shadow_layout: wgpu::PipelineLayout,
-    format: wgpu::TextureFormat,
-    dirs: Vec<String>,
+    builder: Builder,
     index: HashMap<String, usize>,
     slots: Vec<Slot>,
     builds: usize,
@@ -67,10 +64,7 @@ impl SurfaceShaders {
         format: wgpu::TextureFormat,
     ) -> Self {
         Self {
-            layout,
-            shadow_layout,
-            format,
-            dirs: vec![DEFAULT_OUT_DIR.into(), engine_shader_dir().into()],
+            builder: Builder::new([layout, shadow_layout], format),
             index: HashMap::new(),
             slots: Vec::new(),
             builds: 0,
@@ -81,26 +75,14 @@ impl SurfaceShaders {
 
     #[cfg(test)]
     pub(crate) fn set_dirs(&mut self, dirs: Vec<String>) {
-        self.dirs = dirs;
+        self.builder.dirs = dirs;
     }
 
     pub(crate) fn pipeline_id(&mut self, device: &wgpu::Device, shader: Option<&str>) -> usize {
         let Some(name) = shader else {
             return STANDARD;
         };
-        let slot = match self.index.get(name) {
-            Some(&i) => i,
-            None => {
-                self.slots.push(Slot {
-                    name: name.to_owned(),
-                    pipelines: None,
-                    params: ParamLayout::default(),
-                    stale: true,
-                });
-                self.index.insert(name.to_owned(), self.slots.len() - 1);
-                self.slots.len() - 1
-            }
-        };
+        let slot = self.slot_of(name);
         if self.slots[slot].stale {
             self.rebuild(device, slot);
         }
@@ -108,6 +90,20 @@ impl SurfaceShaders {
             Some(_) => slot + 1,
             None => STANDARD,
         }
+    }
+
+    fn slot_of(&mut self, name: &str) -> usize {
+        if let Some(&i) = self.index.get(name) {
+            return i;
+        }
+        self.slots.push(Slot {
+            name: name.to_owned(),
+            pipelines: None,
+            params: ParamLayout::default(),
+            stale: true,
+        });
+        self.index.insert(name.to_owned(), self.slots.len() - 1);
+        self.slots.len() - 1
     }
 
     pub(crate) fn params(&self, id: usize) -> Option<&ParamLayout> {
@@ -134,17 +130,16 @@ impl SurfaceShaders {
     }
 
     fn rebuild(&mut self, device: &wgpu::Device, i: usize) {
-        let dirs: Vec<&str> = self.dirs.iter().map(String::as_str).collect();
-        let module = resolve_module(&dirs, &self.slots[i].name);
         self.builds += 1;
-        let built = match &module {
-            Some(path) => self.build(device, path),
-            None => Err(format!(
-                "no `{}.wgsl` in {}",
-                self.slots[i].name,
-                self.dirs.join(" or ")
-            )),
-        };
+        crate::gpu::ops::pipeline_built();
+        let built = self.builder.build(device, &self.slots[i].name);
+        self.install(i, built);
+        if self.warm {
+            self.warm_slot(i);
+        }
+    }
+
+    fn install(&mut self, i: usize, built: Result<Built, String>) {
         let slot = &mut self.slots[i];
         let built = built
             .map_err(|e| {
@@ -159,53 +154,11 @@ impl SurfaceShaders {
             None => (None, ParamLayout::default()),
         };
         slot.stale = false;
-        if self.warm {
-            self.warm_slot(i);
-        }
-    }
-
-    fn build(&self, device: &wgpu::Device, path: &Path) -> Result<Built, String> {
-        let baked = baked::load(path)?;
-        let mut composer = compose::composer_with_common(engine_shader_dir())?;
-        let module = compose::compose(&mut composer, &baked.source, &path.to_string_lossy())?;
-        let has = |entry: &str, stage| {
-            module
-                .entry_points
-                .iter()
-                .any(|e| e.name == entry && e.stage == stage)
-        };
-        let (vertex, fragment) = (ShaderStage::Vertex, ShaderStage::Fragment);
-        let colour = [("vs_main", vertex), ("fs_main", fragment)];
-        let motion = [
-            ("vs_velocity", vertex),
-            ("fs_velocity", fragment),
-            ("fs_velocity_ssr", fragment),
-            ("fs_depth_postpass", fragment),
-            ("fs_transparent", fragment),
-            ("fs_ssr_transparent", fragment),
-        ];
-        for (entry, stage) in colour.into_iter().chain(motion) {
-            if !has(entry, stage) {
-                return Err(format!("not a surface shader (no {entry})"));
-            }
-        }
-        let cuts = has(CUT_PREPASS, fragment) && has(CUT_SHADOW, fragment);
-        let counted = has("fs_overdraw", fragment);
-        let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Surface Variant Shader"),
-            source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned(module)),
-        });
-        let layouts = [&self.layout, &self.shadow_layout];
-        let pipelines =
-            super::surface_pipelines(device, &shader, self.format, layouts, cuts, counted);
-        match pollster::block_on(scope.pop()) {
-            Some(e) => Err(e.to_string()),
-            None => Ok((pipelines, baked.layout(path)?)),
-        }
     }
 }
 
+#[cfg(test)]
+mod ahead_gpu_tests;
 #[cfg(test)]
 #[path = "../tests/cut_depth_tests.rs"]
 pub(crate) mod cut_depth_tests;
