@@ -1,4 +1,5 @@
-use super::sort::{depth_bucket, nearest_first};
+use super::nearest_first::NearestFirst;
+use super::sort::depth_bucket;
 use super::tests::{at, batched, item, meshes, name, tags};
 use super::{FrameDraws, OpaqueOrder};
 use crate::scene::{MaterialRecords, StaticRun, StaticRuns};
@@ -71,7 +72,12 @@ fn buckets_grow_with_distance_and_clamp_at_the_camera() {
 
 #[test]
 fn rows_go_nearest_bucket_first_and_keep_their_order_inside_one() {
-    let of = |depths: &[f32]| nearest_first((0..).zip(depths.iter().copied()));
+    let mut order = NearestFirst::default();
+    let mut of = |depths: &[f32]| {
+        let given = depths.iter().zip(0..);
+        given.for_each(|(&depth, row)| order.push(depth, row));
+        order.sorted().to_vec()
+    };
     assert_eq!(of(&[40.0, 10.5, 2.0, 10.0]), [2, 1, 3, 0]);
     // Behind the camera and a NaN are nearest; all past the last bucket share it.
     let ends = [f32::INFINITY, 1.0, 1e9, f32::NAN, 1e4, -5.0];

@@ -12,9 +12,10 @@ use glam::{Mat4, Vec3};
 pub(crate) use view::{Seen, StaticRun, StaticRuns};
 
 use super::RenderObject;
+use crate::draw::batch::nearest_first::NearestFirst;
 use crate::draw::batch::BatchKey;
 use crate::lod::max_scale;
-use crate::SmallLimits;
+use crate::{InstanceData, SmallLimits};
 use rusty_scene::ReflectionProbe;
 
 const NONE: u32 = u32::MAX;
@@ -71,6 +72,8 @@ pub(crate) struct Statics {
     /// By row: its pick, and the `generation` of `probes` it was made under.
     picks: Vec<(u32, u32)>,
     generation: u32,
+    /// Each visible draw's batch and instance.
+    ordering: NearestFirst<(u32, InstanceData)>,
 }
 
 fn keepable(o: &RenderObject) -> Option<(Vec3, Vec3)> {

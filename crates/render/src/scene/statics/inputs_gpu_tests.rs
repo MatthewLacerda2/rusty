@@ -1,7 +1,8 @@
 use glam::Vec3;
 
 use super::tests::{holds, rows, solids, statics};
-use crate::draw::batch::sort::{depth_bucket, view_depth};
+use crate::draw::batch::nearest_first::coarse_bucket;
+use crate::draw::batch::sort::view_depth;
 use crate::ibl::reflection_probes::gpu_tests::cube_file;
 use crate::lod::{LodSelection, LEVEL_SHIFT};
 use crate::scene::fixture::{eye, frame, RES};
@@ -125,10 +126,10 @@ fn gpu_opposed_cameras_each_draw_a_batchs_kept_rows_nearest_bucket_first() {
         let bucket = |slot: &u32| {
             let (_, o) = rs.objects().find(|(_, o)| o.slot == *slot).unwrap();
             assert!(rs.statics.row(*slot).is_some(), "drawn from its row");
-            depth_bucket(view_depth(o.centre(o.bounds), cam.position, cam.forward()))
+            coarse_bucket(view_depth(o.centre(o.bounds), cam.position, cam.forward()))
         };
         for batch in &mut batches {
-            let buckets: Vec<i32> = batch.iter().map(bucket).collect();
+            let buckets: Vec<u8> = batch.iter().map(bucket).collect();
             assert!(buckets.is_sorted(), "{:?}: {buckets:?}", cam.position);
             assert!(buckets[0] + 3 < buckets[buckets.len() - 1], "{buckets:?}");
             batch.sort_unstable();

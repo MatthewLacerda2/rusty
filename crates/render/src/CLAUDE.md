@@ -35,7 +35,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   folds it too. A sweep and a camera's cull (`camera_candidates`) gather through the scene's
   BVH of its statics (`scene/casters/`), rebuilt when that key moves (`tree_equals_walk`).
 - **A static opaque object's draws are kept as a row** (`scene/statics/`), gathered with no
-  `DrawItem`, nearest depth bucket first by a counting sort (`nearest_first`). A path changing a static without re-deriving it touches it there and
+  `DrawItem`, nearest depth bucket first by a counting sort (`NearestFirst`). A path changing a static without re-deriving it touches it there and
   in the BVH (as a pose does), which draws it item by item until a rebuild; so does what one
   camera decides (an outline, a proxy volume: `cull_scene`). `draws_as_items` holds both equal.
 - **What an object holds lives on the GPU in its slot**: its `ObjectData` (world matrix,

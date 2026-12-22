@@ -4,7 +4,7 @@ use std::sync::Arc;
 use glam::Vec3;
 
 use super::{Row, Statics};
-use crate::draw::batch::sort::{nearest_first, view_depth};
+use crate::draw::batch::sort::view_depth;
 use crate::draw::batch::BatchKey;
 use crate::ibl::reflection_probes::ProbeArray;
 use crate::motion::MotionHistory;
@@ -130,17 +130,8 @@ impl Statics {
             end += rows as usize;
         }
         let mut instances = vec![InstanceData::IDENTITY; end];
-        let centre = |at: u32| {
-            let (min, max) = self.rows[at as usize].bounds;
-            (min + max) * 0.5
-        };
-        // Front to back inside each batch too, or its far instances are shaded and then covered.
-        let depths = seen
-            .rows()
-            .map(|at| (at, view_depth(centre(at), eye, forward)));
-        let ordered = nearest_first(depths);
-        let visible = ordered.len() as u32;
-        for at in ordered {
+        let mut visible = 0;
+        for at in seen.rows() {
             let row = &self.rows[at as usize];
             let (min, max) = row.bounds;
             let centre = (min + max) * 0.5;
@@ -158,12 +149,18 @@ impl Statics {
                 let run = &mut runs[batch as usize];
                 run.nearest = run.nearest.min(depth);
                 run.share = run.share.max(share.unwrap_or_default());
-                instances[run.instances.end] = instance;
-                run.instances.end += 1;
+                self.ordering.push(depth, (batch, instance));
             }
             if let Some(tested) = tested.as_deref_mut() {
                 tested.push((row.slot, row.bounds));
             }
+            visible += 1;
+        }
+        // Front to back inside each batch too, or its far instances are shaded and then covered.
+        for &(batch, instance) in self.ordering.sorted() {
+            let run = &mut runs[batch as usize].instances;
+            instances[run.end] = instance;
+            run.end += 1;
         }
         runs.retain(|run| !run.instances.is_empty());
         (StaticRuns { instances, runs }, visible)

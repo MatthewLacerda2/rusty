@@ -1,3 +1,4 @@
+pub(crate) mod nearest_first;
 mod opaque;
 mod records;
 pub(crate) mod sort;
