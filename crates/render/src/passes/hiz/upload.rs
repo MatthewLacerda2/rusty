@@ -21,6 +21,18 @@ pub(super) struct Params {
     _pad: [u32; 3],
 }
 
+#[cfg(test)]
+impl Params {
+    /// For a compaction alone, which reads no view.
+    pub(super) fn counting(instances: u32, batches: u32) -> Self {
+        Self {
+            instances,
+            batches,
+            ..bytemuck::Zeroable::zeroed()
+        }
+    }
+}
+
 /// Rows of `hiz.wgsl`'s `Batch`.
 fn pack_batches(batches: &OpaqueBatches, clustered: &[Option<Range<u32>>]) -> Vec<[u32; 8]> {
     let run = |(b, by_cluster): (&DrawBatch, &Option<Range<u32>>)| {
@@ -99,34 +111,22 @@ impl Renderer {
             cam.kept[k].reserve(device, lists * 16 * u64::from(n));
             cam.args[k].reserve(device, lists * args);
         }
-        let key = [0, 1].map(|k| self.cull_buffers(cam, k).map(Clone::clone));
+        let given = self.draw_buffers.instances();
+        let key = [0, 1].map(|k| cull_buffers((cam, given), k).map(Clone::clone));
         let mut groups = std::mem::take(&mut cam.groups);
         groups.get((key, pyramid.clone()), || {
-            [0, 1].map(|k| self.cull_group(cam, k, pyramid))
+            [0, 1].map(|k| self.cull_group((cam, given), k, pyramid))
         });
         cam.groups = groups;
     }
 
-    fn cull_buffers<'a>(&'a self, cam: &'a CameraCull, k: usize) -> [&'a wgpu::Buffer; 8] {
-        [
-            &cam.params,
-            cam.bounds.buffer(),
-            cam.batches.buffer(),
-            self.draw_buffers.instances(),
-            cam.history.buffer(),
-            cam.visible.buffer(),
-            cam.kept[k].buffer(),
-            cam.args[k].buffer(),
-        ]
-    }
-
-    fn cull_group(
+    pub(super) fn cull_group(
         &self,
-        cam: &CameraCull,
+        from: (&CameraCull, &wgpu::Buffer),
         k: usize,
         pyramid: &wgpu::TextureView,
     ) -> wgpu::BindGroup {
-        let buffers = self.cull_buffers(cam, k);
+        let buffers = cull_buffers(from, k);
         let mut entries: Vec<_> = (0..)
             .zip(buffers)
             .map(|(binding, buffer)| wgpu::BindGroupEntry {
@@ -144,6 +144,22 @@ impl Renderer {
             entries: &entries,
         })
     }
+}
+
+fn cull_buffers<'a>(
+    (cam, instances): (&'a CameraCull, &'a wgpu::Buffer),
+    k: usize,
+) -> [&'a wgpu::Buffer; 8] {
+    [
+        &cam.params,
+        cam.bounds.buffer(),
+        cam.batches.buffer(),
+        instances,
+        cam.history.buffer(),
+        cam.visible.buffer(),
+        cam.kept[k].buffer(),
+        cam.args[k].buffer(),
+    ]
 }
 
 pub(super) struct Frame<'a> {

@@ -91,7 +91,7 @@ impl CameraCull {
             history: buffer("Hi-Z History", U::COPY_SRC),
             slots: 0,
             visible: buffer("Hi-Z Visible", U::empty()),
-            kept: [0, 1].map(|_| buffer("Hi-Z Kept Instances", U::empty())),
+            kept: [0, 1].map(|_| buffer("Hi-Z Kept Instances", U::COPY_SRC)),
             args: [0, 1].map(|_| buffer("Hi-Z Indirect Args", indirect)),
             counter: Counter::default(),
             reading: Layout::default(),
