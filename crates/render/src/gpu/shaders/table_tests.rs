@@ -30,13 +30,15 @@ fn renderer_sources() -> Vec<String> {
 }
 
 /// Every `"…/x.wgsl"` literal the renderer's code holds: a name passed to `load` through a
-/// variable is a literal where it is written down.
+/// variable is a literal where it is written down. An `include_str!`
+/// path (`../`) names no shader to load.
 fn wgsl_literals() -> Vec<String> {
     let mut names = Vec::new();
     for text in renderer_sources() {
         for piece in text.split('"').skip(1).step_by(2) {
             let name = piece.trim();
-            if name.ends_with(".wgsl") && !name.contains(char::is_whitespace) {
+            let path = name.starts_with("../") || name.contains(char::is_whitespace);
+            if name.ends_with(".wgsl") && !path {
                 names.push(name.to_string());
             }
         }

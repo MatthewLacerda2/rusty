@@ -5,7 +5,9 @@ use super::super::storage;
 
 use wgpu::util::DeviceExt as _;
 
+use super::chunk::Chunk;
 use super::dispatch::{bind, buffer, io_layout, pipeline, uniform, Bake, Io};
+use super::packing::MAX_CHUNK;
 use super::sources::Picked;
 use crate::gpu::ops::CountedQueue as _;
 use paths::{settings_chunk, GatherParams, PathTexel};
@@ -20,16 +22,14 @@ pub(crate) struct Gather {
     texels: wgpu::Buffer,
     staging: wgpu::Buffer,
     base: GatherParams,
-    pub chunk: usize,
+    pub chunk: Chunk,
 }
 
 impl Gather {
-    /// Sized for chunks of texels tracing `settings.samples_per_pass` paths each, at most.
     pub fn new(bake: &Bake, settings: &BakeSettings, picked: &Picked) -> Self {
         use wgpu::BufferUsages as U;
         let device = &bake.device;
-        let chunk = settings_chunk(settings);
-        let bytes = (chunk * size_of::<PathTexel>()) as u64;
+        let bytes = (MAX_CHUNK * size_of::<PathTexel>()) as u64;
         let params = uniform::<GatherParams>(device, "Bake Gather Params");
         let rw = U::STORAGE | U::COPY_DST | U::COPY_SRC;
         let texels = buffer(device, "Bake Gather Texels", bytes, rw);
@@ -54,19 +54,22 @@ impl Gather {
             texels,
             staging,
             base: GatherParams::of(settings),
-            chunk,
+            chunk: Chunk::new(settings_chunk(settings)),
         }
     }
 
     /// Adds each texel's `paths` to it, in place; `None` once `cancelled` says so between chunks,
     /// leaving the rest as they were.
     pub fn trace(
-        &self,
+        &mut self,
         bake: &Bake,
         texels: &mut [PathTexel],
         cancelled: &dyn Fn() -> bool,
     ) -> Result<Option<()>, String> {
-        for part in texels.chunks_mut(self.chunk) {
+        let mut rest = texels;
+        while !rest.is_empty() {
+            let (part, after) = rest.split_at_mut(self.chunk.texels().min(rest.len()));
+            rest = after;
             if cancelled() {
                 return Ok(None);
             }
@@ -78,12 +81,13 @@ impl Gather {
             queue.counted_write_buffer(&self.params, 0, bytemuck::bytes_of(&params));
             queue.counted_write_buffer(&self.texels, 0, bytemuck::cast_slice(part));
             let bytes = size_of_val(part) as u64;
-            let traced: Vec<PathTexel> = bake.run(
+            let (traced, took): (Vec<PathTexel>, _) = bake.run(
                 (&self.pipeline, &self.group),
                 part.len() as u32,
                 (&self.texels, &self.staging),
                 bytes,
             )?;
+            self.chunk.took(part.len(), took);
             part.copy_from_slice(&traced);
         }
         Ok(Some(()))

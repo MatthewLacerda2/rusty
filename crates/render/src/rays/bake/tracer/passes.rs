@@ -40,7 +40,6 @@ impl GpuTracer {
     /// This pass's paths of every valid texel it asks for, a chunk at a time.
     fn gather(&mut self, texels: &BakeTexels, ask: PassAsk, progress: PassProgress) -> Option<()> {
         let mut light = self.light.take()?;
-        let chunk = self.gather.chunk;
         let mut batch = Batch::default();
         let mut traced = Ok(());
         'texels: for c in 0..light.len() {
@@ -51,7 +50,7 @@ impl GpuTracer {
                     batch.at.push((c, i));
                     batch.paths.push(PathTexel { paths: n, ..*p });
                 }
-                if batch.at.len() == chunk {
+                if batch.at.len() == self.gather.chunk.texels() {
                     traced = self.flush(&mut batch, &mut light, progress);
                     if traced.is_err() {
                         break 'texels;
@@ -68,7 +67,7 @@ impl GpuTracer {
 
     /// Traces `batch` into `light`; `Err(None)` once cancelled, `Err(Some(why))` on a failure.
     fn flush(
-        &self,
+        &mut self,
         batch: &mut Batch,
         light: &mut [Vec<(TexelLight, PathTexel)>],
         progress: PassProgress,

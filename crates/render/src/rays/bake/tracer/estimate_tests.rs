@@ -1,5 +1,5 @@
 use super::super::{BakeTree, BakeTri};
-use super::cornell::{cornell, settings, ALL};
+use super::cornell::{cornell, ALL};
 use super::estimate::VramEstimate;
 use super::sources::picked;
 use rusty_lighting::lightmap::{source_table, BakeScene};
@@ -35,7 +35,7 @@ fn the_estimate_covers_the_tree_and_the_sources_at_one_box_and_at_many() {
     for n in [1, 200] {
         let scene = row(n);
         let (tree, lights) = uploaded(&scene);
-        let e = VramEstimate::of(&scene, &settings(1, 64, 5));
+        let e = VramEstimate::of(&scene);
         // The header is a uniform's few bytes, under the node the count rounds up by.
         assert!(
             e.tree >= tree && e.tree < 3 * tree,
@@ -60,16 +60,15 @@ fn the_estimate_covers_the_tree_and_the_sources_at_one_box_and_at_many() {
 
 #[test]
 fn an_empty_scene_and_a_run_that_blocks_nothing_still_estimate() {
-    let s = settings(1, 64, 5);
-    let none = VramEstimate::of(&BakeScene::default(), &s);
+    let none = VramEstimate::of(&BakeScene::default());
     assert!(none.peak() > none.device);
     let mut glass = cornell(ALL);
     for run in glass.meshes.iter_mut().flat_map(|m| &mut m.runs) {
         run.occludes = false;
     }
-    let (solid, glass) = (cornell(ALL), VramEstimate::of(&glass, &s));
+    let (solid, glass) = (cornell(ALL), VramEstimate::of(&glass));
     assert!(
-        glass.tree < VramEstimate::of(&solid, &s).tree,
+        glass.tree < VramEstimate::of(&solid).tree,
         "no triangle of glass is traced"
     );
 }

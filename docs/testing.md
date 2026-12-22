@@ -1770,9 +1770,13 @@ Like `make bench`, it is a release build and a signal, never a gate: it is not i
 `make gates` or CI.
 
 ### A pull request's measured rows: `make bench-ab` (#2381)
-A performance PR's row is measured on the operator's desktop with
+A performance PR whose work is only the CPU's (navigation, physics, a script API) measures its
+row in its container: `main` and the head in turn, three runs each, by the same report's row or
+a timed test. It owes a desktop row only where its issue names a limit in ms and the
+container's figure is over two thirds of it. Any other performance PR's row is measured on
+the operator's desktop with
 `make bench-ab PR=<n> PROJECT=<dir> [STRESS=1] [SCENES=a,b] [RUNS=n] [LOAD_RUNS=n] [RES=WxH] [SET=key=value] [EDITOR=0]`,
-never by hand. It runs `bench-scenes` three times back to back: on `main`, on the
+never by hand. `bench-ab` runs `bench-scenes` three times back to back: on `main`, on the
 PR's head, and on `main` again, each built in a detached worktree of its own under
 `.claude/worktrees/` with its own `target/`, both heads read from origin and fetched
 by sha (`refs/pull/<n>/head`), so no local ref sits where another git process could
