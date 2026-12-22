@@ -18,12 +18,15 @@ Streaming.SetSource(Scene.FindEntityByName("Player"))
   World at the end of the step. A source set on the line after `Open` finds the old scene: a
   `Player` missing there raises `no entity (nil id)`, and one the old scene holds is dropped
   when the base loads, so nothing streams and no message says so. Set it from a later step, once
-  `Scene.FindEntityByName` finds it.
+  `Scene.FindEntityByName` finds it with its `Collider` (see the next point).
 - **The source must be in the base, spawned at run time, or survive the load.** `Editor.SplitScene`
   writes an object with its own `Mesh` or `Collider` into a piece, so a player with a capsule
-  `Collider` is not in the base: it does not exist after `Open`, and no source can be set. Put the
-  source in the base, spawn it with `Scene.Instantiate`, or keep it with `Scene.DontDestroyOnLoad`
-  so it survives the base's load (a source set before the base loads holds only that way).
+  `Collider` is not in the base. But a child with no bounds of its own (a `Camera`, a `Light`) goes
+  to the base, which then holds the player as a pivot: the same name and transform, no `Collider`
+  and no script. `Scene.FindEntityByName` finds that pivot and `SetSource` accepts it, yet it never
+  moves, so check the source has its `Collider` before setting it. Put the source in the base,
+  spawn it with `Scene.Instantiate`, or keep it with `Scene.DontDestroyOnLoad` so it survives the
+  base's load (a source set before the base loads holds only that way).
 - **Play only.** Every call but a refusal needs a Play: `Open` refuses outside it, with
   `the world streamer runs only in Play`. Stop closes the streamer, as another `"Single"` load does.
 - **A piece is a box, not a cell.** A piece counts as near when the distance from the source to
