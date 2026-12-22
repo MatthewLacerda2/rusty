@@ -61,6 +61,11 @@ coder *changing* it must know.
   scores and crops (`measure.py`); `taa-quality.py` is the command line. The settling, the
   drift, the move and the measures are fixed: a change makes every kept table incomparable.
   `make scripts` tests what needs no numpy; `tests/gpu/taa_quality.rs` runs the verb.
+- **One plan says what a diff can break**: `gate_plan.py`, pure over the changed paths, the
+  workspace and the sources. `gate_run.py` asks it for a coder, `ci_plan.py` for `ci.yml`
+  with the crates that depend on the changed ones. `merging/verdict/planned.py` writes and
+  reads the line a run prints it in, and holds that line to the head's diff. A new rule about
+  a path goes in `gate_plan.py`; what it cannot place, or a plan that failed, runs everything.
 - **`.github/scripts/deps/` reads what an issue body says about its dependencies**
   for `make blockers` (`blockers.py`, the command line and the audit): `prose.stated`
   decides what to record, and `prose.named`, a token search, how a recorded

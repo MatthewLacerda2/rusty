@@ -12,7 +12,7 @@ from merging.verdict import github, planned
 from tests.train.fakes import Fx, pr
 from tests.verdict.fixtures import SHA, built, gate, run
 
-DIFF = ["crates/editor/src/lib.rs", "crates/zimmer/src/lib.rs"]
+DIFF = ["crates/logging/src/lib.rs", "crates/render/src/lib.rs"]
 
 
 def waited(plan: str) -> str:
@@ -42,8 +42,8 @@ class Union(unittest.TestCase):
         self.assertEqual(world.diff(lambda *a: (128, ""), "main", "tip"), [])
 
     def test_a_run_over_the_union_lands_and_one_over_a_member_does_not(self):
-        self.assertEqual(waited(planned.line(DIFF, ["rusty-editor", "rusty-zimmer"], [], False)), outcomes.GO)
-        self.assertEqual(waited(planned.line(DIFF[:1], ["rusty-editor"], [], False)), ride.STALLED)
+        self.assertEqual(waited(planned.line(DIFF, ["rusty-logging", "rusty-render"], [], True)), outcomes.GO)
+        self.assertEqual(waited(planned.line(DIFF[:1], ["rusty-logging"], [], False)), ride.STALLED)
 
     def test_the_union_runs_every_members_dependents(self):
         packages = gate_plan.metadata()

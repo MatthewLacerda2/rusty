@@ -55,9 +55,10 @@ class Dependents(unittest.TestCase):
         self.assertFalse(p.root_skips_gpu)
 
     def test_the_union_of_two_diffs_runs_both(self):
-        both = plan("crates/editor/src/lib.rs", "crates/zimmer/src/lib.rs")
-        alone = set(plan("crates/editor/src/lib.rs").crates) | set(plan("crates/zimmer/src/lib.rs").crates)
-        self.assertEqual(set(both.crates), alone)
+        both, one, other = (set(plan(*paths).crates) for paths in (
+            ("crates/logging/src/lib.rs", "crates/render/src/lib.rs"), ("crates/logging/src/lib.rs",), ("crates/render/src/lib.rs",)))
+        self.assertTrue(one - other and other - one, "two crates neither of which holds the other's dependents")
+        self.assertEqual(both, one | other)
 
     def test_a_coder_runs_the_changed_crate_alone(self):
         self.assertEqual(plan("crates/physics/src/world.rs", dependents=False).crates, ["rusty-physics"])
