@@ -1,4 +1,4 @@
-//! SSR's *Mixed* tracing (HDRP's): the march's misses traced against the static scene and
+//! SSR's *Mixed* tracing (HDRP's): the march's misses traced against the scene and
 //! merged into its hits (`postfx/ssr_rays.wgsl`), and the translucents' rays (`transparent`).
 //! Nothing here exists under `RayMarching`.
 
@@ -19,7 +19,7 @@ use crate::rays::Taken;
 use crate::Renderer;
 use rusty_components::SsrTracing;
 use rusty_core::settings::GraphicsSettings;
-use rusty_scene::{Scene, SceneId};
+use rusty_scene::{Camera, Scene, SceneId};
 
 type ShadeKey = ([wgpu::Buffer; 5], [wgpu::TextureView; 5]);
 
@@ -67,8 +67,13 @@ fn dynamic_objects(post: PostSource, graphics: GraphicsSettings) -> bool {
 }
 
 impl Renderer {
-    /// Before any pass records.
-    pub(crate) fn begin_ssr_rays(&mut self, scene: &Scene, post: PostSource, editor_mode: bool) {
+    /// Before any pass records. Rays hit only movers `base` draws.
+    pub(crate) fn begin_ssr_rays(
+        &mut self,
+        (scene, base): (&Scene, &Camera),
+        post: PostSource,
+        editor_mode: bool,
+    ) {
         let graphics = self.graphics(editor_mode);
         self.ssr_rays.tree = None;
         let owner = self.ssr_rays.owner;
@@ -80,7 +85,7 @@ impl Renderer {
             return;
         }
         self.ssr_rays.owner = Some(scene.id());
-        let moving = dynamic_objects(post, graphics);
+        let moving = dynamic_objects(post, graphics).then_some(base.culling_mask);
         self.ssr_rays.tree = self.take_rays(scene, moving);
         if self.ssr_rays.tree.is_some() {
             self.refresh_ray_maps(scene);
