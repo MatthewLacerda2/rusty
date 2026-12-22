@@ -50,10 +50,11 @@ reads (`ci.yml`'s `code` filter: `docs/api/` is read by tests in several
 crates), any path outside a crate that no rule here names (`engine/`, `games/`:
 read by many crates), and a `cargo metadata` that fails.
 
-It ends with one line a coder pastes into the PR under the round's heading: what
-ran, on which commit, what it left to CI, and what CI skips for this diff too
-(its `code` and `fuzz` filters). `--plan` prints the commands, each with the
-gates' proptest seed it needs, and that line, and runs nothing. The suite, the
+Its `Round gates on <sha>:` line is what a coder pastes into the PR under the
+round's heading: what ran, on which commit, what it left to CI, and what CI skips
+for this diff too (its `code` and `fuzz` filters). A run that passes prints its
+`gates-summary:` times after it. `--plan` prints the commands, each with the
+gates' proptest seed it needs, and the `Round gates on` line, and runs nothing. The suite, the
 seed and the `cargo-nextest` hint are read from the `Makefile` and `ci.yml`, so
 there is one copy of each. A run that passes stamps `target/gates/round-gates`
 (`gate_stamp.py`), which the ready hook (`ready_gate.py`) takes for the whole
@@ -69,6 +70,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -371,14 +373,20 @@ def main(argv: list[str]) -> int:
         print(r.hint)
         return 1
     gate_stamp.begin(["round-gates"], gate_stamp.state())  # the ready hook reads it (#2787)
+    laps: list[tuple[str, int]] = []
     for name, cmd in todo:
         print(f"== round-gates: {name}: {shlex.join(cmd)}", flush=True)
         env = {"PROPTEST_RNG_SEED": r.seed, **os.environ}  # `make` exports it; a direct run too
-        if subprocess.run(cmd, cwd=ROOT, env=env).returncode != 0:
+        started = time.time()
+        code = subprocess.run(cmd, cwd=ROOT, env=env).returncode
+        laps.append((name, round(time.time() - started)))
+        print(f"gate-time: {name} {laps[-1][1]}s")
+        if code != 0:
             print(f"round-gates: {name} failed (above); fix it and run `make round-gates` again.")
             return 1
     gate_stamp.end(["round-gates"], gate_stamp.state())
     print(line)
+    print(gate_stamp.summary_line(laps, gate_stamp.cache_part()))  # last, so a `| tail` keeps it (#2958)
     return 0
 
 

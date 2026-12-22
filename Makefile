@@ -41,10 +41,13 @@ SELF_CHECKS := target-dir inventory
 # and the ready-gate hook (.claude/hooks/ready-gate.sh) refuses to ready a pull
 # request whose gates are not stamped at its head (gate_stamp.py's docstring).
 STAMP := python3 .github/scripts/gate_stamp.py
+# `make test` starts and ends a run's times itself, except inside `make gates`, which does.
+STAMP_RESET := $(if $(filter gates,$(MAKECMDGOALS)),:,$(STAMP) reset)
+STAMP_SUMMARY := $(if $(filter gates,$(MAKECMDGOALS)),:,$(STAMP) summary)
 
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
-.PHONY: help setup compile-cache check gates quick-gates stamp-begin pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene bench-ab shader-cost bless-converters fuzz-lock
+.PHONY: help setup compile-cache check gates quick-gates stamp-begin $(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)) pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene bench-ab shader-cost bless-converters fuzz-lock
 
 help: ## List the verbs
 	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | \
@@ -81,25 +84,36 @@ compile-cache: ## Switch the worktrees' compile cache on (needs sccache); rerun 
 		'SCCACHE_CACHE_SIZE = "$(CACHE_SIZE)"' > "$(CACHE_CONFIG)" && \
 	echo "compile-cache: on for every worktree ($(CACHE_CONFIG), cap $(CACHE_SIZE))"
 
+# Each quick gate is followed by a lap, which prints and keeps its time (#2958); a
+# heavy gate times itself between its own `begin` and `end`. `.NOTPARALLEL` keeps the order.
+TIMED_QUICK := $(foreach g,$(SELF_CHECKS) $(QUICK_GATES),$(g) lap-$(g))
+
 # Under `make gates`, `fuzz-check` builds only when the diff can break the fuzz
 # build, as CI's job does; `make fuzz-check` by name always builds.
 gates: FUZZ_CHECK := --if-changed
-gates: stamp-begin $(SELF_CHECKS) $(GATES) ## Everything CI blocks on, fastest-failing first
+gates: stamp-begin $(TIMED_QUICK) $(HEAVY_GATES) ## Everything CI blocks on, fastest-failing first
 	@$(STAMP) end gates
 	@echo "gates: all green"
+	@$(STAMP) summary
 
-quick-gates: stamp-begin $(SELF_CHECKS) $(QUICK_GATES) ## The seconds-long gates and self-checks (all but HEAVY_GATES)
+quick-gates: stamp-begin $(TIMED_QUICK) ## The seconds-long gates and self-checks (all but HEAVY_GATES)
 	@$(STAMP) end quick-gates
 	@echo "quick-gates: all green"
+	@$(STAMP) summary
+
+$(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)): lap-%:
+	@$(STAMP) lap $*
 
 # The first prerequisite of `gates` and `quick-gates`: their work is in the other
 # prerequisites, so the state their stamp records is noted before those run.
 stamp-begin:
+	@$(STAMP) reset
 	@$(STAMP) begin $(filter gates quick-gates,$(MAKECMDGOALS))
 
 # A `Round:` session's gates (#2452): quick-gates, then only the heavy gates and
 # crate tests the branch's diff against origin/main can break; a change it cannot
-# place runs `make gates`. Its last line goes in the PR. ARGS=--plan runs nothing.
+# place runs `make gates`. Its `Round gates on` and `gates-summary:` lines go in the
+# PR. ARGS=--plan runs nothing.
 .PHONY: round-gates
 round-gates: ## A review round's gates: quick-gates plus what the diff touches; ARGS=--plan prints the plan
 	@python3 .github/scripts/round_gates.py $(ARGS)
@@ -237,16 +251,17 @@ test_part = $(if $(PART),$(if $(filter $(1),$(PART)),true,false),true)
 test: ## [gate] Engine tests (nextest) and doctests, both feature sets (the GPU tests in dev's), on the gates' proptest seed; PART= runs one part
 	@command -v cargo-nextest >/dev/null 2>&1 || { \
 		echo "test: cargo-nextest is not installed — cargo install --locked cargo-nextest"; exit 1; }
-	@failed=; $(STAMP) begin $(addprefix test-,$(or $(PART),$(TEST_PARTS))); \
-	if $(call test_part,default); then echo "== make test: nextest (default)"; $(TEST) $(DEFAULT_SUITE) || failed="$$failed, default"; fi; \
-	if $(call test_part,dev1); then echo "== make test: nextest (dev, 1/4)"; $(TEST) --features dev --partition count:1/4 || failed="$$failed, dev1"; fi; \
-	if $(call test_part,dev2); then echo "== make test: nextest (dev, 2/4)"; $(TEST) --features dev --partition count:2/4 || failed="$$failed, dev2"; fi; \
-	if $(call test_part,dev3); then echo "== make test: nextest (dev, 3/4)"; $(TEST) --features dev --partition count:3/4 || failed="$$failed, dev3"; fi; \
-	if $(call test_part,dev4); then echo "== make test: nextest (dev, 4/4)"; $(TEST) --features dev --partition count:4/4 || failed="$$failed, dev4"; fi; \
+	@failed=; $(STAMP_RESET); $(STAMP) begin $(addprefix test-,$(or $(PART),$(TEST_PARTS))); \
+	if $(call test_part,default); then echo "== make test: nextest (default)"; $(TEST) $(DEFAULT_SUITE) || failed="$$failed, default"; $(STAMP) lap test-default; fi; \
+	if $(call test_part,dev1); then echo "== make test: nextest (dev, 1/4)"; $(TEST) --features dev --partition count:1/4 || failed="$$failed, dev1"; $(STAMP) lap test-dev1; fi; \
+	if $(call test_part,dev2); then echo "== make test: nextest (dev, 2/4)"; $(TEST) --features dev --partition count:2/4 || failed="$$failed, dev2"; $(STAMP) lap test-dev2; fi; \
+	if $(call test_part,dev3); then echo "== make test: nextest (dev, 3/4)"; $(TEST) --features dev --partition count:3/4 || failed="$$failed, dev3"; $(STAMP) lap test-dev3; fi; \
+	if $(call test_part,dev4); then echo "== make test: nextest (dev, 4/4)"; $(TEST) --features dev --partition count:4/4 || failed="$$failed, dev4"; $(STAMP) lap test-dev4; fi; \
 	if $(call test_part,doc); then echo "== make test: doctests (default)"; cargo test --doc --locked || failed="$$failed, doc (default)"; fi; \
-	if $(call test_part,doc); then echo "== make test: doctests (dev)"; cargo test --doc --locked --features dev || failed="$$failed, doc (dev)"; fi; \
+	if $(call test_part,doc); then echo "== make test: doctests (dev)"; cargo test --doc --locked --features dev || failed="$$failed, doc (dev)"; $(STAMP) lap test-doc; fi; \
 	$(STAMP) end-test "$$failed" $(or $(PART),$(TEST_PARTS)); \
-	if [ -n "$$failed" ]; then echo "make test: failed: $${failed#, } (each re-runs as make test PART=<part>)"; exit 1; fi
+	if [ -n "$$failed" ]; then echo "make test: failed: $${failed#, } (each re-runs as make test PART=<part>)"; $(STAMP_SUMMARY); exit 1; fi; \
+	$(STAMP_SUMMARY)
 
 # The GPU suite alone, on one adapter (docs/testing.md, *Which adapters a GPU
 # tolerance holds on*): lavapipe when its Vulkan driver is installed, so a red test
