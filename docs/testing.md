@@ -284,7 +284,9 @@ its check and its command changed to match).
   each prints its twenty slowest tests (step *Slowest tests*, read from the shard's own `junit.xml`), and each runs the GPU and
   OIDN canaries again on its own runner (step *Canaries*), since a partition puts each
   canary in one shard only. Each feature set's first shard also runs its doctests, and
-  the default entry the lint xtask's tests. CI runs on Linux only: its GPU tests run on
+  the default entry the lint xtask's tests. A run of a pull request, a train or a push
+  runs only the tests its diff can break, split over the same shards
+  (`docs/linting.md`, *What the gates run*). CI runs on Linux only: its GPU tests run on
   lavapipe, and the real-GPU check is `make test-gpu` on the operator's desktop
   (*Which adapters a GPU tolerance holds on*). A job past three quarters of its
   `timeout-minutes` on `main` files an issue by itself (`ci_headroom.py`, `docs/linting.md`). See *The test runner* below.

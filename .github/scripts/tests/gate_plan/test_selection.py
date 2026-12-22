@@ -70,7 +70,7 @@ class Fallback(unittest.TestCase):
                 p = plan("crates/time/src/clock.rs", path)
                 self.assertIn(path, p.fallback)
                 self.assertEqual(gate_run.steps(p, RECIPES), GATES)
-                self.assertIn("every gate", gate_run.summary(p, "abc", 4))
+                self.assertIn("every gate", gate_run.summary(p, "abc"))
 
     def test_a_fixture_falls_back_wherever_it_lives(self):
         for path in ("tests/fixtures/scene.json", "crates/physics/tests/fixtures/box.gltf",

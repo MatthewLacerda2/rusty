@@ -131,12 +131,10 @@ def steps(p: Plan, r: Recipes) -> list[tuple[str, list[list[str]]]]:
     return out
 
 
-def summary(p: Plan, head: str, total_crates: int) -> str:
+def summary(p: Plan, head: str) -> str:
     """The one line for the PR: what ran, what it left to CI, and what CI skips too."""
     if p.fallback:
         return f"Gates on {head}: every gate ({p.fallback}); nothing left to CI that the gates run."
-    others = total_crates - len(p.crates)
-    tests = f"the tests of {'the other ' if p.crates else 'all '}{others} workspace packages"
     ran = ["quick-gates"] + [g for g, on in (("clippy", p.clippy), ("tools/lint clippy", p.lint_clippy),
                                               ("doc", p.doc)) if on]
     if p.crates:
@@ -147,10 +145,10 @@ def summary(p: Plan, head: str, total_crates: int) -> str:
     if modules:
         ran.append(f"the tests reading the changed files: {', '.join(modules)}")
     ran += [g for g, on in (("fuzz-check", p.fuzz), ("deny", p.deny)) if on]
-    unrun = [g for g, on in (("clippy", p.clippy), ("doc", p.doc)) if not on] + [tests]
-    unrun += [] if p.deny else ["deny"]
-    left = unrun if p.code else []
-    skipped = ([] if p.code else unrun) + ([] if p.fuzz else ["fuzz-check"])
+    unrun = [g for g, on in (("clippy", p.clippy), ("doc", p.doc), ("deny", p.deny)) if not on]
+    left = (unrun if p.code else []) + (["the tests of the crates that depend on those"] if p.crates else [])
+    others = "the tests of every other crate" if p.crates or modules else "every engine test"
+    skipped = ([] if p.code else unrun) + [others] + ([] if p.fuzz else ["fuzz-check"])
     line = f"Gates on {head}: ran {'; '.join(ran)}. Left to CI: {', '.join(left) or 'nothing'}."
     return line + (f" Skipped by CI too: {', '.join(skipped)}." if skipped else "")
 
@@ -183,10 +181,10 @@ def run_step(name: str, cmds: list[list[str]], seed: str) -> tuple[bool, int]:
 
 def main(argv: list[str]) -> int:
     r = current()
-    p, total = gate_plan.here()
+    p = gate_plan.here()
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                           capture_output=True, text=True).stdout.strip() or "HEAD"
-    line = summary(p, head, total)
+    line = summary(p, head)
     if "--plan" in argv:
         print(shown(p, r))
         print(line)

@@ -29,7 +29,7 @@ def agrees(plan: str, code: str = "true", engine: str = "true") -> bool:
 
 class Fallbacks(unittest.TestCase):
     def test_no_plan_is_the_whole_suite(self):
-        default = re.search(r"plan: \$\{\{ steps\.plan\.outputs\.line \|\| '([^']+)' \}\}", CHANGES)[1]
+        default = re.search(r"plan: \"\$\{\{ steps\.plan\.outputs\.line \|\| '([^']+)' \}\}\"\n", CHANGES)[1]
         self.assertEqual(planned.parse(default).kind, planned.WHOLE)
         self.assertIn("|| steps.plan.outputs.engine || 'true' }}", CHANGES)
         self.assertIn("steps.plan.outputs.doctests || 'true' }}", CHANGES)

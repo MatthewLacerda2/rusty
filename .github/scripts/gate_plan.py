@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """What `make gates` runs: the gates a branch's diff can break, and nothing else.
 
-Nobody runs a test for what already worked and the change does not touch. CI and the
-merge queue still build and test what merges, so a branch that readies red is handed
-back like any red pull request. What the plan runs must agree with the whole list
+Nobody runs a test for what already worked and the change does not touch. CI asks this
+module too, before what merges merges, so a branch that readies red is handed back like
+any red pull request. What the plan runs must agree with the whole list
 (`make gates ALL=1`) in both directions: no gate skipped that the diff can break, and no
 red that CI would not show. This module is the plan alone, a pure function of the
 changed paths, the workspace and the sources, so another caller can ask it the same
@@ -312,13 +312,13 @@ def uses_of(packages: list[dict]) -> dict[str, Uses]:
     return out
 
 
-def here() -> tuple[Plan, int]:
-    """This checkout's plan and its package count."""
+def here() -> Plan:
+    """This checkout's plan, as a coder asks it."""
     packages = metadata()
     if isinstance(packages, str):
-        return Plan(fallback=packages), 0
+        return Plan(fallback=packages)
     paths = fuzz_gate.changed_paths()
     if paths is None:
-        return Plan(fallback="git cannot say what the branch changes (no origin/main?)"), len(packages)
+        return Plan(fallback="git cannot say what the branch changes (no origin/main?)")
     ci_yml = (ROOT / CI).read_text()
-    return plan(paths, members_of(packages), ci_yml, makefile_text_change(paths)), len(packages)
+    return plan(paths, members_of(packages), ci_yml, makefile_text_change(paths))
