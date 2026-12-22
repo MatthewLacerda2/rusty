@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import unittest
 
@@ -104,18 +105,30 @@ class Refused(unittest.TestCase):
         for effort in model.EFFORTS:
             model.launchable({"model": model.HAIKU, "effort": effort})
 
-    def test_a_routine_names_its_models_effort(self):
-        for name, wanted in (("opus", "low"), ("sonnet", "medium"), ("haiku", "medium")):
+    def test_a_routine_names_no_effort_the_settings_file_sets_it(self):
+        for name in model.MODELS:
             with self.subTest(name):
                 made = routine.body(42, "t", BRIEF_URL, "e", "o/r", NOW, model=model.MODELS[name])
-                self.assertEqual(made["job_config"]["ccr"]["session_context"]["effort"], wanted)
+                self.assertNotIn("effort", made["job_config"]["ccr"]["session_context"])
 
-    def test_the_shepherd_runs_on_opus_at_low(self):
+    def test_the_shepherd_runs_on_opus_and_names_no_effort(self):
         made = shepherd.body(42, "t", "e", "o/r", NOW)
         context = made["job_config"]["ccr"]["session_context"]
-        self.assertEqual((context["model"], context["effort"]), (model.MODEL, "low"))
+        self.assertEqual(context["model"], model.MODEL)
+        self.assertNotIn("effort", context)
 
-    def test_an_unknown_model_still_names_its_model_not_an_effort(self):
+    def test_the_effort_each_model_runs_at_is_its_settings_entry(self):
+        for name, wanted in (("opus", "low"), ("sonnet", "medium"), ("haiku", "medium")):
+            with self.subTest(name):
+                self.assertEqual(model.effort_of(model.MODELS[name]), wanted)
+
+    def test_every_model_the_picker_launches_has_a_settings_entry(self):
+        settings = json.loads(model.SETTINGS.read_text(encoding="utf-8"))
+        for name, model_id in model.MODELS.items():
+            with self.subTest(name):
+                self.assertIn(settings["modelSettings"][model_id]["effortLevel"], model.EFFORTS)
+
+    def test_an_unknown_model_falls_back_to_the_settings_default(self):
         self.assertEqual(model.effort_of("claude-fable-5-2"), model.EFFORT)
 
 

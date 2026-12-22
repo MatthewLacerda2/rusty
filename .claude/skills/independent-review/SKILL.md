@@ -101,7 +101,7 @@ And on demand: when the user asks for a PR to be reviewed, open or merged
 
 `code-review` takes a review level; **every review is run at `medium`**. That is how
 thorough the review is, not the model's effort: the reviewer runs on Opus at `low`,
-Sonnet and Haiku agents at `medium` (`EFFORT_OF` in `dispatch/model.py`; `effort:` in
+Sonnet and Haiku agents at `medium` (`modelSettings` in `.claude/settings.json`; `effort:` in
 each agent definition, `effortLevel` in `.claude/settings.json` as the fallback). Only the operator's own sessions run higher. Called without a level,
 `code-review` reuses whatever was typed last in the session, so `medium` is
 always passed.

@@ -55,7 +55,7 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   table (`dispatch/sensitive.py`, with the `stored-format` markers) or for a path
   whose directory `main` lacks (a new module); Haiku for a documentation-only issue
   forced to a coder; else Sonnet. Only Opus, Sonnet and Haiku launch: Opus at
-  `low` (`dispatch/model.py`, `EFFORT_OF`), Sonnet and Haiku at `medium`; Fable, `xhigh` and `max` are refused, never clamped. The coder
+  `low`, Sonnet and Haiku at `medium` (`modelSettings` in `.claude/settings.json`, which a cloud session reads for its model; a routine names no effort); Fable, `xhigh` and `max` are refused, never clamped. The coder
   keeps its model for every round. `ARGS=--dry-run` says which model and why (which
   rule, which path); a real launch posts `Launch: <model id> at <effort> (<reason>)` on the
   issue, with the routine and the brief, the record the model report reads. **Three

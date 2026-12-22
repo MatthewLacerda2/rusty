@@ -46,9 +46,10 @@ about how hard its code is.
 **What is refused, never clamped** ([`launchable`]): only the ids in [`MODELS`]
 launch, at an effort in [`EFFORTS`]. Fable, `xhigh` and `max` exit with an error
 naming what was asked (a `Model: fable` line, a routine body, a future default),
-so a rule someone skipped is seen. A routine names its effort from [`EFFORT_OF`],
-beside the model, so every route that builds one (the coder's, the shepherd's) gets
-the same effort for the same model.
+so a rule someone skipped is seen. A routine names no effort: the cloud session reads
+its model's effort from `.claude/settings.json`'s `modelSettings` ([`effort_of`] reads
+the same entry for the `Launch:` line), so there is one source and the API's dropped
+`effort` field is never relied on.
 
 **Documentation-only is not dispatched** ([`stop`]): an issue whose only kind
 label is `documentation`, with no `Model:` line and no model label, is the
@@ -61,6 +62,7 @@ line `make model-report` reads back ([`parse_launch`]).
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -89,10 +91,6 @@ REVIEWER = "reviewer"
 #: What is refused by name: dearer than the rule allows (#2824).
 REFUSED = ("fable",)
 
-#: The effort each model's sessions run at. Opus does at `low` what 5.5 needed `medium` for,
-#: and costs less; Sonnet and Haiku stay at `medium`. `.claude/settings.json`'s `effortLevel`
-#: is the fallback for a session that names none, so it stays `medium`: it cannot differ by model.
-EFFORT_OF = {MODEL: "low", SONNET: "medium", HAIKU: "medium"}
 EFFORT = "medium"
 EFFORTS = ("low", "medium", "high")
 
@@ -116,6 +114,10 @@ PATH = re.compile(r"(?<![\w./:-])((?:\.github|[A-Za-z_][\w-]*)(?:/[\w.-]+)+/?)")
 LAUNCH = re.compile(r"Launch: (\S+)(?: at \w+)? \((.*)\)")
 
 ROOT = Path(__file__).resolve().parents[3]
+
+#: The settings file whose `modelSettings` holds each model's effort (Opus at `low`, the rest at
+#: `medium`); its top-level `effortLevel` is the fallback for a model with no entry.
+SETTINGS = ROOT / ".claude" / "settings.json"
 
 
 @dataclass(frozen=True)
@@ -260,9 +262,11 @@ def launchable(context: dict) -> None:
 
 
 def effort_of(model_id: str) -> str:
-    """The effort a routine on `model_id` names: its [`EFFORT_OF`] entry, else [`EFFORT`] for an
-    id the picker refuses (`launchable` refuses it by name, so this is never built)."""
-    return EFFORT_OF.get(model_id, EFFORT)
+    """The effort `model_id`'s sessions run at: its `modelSettings` entry in [`SETTINGS`], else the
+    file's top-level `effortLevel`, else [`EFFORT`]."""
+    settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
+    entry = (settings.get("modelSettings") or {}).get(model_id) or {}
+    return entry.get("effortLevel") or settings.get("effortLevel") or EFFORT
 
 
 def launch_line(picked: Choice) -> str:
