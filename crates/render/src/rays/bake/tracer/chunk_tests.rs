@@ -34,7 +34,9 @@ fn a_chunk_settles_where_it_lasts_the_target() {
 
 #[test]
 fn a_chunk_shrinks_to_a_full_gpu_and_past_it_only_when_far_too_slow() {
-    assert_eq!(settled(MAX_CHUNK, 20, |_| 100), FULL);
+    for steps in 4..8 {
+        assert_eq!(settled(MAX_CHUNK, steps, |_| 100), FULL, "{steps}");
+    }
     assert_eq!(settled(MAX_CHUNK, 20, |_| 2000), MIN_CHUNK);
 }
 
