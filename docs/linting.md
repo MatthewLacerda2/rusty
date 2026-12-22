@@ -1,12 +1,12 @@
 # Linting & the commit gate
 
-Programmatic, no AI in the loop. `make gates` runs every check below; the commit
+Programmatic, no AI in the loop. `make gates ALL=1` runs every check below; the commit
 hook runs the fast ones. `tools/lint` writes its result to `.lint/report.txt` so an
 agent can read exactly what failed.
 
 ## The commit gate in brief
-`make gates` runs everything CI blocks on, fastest-failing first: run it before
-readying a PR. `make help` lists the verbs and `make check` is the fast edit loop.
+`make gates` runs the gates the branch's diff can break, fastest-failing first: run
+it before readying a PR (`make gates ALL=1` runs everything CI blocks on). `make help` lists the verbs and `make check` is the fast edit loop.
 
 - **The hooks** (activated once per clone by `make setup`): the commit hook runs
   formatting and the size gate only, so it stays under a second; the push hook runs
@@ -16,8 +16,8 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
   hook in `.claude/settings.json`): each gate verb that passes stamps
   `target/gates/<gate>` with the commit it ran on (`.github/scripts/gate_stamp.py`),
   and a tool call that would ready a pull request is refused unless the checkout is
-  clean, its `HEAD` is the PR's head, and the gates `make round-gates` plans for the
-  diff (all of `make gates`, `make test` by its parts, when it cannot place one) are
+  clean, its `HEAD` is the PR's head, and the steps `make gates` plans for the
+  diff (every gate, `make test` by its parts, when it cannot place one) are
   stamped at `HEAD`, or a merge of `main` into it with no hand edit. The refusal
   names each missing gate and its command; `RUSTY_READY_WITHOUT_GATES="<reason>"` in
   the command lets it through and puts the reason in the transcript
@@ -85,7 +85,7 @@ readying a PR. `make help` lists the verbs and `make check` is the fast edit loo
 | Folder grouping | `tools/lint -- --rules` | **hard gate** (`prefix-group`): no three sibling `.rs` files share a first word (`nav_agent.rs`, `nav_obstacle.rs`, …); make it a subfolder and drop the prefix (#934) |
 | Full component literals in tests | `tools/lint -- --rules` (`full-literal`) | **hard gate**: test code builds a first-class component with `..rest` or a constructor, never a literal naming every field (#663, #976) |
 | Function ("endpoint") length | clippy `too_many_lines` + `tools/lint -- --determinism` | **hard gate**: `too-many-lines-threshold = 50` (`clippy.toml`), denied crate-wide in `Cargo.toml`'s `[lints]`; its one exception, `Renderer::assemble`, is locked (`ESCAPE`, #961) |
-| Fuzz target compiles | `make fuzz-check` (`.github/scripts/fuzz_gate.py check`: `cargo check --manifest-path fuzz/Cargo.toml --locked --target-dir target/fuzz`) | **hard gate**: `fuzz/` is its own workspace, so no other gate builds it; this checks it on the pinned stable toolchain, `--locked` to a `fuzz/Cargo.lock` it first derives from the root `Cargo.lock` (`make fuzz-lock`; gitignored, so nothing drifts), and fails if that derivation moves a shared package off the root's version. A second cold engine build, so CI's `fuzz-check` job and `make gates` build only when the diff matches `ci.yml`'s `fuzz` filter (the one list both read; a dispatch without `base`, proof or scheduled, always; the merge queue's, with `base`, by the filter), and say they skipped otherwise; `make fuzz-check` by name always builds. The fuzz-only crates (`libfuzzer-sys`, `arbitrary`) are pinned exactly in `fuzz/Cargo.toml` |
+| Fuzz target compiles | `make fuzz-check` (`.github/scripts/fuzz_gate.py check`: `cargo check --manifest-path fuzz/Cargo.toml --locked --target-dir target/fuzz`) | **hard gate**: `fuzz/` is its own workspace, so no other gate builds it; this checks it on the pinned stable toolchain, `--locked` to a `fuzz/Cargo.lock` it first derives from the root `Cargo.lock` (`make fuzz-lock`; gitignored, so nothing drifts), and fails if that derivation moves a shared package off the root's version. A second cold engine build, so CI's `fuzz-check` job and `make gates ALL=1` build only when the diff matches `ci.yml`'s `fuzz` filter (the one list both read; a dispatch without `base`, proof or scheduled, always; the merge queue's, with `base`, by the filter), and say they skipped otherwise; `make fuzz-check` by name always builds. The fuzz-only crates (`libfuzzer-sys`, `arbitrary`) are pinned exactly in `fuzz/Cargo.toml` |
 | Import workers warn held | `tools/lint -- --rules` (`held-warn`) | **hard gate**: no code line of a module a `asset::cook::par::map` closure reaches (`held_warn::REACHED`: `crates/asset/src/` `clusters`, `cook/sub`, `flat_normals`, `gltf/anim`, `gltf/import`, `lightmap_uv/`, `obj_import`, `tangents`) names `log::` or a bare logging macro: it warns through `rusty_core::warn_held!`, which the caller says after the join, in item order, under its own quiet flag and log capture (#2332) |
 | Lint exceptions carry a reason | clippy `allow_attributes` + `allow_attributes_without_reason` | **hard gate**: an exception is `#[expect(lint, reason = "…")]` (outer `#[allow]` is denied; a module-root `#![allow]` still needs its `reason`), and an expectation that no longer fires fails too (#961) |
 | Lint gates and rules are wired | `make test-lint` (`gates_tests.rs`, `rules/wiring.rs`) | **hard gate**: every row of `gates::GATES` and of `rules::RULES` is run, through the entry point the tool dispatches, over a scratch repository it must flag, and must report the planted file; a row with no such case fails naming it, so a gate emptied to "no findings" or no longer reached cannot stay green |
@@ -183,13 +183,12 @@ The commit hook checks whatever `.rs`, `.py`, `.lua`, `.wgsl` and `.md` files ar
 
 ## Run it
 ```
-make gates     # everything CI blocks on, fastest-failing first
+make gates     # the gates the diff can break, fastest-failing first; ALL=1 runs everything
 make quick-gates  # the seconds-long gates and self-checks (all but HEAVY_GATES)
-make round-gates  # a review round's: quick-gates plus what the diff can break
 make check     # the fast edit loop: formatting, size gate, dev-feature clippy
 make help      # every verb, and each gate on its own (make size, make clippy, …)
 ```
-`make gates` starts with two self-checks. **`target-dir`** asks cargo where it
+`make gates` (by way of `quick-gates`) starts with two self-checks. **`target-dir`** asks cargo where it
 builds and refuses to run when that is outside the worktree: a target dir shared
 between worktrees lets one branch's artifacts stand in for another's, so a green
 run would not prove *this* branch compiled. **`inventory`** fails when a Makefile
@@ -197,9 +196,26 @@ target documented `## [gate]` is missing from the `GATES` list, or the other way
 round, so the gate list cannot silently lose a gate. `GATES` is `QUICK_GATES` plus
 `HEAVY_GATES` (the Makefile lists them), defined as exactly that and held by
 `make scripts`; a cold run passes a cloud tool call's limit, so cloud coders run
-`make quick-gates` and then each heavy gate (#1179), `make test` one part at a time
-(`PART=default`, `dev1` to `dev8`, `doc`; the `dev` parts nest in CI's four shards,
-held so by `make scripts`, #2781).
+one step at a time (`make gates STEP=<step>`), the tests in `make test`'s parts
+(`default`, `dev1` to `dev8`, `doc`; the `dev` parts nest in CI's four shards, held
+so by `make scripts`).
+
+## What the gates run
+Nobody runs a test for what already worked and the change does not touch, so
+`make gates` plans from the branch's diff against `origin/main`
+(`.github/scripts/gate_plan.py`, run by `gate_run.py`): `quick-gates` always;
+`clippy` and `doc` over the workspace when any `.rs` changed; the tests of each
+crate holding a changed file, in `make test`'s parts; `fuzz-check` and `deny` when
+their inputs changed. The root package's integration tests run when `tests/` or
+`src/` changed, without its GPU tests when the changed test modules cannot reach
+them. **Markdown that code reads** (`docs/api/`, `docs/game-agent.md`,
+`game_claude.md`) runs the tests that read it, found by the string literals naming
+it (`gate_readers.py`): a test's module, a production reader's whole crate and the
+tests that name it, every gate for a shared test helper. A change it cannot place
+(a manifest, the lockfile, the toolchain, the `Makefile`, a workflow, a fixture,
+`engine/`, `games/`) runs every gate, and says which path and why.
+`make gates ARGS=--plan` prints the steps, the readers chosen and the `Gates on`
+line; `make gates STEP=<step>` runs one; `make gates ALL=1` runs everything.
 
 ## Where it runs
 - **Commit hook:** `.githooks/pre-commit` → `make pre-commit`: `cargo fmt --check`
@@ -219,11 +235,8 @@ held so by `make scripts`, #2781).
   only when a pushed tip is `HEAD` and lets any other push through; `make resolved`
   runs the same two checks on the working tree unconditionally.
   `git push --no-verify` skips it.
-- **Before readying a PR:** `make gates`; a review round (a `Round:` brief),
-  `make round-gates`: `quick-gates`, then the heavy gates and crate tests its diff
-  against `origin/main` can break, or `make gates` for a change it cannot place
-  (`.github/scripts/round_gates.py`), its test runs in `make test`'s parts. CI
-  still runs everything.
+- **Before readying a PR:** `make gates` (*What the gates run*, below). CI still
+  runs everything.
 - **CI:** `.github/workflows/{ci,lint}.yml` — the durable layer; survives `--no-verify`.
 
 ## The lint policy lives in `Cargo.toml`

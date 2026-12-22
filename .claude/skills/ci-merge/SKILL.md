@@ -34,12 +34,14 @@ The steps and the traps. `CLAUDE.md` says why merging is serialized; this is how
 
 ## Before marking a pull request ready
 
-    make gates           # a review round's session: make round-gates
+    make gates           # what the diff can break; ALL=1: everything
 
-All green, fastest-failing first (a round's: only those its diff can break), run
+All green, fastest-failing first, run
 on the committed tree: each gate that passes stamps the commit it ran on, and the
 ready hook refuses a PR whose head lacks them (`docs/linting.md`, *The ready hook*).
-The `Makefile`'s `GATES` list mirrors `.github/workflows/{ci,lint}.yml` (`make
+A change the plan
+cannot place runs every gate (`.github/scripts/gate_plan.py` says which). The
+`Makefile`'s `GATES` list mirrors `.github/workflows/{ci,lint}.yml` (`make
 scripts` fails when they drift), and `make help` names each gate.
 
 - **Both feature sets, always.** Half the crate is behind `dev` (the harness, the

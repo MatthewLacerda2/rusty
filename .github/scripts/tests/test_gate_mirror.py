@@ -74,7 +74,7 @@ class Today(unittest.TestCase):
         text = (gate_mirror.ROOT / "Makefile").read_text()
         brief = (gate_mirror.ROOT / ".claude/skills/issue-batch/cloud-brief.md").read_text()
         self.assertEqual(gate_mirror.brief_misses_heavy(text, brief), [])
-        self.assertEqual(gate_mirror.brief_misses_heavy(text, brief.replace("make doc fuzz-check deny", "make fuzz-check deny")), ["doc"])
+        self.assertEqual(gate_mirror.brief_misses_heavy(text, brief.replace("`make doc`, ", "")), ["doc"])
 
     def test_the_default_suites_filter_is_in_both_or_flagged(self):
         makefile = (
