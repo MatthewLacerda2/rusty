@@ -282,7 +282,9 @@ headless replays stay byte-identical):
   teardown in the same order (children before parents, then ascending entity
   id; an entity's scripts by index), for every entity that does not survive —
   and swaps the new scene in. Its scripts `Awake` / `OnEnable` / `Start` at
-  the head of the next tick, like spawns.
+  the head of the next tick, like spawns, and what their `Start`s spawn or
+  `AddScript` wakes in that same phase, so the first `Update` finds it with
+  `Scene.GetScript`, as on entering Play. An `"Additive"` load is the same.
 - The UI callbacks run in their own phase between the init phase and
   `Update` (so a button reacts the same tick, and gameplay's `Update` already
   sees `UI.IsPointerConsumed()` settled): focus changes a script made last tick

@@ -1,7 +1,6 @@
 -- Escape opens the pause menu over the fight: the sim stops, the cursor is
--- freed and the widgets are wired; its sensitivity slider reaches the player;
--- Escape again closes it and the fight goes on. Its `menu` shot. No bot
--- fires while it is open, even one stood in front of the player, its gun cooled.
+-- freed, its sensitivity slider reaches the player; Escape closes it again.
+-- Its `menu` shot. No bot fires while it is open, even one in front, gun cooled.
 
 Harness.Step(3) -- enter Play: the menu builds, then wires the tick after
 -- Found through its canvas: FindEntityByName skips an inactive entity, as Unity does.
@@ -49,3 +48,12 @@ tap("ESCAPE")
 Harness.Expect(Time.GetTimeScale() == 1, "Escape closes it and the fight goes on")
 Harness.Step(10)
 Harness.Expect(not Scene.IsActive(root), "the menu fades out and hides")
+
+-- A reload builds and wires the menu again, raising nothing.
+Scene.Load(Scene.GetActivePath())
+Harness.Step(5)
+local raised = Harness.Warnings()
+Harness.Expect(#raised == 0, "a reload is clean: " .. (raised[1] and raised[1].text or ""))
+root = Scene.FindChild(Scene.FindEntityByName("Menu_Canvas"), "Menu_Root")
+tap("ESCAPE")
+Harness.Expect(Scene.IsActiveInHierarchy(root), "Escape opens the reloaded menu")
