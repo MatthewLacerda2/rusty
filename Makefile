@@ -233,12 +233,13 @@ doc: ## [gate] Rustdoc with warnings denied, both feature sets
 DEFAULT_SUITE := -E 'not group(gpu*) | test(=gpu::pipelines::lazy_tests::gpu_warm_pipelines_builds_every_lazy_pipeline)'
 
 # The parts of `make test`, each a run that fits one cloud tool call on a warm build
-# (cloud-brief.md, *The container*): `default` (the default suite), `dev1` to `dev4`
-# (the `dev` suite by nextest's `--partition count:k/4`: ci.yml's four `dev` shards,
-# one for one, a part about five minutes on a warm build in a 4-core container) and `doc` (both
+# (cloud-brief.md, *The container*): `default` (the default suite), `dev1` to `dev8`
+# (the `dev` suite by nextest's `--partition count:k/8`: ci.yml's four `dev` shards,
+# two local parts each, `dev<k>` and `dev<k+4>` making up shard k of 4) and `doc` (both
 # doctest runs). PART=<part> (or several, space-separated) runs only those; plain
-# `make test`, so `make gates`, runs them all.
-TEST_PARTS := default dev1 dev2 dev3 dev4 doc
+# `make test`, so `make gates`, runs them all. A part that took longer than
+# gate_stamp.py's `PART_LIMIT` says so.
+TEST_PARTS := default dev1 dev2 dev3 dev4 dev5 dev6 dev7 dev8 doc
 ifneq ($(filter-out $(TEST_PARTS),$(PART)),)
 $(error PART=$(PART): `make test`'s parts are $(TEST_PARTS); name one or more, or leave PART out to run them all)
 endif
@@ -254,10 +255,14 @@ test: ## [gate] Engine tests (nextest) and doctests, both feature sets (the GPU 
 		echo "test: cargo-nextest is not installed — cargo install --locked cargo-nextest"; exit 1; }
 	@failed=; $(STAMP_RESET); $(STAMP) begin $(addprefix test-,$(or $(PART),$(TEST_PARTS))); \
 	if $(call test_part,default); then echo "== make test: nextest (default)"; $(TEST) $(DEFAULT_SUITE) || failed="$$failed, default"; $(STAMP) lap test-default; fi; \
-	if $(call test_part,dev1); then echo "== make test: nextest (dev, 1/4)"; $(TEST) --features dev --partition count:1/4 || failed="$$failed, dev1"; $(STAMP) lap test-dev1; fi; \
-	if $(call test_part,dev2); then echo "== make test: nextest (dev, 2/4)"; $(TEST) --features dev --partition count:2/4 || failed="$$failed, dev2"; $(STAMP) lap test-dev2; fi; \
-	if $(call test_part,dev3); then echo "== make test: nextest (dev, 3/4)"; $(TEST) --features dev --partition count:3/4 || failed="$$failed, dev3"; $(STAMP) lap test-dev3; fi; \
-	if $(call test_part,dev4); then echo "== make test: nextest (dev, 4/4)"; $(TEST) --features dev --partition count:4/4 || failed="$$failed, dev4"; $(STAMP) lap test-dev4; fi; \
+	if $(call test_part,dev1); then echo "== make test: nextest (dev, 1/8)"; $(TEST) --features dev --partition count:1/8 || failed="$$failed, dev1"; $(STAMP) lap test-dev1; fi; \
+	if $(call test_part,dev2); then echo "== make test: nextest (dev, 2/8)"; $(TEST) --features dev --partition count:2/8 || failed="$$failed, dev2"; $(STAMP) lap test-dev2; fi; \
+	if $(call test_part,dev3); then echo "== make test: nextest (dev, 3/8)"; $(TEST) --features dev --partition count:3/8 || failed="$$failed, dev3"; $(STAMP) lap test-dev3; fi; \
+	if $(call test_part,dev4); then echo "== make test: nextest (dev, 4/8)"; $(TEST) --features dev --partition count:4/8 || failed="$$failed, dev4"; $(STAMP) lap test-dev4; fi; \
+	if $(call test_part,dev5); then echo "== make test: nextest (dev, 5/8)"; $(TEST) --features dev --partition count:5/8 || failed="$$failed, dev5"; $(STAMP) lap test-dev5; fi; \
+	if $(call test_part,dev6); then echo "== make test: nextest (dev, 6/8)"; $(TEST) --features dev --partition count:6/8 || failed="$$failed, dev6"; $(STAMP) lap test-dev6; fi; \
+	if $(call test_part,dev7); then echo "== make test: nextest (dev, 7/8)"; $(TEST) --features dev --partition count:7/8 || failed="$$failed, dev7"; $(STAMP) lap test-dev7; fi; \
+	if $(call test_part,dev8); then echo "== make test: nextest (dev, 8/8)"; $(TEST) --features dev --partition count:8/8 || failed="$$failed, dev8"; $(STAMP) lap test-dev8; fi; \
 	if $(call test_part,doc); then echo "== make test: doctests (default)"; cargo test --doc --locked || failed="$$failed, doc (default)"; fi; \
 	if $(call test_part,doc); then echo "== make test: doctests (dev)"; cargo test --doc --locked --features dev || failed="$$failed, doc (dev)"; $(STAMP) lap test-doc; fi; \
 	$(STAMP) end-test "$$failed" $(or $(PART),$(TEST_PARTS)); \

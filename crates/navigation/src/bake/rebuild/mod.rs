@@ -28,6 +28,7 @@ pub(crate) type Lap<'a> = &'a mut dyn FnMut(Phase);
 struct Scratch {
     raw: SpanGrid,
     eroded: SpanGrid,
+    cells: usize,
 }
 
 impl NavigationGraph {
@@ -52,6 +53,10 @@ impl NavigationGraph {
         let halo = params.as_ref().map_or(0, LinkParams::halo);
         let spans = self.scratch_for(scene, &keys, (&links, halo), lap);
         let meshes = spans.eroded.tile_meshes(&keys);
+        self.polygon_builds.rebuilt = crate::Rebuilt {
+            tiles: meshes.len(),
+            cells_rasterised: spans.cells,
+        };
         lap(Phase::Polygons);
         self.install_meshes(meshes);
         if let Some(p) = params {
@@ -105,7 +110,11 @@ impl NavigationGraph {
             out.splice(r, &raw.eroded_columns(radius, r));
         }
         lap(Phase::Erosion);
-        Scratch { raw, eroded: out }
+        Scratch {
+            raw,
+            eroded: out,
+            cells: rasterised.iter().map(|r| r.cells()).sum(),
+        }
     }
 
     /// The whole grid's, made anew; a graph written by hand gives its own.

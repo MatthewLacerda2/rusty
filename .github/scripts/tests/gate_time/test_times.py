@@ -52,6 +52,16 @@ class Times(unittest.TestCase):
         self.assertTrue((gate_stamp.DIR / "test-default").is_file())
         self.assertFalse((gate_stamp.DIR / "test-dev1").exists())
 
+    def test_a_test_part_over_the_limit_warns_and_no_other_lap_does(self):
+        run("reset")
+        for name, seconds, warns in (("test-dev1", gate_stamp.PART_LIMIT, False), ("fmt", 500, False),
+                                     ("test-dev2", gate_stamp.PART_LIMIT + 1, True)):
+            with self.subTest(name=name, seconds=seconds):
+                self.now += seconds
+                out = run("lap", name)
+                self.assertEqual("warning:" in out, warns, out)
+                self.assertEqual("cloud-brief.md" in out, warns, out)
+
     def test_the_summary_lists_each_lap_and_a_total_and_clears_them(self):
         run("reset")
         self.now += 2

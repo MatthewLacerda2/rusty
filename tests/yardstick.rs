@@ -1,7 +1,6 @@
-//! The test games' yardstick: thread CPU time of [`TICKS`] ticks of the default
-//! scene in a fresh [`Harness`], sampled while the game runs ([`Sampler`]). It meets
-//! the load the game does. The first tick bakes the navmesh and is left out: a faster bake
-//! would shrink the unit.
+//! The CPU budgets' unit: thread CPU time of [`TICKS`] ticks of the default scene in a fresh
+//! [`Harness`], taken beside the work so both meet one load. The first tick bakes the navmesh and
+//! is left out: a faster bake would shrink the unit.
 
 use std::path::Path;
 use std::sync::mpsc;
@@ -16,12 +15,12 @@ const BOT: &str = "assets/scripts/bot.lua";
 const TICKS: u32 = 240;
 
 /// Between slices: nonstop sampling would compete with the game.
-pub(super) const IDLE: Duration = Duration::from_millis(1500);
+pub const IDLE: Duration = Duration::from_millis(1500);
 
-/// Slices every run gets, taken after the game if it ends sooner.
+/// Taken after the game if it ends sooner.
 const MIN_SAMPLES: usize = 5;
 
-pub(super) struct Sampler {
+pub struct Sampler {
     stop: mpsc::Sender<()>,
     thread: JoinHandle<Vec<Duration>>,
 }
@@ -58,9 +57,7 @@ fn slice(out: &Path) -> Duration {
     harness.step(1);
     let polygons = harness.world.borrow().nav().borrow().polygon_count();
     assert!(polygons > 0, "the first tick bakes the navmesh, untimed");
-    let start = thread_cpu();
-    harness.step(TICKS);
-    let spent = thread_cpu().saturating_sub(start);
+    let spent = spent(|| harness.step(TICKS));
     assert_eq!(
         harness.frame(),
         u64::from(TICKS) + 1,
@@ -69,16 +66,23 @@ fn slice(out: &Path) -> Duration {
     spent
 }
 
-pub(super) fn samples(count: usize) -> Vec<Duration> {
+pub fn samples(count: usize) -> Vec<Duration> {
     let out = crate::temp::dir().join("yardstick");
     (0..count).map(|_| slice(&out)).collect()
 }
 
 /// The median, not the mean: one or two stalled slices do not move it.
-pub(super) fn median(samples: &[Duration]) -> Duration {
+pub fn median(samples: &[Duration]) -> Duration {
     let mut sorted = samples.to_vec();
     sorted.sort_unstable();
     sorted[sorted.len() / 2]
+}
+
+/// This thread's CPU time over `work`.
+pub fn spent(work: impl FnOnce()) -> Duration {
+    let start = thread_cpu();
+    work();
+    thread_cpu().saturating_sub(start)
 }
 
 fn thread_cpu() -> Duration {

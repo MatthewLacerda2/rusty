@@ -18,6 +18,7 @@ mod triangulate;
 use glam::Vec3;
 
 pub(crate) use deferred::PolygonBuilds;
+pub use deferred::Rebuilt;
 pub use heights::{HeightCell, STAND_TOLERANCE};
 pub use tree::BvNode;
 

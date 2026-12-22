@@ -61,7 +61,7 @@ pub use offmesh::{LinkEnd, OffMeshLink, OffMeshLinkData, OffMeshLinkKind};
 pub use path::{path_length, NavPath, NavPathStatus, NavRaycastHit};
 pub use poly::PolyRef;
 pub use polymesh::{
-    BvNode, DetailVert, HeightCell, Poly, PolyDetail, PolyVert, TilePolyMesh,
+    BvNode, DetailVert, HeightCell, Poly, PolyDetail, PolyVert, Rebuilt, TilePolyMesh,
     DETAIL_MAX_ERROR_CELLS, MAX_EDGE_ERROR, MAX_POLY_VERTS, NO_NEIGHBOUR, STAND_TOLERANCE,
     TILE_EDGE,
 };

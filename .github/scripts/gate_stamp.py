@@ -24,7 +24,8 @@ neither tree.
                                           `make test`'s parts: stamp `test-<part>`
                                           for each part no entry of `<failed>` names
     gate_stamp.py reset                   start a run's laps
-    gate_stamp.py lap <name>              print `gate-time:` for the time since the last lap
+    gate_stamp.py lap <name>              print `gate-time:` for the time since the last lap, and
+                                          a warning for a test part over `PART_LIMIT`
     gate_stamp.py summary                 print the run's `gates-summary:` line
 
 `end` always exits 0: a gate's verdict is its own exit, never the stamp's.
@@ -45,6 +46,9 @@ DIR = ROOT / "target" / "gates"
 PENDING = DIR / ".begun"
 TIMES = DIR / ".times"  # one `<name> <seconds>` line per lap of the run in progress
 LAST = DIR / ".last"  # when the last lap ended
+#: The seconds past which a part of `make test` is close to a cloud tool call's ten
+#: minutes. A signal: it never fails the run.
+PART_LIMIT = 420
 
 
 def git(*args: str) -> str | None:
@@ -101,6 +105,10 @@ def lap(name: str) -> None:
     except (OSError, ValueError):
         since = now
     record(name, now - since, now)
+    if name.startswith("test-") and now - since > PART_LIMIT:
+        print(f"warning: {name} took over {PART_LIMIT}s: each part of `make test` has to fit one cloud tool "
+              "call of ten minutes (cloud-brief.md, *The container*). If the build was warm, split the "
+              "parts further (`TEST_PARTS` in the Makefile).")
 
 
 def cache_part() -> str:

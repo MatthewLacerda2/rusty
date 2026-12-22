@@ -61,6 +61,7 @@ pub mod snapshot;
 pub mod sound;
 mod state;
 pub mod storage;
+pub mod streaming;
 pub mod text;
 mod text_effects;
 mod text_layout;
@@ -108,7 +109,8 @@ fn register_renderers(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
 fn register_scene(lua: &Lua, ctx: &ApiCtx) -> Reg {
     // sorted: each registrar makes its own global table
     component::register(lua, ctx.scene)?;
-    scene::register(lua, ctx.scene, ctx.scene_path)
+    scene::register(lua, ctx.scene, ctx.scene_path)?;
+    streaming::register(lua, ctx.scene, ctx.scene_path)
 }
 
 pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
