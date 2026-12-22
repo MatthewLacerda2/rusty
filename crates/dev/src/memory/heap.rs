@@ -1,5 +1,5 @@
-//! The allocator's own count, in bytes: the bench's `heap_in_use_mb` and `heap_held_mb`
-//! rows (`bench::scenes::push_host_memory`), and what a memory test's failure message
+//! The allocator's own count, in bytes: the bench's `heap_in_use_mb`, `heap_held_mb` and
+//! `heap_idle_mb` rows (`bench::scenes`), and what a memory test's failure message
 //! prints to say whether a peak was held or in use.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

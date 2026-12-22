@@ -1505,14 +1505,17 @@ every binary's open makes them.
   - `rss_peak_mb`: the process's peak resident memory (`VmHWM`); beside it
     `heap_in_use_mb` and `heap_held_mb`, the allocator's own count at the run's end
     (glibc's `mallinfo2`; absent elsewhere): what live allocations use and what it
-    holds from the system, so a gap between them is freed memory it keeps;
+    holds from the system, so a gap between them is freed memory it keeps.
+    `heap_idle_mb` is what is in use once the GPU has finished the run's frames, what
+    they dropped freed;
   - `stream.count.<what>`: texture mip streaming over the whole run, the load's
     frame included (`docs/api/Texture.md`, *Mip streaming*): `reads` (files read to
     grow or restore a texture, installed or not), `rereads` (installed reads of a
     texture an earlier installed read had already grown: shrunk and grown back),
     `levels_read` (the top levels the installed reads brought back), `read_mb` (the
-    texels they handed over: a compressed cache's levels, or an image decoded whole)
-    and `shrinks` (textures re-made smaller); zero with streaming off;
+    texels they handed over: a compressed cache's levels, or an image decoded whole),
+    `shrinks` (textures re-made smaller) and `in_flight` (reads at the run's end, each
+    holding its texture decoded); zero with streaming off;
   - with a navmesh: `nav_mb` (what it holds in memory: the polygons, the links
     landed on them, the island map), `nav_file_mb` (its saved bytes), `nav_tile_rebuild_ms`
     (the tile with the most polygons rebuilt from the colliders, as a door opening there

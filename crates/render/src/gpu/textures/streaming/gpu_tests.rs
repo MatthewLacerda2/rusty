@@ -68,6 +68,13 @@ pub(super) fn settle(r: &mut Renderer, scene: &Scene, res: u32, maps: &[&MapRef]
     panic!("streaming never settled");
 }
 
+/// [`settle`] with no budget at all, put back after: every streamed level is let go.
+pub(super) fn starve(r: &mut Renderer, scene: &Scene, res: u32, maps: &[&MapRef]) {
+    let budget = std::mem::take(&mut r.quality.texture_streaming.budget_mb);
+    settle(r, scene, res, maps);
+    r.quality.texture_streaming.budget_mb = budget;
+}
+
 #[test]
 fn gpu_a_far_texture_keeps_its_small_mips_and_a_near_one_all() {
     let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
@@ -76,6 +83,13 @@ fn gpu_a_far_texture_keeps_its_small_mips_and_a_near_one_all() {
     r.stream_textures(true);
     let (near, far) = (gradient("stream_near", 64), gradient("stream_far", 64));
     let scene = boxes(&[(&near, 2.0), (&far, 150.0)]);
+    settle(&mut r, &scene, RES, &[&near, &far]);
+    assert_eq!(
+        dropped(&r, &far),
+        0,
+        "the budget has room: nothing is let go"
+    );
+    starve(&mut r, &scene, RES, &[&near, &far]);
     settle(&mut r, &scene, RES, &[&near, &far]);
     assert_eq!(dropped(&r, &near), 0, "near: every level");
     assert!(
@@ -99,7 +113,7 @@ fn gpu_moving_close_brings_the_top_levels_back_within_a_few_frames() {
     r.stream_textures(true);
     let map = gradient("stream_closer", 64);
     let far = boxes(&[(&map, 150.0)]);
-    settle(&mut r, &far, RES, &[&map]);
+    starve(&mut r, &far, RES, &[&map]);
     assert!(dropped(&r, &map) >= 4);
     let near = boxes(&[(&map, 2.0)]);
     let frames = settle(&mut r, &near, RES, &[&map]);
@@ -124,7 +138,7 @@ fn gpu_with_streaming_off_every_texture_and_pixel_is_as_without_it() {
         "a headless renderer streams only when asked"
     );
     r.stream_textures(true);
-    settle(&mut r, &scene, RES, &[&near, &far]);
+    starve(&mut r, &scene, RES, &[&near, &far]);
     assert!(dropped(&r, &far) > 0, "on: the far one shrank");
     r.quality.texture_streaming.active = false;
     settle(&mut r, &scene, RES, &[&near, &far]);
