@@ -637,7 +637,7 @@ bench-scenes: ## Benchmark a project's own scenes. make bench-scenes PROJECT=~/g
 # writing 4 bytes a pixel and one writing the whole hit, each with its rays a second,
 # and a ray's mean instances, nodes and triangles (one pixel in 64, on the CPU twin).
 # A trace is timed on the GPU's timestamps, or on the wall clock where the adapter has none.
-ray-scene: ## The ray-traced tree's size, build and 1080p trace time per scene. make ray-scene PROJECT=<dir> [SCENES=a,b]
+ray-scene: ## The ray-traced tree's size, build and 1080p trace time per scene, in the shader and in hardware. make ray-scene PROJECT=<dir> [SCENES=a,b]
 	@test -n "$(PROJECT)" || { echo "ray-scene: make ray-scene PROJECT=<project dir> [SCENES=a,b]" >&2; exit 1; }
 	cargo run --release --quiet --features dev --bin bench-scenes -- --project $(PROJECT) $(if $(SCENES),--scenes $(SCENES)) --rays out/bench/scenes
 

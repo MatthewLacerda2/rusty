@@ -67,7 +67,7 @@ pub(crate) struct Retained {
     pub render_textures: u64,
     scenes: Vec<(SceneId, RenderScene)>,
     pub residency: residency::Residency,
-    ray_layout: std::cell::OnceCell<wgpu::BindGroupLayout>,
+    pub ray_support: crate::rays::hardware::Support,
     /// Mesh trees a load's warm-up built, taken by the first tree that places them.
     pub ray_meshes: crate::rays::Prebuilt,
 }
@@ -136,10 +136,6 @@ impl Retained {
             named.map(move |(name, m)| (id, name.clone(), m.clone()))
         });
         worn.collect()
-    }
-
-    pub(crate) fn ray_layout(&self, device: &wgpu::Device) -> &wgpu::BindGroupLayout {
-        self.ray_layout.get_or_init(|| crate::rays::layout(device))
     }
 }
 

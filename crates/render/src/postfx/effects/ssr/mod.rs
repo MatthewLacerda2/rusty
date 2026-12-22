@@ -89,7 +89,7 @@ pub(crate) fn run(
     view: &mut RenderView,
     (post, graphics, full): (PostSource, GraphicsSettings, bool),
     at: (glam::Mat4, glam::Vec3, FogUniform),
-    groups: Option<(wgpu::BindGroup, wgpu::BindGroup)>,
+    groups: Option<(crate::rays::Taken, wgpu::BindGroup)>,
 ) -> u64 {
     let params = post
         .volume

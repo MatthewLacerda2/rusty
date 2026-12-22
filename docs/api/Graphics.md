@@ -632,7 +632,12 @@ one none of them confirms is dropped: a lamp one ripple's ray alone reaches show
 The prepass, those rays and their bound are `gpu_passes` `ssr_transparent_rays`, their texels counted in
 `ssr_ray_texels`; with no such translucent in view they do not run. A scene
 whose ray-traced tree is too big for the GPU traces as `"RayMarching"`, said once on the
-console. Its cost is `Debug.Stats().gpu_passes` `ssr_rays` and its texels
+console. Where the GPU has ray tracing hardware, through Vulkan's ray queries, the rays ask it
+instead of walking the tree in the shader: the same hits, culled face by face as the material
+draws, with nothing to set. `Debug.Stats` `ray_tree_hardware` says which one runs, and `make
+bench-scenes SET=render.hardware_rays=false` measures the shader's walk. A mesh's hardware structure is built once with its
+tree; a moving object rebuilds only the movers' small one. If the driver fails to make them,
+the shader walks from then on, said once on the console. Its cost is `Debug.Stats().gpu_passes` `ssr_rays` and its texels
 `ssr_ray_texels`; a load whose volume traces `"Mixed"` builds the static meshes' trees
 in its warm-up. Nothing of it exists under `"RayMarching"`.
 
@@ -646,6 +651,8 @@ costs most):
 | tower-bar | 2 | +0.89 ms | +3.22 ms |
 | cozy-coffee (a café) | 1 | +0.77 ms | +1.51 ms |
 | cozy-coffee | 2 | +0.55 ms | +0.85 ms |
+
+Those are the shader's walk; the hardware's is not measured yet.
 
 The cost is the rays themselves (`ssr_rays`, and `ssr_transparent_rays` for the
 translucents; the march, the resolve and the opaque forward pass do not move, and the

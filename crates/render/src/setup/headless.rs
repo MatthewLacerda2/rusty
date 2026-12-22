@@ -61,13 +61,8 @@ impl Renderer {
 async fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
     let adapter = pick_adapter(instance()).await?;
     let wanted = wgpu::Features::TIMESTAMP_QUERY | super::limits::OPTIONAL;
-    let features = adapter.features() & wanted;
-    let descriptor = wgpu::DeviceDescriptor {
-        required_features: features,
-        required_limits: super::limits::device_limits(),
-        label: Some("Headless Screenshot Device"),
-        ..Default::default()
-    };
+    let descriptor =
+        super::limits::descriptor(&adapter, wanted, Some("Headless Screenshot Device"));
     adapter.request_device(&descriptor).await.ok()
 }
 

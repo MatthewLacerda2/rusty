@@ -8,7 +8,7 @@ use rusty_components::{PostProcessingComponent, RenderMode, SsrTracing};
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::Scene;
 
-fn pool(receive: bool, tune: impl FnOnce(&mut PostProcessingComponent)) -> Scene {
+pub(super) fn pool(receive: bool, tune: impl FnOnce(&mut PostProcessingComponent)) -> Scene {
     let mut s = room(MIRROR, true, tune);
     let floor = s.materials.get_mut("floor").unwrap();
     (floor.render_mode, floor.alpha, floor.receive_ssr) =

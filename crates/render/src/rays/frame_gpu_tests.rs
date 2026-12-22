@@ -29,13 +29,13 @@ fn gpu_a_taken_tree_stays_as_taken_until_the_frame_releases_it() {
         "a static moved mid-frame does not rebuild a held tree"
     );
     assert!(
-        held == taken,
+        held == taken.group,
         "every pass of the frame binds the group it took"
     );
     r.release_rays();
     let (built, next) = rebuilds(&mut r, &scene);
     assert_eq!(built, 1, "the next frame rebuilds it");
-    assert!(next == taken, "in place, under the same group");
+    assert!(next == taken.group, "in place, under the same group");
 }
 
 #[test]

@@ -107,16 +107,16 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   `RenderScene::rays`, rebuilt only after `RayTree::touch` (the hooks that touch the casters)
   left a static object placed or drawn otherwise, or an active camera's culling mask changed,
   and built the first time `Renderer::ray_tree` is asked. A pass tracing every frame takes it
-  with `Renderer::take_rays` before any pass records and holds it until `release_rays` (an
-  upload rewrites nodes a recorded bind group walks); a load's warm-up builds mesh trees ahead
-  (`rays::prebuild`) when its volume traces SSR's *Mixed*. A mesh's tree lives as long as its
-  `GpuMesh`, at its revision. A tree past the device's limits is refused whole (an empty one is
-  bound, `gpu_bytes` 0, said once). A shader imports `rt::trace` (`trace_closest`,
-  `trace_any`, `hit_uvs`) and binds `RayTree::bind_group` at `rays::GROUP`; a hit names the
-  object's slot, so the rest comes from `ObjectData`, and its run's material record slot
-  (`hit_record`, above a face word's cull bits). Only what an opaque material draws of a still,
-  static, shown object is in it (`rays::traced`, `top::Placed::of`); a new way to leave one
-  out goes there, and a path changing a static object without re-deriving it touches the tree.
+  with `Renderer::take_rays` before any pass records and holds it until `release_rays`; a
+  load's warm-up builds mesh trees ahead (`rays::prebuild`) when its volume traces SSR's
+  *Mixed*. A mesh's tree lives as long as its `GpuMesh`, at its revision. A tree past the
+  device's limits is refused whole, said once. A shader imports `rt::trace` and binds the tree
+  at `rays::GROUP`; a hit names the object's slot and its run's material record (`hit_record`).
+  Only what an opaque material draws of a still, static, shown object is in it (`rays::traced`,
+  `top::Placed::of`); a new way to leave one out goes there, and a path changing a static
+  object without re-deriving it touches the tree. With ray queries `rt::trace` asks the GPU's
+  structures (`rays/hardware/`, `rt::query`), else, or after a failure, it walks: a pipeline
+  over it is a `RayPipeline`, picked by the path the tree came with (`rays::Taken`).
   **Rigid moving objects get a second top** (`rays/moving.rs`, SSR's `moving_bind_group`);
   after a whole upload all is written in place, a buffer out of room grown by a GPU copy
   (`rays/place.rs`). `rays/walk.rs` is the shader's CPU twin. A bake's: `rays::bake`.

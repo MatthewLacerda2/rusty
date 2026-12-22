@@ -12,6 +12,7 @@ rusty_core::named_enum! {
         ClusteredLights = "clustered_lights",
         Ssao = "ssao",
         Ssil = "ssil",
+        HardwareRays = "hardware_rays",
     }
 }
 

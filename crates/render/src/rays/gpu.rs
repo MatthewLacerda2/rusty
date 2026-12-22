@@ -2,13 +2,14 @@
 
 use wgpu::util::DeviceExt;
 
+use super::bind::{groups, path_of};
 use super::build::Node;
+use super::hardware::{Blases, Geometry, Path, Structures, Support};
 use super::mesh::{Tri, TriUv};
-use super::top::{Bases, Header, Instance, Layout, Packed, Roots, NONE};
-use crate::gpu::layout_entries::{storage_entry, uniform_entry};
-use crate::gpu::ops::CountedDevice as _;
+use super::top::{Bases, Header, Instance, Layout, Packed, Place, Roots, NONE};
+use crate::scene::MeshHandle;
+use rusty_components::mesh::MeshRevision;
 
-const STAGES: wgpu::ShaderStages = wgpu::ShaderStages::COMPUTE.union(wgpu::ShaderStages::FRAGMENT);
 const WRITTEN: wgpu::BufferUsages = wgpu::BufferUsages::UNIFORM.union(wgpu::BufferUsages::COPY_DST);
 #[cfg(not(test))]
 const HEADER_USAGE: wgpu::BufferUsages = WRITTEN;
@@ -18,16 +19,6 @@ pub(super) const STORAGE: wgpu::BufferUsages = wgpu::BufferUsages::STORAGE
     .union(wgpu::BufferUsages::COPY_DST)
     .union(wgpu::BufferUsages::COPY_SRC);
 pub(super) const NODE: u64 = std::mem::size_of::<Node>() as u64;
-
-/// `rt::trace`'s group: the header, then the nodes, triangles, UVs, instances and faces.
-pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    let mut entries = vec![uniform_entry(0, STAGES)];
-    entries.extend((1..6).map(|b| storage_entry(b, STAGES)));
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Ray Tree"),
-        entries: &entries,
-    })
-}
 
 /// `group` walks the static top alone, `moving_group` both. Nodes: mesh trees, the static
 /// top's slot, movers' mesh trees, the moving top.
@@ -49,6 +40,14 @@ pub(super) struct GpuTree {
     pub(super) after: Bases,
     pub(super) tris_used: u32,
     pub(super) moving_written: bool,
+    pub(super) hardware: Option<Structures>,
+}
+
+/// What the hardware's structures need beside the packing.
+pub(super) struct Feed {
+    pub meshes: Vec<(MeshHandle, MeshRevision)>,
+    pub kept: Blases,
+    pub places: [Vec<Place>; 2],
 }
 
 /// The first buffer past the device's limit.
@@ -101,7 +100,7 @@ fn bytes<T>(items: usize) -> u64 {
     (items.max(1) * std::mem::size_of::<T>()) as u64
 }
 
-pub(super) type Gpu<'a> = (&'a wgpu::Device, &'a wgpu::Queue, &'a wgpu::BindGroupLayout);
+pub(super) type Gpu<'a> = (&'a wgpu::Device, &'a wgpu::Queue, &'a Support);
 
 /// Items past the packing.
 #[derive(Clone, Copy, Debug, Default)]
@@ -129,8 +128,8 @@ impl Room {
 fn buffer<T: bytemuck::Pod>(
     device: &wgpu::Device,
     label: &str,
-    items: &[T],
-    room: usize,
+    (items, room): (&[T], usize),
+    usage: wgpu::BufferUsages,
 ) -> wgpu::Buffer {
     let mut all = items.to_vec();
     all.resize(
@@ -140,7 +139,7 @@ fn buffer<T: bytemuck::Pod>(
     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some(label),
         contents: bytemuck::cast_slice(&all),
-        usage: STORAGE,
+        usage,
     })
 }
 
@@ -159,12 +158,21 @@ fn statics(header: Header) -> Header {
     }
 }
 
+/// The triangles', which the hardware's structures are built from.
+pub(super) fn tri_usage(path: Path) -> wgpu::BufferUsages {
+    match path {
+        Path::Shader => STORAGE,
+        Path::Hardware => STORAGE.union(wgpu::BufferUsages::BLAS_INPUT),
+    }
+}
+
 impl GpuTree {
-    /// Refused whole past the limit.
+    /// Refused whole past the limit; the hardware's path is asked by a `feed`.
     pub(super) fn whole(
         gpu: Gpu,
         p: &Packed,
         (at, roots): (Layout, Roots),
+        feed: Option<Feed>,
     ) -> Result<Self, Refused> {
         let device = gpu.0;
         let room = Room::of(p, at);
@@ -179,26 +187,51 @@ impl GpuTree {
             ("faces", bytes::<u32>(p.faces.len() + room.faces)),
         ];
         fits(device, &sizes)?;
-        Ok(Self::upload(gpu, p, (at, room), roots))
+        Ok(Self::upload(gpu, p, (at, room), (roots, feed)))
     }
 
     /// Bound in place of a refused tree.
     pub(super) fn empty(gpu: Gpu) -> Self {
         let at = (Layout::default(), Room::default());
-        Self::upload(gpu, &Packed::empty(), at, Roots::new())
+        Self::upload(gpu, &Packed::empty(), at, (Roots::new(), None))
     }
 
-    fn upload(gpu: Gpu, p: &Packed, (at, room): (Layout, Room), roots: Roots) -> Self {
-        let (device, _, layout) = gpu;
-        let nodes = buffer(device, "Ray Tree Nodes", &p.nodes, room.nodes);
-        let tris = buffer(device, "Ray Tree Triangles", &p.tris, room.tris);
-        let uvs = buffer(device, "Ray Tree UVs", &p.uvs, room.tris);
-        let instances = buffer(device, "Ray Tree Instances", &p.instances, room.instances);
-        let faces = buffer(device, "Ray Tree Faces", &p.faces, room.faces);
+    fn upload(
+        gpu: Gpu,
+        p: &Packed,
+        (at, room): (Layout, Room),
+        (roots, feed): (Roots, Option<Feed>),
+    ) -> Self {
+        let (device, queue, support) = gpu;
+        let path = feed.as_ref().map_or(Path::Shader, |_| Path::Hardware);
+        let sized = (&p.nodes[..], room.nodes);
+        let nodes = buffer(device, "Ray Tree Nodes", sized, STORAGE);
+        let sized = (&p.tris[..], room.tris);
+        let tris = buffer(device, "Ray Tree Triangles", sized, tri_usage(path));
+        let uvs = buffer(device, "Ray Tree UVs", (&p.uvs, room.tris), STORAGE);
+        let sized = (&p.instances[..], room.instances);
+        let instances = buffer(device, "Ray Tree Instances", sized, STORAGE);
+        let faces = buffer(device, "Ray Tree Faces", (&p.faces, room.faces), STORAGE);
+        let hardware = feed.and_then(|feed| {
+            let geometry = Geometry {
+                tris: &tris,
+                roots: &roots,
+                joined: &feed.meshes,
+            };
+            let [statics, movers] = &feed.places;
+            let gpu = (device, queue);
+            support.held(Structures::whole(
+                gpu,
+                geometry,
+                feed.kept,
+                [statics, movers],
+            ))
+        });
         let header = header_buffer(device, "Ray Tree Header", statics(p.header));
         let moving_header = header_buffer(device, "Ray Tree Moving Header", p.header);
         let storage = [&nodes, &tris, &uvs, &instances, &faces];
-        let (group, moving_group) = groups(device, layout, (&header, &moving_header), storage);
+        let headers = (&header, &moving_header);
+        let (group, moving_group) = groups(gpu, headers, storage, hardware.as_ref());
         Self {
             header,
             moving_header,
@@ -215,7 +248,25 @@ impl GpuTree {
             after: at.moving,
             tris_used: p.tris.len() as u32,
             moving_written: true,
+            hardware,
         }
+    }
+
+    pub(super) fn path(&self) -> Path {
+        path_of(self.hardware.as_ref())
+    }
+
+    pub(super) fn regroup(&mut self, gpu: Gpu) {
+        let storage = [
+            &self.nodes,
+            &self.tris,
+            &self.uvs,
+            &self.instances,
+            &self.faces,
+        ];
+        let headers = (&self.header, &self.moving_header);
+        let hardware = self.hardware.as_ref();
+        (self.group, self.moving_group) = groups(gpu, headers, storage, hardware);
     }
 
     #[cfg(test)]
@@ -242,30 +293,4 @@ impl GpuTree {
         ];
         all.iter().map(|b| b.size()).sum()
     }
-}
-
-pub(super) fn groups(
-    device: &wgpu::Device,
-    layout: &wgpu::BindGroupLayout,
-    (header, moving_header): (&wgpu::Buffer, &wgpu::Buffer),
-    storage: [&wgpu::Buffer; 5],
-) -> (wgpu::BindGroup, wgpu::BindGroup) {
-    let group = |label, header: &wgpu::Buffer| {
-        let entries: Vec<wgpu::BindGroupEntry> = (0..)
-            .zip(std::iter::once(header).chain(storage))
-            .map(|(binding, b)| wgpu::BindGroupEntry {
-                binding,
-                resource: b.as_entire_binding(),
-            })
-            .collect();
-        device.counted_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some(label),
-            layout,
-            entries: &entries,
-        })
-    };
-    (
-        group("Ray Tree", header),
-        group("Ray Tree With Moving", moving_header),
-    )
 }
