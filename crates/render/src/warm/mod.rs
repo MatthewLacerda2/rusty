@@ -125,32 +125,13 @@ impl Renderer {
                 }
                 true
             }
-            Item::Shader(name) => match &mut warming.compiling {
-                Some(compiling) => self.surface_shaders.install_ahead(compiling, name),
-                None => true,
-            },
-            Item::Material(name) => {
-                self.warm_material(&data.materials[name]);
-                true
-            }
-            Item::RenderTexture(path, size) => {
-                self.spare_render_texture(path, *size);
-                true
-            }
-            Item::UiTexture(map) => {
-                self.warm_ui_texture(&map.clone());
-                true
-            }
-            Item::Records { objects, materials } => {
-                self.warm_records(*objects, *materials);
-                true
-            }
             Item::Lightmaps => {
                 let set = &data.lightmaps;
                 let lists = [&set.pages[..], &set.directions[..], &set.masks[..]];
                 (self.retained.residency).warmed_lightmaps(&warming.token, lists);
                 (self.lightmaps).warm(&self.device, (&self.queue, &self.staging), lists)
             }
+            item => self.first_use(data, item, warming.compiling.as_mut()),
         }
     }
 

@@ -46,7 +46,7 @@ fn level(shader: &str) -> String {
         scene
             .world
             .set_mesh(id, primitive_mesh_component(Primitive::Box));
-        let worn = MaterialComponent::new(&format!("mapped_{}", n % MAPS));
+        let worn = MaterialComponent::new(format!("mapped_{}", n % MAPS));
         scene.world.set_material(id, Some(worn));
     }
     let canvas = scene.add_entity("Canvas".into());

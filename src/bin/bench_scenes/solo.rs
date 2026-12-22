@@ -21,7 +21,7 @@ pub fn load_one(run: &Run, scene: &str, file: &Path) {
     scenes::load::write(file, &load).unwrap_or_else(|e| fail(&e));
 }
 
-/// `make level-change`: each scene loaded over itself in Play, its rows alone.
+/// `make level-change`: each scene loaded over itself.
 pub fn level_changes_all(run: &Run, names: &[String]) {
     use rusty::shell::editor::capture::bench;
     for scene in names {
