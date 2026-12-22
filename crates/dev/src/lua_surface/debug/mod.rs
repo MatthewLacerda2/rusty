@@ -1,6 +1,7 @@
 mod audio;
 mod draw;
 mod frame_log;
+mod hardware_rays;
 
 use mlua::{Lua, Table};
 
@@ -22,6 +23,7 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     audio::register(lua, &table, ctx)?;
     draw::register(lua, &table, ctx.scene)?;
     frame_log::register(lua, &table, ctx)?;
+    hardware_rays::register(lua, &table, ctx.application)?;
 
     lua.globals().set("Debug", table).map_err(|e| e.to_string())
 }
