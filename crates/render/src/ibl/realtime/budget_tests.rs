@@ -90,3 +90,19 @@ fn gpu_an_inactive_budget_renders_nothing_and_keeps_the_cubes() {
     assert_eq!(shown(&r, 0), Some(kept), "the last cube it finished");
     assert_eq!(shown(&r, 1), None, "never finished one: the sky");
 }
+
+#[test]
+fn gpu_a_probe_with_no_room_among_the_cubes_is_not_counted_waiting() {
+    let Some(mut r) = uncompressed() else {
+        return;
+    };
+    let mut scene = three();
+    // Past a zero budget only the nearest is kept.
+    scene.lighting_settings.reflections.budget_mb = 0;
+    frame(&mut r, &scene);
+    ask(&scene, 0);
+    ask(&scene, 2);
+    frame(&mut r, &scene);
+    let c = r.frame_counters;
+    assert_eq!((c.realtime_probes_waiting, c.history_passes), (0, 0));
+}

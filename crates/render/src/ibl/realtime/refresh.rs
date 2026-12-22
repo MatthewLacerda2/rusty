@@ -102,7 +102,7 @@ impl Renderer {
         if self.realtime_probes.live.is_empty() {
             return;
         }
-        let probes = self.bindable_probes(scene).into_owned();
+        let probes = self.bindable_probes(scene);
         self.mark_due(scene, &probes, &asked);
         let budget = self.quality.realtime_reflection_probes;
         let mut worked = Vec::new();
@@ -113,7 +113,13 @@ impl Renderer {
         } else {
             self.realtime_probes.job = None;
         }
-        let waits = |l: &&Live| l.since.is_some() && l.fade.is_none() && !worked.contains(&l.index);
+        // A non-resident probe waits for no budget.
+        let waits = |l: &&Live| {
+            l.since.is_some()
+                && l.fade.is_none()
+                && !worked.contains(&l.index)
+                && self.holds_slot(l)
+        };
         let waiting = self.realtime_probes.live.iter().filter(waits).count();
         self.realtime_probes.stats.waiting = waiting as u32;
         self.realtime_probes.stats.pending = budget.active
@@ -258,7 +264,6 @@ mod tests {
 
     #[test]
     fn each_refresh_mode_renders_when_unity_does() {
-        // (mode, rendered, shown, asked) → due
         let cases = [
             (EveryFrame, true, true, false, true),
             (OnAwake, false, false, false, true),
