@@ -82,7 +82,8 @@ fn past_the_free_memory_a_bake_is_refused_unless_asked_to_ignore_it() {
         for part in [
             "about 4.0 GB",
             "3.0 GB Card has free",
-            "peak (the scene's ray tree 3.0 GB",
+            "peak (the scene's ray tree 3.0 GB, the driver 1.0 GB, ",
+            "a pass's texels 0 MB",
             "fewer static triangles",
             "lightmapper = \"CPU\"",
             "ignoreVramWarning = true",

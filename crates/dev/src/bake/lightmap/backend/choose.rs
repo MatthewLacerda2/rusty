@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use crate::bake::progress::format::gb;
+use crate::bake::progress::format;
 use rusty_render::rays::bake::backend::{GpuFacts, VramEstimate};
 use rusty_scene::lighting::bake_status::BakeAsk;
 use rusty_scene::lighting::settings::{BakeSettings, Lightmapper};
@@ -116,6 +116,14 @@ pub fn choose(
             &has,
             ", or ask again with { ignoreVramWarning = true } to bake on the GPU anyway",
         )),
+    }
+}
+
+/// In MB under a gigabyte, where a small bake's parts would all read 0.0 GB.
+fn gb(bytes: u64) -> String {
+    match bytes < 1 << 30 {
+        true => format!("{} MB", bytes.div_ceil(1 << 20)),
+        false => format::gb(bytes),
     }
 }
 
