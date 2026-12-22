@@ -39,7 +39,7 @@ impl NavigationGraph {
         if pending.is_empty() {
             return;
         }
-        self.rebuild_over(scene, &pending);
+        self.rebuild_over(scene, &pending, &mut |_| {});
         let rebuilt = pending.iter().map(|&r| self.polygon_rect(r)).collect();
         let builds = &mut self.polygon_builds;
         builds.revision = builds.revision.wrapping_add(1);

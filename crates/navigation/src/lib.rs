@@ -48,7 +48,7 @@ pub use areas::{
 };
 pub use astar::MAX_SEARCH_NODES;
 pub use bake::{
-    baked_fingerprint, first_saved_height, CellFrame, CellGrid, CellRect, Rebake, Start,
+    baked_fingerprint, first_saved_height, CellFrame, CellGrid, CellRect, Phase, Rebake, Start,
 };
 pub use bounds::{bake_collider_ids, NavBounds};
 pub use flood::{Flood, FloodSearch};

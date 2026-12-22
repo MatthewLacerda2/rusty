@@ -1,6 +1,7 @@
 mod bake;
 mod changes;
 mod doorway;
+mod heights;
 mod pieces;
 mod saved;
 mod shapes;

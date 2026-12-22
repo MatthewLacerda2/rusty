@@ -45,7 +45,9 @@ change dirties the cells its old and new footprints cover; the tiles those cells
 agent-radius erosion's reach around them) touch are
 **rebuilt from the colliders**: their spans are rasterised for the rebuild and dropped once
 the polygons exist (Recast's rebuild, without Detour's tile cache). The result is exactly the
-navmesh a full bake of the scene would give. An agent re-plans only when its path crosses a
+navmesh a full bake of the scene would give. Every tile touched is rebuilt in that tick, so the
+cost follows their number: a door inside one tile rebuilds one, a door within the agent's
+radius of a border two, by a tile's corner four. An agent re-plans only when its path crosses a
 rebaked cell, and a path search held across ticks carries on unless a tile it reached came
 out different, so a door opening and closing every few ticks never starves a search
 elsewhere. A tick where no static entity changed skips the static colliders (the
