@@ -99,7 +99,7 @@ fn an_empty_panorama_scene_bakes_the_skys_light() {
 }
 
 #[test]
-fn the_scenes_bounces_and_multiplier_reach_the_trace() {
+fn the_scenes_seed_and_multiplier_reach_the_trace() {
     let with = |edit: fn(&mut rusty_scene::lighting::settings::BakeSettings)| {
         let mut scene = floor_scene(Some(LightMode::Mixed));
         edit(&mut scene.lighting_settings.lightmaps);
@@ -109,8 +109,26 @@ fn the_scenes_bounces_and_multiplier_reach_the_trace() {
     assert_eq!(as_set, with(|_| {}), "a re-bake writes the same bytes");
     assert_ne!(as_set, with(|s| s.light_probe_sample_multiplier = 1));
     assert_ne!(as_set, with(|s| s.seed = 9));
-    // An empty floor under a lamp has nothing to bounce twice off.
-    assert_eq!(with(|s| s.bounces = 1).eval(Vec3::Y), Vec3::ZERO);
+}
+
+#[test]
+fn the_scenes_bounces_reach_the_trace() {
+    let down = |bounces| {
+        let mut scene = floor_scene(Some(LightMode::Mixed));
+        let floor = scene.world.find_by_name("Floor").unwrap();
+        let ceiling = scene.add_entity("Ceiling".into());
+        let mesh = scene.world.mesh(floor).map(|m| m.clone());
+        scene.world.set_mesh(ceiling, mesh);
+        scene.world.set_static(ceiling, true);
+        {
+            let mut t = scene.world.transform_mut(ceiling).unwrap();
+            (t.position, t.scale) = (Vec3::new(0.0, 5.0, 0.0), Vec3::new(20.0, 1.0, 20.0));
+        }
+        scene.lighting_settings.lightmaps.bounces = bounces;
+        bake(scene).eval(Vec3::NEG_Y).x
+    };
+    let (one, five) = (down(1), down(5));
+    assert!(five > one * 1.1, "one {one}, five {five}");
 }
 
 #[test]
