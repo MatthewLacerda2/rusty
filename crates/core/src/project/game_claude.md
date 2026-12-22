@@ -25,6 +25,13 @@ matches its use (`{ mesh = "plane", repeats = 3 }` for a wall or floor, the sphe
 cube for a prop) and open the PNG. Pass `repeats` to see it tile; leave it out to see
 its real scale.
 
+**A large world streams in pieces.** Cut a scene with `Editor.SplitScene(path, cell)`,
+then in Play `Streaming.Open` its `*.world.json` and set `Streaming.SetRange` (load,
+unload) in metres. Point `Streaming.SetSource` at the player on a later step, once the
+base has loaded. The player must be in the base or spawned at run time: a player with
+a `Collider` is cut into a piece by the split. Pieces the source is not near are
+absent, so a script must not assume one exists; `docs/api/Streaming.md` has the rules.
+
 This file is the game's: the engine wrote it once and never touches it again.
 
 ## This game
