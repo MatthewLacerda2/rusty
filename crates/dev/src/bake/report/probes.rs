@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 
 use super::{entity_name, point, Kind, Report, Stages, TOP};
 use crate::bake::steps::Stage;
+use rusty_components::mesh::Vertex;
 use rusty_scene::lighting::probe::{ProbeVolume, BLEND_PROBES};
 use rusty_scene::Scene;
 
@@ -133,6 +134,7 @@ pub fn scene_fingerprint(scene: &Scene) -> u64 {
             Some((print, _)) => hash.write(&print.to_le_bytes()),
             None => raw_geometry(scene, id, &mut hash),
         }
+        vertex_colors(scene, id, &mut hash);
         let slots = world.material(id).map_or(1, |m| m.materials.len().max(1));
         for slot in 0..slots {
             let material = scene.material_entry_at(id, slot).map(|(_, m)| m);
@@ -173,6 +175,19 @@ fn raw_geometry(scene: &Scene, id: u32, hash: &mut rusty_core::hash::Content) {
             .for_each(|v| hash.write(bytemuck::cast_slice(&v.position)));
         hash.write(bytemuck::cast_slice(&mesh.indices));
     }
+}
+
+/// By corner, as the occlusion print reads positions, and with the alpha, which cuts a Cutout. A
+/// white mesh writes nothing: it draws as one without colours.
+fn vertex_colors(scene: &Scene, id: u32, hash: &mut rusty_core::hash::Content) {
+    let Some(mesh) = scene.world.mesh(id) else {
+        return;
+    };
+    if mesh.vertices.iter().all(|v| v.color == Vertex::WHITE) {
+        return;
+    }
+    let corners = mesh.indices.iter().map(|&i| mesh.vertices.get(i as usize));
+    corners.for_each(|v| hash.write(&v.map_or(Vertex::WHITE, |v| v.color)));
 }
 
 pub fn keyed(scene_print: u64, keys: &str) -> u64 {

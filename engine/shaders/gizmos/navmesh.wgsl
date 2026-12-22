@@ -3,7 +3,7 @@
 // draw's tint. `render::draw::overlays::navmesh` draws it in the editor's handles pass, through the
 // forward pipeline layout, alpha-blended without writing depth.
 //
-// The vertex is a bare position (12 bytes, not the 88 of a mesh `Vertex`): a
+// The vertex is a bare position (12 bytes, not the 92 of a mesh `Vertex`): a
 // Dust2-sized navmesh is hundreds of thousands of quads.
 
 #import forward::bindings::{camera, draw, material}

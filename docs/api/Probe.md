@@ -87,8 +87,8 @@ bright (one past what a float holds is dropped, never spread through the SH).
 - **What the rays do not see:** a `Transparent` surface (light passes it untinted, and its
   emission is not baked), a skinned mesh, a static mesh that also carries a `Light`, and the
   back of a face, which reads black whatever its `render_face`. A surface bounces and emits
-  its material's average colour, and one with a surface shader its material's own colours,
-  not what the shader draws. The lightmaps share every one of these.
+  its material's average colour (the bounce times the mesh's vertex colours), and one with a
+  surface shader its material's own colours, not what the shader draws. The lightmaps share every one of these.
 - **A `Cutout` surface is a solid sheet to them**, holes included, as it is to the
   lightmaps: a static chain-link fence or leaf-card canopy stops all the light that should
   come through its holes, so a dynamic object behind it is too dark. A fence or canopy that

@@ -410,10 +410,11 @@ which caches it, #1973). What it buys over `cargo test`:
   test` goes on the same way across its runs (nextest and doctests, both feature
   sets), and fails at the end if any did.
 - **In parts that each fit one cloud tool call**: `make test PART=<part>` runs one of
-  `default` (the default suite), `dev1` to `dev4` (the `dev` suite by nextest's
-  `--partition count:k/4`, CI's four `dev` shards one for one: a red `build-test
-  (dev, k/4)` re-runs as `PART=dev<k>`) and `doc` (both doctest runs);
-  plain `make test` runs them all.
+  `default` (the default suite), `dev1` to `dev8` (the `dev` suite by nextest's
+  `--partition count:k/8`, two parts to each of CI's four `dev` shards: a red
+  `build-test (dev, k/4)` re-runs as parts `dev<k>` and `dev<k+4>`) and `doc` (both
+  doctest runs); plain `make test` runs them all. A part that took over 420 s prints
+  a warning (a signal, not a gate), since a cloud tool call ends at ten minutes.
 - **A hang is named, not waited out**: a test is flagged SLOW after 60 s and killed
   after 5 min.
 - **A fixed proptest seed in the gates, a random one in exploring** (#1800, #1852).
@@ -672,6 +673,15 @@ under `tests/gpu/` fails rather than skips, and
 `dev::capture::capture_required_tests::gpu_capture_renders_when_required` fails if a
 capture path wrongly reports no adapter. Without the variable (any local machine)
 the skip contract above is unchanged.
+
+**A software adapter holds reflection cubes as half floats** (`reflection_probes::gpu::cube_format`),
+not the BC6H a real GPU gets: lavapipe takes minutes to compile the realtime probes'
+encoder, 2 to 3 on CI's runners and past nextest's 300 s kill on some cloud machines. A
+test about BC6H asks for it (`ProbeArray::force_bc6h`). The one that runs the encoder,
+`gpu_a_realtime_capture_matches_the_bake_per_face_and_mip`, waits for it where
+`RUSTY_REQUIRE_GPU=1`; elsewhere it stops after a minute and prints `[gpu] SKIPPED: BC6H
+encoding is not tested here`, which nextest shows on a passing run
+(`test_gpu::slow::skip_past`).
 
 **OIDN tests skip the same way** (#1884): the lightmap denoiser's tests
 (`dev::bake::denoise::tests` and `bake_tests`) need Open Image Denoise installed and skip without it.

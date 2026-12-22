@@ -98,6 +98,10 @@ pub fn geometry(mesh: &MeshComponent) -> u64 {
         let floats = v.position.iter().chain(&v.normal).chain(&v.lightmap_uv);
         floats.for_each(|f| hash.write(&f.to_bits().to_le_bytes()));
     }
+    // Only where a colour tints, so an uncoloured mesh keeps the print it was baked with.
+    if mesh.has_vertex_colors() {
+        (mesh.vertices.iter()).for_each(|v| hash.write(&v.color[..3]));
+    }
     mesh.indices
         .iter()
         .for_each(|i| hash.write(&i.to_le_bytes()));

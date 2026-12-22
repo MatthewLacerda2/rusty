@@ -158,13 +158,13 @@ impl Tracer<'_> {
         let Some(hit) = self.rays.closest(point, dir, T_MIN, f32::MAX) else {
             return self.sky(dir);
         };
-        let Some((at, normal, m)) = self.surface(&hit, dir) else {
+        let Some((at, normal, albedo)) = self.surface(&hit, dir) else {
             return Vec3::ZERO;
         };
         let glow = self.glow(&hit, point, dir, SPHERE_PDF, |k| lamps.chance(k));
         let lit = self.next_event(at, normal, (true, bounces > 1), rng, picks);
-        let (further, _) = self.walk((at, normal, m.albedo), 1..bounces, rng, picks);
-        glow + clamp_indirect(m.albedo * lit.0 / PI + further)
+        let (further, _) = self.walk((at, normal, albedo), 1..bounces, rng, picks);
+        glow + clamp_indirect(albedo * lit.0 / PI + further)
     }
 }
 

@@ -1,7 +1,10 @@
-//! A ray hit reads its material's base colour and emissive maps from the packed array.
+//! A ray hit reads its material's base colour and emissive maps from the packed array, and
+//! its mesh's vertex colours from the tree.
 
-use super::super::fixture::MIRROR;
-use super::{mean, room, shot};
+use super::super::fixture::{place, MIRROR};
+use super::{mean, room, shot, ABOVE};
+use glam::Vec3;
+use rusty_scene::Scene;
 
 pub(super) fn green_map() -> String {
     let img = image::RgbaImage::from_pixel(8, 8, image::Rgba([20, 220, 20, 255]));
@@ -51,5 +54,46 @@ fn gpu_mixed_shades_a_hit_with_its_emissive_map() {
     assert!(
         mapped[1] > mapped[0] + 20 && mapped[1] > mapped[2] + 20,
         "the green map masks the glow: {mapped:?}"
+    );
+}
+
+/// The room, its cube white and lit, each vertex coloured by its local x.
+fn coloured(color: impl Fn(f32) -> [u8; 4]) -> Scene {
+    let mut s = room(MIRROR, true, |_| {});
+    let cube = s.materials.get_mut("cube").unwrap();
+    (cube.emissive, cube.base_color) = ([0.0; 3], [1.0; 3]);
+    let id = s.find_entity_by_name("Cube").unwrap();
+    // Narrow enough for the reflection to show both ends of a gradient along x.
+    place(&mut s, id, ABOVE, Vec3::new(1.5, 1.0, 4.0));
+    crate::test_gpu::paint(&mut s, id, |v| color(v.position[0]));
+    s
+}
+
+#[test]
+fn gpu_mixed_shades_a_hit_with_its_vertex_colour_as_with_a_base_colour() {
+    let Some(mut r) = super::super::fixture::renderer() else {
+        return;
+    };
+    let vertex = mean(&shot(&mut r, &coloured(|_| [230, 102, 26, 255])));
+    let mut tinted = coloured(|_| [255; 4]);
+    tinted.materials.get_mut("cube").unwrap().base_color = [230.0, 102.0, 26.0].map(|c| c / 255.0);
+    let tint = mean(&shot(&mut r, &tinted));
+    let [left, right] = super::metallic::halves(&shot(
+        &mut r,
+        &coloured(|x| {
+            if x < 0.0 {
+                [0, 255, 0, 255]
+            } else {
+                [0, 0, 255, 255]
+            }
+        }),
+    ));
+    eprintln!("[ssr] mixed vertex colour {vertex:?}, base {tint:?}; {left:?} | {right:?}");
+    assert!(tint[0] > tint[2] + 10, "the tint shows: {tint:?}");
+    let near = |c: usize| (vertex[c] - tint[c]).abs() <= 1;
+    assert!((0..3).all(near), "{vertex:?} against {tint:?}");
+    assert!(
+        left[1] > right[1] + 5 && right[2] > left[2] + 15,
+        "green to blue along x: {left:?} | {right:?}"
     );
 }

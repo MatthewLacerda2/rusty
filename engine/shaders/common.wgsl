@@ -274,6 +274,7 @@ struct VertexInput {
     @location(4) joint_weights: vec4<f32>,
     @location(5) tangent: vec4<f32>,
     @location(6) lightmap_uv: vec2<f32>,
+    @location(7) color: vec4<f32>,
 };
 
 fn blend_joints(

@@ -148,4 +148,6 @@ mod unread_tests;
 #[cfg(test)]
 mod validity_tests;
 #[cfg(test)]
+mod vertex_color_tests;
+#[cfg(test)]
 mod view_tests;

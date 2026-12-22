@@ -1,7 +1,7 @@
 //! A GPU bake's peak memory, counted before anything is built; it errs high.
 
 use super::super::super::build::Node;
-use super::super::{BakeRunData, BakeTri};
+use super::super::{BakeRunData, BakeTri, Corner};
 use super::gather::paths::{settings_chunk, PathTexel};
 use super::lamps::Lamp;
 use super::packing::{chunk, params, Lit, Texel};
@@ -15,7 +15,7 @@ const DEVICE: u64 = 256 << 20;
 
 /// Bytes, each buffer counted with its staging copy:
 ///
-/// - `tree`: a triangle and its normals, two nodes a triangle (one fewer in fact); each run;
+/// - `tree`: a triangle and its corners, two nodes a triangle (one fewer in fact); each run;
 /// - `lights`: each light for both shaders; an emitter a glowing run, and its triangles;
 /// - `texels`: a chunk each of the direct and gather passes: in, out and read back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,7 +55,7 @@ impl VramEstimate {
         let largest = buffers.into_iter().max_by_key(|b| b.1);
         Self {
             tree: size(tris, size_of::<BakeTri>())
-                + size(tris, size_of::<[f32; 9]>())
+                + size(tris, size_of::<[Corner; 3]>())
                 + size(2 * tris, size_of::<Node>())
                 + size(runs, size_of::<BakeRunData>()),
             lights: 2 * size(lamps.len() as u64, size_of::<Lamp>())

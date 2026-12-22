@@ -3,6 +3,7 @@
 
 #define_import_path forward::shadow_caster
 
+#import forward::bindings::{s_diffuse, t_diffuse}
 #import forward::mapping
 
 struct ShadowLight {
@@ -14,9 +15,9 @@ struct ShadowLight {
 var<uniform> shadow_light: ShadowLight;
 
 // One caster: its world matrix, where its joint palette starts in `bones` (0, the shared
-// identity, for a mesh with no skin), and its cutout alpha test: the albedo map's alpha when
-// `use_texture == 1` (a cutout's tint alpha is always 1), read where its material's `mapping`
-// puts it, clipped below `alpha_cutoff` (0 for a material that does not clip).
+// identity, for a mesh with no skin), and its cutout alpha test: the vertex colour's alpha, by
+// the albedo map's when `use_texture == 1` (a cutout's tint alpha is always 1), read where its
+// material's `mapping` puts it, clipped below `alpha_cutoff` (0 for one that does not clip).
 // Mirrors `CasterData` (crates/render/src/passes/shadows/casters/buffer.rs) byte-for-byte.
 struct Caster {
     model: mat4x4<f32>,
@@ -33,3 +34,11 @@ struct Caster {
 // (and material, when it clips), indexed by `instance_index`.
 @group(3) @binding(3)
 var<storage, read> casters: array<Caster>;
+
+fn clip_caster(caster: Caster, uv: vec2<f32>, world: vec3<f32>, normal: vec3<f32>, vertex_alpha: f32) {
+    // Sampled whatever `use_texture` says: it is per instance, so a branch on it is not uniform.
+    let texel = mapping::sample_any(t_diffuse, s_diffuse, caster.terms, uv, world, normalize(normal)).a;
+    if (select(1.0, texel, caster.use_texture == 1u) * vertex_alpha < caster.alpha_cutoff) {
+        discard;
+    }
+}

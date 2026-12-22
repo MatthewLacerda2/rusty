@@ -1,6 +1,7 @@
 use glam::{Vec2, Vec3};
 
 pub use super::lights::{BakeLight, LightShape};
+use rusty_components::mesh::Vertex;
 use rusty_components::{ReceiveGi, ShadowCasting};
 use rusty_scene::Scene;
 
@@ -12,6 +13,7 @@ pub struct BakeMesh {
     pub positions: Vec<Vec3>,
     pub normals: Vec<Vec3>,
     pub lightmap_uvs: Vec<Vec2>,
+    pub colors: Vec<[u8; 4]>,
     pub indices: Vec<u32>,
     pub runs: Vec<BakeRun>,
     pub cast_shadows: ShadowCasting,
@@ -26,6 +28,7 @@ impl Default for BakeMesh {
             positions: Vec::new(),
             normals: Vec::new(),
             lightmap_uvs: Vec::new(),
+            colors: Vec::new(),
             indices: Vec::new(),
             runs: Vec::new(),
             cast_shadows: ShadowCasting::default(),
@@ -52,6 +55,10 @@ impl BakeMesh {
 
     pub fn texel_density(&self, edge: u32) -> Option<f32> {
         super::raster::world_per_uv(&self.surface()).map(|w| edge as f32 / w)
+    }
+
+    pub fn color_at(&self, vertex: usize) -> [u8; 4] {
+        self.colors.get(vertex).copied().unwrap_or(Vertex::WHITE)
     }
 
     pub fn run_at(&self, index: u32) -> &BakeRun {

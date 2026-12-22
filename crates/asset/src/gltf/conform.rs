@@ -85,7 +85,7 @@ fn check(document: &gltf::Document) -> Result<(), String> {
         for primitive in mesh.primitives() {
             let at = format!("mesh {} primitive {}", mesh.index(), primitive.index());
             for (semantic, accessor) in primitive.attributes() {
-                if let Some((dims, types)) = attribute_shape(&semantic) {
+                if let Some((dims, types)) = attribute_shape(&semantic, accessor.dimensions()) {
                     fits(&accessor, dims, types, &format!("{at} {semantic:?}"))?;
                 }
             }
@@ -131,11 +131,16 @@ fn check(document: &gltf::Document) -> Result<(), String> {
 }
 
 /// `None` for an attribute the import never reads.
-fn attribute_shape(semantic: &Semantic) -> Option<(Dimensions, &'static [DataType])> {
+fn attribute_shape(
+    semantic: &Semantic,
+    got: Dimensions,
+) -> Option<(Dimensions, &'static [DataType])> {
     Some(match semantic {
         Semantic::Positions | Semantic::Normals => (Dimensions::Vec3, &[F32]),
         Semantic::Tangents => (Dimensions::Vec4, &[F32]),
         Semantic::TexCoords(0 | 1) => (Dimensions::Vec2, &[F32, U8, U16]),
+        Semantic::Colors(0) if got == Dimensions::Vec3 => (got, &[F32, U8, U16]),
+        Semantic::Colors(0) => (Dimensions::Vec4, &[F32, U8, U16]),
         Semantic::Joints(0) => (Dimensions::Vec4, &[U8, U16]),
         Semantic::Weights(0) => (Dimensions::Vec4, &[F32, U8, U16]),
         _ => return None,
