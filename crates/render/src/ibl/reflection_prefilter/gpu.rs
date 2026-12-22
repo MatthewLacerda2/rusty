@@ -114,12 +114,22 @@ impl ProbePrefilter {
     }
 
     pub(crate) fn record(&self, encoder: &mut wgpu::CommandEncoder, rough: &RoughPass) {
+        self.record_mips(encoder, (rough, 0..rough.groups.len()), None);
+    }
+
+    /// `mips` of the rough chain, from 0 for the first below the mirror level.
+    pub(crate) fn record_mips(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        (rough, mips): (&RoughPass, std::ops::Range<usize>),
+        timestamp_writes: Option<wgpu::ComputePassTimestampWrites<'_>>,
+    ) {
         let mut pass = encoder.counted_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("Reflection Probe Prefilter"),
-            timestamp_writes: None,
+            timestamp_writes,
         });
         pass.set_pipeline(&self.pipeline);
-        for (size, group) in &rough.groups {
+        for (size, group) in &rough.groups[mips] {
             pass.set_bind_group(crate::gpu::ONLY_GROUP, group, &[]);
             let n = size.div_ceil(GROUP);
             pass.dispatch_workgroups(n, n, 6);

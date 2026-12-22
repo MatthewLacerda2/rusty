@@ -79,13 +79,14 @@ pub(super) fn rasterize_mesh(
     let mut column = ColumnSink::new(convex);
     for tri in triangles {
         let walkable = walkable(tri);
+        let incline = walkable.then(|| Plane::of(tri)).flatten();
         clip_into_cells(g, tri, region, |cell, centre, min, max| {
             column.add(Solid {
                 cell,
                 min,
                 max,
                 walkable,
-                plane: walkable.then(|| Plane::of(tri, centre)).flatten(),
+                plane: incline.map(|p| p.at(centre)),
                 floor: f32::NEG_INFINITY,
                 area: WALKABLE_AREA,
                 overridden: false,
@@ -154,23 +155,30 @@ fn clip_into_cells(
     let (x0, z0, x1, z1) = (cells.x0, cells.z0, cells.x1, cells.z1);
     let s = g.grid_spacing;
     let half = s * (0.5 - EDGE_EPS);
-    let tri_poly: Poly = (
-        [
-            tri[0],
-            tri[1],
-            tri[2],
-            Vec3::ZERO,
-            Vec3::ZERO,
-            Vec3::ZERO,
-            Vec3::ZERO,
-            Vec3::ZERO,
-        ],
-        3,
-    );
+    let mut tri_poly: Poly = ([Vec3::ZERO; 8], 3);
+    tri_poly.0[..3].copy_from_slice(&tri);
+    // Most are: only which cells is left.
+    let level = tri[0].y == tri[1].y && tri[0].y == tri[2].y;
     for gz in z0..=z1 {
         let cz = g.cell_center(0, gz).z;
         let row = clip(&clip(&tri_poly, 2, cz - half, true), 2, cz + half, false);
         if row.1 == 0 {
+            continue;
+        }
+        if level {
+            let xs = row.0[..row.1].iter().map(|v| v.x);
+            let (lo, hi) = xs.fold((f32::MAX, f32::MIN), |(a, b), x| (a.min(x), b.max(x)));
+            for gx in x0..=x1 {
+                let cx = g.cell_center(gx, 0).x;
+                if hi >= cx - half && lo <= cx + half {
+                    emit(
+                        g.index(gx, gz) as u32,
+                        Vec2::new(cx, cz),
+                        tri[0].y,
+                        tri[0].y,
+                    );
+                }
+            }
             continue;
         }
         for gx in x0..=x1 {

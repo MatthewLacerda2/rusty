@@ -41,7 +41,7 @@ impl WorldManifest {
 }
 
 impl Piece {
-    fn distance_squared(&self, point: Vec3) -> f32 {
+    pub(super) fn distance_squared(&self, point: Vec3) -> f32 {
         let outside = (self.min - point).max(point - self.max).max(Vec3::ZERO);
         outside.length_squared()
     }

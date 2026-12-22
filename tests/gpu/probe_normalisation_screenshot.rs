@@ -76,6 +76,7 @@ fn probe_and_bake(scene: &mut Scene, name: &str, normalised: bool) {
     let cube = dir.join("white.ktx2");
     std::fs::write(&cube, solid_cube_ktx2(4, [0.3, 0.3, 0.3])).unwrap();
     let settings = BakeSettings {
+        lightmapper: rusty::scene::lighting::settings::Lightmapper::Cpu,
         texels_per_unit: 2.0,
         samples: 16,
         bounces: 1,

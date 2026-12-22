@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::{listed, ProbeMode, ReflectionProbeSet, RefreshMode};
+use super::{listed, ProbeMode, ReflectionProbeSet, RefreshMode, TimeSlicing};
 
 fn two() -> ReflectionProbeSet {
     let mut set = ReflectionProbeSet::new();
@@ -81,4 +81,38 @@ fn removing_a_probe_drops_its_renders_and_moves_the_later_ones_down() {
     let third = set.request_render(0).unwrap();
     set.clear();
     assert!(set.renders.is_finished(third));
+}
+
+#[test]
+fn slicing_and_fade_round_trip_clamp_and_stay_out_of_the_file_at_their_defaults() {
+    let mut set = two();
+    set.edit(0, |p| {
+        (p.time_slicing, p.fade_time) = (TimeSlicing::IndividualFaces, 99.0);
+    });
+    set.edit(1, |p| p.fade_time = f32::NAN);
+    assert_eq!(
+        (set.probes[0].fade_time, set.probes[1].fade_time),
+        (10.0, 0.5)
+    );
+    let text = serde_json::to_string(&set).unwrap();
+    let back: ReflectionProbeSet = serde_json::from_str(&text).unwrap();
+    let first = &back.probes[0];
+    assert_eq!(first.time_slicing, TimeSlicing::IndividualFaces);
+    assert_eq!(first.fade_time, 10.0);
+    let second = serde_json::to_string(&back.probes[1]).unwrap();
+    assert!(!second.contains("fade_time") && !second.contains("time_slicing"));
+    set.edit(1, |p| p.fade_time = -1.0);
+    assert_eq!(set.probes[1].fade_time, 0.0);
+}
+
+#[test]
+fn a_finished_update_answers_only_the_renders_asked_before_it_started() {
+    let set = two();
+    let early = set.request_render(0).unwrap();
+    let started = set.renders.issued();
+    let late = set.request_render(0).unwrap();
+    let other = set.request_render(1).unwrap();
+    set.renders.finish_through(0, started);
+    assert!(set.renders.is_finished(early));
+    assert!(!set.renders.is_finished(late) && !set.renders.is_finished(other));
 }

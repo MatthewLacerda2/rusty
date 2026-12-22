@@ -1,15 +1,14 @@
 use std::time::{Duration, Instant};
 
-use rusty_app::{GameWorld, PlayTransition};
-use rusty_render::interpolate::DrawPoses;
+use rusty_app::GameWorld;
 use rusty_render::Renderer;
-use rusty_scene::SceneId;
-use rusty_time::FIXED_DELTA_TIME;
 use wgpu::CurrentSurfaceTexture;
 
+mod advance;
 pub mod load;
 pub mod stats;
 pub mod ticks;
+pub use advance::{advance_sim, Step};
 pub use ticks::FixedTicks;
 
 pub struct FrameClock {
@@ -53,64 +52,6 @@ impl FrameClock {
     pub fn frame_ms(&self) -> f32 {
         self.last_delta * 1000.0
     }
-}
-
-pub struct Step<'a> {
-    pub ticks: &'a mut FixedTicks,
-    pub poses: &'a mut DrawPoses,
-}
-
-impl<'a> Step<'a> {
-    pub fn of(ticks: &'a mut FixedTicks, poses: &'a mut DrawPoses) -> Self {
-        Self { ticks, poses }
-    }
-
-    pub fn clear(&mut self) {
-        self.ticks.clear();
-        self.poses.clear();
-    }
-}
-
-/// An edit-mode follower goes in `GameWorld::edit_frame`, which
-/// runs every frame outside Play, stepped or frozen, not here.
-pub fn advance_sim(game: &mut GameWorld, mut step: Step<'_>, raw: f32) -> PlayTransition {
-    if game.time().borrow().paused {
-        step.clear();
-        return game.paused_frame();
-    }
-    let playing = game.scene().borrow().is_playing();
-    let heading = game.resources.application.borrow().play_heading();
-    if !playing && !heading {
-        step.clear();
-        return game.tick(raw);
-    }
-    if playing != heading {
-        step.clear();
-        return game.tick(FIXED_DELTA_TIME);
-    }
-    step.poses.settle(&game.scene().borrow());
-    for _ in 0..step.ticks.owe(raw) {
-        let scene = game.scene().borrow().id();
-        let transition = game.tick(FIXED_DELTA_TIME);
-        if transition != PlayTransition::None {
-            // A tick left Play: the rest is edit mode.
-            step.clear();
-            return transition;
-        }
-        if swapped_scene(game, scene) {
-            step.clear();
-            return PlayTransition::None;
-        }
-        step.poses.record(&game.scene().borrow());
-    }
-    step.poses.set_alpha(step.ticks.alpha());
-    PlayTransition::None
-}
-
-/// A tick that swaps the scene ends its frame's ticks: the rest would run the new scene
-/// before a frame drew it, and blend the old scene's poses into its first frames.
-pub fn swapped_scene(game: &GameWorld, before: SceneId) -> bool {
-    game.scene().borrow().id() != before
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -171,6 +112,12 @@ pub(crate) fn drain_commands(shell: &mut crate::Shell, game: &GameWorld) {
 pub(crate) fn drain_commands(_shell: &mut crate::Shell, _game: &GameWorld) {}
 
 #[cfg(test)]
+use {
+    advance::MOST_LENT, rusty_app::PlayTransition, rusty_render::interpolate::DrawPoses,
+    rusty_time::FIXED_DELTA_TIME,
+};
+
+#[cfg(test)]
 fn advance(game: &mut GameWorld, raw: f32) -> PlayTransition {
     let (mut ticks, mut poses) = Default::default();
     advance_sim(game, Step::of(&mut ticks, &mut poses), raw)
@@ -185,6 +132,12 @@ mod frame_edit_tests;
 #[cfg(test)]
 #[path = "frame_tests.rs"]
 mod frame_tests;
+#[cfg(test)]
+#[path = "load/first_tick_tests.rs"]
+mod load_first_tick_tests;
+#[cfg(test)]
+#[path = "load/smooth_tests.rs"]
+mod load_smooth_tests;
 #[cfg(test)]
 #[path = "load/tick_tests.rs"]
 mod load_tick_tests;

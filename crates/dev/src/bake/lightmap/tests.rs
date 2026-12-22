@@ -26,6 +26,7 @@ pub(super) fn scene() -> (Scene, u32, u32) {
 
 pub(super) fn quick() -> BakeSettings {
     BakeSettings {
+        lightmapper: rusty_scene::lighting::settings::Lightmapper::Cpu,
         texels_per_unit: 2.0,
         samples: 8,
         bounces: 1,

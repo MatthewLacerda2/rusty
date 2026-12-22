@@ -76,6 +76,13 @@ impl BakeProgress {
     }
 }
 
+/// The options of a call that starts a lightmap bake.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BakeAsk {
+    /// Bakes on the GPU past its free VRAM.
+    pub ignore_vram_warning: bool,
+}
+
 impl Scene {
     pub fn play_refusal(&self) -> Option<String> {
         if !self.bake_busy() {
@@ -104,7 +111,7 @@ impl Scene {
     /// its bake queue, between two scenes included.
     pub fn bake_busy(&self) -> bool {
         self.lighting_bake_running
-            || self.lighting_bake_requested
+            || self.lighting_bake_requested.is_some()
             || self.lighting_queue_requested
             || self.lighting_queue.is_some()
     }
@@ -117,7 +124,7 @@ impl Scene {
                  Lighting.ResumeBakeQueue() continues it"
             ));
         }
-        if std::mem::take(&mut self.lighting_bake_requested) {
+        if self.lighting_bake_requested.take().is_some() {
             self.lighting_bake_status = BakeStatus::Refused(format!(
                 "Lighting.GenerateAsync: {why} before the editor started the bake"
             ));
@@ -134,7 +141,7 @@ mod tests {
         let mut scene = Scene::new();
         scene.drop_bake_request("Play started");
         assert_eq!(scene.lighting_bake_status, BakeStatus::Idle, "none pending");
-        scene.lighting_bake_requested = true;
+        scene.lighting_bake_requested = Some(BakeAsk::default());
         assert!(scene.bake_busy());
         scene.drop_bake_request("Play started");
         assert!(!scene.bake_busy());
@@ -147,14 +154,14 @@ mod tests {
     fn play_is_refused_exactly_while_a_bake_is_busy() {
         let mut scene = Scene::new();
         assert_eq!(scene.play_refusal(), None, "idle");
-        scene.lighting_bake_requested = true;
+        scene.lighting_bake_requested = Some(BakeAsk::default());
         scene.lighting_bake_status = BakeStatus::Requested;
         let asked = scene.play_refusal().expect("requested");
         assert_eq!(
             asked,
             "Baking lighting — wait for the bake to finish to play"
         );
-        scene.lighting_bake_requested = false;
+        scene.lighting_bake_requested = None;
         scene.lighting_bake_running = true;
         scene.lighting_bake_status = BakeStatus::Running(BakeProgress {
             percent: Some(42),

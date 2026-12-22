@@ -1,11 +1,11 @@
-use mlua::Lua;
+use mlua::{Lua, Table};
 
 use super::super::{
     bake::generate_lighting::refuse_while_baking, bake::lighting as lighting_bake,
     bake::lightmap as lightmap_bake, bake::navmesh::bake_navmesh, bake::probe as probe_bake,
     bake::progress::BakeLog, bake::reflection as reflection_bake,
 };
-use super::generate::Overrides;
+use super::generate::{bake_ask, Overrides};
 use rusty_lighting::placement::MIN_REGION;
 use rusty_script::api::{global_table, put, ApiCtx, Reg};
 
@@ -14,6 +14,7 @@ pub(super) fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     register_reflection(lua, ctx)?;
     register_lighting(lua, ctx)?;
     register_lightmaps(lua, ctx)?;
+    register_clear_lightmaps(lua, ctx)?;
     register_navigation(lua, ctx)
 }
 
@@ -150,6 +151,7 @@ fn register_lightmaps(lua: &Lua, ctx: &ApiCtx) -> Reg {
         Option<u32>,
         Option<u64>,
         Option<bool>,
+        Option<Table>,
     );
     let (scene, scene_path, console) = (ctx.scene, ctx.scene_path, ctx.console);
     let table = global_table(lua, "Lighting")?;
@@ -157,7 +159,8 @@ fn register_lightmaps(lua: &Lua, ctx: &ApiCtx) -> Reg {
         &table,
         "BakeLightmaps",
         lua.create_function(
-            move |lua, (texels_per_unit, samples, bounces, seed, directional): Args| {
+            move |lua, (texels_per_unit, samples, bounces, seed, directional, opts): Args| {
+                let ask = bake_ask(opts)?;
                 let scene = &*scene.get(lua)?;
                 let scene_path = &*scene_path.get(lua)?;
                 let overrides = Overrides {
@@ -176,17 +179,21 @@ fn register_lightmaps(lua: &Lua, ctx: &ApiCtx) -> Reg {
                 let mut log = BakeLog::to_console(console);
                 let path = path.as_deref();
                 let baked = lightmap_bake::bake_scene_lightmaps_logged(
-                    &mut scene, path, &settings, &mut log,
+                    &mut scene, path, &settings, ask, &mut log,
                 )
                 .map_err(mlua::Error::external)?;
                 log.finish();
                 shadowmask_note(&scene, console, true);
-                Ok(baked)
+                Ok(baked.maps)
             },
         ),
-    )?;
+    )
+}
+
+fn register_clear_lightmaps(lua: &Lua, ctx: &ApiCtx) -> Reg {
+    let scene = ctx.scene;
     put(
-        &table,
+        &global_table(lua, "Lighting")?,
         "ClearLightmaps",
         lua.create_function(move |lua, ()| {
             scene.get(lua)?.borrow_mut().lightmaps.clear();

@@ -388,6 +388,8 @@ crate::lifecycle::Matrix::new(|cell| {
   cell; `failures` returns them, for a test of the matrix itself
   (`lifecycle::catches`). A pair whose first event already failed is not run on, and
   a cell two pairs share is reported once.
+- **State that only exists in Play** (the world streamer) is set up with
+  `Matrix::during_play`, run inside every Play the events enter.
 - **Name entities, don't hold ids**, in a check: read by name
   (`scene.find_entity_by_name`), as a load is free to renumber.
 - **Adding an event** is a row in `EVENTS`, a name and a `fn(&mut Cell)` that drives
@@ -632,15 +634,17 @@ Where they actually run is not uniform, and it is worth knowing before you rely 
 | CI job | Adapter | GPU tests |
 |---|---|---|
 | `build-test (dev, k/4)` (ubuntu) | Mesa **lavapipe** (software Vulkan, #489) | run, on the CPU |
-| `build-test (default, 1/1)` (ubuntu) | lavapipe | compiled, not run, but the canary |
+| `build-test (default, 1/1)` (ubuntu) | lavapipe | compiled, not run, but the canary and the warm-up's count |
 | `make test-gpu` (the operator's desktop) | a real GPU | run, against real VRAM; not CI |
 
 ### Which suite runs the GPU tests
 The `dev` suite (#2352). The default-feature suite, `make test`'s first pass and CI's
-`build-test (default, 1/1)`, runs nextest with `-E 'not group(gpu*)'` (the Makefile's
-`DEFAULT_SUITE`, `make test-explore`'s default pass too): it **compiles every test
+`build-test (default, 1/1)`, runs nextest with the Makefile's `DEFAULT_SUITE`
+(`make test-explore`'s default pass too), `-E 'not group(gpu*) | test(=…)'`: it **compiles every test
 target** of the default build, so a default-only build break still fails, and runs
-every test except the `gpu` group. `--features dev` only adds to the default
+every test except the `gpu` group, but for the one GPU test it names, the pipeline
+warm-up's count (`gpu::pipelines::lazy_tests`): the list it counts leaves the `dev`-only
+view modes out, so each suite has its own number. `--features dev` only adds to the default
 features, so the `dev` run builds and draws each of those GPU tests too; what it
 cannot see is code that exists only *without* `dev`. So the split rests on `dev`
 only *adding* code, and the `gpu-default-only` lint (`docs/linting.md`) checks the
@@ -676,6 +680,10 @@ CI's `build-test` (the pinned release, where `RUSTY_OIDN` points) installs it an
 other jobs build `--features dev` without it (rusty opens OIDN at run time, never
 links it) and skip those tests. The bake's own denoiser logic is tested with mocks
 (`lighting::lightmap::denoise_tests`) and runs everywhere.
+
+**`make taa-quality`'s test** (`gpu::taa_quality`) skips the same way without `ffmpeg` or
+numpy; `build-test`'s `dev` shards install both and set `RUSTY_REQUIRE_TAA_QUALITY=1`, which
+turns the skip into a failure.
 
 **Running them on a GPU-less Linux box** (a container, a cloud session): install
 lavapipe — `sudo apt-get install -y mesa-vulkan-drivers libvulkan1` — and the same
@@ -977,6 +985,7 @@ recipe and scripts are committed; the project is regenerable output.
 | `runner` | An endless runner: a kinematic runner at rising speed in three lanes (jump, slide, lane change), a following camera, seeded chunks built ahead and destroyed behind (the entity count stays flat), crates and barrels dropped as rigidbodies that settle the same way every load, dust, sparks and a trail, a crash on any hit, a distance counter; a dodging bot (`runner/bot.lua`) drives four scenarios and two in-run shots. |
 | `showroom` | Lighting and reflections in one interior room: a polished floor (SSR from a minimum smoothness of 0.1), a mirror, a clear and a tinted glass pane, a drinking glass before the mirror, a lacquered pedestal (`ior`, `KHR_materials_specular`), an emissive sign, daylight through a window, a turned box and a sphere reflection probe, six light probes and a ball rolling through them with a proxy volume, a placard on a world-space canvas by the pedestal and a marker label (`RectTransform.SetWorldAnchor`) over the drinking glass. Scenarios: `load`, `ball` (its probe light rises in the sun), `probes` (the volumes drawn as gizmos), `bake` (only with `--param bake=true`: a tiny Generate Lighting, applied on load). |
 | `smoke` | The generator's own proof: a floor, a crate with a Snyder texture, a looping zimmer blip and `mover.lua` sliding it along +X, a sun, a camera; one scenario asserting the crate moved, two shots. |
+| `taa` | What temporal anti-aliasing finds hard, from primitives, for `make taa-quality` (*TAA's quality*, below): five stations 60 m apart, each with a view (an empty entity of that name holding the camera's pose): `leaves` (90 alpha-tested leaf cards against the sky), `water` (a calm transparent plane, thin posts and a finely checked wall beyond it), `glasses` (transparent tumblers and bowls before chrome and glazed balls and a checked wall), `bars` (24 bars 6 mm wide before a light wall) and `strip` (8 mm emissive strips, bloom on, in a dark room). Nothing in it moves, so whatever changes in a still view is the anti-aliasing's. No scenarios; a shot of each view. |
 | `tetris` | A 3D falling-blocks puzzle: held/tapped input with repeat timing on the fixed tick, a HUD with layout groups (stats column, 4×4 next-piece grid), many small lit cubes spawned and moved every few ticks, cleared lines bursting as rigidbodies then despawning, a pulse light, zimmer one-shots and a loop; scenarios clear a line, play to game over, and replay one seed twice for the same board. |
 | `topple` | Physics at scale and its determinism: four levels of box and plank stacks, jointed box figures (powered joints that go limp into ragdolls on a hard hit) and explosive barrels (`Damage.ApplyRadial` with impulse) that the player topples with thrown balls; scenarios prove the levels settle, a throw clears a level, a click throws at what the cursor is over (`click`, through the input path), a blast reaches exactly its radius, and a replay is bit-identical. `pile=16` is a 1,498-body pile. |
 
@@ -997,10 +1006,13 @@ path and compares every file; then runs each `scenarios/*.lua` as `play` does, o
 the project's startup scene, replays the demo each run recorded (a step of its
 own, `scenario <name>'s demo replays`, results in `cache/test/<scenario>/replay/`:
 one that diverges fails, since a scenario's every act on the world is recorded),
-and takes the shots. It prints one `ok`/`FAIL` line per
+and takes the shots. A shot is drawn in edit mode through the main camera, moved
+to the shot's pose, with every other screen camera off (render-texture cameras stay on),
+so each shot has the main camera's lens and post-processing. It prints one `ok`/`FAIL` line per
 step and exits 1 when one failed. Results go to the project's `cache/test/<scenario>/`
 (`results.json`, `console.log`) and the shots to `cache/test/shots/<name>.png`; open
-them with `Read`. A shot fails only when it is all one colour: rendering changes too
+them with `Read`. A shot fails only when it is all one colour, or the same bytes as
+another PNG there (a scenario's included), and then both are named: rendering changes too
 often for a golden image to hold, so the shots are for looking. Without a GPU or
 lavapipe a shot is logged as skipped, as every GPU test skips. The same command runs
 locally, in a worktree and in a cloud session: every clone has `games/`, and each
@@ -1013,18 +1025,19 @@ defaults (`BUDGET` in `tests/gpu/test_games/mod.rs`). The test reaps the `game` 
 itself and reads its user + system time, so a busy machine slows a game's clock but
 not its count. Bare CPU seconds still move with load (a shared SMT core, all-core
 clocks, a contended cache), so the test divides them by a **yardstick**: the median
-CPU time of the engine's own work, 60 ticks of the default scene in a fresh headless
+CPU time of the engine's own work, 240 ticks of the default scene in a fresh headless
 harness (`tests/gpu/test_games/calibrate.rs`), which a test thread samples in slices
-for as long as the game runs, meeting the same load in the same window. A game's CPU
+for as long as the game runs, meeting the same load in the same window. The first tick,
+which bakes the scene's navmesh, is left out: timed, a faster bake would shrink the unit
+and put an unchanged game over its budget, and a slower one would hide a game's growth. A game's CPU
 is mostly its sim's tick, so a slice of the same code meets load as the game does,
 where a synthetic loop met it far harder. The sampler sleeps 1.5 s between slices of
-about 0.16 s (plus an untimed 0.08 s harness build), so it costs about 14% of one core
-beside the game. **The yardstick cancels about four fifths of a machine's load, not
-all**: on an 8-core SMT desktop `runner` reads 238 to 249 yardsticks alone and 277 to
-284 beside a full-parallel cold `cargo build` (1.15×), where its CPU time rose 1.92×
-(before its long run was halved; the heaviest game is now `showroom`, 216 on CI's
-ubuntu, and `BUDGET`'s comment has every count). So the bar of 380 catches a
-regression of about 1.6× on an idle machine and about 1.35× under heavy load.
+about 0.2 s (plus the harness build and that first tick, untimed), so it costs under a fifth
+of one core beside the game. **The yardstick cancels about four fifths of a machine's load, not
+all**: on an 8-core SMT desktop `runner` read 1.15× its yardsticks beside a full-parallel
+cold `cargo build`, where its CPU time rose 1.92×. The bar is one for every game, set by
+the heaviest, `lab` (`BUDGET`'s comment has its count), so the bar of 1,000 catches a
+1.4× regression of `lab` and only a larger one of a lighter game.
 A game over budget fails by name with its CPU time and its yardsticks, so the game
 whose defaults grew is the one made cheaper. Wall time is only a hang guard: a game
 still running after `HANG` (450 s) is killed and fails as hung. CPU time counts every
@@ -1204,7 +1217,10 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   recorded partway through (a change channel that opens late) counts as zero on
   the window's frames before it. Each window samples on its own, so a counter
   first recorded in the firefight window averages over that window's frames and
-  has no row in the quiet window (absent there, not zero). Beyond the
+  has no row in the quiet window (absent there, not zero). A window in which a
+  streamed piece activated (world streaming) also has `stream_activation_max_ms`,
+  the longest tick that activated one, at the reference CPU clock: a piece too
+  big to activate in one tick shows there. Beyond the
   ones named above a counter is **quiet**, in every window: the report file
   (`bench.json`, its `firefight.<row>` rows too, and `<scene>.json`, its rows
   marked `"quiet": true`) holds it always, the printed table only when its average
@@ -1495,20 +1511,25 @@ every binary's open makes them.
   - `rss_peak_mb`: the process's peak resident memory (`VmHWM`); beside it
     `heap_in_use_mb` and `heap_held_mb`, the allocator's own count at the run's end
     (glibc's `mallinfo2`; absent elsewhere): what live allocations use and what it
-    holds from the system, so a gap between them is freed memory it keeps;
+    holds from the system, so a gap between them is freed memory it keeps.
+    `heap_idle_mb` is what is in use once the GPU has finished the run's frames, what
+    they dropped freed;
   - `stream.count.<what>`: texture mip streaming over the whole run, the load's
     frame included (`docs/api/Texture.md`, *Mip streaming*): `reads` (files read to
     grow or restore a texture, installed or not), `rereads` (installed reads of a
     texture an earlier installed read had already grown: shrunk and grown back),
     `levels_read` (the top levels the installed reads brought back), `read_mb` (the
-    texels they handed over: a compressed cache's levels, or an image decoded whole)
-    and `shrinks` (textures re-made smaller); zero with streaming off;
+    texels they handed over: a compressed cache's levels, or an image decoded whole),
+    `shrinks` (textures re-made smaller) and `in_flight` (reads at the run's end, each
+    holding its texture decoded); zero with streaming off;
   - with a navmesh: `nav_mb` (what it holds in memory: the polygons, the links
     landed on them, the island map), `nav_file_mb` (its saved bytes), `nav_tile_rebuild_ms`
     (the tile with the most polygons rebuilt from the colliders, as a door opening there
-    rebuilds it) and `nav_first_path_ms` (a path corner to corner of the
-    walkable box, the island map built first, as a first path builds it), each taken once
-    after the measured frames;
+    rebuilds it) and its parts, `nav_tile_raster_ms`, `nav_tile_carve_ms` (obstacles and area
+    volumes), `nav_tile_erosion_ms`, `nav_tile_polygons_ms` and `nav_tile_sync_ms` (the tile
+    swapped in, the links landed again), and `nav_first_path_ms` (the first path after that
+    change, corner to corner of the walkable box: the island map repaired, then the search),
+    each taken once after the measured frames;
   - `gpu_mb`: the renderer's GPU memory after the run, once the device has
     freed what the run dropped (the clock probe). Vulkan reads
     it from wgpu's allocator report, the blocks it reserved from the device
@@ -1911,6 +1932,57 @@ a desktop timing (`make bench-ab`, a GPU pass time) before it merges. A branch t
 `engine/shaders/` pastes the flagged rows of `make shader-cost BASE=origin/main` into its PR.
 Size is not time (a bigger shader can run faster, a loop's trip count is invisible to it):
 an unflagged change proves nothing, a flagged one only asks for the measurement.
+
+### TAA's quality: `make taa-quality`
+
+Run it before and after a change to TAA, its upscaling (TAAU), the jitter, the reactive
+mask or anything else the resolve reads, so an optimisation cannot trade quality away
+unseen. It is a signal, never a gate; CI only proves that the verb runs.
+
+```sh
+make taa-quality OUT=~/taa/before                            # the test game's five views
+make taa-quality OUT=~/taa/after BEFORE=~/taa/before         # with the change
+make taa-quality OUT=~/taa/w VIEW=water,strip RES=480x270 MODES=none,taa,taau_067
+make taa-quality OUT=~/taa/shop PROJECT=~/games/shop SCENE=assets/scenes/shop.scene VIEW=4.5,1.7,3,-111,37.9
+```
+
+It needs numpy and `ffmpeg`, and says so where one is missing. `VIEW` is a pose (position,
+then yaw and pitch in degrees, as `Camera.GetPosition()`, `GetYaw()` and `GetPitch()` print
+them) or the names of entities whose pose to take; a project without `VIEW` is seen from its
+main camera, which has to exist: TAA's settings are its own. The player's `taa` and `fxaa`
+options are turned on for the run, whatever the project defaults them to. A mode whose
+settings did not hold (a script writing them every tick) stops the run rather than being
+scored. Point it at something worth judging: a blank wall scores every mode the same.
+
+Each mode is one release `play` run over the same sim frames: a still view settled for 96
+frames, 8 more frames of it, a slow drift (a third of a pixel a frame at 1080p), then a fast
+move (2 cm and 0.6° a frame). `ref`, always rendered, draws them at render scale 2 with no
+anti-aliasing. The modes: `none`, `fxaa`, `taa`, `taa_vh` (quality `VeryHigh`), `taa_mip`
+(mip bias −1), `taau_067` and `taau_050` (TAA at that render scale), `bil_067` and `bil_050`
+(the bilinear upscale, with FXAA). TAA's other knobs are set to their defaults, motion blur
+off.
+
+| Column | Means |
+|---|---|
+| `still psnr`, `sharp` | The settled still image: its closeness to the reference in dB (higher is better), and its fine contrast (the mean gradient) with the reference at 1.00. Under 1 is softer; above 1 is aliasing or noise, not detail |
+| `first-frame psnr` | The first frame after a cut against the settled reference: what a camera switch shows |
+| `flicker` | How much the settled still view still changes from frame to frame: the 99th percentile pixel's standard deviation over the 8 frames, in levels of 255. 0 without TAA |
+| `drift psnr`, `sharp` | The same two over the slow drift, each frame against the reference's, where edges crawl |
+| `move psnr`, `sharp` | The same two over the fast move, where ghosts and smears cost |
+
+Read them together: a blur raises PSNR over an aliased image and lowers `sharp`; a longer
+history lowers `flicker` and shows in the move. Compare tables of one size and one machine's
+adapter only. The reference has moiré and beading of its own on sub-pixel detail (`bars`,
+`strip`), so read those views' PSNR loosely and look at their crops.
+
+`OUT/<view>/` gets `table.txt`, `scores.json` (what `BEFORE` reads) and four sheets, open
+them with `Read`: `look_1_most_detail_still`, `look_2_most_taa_flicker_still` and
+`look_3_worst_upscaled_move` are the same crop of each mode, four times enlarged, and
+`look_4_flicker_maps` is white where a still view flickers. With `BEFORE`, the change of every
+score follows the table; a mode only one run has is named, and another size is refused. A
+view's raw frames (about 1.5 GB at 1080p) are deleted once it is measured; `KEEP=1` keeps
+them. On a software adapter use a small `RES`: all five views at 320×180 took about nine
+minutes in a 4-core container, after the release build.
 
 ### GPU time and the GPU clock (#862)
 A laptop GPU does not run at one speed. On Apple silicon the governor re-picks the

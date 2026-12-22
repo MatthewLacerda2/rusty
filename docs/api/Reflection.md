@@ -112,6 +112,8 @@ scene that names none leaves the scene without one. A file naming two keeps the 
 | `normalised` | `false` | read-only in `Get`: the bake stored this probe's irradiance, so its reflection is normalised by the baked light (re-bake a probe baked before it) |
 | `mode` | `"Baked"` | `"Baked"` or `"Realtime"` (Unity's *Type*; case-insensitive, any other name is an error listing them): a realtime probe captures its own cube while the game runs (*Realtime probes*, below) and is always manual |
 | `refreshMode` | `"EveryFrame"` | `"OnAwake"`, `"EveryFrame"` or `"ViaScripting"` (case-insensitive, any other name is an error listing them): when a realtime probe renders; a baked probe keeps it unread |
+| `timeSlicing` | `"AllFacesAtOnce"` | `"AllFacesAtOnce"`, `"IndividualFaces"` or `"NoTimeSlicing"` (Unity's *Time Slicing*; case-insensitive, any other name is an error listing them): how a realtime probe's update spreads over frames |
+| `fadeTime` | `0.5` | seconds a realtime probe's finished update takes to fade in, `0`–`10`; `0` swaps at once |
 | `manual` | `true` from `Add`, `false` when placed | a bake's auto-placement keeps a manual probe as it is and leaves the room it covers to it; it re-places the others (`Lighting.md`, #1737). A hand edit (`Move`, `SetBox`, `Set`, an Inspector field) makes a probe manual, so a tuned box survives the next bake, `local p = Reflection.Get(i); …; Reflection.Set(i, p)` included; `Set{ manual = false }` un-marks a probe that is manual already (on a placed one it is ignored, since a round trip carries the `false` it read), and unticking *Manual* in the Inspector does too |
 
 **Scene defaults** live in the lighting settings (`Lighting.GetSettings()` /
@@ -159,10 +161,10 @@ never an array: `{ 10, 2.5, -4 }` raises an error.
 | `Reflection.SetFallback` | `(index \| nil)` | `true`, or `false` for an index past the set (nothing changes) — name the fallback probe, or none with `nil`; any other loses the flag |
 | `Reflection.GetFallback` | `()` | the fallback probe's `index`, or `nil` |
 | `Reflection.SetCubemap` | `(index, path)` | — (point the probe at a baked cubemap KTX2 file) |
-| `Reflection.Set` | `(index, { position?, boxMin?, boxMax?, rotation?, shape?, radius?, cubemap?, boxProjection?, blendDistance?, importance?, resolution?, nearClip?, farClip?, shadows?, intensity?, mode?, refreshMode?, manual? })` | — (changes only the fields it names, each clamped to its range) |
+| `Reflection.Set` | `(index, { position?, boxMin?, boxMax?, rotation?, shape?, radius?, cubemap?, boxProjection?, blendDistance?, importance?, resolution?, nearClip?, farClip?, shadows?, intensity?, mode?, refreshMode?, timeSlicing?, fadeTime?, manual? })` | — (changes only the fields it names, each clamped to its range) |
 | `Reflection.Get` | `(index)` | every field above as a table, or `nil` |
 | `Reflection.Render` | `(index)` | Unity's `RenderProbe()`: queues a render of a realtime probe and returns its render id (a number), or `nil` for a probe that is not realtime or an index past the set. Any refresh mode takes it; `"ViaScripting"` renders only on it |
-| `Reflection.IsFinishedRendering` | `(id)` | Unity's `IsFinishedRendering`: `true` once that render's new cube shows (from the frame after it rendered), or once its probe was removed or turned baked before it rendered; `false` while it waits, and for an id never returned |
+| `Reflection.IsFinishedRendering` | `(id)` | Unity's `IsFinishedRendering`: `true` once that render's new cube shows (when its fade begins), or once its probe was removed or turned baked before it rendered; `false` while it waits or is under way, and for an id never returned |
 | `Reflection.Bake` *(dev-only)* | `()` | `true` if the bake ran, `false` if no GPU/software adapter was available (skipped, nothing written or removed) — the real prefiltered cubemap bake. With **no probes it is not a no-op**: it deletes every cube in the scene's `<scene file>.reflections/` folder and returns `true`. Refused with several scenes loaded (*Authoring several scenes* in `Scene.md`) |
 | `Reflection.Remove` | `(index)` | — |
 | `Reflection.Clear` | `()` | — (removes every probe) |
@@ -215,20 +217,67 @@ scene's), in HDR with no grade or tonemap. It never sees a camera's post effects
 mode. It culls nothing (neither the baked occlusion nor the depth cull applies to it).
 
 **When it renders**, by its `refreshMode`, Unity's:
-- `"OnAwake"` renders once when the probe's scene loads (or another scene loads or
-  unloads beside it, which moves the probes' indices), when Play starts or stops, or when
-  the probe turns realtime.
+- `"OnAwake"` renders once when the probe's scene loads, when Play starts or stops, when
+  the probe turns realtime, or when the number of probes changes (`Reflection.Add` or
+  `Remove`, another scene loading or unloading beside it).
 - `"EveryFrame"` renders every frame.
 - `"ViaScripting"` renders only on `Reflection.Render(index)`; a script waits on
   `Reflection.IsFinishedRendering(id)`. Until its first render the probe shows nothing,
   and objects reflect what they would without it.
 
-Every update renders all six faces in one frame. A probe that left the resident cubes
-(past the budget or the 32-cube cap, below) and came back renders again as soon as it
-returns, whatever its mode. Realtime probes update in the editor's views too, as in Unity.
-The render runs in the renderer, never the sim: a headless run with no adapter renders
-none, and `IsFinishedRendering` then stays `false`, so a script that waits on it is not
-replayable without a GPU.
+A probe that left the resident cubes (past the budget or the 32-cube cap, below) and came
+back renders again, whatever its mode. Realtime probes update in the editor's views too, as
+in Unity, and each render of the scene counts as a frame, so two open views update them twice
+as fast. The render runs in the renderer, never the sim: a headless run with no adapter
+renders none, and `IsFinishedRendering` then stays `false`, so a script that waits on it is
+not replayable without a GPU. A headless run draws only when asked to, so a freshly loaded
+scene shows a sliced probe's cube only after enough frames: give `Harness.Screenshot` a
+`settle`, which draws on while an update is under way or waiting.
+
+**Time slicing** (`timeSlicing`, Unity's). An update is six face renders and then the
+prefilter, the blur that makes rough surfaces reflect softly; the shown cube changes only when
+both are done. With room in the budget:
+
+| `timeSlicing` | Frames | Each frame |
+|---|---|---|
+| `"AllFacesAtOnce"` (default) | 9 | six faces, then an eighth of the prefilter a frame |
+| `"IndividualFaces"` | 14 | one face a frame, then an eighth of the prefilter a frame |
+| `"NoTimeSlicing"` | 1 | all of it |
+
+All six faces are taken from where the probe stood when the update began, so a probe that moves
+every frame still finishes its updates, each a few frames behind it.
+
+**One update at a time, within a budget.** The running quality preset's
+`realtime_reflection_probes` ([`Graphics`](Graphics.md#quality-presets)) caps the face renders
+a frame does over every realtime probe (`faces_per_frame`: `Low` 1, `Medium` 2, `High` 6). A
+probe's whole prefilter counts as one more face, so a whole update costs seven: `"NoTimeSlicing"`
+takes one frame only from 7, two at 6 and seven at 1, and a sliced one takes longer below 6.
+The probes share one capture target, so one update is under way at a time, and the others wait:
+the one due longest goes next, ties to the one whose volume is nearer the camera. A
+`Reflection.Render` waits its turn the same way, and one asked while its probe's update is under
+way gets the next update. With `active = false` no probe renders: each keeps the last cube it
+finished, or shows the sky if it never finished one, and renders stay unfinished.
+
+**In the editor outside Play**, which draws only after input, it draws on until every due
+update has landed, and until each `"EveryFrame"` probe has finished one begun since the last
+input; then it rests.
+
+**A probe's cubes are its own.** Removing a probe or unloading a scene ahead of it moves its
+index, and its shown cube and update go with it. A change of the resident cubes' size or
+number keeps them too.
+
+**What restarts an update under way:** its probe's `resolution` changing, the probe being removed
+or losing its cubes' room, a scene load (which also drops the shown cubes), Play or Stop (which
+keep them), and `active = false`. Anything else, moving the probe included, is picked up by the
+next update. A change in the number of probes doesn't restart one either: it finishes, and an
+`"OnAwake"` probe then renders once more.
+
+**The fade** (`fadeTime`, an engine addition). A finished cube fades in over the shown one over
+`fadeTime` seconds of the game's unscaled time, so a paused `Time.timeScale` doesn't freeze it.
+The probe's next update starts once the fade ends. It swaps at once when `fadeTime` is `0`, when
+the probe showed nothing before, when it is `"EveryFrame"` with `"NoTimeSlicing"` (as Unity's
+every-frame probe does), outside Play, and when the budget has room for only one of the probe's
+cubes (the update is then written over the shown one).
 
 **Scale 1.** A realtime probe is never normalised by the baked light (*Normalised by the
 baked light*, above): it exists to show light the bake never saw, so its reflection is
@@ -243,6 +292,6 @@ only if a Generate Lighting moved it to another index (placement dropped a probe
 it) does it lose that cube, whose file belongs to the new index.
 
 **Memory.** A realtime probe holds two cubes of the resident budget (the one shown and
-the one being written), and the first one allocates a capture target of about 1.6 MiB at
-128 texels, freed when the last realtime probe goes (`Debug.Stats().reflection_bytes`
+the one being written, or one where only one fits), and the first one allocates a capture
+target of about 1.6 MiB at 128 texels, freed when the last realtime probe goes (`Debug.Stats().reflection_bytes`
 counts both).

@@ -11,7 +11,7 @@ use crate::{RenderView, OFFSCREEN_FORMAT};
 pub(super) struct Scratch {
     /// Texels.
     pub size: u32,
-    pub owner: Option<usize>,
+    pub owner: Option<u64>,
     pub done: [bool; 6],
     pub view: RenderView,
     pub face_target: wgpu::Texture,

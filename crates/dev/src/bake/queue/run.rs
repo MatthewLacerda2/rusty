@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use super::file::{now_ms, read, write, Queue, Read, State};
 use super::owner::Owner;
+use rusty_scene::lighting::bake_status::BakeAsk;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Outcome {
@@ -35,13 +36,20 @@ pub enum Resumed {
 
 impl Runner {
     pub fn start(root: &Path, paths: Vec<String>) -> Result<Self, String> {
+        Self::start_asking(root, paths, BakeAsk::default())
+    }
+
+    pub fn start_asking(root: &Path, paths: Vec<String>, ask: BakeAsk) -> Result<Self, String> {
         if paths.is_empty() {
             return Err(NO_SCENE.into());
         }
         let owner = Owner::claim(root)?;
         let runner = Self {
             root: root.to_path_buf(),
-            queue: Queue::new(paths),
+            queue: Queue {
+                ignore_vram_warning: ask.ignore_vram_warning,
+                ..Queue::new(paths)
+            },
             cancelled: false,
             _owner: owner,
         };

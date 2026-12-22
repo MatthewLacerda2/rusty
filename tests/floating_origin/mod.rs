@@ -79,6 +79,23 @@ fn off_by_default_a_far_world_stays_put() {
 }
 
 #[test]
+fn stop_puts_the_free_camera_back_where_it_was_in_authored_space() {
+    // With no main camera the free camera is the focus, and no snapshot holds it.
+    let scene = Rc::new(RefCell::new(Scene::new()));
+    let mut game = crate::play::world(scene, 10.0, Default::default());
+    turned_on(&game);
+    let at = Vec3::new(30_000.0, 10.0, 0.0);
+    game.resources.camera.borrow_mut().position = at;
+    game.set_playing(true);
+    run(&mut game, 3);
+    let shifted = game.resources.camera.borrow().position;
+    assert_eq!(shifted.x, 30_000.0 - 29.0 * 1024.0);
+    game.set_playing(false);
+    run(&mut game, 1);
+    assert_eq!(game.resources.camera.borrow().position, at);
+}
+
+#[test]
 fn a_chosen_focus_decides_the_shift_instead_of_the_camera() {
     let (mut scene, cam, listener) = camera_at(Vec3::ZERO);
     scene.world.transform_mut(listener).unwrap().position = Vec3::new(0.0, 0.0, 9_000.0);

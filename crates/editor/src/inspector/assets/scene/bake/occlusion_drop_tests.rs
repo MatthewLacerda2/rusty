@@ -39,7 +39,10 @@ fn probing(path: &str) -> (EditorUi, Scene) {
     let job = start_probes(&mut scene, path, None).unwrap();
     let step = Step::Probes {
         job: Box::new(job),
-        lightmaps: 0,
+        lightmaps: super::Baked {
+            maps: 0,
+            ran: rusty_dev::bake::lightmap::Ran::cpu("test"),
+        },
         path: path.to_string(),
     };
     let (id, open) = (scene.id(), Some(path.to_string()));

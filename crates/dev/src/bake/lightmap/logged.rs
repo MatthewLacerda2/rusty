@@ -2,11 +2,14 @@ use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use super::backend::{Plan, Ran};
 use super::scenes::{encode_split, Targets};
 use super::{lend_denoiser, EncodedPages};
 use crate::bake::progress::{BakeLog, MeshClocks, Progress, Step};
 use crate::bake::report::lightmaps::Measured;
-use rusty_lighting::lightmap::{bake_with_progress, BakeProgress, BakeScene};
+use rusty_lighting::lightmap::{
+    bake_with_progress, BakeProgress, BakeScene, Lightmap, Pass, PassSink,
+};
 use rusty_scene::lighting::settings::BakeSettings;
 
 /// How often the calling thread reads the counters; the log decides what prints.
@@ -21,17 +24,19 @@ pub(super) struct Run {
 }
 
 pub(super) fn bake_logged(
-    input: &BakeScene,
-    settings: &BakeSettings,
+    (input, settings): (&BakeScene, &BakeSettings),
+    plan: &Plan,
     log: &mut BakeLog,
     targets: &Targets,
 ) -> Result<Run, String> {
     let run = |progress: &BakeProgress| {
-        timed((input, settings), progress, targets)?.ok_or_else(|| "never cancelled".to_string())
+        timed((input, settings), plan, progress, targets)?
+            .ok_or_else(|| "never cancelled".to_string())
     };
+    log.say(format!("[Lighting] {}", plan.ran()));
     let clocks = Arc::new(MeshClocks::default());
     let (progress, oidn) = lend_denoiser(BakeProgress::observed(clocks.clone()), settings);
-    let (pages, trace, encode) = match log.is_on() {
+    let (pages, trace, encode, ran) = match log.is_on() {
         true => watch(&progress, read, log, run)?,
         false => run(&progress)?,
     };
@@ -47,6 +52,7 @@ pub(super) fn bake_logged(
         times: clocks.times(),
         denoised,
         peak_memory,
+        ran,
     };
     Ok(Run {
         pages,
@@ -56,18 +62,35 @@ pub(super) fn bake_logged(
     })
 }
 
-pub(super) fn timed(
+/// The pages, the trace's time, the encode's, and the tracer.
+type Timed = (Vec<EncodedPages>, Duration, Duration, Ran);
+
+/// A script's bake shows no pass.
+struct Unseen;
+
+impl PassSink for Unseen {
+    fn wants(&self) -> bool {
+        false
+    }
+
+    fn pass(&mut self, _: Pass, _: Vec<Lightmap>) {}
+}
+
+fn timed(
     (input, settings): (&BakeScene, &BakeSettings),
+    plan: &Plan,
     progress: &BakeProgress,
     targets: &Targets,
-) -> Result<Option<(Vec<EncodedPages>, Duration, Duration)>, String> {
+) -> Result<Option<Timed>, String> {
     let started = Instant::now();
-    let Some(maps) = bake_with_progress(input, settings, progress) else {
+    let one_shot = |_: &mut dyn PassSink| bake_with_progress(input, settings, progress);
+    let (maps, ran) = plan.run((input, settings), progress, (None, &mut Unseen), one_shot)?;
+    let Some(maps) = maps else {
         return Ok(None);
     };
     let traced = Instant::now();
     let pages = encode_split(maps, targets, settings.page(), progress)?;
-    Ok(pages.map(|pages| (pages, traced - started, traced.elapsed())))
+    Ok(pages.map(|pages| (pages, traced - started, traced.elapsed(), ran)))
 }
 
 pub(in crate::bake) fn watch<P: Sync, T: Send>(
@@ -107,10 +130,12 @@ pub(super) fn read(progress: &BakeProgress) -> Progress {
             meshes: None,
         };
     }
+    // A pass counts every texel again.
+    let passes = progress.passes().map_or(1, |p| u64::from(p.passes));
     Progress {
         step: Step::Lightmaps,
-        done: progress.done(),
-        total: progress.total(),
+        done: progress.done() / passes,
+        total: progress.total() / passes,
         meshes: Some((progress.meshes_done(), progress.meshes_total())),
     }
 }

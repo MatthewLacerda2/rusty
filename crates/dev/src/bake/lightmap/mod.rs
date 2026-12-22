@@ -8,13 +8,16 @@ use crate::bake::progress::{BakeLog, MeshCost, MeshTime, Step};
 use crate::bake::report::{self, lightmaps::Measured, Stages};
 use rusty_asset::MapRef;
 use rusty_lighting::lightmap::{BakeProgress, BakeScene, MapEncoding};
+use rusty_scene::lighting::bake_status::BakeAsk;
 use rusty_scene::lighting::out_of_date::BakedInputs;
 use rusty_scene::lighting::settings::BakeSettings;
 use rusty_scene::Scene;
 
+pub mod backend;
 mod encoder;
 pub mod fits;
 pub mod job;
+mod leaving;
 pub(in crate::bake) mod logged;
 mod measure;
 mod pages;
@@ -22,7 +25,11 @@ mod preview;
 pub mod scenes;
 mod spill;
 mod write;
+use backend::Plan;
+pub use backend::Ran;
+use fits::Held;
 pub use job::{BakeOutcome, LightmapBakeJob};
+pub use leaving::Leaving;
 pub use pages::{encode_pages, EncodedPages};
 #[cfg(test)]
 use write::content_tag;
@@ -40,31 +47,43 @@ pub fn bake_scene_lightmaps(
     scene_path: Option<&str>,
     settings: &BakeSettings,
 ) -> Result<usize, String> {
-    bake_scene_lightmaps_logged(scene, scene_path, settings, &mut BakeLog::off())
+    let ask = BakeAsk::default();
+    let baked = bake_scene_lightmaps_logged(scene, scene_path, settings, ask, &mut BakeLog::off());
+    baked.map(|b| b.maps)
+}
+
+/// A lightmap bake's end.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Baked {
+    pub maps: usize,
+    pub ran: Ran,
 }
 
 pub fn bake_scene_lightmaps_logged(
     scene: &mut Scene,
     scene_path: Option<&str>,
     settings: &BakeSettings,
+    ask: BakeAsk,
     log: &mut BakeLog,
-) -> Result<usize, String> {
+) -> Result<Baked, String> {
     rusty_edit::scenes::refuse_several_in_play(scene, "Lighting.BakeLightmaps")?;
     let scene_path = scene_path.ok_or(UNSAVED)?;
     let mut stages = Stages::start();
     spill::sweep(scene_path);
     let input = gather_bake_input(scene);
     let inputs = BakedInputs::of(scene, settings);
-    fits::fits(&input, settings, false)?;
+    let plan = Plan::of(&input, settings, ask, Held::OneShot)?;
     rusty_render::return_large_frees();
     stages.lap("gather");
     let targets = scenes::Targets::of(scene, scene_path)?;
-    let run = logged::bake_logged(&input, settings, log, &targets)?;
+    let run = logged::bake_logged((&input, settings), &plan, log, &targets)?;
     stages.push("trace", run.trace);
     stages.push("encode", run.encode);
     log.enter(Step::WritingLightmaps);
     let times = &run.measured.times;
-    log.mesh_costs(times.iter().map(|t| mesh_cost(scene, t)).collect());
+    // The GPU traces every mesh at once, so it times none.
+    let timed = times.iter().filter(|t| !t.busy.is_zero());
+    log.mesh_costs(timed.map(|t| mesh_cost(scene, t)).collect());
     let mut encoded = run.pages;
     let lights = rusty_lighting::lightmap::taken_lights(scene);
     for pages in &mut encoded {
@@ -76,7 +95,10 @@ pub fn bake_scene_lightmaps_logged(
     stages.lap("write");
     let baked = (&encoded[0], &run.measured);
     keep_report(scene, scene_path, (&input, settings), baked, &stages);
-    Ok(written)
+    Ok(Baked {
+        maps: written,
+        ran: run.measured.ran,
+    })
 }
 
 fn keep_report(
@@ -107,6 +129,14 @@ fn mesh_cost(scene: &Scene, time: &MeshTime) -> MeshCost {
         name: name.unwrap_or_else(|| format!("#{}", time.entity)),
         texels: time.texels,
         busy: time.busy,
+    }
+}
+
+#[cfg(test)]
+impl Baked {
+    pub(crate) fn on_cpu(maps: usize) -> Self {
+        let ran = Ran::cpu("test");
+        Self { maps, ran }
     }
 }
 
@@ -169,6 +199,8 @@ mod covered_tests;
 mod fits_tests;
 #[cfg(test)]
 mod job_tests;
+#[cfg(test)]
+mod leaving_tests;
 #[cfg(test)]
 mod limits_tests;
 #[cfg(test)]

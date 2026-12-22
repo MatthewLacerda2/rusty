@@ -130,6 +130,7 @@ fn streaming_counts_are_rows_read_bytes_in_mib() {
         bytes: 3 << 20,
         levels: 7,
         shrinks: 4,
+        in_flight: 1,
     };
     let mut report = SceneReport::default();
     push_streamed(&mut report, counts);
@@ -139,4 +140,5 @@ fn streaming_counts_are_rows_read_bytes_in_mib() {
     assert_eq!(at("stream.count.levels_read"), Some(7.0));
     assert_eq!(at("stream.count.read_mb"), Some(3.0));
     assert_eq!(at("stream.count.shrinks"), Some(4.0));
+    assert_eq!(at("stream.count.in_flight"), Some(1.0));
 }

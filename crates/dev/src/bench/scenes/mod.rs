@@ -206,6 +206,9 @@ fn push_gpu_memory(report: &mut SceneReport, r: &rusty_render::Renderer) {
         }
         report.gpu_mb_source = Some(gpu.source.to_string());
     }
+    if let Some(heap) = crate::memory::heap() {
+        report.push_value("heap_idle_mb", mb(heap.in_use));
+    }
     push_resident(report, &r.frame_counters);
     push_streamed(report, r.stream_counts());
 }
@@ -217,6 +220,7 @@ fn push_streamed(report: &mut SceneReport, c: rusty_render::StreamCounts) {
     report.push_value("stream.count.levels_read", c.levels as f64);
     report.push_value("stream.count.read_mb", mb(c.bytes));
     report.push_value("stream.count.shrinks", c.shrinks as f64);
+    report.push_value("stream.count.in_flight", c.in_flight as f64);
 }
 
 fn push_resident(report: &mut SceneReport, counters: &rusty_render::RenderCounters) {

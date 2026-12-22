@@ -4,6 +4,8 @@
 //! disconnected what a coarser one joined. Of several qualifying spans the closest in height wins,
 //! then the lower.
 
+use std::ops::Range;
+
 use super::{SpanGrid, SpanRef};
 
 impl SpanGrid {
@@ -11,9 +13,14 @@ impl SpanGrid {
         if (gx, gz) == (from.gx, from.gz) {
             return Some(from);
         }
+        let index = self.link_among(from, self.span_range(gx, gz))?;
+        Some(SpanRef { gx, gz, index })
+    }
+
+    pub(super) fn link_among(&self, from: SpanRef, column: Range<usize>) -> Option<u32> {
         let a = self.spans[from.index as usize];
         let mut best: Option<(f32, usize)> = None;
-        for i in self.span_range(gx, gz) {
+        for i in column {
             let b = self.spans[i];
             if !self.steps(a, b) {
                 continue;
@@ -23,11 +30,7 @@ impl SpanGrid {
                 best = Some((dh, i));
             }
         }
-        best.map(|(_, i)| SpanRef {
-            gx,
-            gz,
-            index: i as u32,
-        })
+        best.map(|(_, i)| i as u32)
     }
 
     pub(super) fn steps(&self, a: super::NavSpan, b: super::NavSpan) -> bool {
