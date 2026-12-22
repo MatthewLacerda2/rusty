@@ -166,8 +166,11 @@ where
 
 type Make<'a, P> = dyn Fn(usize) -> Vec<P> + Sync + 'a;
 
+/// The charts, the order to take them in, and what makes one.
+type Queued<'a, P, L, T> = (Vec<Slot<P, L, T>>, &'a [usize], &'a Make<'a, P>);
+
 fn run_slots<P, L, T>(
-    (slots, order, make): (Vec<Slot<P, L, T>>, &[usize], &Make<P>),
+    (slots, order, make): Queued<P, L, T>,
     threads: usize,
     progress: &BakeProgress,
     first: &(dyn Fn(usize, usize) -> bool + Sync),
