@@ -35,12 +35,14 @@ class Ask(unittest.TestCase):
 
     def test_a_view_is_a_pose_or_names(self):
         self.assertEqual(taaquality.views("1,-2.5,3,90,-.5", False), [("pose", "1, -2.5, 3, 90, -.5")])
+        printed = "1e+20,-4.371139e-08,3,90,0"  # as Lua prints a huge and a near-zero coordinate
+        self.assertEqual(taaquality.views(printed, False), [("pose", printed.replace(",", ", "))])
         self.assertEqual(taaquality.views("bars,strip,bars", True), [("bars", '"bars"'), ("strip", '"strip"')])
         self.assertEqual(taaquality.views("", False), [("camera", "")])
         self.assertEqual([v for v, _ in taaquality.views("", True)], list(taaquality.VIEWS))
 
     def test_a_view_that_is_neither_is_refused(self):
-        for bad, own in (("1,2,3,4", False), ("1,2,3,4,nan", False), ("../up", False), ('a"b', False), ("roof", True)):
+        for bad, own in (("1,2,3,4", False), ("1,2,3,4,nan", False), ("1,2,3,4,5e", False), ("../up", False), ('a"b', False), ("roof", True)):
             with self.subTest(view=bad), self.assertRaises(Refused):
                 taaquality.views(bad, own)
 
@@ -104,6 +106,28 @@ class Command(unittest.TestCase):
                 {"message": "fine", "passed": True}, {"message": "the setters took", "passed": False}]}))
             self.assertEqual(render.failure(Path(tmp), "noise"), "the setters took")
             self.assertEqual(render.failure(Path(tmp, "none"), "a\nplay: no scene"), "a\nplay: no scene")
+
+    def test_a_lua_error_is_said_without_its_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "results.json").write_text(json.dumps({"expectations": [], "passed": False}))
+            log = Path(tmp, "console.log")
+            log.write_text("[INFO] on\n[ERROR] a script's own\n[ERROR] [Scenario error] runtime error: ref.lua:16: no entity\n"
+                           "named 'Entrence'\nstack traceback:\n\t[C]: in ?\n[INFO] off\n")
+            self.assertEqual(render.failure(Path(tmp), "play: wrote it (passed: false)"),
+                             "runtime error: ref.lua:16: no entity\nnamed 'Entrence'")
+            log.write_text("[ERROR] [Scenario error] syntax error\n[WARN] next\n")
+            self.assertEqual(render.failure(Path(tmp), "noise"), "syntax error")
+            log.write_text("[ERROR] a script's own\n")
+            self.assertEqual(render.failure(Path(tmp), "noise"), "noise")
+
+    def test_a_run_that_dies_early_is_not_explained_by_the_last_ones_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp, "taa", "run")
+            old.mkdir(parents=True)
+            Path(old, "console.log").write_text("[ERROR] [Scenario error] of the last run\n")
+            with self.assertRaises(Refused) as refused:
+                render.render("false", Path(tmp), None, "64x36", "", "taa", Path(tmp))
+            self.assertNotIn("last run", str(refused.exception))
 
 
 if __name__ == "__main__":

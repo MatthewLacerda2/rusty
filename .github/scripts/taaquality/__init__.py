@@ -63,7 +63,7 @@ def views(text: str, own_game: bool) -> list[tuple[str, str]]:
     parts = [p.strip() for p in text.split(",") if p.strip()]
     if not parts:
         return [(v, f'"{v}"') for v in VIEWS] if own_game else [("camera", "")]
-    numbers = [p for p in parts if re.fullmatch(r"[-+]?(\d+\.?\d*|\.\d+)", p)]
+    numbers = [p for p in parts if re.fullmatch(r"[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?", p)]
     if len(numbers) == len(parts) == 5:
         return [("pose", ", ".join(parts))]
     bad = [p for p in parts if not re.fullmatch(r"[A-Za-z_][\w -]*", p)]

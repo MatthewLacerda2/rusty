@@ -1937,9 +1937,10 @@ make taa-quality OUT=~/taa/shop PROJECT=~/games/shop SCENE=assets/scenes/shop.sc
 It needs numpy and `ffmpeg`, and says so where one is missing. `VIEW` is a pose (position,
 then yaw and pitch in degrees, as `Camera.GetPosition()`, `GetYaw()` and `GetPitch()` print
 them) or the names of entities whose pose to take; a project without `VIEW` is seen from its
-main camera, which has to exist: TAA's settings are its own. A mode whose settings did not
-hold (a script writing them every tick) stops the run rather than being scored. Point it at
-something worth judging: a blank wall scores every mode the same.
+main camera, which has to exist: TAA's settings are its own. The player's `taa` and `fxaa`
+options are turned on for the run, whatever the project defaults them to. A mode whose
+settings did not hold (a script writing them every tick) stops the run rather than being
+scored. Point it at something worth judging: a blank wall scores every mode the same.
 
 Each mode is one release `play` run over the same sim frames: a still view settled for 96
 frames, 8 more frames of it, a slow drift (a third of a pixel a frame at 1080p), then a fast

@@ -30,6 +30,9 @@ local function tick(strafe, turn)
 end
 
 local function set_mode()
+    -- The player's options gate what the camera asks for. `play` saves neither.
+    Graphics.SetOption("taa", true)
+    Graphics.SetOption("fxaa", true)
     Graphics.SetRenderScale(RUN.scale)
     Graphics.SetTaaActive(RUN.taa)
     Graphics.SetFxaaActive(RUN.fxaa)
@@ -50,6 +53,7 @@ tick(0, 0)
 set_mode() -- a game's own `Start` may have changed it
 tick(0, 0)
 Harness.Expect(Graphics.GetTaaActive() == RUN.taa and Graphics.GetFxaaActive() == RUN.fxaa
+    and Graphics.GetOption("taa") and Graphics.GetOption("fxaa")
     and math.abs(Graphics.GetRenderScale() - RUN.scale) < 0.001,
     MODE .. ": the Graphics setters took (if not, the scene has no active screen camera, "
     .. "or a script sets them every tick)")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -25,6 +26,7 @@ def render(play: str, project: Path, scene: str | None, res: str, view: str, mod
     """Draw `mode`'s frames into `out/<mode>/`, over none of an earlier run's."""
     frames = out / mode
     clear(out, [mode])
+    shutil.rmtree(frames / "run", ignore_errors=True)  # or a run that dies early is explained by the last one's log
     frames.mkdir(parents=True, exist_ok=True)
     scenario = out / f"{mode}.lua"
     scenario.write_text(lua(frames, mode, view))
@@ -37,13 +39,24 @@ def render(play: str, project: Path, scene: str | None, res: str, view: str, mod
 
 
 def failure(run: Path, said: str) -> str:
-    """Why `play` failed: the checks its `results.json` holds as failed, else the end of what it said."""
+    """Why `play` failed: the checks its `results.json` holds as failed and the scenario's Lua error, which
+    only its console log holds; else the end of what it said."""
     try:
         results = json.loads((run / "results.json").read_text())
     except (OSError, ValueError):
         results = {}
     checks = [a.get("message", "") for a in results.get("expectations", []) if not a.get("passed", True)]
-    return "; ".join(filter(None, [*checks, results.get("error")])) or "\n".join(said.strip().splitlines()[-8:])
+    return "; ".join([*checks, *lua_error(run)]) or "\n".join(said.strip().splitlines()[-8:])
+
+
+def lua_error(run: Path) -> list[str]:
+    """The error that ended the scenario, without its traceback; empty when none did."""
+    try:
+        log = (run / "console.log").read_text(errors="replace")
+    except OSError:
+        return []
+    found = re.search(r"^\[ERROR\] \[Scenario error\] (.+?)(?=\nstack traceback:|\n\[(?:INFO|WARN|ERROR)\] |\Z)", log, re.M | re.S)
+    return [found[1].strip()] if found else []
 
 
 def clear(out: Path, modes: list[str]) -> None:

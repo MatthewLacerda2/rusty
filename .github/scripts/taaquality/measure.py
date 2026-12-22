@@ -40,7 +40,7 @@ class View:
     def load(self, mode: str, name: str):
         path = self.out / mode / f"{name}.png"
         done = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
-                              capture_output=True)
+                              stdin=subprocess.DEVNULL, capture_output=True)
         if len(done.stdout) != self.w * self.h * 3:
             raise Refused(f"cannot read {path} as {self.w}x{self.h}: {done.stderr.decode(errors='replace').strip()}")
         return np.frombuffer(done.stdout, np.uint8).reshape(self.h, self.w, 3).astype(np.float32)
