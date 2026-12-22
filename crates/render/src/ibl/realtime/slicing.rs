@@ -26,6 +26,8 @@ pub(super) struct Job {
     pub through: u32,
     /// The refresh it started on.
     pub began: u64,
+    /// A wake fell during it: what it captured may predate it.
+    pub outdated: bool,
 }
 
 impl Job {

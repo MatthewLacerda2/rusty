@@ -23,6 +23,9 @@ impl RealtimeProbes {
             if (woke.scene, woke.playing) != (wake.scene, wake.playing) {
                 self.job = None;
             }
+            if let Some(job) = &mut self.job {
+                job.outdated = true;
+            }
             for live in &mut self.live {
                 (live.rendered, live.fade) = (false, None);
                 if woke.scene != wake.scene {
@@ -192,8 +195,9 @@ impl Renderer {
                 true => 0.0,
                 false => probe.fade_time,
             };
+            let again = job.outdated && probe.refresh_mode == RefreshMode::OnAwake;
             self.realtime_probes
-                .show(job.index, (back, job.began), fade);
+                .show(job.index, (back, job.began, again), fade);
             if let Some(local) = job.index.checked_sub(scene.own_reflection_offset()) {
                 scene
                     .reflection_probes
@@ -238,6 +242,7 @@ impl Renderer {
             steps: 0,
             through: scene.reflection_probes.renders.issued(),
             began: self.realtime_probes.frame,
+            outdated: false,
         })
     }
 

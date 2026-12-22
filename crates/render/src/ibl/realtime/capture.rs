@@ -73,7 +73,7 @@ impl Renderer {
     pub(crate) fn finish_realtime_probe(&mut self, index: usize) -> bool {
         let written = self.filter_realtime_cube(index, 0..PREFILTER_STEPS);
         if let Some(back) = written {
-            self.realtime_probes.show(index, (back, 0), 0.0);
+            self.realtime_probes.show(index, (back, 0, false), 0.0);
         }
         written.is_some()
     }

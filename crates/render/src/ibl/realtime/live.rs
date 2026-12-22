@@ -73,15 +73,20 @@ impl RealtimeProbes {
         }
     }
 
-    /// A finished cube fades in only over one that showed.
-    pub(super) fn show(&mut self, index: usize, (back, began): (bool, u64), fade: f32) {
+    /// A finished cube fades in only over one that showed. `again`: it still owes a wake's render.
+    pub(super) fn show(
+        &mut self,
+        index: usize,
+        (back, began, again): (bool, u64, bool),
+        fade: f32,
+    ) {
         if let Some(live) = self.live.iter_mut().find(|l| l.index == index) {
             let had = live.ready[live.shown];
             if back {
                 live.shown = 1 - live.shown;
             }
             live.ready[live.shown] = true;
-            (live.rendered, live.since, live.began) = (true, None, began);
+            (live.rendered, live.since, live.began) = (!again, None, began);
             live.fade = (back && had && fade > 0.0).then_some(Fade {
                 elapsed: 0.0,
                 length: fade,
