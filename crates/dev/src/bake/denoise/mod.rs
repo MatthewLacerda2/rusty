@@ -33,8 +33,11 @@ pub fn available() -> Result<(), String> {
     library()?.device(Some(1)).map(drop)
 }
 
+/// A device, and the thread count it was made with (`None`: OIDN's every core).
+type Slot = Option<(Option<u32>, ffi::Device)>;
+
 pub struct Oidn {
-    devices: Vec<Mutex<Option<ffi::Device>>>,
+    devices: Vec<Mutex<Slot>>,
     next: AtomicUsize,
     charts: AtomicU64,
     nanos: AtomicU64,
@@ -68,7 +71,22 @@ impl Oidn {
         )
     }
 
-    fn slot(&self) -> MutexGuard<'_, Option<ffi::Device>> {
+    /// One thread a device beside other devices, but a chart past `KEEP_TEXELS` with fewer
+    /// charts left than workers takes the idle ones too. A lone device takes OIDN's every core.
+    /// Timing decides this, and OIDN's bytes are the same at every count (`tests`).
+    fn threads(&self, texels: usize, charts_left: usize) -> Option<u32> {
+        let workers = self.devices.len();
+        if workers == 1 {
+            return None;
+        }
+        let idle = match texels > ffi::KEEP_TEXELS {
+            true => workers.saturating_sub(charts_left.max(1)),
+            false => 0,
+        };
+        Some(1 + idle as u32)
+    }
+
+    fn slot(&self) -> MutexGuard<'_, Slot> {
         let start = self.next.fetch_add(1, Ordering::Relaxed);
         let n = self.devices.len();
         let free = (0..n).find_map(|k| self.devices[(start + k) % n].try_lock().ok());
@@ -83,16 +101,17 @@ impl Oidn {
         color: &mut [[f32; 3]],
         output: &mut [[f32; 3]],
         size: u32,
-        directional: bool,
+        (directional, charts_left): (bool, usize),
     ) -> Result<(), String> {
         let api = library()?;
+        let threads = self.threads(color.len(), charts_left);
         let mut slot = self.slot();
-        if slot.is_none() {
-            // One thread a device beside other devices; a lone device takes OIDN's every core.
-            let threads = (self.devices.len() > 1).then_some(1);
-            *slot = Some(api.device(threads)?);
+        if slot.as_ref().is_none_or(|(made, _)| *made != threads) {
+            // Dropped first, so a slot never holds two devices.
+            *slot = None;
+            *slot = Some((threads, api.device(threads)?));
         }
-        let device = slot.as_mut().expect("made above");
+        let (_, device) = slot.as_mut().expect("made above");
         let from = Instant::now();
         let ran = device.lightmap(color, output, size, directional);
         self.nanos
@@ -102,17 +121,25 @@ impl Oidn {
 }
 
 impl LightmapDenoiser for Oidn {
-    fn denoise(&self, image: &mut [Vec3], size: u32, directional: bool) -> Result<(), String> {
+    fn denoise(
+        &self,
+        image: &mut [Vec3],
+        size: u32,
+        directional: bool,
+        charts_left: usize,
+    ) -> Result<(), String> {
+        let ask = (directional, charts_left);
         self.budget
-            .run(image.len(), || self.clean(image, size, directional))
+            .run(image.len(), || self.clean(image, size, ask))
     }
 }
 
 impl Oidn {
-    fn clean(&self, image: &mut [Vec3], size: u32, directional: bool) -> Result<(), String> {
+    fn clean(&self, image: &mut [Vec3], size: u32, ask: (bool, usize)) -> Result<(), String> {
+        let directional = ask.0;
         let mut color: Vec<[f32; 3]> = image.iter().map(|v| v.to_array()).collect();
         let mut output = vec![[0.0; 3]; color.len()];
-        let ran = self.run(&mut color, &mut output, size, directional);
+        let ran = self.run(&mut color, &mut output, size, ask);
         if let Err(why) = &ran {
             if !self.warned.swap(true, Ordering::Relaxed) {
                 log::warn!("[LightmapBake] OIDN failed on a lightmap, filtering it: {why}");
@@ -160,6 +187,8 @@ mod budget_tests;
 #[cfg(test)]
 mod memory_tests;
 #[cfg(test)]
+mod order_scale_tests;
+#[cfg(test)]
 mod quality;
 #[cfg(test)]
 mod quality_tests;
@@ -167,3 +196,5 @@ mod quality_tests;
 mod scale_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod threads_tests;

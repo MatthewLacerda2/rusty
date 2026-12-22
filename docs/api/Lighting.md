@@ -729,9 +729,11 @@ lighting settings (above), whose defaults are the ones listed here.
     bakes: the bake warns once, naming what to install, and only filters, which at
     `64` samples is blurrier and blotchier (raise `samples`, or pick `"Filter"` to
     silence it). Installed mid-session, the next bake finds it; no restart. Each bake
-    worker denoises its own lightmaps on an OIDN device of one thread, beside the
-    trace. Its output may differ in the last bits between CPUs (its SIMD path),
-    never between runs on one machine.
+    worker denoises its own lightmaps on an OIDN device of one thread, and lightmaps
+    are taken largest first. Once fewer are left than workers, one past 128² also
+    takes the idle workers' cores; the thread count never changes the bytes. Its
+    output may differ in the last bits between CPUs (its SIMD path), never between
+    runs on one machine.
   - `"Filter"`: an edge-aware Gaussian, 3 texels wide (Unity's indirect filter), that
     never crosses a crease. Byte-identical on every machine.
   - `"None"`: the raw trace, grain and all.

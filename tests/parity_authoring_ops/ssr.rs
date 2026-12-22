@@ -37,16 +37,17 @@ assert(Graphics.GetSsrTraceResolutionDivisor() == 1)
 Graphics.SetSsrTraceResolutionDivisor(0)
 assert(Graphics.GetSsrTraceResolutionDivisor() == 1, "clamped up to 1")
 Graphics.SetSsrTraceResolutionDivisor(99)
+assert(Graphics.GetSsrTraceDynamicObjects() == true, "moving objects by default")
+Graphics.SetSsrTraceDynamicObjects(false)
 assert(Graphics.GetSsrTraceDynamicObjects() == false)
-Graphics.SetSsrTraceDynamicObjects(true)
-assert(Graphics.GetSsrTraceDynamicObjects() == true)
+assert(Graphics.GetSsrRayLength() == 80, "80 units by default")
 "#;
 
 fn apply_ops(vc: &mut PostProcessingComponent) {
     vc_ops::ssr::set_tracing(vc, SsrTracing::Mixed);
     vc_ops::ssr::set_algorithm(vc, SsrAlgorithm::PbrAccumulation);
     vc_ops::ssr::set_trace_resolution_divisor(vc, 99);
-    vc_ops::ssr::set_trace_dynamic_objects(vc, true);
+    vc_ops::ssr::set_trace_dynamic_objects(vc, false);
 }
 
 #[test]
@@ -78,5 +79,5 @@ fn ssr_tracing_setters_change_what_their_getters_read_and_match_the_shared_op() 
     assert_eq!(got.algorithm, SsrAlgorithm::PbrAccumulation);
     let cap = rusty::core::settings::quality::MAX_RESOLUTION_DIVISOR;
     assert_eq!(got.trace_resolution_divisor, cap, "clamped down to the cap");
-    assert!(got.trace_dynamic_objects);
+    assert!(!got.trace_dynamic_objects);
 }
