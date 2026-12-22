@@ -27,7 +27,6 @@ end
 local sr, sg, sb = patch(-14.89, 2.0, -1.5, 6)
 local br, bg, bb = patch(-14.89, 1.0, 0.5, 4)
 local rr, rg, rb = patch(-12.44, 3.8, -3.5, 3)
-Harness.Screenshot("cache/test/shots/mirror_view.png")
 
 look(0)
 local dr, dg, db = patch(4.95, 2.0, -1.5, 6)

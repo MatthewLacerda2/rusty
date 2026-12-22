@@ -633,7 +633,13 @@ one none of them confirms is dropped: a lamp one ripple's ray alone reaches show
 The prepass, those rays and their bound are `gpu_passes` `ssr_transparent_rays`, their texels counted in
 `ssr_ray_texels`; with no such translucent in view they do not run. A scene
 whose ray-traced tree is too big for the GPU traces as `"RayMarching"`, said once on the
-console. Its cost is `Debug.Stats().gpu_passes` `ssr_rays` and its texels
+console. Where the GPU has ray tracing hardware, through Vulkan's ray queries, the rays ask it
+instead of walking the tree in the shader: the same hits, culled face by face as the material
+draws, with nothing to set. `Debug.Stats` `ray_tree_hardware` says which one runs, and `make
+bench-scenes SET=render.hardware_rays=false` measures the shader's walk; in a running dev
+build `Debug.SetHardwareRays(false)` swaps to it (`Debug.md`). A mesh's hardware structure is built once with its
+tree; a moving object rebuilds only the movers' small one. If the driver fails to make them,
+the shader walks from then on, said once on the console. Its cost is `Debug.Stats().gpu_passes` `ssr_rays` and its texels
 `ssr_ray_texels`; a load whose volume traces `"Mixed"` builds the static meshes' trees
 in its warm-up. Nothing of it exists under `"RayMarching"`.
 
@@ -647,6 +653,26 @@ costs most):
 | tower-bar | 2 | +0.89 ms | +3.22 ms |
 | cozy-coffee (a café) | 1 | +0.77 ms | +1.51 ms |
 | cozy-coffee | 2 | +0.55 ms | +0.85 ms |
+
+Those are the shader's walk. What the GPU's ray tracing hardware saves over it, on the same
+RTX 2060 (driver 610.57.04, a Ryzen 5 3400G), in scenes of primitives; one of dense meshes is
+not measured. `make ray-scene`, one ray a pixel at 1920×1080 (*lean* finds the hit, *full hit*
+also reads what it hit), with the same hit pixels on both paths:
+
+| scene | shader, lean / full hit | hardware, lean / full hit | tree build, shader → hardware |
+|---|---:|---:|---:|
+| `lab` (44 instances) | 3.64 / 3.85 ms | 1.14 / 1.14 ms | 0.9 → 2.1 ms |
+| `arena` at Dust2's size (815) | 4.00 / 4.15 ms | 1.00 / 1.00 ms | 2.2 → 2.5 ms |
+| `city` at full size (49,986) | 4.84 / 4.98 ms | 1.31 / 1.26 ms | 84.7 → 101.5 ms |
+
+In a frame the saving is smaller, since shading a hit costs the same. `make bench-scenes` on
+`lab`, one run each way (the shader's run before and after the hardware's):
+
+| `lab` | shader | hardware | shader again |
+|---|---:|---:|---:|
+| `ssr_rays`, mean | 1.306 ms | 0.838 ms | 1.287 ms |
+| `ssr_rays`, worst camera's p95 | 5.035 ms | 2.388 ms | 4.935 ms |
+| the GPU's whole frame | 8.853 ms | 8.350 ms | 8.834 ms |
 
 The cost is the rays themselves (`ssr_rays`, and `ssr_transparent_rays` for the
 translucents; the march, the resolve and the opaque forward pass do not move, and the
@@ -1311,11 +1337,11 @@ what it removed. The baked PVS reads neither switch. A project made before the s
 full), and keeps it: set both keys to `false` there to get the new default.
 
 `texture_streaming` is Unity's `QualitySettings.streamingMipmapsActive` and
-`streamingMipmapsMemoryBudget`: whether a material's textures keep only the mip levels
-their use on screen needs, and how many megabytes of textures (streamed or not) may be
-resident at once ([`Texture`](Texture.md), *Mip streaming*). Every seeded preset
-streams, with a budget of 256 MB (`Low`), 512 (`Medium`, Unity's default) or 1024
-(`High`):
+`streamingMipmapsMemoryBudget`: whether a material's textures give up mip levels when
+memory is short, those their use on screen needs least first, and how many megabytes of
+textures (streamed or not) may be resident at once ([`Texture`](Texture.md), *Mip
+streaming*). Every seeded preset streams, with a budget of 256 MB (`Low`), 512
+(`Medium`, Unity's default) or 1024 (`High`):
 
 ```lua
 Graphics.SetQualityPreset("Low", { texture_streaming = { budget_mb = 128 } })

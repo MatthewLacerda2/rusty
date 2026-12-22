@@ -228,7 +228,7 @@ impl PostFx {
 
 /// A frame's rays: the tree, the shading group and `SsrParams::rays`.
 pub(crate) struct Rays {
-    pub tree: wgpu::BindGroup,
+    pub tree: crate::rays::Taken,
     pub shade: wgpu::BindGroup,
     pub params: [f32; 4],
 }

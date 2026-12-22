@@ -261,6 +261,8 @@ jobs:
       # The lightmap denoiser (#1884): the OIDN step below installs it, and a
       # missing one fails its canary instead of skipping every OIDN test.
       RUSTY_REQUIRE_OIDN: "1"
+      # The tools below, for `make taa-quality`'s test: missing, it fails instead of skipping.
+      RUSTY_REQUIRE_TAA_QUALITY: "1"
       RUSTY_OIDN: ${{ github.workspace }}/../oidn
       OIDN_VERSION: "2.3.3"
       OIDN_SHA256: 3c385230d9e6f63527ba72f2229594dbac5051674219d72e0044b5d0b841796f
@@ -319,6 +321,13 @@ jobs:
         run: |
           dpkg-query -W mesa-vulkan-drivers libvulkan1
           lscpu | grep -E 'Model name|Flags'
+      # What `make taa-quality` measures with (#2971): its test runs the verb at a tiny
+      # size. Only the `dev` shards run the `gpu` group it is in.
+      - name: Tools for TAA's quality (ffmpeg, numpy)
+        if: needs.changes.outputs.code != 'false' && matrix.features == 'dev'
+        uses: ./.github/actions/system-libs
+        with:
+          packages: ffmpeg python3-numpy
       # Open Image Denoise (#1884): no apt package, so the pinned, checksummed
       # release, unpacked where RUSTY_OIDN points. rusty opens it at run time, so
       # only the tests need it; a build never links it. Cached by version, as the
@@ -352,8 +361,8 @@ jobs:
       # runs one of the two test steps, under its own name: the scripts look for
       # each by name (`proved_tree.BUILT`, `verdict.changes.DRIFT_STEP_WORDS`).
       # The two steps do not run the same set: the default entry compiles every
-      # test target but runs every test except the `gpu` group (`-E 'not
-      # group(gpu*)'`, as `make test`'s default pass), which the `dev` shards run,
+      # test target but runs every test except the `gpu` group (`make test`'s
+      # `DEFAULT_SUITE`, which adds the warm-up's count), which the `dev` shards run,
       # `dev` adding to the default features (docs/testing.md, *Which suite runs
       # the GPU tests*; the `gpu-default-only` lint holds the premise). Each
       # test step builds first (`--no-run`), then runs the tests alone.
@@ -363,7 +372,7 @@ jobs:
           rc=0
           cargo nextest run --no-run --locked || rc=$?
           if [ "$rc" = 0 ]; then
-            cargo nextest run --profile ci --locked -E 'not group(gpu*)' --partition "count:${{ matrix.shard }}" || rc=$?
+            cargo nextest run --profile ci --locked -E 'not group(gpu*) | test(=gpu::pipelines::lazy_tests::gpu_warm_pipelines_builds_every_lazy_pipeline)' --partition "count:${{ matrix.shard }}" || rc=$?
           fi
           cp target/nextest/ci/junit.xml junit-default.xml || true
           exit "$rc"

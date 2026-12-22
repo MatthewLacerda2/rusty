@@ -3,7 +3,7 @@ use glam::Vec3;
 use super::build::{build, Node};
 use rusty_components::mesh::{clip_runs, Vertex};
 
-/// `rt/trace.wgsl`'s `RT_LOW`: a [`Tri`] word's bits under its top byte.
+/// `rt/tree.wgsl`'s `RT_LOW`: a [`Tri`] word's bits under its top byte.
 pub(crate) const LOW: u32 = 0xff_ffff;
 
 /// A triangle's corners, its run (its material slot in the mesh) and its corners' vertex

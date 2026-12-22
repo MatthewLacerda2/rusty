@@ -47,7 +47,7 @@ STAMP_SUMMARY := $(if $(filter gates,$(MAKECMDGOALS)),:,$(STAMP) summary)
 
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
-.PHONY: help setup compile-cache check gates quick-gates stamp-begin $(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)) pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene bench-ab shader-cost bless-converters fuzz-lock
+.PHONY: help setup compile-cache check gates quick-gates stamp-begin $(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)) pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene bench-ab shader-cost taa-quality bless-converters fuzz-lock
 
 help: ## List the verbs
 	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | \
@@ -228,8 +228,9 @@ doc: ## [gate] Rustdoc with warnings denied, both feature sets
 # adds to the default features, so it builds and draws theirs too (docs/testing.md,
 # *Which suite runs the GPU tests*; the `gpu-default-only` lint holds the premise).
 # A crate whose render path differs without `dev` widens it in both callers, e.g.
-# `-E 'not group(gpu*) | (group(gpu*) & package(rusty-<crate>))'`.
-DEFAULT_SUITE := -E 'not group(gpu*)'
+# `-E 'not group(gpu*) | (group(gpu*) & package(rusty-<crate>))'`. One GPU test runs
+# in both, by name: the warm-up's count, whose list leaves `dev`'s view modes out.
+DEFAULT_SUITE := -E 'not group(gpu*) | test(=gpu::pipelines::lazy_tests::gpu_warm_pipelines_builds_every_lazy_pipeline)'
 
 # The parts of `make test`, each a run that fits one cloud tool call on a warm build
 # (cloud-brief.md, *The container*): `default` (the default suite), `dev1` to `dev4`
@@ -633,11 +634,12 @@ bench-scenes: ## Benchmark a project's own scenes. make bench-scenes PROJECT=~/g
 
 # The ray-traced scene's numbers per scene: its triangles, instances and meshes, the
 # tree's GPU bytes, a from-scratch build (its upload waited for) and the median of five
-# one-ray-per-pixel traces at 1920x1080 from the spawn camera, in two rows: a lean one
+# one-ray-per-pixel traces at 1920x1080 from the spawn camera, walked in the shader and
+# then, where the GPU has them, through its ray queries, in two rows each: a lean one
 # writing 4 bytes a pixel and one writing the whole hit, each with its rays a second,
 # and a ray's mean instances, nodes and triangles (one pixel in 64, on the CPU twin).
 # A trace is timed on the GPU's timestamps, or on the wall clock where the adapter has none.
-ray-scene: ## The ray-traced tree's size, build and 1080p trace time per scene. make ray-scene PROJECT=<dir> [SCENES=a,b]
+ray-scene: ## The ray-traced tree's size, build and 1080p trace time per scene, in the shader and in hardware. make ray-scene PROJECT=<dir> [SCENES=a,b]
 	@test -n "$(PROJECT)" || { echo "ray-scene: make ray-scene PROJECT=<project dir> [SCENES=a,b]" >&2; exit 1; }
 	cargo run --release --quiet --features dev --bin bench-scenes -- --project $(PROJECT) $(if $(SCENES),--scenes $(SCENES)) --rays out/bench/scenes
 
@@ -647,6 +649,15 @@ ray-scene: ## The ray-traced tree's size, build and 1080p trace time per scene. 
 # this checkout and reads BASE's engine/shaders from a detached worktree.
 shader-cost: ## Compiled shader size per entry point. make shader-cost [BASE=<ref>]
 	@python3 .github/scripts/shader-cost.py $(if $(filter command line,$(origin BASE)),--base $(BASE))
+
+# TAA's quality in numbers and crops (#2209's kit): each anti-aliasing mode of a still view,
+# a slow drift and a fast move, against the same frames at render scale 2. Without PROJECT,
+# the test game (games/taa), whose views are leaves, water, glasses, bars and strip (default:
+# all). VIEW is a pose, or names of entities whose pose to take. A signal, never a gate;
+# docs/testing.md, *TAA's quality*. OUT is required: it has a default above.
+taa-quality: ## TAA's quality per mode, a table and crops. make taa-quality OUT=<dir> [PROJECT=<dir> [SCENE=<scene>]] [VIEW=x,y,z,yaw,pitch or names] [RES=WxH] [MODES=a,b] [BEFORE=dir] [KEEP=1]
+	@test "$(origin OUT)" = "command line" || { echo "taa-quality: make taa-quality OUT=<dir> [PROJECT=<dir> [SCENE=<scene>]] [VIEW=x,y,z,yaw,pitch or names] [RES=WxH] [MODES=a,b] [BEFORE=dir] [KEEP=1]" >&2; exit 1; }
+	@python3 .github/scripts/taa-quality.py --out $(OUT) $(if $(PROJECT),--project $(PROJECT)) $(if $(SCENE),--scene $(SCENE)) $(if $(VIEW),--view='$(VIEW)') $(if $(RES),--res $(RES)) $(if $(MODES),--modes $(MODES)) $(if $(BEFORE),--before $(BEFORE)) $(if $(filter 1,$(KEEP)),--keep)
 
 # A pull request's measured rows (#2381): `main`, the PR's head, `main` again, back to
 # back, each built in a detached worktree of its own; the second `main` leg is each

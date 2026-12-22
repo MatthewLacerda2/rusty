@@ -33,6 +33,7 @@ struct Key {
 pub(crate) struct ProxyVolumes {
     cache: BTreeMap<u32, (Key, Vec<[f32; 4]>)>,
     probes: Option<Vec<SetStamp<u64>>>,
+    pub(crate) holders: Vec<u32>,
     scratch: Vec<u8>,
     warned: bool,
 }
@@ -45,6 +46,7 @@ impl ProxyVolumes {
         let stamp = |(h, v): (u32, &ProbeVolume)| SetStamp::of(h, fingerprint(v, scratch), v);
         let sets = scene.probe_sets().into_iter();
         self.probes = (!ids.is_empty()).then(|| sets.map(stamp).collect());
+        self.holders = ids;
     }
 
     pub(crate) fn frame(&self, max_bytes: u64) -> Frame {
