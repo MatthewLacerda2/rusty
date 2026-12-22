@@ -54,6 +54,7 @@ games! {
     runner,
     showroom,
     smoke,
+    taa,
     tetris,
     topple,
 }

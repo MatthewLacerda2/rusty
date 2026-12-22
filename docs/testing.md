@@ -677,6 +677,10 @@ other jobs build `--features dev` without it (rusty opens OIDN at run time, neve
 links it) and skip those tests. The bake's own denoiser logic is tested with mocks
 (`lighting::lightmap::denoise_tests`) and runs everywhere.
 
+**`make taa-quality`'s test** (`gpu::taa_quality`) skips the same way without `ffmpeg` or
+numpy; `build-test`'s `dev` shards install both and set `RUSTY_REQUIRE_TAA_QUALITY=1`, which
+turns the skip into a failure.
+
 **Running them on a GPU-less Linux box** (a container, a cloud session): install
 lavapipe — `sudo apt-get install -y mesa-vulkan-drivers libvulkan1` — and the same
 tests render there as in Linux CI. Set `RUSTY_REQUIRE_GPU=1` to be sure they did.
@@ -977,6 +981,7 @@ recipe and scripts are committed; the project is regenerable output.
 | `runner` | An endless runner: a kinematic runner at rising speed in three lanes (jump, slide, lane change), a following camera, seeded chunks built ahead and destroyed behind (the entity count stays flat), crates and barrels dropped as rigidbodies that settle the same way every load, dust, sparks and a trail, a crash on any hit, a distance counter; a dodging bot (`runner/bot.lua`) drives four scenarios and two in-run shots. |
 | `showroom` | Lighting and reflections in one interior room: a polished floor (SSR from a minimum smoothness of 0.1), a mirror, a clear and a tinted glass pane, a drinking glass before the mirror, a lacquered pedestal (`ior`, `KHR_materials_specular`), an emissive sign, daylight through a window, a turned box and a sphere reflection probe, six light probes and a ball rolling through them with a proxy volume, a placard on a world-space canvas by the pedestal and a marker label (`RectTransform.SetWorldAnchor`) over the drinking glass. Scenarios: `load`, `ball` (its probe light rises in the sun), `probes` (the volumes drawn as gizmos), `bake` (only with `--param bake=true`: a tiny Generate Lighting, applied on load). |
 | `smoke` | The generator's own proof: a floor, a crate with a Snyder texture, a looping zimmer blip and `mover.lua` sliding it along +X, a sun, a camera; one scenario asserting the crate moved, two shots. |
+| `taa` | What temporal anti-aliasing finds hard, from primitives, for `make taa-quality` (*TAA's quality*, below): five stations 60 m apart, each with a view (an empty entity of that name holding the camera's pose): `leaves` (90 alpha-tested leaf cards against the sky), `water` (a calm transparent plane, thin posts and a finely checked wall beyond it), `glasses` (transparent tumblers and bowls before chrome and glazed balls and a checked wall), `bars` (24 bars 6 mm wide before a light wall) and `strip` (8 mm emissive strips, bloom on, in a dark room). Nothing in it moves, so whatever changes in a still view is the anti-aliasing's. No scenarios; a shot of each view. |
 | `tetris` | A 3D falling-blocks puzzle: held/tapped input with repeat timing on the fixed tick, a HUD with layout groups (stats column, 4×4 next-piece grid), many small lit cubes spawned and moved every few ticks, cleared lines bursting as rigidbodies then despawning, a pulse light, zimmer one-shots and a loop; scenarios clear a line, play to game over, and replay one seed twice for the same board. |
 | `topple` | Physics at scale and its determinism: four levels of box and plank stacks, jointed box figures (powered joints that go limp into ragdolls on a hard hit) and explosive barrels (`Damage.ApplyRadial` with impulse) that the player topples with thrown balls; scenarios prove the levels settle, a throw clears a level, a click throws at what the cursor is over (`click`, through the input path), a blast reaches exactly its radius, and a replay is bit-identical. `pile=16` is a 1,498-body pile. |
 
@@ -1910,6 +1915,55 @@ a desktop timing (`make bench-ab`, a GPU pass time) before it merges. A branch t
 `engine/shaders/` pastes the flagged rows of `make shader-cost BASE=origin/main` into its PR.
 Size is not time (a bigger shader can run faster, a loop's trip count is invisible to it):
 an unflagged change proves nothing, a flagged one only asks for the measurement.
+
+### TAA's quality: `make taa-quality`
+
+Run it before and after a change to TAA, its upscaling (TAAU), the jitter, the reactive
+mask or anything else the resolve reads, so an optimisation cannot trade quality away
+unseen. It is a signal, never a gate; CI only proves that the verb runs.
+
+```sh
+make taa-quality OUT=~/taa/before                            # the test game's five views
+make taa-quality OUT=~/taa/after BEFORE=~/taa/before         # with the change
+make taa-quality OUT=~/taa/w VIEW=water,strip RES=480x270 MODES=none,taa,taau_067
+make taa-quality OUT=~/taa/shop PROJECT=~/games/shop SCENE=assets/scenes/shop.scene VIEW=4.5,1.7,3,-111,37.9
+```
+
+It needs numpy and `ffmpeg`, and says so where one is missing. `VIEW` is a pose (position,
+then yaw and pitch in degrees, as `Camera.GetPosition()`, `GetYaw()` and `GetPitch()` print
+them) or the names of entities whose pose to take; a project without `VIEW` is seen from its
+main camera. That camera needs an active `PostProcessing` component. Point it at something
+worth judging: a blank wall scores every mode the same.
+
+Each mode is one release `play` run over the same sim frames: a still view settled for 96
+frames, 8 more frames of it, a slow drift (a third of a pixel a frame at 1080p), then a fast
+move (2 cm and 0.6° a frame). `ref`, always rendered, draws them at render scale 2 with no
+anti-aliasing. The modes: `none`, `fxaa`, `taa`, `taa_vh` (quality `VeryHigh`), `taa_mip`
+(mip bias −1), `taau_067` and `taau_050` (TAA at that render scale), `bil_067` and `bil_050`
+(the bilinear upscale, with FXAA). TAA's other knobs are set to their defaults, motion blur
+off.
+
+| Column | Means |
+|---|---|
+| `still psnr`, `sharp` | The settled still image: its closeness to the reference in dB (higher is better), and its fine contrast (the mean gradient) with the reference at 1.00. Under 1 is softer; above 1 is aliasing or noise, not detail |
+| `first-frame psnr` | The first frame after a cut against the settled reference: what a camera switch shows |
+| `flicker` | How much the settled still view still changes from frame to frame: the 99th percentile pixel's standard deviation over the 8 frames, in levels of 255. 0 without TAA |
+| `drift psnr`, `sharp` | The same two over the slow drift, each frame against the reference's, where edges crawl |
+| `move psnr`, `sharp` | The same two over the fast move, where ghosts and smears cost |
+
+Read them together: a blur raises PSNR over an aliased image and lowers `sharp`; a longer
+history lowers `flicker` and shows in the move. Compare tables of one size and one machine's
+adapter only. The reference has moiré and beading of its own on sub-pixel detail (`bars`,
+`strip`), so read those views' PSNR loosely and look at their crops.
+
+`OUT/<view>/` gets `table.txt`, `scores.json` (what `BEFORE` reads) and four sheets, open
+them with `Read`: `look_1_most_detail_still`, `look_2_most_taa_flicker_still` and
+`look_3_worst_upscaled_move` are the same crop of each mode, four times enlarged, and
+`look_4_flicker_maps` is white where a still view flickers. With `BEFORE`, the change of every
+score follows the table; a mode only one run has is named, and another size is refused. A
+view's raw frames (about 1.5 GB at 1080p) are deleted once it is measured; `KEEP=1` keeps
+them. On a software adapter use a small `RES`: ten modes of one view at 480×270 took about
+three minutes in a 4-core container.
 
 ### GPU time and the GPU clock (#862)
 A laptop GPU does not run at one speed. On Apple silicon the governor re-picks the
