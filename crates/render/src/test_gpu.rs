@@ -11,6 +11,8 @@ pub fn headless_or_skip(width: u32, height: u32) -> Option<Renderer> {
 #[cfg(any(test, feature = "dev"))]
 pub mod culling;
 pub mod pair;
+#[cfg(test)]
+pub(crate) mod slow;
 #[cfg(any(test, feature = "dev"))]
 pub mod ssil;
 pub use pair::{headless_pair_or_skip, HeadlessPair};
