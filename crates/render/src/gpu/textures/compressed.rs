@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::{Mutex, Once};
 
-use crate::gpu::ops::CountedQueue as _;
+use crate::gpu::ops::{CountedDevice as _, CountedQueue as _};
 use rusty_asset::sidecar::{Compression, TextureSettings};
 use rusty_asset::texture_import::{self, BlockFormat, Compressed, TextureKind};
 
@@ -93,7 +93,7 @@ pub(super) fn upload(
         | wgpu::TextureUsages::COPY_DST
         | wgpu::TextureUsages::COPY_SRC;
     let view_formats = [data_format];
-    let gpu = device.create_texture(&wgpu::TextureDescriptor {
+    let gpu = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size,
         mip_level_count: texture.levels.len() as u32,

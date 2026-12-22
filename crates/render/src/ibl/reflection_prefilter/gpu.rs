@@ -182,7 +182,7 @@ fn upload(
         height: base,
         depth_or_array_layers: 6,
     };
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("Reflection Probe Capture"),
         size,
         mip_level_count: chain.len() as u32,
@@ -227,7 +227,7 @@ fn upload(
 /// `Rgba16Float` is a storage format WebGPU guarantees, so every adapter takes the compute write.
 /// Sampled too, so a realtime probe's BC6H encoder reads it (`ibl::realtime::write`).
 pub(crate) fn rough_texture(device: &wgpu::Device, sizes: &[u32]) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
+    device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("Reflection Probe Rough Mips"),
         size: wgpu::Extent3d {
             width: sizes[0],

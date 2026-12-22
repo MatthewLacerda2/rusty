@@ -30,6 +30,7 @@ pub struct Args {
     pub set: Overrides,
     pub pending_imports: bool,
     pub rays: bool,
+    pub level_change: bool,
     pub rest: Vec<String>,
 }
 
@@ -66,6 +67,7 @@ pub fn parse(mut args: Vec<String>) -> Result<Args, String> {
         set: Overrides::parse(&pairs)?,
         pending_imports: take_switch(&mut args, "--pending-imports"),
         rays: take_switch(&mut args, "--rays"),
+        level_change: take_switch(&mut args, "--level-change"),
         rest: args,
     })
 }

@@ -9,11 +9,12 @@ use rusty::shadergen::{bake_recipe, engine_shader_dir, DEFAULT_OUT_DIR};
 use super::{frame, grazing};
 use crate::gpu::linear_data_maps_screenshot::{diff, SAME};
 
-struct Boost(String);
+/// A baked surface shader, deleted when dropped.
+pub(in crate::gpu) struct Boost(pub String);
 
 impl Boost {
-    fn bake() -> Self {
-        let name = format!("test_2191_boost_{}", std::process::id());
+    pub fn bake(tag: &str) -> Self {
+        let name = format!("{tag}_{}", std::process::id());
         let recipe = ShaderRecipe {
             pass: PassKind::Surface,
             name: name.clone(),
@@ -61,7 +62,7 @@ fn boosted(shader: &str, scale: f32) -> MaterialAsset {
 
 #[test]
 fn a_surface_blocks_lookup_under_a_height_map_reads_its_mip() {
-    let boost = Boost::bake();
+    let boost = Boost::bake("test_2191_boost");
     let cam = grazing(15.0);
     let mipped = frame(boosted(&boost.0, 0.0), &cam, "rusty_2191_boost_flat.png");
     let marched = frame(boosted(&boost.0, 0.02), &cam, "rusty_2191_boost_pom.png");

@@ -35,20 +35,20 @@ pub struct Joined {
 
 pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
     let PreparedScene {
-        path: _,
         document,
         sidecars,
-        baked_navmesh: _,
+        staged: ahead,
+        ..
     } = prepared;
     let skipped = skipped_bakes(&sidecars);
     let carried = carried(document.data());
-    let mut incoming = staged_lit(document, sidecars.lighting);
+    let mut incoming = ahead.map_or_else(|| staged(document), |ahead| *ahead);
+    light(&mut incoming, sidecars.lighting);
     let ids = incoming.world.ids().to_vec();
     let moves = Moves::past(ids.iter().copied(), scene.world.next_id());
     let (renames, _) = merge_materials(scene, &incoming.materials, Merge::Uniquify);
     let mesh_renames = merge_meshes(scene, &incoming);
-    let mut joined = Vec::with_capacity(ids.len());
-    let mut roots = Vec::new();
+    let (mut joined, mut roots) = (Vec::with_capacity(ids.len()), Vec::new());
     for id in ids {
         let Some(mut entity) = incoming.world.entity_document(id) else {
             continue;
@@ -70,8 +70,8 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
         incoming.layers != scene.layers || incoming.collision_matrix != scene.collision_matrix;
     let file_ids = ids_of(&incoming, &moves);
     let mut file = SceneFile::new(file_ids, carried.next_entity_id, incoming.world.next_id());
-    let materials = names_of(incoming.materials.keys(), &renames);
-    file.hold_names(materials, names_of(incoming.meshes.keys(), &mesh_renames));
+    let meshes = names_of(incoming.meshes.keys(), &mesh_renames);
+    file.hold_names(names_of(incoming.materials.keys(), &renames), meshes);
     file.carried = Some(Box::new(carried));
     Joined {
         ids: joined,
@@ -93,15 +93,10 @@ fn own_lightmaps(incoming: &Scene, moves: &Moves, live: &[u32]) -> LightmapSet {
     lightmaps
 }
 
-fn staged_lit(
-    document: rusty_scene::rehydrate::RehydratedScene,
-    lighting: rusty_scene::lighting::io::LightingFile,
-) -> Scene {
-    let mut incoming = staged(document);
-    if let Err(why) = apply_lighting_sidecar(&mut incoming, lighting) {
+fn light(incoming: &mut Scene, lighting: rusty_scene::lighting::io::LightingFile) {
+    if let Err(why) = apply_lighting_sidecar(incoming, lighting) {
         log::warn!("[Lighting] {why}: the additive scene's probes are unbaked");
     }
-    incoming
 }
 
 /// The staged scene holds the file's ids.
@@ -166,7 +161,9 @@ fn merge_meshes(scene: &mut Scene, incoming: &Scene) -> BTreeMap<String, String>
                 unique
             }
         };
-        scene.meshes.insert(name, mesh.clone());
+        let mut mesh = mesh.clone();
+        mesh.outrank();
+        scene.meshes.insert(name, mesh);
     }
     renames
 }
@@ -210,7 +207,7 @@ fn joined_pvs(incoming: &Scene, moves: &Moves) -> rusty_scene::lighting::occlusi
 }
 
 fn skipped_bakes(sidecars: &SceneSidecars) -> Vec<&'static str> {
-    let found = [("navmesh", sidecars.has_navmesh())];
+    let found = [("navmesh", sidecars.saved_navmesh().is_some())];
     let found = found.into_iter().filter(|(_, has)| *has);
     found.map(|(name, _)| name).collect()
 }

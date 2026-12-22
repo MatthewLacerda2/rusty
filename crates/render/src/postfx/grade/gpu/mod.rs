@@ -7,6 +7,7 @@ mod lookup;
 mod saturation;
 
 use crate::gpu::commands::Commands;
+use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::gpu::DEPTH_FORMAT;
 use crate::postfx::effects::EffectCx;
@@ -121,7 +122,7 @@ fn texture(
     format: wgpu::TextureFormat,
     usage: wgpu::TextureUsages,
 ) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
+    device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("Grade test"),
         size: wgpu::Extent3d {
             width: W,

@@ -157,6 +157,24 @@ impl DrawBuffers {
         }
     }
 
+    pub(crate) fn make_room(
+        &mut self,
+        gpu: (&wgpu::Device, &wgpu::Queue),
+        layout: &wgpu::BindGroupLayout,
+        (objects, materials): (&mut ObjectTable, &mut SlotTable<MaterialData>),
+        more: (u32, u32),
+    ) {
+        let instances = u64::from(more.0) * std::mem::size_of::<InstanceData>() as u64;
+        let grew = [
+            objects::make_room(gpu, &mut self.objects, objects, more.0),
+            objects::make_room(gpu, &mut self.materials, materials, more.1),
+            self.instances.reserve(gpu.0, instances),
+        ];
+        if grew.contains(&true) {
+            self.rebind(gpu.0, layout);
+        }
+    }
+
     fn rebind(&mut self, device: &wgpu::Device, layout: &wgpu::BindGroupLayout) {
         let instances = self.instances.buffer();
         self.bind_group = self.group_over(device, layout, ("Frame Draw Bind Group", instances));

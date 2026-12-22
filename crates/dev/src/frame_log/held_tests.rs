@@ -9,6 +9,7 @@ fn record(n: u64, drew: bool) -> FrameRecord {
         counters: Default::default(),
         cpu_ms: 1.0,
         stages: Vec::new(),
+        level_change: false,
         gpu: None,
     });
     let window = WindowFrame {

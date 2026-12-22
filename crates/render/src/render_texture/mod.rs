@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use slots::frames_since;
 pub use slots::RenderTextures;
+pub(crate) use slots::Spares;
 
 use crate::draw::stack::{post_fx, StackPass};
 use crate::postfx::params::borrow_post_source;
@@ -29,7 +30,10 @@ impl Renderer {
             let size = (cam.target.width.max(1), cam.target.height.max(1));
             let path = cam.target.path();
             if rts.slots.get(&path).map(|s| s.size) != Some(size) {
-                let slot = self.new_render_texture(size.0, size.1);
+                let spare = self.retained.spare_targets.remove(&path);
+                let slot = spare
+                    .filter(|s| s.size == size)
+                    .unwrap_or_else(|| self.new_render_texture(size.0, size.1));
                 rts.slots.insert(path, slot);
             }
         }

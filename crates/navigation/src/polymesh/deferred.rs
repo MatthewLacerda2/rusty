@@ -6,14 +6,20 @@ use crate::bake::CellRect;
 use crate::NavigationGraph;
 use rusty_scene::Scene;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Rebuilt {
+    pub tiles: usize,
+    pub cells_rasterised: usize,
+}
+
 #[derive(Default)]
 pub(crate) struct PolygonBuilds {
     /// The cells waiting for a rebuild.
     pending: Vec<CellRect>,
-    /// Bumped by each deferred build.
     pub revision: u64,
     /// The cells of the tiles the latest deferred build made.
     last: Vec<CellRect>,
+    pub rebuilt: Rebuilt,
 }
 
 impl PolygonBuilds {
@@ -44,6 +50,11 @@ impl NavigationGraph {
         let builds = &mut self.polygon_builds;
         builds.revision = builds.revision.wrapping_add(1);
         builds.last = rebuilt;
+    }
+
+    #[doc(hidden)]
+    pub fn last_rebuilt(&self) -> Rebuilt {
+        self.polygon_builds.rebuilt
     }
 
     /// Bumped by each deferred build.

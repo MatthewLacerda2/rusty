@@ -102,7 +102,7 @@ impl TransparentRays {
             depth_or_array_layers: layers,
         };
         let texture = |label, layers, format| {
-            device.create_texture(&wgpu::TextureDescriptor {
+            device.counted_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: extent(layers),
                 mip_level_count: 1,

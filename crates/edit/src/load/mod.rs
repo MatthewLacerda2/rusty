@@ -10,17 +10,19 @@ mod renumber_tests;
 #[cfg(test)]
 mod repin_tests;
 #[cfg(test)]
+mod staged_mesh_tests;
+#[cfg(test)]
 mod stale_ids_tests;
 #[cfg(test)]
 mod swap_refs_tests;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::serialize::apply_rehydrated;
+use crate::serialize::{adopt, apply_rehydrated};
 use prepare::PreparedScene;
 use rusty_components::EntityRefs;
 use rusty_scene::runtime::renumber::Moves;
-use rusty_scene::serialize::SceneData;
+use rusty_scene::serialize::{RehydratedScene, SceneData};
 use rusty_scene::{Entity, MaterialAsset, Scene};
 
 /// Test hook: this crate's tests and the root package's `tests/` call it; a live load calls
@@ -41,9 +43,10 @@ pub fn swap_in_prepared(
 ) -> Result<(), String> {
     let PreparedScene {
         path,
-        mut document,
+        document,
         sidecars,
         baked_navmesh: _, // taken before the swap, by `app::scene_load::activate`
+        staged,
     } = prepared;
     let carried: Vec<Entity> = scene
         .entity_ids()
@@ -62,10 +65,7 @@ pub fn swap_in_prepared(
     let decals = scene.take_persistent_decals(survivors);
     let mut ragdolls = std::mem::take(&mut scene.ragdolls);
     ragdolls.retain(|id| survivors.contains(&id));
-    // Before the move: a moved id is chosen past the file's, where a dead entry may sit.
-    crate::serialize::drop_dead_lightmaps(document.data_mut());
-    let moved = make_room(document.data_mut(), survivors);
-    apply_rehydrated(scene, document);
+    let moved = take_incoming(scene, (document, staged), survivors);
     scene.ragdolls = ragdolls;
     for mut entity in carried {
         if entity.parent_id.is_some_and(|p| !survivors.contains(&p)) {
@@ -92,6 +92,24 @@ pub fn swap_in_prepared(
     let loaded = rusty_scene::lighting::io::apply_lighting_sidecar(scene, sidecars.lighting);
     scene.renumber_sidecars(&moved);
     loaded
+}
+
+fn take_incoming(
+    scene: &mut Scene,
+    (mut document, staged): (RehydratedScene, Option<Box<Scene>>),
+    survivors: &BTreeSet<u32>,
+) -> Moves {
+    // Before the move: a moved id is chosen past the file's, where a dead entry may sit.
+    match &staged {
+        Some(_) => _ = crate::serialize::retain_held_lightmaps(document.data_mut()), // said
+        None => crate::serialize::drop_dead_lightmaps(document.data_mut()),
+    }
+    let moved = make_room(document.data_mut(), survivors);
+    match staged.filter(|_| moved.is_empty()) {
+        Some(staged) => adopt(scene, *staged),
+        None => apply_rehydrated(scene, document),
+    }
+    moved
 }
 
 fn carried_meshes(scene: &Scene, carried: &[Entity]) -> rusty_scene::mesh_library::MeshLibrary {

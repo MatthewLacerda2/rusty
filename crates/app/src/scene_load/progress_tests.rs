@@ -1,8 +1,8 @@
+use super::super::Prepared;
 use super::fixture::world_at;
 use super::{GameWorld, Inline, SceneLoader};
 use crate::TickTap;
 use rusty_core::paths;
-use rusty_edit::load::prepare::PreparedScene;
 use rusty_scene::Scene;
 
 const DT: f32 = 1.0 / 60.0;
@@ -21,7 +21,7 @@ impl SceneLoader for Steps {
         self.asked += self.step;
         self.asked >= 1.0 && self.inner.finished(op)
     }
-    fn take(&mut self, op: u32) -> Result<PreparedScene, String> {
+    fn take(&mut self, op: u32) -> Result<Prepared, String> {
         self.inner.take(op)
     }
     fn cancel(&mut self) {

@@ -1,7 +1,7 @@
 //! A texture re-made with its top levels left out, copied on the GPU from the one it replaces.
 
-use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
+use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _};
 use crate::{GpuTexture, Renderer};
 use rusty_asset::texture_import::variance::VarianceTable;
 
@@ -13,7 +13,7 @@ impl Renderer {
         let size = old.size().mip_level_size(by, wgpu::TextureDimension::D2);
         let levels = old.mip_level_count() - by;
         let view_formats = sibling(format);
-        let new = self.device.create_texture(&wgpu::TextureDescriptor {
+        let new = self.device.counted_texture(&wgpu::TextureDescriptor {
             label: Some("Streamed Texture"),
             size,
             mip_level_count: levels,

@@ -1,5 +1,6 @@
 use super::{SsaoUniform, AO_FORMAT};
 use crate::gpu::bind_layouts::create_shadow_bind_group;
+use crate::gpu::ops::CountedDevice as _;
 use crate::Renderer;
 
 /// Its groups bind the view's depth, which `matches` never checks: whatever reallocates that
@@ -82,7 +83,7 @@ fn target(
     label: &str,
     (width, height): (u32, u32),
 ) -> (wgpu::Texture, wgpu::TextureView) {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
             width,

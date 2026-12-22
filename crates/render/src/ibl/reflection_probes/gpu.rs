@@ -1,8 +1,8 @@
 use super::super::cubemap::{CubemapTexture, CUBE_FORMAT};
 use super::super::upload::block_extent;
 use super::ProbeArray;
-use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
+use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _};
 use crate::gpu::textures::compressed::gpu_bytes;
 
 impl ProbeArray {
@@ -49,7 +49,7 @@ pub(super) fn array_texture(
     cubes: usize,
     format: wgpu::TextureFormat,
 ) -> (wgpu::Texture, wgpu::TextureView) {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some("Reflection Probe Array"),
         size: wgpu::Extent3d {
             width: face,
