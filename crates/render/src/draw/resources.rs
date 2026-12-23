@@ -6,7 +6,7 @@ use crate::gpu::draw_buffers::{FrameUpload, JointMatrix};
 use crate::lod::LodSelection;
 use crate::motion::MotionHistory;
 use crate::passes::outline::{outlined, OutlineBounds};
-use crate::scene::{unsettle, CameraSolids, StaticRuns};
+use crate::scene::{CameraSolids, StaticRuns};
 use crate::{Frustum, Renderer};
 use glam::Vec3;
 use rusty_core::application::{Gizmo, SceneGizmos};
@@ -123,12 +123,7 @@ impl Renderer {
             tested: hiz.then_some(&mut tested),
         };
         let (culls, visible) = self.camera_solids(scene, (&view, eye, &ringed), out, history);
-        let solids = opaque.len();
         let mesh_particles = self.push_mesh_particles(scene, cam, (&mut opaque, &mut transparent));
-        if opaque.len() > solids {
-            // Debris flies, and has no bounds here.
-            unsettle(&mut transparent, |_| true);
-        }
         let outline_bounds = self.outline_bounds(scene, &ringed);
         self.lap("solids.items");
         SolidResources {

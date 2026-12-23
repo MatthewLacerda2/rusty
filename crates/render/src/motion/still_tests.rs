@@ -1,3 +1,4 @@
+use glam::camera::rh::proj::directx;
 use glam::{Mat4, Quat, Vec3};
 
 use super::{overlap, steady_eye, Eye, Sphere, StillGlass};
@@ -5,12 +6,12 @@ use super::{overlap, steady_eye, Eye, Sphere, StillGlass};
 fn seen(at: Vec3, yaw: f32, fov: f32) -> Mat4 {
     let turn = Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-0.3);
     let world = Mat4::from_rotation_translation(turn, at);
-    Mat4::perspective_infinite_reverse_rh(fov, 1.6, 0.1) * world.inverse()
+    directx::perspective_infinite_reverse(fov, 1.6, 0.1) * world.inverse()
 }
 
 fn flat(at: Vec3, yaw: f32) -> Mat4 {
     let world = Mat4::from_rotation_translation(Quat::from_rotation_y(yaw), at);
-    Mat4::orthographic_rh(-8.0, 8.0, -5.0, 5.0, 100.0, 0.1) * world.inverse()
+    directx::orthographic(-8.0, 8.0, -5.0, 5.0, 100.0, 0.1) * world.inverse()
 }
 
 #[test]

@@ -1,4 +1,8 @@
+mod still;
+
 use glam::{Mat4, Vec3};
+
+pub(crate) use still::unsettle;
 
 use super::{RenderObject, StaticRuns};
 use crate::draw::batch::sort::{view_depth, TransparentOrder};

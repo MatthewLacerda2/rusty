@@ -3,7 +3,8 @@ use glam::{Quat, Vec3};
 use super::super::fixture::{frame, renderer, taa_scene, view};
 use super::super::wall::{grey_crate, noise, noisy_wall};
 use crate::Renderer;
-use rusty_components::{MaterialAsset, MaterialComponent, RefractionModel};
+use rusty_components::particle::{Particle, ParticleEmitterComponent};
+use rusty_components::{MaterialAsset, MaterialComponent, ParticleRenderMode, RefractionModel};
 use rusty_components::{RenderMode, TaaReactive};
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::{Camera, Scene};
@@ -210,4 +211,13 @@ fn gpu_a_refracting_pane_is_still_until_something_moves_behind_it() {
         still(&mut r, &bent, &aside),
         "a crate slid in view beside it"
     );
+    let debris = |p: &mut Pane, i| {
+        let mut e = ParticleEmitterComponent::default();
+        e.render.mode = ParticleRenderMode::Mesh;
+        e.render.mesh = Some("Box".into());
+        let at = Vec3::new(0.05 * i as f32, 0.5, -6.0);
+        e.runtime.particles = vec![Particle::at(at, 0.4, [1.0; 4], 99.0)];
+        p.scene.world.set_particles(p.crate_, Some(e));
+    };
+    assert!(!still(&mut r, &bent, &debris), "debris flew behind it");
 }

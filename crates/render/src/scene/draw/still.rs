@@ -6,14 +6,14 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use glam::Mat4;
 
-use super::draw::Bounds;
-use super::RenderObject;
+use super::Bounds;
 use crate::draw::batch::sort::TransparentOrder;
 use crate::draw::batch::DrawItem;
 use crate::gpu::pipelines::surface::STANDARD;
 use crate::lod::STILL;
 use crate::motion::still::{overlap, Sphere};
 use crate::motion::MotionHistory;
+use crate::scene::RenderObject;
 use crate::Renderer;
 use rusty_scene::Scene;
 
@@ -47,8 +47,7 @@ fn moved(scene: &Scene, (id, o): (u32, &RenderObject), history: &MotionHistory) 
 }
 
 impl Renderer {
-    /// Whether the object's translucents that can settle ([`super::SlotDraw::settles`]) look as
-    /// they did last frame.
+    /// Whether the object's translucents that can settle look as they did last frame.
     pub(super) fn keeps_look(
         &self,
         scene: &Scene,

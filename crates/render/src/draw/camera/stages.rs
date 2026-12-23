@@ -28,7 +28,8 @@ pub(super) fn batch_solids(r: &mut Renderer, view: &mut RenderView, ctx: &mut Ca
     let order = r.opaque_order(view, ctx.cam, ctx.screen_space());
     let taa = view.post_fx.taa_reactive().is_some();
     let motion = &mut view.post_fx.motion;
-    let steady = taa.then(|| steady_eye(ctx.view_proj, ctx.prev_view_proj));
+    let last = glam::Mat4::from_cols_array(&ctx.uniform.prev_view_proj);
+    let steady = taa.then(|| steady_eye(ctx.view_proj, last));
     motion.history.still.see_from(steady.flatten());
     let history = motion.active().then_some(&mut motion.history);
     let (scene, cam) = (ctx.scene, ctx.cam);
