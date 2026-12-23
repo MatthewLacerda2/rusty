@@ -41,5 +41,6 @@ serde_json = { workspace = true }
 libc = { workspace = true }
 
 [dev-dependencies]
+flate2 = { workspace = true }
 rusty-ai = { workspace = true }
 rusty-test-support = { workspace = true }
