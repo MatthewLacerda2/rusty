@@ -1015,10 +1015,12 @@ one or many (a 0.3-pixel line lit to 20 every 6 frames is at most 1.4 times as b
 between flashes as with no locks; lavapipe), and a light switched on earns its hold anew.
 A dark line that stands off what is behind it by about 1 % of its distance (a cable 5 cm
 off a wall 5 m away) also goes dark with each flash of automatic fire.
+A steady line keeps its light on or beside a depth edge too (a strip along a bar's front edge).
 **What still glows:** a line lit again and again that, unlit, is within 2× of the brightness
 of a surface it lies closer to than that, since nothing then shows it is there: lit to 20
 every 6 frames, it stays between about 1 and 4 from the third flash on. A line a third of a
-pixel thick lit every 2 or 3 frames does too, wherever it is. A light that brightens the
+pixel thick lit every 2 or 3 frames does too, wherever it is, and so may one within two pixels of the
+edge of something at least as near (flush on a bar's edge, beside a pillar). A light that brightens the
 surface about as much as the line makes no line, so neither locks.
 Never locked: a reactive pixel (below), one just revealed, a line moving against what
 is behind it by more than a tenth of a pixel a frame (it would trail), a lone bright

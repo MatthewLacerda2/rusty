@@ -25,12 +25,11 @@ fn apart(a: f32, b: f32) -> bool {
     return max(a, b) > CONTRAST * min(a, b);
 }
 
-// The line one sample wide through `c`, inside a 4×4 of lumas; `p` is its texel. A lone bright
-// sample is a glint, not a line.
-fn line_through(l: ptr<function, array<f32, 16>>, c: i32, p: vec2<i32>) -> Line {
+// The line one sample wide through `c`, inside a 4×4 of lumas; the caller asks `is_proud`. A lone
+// bright sample is a glint, not a line.
+fn line_through(l: ptr<function, array<f32, 16>>, c: i32) -> Line {
     // Across, then along.
     var steps = array<vec2<i32>, 4>(vec2<i32>(4, 1), vec2<i32>(1, 4), vec2<i32>(5, 3), vec2<i32>(3, 5));
-    var across = array<vec2<i32>, 4>(vec2<i32>(0, 1), vec2<i32>(1, 0), vec2<i32>(1, 1), vec2<i32>(-1, 1));
     let here = (*l)[c];
     var found = NOWHERE;
     for (var i = 0; i < 4; i++) {
@@ -41,15 +40,19 @@ fn line_through(l: ptr<function, array<f32, 16>>, c: i32, p: vec2<i32>) -> Line 
         let goes_on = !apart(here, (*l)[c - s.y]) || !apart(here, (*l)[c + s.y]);
         if (stands_out && goes_on) {
             let kind = select(DARK_LINE, BRIGHT_LINE, bright);
-            found = Line(kind, here, found.proud || is_proud(p, across[i]));
+            found = Line(kind, here, false);
         }
     }
     return found;
 }
 
-fn is_proud(p: vec2<i32>, across: vec2<i32>) -> bool {
-    let sides = min(closeness(p - across), closeness(p + across));
-    return closeness(p) > sides * (1.0 + PROUD);
+// Nearer than both its sides. One side alone is a surface's edge, where a line flush with the
+// surface has nothing of its own for `stands_there` to see.
+fn is_proud(p: vec2<i32>) -> bool {
+    let here = closeness(p);
+    let x = max(closeness(p - vec2<i32>(1, 0)), closeness(p + vec2<i32>(1, 0)));
+    let y = max(closeness(p - vec2<i32>(0, 1)), closeness(p + vec2<i32>(0, 1)));
+    return here > min(x, y) * (1.0 + PROUD);
 }
 
 // The line through any of the four samples around `at`: each lights the pixel.
@@ -60,13 +63,16 @@ fn line_around(at: vec2<f32>) -> Line {
         lumas[i] = ycocg::from_rgb(current(first + vec2<i32>(i % 4, i / 4)).rgb).x;
     }
     var found = NOWHERE;
+    var texel = first;
     for (var i = 0; i < 4; i++) {
         let step = vec2<i32>(i % 2, i / 2);
-        let line = line_through(&lumas, 5 + step.x + 4 * step.y, first + 1 + step);
+        let line = line_through(&lumas, 5 + step.x + 4 * step.y);
         if (line.kind > found.kind || (line.kind == found.kind && line.luma > found.luma)) {
             found = line;
+            texel = first + 1 + step;
         }
     }
+    found.proud = found.kind != NO_LINE && is_proud(texel);
     return found;
 }
 
@@ -76,13 +82,25 @@ fn closeness(p: vec2<i32>) -> f32 {
     return 1.0 / max(textureLoad(t_velocity, clamp(p, vec2<i32>(0), last), 0).z, 1e-4);
 }
 
-// Whether something stands out of the surface in the 3×3 around `p`.
+// Whether a thin thing stands in the 3×3 around `p`: nearer than all that lies two texels off on
+// both sides of it, above and below or left and right. Another surface's edge has one side as near.
 fn stands_there(p: vec2<i32>) -> bool {
-    var steps = array<vec2<i32>, 4>(vec2<i32>(0, 1), vec2<i32>(1, 0), vec2<i32>(1, 1), vec2<i32>(-1, 1));
-    let here = 2.0 * closeness(p);
-    var bend = 0.0;
-    for (var i = 0; i < 4; i++) {
-        bend = max(bend, abs(closeness(p - steps[i]) + closeness(p + steps[i]) - here));
+    var nearest = 0.0;
+    var farthest = 1e9;
+    for (var i = 0; i < 9; i++) {
+        let c = closeness(p + vec2<i32>(i % 3, i / 3) - 1);
+        nearest = max(nearest, c);
+        farthest = min(farthest, c);
     }
-    return bend > 0.5 * PROUD * here;
+    let bar = nearest / (1.0 + PROUD);
+    if (farthest >= bar) {
+        return false;
+    }
+    var rows = 0.0;
+    var columns = 0.0;
+    for (var i = -1; i <= 1; i++) {
+        rows = max(rows, max(closeness(p + vec2<i32>(i, -2)), closeness(p + vec2<i32>(i, 2))));
+        columns = max(columns, max(closeness(p + vec2<i32>(-2, i)), closeness(p + vec2<i32>(2, i))));
+    }
+    return min(rows, columns) < bar;
 }
