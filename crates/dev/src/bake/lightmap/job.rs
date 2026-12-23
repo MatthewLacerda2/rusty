@@ -105,7 +105,7 @@ impl LightmapBakeJob {
         let plan = Plan::of(&input, &settings, ask, Held::Progressive)?;
         let ran = plan.ran().clone();
         rusty_render::return_large_frees();
-        let (progress, measure) = Measure::start(&settings, started.elapsed());
+        let (progress, measure) = Measure::start(&settings, started.elapsed(), &ran);
         let lights = rusty_lighting::lightmap::taken_lights(scene);
         let shadowmask = input.shadowmask.clone();
         let static_meshes = lightmap_receivers(&input);

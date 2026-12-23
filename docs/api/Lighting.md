@@ -175,7 +175,8 @@ first.
   under `Lighting.Bake`.
 - **Reproducible**: run again on an unchanged scene, on the same lightmapper (and, on a
   GPU, the same adapter and driver), it writes the same lightmaps,
-  light probes, occlusion and reflection cubes, byte for byte; only the bake reports
+  light probes, occlusion and reflection cubes, byte for byte (a lightmap bake whose OIDN
+  GPU device failed midway finished on the CPU's, and says so); only the bake reports
   beside them (`<scene>.bake/`, their times) change. A reflection capture reads no
   earlier bake's cubes and sees the scene at time zero (`Reflection.md`, *A bake is reproducible*).
 - **In the editor** the lightmap step runs in the background (#808) with a progress
@@ -670,8 +671,9 @@ lighting settings (above), whose defaults are the ones listed here.
     (`Probe.md`), a few seconds' work at Dust2 size.
   - The adapter is the one the engine renders headless on: `WGPU_ADAPTER_NAME` picks another.
   - **How fast.** On an RTX 2060 against 8 CPU threads, a level of 5.4 million texels and
-    50 Area lights at 256 samples took 64 s against 349 s. The denoiser runs on the CPU
-    under both, so few samples with `"OIDN"` gain less: a Dust2-sized level at 64 samples
+    50 Area lights at 256 samples took 64 s against 349 s. Both figures and the next were
+    measured with OIDN on the CPU; a GPU bake now denoises on the GPU too (*Denoising*).
+    With `"OIDN"` on the CPU, few samples gain less: a Dust2-sized level at 64 samples
     took 28 s against 52 s, and 5.5 s against 35 s with `"None"`.
   - **The window keeps drawing** during a GPU bake, slower, since both share the GPU: a level
     that draws in 19 ms alone took about 115 ms a frame.
@@ -679,9 +681,11 @@ lighting settings (above), whose defaults are the ones listed here.
     GPU)`), in `Lighting.GetBakeStatus()`'s message once done, and in the lightmap bake
     report (`lightmapper`, *Bake reports*, below).
 - **GPU memory.** Before it starts, a GPU bake estimates its peak from what it uploads (the
-  scene's ray tree, its lights and emitters, one pass's texels, the driver's own share),
-  erring high. The static triangles set it, then the lights: texels go up a chunk at a time,
-  so lowering `texelsPerUnit` or `maxLightmapSize` does not lower it.
+  scene's ray tree, its lights and emitters, one pass's texels, the driver's own share,
+  and under `"OIDN"`, where an OIDN GPU device opens, the denoiser's: up to about 1.1 GB, by
+  `maxLightmapSize`), erring high. The static triangles set it, then the lights: texels go up a chunk at a time,
+  so lowering `texelsPerUnit` does not lower it, nor does `maxLightmapSize` but for the
+  denoiser's row.
   On an RTX 2060 a bake took between a third and two thirds of its estimate.
   - **Past what the GPU has free**, the bake does not start: a blocking call errors,
     `GenerateAsync` reads `refused`, a bake queue's scene `failed`. The message names the
@@ -738,11 +742,19 @@ lighting settings (above), whose defaults are the ones listed here.
     takes the idle workers' cores; the thread count never changes the bytes. Its
     output may differ in the last bits between CPUs (its SIMD path), never between
     runs on one machine.
+    **A bake that runs on the GPU denoises there too** (Unity's Progressive GPU does the
+    same; no setting): OIDN's own CUDA, HIP or SYCL device, the first that opens, which
+    the official release ships beside the CPU one (a distribution's package may need
+    another for it). Each lightmap is copied to the device and back; the workers share
+    the one device. Its bytes may differ from the CPU device's. Where none opens (no such
+    library, another vendor's card) or one fails midway, the CPU device cleans the rest,
+    said once in the console and in the bake report's `denoise`. An `"Auto"` bake that
+    loses the GPU and starts again on the CPU denoises on the CPU.
   - `"Filter"`: an edge-aware Gaussian, 3 texels wide (Unity's indirect filter), that
     never crosses a crease. Byte-identical on every machine.
   - `"None"`: the raw trace, grain and all.
-  A logged bake (`Lighting.BakeLightmaps()`, `Lighting.Generate()`) says OIDN's
-  worker time and how many lightmaps it cleaned, in a line of its own in the
+  A logged bake (`Lighting.BakeLightmaps()`, `Lighting.Generate()`) says which device
+  OIDN ran on, its worker time and how many lightmaps it cleaned, in a line of its own in the
   summary: it runs inside the lightmaps step.
 - **Memory.** A script's bake (one-shot) peaks at what it keeps plus what is in
   flight, never every texel's working data at once. It keeps each finished lightmap
@@ -1323,8 +1335,9 @@ Then each kind's own:
   actualDensity }`: `seconds` is worker time over every thread, `nil` on the GPU, which traces every mesh at once, the densities are texels
   per metre asked for (texels per unit × Scale In Lightmap) and got), `zeroScaleInLightmap`
   (the meshes left out at Scale In Lightmap 0), `receiveLightProbes` (the meshes left
-  out because their Receive Global Illumination is `LightProbes`), `denoise` (`{ charts, seconds }`, `nil`
-  without OIDN), `peakResidentMB` (the process's peak resident memory when the bake
+  out because their Receive Global Illumination is `LightProbes`), `denoise` (`{ charts, seconds,
+  device, fallback }`, `nil` without OIDN: `device` is `"GPU"` or `"CPU"`, and `fallback`
+  says why a GPU bake's denoise ran on the CPU, `nil` otherwise), `peakResidentMB` (the process's peak resident memory when the bake
   finished, `nil` where it cannot be read: in the editor it counts the editor's own)
   and `lights` (`{ index, kind, position, range, bakesDirect, texelsInReach }`).
   A light is in reach of a mesh when the mesh's bounds meet the sphere of its range (a

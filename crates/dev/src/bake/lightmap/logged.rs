@@ -35,14 +35,16 @@ pub(super) fn bake_logged(
     };
     log.say(format!("[Lighting] {}", plan.ran()));
     let clocks = Arc::new(MeshClocks::default());
-    let (progress, oidn) = lend_denoiser(BakeProgress::observed(clocks.clone()), settings);
+    let observed = BakeProgress::observed(clocks.clone());
+    let (progress, oidn) = lend_denoiser(observed, settings, plan.ran());
     let (pages, trace, encode, ran) = match log.is_on() {
         true => watch(&progress, read, log, run)?,
         false => run(&progress)?,
     };
+    let denoiser = oidn.as_ref().map(|o| o.used());
     let denoised = oidn.map(|o| o.spent());
-    if let Some((charts, busy)) = denoised {
-        log.denoised(charts, busy);
+    if let Some(((charts, busy), used)) = denoised.zip(denoiser.as_ref()) {
+        log.denoised(charts, busy, used.gpu);
     }
     let peak_memory = crate::memory::rss_peak_bytes();
     if let Some(bytes) = peak_memory {
@@ -51,6 +53,7 @@ pub(super) fn bake_logged(
     let measured = Measured {
         times: clocks.times(),
         denoised,
+        denoiser,
         peak_memory,
         ran,
     };

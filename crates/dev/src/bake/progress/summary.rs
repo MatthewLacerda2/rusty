@@ -32,7 +32,7 @@ pub(super) fn lines(
     steps: &[StepRun],
     end: Duration,
     meshes: &mut [MeshCost],
-    denoised: Option<(u64, Duration)>,
+    denoised: Option<(u64, Duration, bool)>,
 ) -> Vec<String> {
     let ends = steps.iter().skip(1).map(|s| s.from).chain([end]);
     let mut out: Vec<String> = steps
@@ -43,10 +43,11 @@ pub(super) fn lines(
             format!("[Lighting] {} took {took}{}", run.step.name(), size(run))
         })
         .collect();
-    out.extend(denoised.map(|(charts, busy)| {
+    out.extend(denoised.map(|(charts, busy, on_gpu)| {
         let (n, took) = (count(charts), duration(busy));
+        let device = if on_gpu { "GPU" } else { "CPU" };
         format!(
-            "[Lighting] denoise (OIDN): {took} of worker time over {n} lightmaps, within the lightmaps step"
+            "[Lighting] denoise (OIDN, {device}): {took} of worker time over {n} lightmaps, within the lightmaps step"
         )
     }));
     meshes.sort_by_key(|m| std::cmp::Reverse(m.busy));
