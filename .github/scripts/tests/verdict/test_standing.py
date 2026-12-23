@@ -7,7 +7,8 @@ ending it too), a
 `Done:`. Must not: a verdict outside a record or by someone who cannot push, a
 line with more on it, a `queue` on a head with a commit of its own after it, a
 bare `No review:` (no head), a `Done:` in the same comment as its `Needs:`, an
-older record's `queue` past a newest record with no line.
+older record's `queue` past a newest record with no line, an older record's
+`Needs:` past a newer record (#3026).
 """
 
 from __future__ import annotations
@@ -118,6 +119,22 @@ class Owed(unittest.TestCase):
         early = said("Done: desktop frame time", at="2026-11-22T09:00:00Z")
         need = record("Needs: desktop frame time", "Done: desktop frame time", at="2026-11-22T10:00:00Z")
         self.assertEqual(standing.owed([early, need]), ["desktop frame time"])
+
+    def test_a_newer_record_replaces_the_older_ones_needs(self):  # #3026, as on #3024
+        old = record("Needs: the bake's time, grown 32%", at="2026-11-22T09:00:00Z")
+        new = record("Needs: the bake's time, grown 45%", at="2026-11-22T10:00:00Z")
+        done = said("Done: the bake's time, grown 45%", at="2026-11-22T11:00:00Z")
+        self.assertEqual(standing.owed([new, old]), ["the bake's time, grown 45%"])
+        self.assertEqual(standing.owed([old, new, done]), [])
+        self.assertEqual(standing.owed([old, record(at="2026-11-22T10:00:00Z")]), [])
+
+    def test_a_restated_need_is_owed_again_and_a_plain_comment_replaces_nothing(self):
+        need, done = record("Needs: a desktop time"), said("Done: a desktop time", at="2026-11-22T11:00:00Z")
+        again = record("Needs: a desktop time", at="2026-11-22T12:00:00Z")
+        self.assertEqual(standing.owed([need, done, again]), ["a desktop time"])
+        self.assertEqual(standing.owed([need, said("Needs: a look", at="2026-11-22T11:00:00Z")]), ["a desktop time"])
+        stranger = record("Verdict: queue on abc1234", at="2026-11-22T11:00:00Z", who="NONE")
+        self.assertEqual(standing.owed([need, stranger]), ["a desktop time"])
 
     def test_only_a_record_asks_and_only_someone_who_can_push_answers(self):
         self.assertEqual(standing.owed([said("Needs: a desktop look")]), [])

@@ -19,7 +19,8 @@ orchestrator only the verdicts that ask something of it:
   pull request that is reviewed, held or needs no record is
   left to `quiet.ready_line` on its log line, as before, and is not read
   again until it moves (`updated_at`). One that owes a `Needs:` is named by
-  the poll too ([`Shepherding.owing`], once per head, `owes` in `quiet.json`),
+  the poll too ([`Shepherding.owing`], once per head and set of owed lines, `owes` in `quiet.json`,
+  so what is left after a `Done:` answered only some is named: #3026),
   whatever its `queue` label or verdict (but for the `hold` label or a `round` or
   `hold` verdict on its head: `quiet.ready_line` leaves those to whoever acts on them),
   and on a head a shepherd was started on (#2796:
@@ -183,7 +184,7 @@ class Shepherding:
         lined = kept.get("lined") if isinstance(kept.get("lined"), dict) else {}
         self.lined = {k: v for k, v in lined.items() if isinstance(v, str)}  # ... -> head whose ready line was said
         owes = kept.get("owes") if isinstance(kept.get("owes"), dict) else {}
-        self.owes = {k: v for k, v in owes.items() if isinstance(v, str)}  # ... -> head whose owed `Needs:` was said
+        self.owes = {k: v for k, v in owes.items() if isinstance(v, str)}  # ... -> head and owed `Needs:` said
         self.read: dict[tuple, tuple[str, dict] | None] = {}  # (number, updated_at) -> `newest`
         self.passed: set[tuple] = set()  # (number, updated_at) read and owing no start
         self.failed: set[int] = set()  # records whose relaunch failed, said once per stream
@@ -257,21 +258,22 @@ class Shepherding:
         return said
 
     def owing(self, number: int, pull: dict, comments: list[dict]) -> list[str]:
-        """The line for a ready pull request that owes a `Needs:`, once per head, found by the
-        poll too: its record may have come while it was already ready, so no "turned ready"
-        line, and the queue refuses it (`board.queued`) without a word. Only the owes line
-        marks `owes`; a verdict on an older head says its ready line instead, kept in `lined`,
-        so a record on the new head that still owes is named all the same."""
+        """The line for a ready pull request that owes a `Needs:`, once per head and set of
+        owed lines (what a `Done:` or a new record leaves owed is said again), found by the poll
+        too: its record may have come while it was already ready, so no "turned ready" line, and
+        the queue refuses it (`board.queued`) without a word. Only the owes line marks `owes`;
+        a verdict on an older head says its ready line instead, kept in `lined`, so a record on the new head that still owes is named all the same."""
         head, key = str(pull.get("headRefOid") or ""), str(number)
         found = pull.get("standing") or {}
         if not found.get("owed") or pull.get("isDraft") or pull.get("state") not in (None, "OPEN"):
             return []
-        kept = self.lined if found.get("current") is False else self.owes
-        if kept.get(key) == head:
+        past = found.get("current") is False
+        kept, mark = (self.lined, head) if past else (self.owes, "\n".join((head, *found["owed"])))
+        if kept.get(key) == mark:
             return []
         said = self.line(number, pull, comments)
         if said:
-            kept[key] = head
+            kept[key] = mark
         return [said] if said else []
 
     def retry(self) -> list[str]:
