@@ -6,7 +6,7 @@
 #import fullscreen
 #import lighting::screen_space::{load_depth, normal_at, world_at}
 #import lighting::sh::sh1_irradiance
-#import surface_cache::cache::{cache, entry_of, key_at, NONE, Patch, t_depth, view}
+#import surface_cache::cache::{answers, cache, entry_of, key_at, NONE, Patch, t_depth, view}
 
 @group(1) @binding(0) var<storage, read> entries: array<u32>;
 @group(1) @binding(1) var<storage, read> patches: array<Patch>;
@@ -38,7 +38,7 @@ fn fs_view(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         discard;
     }
     let p = patches[held - 1u];
-    if (p.seen == 0u || p.side != key.side || any(p.cell != key.cell)) {
+    if (!answers(p, key)) {
         discard;
     }
     let odd = (key.cell.x + key.cell.y + key.cell.z) & 1;

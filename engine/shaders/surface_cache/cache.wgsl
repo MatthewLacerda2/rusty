@@ -37,7 +37,7 @@ const NONE: u32 = 0xffffffffu;
 // (`lighting::sh::sh1_irradiance`).
 struct Patch {
     position: vec3<f32>,
-    // The last frame a camera saw it, 0 for a slot never used.
+    // The last frame a camera saw it, 0 never.
     seen: u32,
     normal: vec3<f32>,
     // Frames of rays it holds.
@@ -90,4 +90,9 @@ fn entry_of(k: Key) -> u32 {
 
 fn kept(seen: u32) -> bool {
     return seen != 0u && cache.frame - seen <= cache.keep;
+}
+
+// An entry outlives its patch.
+fn answers(p: Patch, k: Key) -> bool {
+    return kept(p.seen) && p.side == k.side && all(p.cell == k.cell);
 }

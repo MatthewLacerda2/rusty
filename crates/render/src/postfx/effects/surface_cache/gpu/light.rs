@@ -5,7 +5,7 @@ use crate::rays::Path;
 use rusty_scene::AmbientMode;
 
 /// The floor within a metre of the wall's lit face, and of its back.
-const LIT: (Vec3, Vec3) = (Vec3::new(-2.0, -0.1, -5.8), Vec3::new(2.0, 0.1, -4.8));
+pub(super) const LIT: (Vec3, Vec3) = (Vec3::new(-2.0, -0.1, -5.8), Vec3::new(2.0, 0.1, -4.8));
 const BEHIND: (Vec3, Vec3) = (Vec3::new(-2.0, -0.1, -7.2), Vec3::new(2.0, 0.1, -6.2));
 
 fn settled(r: &mut Renderer, scene: &Scene) -> Vec<Patch> {

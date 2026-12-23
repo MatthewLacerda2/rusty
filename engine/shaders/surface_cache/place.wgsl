@@ -5,7 +5,7 @@
 #import depth
 #import hiz::scan::{scan, CHUNK, PER_LANE}
 #import lighting::screen_space::{load_depth, normal_at, world_at}
-#import surface_cache::cache::{cache, entry_of, Key, key_at, NONE, Patch, t_depth, view}
+#import surface_cache::cache::{answers, cache, entry_of, kept, Key, key_at, NONE, Patch, t_depth, view}
 
 struct Candidate {
     position: vec3<f32>,
@@ -83,11 +83,7 @@ fn cs_ask(@builtin(global_invocation_id) id: vec3<u32>) {
 
 fn holds(entry: u32, key: Key) -> bool {
     let held = entries[entry];
-    if (held == 0u) {
-        return false;
-    }
-    let at = held - 1u;
-    return patches[at].seen != 0u && patches[at].side == key.side && all(patches[at].cell == key.cell);
+    return held != 0u && answers(patches[held - 1u], key);
 }
 
 // Whether candidate `i` won its patch and must take a slot; one held is seen again.
@@ -127,11 +123,10 @@ fn cs_settle(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_
 
 fn class_of(slot: u32) -> u32 {
     let seen = patches[slot].seen;
-    let age = cache.frame - seen;
-    if (seen == 0u || age > cache.keep) {
+    if (!kept(seen)) {
         return FREE;
     }
-    return min(age, FREE - 1u);
+    return min(cache.frame - seen, FREE - 1u);
 }
 
 @compute @workgroup_size(64)

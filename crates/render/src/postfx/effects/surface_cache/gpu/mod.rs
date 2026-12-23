@@ -3,6 +3,7 @@
 mod light;
 mod off;
 mod pool;
+mod unseen;
 #[cfg(feature = "dev")]
 mod view;
 
@@ -56,6 +57,11 @@ fn walled() -> (Scene, u32) {
 /// Over the wall, seeing the floor on both sides of it.
 fn above() -> Camera {
     Camera::new(Vec3::new(0.0, 9.0, -5.0), -90.0, -80.0)
+}
+
+/// Up at the sky: no surface is seen.
+fn away() -> Camera {
+    Camera::new(Vec3::new(0.0, 9.0, -5.0), -90.0, 89.0)
 }
 
 fn frames(r: &mut Renderer, view: &mut RenderView, scene: &Scene, cam: &Camera, n: u32) {
