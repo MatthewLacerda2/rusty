@@ -1,9 +1,9 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rusty_shadergen::assemble::{CUT_PREPASS, CUT_SHADOW};
 use rusty_shadergen::params::{resolve_module, ParamLayout};
-use rusty_shadergen::{baked, compose, engine_shader_dir, DEFAULT_OUT_DIR};
-use wgpu::naga::ShaderStage;
+use rusty_shadergen::{baked, baked::Baked, compose, engine_shader_dir, DEFAULT_OUT_DIR};
+use wgpu::naga::{Module, ShaderStage};
 
 use super::SurfacePipelines;
 use crate::gpu::pipelines::surface_pipelines;
@@ -32,18 +32,22 @@ impl Builder {
         }
     }
 
-    pub(super) fn build(&self, device: &wgpu::Device, name: &str) -> Result<Built, String> {
+    fn path_of(&self, name: &str) -> Result<PathBuf, String> {
         let dirs: Vec<&str> = self.dirs.iter().map(String::as_str).collect();
-        match resolve_module(&dirs, name) {
-            Some(path) => self.build_module(device, &path),
-            None => Err(format!("no `{name}.wgsl` in {}", self.dirs.join(" or "))),
-        }
+        resolve_module(&dirs, name)
+            .ok_or_else(|| format!("no `{name}.wgsl` in {}", self.dirs.join(" or ")))
     }
 
-    fn build_module(&self, device: &wgpu::Device, path: &Path) -> Result<Built, String> {
-        let baked = baked::load(path)?;
-        let mut composer = compose::composer_with_common(engine_shader_dir())?;
-        let module = compose::compose(&mut composer, &baked.source, &path.to_string_lossy())?;
+    #[cfg(any(test, feature = "dev"))]
+    pub(super) fn compose(&self, name: &str) -> Result<(Module, ParamLayout), String> {
+        let path = self.path_of(name)?;
+        let (module, baked) = composed(&path)?;
+        Ok((module, baked.layout(&path)?))
+    }
+
+    pub(super) fn build(&self, device: &wgpu::Device, name: &str) -> Result<Built, String> {
+        let path = &self.path_of(name)?;
+        let (module, baked) = composed(path)?;
         let has = |entry: &str, stage| {
             module
                 .entry_points
@@ -79,4 +83,11 @@ impl Builder {
             None => Ok((pipelines, baked.layout(path)?)),
         }
     }
+}
+
+fn composed(path: &Path) -> Result<(Module, Baked), String> {
+    let baked = baked::load(path)?;
+    let mut composer = compose::composer_with_common(engine_shader_dir())?;
+    let module = compose::compose(&mut composer, &baked.source, &path.to_string_lossy())?;
+    Ok((module, baked))
 }

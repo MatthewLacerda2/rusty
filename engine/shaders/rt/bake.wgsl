@@ -6,6 +6,7 @@
 // along itself, and a triangle stops it only when its flags hold one of the bits it needs.
 
 #import rt::bake_cut::cut_open
+#import rt::bake_paint::{paint_albedo, PAINT_NONE}
 
 const BAKE_NONE: u32 = 0xffffffffu;
 // No light's place, nor a triangle's `lamp`.
@@ -52,7 +53,8 @@ struct BakeTri {
 };
 
 // `emitter`: in `lightmap::SourceTable::emitters`; `cut`: in `rt::bake_cut`'s words; either
-// `BAKE_NONE`. `first`: its first triangle's `BakeTri::tri`.
+// `BAKE_NONE`. `first`: its first triangle's `BakeTri::tri`. `paint`: in `rt::bake_paint`'s
+// words, or `PAINT_NONE`.
 struct BakeRun {
     albedo: vec3<f32>,
     flags: u32,
@@ -62,6 +64,10 @@ struct BakeRun {
     cutoff: f32,
     cut: u32,
     first: u32,
+    paint: u32,
+    pad_a: u32,
+    pad_b: u32,
+    pad_c: u32,
 };
 
 struct BakeCorner {
@@ -186,7 +192,6 @@ fn bake_shaded(lamp: u32, o: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32) ->
     return bake_walk(o, d, t_min, t_max, BAKE_BLOCKS, true, lamp).at != BAKE_NONE;
 }
 
-// Its index in `lighting::lightmap::triangles`.
 fn bake_triangle_of(hit: BakeHit) -> u32 {
     return bake_tris[hit.at].tri;
 }
@@ -195,7 +200,7 @@ fn bake_run_of(hit: BakeHit) -> BakeRun {
     return bake_runs[bake_tris[hit.at].word & BAKE_RUN];
 }
 
-// The face normal, unnormalized.
+// Unnormalized.
 fn bake_face_of(hit: BakeHit) -> vec3<f32> {
     let tri = bake_tris[hit.at];
     return cross(tri.b - tri.a, tri.c - tri.a);
@@ -219,11 +224,19 @@ fn bake_corner_color(at: u32, corner: u32) -> vec4<f32> {
     return unpack4x8unorm(bake_corners[at * 3u + corner].color);
 }
 
+fn bake_colour(at: u32, bary: vec2<f32>, vertices: vec3<f32>) -> vec3<f32> {
+    let run = bake_runs[bake_tris[at].word & BAKE_RUN];
+    if run.paint != PAINT_NONE {
+        return paint_albedo(run.paint, bake_tris[at].tri - run.first, bary);
+    }
+    return run.albedo * vertices;
+}
+
 fn bake_albedo_of(hit: BakeHit) -> vec3<f32> {
     let w = vec3<f32>(1.0 - hit.bary.x - hit.bary.y, hit.bary.x, hit.bary.y);
     let color = w.x * bake_corner_color(hit.at, 0u) + w.y * bake_corner_color(hit.at, 1u)
         + w.z * bake_corner_color(hit.at, 2u);
-    return bake_run_of(hit).albedo * color.rgb;
+    return bake_colour(hit.at, hit.bary, color.rgb);
 }
 
 // `glam::Vec3::try_normalize`: `ok` false for a zero or non-finite length.

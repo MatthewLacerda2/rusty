@@ -29,7 +29,6 @@ block_compression = { workspace = true, features = ["wgpu"] }
 bytemuck = { workspace = true }
 glam = { workspace = true }
 image = { workspace = true }
-ktx2 = { workspace = true }
 log = { workspace = true }
 naga = { workspace = true, features = ["spv-out"] }
 naga_oil = { workspace = true }
@@ -41,6 +40,8 @@ rusty-test-support = { workspace = true }
 rusty-snyder = { workspace = true }
 # A skipped test's `_exit` (`test_gpu::slow`).
 libc = { workspace = true }
+# An outside reader of the cubes the engine writes; live code reads through `rusty_asset::ktx2`.
+ktx2 = { workspace = true }
 proptest = { workspace = true }
 # The ray tree's tests check its hits against parry's ray cast.
 rapier3d = { workspace = true }

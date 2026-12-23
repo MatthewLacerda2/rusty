@@ -2974,7 +2974,6 @@ dependencies = [
  "glam 0.33.12",
  "gltf",
  "image",
- "ktx2",
  "log",
  "meshopt",
  "proptest",

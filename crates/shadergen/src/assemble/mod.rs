@@ -1,5 +1,6 @@
 mod depth;
 mod emit;
+mod meta;
 mod postfx;
 pub(crate) mod ui;
 mod uv;
@@ -15,6 +16,7 @@ use super::recipe::{PassKind, ShaderRecipe};
 use super::textures;
 
 pub use depth::{CUT_PREPASS, CUT_SHADOW};
+pub use meta::{META_FRAGMENT, META_VERTEX};
 
 /// `shader.wgsl`'s last line of `surface_color`, character for character: it fogs and
 /// composites last, so an authored look is fogged and blended like any surface.
@@ -84,6 +86,7 @@ fn assemble_surface(
             additions.push_str(&textures::decl(slot));
         }
     }
+    additions.push_str(meta::EYE);
     emit_params(&mut additions, resolved, layout);
     emit_helpers(&mut additions, resolved);
 
@@ -108,7 +111,11 @@ fn assemble_surface(
     let body = depth::ssr_surface(&body, resolved, layout)?;
     let (imports, body) = hoist_imports(&body);
     let depth = depth::entry_points(resolved, layout);
-    Ok(format!("{header}{imports}{additions}\n{body}{depth}"))
+    let baked = meta::entry_points(resolved, layout);
+    let import = meta::IMPORT;
+    Ok(format!(
+        "{header}{imports}{import}{additions}\n{body}{depth}{baked}"
+    ))
 }
 
 /// naga_oil resolves an imported name only on lines after its `#import`, and the blocks'

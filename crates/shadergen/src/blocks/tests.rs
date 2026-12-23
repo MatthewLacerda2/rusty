@@ -118,3 +118,15 @@ fn find_resolves_known_blocks_and_rejects_unknown() {
     assert!(find(PassKind::Ui, "glitch_slices").is_some());
     assert!(find(PassKind::Postfx, "glitch_slices").is_none());
 }
+
+#[test]
+fn a_surface_block_asks_where_the_eye_is_and_never_the_camera() {
+    let reads = |b: &&Block| b.helper.contains("camera_pos");
+    let ids: Vec<&str> = (catalog(PassKind::Surface).iter().filter(reads))
+        .map(|b| b.id)
+        .collect();
+    assert!(
+        ids.is_empty(),
+        "{ids:?}: a light bake has no camera; read `toward_eye(in)`"
+    );
+}

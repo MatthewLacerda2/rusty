@@ -522,6 +522,9 @@ Material.SetShader(enemy, "enemy_toon")   -- or `shader = "enemy_toon"` in a rec
   there, a module that fails to compile, or a `postfx` module logs one warning and
   **renders with the standard shader** — a bad shader never crashes the game. A
   shader baked *after* the material names it is picked up on the next frame.
+- **A light bake reads what the shader draws** (Unity's Meta pass): its colour bounces and its
+  glow lights the static level, in the lightmaps and the light probes alike
+  ([`Probe`](Probe.md), *A surface shader is baked as it draws*).
 - **Re-baking** a shader in a running session rebuilds it: the bake → look →
   iterate loop needs no restart.
 - `Debug.Snapshot`'s `material` block reports it as `shader` (`null` = standard),
