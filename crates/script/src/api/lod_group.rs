@@ -12,7 +12,7 @@ use rusty_scene::Scene;
 pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     let t = lua.create_table().map_err(|e| e.to_string())?;
     register_group(lua, &t, scene)?;
-    register_levels(lua, &t, scene.clone())?;
+    register_levels(lua, &t, scene)?;
     register_fade(lua, &t, scene)?;
     lua.globals().set("LODGroup", t).map_err(|e| e.to_string())
 }

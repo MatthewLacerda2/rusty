@@ -4,7 +4,6 @@ use super::fixture::{fade_from, fresh_frame, near, settle, Swap, DEEP};
 use crate::motion::gpu_fixture::{eye, view, H, W};
 use crate::test_gpu::headless_or_skip;
 use rusty_components::LodFadeMode;
-use rusty_scene::Scene;
 
 /// How far the middle's pixels stand from their mean on average, over the two levels' distance.
 fn grain(px: &[u8]) -> f32 {
