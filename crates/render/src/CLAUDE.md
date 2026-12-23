@@ -66,9 +66,9 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   reads it through `Renderer::occlusion_eye`, so a capture, an orthographic camera and a far
   near plane cull nothing. A light's shadow views read it through
   `OcclusionBinding::shadow_row` (the light's cell, culling nothing while a matching
-  occluder casts no shadow) and only for a tile whose statics are drawn into it. A light
-  inherits the camera's gap caveat, and a still light's cached tile keeps a shadow so lost
-  until it re-bakes.
+  occluder casts no shadow) and only for a tile whose statics are drawn into it. No
+  PVS hides an object that leans (`RenderObject::outside_pvs`). A light inherits the camera's
+  gap caveat, and a still light's cached tile keeps a shadow so lost until it re-bakes.
 - **Then the GPU culls what is left by depth** (`passes::hiz`): a camera's draws are decided in
   this order: mask, LOD, frustum and size (`scene/cull.rs`), the PVS row, then its `occlusion`
   stage, which draws last frame's visible set's depth, builds the Hi-Z pyramid and tests every

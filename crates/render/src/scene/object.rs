@@ -59,6 +59,11 @@ impl SlotDraw {
 }
 
 impl RenderObject {
+    /// Drawn away from where the PVS bake sampled it.
+    pub(crate) fn outside_pvs(&self) -> bool {
+        self.lean != 0.0
+    }
+
     pub(crate) fn writes_velocity(&self) -> bool {
         self.slots.iter().any(|s| {
             let t = s.key.traits;

@@ -30,7 +30,8 @@ impl Renderer {
             out.push(self.wire(cell, CELL, draws));
         }
         for (id, object) in rs.objects() {
-            if let Some(bounds) = object.bounds.filter(|_| pvs.hides(&rows, id)) {
+            let hidden = !object.outside_pvs() && pvs.hides(&rows, id);
+            if let Some(bounds) = object.bounds.filter(|_| hidden) {
                 out.push(self.wire(bounds, HIDDEN, draws));
             }
         }

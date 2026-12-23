@@ -251,7 +251,8 @@ into the lit color; postfx blocks grade the sampled scene color.
   `strength` metres to each side per metre it stands above its object's **origin**, so
   the root is still, the top moves most, and one strength suits a bush and a tree;
   `speed` is sways per game second, `direction` the world XZ line it sways along.
-  Each object is out of step with the ones around it, from its position. Nothing is
+  Each object is out of step with the ones around it, from its position, in a pattern
+  that repeats every 1024 m, so a floating-origin shift changes no pose. Nothing is
   authored in the mesh but its origin, at the root. See *Moving the vertices* below).
   Sampling the material's **mask** texture (see *Extra textures* below):
   `dissolve {amount*, edge_width = 0.05, edge_color* = 1, tiling = 1}` (fragments
@@ -433,7 +434,8 @@ the lightmap baker sees the flat mesh, and a reflection probe captures the surfa
 at the moment it was baked. It is drawing only: colliders, raycasts and scripts see the
 mesh where it was modelled. Culling, a camera's and a light's, widens a `plant_sway`
 object's bounds by what its strength may lean it (a skinned mesh keeps its posed
-bounds); `vertex_waves` is culled by the mesh's bounds as modelled, so keep `amplitude`
+bounds), and the baked occlusion never hides one while its strength is not 0, so a level
+of static trees is culled by its walls only where the wind is still; `vertex_waves` is culled by the mesh's bounds as modelled, so keep `amplitude`
 small against the mesh's size (swells, not towers). A second scrolling normal-map layer
 is not a block: blocks restyle the colour, move the UVs or move the vertex, and a
 blended second normal sample is none of those.

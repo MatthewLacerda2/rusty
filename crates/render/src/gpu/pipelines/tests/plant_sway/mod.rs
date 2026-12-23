@@ -1,6 +1,8 @@
 mod cull_tests;
 mod draw_tests;
 mod motion_tests;
+mod origin_tests;
+mod pvs_tests;
 
 use glam::{Quat, Vec3};
 

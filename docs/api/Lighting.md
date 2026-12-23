@@ -1012,7 +1012,9 @@ no pixel: a mesh it skips is one no ray from the camera's cell reaches.
   `StaticEditorFlags`: an opaque one (no surface shader) is an **occluder and an
   occludee**; a Transparent, Cutout or custom-shader one, one in a `LODGroup`, one
   with a max draw distance or min screen size, and a light's gizmo are **occludees
-  only** (what draws of them changes, or a view passes through them). Dynamic,
+  only** (what draws of them changes, or a view passes through them), and a
+  `plant_sway` one is hidden only while its strength is 0: the bake sampled it at
+  rest, and its top may lean out from behind a wall. Dynamic,
   skinned, shadows-only and inactive meshes take no part and are always drawn.
 - **Cells.** A uniform grid of 2 m cubes over the bounds of the static meshes it can
   cull, one cell of margin round them, coarser cubes past 16384 cells sampled (or 65536
