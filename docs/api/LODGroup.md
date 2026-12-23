@@ -43,6 +43,9 @@ keeping the pixels the other drops, in a dithered pattern. The default, `"None"`
   culled, so it never fades.
 - **Turn TAA on with it** ([`Graphics`](Graphics.md), *TAA*): the pattern then moves every
   frame and the history blends it into a smooth fade. Without TAA it stays visible, as in Unity.
+  A `Transparent` level fades as smoothly: inside the band TAA ignores its material's
+  `reactive` ([`Material`](Material.md)), so one that moves fast there can trail. A translucent
+  that is not fading and overlaps it keeps its own reactivity, and the pattern shows through it.
 - **It costs both levels inside the band**, in the view and in the shadows, so keep widths
   small where many groups stand at one distance. The band goes by distance, not time: a
   camera that stops inside it goes on drawing both.

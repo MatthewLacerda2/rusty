@@ -3,7 +3,7 @@ use glam::Vec3;
 use super::fixture::{fade_from, fresh_frame, near, settle, Swap, DEEP};
 use crate::motion::gpu_fixture::{eye, view, H, W};
 use crate::test_gpu::headless_or_skip;
-use rusty_components::LodFadeMode;
+use rusty_components::{LodFadeMode, RenderMode, TaaReactive};
 
 /// How far the middle's pixels stand from their mean on average, over the two levels' distance.
 fn grain(px: &[u8]) -> f32 {
@@ -16,12 +16,10 @@ fn grain(px: &[u8]) -> f32 {
 }
 
 /// TAA moves the pattern and averages it, where a still one would leave each pixel one level.
-#[test]
-fn gpu_taa_blends_the_pattern_away() {
+fn assert_taa_blends_away(what: &str, mut swap: Swap) {
     let Some(mut r) = headless_or_skip(W, H) else {
         return;
     };
-    let mut swap = Swap::new(0.5);
     let cam = swap.scene.world.ids_with_camera()[0];
     let mut settled = |on: bool, n: u32| {
         swap.scene.world.camera_mut(cam).unwrap().taa_active = on;
@@ -30,10 +28,28 @@ fn gpu_taa_blends_the_pattern_away() {
     };
     let still = settled(false, 1);
     let blended = [32, 33, 34].map(|n| settled(true, n));
-    eprintln!("[lod fade] grain: {blended:?} with TAA, {still} without");
-    assert!(still > 0.4, "control: {still}");
+    eprintln!("[lod fade] {what}, grain: {blended:?} with TAA, {still} without");
+    assert!(still > 0.4, "{what}, control: {still}");
     // 0.03 to 0.04 on lavapipe.
-    assert!(blended.iter().all(|&g| g < 0.08), "{blended:?}");
+    assert!(blended.iter().all(|&g| g < 0.08), "{what}: {blended:?}");
+}
+
+#[test]
+fn gpu_taa_blends_the_pattern_away() {
+    assert_taa_blends_away("opaque", Swap::new(0.5));
+}
+
+/// A whole translucent tells TAA to drop the history, which a fading one needs.
+#[test]
+fn gpu_taa_blends_a_translucents_pattern_away() {
+    for reactive in [TaaReactive::Auto, TaaReactive::Full] {
+        let mut swap = Swap::new(0.5).drawn_as(RenderMode::Transparent);
+        for name in ["red", "green"] {
+            let worn = swap.scene.materials.get_mut(name).unwrap();
+            (worn.alpha, worn.reactive) = (0.9, reactive);
+        }
+        assert_taa_blends_away(&format!("{reactive:?}"), swap);
+    }
 }
 
 #[test]

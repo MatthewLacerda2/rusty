@@ -136,7 +136,7 @@ fn shaded(in: VertexOutput) -> vec4<f32> {
 
 @fragment
 fn fs_transparent(in: VertexOutput) -> transparent::ReactiveTargets {
-    return transparent::reactive_targets(shaded(in));
+    return transparent::reactive_targets(shaded(in), in.instance.w);
 }
 
 struct VelocityVertex {

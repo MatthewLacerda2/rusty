@@ -1132,7 +1132,9 @@ one how much it can darken it; all capped at FSR2's 0.9. `Material.SetReactive` 
 `Particles.SetReactive` (`Auto`, the default; `Off`; `Full`, 0.9) override it,
 where the draw shows (a `Full` sprite's transparent corners stay as `Off`): `Off`
 for a large still window, whose jittered edges would otherwise shimmer, `Full` for
-a fast effect. Ribbons are always `Auto`. A translucent drawn by a lower camera of
+a fast effect. A level of an [`LODGroup`](LODGroup.md) in the middle of a cross-fade
+writes nothing, whatever its material's setting: the history is what blends the fade's
+pattern. Ribbons are always `Auto`. A translucent drawn by a lower camera of
 the stack never makes a higher camera's surface reactive (a window behind a
 viewmodel's gun), even under the higher camera's own translucents (a muzzle flash
 over the gun): a pixel keeps the topmost camera's reactivity, so a lower camera's

@@ -29,8 +29,7 @@ fn surface_fog(world: vec3<f32>) -> f32 {
 }
 
 // Alpha and Premultiply replace what is behind by `coverage`, so they take the air's
-// light in front. Additive is only dimmed. Multiply fades toward white through the air,
-// so a white sheet stays invisible.
+// light in front. Additive is only dimmed. Multiply fades toward white through the air.
 fn blended_air(color: vec3<f32>, air: vec4<f32>, coverage: f32) -> vec3<f32> {
     let mode = material().blend_mode;
     if (mode == 2u) {
@@ -121,8 +120,7 @@ fn transmitted(N: vec3<f32>, L: vec3<f32>, radiance: vec3<f32>, albedo: vec3<f32
     return transmission * albedo / PI * radiance * saturate(dot(-N, L));
 }
 
-// Under `opaque_copy.wgsl`'s `SKY_DISTANCE` (65504, the sky's eye distance), with room for
-// rounding.
+// Under `opaque_copy.wgsl`'s `SKY_DISTANCE` (65504), with room for rounding.
 const SKY_DISTANCE: f32 = 60000.0;
 
 // HDRP's `RefractionModelBox` refraction and Beer-Lambert absorption (`docs/api/Material.md`):
@@ -172,6 +170,10 @@ struct ReactiveTargets {
     @location(1) reactive: vec4<f32>,
 };
 
-fn reactive_targets(color: vec4<f32>) -> ReactiveTargets {
+// Only the history can blend a fading level's pattern.
+fn reactive_targets(color: vec4<f32>, lod_fade: u32) -> ReactiveTargets {
+    if (lod_fade != 0u) {
+        return ReactiveTargets(color, vec4<f32>(0.0));
+    }
     return ReactiveTargets(color, reactive_texel(color));
 }
