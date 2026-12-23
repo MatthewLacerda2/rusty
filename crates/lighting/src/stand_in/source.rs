@@ -87,29 +87,37 @@ impl<'a> Source<'a> {
         let albedo = finite(mesh.albedo_at(tri.first, hit.u, hit.v));
         let run = mesh.run_at(tri.first);
         let vertex = mesh.color_between(tri.first, hit.u, hit.v);
-        let alpha = match run.skin {
-            Skin::Pane { .. } => vertex.w,
-            Skin::Solid | Skin::Cut(_) => 1.0,
+        let (pane, multiplies, alpha) = match run.skin {
+            Skin::Pane { multiplies, .. } => (true, multiplies, vertex.w),
+            Skin::Solid | Skin::Cut(_) => (false, false, 1.0),
         };
-        let [colour, glow] = match run.unlit {
-            Some(light) => [Vec3::ZERO, finite(light * vertex.truncate() * alpha)],
-            None => [albedo, finite(mesh.emission_at(tri.first, hit.u, hit.v))],
+        let (solid, glow) = match run.unlit {
+            // A filter gives no light.
+            Some(_) if multiplies => ([albedo, Vec3::ZERO], Vec3::ZERO),
+            Some(light) => {
+                let whole = finite(light.colour * vertex.truncate());
+                ([Vec3::ZERO, whole], whole * light.added * alpha)
+            }
+            None => {
+                let glow = finite(mesh.emission_at(tri.first, hit.u, hit.v));
+                ([albedo, glow], glow)
+            }
         };
-        let Skin::Pane { multiplies, .. } = run.skin else {
-            return [colour, glow];
-        };
+        if !pane {
+            return solid;
+        }
         let opacity = run.skin.opacity() * alpha;
         let at = tri.a + tri.e1 * hit.u + tri.e2 * hit.v;
         let left = way.depth - (way.from - at).dot(way.normal);
         let behind =
             (panes > 0 && (multiplies || opacity < 1.0)).then(|| self.behind(at, way.normal, left));
         let Some(behind) = behind.flatten() else {
-            return [colour, glow];
+            return solid;
         };
         let [under, light] = self.colour(&behind, way, panes - 1);
         let (through, own) = match multiplies {
             true => (Vec3::ONE.lerp(albedo, opacity), Vec3::ZERO),
-            false => (Vec3::splat(1.0 - opacity), colour * opacity),
+            false => (Vec3::splat(1.0 - opacity), solid[0] * opacity),
         };
         [under * through + own, light * through + glow]
     }

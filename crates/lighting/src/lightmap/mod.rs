@@ -43,7 +43,7 @@ pub use encode::{
     decode_direction, decode_mask, decode_rgbm, encode_directions, encode_masks, encode_texels,
 };
 pub use gather::UnreadScene;
-pub use input::{BakeLight, BakeMesh, BakeRun, BakeScene, LightShape};
+pub use input::{BakeLight, BakeMesh, BakeRun, BakeScene, LightShape, Unlit};
 pub use lights::area::AreaShape;
 pub use lights::{assign_channels, taken_lights, MaskChannels, TakenLights, MASK_CHANNELS};
 pub use maps::{AlphaMap, Clip, KeptAverage, MapAverage, MapEncoding, MapReads};

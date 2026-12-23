@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use glam::Vec3;
 
-use super::input::{BakeMesh, BakeRun, BakeScene};
+use super::input::{BakeMesh, BakeRun, BakeScene, Unlit};
 use super::maps::{once, Clip, MapAverage, MapEncoding, MapReads};
 use super::paint::Coat;
 use super::progress::BakeProgress;
@@ -247,7 +247,10 @@ fn runs_of<M: Borrow<MaterialAsset>>(draws: &[Draw<M>], maps: MapReads<'_>) -> V
 fn surface(material: Option<&MaterialAsset>, maps: MapReads<'_>, unlit: bool) -> BakeRun {
     let Some(m) = material else {
         return BakeRun {
-            unlit: unlit.then_some(Vec3::ONE),
+            unlit: unlit.then_some(Unlit {
+                colour: Vec3::ONE,
+                added: 1.0,
+            }),
             ..Default::default()
         };
     };
@@ -282,7 +285,10 @@ fn surface(material: Option<&MaterialAsset>, maps: MapReads<'_>, unlit: bool) ->
     BakeRun {
         albedo: (base * occlusion).clamp(Vec3::ZERO, Vec3::ONE),
         emissive: emissive * m.emission_share(),
-        unlit: unlit.then(|| base * added()),
+        unlit: unlit.then(|| Unlit {
+            colour: base,
+            added: added(),
+        }),
         occludes: !m.is_transparent(),
         skin,
         ..Default::default()

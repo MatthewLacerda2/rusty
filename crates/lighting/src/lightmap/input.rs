@@ -54,7 +54,7 @@ pub struct BakeRun {
     pub albedo: Vec3,
     pub emissive: Vec3,
     /// What a light's own mesh is drawn as.
-    pub unlit: Option<Vec3>,
+    pub unlit: Option<Unlit>,
     /// A Transparent run does not, but still tints, emits and receives its lightmap.
     pub occludes: bool,
     /// Its back bounces and emits too.
@@ -62,6 +62,13 @@ pub struct BakeRun {
     pub skin: Skin,
     /// Vertex colours included.
     pub paint: Option<Arc<Paint>>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Unlit {
+    pub colour: Vec3,
+    /// Its blend's share.
+    pub added: f32,
 }
 
 impl Default for BakeRun {

@@ -110,6 +110,26 @@ fn a_glass_lamp_adds_its_light_over_the_wall_behind_it() {
 }
 
 #[test]
+fn a_glass_lamp_over_nothing_is_as_solid_as_a_pane() {
+    let green = LAMP * Vec3::new(0.2, 1.0, 0.2);
+    for alpha in [0.0, 0.25, 1.0] {
+        for (blend, base, glow) in [
+            (BlendMode::Alpha, Vec3::ZERO, green),
+            (BlendMode::Additive, Vec3::ZERO, green),
+            (BlendMode::Premultiply, Vec3::ZERO, green),
+            (BlendMode::Multiply, green, Vec3::ZERO),
+        ] {
+            let mut piece = read(&with_lamp(Some(glass(alpha, blend)), true));
+            piece.meshes.drain(..2);
+            piece.meshes[0].colors = vec![[51, 255, 51, 51]; 24];
+            let [day, night] = on(&bake(&piece, 0.0));
+            near(day, base);
+            near(night, glow);
+        }
+    }
+}
+
+#[test]
 fn an_opaque_layer_over_a_glass_lamp_is_the_light_seen() {
     let clear = glass(0.25, BlendMode::Alpha);
     let mut scene = with_lamp(Some(clear), true);
