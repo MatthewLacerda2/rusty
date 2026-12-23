@@ -91,6 +91,8 @@ mod density_tests;
 #[cfg(test)]
 mod direction_tests;
 #[cfg(test)]
+mod emission_tests;
+#[cfg(test)]
 mod falloff_tests;
 #[cfg(test)]
 mod gather_tests;

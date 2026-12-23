@@ -5,7 +5,7 @@
 #define_import_path forward::lightmap
 
 #import common::PI
-#import forward::bindings::{lighting, objects, proxy_volume_of, s_linear_clamp, t_lightmap_dirs, t_lightmaps}
+#import forward::bindings::{lighting, material, objects, proxy_volume_of, s_linear_clamp, t_lightmap_dirs, t_lightmaps, RENDER_FACE_BOTH}
 #import forward::lighting::{decode_lightmap_direction, diffuse_response, flat_ambient, lightmap_direction_rebalance, probe_irradiance, specular_response}
 #import forward::view_inputs::{SOURCE_FLAT_AMBIENT, SOURCE_LIGHTMAP, SOURCE_PROBE, SOURCE_PROXY_VOLUME}
 
@@ -40,8 +40,8 @@ fn lightmap_light(uv: vec2<f32>, layer: u32, lod: f32, directional: bool, behind
     var out = LightmapLight(textureSampleLevel(t_lightmaps, s_linear_clamp, uv, layer, lod).rgb, vec3<f32>(0.0));
     if (directional) {
         var dir = decode_lightmap_direction(textureSampleLevel(t_lightmap_dirs, s_linear_clamp, uv, layer, lod));
-        // The bake traced only the front's hemisphere: a back face mirrors it and gets no lobe.
-        if (behind) {
+        // The bake traced the drawn side, of `Both` the front: its back mirrors it, unlobed.
+        if (behind && material().render_face == RENDER_FACE_BOTH) {
             dir = vec4<f32>(reflect(dir.xyz, Ng), 0.0);
         }
         out.specular = baked_specular(out.irradiance, dir, N, Ng, V, F0, F90, roughness);

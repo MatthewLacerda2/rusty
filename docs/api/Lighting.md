@@ -709,11 +709,11 @@ lighting settings (above), whose defaults are the ones listed here.
   samples and at 4096. `0` keeps every texel; `1` drops any that sees a back face.
   **One-sided geometry counts as inside:** a floor under a single quad roof sees
   only the roof's back, so at `0.9` its texels are dropped and filled from the
-  floor's lit part beyond the roof. Close such geometry (a box, not a plane), draw it
-  on both sides (`render_face = "Both"`, whose back counts as a front here, as Unity's
-  *Double Sided Global Illumination*), or lower the tolerance for that scene. The other
-  way round, a **closed** `Both` mesh no longer marks the texels inside it: the floor under
-  a two-sided crate stays valid and bakes dark, so keep closed meshes on `"Front"`. A
+  floor's lit part beyond the roof. `render_face = "Both"` changes nothing here: such a
+  sheet bounces and emits from its back, but the back still counts as one, so that a closed
+  `Both` prop (what a glTF marked `doubleSided` imports as) marks the texels inside it like
+  any other. Close such geometry (a box, not a plane), or lower the tolerance for that
+  scene. A
   chart with no valid texel at all (a box's face resting on a floor or against a
   neighbour, which is ordinary content) is filled from the charts beside it, as
   before, and the bake log says how many in one info line, never a warning.

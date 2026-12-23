@@ -4,9 +4,10 @@
 use glam::Vec3;
 
 use super::compare::{gap, indirect_gap, Gap};
-use super::cornell::{cornell, floor, settings, ALL};
+use super::cornell::{cornell, floor, settings, Lit, ALL};
 use super::{GpuTracer, DIRECT_TOLERANCE, INDIRECT_TOLERANCE};
 use rusty_lighting::lightmap::{traced_texels, BakeMesh, BakeScene, TexelLight};
+use rusty_scene::lighting::settings::BakeSettings;
 
 fn within(name: &str, g: Gap, (mean, worst): (f32, f32)) {
     eprintln!("{name}: {g:?}");
@@ -15,12 +16,15 @@ fn within(name: &str, g: Gap, (mean, worst): (f32, f32)) {
 }
 
 /// `scene` on both tracers alike, and its indirect and direct light moved from `plain`'s by
-/// more than the tolerance where `moves` says so.
+/// more than the tolerance where `moves` says so. No texel is dropped as buried.
 fn alike(name: &str, plain: &BakeScene, scene: &BakeScene, moves: (bool, bool)) {
     let Some(r) = crate::test_gpu::headless_or_skip(8, 8) else {
         return;
     };
-    let s = settings(23, 64, 3);
+    let s = BakeSettings {
+        backface_tolerance: 0.0,
+        ..settings(23, 64, 3)
+    };
     let wide: Vec<_> = floor().into_iter().map(|(m, p)| (m as u64, p)).collect();
     let (want, base) = (
         traced_texels(scene, &s, &wide),
@@ -28,8 +32,6 @@ fn alike(name: &str, plain: &BakeScene, scene: &BakeScene, moves: (bool, bool)) 
     );
     let mut tracer = GpuTracer::new((&r.device, &r.queue), scene, &s).expect("fits");
     let got = tracer.traced(&floor());
-    let valid = |l: &[TexelLight]| l.iter().map(|t| t.valid).collect::<Vec<_>>();
-    assert_eq!(valid(&want), valid(&got), "{name}: validity");
     within(name, indirect_gap(&want, &got), INDIRECT_TOLERANCE);
     within(name, gap(&want, &got), DIRECT_TOLERANCE);
     let moved = (indirect_gap(&want, &base).mean, gap(&want, &base).mean);
@@ -73,15 +75,50 @@ fn gpu_a_transparent_emitter_lights_the_floor_as_the_cpus() {
     }
 }
 
+/// No walls, so all the floor's indirect light is the sheet's.
 #[test]
 fn gpu_a_two_sided_sheet_bounces_and_emits_from_its_back_as_the_cpus() {
     for glow in [0.0, 2.0] {
-        let mut one = sheet(true);
-        one.runs[0].emissive = Vec3::splat(glow);
-        let mut both = one.clone();
-        both.runs[0].two_sided = true;
-        alike("sheet", &with(one), &with(both), (true, false));
+        let [one, both] = [false, true].map(|two_sided| {
+            let mut scene = cornell(Lit {
+                sky: false,
+                panel: false,
+                ..ALL
+            });
+            scene.meshes.truncate(1);
+            let mut back = sheet(true);
+            (back.runs[0].emissive, back.runs[0].two_sided) = (Vec3::splat(glow), two_sided);
+            scene.meshes.push(back);
+            scene
+        });
+        alike("sheet", &one, &both, (true, false));
     }
+}
+
+/// The buried test reads the geometric back, so a closed `Both` prop still marks its inside.
+#[test]
+fn gpu_under_a_two_sided_sheets_back_is_buried_as_under_a_one_sided_ones() {
+    let Some(r) = crate::test_gpu::headless_or_skip(8, 8) else {
+        return;
+    };
+    let s = settings(23, 16, 1);
+    let points = floor();
+    let wide: Vec<_> = points.iter().map(|&(m, p)| (m as u64, p)).collect();
+    let [one, both] = [false, true].map(|two_sided| {
+        let mut back = sheet(true);
+        back.runs[0].two_sided = two_sided;
+        let scene = with(back);
+        let mut tracer = GpuTracer::new((&r.device, &r.queue), &scene, &s).expect("fits");
+        let valid = |l: Vec<_>| l.iter().map(|t: &TexelLight| t.valid).collect::<Vec<_>>();
+        let (cpu, gpu) = (
+            valid(traced_texels(&scene, &s, &wide)),
+            valid(tracer.traced(&points)),
+        );
+        assert_eq!(cpu, gpu, "two-sided {two_sided}");
+        gpu
+    });
+    assert!(one.contains(&true) && one.contains(&false), "some buried");
+    assert_eq!(one, both);
 }
 
 #[test]

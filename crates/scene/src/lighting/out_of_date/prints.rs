@@ -123,6 +123,10 @@ fn surface(hash: &mut Content, material: Option<&MaterialAsset>) {
     more.iter()
         .for_each(|f| hash.write(&f.to_bits().to_le_bytes()));
     hash.write(&[u8::from(m.is_transparent())]);
+    if m.is_transparent() {
+        hash.write(m.blend_mode.name().as_bytes());
+        hash.write(&[u8::from(m.preserve_specular)]);
+    }
     if m.render_face != RenderFace::Front {
         hash.write(m.render_face.name().as_bytes());
     }

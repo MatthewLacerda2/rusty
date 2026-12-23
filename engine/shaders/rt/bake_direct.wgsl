@@ -3,7 +3,7 @@
 // `lighting::lightmap::trace` (`valid`, `shown`, `direct`, `mask`), held equal within noise
 // by `rays::bake::tracer`'s tests. One invocation owns one texel: no atomics.
 
-#import rt::bake::{bake_closest, bake_side, BAKE_NONE, BAKE_SURFACE_OFFSET as SURFACE_OFFSET, BAKE_PI as PI}
+#import rt::bake::{bake_closest, bake_face_of, BAKE_NONE, BAKE_SURFACE_OFFSET as SURFACE_OFFSET, BAKE_PI as PI}
 #import rt::bake_rng::{bake_seed, bake_cosine}
 #import rt::bake_light::{BakeLamp, lamp_arrival, lamp_reaches, LAMP_AREA, LAMP_BAKES_DIRECT, LAMP_NO_MASK, LAMP_FAR}
 #import rt::bake_area::{area, own_lamp, occluded, pair_add, Pair, NONE_LIT, BAKE_T_MIN}
@@ -54,7 +54,7 @@ fn half_lambert() -> bool {
     return (params.flags & HALF_LAMBERT) != 0u;
 }
 
-// `Tracer::valid`: few enough probe rays see a back face.
+// `Tracer::valid`: few enough probe rays see a back face, `RUN_TWO_SIDED` or not.
 fn valid(position: vec3<f32>, normal: vec3<f32>) -> bool {
     if params.tolerance <= 0.0 {
         return true;
@@ -64,7 +64,7 @@ fn valid(position: vec3<f32>, normal: vec3<f32>) -> bool {
     for (var i = 0u; i < VALIDITY_PROBES; i++) {
         let dir = bake_cosine(normal);
         let hit = bake_closest(origin, dir, BAKE_T_MIN, LAMP_FAR);
-        if hit.at != BAKE_NONE && bake_side(hit, dir) == 0.0 {
+        if hit.at != BAKE_NONE && dot(bake_face_of(hit), dir) >= 0.0 {
             back += 1u;
         }
     }

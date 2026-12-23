@@ -9,7 +9,7 @@ use super::{Tracer, SURFACE_OFFSET, T_MIN};
 
 impl Tracer<'_> {
     /// `1.0` where a ray along `dir` meets the front of `tri`, `-1.0` a two-sided one's back;
-    /// `None` a back nothing draws, which reads black and as inside geometry.
+    /// `None` a back nothing draws, which reads black.
     pub(super) fn side(&self, tri: &Tri, dir: Vec3) -> Option<f32> {
         let along = tri.normal().dot(dir);
         if along >= 0.0 {

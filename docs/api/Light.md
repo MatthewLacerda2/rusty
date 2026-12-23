@@ -280,8 +280,8 @@ whether it is drawn live:
   - **Grazing light weakens it.** A lamp within about 6° of a surface's plane gives
     a fraction of its live highlight (a lamp 0.5 m over a polished floor, 8 m off,
     about 62%; a sun 2° up, about 35%).
-  - **A two-sided surface's back face** shows its front's baked light (a lightmap
-    holds one side) and no highlight.
+  - **A `Both` surface's back face** shows its front's baked light (a lightmap holds one
+    side) and no highlight. A `Back` surface is baked on the side it draws, highlight included.
   - **Its sharpness is the live one's.** The direction page is stored uncompressed
     (RGBA8), so between texels a lamp's direction is rebuilt to well under a degree,
     and a polished surface's highlight is as round and as sharp baked as live, at 8

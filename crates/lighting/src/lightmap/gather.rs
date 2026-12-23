@@ -196,8 +196,7 @@ fn runs_of<M: Borrow<MaterialAsset>>(
     runs
 }
 
-/// Mirrors the forward shader: no material is white, unlit, opaque; Transparent emission
-/// scales by alpha.
+/// Mirrors the forward shader: no material is white, unlit, opaque.
 fn surface(material: Option<&MaterialAsset>, map_average: &MapAverage<'_>) -> BakeRun {
     let Some(m) = material else {
         return BakeRun {
@@ -219,15 +218,10 @@ fn surface(material: Option<&MaterialAsset>, map_average: &MapAverage<'_>) -> Ba
     let occlusion = 1.0 + m.occlusion_amount() * (red - 1.0);
     let albedo = Vec3::from(m.base_color) * colour(&m.base_color_map) * occlusion;
     let emissive = Vec3::from(m.emissive) * colour(&m.emissive_map);
-    let blend = if m.is_transparent() {
-        m.alpha.clamp(0.0, 1.0)
-    } else {
-        1.0
-    };
     BakeRun {
         end: 0,
         albedo: albedo.clamp(Vec3::ZERO, Vec3::ONE),
-        emissive: emissive * blend,
+        emissive: emissive * m.emission_share(),
         occludes: !m.is_transparent(),
         two_sided: false,
     }

@@ -1,7 +1,7 @@
 #define_import_path forward::layers
 
 #import common::{DecalSurface, cluster_index}
-#import forward::bindings::{camera, material, s_diffuse, s_metallic, s_normal, s_roughness, t_diffuse, t_metallic, t_normal, t_roughness}
+#import forward::bindings::{camera, material, s_diffuse, s_metallic, s_normal, s_roughness, t_diffuse, t_metallic, t_normal, t_roughness, RENDER_FACE_FRONT}
 #import forward::mapping
 #import forward::mip_level
 #import forward::{detail, parallax}
@@ -31,7 +31,7 @@ struct SurfaceBase {
 
 fn base(in: VertexIn) -> SurfaceBase {
     let m = material();
-    let behind = seen_from_behind(in.world_normal, in.world_position, m.two_sided == 1u);
+    let behind = seen_from_behind(in.world_normal, in.world_position, m.render_face != RENDER_FACE_FRONT);
     let geometric = facing_normal(in.world_normal, behind);
     let lightmap_lod = lightmap_level(in.lightmap_uv);
     // The unflipped normal: a two-sided flip inside a pixel quad is not curvature.

@@ -21,10 +21,12 @@ impl Tracer<'_> {
         }
         let origin = position + normal * SURFACE_OFFSET;
         let back = (0..PROBES)
+            // The geometric back, `two_sided` or not: a closed `Both` prop (as many glTF
+            // import) still marks the texels inside it.
             .filter(|_| {
                 let dir = cosine_sample(normal, rng);
                 let hit = self.rays.closest(origin, dir, T_MIN, f32::MAX);
-                hit.is_some_and(|h| self.side(&self.rays.tris[h.tri], dir).is_none())
+                hit.is_some_and(|h| self.rays.tris[h.tri].normal().dot(dir) >= 0.0)
             })
             .count() as f32;
         PROBES as f32 - back >= tolerance * PROBES as f32

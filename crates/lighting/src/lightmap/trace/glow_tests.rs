@@ -1,5 +1,5 @@
 //! An emitter that stops no ray is counted once, by aimed and crossing rays together, and hides
-//! nothing; a two-sided surface bounces, emits and reads as outside geometry from its back.
+//! nothing; a two-sided surface bounces and emits from its back, still inside geometry.
 
 use glam::Vec3;
 
@@ -143,7 +143,7 @@ fn panes_add_up_to_each_other_and_to_the_sky_behind_them() {
 }
 
 #[test]
-fn a_two_sided_sheet_bounces_from_its_back_and_reads_as_outside() {
+fn a_two_sided_sheet_bounces_from_its_back_and_still_reads_as_inside() {
     let mut sheet = turned(pane(8.0, 0.0));
     sheet.runs[0].albedo = Vec3::splat(0.8);
     let lit = |m: BakeMesh| {
@@ -160,5 +160,5 @@ fn a_two_sided_sheet_bounces_from_its_back_and_reads_as_outside() {
     };
     let (one, both) = (lit(sheet.clone()), lit(two_sided(sheet)));
     assert!(both.0 > one.0 + 0.05, "{} over {}", both.0, one.0);
-    assert_eq!((one.1, both.1), (false, true), "valid under each");
+    assert_eq!((one.1, both.1), (false, false), "valid under each");
 }

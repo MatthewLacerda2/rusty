@@ -85,8 +85,10 @@ bright (one past what a float holds is dropped, never spread through the SH).
   term, and a probe-lit object takes the ambient an unbaked or lightmapped surface beside it
   does (#1668). A sealed room gets none.
 - **A `Transparent` surface emits and stops nothing:** a neon tube, a hologram or a lit
-  glass sign lights the scene by its emission times its `alpha`, and what is behind it
-  still shows through. It neither shades nor bounces, and light passes it untinted.
+  glass sign lights the scene by the emission it draws, and what is behind it still shows
+  through. That is its emission whole under `preserve_specular` (the default, for `"Alpha"`
+  and `"Additive"`) and under `"Premultiply"`, however low its `alpha`, and its emission
+  times its `alpha` otherwise. It neither shades nor bounces, and light passes it untinted.
 - **`render_face` decides which side of a surface the rays see:** `Front` and `Back` bounce
   and emit on the side they draw, `Both` on either, as Unity's *Double Sided Global
   Illumination*. The side nothing draws reads black, and still blocks light.
