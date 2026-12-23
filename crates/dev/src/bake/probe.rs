@@ -6,7 +6,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use super::lightmap::logged::watch;
-use super::lightmap::texture_average;
+use super::lightmap::MAP_READS;
 use super::progress::{BakeLog, Progress, Step};
 use super::report::{self, probes::Timeline};
 use super::steps::Stage;
@@ -35,7 +35,7 @@ impl Work {
     }
 
     fn run(self, progress: &BakeProgress) -> Option<Vec<ProbeLight>> {
-        let input = self.input.read(&texture_average, progress)?;
+        let input = self.input.read(MAP_READS, progress)?;
         bake_probes(&input, &self.settings, &self.positions, progress)
     }
 }

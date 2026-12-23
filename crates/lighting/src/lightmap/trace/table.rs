@@ -5,8 +5,8 @@ use std::ops::Range;
 
 use glam::Vec3;
 
-use super::super::bake::triangles;
 use super::super::input::BakeScene;
+use super::super::rays::triangles;
 use super::grid::{GridFrame, GridItem};
 use super::sources::Sources;
 
@@ -31,6 +31,8 @@ pub struct EmitTriRow {
     pub e2: Vec3,
     pub normal: Vec3,
     pub upto: f32,
+    /// Its place among its run's triangles.
+    pub nth: u32,
 }
 
 /// No emitter, in [`SourceTable::run_emitters`].
@@ -61,6 +63,7 @@ pub fn source_table(scene: &BakeScene) -> SourceTable {
                 e2: t.e2,
                 normal: t.normal,
                 upto: t.upto,
+                nth: t.nth,
             }));
             EmitterRow {
                 radiance: e.radiance,

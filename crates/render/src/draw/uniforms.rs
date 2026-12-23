@@ -1,5 +1,3 @@
-use std::ops::RangeInclusive;
-
 use glam::{Mat4, Vec3};
 
 use crate::gpu::lightmaps::Lightmaps;
@@ -8,9 +6,9 @@ use crate::gpu::uniforms::{
 };
 use crate::postfx::effects::ssr;
 use crate::MaterialData;
-use rusty_components::{MaterialAsset, RefractionModel, RenderFace, RenderMode, UvMapping};
+use rusty_components::{MaterialAsset, RefractionModel, RenderFace, RenderMode};
 use rusty_scene::lighting::lightmap_set::bakes_mesh;
-use rusty_scene::rules::material::{BLEND_SHARPNESS_RANGE, MAP_COORD_RANGE, WORLD_SIZE_RANGE};
+use rusty_scene::rules::material::{uv_st, world_scale, BLEND_SHARPNESS_RANGE};
 use rusty_scene::Scene;
 
 pub(crate) fn material_data(lit: bool, material: Option<&MaterialAsset>) -> MaterialData {
@@ -61,21 +59,13 @@ pub(crate) fn material_data(lit: bool, material: Option<&MaterialAsset>) -> Mate
     }
 }
 
-/// Unity's Tiling/Offset over glTF's top-down v (UnityGLTF's conversion); world mappings pack as
-/// HDRP's.
 pub(crate) fn mapping_uniform(c: &MaterialAsset) -> MappingUniform {
-    let within = |v: f32, r: &RangeInclusive<f32>| v.clamp(*r.start(), *r.end());
-    let [sx, sy] = c.tiling.map(|v| within(v, &MAP_COORD_RANGE));
-    let [ox, oy] = c.offset.map(|v| within(v, &MAP_COORD_RANGE));
-    let oy = match c.uv_mapping {
-        UvMapping::Uv0 => 1.0 - sy - oy,
-        UvMapping::Planar | UvMapping::Triplanar => oy,
-    };
+    let (low, high) = BLEND_SHARPNESS_RANGE.into_inner();
     MappingUniform {
-        uv_st: [sx, sy, ox, oy],
+        uv_st: uv_st(c),
         uv_mapping: c.uv_mapping as u32,
-        world_scale: 1.0 / within(c.world_size, &WORLD_SIZE_RANGE),
-        blend_sharpness: within(c.blend_sharpness, &BLEND_SHARPNESS_RANGE),
+        world_scale: world_scale(c),
+        blend_sharpness: c.blend_sharpness.clamp(low, high),
         _pad: 0,
     }
 }

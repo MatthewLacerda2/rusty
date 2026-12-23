@@ -3,7 +3,6 @@
 
 use glam::Vec3;
 
-use super::super::bake::triangles;
 use super::super::input::{BakeMesh, BakeScene};
 use super::super::probe::bake_probes;
 use super::super::rays::Rays;
@@ -62,7 +61,7 @@ fn probe(scene: &BakeScene, rays: u32) -> f32 {
 
 /// A texel at the origin, facing up.
 fn texel(scene: &BakeScene, paths: u32) -> f32 {
-    let rays = Rays::build(triangles(scene));
+    let rays = Rays::of(scene);
     let mut rng = Rng::new(3, 0, 0);
     let tracer = Tracer::new(scene, &rays);
     (tracer.texel(Vec3::ZERO, Vec3::Y, (paths, 1), 3, &mut rng))
@@ -152,7 +151,7 @@ fn a_two_sided_sheet_bounces_from_its_back_and_still_reads_as_inside() {
         floor.positions.iter_mut().for_each(|p| p.y = -0.5);
         let mut scene = dark(vec![m, floor]);
         scene.sky = Vec3::ONE.into();
-        let rays = Rays::build(triangles(&scene));
+        let rays = Rays::of(&scene);
         let mut rng = Rng::new(1, 0, 0);
         let valid = Tracer::new(&scene, &rays).valid(Vec3::ZERO, Vec3::Y, 0.9, &mut rng);
         // Toward the sheet alone: the floor is behind the texel.

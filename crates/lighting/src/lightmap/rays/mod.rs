@@ -7,6 +7,8 @@ use rapier3d::parry::query::details::local_ray_intersection_with_triangle;
 use rapier3d::parry::query::Ray;
 use rapier3d::parry::shape::TriMesh;
 
+use skins::TriSkin;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Tri {
     pub a: Vec3,
@@ -18,11 +20,18 @@ pub struct Tri {
     pub blocks: bool,
     /// Emits and stops no ray: a Transparent run's.
     pub glows: bool,
+    /// Tints a bounce ray.
+    pub filters: bool,
+    /// Tints a shadow ray.
+    pub dims: bool,
+    /// Its place among `Rays`' skins, or `u32::MAX`.
+    pub skin: u32,
     /// The light it never shades ([`super::BakeMesh::lamp`]), or [`NO_LAMP`].
     pub lamp: u32,
 }
 
 pub const NO_LAMP: u32 = u32::MAX;
+pub(super) const NO_SKIN: u32 = u32::MAX;
 
 impl Tri {
     pub(crate) fn new(a: Vec3, b: Vec3, c: Vec3, mesh: u32, first: u32) -> Self {
@@ -35,6 +44,9 @@ impl Tri {
             seen: true,
             blocks: true,
             glows: false,
+            filters: false,
+            dims: false,
+            skin: NO_SKIN,
             lamp: NO_LAMP,
         }
     }
@@ -67,6 +79,8 @@ pub(crate) struct Hit {
 
 pub(crate) struct Rays {
     pub tris: Vec<Tri>,
+    skins: Vec<TriSkin>,
+    panes: bool,
     mesh: Option<TriMesh>,
     pub cast: std::sync::atomic::AtomicU64,
     pub direct: std::sync::atomic::AtomicU64,
@@ -75,17 +89,12 @@ pub(crate) struct Rays {
 }
 
 impl Rays {
+    /// No skins: a Cutout is solid.
     pub(crate) fn build(tris: Vec<Tri>) -> Self {
-        if tris.is_empty() {
-            return Rays {
-                tris,
-                mesh: None,
-                cast: Default::default(),
-                direct: Default::default(),
-                // lint: allow(cfg-test-switch) scene's own tests; another crate counts through `Rays::counted`
-                counting: cfg!(test),
-            };
-        }
+        Self::with_skins(tris, Vec::new())
+    }
+
+    pub(super) fn with_skins(tris: Vec<Tri>, skins: Vec<TriSkin>) -> Self {
         let vertices = tris
             .iter()
             .flat_map(|t| [t.a, t.a + t.e1, t.a + t.e2])
@@ -93,10 +102,13 @@ impl Rays {
         let indices = (0..tris.len() as u32)
             .map(|i| [3 * i, 3 * i + 1, 3 * i + 2])
             .collect();
-        let mesh = TriMesh::new(vertices, indices).expect("a non-empty triangle soup");
+        let mesh = (!tris.is_empty())
+            .then(|| TriMesh::new(vertices, indices).expect("a non-empty triangle soup"));
         Rays {
+            panes: !skins.is_empty() && tris.iter().any(|t| t.filters || t.dims),
             tris,
-            mesh: Some(mesh),
+            skins,
+            mesh,
             cast: Default::default(),
             direct: Default::default(),
             // lint: allow(cfg-test-switch) scene's own tests; another crate counts through `Rays::counted`
@@ -105,6 +117,16 @@ impl Rays {
     }
 
     pub(crate) fn closest(&self, origin: Vec3, dir: Vec3, t_min: f32, t_max: f32) -> Option<Hit> {
+        self.closest_of(origin, dir, (t_min, t_max), |t| t.seen)
+    }
+
+    fn closest_of(
+        &self,
+        origin: Vec3,
+        dir: Vec3,
+        (t_min, t_max): (f32, f32),
+        meets: impl Fn(&Tri) -> bool,
+    ) -> Option<Hit> {
         self.count();
         let mesh = self.mesh.as_ref()?;
         let ray = Ray::new(origin + dir * t_min, dir);
@@ -112,8 +134,8 @@ impl Rays {
         let (tri, (toi, weights)) = mesh.bvh().find_best(
             t_max - t_min,
             |node, best| boxes.cast(node, best),
-            |i, best| match self.tris[i as usize].seen {
-                true => hit(mesh, i, &ray, best),
+            |i, best| match meets(&self.tris[i as usize]) {
+                true => hit(mesh, i, &ray, best).filter(|(_, w)| self.is_solid(i, w)),
                 false => None,
             },
         )?;
@@ -123,43 +145,6 @@ impl Rays {
             u: weights.y,
             v: weights.z,
         })
-    }
-
-    /// Whether `lamp`'s light along `dir` is stopped.
-    pub(super) fn shaded(&self, lamp: usize, origin: Vec3, dir: Vec3, range: (f32, f32)) -> bool {
-        self.occluded_by(origin, dir, range, |i| self.tris[i].shades(lamp))
-    }
-
-    /// Every triangle `glows` crossed between `t_min` and `t_max`, in no order.
-    pub(super) fn each_glowing(
-        &self,
-        origin: Vec3,
-        dir: Vec3,
-        (t_min, t_max): (f32, f32),
-        mut found: impl FnMut(Hit),
-    ) {
-        self.count();
-        let Some(mesh) = self.mesh.as_ref() else {
-            return;
-        };
-        let ray = Ray::new(origin + dir * t_min, dir);
-        let reach = t_max - t_min;
-        let boxes = NodeRay::new(&ray);
-        mesh.bvh().traverse(|node| {
-            if boxes.cast(node, reach) == f32::MAX {
-                return TraversalAction::Prune;
-            }
-            let leaf = node.leaf_data().filter(|&i| self.tris[i as usize].glows);
-            if let Some((i, (toi, w))) = leaf.and_then(|i| Some((i, hit(mesh, i, &ray, reach)?))) {
-                found(Hit {
-                    tri: i as usize,
-                    t: t_min + toi,
-                    u: w.y,
-                    v: w.z,
-                });
-            }
-            TraversalAction::Continue
-        });
     }
 
     pub(crate) fn occluded_by(
@@ -190,7 +175,8 @@ impl Rays {
                 return TraversalAction::Prune;
             }
             if let Some(i) = node.leaf_data() {
-                if blocks(i as usize) && hit(mesh, i, &ray, reach).is_some() {
+                let stops = |(_, w): (f32, Vec3)| self.is_solid(i, &w);
+                if blocks(i as usize) && hit(mesh, i, &ray, reach).is_some_and(stops) {
                     blocker = Some(i as usize);
                     return TraversalAction::EarlyExit;
                 }
@@ -274,8 +260,13 @@ fn hit(mesh: &TriMesh, i: u32, ray: &Ray, reach: f32) -> Option<(f32, Vec3)> {
     (inter.time_of_impact < reach).then_some((inter.time_of_impact, weights))
 }
 
+mod across;
+#[cfg(test)]
+mod across_tests;
 mod hook;
+mod skins;
 pub use hook::{cast, CastAnswer};
+pub use skins::triangles;
 #[cfg(test)]
 mod node_tests;
 #[cfg(test)]

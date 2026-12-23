@@ -34,6 +34,9 @@ impl BakeMesh {
         self.positions.push(self.positions[vertex]);
         self.normals.push(-self.normals[vertex]);
         self.lightmap_uvs.push(self.lightmap_uvs[vertex]);
+        if !self.uvs.is_empty() {
+            self.uvs.push(self.uvs[vertex]);
+        }
         if !self.colors.is_empty() {
             self.colors.push(self.colors[vertex]);
         }

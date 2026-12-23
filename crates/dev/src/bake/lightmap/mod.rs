@@ -7,7 +7,7 @@ use crate::bake::denoise::{self, Oidn};
 use crate::bake::progress::{BakeLog, MeshCost, MeshTime, Step};
 use crate::bake::report::{self, lightmaps::Measured, Stages};
 use rusty_asset::MapRef;
-use rusty_lighting::lightmap::{BakeProgress, BakeScene, MapEncoding};
+use rusty_lighting::lightmap::{AlphaMap, BakeProgress, BakeScene, Clip, MapEncoding, MapReads};
 use rusty_scene::lighting::bake_status::BakeAsk;
 use rusty_scene::lighting::out_of_date::BakedInputs;
 use rusty_scene::lighting::settings::BakeSettings;
@@ -171,27 +171,61 @@ fn warn_missing_uvs(static_meshes: usize, lightmaps: usize) {
 pub const UNSAVED: &str = "save the scene before baking lightmaps";
 
 pub fn gather_bake_input(scene: &Scene) -> BakeScene {
-    BakeScene::gather(scene, &texture_average)
+    BakeScene::gather_with(scene, MAP_READS)
+}
+
+pub(in crate::bake) const MAP_READS: MapReads<'static> = MapReads {
+    average: &texture_average,
+    alpha: &texture_alpha,
+    kept: &texture_kept,
+};
+
+fn texture_alpha(map: &MapRef) -> Option<Arc<AlphaMap>> {
+    let file = map.file()?;
+    let wrap = rusty_asset::sidecar::texture(&file).wrap_mode;
+    let rgba = image::open(file).ok()?.to_rgba8();
+    let alpha = |x, y| rgba.get_pixel(x, y)[3];
+    Some(Arc::new(AlphaMap::new(rgba.dimensions(), wrap, alpha)))
 }
 
 pub(in crate::bake) fn texture_average(map: &MapRef, encoding: MapEncoding) -> Option<Vec3> {
-    let file = map.file()?;
-    let rgba = image::open(file).ok()?.to_rgba8();
-    Some(average_texels(
-        rgba.pixels().map(|p| [p[0], p[1], p[2]]),
-        encoding,
-    ))
+    average_where(map, encoding, |_, _| true)
 }
 
-fn average_texels(texels: impl Iterator<Item = [u8; 3]>, encoding: MapEncoding) -> Vec3 {
+fn texture_kept(map: &MapRef, encoding: MapEncoding, clip: &Clip) -> Option<Vec3> {
+    average_where(map, encoding, |at, size| clip.keeps(at, size))
+}
+
+/// Over the texels `keep` takes of an image of a size, `None` where it takes none.
+fn average_where(
+    map: &MapRef,
+    encoding: MapEncoding,
+    keep: impl Fn((u32, u32), (u32, u32)) -> bool,
+) -> Option<Vec3> {
+    let file = map.file()?;
+    let rgba = image::open(file).ok()?.to_rgba8();
+    let size = rgba.dimensions();
+    let kept = rgba
+        .enumerate_pixels()
+        .filter(|&(x, y, _)| keep((x, y), size));
+    average_texels(
+        kept.map(|(.., p)| match encoding {
+            MapEncoding::Alpha => [p[3]; 3],
+            MapEncoding::Colour | MapEncoding::Data => [p[0], p[1], p[2]],
+        }),
+        encoding,
+    )
+}
+
+fn average_texels(texels: impl Iterator<Item = [u8; 3]>, encoding: MapEncoding) -> Option<Vec3> {
     let read = |b: u8| match encoding {
         MapEncoding::Colour => rusty_core::color::srgb_to_linear(b),
-        MapEncoding::Data => f32::from(b) / 255.0,
+        MapEncoding::Data | MapEncoding::Alpha => f32::from(b) / 255.0,
     };
     let (sum, count) = texels.fold((Vec3::ZERO, 0u32), |(acc, n), [r, g, b]| {
         (acc + Vec3::new(read(r), read(g), read(b)), n + 1)
     });
-    sum / count.max(1) as f32
+    (count > 0).then(|| sum / count as f32)
 }
 
 #[cfg(test)]

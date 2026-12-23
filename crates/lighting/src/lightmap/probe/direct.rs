@@ -5,7 +5,6 @@
 
 use glam::{Vec2, Vec3, Vec4};
 
-use super::super::bake::triangles;
 use super::super::input::{BakeScene, LightShape};
 use super::super::lights::area;
 use super::super::rays::Rays;
@@ -20,8 +19,9 @@ pub(super) fn direct_sh(scene: &BakeScene, rays: &Rays, p: Vec3) -> Sh9 {
         }
         let mut add = |u: Vec2, weight: f32| {
             if let Some((to_light, distance, received)) = arrival(light, p, u) {
-                if !rays.shaded(i, p, to_light, (T_MIN, distance)) {
-                    sh.add_sample(to_light, received, weight);
+                let share = rays.reaching(i, p, to_light, (T_MIN, distance));
+                if share != Vec3::ZERO {
+                    sh.add_sample(to_light, received * share, weight);
                 }
             }
         };
@@ -40,18 +40,18 @@ pub(super) fn direct_sh(scene: &BakeScene, rays: &Rays, p: Vec3) -> Sh9 {
 /// The `Baked` lights' share of each probe, alone.
 #[doc(hidden)]
 pub fn baked_direct_sh(scene: &BakeScene, positions: &[Vec3]) -> Vec<Sh9> {
-    let rays = Rays::build(triangles(scene));
+    let rays = Rays::of(scene);
     positions
         .iter()
         .map(|&p| direct_sh(scene, &rays, p))
         .collect()
 }
 
-/// A test hook: each probe's occlusion, alone. Per channel, 0 where one shadow ray to its
-/// `Mixed` light meets a static occluder, else 1. A NaN position stays unoccluded.
+/// A test hook: each probe's occlusion, alone. Per channel, the share of one shadow ray that
+/// reaches its `Mixed` light. A NaN position stays unoccluded.
 #[doc(hidden)]
 pub fn mixed_occlusion(scene: &BakeScene, positions: &[Vec3]) -> Vec<Vec4> {
-    let rays = Rays::build(triangles(scene));
+    let rays = Rays::of(scene);
     let tracer = Tracer::new(scene, &rays);
     positions.iter().map(|&p| tracer.mask(p)).collect()
 }

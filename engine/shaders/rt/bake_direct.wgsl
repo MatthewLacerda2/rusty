@@ -5,8 +5,8 @@
 
 #import rt::bake::{bake_closest, bake_face_of, BAKE_NONE, BAKE_SURFACE_OFFSET as SURFACE_OFFSET, BAKE_PI as PI}
 #import rt::bake_rng::{bake_seed, bake_cosine}
-#import rt::bake_light::{BakeLamp, lamp_arrival, lamp_reaches, LAMP_AREA, LAMP_BAKES_DIRECT, LAMP_NO_MASK, LAMP_FAR}
-#import rt::bake_area::{area, own_lamp, occluded, pair_add, Pair, NONE_LIT, BAKE_T_MIN}
+#import rt::bake_light::{BakeLamp, bake_luminance, lamp_arrival, lamp_reaches, LAMP_AREA, LAMP_BAKES_DIRECT, LAMP_NO_MASK, LAMP_FAR}
+#import rt::bake_area::{area, own_lamp, arriving, pair_add, Pair, NONE_LIT, BAKE_T_MIN}
 
 // `trace::validity::PROBES`.
 const VALIDITY_PROBES: u32 = 32u;
@@ -101,8 +101,12 @@ fn mask(point: vec3<f32>) -> vec4<f32> {
             continue;
         }
         let a = lamp_arrival(lamp, point, vec2<f32>(0.0));
-        if a.ok && occluded(i, point, a) {
-            out[lamp.mask] = 0.0;
+        if !a.ok {
+            continue;
+        }
+        let share = arriving(i, point, a);
+        if any(share != vec3<f32>(1.0)) {
+            out[lamp.mask] = min(out[lamp.mask], bake_luminance(share));
         }
     }
     return out;

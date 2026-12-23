@@ -8,7 +8,7 @@ use super::raster::{
     chart_of_triangles, lightmap_size, rasterize, rasterize_counted, texel_charts, texel_count,
     world_per_uv, TexelPoint,
 };
-use super::rays::{Rays, Tri, NO_LAMP};
+use super::rays::Rays;
 use super::rng::Rng;
 use super::trace::{TexelLight, Tracer};
 use crate::lightmap::max_map_edge;
@@ -59,7 +59,7 @@ pub fn bake_on(
     progress: &BakeProgress,
     threads: usize,
 ) -> Option<Vec<Lightmap>> {
-    let rays = Rays::build(triangles(scene));
+    let rays = Rays::of(scene);
     let tracer = Tracer::new(scene, &rays);
     let (heads, counts) = counted(scene, settings);
     let texels = counts.iter().map(|&n| n as u64).sum();
@@ -203,27 +203,4 @@ fn lightmap(
     let maps = assemble(chart, &layout.labels, &light, settings, cleaner, masked);
     let map = Lightmap::sparse(mesh.entity, size, maps.filled, maps.kept);
     (map, maps.orphans)
-}
-
-/// What a bake's rays trace: every `BakeRun::occludes` run, and the Transparent ones that emit.
-pub fn triangles(scene: &BakeScene) -> Vec<Tri> {
-    let mut tris = Vec::new();
-    for (m, mesh) in scene.meshes.iter().enumerate() {
-        let (seen, blocks) = (mesh.cast_shadows.is_visible(), mesh.cast_shadows.casts());
-        for (k, t) in mesh.indices.chunks_exact(3).enumerate() {
-            let run = mesh.run_at((k * 3) as u32);
-            let glows = !run.occludes && seen && run.emits();
-            if !run.occludes && !glows {
-                continue;
-            }
-            let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize]);
-            let tri = Tri::new(a, b, c, m as u32, (k * 3) as u32);
-            tris.push(Tri {
-                glows,
-                lamp: mesh.lamp.unwrap_or(NO_LAMP),
-                ..tri.with(seen && !glows, blocks && !glows)
-            });
-        }
-    }
-    tris
 }

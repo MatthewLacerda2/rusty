@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use super::{entity_name, point, Kind, Report, Stages, TOP};
 use crate::bake::steps::Stage;
 use rusty_components::mesh::Vertex;
+use rusty_components::RenderMode;
 use rusty_scene::lighting::probe::{ProbeVolume, BLEND_PROBES};
 use rusty_scene::Scene;
 
@@ -139,6 +140,9 @@ pub fn scene_fingerprint(scene: &Scene) -> u64 {
         for slot in 0..slots {
             let material = scene.material_entry_at(id, slot).map(|(_, m)| m);
             hash.write(format!("{material:?}").as_bytes());
+            if material.is_some_and(|m| m.render_mode == RenderMode::Cutout) {
+                map_places(scene, id, &mut hash);
+            }
         }
     }
     let mut lights = world.ids_with_light();
@@ -188,6 +192,15 @@ fn vertex_colors(scene: &Scene, id: u32, hash: &mut rusty_core::hash::Content) {
     }
     let corners = mesh.indices.iter().map(|&i| mesh.vertices.get(i as usize));
     corners.for_each(|v| hash.write(&v.map_or(Vertex::WHITE, |v| v.color)));
+}
+
+/// By corner too: where a Cutout's holes are.
+fn map_places(scene: &Scene, id: u32, hash: &mut rusty_core::hash::Content) {
+    if let Some(mesh) = scene.world.mesh(id) {
+        let corners = mesh.indices.iter().map(|&i| mesh.vertices.get(i as usize));
+        let uvs = corners.map(|v| v.map_or([0.0; 2], |v| v.tex_coords));
+        uvs.for_each(|uv| hash.write(bytemuck::cast_slice(&uv)));
+    }
 }
 
 pub fn keyed(scene_print: u64, keys: &str) -> u64 {

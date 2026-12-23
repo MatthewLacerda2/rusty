@@ -6,17 +6,18 @@ use glam::{Mat4, Vec3};
 use super::{BakedInputs, Print, SceneInputs};
 use crate::lighting::lightmap_set::{bakes_light, bakes_mesh};
 use crate::lighting::settings::BakeSettings;
+use crate::rules::material::{uv_st, world_scale};
 use crate::runtime::membership::Member;
 use crate::{AmbientMode, AmbientSettings, LightType, Scene, SkySettings};
 use rusty_components::mesh::{clip_runs, material_runs};
-use rusty_components::{MaterialAsset, MeshComponent, RenderFace};
+use rusty_components::{MaterialAsset, MeshComponent, RenderFace, RenderMode};
 use rusty_core::hash::Content;
 
 impl BakedInputs {
     pub fn of(scene: &Scene, settings: &BakeSettings) -> Self {
         let world = &scene.world;
         let meshes = world.ids_with_mesh().into_iter();
-        let meshes = meshes.filter_map(|id| Some((id, mesh_print(scene, id, &geometry)?)));
+        let meshes = meshes.filter_map(|id| Some((id, mesh_print(scene, id, &Part::hash)?)));
         let lights = world.ids_with_light().into_iter();
         let lights = lights.filter_map(|id| Some((id, light_print(scene, id)?)));
         Self {
@@ -39,14 +40,14 @@ pub fn scene_inputs(scene: &Scene, settings: &BakeSettings) -> SceneInputs {
 pub fn mesh_print(
     scene: &Scene,
     id: u32,
-    geometry: &dyn Fn(&MeshComponent) -> u64,
+    part: &dyn Fn(Part, &MeshComponent) -> u64,
 ) -> Option<Print> {
     if !bakes_mesh(scene, id) {
         return None;
     }
     let mesh = scene.world.mesh(id)?;
     let mut shape = Content::default();
-    shape.write(&geometry(&mesh).to_le_bytes());
+    shape.write(&part(Part::Geometry, &mesh).to_le_bytes());
     shape.write(mesh.cast_shadows.name().as_bytes());
     shape.write(mesh.receive_gi.name().as_bytes());
     shape.write(&mesh.scale_in_lightmap.to_bits().to_le_bytes());
@@ -61,6 +62,9 @@ pub fn mesh_print(
             .for_each(|n| shape.write(&n.to_le_bytes()));
         let material = slots.and_then(|_| scene.material_entry_at(id, slot).map(|(_, m)| m));
         surface(&mut shape, material);
+        if let Some(m) = material {
+            skin(&mut shape, m, &|p| part(p, &mesh));
+        }
     }
     Some(Print {
         pose: matrix(scene.world.local_to_world(id)),
@@ -95,13 +99,36 @@ pub fn light_print(scene: &Scene, id: u32) -> Option<Print> {
     })
 }
 
-pub fn geometry(mesh: &MeshComponent) -> u64 {
+/// Hashed apart, as a [`super::Watch`] keeps each by the mesh's revision.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Part {
+    Geometry,
+    /// 0 where none fades.
+    Alpha,
+    Uvs,
+}
+
+impl Part {
+    pub fn hash(self, mesh: &MeshComponent) -> u64 {
+        let mut hash = Content::default();
+        match self {
+            Self::Geometry => return geometry(mesh),
+            Self::Alpha if mesh.vertices.iter().all(|v| v.color[3] == u8::MAX) => return 0,
+            Self::Alpha => (mesh.vertices.iter()).for_each(|v| hash.write(&v.color[3..])),
+            Self::Uvs => (mesh.vertices.iter().flat_map(|v| v.tex_coords))
+                .for_each(|f| hash.write(&f.to_bits().to_le_bytes())),
+        }
+        hash.finish()
+    }
+}
+
+fn geometry(mesh: &MeshComponent) -> u64 {
     let mut hash = Content::default();
     for v in &mesh.vertices {
         let floats = v.position.iter().chain(&v.normal).chain(&v.lightmap_uv);
         floats.for_each(|f| hash.write(&f.to_bits().to_le_bytes()));
     }
-    // Only where a colour tints, so an uncoloured mesh keeps the print it was baked with.
+    // Only where a colour tints: an uncoloured mesh keeps its print.
     if mesh.has_vertex_colors() {
         (mesh.vertices.iter()).for_each(|v| hash.write(&v.color[..3]));
     }
@@ -136,6 +163,20 @@ fn surface(hash: &mut Content, material: Option<&MaterialAsset>) {
     }
 }
 
+fn skin(hash: &mut Content, m: &MaterialAsset, part: &dyn Fn(Part) -> u64) {
+    if m.render_mode == RenderMode::Opaque {
+        return;
+    }
+    hash.write(&part(Part::Alpha).to_le_bytes());
+    if m.render_mode == RenderMode::Cutout {
+        hash.write(m.uv_mapping.name().as_bytes());
+        let numbers = [m.alpha_cutoff, world_scale(m)];
+        let floats = numbers.into_iter().chain(uv_st(m));
+        floats.for_each(|f| hash.write(&f.to_bits().to_le_bytes()));
+        hash.write(&part(Part::Uvs).to_le_bytes());
+    }
+}
+
 fn matrix(m: Mat4) -> u64 {
     let mut hash = Content::default();
     let cols = m.to_cols_array();
@@ -144,8 +185,7 @@ fn matrix(m: Mat4) -> u64 {
     hash.finish()
 }
 
-/// `Scene::drawn_ambient`'s inputs, without projecting the sky, over the active scene's own
-/// lights, as its file alone holds.
+/// `Scene::drawn_ambient`'s inputs, unprojected, over the active scene's own lights.
 fn environment(scene: &Scene) -> u64 {
     let active = scene.active_handle();
     let own = |id: &u32| match scene.member_of(*id) {

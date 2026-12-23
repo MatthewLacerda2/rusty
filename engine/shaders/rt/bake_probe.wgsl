@@ -1,6 +1,7 @@
 // `render::rays::bake`'s tests: traces given rays through `rt::bake` and writes what each hit.
 
 #import rt::bake::{bake_closest, bake_hidden, bake_shaded, bake_triangle_of, BAKE_LAMPLESS, BAKE_NONE}
+#import rt::bake_pane::pane_filtered
 
 struct ProbeRay {
     origin: vec4<f32>,
@@ -13,6 +14,8 @@ struct ProbeHit {
     tri: u32,
     blocked: u32,
     hidden: u32,
+    // Of red light, past the panes.
+    left: f32,
 };
 
 @group(0) @binding(0) var<storage, read> rays: array<ProbeRay>;
@@ -37,5 +40,5 @@ fn cs_rays(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let blocked = u32(bake_shaded(BAKE_LAMPLESS, o, d, lo, hi));
     let hidden = u32(bake_hidden(o, d, lo, hi));
-    hits[i] = ProbeHit(hit.t, tri, blocked, hidden);
+    hits[i] = ProbeHit(hit.t, tri, blocked, hidden, pane_filtered(o, d, lo, hi).x);
 }

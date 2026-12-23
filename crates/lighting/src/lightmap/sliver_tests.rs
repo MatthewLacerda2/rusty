@@ -64,7 +64,7 @@ fn floor_halves(grating: bool) -> (f32, f32) {
         positions,
         runs: vec![BakeRun {
             end: count as u32,
-            ..roof.runs[0]
+            ..roof.runs[0].clone()
         }],
         ..Default::default()
     };
