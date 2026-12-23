@@ -10,6 +10,9 @@ pub struct Piece {
     pub scene: String,
     pub min: Vec3,
     pub max: Vec3,
+    /// Its [`StandIn`](super::StandIn) file, once baked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stand_in: Option<String>,
 }
 
 /// A world cut into pieces. Paths are relative to the manifest, so the folder moves whole.
