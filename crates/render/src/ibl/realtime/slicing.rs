@@ -7,9 +7,9 @@ use glam::Vec3;
 use crate::ibl::reflection_prefilter::mip_count;
 use rusty_scene::{ReflectionProbe, TimeSlicing};
 
-/// The budget counts eighths of a face render.
+/// Budget units a face.
 pub(super) const FACE_COST: u32 = 8;
-/// Unity's count. A step costs a unit of budget.
+/// Unity's count.
 pub(super) const PREFILTER_STEPS: usize = 8;
 pub(super) const FACES: usize = 6;
 
@@ -64,21 +64,28 @@ pub(super) fn step_items(items: usize, step: usize) -> Range<usize> {
     at(step)..at(step + 1)
 }
 
-/// The faces (`6 * level + face`) `steps` encode: an eighth of the blocks each.
+/// A dispatch waits for the one before it: its cost in blocks.
+pub(super) const DISPATCH: u64 = 256;
+
+/// Faces (`6 * level + face`) `steps` encode.
 pub(super) fn step_faces(size: u32, steps: Range<usize>) -> Range<usize> {
     let levels = mip_count(size) as usize;
-    let blocks = |face: usize| u64::from((size >> (face / 6)).max(1).div_ceil(4).pow(2));
-    let total: u64 = (0..6 * levels).map(blocks).sum();
+    let cost = |face: usize| face_cost(size, face);
+    let total: u64 = (0..6 * levels).map(cost).sum();
     let before = |step: usize| {
         let mut done = 0;
         let in_earlier = |&face: &usize| {
-            let middle = 2 * done + blocks(face);
-            done += blocks(face);
+            let middle = 2 * done + cost(face);
+            done += cost(face);
             middle * (PREFILTER_STEPS as u64) < 2 * total * step as u64
         };
         (0..6 * levels).take_while(in_earlier).count()
     };
     before(steps.start)..before(steps.end)
+}
+
+pub(super) fn face_cost(size: u32, face: usize) -> u64 {
+    u64::from((size >> (face / 6)).max(1).div_ceil(4).pow(2)) + DISPATCH
 }
 
 #[cfg(test)]
