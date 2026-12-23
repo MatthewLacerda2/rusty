@@ -1,6 +1,9 @@
+use std::sync::Arc;
+
 use glam::{Vec3, Vec4};
 
 use super::super::input::{BakeMesh, BakeScene};
+use super::super::paint::Paint;
 use super::super::skin::{crossing, CutTri, Skin};
 use super::{Hit, Rays, Tri, NO_LAMP, NO_SKIN};
 
@@ -11,6 +14,8 @@ pub(in crate::lightmap) enum TriSkin {
         multiplies: bool,
         /// Per corner, scaling the colour and the opacity.
         colors: [Vec4; 3],
+        /// In place of its albedo and their colour, and its place there.
+        paint: Option<(Arc<Paint>, u32)>,
     },
     Cut(CutTri),
 }
@@ -31,6 +36,7 @@ impl TriSkin {
                     let at = mesh.indices[(first + k) as usize] as usize;
                     Vec4::from(mesh.color_at(at).map(f32::from)) / 255.0
                 }),
+                paint: (mesh.paint_at(first)).map(|(p, nth)| (Arc::clone(p), nth)),
             }),
             Skin::Solid | Skin::Pane { .. } | Skin::Cut(_) => None,
         }
@@ -97,11 +103,16 @@ impl Rays {
             opacity,
             multiplies,
             colors: [a, b, c],
+            paint,
         }) = self.skin(hit.tri)
         else {
             return Vec3::ONE;
         };
         let color = *a * (1.0 - hit.u - hit.v) + *b * hit.u + *c * hit.v;
-        crossing(albedo * color.truncate(), opacity * color.w, *multiplies)
+        let tint = match paint {
+            Some((paint, nth)) => paint.albedo(*nth, hit.u, hit.v),
+            None => albedo * color.truncate(),
+        };
+        crossing(tint, opacity * color.w, *multiplies)
     }
 }

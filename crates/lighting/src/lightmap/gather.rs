@@ -1,9 +1,11 @@
 use std::borrow::Borrow;
+use std::sync::Arc;
 
 use glam::Vec3;
 
 use super::input::{BakeMesh, BakeRun, BakeScene};
 use super::maps::{once, Clip, MapAverage, MapEncoding, MapReads};
+use super::paint::Coat;
 use super::progress::BakeProgress;
 use super::skin::{Cutout, Skin};
 use rusty_asset::MapRef;
@@ -18,20 +20,23 @@ impl BakeScene {
     }
 
     pub fn gather_with(scene: &Scene, maps: MapReads<'_>) -> Self {
-        let unread = UnreadScene::gather(scene, &|_| true);
-        let read = unread.read(maps, &BakeProgress::default());
+        let read = UnreadScene::for_lightmaps(scene).read(maps, &BakeProgress::default());
         read.expect("nothing cancels it")
     }
 }
 
 /// A copy of the scene, a frame's work; its maps' averages are a worker's.
 pub struct UnreadScene {
-    scene: BakeScene,
+    pub(super) scene: BakeScene,
     /// One per mesh of `scene`.
-    draws: Vec<Vec<Draw<MaterialAsset>>>,
+    pub(super) draws: Vec<Vec<Draw<MaterialAsset>>>,
 }
 
 impl UnreadScene {
+    pub fn for_lightmaps(scene: &Scene) -> Self {
+        Self::gather(scene, &|_| true)
+    }
+
     /// Each LOD Group at its finest baked level: a coarser hull blacks out a probe inside it.
     pub fn for_probes(scene: &Scene) -> Self {
         let coarser = super::probe::coarser_levels(scene);
@@ -63,7 +68,7 @@ impl UnreadScene {
             if fades && drawn.iter().any(|d| d.mode() != RenderMode::Opaque) {
                 baked.colors = mesh.vertices.iter().map(|v| v.color).collect();
             }
-            if drawn.iter().any(|d| d.mode() == RenderMode::Cutout) {
+            if (drawn.iter()).any(|d| d.mode() == RenderMode::Cutout || d.shader()) {
                 baked.uvs = mesh.vertices.iter().map(|v| v.tex_coords.into()).collect();
             }
             baked.turn_to_drawn_side(&drawn_faces(&drawn), mirrored);
@@ -96,6 +101,7 @@ impl UnreadScene {
                 }
             }
             mesh.runs = runs;
+            mesh.settle_paints();
         }
         (!progress.is_cancelled()).then_some(self.scene)
     }
@@ -119,11 +125,13 @@ fn drawn_faces<M: Borrow<MaterialAsset>>(draws: &[Draw<M>]) -> Vec<(u32, RenderF
     runs.into_iter().map(|(end, face, _)| (end, face)).collect()
 }
 
-struct Draw<M> {
-    end: u32,
+pub(super) struct Draw<M> {
+    pub slot: usize,
+    pub end: u32,
     /// A slot past the last run layers over it, judged by its own material.
-    layered: bool,
-    material: Option<M>,
+    pub layered: bool,
+    pub material: Option<M>,
+    pub coat: Option<Coat>,
 }
 
 impl Draw<&MaterialAsset> {
@@ -133,9 +141,11 @@ impl Draw<&MaterialAsset> {
 
     fn owned(self) -> Draw<MaterialAsset> {
         Draw {
+            slot: self.slot,
             end: self.end,
             layered: self.layered,
             material: self.material.cloned(),
+            coat: self.coat,
         }
     }
 }
@@ -165,9 +175,11 @@ fn draws_of<'a>(
             indices.extend_from_slice(&mesh.indices[range.start as usize..range.end as usize]);
         }
         draws.push(Draw {
+            slot,
             end: indices.len() as u32,
             layered,
             material: slots.and_then(|_| scene.material_entry_at(id, slot).map(|(_, m)| m)),
+            coat: None,
         });
         previous = Some(range);
     }
@@ -175,10 +187,14 @@ fn draws_of<'a>(
 }
 
 fn runs_of<M: Borrow<MaterialAsset>>(draws: &[Draw<M>], maps: MapReads<'_>) -> Vec<BakeRun> {
-    let mut runs = Vec::<BakeRun>::new();
+    let (mut runs, mut coats) = (Vec::<BakeRun>::new(), Vec::<Option<Coat>>::new());
     for draw in draws {
-        let run = surface(draw.material.as_ref().map(M::borrow), maps);
+        let material = draw.material.as_ref().map(M::borrow);
+        let run = surface(material, maps);
+        let share = material.map_or(1.0, MaterialAsset::emission_share);
+        let coat = draw.coat.as_ref().map(|c| c.thinned(share));
         if !draw.layered {
+            coats.push(coat);
             runs.push(BakeRun {
                 end: draw.end,
                 ..run
@@ -190,18 +206,26 @@ fn runs_of<M: Borrow<MaterialAsset>>(draws: &[Draw<M>], maps: MapReads<'_>) -> V
             .expect("a layered draw follows its run's first");
         let (under, over) = (last.skin.left(), run.skin.left());
         let more = run.skin.opacity() > last.skin.opacity();
+        let covers = !last.occludes && (run.occludes || more);
         match (last.occludes, run.occludes) {
-            (false, solid) if solid || more => {
+            (false, solid) if covers => {
                 (last.occludes, last.albedo, last.skin) = (solid, run.albedo, run.skin);
             }
             (true, true) if matches!(run.skin, Skin::Solid) => last.skin = Skin::Solid,
             _ => {}
         }
         // Without holes, a Cutout layer's emission thins.
-        last.emissive = match last.skin {
-            Skin::Cut(_) => last.emissive + run.emissive,
-            Skin::Solid | Skin::Pane { .. } => last.emissive * under + run.emissive * over,
+        let shares = match last.skin {
+            Skin::Cut(_) => (1.0, 1.0),
+            Skin::Solid | Skin::Pane { .. } => (under, over),
         };
+        last.emissive = last.emissive * shares.0 + run.emissive * shares.1;
+        if let (Some(Some(under)), Some(over)) = (coats.last_mut(), coat) {
+            under.layer(&over, covers, shares);
+        }
+    }
+    for (run, coat) in runs.iter_mut().zip(coats) {
+        run.paint = coat.map(|c| Arc::new(c.paint()));
     }
     for (run, (_, face)) in runs.iter_mut().zip(drawn_faces(draws)) {
         run.two_sided = face == RenderFace::Both;

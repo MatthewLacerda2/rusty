@@ -141,10 +141,10 @@ impl Tracer<'_> {
         let k = lamps.pick(rng)?;
         let emitter = &self.sources.emitters[k];
         let u = [rng.next_f32(), rng.next_f32(), rng.next_f32()];
-        let (dir, d, cos_emit) = emitter.aim(point, u)?;
+        let (dir, d, cos_emit, radiance) = emitter.aim(point, u)?;
         let share = self.rays.seen_past(point, dir, (T_MIN, d));
         let pdf = lamps.chance(k) * emitter.pdf(d, cos_emit) + SPHERE_PDF;
-        (share != Vec3::ZERO).then(|| (dir, emitter.radiance() * share / pdf))
+        (share != Vec3::ZERO).then(|| (dir, radiance * share / pdf))
     }
 
     fn seen(

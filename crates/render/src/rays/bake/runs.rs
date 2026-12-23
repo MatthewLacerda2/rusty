@@ -1,6 +1,5 @@
 //! The bake's material runs, every mesh's in one list.
 
-use super::cuts::Cuts;
 use super::RUN;
 use rusty_lighting::lightmap::{BakeMesh, BakeRun, BakeScene, Skin, Tri, NO_EMITTER};
 
@@ -22,6 +21,9 @@ pub(crate) struct BakeRunData {
     pub cut: u32,
     /// Its first triangle's `BakeTri::tri`.
     pub first: u32,
+    /// Its place in `Cuts::words`, or `NO_PAINT`.
+    pub paint: u32,
+    pad: [u32; 3],
 }
 
 /// Each mesh's first run, and the runs.
@@ -29,13 +31,13 @@ pub(super) fn flat(
     scene: &BakeScene,
     soup: &[Tri],
     run_emitters: &[Vec<u32>],
-    cuts: &Cuts,
+    (cuts, paints): (&[Vec<u32>], &[Vec<u32>]),
 ) -> (Vec<u32>, Vec<BakeRunData>) {
     let mut base = Vec::with_capacity(scene.meshes.len());
     let mut runs = Vec::new();
     for (m, mesh) in scene.meshes.iter().enumerate() {
         base.push(runs.len() as u32);
-        runs.extend(run_data(mesh, run_emitters.get(m), &cuts.runs[m]));
+        runs.extend(run_data(mesh, run_emitters.get(m), (&cuts[m], &paints[m])));
     }
     assert!(runs.len() <= RUN as usize, "a bake's runs fit the run bits");
     for (i, t) in soup.iter().enumerate().rev() {
@@ -48,7 +50,7 @@ pub(super) fn flat(
 fn run_data<'a>(
     mesh: &'a BakeMesh,
     emitters: Option<&'a Vec<u32>>,
-    cuts: &'a [u32],
+    (cuts, paints): (&'a [u32], &'a [u32]),
 ) -> impl Iterator<Item = BakeRunData> + 'a {
     let emitter = move |r: usize| emitters.and_then(|e| e.get(r).copied());
     let data = move |(r, run): (usize, &BakeRun)| {
@@ -72,6 +74,8 @@ fn run_data<'a>(
             cutoff,
             cut: cuts[r],
             first: 0,
+            paint: paints[r],
+            pad: [0; 3],
         }
     };
     mesh.runs.iter().enumerate().map(data)

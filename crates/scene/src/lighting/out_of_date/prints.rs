@@ -64,6 +64,7 @@ pub fn mesh_print(
         surface(&mut shape, material);
         if let Some(m) = material {
             skin(&mut shape, m, &|p| part(p, &mesh));
+            shader(&mut shape, m, &|p| part(p, &mesh));
         }
     }
     Some(Print {
@@ -138,7 +139,7 @@ fn geometry(mesh: &MeshComponent) -> u64 {
     hash.finish()
 }
 
-/// Not the material's name, nor a texture's pixels.
+/// No name, texture's pixels nor shader's module.
 fn surface(hash: &mut Content, material: Option<&MaterialAsset>) {
     let Some(m) = material else {
         hash.write(b"none");
@@ -175,6 +176,21 @@ fn skin(hash: &mut Content, m: &MaterialAsset, part: &dyn Fn(Part) -> u64) {
         floats.for_each(|f| hash.write(&f.to_bits().to_le_bytes()));
         hash.write(&part(Part::Uvs).to_le_bytes());
     }
+}
+
+fn shader(hash: &mut Content, m: &MaterialAsset, part: &dyn Fn(Part) -> u64) {
+    let Some(name) = &m.shader else {
+        return;
+    };
+    let places = (
+        m.uv_mapping.name(),
+        world_scale(m),
+        m.blend_sharpness,
+        uv_st(m),
+    );
+    let read = (name, &m.shader_params, &m.shader_textures, places);
+    hash.write(format!("{read:?}").as_bytes());
+    hash.write(&part(Part::Uvs).to_le_bytes());
 }
 
 fn matrix(m: Mat4) -> u64 {

@@ -3,7 +3,7 @@
 // What a lightmap bake's ray keeps past the panes it crosses (`lighting::lightmap::rays::across`):
 // exactly 0 where something stops it, exactly 1 where nothing tints it.
 
-#import rt::bake::{bake_header, bake_tris, bake_runs, bake_corner_color, bake_walk, BakeTri, BAKE_BLOCKS, BAKE_DIMS, BAKE_FILTERS, BAKE_LAMPLESS, BAKE_NONE, BAKE_RUN, BAKE_SEEN, RUN_MULTIPLIES}
+#import rt::bake::{bake_header, bake_tris, bake_runs, bake_colour, bake_corner_color, bake_walk, BakeTri, BAKE_BLOCKS, BAKE_DIMS, BAKE_FILTERS, BAKE_LAMPLESS, BAKE_NONE, BAKE_RUN, BAKE_SEEN, RUN_MULTIPLIES}
 
 // `across::PANE_GAP`.
 const PANE_GAP: f32 = 1e-3;
@@ -17,7 +17,7 @@ fn pane_crossing(at: u32, bary: vec2<f32>) -> vec3<f32> {
         + bake_corner_color(at, 2u) * bary.y;
     let opacity = run.opacity * color.a;
     let through = select(1.0 - opacity, 1.0, (run.flags & RUN_MULTIPLIES) != 0u);
-    return mix(vec3<f32>(1.0), run.albedo * color.rgb, opacity) * through;
+    return mix(vec3<f32>(1.0), bake_colour(at, bary, color.rgb), opacity) * through;
 }
 
 fn pane_corner(tri: BakeTri, k: u32) -> vec3<f32> {

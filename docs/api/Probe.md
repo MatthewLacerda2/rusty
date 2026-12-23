@@ -111,9 +111,24 @@ bright (one past what a float holds is dropped, never spread through the SH).
   Illumination*. The side nothing draws reads black, and still blocks light.
 - **A static mesh that also carries a `Light`** bounces and emits as any other, and shades
   every light but its own ([`Light`](Light.md), *The lamp's own mesh*).
-- **What the rays do not see:** a skinned mesh, and what a surface shader draws: a surface
-  bounces and emits its material's own average colours (the bounce times the mesh's vertex
-  colours), and is clipped by its material's own base map. The lightmaps share all of this.
+- **A surface shader is baked as it draws** (Unity's Meta pass): before the rays, each static
+  mesh whose material names one is drawn once with it, and the rays read its colours where they
+  land. What it emits is what it draws with no light on it (`pulse_glow`, `emissive_boost`,
+  `hologram`), and its albedo what a white light adds to that (`tint`, `detail_overlay`,
+  `toon_ramp`), its maps, vertex colours and the material's `shader_params` and
+  `shader_textures` in both. The clock stands at 0, so a pulse bakes at half strength and a
+  scroll where it starts, and each surface is seen head-on, so a `fresnel_rim` adds nothing. A
+  colour is read at up to 8 points a metre, 256 along a triangle's edge, fewer where a scene
+  would pass 4 million in all. A Transparent one tints by what it draws, at its material's opacity.
+  - It needs a GPU or a software adapter: without one the material's own colours are baked, with
+    a warning. The colours are that adapter's, so another machine's bake may differ by a hair.
+  - An entity's own params (`Material.SetShaderParam`) are not read, nor a moved vertex
+    (`vertex_waves` is traced at rest). A Cutout is clipped by its material's own base map; what
+    a `dissolve` has burnt away still blocks light, and is black.
+  - A module baked by hand, with no recipe and no `fs_meta`, bakes as the standard shader.
+- **What the rays do not see:** a skinned mesh. Without a surface shader a surface bounces and
+  emits its material's average colours (the bounce times the mesh's vertex colours). The
+  lightmaps share all of this.
 - **A `LODGroup` is traced at one level**, the finest that holds a baked mesh, so a probe
   beside a prop is never inside its coarser hull. The lightmaps trace every level at once.
 - **Deterministic:** each probe's rays are seeded by `seed` and its index, so the same scene

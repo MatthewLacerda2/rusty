@@ -1,0 +1,23 @@
+//! A bake's surface shaders, drawn once on a headless renderer before anything is traced.
+
+use rusty_lighting::lightmap::UnreadScene;
+use rusty_render::Renderer;
+use rusty_scene::Scene;
+
+/// A scene without a surface shader asks for no renderer.
+pub(super) fn painted(scene: &Scene, unread: UnreadScene) -> UnreadScene {
+    unread.painted(|sheets| {
+        let Some(mut renderer) = pollster::block_on(Renderer::new_headless(64, 64)) else {
+            log::warn!(
+                "[Bake] no GPU/software adapter available: surface shaders bake as their \
+                 materials' own colours"
+            );
+            return None;
+        };
+        Some(renderer.draw_meta(scene, sheets))
+    })
+}
+
+#[cfg(test)]
+#[path = "paint_gpu_tests.rs"]
+mod gpu_tests;

@@ -8,6 +8,8 @@
 
 mod ahead;
 mod build;
+#[cfg(any(test, feature = "dev"))]
+mod meta;
 mod pass;
 mod upkeep;
 

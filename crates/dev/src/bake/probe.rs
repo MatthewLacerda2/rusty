@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use super::lightmap::logged::watch;
 use super::lightmap::MAP_READS;
+use super::paint::painted;
 use super::progress::{BakeLog, Progress, Step};
 use super::report::{self, probes::Timeline};
 use super::steps::Stage;
@@ -28,7 +29,7 @@ struct Work {
 impl Work {
     fn of(scene: &Scene, volume: &ProbeVolume) -> Self {
         Self {
-            input: UnreadScene::for_probes(scene),
+            input: painted(scene, UnreadScene::for_probes(scene)),
             settings: scene.lighting_settings.lightmaps.sanitized(),
             positions: volume.probes().iter().map(|p| p.position).collect(),
         }
