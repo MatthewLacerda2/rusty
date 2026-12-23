@@ -167,8 +167,8 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
 | **hold** | *Keep this pull request out of the merge queue.* | the override by hand: no take, whatever its `queue` label or review verdict |
 | **human** | *AI can't do this end-to-end.* | needs a human in the loop |
 | **infrastructure** | *Improves engine or agentic development.* | the **development process**: the lint gate, CI, the harness, the bench |
-| **opus** | *A risk the picker cannot read from the issue: its coder runs on Opus.* | its coder runs on Opus (`make coder`); set by whoever writes or briefs the issue (`issue-batch`, *Model labels*) |
-| **sonnet** | *Clear enough for a Sonnet coder: nothing to decide or find out.* | its coder runs on Sonnet (`make coder`) even where the picker reads a risk; set by whoever writes or briefs the issue (`issue-batch`, *Model labels*) |
+| **opus** | *The answer is still to be found: an open design, an unknown cause. Its coder runs on Opus.* | its coder runs on Opus (`make coder`); set by whoever writes or briefs the issue (`issue-batch`, *Model labels*) |
+| **sonnet** | *Hard or large is fine when the decisions are settled: its coder runs on Sonnet.* | its coder runs on Sonnet (`make coder`) even where the picker reads a risk; set by whoever writes or briefs the issue (`issue-batch`, *Model labels*) |
 | **planning** | *Approach still being discussed. Do not start.* | an issue it would change is **blocked by** it |
 
 ## Architecture — the conceptual model
