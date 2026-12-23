@@ -1,15 +1,8 @@
-//! The `ktx2` crate only reads. Per spec the level index runs largest first, the
-//! images smallest first.
-
-use ktx2::Reader;
+//! Per spec the level index runs largest first, the images smallest first.
 
 use super::{Page, PageFormat};
+use crate::ktx2::{self, HEADER_LEN, LEVEL_ENTRY_LEN, MAGIC};
 
-const MAGIC: [u8; 12] = [
-    0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A,
-];
-const HEADER_LEN: usize = 80;
-const LEVEL_ENTRY_LEN: usize = 24;
 /// KTX 2.0 §3.9 `mipPadding`: lcm(block bytes, 4).
 fn level_align(format: PageFormat) -> usize {
     match format {
@@ -56,20 +49,18 @@ pub fn write(page: &Page) -> Vec<u8> {
 }
 
 pub fn read(bytes: &[u8]) -> Result<Page, String> {
-    let reader = Reader::new(bytes).map_err(|e| format!("not a KTX2 file ({e:?})"))?;
-    let head = reader.header();
+    let (head, levels) = ktx2::read(bytes)?;
     let format = PageFormat::ALL
         .into_iter()
-        .find(|f| head.format.is_some_and(|k| k.0.get() == f.vk_format()))
-        .ok_or_else(|| format!("format {:?} is not a lightmap page's", head.format))?;
-    let edge = head.pixel_width;
-    let flat = head.pixel_depth == 0 && head.layer_count == 0 && head.face_count == 1;
-    if head.pixel_height != edge || !flat || head.supercompression_scheme.is_some() {
+        .find(|f| f.vk_format() == head.vk_format)
+        .ok_or_else(|| format!("format {} is not a lightmap page's", head.vk_format))?;
+    let edge = head.width;
+    let flat = head.depth == 0 && head.layers == 0 && head.faces == 1;
+    if head.height != edge || !flat || head.supercompression != 0 {
         return Err("not a square, flat, uncompressed 2D page".into());
     }
-    let levels: Vec<Vec<u8>> = reader.levels().map(<[u8]>::to_vec).collect();
-    if levels.is_empty() || levels.len() > super::max_levels(edge) as usize {
-        return Err(format!("{} levels for a {edge}² page", levels.len()));
+    if head.levels > super::max_levels(edge) {
+        return Err(format!("{} levels for a {edge}² page", head.levels));
     }
     for (l, level) in levels.iter().enumerate() {
         let want = format.level_len(edge >> l);
@@ -77,6 +68,7 @@ pub fn read(bytes: &[u8]) -> Result<Page, String> {
             return Err(format!("level {l} holds {} bytes, not {want}", level.len()));
         }
     }
+    let levels = levels.into_iter().map(<[u8]>::to_vec).collect();
     Ok(Page {
         format,
         edge,

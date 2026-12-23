@@ -91,6 +91,63 @@ fn a_malformed_file_is_refused_naming_why() {
     assert!(read(&wide).is_err(), "not square, levels the wrong length");
 }
 
+/// A level's entry in the index: its offset, then its length.
+fn entry(level: usize) -> usize {
+    crate::ktx2::HEADER_LEN + level * crate::ktx2::LEVEL_ENTRY_LEN
+}
+
+#[test]
+fn a_level_index_that_leaves_the_file_is_refused() {
+    let file = write(&bc6h(8, &[light(8), light(4)], 1));
+    let refused = |at: usize, value: u64| {
+        let mut bad = file.clone();
+        bad[at..at + 8].copy_from_slice(&value.to_le_bytes());
+        read(&bad).unwrap_err()
+    };
+    for level in [0, 1] {
+        for (at, value) in [
+            (entry(level) + 8, 1_000_000), // a length past the end
+            (entry(level) + 8, u64::MAX),  // offset plus length overflows
+            (entry(level), u64::MAX - 8),
+            (entry(level), file.len() as u64),
+        ] {
+            let why = refused(at, value);
+            assert!(why.contains("past the file's end"), "{at} {value}: {why}");
+        }
+    }
+}
+
+#[test]
+fn a_huge_or_empty_edge_is_refused_before_a_length_is_worked_out() {
+    for format in PageFormat::ALL {
+        let file = write(&Page {
+            format,
+            edge: 4,
+            levels: vec![vec![0; format.level_len(4)]],
+        });
+        for edge in [0, crate::ktx2::MAX_EDGE + 4, u32::MAX - 3, u32::MAX] {
+            let mut bad = file.clone();
+            bad[20..24].copy_from_slice(&edge.to_le_bytes());
+            bad[24..28].copy_from_slice(&edge.to_le_bytes());
+            let why = read(&bad).unwrap_err();
+            assert!(why.contains("edge"), "{format:?} {edge}: {why}");
+        }
+    }
+}
+
+#[test]
+fn no_prefix_or_flipped_byte_panics() {
+    let file = write(&bc6h(8, &[light(8), light(4)], 1));
+    for end in 0..file.len() {
+        assert!(read(&file[..end]).is_err(), "{end}");
+    }
+    for at in 0..entry(2) {
+        let mut flipped = file.clone();
+        flipped[at] ^= 0xFF;
+        let _ = read(&flipped);
+    }
+}
+
 #[test]
 fn an_rgba8_page_round_trips_and_its_lengths_are_checked() {
     let level = |edge: u32| (0..edge * edge * 4).map(|i| (i * 7) as u8).collect();
