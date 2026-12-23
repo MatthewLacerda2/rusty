@@ -30,6 +30,8 @@ pub struct Args {
     pub set: Overrides,
     pub pending_imports: bool,
     pub rays: bool,
+    /// `--walk <ticks>`: a walk (`walk`) in place of the viewpoints.
+    pub walk: Option<u32>,
     pub level_change: bool,
     pub rest: Vec<String>,
 }
@@ -41,6 +43,7 @@ pub fn parse(mut args: Vec<String>) -> Result<Args, String> {
         .transpose()?;
     let runs = whole(take_value(&mut args, "--runs")?, "--runs");
     let load_runs = whole(take_value(&mut args, "--load-runs")?, "--load-runs");
+    let walk = whole(take_value(&mut args, "--walk")?, "--walk");
     let mut pairs = Vec::new();
     while let Some(pair) = take_value(&mut args, "--set")? {
         pairs.push(pair);
@@ -67,6 +70,7 @@ pub fn parse(mut args: Vec<String>) -> Result<Args, String> {
         set: Overrides::parse(&pairs)?,
         pending_imports: take_switch(&mut args, "--pending-imports"),
         rays: take_switch(&mut args, "--rays"),
+        walk: walk.transpose()?,
         level_change: take_switch(&mut args, "--level-change"),
         rest: args,
     })
