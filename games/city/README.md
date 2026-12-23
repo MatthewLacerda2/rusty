@@ -28,5 +28,6 @@ gen deco_setback_b --archetype deco_setback --width 22 --depth 20 --floors 10 --
 
 `scripts/kit.lua` picks files by name (`brownstone_`, `tenement_`, `storefront_a`,
 `storefront_left`, `storefront_right`, `glass_tower_`, `deco_setback_`) and reads their parts and
-extents from the files, so a remade kit needs no other change. The two `storefront_left` and
+extents from the files, so a remade kit that keeps Nolan's part names needs no other change:
+colliders go on `Base`, `Curtain` and `Facade`, whichever a file has. The two `storefront_left` and
 `storefront_right` files have that side built: they end the rows.

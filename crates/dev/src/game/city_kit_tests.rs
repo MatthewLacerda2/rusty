@@ -9,6 +9,7 @@ use std::path::Path;
 use flate2::{write::GzEncoder, Compression};
 
 use super::{find, games_dir, generate, Params};
+use rusty_core::project::Access;
 
 const RAW_BUDGET: usize = 8_000_000;
 const PACKED_BUDGET: usize = 1_500_000;
@@ -49,6 +50,28 @@ fn scenes(out: &Path, args: &[&str]) -> BTreeMap<String, Vec<u8>> {
             (name, std::fs::read(&p).unwrap())
         })
         .collect()
+}
+
+#[test]
+fn every_building_of_the_kit_is_solid() {
+    rusty_test_support::alone!(|| {
+        let out = rusty_test_support::temp::dir().join("city_solid");
+        scenes(&out, &["buildings=nolan"]);
+        let opened = rusty_core::project::open(&out, Access::Run).unwrap();
+        let run = crate::scenario::run(
+            &out.join("scenarios/solid.lua"),
+            &out.join("cache/test/solid"),
+            "assets/scenes/city.scene",
+            opened.settings.clone(),
+            Default::default(),
+        )
+        .unwrap();
+        assert!(
+            run.passed,
+            "{}",
+            std::fs::read_to_string(&run.results_path).unwrap()
+        );
+    });
 }
 
 #[test]

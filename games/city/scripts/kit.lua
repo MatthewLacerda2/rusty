@@ -64,6 +64,9 @@ local function share(id)
     end
 end
 
+-- The body's parts by height, differing by file: all collide.
+local BODY = { Base = true, Curtain = true, Facade = true }
+
 -- Returns the entities instanced and the tallest `{ h, x, z }`.
 function Kit.build(env)
     local files = read()
@@ -84,8 +87,7 @@ function Kit.build(env)
             Transform.SetPosition(id, x, env.curb, z)
             Transform.SetRotation(id, 0, yaw, 0)
             share(id)
-            local walls = f.name:match("^glass_") and "Curtain" or "Facade"
-            if part == walls then
+            if BODY[part] then
                 Scene.AddComponent(id, "Collider")
                 Physics.SetColliderShape(id, { kind = "Mesh", convex = true })
             end
