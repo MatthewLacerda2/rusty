@@ -1406,6 +1406,7 @@ every binary's open makes them.
   `stream_left` (scene files that entered or left the World), and
   `stream_change_max_ms`, the longest frame among those where one did and the one
   after each, which pays for what it brought or took (absent when none did).
+  `stream_change.cpu.<system>` and `stream_change.render.<stage>` split that one frame.
   `rss_peak_mb` is reset before the walk, so it holds no load's peak, and
   `gpu_mb` is the most read at a change or every 60th tick. The report goes to
   `walk/<scene>.json`, beside the viewpoints' and never over it; `BEFORE=` compares with the

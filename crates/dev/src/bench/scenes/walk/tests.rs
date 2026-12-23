@@ -8,6 +8,7 @@ use rusty_scene::Scene;
 
 use super::{bench, walk, Residency, WALK_SCRIPT};
 use crate::bench::scenes::{Extra, Options};
+use crate::bench::Samples;
 use crate::harness::Harness;
 
 #[test]
@@ -101,4 +102,19 @@ fn gpu_a_walk_says_its_overrides_and_compares_with_the_walk_in_the_baseline() {
         warnings.contains("other --set overrides (none -> render.shadows=false)"),
         "{warnings}"
     );
+}
+
+#[test]
+fn the_longest_change_frame_is_split_into_its_own_rows_alone() {
+    let mut seen = Residency::default();
+    let mut samples = Samples::default();
+    samples.push("cpu.rebake_nav", 3.0);
+    samples.push("render.late", 9.0);
+    samples.push("gpu_ms", 1.0);
+    seen.split_of(&samples);
+    samples.push("cpu.rebake_nav", 300.0);
+    let split = seen.split_of(&samples);
+    assert_eq!(split, [("cpu.rebake_nav".to_string(), 300.0)]);
+    assert!(seen.time(Some(310.0), true), "the longest so far");
+    assert!(!seen.time(Some(20.0), false), "a shorter one keeps it");
 }
