@@ -1,18 +1,34 @@
-//! A tile rebuilt over two syncs: its spans on the first, its polygons on a worker meanwhile. The
-//! second waits for them, so what lands, and when, is the same on every machine.
+//! A streamed piece's tile: one sync reads the scene for it, a worker builds it, and it lands
+//! [`LANDS_AFTER`] syncs later, never sooner: the same on every machine.
 
-use std::collections::BTreeSet;
 use std::thread::{Builder, JoinHandle};
 
-use super::{CellRect, Meshes, Plan, Scratch};
+use super::{Built, CellRect, Plan};
 use crate::{NavigationGraph, TileKey};
 use rusty_scene::Scene;
+
+/// A sync that lands a tile still being built waits for it. The slowest tiles of the full-size
+/// city take 45 ms in a container, and ticks run back to back come 6 ms apart.
+pub(crate) const LANDS_AFTER: u64 = 16;
 
 pub(crate) struct Ahead {
     pub key: TileKey,
     rect: CellRect,
     plan: Plan,
-    polygons: JoinHandle<(Scratch, Meshes)>,
+    lands: u64,
+    built: JoinHandle<Built>,
+}
+
+impl Ahead {
+    /// Its links read cells past the tile.
+    pub fn links_read(&self, changed: &[CellRect]) -> bool {
+        let hit = |r: CellRect| changed.iter().any(|c| c.intersection(r).is_some());
+        self.plan.link_reads().any(hit)
+    }
+
+    pub fn rect(&self) -> CellRect {
+        self.rect
+    }
 }
 
 impl NavigationGraph {
@@ -24,32 +40,34 @@ impl NavigationGraph {
         let Some(plan) = self.plan(scene, &[rect]) else {
             return false;
         };
-        let spans = self.scratch_for(scene, &plan, &mut |_| {});
-        let keys: BTreeSet<TileKey> = plan.keys.clone();
-        let polygons = move || {
-            let meshes = spans.eroded.tile_meshes(&keys);
-            (spans, meshes)
+        let sources = self.sources(scene, &plan);
+        let (keys, links) = (plan.keys.clone(), plan.links.clone());
+        let build = move || sources.build(&keys, links, &mut |_| {});
+        let Ok(built) = Builder::new().name("nav-tile".into()).spawn(build) else {
+            return false;
         };
-        let started = Builder::new().name("nav-tile".into()).spawn(polygons);
-        let ahead = started.map(|polygons| Ahead {
+        let lands = self.polygon_builds.syncs + LANDS_AFTER;
+        self.polygon_builds.ahead.push_back(Ahead {
             key,
             rect,
             plan,
-            polygons,
+            lands,
+            built,
         });
-        self.polygon_builds.ahead = ahead.ok();
-        self.polygon_builds.ahead.is_some()
+        true
     }
 
-    /// The tile the last sync started, unless a change since took it over.
+    /// One starts a sync, so no two are due together.
     pub(in crate::bake) fn land_tile(&mut self) -> Option<CellRect> {
-        let ahead = self.polygon_builds.ahead.take()?;
-        let (spans, meshes) = match ahead.polygons.join() {
+        let builds = &mut self.polygon_builds;
+        let now = builds.syncs;
+        let ahead = builds.ahead.pop_front_if(|a| a.lands <= now)?;
+        builds.waiting.remove(&ahead.key);
+        let built = match ahead.built.join() {
             Ok(built) => built,
             Err(panic) => std::panic::resume_unwind(panic),
         };
-        self.polygon_builds.waiting.remove(&ahead.key);
-        self.land(ahead.plan, spans, meshes);
+        self.land(built, ahead.plan);
         Some(ahead.rect)
     }
 }

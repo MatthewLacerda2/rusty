@@ -78,7 +78,7 @@ impl NavigationGraph {
         self.polygon_builds
             .waiting
             .retain(|&k| tiles.rect(k).is_some());
-        self.polygon_builds.ahead = None; // in the old frame
+        self.polygon_builds.ahead.clear(); // in the old frame
         self.polygons_changed(None);
         let (dx, dz) = (old.0 - origin.0, old.1 - origin.1);
         let grid = CellRect::all(self);

@@ -43,7 +43,7 @@ impl NavigationGraph {
         let waiting = std::mem::take(&mut self.polygon_builds.waiting);
         let moved = |(x, z)| (x + tiles.0, z + tiles.1);
         self.polygon_builds.waiting = waiting.into_iter().map(moved).collect();
-        self.polygon_builds.ahead = None;
+        self.polygon_builds.ahead.clear();
         self.offmesh.shift_origin(by);
         // Last: it lands the links, now moved, on the polygons.
         self.shift_polygons(tiles);

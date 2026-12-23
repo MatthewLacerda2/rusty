@@ -19,7 +19,7 @@ const PIECE: f32 = 64.0;
 /// Buildings a side: the city's pieces hold about 300 objects.
 const SIDE: i32 = 17;
 /// Ticks past a piece's tiles, all rebuilt by then.
-const SETTLED: u32 = 24;
+const SETTLED: u32 = 40;
 
 #[derive(Default)]
 struct Worker(Option<(u32, JoinHandle<Result<Prepared, String>>)>);

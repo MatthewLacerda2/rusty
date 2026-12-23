@@ -134,14 +134,21 @@ fn gpu_a_walk_says_its_overrides_and_compares_with_the_walk_in_the_baseline() {
 fn a_frame_is_split_into_its_own_rows_alone() {
     let mut held = Held::default();
     let mut samples = Samples::default();
+    samples.push("cpu_clock_pct", 100.0);
     samples.push("cpu.rebake_nav", 3.0);
     samples.push("render.late", 9.0);
     held.split_of(&samples);
+    samples.push("cpu_clock_pct", 50.0);
     samples.push("cpu.rebake_nav", 300.0);
     samples.push("cpu.animate", 0.01);
     samples.push("gpu_ms", 1.0);
     samples.push("gpu_raw_ms", 2.0);
+    samples.push("draw_outside_ms", 7.0);
     let split = held.split_of(&samples);
-    let want = [("cpu.rebake_nav", 300.0), ("gpu_raw_ms", 2.0)];
+    let want = [
+        ("cpu.rebake_nav", 600.0), // on the wall, at half the reference clock
+        ("gpu_raw_ms", 2.0),
+        ("draw_outside_ms", 7.0),
+    ];
     assert_eq!(split, want.map(|(row, ms)| (row.to_string(), ms)));
 }

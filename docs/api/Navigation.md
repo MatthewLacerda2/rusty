@@ -48,11 +48,11 @@ the polygons exist (Recast's rebuild, without Detour's tile cache). The result i
 navmesh a full bake of the scene would give. Every tile touched is rebuilt in that tick, so the
 cost follows their number: a door inside one tile rebuilds one, a door within the agent's
 radius of a border two, by a tile's corner four. **A streamed piece is the exception** ([`Streaming`](Streaming.md)): the
-tiles it brings or takes are rebuilt one a tick, the nearest to the streaming source first, so a
-piece never costs a long frame. A tile's polygons land the tick after it starts, always the same
-one, so a replay matches. Until a tile lands, queries read what stood there: nothing over a piece
+tiles it brings or takes start one a tick, the nearest to the streaming source first, and are
+built on worker threads. A tile lands 16 ticks after it starts, never sooner, so a replay
+matches; only a tile still being built by then makes its tick wait. Until a tile lands, queries read what stood there: nothing over a piece
 that joined, the old polygons over one that left. A door or any other change in such a piece still
-lands in its own tick. A scene a script loads with `Scene.Load(path, "Additive")` is rebuilt at once, whatever its size.
+lands in its own tick, and brings the waiting tiles it touches with it. A scene a script loads with `Scene.Load(path, "Additive")` is rebuilt at once, whatever its size.
 An agent re-plans only when its path crosses a
 rebaked cell, and a path search held across ticks carries on unless a tile it reached came
 out different, so a door opening and closing every few ticks never starves a search

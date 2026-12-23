@@ -8,6 +8,14 @@ use crate::bench::Samples;
 /// A row under this is left out of a split.
 const LEAST_MS: f64 = 0.1;
 
+/// Beside the `cpu.`, `render.` and `gpu.` rows.
+const OUTSIDE: [&str; 4] = [
+    "tick_outside_ms",
+    "draw_outside_ms",
+    "gpu_raw_ms",
+    "gpu_between_submits_ms",
+];
+
 pub(super) type Split = Vec<(String, f64)>;
 
 #[derive(Default)]
@@ -46,15 +54,22 @@ impl Held {
     pub fn split_of(&mut self, samples: &Samples) -> Split {
         let timed = |row: &&String| {
             let stage = ["cpu.", "render.", "gpu."];
-            stage.iter().any(|kind| row.starts_with(kind))
-                || ["gpu_raw_ms", "gpu_between_submits_ms"].contains(&row.as_str())
+            stage.iter().any(|kind| row.starts_with(kind)) || OUTSIDE.contains(&row.as_str())
+        };
+        // A wall time is split, so the `cpu.` rows go back to the time they took on it.
+        let clock = samples.values("cpu_clock_pct").last();
+        let clock = clock.map_or(1.0, |pct| pct / 100.0);
+        let measured = |row: &str, ms: f64| match row.starts_with("cpu.") {
+            true => ms / clock,
+            false => ms,
         };
         let mut split = Vec::new();
         for row in samples.rows().filter(timed) {
             let values = samples.values(row);
             let before = self.0.insert(row.clone(), values.len());
             let ran = values.last().filter(|_| before != Some(values.len()));
-            if let Some(&ms) = ran.filter(|&&ms| ms >= LEAST_MS) {
+            let ran = ran.map(|&ms| measured(row, ms));
+            if let Some(ms) = ran.filter(|&ms| ms >= LEAST_MS) {
                 split.push((row.clone(), ms));
             }
         }

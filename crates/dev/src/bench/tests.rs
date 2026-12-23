@@ -122,7 +122,7 @@ fn rows_of(frame: &RenderedFrame) -> Vec<(String, f64)> {
     sample(
         &mut samples,
         &FrameStats::default(),
-        Some((frame, 1.0)),
+        Some((frame, Wall::default())),
         speed,
     );
     let rows = samples.report().metrics.into_iter();

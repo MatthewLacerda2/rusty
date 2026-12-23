@@ -1,5 +1,4 @@
-//! A streamed piece's tiles wait their turn: what it brings or takes is rebuilt a tile a tick,
-//! where any other change is rebuilt in its own.
+//! A streamed piece's tiles are rebuilt a tile a tick, any other change in its own.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -38,7 +37,8 @@ impl Pieces {
 }
 
 impl NavigationGraph {
-    /// Not merged: a union would take in tiles none touches.
+    /// Not merged: a union would take in tiles none touches. Links a tile being built read here
+    /// are made again by the tiles that wait, which land after it.
     pub(super) fn wait_for(&mut self, scene: &Scene, late: &[CellRect]) {
         let reach = erosion::reach(scene.nav_settings.agent_radius, self.grid_spacing);
         let grown = late.iter().filter_map(|r| r.clamped(self));
@@ -49,16 +49,13 @@ impl NavigationGraph {
         self.polygon_builds.waiting.extend(keys);
     }
 
-    /// The tile started at the last sync lands, and the next starts: the nearest to the
-    /// streaming source, ties by key.
+    /// The next is the nearest to the streaming source, ties by key.
     pub(in crate::bake) fn build_waiting(&mut self, scene: &Scene) -> Option<CellRect> {
+        self.polygon_builds.syncs += 1;
         let landed = self.land_tile();
         if let Some(rect) = landed {
             self.polygon_builds.built(vec![rect]);
-            self.bake_generation = self.bake_generation.wrapping_add(1);
-            if let Some(st) = self.bake_state.as_mut() {
-                st.log.record(self.bake_generation, Some(vec![rect]));
-            }
+            self.log_rebaked(vec![rect]);
         }
         if std::mem::take(&mut self.polygon_builds.marked) {
             return landed;
@@ -83,7 +80,9 @@ impl NavigationGraph {
             let off = |v: i32, lo: i32, hi: i32| i64::from((lo - v).max(v - hi).max(0));
             off(x, r.x0, r.x1).pow(2) + off(z, r.z0, r.z1).pow(2)
         };
-        let waiting = self.polygon_builds.waiting.iter().copied();
+        let builds = &self.polygon_builds;
+        let started = |key: &TileKey| builds.ahead.iter().any(|a| a.key == *key);
+        let waiting = builds.waiting.iter().copied().filter(|key| !started(key));
         waiting.min_by_key(|&key| (away(key), key))
     }
 }
