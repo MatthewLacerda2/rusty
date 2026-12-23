@@ -18,6 +18,8 @@ pub fn generate(game: &Game, out: &Path, params: &Params) -> Result<(), String> 
             &out.join("assets").join("scripts").join(SHARED),
         )?;
     }
+    // A game's committed files (the city's building kit), as the project's own assets.
+    tree::copy_dir(&game.dir.join("assets"), &out.join("assets"))?;
     tree::copy_dir(&game.dir.join("scenarios"), &out.join("scenarios"))?;
     for file in [RECIPE, SHOTS] {
         let from = game.dir.join(file);

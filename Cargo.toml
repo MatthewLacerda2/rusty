@@ -230,6 +230,7 @@ ktx2 = { version = "0.3.0" }
 # baked lightmap pages (#1694; its `half` floats were already in the tree), pure Rust
 # (a port of Intel's ISPC texture compressor). The CPU encoders only: its default
 # features add a wgpu compute path, which would tie it to our wgpu version.
+flate2 = "1"
 block_compression = { version = "0.11.0", default-features = false, features = ["bc15", "bc6h", "bc7"] }
 tobj = { version = "4.0.2" }
 gltf = { version = "1.4.1", default-features = false, features = ["import", "utils", "names", "KHR_materials_ior", "KHR_materials_specular"] }
