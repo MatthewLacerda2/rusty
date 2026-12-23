@@ -51,7 +51,7 @@ pub(crate) fn material_data(lit: bool, material: Option<&MaterialAsset>) -> Mate
         use_cutout,
         alpha_cutoff,
         receive_decals,
-        two_sided: u32::from(material.is_some_and(|m| m.render_face != RenderFace::Front)),
+        render_face: material.map_or(RenderFace::Front, |m| m.render_face) as u32,
         surface: surface_uniform(lit, material),
         mapping: material.map_or_else(MappingUniform::default, mapping_uniform),
         normal_variance: [0; 4],
@@ -97,7 +97,7 @@ pub(crate) fn surface_uniform(lit: bool, material: Option<&MaterialAsset>) -> Su
     };
     SurfaceUniform {
         blend_mode: if glass { m.blend_mode as u32 } else { 0 },
-        premultiply_diffuse: u32::from(lit && glass && preserves_specular(m)),
+        premultiply_diffuse: u32::from(lit && glass && m.preserves_specular()),
         receive_shadows: u32::from(m.receive_shadows),
         refraction_model: if reads_opaque { refraction_model } else { 0 },
         ior: m.ior.max(1.0),
@@ -131,10 +131,6 @@ const REFRACTION_THIN_DISTANCE: f32 = 0.005;
 fn absorption(color: [f32; 3], distance: f32, thickness: f32) -> [f32; 4] {
     let k = |c: f32| -(c + 1e-4).ln().min(0.0) / distance.max(1e-4);
     [k(color[0]), k(color[1]), k(color[2]), thickness]
-}
-
-pub(crate) fn preserves_specular(m: &MaterialAsset) -> bool {
-    m.preserve_specular && m.blend_mode.preserves_specular()
 }
 
 pub(crate) fn solid_object(

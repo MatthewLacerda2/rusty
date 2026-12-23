@@ -22,6 +22,8 @@ pub use watch::Watch;
 #[cfg(test)]
 mod compare_tests;
 #[cfg(test)]
+mod sides_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod vertex_color_tests;

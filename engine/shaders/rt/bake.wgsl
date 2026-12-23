@@ -3,12 +3,18 @@
 // A lightmap bake's ray tree (`render::rays::bake`): one level over world-space triangles.
 // The structs mirror `bake::{BakeTri, BakeRunData, Corner, Header}` and `rays::build::Node` byte
 // for byte. As the CPU bake's `lighting::lightmap::rays`: both faces hit, a ray starts `t_min`
-// along itself, and a triangle stops it only when its flags hold one of the bits it needs.
+// along itself, and a triangle stops it only when its flags hold one of the bits it needs. One
+// of `BAKE_GLOWS` alone stops none (`rt::bake_glow`).
 
 const BAKE_NONE: u32 = 0xffffffffu;
+// No light's place, nor a triangle's `lamp`.
+const BAKE_LAMPLESS: u32 = 0xfffffffeu;
 const BAKE_SEEN: u32 = 0x40000000u;
 const BAKE_BLOCKS: u32 = 0x80000000u;
-const BAKE_RUN: u32 = 0x3fffffffu;
+const BAKE_GLOWS: u32 = 0x20000000u;
+const BAKE_RUN: u32 = 0x1fffffffu;
+// `BakeRun::flags`.
+const RUN_TWO_SIDED: u32 = 1u;
 // `rays::build::MAX_DEPTH` plus one.
 const BAKE_STACK: u32 = 49u;
 // `trace::SURFACE_OFFSET`, world units: a ray leaves a surface this far along its normal.
@@ -18,8 +24,8 @@ const BAKE_PI: f32 = 3.14159265358979;
 struct BakeHeader {
     root: u32,
     tris: u32,
-    pad_a: u32,
-    pad_b: u32,
+    glowing: u32,
+    pad: u32,
 };
 
 struct BakeNode {
@@ -29,19 +35,20 @@ struct BakeNode {
     count: u32,
 };
 
+// `lamp`: the light it never shades (`lightmap::BakeMesh::lamp`), or `BAKE_NONE`.
 struct BakeTri {
     a: vec3<f32>,
     word: u32,
     b: vec3<f32>,
     tri: u32,
     c: vec3<f32>,
-    pad: u32,
+    lamp: u32,
 };
 
 // `emitter`: the run's place in `lightmap::SourceTable::emitters`, or `BAKE_NONE`.
 struct BakeRun {
     albedo: vec3<f32>,
-    pad_a: f32,
+    flags: u32,
     emission: vec3<f32>,
     emitter: u32,
 };
@@ -92,7 +99,8 @@ fn bake_triangle(o: vec3<f32>, d: vec3<f32>, tri: BakeTri, reach: f32) -> vec3<f
     return select(vec3<f32>(-1.0), vec3<f32>(t, u, v), inside && t > 0.0 && t < reach);
 }
 
-fn bake_walk(origin: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32, need: u32, any: bool) -> BakeHit {
+// `lamp`: a shadow ray's light, whose own mesh it passes, else `BAKE_LAMPLESS`.
+fn bake_walk(origin: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32, need: u32, any: bool, lamp: u32) -> BakeHit {
     let o = origin + d * t_min;
     var hit = BakeHit(t_max - t_min, BAKE_NONE, vec2<f32>(0.0));
     if bake_header.root == BAKE_NONE {
@@ -120,7 +128,7 @@ fn bake_walk(origin: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32, need: u32,
             } else {
                 for (var k = n.first; k < n.first + n.count; k++) {
                     let tri = bake_tris[k];
-                    if (tri.word & need) == 0u {
+                    if (tri.word & need) == 0u || tri.lamp == lamp {
                         continue;
                     }
                     let found = bake_triangle(o, d, tri, hit.t);
@@ -147,16 +155,19 @@ fn bake_walk(origin: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32, need: u32,
 
 // The closest seen triangle between `t_min` and `t_max` along `d`, as a bounce ray finds it.
 fn bake_closest(o: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32) -> BakeHit {
-    return bake_walk(o, d, t_min, t_max, BAKE_SEEN, false);
+    return bake_walk(o, d, t_min, t_max, BAKE_SEEN, false, BAKE_LAMPLESS);
 }
 
-// Whether a triangle holding one of `need`'s flags stands in the way: `BAKE_BLOCKS` for a
-// shadow ray, `BAKE_SEEN` for what is hidden from sight.
-fn bake_blocked(o: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32, need: u32) -> bool {
-    return bake_walk(o, d, t_min, t_max, need, true).at != BAKE_NONE;
+fn bake_hidden(o: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32) -> bool {
+    return bake_walk(o, d, t_min, t_max, BAKE_SEEN, true, BAKE_LAMPLESS).at != BAKE_NONE;
 }
 
-// The hit triangle's index in `lighting::lightmap::triangles`' order.
+// `Rays::shaded`.
+fn bake_shaded(lamp: u32, o: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32) -> bool {
+    return bake_walk(o, d, t_min, t_max, BAKE_BLOCKS, true, lamp).at != BAKE_NONE;
+}
+
+// Its index in `lighting::lightmap::triangles`.
 fn bake_triangle_of(hit: BakeHit) -> u32 {
     return bake_tris[hit.at].tri;
 }
@@ -165,10 +176,20 @@ fn bake_run_of(hit: BakeHit) -> BakeRun {
     return bake_runs[bake_tris[hit.at].word & BAKE_RUN];
 }
 
-// The hit triangle's face normal, unnormalized (`lightmap::Tri::normal`).
+// The face normal, unnormalized.
 fn bake_face_of(hit: BakeHit) -> vec3<f32> {
     let tri = bake_tris[hit.at];
     return cross(tri.b - tri.a, tri.c - tri.a);
+}
+
+// `Tracer::side`, 0 for its `None`.
+fn bake_side(hit: BakeHit, dir: vec3<f32>) -> f32 {
+    let along = dot(bake_face_of(hit), dir);
+    if along >= 0.0 {
+        let two_sided = (bake_run_of(hit).flags & RUN_TWO_SIDED) != 0u;
+        return select(0.0, -1.0, two_sided && along > 0.0);
+    }
+    return 1.0;
 }
 
 fn bake_corner_normal(at: u32, corner: u32) -> vec3<f32> {
@@ -212,7 +233,6 @@ fn bake_normal_of(hit: BakeHit) -> vec3<f32> {
     return select(vec3<f32>(0.0, 1.0, 0.0), face.v, face.ok);
 }
 
-// The hit's point on its triangle, `a + e1 u + e2 v`.
 fn bake_point_of(hit: BakeHit) -> vec3<f32> {
     let tri = bake_tris[hit.at];
     return tri.a + (tri.b - tri.a) * hit.bary.x + (tri.c - tri.a) * hit.bary.y;

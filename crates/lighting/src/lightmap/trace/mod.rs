@@ -14,6 +14,9 @@ mod direct;
 mod emitter;
 #[cfg(test)]
 mod emitter_tests;
+mod glow;
+#[cfg(test)]
+mod glow_tests;
 mod grid;
 #[cfg(test)]
 mod grid_tests;
@@ -37,9 +40,8 @@ pub(super) use paths::{Paths, Shown};
 pub use table::{source_table, EmitTriRow, EmitterRow, SourceTable, NO_EMITTER};
 
 use super::input::BakeScene;
-use super::rays::{Hit, Rays};
+use super::rays::Rays;
 use super::rng::Rng;
-use direct::balance;
 use rusty_core::color::luminance;
 use sources::{Picks, Source, Sources};
 
@@ -139,16 +141,20 @@ impl<'a> Tracer<'a> {
             if depth == depths.start {
                 first = dir;
             }
-            let Some(hit) = self.rays.closest(origin, dir, T_MIN, f32::MAX) else {
+            let pdf = normal.dot(dir) / PI;
+            let hit = self.rays.closest(origin, dir, T_MIN, f32::MAX);
+            let chance = |k| picks.chance(Source::Emitter(k));
+            if let Some(crossed) = self.crossed(origin, dir, &hit, pdf, chance) {
+                radiance += throughput * crossed;
+            }
+            let Some(hit) = hit else {
                 radiance += throughput * self.sky(dir);
                 break;
             };
             let Some((point, hit_normal, albedo)) = self.surface(&hit, dir) else {
                 break;
             };
-            let pdf = normal.dot(dir) / PI;
-            radiance += throughput
-                * self.glow(&hit, origin, dir, pdf, |k| picks.chance(Source::Emitter(k)));
+            radiance += throughput * self.glow(&hit, origin, dir, pdf, chance);
             let more = depth + 1 < depths.end;
             let lit = self
                 .next_event(point, hit_normal, (true, more), rng, picks)
@@ -160,58 +166,16 @@ impl<'a> Tracer<'a> {
         (radiance, first)
     }
 
-    fn glow(
-        &self,
-        hit: &Hit,
-        origin: Vec3,
-        dir: Vec3,
-        pdf: f32,
-        chance: impl Fn(usize) -> f32,
-    ) -> Vec3 {
-        let tri = &self.rays.tris[hit.tri];
-        let Some(k) = self.sources.emitter_at(self.scene, tri) else {
-            return Vec3::ZERO;
-        };
-        let emitter = &self.sources.emitters[k];
-        let at = tri.a + tri.e1 * hit.u + tri.e2 * hit.v;
-        let cos_emit = -dir.dot(tri.normal().normalize_or_zero());
-        let light = chance(k) * emitter.pdf(at.distance(origin), cos_emit);
-        emitter.radiance() * balance(pdf, light)
-    }
-
-    fn surface(&self, hit: &Hit, dir: Vec3) -> Option<(Vec3, Vec3, Vec3)> {
-        let tri = &self.rays.tris[hit.tri];
-        if tri.normal().dot(dir) >= 0.0 {
-            return None;
-        }
-        let mesh = &self.scene.meshes[tri.mesh as usize];
-        let at = |k: u32| mesh.indices[(tri.first + k) as usize] as usize;
-        let w = Vec3::new(1.0 - hit.u - hit.v, hit.u, hit.v);
-        let n = (w.x * mesh.normals[at(0)] + w.y * mesh.normals[at(1)] + w.z * mesh.normals[at(2)])
-            .try_normalize()
-            .unwrap_or(tri.normal().try_normalize().unwrap_or(Vec3::Y));
-        let point = tri.a + tri.e1 * hit.u + tri.e2 * hit.v;
-        let mut albedo = mesh.run_at(tri.first).albedo;
-        if !mesh.colors.is_empty() {
-            let color = |k: u32| {
-                let [r, g, b, _] = mesh.color_at(at(k)).map(f32::from);
-                Vec3::new(r, g, b) / 255.0
-            };
-            albedo *= w.x * color(0) + w.y * color(1) + w.z * color(2);
-        }
-        Some((point + n * SURFACE_OFFSET, n, albedo))
-    }
-
     /// Visibility per light, not light: the shader multiplies the live attenuation by it, as
     /// Unity's shadowmask does.
     pub(super) fn mask(&self, point: Vec3) -> Vec4 {
         let mut mask = Vec4::ONE;
-        for light in &self.scene.lights {
+        for (i, light) in self.scene.lights.iter().enumerate() {
             let Some(c) = light.mask_channel else {
                 continue;
             };
             if let Some((to_light, distance, _)) = arrival(light, point, Vec2::ZERO) {
-                if self.rays.occluded(point, to_light, T_MIN, distance) {
+                if self.rays.shaded(i, point, to_light, (T_MIN, distance)) {
                     mask[c as usize] = 0.0;
                 }
             }

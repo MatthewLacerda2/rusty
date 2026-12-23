@@ -10,10 +10,11 @@
 #import lighting::sh::sh_basis
 
 // `BakeEmitter::flags`: listed everywhere; listed past the grid's cells inside its box;
-// listed in the cells `cells_lo..=cells_hi`.
+// listed in the cells `cells_lo..=cells_hi`; its back emits too.
 const EMIT_GLOBAL: u32 = 1u;
 const EMIT_SPILLS: u32 = 2u;
 const EMIT_CELLS: u32 = 4u;
+const EMIT_TWO_SIDED: u32 = 8u;
 // `BakeSources::flags`.
 const SOURCES_HALF_LAMBERT: u32 = 1u;
 const SOURCES_SKY_SH: u32 = 2u;
@@ -162,14 +163,16 @@ fn emitter_arrival(k: u32, point: vec3<f32>, normal: vec3<f32>, u: vec3<f32>) ->
         s = 1.0 - s;
         r = 1.0 - r;
     }
-    let aim = t.a + t.edge_a * s + t.edge_b * r + t.normal * LAMP_EMIT_OFFSET;
+    let behind = (e.flags & EMIT_TWO_SIDED) != 0u && dot(point - t.a, t.normal) < 0.0;
+    let facing = select(t.normal, -t.normal, behind);
+    let aim = t.a + t.edge_a * s + t.edge_b * r + facing * LAMP_EMIT_OFFSET;
     let offset = aim - point;
     let d = length(offset);
     if !(d > 0.0 && d <= 3.40282347e38) {
         return none;
     }
     let dir = offset / d;
-    let cos_emit = -dot(dir, t.normal);
+    let cos_emit = -dot(dir, facing);
     let cos_recv = dot(dir, normal);
     if cos_emit <= 0.0 || cos_recv <= 0.0 {
         return none;

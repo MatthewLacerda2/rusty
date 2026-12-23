@@ -9,7 +9,7 @@ use crate::lighting::settings::BakeSettings;
 use crate::runtime::membership::Member;
 use crate::{AmbientMode, AmbientSettings, LightType, Scene, SkySettings};
 use rusty_components::mesh::{clip_runs, material_runs};
-use rusty_components::{MaterialAsset, MeshComponent};
+use rusty_components::{MaterialAsset, MeshComponent, RenderFace};
 use rusty_core::hash::Content;
 
 impl BakedInputs {
@@ -50,6 +50,9 @@ pub fn mesh_print(
     shape.write(mesh.cast_shadows.name().as_bytes());
     shape.write(mesh.receive_gi.name().as_bytes());
     shape.write(&mesh.scale_in_lightmap.to_bits().to_le_bytes());
+    if scene.world.has_light(id) {
+        shape.write(b"light");
+    }
     let ranges = clip_runs(mesh.index_ranges(), mesh.indices.len() as u32);
     let slots = scene.world.material(id).map(|m| m.materials.len());
     for (slot, range) in material_runs(ranges, slots) {
@@ -120,6 +123,13 @@ fn surface(hash: &mut Content, material: Option<&MaterialAsset>) {
     more.iter()
         .for_each(|f| hash.write(&f.to_bits().to_le_bytes()));
     hash.write(&[u8::from(m.is_transparent())]);
+    if m.is_transparent() {
+        hash.write(m.blend_mode.name().as_bytes());
+        hash.write(&[u8::from(m.preserve_specular)]);
+    }
+    if m.render_face != RenderFace::Front {
+        hash.write(m.render_face.name().as_bytes());
+    }
     for map in [&m.base_color_map, &m.emissive_map, &m.occlusion_map] {
         hash.write(map.as_ref().map_or("", |m| m.as_str()).as_bytes());
         hash.write(&[0]);

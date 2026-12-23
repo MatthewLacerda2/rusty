@@ -22,6 +22,7 @@ pub(super) struct Emitter {
     pub area: f32,
     pub lo: Vec3,
     pub hi: Vec3,
+    pub two_sided: bool,
 }
 
 /// In multiples of the emitter's `√area`: past it a bounce ray finds it about once in 800.
@@ -41,8 +42,7 @@ pub(super) fn emitters(scene: &BakeScene) -> (Vec<Emitter>, Vec<Vec<u32>>) {
         for (r, run) in mesh.runs.iter().enumerate() {
             let range = start as usize..(run.end as usize).min(mesh.indices.len());
             start = run.end;
-            let seen = run.occludes && mesh.cast_shadows.is_visible();
-            if !seen || run.emissive.max_element() <= 0.0 || !run.emissive.is_finite() {
+            if !mesh.cast_shadows.is_visible() || !run.emits() {
                 continue;
             }
             let mut e = Emitter {
@@ -51,6 +51,7 @@ pub(super) fn emitters(scene: &BakeScene) -> (Vec<Emitter>, Vec<Vec<u32>>) {
                 area: 0.0,
                 lo: Vec3::INFINITY,
                 hi: Vec3::NEG_INFINITY,
+                two_sided: run.two_sided,
             };
             for t in mesh.indices[range].chunks_exact(3) {
                 let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize]);
@@ -147,14 +148,18 @@ impl Emitter {
         if s + r > 1.0 {
             (s, r) = (1.0 - s, 1.0 - r);
         }
-        let target = t.a + t.e1 * s + t.e2 * r + t.normal * EMIT_OFFSET;
+        let normal = match self.two_sided && (point - t.a).dot(t.normal) < 0.0 {
+            true => -t.normal,
+            false => t.normal,
+        };
+        let target = t.a + t.e1 * s + t.e2 * r + normal * EMIT_OFFSET;
         let offset = target - point;
         let d = offset.length();
         if !d.is_finite() || d <= 0.0 {
             return None;
         }
         let dir = offset / d;
-        let cos_emit = -dir.dot(t.normal);
+        let cos_emit = -dir.dot(normal);
         (cos_emit > 0.0).then_some((dir, d, cos_emit))
     }
 }

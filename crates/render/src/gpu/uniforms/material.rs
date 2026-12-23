@@ -30,7 +30,8 @@ pub(crate) struct MaterialData {
     pub use_cutout: u32,
     pub alpha_cutoff: f32,
     pub receive_decals: u32,
-    pub two_sided: u32,
+    /// `RenderFace`'s index.
+    pub render_face: u32,
     pub surface: SurfaceUniform,
     pub mapping: MappingUniform,
     pub normal_variance: [u32; 4],
