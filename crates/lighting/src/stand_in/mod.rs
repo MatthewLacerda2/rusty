@@ -4,6 +4,7 @@
 
 mod merge;
 mod parts;
+mod surface;
 
 use glam::{Vec2, Vec3};
 
@@ -68,7 +69,10 @@ pub fn geometry(piece: &BakeScene, settings: &StandInSettings) -> Option<Geometr
         true => soup,
         false => {
             let parts = parts::of(&soup.positions, &soup.indices, budget);
-            parts::soup(&soup.positions, &merge::to_budget(parts, budget))
+            parts::soup(
+                &soup.positions,
+                &merge::to_budget(&soup.positions, parts, budget),
+            )
         }
     };
     unwrapped(&small, settings.atlas_edge)

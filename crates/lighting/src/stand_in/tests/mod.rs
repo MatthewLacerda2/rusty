@@ -1,13 +1,15 @@
 mod atlas;
 mod boxed;
 mod counted;
+mod crowd;
+mod ground;
 mod shape;
 
 use rusty_scene::test_levels::block;
 use rusty_scene::Scene;
 
 use super::*;
-use crate::lightmap::{BakeProgress, MapReads, UnreadScene};
+use crate::lightmap::{BakeMesh, BakeProgress, MapReads, UnreadScene};
 
 fn read(scene: &Scene) -> BakeScene {
     let reads = MapReads::averages(&|_, _| None);
@@ -58,6 +60,22 @@ fn street(towers: u32) -> Scene {
         );
     }
     scene
+}
+
+/// `n` × `n` quads of `cell` metres in place of `mesh`, as high as `height` says.
+fn lay(mesh: &mut BakeMesh, n: u32, cell: f32, height: impl Fn(f32, f32) -> f32) {
+    let at = |x: u32, z: u32| (x as f32 * cell, z as f32 * cell);
+    let corners = (0..=n).flat_map(|z| (0..=n).map(move |x| at(x, z)));
+    mesh.positions = corners
+        .map(|(x, z)| Vec3::new(x, height(x, z), z))
+        .collect();
+    let row = n + 1;
+    let quad = |(x, z): (u32, u32)| {
+        let a = z * row + x;
+        [a, a + row, a + 1, a + 1, a + row, a + row + 1]
+    };
+    let cells = (0..n).flat_map(|z| (0..n).map(move |x| (x, z)));
+    mesh.indices = cells.flat_map(quad).collect();
 }
 
 /// The height of the topmost surface over `(x, z)`.

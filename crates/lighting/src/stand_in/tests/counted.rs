@@ -86,24 +86,3 @@ fn a_mesh_with_a_broken_place_is_left_out() {
     scene.world.transform_mut(bad).expect("made").position.y = f32::NAN;
     assert_eq!(made(&scene).map(|g| bounds(&g)), whole);
 }
-
-/// More parts than the merge pairs up, one of them alone at the piece's edge.
-#[test]
-fn a_crowded_piece_meets_its_budget_and_keeps_its_outermost_part() {
-    let mut corners = (0..2500u32).map(|i| Vec3::new((i % 50) as f32, 0.0, (i / 50) as f32) * 3.0);
-    let mut piece = BakeScene::default();
-    let mut unit = Scene::new();
-    block(&mut unit, "Box", Vec3::ZERO, Vec3::ONE);
-    let unit = read(&unit).meshes.remove(0);
-    let mut put = |at: Vec3, size: f32| {
-        let mut mesh = unit.clone();
-        mesh.positions.iter_mut().for_each(|p| *p = *p * size + at);
-        piece.meshes.push(mesh);
-    };
-    corners.by_ref().for_each(|at| put(at, 1.0));
-    put(Vec3::new(20.0, 90.0, 20.0), 0.25);
-    let settings = StandInSettings::default();
-    let g = geometry(&piece, &settings).expect("a stand-in");
-    assert!(triangles(&g) <= settings.budget(2501 * 12));
-    assert_eq!(bounds(&g), (Vec3::ZERO, Vec3::new(148.0, 90.25, 148.0)));
-}

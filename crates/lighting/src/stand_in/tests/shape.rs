@@ -109,17 +109,8 @@ fn a_connected_row_of_boxes_keeps_its_walls() {
 #[test]
 fn towers_stand_on_a_hill_that_stays_a_hill() {
     let mut piece = read(&street(8));
-    let ground = &mut piece.meshes[0];
     let hill = |x: f32, z: f32| 6.0 * (x * 0.08).sin() * (z * 0.08).sin();
-    let at = |x: u32, z: u32| (x as f32, z as f32);
-    let corners = (0..=40).flat_map(|z| (0..=40).map(move |x| at(x, z)));
-    ground.positions = corners.map(|(x, z)| Vec3::new(x, hill(x, z), z)).collect();
-    let quad = |(x, z): (u32, u32)| {
-        let a = z * 41 + x;
-        [a, a + 41, a + 1, a + 1, a + 41, a + 42]
-    };
-    let cells = (0..40).flat_map(|z| (0..40).map(move |x| (x, z)));
-    ground.indices = cells.flat_map(quad).collect();
+    lay(&mut piece.meshes[0], 40, 1.0, hill);
     let g = geometry(&piece, &StandInSettings::default()).expect("a stand-in");
     assert!(triangles(&g) <= StandInSettings::default().budget(3200 + 24 * 12));
     for (x, z) in [(20.0, 20.0), (39.0, 20.0), (2.0, 24.0)] {

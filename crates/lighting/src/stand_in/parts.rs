@@ -1,7 +1,6 @@
 use glam::Vec3;
 
-use rusty_asset::simplify::simplify;
-
+use super::surface::{self, simplified, Surface};
 use super::{Soup, MIN_TRIANGLES};
 
 /// The least of what a part covers that a simplification may leave of it.
@@ -12,8 +11,12 @@ pub(super) struct Part {
     pub max: Vec3,
     /// Square metres covered, seen along each axis.
     pub seen: Vec3,
+    /// What dropped neighbours covered, so a crowd is not dropped one by one.
+    pub lost: Vec3,
+    pub surface: Option<Surface>,
+    pub ground: bool,
     pub shape: Shape,
-    /// Holds one of the piece's six outermost points, so it is never dropped.
+    /// Holds one of the piece's six outermost points: never dropped.
     pub pinned: bool,
 }
 
@@ -23,7 +26,7 @@ pub(super) enum Shape {
 }
 
 impl Part {
-    fn of_mesh(positions: &[[f32; 3]], indices: Vec<u32>) -> Self {
+    pub fn of_mesh(positions: &[[f32; 3]], indices: Vec<u32>) -> Self {
         let (mut min, mut max) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
         let (mut front, mut back) = (Vec3::ZERO, Vec3::ZERO);
         for tri in indices.chunks_exact(3) {
@@ -36,22 +39,34 @@ impl Part {
         }
         // A closed surface has as much of each, an open one only one.
         let seen = front.max(back).min(covered(min, max));
+        let surface = Surface::of(positions, &indices, min, max);
         Self {
             min,
             max,
             seen,
+            lost: Vec3::ZERO,
+            surface,
+            ground: surface.is_some_and(|s| s.is_ground(seen, min, max)),
             shape: Shape::Mesh(indices),
             pinned: false,
         }
     }
 
     pub fn boxed_with(&self, other: Option<&Self>) -> Self {
+        let (seen, lost) = match other {
+            Some(o) => (self.seen + o.seen, self.lost + o.lost),
+            None => (self.seen, self.lost),
+        };
         let other = other.unwrap_or(self);
         let (min, max) = (self.min.min(other.min), self.max.max(other.max));
+        let around = covered(min, max);
         Self {
             min,
             max,
-            seen: covered(min, max),
+            seen: around,
+            lost: (lost - (around - seen).max(Vec3::ZERO)).max(Vec3::ZERO),
+            surface: None,
+            ground: false,
             shape: Shape::Box,
             pinned: self.pinned || other.pinned,
         }
@@ -84,19 +99,27 @@ pub(super) fn of(positions: &[[f32; 3]], indices: &[u32], budget: usize) -> Vec<
     let total: f32 = parts.iter().map(|p| p.seen.element_sum()).sum();
     for part in &mut parts {
         let share = (budget as f32 * part.seen.element_sum() / total) as usize;
-        let Shape::Mesh(indices) = &part.shape else {
+        if part.triangles() <= share.max(MIN_TRIANGLES) {
             continue;
+        }
+        let close = match share > MIN_TRIANGLES {
+            true => close(positions, part, share),
+            false => None,
         };
-        if share > MIN_TRIANGLES && indices.len() / 3 > share {
-            let fewer = simplify(positions, indices, share);
-            let fewer = Part::of_mesh(positions, fewer);
-            if fewer.seen.element_sum() >= part.seen.element_sum() * KEPT {
-                *part = fewer;
-            }
+        if let Some(fewer) = close.or_else(|| surface::fewer(positions, part, share)) {
+            *part = fewer;
         }
     }
     pin(&mut parts);
     parts
+}
+
+fn close(positions: &[[f32; 3]], part: &Part, share: usize) -> Option<Part> {
+    let Shape::Mesh(indices) = &part.shape else {
+        return None;
+    };
+    let fewer = Part::of_mesh(positions, simplified(positions, indices, share));
+    (fewer.seen.element_sum() >= part.seen.element_sum() * KEPT).then_some(fewer)
 }
 
 fn pin(parts: &mut [Part]) {
@@ -154,7 +177,7 @@ pub(super) fn soup(positions: &[[f32; 3]], parts: &[Part]) -> Soup {
     out
 }
 
-/// Corner `i` takes `max` on each axis whose bit is set. Wound to look outward.
+/// Corner `i` takes `max` on each axis whose bit is set.
 const FACES: [[u32; 4]; 6] = [
     [0, 4, 6, 2],
     [1, 3, 7, 5],
@@ -164,7 +187,6 @@ const FACES: [[u32; 4]; 6] = [
     [4, 5, 7, 6],
 ];
 
-/// A flat box is its two faces.
 fn push_box(out: &mut Soup, min: Vec3, max: Vec3) {
     let first = out.positions.len() as u32;
     let corner = |i: u32| {
