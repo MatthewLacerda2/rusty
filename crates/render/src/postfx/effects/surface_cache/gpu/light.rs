@@ -99,3 +99,32 @@ fn gpu_the_same_frames_keep_the_same_light() {
     assert!(a.iter().any(|p| p.irradiance().x > 0.0));
     assert!(a == b, "a run repeats to the bit");
 }
+
+#[test]
+fn gpu_an_origin_shift_keeps_every_patch_and_its_light() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let mut scene = walled().0;
+    let mut view = ssil::view(&r);
+    frames(&mut r, &mut view, &scene, &above(), SETTLED);
+    let before = patches(&r, &view);
+    let by = scene.shift_origin(glam::IVec3::new(1, 0, -1));
+    assert!(by.length() > 100.0);
+    let mut cam = above();
+    cam.position += by;
+    frames(&mut r, &mut view, &scene, &cam, 64);
+    let after = patches(&r, &view);
+    let found = after.iter().filter(|p| p.seen > SETTLED).count();
+    assert!(found * 50 > after.len() * 49, "{found} seen since");
+    let grown = after.len() - before.len();
+    assert!(
+        grown * 50 < before.len(),
+        "{} to {}",
+        before.len(),
+        after.len()
+    );
+    let sum = |all: &[Patch]| all.iter().map(Patch::irradiance).sum::<Vec3>().x;
+    let (was, now) = (sum(&before), sum(&after));
+    assert!((now - was).abs() < 0.03 * was, "{was} to {now}");
+}

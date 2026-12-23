@@ -59,6 +59,21 @@ fn gpu_a_full_pool_gives_up_the_patches_longest_unseen() {
 }
 
 #[test]
+fn gpu_many_askers_of_a_patch_make_it_once() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let mut view = ssil::view(&r);
+    // A metre up: each tile falls on a cell many others do.
+    let low = Camera::new(Vec3::new(-7.0, 1.0, -10.0), -90.0, -89.0);
+    frames(&mut r, &mut view, &floor(), &low, 1);
+    let held = patches(&r, &view);
+    let askers = (ssil::W / 8 * ssil::H / 8) as usize;
+    assert!(held.len() > 1 && held.len() * 4 < askers, "{}", held.len());
+    assert_whole(&held);
+}
+
+#[test]
 fn gpu_a_pool_smaller_than_the_view_fills_and_keeps_what_it_saw_this_frame() {
     let Some(mut r) = renderer() else {
         return;
@@ -107,31 +122,4 @@ fn gpu_a_patch_unseen_past_its_keep_is_counted_out_and_its_slot_reused() {
     let slots = slots(&r, &view);
     let used = slots.iter().rposition(|p| p.seen > 0).unwrap();
     assert!(used < 2 * one, "slot {used} used: the free ones came first");
-}
-
-#[test]
-fn gpu_an_origin_shift_keeps_every_patch_and_its_light() {
-    let Some(mut r) = renderer() else {
-        return;
-    };
-    let mut scene = walled().0;
-    let mut view = ssil::view(&r);
-    frames(&mut r, &mut view, &scene, &above(), SETTLED);
-    let before = patches(&r, &view);
-    let by = scene.shift_origin(glam::IVec3::new(1, 0, -1));
-    assert!(by.length() > 100.0);
-    let mut cam = above();
-    cam.position += by;
-    frames(&mut r, &mut view, &scene, &cam, 64);
-    let after = patches(&r, &view);
-    let grown = after.len() - before.len();
-    assert!(
-        grown * 50 < before.len(),
-        "{} to {}",
-        before.len(),
-        after.len()
-    );
-    let sum = |all: &[Patch]| all.iter().map(Patch::irradiance).sum::<Vec3>().x;
-    let (was, now) = (sum(&before), sum(&after));
-    assert!((now - was).abs() < 0.03 * was, "{was} to {now}");
 }
