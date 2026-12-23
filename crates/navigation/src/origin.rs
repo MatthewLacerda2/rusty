@@ -40,6 +40,10 @@ impl NavigationGraph {
         (self.min_x, self.max_x) = (self.min_x + by.x, self.max_x + by.x);
         // Never vertical (`FloatingOrigin::plan`): the polygons' heights stay.
         (self.min_z, self.max_z) = (self.min_z + by.z, self.max_z + by.z);
+        let waiting = std::mem::take(&mut self.polygon_builds.waiting);
+        let moved = |(x, z)| (x + tiles.0, z + tiles.1);
+        self.polygon_builds.waiting = waiting.into_iter().map(moved).collect();
+        self.polygon_builds.ahead.clear();
         self.offmesh.shift_origin(by);
         // Last: it lands the links, now moved, on the polygons.
         self.shift_polygons(tiles);

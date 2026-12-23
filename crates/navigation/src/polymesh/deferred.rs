@@ -1,9 +1,10 @@
 //! A rebake marks the cells whose eroded spans may differ; `build_deferred_polygons` rebuilds the
-//! tiles over them (`bake::rebuild`), at once in Play, when the edit settles in the editor. Till
-//! then queries read the polygons last built. The gizmo reads `polygons_built_since`.
+//! tiles over them, at once in Play, when the edit settles in the editor.
 
-use crate::bake::CellRect;
-use crate::NavigationGraph;
+use std::collections::{BTreeSet, VecDeque};
+
+use crate::bake::{Ahead, CellRect};
+use crate::{NavigationGraph, TileKey};
 use rusty_scene::Scene;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -14,8 +15,14 @@ pub struct Rebuilt {
 
 #[derive(Default)]
 pub(crate) struct PolygonBuilds {
-    /// The cells waiting for a rebuild.
     pending: Vec<CellRect>,
+    /// A streamed piece's, those `ahead` too.
+    pub waiting: BTreeSet<TileKey>,
+    /// In landing order.
+    pub ahead: VecDeque<Ahead>,
+    pub syncs: u64,
+    /// This tick, whose diff is its share.
+    pub marked: bool,
     pub revision: u64,
     /// The cells of the tiles the latest deferred build made.
     last: Vec<CellRect>,
@@ -25,6 +32,25 @@ pub(crate) struct PolygonBuilds {
 impl PolygonBuilds {
     pub fn defer(&mut self, changed: &[CellRect]) {
         self.pending.extend_from_slice(changed);
+    }
+
+    /// Those waiting.
+    pub fn supersede(&mut self, keys: &BTreeSet<TileKey>) -> BTreeSet<TileKey> {
+        self.ahead.retain(|a| !keys.contains(&a.key));
+        let taken = self.waiting.intersection(keys).copied().collect();
+        self.waiting.retain(|k| !keys.contains(k));
+        taken
+    }
+
+    /// The change's own rebuild takes them: one that repeats would starve them.
+    fn read_by_links(&self, changed: &[CellRect]) -> Vec<CellRect> {
+        let stale = self.ahead.iter().filter(|a| a.links_read(changed));
+        stale.map(Ahead::rect).collect()
+    }
+
+    pub fn built(&mut self, cells: Vec<CellRect>) {
+        self.revision = self.revision.wrapping_add(1);
+        self.last = cells;
     }
 
     /// Into the frame a regrow moved the origin to.
@@ -38,18 +64,16 @@ impl PolygonBuilds {
 }
 
 impl NavigationGraph {
-    /// The tiles a rebake marked, rebuilt.
     pub(crate) fn build_deferred_polygons(&mut self, scene: &Scene) {
         let builds = &mut self.polygon_builds;
-        let pending = crate::bake::merge_overlapping(std::mem::take(&mut builds.pending));
+        let mut pending = crate::bake::merge_overlapping(std::mem::take(&mut builds.pending));
         if pending.is_empty() {
             return;
         }
+        pending.extend(builds.read_by_links(&pending));
         self.rebuild_over(scene, &pending, &mut |_| {});
         let rebuilt = pending.iter().map(|&r| self.polygon_rect(r)).collect();
-        let builds = &mut self.polygon_builds;
-        builds.revision = builds.revision.wrapping_add(1);
-        builds.last = rebuilt;
+        self.polygon_builds.built(rebuilt);
     }
 
     #[doc(hidden)]

@@ -78,7 +78,8 @@ escape or a determinism break is an issue you open, labelled `agent` and classed
    and so is each one the PR description asks for (its own `Needs` lines or heading),
    copied word for word, except one a `Done:` by someone who can push already
    answered (copied again, it is owed again): the queue reads a record's lines, not the
-   description's. A
+   description's, and the newest record's only, so a reread's record restates each
+   earlier `Needs:` no `Done:` answered, or it is no longer owed. A
    look in a window, a listen or a taste call is not one: it stays under *For a
    human*, which never holds a merge (`SKILL.md`, step 2).
    Report, never instruct ("sent back to the coder", not "fix this").

@@ -24,7 +24,7 @@ does, so this follows the same log ([`events.Tail`]) and:
   it, or on a head with commits of its own past its standing verdict (a round
   came back; it stays quiet only while the head is the verdict's, or only
   merges followed) ([`ready_line`]), or owing a `Needs:` no `Done:` answered,
-  whatever its `queue` label or verdict, said once per head (#2796), but for the `hold`
+  whatever its `queue` label or verdict, said once per head and set of owed lines (#2796, #3026), but for the `hold`
   label or a `round` or `hold` verdict on its head, which someone acts on already; a hand-back, a held Dependabot bump, a state file
   not written, a lost mutation request, a supervisor or watch that stopped
   (the lines [`events.KEEP`] passes, less the board's own); a new `bug` issue
@@ -38,8 +38,8 @@ does, so this follows the same log ([`events.Tail`]) and:
   merge's, since each moves the main checkout to `origin/main`, not to that
   merge;
 - **holds nothing a reboot loses**: what it has told of bugs and of `main`'s
-  runs, and the shepherd's starts, relaunches and the heads whose owed `Needs:`
-  it said (`owes`), is kept in [`STATE`] beside the queue's other files
+  runs, and the shepherd's starts, relaunches and the owed `Needs:` it said
+  (`owes`), is kept in [`STATE`] beside the queue's other files
   (`merging/state.py`), the rest is read again from GitHub and the log, and a
   merge the 30 lines replay is fast-forwarded again, which is a no-op. The one
   thing it forgets on purpose is the holds (and rounds past their rounds) it told:
@@ -187,7 +187,7 @@ class Quiet:
                 self.tell(self.flock.begin(number, pull, comments))
                 return
             if self.flock and not shepherding.unsure(pull, comments) and (pull.get("standing") or {}).get("owed"):
-                self.tell(self.flock.owing(number, pull, comments))  # kept by head: the poll says it no second time
+                self.tell(self.flock.owing(number, pull, comments))  # kept by head and lines: the poll says it no second time
                 return
             said = ready_line(number, pull, comments)
             if said:

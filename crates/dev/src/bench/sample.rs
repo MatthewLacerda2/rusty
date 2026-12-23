@@ -33,10 +33,17 @@ pub(super) struct Speeds {
     pub(super) gpu: Option<f64>,
 }
 
+/// A frame's two parts on the wall: its tick, and its draw until the GPU is idle.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Wall {
+    pub(super) step_ms: f64,
+    pub(super) draw_ms: f64,
+}
+
 pub(super) fn sample(
     samples: &mut Samples,
     stats: &FrameStats,
-    frame: Option<(&RenderedFrame, f64)>,
+    frame: Option<(&RenderedFrame, Wall)>,
     speed: Speeds,
 ) {
     if let Some(s) = stats.get("frame_ms") {
@@ -50,8 +57,11 @@ pub(super) fn sample(
             beside.for_each(|k| _ = stats.get(k).inspect(|t| samples.push(k, t.last * cpu)));
         }
     }
-    if let Some((frame, wall_ms)) = frame {
-        sample_render(samples, frame, wall_ms, speed.gpu);
+    if let Some((frame, wall)) = frame {
+        sample_render(samples, frame, wall.step_ms + wall.draw_ms, speed.gpu);
+        let tick = stats.get("frame_ms").map_or(0.0, |s| s.last);
+        samples.push("tick_outside_ms", wall.step_ms - tick);
+        samples.push("draw_outside_ms", wall.draw_ms - frame.cpu_ms);
     }
     if stats.get("frame_ms").is_some() {
         push_tick_counters(samples, stats);

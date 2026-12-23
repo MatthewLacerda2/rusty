@@ -150,10 +150,14 @@ impl OpenWorld {
         }
     }
 
+    pub(super) fn source_at(&self, scene: &Scene) -> Option<Vec3> {
+        let id = self.source.filter(|&id| scene.world.contains(id))?;
+        Some(scene.world.world_position(id)).filter(|at| at.is_finite())
+    }
+
     /// Authored space, as the boxes are.
     fn position(&self, scene: &Scene) -> Option<Vec3> {
-        let id = self.source.filter(|&id| scene.world.contains(id))?;
-        let at = scene.world.world_position(id).as_dvec3() + scene.loaded.origin.offset();
+        let at = self.source_at(scene)?.as_dvec3() + scene.loaded.origin.offset();
         Some(at.as_vec3()).filter(|p| p.is_finite())
     }
 }

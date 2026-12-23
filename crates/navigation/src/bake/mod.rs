@@ -22,6 +22,7 @@ mod sync;
 mod tests;
 
 pub(crate) use columns::Columns;
+pub(crate) use rebuild::Ahead;
 pub use rebuild::Phase;
 pub(crate) use region::merge_overlapping;
 pub use region::{CellFrame, CellGrid, CellRect};
@@ -29,6 +30,7 @@ pub use saved::{baked_fingerprint, first_saved_height};
 pub use state::BakeState;
 pub use still::Start;
 pub(super) use still::StaticWatch;
+pub(crate) use sync::Pieces;
 pub use sync::Rebake;
 
 use super::obstacle::ObstacleVolume;
@@ -108,7 +110,8 @@ impl NavigationGraph {
         }
         for (&key, ids) in &by_tile {
             if let Some(tile) = raw.tiles.rect(key) {
-                raw.rebuild_raw(scene, ids, volumes, tile, &mut |_| {});
+                let solids = ids.iter().filter_map(|&id| raster::Solids::of(scene, id));
+                raw.rebuild_raw(solids, volumes, tile, &mut |_| {});
             }
         }
         (raw, rects)
@@ -118,6 +121,7 @@ impl NavigationGraph {
         self.hand = None;
         self.polygons.clear();
         self.polygon_builds = Default::default();
+        self.pieces = Default::default();
         self.polygons_changed(None);
     }
 
@@ -132,13 +136,12 @@ impl NavigationGraph {
 impl SpanGrid {
     fn rebuild_raw(
         &mut self,
-        scene: &Scene,
-        ids: &[u32],
+        solids: impl IntoIterator<Item = impl std::borrow::Borrow<raster::Solids>>,
         (obstacles, modifiers): (&[&ObstacleVolume], &[&ModifierVolume]),
         region: CellRect,
         lap: rebuild::Lap,
     ) {
-        let (solids, _) = raster::rasterize(self, scene, ids, region);
+        let solids = raster::rasterize(self, solids, region);
         let mut cols = self.build_columns(&solids, region);
         lap(Phase::Raster);
         carve::carve(self, &mut cols, region, obstacles);

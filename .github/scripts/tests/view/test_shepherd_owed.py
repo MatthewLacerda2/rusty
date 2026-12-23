@@ -2,7 +2,7 @@
 
 Must say, with the shepherd on, an owed `queue` verdict and an owed `queue` label (alone) once per
 head (its poll and its "turned ready" line together say it once, a restart not again, a new head
-again), also on a head a shepherd was started on, or under `--no-shepherd` a head that had its
+again, and the lines left when a `Done:` answered some, #3026), also on a head a shepherd was started on, or under `--no-shepherd` a head that had its
 ready line; a head whose "past its verdict" line was said is still named when a record on it owes;
 must start no shepherd on it; the queue's take must still refuse it.
 """
@@ -95,6 +95,19 @@ class Owed(Case):
         stream.line("queue: watch: #7 is ready and unqueued.")
         self.stream(github).poll()
         self.assertEqual(len(self.effects.said), 1, self.effects.said)
+
+    def test_the_lines_left_on_the_same_head_are_said_once_more(self):  # #3026
+        github = Ready()
+        github.pull = ready(verdict="queue", owed=("a bench", "a look"))
+        stream = self.stream(github)
+        stream.poll()
+        github.pull = ready(verdict="queue", owed=("a look",))
+        for stamp in ("u2", "u3"):
+            github.pulls[0]["updated_at"] = stamp
+            stream.poll()
+        self.stream(github).poll()
+        self.assertEqual(len(self.effects.said), 2, self.effects.said)
+        self.assertIn("owes: a look.", self.effects.said[1])
 
     def test_a_new_head_is_said_again(self):
         github = Ready()

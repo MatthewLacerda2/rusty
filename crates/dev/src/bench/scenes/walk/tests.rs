@@ -6,8 +6,9 @@ use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::streaming::Streaming;
 use rusty_scene::Scene;
 
-use super::{bench, walk, Residency, WALK_SCRIPT};
+use super::{bench, walk, Held, Residency, WALK_SCRIPT};
 use crate::bench::scenes::{Extra, Options};
+use crate::bench::Samples;
 use crate::harness::Harness;
 
 #[test]
@@ -42,6 +43,10 @@ fn gpu_a_walk_counts_the_pieces_that_joined_and_left_and_the_entities_resident()
     let most = value(&near, "entities_resident_max").unwrap();
     assert_eq!(most, 2.0, "the walker and the box");
     assert!(value(&near, "entities_resident").unwrap() <= most);
+    assert!(value(&near, "wall_max_ticks_after_change").is_none_or(|ticks| ticks < 8.0));
+    let split =
+        |row: &&crate::bench::scenes::report::Row| row.metric.starts_with("wall_max.render.");
+    assert!(near.rows.iter().any(|r| split(&r)));
     assert!(value(&near, "stream_change_max_ms").unwrap() <= value(&near, "wall_ms_max").unwrap());
 
     edit(&harness, &|s| {
@@ -55,13 +60,35 @@ fn gpu_a_walk_counts_the_pieces_that_joined_and_left_and_the_entities_resident()
     assert_eq!(value(&gone, "entities_resident_max"), Some(2.0 - 1.0));
 }
 
+fn seen(frames: &[(f64, bool)]) -> Residency {
+    let mut seen = Residency::default();
+    for &(wall, changed) in frames {
+        seen.time(Some(wall), changed, &vec![("cpu.a".into(), wall)]);
+        seen.ticks += 1;
+    }
+    seen
+}
+
 #[test]
 fn the_change_row_covers_the_frame_after_a_change_too() {
-    let mut seen = Residency::default();
-    for (wall, changed) in [(500.0, false), (10.0, true), (80.0, false), (300.0, false)] {
-        seen.time(Some(wall), changed);
-    }
-    assert_eq!(seen.change_ms, Some(80.0));
+    let seen = seen(&[(500.0, false), (10.0, true), (80.0, false), (300.0, false)]);
+    assert_eq!(seen.change.ms, Some(80.0));
+    assert_eq!(seen.change.split, [("cpu.a".to_string(), 80.0)]);
+}
+
+#[test]
+fn the_longest_frame_says_its_split_and_the_ticks_since_a_change() {
+    let late = seen(&[
+        (9.0, true),
+        (5.0, true),
+        (6.0, false),
+        (70.0, false),
+        (8.0, true),
+    ]);
+    assert_eq!(late.longest.ms, Some(70.0));
+    assert_eq!(late.longest.split, [("cpu.a".to_string(), 70.0)]);
+    assert_eq!((late.longest_tick, late.longest_since), (3, Some(2)));
+    assert_eq!(seen(&[(50.0, false), (5.0, true)]).longest_since, None);
 }
 
 #[test]
@@ -101,4 +128,27 @@ fn gpu_a_walk_says_its_overrides_and_compares_with_the_walk_in_the_baseline() {
         warnings.contains("other --set overrides (none -> render.shadows=false)"),
         "{warnings}"
     );
+}
+
+#[test]
+fn a_frame_is_split_into_its_own_rows_alone() {
+    let mut held = Held::default();
+    let mut samples = Samples::default();
+    samples.push("cpu_clock_pct", 100.0);
+    samples.push("cpu.rebake_nav", 3.0);
+    samples.push("render.late", 9.0);
+    held.split_of(&samples);
+    samples.push("cpu_clock_pct", 50.0);
+    samples.push("cpu.rebake_nav", 300.0);
+    samples.push("cpu.animate", 0.01);
+    samples.push("gpu_ms", 1.0);
+    samples.push("gpu_raw_ms", 2.0);
+    samples.push("draw_outside_ms", 7.0);
+    let split = held.split_of(&samples);
+    let want = [
+        ("cpu.rebake_nav", 600.0), // on the wall, at half the reference clock
+        ("gpu_raw_ms", 2.0),
+        ("draw_outside_ms", 7.0),
+    ];
+    assert_eq!(split, want.map(|(row, ms)| (row.to_string(), ms)));
 }

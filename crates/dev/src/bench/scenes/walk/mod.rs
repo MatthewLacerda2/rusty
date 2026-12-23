@@ -3,6 +3,8 @@
 //! `bench-scenes --walk <ticks>`: rows over the project's own flythrough, from Play's camera,
 //! instead of the fixed viewpoints. Memory and entity rows are the walk's, not the load's.
 
+mod longest;
+
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -12,6 +14,7 @@ use rusty_render::ClockProbe;
 use super::super::super::harness::Harness;
 use super::super::{clock, measure_watched, Samples};
 use super::{fold, load, mb, notes, publish, report, Extra, Options, SceneReport};
+use longest::{Held, Longest, Split};
 
 pub const WALK_SCRIPT: &str = "assets/scripts/walk.lua";
 /// Ticks before the walk moves: `walk.lua`'s `START`.
@@ -84,8 +87,13 @@ struct Residency {
     most: usize,
     joined: usize,
     left: usize,
-    change_ms: Option<f64>,
-    changed: bool,
+    change: Longest,
+    longest: Longest,
+    longest_tick: u32,
+    longest_since: Option<u32>,
+    held: Held,
+    /// Ticks since a join or leave.
+    since: Option<u32>,
     gpu_mb: Option<f64>,
     ticks: u32,
 }
@@ -100,7 +108,8 @@ impl Residency {
         self.joined += joined;
         self.left += left;
         let changed = joined + left > 0;
-        self.time(samples.values("wall_ms").last().copied(), changed);
+        let split = self.held.split_of(samples);
+        self.time(samples.values("wall_ms").last().copied(), changed, &split);
         if changed || self.ticks.is_multiple_of(GPU_EVERY) {
             let gpu = harness
                 .renderer()
@@ -112,13 +121,18 @@ impl Residency {
         self.loaded = loaded;
     }
 
-    /// The frame that changed the World and the one after it, which pays for what it
-    /// brought or took.
-    fn time(&mut self, wall: Option<f64>, changed: bool) {
-        if changed || self.changed {
-            self.change_ms = self.change_ms.into_iter().chain(wall).reduce(f64::max);
+    /// The frame after a change counts as its own: it pays for what came or went.
+    fn time(&mut self, wall: Option<f64>, changed: bool, split: &Split) {
+        self.since = match changed {
+            true => Some(0),
+            false => self.since.map(|ticks| ticks + 1),
+        };
+        if self.since.is_some_and(|ticks| ticks <= 1) {
+            self.change.time(wall, split);
         }
-        self.changed = changed;
+        if self.longest.time(wall, split) {
+            (self.longest_tick, self.longest_since) = (self.ticks, self.since);
+        }
     }
 }
 
@@ -164,16 +178,16 @@ pub(super) fn walk(harness: &mut Harness, ticks: u32) -> SceneReport {
         let peak = seen.gpu_mb.unwrap_or(row.avg).max(row.avg);
         *row = report::Row::value("gpu_mb".into(), peak);
     }
-    let worst = samples.values("wall_ms").iter().copied().reduce(f64::max);
-    if let Some(ms) = worst {
-        report.push_value("wall_ms_max", ms);
+    seen.longest.push(&mut report, "wall_ms_max", "wall_max");
+    report.push_value("wall_max_tick", f64::from(seen.longest_tick));
+    if let Some(ticks) = seen.longest_since {
+        report.push_value("wall_max_ticks_after_change", f64::from(ticks));
     }
     report.push_value("entities_resident_max", seen.most as f64);
     report.push_value("stream_joined", seen.joined as f64);
     report.push_value("stream_left", seen.left as f64);
-    if let Some(ms) = seen.change_ms {
-        report.push_value("stream_change_max_ms", ms);
-    }
+    seen.change
+        .push(&mut report, "stream_change_max_ms", "stream_change");
     report
 }
 
