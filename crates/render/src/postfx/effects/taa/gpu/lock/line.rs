@@ -18,7 +18,7 @@ pub(super) const FREE: Rules = Rules {
 };
 pub(super) const SCALES: [f32; 2] = [1.0, 0.67];
 pub(super) const LINE: &str = "Line";
-pub(super) const DEPTH: f32 = -5.0;
+const DEPTH: f32 = -5.0;
 pub(super) const GLOW: f32 = 20.0;
 
 /// Metres one output pixel spans on the line's plane.
@@ -27,12 +27,7 @@ pub(super) fn pixel() -> f32 {
     2.0 / (up * H as f32)
 }
 
-pub(super) fn block(
-    s: &mut Scene,
-    name: &str,
-    (at, size): (Vec3, Vec3),
-    asset: MaterialAsset,
-) -> u32 {
+fn block(s: &mut Scene, name: &str, (at, size): (Vec3, Vec3), asset: MaterialAsset) -> u32 {
     let id = create_entity(s, name, Some(Primitive::Box));
     let mut t = s.world.transform_mut(id).unwrap();
     (t.position, t.scale) = (at, size);
@@ -43,7 +38,7 @@ pub(super) fn block(
     id
 }
 
-pub(super) fn unlit(emissive: f32) -> MaterialAsset {
+fn unlit(emissive: f32) -> MaterialAsset {
     MaterialAsset {
         base_color: [0.0; 3],
         roughness: 1.0,
@@ -60,12 +55,7 @@ pub(super) fn wall() -> Scene {
     s
 }
 
-/// The line's, off the pixel rows.
-pub(super) fn tilt() -> Quat {
-    Quat::from_rotation_z(0.06)
-}
-
-/// The wall under a line `thick` pixels thick, tilted, past both edges.
+/// The wall under a line `thick` pixels thick, a little off the pixel rows, past both edges.
 pub(super) fn lined(thick: f32) -> Scene {
     let mut s = wall();
     let size = Vec3::new(20.0, thick * pixel(), 0.02);
@@ -75,7 +65,7 @@ pub(super) fn lined(thick: f32) -> Scene {
         (Vec3::new(0.0, 0.0, DEPTH), size),
         unlit(GLOW),
     );
-    s.world.transform_mut(id).unwrap().rotation = tilt();
+    s.world.transform_mut(id).unwrap().rotation = Quat::from_rotation_z(0.06);
     s
 }
 

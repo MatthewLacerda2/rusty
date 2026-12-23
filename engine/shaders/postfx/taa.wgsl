@@ -135,8 +135,7 @@ fn resolved(pos: vec4<f32>) -> Pixel {
     let frame = Frame(here, Box(lo, hi), whole, 1.0, reactivity(p, front.own.y));
     var line = lines::NOWHERE;
     if (lines::apart(whole.lo.x, whole.hi.x)) {
-        line = lines::line_through(&lumas, 5);
-        line.proud = line.kind != lines::NO_LINE && lines::is_proud(p);
+        line = lines::line_through(&lumas, 5, p);
     }
     return Pixel(frame, uv, front, line, p);
 }

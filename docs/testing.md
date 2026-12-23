@@ -1983,9 +1983,7 @@ off.
 Read them together: a blur raises PSNR over an aliased image and lowers `sharp`; a longer
 history lowers `flicker` and shows in the move. Compare tables of one size and one machine's
 adapter only. The reference has moiré and beading of its own on sub-pixel detail (`bars`,
-`strip`), so read those views' PSNR loosely and look at their crops. Its bloom is narrower
-and stronger than a mode's, as bloom spreads by its own frame's pixels: where bloom covers the
-view (`strip`), a mode that loses the light can score above one that keeps it.
+`strip`), so read those views' PSNR loosely and look at their crops.
 
 `OUT/<view>/` gets `table.txt`, `scores.json` (what `BEFORE` reads) and four sheets, open
 them with `Read`: `look_1_most_detail_still`, `look_2_most_taa_flicker_still` and

@@ -1,4 +1,3 @@
-mod edge;
 mod fire;
 mod flash;
 mod light;

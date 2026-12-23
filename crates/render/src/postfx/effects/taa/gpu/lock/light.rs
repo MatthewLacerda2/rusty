@@ -3,7 +3,6 @@ use super::line::{light, lined, mean, steps, view_at, wall, FREE, SCALES};
 use crate::motion::gpu_fixture::{H, W};
 use crate::postfx::effects::taa::params::Rules;
 use crate::Renderer;
-use rusty_scene::Scene;
 
 const SETTLE: u32 = 64;
 /// The jitter's cycle at 0.67.
@@ -25,12 +24,13 @@ fn faintest_column(image: &[f32]) -> f32 {
 }
 
 /// The settled frames' mean light, and their faintest column's over an even line's.
-pub(super) fn settled(r: &mut Renderer, s: &Scene, scale: f32, rules: Rules) -> (f32, f32) {
+fn settled(r: &mut Renderer, thick: f32, scale: f32, rules: Rules) -> (f32, f32) {
+    let s = lined(thick);
     let mut v = view_at(r, scale);
-    steps(r, &mut v, (s, rules), SETTLE);
+    steps(r, &mut v, (&s, rules), SETTLE);
     let (mut sum, mut gap) = (0.0, f32::MAX);
     for _ in 0..CYCLE {
-        let image = steps(r, &mut v, (s, rules), 1);
+        let image = steps(r, &mut v, (&s, rules), 1);
         sum += mean(&image) / CYCLE as f32;
         gap = gap.min(faintest_column(&image));
     }
@@ -44,10 +44,9 @@ fn gpu_a_bright_line_a_pixel_wide_keeps_its_light_and_has_no_gaps() {
     let mut v = view_at(&r, 1.0);
     let dark = mean(&steps(&mut r, &mut v, (&wall(), FREE), 2));
     assert!(whole > 5.0 * dark, "the line lights the frame");
-    let s = lined(1.0);
     for scale in SCALES {
-        let (kept, gap) = settled(&mut r, &s, scale, Rules::default());
-        let (lost, broken) = settled(&mut r, &s, scale, FREE);
+        let (kept, gap) = settled(&mut r, 1.0, scale, Rules::default());
+        let (lost, broken) = settled(&mut r, 1.0, scale, FREE);
         eprintln!(
             "[taa] a pixel-wide line at {scale}: {:.2} of the 2x reference's light, its faintest \
              column {gap:.2} of an even one; without locks {:.2} and {broken:.2}",
