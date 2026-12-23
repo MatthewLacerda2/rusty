@@ -1,6 +1,7 @@
 //! A GPU bake's peak memory, counted before anything is built; it errs high.
 
 use super::super::super::build::Node;
+use super::super::cuts::Cuts;
 use super::super::{BakeRunData, BakeTri, Corner};
 use super::gather::paths::PathTexel;
 use super::lamps::Lamp;
@@ -43,8 +44,10 @@ impl VramEstimate {
         let lamps: Vec<Lamp> = scene.lights.iter().map(|l| Lamp::of(l, true)).collect();
         let chunk = MAX_CHUNK as u64;
         let one = |n: u64, one: usize| n * one as u64;
+        let cuts = Cuts::bytes(scene);
         let buffers = [
             ("triangles", one(tris, size_of::<BakeTri>())),
+            ("cutout maps", cuts),
             ("material runs", one(runs, size_of::<BakeRunData>())),
             ("lights", one(lamps.len() as u64, size_of::<Lamp>())),
             ("emitters", one(emitters, size_of::<Emitter>())),
@@ -55,6 +58,7 @@ impl VramEstimate {
             tree: size(tris, size_of::<BakeTri>())
                 + size(tris, size_of::<[Corner; 3]>())
                 + size(2 * tris, size_of::<Node>())
+                + size(cuts, 1)
                 + size(runs, size_of::<BakeRunData>()),
             lights: 2 * size(lamps.len() as u64, size_of::<Lamp>())
                 + size(emitters, size_of::<Emitter>())
@@ -89,7 +93,7 @@ fn run_triangles(mesh: &BakeMesh) -> impl Iterator<Item = (u64, bool)> + '_ {
     let end = mesh.indices.len() as u32;
     let starts = std::iter::once(0).chain(mesh.runs.iter().map(|r| r.end));
     (starts.zip(&mesh.runs))
-        .filter(|(_, run)| run.occludes || run.emits())
+        .filter(|(_, run)| run.is_traced())
         .map(move |(start, run)| {
             let count = run.end.min(end).saturating_sub(start).div_ceil(3);
             (u64::from(count), run.emissive != Vec3::ZERO)

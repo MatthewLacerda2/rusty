@@ -39,6 +39,7 @@ fn bake_input(mesh: &SubMesh) -> super::BakeScene {
                 emissive: glam::Vec3::ZERO,
                 occludes: true,
                 two_sided: false,
+                ..Default::default()
             }],
             ..Default::default()
         }],

@@ -7,7 +7,6 @@ use rapier3d::parry::partitioning::{BvhNode, TraversalAction};
 use rapier3d::parry::query::Ray;
 
 use super::{hit, NodeRay, Rays};
-use crate::lightmap::bake::triangles;
 use crate::lightmap::progressive_tests::lit;
 use crate::lightmap::{BakeScene, Rng};
 use crate::occlusion::test_level::corridors;
@@ -115,11 +114,11 @@ fn same_walks(rays: &Rays) {
 
 #[test]
 fn a_lightmap_level_walks_the_same_through_either_node_test() {
-    same_walks(&Rays::build(triangles(&lit())));
+    same_walks(&Rays::of(&lit()));
 }
 
 #[test]
 fn the_corridors_walk_the_same_through_either_node_test() {
     let scene = BakeScene::gather(&corridors(), &|_, _| None);
-    same_walks(&Rays::build(triangles(&scene)));
+    same_walks(&Rays::of(&scene));
 }

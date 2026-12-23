@@ -7,7 +7,7 @@ use super::{entity_name, point, secs, Kind, Report, Stages};
 use crate::bake::lightmap::{EncodedPages, Ran};
 use crate::bake::progress::MeshTime;
 use rusty_components::ReceiveGi;
-use rusty_lighting::lightmap::{BakeLight, BakeMesh, BakeScene, LightShape};
+use rusty_lighting::lightmap::{BakeLight, BakeMesh, BakeScene, LightShape, Skin};
 use rusty_scene::lighting::settings::BakeSettings;
 use rusty_scene::Scene;
 
@@ -204,8 +204,11 @@ pub(super) fn fingerprint(input: &BakeScene, settings: &BakeSettings) -> u64 {
         hash.write(bytemuck::cast_slice(&m.positions));
         hash.write(bytemuck::cast_slice(&m.normals));
         hash.write(bytemuck::cast_slice(&m.lightmap_uvs));
-        // The bake reads no vertex alpha.
-        m.colors.iter().for_each(|c| hash.write(&c[..3]));
+        hash.write(bytemuck::cast_slice(&m.uvs));
+        // An opaque run reads no vertex alpha.
+        let fades = m.runs.iter().any(|r| !matches!(r.skin, Skin::Solid));
+        let read = if fades { 4 } else { 3 };
+        m.colors.iter().for_each(|c| hash.write(&c[..read]));
         hash.write(bytemuck::cast_slice(&m.indices));
         let rest = (&m.runs, m.cast_shadows, m.scale_in_lightmap);
         hash.write(format!("{rest:?}").as_bytes());

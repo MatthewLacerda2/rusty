@@ -8,7 +8,8 @@ use rusty_scene::Scene;
 
 use super::atlas::max_map_edge;
 use super::gather::drawn_runs;
-use super::input::{BakeMesh, BakeRun, BakeScene, MapEncoding};
+use super::input::{BakeMesh, BakeRun, BakeScene};
+use super::maps::MapEncoding;
 use super::raster::{lightmap_size, MIN_RESOLUTION};
 
 impl BakeMesh {

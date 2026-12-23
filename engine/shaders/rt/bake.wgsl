@@ -3,8 +3,9 @@
 // A lightmap bake's ray tree (`render::rays::bake`): one level over world-space triangles.
 // The structs mirror `bake::{BakeTri, BakeRunData, Corner, Header}` and `rays::build::Node` byte
 // for byte. As the CPU bake's `lighting::lightmap::rays`: both faces hit, a ray starts `t_min`
-// along itself, and a triangle stops it only when its flags hold one of the bits it needs. One
-// of `BAKE_GLOWS` alone stops none (`rt::bake_glow`).
+// along itself, and a triangle stops it only when its flags hold one of the bits it needs.
+
+#import rt::bake_cut::cut_open
 
 const BAKE_NONE: u32 = 0xffffffffu;
 // No light's place, nor a triangle's `lamp`.
@@ -12,10 +13,15 @@ const BAKE_LAMPLESS: u32 = 0xfffffffeu;
 const BAKE_SEEN: u32 = 0x40000000u;
 const BAKE_BLOCKS: u32 = 0x80000000u;
 const BAKE_GLOWS: u32 = 0x20000000u;
-const BAKE_RUN: u32 = 0x1fffffffu;
+const BAKE_CUT: u32 = 0x10000000u;
+// Panes: bounce, shadow.
+const BAKE_FILTERS: u32 = 0x08000000u;
+const BAKE_DIMS: u32 = 0x04000000u;
+const BAKE_RUN: u32 = 0x03ffffffu;
 // `BakeRun::flags`.
 const RUN_TWO_SIDED: u32 = 1u;
-// `rays::build::MAX_DEPTH` plus one.
+const RUN_MULTIPLIES: u32 = 2u;
+// `build::MAX_DEPTH` + 1.
 const BAKE_STACK: u32 = 49u;
 // `trace::SURFACE_OFFSET`, world units: a ray leaves a surface this far along its normal.
 const BAKE_SURFACE_OFFSET: f32 = 1e-3;
@@ -25,7 +31,7 @@ struct BakeHeader {
     root: u32,
     tris: u32,
     glowing: u32,
-    pad: u32,
+    panes: u32,
 };
 
 struct BakeNode {
@@ -45,12 +51,17 @@ struct BakeTri {
     lamp: u32,
 };
 
-// `emitter`: the run's place in `lightmap::SourceTable::emitters`, or `BAKE_NONE`.
+// `emitter`: in `lightmap::SourceTable::emitters`; `cut`: in `rt::bake_cut`'s words; either
+// `BAKE_NONE`. `first`: its first triangle's `BakeTri::tri`.
 struct BakeRun {
     albedo: vec3<f32>,
     flags: u32,
     emission: vec3<f32>,
     emitter: u32,
+    opacity: f32,
+    cutoff: f32,
+    cut: u32,
+    first: u32,
 };
 
 struct BakeCorner {
@@ -99,6 +110,14 @@ fn bake_triangle(o: vec3<f32>, d: vec3<f32>, tri: BakeTri, reach: f32) -> vec3<f
     return select(vec3<f32>(-1.0), vec3<f32>(t, u, v), inside && t > 0.0 && t < reach);
 }
 
+fn bake_hole(tri: BakeTri, bary: vec2<f32>) -> bool {
+    if (tri.word & BAKE_CUT) == 0u {
+        return false;
+    }
+    let run = bake_runs[tri.word & BAKE_RUN];
+    return cut_open(run.cut, tri.tri - run.first, run.cutoff, bary);
+}
+
 // `lamp`: a shadow ray's light, whose own mesh it passes, else `BAKE_LAMPLESS`.
 fn bake_walk(origin: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32, need: u32, any: bool, lamp: u32) -> BakeHit {
     let o = origin + d * t_min;
@@ -132,7 +151,7 @@ fn bake_walk(origin: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32, need: u32,
                         continue;
                     }
                     let found = bake_triangle(o, d, tri, hit.t);
-                    if found.x > 0.0 {
+                    if found.x > 0.0 && !bake_hole(tri, found.yz) {
                         hit = BakeHit(found.x, k, found.yz);
                         if any {
                             return BakeHit(hit.t + t_min, k, hit.bary);
@@ -196,15 +215,15 @@ fn bake_corner_normal(at: u32, corner: u32) -> vec3<f32> {
     return bake_corners[at * 3u + corner].normal;
 }
 
-fn bake_corner_color(at: u32, corner: u32) -> vec3<f32> {
-    return unpack4x8unorm(bake_corners[at * 3u + corner].color).rgb;
+fn bake_corner_color(at: u32, corner: u32) -> vec4<f32> {
+    return unpack4x8unorm(bake_corners[at * 3u + corner].color);
 }
 
 fn bake_albedo_of(hit: BakeHit) -> vec3<f32> {
     let w = vec3<f32>(1.0 - hit.bary.x - hit.bary.y, hit.bary.x, hit.bary.y);
     let color = w.x * bake_corner_color(hit.at, 0u) + w.y * bake_corner_color(hit.at, 1u)
         + w.z * bake_corner_color(hit.at, 2u);
-    return bake_run_of(hit).albedo * color;
+    return bake_run_of(hit).albedo * color.rgb;
 }
 
 // `glam::Vec3::try_normalize`: `ok` false for a zero or non-finite length.

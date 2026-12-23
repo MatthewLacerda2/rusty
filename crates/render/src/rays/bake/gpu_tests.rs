@@ -22,6 +22,7 @@ fn quad(c: [Vec3; 4], casting: ShadowCasting, albedo: f32) -> BakeMesh {
             emissive: Vec3::ZERO,
             occludes: true,
             two_sided: false,
+            ..Default::default()
         }],
         cast_shadows: casting,
         ..Default::default()
@@ -97,7 +98,7 @@ fn gpu_the_bake_tree_hits_what_the_cpu_rays_hit() {
     let scene = room();
     let soup = triangles(&scene);
     let rays = rays(4000);
-    let cpu = cast(soup.clone(), &rays);
+    let cpu = cast(&scene, &rays);
     let gpu = trace(&r, &BakeTree::build(&scene), &rays);
     let unseen = |a: &Answer| a.0.is_some_and(|(t, _)| !soup[t].seen);
     assert!(

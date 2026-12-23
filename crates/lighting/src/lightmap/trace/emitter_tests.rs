@@ -1,6 +1,5 @@
 use glam::Vec3;
 
-use super::super::bake::triangles;
 use super::super::input::{BakeMesh, BakeScene};
 use super::super::rays::Rays;
 use super::super::rng::Rng;
@@ -28,7 +27,7 @@ fn dark(meshes: Vec<BakeMesh>) -> BakeScene {
 }
 
 fn indirect(scene: &BakeScene, p: Vec3, n: Vec3, samples: u32, bounces: u32, seed: u64) -> f32 {
-    let rays = Rays::build(triangles(scene));
+    let rays = Rays::of(scene);
     let tracer = Tracer::new(scene, &rays);
     let mut rng = Rng::new(seed, 0, 0);
     tracer

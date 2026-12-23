@@ -6,10 +6,11 @@ use glam::{Mat4, Vec3};
 use super::{BakedInputs, Print, SceneInputs};
 use crate::lighting::lightmap_set::{bakes_light, bakes_mesh};
 use crate::lighting::settings::BakeSettings;
+use crate::rules::material::{uv_st, world_scale};
 use crate::runtime::membership::Member;
 use crate::{AmbientMode, AmbientSettings, LightType, Scene, SkySettings};
 use rusty_components::mesh::{clip_runs, material_runs};
-use rusty_components::{MaterialAsset, MeshComponent, RenderFace};
+use rusty_components::{MaterialAsset, MeshComponent, RenderFace, RenderMode};
 use rusty_core::hash::Content;
 
 impl BakedInputs {
@@ -61,6 +62,9 @@ pub fn mesh_print(
             .for_each(|n| shape.write(&n.to_le_bytes()));
         let material = slots.and_then(|_| scene.material_entry_at(id, slot).map(|(_, m)| m));
         surface(&mut shape, material);
+        if let Some(m) = material {
+            skin(&mut shape, m, &mesh);
+        }
     }
     Some(Print {
         pose: matrix(scene.world.local_to_world(id)),
@@ -133,6 +137,22 @@ fn surface(hash: &mut Content, material: Option<&MaterialAsset>) {
     for map in [&m.base_color_map, &m.emissive_map, &m.occlusion_map] {
         hash.write(map.as_ref().map_or("", |m| m.as_str()).as_bytes());
         hash.write(&[0]);
+    }
+}
+
+fn skin(hash: &mut Content, m: &MaterialAsset, mesh: &MeshComponent) {
+    if m.render_mode == RenderMode::Opaque {
+        return;
+    }
+    if mesh.vertices.iter().any(|v| v.color[3] != u8::MAX) {
+        (mesh.vertices.iter()).for_each(|v| hash.write(&v.color[3..]));
+    }
+    if m.render_mode == RenderMode::Cutout {
+        hash.write(m.uv_mapping.name().as_bytes());
+        let numbers = [m.alpha_cutoff, world_scale(m)];
+        let uvs = mesh.vertices.iter().flat_map(|v| v.tex_coords);
+        let floats = numbers.into_iter().chain(uv_st(m)).chain(uvs);
+        floats.for_each(|f| hash.write(&f.to_bits().to_le_bytes()));
     }
 }
 

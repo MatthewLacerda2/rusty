@@ -2,7 +2,8 @@
 
 use glam::Vec3;
 
-use super::{Rays, Tri};
+use super::super::input::BakeScene;
+use super::Rays;
 
 #[doc(hidden)]
 pub type CastAnswer = (Option<(usize, f32)>, bool, bool);
@@ -10,8 +11,8 @@ pub type CastAnswer = (Option<(usize, f32)>, bool, bool);
 /// Per ray (origin, direction, `t_min`, `t_max`): the closest seen triangle and its distance,
 /// and whether a blocking triangle and a seen one stand in the way.
 #[doc(hidden)]
-pub fn cast(tris: Vec<Tri>, rays: &[(Vec3, Vec3, f32, f32)]) -> Vec<CastAnswer> {
-    let rays_of = Rays::build(tris);
+pub fn cast(scene: &BakeScene, rays: &[(Vec3, Vec3, f32, f32)]) -> Vec<CastAnswer> {
+    let rays_of = Rays::of(scene);
     let one = |&(o, d, t_min, t_max): &(Vec3, Vec3, f32, f32)| {
         let closest = rays_of.closest(o, d, t_min, t_max).map(|h| {
             let t = &rays_of.tris[h.tri];

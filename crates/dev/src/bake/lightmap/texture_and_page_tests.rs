@@ -1,4 +1,5 @@
 use super::tests::{quick, scene, scene_path};
+use rusty_asset::sidecar::WrapMode;
 use std::path::Path;
 
 use super::*;
@@ -33,6 +34,24 @@ fn a_data_map_averages_its_raw_bytes() {
     assert!((average.x - 126.0 / 255.0).abs() < 1e-6, "{average}");
     assert!((average.y - 10.0 / 255.0).abs() < 1e-6, "{average}");
     assert!((average.z - 0.5).abs() < 1e-6, "{average}");
+}
+
+#[test]
+fn a_maps_alpha_is_read_raw_texel_by_texel_under_its_import_wrap() {
+    let path = png("cutout", &[[9, 9, 9, 0], [9, 9, 9, 200]], 2);
+    let map: MapRef = path.as_str().into();
+    let average = texture_average(&map, MapEncoding::Alpha).expect("a PNG");
+    assert!((average.x - 100.0 / 255.0).abs() < 1e-6, "{average}");
+    let settings = rusty_asset::sidecar::TextureSettings {
+        wrap_mode: WrapMode::Clamp,
+        ..Default::default()
+    };
+    rusty_asset::sidecar::set_texture(Path::new(&path), settings).unwrap();
+    let alpha = texture_alpha(&map).expect("a PNG");
+    assert_eq!((alpha.width, alpha.height), (2, 2));
+    assert_eq!(alpha.texels, [0, 200, 0, 200]);
+    assert_eq!(alpha.wrap, WrapMode::Clamp);
+    assert!(texture_alpha(&"/nonexistent/rusty/fence.png".into()).is_none());
 }
 
 #[test]

@@ -142,9 +142,9 @@ impl Tracer<'_> {
         let emitter = &self.sources.emitters[k];
         let u = [rng.next_f32(), rng.next_f32(), rng.next_f32()];
         let (dir, d, cos_emit) = emitter.aim(point, u)?;
-        let hidden = (self.rays).occluded_by(point, dir, (T_MIN, d), |i| self.rays.tris[i].seen);
+        let share = self.rays.seen_past(point, dir, (T_MIN, d));
         let pdf = lamps.chance(k) * emitter.pdf(d, cos_emit) + SPHERE_PDF;
-        (!hidden).then(|| (dir, emitter.radiance() / pdf))
+        (share != Vec3::ZERO).then(|| (dir, emitter.radiance() * share / pdf))
     }
 
     fn seen(
@@ -158,8 +158,9 @@ impl Tracer<'_> {
         let hit = self.rays.closest(point, dir, T_MIN, f32::MAX);
         let crossed = self.crossed(point, dir, &hit, SPHERE_PDF, |k| lamps.chance(k));
         let crossed = crossed.unwrap_or(Vec3::ZERO);
+        let share = self.share(point, dir, &hit);
         let Some(hit) = hit else {
-            return crossed + self.sky(dir);
+            return crossed + self.sky(dir) * share;
         };
         let Some((at, normal, albedo)) = self.surface(&hit, dir) else {
             return crossed;
@@ -167,7 +168,7 @@ impl Tracer<'_> {
         let glow = self.glow(&hit, point, dir, SPHERE_PDF, |k| lamps.chance(k));
         let lit = self.next_event(at, normal, (true, bounces > 1), rng, picks);
         let (further, _) = self.walk((at, normal, albedo), 1..bounces, rng, picks);
-        crossed + glow + clamp_indirect(albedo * lit.0 / PI + further)
+        crossed + glow * share + clamp_indirect((albedo * lit.0 / PI + further) * share)
     }
 }
 

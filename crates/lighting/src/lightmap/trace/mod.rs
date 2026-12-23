@@ -143,10 +143,12 @@ impl<'a> Tracer<'a> {
             }
             let pdf = normal.dot(dir) / PI;
             let hit = self.rays.closest(origin, dir, T_MIN, f32::MAX);
+            let share = self.share(origin, dir, &hit);
             let chance = |k| picks.chance(Source::Emitter(k));
             if let Some(crossed) = self.crossed(origin, dir, &hit, pdf, chance) {
                 radiance += throughput * crossed;
             }
+            throughput *= share;
             let Some(hit) = hit else {
                 radiance += throughput * self.sky(dir);
                 break;
@@ -175,8 +177,9 @@ impl<'a> Tracer<'a> {
                 continue;
             };
             if let Some((to_light, distance, _)) = arrival(light, point, Vec2::ZERO) {
-                if self.rays.shaded(i, point, to_light, (T_MIN, distance)) {
-                    mask[c as usize] = 0.0;
+                let share = (self.rays).reaching(i, point, to_light, (T_MIN, distance));
+                if share != Vec3::ONE {
+                    mask[c as usize] = mask[c as usize].min(luminance(share));
                 }
             }
         }

@@ -1,7 +1,11 @@
 use super::watch_tests::{bake, baked, row, whats};
 use super::ChangeKind;
 use crate::create::default_light;
-use rusty_components::{BlendMode, LightComponent, LightMode, RenderFace, RenderMode};
+use rusty_components::mesh::Vertex;
+use rusty_components::{
+    BlendMode, LightComponent, LightMode, MaterialAsset, MeshComponent, RenderFace, RenderMode,
+    UvMapping,
+};
 
 #[test]
 fn a_render_face_changed_since_the_bake_reports_its_mesh_changed() {
@@ -48,4 +52,49 @@ fn a_light_put_on_a_baked_mesh_reports_it_changed() {
     };
     scene.world.set_light(floor, Some(light));
     assert_eq!(whats(&scene), [row(ChangeKind::Mesh, "Floor", "changed")]);
+}
+
+fn remesh(scene: &mut crate::Scene, id: u32, vertices: &[Vertex]) {
+    let indices = scene.world.mesh(id).unwrap().indices.to_vec();
+    let mesh = MeshComponent::new("Block", vertices.to_vec(), indices);
+    scene.world.set_mesh(id, Some(mesh));
+}
+
+/// An opaque surface reads none of them, a Transparent one only its vertices' alpha.
+#[test]
+fn a_cutouts_holes_moved_since_the_bake_report_its_mesh_changed() {
+    let changed = [row(ChangeKind::Mesh, "Floor", "changed")];
+    for mode in [
+        RenderMode::Opaque,
+        RenderMode::Transparent,
+        RenderMode::Cutout,
+    ] {
+        let (mut scene, [floor, ..]) = baked();
+        scene.materials.get_mut("stone").unwrap().render_mode = mode;
+        assert_eq!(whats(&scene).is_empty(), mode == RenderMode::Opaque);
+        bake(&mut scene);
+        let cut = mode == RenderMode::Cutout;
+        type Edit = fn(&mut MaterialAsset);
+        let edits: [Edit; 4] = [
+            |m| m.alpha_cutoff = 0.9,
+            |m| m.tiling = [3.0, 1.0],
+            |m| m.offset = [0.0, 0.5],
+            |m| m.uv_mapping = UvMapping::Planar,
+        ];
+        for edit in edits {
+            let was = scene.materials["stone"].clone();
+            edit(scene.materials.get_mut("stone").unwrap());
+            assert_eq!(whats(&scene) == changed, cut, "{mode:?}");
+            *scene.materials.get_mut("stone").unwrap() = was;
+        }
+        let mut vertices = scene.world.mesh(floor).unwrap().vertices.to_vec();
+        vertices[0].tex_coords[0] += 0.25;
+        remesh(&mut scene, floor, &vertices);
+        assert_eq!(whats(&scene) == changed, cut, "{mode:?} UV");
+        bake(&mut scene);
+        vertices[0].color[3] = 7;
+        remesh(&mut scene, floor, &vertices);
+        let read = mode != RenderMode::Opaque;
+        assert_eq!(whats(&scene) == changed, read, "{mode:?} alpha");
+    }
 }

@@ -84,23 +84,33 @@ bright (one past what a float holds is dropped, never spread through the SH).
   it, see [`Reflection`](Reflection.md)). So `Bake` and `BakeAnalytic` share the same ambient
   term, and a probe-lit object takes the ambient an unbaked or lightmapped surface beside it
   does (#1668). A sealed room gets none.
-- **A `Transparent` surface emits and stops nothing:** a neon tube, a hologram or a lit
-  glass sign lights the scene by the emission it draws, and what is behind it still shows
-  through. That is its emission whole under `preserve_specular` (the default, for `"Alpha"`
+- **A `Transparent` surface emits:** a neon tube, a hologram or a lit glass sign lights the
+  scene by the emission it draws, and what is behind it still shows through. That is its emission whole under `preserve_specular` (the default, for `"Alpha"`
   and `"Additive"`) and under `"Premultiply"`, however low its `alpha`, and its emission
-  times its `alpha` otherwise. It neither shades nor bounces, and light passes it untinted.
+  times its `alpha` otherwise. It bounces nothing.
+- **Light through a `Transparent` surface is dimmed and tinted**, a lamp's, the sky's and a
+  bounce's alike: at opacity `a` (its `alpha` times the base map's average alpha and the
+  vertex alpha) and colour `c` (the base colour times its map's average and the vertex
+  colour), `(1 - a) × lerp(white, c, a)` of it comes through. So a pane at `alpha` 0 is
+  clear, one at 1 stops everything, and red glass between throws red light. `"Multiply"`
+  only tints (`lerp(white, c, a)`) and `"Additive"` takes nothing, as they draw. Each surface
+  crossed counts, whichever side it is met on: a closed glass box tints twice. A shadowmask
+  holds one number a light, so there a pane dims without its colour. `transmittance_color`
+  and refraction are not read. The mesh's `ShadowCasting` decides as for a solid one: `Off`
+  tints no lamp's light, `ShadowsOnly` nothing else.
+- **A `Cutout` surface has its holes:** light passes where the base map's alpha (times the
+  vertex alpha) is below `alpha_cutoff`, and what is left blocks, bounces and emits. The map
+  is read as the renderer places it (tiling, offset, world mapping, `wrapMode`), one texel a
+  ray, a map larger than 1024 texels a side at 1024 evenly spaced ones, and `"Triplanar"`
+  by the one projection each triangle leans to most. A base map that cannot be read is solid.
 - **`render_face` decides which side of a surface the rays see:** `Front` and `Back` bounce
   and emit on the side they draw, `Both` on either, as Unity's *Double Sided Global
   Illumination*. The side nothing draws reads black, and still blocks light.
 - **A static mesh that also carries a `Light`** bounces and emits as any other, and shades
   every light but its own ([`Light`](Light.md), *The lamp's own mesh*).
-- **What the rays do not see:** a skinned mesh, a `Transparent` surface's colour (above), and
-  what a surface shader draws: a surface bounces and emits its material's own average colours
-  (the bounce times the mesh's vertex colours). The lightmaps share all of this.
-- **A `Cutout` surface is a solid sheet to them**, holes included, as it is to the
-  lightmaps: a static chain-link fence or leaf-card canopy stops all the light that should
-  come through its holes, so a dynamic object behind it is too dark. A fence or canopy that
-  is not static is left out of the bake and stops none.
+- **What the rays do not see:** a skinned mesh, and what a surface shader draws: a surface
+  bounces and emits its material's own average colours (the bounce times the mesh's vertex
+  colours), and is clipped by its material's own base map. The lightmaps share all of this.
 - **A `LODGroup` is traced at one level**, the finest that holds a baked mesh, so a probe
   beside a prop is never inside its coarser hull. The lightmaps trace every level at once.
 - **Deterministic:** each probe's rays are seeded by `seed` and its index, so the same scene

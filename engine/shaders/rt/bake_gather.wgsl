@@ -12,6 +12,7 @@
 #import rt::bake_area::{Pair, BAKE_T_MIN}
 #import rt::bake_emit::bake_sky
 #import rt::bake_nee::next_event
+#import rt::bake_pane::pane_filtered
 #import rt::bake_glow::{Last, glow, crossed}
 
 // `trace::INDIRECT_CLAMP` and `trace::ROULETTE`.
@@ -76,6 +77,7 @@ fn path(start: vec3<f32>, start_normal: vec3<f32>) -> Pair {
         if bake_header.glowing != 0u {
             radiance += throughput * crossed(origin, dir, hit.t, last);
         }
+        throughput *= pane_filtered(origin, dir, BAKE_T_MIN, hit.t);
         if hit.at == BAKE_NONE {
             radiance += throughput * bake_sky(dir);
             break;

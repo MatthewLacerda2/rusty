@@ -6,7 +6,6 @@ use std::sync::atomic::Ordering;
 use glam::Vec3;
 
 use super::area_tests::{lit, panel};
-use super::bake::triangles;
 use super::rays::Rays;
 use super::rng::Rng;
 use super::tests::quad;
@@ -20,7 +19,7 @@ pub(super) struct Fixture {
 
 impl Fixture {
     pub(super) fn new(scene: BakeScene) -> Self {
-        let rays = Rays::build(triangles(&scene));
+        let rays = Rays::of(&scene);
         Self { scene, rays }
     }
 

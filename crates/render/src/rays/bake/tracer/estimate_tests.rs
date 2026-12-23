@@ -1,8 +1,12 @@
+use std::sync::Arc;
+
 use super::super::{BakeTree, BakeTri};
 use super::cornell::{cornell, ALL};
 use super::estimate::VramEstimate;
 use super::sources::picked;
-use rusty_lighting::lightmap::{source_table, BakeScene};
+use rusty_asset::sidecar::WrapMode;
+use rusty_components::MaterialAsset;
+use rusty_lighting::lightmap::{source_table, AlphaMap, BakeScene, Cutout, Skin};
 
 /// The upload's bytes, resident and staged.
 fn uploaded(scene: &BakeScene) -> (u64, u64) {
@@ -84,4 +88,22 @@ fn glowing_glass_is_counted_as_it_is_uploaded() {
         e.tree >= tree && e.lights >= lights,
         "{e:?} {tree} {lights}"
     );
+}
+
+/// Two hundred fences over one map upload it once.
+#[test]
+fn cutout_maps_are_counted_as_they_are_uploaded() {
+    let map = AlphaMap::new((601, 401), WrapMode::Repeat, |_, _| 0);
+    let cut = Cutout::of(&MaterialAsset::default(), Some(Arc::new(map)));
+    let mut scene = row(200);
+    let plain = uploaded(&scene).0;
+    for run in scene.meshes.iter_mut().flat_map(|m| &mut m.runs) {
+        run.skin = Skin::Cut(cut.clone());
+    }
+    let (tree, e) = (uploaded(&scene).0, VramEstimate::of(&scene));
+    let runs = scene.meshes.len() as u64;
+    let words = 601u64 * 401 / 4 + 1 + runs * (4 + 2 * 9);
+    assert_eq!(tree - plain, 2 * 4 * (words - 1), "less the bound word");
+    assert!(e.tree >= tree, "{e:?} {tree}");
+    assert!(e.largest.1 >= 4 * words, "{:?}", e.largest);
 }

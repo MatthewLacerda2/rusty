@@ -13,7 +13,7 @@ pub(super) use levels::coarser_levels;
 
 use glam::{Vec3, Vec4};
 
-use super::bake::{pool, triangles};
+use super::bake::pool;
 use super::input::BakeScene;
 use super::progress::BakeProgress;
 use super::rays::Rays;
@@ -53,7 +53,7 @@ fn bake_probes_on(
     if positions.is_empty() {
         return Some(Vec::new());
     }
-    let rays = Rays::build(triangles(scene));
+    let rays = Rays::of(scene);
     let tracer = Tracer::new(scene, &rays);
     let paths = (settings.probe_sample_count(), settings.bounces);
     let light = |i: usize, p: Vec3| {

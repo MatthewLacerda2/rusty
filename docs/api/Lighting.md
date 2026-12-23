@@ -524,8 +524,8 @@ with it.
 
 `Lighting.BakeLightmaps()` (#438) bakes per-texel lighting for **static geometry**: bounce
 light, the sky, emissive surfaces (`Transparent` ones too), and the direct light of `Baked`
-lights (see the light **Mode** in [`Light`](Light.md)). What a surface gives by its render
-mode and `render_face` is in [`Probe`](Probe.md): the probes trace the same scene. It is the lightmap half of Generate Lighting; the
+lights (see the light **Mode** in [`Light`](Light.md)). What a surface gives, tints or lets through by its
+render mode and `render_face` is in [`Probe`](Probe.md): the probes trace the same scene. It is the lightmap half of Generate Lighting; the
 editor's button runs the same bake as its first step, in the background (#808) and
 progressively (#1970): the window stays live, a progress bar counts texels done (over
 every pass) and then the pages it encodes ("Encoding page k of n"), and **Cancel** stops
@@ -884,8 +884,8 @@ lighting settings (above), whose defaults are the ones listed here.
 - **Out of date** (Unity's Lighting window). A lightmap bake records what it read in the
   scene file's `lightmaps` block (`inputs`): each baked static mesh's world matrix and
   shape (its triangles, normals, lightmap UVs and vertex colours, its material runs and what the bake
-  reads of each material: colours, emission, alpha, the texture each map names, not a
-  texture's pixels; its Cast Shadows, Scale In Lightmap and Receive Global Illumination),
+  reads of each material: colours, emission, alpha, a Cutout's cutoff and where its map lies,
+  the texture each map names, not a texture's pixels; its Cast Shadows, Scale In Lightmap and Receive Global Illumination),
   each taken light's matrix and baked fields (type, mode, colour, intensity, range, cones,
   area size), the environment (the ambient mode and colours, the skybox path and
   procedural sky, an Ambient light), and the settings it baked with. When the scene no
