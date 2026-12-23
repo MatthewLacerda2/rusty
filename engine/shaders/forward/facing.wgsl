@@ -4,7 +4,7 @@
 #import depth
 #import forward::bindings::camera
 
-// Whether a material that draws back faces (`two_sided`: render face `Back` or `Both`) is seen
+// Whether a material that draws back faces (`two_sided`: `render_face` is `Back` or `Both`) is seen
 // here from behind, so it shades with its normal flipped, as URP's *Mirror* double-sided normal
 // mode does (`facing_normal`, `facing_tangent`). The side is read off the triangle's plane, not
 // `@builtin(front_facing)`: pipelines share a winding (`gpu::pipelines::winding`), so for a

@@ -14,6 +14,9 @@ struct DrawUniforms {
     draw_pad_b: u32,
 };
 
+const RENDER_FACE_FRONT: u32 = 0u;
+const RENDER_FACE_BOTH: u32 = 2u;
+
 // Mirrors `MaterialData` byte for byte, its `SurfaceUniform` and `MappingUniform` flat.
 struct MaterialData {
     color_tint: vec4<f32>,
@@ -30,7 +33,8 @@ struct MaterialData {
     use_cutout: u32,
     alpha_cutoff: f32,
     receive_decals: u32,
-    two_sided: u32,
+    // 1 Back.
+    render_face: u32,
     // 0 Alpha, 1 Premultiply, 2 Additive, 3 Multiply.
     blend_mode: u32,
     premultiply_diffuse: u32,

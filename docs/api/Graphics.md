@@ -1299,7 +1299,8 @@ made from the editor (a build setting, another preset) keeps it.
 `realtime_reflection_probes` is Unity's *Realtime Reflection Probes* toggle (`active`) with a
 per-frame budget (`faces_per_frame`, the face renders a frame does over every realtime probe,
 a probe's whole prefilter counting as one more): the seeded `Low`, `Medium` and `High` hold 1, 2
-and 6, not yet measured. `Graphics.SetQualityPreset("Low", { realtime_reflection_probes = {
+and 2, which keeps a sliced update near 1 ms of GPU time a frame on an RTX 2060 at 128 texels
+([*Realtime probes*](Reflection.md#realtime-probes) has the costs). `Graphics.SetQualityPreset("Low", { realtime_reflection_probes = {
 active = false } })` stops them updating on `Low` ([`Reflection`](Reflection.md#realtime-probes)).
 
 `SetQuality(name)` selects one (the editor's **Config** menu lists them too); the

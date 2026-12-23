@@ -102,6 +102,6 @@ pub(super) fn high() -> QualityValues {
         gpu_occlusion_culling: false,
         gpu_cluster_culling: false,
         texture_streaming: streaming(1024),
-        realtime_reflection_probes: probes(6),
+        realtime_reflection_probes: probes(2),
     }
 }

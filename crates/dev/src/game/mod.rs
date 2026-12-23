@@ -1,4 +1,7 @@
 mod check;
+#[cfg(test)]
+#[path = "city_pieces_tests.rs"]
+mod city_pieces_tests;
 mod generate;
 mod params;
 mod tree;

@@ -6,7 +6,7 @@
 // its local ones; lamps before emitters), the second walk drawing the pick, so a pick takes
 // the CPU's draws and lands on the CPU's source.
 
-#import rt::bake::{bake_blocked, BAKE_SEEN, BAKE_PI}
+#import rt::bake::{bake_hidden, BAKE_PI}
 #import rt::bake_rng::bake_draw
 #import rt::bake_light::{BakeLamp, lamp_arrival, lamp_received, lamp_casts, lamp_reaches, lamp_area_point, bake_luminance, bake_response, LAMP_AREA}
 #import rt::bake_area::{occluded, pair_of, Pair, NONE_LIT, BAKE_T_MIN}
@@ -173,7 +173,7 @@ fn next_event(point: vec3<f32>, normal: vec3<f32>, want_lamps: bool, want_emitte
             u2.y = bake_draw();
         }
         let a = lamp_received(lamp, point, normal, u2, 1.0, sources_half_lambert());
-        if lamp_casts(a) && !occluded(point, a) {
+        if lamp_casts(a) && !occluded(slot.index, point, a) {
             lit = pair_of(a);
         }
     } else {
@@ -186,7 +186,7 @@ fn next_event(point: vec3<f32>, normal: vec3<f32>, want_lamps: bool, want_emitte
             share = balance(chance * a.pdf, dot(normal, a.to) / BAKE_PI);
         }
         let casts = a.ok && max(max(a.lit.x, a.lit.y), a.lit.z) > 0.0;
-        if casts && !bake_blocked(point, a.to, BAKE_T_MIN, a.d, BAKE_SEEN) {
+        if casts && !bake_hidden(point, a.to, BAKE_T_MIN, a.d) {
             lit = Pair(a.lit * share, (a.to * bake_luminance(a.lit)) * share);
         }
     }

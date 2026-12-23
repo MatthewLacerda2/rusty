@@ -43,12 +43,11 @@ impl Tracer<'_> {
         };
         let (lit, dir) = match source {
             Source::Lamp(i) => {
-                let light = &self.scene.lights[i];
-                let u = match light.shape {
+                let u = match self.scene.lights[i].shape {
                     LightShape::Area(_) => Vec2::new(rng.next_f32(), rng.next_f32()),
                     _ => Vec2::ZERO,
                 };
-                self.lamp(light, point, normal, u, 1.0)
+                self.lamp(i, point, normal, u, 1.0)
             }
             Source::Emitter(k) => {
                 let u = [rng.next_f32(), rng.next_f32(), rng.next_f32()];
@@ -63,33 +62,31 @@ impl Tracer<'_> {
         (lit / chance, dir / chance)
     }
 
-    pub(super) fn lamp(
-        &self,
-        light: &BakeLight,
-        point: Vec3,
-        normal: Vec3,
-        u: Vec2,
-        weight: f32,
-    ) -> Lit {
-        self.shadowed(point, self.received(light, point, normal, u, weight))
+    pub(super) fn lamp(&self, lamp: usize, point: Vec3, normal: Vec3, u: Vec2, weight: f32) -> Lit {
+        self.shadowed(lamp, point, self.received(lamp, point, normal, u, weight))
     }
 
     pub(super) fn received(
         &self,
-        light: &BakeLight,
+        lamp: usize,
         point: Vec3,
         normal: Vec3,
         u: Vec2,
         weight: f32,
     ) -> Option<(Vec3, f32, Vec3)> {
-        arrival(light, point, u).map(|(to_light, d, received)| {
+        arrival(&self.scene.lights[lamp], point, u).map(|(to_light, d, received)| {
             let response = self.scene.diffuse.response(normal.dot(to_light));
             (to_light, d, received * response * weight)
         })
     }
 
-    pub(super) fn shadowed(&self, point: Vec3, arrived: Option<(Vec3, f32, Vec3)>) -> Lit {
-        self.visible(point, arrived, |i| self.rays.tris[i].blocks)
+    pub(super) fn shadowed(
+        &self,
+        lamp: usize,
+        point: Vec3,
+        arrived: Option<(Vec3, f32, Vec3)>,
+    ) -> Lit {
+        self.visible(point, arrived, |i| self.rays.tris[i].shades(lamp))
     }
 
     pub(super) fn unhidden(&self, point: Vec3, arrived: Option<(Vec3, f32, Vec3)>) -> Lit {

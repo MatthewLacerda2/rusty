@@ -6,12 +6,13 @@
 // atomics. Each texel's stream and sums stay with the tracer between passes, so a texel
 // draws the stream a CPU bake draws for it, `Rng::new(seed, mesh, texel)`.
 
-#import rt::bake::{bake_albedo_of, bake_closest, bake_face_of, bake_normal_of, bake_point_of, bake_run_of, bake_tris, BAKE_NONE, BAKE_SURFACE_OFFSET, BAKE_PI, BakeHit}
+#import rt::bake::{bake_albedo_of, bake_closest, bake_header, bake_normal_of, bake_point_of, bake_side, BAKE_NONE, BAKE_SURFACE_OFFSET, BAKE_PI}
 #import rt::bake_rng::{bake_seed, bake_resume, bake_kept, bake_draw, bake_cosine}
 #import rt::bake_light::{bake_luminance, LAMP_FAR}
 #import rt::bake_area::{Pair, BAKE_T_MIN}
-#import rt::bake_emit::{bake_sky, emitters, emitter_pdf}
-#import rt::bake_nee::{next_event, emitter_chance, balance}
+#import rt::bake_emit::bake_sky
+#import rt::bake_nee::next_event
+#import rt::bake_glow::{Last, glow, crossed}
 
 // `trace::INDIRECT_CLAMP` and `trace::ROULETTE`.
 const INDIRECT_CLAMP: f32 = 10.0;
@@ -44,30 +45,6 @@ struct PathTexel {
 @group(0) @binding(0) var<uniform> params: GatherParams;
 @group(0) @binding(1) var<storage, read_write> texels: array<PathTexel>;
 
-// The last next event's place and pick, which `glow` weighs a hit emitter against.
-struct Last {
-    point: vec3<f32>,
-    normal: vec3<f32>,
-    total: f32,
-    with_emitters: bool,
-};
-
-// `Tracer::glow`: what a bounce ray sees of the emitter it lands on, weighed against the
-// chance the last next event had of picking it.
-fn glow(hit: BakeHit, last: Last, dir: vec3<f32>) -> vec3<f32> {
-    let k = bake_run_of(hit).emitter;
-    if k == BAKE_NONE {
-        return vec3<f32>(0.0);
-    }
-    let face = bake_face_of(hit);
-    let len = length(face);
-    let unit = select(vec3<f32>(0.0), face / len, len > 0.0 && len <= 3.40282347e38);
-    let cos_emit = -dot(dir, unit);
-    let chance = emitter_chance(k, last.point, last.normal, last.total, last.with_emitters);
-    let light = chance * emitter_pdf(k, distance(bake_point_of(hit), last.point), cos_emit);
-    return emitters[k].radiance * balance(dot(last.normal, dir) / BAKE_PI, light);
-}
-
 fn clamp_indirect(radiance: vec3<f32>) -> vec3<f32> {
     let peak = max(max(radiance.x, radiance.y), radiance.z);
     return select(radiance, radiance * (INDIRECT_CLAMP / peak), peak > INDIRECT_CLAMP);
@@ -96,14 +73,18 @@ fn path(start: vec3<f32>, start_normal: vec3<f32>) -> Pair {
             first = dir;
         }
         let hit = bake_closest(origin, dir, BAKE_T_MIN, LAMP_FAR);
+        if bake_header.glowing != 0u {
+            radiance += throughput * crossed(origin, dir, hit.t, last);
+        }
         if hit.at == BAKE_NONE {
             radiance += throughput * bake_sky(dir);
             break;
         }
-        if dot(bake_face_of(hit), dir) >= 0.0 {
+        let side = bake_side(hit, dir);
+        if side == 0.0 {
             break;
         }
-        let hit_normal = bake_normal_of(hit);
+        let hit_normal = bake_normal_of(hit) * side;
         let point = bake_point_of(hit) + hit_normal * BAKE_SURFACE_OFFSET;
         let albedo = bake_albedo_of(hit);
         radiance += throughput * glow(hit, last, dir);

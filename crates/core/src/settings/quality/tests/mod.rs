@@ -135,7 +135,7 @@ fn the_probe_budget_is_seeded_and_read_over_medium() {
         .map(|p| p.values.realtime_reflection_probes)
         .map(|r| (r.active, r.faces_per_frame))
         .collect();
-    assert_eq!(seeded, [(true, 1), (true, 2), (true, 6)]);
+    assert_eq!(seeded, [(true, 1), (true, 2), (true, 2)]);
     let text = r#"{ "presets": [ { "name": "Off",
         "realtime_reflection_probes": { "active": false } } ] }"#;
     let presets: QualityPresets = serde_json::from_str(text).unwrap();

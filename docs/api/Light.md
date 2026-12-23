@@ -161,6 +161,12 @@ whether it bounces, emits and is lightmapped.
   lightmapped. An `Off` glowing sign still lights the wall beside it.
 - `"ShadowsOnly"` blocks light, but nothing sees it: it bounces nothing, emits
   nothing, gets no lightmap and is left out of the reflection captures.
+- **The lamp's own mesh** (a static mesh on the entity that carries the `Light`, a bulb
+  round its lamp) never blocks that light in a bake, and blocks every other. It bounces
+  and emits as any mesh does, so an emissive bulb adds its emission to the `Light`'s, as in
+  Unity: leave the bulb's emission low, or the lamp's intensity, where the two should be one
+  light. It draws unlit and so gets no lightmap. A lamp drawn live is still shadowed by its
+  own opaque mesh: set that mesh's Cast Shadows to `"Off"`.
 - The editor picks and outlines by what is drawn: clicking a `"ShadowsOnly"` mesh in
   the viewport selects nothing, and selecting it in the hierarchy draws no outline.
 
@@ -274,8 +280,8 @@ whether it is drawn live:
   - **Grazing light weakens it.** A lamp within about 6° of a surface's plane gives
     a fraction of its live highlight (a lamp 0.5 m over a polished floor, 8 m off,
     about 62%; a sun 2° up, about 35%).
-  - **A two-sided surface's back face** shows its front's baked light (the bake
-    lights the front only) and no highlight.
+  - **A `Both` surface's back face** shows its front's baked light (a lightmap holds one
+    side) and no highlight. A `Back` surface is baked on the side it draws, highlight included.
   - **Its sharpness is the live one's.** The direction page is stored uncompressed
     (RGBA8), so between texels a lamp's direction is rebuilt to well under a degree,
     and a polished surface's highlight is as round and as sharp baked as live, at 8

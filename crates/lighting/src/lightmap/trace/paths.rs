@@ -155,16 +155,19 @@ impl Tracer<'_> {
         rng: &mut Rng,
         picks: &mut Picks,
     ) -> Vec3 {
-        let Some(hit) = self.rays.closest(point, dir, T_MIN, f32::MAX) else {
-            return self.sky(dir);
+        let hit = self.rays.closest(point, dir, T_MIN, f32::MAX);
+        let crossed = self.crossed(point, dir, &hit, SPHERE_PDF, |k| lamps.chance(k));
+        let crossed = crossed.unwrap_or(Vec3::ZERO);
+        let Some(hit) = hit else {
+            return crossed + self.sky(dir);
         };
         let Some((at, normal, albedo)) = self.surface(&hit, dir) else {
-            return Vec3::ZERO;
+            return crossed;
         };
         let glow = self.glow(&hit, point, dir, SPHERE_PDF, |k| lamps.chance(k));
         let lit = self.next_event(at, normal, (true, bounces > 1), rng, picks);
         let (further, _) = self.walk((at, normal, albedo), 1..bounces, rng, picks);
-        glow + clamp_indirect(albedo * lit.0 / PI + further)
+        crossed + glow + clamp_indirect(albedo * lit.0 / PI + further)
     }
 }
 
