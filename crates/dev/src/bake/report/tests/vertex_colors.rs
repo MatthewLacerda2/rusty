@@ -63,10 +63,11 @@ fn a_see_through_walls_alpha_and_uvs_move_the_reports_that_read_them() {
         scene.materials.insert("m".into(), m);
         let worn = MaterialComponent::new("m");
         scene.world.set_material(wall, Some(worn));
-        let white = lightmaps_print(&scene);
+        paint(&mut scene, wall, [255, 255, 255, 200]);
+        let fainter = lightmaps_print(&scene);
         paint(&mut scene, wall, [255, 255, 255, 9]);
         let faded = (lightmaps_print(&scene), scene_fingerprint(&scene));
-        assert_eq!(faded.0 != white, mode != RenderMode::Opaque, "{mode:?}");
+        assert_eq!(faded.0 != fainter, mode != RenderMode::Opaque, "{mode:?}");
         let mut mesh = scene.world.mesh_mut(wall).expect("a box");
         let mut vertices = mesh.vertices.to_vec();
         vertices.iter_mut().for_each(|v| v.tex_coords[0] += 0.5);

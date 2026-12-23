@@ -33,7 +33,7 @@ pub(super) fn pane(y: f32, opacity: f32, multiplies: bool) -> BakeMesh {
     m
 }
 
-fn lamp(shape: LightShape) -> BakeLight {
+pub(super) fn lamp(shape: LightShape) -> BakeLight {
     BakeLight {
         shape,
         radiance: Vec3::splat(5.0),
@@ -98,27 +98,6 @@ fn a_pane_tints_a_lamps_light_and_dims_its_shadowmask() {
         let off = texel.mask.x - rusty_core::color::luminance(through);
         assert!(off.abs() < 1e-5, "{}", texel.mask);
     }
-}
-
-/// The panel is first probed at a few points, and may pass for neither all lit nor all hidden.
-#[test]
-fn a_pane_over_part_of_an_area_light_tints_that_part() {
-    let area = LightShape::Area(AreaShape {
-        center: Vec3::Y * 4.0,
-        right: Vec3::X * 2.0,
-        up: Vec3::Z * 2.0,
-        forward: Vec3::NEG_Y,
-        range: 20.0,
-    });
-    let clear = lit(&scene(Vec::new(), vec![lamp(area)], 0.0)).0;
-    let mut half = pane(2.0, 0.4, false);
-    half.positions.iter_mut().for_each(|p| p.x = p.x.max(0.0));
-    let (whole, half) = (
-        lit(&scene(vec![pane(2.0, 0.4, false)], vec![lamp(area)], 0.0)).0,
-        lit(&scene(vec![half], vec![lamp(area)], 0.0)).0,
-    );
-    near(whole.direct, clear.direct * THROUGH, "whole");
-    near(half.direct, clear.direct * (THROUGH + 1.0) * 0.5, "half");
 }
 
 #[test]

@@ -121,15 +121,15 @@ fn of_two_layers_the_more_solid_one_decides() {
 #[test]
 fn a_map_larger_than_a_bake_keeps_the_share_of_its_holes() {
     let read = Cell::new(0);
-    let stripes = |x: u32, _| {
+    let far_side = |x: u32, _| {
         read.set(read.get() + 1);
-        if x % 10 < 3 {
-            0
-        } else {
+        if x < 2100 {
             255
+        } else {
+            0
         }
     };
-    let map = AlphaMap::new((3000, 2), WrapMode::Repeat, stripes);
+    let map = AlphaMap::new((3000, 2), WrapMode::Repeat, far_side);
     assert_eq!((map.width, map.height, read.get()), (1024, 2, 2048));
     let holes = map.texels.iter().filter(|&&a| a == 0).count() as f32;
     assert!((holes / 2048.0 - 0.3).abs() < 0.01, "{holes}");

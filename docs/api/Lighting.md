@@ -712,7 +712,8 @@ lighting settings (above), whose defaults are the ones listed here.
   floor's lit part beyond the roof. `render_face = "Both"` changes nothing here: such a
   sheet bounces and emits from its back, but the back still counts as one, so that a closed
   `Both` prop (what a glTF marked `doubleSided` imports as) marks the texels inside it like
-  any other. Close such geometry (a box, not a plane), or lower the tolerance for that
+  any other, and what is left of a one-sheet `Cutout` (a fence laid flat) counts too, though
+  its holes do not. Close such geometry (a box, not a plane), or lower the tolerance for that
   scene. A
   chart with no valid texel at all (a box's face resting on a floor or against a
   neighbour, which is ordinary content) is filled from the charts beside it, as

@@ -164,6 +164,8 @@ mod sliver_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tinted_area_tests;
+#[cfg(test)]
 mod unread_tests;
 #[cfg(test)]
 mod validity_tests;
