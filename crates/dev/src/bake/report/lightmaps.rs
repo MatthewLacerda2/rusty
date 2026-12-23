@@ -4,6 +4,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use super::{entity_name, point, secs, Kind, Report, Stages};
+use crate::bake::denoise::device::Used;
 use crate::bake::lightmap::{EncodedPages, Ran};
 use crate::bake::progress::MeshTime;
 use rusty_components::ReceiveGi;
@@ -15,6 +16,8 @@ use rusty_scene::Scene;
 pub struct Measured {
     pub times: Vec<MeshTime>,
     pub denoised: Option<(u64, Duration)>,
+    /// The device `denoised` ran on.
+    pub denoiser: Option<Used>,
     pub peak_memory: Option<u64>,
     pub ran: Ran,
 }
@@ -42,9 +45,10 @@ pub fn report(
         .zip(&texels_lit)
         .enumerate()
         .map(|(i, (l, &t))| light(i, l, t));
-    let denoise = measured
-        .denoised
-        .map(|(charts, busy)| json!({ "charts": charts, "seconds": secs(busy) }));
+    let denoise = (measured.denoised.zip(measured.denoiser.as_ref())).map(|((charts, busy), on)| {
+        let device = if on.gpu { "GPU" } else { "CPU" };
+        json!({ "charts": charts, "seconds": secs(busy), "device": device, "fallback": on.fallback })
+    });
     let ran = &measured.ran;
     let (tracer, threads) = match ran.gpu {
         Some(_) => ("GPU", json!("gpu")),

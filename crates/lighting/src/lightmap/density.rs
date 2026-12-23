@@ -2,7 +2,7 @@
 
 use glam::Vec3;
 use rusty_asset::MapRef;
-use rusty_components::MeshComponent;
+use rusty_components::{MeshComponent, ReceiveGi};
 use rusty_scene::lighting::settings::BakeSettings;
 use rusty_scene::Scene;
 
@@ -59,7 +59,11 @@ impl BakeMesh {
             runs,
             cast_shadows: mesh.cast_shadows,
             scale_in_lightmap: mesh.scale_in_lightmap,
-            receive_gi: mesh.receive_gi,
+            // A light's own mesh draws unlit, so it would never read a lightmap.
+            receive_gi: match scene.world.has_light(id) {
+                true => ReceiveGi::LightProbes,
+                false => mesh.receive_gi,
+            },
             ..Default::default()
         }
     }

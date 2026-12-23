@@ -35,7 +35,7 @@ pub(super) fn baked() -> (Scene, [u32; 3]) {
     (scene, [floor, crate_, lamp])
 }
 
-fn bake(scene: &mut Scene) {
+pub(super) fn bake(scene: &mut Scene) {
     let inputs = BakedInputs::of(scene, &scene.lighting_settings.lightmaps);
     scene.lightmaps.inputs = inputs;
 }

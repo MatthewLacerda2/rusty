@@ -23,6 +23,7 @@ pub struct VramEstimate {
     pub lights: u64,
     pub texels: u64,
     pub device: u64,
+    pub denoiser: u64,
     /// The largest buffer, but for the nodes: their count is only bounded.
     pub largest: (&'static str, u64),
 }
@@ -63,33 +64,35 @@ impl VramEstimate {
                 + size(chunk, size_of::<Lit>())
                 + 2 * size(chunk, size_of::<PathTexel>()),
             device: DEVICE,
+            denoiser: 0,
             largest: largest.unwrap_or_default(),
         }
     }
 
     pub fn peak(&self) -> u64 {
-        self.tree + self.lights + self.texels + self.device
+        self.tree + self.lights + self.texels + self.device + self.denoiser
     }
 
     /// Most first.
-    pub fn rows(&self) -> [(&'static str, u64); 4] {
+    pub fn rows(&self) -> [(&'static str, u64); 5] {
         let mut rows = [
             ("the scene's ray tree", self.tree),
             ("lights and emitters", self.lights),
             ("a pass's texels", self.texels),
             ("the driver", self.device),
+            ("the denoiser", self.denoiser),
         ];
         rows.sort_by_key(|r| std::cmp::Reverse(r.1));
         rows
     }
 }
 
-/// Each occluding run's triangles, and whether it glows.
+/// Each traced run's triangles, and whether it glows.
 fn run_triangles(mesh: &BakeMesh) -> impl Iterator<Item = (u64, bool)> + '_ {
     let end = mesh.indices.len() as u32;
     let starts = std::iter::once(0).chain(mesh.runs.iter().map(|r| r.end));
     (starts.zip(&mesh.runs))
-        .filter(|(_, run)| run.occludes)
+        .filter(|(_, run)| run.occludes || run.emits())
         .map(move |(start, run)| {
             let count = run.end.min(end).saturating_sub(start).div_ceil(3);
             (u64::from(count), run.emissive != Vec3::ZERO)

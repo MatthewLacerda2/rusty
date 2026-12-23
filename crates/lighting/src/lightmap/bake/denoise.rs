@@ -22,6 +22,10 @@ pub trait LightmapDenoiser: Send + Sync {
         directional: bool,
         charts_left: usize,
     ) -> Result<(), String>;
+
+    /// The bake gave up its GPU and begins again on the CPU: what an implementation took of
+    /// the GPU's goes with it.
+    fn bake_restarted_on_cpu(&self) {}
 }
 
 #[derive(Clone, Copy)]

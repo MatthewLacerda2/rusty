@@ -14,6 +14,7 @@ pub use channels::{assign_channels, MaskChannels, MASK_CHANNELS};
 use super::input::BakeScene;
 use area::AreaShape;
 use rusty_components::{LightMode, LightType};
+use rusty_core::collections::Map;
 use rusty_scene::Scene;
 
 #[derive(Clone, Copy, Debug)]
@@ -84,6 +85,7 @@ impl BakeScene {
 
     fn gather_lights_with(&mut self, scene: &Scene, shadowmask: MaskChannels) {
         self.shadowmask = shadowmask;
+        let mut own = Map::default();
         for id in scene.world.ids_with_light() {
             if !scene.world.is_active_in_hierarchy(id) {
                 continue;
@@ -115,6 +117,7 @@ impl BakeScene {
             };
             let mode = light.effective_mode();
             if mode.bakes_indirect() {
+                own.insert(id, self.lights.len() as u32);
                 self.lights.push(BakeLight {
                     shape,
                     radiance: light.color * light.intensity,
@@ -122,6 +125,9 @@ impl BakeScene {
                     mask_channel: self.shadowmask.channels.get(&id).copied(),
                 });
             }
+        }
+        for mesh in &mut self.meshes {
+            mesh.lamp = own.get(&mesh.entity).copied();
         }
     }
 }

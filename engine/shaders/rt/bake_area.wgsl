@@ -4,7 +4,7 @@
 // shadow ray, and an Area light's strata, probed and checked (`trace::check`). Draws from
 // `rt::bake_rng`'s private stream, as the CPU draws from the texel's `Rng`.
 
-#import rt::bake::{bake_blocked, BAKE_BLOCKS}
+#import rt::bake::bake_shaded
 #import rt::bake_rng::{bake_jitter, bake_below}
 #import rt::bake_light::{BakeLamp, Arrived, lamp_received, lamp_casts, bake_luminance}
 
@@ -22,8 +22,9 @@ const VERDICT_CAST: u32 = 0u;
 const VERDICT_LIT: u32 = 1u;
 const VERDICT_HIDDEN: u32 = 2u;
 
-fn occluded(point: vec3<f32>, a: Arrived) -> bool {
-    return bake_blocked(point, a.to, BAKE_T_MIN, a.d, BAKE_BLOCKS);
+// Whether `a`, the light of the lamp at `at`, is stopped on its way to `point`.
+fn occluded(at: u32, point: vec3<f32>, a: Arrived) -> bool {
+    return bake_shaded(at, point, a.to, BAKE_T_MIN, a.d);
 }
 
 // A light's share of one texel: its light and its direction weighted by luminance.
@@ -45,6 +46,7 @@ fn pair_add(x: Pair, y: Pair) -> Pair {
 // `Tracer::own_lamp`: shadowed by what blocks.
 fn own_lamp(
     lamp: BakeLamp,
+    at: u32,
     point: vec3<f32>,
     normal: vec3<f32>,
     u: vec2<f32>,
@@ -52,7 +54,7 @@ fn own_lamp(
     half: bool,
 ) -> Pair {
     let a = lamp_received(lamp, point, normal, u, weight, half);
-    if lamp_casts(a) && !occluded(point, a) {
+    if lamp_casts(a) && !occluded(at, point, a) {
         return pair_of(a);
     }
     return NONE_LIT;
@@ -75,6 +77,7 @@ fn cell_point(k: u32, m: u32, j: vec2<f32>) -> vec2<f32> {
 // One Area light at one texel: `own::Set`.
 struct Set {
     lamp: BakeLamp,
+    at: u32,
     point: vec3<f32>,
     normal: vec3<f32>,
     m: u32,
@@ -98,7 +101,7 @@ fn probe_ray(s: Set, u: vec2<f32>, counts: bool) {
     if !lamp_casts(a) {
         return;
     }
-    if occluded(s.point, a) {
+    if occluded(s.at, s.point, a) {
         blocked += 1u;
         return;
     }
@@ -209,7 +212,7 @@ fn unshadowed(s: Set, u: vec2<f32>) -> Pair {
 
 fn blocked_at(s: Set, u: vec2<f32>) -> bool {
     let a = received(s, u);
-    return a.ok && occluded(s.point, a);
+    return a.ok && occluded(s.at, s.point, a);
 }
 
 // `Tracer::rest`: every cell the probe left, by its verdict; a check that disagrees casts
@@ -231,7 +234,7 @@ fn rest(s: Set, first: u32, probed: bool) -> Pair {
         let u = cell_point(k, s.m, bake_jitter());
         var p = NONE_LIT;
         if verdict == VERDICT_CAST {
-            p = own_lamp(s.lamp, s.point, s.normal, u, s.weight, s.half);
+            p = own_lamp(s.lamp, s.at, s.point, s.normal, u, s.weight, s.half);
         } else {
             let seen = verdict == VERDICT_LIT;
             let checked = checks[block].x == k || checks[block].y == k;
@@ -265,13 +268,14 @@ fn probes(m: u32) -> bool {
 // are cells enough.
 fn area(
     lamp: BakeLamp,
+    at: u32,
     point: vec3<f32>,
     normal: vec3<f32>,
     m: u32,
     half: bool,
     probe: bool,
 ) -> Pair {
-    let s = Set(lamp, point, normal, m, 1.0 / f32(m * m), half);
+    let s = Set(lamp, at, point, normal, m, 1.0 / f32(m * m), half);
     if !probe || !probes(m) {
         return rest(s, VERDICT_CAST, false);
     }

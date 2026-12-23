@@ -16,7 +16,6 @@ pub mod reach;
 pub fn bakes_mesh(scene: &crate::Scene, id: u32) -> bool {
     scene.world.is_active_in_hierarchy(id)
         && scene.world.is_static(id)
-        && !scene.world.has_light(id)
         && scene.world.mesh(id).is_some_and(|m| !m.is_skinned())
 }
 

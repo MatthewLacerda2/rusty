@@ -14,17 +14,21 @@ use super::build::{build, Node, TRIANGLES};
 use super::gpu::{fits, Refused};
 use crate::gpu::layout_entries::{storage_entry, uniform_entry};
 use crate::gpu::ops::CountedDevice as _;
-use rusty_lighting::lightmap::{source_table, triangles, BakeScene, NO_EMITTER};
+use rusty_lighting::lightmap::{source_table, triangles, BakeMesh, BakeRun, BakeScene, NO_EMITTER};
 
 /// `rt::bake`'s bind group index.
 pub const GROUP: u32 = 1;
-/// `rt/bake.wgsl`'s `BAKE_SEEN` and `BAKE_BLOCKS`.
+/// `rt/bake.wgsl`'s `BAKE_SEEN`, `BAKE_BLOCKS` and `BAKE_GLOWS`.
 pub const SEEN: u32 = 1 << 30;
 pub const BLOCKS: u32 = 1 << 31;
-const RUN: u32 = SEEN - 1;
+pub const GLOWS: u32 = 1 << 29;
+const RUN: u32 = GLOWS - 1;
+/// `RUN_TWO_SIDED`.
+const TWO_SIDED: u32 = 1;
 const NONE: u32 = u32::MAX;
 
-/// `word`: the run, [`SEEN`], [`BLOCKS`]; `tri`: its place in `lightmap::triangles`.
+/// `word`: the run, [`SEEN`], [`BLOCKS`], [`GLOWS`]; `tri`: its place in `lightmap::triangles`;
+/// `lamp`: `Tri::lamp`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct BakeTri {
@@ -33,14 +37,14 @@ pub(crate) struct BakeTri {
     pub b: [f32; 3],
     pub tri: u32,
     pub c: [f32; 3],
-    pub pad: u32,
+    pub lamp: u32,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct BakeRunData {
     pub albedo: [f32; 3],
-    pub pad_a: f32,
+    pub flags: u32,
     pub emission: [f32; 3],
     /// Its place in `lightmap::SourceTable::emitters`, or `lightmap::NO_EMITTER`.
     pub emitter: u32,
@@ -59,7 +63,8 @@ pub(crate) struct Corner {
 struct Header {
     root: u32,
     tris: u32,
-    pad: [u32; 2],
+    glowing: u32,
+    pad: u32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -83,27 +88,23 @@ impl BakeTree {
         let mut runs = Vec::new();
         for (m, mesh) in scene.meshes.iter().enumerate() {
             base.push(runs.len() as u32);
-            let emitter = |r: usize| run_emitters.get(m).and_then(|e| e.get(r).copied());
-            runs.extend(mesh.runs.iter().enumerate().map(|(r, run)| BakeRunData {
-                albedo: run.albedo.to_array(),
-                emission: run.emissive.to_array(),
-                emitter: emitter(r).unwrap_or(NO_EMITTER),
-                ..Default::default()
-            }));
+            runs.extend(run_data(mesh, run_emitters.get(m)));
         }
         assert!(runs.len() <= RUN as usize, "a bake's runs fit the run bits");
         let soup = triangles(scene);
         let tri = |(i, t): (usize, &rusty_lighting::lightmap::Tri)| {
             let mesh = &scene.meshes[t.mesh as usize];
             let run = base[t.mesh as usize] + mesh.run_index(t.first) as u32;
-            let flags = (u32::from(t.seen) * SEEN) | (u32::from(t.blocks) * BLOCKS);
+            let flags = (u32::from(t.seen) * SEEN)
+                | (u32::from(t.blocks) * BLOCKS)
+                | (u32::from(t.glows) * GLOWS);
             BakeTri {
                 a: t.a.to_array(),
                 word: run | flags,
                 b: (t.a + t.e1).to_array(),
                 tri: i as u32,
                 c: (t.a + t.e2).to_array(),
-                pad: 0,
+                lamp: t.lamp,
             }
         };
         let tris: Vec<BakeTri> = soup.iter().enumerate().map(tri).collect();
@@ -119,7 +120,8 @@ impl BakeTree {
         let header = Header {
             root: if nodes.is_empty() { NONE } else { 0 },
             tris: tris.len() as u32,
-            pad: [0; 2],
+            glowing: soup.iter().filter(|t| t.glows).count() as u32,
+            pad: 0,
         };
         Self {
             header,
@@ -146,6 +148,20 @@ impl BakeTree {
             ),
         ]
     }
+}
+
+fn run_data<'a>(
+    mesh: &'a BakeMesh,
+    emitters: Option<&'a Vec<u32>>,
+) -> impl Iterator<Item = BakeRunData> + 'a {
+    let emitter = move |r: usize| emitters.and_then(|e| e.get(r).copied());
+    let data = move |(r, run): (usize, &BakeRun)| BakeRunData {
+        albedo: run.albedo.to_array(),
+        emission: run.emissive.to_array(),
+        emitter: emitter(r).unwrap_or(NO_EMITTER),
+        flags: u32::from(run.two_sided) * TWO_SIDED,
+    };
+    mesh.runs.iter().enumerate().map(data)
 }
 
 fn corners(scene: &BakeScene, soup: &[rusty_lighting::lightmap::Tri]) -> Vec<[Corner; 3]> {
