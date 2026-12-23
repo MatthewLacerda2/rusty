@@ -6,7 +6,7 @@ use super::estimate::VramEstimate;
 use super::sources::picked;
 use rusty_asset::sidecar::WrapMode;
 use rusty_components::MaterialAsset;
-use rusty_lighting::lightmap::{source_table, AlphaMap, BakeScene, Cutout, Skin};
+use rusty_lighting::lightmap::{source_table, AlphaMap, BakeScene, Cutout, Paint, Skin};
 
 /// The upload's bytes, resident and staged.
 fn uploaded(scene: &BakeScene) -> (u64, u64) {
@@ -106,4 +106,18 @@ fn cutout_maps_are_counted_as_they_are_uploaded() {
     assert_eq!(tree - plain, 2 * 4 * (words - 1), "less the bound word");
     assert!(e.tree >= tree, "{e:?} {tree}");
     assert!(e.largest.1 >= 4 * words, "{:?}", e.largest);
+}
+
+#[test]
+fn shader_colours_are_counted_as_they_are_uploaded() {
+    let paint = Arc::new(Paint::of(&[4, 4], &[Default::default(); 20]));
+    let mut scene = row(200);
+    let plain = uploaded(&scene).0;
+    for run in scene.meshes.iter_mut().flat_map(|m| &mut m.runs) {
+        run.paint = Some(paint.clone());
+    }
+    let (tree, e) = (uploaded(&scene).0, VramEstimate::of(&scene));
+    let words = scene.meshes.len() as u64 * 2 * (2 + 20);
+    assert_eq!(tree - plain, 2 * 4 * (words - 1), "less the bound word");
+    assert!(e.tree >= tree, "{e:?} {tree}");
 }

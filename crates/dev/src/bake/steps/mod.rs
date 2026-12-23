@@ -85,7 +85,7 @@ impl LightingBake {
     }
 
     fn on(
-        renderer: Option<Renderer>,
+        mut renderer: Option<Renderer>,
         scene: &Scene,
         scene_path: Option<&str>,
         planned: PlannedProbes,
@@ -97,7 +97,7 @@ impl LightingBake {
         report.ran_reflection_bake = planned.reflections.is_empty() || renderer.is_some();
         let default = scene.lighting_settings.reflections.resolution;
         Ok(Self {
-            trace: ProbeTrace::start(scene, &planned.light)?,
+            trace: ProbeTrace::start(scene, &planned.light, renderer.as_mut())?,
             said: planned.light.is_empty(),
             light: planned.light,
             renderer,

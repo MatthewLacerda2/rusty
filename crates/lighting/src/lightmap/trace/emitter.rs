@@ -1,7 +1,10 @@
+use std::sync::Arc;
+
 use glam::Vec3;
 
 use super::super::input::BakeScene;
 use super::super::lights::area::EMIT_OFFSET;
+use super::super::paint::Paint;
 use super::super::skin::CutTri;
 use rusty_components::FALLOFF_EPSILON_SQ;
 use rusty_core::color::luminance;
@@ -21,7 +24,9 @@ pub(super) struct EmitTri {
 
 #[derive(Clone, Debug)]
 pub(super) struct Emitter {
+    /// Its paint's average.
     pub radiance: Vec3,
+    paint: Option<Arc<Paint>>,
     pub tris: Vec<EmitTri>,
     pub area: f32,
     pub lo: Vec3,
@@ -51,6 +56,7 @@ pub(super) fn emitters(scene: &BakeScene) -> (Vec<Emitter>, Vec<Vec<u32>>) {
             }
             let mut e = Emitter {
                 radiance: run.emissive,
+                paint: run.paint.clone(),
                 tris: Vec::new(),
                 area: 0.0,
                 lo: Vec3::INFINITY,
@@ -117,8 +123,8 @@ impl Emitter {
         (centre, (self.hi - self.lo).length() * 0.5 + near)
     }
 
-    pub(super) fn radiance(&self) -> Vec3 {
-        self.radiance
+    pub(super) fn radiance(&self, nth: u32, u: f32, v: f32) -> Vec3 {
+        (self.paint.as_ref()).map_or(self.radiance, |p| p.emission(nth, u, v))
     }
 
     pub(super) fn pdf(&self, d: f32, cos_emit: f32) -> f32 {
@@ -134,17 +140,17 @@ impl Emitter {
         normal: Vec3,
         u: [f32; 3],
     ) -> Option<(Vec3, f32, Vec3, f32)> {
-        let (dir, d, cos_emit) = self.aim(point, u)?;
+        let (dir, d, cos_emit, radiance) = self.aim(point, u)?;
         let cos_recv = dir.dot(normal);
         if cos_recv <= 0.0 {
             return None;
         }
         let scale = cos_emit * cos_recv * self.area / (d * d).max(FALLOFF_EPSILON_SQ);
-        Some((dir, d, self.radiance * scale, self.pdf(d, cos_emit)))
+        Some((dir, d, radiance * scale, self.pdf(d, cos_emit)))
     }
 
-    /// The direction, distance and emitting cosine to a point drawn over its area.
-    pub(super) fn aim(&self, point: Vec3, u: [f32; 3]) -> Option<(Vec3, f32, f32)> {
+    /// The direction, distance, emitting cosine and radiance of a point on it.
+    pub(super) fn aim(&self, point: Vec3, u: [f32; 3]) -> Option<(Vec3, f32, f32, Vec3)> {
         let at = u[0] * self.area;
         let k = self
             .tris
@@ -170,6 +176,6 @@ impl Emitter {
         }
         let dir = offset / d;
         let cos_emit = -dir.dot(normal);
-        (cos_emit > 0.0).then_some((dir, d, cos_emit))
+        (cos_emit > 0.0).then(|| (dir, d, cos_emit, self.radiance(t.nth, s, r)))
     }
 }

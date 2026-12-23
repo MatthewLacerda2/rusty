@@ -4,6 +4,7 @@
 #[cfg(feature = "dev")]
 pub mod backend;
 mod cuts;
+mod paints;
 #[cfg(test)]
 mod probe;
 mod runs;
@@ -80,8 +81,9 @@ impl BakeTree {
 
     /// `run_emitters` is `lightmap::SourceTable::run_emitters`.
     pub fn with_emitters(scene: &BakeScene, run_emitters: &[Vec<u32>]) -> Self {
-        let (cuts, soup) = (Cuts::of(scene), triangles(scene));
-        let (base, runs) = runs::flat(scene, &soup, run_emitters, &cuts);
+        let (mut cuts, soup) = (Cuts::of(scene), triangles(scene));
+        let paints = paints::pack(scene, &mut cuts.words);
+        let (base, runs) = runs::flat(scene, &soup, run_emitters, (&cuts.runs, &paints));
         let tri = |(i, t): (usize, &rusty_lighting::lightmap::Tri)| {
             let mesh = &scene.meshes[t.mesh as usize];
             let run = base[t.mesh as usize] + mesh.run_index(t.first) as u32;
@@ -140,7 +142,10 @@ impl BakeTree {
                 "corners",
                 bytes(self.corners.len(), size_of::<[Corner; 3]>()),
             ),
-            ("cutout maps", bytes(self.cuts.len(), size_of::<u32>())),
+            (
+                "cutout maps and shader colours",
+                bytes(self.cuts.len(), size_of::<u32>()),
+            ),
         ]
     }
 }
