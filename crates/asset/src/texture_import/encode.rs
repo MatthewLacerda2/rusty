@@ -138,7 +138,7 @@ impl Cores {
     }
 }
 
-fn compress(
+pub(super) fn compress(
     level: &RgbaImage,
     variant: CompressionVariant,
     format: BlockFormat,
