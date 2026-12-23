@@ -113,12 +113,14 @@ impl RenderScene {
             }
         };
         ids.extend(gathering.index.unanswered());
+        // Overlapping volumes each name what they share: once is enough to look it up.
+        ids.sort_unstable();
+        ids.dedup();
         let mut near: Vec<(u32, &RenderObject)> = ids
             .into_iter()
             .filter_map(|id| self.objects.get(&id).map(|o| (id, o)))
             .collect();
         near.sort_unstable_by_key(|(_, o)| o.seq);
-        near.dedup_by_key(|(id, _)| *id);
         near
     }
 

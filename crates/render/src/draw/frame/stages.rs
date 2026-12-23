@@ -35,7 +35,9 @@ pub(super) fn realtime_probes(r: &mut Renderer, _: &mut RenderView, ctx: &mut Fr
     if ctx.capture {
         return;
     }
+    r.lap("prepare");
     r.refresh_realtime_probes(ctx.scene, ctx.camera.position);
+    r.lap("realtime_probes");
 }
 
 pub(super) fn lightmaps(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
@@ -105,7 +107,7 @@ pub(super) fn shadows(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCt
     let base = &ctx.screen.cameras[0];
     let lod = LodSelection::for_camera(ctx.scene, base);
     let commands = ctx.commands.as_mut().expect("opened above");
-    let at = (base, view.aspect());
+    let at = (base, view.aspect(), ctx.capture);
     r.run_shadow_passes(commands, ctx.scene, at, (&settings, &lod));
     if !ctx.capture {
         r.lap("shadows");
@@ -140,7 +142,7 @@ pub(super) fn cameras(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCt
         entities: &ctx.screen.entities,
         base_id: ctx.screen.base_id,
         post,
-        output: ctx.scaled.as_ref().unwrap_or(ctx.output),
+        output: ctx.scaled.as_ref().or(ctx.output),
         editor_mode: ctx.editor_mode,
         full_post_fx: full,
         motion_frames: 1,
@@ -152,7 +154,8 @@ pub(super) fn cameras(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCt
 
 pub(super) fn screen(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
     let commands = ctx.take();
-    let outputs = (ctx.scaled.as_ref(), ctx.output);
+    let output = ctx.output.expect("a frame draws to an output");
+    let outputs = (ctx.scaled.as_ref(), output);
     r.finish_screen(commands, view, outputs, ctx.editor_mode);
 }
 
@@ -171,14 +174,15 @@ pub(super) fn capture_camera(r: &mut Renderer, view: &mut RenderView, ctx: &mut 
         entities: &ctx.screen.entities,
         base_id: None,
         post: Default::default(),
-        output: ctx.output,
+        output: None,
         editor_mode: false,
         full_post_fx: false,
         motion_frames: 1,
         // A capture lights what it bakes, whatever any camera's mode.
         view_mode: Default::default(),
     };
-    r.draw_stack(view, ctx.scene, (pass, commands)).send();
+    let commands = r.draw_stack(view, ctx.scene, (pass, commands));
+    ctx.commands = Some(commands);
 }
 
 pub(super) fn counters(r: &mut Renderer, view: &mut RenderView, _: &mut FrameCtx) {

@@ -46,7 +46,12 @@ impl Renderer {
         taa::upscales(view, taa_on)
     }
 
-    pub(crate) fn draw_game_gizmos(&self, view: &mut RenderView, ctx: &mut CameraCtx) {
+    pub(crate) fn draw_game_gizmos(
+        &self,
+        view: &mut RenderView,
+        ctx: &mut CameraCtx,
+        output: &wgpu::TextureView,
+    ) {
         let stack = ctx.stack;
         if self.gizmos_upscaled(view, ctx) {
             if !view.gizmo_upscale_told {
@@ -72,7 +77,7 @@ impl Renderer {
         let (camera, queue) = (&self.camera_buffer, &self.queue);
         camera.record((queue, ctx.commands.encoder()), Slot::GizmoBase, &uniform);
         let overlays = self.precreate_game_overlays(ctx.scene, base.position);
-        self.draw_overlay_pass(ctx.commands.encoder(), &overlays, stack.output, depth);
+        self.draw_overlay_pass(ctx.commands.encoder(), &overlays, output, depth);
         camera.record(
             (queue, ctx.commands.encoder()),
             Slot::GizmoBack,

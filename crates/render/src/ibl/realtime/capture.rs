@@ -49,20 +49,18 @@ impl Renderer {
         };
         let Scratch {
             view,
-            output,
             cube,
             passes,
             done,
             ..
         } = &mut scratch;
         let at = (probe.position, CaptureSky::Live(lens));
-        self.capture_faces((view, output), scene, at, faces, |r, view, face| {
-            let mut encoder = r.device.create_command_encoder(&Default::default());
+        self.capture_faces(view, scene, at, faces, |r, view, face, mut commands| {
             let hdr = &view.post_fx.scene_hdr.view;
             let out = face_view(cube, 0, face as u32);
-            let on = (&r.device, &mut encoder, &r.gpu_timer);
+            let on = (&r.device, commands.encoder(), &r.gpu_timer);
             passes.mirror(on, (hdr, &out), size);
-            r.queue.counted_submit([encoder.finish()]);
+            commands.send();
             done[face as usize] = true;
         });
         self.realtime_probes.scratch = Some(scratch);

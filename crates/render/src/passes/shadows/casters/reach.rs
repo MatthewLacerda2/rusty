@@ -28,6 +28,9 @@ impl<'a> Reach<'a> {
                 _ => groups.push(at..at + 1),
             }
         }
+        // Batching sorts what each volume keeps by draw key, stably: grouped in that order
+        // here, once a sweep, every volume's list reaches it all but sorted.
+        groups.sort_by(|a, b| candidates[a.start].key.cmp(&candidates[b.start].key));
         let mut by_entry = vec![NONE; index.map_or(0, CasterIndex::len)];
         let mut always = Vec::new();
         for (g, runs) in groups.iter().enumerate() {

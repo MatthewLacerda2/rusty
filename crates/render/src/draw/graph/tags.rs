@@ -67,8 +67,9 @@ impl Renderer {
         for b in culled.flat_map(|c| c.culled_buffers()) {
             tags.push((Object::Buffer(b.clone()), Culled));
         }
-        let output = ctx.stack.output.texture().clone();
-        tags.push((Object::Texture(output), ChainOutput));
+        if let Some(output) = ctx.stack.output {
+            tags.push((Object::Texture(output.texture().clone()), ChainOutput));
+        }
         tags
     }
 }

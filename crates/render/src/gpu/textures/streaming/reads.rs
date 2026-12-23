@@ -6,6 +6,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use crate::gpu::textures::{decode_skipping, Decoded, TextureKind};
 use rusty_asset::MapRef;
 
+use super::shrink::Copies;
 use super::Mips;
 use crate::GpuTexture;
 
@@ -136,7 +137,7 @@ impl crate::Renderer {
         reads.ask(map, kind, (skip, of));
     }
 
-    pub(super) fn install_reads(&mut self) {
+    pub(super) fn install_reads(&mut self, copies: &mut Copies) {
         for _ in 0..UPGRADES_PER_FRAME {
             let Some((done, of)) = self.streaming.reads.as_mut().and_then(|r| r.take()) else {
                 return;
@@ -146,12 +147,12 @@ impl crate::Renderer {
                 .zip(of)
                 .is_some_and(|(now, of)| of.ptr_eq(&std::rc::Rc::downgrade(now)))
             {
-                self.install_read(done);
+                self.install_read(copies, done);
             }
         }
     }
 
-    fn install_read(&mut self, (map, skip, decoded): Done) {
+    fn install_read(&mut self, copies: &mut Copies, (map, skip, decoded): Done) {
         let Some(mips) = self.gpu_textures.get(&map).and_then(|t| t.mips) else {
             return;
         };
@@ -185,7 +186,7 @@ impl crate::Renderer {
         self.uploads
             .add(crate::gpu::textures::compressed::gpu_bytes(&read.texture));
         let made = match skip > kept.dropped {
-            true => self.shrunk(&read, skip - kept.dropped),
+            true => self.shrunk(copies, &read, skip - kept.dropped),
             false => read,
         };
         if let Some(reads) = self.streaming.reads.as_mut() {
@@ -210,7 +211,9 @@ impl crate::Renderer {
 #[cfg(test)]
 impl crate::Renderer {
     pub(crate) fn stream_down(&mut self, map: &MapRef, by: u32) {
-        self.drop_levels(map, by);
+        let mut copies = Copies::default();
+        self.drop_levels(&mut copies, map, by);
+        copies.send(&self.queue);
     }
 
     /// Installed the next frame.

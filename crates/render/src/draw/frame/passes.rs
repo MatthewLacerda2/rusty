@@ -160,9 +160,9 @@ pub(crate) const CAPTURE_PASSES: &[FrameStage] = &[
     DECALS,
     PARTICLES,
     SHADOWS,
-    sending(running(
+    running(
         Cameras::Screen,
         stage("cameras", capture_camera, [&[], &[], &[]]),
-    )),
+    ),
     stage("counters", counters, [&[], &[], &[]]),
 ];

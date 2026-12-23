@@ -273,8 +273,9 @@ So a sliced update stays near 1 ms a frame at 128 with the seeded presets.
 `"NoTimeSlicing"` puts the whole prefilter in one frame whatever the budget, since the budget
 counts it as one face and it costs several. A scene whose `reflectionResolution` is 512 gives
 its realtime probes that size too: set a probe's own `resolution` to 128 (a face there costs
-up to 1.6 ms). A face also costs CPU time, as any other view of the scene does: 1.5 to 3 ms
-each in the furnished room.
+up to 1.6 ms). A face also costs CPU time, as any other view of the scene does: in a scene of
+600 objects lit by a sun, about as much as drawing the scene's own frame. `render.realtime_probes` in
+`make bench-scenes` is what the probes cost a frame.
 
 **In the editor outside Play**, which draws only after input, it draws on until every due
 update has landed, and until each `"EveryFrame"` probe has finished one begun since the last
