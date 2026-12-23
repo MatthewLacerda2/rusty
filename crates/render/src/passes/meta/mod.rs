@@ -88,18 +88,22 @@ impl Renderer {
         ]
     }
 
-    /// White where there is no picture to read, as `lightmap::gather` counts one: a file that is
-    /// missing, and a camera's feed, which a frame draws and a bake does not.
+    /// White where a map is named and has no picture to read, as `lightmap::gather` counts one: a
+    /// missing file, and a camera's feed, which only a frame draws. A map never set is what a
+    /// frame binds.
     fn meta_maps(&self, material: Option<&MaterialAsset>) -> [Rc<GpuTexture>; MATERIAL_TEXTURES] {
         let mut paths = material_texture_paths(material);
+        let named = paths.each_ref().map(Option::is_some);
         for path in &mut paths {
             path.take_if(|p| is_render_texture(p.as_str()));
         }
-        let missing = &self.default_texture;
-        (self.group_maps(&paths)).map(|map| match Rc::ptr_eq(&map, missing) {
-            true => Rc::clone(&self.white_texture),
-            false => map,
-        })
+        let mut maps = self.group_maps(&paths);
+        for (map, named) in maps.iter_mut().zip(named) {
+            if named && Rc::ptr_eq(map, &self.default_texture) {
+                *map = Rc::clone(&self.white_texture);
+            }
+        }
+        maps
     }
 
     fn draw_page(

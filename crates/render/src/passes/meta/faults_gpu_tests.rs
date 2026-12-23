@@ -88,6 +88,38 @@ fn gpu_a_map_with_no_picture_to_read_is_white() {
     }
 }
 
+/// `emissive_boost` reads the emissive map whether or not the material sets one.
+#[test]
+fn gpu_a_map_never_set_is_the_checkerboard_a_frame_draws() {
+    let Some((mut r, dir)) = renderer("unset") else {
+        return;
+    };
+    let boost: &[(&str, &[f32])] = &[("color", &[1.0; 3]), ("strength", &[4.0])];
+    bake(&dir, "boosted", &[("emissive_boost", boost)]);
+    let mut scene = Scene::new();
+    let sheets = [None, Some("not_there.png")].map(|map| {
+        let wall = MaterialAsset {
+            emissive: [0.0; 3],
+            emissive_map: map.map(MapRef::from),
+            ..named("boosted")
+        };
+        sheet(&mut scene, wall, &[4], [255; 4])
+    });
+    let drawn = r.draw_meta(&scene, &sheets);
+    let albedo = Vec3::from(named("boosted").base_color);
+    // `create_default_checkerboard_texture`'s two cells, linear, times the strength.
+    let [dark, light] = [[28, 30, 42], [52, 45, 78]]
+        .map(|cell| Vec3::from(cell.map(|b| (b as f32 / 255.0).powf(2.2) * 4.0)));
+    for &[lit, glow] in &drawn[0] {
+        close([lit, Vec3::ZERO], [albedo, Vec3::ZERO], "unset");
+        let within = glow.cmpge(dark * 0.8) & glow.cmple(light * 1.2);
+        assert!(within.all(), "unset: {glow}, not in {dark} to {light}");
+    }
+    for d in &drawn[1] {
+        close(*d, [albedo, Vec3::splat(4.0)], "missing");
+    }
+}
+
 #[test]
 fn gpu_a_module_that_reads_what_only_a_frame_binds_bakes_as_the_standard_shader() {
     let Some((mut r, dir)) = renderer("frame_only") else {
