@@ -57,6 +57,7 @@ pub fn split_scene(path: &str, cell: Vec3) -> Result<Split, String> {
             scene: name,
             min,
             max,
+            stand_in: None,
         });
     }
     let count = pieces.len();

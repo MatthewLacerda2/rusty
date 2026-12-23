@@ -1,6 +1,7 @@
 //! Loading a manifest: every refusal names the piece (or the base) it is about.
 
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 
 use rusty_core::paths;
 
@@ -38,8 +39,9 @@ impl WorldManifest {
                 "world manifest: no base scene; the base is always loaded and required".into(),
             );
         }
-        scene_file(project, folder, &self.base, "base scene")?;
-        let mut seen = std::collections::BTreeSet::new();
+        project_file(project, folder, &self.base, "base scene")?;
+        let mut seen = BTreeSet::new();
+        let mut stand_ins = BTreeSet::new();
         for (index, piece) in self.pieces.iter().enumerate() {
             let name = format!("piece {index} ({})", piece.scene);
             piece.check_bounds(&name)?;
@@ -48,7 +50,16 @@ impl WorldManifest {
                     "world manifest: {name} repeats an earlier piece's scene"
                 ));
             }
-            scene_file(project, folder, &piece.scene, &name)?;
+            project_file(project, folder, &piece.scene, &name)?;
+            if let Some(stand_in) = &piece.stand_in {
+                let name = format!("{name}'s stand-in");
+                let file = project_file(project, folder, stand_in, &name)?;
+                if !stand_ins.insert(file) {
+                    return Err(format!(
+                        "world manifest: {name} is an earlier piece's too ({stand_in})"
+                    ));
+                }
+            }
         }
         Ok(())
     }
@@ -71,19 +82,25 @@ impl Piece {
     }
 }
 
-/// A scene path inside the project, and present, with the same escape rule `require`
-/// uses (`paths::outside_root`).
-fn scene_file(project: &Path, folder: &Path, scene: &str, name: &str) -> Result<(), String> {
-    let file = project.join(folder).join(scene);
+/// The real path of a file inside the project, and present, with the same escape rule
+/// `require` uses (`paths::outside_root`).
+fn project_file(
+    project: &Path,
+    folder: &Path,
+    listed: &str,
+    name: &str,
+) -> Result<PathBuf, String> {
+    let file = project.join(folder).join(listed);
     if paths::outside_root(&file, project).is_some() {
         return Err(format!(
-            "world manifest: {name} escapes the project ({scene})"
+            "world manifest: {name} escapes the project ({listed})"
         ));
     }
     if !file.is_file() {
         return Err(format!(
-            "world manifest: {name} is missing its file {scene}"
+            "world manifest: {name} is missing its file {listed}"
         ));
     }
-    Ok(())
+    file.canonicalize()
+        .map_err(|e| format!("world manifest: {name}: {listed}: {e}"))
 }
