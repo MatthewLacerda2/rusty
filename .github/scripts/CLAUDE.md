@@ -114,8 +114,8 @@ coder *changing* it must know.
   <sha>` line (`merging/verdict/standing.py`, held for that head or one only
   merges followed; a newest record with no line is no verdict), the `queue`
   label as the override, taking it whatever its verdict, and `hold` as the
-  keep-out. Only the `hold` label and something owed (`Needs:` without a later
-  `Done:`) keep out a labelled one. The listing attaches each ready pull
+  keep-out. Only the `hold` label and something owed (a `Needs:` of the newest
+  record without a later `Done:`) keep out a labelled one. The listing attaches each ready pull
   request's `standing` (`merging/queue/verdicts.py`, read once per
   `updatedAt`); a comment read that fails fails the listing, so a verdict is
   never read as absent, while a compare that fails reads that pull request as

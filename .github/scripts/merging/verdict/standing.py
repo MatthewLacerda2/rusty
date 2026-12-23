@@ -16,9 +16,12 @@ says the decision in one machine line, and the watch reads it:
 - **It holds for that head only** ([`merges_only`]): commits after it that are
   all merges (of `main`, the queue's own update) keep it; any other commit is
   unreviewed code, so a `queue` there reads `round` ([`effective`]).
-- **`Needs: <what>`** lines in a record are owed until a later trusted comment
-  says **`Done: <what>`**, the same words ([`owed`]; case, spacing and a closing
-  full stop aside). While one is owed the pull request is out of line, its
+- **`Needs: <what>`** lines of the newest record are owed until a later trusted
+  comment says **`Done: <what>`**, the same words ([`owed`]; case, spacing and a
+  closing full stop aside). A newer record replaces an older one's lines, as it
+  does its verdict, so a record lists everything still owed: one that restated
+  them in other words left the old ones owed too, and a pull request with each
+  of the newest's answered stayed out of line (#3026, on #3024). While one is owed the pull request is out of line, its
   label or verdict notwithstanding: a desktop measurement nobody took is not
   taken by a label.
 
@@ -83,15 +86,17 @@ def key(text: str) -> str:
 
 
 def owed(comments: list[dict]) -> list[str]:
-    """Each `Needs:` of a record no later trusted `Done:` answers, in the order asked."""
+    """Each `Needs:` of the newest record no later trusted `Done:` answers, in the order asked."""
     asked: dict[str, str] = {}
     for comment in trusted(comments):
         body = comment.get("body") or ""
-        for done in DONE.findall(body):  # before this comment's own asks: an answer comes later
-            asked.pop(key(done), None)
-        if reviewed.decides(body):
+        if reviewed.decides(body):  # its own `Done:` answers nothing: an answer comes later
+            asked = {}
             for need in NEEDS.findall(body):
                 asked.setdefault(key(need), need)
+            continue
+        for done in DONE.findall(body):
+            asked.pop(key(done), None)
     return list(asked.values())
 
 
