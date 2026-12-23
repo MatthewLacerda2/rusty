@@ -1,99 +1,96 @@
-//! Little-endian: `RHLO`, then `u32`s (version, vertices, indices, atlas edge, atlas levels),
-//! the vertices, the indices, and the atlas's BC6H levels largest first, whose lengths the edge
-//! gives.
+//! Little-endian, read whole: the magic, then `u32`s (version, vertex count, index count,
+//! atlas edge, atlas levels), the vertices, the indices and the atlas levels, largest first.
+//! The counts give the file's exact length, so nothing is reserved for a count it cannot hold.
 
 use glam::{Vec2, Vec3};
 use rusty_asset::lightmap_page::{Page, PageFormat};
 
-use super::{check_counts, check_shape, StandIn, StandInVertex};
+use super::{check_shape, StandIn, StandInVertex};
 
-const MAGIC: &[u8; 4] = b"RHLO";
-pub const VERSION: u32 = 1;
-pub(super) const VERTEX_BYTES: usize = 32;
-pub(super) const INDEX_BYTES: usize = 4;
+const MAGIC: &[u8; 4] = b"RHLD";
+const VERSION: u32 = 1;
+const HEADER_LEN: usize = 24;
+/// Position, normal and uv, each value an `f32`.
+const VERTEX_LEN: usize = 32;
 
-impl StandIn {
-    pub fn encode(&self) -> Vec<u8> {
-        let mut out = MAGIC.to_vec();
-        let (vertices, indices) = (self.vertices.len(), self.indices.len());
-        // `new` bounds every count well inside a `u32`.
-        let counts = [vertices as u32, indices as u32];
-        let shape = [self.atlas.edge, self.atlas.levels.len() as u32];
-        for word in [VERSION].into_iter().chain(counts).chain(shape) {
-            out.extend(word.to_le_bytes());
-        }
-        out.reserve(vertices * VERTEX_BYTES + indices * INDEX_BYTES + self.atlas.gpu_bytes());
-        for v in &self.vertices {
-            let (p, n) = (v.position, v.normal);
-            for f in [p.x, p.y, p.z, n.x, n.y, n.z, v.uv.x, v.uv.y] {
-                out.extend(f.to_le_bytes());
-            }
-        }
-        for index in &self.indices {
-            out.extend(index.to_le_bytes());
-        }
-        for level in &self.atlas.levels {
-            out.extend_from_slice(level);
-        }
-        out
+pub(super) fn encode(s: &StandIn) -> Vec<u8> {
+    let (vertices, indices, atlas) = (s.vertices(), s.indices(), s.atlas());
+    let body = vertices.len() * VERTEX_LEN + indices.len() * 4 + atlas.gpu_bytes();
+    let mut out = Vec::with_capacity(HEADER_LEN + body);
+    out.extend_from_slice(MAGIC);
+    let head = [
+        VERSION,
+        vertices.len() as u32,
+        indices.len() as u32,
+        atlas.edge,
+        atlas.levels.len() as u32,
+    ];
+    out.extend(head.iter().flat_map(|w| w.to_le_bytes()));
+    for v in vertices {
+        let (p, n, uv) = (v.position, v.normal, v.uv);
+        let row = [p.x, p.y, p.z, n.x, n.y, n.z, uv.x, uv.y];
+        out.extend(row.iter().flat_map(|f| f.to_le_bytes()));
     }
+    out.extend(indices.iter().flat_map(|i| i.to_le_bytes()));
+    atlas.levels.iter().for_each(|l| out.extend_from_slice(l));
+    out
+}
 
-    /// Nothing is reserved for a count the file is too short for.
-    pub fn decode(bytes: &[u8]) -> Result<Self, String> {
-        let mut rest = bytes;
-        if take(&mut rest, MAGIC.len())? != MAGIC {
-            return Err("not a stand-in file".into());
-        }
-        let version = word(&mut rest)?;
-        if version != VERSION {
-            return Err(format!(
-                "stand-in version {version}, this engine reads {VERSION}: bake it again"
-            ));
-        }
-        let (vertices, indices) = (word(&mut rest)? as usize, word(&mut rest)? as usize);
-        check_counts(vertices, indices)?;
-        let (edge, levels) = (word(&mut rest)?, word(&mut rest)?);
-        check_shape(edge, levels as usize)?;
-        let vertices = take(&mut rest, vertices * VERTEX_BYTES)?;
-        let indices = take(&mut rest, indices * INDEX_BYTES)?;
-        let format = PageFormat::Bc6h;
-        let levels = (0..levels)
-            .map(|l| take(&mut rest, format.level_len(edge >> l)).map(<[u8]>::to_vec))
-            .collect::<Result<_, _>>()?;
-        if !rest.is_empty() {
-            return Err(format!("{} trailing bytes", rest.len()));
-        }
-        Self::new(
-            vertices.chunks_exact(VERTEX_BYTES).map(vertex).collect(),
-            indices.chunks_exact(INDEX_BYTES).map(le_u32).collect(),
-            Page {
-                format,
-                edge,
-                levels,
-            },
-        )
+pub(super) fn decode(bytes: &[u8]) -> Result<StandIn, String> {
+    if !bytes.starts_with(MAGIC) {
+        return Err("not a stand-in file".into());
     }
+    let (head, body) = bytes.split_at_checked(HEADER_LEN).ok_or("truncated")?;
+    let [_, version, vertices, indices, edge, levels] = words::<6>(head);
+    if version != VERSION {
+        return Err(format!(
+            "version {version}, and this build reads {VERSION}: bake the stand-ins again"
+        ));
+    }
+    check_shape(edge, levels as usize)?;
+    let level_len = |l: u32| PageFormat::Bc6h.level_len(edge >> l);
+    let vertex_bytes = u64::from(vertices) * VERTEX_LEN as u64;
+    let index_bytes = u64::from(indices) * 4;
+    let atlas_bytes: usize = (0..levels).map(level_len).sum();
+    let want = vertex_bytes + index_bytes + atlas_bytes as u64;
+    if body.len() as u64 != want {
+        return Err(format!(
+            "its counts need {want} bytes after the header and it holds {}",
+            body.len()
+        ));
+    }
+    let (vertices, rest) = body.split_at(vertex_bytes as usize);
+    let (indices, mut texels) = rest.split_at(index_bytes as usize);
+    let levels = (0..levels).map(|l| {
+        let (level, rest) = texels.split_at(level_len(l));
+        texels = rest;
+        level.to_vec()
+    });
+    let atlas = Page {
+        format: PageFormat::Bc6h,
+        edge,
+        levels: levels.collect(),
+    };
+    StandIn::new(
+        vertices.chunks_exact(VERTEX_LEN).map(vertex).collect(),
+        indices.chunks_exact(4).map(|i| words::<1>(i)[0]).collect(),
+        atlas,
+    )
 }
 
-fn take<'a>(rest: &mut &'a [u8], n: usize) -> Result<&'a [u8], String> {
-    let (head, tail) = rest.split_at_checked(n).ok_or("truncated")?;
-    *rest = tail;
-    Ok(head)
-}
-
-fn word(rest: &mut &[u8]) -> Result<u32, String> {
-    take(rest, 4).map(le_u32)
-}
-
-fn le_u32(bytes: &[u8]) -> u32 {
-    u32::from_le_bytes(bytes.try_into().expect("four bytes"))
-}
-
-fn vertex(bytes: &[u8]) -> StandInVertex {
-    let f = |i: usize| f32::from_bits(le_u32(&bytes[4 * i..4 * i + 4]));
+fn vertex(row: &[u8]) -> StandInVertex {
+    let [px, py, pz, nx, ny, nz, u, v] = words::<8>(row).map(f32::from_bits);
     StandInVertex {
-        position: Vec3::new(f(0), f(1), f(2)),
-        normal: Vec3::new(f(3), f(4), f(5)),
-        uv: Vec2::new(f(6), f(7)),
+        position: Vec3::new(px, py, pz),
+        normal: Vec3::new(nx, ny, nz),
+        uv: Vec2::new(u, v),
     }
+}
+
+/// `bytes` holds at least `N` words.
+fn words<const N: usize>(bytes: &[u8]) -> [u32; N] {
+    std::array::from_fn(|i| {
+        let at = i * 4;
+        u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+    })
 }

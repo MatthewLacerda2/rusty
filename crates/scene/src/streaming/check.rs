@@ -1,7 +1,6 @@
 //! Loading a manifest: every refusal names the piece (or the base) it is about.
 
-use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use rusty_core::paths;
 
@@ -39,9 +38,8 @@ impl WorldManifest {
                 "world manifest: no base scene; the base is always loaded and required".into(),
             );
         }
-        project_file(project, folder, &self.base, "base scene")?;
-        let mut seen = BTreeSet::new();
-        let mut stand_ins = BTreeSet::new();
+        listed_file(project, folder, &self.base, "base scene")?;
+        let mut seen = std::collections::BTreeSet::new();
         for (index, piece) in self.pieces.iter().enumerate() {
             let name = format!("piece {index} ({})", piece.scene);
             piece.check_bounds(&name)?;
@@ -50,16 +48,17 @@ impl WorldManifest {
                     "world manifest: {name} repeats an earlier piece's scene"
                 ));
             }
-            project_file(project, folder, &piece.scene, &name)?;
-            if let Some(stand_in) = &piece.stand_in {
-                let name = format!("{name}'s stand-in");
-                let file = project_file(project, folder, stand_in, &name)?;
-                if !stand_ins.insert(file) {
-                    return Err(format!(
-                        "world manifest: {name} is an earlier piece's too ({stand_in})"
-                    ));
-                }
+            listed_file(project, folder, &piece.scene, &name)?;
+            let Some(stand_in) = &piece.stand_in else {
+                continue;
+            };
+            if !seen.insert(paths::stored(stand_in)) {
+                return Err(format!(
+                    "world manifest: {name} names a stand-in another entry already names \
+                     ({stand_in})"
+                ));
             }
+            listed_file(project, folder, stand_in, &format!("{name}'s stand-in"))?;
         }
         Ok(())
     }
@@ -82,26 +81,18 @@ impl Piece {
     }
 }
 
-/// The real path of a file present and inside the project, with the same escape rule
-/// `require` uses. Presence is asked first: `paths::outside_root` cannot place an absent
-/// file under a relative project (`Streaming.Open`'s is empty) and calls it outside.
-fn project_file(
-    project: &Path,
-    folder: &Path,
-    listed: &str,
-    name: &str,
-) -> Result<PathBuf, String> {
-    let file = project.join(folder).join(listed);
-    if !file.is_file() {
+/// A file present and inside the project, with the same escape rule `require` uses.
+/// Presence is asked first: `paths::outside_root` cannot place an absent file under a
+/// relative project (`Streaming.Open`'s is empty) and calls it outside.
+fn listed_file(project: &Path, folder: &Path, file: &str, name: &str) -> Result<(), String> {
+    let path = project.join(folder).join(file);
+    if !path.is_file() {
+        return Err(format!("world manifest: {name} is missing its file {file}"));
+    }
+    if paths::outside_root(&path, project).is_some() {
         return Err(format!(
-            "world manifest: {name} is missing its file {listed}"
+            "world manifest: {name} escapes the project ({file})"
         ));
     }
-    if paths::outside_root(&file, project).is_some() {
-        return Err(format!(
-            "world manifest: {name} escapes the project ({listed})"
-        ));
-    }
-    file.canonicalize()
-        .map_err(|e| format!("world manifest: {name}: {listed}: {e}"))
+    Ok(())
 }

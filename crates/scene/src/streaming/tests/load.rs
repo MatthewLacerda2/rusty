@@ -97,27 +97,46 @@ fn a_cell_that_is_not_positive_is_refused() {
     assert!(refusal(&project(&m, &[])).contains("cell"));
 }
 
-/// `Streaming.Open` hands the loader a relative project, where an absent file has no real
-/// path to compare with the project's.
 #[test]
-fn a_missing_file_is_not_said_to_escape_a_relative_project() {
-    let mut no_base = manifest(vec![]);
-    no_base.base = "gone.scene".into();
-    let no_piece = manifest(vec![piece("gone.scene", FLAT.0, FLAT.1)]);
-    let mut no_stand_in = manifest(vec![piece("a.scene", FLAT.0, FLAT.1)]);
-    no_stand_in.pieces[0].stand_in = Some("gone.hlod".into());
-    for (m, why) in [
-        (no_base, "base scene is missing its file gone.scene"),
-        (
-            no_piece,
-            "piece 0 (gone.scene) is missing its file gone.scene",
-        ),
-        (
-            no_stand_in,
-            "piece 0 (a.scene)'s stand-in is missing its file gone.hlod",
-        ),
-    ] {
-        let said = refusal(&temp::relative(&project(&m, &["a.scene"])));
-        assert!(said.contains(why), "{said}");
-    }
+fn a_listed_stand_in_round_trips_and_a_piece_without_one_writes_none() {
+    let mut m = manifest(vec![
+        piece("a.scene", FLAT.0, FLAT.1),
+        piece("b.scene", FLAT.0, FLAT.1),
+    ]);
+    m.pieces[0].stand_in = Some("a.scene.hlod".into());
+    let root = project(&m, &["a.scene", "a.scene.hlod", "b.scene"]);
+    let text = std::fs::read_to_string(root.join("world/a.world.json")).expect("manifest");
+    assert_eq!(text.matches("stand_in").count(), 1, "{text}");
+    assert_eq!(WorldManifest::load(&root, "world/a.world.json"), Ok(m));
+}
+
+#[test]
+fn a_stand_in_missing_shared_or_outside_the_project_is_refused_naming_the_piece() {
+    let world = |stand_ins: [&str; 2]| {
+        let mut m = manifest(vec![
+            piece("a.scene", FLAT.0, FLAT.1),
+            piece("b.scene", FLAT.0, FLAT.1),
+        ]);
+        for (piece, file) in m.pieces.iter_mut().zip(stand_ins) {
+            piece.stand_in = Some(file.into());
+        }
+        let root = project(&m, &["a.scene", "a.scene.hlod", "b.scene"]);
+        std::fs::write(root.parent().expect("parent").join("outside.hlod"), "").expect("outside");
+        refusal(&root)
+    };
+    let missing = world(["a.scene.hlod", "b.scene.hlod"]);
+    assert!(
+        missing.contains("piece 1 (b.scene)'s stand-in is missing its file b.scene.hlod"),
+        "{missing}"
+    );
+    let shared = world(["a.scene.hlod", "./a.scene.hlod"]);
+    assert!(
+        shared.contains("piece 1 (b.scene)") && shared.contains("already names"),
+        "{shared}"
+    );
+    let outside = world(["../../outside.hlod", "b.scene.hlod"]);
+    assert!(
+        outside.contains("piece 0 (a.scene)'s stand-in escapes the project"),
+        "{outside}"
+    );
 }
