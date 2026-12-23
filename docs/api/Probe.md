@@ -123,7 +123,7 @@ bright (one past what a float holds is dropped, never spread through the SH).
   - It needs a GPU or a software adapter: without one the material's own colours are baked, with
     a warning. The colours are that adapter's, so another machine's bake may differ by a hair.
   - An entity's own params (`Material.SetShaderParam`) are not read, nor a moved vertex
-    (`vertex_waves` is traced at rest). A Cutout is clipped by its material's own base map; what
+    (`plant_sway` and `vertex_waves` are traced at rest). A Cutout is clipped by its material's own base map; what
     a `dissolve` has burnt away still blocks light, and is black.
   - A map that shows a camera (`"rt:<name>"`) has no picture in a bake and counts as white, as a
     missing file does: a screen glows at its `emissive`. A map the material never sets is what a
