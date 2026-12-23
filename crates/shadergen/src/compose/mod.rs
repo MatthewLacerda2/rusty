@@ -53,6 +53,7 @@ pub const MODULES: &[&str] = &[
     "forward/facing.wgsl",
     "forward/specular_aa.wgsl",
     "forward/motion.wgsl",
+    "forward/surface_vertex.wgsl",
     "forward/shadow_caster.wgsl",
     "forward/proxy_volume.wgsl",
     "forward/ssr_rays.wgsl",
