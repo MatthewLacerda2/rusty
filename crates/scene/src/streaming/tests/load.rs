@@ -120,7 +120,9 @@ fn a_stand_in_missing_shared_or_outside_the_project_is_refused_naming_the_piece(
         for (piece, file) in m.pieces.iter_mut().zip(stand_ins) {
             piece.stand_in = Some(file.into());
         }
-        refusal(&project(&m, &["a.scene", "a.scene.hlod", "b.scene"]))
+        let root = project(&m, &["a.scene", "a.scene.hlod", "b.scene"]);
+        std::fs::write(root.parent().expect("parent").join("outside.hlod"), "").expect("outside");
+        refusal(&root)
     };
     let missing = world(["a.scene.hlod", "b.scene.hlod"]);
     assert!(
@@ -132,7 +134,7 @@ fn a_stand_in_missing_shared_or_outside_the_project_is_refused_naming_the_piece(
         shared.contains("piece 1 (b.scene)") && shared.contains("already names"),
         "{shared}"
     );
-    let outside = world(["../../a.scene.hlod", "b.scene.hlod"]);
+    let outside = world(["../../outside.hlod", "b.scene.hlod"]);
     assert!(
         outside.contains("piece 0 (a.scene)'s stand-in escapes the project"),
         "{outside}"
