@@ -5,6 +5,8 @@
 // (`AmbientRadiance::incoming`), mirrored from `lighting::lightmap::SourceTable` by
 // `rays::bake::tracer::sources`.
 
+#import rt::bake::bake_runs
+#import rt::bake_cut::{cut_open, CUT_NONE}
 #import rt::bake_light::{bake_luminance, LAMP_EMIT_OFFSET}
 #import lighting::falloff::FALLOFF_EPSILON_SQ
 #import lighting::sh::sh_basis
@@ -19,7 +21,8 @@ const EMIT_TWO_SIDED: u32 = 8u;
 const SOURCES_HALF_LAMBERT: u32 = 1u;
 const SOURCES_SKY_SH: u32 = 2u;
 
-// `lo`/`hi` bound its triangles; `box_lo`/`box_hi` its reach, as the grid holds it.
+// `lo`/`hi` bound its triangles; `box_lo`/`box_hi` its reach, as the grid holds it;
+// `run`: its place in `rt::bake::bake_runs`.
 struct BakeEmitter {
     radiance: vec3<f32>,
     area: f32,
@@ -30,18 +33,19 @@ struct BakeEmitter {
     box_lo: vec3<f32>,
     flags: u32,
     box_hi: vec3<f32>,
-    pad_a: u32,
+    run: u32,
     cells_lo: vec3<u32>,
     pad_b: u32,
     cells_hi: vec3<u32>,
     pad_c: u32,
 };
 
+// `nth`: its place among its run's triangles.
 struct BakeEmitTri {
     a: vec3<f32>,
     upto: f32,
     edge_a: vec3<f32>,
-    pad_a: f32,
+    nth: u32,
     edge_b: vec3<f32>,
     pad_b: f32,
     normal: vec3<f32>,
@@ -162,6 +166,10 @@ fn emitter_arrival(k: u32, point: vec3<f32>, normal: vec3<f32>, u: vec3<f32>) ->
     if s + r > 1.0 {
         s = 1.0 - s;
         r = 1.0 - r;
+    }
+    let run = bake_runs[e.run];
+    if run.cut != CUT_NONE && cut_open(run.cut, t.nth, run.cutoff, vec2<f32>(s, r)) {
+        return none;
     }
     let behind = (e.flags & EMIT_TWO_SIDED) != 0u && dot(point - t.a, t.normal) < 0.0;
     let facing = select(t.normal, -t.normal, behind);

@@ -2,10 +2,11 @@ use glam::Vec3;
 
 use super::super::input::BakeScene;
 use super::super::lights::area::EMIT_OFFSET;
+use super::super::skin::CutTri;
 use rusty_components::FALLOFF_EPSILON_SQ;
 use rusty_core::color::luminance;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct EmitTri {
     pub a: Vec3,
     pub e1: Vec3,
@@ -13,6 +14,9 @@ pub(super) struct EmitTri {
     pub normal: Vec3,
     /// The area of this triangle and every one before it.
     pub upto: f32,
+    pub nth: u32,
+    /// Its holes emit nothing.
+    pub cut: Option<Box<CutTri>>,
 }
 
 #[derive(Clone, Debug)]
@@ -53,7 +57,8 @@ pub(super) fn emitters(scene: &BakeScene) -> (Vec<Emitter>, Vec<Vec<u32>>) {
                 hi: Vec3::NEG_INFINITY,
                 two_sided: run.two_sided,
             };
-            for t in mesh.indices[range].chunks_exact(3) {
+            let first = range.start;
+            for (nth, t) in mesh.indices[range].chunks_exact(3).enumerate() {
                 let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize]);
                 let cross = (b - a).cross(c - a);
                 let twice = cross.length();
@@ -69,6 +74,8 @@ pub(super) fn emitters(scene: &BakeScene) -> (Vec<Emitter>, Vec<Vec<u32>>) {
                     e2,
                     normal,
                     upto,
+                    nth: nth as u32,
+                    cut: CutTri::of(mesh, (first + 3 * nth) as u32).map(Box::new),
                 });
             }
             if !e.tris.is_empty() {
@@ -147,6 +154,9 @@ impl Emitter {
         let (mut s, mut r) = (u[1], u[2]);
         if s + r > 1.0 {
             (s, r) = (1.0 - s, 1.0 - r);
+        }
+        if t.cut.as_ref().is_some_and(|c| c.open(s, r)) {
+            return None;
         }
         let normal = match self.two_sided && (point - t.a).dot(t.normal) < 0.0 {
             true => -t.normal,

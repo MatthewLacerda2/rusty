@@ -73,7 +73,9 @@ fn a_volume_through_the_index_keeps_what_testing_every_caster_keeps() {
         for view_proj in views {
             let volume = LightVolume::open(view_proj);
             let (mut all, mut some) = (ShadowCulls::default(), ShadowCulls::default());
-            let every = cull(&candidates, volume.clone(), &pvs, &mut all);
+            let every = Reach::new(&candidates, None).of(view_proj);
+            let every = every.into_iter().flat_map(|r| &candidates[r]);
+            let every = cull(every, volume.clone(), &pvs, &mut all);
             let picked = reach.of(view_proj);
             let through = cull(
                 picked.into_iter().flat_map(|r| &candidates[r]),
@@ -93,6 +95,7 @@ fn a_volume_through_the_index_keeps_what_testing_every_caster_keeps() {
 fn with_no_index_every_volume_tests_every_caster() {
     let (candidates, _) = level(30, &mut 5);
     let reach = Reach::new(&candidates, None);
-    let picked: Vec<_> = reach.of(Mat4::IDENTITY).into_iter().flatten().collect();
+    let mut picked: Vec<_> = reach.of(Mat4::IDENTITY).into_iter().flatten().collect();
+    picked.sort_unstable();
     assert_eq!(picked, (0..candidates.len()).collect::<Vec<_>>());
 }

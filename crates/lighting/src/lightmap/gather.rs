@@ -1,29 +1,33 @@
 use std::borrow::Borrow;
-use std::cell::RefCell;
 
 use glam::Vec3;
 
-use super::input::{BakeMesh, BakeRun, BakeScene, MapEncoding};
+use super::input::{BakeMesh, BakeRun, BakeScene};
+use super::maps::{once, Clip, MapAverage, MapEncoding, MapReads};
 use super::progress::BakeProgress;
+use super::skin::{Cutout, Skin};
 use rusty_asset::MapRef;
 use rusty_components::mesh::{clip_runs, material_runs};
-use rusty_components::{MaterialAsset, MeshComponent, RenderFace};
-use rusty_core::collections::Map;
+use rusty_components::{MaterialAsset, MeshComponent, RenderFace, RenderMode};
 use rusty_scene::Scene;
 
 impl BakeScene {
+    /// A mapped Cutout is solid.
     pub fn gather(scene: &Scene, map_average: &MapAverage<'_>) -> Self {
+        Self::gather_with(scene, MapReads::averages(map_average))
+    }
+
+    pub fn gather_with(scene: &Scene, maps: MapReads<'_>) -> Self {
         let unread = UnreadScene::gather(scene, &|_| true);
-        let read = unread.read(map_average, &BakeProgress::default());
+        let read = unread.read(maps, &BakeProgress::default());
         read.expect("nothing cancels it")
     }
 }
 
-/// A copy of the scene, a frame's work, before its maps' averages, which decode images: a
-/// worker's.
+/// A copy of the scene, a frame's work; its maps' averages are a worker's.
 pub struct UnreadScene {
     scene: BakeScene,
-    /// One per mesh of `scene`, whose `runs` are empty.
+    /// One per mesh of `scene`.
     draws: Vec<Vec<Draw<MaterialAsset>>>,
 }
 
@@ -55,6 +59,13 @@ impl UnreadScene {
             }
             let mut baked = BakeMesh::of_entity(scene, id, &mesh, indices, Vec::new());
             let mirrored = scene.world.local_to_world(id).determinant() < 0.0;
+            let fades = mesh.vertices.iter().any(|v| v.color[3] != u8::MAX);
+            if fades && drawn.iter().any(|d| d.mode() != RenderMode::Opaque) {
+                baked.colors = mesh.vertices.iter().map(|v| v.color).collect();
+            }
+            if drawn.iter().any(|d| d.mode() == RenderMode::Cutout) {
+                baked.uvs = mesh.vertices.iter().map(|v| v.tex_coords.into()).collect();
+            }
             baked.turn_to_drawn_side(&drawn_faces(&drawn), mirrored);
             out.meshes.push(baked);
             draws.push(drawn.into_iter().map(Draw::owned).collect());
@@ -64,38 +75,29 @@ impl UnreadScene {
     }
 
     /// `None` once cancelled, noticed between two maps.
-    pub fn read(
-        mut self,
-        map_average: &MapAverage<'_>,
-        progress: &BakeProgress,
-    ) -> Option<BakeScene> {
-        let unless_cancelled = |map: &MapRef, encoding| match progress.is_cancelled() {
-            true => None,
-            false => map_average(map, encoding),
+    pub fn read(mut self, maps: MapReads<'_>, progress: &BakeProgress) -> Option<BakeScene> {
+        let average = once(|(map, encoding): &(MapRef, MapEncoding)| {
+            (!progress.is_cancelled()).then(|| (maps.average)(map, *encoding))?
+        });
+        let alpha = once(|map: &MapRef| (!progress.is_cancelled()).then(|| (maps.alpha)(map))?);
+        let kept = once(|(map, encoding, clip): &(MapRef, MapEncoding, Clip)| {
+            (!progress.is_cancelled()).then(|| (maps.kept)(map, *encoding, clip))?
+        });
+        let maps = MapReads {
+            average: &|map, encoding| average(&(map.clone(), encoding)),
+            alpha: &alpha,
+            kept: &|map, encoding, clip| kept(&(map.clone(), encoding, clip.clone())),
         };
-        let average = once_per_path(&unless_cancelled);
         for (mesh, draws) in self.scene.meshes.iter_mut().zip(&self.draws) {
-            mesh.runs = runs_of(draws, &average);
+            let mut runs = runs_of(draws, maps);
+            for run in &mut runs {
+                if matches!(&run.skin, Skin::Cut(cut) if !cut.opens(mesh)) {
+                    run.skin = Skin::Solid;
+                }
+            }
+            mesh.runs = runs;
         }
         (!progress.is_cancelled()).then_some(self.scene)
-    }
-}
-
-pub type MapAverage<'a> = dyn Fn(&MapRef, MapEncoding) -> Option<Vec3> + 'a;
-
-fn once_per_path<'a>(
-    map_average: &'a MapAverage<'a>,
-) -> impl Fn(&MapRef, MapEncoding) -> Option<Vec3> + 'a {
-    let cache = RefCell::new(Map::default());
-    move |map: &MapRef, encoding| {
-        let key = (map.clone(), encoding);
-        let cached = cache.borrow().get(&key).copied();
-        cached.unwrap_or_else(|| {
-            *cache
-                .borrow_mut()
-                .entry(key)
-                .or_insert_with(|| map_average(map, encoding))
-        })
     }
 }
 
@@ -125,6 +127,10 @@ struct Draw<M> {
 }
 
 impl Draw<&MaterialAsset> {
+    fn mode(&self) -> RenderMode {
+        self.material.map(|m| m.render_mode).unwrap_or_default()
+    }
+
     fn owned(self) -> Draw<MaterialAsset> {
         Draw {
             end: self.end,
@@ -141,7 +147,7 @@ pub(super) fn drawn_runs(
     map_average: &MapAverage<'_>,
 ) -> (Vec<u32>, Vec<BakeRun>) {
     let (indices, draws) = draws_of(scene, id, mesh);
-    (indices, runs_of(&draws, map_average))
+    (indices, runs_of(&draws, MapReads::averages(map_average)))
 }
 
 fn draws_of<'a>(
@@ -168,13 +174,10 @@ fn draws_of<'a>(
     (indices, draws)
 }
 
-fn runs_of<M: Borrow<MaterialAsset>>(
-    draws: &[Draw<M>],
-    map_average: &MapAverage<'_>,
-) -> Vec<BakeRun> {
+fn runs_of<M: Borrow<MaterialAsset>>(draws: &[Draw<M>], maps: MapReads<'_>) -> Vec<BakeRun> {
     let mut runs = Vec::<BakeRun>::new();
     for draw in draws {
-        let run = surface(draw.material.as_ref().map(M::borrow), map_average);
+        let run = surface(draw.material.as_ref().map(M::borrow), maps);
         if !draw.layered {
             runs.push(BakeRun {
                 end: draw.end,
@@ -185,10 +188,20 @@ fn runs_of<M: Borrow<MaterialAsset>>(
         let last = runs
             .last_mut()
             .expect("a layered draw follows its run's first");
-        last.emissive += run.emissive;
-        if run.occludes && !last.occludes {
-            (last.occludes, last.albedo) = (true, run.albedo);
+        let (under, over) = (last.skin.left(), run.skin.left());
+        let more = run.skin.opacity() > last.skin.opacity();
+        match (last.occludes, run.occludes) {
+            (false, solid) if solid || more => {
+                (last.occludes, last.albedo, last.skin) = (solid, run.albedo, run.skin);
+            }
+            (true, true) if matches!(run.skin, Skin::Solid) => last.skin = Skin::Solid,
+            _ => {}
         }
+        // Without holes, a Cutout layer's emission thins.
+        last.emissive = match last.skin {
+            Skin::Cut(_) => last.emissive + run.emissive,
+            Skin::Solid | Skin::Pane { .. } => last.emissive * under + run.emissive * over,
+        };
     }
     for (run, (_, face)) in runs.iter_mut().zip(drawn_faces(draws)) {
         run.two_sided = face == RenderFace::Both;
@@ -197,20 +210,19 @@ fn runs_of<M: Borrow<MaterialAsset>>(
 }
 
 /// Mirrors the forward shader: no material is white, unlit, opaque.
-fn surface(material: Option<&MaterialAsset>, map_average: &MapAverage<'_>) -> BakeRun {
+fn surface(material: Option<&MaterialAsset>, maps: MapReads<'_>) -> BakeRun {
     let Some(m) = material else {
-        return BakeRun {
-            end: 0,
-            albedo: Vec3::ONE,
-            emissive: Vec3::ZERO,
-            occludes: true,
-            two_sided: false,
-        };
+        return BakeRun::default();
     };
+    let cut = (m.render_mode == RenderMode::Cutout)
+        .then(|| Cutout::of(m, m.base_color_map.as_ref().and_then(maps.alpha)));
+    let clip = cut.as_ref().and_then(Cutout::clip);
     let average = |map: &Option<MapRef>, encoding| {
-        (map.as_ref())
-            .and_then(|map| map_average(map, encoding))
-            .unwrap_or(Vec3::ONE)
+        let read = |map: &MapRef| {
+            let kept = clip.as_ref().and_then(|c| (maps.kept)(map, encoding, c));
+            kept.or_else(|| (maps.average)(map, encoding))
+        };
+        map.as_ref().and_then(read).unwrap_or(Vec3::ONE)
     };
     let colour = |map: &Option<MapRef>| average(map, MapEncoding::Colour);
     // Its `mapping::occlusion` lerp, on the map's average red.
@@ -218,11 +230,18 @@ fn surface(material: Option<&MaterialAsset>, map_average: &MapAverage<'_>) -> Ba
     let occlusion = 1.0 + m.occlusion_amount() * (red - 1.0);
     let albedo = Vec3::from(m.base_color) * colour(&m.base_color_map) * occlusion;
     let emissive = Vec3::from(m.emissive) * colour(&m.emissive_map);
+    let skin = match cut {
+        Some(cut) => Skin::Cut(cut),
+        None if m.is_transparent() => {
+            Skin::pane(m, average(&m.base_color_map, MapEncoding::Alpha).x)
+        }
+        None => Skin::Solid,
+    };
     BakeRun {
-        end: 0,
         albedo: albedo.clamp(Vec3::ZERO, Vec3::ONE),
         emissive: emissive * m.emission_share(),
         occludes: !m.is_transparent(),
-        two_sided: false,
+        skin,
+        ..Default::default()
     }
 }

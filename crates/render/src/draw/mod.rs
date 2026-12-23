@@ -74,17 +74,18 @@ impl Renderer {
         self.lap("submit");
     }
 
+    /// Its recording, for the caller to add to and send: a face goes out in one submit.
     pub(crate) fn render_capture_face(
         &mut self,
         view: &mut RenderView,
         scene: &Scene,
         camera: &Camera,
-        output: &wgpu::TextureView,
-    ) {
+    ) -> Commands {
         self.begin_frame_clocks(false);
-        let mut ctx = FrameCtx::capture(scene, camera, output);
+        let mut ctx = FrameCtx::capture(scene, camera);
         self.run_frame(view, &mut ctx, ("CAPTURE_PASSES", CAPTURE_PASSES));
         self.gpu_timer.end_frame(&self.device, &self.queue);
+        ctx.take()
     }
 
     fn upload_scene_assets(&mut self, scene: &Scene) {

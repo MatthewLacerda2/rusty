@@ -74,6 +74,7 @@ fn floors() -> BakeScene {
             emissive: Vec3::ZERO,
             occludes: true,
             two_sided: false,
+            ..Default::default()
         }],
         ..Default::default()
     };

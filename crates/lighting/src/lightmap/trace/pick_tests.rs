@@ -1,6 +1,5 @@
 use glam::{Vec2, Vec3};
 
-use super::super::bake::triangles;
 use super::super::input::{BakeLight, BakeScene, LightShape};
 use super::super::lights::area::{grid, AreaShape};
 use super::super::rays::Rays;
@@ -71,7 +70,7 @@ pub(super) fn scene() -> BakeScene {
 #[test]
 fn one_picked_lamp_averages_to_every_lamp_counted() {
     let scene = scene();
-    let rays = Rays::build(triangles(&scene));
+    let rays = Rays::of(&scene);
     let tracer = Tracer::new(&scene, &rays);
     let (point, normal) = (Vec3::new(0.1, 1e-3, 0.2), Vec3::Y);
     let exact: Vec3 = (scene.lights.iter().enumerate())
@@ -97,7 +96,7 @@ fn one_picked_lamp_averages_to_every_lamp_counted() {
 #[test]
 fn a_vertex_no_source_reaches_draws_nothing_and_lamps_can_be_left_out() {
     let scene = scene();
-    let rays = Rays::build(triangles(&scene));
+    let rays = Rays::of(&scene);
     let tracer = Tracer::new(&scene, &rays);
     let (mut rng, mut picks) = (Rng::new(5, 0, 0), Picks::default());
     let below = Vec3::new(0.0, -1.0, 0.0);

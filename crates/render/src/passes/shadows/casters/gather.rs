@@ -14,7 +14,9 @@ impl ShadowRenderer {
         sweep: Sweep,
         objects: impl IntoIterator<Item = (u32, &'a RenderObject)>,
     ) -> (Vec<Candidate>, Vec<JointMatrix>) {
-        let (mut casters, mut joints) = (Vec::new(), Vec::new());
+        let objects = objects.into_iter();
+        let mut casters = Vec::with_capacity(objects.size_hint().0);
+        let mut joints = Vec::new();
         for (id, object) in objects {
             let off = !object.cast.casts() || !object.active;
             if !object.resident || off || lod.hides(id) {

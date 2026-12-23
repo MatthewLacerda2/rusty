@@ -86,26 +86,26 @@ impl Tracer<'_> {
         point: Vec3,
         arrived: Option<(Vec3, f32, Vec3)>,
     ) -> Lit {
-        self.visible(point, arrived, |i| self.rays.tris[i].shades(lamp))
+        self.arriving(arrived, |to, d| {
+            self.rays.reaching(lamp, point, to, (T_MIN, d))
+        })
     }
 
     pub(super) fn unhidden(&self, point: Vec3, arrived: Option<(Vec3, f32, Vec3)>) -> Lit {
-        self.visible(point, arrived, |i| self.rays.tris[i].seen)
+        self.arriving(arrived, |to, d| self.rays.seen_past(point, to, (T_MIN, d)))
     }
 
-    fn visible(
+    fn arriving(
         &self,
-        point: Vec3,
         arrived: Option<(Vec3, f32, Vec3)>,
-        stops: impl Fn(usize) -> bool,
+        share: impl Fn(Vec3, f32) -> Vec3,
     ) -> Lit {
-        match arrived {
-            Some((to, d, lit))
-                if casts(&arrived) && !self.rays.occluded_by(point, to, (T_MIN, d), stops) =>
-            {
-                (lit, to * luminance(lit))
-            }
-            _ => (Vec3::ZERO, Vec3::ZERO),
+        let Some((to, d, lit)) = arrived.filter(|_| casts(&arrived)) else {
+            return (Vec3::ZERO, Vec3::ZERO);
+        };
+        match share(to, d) {
+            Vec3::ZERO => (Vec3::ZERO, Vec3::ZERO),
+            share => (lit * share, to * luminance(lit * share)),
         }
     }
 }

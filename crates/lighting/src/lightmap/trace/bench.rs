@@ -2,7 +2,7 @@
 
 use std::thread;
 
-use super::super::bake::{texel, triangles};
+use super::super::bake::texel;
 use super::super::input::BakeScene;
 use super::super::raster::{lightmap_size, rasterize, TexelPoint};
 use super::super::rays::Rays;
@@ -23,7 +23,7 @@ pub fn trace_texels(
     count: usize,
     threads: usize,
 ) -> TraceCost {
-    let rays = Rays::build(triangles(scene)).counted();
+    let rays = Rays::of(scene).counted();
     let tracer = Tracer::new(scene, &rays);
     let max = max_map_edge(settings.page());
     let receivers: Vec<usize> = (0..scene.meshes.len())

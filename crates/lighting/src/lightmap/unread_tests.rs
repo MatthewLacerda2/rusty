@@ -12,7 +12,8 @@ use rusty_scene::test_levels::block;
 use rusty_scene::Scene;
 
 fn entities(scene: &Scene) -> Vec<u32> {
-    let read = UnreadScene::for_probes(scene).read(&|_, _| None, &BakeProgress::default());
+    let read = UnreadScene::for_probes(scene)
+        .read(MapReads::averages(&|_, _| None), &BakeProgress::default());
     read.unwrap().meshes.iter().map(|m| m.entity).collect()
 }
 
@@ -60,12 +61,12 @@ fn each_map_is_averaged_once_and_a_cancel_stops_at_the_next() {
         }
         Some(Vec3::splat(0.25))
     };
-    let read = UnreadScene::for_probes(&scene).read(&average, &progress);
+    let read = UnreadScene::for_probes(&scene).read(MapReads::averages(&average), &progress);
     let runs = read.unwrap().meshes.into_iter().flat_map(|m| m.runs);
     assert!(runs.map(|r| r.albedo).all(|a| a == Vec3::splat(0.25)));
     assert_eq!(reads.replace(0), 2, "one read a map");
     cancel.set(true);
-    let read = UnreadScene::for_probes(&scene).read(&average, &progress);
+    let read = UnreadScene::for_probes(&scene).read(MapReads::averages(&average), &progress);
     assert!(read.is_none());
     assert_eq!(reads.get(), 1, "nothing is read past the cancel");
 }
@@ -75,7 +76,8 @@ fn a_probe_beside_a_prop_is_not_inside_its_coarser_level() {
     let (mut scene, _, [fine, _]) = prop();
     scene.ambient_color = Vec3::ONE;
     scene.ambient_intensity = 1.0;
-    let input = UnreadScene::for_probes(&scene).read(&|_, _| None, &BakeProgress::default());
+    let input = UnreadScene::for_probes(&scene)
+        .read(MapReads::averages(&|_, _| None), &BakeProgress::default());
     let at = [Vec3::new(1.0, 2.0, 0.0)];
     let progress = BakeProgress::default();
     let lit = bake_probes(&input.unwrap(), &settings(), &at, &progress).unwrap();

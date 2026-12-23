@@ -7,6 +7,7 @@
 #import rt::bake_light::LAMP_EMIT_OFFSET
 #import rt::bake_area::BAKE_T_MIN
 #import rt::bake_emit::{emitters, emitter_pdf, EMIT_TWO_SIDED}
+#import rt::bake_pane::pane_filtered
 #import rt::bake_nee::{emitter_chance, balance}
 
 // The last next event's place and pick, which `glow` weighs a hit emitter against.
@@ -61,7 +62,8 @@ fn crossed(origin: vec3<f32>, dir: vec3<f32>, reach: f32, last: Last) -> vec3<f3
                 let found = bake_triangle(o, dir, bake_tris[k], far);
                 let hit = BakeHit(found.x + BAKE_T_MIN, k, found.yz);
                 if found.x > 0.0 && bake_side(hit, dir) != 0.0 {
-                    sum += glow(hit, last, dir);
+                    let before = hit.t - LAMP_EMIT_OFFSET;
+                    sum += glow(hit, last, dir) * pane_filtered(origin, dir, BAKE_T_MIN, before);
                 }
             }
         }

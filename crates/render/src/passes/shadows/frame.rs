@@ -17,7 +17,7 @@ impl Renderer {
         &mut self,
         commands: &mut Commands,
         scene: &Scene,
-        (camera, aspect): (&Camera, f32),
+        (camera, aspect, capture): (&Camera, f32, bool),
         (settings, lod): (&ShadowSettings, &LodSelection),
     ) {
         let fitted = frame_cascades(scene, self.capture.static_only, camera, aspect, settings);
@@ -58,7 +58,11 @@ impl Renderer {
             small,
         };
         if self.casts_shadows() {
-            self.shadow_renderer.render_cascades(encoder, &frame, lod);
+            let sun = &mut self.shadow_renderer;
+            match capture {
+                true => sun.render_capture_cascades(encoder, &frame, lod),
+                false => sun.render_cascades(encoder, &frame, lod),
+            }
         }
         let bake = self.shadow_renderer.render_atlas(encoder, &frame, lod);
         self.frame_counters.shadow_atlas_cached = bake.cached;

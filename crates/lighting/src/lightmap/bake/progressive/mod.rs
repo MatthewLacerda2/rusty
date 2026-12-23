@@ -14,7 +14,7 @@ use super::super::rays::Rays;
 use super::super::trace::{TexelLight, Tracer};
 use super::denoise::Cleaner;
 use super::view::BakeView;
-use super::{layout, lightmap, note_buried, receivers, triangles, BakeSettings, Layout, Lightmap};
+use super::{layout, lightmap, note_buried, receivers, BakeSettings, Layout, Lightmap};
 use cpu::CpuPasses;
 use schedule::steps;
 pub use schedule::PassSamples;
@@ -63,7 +63,7 @@ pub fn bake_progressive_with(
     tracer: &mut dyn PassTracer,
 ) -> Option<Vec<Lightmap>> {
     // The view's visibility is a CPU trace, built only when there is a view.
-    let rays = view.map(|_| Rays::build(triangles(scene)));
+    let rays = view.map(|_| Rays::of(scene));
     let run = (view.zip(rays.as_ref()), workers());
     progressive_through(scene, settings, progress, run, (sink, tracer))
 }
@@ -79,7 +79,7 @@ pub(in crate::lightmap) fn progressive_on(
     (view, threads): (Option<BakeView>, usize),
     sink: &mut dyn PassSink,
 ) -> Option<Vec<Lightmap>> {
-    let rays = Rays::build(triangles(scene));
+    let rays = Rays::of(scene);
     let mut cpu = CpuPasses::new(Tracer::new(scene, &rays), settings, threads);
     let run = (view.map(|v| (v, &rays)), threads);
     progressive_through(scene, settings, progress, run, (sink, &mut cpu))

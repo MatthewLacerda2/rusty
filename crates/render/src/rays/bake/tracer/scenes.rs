@@ -18,6 +18,7 @@ fn run(end: u32) -> BakeRun {
         emissive: Vec3::ZERO,
         occludes: true,
         two_sided: false,
+        ..Default::default()
     }
 }
 

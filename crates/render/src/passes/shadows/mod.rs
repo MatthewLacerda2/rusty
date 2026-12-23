@@ -206,6 +206,9 @@ impl ShadowRenderer {
 mod cache_tests;
 
 #[cfg(test)]
+mod capture_tests;
+
+#[cfg(test)]
 mod casting_tests;
 
 #[cfg(test)]

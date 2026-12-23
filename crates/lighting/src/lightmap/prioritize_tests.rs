@@ -77,7 +77,7 @@ fn an_orthographic_view_faces_along_its_direction_and_shadows_only_hides_nothing
             meshes,
             ..Default::default()
         };
-        rays::Rays::build(bake::triangles(&scene))
+        rays::Rays::of(&scene)
     };
     let front = Vec3::new(2.0, 2.0, 0.0);
     let perspective = camera(Vec3::new(-3.0, 2.0, 0.0), front, 1.0);

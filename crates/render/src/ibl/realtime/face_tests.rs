@@ -1,6 +1,7 @@
 use glam::Vec3;
 
 use super::room_tests::{lit_room, read_slot, update, RES};
+use crate::gpu::ops::submit_seq;
 use crate::ibl::reflection_prefilter::source::decode_face;
 use crate::readback::read_mip_bytes;
 use crate::{CubemapFace, Renderer};
@@ -48,6 +49,19 @@ fn gpu_a_one_face_capture_writes_only_that_face() {
         "five faces of this update are missing"
     );
     assert_eq!(read_slot(&r, slot, 0), shown, "the shown cube is untouched");
+}
+
+#[test]
+fn gpu_a_face_goes_out_in_one_submit() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+        return;
+    };
+    let scene = lit_room();
+    // The first update also bakes the sky's reflection and fills the scene's tables.
+    update(&mut r, &scene);
+    let before = submit_seq();
+    assert!(r.render_realtime_faces(&scene, 0, &[CubemapFace::NegY, CubemapFace::NegZ]));
+    assert_eq!(submit_seq() - before, 2, "two faces");
 }
 
 #[test]

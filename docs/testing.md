@@ -1289,7 +1289,8 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   recorded), since `frame_ms` and `cpu_ms`
   time only what a shipped, windowed game does on its tick (`docs/api/Debug.md`,
   `frame_ms`); and `render.<stage>` for every stage of the renderer's frame, summing
-  to `renderer_ms`: `setup`, `assets`, `prepare`, `extract` (the retained scene's
+  to `renderer_ms`: `setup`, `assets`, `prepare`, `realtime_probes` (the realtime
+  reflection probes' faces and prefilter steps, #3021), `extract` (the retained scene's
   update), `shadows` and `shadow_gather` (the sweeps' caster gather, cull and
   batch, a lap of its own, so absent from a frame no shadow sweep ran), `render_textures`, `ui` (its layout and its draw),
   `stack`, then each per-camera pass by its name in

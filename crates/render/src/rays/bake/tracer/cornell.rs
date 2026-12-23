@@ -28,6 +28,7 @@ fn quad(center: Vec3, (right, up): (Vec3, Vec3), albedo: Vec3, emissive: Vec3) -
             emissive,
             occludes: true,
             two_sided: false,
+            ..Default::default()
         }],
         ..Default::default()
     }
