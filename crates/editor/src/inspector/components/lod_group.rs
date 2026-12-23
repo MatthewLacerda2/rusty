@@ -1,5 +1,5 @@
 use crate::inspector::components::card::remove_component;
-use crate::widgets::DragRange;
+use crate::widgets::{slider, DragRange};
 use egui_phosphor::regular as icon;
 use rusty_edit::authoring::ComponentKind;
 
@@ -65,7 +65,7 @@ pub fn draw_lod_group(ui: &mut egui::Ui, world: &mut World, id: u32) {
 
 fn draw_fade_width(ui: &mut egui::Ui, world: &mut World, id: u32, i: usize, width: f32) {
     let mut width = width;
-    let slider = egui::Slider::new(&mut width, 0.0..=1.0);
+    let slider = slider(&mut width, 0.0..=1.0);
     let row = ui.horizontal(|ui| {
         ui.label("  Fade Transition Width:");
         ui.add(slider).changed()

@@ -110,6 +110,7 @@ fn an_lod_group_survives_save_and_load() {
         levels: vec![level(0.4, lod0), level(0.05, lod1)],
         size: 3.0,
         fade_mode: LodFadeMode::CrossFade,
+        ..Default::default()
     };
     scene.world.set_lod_group(group, Some(lod.clone()));
     let path = crate::temp::dir()

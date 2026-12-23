@@ -86,8 +86,8 @@ impl Swap {
         };
         let lod = LodGroupComponent {
             levels: vec![level(ball), level(block)],
-            size: 1.0,
             fade_mode: LodFadeMode::CrossFade,
+            ..Default::default()
         };
         scene.world.set_lod_group(group, Some(lod));
         fade_from(&mut scene, group, (DEEP, eye(0.0).fov), left);
