@@ -2,7 +2,7 @@ mod still;
 
 use glam::{Mat4, Vec3};
 
-pub(crate) use still::unsettle;
+pub(crate) use still::settle_debris;
 
 use super::{RenderObject, StaticRuns};
 use crate::draw::batch::sort::{view_depth, TransparentOrder};
@@ -83,8 +83,8 @@ impl Renderer {
             let at = (id, object, bounds);
             self.object_items(scene, at, (eye, outline), &mut history, &mut out);
         }
-        if let Some(history) = history.as_deref() {
-            self.settle_refractions(scene, &kept.items, history, out.transparent);
+        if let Some(history) = history {
+            self.settle_shown(scene, (&retained, &kept.items), history, out.transparent);
         }
         retained.statics = statics;
         self.keep_scene(scene.id(), retained);

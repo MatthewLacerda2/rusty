@@ -2,7 +2,7 @@ use glam::{Mat4, Vec3};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::still::StillGlass;
+use super::glass::StillGlass;
 use crate::gpu::draw_buffers::JointMatrix;
 use crate::scene::{Poses, Seen};
 use crate::InstanceData;
@@ -140,6 +140,11 @@ impl MotionHistory {
                 palette: &[],
             })
         })
+    }
+
+    /// Whether one drawn last frame is gone.
+    pub(crate) fn lost(&self, shown: impl Fn(u32) -> bool) -> bool {
+        self.prev.keys().any(|&id| !shown(id))
     }
 
     pub(crate) fn drew(&self, poses: &Arc<Poses>) -> bool {

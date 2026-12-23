@@ -1,5 +1,6 @@
 mod coverage;
 mod scene;
+mod shown;
 mod still;
 mod viewmodel;
 

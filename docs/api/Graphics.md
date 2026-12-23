@@ -1108,7 +1108,16 @@ when all of these hold, read on the CPU from the object and its material, never 
   … do, even at speed 0, so water that scrolls or waves stays reactive), and it shows no
   render texture;
 - where it refracts or absorbs, nothing solid moved that could show through it (tested by
-  bounds, so a mover close beside it can count).
+  bounds, so a mover close beside it can count);
+- where it traces SSR (`receive_ssr`, with SSR running), nothing solid in view moved, came or
+  went, wherever it is on screen: the reflection may show it. Under `"Mixed"` tracing with
+  `trace_dynamic_objects`, a moving object the rays can hit counts out of view too. So a
+  reflecting pool calms once nothing around it moves;
+- where an overlay camera (`DepthOnly`: a viewmodel) draws it, no camera under that one
+  moved at all, a turn or a zoom included. One that refracts or absorbs there shows what
+  those cameras drew, so it is reactive too while anything they draw moves, wherever it is
+  on screen, or while they draw a particle, a ribbon, a world canvas or a translucent
+  that is not still.
 
 What moves behind a plain blended pane does not count: the pane keeps its history there
 as `Off` does. One that writes its own motion is reactive as before, and so are particles

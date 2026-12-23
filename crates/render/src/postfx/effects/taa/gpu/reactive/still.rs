@@ -21,26 +21,26 @@ enum Mask {
     Moving,
 }
 
-struct Pane {
-    scene: Scene,
-    pane: u32,
-    crate_: u32,
-    cam: Camera,
+pub(super) struct Pane {
+    pub scene: Scene,
+    pub pane: u32,
+    pub crate_: u32,
+    pub cam: Camera,
 }
 
 impl Pane {
-    fn material(&mut self) -> &mut MaterialAsset {
+    pub fn material(&mut self) -> &mut MaterialAsset {
         self.scene.materials.get_mut("pane").unwrap()
     }
 
-    fn shift(&mut self, id: u32, by: f32) {
+    pub fn shift(&mut self, id: u32, by: f32) {
         self.scene.world.transform_mut(id).unwrap().position.x += by;
     }
 }
 
-type Edit = dyn Fn(&mut Pane, u32);
+pub(super) type Edit = dyn Fn(&mut Pane, u32);
 
-fn pane(look: MaterialAsset) -> Pane {
+pub(super) fn pane(look: MaterialAsset) -> Pane {
     let (mut scene, _) = taa_scene(true, false);
     noisy_wall(&mut scene, -9.0);
     let crate_ = grey_crate(&mut scene, Vec3::new(0.4, 0.0, -6.5));
@@ -61,7 +61,7 @@ fn pane(look: MaterialAsset) -> Pane {
     }
 }
 
-fn glass() -> MaterialAsset {
+pub(super) fn glass() -> MaterialAsset {
     MaterialAsset {
         render_mode: RenderMode::Transparent,
         alpha: 0.85,
@@ -88,7 +88,7 @@ fn last(r: &mut Renderer, look: &MaterialAsset, edit: &Edit, mask: Mask) -> Vec<
 }
 
 /// Whether `Auto` drew it as `Off` does (else exactly as a moving one).
-fn still(r: &mut Renderer, look: &MaterialAsset, edit: &Edit) -> bool {
+pub(super) fn still(r: &mut Renderer, look: &MaterialAsset, edit: &Edit) -> bool {
     let [auto, off, moving] =
         [Mask::Auto, Mask::Off, Mask::Moving].map(|mask| last(r, look, edit, mask));
     assert!(
@@ -133,7 +133,7 @@ impl Drop for Shader {
     }
 }
 
-fn tick(p: &mut Pane, i: u32) {
+pub(super) fn tick(p: &mut Pane, i: u32) {
     p.scene.shader_time = i as f32 / 60.0;
 }
 

@@ -2,7 +2,6 @@
 //! *Translucents are reactive*).
 
 use glam::{DVec4, Mat4, Vec3};
-use rusty_core::collections::Map;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Eye {
@@ -26,45 +25,6 @@ pub(crate) fn steady_eye(now: Mat4, last: Mat4) -> Option<Eye> {
         true => Eye::Parallel,
         false => Eye::At(eye.truncate().as_vec3()),
     })
-}
-
-/// By entity, a hash of its pose and material.
-#[derive(Default)]
-pub(crate) struct StillGlass {
-    /// `None` keeps nothing: no TAA, or the camera travelled.
-    eye: Option<Eye>,
-    prev: Map<u32, u64>,
-    next: Map<u32, u64>,
-    #[cfg(test)]
-    pub never: bool,
-}
-
-impl StillGlass {
-    pub(super) fn begin(&mut self) {
-        self.eye = None;
-        self.next.clear();
-    }
-
-    pub(super) fn end(&mut self) {
-        std::mem::swap(&mut self.prev, &mut self.next);
-    }
-
-    pub(crate) fn see_from(&mut self, eye: Option<Eye>) {
-        self.eye = eye;
-        #[cfg(test)]
-        if self.never {
-            self.eye = None;
-        }
-    }
-
-    pub(crate) fn eye(&self) -> Option<Eye> {
-        self.eye
-    }
-
-    pub(crate) fn keeps(&mut self, id: u32, look: u64) -> bool {
-        self.next.insert(id, look);
-        self.prev.get(&id) == Some(&look)
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

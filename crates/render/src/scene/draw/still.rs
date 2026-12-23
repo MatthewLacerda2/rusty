@@ -11,25 +11,43 @@ use crate::draw::batch::sort::TransparentOrder;
 use crate::draw::batch::DrawItem;
 use crate::gpu::pipelines::surface::STANDARD;
 use crate::lod::STILL;
+use crate::motion::glass::StillGlass;
 use crate::motion::still::{overlap, Sphere};
 use crate::motion::MotionHistory;
-use crate::scene::RenderObject;
+use crate::scene::{RenderObject, RenderScene};
 use crate::Renderer;
 use rusty_scene::Scene;
 
 type Transparent = [(DrawItem, TransparentOrder)];
 
-fn refracts(item: &DrawItem) -> bool {
-    item.instance.proxy_volume & STILL != 0 && item.key.traits.uses_opaque
+fn is_still(item: &DrawItem) -> bool {
+    item.instance.proxy_volume & STILL != 0
 }
 
-/// Those of the objects `disturbed` names by slot are still no more.
-pub(crate) fn unsettle(transparent: &mut Transparent, disturbed: impl Fn(u32) -> bool) {
+fn refracts(item: &DrawItem) -> bool {
+    is_still(item) && item.key.traits.uses_opaque
+}
+
+/// The march reads what is on screen, wherever the surface lies.
+fn reflects(item: &DrawItem, traces: bool) -> bool {
+    is_still(item) && traces && item.key.traits.receive_ssr
+}
+
+fn unsettle(transparent: &mut Transparent, disturbed: impl Fn(&DrawItem) -> bool) {
     for (item, _) in transparent {
-        if refracts(item) && disturbed(item.instance.object) {
+        if is_still(item) && disturbed(item) {
             item.instance.proxy_volume &= !STILL;
         }
     }
+}
+
+/// `debris`: a solid mesh particle flies, with no bounds known here.
+pub(crate) fn settle_debris(still: &mut StillGlass, transparent: &mut Transparent, debris: bool) {
+    if debris {
+        let traces = still.traces;
+        unsettle(transparent, |item| refracts(item) || reflects(item, traces));
+    }
+    still.stir(debris || transparent.iter().any(|(item, _)| !is_still(item)));
 }
 
 fn moved(scene: &Scene, (id, o): (u32, &RenderObject), history: &MotionHistory) -> Option<f32> {
@@ -90,23 +108,33 @@ impl Renderer {
         hash.finish()
     }
 
-    /// A refracting translucent shows the opaque copy: one that something moving may show through
-    /// is not still.
-    pub(super) fn settle_refractions(
+    /// One that shows the opaque copy, where something moving may show in it, is not still.
+    pub(super) fn settle_shown(
         &self,
         scene: &Scene,
-        items: &[(u32, &RenderObject, Bounds)],
-        history: &MotionHistory,
+        (rs, items): (&RenderScene, &[(u32, &RenderObject, Bounds)]),
+        history: &mut MotionHistory,
         transparent: &mut Transparent,
     ) {
+        let rays_moved = history.still.rays_moved(rs.rays.moving_generation());
+        let shows = |(item, _): &(DrawItem, _)| item.key.traits.uses_opaque;
+        history.still.shows(transparent.iter().any(shows));
+        let Some(eye) = history.still.eye() else {
+            return;
+        };
+        let traces = history.still.traces;
+        if history.still.lower_stirred() {
+            unsettle(transparent, refracts);
+        }
         let glass: BTreeSet<u32> = transparent
             .iter()
             .filter(|(item, _)| refracts(item))
             .map(|(item, _)| item.instance.object)
             .collect();
-        let Some(eye) = history.still.eye().filter(|_| !glass.is_empty()) else {
+        let mirrors = transparent.iter().any(|(item, _)| reflects(item, traces));
+        if glass.is_empty() && !mirrors && !history.still.watched() {
             return;
-        };
+        }
         let movers: Vec<Sphere> = items
             .iter()
             .filter_map(|&(id, o, bounds)| {
@@ -114,6 +142,12 @@ impl Renderer {
                 Some(Sphere::around(bounds).grown(step))
             })
             .collect();
+        history.still.stir(!movers.is_empty());
+        // A reflection has no depth of its own for TAA to see it uncovered by.
+        let gone = || history.lost(|id| rs.objects.get(&id).is_some_and(|o| o.shown));
+        if mirrors && (rays_moved || !movers.is_empty() || gone()) {
+            unsettle(transparent, |item| reflects(item, traces));
+        }
         let shown = items.iter().filter(|(_, o, _)| glass.contains(&o.slot));
         let disturbed: BTreeSet<u32> = shown
             .filter(|&&(_, o, bounds)| {
@@ -122,7 +156,9 @@ impl Renderer {
             })
             .map(|(_, o, _)| o.slot)
             .collect();
-        unsettle(transparent, |object| disturbed.contains(&object));
+        unsettle(transparent, |item| {
+            refracts(item) && disturbed.contains(&item.instance.object)
+        });
     }
 
     /// How far aside a refracted ray leaves the slab: never past its thickness.

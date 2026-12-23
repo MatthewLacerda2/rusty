@@ -12,7 +12,7 @@ use crate::draw::uniforms::{probe_occlusion_at, probe_sh_at};
 use crate::gpu::pipelines::Facing;
 use crate::gpu::uniforms::ObjectData;
 use crate::passes::shadows::{depth_only, slot_clip};
-use crate::scene::{unsettle, Variant};
+use crate::scene::Variant;
 use crate::{InstanceData, Renderer};
 use rusty_components::{MaterialAsset, ParticleEmitterComponent, ParticleRenderMode};
 use rusty_scene::create::{primitive_mesh_component, Primitive};
@@ -60,10 +60,6 @@ impl Renderer {
             let Some((key, glass)) = self.mesh_emitter_key(scene, &emitter) else {
                 continue;
             };
-            if glass.is_none() {
-                // Debris flies, and no bounds of it are known here.
-                unsettle(transparent, |_| true);
-            }
             for p in &emitter.runtime.particles {
                 let model = mesh_particle_matrix(p.position, emitter.size_of(p), p.orientation());
                 let (use_sh, sh) = probe_sh_at(scene, p.position);
