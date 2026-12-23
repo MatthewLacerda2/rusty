@@ -25,6 +25,9 @@ fn scene(sky: &str, roughness: f32) -> Scene {
     let mut scene = Scene::new();
     scene.skybox_path = sky.to_string();
     scene.ambient_intensity = 0.0;
+    // Broken, opaque clouds overhead, where the sphere's middle looks.
+    scene.sky.cloud_coverage = 0.6;
+    scene.sky.cloud_opacity = 1.0;
     let id = create_entity(&mut scene, "Sphere", Some(Primitive::Sphere));
     scene.world.transform_mut(id).unwrap().scale = Vec3::splat(3.0);
     scene
