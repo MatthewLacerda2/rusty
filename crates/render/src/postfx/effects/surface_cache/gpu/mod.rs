@@ -3,6 +3,7 @@
 mod light;
 mod off;
 mod pool;
+mod screen;
 mod unseen;
 #[cfg(feature = "dev")]
 mod view;

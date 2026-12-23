@@ -10,6 +10,7 @@ fn source_tint(source: u32) -> vec3<f32> {
         case 2u: { return vec3<f32>(0.2, 0.4, 1.0); }
         case 3u: { return vec3<f32>(0.9, 0.3, 0.9); }
         case 4u: { return vec3<f32>(1.0, 0.4, 0.1); }
+        case 5u: { return vec3<f32>(1.0, 0.9, 0.2); }
         default: { return vec3<f32>(0.1, 0.1, 0.1); }
     }
 }

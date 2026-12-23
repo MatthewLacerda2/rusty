@@ -273,7 +273,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
 
     let lightmap_page = objects[in.instance.x].lightmap_page;
     // E / π, whichever source lights it (`probe_irradiance` alone returns E).
-    let indirect = indirect_diffuse(in.world_position, in.lightmap_uv, in.instance, lightmap_lod, behind, N, geometric, V, F0, F90, roughness);
+    let indirect = indirect_diffuse(in.clip_position.xy, in.world_position, in.lightmap_uv, in.instance, lightmap_lod, behind, N, geometric, V, F0, F90, roughness);
     let ambient_irradiance = indirect.light.irradiance;
     let ao = min(ambient_occlusion(in.clip_position.xy), mapping::occlusion(maps)) * surface.occlusion;
     // The diffuse share is URP's `albedo * oneMinusReflectivity`: what the environment
@@ -323,7 +323,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     let R = reflect(-V, N);
     let env_brdf = environment_brdf(F0, F90, dielectric_reflectivity, metallic, surface.roughness, N, V);
     let reflection_weight = env_brdf * specular_occlusion(saturate(abs(dot(N, V))), ao, roughness);
-    let reflection = transparent::reflect_ssr(environment_reflection(in.world_position, R, N, roughness, in.instance.y, baked_diffuse(ambient_irradiance, lightmap_page > 0u || objects[in.instance.x].use_sh == 1u)) * reflection_weight, reflection_weight, in.world_position, N, R, surface.roughness, in.clip_position.xy);
+    let reflection = transparent::reflect_ssr(environment_reflection(in.world_position, R, N, roughness, in.instance.y, baked_diffuse(indirect.baked, lightmap_page > 0u || objects[in.instance.x].use_sh == 1u)) * reflection_weight, reflection_weight, in.world_position, N, R, surface.roughness, in.clip_position.xy);
     lighting_color += reflection;
     let surface_fog = transparent::surface_fog(in.world_position);
     ssr_texels = ssr_surface::encode(N, roughness, reflection, reflection_weight, surface_fog);

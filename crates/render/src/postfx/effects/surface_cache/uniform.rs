@@ -1,5 +1,6 @@
 use glam::{IVec3, Mat4, Vec3};
 
+use super::screen::DIVISOR;
 use super::{BLEND, CELL, CELLS, KEEP, RAYS, TILE};
 
 /// Mirrors `CacheParams` in `surface_cache/cache.wgsl`.
@@ -17,9 +18,12 @@ pub(crate) struct CacheUniform {
     pub keep: u32,
     pub rays: u32,
     pub blend: f32,
+    pub screen: [f32; 4],
 }
 
-pub(super) struct Eye {
+/// What a camera sees the cache by.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Eye {
     pub view_proj: Mat4,
     pub position: Vec3,
     pub forward: Vec3,
@@ -41,7 +45,12 @@ pub(super) fn grid((w, h): (u32, u32)) -> [u32; 2] {
 
 impl CacheUniform {
     /// `origin`: what the world has moved by since the cache was made.
-    pub(super) fn new(eye: &Eye, origin: Vec3, frame: u32, size: (u32, u32)) -> Self {
+    pub(super) fn new(
+        eye: &Eye,
+        origin: Vec3,
+        (frame, intensity): (u32, f32),
+        size: (u32, u32),
+    ) -> Self {
         let [across, down] = grid(size);
         let turn = frame.wrapping_mul(STRIDE) % (TILE * TILE);
         Self {
@@ -58,6 +67,7 @@ impl CacheUniform {
             keep: KEEP,
             rays: RAYS,
             blend: BLEND,
+            screen: [intensity, DIVISOR as f32, 0.0, 0.0],
         }
     }
 }

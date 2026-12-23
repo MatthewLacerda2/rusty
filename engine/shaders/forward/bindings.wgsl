@@ -277,11 +277,12 @@ var t_ao: texture_2d<f32>;
 var t_shadow_atlas: texture_depth_2d;
 @group(2) @binding(5)
 var<storage, read> shadow_tiles: array<ShadowTile>;
-// The opaque copy, alpha the eye distance; in a base camera's opaque pass running SSIL
-// (`camera.ssil.x`), SSIL's bounce instead.
+// The opaque copy, alpha the eye distance; in an opaque pass, SSIL's bounce
+// (`camera.ssil.x`).
 @group(2) @binding(6)
 var t_opaque: texture_2d<f32>;
 @group(2) @binding(7)
 var s_opaque: sampler;
+// Or the surface cache's (`camera.ssil.y`).
 @group(2) @binding(8)
 var t_ssr_rays: texture_2d_array<f32>;

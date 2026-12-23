@@ -11,6 +11,7 @@ use crate::lod::LodSelection;
 use crate::passes::particles::ParticleDraws;
 use crate::passes::ssao::SsaoPlan;
 use crate::postfx::effects::ssil::{SsilFrame, SsilView};
+use crate::postfx::effects::surface_cache;
 use crate::postfx::effects::taa::jitter::jittered;
 use crate::postfx::effects::volumetric_fog::{self, VolumetricPlan, VolumetricView};
 use crate::{CameraUniform, Frustum, RenderView, Renderer};
@@ -41,6 +42,7 @@ pub(crate) struct CameraCtx<'a> {
     pub fog: FogUniform,
     pub ssao: Option<SsaoPlan>,
     pub ssil: Option<SsilFrame>,
+    pub surface_cache: Option<surface_cache::Eye>,
     pub volumetric: Option<VolumetricView>,
     pub traces: bool,
     pub lod: LodSelection,
@@ -81,8 +83,16 @@ impl<'a> CameraCtx<'a> {
         let overlay = is_overlay(idx == 0, cam.clear_flags);
         let (march, traces) = ssr_march(idx == 0, shared.ssr_march);
         let ssil = SsilFrame::for_camera(shared.ssil.filter(|_| idx == 0), view_proj, cam);
+        let surface_cache = (idx == 0 && shared.surface_cache).then(|| surface_cache::Eye {
+            view_proj,
+            position: cam.position,
+            forward: cam.forward(),
+        });
         let volumetric = volumetric_fog::for_camera(shared.volumetric, idx == 0);
         let plan = volumetric.as_ref().map(|(plan, _)| plan);
+        let lit = [ssil.is_some(), surface_cache.is_some()];
+        let at = (idx, view_proj);
+        let uniform = uniform(cam, stack, shared, at, (&clusters, march, plan, lit));
         Self {
             scene,
             cam,
@@ -98,28 +108,10 @@ impl<'a> CameraCtx<'a> {
             ssao: shared.ssao.filter(|_| !overlay),
             traces,
             ssil,
+            surface_cache,
             volumetric,
             lod: LodSelection::for_view(scene, cam, stack.view_mode),
-            uniform: CameraUniform {
-                view_proj: view_proj.to_cols_array(),
-                camera_pos: cam.position.to_array(),
-                time: shared.time,
-                fog: shared.fog,
-                clusters: clusters.uniform(),
-                prev_view_proj: shared.prev_view_projs[idx].to_cols_array(),
-                stack: [
-                    idx as f32,
-                    shared.prev_time,
-                    shared.taa.jitter.x,
-                    shared.taa.jitter.y,
-                ],
-                inv_view_proj: view_proj.inverse().to_cols_array(),
-                ssr: march,
-                ssil: [ssil.as_ref().map_or(0.0, |_| 1.0), 0.0, 0.0, 0.0],
-                lod: [shared.taa.mip_bias, 0.0, 0.0, 0.0],
-                volumetric: VolumetricPlan::camera_slot(plan),
-                view: [stack.view_mode.shader_id(), 0, 0, 0],
-            },
+            uniform,
             clusters,
             solids: SolidResources::default(),
             effects: ParticleDraws::default(),
@@ -128,7 +120,34 @@ impl<'a> CameraCtx<'a> {
     }
 
     pub(crate) fn screen_space(&self) -> bool {
-        self.ssao.is_some() || self.ssil.is_some()
+        self.ssao.is_some() || self.ssil.is_some() || self.surface_cache.is_some()
+    }
+}
+
+/// `lit`: whether SSIL's bounce and the surface cache light its opaque pass.
+fn uniform(
+    cam: &Camera,
+    stack: &StackPass,
+    shared: &StackShared,
+    (idx, view_proj): (usize, glam::Mat4),
+    (clusters, ssr, plan, lit): (&ClusterGrid, [f32; 4], Option<&VolumetricPlan>, [bool; 2]),
+) -> CameraUniform {
+    let [ssil, surface_cache] = lit.map(|on| f32::from(u8::from(on)));
+    let jitter = shared.taa.jitter;
+    CameraUniform {
+        view_proj: view_proj.to_cols_array(),
+        camera_pos: cam.position.to_array(),
+        time: shared.time,
+        fog: shared.fog,
+        clusters: clusters.uniform(),
+        prev_view_proj: shared.prev_view_projs[idx].to_cols_array(),
+        stack: [idx as f32, shared.prev_time, jitter.x, jitter.y],
+        inv_view_proj: view_proj.inverse().to_cols_array(),
+        ssr,
+        ssil: [ssil, surface_cache, 0.0, 0.0],
+        lod: [shared.taa.mip_bias, 0.0, 0.0, 0.0],
+        volumetric: VolumetricPlan::camera_slot(plan),
+        view: [stack.view_mode.shader_id(), 0, 0, 0],
     }
 }
 

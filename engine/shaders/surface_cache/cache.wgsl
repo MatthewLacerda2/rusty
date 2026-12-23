@@ -1,8 +1,8 @@
 #define_import_path surface_cache::cache
 
-// The surface cache's patches (`postfx::effects::surface_cache`): a patch is one side of one
-// cell of a world grid, found through a table over the cells around the camera, which wraps as
-// the camera moves. Positions here are the cache's own: the world's less `cache.origin`, so a
+// `postfx::effects::surface_cache`'s patches: each one side of a
+// world grid's cell, found through a table over the cells around the camera, which wraps as it
+// moves. Positions here are the cache's own: the world's less `cache.origin`, so a
 // floating-origin shift moves no patch out of its cell.
 
 #import lighting::screen_space::View
@@ -26,6 +26,8 @@ struct CacheParams {
     rays: u32,
     // The least share of its light a frame gives a patch.
     blend: f32,
+    // x: intensity, y: the pixels along a gathered texel.
+    screen: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> cache: CacheParams;

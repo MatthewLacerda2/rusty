@@ -22,7 +22,6 @@ pub(crate) struct SsilTargets {
     pub(super) current: usize,
     pub(super) index: u32,
     pub(super) history: Option<History>,
-    pub(crate) forward_group: Option<wgpu::BindGroup>,
 }
 
 impl SsilTargets {
@@ -54,7 +53,6 @@ impl SsilTargets {
             current: 0,
             index: 0,
             history: None,
-            forward_group: None,
         }
     }
 
@@ -63,7 +61,7 @@ impl SsilTargets {
         (size.width, size.height)
     }
 
-    pub(super) fn result(&self) -> &wgpu::TextureView {
+    pub(crate) fn result(&self) -> &wgpu::TextureView {
         let current = &self.results[self.current].view;
         self.full.as_ref().map_or(current, |t| &t.view)
     }

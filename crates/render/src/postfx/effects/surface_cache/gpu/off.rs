@@ -1,4 +1,4 @@
-//! Off, nothing of it exists; on, it draws nothing yet.
+//! Off, nothing of it exists.
 
 use super::*;
 use crate::rays::limit_for_tests;
@@ -8,7 +8,7 @@ fn holds(view: &RenderView) -> bool {
 }
 
 #[test]
-fn gpu_the_frame_is_the_same_on_and_off_and_off_holds_nothing() {
+fn gpu_off_draws_the_frame_it_drew_before_and_holds_nothing() {
     let Some(mut r) = renderer() else {
         return;
     };
@@ -24,7 +24,8 @@ fn gpu_the_frame_is_the_same_on_and_off_and_off_holds_nothing() {
         assert_eq!(r.frame_counters.surface_cache_bytes > 0, on);
         assert_eq!(r.frame_counters.history_passes > 0, on);
     }
-    assert!(shots.iter().all(|s| *s == shots[0]), "a pixel changed");
+    assert!(shots[1] != shots[0], "on, it lights the floor");
+    assert!(shots[2] == shots[0], "off again, a pixel changed");
 }
 
 #[test]

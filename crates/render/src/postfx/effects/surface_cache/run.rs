@@ -32,28 +32,34 @@ impl Renderer {
     pub(crate) fn begin_surface_cache(
         &mut self,
         view: &mut RenderView,
-        wanted: bool,
+        wanted: Option<f32>,
         key: HistoryKey,
     ) {
         let targets = &mut view.post_fx.targets;
-        if !wanted || !self.ray_shade.traces() {
+        let Some(intensity) = wanted.filter(|_| self.ray_shade.traces()) else {
             targets.remove::<SurfaceCache>();
             return;
-        }
+        };
         let (device, passes) = (&self.device, &self.post_passes.surface_cache);
         let cache = targets.get_or(|| SurfaceCache::new(device, passes, key));
         if !cache.follows(key) {
             *cache = SurfaceCache::new(device, passes, key);
         }
-        cache.due = true;
+        (cache.due, cache.lit, cache.intensity) = (true, false, intensity);
     }
 
-    /// The base camera's, over the depth its opaque pass left.
-    pub(crate) fn run_surface_cache(&mut self, view: &mut RenderView, ctx: &mut CameraCtx) {
+    /// The base camera's, over the depth its prepass left: its opaque pass reads
+    /// [`SurfaceCache::read`].
+    pub(crate) fn record_surface_cache(
+        &mut self,
+        view: &mut RenderView,
+        encoder: &mut wgpu::CommandEncoder,
+        eye: &Eye,
+    ) {
         let size = view.scene_size();
         let size = (size.width, size.height);
         let cache = view.post_fx.targets.get_mut::<SurfaceCache>();
-        let Some(cache) = cache.filter(|c| ctx.is_first && c.due) else {
+        let Some(cache) = cache.filter(|c| c.due) else {
             return;
         };
         cache.due = false;
@@ -62,20 +68,30 @@ impl Renderer {
         };
         let passes = &self.post_passes.surface_cache;
         cache.fit(&self.device, passes, &view.depth_view, size);
-        cache.counter.collect(&self.device, Counter::first_word);
         cache.frame += 1;
-        let eye = Eye {
-            view_proj: ctx.view_proj,
-            position: ctx.cam.position,
-            forward: ctx.cam.forward(),
-        };
-        let uniform = CacheUniform::new(&eye, cache.origin, cache.frame, size);
+        cache.lit = true;
+        let stamp = (cache.frame, cache.intensity);
+        let uniform = CacheUniform::new(eye, cache.origin, stamp, size);
         self.queue
             .counted_write_buffer(&cache.uniform, 0, bytemuck::bytes_of(&uniform));
         let sized = cache.sized.value().expect("fitted above");
-        let encoder = ctx.commands.encoder();
         self.place_patches(encoder, (cache, sized), size);
         self.trace_patches(encoder, (cache, sized), (&tree, &shade));
+        let screen = &self.post_passes.surface_cache.screen;
+        let groups = [&sized.frame, &cache.shown];
+        (sized.screen).record(encoder, screen, groups, &self.gpu_timer);
+    }
+
+    /// Once the base camera's opaque pass has read it: the view mode's picture, and the counts.
+    pub(crate) fn finish_surface_cache(&mut self, view: &mut RenderView, ctx: &mut CameraCtx) {
+        let cache = view.post_fx.targets.get_mut::<SurfaceCache>();
+        let Some(cache) = cache.filter(|c| ctx.is_first && c.lit) else {
+            return;
+        };
+        cache.lit = false;
+        cache.counter.collect(&self.device, Counter::first_word);
+        let sized = cache.sized.value().expect("fitted before the opaque pass");
+        let encoder = ctx.commands.encoder();
         if draws(ctx.stack.view_mode) {
             self.draw_patches(encoder, (cache, sized), &view.post_fx.scene_hdr.view);
         }

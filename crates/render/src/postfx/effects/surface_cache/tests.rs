@@ -32,6 +32,7 @@ fn the_uniform_and_a_patch_match_the_shaders() {
         ("keep", offset_of!(CacheUniform, keep)),
         ("rays", offset_of!(CacheUniform, rays)),
         ("blend", offset_of!(CacheUniform, blend)),
+        ("screen", offset_of!(CacheUniform, screen)),
     ];
     let found = wgsl_struct_in(PROBE, "CacheParams");
     assert_members(found, "CacheParams", &pairs, size_of::<CacheUniform>());
@@ -56,7 +57,7 @@ fn every_pixel_of_a_tile_asks_once_a_turn_and_a_seen_patch_outlives_it() {
         position: Vec3::ZERO,
         forward: Vec3::X,
     };
-    let at = |frame| CacheUniform::new(&eye(), Vec3::ZERO, frame, (64, 64)).grid[3];
+    let at = |frame| CacheUniform::new(&eye(), Vec3::ZERO, (frame, 1.0), (64, 64)).grid[3];
     let mut asked: Vec<u32> = (1..=turn).map(at).collect();
     asked.sort_unstable();
     assert_eq!(asked, (0..turn).collect::<Vec<_>>());
@@ -90,11 +91,26 @@ fn it_runs_shaded_or_in_its_own_view_where_the_volume_and_the_player_allow_it() 
         wanted(post, graphics, ViewMode::parse(mode).unwrap())
     };
     let mut graphics = GraphicsSettings::default();
-    assert!(!runs(&volume, graphics, "Shaded"), "off by default");
+    assert_eq!(runs(&volume, graphics, "Shaded"), None, "off by default");
     volume.surface_cache.active = true;
-    assert!(runs(&volume, graphics, "Shaded"));
-    assert!(runs(&volume, graphics, "SurfaceCache"));
-    assert!(!runs(&volume, graphics, "Normals"));
+    for mode in [
+        "Shaded",
+        "SurfaceCache",
+        "IndirectOnly",
+        "IndirectSource",
+        "LightingOnly",
+    ] {
+        assert_eq!(runs(&volume, graphics, mode), Some(1.0), "{mode}");
+    }
+    assert_eq!(runs(&volume, graphics, "Normals"), None);
+    for (file, kept) in [(f32::NAN, 1.0), (-1.0, 0.0), (9.0, 4.0), (0.5, 0.5)] {
+        volume.surface_cache.intensity = file;
+        assert_eq!(runs(&volume, graphics, "Shaded"), Some(kept), "{file}");
+    }
     graphics.options.set(GraphicsOption::SurfaceCache, false);
-    assert!(!runs(&volume, graphics, "Shaded"), "the player's option");
+    assert_eq!(
+        runs(&volume, graphics, "Shaded"),
+        None,
+        "the player's option"
+    );
 }

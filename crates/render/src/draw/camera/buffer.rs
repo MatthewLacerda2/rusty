@@ -4,7 +4,8 @@ use crate::CameraUniform;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Slot {
-    SsilCleared,
+    /// No later pass reads SSIL's bounce or the surface cache.
+    IndirectCleared,
     GizmoBase,
     GizmoBack,
 }

@@ -1,16 +1,18 @@
-//! Unity 6.7's Surface Cache Global Illumination, its first stage: nothing is lit by it yet
-//! (`docs/api/Graphics.md`).
+//! Unity 6.7's Surface Cache Global Illumination (`docs/api/Graphics.md`).
 
 mod passes;
 mod run;
+mod screen;
 mod targets;
 mod uniform;
 
 pub(crate) use passes::SurfaceCachePasses;
 pub(crate) use targets::SurfaceCache;
+pub(crate) use uniform::Eye;
 
 use super::{History, Owner, PostEffect};
 use crate::postfx::params::{effect_runs, Gate, PostSource};
+use rusty_components::SurfaceCache as Settings;
 use rusty_core::settings::graphics_options::GraphicsOption;
 use rusty_core::settings::GraphicsSettings;
 use rusty_scene::view_mode::ViewMode;
@@ -47,9 +49,23 @@ fn draws(mode: ViewMode) -> bool {
     mode.name() == VIEW_MODE
 }
 
-pub(crate) fn wanted(post: PostSource, graphics: GraphicsSettings, mode: ViewMode) -> bool {
-    let on = post.volume.is_some_and(|vc| vc.surface_cache.active);
-    (mode.shaded() || draws(mode)) && effect_runs(graphics, EFFECT.gate, on)
+/// The debug views that show the indirect light, or where it comes from.
+const LIT_BY: [&str; 3] = ["IndirectOnly", "IndirectSource", "LightingOnly"];
+
+/// The intensity it lights with, where it runs. Clamped here (a NaN to the default): a file may
+/// skip the ops.
+pub(crate) fn wanted(post: PostSource, graphics: GraphicsSettings, mode: ViewMode) -> Option<f32> {
+    let knobs = post.volume?.surface_cache;
+    let shown = mode.shaded() || draws(mode) || LIT_BY.contains(&mode.name());
+    if !shown || !effect_runs(graphics, EFFECT.gate, knobs.active) {
+        return None;
+    }
+    let intensity = if knobs.intensity.is_nan() {
+        Settings::default().intensity
+    } else {
+        knobs.intensity
+    };
+    Some(intensity.clamp(0.0, Settings::MAX_INTENSITY))
 }
 
 #[cfg(test)]

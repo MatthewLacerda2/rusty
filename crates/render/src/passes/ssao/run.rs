@@ -1,11 +1,14 @@
 use super::{SsaoFrame, SsaoTargets, Stage};
 use crate::draw::pass::ScenePassFrame;
 use crate::draw::record::Solids;
+use crate::gpu::bind_layouts::create_shadow_bind_group;
 use crate::gpu::groups;
 use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
 use crate::gpu::pipelines::surface::SolidPass;
 use crate::passes::hiz::Culled;
-use crate::postfx::effects::ssil;
+use crate::passes::transparent::OpaqueViews;
+use crate::postfx::effects::ssil::SsilTargets;
+use crate::postfx::effects::surface_cache::SurfaceCache;
 use crate::timing::GpuPass;
 use crate::{RenderView, Renderer};
 
@@ -21,7 +24,6 @@ impl Renderer {
         view: &mut RenderView,
         encoder: &mut wgpu::CommandEncoder,
         frame: &SsaoFrame,
-        solids: Solids,
     ) {
         let size = view.scene_size();
         let divisor = frame.plan.quality.resolution_divisor;
@@ -36,7 +38,6 @@ impl Renderer {
         let targets = view.ssao.as_ref().expect("allocated above");
         self.queue
             .counted_write_buffer(&targets.uniform, 0, bytemuck::bytes_of(&frame.uniform()));
-        self.record_prepass(encoder, &view.depth_view, solids);
         let (ssao, timer) = (&self.ssao, &self.gpu_timer);
         let ao = (&targets.ao_group, &targets.raw);
         ssao.fullscreen(encoder, Stage::Occlusion, ao, timer);
@@ -47,28 +48,32 @@ impl Renderer {
         }
 
         let (w, h) = targets.raw_size;
-        self.count_prepass(solids);
         let c = &mut self.frame_counters;
         c.ssao_samples += u64::from(w) * u64::from(h) * u64::from(frame.plan.quality.samples);
     }
 
+    /// The depth prepass and what reads its depth, then the scene group the opaque pass binds.
     pub(crate) fn record_screen_space(
         &mut self,
         view: &mut RenderView,
         encoder: &mut wgpu::CommandEncoder,
         frame: &ScenePassFrame,
         solids: Solids,
-    ) {
-        if !frame.screen_space && self.primes(view, frame) {
+    ) -> wgpu::BindGroup {
+        if frame.screen_space || self.primes(view, frame) {
             self.record_prepass(encoder, &view.depth_view, solids);
             self.count_prepass(solids);
         }
         if let Some(ssao) = &frame.ssao {
-            self.record_ssao(view, encoder, ssao, solids);
+            self.record_ssao(view, encoder, ssao);
         }
         if let Some(ssil) = &frame.ssil {
-            self.record_ssil(view, encoder, ssil, solids, frame.ssao.is_some());
+            self.record_ssil(view, encoder, ssil);
         }
+        if let Some(eye) = &frame.surface_cache {
+            self.record_surface_cache(view, encoder, eye);
+        }
+        self.scene_group(view, frame)
     }
 
     pub(crate) fn count_prepass(&mut self, solids: Solids) {
@@ -78,19 +83,34 @@ impl Renderer {
         self.frame_counters.add_read_draws(draws, read.flatten());
     }
 
-    pub(crate) fn scene_group<'a>(
-        &'a self,
-        view: &'a RenderView,
-        frame: &ScenePassFrame,
-    ) -> &'a wgpu::BindGroup {
-        let ssil = ssil::forward_group(&view.post_fx).filter(|_| frame.ssil.is_some());
-        if let Some(group) = ssil {
-            return group;
+    /// SSIL's bounce takes the opaque copy's slot and the surface cache's light the translucents'
+    /// rays': the opaque pass reads neither, and has no texture slot free.
+    fn scene_group(&self, view: &RenderView, frame: &ScenePassFrame) -> wgpu::BindGroup {
+        let targets = &view.post_fx.targets;
+        let ssao = view.ssao.as_ref().filter(|_| frame.ssao.is_some());
+        let ssil = targets
+            .get::<SsilTargets>()
+            .filter(|_| frame.ssil.is_some());
+        let cache = targets.get::<SurfaceCache>();
+        let cache = cache.filter(|_| frame.surface_cache.is_some());
+        let cache = cache.and_then(SurfaceCache::read);
+        if ssil.is_none() && cache.is_none() {
+            let group = ssao.map_or(&self.shadow_bind_group, |t| &t.forward_group);
+            return group.clone();
         }
-        match (frame.ssao.is_some(), &view.ssao) {
-            (true, Some(targets)) => &targets.forward_group,
-            _ => &self.shadow_bind_group,
-        }
+        let none = self.opaque_copy.fallback();
+        create_shadow_bind_group(
+            &self.device,
+            &self.shadow_layout,
+            &self.shadow_uniform_buffer,
+            &self.shadow_renderer,
+            ssao.map_or(&self.ssao.no_ao, SsaoTargets::ao),
+            OpaqueViews {
+                texture: ssil.map_or(none.texture, SsilTargets::result),
+                rays: cache.unwrap_or(none.rays),
+                ..none
+            },
+        )
     }
 
     pub(crate) fn record_prepass(

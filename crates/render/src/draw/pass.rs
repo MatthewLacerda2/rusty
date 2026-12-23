@@ -45,6 +45,7 @@ pub(crate) struct ScenePassFrame {
     pub clear: PassClear,
     pub ssao: Option<SsaoFrame>,
     pub ssil: Option<crate::postfx::effects::ssil::SsilFrame>,
+    pub surface_cache: Option<crate::postfx::effects::surface_cache::Eye>,
     pub base: bool,
     pub screen_space: bool,
     pub culled: Option<Culled>,
@@ -99,8 +100,8 @@ impl Renderer {
     ) {
         self.update_global_bind_group();
         let solids = (solid_batches, frame.culled.as_ref());
-        self.record_screen_space(view, encoder, &frame, solids);
-        self.record_scene_pass(view, encoder, &frame, solid_batches);
+        let scene = self.record_screen_space(view, encoder, &frame, solids);
+        self.record_scene_pass(view, encoder, (&frame, &scene), solid_batches);
         let velocity = view.post_fx.motion.target_view().is_some();
         let primed = self.primes(view, &frame);
         debug_assert!(solid_batches.ranked_for(primed), "opaque order != priming");
@@ -115,7 +116,7 @@ impl Renderer {
         &self,
         view: &RenderView,
         encoder: &mut wgpu::CommandEncoder,
-        frame: &ScenePassFrame,
+        (frame, scene): (&ScenePassFrame, &wgpu::BindGroup),
         solid_batches: &OpaqueBatches,
     ) {
         let clear = frame.clear;
@@ -146,7 +147,7 @@ impl Renderer {
             None => SolidPass::Opaque(view.forward_pipeline(&self.render_pipeline), primed),
         };
         render_pass.set_bind_group(groups::GLOBAL, &self.global_bind_group, &[]);
-        render_pass.set_bind_group(groups::SCENE, self.scene_group(view, frame), &[]);
+        render_pass.set_bind_group(groups::SCENE, scene, &[]);
         let solids = (solid_batches, frame.culled.as_ref());
         self.draw_solids(&mut render_pass, solids, solid_pass);
 
