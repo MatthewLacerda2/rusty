@@ -81,17 +81,18 @@ impl Piece {
     }
 }
 
-/// A path inside the project, and present, with the same escape rule `require`
-/// uses (`paths::outside_root`).
+/// A file present and inside the project, with the same escape rule `require` uses.
+/// Presence is asked first: `paths::outside_root` cannot place an absent file under a
+/// relative project (`Streaming.Open`'s is empty) and calls it outside.
 fn listed_file(project: &Path, folder: &Path, file: &str, name: &str) -> Result<(), String> {
     let path = project.join(folder).join(file);
+    if !path.is_file() {
+        return Err(format!("world manifest: {name} is missing its file {file}"));
+    }
     if paths::outside_root(&path, project).is_some() {
         return Err(format!(
             "world manifest: {name} escapes the project ({file})"
         ));
-    }
-    if !path.is_file() {
-        return Err(format!("world manifest: {name} is missing its file {file}"));
     }
     Ok(())
 }

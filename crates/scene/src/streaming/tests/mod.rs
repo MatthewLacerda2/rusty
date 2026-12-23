@@ -1,5 +1,6 @@
 mod load;
 mod query;
+mod relative;
 
 use std::path::{Path, PathBuf};
 
