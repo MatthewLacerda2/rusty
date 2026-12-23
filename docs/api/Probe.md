@@ -125,7 +125,10 @@ bright (one past what a float holds is dropped, never spread through the SH).
   - An entity's own params (`Material.SetShaderParam`) are not read, nor a moved vertex
     (`vertex_waves` is traced at rest). A Cutout is clipped by its material's own base map; what
     a `dissolve` has burnt away still blocks light, and is black.
-  - A module baked by hand, with no recipe and no `fs_meta`, bakes as the standard shader.
+  - A map that shows a camera (`"rt:<name>"`) has no picture in a bake and counts as white, as a
+    missing file does: a screen glows at its `emissive`.
+  - A module edited by hand, with no recipe, bakes as the standard shader, with a warning, where it
+    has no `fs_meta` or its look reads what only a frame binds (`lighting`, `objects`, the shadow maps).
 - **What the rays do not see:** a skinned mesh. Without a surface shader a surface bounces and
   emits its material's average colours (the bounce times the mesh's vertex colours). The
   lightmaps share all of this.

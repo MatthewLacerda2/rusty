@@ -4,22 +4,28 @@
 
 mod cells;
 #[cfg(test)]
+mod faults_gpu_tests;
+#[cfg(test)]
 mod gpu_tests;
 mod pipeline;
 #[cfg(test)]
 mod places_gpu_tests;
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use crate::draw::map_slots::{material_maps, material_texture_paths};
 use crate::draw::materials::material_group;
 use crate::draw::uniforms::material_data;
+use crate::gpu::material_cache::MATERIAL_TEXTURES;
 use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
 use crate::ibl::cubemap_capture::decode_half_texels;
 use crate::readback::read_texture_bytes;
-use crate::Renderer;
+use crate::render_texture::is_render_texture;
+use crate::{GpuTexture, Renderer};
 use cells::{pages, Page, PAGE};
 use pipeline::{storage, targets, vertex_buffer, Fixed, Look};
+use rusty_components::MaterialAsset;
 use rusty_lighting::lightmap::{Drawn, Sheet};
 use rusty_scene::Scene;
 
@@ -64,7 +70,7 @@ impl Renderer {
         &mut self,
         fixed: &Fixed,
         look: &Look,
-        material: Option<&rusty_components::MaterialAsset>,
+        material: Option<&MaterialAsset>,
     ) -> [wgpu::BindGroup; 2] {
         for (map, kind) in material_maps(material) {
             self.load_texture_as(&map, kind);
@@ -72,7 +78,7 @@ impl Renderer {
         let values = material.map(|m| look.params.pack(&m.shader_params));
         let params = values.unwrap_or_default();
         let params = fixed.uniform(&self.device, bytemuck::cast_slice(&params));
-        let maps = self.group_maps(&material_texture_paths(material));
+        let maps = self.meta_maps(material);
         let maps = maps.each_ref().map(|m| m.as_ref());
         let record = self.with_map_channels(material_data(true, material), material);
         let record = storage(&self.device, bytemuck::bytes_of(&record));
@@ -80,6 +86,20 @@ impl Renderer {
             material_group(&self.device, &self.material_layout, maps, &params),
             fixed.draw_group(&self.device, &record),
         ]
+    }
+
+    /// White where there is no picture to read, as `lightmap::gather` counts one: a file that is
+    /// missing, and a camera's feed, which a frame draws and a bake does not.
+    fn meta_maps(&self, material: Option<&MaterialAsset>) -> [Rc<GpuTexture>; MATERIAL_TEXTURES] {
+        let mut paths = material_texture_paths(material);
+        for path in &mut paths {
+            path.take_if(|p| is_render_texture(p.as_str()));
+        }
+        let missing = &self.default_texture;
+        (self.group_maps(&paths)).map(|map| match Rc::ptr_eq(&map, missing) {
+            true => Rc::clone(&self.white_texture),
+            false => map,
+        })
     }
 
     fn draw_page(

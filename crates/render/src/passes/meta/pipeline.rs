@@ -100,11 +100,9 @@ pub(super) struct Look {
 
 impl Look {
     pub fn of(r: &Renderer, fixed: &Fixed, shader: Option<&str>) -> Self {
-        let (module, params) = r.surface_shaders.meta_module(&r.device, shader);
-        Self {
-            pipeline: pipeline(&r.device, &fixed.layout, &module),
-            params,
-        }
+        let build = |module: &_| pipeline(&r.device, &fixed.layout, module);
+        let (pipeline, params) = r.surface_shaders.meta_look(&r.device, shader, build);
+        Self { pipeline, params }
     }
 }
 

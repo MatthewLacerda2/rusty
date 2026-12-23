@@ -183,6 +183,8 @@ What a block's helper can read (#398). Surface blocks get the forward contract:
 - **`toward_eye(in)`** — the unit vector from the surface to the camera; in a light bake, which
   has no camera, the surface's own normal. A view-dependent look reads this, never
   `camera.camera_pos`, or it bakes as seen from the world's origin.
+  `dot(normalize(in.world_normal), toward_eye(in))` can round to just above 1: `saturate` it
+  before a `pow` of what it leaves, which is undefined below 0.
 - `material()` — the draw's material record (#1616): `color_tint`, `metallic`,
   `roughness`, `emissive`, `alpha_cutoff`, the `use_*` map flags and the surface
   and mapping terms, as `MaterialData` in `forward/bindings.wgsl` lists them;

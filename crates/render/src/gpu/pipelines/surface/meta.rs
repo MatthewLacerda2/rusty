@@ -6,14 +6,15 @@ use wgpu::naga::Module;
 use super::SurfaceShaders;
 
 impl SurfaceShaders {
-    /// `shader`'s module and params for a bake's meta pass; the standard look where it names
-    /// none, or one a frame would not draw with.
-    pub(crate) fn meta_module(
+    /// `shader`'s pipeline for a bake's meta pass, by `build`, and its params; the standard look
+    /// where it names none, or one that does not build.
+    pub(crate) fn meta_look(
         &self,
         device: &wgpu::Device,
         shader: Option<&str>,
-    ) -> (wgpu::ShaderModule, ParamLayout) {
-        let named = shader.and_then(|name| match self.authored(device, name) {
+        build: impl Fn(&wgpu::ShaderModule) -> wgpu::RenderPipeline,
+    ) -> (wgpu::RenderPipeline, ParamLayout) {
+        let named = shader.and_then(|name| match self.authored(device, name, &build) {
             Ok(built) => Some(built),
             Err(e) => {
                 log::warn!("[Bake] surface shader {name:?}: {e}; baking the standard shader");
@@ -22,7 +23,7 @@ impl SurfaceShaders {
         });
         named.unwrap_or_else(|| {
             let module = standard().unwrap_or_else(|e| panic!("the standard meta pass: {e}"));
-            (create(device, module), ParamLayout::default())
+            (build(&create(device, module)), ParamLayout::default())
         })
     }
 
@@ -30,7 +31,8 @@ impl SurfaceShaders {
         &self,
         device: &wgpu::Device,
         name: &str,
-    ) -> Result<(wgpu::ShaderModule, ParamLayout), String> {
+        build: impl Fn(&wgpu::ShaderModule) -> wgpu::RenderPipeline,
+    ) -> Result<(wgpu::RenderPipeline, ParamLayout), String> {
         let (module, params) = self.builder.compose(name)?;
         let has = |entry: &str| module.entry_points.iter().any(|e| e.name == entry);
         if !has(META_VERTEX) || !has(META_FRAGMENT) {
@@ -39,10 +41,11 @@ impl SurfaceShaders {
             ));
         }
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let module = create(device, module);
+        // A module may read what a frame binds and this pass does not: only the pipeline says so.
+        let pipeline = build(&create(device, module));
         match pollster::block_on(scope.pop()) {
             Some(e) => Err(e.to_string()),
-            None => Ok((module, params)),
+            None => Ok((pipeline, params)),
         }
     }
 }
