@@ -10,7 +10,7 @@ fn camera() -> Camera {
 fn params(tune: TaaTune) -> TaaParams {
     TaaParams::new(
         ((64, 48), (64, 48)),
-        (true, Vec2::ZERO, false),
+        (true, Vec2::ZERO, false, 1024),
         tune,
         lenses(&[camera()], 1.0),
     )

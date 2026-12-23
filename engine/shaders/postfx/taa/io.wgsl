@@ -20,8 +20,8 @@ struct TaaParams {
     // x: a moving pixel's frame influence at y history pixels a frame; z, w: the relative
     // distance gaps where history starts to fade and is gone
     rejection: vec4<f32>,
-    // x: a flicker's share kept per frame; y: how many times its recurring flicker the
-    // history's luma may sit outside the box
+    // x: a flicker's share kept per frame; y: the history's room outside the box, in
+    // recurring flickers; zw: a lock's patience, drift
     flicker: vec4<f32>,
     // Per camera, by velocity `.w` (clamped to the last): xy, the view offset per
     // NDC unit at view depth 1 (perspective) or any (orthographic); z, 1 for perspective.

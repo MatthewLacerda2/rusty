@@ -25,7 +25,7 @@ fn params() -> TaaParams {
     let lenses = lenses(&[camera()], 1.0);
     TaaParams::new(
         ((64, 48), (32, 24)),
-        (true, Vec2::new(0.25, -0.5), false),
+        (true, Vec2::new(0.25, -0.5), false, 32),
         TaaTune::default(),
         lenses,
     )
@@ -45,7 +45,8 @@ fn the_lanes_are_where_the_shader_reads_them() {
     ];
     assert_eq!(p.rejection, rejection);
     assert_eq!(p.levels, [2.0, 2.0, 2.0, 0.0]);
-    assert_eq!(p.flicker, [FLICKER_DECAY, 0.5 * FLICKER_HOLD, 0.0, 0.0]);
+    let flicker = [FLICKER_DECAY, 0.5 * FLICKER_HOLD, 14.0, LOCK_DRIFT];
+    assert_eq!(p.flicker, flicker);
     let tuned = |value: f32| {
         let cam = rusty_components::CameraComponent {
             taa_anti_flicker: value,
@@ -54,7 +55,7 @@ fn the_lanes_are_where_the_shader_reads_them() {
         let tune = TaaTune::from_camera(&cam);
         TaaParams::new(
             ((64, 48), (32, 24)),
-            (true, Vec2::ZERO, false),
+            (true, Vec2::ZERO, false, 32),
             tune,
             lenses(&[camera()], 1.0),
         )
@@ -67,6 +68,7 @@ fn the_lanes_are_where_the_shader_reads_them() {
         "(pixels - taa.knobs.w) / (taa.rejection.y - taa.knobs.w)",
         "mix(taa.knobs.x, taa.rejection.x, change.x)",
         "taa.flicker.xy",
+        "px.front.spread <= taa.flicker.w",
         "taa.rejection.w - taa.rejection.z",
         "(mismatch - taa.rejection.z) / span",
         "taa.levels.x",
@@ -109,6 +111,7 @@ fn the_ramps_the_shader_divides_by_are_positive() {
     let off = params().without(Rules {
         moving: false,
         reveal: false,
+        locks: false,
     });
     assert_eq!(off.rejection[0], influence());
     assert!(off.rejection[2] < off.rejection[3], "a span to divide by");
@@ -125,4 +128,11 @@ fn a_lens_is_the_offset_per_ndc_unit() {
     assert!(close(w, [1.5, 1.0, 1.0, 0.0]), "{w:?}");
     assert!(close(f, [3.0, 2.0, 0.0, 0.0]), "{f:?}");
     assert_eq!(rest, [1.0, 1.0, 1.0, 0.0]);
+}
+
+#[test]
+fn a_lock_waits_out_the_jitters_cycle_as_far_as_its_bits_reach() {
+    use crate::postfx::effects::taa::jitter::SEQUENCE;
+    let patience = [SEQUENCE, 8, 11, 18, 32].map(lock_frames);
+    assert_eq!(patience, [LOCK_FRAMES, 8, 10, LOCK_MOST, LOCK_MOST]);
 }
