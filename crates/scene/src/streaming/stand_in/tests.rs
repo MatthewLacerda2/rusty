@@ -48,9 +48,10 @@ fn refused(bytes: &[u8]) -> String {
 fn a_stand_in_round_trips_through_the_file_beside_its_piece() {
     let piece = temp::dir().join("city_0_0_0.scene");
     let path = stand_in_path(&piece.to_string_lossy());
+    let path = Path::new(&path);
     assert_eq!(path.file_name().unwrap(), "city_0_0_0.scene.hlod");
-    stand_in().save(&path).expect("saved");
-    let back = StandIn::load(&path).expect("loaded");
+    stand_in().save(path).expect("saved");
+    let back = StandIn::load(path).expect("loaded");
     assert_eq!(back, stand_in());
     assert_eq!(back.triangles(), 2);
     let (min, max) = back.bounds();

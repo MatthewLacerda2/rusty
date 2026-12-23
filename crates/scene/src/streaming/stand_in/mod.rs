@@ -5,7 +5,7 @@
 
 mod file;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use glam::{Vec2, Vec3};
 use rusty_asset::lightmap_page::{max_levels, Page, PageFormat};
@@ -14,9 +14,9 @@ use crate::lighting::settings::MAX_PAGE;
 
 pub const SUFFIX: &str = ".hlod";
 
-/// `foo.scene` → `foo.scene.hlod`, beside the piece.
-pub fn stand_in_path(piece_scene: &str) -> PathBuf {
-    PathBuf::from(format!("{piece_scene}{SUFFIX}"))
+/// `foo.scene` → `foo.scene.hlod`: a path on disk, or the manifest's own spelling.
+pub fn stand_in_path(piece_scene: &str) -> String {
+    format!("{piece_scene}{SUFFIX}")
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
