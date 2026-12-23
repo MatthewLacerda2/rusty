@@ -109,12 +109,7 @@ impl ShadowRenderer {
             let picked = reach.of(volume.view_proj);
             let picked = picked.into_iter().flat_map(|runs| &candidates[runs]);
             let casters = cull::cull(picked, volume, pvs, &mut self.culls);
-            let (packed, mut batches) = batch_casters(casters, self.instancing);
-            let base = matrices.len() as u32;
-            for batch in &mut batches {
-                batch.instances = batch.instances.start + base..batch.instances.end + base;
-            }
-            matrices.extend(packed);
+            let batches = batch_casters(casters, self.instancing, &mut matrices);
             self.drawn.extend(batches.iter().map(CasterBatch::counts));
             per_volume.push(batches);
         }

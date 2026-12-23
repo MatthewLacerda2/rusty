@@ -16,7 +16,8 @@ pub(crate) struct FrameCtx<'a> {
     pub scene: &'a Scene,
     /// Posed: the screen stack's base.
     pub camera: Camera,
-    pub output: &'a wgpu::TextureView,
+    /// `None` in a capture, read from the HDR target.
+    pub output: Option<&'a wgpu::TextureView>,
     pub editor_mode: bool,
     pub capture: bool,
     pub textures: Vec<TextureCamera>,
@@ -37,6 +38,15 @@ impl<'a> FrameCtx<'a> {
         (editor_mode, textures): (bool, Vec<TextureCamera>),
     ) -> Self {
         Self {
+            output: Some(output),
+            editor_mode,
+            textures,
+            ..Self::bare(scene, camera)
+        }
+    }
+
+    fn bare(scene: &'a Scene, camera: Camera) -> Self {
+        Self {
             scene,
             screen: ScreenStack {
                 cameras: Vec::new(),
@@ -44,10 +54,10 @@ impl<'a> FrameCtx<'a> {
                 base_id: None,
             },
             camera,
-            output,
-            editor_mode,
+            output: None,
+            editor_mode: false,
             capture: false,
-            textures,
+            textures: Vec::new(),
             shadow_source: None,
             commands: None,
             scaled: None,
@@ -56,20 +66,17 @@ impl<'a> FrameCtx<'a> {
     }
 
     /// Lit by the main camera's shadow settings, not the capture's.
-    pub(crate) fn capture(
-        scene: &'a Scene,
-        camera: &Camera,
-        output: &'a wgpu::TextureView,
-    ) -> Self {
-        let mut ctx = Self::new(scene, camera.clone(), output, (false, Vec::new()));
-        ctx.capture = true;
-        ctx.screen = ScreenStack {
-            cameras: vec![camera.clone()],
-            entities: vec![None],
-            base_id: None,
-        };
-        ctx.shadow_source = rusty_scene::camera::main_camera(scene);
-        ctx
+    pub(crate) fn capture(scene: &'a Scene, camera: &Camera) -> Self {
+        Self {
+            capture: true,
+            screen: ScreenStack {
+                cameras: vec![camera.clone()],
+                entities: vec![None],
+                base_id: None,
+            },
+            shadow_source: rusty_scene::camera::main_camera(scene),
+            ..Self::bare(scene, camera.clone())
+        }
     }
 
     fn open(&mut self, r: &Renderer) -> &mut Commands {
@@ -80,7 +87,7 @@ impl<'a> FrameCtx<'a> {
         (self.commands).get_or_insert_with(|| Commands::new(&r.device, &r.queue, label))
     }
 
-    fn take(&mut self) -> Commands {
+    pub(super) fn take(&mut self) -> Commands {
         (self.commands.take()).expect("an earlier stage opened the frame's recording")
     }
 }

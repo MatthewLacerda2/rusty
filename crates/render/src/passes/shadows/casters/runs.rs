@@ -31,29 +31,31 @@ pub(super) fn join_alike<T: PartialEq>(
     out
 }
 
+/// Appends the casters' instances to `matrices`, which the batches index.
 pub(super) fn batch_casters(
-    mut casters: Vec<(CasterKey, CasterData)>,
+    mut casters: Vec<(&CasterKey, &CasterData)>,
     instancing: bool,
-) -> (Vec<CasterData>, Vec<CasterBatch>) {
+    matrices: &mut Vec<CasterData>,
+) -> Vec<CasterBatch> {
     // Stable, so scene order holds within a run; with instancing off, one draw a caster.
     if instancing {
-        casters.sort_by(|a, b| a.0.cmp(&b.0));
+        casters.sort_by_key(|&(key, _)| key);
     }
-    let mut matrices = Vec::with_capacity(casters.len());
+    matrices.reserve(casters.len());
     let mut batches: Vec<CasterBatch> = Vec::new();
     for (key, caster) in casters {
         let index = matrices.len() as u32;
-        matrices.push(caster);
+        matrices.push(*caster);
         match batches.last_mut() {
-            Some(run) if instancing && run.key == key => run.instances.end = index + 1,
+            Some(run) if instancing && run.key == *key => run.instances.end = index + 1,
             _ => batches.push(CasterBatch {
-                key,
+                key: key.clone(),
                 instances: index..index + 1,
                 record: 0,
             }),
         }
     }
-    (matrices, batches)
+    batches
 }
 
 #[cfg(test)]
@@ -112,8 +114,9 @@ mod tests {
                 };
                 (key, CasterData::new(glam::Mat4::IDENTITY, 0))
             })
-            .collect();
-        let (_, batches) = batch_casters(casters, true);
+            .collect::<Vec<_>>();
+        let casters = casters.iter().map(|(k, c)| (k, c)).collect();
+        let batches = batch_casters(casters, true, &mut Vec::new());
         let drawn: Vec<_> = batches
             .iter()
             .map(|b| (b.key.clip.is_some(), b.key.indices.range(), b.counts().1))

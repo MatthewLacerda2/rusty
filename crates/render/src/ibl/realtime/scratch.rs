@@ -15,8 +15,6 @@ pub(super) struct Scratch {
     pub owner: Option<u64>,
     pub done: [bool; 6],
     pub view: RenderView,
-    pub face_target: wgpu::Texture,
-    pub output: wgpu::TextureView,
     /// The prefilter's source, and mip 0 of the probe's cube.
     pub cube: wgpu::Texture,
     pub rough: wgpu::Texture,
@@ -39,8 +37,6 @@ impl Scratch {
         prefilter: &ProbePrefilter,
         size: u32,
     ) -> Self {
-        let face_target = crate::Renderer::face_target(device, size);
-        let output = face_target.create_view(&Default::default());
         let view = RenderView::targetless(device, OFFSCREEN_FORMAT, size, size);
         let levels = mip_count(size);
         let cube = cube_texture(device, size, levels);
@@ -60,8 +56,6 @@ impl Scratch {
             owner: None,
             done: [false; 6],
             view,
-            face_target,
-            output,
             cube,
             rough,
             halves,
@@ -77,7 +71,7 @@ impl Scratch {
             &self.view.post_fx.scene_hdr.texture,
             &self.view.depth_texture,
         ];
-        let own = [&self.face_target, &self.cube, &self.rough];
+        let own = [&self.cube, &self.rough];
         let bc6h = (self.bc6h.as_ref()).map_or(0, |b| gpu_bytes(&b.pad) + b.blocks.size());
         view.iter().chain(&own).map(|t| gpu_bytes(t)).sum::<u64>() + bc6h
     }

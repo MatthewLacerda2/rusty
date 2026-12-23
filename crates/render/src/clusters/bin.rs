@@ -120,8 +120,11 @@ fn bin_bounds(
     if candidates.is_empty() {
         return out;
     }
+    let mut pairs = std::mem::take(&mut cache.pairs);
+    pairs.clear();
     let aabbs = cache.get(grid);
-    let mut pairs: Vec<Pair> = Vec::new();
+    // Only a cluster past its cap is cut by score, and none holds more than every candidate.
+    let scored = candidates.len() > budget.per_cluster;
     for c in &candidates {
         let before = pairs.len();
         let Some((cone, (tiles, slices))) = reach(grid, c, &bounds[c.item as usize], budget) else {
@@ -136,8 +139,11 @@ fn bin_bounds(
                     let d2 = c.center.clamp(lo, hi).distance_squared(c.center);
                     let in_cone = |k: &Cone| k.may_touch_box(lo, hi);
                     if d2 <= c.radius * c.radius && cone.as_ref().is_none_or(in_cone) {
-                        let size2 = ((hi - lo) * 0.5).length_squared();
-                        let score = budget.cluster_score(c.item, d2, c.radius, size2);
+                        let size2 = || ((hi - lo) * 0.5).length_squared();
+                        let score = match scored {
+                            true => budget.cluster_score(c.item, d2, c.radius, size2()),
+                            false => 0.0,
+                        };
                         pairs.push(Pair {
                             cluster,
                             item: c.item,
@@ -154,6 +160,7 @@ fn bin_bounds(
         }
     }
     fill_lists(&mut out, &pairs, budget.per_cluster);
+    cache.pairs = pairs;
     out
 }
 

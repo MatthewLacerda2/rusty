@@ -15,39 +15,71 @@ impl ShadowRenderer {
         if self.cascades.is_empty() {
             return;
         }
-        let scene = frame.scene;
-        let statics = frame.statics;
-        let with_statics = self.sun_statics;
+        let (statics, with_statics) = (frame.statics, self.sun_statics);
         let key = |c: &Cascade| Some((statics, c.light_space, with_statics));
         let stale: Vec<usize> = (0..self.cascades.len())
             .filter(|&i| self.static_cache[i] != key(&self.cascades[i]))
             .collect();
-        if !stale.is_empty() {
-            // The bake outlives the frame, so it cannot follow the camera's LOD: every group
-            // at LOD0.
-            let finest = LodSelection::finest(scene);
-            let batches = match with_statics {
-                true => {
-                    let volumes: Vec<LightVolume> = stale
-                        .iter()
-                        .map(|&i| LightVolume::open(self.cascades[i].light_space))
-                        .collect();
-                    self.prepare_casters(frame, &finest, Sweep::Static, &volumes)
-                }
-                false => stale.iter().map(|_| Vec::new()).collect(),
-            };
-            for (&i, batches) in stale.iter().zip(&batches) {
-                let view = &self.static_layers[i];
-                let mut pass = depth_pass(encoder, frame, "Shadow Static Pass", view, true);
-                self.draw_casters(&mut pass, frame, batches, Sweep::Static, i);
-            }
-            for i in stale {
-                self.static_cache[i] = key(&self.cascades[i]);
-            }
+        self.draw_statics(encoder, frame, &stale, |s| &s.static_layers);
+        for i in stale {
+            self.static_cache[i] = key(&self.cascades[i]);
         }
-
         self.copy_static_layers(encoder);
+        self.draw_dynamics(encoder, frame, lod);
+    }
 
+    /// A capture fits its cascades to a face no later frame looks through, so its statics go
+    /// straight into the active layers: the frame's kept bakes stay the camera's.
+    pub(super) fn render_capture_cascades(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &CasterFrame,
+        lod: &LodSelection,
+    ) {
+        if self.cascades.is_empty() {
+            return;
+        }
+        let all: Vec<usize> = (0..self.cascades.len()).collect();
+        self.draw_statics(encoder, frame, &all, |s| &s.active_layers);
+        self.draw_dynamics(encoder, frame, lod);
+    }
+
+    /// Clears `cascades`' layers and draws the static casters into them. A bake outlives the
+    /// frame, so it cannot follow the camera's LOD: every group at LOD0.
+    fn draw_statics(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &CasterFrame,
+        cascades: &[usize],
+        layers: fn(&Self) -> &[wgpu::TextureView],
+    ) {
+        if cascades.is_empty() {
+            return;
+        }
+        let batches = match self.sun_statics {
+            true => {
+                let volumes: Vec<LightVolume> = cascades
+                    .iter()
+                    .map(|&i| LightVolume::open(self.cascades[i].light_space))
+                    .collect();
+                let finest = LodSelection::finest(frame.scene);
+                self.prepare_casters(frame, &finest, Sweep::Static, &volumes)
+            }
+            false => cascades.iter().map(|_| Vec::new()).collect(),
+        };
+        for (&i, batches) in cascades.iter().zip(&batches) {
+            let view = &layers(self)[i];
+            let mut pass = depth_pass(encoder, frame, "Shadow Static Pass", view, true);
+            self.draw_casters(&mut pass, frame, batches, Sweep::Static, i);
+        }
+    }
+
+    fn draw_dynamics(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &CasterFrame,
+        lod: &LodSelection,
+    ) {
         let all = self.cascades.iter();
         let all: Vec<LightVolume> = all.map(|c| LightVolume::open(c.light_space)).collect();
         let batches = self.prepare_casters(frame, lod, Sweep::Dynamic, &all);
