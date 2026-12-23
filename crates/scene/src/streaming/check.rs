@@ -82,8 +82,9 @@ impl Piece {
     }
 }
 
-/// The real path of a file inside the project, and present, with the same escape rule
-/// `require` uses (`paths::outside_root`).
+/// The real path of a file present and inside the project, with the same escape rule
+/// `require` uses. Presence is asked first: `paths::outside_root` cannot place an absent
+/// file under a relative project (`Streaming.Open`'s is empty) and calls it outside.
 fn project_file(
     project: &Path,
     folder: &Path,
@@ -91,14 +92,14 @@ fn project_file(
     name: &str,
 ) -> Result<PathBuf, String> {
     let file = project.join(folder).join(listed);
-    if paths::outside_root(&file, project).is_some() {
-        return Err(format!(
-            "world manifest: {name} escapes the project ({listed})"
-        ));
-    }
     if !file.is_file() {
         return Err(format!(
             "world manifest: {name} is missing its file {listed}"
+        ));
+    }
+    if paths::outside_root(&file, project).is_some() {
+        return Err(format!(
+            "world manifest: {name} escapes the project ({listed})"
         ));
     }
     file.canonicalize()
