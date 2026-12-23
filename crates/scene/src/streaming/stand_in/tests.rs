@@ -2,20 +2,23 @@ use rusty_test_support::temp;
 
 use super::*;
 
-fn page(edge: u32, levels: u32) -> Page {
-    let level = |l: u32| {
-        let len = PageFormat::Bc6h.level_len(edge >> l);
-        (0..len).map(|i| (i as u32 * 7 + l) as u8).collect()
+pub(super) fn atlas(edge: u32, levels: u32, glows: bool) -> Atlas {
+    let level = |l: u32, page: u32| {
+        let len = Atlas::level_len(edge >> l);
+        (0..len)
+            .map(|i| (i as u32 * 7 + l + page * 3) as u8)
+            .collect()
     };
-    Page {
-        format: PageFormat::Bc6h,
+    let page = |p| (0..levels).map(|l| level(l, p)).collect();
+    Atlas {
         edge,
-        levels: (0..levels).map(level).collect(),
+        base: page(0),
+        emission: glows.then(|| page(1)),
     }
 }
 
 /// Four corners of a box, so its bounds are known.
-fn corners() -> Vec<StandInVertex> {
+pub(super) fn corners() -> Vec<StandInVertex> {
     let at = [
         (-3.0, 0.0, 5.0),
         (7.0, 0.0, 5.0),
@@ -32,15 +35,19 @@ fn corners() -> Vec<StandInVertex> {
         .collect()
 }
 
-fn stand_in() -> StandIn {
-    StandIn::new(corners(), vec![0, 1, 2, 2, 3, 0], page(16, 3)).expect("whole")
+pub(super) fn with(atlas: Atlas) -> StandIn {
+    StandIn::new(corners(), vec![0, 1, 2, 2, 3, 0], atlas).expect("whole")
 }
 
-fn put(bytes: &mut [u8], word: usize, value: u32) {
+pub(super) fn stand_in() -> StandIn {
+    with(atlas(16, 3, true))
+}
+
+pub(super) fn put(bytes: &mut [u8], word: usize, value: u32) {
     bytes[word * 4..word * 4 + 4].copy_from_slice(&value.to_le_bytes());
 }
 
-fn refused(bytes: &[u8]) -> String {
+pub(super) fn refused(bytes: &[u8]) -> String {
     file::decode(bytes).expect_err("refused")
 }
 
@@ -85,7 +92,7 @@ fn another_file_or_another_version_is_refused_as_that() {
 /// Each header word at its largest is a refusal, never a huge reservation or an overflow.
 #[test]
 fn a_header_count_out_of_range_is_refused() {
-    for word in 2..6 {
+    for word in 2..7 {
         for value in [0, u32::MAX, u32::MAX - 3] {
             let mut bytes = file::encode(&stand_in());
             put(&mut bytes, word, value);
@@ -96,7 +103,8 @@ fn a_header_count_out_of_range_is_refused() {
 
 #[test]
 fn a_mesh_that_could_not_be_drawn_is_refused_naming_why() {
-    let mesh = |v: Vec<StandInVertex>, i: Vec<u32>| StandIn::new(v, i, page(4, 1)).unwrap_err();
+    let mesh =
+        |v: Vec<StandInVertex>, i: Vec<u32>| StandIn::new(v, i, atlas(4, 1, false)).unwrap_err();
     assert!(mesh(vec![], vec![]).contains("whole triangles"));
     assert!(mesh(corners(), vec![0, 1]).contains("whole triangles"));
     assert!(mesh(corners(), vec![0, 1, 4]).contains("index 4 names one of 4"));
@@ -109,25 +117,4 @@ fn a_mesh_that_could_not_be_drawn_is_refused_naming_why() {
     assert!(with(|v| v.normal.z = f32::INFINITY).contains("vertex 1 has a NaN"));
     assert!(with(|v| v.uv.x = 1.01).contains("vertex 1's uv"));
     assert!(with(|v| v.uv.y = f32::NAN).contains("vertex 1's uv"));
-}
-
-#[test]
-fn an_atlas_that_could_not_be_uploaded_is_refused_naming_why() {
-    let atlas = |p: Page| StandIn::new(corners(), vec![0, 1, 2], p).unwrap_err();
-    let rgba = Page {
-        format: PageFormat::Rgba8,
-        ..page(4, 1)
-    };
-    assert!(atlas(rgba).contains("not Bc6h"));
-    assert!(atlas(page(16, 0)).contains("0 levels"));
-    assert!(atlas(page(16, 4)).contains("4 levels"));
-    assert!(atlas(page(6, 1)).contains("6² atlas"));
-    let empty_huge = Page {
-        edge: MAX_PAGE * 2,
-        ..page(4, 1)
-    };
-    assert!(atlas(empty_huge).contains("up to"));
-    let mut short = page(16, 2);
-    short.levels[1].pop();
-    assert!(atlas(short).contains("atlas level 1"));
 }

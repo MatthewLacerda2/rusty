@@ -35,7 +35,7 @@ impl Skin {
         }
     }
 
-    pub(super) fn opacity(&self) -> f32 {
+    pub(crate) fn opacity(&self) -> f32 {
         match self {
             Self::Pane { opacity, .. } => *opacity,
             Self::Solid | Self::Cut(_) => 0.0,
