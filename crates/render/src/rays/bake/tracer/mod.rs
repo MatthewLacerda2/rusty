@@ -2,6 +2,7 @@
 //! (`rt/bake_direct.wgsl`), traced once, at the first pass; then each pass's paths
 //! (`rt/bake_gather.wgsl`), every texel keeping its stream and sums between passes.
 
+mod chunk;
 mod direct;
 mod dispatch;
 pub mod estimate;
@@ -43,9 +44,15 @@ impl GpuTracer {
         let table = source_table(scene);
         let bake = Bake::new(gpu, &BakeTree::with_emitters(scene, &table.run_emitters))?;
         let picked = sources::picked(scene, &table);
+        // A driver takes a second or more to compile each half's pipeline.
+        let (direct, gather) = std::thread::scope(|s| {
+            let gather = s.spawn(|| Gather::new(&bake, settings, &picked));
+            let direct = Direct::new(&bake, (scene, settings), &picked.lamps);
+            (direct, gather.join())
+        });
         Ok(Self {
-            direct: Direct::new(&bake, (scene, settings), &picked.lamps),
-            gather: Gather::new(&bake, settings, &picked),
+            direct,
+            gather: gather.unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
             bake,
             settings: *settings,
             texels: None,
@@ -67,7 +74,7 @@ impl GpuTracer {
     }
 
     /// The tests' way in: each texel's finished light, as `lightmap::traced_texels` draws it.
-    pub fn traced(&self, texels: &[(u32, TexelPoint)]) -> Vec<TexelLight> {
+    pub fn traced(&mut self, texels: &[(u32, TexelPoint)]) -> Vec<TexelLight> {
         let direct = self.trace(texels);
         let mut paths: Vec<PathTexel> = (texels.iter())
             .map(|&(m, p)| PathTexel::of(&texel(m, p)))
@@ -120,6 +127,8 @@ mod estimate_tests;
 #[cfg(test)]
 mod finish_gpu_tests;
 #[cfg(test)]
+mod glow_gpu_tests;
+#[cfg(test)]
 mod gpu_tests;
 #[cfg(test)]
 mod indirect_gpu_tests;
@@ -131,5 +140,7 @@ mod rng_gpu_tests;
 mod scenes;
 #[cfg(test)]
 mod seam_gpu_tests;
+#[cfg(test)]
+mod skins_gpu_tests;
 #[cfg(test)]
 mod tests;

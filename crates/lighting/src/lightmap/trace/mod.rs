@@ -2,6 +2,7 @@
 //! by albedo.
 
 use std::f32::consts::{PI, TAU};
+use std::ops::Range;
 
 use glam::{Vec2, Vec3, Vec4};
 
@@ -13,6 +14,9 @@ mod direct;
 mod emitter;
 #[cfg(test)]
 mod emitter_tests;
+mod glow;
+#[cfg(test)]
+mod glow_tests;
 mod grid;
 #[cfg(test)]
 mod grid_tests;
@@ -35,10 +39,9 @@ pub use grid::{GridFrame, GridItem};
 pub(super) use paths::{Paths, Shown};
 pub use table::{source_table, EmitTriRow, EmitterRow, SourceTable, NO_EMITTER};
 
-use super::input::{BakeRun, BakeScene};
-use super::rays::{Hit, Rays};
+use super::input::BakeScene;
+use super::rays::Rays;
 use super::rng::Rng;
-use direct::balance;
 use rusty_core::color::luminance;
 use sources::{Picks, Source, Sources};
 
@@ -49,8 +52,7 @@ pub(super) const T_MIN: f32 = 1e-4;
 /// Cycles' *Clamp Indirect* default: a path is scaled down, hue kept, until its
 /// brightest channel is at most this. The texel's own direct light is never clamped.
 pub(super) const INDIRECT_CLAMP: f32 = 10.0;
-/// Russian roulette survival: never below the low bound (no firefly
-/// reweighting), never above the high one.
+/// Russian roulette survival's bounds: the low one stops firefly reweighting.
 const ROULETTE: (f32, f32) = (0.05, 0.95);
 
 #[derive(Clone, Copy, Debug)]
@@ -102,17 +104,32 @@ impl<'a> Tracer<'a> {
 
     fn path(
         &self,
-        mut origin: Vec3,
-        mut normal: Vec3,
+        origin: Vec3,
+        normal: Vec3,
         bounces: u32,
         rng: &mut Rng,
         picks: &mut Picks,
     ) -> (Vec3, Vec3) {
-        let bounces = bounces.max(1);
         let (own, own_dir) = self.next_event(origin, normal, (false, true), rng, picks);
-        let (mut radiance, mut throughput) = (Vec3::ZERO, Vec3::ONE);
-        let mut first = Vec3::ZERO;
-        for depth in 0..bounces {
+        let from = (origin, normal, Vec3::ONE);
+        let (radiance, first) = self.walk(from, 0..bounces.max(1), rng, picks);
+        let total = own / PI + radiance;
+        let clamped = clamp_indirect(total);
+        let scale = luminance(clamped) / luminance(total).max(f32::MIN_POSITIVE);
+        let dir = (own_dir / PI + first * luminance(radiance)) * scale.min(1.0);
+        (clamped, dir)
+    }
+
+    /// `picks` holds the start's own `next_event`.
+    fn walk(
+        &self,
+        (mut origin, mut normal, mut throughput): (Vec3, Vec3, Vec3),
+        depths: Range<u32>,
+        rng: &mut Rng,
+        picks: &mut Picks,
+    ) -> (Vec3, Vec3) {
+        let (mut radiance, mut first) = (Vec3::ZERO, Vec3::ZERO);
+        for depth in depths.clone() {
             if depth >= 2 {
                 let p = throughput.max_element().clamp(ROULETTE.0, ROULETTE.1);
                 if rng.next_f32() >= p {
@@ -121,70 +138,48 @@ impl<'a> Tracer<'a> {
                 throughput /= p;
             }
             let dir = cosine_sample(normal, rng);
-            if depth == 0 {
+            if depth == depths.start {
                 first = dir;
             }
-            let Some(hit) = self.rays.closest(origin, dir, T_MIN, f32::MAX) else {
+            let pdf = normal.dot(dir) / PI;
+            let hit = self.rays.closest(origin, dir, T_MIN, f32::MAX);
+            let share = self.share(origin, dir, &hit);
+            let chance = |k| picks.chance(Source::Emitter(k));
+            if let Some(crossed) = self.crossed(origin, dir, &hit, pdf, chance) {
+                radiance += throughput * crossed;
+            }
+            throughput *= share;
+            let Some(hit) = hit else {
                 radiance += throughput * self.sky(dir);
                 break;
             };
-            let Some((point, hit_normal, m)) = self.surface(&hit, dir) else {
+            let Some((point, hit_normal, albedo)) = self.surface(&hit, dir) else {
                 break;
             };
-            radiance += throughput * self.glow(&hit, origin, normal, dir, picks);
-            let more = depth + 1 < bounces;
+            radiance += throughput * self.glow(&hit, origin, dir, pdf, chance);
+            let more = depth + 1 < depths.end;
             let lit = self
                 .next_event(point, hit_normal, (true, more), rng, picks)
                 .0;
-            radiance += throughput * m.albedo * lit / PI;
-            throughput *= m.albedo;
+            radiance += throughput * albedo * lit / PI;
+            throughput *= albedo;
             (origin, normal) = (point, hit_normal);
         }
-        let total = own / PI + radiance;
-        let clamped = clamp_indirect(total);
-        let scale = luminance(clamped) / luminance(total).max(f32::MIN_POSITIVE);
-        let dir = (own_dir / PI + first * luminance(radiance)) * scale.min(1.0);
-        (clamped, dir)
-    }
-
-    fn glow(&self, hit: &Hit, origin: Vec3, normal: Vec3, dir: Vec3, picks: &Picks) -> Vec3 {
-        let tri = &self.rays.tris[hit.tri];
-        let Some(k) = self.sources.emitter_at(self.scene, tri) else {
-            return Vec3::ZERO;
-        };
-        let emitter = &self.sources.emitters[k];
-        let at = tri.a + tri.e1 * hit.u + tri.e2 * hit.v;
-        let cos_emit = -dir.dot(tri.normal().normalize_or_zero());
-        let light = picks.chance(Source::Emitter(k)) * emitter.pdf(at.distance(origin), cos_emit);
-        emitter.radiance() * balance(normal.dot(dir) / PI, light)
-    }
-
-    fn surface(&self, hit: &Hit, dir: Vec3) -> Option<(Vec3, Vec3, &BakeRun)> {
-        let tri = &self.rays.tris[hit.tri];
-        if tri.normal().dot(dir) >= 0.0 {
-            return None;
-        }
-        let mesh = &self.scene.meshes[tri.mesh as usize];
-        let at = |k: u32| mesh.indices[(tri.first + k) as usize] as usize;
-        let w = Vec3::new(1.0 - hit.u - hit.v, hit.u, hit.v);
-        let n = (w.x * mesh.normals[at(0)] + w.y * mesh.normals[at(1)] + w.z * mesh.normals[at(2)])
-            .try_normalize()
-            .unwrap_or(tri.normal().try_normalize().unwrap_or(Vec3::Y));
-        let point = tri.a + tri.e1 * hit.u + tri.e2 * hit.v;
-        Some((point + n * SURFACE_OFFSET, n, mesh.run_at(tri.first)))
+        (radiance, first)
     }
 
     /// Visibility per light, not light: the shader multiplies the live attenuation by it, as
     /// Unity's shadowmask does.
     pub(super) fn mask(&self, point: Vec3) -> Vec4 {
         let mut mask = Vec4::ONE;
-        for light in &self.scene.lights {
+        for (i, light) in self.scene.lights.iter().enumerate() {
             let Some(c) = light.mask_channel else {
                 continue;
             };
             if let Some((to_light, distance, _)) = arrival(light, point, Vec2::ZERO) {
-                if self.rays.occluded(point, to_light, T_MIN, distance) {
-                    mask[c as usize] = 0.0;
+                let share = (self.rays).reaching(i, point, to_light, (T_MIN, distance));
+                if share != Vec3::ONE {
+                    mask[c as usize] = mask[c as usize].min(luminance(share));
                 }
             }
         }

@@ -4,6 +4,7 @@ pub mod lighting;
 pub mod lightmap;
 pub mod navmesh;
 pub mod occlusion;
+mod paint;
 pub mod probe;
 pub mod progress;
 pub mod queue;

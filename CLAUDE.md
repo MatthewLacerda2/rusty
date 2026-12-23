@@ -100,15 +100,15 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   merge. **Issue-less PRs are allowed only** for documentation or bug fixes; every
   description still clears the three gates.
 - **Pull requests — open early, draft until ready.** A branch's first commit gets a PR,
-  unasked. **A draft makes no claim** (say why it is one); **a ready PR claims it
-  passes**, and a hook refuses ready until the gates are stamped at its head
-  (`ready_gate.py`; a review round's: `make round-gates`); a red ready PR stays ready and
-  is fixed forward. Branches are `{issue_number}-short-slug`,
+  unasked. **A draft makes no claim** (say why it is one); **a ready PR claims it passes
+  every gate its change can break** (`make gates`), and a hook refuses ready until those
+  are stamped at its head (`ready_gate.py`); a red ready PR stays ready and is fixed
+  forward. Branches are `{issue_number}-short-slug`,
   or a slug of the subject when issue-less (`ci-merge`, *Draft or ready*).
 - **Merging — serialized, one tested tree at a time:** one PR green on the latest
   `main`, or a **merge train** of up to four tested together; a branch is updated by
-  **merging `main` in, never rebasing**. Markdown-only PRs skip CI's build, **except the
-  Markdown code reads** (`docs/api/`, `docs/game-agent.md`,
+  **merging `main` in, never rebasing**. CI tests the changed
+  crates and their dependents; Markdown-only PRs skip its build, **except the Markdown code reads** (`docs/api/`, `docs/game-agent.md`,
   `crates/core/src/project/game_claude.md`). `ci-merge`.
 - **Coding parallelises; merging does not.** **Cloud coders ≤5, local coders ≤2, read-only agents without limit**;
   **one worktree per branch** under `.claude/worktrees/`, **never a shared `CARGO_TARGET_DIR`**; split issues by
@@ -274,8 +274,10 @@ workspace that does no I/O; `crates/script/src/api/sound/` adapts it.
   importer reads; `std::process::Command` takes an inline reason (`subprocess`).
 
 ## Commit gate (programmatic — no AI needed)
-`make gates` runs everything CI blocks on, fastest-failing first (`make check` is the
-edit loop; failures land in `.lint/report.txt`); the compiler holds the module edges.
+`make gates` runs the gates the branch's diff can break, fastest-failing first, and
+`make gates ALL=1` every gate there is: **nobody runs a test for what already worked
+and the change does not touch** (`make check` is the edit loop; failures land in
+`.lint/report.txt`); the compiler holds the module edges.
 **Nothing is grandfathered.** The gates and hooks: `docs/linting.md`, *The commit gate in brief*.
 
 ## Overrides

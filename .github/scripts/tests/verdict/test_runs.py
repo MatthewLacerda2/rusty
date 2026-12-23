@@ -6,7 +6,7 @@ from __future__ import annotations
 import unittest
 
 from merging.verdict import runlist
-from tests.verdict.fixtures import SHA, both, built, drafted, gates_running, job, run, signalling, verdict
+from tests.verdict.fixtures import SHA, both, built, drafted, gate, gates_running, job, run, signalling, verdict
 
 
 class Signals(unittest.TestCase):
@@ -50,7 +50,7 @@ class Signals(unittest.TestCase):
     def test_the_api_doc_still_needs_its_drift_run_while_a_signal_runs(self):
         skipped = [
             job("build-test", "success", [{"name": "Test (engine, dev features)", "conclusion": "skipped"}]),
-            job("ci-gate", "success"),
+            gate(),
             job("mutants-pr", None),
         ]
         ok, lines = self.in_flight(skipped)

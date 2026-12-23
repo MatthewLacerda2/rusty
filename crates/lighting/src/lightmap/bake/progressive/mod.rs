@@ -14,7 +14,7 @@ use super::super::rays::Rays;
 use super::super::trace::{TexelLight, Tracer};
 use super::denoise::Cleaner;
 use super::view::BakeView;
-use super::{layout, lightmap, note_buried, receivers, triangles, BakeSettings, Layout, Lightmap};
+use super::{layout, lightmap, note_buried, receivers, BakeSettings, Layout, Lightmap};
 use cpu::CpuPasses;
 use schedule::steps;
 pub use schedule::PassSamples;
@@ -63,7 +63,7 @@ pub fn bake_progressive_with(
     tracer: &mut dyn PassTracer,
 ) -> Option<Vec<Lightmap>> {
     // The view's visibility is a CPU trace, built only when there is a view.
-    let rays = view.map(|_| Rays::build(triangles(scene)));
+    let rays = view.map(|_| Rays::of(scene));
     let run = (view.zip(rays.as_ref()), workers());
     progressive_through(scene, settings, progress, run, (sink, tracer))
 }
@@ -79,7 +79,7 @@ pub(in crate::lightmap) fn progressive_on(
     (view, threads): (Option<BakeView>, usize),
     sink: &mut dyn PassSink,
 ) -> Option<Vec<Lightmap>> {
-    let rays = Rays::build(triangles(scene));
+    let rays = Rays::of(scene);
     let mut cpu = CpuPasses::new(Tracer::new(scene, &rays), settings, threads);
     let run = (view.map(|v| (v, &rays)), threads);
     progressive_through(scene, settings, progress, run, (sink, &mut cpu))
@@ -119,6 +119,7 @@ fn progressive_through(
         settings,
         progress,
         heads: &heads,
+        sizes: heads.iter().map(|h| h.1).collect(),
         layouts: heads.iter().map(|_| Mutex::new(None)).collect(),
         orphans: AtomicUsize::new(0),
     };
@@ -197,6 +198,7 @@ struct Run<'a> {
     settings: &'a BakeSettings,
     progress: &'a BakeProgress,
     heads: &'a [(usize, u32)],
+    sizes: Vec<u32>,
     layouts: Vec<Mutex<Option<Layout>>>,
     orphans: AtomicUsize,
 }
@@ -210,6 +212,7 @@ impl Run<'_> {
             denoiser: self.settings.denoiser,
             radius: self.settings.filter_radius,
             trained: if ask.show { None } else { progress.denoiser() },
+            progress,
         };
         let maps: Vec<Mutex<Option<Lightmap>>> = heads.iter().map(|_| Mutex::new(None)).collect();
         let out = |c: usize, points: Vec<TexelPoint>, light: Vec<TexelLight>| {
@@ -224,7 +227,7 @@ impl Run<'_> {
             }
             *lock(&maps[c]) = Some(map);
         };
-        tracer.pass(ask, PassProgress::new(progress), &out)?;
+        tracer.pass(ask, PassProgress::new(progress, &self.sizes), &out)?;
         let maps = maps
             .into_iter()
             .map(|m| m.into_inner().unwrap_or_else(PoisonError::into_inner));

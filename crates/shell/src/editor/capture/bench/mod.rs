@@ -12,6 +12,7 @@ use rusty_scene::Scene;
 use rusty_script::scripting::ConsoleLogs;
 
 mod editor;
+pub mod level;
 
 use editor::Editor;
 
@@ -21,6 +22,7 @@ pub struct Round {
     pub warmup: u32,
     pub frames: u32,
     pub runs: u32,
+    pub level_changes: u32,
     /// Build every lazy pipeline (the editor's overlays too) first, off the clock, as the
     /// editor's window does.
     pub warm: bool,
@@ -82,6 +84,11 @@ pub fn round(game: &mut GameWorld, opts: &Round) -> Result<Option<EditorRound>, 
     let _ = std::fs::remove_dir_all(&opts.save_dir);
     saved?;
     let mut round = meter.finish();
+    drop(editor);
+    match level::rows(game, opts) {
+        Ok(rows) => round.rows.extend(rows),
+        Err(e) => round.warnings.push(e),
+    }
     if !round.rows.iter().any(|r| r.metric == "editor.renderer_ms") {
         let (w, h) = opts.size;
         round.warnings.push(format!(

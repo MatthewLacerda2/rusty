@@ -167,7 +167,7 @@ impl Renderer {
         for path in texture_paths(scene, layout) {
             let tex = self.load_texture(&path);
             let rebuilt =
-                (self.ui_renderer).bind_group(&self.device, path.as_str(), Rc::clone(&tex));
+                (self.ui_renderer).bind_texture(&self.device, path.as_str(), Rc::clone(&tex));
             if due || rebuilt {
                 self.note_map(scene.id(), path.as_str());
             }
@@ -176,7 +176,7 @@ impl Renderer {
 }
 
 impl super::UiRenderer {
-    fn bind_group(
+    pub(crate) fn bind_texture(
         &mut self,
         device: &wgpu::Device,
         path: &str,

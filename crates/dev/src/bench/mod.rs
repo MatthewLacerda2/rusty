@@ -20,7 +20,7 @@ use super::stats;
 use rusty_core::frame_stats::FrameStats;
 use rusty_render::ClockProbe;
 use rusty_scene::streaming::Streaming;
-use sample::{sample, Speeds};
+use sample::{sample, Speeds, Wall};
 
 pub fn measure(harness: &mut Harness, ticks: u32) -> Report {
     let probe = harness.renderer().and_then(|r| ClockProbe::new(r));
@@ -35,6 +35,17 @@ pub(crate) fn measure_posed(
     probe: Option<&ClockProbe>,
     pose: &mut dyn FnMut(&mut Harness),
 ) -> (Report, Samples) {
+    measure_watched(harness, ticks, probe, pose, &mut |_, _| {})
+}
+
+/// [`measure_posed`], with `watch` called after each tick's frame, off the clock.
+fn measure_watched(
+    harness: &mut Harness,
+    ticks: u32,
+    probe: Option<&ClockProbe>,
+    pose: &mut dyn FnMut(&mut Harness),
+    watch: &mut dyn FnMut(&mut Harness, &mut Samples),
+) -> (Report, Samples) {
     let mut samples = Samples::default();
     // Each probe's first run pays for its setup (the GPU's pipeline): discarded.
     time_probe(probe, harness);
@@ -46,12 +57,13 @@ pub(crate) fn measure_posed(
             break;
         }
         let (frame, speed) = step_and_draw(harness, probe, pose);
-        let drawn = frame.as_ref().map(|(f, wall_ms)| (f, *wall_ms));
+        let drawn = frame.as_ref().map(|(f, wall)| (f, *wall));
         sample(&mut samples, &harness.stats.borrow(), drawn, speed);
         verbs.sample(&mut samples, &harness.stats.borrow(), speed.cpu);
         let took = activation_ms(harness, speed.cpu);
         slowest_activation = slowest_activation.into_iter().chain(took).reduce(f64::max);
         samples.end_frame();
+        watch(harness, &mut samples);
     }
     if let Some(ms) = slowest_activation {
         samples.push("stream_activation_max_ms", ms);
@@ -75,7 +87,7 @@ fn step_and_draw(
     harness: &mut Harness,
     probe: Option<&ClockProbe>,
     pose: &mut dyn FnMut(&mut Harness),
-) -> (Option<(RenderedFrame, f64)>, Speeds) {
+) -> (Option<(RenderedFrame, Wall)>, Speeds) {
     let cpu_before = clock::cpu_probe_ms();
     let recorded = beside_counts(&harness.stats.borrow());
     let tick = stats::now();
@@ -88,8 +100,11 @@ fn step_and_draw(
     let frame = harness.render_frame();
     let idle = harness.idle_at().unwrap_or(start);
     let gpu = clock::speed(before, time_probe(probe, harness));
-    let wall_ms = step_ms.max(0.0) + stats::ms_between(start, idle);
-    (frame.map(|f| (f, wall_ms)), Speeds { cpu, gpu })
+    let wall = Wall {
+        step_ms: step_ms.max(0.0),
+        draw_ms: stats::ms_between(start, idle),
+    };
+    (frame.map(|f| (f, wall)), Speeds { cpu, gpu })
 }
 
 fn beside_counts(stats: &FrameStats) -> (u64, [u64; 3]) {

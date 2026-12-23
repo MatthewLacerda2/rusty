@@ -70,13 +70,14 @@ pub(in super::super) fn path_rays(bounces: u32) -> u64 {
     1 + 2 * u64::from(bounces.max(1))
 }
 
-/// Texels a gather chunk holds when each traces `paths` paths: [`CHUNK_RAYS`] over its rays.
+/// Texels the first gather chunk holds, each tracing `paths` paths:
+/// [`CHUNK_RAYS`] over its rays.
 pub(in super::super) fn gather_chunk(paths: u32, bounces: u32) -> usize {
     let per = u64::from(paths.max(1)) * path_rays(bounces);
     ((CHUNK_RAYS / per) as usize).clamp(MIN_CHUNK, MAX_CHUNK)
 }
 
-/// The chunk a bake at `settings` traces its passes in.
+/// The chunk a bake at `settings` starts its passes with.
 pub(in super::super) fn settings_chunk(settings: &BakeSettings) -> usize {
     let per_pass = settings.samples_per_pass.clamp(1, settings.samples.max(1));
     gather_chunk(per_pass, settings.bounces)

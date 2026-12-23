@@ -11,6 +11,8 @@ mod activity;
 #[cfg(test)]
 mod activity_tests;
 #[cfg(test)]
+mod adopt_tests;
+#[cfg(test)]
 mod ancestors_tests;
 mod bundle;
 pub mod changes;

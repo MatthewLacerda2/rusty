@@ -14,7 +14,7 @@ target could stop building with nothing red (#2200).
 - **`check`** (`make fuzz-check`) seeds, then compiles the target on the pinned
   stable toolchain, `--locked` to the seeded lock, into `target/fuzz` so the
   tooling that measures and sweeps `target/` covers it. It is a second cold build
-  of the engine, so under `make gates` it runs only when the branch's diff touches
+  of the engine, so under `make gates ALL=1` it runs only when the branch's diff touches
   what can break that build: the paths of `ci.yml`'s `fuzz` filter, read from
   there so the local gate and CI's `fuzz-check` job ask the same question of one
   list. Run by name it always runs. CI's job calls `make fuzz-check` itself, so
@@ -73,6 +73,7 @@ def touched(paths: list[str], globs: list[str]) -> list[str]:
 def changed_paths() -> list[str] | None:
     """What this worktree changes against `origin/main`: commits, edits, new files.
 
+    A moved file is both its paths, since the crate it left changed too.
     `None` when git cannot say (no `origin/main`), which runs the check."""
     def git(*args: str) -> list[str] | None:
         run = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
@@ -81,7 +82,7 @@ def changed_paths() -> list[str] | None:
     base = git("merge-base", "origin/main", "HEAD")
     if not base:
         return None
-    diff = git("diff", "--name-only", base[0])
+    diff = git("diff", "--name-only", "--no-renames", base[0])
     new = git("ls-files", "--others", "--exclude-standard")
     return None if diff is None or new is None else diff + new
 

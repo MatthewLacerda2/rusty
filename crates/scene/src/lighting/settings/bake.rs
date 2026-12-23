@@ -67,6 +67,8 @@ pub struct BakeSettings {
     pub texels_per_unit: f32,
     pub samples: u32,
     pub direct_samples: u32,
+    /// A light probe traces this many times `samples`.
+    pub light_probe_sample_multiplier: u32,
     pub bounces: u32,
     pub seed: u64,
     pub max_lightmap_size: u32,
@@ -85,6 +87,7 @@ impl Default for BakeSettings {
             texels_per_unit: 8.0,
             samples: Self::DEFAULT_SAMPLES,
             direct_samples: 0,
+            light_probe_sample_multiplier: Self::DEFAULT_LIGHT_PROBE_SAMPLE_MULTIPLIER,
             bounces: Self::DEFAULT_BOUNCES,
             seed: 0,
             max_lightmap_size: 1024,
@@ -108,12 +111,19 @@ impl BakeSettings {
     pub const TEXELS_PER_UNIT: RangeInclusive<f32> = 0.25..=64.0;
     pub const SAMPLES: RangeInclusive<u32> = 1..=4096;
     pub const DIRECT_SAMPLES: RangeInclusive<u32> = 0..=4096;
+    /// Twice Unity's 4: against 32,768 rays, 512 are 9% off (95th percentile), 256 are 16%.
+    pub const DEFAULT_LIGHT_PROBE_SAMPLE_MULTIPLIER: u32 = 8;
+    pub const LIGHT_PROBE_SAMPLE_MULTIPLIER: RangeInclusive<u32> = 1..=64;
 
     pub fn direct_sample_count(&self) -> u32 {
         match self.direct_samples {
             0 => self.samples,
             n => n,
         }
+    }
+
+    pub fn probe_sample_count(&self) -> u32 {
+        (self.samples.max(1)).saturating_mul(self.light_probe_sample_multiplier.max(1))
     }
 
     pub fn passes(&self) -> u32 {
@@ -148,6 +158,10 @@ impl BakeSettings {
                 .clamp(*Self::TEXELS_PER_UNIT.start(), *Self::TEXELS_PER_UNIT.end()),
             samples: clamp(self.samples, Self::SAMPLES),
             direct_samples: clamp(self.direct_samples, Self::DIRECT_SAMPLES),
+            light_probe_sample_multiplier: clamp(
+                self.light_probe_sample_multiplier,
+                Self::LIGHT_PROBE_SAMPLE_MULTIPLIER,
+            ),
             samples_per_pass: clamp(self.samples_per_pass, Self::SAMPLES),
             bounces: clamp(self.bounces, Self::BOUNCES),
             max_lightmap_size: self.page(),

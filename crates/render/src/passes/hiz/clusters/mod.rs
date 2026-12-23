@@ -13,6 +13,7 @@ use std::sync::Arc;
 use crate::gpu::pipelines::{lazy_compute, LazyCompute};
 
 pub(crate) use gpu::GpuClusters;
+pub(crate) use record::workgroups;
 pub(crate) use run::ClusterCull;
 
 #[derive(Clone)]

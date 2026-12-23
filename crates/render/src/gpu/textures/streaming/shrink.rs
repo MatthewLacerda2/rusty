@@ -1,19 +1,32 @@
 //! A texture re-made with its top levels left out, copied on the GPU from the one it replaces.
 
-use crate::gpu::ops::CountedEncoder as _;
-use crate::gpu::ops::CountedQueue as _;
+use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _};
 use crate::{GpuTexture, Renderer};
 use rusty_asset::texture_import::variance::VarianceTable;
 
+/// One frame's shrinks, recorded together. wgpu keeps every encoder it had in flight at once,
+/// and NVIDIA's driver keeps each one's largest recording: an encoder a shrink let the frame's
+/// passes land in a hundred of them, about 2 MB of host memory each.
+#[derive(Default)]
+pub(super) struct Copies(Option<wgpu::CommandEncoder>);
+
+impl Copies {
+    pub(super) fn send(self, queue: &wgpu::Queue) {
+        if let Some(encoder) = self.0 {
+            queue.counted_submit([encoder.finish()]);
+        }
+    }
+}
+
 impl Renderer {
-    /// `by` more top levels left out than `tex` has.
-    pub(super) fn shrunk(&self, tex: &GpuTexture, by: u32) -> GpuTexture {
+    /// `by` more top levels left out than `tex` has, filled once `copies` is sent.
+    pub(super) fn shrunk(&self, copies: &mut Copies, tex: &GpuTexture, by: u32) -> GpuTexture {
         let old = &tex.texture;
         let format = old.format();
         let size = old.size().mip_level_size(by, wgpu::TextureDimension::D2);
         let levels = old.mip_level_count() - by;
         let view_formats = sibling(format);
-        let new = self.device.create_texture(&wgpu::TextureDescriptor {
+        let new = self.device.counted_texture(&wgpu::TextureDescriptor {
             label: Some("Streamed Texture"),
             size,
             mip_level_count: levels,
@@ -23,7 +36,8 @@ impl Renderer {
             usage: old.usage(),
             view_formats: view_formats.as_slice(),
         });
-        let mut encoder = (self.device).create_command_encoder(&Default::default());
+        let encoder = (copies.0)
+            .get_or_insert_with(|| self.device.create_command_encoder(&Default::default()));
         for mip in 0..levels {
             let extent = size.mip_level_size(mip, wgpu::TextureDimension::D2);
             encoder.counted_copy_texture_to_texture(
@@ -32,7 +46,6 @@ impl Renderer {
                 extent.physical_size(format),
             );
         }
-        self.queue.counted_submit([encoder.finish()]);
         let sampler = (tex.sampler.clone(), tex.filter);
         let data = format.remove_srgb_suffix();
         let mut made = Self::finalize_texture(

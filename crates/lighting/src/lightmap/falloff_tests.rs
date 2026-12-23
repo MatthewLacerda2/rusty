@@ -44,7 +44,6 @@ fn an_area_lights_pool_fades_out_at_its_range_with_no_step() {
 /// A 1400 × (1/d²) hot spot beside a lamp hung 5 cm under the ceiling: one path in 64 hitting it is
 /// a speckle unless the path is clamped.
 fn bounce_under_a_ceiling_lamp() -> Vec<f32> {
-    use super::bake::triangles;
     use super::rays::Rays;
     use super::rng::Rng;
     use super::tests::{floor, quad};
@@ -66,7 +65,7 @@ fn bounce_under_a_ceiling_lamp() -> Vec<f32> {
         mask_channel: None,
     };
     let scene = lit(vec![lamp], vec![floor(), ceiling]);
-    let rays = Rays::build(triangles(&scene));
+    let rays = Rays::of(&scene);
     let tracer = Tracer::new(&scene, &rays);
     (0..25)
         .map(|k| {

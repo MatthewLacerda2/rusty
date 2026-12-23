@@ -55,7 +55,7 @@ fn a_texel_behind_a_wall_is_not_seen() {
         meshes: vec![floor(), wall()],
         ..Default::default()
     };
-    let rays = rays::Rays::build(bake::triangles(&scene));
+    let rays = rays::Rays::of(&scene);
     let eye = Vec3::new(-3.0, 2.0, 0.0);
     let view = camera(eye, Vec3::new(2.0, 2.0, 0.0), 1.0);
     let front = Vec3::new(2.0, 2.0, 0.0);
@@ -77,7 +77,7 @@ fn a_texel_behind_a_wall_is_not_seen() {
         meshes: vec![floor(), wall(), blocker],
         ..Default::default()
     };
-    let rays = rays::Rays::build(bake::triangles(&walled));
+    let rays = rays::Rays::of(&walled);
     assert!(
         !view.sees(&rays, front, Vec3::NEG_X),
         "a wall stands between"

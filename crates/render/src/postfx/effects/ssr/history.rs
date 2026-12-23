@@ -149,7 +149,7 @@ impl SsrHistory {
         let frame = |i: usize| {
             let make = |label: &str, format| {
                 use wgpu::TextureUsages as U;
-                let t = device.create_texture(&wgpu::TextureDescriptor {
+                let t = device.counted_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
                     size: wgpu::Extent3d {
                         width: size.0,

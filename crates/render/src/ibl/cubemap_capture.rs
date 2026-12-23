@@ -1,6 +1,7 @@
 //! Faces are read from the HDR scene target before the composite (no grade, tonemap or
 //! clamp), each row-major, top to bottom.
 
+use crate::gpu::commands::Commands;
 use glam::Vec3;
 
 use super::faces::mirror_rows;
@@ -75,36 +76,43 @@ impl Renderer {
         sky: CaptureSky,
     ) -> (CubemapCapture, [Vec<bool>; 6]) {
         let resolution = resolution.max(1);
-        let target = self.make_face_target(resolution);
-        let output = target.create_view(&wgpu::TextureViewDescriptor::default());
         let mut render_view =
             RenderView::targetless(&self.device, OFFSCREEN_FORMAT, resolution, resolution);
 
         let mut faces: [Vec<Vec3>; 6] = Default::default();
         let mut open: [Vec<bool>; 6] = Default::default();
         let at = (position, sky);
-        let views = (&mut render_view, &output);
-        self.capture_faces(views, scene, at, &CubemapFace::ALL, |r, view, face| {
-            let hdr = &view.post_fx.scene_hdr.texture;
-            let size = (resolution, resolution);
-            let bytes = read_texture_bytes(&r.device, &r.queue, hdr, size, 8);
-            let mut pixels = decode_half_texels(&bytes);
-            mirror_rows(&mut pixels, resolution);
-            if sky.reads_open() {
-                open[face as usize] = r.read_open_texels(view, resolution);
-            }
-            faces[face as usize] = pixels;
-        });
+        let all = &CubemapFace::ALL;
+        self.capture_faces(
+            &mut render_view,
+            scene,
+            at,
+            all,
+            |r, view, face, commands| {
+                commands.send();
+                let hdr = &view.post_fx.scene_hdr.texture;
+                let size = (resolution, resolution);
+                let bytes = read_texture_bytes(&r.device, &r.queue, hdr, size, 8);
+                let mut pixels = decode_half_texels(&bytes);
+                mirror_rows(&mut pixels, resolution);
+                if sky.reads_open() {
+                    open[face as usize] = r.read_open_texels(view, resolution);
+                }
+                faces[face as usize] = pixels;
+            },
+        );
         (CubemapCapture { resolution, faces }, open)
     }
 
+    /// `each` is handed a face's recording before it is sent: it adds its own commands, then
+    /// sends the two in one submit.
     pub(crate) fn capture_faces(
         &mut self,
-        (view, output): (&mut RenderView, &wgpu::TextureView),
+        view: &mut RenderView,
         scene: &Scene,
         (position, sky): (Vec3, CaptureSky),
         faces: &[CubemapFace],
-        mut each: impl FnMut(&mut Self, &RenderView, CubemapFace),
+        mut each: impl FnMut(&mut Self, &RenderView, CubemapFace, Commands),
     ) {
         let prev = self.capture;
         self.capture = sky.mode();
@@ -112,8 +120,8 @@ impl Renderer {
         self.aside(|r| {
             for &face in faces {
                 let camera = lens_camera(position, face, lens);
-                r.render_capture_face(view, scene, &camera, output);
-                each(r, view, face);
+                let commands = r.render_capture_face(view, scene, &camera);
+                each(r, view, face, commands);
             }
         });
         self.capture = prev;
@@ -129,27 +137,6 @@ impl Renderer {
         mirror_rows(&mut open, resolution);
         open
     }
-
-    fn make_face_target(&self, resolution: u32) -> wgpu::Texture {
-        Self::face_target(&self.device, resolution)
-    }
-
-    pub(crate) fn face_target(device: &wgpu::Device, resolution: u32) -> wgpu::Texture {
-        device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("Cubemap Face Target"),
-            size: wgpu::Extent3d {
-                width: resolution,
-                height: resolution,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: OFFSCREEN_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-        })
-    }
 }
 
 fn lens_camera(position: Vec3, face: CubemapFace, lens: CaptureLens) -> Camera {
@@ -163,11 +150,7 @@ fn lens_camera(position: Vec3, face: CubemapFace, lens: CaptureLens) -> Camera {
 pub(crate) struct CaptureMode {
     /// Only `is_static` entities, so dynamic actors never bake into a probe.
     pub static_only: bool,
-    /// Bounce ≥2 of the probe bake: every static surface takes probe SH, not only probe readers.
-    pub probe_bounce: bool,
     pub shadows: bool,
-    /// A light probe's: no sky, black clear, the CPU adds the ambient, as Unity bakes them.
-    pub ambient_sky: bool,
 }
 
 impl CaptureMode {
@@ -183,9 +166,7 @@ impl Default for CaptureMode {
     fn default() -> Self {
         Self {
             static_only: false,
-            probe_bounce: false,
             shadows: true,
-            ambient_sky: false,
         }
     }
 }
@@ -194,7 +175,6 @@ impl Default for CaptureMode {
 pub(crate) enum CaptureSky {
     Drawn,
     Reflection(CaptureLens),
-    Ambient { bounce: bool },
     Live(CaptureLens),
 }
 
@@ -202,20 +182,18 @@ impl CaptureSky {
     fn mode(self) -> CaptureMode {
         CaptureMode {
             static_only: !matches!(self, Self::Live(_)),
-            probe_bounce: matches!(self, Self::Ambient { bounce: true }),
             shadows: self.lens().shadows,
-            ambient_sky: matches!(self, Self::Ambient { .. }),
         }
     }
 
     fn reads_open(self) -> bool {
-        matches!(self, Self::Reflection(_) | Self::Ambient { .. })
+        matches!(self, Self::Reflection(_))
     }
 
     fn lens(self) -> CaptureLens {
         match self {
             Self::Reflection(lens) | Self::Live(lens) => lens,
-            Self::Drawn | Self::Ambient { .. } => CaptureLens::default(),
+            Self::Drawn => CaptureLens::default(),
         }
     }
 }

@@ -284,7 +284,9 @@ its check and its command changed to match).
   each prints its twenty slowest tests (step *Slowest tests*, read from the shard's own `junit.xml`), and each runs the GPU and
   OIDN canaries again on its own runner (step *Canaries*), since a partition puts each
   canary in one shard only. Each feature set's first shard also runs its doctests, and
-  the default entry the lint xtask's tests. CI runs on Linux only: its GPU tests run on
+  the default entry the lint xtask's tests. A run of a pull request, a train or a push
+  runs only the tests its diff can break, split over the same shards
+  (`docs/linting.md`, *What the gates run*). CI runs on Linux only: its GPU tests run on
   lavapipe, and the real-GPU check is `make test-gpu` on the operator's desktop
   (*Which adapters a GPU tolerance holds on*). A job past three quarters of its
   `timeout-minutes` on `main` files an issue by itself (`ci_headroom.py`, `docs/linting.md`). See *The test runner* below.
@@ -410,10 +412,11 @@ which caches it, #1973). What it buys over `cargo test`:
   test` goes on the same way across its runs (nextest and doctests, both feature
   sets), and fails at the end if any did.
 - **In parts that each fit one cloud tool call**: `make test PART=<part>` runs one of
-  `default` (the default suite), `dev1` to `dev4` (the `dev` suite by nextest's
-  `--partition count:k/4`, CI's four `dev` shards one for one: a red `build-test
-  (dev, k/4)` re-runs as `PART=dev<k>`) and `doc` (both doctest runs);
-  plain `make test` runs them all.
+  `default` (the default suite), `dev1` to `dev8` (the `dev` suite by nextest's
+  `--partition count:k/8`, two parts to each of CI's four `dev` shards: a red
+  `build-test (dev, k/4)` re-runs as parts `dev<k>` and `dev<k+4>`) and `doc` (both
+  doctest runs); plain `make test` runs them all. A part that took over 420 s prints
+  a warning (a signal, not a gate), since a cloud tool call ends at ten minutes.
 - **A hang is named, not waited out**: a test is flagged SLOW after 60 s and killed
   after 5 min.
 - **A fixed proptest seed in the gates, a random one in exploring** (#1800, #1852).
@@ -491,7 +494,8 @@ count and filled `target/` with near-identical binaries (#483). So `Cargo.toml` 
 - **What is process-wide by nature gets a process of its own.** A test reading a
   process-wide measure (the peak memory, `memory::rss_peak_bytes`), asserting an
   exact value of a process-wide counter live code bumps
-  (`asset::convert::conversions`), or installing state nothing else may share runs its body through
+  (`asset::convert::conversions`), calling what moves the working directory (`project::open`,
+  so `game::generate`), or installing state nothing else may share runs its body through
   `rusty_test_support::alone!(|| …)`, which names the test from its function:
   under nextest it runs in place, under plain `cargo test` the binary re-runs
   that one test in a child, and passes only once the child says the body ran.
@@ -680,10 +684,11 @@ test about BC6H asks for it (`ProbeArray::force_bc6h`). The one that runs the en
 `gpu_a_realtime_capture_matches_the_bake_per_face_and_mip`, waits for it where
 `RUSTY_REQUIRE_GPU=1`; elsewhere it stops after a minute and prints `[gpu] SKIPPED: BC6H
 encoding is not tested here`, which nextest shows on a passing run
-(`test_gpu::slow::skip_past`).
+(`test_gpu::slow::skip_past`). The skip ends the process without its exit handlers: the
+driver is still compiling, and tearing it down under that thread crashes.
 
 **OIDN tests skip the same way** (#1884): the lightmap denoiser's tests
-(`dev::bake::denoise::tests` and `bake_tests`) need Open Image Denoise installed and skip without it.
+(`dev::bake::denoise::tests`, `bake_tests` and `device::tests`) need Open Image Denoise installed and skip without it.
 CI's `build-test` (the pinned release, where `RUSTY_OIDN` points) installs it and set `RUSTY_REQUIRE_OIDN=1`, which turns the canary
 `oidn_is_present_where_ci_requires_it` into a failure when OIDN does not open. The
 other jobs build `--features dev` without it (rusty opens OIDN at run time, never
@@ -756,7 +761,7 @@ first, so a number tuned there is first seen failing on the second, by whoever r
   `RUSTY_REQUIRE_GPU` says, so a mistyped name is never a green run that rendered
   nothing. A test red on a real GPU and green on lavapipe, on the same commit, is the
   driver, not the change. The variable steers every headless renderer, not only the
-  tests: the probe and reflection bakes, `dev::capture`'s screenshots and
+  tests: the reflection bakes, `dev::capture`'s screenshots and
   `Debug.Preview`. The windowed renderer ignores it, so left exported in a shell, an
   editor draws its window on the real GPU and bakes on the named adapter.
 - **Every run names its adapter and its values**: the canary
@@ -988,7 +993,7 @@ recipe and scripts are committed; the project is regenerable output.
 | Game | What it is for |
 |---|---|
 | `arena` | The CS:GO yardstick in miniature: a two-floor deathmatch from primitives (a staircase, a ladder link, a drop, a crate to jump onto, a 10 cm wall bullets go through), snowman bots on `NavMeshAgent` + `AIPerception` + `EnvironmentQuery` (its time-sliced `Request` / `Poll`) fighting everyone, raycast guns with spread and recoil, a magazine and reload, a smoke grenade that blocks sight, and the shared shooter HUD and viewmodel (`games/shared/hud.lua`, below). Scenarios: `nav` (every spawn reaches every room and both floors), `match` (bots reach the kill limit, each scores and dies), `shot` (a wallbang hurts, a 40 cm wall stops it), `hud` (the player's fire, ammo and health reach the HUD; its `hud` shot), `menu` (Escape opens the pause menu and stops the sim, its sensitivity slider reaches the player, Escape closes it; its `menu` shot). The pause menu (`scripts/menu.lua`) is a frosted, rounded window (`Shape`, `BackdropFilter`, `Mask`, a `CanvasGroup` fade) holding a column of rows (`LayoutGroup`, `LayoutElement`) with every widget: sliders, a quality dropdown, a toggle, a toggle group, an input field, a scroll view of the key bindings (its `RectMask` feathered, its scrollbar reset on open) and buttons. The recipe bakes the navmesh and saves it with the scene, so Play restores it instead of baking on its first tick. `--param size=dust2` lays out 25 blocks, 120 m a side, for map-scale work, and `--param bake=true` adds a Generate Lighting at the showroom's lowest settings (lightmaps, probes, reflections, occlusion; about a minute and a half per generation at the default size on a software adapter); both run on request. |
-| `city` | A large world to prove against: a Manhattan-style grid of primitives (long avenues along Z, shorter cross streets along X), each street segment one mesh strip of 14 triangles (asphalt, curbs, sidewalks), each intersection one tile of 34, rectangular blocks filled with box buildings of up to six stacked boxes (taller toward the core), lamps, signs and traffic signals on the sidewalks, and a barrier at the edge. `size` (metres a side), `objects` (the exact number of entities; the buildings take what the streets, poles and edge leave), `levels` (decks stacked over the avenues on pillars), `seed`, `origin` (metres added to x and z, to place the city far from zero) and `navmesh` (bake the tiled navmesh and save it with the scene, so Play restores it; off by default, when the city stays out of the navmesh, since the bake would be most of the game's test) are parameters; the default is 400 m and 3,000 objects. Its six cameras (seven with decks: street, cross street, rooftop, high above, inside a building, a far corner) are the bench's viewpoints, all active in the saved scene, which is what the bench reads; Play (its `Start` turns the rest off) and the shots keep the street one. Scenario `layout` (the entity count, the one Play camera, the asphalt and curb heights, and with `navmesh` a straight walk down an avenue over a tile border). Full size, for a world loaded in pieces: `make game NAME=city ARGS="--param size=1000 --param objects=50000 --param navmesh=true"`, then `make import PROJECT=target/games/city` (a generated game's textures are not imported yet, and `make bench-ab` refuses an un-imported project), then `make bench-scenes PROJECT=target/games/city` or `make bench-ab PR=<n> PROJECT=target/games/city`. |
+| `city` | A large world to prove against: a Manhattan-style grid of primitives (long avenues along Z, shorter cross streets along X), each street segment one mesh strip of 14 triangles (asphalt, curbs, sidewalks), each intersection one tile of 34, rectangular blocks filled with box buildings of up to six stacked boxes (taller toward the core), lamps, signs and traffic signals on the sidewalks, and a barrier at the edge. `size` (metres a side), `objects` (the exact number of entities; the buildings take what the streets, poles and edge leave), `levels` (decks stacked over the avenues on pillars), `seed`, `origin` (metres added to x and z, to place the city far from zero) and `navmesh` (bake the tiled navmesh and save it with the scene, so Play restores it; off by default, when the city stays out of the navmesh, since the bake would be most of the game's test) are parameters; `pieces` (a cell size in metres; off by default) cuts the city for streaming with `Editor.SplitScene`, its base and pieces beside `city.scene` and the manifest `city.world.json`, and starts from a boot scene whose `streamer.lua` opens the world and drives a walker along an avenue (`walk.lua`; its `Walker` is in the base, given its collider once the base loads, as the streamer needs) — without it the city is one scene, byte for byte as before, though `scripts/streamer.lua` and `scripts/walk.lua` still ship in the project. Scenario `streamed` (only on a city made with `pieces`: the streamer survives the base's load, the pieces near the walker load, the walker walks, no warnings); the default is 400 m and 3,000 objects. Its six cameras (seven with decks: street, cross street, rooftop, high above, inside a building, a far corner) are the bench's viewpoints, all active in the saved scene, which is what the bench reads; Play (its `Start` turns the rest off) and the shots keep the street one. Scenario `layout` (the entity count, the one Play camera, the asphalt and curb heights, and with `navmesh` a straight walk down an avenue over a tile border; with `pieces` it opens the whole `city.scene` first). Full size, for a world loaded in pieces: `make game NAME=city ARGS="--param size=1000 --param objects=50000 --param navmesh=true"`, then `make import PROJECT=target/games/city` (a generated game's textures are not imported yet, and `make bench-ab` refuses an un-imported project), then `make bench-scenes PROJECT=target/games/city` or `make bench-ab PR=<n> PROJECT=target/games/city`. **Streamed against one scene:** both walk the same flythrough (`scripts/walk.lua`: the street camera, and the streamed city's walker with it, 300 m down an avenue and back; `walk` sets its speed in m/s, 6 by default), one lap being 6,000 ticks at 6 m/s. One scene: `make game NAME=city ARGS="--param size=1000 --param objects=50000 --param navmesh=true"`, `make import PROJECT=target/games/city`, `make bench-scenes PROJECT=target/games/city SCENES=city WALK=6000`. Streamed: `make game NAME=city OUT=target/games/city_streamed ARGS="--param size=1000 --param objects=50000 --param navmesh=true --param pieces=64"`, `make import PROJECT=target/games/city_streamed`, `make bench-scenes PROJECT=target/games/city_streamed SCENES=city_boot WALK=6000`. |
 | `fruit` | A slice-the-fruit arcade game in 3D: rigidbody fruit and bombs thrown in bursts on a no-collision layer, a mouse swipe hit-tested on screen against the moving bodies, a cut splitting a fruit into two halves with a juice burst, lives, score, combo, a game-over banner and zimmer sounds; scenarios `slice` (injected swipe), `bomb`, `miss`, `waves`. |
 | `lab` | The renderer's hard cases, one room each (24 m apart along X), from primitives and Snyder textures, each with a scenario that reads pixels (`Harness.Mean`, below) and `Debug.Stats` counters at a fixed exposure, so a renderer change is proved on lavapipe without a game project, and `make bench-scenes` / `make bench-ab` on `target/games/lab` time it (`make import PROJECT=target/games/lab` first, as for `city`). **Viewpoints** (five cameras under `Viewpoints`, each with its own `PostProcessing` volume; all active in the saved scene, Play keeps the first, and each scenario but `baked` switches to its room's camera; `shots.lua` has the same five; the bench reports 17 viewpoints: these five plus 12 navmesh points): `mirror` (-0.5, 1.6, 0) looking -X at a flat mirror (SSR *Mixed*) that shows a red metal window frame and three rafters behind the camera; `floor` (27.5, 1.2, 0) looking -X at a glossy non-metal floor (roughness map, dark planar albedo, a bright panel on the east wall in its probe) and a mirror panel (the `floor` scenario tilts it up, so the floor the panel reflects is below the frame); `metal` (44.5, 1.6, -3.5) at a steel sphere and a brushed metal panel in a green room under a reflection probe, SSR off; `movers` (71.5, 1.6, 0) looking -X at a mirror that shows an emissive cube and ball swaying behind the camera, `trace_dynamic_objects` on; `lamps` (92, 1.6, 0) looking +X in an open-roofed room at three baked area lamps, two point lights and the scene's one sun with four cascades over two dynamic pillars. The sun lights the two open-roofed rooms; the others are closed. Scenarios: `mirror` (frame bars and a rafter in the mirror are red, bars over half their direct brightness, no sun leaks into the closed room, no static ray tree rebuilt after the first frame), `floor` (the strip of floor the mirror shows, which the camera does not see, matches the same spot seen directly from the reflected ray's line, within 25%), `movers` (the mirror shows the movers only with `trace_dynamic_objects` on; `ray_moving_rebuilds` 0 off and at least 1 on; a mover rebuilds no static tree), `metal` (both metals show the probe's green), `lamps` (both pillars' shadows are darker than the floor beside them; a point lamp's floor darkens with it off), `baked` (a small bake in the scenario: the floor under the area lamps is brighter than the floor far from them, and stays with them off; the bake takes about 13 s). `baked` leaves its own `lab_baked.scene` in the project, so after `make game-test` pass `SCENES=lab` to the bench. Thresholds carry what they were measured on, lavapipe; the scenarios also pass on an RTX 2060 (Vulkan). `--param bake=true` bakes the whole scene's lighting in the recipe. |
 | `runner` | An endless runner: a kinematic runner at rising speed in three lanes (jump, slide, lane change), a following camera, seeded chunks built ahead and destroyed behind (the entity count stays flat), crates and barrels dropped as rigidbodies that settle the same way every load, dust, sparks and a trail, a crash on any hit, a distance counter; a dodging bot (`runner/bot.lua`) drives four scenarios and two in-run shots. |
@@ -1035,7 +1040,7 @@ itself and reads its user + system time, so a busy machine slows a game's clock 
 not its count. Bare CPU seconds still move with load (a shared SMT core, all-core
 clocks, a contended cache), so the test divides them by a **yardstick**: the median
 CPU time of the engine's own work, 240 ticks of the default scene in a fresh headless
-harness (`tests/gpu/test_games/calibrate.rs`), which a test thread samples in slices
+harness (`tests/yardstick.rs`), which a test thread samples in slices
 for as long as the game runs, meeting the same load in the same window. The first tick,
 which bakes the scene's navmesh, is left out: timed, a faster bake would shrink the unit
 and put an unchanged game over its budget, and a slower one would hide a game's growth. A game's CPU
@@ -1098,6 +1103,34 @@ byte-equal to the source: edit the source, then copy it over.
   parameter may offer a tiny, lowest-resolution one, off unless asked for.
 - The generator clears its output folder before writing, but only one it made
   (it holds `.test-game`): `OUT` naming any other non-empty folder is refused.
+
+## A costly step's budget
+
+One engine step that costs a hitch has a budget of CPU time in CI, in the test games'
+yardsticks (*Test games*): a change that makes it several times slower fails
+`tests/step_budget/`, not the next desktop bench. No renderer runs. A step is one row of
+`steps!` in `tests/step_budget/mod.rs`, named as its `make bench-scenes` row without the
+unit:
+
+| Row | What it runs | Read | Budget |
+|---|---|---|---|
+| `nav_tile_rebuild` | a door opens or shuts in a tile as busy as the full-size `city`'s busiest, and `sync_changes` rebuilds the tile | 0.63 to 0.93 | 2.3 |
+| `nav_first_path` | the first path after it, into the next tile, on 64 tiles | 0.014 to 0.021 | 0.045 |
+| `stream_change_max` | the longest tick from a streamed piece of 290 objects joining, then leaving, until its navmesh is settled, the load on a worker (the bench's row also holds the drawing) | 0.06 to 0.08 | 0.25 |
+
+- **Read** is the range over ten runs in a 4-vCPU container, idle and loaded. A budget is about 3× the
+  usual reading, so noise passes and only a larger regression fails; a smaller one is
+  `make bench-scenes`' to find.
+- The test is a debug build: its milliseconds are not the bench's, and only the yardsticks
+  compare. The step runs seven times, each beside a slice of the yardstick, and the medians
+  are compared. Only the test's own thread is counted.
+- **Where a step has a count, a test holds it exactly beside the time**, since a count never
+  flakes: `NavigationGraph::last_rebuilt` says how many tiles a door rebuilt and how many
+  cells it rasterised, one tile and its erosion's margin.
+- Each log carries every row's line, passing too. **Adding a step** is a line in `steps!` and
+  a function that sets it up once and returns the closure that runs and times it
+  (`yardstick::spent` around the step alone); set its budget from ten runs, and see it fail
+  with the slowness it guards against put back.
 
 ## Performance budgets (frame stats, #433)
 A scenario can assert on performance the same way it asserts on behaviour. The harness
@@ -1192,7 +1225,9 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   own readbacks (the settled exposure, the timestamps, the stats' recording), and
   leaves out what `frame_ms` leaves out of the tick (`loads_ms`, `taps_ms`,
   `probe_ms`), the clock probes and the bench's pose; sampled only for a frame
-  that was drawn. The one row that moves when a change shifts *when* the GPU
+  that was drawn. It is `frame_ms`, `tick_outside_ms` (the rest of the sim step),
+  `renderer_ms` and `draw_outside_ms` (the rest of the draw: the CPU's wait for the GPU, and
+  what runs beside the renderer) added up. The one row that moves when a change shifts *when* the GPU
   starts or how long the CPU waits on it, which can leave `frame_ms`,
   `renderer_ms` and `gpu_ms` level; a raw time, so it moves with
   `cpu_clock_pct` and `gpu_clock_pct`, and the clock warnings name it beside
@@ -1214,7 +1249,8 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   so is `triangles` on a camera the cull draws: its culled passes' share is read from their
   indirect draws), and
   the frame's GPU calls `render_passes`, `compute_passes`, `submits`,
-  `bind_groups_created`, `buffer_writes` (counted through `render::gpu::ops`; a
+  `bind_groups_created`, `buffer_writes` (counted through `render::gpu::ops`, as
+  the quiet `textures_created`, `buffers_grown` and `pipelines_built` are; a
   render-CPU fix whose timing moves inside the spread proves itself by these).
   **Those are the counters every table prints; the bench reports every counter.**
   The rows are derived, not listed: every `Debug.Stats` key
@@ -1254,7 +1290,8 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   recorded), since `frame_ms` and `cpu_ms`
   time only what a shipped, windowed game does on its tick (`docs/api/Debug.md`,
   `frame_ms`); and `render.<stage>` for every stage of the renderer's frame, summing
-  to `renderer_ms`: `setup`, `assets`, `prepare`, `extract` (the retained scene's
+  to `renderer_ms`: `setup`, `assets`, `prepare`, `realtime_probes` (the realtime
+  reflection probes' faces and prefilter steps, #3021), `extract` (the retained scene's
   update), `shadows` and `shadow_gather` (the sweeps' caster gather, cull and
   batch, a lap of its own, so absent from a frame no shadow sweep ran), `render_textures`, `ui` (its layout and its draw),
   `stack`, then each per-camera pass by its name in
@@ -1263,7 +1300,7 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   and render-texture camera. So `render_textures` holds only what drawing the
   render textures does around their cameras: a render-texture camera's own passes
   land in `scene`, `solids` and the other pass rows, beside the screen cameras'.
-  Last, `finish` (the
+  Last, `release` (what a scene left behind let go) and `finish` (the
   frame's counters and its GPU timestamps' resolve). Each set ends with an `other`
   row, what no part held: for `render.` and `gpu.` timer overhead, a few
   microseconds, where a stage left untimed would show; for `cpu.` the tick's own
@@ -1279,8 +1316,9 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   captures (`Renderer::time_stages`): the window, the editor and the player never
   pay for them. Every GPU pass prints every run (0 when it did not run), so the
   rows are stable. **The Hi-Z stage is also split into its parts** (#2401), on
-  frames a culling camera ran it: `gpu.occlusion.select`, `.phase_one` (the visible
-  set's depth draw), `.pyramid`, `.test` (the instance test and compaction) and
+  frames a culling camera ran it: `gpu.occlusion.select` (last frame's visible
+  set, flagged and compacted), `.phase_one` (that set's depth draw), `.pyramid`,
+  `.test` (the instance test and compaction) and
   `.clusters` (the cluster cull, zero on a frame that draws nothing by cluster),
   summing to `gpu.occlusion`, with `.clusters` split again into its dispatches
   (#2406): `.clusters_test`, `.clusters_scan` and `.clusters_copy`, summing to it
@@ -1354,7 +1392,7 @@ the first's do. A `Harness.Bench(n)` starts a new run.
 ### A project's own scenes: `make bench-scenes`
 `make bench` measures one synthetic yard; an optimisation also needs numbers from
 real levels. `make bench-scenes PROJECT=<dir> [SCENES=a,b] [RES=WxH] [RUNS=n]
-[LOAD_RUNS=n] [BEFORE=<dir>] [PROFILE=1] [IMPORT=1] [SCRIPT=1] [EDITOR=0]` benches a game project's own scenes, wherever the
+[LOAD_RUNS=n] [BEFORE=<dir>] [PROFILE=1] [IMPORT=1] [SCRIPT=1] [EDITOR=0] [WALK=<ticks>]` benches a game project's own scenes, wherever the
 project is on disk (`bench-scenes`, `dev::bench::scenes`). `SCENES` names scenes by
 their path under `assets/scenes/` without the extension (`levels/a`); by default
 every `.scene` there, subfolders included (a folder linked twice is walked once), is
@@ -1364,6 +1402,27 @@ memory is its own, and each of its loads runs in a fresh process. The project is
 written into it; a folder missing the project skeleton gets its empty folders, as
 every binary's open makes them.
 
+- **a walk instead** (`WALK=<ticks>`, `bench-scenes --walk`; no `PROFILE`,
+  `SCRIPT` or `IMPORT`): the project's `assets/scripts/walk.lua` moves Play's own
+  camera (attached by the bench where the scene carries none), and the rows are
+  over that many ticks after 120 standing, in one process a scene, with one load
+  and no editor round. Besides the frame rows: `wall_ms_max` (the longest frame),
+  `entities_resident` and `entities_resident_max`, `stream_joined` and
+  `stream_left` (scene files that entered or left the World), and
+  `stream_change_max_ms`, the longest frame among those where one did and the one
+  after each, which pays for what it brought or took (absent when none did).
+  `wall_max_tick` is the tick of the walk the longest frame of any kind fell on (the same one
+  in two walks is work, not noise), and `wall_max_ticks_after_change` how many ticks after the
+  last join or leave (0 on one, absent before the first): a piece's navmesh is built in the
+  ticks after its own. `stream_change.<row>` and `wall_max.<row>` split those two frames, each
+  row of 0.1 ms or more, in ms as measured (a split's `cpu.` rows are not at the reference
+  clock): `cpu.<system>`, `tick_outside_ms`, `render.<stage>` and `draw_outside_ms` add up to
+  the frame, less the rows left out (a `render.<stage>.<part>` is inside its stage).
+  `gpu.<pass>`, `gpu_raw_ms` and `gpu_between_submits_ms` overlap them.
+  `rss_peak_mb` is reset before the walk, so it holds no load's peak, and
+  `gpu_mb` is the most read at a change or every 60th tick. The report goes to
+  `walk/<scene>.json`, beside the viewpoints' and never over it; `BEFORE=` compares with the
+  `walk/` report in the baseline, and `SET=` is recorded in it, as for the viewpoints.
 - **the viewpoints**, deterministic and unauthored, in this order: every active
   screen camera the scene holds as loaded, before Play's first tick, at its own
   transform, as the only screen camera (one a script turns off in `Start` is turned
@@ -1445,7 +1504,8 @@ every binary's open makes them.
     spread; `play_rss_mb` (the resident memory, `VmRSS`, after Play
     entry less before it) is the **first run's** alone,
     what one Play costs a fresh editor: Stop frees the snapshot and the Play scene,
-    but the pages stay resident and the later runs' Play re-uses them.
+    but the pages stay resident and the later runs' Play re-uses them;
+  - `level_change_ms` and `level_change.<part>`: *A level change's rows*, below.
 
   The round's process is its own, so the game rows' `rss_peak_mb` never holds a
   Play snapshot. Nothing is written into the project: the world's store has no
@@ -1455,6 +1515,25 @@ every binary's open makes them.
   that fails is said, and the scene is benched without it. A last run without
   the round's rows (an `EDITOR=0` run, or one from before the round) gives them
   no change column, and the rest compares.
+- **A level change's rows** (`dev::bench::scenes::level`, driven by
+  `shell::editor::capture::bench::level`): after the editor round, a renderer of its own
+  plays the scene and loads it over itself through `Scene.LoadAsync`, `LEVEL_CHANGES`
+  times (9), the way a window does: prepared on the worker, warmed a slice a frame, its
+  first tick in the frame that swaps it. Every frame is waited on until the GPU finished,
+  so a row holds CPU and GPU both, where a window's `wall_ms` overlaps them. Each row is
+  the loads' average with its spread, and the spread's high end is the worst load:
+  - `level_change_ms`: the load's longest frame, from the call to 10 frames past the swap;
+    `level_change.warm_ms`, `level_change.swap_ms` and `level_change.after_ms`: the
+    longest before the swap, the swap's own, and the longest after it;
+  - `level_change.load_ms` and `level_change.load_<step>_ms`: the swap's own steps
+    (`docs/api/Debug.md`, `load_ms`), inside `level_change.swap_ms`;
+  - `level_change.renderer_ms` and `level_change.render.<stage>`: the renderer's CPU time
+    on the swap's frame and its split (`render.<stage>`, above);
+  - `level_change.count.<counter>`: what that frame made (`docs/api/Debug.md`,
+    `level_change_<count>`).
+
+  `make level-change PROJECT=<dir> [SCENES=a,b] [RES=WxH]` prints these rows alone, in
+  well under a minute a scene, and keeps no report.
 - **the report**: every `Harness.Bench` row (`cpu.<system>` and `render.<stage>`
   included, *Benchmark*, above) over the viewpoints (the average of their averages,
   the worst p95 and the viewpoint it came from), then over the runs: the average,
@@ -1538,7 +1617,8 @@ every binary's open makes them.
     volumes), `nav_tile_erosion_ms`, `nav_tile_polygons_ms` and `nav_tile_sync_ms` (the tile
     swapped in, the links landed again), and `nav_first_path_ms` (the first path after that
     change, corner to corner of the walkable box: the island map repaired, then the search),
-    each taken once after the measured frames;
+    each taken once after the measured frames; CI holds the rebuild and the first path to a
+    budget (*A costly step's budget*);
   - `gpu_mb`: the renderer's GPU memory after the run, once the device has
     freed what the run dropped (the clock probe). Vulkan reads
     it from wgpu's allocator report, the blocks it reserved from the device
@@ -1741,9 +1821,13 @@ Like `make bench`, it is a release build and a signal, never a gate: it is not i
 `make gates` or CI.
 
 ### A pull request's measured rows: `make bench-ab` (#2381)
-A performance PR's row is measured on the operator's desktop with
+A performance PR whose work is only the CPU's (navigation, physics, a script API) measures its
+row in its container: `main` and the head in turn, three runs each, by the same report's row or
+a timed test. It owes a desktop row only where its issue names a limit in ms and the
+container's figure is over two thirds of it. Any other performance PR's row is measured on
+the operator's desktop with
 `make bench-ab PR=<n> PROJECT=<dir> [STRESS=1] [SCENES=a,b] [RUNS=n] [LOAD_RUNS=n] [RES=WxH] [SET=key=value] [EDITOR=0]`,
-never by hand. It runs `bench-scenes` three times back to back: on `main`, on the
+never by hand. `bench-ab` runs `bench-scenes` three times back to back: on `main`, on the
 PR's head, and on `main` again, each built in a detached worktree of its own under
 `.claude/worktrees/` with its own `target/`, both heads read from origin and fetched
 by sha (`refs/pull/<n>/head`), so no local ref sits where another git process could
@@ -2318,7 +2402,7 @@ needs, and `make fuzz-check` runs that first, then checks `--locked`. So the
 target builds the versions the root's gates prove, and a root bump needs nothing
 done here; only the fuzz-only crates (`libfuzzer-sys`, `arbitrary`) come from
 outside the root lock, pinned exactly in `fuzz/Cargo.toml`. It is a second cold
-engine build, so CI's `fuzz-check` job and `make gates` run it only when the diff
+engine build, so CI's `fuzz-check` job and `make gates ALL=1` run it only when the diff
 matches `ci.yml`'s `fuzz` filter (and print that they skipped otherwise); by name
 it always runs. The fuzzing itself is **local-first / on-demand**:
 
@@ -2344,7 +2428,7 @@ operator wants; a short time-boxed CI smoke batch could be added later, started 
 The agentic workflow runs issues concurrently in isolated git **worktrees**
 (`.claude/worktrees/`), and each worktree gets its **own** Cargo `target/`. Since
 #483 (one test binary) and #487 (the dev profile) that is ~2.5 GB after a dev build
-and test compile and ~4.5 GB once `make gates` has built every feature set — it
+and test compile and ~4.5 GB once `make gates ALL=1` has built every feature set — it
 used to be 12–16 GB. Disk still fails loudest, as `No space left on device` at the
 **link** step (the tell-tale ENOSPC), but it is rarely what runs out now.
 
@@ -2364,7 +2448,7 @@ re-measure rather than trust them.
 Policy when driving parallel sub-agents:
 
 - **At most two heavy builds at once** — a cold build of a fresh `target/` or a
-  `make gates` run; incremental rebuilds don't count. Serialize the rest. (A PR that
+  `make gates ALL=1` run; incremental rebuilds don't count. Serialize the rest. (A PR that
   shares files with another in-flight PR must wait anyway — see the
   serialized-merge rule in `CLAUDE.md`.)
 - **Half the cores each when two may overlap** — `CARGO_BUILD_JOBS=4` on 8 cores
@@ -2511,7 +2595,7 @@ writer and the reader: compare the `rustc` command lines' paths and flags.
 
 Without the shared cache, every cloud session starts with an
 empty `target/`, so its gates compile the whole workspace: in a 4-core container a
-one-line round's `make round-gates` took about 16.5 minutes from empty, about 15 of
+one-line round's gates took about 16.5 minutes from empty, about 15 of
 them compiling. So the session-start hook (`.claude/hooks/session-start.sh`, its
 `warm` line) starts `.github/scripts/warm_target.py` detached and niced: it builds
 the workspace's clippy lines, the `default` and `dev` test builds (`--no-run`) and

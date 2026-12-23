@@ -87,6 +87,21 @@ impl super::MaterialAsset {
         dielectric_f90(self.specular)
     }
 
+    /// URP's `_ALPHAPREMULTIPLY_ON`: only the diffuse takes alpha, and the blend is premultiplied.
+    pub fn preserves_specular(&self) -> bool {
+        self.preserve_specular && self.blend_mode.preserves_specular()
+    }
+
+    /// The share of its emission it draws, which a bake casts: whole where the blend is
+    /// premultiplied, else alpha.
+    pub fn emission_share(&self) -> f32 {
+        let whole = self.preserves_specular() || self.blend_mode == BlendMode::Premultiply;
+        if !self.is_transparent() || whole {
+            return 1.0;
+        }
+        self.alpha.clamp(0.0, 1.0)
+    }
+
     /// An `Additive` or `Multiply` surface adds to or tints what is behind: nothing to bend or
     /// absorb.
     pub fn reads_opaque(&self) -> bool {

@@ -17,6 +17,8 @@ fn run(end: u32) -> BakeRun {
         albedo: Vec3::splat(0.5),
         emissive: Vec3::ZERO,
         occludes: true,
+        two_sided: false,
+        ..Default::default()
     }
 }
 

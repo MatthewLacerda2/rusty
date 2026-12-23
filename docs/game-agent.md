@@ -263,8 +263,9 @@ The tools describe themselves; what they don't say:
   set before a switch are gone after it;
 - There is no Undo: to take a change back, edit it back, or reload the saved scene
   (`Scene.Load`);
-- a long bake (a Dust2-sized `Lighting.Generate()` takes over 30 minutes, past the
-  client's tool timeout): attached to the editor, start it with
+- a long bake (a Dust2-sized `Lighting.Generate()` takes about 10 minutes on an RTX 2060,
+  half a minute of it the lightmaps and nearly all the rest the light probes, and far
+  longer with no GPU: past the client's tool timeout): attached to the editor, start it with
   `Lighting.GenerateAsync()`, which returns at once, poll `Lighting.IsRunning()`
   every few minutes, then read `Lighting.GetBakeStatus()` (`done`, or `failed` /
   `refused` with why) and `Lighting.GetBakeReport(kind)` (`docs/api/Lighting.md`).

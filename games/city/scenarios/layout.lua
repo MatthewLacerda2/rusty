@@ -1,6 +1,9 @@
 -- The city's layout: the streets are walkable at their heights, the buildings
 -- stand, and Play draws from the street camera alone.
 
+-- A streamed city boots into its near pieces only: check the whole one.
+if Scene.FindEntityByName("Streamer") then Scene.Load("assets/scenes/city.scene") end
+
 Harness.Step(2) -- enter Play: the viewpoints' Start runs
 
 local function count(id)

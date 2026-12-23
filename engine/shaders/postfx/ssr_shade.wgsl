@@ -10,7 +10,7 @@
 #import lighting::environment::{baked_diffuse, blended_reflection, environment_brdf, probe_slot, unpack_blend, SkyFill}
 #import forward::bindings::{MaterialData, ObjectData}
 #import forward::maps::map_factor
-#import rt::trace::{Hit, trace_any, hit_uvs, hit_record, hit_normal}
+#import rt::trace::{Hit, trace_any, hit_color, hit_uvs, hit_record, hit_normal}
 #import postfx::ssr_view::t_velocity
 
 @group(2) @binding(0) var<uniform> rays_lighting: LightingUniforms;
@@ -113,9 +113,6 @@ fn probe_blend(slot: u32) -> u32 {
 // The forward pass's environment reflection (`forward::reflection`) over the rays' bindings,
 // along `R` at `roughness`: the object's own probe blend, else the fallback probe or the sky.
 fn environment(slot: u32, p: vec3<f32>, R: vec3<f32>, n: vec3<f32>, roughness: f32, baked: vec2<f32>) -> vec3<f32> {
-    if (rays_lighting.env_reflection < 0.5) {
-        return vec3<f32>(0.0);
-    }
     let k = unpack_blend(probe_blend(slot));
     let first = rays_lighting.refl_probes[probe_slot(k.first)];
     let second = rays_lighting.refl_probes[probe_slot(k.second)];
@@ -135,7 +132,7 @@ fn shade(hit: Hit, origin: vec3<f32>, d: vec3<f32>, t0: f32) -> vec3<f32> {
     let layers = map_layers(record);
     let uv = uvs.xy * m.uv_st.xy + m.uv_st.zw;
     let lod = map_lod(hit.t, t0, m.uv_st.xy);
-    var albedo = m.color_tint.rgb;
+    var albedo = m.color_tint.rgb * hit_color(hit);
     if (layers.x != NO_LAYER && m.use_texture == 1u) {
         albedo *= textureSampleLevel(t_rays_maps, s_rays_repeat, uv, layers.x, lod).rgb;
     }

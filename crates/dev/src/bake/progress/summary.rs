@@ -32,7 +32,7 @@ pub(super) fn lines(
     steps: &[StepRun],
     end: Duration,
     meshes: &mut [MeshCost],
-    denoised: Option<(u64, Duration)>,
+    denoised: Option<(u64, Duration, bool)>,
 ) -> Vec<String> {
     let ends = steps.iter().skip(1).map(|s| s.from).chain([end]);
     let mut out: Vec<String> = steps
@@ -40,13 +40,14 @@ pub(super) fn lines(
         .zip(ends)
         .map(|(run, to)| {
             let took = duration(to.saturating_sub(run.from));
-            format!("[Lighting] {} took {took}{}", step(run.step), size(run))
+            format!("[Lighting] {} took {took}{}", run.step.name(), size(run))
         })
         .collect();
-    out.extend(denoised.map(|(charts, busy)| {
+    out.extend(denoised.map(|(charts, busy, on_gpu)| {
         let (n, took) = (count(charts), duration(busy));
+        let device = if on_gpu { "GPU" } else { "CPU" };
         format!(
-            "[Lighting] denoise (OIDN): {took} of worker time over {n} lightmaps, within the lightmaps step"
+            "[Lighting] denoise (OIDN, {device}): {took} of worker time over {n} lightmaps, within the lightmaps step"
         )
     }));
     meshes.sort_by_key(|m| std::cmp::Reverse(m.busy));
@@ -57,19 +58,12 @@ pub(super) fn lines(
     out
 }
 
-fn step(step: Step) -> String {
-    match step {
-        Step::LightProbes { bounce, .. } => format!("light probes (bounce {bounce})"),
-        other => other.name().to_string(),
-    }
-}
-
 fn size(run: &StepRun) -> String {
     let unit = match run.step {
         Step::Lightmaps => "texels",
         Step::LightmapPages => "pages",
         Step::Occlusion => "cells",
-        Step::LightProbes { .. } | Step::ReflectionProbes => "probes",
+        Step::LightProbes | Step::ReflectionProbes => "probes",
         Step::WritingLightmaps | Step::ProbePlacement | Step::Saving => return String::new(),
     };
     match run.total {

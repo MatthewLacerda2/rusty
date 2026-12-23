@@ -46,6 +46,7 @@ pub(super) fn library() -> Scene {
     let glass = MaterialAsset {
         render_mode: RenderMode::Transparent,
         alpha: 0.5,
+        preserve_specular: false,
         ..glow.clone()
     };
     for (key, m) in [("black", black), ("glow", glow), ("glass", glass)] {

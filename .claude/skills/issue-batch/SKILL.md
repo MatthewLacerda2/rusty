@@ -216,14 +216,21 @@ parallelise the work and stagger the compiles. Everything a container can prove
 (lavapipe runs the GPU tests) goes to the cloud, which lifts the local build limit,
 never the one-at-a-time merge. A branch goes local only when it needs the machine:
 a real GPU (performance, driver races, `make test-gpu`), the display, the speakers, the
-operator's files or keys, or a measurement (a performance PR's measured row is
-`make bench-ab PR=<n> PROJECT=<dir>`, with `STRESS=1` for a sim PR's stress-yard
-rows, run on the desktop by the local session, never a script outside the repository). With the coding in the cloud and the orchestrating local, the local session also takes what needs the machine (*The orchestrator's loop*). Once the local-only proof
+operator's files or keys, or a measurement (a GPU performance PR's measured row is
+`make bench-ab PR=<n> PROJECT=<dir>`, run on the desktop by the local session, never a script outside the repository). With the coding in the cloud and the orchestrating local, the local session also takes what needs the machine (*The orchestrator's loop*). Once the local-only proof
 is in the PR, the rest of the branch can go to the cloud. **A bug seen only in the
 real case** (the operator's scene, this machine's driver, a load measurement) gets
 that check on the branch's first implementation, before its independent review:
 a primitive reproduction can pass while the real case still fails, and each review
-round spent before the check may be polishing the wrong fix. Local builds: check
+round spent before the check may be polishing the wrong fix. **So does a pull request
+that changes the GPU's work per frame**: its brief tells the coder to end on a draft
+that says *waiting for the desktop*; the local session runs `make bench-ab` and
+`make test-gpu` on it, posts the rows, then readies it (the hook's escape, naming the
+coder's stamps) or briefs a round. lavapipe shows the picture is right, never what it
+costs. **Work that runs on the CPU alone is measured in the container, a speed-up
+included**: `main` and the head in turn, three runs each, the table in the PR. It owes a
+desktop row only where its issue names a limit in ms (a frame, say) and the container's
+figure is over two thirds of it. Local builds: check
 `free -g` and `df -h` first, and give each heavy build half the cores
 (`CARGO_BUILD_JOBS`) when another may overlap it. Never run `cargo mutants`
 locally during a batch. A local coder is briefed like a cloud one: post the
@@ -362,9 +369,8 @@ issue with a `Round:` line under `Brief` naming why it happened, `Round: review 
 ci | conflict | other` (a review sent it back, CI went red, it conflicts, anything
 else; `make rebriefs` counts them), and that says **add commits on top, merge
 `origin/main` in only if the PR conflicts, never rebase**, so no brief needs to
-authorise a force-push, and the PR turned back to draft. A round's session
-readies on `make round-gates` (the gates its diff can break), a first brief's on
-`make gates` (`cloud-brief.md`). **Then `make coder
+authorise a force-push, and the PR turned back to draft. Its session
+readies as a first brief's does, on `make gates` (`cloud-brief.md`). **Then `make coder
 ISSUE=N` again right away**: a new routine whose prompt names the new `Brief`.
 Don't wait for the old session: a readied session ends for good (`cloud-brief.md`),
 so it never races the fresh one. So never put the re-brief, or a pointer to it,

@@ -3,7 +3,7 @@
 
 use crate::draw::camera::buffer::Slot;
 use crate::draw::camera::CameraCtx;
-use crate::gpu::ops::CountedEncoder as _;
+use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _};
 use crate::gpu::DEPTH_FORMAT;
 use crate::postfx::effects::taa;
 use crate::{RenderView, Renderer};
@@ -16,7 +16,7 @@ impl Renderer {
             .as_ref()
             .is_none_or(|(kept, _)| kept.size() != size);
         if stale {
-            let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            let texture = self.device.counted_texture(&wgpu::TextureDescriptor {
                 label: Some("Game Gizmo Depth"),
                 size,
                 mip_level_count: 1,
@@ -46,7 +46,12 @@ impl Renderer {
         taa::upscales(view, taa_on)
     }
 
-    pub(crate) fn draw_game_gizmos(&self, view: &mut RenderView, ctx: &mut CameraCtx) {
+    pub(crate) fn draw_game_gizmos(
+        &self,
+        view: &mut RenderView,
+        ctx: &mut CameraCtx,
+        output: &wgpu::TextureView,
+    ) {
         let stack = ctx.stack;
         if self.gizmos_upscaled(view, ctx) {
             if !view.gizmo_upscale_told {
@@ -72,7 +77,7 @@ impl Renderer {
         let (camera, queue) = (&self.camera_buffer, &self.queue);
         camera.record((queue, ctx.commands.encoder()), Slot::GizmoBase, &uniform);
         let overlays = self.precreate_game_overlays(ctx.scene, base.position);
-        self.draw_overlay_pass(ctx.commands.encoder(), &overlays, stack.output, depth);
+        self.draw_overlay_pass(ctx.commands.encoder(), &overlays, output, depth);
         camera.record(
             (queue, ctx.commands.encoder()),
             Slot::GizmoBack,

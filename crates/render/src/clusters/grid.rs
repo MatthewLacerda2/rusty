@@ -119,6 +119,8 @@ pub(crate) type Aabb = (Vec3, Vec3);
 
 #[derive(Default)]
 pub(crate) struct AabbCache {
+    /// The binner's list, kept for its room.
+    pub(super) pairs: Vec<super::lists::Pair>,
     entries: Vec<([u32; 16], Vec<Aabb>)>,
 }
 

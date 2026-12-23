@@ -1,5 +1,6 @@
 mod load;
 mod query;
+mod relative;
 
 use std::path::{Path, PathBuf};
 
@@ -13,6 +14,7 @@ pub(super) fn piece(scene: &str, min: Vec3, max: Vec3) -> Piece {
         scene: scene.into(),
         min,
         max,
+        stand_in: None,
     }
 }
 

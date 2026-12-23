@@ -1,3 +1,4 @@
+use super::lightmap::logged::POLL;
 use super::progress::{stage_progress, BakeLog};
 use super::steps::LightingBake;
 use glam::Vec3;
@@ -30,7 +31,6 @@ pub struct LightingBakeReport {
     pub reflection_probes: usize,
     pub auto_placed_light: bool,
     pub auto_placed_reflection: bool,
-    pub ran_light_bake: bool,
     pub ran_reflection_bake: bool,
 }
 
@@ -62,7 +62,7 @@ pub(super) fn run_to_end(
         if let Some(progress) = stage_progress(job.stage()) {
             log.observe(progress);
         }
-        if job.step(scene, say)? {
+        if job.step_waiting(scene, say, POLL)? {
             return Ok(());
         }
     }

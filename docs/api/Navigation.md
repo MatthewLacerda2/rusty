@@ -47,7 +47,13 @@ agent-radius erosion's reach around them) touch are
 the polygons exist (Recast's rebuild, without Detour's tile cache). The result is exactly the
 navmesh a full bake of the scene would give. Every tile touched is rebuilt in that tick, so the
 cost follows their number: a door inside one tile rebuilds one, a door within the agent's
-radius of a border two, by a tile's corner four. An agent re-plans only when its path crosses a
+radius of a border two, by a tile's corner four. **A streamed piece is the exception** ([`Streaming`](Streaming.md)): the
+tiles it brings or takes start one a tick, the nearest to the streaming source first, and are
+built on worker threads. A tile lands 16 ticks after it starts, never sooner, so a replay
+matches; only a tile still being built by then makes its tick wait. Until a tile lands, queries read what stood there: nothing over a piece
+that joined, the old polygons over one that left. A door or any other change in such a piece still
+lands in its own tick, and brings the waiting tiles it touches with it. A scene a script loads with `Scene.Load(path, "Additive")` is rebuilt at once, whatever its size.
+An agent re-plans only when its path crosses a
 rebaked cell, and a path search held across ticks carries on unless a tile it reached came
 out different, so a door opening and closing every few ticks never starves a search
 elsewhere. A tick where no static entity changed skips the static colliders (the
@@ -124,7 +130,8 @@ polygons are saved in `<scene>.navmesh` and drawn by the gizmo, and **every quer
 reads them** (*Paths and queries*, below). A rebake rebuilds only the tiles it touched, never the rest (tiles join by
 overlapping portals, so a neighbour is not rebuilt); a tile whose polygons come out the same is no
 change to a search that reached it. In Play (a carving obstacle settling, a static object
-moved) that happens in the same tick, so no query meets a stale tile. In edit mode the
+moved) that happens in the same tick, so no query meets a stale tile; only a streamed piece's
+tiles wait their turn (*Keeping the navmesh current*, above). In edit mode the
 touched tiles are rebuilt on the first frame that changes nothing, so dragging an object
 rebuilds its tiles once, when the drag stops; until then a query there reads the polygons
 last built. Saving the navmesh bakes it in full.

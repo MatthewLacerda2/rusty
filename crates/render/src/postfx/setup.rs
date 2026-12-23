@@ -1,5 +1,6 @@
 use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::layout_entries::{depth_entry, sampler_entry, texture_entry, uniform_entry};
+use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::shaders::ShaderRegistry;
 
 use super::effects::custom_effects::CustomChain;
@@ -162,7 +163,7 @@ impl PostFx {
         label: &str,
         format: wgpu::TextureFormat,
     ) -> PfxTarget {
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
+        let texture = device.counted_texture(&wgpu::TextureDescriptor {
             label: Some(label),
             size: wgpu::Extent3d {
                 width,

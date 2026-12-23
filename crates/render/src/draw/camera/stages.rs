@@ -43,10 +43,9 @@ const OPEN_CLEAR: PassClear = PassClear {
 
 pub(super) fn scene_pass(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     let frame = ScenePassFrame {
-        clear: match (r.capture.ambient_sky, ctx.stack.view_mode) {
-            (true, _) => OPEN_CLEAR,
+        clear: match ctx.stack.view_mode {
             // The lines are all `"Wireframe"` shows: no sky, no background colour.
-            (_, ViewMode::WIREFRAME) if !ctx.overlay => OPEN_CLEAR,
+            ViewMode::WIREFRAME if !ctx.overlay => OPEN_CLEAR,
             _ => PassClear::for_pass(ctx.is_first, ctx.cam.clear_flags, ctx.cam.background_color),
         },
         ssao: ctx
@@ -130,13 +129,14 @@ pub(super) fn post_fx(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraC
 
 pub(super) fn wireframe(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     let mode = ctx.stack.view_mode;
-    if mode.lines() {
+    let output = ctx.stack.output.filter(|_| mode.lines());
+    if let Some(output) = output {
         let turn = Turn {
             last: ctx.is_last,
             overlay: ctx.overlay,
         };
         let encoder = ctx.commands.encoder();
-        r.draw_wireframe(encoder, view, &ctx.solids, (mode, ctx.stack.output), turn);
+        r.draw_wireframe(encoder, view, &ctx.solids, (mode, output), turn);
     } else if ctx.is_last {
         // Out of the mode: the ID and depth targets (8 bytes and 4 per pixel) go this frame.
         view.wireframe = None;
@@ -144,9 +144,9 @@ pub(super) fn wireframe(r: &mut Renderer, view: &mut RenderView, ctx: &mut Camer
 }
 
 pub(super) fn outline(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
-    if ctx.is_last {
+    if let Some(output) = ctx.stack.output.filter(|_| ctx.is_last) {
         let encoder = ctx.commands.encoder();
-        r.draw_outline(encoder, view, &ctx.solids, ctx.view_proj, ctx.stack.output);
+        r.draw_outline(encoder, view, &ctx.solids, ctx.view_proj, output);
     }
 }
 
@@ -166,14 +166,14 @@ fn game_gizmos(view: &RenderView, ctx: &CameraCtx) -> bool {
 }
 
 pub(super) fn handles(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
-    if !ctx.is_last {
+    let Some(output) = ctx.stack.output.filter(|_| ctx.is_last) else {
         return;
-    }
+    };
     if ctx.stack.editor_mode {
         let encoder = ctx.commands.encoder();
-        r.draw_handles(encoder, view, ctx.scene, ctx.stack.output, ctx.cam.position);
+        r.draw_handles(encoder, view, ctx.scene, output, ctx.cam.position);
     } else if game_gizmos(view, ctx) {
-        r.draw_game_gizmos(view, ctx);
+        r.draw_game_gizmos(view, ctx, output);
     }
 }
 

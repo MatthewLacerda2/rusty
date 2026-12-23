@@ -2,7 +2,6 @@ use std::f32::consts::PI;
 
 use glam::Vec3;
 
-use super::super::bake::triangles;
 use super::super::input::{BakeMesh, BakeScene};
 use super::super::rays::Rays;
 use super::super::rng::Rng;
@@ -15,7 +14,7 @@ use rusty_components::ShadowCasting;
 #[test]
 fn an_emitters_two_mis_shares_sum_to_its_light() {
     let scene = scene();
-    let rays = Rays::build(triangles(&scene));
+    let rays = Rays::of(&scene);
     let tracer = Tracer::new(&scene, &rays);
     let (point, normal) = (Vec3::new(0.1, 1e-3, 0.2), Vec3::Y);
     let (mut rng, mut picks) = (Rng::new(6, 0, 0), Picks::default());
@@ -40,7 +39,9 @@ fn an_emitters_two_mis_shares_sum_to_its_light() {
         let dir = cosine_sample(normal, &mut rng);
         if let Some(hit) = rays.closest(point, dir, T_MIN, f32::MAX) {
             if tracer.surface(&hit, dir).is_some() {
-                bounce += tracer.glow(&hit, point, normal, dir, &picks);
+                bounce += tracer.glow(&hit, point, dir, normal.dot(dir) / PI, |k| {
+                    picks.chance(super::Source::Emitter(k))
+                });
             }
         }
     }
@@ -82,7 +83,7 @@ fn veiled(between: Option<ShadowCasting>) -> BakeScene {
 }
 
 fn under(scene: &BakeScene) -> f32 {
-    let rays = Rays::build(triangles(scene));
+    let rays = Rays::of(scene);
     let tracer = Tracer::new(scene, &rays);
     let mut rng = Rng::new(9, 0, 0);
     let at = Vec3::new(-0.3, 0.0, -0.2);

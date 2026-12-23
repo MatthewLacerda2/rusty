@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use glam::Vec3;
 use rusty_core::paths;
 
 use super::WorldManifest;
@@ -105,6 +106,17 @@ impl Streaming {
         Ok(paths)
     }
 
+    /// By handle, one activated this step included.
+    pub fn pieces(scene: &Scene) -> BTreeSet<u32> {
+        let Some(world) = scene.loads.streaming.world.as_ref() else {
+            return BTreeSet::new();
+        };
+        let joined = world.loaded.keys().chain(world.pending.keys());
+        joined
+            .filter_map(|&i| scene.loaded.handle_of(&world.paths[i]))
+            .collect()
+    }
+
     /// The base and other scenes stay. An unload returns the active path.
     pub fn close(scene: &mut Scene) -> Result<Option<Option<String>>, String> {
         let mut world = scene.loads.streaming.world.take().ok_or(NOT_OPEN)?;
@@ -128,6 +140,11 @@ impl Streaming {
 
     pub fn source(&self) -> Option<u32> {
         self.world.as_ref()?.source
+    }
+
+    /// In the World's space.
+    pub fn source_position(scene: &Scene) -> Option<Vec3> {
+        scene.loads.streaming.world.as_ref()?.source_at(scene)
     }
 
     pub(crate) fn forget(&mut self, id: u32) {

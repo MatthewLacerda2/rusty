@@ -64,7 +64,7 @@ pub struct BakeLog<'a> {
     plan: Vec<Step>,
     steps: Vec<summary::StepRun>,
     meshes: Vec<MeshCost>,
-    denoised: Option<(u64, Duration)>,
+    denoised: Option<(u64, Duration, bool)>,
     // The process's peak resident memory, in bytes.
     peak: Option<u64>,
 }
@@ -145,9 +145,9 @@ impl<'a> BakeLog<'a> {
         }
     }
 
-    pub fn denoised(&mut self, charts: u64, busy: Duration) {
+    pub fn denoised(&mut self, charts: u64, busy: Duration, on_gpu: bool) {
         if self.is_on() {
-            self.denoised = Some((charts, busy));
+            self.denoised = Some((charts, busy, on_gpu));
         }
     }
 

@@ -5,20 +5,25 @@
 // (`AmbientRadiance::incoming`), mirrored from `lighting::lightmap::SourceTable` by
 // `rays::bake::tracer::sources`.
 
+#import rt::bake::bake_runs
+#import rt::bake_cut::{cut_open, CUT_NONE}
+#import rt::bake_paint::{paint_emission, PAINT_NONE}
 #import rt::bake_light::{bake_luminance, LAMP_EMIT_OFFSET}
 #import lighting::falloff::FALLOFF_EPSILON_SQ
 #import lighting::sh::sh_basis
 
 // `BakeEmitter::flags`: listed everywhere; listed past the grid's cells inside its box;
-// listed in the cells `cells_lo..=cells_hi`.
+// listed in the cells `cells_lo..=cells_hi`; its back emits too.
 const EMIT_GLOBAL: u32 = 1u;
 const EMIT_SPILLS: u32 = 2u;
 const EMIT_CELLS: u32 = 4u;
+const EMIT_TWO_SIDED: u32 = 8u;
 // `BakeSources::flags`.
 const SOURCES_HALF_LAMBERT: u32 = 1u;
 const SOURCES_SKY_SH: u32 = 2u;
 
-// `lo`/`hi` bound its triangles; `box_lo`/`box_hi` its reach, as the grid holds it.
+// `lo`/`hi` bound its triangles; `box_lo`/`box_hi` its reach, as the grid holds it;
+// `run`: its place in `rt::bake::bake_runs`.
 struct BakeEmitter {
     radiance: vec3<f32>,
     area: f32,
@@ -29,18 +34,19 @@ struct BakeEmitter {
     box_lo: vec3<f32>,
     flags: u32,
     box_hi: vec3<f32>,
-    pad_a: u32,
+    run: u32,
     cells_lo: vec3<u32>,
     pad_b: u32,
     cells_hi: vec3<u32>,
     pad_c: u32,
 };
 
+// `nth`: its place among its run's triangles.
 struct BakeEmitTri {
     a: vec3<f32>,
     upto: f32,
     edge_a: vec3<f32>,
-    pad_a: f32,
+    nth: u32,
     edge_b: vec3<f32>,
     pad_b: f32,
     normal: vec3<f32>,
@@ -130,6 +136,15 @@ fn emitter_pdf(k: u32, d: f32, cos_emit: f32) -> f32 {
     return select(0.0, d * d / (cos_emit * emitters[k].area), cos_emit > 0.0);
 }
 
+// `Emitter::radiance`.
+fn emitter_radiance(k: u32, nth: u32, bary: vec2<f32>) -> vec3<f32> {
+    let paint = bake_runs[emitters[k].run].paint;
+    if paint != PAINT_NONE {
+        return paint_emission(paint, nth, bary);
+    }
+    return emitters[k].radiance;
+}
+
 // `ok` false where nothing arrives; `lit` already scaled by both cosines and the distance.
 struct Emitted {
     ok: bool,
@@ -162,18 +177,24 @@ fn emitter_arrival(k: u32, point: vec3<f32>, normal: vec3<f32>, u: vec3<f32>) ->
         s = 1.0 - s;
         r = 1.0 - r;
     }
-    let aim = t.a + t.edge_a * s + t.edge_b * r + t.normal * LAMP_EMIT_OFFSET;
+    let run = bake_runs[e.run];
+    if run.cut != CUT_NONE && cut_open(run.cut, t.nth, run.cutoff, vec2<f32>(s, r)) {
+        return none;
+    }
+    let behind = (e.flags & EMIT_TWO_SIDED) != 0u && dot(point - t.a, t.normal) < 0.0;
+    let facing = select(t.normal, -t.normal, behind);
+    let aim = t.a + t.edge_a * s + t.edge_b * r + facing * LAMP_EMIT_OFFSET;
     let offset = aim - point;
     let d = length(offset);
     if !(d > 0.0 && d <= 3.40282347e38) {
         return none;
     }
     let dir = offset / d;
-    let cos_emit = -dot(dir, t.normal);
+    let cos_emit = -dot(dir, facing);
     let cos_recv = dot(dir, normal);
     if cos_emit <= 0.0 || cos_recv <= 0.0 {
         return none;
     }
     let scale = cos_emit * cos_recv * e.area / max(d * d, FALLOFF_EPSILON_SQ);
-    return Emitted(true, dir, d, e.radiance * scale, emitter_pdf(k, d, cos_emit));
+    return Emitted(true, dir, d, emitter_radiance(k, t.nth, vec2<f32>(s, r)) * scale, emitter_pdf(k, d, cos_emit));
 }

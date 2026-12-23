@@ -3,8 +3,11 @@
 
 #[cfg(feature = "dev")]
 pub mod backend;
+mod cuts;
+mod paints;
 #[cfg(test)]
 mod probe;
+mod runs;
 #[cfg(any(test, feature = "dev"))]
 pub mod tracer;
 
@@ -14,17 +17,24 @@ use super::build::{build, Node, TRIANGLES};
 use super::gpu::{fits, Refused};
 use crate::gpu::layout_entries::{storage_entry, uniform_entry};
 use crate::gpu::ops::CountedDevice as _;
-use rusty_lighting::lightmap::{source_table, triangles, BakeScene, NO_EMITTER};
+use cuts::{Cuts, NO_CUT};
+pub(crate) use runs::BakeRunData;
+use rusty_lighting::lightmap::{source_table, triangles, BakeScene};
 
 /// `rt::bake`'s bind group index.
 pub const GROUP: u32 = 1;
-/// `rt/bake.wgsl`'s `BAKE_SEEN` and `BAKE_BLOCKS`.
+/// `rt/bake.wgsl`'s `BAKE_*` flags.
 pub const SEEN: u32 = 1 << 30;
 pub const BLOCKS: u32 = 1 << 31;
-const RUN: u32 = SEEN - 1;
+pub const GLOWS: u32 = 1 << 29;
+const CUT: u32 = 1 << 28;
+const FILTERS: u32 = 1 << 27;
+const DIMS: u32 = 1 << 26;
+const RUN: u32 = DIMS - 1;
 const NONE: u32 = u32::MAX;
 
-/// `word`: the run, [`SEEN`], [`BLOCKS`]; `tri`: its place in `lightmap::triangles`.
+/// `word`: the run and the flags; `tri`: its place in `lightmap::triangles`;
+/// `lamp`: `Tri::lamp`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct BakeTri {
@@ -33,17 +43,15 @@ pub(crate) struct BakeTri {
     pub b: [f32; 3],
     pub tri: u32,
     pub c: [f32; 3],
-    pub pad: u32,
+    pub lamp: u32,
 }
 
+/// A triangle corner's vertex normal and its linear vertex colour, RGBA8.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
-pub(crate) struct BakeRunData {
-    pub albedo: [f32; 3],
-    pub pad_a: f32,
-    pub emission: [f32; 3],
-    /// Its place in `lightmap::SourceTable::emitters`, or `lightmap::NO_EMITTER`.
-    pub emitter: u32,
+pub(crate) struct Corner {
+    pub normal: [f32; 3],
+    pub color: u32,
 }
 
 #[repr(C)]
@@ -51,7 +59,8 @@ pub(crate) struct BakeRunData {
 struct Header {
     root: u32,
     tris: u32,
-    pad: [u32; 2],
+    glowing: u32,
+    panes: u32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -60,8 +69,9 @@ pub struct BakeTree {
     nodes: Vec<Node>,
     tris: Vec<BakeTri>,
     runs: Vec<BakeRunData>,
-    /// Per triangle, in `tris`' order: its vertex normals.
-    normals: Vec<[f32; 9]>,
+    /// Per triangle, in `tris`' order.
+    corners: Vec<[Corner; 3]>,
+    cuts: Vec<u32>,
 }
 
 impl BakeTree {
@@ -71,35 +81,29 @@ impl BakeTree {
 
     /// `run_emitters` is `lightmap::SourceTable::run_emitters`.
     pub fn with_emitters(scene: &BakeScene, run_emitters: &[Vec<u32>]) -> Self {
-        let mut base = Vec::with_capacity(scene.meshes.len());
-        let mut runs = Vec::new();
-        for (m, mesh) in scene.meshes.iter().enumerate() {
-            base.push(runs.len() as u32);
-            let emitter = |r: usize| run_emitters.get(m).and_then(|e| e.get(r).copied());
-            runs.extend(mesh.runs.iter().enumerate().map(|(r, run)| BakeRunData {
-                albedo: run.albedo.to_array(),
-                emission: run.emissive.to_array(),
-                emitter: emitter(r).unwrap_or(NO_EMITTER),
-                ..Default::default()
-            }));
-        }
-        assert!(runs.len() <= RUN as usize, "a bake's runs fit the run bits");
-        let soup = triangles(scene);
+        let (mut cuts, soup) = (Cuts::of(scene), triangles(scene));
+        let paints = paints::pack(scene, &mut cuts.words);
+        let (base, runs) = runs::flat(scene, &soup, run_emitters, (&cuts.runs, &paints));
         let tri = |(i, t): (usize, &rusty_lighting::lightmap::Tri)| {
             let mesh = &scene.meshes[t.mesh as usize];
             let run = base[t.mesh as usize] + mesh.run_index(t.first) as u32;
-            let flags = (u32::from(t.seen) * SEEN) | (u32::from(t.blocks) * BLOCKS);
+            let flags = (u32::from(t.seen) * SEEN)
+                | (u32::from(t.blocks) * BLOCKS)
+                | (u32::from(t.glows) * GLOWS)
+                | (u32::from(t.filters) * FILTERS)
+                | (u32::from(t.dims) * DIMS)
+                | (u32::from(runs[run as usize].cut != NO_CUT) * CUT);
             BakeTri {
                 a: t.a.to_array(),
                 word: run | flags,
                 b: (t.a + t.e1).to_array(),
                 tri: i as u32,
                 c: (t.a + t.e2).to_array(),
-                pad: 0,
+                lamp: t.lamp,
             }
         };
         let tris: Vec<BakeTri> = soup.iter().enumerate().map(tri).collect();
-        let normals = corner_normals(scene, &soup);
+        let corners = corners(scene, &soup);
         let corner = |p: [f32; 3]| glam::Vec3::from_array(p);
         let bounds: Vec<_> = (tris.iter())
             .map(|t| {
@@ -111,14 +115,16 @@ impl BakeTree {
         let header = Header {
             root: if nodes.is_empty() { NONE } else { 0 },
             tris: tris.len() as u32,
-            pad: [0; 2],
+            glowing: soup.iter().filter(|t| t.glows).count() as u32,
+            panes: soup.iter().filter(|t| t.filters || t.dims).count() as u32,
         };
         Self {
             header,
             nodes,
             tris: order.iter().map(|&i| tris[i as usize]).collect(),
-            normals: order.iter().map(|&i| normals[i as usize]).collect(),
+            corners: order.iter().map(|&i| corners[i as usize]).collect(),
             runs,
+            cuts: cuts.words,
         }
     }
 
@@ -126,31 +132,42 @@ impl BakeTree {
         self.sizes().iter().map(|(_, b)| b).sum::<u64>() + size_of::<Header>() as u64
     }
 
-    fn sizes(&self) -> [(&'static str, u64); 4] {
+    fn sizes(&self) -> [(&'static str, u64); 5] {
         let bytes = |n: usize, one: usize| (n.max(1) * one) as u64;
         [
             ("nodes", bytes(self.nodes.len(), size_of::<Node>())),
             ("triangles", bytes(self.tris.len(), size_of::<BakeTri>())),
             ("runs", bytes(self.runs.len(), size_of::<BakeRunData>())),
-            ("normals", bytes(self.normals.len(), size_of::<[f32; 9]>())),
+            (
+                "corners",
+                bytes(self.corners.len(), size_of::<[Corner; 3]>()),
+            ),
+            (
+                "cutout maps and shader colours",
+                bytes(self.cuts.len(), size_of::<u32>()),
+            ),
         ]
     }
 }
 
-fn corner_normals(scene: &BakeScene, soup: &[rusty_lighting::lightmap::Tri]) -> Vec<[f32; 9]> {
-    let normals = |t: &rusty_lighting::lightmap::Tri| {
+fn corners(scene: &BakeScene, soup: &[rusty_lighting::lightmap::Tri]) -> Vec<[Corner; 3]> {
+    let corners = |t: &rusty_lighting::lightmap::Tri| {
         let mesh = &scene.meshes[t.mesh as usize];
-        let corner = |k: u32| mesh.normals[mesh.indices[(t.first + k) as usize] as usize];
-        let [a, b, c] = [corner(0), corner(1), corner(2)];
-        [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]
+        [0, 1, 2].map(|k| {
+            let at = mesh.indices[(t.first + k) as usize] as usize;
+            Corner {
+                normal: mesh.normals[at].to_array(),
+                color: u32::from_le_bytes(mesh.color_at(at)),
+            }
+        })
     };
-    soup.iter().map(normals).collect()
+    soup.iter().map(corners).collect()
 }
 
 pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     let stage = wgpu::ShaderStages::COMPUTE;
     let mut entries = vec![uniform_entry(0, stage)];
-    entries.extend((1..5).map(|b| storage_entry(b, stage)));
+    entries.extend((1..6).map(|b| storage_entry(b, stage)));
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Bake Ray Tree"),
         entries: &entries,
@@ -179,8 +196,9 @@ impl GpuBakeTree {
         let nodes = storage(device, "Bake Ray Tree Nodes", &tree.nodes);
         let tris = storage(device, "Bake Ray Tree Triangles", &tree.tris);
         let runs = storage(device, "Bake Ray Tree Runs", &tree.runs);
-        let normals = storage(device, "Bake Ray Tree Normals", &tree.normals);
-        let all = [&header, &nodes, &tris, &runs, &normals];
+        let corners = storage(device, "Bake Ray Tree Corners", &tree.corners);
+        let cuts = storage(device, "Bake Ray Tree Cutouts", &tree.cuts);
+        let all = [&header, &nodes, &tris, &runs, &corners, &cuts];
         let entries: Vec<wgpu::BindGroupEntry> = (0..)
             .zip(all)
             .map(|(binding, b)| wgpu::BindGroupEntry {
@@ -217,6 +235,8 @@ fn storage<T: bytemuck::Pod>(device: &wgpu::Device, label: &str, items: &[T]) ->
 
 #[cfg(test)]
 mod gpu_tests;
+#[cfg(test)]
+mod pane_gpu_tests;
 #[cfg(test)]
 mod seam_tests;
 #[cfg(test)]

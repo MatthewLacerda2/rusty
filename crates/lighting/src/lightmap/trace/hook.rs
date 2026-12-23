@@ -1,7 +1,6 @@
 //! Test hooks: the CPU's twins of the GPU tracer, for `render`'s tests to hold the two equal
 //! within noise.
 
-use super::super::bake::triangles;
 use super::super::input::BakeScene;
 use super::super::raster::TexelPoint;
 use super::super::rays::Rays;
@@ -17,7 +16,7 @@ pub fn direct_texels(
     settings: &BakeSettings,
     texels: &[(u64, TexelPoint)],
 ) -> Vec<TexelLight> {
-    let rays = Rays::build(triangles(scene));
+    let rays = Rays::of(scene);
     let tracer = Tracer::new(scene, &rays);
     let seeds = stream_seeds(settings.seed);
     let light = |&(mesh, p): &(u64, TexelPoint)| {
@@ -55,7 +54,7 @@ pub fn traced_texels(
     settings: &BakeSettings,
     texels: &[(u64, TexelPoint)],
 ) -> Vec<TexelLight> {
-    let rays = Rays::build(triangles(scene));
+    let rays = Rays::of(scene);
     let tracer = Tracer::new(scene, &rays);
     let direct = direct_texels(scene, settings, texels);
     let light = |(&(mesh, p), direct): (&(u64, TexelPoint), TexelLight)| {

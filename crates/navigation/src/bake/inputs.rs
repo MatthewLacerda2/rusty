@@ -147,31 +147,31 @@ pub(super) fn diff<K: PartialEq>(
     old: &[Source<K>],
     new: Vec<(u32, K)>,
     mut rect_of: impl FnMut(u32, &K) -> Option<CellRect>,
-    dirty: &mut Vec<CellRect>,
+    mark: &mut impl FnMut(u32, Option<CellRect>),
 ) -> Vec<Source<K>> {
     let mut out = Vec::with_capacity(new.len());
     let mut old_iter = old.iter().peekable();
     for (id, key) in new {
         while let Some(gone) = old_iter.next_if(|s| s.id < id) {
-            dirty.extend(gone.rect);
+            mark(gone.id, gone.rect);
         }
         let rect = match old_iter.next_if(|s| s.id == id) {
             Some(prev) if prev.key == key => prev.rect,
             Some(prev) => {
-                dirty.extend(prev.rect);
+                mark(id, prev.rect);
                 let rect = rect_of(id, &key);
-                dirty.extend(rect);
+                mark(id, rect);
                 rect
             }
             None => {
                 let rect = rect_of(id, &key);
-                dirty.extend(rect);
+                mark(id, rect);
                 rect
             }
         };
         out.push(Source { id, key, rect });
     }
-    dirty.extend(old_iter.filter_map(|gone| gone.rect));
+    old_iter.for_each(|gone| mark(gone.id, gone.rect));
     out
 }
 
@@ -197,8 +197,10 @@ mod tests {
         };
         let old = vec![src(1, 10), src(2, 20), src(3, 30)];
         let new = vec![(2, 20), (3, 31), (4, 40)];
-        let mut dirty = Vec::new();
-        let out = diff(&old, new, |id, _| rect(id as i32 + 100), &mut dirty);
+        let mut dirty: Vec<CellRect> = Vec::new();
+        let out = diff(&old, new, |id, _| rect(id as i32 + 100), &mut |_, r| {
+            dirty.extend(r)
+        });
         let xs: Vec<i32> = dirty.iter().map(|r| r.x0).collect();
         assert_eq!(
             xs,

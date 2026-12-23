@@ -1,5 +1,3 @@
-use std::ops::RangeInclusive;
-
 use glam::{Mat4, Vec3};
 
 use crate::gpu::lightmaps::Lightmaps;
@@ -8,9 +6,9 @@ use crate::gpu::uniforms::{
 };
 use crate::postfx::effects::ssr;
 use crate::MaterialData;
-use rusty_components::{MaterialAsset, RefractionModel, RenderFace, RenderMode, UvMapping};
+use rusty_components::{MaterialAsset, RefractionModel, RenderFace, RenderMode};
 use rusty_scene::lighting::lightmap_set::bakes_mesh;
-use rusty_scene::rules::material::{BLEND_SHARPNESS_RANGE, MAP_COORD_RANGE, WORLD_SIZE_RANGE};
+use rusty_scene::rules::material::{uv_st, world_scale, BLEND_SHARPNESS_RANGE};
 use rusty_scene::Scene;
 
 pub(crate) fn material_data(lit: bool, material: Option<&MaterialAsset>) -> MaterialData {
@@ -51,7 +49,7 @@ pub(crate) fn material_data(lit: bool, material: Option<&MaterialAsset>) -> Mate
         use_cutout,
         alpha_cutoff,
         receive_decals,
-        two_sided: u32::from(material.is_some_and(|m| m.render_face != RenderFace::Front)),
+        render_face: material.map_or(RenderFace::Front, |m| m.render_face) as u32,
         surface: surface_uniform(lit, material),
         mapping: material.map_or_else(MappingUniform::default, mapping_uniform),
         normal_variance: [0; 4],
@@ -61,21 +59,13 @@ pub(crate) fn material_data(lit: bool, material: Option<&MaterialAsset>) -> Mate
     }
 }
 
-/// Unity's Tiling/Offset over glTF's top-down v (UnityGLTF's conversion); world mappings pack as
-/// HDRP's.
 pub(crate) fn mapping_uniform(c: &MaterialAsset) -> MappingUniform {
-    let within = |v: f32, r: &RangeInclusive<f32>| v.clamp(*r.start(), *r.end());
-    let [sx, sy] = c.tiling.map(|v| within(v, &MAP_COORD_RANGE));
-    let [ox, oy] = c.offset.map(|v| within(v, &MAP_COORD_RANGE));
-    let oy = match c.uv_mapping {
-        UvMapping::Uv0 => 1.0 - sy - oy,
-        UvMapping::Planar | UvMapping::Triplanar => oy,
-    };
+    let (low, high) = BLEND_SHARPNESS_RANGE.into_inner();
     MappingUniform {
-        uv_st: [sx, sy, ox, oy],
+        uv_st: uv_st(c),
         uv_mapping: c.uv_mapping as u32,
-        world_scale: 1.0 / within(c.world_size, &WORLD_SIZE_RANGE),
-        blend_sharpness: within(c.blend_sharpness, &BLEND_SHARPNESS_RANGE),
+        world_scale: world_scale(c),
+        blend_sharpness: c.blend_sharpness.clamp(low, high),
         _pad: 0,
     }
 }
@@ -97,7 +87,7 @@ pub(crate) fn surface_uniform(lit: bool, material: Option<&MaterialAsset>) -> Su
     };
     SurfaceUniform {
         blend_mode: if glass { m.blend_mode as u32 } else { 0 },
-        premultiply_diffuse: u32::from(lit && glass && preserves_specular(m)),
+        premultiply_diffuse: u32::from(lit && glass && m.preserves_specular()),
         receive_shadows: u32::from(m.receive_shadows),
         refraction_model: if reads_opaque { refraction_model } else { 0 },
         ior: m.ior.max(1.0),
@@ -131,10 +121,6 @@ const REFRACTION_THIN_DISTANCE: f32 = 0.005;
 fn absorption(color: [f32; 3], distance: f32, thickness: f32) -> [f32; 4] {
     let k = |c: f32| -(c + 1e-4).ln().min(0.0) / distance.max(1e-4);
     [k(color[0]), k(color[1]), k(color[2]), thickness]
-}
-
-pub(crate) fn preserves_specular(m: &MaterialAsset) -> bool {
-    m.preserve_specular && m.blend_mode.preserves_specular()
 }
 
 pub(crate) fn solid_object(
@@ -188,7 +174,7 @@ fn entity_probe_sh(
 ) -> (u32, [[f32; 4]; 9]) {
     let probe_lit =
         || !capture.static_only && scene.world.mesh(id).is_some_and(|m| m.reads_probes());
-    if scene.world.is_static(id) && !capture.probe_bounce && !probe_lit() {
+    if scene.world.is_static(id) && !probe_lit() {
         return (0, [[0.0; 4]; 9]);
     }
     probe_sh_at(scene, centre)

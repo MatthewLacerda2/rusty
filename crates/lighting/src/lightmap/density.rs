@@ -2,12 +2,14 @@
 
 use glam::Vec3;
 use rusty_asset::MapRef;
-use rusty_components::MeshComponent;
+use rusty_components::{MeshComponent, ReceiveGi};
 use rusty_scene::lighting::settings::BakeSettings;
 use rusty_scene::Scene;
 
 use super::atlas::max_map_edge;
-use super::input::{drawn_runs, BakeMesh, BakeRun, BakeScene, MapEncoding};
+use super::gather::drawn_runs;
+use super::input::{BakeMesh, BakeRun, BakeScene};
+use super::maps::MapEncoding;
 use super::raster::{lightmap_size, MIN_RESOLUTION};
 
 impl BakeMesh {
@@ -30,11 +32,14 @@ impl BakeMesh {
                 n.try_normalize().unwrap_or(Vec3::Y)
             })
             .collect();
+        if mesh.has_vertex_colors() {
+            bake.colors = mesh.vertices.iter().map(|v| v.color).collect();
+        }
         bake
     }
 
-    /// What sizing reads: the placed positions, the lightmap UVs and the flags. No normals, which
-    /// only the bake's sampling reads.
+    /// What sizing reads: the placed positions, the lightmap UVs and the flags. No normals or
+    /// colours, which only the bake's sampling reads.
     pub fn placed(
         scene: &Scene,
         id: u32,
@@ -55,7 +60,11 @@ impl BakeMesh {
             runs,
             cast_shadows: mesh.cast_shadows,
             scale_in_lightmap: mesh.scale_in_lightmap,
-            receive_gi: mesh.receive_gi,
+            // A light's own mesh draws unlit, so it would never read a lightmap.
+            receive_gi: match scene.world.has_light(id) {
+                true => ReceiveGi::LightProbes,
+                false => mesh.receive_gi,
+            },
             ..Default::default()
         }
     }

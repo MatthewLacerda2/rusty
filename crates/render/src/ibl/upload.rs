@@ -2,7 +2,7 @@ use super::cubemap::{
     parse_ktx2_cubemap_mips, CubeShape, CubemapMips, CubemapTexture, Refusal, CUBE_FORMAT,
 };
 use super::reflection_prefilter::TEXEL_BYTES;
-use crate::gpu::ops::CountedQueue as _;
+use crate::gpu::ops::{CountedDevice as _, CountedQueue as _};
 use crate::Renderer;
 
 impl Renderer {
@@ -24,7 +24,7 @@ impl Renderer {
     }
 
     fn upload_cubemap_mips(&self, label: &str, data: &CubemapMips) -> CubemapTexture {
-        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = self.device.counted_texture(&wgpu::TextureDescriptor {
             label: Some(label),
             size: wgpu::Extent3d {
                 width: data.size,

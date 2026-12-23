@@ -89,6 +89,7 @@ fn a_non_resident_occluder_opens_every_volume() {
         "a wall missing from the map"
     );
     let mut culls = ShadowCulls::default();
-    let kept = cull(&runs(far, far_at, false, false), open, &pvs, &mut culls);
+    let far = runs(far, far_at, false, false);
+    let kept = cull(&far, open, &pvs, &mut culls);
     assert_eq!((kept.len(), culls.occlusion), (2, 0), "the far prop casts");
 }

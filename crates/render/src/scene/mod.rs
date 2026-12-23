@@ -23,6 +23,8 @@ mod inputs;
 mod interpolate_gpu_tests;
 #[cfg(test)]
 mod library_gpu_tests;
+#[cfg(test)]
+mod lightmaps_gpu_tests;
 mod object;
 mod occlusion;
 #[cfg(test)]
@@ -73,6 +75,7 @@ pub(crate) struct Retained {
     pub ray_support: crate::rays::hardware::Support,
     /// Mesh trees a load's warm-up built, taken by the first tree that places them.
     pub ray_meshes: crate::rays::Prebuilt,
+    pub spare_targets: crate::render_texture::Spares,
 }
 
 impl Retained {

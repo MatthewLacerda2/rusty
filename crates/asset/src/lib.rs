@@ -15,6 +15,7 @@ pub mod gltf;
 pub mod humanoid;
 pub mod import;
 pub mod import_cache;
+pub mod ktx2;
 pub mod lightmap_page;
 pub mod lightmap_uv;
 pub mod lod;
@@ -27,6 +28,7 @@ pub mod obj_import;
 pub mod reference;
 pub mod scale_factor;
 pub mod sidecar;
+pub mod simplify;
 pub mod tangents;
 pub mod texture_import;
 

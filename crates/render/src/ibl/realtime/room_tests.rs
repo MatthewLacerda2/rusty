@@ -2,6 +2,7 @@
 
 use glam::{Quat, Vec3};
 
+use super::slicing::PREFILTER_STEPS;
 use crate::ibl::cubemap::CUBE_FORMAT;
 use crate::ibl::reflection_bake::reflection_bake_tests::colored_room;
 use crate::ibl::reflection_prefilter::source::decode_face;
@@ -59,6 +60,20 @@ pub(super) fn update(r: &mut Renderer, scene: &Scene) -> (u32, u32) {
     r.update_reflection_probes(scene, Vec3::ZERO);
     assert!(r.render_realtime_faces(scene, 0, &CubemapFace::ALL));
     assert!(r.finish_realtime_probe(0), "the back cube holds a slot");
+    r.update_reflection_probes(scene, Vec3::ZERO);
+    let [shown, _] = r.realtime_probes.keys(0);
+    r.reflection_probes.slot(&shown, RES).expect("resident")
+}
+
+/// `update`, the prefilter a step at a time.
+pub(super) fn update_in_steps(r: &mut Renderer, scene: &Scene) -> (u32, u32) {
+    r.update_reflection_probes(scene, Vec3::ZERO);
+    assert!(r.render_realtime_faces(scene, 0, &CubemapFace::ALL));
+    let written = (0..PREFILTER_STEPS)
+        .map(|step| r.filter_realtime_cube(0, step..step + 1))
+        .last();
+    let back = written.flatten().expect("the back cube holds a slot");
+    r.realtime_probes.show(0, (back, 0, false), 0.0);
     r.update_reflection_probes(scene, Vec3::ZERO);
     let [shown, _] = r.realtime_probes.keys(0);
     r.reflection_probes.slot(&shown, RES).expect("resident")

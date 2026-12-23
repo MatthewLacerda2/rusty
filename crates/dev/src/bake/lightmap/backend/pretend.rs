@@ -2,6 +2,7 @@
 
 use std::cell::Cell;
 
+use crate::bake::denoise::device::DeviceKind;
 use crate::memory::Machine;
 use rusty_render::rays::bake::backend::{BakeAdapter, GpuFacts, Vram};
 
@@ -16,6 +17,8 @@ pub struct Pretend {
     pub machine: Option<Machine>,
     /// The pass that loses the device.
     pub lose_at: Option<u32>,
+    /// The devices the estimate takes OIDN's GPU ones for.
+    pub denoiser: Option<&'static [DeviceKind]>,
 }
 
 thread_local! {
@@ -46,6 +49,10 @@ pub(super) fn now() -> Pretend {
 }
 
 impl Pretend {
+    pub(super) fn denoiser(&self) -> &'static [DeviceKind] {
+        self.denoiser.unwrap_or(&DeviceKind::GPUS)
+    }
+
     pub(super) fn facts(&self, found: &GpuFacts) -> GpuFacts {
         GpuFacts {
             name: found.name.clone(),

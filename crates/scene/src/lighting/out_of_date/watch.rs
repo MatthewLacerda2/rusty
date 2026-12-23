@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use super::compare::{diff, judge, report, Diff};
-use super::prints::{geometry, light_print, mesh_print, scene_inputs};
+use super::prints::{light_print, mesh_print, scene_inputs, Part};
 use super::{BakedInputs, OutOfDate, Print, SceneInputs};
 use crate::identity::SceneId;
 use crate::revision::Revision;
@@ -20,8 +20,8 @@ pub struct Watch(RefCell<State>);
 #[derive(Default)]
 struct State {
     seen: Option<Seen>,
-    /// Revision → (geometry hash, last sweep read).
-    geometry: BTreeMap<MeshRevision, (u64, u64)>,
+    /// A mesh's part → (its hash, last sweep read).
+    parts: BTreeMap<(MeshRevision, Part), (u64, u64)>,
     sweep: u64,
     meshes: BTreeMap<u32, Print>,
     lights: BTreeMap<u32, Print>,
@@ -196,22 +196,22 @@ impl State {
         self.lights.clear();
         self.reread(scene, scene.world.ids());
         let last = self.sweep;
-        self.geometry.retain(|_, (_, used)| *used == last);
+        self.parts.retain(|_, (_, used)| *used == last);
         self.sweep += 1;
     }
 
     fn reread(&mut self, scene: &Scene, ids: &[u32]) {
-        let (cache, sweep) = (RefCell::new(&mut self.geometry), self.sweep);
-        let geometry = |mesh: &MeshComponent| {
+        let (cache, sweep) = (RefCell::new(&mut self.parts), self.sweep);
+        let hash = |part: Part, mesh: &MeshComponent| {
             let mut cache = cache.borrow_mut();
             let entry = cache
-                .entry(mesh.revision)
-                .or_insert_with(|| (geometry(mesh), sweep));
+                .entry((mesh.revision, part))
+                .or_insert_with(|| (part.hash(mesh), sweep));
             entry.1 = sweep;
             entry.0
         };
         for &id in ids {
-            match mesh_print(scene, id, &geometry) {
+            match mesh_print(scene, id, &hash) {
                 Some(p) => drop(self.meshes.insert(id, p)),
                 None => drop(self.meshes.remove(&id)),
             }

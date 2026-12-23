@@ -1,6 +1,6 @@
 use glam::{Vec2, Vec3};
 
-use super::super::input::{BakeLight, LightShape};
+use super::super::input::LightShape;
 use super::super::lights::area::{block_of, block_span, cell_point, strata, PROBE};
 use super::super::rng::Rng;
 use super::check::{below, check_cells, HIDDEN_CHECKS, LIT_CHECKS};
@@ -24,12 +24,12 @@ impl Tracer<'_> {
             }
             match light.shape {
                 LightShape::Area(area) if area.reaches(point) => {
-                    let (lit, d) = self.area(light, point, normal, area_samples, rng);
+                    let (lit, d) = self.area(i, point, normal, area_samples, rng);
                     (e, dir) = (e + lit, dir + d);
                 }
                 LightShape::Area(_) => {}
                 _ => {
-                    let (lit, d) = self.own_lamp(light, point, normal, Vec2::ZERO, 1.0);
+                    let (lit, d) = self.own_lamp(i, point, normal, Vec2::ZERO, 1.0);
                     (e, dir) = (e + lit, dir + d);
                 }
             }
@@ -37,17 +37,10 @@ impl Tracer<'_> {
         (e, dir)
     }
 
-    fn area(
-        &self,
-        light: &BakeLight,
-        point: Vec3,
-        normal: Vec3,
-        samples: u32,
-        rng: &mut Rng,
-    ) -> Lit {
+    fn area(&self, lamp: usize, point: Vec3, normal: Vec3, samples: u32, rng: &mut Rng) -> Lit {
         let m = strata(samples);
         let set = Set {
-            light,
+            lamp,
             point,
             normal,
             m,
@@ -94,17 +87,20 @@ impl Tracer<'_> {
     }
 
     fn probe_ray(&self, set: &Set, u: Vec2, tally: &mut Tally, counts: bool) {
-        let arrived = self.received(set.light, set.point, set.normal, u, set.weight);
+        let arrived = self.received(set.lamp, set.point, set.normal, u, set.weight);
         let Some((to, d, lit)) = arrived.filter(|_| casts(&arrived)) else {
             return;
         };
         self.rays.count_direct();
-        if self.rays.occluded(set.point, to, T_MIN, d) {
-            tally.blocked += 1;
+        let share = (self.rays).reaching(set.lamp, set.point, to, (T_MIN, d));
+        // Through a pane it counts as both, so the rest of the panel is cast.
+        tally.blocked += u32::from(share != Vec3::ONE);
+        if share == Vec3::ZERO {
             return;
         }
         tally.passed += 1;
         if counts {
+            let lit = lit * share;
             tally.lit = (tally.lit.0 + lit, tally.lit.1 + to * luminance(lit));
         }
     }
@@ -121,7 +117,7 @@ impl Tracer<'_> {
         for k in (0..set.m * set.m).filter(|&k| !probed(k)) {
             let u = cell_point(k, set.m, jitter(rng));
             let (lit, d) = match verdict {
-                Verdict::Cast => self.own_lamp(set.light, set.point, set.normal, u, set.weight),
+                Verdict::Cast => self.own_lamp(set.lamp, set.point, set.normal, u, set.weight),
                 Verdict::Lit | Verdict::Hidden => {
                     let seen = matches!(verdict, Verdict::Lit);
                     let (lit, d) = if seen || checked(k) {
@@ -129,7 +125,7 @@ impl Tracer<'_> {
                     } else {
                         (Vec3::ZERO, Vec3::ZERO)
                     };
-                    if checked(k) && lit != Vec3::ZERO && self.blocked(set, u) == seen {
+                    if checked(k) && lit != Vec3::ZERO && self.breaks(set, u, seen) {
                         return self.rest(set, Verdict::Cast, probed, checked, rng);
                     }
                     if seen {
@@ -145,28 +141,30 @@ impl Tracer<'_> {
     }
 
     fn unshadowed(&self, set: &Set, u: Vec2) -> Lit {
-        let arrived = self.received(set.light, set.point, set.normal, u, set.weight);
+        let arrived = self.received(set.lamp, set.point, set.normal, u, set.weight);
         match arrived {
             Some((to, _, lit)) if casts(&arrived) => (lit, to * luminance(lit)),
             _ => (Vec3::ZERO, Vec3::ZERO),
         }
     }
 
-    fn blocked(&self, set: &Set, u: Vec2) -> bool {
-        let arrived = self.received(set.light, set.point, set.normal, u, set.weight);
+    /// Whether the panel's point at `u` belies a verdict that all of it is lit, or none.
+    fn breaks(&self, set: &Set, u: Vec2, seen: bool) -> bool {
+        let arrived = self.received(set.lamp, set.point, set.normal, u, set.weight);
         let Some((to, d, _)) = arrived else {
             return false;
         };
         self.rays.count_direct();
-        self.rays.occluded(set.point, to, T_MIN, d)
+        let share = (self.rays).reaching(set.lamp, set.point, to, (T_MIN, d));
+        share != if seen { Vec3::ONE } else { Vec3::ZERO }
     }
 
-    fn own_lamp(&self, light: &BakeLight, point: Vec3, normal: Vec3, u: Vec2, weight: f32) -> Lit {
-        let arrived = self.received(light, point, normal, u, weight);
+    fn own_lamp(&self, lamp: usize, point: Vec3, normal: Vec3, u: Vec2, weight: f32) -> Lit {
+        let arrived = self.received(lamp, point, normal, u, weight);
         if casts(&arrived) {
             self.rays.count_direct();
         }
-        self.shadowed(point, arrived)
+        self.shadowed(lamp, point, arrived)
     }
 }
 
@@ -198,8 +196,8 @@ enum Verdict {
     Hidden,
 }
 
-struct Set<'a> {
-    light: &'a BakeLight,
+struct Set {
+    lamp: usize,
     point: Vec3,
     normal: Vec3,
     m: u32,

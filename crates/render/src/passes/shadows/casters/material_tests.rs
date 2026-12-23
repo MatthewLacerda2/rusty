@@ -76,17 +76,16 @@ fn gpu_cutouts_differing_only_in_tint_share_one_caster_batch() {
     };
     let clips = leaves.map(clip);
     let _ = std::fs::remove_file(&map);
-    let casters = clips
-        .map(|clip| {
-            let key = CasterKey {
-                facing: Facing::Ccw,
-                clip: Some(clip.clip),
-                mesh: crate::scene::MeshHandle(0),
-                indices: (0..6).into(),
-            };
-            (key, CasterData::new(glam::Mat4::IDENTITY, 0))
-        })
-        .into();
-    let (_, batches) = batch_casters(casters, true);
+    let casters = clips.map(|clip| {
+        let key = CasterKey {
+            facing: Facing::Ccw,
+            clip: Some(clip.clip),
+            mesh: crate::scene::MeshHandle(0),
+            indices: (0..6).into(),
+        };
+        (key, CasterData::new(glam::Mat4::IDENTITY, 0))
+    });
+    let casters = casters.iter().map(|(key, data)| (key, data)).collect();
+    let batches = batch_casters(casters, true, &mut Vec::new());
     assert_eq!(batches.len(), 1, "the tint split the shadow draw");
 }

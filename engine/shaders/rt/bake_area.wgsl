@@ -4,7 +4,7 @@
 // shadow ray, and an Area light's strata, probed and checked (`trace::check`). Draws from
 // `rt::bake_rng`'s private stream, as the CPU draws from the texel's `Rng`.
 
-#import rt::bake::{bake_blocked, BAKE_BLOCKS}
+#import rt::bake_pane::pane_reaching
 #import rt::bake_rng::{bake_jitter, bake_below}
 #import rt::bake_light::{BakeLamp, Arrived, lamp_received, lamp_casts, bake_luminance}
 
@@ -22,8 +22,9 @@ const VERDICT_CAST: u32 = 0u;
 const VERDICT_LIT: u32 = 1u;
 const VERDICT_HIDDEN: u32 = 2u;
 
-fn occluded(point: vec3<f32>, a: Arrived) -> bool {
-    return bake_blocked(point, a.to, BAKE_T_MIN, a.d, BAKE_BLOCKS);
+// The share of `a`, the light of the lamp at `at`, that arrives at `point`.
+fn arriving(at: u32, point: vec3<f32>, a: Arrived) -> vec3<f32> {
+    return pane_reaching(at, point, a.to, BAKE_T_MIN, a.d);
 }
 
 // A light's share of one texel: its light and its direction weighted by luminance.
@@ -38,6 +39,17 @@ fn pair_of(a: Arrived) -> Pair {
     return Pair(a.lit, a.to * bake_luminance(a.lit));
 }
 
+const STOPPED: vec3<f32> = vec3<f32>(0.0);
+const CLEAR: vec3<f32> = vec3<f32>(1.0);
+
+// `Tracer::arriving`.
+fn pair_through(a: Arrived, share: vec3<f32>) -> Pair {
+    if all(share == STOPPED) {
+        return NONE_LIT;
+    }
+    return pair_of(Arrived(a.ok, a.to, a.d, a.lit * share));
+}
+
 fn pair_add(x: Pair, y: Pair) -> Pair {
     return Pair(x.e + y.e, x.dir + y.dir);
 }
@@ -45,6 +57,7 @@ fn pair_add(x: Pair, y: Pair) -> Pair {
 // `Tracer::own_lamp`: shadowed by what blocks.
 fn own_lamp(
     lamp: BakeLamp,
+    at: u32,
     point: vec3<f32>,
     normal: vec3<f32>,
     u: vec2<f32>,
@@ -52,8 +65,8 @@ fn own_lamp(
     half: bool,
 ) -> Pair {
     let a = lamp_received(lamp, point, normal, u, weight, half);
-    if lamp_casts(a) && !occluded(point, a) {
-        return pair_of(a);
+    if lamp_casts(a) {
+        return pair_through(a, arriving(at, point, a));
     }
     return NONE_LIT;
 }
@@ -75,6 +88,7 @@ fn cell_point(k: u32, m: u32, j: vec2<f32>) -> vec2<f32> {
 // One Area light at one texel: `own::Set`.
 struct Set {
     lamp: BakeLamp,
+    at: u32,
     point: vec3<f32>,
     normal: vec3<f32>,
     m: u32,
@@ -98,13 +112,15 @@ fn probe_ray(s: Set, u: vec2<f32>, counts: bool) {
     if !lamp_casts(a) {
         return;
     }
-    if occluded(s.point, a) {
-        blocked += 1u;
+    // Through a pane it counts as both.
+    let share = arriving(s.at, s.point, a);
+    blocked += u32(any(share != CLEAR));
+    if all(share == STOPPED) {
         return;
     }
     passed += 1u;
     if counts {
-        tally = pair_add(tally, pair_of(a));
+        tally = pair_add(tally, pair_through(a, share));
     }
 }
 
@@ -207,9 +223,10 @@ fn unshadowed(s: Set, u: vec2<f32>) -> Pair {
     return NONE_LIT;
 }
 
-fn blocked_at(s: Set, u: vec2<f32>) -> bool {
+// `Tracer::breaks`.
+fn breaks(s: Set, u: vec2<f32>, seen: bool) -> bool {
     let a = received(s, u);
-    return a.ok && occluded(s.point, a);
+    return a.ok && any(arriving(s.at, s.point, a) != select(STOPPED, CLEAR, seen));
 }
 
 // `Tracer::rest`: every cell the probe left, by its verdict; a check that disagrees casts
@@ -231,7 +248,7 @@ fn rest(s: Set, first: u32, probed: bool) -> Pair {
         let u = cell_point(k, s.m, bake_jitter());
         var p = NONE_LIT;
         if verdict == VERDICT_CAST {
-            p = own_lamp(s.lamp, s.point, s.normal, u, s.weight, s.half);
+            p = own_lamp(s.lamp, s.at, s.point, s.normal, u, s.weight, s.half);
         } else {
             let seen = verdict == VERDICT_LIT;
             let checked = checks[block].x == k || checks[block].y == k;
@@ -240,7 +257,7 @@ fn rest(s: Set, first: u32, probed: bool) -> Pair {
                 l = unshadowed(s, u);
             }
             let has = any(l.e != vec3<f32>(0.0));
-            if checked && has && blocked_at(s, u) == seen {
+            if checked && has && breaks(s, u, seen) {
                 verdict = VERDICT_CAST;
                 sum = NONE_LIT;
                 k = 0u;
@@ -265,13 +282,14 @@ fn probes(m: u32) -> bool {
 // are cells enough.
 fn area(
     lamp: BakeLamp,
+    at: u32,
     point: vec3<f32>,
     normal: vec3<f32>,
     m: u32,
     half: bool,
     probe: bool,
 ) -> Pair {
-    let s = Set(lamp, point, normal, m, 1.0 / f32(m * m), half);
+    let s = Set(lamp, at, point, normal, m, 1.0 / f32(m * m), half);
     if !probe || !probes(m) {
         return rest(s, VERDICT_CAST, false);
     }

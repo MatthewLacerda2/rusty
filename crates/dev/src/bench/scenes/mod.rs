@@ -2,6 +2,7 @@ pub mod args;
 pub mod editor;
 mod fold;
 pub mod import;
+pub mod level;
 pub mod load;
 mod measure;
 mod navmesh;
@@ -10,6 +11,7 @@ pub mod profile;
 pub mod report;
 pub mod set;
 pub mod views;
+pub mod walk;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -160,18 +162,25 @@ pub fn bench(
     report.engine = Some(engine);
 
     let previous = match &extra.baseline {
-        Some(dir) => {
-            report.baseline = Some(dir.display().to_string());
-            report::read_baseline(dir, &extra.key, scene, report.script)
-        }
+        Some(dir) => report::read_baseline(dir, &extra.key, scene, report.script),
         None => report::read(out_dir, scene),
     };
+    publish(&mut report, previous, out_dir, extra)?;
+    Ok(report)
+}
+
+fn publish(
+    report: &mut SceneReport,
+    previous: Option<SceneReport>,
+    out_dir: &Path,
+    extra: &Extra,
+) -> Result<(), String> {
+    report.baseline = extra.baseline.as_ref().map(|d| d.display().to_string());
     let against = report.against(previous.as_ref());
     report.warnings.extend(against);
     let text = report.render(previous.as_ref());
     println!("{text}");
-    report::write(out_dir, &report, &text).map_err(|e| format!("bench-scenes: {e}"))?;
-    Ok(report)
+    report::write(out_dir, report, &text).map_err(|e| format!("bench-scenes: {e}"))
 }
 
 fn handed(report: &mut SceneReport, extra: &Extra, own: Load) {

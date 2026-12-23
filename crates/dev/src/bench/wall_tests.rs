@@ -29,7 +29,11 @@ fn gpu_wall_ms_holds_the_ticks_the_renderers_and_the_gpus_time_each_frame() {
     let renderer = samples.values("renderer_ms");
     assert_eq!((wall.len(), renderer.len(), frame.len()), (4, 4, 4));
     let gpu = samples.values("gpu_raw_ms");
+    let outside = ["tick_outside_ms", "draw_outside_ms"].map(|k| samples.values(k));
     for (i, &w) in wall.iter().enumerate() {
+        let parts = [frame[i], outside[0][i], renderer[i], outside[1][i]];
+        assert!((parts.iter().sum::<f64>() - w).abs() < 1e-9, "{parts:?}");
+        assert!(parts.iter().all(|&ms| ms >= 0.0), "frame {i}: {parts:?}");
         assert!(w >= frame[i], "frame {i}: wall {w} < tick {}", frame[i]);
         assert!(
             w >= renderer[i],

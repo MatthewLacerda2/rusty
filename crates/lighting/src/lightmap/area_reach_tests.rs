@@ -4,7 +4,6 @@
 use glam::Vec3;
 
 use super::area_tests::{direct_at, lit, panel};
-use super::bake::triangles;
 use super::rays::Rays;
 use super::rng::Rng;
 use super::tests::quad;
@@ -60,7 +59,7 @@ fn a_panel_flush_on_a_ceiling_lights_an_even_pool() {
 fn texel(lights: Vec<BakeLight>) -> trace::TexelLight {
     let mut scene = lit(lights, vec![ceiling(1.0)]);
     scene.sky = Vec3::ONE.into();
-    let rays = Rays::build(triangles(&scene));
+    let rays = Rays::of(&scene);
     let tracer = Tracer::new(&scene, &rays);
     tracer.texel(Vec3::ZERO, Vec3::Y, (64, 64), 3, &mut Rng::new(5, 1, 2))
 }

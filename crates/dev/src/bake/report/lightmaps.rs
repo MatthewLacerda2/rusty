@@ -4,10 +4,11 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use super::{entity_name, point, secs, Kind, Report, Stages};
+use crate::bake::denoise::device::Used;
 use crate::bake::lightmap::{EncodedPages, Ran};
 use crate::bake::progress::MeshTime;
 use rusty_components::ReceiveGi;
-use rusty_lighting::lightmap::{BakeLight, BakeMesh, BakeScene, LightShape};
+use rusty_lighting::lightmap::{BakeLight, BakeMesh, BakeScene, LightShape, Skin};
 use rusty_scene::lighting::settings::BakeSettings;
 use rusty_scene::Scene;
 
@@ -15,6 +16,8 @@ use rusty_scene::Scene;
 pub struct Measured {
     pub times: Vec<MeshTime>,
     pub denoised: Option<(u64, Duration)>,
+    /// The device `denoised` ran on.
+    pub denoiser: Option<Used>,
     pub peak_memory: Option<u64>,
     pub ran: Ran,
 }
@@ -42,9 +45,10 @@ pub fn report(
         .zip(&texels_lit)
         .enumerate()
         .map(|(i, (l, &t))| light(i, l, t));
-    let denoise = measured
-        .denoised
-        .map(|(charts, busy)| json!({ "charts": charts, "seconds": secs(busy) }));
+    let denoise = (measured.denoised.zip(measured.denoiser.as_ref())).map(|((charts, busy), on)| {
+        let device = if on.gpu { "GPU" } else { "CPU" };
+        json!({ "charts": charts, "seconds": secs(busy), "device": device, "fallback": on.fallback })
+    });
     let ran = &measured.ran;
     let (tracer, threads) = match ran.gpu {
         Some(_) => ("GPU", json!("gpu")),
@@ -197,13 +201,18 @@ pub(super) fn charts(mesh: &BakeMesh) -> usize {
         .count()
 }
 
-fn fingerprint(input: &BakeScene, settings: &BakeSettings) -> u64 {
+pub(super) fn fingerprint(input: &BakeScene, settings: &BakeSettings) -> u64 {
     let mut hash = rusty_core::hash::Content::default();
     for m in &input.meshes {
         hash.write(&m.entity.to_le_bytes());
         hash.write(bytemuck::cast_slice(&m.positions));
         hash.write(bytemuck::cast_slice(&m.normals));
         hash.write(bytemuck::cast_slice(&m.lightmap_uvs));
+        hash.write(bytemuck::cast_slice(&m.uvs));
+        // An opaque run reads no vertex alpha.
+        let fades = m.runs.iter().any(|r| !matches!(r.skin, Skin::Solid));
+        let read = if fades { 4 } else { 3 };
+        m.colors.iter().for_each(|c| hash.write(&c[..read]));
         hash.write(bytemuck::cast_slice(&m.indices));
         let rest = (&m.runs, m.cast_shadows, m.scale_in_lightmap);
         hash.write(format!("{rest:?}").as_bytes());

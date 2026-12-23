@@ -12,10 +12,12 @@ use rusty_core::frame_stats::{DrawnFrame, FrameStats, Series};
 
 mod clock;
 mod counters;
+mod level;
 mod load;
 pub mod verbs;
 mod window;
 pub use clock::{ms_between, ms_since, now};
+pub use level::MADE;
 pub use load::LoadTimer;
 pub use window::{known_keys, record_window, whole_count, window_ended, window_opt, WindowFrame};
 
@@ -158,6 +160,7 @@ pub fn record_render_into(drawn: &mut DrawnFrame<'_>, frame: &RenderedFrame) {
     }
     drawn.record("renderer_ms", frame.cpu_ms);
     drawn.rendered();
+    level::record(drawn, frame);
     if let Some(gpu) = &frame.gpu {
         drawn.record("gpu_ms", gpu.total_ms());
         drawn.record("gpu_other_ms", gpu.other_ms);

@@ -44,10 +44,10 @@ Where the two cross depends on the range: for a range of 4.4 the new curve is 1.
 the old at 2 m and drops below it past about 2.35 m. An existing scene's lamps want
 their intensity re-tuned, and a rebake; nothing is rescaled for you.
 Inverse-square has no ceiling close in, so four places bound it: a lit particle
-floors the distance at half its sprite's size; an Area light's stand-in in a probe
-or reflection capture floors it at `√(area / π)`, which gives the panel's true
-`π × intensity` up against it; the lightmap bake clamps each bounce path's light
-at 10 (Blender Cycles' *Clamp Indirect* default), never a texel's own direct
+floors the distance at half its sprite's size; an Area light's stand-in in a
+reflection capture floors it at `√(area / π)`, which gives the panel's true
+`π × intensity` up against it; the lightmap and light-probe bakes clamp each bounce path's light
+at 10 (Blender Cycles' *Clamp Indirect* default), never a texel's or probe's own direct
 light; and a drawn pixel is held below half-float's limit (60000), so bloom never
 reads an infinity.
 
@@ -160,7 +160,13 @@ whether it bounces, emits and is lightmapped.
   still seen: it bounces its colour, its emission still lights the scene, and it is
   lightmapped. An `Off` glowing sign still lights the wall beside it.
 - `"ShadowsOnly"` blocks light, but nothing sees it: it bounces nothing, emits
-  nothing, gets no lightmap and is left out of the probe captures.
+  nothing, gets no lightmap and is left out of the reflection captures.
+- **The lamp's own mesh** (a static mesh on the entity that carries the `Light`, a bulb
+  round its lamp) never blocks that light in a bake, and blocks every other. It bounces
+  and emits as any mesh does, so an emissive bulb adds its emission to the `Light`'s, as in
+  Unity: leave the bulb's emission low, or the lamp's intensity, where the two should be one
+  light. It draws unlit and so gets no lightmap. A lamp drawn live is still shadowed by its
+  own opaque mesh: set that mesh's Cast Shadows to `"Off"`.
 - The editor picks and outlines by what is drawn: clicking a `"ShadowsOnly"` mesh in
   the viewport selects nothing, and selecting it in the hierarchy draws no outline.
 
@@ -274,8 +280,8 @@ whether it is drawn live:
   - **Grazing light weakens it.** A lamp within about 6° of a surface's plane gives
     a fraction of its live highlight (a lamp 0.5 m over a polished floor, 8 m off,
     about 62%; a sun 2° up, about 35%).
-  - **A two-sided surface's back face** shows its front's baked light (the bake
-    lights the front only) and no highlight.
+  - **A `Both` surface's back face** shows its front's baked light (a lightmap holds one
+    side) and no highlight. A `Back` surface is baked on the side it draws, highlight included.
   - **Its sharpness is the live one's.** The direction page is stored uncompressed
     (RGBA8), so between texels a lamp's direction is rebuilt to well under a degree,
     and a polished surface's highlight is as round and as sharp baked as live, at 8
@@ -348,7 +354,7 @@ What to know:
   static shadow stays where it was baked until the next bake.
 - **Switching back to `"BakedIndirect"`** draws as a `BakedIndirect` scene at once
   (the mask is ignored); a light that fell back stays `Baked` until the next bake.
-- **Bake captures** (the light and reflection probes) draw a `Mixed` light as
+- **Bake captures** (the reflection probes) draw a `Mixed` light as
   `BakedIndirect` does: shadowed by realtime maps that hold every static caster.
 - **Costs.** One RGBA8 shadowmask page with mips per lightmap page (5.25 MiB on the
   GPU for a 1024² page, with its three levels), one `vec4` per probe in the lighting sidecar, and in the

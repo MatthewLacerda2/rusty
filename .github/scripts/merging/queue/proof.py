@@ -30,8 +30,9 @@ counts from that dispatch, not from the take (`polling.progress`'s `asked`).
 The dispatch passes `base`, the merge base of the head and `main`: the
 workflows' `changes` job diffs against it, so a Markdown-only pull request
 skips its build steps as a pull request's run does, and one touching a doc the
-tests read (`verdict.changes.CODE_DOCS`) builds. A dispatch without `base` (a
-proof run, a scheduled one, a train) builds everything.
+tests read (`verdict.changes.CODE_DOCS`) builds, and `ci` plans its tests from that
+diff (`ci_plan.py`, #3007). A train passes its own `base`. A dispatch without one (a
+proof run, a scheduled one) builds and tests everything.
 """
 
 from __future__ import annotations

@@ -79,6 +79,8 @@ impl PassTracer for CpuPasses<'_> {
             }
         };
         let charts = std::mem::take(&mut self.charts);
+        let order = progress.order();
+        let charts = (charts, &order[..]);
         self.charts =
             pool::run_batched(charts, self.threads, progress.bake(), &first, trace, finish)?;
         Some(())

@@ -1,8 +1,9 @@
 //! A realtime probe's update: faces into the capture target, then the prefilter into its slot.
 
 use super::scratch::{face_view, Scratch};
-use super::slicing::{step_items, PREFILTER_STEPS};
+use super::slicing::{step_faces, step_items, PREFILTER_STEPS};
 use crate::gpu::ops::CountedQueue as _;
+use crate::ibl::cubemap::CUBE_FORMAT;
 use crate::ibl::cubemap_capture::{CaptureLens, CaptureSky};
 use crate::ibl::reflection_prefilter::gpu::ProbePrefilter;
 use crate::ibl::reflection_prefilter::mip_count;
@@ -48,20 +49,18 @@ impl Renderer {
         };
         let Scratch {
             view,
-            output,
             cube,
             passes,
             done,
             ..
         } = &mut scratch;
         let at = (probe.position, CaptureSky::Live(lens));
-        self.capture_faces((view, output), scene, at, faces, |r, view, face| {
-            let mut encoder = r.device.create_command_encoder(&Default::default());
+        self.capture_faces(view, scene, at, faces, |r, view, face, mut commands| {
             let hdr = &view.post_fx.scene_hdr.view;
             let out = face_view(cube, 0, face as u32);
-            let on = (&r.device, &mut encoder, &r.gpu_timer);
+            let on = (&r.device, commands.encoder(), &r.gpu_timer);
             passes.mirror(on, (hdr, &out), size);
-            r.queue.counted_submit([encoder.finish()]);
+            commands.send();
             done[face as usize] = true;
         });
         self.realtime_probes.scratch = Some(scratch);
@@ -107,7 +106,8 @@ impl Renderer {
         written
     }
 
-    /// The pieces are the source chain's halving, then one dispatch per rough mip.
+    /// The pieces are the source chain's halving and one dispatch per rough mip, then, for a
+    /// BC6H array, the encode, a level's faces in a step after the one that filtered it.
     fn record_prefilter(
         &mut self,
         scratch: &mut Scratch,
@@ -117,7 +117,7 @@ impl Renderer {
         let prefilter = self.prefilter();
         let mut encoder = self.device.create_command_encoder(&Default::default());
         let levels = mip_count(scratch.size) as usize;
-        for item in steps.flat_map(|step| step_items(levels, step)) {
+        for item in steps.clone().flat_map(|step| step_items(levels, step)) {
             match item.checked_sub(1) {
                 None => (scratch.passes).halve(&mut encoder, &scratch.halves, &self.gpu_timer),
                 Some(mip) => {
@@ -127,11 +127,14 @@ impl Renderer {
                 }
             }
         }
-        if let Some(slot) = slot {
-            let array = self.reflection_probes.texture();
+        let array = self.reflection_probes.texture();
+        if array.format() == CUBE_FORMAT {
             let gpu = (&self.device, &self.queue);
-            let into = (array, slot);
-            super::write::into_slot(gpu, (&mut encoder, &self.gpu_timer), scratch, into);
+            let on = (&mut encoder, &self.gpu_timer);
+            super::write::encode(gpu, on, scratch, step_faces(scratch.size, steps));
+        }
+        if let Some(slot) = slot {
+            super::write::into_slot(&mut encoder, scratch, (array, slot));
         }
         self.queue.counted_submit([encoder.finish()]);
     }

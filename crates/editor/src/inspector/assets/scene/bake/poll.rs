@@ -111,6 +111,9 @@ fn drive(
                 }
                 return;
             }
+            None if matches!(&active.step, Step::Probes { job, .. } if job.tracing()) => {
+                return ctx.request_repaint_after(PROGRESS_REPAINT);
+            }
             None if matches!(active.step, Step::Probes { .. })
                 && until.is_some_and(|t| Instant::now() < t) => {}
             None if matches!(active.step, Step::Probes { .. }) => return ctx.request_repaint(),

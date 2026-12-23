@@ -1,19 +1,14 @@
-//! Hand-rolled, as the `ktx2` crate only parses; the bytes must round-trip through
+//! The bytes must round-trip through
 //! `cubemap::parse_ktx2_cubemap_mips`. A mip under 4×4 is one padded block per face.
 
 use glam::Vec3;
 
 use crate::ibl::reflection_prefilter::{PrefilteredCubemap, TEXEL_BYTES};
 use crate::CubemapFace;
+use rusty_asset::ktx2::{HEADER_LEN, LEVEL_ENTRY_LEN, MAGIC};
 use rusty_asset::lightmap_page::bc6h_level;
 use rusty_core::color::f16_to_f32;
 
-const MAGIC: [u8; 12] = [
-    0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A,
-];
-// Bytes: the KTX2 header and one level-index entry, as `cubemap`'s parse reads them.
-const HEADER_LEN: usize = 80;
-const LEVEL_INDEX_ENTRY_LEN: usize = 24;
 pub(crate) const VK_FORMAT_BC6H_UFLOAT_BLOCK: u32 = 143;
 
 pub fn encode_cubemap(cube: &PrefilteredCubemap) -> Vec<u8> {
@@ -23,7 +18,7 @@ pub fn encode_cubemap(cube: &PrefilteredCubemap) -> Vec<u8> {
     );
     let levels = cube.level_count();
     let dfd = build_dfd();
-    let dfd_offset = HEADER_LEN + levels * LEVEL_INDEX_ENTRY_LEN;
+    let dfd_offset = HEADER_LEN + levels * LEVEL_ENTRY_LEN;
     let level_data_offset = dfd_offset + dfd.len();
 
     let mut level_bytes: Vec<u8> = Vec::new();
@@ -86,14 +81,14 @@ fn write_header(buf: &mut [u8], size: u32, levels: u32, dfd_offset: usize, dfd_l
 
 fn write_level_index(buf: &mut [u8], index: &[(u64, u64)]) {
     for (i, (offset, length)) in index.iter().enumerate() {
-        let at = HEADER_LEN + i * LEVEL_INDEX_ENTRY_LEN;
+        let at = HEADER_LEN + i * LEVEL_ENTRY_LEN;
         put_u64(buf, at, *offset);
         put_u64(buf, at + 8, *length);
         put_u64(buf, at + 16, *length);
     }
 }
 
-/// A minimal basic DFD: enough for `ktx2::Reader`'s checks; the loader never reads it.
+/// A minimal basic DFD: enough for the `ktx2` crate's checks; the loader never reads it.
 fn build_dfd() -> Vec<u8> {
     let block_size: u32 = 24;
     let total: u32 = 4 + block_size;

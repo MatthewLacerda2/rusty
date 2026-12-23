@@ -115,13 +115,13 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.GetSsrAlgorithm` / `SetSsrAlgorithm` | `()` / `(name)` | HDRP's *Algorithm*: `"Approximation"` (**default**) blurs this frame's hits alone; `"PBRAccumulation"` also accumulates each pixel's reflection over the frames before, reprojected by the motion vectors (names are case-insensitive, an unknown one raises an error listing them; see *Screen-space reflections*) |
 | `Graphics.GetSsrMinSmoothness` / `SetSsrMinSmoothness` | `()` / `(smoothness)` | `number`: HDRP's *Minimum Smoothness*, below which a surface keeps its probe or sky reflection (clamped 0–1, **default `0.7`**: reflects up to roughness 0.3, fully to 0.1; `0.3` reflects up to roughness 0.7, fully to 0.5; whole by smoothness 0.9 whatever the minimum; from `0.96` no surface reflects and SSR does not run) |
 | `Graphics.GetSsrQuality` / `SetSsrQuality` | `()` / `(name)` | which march it runs (**default `"Medium"`**; `"Low"` / `"Medium"` / `"High"` take the running preset's values, `"Custom"` the ones beside it; names are case-insensitive, an unknown one raises an error listing them; see *Quality presets*) |
-| `Graphics.GetSsrRayLength` / `SetSsrRayLength` | `()` / `(units)` | `number`: under `"Mixed"` tracing, how far a traced ray reaches, world units, HDRP's *Ray Length* (clamped 1–500, **default `50`**); past it the probe or sky |
+| `Graphics.GetSsrRayLength` / `SetSsrRayLength` | `()` / `(units)` | `number`: under `"Mixed"` tracing, how far a traced ray reaches, world units, HDRP's *Ray Length* (clamped 1–500, **default `80`**); past it the probe or sky |
 | `Graphics.GetSsrRayMinSmoothness` / `SetSsrRayMinSmoothness` | `()` / `(smoothness)` | `number`: under `"Mixed"` tracing, the smoothness a surface needs for its misses to trace a ray (clamped 0–1, **default `0.7`**, roughness 0.3; read as never below `min_smoothness`, so it keeps the value asked for when that one moves) |
 | `Graphics.GetSsrStepLength` / `SetSsrStepLength` | `()` / `(units)` | `number`: the `Custom` march's step, world units (clamped 0.05–2, **default `0.375`**) |
 | `Graphics.GetSsrSteps` / `SetSsrSteps` | `()` / `(n)` | `number`: the `Custom` march's step count (clamped 1–256, **default `32`**) |
-| `Graphics.GetSsrTraceDynamicObjects` / `SetSsrTraceDynamicObjects` | `()` / `(bool)` | `bool`: whether the `Custom` quality's `"Mixed"` rays also hit rigid moving objects (**default `false`**, as at every preset's level; see *Screen-space reflections*) |
+| `Graphics.GetSsrTraceDynamicObjects` / `SetSsrTraceDynamicObjects` | `()` / `(bool)` | `bool`: whether the `Custom` quality's `"Mixed"` rays also hit rigid moving objects (**default `true`**, as at every level of the seeded presets; see *Screen-space reflections*) |
 | `Graphics.GetSsrTraceResolutionDivisor` / `SetSsrTraceResolutionDivisor` | `()` / `(n)` | `number`: the `Custom` quality's divisor of the march's resolution `"Mixed"`'s rays trace at (1 full, 2 half; clamped 1–4, **default `2`**) |
-| `Graphics.GetSsrTracing` / `SetSsrTracing` | `()` / `(name)` | HDRP's *Tracing*: `"RayMarching"` (**default**) marches the screen alone; `"Mixed"` also traces a ray against the static scene where the march misses (names are case-insensitive, an unknown one raises an error listing them; see *Screen-space reflections*) |
+| `Graphics.GetSsrTracing` / `SetSsrTracing` | `()` / `(name)` | HDRP's *Tracing*: `"RayMarching"` (**default**) marches the screen alone; `"Mixed"` also traces a ray against the scene, moving objects included, where the march misses (names are case-insensitive, an unknown one raises an error listing them; see *Screen-space reflections*) |
 | `Graphics.GetTaaActive` / `SetTaaActive` | `()` / `(bool)` | `bool` (**default `false`**; `false` with no screen camera; see *TAA*) |
 | `Graphics.GetTaaAntiFlicker` / `SetTaaAntiFlicker` | `()` / `(value)` | `number`: HDRP's *Anti-Flicker*, how far a still pixel blinking under the jitter holds its history (clamped 0–1, **default `0.5`**, HDRP's; `0` holds nothing; see *TAA*, *Anti-Flicker* for what it softens) |
 | `Graphics.GetTaaBaseBlendFactor` / `SetTaaBaseBlendFactor` | `()` / `(value)` | `number`: URP's *Base Blend Factor*, the history's share for a still pixel (frame influence is `1 - base`; clamped 0.6–0.98, **default `0.9`**; see *TAA*) |
@@ -556,21 +556,22 @@ reads of them, inside `ssr_resolve`, and the motion vectors where nothing else d
 the trace does not change.
 
 Its **tracing** (HDRP's *Tracing*) is `"RayMarching"` by default: the march above,
-alone. `"Mixed"` (HDRP's *Mixed*) also traces a ray against the static scene where the
+alone. `"Mixed"` (HDRP's *Mixed*) also traces a ray against the scene where the
 march missed, or its hit faded below full confidence, on a surface at least
 `ray_min_smoothness` smooth (default 0.7; never below `min_smoothness`): it starts at
 the surface along the same reflected direction and reaches at most `ray_length` world
-units (HDRP's *Ray Length*, default 50), its hit fading out over that reach's last
+units (HDRP's *Ray Length*, default 80), its hit fading out over that reach's last
 fifth. So a glossy floor or a mirror reflects what is behind the camera, above the
 screen or hidden behind something, where `"RayMarching"` shows the probe or the sky. A
-ray sees only what the ray-traced scene holds: what an opaque material draws of a
-static, shown, still object (see `Debug.Stats` `ray_tree_bytes`). A moving object is
-reflected while on screen, through the march, and drops to the probe when off it, as
-under `"RayMarching"`, unless the quality's `trace_dynamic_objects` is on (off at every
-level of the seeded presets; a preset's field, or `Custom` through
-`SetSsrTraceDynamicObjects`, turns it on): then a ray also hits what an opaque material
-draws of a shown object that is not static, where it is this frame, through a second,
-small tree over those objects alone. What a moving object costs: that small tree rebuilt
+ray sees only what the ray-traced scene holds: what an opaque material draws of a shown
+object. The static ones are in one tree (see `Debug.Stats` `ray_tree_bytes`); a moving
+object is hit where it is this frame, through a second, small tree over those that are
+not static, with the same reach, smoothness and resolution, and only where the screen's
+base camera draws its layer, so a gun only an overlay camera draws is not hit. The quality's
+`trace_dynamic_objects` decides that: on at every level of the seeded presets, and turned off
+by a preset's field, or for `Custom` by `SetSsrTraceDynamicObjects(false)`. Off, a moving
+object is reflected while on screen, through the march, and drops to the probe when off it, as
+under `"RayMarching"`. What a moving object costs: that small tree rebuilt
 on a frame one of them moved (`Debug.Stats` `ray_moving_rebuilds`), its mesh's tree built
 once and written after the ones already held, and the tree's buffers grown when they run
 out of room, rarely, as each growth leaves half again as much (`ray_tree_growths`); the
@@ -579,8 +580,9 @@ a material whose vertices move (wind, a vertex offset), a `Transparent` or `Cuto
 material, a trail and particles are never hit. A moving object's ray hit is shaded as a
 static one's, and also shadows a ray hit's directional light. The resolve's history
 follows the reflecting surface, not what it reflects, so under `"PBRAccumulation"` a fast
-mover's reflection may trail. Its cost on the RTX 2060 is not measured yet; off, it costs
-an empty walk per ray. Its hit is shaded more simply than the forward pass shades the
+mover's reflection may trail. On the RTX 2060, `games/lab`'s moving objects add
+0.05 ms to `gpu.ssr_rays` with hardware rays, and nothing above noise on the software path;
+off, they cost an empty walk per ray. Its hit is shaded more simply than the forward pass shades the
 surface. It takes the face's flat normal, with no smooth vertex normals and no normal map,
 so a curved metal reflects in facets; it reads no occlusion map, no detail maps and no
 decals; a directional light adds
@@ -588,7 +590,8 @@ only diffuse light, no specular highlight; and a directional lightmap adds no sp
 unlit material's hit (a light's own mesh) is its unlit colour, unlit and reflecting
 nothing, as it draws on screen. Otherwise its diffuse is the material's base colour (a base
 colour map is read from a shared 256×256 copy with mips, at its UV0 and the material's
-tiling, at a mip from the ray's footprint, so a far hit does not alias) times its diffuse
+tiling, at a mip from the ray's footprint, so a far hit does not alias) times its mesh's
+vertex colour, times its diffuse
 share, `(1 - reflectivity) * (1 - metallic)`, times its light. Its specular is the
 environment's: the reflection probes the object's own centre blends on screen (else the
 fallback probe or the sky), read along the direction reflected about the hit's normal at
@@ -606,7 +609,7 @@ roughness ones: a map past that limit is not read, and its material's hit takes 
 alone. Its light is the lightmap at the
 hit (every light's bounce and `Baked` lights' direct light, so an Area light, which
 always bakes, is reflected in full), or its probe light without one, plus each `Mixed`
-or `Realtime` directional light's direct light, shadowed by a ray against the static
+or `Realtime` directional light's direct light, shadowed by a ray against the same
 scene or by the shadowmask where the scene bakes one. A `Mixed` or `Realtime` point,
 spot or Area light's direct light is not in a ray hit. A ray hit is fogged by the
 scene's height fog (*Fog*, below) as a march hit is, over the straight line from the
@@ -639,8 +642,8 @@ bench-scenes SET=render.hardware_rays=false` measures the shader's walk; in a ru
 build `Debug.SetHardwareRays(false)` swaps to it (`Debug.md`). A mesh's hardware structure is built once with its
 tree; a moving object rebuilds only the movers' small one. If the driver fails to make them,
 the shader walks from then on, said once on the console. Its cost is `Debug.Stats().gpu_passes` `ssr_rays` and its texels
-`ssr_ray_texels`; a load whose volume traces `"Mixed"` builds the static meshes' trees
-in its warm-up. Nothing of it exists under `"RayMarching"`.
+`ssr_ray_texels`; a load whose volume traces `"Mixed"` builds the trees of the meshes a
+ray may hit in its warm-up. Nothing of it exists under `"RayMarching"`.
 
 What `"Mixed"` costs over `"RayMarching"`, measured with `make bench-scenes` at 1920×1080
 on an RTX 2060 (26 views of each level, quality `High`; *heaviest* is the view that
@@ -677,7 +680,7 @@ The cost is the rays themselves (`ssr_rays`, and `ssr_transparent_rays` for the
 translucents; the march, the resolve and the opaque forward pass do not move, and the
 transparent pass reads up to eight more texels a pixel), so its levers are the ones that decide how many rays run and how far:
 `trace_resolution_divisor`, `ray_min_smoothness` (fewer surfaces trace) and
-`ray_length`, and `trace_dynamic_objects` adds the moving objects' rays.
+`ray_length`, and `trace_dynamic_objects` (off, no ray walks the moving objects).
 Tween paths: `Graphics.ssr.step_length`, `Graphics.ssr.min_smoothness`,
 `Graphics.ssr.ray_min_smoothness`, `Graphics.ssr.ray_length` (a count, as `steps` and
 `trace_resolution_divisor`, does not tween; nor do the `tracing` and `algorithm` names,
@@ -1330,7 +1333,8 @@ made from the editor (a build setting, another preset) keeps it.
 `realtime_reflection_probes` is Unity's *Realtime Reflection Probes* toggle (`active`) with a
 per-frame budget (`faces_per_frame`, the face renders a frame does over every realtime probe,
 a probe's whole prefilter counting as one more): the seeded `Low`, `Medium` and `High` hold 1, 2
-and 6, not yet measured. `Graphics.SetQualityPreset("Low", { realtime_reflection_probes = {
+and 2, which keeps a sliced update near 1 ms of GPU time a frame on an RTX 2060 at 128 texels
+([*Realtime probes*](Reflection.md#realtime-probes) has the costs). `Graphics.SetQualityPreset("Low", { realtime_reflection_probes = {
 active = false } })` stops them updating on `Low` ([`Reflection`](Reflection.md#realtime-probes)).
 
 `SetQuality(name)` selects one (the editor's **Config** menu lists them too); the

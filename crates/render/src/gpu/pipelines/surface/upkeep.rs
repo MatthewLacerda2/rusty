@@ -4,12 +4,20 @@ use rusty_core::fs::written::{written_since, Stale};
 use rusty_shadergen::params::sidecar_path;
 
 impl SurfacePipelines {
-    fn facing_lazies(&self) -> impl Iterator<Item = &LazyPipeline> {
+    pub(super) fn facing_lazies(&self) -> impl Iterator<Item = &LazyPipeline> {
         let cut = self.cut.iter();
         let prepass = cut.clone().flat_map(|c| c.prepass.twins());
         let shadow = cut.map(|c| &c.two_sided_shadow);
         self.forward.twins().chain(prepass).chain(shadow)
     }
+}
+
+pub(super) fn rewrote(dirs: &[String], shader: &str, written: &Stale) -> bool {
+    dirs.iter().any(|dir| {
+        let wgsl = std::path::PathBuf::from(dir).join(format!("{shader}.wgsl"));
+        written.matches(&wgsl.to_string_lossy())
+            || written.matches(&sidecar_path(&wgsl).to_string_lossy())
+    })
 }
 
 impl SurfaceShaders {
@@ -22,14 +30,10 @@ impl SurfaceShaders {
             return false;
         }
         let written = Stale::new(paths);
-        let dirs = &self.dirs;
+        let dirs = &self.builder.dirs;
         let mut any = false;
         for slot in self.slots.iter_mut().filter(|s| !s.stale) {
-            slot.stale = dirs.iter().any(|dir| {
-                let wgsl = std::path::PathBuf::from(dir).join(format!("{}.wgsl", slot.name));
-                written.matches(&wgsl.to_string_lossy())
-                    || written.matches(&sidecar_path(&wgsl).to_string_lossy())
-            });
+            slot.stale = rewrote(dirs, &slot.name, &written);
             any |= slot.stale;
         }
         any

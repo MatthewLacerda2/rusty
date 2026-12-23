@@ -192,8 +192,8 @@ fn leaf_tri(
 ) -> Option<Hit> {
     let t = &p.tris[k as usize];
     c.tris += 1;
-    let code = match t.run < (inst.runs & !MORE) {
-        true => p.faces[(inst.faces + t.run) as usize],
+    let code = match t.run() < (inst.runs & !MORE) {
+        true => p.faces[(inst.faces + t.run()) as usize],
         false => face::SKIP,
     };
     let (t, u, v) = triangle(ray, t.corners().into(), code, reach)?;

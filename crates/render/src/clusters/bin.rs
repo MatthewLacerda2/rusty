@@ -43,9 +43,10 @@ impl Budget<'_> {
 
     /// Floored at the cluster's squared half-diagonal, so a dim lamp inside it can't outrank a
     /// bright one near.
-    fn cluster_score(&self, item: u32, d2: f32, radius: f32, size2: f32) -> f32 {
+    fn cluster_score(&self, c: &Candidate, d2: f32, size: Vec3) -> f32 {
+        let floor = (size * 0.5).length_squared().max(FALLOFF_EPSILON_SQ);
         self.brightness.map_or(0.0, |b| {
-            b[item as usize] * falloff_window_sq(d2, radius) / d2.max(size2).max(FALLOFF_EPSILON_SQ)
+            b[c.item as usize] * falloff_window_sq(d2, c.radius) / d2.max(floor)
         })
     }
 
@@ -120,8 +121,11 @@ fn bin_bounds(
     if candidates.is_empty() {
         return out;
     }
+    let mut pairs = std::mem::take(&mut cache.pairs);
+    pairs.clear();
     let aabbs = cache.get(grid);
-    let mut pairs: Vec<Pair> = Vec::new();
+    // Only a cluster past its cap is cut by score, and none holds more than every candidate.
+    let scored = candidates.len() > budget.per_cluster;
     for c in &candidates {
         let before = pairs.len();
         let Some((cone, (tiles, slices))) = reach(grid, c, &bounds[c.item as usize], budget) else {
@@ -136,12 +140,11 @@ fn bin_bounds(
                     let d2 = c.center.clamp(lo, hi).distance_squared(c.center);
                     let in_cone = |k: &Cone| k.may_touch_box(lo, hi);
                     if d2 <= c.radius * c.radius && cone.as_ref().is_none_or(in_cone) {
-                        let size2 = ((hi - lo) * 0.5).length_squared();
-                        let score = budget.cluster_score(c.item, d2, c.radius, size2);
+                        let score = || budget.cluster_score(c, d2, hi - lo);
                         pairs.push(Pair {
                             cluster,
                             item: c.item,
-                            score,
+                            score: if scored { score() } else { 0.0 },
                         });
                     }
                 }
@@ -154,6 +157,7 @@ fn bin_bounds(
         }
     }
     fill_lists(&mut out, &pairs, budget.per_cluster);
+    cache.pairs = pairs;
     out
 }
 

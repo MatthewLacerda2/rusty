@@ -93,6 +93,7 @@ impl NavigationGraph {
         let watch = self.static_watch.take();
         let rebake = self.sync_inner(scene, still);
         self.build_deferred_polygons(scene);
+        let rebake = rebake.and(self.build_waiting(scene));
         // A bake that re-shaped the grid made a new graph; the watch carries over.
         self.static_watch = watch;
         rebake
@@ -126,6 +127,15 @@ impl NavigationGraph {
         self.static_watch = Some(watch);
         self.tracked_scene = Some((scene.id(), start.clone()));
         start
+    }
+
+    /// [`Self::start_tracked_with`] with the work done by [`Self::restored_ahead`].
+    pub fn start_tracked_from(&mut self, scene: &mut Scene, restored: Self) -> Start {
+        let watch = StaticWatch::open(&mut scene.world);
+        self.take_over(restored);
+        self.static_watch = Some(watch);
+        self.tracked_scene = Some((scene.id(), Start::Restored));
+        Start::Restored
     }
 
     pub fn baked_bytes(scene: &Scene) -> Vec<u8> {

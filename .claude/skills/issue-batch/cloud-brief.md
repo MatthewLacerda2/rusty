@@ -161,25 +161,24 @@ What cloud coders' run logs taught; each one cost a coder real time.
   done at `warm: finished`; `docs/testing.md`, *A cloud session's warm-up*), so
   read and write first. A gate that prints `Blocking waiting for file lock` is
   waiting for that build: wait with it, never kill it.
-- **Every call fits in ten minutes.** A cold `make gates` in the container takes
-  far longer, and even warm, the whole `make test` does, so split them, one call
-  each, so every result comes back in the call that ran it:
-  1. `make quick-gates` (seconds): the self-checks and every gate in the
-     Makefile's `QUICK_GATES`. It is a Makefile fact, not a list copied here, so a
-     gate added to the Makefile is run;
-  2. `make clippy`;
-  3. `make doc fuzz-check deny FUZZ_CHECK=--if-changed` (the fuzz build only
-     when your diff can break it, as `make gates` does);
-  4. `cargo nextest run --locked --no-run` (warms the default test build);
-  5. `cargo nextest run --locked --features dev --no-run` (warms the `dev` one);
-  6. `make test PART=<part>`, one call each, for each part in the order
-     `default`, `dev1`, `dev2`, `dev3`, `dev4`, `doc`: the default suite, the
-     `dev` suite in quarters, the doctests, each about five minutes on a warm build
-     at most. A red CI shard `build-test (dev, k/4)` is part `dev<k>`.
-  On a warm branch, after an edit, one call per gate (and per part of `make
-  test`) is enough.
+- **Every call fits in ten minutes.** `make gates` runs only what your diff can
+  break, but that can still be a long compile and many test parts, so unless its
+  plan has no test step and the build is warm, run it step by step:
+  `make gates ARGS=--plan` prints this branch's steps, and you run each
+  `make gates STEP=<step>` in a call of its own, so every result comes back in the
+  call that ran it. Each passing step stamps itself for the ready hook. A step is
+  `quick-gates` (seconds), `clippy`, `doc`, `test-<part>` (the Makefile's
+  `TEST_PARTS`: `default`, `dev1` to `dev8` and `doc`), `fuzz-check` or `deny`; a
+  plan that cannot place a change lists every one, and runs them as `make quick-gates`,
+  `make clippy`, `make doc`, `make test PART=<part>`, `make fuzz-check` and
+  `make deny` would.
+  On a cold `target/`, warm the test builds in calls of their own first:
+  `cargo nextest run --locked --no-run`, then the same with `--features dev`.
+  A red CI shard `build-test (dev, k/4)` is parts `dev<k>` and `dev<k+4>`
+  (`make test PART=<part>`). A part that warns it took over 420 s gets a line in the PR.
+  After an edit, one call per step is enough.
 - **Run each heavy gate once, into a log, then grep it**:
-  `make test PART=dev1 > target/test-dev1.log 2>&1; echo exit=$?`, then `grep` the log for what
+  `make gates STEP=test-dev1 > target/test-dev1.log 2>&1; echo exit=$?`, then `grep` the log for what
   failed. Re-running a gate to see a different slice of its output pays the
   whole run again.
 - **Exit 137 means out of memory**, not a failed test: rerun with
@@ -238,21 +237,15 @@ What cloud coders' run logs taught; each one cost a coder real time.
   effect as a no-op: `docs/testing.md`, *Looking at a change*. The editor is
   rendered with `make editor-capture` (`ARGS="--select <entity>"` opens an
   inspector), the same way.
-- `make gates` (foreground, split as *The container* says) before readying.
-  **A `Round:` brief's session runs `make round-gates` instead**: `quick-gates`
-  plus only the heavy gates and crate tests its diff against `origin/main` can
-  break, or the full `make gates` for a change it cannot place (it says which).
-  On a warm `target/` whose plan has no `make test PART=` line and a crate
-  or two, one call, into a log (`make round-gates > target/round.log 2>&1; echo
-  exit=$?`). Otherwise (a cold `target/`, a fallback to the full gates, many
-  crates) run `make round-gates ARGS=--plan` and then each command it prints in a
-  call of its own (the ten-minute limit above): they carry the proptest seed they
-  need, and its test runs come in `make test`'s parts. The PR's CI
-  still runs everything, and a round that readies red comes back as any red PR.
-  **A round's session ends like any other: by marking the pull request ready**
-  once its gates are green (*Ready means finished*), even though the brief says
-  "add commits on top". A round that ends on a draft says why in a `Standing
-  down` comment; `make queue-quiet` says a coder that ended on a silent draft.
+- `make gates` (foreground, split as *The container* says) before readying, on a
+  first brief and a `Round:` one alike. It runs what your diff against
+  `origin/main` can break, or every gate for a change it cannot place (it says
+  which); CI and the merge queue also run the tests of the crates that depend on
+  what you changed, so a branch that readies red comes back like any red PR. **A round's session ends like any other: by
+  marking the pull request ready** once its gates are green (*Ready means
+  finished*), even though the brief says "add commits on top". A round that ends
+  on a draft says why in a `Standing down` comment; `make queue-quiet` says a
+  coder that ended on a silent draft.
 - **A test that asserts bytes or rests on driver behaviour** (a pixel-identical
   frame, a bake's exact bits, depth invariance) can pass on lavapipe and fail on
   a real GPU, which CI has not: put `- [ ] make test-gpu ADAPTER=<gpu> on the
@@ -286,9 +279,9 @@ Beyond what changed, why, the effect and the decisions:
   one-call run's `gates-summary:` line; on a split run, the `gate-time:` line of
   every gate and test part, from all the calls, joined on one line. After your
   own update from `main` it is re-run or marked stale; an update the merge queue
-  pushes later dates it for you. A round's also carries `make round-gates`'
-  `Round gates on <sha>:` line, pasted under the round's heading: what ran, on
-  which commit, what it left to CI and what CI skips too.
+  pushes later dates it for you. With it goes the plan's `Gates on <sha>:` line
+  (`make gates ARGS=--plan` prints it), under the round's heading on a round: what
+  ran, on which commit, what it left to CI and what CI skips too.
 - **A `Looked at` line** on a branch that changes what is drawn (above): for
   each before/after pair, the scene, what was rendered and what you saw, in one
   or two sentences. Say what you did *not* check (motion, a real GPU, cost, taste):

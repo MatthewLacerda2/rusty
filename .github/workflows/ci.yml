@@ -35,10 +35,11 @@ on:
       # The merge queue's dispatch on a pull request it took without pushing
       # (#2789) passes the merge base of the head and `main`, and `changes` diffs
       # against it, so a Markdown-only change skips its build steps exactly as a
-      # pull request's run does. Empty (a proof run, a scheduled one, a train),
-      # every gating job builds.
+      # pull request's run does, and `build-test` runs the tests that diff can
+      # break (#3007). A merge train passes the `main` it is built on. Empty (a
+      # proof run, a scheduled one), every gating job builds and runs everything.
       base:
-        description: The merge queue's dispatch passes the commit to diff against, so Markdown-only skips its build; leave empty to build everything
+        description: The merge queue's dispatch passes the commit to diff against, so only what the diff can break runs; leave empty to run everything
         type: string
         default: ""
 
@@ -101,6 +102,17 @@ jobs:
       # Whether the change can break the fuzz target's build (`fuzz-check`); empty
       # on a dispatch without `base`, where that job runs regardless.
       fuzz: ${{ steps.filter.outputs.fuzz }}
+      # The tests `build-test` runs (#3007, `ci_plan.py`): those of the changed crates
+      # and of every crate that depends on one. `engine` is 'false' when the diff can
+      # break none, `default` and `dev` are each suite's nextest filter, and `plan` is
+      # the line `ci-gate` prints for `make mergeable`. Every fallback here is the whole
+      # suite: a plan that failed, was not asked, or lost an output narrows nothing.
+      engine: ${{ (steps.proved.outputs.proved == 'true' || steps.filter.outputs.code == 'false') && 'false' || steps.plan.outputs.engine || 'true' }}
+      default: ${{ steps.plan.outputs.default }}
+      dev: ${{ steps.plan.outputs.dev }}
+      doctests: ${{ steps.plan.outputs.doctests || 'true' }}
+      plan: "${{ steps.plan.outputs.line || 'Plan whole: no diff to plan from.' }}"
+      report: ${{ steps.plan.outputs.report || 'runs every test - no diff to plan from' }}
     steps:
       # On `pull_request` paths-filter reads the changed files from the API and
       # needs no clone; on `push` it diffs `github.event.before..HEAD` in a local
@@ -139,6 +151,17 @@ jobs:
               - '.github/scripts/merging/verdict/**'
               - '.github/workflows/ci.yml'
               - '.github/workflows/lint.yml'
+            # What decides the tests (#3007): a change to it runs them all, held here
+            # because the plan's step would run the PR's own copy.
+            planner:
+              - '.github/scripts/ci_plan.py'
+              - '.github/scripts/fuzz_gate.py'
+              - '.github/scripts/gate_*.py'
+              - '.github/scripts/ghrest.py'
+              - '.github/scripts/merging/__init__.py'
+              - '.github/scripts/merging/verdict/**'
+              - '.github/scripts/proved_tree.py'
+              - '.github/workflows/ci.yml'
             # What can stop `fuzz/` compiling (`fuzz-check`): the target and its
             # manifest; the root package's manifest and re-exports (`src/lib.rs`),
             # which it imports through; every member's manifest (a feature or
@@ -167,6 +190,20 @@ jobs:
               - 'rust-toolchain.toml'
               - '.cargo/**'
               - '.github/workflows/ci.yml'
+      # Which tests the diff can break (#3007). A draft builds nothing, so it asks
+      # nothing. `cargo metadata` reads manifests alone, so the image's own
+      # toolchain will do. A step that breaks leaves no output, which is every test.
+      - name: Plan the tests
+        id: plan
+        if: (github.event_name == 'push' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) || inputs.base != '') && steps.filter.outputs.planner != 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUSTUP_TOOLCHAIN: stable
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha || inputs.base || github.event.before }}
+        run: python3 .github/scripts/ci_plan.py --pr "$PR" --base "$BASE"
       # A push and a ready PR ask (#2333), and only when they change code: a
       # Markdown-only change already skips. On a PR `github.sha` is the test
       # merge, whose tree a dispatch run on a head holding `main` built. A change
@@ -185,9 +222,11 @@ jobs:
         timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ steps.plan.outputs.line }}
         run: >-
           python3 .github/scripts/proved_tree.py --workflow ci.yml
           --event "${{ github.event_name }}" --sha "${{ github.sha }}" --before "${{ github.event.before }}"
+          --plan "$PLAN"
 
   # The Linux build+test. Its name is load-bearing: `mergeable.py` and
   # `ci-gate`'s `needs:` read it as `build-test`, so a rename moves them too
@@ -195,6 +234,10 @@ jobs:
   # ALWAYS runs on a non-draft PR so it reports `success` (never `skipped`); the
   # build/test steps are guarded on `code`, so a Markdown-only PR is a fast no-op
   # success (issue #218).
+  #
+  # It runs the tests the change can break (#3007): the changed crates' and those of
+  # every crate that depends on one, planned once by `changes` (`ci_plan.py`). A
+  # dispatch without `base`, the nightly run of `main` among them, runs everything.
   #
   # Five parallel jobs, not one (#2264): the default suite, and the `dev` suite
   # split in four by nextest's `--partition` (it was two until #2817: the second
@@ -235,7 +278,7 @@ jobs:
     # are the `dev` shards, which run the gpu group (the two of run 44351591966
     # took 355 s and 562 s of nextest, the one of run 49047960324 1190 s); the
     # default entry, which leaves that group to them, 73 s. The `dev` count is
-    # `make test`'s: its parts `dev1` to `dev4` are these shards, one for one.
+    # `make test`'s: two of its parts, `dev<k>` and `dev<k+4>`, make up shard k.
     timeout-minutes: 30
     # The one Ubuntu image: every Ubuntu job in `.github/workflows/`, and every
     # cache key that names an image, names this one (`test_runner_image.py` in
@@ -263,20 +306,27 @@ jobs:
       RUSTY_REQUIRE_OIDN: "1"
       # The tools below, for `make taa-quality`'s test: missing, it fails instead of skipping.
       RUSTY_REQUIRE_TAA_QUALITY: "1"
+      # Each suite's planned tests (#3007); empty, the whole suite. Here, not on the
+      # steps, so a whole run's command stays the one `make test` runs (`gate_mirror.py`).
+      TESTS_DEFAULT: ${{ needs.changes.outputs.default }}
+      TESTS_DEV: ${{ needs.changes.outputs.dev }}
       RUSTY_OIDN: ${{ github.workspace }}/../oidn
       OIDN_VERSION: "2.3.3"
       OIDN_SHA256: 3c385230d9e6f63527ba72f2229594dbac5051674219d72e0044b5d0b841796f
     steps:
+      # A diff that can break no engine test (`engine`, #3007) ends each `dev` shard
+      # here, with nothing built. The default entry still runs the lint xtask's tests,
+      # which need only these two.
       - uses: actions/checkout@v7
-        if: needs.changes.outputs.code != 'false'
+        if: needs.changes.outputs.code != 'false' && (needs.changes.outputs.engine != 'false' || matrix.features == 'default')
       - name: Toolchain (from rust-toolchain.toml)
-        if: needs.changes.outputs.code != 'false'
+        if: needs.changes.outputs.code != 'false' && (needs.changes.outputs.engine != 'false' || matrix.features == 'default')
         run: rustup show
       # Reads the shared compile cache (docs/testing.md, *The shared compile cache*):
       # the read-only key, so this run's code can never write an entry. Before
       # rust-cache, which hashes the variables it sets.
       - name: Compile cache (sccache)
-        if: needs.changes.outputs.code != 'false'
+        if: needs.changes.outputs.engine != 'false'
         uses: ./.github/actions/compile-cache
         with:
           access-key-id: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
@@ -293,13 +343,13 @@ jobs:
       # would save its feature set's build for all of them. The four `dev` shards
       # build the same thing and share one entry; the later saves find it there.
       - name: Cache cargo registry + target
-        if: needs.changes.outputs.code != 'false'
+        if: needs.changes.outputs.engine != 'false'
         uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.features }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: System libs for winit/wgpu builds
-        if: needs.changes.outputs.code != 'false'
+        if: needs.changes.outputs.engine != 'false'
         uses: ./.github/actions/system-libs
         with:
           packages: pkg-config libxkbcommon-dev libwayland-dev libudev-dev libasound2-dev
@@ -307,7 +357,7 @@ jobs:
       # wgpu finds no adapter and every GPU test skips — Linux, a ship platform,
       # had no render coverage at all.
       - name: Software Vulkan driver (lavapipe)
-        if: needs.changes.outputs.code != 'false'
+        if: needs.changes.outputs.engine != 'false'
         uses: ./.github/actions/system-libs
         with:
           packages: mesa-vulkan-drivers libvulkan1
@@ -317,14 +367,14 @@ jobs:
       # llvmpipe compiled its shaders for (#2385: a miss only another image's
       # lavapipe showed, on a machine no log named).
       - name: Driver version (Mesa / lavapipe)
-        if: needs.changes.outputs.code != 'false'
+        if: needs.changes.outputs.engine != 'false'
         run: |
           dpkg-query -W mesa-vulkan-drivers libvulkan1
           lscpu | grep -E 'Model name|Flags'
       # What `make taa-quality` measures with (#2971): its test runs the verb at a tiny
       # size. Only the `dev` shards run the `gpu` group it is in.
       - name: Tools for TAA's quality (ffmpeg, numpy)
-        if: needs.changes.outputs.code != 'false' && matrix.features == 'dev'
+        if: needs.changes.outputs.engine != 'false' && matrix.features == 'dev'
         uses: ./.github/actions/system-libs
         with:
           packages: ffmpeg python3-numpy
@@ -334,21 +384,21 @@ jobs:
       # Blender job caches Blender, and the download retries: one GitHub-releases
       # 504 failed the whole job on its first run.
       - name: Cache Open Image Denoise
-        if: needs.changes.outputs.code != 'false'
+        if: needs.changes.outputs.engine != 'false'
         id: oidn-cache
         uses: actions/cache@v6
         with:
           path: ${{ env.RUSTY_OIDN }}
           key: oidn-${{ env.OIDN_VERSION }}-x86_64-linux
       - name: Install Open Image Denoise
-        if: needs.changes.outputs.code != 'false' && steps.oidn-cache.outputs.cache-hit != 'true'
+        if: needs.changes.outputs.engine != 'false' && steps.oidn-cache.outputs.cache-hit != 'true'
         run: |
           curl -sSfL --retry 5 --retry-all-errors --retry-delay 10 -o "$RUNNER_TEMP/oidn.tgz" \
             "https://github.com/RenderKit/oidn/releases/download/v${OIDN_VERSION}/oidn-${OIDN_VERSION}.x86_64.linux.tar.gz"
           echo "${OIDN_SHA256}  $RUNNER_TEMP/oidn.tgz" | sha256sum -c -
           mkdir -p "$RUSTY_OIDN" && tar -xzf "$RUNNER_TEMP/oidn.tgz" -C "$RUSTY_OIDN" --strip-components=1
       - name: Install cargo-nextest
-        if: needs.changes.outputs.code != 'false'
+        if: needs.changes.outputs.engine != 'false'
         uses: ./.github/actions/install-tool
         with:
           tool: cargo-nextest
@@ -366,26 +416,40 @@ jobs:
       # `dev` adding to the default features (docs/testing.md, *Which suite runs
       # the GPU tests*; the `gpu-default-only` lint holds the premise). Each
       # test step builds first (`--no-run`), then runs the tests alone.
+      # `TESTS_*` narrows the run to what the diff can break (#3007), still split by
+      # `--partition`; empty is the whole suite. The build is whole either way: a
+      # `-p` build unifies features differently, so it would test another binary.
       - name: Test (engine, default)
-        if: needs.changes.outputs.code != 'false' && matrix.features == 'default'
+        if: needs.changes.outputs.engine != 'false' && matrix.features == 'default'
         run: |
           rc=0
           cargo nextest run --no-run --locked || rc=$?
-          if [ "$rc" = 0 ]; then
+          if [ "$rc" = 0 ] && [ -n "$TESTS_DEFAULT" ]; then
+            cargo nextest run --profile ci --locked --no-tests=pass -E "$TESTS_DEFAULT" --partition "count:${{ matrix.shard }}" || rc=$?
+          elif [ "$rc" = 0 ]; then
             cargo nextest run --profile ci --locked -E 'not group(gpu*) | test(=gpu::pipelines::lazy_tests::gpu_warm_pipelines_builds_every_lazy_pipeline)' --partition "count:${{ matrix.shard }}" || rc=$?
           fi
           cp target/nextest/ci/junit.xml junit-default.xml || true
           exit "$rc"
       - name: Test (engine, dev features)
-        if: needs.changes.outputs.code != 'false' && matrix.features == 'dev'
+        if: needs.changes.outputs.engine != 'false' && matrix.features == 'dev'
         run: |
           rc=0
           cargo nextest run --no-run --features dev --locked || rc=$?
-          if [ "$rc" = 0 ]; then
+          if [ "$rc" = 0 ] && [ -n "$TESTS_DEV" ]; then
+            cargo nextest run --profile ci --features dev --locked --no-tests=pass -E "$TESTS_DEV" --partition "count:${{ matrix.shard }}" || rc=$?
+          elif [ "$rc" = 0 ]; then
             cargo nextest run --profile ci --features dev --locked --partition "count:${{ matrix.shard }}" || rc=$?
           fi
           cp target/nextest/ci/junit.xml junit-dev.xml || true
           exit "$rc"
+      # A shard of a narrowed run may hold no test, so an empty one passes; the plan
+      # as a whole may not (#3007): a filter that matches nothing is red here.
+      - name: The plan picks tests
+        if: needs.changes.outputs.engine != 'false' && matrix.features == 'dev' && startsWith(matrix.shard, '1/') && needs.changes.outputs.dev != ''
+        run: |
+          cargo nextest list --features dev --locked --message-format oneline -E "$TESTS_DEV" > picked.txt
+          grep -q . picked.txt || { echo "::error::the plan's filter matches no test: $TESTS_DEV"; exit 1; }
       # The canaries that refuse to skip (the adapter's, `render::test_gpu`, and
       # OIDN's, `bake::denoise::tests`), on every entry: each installs lavapipe
       # and OIDN on its own runner, and a `--partition` puts each canary in one
@@ -393,7 +457,7 @@ jobs:
       # or OIDN tests green. `dev` alone builds the OIDN one; the filter matches
       # what the build has, and nextest fails if it matches nothing.
       - name: Canaries (this runner's GPU and OIDN)
-        if: needs.changes.outputs.code != 'false'
+        if: needs.changes.outputs.engine != 'false'
         run: >-
           cargo nextest run --locked ${{ matrix.features == 'dev' && '--features dev' || '' }}
           -E 'test(=test_gpu::tests::gpu_adapter_present_when_required)
@@ -402,11 +466,11 @@ jobs:
       # them (#1976, #2326): the job summary is not served by the REST API a
       # cloud session reads, and nextest's log names only tests past a minute.
       - name: Slowest tests
-        if: always() && needs.changes.outputs.code != 'false'
+        if: always() && needs.changes.outputs.engine != 'false'
         continue-on-error: true
         run: python3 .github/scripts/slowest_tests.py junit-${{ matrix.features }}.xml 20
       - name: Doctests (this feature set)
-        if: needs.changes.outputs.code != 'false' && startsWith(matrix.shard, '1/')
+        if: needs.changes.outputs.engine != 'false' && startsWith(matrix.shard, '1/') && needs.changes.outputs.doctests != 'false'
         run: |
           if [ "${{ matrix.features }}" = dev ]; then
             cargo test --doc --features dev --locked
@@ -414,7 +478,7 @@ jobs:
             cargo test --doc --locked
           fi
       - name: Test summary
-        if: always() && needs.changes.outputs.code != 'false'
+        if: always() && needs.changes.outputs.engine != 'false'
         uses: test-summary/action@v2
         with:
           paths: junit-*.xml
@@ -426,7 +490,7 @@ jobs:
       # job builds only one. This is the evidence, printed after the build so a
       # creeping `target/` shows before it fails.
       - name: Disk headroom
-        if: always() && needs.changes.outputs.code != 'false'
+        if: always() && needs.changes.outputs.engine != 'false'
         run: df -h / && du -sh target 2>/dev/null || true
 
   # The `.blend` import through a real Blender (#1072). Its tests are `#[ignore]`d
@@ -439,11 +503,11 @@ jobs:
     needs: changes
     timeout-minutes: 30
     runs-on: ubuntu-24.04
-    # A dispatch's `code` is 'true' unless the queue's `base` showed Markdown only.
+    # Its tests are the root package's and `rusty-asset`'s: whenever an engine test runs (#3007).
     if: >-
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
-      needs.changes.outputs.code != 'false'
+      needs.changes.outputs.engine != 'false'
     env:
       BLENDER_VERSION: "5.2.3"
       BLENDER_SERIES: "5.2"
@@ -661,6 +725,30 @@ jobs:
     timeout-minutes: 5
     runs-on: ubuntu-24.04
     steps:
+      # The step's NAME is the plan (#3007): the jobs listing carries it, and `make
+      # mergeable` refuses a run whose plan is not one of the head's diff
+      # (`merging/verdict/planned.py` writes and reads it). The log says what runs, what
+      # is skipped, and why.
+      - name: "${{ needs.changes.outputs.plan }}"
+        env:
+          REPORT: ${{ needs.changes.outputs.report }}
+        run: printf '%s\n' "$REPORT"
+      # A shard that built nothing is green, so the two answers it rests on must agree.
+      - name: The shards ran what the plan says
+        env:
+          PLAN: ${{ needs.changes.outputs.plan }}
+          CODE: ${{ needs.changes.outputs.code }}
+          ENGINE: ${{ needs.changes.outputs.engine }}
+        run: |
+          case "$PLAN" in
+            'Plan '*' none.') ;;
+            'Plan whole: '*|'Plan '*' some '*)
+              if [ "$CODE" != false ] && [ "$ENGINE" = false ]; then
+                echo "::error::the plan names tests and no shard ran one: $PLAN"
+                exit 1
+              fi ;;
+            *) echo "::error::the changes job wrote no plan, so what ran is not known: '$PLAN'"; exit 1 ;;
+          esac
       - name: Gate on the correctness jobs (success or skipped passes)
         env:
           CHANGES: ${{ needs.changes.result }}

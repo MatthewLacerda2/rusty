@@ -1,12 +1,12 @@
-use std::cell::RefCell;
+use std::sync::Arc;
 
 use glam::{Vec2, Vec3};
 
 pub use super::lights::{BakeLight, LightShape};
-use rusty_asset::MapRef;
-use rusty_components::mesh::{clip_runs, material_runs};
-use rusty_components::{MaterialAsset, MeshComponent, ReceiveGi, ShadowCasting};
-use rusty_core::collections::Map;
+use super::paint::Paint;
+use super::skin::Skin;
+use rusty_components::mesh::Vertex;
+use rusty_components::{ReceiveGi, ShadowCasting};
 use rusty_scene::Scene;
 
 /// As in Unity, `Off` is seen by bounce rays but blocks nothing; `ShadowsOnly` blocks light and is
@@ -17,11 +17,16 @@ pub struct BakeMesh {
     pub positions: Vec<Vec3>,
     pub normals: Vec<Vec3>,
     pub lightmap_uvs: Vec<Vec2>,
+    /// UV0, only where a Cutout run or a surface shader reads it.
+    pub uvs: Vec<Vec2>,
+    pub colors: Vec<[u8; 4]>,
     pub indices: Vec<u32>,
     pub runs: Vec<BakeRun>,
     pub cast_shadows: ShadowCasting,
     pub scale_in_lightmap: f32,
     pub receive_gi: ReceiveGi,
+    /// Its entity's own light in [`BakeScene::lights`], which it never shades.
+    pub lamp: Option<u32>,
 }
 
 impl Default for BakeMesh {
@@ -31,22 +36,60 @@ impl Default for BakeMesh {
             positions: Vec::new(),
             normals: Vec::new(),
             lightmap_uvs: Vec::new(),
+            uvs: Vec::new(),
+            colors: Vec::new(),
             indices: Vec::new(),
             runs: Vec::new(),
             cast_shadows: ShadowCasting::default(),
             scale_in_lightmap: 1.0,
             receive_gi: ReceiveGi::Lightmaps,
+            lamp: None,
         }
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct BakeRun {
     pub end: u32,
     pub albedo: Vec3,
     pub emissive: Vec3,
-    /// A Transparent run neither blocks nor bounces but still receives its share of the lightmap.
+    /// A Transparent run does not, but still tints, emits and receives its lightmap.
     pub occludes: bool,
+    /// Drawn on both sides: its back bounces and emits as its front does.
+    pub two_sided: bool,
+    pub skin: Skin,
+    /// Vertex colours included.
+    pub paint: Option<Arc<Paint>>,
+}
+
+/// White, unlit and solid.
+impl Default for BakeRun {
+    fn default() -> Self {
+        Self {
+            end: 0,
+            albedo: Vec3::ONE,
+            emissive: Vec3::ZERO,
+            occludes: true,
+            two_sided: false,
+            skin: Skin::Solid,
+            paint: None,
+        }
+    }
+}
+
+impl BakeRun {
+    /// Takes some of the light that crosses it.
+    pub fn tints(&self) -> bool {
+        !self.occludes && self.skin.opacity() > 0.0
+    }
+
+    pub fn is_traced(&self) -> bool {
+        self.occludes || self.emits() || self.tints()
+    }
+
+    pub fn emits(&self) -> bool {
+        self.emissive.max_element() > 0.0 && self.emissive.is_finite()
+    }
 }
 
 impl BakeMesh {
@@ -59,21 +102,28 @@ impl BakeMesh {
         super::raster::world_per_uv(&self.surface()).map(|w| edge as f32 / w)
     }
 
+    pub fn color_at(&self, vertex: usize) -> [u8; 4] {
+        self.colors.get(vertex).copied().unwrap_or(Vertex::WHITE)
+    }
+
     pub fn run_at(&self, index: u32) -> &BakeRun {
         &self.runs[self.run_index(index)]
+    }
+
+    pub(super) fn run_start(&self, run: usize) -> u32 {
+        run.checked_sub(1).map_or(0, |r| self.runs[r].end)
+    }
+
+    pub(super) fn paint_at(&self, first: u32) -> Option<(&Arc<Paint>, u32)> {
+        let run = self.run_index(first);
+        let paint = self.runs[run].paint.as_ref()?;
+        Some((paint, (first - self.run_start(run)) / 3))
     }
 
     pub fn run_index(&self, index: u32) -> usize {
         let k = self.runs.partition_point(|r| r.end <= index);
         k.min(self.runs.len() - 1)
     }
-}
-
-/// Colour maps are averaged in linear light; data maps (occlusion) raw.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum MapEncoding {
-    Colour,
-    Data,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -86,121 +136,9 @@ pub struct BakeScene {
 }
 
 impl BakeScene {
-    pub fn gather(scene: &Scene, map_average: &MapAverage<'_>) -> Self {
-        let map_average = once_per_path(map_average);
-        let mut out = BakeScene {
-            sky: scene.drawn_ambient().radiance(),
-            diffuse: scene.lighting_settings.diffuse_model,
-            ..Default::default()
-        };
-        for id in scene.world.ids_with_mesh() {
-            if !Self::takes_mesh(scene, id) {
-                continue;
-            }
-            let mesh = scene.world.mesh(id).expect("id came from ids_with_mesh");
-            let (indices, runs) = drawn_runs(scene, id, &mesh, &map_average);
-            if indices.is_empty() {
-                continue;
-            }
-            out.meshes
-                .push(BakeMesh::of_entity(scene, id, &mesh, indices, runs));
-        }
-        out.gather_lights(scene);
-        out
-    }
-}
-
-impl BakeScene {
     /// A baked mesh occludes, bounces and emits even without a lightmap; SSIL skips its
     /// emission once baked.
     pub fn takes_mesh(scene: &Scene, id: u32) -> bool {
         rusty_scene::lighting::lightmap_set::bakes_mesh(scene, id)
-    }
-}
-
-pub type MapAverage<'a> = dyn Fn(&MapRef, MapEncoding) -> Option<Vec3> + 'a;
-
-fn once_per_path<'a>(
-    map_average: &'a MapAverage<'a>,
-) -> impl Fn(&MapRef, MapEncoding) -> Option<Vec3> + 'a {
-    let cache = RefCell::new(Map::default());
-    move |map: &MapRef, encoding| {
-        let key = (map.clone(), encoding);
-        let cached = cache.borrow().get(&key).copied();
-        cached.unwrap_or_else(|| {
-            *cache
-                .borrow_mut()
-                .entry(key)
-                .or_insert_with(|| map_average(map, encoding))
-        })
-    }
-}
-
-/// A slot past the last run layers over it, judged by its own material.
-pub(super) fn drawn_runs(
-    scene: &Scene,
-    id: u32,
-    mesh: &MeshComponent,
-    map_average: &MapAverage<'_>,
-) -> (Vec<u32>, Vec<BakeRun>) {
-    let ranges = clip_runs(mesh.index_ranges(), mesh.indices.len() as u32);
-    let slots = scene.world.material(id).map(|m| m.materials.len());
-    let (mut indices, mut runs) = (Vec::new(), Vec::<BakeRun>::new());
-    let mut previous = None;
-    for (slot, range) in material_runs(ranges, slots) {
-        let material = slots.and_then(|_| scene.material_entry_at(id, slot).map(|(_, m)| m));
-        let run = surface(material, map_average);
-        if previous.as_ref() == Some(&range) {
-            let last = runs
-                .last_mut()
-                .expect("a repeated run follows its first draw");
-            last.emissive += run.emissive;
-            if run.occludes && !last.occludes {
-                (last.occludes, last.albedo) = (true, run.albedo);
-            }
-            continue;
-        }
-        indices.extend_from_slice(&mesh.indices[range.start as usize..range.end as usize]);
-        runs.push(BakeRun {
-            end: indices.len() as u32,
-            ..run
-        });
-        previous = Some(range);
-    }
-    (indices, runs)
-}
-
-/// Mirrors the forward shader: no material is white, unlit, opaque; Transparent emission
-/// scales by alpha.
-fn surface(material: Option<&MaterialAsset>, map_average: &MapAverage<'_>) -> BakeRun {
-    let Some(m) = material else {
-        return BakeRun {
-            end: 0,
-            albedo: Vec3::ONE,
-            emissive: Vec3::ZERO,
-            occludes: true,
-        };
-    };
-    let average = |map: &Option<MapRef>, encoding| {
-        (map.as_ref())
-            .and_then(|map| map_average(map, encoding))
-            .unwrap_or(Vec3::ONE)
-    };
-    let colour = |map: &Option<MapRef>| average(map, MapEncoding::Colour);
-    // Its `mapping::occlusion` lerp, on the map's average red.
-    let red = average(&m.occlusion_map, MapEncoding::Data).x;
-    let occlusion = 1.0 + m.occlusion_amount() * (red - 1.0);
-    let albedo = Vec3::from(m.base_color) * colour(&m.base_color_map) * occlusion;
-    let emissive = Vec3::from(m.emissive) * colour(&m.emissive_map);
-    let blend = if m.is_transparent() {
-        m.alpha.clamp(0.0, 1.0)
-    } else {
-        1.0
-    };
-    BakeRun {
-        end: 0,
-        albedo: albedo.clamp(Vec3::ZERO, Vec3::ONE),
-        emissive: emissive * blend,
-        occludes: !m.is_transparent(),
     }
 }

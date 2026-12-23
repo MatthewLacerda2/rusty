@@ -26,7 +26,7 @@ const fn march(steps: u32, step_length: f32) -> SsrQuality {
         steps,
         step_length,
         trace_resolution_divisor: 2,
-        trace_dynamic_objects: false,
+        trace_dynamic_objects: true,
     }
 }
 
@@ -102,6 +102,6 @@ pub(super) fn high() -> QualityValues {
         gpu_occlusion_culling: false,
         gpu_cluster_culling: false,
         texture_streaming: streaming(1024),
-        realtime_reflection_probes: probes(6),
+        realtime_reflection_probes: probes(2),
     }
 }

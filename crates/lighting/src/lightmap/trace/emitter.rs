@@ -1,11 +1,15 @@
+use std::sync::Arc;
+
 use glam::Vec3;
 
 use super::super::input::BakeScene;
 use super::super::lights::area::EMIT_OFFSET;
+use super::super::paint::Paint;
+use super::super::skin::CutTri;
 use rusty_components::FALLOFF_EPSILON_SQ;
 use rusty_core::color::luminance;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct EmitTri {
     pub a: Vec3,
     pub e1: Vec3,
@@ -13,15 +17,21 @@ pub(super) struct EmitTri {
     pub normal: Vec3,
     /// The area of this triangle and every one before it.
     pub upto: f32,
+    pub nth: u32,
+    /// Its holes emit nothing.
+    pub cut: Option<Box<CutTri>>,
 }
 
 #[derive(Clone, Debug)]
 pub(super) struct Emitter {
+    /// Its paint's average.
     pub radiance: Vec3,
+    paint: Option<Arc<Paint>>,
     pub tris: Vec<EmitTri>,
     pub area: f32,
     pub lo: Vec3,
     pub hi: Vec3,
+    pub two_sided: bool,
 }
 
 /// In multiples of the emitter's `√area`: past it a bounce ray finds it about once in 800.
@@ -41,18 +51,20 @@ pub(super) fn emitters(scene: &BakeScene) -> (Vec<Emitter>, Vec<Vec<u32>>) {
         for (r, run) in mesh.runs.iter().enumerate() {
             let range = start as usize..(run.end as usize).min(mesh.indices.len());
             start = run.end;
-            let seen = run.occludes && mesh.cast_shadows.is_visible();
-            if !seen || run.emissive.max_element() <= 0.0 || !run.emissive.is_finite() {
+            if !mesh.cast_shadows.is_visible() || !run.emits() {
                 continue;
             }
             let mut e = Emitter {
                 radiance: run.emissive,
+                paint: run.paint.clone(),
                 tris: Vec::new(),
                 area: 0.0,
                 lo: Vec3::INFINITY,
                 hi: Vec3::NEG_INFINITY,
+                two_sided: run.two_sided,
             };
-            for t in mesh.indices[range].chunks_exact(3) {
+            let first = range.start;
+            for (nth, t) in mesh.indices[range].chunks_exact(3).enumerate() {
                 let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize]);
                 let cross = (b - a).cross(c - a);
                 let twice = cross.length();
@@ -68,6 +80,8 @@ pub(super) fn emitters(scene: &BakeScene) -> (Vec<Emitter>, Vec<Vec<u32>>) {
                     e2,
                     normal,
                     upto,
+                    nth: nth as u32,
+                    cut: CutTri::of(mesh, (first + 3 * nth) as u32).map(Box::new),
                 });
             }
             if !e.tris.is_empty() {
@@ -95,6 +109,10 @@ impl Emitter {
         if corners.into_iter().all(|c| (c - point).dot(normal) <= 0.0) {
             return 0.0;
         }
+        self.weight_around(point)
+    }
+
+    pub(super) fn weight_around(&self, point: Vec3) -> f32 {
         let d2 = (point.clamp(self.lo, self.hi) - point).length_squared();
         luminance(self.radiance) * self.area / d2.max(self.area / std::f32::consts::PI)
     }
@@ -105,8 +123,8 @@ impl Emitter {
         (centre, (self.hi - self.lo).length() * 0.5 + near)
     }
 
-    pub(super) fn radiance(&self) -> Vec3 {
-        self.radiance
+    pub(super) fn radiance(&self, nth: u32, u: f32, v: f32) -> Vec3 {
+        (self.paint.as_ref()).map_or(self.radiance, |p| p.emission(nth, u, v))
     }
 
     pub(super) fn pdf(&self, d: f32, cos_emit: f32) -> f32 {
@@ -122,6 +140,17 @@ impl Emitter {
         normal: Vec3,
         u: [f32; 3],
     ) -> Option<(Vec3, f32, Vec3, f32)> {
+        let (dir, d, cos_emit, radiance) = self.aim(point, u)?;
+        let cos_recv = dir.dot(normal);
+        if cos_recv <= 0.0 {
+            return None;
+        }
+        let scale = cos_emit * cos_recv * self.area / (d * d).max(FALLOFF_EPSILON_SQ);
+        Some((dir, d, radiance * scale, self.pdf(d, cos_emit)))
+    }
+
+    /// The direction, distance, emitting cosine and radiance of a point on it.
+    pub(super) fn aim(&self, point: Vec3, u: [f32; 3]) -> Option<(Vec3, f32, f32, Vec3)> {
         let at = u[0] * self.area;
         let k = self
             .tris
@@ -132,18 +161,21 @@ impl Emitter {
         if s + r > 1.0 {
             (s, r) = (1.0 - s, 1.0 - r);
         }
-        let target = t.a + t.e1 * s + t.e2 * r + t.normal * EMIT_OFFSET;
+        if t.cut.as_ref().is_some_and(|c| c.open(s, r)) {
+            return None;
+        }
+        let normal = match self.two_sided && (point - t.a).dot(t.normal) < 0.0 {
+            true => -t.normal,
+            false => t.normal,
+        };
+        let target = t.a + t.e1 * s + t.e2 * r + normal * EMIT_OFFSET;
         let offset = target - point;
         let d = offset.length();
         if !d.is_finite() || d <= 0.0 {
             return None;
         }
         let dir = offset / d;
-        let (cos_emit, cos_recv) = (-dir.dot(t.normal), dir.dot(normal));
-        if cos_emit <= 0.0 || cos_recv <= 0.0 {
-            return None;
-        }
-        let scale = cos_emit * cos_recv * self.area / (d * d).max(FALLOFF_EPSILON_SQ);
-        Some((dir, d, self.radiance * scale, self.pdf(d, cos_emit)))
+        let cos_emit = -dir.dot(normal);
+        (cos_emit > 0.0).then(|| (dir, d, cos_emit, self.radiance(t.nth, s, r)))
     }
 }

@@ -8,7 +8,7 @@ use super::raster::{
     chart_of_triangles, lightmap_size, rasterize, rasterize_counted, texel_charts, texel_count,
     world_per_uv, TexelPoint,
 };
-use super::rays::{Rays, Tri};
+use super::rays::Rays;
 use super::rng::Rng;
 use super::trace::{TexelLight, Tracer};
 use crate::lightmap::max_map_edge;
@@ -17,6 +17,7 @@ use rusty_scene::lighting::settings::BakeSettings;
 mod assemble;
 mod denoise;
 pub(super) mod direction;
+pub(super) mod largest;
 mod map;
 pub(crate) mod pool;
 pub(super) mod progressive;
@@ -58,7 +59,7 @@ pub fn bake_on(
     progress: &BakeProgress,
     threads: usize,
 ) -> Option<Vec<Lightmap>> {
-    let rays = Rays::build(triangles(scene));
+    let rays = Rays::of(scene);
     let tracer = Tracer::new(scene, &rays);
     let (heads, counts) = counted(scene, settings);
     let texels = counts.iter().map(|&n| n as u64).sum();
@@ -78,6 +79,7 @@ pub fn bake_on(
         denoiser: settings.denoiser,
         radius: settings.filter_radius,
         trained: progress.denoiser(),
+        progress,
     };
     let orphans = AtomicUsize::new(0);
     let finish = |c: usize, points: Vec<TexelPoint>, light: Vec<TexelLight>| {
@@ -89,7 +91,9 @@ pub fn bake_on(
         progress.mesh_done();
         map
     };
-    let maps = pool::run_made(&counts, make, threads, progress, trace, finish)?;
+    let order = largest::largest_first(&heads.iter().map(|h| h.1).collect::<Vec<_>>());
+    let charts = (&counts[..], &order[..]);
+    let maps = pool::run_made(charts, make, threads, progress, trace, finish)?;
     note_buried(orphans.into_inner());
     Some(maps)
 }
@@ -199,20 +203,4 @@ fn lightmap(
     let maps = assemble(chart, &layout.labels, &light, settings, cleaner, masked);
     let map = Lightmap::sparse(mesh.entity, size, maps.filled, maps.kept);
     (map, maps.orphans)
-}
-
-/// What a bake's rays trace, `BakeRun::occludes` runs only.
-pub fn triangles(scene: &BakeScene) -> Vec<Tri> {
-    let mut tris = Vec::new();
-    for (m, mesh) in scene.meshes.iter().enumerate() {
-        let (seen, blocks) = (mesh.cast_shadows.is_visible(), mesh.cast_shadows.casts());
-        for (k, t) in mesh.indices.chunks_exact(3).enumerate() {
-            if !mesh.run_at((k * 3) as u32).occludes {
-                continue;
-            }
-            let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize]);
-            tris.push(Tri::new(a, b, c, m as u32, (k * 3) as u32).with(seen, blocks));
-        }
-    }
-    tris
 }

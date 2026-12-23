@@ -35,7 +35,7 @@ fn metal_room(metallic_map: Option<&str>, base_color_map: Option<&str>) -> Scene
 }
 
 /// The middle third's mean colour: the map's 0 half (left), its 1 half, clear of the seam.
-fn halves(frame: &[u8]) -> [[i32; 3]; 2] {
+pub(super) fn halves(frame: &[u8]) -> [[i32; 3]; 2] {
     let half = |xs: std::ops::Range<u32>| {
         let all: Vec<_> = (H / 3..2 * H / 3)
             .flat_map(|y| xs.clone().map(move |x| (x, y)))

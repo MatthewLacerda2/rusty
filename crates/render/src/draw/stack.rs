@@ -37,7 +37,8 @@ pub(crate) struct StackPass<'a> {
     pub entities: &'a [Option<u32>],
     pub base_id: Option<u32>,
     pub post: PostSource<'a>,
-    pub output: &'a wgpu::TextureView,
+    /// `None` in a capture: nothing draws past the HDR target.
+    pub output: Option<&'a wgpu::TextureView>,
     pub editor_mode: bool,
     pub full_post_fx: bool,
     pub motion_frames: u32,
@@ -123,7 +124,11 @@ impl Renderer {
             }
             let mut ctx = CameraCtx::new(scene, pass, shared, (idx, commands));
             self.lap("stack");
-            let flushes = self.switches.flushes();
+            // Sending a capture in parts starts nothing sooner.
+            let flushes = match pass.output {
+                Some(_) => self.switches.flushes(),
+                None => crate::EarlyFlushes::None,
+            };
             for stage in CAMERA_PASSES {
                 let name = stage.name;
                 let tags = || self.camera_tags(view, &ctx);
@@ -149,6 +154,10 @@ impl Renderer {
 
     pub(super) fn run_post_fx(&mut self, view: &mut RenderView, ctx: &mut CameraCtx) {
         use crate::postfx::PostFxContext;
+
+        let Some(output) = ctx.stack.output else {
+            return;
+        };
 
         let (scene, stack) = (ctx.scene, ctx.stack);
         let effect = EffectCx {
@@ -179,7 +188,7 @@ impl Renderer {
         let chain = PostFxContext {
             depth_view: &view.depth_view,
             skybox: (&sky.view, &sky.sampler),
-            output: stack.output,
+            output,
             timer: &self.gpu_timer,
             passes: &self.post_passes,
         };

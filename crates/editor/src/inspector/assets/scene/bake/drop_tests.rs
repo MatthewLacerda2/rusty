@@ -89,8 +89,6 @@ fn gpu_a_replaced_scene_drops_the_bake_without_claiming_lightmaps() {
 fn gpu_saving_elsewhere_midway_drops_the_bake() {
     let (mut editor, mut scene, path) = probing("save_as");
     let mut console = ConsoleLogs::new();
-    // The first poll finishes the (empty) light-probe pass, the second stages a cube.
-    poll_once(&mut editor, &mut scene, &mut console);
     poll_once(&mut editor, &mut scene, &mut console);
     let dir = rusty_dev::bake::reflection::reflection_dir(&path);
     assert!(staged(&dir), "a cube is staged before the save");

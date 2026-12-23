@@ -4,7 +4,8 @@ use serde_json::{json, Value};
 
 use super::{entity_name, point, Kind, Report, Stages, TOP};
 use crate::bake::steps::Stage;
-use rusty_render::DEFAULT_BAKE_RESOLUTION;
+use rusty_components::mesh::Vertex;
+use rusty_components::RenderMode;
 use rusty_scene::lighting::probe::{ProbeVolume, BLEND_PROBES};
 use rusty_scene::Scene;
 
@@ -15,7 +16,7 @@ pub const FAR: f32 = 8.0;
 #[derive(Debug, Default)]
 pub struct Timeline {
     last: Option<(Stage, Instant)>,
-    pub bounces: Vec<Duration>,
+    pub light: Duration,
     pub reflections: Vec<Duration>,
 }
 
@@ -28,31 +29,34 @@ impl Timeline {
         let Some((was, at)) = self.last.replace((stage, now)) else {
             return;
         };
-        let (list, i) = match was {
-            Stage::Light { bounce, .. } => (&mut self.bounces, bounce.max(1) as usize - 1),
-            Stage::Reflection { done, .. } => (&mut self.reflections, done),
-            Stage::Done => return,
-        };
-        if list.len() <= i {
-            list.resize(i + 1, Duration::ZERO);
+        let took = now.saturating_duration_since(at);
+        match was {
+            Stage::Light { .. } => self.light += took,
+            Stage::Reflection { done, .. } => {
+                let list = &mut self.reflections;
+                list.resize(list.len().max(done + 1), Duration::ZERO);
+                list[done] += took;
+            }
+            Stage::Done => {}
         }
-        list[i] += now.saturating_duration_since(at);
     }
 
     pub fn stages(&self) -> (Stages, Stages) {
         let (mut light, mut reflection) = (Stages::start(), Stages::start());
-        for (b, took) in self.bounces.iter().enumerate() {
-            light.push(&format!("bounce {}", b + 1), *took);
-        }
+        light.push("trace", self.light);
         reflection.push("capture", self.reflections.iter().sum());
         (light, reflection)
     }
 }
 
-pub fn keep_both(scene: &Scene, path: &str, timeline: &Timeline) {
+/// The reflection probes' only when they were baked, so a skipped bake leaves their last one.
+pub fn keep_both(scene: &Scene, path: &str, timeline: &Timeline, reflections: bool) {
     let (light, reflection) = timeline.stages();
     let print = scene_fingerprint(scene);
     super::keep(path, report(scene, &light, print));
+    if !reflections {
+        return;
+    }
     let dir = crate::bake::reflection::reflection_dir(path);
     let times = &timeline.reflections;
     super::keep(
@@ -69,13 +73,18 @@ pub fn report(scene: &Scene, stages: &Stages, scene_print: u64) -> Report {
     // Plus 16 bytes: the `Vec4` shadowmask occlusion each probe carries beside its SH.
     let per_probe = std::mem::size_of::<rusty_scene::lighting::sh::Sh9>() + 16;
     let output = (probes.len() * per_probe) as u64;
-    let settings = json!({ "resolution": DEFAULT_BAKE_RESOLUTION, "blendProbes": BLEND_PROBES });
+    let s = scene.lighting_settings.lightmaps.sanitized();
+    let settings = json!({
+        "samples": s.probe_sample_count(),
+        "bounces": s.bounces,
+        "seed": s.seed,
+        "blendProbes": BLEND_PROBES,
+    });
     let (min, max) = bounds(volume);
     Report::new(Kind::Probes, stages, settings, fingerprint, output).with(json!({
         "count": probes.len(),
         "manual": probes.iter().filter(|p| p.manual).count(),
         "bounds": { "min": min.map(point), "max": max.map(point) },
-        "bounces": stages.to_json(),
         "sampling": if volume.grid().is_some() { "grid" } else { "nearest" },
         "farObjects": far_objects(scene, volume),
     }))
@@ -126,10 +135,14 @@ pub fn scene_fingerprint(scene: &Scene) -> u64 {
             Some((print, _)) => hash.write(&print.to_le_bytes()),
             None => raw_geometry(scene, id, &mut hash),
         }
+        vertex_colors(scene, id, &mut hash);
         let slots = world.material(id).map_or(1, |m| m.materials.len().max(1));
         for slot in 0..slots {
             let material = scene.material_entry_at(id, slot).map(|(_, m)| m);
             hash.write(format!("{material:?}").as_bytes());
+            if material.is_some_and(|m| m.render_mode == RenderMode::Cutout) {
+                map_places(scene, id, &mut hash);
+            }
         }
     }
     let mut lights = world.ids_with_light();
@@ -165,6 +178,28 @@ fn raw_geometry(scene: &Scene, id: u32, hash: &mut rusty_core::hash::Content) {
             .iter()
             .for_each(|v| hash.write(bytemuck::cast_slice(&v.position)));
         hash.write(bytemuck::cast_slice(&mesh.indices));
+    }
+}
+
+/// By corner, as the occlusion print reads positions, and with the alpha, which cuts a Cutout. A
+/// white mesh writes nothing: it draws as one without colours.
+fn vertex_colors(scene: &Scene, id: u32, hash: &mut rusty_core::hash::Content) {
+    let Some(mesh) = scene.world.mesh(id) else {
+        return;
+    };
+    if mesh.vertices.iter().all(|v| v.color == Vertex::WHITE) {
+        return;
+    }
+    let corners = mesh.indices.iter().map(|&i| mesh.vertices.get(i as usize));
+    corners.for_each(|v| hash.write(&v.map_or(Vertex::WHITE, |v| v.color)));
+}
+
+/// By corner too: where a Cutout's holes are.
+fn map_places(scene: &Scene, id: u32, hash: &mut rusty_core::hash::Content) {
+    if let Some(mesh) = scene.world.mesh(id) {
+        let corners = mesh.indices.iter().map(|&i| mesh.vertices.get(i as usize));
+        let uvs = corners.map(|v| v.map_or([0.0; 2], |v| v.tex_coords));
+        uvs.for_each(|uv| hash.write(bytemuck::cast_slice(&uv)));
     }
 }
 

@@ -144,8 +144,9 @@ branch (`pr<n>`, `pr<n>-review`) outlives your worktree in the shared
 repository. You are read-only: no edits, commits, pushes or comments,
 and no builds.
 
-A ready PR has passed its gates (the build, clippy, every test) before it was
-readied, and CI runs them all again on its head before it merges. Whether it
+A ready PR has passed every gate its change can break (the build, clippy, the
+tests of the crates it changes) before it was readied, and CI runs them all on its
+head before it merges. Whether it
 compiles or a test passes is not your question: spend the read on what the
 tests cannot see (a case no test covers, a doc that now says the wrong thing,
 an interaction with a system the diff does not name).
@@ -281,7 +282,8 @@ code first, then:
    adapter) is a `Needs: <what>` line, which keeps it out until a comment says
    `Done: <what>`. One the PR description asks for goes into the record too,
    word for word, unless a `Done:` by someone who can push already answered it: the
-   queue reads only the record's lines, and a `Needs:` it reads again is owed again. A look, a listen or a taste call is never a `Needs:`: it stays
+   queue reads only the record's lines, and a `Needs:` it reads again is owed again. **A record lists everything still
+   owed**: it replaces the older record's `Needs:` lines, so one it leaves out is no longer owed. A look, a listen or a taste call is never a `Needs:`: it stays
    under the PR's *For a human* heading, which holds nothing (`issue-batch`, *A
    human check is never a merge hold*). The newest record decides: one without a verdict line counts
    as the review record and means no verdict, so an older `queue` does not

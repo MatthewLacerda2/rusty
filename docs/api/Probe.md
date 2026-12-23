@@ -49,7 +49,7 @@ without the flag loads as placed. `Clear` removes both kinds.
 | `Probe.Count` | `()` | probe count |
 | `Probe.FillGrid` | `(minX, minY, minZ, maxX, maxY, maxZ, spacing)` | — (regular grid of manual probes; replaces existing probes) |
 | `Probe.BakeAnalytic` | `()` | — (deterministic stand-in fill: projects the scene's ambient sky + first directional light to SH) |
-| `Probe.Bake` *(dev-only)* | `()` | `true` if the bake ran (or there are no probes, a no-op), `false` if no GPU/software adapter was available (skipped) — the real multi-bounce GI bake. It records no light as baked, so a `Baked` light only it holds is still previewed live in the editor and dev builds, over the probes that already hold it: probe-lit objects under it read about twice as bright until Generate Lighting (`Light.md`, *Before its bake*) |
+| `Probe.Bake` *(dev-only)* | `()` | `true` (with no probes, a no-op) — the real multi-bounce GI bake, traced on the CPU. It records no light as baked, so a `Baked` light only it holds is still previewed live in the editor and dev builds, over the probes that already hold it: probe-lit objects under it read about twice as bright until Generate Lighting (`Light.md`, *Before its bake*) |
 | `Probe.SampleIrradiance` | `(x, y, z, nx, ny, nz)` | `r, g, b` — interpolated probe irradiance for a surface normal at a world position (linear RGB; black when there are no probes) |
 
 `SampleIrradiance` returns irradiance E (a uniform sky of radiance L reads πL). A
@@ -61,40 +61,94 @@ under `HalfLambert` it reads back as the same squared wrap a live lamp gives, an
 `BakeAnalytic`'s sun. A probe holds the lamp as seen from its own position, so a probe-lit
 object keeps the wrap's back-side light that a lightmapped surface's shadow ray cuts.
 
-`Bake` is the real multi-bounce GI bake (#241, #285): for every probe it captures the
-STATIC scene to a cubemap from the probe's position (dynamic actors excluded) and
-projects that rendered radiance into L2 irradiance SH — so probes pick up the actual
-coloured bounce off nearby static surfaces, directional and position-dependent (a probe
-by a red wall reads red; one across the room does not). The capture is HDR (#1696): a
-lamp's emissive and a wall lit well above 1 reach the SH at full strength, as they reach
-the lightmaps, so a dynamic object next to a bright lamp is lit as brightly as the
-lightmapped wall beside it. A texel the half float cannot hold (an emissive past 65504,
-a NaN) is held at 65504 or dropped at the capture, never spread through the SH. Where a capture sees no
-static surface, a direction that escapes the scene, it takes the scene's **ambient**
-(`Lighting.SetAmbientMode`'s `Color`, `Gradient` or `Skybox`, intensity applied), not
-the sky the camera draws: Unity bakes light probes against *Environment Lighting*,
-and outside `Skybox` mode (where the ambient is the sky's own SH, #1675) the
-skybox reaches surfaces only through reflections (reflection probes still capture
-it, see [`Reflection`](Reflection.md)), and static surfaces reflect nothing into a
-light probe (Unity's light-probe bake carries no specular). So `Bake` and
-`BakeAnalytic` share the same ambient term, and a probe-lit object takes the ambient an unbaked or lightmapped
-surface beside it does (#1668). The first pass captures direct
-light only; each later pass re-lights the static scene with the previous pass's probe
-field, folding in one more indirect bounce, so colour bleeds further with each
-iteration. It runs **up to 5 bounces** and stops early once a pass adds negligible
-energy (the field stops changing), whichever comes first. It needs a GPU or software
-adapter (e.g. lavapipe); with none it skips gracefully and returns `false` rather than
-erroring. It does error while the editor's Generate Lighting or Bake Occlusion runs (see `Lighting.md`). It logs each bounce's progress to stderr as it goes (see `Lighting.md`, #1667). It is **dev-only** (an authoring action driving a headless renderer), so it is
-absent from ship builds. The bake is deterministic — the same scene bakes byte-identical
-SH. Save the scene afterward to persist the baked SH into the `<scene>.lighting.json`
-sidecar the runtime loads.
+`Bake` is the real multi-bounce GI bake (#241, #285). From every probe the lightmapper's path
+tracer sends rays over the whole sphere through the STATIC scene (dynamic actors excluded),
+and what they find is projected into L2 irradiance SH, as Unity's Progressive Lightmapper
+samples probes. So probes pick up the actual coloured bounce off nearby static surfaces,
+directional and position-dependent (a probe by a red wall reads red; one across the room
+does not), and a dynamic object is lit as a lightmapped surface beside it is: the two share
+the scene the tracer sees, its lamps, its emission and its bounces (`Lighting.md`,
+*Lightmaps*). An emissive surface seen from the probe counts at full strength, however
+bright (one past what a float holds is dropped, never spread through the SH).
+
+- **How many rays:** the scene's `samples` × `lightProbeSampleMultiplier`, 512 at the
+  defaults, each up to `bounces` surfaces deep (`Lighting.SetSettings`). Too few rays shows as
+  neighbouring probes that disagree.
+- **Always on the CPU**, on every core, whatever `lightmapper` says: it needs no GPU or
+  software adapter.
+- **The sky:** a ray that escapes the scene takes the scene's **ambient**
+  (`Lighting.SetAmbientMode`'s `Color`, `Gradient` or `Skybox`, intensity applied), not
+  the sky the camera draws: Unity bakes light probes against *Environment Lighting*,
+  and outside `Skybox` mode (where the ambient is the sky's own SH, #1675) the
+  skybox reaches surfaces only through reflections (reflection probes still capture
+  it, see [`Reflection`](Reflection.md)). So `Bake` and `BakeAnalytic` share the same ambient
+  term, and a probe-lit object takes the ambient an unbaked or lightmapped surface beside it
+  does (#1668). A sealed room gets none.
+- **A `Transparent` surface emits:** a neon tube, a hologram or a lit glass sign lights the
+  scene by the emission it draws, and what is behind it still shows through. That is its emission whole under `preserve_specular` (the default, for `"Alpha"`
+  and `"Additive"`) and under `"Premultiply"`, however low its `alpha`, and its emission
+  times its `alpha` otherwise. It bounces nothing.
+- **Light through a `Transparent` surface is dimmed and tinted**, a lamp's, the sky's and a
+  bounce's alike: at opacity `a` (its `alpha` times the base map's average alpha and the
+  vertex alpha) and colour `c` (the base colour times its map's average and the vertex
+  colour), `(1 - a) × lerp(white, c, a)` of it comes through. So a pane at `alpha` 0 is
+  clear, one at 1 stops everything, and red glass between throws red light. `"Multiply"`
+  only tints (`lerp(white, c, a)`) and `"Additive"` takes nothing, as they draw. Each surface
+  crossed counts, whichever side it is met on: a closed glass box tints twice, however thin
+  or far (faces laid on each other, within 0.01 mm or a millionth of the distance, count once). A shadowmask
+  holds one number a light, so there a pane dims without its colour. `transmittance_color`
+  and refraction are not read. The mesh's `ShadowCasting` decides as for a solid one: `Off`
+  tints no lamp's light, `ShadowsOnly` nothing else.
+- **A `Cutout` surface has its holes:** light passes where the base map's alpha (times the
+  vertex alpha) is below `alpha_cutoff`, and what is left blocks, bounces and emits. The map
+  is read as the renderer places it (tiling, offset, world mapping, `wrapMode`), one texel a
+  ray, a map larger than 1024 texels a side at 1024 evenly spaced ones, and `"Triplanar"`
+  by the one projection each triangle leans to most. What is left bounces and emits the
+  average of its maps where the base map's own alpha keeps them, so black under the holes
+  dims nothing. A base map that cannot be read is solid.
+- **`render_face` decides which side of a surface the rays see:** `Front` and `Back` bounce
+  and emit on the side they draw, `Both` on either, as Unity's *Double Sided Global
+  Illumination*. The side nothing draws reads black, and still blocks light.
+- **A static mesh that also carries a `Light`** bounces and emits as any other, and shades
+  every light but its own ([`Light`](Light.md), *The lamp's own mesh*).
+- **A surface shader is baked as it draws** (Unity's Meta pass): before the rays, each static
+  mesh whose material names one is drawn once with it, and the rays read its colours where they
+  land. What it emits is what it draws with no light on it (`pulse_glow`, `emissive_boost`,
+  `hologram`), and its albedo what a white light adds to that (`tint`, `detail_overlay`,
+  `toon_ramp`), its maps, vertex colours and the material's `shader_params` and
+  `shader_textures` in both. The clock stands at 0, so a pulse bakes at half strength and a
+  scroll where it starts, and each surface is seen head-on, so a `fresnel_rim` adds nothing. A
+  colour is read at up to 8 points a metre, 256 along a triangle's edge, fewer where a scene
+  would pass 4 million in all. A Transparent one tints by what it draws, at its material's opacity.
+  - It needs a GPU or a software adapter: without one the material's own colours are baked, with
+    a warning. The colours are that adapter's, so another machine's bake may differ by a hair.
+  - An entity's own params (`Material.SetShaderParam`) are not read, nor a moved vertex
+    (`vertex_waves` is traced at rest). A Cutout is clipped by its material's own base map; what
+    a `dissolve` has burnt away still blocks light, and is black.
+  - A map that shows a camera (`"rt:<name>"`) has no picture in a bake and counts as white, as a
+    missing file does: a screen glows at its `emissive`. A map the material never sets is what a
+    frame draws there: `emissive_boost` with no `emissive_map` glows by a faint checkerboard.
+  - A module edited by hand, with no recipe, bakes as the standard shader, with a warning, where it
+    has no `fs_meta` or its look reads what only a frame binds (`lighting`, `objects`, the shadow maps).
+- **What the rays do not see:** a skinned mesh. Without a surface shader a surface bounces and
+  emits its material's average colours (the bounce times the mesh's vertex colours). The
+  lightmaps share all of this.
+- **A `LODGroup` is traced at one level**, the finest that holds a baked mesh, so a probe
+  beside a prop is never inside its coarser hull. The lightmaps trace every level at once.
+- **Deterministic:** each probe's rays are seeded by `seed` and its index, so the same scene
+  bakes byte-identical SH on any number of cores.
+
+It errors while the editor's Generate Lighting or Bake Occlusion runs, and logs its progress
+to stderr as it goes (see `Lighting.md`, #1667). It is **dev-only** (an authoring action), so
+it is absent from ship builds. Save the scene afterward to persist the baked SH into the
+`<scene>.lighting.json` sidecar the runtime loads.
 
 `BakeAnalytic` is the headless, render-free stand-in: it ignores occlusion and bounce
 (every probe sees the same analytic sky+sun, with a gentle height gradient so the
-field varies in space) and stays deterministic, so it runs anywhere with no GPU. Use
+field varies in space) and stays deterministic, so it costs nothing to call. Use
 it for quick, reproducible fills; use `Bake` for the real lighting. Its sky is the
 scene's ambient by direction, `Gradient` included, the same ambient `Bake` sees
-where its captures escape the scene. Sampling is
+where its rays escape the scene. Sampling is
 **trilinear** over a grid. For free-placed probes, the automatic placement's layout
 (which has no grid: its density follows the geometry) or a point outside the grid, it
 blends the **four nearest probes** by inverse squared distance less the fifth's, so a
