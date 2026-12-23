@@ -11,7 +11,7 @@ use rusty_asset::texture_import::variance::VarianceTable;
 pub(super) struct Copies(Option<wgpu::CommandEncoder>);
 
 impl Copies {
-    pub(super) fn submit(self, queue: &wgpu::Queue) {
+    pub(super) fn send(self, queue: &wgpu::Queue) {
         if let Some(encoder) = self.0 {
             queue.counted_submit([encoder.finish()]);
         }
@@ -19,7 +19,7 @@ impl Copies {
 }
 
 impl Renderer {
-    /// `by` more top levels left out than `tex` has, filled once `copies` is submitted.
+    /// `by` more top levels left out than `tex` has, filled once `copies` is sent.
     pub(super) fn shrunk(&self, copies: &mut Copies, tex: &GpuTexture, by: u32) -> GpuTexture {
         let old = &tex.texture;
         let format = old.format();

@@ -213,7 +213,7 @@ impl crate::Renderer {
     pub(crate) fn stream_down(&mut self, map: &MapRef, by: u32) {
         let mut copies = Copies::default();
         self.drop_levels(&mut copies, map, by);
-        copies.submit(&self.queue);
+        copies.send(&self.queue);
     }
 
     /// Installed the next frame.
