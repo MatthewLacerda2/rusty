@@ -12,6 +12,16 @@ fn held(r: &Renderer, view: &RenderView, (lo, hi): (Vec3, Vec3)) -> Vec<([i32; 3
     all
 }
 
+/// How far each patch's light is off the same one's in `truth`, as a share of it (RMS).
+fn apart(now: &[([i32; 3], Vec3)], truth: &[([i32; 3], Vec3)]) -> f32 {
+    assert_eq!(now.len(), truth.len());
+    let off = now
+        .iter()
+        .zip(truth)
+        .map(|((_, a), (_, b))| a.x / b.x - 1.0);
+    (off.map(|o| o * o).sum::<f32>() / now.len() as f32).sqrt()
+}
+
 /// Each patch's own error counts, not their mean's: neighbours that part are blotches.
 #[test]
 fn gpu_a_light_made_brighter_is_followed_to_what_every_patch_would_settle_on() {
@@ -26,12 +36,8 @@ fn gpu_a_light_made_brighter_is_followed_to_what_every_patch_would_settle_on() {
     let now = held(&r, &view, LIT);
     frames(&mut r, &mut view, &scene, &above(), 600);
     let truth = held(&r, &view, LIT);
-    assert!(now.len() >= 8 && now.len() == truth.len());
-    let off = now
-        .iter()
-        .zip(&truth)
-        .map(|((_, a), (_, b))| a.x / b.x - 1.0);
-    let rms = (off.map(|o| o * o).sum::<f32>() / now.len() as f32).sqrt();
+    assert!(now.len() >= 8);
+    let rms = apart(&now, &truth);
     eprintln!("[surface cache] brighter: {rms} off in 30 frames");
     assert!(rms < 0.12, "{rms}");
 }
@@ -62,4 +68,30 @@ fn gpu_a_small_glow_put_out_is_gone_as_soon_as_a_large_one() {
         assert!(before > 0.05, "{before}");
         assert!(left[0] < 0.1 && left[1] < 0.04, "{side} m: {left:?}");
     }
+}
+
+/// Little of the floor's light is the panel's, so the rest is kept: no patch swings on few rays.
+#[test]
+fn gpu_a_small_glow_put_out_in_a_lit_place_leaves_the_rest_of_its_light_alone() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let mut scene = walled().0;
+    let panel = (Vec3::new(0.0, 1.2, -4.0), Vec3::new(0.3, 0.3, 0.1));
+    ssil::block(&mut scene, "panel", panel, [0.0; 3]);
+    scene.materials.get_mut("panel").unwrap().emissive = [2.0, 0.0, 0.0];
+    let mut view = ssil::view(&r);
+    frames(&mut r, &mut view, &scene, &above(), 6 * SETTLED);
+    let before = held(&r, &view, LIT);
+    scene.materials.get_mut("panel").unwrap().emissive = [0.0; 3];
+    let mut worst = 0.0f32;
+    for _ in 0..16 {
+        frames(&mut r, &mut view, &scene, &above(), 1);
+        worst = apart(&held(&r, &view, LIT), &before).max(worst);
+    }
+    frames(&mut r, &mut view, &scene, &above(), 600);
+    let own = apart(&held(&r, &view, LIT), &before);
+    eprintln!("[surface cache] lit: the panel's own share {own}, moved {worst} in 16 frames");
+    assert!(before.len() >= 8 && own > 0.01, "{own}");
+    assert!(worst < 1.5 * own, "{worst} against {own}");
 }

@@ -1,6 +1,5 @@
-// Each held patch blends a few rays into a short mean that follows a
-// change and a long, still one that lights the surface. The long starts over once the two part by
-// more than the noise, or a ray traced again brings something else.
+// A patch's rays go into a short mean, which follows a change, and a long, still one, which
+// lights the surface and starts over on a change.
 
 #import lighting::ambient::ambient_incoming
 #import lighting::screen_space::tangents
@@ -67,26 +66,31 @@ fn brought(c: vec3<f32>, d: vec3<f32>, n: vec3<f32>) -> f32 {
 // Likewise of a watched ray's.
 const ALIKE: f32 = 0.1;
 
-// How much a quarter's watched ray changed: none in a still scene.
+// Of a watched ray's: from here up, the same source.
+const LIKE: f32 = 0.5;
+
+// The share of the light shown a watched ray says is gone or new.
 fn change(p: ptr<function, Patch>, quarter: u32, now: f32) -> f32 {
     let was = (*p).brought[quarter];
-    let settled = sh1_irradiance((*p).light, (*p).normal);
     let share = abs(now - was) / max(now, was);
-    // Were its whole quarter to change.
-    let most = abs(now - was) * 0.25;
-    if (share <= ALIKE || most <= (settled.r + settled.g + settled.b) * SAME) {
+    if (share <= ALIKE) {
         return 0.0;
     }
+    let settled = sh1_irradiance((*p).light, (*p).normal);
+    let sum = settled.r + settled.g + settled.b;
+    let by = (*p).carried[quarter] * (now / was - 1.0);
     (*p).brought[quarter] = now;
-    return share;
+    (*p).carried[quarter] *= now / was;
+    // As if in all four quarters.
+    return min(share, 4.0 * abs(by) / max(max(sum, sum + by), 1e-6));
 }
 
-fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, changed: f32) {
+fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, carried: vec4<f32>, changed: f32) {
     var p = was;
     var held = p.variance.w;
-    if (changed > 0.0) {
-        // 5% of a light put out is left in half a second; a small change eases in.
-        held = min(held, 1.5 / (changed * changed));
+    // 5% of a light put out is left in half a second.
+    if (held * changed * changed > 1.5) {
+        held = 1.5 / (changed * changed);
         p.recent = p.light;
     }
     let even = 1.0 / (held + 1.0);
@@ -98,6 +102,8 @@ fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, changed: f32) {
         p.recent[c] = mix(p.recent[c], light[c], quick);
         p.light[c] = mix(p.light[c], light[c], slow);
     }
+    // Over the same frames as `light`.
+    p.carried = mix(p.carried, carried, slow);
     let recent = sh1_irradiance(p.recent, p.normal);
     let settled = sh1_irradiance(p.light, p.normal);
     let variance = mix(p.variance.rgb, off * (now - recent), max(even, cache.blend * 0.25));
@@ -105,6 +111,8 @@ fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, changed: f32) {
     held = min(held + 1.0, 1.0 / cache.screen.z);
     if (any(abs(recent - settled) > mean * NOISE + settled * SAME + 1e-4)) {
         p.light = p.recent;
+        let sum = max(settled.r + settled.g + settled.b, 1e-6);
+        p.carried *= (recent.r + recent.g + recent.b) / sum;
         held = RESTART;
     }
     patches[slot].light = p.light;
@@ -114,6 +122,7 @@ fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, changed: f32) {
     patches[slot].blended = min(p.blended + 1u, 1u << 16u);
     patches[slot].watched = p.watched;
     patches[slot].brought = p.brought;
+    patches[slot].carried = p.carried;
 }
 
 @compute @workgroup_size(64)
@@ -134,10 +143,11 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     var brightest = 0u;
     var changed = 0.0;
     var light = array<vec4<f32>, 3>();
+    var carried = vec4<f32>(0.0);
     // The last is the watched one: `gathered` is compiled once.
     for (var i = 0u; i <= cache.rays; i++) {
         let again = i == cache.rays;
-        if (again && p.brought[turn] <= 0.0) {
+        if (again && p.brought[turn] <= 1e-6) {
             break;
         }
         let number = select(cache.frame * cache.rays + i, p.watched[turn], again);
@@ -155,14 +165,21 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
             brighter = own;
             brightest = number;
         }
+        if (own > p.brought[quarter] * LIKE) {
+            carried[quarter] += own / f32(cache.rays);
+        }
         let basis = sh1_light(d) / f32(cache.rays);
         light[0] += basis * c.r;
         light[1] += basis * c.g;
         light[2] += basis * c.b;
     }
     if (brighter > p.brought[turn]) {
+        if (p.brought[turn] < brighter * LIKE) {
+            p.carried[turn] = 0.0;
+            carried[turn] = brighter / f32(cache.rays);
+        }
         p.watched[turn] = brightest;
         p.brought[turn] = brighter;
     }
-    keep(id.x, p, light, changed);
+    keep(id.x, p, light, carried, changed);
 }

@@ -2,8 +2,8 @@
 
 // `postfx::effects::surface_cache`'s patches: each one side of a
 // world grid's cell, found through a table over the cells around the camera, which wraps as it
-// moves. Positions here are the cache's own: the world's less `cache.origin`, so a
-// floating-origin shift moves no patch out of its cell.
+// moves. Positions here are the world's less `cache.origin`, so a floating-origin shift moves
+// no patch out of its cell.
 
 #import lighting::screen_space::View
 
@@ -41,7 +41,7 @@ struct Patch {
     // The last frame seen, 0 never.
     seen: u32,
     normal: vec3<f32>,
-    // Frames of rays since it was made.
+    // Frames of rays.
     blended: u32,
     cell: vec3<i32>,
     side: u32,
@@ -49,9 +49,11 @@ struct Patch {
     recent: array<vec4<f32>, 3>,
     // rgb: a frame's light about the recent, w: frames `light` holds.
     variance: vec4<f32>,
-    // By quarter of the hemisphere: its brightest ray's number and light.
+    // By quarter of the hemisphere: its brightest ray's number and light, and all that
+    // rays like it bring.
     watched: vec4<u32>,
     brought: vec4<f32>,
+    carried: vec4<f32>,
 };
 
 struct Key {

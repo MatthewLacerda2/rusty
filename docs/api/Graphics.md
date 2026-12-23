@@ -417,19 +417,21 @@ camera keep the probes or the ambient. A room the sky's rays do not reach, and l
 after two bounces, is **darker than under the flat ambient**, which lights through walls. With SSIL on
 too, both bounces are added: light that both carry counts twice.
 
-The surfaces the camera sees are divided into **patches**: a patch is one side (of six) of
-one half-metre cell of a grid over the 32 m around the camera. A pixel of each 8×8 tile asks
-for its patch each frame, so a surface that comes into view is wholly patched within 64
-frames, and one of many pixels at once. Each patch traces four rays a frame over its
-hemisphere and keeps two means of what they bring: a recent one, a tenth of it new each frame,
-and a settled one over about four seconds, which is what lights the surface. A fifth ray traces an
-earlier one again, the brightest met in each quarter of the hemisphere in turn. Where that ray brings
-something else, or the two means part by more than the rays' noise, the settled mean starts over: a
-light put out is about 95% gone in half a second at 60 frames a second, small sources included, and
-a still view stays still. The few rays of that half second show as **soft blotches after a large
-change**, which smooth out over the next seconds. A source that lights up, or a dim one that goes out
-beside a brighter, eases in or out over the settled mean's seconds instead where few of a patch's rays
-meet it.
+The surfaces the camera sees are divided into **patches**: a patch is one side (of six) of one
+half-metre cell of a grid over the 32 m around the camera. A pixel of each 8×8 tile asks for its
+patch each frame, so a surface that comes into view is wholly patched within 64 frames, and one of
+many pixels at once. Each patch traces four rays a frame over its hemisphere and keeps two means of
+what they bring: a recent one, a tenth of it new each frame, and a settled one over about four
+seconds, which is what lights the surface. A fifth ray traces an earlier one again, the brightest
+met in each quarter of the hemisphere in turn. Where that ray brings something else, the settled
+mean gives way by how much of the surface's light that source carries; where the two means part by
+more than the rays' noise, it starts over: a light put out is about 95% gone in half a second at 60
+frames a second, a small one included where it is most of what lights the surface, and a still view
+stays still. A small lamp switched off in a **well-lit** place eases out over a second or two, and
+the rest of the light hardly moves. The few rays of that half second show as **soft blotches after a
+large change**, which smooth out over the next seconds. A source that lights up, or a dim one that
+goes out beside a brighter, eases in or out over the settled mean's seconds instead where few of a
+patch's rays meet it.
 
 At half resolution each pixel then gathers the patches around it, which is blurred and brought up to
 full size, each surface keeping its own light up to the edge where it meets another; one too thin to
