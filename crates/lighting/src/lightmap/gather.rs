@@ -68,7 +68,7 @@ impl UnreadScene {
             if fades && drawn.iter().any(|d| d.mode() != RenderMode::Opaque) {
                 baked.colors = mesh.vertices.iter().map(|v| v.color).collect();
             }
-            if (drawn.iter()).any(|d| d.mode() == RenderMode::Cutout || d.shader()) {
+            if (drawn.iter()).any(|d| d.mode() == RenderMode::Cutout || d.shaded) {
                 baked.uvs = mesh.vertices.iter().map(|v| v.tex_coords.into()).collect();
             }
             baked.turn_to_drawn_side(&drawn_faces(&drawn), mirrored);
@@ -128,8 +128,10 @@ fn drawn_faces<M: Borrow<MaterialAsset>>(draws: &[Draw<M>]) -> Vec<(u32, RenderF
 pub(super) struct Draw<M> {
     pub slot: usize,
     pub end: u32,
-    /// A slot past the last run layers over it, judged by its own material.
+    /// A slot past the last run layers over it.
     pub layered: bool,
+    /// Not a bulb.
+    pub shaded: bool,
     pub material: Option<M>,
     pub coat: Option<Coat>,
 }
@@ -144,6 +146,7 @@ impl Draw<&MaterialAsset> {
             slot: self.slot,
             end: self.end,
             layered: self.layered,
+            shaded: self.shaded,
             material: self.material.cloned(),
             coat: self.coat,
         }
@@ -174,11 +177,13 @@ fn draws_of<'a>(
         if !layered {
             indices.extend_from_slice(&mesh.indices[range.start as usize..range.end as usize]);
         }
+        let material = slots.and_then(|_| scene.material_entry_at(id, slot).map(|(_, m)| m));
         draws.push(Draw {
             slot,
             end: indices.len() as u32,
             layered,
-            material: slots.and_then(|_| scene.material_entry_at(id, slot).map(|(_, m)| m)),
+            shaded: material.is_some_and(|m| m.shader.is_some()) && !scene.world.has_light(id),
+            material,
             coat: None,
         });
         previous = Some(range);

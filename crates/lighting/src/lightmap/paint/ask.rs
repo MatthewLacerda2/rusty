@@ -1,7 +1,3 @@
-use std::borrow::Borrow;
-
-use rusty_components::MaterialAsset;
-
 use super::super::gather::{Draw, UnreadScene};
 use super::sheet::{fit, BUDGET};
 use super::{Coat, Drawn, Sheet};
@@ -15,7 +11,9 @@ impl UnreadScene {
             let mut start = 0;
             for (d, stack) in stacks(draws) {
                 let end = stack[0].end;
-                if stack.iter().any(Draw::shader) {
+                // The rays count triangles from the mesh's first index.
+                let whole = start % 3 == 0 && end % 3 == 0;
+                if whole && stack.iter().any(|d| d.shaded) {
                     for (k, draw) in stack.iter().enumerate() {
                         places.push((m, d + k));
                         sheets.push(Sheet::of(mesh, start..end, draw.slot));
@@ -35,12 +33,6 @@ impl UnreadScene {
             self.draws[m][d].coat = Some(Coat { sides, drawn });
         }
         self
-    }
-}
-
-impl<M: Borrow<MaterialAsset>> Draw<M> {
-    pub fn shader(&self) -> bool {
-        (self.material.as_ref()).is_some_and(|m| m.borrow().shader.is_some())
     }
 }
 

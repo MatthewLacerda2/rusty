@@ -110,23 +110,12 @@ fn from_rgba8(word: u32) -> Vec3 {
     Vec3::new(r, g, b)
 }
 
-/// RGB9E5's largest.
-const MOST: f32 = 65408.0;
-
 fn rgb9e5(c: Vec3) -> u32 {
-    let keep = |c: f32| if c > 0.0 { c.min(MOST) } else { 0.0 };
-    let c = [keep(c.x), keep(c.y), keep(c.z)];
+    let c = c.to_array().map(|c| c.max(0.0));
     let peak = c[0].max(c[1]).max(c[2]);
-    if peak <= 0.0 {
-        return 0;
-    }
-    let step = |e: i32| 2f32.powi(e - 24);
-    let exponent = (peak.to_bits() >> 23) as i32 - 127;
-    let mut e = (exponent + 16).clamp(0, 31);
-    if (peak / step(e)).round() > 511.0 && e < 31 {
-        e += 1;
-    }
-    let [r, g, b] = c.map(|c| ((c / step(e)).round() as u32).min(511));
+    let e = ((peak.to_bits() >> 23) as i32 - 127 + 16).clamp(0, 31);
+    let step = 2f32.powi(e - 24);
+    let [r, g, b] = c.map(|c| ((c / step).round() as u32).min(511));
     r | g << 9 | b << 18 | (e as u32) << 27
 }
 

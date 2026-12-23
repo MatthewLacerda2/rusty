@@ -140,7 +140,7 @@ fn a_dropped_trace_stops_its_worker() {
             .probes
             .add_probe(Vec3::new(i as f32 * 0.001, 1.0, 0.0));
     }
-    let trace = super::ProbeTrace::start(&scene, &scene.probes).unwrap();
+    let trace = super::ProbeTrace::start(&scene, &scene.probes, None).unwrap();
     let progress = std::sync::Arc::downgrade(&trace.progress);
     drop(trace);
     assert!(progress.upgrade().is_none(), "the worker is gone");

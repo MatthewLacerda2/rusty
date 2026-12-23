@@ -88,6 +88,8 @@ mod buried_tests;
 #[cfg(test)]
 mod casting_tests;
 #[cfg(test)]
+mod coat_tests;
+#[cfg(test)]
 mod coverage_tests;
 #[cfg(test)]
 mod cutout_tests;

@@ -173,7 +173,7 @@ fn warn_missing_uvs(static_meshes: usize, lightmaps: usize) {
 pub const UNSAVED: &str = "save the scene before baking lightmaps";
 
 pub fn gather_bake_input(scene: &Scene) -> BakeScene {
-    let unread = crate::bake::paint::painted(scene, UnreadScene::for_lightmaps(scene));
+    let unread = crate::bake::paint::painted(scene, UnreadScene::for_lightmaps(scene), None);
     let read = unread.read(MAP_READS, &BakeProgress::default());
     read.expect("nothing cancels it")
 }

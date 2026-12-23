@@ -4,9 +4,16 @@ use rusty_lighting::lightmap::UnreadScene;
 use rusty_render::Renderer;
 use rusty_scene::Scene;
 
-/// A scene without a surface shader asks for no renderer.
-pub(super) fn painted(scene: &Scene, unread: UnreadScene) -> UnreadScene {
+/// On the `lent` renderer, else one of its own: a scene without a surface shader asks for none.
+pub(super) fn painted(
+    scene: &Scene,
+    unread: UnreadScene,
+    lent: Option<&mut Renderer>,
+) -> UnreadScene {
     unread.painted(|sheets| {
+        if let Some(renderer) = lent {
+            return Some(renderer.draw_meta(scene, sheets));
+        }
         let Some(mut renderer) = pollster::block_on(Renderer::new_headless(64, 64)) else {
             log::warn!(
                 "[Bake] no GPU/software adapter available: surface shaders bake as their \

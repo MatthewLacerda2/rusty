@@ -39,7 +39,7 @@ fn colours_keep_through_their_encoding() {
         let off = (back - c).abs().max_element();
         assert!(off <= c.max_element() / 511.0, "{c} {back}");
     }
-    assert_eq!(from_rgb9e5(rgb9e5(Vec3::splat(1e9))), Vec3::splat(MOST));
+    assert_eq!(from_rgb9e5(rgb9e5(Vec3::splat(1e9))), Vec3::splat(65408.0));
     assert_eq!(
         from_rgb9e5(rgb9e5(Vec3::new(f32::NAN, -1.0, 2.0))),
         Vec3::Z * 2.0

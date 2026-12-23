@@ -13,6 +13,7 @@ use super::report::{self, probes::Timeline};
 use super::steps::Stage;
 use glam::Vec3;
 use rusty_lighting::lightmap::{bake_probes, BakeProgress, ProbeLight, UnreadScene};
+use rusty_render::Renderer;
 use rusty_scene::lighting::probe::ProbeVolume;
 use rusty_scene::lighting::settings::BakeSettings;
 use rusty_scene::Scene;
@@ -27,9 +28,9 @@ struct Work {
 }
 
 impl Work {
-    fn of(scene: &Scene, volume: &ProbeVolume) -> Self {
+    fn of(scene: &Scene, volume: &ProbeVolume, lent: Option<&mut Renderer>) -> Self {
         Self {
-            input: painted(scene, UnreadScene::for_probes(scene)),
+            input: painted(scene, UnreadScene::for_probes(scene), lent),
             settings: scene.lighting_settings.lightmaps.sanitized(),
             positions: volume.probes().iter().map(|p| p.position).collect(),
         }
@@ -62,7 +63,7 @@ pub fn bake_scene_probes_at(
     }
     let mut times = Timeline::default();
     times.note(Stage::Light { done: 0, total });
-    let work = Work::of(scene, &scene.probes);
+    let work = Work::of(scene, &scene.probes, None);
     let run = |(p, _): &Counted| work.run(p).ok_or_else(|| "never cancelled".to_string());
     let light = watch(&(BakeProgress::default(), total as u64), read, log, run)?;
     write_light(&mut scene.probes, &light);
@@ -101,7 +102,11 @@ pub(super) struct ProbeTrace {
 }
 
 impl ProbeTrace {
-    pub(super) fn start(scene: &Scene, volume: &ProbeVolume) -> Result<Self, String> {
+    pub(super) fn start(
+        scene: &Scene,
+        volume: &ProbeVolume,
+        lent: Option<&mut Renderer>,
+    ) -> Result<Self, String> {
         let total = volume.probes().len();
         let progress = Arc::new(BakeProgress::default());
         let (sent, result) = mpsc::channel();
@@ -116,7 +121,7 @@ impl ProbeTrace {
             trace.light = Some(Vec::new());
             return Ok(trace);
         }
-        let work = Work::of(scene, volume);
+        let work = Work::of(scene, volume, lent);
         let run = move || {
             if let Some(light) = work.run(&progress) {
                 let _ = sent.send(light);

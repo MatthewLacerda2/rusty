@@ -64,7 +64,9 @@ pub fn mesh_print(
         surface(&mut shape, material);
         if let Some(m) = material {
             skin(&mut shape, m, &|p| part(p, &mesh));
-            shader(&mut shape, m, &|p| part(p, &mesh));
+            if !scene.world.has_light(id) {
+                shader(&mut shape, m, &|p| part(p, &mesh));
+            }
         }
     }
     Some(Print {
