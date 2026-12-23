@@ -122,8 +122,6 @@ mod pane_seen_tests;
 #[cfg(test)]
 mod pane_tests;
 #[cfg(test)]
-mod pane_thin_tests;
-#[cfg(test)]
 mod pass_tests;
 #[cfg(test)]
 mod pool_made_tests;

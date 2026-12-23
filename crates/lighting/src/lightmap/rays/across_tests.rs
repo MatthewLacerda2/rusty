@@ -2,9 +2,9 @@
 
 use glam::{EulerRot, Quat, Vec2, Vec3};
 
-use super::pane_tests::{pane, scene};
-use super::rays::Rays;
-use super::*;
+use super::super::input::BakeMesh;
+use super::super::pane_tests::{pane, scene};
+use super::Rays;
 
 /// Of white light, past one face.
 const ONCE: f32 = 0.6;

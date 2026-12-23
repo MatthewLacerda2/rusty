@@ -261,6 +261,8 @@ fn hit(mesh: &TriMesh, i: u32, ray: &Ray, reach: f32) -> Option<(f32, Vec3)> {
 }
 
 mod across;
+#[cfg(test)]
+mod across_tests;
 mod hook;
 mod skins;
 pub use hook::{cast, CastAnswer};
