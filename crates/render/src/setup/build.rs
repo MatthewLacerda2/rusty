@@ -110,11 +110,7 @@ impl GpuResources {
             device,
             gpu,
             &textures,
-            [
-                &camera_lighting_layout,
-                &shadows.layout,
-                &entity_bones_layout,
-            ],
+            [&camera_lighting_layout, &shadows.layout],
             &mut registry,
         );
         let ui = crate::ui::UiRenderer::new(device, gpu, &mut registry);
@@ -139,7 +135,7 @@ fn create_billboard_passes(
     device: &wgpu::Device,
     writes: crate::gpu::ops::Writes,
     textures: &Textures,
-    [camera_lighting_layout, shadow_layout, draw_layout]: [&wgpu::BindGroupLayout; 3],
+    [camera_lighting_layout, shadow_layout]: [&wgpu::BindGroupLayout; 2],
     registry: &mut ShaderRegistry,
 ) -> BillboardPasses {
     use crate::passes::particles::{ParticleRenderer, SharedLayouts};
@@ -161,7 +157,7 @@ fn create_billboard_passes(
         stand_ins: crate::passes::stand_ins::StandIns::new(
             device,
             registry,
-            [camera_lighting_layout, shadow_layout, draw_layout],
+            [camera_lighting_layout, shadow_layout],
         ),
         scene_depth_layout,
     }

@@ -68,7 +68,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   `OcclusionBinding::shadow_row` (the light's cell, culling nothing while a matching
   occluder casts no shadow) and only for a tile whose statics are drawn into it. A light
   inherits the camera's gap caveat, and a still light's cached tile keeps a shadow so lost
-  until it re-bakes.
+  until it re-bakes. **A streamed world's stand-ins are no `RenderObject`s** (`passes::stand_ins`): the scene pass draws them after the solids, writing their own depth, so no prepass, Hi-Z, shadow, ray tree or bake sees one.
 - **Then the GPU culls what is left by depth** (`passes::hiz`): a camera's draws are decided
   in this order: mask, LOD, frustum and size (`scene/cull.rs`), the PVS row, then its
   `occlusion` stage, which draws last frame's visible set's depth, builds the Hi-Z pyramid

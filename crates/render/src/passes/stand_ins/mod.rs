@@ -7,7 +7,7 @@ mod read;
 
 use std::sync::Arc;
 
-use crate::gpu::groups::Groups;
+use crate::gpu::groups;
 use crate::gpu::layout_entries::{sampler_entry, texture_entry};
 use crate::gpu::ops::{CountedDevice as _, CountedQueue as _};
 use crate::gpu::pipelines::LazyPipeline;
@@ -46,7 +46,7 @@ impl StandIns {
     pub(crate) fn new(
         device: &wgpu::Device,
         registry: &mut ShaderRegistry,
-        [global, scene, draw]: [&wgpu::BindGroupLayout; 3],
+        [global, scene]: [&wgpu::BindGroupLayout; 2],
     ) -> Self {
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("Stand-in Atlas Layout"),
@@ -56,14 +56,18 @@ impl StandIns {
                 sampler_entry(2),
             ],
         });
-        let groups = Groups {
-            global,
-            scene: Some(scene),
-            material: Some(&layout),
-            draw,
-        };
+        // The solid path's indices, with no per-draw group.
+        let mut bound = [None; groups::COUNT - 1];
+        bound[groups::GLOBAL as usize] = Some(global);
+        bound[groups::SCENE as usize] = Some(scene);
+        bound[groups::MATERIAL as usize] = Some(&layout);
+        let bound = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Stand-in Pipeline Layout"),
+            bind_group_layouts: &bound,
+            immediate_size: 0,
+        });
         let shader = registry.load(device, "stand_in.wgsl", "Stand-in Shader");
-        let pipelines = draw::pipelines(device, &shader, &groups.layout(device, "Stand-in Layout"));
+        let pipelines = draw::pipelines(device, &shader, &bound);
         let dark = device.counted_texture(&wgpu::TextureDescriptor {
             label: Some("Stand-in No Emission"),
             size: wgpu::Extent3d::default(),
@@ -171,3 +175,6 @@ impl Renderer {
         self.stand_ins.world = Some(world);
     }
 }
+
+#[cfg(test)]
+mod tests;
