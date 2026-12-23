@@ -97,7 +97,7 @@ impl<'a> CameraCtx<'a> {
             traces,
             ssil,
             volumetric,
-            lod: LodSelection::for_view(scene, cam, stack.view_mode),
+            lod: LodSelection::for_view(scene, cam, stack.view_mode, stack.output.is_some()),
             uniform: CameraUniform {
                 view_proj: view_proj.to_cols_array(),
                 camera_pos: cam.position.to_array(),
@@ -114,7 +114,7 @@ impl<'a> CameraCtx<'a> {
                 inv_view_proj: view_proj.inverse().to_cols_array(),
                 ssr: march,
                 ssil: [ssil.as_ref().map_or(0.0, |_| 1.0), 0.0, 0.0, 0.0],
-                lod: [shared.taa.mip_bias, 0.0, 0.0, 0.0],
+                lod: [shared.taa.mip_bias, shared.taa.pattern_shift, 0.0, 0.0],
                 volumetric: VolumetricPlan::camera_slot(plan),
                 view: [stack.view_mode.shader_id(), 0, 0, 0],
             },

@@ -42,7 +42,7 @@ struct CameraUniforms {
     // without SSR.
     ssr: vec4<f32>,
     ssil: vec4<f32>,
-    // x: log2(scene/output) under TAAU, else 0.
+    // x: log2(scene/output); y: dither shift.
     lod: vec4<f32>,
     volumetric: vec4<f32>,
     view: vec4<u32>,

@@ -2,19 +2,28 @@
 //! the fraction of the viewport the group's `size` covers. Below the last threshold the group is
 //! culled.
 //!
-//! Selection is **render-side only** (`render::lod`): the sim never reads the shown level, so
-//! determinism holds. Renderer entity ids follow the entity through prefab save / stamp
-//! (`EntityRefs`).
+//! Selection is **render-side only** (`render::lod`): the sim never reads the shown level.
 
 use serde::{Deserialize, Serialize};
 
 use crate::{EntityRefs, RefVisit};
+
+rusty_core::named_enum! {
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub enum LodFadeMode {
+        #[default]
+        None = "None",
+        CrossFade = "CrossFade",
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LodLevel {
     pub screen_height: f32,
     pub renderers: Vec<u32>,
+    /// Unity's `fadeTransitionWidth`: the share of the level's range it fades out over.
+    pub fade_width: f32,
 }
 
 impl Default for LodLevel {
@@ -22,8 +31,23 @@ impl Default for LodLevel {
         Self {
             screen_height: 0.01,
             renderers: Vec::new(),
+            fade_width: 0.1,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct LodShown {
+    /// `None`: culled.
+    pub level: Option<usize>,
+    pub fade: Option<LodFade>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LodFade {
+    pub to: Option<usize>,
+    /// The share left of the level fading out.
+    pub left: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -32,6 +56,7 @@ pub struct LodGroupComponent {
     pub levels: Vec<LodLevel>,
     /// Metres, before the entity's scale: the height whose on-screen fraction picks the level.
     pub size: f32,
+    pub fade_mode: LodFadeMode,
 }
 
 impl Default for LodGroupComponent {
@@ -41,10 +66,11 @@ impl Default for LodGroupComponent {
                 .into_iter()
                 .map(|screen_height| LodLevel {
                     screen_height,
-                    renderers: Vec::new(),
+                    ..LodLevel::default()
                 })
                 .collect(),
             size: 1.0,
+            fade_mode: LodFadeMode::default(),
         }
     }
 }
@@ -59,17 +85,44 @@ pub fn default_thresholds(count: usize) -> Vec<f32> {
 }
 
 impl LodGroupComponent {
-    /// The first level whose threshold `height` reaches, or `None` (culled) below the last.
+    /// `None` below the last level's threshold.
     pub fn level_at(&self, height: f32) -> Option<usize> {
         self.levels.iter().position(|l| height >= l.screen_height)
+    }
+
+    /// A threshold of 0 never culls, so never fades.
+    pub fn shown_at(&self, height: f32) -> LodShown {
+        let level = self.level_at(height);
+        let fade = level.and_then(|i| self.fade_at(i, height));
+        LodShown { level, fade }
+    }
+
+    fn fade_at(&self, i: usize, height: f32) -> Option<LodFade> {
+        if self.fade_mode == LodFadeMode::None {
+            return None;
+        }
+        let end = self.levels[i].screen_height;
+        let top = i
+            .checked_sub(1)
+            .map_or(1.0, |f| self.levels[f].screen_height);
+        let band = (top.min(1.0) - end) * self.levels[i].fade_width.clamp(0.0, 1.0);
+        let left = (height - end) / band;
+        // A NaN fades nothing.
+        if !(end > 0.0 && band > 0.0 && left < 1.0) {
+            return None;
+        }
+        let coarser = self.levels[i..].iter().position(|l| l.screen_height < end);
+        Some(LodFade {
+            to: coarser.map(|n| i + n),
+            left,
+        })
     }
 
     pub fn renderers(&self) -> impl Iterator<Item = u32> + '_ {
         self.levels.iter().flat_map(|l| l.renderers.iter().copied())
     }
 
-    /// Whether `pointer` is `/levels/<n>/renderers/<m>`, how prefab write-back finds entity-id
-    /// leaves.
+    /// Whether `pointer` is `/levels/<n>/renderers/<m>`.
     pub fn is_ref_pointer(pointer: &str) -> bool {
         let parts: Vec<&str> = pointer.split('/').collect();
         let index = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
@@ -127,10 +180,53 @@ mod tests {
                 .map(|(i, &screen_height)| LodLevel {
                     screen_height,
                     renderers: vec![i as u32 + 10],
+                    fade_width: 0.5,
                 })
                 .collect(),
-            size: 1.0,
+            ..Default::default()
         }
+    }
+
+    fn fading(thresholds: &[f32]) -> LodGroupComponent {
+        LodGroupComponent {
+            fade_mode: LodFadeMode::CrossFade,
+            ..group(thresholds)
+        }
+    }
+
+    #[test]
+    fn a_level_fades_into_the_next_over_the_end_of_its_range() {
+        let g = fading(&[0.5, 0.25]);
+        assert_eq!(g.shown_at(0.8).fade, None, "above LOD0's band, 0.5 to 0.75");
+        let at = |h| g.shown_at(h).fade.map(|f| (f.to, f.left));
+        assert_eq!(at(0.625), Some((Some(1), 0.5)));
+        assert_eq!(at(0.5), Some((Some(1), 0.0)), "gone where LOD1 takes over");
+        assert_eq!(at(0.45), None, "LOD1 alone");
+        assert_eq!(at(0.3125), Some((None, 0.5)), "the last fades to nothing");
+        assert_eq!(g.shown_at(0.2), LodShown::default(), "culled");
+        let off = group(&[0.5, 0.25]);
+        assert_eq!(off.shown_at(0.625).fade, None, "off by default");
+    }
+
+    #[test]
+    fn a_level_with_no_range_or_no_end_never_fades() {
+        assert_eq!(fading(&[0.0]).shown_at(0.001).fade, None, "never culled");
+        let twin = fading(&[0.5, 0.5, 0.1]);
+        let to = twin.shown_at(0.6).fade.and_then(|f| f.to);
+        assert_eq!(to, Some(2), "LOD1 is never shown, so LOD0 fades into LOD2");
+        assert_eq!(fading(&[2.0]).shown_at(2.0).fade, None, "past the screen");
+        let mut g = fading(&[0.5, 0.1]);
+        for width in [0.0, -1.0, f32::NAN] {
+            g.levels[0].fade_width = width;
+            assert_eq!(g.shown_at(0.5).fade, None, "a width of {width}");
+        }
+        g.levels[0].fade_width = 9.0;
+        assert_eq!(
+            g.shown_at(0.75).fade.map(|f| f.left),
+            Some(0.5),
+            "held to 1"
+        );
+        assert_eq!(fading(&[]).shown_at(0.5), LodShown::default());
     }
 
     #[test]

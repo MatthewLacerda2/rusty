@@ -1,5 +1,5 @@
 #import common::{DecalSurface, VertexInput, blend_joints, cluster_index, local_light_radiance}
-#import forward::bindings::{bones, camera, cluster_lights, cluster_ranges, decals, draw, instances, lighting, local_lights, material, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, vertex_to_world, vertex_to_world_prev}
+#import forward::bindings::{bones, camera, cluster_lights, cluster_ranges, decals, draw, instances, lighting, lod_fade_of, local_lights, material, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, vertex_to_world, vertex_to_world_prev}
 #import lighting::ssr_surface
 #import forward::transparent
 #import forward::layers
@@ -13,6 +13,7 @@
 #import forward::facing::{facing_normal, facing_tangent, seen_from_behind}
 #import forward::lightmap::indirect_diffuse
 #import forward::motion::{motion_texel}
+#import forward::{cutout, lod_fade}
 #import forward::surface_vertex::{SurfaceVertex, world_vertex}
 #import forward::shadow_caster::{casters, clip_caster, shadow_light}
 
@@ -22,7 +23,7 @@ struct VertexOutput {
     @location(1) world_normal: vec3<f32>,
     @location(2) tex_coords: vec2<f32>,
     @location(3) world_tangent: vec4<f32>,
-    @location(4) @interpolate(flat) instance: vec3<u32>,
+    @location(4) @interpolate(flat) instance: vec4<u32>,
     @location(5) lightmap_uv: vec2<f32>,
     @location(6) color: vec4<f32>,
 };
@@ -46,7 +47,7 @@ fn forward_vertex(model: VertexInput, instance: u32) -> VertexOutput {
     // which primed passes test nearer-or-equal (`render::gpu::depth`).
     out.clip_position = camera.view_proj * vec4<f32>(moved.position, world_pos.w);
     let drawn = instances[instance];
-    out.instance = vec3<u32>(drawn.object, drawn.reflection_probe, drawn.proxy_volume);
+    out.instance = vec4<u32>(drawn.object, drawn.reflection_probe, drawn.proxy_volume, lod_fade_of(drawn.motion));
     let st = objects[drawn.object].lightmap_st;
     out.lightmap_uv = view_mode::lightmap_uv(model.lightmap_uv * st.xy + st.zw, model.lightmap_uv);
     out.color = model.color;
@@ -58,15 +59,12 @@ fn surface_vertex(v: SurfaceVertex, time: f32) -> SurfaceVertex {
 }
 
 fn prepass_clip(in: VertexOutput) {
-    let m = material();
-    var alpha = m.color_tint.a * in.color.a;
-    if (m.use_texture == 1u) {
-        let maps = mapping::coords(in.tex_coords, in.world_position, normalize(in.world_normal));
-        alpha *= mapping::sample(t_diffuse, s_diffuse, maps).a;
-    }
-    if (m.use_cutout == 1u && alpha < m.alpha_cutoff) {
-        discard;
-    }
+    cutout::clip(in.tex_coords, in.world_position, in.world_normal, in.color.a);
+    fade_clip(in);
+}
+
+fn fade_clip(in: VertexOutput) {
+    lod_fade::clip(in.instance.w, in.clip_position.xy, camera.lod.y);
 }
 
 @fragment
@@ -93,13 +91,14 @@ fn vs_shadow(model: VertexInput, @builtin(instance_index) instance: u32) -> Vert
     out.world_position = moved.position;
     out.world_normal = moved.normal;
     out.tex_coords = model.tex_coords;
-    out.instance = vec3<u32>(instance, 0u, 0u);
+    out.instance = vec4<u32>(instance, 0u, 0u, caster.lod_fade);
     out.color = model.color;
     return out;
 }
 
 fn shadow_clip(in: VertexOutput) {
     clip_caster(casters[in.instance.x], in.tex_coords, in.world_position, in.world_normal, in.color.a);
+    lod_fade::clip(in.instance.w, in.clip_position.xy, 0.0);
 }
 
 @fragment
@@ -126,12 +125,18 @@ fn fs_gizmo_vertex(in: VertexOutput) -> @location(0) vec4<f32> {
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return with_ssil_share(transparent::finite_hdr(surface_color(in)));
+    return shaded(in);
+}
+
+fn shaded(in: VertexOutput) -> vec4<f32> {
+    let color = with_ssil_share(transparent::finite_hdr(surface_color(in)));
+    fade_clip(in);
+    return color;
 }
 
 @fragment
 fn fs_transparent(in: VertexOutput) -> transparent::ReactiveTargets {
-    return transparent::reactive_targets(with_ssil_share(transparent::finite_hdr(surface_color(in))));
+    return transparent::reactive_targets(shaded(in));
 }
 
 struct VelocityVertex {
@@ -140,7 +145,7 @@ struct VelocityVertex {
     @location(1) world_normal: vec3<f32>,
     @location(2) tex_coords: vec2<f32>,
     @location(3) world_tangent: vec4<f32>,
-    @location(4) @interpolate(flat) instance: vec3<u32>,
+    @location(4) @interpolate(flat) instance: vec4<u32>,
     @location(5) lightmap_uv: vec2<f32>,
     @location(6) clip_now: vec4<f32>,
     @location(7) clip_prev: vec4<f32>,
@@ -175,7 +180,7 @@ fn velocity_targets(in: VelocityVertex) -> VelocityTargets {
         in.clip_position, in.world_position, in.world_normal, in.tex_coords,
         in.world_tangent, in.instance, in.lightmap_uv, in.color,
     );
-    return VelocityTargets(with_ssil_share(transparent::finite_hdr(surface_color(v))), velocity_texel(in));
+    return VelocityTargets(shaded(v), velocity_texel(in));
 }
 
 fn velocity_texel(in: VelocityVertex) -> vec4<f32> {
@@ -190,6 +195,7 @@ struct DepthPostpassTargets {
 
 @fragment
 fn fs_depth_postpass(in: VelocityVertex) -> DepthPostpassTargets {
+    lod_fade::clip(in.instance.w, in.clip_position.xy, camera.lod.y);
     return DepthPostpassTargets(velocity_texel(in));
 }
 
@@ -218,6 +224,7 @@ fn fs_ssr_transparent(in: VertexOutput) -> @location(0) vec4<f32> {
     if (material().transmission.w > 0.0) {
         N = faceForward(N, -l.V, N);
     }
+    fade_clip(in);
     return ssr_rays::surface_texel(in.world_position, N, b.geometric, l.surface.roughness);
 }
 
@@ -235,7 +242,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     let maps = b.maps;
     if (m.is_lit == 0u) {
         if (view_mode::debug_view()) {
-            return transparent::debug_composite(view_mode::unlit(base_color.rgb, geometric, in.world_position, maps, in.instance, in.lightmap_uv), base_color.a, false, vec3<f32>(0.0), in.world_position, geometric, in.clip_position.xy);
+            return transparent::debug_composite(view_mode::unlit(base_color.rgb, geometric, in.world_position, maps, in.instance.xyz, in.lightmap_uv), base_color.a, false, vec3<f32>(0.0), in.world_position, geometric, in.clip_position.xy);
         }
         return vec4<f32>(transparent::fogged(base_color.rgb, in.world_position), base_color.a);
     }
@@ -273,7 +280,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
 
     let lightmap_page = objects[in.instance.x].lightmap_page;
     // E / π, whichever source lights it (`probe_irradiance` alone returns E).
-    let indirect = indirect_diffuse(in.world_position, in.lightmap_uv, in.instance, lightmap_lod, behind, N, geometric, V, F0, F90, roughness);
+    let indirect = indirect_diffuse(in.world_position, in.lightmap_uv, in.instance.xyz, lightmap_lod, behind, N, geometric, V, F0, F90, roughness);
     let ambient_irradiance = indirect.light.irradiance;
     let ao = min(ambient_occlusion(in.clip_position.xy), mapping::occlusion(maps)) * surface.occlusion;
     // The diffuse share is URP's `albedo * oneMinusReflectivity`: what the environment
@@ -336,7 +343,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
         emissive *= mapping::sample(t_emissive, s_emissive, maps).rgb;
     }
     if (view_mode::debug_view()) {
-        let value = view_mode::lit(surface, N, V, emissive, ao, direct, indirect_light + reflection, indirect.source, range.y, in.world_position, maps, in.instance, in.lightmap_uv);
+        let value = view_mode::lit(surface, N, V, emissive, ao, direct, indirect_light + reflection, indirect.source, range.y, in.world_position, maps, in.instance.xyz, in.lightmap_uv);
         return transparent::debug_composite(value, base_color.a, white, env_brdf, in.world_position, N, in.clip_position.xy);
     }
     lighting_color += emissive;

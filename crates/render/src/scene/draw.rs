@@ -6,7 +6,7 @@ use crate::draw::batch::DrawItem;
 use crate::draw::proxy_volume;
 use crate::draw::visibility::{CameraCulls, ViewCull};
 use crate::gpu::draw_buffers::{push_palette, JointMatrix};
-use crate::lod::{packed_proxy, LodSelection};
+use crate::lod::{packed_motion, packed_proxy, LodSelection};
 use crate::motion::{track, MotionHistory};
 use crate::{InstanceData, Renderer};
 use rusty_scene::Scene;
@@ -119,11 +119,15 @@ impl Renderer {
             let pose = (object.world, palette);
             track(history, id, pose, out.joints, &mut instance);
         }
+        let fade = out.lod.fade(id);
+        instance.motion = packed_motion(instance.motion, fade);
         let depth = view_depth(centre, eye.0, eye.1);
         for slot in &object.slots {
             let item = DrawItem {
                 key: crate::draw::batch::BatchKey {
                     bone_base,
+                    // A depth-only pipeline has no fragment stage to drop the pixels in.
+                    depth_only: slot.key.depth_only && fade == 0,
                     ..slot.key
                 },
                 instance,

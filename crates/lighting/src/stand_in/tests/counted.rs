@@ -36,9 +36,14 @@ fn an_lod_group_counts_its_finest_level_alone() {
         ..Default::default()
     };
     let levels = vec![level(near), level(far)];
-    scene
-        .world
-        .set_lod_group(group, Some(LodGroupComponent { levels, size: 4.0 }));
+    scene.world.set_lod_group(
+        group,
+        Some(LodGroupComponent {
+            levels,
+            size: 4.0,
+            ..Default::default()
+        }),
+    );
     let g = made(&scene).expect("a stand-in");
     assert_eq!(bounds(&g), (Vec3::ZERO, Vec3::splat(4.0)));
 }

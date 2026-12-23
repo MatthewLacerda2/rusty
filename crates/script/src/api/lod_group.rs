@@ -5,14 +5,15 @@ use mlua::{Lua, Table};
 use super::{put, Reg};
 use crate::api::entity_arg::EntityArg;
 use crate::api::ApiCell;
-use rusty_components::LodGroupComponent;
+use rusty_components::{LodFadeMode, LodGroupComponent};
 use rusty_edit::authoring::rendering::lod_group as ops;
 use rusty_scene::Scene;
 
 pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     let t = lua.create_table().map_err(|e| e.to_string())?;
     register_group(lua, &t, scene)?;
-    register_levels(lua, &t, scene)?;
+    register_levels(lua, &t, scene.clone())?;
+    register_fade(lua, &t, scene)?;
     lua.globals().set("LODGroup", t).map_err(|e| e.to_string())
 }
 
@@ -86,4 +87,34 @@ fn register_levels(lua: &mlua::Lua, t: &Table, scene: ApiCell<Scene>) -> Reg {
         Ok(())
     });
     put(t, "SetRenderers", f)
+}
+
+fn register_fade(lua: &mlua::Lua, t: &Table, scene: ApiCell<Scene>) -> Reg {
+    let f = lua.create_function(move |lua, id: EntityArg| {
+        Ok(get(&*scene.get(lua)?, id.read()).map(|g| g.fade_mode.name()))
+    });
+    put(t, "GetFadeMode", f)?;
+    let f = lua.create_function(move |lua, (id, name): (EntityArg, String)| {
+        let id = id.live("LODGroup", "SetFadeMode")?;
+        let mode = LodFadeMode::parse(&name).ok_or_else(|| {
+            let names = LodFadeMode::names();
+            mlua::Error::RuntimeError(format!("unknown fade mode '{name}' ({names})"))
+        })?;
+        set(&*scene.get(lua)?, id, |g| ops::set_fade_mode(g, mode));
+        Ok(())
+    });
+    put(t, "SetFadeMode", f)?;
+    let f = lua.create_function(move |lua, (id, level): (EntityArg, usize)| {
+        let g = get(&*scene.get(lua)?, id.read());
+        Ok(g.and_then(|g| g.levels.get(level).map(|l| l.fade_width)))
+    });
+    put(t, "GetLevelFadeWidth", f)?;
+    let f = lua.create_function(move |lua, (id, level, w): (EntityArg, usize, f32)| {
+        let id = id.live("LODGroup", "SetLevelFadeWidth")?;
+        set(&*scene.get(lua)?, id, |g| {
+            ops::set_level_fade_width(g, level, w)
+        });
+        Ok(())
+    });
+    put(t, "SetLevelFadeWidth", f)
 }

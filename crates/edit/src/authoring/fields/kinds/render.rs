@@ -93,6 +93,7 @@ inspect! {
     LodGroupComponent => lod_group, lod_group_mut, &[
         with!("levels", |g, v: Vec<LodLevel>| set_levels(g, v)),
         op!("size", lod::set_size),
+        op!("fade_mode", lod::set_fade_mode),
     ];
     LightProbeProxyVolumeComponent => light_probe_proxy_volume, light_probe_proxy_volume_mut, &[
         op!("bounds_mode", lppv::set_bounds_mode),
@@ -130,6 +131,7 @@ fn set_levels(g: &mut LodGroupComponent, levels: Vec<LodLevel>) {
         lod::set_level_height(g, i, level.screen_height);
     }
     for (i, level) in levels.into_iter().enumerate() {
+        lod::set_level_fade_width(g, i, level.fade_width);
         lod::set_renderers(g, i, level.renderers);
     }
 }

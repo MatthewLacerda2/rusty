@@ -1,7 +1,9 @@
 //! Screen heights never increase from one level to the next: a level whose threshold rose above its
 //! finer neighbour's could never be shown.
 
-use rusty_components::rendering::lod_group::{default_thresholds, LodGroupComponent, LodLevel};
+use rusty_components::rendering::lod_group::{
+    default_thresholds, LodFadeMode, LodGroupComponent, LodLevel,
+};
 use rusty_scene::rules::sanitize::{at_least, clamped, finite_or, unit};
 
 /// Metres: a zero size would make every level cull.
@@ -28,6 +30,16 @@ pub fn set_level_height(g: &mut LodGroupComponent, level: usize, height: f32) {
     g.levels[level].screen_height = clamped(height, coarser.min(finer), finer);
 }
 
+pub fn set_fade_mode(g: &mut LodGroupComponent, mode: LodFadeMode) {
+    g.fade_mode = mode;
+}
+
+pub fn set_level_fade_width(g: &mut LodGroupComponent, level: usize, width: f32) {
+    if let Some(l) = g.levels.get_mut(level) {
+        l.fade_width = unit(finite_or(width, l.fade_width));
+    }
+}
+
 pub fn set_renderers(g: &mut LodGroupComponent, level: usize, renderers: Vec<u32>) {
     if let Some(l) = g.levels.get_mut(level) {
         l.renderers = renderers;
@@ -41,7 +53,7 @@ pub fn add_level(g: &mut LodGroupComponent) -> usize {
     };
     g.levels.push(LodLevel {
         screen_height,
-        renderers: Vec::new(),
+        ..LodLevel::default()
     });
     g.levels.len() - 1
 }
@@ -60,6 +72,7 @@ mod tests {
         LodLevel {
             screen_height,
             renderers: renderers.to_vec(),
+            ..Default::default()
         }
     }
 
@@ -76,6 +89,20 @@ mod tests {
         set_level_height(&mut g, 7, 0.5);
         set_level_height(&mut g, 0, f32::NAN);
         assert_eq!(g.levels[0].screen_height, 0.6);
+    }
+
+    #[test]
+    fn a_fade_width_is_a_share_of_its_level() {
+        let mut g = LodGroupComponent::default();
+        set_level_fade_width(&mut g, 1, 3.0);
+        set_level_fade_width(&mut g, 9, 0.5);
+        assert_eq!(g.levels[1].fade_width, 1.0);
+        set_level_fade_width(&mut g, 1, f32::NAN);
+        assert_eq!(g.levels[1].fade_width, 1.0);
+        set_level_fade_width(&mut g, 1, -1.0);
+        assert_eq!(g.levels[1].fade_width, 0.0);
+        set_fade_mode(&mut g, LodFadeMode::CrossFade);
+        assert_eq!(g.fade_mode, LodFadeMode::CrossFade);
     }
 
     #[test]

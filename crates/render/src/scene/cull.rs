@@ -126,6 +126,7 @@ impl<'a> Cull<'a, '_> {
         let mut listed = Vec::new();
         for (id, o) in itemised
             .chain(lod.levelled())
+            .chain(lod.fading())
             .filter_map(|id| self.object(id))
         {
             if let Some(row) = self.row_of(o.slot) {

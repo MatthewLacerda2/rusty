@@ -117,9 +117,14 @@ fn gpu_a_static_prop_moved_out_of_view_or_hidden_by_its_lod_is_culled_as_the_wal
     let level = |screen_height, renderers| rusty_components::LodLevel {
         screen_height,
         renderers,
+        ..Default::default()
     };
     let levels = vec![level(2.0, vec![grouped]), level(0.0, vec![])];
-    let lod = rusty_components::LodGroupComponent { levels, size: 1.0 };
+    let lod = rusty_components::LodGroupComponent {
+        levels,
+        size: 1.0,
+        ..Default::default()
+    };
     scene.world.set_lod_group(group, Some(lod));
     r.extract_scene(&scene);
     tree_equals_walk(&r, &scene).unwrap();
