@@ -1,4 +1,5 @@
 mod atlas;
+mod boxed;
 mod counted;
 mod shape;
 
