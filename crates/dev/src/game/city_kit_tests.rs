@@ -58,6 +58,7 @@ fn every_building_of_the_kit_is_solid() {
         let out = rusty_test_support::temp::dir().join("city_solid");
         scenes(&out, &["buildings=nolan"]);
         let opened = rusty_core::project::open(&out, Access::Run).unwrap();
+        // lint: allow(test-user-workspace) the project is the one this test generates, in its temp dir
         let run = crate::scenario::run(
             &out.join("scenarios/solid.lua"),
             &out.join("cache/test/solid"),
