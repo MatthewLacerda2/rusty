@@ -48,6 +48,13 @@ pub fn triangles(scene: &BakeScene) -> Vec<Tri> {
     soup(scene).0
 }
 
+fn skin_of(mesh: &BakeMesh, first: u32, skins: &mut Vec<TriSkin>) -> u32 {
+    TriSkin::of(mesh, first).map_or(NO_SKIN, |s| {
+        skins.push(s);
+        skins.len() as u32 - 1
+    })
+}
+
 fn soup(scene: &BakeScene) -> (Vec<Tri>, Vec<TriSkin>) {
     let (mut tris, mut skins) = (Vec::new(), Vec::new());
     for (m, mesh) in scene.meshes.iter().enumerate() {
@@ -61,10 +68,7 @@ fn soup(scene: &BakeScene) -> (Vec<Tri>, Vec<TriSkin>) {
                 continue;
             }
             let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize]);
-            let skin = TriSkin::of(mesh, first).map_or(NO_SKIN, |s| {
-                skins.push(s);
-                skins.len() as u32 - 1
-            });
+            let skin = skin_of(mesh, first, &mut skins);
             tris.push(Tri {
                 glows,
                 filters: tints && seen,
@@ -81,6 +85,25 @@ fn soup(scene: &BakeScene) -> (Vec<Tri>, Vec<TriSkin>) {
 impl Rays {
     pub(crate) fn of(scene: &BakeScene) -> Self {
         let (tris, skins) = soup(scene);
+        Self::with_skins(tris, skins)
+    }
+
+    /// What a camera sees, each triangle `seen`, a pane's too.
+    pub(crate) fn drawn(scene: &BakeScene) -> Self {
+        let (mut tris, mut skins) = (Vec::new(), Vec::new());
+        let visible = |(_, mesh): &(usize, &BakeMesh)| mesh.cast_shadows.is_visible();
+        for (m, mesh) in scene.meshes.iter().enumerate().filter(visible) {
+            for (k, t) in mesh.indices.chunks_exact(3).enumerate() {
+                let first = (k * 3) as u32;
+                let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize]);
+                let tri = Tri::new(a, b, c, m as u32, first);
+                let area = tri.normal().length_squared();
+                if area.is_finite() && area > 0.0 {
+                    let skin = skin_of(mesh, first, &mut skins);
+                    tris.push(Tri { skin, ..tri });
+                }
+            }
+        }
         Self::with_skins(tris, skins)
     }
 

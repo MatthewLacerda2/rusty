@@ -20,7 +20,13 @@ pub(crate) const DISOCCLUSION_FULL: f32 = 0.25;
 /// times its recurring flicker at anti-flicker 1.
 pub(crate) const FLICKER_DECAY: f32 = 0.9;
 pub(crate) const FLICKER_HOLD: f32 = 4.0;
+pub(crate) const LOCK_FRAMES: u32 = 8;
+pub(crate) const LOCK_MOST: u32 = 14;
+pub(crate) const LOCK_DRIFT: f32 = 0.1;
 
+const _: () = assert!(
+    LOCK_FRAMES <= LOCK_MOST && LOCK_FRAMES.is_multiple_of(2) && LOCK_MOST.is_multiple_of(2)
+);
 const _: () = assert!(STILL_PIXELS < MOVING_PIXELS);
 const _: () = assert!(DISOCCLUSION_START < DISOCCLUSION_FULL);
 const _: () = assert!(FRAME_INFLUENCE < MOVING_FRAME_INFLUENCE && MOVING_FRAME_INFLUENCE <= 1.0);
@@ -92,10 +98,17 @@ pub(crate) fn levels(quality: rusty_components::TaaQuality) -> [f32; 4] {
     }
 }
 
+pub(crate) fn lock_frames(phases: u32) -> u32 {
+    match phases {
+        super::jitter::SEQUENCE => LOCK_FRAMES,
+        cycle => (cycle & !1).min(LOCK_MOST),
+    }
+}
+
 impl TaaParams {
     pub(super) fn new(
         (size, scene): ((u32, u32), (u32, u32)),
-        (history, jitter, reactive): (bool, Vec2, bool),
+        (history, jitter, reactive, phases): (bool, Vec2, bool, u32),
         tune: TaaTune,
         lenses: [[f32; 4]; MAX_CAMERAS],
     ) -> Self {
@@ -120,7 +133,12 @@ impl TaaParams {
                 DISOCCLUSION_START,
                 DISOCCLUSION_FULL,
             ],
-            flicker: [FLICKER_DECAY, FLICKER_HOLD * tune.anti_flicker, 0.0, 0.0],
+            flicker: [
+                FLICKER_DECAY,
+                FLICKER_HOLD * tune.anti_flicker,
+                lock_frames(phases) as f32,
+                LOCK_DRIFT,
+            ],
             lenses,
         }
     }
@@ -133,6 +151,9 @@ impl TaaParams {
         if !rules.reveal {
             self.rejection[2..4].copy_from_slice(&[1e30, 2e30]);
         }
+        if !rules.locks {
+            self.flicker[2] = 0.0;
+        }
         self
     }
 }
@@ -142,6 +163,7 @@ impl TaaParams {
 pub(crate) struct Rules {
     pub moving: bool,
     pub reveal: bool,
+    pub locks: bool,
 }
 
 #[cfg(test)]
@@ -150,6 +172,7 @@ impl Default for Rules {
         Self {
             moving: true,
             reveal: true,
+            locks: true,
         }
     }
 }

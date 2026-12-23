@@ -11,7 +11,7 @@ mod streamer;
 mod tick;
 
 pub use manifest::{Piece, WorldManifest};
-pub use stand_in::StandIn;
+pub use stand_in::{Atlas, StandIn};
 pub use streamer::Streaming;
 
 #[cfg(test)]

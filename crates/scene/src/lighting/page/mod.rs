@@ -33,9 +33,18 @@ pub fn levels(page: &[Vec3], edge: u32) -> Vec<Vec<Vec3>> {
     chain(page, edge)
 }
 
+/// Down to one block.
+pub fn all_levels(page: &[Vec3], edge: u32) -> Vec<Vec<Vec3>> {
+    chain_of(page, edge, lightmap_page::max_levels(edge))
+}
+
 fn chain<T: Texel>(page: &[T], edge: u32) -> Vec<Vec<T>> {
+    chain_of(page, edge, level_count(edge))
+}
+
+fn chain_of<T: Texel>(page: &[T], edge: u32, count: u32) -> Vec<Vec<T>> {
     let mut chain = vec![page.to_vec()];
-    for l in 1..level_count(edge) {
+    for l in 1..count {
         let parent = &chain[l as usize - 1];
         chain.push(half(parent, edge >> (l - 1)));
     }

@@ -107,7 +107,7 @@ pub struct CameraComponent {
     pub taa_mip_bias: f32,
     #[serde(default)]
     pub taa_contrast_adaptive_sharpening: f32,
-    /// HDRP's TAA *Anti-Flicker*, `0`..`1`; `0` is URP's resolve exactly (`docs/api/Graphics.md`).
+    /// HDRP's TAA *Anti-Flicker*, `0`..`1`; `0` holds nothing (`docs/api/Graphics.md`).
     #[serde(default = "default_taa_anti_flicker")]
     pub taa_anti_flicker: f32,
     #[serde(default)]
