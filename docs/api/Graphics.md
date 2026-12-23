@@ -1015,6 +1015,9 @@ one or many (a 0.3-pixel line lit to 20 every 6 frames is at most 1.4 times as b
 between flashes as with no locks; lavapipe), and a light switched on earns its hold anew.
 A dark line that stands off what is behind it by about 1 % of its distance (a cable 5 cm
 off a wall 5 m away) also goes dark with each flash of automatic fire.
+**What is not kept:** a thin bright line on or beside a depth edge (an LED strip flush on a
+bar's front edge, one within a pixel or so of a pillar's outline) does not keep its lock, so
+it looks as it does without locks: dim, with little bloom, and broken up when upscaled.
 **What still glows:** a line lit again and again that, unlit, is within 2× of the brightness
 of a surface it lies closer to than that, since nothing then shows it is there: lit to 20
 every 6 frames, it stays between about 1 and 4 from the third flash on. A line a third of a
