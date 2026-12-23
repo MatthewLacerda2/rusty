@@ -3,7 +3,7 @@
 //! camera does cull: the test reads the depth that camera drew.
 
 pub(crate) mod clusters;
-mod counters;
+pub(crate) mod counters;
 mod cull;
 mod drawn;
 pub(crate) mod pyramid;

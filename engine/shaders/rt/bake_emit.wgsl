@@ -8,6 +8,7 @@
 #import rt::bake::bake_runs
 #import rt::bake_cut::{cut_open, CUT_NONE}
 #import rt::bake_light::{bake_luminance, LAMP_EMIT_OFFSET}
+#import lighting::ambient::poles_incoming
 #import lighting::falloff::FALLOFF_EPSILON_SQ
 #import lighting::sh::sh_basis
 
@@ -85,12 +86,7 @@ fn bake_sky(dir: vec3<f32>) -> vec3<f32> {
             out += sources.sky[i].xyz * basis[i];
         }
     } else {
-        let equator = sources.sky[0].xyz;
-        let odd = sources.sky[1].xyz;
-        let kink = sources.sky[2].xyz;
-        let y = dir.y;
-        let p2 = 1.5 * y * y - 0.5;
-        out = equator + kink * 0.5 + odd * (1.5 * y) + kink * (2.5 * p2);
+        out = poles_incoming(sources.sky[0].xyz, sources.sky[1].xyz, sources.sky[2].xyz, dir.y);
     }
     return max(out, vec3<f32>(0.0));
 }

@@ -12,6 +12,7 @@ pub mod lens;
 pub mod lens_flare;
 pub mod ssil;
 pub mod ssr;
+pub mod surface_cache;
 pub mod volume;
 pub mod volumetric_fog;
 
@@ -35,6 +36,7 @@ pub const EFFECTS: &[Effect] = &[
     lift_gamma_gain::EFFECT,
     ssil::EFFECT,
     ssr::EFFECT,
+    surface_cache::EFFECT,
     tonemapping::EFFECT,
     vignette::EFFECT,
     volumetric_fog::EFFECT,

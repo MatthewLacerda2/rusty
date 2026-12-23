@@ -122,6 +122,7 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.GetSsrTraceDynamicObjects` / `SetSsrTraceDynamicObjects` | `()` / `(bool)` | `bool`: whether the `Custom` quality's `"Mixed"` rays also hit rigid moving objects (**default `true`**, as at every level of the seeded presets; see *Screen-space reflections*) |
 | `Graphics.GetSsrTraceResolutionDivisor` / `SetSsrTraceResolutionDivisor` | `()` / `(n)` | `number`: the `Custom` quality's divisor of the march's resolution `"Mixed"`'s rays trace at (1 full, 2 half; clamped 1–4, **default `2`**) |
 | `Graphics.GetSsrTracing` / `SetSsrTracing` | `()` / `(name)` | HDRP's *Tracing*: `"RayMarching"` (**default**) marches the screen alone; `"Mixed"` also traces a ray against the scene, moving objects included, where the march misses (names are case-insensitive, an unknown one raises an error listing them; see *Screen-space reflections*) |
+| `Graphics.GetSurfaceCacheActive` / `SetSurfaceCacheActive` | `()` / `(bool)` | `bool`: surface cache global illumination, which lights nothing yet (**default `false`**; see *Surface cache global illumination*) |
 | `Graphics.GetTaaActive` / `SetTaaActive` | `()` / `(bool)` | `bool` (**default `false`**; `false` with no screen camera; see *TAA*) |
 | `Graphics.GetTaaAntiFlicker` / `SetTaaAntiFlicker` | `()` / `(value)` | `number`: HDRP's *Anti-Flicker*, how far a still pixel blinking under the jitter holds its history (clamped 0–1, **default `0.5`**, HDRP's; `0` is URP's resolve; see *TAA*, *Anti-Flicker* for what it softens) |
 | `Graphics.GetTaaBaseBlendFactor` / `SetTaaBaseBlendFactor` | `()` / `(value)` | `number`: URP's *Base Blend Factor*, the history's share for a still pixel (frame influence is `1 - base`; clamped 0.6–0.98, **default `0.9`**; see *TAA*) |
@@ -399,6 +400,42 @@ the seeded `Medium` preset gathers 6, 8 or 12 samples at half resolution at its
 and 12 at half, 16 at full), and `Custom` gathers `samples` at `resolution_divisor`.
 The player's `ssil` option gates it.
 Tween paths: `Graphics.ssil.intensity`, `Graphics.ssil.radius`.
+
+<!-- effect: surface_cache -->
+#### Surface cache global illumination
+**Surface cache global illumination** (Unity 6.7's, for URP) is diffuse light that bounces
+with no bake, for a scene too big to bake. It is **off by default and unfinished: on, it
+gathers its light but nothing is lit by it yet**, so the frame is the one it draws off. The
+`"SurfaceCache"` view mode (`Camera.md`) shows what it holds.
+
+The surfaces the camera sees are divided into **patches**: a patch is one side (of six) of
+one half-metre cell of a grid over the 32 m around the camera. A pixel of each 8×8 tile asks
+for its patch each frame, so a surface that comes into view is wholly patched within 64
+frames, and one of many pixels at once. Each patch traces four rays a frame over its
+hemisphere and blends what they bring into the light it keeps, a tenth of it new each
+frame, so a light put out is 95% gone in half a second at 60 frames a second.
+
+A ray that lands on a surface brings back **one bounce**: what the directional lights
+(shadowed by a ray each) and the surface's own glow send. An unlit surface sends its
+colour. A surface with a lightmap sends what its page holds, the lamps baked into it
+included. Point, spot and area lights that are not baked send nothing yet, nor does light
+that bounced twice. A ray that meets nothing brings the scene's ambient from that direction,
+so an open floor keeps the ambient it would take anyway. Only opaque, **static** objects are
+hit, whatever SSR's *Mixed* tracing hits. The rays go through the GPU's ray tracing hardware
+where it has it, else through a shader, to the same light.
+
+The pool holds 16,384 patches. One no camera has seen for 240 frames is given up; with the
+pool full, the longest unseen goes first, and a view that needs more than the pool holds
+leaves the rest of its surfaces without. The patches move with a floating-origin shift, and
+a new scene, Play, Stop or a resized window starts them over. The same frames keep the same
+light on the same machine, and no script reads it.
+
+It runs for the screen's base camera alone: a render texture's camera and a bake hold none.
+Where the scene's ray-traced tree is too big for the GPU it stays off, said once on the
+console. On, it holds about 15 MB at 1080p, beside the ray-traced tree and the hit maps it shares
+with SSR's *Mixed* tracing (`Debug.Stats().surface_cache_bytes`); off, nothing of it exists.
+Its GPU time is `gpu_passes` `surface_cache` and `surface_cache_rays`, **not yet measured**.
+The player's `surface_cache` option gates it.
 
 <!-- effect: volumetric_fog -->
 #### Volumetric fog
@@ -1123,7 +1160,7 @@ unless the jump is cut (`Camera.ResetHistory()`); `Harness.Screenshot(path, { se
 = n })` draws `n` frames with no sim step before the shot, so the history converges:
 a still pixel keeps 0.9ⁿ of the old view, about 3% at 32 and 0.1% at 64. It draws
 them only when the frame reads history at all (#2092, `Debug.Stats().history_passes`):
-TAA, SSIL, the volumetric fog, an authored effect, motion vectors on a frame that is
+TAA, SSIL, the surface cache, the volumetric fog, an authored effect, motion vectors on a frame that is
 not a cut, a shown render texture, or a shadow tile resize still pending. With none
 of those, a settled shot is one render. A cut and a
 settle give a player's settled image of the new view; a cut alone, the new view's
@@ -1420,6 +1457,7 @@ An option can only turn an effect off; it never turns on what a camera left off.
 | `ssao` | the volume's ambient occlusion |
 | `ssil` | the volume's screen-space indirect lighting |
 | `ssr` | the volume's screen-space reflections |
+| `surface_cache` | the volume's surface cache global illumination |
 | `taa` | the camera's TAA (when it is off, FXAA runs if the camera's `fxaa_active` and the `fxaa` option allow it) |
 | `vignette` | the volume's vignette |
 | `volumetric_fog` | the volume's volumetric fog |

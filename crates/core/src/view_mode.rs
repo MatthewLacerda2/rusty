@@ -48,6 +48,7 @@ pub const VIEW_MODES: &[Row] = &[
     row("Shaded", 0),
     row("ShadedWireframe", 17),
     row("ShadowCascades", 12),
+    row("SurfaceCache", 19),
     row("Wireframe", 16),
 ];
 

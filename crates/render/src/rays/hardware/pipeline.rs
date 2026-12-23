@@ -13,19 +13,47 @@ pub(crate) fn load(
     registry.load_with(device, (file, file), Path::best(device).defines())
 }
 
-/// A shader's `fs_ray` over `rt::trace`, for each path. Only the device's best is warmed:
-/// the walk composes on its first draw, after a failure or a developer's switch.
-pub(crate) struct RayPipeline {
-    best: (Path, LazyPipeline),
-    walk: LazyPipeline,
+/// A shader's `fs_ray` over `rt::trace`, for each path ([`RayCompute`]: its `cs_ray`). Only the
+/// device's best is warmed: the walk composes on its first use, after a failure or a
+/// developer's switch.
+pub(crate) struct RayPipeline<P = wgpu::RenderPipeline> {
+    best: (Path, LazyPipeline<P>),
+    walk: LazyPipeline<P>,
 }
+
+pub(crate) type RayCompute = RayPipeline<wgpu::ComputePipeline>;
+
+type Shader<'a> = (&'static str, &'a wgpu::ShaderModule);
+type Make<P> = fn(&wgpu::Device, Shader, &wgpu::PipelineLayout) -> P;
 
 impl RayPipeline {
     /// `module` is `file` as [`load`] made it; `groups` come before the tree's.
     pub(crate) fn new(
         device: &wgpu::Device,
-        (file, module): (&'static str, &wgpu::ShaderModule),
+        shader: Shader,
         groups: [&wgpu::BindGroupLayout; 3],
+    ) -> Self {
+        Self::made(device, shader, groups, fragment)
+    }
+}
+
+impl RayCompute {
+    /// As [`RayPipeline::new`].
+    pub(crate) fn compute(
+        device: &wgpu::Device,
+        shader: Shader,
+        groups: [&wgpu::BindGroupLayout; 3],
+    ) -> Self {
+        Self::made(device, shader, groups, compute)
+    }
+}
+
+impl<P: 'static> RayPipeline<P> {
+    fn made(
+        device: &wgpu::Device,
+        (file, module): Shader,
+        groups: [&wgpu::BindGroupLayout; 3],
+        make: Make<P>,
     ) -> Self {
         let best = Path::best(device);
         let at = |path, module: Option<wgpu::ShaderModule>| {
@@ -36,7 +64,8 @@ impl RayPipeline {
                     registry.load(device, file, file)
                 };
                 let module = module.clone().unwrap_or_else(walk);
-                pipeline(device, (file, &module), &groups, path)
+                let layout = pipeline_layout(device, file, &groups, path);
+                make(device, (file, &module), &layout)
             })
         };
         Self {
@@ -45,36 +74,58 @@ impl RayPipeline {
         }
     }
 
-    pub(crate) fn get(&self, path: Path) -> &wgpu::RenderPipeline {
+    pub(crate) fn get(&self, path: Path) -> &P {
         match path == self.best.0 {
             true => self.best.1.get(),
             false => self.walk.get(),
         }
     }
 
-    pub(crate) fn warmed(&self) -> &LazyPipeline {
+    pub(crate) fn warmed(&self) -> &LazyPipeline<P> {
         &self.best.1
     }
 }
 
-fn pipeline(
+fn pipeline_layout(
     device: &wgpu::Device,
-    (label, shader): (&str, &wgpu::ShaderModule),
+    label: &str,
     [a, b, c]: &[wgpu::BindGroupLayout; 3],
     path: Path,
-) -> wgpu::RenderPipeline {
+) -> wgpu::PipelineLayout {
     let tree = layout(device, path);
-    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(label),
         bind_group_layouts: &[Some(a), Some(b), Some(c), Some(&tree)],
         immediate_size: 0,
-    });
+    })
+}
+
+fn fragment(
+    device: &wgpu::Device,
+    (label, shader): Shader,
+    layout: &wgpu::PipelineLayout,
+) -> wgpu::RenderPipeline {
     Fullscreen {
         label,
         shader,
-        layout: &layout,
+        layout,
         vs: "vs_fullscreen",
         fs: "fs_ray",
     }
     .colour(device, &[Some(HDR_FORMAT.into())])
+}
+
+fn compute(
+    device: &wgpu::Device,
+    (label, module): Shader,
+    layout: &wgpu::PipelineLayout,
+) -> wgpu::ComputePipeline {
+    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some(label),
+        layout: Some(layout),
+        module,
+        entry_point: Some("cs_ray"),
+        compilation_options: Default::default(),
+        cache: None,
+    })
 }

@@ -7,7 +7,7 @@ mod pipeline;
 use std::cell::{Cell, OnceCell};
 use std::collections::BTreeMap;
 
-pub(crate) use pipeline::{load, RayPipeline};
+pub(crate) use pipeline::{load, RayCompute, RayPipeline};
 
 use super::mesh::Tri;
 use super::top::{Place, Roots};

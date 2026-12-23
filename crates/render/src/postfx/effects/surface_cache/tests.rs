@@ -1,0 +1,100 @@
+use std::mem::{offset_of, size_of};
+
+use glam::Vec3;
+
+use super::targets::Patch;
+use super::uniform::{corner, grid, CacheUniform};
+use super::{wanted, CELL, CELLS, KEEP, TILE};
+use crate::gpu::uniform_layout_tests::{assert_members, wgsl_struct_in};
+use crate::postfx::params::PostSource;
+use rusty_components::PostProcessingComponent;
+use rusty_core::settings::graphics_options::GraphicsOption;
+use rusty_core::settings::GraphicsSettings;
+use rusty_scene::view_mode::ViewMode;
+
+const PROBE: &str = "#import surface_cache::cache::{cache, Patch}\n\
+@group(1) @binding(0) var<storage, read> patches: array<Patch>;\n\
+@fragment fn fs_main() -> @location(0) vec4<f32> {\n\
+    return patches[0].light[0] + cache.blend;\n\
+}\n";
+
+#[test]
+fn the_uniform_and_a_patch_match_the_shaders() {
+    let pairs = [
+        ("inv_view_proj", offset_of!(CacheUniform, inv_view_proj)),
+        ("view_proj", offset_of!(CacheUniform, view_proj)),
+        ("eye", offset_of!(CacheUniform, eye)),
+        ("forward", offset_of!(CacheUniform, forward)),
+        ("origin", offset_of!(CacheUniform, origin)),
+        ("corner", offset_of!(CacheUniform, corner)),
+        ("grid", offset_of!(CacheUniform, grid)),
+        ("frame", offset_of!(CacheUniform, frame)),
+        ("keep", offset_of!(CacheUniform, keep)),
+        ("rays", offset_of!(CacheUniform, rays)),
+        ("blend", offset_of!(CacheUniform, blend)),
+    ];
+    let found = wgsl_struct_in(PROBE, "CacheParams");
+    assert_members(found, "CacheParams", &pairs, size_of::<CacheUniform>());
+    let pairs = [
+        ("position", offset_of!(Patch, position)),
+        ("seen", offset_of!(Patch, seen)),
+        ("normal", offset_of!(Patch, normal)),
+        ("blended", offset_of!(Patch, blended)),
+        ("cell", offset_of!(Patch, cell)),
+        ("side", offset_of!(Patch, side)),
+        ("light", offset_of!(Patch, light)),
+    ];
+    let found = wgsl_struct_in(PROBE, "Patch");
+    assert_members(found, "Patch", &pairs, size_of::<Patch>());
+}
+
+#[test]
+fn every_pixel_of_a_tile_asks_once_a_turn_and_a_seen_patch_outlives_it() {
+    let turn = TILE * TILE;
+    let eye = || super::uniform::Eye {
+        view_proj: glam::Mat4::IDENTITY,
+        position: Vec3::ZERO,
+        forward: Vec3::X,
+    };
+    let at = |frame| CacheUniform::new(&eye(), Vec3::ZERO, frame, (64, 64)).grid[3];
+    let mut asked: Vec<u32> = (1..=turn).map(at).collect();
+    asked.sort_unstable();
+    assert_eq!(asked, (0..turn).collect::<Vec<_>>());
+    assert!(KEEP > turn, "forgotten between two of its turns");
+    assert!(KEEP < 254, "past `place.wgsl`'s last age class");
+}
+
+#[test]
+fn the_grid_covers_a_part_tile_and_the_region_centres_on_the_camera() {
+    assert_eq!(grid((1920, 1080)), [240, 135]);
+    assert_eq!(grid((1, 9)), [1, 2]);
+    let half = CELLS as f32 * CELL / 2.0;
+    for eye in [Vec3::ZERO, Vec3::new(-100.3, 7.1, 1000.0)] {
+        let lo = corner(eye).as_vec3() * CELL;
+        let off = eye - (lo + half);
+        assert!(
+            off.min_element() >= 0.0 && off.max_element() <= CELL,
+            "{off}"
+        );
+    }
+}
+
+#[test]
+fn it_runs_shaded_or_in_its_own_view_where_the_volume_and_the_player_allow_it() {
+    let mut volume = PostProcessingComponent::default();
+    let runs = |volume: &PostProcessingComponent, graphics, mode: &str| {
+        let post = PostSource {
+            volume: Some(volume),
+            ..PostSource::default()
+        };
+        wanted(post, graphics, ViewMode::parse(mode).unwrap())
+    };
+    let mut graphics = GraphicsSettings::default();
+    assert!(!runs(&volume, graphics, "Shaded"), "off by default");
+    volume.surface_cache.active = true;
+    assert!(runs(&volume, graphics, "Shaded"));
+    assert!(runs(&volume, graphics, "SurfaceCache"));
+    assert!(!runs(&volume, graphics, "Normals"));
+    graphics.options.set(GraphicsOption::SurfaceCache, false);
+    assert!(!runs(&volume, graphics, "Shaded"), "the player's option");
+}
