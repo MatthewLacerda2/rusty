@@ -103,7 +103,7 @@ fn dispatch(run: &Run, a: scenes::args::Args, key: String) {
     }
     match (a.one, a.import_out) {
         (Some(scene), Some(file)) => import_one(run, &scene, &file),
-        (Some(scene), None) if run.walk.is_some() => walk_one(run, &scene),
+        (Some(scene), None) if run.walk.is_some() => walk_one(run, &scene, key),
         (Some(scene), None) if run.profile => profile_one(run, &scene),
         (Some(scene), None) => match a.load_out {
             Some(file) => load_one(run, &scene, &file),
@@ -179,8 +179,14 @@ fn bench_one(run: &Run, scene: &str, key: String, kept: Kept) {
     }
 }
 
-fn walk_one(run: &Run, scene: &str) {
+fn walk_one(run: &Run, scene: &str, key: String) {
     let opened = open(run, &run.project, "the project");
+    let extra = Extra {
+        baseline: run.before.clone(),
+        key,
+        set: run.set.said.clone(),
+        ..Extra::default()
+    };
     let done = scenes::walk::bench(
         &opened.root,
         scene,
@@ -188,6 +194,7 @@ fn walk_one(run: &Run, scene: &str) {
         &run.out,
         run.opts,
         run.walk.unwrap_or_default(),
+        &extra,
     );
     if let Err(e) = done {
         eprintln!("bench-scenes: {scene}: {e}");

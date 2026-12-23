@@ -6,7 +6,8 @@ use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::streaming::Streaming;
 use rusty_scene::Scene;
 
-use super::{walk, Residency};
+use super::{bench, walk, Residency, WALK_SCRIPT};
+use crate::bench::scenes::{Extra, Options};
 use crate::harness::Harness;
 
 #[test]
@@ -61,4 +62,42 @@ fn the_change_row_covers_the_frame_after_a_change_too() {
         seen.time(Some(wall), changed);
     }
     assert_eq!(seen.change_ms, Some(80.0));
+}
+
+#[test]
+fn gpu_a_walk_says_its_overrides_and_compares_with_the_walk_in_the_baseline() {
+    let dir = rusty_test_support::temp::dir().join(format!("walk_against_{}", std::process::id()));
+    let scenes = dir.join("project/assets/scenes");
+    std::fs::create_dir_all(&scenes).unwrap();
+    std::fs::create_dir_all(dir.join("project/assets/scripts")).unwrap();
+    std::fs::write(dir.join("project").join(WALK_SCRIPT), "return {}").unwrap();
+    let mut scene = Scene::new();
+    create_entity(&mut scene, "Box", Some(Primitive::Box));
+    let path = scenes.join("city.scene").to_string_lossy().into_owned();
+    rusty_edit::save_to_file(&scene, &path).unwrap();
+    let run = |out: &str, extra: &Extra| {
+        let opts = Options {
+            size: (64, 36),
+            warm: false,
+            ..Options::default()
+        };
+        let (root, out) = (dir.join("project"), dir.join(out));
+        bench(&root, "city", Default::default(), &out, opts, 4, extra).unwrap()
+    };
+
+    run("kept", &Extra::default());
+    let extra = Extra {
+        baseline: Some(dir.join("kept")),
+        set: vec!["render.shadows=false".into()],
+        ..Extra::default()
+    };
+    let report = run("now", &extra);
+    assert_eq!(report.set, extra.set);
+    let kept = dir.join("kept").display().to_string();
+    assert_eq!(report.baseline, Some(kept));
+    let warnings = report.warnings.join("\n");
+    assert!(
+        warnings.contains("other --set overrides (none -> render.shadows=false)"),
+        "{warnings}"
+    );
 }

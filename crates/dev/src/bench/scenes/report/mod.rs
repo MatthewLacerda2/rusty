@@ -213,6 +213,14 @@ pub fn read_baseline(dir: &Path, key: &str, scene: &str, script: bool) -> Option
     found.into_iter().nth(own.unwrap_or(0))
 }
 
+/// A walk's baseline: the `walk/` folder of a project's reports or of the whole out dir, or `dir`
+/// itself when it is one. A viewpoint report there is never a walk's.
+pub fn read_walk_baseline(dir: &Path, key: &str, scene: &str) -> Option<SceneReport> {
+    let folders = [dir.join("walk"), dir.join(key).join("walk"), dir.into()];
+    let mut found = folders.iter().filter_map(|d| read(d, scene));
+    found.find(|r| r.views.is_empty())
+}
+
 pub fn write(out_dir: &Path, report: &SceneReport, text: &str) -> std::io::Result<()> {
     let json_path = path(out_dir, &report.scene);
     std::fs::create_dir_all(json_path.parent().unwrap_or(out_dir))?;

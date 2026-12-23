@@ -20,6 +20,9 @@ pub fn bench_scene(run: &Run, scene: &str, import_ms: Option<f64>) -> Benched {
     if let Some(ticks) = run.walk {
         let mut walked = child(run, &run.project, scene);
         walked.args(["--walk", &ticks.to_string()]);
+        if let Some(before) = &run.before {
+            walked.arg("--before").arg(before);
+        }
         return match walked.status().is_ok_and(|s| s.success()) {
             true => Benched::Done,
             false => Benched::Failed,

@@ -11,7 +11,7 @@ use rusty_render::ClockProbe;
 
 use super::super::super::harness::Harness;
 use super::super::{clock, measure_watched, Samples};
-use super::{fold, load, mb, notes, report, Options, SceneReport};
+use super::{fold, load, mb, notes, publish, report, Extra, Options, SceneReport};
 
 pub const WALK_SCRIPT: &str = "assets/scripts/walk.lua";
 /// Ticks before the walk moves: `walk.lua`'s `START`.
@@ -26,6 +26,7 @@ pub fn bench(
     out_dir: &Path,
     opts: Options,
     ticks: u32,
+    extra: &Extra,
 ) -> Result<SceneReport, String> {
     if !root.join(WALK_SCRIPT).is_file() {
         return Err(format!(
@@ -43,6 +44,7 @@ pub fn bench(
     let mut report = walk(&mut harness, ticks);
     report.scene = scene.to_string();
     report.size = opts.size;
+    report.set.clone_from(&extra.set);
     if !reset {
         report
             .warnings
@@ -55,10 +57,11 @@ pub fn bench(
     report.warnings.extend(engine.warning());
     report.engine = Some(engine);
     let out = out_dir.join("walk");
-    let previous = report::read(&out, scene);
-    let text = report.render(previous.as_ref());
-    println!("{text}");
-    report::write(&out, &report, &text).map_err(|e| format!("bench-scenes: {e}"))?;
+    let previous = match &extra.baseline {
+        Some(dir) => report::read_walk_baseline(dir, &extra.key, scene),
+        None => report::read(&out, scene),
+    };
+    publish(&mut report, previous, &out, extra)?;
     Ok(report)
 }
 
