@@ -126,10 +126,7 @@ impl Renderer {
             self.camera_solids(scene, (&view, eye, &ringed), out, history.as_deref_mut());
         let solids = opaque.len();
         let mesh_particles = self.push_mesh_particles(scene, cam, (&mut opaque, &mut transparent));
-        if let Some(history) = history {
-            let debris = opaque.len() > solids;
-            settle_debris(&mut history.still, &mut transparent, debris);
-        }
+        settle_debris(history, &mut transparent, opaque.len() > solids);
         let outline_bounds = self.outline_bounds(scene, &ringed);
         self.lap("solids.items");
         SolidResources {

@@ -11,7 +11,6 @@ use crate::draw::batch::sort::TransparentOrder;
 use crate::draw::batch::DrawItem;
 use crate::gpu::pipelines::surface::STANDARD;
 use crate::lod::STILL;
-use crate::motion::glass::StillGlass;
 use crate::motion::still::{overlap, Sphere};
 use crate::motion::MotionHistory;
 use crate::scene::{RenderObject, RenderScene};
@@ -42,7 +41,14 @@ fn unsettle(transparent: &mut Transparent, disturbed: impl Fn(&DrawItem) -> bool
 }
 
 /// `debris`: a solid mesh particle flies, with no bounds known here.
-pub(crate) fn settle_debris(still: &mut StillGlass, transparent: &mut Transparent, debris: bool) {
+pub(crate) fn settle_debris(
+    history: Option<&mut MotionHistory>,
+    transparent: &mut Transparent,
+    debris: bool,
+) {
+    let Some(MotionHistory { still, .. }) = history else {
+        return;
+    };
     if debris {
         let traces = still.traces;
         unsettle(transparent, |item| refracts(item) || reflects(item, traces));
