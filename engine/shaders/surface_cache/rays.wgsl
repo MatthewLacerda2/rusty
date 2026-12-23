@@ -1,6 +1,6 @@
 // Each held patch blends a few rays into a short mean that follows a
 // change and a long, still one that lights the surface. The long starts over once the two part by
-// more than the noise, or a ray traced again (`watch`) brings something else.
+// more than the noise, or a ray traced again brings something else.
 
 #import lighting::ambient::ambient_incoming
 #import lighting::screen_space::tangents
@@ -68,15 +68,9 @@ fn brought(c: vec3<f32>, d: vec3<f32>, n: vec3<f32>) -> f32 {
 const ALIKE: f32 = 0.1;
 
 // How much a quarter's watched ray changed: none in a still scene.
-fn watch(p: ptr<function, Patch>, quarter: u32, origin: vec3<f32>, seed: vec2<u32>, tb: mat2x3<f32>) -> f32 {
+fn change(p: ptr<function, Patch>, quarter: u32, now: f32) -> f32 {
     let was = (*p).brought[quarter];
-    if (was <= 0.0) {
-        return 0.0;
-    }
-    let n = (*p).normal;
-    let d = direction(sequence(seed, (*p).watched[quarter]), tb, n);
-    let now = brought(gathered(origin, d), d, n);
-    let settled = sh1_irradiance((*p).light, n);
+    let settled = sh1_irradiance((*p).light, (*p).normal);
     let share = abs(now - was) / max(now, was);
     // Were its whole quarter to change.
     let most = abs(now - was) * 0.25;
@@ -138,14 +132,23 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     var turn = cache.frame & 3u;
     var brighter = 0.0;
     var brightest = 0u;
+    var changed = 0.0;
     var light = array<vec4<f32>, 3>();
-    for (var i = 0u; i < cache.rays; i++) {
-        // Not by `blended`, which a change holds still.
-        let number = cache.frame * cache.rays + i;
+    // The last is the watched one: `gathered` is compiled once.
+    for (var i = 0u; i <= cache.rays; i++) {
+        let again = i == cache.rays;
+        if (again && p.brought[turn] <= 0.0) {
+            break;
+        }
+        let number = select(cache.frame * cache.rays + i, p.watched[turn], again);
         let at = sequence(seed, number);
         let d = direction(at, tb, p.normal);
         let c = gathered(origin, d);
         let own = brought(c, d, p.normal);
+        if (again) {
+            changed = change(&p, turn, own);
+            break;
+        }
         let quarter = at.x >> 30u;
         if (own > max(p.brought[quarter], brighter)) {
             turn = quarter;
@@ -157,7 +160,6 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
         light[1] += basis * c.g;
         light[2] += basis * c.b;
     }
-    let changed = watch(&p, turn, origin, seed, tb);
     if (brighter > p.brought[turn]) {
         p.watched[turn] = brightest;
         p.brought[turn] = brighter;
