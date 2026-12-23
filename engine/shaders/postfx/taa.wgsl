@@ -1,14 +1,19 @@
 // URP's `TemporalAA.hlsl` at *High*: variance-clamped 3×3 YCoCg box; the motion of the 3×3's
 // frontmost surface; a 5-tap bicubic history; blended in URP's perceptual space (colour over 1 +
 // luma) so a bright highlight cannot dominate. Beyond URP: the frame weighs more as the pixel moves
-// or a translucent drew (FSR2's reactive mask), and the history fades on a reveal. Velocity target:
-// `.xy` is `ndc_now - ndc_prev` unjittered, `.z` the view depth (sky: 65504), `.w` the drawing
-// camera's index in its stack.
+// or a translucent drew (FSR2's reactive mask), and the history fades on a reveal. Velocity
+// target: `.xy` is `ndc_now - ndc_prev` unjittered, `.z` the view depth (sky: 65504), `.w` the
+// drawing camera's index in its stack.
 
 #import fullscreen
 #import numeric
-#import postfx::taa::io::{taa, t_current, t_history, s_linear, t_reactive, t_flicker_history, current, MAX_HDR}
+#import postfx::taa::io::{taa, t_current, t_history, s_linear, t_flicker_history, current, MAX_CAMERAS, MAX_HDR}
+#import postfx::taa::reactive::reactivity
 #import postfx::taa::surface::{Front, frontmost, depth_mismatch}
+#import postfx::taa::clamp::{Box, into_box}
+#import postfx::taa::line as lines
+#import postfx::taa::lock as locks
+#import postfx::taa::memory::{lock_history, packed}
 #import postfx::taa_flicker
 #import postfx::ycocg
 
@@ -73,6 +78,8 @@ struct Pixel {
     frame: Frame,
     uv: vec2<f32>,
     front: Front,
+    line: lines::Line,
+    at: vec2<i32>,
 };
 
 @fragment
@@ -100,10 +107,13 @@ fn resolved(pos: vec4<f32>) -> Pixel {
     var hi = center;
     var m1 = center;
     var m2 = center * center;
+    var lumas: array<f32, 16>;
+    lumas[5] = ycocg::from_rgb(current(p).rgb).x;
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             if ((x != 0 || y != 0) && !(cross && x != 0 && y != 0)) {
                 let c = ycocg::from_rgb(current(p + vec2<i32>(x, y)).rgb);
+                lumas[4 * y + x + 5] = c.x;
                 lo = min(lo, c);
                 hi = max(hi, c);
                 m1 += c;
@@ -111,6 +121,7 @@ fn resolved(pos: vec4<f32>) -> Pixel {
             }
         }
     }
+    let whole = Box(lo, hi);
     if (taa.levels.x >= 2.0) {
         let mean = m1 / 9.0;
         let deviation = sqrt(abs(m2 / 9.0 - mean * mean));
@@ -121,35 +132,19 @@ fn resolved(pos: vec4<f32>) -> Pixel {
 
     let uv = pos.xy * taa.size.zw;
     let front = frontmost(p);
-    let frame = Frame(here, lo, hi, 1.0, reactivity(p, front.own.y));
-    return Pixel(frame, uv, front);
-}
-
-// The 3×3's max: a translucent edge the jitter moves stays reactive.
-fn reactivity(p: vec2<i32>, camera: f32) -> f32 {
-    if (taa.jitter.z < 0.5) {
-        return 0.0;
+    let frame = Frame(here, Box(lo, hi), whole, 1.0, reactivity(p, front.own.y));
+    var line = lines::NOWHERE;
+    if (lines::apart(whole.lo.x, whole.hi.x)) {
+        line = lines::line_through(&lumas, 5, p);
     }
-    let last = vec2<i32>(textureDimensions(t_reactive)) - 1;
-    var r = 0.0;
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            let v = textureLoad(t_reactive, clamp(p + vec2<i32>(x, y), vec2<i32>(0), last), 0).r;
-            // Only the pixel's own camera's or a higher one's translucents count: a window behind
-            // a viewmodel's gun leaves the gun alone.
-            let drawn_by = floor(v);
-            if (v > 0.0 && drawn_by >= camera) {
-                r = max(r, v - drawn_by);
-            }
-        }
-    }
-    return r;
+    return Pixel(frame, uv, front, line, p);
 }
 
 struct Frame {
     here: vec4<f32>,
-    lo: vec3<f32>,
-    hi: vec3<f32>,
+    // Narrowed by its variance; `whole` is not
+    box: Box,
+    whole: Box,
     trust: f32,
     reactive: f32,
 };
@@ -183,6 +178,7 @@ struct Past {
     raw: vec3<f32>,
     change: vec2<f32>,
     weight: f32,
+    lock: locks::Lock,
     ok: bool,
 };
 
@@ -197,20 +193,54 @@ fn past_of(px: Pixel) -> Past {
     }
     let inside = all(abs(prev_uv - 0.5) <= vec2<f32>(0.5));
     if (taa.knobs.z < 0.5 || !inside || !numeric::finite3(sampled)) {
-        return Past(prev_uv, vec3<f32>(0.0), vec2<f32>(0.0), 0.0, false);
+        var first = locks::NONE;
+        if (lockable(px)) {
+            first = locks::fresh(px.line);
+        }
+        return Past(prev_uv, vec3<f32>(0.0), vec2<f32>(0.0), 0.0, first, false);
     }
     let change = change_of(px.front.motion, prev_uv, px.front.near);
     let weight = frame_weight(px.frame, change);
     let raw = ycocg::from_rgb(max(sampled, vec3<f32>(0.0)));
-    return Past(prev_uv, raw, change, weight, true);
+    var held = locks::NONE;
+    if (lockable(px) && change.y <= 0.0) {
+        let range = vec2<f32>(px.frame.whole.lo.x, px.frame.whole.hi.x);
+        held = locks::next(lock_history(prev_uv, px.line), range, px.line, px.at);
+    }
+    return Past(prev_uv, raw, change, weight, held, true);
 }
 
-fn mixed(frame: Frame, history: vec3<f32>, weight: f32) -> vec4<f32> {
+// A line crossing its background would trail.
+fn lockable(px: Pixel) -> bool {
+    return taa.flicker.z > 0.0 && taa.levels.x >= 2.0 && px.frame.reactive <= 0.0
+        && px.front.spread <= taa.flicker.w && px.front.own.y < f32(MAX_CAMERAS);
+}
+
+fn surface(px: Pixel, past: Past) -> vec2<f32> {
+    return packed(px.front.own, past.lock);
+}
+
+// Clamped to a line in sight, so its light goes out at once, and out of sight to the light the
+// lock knows. More than either is a flash's.
+fn locked_history(px: Pixel, past: Past) -> vec3<f32> {
+    let whole = px.frame.whole;
+    if (locks::in_sight(past.lock)) {
+        let washed = past.raw.x > WASHED * whole.hi.x;
+        return select(clamp(past.raw, whole.lo, whole.hi), into_box(past.raw, px.frame.box), washed);
+    }
+    let earned = select(0.0, locks::light_of(past.lock), locks::is_bright(past.lock));
+    return past.raw * min(1.0, max(whole.hi.x, earned) / max(past.raw.x, 1e-6));
+}
+
+const WASHED: f32 = 1.1;
+
+fn mixed(frame: Frame, history: vec3<f32>, weight: f32, in_light: bool) -> vec4<f32> {
     let center = ycocg::from_rgb(frame.here.rgb);
     let a = history / (1.0 + history.x);
     let b = center / (1.0 + center.x);
     let m = mix(a, b, weight);
-    let rgb = ycocg::to_rgb(m / max(1.0 - m.x, 1.0 / MAX_HDR));
+    let perceptual = m / max(1.0 - m.x, 1.0 / MAX_HDR);
+    let rgb = ycocg::to_rgb(select(perceptual, mix(history, center, weight), in_light));
     let out = clamp(rgb, vec3<f32>(0.0), vec3<f32>(MAX_HDR));
     return vec4<f32>(select(frame.here.rgb, out, numeric::finite3(rgb)), frame.here.a);
 }
@@ -218,41 +248,30 @@ fn mixed(frame: Frame, history: vec3<f32>, weight: f32) -> vec4<f32> {
 fn blend(px: Pixel) -> ResolveOut {
     let past = past_of(px);
     if (!past.ok) {
-        return ResolveOut(px.frame.here, px.front.own);
+        return ResolveOut(px.frame.here, surface(px, past));
     }
-    let history = into_box(past.raw, px.frame.lo, px.frame.hi);
-    return ResolveOut(mixed(px.frame, history, past.weight), px.front.own);
+    let locked = locks::holds(past.lock);
+    let boxed = into_box(past.raw, px.frame.box);
+    let history = select(boxed, locked_history(px, past), locked);
+    return ResolveOut(mixed(px.frame, history, past.weight, locked && past.lock.steady && locks::is_bright(past.lock)), surface(px, past));
 }
 
 fn blend_held(px: Pixel) -> HeldOut {
     let luma = ycocg::perceptual(ycocg::from_rgb(px.frame.here.rgb).x);
     let past = past_of(px);
     if (!past.ok) {
-        return HeldOut(px.frame.here, px.front.own, taa_flicker::texel(luma, taa_flicker::NONE));
+        return HeldOut(px.frame.here, surface(px, past), taa_flicker::texel(luma, taa_flicker::NONE));
     }
-    let boxed = into_box(past.raw, px.frame.lo, px.frame.hi);
+    let boxed = into_box(past.raw, px.frame.box);
     let f = flicker_of(past.prev_uv, luma, past.raw.x, boxed.x, past.change, px.frame.reactive);
     let held = mix(boxed.x, past.raw.x, f.hold);
     // YCoCg's chroma is in light, not a ratio: scaled with the held luma, it keeps the
     // clamp's hue.
-    let history = vec3<f32>(held, boxed.yz * select(0.0, held / boxed.x, boxed.x > 1e-6));
-    let color = mixed(px.frame, history, past.weight);
-    return HeldOut(color, px.front.own, taa_flicker::texel(luma, f));
-}
-
-const FLAT_BOX_MIN_HALF_EXTENT: f32 = 6.1e-5;
-
-// URP's `ClipToAABBCenter` (Playdead's) keeps hue where a clamp would shift it.
-fn into_box(h: vec3<f32>, lo: vec3<f32>, hi: vec3<f32>) -> vec3<f32> {
-    if (taa.levels.x < 3.0) {
-        return clamp(h, lo, hi);
-    }
-    let center = 0.5 * (hi + lo);
-    let extents = max(0.5 * (hi - lo), vec3<f32>(FLAT_BOX_MIN_HALF_EXTENT));
-    let offset = h - center;
-    let unit = abs(offset / extents);
-    let most = max(unit.x, max(unit.y, unit.z));
-    return select(h, center + offset / most, most > 1.0);
+    let calm = vec3<f32>(held, boxed.yz * select(0.0, held / boxed.x, boxed.x > 1e-6));
+    let locked = locks::holds(past.lock);
+    let history = select(calm, locked_history(px, past), locked);
+    let color = mixed(px.frame, history, past.weight, locked && past.lock.steady && locks::is_bright(past.lock));
+    return HeldOut(color, surface(px, past), taa_flicker::texel(luma, f));
 }
 
 const BLACKMAN_HARRIS_FIT_EXPONENT: f32 = -2.29;
@@ -303,6 +322,7 @@ fn upscaled(pos: vec4<f32>) -> Pixel {
         }
     }
     let here = vec4<f32>(sum / max(weights, 1e-6), current(base).a);
+    let whole = Box(lo, hi);
     if (taa.levels.x >= 2.0) {
         let mean = m1 / 9.0;
         let spread = taa.knobs.y * sqrt(abs(m2 / 9.0 - mean * mean));
@@ -311,6 +331,10 @@ fn upscaled(pos: vec4<f32>) -> Pixel {
     }
     let front = frontmost(base);
     // Trusted to its nearest sample's weight: a far one only nudges it.
-    let frame = Frame(here, lo, hi, nearest, reactivity(base, front.own.y));
-    return Pixel(frame, uv, front);
+    let frame = Frame(here, Box(lo, hi), whole, nearest, reactivity(base, front.own.y));
+    var line = lines::NOWHERE;
+    if (lines::apart(whole.lo.x, whole.hi.x)) {
+        line = lines::line_around(at + shift);
+    }
+    return Pixel(frame, uv, front, line, base);
 }

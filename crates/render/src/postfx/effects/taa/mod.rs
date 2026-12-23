@@ -38,7 +38,7 @@ impl PostFx {
         };
         let (read, write) = (h.latest, 1 - h.latest);
         let drawn = self.take_reactive_drawn();
-        let frame = (h.valid, h.pixels, drawn);
+        let frame = (h.valid, h.pixels, drawn, h.phases);
         let sizes = (h.size, self.full_size); // chain-size: scene the frame TAA reads
         let params = TaaParams::new(sizes, frame, tune, lenses);
         #[cfg(test)]

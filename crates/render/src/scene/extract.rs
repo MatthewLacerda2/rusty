@@ -115,15 +115,19 @@ impl Renderer {
             if !params {
                 continue;
             }
-            let overriding = rs.users_of_name(name);
-            rederive.extend(overriding.filter(|&id| scene.shader_overrides.of(id).is_some()));
+            let shader = asset.shader.as_deref();
+            let layout = shader.and_then(|s| self.surface_shaders.built_params(s));
+            let leans = layout.is_some_and(|l| l.lean(&asset.shader_params).is_some());
+            rederive.extend(rs.users_of_name(name).filter(|&id| {
+                let leant = || self.lean(scene, id) != rs.objects[&id].lean;
+                scene.shader_overrides.of(id).is_some() || (leans && leant())
+            }));
             let owner = ParamOwner::Material(scene.id(), name.clone());
             // Only a param buffer something draws is rewritten: `pipeline_id` would compile a
             // shader mid-extract.
             if !self.materials.holds_params(&owner) {
                 continue;
             }
-            let shader = asset.shader.as_deref();
             let pipeline = self.surface_shaders.pipeline_id(&self.device, shader);
             if let Some(layout) = self.surface_shaders.params(pipeline) {
                 let values = layout.pack(&asset.shader_params);

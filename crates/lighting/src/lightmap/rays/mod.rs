@@ -120,7 +120,7 @@ impl Rays {
         self.closest_of(origin, dir, (t_min, t_max), |t| t.seen)
     }
 
-    fn closest_of(
+    pub(crate) fn closest_of(
         &self,
         origin: Vec3,
         dir: Vec3,
@@ -264,6 +264,7 @@ mod across;
 #[cfg(test)]
 mod across_tests;
 mod hook;
+mod nearest;
 mod skins;
 pub use hook::{cast, CastAnswer};
 pub use skins::triangles;

@@ -5,6 +5,7 @@
 
 pub(crate) mod background;
 mod cache;
+mod colour_level;
 mod encode;
 mod location;
 mod orphans;
@@ -21,6 +22,7 @@ use image::ImageReader;
 pub(crate) use background::queue_extracted;
 pub use background::{import_in_background, queue, queue_changed};
 pub use cache::write_blank;
+pub use colour_level::{bc7_srgb_level, bc7_srgb_texels};
 pub(crate) use encode::banded;
 pub use encode::{blocks_len, full_chain_len, max_skip, shift_variance, BlockFormat, Compressed};
 pub use location::{cache_file, cache_path_in, extracted_cache, CACHE_SUFFIX};

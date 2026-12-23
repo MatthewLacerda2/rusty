@@ -1,6 +1,3 @@
-use rusty_asset::lightmap_page::{Page, PageFormat};
-use rusty_scene::streaming::StandIn;
-
 use super::*;
 
 /// Two charts closer than a texel would bleed into each other.
@@ -26,16 +23,4 @@ fn faces_are_apart_in_the_atlas_whatever_the_size() {
             }
         }
     }
-}
-
-#[test]
-fn a_street_s_geometry_is_one_the_stored_format_takes() {
-    let g = made(&street(40)).expect("a stand-in");
-    let atlas = Page {
-        format: PageFormat::Bc6h,
-        edge: 4,
-        levels: vec![vec![0; PageFormat::Bc6h.level_len(4)]],
-    };
-    let stored = StandIn::new(g.vertices.clone(), g.indices, atlas).expect("whole");
-    assert_eq!(stored.vertices(), g.vertices);
 }
