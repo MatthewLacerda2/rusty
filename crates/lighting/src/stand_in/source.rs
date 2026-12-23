@@ -45,8 +45,8 @@ impl<'a> Source<'a> {
         let normal = self.stand_in.tris[first / 3].normal().normalize_or_zero();
         let from = point + normal * self.slack;
         let ends = |t: &Tri| t.normal().dot(normal) < 0.0;
-        let all = (self.slack, f32::MAX);
-        let end = self.stand_in.closest_of(from, -normal, all, ends);
+        // A flat part's back lies on the point.
+        let end = (self.stand_in).closest_of(from, -normal, (0.0, f32::MAX), ends);
         let way = Way {
             from,
             normal,
@@ -85,22 +85,31 @@ impl<'a> Source<'a> {
         let tri = &self.drawn.tris[hit.tri];
         let mesh = &self.piece.meshes[tri.mesh as usize];
         let albedo = finite(mesh.albedo_at(tri.first, hit.u, hit.v));
-        let glow = finite(mesh.emission_at(tri.first, hit.u, hit.v));
-        let skin = &mesh.run_at(tri.first).skin;
-        let Skin::Pane { multiplies, .. } = *skin else {
-            return [albedo, glow];
+        let run = mesh.run_at(tri.first);
+        let vertex = mesh.color_between(tri.first, hit.u, hit.v);
+        let alpha = match run.skin {
+            Skin::Pane { .. } => vertex.w,
+            Skin::Solid | Skin::Cut(_) => 1.0,
         };
-        let opacity = skin.opacity() * mesh.color_between(tri.first, hit.u, hit.v).w;
+        let [colour, glow] = match run.unlit {
+            Some(light) => [Vec3::ZERO, finite(light * vertex.truncate() * alpha)],
+            None => [albedo, finite(mesh.emission_at(tri.first, hit.u, hit.v))],
+        };
+        let Skin::Pane { multiplies, .. } = run.skin else {
+            return [colour, glow];
+        };
+        let opacity = run.skin.opacity() * alpha;
         let at = tri.a + tri.e1 * hit.u + tri.e2 * hit.v;
         let left = way.depth - (way.from - at).dot(way.normal);
-        let behind = (panes > 0 && opacity < 1.0).then(|| self.behind(at, way.normal, left));
+        let behind =
+            (panes > 0 && (multiplies || opacity < 1.0)).then(|| self.behind(at, way.normal, left));
         let Some(behind) = behind.flatten() else {
-            return [albedo, glow];
+            return [colour, glow];
         };
         let [under, light] = self.colour(&behind, way, panes - 1);
         let (through, own) = match multiplies {
             true => (Vec3::ONE.lerp(albedo, opacity), Vec3::ZERO),
-            false => (Vec3::splat(1.0 - opacity), albedo * opacity),
+            false => (Vec3::splat(1.0 - opacity), colour * opacity),
         };
         [under * through + own, light * through + glow]
     }

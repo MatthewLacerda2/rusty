@@ -5,6 +5,7 @@ use rusty_asset::texture_import::bc7_srgb_texels;
 use super::looks::{near, share, shown};
 use super::texels::{two_boxes, GREEN, RED};
 use super::*;
+use rusty_components::RenderMode;
 
 const BLUE: [f32; 3] = [0.1, 0.1, 0.9];
 
@@ -34,6 +35,43 @@ fn a_gap_shows_nothing_past_the_stand_in_s_own_back() {
     coloured(&mut scene, min, max, BLUE);
     let looks = shown(&read(&scene), geometry);
     near(looks.at(Vec3::new(5.6, 2.4, 4.0), Vec3::Z)[0], RED);
+}
+
+/// One flat sheet for two tiles, its back on its front, high over another floor.
+#[test]
+fn a_gap_in_a_flat_sheet_shows_a_tile_not_the_floor_below() {
+    let floor = |scene: &mut Scene, [from, to]: [f32; 2], y: f32, colour| {
+        let (min, max) = (Vec3::new(from, y, 0.0), Vec3::new(to, y, 40.0));
+        coloured(scene, min, max, colour);
+    };
+    for y in [0.0, 3.3, 47.1] {
+        let mut whole = Scene::new();
+        floor(&mut whole, [0.0, 40.0], y, RED);
+        let sheet = geometry(&read(&whole), &share(0.0)).expect("a stand-in");
+        let mut scene = Scene::new();
+        floor(&mut scene, [0.0, 16.0], y, RED);
+        floor(&mut scene, [24.0, 40.0], y, GREEN);
+        floor(&mut scene, [0.0, 40.0], y - 10.0, BLUE);
+        let looks = shown(&read(&scene), sheet);
+        for (x, colour) in [(8.0, RED), (17.5, RED), (22.5, GREEN), (32.0, GREEN)] {
+            near(looks.at(Vec3::new(x, y, 20.0), Vec3::Y)[0], colour);
+        }
+    }
+}
+
+/// A shelter's glass, flat, is its own colour and not the building's far behind it.
+#[test]
+fn a_flat_pane_shows_nothing_far_behind_it() {
+    let mut scene = Scene::new();
+    let (min, max) = (Vec3::new(0.0, 0.0, 60.3), Vec3::new(4.0, 4.0, 60.3));
+    let id = coloured(&mut scene, min, max, BLUE);
+    let mut glass = scene.materials[&format!("m{id}")].clone();
+    (glass.render_mode, glass.alpha) = (RenderMode::Transparent, 0.25);
+    paint(&mut scene, id, glass);
+    let sheet = geometry(&read(&scene), &share(0.0)).expect("a stand-in");
+    coloured(&mut scene, Vec3::ZERO, Vec3::splat(4.0), RED);
+    let looks = shown(&read(&scene), sheet);
+    near(looks.at(Vec3::new(2.0, 2.0, 60.3), Vec3::Z)[0], BLUE);
 }
 
 /// The floor alone of the red box: its sides face nothing of it.

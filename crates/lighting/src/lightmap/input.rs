@@ -53,22 +53,24 @@ pub struct BakeRun {
     pub end: u32,
     pub albedo: Vec3,
     pub emissive: Vec3,
+    /// What a light's own mesh is drawn as.
+    pub unlit: Option<Vec3>,
     /// A Transparent run does not, but still tints, emits and receives its lightmap.
     pub occludes: bool,
-    /// Drawn on both sides: its back bounces and emits as its front does.
+    /// Its back bounces and emits too.
     pub two_sided: bool,
     pub skin: Skin,
     /// Vertex colours included.
     pub paint: Option<Arc<Paint>>,
 }
 
-/// White, unlit and solid.
 impl Default for BakeRun {
     fn default() -> Self {
         Self {
             end: 0,
             albedo: Vec3::ONE,
             emissive: Vec3::ZERO,
+            unlit: None,
             occludes: true,
             two_sided: false,
             skin: Skin::Solid,

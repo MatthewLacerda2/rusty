@@ -49,8 +49,10 @@ fn a_pane_covers_the_wall_as_far_as_it_is_opaque() {
             near(base, wall.lerp(PANE, opacity));
             near(glow, [0.0, 2.0, 0.0]);
         }
-        let [base, _] = front(&before_a_wall(gap, pane(0.5, true)), gap);
-        near(base, wall * Vec3::ONE.lerp(PANE, 0.5));
+        for opacity in [0.5, 1.0] {
+            let piece = before_a_wall(gap, pane(opacity, true));
+            near(front(&piece, gap)[0], wall * Vec3::ONE.lerp(PANE, opacity));
+        }
     }
 }
 
@@ -100,8 +102,7 @@ fn a_sheet_s_back_shows_only_when_it_is_drawn() {
 fn a_pane_over_nothing_shows_its_own_colour() {
     let mut piece = before_a_wall(1.0, pane(0.25, false));
     piece.meshes.remove(0);
-    let [base, _] = bake(&piece, 0.0).at(Vec3::new(1.5, 2.5, 5.0), Vec3::Z);
-    near(base, PANE);
+    near(front(&piece, 1.0)[0], PANE);
 }
 
 #[test]

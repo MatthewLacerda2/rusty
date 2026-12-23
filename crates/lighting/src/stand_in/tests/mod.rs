@@ -3,6 +3,7 @@ mod boxed;
 mod counted;
 mod crowd;
 mod ground;
+mod lamps;
 mod looks;
 mod panes;
 mod reach;

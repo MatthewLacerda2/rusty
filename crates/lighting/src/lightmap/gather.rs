@@ -10,7 +10,7 @@ use super::progress::BakeProgress;
 use super::skin::{Cutout, Skin};
 use rusty_asset::MapRef;
 use rusty_components::mesh::{clip_runs, material_runs};
-use rusty_components::{MaterialAsset, MeshComponent, RenderFace, RenderMode};
+use rusty_components::{BlendMode, MaterialAsset, MeshComponent, RenderFace, RenderMode};
 use rusty_scene::Scene;
 
 impl BakeScene {
@@ -132,6 +132,7 @@ pub(super) struct Draw<M> {
     pub layered: bool,
     /// Not a bulb.
     pub shaded: bool,
+    pub unlit: bool,
     pub material: Option<M>,
     pub coat: Option<Coat>,
 }
@@ -147,6 +148,7 @@ impl Draw<&MaterialAsset> {
             end: self.end,
             layered: self.layered,
             shaded: self.shaded,
+            unlit: self.unlit,
             material: self.material.cloned(),
             coat: self.coat,
         }
@@ -170,6 +172,7 @@ fn draws_of<'a>(
 ) -> (Vec<u32>, Vec<Draw<&'a MaterialAsset>>) {
     let ranges = clip_runs(mesh.index_ranges(), mesh.indices.len() as u32);
     let slots = scene.world.material(id).map(|m| m.materials.len());
+    let unlit = scene.world.has_light(id);
     let (mut indices, mut draws) = (Vec::new(), Vec::new());
     let mut previous = None;
     for (slot, range) in material_runs(ranges, slots) {
@@ -182,7 +185,8 @@ fn draws_of<'a>(
             slot,
             end: indices.len() as u32,
             layered,
-            shaded: material.is_some_and(|m| m.shader.is_some()) && !scene.world.has_light(id),
+            shaded: material.is_some_and(|m| m.shader.is_some()) && !unlit,
+            unlit,
             material,
             coat: None,
         });
@@ -195,7 +199,7 @@ fn runs_of<M: Borrow<MaterialAsset>>(draws: &[Draw<M>], maps: MapReads<'_>) -> V
     let (mut runs, mut coats) = (Vec::<BakeRun>::new(), Vec::<Option<Coat>>::new());
     for draw in draws {
         let material = draw.material.as_ref().map(M::borrow);
-        let run = surface(material, maps);
+        let run = surface(material, maps, draw.unlit);
         let share = material.map_or(1.0, MaterialAsset::emission_share);
         let coat = draw.coat.as_ref().map(|c| c.thinned(share));
         if !draw.layered {
@@ -215,6 +219,7 @@ fn runs_of<M: Borrow<MaterialAsset>>(draws: &[Draw<M>], maps: MapReads<'_>) -> V
         match (last.occludes, run.occludes) {
             (false, solid) if covers => {
                 (last.occludes, last.albedo, last.skin) = (solid, run.albedo, run.skin);
+                last.unlit = run.unlit;
             }
             (true, true) if matches!(run.skin, Skin::Solid) => last.skin = Skin::Solid,
             _ => {}
@@ -239,9 +244,12 @@ fn runs_of<M: Borrow<MaterialAsset>>(draws: &[Draw<M>], maps: MapReads<'_>) -> V
 }
 
 /// Mirrors the forward shader: no material is white, unlit, opaque.
-fn surface(material: Option<&MaterialAsset>, maps: MapReads<'_>) -> BakeRun {
+fn surface(material: Option<&MaterialAsset>, maps: MapReads<'_>, unlit: bool) -> BakeRun {
     let Some(m) = material else {
-        return BakeRun::default();
+        return BakeRun {
+            unlit: unlit.then_some(Vec3::ONE),
+            ..Default::default()
+        };
     };
     let cut = (m.render_mode == RenderMode::Cutout)
         .then(|| Cutout::of(m, m.base_color_map.as_ref().and_then(maps.alpha)));
@@ -257,18 +265,24 @@ fn surface(material: Option<&MaterialAsset>, maps: MapReads<'_>) -> BakeRun {
     // Its `mapping::occlusion` lerp, on the map's average red.
     let red = average(&m.occlusion_map, MapEncoding::Data).x;
     let occlusion = 1.0 + m.occlusion_amount() * (red - 1.0);
-    let albedo = Vec3::from(m.base_color) * colour(&m.base_color_map) * occlusion;
+    let base = Vec3::from(m.base_color) * colour(&m.base_color_map);
     let emissive = Vec3::from(m.emissive) * colour(&m.emissive_map);
+    let alpha = || average(&m.base_color_map, MapEncoding::Alpha).x;
     let skin = match cut {
         Some(cut) => Skin::Cut(cut),
-        None if m.is_transparent() => {
-            Skin::pane(m, average(&m.base_color_map, MapEncoding::Alpha).x)
-        }
+        None if m.is_transparent() => Skin::pane(m, alpha()),
         None => Skin::Solid,
     };
+    let added = || match m.blend_mode {
+        _ if !m.is_transparent() => 1.0,
+        BlendMode::Premultiply => 1.0,
+        BlendMode::Multiply => 0.0,
+        BlendMode::Alpha | BlendMode::Additive => (m.alpha * alpha()).clamp(0.0, 1.0),
+    };
     BakeRun {
-        albedo: albedo.clamp(Vec3::ZERO, Vec3::ONE),
+        albedo: (base * occlusion).clamp(Vec3::ZERO, Vec3::ONE),
         emissive: emissive * m.emission_share(),
+        unlit: unlit.then(|| base * added()),
         occludes: !m.is_transparent(),
         skin,
         ..Default::default()
