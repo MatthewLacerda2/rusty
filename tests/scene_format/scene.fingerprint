@@ -680,6 +680,7 @@ scene.entities[].post_processing.ssr.trace_dynamic_objects: bool
 scene.entities[].post_processing.ssr.trace_resolution_divisor: u32
 scene.entities[].post_processing.ssr.tracing: enum RayMarching|Mixed
 scene.entities[].post_processing.surface_cache.active: bool
+scene.entities[].post_processing.surface_cache.intensity: f32
 scene.entities[].post_processing.tonemapping.display_gamma: f32
 scene.entities[].post_processing.tonemapping.mode: enum Neutral|AgX|ACES|Reinhard|None
 scene.entities[].post_processing.vignette.active: bool

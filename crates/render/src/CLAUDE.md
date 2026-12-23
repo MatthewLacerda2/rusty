@@ -136,9 +136,9 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   a text match can't tell a per-pixel branch from a uniform one.
 - **The forward fragment stage binds 16 of its 32 samplers** (16 free), all 25 of its
   sampled textures and 8 of its 16 storage buffers, counted from the layouts by `setup::limits`'
-  test against the floors the device asks for. A new engine-owned texture in group 0 reads
-  through the shared `s_linear_clamp` (`gpu::linear_clamp`), not a sampler of its own; a
-  floor is raised only as far as every Vulkan adapter kept reports.
+  test against the device's floors. A new engine-owned texture in group 0 reads through the
+  shared `s_linear_clamp` (`gpu::linear_clamp`); a floor is raised only as far as every adapter
+  kept reports. Opaque, SSIL and the surface cache take the translucents' slots.
 - `render::gpu::shaders::ShaderRegistry` reads shaders from disk at runtime, so a
   shader edit needs no Rust rebuild.
 - **A mip level that varies from pixel to pixel is read through a sampler**

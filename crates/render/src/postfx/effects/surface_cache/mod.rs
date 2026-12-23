@@ -42,18 +42,18 @@ const RAYS: u32 = 4;
 const TILE: u32 = 8;
 /// Frames unseen: past a tile's whole turn, under `place.wgsl`'s `FREE`.
 const KEEP: u32 = 240;
-/// A frame's share of a settled patch: 95% of a change in half a second.
+/// A frame's share of a patch's recent light: 95% of a change in half a second.
 const BLEND: f32 = 0.1;
+/// Its least share of the settled light.
+const SETTLED: f32 = 1.0 / 256.0;
 
 fn draws(mode: ViewMode) -> bool {
     mode.name() == VIEW_MODE
 }
 
-/// The debug views that show the indirect light, or where it comes from.
 const LIT_BY: [&str; 3] = ["IndirectOnly", "IndirectSource", "LightingOnly"];
 
-/// The intensity it lights with, where it runs. Clamped here (a NaN to the default): a file may
-/// skip the ops.
+/// The intensity it lights with, where it runs; a file may hold any.
 pub(crate) fn wanted(post: PostSource, graphics: GraphicsSettings, mode: ViewMode) -> Option<f32> {
     let knobs = post.volume?.surface_cache;
     let shown = mode.shaded() || draws(mode) || LIT_BY.contains(&mode.name());

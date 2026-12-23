@@ -44,6 +44,8 @@ fn the_uniform_and_a_patch_match_the_shaders() {
         ("cell", offset_of!(Patch, cell)),
         ("side", offset_of!(Patch, side)),
         ("light", offset_of!(Patch, light)),
+        ("recent", offset_of!(Patch, recent)),
+        ("variance", offset_of!(Patch, variance)),
     ];
     let found = wgsl_struct_in(PROBE, "Patch");
     assert_members(found, "Patch", &pairs, size_of::<Patch>());

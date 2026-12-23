@@ -3,9 +3,10 @@
 
 #import depth
 #import fullscreen
-#import lighting::screen_space::{load_depth, normal_at, view_depth, world_at}
+#import lighting::screen_space::{load_depth, view_depth, world_at}
 #import lighting::sh::sh1_irradiance
 #import surface_cache::cache::{answers, cache, entry_of, Key, NONE, OFF_SURFACE, Patch, t_depth, view}
+#import surface_cache::steady::steady_normal
 
 @group(1) @binding(0) var<storage, read> entries: array<u32>;
 @group(1) @binding(1) var<storage, read> patches: array<Patch>;
@@ -24,7 +25,7 @@ const EDGE: f32 = 3.0;
 struct Gathered {
     // rgb: E / pi times a, a: the share of the indirect light it stands for.
     @location(0) light: vec4<f32>,
-    // xyz: the normal, w: the view depth, 0 where there is no surface.
+    // xyz: the normal, zero at a crease, w: the view depth, 0 where there is no surface.
     @location(1) surface: vec4<f32>,
 };
 
@@ -82,11 +83,11 @@ fn fs_gather(@builtin(position) frag: vec4<f32>) -> Gathered {
     }
     let v = view();
     let world = world_at(t_depth, v, px, d);
-    let n = normal_at(t_depth, v, px, world, 1);
-    if (dot(n, n) == 0.0) {
-        return Gathered(vec4<f32>(0.0), vec4<f32>(0.0));
-    }
+    let n = steady_normal(px);
     let surface = vec4<f32>(n, view_depth(v, world));
+    if (dot(n, n) == 0.0) {
+        return Gathered(vec4<f32>(0.0), surface);
+    }
     let at = world - cache.origin.xyz;
     var sum = Sum(vec3<f32>(0.0), 0.0, 0.0);
     for (var axis = 0u; axis < 3u; axis++) {

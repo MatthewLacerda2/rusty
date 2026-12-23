@@ -121,3 +121,50 @@ fn gpu_the_first_frame_and_a_resize_fall_back_to_the_ambient_never_to_black() {
     let back = at(&shot, UNLIT).x;
     assert!((back / ambient - 1.0).abs() < 0.02, "resized: {back}");
 }
+
+/// Over a second of a still view, in 8-bit levels.
+#[test]
+fn gpu_the_light_of_a_still_room_does_not_crawl() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let scene = room(true, RED);
+    let mut view = ssil::view(&r);
+    let eye = ssil::eye(0.0);
+    frames(&mut r, &mut view, &scene, &eye, 2 * SETTLED);
+    let mut span = vec![(u8::MAX, 0); (W * H * 4) as usize];
+    for _ in 0..10 {
+        frames(&mut r, &mut view, &scene, &eye, 5);
+        let shot = ssil::draw(&mut r, &mut view, &scene, &eye);
+        for ((lo, hi), now) in span.iter_mut().zip(shot) {
+            (*lo, *hi) = (now.min(*lo), now.max(*hi));
+        }
+    }
+    let mut span: Vec<u8> = span.iter().map(|(lo, hi)| hi - lo).collect();
+    span.sort_unstable();
+    let [most, all] = [span[span.len() * 99 / 100], span[span.len() - 1]];
+    eprintln!("[surface cache] still: 99% of values move {most} levels at most, all {all}");
+    assert!(most <= 6, "{most} levels");
+}
+
+#[cfg(feature = "dev")]
+#[test]
+fn gpu_the_indirect_source_view_names_it() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let mut scene = room(true, WHITE);
+    let cam = scene.find_entity_by_name("Camera");
+    let mode = rusty_scene::view_mode::ViewMode::parse("IndirectSource").unwrap();
+    scene.cameras.view_modes.set(cam, mode);
+    let mut tint = |on| {
+        switch(&mut scene, on);
+        at(&ssil::settled(&mut r, &scene, 32), UNLIT)
+    };
+    let (ambient, cached) = (tint(false), tint(true));
+    assert!(ambient.y < 0.5 * ambient.x, "orange: {ambient}");
+    assert!(
+        cached.y > 0.7 * cached.x && cached.z < 0.2 * cached.x,
+        "yellow: {cached}"
+    );
+}

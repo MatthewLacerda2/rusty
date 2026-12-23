@@ -17,12 +17,18 @@ fn vs_fullscreen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> 
     return fullscreen::triangle(i);
 }
 
-// How far the texel is of the surface with normal and view depth `s`.
+fn creased(s: vec4<f32>) -> bool {
+    return dot(s.xyz, s.xyz) == 0.0;
+}
+
+// How far the texel is of the surface with normal and view depth `s`. A crease gathered nothing
+// to give, and takes from whatever is near it.
 fn same(tap: vec4<f32>, s: vec4<f32>) -> f32 {
-    if (tap.w <= 0.0) {
+    if (tap.w <= 0.0 || creased(tap)) {
         return 0.0;
     }
-    return depth_weight(tap.w, s.w) * pow(saturate(dot(tap.xyz, s.xyz)), 4.0);
+    let facing = select(saturate(dot(tap.xyz, s.xyz)), 1.0, creased(s));
+    return depth_weight(tap.w, s.w) * pow(facing, 4.0);
 }
 
 @fragment
@@ -43,7 +49,7 @@ fn fs_blur(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
             weight += w;
         }
     }
-    return sum / max(weight, 1e-4);
+    return sum / max(weight, 1e-6);
 }
 
 @fragment

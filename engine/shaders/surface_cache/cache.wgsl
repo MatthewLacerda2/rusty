@@ -20,13 +20,13 @@ struct CacheParams {
     // them this frame reads.
     grid: vec4<u32>,
     frame: u32,
-    // Frames a patch no camera sees is kept.
+    // Frames unseen.
     keep: u32,
     // Per patch per frame.
     rays: u32,
-    // The least share of its light a frame gives a patch.
+    // The least share a frame gives a patch's recent light.
     blend: f32,
-    // x: intensity, y: the pixels along a gathered texel.
+    // x: intensity, y: pixels along a gathered texel, z: the least share `light` takes.
     screen: vec4<f32>,
 };
 
@@ -35,18 +35,20 @@ struct CacheParams {
 
 const NONE: u32 = 0xffffffffu;
 
-// Mirrors `targets::PATCH_BYTES`. `light`: L1 irradiance over pi, a channel each
-// (`lighting::sh::sh1_irradiance`).
+// Lights: L1 irradiance over pi, a channel each (`lighting::sh::sh1_irradiance`).
 struct Patch {
     position: vec3<f32>,
-    // The last frame a camera saw it, 0 never.
+    // The last frame seen, 0 never.
     seen: u32,
     normal: vec3<f32>,
-    // Frames of rays it holds.
+    // Frames of rays `light` holds.
     blended: u32,
     cell: vec3<i32>,
     side: u32,
     light: array<vec4<f32>, 3>,
+    recent: array<vec4<f32>, 3>,
+    // rgb: a frame's light about the recent, w: frames left of a change (`rays.wgsl`).
+    variance: vec4<f32>,
 };
 
 struct Key {
@@ -58,7 +60,7 @@ fn view() -> View {
     return View(cache.inv_view_proj, cache.view_proj, cache.eye.xyz, cache.forward.xyz);
 }
 
-// The normal's largest axis: 0 to 5, +x -x +y -y +z -z.
+// 0 to 5: +x -x +y -y +z -z.
 fn side_of(n: vec3<f32>) -> u32 {
     let a = abs(n);
     var axis = 2u;
@@ -70,8 +72,8 @@ fn side_of(n: vec3<f32>) -> u32 {
     return axis * 2u + u32(n[axis] < 0.0);
 }
 
-// How far off the surface its cell is read, in cells: a floor on a cell's boundary, where most
-// are built, would else fall in either cell by the depth's rounding.
+// Cells off the surface its cell is read at: a floor on a cell's boundary, where most are built,
+// would else fall in either by the depth's rounding.
 const OFF_SURFACE: f32 = 0.25;
 
 fn key_at(position: vec3<f32>, n: vec3<f32>) -> Key {

@@ -1,7 +1,7 @@
 use glam::{IVec3, Mat4, Vec3};
 
 use super::screen::DIVISOR;
-use super::{BLEND, CELL, CELLS, KEEP, RAYS, TILE};
+use super::{BLEND, CELL, CELLS, KEEP, RAYS, SETTLED, TILE};
 
 /// Mirrors `CacheParams` in `surface_cache/cache.wgsl`.
 #[repr(C)]
@@ -67,7 +67,7 @@ impl CacheUniform {
             keep: KEEP,
             rays: RAYS,
             blend: BLEND,
-            screen: [intensity, DIVISOR as f32, 0.0, 0.0],
+            screen: [intensity, DIVISOR as f32, SETTLED, 0.0],
         }
     }
 }

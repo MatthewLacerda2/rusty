@@ -18,6 +18,8 @@ fn gpu_off_draws_the_frame_it_drew_before_and_holds_nothing() {
     let mut shots = Vec::new();
     for on in [false, true, false] {
         switch(&mut scene, on);
+        // The first frame on is the ambient's still.
+        frames(&mut r, &mut view, &scene, &cam, 8);
         shots.push(ssil::draw(&mut r, &mut view, &scene, &cam));
         assert_eq!(holds(&view), on);
         assert_eq!(r.ray_shade.traces() || r.holds_ray_shade(), on);
