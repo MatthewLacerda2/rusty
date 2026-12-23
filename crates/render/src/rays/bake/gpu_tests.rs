@@ -21,6 +21,7 @@ fn quad(c: [Vec3; 4], casting: ShadowCasting, albedo: f32) -> BakeMesh {
             albedo: Vec3::splat(albedo),
             emissive: Vec3::ZERO,
             occludes: true,
+            two_sided: false,
         }],
         cast_shadows: casting,
         ..Default::default()

@@ -52,8 +52,7 @@ fn a_bake_takes_static_meshes_with_or_without_a_lightmap() {
         "it still emits in the bake"
     );
     assert!(!BakeScene::takes_mesh(&scene, moving));
-    // A light's gizmo mesh is never baked.
-    let gizmo = mesh(&mut scene, true, 1.0);
-    scene.world.set_light(gizmo, Some(default_light()));
-    assert!(!BakeScene::takes_mesh(&scene, gizmo));
+    let bulb = mesh(&mut scene, true, 1.0);
+    scene.world.set_light(bulb, Some(default_light()));
+    assert!(BakeScene::takes_mesh(&scene, bulb), "a light's own mesh");
 }

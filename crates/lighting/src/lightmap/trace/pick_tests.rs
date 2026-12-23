@@ -74,12 +74,12 @@ fn one_picked_lamp_averages_to_every_lamp_counted() {
     let rays = Rays::build(triangles(&scene));
     let tracer = Tracer::new(&scene, &rays);
     let (point, normal) = (Vec3::new(0.1, 1e-3, 0.2), Vec3::Y);
-    let exact: Vec3 = (scene.lights.iter())
-        .map(|light| match light.shape {
+    let exact: Vec3 = (scene.lights.iter().enumerate())
+        .map(|(i, light)| match light.shape {
             LightShape::Area(_) => {
-                (grid().map(|u| tracer.lamp(light, point, normal, u, 1.0 / 64.0).0)).sum()
+                (grid().map(|u| tracer.lamp(i, point, normal, u, 1.0 / 64.0).0)).sum()
             }
-            _ => tracer.lamp(light, point, normal, Vec2::ZERO, 1.0).0,
+            _ => tracer.lamp(i, point, normal, Vec2::ZERO, 1.0).0,
         })
         .sum();
     let (mut rng, mut picks) = (Rng::new(5, 0, 0), Picks::default());

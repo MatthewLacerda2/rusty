@@ -72,3 +72,16 @@ fn an_empty_scene_and_a_run_that_blocks_nothing_still_estimate() {
         "no triangle of glass is traced"
     );
 }
+
+#[test]
+fn glowing_glass_is_counted_as_it_is_uploaded() {
+    let mut scene = row(200);
+    for run in scene.meshes.iter_mut().flat_map(|m| &mut m.runs) {
+        (run.occludes, run.emissive) = (false, glam::Vec3::ONE);
+    }
+    let ((tree, lights), e) = (uploaded(&scene), VramEstimate::of(&scene));
+    assert!(
+        e.tree >= tree && e.lights >= lights,
+        "{e:?} {tree} {lights}"
+    );
+}

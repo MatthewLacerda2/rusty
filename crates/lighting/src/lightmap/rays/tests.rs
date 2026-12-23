@@ -69,18 +69,18 @@ fn hits_respect_the_ray_s_reach() {
         .expect("triangle 2");
     assert_eq!(hit.tri, 2);
     assert!(rays.closest(origin, down, 1e-4, 2.5).is_none());
-    assert!(!rays.occluded(origin, down, 1e-4, 2.5));
-    assert!(rays.occluded(origin, down, 1e-4, 3.5));
+    assert!(!rays.shaded(0, origin, down, (1e-4, 2.5)));
+    assert!(rays.shaded(0, origin, down, (1e-4, 3.5)));
     assert!(rays.closest(origin, down, 0.0, 3.0).is_none());
-    assert!(!rays.occluded(origin, down, 0.0, 3.0));
+    assert!(!rays.shaded(0, origin, down, (0.0, 3.0)));
     assert!(rays.closest(origin, down, 0.0, 3.01).is_some());
-    assert!(rays.occluded(origin, down, 0.0, 3.01));
-    assert!(!rays.occluded(Vec3::new(5.0, 5.0, 3.0), down, 1e-4, f32::MAX));
+    assert!(rays.shaded(0, origin, down, (0.0, 3.01)));
+    assert!(!rays.shaded(0, Vec3::new(5.0, 5.0, 3.0), down, (1e-4, f32::MAX)));
 }
 
 #[test]
 fn an_empty_scene_hits_nothing() {
     let rays = Rays::build(Vec::new());
     assert!(rays.closest(Vec3::ZERO, Vec3::X, 1e-4, f32::MAX).is_none());
-    assert!(!rays.occluded(Vec3::ZERO, Vec3::X, 1e-4, f32::MAX));
+    assert!(!rays.shaded(0, Vec3::ZERO, Vec3::X, (1e-4, f32::MAX)));
 }

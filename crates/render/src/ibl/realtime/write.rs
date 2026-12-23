@@ -1,6 +1,8 @@
 //! A finished capture into its slot: copied into an `Rgba16Float` array, or encoded for a BC6H
 //! one by the GPU twin of the encoder the bake runs on the CPU.
 
+use std::ops::Range;
+
 use block_compression::{BC6HSettings, CompressionVariant, GpuBlockCompressor};
 
 use super::scratch::{face_view, mip_view, Bc6h, Scratch};
@@ -15,10 +17,11 @@ const BLOCK: u32 = 16;
 
 type Gpu<'a> = (&'a wgpu::Device, &'a wgpu::Queue);
 
+/// Every level of the finished cube into its slot: the blocks `encode` wrote, or for a
+/// half-float array the captured texels as they are.
 pub(super) fn into_slot(
-    gpu: Gpu,
-    (encoder, timer): (&mut wgpu::CommandEncoder, &GpuTimer),
-    scratch: &mut Scratch,
+    encoder: &mut wgpu::CommandEncoder,
+    scratch: &Scratch,
     (array, (slot, shift)): (&wgpu::Texture, (u32, u32)),
 ) {
     let to = |level: u32| (level + shift, 6 * slot);
@@ -34,7 +37,6 @@ pub(super) fn into_slot(
         }
         return;
     }
-    encode(gpu, (encoder, timer), scratch);
     let blocks = &scratch.bc6h.as_ref().expect("encode built it").blocks;
     let mut offset = 0;
     for level in 0..mip_count(scratch.size) {
@@ -79,39 +81,48 @@ fn copy_level(
     encoder.counted_copy_texture_to_texture(at(from, mip, 0), at(array, to_mip, layer), extent);
 }
 
-/// Laid out mip by mip, face by face, as `into_slot` copies them.
-fn encode(
+/// The faces `tasks` names (`6 * level + face`), into blocks laid out mip by mip, face by
+/// face, as `into_slot` copies them.
+pub(super) fn encode(
     gpu: Gpu,
     (encoder, timer): (&mut wgpu::CommandEncoder, &GpuTimer),
     scratch: &mut Scratch,
+    tasks: Range<usize>,
 ) {
-    let (base, levels) = (scratch.size, mip_count(scratch.size));
+    let base = scratch.size;
     let bc6h = scratch.bc6h.get_or_insert_with(|| bc6h_parts(gpu, base));
+    if tasks.is_empty() {
+        return;
+    }
     let mut small = 0;
     let mut offset = 0;
-    for level in 0..levels {
+    for level in 0..mip_count(base) {
         let size = (base >> level).max(1);
         let (texture, mip) = match level {
             0 => (&scratch.cube, 0),
             _ => (&scratch.rough, level - 1),
         };
         let first = small * 6;
-        if size < 4 {
-            let block = pad_layers(&bc6h.pad, first);
-            let views = (&mip_view(texture, mip), &block);
-            scratch.passes.pad((gpu.0, encoder, timer), views);
-            small += 1;
-        }
         let across = size.div_ceil(4);
         for face in 0..6 {
+            let at = offset;
+            offset += u64::from(across * across * BLOCK);
+            if !tasks.contains(&((6 * level + face) as usize)) {
+                continue;
+            }
+            if size < 4 && face == 0 {
+                let block = pad_layers(&bc6h.pad, first);
+                let views = (&mip_view(texture, mip), &block);
+                scratch.passes.pad((gpu.0, encoder, timer), views);
+            }
             let view = match size < 4 {
                 true => face_view(&bc6h.pad, 0, first + face),
                 false => face_view(texture, mip, face),
             };
-            let (edge, at) = (across * 4, Some(offset as u32));
+            let (edge, at) = (across * 4, Some(at as u32));
             (bc6h.compressor).add_compression_task(BC6H, &view, edge, edge, &bc6h.blocks, None, at);
-            offset += u64::from(across * across * BLOCK);
         }
+        small += u32::from(size < 4);
     }
     let mut pass = encoder.counted_compute_pass(&wgpu::ComputePassDescriptor {
         label: Some("Realtime Probe BC6H"),

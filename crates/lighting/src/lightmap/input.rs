@@ -19,6 +19,8 @@ pub struct BakeMesh {
     pub cast_shadows: ShadowCasting,
     pub scale_in_lightmap: f32,
     pub receive_gi: ReceiveGi,
+    /// Its entity's own light in [`BakeScene::lights`], which it never shades.
+    pub lamp: Option<u32>,
 }
 
 impl Default for BakeMesh {
@@ -34,6 +36,7 @@ impl Default for BakeMesh {
             cast_shadows: ShadowCasting::default(),
             scale_in_lightmap: 1.0,
             receive_gi: ReceiveGi::Lightmaps,
+            lamp: None,
         }
     }
 }
@@ -43,8 +46,17 @@ pub struct BakeRun {
     pub end: u32,
     pub albedo: Vec3,
     pub emissive: Vec3,
-    /// A Transparent run neither blocks nor bounces but still receives its share of the lightmap.
+    /// A Transparent run neither blocks nor bounces, but still emits and receives its share of
+    /// the lightmap.
     pub occludes: bool,
+    /// Drawn on both sides: its back bounces and emits as its front does.
+    pub two_sided: bool,
+}
+
+impl BakeRun {
+    pub fn emits(&self) -> bool {
+        self.emissive.max_element() > 0.0 && self.emissive.is_finite()
+    }
 }
 
 impl BakeMesh {

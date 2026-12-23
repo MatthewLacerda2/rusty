@@ -1,6 +1,6 @@
 // `render::rays::bake`'s tests: traces given rays through `rt::bake` and writes what each hit.
 
-#import rt::bake::{bake_closest, bake_blocked, bake_triangle_of, BAKE_SEEN, BAKE_BLOCKS, BAKE_NONE}
+#import rt::bake::{bake_closest, bake_hidden, bake_shaded, bake_triangle_of, BAKE_LAMPLESS, BAKE_NONE}
 
 struct ProbeRay {
     origin: vec4<f32>,
@@ -35,7 +35,7 @@ fn cs_rays(@builtin(global_invocation_id) id: vec3<u32>) {
     if hit.at != BAKE_NONE {
         tri = bake_triangle_of(hit);
     }
-    let blocked = u32(bake_blocked(o, d, lo, hi, BAKE_BLOCKS));
-    let hidden = u32(bake_blocked(o, d, lo, hi, BAKE_SEEN));
+    let blocked = u32(bake_shaded(BAKE_LAMPLESS, o, d, lo, hi));
+    let hidden = u32(bake_hidden(o, d, lo, hi));
     hits[i] = ProbeHit(hit.t, tri, blocked, hidden);
 }

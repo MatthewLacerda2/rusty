@@ -14,6 +14,7 @@ use super::sources::Sources;
 #[derive(Clone, Debug, PartialEq)]
 pub struct EmitterRow {
     pub radiance: Vec3,
+    pub two_sided: bool,
     pub area: f32,
     pub lo: Vec3,
     pub hi: Vec3,
@@ -63,6 +64,7 @@ pub fn source_table(scene: &BakeScene) -> SourceTable {
             }));
             EmitterRow {
                 radiance: e.radiance,
+                two_sided: e.two_sided,
                 area: e.area,
                 lo: e.lo,
                 hi: e.hi,

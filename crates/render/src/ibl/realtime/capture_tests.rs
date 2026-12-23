@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use glam::Vec3;
 
-use super::room_tests::{lit_room, read_slot, update, RES};
+use super::mode_tests::lamp_off;
+use super::room_tests::{lit_room, read_slot, update, update_in_steps, RES};
 use crate::ibl::cubemap::{parse_ktx2_cubemap_mips, CUBE_FORMAT};
 use crate::ibl::cubemap_capture::CaptureLens;
 use crate::ibl::reflection_prefilter::source::decode_face;
@@ -56,7 +57,9 @@ fn off(a: &[Vec3], b: &[Vec3]) -> f32 {
 const ENCODED: f32 = 0.01;
 const UNENCODED: f32 = 0.01;
 
-fn check(mut r: Renderer, encoded: bool) {
+type Update = fn(&mut Renderer, &Scene) -> (u32, u32);
+
+fn check(mut r: Renderer, encoded: bool, update: Update) {
     let scene = lit_room();
     let slot = update(&mut r, &scene);
     let baked = baked(&mut r, &scene, encoded);
@@ -84,10 +87,14 @@ fn gpu_a_realtime_capture_matches_the_bake_per_face_and_mip() {
             };
             r.reflection_probes.force_bc6h(&r.device);
             let format = r.reflection_probes.format();
-            update(&mut r, &lit_room());
+            // A darker room, so a face the second update leaves out keeps blocks that are off.
+            let mut dark = lit_room();
+            lamp_off(&mut dark);
+            update(&mut r, &dark);
             ran.once_idle(&r.device);
-            // Again, into the other half, by the encoder kept from the first.
-            check(r, format == CUBE_FORMAT);
+            // Again, into the other half, by the encoder kept from the first, a step a frame.
+            let sliced = |r: &mut Renderer, scene: &Scene| update_in_steps(r, scene);
+            check(r, format == CUBE_FORMAT, sliced);
         },
     );
 }
@@ -98,7 +105,7 @@ fn gpu_an_uncompressed_array_takes_the_capture_as_it_is() {
         return;
     };
     r.reflection_probes.force_uncompressed();
-    check(r, false);
+    check(r, false, update);
 }
 
 #[test]

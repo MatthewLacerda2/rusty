@@ -116,8 +116,9 @@ fn keep_report(
 pub(super) fn lend_denoiser(
     progress: BakeProgress,
     settings: &BakeSettings,
+    ran: &Ran,
 ) -> (BakeProgress, Option<Arc<Oidn>>) {
-    match denoise::lent(settings) {
+    match denoise::lent(settings, ran.gpu.is_some()) {
         Some(oidn) => (progress.with_denoiser(oidn.clone()), Some(oidn)),
         None => (progress, None),
     }

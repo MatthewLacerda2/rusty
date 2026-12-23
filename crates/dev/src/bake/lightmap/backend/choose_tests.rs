@@ -25,6 +25,7 @@ pub(super) fn needs(peak: u64) -> Needs {
         lights: 0,
         texels: 0,
         device: GB,
+        denoiser: 0,
         largest: ("triangles", GB),
     };
     Needs {

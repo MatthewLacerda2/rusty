@@ -22,6 +22,8 @@ pub(super) struct Sources {
     pub emitters: Vec<Emitter>,
     pub near: LightGrid,
     pub by_run: Vec<Vec<u32>>,
+    /// Whether some emitter stops no ray (`Tri::glows`).
+    pub open: bool,
 }
 
 impl Sources {
@@ -39,6 +41,7 @@ impl Sources {
             near: LightGrid::of(emitters.iter().map(|e| Some(e.reach())).collect(), clip),
             emitters,
             by_run,
+            open: tris.iter().any(|t| t.glows),
         }
     }
 

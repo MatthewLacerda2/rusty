@@ -84,11 +84,19 @@ bright (one past what a float holds is dropped, never spread through the SH).
   it, see [`Reflection`](Reflection.md)). So `Bake` and `BakeAnalytic` share the same ambient
   term, and a probe-lit object takes the ambient an unbaked or lightmapped surface beside it
   does (#1668). A sealed room gets none.
-- **What the rays do not see:** a `Transparent` surface (light passes it untinted, and its
-  emission is not baked), a skinned mesh, a static mesh that also carries a `Light`, and the
-  back of a face, which reads black whatever its `render_face`. A surface bounces and emits
-  its material's average colour (the bounce times the mesh's vertex colours), and one with a
-  surface shader its material's own colours, not what the shader draws. The lightmaps share every one of these.
+- **A `Transparent` surface emits and stops nothing:** a neon tube, a hologram or a lit
+  glass sign lights the scene by the emission it draws, and what is behind it still shows
+  through. That is its emission whole under `preserve_specular` (the default, for `"Alpha"`
+  and `"Additive"`) and under `"Premultiply"`, however low its `alpha`, and its emission
+  times its `alpha` otherwise. It neither shades nor bounces, and light passes it untinted.
+- **`render_face` decides which side of a surface the rays see:** `Front` and `Back` bounce
+  and emit on the side they draw, `Both` on either, as Unity's *Double Sided Global
+  Illumination*. The side nothing draws reads black, and still blocks light.
+- **A static mesh that also carries a `Light`** bounces and emits as any other, and shades
+  every light but its own ([`Light`](Light.md), *The lamp's own mesh*).
+- **What the rays do not see:** a skinned mesh, a `Transparent` surface's colour (above), and
+  what a surface shader draws: a surface bounces and emits its material's own average colours
+  (the bounce times the mesh's vertex colours). The lightmaps share all of this.
 - **A `Cutout` surface is a solid sheet to them**, holes included, as it is to the
   lightmaps: a static chain-link fence or leaf-card canopy stops all the light that should
   come through its holes, so a dynamic object behind it is too dark. A fence or canopy that
