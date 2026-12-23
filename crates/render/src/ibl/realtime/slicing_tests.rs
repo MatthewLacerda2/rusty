@@ -1,4 +1,5 @@
-use super::{allowance, step_items, FACES, FACE_COST, PREFILTER_STEPS};
+use super::{allowance, step_faces, step_items, FACES, FACE_COST, PREFILTER_STEPS};
+use crate::ibl::reflection_prefilter::mip_count;
 use rusty_scene::TimeSlicing::{self, AllFacesAtOnce, IndividualFaces, NoTimeSlicing};
 
 /// `(faces, steps)` of each frame until the update is done.
@@ -42,5 +43,30 @@ fn the_steps_share_the_prefilter_work_in_order_and_leave_none_out() {
             .flat_map(|step| step_items(items, step))
             .collect();
         assert_eq!(done, (0..items).collect::<Vec<_>>(), "{items}");
+    }
+}
+
+#[test]
+fn the_steps_share_the_encode_a_face_at_most_of_mip_0_each_after_its_filter() {
+    for size in (4..=11).map(|p| 1_u32 << p) {
+        let levels = mip_count(size) as usize;
+        let done: Vec<usize> = (0..PREFILTER_STEPS)
+            .flat_map(|step| step_faces(size, step..step + 1))
+            .collect();
+        assert_eq!(done, (0..6 * levels).collect::<Vec<_>>(), "{size}");
+        assert_eq!(step_faces(size, 0..PREFILTER_STEPS), 0..6 * levels);
+        let blocks = |face: usize| (size >> (face / 6)).max(1).div_ceil(4).pow(2);
+        for step in 0..PREFILTER_STEPS {
+            let faces = step_faces(size, step..step + 1);
+            let most = blocks(0) * 3 / 2;
+            let load: u32 = faces.clone().map(blocks).sum();
+            assert!(load <= most, "{size} step {step}: {load} of {most}");
+            let filtered = step_items(levels, step).end;
+            let level = faces.map(|f| f / 6).max().unwrap_or(0);
+            assert!(
+                level == 0 || level < filtered,
+                "{size} step {step}: {level}"
+            );
+        }
     }
 }
