@@ -34,7 +34,7 @@ fn gpu_mixed_reflects_a_moving_cube_where_it_is_unless_trace_dynamic_objects_is_
     frame(&mut r, &mut view, &scene);
     let (on, _) = frame(&mut r, &mut view, &scene);
     assert!(on > 0.5, "a ray reflects the moving cube: {on}");
-    let (statics, blends) = (r.ssr_probe_builds(), r.ssr_moving_probe_builds());
+    let (statics, blends) = (r.ray_probe_builds(), r.ray_moving_probe_builds());
     let cube = scene.find_entity_by_name("Cube").unwrap();
     for (at, seen) in [(ABOVE - 30.0 * Vec3::Y, false), (ABOVE, true)] {
         place(&mut scene, cube, at, Vec3::new(4.0, 1.0, 4.0));
@@ -44,12 +44,12 @@ fn gpu_mixed_reflects_a_moving_cube_where_it_is_unless_trace_dynamic_objects_is_
         assert!(seen || share < 0.02, "{share}");
     }
     assert_eq!(
-        r.ssr_probe_builds(),
+        r.ray_probe_builds(),
         statics,
         "the statics' blends are kept"
     );
     assert_eq!(
-        r.ssr_moving_probe_builds(),
+        r.ray_moving_probe_builds(),
         blends + 2,
         "the mover's follow it"
     );

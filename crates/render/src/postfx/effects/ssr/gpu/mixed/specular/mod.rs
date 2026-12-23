@@ -91,10 +91,10 @@ fn gpu_mixed_a_metal_hit_reads_its_own_probe_and_follows_its_removal() {
         green > red + 40 && green > blue + 40,
         "the probe's green, not the sky {sky:?}: {red} {green} {blue}"
     );
-    let builds = r.ssr_probe_builds();
+    let builds = r.ray_probe_builds();
     reading(&mut r, "a frame later", &scene);
     assert_eq!(
-        r.ssr_probe_builds(),
+        r.ray_probe_builds(),
         builds,
         "a still frame keeps the blends"
     );

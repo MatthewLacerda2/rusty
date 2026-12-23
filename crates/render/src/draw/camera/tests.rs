@@ -20,6 +20,7 @@ fn stages_run_in_the_frames_order() {
             "occlusion",
             "scene",
             "ssil_source",
+            "surface_cache",
             "ssr",
             "opaque_copy",
             "transparent_rays",

@@ -100,6 +100,24 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         ssil_source,
         [&[SceneColor, SceneDepth], &[SsilSource, CameraUniform], &[]],
     ),
+    // Its view mode alone draws over the scene's colour.
+    stage(
+        "surface_cache",
+        surface_cache,
+        [
+            &[
+                Lights,
+                Shadows,
+                Environment,
+                RayTree,
+                SolidDraws,
+                SceneColor,
+                SceneDepth,
+            ],
+            &[SceneColor],
+            &[],
+        ],
+    ),
     stage(
         "ssr",
         ssr,

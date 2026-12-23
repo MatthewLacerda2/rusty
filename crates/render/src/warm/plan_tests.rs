@@ -1,7 +1,7 @@
 use super::{Item, Warming};
 use crate::gpu::textures::TextureKind;
 use rusty_asset::MapRef;
-use rusty_components::{MaterialComponent, MeshRevision, PostProcessingComponent, Ssr, SsrTracing};
+use rusty_components::{MaterialComponent, MeshRevision, PostProcessingComponent, SsrTracing};
 use rusty_core::settings::quality::EffectQuality;
 use rusty_scene::create::{primitive_mesh_component, Primitive};
 use rusty_scene::parse_scene_text;
@@ -163,9 +163,9 @@ fn a_volume_tracing_rays_lists_its_static_and_rigid_moving_meshes_trees() {
     mesh.skin = Some(Default::default());
     scene.world.set_mesh(skinned, Some(mesh));
     let camera = scene.add_entity("Camera".into());
-    let mut trees = |tune: fn(&mut Ssr)| {
+    let mut trees = |tune: fn(&mut PostProcessingComponent)| {
         let mut volume = PostProcessingComponent::default();
-        tune(&mut volume.ssr);
+        tune(&mut volume);
         scene.world.set_post_processing(camera, Some(volume));
         let data = document(&scene);
         let items = Warming::plan(&data).items.into_iter();
@@ -176,11 +176,14 @@ fn a_volume_tracing_rays_lists_its_static_and_rigid_moving_meshes_trees() {
         trees.collect::<Vec<u32>>()
     };
     assert_eq!(trees(|_| {}), [0; 0], "no volume traces");
-    let mixed = |s: &mut Ssr| s.tracing = SsrTracing::Mixed;
+    let mixed = |v: &mut PostProcessingComponent| v.ssr.tracing = SsrTracing::Mixed;
     assert_eq!(trees(mixed), [ids[0], ids[2]], "no skinned capsule");
-    let off = |s: &mut Ssr| {
+    let off = |v: &mut PostProcessingComponent| {
+        let s = &mut v.ssr;
         (s.tracing, s.quality) = (SsrTracing::Mixed, EffectQuality::Custom);
         s.trace_dynamic_objects = false;
     };
     assert_eq!(trees(off), [ids[0]], "the static box");
+    let cache = |v: &mut PostProcessingComponent| v.surface_cache.active = true;
+    assert_eq!(trees(cache), [ids[0]], "the surface cache's hits");
 }

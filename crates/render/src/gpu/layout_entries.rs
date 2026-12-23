@@ -88,3 +88,26 @@ pub(crate) fn depth_entry(
         count: None,
     }
 }
+
+/// A storage buffer a compute shader writes.
+pub(crate) fn written_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Storage { read_only: false },
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        ..storage_entry(binding, wgpu::ShaderStages::COMPUTE)
+    }
+}
+
+/// `entry`, seen by `stages`: the entries above that take none are the fragment stage's.
+pub(crate) fn seen_by(
+    entry: wgpu::BindGroupLayoutEntry,
+    stages: wgpu::ShaderStages,
+) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        visibility: stages,
+        ..entry
+    }
+}

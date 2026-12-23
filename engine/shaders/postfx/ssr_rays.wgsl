@@ -1,13 +1,13 @@
 // SSR's *Mixed* tracing: `fs_ray` traces the march's misses against the scene and
-// shades the hits as the forward pass shades a surface (`ssr_shade`); `fs_merge` folds them
+// shades the hits as the forward pass shades a surface (`rt::shade`); `fs_merge` folds them
 // into the march's hits.
 
 #import fullscreen
 #import common::fog_factor
 #import lighting::ssr_surface
 #import rt::trace::{trace_closest, hit_found}
-#import postfx::ssr_shade::{shade, RAY_OFFSET, REACH_FADE}
-#import postfx::ssr_view::{params, t_velocity, t_weight, t_applied, view_forward, world_at, geometric_normal, across, takes, UNIT_CONE, UNIT_MAX, COUNT_SCALE, FOUND_FLOOR}
+#import rt::shade::{shade, RAY_OFFSET}
+#import postfx::ssr_view::{params, t_velocity, t_weight, t_applied, view_forward, world_at, geometric_normal, across, takes, pixel_width, REACH_FADE, UNIT_CONE, UNIT_MAX, COUNT_SCALE, FOUND_FLOOR}
 
 @group(1) @binding(0) var t_march_hits: texture_2d<f32>;
 @group(1) @binding(1) var t_march_spread: texture_2d<f32>;
@@ -75,7 +75,7 @@ fn fs_ray(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     // Fogged as the opaque image fogs a march hit, over the line from the eye to the hit,
     // so the two meet without a seam. The volumetric fog's grid holds only the view's frustum.
     let fog = fog_factor(params.fog, origin + r * hit.t, eye);
-    let c = mix(shade(hit, origin, r, t0), params.fog.color, fog);
+    let c = mix(shade(hit, origin, r, pixel_width(t0 + hit.t)), params.fog.color, fog);
     // Past f16, `inf`: no reflection, as the march's.
     return select(vec4<f32>(0.0), vec4<f32>(c, hit.t), all(c < vec3<f32>(65000.0)));
 }
@@ -151,15 +151,4 @@ fn fs_merge(@builtin(position) pos: vec4<f32>) -> Merged {
     let k = max(total, FOUND_FLOOR);
     let hit = vec4<f32>(march.hit.rgb + ray.colour.rgb * share, total);
     return Merged(hit, vec4<f32>(1.0, unit * k, k * COUNT_SCALE, 0.0));
-}
-
-// `fs_resample`'s: one map, read down to a layer of `t_rays_maps`.
-@group(0) @binding(10) var t_source: texture_2d<f32>;
-@group(0) @binding(11) var s_source: sampler;
-
-@fragment
-fn fs_resample(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    let size = vec2<f32>(textureDimensions(t_source));
-    let lod = log2(max(max(size.x, size.y) / 256.0, 1.0));
-    return textureSampleLevel(t_source, s_source, pos.xy / 256.0, lod);
 }

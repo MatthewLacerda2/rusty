@@ -113,7 +113,10 @@ fn gpu_mixed_reflects_a_static_cube_the_march_cannot_see_and_ray_marching_does_n
         room(MIRROR, true, |v| v.ssr.tracing = SsrTracing::RayMarching),
     );
     assert!(marched < 0.02, "the march sees no cube: {marched}");
-    assert!(!r.holds_ssr_rays(), "RayMarching holds nothing of the rays");
+    assert!(
+        !r.holds_ray_shade(),
+        "RayMarching holds nothing of the rays"
+    );
     assert_eq!(r.frame_counters.ssr_ray_texels, 0);
     let mixed = reflected(&mut r, room(MIRROR, true, |_| {}));
     assert!(mixed > 0.5, "a ray reflects the cube: {mixed}");

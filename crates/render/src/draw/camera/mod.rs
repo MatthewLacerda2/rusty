@@ -62,6 +62,8 @@ pub(crate) struct StackShared {
     pub ssao: Option<SsaoPlan>,
     pub ssil: Option<SsilView>,
     pub volumetric: Option<VolumetricView>,
+    /// Whether this view's base camera runs its surface cache.
+    pub surface_cache: bool,
     pub ssr_march: [f32; 4],
 }
 

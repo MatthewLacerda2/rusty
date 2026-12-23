@@ -137,7 +137,7 @@ fn dispatch(
     }
 }
 
-pub(super) fn read(r: &Renderer, buffer: &wgpu::Buffer) -> Vec<u8> {
+pub(crate) fn read(r: &Renderer, buffer: &wgpu::Buffer) -> Vec<u8> {
     let staging = r.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("Ray Probe Read"),
         size: buffer.size(),

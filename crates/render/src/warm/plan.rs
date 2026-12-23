@@ -14,7 +14,7 @@ pub(super) enum Item {
     Mesh(usize),
     Texture(MapRef, TextureKind),
     Lightmaps,
-    /// A mesh's ray tree, when SSR traces rays (*Mixed*): its first traced frame
+    /// A mesh's ray tree, when SSR (*Mixed*) or the cache traces rays: its first traced frame
     /// takes it instead of building it.
     RayMesh(usize),
     Shader(String),
@@ -115,14 +115,14 @@ fn sprite_textures(e: &Entity) -> Vec<MapRef> {
     all.flatten().cloned().collect()
 }
 
-/// The meshes the volumes' rays may hit: rigid moving ones too, unless every tracing volume's
-/// own `Custom` values leave them out (the running preset is not known here).
+/// The meshes the volumes' rays may hit: rigid moving ones too when SSR traces, unless every
+/// such volume's own `Custom` values leave them out (the running preset is not known here).
 fn ray_meshes(data: &SceneData) -> Vec<Item> {
-    let volumes = (data.entities.iter()).filter_map(|e| e.post_processing.as_ref());
-    let tracing: Vec<&Ssr> = (volumes.map(|v| &v.ssr))
+    let volumes = || (data.entities.iter()).filter_map(|e| e.post_processing.as_ref());
+    let tracing: Vec<&Ssr> = (volumes().map(|v| &v.ssr))
         .filter(|s| s.active && s.tracing == SsrTracing::Mixed)
         .collect();
-    if tracing.is_empty() {
+    if tracing.is_empty() && !volumes().any(|v| v.surface_cache.active) {
         return Vec::new();
     }
     let moving =

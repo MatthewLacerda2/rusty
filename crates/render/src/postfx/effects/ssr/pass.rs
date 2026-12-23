@@ -87,7 +87,11 @@ fn inputs_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
 }
 
 impl SsrPasses {
-    pub(crate) fn new(device: &wgpu::Device, registry: &mut ShaderRegistry) -> Self {
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        registry: &mut ShaderRegistry,
+        shade: &wgpu::BindGroupLayout,
+    ) -> Self {
         let shader = registry.load(device, "postfx/ssr.wgsl", "SSR Shader");
         let d2 = wgpu::TextureViewDimension::D2;
         let layout = inputs_layout(device);
@@ -120,20 +124,19 @@ impl SsrPasses {
             }
             .colour(device, &[Some(opaque_target(HDR_FORMAT))])
         });
-        let rays = RayPasses::new(device, registry, (&layout, &traced));
         Self {
+            rays: RayPasses::new(device, registry, [&layout, &traced, shade]),
             layout,
             traced,
             trace,
             resolve,
             accumulate,
             pyramid: PyramidPass::new(device, registry),
-            rays,
         }
     }
 
-    pub(crate) fn lazy_pipelines(&self) -> [&LazyPipeline; 9] {
-        let [ray, merge, resample, transparent, bound] = self.rays.lazy_pipelines();
+    pub(crate) fn lazy_pipelines(&self) -> [&LazyPipeline; 8] {
+        let [ray, merge, transparent, bound] = self.rays.lazy_pipelines();
         let pyramid = self.pyramid.lazy_pipeline();
         [
             &self.trace,
@@ -142,7 +145,6 @@ impl SsrPasses {
             pyramid,
             ray,
             merge,
-            resample,
             transparent,
             bound,
         ]

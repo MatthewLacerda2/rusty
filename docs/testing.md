@@ -333,7 +333,7 @@ its check and its command changed to match).
   image (#2092). When the shot's first frame reads no history
   (`Debug.Stats().history_passes` is `0`), that frame is the shot: one render
   whatever `n` is (two with `gizmos`), the same bytes a full settle writes. A frame
-  reads history with TAA, SSIL, the volumetric fog or an authored effect on, with
+  reads history with TAA, SSIL, the surface cache, the volumetric fog or an authored effect on, with
   motion vectors recorded on a frame that is not a cut (whether or not the camera
   moved), with a render texture shown, or with a shadow tile resize still pending.
   It goes beside `width`, `height` and `gizmos`; `docs/api/Graphics.md`, *TAA*.
