@@ -58,8 +58,8 @@ fn mirrored(ssr: bool) -> Scene {
     scene
 }
 
-/// Its front covers the mirror floor before the lamp.
-const LOW: Block = block(Vec3::new(0.0, -1.0, -5.0));
+/// Its top lies just over the mirror floor, so a reflection left under it would show the lamp.
+const LOW: Block = block(Vec3::new(0.0, -1.7, -7.0));
 
 fn lower(px: &[u8]) -> [i32; 3] {
     let at = ((RES * 5 / 8 * RES + RES / 2) * 4) as usize;

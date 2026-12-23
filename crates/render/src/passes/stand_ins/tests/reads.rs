@@ -24,8 +24,8 @@ fn gpu_a_window_s_stand_ins_come_a_few_a_frame() {
         most = most.max(now.uploads.count);
         last = now.stand_ins;
         frames += 1;
-        assert!(frames < 5000, "{last} of 20 came");
-        std::thread::yield_now();
+        assert!(frames < 1000, "{last} of 20 came");
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(most <= 8, "a few a frame, not the whole street: {most}");
 }
@@ -56,9 +56,11 @@ fn gpu_a_world_closed_while_its_files_are_read_ends_the_reads() {
     Streaming::close(&mut town.scene).expect("closed");
     assert_eq!(drawn(&mut r, &town.scene), 0);
     town.open();
-    while drawn(&mut r, &town.scene) < 20 {
-        std::thread::yield_now();
-    }
+    let all = (0..1000).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        drawn(&mut r, &town.scene) == 20
+    });
+    assert!(all, "the next opening reads them all");
 }
 
 #[test]
