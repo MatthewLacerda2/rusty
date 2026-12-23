@@ -15,6 +15,9 @@ pub const PARAM_SLOTS: usize = 16;
 /// sampler; the detail map sits at 15, below the samplers.
 pub const PARAM_BINDING: u32 = 6;
 
+/// The block that leans a plant, and the param saying how far.
+const LEANS: (&str, &str) = ("plant_sway", "strength");
+
 pub type PackedParams = [[f32; 4]; PARAM_SLOTS];
 
 pub fn uniform_decl() -> String {
@@ -158,6 +161,16 @@ impl ParamLayout {
             }
         }
         out
+    }
+
+    /// How far to the side a vertex may lean per metre it stands above its object's origin;
+    /// `None` when no block leans it.
+    pub fn lean(&self, values: &BTreeMap<String, Vec<f32>>) -> Option<f32> {
+        let strengths = self.params.iter().filter(|s| LEANS == (&s.block, &s.param));
+        let mut strengths = strengths.peekable();
+        strengths.peek()?;
+        let packed = self.pack(values);
+        Some(strengths.map(|s| packed[s.slot][0].abs()).sum())
     }
 
     pub fn read_beside(wgsl: &Path) -> Result<Self, String> {

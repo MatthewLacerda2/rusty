@@ -42,7 +42,7 @@ fn level(n: u32, s: &mut u64) -> (Vec<Candidate>, CasterIndex) {
                 caster: CasterData::new(Mat4::from_translation(lo), id),
                 bounds,
                 small: id % 7 == 0,
-                two_sided: false,
+                outside_pvs: false,
             });
         }
     }

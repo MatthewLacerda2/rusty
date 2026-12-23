@@ -113,6 +113,10 @@ impl SurfaceShaders {
         (!slot.params.params.is_empty()).then_some(&slot.params)
     }
 
+    pub(crate) fn built_params(&self, shader: &str) -> Option<&ParamLayout> {
+        self.params(self.index.get(shader)? + 1)
+    }
+
     #[cfg(test)]
     pub(crate) fn builds(&self) -> usize {
         self.builds

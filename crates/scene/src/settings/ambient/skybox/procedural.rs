@@ -1,6 +1,5 @@
 //! The procedural sky's light: `common::procedural_sky` on the CPU, in L2 SH. Change it with the
-//! shader; the clouds hash with integers, not the shader's `fract(sin(·))`, whose bits differ by
-//! platform: the cells differ, their L2 statistics do not.
+//! shader: a GPU test holds the two together, clouds included.
 
 use std::sync::Mutex;
 
@@ -57,7 +56,7 @@ pub(super) const CLOUD_BAND_START: f32 = 0.05;
 pub(super) const CLOUD_BAND_END: f32 = 0.35;
 pub(super) const CLOUD_TO_WHITE: f32 = 0.85;
 
-/// `common::procedural_sky` before fog (a GPU test holds the gradient to it).
+/// `common::procedural_sky` before fog (a GPU test holds the two together).
 pub fn sky_color(sky: &SkySettings, ambient: Vec3, dir: Vec3) -> Vec3 {
     let [zenith, horizon, ground] = sky.resolved(ambient);
     let up = dir.y.clamp(0.0, 1.0);
@@ -107,6 +106,7 @@ fn value_noise(p: Vec2) -> f32 {
     bottom + (top - bottom) * u.y
 }
 
+/// Ports `hash.wgsl`'s `cell_hash`.
 fn hash(x: f32, y: f32) -> f32 {
     let (x, y) = (x as i32 as u32, y as i32 as u32);
     let mut h = x.wrapping_mul(0x8da6_b343) ^ y.wrapping_mul(0xd816_3841);

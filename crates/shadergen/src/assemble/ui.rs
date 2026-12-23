@@ -42,6 +42,7 @@ pub(super) fn assemble(
 }
 
 const SCAFFOLD: &str = r#"
+#import hash::cell_hash
 struct UiFrag {
     uv: vec2<f32>,
     size: vec2<f32>,
@@ -83,8 +84,9 @@ fn ui_shift(c: vec4<f32>, in: VertexOut, f: UiFrag, d: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(min(s.rgb, vec3<f32>(s.a)), s.a);
 }
 
+// `p` is a cell: its fraction is dropped.
 fn ui_hash(p: vec2<f32>) -> f32 {
-    return fract(sin(dot(p, vec2<f32>(12.9898, 78.233))) * 43758.5453);
+    return cell_hash(vec2<i32>(floor(p)));
 }
 
 fn ui_noise(p: vec2<f32>) -> f32 {

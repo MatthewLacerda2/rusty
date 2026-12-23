@@ -66,32 +66,32 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   reads it through `Renderer::occlusion_eye`, so a capture, an orthographic camera and a far
   near plane cull nothing. A light's shadow views read it through
   `OcclusionBinding::shadow_row` (the light's cell, culling nothing while a matching
-  occluder casts no shadow) and only for a tile whose statics are drawn into it. A light
-  inherits the camera's gap caveat, and a still light's cached tile keeps a shadow so lost
-  until it re-bakes.
-- **Then the GPU culls what is left by depth** (`passes::hiz`): a camera's draws are decided
-  in this order: mask, LOD, frustum and size (`scene/cull.rs`), the PVS row, then its
-  `occlusion` stage, which draws last frame's visible set's depth, builds the Hi-Z pyramid
-  and tests every opaque instance's bounds, leaving `SolidResources::culled`: the kept
-  instances and one indirect draw per opaque batch. Every pass that draws the opaque batches
-  goes through `Renderer::draw_solids` with it (the forward and velocity pass; the depth
-  prepass (SSAO's, SSIL's or the priming one) draws only its late set, `Culled::late`, over
-  phase one's kept depth, so a new pass that draws depth before the forward pass loads that
-  depth too); the batches are an `OpaqueBatches`, which hands out no slice, so the compiler
-  refuses them to `draw_batches` (the translucents' path), which would draw what the cull
-  hid. A transparent batch is never culled. `Renderer::hiz_culls` says which camera culls
-  (the preset's `gpu_occlusion_culling`, the camera's flag, no capture), and the stage skips
-  one testing fewer than `passes::hiz::MIN_INSTANCES` objects and drawing no batch by
-  cluster (`Renderer::hiz_draws_enough`), leaving it drawn as with the flag off but still
-  primed (`SolidResources::floored`: a prepass of its few batches under the forward pass);
-  an object is tested only when `camera_solids` lists it in `CameraSolids::tested`, so a new
-  kind of instance (a particle, a ringed object) stays drawn unless it adds itself there. A
-  material whose vertices move past the mesh's bounds (`RenderObject::moving`) is never
-  listed (`scene/draw.rs`, `hiz_testable`). What those indirect draws drew is the GPU's:
+  occluder casts no shadow) and only for a tile whose statics are drawn into it. No
+  PVS hides an object that leans (`RenderObject::outside_pvs`). A light inherits the camera's
+  gap caveat, and a still light's cached tile keeps a shadow so lost until it re-bakes.
+- **Then the GPU culls what is left by depth** (`passes::hiz`): a camera's draws are decided in
+  this order: mask, LOD, frustum and size (`scene/cull.rs`), the PVS row, then its `occlusion`
+  stage, which draws last frame's visible set's depth, builds the Hi-Z pyramid and tests every
+  opaque instance's bounds, leaving `SolidResources::culled`: the kept instances and one
+  indirect draw per opaque batch. Every pass that draws the opaque batches goes through
+  `Renderer::draw_solids` with it (the forward and velocity pass; the depth prepass (SSAO's,
+  SSIL's or the priming one) draws only its late set, `Culled::late`, over phase one's kept
+  depth, so a new pass that draws depth before the forward pass loads that depth too); the
+  batches are an `OpaqueBatches`, which hands out no slice, so the compiler refuses them to
+  `draw_batches` (the translucents' path), which would draw what the cull hid. A transparent
+  batch is never culled. `Renderer::hiz_culls` says which camera culls (the preset's
+  `gpu_occlusion_culling`, the camera's flag, no capture), and the stage skips one testing fewer
+  than `passes::hiz::MIN_INSTANCES` objects and drawing no batch by cluster
+  (`Renderer::hiz_draws_enough`), leaving it drawn as with the flag off but still primed
+  (`SolidResources::floored`: a prepass of its few batches under the forward pass); an object is
+  tested only when `camera_solids` lists it in `CameraSolids::tested`, so a new kind of instance
+  (a particle, a ringed object) stays drawn. A material whose vertices move past the mesh's
+  bounds (`RenderObject::moving`) is never listed (`scene/draw.rs`, `hiz_testable`);
+  `RenderObject::lean` pads a plant's bounds. What those indirect draws drew is the GPU's:
   `Debug.Stats`' `triangles` takes it from their args, read back with the stage's counts
-  (`passes::hiz::drawn`), so a new pass drawing through `Culled` counts its calls on the CPU
-  and its triangles from that read (`RenderCounters::add_read_draws`), the batches' whole
-  count standing in only until a read has come back.
+  (`passes::hiz::drawn`), so a new pass drawing through `Culled` counts its calls on the CPU and
+  its triangles from that read (`RenderCounters::add_read_draws`), the batches' whole count
+  standing in only until a read has come back.
 - **A big mesh is then culled by cluster** (`passes::hiz::clusters`): the import splits a
   static mesh of at least `asset::clusters::MIN_TRIANGLES` into clusters and reorders its
   indices to match (`MeshComponent::clusters`, valid only at the revision it was built for,
