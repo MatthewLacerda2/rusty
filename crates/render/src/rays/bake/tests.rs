@@ -3,7 +3,8 @@
 
 use glam::Vec3;
 
-use super::{BakeTree, BLOCKS, CUT, DIMS, FILTERS, GLOWS, MULTIPLIES, NONE, RUN, SEEN, TWO_SIDED};
+use super::runs::{MULTIPLIES, TWO_SIDED};
+use super::{BakeTree, BLOCKS, CUT, DIMS, FILTERS, GLOWS, NONE, RUN, SEEN};
 use rusty_components::ShadowCasting;
 use rusty_lighting::lightmap::{triangles, BakeRun, BakeScene, Skin};
 

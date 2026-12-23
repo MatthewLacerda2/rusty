@@ -24,7 +24,7 @@ pub struct Tri {
     pub filters: bool,
     /// Tints a shadow ray.
     pub dims: bool,
-    /// Its place in [`Rays`]' skins, or [`NO_SKIN`].
+    /// Its place among `Rays`' skins, or `u32::MAX`.
     pub skin: u32,
     /// The light it never shades ([`super::BakeMesh::lamp`]), or [`NO_LAMP`].
     pub lamp: u32,
