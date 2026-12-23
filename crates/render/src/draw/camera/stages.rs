@@ -65,6 +65,10 @@ pub(super) fn ssil_source(r: &mut Renderer, view: &mut RenderView, ctx: &mut Cam
     r.keep_ssil_source(view, ctx);
 }
 
+pub(super) fn surface_cache(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
+    r.run_surface_cache(view, ctx);
+}
+
 pub(super) fn ssr(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     if ctx.is_first {
         let stack = ctx.stack;
@@ -74,7 +78,7 @@ pub(super) fn ssr(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) 
             stack.full_post_fx,
         );
         let at = (ctx.view_proj, ctx.cam.position, ctx.fog);
-        let rays = r.ssr_ray_groups();
+        let rays = r.ray_groups();
         let texels = ssr::run((r, &mut ctx.commands), view, settings, at, rays);
         r.frame_counters.ssr_ray_texels += texels;
     }

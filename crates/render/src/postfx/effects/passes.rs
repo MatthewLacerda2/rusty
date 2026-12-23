@@ -1,10 +1,14 @@
 use super::{
-    bloom, depth_of_field, exposure, lens_flare, motion_blur, ssil, ssr, taa, volumetric_fog,
+    bloom, depth_of_field, exposure, lens_flare, motion_blur, ssil, ssr, surface_cache, taa,
+    volumetric_fog,
 };
 use crate::gpu::pipelines::{LazyCompute, LazyPipeline};
 use crate::gpu::shaders::ShaderRegistry;
+use crate::rays::shade::ShadePasses;
 
 pub(crate) struct Passes {
+    /// What every effect that traces rays shades their hits with.
+    pub ray_shade: ShadePasses,
     // sorted: one field per effect with a pass of its own
     pub bloom: bloom::BloomPasses,
     pub depth_of_field: depth_of_field::DofPasses,
@@ -13,6 +17,7 @@ pub(crate) struct Passes {
     pub motion_blur: motion_blur::MotionBlurPasses,
     pub ssil: ssil::SsilPasses,
     pub ssr: ssr::SsrPasses,
+    pub surface_cache: surface_cache::SurfaceCachePasses,
     pub taa: taa::TaaPasses,
     pub volumetric_fog: volumetric_fog::VolumetricFogPasses,
 }
@@ -23,6 +28,8 @@ impl Passes {
         registry: &mut ShaderRegistry,
         output_formats: &[wgpu::TextureFormat],
     ) -> Self {
+        let ray_shade = ShadePasses::new(device, registry);
+        let shade = &ray_shade.layout;
         Self {
             bloom: bloom::BloomPasses::new(device, registry),
             depth_of_field: depth_of_field::DofPasses::new(device, registry),
@@ -30,14 +37,16 @@ impl Passes {
             lens_flare: lens_flare::FlarePasses::new(device, registry),
             motion_blur: motion_blur::MotionBlurPasses::new(device, registry),
             ssil: ssil::SsilPasses::new(device, registry),
-            ssr: ssr::SsrPasses::new(device, registry),
+            ssr: ssr::SsrPasses::new(device, registry, shade),
+            surface_cache: surface_cache::SurfaceCachePasses::new(device, registry, shade),
             taa: taa::TaaPasses::new(device, registry, output_formats),
             volumetric_fog: volumetric_fog::VolumetricFogPasses::new(device, registry),
+            ray_shade,
         }
     }
 
     pub(crate) fn lazy_pipelines(&self) -> Vec<&LazyPipeline> {
-        let mut all = Vec::new();
+        let mut all = vec![self.ray_shade.lazy_pipeline()];
         all.extend(self.bloom.lazy_pipelines());
         all.extend(self.depth_of_field.lazy_pipelines());
         all.extend(self.lens_flare.lazy_pipelines());
@@ -49,6 +58,8 @@ impl Passes {
     }
 
     pub(crate) fn lazy_computes(&self) -> Vec<&LazyCompute> {
-        self.volumetric_fog.lazy_computes().to_vec()
+        let mut all = self.volumetric_fog.lazy_computes().to_vec();
+        all.extend(self.surface_cache.lazy_computes());
+        all
     }
 }

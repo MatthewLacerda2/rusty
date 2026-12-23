@@ -226,6 +226,8 @@ xxhash-rust = { version = "0.8.19", default-features = false, features = ["xxh3"
 rapier3d = { version = "0.36.0" }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "tga"] }
 ktx2 = { version = "0.3.0" }
+# The city kit's size budget is held against its gzipped size.
+flate2 = "1"
 # Texture compression at import (#1574): BC4/BC5/BC7 block encoders, and BC6H for
 # baked lightmap pages (#1694; its `half` floats were already in the tree), pure Rust
 # (a port of Intel's ISPC texture compressor). The CPU encoders only: its default

@@ -1,6 +1,6 @@
 //! Each traced object's reflection-probe blend by its slot, as the forward pass packs it into
 //! an instance (`ReflectionProbes::probe_for` at the object's centre): a ray hit reads the probe
-//! the surface reads on screen (`ssr_shade.wgsl`'s `rays_probe_blends`). The statics' are
+//! the surface reads on screen (`rt/shade.wgsl`'s `rays_probe_blends`). The statics' are
 //! redone only when the tracing scene, its static top or what a blend reads of the resident
 //! probes (`ReflectionProbe::blend_inputs`) changed; the moving objects' over them when those
 //! move.
@@ -24,7 +24,7 @@ pub(super) struct HitProbes {
 
 fn blends_buffer(device: &wgpu::Device, blends: &[u32]) -> wgpu::Buffer {
     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("SSR Rays Probe Blends"),
+        label: Some("Ray Shade Probe Blends"),
         contents: bytemuck::cast_slice(if blends.is_empty() { &[0u32] } else { blends }),
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
     })
@@ -50,11 +50,11 @@ impl Renderer {
             .collect();
         let key = (owner, rs.rays.generation(), probes);
         let moving = rs.rays.moving_generation();
-        let held = self.ssr_rays.probes.take();
+        let held = self.ray_shade.probes.take();
         let held = held.filter(|h| h.key.0 == owner);
         if let Some(h) = held.as_ref().filter(|h| h.key == key && h.moving == moving) {
             let buffer = h.buffer.clone();
-            self.ssr_rays.probes = held;
+            self.ray_shade.probes = held;
             return Some(buffer);
         }
         let statics = match held.as_ref().filter(|h| h.key == key) {
@@ -68,7 +68,7 @@ impl Renderer {
         }
         #[cfg(test)]
         {
-            self.ssr_rays.moving_probe_builds += 1;
+            self.ray_shade.moving_probe_builds += 1;
         }
         let buffer = match held {
             Some(h) if h.blends == blends => h.buffer,
@@ -79,7 +79,7 @@ impl Renderer {
             }
             _ => blends_buffer(&self.device, &blends),
         };
-        self.ssr_rays.probes = Some(HitProbes {
+        self.ray_shade.probes = Some(HitProbes {
             buffer: buffer.clone(),
             key,
             statics,
@@ -102,7 +102,7 @@ impl Renderer {
         }
         #[cfg(test)]
         {
-            self.ssr_rays.probe_builds += 1;
+            self.ray_shade.probe_builds += 1;
         }
         Some(blends)
     }

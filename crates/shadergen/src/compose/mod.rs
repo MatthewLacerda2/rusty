@@ -80,6 +80,7 @@ pub const MODULES: &[&str] = &[
     "rt/tree.wgsl",
     "rt/query.wgsl",
     "rt/trace.wgsl",
+    "rt/shade.wgsl",
     "rt/bake_cut.wgsl",
     "rt/bake_paint.wgsl",
     "rt/bake.wgsl",
@@ -90,7 +91,7 @@ pub const MODULES: &[&str] = &[
     "rt/bake_emit.wgsl",
     "rt/bake_nee.wgsl",
     "rt/bake_glow.wgsl",
-    "postfx/ssr_shade.wgsl",
+    "surface_cache/cache.wgsl",
 ];
 
 /// Every file a composer reads.

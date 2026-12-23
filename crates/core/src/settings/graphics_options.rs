@@ -22,6 +22,7 @@ crate::named_enum! {
         Ssao = "ssao",
         Ssil = "ssil",
         Ssr = "ssr",
+        SurfaceCache = "surface_cache",
         Taa = "taa",
         Vignette = "vignette",
         VolumetricFog = "volumetric_fog",

@@ -19,6 +19,7 @@ mod lens_flare;
 mod lighting;
 mod ssil;
 mod ssr;
+mod surface_cache;
 mod volumetric_fog;
 
 // sorted: each module's settings, re-exported by name
@@ -35,6 +36,7 @@ pub use lens_flare::LensFlare;
 pub use lighting::{ShadowSettings, SsaoSettings};
 pub use ssil::Ssil;
 pub use ssr::{Ssr, SsrAlgorithm, SsrTracing};
+pub use surface_cache::SurfaceCache;
 pub use volumetric_fog::VolumetricFog;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -56,6 +58,7 @@ pub struct PostProcessingComponent {
     pub lift_gamma_gain: LiftGammaGain,
     pub ssil: Ssil,
     pub ssr: Ssr,
+    pub surface_cache: SurfaceCache,
     pub tonemapping: Tonemapping,
     pub vignette: Vignette,
     pub volumetric_fog: VolumetricFog,
@@ -84,6 +87,7 @@ impl Default for PostProcessingComponent {
             lift_gamma_gain: Default::default(),
             ssil: Default::default(),
             ssr: Default::default(),
+            surface_cache: Default::default(),
             tonemapping: Default::default(),
             vignette: Default::default(),
             volumetric_fog: Default::default(),

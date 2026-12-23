@@ -1,6 +1,7 @@
 -- `objects` is the scene's exact entity count: buildings fill what the rest leaves.
+-- `buildings = "nolan"` stands the kit in `assets/models/kit` on the lots (`scripts/kit.lua`).
 
-local p = { size = 400, objects = 3000, levels = 1, seed = 1, origin = 0, navmesh = false, pieces = false, walk = 6 }
+local p = { size = 400, objects = 3000, levels = 1, seed = 1, origin = 0, navmesh = false, pieces = false, walk = 6, buildings = "boxes" }
 for key, value in pairs(... or {}) do
     if p[key] == nil then error("city: unknown parameter '" .. key .. "'") end
     p[key] = value
@@ -12,6 +13,9 @@ local function whole(key, low)
     end
 end
 whole("objects", 1); whole("levels", 1); whole("seed", 0)
+if p.buildings ~= "boxes" and p.buildings ~= "nolan" then
+    error('city: buildings is "boxes" or "nolan", not ' .. tostring(p.buildings))
+end
 if type(p.navmesh) ~= "boolean" then error("city: navmesh is true or false, not " .. tostring(p.navmesh)) end
 if type(p.size) ~= "number" or not (p.size >= 0) then error("city: size is metres, not " .. tostring(p.size)) end
 if type(p.origin) ~= "number" or p.origin ~= p.origin or math.abs(p.origin) > 1e7 then
@@ -24,9 +28,6 @@ local BLOCK_X, BLOCK_Z = 150, 60
 local CURB = 0.15
 local DECK_GAP, DECK_T = 9, 0.6
 local POLE_GAP = 15
-local LOT = 80                -- m²
-local MAX_PARTS = 6
-local ALLEY = 0.6
 local O = p.origin
 
 local PX, PZ = BLOCK_X + AVE, BLOCK_Z + ST
@@ -76,7 +77,6 @@ Material.DefineAsset("pavement", { base_color = { 0.55, 0.54, 0.5 }, roughness =
 Material.DefineAsset("steel", { base_color = { 0.3, 0.32, 0.34 }, metallic = 1.0, roughness = 0.45 })
 Material.DefineAsset("signal", { base_color = { 0.9, 0.7, 0.1 }, roughness = 0.5 })
 Material.DefineAsset("barrier", { base_color = { 0.6, 0.15, 0.1 }, roughness = 0.7 })
-local FACADES = { "brick", "stone", "glass", "render" }
 Material.DefineAsset("brick", { base_color = { 0.5, 0.25, 0.18 }, roughness = 0.9 })
 Material.DefineAsset("stone", { base_color_map = noise_map("stone", 6.0,
     { 0.45, 0.43, 0.4, 1 }, { 0.7, 0.68, 0.63, 1 }), roughness = 0.85 })
@@ -246,50 +246,25 @@ for i = 0, NX - 1 do
 end
 -- The walker `scripts/streamer.lua` follows: an empty in the base, given a collider once it loads.
 if p.pieces then Transform.SetPosition(entity("Walker", nil, city), ave_x(math.floor(NX / 2)) + 3, 0.9, st_z(0)) end
+local yards = p.buildings == "nolan" and entity("Yards", nil, city)
 local budget = p.objects - made
 if budget < 0 then
     error(string.format("city: objects=%d is fewer than the %d its streets, poles and edge take at size %g",
         p.objects, made, p.size))
 end
-local ideal = #blocks * math.floor(BLOCK_X * BLOCK_Z / LOT)
-local parts = math.max(1, math.min(MAX_PARTS, math.floor(budget / ideal)))
--- No building stacks past `parts`; the first `short` take one fewer.
-local buildings = math.ceil(budget / parts)
-local short = buildings * parts - budget
 local cx, cz = (EX0 + EX1) / 2, (EZ0 + EZ1) / 2
 local reach = math.sqrt((EX1 - cx) ^ 2 + (EZ1 - cz) ^ 2)
-local tallest, built = { h = 0 }, 0
-
-local function building(x0, x1, z0, z1, n)
-    local x, z, w, d = (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 - ALLEY, z1 - z0 - ALLEY
-    local core = 1 - math.sqrt((x - cx) ^ 2 + (z - cz) ^ 2) / reach
-    local h = (12 + 180 * core * core) * (0.35 + 0.65 * rand())
-    local facade = FACADES[1 + math.floor(rand() * #FACADES)]
-    local y, share = CURB, (n == 1) and 1 or 0.55
-    for k = 1, n do
-        local sy = (k == 1) and h * share or h * (1 - 0.55) / math.max(1, n - 1)
-        box("Building", groups.Buildings, x, y, z, w, sy, d, facade, k == 1)
-        y = y + sy
-        w, d = w * 0.8, d * 0.8
-    end
-    if y > tallest.h then tallest = { h = y, x = x, z = z } end
-end
-for index, b in ipairs(blocks) do
-    local count = math.floor(buildings / #blocks) + ((index <= buildings % #blocks) and 1 or 0)
-    if count > 0 then
-        local rows = math.max(1, math.floor(math.sqrt(count * BLOCK_Z / BLOCK_X) + 0.5))
-        rows = math.min(rows, count)
-        for r = 0, rows - 1 do
-            local in_row = math.floor(count / rows) + ((r < count % rows) and 1 or 0)
-            local rz0 = b.z0 + r * BLOCK_Z / rows
-            for c = 0, in_row - 1 do
-                built = built + 1
-                local lx0 = b.x0 + c * BLOCK_X / in_row
-                building(lx0, lx0 + BLOCK_X / in_row, rz0, rz0 + BLOCK_Z / rows,
-                    parts - ((built <= short) and 1 or 0))
-            end
-        end
-    end
+local tallest = { h = 0 }
+if p.buildings == "nolan" then
+    local used
+    used, tallest = dofile("assets/scripts/kit.lua").build({
+        blocks = blocks, budget = budget, rand = rand, box = box, curb = CURB,
+        buildings = groups.Buildings, yards = yards, cx = cx, cz = cz, reach = reach })
+    made = made + used
+else
+    tallest = dofile("assets/scripts/boxes.lua").build({
+        blocks = blocks, budget = budget, rand = rand, box = box, curb = CURB,
+        block_x = BLOCK_X, block_z = BLOCK_Z, groups = groups, cx = cx, cz = cz, reach = reach })
 end
 if made ~= p.objects then
     error(string.format("city: made %d entities, not the %d asked for", made, p.objects))

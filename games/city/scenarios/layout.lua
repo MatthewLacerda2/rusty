@@ -52,8 +52,14 @@ Harness.Log(string.format("lamp head at y %.2f: ray down lands at %s", ly, tostr
 Harness.Expect(under and math.abs(under - 0.15) < 0.01, "a lamp head carries no collider")
 
 local tallest = 0
+-- A box building's height is its scale; a kit building's (`buildings=nolan`) is its collider's top.
+local nolan = Scene.FindEntityByName("Yards") ~= nil
 for _, id in ipairs(Scene.GetChildren(Scene.FindEntityByName("Buildings"))) do
     local _, sy = Transform.GetLocalScale(id)
+    if nolan then
+        local found, _, _, _, _, top = Physics.GetBounds(id)
+        sy = found and top or 0
+    end
     tallest = math.max(tallest, sy)
 end
 Harness.Expect(tallest > 20, "the core has buildings taller than 20 m: " .. tallest)

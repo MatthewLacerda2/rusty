@@ -9,10 +9,12 @@ pub(crate) fn limit_for_tests(bytes: Option<u64>) {
     super::gpu::LIMIT.set(bytes);
 }
 
-/// A frame's tree: its group, and the path whose pipelines take it.
+/// A frame's tree: its group, the same one walking no moving object, and the path whose
+/// pipelines take them.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Taken {
     pub group: wgpu::BindGroup,
+    pub statics: wgpu::BindGroup,
     pub path: super::Path,
 }
 
@@ -28,8 +30,8 @@ impl Renderer {
         if tree.refused() {
             if !tree.fallback_said {
                 log::warn!(
-                    "[Render] SSR's Mixed tracing falls back to RayMarching in scene {:?}: its \
-                     ray-traced tree does not fit this GPU",
+                    "[Render] SSR's Mixed tracing falls back to RayMarching and the surface \
+                     cache stays off in scene {:?}: its ray-traced tree does not fit this GPU",
                     scene.id()
                 );
                 tree.fallback_said = true;
@@ -43,6 +45,7 @@ impl Renderer {
         };
         Some(Taken {
             group: group?.clone(),
+            statics: tree.bind_group()?.clone(),
             path: tree.path()?,
         })
     }

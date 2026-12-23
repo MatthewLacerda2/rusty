@@ -4,7 +4,8 @@
 use super::FrameCtx;
 use crate::draw::stack::StackPass;
 use crate::lod::LodSelection;
-use crate::postfx::effects::taa;
+use crate::motion::HistoryKey;
+use crate::postfx::effects::{ssr, surface_cache, taa};
 use crate::postfx::params::borrow_post_source;
 use crate::{build_camera_stack, RenderView, Renderer};
 use rusty_scene::view_mode::ViewMode;
@@ -91,10 +92,17 @@ pub(super) fn camera_stack(r: &mut Renderer, _: &mut RenderView, ctx: &mut Frame
     ctx.shadow_source = ctx.screen.base_id;
 }
 
-pub(super) fn ray_tree(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
-    let guards = borrow_post_source(ctx.scene, ctx.screen.base_id);
-    let traced = (ctx.scene, &ctx.screen.cameras[0]);
-    r.begin_ssr_rays(traced, guards.source(), ctx.editor_mode);
+pub(super) fn ray_tree(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
+    let (scene, base) = (ctx.scene, ctx.screen.base_id);
+    let guards = borrow_post_source(scene, base);
+    let (post, graphics) = (guards.source(), r.graphics(ctx.editor_mode));
+    let caches = surface_cache::wanted(post, graphics, scene.view_mode(base))
+        && !view.has_forward_override();
+    let mask = ctx.screen.cameras[0].culling_mask;
+    let movers = ssr::rays::hits_movers(post, graphics).then_some(mask);
+    let wanted = caches || ssr::rays::traces(post, graphics, true);
+    r.begin_ray_shade(scene, wanted, movers);
+    r.begin_surface_cache(view, caches, HistoryKey::new(scene, base));
     r.lap("setup");
 }
 
@@ -161,7 +169,7 @@ pub(super) fn screen(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx
 }
 
 pub(super) fn finish(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
-    r.end_ssr_rays();
+    r.end_ray_shade();
     let guards = borrow_post_source(ctx.scene, ctx.screen.base_id);
     let knob = guards.source().camera.map_or(0.0, |c| c.taa_mip_bias);
     let bias = taa::sample_bias(view, ctx.taa_on, knob);
