@@ -422,12 +422,17 @@ one half-metre cell of a grid over the 32 m around the camera. A pixel of each 8
 for its patch each frame, so a surface that comes into view is wholly patched within 64
 frames, and one of many pixels at once. Each patch traces four rays a frame over its
 hemisphere and keeps two means of what they bring: a recent one, a tenth of it new each frame,
-and a settled one over about four seconds, which is what lights the surface. Where the two part by
-more than the rays' noise, the settled takes the recent's place for half a second, so a light put
-out is about 95% gone by then at 60 frames a second, and a still view stays still.
+and a settled one over about four seconds, which is what lights the surface. A fifth ray traces an
+earlier one again, the brightest met in each quarter of the hemisphere in turn. Where that ray brings
+something else, or the two means part by more than the rays' noise, the settled takes the recent's
+place for half a second, so a light put out is about 95% gone by then at 60 frames a second, small
+sources included, and a still view stays still. A source that lights up, or a dim one that goes out
+beside a brighter, eases in or out over the settled mean's seconds instead where few of a patch's rays
+meet it.
 
 At half resolution each pixel then gathers the patches around it, which is blurred and brought up to
-full size without crossing an edge of depth or normal. The light follows the geometry's
+full size, each surface keeping its own light up to the edge where it meets another; one too thin to
+hold a half-resolution pixel takes what is nearest in depth. The light follows the geometry's
 normal, not a normal map's. **It falls back to the probes or the ambient, never to black**, where no
 patch is held yet: on the first frame, after a cut, a resize or a turn, settling over the next ten or
 so frames, and past the region, over whose last 3 m it fades.

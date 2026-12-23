@@ -4,7 +4,7 @@
 
 #import depth
 #import fullscreen
-#import lighting::screen_space::{depth_weight, load_depth, normal_at, view_depth, world_at}
+#import lighting::screen_space::{depth_weight, load_depth, normal_at, view_depth, world_at, world_px}
 #import surface_cache::cache::{cache, t_depth, view}
 
 @group(1) @binding(0) var t_light: texture_2d<f32>;
@@ -52,6 +52,39 @@ fn fs_blur(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     return sum / max(weight, 1e-6);
 }
 
+// Off a texel's plane, as a share of the way to it, at which `beside_crease` leaves it.
+const ON_PLANE: f32 = 0.03;
+
+// At a crease the pixel's own normal may be of neither surface, and every texel at hand blurred
+// from both: the mean of the texels past it whose plane the pixel lies on, else `without`.
+// `f`: the pixel, in texels.
+fn beside_crease(f: vec2<f32>, world: vec3<f32>, without: vec4<f32>) -> vec4<f32> {
+    let v = view();
+    let last = vec2<i32>(textureDimensions(t_light)) - 1;
+    let middle = vec2<i32>(round(f));
+    var sum = vec4<f32>(0.0);
+    var weight = 0.0;
+    for (var y = -REACH; y <= REACH; y++) {
+        for (var x = -REACH; x <= REACH; x++) {
+            let tap = clamp(middle + vec2<i32>(x, y), vec2<i32>(0), last);
+            let surface = textureLoad(t_surface, tap, 0);
+            if (surface.w <= 0.0 || creased(surface)) {
+                continue;
+            }
+            let to = world_px(t_depth, v, tap * i32(cache.screen.y)) - world;
+            let leaves = dot(to, surface.xyz) / (max(length(to), 1e-6) * ON_PLANE);
+            let off = vec2<f32>(tap) - f;
+            let w = exp(-leaves * leaves - 0.5 * dot(off, off));
+            sum += textureLoad(t_light, tap, 0) * w;
+            weight += w;
+        }
+    }
+    return select(sum / max(weight, 1e-6), without, weight < 1e-3);
+}
+
+// The least weight at which a pixel's four texels answer for it.
+const SURE: f32 = 0.3;
+
 @fragment
 fn fs_enlarge(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let px = vec2<i32>(frag.xy);
@@ -85,7 +118,10 @@ fn fs_enlarge(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
             nearest = c;
         }
     }
-    // On a surface thinner than a texel, the closest in depth answers alone.
-    let c = select(sum / max(weight, 1e-6), nearest, weight < 1e-3);
+    var c = sum / max(weight, 1e-6);
+    if (weight < SURE) {
+        // On a surface too thin to have a texel, the closest in depth answers alone.
+        c = beside_crease(f, world, nearest);
+    }
     return vec4<f32>(c.rgb * cache.screen.x, c.a);
 }

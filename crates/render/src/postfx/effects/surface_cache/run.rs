@@ -1,7 +1,7 @@
 use super::passes::{Step, FRAME, OWN};
 use super::targets::{Sized, SurfaceCache, CHUNK};
 use super::uniform::{grid, CacheUniform, Eye};
-use super::{draws, RAYS};
+use super::{draws, RAYS, WATCHED};
 use crate::draw::camera::CameraCtx;
 use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
 use crate::motion::HistoryKey;
@@ -100,7 +100,7 @@ impl Renderer {
         cache.counter.request(0, &mut ctx.commands);
         let counters = &mut self.frame_counters;
         counters.surface_cache_patches = cache.counter.drawn;
-        counters.surface_cache_rays = u64::from(cache.counter.drawn) * u64::from(RAYS);
+        counters.surface_cache_rays = u64::from(cache.counter.drawn) * u64::from(RAYS + WATCHED);
         counters.surface_cache_bytes = cache.bytes();
     }
 

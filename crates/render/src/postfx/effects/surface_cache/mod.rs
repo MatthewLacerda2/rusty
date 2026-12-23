@@ -38,6 +38,8 @@ const CELLS: u32 = 64;
 const CAPACITY: u32 = 16_384;
 /// Per patch per frame.
 const RAYS: u32 = 4;
+/// Beside them, `rays.wgsl`'s `watch`: one traced again.
+const WATCHED: u32 = 1;
 /// Pixels along the tile one asks for each frame.
 const TILE: u32 = 8;
 /// Frames unseen: past a tile's whole turn, under `place.wgsl`'s `FREE`.

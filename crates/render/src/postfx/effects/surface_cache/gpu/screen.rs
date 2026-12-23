@@ -4,13 +4,13 @@ use super::*;
 use crate::test_gpu::ssil::{H, W};
 use rusty_components::MaterialComponent;
 
-const WHITE: [f32; 3] = [0.8; 3];
-const RED: [f32; 3] = [0.8, 0.05, 0.05];
+pub(super) const WHITE: [f32; 3] = [0.8; 3];
+pub(super) const RED: [f32; 3] = [0.8, 0.05, 0.05];
 const AMBIENT: Vec3 = Vec3::new(0.03, 0.03, 0.03);
 
 /// The room, 6 m wide, 3 m high and 6 m deep, its window high in the left wall. The sun comes
 /// down through it onto the floor by the right wall.
-fn room(on: bool, ground: [f32; 3]) -> Scene {
+pub(super) fn room(on: bool, ground: [f32; 3]) -> Scene {
     let mut scene = ssil::floor(Ssil::default());
     switch(&mut scene, on);
     scene.ambient_color = AMBIENT;

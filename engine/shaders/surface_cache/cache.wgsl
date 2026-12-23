@@ -10,7 +10,7 @@
 struct CacheParams {
     inv_view_proj: mat4x4<f32>,
     view_proj: mat4x4<f32>,
-    // w: a cell's side, metres.
+    // w: a cell in metres.
     eye: vec4<f32>,
     forward: vec4<f32>,
     origin: vec4<f32>,
@@ -49,6 +49,9 @@ struct Patch {
     recent: array<vec4<f32>, 3>,
     // rgb: a frame's light about the recent, w: frames left of a change (`rays.wgsl`).
     variance: vec4<f32>,
+    // By quarter of the hemisphere: its brightest ray's number and light.
+    watched: vec4<u32>,
+    brought: vec4<f32>,
 };
 
 struct Key {
@@ -72,8 +75,7 @@ fn side_of(n: vec3<f32>) -> u32 {
     return axis * 2u + u32(n[axis] < 0.0);
 }
 
-// Cells off the surface its cell is read at: a floor on a cell's boundary, where most are built,
-// would else fall in either by the depth's rounding.
+// Cells off the surface it is read at: floors on boundaries would else fall either way.
 const OFF_SURFACE: f32 = 0.25;
 
 fn key_at(position: vec3<f32>, n: vec3<f32>) -> Key {
