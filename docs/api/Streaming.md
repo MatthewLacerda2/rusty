@@ -39,6 +39,12 @@ Streaming.SetSource(Scene.FindEntityByName("Player"))
 - **A loading piece is absent.** A piece is listed by `GetLoaded` only once it has loaded and
   is in the World. Its entities do not exist until then, so a script that needs one waits for
   it to appear, rather than assuming the piece is there because the source is near it.
+- **Its navmesh follows it, a tile a tick.** A piece joins with its colliders and scripts at
+  once; the navmesh over it is rebuilt on worker threads over the next ticks. One tile (32 m by
+  default) starts a tick, the nearest to the source first, and each lands 16 ticks after it
+  starts: a 64 m piece takes 26 to 36, more when several joined together. So
+  a path asked in a piece's `Start` may not find that floor yet: ask again on a later tick, or
+  check with `Navigation.SamplePosition`. A path held across a tile that lands is planned again.
 - **The base is the active scene.** It loads as a `"Single"` load and stays. Pieces are added to
   the World beside it, and the base is never unloaded by the streamer, so anything in it is
   always present. Scenes loaded with `Scene.Load(..., "Additive")` are not the streamer's and are

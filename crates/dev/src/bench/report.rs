@@ -114,6 +114,10 @@ impl Samples {
         self.values.get(metric).map_or(&[], Vec::as_slice)
     }
 
+    pub(super) fn rows(&self) -> impl Iterator<Item = &String> {
+        self.order.iter()
+    }
+
     pub fn end_frame(&mut self) {
         self.frames += 1;
     }

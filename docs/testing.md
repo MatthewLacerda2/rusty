@@ -1115,6 +1115,7 @@ unit:
 |---|---|---|---|
 | `nav_tile_rebuild` | a door opens or shuts in a tile as busy as the full-size `city`'s busiest, and `sync_changes` rebuilds the tile | 0.63 to 0.93 | 2.3 |
 | `nav_first_path` | the first path after it, into the next tile, on 64 tiles | 0.014 to 0.021 | 0.045 |
+| `stream_change_max` | the longest tick from a streamed piece of 290 objects joining, then leaving, until its navmesh is settled, the load on a worker (the bench's row also holds the drawing) | 0.06 to 0.08 | 0.25 |
 
 - **Read** is the range over ten runs in a 4-vCPU container, idle and loaded. A budget is about 3× the
   usual reading, so noise passes and only a larger regression fails; a smaller one is
@@ -1223,7 +1224,9 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   own readbacks (the settled exposure, the timestamps, the stats' recording), and
   leaves out what `frame_ms` leaves out of the tick (`loads_ms`, `taps_ms`,
   `probe_ms`), the clock probes and the bench's pose; sampled only for a frame
-  that was drawn. The one row that moves when a change shifts *when* the GPU
+  that was drawn. It is `frame_ms`, `tick_outside_ms` (the rest of the sim step),
+  `renderer_ms` and `draw_outside_ms` (the rest of the draw: the CPU's wait for the GPU, and
+  what runs beside the renderer) added up. The one row that moves when a change shifts *when* the GPU
   starts or how long the CPU waits on it, which can leave `frame_ms`,
   `renderer_ms` and `gpu_ms` level; a raw time, so it moves with
   `cpu_clock_pct` and `gpu_clock_pct`, and the clock warnings name it beside
@@ -1407,6 +1410,14 @@ every binary's open makes them.
   `stream_left` (scene files that entered or left the World), and
   `stream_change_max_ms`, the longest frame among those where one did and the one
   after each, which pays for what it brought or took (absent when none did).
+  `wall_max_tick` is the tick of the walk the longest frame of any kind fell on (the same one
+  in two walks is work, not noise), and `wall_max_ticks_after_change` how many ticks after the
+  last join or leave (0 on one, absent before the first): a piece's navmesh is built in the
+  ticks after its own. `stream_change.<row>` and `wall_max.<row>` split those two frames, each
+  row of 0.1 ms or more, in ms as measured (a split's `cpu.` rows are not at the reference
+  clock): `cpu.<system>`, `tick_outside_ms`, `render.<stage>` and `draw_outside_ms` add up to
+  the frame, less the rows left out (a `render.<stage>.<part>` is inside its stage).
+  `gpu.<pass>`, `gpu_raw_ms` and `gpu_between_submits_ms` overlap them.
   `rss_peak_mb` is reset before the walk, so it holds no load's peak, and
   `gpu_mb` is the most read at a change or every 60th tick. The report goes to
   `walk/<scene>.json`, beside the viewpoints' and never over it; `BEFORE=` compares with the

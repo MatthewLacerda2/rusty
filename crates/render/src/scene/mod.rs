@@ -23,6 +23,8 @@ mod inputs;
 mod interpolate_gpu_tests;
 #[cfg(test)]
 mod library_gpu_tests;
+#[cfg(test)]
+mod lightmaps_gpu_tests;
 mod object;
 mod occlusion;
 #[cfg(test)]

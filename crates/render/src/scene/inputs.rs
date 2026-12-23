@@ -1,8 +1,8 @@
-//! Every input a retained object holds, by how it is held:
+//! Every input a retained object holds, by how:
 //! - the ECS, by change cursor: mesh, material slots, light, `WorldPose`, `Activity`, `Layer`,
 //!   `StaticSet`;
 //! - the `Scene`, by revision: each probe set (re-sampled in reach), material library,
-//!   lightmap set (shader overrides compared whole);
+//!   lightmaps by entry (shader overrides compared whole);
 //! - the renderer, by value each frame (`RendererInputs`) or `Retained::touch` at the write.
 //!   Render textures keep their own revision, since a `touch` would rebuild on every
 //!   Scene/Game view switch;
@@ -17,7 +17,7 @@ use rusty_components::{
     LightComponent, LodGroupComponent, MaterialAsset, MaterialComponent, MeshComponent,
 };
 use rusty_ecs::{Activity, Changes, Cursor, Layer, StaticSet, WorldPose};
-use rusty_scene::lighting::lightmap_set::LightmapSet;
+use rusty_scene::lighting::lightmap_set::{LightmapEntry, LightmapSet};
 use rusty_scene::lighting::probe::change::{FieldChange, SetStamp};
 use rusty_scene::revision::{Revision, Revisioned};
 use rusty_scene::shader_overrides::ShaderOverrides;
@@ -56,7 +56,7 @@ pub(super) struct Inputs {
     lod_groups: Cursor<LodGroupComponent>,
     library: Kept<Library>,
     overrides: ShaderOverrides,
-    lightmaps: Kept<LightmapSet>,
+    lightmaps: Baked,
     probes: Vec<SetStamp<Revision>>,
     pub probe_change: Option<FieldChange>,
     renderer: RendererInputs,
@@ -84,7 +84,7 @@ impl Inputs {
             lod_groups: w.change_cursor(),
             library: Kept::of(&scene.materials),
             overrides: scene.shader_overrides.clone(),
-            lightmaps: Kept::of(&scene.lightmaps),
+            lightmaps: Baked::of(&scene.lightmaps),
             probes: probe_stamps(scene),
             probe_change: None,
             renderer,
@@ -119,7 +119,10 @@ impl Inputs {
         let density = density_key(scene, renderer.density_view);
         rebuild |= std::mem::replace(&mut self.density, density) != density;
         let library = self.library.edited(&scene.materials);
-        rebuild |= self.lightmaps.refresh(&scene.lightmaps);
+        match self.lightmaps.moved(&scene.lightmaps) {
+            Some(ids) => whole.extend(ids),
+            None => rebuild = true,
+        }
         let seen = self.probes.iter().map(|s| (s.handle, s.key));
         if !seen.eq(scene.with_probe_field(|f| f.revisions())) {
             let now = probe_stamps(scene);
@@ -157,23 +160,43 @@ struct Kept<T> {
     seen: Revision,
 }
 
-impl<T: Clone + PartialEq> Kept<T> {
+impl<T: Clone> Kept<T> {
     fn of(now: &Revisioned<T>) -> Self {
         Self {
             copy: (**now).clone(),
             seen: now.revision(),
         }
     }
+}
 
-    fn refresh(&mut self, now: &Revisioned<T>) -> bool {
-        if std::mem::replace(&mut self.seen, now.revision()) == now.revision() {
-            return false;
+struct Baked {
+    entries: BTreeMap<u32, LightmapEntry>,
+    /// A bake, channels.
+    has: (bool, bool),
+    seen: Revision,
+}
+
+impl Baked {
+    fn of(now: &Revisioned<LightmapSet>) -> Self {
+        Self {
+            entries: now.entries().map(|e| (e.entity, e.clone())).collect(),
+            has: (now.holds_bake(), !now.channels.is_empty()),
+            seen: now.revision(),
         }
-        if self.copy == **now {
-            return false;
+    }
+
+    /// `None`: all.
+    fn moved(&mut self, now: &Revisioned<LightmapSet>) -> Option<Vec<u32>> {
+        if self.seen == now.revision() {
+            return Some(Vec::new());
         }
-        self.copy.clone_from(now);
-        true
+        let old = std::mem::replace(self, Self::of(now));
+        let gone = old.entries.keys().filter(|id| now.get(**id).is_none());
+        let new = now
+            .entries()
+            .filter(|e| old.entries.get(&e.entity) != Some(e));
+        let ids = gone.copied().chain(new.map(|e| e.entity)).collect();
+        (old.has == self.has).then_some(ids)
     }
 }
 

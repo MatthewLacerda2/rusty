@@ -3,6 +3,7 @@
 //! budget*). A step is one row of `steps!`.
 
 mod navmesh;
+mod streaming;
 
 use std::time::Duration;
 
@@ -34,6 +35,7 @@ steps! {
     // named as its `make bench-scenes` row, without the unit
     nav_first_path: navmesh::first_path, 0.045;
     nav_tile_rebuild: navmesh::tile_rebuild, 2.3;
+    stream_change_max: streaming::change, 0.25;
 }
 
 fn within_budget(row: &Row) {

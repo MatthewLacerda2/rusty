@@ -2,13 +2,15 @@
 //! crosses a convex solid in one interval, so its inside is solid. A non-convex mesh rasterises
 //! per triangle and trusts the winding (front faces out), as Recast does.
 
+use std::borrow::Borrow;
+
 use glam::{Vec2, Vec3};
 
 use super::super::object_modifier::bake_as;
 use super::super::{SpanGrid, NOT_WALKABLE_AREA, WALKABLE_AREA};
 use super::plane::{top_plane, Plane, TOP_EPS};
 use super::region::{CellGrid, CellRect};
-use rusty_physics::collider_world_triangles;
+use rusty_physics::{collider_world_triangles, ColliderTriangles};
 use rusty_scene::Scene;
 
 /// A fraction of the cell size, off each side: a collider only touching a cell's edge claims
@@ -30,23 +32,29 @@ pub(super) struct Solid {
 /// A clipped polygon: at most 7 vertices (a triangle cut by four planes).
 type Poly = ([Vec3; 8], usize);
 
+pub(super) struct Solids {
+    mesh: ColliderTriangles,
+    /// A `NavMeshModifier`'s.
+    area: Option<u8>,
+}
+
+impl Solids {
+    pub fn of(scene: &Scene, id: u32) -> Option<Self> {
+        let mesh = collider_world_triangles(scene, id)?;
+        let area = bake_as(&scene.world, id).area;
+        Some(Self { mesh, area })
+    }
+}
+
 pub(super) fn rasterize(
     g: &SpanGrid,
-    scene: &Scene,
-    ids: &[u32],
+    solids: impl IntoIterator<Item = impl Borrow<Solids>>,
     region: CellRect,
-) -> (Vec<Solid>, Vec<Option<CellRect>>) {
+) -> Vec<Solid> {
     let mut out = Vec::new();
-    let mut rects = Vec::with_capacity(ids.len());
-    for &id in ids {
-        let Some(mesh) = collider_world_triangles(scene, id) else {
-            rects.push(None);
-            continue;
-        };
-        rects.push(footprint(g, &mesh.vertices));
-        let authored = bake_as(&scene.world, id).area;
-        let area = authored.unwrap_or(WALKABLE_AREA);
-        let surface = area != NOT_WALKABLE_AREA;
+    for solids in solids {
+        let Solids { mesh, area } = solids.borrow();
+        let surface = *area != Some(NOT_WALKABLE_AREA);
         let walkable = |tri| surface && faces_up(tri, g.max_slope, mesh.convex);
         let tris = mesh
             .triangles
@@ -55,11 +63,11 @@ pub(super) fn rasterize(
         let start = out.len();
         rasterize_mesh(g, region, tris, mesh.convex, walkable, &mut out);
         out[start..].iter_mut().for_each(|s| {
-            s.area = area;
-            s.overridden = authored.is_some();
+            s.area = area.unwrap_or(WALKABLE_AREA);
+            s.overridden = area.is_some();
         });
     }
-    (out, rects)
+    out
 }
 
 pub(super) fn footprint(g: &(impl CellGrid + ?Sized), vertices: &[Vec3]) -> Option<CellRect> {
