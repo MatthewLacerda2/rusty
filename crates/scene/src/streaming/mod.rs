@@ -7,10 +7,12 @@ pub mod manifest;
 pub mod stand_in;
 
 mod check;
+mod shown;
 mod streamer;
 mod tick;
 
 pub use manifest::{Piece, WorldManifest};
+pub use shown::StandInFile;
 pub use stand_in::{Atlas, StandIn};
 pub use streamer::Streaming;
 

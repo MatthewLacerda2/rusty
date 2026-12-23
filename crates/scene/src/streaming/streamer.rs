@@ -2,10 +2,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::Arc;
 
 use glam::Vec3;
 use rusty_core::paths;
 
+use super::shown::{files, StandInFile};
 use super::WorldManifest;
 use crate::runtime::loads::LoadMode;
 use crate::Scene;
@@ -22,6 +24,7 @@ pub(super) struct OpenWorld {
     pub(super) manifest: WorldManifest,
     pub(super) base: String,
     pub(super) paths: Vec<String>,
+    pub(super) stand_ins: Arc<[StandInFile]>,
     /// Waiting for the base.
     pub(super) opening: bool,
     pub(super) source: Option<u32>,
@@ -49,11 +52,13 @@ impl Streaming {
         let at = |file: &str| paths::stored(&paths::to_slash(&project.join(folder).join(file)));
         let base = at(&world.base);
         let pieces = world.pieces.iter().map(|p| at(&p.scene)).collect();
+        let stand_ins = files(&world, at);
         scene.loads.request_in(base.clone(), LoadMode::Single);
         scene.loads.streaming.world = Some(OpenWorld {
             manifest: world,
             base,
             paths: pieces,
+            stand_ins,
             opening: true,
             source: None,
             ranges: None,

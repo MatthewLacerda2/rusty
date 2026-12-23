@@ -16,6 +16,7 @@ impl RenderCounters {
             ("draw_calls", self.draw_calls.into()),
             ("triangles", self.triangles),
             ("visible_entities", self.visible_entities.into()),
+            ("stand_ins", self.stand_ins.into()),
             ("cull_tested", self.cull_tested.into()),
             ("culled_entities", self.culled_entities.into()),
             ("size_culled_entities", self.size_culled_entities.into()),

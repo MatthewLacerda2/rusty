@@ -3,6 +3,7 @@ pub struct RenderCounters {
     pub draw_calls: u32,
     pub triangles: u64,
     pub visible_entities: u32,
+    pub stand_ins: u32,
     pub cull_tested: u32,
     pub culled_entities: u32,
     pub size_culled_entities: u32,

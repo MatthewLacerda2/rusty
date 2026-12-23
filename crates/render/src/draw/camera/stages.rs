@@ -56,6 +56,11 @@ pub(super) fn scene_pass(r: &mut Renderer, view: &mut RenderView, ctx: &mut Came
         screen_space: ctx.screen_space(),
         culled: ctx.solids.culled.clone(),
         floored: ctx.solids.floored,
+        stand_ins: r.drawn_stand_ins(
+            ctx.scene,
+            (ctx.cam, &ctx.frustum),
+            view.has_forward_override(),
+        ),
     };
     let encoder = ctx.commands.encoder();
     r.execute_scene_pass(encoder, view, frame, &ctx.solids.draws.opaque);

@@ -164,6 +164,8 @@ pub struct Renderer {
 
     ribbon_renderer: passes::ribbons::RibbonRenderer,
 
+    stand_ins: passes::stand_ins::StandIns,
+
     ui_renderer: ui::UiRenderer,
 
     decals: decals::DecalBuffers,
