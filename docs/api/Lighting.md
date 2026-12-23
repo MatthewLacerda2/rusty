@@ -1241,7 +1241,7 @@ is wholly behind depth the camera drew this frame.
   outline rings, and a mesh whose custom shader cuts, scrolls or moves its
   vertices (`vertex_waves` swells rise out of the mesh's own bounds, so a water
   plane behind a low rim would vanish though its crests show; it still hides
-  what is behind it).
+  what is behind it, and so does a swaying tree).
 - **Which cameras.** Each camera view, its own: the base camera, a stacked or
   viewmodel camera, a render-texture camera, the editor's Scene view. Unlike the
   bake, an orthographic camera and one whose near plane is far out cull too: the test
