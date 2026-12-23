@@ -55,10 +55,12 @@ pub use probe::{bake_probes, ProbeLight};
 pub use probe::{baked_direct_sh, mixed_occlusion};
 pub use progress::{BakeObserver, BakeProgress};
 pub use raster::TexelPoint;
+pub(crate) use raster::{
+    fill_rest, rasterize_claims, rasterize_surface, world_per_uv, Areas, Claim, Surface,
+};
 pub use raster::{lightmap_size, MIN_RESOLUTION};
-pub(crate) use raster::{rasterize_claims, world_per_uv, Areas, Claim, Surface};
-pub(crate) use rays::Rays;
 pub use rays::{cast, triangles, CastAnswer, Tri, NO_LAMP};
+pub(crate) use rays::{Hit, Rays};
 pub(crate) use rng::Rng;
 pub use rng::{stream_seeds, StreamSeeds};
 #[cfg(feature = "dev")]

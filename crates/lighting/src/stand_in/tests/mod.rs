@@ -3,11 +3,16 @@ mod boxed;
 mod counted;
 mod crowd;
 mod ground;
+mod looks;
+mod panes;
+mod reach;
 mod shape;
+mod texels;
 
 use rusty_scene::test_levels::block;
 use rusty_scene::Scene;
 
+use self::looks::{bake, coloured, paint};
 use super::*;
 use crate::lightmap::{BakeMesh, BakeProgress, MapReads, UnreadScene};
 

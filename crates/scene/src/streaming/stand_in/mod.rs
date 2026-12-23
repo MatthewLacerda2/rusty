@@ -1,16 +1,16 @@
 //! stored-format: a piece's stand-in (`<piece>.scene.hlod`), listed by the world manifest
 //!
-//! One piece's static meshes merged into one simplified mesh with one texture: what is
+//! One piece's static meshes merged into one simplified mesh with one atlas: what is
 //! drawn while the piece itself is far or unloaded (one level of Unreal's HLOD).
 
+mod atlas;
 mod file;
 
 use std::path::Path;
 
 use glam::{Vec2, Vec3};
-use rusty_asset::lightmap_page::{max_levels, Page, PageFormat};
 
-use crate::lighting::settings::MAX_PAGE;
+pub use atlas::Atlas;
 
 pub const SUFFIX: &str = ".hlod";
 
@@ -33,18 +33,17 @@ pub struct StandInVertex {
 pub struct StandIn {
     vertices: Vec<StandInVertex>,
     indices: Vec<u32>,
-    atlas: Page,
+    atlas: Atlas,
 }
 
 impl StandIn {
-    /// `atlas`: BC6H, linear base colour times baked light.
     pub fn new(
         vertices: Vec<StandInVertex>,
         indices: Vec<u32>,
-        atlas: Page,
+        atlas: Atlas,
     ) -> Result<Self, String> {
         check_mesh(&vertices, &indices)?;
-        check_atlas(&atlas)?;
+        atlas.check()?;
         Ok(Self {
             vertices,
             indices,
@@ -60,7 +59,7 @@ impl StandIn {
         &self.indices
     }
 
-    pub fn atlas(&self) -> &Page {
+    pub fn atlas(&self) -> &Atlas {
         &self.atlas
     }
 
@@ -108,35 +107,6 @@ fn check_mesh(vertices: &[StandInVertex], indices: &[u32]) -> Result<(), String>
         if !v.uv.to_array().iter().all(|c| (0.0..=1.0).contains(c)) {
             return Err(format!("vertex {i}'s uv {} is outside the atlas", v.uv));
         }
-    }
-    Ok(())
-}
-
-fn check_atlas(atlas: &Page) -> Result<(), String> {
-    if atlas.format != PageFormat::Bc6h {
-        return Err(format!("the atlas is {:?}, not Bc6h", atlas.format));
-    }
-    check_shape(atlas.edge, atlas.levels.len())?;
-    for (l, level) in atlas.levels.iter().enumerate() {
-        let want = atlas.format.level_len(atlas.edge >> l);
-        if level.len() != want {
-            return Err(format!(
-                "atlas level {l} holds {} bytes, not {want}",
-                level.len()
-            ));
-        }
-    }
-    Ok(())
-}
-
-/// Checked before a level's length is worked out from them, which a huge edge overflows.
-fn check_shape(edge: u32, levels: usize) -> Result<(), String> {
-    let most = max_levels(edge) as usize;
-    if edge > MAX_PAGE || !(1..=most).contains(&levels) {
-        return Err(format!(
-            "{levels} levels of a {edge}² atlas (an edge is a multiple of 4 up to {MAX_PAGE}, \
-             each level a whole number of blocks)"
-        ));
     }
     Ok(())
 }

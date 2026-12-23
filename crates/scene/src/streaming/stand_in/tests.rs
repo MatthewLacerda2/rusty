@@ -1,16 +1,20 @@
 use rusty_test_support::temp;
 
 use super::*;
+use crate::lighting::settings::MAX_PAGE;
 
-fn page(edge: u32, levels: u32) -> Page {
-    let level = |l: u32| {
-        let len = PageFormat::Bc6h.level_len(edge >> l);
-        (0..len).map(|i| (i as u32 * 7 + l) as u8).collect()
+fn atlas(edge: u32, levels: u32, glows: bool) -> Atlas {
+    let level = |l: u32, page: u32| {
+        let len = Atlas::level_len(edge >> l);
+        (0..len)
+            .map(|i| (i as u32 * 7 + l + page * 3) as u8)
+            .collect()
     };
-    Page {
-        format: PageFormat::Bc6h,
+    let page = |p| (0..levels).map(|l| level(l, p)).collect();
+    Atlas {
         edge,
-        levels: (0..levels).map(level).collect(),
+        base: page(0),
+        emission: glows.then(|| page(1)),
     }
 }
 
@@ -32,8 +36,12 @@ fn corners() -> Vec<StandInVertex> {
         .collect()
 }
 
+fn with(atlas: Atlas) -> StandIn {
+    StandIn::new(corners(), vec![0, 1, 2, 2, 3, 0], atlas).expect("whole")
+}
+
 fn stand_in() -> StandIn {
-    StandIn::new(corners(), vec![0, 1, 2, 2, 3, 0], page(16, 3)).expect("whole")
+    with(atlas(16, 3, true))
 }
 
 fn put(bytes: &mut [u8], word: usize, value: u32) {
@@ -85,7 +93,7 @@ fn another_file_or_another_version_is_refused_as_that() {
 /// Each header word at its largest is a refusal, never a huge reservation or an overflow.
 #[test]
 fn a_header_count_out_of_range_is_refused() {
-    for word in 2..6 {
+    for word in 2..7 {
         for value in [0, u32::MAX, u32::MAX - 3] {
             let mut bytes = file::encode(&stand_in());
             put(&mut bytes, word, value);
@@ -96,7 +104,8 @@ fn a_header_count_out_of_range_is_refused() {
 
 #[test]
 fn a_mesh_that_could_not_be_drawn_is_refused_naming_why() {
-    let mesh = |v: Vec<StandInVertex>, i: Vec<u32>| StandIn::new(v, i, page(4, 1)).unwrap_err();
+    let mesh =
+        |v: Vec<StandInVertex>, i: Vec<u32>| StandIn::new(v, i, atlas(4, 1, false)).unwrap_err();
     assert!(mesh(vec![], vec![]).contains("whole triangles"));
     assert!(mesh(corners(), vec![0, 1]).contains("whole triangles"));
     assert!(mesh(corners(), vec![0, 1, 4]).contains("index 4 names one of 4"));
@@ -112,22 +121,34 @@ fn a_mesh_that_could_not_be_drawn_is_refused_naming_why() {
 }
 
 #[test]
+fn a_stand_in_that_glows_nowhere_stores_one_page() {
+    let dark = with(atlas(16, 3, false));
+    let bytes = file::encode(&dark);
+    assert_eq!(file::decode(&bytes).expect("whole"), dark);
+    let page = dark.atlas().gpu_bytes();
+    assert_eq!(page, 256 + 64 + 16);
+    assert_eq!(file::encode(&stand_in()).len(), bytes.len() + page);
+}
+
+#[test]
 fn an_atlas_that_could_not_be_uploaded_is_refused_naming_why() {
-    let atlas = |p: Page| StandIn::new(corners(), vec![0, 1, 2], p).unwrap_err();
-    let rgba = Page {
-        format: PageFormat::Rgba8,
-        ..page(4, 1)
-    };
-    assert!(atlas(rgba).contains("not Bc6h"));
-    assert!(atlas(page(16, 0)).contains("0 levels"));
-    assert!(atlas(page(16, 4)).contains("4 levels"));
-    assert!(atlas(page(6, 1)).contains("6² atlas"));
-    let empty_huge = Page {
+    let refused = |a: Atlas| StandIn::new(corners(), vec![0, 1, 2], a).unwrap_err();
+    assert!(refused(atlas(16, 0, false)).contains("0 levels"));
+    assert!(refused(atlas(16, 4, false)).contains("4 levels"));
+    assert!(refused(atlas(6, 1, false)).contains("6² atlas"));
+    let empty_huge = Atlas {
         edge: MAX_PAGE * 2,
-        ..page(4, 1)
+        ..atlas(4, 1, false)
     };
-    assert!(atlas(empty_huge).contains("up to"));
-    let mut short = page(16, 2);
-    short.levels[1].pop();
-    assert!(atlas(short).contains("atlas level 1"));
+    assert!(refused(empty_huge).contains("up to"));
+    let mut short = atlas(16, 2, true);
+    short.base[1].pop();
+    assert!(refused(short).contains("base colour level 1"));
+    let edit = |edit: fn(&mut Vec<Vec<u8>>)| {
+        let mut a = atlas(16, 2, true);
+        edit(a.emission.as_mut().expect("glows"));
+        refused(a)
+    };
+    assert!(edit(|e| e[0].truncate(9)).contains("emission level 0"));
+    assert!(edit(|e| e.truncate(1)).contains("1 emission levels beside 2"));
 }

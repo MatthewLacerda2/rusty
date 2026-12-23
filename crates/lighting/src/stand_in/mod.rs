@@ -1,9 +1,11 @@
-//! A streamed piece's stand-in geometry (`rusty_scene::streaming::stand_in`). Its budget buys
+//! A streamed piece's stand-in (`rusty_scene::streaming::stand_in`). Its budget buys
 //! a city block a few boxes, where a mesh simplifier leaves spikes: only a large connected part
 //! is simplified, the others are boxed together. The bounds stay the piece's.
 
+mod atlas;
 mod merge;
 mod parts;
+mod source;
 mod surface;
 
 use glam::{Vec2, Vec3};
@@ -11,9 +13,12 @@ use glam::{Vec2, Vec3};
 use rusty_asset::lightmap_uv::{unwrap, LightmapUvSettings, REFERENCE_TEXELS_PER_UNIT};
 use rusty_components::mesh::area_weighted_normals;
 use rusty_core::collections::Map;
+use rusty_scene::lighting::settings::page_edge;
 use rusty_scene::streaming::stand_in::StandInVertex;
 
 use crate::lightmap::BakeScene;
+
+pub use atlas::atlas;
 
 /// One box.
 pub const MIN_TRIANGLES: usize = 12;
@@ -21,7 +26,7 @@ pub const MIN_TRIANGLES: usize = 12;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StandInSettings {
     pub triangle_share: f32,
-    /// In texels: what the charts are spaced for.
+    /// In texels, before [`edge`](Self::edge).
     pub atlas_edge: u32,
 }
 
@@ -35,6 +40,11 @@ impl Default for StandInSettings {
 }
 
 impl StandInSettings {
+    /// A power of two a page can have.
+    pub fn edge(&self) -> u32 {
+        page_edge(self.atlas_edge)
+    }
+
     pub fn budget(&self, triangles: usize) -> usize {
         let share = match self.triangle_share.is_nan() {
             true => Self::default().triangle_share,
@@ -75,7 +85,7 @@ pub fn geometry(piece: &BakeScene, settings: &StandInSettings) -> Option<Geometr
             )
         }
     };
-    unwrapped(&small, settings.atlas_edge)
+    unwrapped(&small, settings.edge())
 }
 
 fn merged(piece: &BakeScene) -> Soup {
@@ -112,7 +122,7 @@ fn unwrapped(soup: &Soup, atlas_edge: u32) -> Option<Geometry> {
         (b - a).cross(c - a).length() * 0.5
     };
     let side = soup.indices.chunks_exact(3).map(area).sum::<f32>().sqrt();
-    let scale = atlas_edge.max(1) as f32 / (REFERENCE_TEXELS_PER_UNIT * side);
+    let scale = atlas_edge as f32 / (REFERENCE_TEXELS_PER_UNIT * side);
     let scaled: Vec<[f32; 3]> = (soup.positions.iter())
         .map(|&p| (Vec3::from(p) * scale).to_array())
         .collect();

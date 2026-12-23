@@ -92,18 +92,7 @@ impl Tracer<'_> {
             .unwrap_or(tri.normal().try_normalize().unwrap_or(Vec3::Y))
             * side;
         let point = tri.a + tri.e1 * hit.u + tri.e2 * hit.v;
-        if let Some((paint, nth)) = mesh.paint_at(tri.first) {
-            let albedo = paint.albedo(nth, hit.u, hit.v);
-            return Some((point + n * SURFACE_OFFSET, n, albedo));
-        }
-        let mut albedo = mesh.run_at(tri.first).albedo;
-        if !mesh.colors.is_empty() {
-            let color = |k: u32| {
-                let [r, g, b, _] = mesh.color_at(at(k)).map(f32::from);
-                Vec3::new(r, g, b) / 255.0
-            };
-            albedo *= w.x * color(0) + w.y * color(1) + w.z * color(2);
-        }
+        let albedo = mesh.albedo_at(tri.first, hit.u, hit.v);
         Some((point + n * SURFACE_OFFSET, n, albedo))
     }
 }

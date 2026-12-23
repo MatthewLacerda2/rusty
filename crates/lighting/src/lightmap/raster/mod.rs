@@ -20,7 +20,8 @@ pub(super) use charts::{chart_of_triangles, fill_within, texel_charts};
 use clip::Clipper;
 #[cfg(test)]
 pub(super) use clip::INSET;
-pub(super) use fill::{dilate, fill_rest};
+pub(super) use fill::dilate;
+pub(crate) use fill::fill_rest;
 pub(crate) use overlap::{rasterize_claims, Claim};
 use overlap::{Owner, Owners};
 

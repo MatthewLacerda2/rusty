@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use glam::{Vec2, Vec3};
+use glam::{Vec2, Vec3, Vec4};
 
 pub use super::lights::{BakeLight, LightShape};
 use super::paint::Paint;
@@ -104,6 +104,33 @@ impl BakeMesh {
 
     pub fn color_at(&self, vertex: usize) -> [u8; 4] {
         self.colors.get(vertex).copied().unwrap_or(Vertex::WHITE)
+    }
+
+    pub(crate) fn color_between(&self, first: u32, u: f32, v: f32) -> Vec4 {
+        if self.colors.is_empty() {
+            return Vec4::ONE;
+        }
+        let color = |k: u32| {
+            let at = self.indices[(first + k) as usize] as usize;
+            Vec4::from(self.color_at(at).map(f32::from)) / 255.0
+        };
+        (1.0 - u - v) * color(0) + u * color(1) + v * color(2)
+    }
+
+    pub(crate) fn albedo_at(&self, first: u32, u: f32, v: f32) -> Vec3 {
+        match self.paint_at(first) {
+            Some((paint, nth)) => paint.albedo(nth, u, v),
+            None => self.run_at(first).albedo * self.color_between(first, u, v).truncate(),
+        }
+    }
+
+    pub(crate) fn emission_at(&self, first: u32, u: f32, v: f32) -> Vec3 {
+        let run = self.run_at(first);
+        match self.paint_at(first) {
+            _ if !run.emits() => Vec3::ZERO,
+            Some((paint, nth)) => paint.emission(nth, u, v),
+            None => run.emissive,
+        }
     }
 
     pub fn run_at(&self, index: u32) -> &BakeRun {
