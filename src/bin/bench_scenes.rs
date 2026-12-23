@@ -12,7 +12,7 @@ use rusty::core::project::Opened;
 use rusty::dev::bench::scenes::{self, import, profile, report, set::Overrides, Extra, Options};
 
 const USAGE: &str = "usage: bench-scenes --project <dir> [--scenes <a,b>] [--size <W>x<H>] [--runs <n>] \
-     [--load-runs <n>] [--before <dir>] [--set <k=v>]... [--profile] [--import] [--script] [--no-editor] \
+     [--load-runs <n>] [--before <dir>] [--set <k=v>]... [--profile] [--import] [--script] [--no-editor] [--walk <ticks>] \
      <out_dir> | --project <dir> --pending-imports | --project <dir> [--scenes <a,b>] --rays <out_dir> | --project <dir> [--scenes <a,b>] [--size <W>x<H>] --level-change <out_dir>";
 
 /// What one invocation was asked for.
@@ -32,6 +32,16 @@ struct Run {
     /// Run the editor round on each scene (off with `--no-editor`).
     editor: bool,
     set: Overrides,
+    walk: Option<u32>,
+}
+
+impl Run {
+    fn reports(&self) -> PathBuf {
+        match self.walk {
+            Some(_) => self.out.join("walk"),
+            None => self.out.clone(),
+        }
+    }
 }
 
 fn main() {
@@ -76,6 +86,7 @@ fn main() {
         script: a.script,
         editor: !a.no_editor,
         set: std::mem::take(&mut a.set),
+        walk: a.walk,
     };
     dispatch(&run, a, key);
 }
@@ -92,6 +103,7 @@ fn dispatch(run: &Run, a: scenes::args::Args, key: String) {
     }
     match (a.one, a.import_out) {
         (Some(scene), Some(file)) => import_one(run, &scene, &file),
+        (Some(scene), None) if run.walk.is_some() => walk_one(run, &scene, key),
         (Some(scene), None) if run.profile => profile_one(run, &scene),
         (Some(scene), None) => match a.load_out {
             Some(file) => load_one(run, &scene, &file),
@@ -167,7 +179,35 @@ fn bench_one(run: &Run, scene: &str, key: String, kept: Kept) {
     }
 }
 
+fn walk_one(run: &Run, scene: &str, key: String) {
+    let opened = open(run, &run.project, "the project");
+    let extra = Extra {
+        baseline: run.before.clone(),
+        key,
+        set: run.set.said.clone(),
+        ..Extra::default()
+    };
+    let done = scenes::walk::bench(
+        &opened.root,
+        scene,
+        opened.settings,
+        &run.out,
+        Options {
+            frames: run.walk.unwrap_or_default(),
+            ..run.opts
+        },
+        &extra,
+    );
+    if let Err(e) = done {
+        eprintln!("bench-scenes: {scene}: {e}");
+        exit(1);
+    }
+}
+
 fn bench_all(run: &Run, list: Option<&str>) {
+    if run.walk.is_some() && (run.profile || run.script || run.import) {
+        fail("--walk takes no --profile, --script or --import");
+    }
     if run.profile {
         let profiler = profile::find(std::env::var_os("PATH").as_deref());
         let profiler = profiler.unwrap_or_else(|e| fail(&e));
@@ -194,7 +234,7 @@ fn bench_all(run: &Run, list: Option<&str>) {
     let reports: Vec<_> = names
         .iter()
         .filter(|n| !failed.contains(n))
-        .filter_map(|n| report::read(&run.out, n))
+        .filter_map(|n| report::read(&run.reports(), n))
         .collect();
     println!("{}", report::summary(&reports));
     if !unprofiled.is_empty() {

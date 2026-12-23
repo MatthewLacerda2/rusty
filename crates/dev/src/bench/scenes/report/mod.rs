@@ -98,12 +98,14 @@ impl SceneReport {
         let comparable = previous.filter(|p| self.same_shape(p));
         let (w, h) = self.size;
         let runs = self.runs.max(1);
+        // Only the walk (`--walk`) measures no viewpoint.
+        let over = match self.views.len() {
+            0 => format!("a walk of {} frames", self.frames),
+            n => format!("{n} viewpoints x {} frames x {runs} runs", self.frames),
+        };
         let mut out = format!(
-            "bench-scenes: {} — {} viewpoints x {} frames x {runs} runs at {w}x{h}, {} loads\n",
-            self.scene,
-            self.views.len(),
-            self.frames,
-            self.loads
+            "bench-scenes: {} — {over} at {w}x{h}, {} loads\n",
+            self.scene, self.loads
         );
         out.push_str(&self.run_notes());
         let against = self.compared_with().0;
@@ -209,6 +211,14 @@ pub fn read_baseline(dir: &Path, key: &str, scene: &str, script: bool) -> Option
     let found: Vec<SceneReport> = folders.iter().filter_map(|d| read(d, scene)).collect();
     let own = found.iter().position(|r| r.script == script);
     found.into_iter().nth(own.unwrap_or(0))
+}
+
+/// A walk's baseline: the `walk/` folder of a project's reports or of the whole out dir, or `dir`
+/// itself when it is one. A viewpoint report there is never a walk's.
+pub fn read_walk_baseline(dir: &Path, key: &str, scene: &str) -> Option<SceneReport> {
+    let folders = [dir.join("walk"), dir.join(key).join("walk"), dir.into()];
+    let mut found = folders.iter().filter_map(|d| read(d, scene));
+    found.find(|r| r.views.is_empty())
 }
 
 pub fn write(out_dir: &Path, report: &SceneReport, text: &str) -> std::io::Result<()> {

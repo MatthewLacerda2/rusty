@@ -35,6 +35,17 @@ pub(crate) fn measure_posed(
     probe: Option<&ClockProbe>,
     pose: &mut dyn FnMut(&mut Harness),
 ) -> (Report, Samples) {
+    measure_watched(harness, ticks, probe, pose, &mut |_, _| {})
+}
+
+/// [`measure_posed`], with `watch` called after each tick's frame, off the clock.
+fn measure_watched(
+    harness: &mut Harness,
+    ticks: u32,
+    probe: Option<&ClockProbe>,
+    pose: &mut dyn FnMut(&mut Harness),
+    watch: &mut dyn FnMut(&mut Harness, &mut Samples),
+) -> (Report, Samples) {
     let mut samples = Samples::default();
     // Each probe's first run pays for its setup (the GPU's pipeline): discarded.
     time_probe(probe, harness);
@@ -52,6 +63,7 @@ pub(crate) fn measure_posed(
         let took = activation_ms(harness, speed.cpu);
         slowest_activation = slowest_activation.into_iter().chain(took).reduce(f64::max);
         samples.end_frame();
+        watch(harness, &mut samples);
     }
     if let Some(ms) = slowest_activation {
         samples.push("stream_activation_max_ms", ms);
