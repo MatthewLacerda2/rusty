@@ -3,7 +3,7 @@
 // What a lightmap bake's ray keeps past the panes it crosses (`lighting::lightmap::rays::across`):
 // exactly 0 where something stops it, exactly 1 where nothing tints it.
 
-#import rt::bake::{bake_header, bake_tris, bake_runs, bake_corner_color, bake_walk, bake_hidden, bake_shaded, BAKE_DIMS, BAKE_FILTERS, BAKE_LAMPLESS, BAKE_NONE, BAKE_RUN, RUN_MULTIPLIES}
+#import rt::bake::{bake_header, bake_tris, bake_runs, bake_corner_color, bake_walk, BAKE_BLOCKS, BAKE_DIMS, BAKE_FILTERS, BAKE_LAMPLESS, BAKE_NONE, BAKE_RUN, BAKE_SEEN, RUN_MULTIPLIES}
 
 // `across::PANE_GAP`.
 const PANE_GAP: f32 = 1e-3;
@@ -18,13 +18,24 @@ fn pane_crossing(at: u32, bary: vec2<f32>) -> vec3<f32> {
     return mix(vec3<f32>(1.0), run.albedo * color.rgb, opacity) * through;
 }
 
-// `Rays::tint`: the product over every pane of `need` crossed but `lamp`'s own, nearest first.
-fn pane_tint(origin: vec3<f32>, dir: vec3<f32>, t_min: f32, t_max: f32, need: u32, lamp: u32) -> vec3<f32> {
+// 0 where a triangle of `stops` (0: none asked for) is in the way, else the product over every
+// pane of `tints` crossed, nearest first (`Rays::tint`); neither counts `lamp`'s own. One call
+// to `bake_walk`, whichever it asks: a driver inlines each.
+fn pane_past(origin: vec3<f32>, dir: vec3<f32>, t_min: f32, t_max: f32, stops: u32, tints: u32, lamp: u32) -> vec3<f32> {
     var share = vec3<f32>(1.0);
     var lo = t_min;
-    while bake_header.panes != 0u && any(share != vec3<f32>(0.0)) {
-        let hit = bake_walk(origin, dir, lo, t_max, need, false, lamp);
-        if hit.at == BAKE_NONE {
+    var stopping = stops != 0u;
+    while stopping || (bake_header.panes != 0u && any(share != vec3<f32>(0.0))) {
+        let hit = bake_walk(origin, dir, lo, t_max, select(tints, stops, stopping), stopping, lamp);
+        let met = hit.at != BAKE_NONE;
+        if stopping {
+            if met {
+                return vec3<f32>(0.0);
+            }
+            stopping = false;
+            continue;
+        }
+        if !met {
             break;
         }
         share *= pane_crossing(hit.at, hit.bary);
@@ -35,21 +46,15 @@ fn pane_tint(origin: vec3<f32>, dir: vec3<f32>, t_min: f32, t_max: f32, need: u3
 
 // `Rays::reaching`.
 fn pane_reaching(lamp: u32, o: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32) -> vec3<f32> {
-    if bake_shaded(lamp, o, d, t_min, t_max) {
-        return vec3<f32>(0.0);
-    }
-    return pane_tint(o, d, t_min, t_max, BAKE_DIMS, lamp);
+    return pane_past(o, d, t_min, t_max, BAKE_BLOCKS, BAKE_DIMS, lamp);
 }
 
 // `Rays::filtered`.
 fn pane_filtered(o: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32) -> vec3<f32> {
-    return pane_tint(o, d, t_min, t_max, BAKE_FILTERS, BAKE_LAMPLESS);
+    return pane_past(o, d, t_min, t_max, 0u, BAKE_FILTERS, BAKE_LAMPLESS);
 }
 
 // `Rays::seen_past`.
 fn pane_seen_past(o: vec3<f32>, d: vec3<f32>, t_min: f32, t_max: f32) -> vec3<f32> {
-    if bake_hidden(o, d, t_min, t_max) {
-        return vec3<f32>(0.0);
-    }
-    return pane_filtered(o, d, t_min, t_max);
+    return pane_past(o, d, t_min, t_max, BAKE_SEEN, BAKE_FILTERS, BAKE_LAMPLESS);
 }
