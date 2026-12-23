@@ -131,6 +131,12 @@ Material.DefineAsset("leaves", {
     transmission = 0.5, transmission_color = { 0.7, 0.9, 0.3 }, shader = "plant",
 })
 
+-- The bake would be most of a load.
+local function no_navmesh(id)
+    Scene.AddComponent(id, "NavMeshModifier")
+    NavMeshModifier.SetIgnoreFromBuild(id, true)
+end
+
 local function still(name, mesh, material, parent)
     local id = Scene.CreateEntity(name)
     Mesh.SetSharedMesh(id, mesh)
@@ -148,6 +154,7 @@ ground("path", 4, cells * 2, 0.06, 3, function(u, v)
 end)
 for name, material in pairs({ hill = "grass", path = "dirt" }) do
     local id = still(name == "hill" and "Hill" or "Path", name, material)
+    no_navmesh(id)
     if name == "hill" then
         Scene.AddComponent(id, "Collider")
         Physics.SetColliderShape(id, { kind = "Mesh" })
@@ -175,6 +182,7 @@ end
 table.sort(spots, function(a, b) return a[1] ^ 2 + a[2] ^ 2 < b[1] ^ 2 + b[2] ^ 2 end)
 if #spots < p.trees then error("grove: room for " .. #spots .. " trees, not " .. p.trees) end
 local wood = Scene.CreateEntity("Wood")
+no_navmesh(wood)
 for k = 1, p.trees do
     local x, z = spots[k][1], spots[k][2]
     local kind = rand(0, 1) < 0.7 and "oak" or "poplar"
@@ -202,7 +210,7 @@ Transform.SetRotation(sun, -40, 150, 0)
 local camera = Scene.CreateEntity("Camera")
 Scene.AddComponent(camera, "Camera")
 Scene.AddComponent(camera, "PostProcessing")
-Graphics.SetTaaActive(true) -- blends the fades' pattern away
+Graphics.SetTaaActive(true)
 local z = -20
 Transform.SetPosition(camera, path_x(z), height(path_x(z), z) + 1.7, z)
 Transform.SetRotation(camera, 0, 0, 0)

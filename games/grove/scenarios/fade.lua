@@ -10,7 +10,7 @@ Harness.Expect(#groups > 0, "the wood's trees carry LODGroups")
 
 local function view(mode, shot)
     for _, tree in ipairs(groups) do LODGroup.SetFadeMode(tree, mode) end
-    for _ = 1, 4 do -- the culled triangles are read back a frame or two late
+    for _ = 1, 3 do -- the culled triangles are read back a frame or two late
         Harness.Step(1)
         if not Harness.Render() then return nil end
     end
