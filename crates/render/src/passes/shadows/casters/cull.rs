@@ -68,7 +68,7 @@ pub(super) fn cull<'a>(
     volume: LightVolume,
     pvs: &OcclusionBinding,
     culls: &mut ShadowCulls,
-) -> Vec<(CasterKey, CasterData)> {
+) -> Vec<(&'a CasterKey, &'a CasterData)> {
     let frustum = Frustum::from_view_proj(volume.view_proj);
     let mut hidden = false;
     let mut kept = Vec::new();
@@ -89,7 +89,7 @@ pub(super) fn cull<'a>(
             culls.occlusion += u32::from(hidden);
         }
         if drawn && !hidden {
-            kept.push((c.key.clone(), c.caster));
+            kept.push((&c.key, &c.caster));
         }
     }
     kept

@@ -6,7 +6,7 @@ use rusty_components::ShadowCasting;
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::{Camera, Scene};
 
-fn static_yard() -> Scene {
+pub(super) fn static_yard() -> Scene {
     let mut scene = Scene::new();
     scene.skybox_path = String::new();
     rusty_scene::create::create_live_light(&mut scene, "Sun", Primitive::DirectionalLight);
@@ -15,7 +15,12 @@ fn static_yard() -> Scene {
     scene
 }
 
-fn shadow_draws(r: &mut Renderer, view: &mut RenderView, scene: &Scene, position: Vec3) -> u32 {
+pub(super) fn shadow_draws(
+    r: &mut Renderer,
+    view: &mut RenderView,
+    scene: &Scene,
+    position: Vec3,
+) -> u32 {
     let out = view.color_target_view().unwrap();
     let cam = Camera::new(position, -90.0, -10.0);
     r.render(view, scene, &cam, &out, false);

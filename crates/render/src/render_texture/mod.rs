@@ -87,7 +87,7 @@ impl Renderer {
                 entities: &[Some(cam.id)],
                 base_id: Some(cam.id),
                 post: guards.source(),
-                output: &target,
+                output: Some(&target),
                 editor_mode: false,
                 full_post_fx: post_fx(cam.target.post_fx, view_mode),
                 motion_frames,
