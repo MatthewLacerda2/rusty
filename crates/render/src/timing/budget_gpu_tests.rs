@@ -28,8 +28,7 @@ fn deepest_stack() -> Scene {
     ] {
         *active = true;
     }
-    volume.depth_of_field.mode = DofMode::Bokeh;
-    volume.exposure.mode = ExposureMode::Automatic;
+    (volume.depth_of_field.mode, volume.exposure.mode) = (DofMode::Bokeh, ExposureMode::Automatic);
     scene.world.set_post_processing(cam, Some(volume));
     let overlay = scene.add_entity("Overlay".to_string());
     let lens = CameraComponent {

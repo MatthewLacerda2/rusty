@@ -36,12 +36,10 @@ impl RenderCounters {
             ("ssao_samples", self.ssao_samples),
             ("ssil_samples", self.ssil_samples),
             ("ssr_ray_texels", self.ssr_ray_texels),
-            ("surface_cache_patches", self.surface_cache_patches.into()),
-            ("surface_cache_rays", self.surface_cache_rays),
-            ("surface_cache_bytes", self.surface_cache_bytes),
             ("volumetric_froxels", self.volumetric_froxels),
             ("particles_drawn", self.particles_drawn.into()),
         ]);
+        pairs.extend(self.surface_cache_pairs());
         pairs.extend(self.forward_pairs());
         pairs.extend([
             ("history_passes", self.history_passes.into()),
@@ -64,6 +62,14 @@ impl RenderCounters {
         pairs.extend(self.uploads.pairs());
         pairs.extend(self.ops.pairs());
         pairs
+    }
+
+    fn surface_cache_pairs(&self) -> [(&'static str, u64); 3] {
+        [
+            ("surface_cache_patches", self.surface_cache_patches.into()),
+            ("surface_cache_rays", self.surface_cache_rays),
+            ("surface_cache_bytes", self.surface_cache_bytes),
+        ]
     }
 
     fn probe_pairs(&self) -> [(&'static str, u64); 2] {

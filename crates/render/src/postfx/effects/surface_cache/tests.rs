@@ -60,8 +60,8 @@ fn every_pixel_of_a_tile_asks_once_a_turn_and_a_seen_patch_outlives_it() {
     let mut asked: Vec<u32> = (1..=turn).map(at).collect();
     asked.sort_unstable();
     assert_eq!(asked, (0..turn).collect::<Vec<_>>());
-    assert!(KEEP > turn, "forgotten between two of its turns");
-    assert!(KEEP < 254, "past `place.wgsl`'s last age class");
+    const { assert!(KEEP > TILE * TILE, "forgotten between two of its turns") };
+    const { assert!(KEEP < 254, "past `place.wgsl`'s last age class") };
 }
 
 #[test]
