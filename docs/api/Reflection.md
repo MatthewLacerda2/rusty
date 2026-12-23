@@ -236,7 +236,8 @@ scene shows a sliced probe's cube only after enough frames: give `Harness.Screen
 
 **Time slicing** (`timeSlicing`, Unity's). An update is six face renders and then the
 prefilter, the blur that makes rough surfaces reflect softly; the shown cube changes only when
-both are done. With room in the budget:
+both are done. With room in the budget (six faces in a frame need `faces_per_frame` of 6 or
+more; no seeded preset has it):
 
 | `timeSlicing` | Frames | Each frame |
 |---|---|---|
@@ -249,14 +250,31 @@ every frame still finishes its updates, each a few frames behind it.
 
 **One update at a time, within a budget.** The running quality preset's
 `realtime_reflection_probes` ([`Graphics`](Graphics.md#quality-presets)) caps the face renders
-a frame does over every realtime probe (`faces_per_frame`: `Low` 1, `Medium` 2, `High` 6). A
+a frame does over every realtime probe (`faces_per_frame`: `Low` 1, `Medium` 2, `High` 2). A
 probe's whole prefilter counts as one more face, so a whole update costs seven: `"NoTimeSlicing"`
-takes one frame only from 7, two at 6 and seven at 1, and a sliced one takes longer below 6.
+takes one frame only from 7, two at 6 and seven at 1, and a sliced one takes longer below 6
+(on `High`, `"AllFacesAtOnce"` takes 11 frames and `"IndividualFaces"` 14).
 The probes share one capture target, so one update is under way at a time, and the others wait:
 the one due longest goes next, ties to the one whose volume is nearer the camera. A
 `Reflection.Render` waits its turn the same way, and one asked while its probe's update is under
 way gets the next update. With `active = false` no probe renders: each keeps the last cube it
 finished, or shows the sky if it never finished one, and renders stay unfinished.
+
+**What it costs**, measured on an RTX 2060 in a furnished room and on a Dust2-sized level of
+primitives, in GPU milliseconds:
+
+| Probe `resolution` | One face | Prefilter, per step (of 8) | The whole update in one frame |
+|---|---|---|---|
+| 64 | 0.05–0.8 | at most 0.4 | 3–4 |
+| 128 | 0.1–0.8 | at most 0.55 | 3.5–5 |
+| 256 | 0.1–1.1 | at most 0.9 | 5–7.5 |
+
+So a sliced update stays near 1 ms a frame at 128 with the seeded presets.
+`"NoTimeSlicing"` puts the whole prefilter in one frame whatever the budget, since the budget
+counts it as one face and it costs several. A scene whose `reflectionResolution` is 512 gives
+its realtime probes that size too: set a probe's own `resolution` to 128 (a face there costs
+up to 1.6 ms). A face also costs CPU time, as any other view of the scene does: 1.5 to 3 ms
+each in the furnished room.
 
 **In the editor outside Play**, which draws only after input, it draws on until every due
 update has landed, and until each `"EveryFrame"` probe has finished one begun since the last
