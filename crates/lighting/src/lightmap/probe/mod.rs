@@ -70,6 +70,13 @@ fn bake_probes_on(
         (lit, batch.len() as u64)
     };
     let all = |_: usize, _: Vec<Vec<Vec3>>, lit: Vec<ProbeLight>| lit;
-    let charts = pool::run_batched(vec![batches], threads, progress, &|_, _| false, trace, all)?;
+    let charts = pool::run_batched(
+        (vec![batches], &[0]),
+        threads,
+        progress,
+        &|_, _| false,
+        trace,
+        all,
+    )?;
     Some(charts.into_iter().flatten().collect())
 }

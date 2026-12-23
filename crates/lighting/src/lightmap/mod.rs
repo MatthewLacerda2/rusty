@@ -107,6 +107,8 @@ mod mask_tests;
 #[cfg(test)]
 mod occlusion_map_tests;
 #[cfg(test)]
+mod order_tests;
+#[cfg(test)]
 mod pages_bc_tests;
 #[cfg(test)]
 mod pages_tests;

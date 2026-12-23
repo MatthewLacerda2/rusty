@@ -126,7 +126,9 @@ def pull(rest: dict, files: list[dict] | None = None, checks: list[dict] | None 
     }
     if files is not None:
         shaped["files"] = [{"path": f.get("filename", ""), "status": f.get("status"),
-                            "additions": f.get("additions", 0), "deletions": f.get("deletions", 0)} for f in files]
+                            "additions": f.get("additions", 0), "deletions": f.get("deletions", 0),
+                            **({"previous": f.get("previous_filename")} if f.get("status") == "renamed" else {})}
+                           for f in files]
     if checks is not None:
         shaped["statusCheckRollup"] = checks
     return shaped

@@ -8,8 +8,7 @@ const PROBE: &str = "process::tests::a_failing_probe";
 
 /// Whether `alone` runs its body in this process rather than in a child.
 fn in_place(path: &str) -> bool {
-    std::env::var(NEXTEST_MODE.0).is_ok_and(|mode| mode == NEXTEST_MODE.1)
-        || std::env::var(CHILD_VAR).is_ok_and(|child| child == path)
+    is_own() || std::env::var(CHILD_VAR).is_ok_and(|child| child == path)
 }
 
 #[test]

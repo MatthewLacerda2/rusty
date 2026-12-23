@@ -75,9 +75,9 @@ impl Default for Ssr {
             algorithm: SsrAlgorithm::Approximation,
             tracing: SsrTracing::RayMarching,
             ray_min_smoothness: 0.7,
-            ray_length: 50.0,
+            ray_length: 80.0,
             trace_resolution_divisor: 2,
-            trace_dynamic_objects: false,
+            trace_dynamic_objects: true,
         }
     }
 }

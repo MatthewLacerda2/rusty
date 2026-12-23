@@ -20,6 +20,7 @@ pub const MODULES: &[&str] = &[
     "postfx/taa/io.wgsl",
     "postfx/taa/surface.wgsl",
     "hiz/hidden.wgsl",
+    "hiz/scan.wgsl",
     "reactive.wgsl",
     "particles/gpu.wgsl",
     "lighting/sh.wgsl",

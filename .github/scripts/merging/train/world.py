@@ -92,6 +92,14 @@ def main_state(git, root: str, base: str) -> tuple[str, int] | None:
     return tree.strip(), int(count.strip())
 
 
+def diff(git, base: str, tip: str) -> list[str]:
+    """The paths a train changes, both sides of a rename, as `ci_plan.py` reads them
+    from the same two commits. Empty when git failed: no narrowed plan answers for that
+    (`verdict.planned.refusal`), so the train is split, never landed unread."""
+    status, listed = git("diff", "--name-only", "--no-renames", "-z", base, tip)
+    return [p for p in listed.split("\0") if p] if status == 0 else []
+
+
 def started(git, root: str) -> build.Train | None:
     """An empty train on `origin/main`, fetched now; `None` when it could not be."""
     return build.start(git) if fetched(root) else None
@@ -129,7 +137,8 @@ def effects(repo: str, opts: argparse.Namespace, git) -> argparse.Namespace:
         check=functools.partial(compiles, opts=opts),
         push=functools.partial(rails.push, root=opts.root),
         dispatch=functools.partial(rails.dispatch, repo),
-        wait=lambda sha, tick, paths: ride.wait(repo, sha, opts.deadline * 60, opts.poll, tick, files=paths),
+        wait=lambda train, tick, paths: ride.wait(repo, train.tip, opts.deadline * 60, opts.poll, tick, files=paths,
+                                                  diff=diff(git, train.base, train.tip)),
         delete=functools.partial(rails.delete, root=opts.root),
         look=pulls.look_standing,  # with its verdict: `land.moved` asks `board.queued` (#2628)
         squash=lambda pull, sha: landing.squash(repo, pull, sha, opts.root, opts.poll),

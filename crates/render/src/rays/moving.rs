@@ -9,7 +9,7 @@ use glam::Vec3;
 use super::ahead::Ahead;
 use super::mesh::MeshTree;
 use super::top::Placed;
-use super::{camera_layers, RayTree, Rebuilt, Resident};
+use super::{RayTree, Rebuilt, Resident};
 use crate::scene::{MeshHandle, RenderObject, RenderScene};
 use crate::Renderer;
 use rusty_components::mesh::MeshRevision;
@@ -48,15 +48,14 @@ impl RayTree {
         self.gpu.as_ref().map(|g| &g.moving_group)
     }
 
-    /// Whether the moving objects changed.
+    /// Whether the moving objects on `layers` changed.
     fn regather(
         &mut self,
-        rs: &RenderScene,
+        (rs, layers): (&RenderScene, u32),
         scene: &Scene,
         (resident, ahead): (Resident, Ahead),
         built: &mut Rebuilt,
     ) -> bool {
-        let layers = camera_layers(scene);
         if self.moving.fresh && self.moving.layers == Some(layers) {
             return false;
         }
@@ -124,21 +123,26 @@ impl RayTree {
 }
 
 impl Renderer {
-    /// Empty unless `on`; refused, retried once they shrank.
-    pub(super) fn refresh_moving(&mut self, id: SceneId, scene: &Scene, on: bool) -> Option<()> {
+    /// Those on `layers`, empty with `None`; refused, retried once they shrank.
+    pub(super) fn refresh_moving(
+        &mut self,
+        id: SceneId,
+        scene: &Scene,
+        layers: Option<u32>,
+    ) -> Option<()> {
         if self.retained.scene(id)?.rays.held {
             return Some(());
         }
         let mut tree = std::mem::take(&mut self.retained.scene_mut(id)?.rays);
         let mut built = Rebuilt::default();
         let before = tree.moving.placed.len();
-        let changed = if on {
+        let changed = if let Some(layers) = layers {
             let mut prebuilt = std::mem::take(&mut self.retained.ray_meshes);
             let rs = self.retained.scene(id)?;
             let resident = |h| self.gpu_mesh_of(h).map(|g| g.revision);
             let meshes = &self.retained.meshes;
             let mut ahead = |h, rev| prebuilt.remove(&(meshes.id(h).clone(), rev));
-            let changed = tree.regather(rs, scene, (&resident, &mut ahead), &mut built);
+            let changed = tree.regather((rs, layers), scene, (&resident, &mut ahead), &mut built);
             self.retained.ray_meshes = prebuilt;
             changed
         } else {

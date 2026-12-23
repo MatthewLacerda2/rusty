@@ -56,6 +56,13 @@ builds: minutes spent, nothing less proved. The cache-key check comes first, so
 a superseded push that moves the key still runs in full and saves its cache. A
 partial landing leaves its last squash as the tip, and that one builds.
 
+**The run must have tested what this change needs** (#3007). `ci` runs the tests its
+own diff can break, so a green run of the same tree may have run too few: `--plan` is
+the line this run's `changes` job planned, and a proving run's own plan must cover it
+(`merging/verdict/planned.py`). A train's covers its last squash's, being the union of
+its members'. A superseded push is still skipped: the tree it leaves was tested when
+its pull request, or its train, was proved, and the nightly run of `main` is whole.
+
 **Fail toward running.** Any error (an API failure, a field missing, a compare
 too long to read) answers no, and the push runs every gate as before.
 
@@ -76,6 +83,7 @@ import sys
 from typing import Callable
 
 import ghrest
+from merging.verdict import planned
 from merging.verdict.runlist import base as job_base
 
 #: Per workflow, the jobs a run must have built in, each with the steps that do
@@ -101,7 +109,7 @@ CACHE_KEYED_DIRS = (".cargo/", ".github/actions/")
 #: runs (their `decider` filter), since the PR's own copy is what would run.
 DECIDER = (".github/scripts/proved_tree.py", ".github/scripts/ghrest.py",
            ".github/scripts/merging/__init__.py", ".github/scripts/merging/verdict/__init__.py",
-           ".github/scripts/merging/verdict/runlist.py")
+           ".github/scripts/merging/verdict/planned.py", ".github/scripts/merging/verdict/runlist.py")
 #: Per event, the events whose runs may prove it, `None` for any (#2333).
 PROOF_EVENTS: dict[str, tuple[str, ...] | None] = {
     "push": None,
@@ -167,9 +175,10 @@ def built(jobs: list[dict], workflow: str) -> bool:
 
 
 def proving_run(get: Get, repo: str, tree: str, workflow: str,
-                events: tuple[str, ...] | None = None) -> str | None:
+                events: tuple[str, ...] | None = None, needs: planned.Record | None = None) -> str | None:
     """The url of a successful run of `workflow` that built `tree`, if one is
-    recent; when `events` is given, only a run of one of those events counts."""
+    recent; when `events` is given, only a run of one of those events counts, and
+    with `needs`, only one whose own plan covers it."""
     for page in range(1, PAGES + 1):
         answer = get(f"repos/{repo}/actions/workflows/{workflow}/runs?status=success"
                      f"&per_page={ghrest.PER_PAGE}&page={page}")
@@ -184,7 +193,7 @@ def proving_run(get: Get, repo: str, tree: str, workflow: str,
             jobs = get(f"repos/{repo}/actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
             if not isinstance(jobs, dict):
                 raise LookupError(f"the jobs of run {run['id']} did not come")
-            if built(jobs["jobs"], workflow):
+            if built(jobs["jobs"], workflow) and (needs is None or planned.covers(planned.printed(jobs["jobs"]), needs)):
                 return run["html_url"]
         if len(runs) < ghrest.PER_PAGE:
             break
@@ -199,13 +208,13 @@ def superseded(get: Get, repo: str, sha: str) -> str | None:
 
 
 def verdict(get: Get, repo: str, workflow: str, sha: str, before: str,
-            event: str = "push") -> tuple[str | None, str]:
+            event: str = "push", needs: planned.Record | None = None) -> tuple[str | None, str]:
     """(what proves it: the proving run's url, or the newer tip that supersedes
     it; `None` when nothing does) and why, failing toward running on any error.
     A `pull_request` event goes to [`merge_verdict`], so the superseded rule is
     never asked there."""
     if event == "pull_request":
-        return merge_verdict(get, repo, workflow, sha)
+        return merge_verdict(get, repo, workflow, sha, needs)
     try:
         why = key_change(get, repo, before, sha, workflow)
         if why:
@@ -217,7 +226,7 @@ def verdict(get: Get, repo: str, workflow: str, sha: str, before: str,
         if not isinstance(commit, dict):
             return None, "runs in full: the pushed commit could not be read"
         tree = commit["commit"]["tree"]["sha"]
-        url = proving_run(get, repo, tree, workflow, PROOF_EVENTS["push"])
+        url = proving_run(get, repo, tree, workflow, PROOF_EVENTS["push"], needs)
     except (KeyError, TypeError, LookupError) as error:
         return None, f"runs in full: the lookup failed ({error!r})"
     if url is None:
@@ -225,7 +234,8 @@ def verdict(get: Get, repo: str, workflow: str, sha: str, before: str,
     return url, f"skips the build: tree {tree} was proved by {url}"
 
 
-def merge_verdict(get: Get, repo: str, workflow: str, sha: str) -> tuple[str | None, str]:
+def merge_verdict(get: Get, repo: str, workflow: str, sha: str,
+                  needs: planned.Record | None = None) -> tuple[str | None, str]:
     """[`verdict`] on a ready PR's test merge `sha` (#2333): its first parent is
     the base the key check compares with, and only a [`PROOF_EVENTS`] run of
     its tree proves it."""
@@ -241,7 +251,7 @@ def merge_verdict(get: Get, repo: str, workflow: str, sha: str) -> tuple[str | N
         if why:
             return None, f"runs in full: {why}"
         tree = commit["commit"]["tree"]["sha"]
-        url = proving_run(get, repo, tree, workflow, events)
+        url = proving_run(get, repo, tree, workflow, events, needs)
     except (KeyError, TypeError, LookupError) as error:
         return None, f"runs in full: the lookup failed ({error!r})"
     if url is None:
@@ -255,9 +265,12 @@ def main() -> int:
     parser.add_argument("--sha", required=True)
     parser.add_argument("--before", default="", help="the previous tip, on a push")
     parser.add_argument("--event", default="push", choices=sorted(PROOF_EVENTS))
+    parser.add_argument("--plan", default="", help="ci.yml: the line of this run's plan")
     args = parser.parse_args()
+    # A plan that does not parse needs everything, which only a whole run covers.
+    needs = (planned.parse(args.plan) or planned.Record(planned.WHOLE)) if args.workflow == "ci.yml" else None
     repo = os.environ.get("GITHUB_REPOSITORY", "")
-    url, why = verdict(gh_get, repo, args.workflow, args.sha, args.before, args.event) if repo else (
+    url, why = verdict(gh_get, repo, args.workflow, args.sha, args.before, args.event, needs) if repo else (
         None, "runs in full: GITHUB_REPOSITORY is not set")
     print(f"{args.workflow} on {args.sha} {why}")
     out = os.environ.get("GITHUB_OUTPUT")

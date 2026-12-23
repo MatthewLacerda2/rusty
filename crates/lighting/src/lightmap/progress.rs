@@ -124,6 +124,11 @@ impl BakeProgress {
             .store(u64::from(pass.done), Ordering::Relaxed);
     }
 
+    pub(super) fn charts_left(&self) -> usize {
+        let total = self.meshes_total.load(Ordering::Relaxed);
+        total.saturating_sub(self.meshes_done()) as usize
+    }
+
     pub fn start_pages(&self, total: u64) {
         self.pages_done.store(0, Ordering::Relaxed);
         self.pages_total.store(total, Ordering::Relaxed);

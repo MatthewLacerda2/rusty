@@ -1,6 +1,6 @@
 -- `objects` is the scene's exact entity count: buildings fill what the rest leaves.
 
-local p = { size = 400, objects = 3000, levels = 1, seed = 1, origin = 0, navmesh = false }
+local p = { size = 400, objects = 3000, levels = 1, seed = 1, origin = 0, navmesh = false, pieces = false, walk = 6 }
 for key, value in pairs(... or {}) do
     if p[key] == nil then error("city: unknown parameter '" .. key .. "'") end
     p[key] = value
@@ -244,6 +244,8 @@ for i = 0, NX - 1 do
         blocks[#blocks + 1] = b
     end
 end
+-- The walker `scripts/streamer.lua` follows: an empty in the base, given a collider once it loads.
+if p.pieces then Transform.SetPosition(entity("Walker", nil, city), ave_x(math.floor(NX / 2)) + 3, 0.9, st_z(0)) end
 local budget = p.objects - made
 if budget < 0 then
     error(string.format("city: objects=%d is fewer than the %d its streets, poles and edge take at size %g",
@@ -316,7 +318,7 @@ if views.Deck then
     aim(views.Deck, ave_x(mid_i) + 3, deck_y(p.levels) + 1.7, st_z(0), ave_x(mid_i) + 3, deck_y(p.levels), st_z(NZ))
 end
 
-local SCENE = "assets/scenes/city.scene"
-Scene.Save(SCENE)
-if p.navmesh then Navigation.Bake(); Scene.Save(SCENE) end -- the file Play restores
-Application.SetStartupScene(SCENE)
+local SCENE, BOOT = "assets/scenes/city.scene", "assets/scenes/city_boot.scene"
+local cut = dofile("assets/scripts/cut.lua"); cut.walk(city, p); Scene.Save(SCENE); if p.navmesh then Navigation.Bake(); Scene.Save(SCENE) end
+if p.pieces then cut.cut(SCENE, BOOT, p) end
+Application.SetStartupScene(p.pieces and BOOT or SCENE)

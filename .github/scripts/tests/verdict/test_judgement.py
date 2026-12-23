@@ -12,7 +12,7 @@ from __future__ import annotations
 import unittest
 
 from merging.verdict import changes, decide
-from tests.verdict.fixtures import CODE, READY, both, built, drafted, gates_running, job, run, verdict
+from tests.verdict.fixtures import CODE, READY, both, built, drafted, gate, gates_running, job, run, verdict
 
 
 class Judgement(unittest.TestCase):
@@ -132,7 +132,7 @@ class Markdown(unittest.TestCase):
     def test_the_api_doc_is_not_markdown_only_for_merge_purposes(self):
         """#525: CI's `code` filter skips the drift tests on this exact PR."""
         ci, lint = both()
-        skipped = [job("build-test", "success", [{"name": "Test (engine, dev features)", "conclusion": "skipped"}]), job("ci-gate", "success")]
+        skipped = [job("build-test", "success", [{"name": "Test (engine, dev features)", "conclusion": "skipped"}]), gate()]
         ok, lines = verdict(ci, lint, jobs={1: skipped, 2: built("lint")}, files=["docs/api/Physics.md"])
         self.assertFalse(ok, lines)
         self.assertIn("#525", " ".join(lines))

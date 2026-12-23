@@ -73,6 +73,7 @@ def touched(paths: list[str], globs: list[str]) -> list[str]:
 def changed_paths() -> list[str] | None:
     """What this worktree changes against `origin/main`: commits, edits, new files.
 
+    A moved file is both its paths, since the crate it left changed too.
     `None` when git cannot say (no `origin/main`), which runs the check."""
     def git(*args: str) -> list[str] | None:
         run = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
@@ -81,7 +82,7 @@ def changed_paths() -> list[str] | None:
     base = git("merge-base", "origin/main", "HEAD")
     if not base:
         return None
-    diff = git("diff", "--name-only", base[0])
+    diff = git("diff", "--name-only", "--no-renames", base[0])
     new = git("ls-files", "--others", "--exclude-standard")
     return None if diff is None or new is None else diff + new
 

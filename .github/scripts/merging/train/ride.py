@@ -40,13 +40,16 @@ def failed(tip: dict, runs: list[dict], jobs: dict[int, list[dict]], expired: ru
 
 
 def wait(
-    repo: str, sha: str, deadline: float, poll: float, tick=None, say=outcomes.say, files: tuple[str, ...] | list[str] = ()
+    repo: str, sha: str, deadline: float, poll: float, tick=None, say=outcomes.say, files: tuple[str, ...] | list[str] = (),
+    diff: tuple[str, ...] | list[str] = (),
 ) -> tuple[str, list[str]]:
     """Poll until the gates on `sha` settle: [`outcomes.GO`], [`RED`] or
     [`STALLED`], with why. Past `deadline` seconds it is stalled, nothing red.
     `files` are every member's changed paths: the tip carries them as a pull
     request does, so a member editing what the setup steps run makes a setup
     failure the train's code's ([`verdict.setup.edited`], #1932).
+    `diff` is the paths between the train's `main` and its tip, which the run's plan
+    must have been made from ([`verdict.planned`], #3007).
     A poll GitHub fails (out of retries, or a `gh` refusal) is *wait*, until the
     deadline (#1785's review: one HTTP 500 at minute 20 stopped the watch, and its
     relaunch built a new sha, so every member paid the CI round again)."""
@@ -56,7 +59,7 @@ def wait(
         try:
             runs, jobs = github.evidence(repo, sha)
             tip = {"headRefOid": sha, "isDraft": False, "statusCheckRollup": github.rollup(repo, sha),
-                   "files": [{"path": p} for p in files]}
+                   "files": [{"path": p} for p in files], "diff": list(diff)}
         except (github.Unreachable, SystemExit) as down:
             lines = [f"GitHub did not answer this poll ({down}); waiting on."]
         else:

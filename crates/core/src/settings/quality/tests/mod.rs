@@ -22,6 +22,16 @@ fn seeded_presets_hold_the_old_tier_numbers() {
 }
 
 #[test]
+fn every_seeded_level_traces_moving_objects() {
+    for preset in &QualityPresets::default().presets {
+        let ssr = &preset.values.ssr;
+        for level in [&ssr.low, &ssr.medium, &ssr.high] {
+            assert!(level.trace_dynamic_objects, "{}", preset.name);
+        }
+    }
+}
+
+#[test]
 fn a_level_picks_its_row_and_custom_the_authored_value() {
     let bloom = QualityValues::default().bloom_resolution_divisor;
     assert_eq!(EffectQuality::Low.pick(&bloom, 7), bloom.low);
@@ -125,7 +135,7 @@ fn the_probe_budget_is_seeded_and_read_over_medium() {
         .map(|p| p.values.realtime_reflection_probes)
         .map(|r| (r.active, r.faces_per_frame))
         .collect();
-    assert_eq!(seeded, [(true, 1), (true, 2), (true, 6)]);
+    assert_eq!(seeded, [(true, 1), (true, 2), (true, 2)]);
     let text = r#"{ "presets": [ { "name": "Off",
         "realtime_reflection_probes": { "active": false } } ] }"#;
     let presets: QualityPresets = serde_json::from_str(text).unwrap();

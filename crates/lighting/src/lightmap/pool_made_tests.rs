@@ -8,6 +8,7 @@ use super::bake::pool::{run, run_made, BATCH};
 use super::*;
 
 const SIZES: [usize; 6] = [0, 1, BATCH, BATCH + 1, 3 * BATCH + 7, 5];
+const ORDER: [usize; 6] = [0, 1, 2, 3, 4, 5];
 
 fn items(c: usize) -> Vec<usize> {
     (0..SIZES[c]).map(|i| c * 1000 + i).collect()
@@ -29,7 +30,7 @@ fn a_made_chart_is_made_once_and_gives_what_a_cut_one_does() {
             items(c)
         };
         let progress = BakeProgress::default();
-        let out = run_made(&SIZES, make, threads, &progress, trace, finish);
+        let out = run_made((&SIZES, &ORDER), make, threads, &progress, trace, finish);
         assert_eq!(out, cut, "{threads} threads");
         let counts: Vec<usize> = made.iter().map(|m| m.load(Ordering::Relaxed)).collect();
         assert_eq!(counts, vec![1; SIZES.len()], "each chart made once");
@@ -49,7 +50,15 @@ fn a_chart_is_made_only_once_the_run_reaches_it() {
     let finish =
         |c: usize, _: Vec<usize>, _: Vec<()>| log.lock().unwrap().push(format!("finish {c}"));
     let trace = |_: usize, _: usize, batch: &[usize]| vec![(); batch.len()];
-    run_made(&SIZES, make, 1, &BakeProgress::default(), trace, finish).expect("ran");
+    run_made(
+        (&SIZES, &ORDER),
+        make,
+        1,
+        &BakeProgress::default(),
+        trace,
+        finish,
+    )
+    .expect("ran");
     let expect: Vec<String> = (0..SIZES.len())
         .flat_map(|c| [format!("make {c}"), format!("finish {c}")])
         .collect();
@@ -62,7 +71,7 @@ fn a_cancelled_run_makes_no_chart() {
     progress.cancel();
     let make = |_: usize| -> Vec<usize> { panic!("made after a cancel") };
     let out = run_made(
-        &SIZES,
+        (&SIZES, &ORDER),
         make,
         4,
         &progress,

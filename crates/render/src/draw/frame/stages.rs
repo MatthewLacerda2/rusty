@@ -90,7 +90,8 @@ pub(super) fn camera_stack(r: &mut Renderer, _: &mut RenderView, ctx: &mut Frame
 
 pub(super) fn ray_tree(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
     let guards = borrow_post_source(ctx.scene, ctx.screen.base_id);
-    r.begin_ssr_rays(ctx.scene, guards.source(), ctx.editor_mode);
+    let traced = (ctx.scene, &ctx.screen.cameras[0]);
+    r.begin_ssr_rays(traced, guards.source(), ctx.editor_mode);
     r.lap("setup");
 }
 

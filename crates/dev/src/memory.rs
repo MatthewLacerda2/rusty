@@ -2,6 +2,12 @@ pub fn rss_peak_bytes() -> Option<u64> {
     peak()
 }
 
+/// Starts the peak over at what is resident now, so [`rss_peak_bytes`] is what came after.
+/// `false` where the system refuses (and off Linux): the peak then keeps its history.
+pub fn reset_rss_peak() -> bool {
+    reset_peak()
+}
+
 pub fn rss_now_bytes() -> Option<u64> {
     now()
 }
@@ -31,6 +37,12 @@ pub fn machine() -> Option<Machine> {
 fn peak() -> Option<u64> {
     let status = std::fs::read_to_string("/proc/self/status").ok()?;
     kb_line(&status, "VmHWM:")
+}
+
+#[cfg(target_os = "linux")]
+fn reset_peak() -> bool {
+    // lint: allow(asset-write) the kernel's own control file: 5 resets the peak resident size
+    std::fs::write("/proc/self/clear_refs", "5").is_ok()
 }
 
 #[cfg(target_os = "linux")]
@@ -73,6 +85,11 @@ mod cgroup;
 #[cfg(not(target_os = "linux"))]
 fn peak() -> Option<u64> {
     None
+}
+
+#[cfg(not(target_os = "linux"))]
+fn reset_peak() -> bool {
+    false
 }
 
 #[cfg(not(target_os = "linux"))]

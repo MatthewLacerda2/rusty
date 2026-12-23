@@ -21,7 +21,7 @@ pub(super) enum Mock {
 pub(super) struct Lent(pub(super) Mock, pub(super) AtomicUsize);
 
 impl LightmapDenoiser for Lent {
-    fn denoise(&self, image: &mut [Vec3], size: u32, _: bool) -> Result<(), String> {
+    fn denoise(&self, image: &mut [Vec3], size: u32, _: bool, _: usize) -> Result<(), String> {
         assert_eq!(image.len(), (size * size) as usize, "a whole chart");
         self.1.fetch_add(1, Ordering::Relaxed);
         let mean = image.iter().sum::<Vec3>() / image.len() as f32;
