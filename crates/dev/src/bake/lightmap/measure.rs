@@ -18,9 +18,10 @@ pub(super) struct Measure {
 }
 
 impl Measure {
-    pub fn start(settings: &BakeSettings, gathered: Duration) -> (BakeProgress, Self) {
+    pub fn start(settings: &BakeSettings, gathered: Duration, ran: &Ran) -> (BakeProgress, Self) {
         let clocks = Arc::new(MeshClocks::default());
-        let (progress, oidn) = lend_denoiser(BakeProgress::observed(clocks.clone()), settings);
+        let observed = BakeProgress::observed(clocks.clone());
+        let (progress, oidn) = lend_denoiser(observed, settings, ran);
         let measure = Self {
             settings: *settings,
             gathered,
@@ -45,6 +46,7 @@ impl Measure {
         let measured = Measured {
             times: self.clocks.times(),
             denoised: self.oidn.as_ref().map(|o| o.spent()),
+            denoiser: self.oidn.as_ref().map(|o| o.used()),
             peak_memory: crate::memory::rss_peak_bytes(),
             ran,
         };

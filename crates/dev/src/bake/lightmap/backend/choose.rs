@@ -162,7 +162,9 @@ fn gb(bytes: u64) -> String {
 
 /// Names no density: texels go up a chunk at a time, so `texelsPerUnit` changes nothing here.
 fn past(needs: VramEstimate, has: &str, more: &str) -> String {
-    let rows = needs.rows().map(|(what, b)| format!("{what} {}", gb(b)));
+    let rows = needs.rows().into_iter();
+    let rows = rows.filter(|r| r.1 > 0 || r.0 != "the denoiser");
+    let rows: Vec<String> = rows.map(|(what, b)| format!("{what} {}", gb(b))).collect();
     format!(
         "this lightmap bake needs about {} of GPU memory at its peak ({}), more than the {has}: \
          free some (another program's, or fewer static triangles), set lightmapper = \"CPU\"{more}",
