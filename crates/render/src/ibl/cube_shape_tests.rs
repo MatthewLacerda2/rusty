@@ -2,7 +2,7 @@ use super::cubemap_tests::{build_cubemap_ktx2, BC6H_UFLOAT, R16G16B16A16_SFLOAT,
 use super::*;
 
 fn shape(bytes: &[u8]) -> Option<CubeShape> {
-    cube_shape(bytes.get(..48)?.try_into().unwrap()).ok()
+    cube_shape(&Header::read(bytes).ok()?).ok()
 }
 
 #[test]

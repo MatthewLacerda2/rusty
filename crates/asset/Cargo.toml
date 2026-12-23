@@ -20,7 +20,6 @@ bytemuck = { workspace = true }
 glam = { workspace = true }
 gltf = { workspace = true }
 image = { workspace = true }
-ktx2 = { workspace = true }
 log = { workspace = true }
 meshopt = { workspace = true }
 serde = { workspace = true }
