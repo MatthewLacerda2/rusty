@@ -28,6 +28,7 @@ pub mod obj_import;
 pub mod reference;
 pub mod scale_factor;
 pub mod sidecar;
+pub mod simplify;
 pub mod tangents;
 pub mod texture_import;
 
