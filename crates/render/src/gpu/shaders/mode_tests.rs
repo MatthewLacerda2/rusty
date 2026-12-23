@@ -40,6 +40,8 @@ fn a_base_without_one_modes_file_still_measures_the_forward_shader() {
 fn a_base_before_the_registry_with_one_self_contained_file_still_measures_it() {
     let tree = tree("rusty-2933-mode-old");
     std::fs::remove_dir_all(format!("{tree}/forward/view_modes")).unwrap();
+    // Newer than such a base, and it reads the registry.
+    std::fs::remove_file(format!("{tree}/stand_in.wgsl")).unwrap();
     let old = "#define_import_path forward::view_mode\n\
         #import common::DecalSurface\n\
         #import forward::mapping::MapCoords\n\
