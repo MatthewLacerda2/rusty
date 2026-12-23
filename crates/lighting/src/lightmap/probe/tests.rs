@@ -74,7 +74,7 @@ fn a_probe_in_a_grey_room_agrees_with_a_texel_facing_the_same_way() {
     };
     let at = Vec3::new(0.2, -0.3, 0.1);
     let sh = one(&scene, &rays_and_bounces(20_000, 5), at);
-    let rays = Rays::build(triangles(&scene));
+    let rays = Rays::of(&scene);
     let tracer = Tracer::new(&scene, &rays);
     for n in AXES {
         let mut rng = Rng::new(3, 0, 0);

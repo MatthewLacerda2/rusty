@@ -1,6 +1,7 @@
 use glam::{Vec2, Vec3};
 
 pub use super::lights::{BakeLight, LightShape};
+use super::skin::Skin;
 use rusty_components::mesh::Vertex;
 use rusty_components::{ReceiveGi, ShadowCasting};
 use rusty_scene::Scene;
@@ -13,6 +14,8 @@ pub struct BakeMesh {
     pub positions: Vec<Vec3>,
     pub normals: Vec<Vec3>,
     pub lightmap_uvs: Vec<Vec2>,
+    /// UV0, only where a Cutout run reads it.
+    pub uvs: Vec<Vec2>,
     pub colors: Vec<[u8; 4]>,
     pub indices: Vec<u32>,
     pub runs: Vec<BakeRun>,
@@ -30,6 +33,7 @@ impl Default for BakeMesh {
             positions: Vec::new(),
             normals: Vec::new(),
             lightmap_uvs: Vec::new(),
+            uvs: Vec::new(),
             colors: Vec::new(),
             indices: Vec::new(),
             runs: Vec::new(),
@@ -41,19 +45,42 @@ impl Default for BakeMesh {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct BakeRun {
     pub end: u32,
     pub albedo: Vec3,
     pub emissive: Vec3,
-    /// A Transparent run neither blocks nor bounces, but still emits and receives its share of
-    /// the lightmap.
+    /// A Transparent run does not, but still tints, emits and receives its lightmap.
     pub occludes: bool,
     /// Drawn on both sides: its back bounces and emits as its front does.
     pub two_sided: bool,
+    pub skin: Skin,
+}
+
+/// White, unlit and solid.
+impl Default for BakeRun {
+    fn default() -> Self {
+        Self {
+            end: 0,
+            albedo: Vec3::ONE,
+            emissive: Vec3::ZERO,
+            occludes: true,
+            two_sided: false,
+            skin: Skin::Solid,
+        }
+    }
 }
 
 impl BakeRun {
+    /// Takes some of the light that crosses it.
+    pub fn tints(&self) -> bool {
+        !self.occludes && self.skin.opacity() > 0.0
+    }
+
+    pub fn is_traced(&self) -> bool {
+        self.occludes || self.emits() || self.tints()
+    }
+
     pub fn emits(&self) -> bool {
         self.emissive.max_element() > 0.0 && self.emissive.is_finite()
     }
@@ -81,13 +108,6 @@ impl BakeMesh {
         let k = self.runs.partition_point(|r| r.end <= index);
         k.min(self.runs.len() - 1)
     }
-}
-
-/// Colour maps are averaged in linear light; data maps (occlusion) raw.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum MapEncoding {
-    Colour,
-    Data,
 }
 
 #[derive(Clone, Debug, Default)]

@@ -29,7 +29,7 @@ pub(super) struct Emitter {
     box_lo: [f32; 3],
     flags: u32,
     box_hi: [f32; 3],
-    pad_a: u32,
+    pub run: u32,
     cells_lo: [u32; 3],
     pad_b: u32,
     cells_hi: [u32; 3],
@@ -43,7 +43,7 @@ pub(super) struct EmitTri {
     a: [f32; 3],
     upto: f32,
     e1: [f32; 3],
-    pad_a: f32,
+    nth: u32,
     e2: [f32; 3],
     pad_b: f32,
     normal: [f32; 3],
@@ -129,6 +129,7 @@ pub(super) fn picked(scene: &BakeScene, table: &SourceTable) -> Picked {
         .map(|t| EmitTri {
             a: t.a.to_array(),
             upto: t.upto,
+            nth: t.nth,
             e1: t.e1.to_array(),
             e2: t.e2.to_array(),
             normal: t.normal.to_array(),
@@ -149,9 +150,15 @@ pub(super) fn picked(scene: &BakeScene, table: &SourceTable) -> Picked {
         sky,
         ..Default::default()
     };
+    let mut emitters: Vec<Emitter> = table.emitters.iter().map(emitter).collect();
+    for (run, &k) in table.run_emitters.iter().flatten().enumerate() {
+        if let Some(e) = emitters.get_mut(k as usize) {
+            e.run = run as u32;
+        }
+    }
     Picked {
         lamps,
-        emitters: table.emitters.iter().map(emitter).collect(),
+        emitters,
         tris,
         sources,
     }

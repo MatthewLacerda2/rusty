@@ -60,13 +60,22 @@ impl Tracer<'_> {
         }
         let reach = hit.map_or(f32::MAX, |h| h.t + EMIT_OFFSET);
         let mut sum = Vec3::ZERO;
+        let found = |crossed: Hit| {
+            if self.side(&self.rays.tris[crossed.tri], dir).is_some() {
+                let before = (T_MIN, crossed.t - EMIT_OFFSET);
+                let share = self.rays.filtered(origin, dir, before);
+                sum += self.glow(&crossed, origin, dir, pdf, &chance) * share;
+            }
+        };
         self.rays
-            .each_glowing(origin, dir, (T_MIN, reach), |crossed| {
-                if self.side(&self.rays.tris[crossed.tri], dir).is_some() {
-                    sum += self.glow(&crossed, origin, dir, pdf, &chance);
-                }
-            });
+            .each(origin, dir, (T_MIN, reach), |t| t.glows, found);
         Some(sum)
+    }
+
+    /// What the panes before `hit` leave.
+    pub(super) fn share(&self, origin: Vec3, dir: Vec3, hit: &Option<Hit>) -> Vec3 {
+        let reach = hit.map_or(f32::MAX, |h| h.t);
+        self.rays.filtered(origin, dir, (T_MIN, reach))
     }
 
     /// The point, the normal on the side met and the albedo.

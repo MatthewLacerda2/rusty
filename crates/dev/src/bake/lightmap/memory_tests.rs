@@ -39,6 +39,7 @@ pub(crate) fn planes(n: usize, side: f32) -> BakeScene {
                 emissive: Vec3::ZERO,
                 occludes: true,
                 two_sided: false,
+                ..Default::default()
             }],
             ..Default::default()
         }

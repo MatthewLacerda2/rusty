@@ -17,7 +17,7 @@ fn within(name: &str, g: Gap, (mean, worst): (f32, f32)) {
 
 /// `scene` on both tracers alike, and its indirect and direct light moved from `plain`'s by
 /// more than the tolerance where `moves` says so. No texel is dropped as buried.
-fn alike(name: &str, plain: &BakeScene, scene: &BakeScene, moves: (bool, bool)) {
+pub(super) fn alike(name: &str, plain: &BakeScene, scene: &BakeScene, moves: (bool, bool)) {
     let Some(r) = crate::test_gpu::headless_or_skip(8, 8) else {
         return;
     };
@@ -44,7 +44,7 @@ fn alike(name: &str, plain: &BakeScene, scene: &BakeScene, moves: (bool, bool)) 
 }
 
 /// A 2.4 m square 1 m over the floor, facing down, or its back when `up`.
-fn sheet(up: bool) -> BakeMesh {
+pub(super) fn sheet(up: bool) -> BakeMesh {
     let mut scene = cornell(ALL);
     let mut m = scene.meshes.swap_remove(1);
     for p in &mut m.positions {
@@ -57,7 +57,7 @@ fn sheet(up: bool) -> BakeMesh {
     m
 }
 
-fn with(sheet: BakeMesh) -> BakeScene {
+pub(super) fn with(sheet: BakeMesh) -> BakeScene {
     let mut scene = cornell(ALL);
     scene.meshes.push(sheet);
     scene

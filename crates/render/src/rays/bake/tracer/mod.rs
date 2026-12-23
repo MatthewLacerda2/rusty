@@ -141,4 +141,6 @@ mod scenes;
 #[cfg(test)]
 mod seam_gpu_tests;
 #[cfg(test)]
+mod skins_gpu_tests;
+#[cfg(test)]
 mod tests;

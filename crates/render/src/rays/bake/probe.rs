@@ -17,6 +17,7 @@ struct ProbeHit {
     tri: u32,
     blocked: u32,
     hidden: u32,
+    left: f32,
 }
 
 /// As `lightmap::cast` answers.
@@ -114,7 +115,7 @@ pub(super) fn trace(r: &Renderer, tree: &BakeTree, rays: &[(Vec3, Vec3, f32, f32
     let hits: &[ProbeHit] = bytemuck::cast_slice(&bytes);
     let answer = |h: &ProbeHit| {
         let closest = (h.tri != NONE).then_some((h.tri as usize, h.t));
-        (closest, h.blocked != 0, h.hidden != 0)
+        (closest, h.blocked != 0, h.hidden != 0, h.left)
     };
     hits.iter().take(rays.len()).map(answer).collect()
 }

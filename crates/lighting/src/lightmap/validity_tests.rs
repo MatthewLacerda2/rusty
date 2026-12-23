@@ -40,6 +40,7 @@ fn run(end: u32) -> BakeRun {
         emissive,
         occludes: true,
         two_sided: false,
+        ..Default::default()
     }
 }
 

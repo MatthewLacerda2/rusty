@@ -3,7 +3,6 @@
 
 use glam::Vec3;
 
-use super::bake::triangles;
 use super::lights::area::AreaShape;
 use super::rays::Rays;
 use super::rng::Rng;
@@ -30,7 +29,7 @@ pub(super) fn panel(w: f32, h: f32, y: f32, range: f32) -> BakeLight {
 }
 
 pub(super) fn direct_at(scene: &BakeScene, p: Vec3, normal: Vec3) -> f32 {
-    let rays = Rays::build(triangles(scene));
+    let rays = Rays::of(scene);
     let tracer = Tracer::new(scene, &rays);
     let mut rng = Rng::new(3, 0, 0);
     tracer.texel(p, normal, (1024, 1024), 1, &mut rng).direct.x * std::f32::consts::PI

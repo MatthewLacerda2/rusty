@@ -92,12 +92,15 @@ impl Tracer<'_> {
             return;
         };
         self.rays.count_direct();
-        if self.rays.shaded(set.lamp, set.point, to, (T_MIN, d)) {
-            tally.blocked += 1;
+        let share = (self.rays).reaching(set.lamp, set.point, to, (T_MIN, d));
+        // Through a pane it counts as both, so the rest of the panel is cast.
+        tally.blocked += u32::from(share != Vec3::ONE);
+        if share == Vec3::ZERO {
             return;
         }
         tally.passed += 1;
         if counts {
+            let lit = lit * share;
             tally.lit = (tally.lit.0 + lit, tally.lit.1 + to * luminance(lit));
         }
     }
@@ -122,7 +125,7 @@ impl Tracer<'_> {
                     } else {
                         (Vec3::ZERO, Vec3::ZERO)
                     };
-                    if checked(k) && lit != Vec3::ZERO && self.blocked(set, u) == seen {
+                    if checked(k) && lit != Vec3::ZERO && self.breaks(set, u, seen) {
                         return self.rest(set, Verdict::Cast, probed, checked, rng);
                     }
                     if seen {
@@ -145,13 +148,15 @@ impl Tracer<'_> {
         }
     }
 
-    fn blocked(&self, set: &Set, u: Vec2) -> bool {
+    /// Whether the panel's point at `u` belies a verdict that all of it is lit, or none.
+    fn breaks(&self, set: &Set, u: Vec2, seen: bool) -> bool {
         let arrived = self.received(set.lamp, set.point, set.normal, u, set.weight);
         let Some((to, d, _)) = arrived else {
             return false;
         };
         self.rays.count_direct();
-        self.rays.shaded(set.lamp, set.point, to, (T_MIN, d))
+        let share = (self.rays).reaching(set.lamp, set.point, to, (T_MIN, d));
+        share != if seen { Vec3::ONE } else { Vec3::ZERO }
     }
 
     fn own_lamp(&self, lamp: usize, point: Vec3, normal: Vec3, u: Vec2, weight: f32) -> Lit {
