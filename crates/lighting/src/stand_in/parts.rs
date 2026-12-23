@@ -72,6 +72,11 @@ impl Part {
         }
     }
 
+    pub fn buried(&self) -> f32 {
+        let ground = self.surface.filter(|_| self.ground);
+        ground.map_or(0.0, |s| s.air_from_the_side())
+    }
+
     pub fn triangles(&self) -> usize {
         match &self.shape {
             Shape::Mesh(indices) => indices.len() / 3,

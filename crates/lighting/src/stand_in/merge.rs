@@ -6,7 +6,7 @@ use glam::Vec3;
 use super::parts::{box_triangles, covered, Part};
 use super::surface;
 
-/// It looks at every pair, so more parts than this are first merged region by region.
+/// It looks at every pair: more parts are first merged region by region.
 const MAX_PARTS: usize = 2048;
 
 #[derive(Clone, Copy)]
@@ -211,7 +211,11 @@ impl<'a> Merge<'a> {
         if i == j && useless {
             return never;
         }
-        let added = (around - shown).max(Vec3::ZERO).element_sum();
+        let mut added = (around - shown).max(Vec3::ZERO).element_sum();
+        if matches!(self.goal, Goal::Parts(_)) {
+            // Nothing thins ground here.
+            added += a.buried() + b.buried();
+        }
         let saved = triangles as f32 - box_triangles(around) as f32;
         (score(added, saved), Step::Box(j))
     }

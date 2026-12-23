@@ -47,6 +47,11 @@ impl Surface {
         self.area.abs() >= seen.element_sum() * OPEN && self.air > (max - min)[self.axis] * FILLED
     }
 
+    /// Square metres a box around it would fill, as in [`Part::seen`].
+    pub fn air_from_the_side(&self) -> f32 {
+        self.air * self.area.abs().sqrt()
+    }
+
     pub fn stands_for(&self, whole: &Self) -> bool {
         self.axis == whole.axis
             && (self.area / whole.area - 1.0).abs() <= 1.0 - OUTLINE

@@ -58,27 +58,36 @@ fn ground_gives_up_triangles_before_it_is_boxed() {
     assert!(height_at(&g, 2.5, 6.0) > 9.0, "no tower");
 }
 
-/// Rocks among the ridges cost nothing to box with them, going by bounds alone.
-#[test]
-fn rocks_do_not_take_the_ground_into_their_box() {
-    let mut piece = read(&street(120));
+/// Places of 100 on ridged ground at its peaks' height.
+fn buried_by(rocks: u32) -> usize {
+    let mut piece = read(&street(rocks / 3));
     let ridges = |x: f32, z: f32| 4.0 * (x * 0.6).sin() * (z * 0.6).cos();
     lay(&mut piece.meshes[0], 24, 300.0 / 24.0, ridges);
     for (i, rock) in piece.meshes.iter_mut().enumerate().skip(1) {
-        let low = rock
-            .positions
-            .iter()
-            .copied()
-            .fold(Vec3::INFINITY, Vec3::min);
-        let at = Vec3::new((i * 37 % 299) as f32, -1.0, (i * 91 % 299) as f32);
-        rock.positions
-            .iter_mut()
-            .for_each(|p| *p = (*p - low).min(Vec3::ONE) + at);
+        let corners = rock.positions.iter().copied();
+        let low = corners.fold(Vec3::INFINITY, Vec3::min);
+        let z = (i * 91 + i / 299 * 41) % 299;
+        let at = Vec3::new((i * 37 % 299) as f32, -1.0, z as f32);
+        let small = |p: &mut Vec3| *p = (*p - low).min(Vec3::ONE) + at;
+        rock.positions.iter_mut().for_each(small);
     }
+    assert_eq!(piece.meshes.len(), rocks as usize + 1);
     let g = geometry(&piece, &StandInSettings::default()).expect("a stand-in");
-    let heights = (0..100).map(|i| ((i % 10) as f32 * 29.0 + 7.0, (i / 10) as f32 * 29.0 + 7.0));
-    let filled = heights.filter(|p| height_at(&g, p.0, p.1) > 3.9).count();
-    assert!(filled <= 5, "{filled} of 100 places at the peaks' height");
+    let places = (0..100).map(|i| ((i % 10) as f32 * 29.0 + 7.0, (i / 10) as f32 * 29.0 + 7.0));
+    places.filter(|p| height_at(&g, p.0, p.1) > 3.9).count()
+}
+
+/// Rocks among the ridges cost nothing to box with them, going by bounds alone.
+#[test]
+fn rocks_do_not_take_the_ground_into_their_box() {
+    let buried = buried_by(360);
+    assert!(buried <= 5, "{buried} of 100 places");
+}
+
+#[test]
+fn a_crowd_of_rocks_does_not_take_the_ground_either() {
+    let buried = buried_by(2400);
+    assert!(buried <= 5, "{buried} of 100 places");
 }
 
 fn part(mesh: &BakeMesh) -> (Vec<[f32; 3]>, parts::Part) {
