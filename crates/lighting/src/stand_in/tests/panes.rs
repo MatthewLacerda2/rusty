@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::looks::near;
+use super::looks::{near, share, shown};
 use super::*;
 use crate::lightmap::{AlphaMap, BakeRun, Cutout, Paint, Skin};
 use rusty_asset::sidecar::WrapMode;
@@ -53,6 +53,48 @@ fn a_pane_covers_the_wall_as_far_as_it_is_opaque() {
         }
         let [base, _] = front(&before_a_wall(gap, pane(0.5, true)), gap);
         near(base, wall * Vec3::ONE.lerp(PANE, 0.5));
+    }
+}
+
+#[test]
+fn a_pane_s_vertex_alpha_thins_it_and_a_second_one_shows_through() {
+    let wall = Vec3::from(WALL);
+    let mut piece = before_a_wall(1.0, pane(1.0, false));
+    let sheet = &mut piece.meshes[1];
+    sheet.colors = vec![[255, 255, 255, 51]; sheet.positions.len()];
+    let one = wall.lerp(PANE, 0.2);
+    near(front(&piece, 1.0)[0], one);
+
+    let mut second = piece.meshes[1].clone();
+    second.positions.iter_mut().for_each(|p| p.z += 1.0);
+    second.runs[0].albedo = Vec3::Y;
+    piece.meshes.push(second);
+    let [base, glow] = front(&piece, 2.0);
+    near(base, one.lerp(Vec3::Y, 0.2));
+    near(glow, [0.0, 2.0 + 2.0 * 0.8, 0.0]);
+}
+
+#[test]
+fn a_sheet_s_back_shows_only_when_it_is_drawn() {
+    for (two_sided, want) in [(false, Vec3::from(WALL)), (true, PANE)] {
+        let run = BakeRun {
+            albedo: PANE,
+            two_sided,
+            ..Default::default()
+        };
+        let mut piece = before_a_wall(1.0, run);
+        let BakeMesh {
+            indices, positions, ..
+        } = &mut piece.meshes[1];
+        for t in indices.chunks_exact_mut(3) {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| positions[i as usize]);
+            if (b - a).cross(c - a).z > 0.0 {
+                t.fill(0);
+            }
+        }
+        let whole = before_a_wall(1.0, BakeRun::default());
+        let looks = shown(&piece, geometry(&whole, &share(0.0)).expect("a stand-in"));
+        near(looks.at(Vec3::new(1.5, 2.5, 5.0), Vec3::Z)[0], want);
     }
 }
 

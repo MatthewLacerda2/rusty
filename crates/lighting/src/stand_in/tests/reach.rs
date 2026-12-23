@@ -2,41 +2,79 @@
 
 use rusty_asset::texture_import::bc7_srgb_texels;
 
-use super::looks::{near, Looks};
+use super::looks::{near, share, shown};
 use super::texels::{two_boxes, GREEN, RED};
 use super::*;
+
+const BLUE: [f32; 3] = [0.1, 0.1, 0.9];
 
 /// A simplified mesh cuts under a ridge: the ridge shows, not the floor further in.
 #[test]
 fn a_surface_just_outside_the_stand_in_shows() {
     let mut scene = two_boxes();
-    let settings = StandInSettings {
-        triangle_share: 1.0,
-        ..Default::default()
-    };
-    let mut geometry = geometry(&read(&scene), &settings).expect("a stand-in");
-    let floor = |y: f32| (Vec3::new(0.0, y, 0.0), Vec3::new(4.0, y, 4.0));
-    let (min, max) = floor(5.0);
-    coloured(&mut scene, min, max, [0.1, 0.1, 0.9]);
+    let mut geometry = geometry(&read(&scene), &share(1.0)).expect("a stand-in");
+    let (min, max) = (Vec3::new(0.0, 5.0, 0.0), Vec3::new(4.0, 5.0, 4.0));
+    coloured(&mut scene, min, max, BLUE);
     for v in &mut geometry.vertices {
         v.position.y = if v.position.y > 2.0 { 4.7 } else { 0.0 };
     }
-    let atlas = atlas(
-        &read(&scene),
-        &geometry,
-        &settings,
-        4,
-        &BakeProgress::default(),
-    );
-    let looks = Looks {
-        atlas: atlas.expect("never cancelled"),
-        geometry,
-    };
-    near(
-        looks.at(Vec3::new(2.0, 4.7, 2.0), Vec3::Y)[0],
-        [0.1, 0.1, 0.9],
-    );
+    let looks = shown(&read(&scene), geometry);
+    near(looks.at(Vec3::new(2.0, 4.7, 2.0), Vec3::Y)[0], BLUE);
     near(looks.at(Vec3::new(10.0, 4.7, 2.0), Vec3::Y)[0], GREEN);
+}
+
+#[test]
+fn a_gap_shows_nothing_past_the_stand_in_s_own_back() {
+    let mut scene = two_boxes();
+    let geometry = geometry(&read(&scene), &share(0.0)).expect("a stand-in");
+    let (min, max) = (Vec3::new(0.0, 0.0, -10.0), Vec3::new(12.0, 4.0, -9.0));
+    coloured(&mut scene, min, max, BLUE);
+    // Nearer than the red front, and it faces up.
+    let (min, max) = (Vec3::new(4.0, 2.0, 0.0), Vec3::new(8.0, 2.0, 4.0));
+    coloured(&mut scene, min, max, BLUE);
+    let looks = shown(&read(&scene), geometry);
+    near(looks.at(Vec3::new(5.6, 2.4, 4.0), Vec3::Z)[0], RED);
+}
+
+/// The floor alone of the red box: its sides face nothing of it.
+#[test]
+fn a_side_no_surface_faces_shows_the_nearest_one() {
+    let mut piece = read(&two_boxes());
+    let geometry = geometry(&piece, &share(1.0)).expect("a stand-in");
+    piece.meshes.truncate(1);
+    let mesh = &mut piece.meshes[0];
+    let up = |t: &&[u32]| {
+        let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize]);
+        (b - a).cross(c - a).y > 0.0
+    };
+    let kept: Vec<u32> = (mesh.indices.chunks_exact(3).filter(up))
+        .flatten()
+        .copied()
+        .collect();
+    assert_eq!(kept.len(), 6);
+    (mesh.runs[0].end, mesh.indices) = (6, kept);
+    let looks = shown(&piece, geometry);
+    near(looks.at(Vec3::new(2.0, 1.0, 4.0), Vec3::Z)[0], RED);
+}
+
+#[test]
+fn an_atlas_edge_is_a_power_of_two_a_page_can_have() {
+    let edge = |atlas_edge| {
+        let settings = StandInSettings {
+            atlas_edge,
+            ..share(1.0)
+        };
+        settings.edge()
+    };
+    assert_eq!([0, 100, 256, u32::MAX].map(edge), [32, 128, 256, 4096]);
+    let piece = read(&two_boxes());
+    let odd = StandInSettings {
+        atlas_edge: 100,
+        ..share(1.0)
+    };
+    let g = geometry(&piece, &odd).expect("a stand-in");
+    let atlas = atlas(&piece, &g, &odd, 4, &BakeProgress::default());
+    assert_eq!(atlas.expect("never cancelled").edge, 128);
 }
 
 #[test]

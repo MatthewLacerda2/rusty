@@ -13,12 +13,23 @@ pub(super) struct Looks {
     pub atlas: Atlas,
 }
 
-pub(super) fn bake(piece: &BakeScene, triangle_share: f32) -> Looks {
-    let settings = StandInSettings {
+pub(super) fn share(triangle_share: f32) -> StandInSettings {
+    StandInSettings {
         triangle_share,
         ..Default::default()
-    };
-    let geometry = geometry(piece, &settings).expect("a stand-in");
+    }
+}
+
+pub(super) fn bake(piece: &BakeScene, triangle_share: f32) -> Looks {
+    shown(
+        piece,
+        geometry(piece, &share(triangle_share)).expect("a stand-in"),
+    )
+}
+
+/// What `geometry`, which may be another piece's, shows of `piece`.
+pub(super) fn shown(piece: &BakeScene, geometry: Geometry) -> Looks {
+    let settings = StandInSettings::default();
     let atlas = atlas(piece, &geometry, &settings, 4, &BakeProgress::default());
     let atlas = atlas.expect("never cancelled");
     let (vertices, indices) = (geometry.vertices.clone(), geometry.indices.clone());
