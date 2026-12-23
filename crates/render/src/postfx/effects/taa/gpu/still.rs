@@ -12,10 +12,12 @@ use rusty_scene::{Camera, Scene};
 pub(crate) const OFF: Rules = Rules {
     moving: false,
     reveal: false,
+    locks: true,
 };
 pub(super) const NO_REVEAL: Rules = Rules {
     moving: true,
     reveal: false,
+    locks: true,
 };
 
 pub(crate) fn run(

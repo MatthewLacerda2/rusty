@@ -10,8 +10,8 @@ pub(crate) struct TaaFrame {
     pub mip_bias: f32,
 }
 
-/// Per pixel: its surface's distance from its camera (the sky's 65504 fits) and that camera's
-/// index in the stack.
+/// Per pixel: its surface's distance from its camera (the sky's 65504 fits), then that camera's
+/// index in the stack over the pixel's lock (`taa/surface.wgsl`, `packed`).
 pub(crate) const SURFACE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 
 /// Per pixel: its frame's perceptual luma, its last step, its flicker and how much recurs.
