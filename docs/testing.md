@@ -1407,7 +1407,12 @@ every binary's open makes them.
   `stream_left` (scene files that entered or left the World), and
   `stream_change_max_ms`, the longest frame among those where one did and the one
   after each, which pays for what it brought or took (absent when none did).
-  `stream_change.cpu.<system>` and `stream_change.render.<stage>` split that one frame.
+  `wall_max_tick` is the tick of the walk the longest frame of any kind fell on (the same one
+  in two walks is work, not noise), and `wall_max_ticks_after_change` how many ticks after the
+  last join or leave (0 on one, absent before the first): a piece's navmesh is built in the
+  ticks after its own. `stream_change.<row>` and `wall_max.<row>` split those two frames:
+  `cpu.<system>`, `render.<stage>`, `gpu.<pass>`, `gpu_raw_ms` and `gpu_between_submits_ms`,
+  each row of 0.1 ms or more.
   `rss_peak_mb` is reset before the walk, so it holds no load's peak, and
   `gpu_mb` is the most read at a change or every 60th tick. The report goes to
   `walk/<scene>.json`, beside the viewpoints' and never over it; `BEFORE=` compares with the
