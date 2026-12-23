@@ -16,7 +16,8 @@ pub(super) struct Looks {
 pub(super) fn share(triangle_share: f32) -> StandInSettings {
     StandInSettings {
         triangle_share,
-        ..Default::default()
+        // Quicker than the default.
+        atlas_edge: 128,
     }
 }
 
@@ -29,7 +30,7 @@ pub(super) fn bake(piece: &BakeScene, triangle_share: f32) -> Looks {
 
 /// What `geometry`, which may be another piece's, shows of `piece`.
 pub(super) fn shown(piece: &BakeScene, geometry: Geometry) -> Looks {
-    let settings = StandInSettings::default();
+    let settings = share(0.0);
     let atlas = atlas(piece, &geometry, &settings, 4, &BakeProgress::default());
     let atlas = atlas.expect("never cancelled");
     let (vertices, indices) = (geometry.vertices.clone(), geometry.indices.clone());

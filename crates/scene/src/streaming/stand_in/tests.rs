@@ -1,9 +1,8 @@
 use rusty_test_support::temp;
 
 use super::*;
-use crate::lighting::settings::MAX_PAGE;
 
-fn atlas(edge: u32, levels: u32, glows: bool) -> Atlas {
+pub(super) fn atlas(edge: u32, levels: u32, glows: bool) -> Atlas {
     let level = |l: u32, page: u32| {
         let len = Atlas::level_len(edge >> l);
         (0..len)
@@ -19,7 +18,7 @@ fn atlas(edge: u32, levels: u32, glows: bool) -> Atlas {
 }
 
 /// Four corners of a box, so its bounds are known.
-fn corners() -> Vec<StandInVertex> {
+pub(super) fn corners() -> Vec<StandInVertex> {
     let at = [
         (-3.0, 0.0, 5.0),
         (7.0, 0.0, 5.0),
@@ -36,19 +35,19 @@ fn corners() -> Vec<StandInVertex> {
         .collect()
 }
 
-fn with(atlas: Atlas) -> StandIn {
+pub(super) fn with(atlas: Atlas) -> StandIn {
     StandIn::new(corners(), vec![0, 1, 2, 2, 3, 0], atlas).expect("whole")
 }
 
-fn stand_in() -> StandIn {
+pub(super) fn stand_in() -> StandIn {
     with(atlas(16, 3, true))
 }
 
-fn put(bytes: &mut [u8], word: usize, value: u32) {
+pub(super) fn put(bytes: &mut [u8], word: usize, value: u32) {
     bytes[word * 4..word * 4 + 4].copy_from_slice(&value.to_le_bytes());
 }
 
-fn refused(bytes: &[u8]) -> String {
+pub(super) fn refused(bytes: &[u8]) -> String {
     file::decode(bytes).expect_err("refused")
 }
 
@@ -118,37 +117,4 @@ fn a_mesh_that_could_not_be_drawn_is_refused_naming_why() {
     assert!(with(|v| v.normal.z = f32::INFINITY).contains("vertex 1 has a NaN"));
     assert!(with(|v| v.uv.x = 1.01).contains("vertex 1's uv"));
     assert!(with(|v| v.uv.y = f32::NAN).contains("vertex 1's uv"));
-}
-
-#[test]
-fn a_stand_in_that_glows_nowhere_stores_one_page() {
-    let dark = with(atlas(16, 3, false));
-    let bytes = file::encode(&dark);
-    assert_eq!(file::decode(&bytes).expect("whole"), dark);
-    let page = dark.atlas().gpu_bytes();
-    assert_eq!(page, 256 + 64 + 16);
-    assert_eq!(file::encode(&stand_in()).len(), bytes.len() + page);
-}
-
-#[test]
-fn an_atlas_that_could_not_be_uploaded_is_refused_naming_why() {
-    let refused = |a: Atlas| StandIn::new(corners(), vec![0, 1, 2], a).unwrap_err();
-    assert!(refused(atlas(16, 0, false)).contains("0 levels"));
-    assert!(refused(atlas(16, 4, false)).contains("4 levels"));
-    assert!(refused(atlas(6, 1, false)).contains("6² atlas"));
-    let empty_huge = Atlas {
-        edge: MAX_PAGE * 2,
-        ..atlas(4, 1, false)
-    };
-    assert!(refused(empty_huge).contains("up to"));
-    let mut short = atlas(16, 2, true);
-    short.base[1].pop();
-    assert!(refused(short).contains("base colour level 1"));
-    let edit = |edit: fn(&mut Vec<Vec<u8>>)| {
-        let mut a = atlas(16, 2, true);
-        edit(a.emission.as_mut().expect("glows"));
-        refused(a)
-    };
-    assert!(edit(|e| e[0].truncate(9)).contains("emission level 0"));
-    assert!(edit(|e| e.truncate(1)).contains("1 emission levels beside 2"));
 }

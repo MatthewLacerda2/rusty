@@ -112,4 +112,6 @@ fn check_mesh(vertices: &[StandInVertex], indices: &[u32]) -> Result<(), String>
 }
 
 #[cfg(test)]
+mod atlas_tests;
+#[cfg(test)]
 mod tests;

@@ -5,7 +5,7 @@ use rusty_asset::texture_import::bc7_srgb_texels;
 use rusty_components::MaterialAsset;
 use rusty_scene::create::{create_entity, default_light};
 
-use super::looks::near;
+use super::looks::{near, share};
 use super::*;
 
 pub(super) const RED: [f32; 3] = [0.8, 0.05, 0.05];
@@ -44,8 +44,8 @@ fn no_level_reads_the_background() {
     paint(&mut scene, id, material);
     let atlas = bake(&read(&scene), 1.0).atlas;
     let emission = atlas.emission.expect("it glows");
-    assert_eq!((atlas.base.len(), emission.len()), (7, 7));
-    for l in 0..7 {
+    assert_eq!((atlas.base.len(), emission.len()), (6, 6));
+    for l in 0..6 {
         let edge = atlas.edge >> l;
         for texel in bc7_srgb_texels(edge, &atlas.base[l]) {
             near(texel, RED);
@@ -56,7 +56,7 @@ fn no_level_reads_the_background() {
     }
 }
 
-/// A texel is 0.1 m here, the lamp's face 0.05 m.
+/// A texel is 0.2 m here, the lamp's face 0.05 m.
 #[test]
 fn a_lamp_glows_above_one_and_a_small_one_by_its_share() {
     let glow = MaterialAsset {
@@ -96,7 +96,7 @@ fn a_box_around_two_shows_each_where_it_stands() {
 #[test]
 fn the_same_piece_gives_the_same_atlas_on_any_thread_count() {
     let piece = read(&street(6));
-    let settings = StandInSettings::default();
+    let settings = share(0.02);
     let g = geometry(&piece, &settings).expect("a stand-in");
     let on = |threads| atlas(&piece, &g, &settings, threads, &BakeProgress::default());
     let one = on(1);

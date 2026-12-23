@@ -77,12 +77,15 @@ fn an_atlas_edge_is_a_power_of_two_a_page_can_have() {
     assert_eq!(atlas.expect("never cancelled").edge, 128);
 }
 
+/// Where an `f32` steps by 1 mm; a core inside would show where the wall is missed.
 #[test]
-fn boxes_far_from_the_world_s_centre_keep_their_colours() {
+fn a_box_far_from_the_world_s_centre_keeps_its_colour() {
     let far = Vec3::new(16_000.0, 0.0, -16_000.0);
     let mut scene = Scene::new();
-    coloured(&mut scene, far, far + 4.0, RED);
-    let looks = bake(&read(&scene), 1.0);
+    let (min, max) = (Vec3::splat(0.3), Vec3::splat(4.7));
+    coloured(&mut scene, far + min, far + max, RED);
+    coloured(&mut scene, far + 1.0, far + 4.0, BLUE);
+    let looks = bake(&read(&scene), 0.0);
     for texel in bc7_srgb_texels(looks.atlas.edge, &looks.atlas.base[0]) {
         near(texel, RED);
     }

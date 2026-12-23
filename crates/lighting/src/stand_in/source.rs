@@ -32,13 +32,11 @@ impl<'a> Source<'a> {
         let (min, max) = (geometry.vertices.iter()).fold(empty, |(lo, hi), v| {
             (lo.min(v.position), hi.max(v.position))
         });
-        // An `f32`'s steps grow with the distance from the world's centre.
-        let far = min.abs().max(max.abs()).max_element();
         Self {
             piece,
             drawn: Rays::drawn(piece),
             stand_in: Rays::build(tris.collect()),
-            slack: ((max - min).length() * 1e-4).max(far * 1e-6),
+            slack: (max - min).length() * 1e-4,
         }
     }
 

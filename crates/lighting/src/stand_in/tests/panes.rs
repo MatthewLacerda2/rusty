@@ -1,5 +1,3 @@
-//! Surfaces a texel sees through, and the colours a mesh carries itself.
-
 use std::sync::Arc;
 
 use super::looks::{near, share, shown};
@@ -139,11 +137,13 @@ fn a_mesh_s_vertex_colours_and_its_shader_s_paint_show() {
 }
 
 #[test]
-fn a_broken_colour_is_black_not_a_hole_in_the_page() {
+fn a_broken_colour_is_black_and_spoils_nothing_behind_it() {
     let run = BakeRun {
         albedo: Vec3::NAN,
         emissive: Vec3::splat(f32::INFINITY),
-        ..Default::default()
+        ..pane(0.5, false)
     };
-    assert_eq!(front(&before_a_wall(1.0, run), 1.0), [Vec3::ZERO; 2]);
+    let [base, glow] = front(&before_a_wall(1.0, run), 1.0);
+    near(base, Vec3::from(WALL) * 0.5);
+    assert_eq!(glow, Vec3::ZERO);
 }

@@ -38,7 +38,7 @@ pub fn atlas(
     let base = all_levels(&base, edge);
     let level = |(l, texels): (usize, &Vec<Vec3>)| bc7_srgb_level(edge >> l, texels, threads);
     let base = base.iter().enumerate().map(level).collect();
-    (!stop()).then_some(Atlas {
+    Some(Atlas {
         edge,
         base,
         emission,
