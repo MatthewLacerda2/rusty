@@ -45,12 +45,12 @@ fn no_level_reads_the_background() {
     let atlas = bake(&read(&scene), 1.0).atlas;
     let emission = atlas.emission.expect("it glows");
     assert_eq!((atlas.base.len(), emission.len()), (6, 6));
-    for l in 0..6 {
+    for (l, (base, emission)) in atlas.base.iter().zip(&emission).enumerate() {
         let edge = atlas.edge >> l;
-        for texel in bc7_srgb_texels(edge, &atlas.base[l]) {
+        for texel in bc7_srgb_texels(edge, base) {
             near(texel, RED);
         }
-        for texel in bc6h_texels(edge, &emission[l]) {
+        for texel in bc6h_texels(edge, emission) {
             near(texel, [3.0, 2.0, 1.0]);
         }
     }
