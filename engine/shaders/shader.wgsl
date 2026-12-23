@@ -1,5 +1,5 @@
 #import common::{DecalSurface, VertexInput, blend_joints, cluster_index, local_light_radiance}
-#import forward::bindings::{bones, camera, cluster_lights, cluster_ranges, decals, draw, instances, lighting, local_lights, material, normal_to_world, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, tangent_to_world, vertex_to_world, vertex_to_world_prev}
+#import forward::bindings::{bones, camera, cluster_lights, cluster_ranges, decals, draw, instances, lighting, local_lights, material, normal_to_world, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, stands_still, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, tangent_to_world, vertex_to_world, vertex_to_world_prev}
 #import lighting::ssr_surface
 #import forward::transparent
 #import forward::layers
@@ -141,7 +141,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
 @fragment
 fn fs_transparent(in: VertexOutput) -> transparent::ReactiveTargets {
-    return transparent::reactive_targets(with_ssil_share(transparent::finite_hdr(surface_color(in))));
+    return transparent::reactive_targets(with_ssil_share(transparent::finite_hdr(surface_color(in))), stands_still(in.instance.z));
 }
 
 struct VelocityVertex {

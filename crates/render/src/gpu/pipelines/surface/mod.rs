@@ -47,6 +47,7 @@ struct Slot {
     name: String,
     pipelines: Option<SurfacePipelines>,
     params: ParamLayout,
+    animated: bool,
     stale: bool,
 }
 
@@ -102,6 +103,7 @@ impl SurfaceShaders {
             name: name.to_owned(),
             pipelines: None,
             params: ParamLayout::default(),
+            animated: false,
             stale: true,
         });
         self.index.insert(name.to_owned(), self.slots.len() - 1);
@@ -124,6 +126,11 @@ impl SurfaceShaders {
 
     pub(crate) fn cut(&self, id: usize) -> Option<&CutPipelines> {
         self.get(id)?.cut.as_ref()
+    }
+
+    pub(crate) fn animated(&self, id: usize) -> bool {
+        let slot = id.checked_sub(1).and_then(|i| self.slots.get(i));
+        slot.is_some_and(|s| s.animated)
     }
 
     #[cfg(all(test, feature = "dev"))]
@@ -151,9 +158,9 @@ impl SurfaceShaders {
                 );
             })
             .ok();
-        (slot.pipelines, slot.params) = match built {
-            Some((pipelines, params)) => (Some(pipelines), params),
-            None => (None, ParamLayout::default()),
+        (slot.pipelines, slot.params, slot.animated) = match built {
+            Some((pipelines, params, animated)) => (Some(pipelines), params, animated),
+            None => (None, ParamLayout::default(), false),
         };
         slot.stale = false;
     }

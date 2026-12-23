@@ -1,4 +1,5 @@
 mod history;
+pub(crate) mod still;
 
 use crate::gpu::ops::CountedDevice as _;
 pub(crate) use history::{shifted_view, track, HistoryKey, MotionHistory};

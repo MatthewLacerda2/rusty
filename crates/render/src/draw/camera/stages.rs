@@ -3,6 +3,7 @@
 
 use super::CameraCtx;
 use crate::draw::pass::{PassClear, ScenePassFrame};
+use crate::motion::still::steady_eye;
 use crate::passes::ssao::SsaoFrame;
 use crate::passes::wireframe::Turn;
 use crate::postfx::effects::ssr;
@@ -25,7 +26,10 @@ pub(super) fn volumetric_fog(r: &mut Renderer, view: &mut RenderView, ctx: &mut 
 pub(super) fn batch_solids(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     let outline = ctx.stack.editor_mode;
     let order = r.opaque_order(view, ctx.cam, ctx.screen_space());
+    let taa = view.post_fx.taa_reactive().is_some();
     let motion = &mut view.post_fx.motion;
+    let steady = taa.then(|| steady_eye(ctx.view_proj, ctx.prev_view_proj));
+    motion.history.still.see_from(steady.flatten());
     let history = motion.active().then_some(&mut motion.history);
     let (scene, cam) = (ctx.scene, ctx.cam);
     let culled = (&ctx.frustum, &ctx.lod);

@@ -2,6 +2,7 @@ use glam::{Mat4, Vec3};
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::still::StillGlass;
 use crate::gpu::draw_buffers::JointMatrix;
 use crate::scene::{Poses, Seen};
 use crate::InstanceData;
@@ -73,6 +74,7 @@ pub(crate) struct MotionHistory {
     next: Map<u32, Pose>,
     prev_statics: Vec<DrawnStatics>,
     next_statics: Vec<DrawnStatics>,
+    pub(crate) still: StillGlass,
     time: Option<f32>,
     cut: bool,
 }
@@ -86,6 +88,7 @@ impl MotionHistory {
         self.key = Some(key);
         self.next.clear();
         self.next_statics.clear();
+        self.still.begin();
         self.cut = self.cameras.is_empty();
         let prev = cameras
             .iter()
@@ -162,6 +165,7 @@ impl MotionHistory {
 
     pub(crate) fn end(&mut self) {
         std::mem::swap(&mut self.prev, &mut self.next);
+        self.still.end();
         std::mem::swap(&mut self.prev_statics, &mut self.next_statics);
     }
 

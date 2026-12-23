@@ -6,7 +6,7 @@ use crate::draw::batch::DrawItem;
 use crate::draw::proxy_volume;
 use crate::draw::visibility::{CameraCulls, ViewCull};
 use crate::gpu::draw_buffers::{push_palette, JointMatrix};
-use crate::lod::{packed_proxy, LodSelection};
+use crate::lod::{packed_proxy, LodSelection, STILL};
 use crate::motion::{track, MotionHistory};
 use crate::{InstanceData, Renderer};
 use rusty_scene::Scene;
@@ -79,6 +79,9 @@ impl Renderer {
             let at = (id, object, bounds);
             self.object_items(scene, at, (eye, outline), &mut history, &mut out);
         }
+        if let Some(history) = history.as_deref() {
+            self.settle_refractions(scene, &kept.items, history, out.transparent);
+        }
         retained.statics = statics;
         self.keep_scene(scene.id(), retained);
         (culls, visible)
@@ -119,9 +122,10 @@ impl Renderer {
             let pose = (object.world, palette);
             track(history, id, pose, out.joints, &mut instance);
         }
+        let still = self.keeps_look(scene, (id, object, palette), history.as_deref_mut());
         let depth = view_depth(centre, eye.0, eye.1);
         for slot in &object.slots {
-            let item = DrawItem {
+            let mut item = DrawItem {
                 key: crate::draw::batch::BatchKey {
                     bone_base,
                     ..slot.key
@@ -130,6 +134,9 @@ impl Renderer {
                 depth,
                 outline,
             };
+            if still && slot.settles {
+                item.instance.proxy_volume |= STILL;
+            }
             match slot.transparent {
                 true => out.transparent.push((item, slot.order(depth))),
                 false => out.opaque.push(item),

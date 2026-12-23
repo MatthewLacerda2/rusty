@@ -40,6 +40,7 @@ mod stack_blend_gpu_tests;
 #[cfg(test)]
 mod stack_gpu_tests;
 mod statics;
+mod still;
 mod table;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -53,6 +54,7 @@ pub(crate) use occlusion::fixture as occlusion_fixture;
 pub(crate) use occlusion::{OcclusionBinding, Rows};
 pub(crate) use records::{MaterialRecords, Variant};
 pub(crate) use statics::{Poses, Seen, StaticRun, StaticRuns};
+pub(crate) use still::unsettle;
 pub(crate) use table::{ObjectTable, SlotTable, Slotted};
 
 use crate::passes::shadows::UnbakedCasters;

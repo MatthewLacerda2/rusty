@@ -35,6 +35,7 @@ pub(crate) struct CameraCtx<'a> {
     pub is_last: bool,
     pub overlay: bool,
     pub view_proj: glam::Mat4,
+    pub prev_view_proj: glam::Mat4,
     pub base_view_proj: glam::Mat4,
     pub frustum: Frustum,
     pub clusters: ClusterGrid,
@@ -89,6 +90,7 @@ impl<'a> CameraCtx<'a> {
             is_last: idx + 1 == stack.stack.len(),
             overlay,
             view_proj,
+            prev_view_proj: shared.prev_view_projs[idx],
             base_view_proj: shared.view_projs[0],
             // Drawn jittered under TAA; culled through the unjittered matrix.
             frustum: Frustum::from_view_proj(unjittered),

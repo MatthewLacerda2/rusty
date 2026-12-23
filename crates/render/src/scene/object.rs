@@ -22,6 +22,8 @@ pub(crate) struct SlotDraw {
     pub transparent: bool,
     pub priority: i32,
     pub face: RenderFace,
+    /// A translucent that can stand still: no clock, no live texture, no motion of its own written.
+    pub settles: bool,
     pub clip: Option<CasterClip>,
 }
 
@@ -145,7 +147,9 @@ impl Renderer {
         let at = (object.world, object.mesh);
         let (mut key, transparent) = self.slot_key(scene, id, (slot, indices), at);
         let maps = material_texture_paths(material).into_iter().flatten();
-        object.reads_render_texture |= maps.into_iter().any(|m| is_render_texture(m.as_str()));
+        let live = maps.into_iter().any(|m| is_render_texture(m.as_str()));
+        object.reads_render_texture |= live;
+        let animated = live || self.surface_shaders.animated(key.pipeline);
         let clip = material.and_then(|m| slot_clip(&self.surface_shaders, &key, m));
         key.depth_only = depth_only(key.pipeline, clip.as_ref());
         object.slots.push(SlotDraw {
@@ -153,6 +157,7 @@ impl Renderer {
             transparent,
             priority: material.map_or(0, MaterialAsset::sort_priority),
             face: material.map_or(RenderFace::Front, |m: &MaterialAsset| m.render_face),
+            settles: transparent && !animated && !key.traits.writes_motion,
             clip,
         });
     }
