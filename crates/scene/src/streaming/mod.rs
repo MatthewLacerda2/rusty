@@ -4,12 +4,14 @@
 //! World streaming: a world cut into scene pieces, loaded as a source nears them.
 
 pub mod manifest;
+pub mod stand_in;
 
 mod check;
 mod streamer;
 mod tick;
 
 pub use manifest::{Piece, WorldManifest};
+pub use stand_in::StandIn;
 pub use streamer::Streaming;
 
 #[cfg(test)]

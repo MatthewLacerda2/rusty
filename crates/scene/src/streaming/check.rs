@@ -38,7 +38,7 @@ impl WorldManifest {
                 "world manifest: no base scene; the base is always loaded and required".into(),
             );
         }
-        scene_file(project, folder, &self.base, "base scene")?;
+        listed_file(project, folder, &self.base, "base scene")?;
         let mut seen = std::collections::BTreeSet::new();
         for (index, piece) in self.pieces.iter().enumerate() {
             let name = format!("piece {index} ({})", piece.scene);
@@ -48,7 +48,17 @@ impl WorldManifest {
                     "world manifest: {name} repeats an earlier piece's scene"
                 ));
             }
-            scene_file(project, folder, &piece.scene, &name)?;
+            listed_file(project, folder, &piece.scene, &name)?;
+            let Some(stand_in) = &piece.stand_in else {
+                continue;
+            };
+            if !seen.insert(paths::stored(stand_in)) {
+                return Err(format!(
+                    "world manifest: {name} names a stand-in another entry already names \
+                     ({stand_in})"
+                ));
+            }
+            listed_file(project, folder, stand_in, &format!("{name}'s stand-in"))?;
         }
         Ok(())
     }
@@ -71,18 +81,17 @@ impl Piece {
     }
 }
 
-/// A scene path inside the project, and present, with the same escape rule `require`
-/// uses (`paths::outside_root`).
-fn scene_file(project: &Path, folder: &Path, scene: &str, name: &str) -> Result<(), String> {
-    let file = project.join(folder).join(scene);
-    if paths::outside_root(&file, project).is_some() {
-        return Err(format!(
-            "world manifest: {name} escapes the project ({scene})"
-        ));
+/// A file present and inside the project, with the same escape rule `require` uses.
+/// Presence is asked first: `paths::outside_root` cannot place an absent file under a
+/// relative project (`Streaming.Open`'s is empty) and calls it outside.
+fn listed_file(project: &Path, folder: &Path, file: &str, name: &str) -> Result<(), String> {
+    let path = project.join(folder).join(file);
+    if !path.is_file() {
+        return Err(format!("world manifest: {name} is missing its file {file}"));
     }
-    if !file.is_file() {
+    if paths::outside_root(&path, project).is_some() {
         return Err(format!(
-            "world manifest: {name} is missing its file {scene}"
+            "world manifest: {name} escapes the project ({file})"
         ));
     }
     Ok(())
