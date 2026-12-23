@@ -68,15 +68,19 @@ def current() -> Recipes:
     return recipes((ROOT / "Makefile").read_text(), (ROOT / CI).read_text())
 
 
+def alone(p: Plan) -> list[gate_plan.gate_readers.Reader]:
+    """The readers whose module runs by name: its crate's tests do not run whole."""
+    whole = [c for c in p.crates if not (c == ROOT_PACKAGE and p.root_skips_gpu)]
+    return [r for r in p.readers if r.module is not None and r.crate not in whole]
+
+
 def picked(p: Plan) -> str:
     """The nextest filterset of the tests the plan runs."""
     terms = []
     for crate in p.crates:
         skip = " & not group(gpu*)" if crate == ROOT_PACKAGE and p.root_skips_gpu else ""
         terms.append(f"(package(={crate}){skip})" if skip else f"package(={crate})")
-    for r in p.readers:
-        if r.module is not None and r.crate not in p.crates:
-            terms.append(f"(package(={r.crate}) & test(/^{r.module}::/))")
+    terms += [f"(package(={r.crate}) & test(/^{r.module}::/))" for r in alone(p)]
     return " | ".join(dict.fromkeys(terms))
 
 
@@ -127,26 +131,24 @@ def steps(p: Plan, r: Recipes) -> list[tuple[str, list[list[str]]]]:
     return out
 
 
-def summary(p: Plan, head: str, total_crates: int) -> str:
+def summary(p: Plan, head: str) -> str:
     """The one line for the PR: what ran, what it left to CI, and what CI skips too."""
     if p.fallback:
         return f"Gates on {head}: every gate ({p.fallback}); nothing left to CI that the gates run."
-    others = total_crates - len(p.crates)
-    tests = f"the tests of {'the other ' if p.crates else 'all '}{others} workspace packages"
     ran = ["quick-gates"] + [g for g, on in (("clippy", p.clippy), ("tools/lint clippy", p.lint_clippy),
                                               ("doc", p.doc)) if on]
     if p.crates:
         gpu = f", {ROOT_PACKAGE}'s without its GPU tests" if p.root_skips_gpu else ""
         ran.append(f"tests of {', '.join(p.crates)} (default + dev, nextest's package() filter over "
                    f"the workspace build, so make test's features{gpu}) and the workspace's doctests")
-    modules = [f"{x.crate}::{x.module}" for x in p.readers if x.module and x.crate not in p.crates]
+    modules = [f"{x.crate}::{x.module}" for x in alone(p)]
     if modules:
         ran.append(f"the tests reading the changed files: {', '.join(modules)}")
     ran += [g for g, on in (("fuzz-check", p.fuzz), ("deny", p.deny)) if on]
-    unrun = [g for g, on in (("clippy", p.clippy), ("doc", p.doc)) if not on] + [tests]
-    unrun += [] if p.deny else ["deny"]
-    left = unrun if p.code else []
-    skipped = ([] if p.code else unrun) + ([] if p.fuzz else ["fuzz-check"])
+    unrun = [g for g, on in (("clippy", p.clippy), ("doc", p.doc), ("deny", p.deny)) if not on]
+    left = (unrun if p.code else []) + (["the tests of the crates that depend on those"] if p.crates else [])
+    others = "the tests of every other crate" if p.crates or modules else "every engine test"
+    skipped = ([] if p.code else unrun) + [others] + ([] if p.fuzz else ["fuzz-check"])
     line = f"Gates on {head}: ran {'; '.join(ran)}. Left to CI: {', '.join(left) or 'nothing'}."
     return line + (f" Skipped by CI too: {', '.join(skipped)}." if skipped else "")
 
@@ -179,10 +181,10 @@ def run_step(name: str, cmds: list[list[str]], seed: str) -> tuple[bool, int]:
 
 def main(argv: list[str]) -> int:
     r = current()
-    p, total = gate_plan.here()
+    p = gate_plan.here()
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                           capture_output=True, text=True).stdout.strip() or "HEAD"
-    line = summary(p, head, total)
+    line = summary(p, head)
     if "--plan" in argv:
         print(shown(p, r))
         print(line)

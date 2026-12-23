@@ -92,21 +92,21 @@ class Stamps(unittest.TestCase):
 
 class Summary(unittest.TestCase):
     def test_it_names_what_ran_and_what_ci_still_runs(self):
-        line = gate_run.summary(plan("crates/time/src/clock.rs"), "abc1234", 4)
+        line = gate_run.summary(plan("crates/time/src/clock.rs"), "abc1234")
         self.assertTrue(line.startswith("Gates on abc1234: ran quick-gates; clippy; doc; tests of rusty-time"))
         self.assertIn("package() filter", line)
-        self.assertIn("Left to CI: the tests of the other 3 workspace packages, deny.", line)
-        self.assertIn("Skipped by CI too: fuzz-check.", line)
+        self.assertIn("Left to CI: deny, the tests of the crates that depend on those.", line)
+        self.assertIn("Skipped by CI too: the tests of every other crate, fuzz-check.", line)
 
     def test_a_diff_ci_does_not_build_leaves_nothing_to_it(self):
-        line = gate_run.summary(plan("docs/testing.md"), "abc", 4)
+        line = gate_run.summary(plan("docs/testing.md"), "abc")
         self.assertIn("Left to CI: nothing.", line)
-        self.assertIn("Skipped by CI too: clippy, doc, the tests of all 4 workspace packages, deny, fuzz-check.", line)
+        self.assertIn("Skipped by CI too: clippy, doc, deny, every engine test, fuzz-check.", line)
 
     def test_a_fuzz_change_runs_fuzz_check_and_says_nothing_of_skipping_it(self):
-        line = gate_run.summary(plan("crates/core/src/lib.rs"), "abc", 4)
+        line = gate_run.summary(plan("crates/core/src/lib.rs"), "abc")
         self.assertIn("fuzz-check", line.split("Left to CI")[0])
-        self.assertNotIn("Skipped by CI too", line)
+        self.assertNotIn("fuzz-check", line.split("Skipped by CI too")[1])
 
 
 if __name__ == "__main__":

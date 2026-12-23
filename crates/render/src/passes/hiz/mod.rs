@@ -18,6 +18,8 @@ mod cluster_floor_gpu_tests;
 #[cfg(test)]
 pub(crate) mod cluster_gpu_tests;
 #[cfg(test)]
+mod compact_gpu_tests;
+#[cfg(test)]
 mod copy_gpu_tests;
 #[cfg(test)]
 mod dispatch_gpu_tests;
@@ -39,6 +41,8 @@ mod gpu_tests;
 mod late_gpu_tests;
 #[cfg(test)]
 mod moving_gpu_tests;
+#[cfg(test)]
+mod order_gpu_tests;
 #[cfg(test)]
 mod passes_gpu_tests;
 #[cfg(test)]
@@ -74,6 +78,7 @@ fn draws_enough((tested, clustered): (usize, impl FnOnce() -> bool), floor: u32)
 pub(crate) struct HiZ {
     pub(super) cull_layout: wgpu::BindGroupLayout,
     pub(super) select: LazyCompute,
+    pub(super) compact_early: LazyCompute,
     pub(super) test: LazyCompute,
     pub(super) compact: LazyCompute,
     pub(super) reduce_depth: LazyCompute,
@@ -98,11 +103,11 @@ impl HiZ {
         let cull_layout = upload::layout(device);
         let groups: &[&wgpu::BindGroupLayout] = &[&cull_layout];
         let with = |entry| lazy_compute(device, &cull, (entry, entry), Some(groups));
-        let (select, test, compact) = (with("cs_select"), with("cs_test"), with("cs_compact"));
         Self {
-            select,
-            test,
-            compact,
+            select: with("cs_select"),
+            compact_early: with("cs_compact_early"),
+            test: with("cs_test"),
+            compact: with("cs_compact"),
             reduce_depth: lazy_compute(device, &levels, ("Hi-Z Depth", "cs_reduce_depth"), None),
             reduce: lazy_compute(device, &levels, ("Hi-Z Reduce", "cs_reduce"), None),
             cull_layout,
@@ -111,9 +116,10 @@ impl HiZ {
         }
     }
 
-    pub(crate) fn lazy_computes(&self) -> [&LazyCompute; 8] {
+    pub(crate) fn lazy_computes(&self) -> [&LazyCompute; 9] {
         let Self {
             select,
+            compact_early,
             test,
             compact,
             reduce_depth,
@@ -124,6 +130,7 @@ impl HiZ {
         let c = clusters;
         [
             select,
+            compact_early,
             test,
             compact,
             reduce_depth,

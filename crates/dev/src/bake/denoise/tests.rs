@@ -86,11 +86,11 @@ fn grain(image: &[Vec3]) -> f32 {
 fn oidn_cleans_grain_and_repeats_its_bytes() {
     let Some(oidn) = oidn_or_skip() else { return };
     let mut once = noisy();
-    oidn.denoise(&mut once, 32, false).expect("denoised");
+    oidn.denoise(&mut once, 32, false, 1).expect("denoised");
     let (after, before) = (grain(&once), grain(&noisy()));
     assert!(after < before * 0.3, "{after} vs {before}");
     let mut twice = noisy();
-    oidn.denoise(&mut twice, 32, false).expect("denoised");
+    oidn.denoise(&mut twice, 32, false, 1).expect("denoised");
     assert_eq!(once, twice, "same input, same bytes");
     assert_eq!(oidn.spent().0, 2, "two charts counted");
 }
@@ -99,6 +99,6 @@ fn oidn_cleans_grain_and_repeats_its_bytes() {
 fn oidn_refuses_an_image_of_the_wrong_size() {
     let Some(oidn) = oidn_or_skip() else { return };
     let mut short = vec![Vec3::ONE; 10];
-    assert!(oidn.denoise(&mut short, 32, false).is_err());
+    assert!(oidn.denoise(&mut short, 32, false, 1).is_err());
     assert_eq!(oidn.spent().0, 0);
 }

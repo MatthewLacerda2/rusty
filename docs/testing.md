@@ -284,7 +284,9 @@ its check and its command changed to match).
   each prints its twenty slowest tests (step *Slowest tests*, read from the shard's own `junit.xml`), and each runs the GPU and
   OIDN canaries again on its own runner (step *Canaries*), since a partition puts each
   canary in one shard only. Each feature set's first shard also runs its doctests, and
-  the default entry the lint xtask's tests. CI runs on Linux only: its GPU tests run on
+  the default entry the lint xtask's tests. A run of a pull request, a train or a push
+  runs only the tests its diff can break, split over the same shards
+  (`docs/linting.md`, *What the gates run*). CI runs on Linux only: its GPU tests run on
   lavapipe, and the real-GPU check is `make test-gpu` on the operator's desktop
   (*Which adapters a GPU tolerance holds on*). A job past three quarters of its
   `timeout-minutes` on `main` files an issue by itself (`ci_headroom.py`, `docs/linting.md`). See *The test runner* below.
@@ -681,7 +683,8 @@ test about BC6H asks for it (`ProbeArray::force_bc6h`). The one that runs the en
 `gpu_a_realtime_capture_matches_the_bake_per_face_and_mip`, waits for it where
 `RUSTY_REQUIRE_GPU=1`; elsewhere it stops after a minute and prints `[gpu] SKIPPED: BC6H
 encoding is not tested here`, which nextest shows on a passing run
-(`test_gpu::slow::skip_past`).
+(`test_gpu::slow::skip_past`). The skip ends the process without its exit handlers: the
+driver is still compiling, and tearing it down under that thread crashes.
 
 **OIDN tests skip the same way** (#1884): the lightmap denoiser's tests
 (`dev::bake::denoise::tests` and `bake_tests`) need Open Image Denoise installed and skip without it.
@@ -1308,8 +1311,9 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   captures (`Renderer::time_stages`): the window, the editor and the player never
   pay for them. Every GPU pass prints every run (0 when it did not run), so the
   rows are stable. **The Hi-Z stage is also split into its parts** (#2401), on
-  frames a culling camera ran it: `gpu.occlusion.select`, `.phase_one` (the visible
-  set's depth draw), `.pyramid`, `.test` (the instance test and compaction) and
+  frames a culling camera ran it: `gpu.occlusion.select` (last frame's visible
+  set, flagged and compacted), `.phase_one` (that set's depth draw), `.pyramid`,
+  `.test` (the instance test and compaction) and
   `.clusters` (the cluster cull, zero on a frame that draws nothing by cluster),
   summing to `gpu.occlusion`, with `.clusters` split again into its dispatches
   (#2406): `.clusters_test`, `.clusters_scan` and `.clusters_copy`, summing to it

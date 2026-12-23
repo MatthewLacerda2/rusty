@@ -39,6 +39,8 @@ wgpu = { workspace = true }
 [dev-dependencies]
 rusty-test-support = { workspace = true }
 rusty-snyder = { workspace = true }
+# A skipped test's `_exit` (`test_gpu::slow`).
+libc = { workspace = true }
 proptest = { workspace = true }
 # The ray tree's tests check its hits against parry's ray cast.
 rapier3d = { workspace = true }

@@ -1,6 +1,7 @@
 use glam::Vec3;
 
 use super::super::filter::smooth;
+use super::super::progress::BakeProgress;
 use super::super::raster::{dilate, fill_rest, TexelPoint};
 use rusty_core::color::luminance;
 use rusty_scene::lighting::settings::Denoiser;
@@ -12,8 +13,15 @@ const PAD_PASSES: u32 = 4;
 pub trait LightmapDenoiser: Send + Sync {
     /// `size`² row-major texels: linear HDR light, or direction vectors of length ≤ 1 when
     /// `directional`. On an `Err` the bake drops the message and filters that chart instead: an
-    /// implementation logs it itself.
-    fn denoise(&self, image: &mut [Vec3], size: u32, directional: bool) -> Result<(), String>;
+    /// implementation logs it itself. `charts_left` counts the bake's unfinished charts, this one
+    /// included: what an implementation may spread over, never what it gives.
+    fn denoise(
+        &self,
+        image: &mut [Vec3],
+        size: u32,
+        directional: bool,
+        charts_left: usize,
+    ) -> Result<(), String>;
 }
 
 #[derive(Clone, Copy)]
@@ -21,6 +29,7 @@ pub(super) struct Cleaner<'a> {
     pub denoiser: Denoiser,
     pub radius: u32,
     pub trained: Option<&'a dyn LightmapDenoiser>,
+    pub progress: &'a BakeProgress,
 }
 
 #[derive(Clone, Copy)]
@@ -43,6 +52,7 @@ impl Cleaner<'_> {
         };
         let filter = |v: &[Vec3]| smooth(chart.points, v, chart.size, radius, chart.texel_world);
         if let (Denoiser::Oidn, Some(trained)) = (self.denoiser, self.trained) {
+            let trained = (trained, self.progress);
             if let Some((clean, cleaned_dirs)) = trained_clean(trained, chart, indirect, dirs) {
                 return (filter(&clean), cleaned_dirs.as_deref().map(filter));
             }
@@ -51,8 +61,10 @@ impl Cleaner<'_> {
     }
 }
 
+type Lent<'a> = (&'a dyn LightmapDenoiser, &'a BakeProgress);
+
 fn trained_clean(
-    trained: &dyn LightmapDenoiser,
+    trained: Lent,
     chart: Chart,
     indirect: &[Vec3],
     dirs: Option<&[Vec3]>,
@@ -75,7 +87,7 @@ fn trained_clean(
 }
 
 fn denoised(
-    trained: &dyn LightmapDenoiser,
+    (trained, progress): Lent,
     chart: Chart,
     values: &[Vec3],
     directional: bool,
@@ -89,7 +101,8 @@ fn denoised(
     }
     dilate(&mut image, &mut filled, size, PAD_PASSES);
     fill_rest(&mut image, &filled, size);
-    trained.denoise(&mut image, size, directional).ok()?;
+    let left = progress.charts_left();
+    trained.denoise(&mut image, size, directional, left).ok()?;
     let clean = chart.points.iter().map(|p| image[p.at()]);
     let keep =
         |(c, v): (Vec3, &Vec3)| match c.is_finite() && (directional || c.min_element() >= 0.0) {

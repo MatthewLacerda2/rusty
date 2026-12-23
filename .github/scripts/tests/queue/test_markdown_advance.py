@@ -140,6 +140,7 @@ class Deciding(unittest.TestCase):
                 for i, w in enumerate(runlist.WORKFLOWS)]
         jobs = {i: [{"name": n, "conclusion": "success"} for n in (g, *gated)]
                 for i, (g, gated) in enumerate(runlist.WORKFLOWS.values())}
+        jobs[0][0]["steps"] = [{"name": "Plan whole: a fixture."}]
         self.assertTrue(decide.judge(pull, runs, jobs, ["src/app/mod.rs"])[0])
 
 

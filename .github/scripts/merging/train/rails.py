@@ -4,8 +4,9 @@
 them, one watch at a time holds the lock (#928), and `main-health` reads only
 `main`'s runs, so a red train files nothing. Pushing one is never a force: a
 branch of the same name left behind is deleted first. The gates run by
-`workflow_dispatch` (`ci.yml`, `lint.yml`: both have it and run every gating job
-on it, `code` defaulting to true), the same two workflows a pull request runs.
+`workflow_dispatch` (`ci.yml`, `lint.yml`), the same two workflows a pull request
+runs, with the train's `main` as `base`: the diff from it to the tip is the union of
+the members', so CI runs the tests any of them can break, and no other (#3007).
 """
 
 from __future__ import annotations
@@ -70,7 +71,7 @@ def push(train: build.Train, root: str) -> str | None:
     return None if done.returncode == 0 else f"could not push {name}: {done.stderr.strip()}"
 
 
-def dispatch(repo: str, name: str, runner=subprocess.run, sleep=time.sleep) -> str | None:
-    """Run the gating workflows on branch `name`, with no `base`, so every
-    gating job builds ([`queue.proof.dispatch`]); why not, or `None`."""
-    return proof.dispatch(repo, name, DISPATCHED, runner=runner, sleep=sleep)
+def dispatch(repo: str, name: str, base: str, runner=subprocess.run, sleep=time.sleep) -> str | None:
+    """Run the gating workflows on branch `name`, planned from its diff against
+    `base` ([`queue.proof.dispatch`]); why not, or `None`."""
+    return proof.dispatch(repo, name, DISPATCHED, (("base", base),), runner=runner, sleep=sleep)
