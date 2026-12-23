@@ -74,6 +74,23 @@ impl Renderer {
         let textures: Vec<_> = (pages.into_iter())
             .filter_map(|(page, format)| Some(self.stand_in_page(atlas.edge, page?, format)))
             .collect();
+        let group = self.stand_in_group(&textures);
+        let index_bytes = bytemuck::cast_slice(s.indices());
+        Ok(StandInObject {
+            vertices: buffer(
+                "Stand-in Vertices",
+                bytemuck::cast_slice(&rows),
+                wgpu::BufferUsages::VERTEX,
+            ),
+            indices: buffer("Stand-in Indices", index_bytes, wgpu::BufferUsages::INDEX),
+            count: s.indices().len() as u32,
+            bounds: s.bounds(),
+            textures,
+            group,
+        })
+    }
+
+    fn stand_in_group(&self, textures: &[wgpu::Texture]) -> wgpu::BindGroup {
         let views: Vec<_> = (textures.iter())
             .map(|t| t.create_view(&Default::default()))
             .collect();
@@ -87,23 +104,10 @@ impl Renderer {
             .zip(bound)
             .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
             .collect();
-        let group = self.device.counted_bind_group(&wgpu::BindGroupDescriptor {
+        self.device.counted_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Stand-in Atlas"),
             layout: &self.stand_ins.layout,
             entries: &entries,
-        });
-        let index_bytes = bytemuck::cast_slice(s.indices());
-        Ok(StandInObject {
-            vertices: buffer(
-                "Stand-in Vertices",
-                bytemuck::cast_slice(&rows),
-                wgpu::BufferUsages::VERTEX,
-            ),
-            indices: buffer("Stand-in Indices", index_bytes, wgpu::BufferUsages::INDEX),
-            count: s.indices().len() as u32,
-            bounds: s.bounds(),
-            textures,
-            group,
         })
     }
 
