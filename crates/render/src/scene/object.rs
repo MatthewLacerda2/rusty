@@ -38,6 +38,8 @@ pub(crate) struct RenderObject {
     pub active: bool,
     pub cast: ShadowCasting,
     pub moving: bool,
+    /// How far to the side its shader may lean a vertex, per metre above the object's origin.
+    pub lean: f32,
     pub casting: ObjectCasting,
     pub is_static: bool,
     pub layer: u8,
@@ -57,6 +59,11 @@ impl SlotDraw {
 }
 
 impl RenderObject {
+    /// Drawn away from where the PVS bake sampled it.
+    pub(crate) fn outside_pvs(&self) -> bool {
+        self.lean != 0.0
+    }
+
     pub(crate) fn writes_velocity(&self) -> bool {
         self.slots.iter().any(|s| {
             let t = s.key.traits;
@@ -72,6 +79,17 @@ impl RenderObject {
         });
         (min + max) * 0.5
     }
+}
+
+/// `bounds` widened by what a plant whose origin stands at height `root` may sway; `None`, never
+/// culled, when that is no finite box.
+fn leant((min, max): (Vec3, Vec3), root: f32, lean: f32) -> Option<(Vec3, Vec3)> {
+    if lean == 0.0 {
+        return Some((min, max));
+    }
+    let reach = lean * (max.y - root).max(0.0);
+    let side = Vec3::new(reach, 0.0, reach);
+    reach.is_finite().then(|| (min - side, max + side))
 }
 
 fn library_names(materials: Option<&MaterialComponent>) -> Vec<String> {
@@ -114,6 +132,7 @@ impl Renderer {
             active,
             cast: mesh.cast_shadows,
             moving: self.moves(scene, id),
+            lean: self.lean(scene, id),
             casting: ObjectCasting::of(scene, id, &mesh),
             is_static: world.is_static(id),
             layer: world.layer(id),
@@ -169,12 +188,33 @@ impl Renderer {
         })
     }
 
+    /// Rounded up to a power of two, so a wind rising frame by frame re-derives its plants only
+    /// when it doubles. [`Self::moves`] built the shaders it reads.
+    pub(super) fn lean(&self, scene: &Scene, id: u32) -> f32 {
+        let count = scene.world.material(id).map_or(0, |m| m.materials.len());
+        let own = scene.shader_overrides.of(id);
+        let leans = (0..count).filter_map(|slot| {
+            let (_, asset) = scene.material_entry_at(id, slot)?;
+            let layout = self
+                .surface_shaders
+                .built_params(asset.shader.as_deref()?)?;
+            let Some(own) = own else {
+                return layout.lean(&asset.shader_params);
+            };
+            let mut values = asset.shader_params.clone();
+            values.extend(own.iter().map(|(k, v)| (k.clone(), v.clone())));
+            layout.lean(&values)
+        });
+        leans.fold(0.0, f32::max).log2().ceil().exp2()
+    }
+
     pub(crate) fn pose_object(&mut self, scene: &Scene, id: u32, object: &mut RenderObject) {
         let model = self.draw_poses.world(scene, id);
         object.world = model;
         let (min, max) = object.local_aabb;
         let posed = object.resident && !object.palette;
-        object.bounds = posed.then(|| transform_aabb(min, max, model));
+        let bounds = posed.then(|| transform_aabb(min, max, model));
+        object.bounds = bounds.and_then(|b| leant(b, model.w_axis.y, object.lean));
         let at = (model, object.centre(object.bounds));
         let data = solid_object(
             scene,

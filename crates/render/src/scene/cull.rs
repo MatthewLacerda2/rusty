@@ -182,6 +182,7 @@ impl<'a> Cull<'a, '_> {
             tally.small += 1;
             return false;
         }
+        // No row is `outside_pvs`.
         let hidden = self.hidden(self.statics.id(row));
         tally.occluded += u32::from(hidden);
         !hidden
@@ -214,7 +215,7 @@ impl<'a> Cull<'a, '_> {
                 tally.small += 1;
                 continue;
             }
-            if self.hidden(id) && !self.ringed.contains(&id) {
+            if !object.outside_pvs() && self.hidden(id) && !self.ringed.contains(&id) {
                 tally.occluded += 1;
                 continue;
             }

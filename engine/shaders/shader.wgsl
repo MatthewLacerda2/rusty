@@ -1,5 +1,5 @@
 #import common::{DecalSurface, VertexInput, blend_joints, cluster_index, local_light_radiance}
-#import forward::bindings::{bones, camera, cluster_lights, cluster_ranges, decals, draw, instances, lighting, local_lights, material, normal_to_world, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, tangent_to_world, vertex_to_world, vertex_to_world_prev}
+#import forward::bindings::{bones, camera, cluster_lights, cluster_ranges, decals, draw, instances, lighting, local_lights, material, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, vertex_to_world, vertex_to_world_prev}
 #import lighting::ssr_surface
 #import forward::transparent
 #import forward::layers
@@ -13,6 +13,7 @@
 #import forward::facing::{facing_normal, facing_tangent, seen_from_behind}
 #import forward::lightmap::indirect_diffuse
 #import forward::motion::{motion_texel}
+#import forward::surface_vertex::{SurfaceVertex, world_vertex}
 #import forward::shadow_caster::{casters, clip_caster, shadow_light}
 
 struct VertexOutput {
@@ -52,19 +53,8 @@ fn forward_vertex(model: VertexInput, instance: u32) -> VertexOutput {
     return out;
 }
 
-struct SurfaceVertex {
-    position: vec3<f32>,
-    normal: vec3<f32>,
-    tangent: vec3<f32>,
-};
-
 fn surface_vertex(v: SurfaceVertex, time: f32) -> SurfaceVertex {
     return v;
-}
-
-fn world_vertex(model: VertexInput, to_world: mat4x4<f32>, world_pos: vec4<f32>) -> SurfaceVertex {
-    let normal = normal_to_world(to_world, model.normal);
-    return SurfaceVertex(world_pos.xyz, normal, tangent_to_world(to_world, model.tangent.xyz, normal));
 }
 
 fn prepass_clip(in: VertexOutput) {

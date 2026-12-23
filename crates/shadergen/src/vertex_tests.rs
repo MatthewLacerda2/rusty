@@ -85,3 +85,28 @@ fn two_vertex_blocks_chain_in_recipe_order() {
         "one helper"
     );
 }
+
+#[test]
+fn plant_sway_validates_alone_and_chained_and_says_how_far_it_leans() {
+    for ids in [&["plant_sway"][..], &["plant_sway", "vertex_waves", "tint"]] {
+        let wgsl = baked(&surface(ids));
+        validate(engine_shader_dir(), &wgsl).unwrap_or_else(|e| panic!("{ids:?}: {e}"));
+    }
+    let base = base_source(PassKind::Surface, engine_shader_dir()).unwrap();
+    let lean = |ids: &[&str], values: &[(&str, f32)]| {
+        let layout = assemble_with_params(&surface(ids), &base).unwrap().1;
+        let values = values.iter().map(|&(n, v)| (n.to_owned(), vec![v]));
+        layout.lean(&values.collect())
+    };
+    assert_eq!(lean(&["plant_sway"], &[]), Some(0.03), "the default");
+    assert_eq!(
+        lean(&["plant_sway"], &[("plant_sway.strength", -0.5)]),
+        Some(0.5)
+    );
+    let two = lean(
+        &["plant_sway", "plant_sway"],
+        &[("plant_sway.1.strength", 0.5)],
+    );
+    assert_eq!(two, Some(0.53), "both blocks lean it");
+    assert_eq!(lean(&["vertex_waves", "tint"], &[]), None);
+}
