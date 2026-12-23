@@ -76,10 +76,11 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
 - **Model labels.** Sonnet is the default, so an issue carries a label only where
   the writer reads more than the picker can. Whoever writes an issue sets one when
   filing it, and the orchestrator again before its brief. **Label from the two
-  ends**: `haiku` where the code already shows how, `opus` where a miss costs most
-  or the shape is still open; Sonnet is whatever is neither. Haiku's misses are
-  predictable (the core right, the tail of a list dropped), so a precise plan
-  moves work to it, not a small diff.
+  ends**: `haiku` where the code already shows how, `opus` where the shape is still
+  open or a miss costs most; Sonnet is everything between, **hard and large work
+  included**: it is not a tier for the easy. Haiku's misses are predictable (the
+  core right, the tail of a list dropped), so a precise plan moves work to it, not
+  a small diff.
   - **`haiku`: the code already shows how.** The issue can name what the change
     follows (a sibling on `main` by symbol or path, or the Unity behaviour it
     copies) and the tests that prove it, and leaves nothing to design, find out or
@@ -98,12 +99,13 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
     small fix to the merge tooling's states is the model case); a bug whose cause
     is not known yet; performance work, which is a measurement and a judgement; a
     change across layers no sibling shows; an open decision.
-  - **`opus`** for logic where several states combine, the groundwork stages of a
-    big new system, a rework of an existing system, or work judged large before it
-    starts (the new-directory signal catches the stage that creates the module
-    when it is forgotten).
-  - **`sonnet`** to overrule a risk signal the writer judges wrong (a path named
-    only as context, say).
+  - **`opus`** where the coder has to find the answer, not build it: a design or a
+    decision the issue leaves open, a bug whose cause is not known, a rework of an
+    existing system whose new shape is not written down. Size alone is no reason,
+    and neither is being a stage of a new system: a stage whose decisions its
+    parent settles is Sonnet's.
+  - **`sonnet`** to overrule a risk signal that does not fit the work: a path named
+    only as context, or a new directory for a stage whose design is settled.
 
   Issues name code by path and symbol, which is what the risk rule reads, so name
   the paths a change touches; a brief's required `Touches:` line is read by the
