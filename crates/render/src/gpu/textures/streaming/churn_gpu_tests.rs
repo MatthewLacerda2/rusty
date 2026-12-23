@@ -2,8 +2,9 @@
 
 use glam::Vec3;
 
-use super::gpu_tests::{dropped, gradient, starve};
+use super::gpu_tests::{boxes, draw, dropped, gradient, settle, starve};
 use super::sight::HOLD;
+use crate::gpu::ops::submit_seq;
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_asset::MapRef;
 use rusty_scene::{Camera, Scene};
@@ -16,7 +17,7 @@ const TURN: u32 = 6;
 
 fn room(maps: &[MapRef]) -> Scene {
     let placed: Vec<_> = maps.iter().map(|m| (m, 1.5)).collect();
-    let mut scene = super::gpu_tests::boxes(&placed);
+    let mut scene = boxes(&placed);
     for i in 0..maps.len() {
         let id = scene.find_entity_by_name(&format!("Box_{i}")).unwrap();
         let side = if i % 2 == 0 { -0.6 } else { 0.6 };
@@ -75,4 +76,30 @@ fn gpu_a_camera_turning_to_and_fro_over_a_short_budget_stops_reading() {
         need(&r) == [0, 0]
     });
     assert!(kept, "in view, each reaches its level: {:?}", need(&r));
+}
+
+#[test]
+fn gpu_the_textures_one_frame_shrinks_go_out_in_one_submit() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+        return;
+    };
+    r.stream_textures(true);
+    let maps: Vec<_> = (0..8).map(|i| gradient(&format!("once_{i}"), 64)).collect();
+    let placed: Vec<_> = maps.iter().map(|m| (m, 2.0)).collect();
+    let scene = boxes(&placed);
+    settle(&mut r, &scene, RES, &maps.iter().collect::<Vec<_>>());
+    let submits = |r: &mut Renderer| {
+        let before = submit_seq();
+        draw(r, &scene, RES);
+        submit_seq() - before
+    };
+    let still = submits(&mut r);
+    r.quality.texture_streaming.budget_mb = 0;
+    let shrinking = submits(&mut r);
+    assert_eq!(
+        r.stream_counts().shrinks,
+        8,
+        "every map shrank in that frame"
+    );
+    assert_eq!(shrinking, still + 1, "one encoder holds them all");
 }
