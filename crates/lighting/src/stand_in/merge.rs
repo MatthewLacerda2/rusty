@@ -3,8 +3,7 @@
 
 use glam::Vec3;
 
-use super::parts::{covered, Part};
-use super::MIN_TRIANGLES;
+use super::parts::{box_triangles, covered, Part};
 
 /// Merging looks at every pair, so past this many parts the least seen are dropped first.
 const MAX_PARTS: usize = 2048;
@@ -97,18 +96,16 @@ fn box_step(parts: &[Option<Part>], i: usize, j: usize) -> Scored {
         false => (a.seen + b.seen, a.triangles() + b.triangles()),
     };
     // A box of its own box would be taken for ever.
-    if i == j && triangles <= MIN_TRIANGLES {
+    if i == j && triangles <= box_triangles(around) {
         return never;
     }
     let added = (around - shown).max(Vec3::ZERO).element_sum();
-    let saved = triangles as f32 - MIN_TRIANGLES as f32;
+    let saved = triangles as f32 - box_triangles(around) as f32;
     (score(added, saved), Step::Box(j))
 }
 
-/// Two parts too small to save a triangle still merge, last: fewer parts are left to merge.
+/// Two small parts may save nothing by merging and still go first where little is changed: a
+/// floor of tiles becomes one sheet, not a few tiles of it.
 fn score(changed: f32, saved: f32) -> f32 {
-    match saved > 0.0 {
-        true => changed / saved,
-        false => f32::MAX / 2.0,
-    }
+    changed / saved.max(0.5)
 }

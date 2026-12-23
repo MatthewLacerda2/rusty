@@ -25,15 +25,17 @@ pub(super) enum Shape {
 impl Part {
     fn of_mesh(positions: &[[f32; 3]], indices: Vec<u32>) -> Self {
         let (mut min, mut max) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
-        let mut faces = Vec3::ZERO;
+        let (mut front, mut back) = (Vec3::ZERO, Vec3::ZERO);
         for tri in indices.chunks_exact(3) {
             let [a, b, c] = [tri[0], tri[1], tri[2]].map(|i| Vec3::from(positions[i as usize]));
             min = min.min(a).min(b).min(c);
             max = max.max(a).max(b).max(c);
-            faces += (b - a).cross(c - a).abs() * 0.5;
+            let facing = (b - a).cross(c - a) * 0.5;
+            front += facing.max(Vec3::ZERO);
+            back -= facing.min(Vec3::ZERO);
         }
-        // Halved: a closed surface shows each axis a front and a back.
-        let seen = (faces * 0.5).min(covered(min, max));
+        // A closed surface has as much of each, an open one only one.
+        let seen = front.max(back).min(covered(min, max));
         Self {
             min,
             max,
@@ -58,7 +60,7 @@ impl Part {
     pub fn triangles(&self) -> usize {
         match &self.shape {
             Shape::Mesh(indices) => indices.len() / 3,
-            Shape::Box => MIN_TRIANGLES,
+            Shape::Box => box_triangles(covered(self.min, self.max)),
         }
     }
 }
@@ -66,6 +68,10 @@ impl Part {
 pub(super) fn covered(min: Vec3, max: Vec3) -> Vec3 {
     let s = max - min;
     Vec3::new(s.y * s.z, s.z * s.x, s.x * s.y)
+}
+
+pub(super) fn box_triangles(covered: Vec3) -> usize {
+    covered.to_array().iter().filter(|&&c| c > 0.0).count() * 4
 }
 
 /// A part past the share of `budget` its area earns is simplified to it, so a hill stays a
