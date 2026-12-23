@@ -23,7 +23,8 @@ pub(crate) fn default_lighting_uniform(scene: &Scene) -> LightingUniform {
         baked_specular: 1.0,
         shadowmask: 0.0,
         masks_bound: 0.0,
-        _pad_baked_specular: [0.0; 2],
+        num_baked_dir_lights: 0,
+        _pad_baked_dir_lights: 0.0,
         refl_probes: [Default::default(); MAX_REFLECTION_PROBES],
     }
 }
@@ -61,31 +62,34 @@ pub(crate) fn apply_scene_lights(
     capture: bool,
 ) {
     let mut dirs = Vec::new();
+    let mut baked = Vec::new();
     for id in scene.world.ids_with_light() {
         if !scene.world.is_active_in_hierarchy(id) {
             continue;
         }
         let light = scene.world.light(id).expect("id came from ids_with_light");
         let mode = crate::clusters::drawn_mode(scene, id, &light);
-        match light.light_type {
-            LightType::Directional if mode.renders_live(capture) => {
-                dirs.push(DirectionalLightUniform {
-                    direction: scene.world.transform_direction(id, Vec3::NEG_Z).to_array(),
-                    _pad1: 0.0,
-                    color: light.color.to_array(),
-                    intensity: light.intensity,
-                    baked: f32::from(u8::from(mode.bakes_direct())),
-                    bounce_baked: f32::from(u8::from(scene.lightmaps.baked_light(id))),
-                    mask_channel: scene.mask_channel(id).map_or(-1.0, f32::from),
-                    _pad2: 0.0,
-                })
+        let slots = match light.light_type {
+            LightType::Directional if mode.renders_live(capture) => &mut dirs,
+            LightType::Directional if mode.bakes_direct() && scene.lightmaps.bakes_direct(id) => {
+                &mut baked
             }
             LightType::Ambient
             | LightType::Directional
             | LightType::Point
             | LightType::Spotlight
-            | LightType::Area => {}
-        }
+            | LightType::Area => continue,
+        };
+        slots.push(DirectionalLightUniform {
+            direction: scene.world.transform_direction(id, Vec3::NEG_Z).to_array(),
+            _pad1: 0.0,
+            color: light.color.to_array(),
+            intensity: light.intensity,
+            baked: f32::from(u8::from(mode.bakes_direct())),
+            bounce_baked: f32::from(u8::from(scene.lightmaps.baked_light(id))),
+            mask_channel: scene.mask_channel(id).map_or(-1.0, f32::from),
+            _pad2: 0.0,
+        });
     }
     // Slot 0 is the shadowed one: the last live directional, as `shadows::frame::live_sun_id`
     // picks.
@@ -93,8 +97,12 @@ pub(crate) fn apply_scene_lights(
         dirs.insert(0, sun);
     }
     dirs.truncate(MAX_DIRECTIONAL_LIGHTS);
+    let live = dirs.len();
+    dirs.extend(baked);
+    dirs.truncate(MAX_DIRECTIONAL_LIGHTS);
     lighting_uniform.dir_lights[..dirs.len()].copy_from_slice(&dirs);
-    lighting_uniform.num_dir_lights = dirs.len() as u32;
+    lighting_uniform.num_dir_lights = live as u32;
+    lighting_uniform.num_baked_dir_lights = (dirs.len() - live) as u32;
 }
 
 pub(crate) fn shadowmask_mode(scene: &Scene, quality: ShadowmaskMode) -> f32 {

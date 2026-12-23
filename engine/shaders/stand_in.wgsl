@@ -55,10 +55,11 @@ fn shade(in: VertexOut) -> vec4<f32> {
     let indirect = flat_ambient(N) * albedo * (1.0 - F0);
     let shadow = sun_shadow_parts(in.world, N);
     var direct = vec3<f32>(0.0);
-    for (var i = 0u; i < lighting.num_dir_lights; i = i + 1u) {
+    // The atlas is unlit, so a sun baked into the piece's lightmap lights this too, unshadowed:
+    // its shadows are in that lightmap alone.
+    for (var i = 0u; i < lighting.num_dir_lights + lighting.num_baked_dir_lights; i = i + 1u) {
         let sun = lighting.dir_lights[i];
-        // The atlas is unlit, so a sun baked into the piece's lightmap still lights this.
-        let shadowed = select(1.0, mix(shadow.x, 1.0, shadow.y), i == 0u);
+        let shadowed = select(1.0, mix(shadow.x, 1.0, shadow.y), i == 0u && lighting.num_dir_lights > 0u);
         let radiance = sun.color * sun.intensity * shadowed;
         direct += lamp(N, V, normalize(-sun.direction), radiance, vec3<f32>(0.0), vec3<f32>(F0), 1.0, 0.0, 1.0, albedo, vec4<f32>(0.0), sun.bounce_baked);
     }

@@ -1,7 +1,7 @@
 //! How a stand-in is lit: as a rough surface of its colour is, by the sun and the ambient.
 
 use super::*;
-use rusty_components::{MaterialAsset, MaterialComponent};
+use rusty_components::{LightMode, MaterialAsset, MaterialComponent};
 use rusty_scene::create::{create_entity, create_live_light, Primitive};
 use rusty_scene::{FogMode, FogSettings};
 
@@ -51,6 +51,29 @@ fn gpu_a_stand_in_is_lit_as_the_piece_s_own_box_is() {
         // Lavapipe: equal. The box may also reflect a sky, a little.
         assert!(near(own, far, 3), "own {own:?}, stand-in {far:?}");
     }
+}
+
+/// The sun `lit` made, in this mode; `held` when a bake took it in.
+fn turned(scene: &mut Scene, mode: LightMode, held: bool) {
+    let id = scene.world.ids_with_light()[0];
+    scene.world.light_mut(id).expect("the sun").mode = mode;
+    if held {
+        scene.lightmaps.took_in_baked(id);
+    }
+}
+
+#[test]
+fn gpu_a_sun_a_bake_holds_lights_a_stand_in_as_a_live_one_does() {
+    let Some(mut r) = renderer() else { return };
+    let mut far = |mode, held| {
+        let mut scene = lit(true, 0.0);
+        turned(&mut scene, mode, held);
+        let town = Town::spoilt(scene, &[block(AHEAD)], |_| {});
+        centre(&shot(&mut r, &town.scene, &eye()).0)
+    };
+    let live = far(LightMode::Realtime, false);
+    assert!(live[0] > 40, "the sun lights it: {live:?}");
+    assert_eq!(far(LightMode::Baked, true), live);
 }
 
 #[test]

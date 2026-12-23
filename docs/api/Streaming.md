@@ -69,10 +69,11 @@ is a pop, with no fade. A piece with no stand-in is absent, as before.
 
 - **It is only a picture.** It is no entity: scripts, saves, physics, raycasts and the navmesh
   never see it, and `GetLoaded` does not list it. It follows the floating origin.
-- **It is lit live, and simply:** by the directional lights, with the sun's live shadows within
-  the shadow distance, and by the scene's ambient, plus the glow of its own
-  emission; then fogged. It takes no lightmap, no light probe, no reflection and **no point, spot
-  or area light**. So a piece whose look comes from baked lamps goes dark at a distance but for
+- **It is lit live, and simply:** by the directional lights, and by the scene's ambient, plus the
+  glow of its own emission; then fogged. A live sun's shadows fall on it within the shadow
+  distance. A `Baked` sun lights it once a bake holds that sun, with no shadows: those are in the
+  pieces' lightmaps. Four directional lights at most, the live ones first. It takes no lightmap,
+  no light probe, no reflection and **no point, spot or area light**. So a piece whose look comes from baked lamps goes dark at a distance but for
   what glows: give the lamps' own meshes an emission.
 - **It casts no shadow**, and it is in no light bake or probe bake. SSAO and decals skip it.
 - **A camera draws it as an object on the `Default` layer**: a viewmodel camera whose culling
