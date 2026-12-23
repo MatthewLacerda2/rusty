@@ -2,6 +2,7 @@ use super::fixture::{near, settle, Swap};
 use crate::motion::gpu_fixture::{eye, view, H, W};
 use crate::test_gpu::culling::{culling_or_skip, floored_or_skip};
 use crate::test_gpu::headless_or_skip;
+use rusty_components::RenderMode;
 
 #[test]
 fn gpu_every_pixel_of_a_fade_is_one_of_the_two_levels() {
@@ -14,7 +15,11 @@ fn gpu_every_pixel_of_a_fade_is_one_of_the_two_levels() {
     }
     for (what, mut swap) in [
         ("static", Swap::new(0.5).statics()),
-        ("cutout", Swap::new(0.5).cutout()),
+        ("cutout", Swap::new(0.5).drawn_as(RenderMode::Cutout)),
+        (
+            "transparent",
+            Swap::new(0.5).drawn_as(RenderMode::Transparent),
+        ),
     ] {
         let share = swap.share_of_first(&mut r);
         assert!(near(share, 0.5), "{what}: {share}");

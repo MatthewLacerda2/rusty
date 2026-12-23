@@ -112,9 +112,9 @@ impl Swap {
         self
     }
 
-    pub(super) fn cutout(mut self) -> Self {
+    pub(super) fn drawn_as(mut self, mode: RenderMode) -> Self {
         for name in ["red", "green"] {
-            self.scene.materials.get_mut(name).unwrap().render_mode = RenderMode::Cutout;
+            self.scene.materials.get_mut(name).unwrap().render_mode = mode;
         }
         self
     }

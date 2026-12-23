@@ -6,8 +6,17 @@ use crate::test_gpu::headless_or_skip;
 use rusty_components::LodFadeMode;
 use rusty_scene::Scene;
 
-/// TAA moves the pattern and averages it: a pixel settles between the two levels, where a still
-/// pattern would leave it one of them.
+/// How far the middle's pixels stand from their mean on average, over the two levels' distance.
+fn grain(px: &[u8]) -> f32 {
+    let middle = (H / 2 - 6..H / 2 + 6).flat_map(|y| (W / 2 - 6..W / 2 + 6).map(move |x| (x, y)));
+    let green: Vec<f32> = middle
+        .map(|(x, y)| f32::from(px[((y * W + x) * 4 + 1) as usize]) / 255.0)
+        .collect();
+    let mean = green.iter().sum::<f32>() / green.len() as f32;
+    green.iter().map(|g| (g - mean).abs()).sum::<f32>() / green.len() as f32
+}
+
+/// TAA moves the pattern and averages it, where a still one would leave each pixel one level.
 #[test]
 fn gpu_taa_blends_the_pattern_away() {
     let Some(mut r) = headless_or_skip(W, H) else {
@@ -15,23 +24,17 @@ fn gpu_taa_blends_the_pattern_away() {
     };
     let mut swap = Swap::new(0.5);
     let cam = swap.scene.world.ids_with_camera()[0];
-    let taa = |scene: &mut Scene, on| scene.world.camera_mut(cam).unwrap().taa_active = on;
-    let mut mixed = |on: bool| {
-        taa(&mut swap.scene, on);
+    let mut settled = |on: bool, n: u32| {
+        swap.scene.world.camera_mut(cam).unwrap().taa_active = on;
         let mut v = view(&r);
-        let px = settle(&mut r, &mut v, &swap.scene, &eye(0.0), 32);
-        let middle =
-            (H / 2 - 6..H / 2 + 6).flat_map(|y| (W / 2 - 6..W / 2 + 6).map(move |x| (x, y)));
-        let both = middle.filter(|&(x, y)| {
-            let p = &px[((y * W + x) * 4) as usize..][..2];
-            p[0] > 60 && p[1] > 60
-        });
-        both.count() as f32 / 144.0
+        grain(&settle(&mut r, &mut v, &swap.scene, &eye(0.0), n))
     };
-    let (blended, dithered) = (mixed(true), mixed(false));
-    eprintln!("[lod fade] mixed pixels: {blended} with TAA, {dithered} without");
-    assert_eq!(dithered, 0.0, "control: without it each pixel is one level");
-    assert!(blended > 0.95, "{blended} of the middle blends");
+    let still = settled(false, 1);
+    let blended = [32, 33, 34].map(|n| settled(true, n));
+    eprintln!("[lod fade] grain: {blended:?} with TAA, {still} without");
+    assert!(still > 0.4, "control: {still}");
+    // 0.03 to 0.04 on lavapipe.
+    assert!(blended.iter().all(|&g| g < 0.08), "{blended:?}");
 }
 
 #[test]

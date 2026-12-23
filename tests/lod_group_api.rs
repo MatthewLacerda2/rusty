@@ -88,7 +88,7 @@ fn the_fade_mode_and_a_levels_width_read_back() {
                  LODGroup.GetLevelFadeWidth({id}, 1), LODGroup.GetLevelFadeWidth({id}, 5)"
             ),
         );
-        assert_eq!(got, "String(\"CrossFade\"), Number(0.5), Number(1.0), Nil");
+        assert_eq!(got, "String(\"CrossFade\"), Number(0.5), Number(1), Nil");
         let wrong = format!("LODGroup.SetFadeMode({id}, 'SpeedTree')");
         let said = lua.load(wrong).exec().unwrap_err().to_string();
         assert!(said.contains("unknown fade mode 'SpeedTree'"), "{said}");

@@ -202,6 +202,7 @@ Transform.SetRotation(sun, -40, 150, 0)
 local camera = Scene.CreateEntity("Camera")
 Scene.AddComponent(camera, "Camera")
 Scene.AddComponent(camera, "PostProcessing")
+Graphics.SetTaaActive(true) -- blends the fades' pattern away
 local z = -20
 Transform.SetPosition(camera, path_x(z), height(path_x(z), z) + 1.7, z)
 Transform.SetRotation(camera, 0, 0, 0)

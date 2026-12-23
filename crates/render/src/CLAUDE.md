@@ -46,6 +46,9 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   `forward/bindings.wgsl`), written in `pose_object`; a per-view one into `InstanceData`,
   and the fragment stage gets it through `VertexOutput::instance`, which binds 8 of its 16
   storage buffers and never the instances.
+- **An `LODGroup`'s cross-fade is a share of the pixels** (`LodSelection::fade`), in the top byte
+  of `InstanceData::motion` and in `CasterData::lod_fade`. Every fragment entry drawing a solid
+  ends in `fade_clip`: last, as a dropped pixel's neighbours take their texture level from it.
 - **A material's record lives on the GPU in its slot too**: one `MaterialData` per (scene,
   library material, `Variant`) in the material table (`scene/records.rs`), written where it
   changed; a batch key names the slot (`BatchKey::record`) and carries what the CPU decides
@@ -139,8 +142,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   test against the floors the device asks for. A new engine-owned texture in group 0 reads
   through the shared `s_linear_clamp` (`gpu::linear_clamp`), not a sampler of its own; a
   floor is raised only as far as every Vulkan adapter kept reports.
-- `render::gpu::shaders::ShaderRegistry` reads shaders from disk at runtime, so a
-  shader edit needs no Rust rebuild.
+- Shaders are read from disk at runtime (`ShaderRegistry`): an edit needs no Rust rebuild.
 - **A mip level that varies from pixel to pixel is read through a sampler**
   (`textureSampleLevel` at the texel's centre), and its size is the first level's halved:
   `textureLoad` and `textureDimensions` at such a level read the wrong level on lavapipe
@@ -290,11 +292,9 @@ table. Tests: copy `gpu_tests.rs`'s on `gpu_fixture::wall`; `added_mode_tests.rs
   group and `MAX_CONCURRENT_HEADLESS`) before the test is weakened.
 
 ## Pixels
-- **Bless by name, and look.** Re-bless a capture or snapshot by its test name, never
-  all at once, and open every PNG you bless. A blessing from a container's Mesa may
-  differ from what CI renders: say so in the pull request.
-- **A pixel change is looked at, before and after**. The coder renders it on
-  `main` and on the branch, opens both, and the pull request says what it saw in a
-  `Looked at` line; no PNG goes to GitHub (`docs/testing.md` § *Looking at a
-  change*). A refactor that claims no pixel change proves it by comparison.
+- **Bless by name, and look.** Re-bless one capture or snapshot at a time, by its test name, and
+  open its PNG. A container's Mesa may differ from CI's: say so in the pull request.
+- **A pixel change is looked at, before and after** (`docs/testing.md` § *Looking at a change*):
+  open both renders and say what they show in the pull request's `Looked at` line; no PNG goes to
+  GitHub. A refactor that claims no pixel change proves it by comparison.
 - No pixel goldens of the editor: fonts and anti-aliasing differ across adapters.
