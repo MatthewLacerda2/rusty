@@ -1,6 +1,6 @@
-// The surface cache's light: each held patch blends a few rays into a short mean that follows a
-// change and a long, still one that lights the surface. The short takes the long's place once the
-// two part by more than the noise, or a ray traced again (`watch`) brings something else.
+// Each held patch blends a few rays into a short mean that follows a
+// change and a long, still one that lights the surface. The long starts over once the two part by
+// more than the noise, or a ray traced again (`watch`) brings something else.
 
 #import lighting::ambient::ambient_incoming
 #import lighting::screen_space::tangents
@@ -57,8 +57,8 @@ fn gathered(origin: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
 const NOISE: f32 = 4.0;
 // A share of the settled light, never a change.
 const SAME: f32 = 0.02;
-// Frames a change is followed for: all but 4% of it.
-const CHANGE: f32 = 30.0;
+// Frames the short mean stands for once the long takes it.
+const RESTART: f32 = 5.0;
 
 fn brought(c: vec3<f32>, d: vec3<f32>, n: vec3<f32>) -> f32 {
     return (c.r + c.g + c.b) * dot(sh1_light(d), vec4<f32>(1.0, n));
@@ -67,28 +67,35 @@ fn brought(c: vec3<f32>, d: vec3<f32>, n: vec3<f32>) -> f32 {
 // Likewise of a watched ray's.
 const ALIKE: f32 = 0.1;
 
-// Whether a quarter's watched ray, traced again, brings something else, as no still scene's does.
-fn watch(p: ptr<function, Patch>, quarter: u32, origin: vec3<f32>, seed: vec2<u32>, tb: mat2x3<f32>) -> bool {
+// How much a quarter's watched ray changed: none in a still scene.
+fn watch(p: ptr<function, Patch>, quarter: u32, origin: vec3<f32>, seed: vec2<u32>, tb: mat2x3<f32>) -> f32 {
     let was = (*p).brought[quarter];
     if (was <= 0.0) {
-        return false;
+        return 0.0;
     }
     let n = (*p).normal;
     let d = direction(sequence(seed, (*p).watched[quarter]), tb, n);
     let now = brought(gathered(origin, d), d, n);
     let settled = sh1_irradiance((*p).light, n);
+    let share = abs(now - was) / max(now, was);
     // Were its whole quarter to change.
     let most = abs(now - was) * 0.25;
-    if (abs(now - was) <= was * ALIKE || most <= (settled.r + settled.g + settled.b) * SAME) {
-        return false;
+    if (share <= ALIKE || most <= (settled.r + settled.g + settled.b) * SAME) {
+        return 0.0;
     }
     (*p).brought[quarter] = now;
-    return true;
+    return share;
 }
 
-fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, changed: bool) {
+fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, changed: f32) {
     var p = was;
-    let even = 1.0 / f32(p.blended + 1u);
+    var held = p.variance.w;
+    if (changed > 0.0) {
+        // 5% of a light put out is left in half a second; a small change eases in.
+        held = min(held, 1.5 / (changed * changed));
+        p.recent = p.light;
+    }
+    let even = 1.0 / (held + 1.0);
     let quick = max(even, cache.blend);
     let slow = max(even, cache.screen.z);
     let now = sh1_irradiance(light, p.normal);
@@ -99,22 +106,18 @@ fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, changed: bool) {
     }
     let recent = sh1_irradiance(p.recent, p.normal);
     let settled = sh1_irradiance(p.light, p.normal);
-    p.variance = vec4<f32>(mix(p.variance.rgb, off * (now - recent), max(even, cache.blend * 0.25)), 0.0);
-    // Short of the wrap, which would start it over.
-    p.blended = select(p.blended + 1u, 1u << 16u, p.blended >= (1u << 28u));
-    let mean = sqrt(max(p.variance.rgb, vec3<f32>(0.0)) * cache.blend / (2.0 - cache.blend));
-    p.variance.w = max(was.variance.w - 1.0, 0.0);
-    if (changed || any(abs(recent - settled) > mean * NOISE + settled * SAME + 1e-4)) {
-        p.variance.w = CHANGE;
-    }
-    if (p.variance.w > 0.0) {
+    let variance = mix(p.variance.rgb, off * (now - recent), max(even, cache.blend * 0.25));
+    let mean = sqrt(max(variance, vec3<f32>(0.0)) * cache.blend / (2.0 - cache.blend));
+    held = min(held + 1.0, 1.0 / cache.screen.z);
+    if (any(abs(recent - settled) > mean * NOISE + settled * SAME + 1e-4)) {
         p.light = p.recent;
-        p.blended = min(p.blended, u32(2.0 / cache.blend));
+        held = RESTART;
     }
     patches[slot].light = p.light;
     patches[slot].recent = p.recent;
-    patches[slot].variance = p.variance;
-    patches[slot].blended = p.blended;
+    patches[slot].variance = vec4<f32>(variance, held);
+    // Short of the wrap.
+    patches[slot].blended = min(p.blended + 1u, 1u << 16u);
     patches[slot].watched = p.watched;
     patches[slot].brought = p.brought;
 }
@@ -131,8 +134,7 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     let tb = tangents(p.normal);
     let origin = p.position + cache.origin.xyz + p.normal * RAY_OFFSET;
     let seed = seed_of(p.cell, p.side);
-    // In turns, but where a brighter ray was met first: a source grown brighter would else go
-    // unseen.
+    // In turns, but first where a brighter ray was met, or a source's growth would go unseen.
     var turn = cache.frame & 3u;
     var brighter = 0.0;
     var brightest = 0u;

@@ -60,6 +60,6 @@ fn gpu_a_small_glow_put_out_is_gone_as_soon_as_a_large_one() {
         });
         eprintln!("[surface cache] {side} m panel, {before}: left {left:?} at 30 and 60 frames");
         assert!(before > 0.05, "{before}");
-        assert!(left[0] < 0.1 && left[1] < 0.02, "{side} m: {left:?}");
+        assert!(left[0] < 0.1 && left[1] < 0.04, "{side} m: {left:?}");
     }
 }

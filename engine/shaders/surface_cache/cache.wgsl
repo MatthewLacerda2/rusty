@@ -41,13 +41,13 @@ struct Patch {
     // The last frame seen, 0 never.
     seen: u32,
     normal: vec3<f32>,
-    // Frames of rays `light` holds.
+    // Frames of rays since it was made.
     blended: u32,
     cell: vec3<i32>,
     side: u32,
     light: array<vec4<f32>, 3>,
     recent: array<vec4<f32>, 3>,
-    // rgb: a frame's light about the recent, w: frames left of a change (`rays.wgsl`).
+    // rgb: a frame's light about the recent, w: frames `light` holds.
     variance: vec4<f32>,
     // By quarter of the hemisphere: its brightest ray's number and light.
     watched: vec4<u32>,

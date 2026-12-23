@@ -424,9 +424,10 @@ frames, and one of many pixels at once. Each patch traces four rays a frame over
 hemisphere and keeps two means of what they bring: a recent one, a tenth of it new each frame,
 and a settled one over about four seconds, which is what lights the surface. A fifth ray traces an
 earlier one again, the brightest met in each quarter of the hemisphere in turn. Where that ray brings
-something else, or the two means part by more than the rays' noise, the settled takes the recent's
-place for half a second, so a light put out is about 95% gone by then at 60 frames a second, small
-sources included, and a still view stays still. A source that lights up, or a dim one that goes out
+something else, or the two means part by more than the rays' noise, the settled mean starts over: a
+light put out is about 95% gone in half a second at 60 frames a second, small sources included, and
+a still view stays still. The few rays of that half second show as **soft blotches after a large
+change**, which smooth out over the next seconds. A source that lights up, or a dim one that goes out
 beside a brighter, eases in or out over the settled mean's seconds instead where few of a patch's rays
 meet it.
 
