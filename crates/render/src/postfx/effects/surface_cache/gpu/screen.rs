@@ -34,7 +34,6 @@ fn room(on: bool, ground: [f32; 3]) -> Scene {
 /// The back wall, which faces along the sun's path.
 const UNLIT: Vec3 = Vec3::new(0.5, 1.5, -6.0);
 
-/// Linear, a pixel's mean.
 fn at(frame: &[u8], p: Vec3) -> Vec3 {
     Vec3::from(ssil::patch(frame, p)) / 15.0
 }
@@ -75,7 +74,6 @@ fn gpu_the_intensity_scales_the_light_it_gives() {
     assert!((twice / once - 2.0).abs() < 0.05, "{two} of {one}");
 }
 
-/// Reflections are not the cache's to change.
 #[test]
 fn gpu_a_metal_takes_none_of_it() {
     let Some(mut r) = renderer() else {
@@ -122,7 +120,6 @@ fn gpu_the_first_frame_and_a_resize_fall_back_to_the_ambient_never_to_black() {
     assert!((back / ambient - 1.0).abs() < 0.02, "resized: {back}");
 }
 
-/// Over a second of a still view, in 8-bit levels.
 #[test]
 fn gpu_the_light_of_a_still_room_does_not_crawl() {
     let Some(mut r) = renderer() else {
@@ -167,4 +164,19 @@ fn gpu_the_indirect_source_view_names_it() {
         cached.y > 0.7 * cached.x && cached.z < 0.2 * cached.x,
         "yellow: {cached}"
     );
+}
+
+/// Every surface of the room lies along an axis: a normal 18° off one is a corner's or an edge's.
+#[test]
+fn gpu_a_crease_places_no_patch() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let mut view = ssil::view(&r);
+    frames(&mut r, &mut view, &room(true, WHITE), &ssil::eye(0.0), 64);
+    let all = patches(&r, &view);
+    let square = |p: &&Patch| Vec3::from(p.normal).abs().max_element() > 0.95;
+    let bent = all.len() - all.iter().filter(square).count();
+    assert!(all.len() > 100, "{} patches", all.len());
+    assert_eq!(bent, 0, "of {}", all.len());
 }
