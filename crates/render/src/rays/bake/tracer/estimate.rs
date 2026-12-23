@@ -24,6 +24,7 @@ pub struct VramEstimate {
     pub lights: u64,
     pub texels: u64,
     pub device: u64,
+    pub denoiser: u64,
     /// The largest buffer, but for the nodes: their count is only bounded.
     pub largest: (&'static str, u64),
 }
@@ -67,21 +68,23 @@ impl VramEstimate {
                 + size(chunk, size_of::<Lit>())
                 + 2 * size(chunk, size_of::<PathTexel>()),
             device: DEVICE,
+            denoiser: 0,
             largest: largest.unwrap_or_default(),
         }
     }
 
     pub fn peak(&self) -> u64 {
-        self.tree + self.lights + self.texels + self.device
+        self.tree + self.lights + self.texels + self.device + self.denoiser
     }
 
     /// Most first.
-    pub fn rows(&self) -> [(&'static str, u64); 4] {
+    pub fn rows(&self) -> [(&'static str, u64); 5] {
         let mut rows = [
             ("the scene's ray tree", self.tree),
             ("lights and emitters", self.lights),
             ("a pass's texels", self.texels),
             ("the driver", self.device),
+            ("the denoiser", self.denoiser),
         ];
         rows.sort_by_key(|r| std::cmp::Reverse(r.1));
         rows
