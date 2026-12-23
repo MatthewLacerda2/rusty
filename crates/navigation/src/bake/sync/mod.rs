@@ -2,6 +2,11 @@
 //! (`grow.rs`).
 
 mod grow;
+mod pieces;
+
+pub(crate) use pieces::Pieces;
+
+use std::collections::BTreeSet;
 
 use super::super::NavigationGraph;
 use super::erosion;
@@ -26,6 +31,19 @@ pub enum Rebake {
     Full,
 }
 
+impl Rebake {
+    pub(super) fn and(self, built: Option<CellRect>) -> Self {
+        match (self, built) {
+            (Self::Unchanged, Some(rect)) => Self::Incremental(vec![rect]),
+            (Self::Incremental(mut rects), Some(rect)) => {
+                rects.push(rect);
+                Self::Incremental(rects)
+            }
+            (rebake, _) => rebake,
+        }
+    }
+}
+
 impl NavigationGraph {
     /// Area costs are not a bake input: a changed cost only makes cached agent paths stale. The
     /// rebuild waits for a sync that changes nothing: a drag rebuilds once, when it stops.
@@ -38,7 +56,8 @@ impl NavigationGraph {
     }
 
     pub fn is_current_for(&self, scene: &Scene) -> bool {
-        self.bakes_current(scene, false)
+        self.polygon_builds.waiting.is_empty()
+            && self.bakes_current(scene, false)
             && (self.bake_state.as_ref())
                 .is_some_and(|st| st.inputs.are(InputKeys::of(scene, false)))
     }
@@ -60,22 +79,28 @@ impl NavigationGraph {
             self.bake(scene);
             return Rebake::Full;
         };
-        let moved = match regrow {
+        let pieces = self.pieces.moved(scene);
+        let edges = match regrow {
             true => self.regrow(scene, &mut st),
             false => Vec::new(),
         };
         let keys = InputKeys::of(scene, statics_still);
-        let (dirty, link_dirty) = st.update_inputs(scene, keys, self);
+        let (dirty, mut late, link_dirty) = st.update_inputs(scene, keys, &pieces, self);
         // An input wholly past the bounds dirties nothing; a later regrow rebakes its tiles.
         let on_grid = |rs: Vec<CellRect>| -> Vec<CellRect> {
             rs.into_iter().filter_map(|r| r.clamped(self)).collect()
         };
         let (mut dirty, link_dirty) = (on_grid(dirty), on_grid(link_dirty));
+        // Bounds that grow or shrink with a piece leave its edges to it.
+        match pieces.is_empty() {
+            true => dirty.extend(edges),
+            false => late.extend(edges),
+        }
+        self.wait_for(scene, &late);
         if !regrow && dirty.is_empty() && link_dirty.is_empty() {
             self.bake_state = Some(st);
             return Rebake::Unchanged;
         }
-        dirty.extend(moved);
         let mut changed = self.eroded_change(scene, dirty);
         self.polygon_builds.defer(&changed);
         if !link_dirty.is_empty() {
@@ -106,15 +131,20 @@ impl BakeState {
         &mut self,
         scene: &Scene,
         keys: InputKeys,
+        pieces: &BTreeSet<u32>,
         g: &NavigationGraph,
-    ) -> (Vec<CellRect>, Vec<CellRect>) {
+    ) -> (Vec<CellRect>, Vec<CellRect>, Vec<CellRect>) {
         let InputKeys {
             colliders,
             obstacles,
             modifiers,
             links,
         } = keys;
-        let mut dirty = Vec::new();
+        let (mut dirty, mut late) = (Vec::new(), Vec::new());
+        let mut mark = |id: u32, rect: Option<CellRect>| match pieces.contains(&id) {
+            true => late.extend(rect),
+            false => dirty.extend(rect),
+        };
         let raw = g;
         if let Some(colliders) = colliders {
             #[cfg(test)]
@@ -124,16 +154,16 @@ impl BakeState {
                 raster::footprint(raw, &mesh.vertices)
             };
             self.inputs.colliders =
-                diff(&self.inputs.colliders, colliders, collider_rect, &mut dirty);
+                diff(&self.inputs.colliders, colliders, collider_rect, &mut mark);
         }
         let obstacle_rect =
             |_: u32, v: &ObstacleVolume| raster::footprint(raw, &v.triangles().concat());
-        let obstacles = diff(&self.inputs.obstacles, obstacles, obstacle_rect, &mut dirty);
+        let obstacles = diff(&self.inputs.obstacles, obstacles, obstacle_rect, &mut mark);
         let modifier_rect = |_: u32, v: &ModifierVolume| v.footprint(raw);
-        let modifiers = diff(&self.inputs.modifiers, modifiers, modifier_rect, &mut dirty);
+        let modifiers = diff(&self.inputs.modifiers, modifiers, modifier_rect, &mut mark);
         self.inputs.obstacles = obstacles;
         self.inputs.modifiers = modifiers;
-        (dirty, self.update_links(links, g))
+        (dirty, late, self.update_links(links, g))
     }
 
     fn update_links(
@@ -143,7 +173,7 @@ impl BakeState {
     ) -> Vec<CellRect> {
         let mut dirty = Vec::new();
         let rect = |_: u32, k: &AuthoredKey| link_rect(g, k);
-        self.inputs.links = diff(&self.inputs.links, links, rect, &mut dirty);
+        self.inputs.links = diff(&self.inputs.links, links, rect, &mut |_, r| dirty.extend(r));
         dirty
     }
 }

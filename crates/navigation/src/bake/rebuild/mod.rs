@@ -1,14 +1,17 @@
 //! A change rebuilds only the tiles it touches, from the bake's inputs. No tile cache (Detour's):
 //! the raster is the smaller part, and the spans would have to be kept.
 
+mod ahead;
 mod hand;
 
-use std::collections::BTreeSet;
+pub(crate) use ahead::Ahead;
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::erosion;
 use super::region::{merge_overlapping, CellRect};
 use crate::offmesh::{sort_generated, LinkEnd, LinkParams};
-use crate::{NavigationGraph, SpanGrid, TileKey};
+use crate::{NavigationGraph, SpanGrid, TileKey, TilePolyMesh};
 use rusty_scene::Scene;
 
 /// A rebuild's parts, in order.
@@ -25,6 +28,14 @@ pub enum Phase {
 /// Told each part as it ends: the sim reads no clock.
 pub(crate) type Lap<'a> = &'a mut dyn FnMut(Phase);
 
+type Meshes = BTreeMap<TileKey, Option<TilePolyMesh>>;
+
+struct Plan {
+    keys: BTreeSet<TileKey>,
+    params: Option<LinkParams>,
+    links: Vec<CellRect>,
+}
+
 struct Scratch {
     raw: SpanGrid,
     eroded: SpanGrid,
@@ -34,9 +45,21 @@ struct Scratch {
 impl NavigationGraph {
     /// `changed`: the cells whose eroded spans may differ.
     pub(crate) fn rebuild_over(&mut self, scene: &Scene, changed: &[CellRect], lap: Lap) {
+        let Some(plan) = self.plan(scene, changed) else {
+            return;
+        };
+        self.polygon_builds.supersede(&plan.keys);
+        let spans = self.scratch_for(scene, &plan, lap);
+        let meshes = spans.eroded.tile_meshes(&plan.keys);
+        lap(Phase::Polygons);
+        self.land(plan, spans, meshes);
+        lap(Phase::Sync);
+    }
+
+    fn plan(&self, scene: &Scene, changed: &[CellRect]) -> Option<Plan> {
         let changed: Vec<CellRect> = changed.iter().filter_map(|r| r.clamped(self)).collect();
         if changed.is_empty() || self.bake_state.is_none() {
-            return;
+            return None;
         }
         let mut keys = BTreeSet::new();
         for &r in &changed {
@@ -50,26 +73,29 @@ impl NavigationGraph {
             }
             None => Vec::new(),
         };
-        let halo = params.as_ref().map_or(0, LinkParams::halo);
-        let spans = self.scratch_for(scene, &keys, (&links, halo), lap);
-        let meshes = spans.eroded.tile_meshes(&keys);
+        Some(Plan {
+            keys,
+            params,
+            links,
+        })
+    }
+
+    fn land(&mut self, plan: Plan, spans: Scratch, meshes: Meshes) {
         self.polygon_builds.rebuilt = crate::Rebuilt {
             tiles: meshes.len(),
             cells_rasterised: spans.cells,
         };
-        lap(Phase::Polygons);
         self.install_meshes(meshes);
-        if let Some(p) = params {
-            self.regenerate_links(&spans, &p, &links);
+        if let Some(p) = plan.params {
+            self.regenerate_links(&spans, &p, &plan.links);
         }
         drop(spans);
         let authored = self.bake_state.as_ref().map(|st| st.inputs.link_keys());
         self.offmesh.authored = self.resolve_authored(&authored.unwrap_or_default());
         self.index_links();
-        lap(Phase::Sync);
     }
 
-    /// A bench hook: one tile rebuilt, as a door opening in it rebuilds it.
+    /// A bench hook: one tile rebuilt, as a door in it does.
     #[doc(hidden)]
     pub fn rebuild_tile(&mut self, scene: &Scene, key: TileKey, lap: Lap) {
         if let Some(r) = self.tiles.rect(key) {
@@ -77,16 +103,11 @@ impl NavigationGraph {
         }
     }
 
-    /// Over `keys` and what a link from `links` reads, a cell wider.
-    fn scratch_for(
-        &self,
-        scene: &Scene,
-        keys: &BTreeSet<TileKey>,
-        (links, halo): (&[CellRect], i32),
-        lap: Lap,
-    ) -> Scratch {
-        let tiles = keys.iter().map(|&k| self.tiles.span(k).grown(1));
-        let near = links.iter().map(|r| r.grown(halo));
+    /// Over the plan's tiles and what a link of its own reads, a cell wider.
+    fn scratch_for(&self, scene: &Scene, plan: &Plan, lap: Lap) -> Scratch {
+        let halo = plan.params.as_ref().map_or(0, LinkParams::halo);
+        let tiles = plan.keys.iter().map(|&k| self.tiles.span(k).grown(1));
+        let near = plan.links.iter().map(|r| r.grown(halo));
         let eroded = merge_overlapping(tiles.chain(near).filter_map(|r| r.clamped(self)).collect());
         self.scratch(scene, &eroded, lap)
     }

@@ -22,6 +22,7 @@ mod sync;
 mod tests;
 
 pub(crate) use columns::Columns;
+pub(crate) use rebuild::Ahead;
 pub use rebuild::Phase;
 pub(crate) use region::merge_overlapping;
 pub use region::{CellFrame, CellGrid, CellRect};
@@ -29,6 +30,7 @@ pub use saved::{baked_fingerprint, first_saved_height};
 pub use state::BakeState;
 pub use still::Start;
 pub(super) use still::StaticWatch;
+pub(crate) use sync::Pieces;
 pub use sync::Rebake;
 
 use super::obstacle::ObstacleVolume;
@@ -118,6 +120,7 @@ impl NavigationGraph {
         self.hand = None;
         self.polygons.clear();
         self.polygon_builds = Default::default();
+        self.pieces = Default::default();
         self.polygons_changed(None);
     }
 

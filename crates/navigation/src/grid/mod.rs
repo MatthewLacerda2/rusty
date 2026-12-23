@@ -44,6 +44,7 @@ pub struct NavigationGraph {
     pub(super) islands: super::request::islands::Islands,
     pub(crate) polygons: std::collections::BTreeMap<TileKey, super::polymesh::TilePolyMesh>,
     pub(crate) polygon_builds: super::polymesh::PolygonBuilds,
+    pub(crate) pieces: super::bake::Pieces,
     pub(crate) poly_log: super::poly::PolyLog,
     pub(crate) poly_links: super::poly::PolyLinks,
 }
@@ -114,6 +115,7 @@ impl NavigationGraph {
             islands: Default::default(),
             polygons: Default::default(),
             polygon_builds: Default::default(),
+            pieces: Default::default(),
         }
     }
 

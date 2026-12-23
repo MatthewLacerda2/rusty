@@ -455,7 +455,8 @@ to its own file: *Authoring several scenes*, below.
   Its saved navmesh is not applied yet, with one console warning. The navmesh stays the World's: on the next tick it
   rebakes the regions an additive scene's static colliders and carving obstacles
   touch, as for a spawn's (in full when they reach past its bounds), so a large
-  additive scene costs that tick a bake; an unload rebakes the regions it leaves.
+  additive scene costs that tick a bake; an unload rebakes the regions it leaves. A piece
+  [`Streaming`](Streaming.md) loads or unloads is rebaked a tile a tick instead.
   Making a scene active whose navigation settings bake differently rebakes it in full.
 - **A `"Single"` load** with several scenes loaded replaces them all, but the
   `DontDestroyOnLoad` survivors, and the loaded set is that one scene again.

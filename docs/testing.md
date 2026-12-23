@@ -1115,6 +1115,7 @@ unit:
 |---|---|---|---|
 | `nav_tile_rebuild` | a door opens or shuts in a tile as busy as the full-size `city`'s busiest, and `sync_changes` rebuilds the tile | 0.63 to 0.93 | 2.3 |
 | `nav_first_path` | the first path after it, into the next tile, on 64 tiles | 0.014 to 0.021 | 0.045 |
+| `stream_change_max` | the longest tick from a streamed piece of 290 objects joining, then leaving, until its navmesh is settled, the load on a worker (the bench's row also holds the drawing) | 0.25 to 0.32 | 0.8 |
 
 - **Read** is the range over ten runs in a 4-vCPU container, idle and loaded. A budget is about 3× the
   usual reading, so noise passes and only a larger regression fails; a smaller one is
