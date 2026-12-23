@@ -7,7 +7,7 @@ use rusty_components::{BlendMode, MaterialAsset, UvMapping};
 use rusty_scene::rules::material::{uv_st, world_scale};
 
 use super::input::BakeMesh;
-use super::maps::AlphaMap;
+use super::maps::{AlphaMap, Clip};
 
 #[derive(Clone, Debug, Default)]
 pub enum Skin {
@@ -41,6 +41,14 @@ impl Skin {
             Self::Solid | Self::Cut(_) => 0.0,
         }
     }
+
+    /// The share its map leaves.
+    pub(super) fn left(&self) -> f32 {
+        match self {
+            Self::Cut(cut) => cut.clip().map_or(1.0, |c| c.share()),
+            Self::Solid | Self::Pane { .. } => 1.0,
+        }
+    }
 }
 
 /// The light one crossing leaves: tinted by the surface's colour as far as it covers.
@@ -67,6 +75,12 @@ impl Cutout {
             st: uv_st(m),
             scale: world_scale(m),
         }
+    }
+
+    pub(super) fn clip(&self) -> Option<Clip> {
+        let map = self.map.clone()?;
+        let cutoff = self.cutoff;
+        Some(Clip { map, cutoff })
     }
 
     pub(super) fn opens(&self, mesh: &BakeMesh) -> bool {
@@ -98,7 +112,7 @@ impl Cutout {
     }
 }
 
-/// A Cutout run's triangle: at each corner, where its map is read and the vertex colour's alpha.
+/// A Cutout run's triangle: at each corner, its map's UV and the vertex alpha.
 #[derive(Clone, Debug)]
 pub struct CutTri {
     pub corners: [Vec3; 3],
@@ -127,7 +141,7 @@ impl CutTri {
         })
     }
 
-    /// Whether the point `u` along its first edge and `v` along its second is a hole.
+    /// Whether the point `u` along its first edge, `v` along its second is a hole.
     pub(super) fn open(&self, u: f32, v: f32) -> bool {
         let [a, b, c] = self.corners;
         let at = a * (1.0 - u - v) + b * u + c * v;

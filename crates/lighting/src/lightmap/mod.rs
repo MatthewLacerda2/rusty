@@ -45,7 +45,7 @@ pub use gather::UnreadScene;
 pub use input::{BakeLight, BakeMesh, BakeRun, BakeScene, LightShape};
 pub use lights::area::AreaShape;
 pub use lights::{assign_channels, taken_lights, MaskChannels, TakenLights, MASK_CHANNELS};
-pub use maps::{AlphaMap, MapAverage, MapEncoding, MapReads};
+pub use maps::{AlphaMap, Clip, KeptAverage, MapAverage, MapEncoding, MapReads};
 pub use pages::{colour_page, direction_levels, direction_page, level_count, levels, mask_levels};
 pub use probe::{bake_probes, ProbeLight};
 // Test hooks.
@@ -121,6 +121,8 @@ mod pages_tests;
 mod pane_seen_tests;
 #[cfg(test)]
 mod pane_tests;
+#[cfg(test)]
+mod pane_thin_tests;
 #[cfg(test)]
 mod pass_tests;
 #[cfg(test)]

@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 use std::fmt;
-use std::hash::Hash;
+use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use glam::{Vec2, Vec3};
@@ -20,23 +20,65 @@ pub enum MapEncoding {
 
 pub type MapAverage<'a> = dyn Fn(&MapRef, MapEncoding) -> Option<Vec3> + 'a;
 
-pub(super) type AlphaOf<'a> = dyn Fn(&MapRef) -> Option<Arc<AlphaMap>> + 'a;
-
 /// How a bake reads a map's pixels; one it cannot read is white.
 #[derive(Clone, Copy)]
 pub struct MapReads<'a> {
     pub average: &'a MapAverage<'a>,
-    pub alpha: &'a dyn Fn(&MapRef) -> Option<AlphaMap>,
+    pub alpha: &'a dyn Fn(&MapRef) -> Option<Arc<AlphaMap>>,
+    /// Over what a Cutout leaves, `None` for nothing.
+    pub kept: &'a KeptAverage<'a>,
+}
+
+pub type KeptAverage<'a> = dyn Fn(&MapRef, MapEncoding, &Clip) -> Option<Vec3> + 'a;
+
+/// A Cutout's clipping but vertex alpha.
+#[derive(Clone, Debug)]
+pub struct Clip {
+    pub map: Arc<AlphaMap>,
+    pub cutoff: f32,
+}
+
+/// A key: the same map, not an equal one.
+impl PartialEq for Clip {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.map, &other.map) && self.cutoff.to_bits() == other.cutoff.to_bits()
+    }
+}
+
+impl Eq for Clip {}
+
+impl Hash for Clip {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        (Arc::as_ptr(&self.map), self.cutoff.to_bits()).hash(state);
+    }
+}
+
+impl Clip {
+    /// Of any map, `w` by `h`.
+    pub fn keeps(&self, (x, y): (u32, u32), (w, h): (u32, u32)) -> bool {
+        let centre = |i: u32, side: u32| (i as f32 + 0.5) / side as f32;
+        let open = self.map.at(Vec2::new(centre(x, w), centre(y, h))) < self.cutoff;
+        !open
+    }
+
+    pub(super) fn share(&self) -> f32 {
+        let open = |a: &&u8| f32::from(**a) / 255.0 < self.cutoff;
+        let texels = &self.map.texels;
+        1.0 - texels.iter().filter(open).count() as f32 / texels.len().max(1) as f32
+    }
 }
 
 impl<'a> MapReads<'a> {
     pub fn averages(average: &'a MapAverage<'a>) -> Self {
-        let alpha = &|_: &MapRef| None;
-        Self { average, alpha }
+        Self {
+            average,
+            alpha: &|_| None,
+            kept: &|_, _, _| None,
+        }
     }
 }
 
-/// `read`, called once a key.
+/// `read` once a key.
 pub(super) fn once<K: Clone + Eq + Hash, V: Clone>(read: impl Fn(&K) -> V) -> impl Fn(&K) -> V {
     let cache = RefCell::new(Map::default());
     move |key: &K| {
@@ -58,7 +100,7 @@ pub struct AlphaMap {
     pub texels: Vec<u8>,
 }
 
-/// Texels a side: a larger map keeps evenly spaced ones, so its holes keep their share.
+/// Texels a side: a larger map keeps evenly spaced ones, its holes their share.
 const MAX_SIDE: u32 = 1024;
 
 /// Its texels hashed: a bake's report prints every run.

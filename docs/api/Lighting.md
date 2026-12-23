@@ -593,7 +593,8 @@ lighting settings (above), whose defaults are the ones listed here.
   bounces its material's colour as one average per material: the base colour times its
   base-colour map's average, darkened by its occlusion map's average at its
   `OcclusionStrength` ([`Material`](Material.md)), so a recess's shade bakes the same
-  bounce whether the albedo or the occlusion map carries it. A mesh's vertex colours
+  bounce whether the albedo or the occlusion map carries it. A `Cutout`'s averages leave out the
+  texels its base map clips. A mesh's vertex colours
   multiply that average where a ray lands, not averaged; their alpha is not read. A mesh at
   Scale In Lightmap `0` (below) gets no lightmap and reads the light probes. Dynamic objects keep
   the light probes; bake those with `Lighting.Bake()` so both read the same lights.

@@ -1,6 +1,7 @@
 //! What a material's render mode, alpha and maps make of a run.
 
 use std::cell::Cell;
+use std::sync::Arc;
 
 use glam::Vec3;
 
@@ -17,14 +18,14 @@ fn average(_: &MapRef, encoding: MapEncoding) -> Option<Vec3> {
 }
 
 /// `holes.png` has some, `solid.png` none, and any other cannot be read.
-fn alpha(map: &MapRef) -> Option<AlphaMap> {
+fn alpha(map: &MapRef) -> Option<Arc<AlphaMap>> {
     let least = match map.as_str() {
         "holes.png" => 0,
         "solid.png" => 200,
         _ => return None,
     };
     let at = move |x, _| if x == 0 { least } else { 255 };
-    Some(AlphaMap::new((4, 4), WrapMode::Repeat, at))
+    Some(Arc::new(AlphaMap::new((4, 4), WrapMode::Repeat, at)))
 }
 
 /// The run `under` draws, `over` layered on it.
@@ -40,6 +41,7 @@ fn layers(under: MaterialAsset, over: Option<MaterialAsset>) -> BakeRun {
     let maps = MapReads {
         average: &average,
         alpha: &alpha,
+        kept: &|_, _, _| Some(Vec3::splat(0.25)),
     };
     BakeScene::gather_with(&scene, maps).meshes[0].runs[1].clone()
 }
@@ -115,6 +117,32 @@ fn of_two_layers_the_more_solid_one_decides() {
     for (a, b) in [(0.3, 0.7), (0.7, 0.3)] {
         let run = layers(pane(a), Some(pane(b)));
         assert!((run.skin.opacity() - 0.7).abs() < 1e-6, "{run:?}");
+    }
+}
+
+/// A quarter of `holes.png` is clipped. The rays leave out that area themselves.
+#[test]
+fn a_cutout_is_as_bright_as_what_is_left_of_its_maps() {
+    let glowing = |map| MaterialAsset {
+        emissive: [4.0; 3],
+        emissive_map: Some("glow.png".into()),
+        ..cutout(Some(map))
+    };
+    let cut = layers(glowing("holes.png"), None);
+    assert_eq!((cut.albedo.x, cut.emissive.x), (0.25, 1.0), "{cut:?}");
+    let whole = layers(glowing("unreadable.png"), None);
+    assert_eq!(
+        (whole.albedo.x, whole.emissive.x),
+        (1.0, 4.0),
+        "a map without an alpha is read whole"
+    );
+    let wall = MaterialAsset::default;
+    for (under, over) in [
+        (wall(), glowing("holes.png")),
+        (glowing("holes.png"), wall()),
+    ] {
+        let run = layers(under, Some(over));
+        assert_eq!(run.emissive.x, 0.75, "on a solid layer: {run:?}");
     }
 }
 

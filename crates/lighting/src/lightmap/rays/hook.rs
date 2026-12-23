@@ -6,10 +6,10 @@ use super::super::input::BakeScene;
 use super::Rays;
 
 #[doc(hidden)]
-pub type CastAnswer = (Option<(usize, f32)>, bool, bool);
+pub type CastAnswer = (Option<(usize, f32)>, bool, bool, f32);
 
 /// Per ray (origin, direction, `t_min`, `t_max`): the closest seen triangle and its distance,
-/// and whether a blocking triangle and a seen one stand in the way.
+/// whether a blocking triangle and a seen one stand in the way, and the red the panes leave.
 #[doc(hidden)]
 pub fn cast(scene: &BakeScene, rays: &[(Vec3, Vec3, f32, f32)]) -> Vec<CastAnswer> {
     let rays_of = Rays::of(scene);
@@ -22,7 +22,7 @@ pub fn cast(scene: &BakeScene, rays: &[(Vec3, Vec3, f32, f32)]) -> Vec<CastAnswe
         let range = (t_min, t_max);
         let blocked = rays_of.occluded_by(o, d, range, |i| rays_of.tris[i].blocks);
         let hidden = rays_of.occluded_by(o, d, range, |i| rays_of.tris[i].seen);
-        (closest, blocked, hidden)
+        (closest, blocked, hidden, rays_of.filtered(o, d, range).x)
     };
     rays.iter().map(one).collect()
 }

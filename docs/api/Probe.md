@@ -94,7 +94,8 @@ bright (one past what a float holds is dropped, never spread through the SH).
   colour), `(1 - a) × lerp(white, c, a)` of it comes through. So a pane at `alpha` 0 is
   clear, one at 1 stops everything, and red glass between throws red light. `"Multiply"`
   only tints (`lerp(white, c, a)`) and `"Additive"` takes nothing, as they draw. Each surface
-  crossed counts, whichever side it is met on: a closed glass box tints twice. A shadowmask
+  crossed counts, whichever side it is met on: a closed glass box tints twice, however thin
+  or far (faces laid on each other, within 0.01 mm or a millionth of the distance, count once). A shadowmask
   holds one number a light, so there a pane dims without its colour. `transmittance_color`
   and refraction are not read. The mesh's `ShadowCasting` decides as for a solid one: `Off`
   tints no lamp's light, `ShadowsOnly` nothing else.
@@ -102,7 +103,9 @@ bright (one past what a float holds is dropped, never spread through the SH).
   vertex alpha) is below `alpha_cutoff`, and what is left blocks, bounces and emits. The map
   is read as the renderer places it (tiling, offset, world mapping, `wrapMode`), one texel a
   ray, a map larger than 1024 texels a side at 1024 evenly spaced ones, and `"Triplanar"`
-  by the one projection each triangle leans to most. A base map that cannot be read is solid.
+  by the one projection each triangle leans to most. What is left bounces and emits the
+  average of its maps where the base map's own alpha keeps them, so black under the holes
+  dims nothing. A base map that cannot be read is solid.
 - **`render_face` decides which side of a surface the rays see:** `Front` and `Back` bounce
   and emit on the side they draw, `Both` on either, as Unity's *Double Sided Global
   Illumination*. The side nothing draws reads black, and still blocks light.

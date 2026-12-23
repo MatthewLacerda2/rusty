@@ -33,6 +33,21 @@ fn gpu_a_pane_tints_the_light_as_the_cpus() {
     alike("faded", &clear, &with(faded), (false, true));
 }
 
+/// Half a millimetre thick, and a sheet backed by its own reverse.
+#[test]
+fn gpu_a_closed_pane_tints_on_both_its_faces_as_the_cpus() {
+    let one = with(pane(0.6, false));
+    let mut closed = one.clone();
+    let mut other = pane(0.6, false);
+    other.indices.chunks_exact_mut(3).for_each(|t| t.swap(1, 2));
+    let mut backed = one.clone();
+    backed.meshes.push(other.clone());
+    other.positions.iter_mut().for_each(|p| p.y += 5e-4);
+    closed.meshes.push(other);
+    alike("closed", &one, &closed, (false, true));
+    alike("backed", &closed, &backed, (false, true));
+}
+
 #[test]
 fn gpu_a_pane_before_a_glowing_one_tints_it_as_the_cpus() {
     let mut lit = with(pane(0.0, false));

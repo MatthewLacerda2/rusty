@@ -54,6 +54,25 @@ fn a_maps_alpha_is_read_raw_texel_by_texel_under_its_import_wrap() {
     assert!(texture_alpha(&"/nonexistent/rusty/fence.png".into()).is_none());
 }
 
+/// The emissive map is twice the base map's width: texels match by place, not by index.
+#[test]
+fn a_cutouts_maps_average_only_the_texels_it_keeps() {
+    let base = png("kept_base", &[[9, 9, 9, 0], [9, 9, 9, 200]], 2);
+    let clip = |cutoff| Clip {
+        map: texture_alpha(&base.as_str().into()).expect("a PNG"),
+        cutoff,
+    };
+    let [black, white] = [[0, 0, 0, 255], [255; 4]];
+    let sign = png("kept_sign", &[white, black, black, white], 2);
+    let read = |cutoff| texture_kept(&sign.as_str().into(), MapEncoding::Colour, &clip(cutoff));
+    assert_eq!(read(0.5), Some(Vec3::splat(0.5)));
+    let lit = png("kept_lit", &[black, black, white, white], 2);
+    let read = |cutoff| texture_kept(&lit.as_str().into(), MapEncoding::Colour, &clip(cutoff));
+    assert_eq!(read(0.5), Some(Vec3::ONE), "black under the holes only");
+    assert_eq!(read(0.0), Some(Vec3::splat(0.5)), "nothing clipped");
+    assert_eq!(read(1.0), None, "nothing left");
+}
+
 #[test]
 fn an_unreadable_texture_has_no_average() {
     assert_eq!(

@@ -9,7 +9,7 @@ use rusty_components::ShadowCasting;
 use rusty_lighting::lightmap::{cast, triangles, BakeMesh, BakeRun, BakeScene};
 
 /// One quad, one run.
-fn quad(c: [Vec3; 4], casting: ShadowCasting, albedo: f32) -> BakeMesh {
+pub(super) fn quad(c: [Vec3; 4], casting: ShadowCasting, albedo: f32) -> BakeMesh {
     let n = (c[1] - c[0]).cross(c[2] - c[0]).normalize();
     BakeMesh {
         positions: c.to_vec(),
