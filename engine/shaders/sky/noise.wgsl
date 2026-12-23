@@ -3,22 +3,18 @@
 
 #define_import_path sky::noise
 
-fn sky_hash(p: vec2<f32>) -> f32 {
-    // Deterministic 2D -> 1D hash in [0, 1). No engine RNG: this is the platform
-    // (render) layer, and the result is a pure function of direction.
-    let h = dot(p, vec2<f32>(127.1, 311.7));
-    return fract(sin(h) * 43758.5453);
-}
+#import hash::cell_hash
 
 fn sky_value_noise(p: vec2<f32>) -> f32 {
-    let i = floor(p);
-    let f = fract(p);
+    let base = floor(p);
+    let i = vec2<i32>(base);
+    let f = p - base;
     // Smoothstep interpolation weights for C1-continuous cells.
     let u = f * f * (3.0 - 2.0 * f);
-    let a = sky_hash(i + vec2<f32>(0.0, 0.0));
-    let b = sky_hash(i + vec2<f32>(1.0, 0.0));
-    let c = sky_hash(i + vec2<f32>(0.0, 1.0));
-    let d = sky_hash(i + vec2<f32>(1.0, 1.0));
+    let a = cell_hash(i + vec2<i32>(0, 0));
+    let b = cell_hash(i + vec2<i32>(1, 0));
+    let c = cell_hash(i + vec2<i32>(0, 1));
+    let d = cell_hash(i + vec2<i32>(1, 1));
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 

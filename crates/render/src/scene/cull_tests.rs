@@ -37,7 +37,8 @@ fn walk(r: &Renderer, scene: &Scene, rs: &RenderScene, view: &ViewCull) -> (Vec<
             culls.size_culled += 1;
             continue;
         }
-        if row.as_ref().is_some_and(|row| rs.occlusion.hides(row, id)) {
+        let hides = |row| rs.occlusion.hides(row, id) && !object.outside_pvs();
+        if row.as_ref().is_some_and(hides) {
             culls.occluded += 1;
             continue;
         }

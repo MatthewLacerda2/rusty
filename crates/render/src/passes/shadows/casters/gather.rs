@@ -56,7 +56,7 @@ impl ShadowRenderer {
                     caster,
                     bounds,
                     small,
-                    two_sided,
+                    outside_pvs: two_sided || object.outside_pvs(),
                 });
             }
         }

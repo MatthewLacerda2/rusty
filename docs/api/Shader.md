@@ -119,7 +119,7 @@ assembles byte-identical WGSL.
   unchanged — same `VertexInput`, the `LightingUniforms`, the per-draw group's `draw`
   and material record, the material group's maps, and `vs_main`/`fs_main` entry points); each colour block restyles
   the shaded color before the final write. The vertex stage is the standard one
-  too, unless a **vertex-stage** block (`vertex_waves`, below) moves the vertices.
+  too, unless a **vertex-stage** block (`plant_sway`, `vertex_waves`, below) moves the vertices.
   The bind groups: global 0, the material 1, the pass's scene inputs (shadows, AO,
   the opaque copy) 2, the per-draw group 3 (last, as it changes every draw). The
   per-draw group is the instanced layout (#470): the small per-draw `draw` uniform (its
@@ -245,7 +245,15 @@ into the lit color; postfx blocks grade the sampled scene color.
   swells; toward 1 the crests pinch (Gerstner), the surface sliding toward them.
   World space, so neighbouring meshes join without seams. It needs vertices to move:
   a `Plane` with `subdivisions` ([`Scene.md`](Scene.md)), or a grid from Blender.
-  See *Moving the vertices* below).
+  See *Moving the vertices* below);
+  `plant_sway {strength* = 0.03, speed = 0.3, direction = {1, 0.3}}` (a
+  **vertex-stage** block: a tree, a bush or a reed swaying on one sine. A vertex leans
+  `strength` metres to each side per metre it stands above its object's **origin**, so
+  the root is still, the top moves most, and one strength suits a bush and a tree;
+  `speed` is sways per game second, `direction` the world XZ line it sways along.
+  Each object is out of step with the ones around it, from its position, in a pattern
+  that repeats every 1024 m, so a floating-origin shift changes no pose. Nothing is
+  authored in the mesh but its origin, at the root. See *Moving the vertices* below).
   Sampling the material's **mask** texture (see *Extra textures* below):
   `dissolve {amount*, edge_width = 0.05, edge_color* = 1, tiling = 1}` (fragments
   whose mask is below `amount` are cut away, a band `edge_width` wide above it
@@ -401,12 +409,12 @@ the shared ones.
 
 ### Moving the vertices
 
-A **vertex-stage** block (`vertex_waves`, #1524) moves each vertex's world
+A **vertex-stage** block (`plant_sway`, `vertex_waves`) moves each vertex's world
 position, normal and tangent in every stage that draws the mesh: the colour pass,
 the depth prepass (so SSAO and the depth the colour pass tests agree), the shadow
-casters (the shadow follows the swell) and the motion vectors, which move it again
-at last frame's game time, so moving water writes its own motion instead of
-smearing. It runs on game time, so it is still in edit mode and while paused.
+casters (the shadow follows the swell or the tree) and the motion vectors, which move it again
+at last frame's game time, so moving water or leaves write their own motion instead
+of smearing. It runs on game time, so it is still in edit mode and while paused.
 
 ```lua no-run
 local pool = Scene.CreateEntity("PoolWater", "Plane")
@@ -423,10 +431,29 @@ A **Static** moving surface still casts a moving shadow: a variant that moves it
 vertices is drawn in the dynamic shadow sweep every frame, as a cutting one is,
 never frozen into the cached static map. What a bake captures stays as modelled:
 the lightmap baker sees the flat mesh, and a reflection probe captures the surface
-at the moment it was baked. Frustum culling uses the mesh's bounds as modelled too,
-so keep `amplitude` small against the mesh's size (swells, not towers). A second scrolling normal-map layer
+at the moment it was baked. It is drawing only: colliders, raycasts and scripts see the
+mesh where it was modelled. Culling, a camera's and a light's, widens a `plant_sway`
+object's bounds by what its strength may lean it (a skinned mesh keeps its posed
+bounds), and the baked occlusion never hides one while its strength is not 0, so a level
+of static trees is culled by its walls only where the wind is still; `vertex_waves` is culled by the mesh's bounds as modelled, so keep `amplitude`
+small against the mesh's size (swells, not towers). A second scrolling normal-map layer
 is not a block: blocks restyle the colour, move the UVs or move the vertex, and a
 blended second normal sample is none of those.
+
+A tree is its trunk and its leaves: give both materials the shader, with the same
+params, and both meshes one origin at the root (two slots of one mesh, or a child at
+the parent's position), and they sway as one. The test game `grove` is a wood of them.
+
+```lua no-run
+Shader.Bake({ pass = "surface", name = "plant",
+              blocks = { { id = "plant_sway", params = { speed = 0.25 } } } })
+Material.DefineAsset("bark", { base_color = {0.3, 0.2, 0.1}, shader = "plant" })
+Material.DefineAsset("leaves", { base_color_map = leaves, render_mode = "Cutout", render_face = "Both",
+                                 transmission = 0.5, shader = "plant" })
+for _, asset in ipairs({ "bark", "leaves" }) do   -- the wind rises, live
+  Material.SetAssetShaderParam(asset, "plant_sway.strength", 0.08)
+end
+```
 
 Example — bake a stylized surface variant and load it by name:
 
