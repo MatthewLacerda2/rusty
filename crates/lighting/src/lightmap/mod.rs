@@ -15,6 +15,7 @@ mod input;
 mod lights;
 mod maps;
 mod pages;
+mod paint;
 mod probe;
 mod progress;
 mod raster;
@@ -47,6 +48,7 @@ pub use lights::area::AreaShape;
 pub use lights::{assign_channels, taken_lights, MaskChannels, TakenLights, MASK_CHANNELS};
 pub use maps::{AlphaMap, Clip, KeptAverage, MapAverage, MapEncoding, MapReads};
 pub use pages::{colour_page, direction_levels, direction_page, level_count, levels, mask_levels};
+pub use paint::{sample_count, Corner, Drawn, Paint, Sheet};
 pub use probe::{bake_probes, ProbeLight};
 // Test hooks.
 #[doc(hidden)]
@@ -86,6 +88,8 @@ mod buried_tests;
 #[cfg(test)]
 mod casting_tests;
 #[cfg(test)]
+mod coat_tests;
+#[cfg(test)]
 mod coverage_tests;
 #[cfg(test)]
 mod cutout_tests;
@@ -117,6 +121,8 @@ mod order_tests;
 mod pages_bc_tests;
 #[cfg(test)]
 mod pages_tests;
+#[cfg(test)]
+mod painted_tests;
 #[cfg(test)]
 mod pane_seen_tests;
 #[cfg(test)]

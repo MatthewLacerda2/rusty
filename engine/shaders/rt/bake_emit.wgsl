@@ -7,6 +7,7 @@
 
 #import rt::bake::bake_runs
 #import rt::bake_cut::{cut_open, CUT_NONE}
+#import rt::bake_paint::{paint_emission, PAINT_NONE}
 #import rt::bake_light::{bake_luminance, LAMP_EMIT_OFFSET}
 #import lighting::ambient::poles_incoming
 #import lighting::falloff::FALLOFF_EPSILON_SQ
@@ -131,6 +132,15 @@ fn emitter_pdf(k: u32, d: f32, cos_emit: f32) -> f32 {
     return select(0.0, d * d / (cos_emit * emitters[k].area), cos_emit > 0.0);
 }
 
+// `Emitter::radiance`.
+fn emitter_radiance(k: u32, nth: u32, bary: vec2<f32>) -> vec3<f32> {
+    let paint = bake_runs[emitters[k].run].paint;
+    if paint != PAINT_NONE {
+        return paint_emission(paint, nth, bary);
+    }
+    return emitters[k].radiance;
+}
+
 // `ok` false where nothing arrives; `lit` already scaled by both cosines and the distance.
 struct Emitted {
     ok: bool,
@@ -182,5 +192,5 @@ fn emitter_arrival(k: u32, point: vec3<f32>, normal: vec3<f32>, u: vec3<f32>) ->
         return none;
     }
     let scale = cos_emit * cos_recv * e.area / max(d * d, FALLOFF_EPSILON_SQ);
-    return Emitted(true, dir, d, e.radiance * scale, emitter_pdf(k, d, cos_emit));
+    return Emitted(true, dir, d, emitter_radiance(k, t.nth, vec2<f32>(s, r)) * scale, emitter_pdf(k, d, cos_emit));
 }

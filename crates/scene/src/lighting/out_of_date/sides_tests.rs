@@ -98,3 +98,30 @@ fn a_cutouts_holes_moved_since_the_bake_report_its_mesh_changed() {
         assert_eq!(whats(&scene) == changed, read, "{mode:?} alpha");
     }
 }
+
+#[test]
+fn a_surface_shader_changed_since_the_bake_reports_its_mesh_changed() {
+    let (mut scene, [floor, ..]) = baked();
+    let changed = [row(ChangeKind::Mesh, "Floor", "changed")];
+    type Edit = fn(&mut MaterialAsset);
+    let values: [Edit; 3] = [
+        |m| drop(m.shader_params.insert("tint.color".into(), vec![1.0; 3])),
+        |m| drop(m.shader_textures.insert("mask".into(), "m.png".into())),
+        |m| m.tiling = [3.0, 1.0],
+    ];
+    for shader in [None, Some("neon".to_string())] {
+        scene.materials.get_mut("stone").unwrap().shader = shader.clone();
+        assert_eq!(whats(&scene) == changed, shader.is_some());
+        bake(&mut scene);
+        for edit in values {
+            let was = scene.materials["stone"].clone();
+            edit(scene.materials.get_mut("stone").unwrap());
+            assert_eq!(whats(&scene) == changed, shader.is_some());
+            *scene.materials.get_mut("stone").unwrap() = was;
+        }
+        let mut vertices = scene.world.mesh(floor).unwrap().vertices.to_vec();
+        vertices[0].tex_coords[0] += 0.25;
+        remesh(&mut scene, floor, &vertices);
+        assert_eq!(whats(&scene) == changed, shader.is_some(), "UV");
+    }
+}

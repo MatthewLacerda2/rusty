@@ -6,7 +6,7 @@
 #import rt::bake::{bake_header, bake_nodes, bake_tris, bake_enters, bake_triangle, bake_face_of, bake_point_of, bake_run_of, bake_side, BAKE_GLOWS, BAKE_NONE, BAKE_PI, BAKE_STACK, BakeHit}
 #import rt::bake_light::LAMP_EMIT_OFFSET
 #import rt::bake_area::BAKE_T_MIN
-#import rt::bake_emit::{emitters, emitter_pdf, EMIT_TWO_SIDED}
+#import rt::bake_emit::{emitters, emitter_pdf, emitter_radiance, EMIT_TWO_SIDED}
 #import rt::bake_pane::pane_filtered
 #import rt::bake_nee::{emitter_chance, balance}
 
@@ -21,7 +21,8 @@ struct Last {
 // `Tracer::glow`: what a bounce ray sees of the emitter it lands on, weighed against the
 // chance the last next event had of picking it.
 fn glow(hit: BakeHit, last: Last, dir: vec3<f32>) -> vec3<f32> {
-    let k = bake_run_of(hit).emitter;
+    let run = bake_run_of(hit);
+    let k = run.emitter;
     if k == BAKE_NONE {
         return vec3<f32>(0.0);
     }
@@ -32,7 +33,7 @@ fn glow(hit: BakeHit, last: Last, dir: vec3<f32>) -> vec3<f32> {
     let cos_emit = select(front, abs(front), (emitters[k].flags & EMIT_TWO_SIDED) != 0u);
     let chance = emitter_chance(k, last.point, last.normal, last.total, last.with_emitters);
     let light = chance * emitter_pdf(k, distance(bake_point_of(hit), last.point), cos_emit);
-    return emitters[k].radiance * balance(dot(last.normal, dir) / BAKE_PI, light);
+    return emitter_radiance(k, bake_tris[hit.at].tri - run.first, hit.bary) * balance(dot(last.normal, dir) / BAKE_PI, light);
 }
 
 // `Tracer::crossed`: the glow of each such emitter from `origin` to a little past `reach`, the

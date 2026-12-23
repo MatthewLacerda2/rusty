@@ -2,6 +2,7 @@
 
 use super::super::super::build::Node;
 use super::super::cuts::Cuts;
+use super::super::paints;
 use super::super::{BakeRunData, BakeTri, Corner};
 use super::gather::paths::PathTexel;
 use super::lamps::Lamp;
@@ -45,10 +46,10 @@ impl VramEstimate {
         let lamps: Vec<Lamp> = scene.lights.iter().map(|l| Lamp::of(l, true)).collect();
         let chunk = MAX_CHUNK as u64;
         let one = |n: u64, one: usize| n * one as u64;
-        let cuts = Cuts::bytes(scene);
+        let cuts = Cuts::bytes(scene) + paints::bytes(scene);
         let buffers = [
             ("triangles", one(tris, size_of::<BakeTri>())),
-            ("cutout maps", cuts),
+            ("cutout maps and shader colours", cuts),
             ("material runs", one(runs, size_of::<BakeRunData>())),
             ("lights", one(lamps.len() as u64, size_of::<Lamp>())),
             ("emitters", one(emitters, size_of::<Emitter>())),
