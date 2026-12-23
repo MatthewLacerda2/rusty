@@ -25,7 +25,6 @@ pub fn bench(
     settings: ProjectSettings,
     out_dir: &Path,
     opts: Options,
-    ticks: u32,
     extra: &Extra,
 ) -> Result<SceneReport, String> {
     if !root.join(WALK_SCRIPT).is_file() {
@@ -41,7 +40,7 @@ pub fn bench(
         harness.render_frame();
     }
     let reset = crate::memory::reset_rss_peak();
-    let mut report = walk(&mut harness, ticks);
+    let mut report = walk(&mut harness, opts.frames);
     report.scene = scene.to_string();
     report.size = opts.size;
     report.set.clone_from(&extra.set);

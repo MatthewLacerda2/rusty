@@ -192,8 +192,10 @@ fn walk_one(run: &Run, scene: &str, key: String) {
         scene,
         opened.settings,
         &run.out,
-        run.opts,
-        run.walk.unwrap_or_default(),
+        Options {
+            frames: run.walk.unwrap_or_default(),
+            ..run.opts
+        },
         &extra,
     );
     if let Err(e) = done {

@@ -79,10 +79,11 @@ fn gpu_a_walk_says_its_overrides_and_compares_with_the_walk_in_the_baseline() {
         let opts = Options {
             size: (64, 36),
             warm: false,
+            frames: 4,
             ..Options::default()
         };
         let (root, out) = (dir.join("project"), dir.join(out));
-        bench(&root, "city", Default::default(), &out, opts, 4, extra).unwrap()
+        bench(&root, "city", Default::default(), &out, opts, extra).unwrap()
     };
 
     run("kept", &Extra::default());
