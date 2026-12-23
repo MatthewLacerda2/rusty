@@ -15,6 +15,7 @@ pub const MODULES: &[&str] = &[
     "fullscreen.wgsl",
     "lighting/screen_space.wgsl",
     "numeric.wgsl",
+    "hash.wgsl",
     "postfx/ycocg.wgsl",
     "postfx/taa_flicker.wgsl",
     "postfx/taa/io.wgsl",

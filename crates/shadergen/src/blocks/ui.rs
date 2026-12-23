@@ -50,7 +50,7 @@ pub const BLOCKS: &[Block] = &[
         id: "noise_flicker",
         desc: "The whole graphic flickers dimmer by up to `strength`, re-rolled `rate` times a second.",
         params: &[Param::live("strength", 0.35, 1), Param::baked("rate", 24.0, 1)],
-        helper: "fn ui_noise_flicker(c: vec4<f32>, in: VertexOut, f: UiFrag, strength: f32, rate: f32) -> vec4<f32> {\n    let n = ui_hash(vec2<f32>(floor(f.time * rate), 3.1));\n    return c * (1.0 - clamp(strength, 0.0, 1.0) * n);\n}",
+        helper: "fn ui_noise_flicker(c: vec4<f32>, in: VertexOut, f: UiFrag, strength: f32, rate: f32) -> vec4<f32> {\n    let n = ui_hash(vec2<f32>(floor(f.time * rate), 3.0));\n    return c * (1.0 - clamp(strength, 0.0, 1.0) * n);\n}",
         call: "ui_noise_flicker({prev}, in, f{args})",
         textures: &[],
         stage: Stage::Color,

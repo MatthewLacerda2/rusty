@@ -1,4 +1,4 @@
-//! Both skies run in one probe on one adapter, so the drivers' differing `sin` rounding cancels.
+//! Both skies run in one probe on one adapter, so a driver's rounding cancels.
 
 use glam::Vec3;
 
