@@ -123,7 +123,8 @@ impl Renderer {
         }
         let seen = std::mem::take(&mut self.streaming.seen);
         let active = self.streams_textures();
-        self.install_reads();
+        let mut copies = shrink::Copies::default();
+        self.install_reads(&mut copies);
         self.streaming
             .given_up
             .retain(|_, of| of.strong_count() > 0);
@@ -158,11 +159,14 @@ impl Renderer {
             .collect();
         for ((map, candidate), target) in maps.iter().zip(&candidates).zip(plan.targets) {
             match target.cmp(&candidate.dropped) {
-                std::cmp::Ordering::Greater => self.drop_levels(map, target - candidate.dropped),
+                std::cmp::Ordering::Greater => {
+                    self.drop_levels(&mut copies, map, target - candidate.dropped)
+                }
                 std::cmp::Ordering::Less => upgrades.push((candidate.pixels, map, target)),
                 std::cmp::Ordering::Equal => {}
             }
         }
+        copies.submit(&self.queue);
         upgrades.sort_by(|a, b| b.0.unwrap_or(0.0).total_cmp(&a.0.unwrap_or(0.0)));
         for (_, map, target) in upgrades {
             self.ask_read(map, target);
@@ -225,12 +229,12 @@ impl Renderer {
         }
     }
 
-    fn drop_levels(&mut self, map: &MapRef, by: u32) {
+    fn drop_levels(&mut self, copies: &mut shrink::Copies, map: &MapRef, by: u32) {
         let Some(tex) = self.gpu_textures.get(map) else {
             return;
         };
         let gave_up = self.gave_up_on(map, tex);
-        let made = self.shrunk(tex, by);
+        let made = self.shrunk(copies, tex, by);
         self.streaming.shrinks += 1;
         self.replace_texture(map, made);
         if let Some(now) = gave_up.then(|| self.gpu_textures.get(map)).flatten() {

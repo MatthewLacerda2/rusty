@@ -1403,8 +1403,9 @@ simulation never sees which levels are resident, so determinism is untouched.
   levels the read skips, so streaming's own peak is about four of the largest such
   decodes. Nothing else outlives a read or a shrink: on lavapipe, 180 re-reads of
   1024² images left the heap in use within 1 MiB of where it was once none was in
-  flight. What a GPU's driver keeps of its own per texture is not covered by that.
-  Freed, a decode goes back to the system: every renderer pins glibc's mmap
+  flight. The GPU's driver keeps no memory per texture re-made, but NVIDIA's keeps
+  about 2 MB per command buffer the renderer ever had in flight at once, so a frame's
+  shrinks all go out in one. Freed, a decode goes back to the system: every renderer pins glibc's mmap
   threshold at 128 KiB (`rusty_render::return_large_frees`), which glibc otherwise
   raises to the largest block freed so far and keeps later ones in its heap. On
   lavapipe, 18 reads of three 2048² images left the heap holding 48 MiB more freed
