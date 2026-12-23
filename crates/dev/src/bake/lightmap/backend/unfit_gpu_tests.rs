@@ -3,6 +3,7 @@
 
 use super::gpu_tests::{adapter, blocking, job, on};
 use super::pretend::{self, busy_gpu, Pretend};
+use crate::bake::denoise::{self, device::DeviceKind};
 use crate::bake::lightmap::fits::{here, Held};
 use crate::bake::lightmap::tests::{scene, scene_path};
 use crate::bake::lightmap::{
@@ -88,11 +89,21 @@ fn gpu_with_no_mesh_to_lightmap_a_busy_gpu_refuses_nothing() {
 }
 
 #[test]
-fn gpu_the_estimate_counts_the_denoiser_only_under_oidn() {
-    if !busy_gpu() {
+fn gpu_the_estimate_counts_the_denoiser_only_where_oidn_takes_the_gpu() {
+    if !busy_gpu() || denoise::available().is_err() {
         return;
     }
-    for (denoiser, counted) in [(Denoiser::Oidn, true), (Denoiser::Filter, false)] {
+    // OIDN's CPU device stands in for a GPU's; none stands in for a CPU-only library.
+    let (gpu, cpu_only): (&[_], &[_]) = (&[DeviceKind::Cpu], &[]);
+    for (denoiser, devices, counted) in [
+        (Denoiser::Oidn, gpu, true),
+        (Denoiser::Oidn, cpu_only, false),
+        (Denoiser::Filter, gpu, false),
+    ] {
+        pretend::set(Pretend {
+            denoiser: Some(devices),
+            ..pretend::now()
+        });
         let settings = BakeSettings {
             denoiser,
             ..on(Lightmapper::Gpu)

@@ -6,7 +6,7 @@ use glam::Vec3;
 
 use super::{DeviceKind, Used};
 use crate::bake::denoise::tests::oidn_or_skip;
-use crate::bake::denoise::Oidn;
+use crate::bake::denoise::{library, Oidn};
 use rusty_lighting::lightmap::{BakeProgress, LightmapDenoiser};
 use rusty_script::scripting::ConsoleLogs;
 
@@ -112,9 +112,25 @@ fn a_bake_begun_again_on_the_cpu_takes_its_denoise_with_it() {
 }
 
 #[test]
-fn the_estimates_row_grows_with_the_page_until_oidn_tiles() {
-    let (small, page, huge) = (super::vram(256), super::vram(1024), super::vram(4096));
-    assert!(super::DEVICE < small && small < page && page < huge);
+fn the_estimates_row_is_what_the_device_holds() {
+    let Some(api) = oidn_or_skip().and_then(|_| library().ok()) else {
+        return;
+    };
+    let row = |side| super::vram(Some(api), &CPU_AS_GPU, side);
     let scratch = (super::ffi::SCRATCH_MB as u64) << 20;
-    assert_eq!(page, super::DEVICE + scratch + 1024 * 1024 * 256);
+    // Two images of 12 bytes a texel beside the scratch, which stops growing once OIDN tiles.
+    for side in [1024, 2048, 4096] {
+        let images = u64::from(side) * u64::from(side) * 24;
+        assert_eq!(row(side), super::DEVICE + scratch + images, "{side}");
+    }
+    assert!(super::DEVICE < row(256) && row(256) < row(1024));
+}
+
+#[test]
+fn with_no_library_or_gpu_device_the_estimate_has_no_row() {
+    assert_eq!(super::vram(None, &CPU_AS_GPU, 4096), 0);
+    let Some(api) = oidn_or_skip().and_then(|_| library().ok()) else {
+        return;
+    };
+    assert_eq!(super::vram(Some(api), &[], 4096), 0);
 }

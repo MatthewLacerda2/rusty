@@ -15,10 +15,12 @@ pub const PER_TEXEL: u64 = 256;
 /// Bytes of scratch per texel an untiled filter takes, until `SCRATCH_MB` tiles it.
 const SCRATCH_PER_TEXEL: u64 = 1200;
 
+pub fn scratch(texels: usize) -> u64 {
+    (texels as u64 * SCRATCH_PER_TEXEL).min(SCRATCH_MB as u64 * (1 << 20))
+}
+
 pub fn cost(texels: usize) -> u64 {
-    let texels = texels as u64;
-    let scratch = (texels * SCRATCH_PER_TEXEL).min(SCRATCH_MB as u64 * (1 << 20));
-    texels * PER_TEXEL + scratch
+    texels as u64 * PER_TEXEL + scratch(texels)
 }
 
 #[derive(Default)]

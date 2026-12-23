@@ -64,6 +64,7 @@ pub(super) const LOST: Pretend = Pretend {
     buffer: None,
     machine: None,
     lose_at: Some(1),
+    denoiser: None,
 };
 
 #[test]

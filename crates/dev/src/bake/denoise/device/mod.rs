@@ -9,10 +9,16 @@ use super::ffi::{self, Api};
 /// The driver's context and the filter's weights, erring high.
 const DEVICE: u64 = 256 << 20;
 
-/// The VRAM estimate's row, the largest chart `side` texels a side.
-pub fn vram(side: u32) -> u64 {
+/// The two FLOAT3 images of `Device::run_copied`.
+const PER_TEXEL: u64 = 2 * std::mem::size_of::<[f32; 3]>() as u64;
+
+/// The VRAM estimate's row, charts up to `side`² texels: 0 where no device of `kinds` opens.
+pub fn vram(api: Option<&'static Api>, kinds: &[DeviceKind], side: u32) -> u64 {
+    if api.and_then(|api| open(api, kinds).ok()).is_none() {
+        return 0;
+    }
     let texels = (side as usize).pow(2);
-    DEVICE + super::budget::cost(texels)
+    DEVICE + texels as u64 * PER_TEXEL + super::budget::scratch(texels)
 }
 
 rusty_core::named_enum! {

@@ -681,8 +681,8 @@ lighting settings (above), whose defaults are the ones listed here.
     report (`lightmapper`, *Bake reports*, below).
 - **GPU memory.** Before it starts, a GPU bake estimates its peak from what it uploads (the
   scene's ray tree, its lights and emitters, one pass's texels, the driver's own share,
-  and under `"OIDN"` the denoiser's: up to about 1 GB, by `maxLightmapSize`),
-  erring high. The static triangles set it, then the lights: texels go up a chunk at a time,
+  and under `"OIDN"`, where an OIDN GPU device opens, the denoiser's: up to about 1.1 GB, by
+  `maxLightmapSize`), erring high. The static triangles set it, then the lights: texels go up a chunk at a time,
   so lowering `texelsPerUnit` does not lower it, nor does `maxLightmapSize` but for the
   denoiser's row.
   On an RTX 2060 a bake took between a third and two thirds of its estimate.

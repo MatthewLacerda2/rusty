@@ -28,6 +28,11 @@ fn library() -> Result<&'static ffi::Api, String> {
     Ok(api)
 }
 
+/// `device::vram`, with the library found.
+pub fn gpu_vram(kinds: &[device::DeviceKind], side: u32) -> u64 {
+    device::vram(library().ok(), kinds, side)
+}
+
 /// A test hook: OIDN's measurements `expect` it, and its memory tests skip where the library
 /// does not open.
 pub fn available() -> Result<(), String> {

@@ -2,7 +2,7 @@
 //! when the GPU fails.
 
 use super::fits::{self, Estimate, Held};
-use crate::bake::denoise::device;
+use crate::bake::denoise;
 use rusty_lighting::lightmap::{BakeProgress, BakeScene, BakeView, Lightmap, PassSink};
 use rusty_render::rays::bake::backend::{BakeAdapter, GpuFacts, VramEstimate};
 use rusty_scene::lighting::bake_status::BakeAsk;
@@ -50,8 +50,8 @@ impl Plan {
         let facts: Option<GpuFacts> = found.as_ref().map(|a| pretend.facts(a.facts()));
         let gpu_ram = fits::here(input, settings, Held::Gpu);
         let mut vram = VramEstimate::of(input);
-        if settings.denoiser == Denoiser::Oidn {
-            vram.denoiser = device::vram(settings.page());
+        if settings.denoiser == Denoiser::Oidn && found.is_some() {
+            vram.denoiser = denoise::gpu_vram(pretend.denoiser(), settings.page());
         }
         let needs = Needs {
             vram,
