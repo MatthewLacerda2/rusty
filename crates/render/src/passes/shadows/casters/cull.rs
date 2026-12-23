@@ -11,9 +11,9 @@ pub(super) struct Candidate {
     pub caster: CasterData,
     pub bounds: Option<(glam::Vec3, glam::Vec3)>,
     pub small: bool,
-    /// Its map takes the faces turned from the light, which the PVS bake never aims at, so the
-    /// PVS never culls it.
-    pub two_sided: bool,
+    /// The PVS never culls it: its map takes the faces turned from the light, which the bake
+    /// never aims at, or it is [`RenderObject::outside_pvs`].
+    pub outside_pvs: bool,
 }
 
 impl CasterFrame<'_> {
@@ -82,7 +82,7 @@ pub(super) fn cull<'a>(
         let drawn = inside && !c.small;
         if first_run {
             let behind = volume.row.as_ref().is_some_and(|r| pvs.hides(r, c.id));
-            hidden = drawn && !c.two_sided && behind;
+            hidden = drawn && !c.outside_pvs && behind;
             culls.tested += 1;
             culls.frustum += u32::from(!inside);
             culls.size += u32::from(inside && c.small);

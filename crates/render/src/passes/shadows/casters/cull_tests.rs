@@ -9,7 +9,7 @@ use crate::gpu::pipelines::winding::Facing;
 use crate::scene::occlusion_fixture::{baked, nearest, ROOM_1};
 use crate::scene::{MeshHandle, OcclusionBinding};
 
-fn runs(id: u32, at: Vec3, small: bool, two_sided: bool) -> [Candidate; 2] {
+fn runs(id: u32, at: Vec3, small: bool, outside_pvs: bool) -> [Candidate; 2] {
     [0, 36].map(|start| Candidate {
         id,
         key: CasterKey {
@@ -24,12 +24,12 @@ fn runs(id: u32, at: Vec3, small: bool, two_sided: bool) -> [Candidate; 2] {
         caster: CasterData::new(Mat4::from_translation(at), 0),
         bounds: Some((at - Vec3::splat(0.5), at + Vec3::splat(0.5))),
         small,
-        two_sided,
+        outside_pvs,
     })
 }
 
 #[test]
-fn a_hidden_caster_is_dropped_once_per_entity_unless_two_sided_or_unrowed() {
+fn a_hidden_caster_is_dropped_once_per_entity_unless_outside_the_pvs_or_unrowed() {
     let scene = baked();
     let pvs = OcclusionBinding::bound(&scene);
     let (near_at, far_at) = (Vec3::new(2.0, 0.5, 3.5), Vec3::new(12.0, 0.5, 3.5));
