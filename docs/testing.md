@@ -494,7 +494,8 @@ count and filled `target/` with near-identical binaries (#483). So `Cargo.toml` 
 - **What is process-wide by nature gets a process of its own.** A test reading a
   process-wide measure (the peak memory, `memory::rss_peak_bytes`), asserting an
   exact value of a process-wide counter live code bumps
-  (`asset::convert::conversions`), or installing state nothing else may share runs its body through
+  (`asset::convert::conversions`), calling what moves the working directory (`project::open`,
+  so `game::generate`), or installing state nothing else may share runs its body through
   `rusty_test_support::alone!(|| …)`, which names the test from its function:
   under nextest it runs in place, under plain `cargo test` the binary re-runs
   that one test in a child, and passes only once the child says the body ran.
