@@ -106,6 +106,8 @@ fn gpu_warm_pipelines_builds_every_lazy_pipeline() {
             // SSR's accumulating resolve, its Mixed rays, their merge, the base
             // colours' resample, the translucents' rays and their bound.
             + 6
+            // The surface cache's gather, blur and enlarge.
+            + 3
             // The wireframe's (dev builds only) ID pipeline per facing and its two line pipelines,
             // on an adapter with primitive-index.
             + if crate::passes::wireframe::WARMED && renderer.wireframe.supported { F + 2 } else { 0 }
