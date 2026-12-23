@@ -5,6 +5,7 @@ use crate::motion::{self, HistoryKey, Velocity};
 use crate::passes::ssao::SsaoPlan;
 use crate::postfx::effects::ssil;
 use crate::postfx::effects::ssr::{ssr_enabled, surface, transparent};
+use crate::postfx::effects::surface_cache::SurfaceCache;
 use crate::postfx::effects::{self, taa, volumetric_fog, EffectCx, PassCx};
 use crate::postfx::params::{frame_params, PostSource};
 use crate::{RenderView, Renderer};
@@ -99,6 +100,8 @@ impl Renderer {
             ssao: SsaoPlan::for_volume(pass.post.volume, self.graphics(pass.editor_mode)),
             ssr_march: transparent::camera_march(pass.post, graphics, ssr),
             ssil: ssil::begin(&mut view.post_fx, (&pass, graphics, key), keeps),
+            surface_cache: (view.post_fx.targets.get::<SurfaceCache>())
+                .is_some_and(SurfaceCache::due),
             volumetric: volumetric_fog::begin(&mut view.post_fx, (&pass, graphics, key), keeps),
         };
         let history = reads_history(view, (&pass, graphics, taa_on), &shared);

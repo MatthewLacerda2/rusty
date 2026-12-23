@@ -1,8 +1,7 @@
-// SSR's *Mixed* ray hit, shaded with its diffuse and the environment's specular (one bounce:
-// no ray leaves the hit): what `postfx/ssr_rays.wgsl`'s opaque rays and
-// `postfx/ssr_transparent.wgsl`'s translucent ones share (their group 2, then `rt::trace`'s).
+// A ray's hit, shaded with one bounce (`render::rays::shade`): `shade` for SSR's *Mixed* rays,
+// `shade_diffuse` for the surface cache's.
 
-#define_import_path postfx::ssr_shade
+#define_import_path rt::shade
 
 #import common::{LightingUniforms, PI}
 #import lighting::ambient::ambient_radiance
@@ -11,7 +10,6 @@
 #import forward::bindings::{MaterialData, ObjectData}
 #import forward::maps::map_factor
 #import rt::trace::{Hit, trace_any, hit_color, hit_uvs, hit_record, hit_normal}
-#import postfx::ssr_view::t_velocity
 
 @group(2) @binding(0) var<uniform> rays_lighting: LightingUniforms;
 @group(2) @binding(1) var<storage, read> rays_objects: array<ObjectData>;
@@ -32,8 +30,6 @@
 
 const NO_LAYER: u32 = 0xffffffffu;
 const RAY_OFFSET: f32 = 0.02;
-// A ray's last fifth fades, as a march's does.
-const REACH_FADE: f32 = 0.2;
 const SHADOW_REACH: f32 = 10000.0;
 
 fn eval_sh(n: vec3<f32>, o: ObjectData) -> vec3<f32> {
@@ -53,12 +49,11 @@ fn map_layers(record: u32) -> vec4<u32> {
     return rays_map_layers[record];
 }
 
-// The hit's footprint over the map, a pixel cone from `t0 + t` metres.
-fn map_lod(t: f32, t0: f32, st: vec2<f32>) -> f32 {
+// The level at which a texel spans `width` metres of the hit.
+fn map_lod(width: f32, st: vec2<f32>) -> f32 {
     let size = f32(textureDimensions(t_rays_maps).x);
-    let pixel = 2.0 * (t0 + t) / f32(textureDimensions(t_velocity).y);
     let top = f32(textureNumLevels(t_rays_maps) - 1u);
-    return clamp(log2(max(pixel * max(st.x, st.y) * size, 1.0)), 0.0, top);
+    return clamp(log2(max(width * max(st.x, st.y) * size, 1.0)), 0.0, top);
 }
 
 // E / pi from what is baked, as the forward pass picks it: the lightmap, the probe SH or the
@@ -120,54 +115,92 @@ fn environment(slot: u32, p: vec3<f32>, R: vec3<f32>, n: vec3<f32>, roughness: f
     return blended_reflection(k, first, second, rays_lighting.refl_probes[0], t_rays_probes, t_rays_sky, fill, s_rays_clamp, p, R, n, roughness, baked);
 }
 
-// Simpler than the forward pass (`docs/api/Graphics.md` lists what it leaves out): diffuse
-// plus the environment's split-sum specular, one bounce. Unlit: its colour, as `surface_color`.
-fn shade(hit: Hit, origin: vec3<f32>, d: vec3<f32>, t0: f32) -> vec3<f32> {
-    let record = hit_record(hit);
+// Unlit: `albedo` is its whole colour.
+struct Surface {
+    lit: bool,
+    albedo: vec3<f32>,
+    metallic: f32,
+    emissive: vec3<f32>,
+    // Of the material's dielectric F0.
+    reflectivity: f32,
+    n: vec3<f32>,
+    p: vec3<f32>,
+    luv: vec2<f32>,
+    uv: vec2<f32>,
+    lod: f32,
+};
+
+fn surface(hit: Hit, record: u32, origin: vec3<f32>, d: vec3<f32>, width: f32) -> Surface {
     let m = rays_materials[record];
     let o = rays_objects[hit.slot];
     let uvs = hit_uvs(hit);
-    let n = hit_normal(hit, d);
-    let p = origin + d * hit.t;
     let layers = map_layers(record);
     let uv = uvs.xy * m.uv_st.xy + m.uv_st.zw;
-    let lod = map_lod(hit.t, t0, m.uv_st.xy);
+    let lod = map_lod(width, m.uv_st.xy);
     var albedo = m.color_tint.rgb * hit_color(hit);
     if (layers.x != NO_LAYER && m.use_texture == 1u) {
         albedo *= textureSampleLevel(t_rays_maps, s_rays_repeat, uv, layers.x, lod).rgb;
-    }
-    if (m.is_lit == 0u) {
-        return albedo;
     }
     var mask = 1.0;
     if (layers.z != NO_LAYER) {
         let texel = textureSampleLevel(t_rays_maps, s_rays_repeat, uv, layers.z, lod);
         mask = map_factor(texel, m.use_metallic_map, 2u);
     }
-    var rough_mask = 1.0;
-    if (layers.w != NO_LAYER) {
-        let texel = textureSampleLevel(t_rays_maps, s_rays_repeat, uv, layers.w, lod);
-        rough_mask = map_factor(texel, m.use_roughness_map, 1u);
-    }
-    let metallic = clamp(m.metallic * mask, 0.0, 1.0);
-    let roughness = clamp(m.roughness * rough_mask, 0.04, 1.0);
-    // The material's dielectric F0 and F90 (`MaterialAsset::dielectric_f0`); its specular maps
-    // are not read.
-    let dielectric = m.dielectric_reflectance;
-    let F0 = mix(dielectric.rgb, albedo, metallic);
-    let F90 = dielectric.w + (1.0 - dielectric.w) * metallic;
-    let reflectivity = max(dielectric.r, max(dielectric.g, dielectric.b));
-    let luv = uvs.zw * o.lightmap_st.xy + o.lightmap_st.zw;
-    let baked = baked_irradiance(o, luv, n);
-    let diffuse = albedo * ((1.0 - reflectivity) * (1.0 - metallic));
-    let V = -d;
-    let R = reflect(d, n);
-    let baked_luma = baked_diffuse(baked, o.lightmap_page > 0u || o.use_sh == 1u);
-    let brdf = environment_brdf(F0, F90, reflectivity, metallic, roughness, n, V);
-    let specular = environment(hit.slot, p, R, n, roughness, baked_luma) * brdf;
     var emissive = m.emissive.rgb;
     if (layers.y != NO_LAYER && m.use_emissive_map == 1u) {
         emissive *= textureSampleLevel(t_rays_maps, s_rays_repeat, uv, layers.y, lod).rgb;
     }
-    return diffuse * irradiance(o, luv, baked, p, n) + specular + emissive;
+    // `MaterialAsset::dielectric_f0`; its specular maps are not read.
+    let dielectric = m.dielectric_reflectance;
+    let reflectivity = max(dielectric.r, max(dielectric.g, dielectric.b));
+    let luv = uvs.zw * o.lightmap_st.xy + o.lightmap_st.zw;
+    return Surface(m.is_lit != 0u, albedo, clamp(m.metallic * mask, 0.0, 1.0), emissive, reflectivity, hit_normal(hit, d), origin + d * hit.t, luv, uv, lod);
+}
+
+fn diffuse_of(s: Surface) -> vec3<f32> {
+    return s.albedo * ((1.0 - s.reflectivity) * (1.0 - s.metallic));
+}
+
+// Simpler than the forward pass (`docs/api/Graphics.md` lists what it leaves out): diffuse
+// plus the environment's split-sum specular, one bounce. Unlit: its colour, as `surface_color`.
+// `width`: the metres of it the ray stands for.
+fn shade(hit: Hit, origin: vec3<f32>, d: vec3<f32>, width: f32) -> vec3<f32> {
+    let record = hit_record(hit);
+    let s = surface(hit, record, origin, d, width);
+    if (!s.lit) {
+        return s.albedo;
+    }
+    let m = rays_materials[record];
+    let o = rays_objects[hit.slot];
+    let layers = map_layers(record);
+    var rough_mask = 1.0;
+    if (layers.w != NO_LAYER) {
+        let texel = textureSampleLevel(t_rays_maps, s_rays_repeat, s.uv, layers.w, s.lod);
+        rough_mask = map_factor(texel, m.use_roughness_map, 1u);
+    }
+    let roughness = clamp(m.roughness * rough_mask, 0.04, 1.0);
+    let dielectric = m.dielectric_reflectance;
+    let F0 = mix(dielectric.rgb, s.albedo, s.metallic);
+    let F90 = dielectric.w + (1.0 - dielectric.w) * s.metallic;
+    let baked = baked_irradiance(o, s.luv, s.n);
+    let R = reflect(d, s.n);
+    let baked_luma = baked_diffuse(baked, o.lightmap_page > 0u || o.use_sh == 1u);
+    let brdf = environment_brdf(F0, F90, s.reflectivity, s.metallic, roughness, s.n, -d);
+    let specular = environment(hit.slot, s.p, R, s.n, roughness, baked_luma) * brdf;
+    return diffuse_of(s) * irradiance(o, s.luv, baked, s.p, s.n) + specular + s.emissive;
+}
+
+// No ambient or probe, which the cache stands in for. A lightmapped hit reads its page, which
+// holds the lights baked into it.
+fn shade_diffuse(hit: Hit, origin: vec3<f32>, d: vec3<f32>, width: f32) -> vec3<f32> {
+    let s = surface(hit, hit_record(hit), origin, d, width);
+    if (!s.lit) {
+        return s.albedo;
+    }
+    let o = rays_objects[hit.slot];
+    var baked = vec3<f32>(0.0);
+    if (o.lightmap_page > 0u) {
+        baked = baked_irradiance(o, s.luv, s.n);
+    }
+    return diffuse_of(s) * irradiance(o, s.luv, baked, s.p, s.n) + s.emissive;
 }

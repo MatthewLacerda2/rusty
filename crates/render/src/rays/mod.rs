@@ -13,6 +13,7 @@ mod moving;
 mod place;
 #[cfg(any(test, feature = "dev"))]
 pub mod probe;
+pub(crate) mod shade;
 mod top;
 mod upload;
 #[cfg(any(test, feature = "dev"))]

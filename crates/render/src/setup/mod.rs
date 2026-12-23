@@ -181,7 +181,7 @@ impl Renderer {
             overdraw: forward.overdraw,
             ssao,
             grade_bake,
-            ssr_rays: Default::default(),
+            ray_shade: Default::default(),
             skybox_renderer: forward.skybox_renderer,
             camera_lighting_layout,
             entity_bones_layout,

@@ -50,7 +50,7 @@ pub(crate) struct DrawBuffers {
 }
 
 impl DrawBuffers {
-    /// The object and material tables, as a ray hit reads them (`ssr_rays.wgsl`).
+    /// The object and material tables, as a ray hit reads them (`rt/shade.wgsl`).
     pub(crate) fn shade_buffers(&self) -> (&wgpu::Buffer, &wgpu::Buffer) {
         (self.objects.buffer(), self.materials.buffer())
     }

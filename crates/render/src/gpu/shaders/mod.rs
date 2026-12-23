@@ -200,6 +200,7 @@ mod tests {
             "rt/probe.wgsl",
             "postfx/ssr_rays.wgsl",
             "postfx/ssr_transparent.wgsl",
+            "surface_cache/rays.wgsl",
         ] {
             let queries = |m: &compose::Module| {
                 let ray = |t: &naga::Type| matches!(t.inner, naga::TypeInner::RayQuery { .. });

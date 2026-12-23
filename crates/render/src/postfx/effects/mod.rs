@@ -25,6 +25,7 @@ pub(crate) mod lens_flare;
 pub(crate) mod motion_blur;
 pub(crate) mod ssil;
 pub(crate) mod ssr;
+pub(crate) mod surface_cache;
 pub(crate) mod taa;
 pub(crate) mod volumetric_fog;
 
@@ -55,6 +56,7 @@ pub(crate) const POST_EFFECTS: &[PostEffect] = &[
     motion_blur::EFFECT,
     ssil::EFFECT,
     ssr::EFFECT,
+    surface_cache::EFFECT,
     taa::EFFECT,
     tonemapping::EFFECT,
     vignette::EFFECT,

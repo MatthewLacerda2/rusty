@@ -3032,6 +3032,7 @@ name = "rusty-dev"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "flate2",
  "glam 0.33.12",
  "image",
  "libc",

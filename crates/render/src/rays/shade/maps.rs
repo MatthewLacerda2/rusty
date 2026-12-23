@@ -5,7 +5,7 @@ use std::rc::{Rc, Weak};
 
 use wgpu::util::DeviceExt;
 
-use super::pass::RayPasses;
+use super::pass::ShadePasses;
 use crate::gpu::ops::{CountedDevice as _, CountedQueue as _};
 use crate::gpu::textures::mips::view_format;
 use crate::gpu::textures::{GpuTexture, TextureKind};
@@ -14,12 +14,12 @@ use rusty_asset::MapRef;
 use rusty_components::MaterialAsset;
 use rusty_scene::Scene;
 
-/// `ssr_rays.wgsl`'s `NO_LAYER`.
+/// `rt/shade.wgsl`'s `NO_LAYER`.
 const NO_LAYER: u32 = u32::MAX;
 /// Per [`Role`], a `vec4<u32>`.
 type Layers = [u32; 4];
 const NONE: Layers = [NO_LAYER; 4];
-/// `ssr_rays.wgsl`'s `fs_resample` target.
+/// `rt/resample.wgsl`'s target.
 const SIZE: u32 = 256;
 
 /// In `rays_map_layers`' order, which keeps a layer past the limit.
@@ -92,7 +92,7 @@ impl Packed {
 
 fn sampler(device: &wgpu::Device, mode: wgpu::AddressMode) -> wgpu::Sampler {
     device.create_sampler(&wgpu::SamplerDescriptor {
-        label: Some("SSR Rays Sampler"),
+        label: Some("Ray Shade Sampler"),
         address_mode_u: mode,
         address_mode_v: mode,
         mag_filter: wgpu::FilterMode::Linear,
@@ -105,7 +105,7 @@ fn sampler(device: &wgpu::Device, mode: wgpu::AddressMode) -> wgpu::Sampler {
 fn array(device: &wgpu::Device, layers: u32) -> wgpu::Texture {
     use wgpu::TextureUsages as U;
     device.counted_texture(&wgpu::TextureDescriptor {
-        label: Some("SSR Rays Maps"),
+        label: Some("Ray Shade Maps"),
         size: wgpu::Extent3d {
             width: SIZE,
             height: SIZE,
@@ -123,7 +123,7 @@ fn array(device: &wgpu::Device, layers: u32) -> wgpu::Texture {
 fn layers_buffer(device: &wgpu::Device, slots: &[Layers]) -> wgpu::Buffer {
     let none = [NONE];
     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("SSR Rays Map Layers"),
+        label: Some("Ray Shade Map Layers"),
         contents: bytemuck::cast_slice(if slots.is_empty() { &none } else { slots }),
         usage: wgpu::BufferUsages::STORAGE,
     })
@@ -148,7 +148,7 @@ impl HitMaps {
     fn pack(
         &mut self,
         gpu: (&wgpu::Device, &wgpu::Queue),
-        passes: &RayPasses,
+        passes: &ShadePasses,
         maps: &[Rc<GpuTexture>],
     ) -> usize {
         let (device, queue) = gpu;
@@ -246,7 +246,7 @@ impl Renderer {
                 }
             }
         }
-        let maps = self.ssr_rays.maps.as_mut().expect("packed above");
+        let maps = self.ray_shade.maps.as_mut().expect("packed above");
         if slots != maps.slots {
             maps.layers = layers_buffer(&self.device, &slots);
             maps.slots = slots;
@@ -254,7 +254,7 @@ impl Renderer {
     }
 
     fn pack_ray_maps(&mut self, textures: &[Rc<GpuTexture>]) {
-        let rays = &mut self.ssr_rays;
+        let rays = &mut self.ray_shade;
         if rays.maps.is_none() {
             #[cfg(test)]
             {
@@ -263,7 +263,7 @@ impl Renderer {
             rays.maps = Some(HitMaps::new(&self.device));
         }
         let maps = rays.maps.as_mut().expect("made above");
-        let passes = &self.post_passes.ssr.rays;
+        let passes = &self.post_passes.ray_shade;
         let packed = maps.pack((&self.device, &self.queue), passes, textures);
         #[cfg(test)]
         {
