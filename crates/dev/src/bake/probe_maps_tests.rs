@@ -11,7 +11,7 @@ fn the_trace_reads_the_maps_off_the_frame_that_starts_it() {
     let map = rusty_test_support::temp::dir().join("red.png");
     let white = scene.materials.get_mut("white").unwrap();
     white.base_color_map = Some(map.to_str().unwrap().into());
-    let work = super::Work::of(&scene, &scene.probes);
+    let work = super::Work::of(&scene, &scene.probes, None);
     let red = image::RgbaImage::from_pixel(2, 2, image::Rgba([255, 0, 0, 255]));
     red.save(&map).unwrap();
     let light = work.run(&Default::default());

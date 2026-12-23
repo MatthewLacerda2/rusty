@@ -7,7 +7,9 @@ use crate::bake::denoise::{self, Oidn};
 use crate::bake::progress::{BakeLog, MeshCost, MeshTime, Step};
 use crate::bake::report::{self, lightmaps::Measured, Stages};
 use rusty_asset::MapRef;
-use rusty_lighting::lightmap::{AlphaMap, BakeProgress, BakeScene, Clip, MapEncoding, MapReads};
+use rusty_lighting::lightmap::{
+    AlphaMap, BakeProgress, BakeScene, Clip, MapEncoding, MapReads, UnreadScene,
+};
 use rusty_scene::lighting::bake_status::BakeAsk;
 use rusty_scene::lighting::out_of_date::BakedInputs;
 use rusty_scene::lighting::settings::BakeSettings;
@@ -171,7 +173,9 @@ fn warn_missing_uvs(static_meshes: usize, lightmaps: usize) {
 pub const UNSAVED: &str = "save the scene before baking lightmaps";
 
 pub fn gather_bake_input(scene: &Scene) -> BakeScene {
-    BakeScene::gather_with(scene, MAP_READS)
+    let unread = crate::bake::paint::painted(scene, UnreadScene::for_lightmaps(scene), None);
+    let read = unread.read(MAP_READS, &BakeProgress::default());
+    read.expect("nothing cancels it")
 }
 
 pub(in crate::bake) const MAP_READS: MapReads<'static> = MapReads {

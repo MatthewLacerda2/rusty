@@ -1,6 +1,9 @@
+use std::sync::Arc;
+
 use glam::{Vec2, Vec3};
 
 pub use super::lights::{BakeLight, LightShape};
+use super::paint::Paint;
 use super::skin::Skin;
 use rusty_components::mesh::Vertex;
 use rusty_components::{ReceiveGi, ShadowCasting};
@@ -14,7 +17,7 @@ pub struct BakeMesh {
     pub positions: Vec<Vec3>,
     pub normals: Vec<Vec3>,
     pub lightmap_uvs: Vec<Vec2>,
-    /// UV0, only where a Cutout run reads it.
+    /// UV0, only where a Cutout run or a surface shader reads it.
     pub uvs: Vec<Vec2>,
     pub colors: Vec<[u8; 4]>,
     pub indices: Vec<u32>,
@@ -55,6 +58,8 @@ pub struct BakeRun {
     /// Drawn on both sides: its back bounces and emits as its front does.
     pub two_sided: bool,
     pub skin: Skin,
+    /// Vertex colours included.
+    pub paint: Option<Arc<Paint>>,
 }
 
 /// White, unlit and solid.
@@ -67,6 +72,7 @@ impl Default for BakeRun {
             occludes: true,
             two_sided: false,
             skin: Skin::Solid,
+            paint: None,
         }
     }
 }
@@ -102,6 +108,16 @@ impl BakeMesh {
 
     pub fn run_at(&self, index: u32) -> &BakeRun {
         &self.runs[self.run_index(index)]
+    }
+
+    pub(super) fn run_start(&self, run: usize) -> u32 {
+        run.checked_sub(1).map_or(0, |r| self.runs[r].end)
+    }
+
+    pub(super) fn paint_at(&self, first: u32) -> Option<(&Arc<Paint>, u32)> {
+        let run = self.run_index(first);
+        let paint = self.runs[run].paint.as_ref()?;
+        Some((paint, (first - self.run_start(run)) / 3))
     }
 
     pub fn run_index(&self, index: u32) -> usize {

@@ -595,13 +595,16 @@ lighting settings (above), whose defaults are the ones listed here.
   `OcclusionStrength` ([`Material`](Material.md)), so a recess's shade bakes the same
   bounce whether the albedo or the occlusion map carries it. A `Cutout`'s averages leave out the
   texels its base map clips. A mesh's vertex colours
-  multiply that average where a ray lands, not averaged; their alpha is not read. A mesh at
+  multiply that average where a ray lands, not averaged; their alpha is not read. A material
+  that names a surface shader bounces and emits what the shader draws, point by point
+  ([`Probe`](Probe.md), *A surface shader is baked as it draws*). A mesh at
   Scale In Lightmap `0` (below) gets no lightmap and reads the light probes. Dynamic objects keep
   the light probes; bake those with `Lighting.Bake()` so both read the same lights.
 - **What it bakes.** A deterministic path tracer, on the GPU or the CPU (*Choosing the backend*, below): `samples` (default `64`, enough for OIDN, below) paths
   per texel, `bounces` (default `5`, where Unity starts at `2`, so a level lit only by its bake reaches rooms the sun never does) surfaces deep, seeded by `seed` (default `0`) — the
   same scene and seed always write byte-identical lightmaps on the CPU, however many cores
-  ran it (on any machine under the `"Filter"` denoiser; on one machine under OIDN). On a
+  ran it (on any machine under the `"Filter"` denoiser; on one machine under OIDN, or with a
+  surface shader in the level, whose colours the GPU draws). On a
   GPU they repeat byte for byte on one adapter and driver; another GPU, or the CPU, bakes
   the same light within the noise of its `samples`, not the same bytes.
   Each surface a path lands on aims one shadow ray at one source picked from the lamps
@@ -899,7 +902,8 @@ lighting settings (above), whose defaults are the ones listed here.
   scene file's `lightmaps` block (`inputs`): each baked static mesh's world matrix and
   shape (its triangles, normals, lightmap UVs and vertex colours, its material runs and what the bake
   reads of each material: colours, emission, alpha, a Cutout's cutoff and where its map lies,
-  the texture each map names, not a texture's pixels; its Cast Shadows, Scale In Lightmap and Receive Global Illumination),
+  the texture each map names, not a texture's pixels, a surface shader's name, params, textures
+  and the UVs it reads, not its module; its Cast Shadows, Scale In Lightmap and Receive Global Illumination),
   each taken light's matrix and baked fields (type, mode, colour, intensity, range, cones,
   area size), the environment (the ambient mode and colours, the skybox path and
   procedural sky, an Ambient light), and the settings it baked with. When the scene no

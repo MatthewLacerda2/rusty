@@ -8,7 +8,7 @@ use glam::{Vec2, Vec3};
 use super::glow_gpu_tests::{alike, sheet, with};
 use rusty_asset::sidecar::WrapMode;
 use rusty_components::MaterialAsset;
-use rusty_lighting::lightmap::{AlphaMap, BakeMesh, Cutout, Skin};
+use rusty_lighting::lightmap::{AlphaMap, BakeMesh, Cutout, Paint, Skin};
 
 /// Under the lamp and the ceiling, over a floor the panel lights from aside.
 fn pane(opacity: f32, multiplies: bool) -> BakeMesh {
@@ -88,5 +88,42 @@ fn gpu_a_cutout_lets_light_through_its_holes_as_the_cpus() {
                 alike(&name, &solid, &with(m), (false, true));
             }
         }
+    }
+}
+
+/// Four samples along each edge, every one its own colour and glow; the vertices' colours are in
+/// them already.
+fn painted(mut m: BakeMesh, glow: f32) -> BakeMesh {
+    let sample = |n: u32| {
+        let part = |k: u32| (n * k % 7) as f32 / 6.0;
+        let c = Vec3::new(part(1), part(2), part(3));
+        [c, c * glow]
+    };
+    m.colors = vec![[10, 200, 90, 255]; 4];
+    let samples: Vec<_> = (0..20).map(sample).collect();
+    m.runs[0].paint = Some(Arc::new(Paint::of(&[4, 4], &samples)));
+    m.runs[0].emissive = Vec3::splat(0.5 * glow);
+    m
+}
+
+#[test]
+fn gpu_a_painted_surface_bounces_glows_and_tints_as_the_cpus() {
+    let plain = with(sheet(false));
+    for glow in [0.0, 6.0] {
+        let name = format!("painted sheet, glow {glow}");
+        alike(
+            &name,
+            &plain,
+            &with(painted(sheet(false), glow)),
+            (glow > 0.0, false),
+        );
+        let name = format!("painted pane, glow {glow}");
+        let clear = with(pane(0.0, false));
+        alike(
+            &name,
+            &clear,
+            &with(painted(pane(0.9, false), glow)),
+            (true, true),
+        );
     }
 }

@@ -42,7 +42,9 @@ impl Tracer<'_> {
             false => front,
         };
         let light = chance(k) * emitter.pdf(at.distance(origin), cos_emit);
-        emitter.radiance() * balance(pdf, light)
+        let paint = self.scene.meshes[tri.mesh as usize].paint_at(tri.first);
+        let nth = paint.map_or(0, |(_, nth)| nth);
+        emitter.radiance(nth, hit.u, hit.v) * balance(pdf, light)
     }
 
     /// The emitters that stop no ray, up to `hit`; `None` in a scene without any. An aimed ray
@@ -90,6 +92,10 @@ impl Tracer<'_> {
             .unwrap_or(tri.normal().try_normalize().unwrap_or(Vec3::Y))
             * side;
         let point = tri.a + tri.e1 * hit.u + tri.e2 * hit.v;
+        if let Some((paint, nth)) = mesh.paint_at(tri.first) {
+            let albedo = paint.albedo(nth, hit.u, hit.v);
+            return Some((point + n * SURFACE_OFFSET, n, albedo));
+        }
         let mut albedo = mesh.run_at(tri.first).albedo;
         if !mesh.colors.is_empty() {
             let color = |k: u32| {
