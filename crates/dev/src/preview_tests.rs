@@ -12,7 +12,8 @@ fn checkout_path(rel: &str) -> String {
 
 #[test]
 fn unknown_extension_is_a_caller_error_not_an_empty_picture() {
-    let err = resolve_subject("Cargo.toml").expect_err("no preview story for a manifest");
+    let err =
+        resolve_subject(&checkout_path("Cargo.toml")).expect_err("no preview story for a manifest");
     assert!(err.contains("no preview for"), "{err}");
 }
 
