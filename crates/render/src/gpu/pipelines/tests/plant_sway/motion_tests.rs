@@ -9,10 +9,13 @@ use rusty_shadergen::recipe::PassKind;
 /// Eight plants in a row, a metre apart; per plant and time, its foot, top and top's normal, then
 /// the normal a finite difference gives.
 const PROBE: &str = "
-struct SurfaceVertex { position: vec3<f32>, normal: vec3<f32>, tangent: vec3<f32>, origin: vec3<f32> };
+struct SurfaceVertex { position: vec3<f32>, normal: vec3<f32>, tangent: vec3<f32>, to_world: mat4x4<f32> };
 @group(0) @binding(0) var<storage, read_write> out: array<vec4<f32>>;
+fn placed(root: vec3<f32>) -> mat4x4<f32> {
+    return mat4x4<f32>(vec4<f32>(1.0, 0.0, 0.0, 0.0), vec4<f32>(0.0, 1.0, 0.0, 0.0), vec4<f32>(0.0, 0.0, 1.0, 0.0), vec4<f32>(root, 1.0));
+}
 fn at(root: vec3<f32>, p: vec3<f32>, n: vec3<f32>, time: f32) -> SurfaceVertex {
-    return vtx_plant_sway(SurfaceVertex(root + p, n, vec3<f32>(1.0, 0.0, 0.0), root), time, 0.2, 0.3, vec2<f32>(1.0, 0.3));
+    return vtx_plant_sway(SurfaceVertex(root + p, n, vec3<f32>(1.0, 0.0, 0.0), placed(root)), time, 0.2, 0.3, vec2<f32>(1.0, 0.3));
 }
 @compute @workgroup_size(1)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {

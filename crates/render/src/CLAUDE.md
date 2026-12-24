@@ -90,7 +90,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   tested only when `camera_solids` lists it in `CameraSolids::tested`, so a new kind of instance
   (a particle, a ringed object) stays drawn. A material whose vertices move past the mesh's
   bounds (`RenderObject::moving`) is never listed (`scene/draw/mod.rs`, `hiz_testable`);
-  `RenderObject::lean` pads a plant's bounds. What those indirect draws drew is the GPU's:
+  `RenderObject::lean` pads a plant's bounds; an `impostor` card turns inside its own. What those indirect draws drew is the GPU's:
   `Debug.Stats`' `triangles` takes it from their args, read back with the stage's counts
   (`passes::hiz::drawn`), so a new pass drawing through `Culled` counts its calls on the CPU and
   its triangles from that read (`RenderCounters::add_read_draws`), the batches' whole count

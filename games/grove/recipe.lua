@@ -17,6 +17,7 @@ end
 local SCENE = "assets/scenes/grove.scene"
 local GAP = 5.0        -- m between trees
 local PATH = 1.5       -- m, half the path's width
+local PICTURE = 0.15   -- the screen height a picture takes over at
 local HALF = GAP * math.ceil(math.sqrt(p.trees * 1.4)) / 2 + 5 -- m, half the hill's side
 
 local state = p.seed * 2654435761 % 2147483647 + 1
@@ -31,7 +32,6 @@ local function height(x, z)
 end
 local function path_x(z) return 7 * math.sin(z * 0.06) end
 
--- Flat arrays, as Mesh.Create takes them.
 local function shape() return { positions = {}, normals = {}, uvs = {}, indices = {} } end
 local function vertex(m, pos, normal, u, v)
     for _, n in ipairs(pos) do m.positions[#m.positions + 1] = n end
@@ -145,7 +145,6 @@ Material.DefineAsset("blades", {
     transmission = 0.4, transmission_color = { 0.7, 0.9, 0.3 }, shader = "plant",
 })
 
--- The bake would be most of a load.
 local function no_navmesh(id)
     Scene.AddComponent(id, "NavMeshModifier")
     NavMeshModifier.SetIgnoreFromBuild(id, true)
@@ -223,23 +222,47 @@ table.sort(spots, function(a, b) return a[1] ^ 2 + a[2] ^ 2 < b[1] ^ 2 + b[2] ^ 
 if #spots < p.trees then error("grove: room for " .. #spots .. " trees, not " .. p.trees) end
 local wood = Scene.CreateEntity("Wood")
 no_navmesh(wood)
+
+-- `picture` is nil without a GPU adapter.
+local function tree(kind, picture)
+    local id = still("Tree", kind .. "_trunk", "bark", wood)
+    local leafy = still("Crown", kind .. "_crown", "leaves", id)
+    local far_trunk = still("FarTrunk", kind .. "_trunk_far", "bark", id)
+    local far_leafy = still("FarCrown", kind .. "_crown_far", "leaves", id)
+    Scene.AddComponent(id, "LODGroup")
+    LODGroup.SetSize(id, 8)
+    LODGroup.SetRenderers(id, 0, { id, leafy })
+    LODGroup.SetRenderers(id, 1, { far_trunk, far_leafy })
+    LODGroup.SetLevelHeight(id, 0, 0.3)
+    LODGroup.SetFadeMode(id, "CrossFade")
+    if picture then
+        local flat = Scene.Instantiate(picture .. ".glb::" .. kind)
+        Material.Set(flat, kind .. "_impostor")
+        Scene.SetParent(flat, id)
+        Scene.SetStatic(flat, true)
+        Component.Set(flat, "Mesh", { receive_gi = "LightProbes" })
+        LODGroup.SetLevelHeight(id, 1, PICTURE)
+        LODGroup.SetRenderers(id, LODGroup.AddLevel(id), { flat })
+        LODGroup.SetLevelHeight(id, 2, 0)
+    end
+    return id
+end
+local pictures = {}
+for _, kind in ipairs({ "oak", "poplar" }) do
+    local model = tree(kind)
+    if Editor.BakeImpostor(model, kind, { atlas = 512, height = PICTURE }) then
+        pictures[kind] = "assets/impostors/" .. kind
+    end
+    Scene.DestroyEntity(model)
+end
 for k = 1, p.trees do
     local x, z = spots[k][1], spots[k][2]
     local kind = rand(0, 1) < 0.7 and "oak" or "poplar"
-    local tree = still("Tree", kind .. "_trunk", "bark", wood)
-    local leafy = still("Crown", kind .. "_crown", "leaves", tree)
-    local far_trunk = still("FarTrunk", kind .. "_trunk_far", "bark", tree)
-    local far_leafy = still("FarCrown", kind .. "_crown_far", "leaves", tree)
-    Scene.AddComponent(tree, "LODGroup")
-    LODGroup.SetSize(tree, 8)
-    LODGroup.SetRenderers(tree, 0, { tree, leafy })
-    LODGroup.SetRenderers(tree, 1, { far_trunk, far_leafy })
-    LODGroup.SetLevelHeight(tree, 0, 0.3)
-    LODGroup.SetFadeMode(tree, "CrossFade")
-    Transform.SetPosition(tree, x, height(x, z), z)
-    Transform.SetRotation(tree, 0, rand(0, 360), 0)
+    local id = tree(kind, pictures[kind])
+    Transform.SetPosition(id, x, height(x, z), z)
+    Transform.SetRotation(id, 0, rand(0, 360), 0)
     local s = rand(0.8, 1.3)
-    Transform.SetLocalScale(tree, s, s, s)
+    Transform.SetLocalScale(id, s, s, s)
 end
 
 local sun = Scene.CreateEntity("Sun", "DirectionalLight")

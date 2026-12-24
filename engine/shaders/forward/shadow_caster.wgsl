@@ -14,6 +14,25 @@ struct ShadowLight {
 @group(0) @binding(6)
 var<uniform> shadow_light: ShadowLight;
 
+// The light is the point its projection sends to no place on the map: what the x, y and w rows
+// all miss, their cross product in four dimensions. Parallel rays give a direction, of either sign.
+fn toward_light(p: vec3<f32>) -> vec3<f32> {
+    let rows = transpose(shadow_light.light_space);
+    let x = rows[0];
+    let y = rows[1];
+    let w = rows[3];
+    let eye = vec3<f32>(
+        dot(x.yzw, cross(y.yzw, w.yzw)),
+        -dot(x.xzw, cross(y.xzw, w.xzw)),
+        dot(x.xyw, cross(y.xyw, w.xyw)),
+    );
+    let scale = -dot(x.xyz, cross(y.xyz, w.xyz));
+    if (all(w.xyz == vec3<f32>(0.0))) {
+        return eye;
+    }
+    return eye / scale - p;
+}
+
 // One caster: its world matrix, where its joint palette starts in `bones` (0, the shared
 // identity, for a mesh with no skin), and its cutout alpha test: the vertex colour's alpha, by
 // the albedo map's when `use_texture == 1` (a cutout's tint alpha is always 1), read where its
