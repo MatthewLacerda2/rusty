@@ -51,7 +51,6 @@ fn gpu_a_picture_casts_its_mesh_s_shadow_from_each_light() {
             shaded(&ground(&mut host, &mut scene), &lit)
         });
         scene.destroy_entity(lamp);
-        eprintln!("[impostor] {kind:?}: {mesh} m² by the mesh, {picture} by the picture");
         assert!(
             (mesh - picture).abs() < 0.15 * mesh,
             "{picture}, not {mesh}"

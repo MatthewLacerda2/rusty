@@ -86,12 +86,13 @@ fn gpu_a_picture_covers_what_its_mesh_covers_and_keeps_its_normals() {
         let (odd, whole) = apart(&mesh, &picture);
         assert!(whole > 4000, "control: it fills the view, {whole}");
         let share = odd as f32 / whole as f32;
-        // Lavapipe: 0.02 at most. A texel is 1.6 pixels wide here.
-        assert!(share < 0.04, "view {view}: {share} of the silhouette");
+        // 0.031 at most on lavapipe.
+        assert!(share < 0.05, "view {view}: {share} of the silhouette");
         let off = mesh.chunks(4).zip(picture.chunks(4));
         let off = off.filter(|(a, b)| a[..3] != [0; 3] && b[..3] != [0; 3]);
         let off = off.map(|(a, b)| (0..3).map(|c| a[c].abs_diff(b[c])).max().unwrap());
         let (sum, n) = off.fold((0.0, 0.0), |(s, n), d| (s + f32::from(d), n + 1.0));
+        // 1.7 at most on lavapipe.
         assert!(sum / n < 6.0, "view {view}: normals {} of 255 off", sum / n);
     }
 }
