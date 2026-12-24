@@ -1,5 +1,7 @@
 -- Rays pass through leaves and what the wind moves: each tree is hit as its ray mesh.
 
+local SIZE = { width = 640, height = 360 } -- a frame of the wood costs by its pixels
+
 Harness.Step(2)
 local trees = Scene.GetChildren(Scene.FindEntityByName("Wood"))
 for _, tree in ipairs(trees) do
@@ -7,8 +9,7 @@ for _, tree in ipairs(trees) do
 end
 
 local function bytes(name)
-    if not Harness.Render() then return nil end
-    Harness.Screenshot("cache/test/shots/" .. name .. ".png")
+    if not Harness.Screenshot("cache/test/shots/" .. name .. ".png", SIZE) then return nil end
     return Debug.Stats({ window = 1 }).ray_tree_bytes.last
 end
 

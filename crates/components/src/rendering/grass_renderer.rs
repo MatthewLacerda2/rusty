@@ -38,6 +38,8 @@ pub struct GrassRendererComponent {
     /// Laid once over the mesh's own x and z extent, whatever its UVs.
     pub mask_map: Option<MapRef>,
     pub draw_distance: f32,
+    /// Near the camera only: into the sun's first shadow cascade.
+    pub cast_shadows: bool,
 }
 
 impl Default for GrassRendererComponent {
@@ -53,6 +55,7 @@ impl Default for GrassRendererComponent {
             mask: GrassMask::None,
             mask_map: None,
             draw_distance: 40.0,
+            cast_shadows: false,
         }
     }
 }

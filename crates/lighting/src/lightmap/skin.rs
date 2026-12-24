@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use glam::{Vec2, Vec3};
-use rusty_components::{BlendMode, MaterialAsset, UvMapping};
+use rusty_components::{BlendMode, MaterialAsset, RenderFace, UvMapping};
 use rusty_scene::rules::material::{uv_st, world_scale};
 
 use super::input::BakeMesh;
@@ -64,6 +64,8 @@ pub struct Cutout {
     mapping: UvMapping,
     st: [f32; 4],
     scale: f32,
+    /// `Back`: normals turned.
+    turned: bool,
 }
 
 impl Cutout {
@@ -74,6 +76,7 @@ impl Cutout {
             mapping: m.uv_mapping,
             st: uv_st(m),
             scale: world_scale(m),
+            turned: m.render_face == RenderFace::Back,
         }
     }
 
@@ -93,17 +96,29 @@ impl Cutout {
         texel * least(mesh.colors.iter().map(|c| c[3]).min()) < self.cutoff
     }
 
-    /// Triplanar reads the projection its face leans to most, where the renderer blends.
-    fn uv(&self, uv0: Vec2, at: Vec3, face: Vec3) -> Vec2 {
+    /// Triplanar takes the heaviest projection, where the renderer blends.
+    fn uv(&self, uv0: Vec2, at: Vec3, face: Vec3, normal: Vec3) -> Vec2 {
         let (p, n) = (at * self.scale, face.abs());
-        let uv = match self.mapping {
-            UvMapping::Uv0 => uv0,
-            UvMapping::Triplanar if n.x > n.y && n.x >= n.z => Vec2::new(p.z, p.y),
-            UvMapping::Triplanar if n.z > n.y => Vec2::new(p.x, p.y),
-            UvMapping::Planar | UvMapping::Triplanar => Vec2::new(p.x, p.z),
-        };
         let [sx, sy, ox, oy] = self.st;
-        let uv = uv * Vec2::new(sx, sy) + Vec2::new(ox, oy);
+        let tiled = |u, v| Vec2::new(u, v) * Vec2::new(sx, sy) + Vec2::new(ox, oy);
+        let side = |a: f32| if a < 0.0 { -1.0 } else { 1.0 };
+        let out = if self.turned { -normal } else { normal };
+        // `forward::mapping::turned`.
+        let turned = |t: f32, side: f32| if side < 0.0 { 1.0 - t } else { t };
+        let wall = |u, side_u| {
+            let t = tiled(u, p.y);
+            Vec2::new(turned(t.x, side_u), 1.0 - t.y)
+        };
+        let uv = match self.mapping {
+            UvMapping::Uv0 => tiled(uv0.x, uv0.y),
+            UvMapping::Planar => tiled(p.x, p.z),
+            UvMapping::Triplanar if n.x > n.y && n.x >= n.z => wall(p.z, -side(out.x)),
+            UvMapping::Triplanar if n.z > n.y => wall(p.x, side(out.z)),
+            UvMapping::Triplanar => {
+                let t = tiled(p.x, p.z);
+                Vec2::new(t.x, turned(t.y, side(out.y)))
+            }
+        };
         if uv.is_finite() {
             uv
         } else {
@@ -131,7 +146,8 @@ impl CutTri {
         let face = (b - a).cross(c - a);
         let corner = |i: usize| {
             let uv0 = mesh.uvs.get(i).copied().unwrap_or_default();
-            let uv = cut.uv(uv0, mesh.positions[i], face);
+            let normal = v.iter().filter_map(|&i| mesh.normals.get(i)).sum();
+            let uv = cut.uv(uv0, mesh.positions[i], face, normal);
             uv.extend(f32::from(mesh.color_at(i)[3]) / 255.0)
         };
         Some(Self {

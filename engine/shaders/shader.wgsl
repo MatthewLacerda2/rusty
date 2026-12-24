@@ -13,9 +13,9 @@
 #import forward::facing::{facing_normal, facing_tangent, seen_from_behind, toward_viewer}
 #import forward::lightmap::indirect_diffuse
 #import forward::motion::{motion_texel}
-#import forward::{cutout, lod_fade}
+#import forward::{clump_light, cutout, lod_fade}
 #import forward::surface_vertex::{SurfaceVertex, world_vertex}
-#import forward::shadow_caster::{casters, clip_caster, shadow_light, toward_light}
+#import forward::shadow_caster::{cast_of, caster_of, casters, clip_caster, shadow_light, toward_light}
 
 struct VertexOutput {
     @invariant @builtin(position) clip_position: vec4<f32>,
@@ -26,6 +26,8 @@ struct VertexOutput {
     @location(4) @interpolate(flat) instance: vec4<u32>,
     @location(5) lightmap_uv: vec2<f32>,
     @location(6) color: vec4<f32>,
+    // Under a clump of grass.
+    @location(7) ground: vec4<f32>,
 };
 
 @vertex
@@ -40,17 +42,19 @@ fn forward_vertex(model: VertexInput, instance: u32) -> VertexOutput {
     let moved = surface_vertex(world_vertex(model, to_world, world_pos), camera.time, toward_viewer(to_world[3].xyz));
 
     out.world_position = moved.position;
-    out.world_normal = moved.normal;
+    let drawn = instance_of(instance);
+    let lit = clump_light::at(model, instance, moved.normal, lod_fade_of(drawn.motion));
+    out.world_normal = lit.normal;
     out.tex_coords = model.tex_coords;
     out.world_tangent = vec4<f32>(moved.tangent, model.tangent.w);
     // `w` as transformed and `@invariant`: every pass reproduces the prepass depth bit for bit,
     // which primed passes test nearer-or-equal (`render::gpu::depth`).
     out.clip_position = camera.view_proj * vec4<f32>(moved.position, world_pos.w);
-    let drawn = instance_of(instance);
-    out.instance = vec4<u32>(drawn.object, drawn.reflection_probe, drawn.proxy_volume, lod_fade_of(drawn.motion));
+    out.instance = vec4<u32>(drawn.object, drawn.reflection_probe, drawn.proxy_volume, lit.fade);
     let st = objects[drawn.object].lightmap_st;
-    out.lightmap_uv = view_mode::lightmap_uv(model.lightmap_uv * st.xy + st.zw, model.lightmap_uv);
+    out.lightmap_uv = view_mode::lightmap_uv(lit.lightmap_uv * st.xy + st.zw, lit.lightmap_uv);
     out.color = model.color;
+    out.ground = lit.ground;
     return out;
 }
 
@@ -77,13 +81,13 @@ fn fs_prepass(in: VertexOutput) {
 // Fills only what a clip reads; the tangent stays zero.
 @vertex
 fn vs_shadow(model: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
-    let caster = casters[instance];
-    let joints = model.joint_indices + vec4<u32>(caster.bone_base);
+    let casting = cast_of(instance);
+    let joints = model.joint_indices + vec4<u32>(casting.bone_base);
     let skin = blend_joints(
         bones[joints.x], bones[joints.y], bones[joints.z], bones[joints.w],
         model.joint_weights,
     );
-    let to_world = caster.model * skin;
+    let to_world = casting.to_world * skin;
     let world = to_world * vec4<f32>(model.position, 1.0);
     let moved = surface_vertex(world_vertex(model, to_world, world), camera.time, toward_light(to_world[3].xyz));
     var out: VertexOutput;
@@ -91,7 +95,7 @@ fn vs_shadow(model: VertexInput, @builtin(instance_index) instance: u32) -> Vert
     out.world_position = moved.position;
     out.world_normal = moved.normal;
     out.tex_coords = model.tex_coords;
-    out.instance = vec4<u32>(instance, 0u, 0u, caster.lod_fade);
+    out.instance = vec4<u32>(caster_of(instance), 0u, 0u, casting.fade);
     out.color = model.color;
     return out;
 }
@@ -150,6 +154,7 @@ struct VelocityVertex {
     @location(6) clip_now: vec4<f32>,
     @location(7) clip_prev: vec4<f32>,
     @location(8) color: vec4<f32>,
+    @location(9) ground: vec4<f32>,
 };
 
 struct VelocityTargets {
@@ -166,7 +171,7 @@ fn vs_velocity(model: VertexInput, @builtin(instance_index) instance: u32) -> Ve
     return VelocityVertex(
         v.clip_position, v.world_position, v.world_normal, v.tex_coords,
         v.world_tangent, v.instance, v.lightmap_uv,
-        v.clip_position, camera.prev_view_proj * vec4<f32>(prev.position, prev_world.w), v.color,
+        v.clip_position, camera.prev_view_proj * vec4<f32>(prev.position, prev_world.w), v.color, v.ground,
     );
 }
 
@@ -178,7 +183,7 @@ fn fs_velocity(in: VelocityVertex) -> VelocityTargets {
 fn velocity_targets(in: VelocityVertex) -> VelocityTargets {
     let v = VertexOutput(
         in.clip_position, in.world_position, in.world_normal, in.tex_coords,
-        in.world_tangent, in.instance, in.lightmap_uv, in.color,
+        in.world_tangent, in.instance, in.lightmap_uv, in.color, in.ground,
     );
     return VelocityTargets(shaded(v), velocity_texel(in));
 }
@@ -229,14 +234,13 @@ fn fs_ssr_transparent(in: VertexOutput) -> @location(0) vec4<f32> {
 }
 
 fn surface_in(in: VertexOutput) -> layers::VertexIn {
-    return layers::VertexIn(in.world_position, in.world_normal, in.tex_coords, in.world_tangent, in.lightmap_uv, in.color);
+    return layers::VertexIn(in.world_position, in.world_normal, in.tex_coords, in.world_tangent, in.lightmap_uv, in.color, in.ground);
 }
 
 fn surface_color(in: VertexOutput) -> vec4<f32> {
     let m = material();
     let b = layers::base(surface_in(in));
     var base_color = b.base_color;
-    let behind = b.behind;
     let geometric = b.geometric;
     let lightmap_lod = b.lightmap_lod;
     let maps = b.maps;
@@ -249,7 +253,6 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     let l = layers::lit(surface_in(in), b);
     var specular_kernel = l.specular_kernel;
     let V = l.V;
-    let cluster = l.cluster;
     var surface = l.surface;
     var N = surface.normal;
     let white = view_mode::lights_white();
@@ -260,7 +263,8 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     // Preserve specular (URP's `_ALPHAPREMULTIPLY_ON`): only the diffuse takes alpha here, and
     // the blend is premultiplied, so highlights and reflections keep full strength.
     let diffuse_albedo = albedo * select(1.0, base_color.a, m.premultiply_diffuse == 1u);
-    let translucent = m.transmission.w > 0.0;
+    let transmission = select(m.transmission, vec4<f32>(0.0), draw.clumps == 1u);
+    let translucent = transmission.w > 0.0;
     if (translucent) {
         N = faceForward(N, -V, N);
     }
@@ -280,7 +284,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
 
     let lightmap_page = objects[in.instance.x].lightmap_page;
     // E / π, whichever source lights it (`probe_irradiance` alone returns E).
-    let indirect = indirect_diffuse(in.world_position, in.lightmap_uv, in.instance.xyz, lightmap_lod, behind, N, geometric, V, F0, F90, roughness);
+    let indirect = indirect_diffuse(in.world_position, in.lightmap_uv, in.instance.xyz, lightmap_lod, b.behind, N, geometric, V, F0, F90, roughness);
     let ambient_irradiance = indirect.light.irradiance;
     let ao = min(ambient_occlusion(in.clip_position.xy), mapping::occlusion(maps)) * surface.occlusion;
     // The diffuse share is URP's `albedo * oneMinusReflectivity`: what the environment
@@ -308,10 +312,10 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
         let L = normalize(-sun.direction);
         let radiance = sun.color * sun.intensity;
         let shadowed = directional_shadows(i, shadow, back_shadow, sun.mask_channel, baked_shadow);
-        lighting_color += lamp(N, V, L, radiance * shadowed.x, radiance * shadowed.y, F0, F90, metallic, roughness, diffuse_albedo, m.transmission, sun.bounce_baked);
+        lighting_color += lamp(N, V, L, radiance * shadowed.x, radiance * shadowed.y, F0, F90, metallic, roughness, diffuse_albedo, transmission, sun.bounce_baked);
     }
 
-    let range = cluster_ranges[cluster];
+    let range = cluster_ranges[l.cluster];
     for (var i = 0u; i < range.y; i = i + 1u) {
         let light = local_lights[cluster_lights[range.x + i]];
         if (skip_baked && light.baked > 0.5) {
@@ -323,7 +327,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
         }
         let lit = local_shadows(light, in.world_position, N, m.receive_shadows == 1u, translucent, baked_shadow);
         let L = normalize(light.position - in.world_position);
-        lighting_color += lamp(N, V, L, radiance * lit.x, radiance * lit.y, F0, F90, metallic, roughness, diffuse_albedo, m.transmission, light.bounce_baked);
+        lighting_color += lamp(N, V, L, radiance * lit.x, radiance * lit.y, F0, F90, metallic, roughness, diffuse_albedo, transmission, light.bounce_baked);
     }
 
     let direct = lighting_color - indirect_light;

@@ -16,6 +16,7 @@ pub(crate) struct DrawUniform {
     pub clumps: u32,
     pub _pad: u32,
     pub clump_shared: InstanceData,
+    pub clump_thin: crate::grass::thin::Thin,
 }
 
 impl DrawUniform {
@@ -27,6 +28,7 @@ impl DrawUniform {
             clumps: 0,
             _pad: 0,
             clump_shared: InstanceData::IDENTITY,
+            clump_thin: Default::default(),
         }
     }
 }

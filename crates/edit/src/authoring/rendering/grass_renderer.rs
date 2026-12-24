@@ -53,6 +53,10 @@ pub fn set_draw_distance(g: &mut Grass, metres: f32) {
     g.draw_distance = clamped(metres, 0.0, MAX_DRAW_DISTANCE);
 }
 
+pub fn set_cast_shadows(g: &mut Grass, on: bool) {
+    g.cast_shadows = on;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -2,6 +2,7 @@ use glam::{EulerRot, Mat3, Vec2, Vec3};
 
 use super::mask::{Mask, Red};
 use super::near;
+use super::paint::Paint;
 use super::scatter::{sow, Clump, Sowing, SIZE_CAP};
 use super::surface::{CellAt, Surface, CELL};
 use rusty_components::mesh::Vertex;
@@ -35,8 +36,14 @@ fn cells(surface: &Surface) -> Vec<CellAt> {
 fn all(surface: &Surface, sowing: &Sowing, mask: &Mask) -> Vec<Clump> {
     let cells = cells(surface).into_iter();
     cells
-        .flat_map(|c| sow((surface, c), sowing, mask))
+        .flat_map(|c| sow((surface, c), sowing, (mask, &Paint::default())))
         .collect()
+}
+
+/// Whatever its rank among them.
+fn stands_in(clump: &Clump, all: &[Clump]) -> bool {
+    let same = |c: &Clump| (c.at, c.turn_size) == (clump.at, clump.turn_size);
+    all.iter().any(same)
 }
 
 fn tilted(degrees: f32) -> Mat3 {
@@ -59,7 +66,7 @@ fn a_denser_field_keeps_the_clumps_it_had() {
     let grown = |density| all(&surface, &Sowing { density, ..SOWING }, &Mask::Whole);
     let (thin, thick) = (grown(2.0), grown(6.0));
     assert!(thick.len() > thin.len() * 2 && !thin.is_empty());
-    assert!(thin.iter().all(|c| thick.contains(c)));
+    assert!(thin.iter().all(|c| stands_in(c, &thick)));
 }
 
 #[test]
@@ -92,7 +99,11 @@ fn a_cell_holds_only_its_own_square() {
     let surface = ground(corner(), Mat3::IDENTITY, 45.0);
     assert_eq!(cells(&surface).len(), 6 + 3, "its box; three hold nothing");
     for (x, z) in cells(&surface) {
-        for clump in sow((&surface, (x, z)), &SOWING, &Mask::Whole) {
+        for clump in sow(
+            (&surface, (x, z)),
+            &SOWING,
+            (&Mask::Whole, &Paint::default()),
+        ) {
             let at = Vec2::new(clump.at[0], clump.at[2]) / CELL;
             assert!((at.floor() - Vec2::new(x as f32, z as f32)).length() == 0.0);
         }
@@ -150,7 +161,10 @@ fn a_mask_thins_and_leaves_none_where_it_is_0() {
         right.iter().all(|c| c.at[0] > 5.0),
         "0 up to a quarter across"
     );
-    assert!(right.iter().all(|c| whole.contains(c)), "it moves no other");
+    assert!(
+        right.iter().all(|c| stands_in(c, &whole)),
+        "it moves no other"
+    );
     let thinned = all(&surface, &SOWING, &Mask::Vertices);
     // The red averages 2/3 over the triangle.
     let share = thinned.len() as f32 / whole.len() as f32;
@@ -173,4 +187,61 @@ fn a_surface_with_nothing_to_grow_on_is_no_fault() {
         ..SOWING
     };
     assert!(all(&level, &bare, &Mask::Whole).is_empty());
+}
+
+#[test]
+fn a_cells_first_clumps_cover_it_as_evenly_as_all_and_rank_in_order() {
+    let surface = ground(corner(), Mat3::IDENTITY, 45.0);
+    let dense = Sowing {
+        density: 16.0,
+        ..SOWING
+    };
+    let clumps = sow(
+        (&surface, (0, 0)),
+        &dense,
+        (&Mask::Whole, &Paint::default()),
+    );
+    assert!(clumps.windows(2).all(|w| w[0].rank <= w[1].rank));
+    let last = clumps.last().unwrap().rank;
+    assert!(clumps[0].rank < 100 && last > 65_400, "{last}");
+    let first = &clumps[..clumps.len() / 4];
+    for x in 0..4 {
+        for z in 0..4 {
+            let at = |c: &&Clump| (c.at[0] / 2.0, c.at[2] / 2.0);
+            let here = first.iter().map(|c| at(&c));
+            let here = here.filter(|&(cx, cz)| (cx as i32, cz as i32) == (x, z));
+            let count = here.count();
+            assert!((11..=21).contains(&count), "{count} of 16 in {x} {z}");
+        }
+    }
+}
+
+#[test]
+fn a_clump_keeps_its_grounds_normal_and_place_on_the_chart() {
+    let (mut vertices, indices) = corner();
+    for v in &mut vertices {
+        v.lightmap_uv = [v.position[0] / 20.0, v.position[2] / 20.0];
+    }
+    let flat = Vec3::new(2.0, 0.5, 1.0);
+    for turned in [
+        tilted(30.0),
+        Mat3::from_diagonal(flat) * tilted(30.0),
+        tilted(-30.0) * Mat3::from_diagonal(-Vec3::X + Vec3::Y + Vec3::Z),
+    ] {
+        let surface = ground((vertices.clone(), indices.clone()), turned, 60.0);
+        let expected = (turned.inverse().transpose() * Vec3::Y).normalize();
+        let clumps = all(&surface, &SOWING, &Mask::Whole);
+        assert!(!clumps.is_empty());
+        for clump in clumps {
+            let part = |bits: u32| f32::from(bits as u16 as i16) / 32767.0;
+            let (x, z) = (part(clump.normal), part(clump.normal >> 16));
+            assert!((x - expected.x).abs() + (z - expected.z).abs() < 1e-3);
+            let own = turned.inverse() * Vec3::from_array(clump.at) / 20.0;
+            let uv = Vec2::new(
+                (clump.lightmap_uv & 0xffff) as f32,
+                (clump.lightmap_uv >> 16) as f32,
+            );
+            assert!((uv / 65535.0 - Vec2::new(own.x, own.z)).length() < 1e-3);
+        }
+    }
 }

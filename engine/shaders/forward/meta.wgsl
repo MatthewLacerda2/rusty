@@ -4,7 +4,7 @@
 
 #define_import_path forward::meta
 
-#import forward::bindings::{material, s_diffuse, s_emissive, t_diffuse, t_emissive}
+#import forward::bindings::{material, s_diffuse, s_emissive, t_diffuse, t_emissive, RENDER_FACE_BACK}
 #import forward::mapping
 
 struct Surface {
@@ -17,10 +17,16 @@ struct Targets {
     @location(1) emission: vec4<f32>,
 };
 
+// The mesh's own normal, which a world mapping projects by: a bake hands a `Back` run's
+// turned (`BakeMesh::turn_to_drawn_side`).
+fn mesh_normal(normal: vec3<f32>) -> vec3<f32> {
+    return select(normal, -normal, material().render_face == RENDER_FACE_BACK);
+}
+
 // `lightmap::gather::surface`'s terms, by texel. No clip: a Cutout's holes are the tracer's.
 fn surface(uv: vec2<f32>, position: vec3<f32>, normal: vec3<f32>, color: vec4<f32>) -> Surface {
     let m = material();
-    let maps = mapping::coords(uv, position, normal);
+    let maps = mapping::coords(uv, position, mesh_normal(normal));
     var albedo = m.color_tint.rgb * color.rgb;
     if (m.use_texture == 1u) {
         albedo *= mapping::sample(t_diffuse, s_diffuse, maps).rgb;

@@ -27,21 +27,34 @@ GrassRenderer.SetDrawDistance(ground, 50)
   mesh's vertex colours; `"Texture"` reads the **mask map**, laid once over the mesh's own x and z
   extent whatever its UVs, its left edge at the lowest x and its top edge at the lowest z. A map
   that cannot be read grows nothing and says so once; `"Texture"` with no map set masks nothing.
+- **It thins out with distance.** Every clump stands while one is large on screen; farther off ever
+  fewer do, each up to 4 times wider, and over the last quarter of the draw distance the rest go,
+  until only the ground is left. A clump goes by a dither, not at once. What counts is the size on
+  screen, so larger clumps stand farther off, and so does a field seen through a scope.
 - **Past the draw distance** nothing is drawn. Grass is grown and dropped, and culled, in squares
-  of 8 m, so it ends along their edges. All cameras together hold two million clumps, the nearest
-  to each first; past that the console says so once.
+  of 8 m. All cameras together hold two million clumps, the nearest to each first; past that the
+  console says so once.
 
 **How it is drawn.** As any opaque or Cutout surface: suns, lamps, their shadows, fog, reflections
 and motion blur. A **Transparent material draws nothing**: use Cutout. For wind, give the material a
 shader with the `plant_sway` block ([`Shader`](Shader.md)); each clump sways on its own.
 
-- It is **lit indirectly by the light probes** ([`Probe`](Probe.md)), one sample a square, or the
-  sky without any; it does not read the ground's lightmap.
-- It **casts no shadow**, takes no decal, and is in no light or probe bake, ray tree or outline.
-  Ambient occlusion on it is that of the ground behind it.
+- **It takes its light from the ground under it**: the ground's normal, its lightmap, else its light
+  probes ([`Probe`](Probe.md)) or the sky, and its reflections. So grass is as bright as its ground,
+  in the sun and in a shade. The clump mesh's own normals, and its material's `transmission`, change
+  nothing.
+- **Its root takes the ground's colour**: the ground material's base colour and map, times the vertex
+  colour. The clump's own comes in toward its tip, and fades again where the grass ends, so no edge
+  shows. A surface shader on the ground is not read, and a ground mapped by world position gives
+  its map's average.
+- **It casts no shadow** unless `SetCastShadows` turns it on, and then only near the camera, into the
+  first of the sun's shadow cascades, never a lamp's. A shadow thins out, widens and fades with its
+  clump.
+- It takes no decal, and is in no light or probe bake, ray tree or outline. Ambient occlusion on it
+  is that of the ground behind it.
 - It is **drawing only**: no collider, and neither the simulation nor the navmesh knows of it.
-- A ground that slides carries its grass. One that **turns or changes size grows it anew**, on every
-  frame it does, so keep it off a turning platform.
+- A ground that slides carries its grass. One that **turns, changes size or changes colour grows it
+  anew**, on every frame it does, so keep it off a turning platform.
 
 `Debug.Stats()` counts the clumps drawn as `grass_clumps` ([`Debug`](Debug.md)).
 
@@ -52,7 +65,7 @@ Add or remove it with `Scene.AddComponent(id, "GrassRenderer")` / `RemoveCompone
 |---|---|---|
 | `GrassRenderer.GetMesh` / `SetMesh` | `(id)` / `(id, name)` | the clump mesh, named as [`Mesh.SetSharedMesh`](Mesh.md) takes it or a model reference; `nil` for none, and `nil` or `""` clears it |
 | `GrassRenderer.GetMaterial` / `SetMaterial` | `(id)` / `(id, name)` | its library material; `nil` for the default one, and `nil` or `""` clears it |
-| `GrassRenderer.GetDensity` / `SetDensity` | `(id)` / `(id, perSquareMetre)` | clumps a square metre (`0..100`, default `10`) |
+| `GrassRenderer.GetDensity` / `SetDensity` | `(id)` / `(id, perSquareMetre)` | clumps a square metre near the camera (`0..100`, default `10`) |
 | `GrassRenderer.GetSeed` / `SetSeed` | `(id)` / `(id, seed)` | the seed, a whole number from 0 (default `1`) |
 | `GrassRenderer.GetSize` / `SetSize` | `(id)` / `(id, scale)` | the clump's size, times the mesh's own (`0.01..8`, default `1`) |
 | `GrassRenderer.GetSizeVariation` / `SetSizeVariation` | `(id)` / `(id, share)` | how much larger or smaller a clump may be, as a share of the size (`0..1`, default `0.3`) |
@@ -60,3 +73,4 @@ Add or remove it with `Scene.AddComponent(id, "GrassRenderer")` / `RemoveCompone
 | `GrassRenderer.GetMask` / `SetMask` | `(id)` / `(id, mask)` | `"None"` (default), `"Texture"` or `"VertexColor"`; an unknown name raises |
 | `GrassRenderer.GetMaskMap` / `SetMaskMap` | `(id)` / `(id, path)` | the mask texture; `nil` for none, and `nil` or `""` clears it |
 | `GrassRenderer.GetDrawDistance` / `SetDrawDistance` | `(id)` / `(id, metres)` | how far from the camera it is drawn (`0..200`, default `40`) |
+| `GrassRenderer.GetCastShadows` / `SetCastShadows` | `(id)` / `(id, on)` | whether it casts into the sun's nearest shadow cascade (default `false`) |

@@ -104,11 +104,7 @@ impl Renderer {
         let (mut opaque, mut transparent, mut joints) = (Vec::new(), Vec::new(), Vec::new());
         let (mut tested, mut statics) = (Vec::new(), StaticRuns::default());
         let hiz = self.hiz_culls(cam);
-        let limits = self.device.limits();
-        let binding = limits.max_storage_buffer_binding_size;
-        let mut proxies = self
-            .proxy_volumes
-            .frame(binding.min(limits.max_buffer_size));
+        let mut proxies = self.proxy_frame();
         let ringed = if outline {
             outlined(scene, lod)
         } else {
@@ -134,7 +130,8 @@ impl Renderer {
             self.camera_solids(scene, (&view, eye, &ringed), out, history.as_deref_mut());
         let solids = opaque.len();
         let mesh_particles = self.push_mesh_particles(scene, cam, (&mut opaque, &mut transparent));
-        let grass = self.grass_draws(scene, (cam, frustum, lod), history.as_deref(), &mut joints);
+        let also = (&mut joints, &mut proxies);
+        let grass = self.grass_draws(scene, (cam, frustum, lod), history.as_deref(), also);
         let debris = opaque.len() > solids || grass.moves;
         settle_debris(history, &mut transparent, debris);
         let outline_bounds = self.outline_bounds(scene, &ringed);
@@ -150,6 +147,12 @@ impl Renderer {
             culled: None,
             floored: false,
         }
+    }
+
+    fn proxy_frame(&self) -> super::proxy_volume::Frame {
+        let limits = self.device.limits();
+        let most = limits.max_storage_buffer_binding_size;
+        self.proxy_volumes.frame(most.min(limits.max_buffer_size))
     }
 
     fn upload_solids(

@@ -1,6 +1,7 @@
 mod buffer;
 mod cull;
 mod gather;
+mod grass;
 mod reach;
 mod runs;
 mod sweep;
@@ -73,6 +74,8 @@ pub(super) struct CasterFrame<'a> {
     pub statics: super::StaticsKey,
     pub timer: &'a crate::timing::GpuTimer,
     pub small: SmallObjectCull,
+    pub grass: &'a [crate::grass::GrassCaster],
+    pub clumps: &'a wgpu::Buffer,
 }
 
 impl CasterFrame<'_> {
@@ -131,6 +134,8 @@ impl ShadowRenderer {
             casters: &matrices,
             joints: &joints,
             records: &records,
+            draws: &records.draws(),
+            clumps: None,
         };
         buffer.upload(frame.device, frame.queue, layout, sweep);
         per_volume

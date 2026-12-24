@@ -120,6 +120,7 @@ inspect! {
             grass::set_mask_map(g, &v.unwrap_or_default())
         }),
         op!("draw_distance", grass::set_draw_distance),
+        op!("cast_shadows", grass::set_cast_shadows),
     ];
     LightProbeProxyVolumeComponent => light_probe_proxy_volume, light_probe_proxy_volume_mut, &[
         op!("bounds_mode", lppv::set_bounds_mode),
