@@ -23,7 +23,7 @@ pub struct UiViewCache {
     pub(super) layout: KeptLayout,
     pub(super) kept: KeptMeshes,
     pub(super) uploads: usize,
-    pub(super) drawn: usize,
+    pub(crate) drawn: usize,
     pub(super) world: Option<WorldUniforms>,
     pub screen_in_editor: bool,
     /// Target pixels `(x, y, w, h)`, top-left; `None`: the whole view. `rect_tool::OverlayFrame`

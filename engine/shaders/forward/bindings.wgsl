@@ -102,7 +102,11 @@ struct InstanceData {
 };
 
 fn proxy_volume_of(packed: u32) -> u32 {
-    return packed & 0x0FFFFFFFu;
+    return packed & 0x07FFFFFFu;
+}
+
+fn stands_still(packed: u32) -> bool {
+    return (packed & 0x08000000u) != 0u;
 }
 
 fn lod_level_of(packed: u32) -> i32 {
