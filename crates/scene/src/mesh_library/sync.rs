@@ -10,9 +10,9 @@ pub(super) fn stale_entries(scene: &mut Scene) -> BTreeSet<String> {
     let mut changed = BTreeSet::new();
     for id in scene.world.ids().to_vec() {
         let (mesh, collider) = (scene.world.mesh(id), scene.world.collider(id));
-        let names: Vec<String> = scene_mesh_users(mesh.as_deref(), collider.as_deref())
-            .map(str::to_string)
-            .collect();
+        let grass = scene.world.grass_renderer(id);
+        let names = scene_mesh_users(mesh.as_deref(), collider.as_deref(), grass.as_deref());
+        let names: Vec<String> = names.map(str::to_string).collect();
         for name in names {
             let Some(entry) = scene.meshes.get_mut(&name) else {
                 warn_once_of(&super::missing_key(&name), || {

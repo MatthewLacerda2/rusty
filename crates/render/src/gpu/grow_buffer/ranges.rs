@@ -1,13 +1,13 @@
 use std::ops::Range;
 
 #[derive(Debug, Default, PartialEq)]
-pub(super) struct Ranges {
-    pub(super) end: u32,
+pub(crate) struct Ranges {
+    pub(crate) end: u32,
     holes: Vec<Range<u32>>,
 }
 
 impl Ranges {
-    pub(super) fn take(&mut self, len: u32, limit: u32) -> Option<Range<u32>> {
+    pub(crate) fn take(&mut self, len: u32, limit: u32) -> Option<Range<u32>> {
         if let Some(h) = self.holes.iter().position(|h| h.len() as u32 >= len) {
             let hole = &mut self.holes[h];
             let taken = hole.start..hole.start + len;
@@ -23,7 +23,7 @@ impl Ranges {
         Some(taken)
     }
 
-    pub(super) fn free(&mut self, range: Range<u32>) {
+    pub(crate) fn free(&mut self, range: Range<u32>) {
         if range.is_empty() {
             return;
         }
@@ -40,7 +40,7 @@ impl Ranges {
         }
     }
 
-    pub(super) fn used(&self) -> u32 {
+    pub(crate) fn used(&self) -> u32 {
         self.end - self.holes.iter().map(|h| h.len() as u32).sum::<u32>()
     }
 }

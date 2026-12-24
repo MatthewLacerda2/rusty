@@ -216,7 +216,7 @@ mod vertex_waves_tests;
 
 #[cfg(test)]
 #[path = "tests/plant_sway/mod.rs"]
-mod plant_sway_tests;
+pub(crate) mod plant_sway_tests;
 
 #[cfg(test)]
 #[path = "tests/priming/backend_tests.rs"]

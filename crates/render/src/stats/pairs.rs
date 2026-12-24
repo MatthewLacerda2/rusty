@@ -39,6 +39,7 @@ impl RenderCounters {
             ("ssr_ray_texels", self.ssr_ray_texels),
             ("volumetric_froxels", self.volumetric_froxels),
             ("particles_drawn", self.particles_drawn.into()),
+            ("grass_clumps", self.grass_clumps.into()),
         ]);
         pairs.extend(self.surface_cache_pairs());
         pairs.extend(self.forward_pairs());

@@ -130,6 +130,14 @@ pub(crate) fn scene_maps(scene: &Scene) -> impl Iterator<Item = MapRef> + '_ {
             .chain(maps)
             .collect::<Vec<_>>()
     });
+    let grown = world.ids_with_grass_renderer().into_iter();
+    let grown = grown
+        .filter_map(|id| world.grass_renderer(id))
+        .flat_map(|g| {
+            let material = g.material.as_ref().and_then(|m| scene.materials.get(m));
+            let maps = material_maps(material).map(|(map, _)| Some(map));
+            maps.collect::<Vec<_>>()
+        });
     let trails = (world.ids_with_trail().into_iter()).filter_map(|id| world.trail(id));
     let trails = trails.map(|t| t.style.texture.clone());
     let lines = (world.ids_with_line().into_iter()).filter_map(|id| world.line(id));
@@ -138,6 +146,7 @@ pub(crate) fn scene_maps(scene: &Scene) -> impl Iterator<Item = MapRef> + '_ {
     (images
         .chain(selectables)
         .chain(emitters)
+        .chain(grown)
         .chain(trails)
         .chain(lines))
     .flatten()

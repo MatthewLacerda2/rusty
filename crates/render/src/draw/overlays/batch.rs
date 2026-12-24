@@ -31,12 +31,7 @@ impl OverlayDraws {
         let uniforms = self
             .gizmos
             .iter()
-            .map(|(model, words)| DrawUniform {
-                model_matrix: model.to_cols_array(),
-                bone_base: 0,
-                material: table.index(words),
-                _pad: [0; 2],
-            })
+            .map(|(model, words)| DrawUniform::new(*model, 0, table.index(words)))
             .collect();
         (uniforms, table.records())
     }

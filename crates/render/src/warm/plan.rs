@@ -39,7 +39,7 @@ pub(super) fn items(data: &SceneData) -> Vec<Item> {
         }
     };
     let worn = worn(data);
-    let sprites = data.entities.iter().filter_map(emitted_material);
+    let sprites = data.entities.iter().flat_map(loose_materials);
     let materials: BTreeSet<&str> = worn.iter().copied().chain(sprites).collect();
     let materials = || materials.iter().filter_map(|m| data.materials.get(*m));
     for (map, kind) in materials().flat_map(|m| material_maps(Some(m))) {
@@ -96,8 +96,11 @@ fn worn(data: &SceneData) -> BTreeSet<&str> {
     worn.map(String::as_str).collect()
 }
 
-fn emitted_material(e: &Entity) -> Option<&str> {
-    e.particles.as_ref()?.render.material.as_deref()
+/// What a particle or a clump of grass wears.
+fn loose_materials(e: &Entity) -> impl Iterator<Item = &str> {
+    let emitted = e.particles.iter().map(|p| &p.render.material);
+    let grown = e.grass_renderer.iter().map(|g| &g.material);
+    emitted.chain(grown).filter_map(|m| m.as_deref())
 }
 
 fn ui_textures(e: &Entity) -> Vec<MapRef> {

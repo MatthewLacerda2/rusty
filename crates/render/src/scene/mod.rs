@@ -181,6 +181,10 @@ impl RenderScene {
         self.order.values().map(|&id| (id, &self.objects[&id]))
     }
 
+    pub(crate) fn object(&self, id: u32) -> Option<&RenderObject> {
+        self.objects.get(&id)
+    }
+
     /// The objects that are not static, by id.
     pub(crate) fn dynamic_objects(&self) -> impl Iterator<Item = (u32, &RenderObject)> {
         self.dynamic.iter().map(|&id| (id, &self.objects[&id]))

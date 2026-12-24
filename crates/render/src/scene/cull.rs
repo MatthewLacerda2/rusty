@@ -79,7 +79,7 @@ impl Renderer {
     }
 
     /// Whether a camera of culling `mask` draws the object at all, before LOD and its bounds.
-    pub(super) fn camera_draws(&self, object: &RenderObject, mask: u32) -> bool {
+    pub(crate) fn camera_draws(&self, object: &RenderObject, mask: u32) -> bool {
         let static_only = self.capture.static_only && !object.is_static;
         object.shown && !static_only && rusty_scene::layer_in_mask(object.layer, mask)
     }

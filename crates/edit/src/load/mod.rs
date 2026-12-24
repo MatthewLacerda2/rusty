@@ -113,10 +113,8 @@ fn take_incoming(
 }
 
 fn carried_meshes(scene: &Scene, carried: &[Entity]) -> rusty_scene::mesh_library::MeshLibrary {
-    use rusty_scene::mesh_library::scene_mesh_users;
-    let names = carried
-        .iter()
-        .flat_map(|e| scene_mesh_users(e.mesh.as_ref(), e.collider.as_ref()));
+    use rusty_scene::mesh_library::entity_mesh_users;
+    let names = carried.iter().flat_map(entity_mesh_users);
     let found = names.filter_map(|n| Some((n.to_string(), scene.meshes.get(n)?.clone())));
     found.collect()
 }

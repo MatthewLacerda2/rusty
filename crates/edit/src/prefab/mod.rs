@@ -156,9 +156,9 @@ pub fn write_prefab_file(prefab: &PrefabData, path: &str) -> Result<(), String> 
 }
 
 fn scene_mesh_user(prefab: &PrefabData) -> Option<(&Entity, &str)> {
-    use rusty_scene::mesh_library::scene_mesh_users;
+    use rusty_scene::mesh_library::entity_mesh_users;
     prefab.entities.iter().find_map(|e| {
-        let mut names = scene_mesh_users(e.mesh.as_ref(), e.collider.as_ref());
+        let mut names = entity_mesh_users(e);
         Some((e, names.next()?))
     })
 }

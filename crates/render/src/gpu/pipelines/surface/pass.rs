@@ -35,6 +35,16 @@ impl<'a> SolidPass<'a> {
         }
     }
 
+    /// The same pass over what no prepass drew; `None` for a prepass.
+    pub(crate) fn unprimed(self) -> Option<Self> {
+        match self {
+            Self::Prepass(_) => None,
+            Self::Opaque(all, _) => Some(Self::Opaque(all, None)),
+            Self::Velocity(all, _, ssr) => Some(Self::Velocity(all, None, ssr)),
+            other => Some(other),
+        }
+    }
+
     pub(crate) fn primed(self) -> bool {
         matches!(
             self,

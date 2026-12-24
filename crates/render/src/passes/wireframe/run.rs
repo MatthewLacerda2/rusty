@@ -110,7 +110,11 @@ impl Renderer {
         pass.set_bind_group(groups::SCENE, &self.shadow_bind_group, &[]);
         let draws = &solids.draws;
         let mut bound = None;
-        for batch in draws.opaque.iter().chain(draws.transparent.iter()) {
+        let own = self.draw_buffers.bind_group();
+        let solids = draws.opaque.iter().chain(&draws.transparent);
+        let grass = draws.opaque.grass.group.iter();
+        let grass = grass.flat_map(|g| draws.opaque.grass.batches.iter().map(move |b| (b, g)));
+        for (batch, group) in solids.map(|b| (b, own)).chain(grass) {
             let Some(gpu_mesh) = self.gpu_mesh_of(batch.key.mesh) else {
                 continue;
             };
@@ -121,7 +125,7 @@ impl Renderer {
             pass.set_vertex_buffer(0, gpu_mesh.vertex_buffer.slice(..));
             pass.set_index_buffer(gpu_mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             let offsets = DrawBuffers::offsets(batch.uniform_slot);
-            pass.set_bind_group(groups::DRAW, self.draw_buffers.bind_group(), &offsets);
+            pass.set_bind_group(groups::DRAW, group, &offsets);
             pass.set_bind_group(
                 groups::MATERIAL,
                 self.materials.group(batch.key.material),

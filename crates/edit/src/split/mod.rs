@@ -9,7 +9,7 @@ mod cut;
 use std::path::{Path, PathBuf};
 
 use glam::Vec3;
-use rusty_scene::mesh_library::scene_mesh_users;
+use rusty_scene::mesh_library::entity_mesh_users;
 use rusty_scene::serialize::SceneData;
 use rusty_scene::streaming::{Piece, WorldManifest};
 use rusty_scene::{Entity, Scene};
@@ -107,9 +107,7 @@ fn piece(template: &SceneData, base: &SceneData, entities: Vec<Entity>) -> Scene
             data.materials.insert(name, material.clone());
         }
     }
-    let meshes = entities
-        .iter()
-        .flat_map(|e| scene_mesh_users(e.mesh.as_ref(), e.collider.as_ref()));
+    let meshes = entities.iter().flat_map(entity_mesh_users);
     for name in meshes {
         if let Some(mesh) = base.meshes.get(name) {
             data.meshes.insert(name.to_string(), mesh.clone());

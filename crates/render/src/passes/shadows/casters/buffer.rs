@@ -72,12 +72,7 @@ impl CasterRecords {
     }
 
     fn draws(&self) -> Vec<DrawUniform> {
-        let draw = |material| DrawUniform {
-            model_matrix: glam::Mat4::IDENTITY.to_cols_array(),
-            bone_base: 0,
-            material,
-            _pad: [0; 2],
-        };
+        let draw = |material| DrawUniform::new(glam::Mat4::IDENTITY, 0, material);
         (0..self.slots.len() as u32).map(draw).collect()
     }
 }

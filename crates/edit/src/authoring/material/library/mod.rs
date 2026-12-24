@@ -1,7 +1,8 @@
 //! A `.prefab` file is never a user: it carries its own copy of every material its entities name.
 
 use super::{entity_material_key, set_slot, MaterialLibrary};
-use rusty_components::{Entity, MaterialComponent, ParticleEmitterComponent};
+use rusty_components::{Entity, GrassRendererComponent};
+use rusty_components::{MaterialComponent, ParticleEmitterComponent};
 use rusty_scene::{MaterialAsset, Scene, SceneId};
 
 /// What names a library material by key: a new kind of user joins `users`, or a delete leaves it
@@ -10,6 +11,7 @@ use rusty_scene::{MaterialAsset, Scene, SceneId};
 pub enum MaterialUser {
     Slot { id: u32, slot: usize },
     Particles { id: u32 },
+    Grass { id: u32 },
     Decal { id: u32 },
 }
 
@@ -29,7 +31,9 @@ pub fn users(scene: &Scene, key: &str) -> Vec<MaterialUser> {
     for id in ids {
         let material = scene.world.material(id);
         let particles = scene.world.particles(id);
-        let named = entity_users(id, material.as_deref(), particles.as_deref());
+        let grass = scene.world.grass_renderer(id);
+        let effects = (particles.as_deref(), grass.as_deref());
+        let named = entity_users(id, material.as_deref(), effects);
         let used = named.into_iter().filter(|(_, k)| k == key);
         found.extend(used.map(|(user, _)| user));
     }
@@ -40,18 +44,18 @@ pub fn users(scene: &Scene, key: &str) -> Vec<MaterialUser> {
 }
 
 pub fn entity_keys(entity: &Entity) -> Vec<String> {
-    let named = entity_users(
-        entity.id,
-        entity.material.as_ref(),
-        entity.particles.as_ref(),
-    );
+    let effects = (entity.particles.as_ref(), entity.grass_renderer.as_ref());
+    let named = entity_users(entity.id, entity.material.as_ref(), effects);
     named.into_iter().map(|(_, key)| key).collect()
 }
 
 pub(crate) fn entity_users(
     id: u32,
     material: Option<&MaterialComponent>,
-    particles: Option<&ParticleEmitterComponent>,
+    (particles, grass): (
+        Option<&ParticleEmitterComponent>,
+        Option<&GrassRendererComponent>,
+    ),
 ) -> Vec<(MaterialUser, String)> {
     let slots = material.iter().flat_map(|m| m.materials.iter().enumerate());
     let mut found: Vec<_> = slots
@@ -59,6 +63,9 @@ pub(crate) fn entity_users(
         .collect();
     if let Some(key) = particles.and_then(|p| p.render.material.clone()) {
         found.push((MaterialUser::Particles { id }, key));
+    }
+    if let Some(key) = grass.and_then(|g| g.material.clone()) {
+        found.push((MaterialUser::Grass { id }, key));
     }
     found
 }
@@ -83,6 +90,7 @@ pub fn describe(scene: &Scene, user: &MaterialUser) -> String {
     match *user {
         MaterialUser::Slot { id, slot } => format!("{} slot {slot}", entity(id)),
         MaterialUser::Particles { id } => format!("{} particles", entity(id)),
+        MaterialUser::Grass { id } => format!("{} grass", entity(id)),
         MaterialUser::Decal { id } => format!("decal {id}"),
     }
 }
@@ -152,6 +160,11 @@ fn point(scene: &mut Scene, user: &MaterialUser, key: Option<&str>) -> Result<()
         MaterialUser::Particles { id } => {
             if let Some(mut particles) = scene.world.particles_mut(id) {
                 particles.render.material = key;
+            }
+        }
+        MaterialUser::Grass { id } => {
+            if let Some(mut grass) = scene.world.grass_renderer_mut(id) {
+                grass.material = key;
             }
         }
         MaterialUser::Decal { id } => {
