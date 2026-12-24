@@ -44,8 +44,7 @@ fn settings_of(options: Option<Table>) -> Result<ImpostorSettings, String> {
                 settings.atlas = (edge as u32).next_power_of_two();
             }
             Some("height") => {
-                let height = number.filter(|n| *n > 0.0 && *n <= 1.0);
-                let height = height.ok_or("height must be a share of the screen, over 0 to 1")?;
+                let height = number.ok_or("height must be a share of the screen's height")?;
                 settings.height = Some(height as f32);
             }
             _ => {

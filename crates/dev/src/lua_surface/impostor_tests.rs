@@ -13,6 +13,7 @@ fn what_a_script_can_get_wrong_is_an_error() {
         ("box, 'oak', {height = 0}", "height must be"),
         ("box, 'oak', {height = 2}", "height must be"),
         ("box, 'oak', {height = 0/0}", "height must be"),
+        ("box, 'oak', {height = 'far'}", "height must be"),
         ("box, 'oak', {atlsa = 512}", "unknown option"),
     ] {
         let line = format!("Editor.BakeImpostor({arguments})");
