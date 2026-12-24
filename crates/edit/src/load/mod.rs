@@ -54,15 +54,7 @@ pub fn swap_in_prepared(
         .filter(|id| survivors.contains(id))
         .filter_map(|id| scene.world.entity_document(id))
         .collect();
-    let materials: BTreeMap<String, MaterialAsset> = carried
-        .iter()
-        .flat_map(crate::authoring::material::entity_keys)
-        .filter_map(|key| {
-            let asset = scene.materials.get(&key)?.clone();
-            Some((key, asset))
-        })
-        .collect();
-
+    let materials = carried_materials(scene, &carried);
     let meshes = carried_meshes(scene, &carried);
     let decals = scene.take_persistent_decals(survivors);
     let mut ragdolls = std::mem::take(&mut scene.ragdolls);
@@ -112,6 +104,17 @@ fn take_incoming(
         None => apply_rehydrated(scene, document),
     }
     moved
+}
+
+fn carried_materials(scene: &Scene, carried: &[Entity]) -> BTreeMap<String, MaterialAsset> {
+    let names = carried
+        .iter()
+        .flat_map(crate::authoring::material::entity_keys);
+    let found = names.filter_map(|n| {
+        let asset = scene.materials.get(&n)?.clone();
+        Some((n, asset))
+    });
+    found.collect()
 }
 
 fn carried_meshes(scene: &Scene, carried: &[Entity]) -> rusty_scene::mesh_library::MeshLibrary {
