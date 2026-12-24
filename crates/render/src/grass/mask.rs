@@ -61,9 +61,17 @@ impl Red {
     }
 }
 
+enum Held {
+    Read(Arc<Red>),
+    /// `existed`: its file would not decode, so only a write brings it back.
+    Failed {
+        existed: bool,
+    },
+}
+
 /// Each map read once, until its file is written or, for a missing one, appears.
 #[derive(Default)]
-pub(super) struct Masks(BTreeMap<String, Option<Arc<Red>>>);
+pub(super) struct Masks(BTreeMap<String, Held>);
 
 impl Masks {
     pub(super) fn of(&mut self, grass: &GrassRendererComponent) -> Mask {
@@ -75,15 +83,23 @@ impl Masks {
     }
 
     fn map(&mut self, map: &MapRef) -> Mask {
-        let held = self.0.get(map.as_str()).cloned().unwrap_or_else(|| {
-            let red = read(map).map(Arc::new);
-            if red.is_none() {
-                log::warn!("[Render] a GrassRenderer's mask {map:?} cannot be read: nothing grows");
-            }
-            self.0.insert(map.as_str().to_owned(), red.clone());
-            red
+        let held = self.0.entry(map.as_str().to_owned()).or_insert_with(|| {
+            // Before the read: a file landing during it is retried.
+            let existed = there(map);
+            read(map).map_or_else(
+                || {
+                    log::warn!(
+                        "[Render] a GrassRenderer's mask {map:?} cannot be read: nothing grows"
+                    );
+                    Held::Failed { existed }
+                },
+                |red| Held::Read(Arc::new(red)),
+            )
         });
-        held.map_or(Mask::Nowhere, Mask::Map)
+        match held {
+            Held::Read(red) => Mask::Map(red.clone()),
+            Held::Failed { .. } => Mask::Nowhere,
+        }
     }
 
     pub(super) fn forget(&mut self, stale: impl Fn(&str) -> bool) {
@@ -92,9 +108,14 @@ impl Masks {
 
     /// Hands back the missing maps whose file is there now.
     pub(super) fn retry(&mut self) {
-        let there = |map: &str| MapRef::from(map).file().is_some_and(|f| f.exists());
-        self.0.retain(|map, red| red.is_some() || !there(map));
+        self.0.retain(|map, held| {
+            !matches!(held, Held::Failed { existed: false }) || !there(&MapRef::from(map.as_str()))
+        });
     }
+}
+
+fn there(map: &MapRef) -> bool {
+    map.file().is_some_and(|file| file.exists())
 }
 
 fn read(map: &MapRef) -> Option<Red> {
@@ -124,9 +145,8 @@ mod tests {
         assert_eq!(red.at(2.0, 9.0), 1.0);
     }
 
-    #[test]
-    fn a_missing_map_grows_nothing_and_is_read_once_it_appears() {
-        let file = rusty_test_support::temp::dir().join("grass_mask.png");
+    fn masked(name: &str) -> (std::path::PathBuf, String, GrassRendererComponent) {
+        let file = rusty_test_support::temp::dir().join(name);
         let _ = std::fs::remove_file(&file);
         let path = file.to_string_lossy().into_owned();
         let grass = GrassRendererComponent {
@@ -134,11 +154,20 @@ mod tests {
             mask_map: Some(path.as_str().into()),
             ..Default::default()
         };
+        (file, path, grass)
+    }
+
+    fn save_white(file: &std::path::Path) {
+        let white = image::GrayImage::from_pixel(2, 2, image::Luma([255]));
+        white.save(file).unwrap();
+    }
+
+    #[test]
+    fn a_missing_map_grows_nothing_and_is_read_once_it_appears() {
+        let (file, path, grass) = masked("grass_mask.png");
         let mut masks = Masks::default();
         assert_eq!(masks.of(&grass), Mask::Nowhere);
-        image::GrayImage::from_pixel(2, 2, image::Luma([255]))
-            .save(&file)
-            .unwrap();
+        save_white(&file);
         assert_eq!(masks.of(&grass), Mask::Nowhere, "not looked for each frame");
         masks.retry();
         let read = masks.of(&grass);
@@ -147,5 +176,19 @@ mod tests {
         assert_eq!(masks.of(&grass), read, "one that was read is kept");
         masks.forget(|map| map == path);
         assert_ne!(masks.of(&grass), read, "written again, read again");
+    }
+
+    #[test]
+    fn a_map_that_cannot_be_decoded_is_read_again_only_when_written() {
+        let (file, path, grass) = masked("grass_mask_broken.png");
+        std::fs::write(&file, b"\x89PNG cut short").unwrap();
+        let mut masks = Masks::default();
+        assert_eq!(masks.of(&grass), Mask::Nowhere);
+        // Readable now, so a second read would show.
+        save_white(&file);
+        masks.retry();
+        assert_eq!(masks.of(&grass), Mask::Nowhere, "no retry on the beat");
+        masks.forget(|map| map == path);
+        assert!(matches!(masks.of(&grass), Mask::Map(_)), "written");
     }
 }

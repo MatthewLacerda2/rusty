@@ -56,9 +56,11 @@ pub fn swap_in_prepared(
         .collect();
     let materials: BTreeMap<String, MaterialAsset> = carried
         .iter()
-        .filter_map(|e| e.material.as_ref())
-        .flat_map(|m| &m.materials)
-        .filter_map(|key| Some((key.clone(), scene.materials.get(key)?.clone())))
+        .flat_map(crate::authoring::material::entity_keys)
+        .filter_map(|key| {
+            let asset = scene.materials.get(&key)?.clone();
+            Some((key, asset))
+        })
         .collect();
 
     let meshes = carried_meshes(scene, &carried);

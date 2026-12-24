@@ -102,3 +102,24 @@ fn a_scene_joined_beside_one_with_the_same_names_keeps_its_own_clumps() {
     tall.sort_by(|a, b| a.0.total_cmp(&b.0));
     assert_eq!(tall, [(1.0, 1.0), (2.0, 2.0)]);
 }
+
+#[test]
+fn a_persistent_grounds_clumps_keep_their_mesh_and_material_across_a_load() {
+    let (mut scene, id) = grown();
+    scene.define_mesh("tuft", tuft()).unwrap();
+    let blades = MaterialAsset {
+        roughness: 0.25,
+        ..Default::default()
+    };
+    scene.materials.insert("blades".into(), blades.clone());
+    let mut grass = scene.world.grass_renderer_mut(id).unwrap();
+    (grass.mesh, grass.material) = (Some("tuft".into()), Some("blades".into()));
+    drop(grass);
+    scene.dont_destroy_on_load(id);
+    let next = rusty::edit::to_scene_data(&Scene::new());
+    let survivors = scene.load_survivors();
+    let path = "rusty_3056_no_such_dir/level.scene";
+    rusty::edit::load::swap_in(&mut scene, next, path, &survivors).unwrap();
+    assert!(scene.meshes.contains_key("tuft"));
+    assert_eq!(scene.materials.get("blades"), Some(&blades));
+}
