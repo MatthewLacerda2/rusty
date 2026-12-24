@@ -1,5 +1,5 @@
-//! The shots show what they ask for: the shot's camera is the only one that draws, and two
-//! shots of one image fail the play-test.
+//! The shots show what they ask for: the shot's camera is the only one that draws, at the size
+//! the shot names, and two shots of one image fail the play-test.
 
 use super::game_test;
 
@@ -59,4 +59,24 @@ fn two_shots_of_one_view_fail_the_play_test_and_are_both_named() {
         same.contains("first.png") && same.contains("second.png"),
         "{same}"
     );
+}
+
+#[test]
+fn a_shot_is_drawn_at_the_size_it_names_and_else_at_the_game_views() {
+    let (out, stdout) = play(
+        "sizes",
+        r#"return {
+            { name = "small", position = { 0, 4, -4 }, target = { 0, 0, 0 }, size = { 320, 180 } },
+            { name = "plain", position = { 0, 1, -8 }, target = { 0, 1, 0 } },
+        }"#,
+    );
+    assert!(out.status.success(), "{stdout}");
+    // Without a GPU adapter no shot is written.
+    if !stdout.contains("small.png") {
+        return;
+    }
+    let shots = crate::temp::dir().join("sizes/cache/test/shots");
+    let size = |name: &str| image::image_dimensions(shots.join(name)).unwrap();
+    assert_eq!(size("small.png"), (320, 180));
+    assert_eq!(size("plain.png"), (1280, 720));
 }
