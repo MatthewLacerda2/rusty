@@ -24,7 +24,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   `extract_object` or `pose_object`, and make sure whatever changes it re-derives the object
   (a change channel, a scene value's revision read in `scene/inputs.rs` (`scene::revision`),
   or `Retained::touch` at the renderer-side write, for an input every key reads). Per
-  camera: read it in `scene/draw.rs`. `scene/inputs.rs` lists every input by which way it is
+  camera: read it in `scene/draw/mod.rs`. `scene/inputs.rs` lists every input by which way it is
   held. Add a case to `scene/equivalence_tests.rs`, which holds that an incrementally kept
   scene equals one built from scratch.
 - **The shadow sweeps gather from the objects too**: a caster's
@@ -89,7 +89,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   (`SolidResources::floored`: a prepass of its few batches under the forward pass); an object is
   tested only when `camera_solids` lists it in `CameraSolids::tested`, so a new kind of instance
   (a particle, a ringed object) stays drawn. A material whose vertices move past the mesh's
-  bounds (`RenderObject::moving`) is never listed (`scene/draw.rs`, `hiz_testable`);
+  bounds (`RenderObject::moving`) is never listed (`scene/draw/mod.rs`, `hiz_testable`);
   `RenderObject::lean` pads a plant's bounds. What those indirect draws drew is the GPU's:
   `Debug.Stats`' `triangles` takes it from their args, read back with the stage's counts
   (`passes::hiz::drawn`), so a new pass drawing through `Culled` counts its calls on the CPU and

@@ -4,7 +4,7 @@ use super::super::fixture::renderer;
 use super::line::{furthest, lined, steps, view_at, FREE, GLOW};
 use crate::postfx::effects::taa::params::Rules;
 use crate::Renderer;
-use rusty_components::{MaterialAsset, MaterialComponent, RenderMode, TaaQuality};
+use rusty_components::{MaterialAsset, MaterialComponent, RenderMode, TaaQuality, TaaReactive};
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::Scene;
 
@@ -16,7 +16,7 @@ fn locks_change(r: &mut Renderer, s: &Scene) -> f32 {
     furthest(&on, &off)
 }
 
-fn behind_glass(mut s: Scene) -> Scene {
+fn behind_glass(mut s: Scene, reactive: TaaReactive) -> Scene {
     let id = create_entity(&mut s, "Glass", Some(Primitive::Box));
     let mut t = s.world.transform_mut(id).unwrap();
     (t.position, t.scale) = (Vec3::new(0.0, 0.0, -3.0), Vec3::new(20.0, 20.0, 0.02));
@@ -24,6 +24,7 @@ fn behind_glass(mut s: Scene) -> Scene {
     let glass = MaterialAsset {
         render_mode: RenderMode::Transparent,
         alpha: 0.2,
+        reactive,
         ..MaterialAsset::default()
     };
     s.materials.insert("Glass".into(), glass);
@@ -42,12 +43,13 @@ fn at_quality(quality: TaaQuality) -> Scene {
 #[test]
 fn gpu_a_reactive_pixel_is_never_locked() {
     let Some(mut r) = renderer() else { return };
-    let (open, glazed) = (
-        locks_change(&mut r, &lined(1.0)),
-        locks_change(&mut r, &behind_glass(lined(1.0))),
-    );
+    let glazed = |reactive| behind_glass(lined(1.0), reactive);
+    let open = locks_change(&mut r, &lined(1.0));
+    let still = locks_change(&mut r, &glazed(TaaReactive::Auto));
+    let full = locks_change(&mut r, &glazed(TaaReactive::Full));
     assert!(open > 0.1 * GLOW, "in the open, the line locks: {open:.2}");
-    assert_eq!(glazed, 0.0, "behind a translucent it does not");
+    assert!(still > 0.0, "behind a still pane it does too: {still:.2}");
+    assert_eq!(full, 0.0, "behind a reactive translucent it does not");
 }
 
 #[test]

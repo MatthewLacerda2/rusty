@@ -153,7 +153,7 @@ fn behind(world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>) -> vec3<f32> {
 
 // A surface over the opaque copy is Alpha or Premultiply (`MaterialAsset::reads_opaque`), so
 // it is `over` too.
-fn reactive_texel(color: vec4<f32>) -> vec4<f32> {
+fn reactive_texel(color: vec4<f32>, still: bool) -> vec4<f32> {
     let m = material();
     var r = reactive::over(color.a);
     if (m.blend_mode == 2u) {
@@ -162,7 +162,8 @@ fn reactive_texel(color: vec4<f32>) -> vec4<f32> {
     } else if (m.blend_mode == 3u) {
         r = reactive::multiplied(color.rgb);
     }
-    return reactive::texel(r, m.reactive, camera.stack.x);
+    let fixed = select(m.reactive, max(m.reactive, 0.0), still);
+    return reactive::texel(r, fixed, camera.stack.x);
 }
 
 struct ReactiveTargets {
@@ -171,9 +172,9 @@ struct ReactiveTargets {
 };
 
 // Only the history can blend a fading level's pattern.
-fn reactive_targets(color: vec4<f32>, lod_fade: u32) -> ReactiveTargets {
+fn reactive_targets(color: vec4<f32>, still: bool, lod_fade: u32) -> ReactiveTargets {
     if (lod_fade != 0u) {
         return ReactiveTargets(color, vec4<f32>(0.0));
     }
-    return ReactiveTargets(color, reactive_texel(color));
+    return ReactiveTargets(color, reactive_texel(color, still));
 }

@@ -4,7 +4,7 @@ mod meta;
 mod postfx;
 pub(crate) mod ui;
 mod uv;
-mod vertex;
+pub(crate) mod vertex;
 
 use std::fmt::Write as _;
 

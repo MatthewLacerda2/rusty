@@ -6,7 +6,7 @@ use crate::gpu::draw_buffers::{FrameUpload, JointMatrix};
 use crate::lod::LodSelection;
 use crate::motion::MotionHistory;
 use crate::passes::outline::{outlined, OutlineBounds};
-use crate::scene::{CameraSolids, StaticRuns};
+use crate::scene::{settle_debris, CameraSolids, StaticRuns};
 use crate::{Frustum, Renderer};
 use glam::Vec3;
 use rusty_core::application::{Gizmo, SceneGizmos};
@@ -90,7 +90,7 @@ impl Renderer {
         scene: &Scene,
         cam: &rusty_scene::Camera,
         (frustum, lod): (&Frustum, &LodSelection),
-        (outline, history, order): (bool, Option<&mut MotionHistory>, OpaqueOrder),
+        (outline, mut history, order): (bool, Option<&mut MotionHistory>, OpaqueOrder),
     ) -> SolidResources {
         let eye = (cam.position, cam.forward());
         let (mut opaque, mut transparent, mut joints) = (Vec::new(), Vec::new(), Vec::new());
@@ -122,8 +122,11 @@ impl Renderer {
             lod,
             tested: hiz.then_some(&mut tested),
         };
-        let (culls, visible) = self.camera_solids(scene, (&view, eye, &ringed), out, history);
+        let (culls, visible) =
+            self.camera_solids(scene, (&view, eye, &ringed), out, history.as_deref_mut());
+        let solids = opaque.len();
         let mesh_particles = self.push_mesh_particles(scene, cam, (&mut opaque, &mut transparent));
+        settle_debris(history, &mut transparent, opaque.len() > solids);
         let outline_bounds = self.outline_bounds(scene, &ringed);
         self.lap("solids.items");
         SolidResources {

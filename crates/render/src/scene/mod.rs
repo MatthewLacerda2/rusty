@@ -45,7 +45,7 @@ mod table;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) use casters::CasterIndex;
-pub(crate) use draw::CameraSolids;
+pub(crate) use draw::{settle_debris, CameraSolids};
 pub(crate) use handles::{MeshHandle, MeshHandles};
 pub(crate) use object::{RenderObject, SlotDraw};
 #[cfg(test)]

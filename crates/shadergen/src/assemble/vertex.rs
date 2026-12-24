@@ -11,6 +11,10 @@ pub fn moves(instances: &[Instance]) -> bool {
     instances.iter().any(|(b, _)| b.stage == Stage::Vertex)
 }
 
+pub fn replaced(source: &str) -> bool {
+    !source.contains(SURFACE_VERTEX)
+}
+
 pub fn splice(body: &str, instances: &[Instance], layout: &ParamLayout) -> Result<String, String> {
     if !moves(instances) {
         return Ok(body.to_string());
