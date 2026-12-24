@@ -1,5 +1,6 @@
 use glam::Vec3;
 
+use crate::gpu::pipelines::plant_sway_tests::Sway;
 use crate::grass::gpu_fixture::{meadow, red, walker};
 use crate::motion::gpu_fixture::{view, H, W};
 use crate::test_gpu::culling::culling_or_skip;
@@ -52,8 +53,14 @@ fn gpu_the_cull_drops_clumps_and_moves_no_pixel() {
         .unwrap()
         .draw_distance = 24.0;
     let level = Camera::new(Vec3::new(3.0, 0.4, 3.0), -40.0, 0.0);
-    let down = Camera::new(Vec3::new(0.0, 6.0, 0.0), 20.0, -89.0);
-    for (name, cam) in [("walking", walker()), ("low", level), ("down", down)] {
+    let down = Camera::new(Vec3::new(0.0, 3.0, 0.0), 20.0, -89.0);
+    // Straight down, a sixteenth of what its cells hold is in view.
+    let cams = [
+        ("walking", walker(), 2),
+        ("low", level, 2),
+        ("down", down, 8),
+    ];
+    for (name, cam, part) in cams {
         r.grass_cull.off = true;
         let (whole, given, _) = settled(&mut r, &scene, &cam);
         r.grass_cull.off = false;
@@ -61,10 +68,7 @@ fn gpu_the_cull_drops_clumps_and_moves_no_pixel() {
         assert!(red(&whole) > 100, "{name}: {}", red(&whole));
         assert!(whole == px, "{name}: a clump in view was dropped");
         let (kept, given) = (kept.grass_clumps, given.grass_clumps);
-        assert!(
-            kept > 0 && kept < given * 3 / 4,
-            "{name}: {kept} of {given}"
-        );
+        assert!(kept > 0 && kept < given / part, "{name}: {kept} of {given}");
     }
 }
 
@@ -113,4 +117,33 @@ fn gpu_a_view_turned_about_draws_what_a_fresh_one_does() {
         first == again,
         "a view turned about keeps nothing of the last"
     );
+}
+
+/// Sparse, so one missing shows.
+#[test]
+fn gpu_a_clump_that_sways_into_view_is_drawn() {
+    let Some(mut r) = culling_or_skip(W, H) else {
+        return;
+    };
+    let sway = Sway::bake("grass_cull");
+    let (mut scene, ground) = meadow(1.0);
+    let blade = scene.materials.get_mut("blade").unwrap();
+    blade.shader = Some(sway.0.clone());
+    let strength = "plant_sway.strength".to_owned();
+    blade.shader_params.insert(strength, vec![5.0]);
+    scene.world.grass_renderer_mut(ground).unwrap().size = 0.5;
+    let down = Camera::new(Vec3::new(0.0, 4.0, 0.0), 20.0, -89.0);
+    for time in [0.0, 0.9, 1.8, 2.7] {
+        scene.shader_time = time;
+        r.grass_cull.off = true;
+        let (whole, given, _) = settled(&mut r, &scene, &down);
+        r.grass_cull.off = false;
+        let (px, kept, _) = settled(&mut r, &scene, &down);
+        let (whole_red, red) = (red(&whole), red(&px));
+        assert!(
+            whole_red > 50 && whole == px,
+            "{red} of {whole_red} at {time}"
+        );
+        assert!(kept.grass_clumps < given.grass_clumps / 4, "the rest go");
+    }
 }

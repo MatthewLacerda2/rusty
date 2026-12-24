@@ -85,3 +85,32 @@ fn gpu_grass_counts_each_layer_without_a_prepass_and_one_after_it() {
     near(read(&mut r, &mut scene, cam), layers(1), "the nearest");
     assert_eq!(r.frame_counters.primed_passes, 1, "the forward pass primed");
 }
+
+/// One box standing on a ramp that faces the eye.
+#[test]
+fn gpu_the_ground_under_a_clump_is_not_shaded() {
+    let Some(mut r) = renderer() else { return };
+    r.depth_priming = false;
+    let (mut scene, cam) = empty();
+    let ground = slab(&mut scene, "Ground", -6.0, None);
+    let mut at = scene.world.transform_mut(ground).unwrap();
+    at.rotation = glam::Quat::from_rotation_x(0.7);
+    at.scale = Vec3::new(1.5, 0.05, 1.5);
+    drop(at);
+    near(read(&mut r, &mut scene, cam), layers(1), "the ramp");
+    let alone = (0..64).find(|&seed| {
+        let grass = rusty_components::GrassRendererComponent {
+            mesh: Some("Box".into()),
+            density: 0.4,
+            size: 3.0,
+            size_variation: 0.0,
+            seed,
+            ..Default::default()
+        };
+        scene.world.set_grass_renderer(ground, Some(grass));
+        read(&mut r, &mut scene, cam);
+        r.frame_counters.grass_clumps == 1
+    });
+    assert!(alone.is_some(), "a seed that grows one");
+    near(read(&mut r, &mut scene, cam), layers(1), "the box alone");
+}
