@@ -2,14 +2,17 @@
 //! probe before it.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use glam::Vec3;
 
 use crate::bake::lightmap::gather_bake_input;
 use crate::bake::probe::bake_scene_probes;
 use crate::bake::progress::BakeLog;
+use crate::bake::stand_ins::bake_stand_ins;
 use rusty_components::{MaterialAsset, MaterialComponent};
 use rusty_scene::create::{primitive_mesh_component, Primitive};
+use rusty_scene::streaming::{Piece, StandIn, WorldManifest};
 use rusty_scene::Scene;
 use rusty_shadergen::recipe::{BlockSel, ParamValue, PassKind, ShaderRecipe};
 use rusty_shadergen::{bake_recipe, engine_shader_dir, DEFAULT_OUT_DIR};
@@ -87,4 +90,36 @@ fn a_wall_its_shader_makes_glow() {
 
     let painted = |scene| gather_bake_input(&scene).meshes[0].runs[0].paint.is_some();
     assert!(painted(wall(Some("neon"))) && !painted(wall(None)));
+}
+
+#[test]
+fn gpu_a_stand_in_holds_the_glow_a_surface_shader_draws() {
+    rusty_test_support::alone!(a_stand_in_holds_the_glow);
+}
+
+fn a_stand_in_holds_the_glow() {
+    if rusty_render::test_gpu::headless_or_skip(8, 8).is_none() {
+        return;
+    }
+    project();
+    let glows = |shader| {
+        for scene in ["base.scene", "piece.scene"] {
+            rusty_edit::save_to_file(&wall(shader), scene).unwrap();
+        }
+        let world = WorldManifest {
+            base: "base.scene".into(),
+            cell: Vec3::splat(10.0),
+            pieces: vec![Piece {
+                scene: "piece.scene".into(),
+                min: Vec3::splat(-5.0),
+                max: Vec3::splat(5.0),
+                stand_in: None,
+            }],
+        };
+        std::fs::write("a.world.json", world.to_json().unwrap()).unwrap();
+        bake_stand_ins(Path::new(""), "a.world.json", &Default::default()).unwrap();
+        let stand_in = StandIn::load(Path::new("piece.scene.hlod")).unwrap();
+        stand_in.atlas().emission.is_some()
+    };
+    assert!(glows(Some("neon")) && !glows(None));
 }

@@ -358,8 +358,8 @@ Editor.BakeStandIns("assets/scenes/city.world.json", { budget = 0.05, atlas = 51
 - **It removes what no longer stands for anything**: the `.hlod` file of a listed piece that
   now shows nothing, and those of an earlier cut's cells (`<world>_<x>_<y>_<z>.scene.hlod`
   beside the manifest) that the manifest no longer lists.
-- **A bake that fails leaves the world as it was.** The same pieces and options give the same
-  bytes.
+- **A piece that cannot be read or baked fails the whole bake**, which leaves the world as it
+  was. The same pieces and options give the same bytes.
 - **Bake again after any change** to a piece or its materials: nothing notices a stale one.
 - It runs on the calling thread and returns when done. A surface shader is drawn on a headless
   renderer; with no GPU or software adapter it bakes as its material's own colours, and the
