@@ -33,7 +33,7 @@ impl GrassCull {
         let module = registry.load(device, "grass_cull.wgsl", "Grass Cull");
         let layout = layout(device);
         let cull = lazy_compute(device, &module, ("Grass Cull", "cs_cull"), Some(&[&layout]));
-        let texel = device.create_texture(&wgpu::TextureDescriptor {
+        let texel = device.counted_texture(&wgpu::TextureDescriptor {
             label: Some("Grass Cull No Pyramid"),
             size: wgpu::Extent3d::default(),
             mip_level_count: 1,
@@ -140,21 +140,8 @@ impl Renderer {
         };
         let pyramid = pyramid.map_or(&self.grass_cull.no_pyramid, |p| &p.view);
         self.ready_grass(cam, (&params, &grass.fields, &rows), (clumps, pyramid));
-        let group = cam.group.value().expect("made by ready_grass");
-        let writes = match self.gpu_timer.splits() {
-            true => self.gpu_timer.part_compute_writes(GpuPart::OcclusionGrass),
-            false => None,
-        };
         let encoder = ctx.commands.encoder();
-        let mut pass = encoder.counted_compute_pass(&wgpu::ComputePassDescriptor {
-            label: Some("Grass Cull"),
-            timestamp_writes: writes,
-        });
-        pass.set_pipeline(self.grass_cull.cull.get());
-        pass.set_bind_group(crate::gpu::ONLY_GROUP, group, &[]);
-        let (x, y) = workgroups(rows.len() as u32);
-        pass.dispatch_workgroups(x, y, 1);
-        drop(pass);
+        self.record_grass(encoder, cam, rows.len() as u32);
         let args = (cam.args.buffer(), 0, ARGS * rows.len() as u64);
         cam.counter.copy(&self.device, encoder, &[args]);
         cam.counter.request(clumps, &mut ctx.commands);
@@ -163,6 +150,22 @@ impl Renderer {
         grass.kept = read.map(|_| cam.counter.drawn);
         grass.culled = Some(Culled::whole(drawn, cam.args.buffer().clone(), read));
         self.lap(lap_of(GpuPart::OcclusionGrass));
+    }
+
+    fn record_grass(&self, encoder: &mut wgpu::CommandEncoder, cam: &CameraGrass, cells: u32) {
+        let group = cam.group.value().expect("made by ready_grass");
+        let writes = match self.gpu_timer.splits() {
+            true => self.gpu_timer.part_compute_writes(GpuPart::OcclusionGrass),
+            false => None,
+        };
+        let mut pass = encoder.counted_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some("Grass Cull"),
+            timestamp_writes: writes,
+        });
+        pass.set_pipeline(self.grass_cull.cull.get());
+        pass.set_bind_group(crate::gpu::ONLY_GROUP, group, &[]);
+        let (x, y) = workgroups(cells);
+        pass.dispatch_workgroups(x, y, 1);
     }
 
     fn ready_grass(
