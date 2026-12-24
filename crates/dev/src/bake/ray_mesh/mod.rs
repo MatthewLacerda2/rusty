@@ -32,10 +32,27 @@ pub fn bake_ray_mesh(scene: &mut Scene, id: u32, name: &str, fill: f32) -> Resul
     write(&file, &shape.glb(name))?;
     rusty_asset::import_and_sync_sidecar(std::path::Path::new(&file))
         .map_err(|e| format!("{file}: {e}"))?;
+    drop_earlier(scene, &subject.at_every_level(scene, id), wearer);
     let mut mesh = (scene.world.mesh_mut(wearer)).ok_or("its mesh is gone")?;
     ops::set_ray_mesh(&mut mesh, &format!("{file}::{name}"));
     ops::set_ray_mesh_color(&mut mesh, measured.color.to_array());
     Ok(wearer)
+}
+
+/// An earlier bake may have picked another mesh, or been given another name. A shape not baked
+/// stays.
+fn drop_earlier(scene: &mut Scene, members: &[u32], wearer: u32) {
+    let baked = |spec: &str| spec.strip_prefix(DIR).is_some_and(|f| f.starts_with('/'));
+    for &id in members.iter().filter(|&&id| id != wearer) {
+        let mesh = scene.world.mesh(id);
+        if !mesh.is_some_and(|m| m.ray_mesh.as_deref().is_some_and(baked)) {
+            continue;
+        }
+        if let Some(mut mesh) = scene.world.mesh_mut(id) {
+            ops::set_ray_mesh(&mut mesh, "");
+            mesh.ray_mesh_color = [1.0; 3];
+        }
+    }
 }
 
 #[cfg(test)]

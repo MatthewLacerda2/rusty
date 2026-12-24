@@ -442,8 +442,11 @@ Scene.SavePrefab(oak, "assets/prefabs/oak.prefab") -- every copy shares the one 
   `Cutout` material the crown stands for all of the object, and there is no trunk.
 - **The colour** is the leaves' base colour averaged by area, over the texels their maps keep. What a
   surface shader does to it is not read. No GPU is needed.
-- **It is set on** the first mesh that draws wood, else the first there is. The object's other meshes
-  are hit as before.
+- **It is set on** the first mesh that draws wood, else the first there is, and a shape an earlier bake
+  set on another of the object's meshes (those of its `LODGroup`, or all under `id`) is taken off. One
+  you named yourself stays. The object's other meshes are hit as before.
 - **It writes** `assets/ray_meshes/<name>.glb`, which `make export` ships. A copy placed by hand names it
   with `Mesh.SetRayMesh(id, "assets/ray_meshes/oak.glb::oak")` and takes `Mesh.SetRayMeshColor`.
 - Edit mode only. Bake again after any change to the object: nothing notices a stale shape.
+  When the bake picks another mesh than the last one did, make the copies again: theirs still name the
+  shape on the old mesh.

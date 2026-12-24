@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use glam::{Mat4, Vec3};
 
-use rusty_components::{MaterialAsset, TransformComponent};
+use rusty_components::{LodGroupComponent, MaterialAsset, TransformComponent};
 use rusty_scene::view_mode::ViewMode;
 use rusty_scene::Scene;
 
@@ -69,6 +69,14 @@ impl Subject {
     pub(in crate::bake) fn copies(&self) -> impl Iterator<Item = (u32, u32)> + '_ {
         let copies = self.colour.world.ids_with_mesh().into_iter();
         copies.zip(self.drawn.iter().copied())
+    }
+
+    pub(in crate::bake) fn at_every_level(&self, scene: &Scene, root: u32) -> Vec<u32> {
+        let below = scene.world.self_and_descendants(root);
+        let group = scene.world.lod_group(self.holder.id);
+        let holds = |g: &LodGroupComponent, id: u32| g.renderers().any(|r| r == id);
+        let listed = |id: &u32| group.as_deref().is_none_or(|g| holds(g, *id));
+        below.filter(listed).collect()
     }
 
     pub(super) fn frame(&self, edge: u32) -> Frame {

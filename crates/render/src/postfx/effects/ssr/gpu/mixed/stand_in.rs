@@ -42,14 +42,8 @@ fn gpu_mixed_reflects_a_ray_mesh_in_its_colour_through_both_paths() {
     }
 }
 
-/// Its texels lie on the leaves, not on the shape.
-#[test]
-fn gpu_mixed_reads_no_lightmap_on_a_ray_mesh() {
-    let Some(mut r) = super::super::fixture::renderer() else {
-        return;
-    };
-    let mut scene = leaves(true, true);
-    let want = mean(&shot(&mut r, &scene));
+/// `scene`'s cube on a green lightmap page, reflected.
+fn lightmapped(r: &mut crate::Renderer, scene: &mut Scene) -> [i32; 3] {
     let id = scene.find_entity_by_name("Cube").unwrap();
     let page =
         rusty_test_support::temp::dir().join(format!("ray_mesh_page_{}.png", std::process::id()));
@@ -61,7 +55,40 @@ fn gpu_mixed_reads_no_lightmap_on_a_ray_mesh() {
         page: 0,
         scale_offset: [1.0, 1.0, 0.0, 0.0],
     });
-    let got = mean(&shot(&mut r, &scene));
+    let got = mean(&shot(r, scene));
     let _ = std::fs::remove_file(&page);
-    assert_eq!(got, want);
+    got
+}
+
+/// Its texels lie on the leaves, not on the shape.
+#[test]
+fn gpu_mixed_reads_no_lightmap_on_a_ray_mesh() {
+    let Some(mut r) = super::super::fixture::renderer() else {
+        return;
+    };
+    let mut scene = leaves(true, true);
+    let want = mean(&shot(&mut r, &scene));
+    assert_eq!(lightmapped(&mut r, &mut scene), want);
+}
+
+/// A dark hall under a bright sky ambient.
+#[test]
+fn gpu_mixed_lights_a_lightmapped_mesh_s_ray_mesh_by_the_probes() {
+    let Some(mut r) = super::super::fixture::renderer() else {
+        return;
+    };
+    let ambient = mean(&shot(&mut r, &leaves(true, true)));
+    let [mover, still] = [false, true].map(|still| {
+        let mut scene = leaves(true, still);
+        let probe = scene.probes.add_probe(super::ABOVE);
+        scene.probes.probes_mut()[probe].sh.coeffs[0] = [0.1; 3];
+        match still {
+            true => lightmapped(&mut r, &mut scene),
+            false => mean(&shot(&mut r, &scene)),
+        }
+    });
+    eprintln!("[ssr] {ambient:?} by the ambient, {mover:?} a mover's, {still:?} lightmapped");
+    assert!(2 * still[0] < ambient[0], "{still:?}, not {ambient:?}");
+    let apart = (0..3).map(|c| (still[c] - mover[c]).abs()).max();
+    assert!(apart <= Some(2), "{still:?}, a mover's {mover:?}");
 }

@@ -166,18 +166,28 @@ fn material_color_tint(material: Option<&MaterialAsset>) -> [f32; 4] {
     [1.0, 1.0, 1.0, 1.0]
 }
 
+/// `ObjectData::use_sh` of a mesh that reads no probes itself, for `rt::shade` to light its ray
+/// mesh by.
+const SH_FOR_RAY_MESH: u32 = 2;
+
 fn entity_probe_sh(
     scene: &Scene,
     id: u32,
     centre: Vec3,
     capture: &crate::ibl::cubemap_capture::CaptureMode,
 ) -> (u32, [[f32; 4]; 9]) {
-    let probe_lit =
-        || !capture.static_only && scene.world.mesh(id).is_some_and(|m| m.reads_probes());
-    if scene.world.is_static(id) && !probe_lit() {
-        return (0, [[0.0; 4]; 9]);
+    if !scene.world.is_static(id) {
+        return probe_sh_at(scene, centre);
     }
-    probe_sh_at(scene, centre)
+    let mesh = scene.world.mesh(id).filter(|_| !capture.static_only);
+    match mesh {
+        Some(m) if m.reads_probes() => probe_sh_at(scene, centre),
+        Some(m) if m.ray_mesh.is_some() => {
+            let (sampled, sh) = probe_sh_at(scene, centre);
+            (sampled * SH_FOR_RAY_MESH, sh)
+        }
+        _ => (0, [[0.0; 4]; 9]),
+    }
 }
 
 pub(crate) fn probe_sh_at(scene: &Scene, position: glam::Vec3) -> (u32, [[f32; 4]; 9]) {

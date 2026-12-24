@@ -152,8 +152,9 @@ print(Mesh.GetRayMesh(tree)) --> Sphere
   two are enough, and every copy shares the one shape. [`Editor.BakeRayMesh`](Editor.md#a-shape-for-rays-to-hit)
   makes one.
 - **Its look** is the one colour, times the shape's own vertex colours, all diffuse: no maps, shine or
-  glow. It is lit as any hit is, by the ambient or the probes and the directional lights, and never by
-  the mesh's lightmap.
+  glow. The directional lights and the light probes around it light it, or the scene's ambient where no
+  probes are baked: a lightmapped mesh's too, and never by the mesh's lightmap. Bake probes where the
+  ambient is far from what the place shows, as in a dark hall.
 - The scene and its prefabs save the name and the colour (`ray_mesh`, `ray_mesh_color` to
   [`Component`](Component.md)). A scene mesh named here is in use: `Mesh.DeleteAsset` refuses it, and a
   prefab cannot hold it.

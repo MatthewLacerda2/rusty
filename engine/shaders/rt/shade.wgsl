@@ -115,11 +115,12 @@ fn environment(slot: u32, p: vec3<f32>, R: vec3<f32>, n: vec3<f32>, roughness: f
     return blended_reflection(k, first, second, rays_lighting.refl_probes[0], t_rays_probes, t_rays_sky, fill, s_rays_clamp, p, R, n, roughness, baked);
 }
 
-// A ray mesh has no lightmap.
+// A ray mesh has no lightmap (`SH_FOR_RAY_MESH`).
 fn hit_object(hit: Hit) -> ObjectData {
     var o = rays_objects[hit.slot];
     if (hit_stands_in(hit)) {
         o.lightmap_page = 0u;
+        o.use_sh = min(o.use_sh, 1u);
     }
     return o;
 }

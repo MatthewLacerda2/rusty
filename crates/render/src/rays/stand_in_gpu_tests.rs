@@ -124,6 +124,9 @@ fn gpu_a_ray_mesh_is_never_drawn_nor_casts() {
     let sun = create_live_light(&mut scene, "Sun", Primitive::DirectionalLight);
     let turn = Quat::from_rotation_arc(Vec3::NEG_Z, Vec3::new(0.5, -1.0, -0.4).normalize());
     scene.world.transform_mut(sun).unwrap().rotation = turn;
+    // Its shape takes the probes; the leaves, static and lightmapped by default, do not.
+    let probe = scene.probes.add_probe(Vec3::ZERO);
+    scene.probes.probes_mut()[probe].sh.coeffs[0] = [3.0, 0.0, 0.0];
     fixture_frame(&mut r, &scene); // makes what the first frame alone does
     let (plain, without) = fixture_frame(&mut r, &scene);
     let meshes = r.gpu_meshes.len();

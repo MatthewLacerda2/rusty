@@ -4,6 +4,8 @@ use super::*;
 use rusty_components::{MaterialAsset, MaterialComponent, RenderMode};
 use rusty_scene::create::{create_entity, Primitive};
 
+mod again;
+
 /// Files under a name of the test's own, removed with it.
 struct Named(String);
 
