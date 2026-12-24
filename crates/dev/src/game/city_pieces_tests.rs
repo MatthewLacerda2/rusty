@@ -89,6 +89,7 @@ fn play(out: &Path, scene: &str, scenario: &Path) {
     let opened = rusty_core::project::open(out, Access::Run).unwrap();
     let dir = out.join("cache/test/run");
     let settings = opened.settings.clone();
+    // lint: allow(test-user-workspace) the workspace is the game generated under temp
     let run = scenario::run(scenario, &dir, scene, settings, Default::default()).unwrap();
     assert!(run.passed, "see {}", run.results_path.display());
 }
