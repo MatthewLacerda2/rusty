@@ -62,6 +62,7 @@ fn stage(
         };
         let listed = stand_in_path(&piece.scene);
         let path = folder.join(&listed);
+        // lint: allow(asset-write) a stand-in, read whole by the streamer alone
         stand_in.save(&staging(&path))?;
         staged.push(path);
         piece.stand_in = Some(listed);
@@ -97,6 +98,7 @@ fn staging(path: &Path) -> PathBuf {
 }
 
 fn publish(path: &Path) -> Result<(), String> {
+    // lint: allow(atomic-write) moves a file `write_atomic` wrote whole
     std::fs::rename(staging(path), path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
