@@ -2,7 +2,7 @@
 //! upper side on a primitive, on a glTF with and without `TANGENT`, and under `Triplanar`,
 //! from a baked map and a hand-made one. Skips without an adapter.
 
-mod fixtures;
+pub(crate) mod fixtures;
 
 use crate::temp::file;
 use fixtures::{baked_map, gltf_map, gltf_quad};

@@ -10,7 +10,7 @@ fn height(u: f32, v: f32) -> f32 {
 }
 
 /// The map as another tool exports it: red +u, green up the image (-v).
-pub(super) fn gltf_map() -> String {
+pub(crate) fn gltf_map() -> String {
     let at = |x: i32, y: i32| height((x as f32 + 0.5) / 64.0, (y as f32 + 0.5) / 64.0);
     let img = image::RgbImage::from_fn(64, 64, |x, y| {
         let (x, y) = (x as i32, y as i32);
