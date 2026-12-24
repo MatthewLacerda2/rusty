@@ -1,6 +1,6 @@
 -- `trees` widens the hill, never thickens the wood; `grass` is clumps a square metre, `reach` in m.
 
-local p = { seed = 1, trees = 300, grass = 12, reach = 30 }
+local p = { seed = 1, trees = 300, grass = 12, reach = 16 }
 for key, value in pairs(... or {}) do
     if p[key] == nil then error("grove: unknown parameter '" .. key .. "'") end
     p[key] = value
@@ -125,7 +125,7 @@ local leaves = Texture.Bake({
     },
 }, "assets/textures/leaves_base_color.png", "base_color")
 local off_path = Texture.Bake({
-    resolution = 512, seed = p.seed,
+    resolution = 256, seed = p.seed,
     nodes = { { id = "off", op = "expression", k1 = HALF, k2 = PATH,
         expr = "step(k2 + 0.15, abs((2 * u - 1) * k1 - 7 * sin((2 * v - 1) * k1 * 0.06)))" } },
 }, "assets/textures/off_path.png", "height")

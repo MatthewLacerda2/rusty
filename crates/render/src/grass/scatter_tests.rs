@@ -54,6 +54,15 @@ fn a_seed_grows_the_same_clumps_again_and_another_seed_others() {
 }
 
 #[test]
+fn a_denser_field_keeps_the_clumps_it_had() {
+    let surface = ground(corner(), Mat3::IDENTITY, 45.0);
+    let grown = |density| all(&surface, &Sowing { density, ..SOWING }, &Mask::Whole);
+    let (thin, thick) = (grown(2.0), grown(6.0));
+    assert!(thick.len() > thin.len() * 2 && !thin.is_empty());
+    assert!(thin.iter().all(|c| thick.contains(c)));
+}
+
+#[test]
 fn clumps_stand_on_the_surface_as_densely_as_asked() {
     let surface = ground(corner(), Mat3::IDENTITY, 45.0);
     let clumps = all(&surface, &SOWING, &Mask::Whole);

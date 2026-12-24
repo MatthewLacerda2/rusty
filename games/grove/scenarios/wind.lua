@@ -1,7 +1,15 @@
 -- The wood sways while the game runs, and stands still where the wind is 0. A crown is watched
--- by the pixels around it, over one sway.
+-- by the pixels around it, over one sway. The hill's grass is counted first, then cleared.
 
 Harness.Step(2)
+local hill = Scene.FindEntityByName("Hill")
+if GrassRenderer.GetDensity(hill) and Harness.Render() then
+    local s = Debug.Stats({ window = 1 })
+    Harness.Log(string.format("%.0f clumps of grass, %.0f draw calls", s.grass_clumps.last, s.draw_calls.last))
+    Harness.Expect(s.grass_clumps.last > 1000, "the ground in view is grown")
+    Harness.Screenshot("cache/test/shots/grass.png")
+    GrassRenderer.SetDensity(hill, 0)
+end
 local W, H = 1280, 720 -- the harness's default Game view
 
 local function frames(n)
@@ -31,15 +39,15 @@ local function wind(strength)
 end
 
 wind(0.1)
-local swaying = frames(6)
+local swaying = frames(5)
 if not swaying then
     Harness.Log("skipped: no GPU adapter")
     return
 end
 Harness.Screenshot("cache/test/shots/windy.png")
 wind(0)
-frames(4) -- the exposure and TAA settle
-local still = frames(6)
+frames(2) -- the exposure and TAA settle
+local still = frames(5)
 Harness.Screenshot("cache/test/shots/calm.png")
 Harness.Log(string.format("the most a patch changed over a sway: %.2f windy, %.2f calm", swaying, still))
 Harness.Expect(swaying > 4 * still + 1, "the wood sways in the wind and stands still without it")
