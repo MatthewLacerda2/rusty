@@ -96,8 +96,7 @@ pub fn bake_impostor(
     let label = Some("Impostor");
     let picture =
         rusty_edit::authoring::instantiate_imported(scene, &mesh, &asset, name, label, at)?;
-    let mut material = MaterialComponent::new(key);
-    material.materials.truncate(1);
+    let material = MaterialComponent::new(key);
     scene.world.set_material(picture, Some(material));
     scene.world.set_layer(picture, scene.world.layer(id));
     scene.world.set_static(picture, scene.world.is_static(id));

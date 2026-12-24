@@ -215,6 +215,10 @@ mod lazy_tests;
 mod vertex_waves_tests;
 
 #[cfg(test)]
+#[path = "tests/impostor_tests.rs"]
+mod impostor_tests;
+
+#[cfg(test)]
 #[path = "tests/plant_sway/mod.rs"]
 mod plant_sway_tests;
 

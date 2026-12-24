@@ -54,6 +54,10 @@ keeping the pixels the other drops, in a dithered pattern. The default, `"None"`
   baked shadow of a static caster stays LOD0's. Reflection probe captures and light bakes
   never fade: they take the one level its threshold picks.
 
+**A picture as the last level.** Far away a whole tree can be one flat picture of itself:
+[`Editor.BakeImpostor`](Editor.md#a-far-picture-of-an-object) draws it from eight sides and
+adds the picture as the group's coarsest level.
+
 **Importing LODs.** A glTF whose objects are named `Crate_LOD0`, `Crate_LOD1`, … (the
 Unity / Blender convention, case-insensitive; the glTF **node** name — Blender's
 object name — or else the mesh name) is one prop at several levels. Instantiating

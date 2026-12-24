@@ -35,6 +35,9 @@ fn gpu_baking_twice_writes_the_same_bytes_and_one_level() {
         return;
     };
     let once = named.bytes();
+    let library = scene.materials.len();
+    assert_eq!(library, 3, "the trunk's, the crown's and the picture's");
+    assert!(!scene.world.has_collider(first));
     let (_, second) = baked(&mut scene, root, &named).unwrap();
     assert!(once == named.bytes());
     assert!(!scene.world.contains(first), "the earlier picture is gone");
@@ -44,4 +47,27 @@ fn gpu_baking_twice_writes_the_same_bytes_and_one_level() {
     assert_eq!(group.levels[1].renderers, [second]);
     let heights = [0, 1].map(|l| group.levels[l].screen_height);
     assert_eq!(heights, [DEFAULT_HEIGHT, 0.0]);
+}
+
+#[test]
+fn gpu_a_prefab_holds_the_picture() {
+    let named = Named::new("prefab");
+    let mut scene = dark();
+    let root = tree(&mut scene);
+    if baked(&mut scene, root, &named).is_none() {
+        return;
+    }
+    let path = rusty_test_support::temp::dir().join("tree.prefab");
+    let path = path.to_str().unwrap();
+    rusty_edit::prefab::save_prefab(&scene, root, path).unwrap();
+    let prefab = rusty_edit::prefab::read_prefab_file(path).unwrap();
+    let mut other = dark();
+    let copy = rusty_edit::prefab::instantiate_prefab(&mut other, &prefab, None);
+    let group = other.world.lod_group(copy).unwrap();
+    let picture = group.levels.last().unwrap().renderers[0];
+    assert_eq!(other.world.parent_id(picture), Some(copy));
+    assert_eq!(other.world.mesh(picture).unwrap().vertices.len(), 32);
+    let (_, worn) = other.material_entry_at(picture, 0).unwrap();
+    assert_eq!(worn.shader.as_deref(), Some(SHADER));
+    assert_eq!(worn.base_color_map, Some(named.files()[1].as_str().into()));
 }
