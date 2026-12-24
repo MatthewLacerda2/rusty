@@ -104,12 +104,7 @@ impl Renderer {
         let (mut opaque, mut transparent, mut joints) = (Vec::new(), Vec::new(), Vec::new());
         let (mut tested, mut statics) = (Vec::new(), StaticRuns::default());
         let hiz = self.hiz_culls(cam);
-        let limits = self.device.limits();
-        let mut proxies = self.proxy_volumes.frame(
-            limits
-                .max_storage_buffer_binding_size
-                .min(limits.max_buffer_size),
-        );
+        let mut proxies = self.proxy_frame();
         let ringed = if outline {
             outlined(scene, lod)
         } else {
@@ -152,6 +147,12 @@ impl Renderer {
             culled: None,
             floored: false,
         }
+    }
+
+    fn proxy_frame(&self) -> super::proxy_volume::Frame {
+        let limits = self.device.limits();
+        let most = limits.max_storage_buffer_binding_size;
+        self.proxy_volumes.frame(most.min(limits.max_buffer_size))
     }
 
     fn upload_solids(
