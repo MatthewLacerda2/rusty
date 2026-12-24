@@ -32,7 +32,8 @@ shadows ([`Light`](Light.md#cast-shadows)), culled like the rest.
   given, one per vertex. Normals left out are computed, area-weighted (Unity's
   `RecalculateNormals`): a vertex shared by two faces gets a smooth normal, so give
   a hard edge its own vertices. UVs left out are all zero. Tangents are built from
-  the UVs (MikkTSpace) as for every mesh; there is no lightmap UV, so a static
+  the UVs (MikkTSpace) as for every mesh, with a normal map's green up the image (v runs
+  down it); there is no lightmap UV, so a static
   scene mesh reads light probes, not a baked lightmap. Bounds are always the
   vertices'.
 - **Refusals are Lua errors**, naming the verb and the reason: a count that is not a

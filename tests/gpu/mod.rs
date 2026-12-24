@@ -58,6 +58,7 @@ mod linear_data_maps_screenshot;
 mod material_maps_screenshot;
 mod metal_reflection_screenshot;
 mod multi_material_screenshot;
+mod normal_convention;
 mod normal_emissive_maps_screenshot;
 mod normal_matrix_screenshot;
 mod occlusion_specular_maps_screenshot;
