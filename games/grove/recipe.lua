@@ -1,6 +1,6 @@
 -- `trees` widens the hill, never thickens the wood; `grass` is clumps a square metre, `reach` in m.
 
-local p = { seed = 1, trees = 300, grass = 12, reach = 16 }
+local p = { seed = 1, trees = 300, grass = 12, reach = 40 }
 for key, value in pairs(... or {}) do
     if p[key] == nil then error("grove: unknown parameter '" .. key .. "'") end
     p[key] = value
