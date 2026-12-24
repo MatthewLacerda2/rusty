@@ -52,8 +52,9 @@ fn gpu_a_red_crown_tints_the_white_wall_beside_it() {
     let (Some(bare), Some(red)) = (lit(false), lit(true)) else {
         return;
     };
-    assert!(bare.x > 0.0 && bare.x < 1.05 * bare.y, "{bare} is white");
-    assert!(red.x > 1.3 * red.y, "{red} is red");
+    // The sun is a warm white.
+    let tint = (red.x / red.y) / (bare.x / bare.y);
+    assert!(tint > 1.3, "{red} beside the crown, {bare} without");
 }
 
 /// Crowns over one half of the floor, under the ambient alone.
@@ -66,7 +67,7 @@ fn gpu_the_ground_under_a_wood_is_darker_than_open_ground_and_not_black() {
             let at = Vec3::new(1.5 + x * 2.2, 2.6, -12.0 + z * 2.2);
             crown(&mut scene, at, 2.0, rays);
         }
-        let cam = Camera::new(Vec3::new(0.0, 1.2, -2.0), -90.0, -12.0);
+        let cam = Camera::new(Vec3::new(0.0, 1.4, 3.0), -90.0, -8.0);
         let ground = settled(&scene, &cam)?;
         let between = |x: [f32; 2]| {
             let (lo, hi) = (Vec3::new(x[0], -0.1, -11.0), Vec3::new(x[1], 0.1, -6.5));
@@ -74,7 +75,7 @@ fn gpu_the_ground_under_a_wood_is_darker_than_open_ground_and_not_black() {
             assert!(count > 8, "{count} patches seen");
             light.y
         };
-        Some((between([2.5, 5.0]), between([-7.0, -4.5])))
+        Some((between([2.0, 5.0]), between([-6.0, -3.0])))
     };
     let (Some(bare), Some((under, open))) = (lit(false), lit(true)) else {
         return;

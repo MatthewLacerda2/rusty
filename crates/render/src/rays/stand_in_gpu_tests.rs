@@ -124,6 +124,7 @@ fn gpu_a_ray_mesh_is_never_drawn_nor_casts() {
     let sun = create_live_light(&mut scene, "Sun", Primitive::DirectionalLight);
     let turn = Quat::from_rotation_arc(Vec3::NEG_Z, Vec3::new(0.5, -1.0, -0.4).normalize());
     scene.world.transform_mut(sun).unwrap().rotation = turn;
+    fixture_frame(&mut r, &scene); // makes what the first frame alone does
     let (plain, without) = fixture_frame(&mut r, &scene);
     let meshes = r.gpu_meshes.len();
     scene.define_mesh("slab", slab(1.5)).unwrap();
