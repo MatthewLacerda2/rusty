@@ -63,15 +63,15 @@ local function ground(name, nx, nz, lift, tile, at)
 end
 
 -- A tapered trunk whose origin is its foot, sunk half a metre into the slope.
-local function trunk(name, top, radius)
+local function trunk(name, top, radius, sides)
     local m = shape()
-    for side = 0, 7 do
-        local a = side / 7 * 2 * math.pi
+    for side = 0, sides do
+        local a = side / sides * 2 * math.pi
         local c, s = math.cos(a), math.sin(a)
-        vertex(m, { c * radius, -0.5, s * radius }, { c, 0, s }, side / 7, 0)
-        vertex(m, { c * radius * 0.35, top, s * radius * 0.35 }, { c, 0, s }, side / 7, 2)
+        vertex(m, { c * radius, -0.5, s * radius }, { c, 0, s }, side / sides, 0)
+        vertex(m, { c * radius * 0.35, top, s * radius * 0.35 }, { c, 0, s }, side / sides, 2)
     end
-    for side = 0, 6 do quad(m, side * 2, side * 2 + 1, side * 2 + 3, side * 2 + 2) end
+    for side = 0, sides - 1 do quad(m, side * 2, side * 2 + 1, side * 2 + 3, side * 2 + 2) end
     create(name, m)
 end
 
@@ -131,6 +131,12 @@ Material.DefineAsset("leaves", {
     transmission = 0.5, transmission_color = { 0.7, 0.9, 0.3 }, shader = "plant",
 })
 
+-- The bake would be most of a load.
+local function no_navmesh(id)
+    Scene.AddComponent(id, "NavMeshModifier")
+    NavMeshModifier.SetIgnoreFromBuild(id, true)
+end
+
 local function still(name, mesh, material, parent)
     local id = Scene.CreateEntity(name)
     Mesh.SetSharedMesh(id, mesh)
@@ -148,16 +154,21 @@ ground("path", 4, cells * 2, 0.06, 3, function(u, v)
 end)
 for name, material in pairs({ hill = "grass", path = "dirt" }) do
     local id = still(name == "hill" and "Hill" or "Path", name, material)
+    no_navmesh(id)
     if name == "hill" then
         Scene.AddComponent(id, "Collider")
         Physics.SetColliderShape(id, { kind = "Mesh" })
     end
 end
 
-trunk("oak_trunk", 5, 0.28)
+trunk("oak_trunk", 5, 0.28, 7)
 crown("oak_crown", 60, 5.2, 2.0, 1.6, 0.9)
-trunk("poplar_trunk", 7, 0.2)
+trunk("poplar_trunk", 7, 0.2, 7)
 crown("poplar_crown", 60, 5.2, 0.9, 3.4, 0.7)
+trunk("oak_trunk_far", 5, 0.28, 3)
+crown("oak_crown_far", 20, 5.2, 1.8, 1.4, 1.35)
+trunk("poplar_trunk_far", 7, 0.2, 3)
+crown("poplar_crown_far", 20, 5.2, 0.8, 3.2, 1.05)
 
 -- A jittered grid, filled from the middle.
 local spots = {}
@@ -171,11 +182,20 @@ end
 table.sort(spots, function(a, b) return a[1] ^ 2 + a[2] ^ 2 < b[1] ^ 2 + b[2] ^ 2 end)
 if #spots < p.trees then error("grove: room for " .. #spots .. " trees, not " .. p.trees) end
 local wood = Scene.CreateEntity("Wood")
+no_navmesh(wood)
 for k = 1, p.trees do
     local x, z = spots[k][1], spots[k][2]
     local kind = rand(0, 1) < 0.7 and "oak" or "poplar"
     local tree = still("Tree", kind .. "_trunk", "bark", wood)
-    still("Crown", kind .. "_crown", "leaves", tree)
+    local leafy = still("Crown", kind .. "_crown", "leaves", tree)
+    local far_trunk = still("FarTrunk", kind .. "_trunk_far", "bark", tree)
+    local far_leafy = still("FarCrown", kind .. "_crown_far", "leaves", tree)
+    Scene.AddComponent(tree, "LODGroup")
+    LODGroup.SetSize(tree, 8)
+    LODGroup.SetRenderers(tree, 0, { tree, leafy })
+    LODGroup.SetRenderers(tree, 1, { far_trunk, far_leafy })
+    LODGroup.SetLevelHeight(tree, 0, 0.3)
+    LODGroup.SetFadeMode(tree, "CrossFade")
     Transform.SetPosition(tree, x, height(x, z), z)
     Transform.SetRotation(tree, 0, rand(0, 360), 0)
     local s = rand(0.8, 1.3)
@@ -190,6 +210,7 @@ Transform.SetRotation(sun, -40, 150, 0)
 local camera = Scene.CreateEntity("Camera")
 Scene.AddComponent(camera, "Camera")
 Scene.AddComponent(camera, "PostProcessing")
+Graphics.SetTaaActive(true)
 local z = -20
 Transform.SetPosition(camera, path_x(z), height(path_x(z), z) + 1.7, z)
 Transform.SetRotation(camera, 0, 0, 0)

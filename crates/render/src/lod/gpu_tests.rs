@@ -34,9 +34,14 @@ fn prop_row(depths: &[f32], lod: bool) -> Scene {
         let level = |screen_height, r| LodLevel {
             screen_height,
             renderers: vec![r],
+            ..Default::default()
         };
         let levels = vec![level(0.3, sphere), level(0.0, cube)];
-        let lod = LodGroupComponent { levels, size: 1.0 };
+        let lod = LodGroupComponent {
+            levels,
+            size: 1.0,
+            ..Default::default()
+        };
         scene.world.set_lod_group(group, Some(lod));
     }
     scene

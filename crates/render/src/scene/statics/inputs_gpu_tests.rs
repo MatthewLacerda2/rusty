@@ -23,9 +23,14 @@ fn group(scene: &mut Scene, renderer: u32, height: f32) {
     let level = |screen_height, renderers| LodLevel {
         screen_height,
         renderers,
+        ..Default::default()
     };
     let levels = vec![level(height, vec![renderer]), level(0.0, vec![])];
-    let lod = LodGroupComponent { levels, size: 1.0 };
+    let lod = LodGroupComponent {
+        levels,
+        size: 1.0,
+        ..Default::default()
+    };
     scene.world.set_lod_group(group, Some(lod));
 }
 
@@ -46,7 +51,7 @@ fn gpu_an_lod_and_an_outline_reach_the_kept_rows_of_one_camera() {
     scene.selected_entity_id = Some(ids[8]);
     let cam = eye();
     let frustum = Frustum::from_view_proj(cam.build_view_projection(1.0));
-    let lod = LodSelection::for_view(&scene, &cam, ViewMode::LOD_LEVEL);
+    let lod = LodSelection::for_view(&scene, &cam, ViewMode::LOD_LEVEL, true);
     let marks = (true, None, Default::default());
     let drawn = r.precreate_solid_resources(&scene, &cam, (&frustum, &lod), marks);
     let levelled = |i: &&InstanceData| i.proxy_volume >> LEVEL_SHIFT != 0;

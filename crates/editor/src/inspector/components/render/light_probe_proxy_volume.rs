@@ -103,7 +103,7 @@ fn draw_resolution(ui: &mut egui::Ui, world: &mut World, id: u32, v: &Volume) {
 }
 
 /// A labelled combo over a named enum's variants; `Some(new)` when one was picked.
-fn pick<T: Copy + PartialEq + std::fmt::Display, const N: usize>(
+pub fn pick<T: Copy + PartialEq + std::fmt::Display, const N: usize>(
     ui: &mut egui::Ui,
     salt: (&str, u32),
     label: &str,

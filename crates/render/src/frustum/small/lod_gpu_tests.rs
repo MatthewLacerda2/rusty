@@ -28,9 +28,14 @@ fn group(cull: [f32; 2]) -> Scene {
         .map(|(screen_height, r)| LodLevel {
             screen_height,
             renderers: vec![r],
+            ..Default::default()
         })
         .collect();
-    let lod = LodGroupComponent { levels, size: 1.0 };
+    let lod = LodGroupComponent {
+        levels,
+        size: 1.0,
+        ..Default::default()
+    };
     scene.world.set_lod_group(root, Some(lod));
     scene
 }
