@@ -204,8 +204,9 @@ fn sample_normal(t: texture_2d<f32>, s: sampler, c: MapCoords, n: vec3<f32>, tan
 }
 
 fn whiteout(tx: vec3<f32>, ty: vec3<f32>, tz: vec3<f32>, w: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
-    let nx = vec3<f32>(tx.xy + n.zy, abs(tx.z) * n.x);
-    let ny = vec3<f32>(ty.xy + n.xz, abs(ty.z) * n.y);
-    let nz = vec3<f32>(tz.xy + n.xy, abs(tz.z) * n.z);
+    let up = vec2<f32>(1.0, -1.0);
+    let nx = vec3<f32>(tx.xy * up + n.zy, abs(tx.z) * n.x);
+    let ny = vec3<f32>(ty.xy * up + n.xz, abs(ty.z) * n.y);
+    let nz = vec3<f32>(tz.xy * up + n.xy, abs(tz.z) * n.z);
     return normalize(nx.zyx * w.x + ny.xzy * w.y + nz.xyz * w.z);
 }
