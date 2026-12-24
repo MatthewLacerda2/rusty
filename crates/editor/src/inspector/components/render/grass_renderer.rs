@@ -35,6 +35,10 @@ pub fn draw_grass_renderer(ui: &mut egui::Ui, world: &mut World, id: u32) {
         }
         draw_numbers(ui, world, id, &g);
         draw_mask(ui, world, id, &g);
+        let mut cast = g.cast_shadows;
+        if ui.checkbox(&mut cast, "Cast Shadows").changed() {
+            write(world, id, |g| ops::set_cast_shadows(g, cast));
+        }
     });
     if remove {
         remove_component(world, id, ComponentKind::GrassRenderer);

@@ -3,6 +3,7 @@
 
 #import common::{CameraUniforms, Decal, LightingUniforms, LocalLight, ShadowTile, VertexInput, blend_joints}
 #import lighting::cascades::ShadowCascades
+#import forward::grass
 
 // Mirrors `DrawUniform` byte for byte: the draw's transform over each instance's (identity
 // for instanced solids), its joint 0 in `bones` (0 the shared identity), its `materials` record.
@@ -13,6 +14,7 @@ struct DrawUniforms {
     clumps: u32,
     draw_pad: u32,
     clump_shared: vec4<u32>,
+    clump_thin: vec4<f32>,
 };
 
 const RENDER_FACE_FRONT: u32 = 0u;
@@ -187,29 +189,21 @@ fn instance_of(instance: u32) -> InstanceData {
     return instances[instance];
 }
 
-const CLUMP_SIZE_CAP: f32 = 16.0;
-
-fn clump_placement(instance: u32) -> mat4x4<f32> {
-    let clump = instances[instance];
-    let foot = bitcast<vec3<f32>>(vec3<u32>(clump.object, clump.reflection_probe, clump.proxy_volume));
-    let turn_size = unpack2x16unorm(clump.motion);
-    let turn = turn_size.x * 6.2831853;
-    let size = turn_size.y * CLUMP_SIZE_CAP;
-    let c = cos(turn) * size;
-    let s = sin(turn) * size;
-    return mat4x4<f32>(
-        vec4<f32>(c, 0.0, -s, 0.0),
-        vec4<f32>(0.0, size, 0.0, 0.0),
-        vec4<f32>(s, 0.0, c, 0.0),
-        vec4<f32>(foot, 1.0),
-    );
+fn clump_at(instance: u32) -> grass::Clump {
+    let words = array(instances[instance * 2u], instances[instance * 2u + 1u]);
+    let place = vec4<u32>(words[0].object, words[0].reflection_probe, words[0].proxy_volume, words[0].motion);
+    let ground = vec4<u32>(words[1].object, words[1].reflection_probe, words[1].proxy_volume, words[1].motion);
+    return grass::unpacked(place, ground);
 }
 
-fn posed(bone_transform: mat4x4<f32>, instance: u32) -> mat4x4<f32> {
-    if (draw.clumps == 1u) {
-        return clump_placement(instance) * bone_transform;
-    }
-    return bone_transform;
+fn clump_distance(clump: grass::Clump) -> f32 {
+    let origin = objects[draw.clump_shared.x].model_matrix[3].xyz;
+    return distance(camera.camera_pos, origin + clump.foot);
+}
+
+fn clump_placed(instance: u32) -> mat4x4<f32> {
+    let clump = clump_at(instance);
+    return grass::placement(clump, clump_distance(clump), draw.clump_thin);
 }
 
 @group(3) @binding(5)
@@ -224,12 +218,15 @@ fn material() -> MaterialData {
 }
 
 fn vertex_to_world(model: VertexInput, instance: u32) -> mat4x4<f32> {
+    if (draw.clumps == 1u) {
+        return objects[draw.clump_shared.x].model_matrix * clump_placed(instance);
+    }
     let joints = model.joint_indices + vec4<u32>(draw.bone_base);
     let bone_transform = blend_joints(
         bones[joints.x], bones[joints.y], bones[joints.z], bones[joints.w],
         model.joint_weights,
     );
-    return draw.model_matrix * objects[instance_of(instance).object].model_matrix * posed(bone_transform, instance);
+    return draw.model_matrix * objects[instance_of(instance).object].model_matrix * bone_transform;
 }
 
 // The cofactor is the inverse-transpose times det, with no inverse; `sign(det)` keeps a
@@ -254,13 +251,16 @@ fn vertex_to_world_prev(model: VertexInput, instance: u32) -> mat4x4<f32> {
     if (motion == 0u) {
         return vertex_to_world(model, instance);
     }
+    if (draw.clumps == 1u) {
+        return bones[motion] * clump_placed(instance);
+    }
     let prev_base = select(0u, motion + 1u, draw.bone_base != 0u);
     let joints = model.joint_indices + vec4<u32>(prev_base);
     let bone_transform = blend_joints(
         bones[joints.x], bones[joints.y], bones[joints.z], bones[joints.w],
         model.joint_weights,
     );
-    return draw.model_matrix * bones[motion] * posed(bone_transform, instance);
+    return draw.model_matrix * bones[motion] * bone_transform;
 }
 
 @group(1) @binding(0)

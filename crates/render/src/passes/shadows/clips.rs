@@ -56,6 +56,16 @@ impl Cutout {
     }
 }
 
+/// The clip pipeline drops a fading caster's pixels; its material goes unread.
+pub(crate) fn dithered_clip(material: usize) -> CasterClip {
+    let clip = Clip {
+        pipeline: STANDARD,
+        material,
+        record: None,
+    };
+    CasterClip { clip, cutout: None }
+}
+
 pub(crate) fn slot_clip(
     surfaces: &SurfaceShaders,
     key: &BatchKey,

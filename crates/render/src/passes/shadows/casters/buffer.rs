@@ -6,7 +6,7 @@ use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::uniforms::MappingUniform;
 use crate::passes::shadows::clips::{Clip, Cutout};
 use crate::passes::shadows::layouts::{
-    CASTERS_BINDING, DRAW_BINDING, JOINTS_BINDING, MATERIALS_BINDING,
+    CASTERS_BINDING, CLUMPS_BINDING, DRAW_BINDING, JOINTS_BINDING, MATERIALS_BINDING,
 };
 use crate::scene::SlotTable;
 use crate::{DrawUniform, MaterialData};
@@ -71,7 +71,7 @@ impl CasterRecords {
         found.expect("built from every clip its draws name") as u32
     }
 
-    fn draws(&self) -> Vec<DrawUniform> {
+    pub(in crate::passes::shadows) fn draws(&self) -> Vec<DrawUniform> {
         let draw = |material| DrawUniform::new(glam::Mat4::IDENTITY, 0, material);
         (0..self.slots.len() as u32).map(draw).collect()
     }
@@ -87,6 +87,8 @@ pub(in crate::passes::shadows) struct CasterBuffer {
     joints: GrowBuffer,
     draws: GrowBuffer,
     materials: GrowBuffer,
+    /// Another's: the grass's, or a spare word no draw reads.
+    clumps: wgpu::Buffer,
     pub(super) bind_group: wgpu::BindGroup,
 }
 
@@ -94,6 +96,10 @@ pub(in crate::passes::shadows) struct CasterUpload<'a> {
     pub casters: &'a [CasterData],
     pub joints: &'a [JointMatrix],
     pub records: &'a CasterRecords,
+    /// By the offset a draw binds.
+    pub draws: &'a [DrawUniform],
+    /// `None` keeps the last.
+    pub clumps: Option<&'a wgpu::Buffer>,
 }
 
 impl CasterBuffer {
@@ -105,13 +111,20 @@ impl CasterBuffer {
             GrowBuffer::new(device, "Shadow Caster Draws", wgpu::BufferUsages::UNIFORM),
             GrowBuffer::new(device, "Shadow Caster Materials", storage),
         ];
-        let bind_group = caster_group(device, layout, buffers.each_ref());
+        let clumps = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Shadow Caster No Clumps"),
+            size: std::mem::size_of::<crate::InstanceData>() as u64,
+            usage: storage,
+            mapped_at_creation: false,
+        });
+        let bind_group = caster_group(device, layout, buffers.each_ref(), &clumps);
         let [casters, joints, draws, materials] = buffers;
         Self {
             casters,
             joints,
             draws,
             materials,
+            clumps,
             bind_group,
         }
     }
@@ -130,13 +143,17 @@ impl CasterBuffer {
             self.joints
                 .upload(device, queue, &joint_array_bytes(sweep.joints)),
             self.draws
-                .upload(device, queue, &uniform_array_bytes(&sweep.records.draws())),
+                .upload(device, queue, &uniform_array_bytes(sweep.draws)),
             self.materials
                 .upload(device, queue, bytemuck::cast_slice(records)),
         ];
-        if grew.contains(&true) {
+        let moved = sweep.clumps.filter(|&clumps| *clumps != self.clumps);
+        if let Some(clumps) = moved {
+            self.clumps = clumps.clone();
+        }
+        if grew.contains(&true) || moved.is_some() {
             let buffers = [&self.casters, &self.joints, &self.draws, &self.materials];
-            self.bind_group = caster_group(device, layout, buffers);
+            self.bind_group = caster_group(device, layout, buffers, &self.clumps);
         }
     }
 
@@ -149,6 +166,7 @@ fn caster_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     [casters, joints, draws, materials]: [&GrowBuffer; 4],
+    clumps: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
     fn whole(binding: u32, buffer: &GrowBuffer) -> wgpu::BindGroupEntry<'_> {
         wgpu::BindGroupEntry {
@@ -163,6 +181,10 @@ fn caster_group(
             whole(CASTERS_BINDING, casters),
             whole(JOINTS_BINDING, joints),
             whole(MATERIALS_BINDING, materials),
+            wgpu::BindGroupEntry {
+                binding: CLUMPS_BINDING,
+                resource: clumps.as_entire_binding(),
+            },
             wgpu::BindGroupEntry {
                 binding: DRAW_BINDING,
                 resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {

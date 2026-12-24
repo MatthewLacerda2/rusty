@@ -1,10 +1,10 @@
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use rusty_asset::texture_import::{load, Texels, TextureKind};
 use rusty_asset::{sidecar, MapRef};
 use rusty_components::{GrassMask, GrassRendererComponent};
 
+use super::maps::Maps;
 use super::surface::Corner;
 
 /// A mask texture's red.
@@ -40,7 +40,7 @@ impl Mask {
         match self {
             Self::Whole => 1.0,
             Self::Nowhere => 0.0,
-            Self::Vertices => corner.red,
+            Self::Vertices => corner.colour.x,
             Self::Map(red) => red.at(corner.across.x, corner.across.y),
         }
     }
@@ -61,61 +61,25 @@ impl Red {
     }
 }
 
-enum Held {
-    Read(Arc<Red>),
-    /// `existed`: its file would not decode, so only a write brings it back.
-    Failed {
-        existed: bool,
-    },
-}
-
-/// Each map read once, until its file is written or, for a missing one, appears.
-#[derive(Default)]
-pub(super) struct Masks(BTreeMap<String, Held>);
+/// Reads its map through [`Maps`].
+pub(super) type Masks = Maps<Red>;
 
 impl Masks {
     pub(super) fn of(&mut self, grass: &GrassRendererComponent) -> Mask {
-        match (grass.mask, &grass.mask_map) {
-            (GrassMask::None, _) | (GrassMask::Texture, None) => Mask::Whole,
-            (GrassMask::VertexColor, _) => Mask::Vertices,
-            (GrassMask::Texture, Some(map)) => self.map(map),
-        }
+        let map = match (grass.mask, &grass.mask_map) {
+            (GrassMask::None, _) | (GrassMask::Texture, None) => return Mask::Whole,
+            (GrassMask::VertexColor, _) => return Mask::Vertices,
+            (GrassMask::Texture, Some(map)) => map,
+        };
+        let read = |map: &MapRef| {
+            let red = read(map);
+            if red.is_none() {
+                log::warn!("[Render] a GrassRenderer's mask {map:?} cannot be read: nothing grows");
+            }
+            red
+        };
+        self.get(map, read).map_or(Mask::Nowhere, Mask::Map)
     }
-
-    fn map(&mut self, map: &MapRef) -> Mask {
-        let held = self.0.entry(map.as_str().to_owned()).or_insert_with(|| {
-            // Before the read: a file landing during it is retried.
-            let existed = there(map);
-            read(map).map_or_else(
-                || {
-                    log::warn!(
-                        "[Render] a GrassRenderer's mask {map:?} cannot be read: nothing grows"
-                    );
-                    Held::Failed { existed }
-                },
-                |red| Held::Read(Arc::new(red)),
-            )
-        });
-        match held {
-            Held::Read(red) => Mask::Map(red.clone()),
-            Held::Failed { .. } => Mask::Nowhere,
-        }
-    }
-
-    pub(super) fn forget(&mut self, stale: impl Fn(&str) -> bool) {
-        self.0.retain(|map, _| !stale(map));
-    }
-
-    /// Hands back the missing maps whose file is there now.
-    pub(super) fn retry(&mut self) {
-        self.0.retain(|map, held| {
-            !matches!(held, Held::Failed { existed: false }) || !there(&MapRef::from(map.as_str()))
-        });
-    }
-}
-
-fn there(map: &MapRef) -> bool {
-    map.file().is_some_and(|file| file.exists())
 }
 
 fn read(map: &MapRef) -> Option<Red> {

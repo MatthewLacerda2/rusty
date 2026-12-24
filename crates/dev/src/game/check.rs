@@ -137,7 +137,8 @@ for _, shot in ipairs(dofile("shots.lua")) do
     Camera.SetPitch(math.deg(math.atan(dy, math.sqrt(dx * dx + dz * dz))))
     Camera.ResetHistory()
     local path = "cache/test/shots/" .. shot.name .. ".png"
-    if not Harness.Screenshot(path, { settle = 8 }) then
+    local size = shot.size or {}
+    if not Harness.Screenshot(path, { settle = 8, width = size[1], height = size[2] }) then
         Harness.Log("shot skipped (no GPU adapter): " .. shot.name)
     end
 end

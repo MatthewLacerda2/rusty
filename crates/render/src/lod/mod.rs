@@ -54,6 +54,7 @@ pub(crate) struct LodSelection {
     /// Each shown renderer's level, filled only under `LodLevel`.
     levels: BTreeMap<u32, usize>,
     fades: BTreeMap<u32, u8>,
+    dithers: bool,
 }
 
 impl LodSelection {
@@ -65,7 +66,7 @@ impl LodSelection {
     /// A capture passes no `fades`: nothing smooths the pattern out of a cubemap.
     pub(crate) fn for_view(scene: &Scene, cam: &Camera, mode: ViewMode, fades: bool) -> Self {
         let track = mode == ViewMode::LOD_LEVEL;
-        Self::build(scene, track, |group, world| {
+        let picked = Self::build(scene, track, |group, world| {
             let height = screen_height(group.size * max_scale(world), cam, world);
             match fades {
                 true => group.shown_at(height),
@@ -74,7 +75,11 @@ impl LodSelection {
                     fade: None,
                 },
             }
-        })
+        });
+        Self {
+            dithers: fades,
+            ..picked
+        }
     }
 
     pub(crate) fn finest(scene: &Scene) -> Self {
@@ -96,6 +101,10 @@ impl LodSelection {
     /// 0 for one drawn whole.
     pub(crate) fn fade(&self, id: u32) -> u8 {
         self.fades.get(&id).copied().unwrap_or(0)
+    }
+
+    pub(crate) fn dithers(&self) -> bool {
+        self.dithers
     }
 
     pub(crate) fn fading(&self) -> impl Iterator<Item = u32> + '_ {
@@ -160,6 +169,7 @@ impl LodSelection {
             hidden,
             levels,
             fades,
+            dithers: false,
         }
     }
 }

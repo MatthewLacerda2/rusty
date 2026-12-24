@@ -69,7 +69,7 @@ fn a_capture_and_the_static_bake_never_fade() {
     let scene = fading(1.0 / 0.625);
     let capture = LodSelection::for_view(&scene, &camera(), ViewMode::SHADED, false);
     for sel in [capture, LodSelection::finest(&scene)] {
-        assert_eq!(sel.fading().count(), 0);
+        assert_eq!((sel.fading().count(), sel.dithers()), (0, false));
         assert_eq!([101, 102].map(|id| sel.hides(id)), [false, true]);
     }
 }

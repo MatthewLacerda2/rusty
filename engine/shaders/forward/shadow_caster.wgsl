@@ -3,7 +3,8 @@
 
 #define_import_path forward::shadow_caster
 
-#import forward::bindings::{s_diffuse, t_diffuse}
+#import forward::bindings::{camera, clump_at, draw, s_diffuse, t_diffuse}
+#import forward::grass
 #import forward::mapping
 
 struct ShadowLight {
@@ -49,10 +50,33 @@ struct Caster {
     terms: mapping::Mapping,
 };
 
-// Every caster, one per instance: a draw covers a run of casters sharing one mesh
-// (and material, when it clips), indexed by `instance_index`.
+// One per instance.
 @group(3) @binding(3)
 var<storage, read> casters: array<Caster>;
+
+// A field is one caster.
+fn caster_of(instance: u32) -> u32 {
+    return select(instance, draw.clump_shared.x, draw.clumps == 1u);
+}
+
+struct Cast {
+    to_world: mat4x4<f32>,
+    bone_base: u32,
+    fade: u32,
+};
+
+// A clump casts as wide and as faded as the camera draws it.
+fn cast_of(instance: u32) -> Cast {
+    let caster = casters[caster_of(instance)];
+    if (draw.clumps == 1u) {
+        let clump = clump_at(instance);
+        let away = distance(camera.camera_pos, caster.model[3].xyz + clump.foot);
+        let own = grass::packed_fade(grass::standing(clump.rank, away, draw.clump_thin));
+        let fade = select(caster.lod_fade, own, caster.lod_fade == 0u);
+        return Cast(caster.model * grass::placement(clump, away, draw.clump_thin), caster.bone_base, fade);
+    }
+    return Cast(caster.model, caster.bone_base, caster.lod_fade);
+}
 
 fn clip_caster(caster: Caster, uv: vec2<f32>, world: vec3<f32>, normal: vec3<f32>, vertex_alpha: f32) {
     // Sampled whatever `use_texture` says: it is per instance, so a branch on it is not uniform.

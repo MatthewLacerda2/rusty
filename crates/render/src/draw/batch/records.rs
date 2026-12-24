@@ -12,9 +12,10 @@ impl FrameDraws {
     pub(crate) fn pack(&self) -> Vec<DrawUniform> {
         let grass = &self.opaque.grass;
         let clumps = grass.batches.iter().zip(&grass.shared);
-        let clumps = clumps.map(|(batch, &clump_shared)| DrawUniform {
+        let clumps = clumps.map(|(batch, &(clump_shared, clump_thin))| DrawUniform {
             clumps: 1,
             clump_shared,
+            clump_thin,
             ..uniform(batch)
         });
         self.batches().map(uniform).chain(clumps).collect()

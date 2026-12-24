@@ -1,12 +1,13 @@
 //! A pure function of the seed, the ground and the settings, never the entity.
 
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 use super::mask::Mask;
+use super::paint::Paint;
 use super::surface::{inside, CellAt, Corner, Surface};
 use rusty_components::GrassRendererComponent;
 
-/// Read by `clump_placement` in `forward/bindings.wgsl`.
+/// Read by `unpacked` in `forward/grass.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct Clump {
@@ -14,9 +15,16 @@ pub(crate) struct Clump {
     pub at: [f32; 3],
     /// Low half: its turn about the vertical. High: its size over [`SIZE_CAP`].
     pub turn_size: u32,
+    pub lightmap_uv: u32,
+    /// The ground's, each channel's square root in 8 bits.
+    pub colour: u32,
+    /// The ground's x and z, 16 bits each: it faces up.
+    pub normal: u32,
+    /// The share that outlasts it, of 65535.
+    pub rank: u32,
 }
 
-/// The largest setting, varied to its full: `CLUMP_SIZE_CAP` in `forward/bindings.wgsl`.
+/// The largest setting, varied to its full: `CLUMP_SIZE_CAP` in `forward/grass.wgsl`.
 pub(super) const SIZE_CAP: f32 = 16.0;
 
 /// A cell.
@@ -62,26 +70,52 @@ fn spread(from: f32, k: usize, axis: usize) -> f32 {
     ((f64::from(from) + (k + 1) as f64 * SPREAD[axis]).fract() as f32).min(0.999_999)
 }
 
-pub(super) fn sow((surface, cell): (&Surface, CellAt), sowing: &Sowing, mask: &Mask) -> Vec<Clump> {
-    let mut clumps = Vec::new();
+pub(super) fn sow(
+    (surface, cell): (&Surface, CellAt),
+    sowing: &Sowing,
+    (mask, paint): (&Mask, &Paint),
+) -> Vec<Clump> {
+    let mut clumps: Vec<(f32, Clump)> = Vec::new();
     for (tri, corners) in surface.triangles(cell) {
         let patch = Patch::new(inside(corners, cell));
         let mut dice = Dice::new(sowing.seed, cell, tri);
         // A part of a clump grows by chance, so small triangles add up.
         let count = (patch.area * sowing.density + dice.roll()) as usize;
         let from = [dice.roll(), dice.roll()];
+        let start = dice.roll();
         for k in 0..count {
             if clumps.len() >= MOST {
-                return clumps;
+                return ranked(clumps);
             }
             let at = patch.point(spread(from[0], k, 0), spread(from[1], k, 1));
             let (turn, size, chance) = (dice.roll(), dice.roll(), dice.roll());
             if chance < mask.at(&at) {
-                clumps.push(sowing.clump(at.at, turn, size));
+                let order = (k as f32 + start) / count as f32;
+                clumps.push((order, sowing.clump(&at, paint.at(tri, &at), (turn, size))));
             }
         }
     }
-    clumps
+    ranked(clumps)
+}
+
+fn ranked(mut clumps: Vec<(f32, Clump)>) -> Vec<Clump> {
+    clumps.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let all = clumps.len() as f32;
+    let ranked = clumps.into_iter().enumerate();
+    ranked
+        .map(|(i, (_, clump))| Clump {
+            rank: half((i as f32 + 0.5) / all),
+            ..clump
+        })
+        .collect()
+}
+
+fn half(v: f32) -> u32 {
+    (v.clamp(0.0, 1.0) * 65535.0).round() as u32
+}
+
+fn halves(v: Vec2) -> u32 {
+    half(v.x) | half(v.y) << 16
 }
 
 impl Sowing {
@@ -94,12 +128,19 @@ impl Sowing {
         }
     }
 
-    fn clump(&self, at: Vec3, turn: f32, size: f32) -> Clump {
+    fn clump(&self, at: &Corner, colour: Vec3, (turn, size): (f32, f32)) -> Clump {
         let size = self.size * (1.0 + self.size_variation * (size * 2.0 - 1.0));
-        let half = |v: f32| (v.clamp(0.0, 1.0) * 65535.0).round() as u32;
+        let root = |c: f32| (c.clamp(0.0, 1.0).sqrt() * 255.0).round() as u8;
+        let [r, g, b] = colour.to_array().map(root);
+        let up = at.normal.try_normalize().unwrap_or(Vec3::Y);
+        let signed = |v: f32| (v * 32767.0).round() as i16 as u16;
         Clump {
-            at: at.to_array(),
-            turn_size: half(turn) | half(size / SIZE_CAP) << 16,
+            at: at.at.to_array(),
+            turn_size: halves(Vec2::new(turn, size / SIZE_CAP)),
+            lightmap_uv: halves(at.lightmap_uv),
+            colour: u32::from_le_bytes([r, g, b, 0]),
+            normal: u32::from(signed(up.x)) | u32::from(signed(up.z)) << 16,
+            rank: 0,
         }
     }
 

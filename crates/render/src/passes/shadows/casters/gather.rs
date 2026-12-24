@@ -2,21 +2,14 @@ use super::buffer::CasterData;
 use super::cull::Candidate;
 use super::{caster_facing, CasterFrame, CasterKey, ShadowRenderer, Sweep};
 use crate::gpu::draw_buffers::{push_palette, JointMatrix};
-use crate::gpu::pipelines::surface::STANDARD;
 use crate::lod::LodSelection;
-use crate::passes::shadows::clips::{CasterClip, Clip};
+use crate::passes::shadows::clips::{dithered_clip, CasterClip};
 use crate::scene::RenderObject;
 use rusty_components::ShadowCasting;
 
-/// The clip pipeline drops a fading caster's pixels; it binds a material and reads none here.
 fn faded_clip(object: &RenderObject, fade: u8) -> Option<CasterClip> {
     let slot = object.slots.first().filter(|_| fade != 0)?;
-    let clip = Clip {
-        pipeline: STANDARD,
-        material: slot.key.material,
-        record: None,
-    };
-    Some(CasterClip { clip, cutout: None })
+    Some(dithered_clip(slot.key.material))
 }
 
 impl ShadowRenderer {

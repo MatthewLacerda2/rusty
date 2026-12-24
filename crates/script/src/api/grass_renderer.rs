@@ -16,6 +16,7 @@ pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     register_names(lua, &t, scene)?;
     register_numbers(lua, &t, scene)?;
     register_seed_and_mask(lua, &t, scene)?;
+    register_shadows(lua, &t, scene)?;
     lua.globals().set(NS, t).map_err(|e| e.to_string())
 }
 
@@ -118,4 +119,16 @@ fn register_seed_and_mask(lua: &Lua, t: &Table, scene: ApiCell<Scene>) -> Reg {
         set(&*scene.get(lua)?, id, |g| ops::set_mask(g, mask))
     });
     put(t, "SetMask", f)
+}
+
+fn register_shadows(lua: &Lua, t: &Table, scene: ApiCell<Scene>) -> Reg {
+    let f = lua.create_function(move |lua, id: EntityArg| {
+        Ok(get(&*scene.get(lua)?, id.read(), |g| g.cast_shadows))
+    });
+    put(t, "GetCastShadows", f)?;
+    let f = lua.create_function(move |lua, (id, on): (EntityArg, bool)| {
+        let id = id.live(NS, "SetCastShadows")?;
+        set(&*scene.get(lua)?, id, |g| ops::set_cast_shadows(g, on))
+    });
+    put(t, "SetCastShadows", f)
 }

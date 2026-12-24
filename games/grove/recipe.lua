@@ -1,6 +1,6 @@
 -- `trees` widens the hill, never thickens the wood; `grass` is clumps a square metre, `reach` in m.
 
-local p = { seed = 1, trees = 300, grass = 12, reach = 16 }
+local p = { seed = 1, trees = 300, grass = 12, reach = 40 }
 for key, value in pairs(... or {}) do
     if p[key] == nil then error("grove: unknown parameter '" .. key .. "'") end
     p[key] = value
@@ -141,8 +141,7 @@ Material.DefineAsset("leaves", {
 })
 
 Material.DefineAsset("blades", {
-    base_color = { 0.17, 0.27, 0.07 }, render_face = "Both", roughness = 1,
-    transmission = 0.4, transmission_color = { 0.7, 0.9, 0.3 }, shader = "plant",
+    base_color = { 0.27, 0.40, 0.10 }, render_face = "Both", roughness = 1, shader = "plant",
 })
 
 local function no_navmesh(id)
