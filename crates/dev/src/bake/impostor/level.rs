@@ -55,10 +55,8 @@ impl Holder {
     }
 
     fn under(scene: &Scene, root: u32, id: u32) -> Result<Self, String> {
-        let chain = scene.world.self_and_ancestors(id);
-        let chain = chain.take_while(|&up| up != root);
-        let own = |up| scene.world.transform(up).map(|t| t.to_matrix());
-        let to_root = (chain.filter_map(own)).fold(Mat4::IDENTITY, |below, up| up * below);
+        let of = |id| scene.world.local_to_world(id);
+        let to_root = of(root).inverse() * of(id);
         let place = Mat4::from_mat3(Mat3::from_mat4(to_root).inverse());
         match place.is_finite() {
             true => Ok(Self {
@@ -66,7 +64,9 @@ impl Holder {
                 at: to_root.w_axis.truncate(),
                 place,
             }),
-            false => Err(format!("its LODGroup, entity {id}, is scaled to nothing")),
+            false => Err(format!(
+                "its LODGroup, entity {id}, or the object is scaled to nothing"
+            )),
         }
     }
 }
