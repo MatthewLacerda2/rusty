@@ -4,7 +4,9 @@
 use glam::Vec3;
 use rusty::scene::streaming::Streaming;
 
+use super::bake;
 use super::city::cut;
+use super::stand_ins::one_of_the_two;
 use crate::lifecycle::{Cell, Matrix};
 
 fn open_and_walk(cell: &mut Cell) -> Result<(), String> {
@@ -53,4 +55,23 @@ fn every_play_streams_and_no_event_leaves_a_piece_behind() {
         .during_play(open_and_walk)
         .check("nothing of the streamer is left", nothing_left)
         .holds();
+}
+
+#[test]
+fn every_play_shows_the_stand_ins_and_no_event_leaves_one_behind() {
+    Matrix::new(|cell| {
+        cut(cell.dir());
+        bake(cell.dir());
+    })
+    .during_play(|cell| {
+        open_and_walk(cell)?;
+        one_of_the_two(&cell.scene().borrow())
+    })
+    .check("no stand-in is left", |cell| {
+        match cell.scene().borrow().loads.streaming.stand_ins() {
+            Some(files) => Err(format!("{files:?}")),
+            None => Ok(()),
+        }
+    })
+    .holds();
 }

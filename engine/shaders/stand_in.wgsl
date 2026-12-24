@@ -1,0 +1,109 @@
+// A streamed piece's stand-in (`passes::stand_ins`): unlit base colour and emission from its
+// atlas, lit by the directional lights and the scene's ambient, then fogged as a surface is.
+// Drawn in the opaque scene pass, after the solids, into the same targets.
+
+#import common::fog_factor
+#import forward::bindings::{camera, lighting}
+#import forward::facing::{facing_normal, seen_from_behind}
+#import forward::lighting::{flat_ambient, lamp, shadow_cascade, ssil_realtime, sun_shadow_parts, with_ssil_share}
+#import forward::motion::motion_texel
+#import forward::transparent
+#import forward::view_inputs::{NO_MAP_MIP, SOURCE_FLAT_AMBIENT, ViewInputs}
+#import forward::view_mode
+#import forward::view_modes::dispatch
+
+@group(1) @binding(0) var t_base: texture_2d<f32>;
+@group(1) @binding(1) var t_emission: texture_2d<f32>;
+@group(1) @binding(2) var s_atlas: sampler;
+
+struct VertexIn {
+    // Authored space: `shift` is the floating origin's, one for every stand-in.
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) shift: vec3<f32>,
+};
+
+struct VertexOut {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) world: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) clip_now: vec4<f32>,
+    @location(4) clip_prev: vec4<f32>,
+};
+
+@vertex
+fn vs_main(in: VertexIn) -> VertexOut {
+    let world = in.position + in.shift;
+    let clip = camera.view_proj * vec4<f32>(world, 1.0);
+    // `prev_view_proj` is moved with the origin (`motion::history`), so a shift is no motion.
+    let prev = camera.prev_view_proj * vec4<f32>(world, 1.0);
+    return VertexOut(clip, world, in.normal, in.uv, clip, prev);
+}
+
+// A dielectric's reflectance, at full roughness: the atlas keeps no finish.
+const F0: f32 = 0.04;
+
+fn shade(in: VertexOut) -> vec4<f32> {
+    let base = textureSampleBias(t_base, s_atlas, in.uv, camera.lod.x).rgb;
+    let emission = textureSampleBias(t_emission, s_atlas, in.uv, camera.lod.x).rgb;
+    let N = facing_normal(in.normal, seen_from_behind(in.normal, in.world, true));
+    let V = normalize(camera.camera_pos - in.world);
+    let albedo = select(base, vec3<f32>(1.0), view_mode::lights_white());
+
+    let indirect = flat_ambient(N) * albedo * (1.0 - F0);
+    let shadow = sun_shadow_parts(in.world, N);
+    var direct = vec3<f32>(0.0);
+    // The atlas is unlit, so a sun baked into the piece's lightmap lights this too, unshadowed:
+    // its shadows are in that lightmap alone.
+    for (var i = 0u; i < lighting.num_dir_lights + lighting.num_baked_dir_lights; i = i + 1u) {
+        let sun = lighting.dir_lights[i];
+        let shadowed = select(1.0, mix(shadow.x, 1.0, shadow.y), i == 0u && lighting.num_dir_lights > 0u);
+        let radiance = sun.color * sun.intensity * shadowed;
+        direct += lamp(N, V, normalize(-sun.direction), radiance, vec3<f32>(0.0), vec3<f32>(F0), 1.0, 0.0, 1.0, albedo, vec4<f32>(0.0), sun.bounce_baked);
+    }
+    if (view_mode::debug_view()) {
+        let facing = saturate(abs(dot(N, V)));
+        let v = ViewInputs(albedo, N, 0.0, 1.0, emission, 1.0, direct, indirect, SOURCE_FLAT_AMBIENT, facing, 0.0, shadow_cascade(in.world), NO_MAP_MIP, -1, vec4<f32>(0.0));
+        return vec4<f32>(dispatch::output(camera.view.x, v), 1.0);
+    }
+    ssil_realtime += emission;
+    ssil_realtime *= 1.0 - transparent::surface_fog(in.world);
+    let fog = fog_factor(camera.fog, in.world, camera.camera_pos);
+    let air = transparent::volumetric(in.world);
+    let lit = mix(direct + indirect + emission, camera.fog.color, fog) * air.a + air.rgb;
+    return with_ssil_share(transparent::finite_hdr(vec4<f32>(lit, 1.0)));
+}
+
+@fragment
+fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
+    return shade(in);
+}
+
+fn moved(in: VertexOut) -> vec4<f32> {
+    return motion_texel(in.clip_now, in.clip_prev, in.world);
+}
+
+struct VelocityTargets {
+    @location(0) color: vec4<f32>,
+    @location(1) velocity: vec4<f32>,
+};
+
+@fragment
+fn fs_velocity(in: VertexOut) -> VelocityTargets {
+    return VelocityTargets(shade(in), moved(in));
+}
+
+// Zeroes, so a glossy solid hidden behind the stand-in reflects nothing onto it.
+struct SsrTargets {
+    @location(0) color: vec4<f32>,
+    @location(1) velocity: vec4<f32>,
+    @location(2) ssr_weight: vec4<f32>,
+    @location(3) ssr_applied: vec4<f32>,
+};
+
+@fragment
+fn fs_velocity_ssr(in: VertexOut) -> SsrTargets {
+    return SsrTargets(shade(in), moved(in), vec4<f32>(0.0), vec4<f32>(0.0));
+}

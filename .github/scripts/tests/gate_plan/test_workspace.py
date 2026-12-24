@@ -53,8 +53,8 @@ class Diffs(unittest.TestCase):
         self.assertIn("test(/^post_effect_layers::/)", gate_run.picked(plan("docs/api/Graphics.md")))
 
     def test_a_round_on_a_namespace_and_its_docs_runs_no_gpu_test_of_the_root(self):
-        p = plan("crates/core/src/project/game_claude.md", "crates/script/src/api/streaming.rs",
-                 "docs/api/Streaming.md", "tests/streaming/mod.rs", "tests/streaming/paths.rs")
+        p = plan("crates/core/src/project/game_claude.md", "crates/script/src/api/ai_perception.rs",
+                 "docs/api/AIPerception.md", "tests/perception/mod.rs", "tests/perception/radial.rs")
         self.assertIsNone(p.fallback)
         self.assertEqual(p.crates, ["rusty", "rusty-core", "rusty-script"])
         self.assertTrue(p.root_skips_gpu)

@@ -1,0 +1,146 @@
+use super::object::{StandInObject, VERTEX_LEN};
+use super::StandIns;
+use crate::gpu::groups;
+use crate::gpu::pipelines::{velocity_target, LazyPipeline};
+use crate::gpu::DEPTH_FORMAT;
+use crate::postfx::effects::ssr::surface;
+use crate::postfx::HDR_FORMAT;
+use crate::{Frustum, Renderer};
+use rusty_scene::{Camera, Scene};
+
+/// `Default`: a camera of the viewmodel's layer alone draws none.
+const LAYER: u8 = 0;
+
+const VERTEX: wgpu::VertexBufferLayout = wgpu::VertexBufferLayout {
+    array_stride: VERTEX_LEN,
+    step_mode: wgpu::VertexStepMode::Vertex,
+    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2],
+};
+
+const SHIFT: wgpu::VertexBufferLayout = wgpu::VertexBufferLayout {
+    array_stride: 12,
+    step_mode: wgpu::VertexStepMode::Instance,
+    attributes: &wgpu::vertex_attr_array![3 => Float32x3],
+};
+
+/// The scene pass's targets: colour alone, with velocity, and with SSR's surface.
+pub(super) fn pipelines(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    layout: &wgpu::PipelineLayout,
+) -> [LazyPipeline; 3] {
+    [("fs_main", 1), ("fs_velocity", 2), ("fs_velocity_ssr", 4)].map(|(fragment, targets)| {
+        let (shader, layout) = (shader.clone(), layout.clone());
+        LazyPipeline::new(device, move |device| {
+            pipeline(device, &shader, &layout, (fragment, targets))
+        })
+    })
+}
+
+fn pipeline(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    layout: &wgpu::PipelineLayout,
+    (fragment, targets): (&str, usize),
+) -> wgpu::RenderPipeline {
+    let all = wgpu::ColorWrites::ALL;
+    let colour = wgpu::ColorTargetState {
+        format: HDR_FORMAT,
+        blend: None,
+        write_mask: all,
+    };
+    let surface = || Some(surface::target_state(all));
+    let outputs = [
+        Some(colour),
+        Some(velocity_target(all)),
+        surface(),
+        surface(),
+    ];
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Stand-in Pipeline"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[Some(VERTEX), Some(SHIFT)],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: shader,
+            entry_point: Some(fragment),
+            compilation_options: Default::default(),
+            targets: &outputs[..targets],
+        }),
+        // Both faces: a merged sheet has no back of its own, and culled it would be a hole.
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            // In no prepass, so it writes its depth itself, primed pass or not.
+            depth_write_enabled: Some(true),
+            depth_compare: Some(crate::gpu::depth::NEARER),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+impl StandIns {
+    fn object(&self, at: usize) -> Option<&StandInObject> {
+        self.world.as_ref()?.objects.get(at)?.as_ref()
+    }
+
+    pub(crate) fn draw(
+        &self,
+        pass: &mut wgpu::RenderPass,
+        drawn: &[usize],
+        (velocity, surface): (bool, bool),
+    ) {
+        if drawn.is_empty() {
+            return;
+        }
+        let kind = usize::from(velocity) + usize::from(velocity && surface);
+        pass.set_pipeline(self.pipelines[kind].get());
+        pass.set_vertex_buffer(1, self.shift_buffer.slice(..));
+        for object in drawn.iter().filter_map(|&at| self.object(at)) {
+            pass.set_bind_group(groups::MATERIAL, &object.group, &[]);
+            pass.set_vertex_buffer(0, object.vertices.slice(..));
+            pass.set_index_buffer(object.indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..object.count, 0, 0..1);
+        }
+    }
+}
+
+impl Renderer {
+    /// By place in the world's list. A bake capture sees none: a stand-in is no static mesh.
+    pub(crate) fn drawn_stand_ins(
+        &mut self,
+        scene: &Scene,
+        (camera, frustum): (&Camera, &Frustum),
+        own_pipeline: bool,
+    ) -> Vec<usize> {
+        let world = self.stand_ins.world.as_ref();
+        let Some(world) = world.filter(|w| w.scene == scene.id()) else {
+            return Vec::new();
+        };
+        if own_pipeline || self.capture.static_only || !camera.renders_layer(LAYER) {
+            return Vec::new();
+        }
+        let shift = self.stand_ins.shift;
+        let seen = |object: &StandInObject| {
+            let (min, max) = object.bounds;
+            frustum.intersects_aabb(min + shift, max + shift)
+        };
+        let objects = world.objects.iter().zip(&world.shown).enumerate();
+        let drawn: Vec<(usize, u32)> = objects
+            .filter(|(_, (_, &shown))| shown)
+            .filter_map(|(at, (object, _))| Some((at, object.as_ref().filter(|o| seen(o))?.count)))
+            .collect();
+        self.frame_counters.stand_ins += drawn.len() as u32;
+        let draws = drawn.iter().map(|&(_, indices)| (indices, 1));
+        self.frame_counters.add_draws(draws);
+        drawn.into_iter().map(|(at, _)| at).collect()
+    }
+}

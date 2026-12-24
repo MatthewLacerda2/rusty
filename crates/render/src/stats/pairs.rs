@@ -16,6 +16,7 @@ impl RenderCounters {
             ("draw_calls", self.draw_calls.into()),
             ("triangles", self.triangles),
             ("visible_entities", self.visible_entities.into()),
+            ("stand_ins", self.stand_ins.into()),
             ("cull_tested", self.cull_tested.into()),
             ("culled_entities", self.culled_entities.into()),
             ("size_culled_entities", self.size_culled_entities.into()),
@@ -50,12 +51,7 @@ impl RenderCounters {
         ]);
         pairs.extend(self.probe_pairs());
         pairs.extend(self.memory_pairs());
-        pairs.extend([
-            ("render_extracted", self.render_extracted.into()),
-            ("render_posed", self.render_posed.into()),
-            ("render_extract_us", self.render_extract_us),
-            ("render_upload_bytes", self.render_upload_bytes),
-        ]);
+        pairs.extend(self.extract_pairs());
         pairs.extend(self.shadow_pairs());
         pairs.extend(self.ui_pairs());
         pairs.extend(UI_RELAID.into_iter().zip(self.ui_relaid.map(u64::from)));
@@ -94,6 +90,15 @@ impl RenderCounters {
             ("ray_moving_rebuilds", self.ray_moving_rebuilds.into()),
             ("ray_tree_growths", self.ray_tree_growths.into()),
             ("ray_tree_hardware", self.ray_tree_hardware.into()),
+        ]
+    }
+
+    fn extract_pairs(&self) -> [(&'static str, u64); 4] {
+        [
+            ("render_extracted", self.render_extracted.into()),
+            ("render_posed", self.render_posed.into()),
+            ("render_extract_us", self.render_extract_us),
+            ("render_upload_bytes", self.render_upload_bytes),
         ]
     }
 

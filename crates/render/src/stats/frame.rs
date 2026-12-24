@@ -14,6 +14,7 @@ impl Renderer {
             .values()
             .chain(fallbacks)
             .map(|t| &t.texture)
+            .chain(self.stand_ins.textures())
     }
 
     pub(crate) fn begin_frame_clocks(&mut self, level_change: bool) {
@@ -63,6 +64,7 @@ impl Renderer {
 
     pub(crate) fn finish_counters(&mut self, view: &RenderView) {
         let texture_bytes = self.resident_textures().map(gpu_bytes).sum();
+        let stand_in_bytes = self.stand_ins.mesh_bytes();
         let ray_tree_bytes = self.ray_tree_bytes();
         let ray_tree_hardware = self.ray_trees_in_hardware();
         let c = &mut self.frame_counters;
@@ -88,7 +90,7 @@ impl Renderer {
         c.realtime_probes_waiting = self.realtime_probes.stats.waiting;
         c.history_passes += u32::from(self.realtime_probes.stats.pending);
         c.mesh_count = self.gpu_meshes.len() as u32;
-        c.mesh_bytes = self.gpu_meshes.values().map(mesh_bytes).sum();
+        c.mesh_bytes = self.gpu_meshes.values().map(mesh_bytes).sum::<u64>() + stand_in_bytes;
         c.cluster_pool_bytes = self.hiz.clusters.pool.leased_bytes();
         c.ray_tree_bytes = ray_tree_bytes;
         c.ray_tree_hardware = ray_tree_hardware;
