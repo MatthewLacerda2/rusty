@@ -10,6 +10,7 @@ mod debug;
 mod editor;
 mod game_view;
 mod generate;
+mod impostor;
 mod split;
 mod stand_ins;
 

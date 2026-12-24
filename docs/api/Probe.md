@@ -134,7 +134,8 @@ bright (one past what a float holds is dropped, never spread through the SH).
   emits its material's average colours (the bounce times the mesh's vertex colours). The
   lightmaps share all of this.
 - **A `LODGroup` is traced at one level**, the finest that holds a baked mesh, so a probe
-  beside a prop is never inside its coarser hull. The lightmaps trace every level at once.
+  beside a prop is never inside its coarser hull. The lightmaps trace every level at once,
+  but a coarser one that reads the probes (`receive_gi`, or `scale_in_lightmap` 0).
 - **Deterministic:** each probe's rays are seeded by `seed` and its index, so the same scene
   bakes byte-identical SH on any number of cores.
 

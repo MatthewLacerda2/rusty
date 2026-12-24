@@ -1,12 +1,12 @@
--- Each tree is two levels, and while they cross-fade both are drawn. The same view with fading
--- off draws one level a tree, so the difference is what the fades cost.
+-- A tree is two meshes and a picture, and while two of them cross-fade both are drawn. The same
+-- view with fading off draws one level a tree, so the difference is what the fades cost.
 
 Harness.Step(2)
 local hill = Scene.FindEntityByName("Hill")
 if GrassRenderer.GetDensity(hill) then GrassRenderer.SetDensity(hill, 0) end -- the trees' own cost
 local groups = {}
 for _, tree in ipairs(Scene.GetChildren(Scene.FindEntityByName("Wood"))) do
-    if LODGroup.GetLevelCount(tree) == 2 then groups[#groups + 1] = tree end
+    if LODGroup.GetLevelCount(tree) >= 2 then groups[#groups + 1] = tree end
 end
 Harness.Expect(#groups > 0, "the wood's trees carry LODGroups")
 

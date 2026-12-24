@@ -10,12 +10,12 @@
 #import forward::reflection::{environment_reflection, specular_occlusion}
 #import forward::lighting::{ambient_occlusion, sun_shadow_parts, fold_decals, indirect_bounce, lamp, lightmap_level, ssil_realtime, with_ssil_share}
 #import forward::shadowmask::{baked_occlusion, directional_shadows, local_shadows}
-#import forward::facing::{facing_normal, facing_tangent, seen_from_behind}
+#import forward::facing::{facing_normal, facing_tangent, seen_from_behind, toward_viewer}
 #import forward::lightmap::indirect_diffuse
 #import forward::motion::{motion_texel}
 #import forward::{cutout, lod_fade}
 #import forward::surface_vertex::{SurfaceVertex, world_vertex}
-#import forward::shadow_caster::{casters, clip_caster, shadow_light}
+#import forward::shadow_caster::{casters, clip_caster, shadow_light, toward_light}
 
 struct VertexOutput {
     @invariant @builtin(position) clip_position: vec4<f32>,
@@ -37,7 +37,7 @@ fn forward_vertex(model: VertexInput, instance: u32) -> VertexOutput {
     var out: VertexOutput;
     let to_world = vertex_to_world(model, instance);
     let world_pos = to_world * vec4<f32>(model.position, 1.0);
-    let moved = surface_vertex(world_vertex(model, to_world, world_pos), camera.time);
+    let moved = surface_vertex(world_vertex(model, to_world, world_pos), camera.time, toward_viewer(to_world[3].xyz));
 
     out.world_position = moved.position;
     out.world_normal = moved.normal;
@@ -54,7 +54,7 @@ fn forward_vertex(model: VertexInput, instance: u32) -> VertexOutput {
     return out;
 }
 
-fn surface_vertex(v: SurfaceVertex, time: f32) -> SurfaceVertex {
+fn surface_vertex(v: SurfaceVertex, time: f32, toward: vec3<f32>) -> SurfaceVertex {
     return v;
 }
 
@@ -85,7 +85,7 @@ fn vs_shadow(model: VertexInput, @builtin(instance_index) instance: u32) -> Vert
     );
     let to_world = caster.model * skin;
     let world = to_world * vec4<f32>(model.position, 1.0);
-    let moved = surface_vertex(world_vertex(model, to_world, world), camera.time);
+    let moved = surface_vertex(world_vertex(model, to_world, world), camera.time, toward_light(to_world[3].xyz));
     var out: VertexOutput;
     out.clip_position = shadow_light.light_space * vec4<f32>(moved.position, world.w);
     out.world_position = moved.position;
@@ -162,7 +162,7 @@ fn vs_velocity(model: VertexInput, @builtin(instance_index) instance: u32) -> Ve
     let v = forward_vertex(model, instance);
     let prev_to_world = vertex_to_world_prev(model, instance);
     let prev_world = prev_to_world * vec4<f32>(model.position, 1.0);
-    let prev = surface_vertex(world_vertex(model, prev_to_world, prev_world), camera.stack.y);
+    let prev = surface_vertex(world_vertex(model, prev_to_world, prev_world), camera.stack.y, toward_viewer(prev_to_world[3].xyz));
     return VelocityVertex(
         v.clip_position, v.world_position, v.world_normal, v.tex_coords,
         v.world_tangent, v.instance, v.lightmap_uv,

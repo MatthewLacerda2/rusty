@@ -119,7 +119,7 @@ assembles byte-identical WGSL.
   unchanged — same `VertexInput`, the `LightingUniforms`, the per-draw group's `draw`
   and material record, the material group's maps, and `vs_main`/`fs_main` entry points); each colour block restyles
   the shaded color before the final write. The vertex stage is the standard one
-  too, unless a **vertex-stage** block (`plant_sway`, `vertex_waves`, below) moves the vertices.
+  too, unless a **vertex-stage** block (`impostor`, `plant_sway`, `vertex_waves`, below) moves the vertices.
   The bind groups: global 0, the material 1, the pass's scene inputs (shadows, AO,
   the opaque copy) 2, the per-draw group 3 (last, as it changes every draw). The
   per-draw group is the instanced layout (#470): the small per-draw `draw` uniform (its
@@ -253,7 +253,13 @@ into the lit color; postfx blocks grade the sampled scene color.
   `speed` is sways per game second, `direction` the world XZ line it sways along.
   Each object is out of step with the ones around it, from its position, in a pattern
   that repeats every 1024 m, so a floating-origin shift changes no pose. Nothing is
-  authored in the mesh but its origin, at the root. See *Moving the vertices* below).
+  authored in the mesh but its origin, at the root. See *Moving the vertices* below);
+  `impostor {}` (a **vertex-stage** block with no params: the far picture
+  [`Editor.BakeImpostor`](Editor.md#a-far-picture-of-an-object) makes. Of the mesh's eight
+  cards it draws the one whose side is nearest to where the object is seen from, turned about
+  the object's up axis to face the camera, or the light when it casts a shadow. The bake
+  writes a shader named `impostor` holding this block alone. Put `plant_sway` after it in a
+  shader of your own and the picture sways too).
   Sampling the material's **mask** texture (see *Extra textures* below):
   `dissolve {amount*, edge_width = 0.05, edge_color* = 1, tiling = 1}` (fragments
   whose mask is below `amount` are cut away, a band `edge_width` wide above it
@@ -409,7 +415,7 @@ the shared ones.
 
 ### Moving the vertices
 
-A **vertex-stage** block (`plant_sway`, `vertex_waves`) moves each vertex's world
+A **vertex-stage** block (`impostor`, `plant_sway`, `vertex_waves`) moves each vertex's world
 position, normal and tangent in every stage that draws the mesh: the colour pass,
 the depth prepass (so SSAO and the depth the colour pass tests agree), the shadow
 casters (the shadow follows the swell or the tree) and the motion vectors, which move it again

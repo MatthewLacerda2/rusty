@@ -1,5 +1,6 @@
 pub mod denoise;
 pub mod generate_lighting;
+pub mod impostor;
 pub mod lighting;
 pub mod lightmap;
 pub mod navmesh;
