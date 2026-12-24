@@ -256,6 +256,20 @@ scene.entities[].collider.shared_mesh.primitive_type: string
 scene.entities[].collider.shared_mesh.subdivisions: u32
 scene.entities[].collider.shared_mesh: option
 scene.entities[].collider: option
+scene.entities[].grass_renderer.density: f32
+scene.entities[].grass_renderer.draw_distance: f32
+scene.entities[].grass_renderer.mask: enum None|Texture|VertexColor
+scene.entities[].grass_renderer.mask_map: option
+scene.entities[].grass_renderer.mask_map: string
+scene.entities[].grass_renderer.material: option
+scene.entities[].grass_renderer.material: string
+scene.entities[].grass_renderer.max_slope: f32
+scene.entities[].grass_renderer.mesh: option
+scene.entities[].grass_renderer.mesh: string
+scene.entities[].grass_renderer.seed: u32
+scene.entities[].grass_renderer.size: f32
+scene.entities[].grass_renderer.size_variation: f32
+scene.entities[].grass_renderer: option
 scene.entities[].id: u32
 scene.entities[].image.blend: enum Normal|Additive|Multiply|Screen
 scene.entities[].image.border: tuple(4)

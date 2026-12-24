@@ -69,6 +69,7 @@ pub(super) fn lighting(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx)
 pub(super) fn extract(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
     r.follow_stand_ins(ctx.scene, ctx.capture);
     r.extract_scene(ctx.scene);
+    r.grass.sweep();
     r.lap("extract");
 }
 

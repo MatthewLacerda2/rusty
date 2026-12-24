@@ -2,13 +2,15 @@ use super::super::table::{group, inspect, op, part, ro, unheld, with, Group};
 use super::super::value::Mask;
 use super::NO_OP;
 use crate::authoring::{
-    rendering::camera, rendering::light, rendering::light_probe_proxy_volume as lppv,
-    rendering::lod_group as lod, rendering::mesh, rendering::post_processing as vc,
+    rendering::camera, rendering::grass_renderer as grass, rendering::light,
+    rendering::light_probe_proxy_volume as lppv, rendering::lod_group as lod, rendering::mesh,
+    rendering::post_processing as vc,
 };
 use rusty_components::rendering::camera::RenderTarget;
 use rusty_components::{
-    CameraComponent, LightComponent, LightProbeProxyVolumeComponent, LodGroupComponent, LodLevel,
-    MaterialComponent, MeshComponent, PostProcessingComponent, TransformComponent,
+    CameraComponent, GrassRendererComponent, LightComponent, LightProbeProxyVolumeComponent,
+    LodGroupComponent, LodLevel, MaterialComponent, MeshComponent, PostProcessingComponent,
+    TransformComponent,
 };
 
 const CONES: Group<LightComponent> =
@@ -94,6 +96,22 @@ inspect! {
         with!("levels", |g, v: Vec<LodLevel>| set_levels(g, v)),
         op!("size", lod::set_size),
         op!("fade_mode", lod::set_fade_mode),
+    ];
+    GrassRendererComponent => grass_renderer, grass_renderer_mut, &[
+        with!("mesh", |g, v: Option<String>| grass::set_mesh(g, &v.unwrap_or_default())),
+        with!("material", |g, v: Option<String>| {
+            grass::set_material(g, &v.unwrap_or_default())
+        }),
+        op!("density", grass::set_density),
+        op!("seed", grass::set_seed),
+        op!("size", grass::set_size),
+        op!("size_variation", grass::set_size_variation),
+        op!("max_slope", grass::set_max_slope),
+        op!("mask", grass::set_mask),
+        with!("mask_map", |g, v: Option<String>| {
+            grass::set_mask_map(g, &v.unwrap_or_default())
+        }),
+        op!("draw_distance", grass::set_draw_distance),
     ];
     LightProbeProxyVolumeComponent => light_probe_proxy_volume, light_probe_proxy_volume_mut, &[
         op!("bounds_mode", lppv::set_bounds_mode),

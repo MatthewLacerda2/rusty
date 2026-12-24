@@ -1,3 +1,5 @@
+pub(crate) mod ranges;
+
 use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
 

@@ -14,7 +14,8 @@ impl Renderer {
         batches: &'a [DrawBatch],
         solid_pass: SolidPass<'a>,
     ) {
-        self.record_batches(render_pass, (batches.iter(), None), solid_pass);
+        let group = self.draw_buffers.bind_group();
+        self.record_batches(render_pass, (batches.iter(), None, group), solid_pass);
     }
 
     pub(crate) fn draw_solids<'a>(
@@ -23,17 +24,28 @@ impl Renderer {
         (batches, culled): Solids<'a>,
         solid_pass: SolidPass<'a>,
     ) {
-        self.record_batches(render_pass, (batches.iter(), culled), solid_pass);
+        let group = culled.map_or(self.draw_buffers.bind_group(), |c| &c.group);
+        self.record_batches(render_pass, (batches.iter(), culled, group), solid_pass);
+        if let Some(group) = batches.grass.group.as_ref() {
+            // In no prepass, so its own depth is still to write.
+            if let Some(pass) = solid_pass.unprimed() {
+                let clumps = (batches.grass.batches.iter(), None, group);
+                self.record_batches(render_pass, clumps, pass);
+            }
+        }
     }
 
     fn record_batches<'a>(
         &'a self,
         render_pass: &mut wgpu::RenderPass<'a>,
-        (batches, culled): (impl Iterator<Item = &'a DrawBatch>, Option<&'a Culled>),
+        (batches, culled, group): (
+            impl Iterator<Item = &'a DrawBatch>,
+            Option<&'a Culled>,
+            &'a wgpu::BindGroup,
+        ),
         solid_pass: SolidPass<'a>,
     ) {
         let mut bound = None;
-        let group = culled.map_or(self.draw_buffers.bind_group(), |c| &c.group);
         for (i, batch) in batches.enumerate() {
             let Some(gpu_mesh) = self.gpu_mesh_of(batch.key.mesh) else {
                 continue;

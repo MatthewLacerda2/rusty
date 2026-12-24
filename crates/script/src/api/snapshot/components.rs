@@ -255,6 +255,7 @@ super::fields::snapshot! {
     LodGroupComponent => lod_group_value,
     TrailComponent => trail_value,
     LineComponent => line_value,
+    rusty_components::GrassRendererComponent => serialized,
     rusty_components::LightProbeProxyVolumeComponent => serialized,
     rusty_components::PostProcessingComponent => serialized,
 }

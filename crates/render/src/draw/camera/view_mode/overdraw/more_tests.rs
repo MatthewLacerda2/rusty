@@ -1,5 +1,5 @@
 use super::super::gpu_fixture::{centre, near, shot, RES};
-use super::fixture::{empty, layers, read, slab};
+use super::fixture::{empty, layers, read, slab, with_prepass};
 use crate::{readback, RenderView, OFFSCREEN_FORMAT};
 use glam::Vec3;
 use rusty_components::particle::{Particle, ParticleEmitterComponent};
@@ -60,4 +60,28 @@ fn gpu_the_count_follows_a_resize() {
         let i = ((size / 2 * size + size / 2) * 4) as usize;
         near([px[i], px[i + 1], px[i + 2]], layers(2), &format!("{size}"));
     }
+}
+
+/// Rows of overlapping boxes before the eye, on a ground just below it.
+#[test]
+fn gpu_grass_counts_each_layer_without_a_prepass_and_one_after_it() {
+    let Some(mut r) = renderer() else { return };
+    let (mut scene, cam) = empty();
+    let ground = slab(&mut scene, "Ground", -6.0, None);
+    let mut at = scene.world.transform_mut(ground).unwrap();
+    (at.position.y, at.scale) = (-0.5, Vec3::new(4.0, 0.1, 8.0));
+    drop(at);
+    let grass = rusty_components::GrassRendererComponent {
+        mesh: Some("Box".into()),
+        density: 20.0,
+        ..Default::default()
+    };
+    scene.world.set_grass_renderer(ground, Some(grass));
+    r.depth_priming = false;
+    let drawn = read(&mut r, &mut scene, cam);
+    assert!(drawn != [0; 3] && drawn != layers(1), "several: {drawn:?}");
+    with_prepass(&mut scene, cam);
+    r.depth_priming = true;
+    near(read(&mut r, &mut scene, cam), layers(1), "the nearest");
+    assert_eq!(r.frame_counters.primed_passes, 1, "the forward pass primed");
 }

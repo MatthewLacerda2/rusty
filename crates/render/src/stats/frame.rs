@@ -52,6 +52,9 @@ impl Renderer {
             }
             None => c.add_draws(draws),
         }
+        let grass = &solids.draws.opaque.grass;
+        c.add_draws(draws_of(grass.batches.iter(), &[]));
+        c.grass_clumps += grass.clumps();
         c.visible_entities += solids.visible;
         c.cull_tested += solids.culls.tested;
         c.culled_entities += solids.culls.culled;
