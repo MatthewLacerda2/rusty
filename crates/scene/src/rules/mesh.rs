@@ -16,6 +16,20 @@ pub fn hold_scale_in_lightmap(mesh: &mut MeshComponent) -> Option<String> {
     })
 }
 
+/// An albedo: each channel in 0..=1.
+pub fn hold_ray_mesh_color(mesh: &mut MeshComponent) -> Option<String> {
+    let read = mesh.ray_mesh_color;
+    let held = ray_color(read, [1.0; 3]);
+    (held != read).then(|| {
+        mesh.ray_mesh_color = held;
+        format!("a mesh's ray_mesh_color {read:?} was held at {held:?} (0..=1)")
+    })
+}
+
+pub fn ray_color(color: [f32; 3], fallback: [f32; 3]) -> [f32; 3] {
+    sanitize::finite_array_or(color, fallback).map(|c| c.clamp(0.0, 1.0))
+}
+
 pub fn hold_subdivisions(mesh: &mut MeshComponent) -> Option<String> {
     let read = mesh.subdivisions;
     let held = match mesh.primitive_type.as_str() {

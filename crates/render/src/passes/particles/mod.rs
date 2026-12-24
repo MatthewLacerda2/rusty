@@ -10,6 +10,7 @@ pub(crate) mod instance;
 mod mesh;
 mod mesh_cache;
 mod runs;
+pub(crate) use mesh::mesh_for_spec;
 pub(crate) use mesh_cache::CachedMesh;
 
 use std::collections::HashMap;

@@ -25,7 +25,11 @@ impl Renderer {
             Item::RenderTexture(path, size) => self.spare_render_texture(path, *size),
             Item::UiTexture(map) => self.warm_ui_texture(map),
             Item::Records { objects, materials } => self.warm_records(*objects, *materials),
-            Item::Mesh(_) | Item::Texture(..) | Item::Lightmaps | Item::RayMesh(_) => {
+            Item::Mesh(_)
+            | Item::Texture(..)
+            | Item::Lightmaps
+            | Item::RayMesh(_)
+            | Item::RayShape(_) => {
                 unreachable!("an asset, uploaded by `make`")
             }
         }

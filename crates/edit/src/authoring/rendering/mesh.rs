@@ -1,4 +1,5 @@
 use rusty_components::{MeshComponent, ReceiveGi, ShadowCasting};
+use rusty_scene::rules::mesh::ray_color;
 pub use rusty_scene::rules::mesh::{hold_scale_in_lightmap, hold_subdivisions, set_subdivisions};
 use rusty_scene::rules::sanitize::{self, clamped, non_negative};
 
@@ -11,6 +12,16 @@ pub fn set_receive_gi(mesh: &mut MeshComponent, mode: ReceiveGi) {
     mesh.receive_gi = mode;
 }
 
+/// `""` clears it: rays hit the mesh itself, where they can.
+pub fn set_ray_mesh(mesh: &mut MeshComponent, name: &str) {
+    mesh.ray_mesh = (!name.is_empty()).then(|| name.to_string());
+}
+
+/// Linear, held to 0..=1; one not finite changes nothing.
+pub fn set_ray_mesh_color(mesh: &mut MeshComponent, color: [f32; 3]) {
+    mesh.ray_mesh_color = ray_color(color, mesh.ray_mesh_color);
+}
+
 /// Unreal's *Max Draw Distance*; `0` is unlimited.
 pub fn set_max_draw_distance(mesh: &mut MeshComponent, metres: f32) {
     mesh.max_draw_distance = non_negative(metres);
@@ -21,11 +32,11 @@ pub fn set_min_screen_size(mesh: &mut MeshComponent, height: f32) {
     mesh.min_screen_size = clamped(height, 0.0, 1.0);
 }
 
-/// The small-object cull's two settings, which the file leaves out while `0`, so a script reads `0`
-/// there, never `nil`.
+/// What the file leaves out at its default, so a script reads the default there, never `nil`.
 pub fn shown(m: &MeshComponent, value: &mut serde_json::Value) {
     value["max_draw_distance"] = serde_json::json!(m.max_draw_distance);
     value["min_screen_size"] = serde_json::json!(m.min_screen_size);
+    value["ray_mesh_color"] = serde_json::json!(m.ray_mesh_color);
 }
 
 pub fn set_scale_in_lightmap(mesh: &mut MeshComponent, scale: f32) {

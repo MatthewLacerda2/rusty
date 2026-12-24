@@ -208,3 +208,23 @@ fn a_clump_of_grass_has_its_maps_and_shader_made_ahead() {
     assert!(items.contains(&map), "{items:?}");
     assert!(items.contains(&Item::Shader("wind".into())), "{items:?}");
 }
+
+#[test]
+fn a_ray_mesh_has_its_own_tree_made_ahead_in_its_meshs_place() {
+    let mut scene = scene();
+    let ids = scene.world.ids_with_mesh();
+    for &id in &ids {
+        scene.world.set_static(id, true);
+        scene.world.mesh_mut(id).unwrap().ray_mesh = Some("blob".into());
+    }
+    scene.world.mesh_mut(ids[2]).unwrap().ray_mesh = None;
+    let camera = scene.add_entity("Camera".into());
+    let mut volume = PostProcessingComponent::default();
+    volume.surface_cache.active = true;
+    scene.world.set_post_processing(camera, Some(volume));
+    let items = Warming::plan(&document(&scene)).items.into_iter();
+    let trees: Vec<Item> = items
+        .filter(|i| matches!(i, Item::RayMesh(_) | Item::RayShape(_)))
+        .collect();
+    assert_eq!(trees, [Item::RayMesh(2), Item::RayShape("blob".into())]);
+}

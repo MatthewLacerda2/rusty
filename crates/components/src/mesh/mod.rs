@@ -30,8 +30,7 @@ pub struct MeshComponent {
     pub asset_ref: Option<String>,
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub subdivisions: u32,
-    /// Whether and how it casts shadows: Unity's *Cast Shadows*. Always
-    /// written, so `Component.Get` reads `On` too; a file without it reads `On`.
+    /// Unity's *Cast Shadows*. Always written, so `Component.Get` reads `On` too.
     #[serde(default)]
     pub cast_shadows: ShadowCasting,
     #[serde(default = "one_f32")]
@@ -39,7 +38,12 @@ pub struct MeshComponent {
     /// Unity's *Receive Global Illumination*.
     #[serde(default)]
     pub receive_gi: ReceiveGi,
-    /// Shared with other instances: edit in place only through `vertices_mut`.
+    /// What rays hit in its place, by a clump of grass's names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ray_mesh: Option<String>,
+    #[serde(default = "white", skip_serializing_if = "is_white")]
+    pub ray_mesh_color: [f32; 3],
+    /// Shared with other instances: edit only through `vertices_mut`.
     #[serde(skip)]
     pub vertices: Shared<Vertex>,
     #[serde(skip)]
@@ -82,6 +86,14 @@ fn one_f32() -> f32 {
     1.0
 }
 
+fn white() -> [f32; 3] {
+    [1.0; 3]
+}
+
+fn is_white(color: &[f32; 3]) -> bool {
+    *color == white()
+}
+
 fn is_one(n: &u32) -> bool {
     *n == 1
 }
@@ -120,6 +132,8 @@ impl MeshComponent {
             cast_shadows: ShadowCasting::On,
             scale_in_lightmap: 1.0,
             receive_gi: ReceiveGi::Lightmaps,
+            ray_mesh: None,
+            ray_mesh_color: white(),
             vertices: vertices.into(),
             indices: indices.into(),
             ranges: Vec::new(),

@@ -5,7 +5,7 @@
 // queries (`rt::query`). The tests hold the three equal.
 
 #import rt::tree::{RtTri, RtNode, RtInstance, rt_header, rt_nodes, rt_tris, rt_uvs, rt_instances, rt_faces}
-#import rt::tree::{RT_NONE, RT_MORE, RT_FRONT, RT_BACK, RT_RECORD_SHIFT, RT_LOW}
+#import rt::tree::{RT_NONE, RT_MORE, RT_FRONT, RT_BACK, RT_STANDS_IN, RT_RECORD_SHIFT, RT_COLOR_SHIFT, RT_LOW}
 #ifdef HARDWARE_RAYS
 #import rt::query::rt_query
 #endif
@@ -192,10 +192,25 @@ fn hit_found(hit: Hit) -> bool {
     return hit.tri != RT_NONE;
 }
 
-fn hit_record(hit: Hit) -> u32 {
+fn hit_face(hit: Hit) -> u32 {
     let at = rt_instance_of(hit);
     let run = rt_tris[hit.tri].word_a & RT_LOW;
-    return rt_faces[at.faces + run] >> RT_RECORD_SHIFT;
+    return rt_faces[at.faces + run];
+}
+
+// Of a hit that does not stand in.
+fn hit_record(hit: Hit) -> u32 {
+    return hit_face(hit) >> RT_RECORD_SHIFT;
+}
+
+// A ray mesh, which has a colour for a material.
+fn hit_stands_in(hit: Hit) -> bool {
+    return (hit_face(hit) & RT_STANDS_IN) != 0u;
+}
+
+fn stand_in_color(hit: Hit) -> vec3<f32> {
+    let root = unpack4x8unorm(hit_face(hit) >> RT_COLOR_SHIFT).rgb;
+    return root * root * hit_color(hit);
 }
 
 fn rt_instance_of(hit: Hit) -> RtInstance {

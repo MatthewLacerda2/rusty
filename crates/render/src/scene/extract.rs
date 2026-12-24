@@ -101,6 +101,10 @@ impl Renderer {
         rs.occlusion.refresh(scene);
         rs.refresh_casters(scene);
         rs.statics.refresh(&rs.objects);
+        if (rs.ray_meshes).refresh(&scene.meshes, &self.retained.meshes) {
+            rs.rays.touch();
+            rs.rays.touch_moving();
+        }
         stats
     }
 

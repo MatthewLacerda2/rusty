@@ -100,7 +100,8 @@ fn gpu_a_skinned_a_vertex_moving_or_a_static_object_is_no_moving_candidate() {
     r.extract_scene(&scene);
     let rs = r.retained.scene(scene.id()).unwrap();
     let (_, cube) = rs.dynamic_objects().next().expect("a moving cube");
-    assert!(super::moving::moving_traced(cube, u32::MAX));
+    let traced = |o: &_, layers| super::moving::moving_traced(o, layers, &rs.ray_meshes);
+    assert!(traced(cube, u32::MAX));
     let flips: [fn(&mut crate::scene::RenderObject); 5] = [
         |o| o.palette = true,
         |o| o.moving = true,
@@ -111,9 +112,9 @@ fn gpu_a_skinned_a_vertex_moving_or_a_static_object_is_no_moving_candidate() {
     for flip in flips {
         let mut o = cube.clone();
         flip(&mut o);
-        assert!(!super::moving::moving_traced(&o, u32::MAX));
+        assert!(!traced(&o, u32::MAX));
     }
-    assert!(!super::moving::moving_traced(cube, 0), "on no drawn layer");
+    assert!(!traced(cube, 0), "on no drawn layer");
     let mut glass = level_with(true);
     let both = glass.materials.get_mut("both").unwrap();
     both.render_mode = rusty_components::RenderMode::Transparent;

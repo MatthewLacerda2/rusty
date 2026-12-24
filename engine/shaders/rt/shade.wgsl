@@ -9,7 +9,7 @@
 #import lighting::environment::{baked_diffuse, blended_reflection, environment_brdf, probe_slot, unpack_blend, SkyFill}
 #import forward::bindings::{MaterialData, ObjectData}
 #import forward::maps::map_factor
-#import rt::trace::{Hit, trace_any, hit_color, hit_uvs, hit_record, hit_normal}
+#import rt::trace::{Hit, trace_any, hit_color, hit_uvs, hit_record, hit_normal, hit_stands_in, stand_in_color}
 
 @group(2) @binding(0) var<uniform> rays_lighting: LightingUniforms;
 @group(2) @binding(1) var<storage, read> rays_objects: array<ObjectData>;
@@ -49,7 +49,7 @@ fn map_layers(record: u32) -> vec4<u32> {
     return rays_map_layers[record];
 }
 
-// The level at which a texel spans `width` metres of the hit.
+// Where a texel spans `width` metres of the hit.
 fn map_lod(width: f32, st: vec2<f32>) -> f32 {
     let size = f32(textureDimensions(t_rays_maps).x);
     let top = f32(textureNumLevels(t_rays_maps) - 1u);
@@ -161,10 +161,25 @@ fn diffuse_of(s: Surface) -> vec3<f32> {
     return s.albedo * ((1.0 - s.reflectivity) * (1.0 - s.metallic));
 }
 
+// Its lightmap is another shape's.
+fn shade_stand_in(hit: Hit, origin: vec3<f32>, d: vec3<f32>, ambient: bool) -> vec3<f32> {
+    var o = rays_objects[hit.slot];
+    o.lightmap_page = 0u;
+    let n = hit_normal(hit, d);
+    var baked = vec3<f32>(0.0);
+    if (ambient) {
+        baked = baked_irradiance(o, vec2<f32>(0.0), n);
+    }
+    return stand_in_color(hit) * irradiance(o, vec2<f32>(0.0), baked, origin + d * hit.t, n);
+}
+
 // Simpler than the forward pass (`docs/api/Graphics.md` lists what it leaves out): diffuse
-// plus the environment's split-sum specular, one bounce. Unlit: its colour, as `surface_color`.
-// `width`: the metres of it the ray stands for.
+// plus the environment's split-sum specular. Unlit: its colour, as `surface_color`.
+// `width`: the metres of it a ray covers.
 fn shade(hit: Hit, origin: vec3<f32>, d: vec3<f32>, width: f32) -> vec3<f32> {
+    if (hit_stands_in(hit)) {
+        return shade_stand_in(hit, origin, d, true);
+    }
     let record = hit_record(hit);
     let s = surface(hit, record, origin, d, width);
     if (!s.lit) {
@@ -193,6 +208,9 @@ fn shade(hit: Hit, origin: vec3<f32>, d: vec3<f32>, width: f32) -> vec3<f32> {
 // No ambient or probe, which the cache stands in for. A lightmapped hit reads its page, which
 // holds the lights baked into it.
 fn shade_diffuse(hit: Hit, origin: vec3<f32>, d: vec3<f32>, width: f32) -> vec3<f32> {
+    if (hit_stands_in(hit)) {
+        return shade_stand_in(hit, origin, d, false);
+    }
     let s = surface(hit, hit_record(hit), origin, d, width);
     if (!s.lit) {
         return s.albedo;

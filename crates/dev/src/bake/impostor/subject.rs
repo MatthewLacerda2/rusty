@@ -12,7 +12,7 @@ use rusty_scene::Scene;
 use super::level::{is_picture, Holder};
 use super::Frame;
 
-pub(super) struct Subject {
+pub(in crate::bake) struct Subject {
     pub colour: Scene,
     pub normal: Scene,
     pub metallic: Scene,
@@ -30,7 +30,7 @@ pub(super) struct Subject {
 }
 
 impl Subject {
-    pub(super) fn of(scene: &Scene, root: u32) -> Result<Self, String> {
+    pub(in crate::bake) fn of(scene: &Scene, root: u32) -> Result<Self, String> {
         if !scene.world.contains(root) {
             return Err(format!("no entity {root}"));
         }
@@ -39,11 +39,11 @@ impl Subject {
         let shown = listed.iter().copied().filter(|&id| is_shown(scene, id));
         let drawn: Vec<u32> = shown.collect();
         if drawn.is_empty() {
-            return Err("it shows no mesh to take a picture of".into());
+            return Err("it shows no mesh".into());
         }
         let skinned = |&id: &u32| scene.world.mesh(id).is_some_and(|m| m.is_skinned());
         if drawn.iter().any(skinned) {
-            return Err("a skinned mesh has no one shape to take a picture of".into());
+            return Err("a skinned mesh has no one shape".into());
         }
         let channel = |mode: &str| alone(scene, (root, holder.at), &drawn, mode);
         let mut out = Self {
@@ -63,6 +63,12 @@ impl Subject {
         };
         out.measure()?;
         Ok(out)
+    }
+
+    /// The channels' entities, each with its source.
+    pub(in crate::bake) fn copies(&self) -> impl Iterator<Item = (u32, u32)> + '_ {
+        let copies = self.colour.world.ids_with_mesh().into_iter();
+        copies.zip(self.drawn.iter().copied())
     }
 
     pub(super) fn frame(&self, edge: u32) -> Frame {
