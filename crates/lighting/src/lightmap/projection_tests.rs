@@ -11,21 +11,29 @@ use super::skin::{CutTri, Cutout, Skin};
 use rusty_asset::sidecar::WrapMode;
 
 /// Whether the triangle facing `out` is solid at its image's top left and nowhere else.
-fn top_left_only(out: Vec3, up: Vec3, face: RenderFace) -> [bool; 4] {
+fn top_left_only(out: Vec3, up: Vec3, face: RenderFace, wrap: WrapMode) -> [bool; 4] {
     let right = up.cross(out);
     let m = MaterialAsset {
         uv_mapping: UvMapping::Triplanar,
         render_face: face,
         world_size: 2.0,
-        offset: [0.5, 0.5],
+        // The clamped and mirrored cases stand on the positive side, under no offset.
+        offset: if wrap == WrapMode::Repeat {
+            [0.5; 2]
+        } else {
+            [0.0; 2]
+        },
         alpha_cutoff: 0.5,
         ..MaterialAsset::default()
     };
-    let map = AlphaMap::new((2, 2), WrapMode::Repeat, |x, y| {
-        u8::from(x == 0 && y == 0) * 255
-    });
+    let map = AlphaMap::new((2, 2), wrap, |x, y| u8::from(x == 0 && y == 0) * 255);
     let mut mesh: BakeMesh = ceiling(1.0, 1.0, Vec3::ZERO);
-    let corner = |x: f32, y: f32| out + right * x + up * y;
+    let centre = if wrap == WrapMode::Repeat {
+        Vec3::ZERO
+    } else {
+        Vec3::ONE
+    };
+    let corner = |x: f32, y: f32| centre + out + right * x + up * y;
     mesh.positions = vec![corner(-1.0, -1.0), corner(3.0, -1.0), corner(-1.0, 3.0)];
     // A `Back` face's vertices reach the tracer turned and rewound.
     let turned = face == RenderFace::Back;
@@ -58,11 +66,13 @@ fn a_triplanar_bake_reads_every_face_upright() {
         (Vec3::Y, Vec3::NEG_Z),
         (Vec3::NEG_Y, Vec3::Z),
     ];
-    for (out, up) in faces {
-        let seen = top_left_only(out, up, RenderFace::Front);
-        assert_eq!(seen, [true, false, false, false], "{out}");
-        // A `Back` face lays the image as a `Front` one does, on the same mesh normal.
-        let behind = top_left_only(out, up, RenderFace::Back);
-        assert_eq!(behind, [true, false, false, false], "{out} Back");
+    for wrap in [WrapMode::Repeat, WrapMode::Clamp, WrapMode::Mirror] {
+        for (out, up) in faces {
+            let seen = top_left_only(out, up, RenderFace::Front, wrap);
+            assert_eq!(seen, [true, false, false, false], "{out} {wrap:?}");
+            // A `Back` face lays the image as a `Front` one does, on the same mesh normal.
+            let behind = top_left_only(out, up, RenderFace::Back, wrap);
+            assert_eq!(behind, [true, false, false, false], "{out} {wrap:?} Back");
+        }
     }
 }

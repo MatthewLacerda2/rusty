@@ -26,7 +26,7 @@ fn tiling_hint(m: &MaterialAsset) -> Option<&'static str> {
     })
 }
 
-/// Offset's sign under `UV0` is Unity's; a world projection's floor follows HDRP's.
+/// Offset's sign under `UV0` is Unity's, on a world projection HDRP's.
 fn offset_hint(m: &MaterialAsset) -> Option<&'static str> {
     Some(match m.uv_mapping {
         UvMapping::Uv0 => {
@@ -34,8 +34,8 @@ fn offset_hint(m: &MaterialAsset) -> Option<&'static str> {
              u = 0. Unity numbers carry over unchanged."
         }
         UvMapping::Planar | UvMapping::Triplanar => {
-            "In repeats of World Size: +x moves the texture toward world -X on a floor and \
-             left on a Triplanar wall, +y toward world -Z on a floor and down on a wall."
+            "HDRP's Offset, in repeats of World Size: +x moves the texture toward world -X \
+             (-Z on a wall facing X), +y toward world -Z on a floor and down on a wall."
         }
     })
 }

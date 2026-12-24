@@ -11,7 +11,7 @@ use rusty::dev::screenshot::capture;
 use rusty::scene::{Camera, MeshComponent, Scene};
 
 /// Red, green, blue and yellow quarters: top left, top right, bottom left, bottom right.
-fn quarters() -> String {
+pub(super) fn quarters(file_name: &str) -> String {
     let img = image::RgbImage::from_fn(64, 64, |x, y| {
         let colour = match (x < 32, y < 32) {
             (true, true) => [255, 0, 0],
@@ -21,12 +21,12 @@ fn quarters() -> String {
         };
         image::Rgb(colour)
     });
-    let path = file("rusty_3076_quarters.png");
+    let path = file(file_name);
     img.save(&path).expect("write the map");
     path.to_string_lossy().into_owned()
 }
 
-fn scene() -> Scene {
+pub(super) fn scene() -> Scene {
     let mut s = Scene::new();
     s.ambient_intensity = 0.0;
     crate::gpu::black_sky(&mut s);
@@ -39,7 +39,7 @@ fn scene() -> Scene {
     let material = MaterialAsset {
         base_color: [0.0; 3],
         emissive: [1.0; 3],
-        emissive_map: Some(quarters().into()),
+        emissive_map: Some(quarters("rusty_3076_quarters.png").into()),
         uv_mapping: UvMapping::Triplanar,
         world_size: 2.0,
         offset: [0.5, 0.5],
@@ -50,7 +50,7 @@ fn scene() -> Scene {
 }
 
 /// Each face's outward axis, the viewer's up on it, and the yaw and pitch that look back.
-const FACES: [(&str, Vec3, Vec3, f32, f32); 6] = [
+pub(super) const FACES: [(&str, Vec3, Vec3, f32, f32); 6] = [
     ("+z", Vec3::Z, Vec3::Y, -90.0, 0.0),
     ("-z", Vec3::NEG_Z, Vec3::Y, 90.0, 0.0),
     ("+x", Vec3::X, Vec3::Y, 180.0, 0.0),
@@ -59,10 +59,16 @@ const FACES: [(&str, Vec3, Vec3, f32, f32); 6] = [
     ("ceiling", Vec3::NEG_Y, Vec3::Z, -90.0, 89.0),
 ];
 
-/// The frame of the box seen head-on from `out`, or `None` without an adapter.
-fn look(scene: &Scene, out: Vec3, yaw: f32, pitch: f32, name: &str) -> Option<image::RgbImage> {
+/// The frame of the box seen head-on from `eye`, or `None` without an adapter.
+pub(super) fn look(
+    scene: &Scene,
+    eye: Vec3,
+    yaw: f32,
+    pitch: f32,
+    name: &str,
+) -> Option<image::RgbImage> {
     let path = file(&format!("rusty_3076_{name}.png"));
-    let cam = Camera::new(out * 4.0, yaw, pitch);
+    let cam = Camera::new(eye, yaw, pitch);
     if !capture(scene, &cam, &path, 96, 96).expect("capture") {
         eprintln!("[triplanar-faces] no GPU adapter, skipping");
         return None;
@@ -71,7 +77,7 @@ fn look(scene: &Scene, out: Vec3, yaw: f32, pitch: f32, name: &str) -> Option<im
 }
 
 /// Which quarter's colour a pixel is nearest: `R`, `G`, `B` or `Y`.
-fn name(p: &image::Rgb<u8>) -> char {
+pub(super) fn name(p: &image::Rgb<u8>) -> char {
     let [r, g, b] = p.0.map(|c| c > 100);
     match (r, g, b) {
         (true, true, false) => 'Y',
@@ -86,7 +92,7 @@ fn name(p: &image::Rgb<u8>) -> char {
 fn every_face_reads_the_image_as_it_was_painted() {
     let scene = scene();
     for (face, out, _, yaw, pitch) in FACES {
-        let Some(img) = look(&scene, out, yaw, pitch, face) else {
+        let Some(img) = look(&scene, out * 4.0, yaw, pitch, face) else {
             return;
         };
         let seen = [(40, 40), (56, 40), (40, 56), (56, 56)].map(|(x, y)| name(img.get_pixel(x, y)));
@@ -118,7 +124,7 @@ fn every_face_tilts_its_normal_map_with_the_image() {
             scene.world.transform_mut(sun).unwrap().rotation =
                 Quat::from_rotation_arc(Vec3::NEG_Z, down);
             let name = format!("{face}_lit_{side}");
-            let Some(img) = look(&scene, out, yaw, pitch, &name) else {
+            let Some(img) = look(&scene, out * 4.0, yaw, pitch, &name) else {
                 return;
             };
             let mean = |x: u32, y: u32| {

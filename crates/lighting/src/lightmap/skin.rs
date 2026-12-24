@@ -103,13 +103,21 @@ impl Cutout {
         let tiled = |u, v| Vec2::new(u, v) * Vec2::new(sx, sy) + Vec2::new(ox, oy);
         let side = |a: f32| if a < 0.0 { -1.0 } else { 1.0 };
         let out = if self.turned { -normal } else { normal };
-        let wall = |u| tiled(u, p.y) * Vec2::new(1.0, -1.0);
+        // `forward::mapping::turned`.
+        let turned = |t: f32, side: f32| if side < 0.0 { 1.0 - t } else { t };
+        let wall = |u, side_u| {
+            let t = tiled(u, p.y);
+            Vec2::new(turned(t.x, side_u), 1.0 - t.y)
+        };
         let uv = match self.mapping {
             UvMapping::Uv0 => tiled(uv0.x, uv0.y),
             UvMapping::Planar => tiled(p.x, p.z),
-            UvMapping::Triplanar if n.x > n.y && n.x >= n.z => wall(p.z * -side(out.x)),
-            UvMapping::Triplanar if n.z > n.y => wall(p.x * side(out.z)),
-            UvMapping::Triplanar => tiled(p.x, p.z) * Vec2::new(1.0, side(out.y)),
+            UvMapping::Triplanar if n.x > n.y && n.x >= n.z => wall(p.z, -side(out.x)),
+            UvMapping::Triplanar if n.z > n.y => wall(p.x, side(out.z)),
+            UvMapping::Triplanar => {
+                let t = tiled(p.x, p.z);
+                Vec2::new(t.x, turned(t.y, side(out.y)))
+            }
         };
         if uv.is_finite() {
             uv

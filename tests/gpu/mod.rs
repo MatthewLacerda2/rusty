@@ -94,6 +94,7 @@ mod test_games;
 mod toksvig;
 mod transparent_sorting_screenshot;
 mod transparent_surfaces;
+mod triplanar_edges;
 mod triplanar_faces;
 mod ui;
 mod vertex_colors;

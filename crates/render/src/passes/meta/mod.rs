@@ -10,6 +10,8 @@ mod gpu_tests;
 mod pipeline;
 #[cfg(test)]
 mod places_gpu_tests;
+#[cfg(test)]
+mod projection_gpu_tests;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;

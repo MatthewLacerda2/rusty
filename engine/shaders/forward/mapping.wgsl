@@ -54,7 +54,12 @@ fn coords(uv: vec2<f32>, position: vec3<f32>, normal: vec3<f32>) -> MapCoords {
     return coords_with(material_mapping(), uv, position, normal);
 }
 
-// Takes derivatives. `world_scale` is repeats per metre; `normal` is unflipped.
+// Turns within the repeat, for `Clamp` and `Mirror`.
+fn turned(t: f32, sign: f32) -> f32 {
+    return select(t, 1.0 - t, sign < 0.0);
+}
+
+// Takes derivatives. `world_scale` is repeats per metre; `normal` is the mesh's own.
 fn coords_with(m: Mapping, uv: vec2<f32>, position: vec3<f32>, normal: vec3<f32>) -> MapCoords {
     var c: MapCoords;
     let p = position * m.world_scale;
@@ -63,7 +68,7 @@ fn coords_with(m: Mapping, uv: vec2<f32>, position: vec3<f32>, normal: vec3<f32>
     if (m.uv_mapping == TRIPLANAR) {
         c.flip = select(vec3<f32>(1.0), vec3<f32>(-1.0), normal < vec3<f32>(0.0));
         c.flip.x = -c.flip.x;
-        c.uv.y *= c.flip.y;
+        c.uv.y = turned(c.uv.y, c.flip.y);
     }
     c.x = c.uv;
     c.y = c.uv;
@@ -74,10 +79,10 @@ fn coords_with(m: Mapping, uv: vec2<f32>, position: vec3<f32>, normal: vec3<f32>
     c.dy = dpdy(c.uv);
     c.bend = 0.0;
     if (m.uv_mapping == TRIPLANAR) {
-        // Negated after Offset: +y lowers the image.
-        let down = vec2<f32>(1.0, -1.0);
-        c.x = tile_with(m, vec2<f32>(p.z * c.flip.x, p.y)) * down;
-        c.z = tile_with(m, vec2<f32>(p.x * c.flip.z, p.y)) * down;
+        let x = tile_with(m, p.zy);
+        let z = tile_with(m, p.xy);
+        c.x = vec2<f32>(turned(x.x, c.flip.x), turned(x.y, -1.0));
+        c.z = vec2<f32>(turned(z.x, c.flip.z), turned(z.y, -1.0));
         let w = pow(max(abs(normal), vec3<f32>(1e-4)), vec3<f32>(m.blend_sharpness));
         c.weights = w / max(w.x + w.y + w.z, 1e-4);
     }
