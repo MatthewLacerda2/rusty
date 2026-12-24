@@ -2101,6 +2101,10 @@ machine, ms at full speed). That is what `gpu_ms` and `gpu.<pass>` report, and w
 to compare before and after a change. Run to run it agrees within a few percent
 where the raw time swings by tens of percent; read `gpu_raw_ms` for the real time
 at whatever clock the governor picked, and `gpu_clock_pct` for that clock.
+**A frame budget (16.7 ms for 60 fps) is read off `gpu_raw_ms` and `wall_ms`, never
+`gpu_ms`**: the reference is one M4's, so on another GPU `gpu_ms` may be well over or
+under the time the frame took. Where `wall_ms` stands far above `gpu_raw_ms`, read
+`renderer_ms` and its `render.<stage>` rows: `cpu_ms` is the tick alone.
 
 What it does not do: the scaling is linear, and a frame's memory-bound part does
 not slow down with the GPU clock, so a few percent of noise remain, more when two
