@@ -44,12 +44,13 @@ pub(super) fn realtime_probes(r: &mut Renderer, _: &mut RenderView, ctx: &mut Fr
 
 pub(super) fn lightmaps(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
     let mut parts = r.switches.lightmap_lists(&ctx.scene.lightmaps);
+    let live = parts.len();
     if r.switches.on(RenderSwitch::Lightmaps) {
         let pages = ctx.scene.lightmaps.pages.len() as u32;
         parts.extend(r.stand_ins.leaving_lightmaps(ctx.scene, pages));
     }
     let gpu = (&r.queue, &r.staging);
-    if (r.lightmaps).bind_parts(&r.device, gpu, &parts) {
+    if (r.lightmaps).bind_fading(&r.device, gpu, &parts, live) {
         r.global_bind_group_dirty = true;
     }
     r.note_scene_lightmaps(ctx.scene);

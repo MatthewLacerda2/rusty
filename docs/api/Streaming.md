@@ -75,7 +75,9 @@ no stand-in is absent, as before.
   fade, a piece that unloaded is still drawn from what the renderer kept of it, without moving;
   it casts no shadow then (an arriving piece's shadows are whole at once), and its skinned
   meshes go at once. An `LODGroup` in it is drawn at one level, with no cross-fade of its own,
-  and its lightmaps stay bound until the fade is over. There is no fade where no frame was drawn
+  and its lightmaps stay bound until the fade is over, as long as they fit in the lightmap
+  arrays beside the loaded scenes' (`Lighting.md`, the caps); if not, it fades out without them.
+  There is no fade where no frame was drawn
   in the half second before the switch, after a floating-origin shift, in a bake capture, or for
   a piece that draws no mesh; a texture or shader file re-written mid-fade ends it.
 - **It is only a picture.** It is no entity: scripts, saves, physics, raycasts and the navmesh
