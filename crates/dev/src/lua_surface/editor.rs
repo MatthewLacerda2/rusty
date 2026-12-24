@@ -46,6 +46,7 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     gizmo_verbs(&table, lua, app, console)?;
     super::backup::verbs(&table, lua, app, scene)?;
     super::game_view::verbs(&table, lua, app, console)?;
+    super::impostor::verbs(&table, lua, scene)?;
     super::split::verbs(&table, lua, console)?;
     super::stand_ins::verbs(&table, lua, console)?;
     lua.globals()

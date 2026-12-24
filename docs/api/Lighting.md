@@ -827,7 +827,8 @@ lighting settings (above), whose defaults are the ones listed here.
   card and saved with the scene and its prefabs (a file without it reads `1`). A hero
   prop takes more texels, clutter fewer, without changing the scene's density. At `0`
   the mesh gets **no lightmap** and reads the **light probes** at runtime, as in Unity,
-  while still blocking and bouncing light in the bake as its `cast_shadows` says. A
+  while still blocking and bouncing light in the bake as its `cast_shadows` says (a coarser
+  `LODGroup` level aside, below). A
   value read from a file is held to the same range when the scene or prefab loads.
   Before a bake, `"LightmapDensity"` ([`Camera`](Camera.md)) shows the texel size each mesh would
   get from `texelsPerUnit` and this field, so a density is chosen without spending one.
@@ -838,7 +839,8 @@ lighting settings (above), whose defaults are the ones listed here.
   `Component.Get` (always written), shown in the Inspector's Mesh card and saved with the
   scene and its prefabs. A `LightProbes` mesh is lit as a mesh at Scale In Lightmap `0`
   is: no lightmap texels, its ambient from the light probes of every loaded scene around
-  it, while it still blocks and bounces light in the bake. It keeps its Scale In Lightmap
+  it, while it still blocks and bounces light in the bake (a coarser level of a `LODGroup`
+  does not: the finest stands for it). It keeps its Scale In Lightmap
   for when it is set back to `Lightmaps`. Use it for a piece baked without lightmaps, or
   for clutter too small to be worth texels.
 - **Directional** (#810, Unity's *Directional Mode*). By default the bake also stores,
@@ -964,7 +966,8 @@ the other scenes' lightmaps draw as they did.
   with smaller pages sits in its layers' corner, so it costs as much GPU memory as a
   page of the largest. Bake the scenes a game loads together at one *Max Lightmap
   Size* to waste none. The caps stay whole-World: 256 pages and 1 GiB an array, over
-  every loaded scene; a World past them binds no lightmap and says so once. A scene
+  every loaded scene; a World past them binds no lightmap and says so once (a streamed
+  piece fading out does not count: its pages bind only while they fit). A scene
   whose pages are of another format (a preview beside a final bake) draws without its
   lightmap until it is rebaked. A scene with no direction pages draws non-directional
   beside a directional one; one with no shadowmask reads its `Mixed` lights unmasked.
@@ -1014,7 +1017,8 @@ no pixel: a mesh it skips is one no ray from the camera's cell reaches.
   with a max draw distance or min screen size, and a light's gizmo are **occludees
   only** (what draws of them changes, or a view passes through them), and a
   `plant_sway` one is hidden only while its strength is 0: the bake sampled it at
-  rest, and its top may lean out from behind a wall. Dynamic,
+  rest, and its top may lean out from behind a wall. A far picture (`impostor`) is sampled
+  as its eight cards, and the drawn one stands up to 22.5° from the nearest of them. Dynamic,
   skinned, shadows-only and inactive meshes take no part and are always drawn.
 - **Cells.** A uniform grid of 2 m cubes over the bounds of the static meshes it can
   cull, one cell of margin round them, coarser cubes past 16384 cells sampled (or 65536

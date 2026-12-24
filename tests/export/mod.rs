@@ -11,6 +11,7 @@ use serde_json::Value;
 mod audio;
 mod blend;
 mod fbx;
+mod impostor;
 mod lighting;
 mod scene;
 mod shaders;

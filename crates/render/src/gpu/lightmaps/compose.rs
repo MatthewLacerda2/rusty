@@ -41,6 +41,30 @@ pub(super) struct Composed {
     pub placed: Vec<bool>,
 }
 
+/// The array `compose` would make; `None` with no source.
+pub(super) struct Size {
+    pub format: wgpu::TextureFormat,
+    pub levels: u32,
+    pub layers: u32,
+    pub bytes: u64,
+}
+
+pub(super) fn size(slots: &[Slot], edge: u32) -> Option<Size> {
+    let sources = slots.iter().filter_map(|s| s.source.as_ref());
+    let format = sources.clone().next()?.array.texture.format();
+    let levels = sources.map(|s| s.levels);
+    let levels = levels.max().unwrap_or(1).min(edge.max(1).ilog2() + 1);
+    let layers: u32 = slots.iter().map(|s| s.pages).sum::<u32>().max(1);
+    let level_bytes = |m: u32| u64::from((edge >> m).max(1)).pow(2) * texel_bytes(format);
+    let bytes = (0..levels).map(level_bytes).sum::<u64>() * u64::from(layers);
+    Some(Size {
+        format,
+        levels,
+        layers,
+        bytes,
+    })
+}
+
 /// `fill` writes a slot left out (a shadowmask reading lit).
 pub(super) fn compose(
     device: &wgpu::Device,
@@ -49,15 +73,15 @@ pub(super) fn compose(
     edge: u32,
     fill: Option<u8>,
 ) -> Result<Option<Composed>, String> {
-    let sources = slots.iter().filter_map(|s| s.source.as_ref());
-    let Some(format) = sources.clone().next().map(|s| s.array.texture.format()) else {
+    let Some(Size {
+        format,
+        levels,
+        layers,
+        bytes,
+    }) = size(slots, edge)
+    else {
         return Ok(None);
     };
-    let levels = sources.clone().map(|s| s.levels);
-    let levels = levels.max().unwrap_or(1).min(edge.max(1).ilog2() + 1);
-    let layers: u32 = slots.iter().map(|s| s.pages).sum::<u32>().max(1);
-    let level_bytes = |m: u32| u64::from((edge >> m).max(1)).pow(2) * texel_bytes(format);
-    let bytes = (0..levels).map(level_bytes).sum::<u64>() * u64::from(layers);
     fits(&device.limits(), edge, layers as usize, bytes)?;
     let target = create(device, format, edge, layers, levels);
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
