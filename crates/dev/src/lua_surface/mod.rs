@@ -11,6 +11,7 @@ mod editor;
 mod game_view;
 mod generate;
 mod split;
+mod stand_ins;
 
 use std::sync::Once;
 

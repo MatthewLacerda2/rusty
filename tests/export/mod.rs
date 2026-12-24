@@ -14,6 +14,7 @@ mod fbx;
 mod lighting;
 mod scene;
 mod shaders;
+mod stand_ins;
 mod textures;
 
 const CACHE: &str = "assets/generated/imported";

@@ -38,6 +38,7 @@ Unity's `EditorApplication` doesn't exist in a player: there `EnterPlay` and
 | `Editor.GetBackupPruning` | `()` | whether old scene backups are deleted |
 | `Editor.GetGameViewSize` | `()` | `{ mode, width, height, low_resolution }`: `mode` is `"Free"`, `"Aspect"` or `"Fixed"`, `width` and `height` the aspect's or the size's (absent for `"Free"`) |
 | `Editor.SplitScene` | `(path, cell)` | the world manifest's path, once it cut the scene file at `path` on a 3D grid of `cell` (a number, or an `{x, y, z}` table, in metres) and wrote its pieces, base and manifest beside it (*Splitting a scene for streaming*, below). Errors for a missing or unreadable scene and for a cell not finite and positive on every axis, writing nothing |
+| `Editor.BakeStandIns` | `(manifest, options?)` | how many stand-ins it wrote, once it baked each piece of the streamed world at `manifest` and listed them in it. `options` is `{budget, atlas}` (*Baking stand-ins*, below). Errors, writing nothing, for a manifest or piece that cannot be read and for an option out of range |
 
 ### Scene-view gizmos
 
@@ -322,9 +323,45 @@ Editor.SplitScene("scenes/city.scene", { x = 64, y = 16, z = 64 }) -- floors of 
   (signed cell indices: the cell from `(x·cell.x, y·cell.y, z·cell.z)` up) and
   `<scene>.world.json`. A split overwrites the files of an earlier one, and leaves an
   earlier one's pieces it no longer writes (another cell size) in place.
+- The manifest it writes lists **no stand-ins**: a new cut needs a new bake
+  (*Baking stand-ins*, below).
 - Each piece keeps the scene's settings and only the library materials and meshes its
   objects use; the base keeps the whole library. Lightmaps and occlusion culling are not
   carried: generate lighting again on the streamed world. A reference between two files (a joint, an LOD
   group naming an object cut elsewhere, or held there only as a pivot) is not written, as
   across any two scenes, and the console warns once per reference.
 
+### Baking stand-ins
+
+A streamed world's far pieces are absent until it has
+[stand-ins](Streaming.md#stand-ins). `Editor.BakeStandIns(manifest, options?)` bakes one for
+each piece the manifest lists, saves it as `<piece>.scene.hlod` beside the piece and rewrites
+the manifest to name it. The manifest's path is read as `Streaming.Open` reads it: absolute or
+relative to the project root, with its files inside the project.
+
+```lua no-run
+Editor.SplitScene("assets/scenes/city.scene", 64)
+Editor.BakeStandIns("assets/scenes/city.world.json")                          -- 128
+Editor.BakeStandIns("assets/scenes/city.world.json", { budget = 0.05, atlas = 512 })
+```
+
+| Option | Default | What it is |
+|---|---|---|
+| `budget` | 0.02 | the share of a piece's triangles its stand-in keeps, 0 to 1, never under 12 |
+| `atlas` | 256 | the atlas's side in texels, a whole number from 32 to 4096, rounded up to a power of two |
+
+- **It reads the piece files**, not the open World, so save and cut first. It works in edit
+  mode and in Play; a world already open keeps what it read at `Streaming.Open`.
+- **Only Static objects are merged** ([`Scene.SetStatic`](Scene.md)): active, visible,
+  unskinned meshes, an `LODGroup` at its finest level. What can move is absent from the far
+  view. A piece that shows none gets no stand-in: no file, and no `stand_in` in the manifest.
+- **It removes what no longer stands for anything**: the `.hlod` file of a listed piece that
+  now shows nothing, and those of an earlier cut's cells (`<world>_<x>_<y>_<z>.scene.hlod`
+  beside the manifest) that the manifest no longer lists.
+- **A bake that fails leaves the world as it was.** The same pieces and options give the same
+  bytes.
+- **Bake again after any change** to a piece or its materials: nothing notices a stale one.
+- It runs on the calling thread and returns when done. A surface shader is drawn on a headless
+  renderer; with no GPU or software adapter it bakes as its material's own colours, and the
+  console says so.
+- A world under `assets/` ships its stand-ins with `make export`.
