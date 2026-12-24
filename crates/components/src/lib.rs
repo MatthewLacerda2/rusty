@@ -65,6 +65,7 @@ pub use rendering::camera::{
     horizontal_to_vertical_fov, is_render_texture, vertical_to_horizontal_fov, CameraComponent,
     ClearFlags, FovAxis, Projection, RenderTarget, TaaQuality, RENDER_TEXTURE_PREFIX,
 };
+pub use rendering::grass_renderer::{GrassMask, GrassRendererComponent};
 pub use rendering::light::{
     falloff, falloff_near, falloff_window, falloff_window_sq, spot_cone, LightComponent, LightMode,
     LightType, FALLOFF_EPSILON_SQ,

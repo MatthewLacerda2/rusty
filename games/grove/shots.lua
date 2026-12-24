@@ -1,4 +1,4 @@
--- The path from a walker's eye, the crowns against the sun, and the whole hill.
+-- The path and the grass by it from a walker's eye, the crowns against the sun, and the whole hill.
 
 return {
     { name = "path", position = { -6.5, 7.0, -20 }, target = { 1, 7.4, 0 } },

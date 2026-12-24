@@ -4,6 +4,7 @@
 
 use rusty_components::EntityRefs;
 use rusty_scene::lighting::lightmap_set::LightmapSet;
+use rusty_scene::mesh_library::grown_mesh_name;
 use rusty_scene::runtime::membership::file::SceneFile;
 use rusty_scene::runtime::membership::SceneSettings;
 use rusty_scene::runtime::probe_sets::SceneBakes;
@@ -179,7 +180,10 @@ pub(crate) fn rename_entity_mesh(entity: &mut Entity, renames: &BTreeMap<String,
     let kept = kept
         .filter(|k| k.primitive_type == kind)
         .map(|k| &mut k.asset_ref);
-    for name in own.chain(kept).flatten() {
+    let grass = entity.grass_renderer.iter_mut();
+    let grown = grass.filter(|g| grown_mesh_name(g).is_some());
+    let grown = grown.map(|g| &mut g.mesh);
+    for name in own.chain(kept).chain(grown).flatten() {
         if let Some(renamed) = renames.get(name) {
             *name = renamed.clone();
         }

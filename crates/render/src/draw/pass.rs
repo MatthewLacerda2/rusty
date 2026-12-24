@@ -109,6 +109,7 @@ impl Renderer {
         counters.velocity_passes += u32::from(velocity);
         counters.primed_passes += u32::from(primed);
         counters.count_forward(solid_batches.iter(), primed);
+        counters.count_forward(solid_batches.grass.batches.iter(), false);
         counters.ssr_surface_passes += u32::from(frame.surface(view).is_some());
     }
 

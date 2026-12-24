@@ -156,6 +156,7 @@ impl Renderer {
             crate::postfx::HDR_FORMAT,
         );
         let backend = device.adapter_info().backend;
+        let grass = crate::grass::Grass::new(&device);
         let hiz = crate::passes::hiz::HiZ::new(&device);
         let windowed = surface.is_some();
         Self {
@@ -201,6 +202,7 @@ impl Renderer {
             fog_volume: global.fog_volume,
             linear_clamp: global.linear_clamp,
             draw_buffers,
+            grass,
             hiz,
             proxy_volumes: Default::default(),
             unbaked: Default::default(),

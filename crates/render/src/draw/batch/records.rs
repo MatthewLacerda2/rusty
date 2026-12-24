@@ -1,18 +1,22 @@
 use crate::DrawUniform;
 
-use super::FrameDraws;
+use super::{DrawBatch, FrameDraws};
+
+fn uniform(batch: &DrawBatch) -> DrawUniform {
+    DrawUniform::new(glam::Mat4::IDENTITY, batch.key.bone_base, batch.key.record)
+}
 
 impl FrameDraws {
     /// Every batch's per-draw uniform, in `uniform_slot` order. The records they name
     /// are kept slots, so nothing about them is packed per camera.
     pub(crate) fn pack(&self) -> Vec<DrawUniform> {
-        self.batches()
-            .map(|b| DrawUniform {
-                model_matrix: glam::Mat4::IDENTITY.to_cols_array(),
-                bone_base: b.key.bone_base,
-                material: b.key.record,
-                _pad: [0; 2],
-            })
-            .collect()
+        let grass = &self.opaque.grass;
+        let clumps = grass.batches.iter().zip(&grass.shared);
+        let clumps = clumps.map(|(batch, &clump_shared)| DrawUniform {
+            clumps: 1,
+            clump_shared,
+            ..uniform(batch)
+        });
+        self.batches().map(uniform).chain(clumps).collect()
     }
 }

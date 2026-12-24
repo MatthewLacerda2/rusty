@@ -3,7 +3,6 @@ mod gpu;
 mod layout;
 pub(crate) mod plan;
 pub(crate) mod pool;
-mod ranges;
 mod record;
 mod run;
 

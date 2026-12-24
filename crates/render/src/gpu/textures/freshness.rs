@@ -10,6 +10,7 @@ impl Renderer {
         let changes = self.texture_freshness.poll_with(texture_ref::exists);
         if changes.retried {
             self.retry_particle_meshes();
+            self.grass.retry_masks();
         }
         if !changes.stale.is_empty() {
             self.invalidate_textures(&changes.stale);
@@ -21,6 +22,7 @@ impl Renderer {
         let is_stale = |key: &str| texture_written(&stale, key);
         self.reflection_probes.forget(is_stale);
         self.forget_particle_meshes(&stale);
+        self.grass.forget_masks(is_stale);
         self.decals.atlas.forget(is_stale);
         let before = self.gpu_textures.len();
         self.gpu_textures.retain(|key, _| !is_stale(key.as_str()));

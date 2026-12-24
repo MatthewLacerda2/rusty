@@ -52,6 +52,7 @@ pub struct RenderCounters {
     pub surface_cache_bytes: u64,
     pub volumetric_froxels: u64,
     pub particles_drawn: u32,
+    pub grass_clumps: u32,
     pub render_texture_draws: u32,
     pub velocity_passes: u32,
     pub primed_passes: u32,

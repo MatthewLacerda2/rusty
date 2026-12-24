@@ -27,6 +27,8 @@ mod entity_arg_api;
 mod floating_origin;
 mod gamepad_api;
 mod graphics;
+mod grass_library;
+mod grass_renderer_api;
 mod hitboxes;
 mod ik;
 mod input_api;
