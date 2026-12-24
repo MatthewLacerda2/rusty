@@ -83,6 +83,11 @@ impl Retained {
         self.inputs += 1;
     }
 
+    /// Moves with every [`Self::touch`].
+    pub(crate) fn inputs(&self) -> u64 {
+        self.inputs
+    }
+
     fn take(&mut self, id: SceneId) -> RenderScene {
         match self.scenes.iter().position(|(s, _)| *s == id) {
             Some(at) => self.scenes.remove(at).1,
@@ -188,6 +193,16 @@ impl RenderScene {
     /// The objects that are not static, by id.
     pub(crate) fn dynamic_objects(&self) -> impl Iterator<Item = (u32, &RenderObject)> {
         self.dynamic.iter().map(|&id| (id, &self.objects[&id]))
+    }
+
+    fn take_departed(&mut self, scene: &Scene, ids: &[u32]) -> Vec<(u32, RenderObject)> {
+        let departed = ids.iter().filter(|&&id| !scene.world.contains(id));
+        let departed = departed.filter_map(|&id| {
+            let object = self.objects.get(&id).filter(|o| !o.palette)?.clone();
+            self.set(id, None);
+            Some((id, object))
+        });
+        departed.collect()
     }
 
     fn set(&mut self, id: u32, object: Option<RenderObject>) {

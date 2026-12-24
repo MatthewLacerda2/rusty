@@ -1,14 +1,13 @@
-//! Several loaded scenes bind as one array per kind (`compose`), so a draw or an SSR hit reads
-//! any scene's page by its index alone. A part already copied in is copied again from the
-//! bound array, not re-read, even when one part is left; its own array leaves the cache once
-//! copied.
+//! Several scenes bind as one array per kind (`compose`), so draws and SSR hits read any
+//! page by index. A copied-in part is re-copied from the bound array, never re-read, and
+//! leaves the cache.
 
 use std::rc::Rc;
 
-use super::compose::{compose, Composed, Slot, Source};
+use super::compose::{compose, size, Composed, Slot, Source};
 use super::load::Kind;
-use super::upload::LightmapArray;
-use super::{Lightmaps, PageInfo, PartLists};
+use super::upload::{fits, LightmapArray};
+use super::{Entry, Lightmaps, PageInfo, PartLists};
 use crate::gpu::ops::Writes;
 
 /// A part in the bound arrays: its lists, its first layer, and which kinds were copied in.
@@ -25,19 +24,32 @@ pub(super) struct Held {
 const KINDS: [Kind; 3] = [Kind::Colour, Kind::Direction, Kind::Mask];
 
 impl Lightmaps {
-    /// Whether the bound arrays changed; `parts` in page order.
+    #[cfg(test)]
     pub(crate) fn bind_parts(
         &mut self,
         device: &wgpu::Device,
         writes: Writes,
         parts: &[PartLists<'_>],
     ) -> bool {
+        self.bind_fading(device, writes, parts, parts.len())
+    }
+
+    /// Whether the arrays changed; `parts` in page order. Past the first `live`, only what
+    /// fits and is already on the GPU binds.
+    pub(crate) fn bind_fading(
+        &mut self,
+        device: &wgpu::Device,
+        writes: Writes,
+        parts: &[PartLists<'_>],
+        live: usize,
+    ) -> bool {
         let rewritten = self.drop_rewritten();
         for part in parts {
             self.land(device, writes, *part);
         }
         let fresh = std::mem::take(&mut self.fresh);
-        let same = self.bound.len() == parts.len()
+        let same = self.live == live
+            && self.bound.len() == parts.len()
             && self
                 .bound
                 .iter()
@@ -47,9 +59,10 @@ impl Lightmaps {
             return false;
         }
         self.bound = parts.iter().map(|p| p.map(|l| l.to_vec())).collect();
+        self.live = live;
         match parts {
             [one] if !self.holds(one) => self.bind_one(device, writes, *one) || !same,
-            _ => self.bind_many(device, writes, parts) || !same,
+            _ => self.bind_many(device, writes, parts, live) || !same,
         }
     }
 
@@ -58,17 +71,17 @@ impl Lightmaps {
         device: &wgpu::Device,
         writes: Writes,
         parts: &[PartLists<'_>],
+        live: usize,
     ) -> bool {
         let bc = device
             .features()
             .contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
         let mut sources: Vec<[Option<Source>; 3]> = Vec::new();
-        for part in parts {
-            sources.push([0, 1, 2].map(|k| self.source(device, writes, part, k, bc)));
+        for (i, part) in parts.iter().enumerate() {
+            let read = i < live;
+            sources.push([0, 1, 2].map(|k| self.source(device, writes, (part, k), bc, read)));
         }
-        let edges = sources.iter().filter_map(|s| s[0].as_ref().map(|c| c.edge));
-        let edge = edges.max().unwrap_or(1);
-        // Another shape than its colour pages stays out, as in `bind_one`.
+        // Another shape than its colour pages stays out.
         for (kinds, part) in sources.iter_mut().zip(parts) {
             let count = part[0].len() as u32;
             if kinds[0].as_ref().is_some_and(|c| c.layers != count) {
@@ -81,13 +94,16 @@ impl Lightmaps {
                 }
             }
         }
+        let kept = admitted(&device.limits(), parts, &sources, live);
+        let (parts, sources) = (&parts[..kept], &sources[..kept]);
+        let edge = edge_of(sources);
         let mut arrays: [Option<Rc<LightmapArray>>; 3] = Default::default();
         let mut placed: Vec<[bool; 3]> = vec![[false; 3]; parts.len()];
         for k in 0..3 {
             let Some(Composed {
                 array,
                 placed: done,
-            }) = compose_kind(device, writes, (parts, &sources), k, edge)
+            }) = compose_kind(device, writes, (parts, sources), k, edge)
             else {
                 continue;
             };
@@ -98,7 +114,7 @@ impl Lightmaps {
             arrays = Default::default();
             placed.iter_mut().for_each(|p| *p = [false; 3]);
         }
-        self.keep_composed(parts, &sources, placed, edge);
+        self.keep_composed(parts, sources, placed, edge);
         let [current, directions, masks] = arrays;
         (self.current, self.directions, self.masks) = (current, directions, masks);
         true
@@ -108,9 +124,9 @@ impl Lightmaps {
         &mut self,
         device: &wgpu::Device,
         writes: Writes,
-        part: &PartLists<'_>,
-        k: usize,
+        (part, k): (&PartLists<'_>, usize),
         bc: bool,
+        read: bool,
     ) -> Option<Source> {
         let list = part[k];
         if list.is_empty() {
@@ -126,6 +142,9 @@ impl Lightmaps {
                 layers: held.layers[k],
                 levels: held.levels[k],
             });
+        }
+        if !read && !matches!(self.cache.get(list), Some(Entry::Ready(_))) {
+            return None;
         }
         let array = self.array(device, writes, list, KINDS[k], bc)?;
         Some(Source::of(array))
@@ -156,7 +175,7 @@ impl Lightmaps {
                 directional: done[1],
             };
             pages.extend(std::iter::repeat_n(done[0].then_some(info), count));
-            // Copied in: kept by the bound array, not twice.
+            // Copied in: kept once.
             for (list, _) in part.iter().zip(done).filter(|(_, d)| *d) {
                 self.cache.remove(*list);
             }
@@ -176,6 +195,43 @@ impl Lightmaps {
     }
 }
 
+fn slots(parts: &[PartLists<'_>], sources: &[[Option<Source>; 3]], k: usize) -> Vec<Slot> {
+    let mut at = 0;
+    let slot = |(part, kinds): (&PartLists<'_>, &[Option<Source>; 3])| {
+        let slot = Slot {
+            at,
+            pages: part[0].len() as u32,
+            source: kinds[k].clone(),
+        };
+        at += slot.pages;
+        slot
+    };
+    parts.iter().zip(sources).map(slot).collect()
+}
+
+fn edge_of(sources: &[[Option<Source>; 3]]) -> u32 {
+    let edges = sources.iter().filter_map(|s| s[0].as_ref().map(|c| c.edge));
+    edges.max().unwrap_or(1)
+}
+
+/// Every live part, then those pushing no array past its caps.
+fn admitted(
+    limits: &wgpu::Limits,
+    parts: &[PartLists<'_>],
+    sources: &[[Option<Source>; 3]],
+    live: usize,
+) -> usize {
+    let room = |n: usize, k: usize| {
+        let (parts, sources) = (&parts[..n], &sources[..n]);
+        let edge = edge_of(sources);
+        size(&slots(parts, sources, k), edge)
+            .is_none_or(|s| fits(limits, edge, s.layers as usize, s.bytes).is_ok())
+    };
+    let harmless = |n: &usize| (0..3).all(|k| room(*n, k) || !room(live, k));
+    let more = (live + 1..=parts.len()).take_while(harmless);
+    more.last().unwrap_or(live)
+}
+
 fn compose_kind(
     device: &wgpu::Device,
     writes: Writes,
@@ -183,20 +239,7 @@ fn compose_kind(
     k: usize,
     edge: u32,
 ) -> Option<Composed> {
-    let mut at = 0;
-    let slots: Vec<Slot> = parts
-        .iter()
-        .zip(sources)
-        .map(|(part, kinds)| {
-            let slot = Slot {
-                at,
-                pages: part[0].len() as u32,
-                source: kinds[k].clone(),
-            };
-            at += slot.pages;
-            slot
-        })
-        .collect();
+    let slots = slots(parts, sources, k);
     let fill = (KINDS[k] == Kind::Mask).then_some(u8::MAX);
     compose(device, writes, &slots, edge, fill)
         .inspect_err(|e| log::warn!("[Lightmap] cannot bind the loaded scenes' pages: {e}"))

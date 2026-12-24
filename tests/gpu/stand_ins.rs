@@ -1,5 +1,5 @@
-//! A walk through a streamed street, drawn on every tick: at each box's place either the box
-//! or its stand-in is seen, never both and never neither.
+//! A walk through a streamed street, drawn at each place once any cross-fade is over: at each
+//! box's place either the box or its stand-in is seen, never both and never neither.
 
 use glam::Vec3;
 use rusty::render::{readback, RenderView, Renderer, OFFSCREEN_FORMAT};
@@ -9,6 +9,8 @@ use crate::streaming::{bake, cut, City, BOXES};
 
 const W: u32 = 160;
 const H: u32 = 40;
+/// Past the half second a switch cross-fades over.
+const SETTLE: u32 = 40;
 
 fn draw(r: &mut Renderer, scene: &Scene, eye: &Camera) -> (Vec<u8>, u32, u32) {
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, W, H);
@@ -30,7 +32,7 @@ fn at(px: &[u8], eye: &Camera, p: Vec3) -> [i32; 3] {
 }
 
 #[test]
-fn a_walk_in_and_out_draws_each_piece_or_its_stand_in_on_every_tick() {
+fn a_walk_in_and_out_draws_each_piece_or_its_stand_in_at_every_place() {
     let Some(mut r) = rusty::render::test_gpu::headless_or_skip(W, H) else {
         return;
     };
@@ -46,7 +48,7 @@ fn a_walk_in_and_out_draws_each_piece_or_its_stand_in_on_every_tick() {
     let (mut most, mut least) = (0, u32::MAX);
     for x in path {
         city.walk_to(Vec3::new(x as f32, 0.0, 5.0));
-        city.step(1);
+        city.step(SETTLE);
         let (px, stand_ins, entities) = city.with(|s| draw(&mut r, s, &eye));
         assert_eq!(stand_ins + entities, BOXES.len() as u32, "at {x}");
         (most, least) = (most.max(stand_ins), least.min(stand_ins));

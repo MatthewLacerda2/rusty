@@ -7,7 +7,7 @@ use crate::lod::LodSelection;
 use crate::motion::HistoryKey;
 use crate::postfx::effects::{ssr, surface_cache, taa};
 use crate::postfx::params::borrow_post_source;
-use crate::{build_camera_stack, RenderView, Renderer};
+use crate::{build_camera_stack, RenderSwitch, RenderView, Renderer};
 use rusty_scene::view_mode::ViewMode;
 
 pub(super) fn assets(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
@@ -43,9 +43,14 @@ pub(super) fn realtime_probes(r: &mut Renderer, _: &mut RenderView, ctx: &mut Fr
 }
 
 pub(super) fn lightmaps(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
-    let parts = r.switches.lightmap_lists(&ctx.scene.lightmaps);
+    let mut parts = r.switches.lightmap_lists(&ctx.scene.lightmaps);
+    let live = parts.len();
+    if r.switches.on(RenderSwitch::Lightmaps) {
+        let pages = ctx.scene.lightmaps.pages.len() as u32;
+        parts.extend(r.stand_ins.leaving_lightmaps(ctx.scene, pages));
+    }
     let gpu = (&r.queue, &r.staging);
-    if (r.lightmaps).bind_parts(&r.device, gpu, &parts) {
+    if (r.lightmaps).bind_fading(&r.device, gpu, &parts, live) {
         r.global_bind_group_dirty = true;
     }
     r.note_scene_lightmaps(ctx.scene);
@@ -62,8 +67,8 @@ pub(super) fn lighting(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx)
 }
 
 pub(super) fn extract(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
+    r.follow_stand_ins(ctx.scene, ctx.capture);
     r.extract_scene(ctx.scene);
-    r.follow_stand_ins(ctx.scene);
     r.grass.sweep();
     r.lap("extract");
 }
