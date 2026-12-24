@@ -28,7 +28,6 @@ pub(crate) struct GrassDraws {
     /// By batch: its field, and its distances.
     pub spans: Vec<(u32, f32, f32)>,
     pub(super) fields: Vec<FieldRow>,
-    pub grounds: Vec<MeshHandle>,
     pub culled: Option<Culled>,
     /// Read back.
     pub kept: Option<u32>,
@@ -67,7 +66,6 @@ pub(super) struct Meadow {
     pub lean: f32,
     pub thin: Thin,
     row: FieldRow,
-    ground: MeshHandle,
     world: Mat4,
     slot: u32,
     middle: Vec3,
@@ -105,7 +103,6 @@ impl Meadow {
     ) {
         let field = draws.fields.len() as u32;
         draws.fields.push(self.row);
-        draws.grounds.push(self.ground);
         for cell in self.standing((cam, frustum)) {
             draws.shared.push((shared, self.thin));
             draws.spans.push((field, cell.near, cell.far));
@@ -233,7 +230,6 @@ impl Renderer {
             lean: size * lean,
             thin,
             row: FieldRow::new((origin, thin), (low, high), (judged, lean)),
-            ground: mesh,
             world,
             slot,
             middle,

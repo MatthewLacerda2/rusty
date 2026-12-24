@@ -48,8 +48,10 @@ shader with the `plant_sway` block ([`Shader`](Shader.md)); each clump sways on 
   shows. A surface shader on the ground is not read, and a ground mapped by world position gives
   its map's average.
 - **Culling.** Of the squares in view the GPU draws only the clumps that are in view themselves and
-  still stand at their distance, the nearest first, and the ground after its grass, so what a blade
-  hides is seldom shaded. It changes no pixel. Under a quality preset with `gpu_occlusion_culling`
+  still stand at their distance, the nearest first, and the object that carries the `GrassRenderer`
+  after its grass, so what a blade hides is seldom shaded. It changes no pixel. Keep walls off that
+  object: an object without grass hides what is behind it before it is shaded, that one only
+  where the camera has a depth prepass. Under a quality preset with `gpu_occlusion_culling`
   on, what the camera's solids hide goes too ([`Lighting`](Lighting.md), *GPU occlusion culling*),
   but not where the material's shader moves vertices, as `plant_sway` does. A shader that moves them
   without `plant_sway` has its clumps culled by square and distance alone; one that chains another

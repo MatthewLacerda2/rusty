@@ -38,6 +38,7 @@ impl Renderer {
             traits,
             bone_base: 0,
             depth_only: false,
+            ground: scene.world.has_grass_renderer(id),
         };
         (key, material.is_some_and(MaterialAsset::is_transparent))
     }

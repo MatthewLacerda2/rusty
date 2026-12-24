@@ -140,6 +140,7 @@ impl Renderer {
             traits,
             bone_base: 0,
             depth_only: false,
+            ground: false,
         };
         let clip = material.and_then(|m| slot_clip(&self.surface_shaders, &key, m));
         key.depth_only = depth_only(key.pipeline, clip.as_ref());

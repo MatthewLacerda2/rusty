@@ -33,7 +33,7 @@ impl Renderer {
             return self.record_batches(render_pass, (solids, culled, group), solid_pass);
         };
         // A pixel of the ground under a blade is then never shaded.
-        let ground = |&(_, b): &(usize, &DrawBatch)| grass.grounds.contains(&b.key.mesh);
+        let ground = |&(_, b): &(usize, &DrawBatch)| b.key.ground;
         let others = solids.clone().filter(|b| !ground(b));
         self.record_batches(render_pass, (others, culled, group), solid_pass);
         let kept = grass.culled.as_ref();
