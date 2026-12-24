@@ -66,9 +66,16 @@ scene and listed in the manifest (`stand_in`), one level of Unreal's HLOD.
 [`Editor.BakeStandIns`](Editor.md#baking-stand-ins) makes them: a world cut by
 `Editor.SplitScene` has none until it is baked. A stand-in is drawn
 exactly while its piece is not in the World, so the far city is not a hole: it goes on the tick
-the piece appears and is back on the tick it unloads, whoever loaded or unloaded it. The change
-is a pop, with no fade. A piece with no stand-in is absent, as before.
+the piece appears and is back on the tick it unloads, whoever loaded or unloaded it. A piece with
+no stand-in is absent, as before.
 
+- **The switch cross-fades** over half a second of game time, as an `LODGroup`'s does: the
+  stand-in and the piece's objects share the pixels in a screen-door pattern (a paused game holds
+  it). It is drawing only: `GetLoaded`, scripts and physics see the switch on its tick. For the
+  fade, a piece that unloaded is still drawn from what the renderer kept of it, without moving;
+  it casts no shadow then (an arriving piece's shadows are whole at once), and its skinned
+  meshes go at once. There is no fade where no frame was drawn in the half second before the
+  switch, after a floating-origin shift, in a bake capture, or for a piece that draws no mesh.
 - **It is only a picture.** It is no entity: scripts, saves, physics, raycasts and the navmesh
   never see it, and `GetLoaded` does not list it. It follows the floating origin.
 - **It is lit live, and simply:** by the directional lights, and by the scene's ambient, plus the

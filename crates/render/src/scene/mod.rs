@@ -186,6 +186,16 @@ impl RenderScene {
         self.dynamic.iter().map(|&id| (id, &self.objects[&id]))
     }
 
+    fn take_departed(&mut self, scene: &Scene, ids: &[u32]) -> Vec<(u32, RenderObject)> {
+        let departed = ids.iter().filter(|&&id| !scene.world.contains(id));
+        let departed = departed.filter_map(|&id| {
+            let object = self.objects.get(&id).filter(|o| !o.palette)?.clone();
+            self.set(id, None);
+            Some((id, object))
+        });
+        departed.collect()
+    }
+
     fn set(&mut self, id: u32, object: Option<RenderObject>) {
         let old = self.objects.remove(&id);
         let dynamic = |o: &Option<RenderObject>| o.as_ref().is_some_and(|o| !o.is_static);

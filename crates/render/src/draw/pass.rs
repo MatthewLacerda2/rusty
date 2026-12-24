@@ -49,7 +49,7 @@ pub(crate) struct ScenePassFrame {
     pub screen_space: bool,
     pub culled: Option<Culled>,
     pub floored: bool,
-    pub stand_ins: Vec<usize>,
+    pub stand_ins: Vec<(usize, u8)>,
 }
 
 impl ScenePassFrame {

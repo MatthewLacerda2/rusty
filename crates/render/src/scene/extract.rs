@@ -24,6 +24,18 @@ impl Renderer {
         self.frame_counters.render_extract_us += start.elapsed().as_micros() as u64;
     }
 
+    /// What is retained of the `ids` that left the World, taken out with its object slots
+    /// still held. A skinned one is left to the extract: its bones went with its entity.
+    pub(crate) fn take_departed(&mut self, scene: &Scene, ids: &[u32]) -> Vec<(u32, RenderObject)> {
+        if self.retained.scene(scene.id()).is_none() {
+            return Vec::new();
+        }
+        let mut retained = self.retained.take(scene.id());
+        let departed = retained.take_departed(scene, ids);
+        self.keep_scene(scene.id(), retained);
+        departed
+    }
+
     fn free_deleted_meshes(&mut self, scene: &Scene, rs: &mut RenderScene) {
         if scene.meshes.keys().eq(rs.library_meshes.iter()) {
             return;

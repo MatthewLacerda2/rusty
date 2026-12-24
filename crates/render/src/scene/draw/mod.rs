@@ -83,12 +83,38 @@ impl Renderer {
             let at = (id, object, bounds);
             self.object_items(scene, at, (eye, outline), &mut history, &mut out);
         }
+        visible += self.ghost_solids(scene, (view, eye), &mut out);
         if let Some(history) = history {
             self.settle_shown(scene, (&retained, &kept.items), history, out.transparent);
         }
         retained.statics = statics;
         self.keep_scene(scene.id(), retained);
         (culls, visible)
+    }
+
+    /// The objects of a piece that just left, fading out: still, and only for a camera whose
+    /// selection fades them.
+    fn ghost_solids(
+        &mut self,
+        scene: &Scene,
+        (view, eye): (&ViewCull, (Vec3, Vec3)),
+        out: &mut CameraSolids,
+    ) -> u32 {
+        let ghosts = self.stand_ins.take_ghosts(scene.id());
+        let mut drawn = 0;
+        for (id, object) in ghosts.iter().flatten() {
+            let outside = |(min, max): (Vec3, Vec3)| !view.frustum.intersects_aabb(min, max);
+            let unseen =
+                !self.camera_draws(object, view.mask) || object.bounds.is_some_and(outside);
+            if out.lod.fade(*id) == 0 || unseen || !object.resident {
+                continue;
+            }
+            drawn += 1;
+            let at = (*id, object, object.bounds);
+            self.object_items(scene, at, (eye, false), &mut None, out);
+        }
+        self.stand_ins.keep_ghosts(scene.id(), ghosts);
+        drawn
     }
 
     fn see_slots(&mut self, object: &RenderObject, share: Option<f32>) {

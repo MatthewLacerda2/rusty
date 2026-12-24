@@ -135,8 +135,11 @@ impl Renderer {
         let retained = &mut self.retained;
         let objects = retained.scenes.iter().flat_map(|(_, s)| s.objects.values());
         let particles = retained.residency.particles.values().flatten();
-        let used: BTreeSet<MeshHandle> =
-            objects.map(|o| o.mesh).chain(particles.copied()).collect();
+        let used: BTreeSet<MeshHandle> = objects
+            .map(|o| o.mesh)
+            .chain(particles.copied())
+            .chain(self.stand_ins.ghost_meshes())
+            .collect();
         let mut used: BTreeSet<MeshId> = (used.into_iter())
             .map(|h| retained.meshes.id(h).clone())
             .collect();

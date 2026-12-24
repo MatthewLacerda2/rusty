@@ -40,6 +40,9 @@ pub(super) fn batch_solids(r: &mut Renderer, view: &mut RenderView, ctx: &mut Ca
     });
     let history = motion.active().then_some(&mut motion.history);
     let (scene, cam) = (ctx.scene, ctx.cam);
+    if ctx.stack.output.is_some() {
+        r.stand_ins.fade_objects(scene.id(), &mut ctx.lod);
+    }
     let culled = (&ctx.frustum, &ctx.lod);
     ctx.solids = r.precreate_solid_resources(scene, cam, culled, (outline, history, order));
 }
@@ -71,7 +74,7 @@ pub(super) fn scene_pass(r: &mut Renderer, view: &mut RenderView, ctx: &mut Came
         stand_ins: r.drawn_stand_ins(
             ctx.scene,
             (ctx.cam, &ctx.frustum),
-            view.has_forward_override(),
+            (view.has_forward_override(), ctx.stack.output.is_some()),
         ),
     };
     let encoder = ctx.commands.encoder();

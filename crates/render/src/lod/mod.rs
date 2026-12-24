@@ -102,6 +102,10 @@ impl LodSelection {
         self.fades.keys().copied()
     }
 
+    pub(crate) fn fade_piece(&mut self, id: u32, fade: u8) {
+        self.fades.entry(id).or_insert(fade);
+    }
+
     pub(crate) fn hides(&self, id: u32) -> bool {
         !self.hidden.is_empty() && self.hidden.contains(&id)
     }
