@@ -93,3 +93,18 @@ pub(super) fn leaning(scene: &mut Scene, ground: u32) {
     (grass.mesh, grass.size) = (Some("pair".into()), 0.5);
     scene.materials.get_mut("blade").unwrap().render_face = RenderFace::Both;
 }
+
+/// Level squares a little off the ground, which shade an overhead sun by their area.
+pub(super) fn plates(scene: &mut Scene, ground: u32) {
+    let plate = rusty_components::mesh::MeshData {
+        positions: [(-0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0.5, -0.5)]
+            .map(|(x, z)| [x, 0.2, z])
+            .to_vec(),
+        indices: vec![0, 1, 2, 0, 2, 3],
+        ..Default::default()
+    };
+    scene.define_mesh("plate", plate).unwrap();
+    let mut grass = scene.world.grass_renderer_mut(ground).unwrap();
+    (grass.mesh, grass.size) = (Some("plate".into()), 0.3);
+    scene.materials.get_mut("blade").unwrap().render_face = RenderFace::Both;
+}

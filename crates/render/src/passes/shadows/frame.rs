@@ -34,8 +34,9 @@ impl Renderer {
         let sun = live_sun_id(scene, false);
         self.shadow_renderer.sun_statics = !(masking && sun.is_some_and(|id| masked(scene, id)));
         self.shadow_renderer.update_cascades(&self.queue, fitted);
+        let time = self.capture.shader_time(scene);
         self.shadow_renderer
-            .set_time(&self.queue, self.capture.shader_time(scene));
+            .set_view(&self.queue, camera.position, time);
         self.plan_shadow_atlas(scene, camera, aspect, masking);
 
         let grass = self.nearest_grass(scene, (camera, lod), capture);
@@ -83,9 +84,7 @@ impl Renderer {
     ) -> Vec<GrassCaster> {
         let nearest = self.shadow_renderer.cascades.first().copied();
         let nearest = nearest.filter(|_| self.casts_shadows() && !capture);
-        nearest.map_or_else(Vec::new, |c| {
-            self.grass_casters(scene, view, (c.light_space, c.split))
-        })
+        nearest.map_or_else(Vec::new, |c| self.grass_casters(scene, view, c.light_space))
     }
 
     fn plan_shadow_atlas(&mut self, scene: &Scene, camera: &Camera, aspect: f32, masking: bool) {

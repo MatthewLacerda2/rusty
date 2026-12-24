@@ -48,7 +48,8 @@ shader with the `plant_sway` block ([`Shader`](Shader.md)); each clump sways on 
   shows. A surface shader on the ground is not read, and a ground mapped by world position gives
   its map's average.
 - **It casts no shadow** unless `SetCastShadows` turns it on, and then only near the camera, into the
-  first of the sun's shadow cascades, never a lamp's.
+  first of the sun's shadow cascades, never a lamp's. A shadow thins out, widens and fades with its
+  clump.
 - It takes no decal, and is in no light or probe bake, ray tree or outline. Ambient occlusion on it
   is that of the ground behind it.
 - It is **drawing only**: no collider, and neither the simulation nor the navmesh knows of it.

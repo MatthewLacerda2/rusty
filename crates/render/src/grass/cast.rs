@@ -1,9 +1,10 @@
 use glam::Mat4;
 
 use super::draw::Meadow;
+use super::thin::Thin;
 use crate::draw::batch::BatchKey;
 use crate::lod::LodSelection;
-use crate::passes::shadows::{slot_clip, CasterClip};
+use crate::passes::shadows::{dithered_clip, slot_clip, CasterClip};
 use crate::{Frustum, Renderer};
 use rusty_scene::{Camera, Scene};
 
@@ -11,19 +12,22 @@ use rusty_scene::{Camera, Scene};
 pub(crate) struct GrassCaster {
     pub model: Mat4,
     pub key: BatchKey,
-    pub clip: Option<CasterClip>,
+    pub clip: CasterClip,
+    pub thin: Thin,
+    /// Its ground's.
+    pub lod_fade: u8,
     /// Of clumps.
     pub cells: Vec<std::ops::Range<u32>>,
 }
 
 impl Renderer {
-    /// Those of the camera's grass that cast, in the cascade `light_space` draws, which ends
-    /// `split` metres off.
+    /// Those of the camera's grass that cast, in the cascade `light_space` draws. Its light volume
+    /// alone picks the cells: a distance from the camera would miss the slice's far corners.
     pub(crate) fn grass_casters(
         &mut self,
         scene: &Scene,
         (cam, lod): (&Camera, &LodSelection),
-        (light_space, split): (Mat4, f32),
+        light_space: Mat4,
     ) -> Vec<GrassCaster> {
         let frustum = Frustum::from_view_proj(light_space);
         let mut casters = Vec::new();
@@ -32,16 +36,21 @@ impl Renderer {
             let Some(grass) = grass.filter(|g| g.cast_shadows) else {
                 continue;
             };
-            let near = (cam, lod, grass.draw_distance.min(split));
+            let near = (cam, lod, grass.draw_distance);
             let Some(meadow) = self.meadow(scene, (id, &grass), near) else {
                 continue;
             };
             let material = grass.material.as_ref().and_then(|m| scene.materials.get(m));
-            let Meadow { origin, key, .. } = meadow;
+            let Meadow {
+                origin, key, thin, ..
+            } = meadow;
+            let cut = material.and_then(|m| slot_clip(&self.surface_shaders, &key, m));
             casters.push(GrassCaster {
                 model: Mat4::from_translation(origin),
                 key,
-                clip: material.and_then(|m| slot_clip(&self.surface_shaders, &key, m)),
+                clip: cut.unwrap_or(dithered_clip(key.material)),
+                thin,
+                lod_fade: lod.fade(id),
                 cells: meadow.standing((cam, &frustum)).collect(),
             });
         }

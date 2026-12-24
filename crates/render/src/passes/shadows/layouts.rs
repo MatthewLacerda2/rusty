@@ -4,7 +4,8 @@ use crate::gpu::ops::CountedDevice as _;
 
 // These mirror `forward/shadow_caster.wgsl`'s bindings; the 64 bytes are its `ShadowLight` matrix.
 const LIGHT_BINDING: u32 = 6;
-/// The forward `camera` slot, holding only the game time for moving cuts.
+/// The forward `camera` slot, holding only the game time, for moving cuts, and the
+/// camera's position, for thinning grass.
 const TIME_BINDING: u32 = 0;
 /// The forward `instances` slot, holding clumps of grass.
 pub(super) const CLUMPS_BINDING: u32 = 2;

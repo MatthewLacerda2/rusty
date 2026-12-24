@@ -244,4 +244,6 @@ mod look_gpu_tests;
 #[cfg(test)]
 mod scatter_tests;
 #[cfg(test)]
+mod shade_gpu_tests;
+#[cfg(test)]
 mod thin_gpu_tests;

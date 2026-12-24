@@ -29,13 +29,11 @@ impl ShadowRenderer {
             let Some(mesh) = frame.gpu_mesh(field.key.mesh) else {
                 continue;
             };
-            let clip = field.clip.map(|c| c.clip);
-            pass.set_pipeline(self.pipeline_for(frame.surfaces, clip, field.key.facing));
+            let clip = field.clip.clip;
+            pass.set_pipeline(self.pipeline_for(frame.surfaces, Some(clip), field.key.facing));
             let group = &self.grass_casters.bind_group;
             pass.set_bind_group(groups::DRAW, group, &CasterBuffer::offsets(i));
-            if let Some(clip) = clip {
-                pass.set_bind_group(groups::MATERIAL, frame.materials.group(clip.material), &[]);
-            }
+            pass.set_bind_group(groups::MATERIAL, frame.materials.group(clip.material), &[]);
             pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
             pass.set_index_buffer(mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             for cell in &field.cells {
@@ -47,26 +45,30 @@ impl ShadowRenderer {
     }
 
     fn upload_grass(&mut self, frame: &CasterFrame) {
-        let clip = |field: &GrassCaster| field.clip.map(|c| c.clip);
-        let clips: Vec<_> = frame.grass.iter().map(clip).collect();
-        let records = CasterRecords::new(clips.iter().map(Option::as_ref), frame.records.table());
+        let clips = frame.grass.iter().map(|field| Some(&field.clip.clip));
+        let records = CasterRecords::new(clips, frame.records.table());
         let casters: Vec<CasterData> = (frame.grass.iter())
             .map(|field| {
-                let plain = CasterData::new(field.model, 0);
-                let cutout = field.clip.and_then(|c| c.cutout);
-                cutout.map_or(plain, |cut| plain.cutout(cut))
+                let mut plain = CasterData::new(field.model, 0);
+                plain.lod_fade = field.lod_fade.into();
+                field.clip.cutout.map_or(plain, |cut| plain.cutout(cut))
             })
             .collect();
-        let draw = |(i, clip): (u32, &Option<_>)| DrawUniform {
+        let draw = |(i, field): (u32, &GrassCaster)| DrawUniform {
             clumps: 1,
             clump_shared: InstanceData::of(i),
-            ..DrawUniform::new(glam::Mat4::IDENTITY, 0, records.index(clip.as_ref()))
+            clump_thin: field.thin,
+            ..DrawUniform::new(
+                glam::Mat4::IDENTITY,
+                0,
+                records.index(Some(&field.clip.clip)),
+            )
         };
         let upload = CasterUpload {
             casters: &casters,
             joints: &[],
             records: &records,
-            draws: &(0u32..).zip(&clips).map(draw).collect::<Vec<_>>(),
+            draws: &(0u32..).zip(frame.grass).map(draw).collect::<Vec<_>>(),
             clumps: Some(frame.clumps),
         };
         let (device, layout) = (frame.device, &self.entity_layout);

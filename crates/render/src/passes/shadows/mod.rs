@@ -21,7 +21,7 @@ use clips::Clip;
 use glam::Mat4;
 
 pub(crate) use casters::{shadow_runs, ShadowRun};
-pub(crate) use clips::{depth_only, moves, slot_clip, CasterClip, Cutout};
+pub(crate) use clips::{depth_only, dithered_clip, moves, slot_clip, CasterClip, Cutout};
 #[cfg(test)]
 pub(crate) use layouts::{caster_entries, light_entries};
 pub(crate) use setup::{depth_pipeline, lazy_depth_pipeline};
@@ -180,13 +180,23 @@ impl ShadowRenderer {
             .any(|baked| baked.map(|(k, _, _)| k) != Some(key))
     }
 
+    #[cfg(test)]
+    pub(crate) fn first_cascade(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> Vec<f32> {
+        let size = (Self::CASCADE_SIZE, Self::CASCADE_SIZE);
+        let map = &self.active_texture;
+        let bytes = crate::readback::read_texture_bytes(device, queue, map, size, 4);
+        bytemuck::pod_collect_to_vec(&bytes)
+    }
+
     pub fn invalidate_static_cache(&mut self) {
         self.static_cache = [None; MAX_CASCADES];
         self.atlas.invalidate();
     }
 
-    pub fn set_time(&self, queue: &wgpu::Queue, time: f32) {
+    /// The camera the shadows are for, not the light.
+    pub fn set_view(&self, queue: &wgpu::Queue, eye: glam::Vec3, time: f32) {
         let uniform = CameraUniform {
+            camera_pos: eye.to_array(),
             time,
             ..bytemuck::Zeroable::zeroed()
         };

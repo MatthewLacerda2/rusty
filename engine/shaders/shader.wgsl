@@ -15,7 +15,7 @@
 #import forward::motion::{motion_texel}
 #import forward::{clump_light, cutout, lod_fade}
 #import forward::surface_vertex::{SurfaceVertex, world_vertex}
-#import forward::shadow_caster::{caster_of, casters, clip_caster, clump_upright, shadow_light, toward_light}
+#import forward::shadow_caster::{cast_of, caster_of, casters, clip_caster, shadow_light, toward_light}
 
 struct VertexOutput {
     @invariant @builtin(position) clip_position: vec4<f32>,
@@ -81,13 +81,13 @@ fn fs_prepass(in: VertexOutput) {
 // Fills only what a clip reads; the tangent stays zero.
 @vertex
 fn vs_shadow(model: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
-    let caster = casters[caster_of(instance)];
-    let joints = model.joint_indices + vec4<u32>(caster.bone_base);
+    let casting = cast_of(instance);
+    let joints = model.joint_indices + vec4<u32>(casting.bone_base);
     let skin = blend_joints(
         bones[joints.x], bones[joints.y], bones[joints.z], bones[joints.w],
         model.joint_weights,
     );
-    let to_world = caster.model * clump_upright(instance) * skin;
+    let to_world = casting.to_world * skin;
     let world = to_world * vec4<f32>(model.position, 1.0);
     let moved = surface_vertex(world_vertex(model, to_world, world), camera.time, toward_light(to_world[3].xyz));
     var out: VertexOutput;
@@ -95,7 +95,7 @@ fn vs_shadow(model: VertexInput, @builtin(instance_index) instance: u32) -> Vert
     out.world_position = moved.position;
     out.world_normal = moved.normal;
     out.tex_coords = model.tex_coords;
-    out.instance = vec4<u32>(caster_of(instance), 0u, 0u, caster.lod_fade);
+    out.instance = vec4<u32>(caster_of(instance), 0u, 0u, casting.fade);
     out.color = model.color;
     return out;
 }
