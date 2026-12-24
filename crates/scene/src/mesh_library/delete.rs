@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::{kept_mesh_name, scene_mesh_name, scene_mesh_users};
+use super::{grown_mesh_name, kept_mesh_name, ray_mesh_name, scene_mesh_name, scene_mesh_users};
 use crate::Scene;
 use rusty_components::ColliderShape;
 
@@ -22,28 +22,48 @@ impl Scene {
         }
         self.meshes.remove(name);
         for &id in &users {
-            let own = self
-                .world
-                .mesh(id)
-                .is_some_and(|m| scene_mesh_name(&m) == Some(name));
-            if own {
-                self.world.set_mesh(id, None);
-            }
-            let kept = self
-                .world
-                .collider(id)
-                .is_some_and(|c| kept_mesh_name(&c) == Some(name));
-            if kept {
-                if let Some(mut collider) = self.world.collider_mut(id) {
-                    collider.shared_mesh = None;
-                }
-            }
+            self.take_mesh_off(id, name);
             self.shrink_emptied_collider(id);
         }
         if !users.is_empty() {
             log::warn!("[Mesh] {name:?} deleted; it no longer draws on {named}");
         }
         Ok(users)
+    }
+
+    fn take_mesh_off(&mut self, id: u32, name: &str) {
+        let own = self
+            .world
+            .mesh(id)
+            .is_some_and(|m| scene_mesh_name(&m) == Some(name));
+        if own {
+            self.world.set_mesh(id, None);
+        }
+        let traced = self
+            .world
+            .mesh(id)
+            .is_some_and(|m| ray_mesh_name(&m) == Some(name));
+        if traced {
+            if let Some(mut mesh) = self.world.mesh_mut(id) {
+                mesh.ray_mesh = None;
+            }
+        }
+        let kept = self
+            .world
+            .collider(id)
+            .is_some_and(|c| kept_mesh_name(&c) == Some(name));
+        if kept {
+            if let Some(mut collider) = self.world.collider_mut(id) {
+                collider.shared_mesh = None;
+            }
+        }
+        let grown = self.world.grass_renderer(id);
+        let grown = grown.is_some_and(|g| grown_mesh_name(&g) == Some(name));
+        if grown {
+            if let Some(mut grass) = self.world.grass_renderer_mut(id) {
+                grass.mesh = None;
+            }
+        }
     }
 
     /// A Mesh collider left with nothing to build from takes an empty box, so a pick or
@@ -71,8 +91,10 @@ impl Scene {
         let mut ids = self.world.ids().to_vec();
         ids.retain(|&id| {
             let (mesh, collider) = (self.world.mesh(id), self.world.collider(id));
-            let used = scene_mesh_users(mesh.as_deref(), collider.as_deref()).any(|n| n == name);
-            used
+            let grass = self.world.grass_renderer(id);
+            let mut names =
+                scene_mesh_users(mesh.as_deref(), collider.as_deref(), grass.as_deref());
+            names.any(|n| n == name)
         });
         ids.sort_unstable();
         ids

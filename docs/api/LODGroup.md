@@ -23,12 +23,41 @@ threshold to `0` to never cull.
   Stacked cameras each pick their own level. Shadows follow the main camera's
   choice, so a shadow never shows a different level than its caster; static casters
   are baked at LOD0 (the bake is cached across frames), and the light probes see the
-  finest level with a static mesh ([`Probe`](Probe.md)). `Debug.Stats()` reports how
+  finest level with a static mesh ([`Probe`](Probe.md)). The lightmaps' rays meet every
+  static level but a coarser one that receives light from the probes. `Debug.Stats()` reports how
   many renderers a frame hid as `lod_hidden_entities`.
 - A renderer's own small-object cull ([`Mesh`](Mesh.md): max draw distance, min
   screen size, measured the same way) still applies to the level shown, whichever
   culls first. When any renderer of the group sets one, the whole group leaves the
   static shadow bake and casts per frame at the level the camera shows.
+
+**Fading between levels** (Unity's *Fade Mode*). With `SetFadeMode(id, "CrossFade")` a level
+does not swap for the next at once: over the last part of its range both are drawn, each
+keeping the pixels the other drops, in a dithered pattern. The default, `"None"`, swaps.
+
+- A level's **fade width** is Unity's *Fade Transition Width*: the share (`0..1`, default
+  `0.1`) of the level's range of screen heights over which it fades out, ending at its
+  threshold. The range runs up to the finer level's threshold, and to `1` for LOD0: with
+  thresholds `0.5` and `0.1`, a width of `0.25` on LOD0 fades it from `0.625` down to `0.5`,
+  and on LOD1 from `0.2` down to `0.1`. Above the band one level is drawn, as with fading off.
+- The **last level fades to nothing** the same way, above its threshold. One at `0` is never
+  culled, so it never fades.
+- **Turn TAA on with it** ([`Graphics`](Graphics.md), *TAA*): the pattern then moves every
+  frame and the history blends it into a smooth fade. Without TAA it stays visible, as in Unity.
+  A `Transparent` level fades as smoothly: inside the band TAA ignores its material's
+  `reactive` ([`Material`](Material.md)), so one that moves fast there can trail. A translucent
+  that is not fading and overlaps it keeps its own reactivity, and the pattern shows through it
+  unless that one stands still.
+- **It costs both levels inside the band**, in the view and in the shadows, so keep widths
+  small where many groups stand at one distance. The band goes by distance, not time: a
+  camera that stops inside it goes on drawing both.
+- A renderer both levels list is drawn whole. A per-frame shadow fades with its caster; the
+  baked shadow of a static caster stays LOD0's. Reflection probe captures and light bakes
+  never fade: they take the one level its threshold picks.
+
+**A picture as the last level.** Far away a whole tree can be one flat picture of itself:
+[`Editor.BakeImpostor`](Editor.md#a-far-picture-of-an-object) draws it from eight sides and
+adds the picture as the group's coarsest level.
 
 **Importing LODs.** A glTF whose objects are named `Crate_LOD0`, `Crate_LOD1`, … (the
 Unity / Blender convention, case-insensitive; the glTF **node** name — Blender's
@@ -54,6 +83,8 @@ empty levels at `0.5` and `0.01`).
 | `LODGroup.GetLevelCount` | `(id)` | how many levels |
 | `LODGroup.GetLevelHeight` / `SetLevelHeight` | `(id, level)` / `(id, level, fraction)` | the level's screen-height threshold (`0..1`, kept between its neighbours'); `nil` out of range |
 | `LODGroup.GetRenderers` / `SetRenderers` | `(id, level)` / `(id, level, {ids})` | the entity ids that render the level |
+| `LODGroup.GetFadeMode` / `SetFadeMode` | `(id)` / `(id, mode)` | `"None"` (default) or `"CrossFade"`; `nil` without an LODGroup. An unknown name raises |
+| `LODGroup.GetLevelFadeWidth` / `SetLevelFadeWidth` | `(id, level)` / `(id, level, width)` | the share of the level's range it fades out over (`0..1`, default `0.1`); `nil` out of range |
 | `LODGroup.AddLevel` | `(id)` | appends a coarser, empty level at half the last threshold; returns its index |
 | `LODGroup.RemoveLevel` | `(id, level)` | — (its renderers are no longer managed) |
 
@@ -62,6 +93,7 @@ empty levels at `0.5` and `0.01`).
 local crate = Scene.Instantiate("assets/props.glb::Crate")
 LODGroup.SetLevelHeight(crate, 0, 0.4)
 LODGroup.SetLevelHeight(crate, 1, 0.02)
+LODGroup.SetFadeMode(crate, "CrossFade") -- no pop at either switch, with TAA on
 
 -- Build one by hand over two children.
 Scene.AddComponent(tree, "LODGroup")

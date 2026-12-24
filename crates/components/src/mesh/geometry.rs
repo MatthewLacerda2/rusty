@@ -31,6 +31,8 @@ impl MeshComponent {
             cast_shadows: self.cast_shadows,
             scale_in_lightmap: self.scale_in_lightmap,
             receive_gi: self.receive_gi,
+            ray_mesh: self.ray_mesh.clone(),
+            ray_mesh_color: self.ray_mesh_color,
             vertices: Default::default(),
             indices: Default::default(),
             ranges: Vec::new(),

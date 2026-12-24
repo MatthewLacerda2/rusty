@@ -10,6 +10,8 @@ pub const IMPORT: &str = "#import forward::meta\n";
 
 /// Ahead of the blocks' helpers. A bake has no eye: it looks along the normal.
 pub const EYE: &str = "var<private> head_on: bool = false;
+// What a world mapping projects by: `in.world_normal` may be turned to the viewer.
+var<private> projection_normal: vec3<f32>;
 fn toward_eye(in: VertexOutput) -> vec3<f32> {
     if (head_on) {
         return normalize(in.world_normal);
@@ -47,6 +49,7 @@ fn {META_VERTEX}(@location(0) cell: vec2<f32>, @location(1) position: vec3<f32>,
 @fragment
 fn {META_FRAGMENT}({param}: VertexOutput) -> meta::Targets {{
 {moved}    head_on = true;
+    projection_normal = meta::mesh_normal(normalize(in.world_normal));
     let s = meta::surface(in.tex_coords, in.world_position, normalize(in.world_normal), in.color);
     let dark = authored_look(s.emission, in);
     return meta::targets(authored_look(s.emission + s.albedo, in), dark);

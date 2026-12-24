@@ -199,9 +199,15 @@ pub(crate) fn lod_group_value(g: &LodGroupComponent) -> Value {
     let levels: Vec<Value> = g
         .levels
         .iter()
-        .map(|l| json!({ "screen_height": l.screen_height, "renderers": l.renderers }))
+        .map(|l| {
+            json!({
+                "screen_height": l.screen_height,
+                "renderers": l.renderers,
+                "fade_width": l.fade_width,
+            })
+        })
         .collect();
-    json!({ "size": g.size, "levels": levels })
+    json!({ "size": g.size, "fade_mode": g.fade_mode.name(), "levels": levels })
 }
 
 pub(crate) fn trail_value(t: &TrailComponent) -> Value {
@@ -249,6 +255,7 @@ super::fields::snapshot! {
     LodGroupComponent => lod_group_value,
     TrailComponent => trail_value,
     LineComponent => line_value,
+    rusty_components::GrassRendererComponent => serialized,
     rusty_components::LightProbeProxyVolumeComponent => serialized,
     rusty_components::PostProcessingComponent => serialized,
 }

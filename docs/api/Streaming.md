@@ -39,6 +39,9 @@ Streaming.SetSource(Scene.FindEntityByName("Player"))
 - **A loading piece is absent.** A piece is listed by `GetLoaded` only once it has loaded and
   is in the World. Its entities do not exist until then, so a script that needs one waits for
   it to appear, rather than assuming the piece is there because the source is near it.
+  Until then its stand-in, if it has one, is what is drawn.
+- **What stands for an absent piece is its stand-in**, if one is baked: see
+  [*Stand-ins*](#stand-ins).
 - **Its navmesh follows it, a tile a tick.** A piece joins with its colliders and scripts at
   once; the navmesh over it is rebuilt on worker threads over the next ticks. One tile (32 m by
   default) starts a tick, the nearest to the source first, and each lands 16 ticks after it
@@ -55,6 +58,45 @@ Streaming.SetSource(Scene.FindEntityByName("Player"))
   nothing: what is loaded stays until another source is set with `SetSource`.
 - **A stacked pair loads by level.** A source on a deck above a street loads the deck's piece
   and not the street's piece beneath it, since the distance is measured in 3D.
+
+### Stand-ins
+
+A piece may have a **stand-in**: one simplified mesh with one small atlas, beside the piece's
+scene and listed in the manifest (`stand_in`), one level of Unreal's HLOD.
+[`Editor.BakeStandIns`](Editor.md#baking-stand-ins) makes them: a world cut by
+`Editor.SplitScene` has none until it is baked. A stand-in is drawn
+exactly while its piece is not in the World, so the far city is not a hole: it goes on the tick
+the piece appears and is back on the tick it unloads, whoever loaded or unloaded it. A piece with
+no stand-in is absent, as before.
+
+- **The switch cross-fades** over half a second of game time, as an `LODGroup`'s does: the
+  stand-in and the piece's objects share the pixels in a screen-door pattern (a paused game holds
+  it). It is drawing only: `GetLoaded`, scripts and physics see the switch on its tick. For the
+  fade, a piece that unloaded is still drawn from what the renderer kept of it, without moving;
+  it casts no shadow then (an arriving piece's shadows are whole at once), and its skinned
+  meshes go at once. An `LODGroup` in it is drawn at one level, with no cross-fade of its own,
+  and its lightmaps stay bound until the fade is over, as long as they fit in the lightmap
+  arrays beside the loaded scenes' (`Lighting.md`, the caps); if not, it fades out without them.
+  There is no fade where no frame was drawn
+  in the half second before the switch, after a floating-origin shift, in a bake capture, or for
+  a piece that draws no mesh; a texture or shader file re-written mid-fade ends it.
+- **It is only a picture.** It is no entity: scripts, saves, physics, raycasts and the navmesh
+  never see it, and `GetLoaded` does not list it. It follows the floating origin.
+- **It is lit live, and simply:** by the directional lights, and by the scene's ambient, plus the
+  glow of its own emission; then fogged. A live sun's shadows fall on it within the shadow
+  distance. A `Baked` sun lights it once a bake holds that sun, with no shadows: those are in the
+  pieces' lightmaps. Four directional lights at most, the live ones first. It takes no lightmap,
+  no light probe, no reflection and **no point, spot or area light**. So a piece whose look comes from baked lamps goes dark at a distance but for
+  what glows: give the lamps' own meshes an emission.
+- **It casts no shadow**, and it is in no light bake or probe bake. SSAO and decals skip it.
+- **A camera draws it as an object on the `Default` layer**: a viewmodel camera whose culling
+  mask leaves that layer out draws none.
+- **Every stand-in is held from `Open` until the world closes** (`Close`, Stop, another
+  `"Single"` load), so they cost memory by the world and not by the range. `Debug.Stats()`
+  counts the ones drawn as `stand_ins`.
+- **In a window they are read off the frame**, so for the first moments after `Open` some may not
+  show yet; a headless run reads them in its first drawn frame. A file that is not a whole
+  stand-in is one console warning naming it, and its piece has none.
 
 | Function | Signature | Returns |
 |---|---|---|

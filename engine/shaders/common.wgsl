@@ -42,7 +42,7 @@ struct CameraUniforms {
     ssr: vec4<f32>,
     // Flags: x SSIL, y the surface cache.
     ssil: vec4<f32>,
-    // x: log2(scene/output) under TAAU, else 0.
+    // x: log2(scene/output); y: dither shift.
     lod: vec4<f32>,
     volumetric: vec4<f32>,
     view: vec4<u32>,
@@ -85,9 +85,9 @@ struct LightingUniforms {
     baked_specular: f32,
     shadowmask: f32,
     masks_bound: f32,
-    // Scalars: a vec3 would align to 16 and move `refl_probes`.
-    baked_specular_pad_b: f32,
-    baked_specular_pad_c: f32,
+    // Suns a bake holds, after the live ones.
+    num_baked_dir_lights: u32,
+    _pad_baked_dir_lights: f32,
     refl_probes: array<ReflectionProbe, 32>,
 };
 

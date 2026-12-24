@@ -5,6 +5,7 @@
 use mlua::{Lua, Table};
 
 mod library;
+mod ray;
 
 use super::{put, Reg};
 use crate::api::entity_arg::EntityArg;
@@ -20,6 +21,7 @@ pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     let size: Pair = (|m| m.min_screen_size, ops::set_min_screen_size);
     register_pair(lua, &t, scene, "MinScreenSize", size)?;
     library::register(lua, &t, scene)?;
+    ray::register(lua, &t, scene)?;
     lua.globals().set("Mesh", t).map_err(|e| e.to_string())
 }
 

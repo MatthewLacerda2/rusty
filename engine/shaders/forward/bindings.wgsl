@@ -3,6 +3,7 @@
 
 #import common::{CameraUniforms, Decal, LightingUniforms, LocalLight, ShadowTile, VertexInput, blend_joints}
 #import lighting::cascades::ShadowCascades
+#import forward::grass
 
 // Mirrors `DrawUniform` byte for byte: the draw's transform over each instance's (identity
 // for instanced solids), its joint 0 in `bones` (0 the shared identity), its `materials` record.
@@ -10,11 +11,14 @@ struct DrawUniforms {
     model_matrix: mat4x4<f32>,
     bone_base: u32,
     material: u32,
-    draw_pad_a: u32,
-    draw_pad_b: u32,
+    clumps: u32,
+    draw_pad: u32,
+    clump_shared: vec4<u32>,
+    clump_thin: vec4<f32>,
 };
 
 const RENDER_FACE_FRONT: u32 = 0u;
+const RENDER_FACE_BACK: u32 = 1u;
 const RENDER_FACE_BOTH: u32 = 2u;
 
 // Mirrors `MaterialData` byte for byte, its `SurfaceUniform` and `MappingUniform` flat.
@@ -102,7 +106,19 @@ struct InstanceData {
 };
 
 fn proxy_volume_of(packed: u32) -> u32 {
-    return packed & 0x0FFFFFFFu;
+    return packed & 0x07FFFFFFu;
+}
+
+fn stands_still(packed: u32) -> bool {
+    return (packed & 0x08000000u) != 0u;
+}
+
+fn motion_of(packed: u32) -> u32 {
+    return packed & 0x00FFFFFFu;
+}
+
+fn lod_fade_of(packed: u32) -> u32 {
+    return packed >> 24u;
 }
 
 fn lod_level_of(packed: u32) -> i32 {
@@ -165,8 +181,29 @@ var<storage, read> instances: array<InstanceData>;
 @group(3) @binding(6)
 var<storage, read> objects: array<ObjectData>;
 
-fn object_of(instance: u32) -> u32 {
-    return instances[instance].object;
+fn instance_of(instance: u32) -> InstanceData {
+    if (draw.clumps == 1u) {
+        let shared_by_all = draw.clump_shared;
+        return InstanceData(shared_by_all.x, shared_by_all.y, shared_by_all.z, shared_by_all.w);
+    }
+    return instances[instance];
+}
+
+fn clump_at(instance: u32) -> grass::Clump {
+    let words = array(instances[instance * 2u], instances[instance * 2u + 1u]);
+    let place = vec4<u32>(words[0].object, words[0].reflection_probe, words[0].proxy_volume, words[0].motion);
+    let ground = vec4<u32>(words[1].object, words[1].reflection_probe, words[1].proxy_volume, words[1].motion);
+    return grass::unpacked(place, ground);
+}
+
+fn clump_distance(clump: grass::Clump) -> f32 {
+    let origin = objects[draw.clump_shared.x].model_matrix[3].xyz;
+    return distance(camera.camera_pos, origin + clump.foot);
+}
+
+fn clump_placed(instance: u32) -> mat4x4<f32> {
+    let clump = clump_at(instance);
+    return grass::placement(clump, clump_distance(clump), draw.clump_thin);
 }
 
 @group(3) @binding(5)
@@ -181,12 +218,15 @@ fn material() -> MaterialData {
 }
 
 fn vertex_to_world(model: VertexInput, instance: u32) -> mat4x4<f32> {
+    if (draw.clumps == 1u) {
+        return objects[draw.clump_shared.x].model_matrix * clump_placed(instance);
+    }
     let joints = model.joint_indices + vec4<u32>(draw.bone_base);
     let bone_transform = blend_joints(
         bones[joints.x], bones[joints.y], bones[joints.z], bones[joints.w],
         model.joint_weights,
     );
-    return draw.model_matrix * objects[object_of(instance)].model_matrix * bone_transform;
+    return draw.model_matrix * objects[instance_of(instance).object].model_matrix * bone_transform;
 }
 
 // The cofactor is the inverse-transpose times det, with no inverse; `sign(det)` keeps a
@@ -207,9 +247,12 @@ fn tangent_to_world(to_world: mat4x4<f32>, tangent: vec3<f32>, normal: vec3<f32>
 }
 
 fn vertex_to_world_prev(model: VertexInput, instance: u32) -> mat4x4<f32> {
-    let motion = instances[instance].motion;
+    let motion = motion_of(instance_of(instance).motion);
     if (motion == 0u) {
         return vertex_to_world(model, instance);
+    }
+    if (draw.clumps == 1u) {
+        return bones[motion] * clump_placed(instance);
     }
     let prev_base = select(0u, motion + 1u, draw.bone_base != 0u);
     let joints = model.joint_indices + vec4<u32>(prev_base);

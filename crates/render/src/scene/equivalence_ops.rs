@@ -24,6 +24,7 @@ pub(super) enum R {
     Capture(bool),
     Unmesh(usize),
     Reshape(usize),
+    RayMesh(usize, u8),
     Rewind,
     Shadow(S),
     Other(u8),
@@ -51,6 +52,7 @@ pub(super) fn r_op() -> impl Strategy<Value = R> {
         1 => any::<bool>().prop_map(R::Capture),
         1 => at().prop_map(R::Unmesh),
         1 => at().prop_map(R::Reshape),
+        2 => (at(), 0u8..4).prop_map(|(i, k)| R::RayMesh(i, k)),
         1 => Just(R::Rewind),
         3 => s_op().prop_map(R::Shadow),
         2 => Just(R::Tick),
@@ -125,14 +127,28 @@ pub(super) fn edit(r: &mut Renderer, scene: &mut Scene, op: &R) {
                 scale_offset: [0.5, 0.5, 0.0, 0.0],
             }),
         }),
+        R::Unmesh(_) | R::Reshape(_) | R::RayMesh(..) => remesh(scene, op),
+    }
+}
+
+fn remesh(scene: &mut Scene, op: &R) {
+    let pick = |s: &Scene, i: usize| s.world.ids().get(i).copied();
+    match *op {
         R::Unmesh(i) => on(scene, pick(scene, i), |s, id| {
             s.world.set_mesh(id, None);
+        }),
+        R::RayMesh(i, k) => on(scene, pick(scene, i), |s, id| {
+            if let Some(mut mesh) = s.world.mesh_mut(id) {
+                let names = [None, Some("Sphere"), Some("Box"), Some("absent.glb::0")];
+                mesh.ray_mesh = names[usize::from(k)].map(str::to_string);
+            }
         }),
         R::Reshape(i) => on(scene, pick(scene, i), |s, id| {
             if let Some(mut mesh) = s.world.mesh_mut(id) {
                 (mesh.vertices_mut().iter_mut()).for_each(|v| v.position[1] *= 1.5);
             }
         }),
+        _ => {}
     }
 }
 

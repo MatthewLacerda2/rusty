@@ -108,6 +108,10 @@ fn lighting_uniform_matches_wgsl_layout() {
             "baked_specular",
             offset_of!(LightingUniform, baked_specular),
         ),
+        (
+            "num_baked_dir_lights",
+            offset_of!(LightingUniform, num_baked_dir_lights),
+        ),
         ("refl_probes", offset_of!(LightingUniform, refl_probes)),
     ];
     assert_layout("LightingUniforms", &pairs, size_of::<LightingUniform>());

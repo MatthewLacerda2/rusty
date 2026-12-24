@@ -30,10 +30,10 @@ fn gpu_vertex_waves_builds_its_depth_pipelines() {
 }
 
 const PROBE: &str = "
-struct SurfaceVertex { position: vec3<f32>, normal: vec3<f32>, tangent: vec3<f32>, origin: vec3<f32> };
+struct SurfaceVertex { position: vec3<f32>, normal: vec3<f32>, tangent: vec3<f32>, to_world: mat4x4<f32> };
 @group(0) @binding(0) var<storage, read_write> out: array<vec4<f32>>;
 fn at(p: vec3<f32>, n: vec3<f32>, steep: f32) -> SurfaceVertex {
-    return vtx_vertex_waves(SurfaceVertex(p, n, vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0)), 1.7, 0.2, 2.0, 0.5, vec2<f32>(1.0, 0.3), 3.0, steep);
+    return vtx_vertex_waves(SurfaceVertex(p, n, vec3<f32>(1.0, 0.0, 0.0), mat4x4<f32>()), 1.7, 0.2, 2.0, 0.5, vec2<f32>(1.0, 0.3), 3.0, steep);
 }
 @compute @workgroup_size(1)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {

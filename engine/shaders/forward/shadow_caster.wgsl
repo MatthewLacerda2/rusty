@@ -3,7 +3,8 @@
 
 #define_import_path forward::shadow_caster
 
-#import forward::bindings::{s_diffuse, t_diffuse}
+#import forward::bindings::{camera, clump_at, draw, s_diffuse, t_diffuse}
+#import forward::grass
 #import forward::mapping
 
 struct ShadowLight {
@@ -13,6 +14,25 @@ struct ShadowLight {
 // The cascade being drawn: one matrix per cascade, picked by dynamic offset.
 @group(0) @binding(6)
 var<uniform> shadow_light: ShadowLight;
+
+// The light is the point its projection sends to no place on the map: what the x, y and w rows
+// all miss, their cross product in four dimensions. Parallel rays give a direction, of either sign.
+fn toward_light(p: vec3<f32>) -> vec3<f32> {
+    let rows = transpose(shadow_light.light_space);
+    let x = rows[0];
+    let y = rows[1];
+    let w = rows[3];
+    let eye = vec3<f32>(
+        dot(x.yzw, cross(y.yzw, w.yzw)),
+        -dot(x.xzw, cross(y.xzw, w.xzw)),
+        dot(x.xyw, cross(y.xyw, w.xyw)),
+    );
+    let scale = -dot(x.xyz, cross(y.xyz, w.xyz));
+    if (all(w.xyz == vec3<f32>(0.0))) {
+        return eye;
+    }
+    return eye / scale - p;
+}
 
 // One caster: its world matrix, where its joint palette starts in `bones` (0, the shared
 // identity, for a mesh with no skin), and its cutout alpha test: the vertex colour's alpha, by
@@ -24,16 +44,39 @@ struct Caster {
     bone_base: u32,
     alpha_cutoff: f32,
     use_texture: u32,
-    // Padding; a module's names may not start with `_` or end in a digit (naga_oil).
-    caster_pad: u32,
+    // As an instance's (`lod_fade.wgsl`).
+    lod_fade: u32,
     // Its material's mapping; not named `mapping`, which is the module's.
     terms: mapping::Mapping,
 };
 
-// Every caster, one per instance: a draw covers a run of casters sharing one mesh
-// (and material, when it clips), indexed by `instance_index`.
+// One per instance.
 @group(3) @binding(3)
 var<storage, read> casters: array<Caster>;
+
+// A field is one caster.
+fn caster_of(instance: u32) -> u32 {
+    return select(instance, draw.clump_shared.x, draw.clumps == 1u);
+}
+
+struct Cast {
+    to_world: mat4x4<f32>,
+    bone_base: u32,
+    fade: u32,
+};
+
+// A clump casts as wide and as faded as the camera draws it.
+fn cast_of(instance: u32) -> Cast {
+    let caster = casters[caster_of(instance)];
+    if (draw.clumps == 1u) {
+        let clump = clump_at(instance);
+        let away = distance(camera.camera_pos, caster.model[3].xyz + clump.foot);
+        let own = grass::packed_fade(grass::standing(clump.rank, away, draw.clump_thin));
+        let fade = select(caster.lod_fade, own, caster.lod_fade == 0u);
+        return Cast(caster.model * grass::placement(clump, away, draw.clump_thin), caster.bone_base, fade);
+    }
+    return Cast(caster.model, caster.bone_base, caster.lod_fade);
+}
 
 fn clip_caster(caster: Caster, uv: vec2<f32>, world: vec3<f32>, normal: vec3<f32>, vertex_alpha: f32) {
     // Sampled whatever `use_texture` says: it is per instance, so a branch on it is not uniform.

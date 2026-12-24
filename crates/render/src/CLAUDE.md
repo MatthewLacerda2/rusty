@@ -24,7 +24,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   `extract_object` or `pose_object`, and make sure whatever changes it re-derives the object
   (a change channel, a scene value's revision read in `scene/inputs.rs` (`scene::revision`),
   or `Retained::touch` at the renderer-side write, for an input every key reads). Per
-  camera: read it in `scene/draw.rs`. `scene/inputs.rs` lists every input by which way it is
+  camera: read it in `scene/draw/mod.rs`. `scene/inputs.rs` lists every input by which way it is
   held. Add a case to `scene/equivalence_tests.rs`, which holds that an incrementally kept
   scene equals one built from scratch.
 - **The shadow sweeps gather from the objects too**: a caster's
@@ -46,6 +46,9 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   `forward/bindings.wgsl`), written in `pose_object`; a per-view one into `InstanceData`,
   and the fragment stage gets it through `VertexOutput::instance`, which binds 8 of its 16
   storage buffers and never the instances.
+- **An `LODGroup`'s cross-fade is a share of the pixels** (`LodSelection::fade`), in the top byte
+  of `InstanceData::motion` and in `CasterData::lod_fade`. Every fragment entry drawing a solid
+  ends in `fade_clip`: last, as a dropped pixel's neighbours take their texture level from it.
 - **A material's record lives on the GPU in its slot too**: one `MaterialData` per (scene,
   library material, `Variant`) in the material table (`scene/records.rs`), written where it
   changed; a batch key names the slot (`BatchKey::record`) and carries what the CPU decides
@@ -68,7 +71,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   `OcclusionBinding::shadow_row` (the light's cell, culling nothing while a matching
   occluder casts no shadow) and only for a tile whose statics are drawn into it. No
   PVS hides an object that leans (`RenderObject::outside_pvs`). A light inherits the camera's
-  gap caveat, and a still light's cached tile keeps a shadow so lost until it re-bakes.
+  gap caveat, and a still light's cached tile keeps a shadow so lost until it re-bakes. **A streamed world's stand-ins are no `RenderObject`s** (`passes::stand_ins`): the scene pass draws them after the solids, writing their own depth, so no prepass, Hi-Z, shadow, ray tree or bake sees one. **Grass is no `RenderObject`** (`grass/`): its clumps, a pure function of seed, ground and settings, are grown an 8 m cell at a time and kept in one buffer, bound where the instances are, in the order they outlast each other as the camera leaves: `grass::thin` draws a cell's first, and `forward/grass.wgsl` fades each by the same rule (change both). `draw_solids` draws a batch a cell (`OpaqueBatches::grass`) in every pass but the depth ones. So WGSL reads an instance through `instance_of`. A clump shades as its ground: the ground's own `ObjectData`, normal and lightmap UV (`forward/clump_light.wgsl`), so an input that lights a ground by its object lights its grass. No Hi-Z, ray tree or bake sees it, and only the sun's first cascade its shadow (`grass_casters`), when it casts, each clump thinned there as the camera sees it (`shadow_caster.wgsl`, `cast_of`).
 - **Then the GPU culls what is left by depth** (`passes::hiz`): a camera's draws are decided in
   this order: mask, LOD, frustum and size (`scene/cull.rs`), the PVS row, then its `occlusion`
   stage, which draws last frame's visible set's depth, builds the Hi-Z pyramid and tests every
@@ -86,8 +89,8 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   (`SolidResources::floored`: a prepass of its few batches under the forward pass); an object is
   tested only when `camera_solids` lists it in `CameraSolids::tested`, so a new kind of instance
   (a particle, a ringed object) stays drawn. A material whose vertices move past the mesh's
-  bounds (`RenderObject::moving`) is never listed (`scene/draw.rs`, `hiz_testable`);
-  `RenderObject::lean` pads a plant's bounds. What those indirect draws drew is the GPU's:
+  bounds (`RenderObject::moving`) is never listed (`scene/draw/mod.rs`, `hiz_testable`);
+  `RenderObject::lean` pads a plant's bounds; an `impostor` card turns inside its own. What those indirect draws drew is the GPU's:
   `Debug.Stats`' `triangles` takes it from their args, read back with the stage's counts
   (`passes::hiz::drawn`), so a new pass drawing through `Culled` counts its calls on the CPU and
   its triangles from that read (`RenderCounters::add_read_draws`), the batches' whole count
@@ -114,12 +117,12 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   at `rays::GROUP`; a hit names the object's slot and its run's material record (`hit_record`).
   Only what an opaque material draws of a still, static, shown object is in it (`rays::traced`,
   `top::Placed::of`); a new way to leave one out goes there, and a path changing a static
-  object without re-deriving it touches the tree. With ray queries `rt::trace` asks the GPU's
+  object without re-deriving it touches the tree. A mesh's `ray_mesh` (`scene/ray_meshes.rs`) is hit
+  in its place, with no `GpuMesh` and a colour for a record. With ray queries `rt::trace` asks the GPU's
   structures (`rays/hardware/`, `rt::query`), else, or after a failure, it walks: a pipeline
-  over it is a `RayPipeline`, picked by the path the tree came with (`rays::Taken`).
-  **Rigid moving objects get a second top** (`rays/moving.rs`, SSR's `moving_bind_group`),
-  gathered on the tracing camera's mask; after a whole upload all is written in place, a buffer
-  out of room grown by a GPU copy (`rays/place.rs`). `rays/walk.rs` is the shader's CPU twin. A bake's: `rays::bake`.
+  over it is a `RayPipeline`, picked by the path the tree came with (`rays::Taken`). **Rigid moving
+  objects get a second top** (`rays/moving.rs`), gathered on the tracing camera's mask; after a whole upload all is
+  written in place, a buffer out of room grown by a GPU copy (`rays/place.rs`). `rays/walk.rs` is the shader's CPU twin. A bake's: `rays::bake`.
 
 ## Shaders
 - **Shared WGSL is a naga_oil composable module, never a copy.** WGSL has no
@@ -136,11 +139,10 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   a text match can't tell a per-pixel branch from a uniform one.
 - **The forward fragment stage binds 16 of its 32 samplers** (16 free), all 25 of its
   sampled textures and 8 of its 16 storage buffers, counted from the layouts by `setup::limits`'
-  test against the device's floors. A new engine-owned texture in group 0 reads through the
-  shared `s_linear_clamp` (`gpu::linear_clamp`); a floor is raised only as far as every adapter
-  kept reports. Opaque, SSIL and the surface cache take the translucents' slots.
-- `render::gpu::shaders::ShaderRegistry` reads shaders from disk at runtime, so a
-  shader edit needs no Rust rebuild.
+  test against the floors the device asks for. A new engine-owned texture in group 0 reads through
+  the shared `s_linear_clamp` (`gpu::linear_clamp`); a floor is raised only as far as every Vulkan
+  adapter kept reports. Opaque, SSIL and the surface cache take the translucents' slots.
+- Shaders are read from disk at runtime (`ShaderRegistry`): an edit needs no Rust rebuild.
 - **A mip level that varies from pixel to pixel is read through a sampler**
   (`textureSampleLevel` at the texel's centre), and its size is the first level's halved:
   `textureLoad` and `textureDimensions` at such a level read the wrong level on lavapipe
@@ -290,11 +292,9 @@ table. Tests: copy `gpu_tests.rs`'s on `gpu_fixture::wall`; `added_mode_tests.rs
   group and `MAX_CONCURRENT_HEADLESS`) before the test is weakened.
 
 ## Pixels
-- **Bless by name, and look.** Re-bless a capture or snapshot by its test name, never
-  all at once, and open every PNG you bless. A blessing from a container's Mesa may
-  differ from what CI renders: say so in the pull request.
-- **A pixel change is looked at, before and after**. The coder renders it on
-  `main` and on the branch, opens both, and the pull request says what it saw in a
-  `Looked at` line; no PNG goes to GitHub (`docs/testing.md` § *Looking at a
-  change*). A refactor that claims no pixel change proves it by comparison.
+- **Bless by name, and look.** Re-bless one capture or snapshot at a time, by its test name, and
+  open its PNG. A container's Mesa may differ from CI's: say so in the pull request.
+- **A pixel change is looked at, before and after** (`docs/testing.md` § *Looking at a change*):
+  open both renders and say what they show in the pull request's `Looked at` line; no PNG goes to
+  GitHub. A refactor that claims no pixel change proves it by comparison.
 - No pixel goldens of the editor: fonts and anti-aliasing differ across adapters.

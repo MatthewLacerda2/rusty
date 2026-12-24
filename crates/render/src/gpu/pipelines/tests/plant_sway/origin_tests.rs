@@ -4,10 +4,10 @@ use rusty_shadergen::recipe::PassKind;
 
 /// Per plant: how far its top leans where it stands, and after two shifts of the floating origin.
 const PROBE: &str = "
-struct SurfaceVertex { position: vec3<f32>, normal: vec3<f32>, tangent: vec3<f32>, origin: vec3<f32> };
+struct SurfaceVertex { position: vec3<f32>, normal: vec3<f32>, tangent: vec3<f32>, to_world: mat4x4<f32> };
 @group(0) @binding(0) var<storage, read_write> out: array<vec4<f32>>;
 fn lean(root: vec3<f32>, time: f32) -> f32 {
-    let top = SurfaceVertex(root + vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(1.0, 0.0, 0.0), root);
+    let top = SurfaceVertex(root + vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(1.0, 0.0, 0.0), mat4x4<f32>(vec4<f32>(1.0, 0.0, 0.0, 0.0), vec4<f32>(0.0, 1.0, 0.0, 0.0), vec4<f32>(0.0, 0.0, 1.0, 0.0), vec4<f32>(root, 1.0)));
     return vtx_plant_sway(top, time, 1.0, 0.3, vec2<f32>(0.0, 1.0)).position.z - root.z;
 }
 @compute @workgroup_size(1)

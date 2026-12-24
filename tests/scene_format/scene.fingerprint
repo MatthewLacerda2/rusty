@@ -256,6 +256,21 @@ scene.entities[].collider.shared_mesh.primitive_type: string
 scene.entities[].collider.shared_mesh.subdivisions: u32
 scene.entities[].collider.shared_mesh: option
 scene.entities[].collider: option
+scene.entities[].grass_renderer.cast_shadows: bool
+scene.entities[].grass_renderer.density: f32
+scene.entities[].grass_renderer.draw_distance: f32
+scene.entities[].grass_renderer.mask: enum None|Texture|VertexColor
+scene.entities[].grass_renderer.mask_map: option
+scene.entities[].grass_renderer.mask_map: string
+scene.entities[].grass_renderer.material: option
+scene.entities[].grass_renderer.material: string
+scene.entities[].grass_renderer.max_slope: f32
+scene.entities[].grass_renderer.mesh: option
+scene.entities[].grass_renderer.mesh: string
+scene.entities[].grass_renderer.seed: u32
+scene.entities[].grass_renderer.size: f32
+scene.entities[].grass_renderer.size_variation: f32
+scene.entities[].grass_renderer: option
 scene.entities[].id: u32
 scene.entities[].image.blend: enum Normal|Additive|Multiply|Screen
 scene.entities[].image.border: tuple(4)
@@ -390,7 +405,9 @@ scene.entities[].line.style.width.keys[].t: f32
 scene.entities[].line.style.width.keys[].value: f32
 scene.entities[].line.use_world_space: bool
 scene.entities[].line: option
+scene.entities[].lod_group.fade_mode: enum None|CrossFade
 scene.entities[].lod_group.levels: seq
+scene.entities[].lod_group.levels[].fade_width: f32
 scene.entities[].lod_group.levels[].renderers: seq
 scene.entities[].lod_group.levels[].renderers[]: u32
 scene.entities[].lod_group.levels[].screen_height: f32
@@ -407,6 +424,10 @@ scene.entities[].mesh.cast_shadows: enum On|Off|TwoSided|ShadowsOnly
 scene.entities[].mesh.max_draw_distance: f32
 scene.entities[].mesh.min_screen_size: f32
 scene.entities[].mesh.primitive_type: string
+scene.entities[].mesh.ray_mesh: option
+scene.entities[].mesh.ray_mesh: string
+scene.entities[].mesh.ray_mesh_color: tuple(3)
+scene.entities[].mesh.ray_mesh_color[]: f32
 scene.entities[].mesh.receive_gi: enum Lightmaps|LightProbes
 scene.entities[].mesh.scale_in_lightmap: f32
 scene.entities[].mesh.skeleton.bodies: map

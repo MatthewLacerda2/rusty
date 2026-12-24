@@ -59,7 +59,7 @@ exclude_re = [
   '^crates/components/src/material/height\.rs:\d+:\d+: replace (default_height_max_steps|default_height_min_steps|default_height_scale) -> ',
   '^crates/components/src/material/mapping\.rs:\d+:\d+: replace (default_blend_sharpness|default_tiling) -> ',
   '^crates/components/src/material/surface\.rs:\d+:\d+: replace (default_ior|default_one|white) -> ',
-  '^crates/components/src/mesh/mod\.rs:\d+:\d+: replace (one|one_f32) -> ',
+  '^crates/components/src/mesh/mod\.rs:\d+:\d+: replace (one|one_f32|white) -> ',
   '^crates/components/src/nav/agent\.rs:\d+:\d+: replace (default_angular_acceleration|default_angular_speed|default_area_mask|default_avoidance_priority|default_true) -> ',
   '^crates/components/src/particle/mod\.rs:\d+:\d+: replace (zero_curve|zero_range) -> ',
   '^crates/components/src/physics/character_controller\.rs:\d+:\d+: replace (up) -> ',

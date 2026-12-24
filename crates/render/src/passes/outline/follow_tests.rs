@@ -51,9 +51,14 @@ pub(super) fn lod_switched() -> (Scene, [u32; 4]) {
     let level = |screen_height, renderers| LodLevel {
         screen_height,
         renderers,
+        ..Default::default()
     };
     let levels = vec![level(10.0, vec![lod0]), level(0.0, vec![body, hat])];
-    let lod = LodGroupComponent { levels, size: 1.0 };
+    let lod = LodGroupComponent {
+        levels,
+        size: 1.0,
+        ..Default::default()
+    };
     scene.world.set_lod_group(group, Some(lod));
     (scene, [group, lod0, body, hat])
 }

@@ -1,6 +1,6 @@
--- A hill of swaying trees and a path over it. `trees` widens the hill, never thickens the wood.
+-- `trees` widens the hill, never thickens the wood; `grass` is clumps a square metre, `reach` in m.
 
-local p = { seed = 1, trees = 300 }
+local p = { seed = 1, trees = 300, grass = 12, reach = 40 }
 for key, value in pairs(... or {}) do
     if p[key] == nil then error("grove: unknown parameter '" .. key .. "'") end
     p[key] = value
@@ -10,9 +10,14 @@ if math.type(p.trees) ~= "integer" or p.trees < 1 or p.trees > 20000 then
 end
 if math.type(p.seed) ~= "integer" then error("grove: seed is a whole number, not " .. tostring(p.seed)) end
 
+for _, key in ipairs({ "grass", "reach" }) do
+    if type(p[key]) ~= "number" or p[key] < 0 then error("grove: " .. key .. " is a number from 0") end
+end
+
 local SCENE = "assets/scenes/grove.scene"
 local GAP = 5.0        -- m between trees
 local PATH = 1.5       -- m, half the path's width
+local PICTURE = 0.15   -- the screen height a picture takes over at
 local HALF = GAP * math.ceil(math.sqrt(p.trees * 1.4)) / 2 + 5 -- m, half the hill's side
 
 local state = p.seed * 2654435761 % 2147483647 + 1
@@ -27,7 +32,6 @@ local function height(x, z)
 end
 local function path_x(z) return 7 * math.sin(z * 0.06) end
 
--- Flat arrays, as Mesh.Create takes them.
 local function shape() return { positions = {}, normals = {}, uvs = {}, indices = {} } end
 local function vertex(m, pos, normal, u, v)
     for _, n in ipairs(pos) do m.positions[#m.positions + 1] = n end
@@ -63,15 +67,15 @@ local function ground(name, nx, nz, lift, tile, at)
 end
 
 -- A tapered trunk whose origin is its foot, sunk half a metre into the slope.
-local function trunk(name, top, radius)
+local function trunk(name, top, radius, sides)
     local m = shape()
-    for side = 0, 7 do
-        local a = side / 7 * 2 * math.pi
+    for side = 0, sides do
+        local a = side / sides * 2 * math.pi
         local c, s = math.cos(a), math.sin(a)
-        vertex(m, { c * radius, -0.5, s * radius }, { c, 0, s }, side / 7, 0)
-        vertex(m, { c * radius * 0.35, top, s * radius * 0.35 }, { c, 0, s }, side / 7, 2)
+        vertex(m, { c * radius, -0.5, s * radius }, { c, 0, s }, side / sides, 0)
+        vertex(m, { c * radius * 0.35, top, s * radius * 0.35 }, { c, 0, s }, side / sides, 2)
     end
-    for side = 0, 6 do quad(m, side * 2, side * 2 + 1, side * 2 + 3, side * 2 + 2) end
+    for side = 0, sides - 1 do quad(m, side * 2, side * 2 + 1, side * 2 + 3, side * 2 + 2) end
     create(name, m)
 end
 
@@ -120,6 +124,11 @@ local leaves = Texture.Bake({
         { id = "leaves", op = "combine_rgb", inputs = { "r", "g", "b", "cut" } },
     },
 }, "assets/textures/leaves_base_color.png", "base_color")
+local off_path = Texture.Bake({
+    resolution = 256, seed = p.seed,
+    nodes = { { id = "off", op = "expression", k1 = HALF, k2 = PATH,
+        expr = "step(k2 + 0.15, abs((2 * u - 1) * k1 - 7 * sin((2 * v - 1) * k1 * 0.06)))" } },
+}, "assets/textures/off_path.png", "height")
 
 Scene.New()
 Shader.Bake({ pass = "surface", name = "plant", blocks = { { id = "plant_sway" } } })
@@ -130,6 +139,15 @@ Material.DefineAsset("leaves", {
     base_color_map = leaves, render_mode = "Cutout", alpha_cutoff = 0.5, render_face = "Both", roughness = 0.8,
     transmission = 0.5, transmission_color = { 0.7, 0.9, 0.3 }, shader = "plant",
 })
+
+Material.DefineAsset("blades", {
+    base_color = { 0.27, 0.40, 0.10 }, render_face = "Both", roughness = 1, shader = "plant",
+})
+
+local function no_navmesh(id)
+    Scene.AddComponent(id, "NavMeshModifier")
+    NavMeshModifier.SetIgnoreFromBuild(id, true)
+end
 
 local function still(name, mesh, material, parent)
     local id = Scene.CreateEntity(name)
@@ -148,16 +166,47 @@ ground("path", 4, cells * 2, 0.06, 3, function(u, v)
 end)
 for name, material in pairs({ hill = "grass", path = "dirt" }) do
     local id = still(name == "hill" and "Hill" or "Path", name, material)
+    no_navmesh(id)
     if name == "hill" then
         Scene.AddComponent(id, "Collider")
         Physics.SetColliderShape(id, { kind = "Mesh" })
     end
 end
 
-trunk("oak_trunk", 5, 0.28)
+trunk("oak_trunk", 5, 0.28, 7)
 crown("oak_crown", 60, 5.2, 2.0, 1.6, 0.9)
-trunk("poplar_trunk", 7, 0.2)
+trunk("poplar_trunk", 7, 0.2, 7)
 crown("poplar_crown", 60, 5.2, 0.9, 3.4, 0.7)
+trunk("oak_trunk_far", 5, 0.28, 3)
+crown("oak_crown_far", 20, 5.2, 1.8, 1.4, 1.35)
+trunk("poplar_trunk_far", 7, 0.2, 3)
+crown("poplar_crown_far", 20, 5.2, 0.8, 3.2, 1.05)
+
+local function tuft(name, blades, wide, tall)
+    local m = shape()
+    for _ = 1, blades do
+        local a, out, h = rand(0, 2 * math.pi), rand(0.02, 0.12), rand(0.6, 1) * tall
+        local c, s, lean = math.cos(a), math.sin(a), rand(0.1, 0.35) * h
+        local x, z = c * out, s * out
+        local up = { c * 0.3, 0.95, s * 0.3 }
+        local l = vertex(m, { x - s * wide, -0.05, z + c * wide }, up, 0, 1)
+        local r = vertex(m, { x + s * wide, -0.05, z - c * wide }, up, 1, 1)
+        local tip = vertex(m, { x + c * lean, h, z + s * lean }, up, 0.5, 0)
+        for _, i in ipairs({ l, r, tip }) do m.indices[#m.indices + 1] = i end
+    end
+    create(name, m)
+end
+tuft("tuft", 7, 0.012, 0.32)
+if p.grass > 0 then
+    local hill = Scene.FindEntityByName("Hill")
+    Scene.AddComponent(hill, "GrassRenderer")
+    GrassRenderer.SetMesh(hill, "tuft")
+    GrassRenderer.SetMaterial(hill, "blades")
+    GrassRenderer.SetDensity(hill, p.grass)
+    GrassRenderer.SetDrawDistance(hill, p.reach)
+    GrassRenderer.SetMask(hill, "Texture")
+    GrassRenderer.SetMaskMap(hill, off_path)
+end
 
 -- A jittered grid, filled from the middle.
 local spots = {}
@@ -171,15 +220,54 @@ end
 table.sort(spots, function(a, b) return a[1] ^ 2 + a[2] ^ 2 < b[1] ^ 2 + b[2] ^ 2 end)
 if #spots < p.trees then error("grove: room for " .. #spots .. " trees, not " .. p.trees) end
 local wood = Scene.CreateEntity("Wood")
+no_navmesh(wood)
+
+-- `picture` is nil without a GPU adapter.
+local function tree(kind, picture, shape)
+    local id = still("Tree", kind .. "_trunk", "bark", wood)
+    local leafy = still("Crown", kind .. "_crown", "leaves", id)
+    local far_trunk = still("FarTrunk", kind .. "_trunk_far", "bark", id)
+    local far_leafy = still("FarCrown", kind .. "_crown_far", "leaves", id)
+    Scene.AddComponent(id, "LODGroup")
+    LODGroup.SetSize(id, 8)
+    LODGroup.SetRenderers(id, 0, { id, leafy })
+    LODGroup.SetRenderers(id, 1, { far_trunk, far_leafy })
+    LODGroup.SetLevelHeight(id, 0, 0.3)
+    LODGroup.SetFadeMode(id, "CrossFade")
+    if shape then
+        Mesh.SetRayMesh(id, shape.mesh)
+        Mesh.SetRayMeshColor(id, table.unpack(shape.color))
+    end
+    if picture then
+        local flat = Scene.Instantiate(picture .. ".glb::" .. kind)
+        Material.Set(flat, kind .. "_impostor")
+        Scene.SetParent(flat, id)
+        Scene.SetStatic(flat, true)
+        Component.Set(flat, "Mesh", { receive_gi = "LightProbes" })
+        LODGroup.SetLevelHeight(id, 1, PICTURE)
+        LODGroup.SetRenderers(id, LODGroup.AddLevel(id), { flat })
+        LODGroup.SetLevelHeight(id, 2, 0)
+    end
+    return id
+end
+local pictures, shapes = {}, {}
+for _, kind in ipairs({ "oak", "poplar" }) do
+    local model = tree(kind)
+    if Editor.BakeImpostor(model, kind, { atlas = 512, height = PICTURE }) then
+        pictures[kind] = "assets/impostors/" .. kind
+    end
+    local shaped = Editor.BakeRayMesh(model, kind)
+    shapes[kind] = { mesh = Mesh.GetRayMesh(shaped), color = { Mesh.GetRayMeshColor(shaped) } }
+    Scene.DestroyEntity(model)
+end
 for k = 1, p.trees do
     local x, z = spots[k][1], spots[k][2]
     local kind = rand(0, 1) < 0.7 and "oak" or "poplar"
-    local tree = still("Tree", kind .. "_trunk", "bark", wood)
-    still("Crown", kind .. "_crown", "leaves", tree)
-    Transform.SetPosition(tree, x, height(x, z), z)
-    Transform.SetRotation(tree, 0, rand(0, 360), 0)
+    local id = tree(kind, pictures[kind], shapes[kind])
+    Transform.SetPosition(id, x, height(x, z), z)
+    Transform.SetRotation(id, 0, rand(0, 360), 0)
     local s = rand(0.8, 1.3)
-    Transform.SetLocalScale(tree, s, s, s)
+    Transform.SetLocalScale(id, s, s, s)
 end
 
 local sun = Scene.CreateEntity("Sun", "DirectionalLight")
@@ -190,6 +278,7 @@ Transform.SetRotation(sun, -40, 150, 0)
 local camera = Scene.CreateEntity("Camera")
 Scene.AddComponent(camera, "Camera")
 Scene.AddComponent(camera, "PostProcessing")
+Graphics.SetTaaActive(true)
 local z = -20
 Transform.SetPosition(camera, path_x(z), height(path_x(z), z) + 1.7, z)
 Transform.SetRotation(camera, 0, 0, 0)

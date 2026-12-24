@@ -3,8 +3,14 @@ use super::cull::Candidate;
 use super::{caster_facing, CasterFrame, CasterKey, ShadowRenderer, Sweep};
 use crate::gpu::draw_buffers::{push_palette, JointMatrix};
 use crate::lod::LodSelection;
+use crate::passes::shadows::clips::{dithered_clip, CasterClip};
 use crate::scene::RenderObject;
 use rusty_components::ShadowCasting;
+
+fn faded_clip(object: &RenderObject, fade: u8) -> Option<CasterClip> {
+    let slot = object.slots.first().filter(|_| fade != 0)?;
+    Some(dithered_clip(slot.key.material))
+}
 
 impl ShadowRenderer {
     pub(super) fn collect_casters<'a>(
@@ -40,8 +46,11 @@ impl ShadowRenderer {
             let bone_base = (!small).then(|| push_palette(&mut joints, palette));
             let bone_base = bone_base.unwrap_or(0);
             let two_sided = object.cast == ShadowCasting::TwoSided;
+            let fade = lod.fade(id);
             for (indices, (clip, face)) in object.shadow_runs.iter().cloned() {
+                let clip = clip.or_else(|| faded_clip(object, fade));
                 let mut caster = CasterData::new(world, bone_base);
+                caster.lod_fade = fade.into();
                 if let Some(cut) = clip.and_then(|c| c.cutout) {
                     caster = caster.cutout(cut);
                 }

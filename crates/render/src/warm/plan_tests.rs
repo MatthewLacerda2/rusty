@@ -187,3 +187,44 @@ fn a_volume_tracing_rays_lists_its_static_and_rigid_moving_meshes_trees() {
     let cache = |v: &mut PostProcessingComponent| v.surface_cache.active = true;
     assert_eq!(trees(cache), [ids[0]], "the surface cache's hits");
 }
+
+#[test]
+fn a_clump_of_grass_has_its_maps_and_shader_made_ahead() {
+    let mut scene = scene();
+    let ground = scene.add_entity("Ground".into());
+    let grass = rusty_components::GrassRendererComponent {
+        material: Some("blades".into()),
+        ..Default::default()
+    };
+    scene.world.set_grass_renderer(ground, Some(grass));
+    let blades = MaterialAsset {
+        base_color_map: Some(MapRef::from("blades.png")),
+        shader: Some("wind".into()),
+        ..MaterialAsset::default()
+    };
+    scene.materials.insert("blades".into(), blades);
+    let items = Warming::plan(&document(&scene)).items;
+    let map = Item::Texture(MapRef::from("blades.png"), TextureKind::Colour);
+    assert!(items.contains(&map), "{items:?}");
+    assert!(items.contains(&Item::Shader("wind".into())), "{items:?}");
+}
+
+#[test]
+fn a_ray_mesh_has_its_own_tree_made_ahead_in_its_meshs_place() {
+    let mut scene = scene();
+    let ids = scene.world.ids_with_mesh();
+    for &id in &ids {
+        scene.world.set_static(id, true);
+        scene.world.mesh_mut(id).unwrap().ray_mesh = Some("blob".into());
+    }
+    scene.world.mesh_mut(ids[2]).unwrap().ray_mesh = None;
+    let camera = scene.add_entity("Camera".into());
+    let mut volume = PostProcessingComponent::default();
+    volume.surface_cache.active = true;
+    scene.world.set_post_processing(camera, Some(volume));
+    let items = Warming::plan(&document(&scene)).items.into_iter();
+    let trees: Vec<Item> = items
+        .filter(|i| matches!(i, Item::RayMesh(_) | Item::RayShape(_)))
+        .collect();
+    assert_eq!(trees, [Item::RayMesh(2), Item::RayShape("blob".into())]);
+}

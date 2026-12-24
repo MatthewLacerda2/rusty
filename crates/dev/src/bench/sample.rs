@@ -6,9 +6,10 @@ use crate::capture::RenderedFrame;
 
 /// The counters every table prints; `docs/testing.md`'s *the report* lists them too,
 /// so change both together. Every other counter is quiet.
-pub(super) const SHOWN: [&str; 18] = [
+pub(super) const SHOWN: [&str; 19] = [
     "draw_calls",
     "triangles",
+    "stand_ins",
     "lights_dropped",
     "cluster_lights_dropped",
     "culled_entities",

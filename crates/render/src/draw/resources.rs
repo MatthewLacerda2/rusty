@@ -3,10 +3,11 @@ use super::batch::{DrawItem, FrameDraws, OpaqueOrder};
 use super::overlays::{BallResource, ColliderScope, OverlayBindings, OverlayDraws};
 use super::visibility::{CameraCulls, ViewCull};
 use crate::gpu::draw_buffers::{FrameUpload, JointMatrix};
+use crate::grass::GrassDraws;
 use crate::lod::LodSelection;
 use crate::motion::MotionHistory;
 use crate::passes::outline::{outlined, OutlineBounds};
-use crate::scene::{CameraSolids, StaticRuns};
+use crate::scene::{settle_debris, CameraSolids, StaticRuns};
 use crate::{Frustum, Renderer};
 use glam::Vec3;
 use rusty_core::application::{Gizmo, SceneGizmos};
@@ -27,6 +28,13 @@ pub(crate) type GridResource = u32;
 pub(crate) type AabbResource = (wgpu::Buffer, u32);
 pub(crate) type AxisResource = (usize, u32);
 pub(crate) type LineResource = (wgpu::Buffer, u32, u32);
+
+type Gathered = (
+    StaticRuns,
+    Vec<DrawItem>,
+    Vec<(DrawItem, TransparentOrder)>,
+    (OpaqueOrder, GrassDraws),
+);
 
 #[derive(Default)]
 pub(crate) struct Overlays {
@@ -90,17 +98,13 @@ impl Renderer {
         scene: &Scene,
         cam: &rusty_scene::Camera,
         (frustum, lod): (&Frustum, &LodSelection),
-        (outline, history, order): (bool, Option<&mut MotionHistory>, OpaqueOrder),
+        (outline, mut history, order): (bool, Option<&mut MotionHistory>, OpaqueOrder),
     ) -> SolidResources {
         let eye = (cam.position, cam.forward());
         let (mut opaque, mut transparent, mut joints) = (Vec::new(), Vec::new(), Vec::new());
         let (mut tested, mut statics) = (Vec::new(), StaticRuns::default());
         let hiz = self.hiz_culls(cam);
-        let limits = self.device.limits();
-        let binding = limits.max_storage_buffer_binding_size;
-        let mut proxies = self
-            .proxy_volumes
-            .frame(binding.min(limits.max_buffer_size));
+        let mut proxies = self.proxy_frame();
         let ringed = if outline {
             outlined(scene, lod)
         } else {
@@ -122,15 +126,19 @@ impl Renderer {
             lod,
             tested: hiz.then_some(&mut tested),
         };
-        let (culls, visible) = self.camera_solids(scene, (&view, eye, &ringed), out, history);
+        let (culls, visible) =
+            self.camera_solids(scene, (&view, eye, &ringed), out, history.as_deref_mut());
+        let solids = opaque.len();
         let mesh_particles = self.push_mesh_particles(scene, cam, (&mut opaque, &mut transparent));
+        let also = (&mut joints, &mut proxies);
+        let grass = self.grass_draws(scene, (cam, frustum, lod), history.as_deref(), also);
+        let debris = opaque.len() > solids || grass.moves;
+        settle_debris(history, &mut transparent, debris);
         let outline_bounds = self.outline_bounds(scene, &ringed);
         self.lap("solids.items");
+        let solids = (statics, opaque, transparent, (order, grass));
         SolidResources {
-            draws: self.upload_solids(
-                (statics, opaque, transparent, order),
-                (&joints, &proxies.data),
-            ),
+            draws: self.upload_solids(solids, (&joints, &proxies.data)),
             culls,
             visible,
             mesh_particles,
@@ -141,24 +149,26 @@ impl Renderer {
         }
     }
 
+    fn proxy_frame(&self) -> super::proxy_volume::Frame {
+        let limits = self.device.limits();
+        let most = limits.max_storage_buffer_binding_size;
+        self.proxy_volumes.frame(most.min(limits.max_buffer_size))
+    }
+
     fn upload_solids(
         &mut self,
-        (statics, opaque, mut transparent, order): (
-            StaticRuns,
-            Vec<DrawItem>,
-            Vec<(DrawItem, TransparentOrder)>,
-            OpaqueOrder,
-        ),
+        (statics, opaque, mut transparent, (order, grass)): Gathered,
         (joints, proxies): (&[JointMatrix], &[[f32; 4]]),
     ) -> FrameDraws {
         transparent_order(&mut transparent);
         let transparent = transparent.into_iter().map(|(item, _)| item).collect();
         let records = &self.retained.records;
-        let draws = FrameDraws::build(
+        let mut draws = FrameDraws::build(
             (statics, opaque, transparent),
             records,
             (self.instancing, order),
         );
+        draws.hold_grass(grass);
         let uniforms = draws.pack();
         self.lap("solids.batch");
         self.draw_buffers.upload(
@@ -174,6 +184,9 @@ impl Renderer {
                 materials: self.retained.records.table_for_sync(),
             },
         );
+        if !draws.opaque.grass.batches.is_empty() {
+            draws.opaque.grass.group = Some(self.grass_group());
+        }
         self.retained.objects.end_camera();
         self.frame_counters.render_upload_bytes += self.draw_buffers.take_written();
         self.lap("solids.upload");

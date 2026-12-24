@@ -4,9 +4,12 @@
 use super::buffer::Slot;
 use super::CameraCtx;
 use crate::draw::pass::{PassClear, ScenePassFrame};
+use crate::motion::glass::StackCamera;
+use crate::motion::still::steady_eye;
 use crate::passes::ssao::SsaoFrame;
 use crate::passes::wireframe::Turn;
 use crate::postfx::effects::ssr;
+use crate::postfx::effects::taa::jitter::jittered;
 use crate::{RenderView, Renderer};
 use rusty_scene::view_mode::ViewMode;
 use rusty_scene::ClearFlags;
@@ -26,9 +29,21 @@ pub(super) fn volumetric_fog(r: &mut Renderer, view: &mut RenderView, ctx: &mut 
 pub(super) fn batch_solids(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     let outline = ctx.stack.editor_mode;
     let order = r.opaque_order(view, ctx.cam, ctx.screen_space());
+    let taa = view.post_fx.taa_reactive().is_some();
     let motion = &mut view.post_fx.motion;
+    let last = glam::Mat4::from_cols_array(&ctx.uniform.prev_view_proj);
+    let [_, _, x, y] = ctx.uniform.stack;
+    motion.history.still.see_from(StackCamera {
+        eye: taa.then(|| steady_eye(ctx.view_proj, last)).flatten(),
+        fixed: ctx.view_proj == jittered(last, glam::vec2(x, y)),
+        traces: ctx.traces,
+        overlay: ctx.overlay,
+    });
     let history = motion.active().then_some(&mut motion.history);
     let (scene, cam) = (ctx.scene, ctx.cam);
+    if ctx.stack.output.is_some() {
+        r.stand_ins.fade_objects(scene.id(), cam, &mut ctx.lod);
+    }
     let culled = (&ctx.frustum, &ctx.lod);
     ctx.solids = r.precreate_solid_resources(scene, cam, culled, (outline, history, order));
 }
@@ -58,6 +73,11 @@ pub(super) fn scene_pass(r: &mut Renderer, view: &mut RenderView, ctx: &mut Came
         screen_space: ctx.screen_space(),
         culled: ctx.solids.culled.clone(),
         floored: ctx.solids.floored,
+        stand_ins: r.drawn_stand_ins(
+            ctx.scene,
+            (ctx.cam, &ctx.frustum),
+            (view.has_forward_override(), ctx.stack.output.is_some()),
+        ),
     };
     let encoder = ctx.commands.encoder();
     r.execute_scene_pass(encoder, view, frame, &ctx.solids.draws.opaque);
@@ -120,13 +140,19 @@ pub(super) fn depth_postpass(r: &mut Renderer, view: &mut RenderView, ctx: &mut 
 
 pub(super) fn world_ui(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     let encoder = ctx.commands.encoder();
+    let before = view.ui.drawn;
     r.draw_world_ui(encoder, view, ctx.cam, ctx.view_proj, ctx.fog);
+    // A canvas says nothing of what changed on it.
+    let drew = view.ui.drawn > before;
+    view.post_fx.motion.history.still.stir(drew);
 }
 
 pub(super) fn effects(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     let camera = (ctx.cam, ctx.uniform.stack[0]);
     let encoder = ctx.commands.encoder();
     ctx.effects = r.draw_effects(encoder, view, ctx.scene, camera, ctx.view_proj);
+    let drew = ctx.effects.draw_calls > 0;
+    view.post_fx.motion.history.still.stir(drew);
 }
 
 pub(super) fn count(r: &mut Renderer, _: &mut RenderView, ctx: &mut CameraCtx) {

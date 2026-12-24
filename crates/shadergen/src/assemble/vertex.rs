@@ -5,10 +5,14 @@ use crate::params::ParamLayout;
 /// `shader.wgsl`'s identity hook, character for character. Every vertex stage drawing a
 /// mesh calls it, so the replaced body moves the vertex in all of them.
 const SURFACE_VERTEX: &str =
-    "fn surface_vertex(v: SurfaceVertex, time: f32) -> SurfaceVertex {\n    return v;\n}";
+    "fn surface_vertex(v: SurfaceVertex, time: f32, toward: vec3<f32>) -> SurfaceVertex {\n    return v;\n}";
 
 pub fn moves(instances: &[Instance]) -> bool {
     instances.iter().any(|(b, _)| b.stage == Stage::Vertex)
+}
+
+pub fn replaced(source: &str) -> bool {
+    !source.contains(SURFACE_VERTEX)
 }
 
 pub fn splice(body: &str, instances: &[Instance], layout: &ParamLayout) -> Result<String, String> {

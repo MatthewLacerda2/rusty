@@ -13,7 +13,7 @@ use crate::gpu::pipelines::Facing;
 use crate::gpu::uniforms::ObjectData;
 use crate::passes::shadows::{depth_only, slot_clip};
 use crate::scene::Variant;
-use crate::{InstanceData, Renderer};
+use crate::{InstanceData, MeshId, Renderer};
 use rusty_components::{MaterialAsset, ParticleEmitterComponent, ParticleRenderMode};
 use rusty_scene::create::{primitive_mesh_component, Primitive};
 use rusty_scene::serialize::asset_mesh_component;
@@ -24,7 +24,7 @@ type SolidLists<'a> = (
     &'a mut Vec<(DrawItem, TransparentOrder)>,
 );
 
-pub(super) fn mesh_for_spec(spec: &str) -> MeshComponent {
+pub(crate) fn mesh_for_spec(spec: &str) -> MeshComponent {
     Primitive::parse(spec)
         .and_then(primitive_mesh_component)
         .unwrap_or_else(|| asset_mesh_component(spec))
@@ -103,11 +103,20 @@ impl Renderer {
         scene: &Scene,
         emitter: &ParticleEmitterComponent,
     ) -> Option<(BatchKey, Option<i32>)> {
-        let (mesh, num_indices) = self.particle_mesh(emitter)?;
-        let entry = emitter
-            .render
-            .material
-            .as_ref()
+        let mesh = self.particle_mesh(emitter)?;
+        let (key, material) = self.loose_key(scene, mesh, emitter.render.material.as_ref());
+        let glass = material.filter(|m| m.is_transparent());
+        Some((key, glass.map(MaterialAsset::sort_priority)))
+    }
+
+    /// The batch of a solid that is no entity (a particle, a clump of grass) and takes no decal.
+    pub(crate) fn loose_key<'a>(
+        &mut self,
+        scene: &'a Scene,
+        (mesh, num_indices): (MeshId, u32),
+        material: Option<&String>,
+    ) -> (BatchKey, Option<&'a MaterialAsset>) {
+        let entry = material
             .and_then(|m| scene.materials.get_key_value(m))
             .map(|(key, asset)| (key.as_str(), asset));
         let material = entry.map(|(_, asset)| asset);
@@ -134,8 +143,7 @@ impl Renderer {
         };
         let clip = material.and_then(|m| slot_clip(&self.surface_shaders, &key, m));
         key.depth_only = depth_only(key.pipeline, clip.as_ref());
-        let glass = material.filter(|m| m.is_transparent());
-        Some((key, glass.map(MaterialAsset::sort_priority)))
+        (key, material)
     }
 }
 

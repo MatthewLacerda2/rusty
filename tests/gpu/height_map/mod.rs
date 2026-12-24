@@ -4,7 +4,7 @@
 mod battens;
 mod filtering;
 mod mips;
-pub(super) use mips::Boost;
+pub(in crate::gpu) use mips::Boost;
 mod planar;
 mod plateau;
 mod ridges;

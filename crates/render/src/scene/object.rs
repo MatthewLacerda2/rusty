@@ -15,6 +15,7 @@ use rusty_components::{MaterialAsset, MaterialComponent, RenderFace, ShadowCasti
 use rusty_scene::Scene;
 
 use super::handles::MeshHandle;
+use super::{ray_mesh_id, RayMesh};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SlotDraw {
@@ -22,6 +23,7 @@ pub(crate) struct SlotDraw {
     pub transparent: bool,
     pub priority: i32,
     pub face: RenderFace,
+    pub settles: bool,
     pub clip: Option<CasterClip>,
 }
 
@@ -49,6 +51,7 @@ pub(crate) struct RenderObject {
     pub slots: Vec<SlotDraw>,
     pub materials: Vec<String>,
     pub shadow_runs: Vec<ShadowRun>,
+    pub ray_mesh: Option<RayMesh>,
 }
 
 impl SlotDraw {
@@ -142,6 +145,10 @@ impl Renderer {
             slots: Vec::with_capacity(runs.len()),
             materials: library_names(world.material(id).as_deref()),
             shadow_runs: Vec::new(),
+            ray_mesh: mesh.ray_mesh.as_deref().map(|spec| RayMesh {
+                mesh: self.retained.meshes.intern(&ray_mesh_id(spec)),
+                color: mesh.ray_mesh_color,
+            }),
         };
         drop(mesh);
         for run in runs {
@@ -164,7 +171,9 @@ impl Renderer {
         let at = (object.world, object.mesh);
         let (mut key, transparent) = self.slot_key(scene, id, (slot, indices), at);
         let maps = material_texture_paths(material).into_iter().flatten();
-        object.reads_render_texture |= maps.into_iter().any(|m| is_render_texture(m.as_str()));
+        let live = maps.into_iter().any(|m| is_render_texture(m.as_str()));
+        object.reads_render_texture |= live;
+        let animated = live || self.surface_shaders.animated(key.pipeline);
         let clip = material.and_then(|m| slot_clip(&self.surface_shaders, &key, m));
         key.depth_only = depth_only(key.pipeline, clip.as_ref());
         object.slots.push(SlotDraw {
@@ -172,6 +181,7 @@ impl Renderer {
             transparent,
             priority: material.map_or(0, MaterialAsset::sort_priority),
             face: material.map_or(RenderFace::Front, |m: &MaterialAsset| m.render_face),
+            settles: transparent && !animated && !key.traits.writes_motion,
             clip,
         });
     }

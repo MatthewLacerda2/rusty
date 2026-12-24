@@ -1,4 +1,8 @@
+mod still;
+
 use glam::{Mat4, Vec3};
+
+pub(crate) use still::settle_debris;
 
 use super::{RenderObject, StaticRuns};
 use crate::draw::batch::sort::{view_depth, TransparentOrder};
@@ -6,7 +10,7 @@ use crate::draw::batch::DrawItem;
 use crate::draw::proxy_volume;
 use crate::draw::visibility::{CameraCulls, ViewCull};
 use crate::gpu::draw_buffers::{push_palette, JointMatrix};
-use crate::lod::{packed_proxy, LodSelection};
+use crate::lod::{packed_motion, packed_proxy, LodSelection, STILL};
 use crate::motion::{track, MotionHistory};
 use crate::{InstanceData, Renderer};
 use rusty_scene::Scene;
@@ -79,9 +83,38 @@ impl Renderer {
             let at = (id, object, bounds);
             self.object_items(scene, at, (eye, outline), &mut history, &mut out);
         }
+        visible += self.ghost_solids(scene, (view, eye), &mut out);
+        if let Some(history) = history {
+            self.settle_shown(scene, (&retained, &kept.items), history, out.transparent);
+        }
         retained.statics = statics;
         self.keep_scene(scene.id(), retained);
         (culls, visible)
+    }
+
+    /// The objects of a piece that just left, fading out: still, and only for a camera whose
+    /// selection fades them.
+    fn ghost_solids(
+        &mut self,
+        scene: &Scene,
+        (view, eye): (&ViewCull, (Vec3, Vec3)),
+        out: &mut CameraSolids,
+    ) -> u32 {
+        let ghosts = self.stand_ins.take_ghosts(scene.id());
+        let mut drawn = 0;
+        for (id, object) in ghosts.iter().flatten() {
+            let outside = |(min, max): (Vec3, Vec3)| !view.frustum.intersects_aabb(min, max);
+            let unseen =
+                !self.camera_draws(object, view.mask) || object.bounds.is_some_and(outside);
+            if out.lod.fade(*id) == 0 || out.lod.hides(*id) || unseen || !object.resident {
+                continue;
+            }
+            drawn += 1;
+            let at = (*id, object, object.bounds);
+            self.object_items(scene, at, (eye, false), &mut None, out);
+        }
+        self.stand_ins.keep_ghosts(scene.id(), ghosts);
+        drawn
     }
 
     fn see_slots(&mut self, object: &RenderObject, share: Option<f32>) {
@@ -119,17 +152,25 @@ impl Renderer {
             let pose = (object.world, palette);
             track(history, id, pose, out.joints, &mut instance);
         }
+        let fade = out.lod.fade(id);
+        instance.motion = packed_motion(instance.motion, fade);
+        let still = self.keeps_look(scene, (id, object, palette), history.as_deref_mut());
         let depth = view_depth(centre, eye.0, eye.1);
         for slot in &object.slots {
-            let item = DrawItem {
+            let mut item = DrawItem {
                 key: crate::draw::batch::BatchKey {
                     bone_base,
+                    // A depth-only pipeline has no fragment stage to drop the pixels in.
+                    depth_only: slot.key.depth_only && fade == 0,
                     ..slot.key
                 },
                 instance,
                 depth,
                 outline,
             };
+            if still && slot.settles {
+                item.instance.proxy_volume |= STILL;
+            }
             match slot.transparent {
                 true => out.transparent.push((item, slot.order(depth))),
                 false => out.opaque.push(item),

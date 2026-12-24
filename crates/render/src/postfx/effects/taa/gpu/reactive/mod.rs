@@ -1,5 +1,7 @@
 mod coverage;
 mod scene;
+mod shown;
+mod still;
 mod viewmodel;
 
 use scene::{ball_frame, Ball, Stats};

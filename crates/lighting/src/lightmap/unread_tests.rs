@@ -1,4 +1,4 @@
-//! A gather split from its maps' averages, and the one level of a LOD Group a probe's rays see.
+//! A gather split from its maps' averages, and the levels of a LOD Group a bake's rays see.
 
 use std::cell::Cell;
 
@@ -7,7 +7,7 @@ use glam::Vec3;
 use super::run_tests::panel;
 use super::tests::settings;
 use super::*;
-use rusty_components::{LodGroupComponent, LodLevel, MaterialAsset};
+use rusty_components::{LodGroupComponent, LodLevel, MaterialAsset, ReceiveGi};
 use rusty_scene::test_levels::block;
 use rusty_scene::Scene;
 
@@ -34,6 +34,7 @@ fn prop() -> (Scene, u32, [u32; 2]) {
     let component = LodGroupComponent {
         levels: levels.map(of).to_vec(),
         size: 1.0,
+        ..Default::default()
     };
     scene.world.set_lod_group(group, Some(component));
     (scene, group, levels)
@@ -106,4 +107,20 @@ fn a_group_switched_off_hides_no_level() {
     let (mut scene, group, levels) = prop();
     scene.world.set_active(group, false);
     assert_eq!(entities(&scene), levels);
+}
+
+#[test]
+fn a_lightmap_bake_passes_over_a_coarser_level_the_probes_light() {
+    let (mut scene, group, [fine, coarse]) = prop();
+    let read = |scene: &Scene| -> Vec<u32> {
+        let read = BakeScene::gather(scene, &|_, _| None);
+        read.meshes.iter().map(|m| m.entity).collect()
+    };
+    assert_eq!(read(&scene), [fine, coarse], "each level has a lightmap");
+    for level in [fine, coarse] {
+        scene.world.mesh_mut(level).unwrap().receive_gi = ReceiveGi::LightProbes;
+    }
+    assert_eq!(read(&scene), [fine], "the finest still blocks the light");
+    scene.world.set_lod_group(group, None);
+    assert_eq!(read(&scene), [fine, coarse], "no group");
 }

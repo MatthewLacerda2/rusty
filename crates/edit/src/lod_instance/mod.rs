@@ -88,11 +88,17 @@ pub(crate) fn set_levels(scene: &mut Scene, group: u32, levels: Vec<Vec<u32>>, s
         .map(|(renderers, screen_height)| LodLevel {
             screen_height,
             renderers,
+            ..Default::default()
         })
         .collect();
-    scene
-        .world
-        .set_lod_group(group, Some(LodGroupComponent { levels, size }));
+    scene.world.set_lod_group(
+        group,
+        Some(LodGroupComponent {
+            levels,
+            size,
+            ..Default::default()
+        }),
+    );
 }
 
 pub(crate) fn lod0_size<'a>(asset: &ImportedAsset, lod0: impl Iterator<Item = &'a str>) -> f32 {

@@ -27,6 +27,7 @@ pub fn cut(dir: &Path) {
     let mut place = |name: String, at: Vec3| {
         let id = create_entity(&mut scene, &name, Some(Primitive::Box));
         scene.world.transform_mut(id).unwrap().position = at;
+        scene.world.set_static(id, true);
     };
     for (i, x) in BOXES.into_iter().enumerate() {
         place(format!("Box{i}"), Vec3::new(x, 0.0, 5.0));

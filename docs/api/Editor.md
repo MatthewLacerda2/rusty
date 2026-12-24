@@ -38,6 +38,9 @@ Unity's `EditorApplication` doesn't exist in a player: there `EnterPlay` and
 | `Editor.GetBackupPruning` | `()` | whether old scene backups are deleted |
 | `Editor.GetGameViewSize` | `()` | `{ mode, width, height, low_resolution }`: `mode` is `"Free"`, `"Aspect"` or `"Fixed"`, `width` and `height` the aspect's or the size's (absent for `"Free"`) |
 | `Editor.SplitScene` | `(path, cell)` | the world manifest's path, once it cut the scene file at `path` on a 3D grid of `cell` (a number, or an `{x, y, z}` table, in metres) and wrote its pieces, base and manifest beside it (*Splitting a scene for streaming*, below). Errors for a missing or unreadable scene and for a cell not finite and positive on every axis, writing nothing |
+| `Editor.BakeStandIns` | `(manifest, options?)` | how many stand-ins it wrote, once it baked each piece of the streamed world at `manifest` and listed them in it. `options` is `{budget, atlas}` (*Baking stand-ins*, below). Errors, writing nothing, for a manifest or piece that cannot be read and for an option out of range |
+| `Editor.BakeImpostor` | `(id, name, options?)` | the id of the entity showing `id`'s far picture, once it drew the object from eight sides and added the picture as its `LODGroup`'s last level; `nil`, changing nothing, without a GPU or software adapter. `options` is `{height, atlas}` (*A far picture of an object*, below). Errors in Play, for an object that shows no mesh or a skinned one or whose `LODGroup`s are several under it, a name that is not letters, digits, `_` and `-`, and an option out of range |
+| `Editor.BakeRayMesh` | `(id, name, options?)` | the id of the entity that names the shape, once it wrote a simple trunk and crown in `id`'s bounds for rays to hit in its place (*A shape for rays to hit*, below). `options` is `{fill}`. Errors in Play, for an object that shows no mesh or a skinned one or whose `LODGroup`s are several under it, a name that is not letters, digits, `_` and `-`, and an option out of range |
 
 ### Scene-view gizmos
 
@@ -322,9 +325,128 @@ Editor.SplitScene("scenes/city.scene", { x = 64, y = 16, z = 64 }) -- floors of 
   (signed cell indices: the cell from `(x·cell.x, y·cell.y, z·cell.z)` up) and
   `<scene>.world.json`. A split overwrites the files of an earlier one, and leaves an
   earlier one's pieces it no longer writes (another cell size) in place.
+- The manifest it writes lists **no stand-ins**: a new cut needs a new bake
+  (*Baking stand-ins*, below).
 - Each piece keeps the scene's settings and only the library materials and meshes its
   objects use; the base keeps the whole library. Lightmaps and occlusion culling are not
   carried: generate lighting again on the streamed world. A reference between two files (a joint, an LOD
   group naming an object cut elsewhere, or held there only as a pivot) is not written, as
   across any two scenes, and the console warns once per reference.
 
+### Baking stand-ins
+
+A streamed world's far pieces are absent until it has
+[stand-ins](Streaming.md#stand-ins). `Editor.BakeStandIns(manifest, options?)` bakes one for
+each piece the manifest lists, saves it as `<piece>.scene.hlod` beside the piece and rewrites
+the manifest to name it. The manifest's path is read as `Streaming.Open` reads it: absolute or
+relative to the project root, with its files inside the project.
+
+```lua no-run
+Editor.SplitScene("assets/scenes/city.scene", 64)
+Editor.BakeStandIns("assets/scenes/city.world.json")                          -- 128
+Editor.BakeStandIns("assets/scenes/city.world.json", { budget = 0.05, atlas = 512 })
+```
+
+| Option | Default | What it is |
+|---|---|---|
+| `budget` | 0.02 | the share of a piece's triangles its stand-in keeps, 0 to 1, never under 12 |
+| `atlas` | 256 | the atlas's side in texels, a whole number from 32 to 4096, rounded up to a power of two |
+
+- **It reads the piece files**, not the open World, so save and cut first. It works in edit
+  mode and in Play; a world already open keeps what it read at `Streaming.Open`.
+- **Only Static objects are merged** ([`Scene.SetStatic`](Scene.md)): active, visible,
+  unskinned meshes, an `LODGroup` at its finest level. What can move is absent from the far
+  view. A piece that shows none gets no stand-in: no file, and no `stand_in` in the manifest.
+- **It removes what no longer stands for anything**: the `.hlod` file of a listed piece that
+  now shows nothing, and those of an earlier cut's cells (`<world>_<x>_<y>_<z>.scene.hlod`
+  beside the manifest) that the manifest no longer lists.
+- **A piece that cannot be read or baked fails the whole bake**, which leaves the world as it
+  was. The same pieces and options give the same bytes.
+- **Bake again after any change** to a piece or its materials: nothing notices a stale one.
+- It runs on the calling thread and returns when done. A surface shader is drawn on a headless
+  renderer; with no GPU or software adapter it bakes as its material's own colours, and the
+  console says so.
+- A world under `assets/` ships its stand-ins with `make export`.
+
+## A far picture of an object
+
+`Editor.BakeImpostor(id, name, options?)` draws an object from eight directions around it and
+adds the pictures as the last level of its [`LODGroup`](LODGroup.md): far away, a tree is one
+flat card that shows the side nearest to the camera. It returns the picture's entity, a child of
+the entity with the `LODGroup`, named `Impostor`, or `nil`, changing nothing, without a GPU or software adapter.
+
+```lua no-run
+local oak = Scene.Instantiate("assets/models/oak.glb")
+Editor.BakeImpostor(oak, "oak")                                  -- takes over under 10% of the screen
+Editor.BakeImpostor(oak, "oak", { height = 0.15, atlas = 2048 }) -- again: replaces the first
+Scene.SavePrefab(oak, "assets/prefabs/oak.prefab")               -- every copy shares the one picture
+```
+
+| Option | Default | What it is |
+|---|---|---|
+| `height` | the last level's threshold, or 0.1 where that is 0 | the screen height under which the picture shows, over 0 and at most the threshold of the level before the last |
+| `atlas` | 1024 | the side in texels of the image holding all eight, a whole number from 128 to 4096, rounded up to a power of two |
+
+- **What is drawn** is the group's finest level, or without an `LODGroup` every mesh under
+  `id`, which then gets a group with them as its first level. An imported file's root has its group
+  on a child (`oak.glb` with `Oak_LOD0` and `Oak_LOD1`): that one is used when it holds all the
+  file shows. With several groups under `id`, or meshes beside one, it is refused: bake each
+  group by its id. The object's own rotation and scale do not
+  matter: the picture is taken upright, and follows the object. The picture's own level has
+  threshold 0, so it is never culled by size; `LODGroup.SetLevelHeight` changes that, and
+  `LODGroup.SetFadeMode(id, "CrossFade")` fades it in.
+- **What it writes:** `assets/impostors/<name>.glb` (the card's mesh),
+  `<name>_base_color.png` and `<name>_normal.png` beside it, the shader `impostor`
+  ([`Shader`](Shader.md)) and the library material `<name>_impostor`. `make export` ships
+  them. The same object and options give the same bytes on one adapter and driver.
+- **It keeps** the base colour, the shape and the normals, so the sun's side is right at any
+  hour. Metallic and roughness are one number each, averaged over what the pictures show, maps
+  included. Specular and light through a leaf (`Material.SetTransmission`) are the object's
+  materials' own numbers averaged by area, their maps left out. Emission, and what a surface
+  shader does to the colour, are not kept.
+- **It takes from the object's meshes** their layer, Static where all of them are, and Cast
+  Shadows `Off` where most of their area has it. A `"ShadowsOnly"` mesh in the finest level is
+  not in the picture, but the picture then casts for it, whatever the others have.
+- **In baked light** it reads the light probes (its `receive_gi` is `"LightProbes"`), and
+  Generate Lighting leaves it out of the lightmaps' rays: the object's own mesh stands for it.
+  A copy you instantiate yourself has the default, `"Lightmaps"`; set it the same way on a static one.
+- **It takes no shadow** (`receive_shadows` is off on its material): the card stands in the
+  middle of the object, where the object's own shadow falls. It casts one, turned to face each light.
+- **Its limits.** It shows the nearest of the eight pictures and does not blend between them, so
+  it changes at once as the camera goes round. It stands upright: from straight above it is seen edge
+  on, and under a light straight above its shadow is a line. It does not sway, unless its
+  material wears a shader with `plant_sway` after `impostor`; baking again keeps that shader and its
+  parameters, and writes the material's other fields anew.
+- **Copies draw together** when they share the mesh and the material: place a prefab, or
+  `Scene.Instantiate("assets/impostors/oak.glb::oak")` with `Material.Set(id, "oak_impostor")`.
+- Edit mode only. An object with no visible mesh, or with a skinned one, is refused. Bake again
+  after any change to the object: nothing notices a stale picture.
+
+## A shape for rays to hit
+
+`Editor.BakeRayMesh(id, name, options?)` makes a tree's *Ray mesh* ([`Mesh`](Mesh.md)) from the tree
+itself: a round crown and a six-sided trunk, 92 triangles, in the average colour of its leaves. It
+returns the entity it set it on.
+
+```lua no-run
+local oak = Scene.Instantiate("assets/models/oak.glb")
+Editor.BakeRayMesh(oak, "oak")                    -- the crown at 0.85 of the leaves' size
+Editor.BakeRayMesh(oak, "oak", { fill = 0.7 })    -- again: a sparser tree
+Scene.SavePrefab(oak, "assets/prefabs/oak.prefab") -- every copy shares the one shape
+```
+
+- **What it reads** is the finest level of the object's `LODGroup`, or every mesh under `id`, as
+  `Editor.BakeImpostor` does. Leaves are what a `Cutout` material draws and wood is the rest. The crown
+  is an ellipsoid in the leaves' bounds, `fill` of them each way (over 0 and at most 1, default 0.85: light
+  passes between the leaves). The trunk is as wide as the wood below the crown and ends inside it. With no
+  `Cutout` material the crown stands for all of the object, and there is no trunk.
+- **The colour** is the leaves' base colour averaged by area, over the texels their maps keep. What a
+  surface shader does to it is not read. No GPU is needed.
+- **It is set on** the first mesh that draws wood, else the first there is, and a shape an earlier bake
+  set on another of the object's meshes (those of its `LODGroup`, or all under `id`) is taken off. One
+  you named yourself stays. The object's other meshes are hit as before.
+- **It writes** `assets/ray_meshes/<name>.glb`, which `make export` ships. A copy placed by hand names it
+  with `Mesh.SetRayMesh(id, "assets/ray_meshes/oak.glb::oak")` and takes `Mesh.SetRayMeshColor`.
+- Edit mode only. Bake again after any change to the object: nothing notices a stale shape.
+  When the bake picks another mesh than the last one did, make the copies again: theirs still name the
+  shape on the old mesh.

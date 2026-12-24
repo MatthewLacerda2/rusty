@@ -40,8 +40,12 @@ impl MeshHandles {
         self.uploads
     }
 
+    pub(crate) fn uploaded_at(&self, handle: MeshHandle) -> u64 {
+        self.ids[handle.0 as usize].1
+    }
+
     pub(crate) fn uploaded_since(&self, handle: MeshHandle, seen: u64) -> bool {
-        self.ids[handle.0 as usize].1 > seen
+        self.uploaded_at(handle) > seen
     }
 }
 

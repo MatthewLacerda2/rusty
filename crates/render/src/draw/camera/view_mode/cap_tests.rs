@@ -41,10 +41,10 @@ fn shaders(dir: &std::path::Path, out: &mut Vec<(std::path::PathBuf, String)>) {
 
 #[test]
 fn the_packed_level_shift_and_mask_are_the_rust_packing() {
-    use crate::lod::LEVEL_SHIFT;
+    use crate::lod::{LEVEL_SHIFT, STILL};
     let at = rusty_core::project::checkout().join("engine/shaders/forward/bindings.wgsl");
     let wgsl = std::fs::read_to_string(&at).unwrap_or_else(|e| panic!("{}: {e}", at.display()));
-    let mask = format!("0x{:08X}u", (1u32 << LEVEL_SHIFT) - 1);
+    let mask = format!("0x{:08X}u", STILL - 1);
     assert!(
         wgsl.contains(&format!("packed & {mask}")),
         "bindings.wgsl lacks the mask {mask}"
@@ -52,6 +52,10 @@ fn the_packed_level_shift_and_mask_are_the_rust_packing() {
     assert!(
         wgsl.contains(&format!("packed >> {LEVEL_SHIFT}u")),
         "bindings.wgsl lacks the shift"
+    );
+    assert!(
+        wgsl.contains(&format!("(packed & 0x{STILL:08X}u) != 0u")),
+        "bindings.wgsl's stands_still lacks the bit"
     );
 }
 
@@ -75,15 +79,18 @@ fn only_the_masking_helpers_read_the_packed_proxy_value_raw() {
     for (path, text) in &all {
         for (n, line) in text.lines().enumerate() {
             let raw = line.contains("instance.z") || line.contains(".proxy_volume");
-            let helper = line.contains("proxy_volume_of(") || line.contains("lod_level_of(");
+            let helpers = ["proxy_volume_of(", "lod_level_of(", "stands_still("];
+            let helper = helpers.iter().any(|h| line.contains(h));
             // The two helpers' own declarations and the readers that hand the raw value
             // to a function that masks it (`proxy_irradiance`, `probe_irradiance`).
             let handed = line.contains("proxy_irradiance(") || line.contains("probe_irradiance(");
             let decl = line.contains("proxy_volume: u32") || line.contains("fn proxy_volume_of");
             // The vertex stage's copy into `VertexOutput::instance`: the fragment readers mask it.
             let carried = line.contains("out.instance = ");
+            // A clump of grass sits where an instance would, in two of them.
+            let clump = line.contains("words[");
             let bare = line.trim_start().starts_with("//");
-            if raw && !helper && !handed && !decl && !carried && !bare {
+            if raw && !helper && !handed && !decl && !carried && !clump && !bare {
                 panic!(
                     "{}:{}: reads the packed proxy value raw: {}",
                     path.display(),

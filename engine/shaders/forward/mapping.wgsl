@@ -22,6 +22,8 @@ struct MapCoords {
     dx: vec2<f32>,
     dy: vec2<f32>,
     bend: f32,
+    // Signs of Triplanar's x and z u, and y v.
+    flip: vec3<f32>,
 };
 
 fn displaced() -> bool {
@@ -52,12 +54,22 @@ fn coords(uv: vec2<f32>, position: vec3<f32>, normal: vec3<f32>) -> MapCoords {
     return coords_with(material_mapping(), uv, position, normal);
 }
 
-// Takes derivatives. `world_scale` is repeats per metre. Triplanar's projections (zy, xz, xy)
-// are Golus's, which `whiteout` expects; UV0 and Planar weigh Y alone.
+// Turns within the repeat, for `Clamp` and `Mirror`.
+fn turned(t: f32, sign: f32) -> f32 {
+    return select(t, 1.0 - t, sign < 0.0);
+}
+
+// Takes derivatives. `world_scale` is repeats per metre; `normal` is the mesh's own.
 fn coords_with(m: Mapping, uv: vec2<f32>, position: vec3<f32>, normal: vec3<f32>) -> MapCoords {
     var c: MapCoords;
     let p = position * m.world_scale;
     c.uv = select(tile_with(m, p.xz), tile_with(m, uv), m.uv_mapping == UV0);
+    c.flip = vec3<f32>(1.0);
+    if (m.uv_mapping == TRIPLANAR) {
+        c.flip = select(vec3<f32>(1.0), vec3<f32>(-1.0), normal < vec3<f32>(0.0));
+        c.flip.x = -c.flip.x;
+        c.uv.y = turned(c.uv.y, c.flip.y);
+    }
     c.x = c.uv;
     c.y = c.uv;
     c.z = c.uv;
@@ -67,8 +79,10 @@ fn coords_with(m: Mapping, uv: vec2<f32>, position: vec3<f32>, normal: vec3<f32>
     c.dy = dpdy(c.uv);
     c.bend = 0.0;
     if (m.uv_mapping == TRIPLANAR) {
-        c.x = tile_with(m, p.zy);
-        c.z = tile_with(m, p.xy);
+        let x = tile_with(m, p.zy);
+        let z = tile_with(m, p.xy);
+        c.x = vec2<f32>(turned(x.x, c.flip.x), turned(x.y, -1.0));
+        c.z = vec2<f32>(turned(z.x, c.flip.z), turned(z.y, -1.0));
         let w = pow(max(abs(normal), vec3<f32>(1e-4)), vec3<f32>(m.blend_sharpness));
         c.weights = w / max(w.x + w.y + w.z, 1e-4);
     }
@@ -98,9 +112,8 @@ fn lookup(t: texture_2d<f32>, s: sampler, uv: vec2<f32>) -> vec4<f32> {
     return textureSampleBias(t, s, uv, bias);
 }
 
-// Explicit gradients only where the bend is above 0: some GPUs drop anisotropy on them
-// (lavapipe) and shimmer at grazing angles. The bend is per pixel, so only `textureSampleGrad`
-// may sit in its branch.
+// Explicit gradients only where the bend is above 0: some GPUs (lavapipe) drop anisotropy on
+// them and shimmer at grazing angles. Only `textureSampleGrad` may sit in this per-pixel branch.
 fn lookup_uv(t: texture_2d<f32>, s: sampler, c: MapCoords) -> vec4<f32> {
     let implicit = lookup(t, s, c.uv);
     if (c.bend <= 0.0) {
@@ -200,12 +213,12 @@ fn sample_normal(t: texture_2d<f32>, s: sampler, c: MapCoords, n: vec3<f32>, tan
         lengths = vec3<f32>(stored_length(stored_x), lengths.y, stored_length(stored_z));
         w = c.weights;
     }
-    return NormalSample(whiteout(tx, ty, tz, w, n), dot(lengths, w));
+    return NormalSample(whiteout(tx, ty, tz, w, n, c.flip), dot(lengths, w));
 }
 
-fn whiteout(tx: vec3<f32>, ty: vec3<f32>, tz: vec3<f32>, w: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
-    let nx = vec3<f32>(tx.xy + n.zy, abs(tx.z) * n.x);
-    let ny = vec3<f32>(ty.xy + n.xz, abs(ty.z) * n.y);
-    let nz = vec3<f32>(tz.xy + n.xy, abs(tz.z) * n.z);
+fn whiteout(tx: vec3<f32>, ty: vec3<f32>, tz: vec3<f32>, w: vec3<f32>, n: vec3<f32>, flip: vec3<f32>) -> vec3<f32> {
+    let nx = vec3<f32>(tx.xy * vec2<f32>(flip.x, 1.0) + n.zy, abs(tx.z) * n.x);
+    let ny = vec3<f32>(ty.xy * vec2<f32>(1.0, -flip.y) + n.xz, abs(ty.z) * n.y);
+    let nz = vec3<f32>(tz.xy * vec2<f32>(flip.z, 1.0) + n.xy, abs(tz.z) * n.z);
     return normalize(nx.zyx * w.x + ny.xzy * w.y + nz.xyz * w.z);
 }

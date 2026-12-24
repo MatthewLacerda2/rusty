@@ -30,7 +30,7 @@ impl SurfaceShaders {
         let compile = move || {
             for name in names {
                 let built = builder.build(&device, &name);
-                if let Some((pipelines, _)) = built.as_ref().ok().filter(|_| warm) {
+                if let Some((pipelines, ..)) = built.as_ref().ok().filter(|_| warm) {
                     SurfacePipelines::facing_lazies(pipelines).for_each(|p| _ = p.get());
                 }
                 if tx.send((name, built)).is_err() {

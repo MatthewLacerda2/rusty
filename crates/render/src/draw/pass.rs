@@ -50,6 +50,7 @@ pub(crate) struct ScenePassFrame {
     pub screen_space: bool,
     pub culled: Option<Culled>,
     pub floored: bool,
+    pub stand_ins: Vec<(usize, u8)>,
 }
 
 impl ScenePassFrame {
@@ -109,6 +110,7 @@ impl Renderer {
         counters.velocity_passes += u32::from(velocity);
         counters.primed_passes += u32::from(primed);
         counters.count_forward(solid_batches.iter(), primed);
+        counters.count_forward(solid_batches.grass.batches.iter(), false);
         counters.ssr_surface_passes += u32::from(frame.surface(view).is_some());
     }
 
@@ -150,6 +152,8 @@ impl Renderer {
         render_pass.set_bind_group(groups::SCENE, scene, &[]);
         let solids = (solid_batches, frame.culled.as_ref());
         self.draw_solids(&mut render_pass, solids, solid_pass);
+        let targets = (velocity.is_some(), surface);
+        (self.stand_ins).draw(&mut render_pass, &frame.stand_ins, targets);
 
         if clear.flags == ClearFlags::Skybox {
             let (sky, globals) = (&self.skybox_renderer, &self.global_bind_group);

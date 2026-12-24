@@ -118,6 +118,7 @@ case-insensitive: `Mesh` (aliases `MeshFilter`, `MeshRenderer`), `Light`, `Anima
 `ContentSizeFitter`), `Joint` (aliases `FixedJoint`, `HingeJoint`,
 `CharacterJoint` — all add a default `Fixed` joint; set its kind with
 `Joint.SetKind`), `CharacterController` (alias `Character`), `LODGroup` (alias `LOD`),
+`GrassRenderer` (alias `Grass`),
 `LightProbeProxyVolume` (aliases `ProxyVolume`, `LPPV`), `Trail` (alias `TrailRenderer`),
 `Line` (alias `LineRenderer`).
 Each is added with the inspector's default values; adding an

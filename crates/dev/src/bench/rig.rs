@@ -40,6 +40,8 @@ pub fn soldier() -> MeshComponent {
         cast_shadows: Default::default(),
         scale_in_lightmap: 1.0,
         receive_gi: Default::default(),
+        ray_mesh: None,
+        ray_mesh_color: [1.0; 3],
         vertices: vertices.into(),
         indices: indices.into(),
         ranges: Vec::new(),

@@ -29,6 +29,7 @@ mod object;
 mod occlusion;
 #[cfg(test)]
 mod priority_gpu_tests;
+mod ray_meshes;
 pub(crate) mod records;
 #[cfg(test)]
 mod records_gpu_tests;
@@ -45,12 +46,15 @@ mod table;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) use casters::CasterIndex;
-pub(crate) use draw::CameraSolids;
+pub(crate) use draw::{settle_debris, CameraSolids};
+#[cfg(test)]
+pub(crate) use fixture::frame as fixture_frame;
 pub(crate) use handles::{MeshHandle, MeshHandles};
 pub(crate) use object::{RenderObject, SlotDraw};
 #[cfg(test)]
 pub(crate) use occlusion::fixture as occlusion_fixture;
 pub(crate) use occlusion::{OcclusionBinding, Rows};
+pub(crate) use ray_meshes::{mesh_id as ray_mesh_id, RayMesh, RayMeshes, Shape as RayShape};
 pub(crate) use records::{MaterialRecords, Variant};
 pub(crate) use statics::{Poses, Seen, StaticRun, StaticRuns};
 pub(crate) use table::{ObjectTable, SlotTable, Slotted};
@@ -81,6 +85,11 @@ pub(crate) struct Retained {
 impl Retained {
     pub(crate) fn touch(&mut self) {
         self.inputs += 1;
+    }
+
+    /// Moves with every [`Self::touch`].
+    pub(crate) fn inputs(&self) -> u64 {
+        self.inputs
     }
 
     fn take(&mut self, id: SceneId) -> RenderScene {
@@ -171,6 +180,7 @@ pub(crate) struct RenderScene {
     statics: statics::Statics,
     library_meshes: Vec<String>,
     pub(crate) rays: crate::rays::RayTree,
+    pub(crate) ray_meshes: RayMeshes,
     /// The objects that are not static: the moving ray top's candidates.
     dynamic: BTreeSet<u32>,
 }
@@ -181,9 +191,23 @@ impl RenderScene {
         self.order.values().map(|&id| (id, &self.objects[&id]))
     }
 
+    pub(crate) fn object(&self, id: u32) -> Option<&RenderObject> {
+        self.objects.get(&id)
+    }
+
     /// The objects that are not static, by id.
     pub(crate) fn dynamic_objects(&self) -> impl Iterator<Item = (u32, &RenderObject)> {
         self.dynamic.iter().map(|&id| (id, &self.objects[&id]))
+    }
+
+    fn take_departed(&mut self, scene: &Scene, ids: &[u32]) -> Vec<(u32, RenderObject)> {
+        let departed = ids.iter().filter(|&&id| !scene.world.contains(id));
+        let departed = departed.filter_map(|&id| {
+            let object = self.objects.get(&id).filter(|o| !o.palette)?.clone();
+            self.set(id, None);
+            Some((id, object))
+        });
+        departed.collect()
     }
 
     fn set(&mut self, id: u32, object: Option<RenderObject>) {
@@ -197,6 +221,7 @@ impl RenderScene {
             false => self.dynamic.remove(&id),
         };
         self.casters.count(old.as_ref(), object.as_ref());
+        self.ray_meshes.count(old.as_ref(), object.as_ref());
         if let Some(old) = old {
             self.order.remove(&old.seq);
             self.forget_casting(id, &old);
@@ -244,6 +269,7 @@ impl RenderScene {
         self.casters = casters::Gathering::default();
         self.statics = statics::Statics::default();
         self.rays = crate::rays::RayTree::default();
+        self.ray_meshes = RayMeshes::default();
     }
 
     fn forget_casting(&mut self, id: u32, object: &RenderObject) {

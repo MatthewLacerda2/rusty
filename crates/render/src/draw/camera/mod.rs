@@ -110,7 +110,7 @@ impl<'a> CameraCtx<'a> {
             ssil,
             surface_cache,
             volumetric,
-            lod: LodSelection::for_view(scene, cam, stack.view_mode),
+            lod: LodSelection::for_view(scene, cam, stack.view_mode, stack.output.is_some()),
             uniform,
             clusters,
             solids: SolidResources::default(),
@@ -145,7 +145,7 @@ fn uniform(
         inv_view_proj: view_proj.inverse().to_cols_array(),
         ssr,
         ssil: [ssil, surface_cache, 0.0, 0.0],
-        lod: [shared.taa.mip_bias, 0.0, 0.0, 0.0],
+        lod: [shared.taa.mip_bias, shared.taa.pattern_shift, 0.0, 0.0],
         volumetric: VolumetricPlan::camera_slot(plan),
         view: [stack.view_mode.shader_id(), 0, 0, 0],
     }

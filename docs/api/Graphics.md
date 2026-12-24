@@ -446,7 +446,7 @@ colour. A surface with a lightmap sends what its page holds, the lamps baked int
 included. Point, spot and area lights that are not baked send nothing yet, nor does light
 that bounced twice. A ray that meets nothing brings the scene's ambient from that direction,
 so an open floor keeps the ambient it would take anyway. Only opaque, **static** objects are
-hit, whatever SSR's *Mixed* tracing hits. The rays go through the GPU's ray tracing hardware
+hit, whatever SSR's *Mixed* tracing hits, and a static tree by its *Ray mesh* ([`Mesh`](Mesh.md)). The rays go through the GPU's ray tracing hardware
 where it has it, else through a shader, to the same light. A wall thinner than a patch can leak:
 the floor on either side of it shares patches.
 
@@ -644,7 +644,8 @@ once and written after the ones already held, and the tree's buffers grown when 
 out of room, rarely, as each growth leaves half again as much (`ray_tree_growths`); the
 static objects' tree is never rebuilt or uploaded again for it. A skinned mesh,
 a material whose vertices move (wind, a vertex offset), a `Transparent` or `Cutout`
-material, a trail and particles are never hit. A moving object's ray hit is shaded as a
+material, a trail and particles are never hit, but a mesh that names a *Ray mesh*
+([`Mesh`](Mesh.md)) is hit as that shape, whatever its materials. A moving object's ray hit is shaded as a
 static one's, and also shadows a ray hit's directional light. The resolve's history
 follows the reflecting surface, not what it reflects, so under `"PBRAccumulation"` a fast
 mover's reflection may trail. On the RTX 2060, `games/lab`'s moving objects add
@@ -1158,11 +1159,45 @@ is behind it itself, writes 1), an additive one how much it brightened the pixel
 (the largest channel of what it added, tonemapped by `x / (1 + x)`: an
 approximation of FSR2's `GenerateReactiveMask`, which tonemaps the colour before
 and after compositing, where the pass can't read what is under it), a multiplying
-one how much it can darken it; all capped at FSR2's 0.9. `Material.SetReactive` and
+one how much it can darken it; all capped at FSR2's 0.9.
+
+**A still translucent is not** (#2973): under `Auto` a mesh that looks as it did last
+frame keeps its history, as `Off` does, so calm water and still glass do not shimmer
+(at alpha 0.85 the mask would throw most of the history away each frame). It is still
+when all of these hold, read on the CPU from the object and its material, never from pixels:
+
+- neither the mesh (its pose, its bones, its vertices) nor the **camera's position**
+  changed since the last frame. A camera that only turns or zooms counts as still; one
+  that travels slides the surface over what is behind it, whose motion the history
+  follows, so it would smear;
+- nothing of its material changed: a script scrolling its offset, fading its alpha or
+  driving a shader param makes it reactive on the frames it writes;
+- its surface shader does not read game time (`uv_scroll`, `vertex_waves`, `pulse_glow`,
+  … do, even at speed 0, so water that scrolls or waves stays reactive), and it shows no
+  render texture;
+- where it refracts or absorbs, nothing solid moved that could show through it (tested by
+  bounds, so a mover close beside it can count);
+- where it traces SSR (`receive_ssr`, with SSR running), nothing solid in view moved, came or
+  went, wherever it is on screen: the reflection may show it. Under `"Mixed"` tracing with
+  `trace_dynamic_objects`, a moving object the rays can hit counts out of view too. So a
+  reflecting pool calms once nothing around it moves;
+- where an overlay camera (`DepthOnly`: a viewmodel) draws it, no camera under that one
+  moved at all, a turn or a zoom included. One that refracts or absorbs there shows what
+  those cameras drew, so it is reactive too while anything they draw moves, wherever it is
+  on screen, or while they draw a particle, a ribbon, a world canvas or a translucent
+  that is not still.
+
+What moves behind a plain blended pane does not count: the pane keeps its history there
+as `Off` does. One that writes its own motion is reactive as before, and so are particles
+(mesh ones too) and ribbons.
+
+`Material.SetReactive` and
 `Particles.SetReactive` (`Auto`, the default; `Off`; `Full`, 0.9) override it,
 where the draw shows (a `Full` sprite's transparent corners stay as `Off`): `Off`
-for a large still window, whose jittered edges would otherwise shimmer, `Full` for
-a fast effect. Ribbons are always `Auto`. A translucent drawn by a lower camera of
+for a surface that should keep its history while it or the camera moves, `Full` for
+a fast effect. A level of an [`LODGroup`](LODGroup.md) in the middle of a cross-fade
+writes nothing, still or moving and whatever its material's setting: the history is what
+blends the fade's pattern. Ribbons are always `Auto`. A translucent drawn by a lower camera of
 the stack never makes a higher camera's surface reactive (a window behind a
 viewmodel's gun), even under the higher camera's own translucents (a muzzle flash
 over the gun): a pixel keeps the topmost camera's reactivity, so a lower camera's

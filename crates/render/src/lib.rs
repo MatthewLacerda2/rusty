@@ -11,6 +11,7 @@ pub(crate) mod decals;
 mod draw;
 mod frustum;
 pub mod gpu;
+pub(crate) mod grass;
 pub mod ibl;
 pub mod interpolate;
 pub(crate) mod lod;
@@ -105,6 +106,7 @@ pub struct Renderer {
     clusters: clusters::ClusterBuffers,
     pub(crate) lightmaps: gpu::lightmaps::Lightmaps,
     draw_buffers: gpu::draw_buffers::DrawBuffers,
+    grass: grass::Grass,
     hiz: passes::hiz::HiZ,
     proxy_volumes: draw::proxy_volume::ProxyVolumes,
     unbaked: clusters::UnbakedNote,
@@ -162,6 +164,8 @@ pub struct Renderer {
     particle_renderer: particles::ParticleRenderer,
 
     ribbon_renderer: passes::ribbons::RibbonRenderer,
+
+    stand_ins: passes::stand_ins::StandIns,
 
     ui_renderer: ui::UiRenderer,
 

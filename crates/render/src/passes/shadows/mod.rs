@@ -21,7 +21,7 @@ use clips::Clip;
 use glam::Mat4;
 
 pub(crate) use casters::{shadow_runs, ShadowRun};
-pub(crate) use clips::{depth_only, moves, slot_clip, CasterClip, Cutout};
+pub(crate) use clips::{depth_only, dithered_clip, moves, slot_clip, CasterClip, Cutout};
 #[cfg(test)]
 pub(crate) use layouts::{caster_entries, light_entries};
 pub(crate) use setup::{depth_pipeline, lazy_depth_pipeline};
@@ -60,6 +60,7 @@ pub struct ShadowRenderer {
 
     static_casters: CasterBuffer,
     dynamic_casters: CasterBuffer,
+    grass_casters: CasterBuffer,
     pub(crate) drawn: Vec<(u32, u32)>,
     pub(crate) culls: ShadowCulls,
     pub(crate) instancing: bool,
@@ -100,6 +101,7 @@ impl ShadowRenderer {
         let ([pipeline, clip_pipeline], twins) = Self::create_pipelines(device, layouts, shader);
         let static_casters = CasterBuffer::new(device, &entity_layout);
         let dynamic_casters = CasterBuffer::new(device, &entity_layout);
+        let grass_casters = CasterBuffer::new(device, &entity_layout);
         let atlas_layouts = [&global_layout, &entity_layout];
         let atlas = ShadowAtlas::new(device, atlas_layouts, &time_buffer, atlas_shader);
 
@@ -123,6 +125,7 @@ impl ShadowRenderer {
             entity_layout,
             static_casters,
             dynamic_casters,
+            grass_casters,
             drawn: Vec::new(),
             culls: ShadowCulls::default(),
             instancing: true,
@@ -177,13 +180,23 @@ impl ShadowRenderer {
             .any(|baked| baked.map(|(k, _, _)| k) != Some(key))
     }
 
+    #[cfg(test)]
+    pub(crate) fn first_cascade(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> Vec<f32> {
+        let size = (Self::CASCADE_SIZE, Self::CASCADE_SIZE);
+        let map = &self.active_texture;
+        let bytes = crate::readback::read_texture_bytes(device, queue, map, size, 4);
+        bytemuck::pod_collect_to_vec(&bytes)
+    }
+
     pub fn invalidate_static_cache(&mut self) {
         self.static_cache = [None; MAX_CASCADES];
         self.atlas.invalidate();
     }
 
-    pub fn set_time(&self, queue: &wgpu::Queue, time: f32) {
+    /// The camera the shadows are for, not the light.
+    pub fn set_view(&self, queue: &wgpu::Queue, eye: glam::Vec3, time: f32) {
         let uniform = CameraUniform {
+            camera_pos: eye.to_array(),
             time,
             ..bytemuck::Zeroable::zeroed()
         };

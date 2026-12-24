@@ -4,7 +4,7 @@ mod meta;
 mod postfx;
 pub(crate) mod ui;
 mod uv;
-mod vertex;
+pub(crate) mod vertex;
 
 use std::fmt::Write as _;
 
@@ -25,7 +25,7 @@ const SURFACE_RETURN: &str =
 
 /// Shadows `in` with the facing-corrected normal the surface is shaded with, so a rim on
 /// a two-sided face seen from behind belongs to the face the viewer sees.
-const FACED_IN: &str = "{\n        var in = in;\n        in.world_normal = geometric;\n        ";
+const FACED_IN: &str = "{\n        projection_normal = normalize(in.world_normal);\n        var in = in;\n        in.world_normal = geometric;\n        ";
 
 pub fn assemble(recipe: &ShaderRecipe, surface_base: &str) -> Result<String, String> {
     assemble_with_params(recipe, surface_base).map(|(wgsl, _)| wgsl)

@@ -26,6 +26,7 @@ impl ShadowRenderer {
         }
         self.copy_static_layers(encoder);
         self.draw_dynamics(encoder, frame, lod);
+        self.draw_grass(encoder, frame);
     }
 
     /// A capture fits its cascades to a face no later frame looks through, so its statics go

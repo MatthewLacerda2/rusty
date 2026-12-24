@@ -3,6 +3,8 @@
 //! (and `RecordTraits` if a pass is decided by it, or `records::record_free` if read alone),
 //! and add its row to `uniform_layout_tests::draw`.
 
+use super::InstanceData;
+
 /// Mirrors `DrawUniforms` in `engine/shaders/forward/bindings.wgsl`: change both together.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -10,7 +12,25 @@ pub(crate) struct DrawUniform {
     pub model_matrix: [f32; 16],
     pub bone_base: u32,
     pub material: u32,
-    pub _pad: [u32; 2],
+    /// 1: its instances are clumps of grass.
+    pub clumps: u32,
+    pub _pad: u32,
+    pub clump_shared: InstanceData,
+    pub clump_thin: crate::grass::thin::Thin,
+}
+
+impl DrawUniform {
+    pub(crate) fn new(model: glam::Mat4, bone_base: u32, material: u32) -> Self {
+        Self {
+            model_matrix: model.to_cols_array(),
+            bone_base,
+            material,
+            clumps: 0,
+            _pad: 0,
+            clump_shared: InstanceData::IDENTITY,
+            clump_thin: Default::default(),
+        }
+    }
 }
 
 #[repr(C)]

@@ -11,9 +11,11 @@ use serde_json::Value;
 mod audio;
 mod blend;
 mod fbx;
+mod impostor;
 mod lighting;
 mod scene;
 mod shaders;
+mod stand_ins;
 mod textures;
 
 const CACHE: &str = "assets/generated/imported";
