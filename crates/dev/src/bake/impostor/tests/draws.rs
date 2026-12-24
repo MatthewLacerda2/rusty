@@ -31,12 +31,12 @@ fn gpu_baking_twice_writes_the_same_bytes_and_one_level() {
     let named = Named::new("twice");
     let mut scene = dark();
     let root = tree(&mut scene);
+    let library = scene.materials.len();
     let Some((_, first)) = baked(&mut scene, root, &named) else {
         return;
     };
     let once = named.bytes();
-    let library = scene.materials.len();
-    assert_eq!(library, 3, "the trunk's, the crown's and the picture's");
+    assert_eq!(scene.materials.len(), library + 1, "the picture's alone");
     assert!(!scene.world.has_collider(first));
     let (_, second) = baked(&mut scene, root, &named).unwrap();
     assert!(once == named.bytes());

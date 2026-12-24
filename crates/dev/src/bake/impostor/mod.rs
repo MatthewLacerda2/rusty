@@ -96,8 +96,10 @@ pub fn bake_impostor(
     let label = Some("Impostor");
     let picture =
         rusty_edit::authoring::instantiate_imported(scene, &mesh, &asset, name, label, at)?;
-    let material = MaterialComponent::new(key);
-    scene.world.set_material(picture, Some(material));
+    let imported = scene.world.material(picture).map(|m| m.materials.clone());
+    let worn = MaterialComponent::new(key);
+    scene.world.set_material(picture, Some(worn));
+    rusty_edit::authoring::material::drop_unused(scene, &imported.unwrap_or_default());
     scene.world.set_layer(picture, scene.world.layer(id));
     scene.world.set_static(picture, scene.world.is_static(id));
     plan.apply(scene, picture)?;
