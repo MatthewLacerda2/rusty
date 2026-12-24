@@ -22,7 +22,7 @@ pub(super) struct Subject {
     pub drawn: Vec<u32>,
     /// Each run's material and its area in square metres.
     pub worn: Vec<(MaterialAsset, f32)>,
-    /// Whether most of its area casts a shadow.
+    /// Whether most of its area casts a shadow, or a stand-in does.
     pub casts: bool,
     radius: f32,
     bottom: f32,
@@ -35,7 +35,9 @@ impl Subject {
             return Err(format!("no entity {root}"));
         }
         let holder = Holder::of(scene, root)?;
-        let drawn = finest(scene, root, holder.id);
+        let listed = finest(scene, root, holder.id);
+        let shown = listed.iter().copied().filter(|&id| is_shown(scene, id));
+        let drawn: Vec<u32> = shown.collect();
         if drawn.is_empty() {
             return Err("it shows no mesh to take a picture of".into());
         }
@@ -49,8 +51,10 @@ impl Subject {
             normal: channel("Normals")?,
             metallic: channel("Metallic")?,
             roughness: channel("Roughness")?,
+            // One in no level is never hidden.
+            casts: scene.world.has_lod_group(holder.id)
+                && listed.iter().any(|&id| is_shadow_stand_in(scene, id)),
             holder,
-            casts: true,
             worn: Vec::new(),
             drawn,
             radius: 0.0,
@@ -101,7 +105,7 @@ impl Subject {
                 self.worn.push((material.unwrap_or_default(), area));
             }
         }
-        self.casts = casting >= 0.0;
+        self.casts |= casting >= 0.0;
         let size = self.size();
         match size.is_finite() && size > 0.0 {
             true => Ok(()),
@@ -111,9 +115,17 @@ impl Subject {
 }
 
 pub(super) fn is_shown(scene: &Scene, id: u32) -> bool {
+    in_use(scene, id, true) && !is_picture(scene, id)
+}
+
+fn is_shadow_stand_in(scene: &Scene, id: u32) -> bool {
+    in_use(scene, id, false)
+}
+
+fn in_use(scene: &Scene, id: u32, visible: bool) -> bool {
     let mesh = scene.world.mesh(id);
-    let seen = mesh.is_some_and(|m| m.cast_shadows.is_visible() && !m.indices.is_empty());
-    seen && scene.world.is_active_in_hierarchy(id) && !is_picture(scene, id)
+    let has = mesh.is_some_and(|m| m.cast_shadows.is_visible() == visible && !m.indices.is_empty());
+    has && scene.world.is_active_in_hierarchy(id)
 }
 
 fn finest(scene: &Scene, root: u32, holder: u32) -> Vec<u32> {
@@ -121,8 +133,7 @@ fn finest(scene: &Scene, root: u32, holder: u32) -> Vec<u32> {
     let group = scene.world.lod_group(holder);
     let finest = group.as_ref().and_then(|g| g.levels.first());
     let listed = |id: &u32| finest.is_none_or(|l| l.renderers.contains(id));
-    let shown = below.filter(listed).filter(|&id| is_shown(scene, id));
-    shown.collect()
+    below.filter(listed).collect()
 }
 
 /// `at`, in `root`'s space, comes to the origin.
@@ -178,7 +189,7 @@ fn copied(
     Ok(copy)
 }
 
-/// The largest area's share of anything, or the plain mean of a mesh with none.
+/// By area.
 pub(super) fn mean(worn: &[(MaterialAsset, f32)], of: impl Fn(&MaterialAsset) -> Vec3) -> Vec3 {
     let whole: f32 = worn.iter().map(|(_, area)| area).sum();
     let sum: Vec3 = worn.iter().map(|(m, area)| of(m) * *area).sum();

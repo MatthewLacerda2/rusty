@@ -404,7 +404,8 @@ Scene.SavePrefab(oak, "assets/prefabs/oak.prefab")               -- every copy s
   materials' own numbers averaged by area, their maps left out. Emission, and what a surface
   shader does to the colour, are not kept.
 - **It takes from the object's meshes** their layer, Static where all of them are, and Cast
-  Shadows `Off` where most of their area has it.
+  Shadows `Off` where most of their area has it. A `"ShadowsOnly"` mesh in the finest level is
+  not in the picture, but the picture then casts for it, whatever the others have.
 - **In baked light** it reads the light probes (its `receive_gi` is `"LightProbes"`), and
   Generate Lighting leaves it out of the lightmaps' rays: the object's own mesh stands for it.
   A copy you instantiate yourself has the default, `"Lightmaps"`; set it the same way on a static one.

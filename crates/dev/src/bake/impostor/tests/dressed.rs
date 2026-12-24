@@ -102,6 +102,38 @@ fn gpu_a_picture_casts_a_shadow_where_most_of_its_object_does() {
     }
 }
 
+/// `Light.md`'s invisible stand-in: a small hull casts for a crown that does not.
+#[test]
+fn gpu_a_picture_casts_for_the_shadow_stand_in_its_level_hides() {
+    let named = Named::new("stand_in");
+    let mut scene = dark();
+    let root = tree(&mut scene);
+    let parts = scene.world.children(root).to_vec();
+    for &id in &parts {
+        scene.world.mesh_mut(id).unwrap().cast_shadows = ShadowCasting::Off;
+    }
+    let small = Vec3::splat(0.5);
+    let hull = part(&mut scene, root, Primitive::Box, Vec3::Y * 3.0, small);
+    scene.world.mesh_mut(hull).unwrap().cast_shadows = ShadowCasting::ShadowsOnly;
+    // In no level it is never hidden, and casts far away itself.
+    for (listed, active, want) in [
+        (false, true, false),
+        (true, true, true),
+        (true, false, false),
+    ] {
+        scene.world.set_active(hull, active);
+        if listed {
+            let mut group = scene.world.lod_group_mut(root).unwrap();
+            group.levels[0].renderers = vec![parts[0], parts[1], hull];
+        }
+        let Some((_, picture)) = baked(&mut scene, root, &named) else {
+            return;
+        };
+        let mode = scene.world.mesh(picture).unwrap().cast_shadows;
+        assert_eq!(mode.casts(), want, "listed {listed}, active {active}");
+    }
+}
+
 #[test]
 fn an_atlas_keeps_all_its_texels_through_the_import() {
     let named = Named::new("large");
