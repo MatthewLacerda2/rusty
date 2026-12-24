@@ -16,6 +16,10 @@ pub(crate) fn mesh_value(m: &MeshComponent) -> Value {
     if m.receive_gi != rusty_components::ReceiveGi::default() {
         v["receive_gi"] = json!(m.receive_gi.name());
     }
+    if let Some(ray) = &m.ray_mesh {
+        v["ray_mesh"] = json!(ray);
+        v["ray_mesh_color"] = json!(m.ray_mesh_color);
+    }
     if m.max_draw_distance != 0.0 {
         v["max_draw_distance"] = json!(m.max_draw_distance);
     }

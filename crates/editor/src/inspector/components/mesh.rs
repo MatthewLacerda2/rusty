@@ -36,6 +36,7 @@ pub fn draw_mesh(
     let mut culling = None;
     let mut lightmap_scale = None;
     let mut receive = None;
+    let mut rays = None;
     component_card(ui, icon::CUBE, "Mesh Filter", Some(&mut remove), |ui| {
         if let Some(mesh) = world.mesh(id) {
             ui.label(source_label(&mesh));
@@ -50,6 +51,7 @@ pub fn draw_mesh(
             culling = draw_culling(ui, mesh.max_draw_distance, mesh.min_screen_size);
             receive = draw_receive_gi(ui, mesh.receive_gi);
             lightmap_scale = draw_scale_in_lightmap(ui, mesh.scale_in_lightmap);
+            rays = draw_ray_mesh(ui, &mesh);
             ui.label(format!(
                 "Geometry: {} verts | {} indices",
                 mesh.vertices.len(),
@@ -62,6 +64,12 @@ pub fn draw_mesh(
     });
     apply_shape(world, id, subdivide, casting, culling);
     apply_lighting(world, id, receive, lightmap_scale);
+    if let Some((name, color)) = rays {
+        edit_mesh(world, id, |mesh| {
+            mesh_ops::set_ray_mesh(mesh, &name);
+            mesh_ops::set_ray_mesh_color(mesh, color);
+        });
+    }
     if remove {
         remove_component(world, id, ComponentKind::Mesh);
     }
@@ -136,6 +144,22 @@ fn edit_mesh(world: &mut rusty_ecs::World, id: u32, edit: impl FnOnce(&mut MeshC
     if let Some(mut mesh) = world.mesh_mut(id) {
         edit(&mut mesh);
     }
+}
+
+/// The mesh rays hit in its place; its colour once there is one.
+fn draw_ray_mesh(ui: &mut egui::Ui, mesh: &MeshComponent) -> Option<(String, [f32; 3])> {
+    let mut name = mesh.ray_mesh.clone().unwrap_or_default();
+    let mut color = mesh.ray_mesh_color;
+    let row = ui.horizontal(|ui| {
+        ui.label("Ray Mesh:").on_hover_text(
+            "What ray-traced light and reflections hit in its place, never drawn: a \
+             primitive, a scene mesh or a model's path::sub_object; empty for none",
+        );
+        let named = ui.text_edit_singleline(&mut name).changed();
+        let colored = !name.is_empty() && ui.color_edit_button_rgb(&mut color).changed();
+        named || colored
+    });
+    row.inner.then_some((name, color))
 }
 
 fn draw_receive_gi(ui: &mut egui::Ui, current: ReceiveGi) -> Option<ReceiveGi> {

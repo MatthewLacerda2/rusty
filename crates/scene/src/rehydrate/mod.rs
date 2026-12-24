@@ -140,6 +140,7 @@ fn hold_fields(id: u32, mesh: &mut crate::MeshComponent) {
     let warnings = [
         rules::hold_subdivisions(mesh),
         rules::hold_scale_in_lightmap(mesh),
+        rules::hold_ray_mesh_color(mesh),
     ];
     for warning in warnings.into_iter().flatten() {
         log::warn!("[Scene] entity {id}: {warning}");

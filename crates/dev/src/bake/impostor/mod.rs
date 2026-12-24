@@ -7,7 +7,7 @@ mod card;
 mod level;
 mod look;
 mod picture;
-mod subject;
+pub(in crate::bake) mod subject;
 
 use std::path::Path;
 
@@ -130,7 +130,7 @@ fn files(name: &str, edge: u32) -> Result<[String; 3], String> {
     Ok([mesh, colour, normal])
 }
 
-fn check_name(name: &str) -> Result<(), String> {
+pub(super) fn check_name(name: &str) -> Result<(), String> {
     let plain = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
     match !name.is_empty() && name.chars().all(plain) {
         true => Ok(()),
@@ -140,7 +140,7 @@ fn check_name(name: &str) -> Result<(), String> {
     }
 }
 
-fn write(path: &str, bytes: &[u8]) -> Result<(), String> {
+pub(super) fn write(path: &str, bytes: &[u8]) -> Result<(), String> {
     rusty_core::fs::write_atomic(Path::new(path), bytes).map_err(|e| format!("{path}: {e}"))?;
     rusty_core::fs::written::note_written(path);
     Ok(())

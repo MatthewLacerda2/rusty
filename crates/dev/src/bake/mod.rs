@@ -9,6 +9,7 @@ mod paint;
 pub mod probe;
 pub mod progress;
 pub mod queue;
+pub mod ray_mesh;
 pub mod reflection;
 pub mod report;
 pub mod stand_ins;

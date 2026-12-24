@@ -24,7 +24,7 @@ type SolidLists<'a> = (
     &'a mut Vec<(DrawItem, TransparentOrder)>,
 );
 
-pub(super) fn mesh_for_spec(spec: &str) -> MeshComponent {
+pub(crate) fn mesh_for_spec(spec: &str) -> MeshComponent {
     Primitive::parse(spec)
         .and_then(primitive_mesh_component)
         .unwrap_or_else(|| asset_mesh_component(spec))

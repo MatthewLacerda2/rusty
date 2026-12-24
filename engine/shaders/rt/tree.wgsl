@@ -9,7 +9,10 @@ const RT_NONE: u32 = 0xffffffffu;
 const RT_MORE: u32 = 0x80000000u;
 const RT_FRONT: u32 = 1u;
 const RT_BACK: u32 = 2u;
-const RT_RECORD_SHIFT: u32 = 2u;
+// `rays::top::face`'s.
+const RT_STANDS_IN: u32 = 4u;
+const RT_RECORD_SHIFT: u32 = 3u;
+const RT_COLOR_SHIFT: u32 = 8u;
 // `rays::mesh::LOW`: an `RtTri` word's bits under its top byte.
 const RT_LOW: u32 = 0xffffffu;
 

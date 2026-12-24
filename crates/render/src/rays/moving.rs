@@ -10,7 +10,7 @@ use super::ahead::Ahead;
 use super::mesh::MeshTree;
 use super::top::Placed;
 use super::{RayTree, Rebuilt, Resident};
-use crate::scene::{MeshHandle, RenderObject, RenderScene};
+use crate::scene::{MeshHandle, RayMeshes, RenderObject, RenderScene};
 use crate::Renderer;
 use rusty_components::mesh::MeshRevision;
 use rusty_scene::{Scene, SceneId};
@@ -26,9 +26,8 @@ pub(super) struct Moving {
 }
 
 /// `super::traced`, of a rigid object that is not static.
-pub(super) fn moving_traced(o: &RenderObject, layers: u32) -> bool {
-    let layer = rusty_scene::layer_in_mask(o.layer, layers);
-    !o.is_static && o.shown && o.resident && !o.palette && !o.moving && layer
+pub(super) fn moving_traced(o: &RenderObject, layers: u32, shapes: &RayMeshes) -> bool {
+    !o.is_static && super::hit(o, layers, shapes)
 }
 
 impl RayTree {
@@ -60,14 +59,16 @@ impl RayTree {
             return false;
         }
         let (mut placed, mut centres, mut geometry) = (Vec::new(), Vec::new(), false);
+        let shapes = &rs.ray_meshes;
         for (id, o) in rs
             .dynamic_objects()
-            .filter(|(_, o)| moving_traced(o, layers))
+            .filter(|(_, o)| moving_traced(o, layers, shapes))
         {
-            let Some(p) = Placed::of(o) else {
+            let Some(p) = Placed::of(o, shapes) else {
                 continue;
             };
-            if let Some(fresh) = self.keep_mesh((id, o.mesh), scene, (resident, &mut *ahead)) {
+            let source = (id, p.mesh, shapes);
+            if let Some(fresh) = self.keep_mesh(source, scene, (resident, &mut *ahead)) {
                 built.meshes += u32::from(fresh);
                 geometry = true;
             }
@@ -139,7 +140,7 @@ impl Renderer {
         let changed = if let Some(layers) = layers {
             let mut prebuilt = std::mem::take(&mut self.retained.ray_meshes);
             let rs = self.retained.scene(id)?;
-            let resident = |h| self.gpu_mesh_of(h).map(|g| g.revision);
+            let resident = |h| self.traced_revision(rs, h);
             let meshes = &self.retained.meshes;
             let mut ahead = |h, rev| prebuilt.remove(&(meshes.id(h).clone(), rev));
             let changed = tree.regather((rs, layers), scene, (&resident, &mut ahead), &mut built);

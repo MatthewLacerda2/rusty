@@ -421,7 +421,7 @@ colour. A surface with a lightmap sends what its page holds, the lamps baked int
 included. Point, spot and area lights that are not baked send nothing yet, nor does light
 that bounced twice. A ray that meets nothing brings the scene's ambient from that direction,
 so an open floor keeps the ambient it would take anyway. Only opaque, **static** objects are
-hit, whatever SSR's *Mixed* tracing hits. The rays go through the GPU's ray tracing hardware
+hit, whatever SSR's *Mixed* tracing hits, and a static tree by its *Ray mesh* ([`Mesh`](Mesh.md)). The rays go through the GPU's ray tracing hardware
 where it has it, else through a shader, to the same light.
 
 The pool holds 16,384 patches. One no camera has seen for 240 frames is given up; with the
@@ -614,7 +614,8 @@ once and written after the ones already held, and the tree's buffers grown when 
 out of room, rarely, as each growth leaves half again as much (`ray_tree_growths`); the
 static objects' tree is never rebuilt or uploaded again for it. A skinned mesh,
 a material whose vertices move (wind, a vertex offset), a `Transparent` or `Cutout`
-material, a trail and particles are never hit. A moving object's ray hit is shaded as a
+material, a trail and particles are never hit, but a mesh that names a *Ray mesh*
+([`Mesh`](Mesh.md)) is hit as that shape, whatever its materials. A moving object's ray hit is shaded as a
 static one's, and also shadows a ray hit's directional light. The resolve's history
 follows the reflecting surface, not what it reflects, so under `"PBRAccumulation"` a fast
 mover's reflection may trail. On the RTX 2060, `games/lab`'s moving objects add

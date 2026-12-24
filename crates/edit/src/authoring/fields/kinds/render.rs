@@ -37,6 +37,14 @@ inspect! {
             "rehydration holds it (mesh::hold_scale_in_lightmap) without copying the geometry",
             op!("scale_in_lightmap", mesh::set_scale_in_lightmap)
         ),
+        with!("ray_mesh", |m, v: Option<String>| mesh::set_ray_mesh(
+            m,
+            &v.unwrap_or_default()
+        )),
+        unheld!(
+            "rehydration holds it (mesh::hold_ray_mesh_color) without copying the geometry",
+            op!("ray_mesh_color", mesh::set_ray_mesh_color)
+        ),
         ro!("skeleton", MESH),
         op!("max_draw_distance", mesh::set_max_draw_distance),
         op!("min_screen_size", mesh::set_min_screen_size),
