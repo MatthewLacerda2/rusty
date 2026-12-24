@@ -87,8 +87,8 @@ fn only_the_masking_helpers_read_the_packed_proxy_value_raw() {
             let decl = line.contains("proxy_volume: u32") || line.contains("fn proxy_volume_of");
             // The vertex stage's copy into `VertexOutput::instance`: the fragment readers mask it.
             let carried = line.contains("out.instance = ");
-            // A clump of grass sits where an instance would, its foot in those words.
-            let clump = line.contains("clump.proxy_volume");
+            // A clump of grass sits where an instance would, in two of them.
+            let clump = line.contains("words[");
             let bare = line.trim_start().starts_with("//");
             if raw && !helper && !handed && !decl && !carried && !clump && !bare {
                 panic!(
