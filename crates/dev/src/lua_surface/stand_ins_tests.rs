@@ -59,3 +59,16 @@ fn what_a_script_can_get_wrong_is_an_error_that_writes_nothing() {
     let hlod = manifest.replace("city.world.json", "city_0_0_0.scene.hlod");
     assert!(!std::path::Path::new(&hlod).exists(), "{hlod}");
 }
+
+#[test]
+fn the_options_are_the_bake_s_settings() {
+    let lua = mlua::Lua::new();
+    let options = lua
+        .load("return {budget = 0.5, atlas = 512}")
+        .eval()
+        .unwrap();
+    let set = super::settings_of(Some(options)).unwrap();
+    assert_eq!((set.triangle_share, set.atlas_edge), (0.5, 512));
+    let unset = super::settings_of(None).unwrap();
+    assert_eq!(unset, Default::default());
+}

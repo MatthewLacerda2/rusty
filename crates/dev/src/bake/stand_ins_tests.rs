@@ -127,3 +127,20 @@ fn a_piece_that_cannot_be_read_leaves_the_world_as_it_was() {
     assert!(why.contains("piece 1 (city_1_0_0.scene)"), "{why}");
     assert_eq!(files(&dir), before);
 }
+
+#[test]
+fn a_world_with_nothing_static_is_said_to_have_no_stand_in() {
+    let dir = world("moving");
+    for name in ["city_0_0_0.scene", "city_1_0_0.scene"] {
+        let piece = dir.join(name).to_string_lossy().into_owned();
+        let mut scene = Scene::new();
+        create_entity(&mut scene, "Crate", Some(Primitive::Box));
+        rusty_edit::save_to_file(&scene, &piece).unwrap();
+    }
+    rusty_logging::init_for_tests();
+    let console = Default::default();
+    rusty_logging::forward(&console);
+    assert_eq!(bake(&dir), Ok(0));
+    let said = rusty_logging::forward(&console).join("\n");
+    assert!(said.contains("Scene.SetStatic"), "{said}");
+}
