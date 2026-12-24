@@ -1,5 +1,7 @@
 //! What grass casts, read off the sun's one cascade as a map of the ground seen from above.
 
+use std::f32::consts::FRAC_PI_2;
+
 use glam::{Mat4, Quat, Vec3};
 
 use super::gpu_fixture::{grey, plates, shot};
@@ -16,7 +18,7 @@ fn field(density: f32) -> (Scene, u32) {
     plates(&mut scene, ground);
     scene.world.transform_mut(ground).unwrap().position = Vec3::new(-20.0, 0.0, 0.0);
     for sun in scene.world.ids_with_light() {
-        scene.world.transform_mut(sun).unwrap().rotation = Quat::from_rotation_x(-1.5707);
+        scene.world.transform_mut(sun).unwrap().rotation = Quat::from_rotation_x(-FRAC_PI_2);
     }
     let shadows = ShadowSettings {
         cascades: 1,
