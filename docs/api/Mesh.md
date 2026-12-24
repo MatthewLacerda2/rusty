@@ -11,10 +11,14 @@ class and `MeshFilter.sharedMesh`), and the per-renderer settings of an entity's
 | `Mesh.GetAsset` | `(name)` | the mesh's data, in the table form `Create` takes; `nil` when there is none |
 | `Mesh.GetMaxDrawDistance` | `(id)` | the distance in metres past which a camera stops drawing it; `0` = unlimited |
 | `Mesh.GetMinScreenSize` | `(id)` | the screen-relative height (`0..1`) under which a camera stops drawing it; `0` = off |
+| `Mesh.GetRayMesh` | `(id)` | the name of the mesh rays hit in its place (*Ray mesh*, below); `nil` with none or without a Mesh |
+| `Mesh.GetRayMeshColor` | `(id)` | its base colour, `r, g, b` (linear; `1, 1, 1` until set and without a Mesh) |
 | `Mesh.GetSharedMesh` | `(id)` | what the entity's Mesh draws: a primitive's name (`"Box"`), a scene mesh's name, or a model reference (`path::sub_object`); `nil` without a Mesh |
 | `Mesh.HasAsset` | `(name)` | whether the scene defines a mesh `name` |
 | `Mesh.SetMaxDrawDistance` | `(id, metres)` | — negative, NaN or infinite is `0` |
 | `Mesh.SetMinScreenSize` | `(id, height)` | — held to `[0, 1]`; NaN or infinite is `0` |
+| `Mesh.SetRayMesh` | `(id, name?)` | — rays hit `name` in its place: a primitive (`"Sphere"`), a scene mesh or a model's `path::sub_object`; `nil` or `""` for none |
+| `Mesh.SetRayMeshColor` | `(id, r, g, b)` | — linear, each channel held to `[0, 1]`; a NaN or infinite one changes nothing |
 | `Mesh.SetSharedMesh` | `(id, name)` | — the entity draws scene mesh `name` or the primitive `name` (adding a Mesh when it has none); a Lua error for an unknown name |
 
 ### Meshes made from data
@@ -75,7 +79,7 @@ shadows ([`Light`](Light.md#cast-shadows)), culled like the rest.
 - **A prefab instance** whose part was pointed at a scene mesh (an override)
   keeps drawing it when the instance is rebuilt from its source.
 - `SetSharedMesh` switches an entity between a primitive and a scene mesh; it keeps
-  the Mesh's own settings (shadows, culling, Scale In Lightmap). A model's sub-mesh
+  the Mesh's own settings (shadows, culling, Scale In Lightmap, the ray mesh). A model's sub-mesh
   is placed with [`Scene.Instantiate`](Scene.md), not here.
 
 ```lua
@@ -121,9 +125,42 @@ local freed = Mesh.DeleteAsset("gib", { force = true })
 print(#freed, Mesh.HasAsset("gib")) --> 1 false
 ```
 
+### Ray mesh
+
+Ray-traced light and reflections (the surface cache and SSR's *Mixed* tracing, [`Graphics`](Graphics.md))
+hit no `Cutout` or `Transparent` material, no skinned mesh and none whose vertices move, so a tree in
+the wind is invisible to them. A **ray mesh** is a simple shape they hit in the mesh's place: the tree
+then shades and tints what is near it. Unreal's *Fallback Mesh* is the nearest thing; Unity has none.
+
+```lua
+local tree = Scene.CreateEntity("Tree", "Sphere")
+Mesh.SetRayMesh(tree, "Sphere")
+Mesh.SetRayMeshColor(tree, 0.08, 0.2, 0.04)
+print(Mesh.GetRayMesh(tree)) --> Sphere
+```
+
+- **Never drawn.** No camera, shadow map or bake sees it; only the rays above do. On screen the tree
+  is as before, and a baked lightmap or probe still reads the mesh itself.
+- **It replaces the whole mesh for rays**, its opaque materials included. An object of several meshes
+  needs one on one of them only: the others are hit as before. Without one, or while its name
+  finds no triangles (a missing model is a console warning), rays treat the mesh as they always did.
+- **It stands in the entity's space**, follows its transform, layer, Static and active state, comes and
+  goes with a streamed piece, and stands still while the wind bends the leaves. A skinned mesh's
+  stays at the entity's origin, whatever the pose. A `ShadowsOnly` mesh's is not hit.
+- **It is solid**, seen from outside only: a ray that starts inside it, at a leaf, passes out. Model it a
+  little smaller than the crown, for the light that passes between the leaves; a trunk and a blob or
+  two are enough, and every copy shares the one shape. [`Editor.BakeRayMesh`](Editor.md#a-shape-for-rays-to-hit)
+  makes one.
+- **Its look** is the one colour, times the shape's own vertex colours, all diffuse: no maps, shine or
+  glow. It is lit as any hit is, by the ambient or the probes and the directional lights, and never by
+  the mesh's lightmap.
+- The scene and its prefabs save the name and the colour (`ray_mesh`, `ray_mesh_color` to
+  [`Component`](Component.md)). A scene mesh named here is in use: `Mesh.DeleteAsset` refuses it, and a
+  prefab cannot hold it.
+
 ### Small-object cull
 
-Today the per-renderer settings are the **small-object cull**: a prop that is
+The **small-object cull** settings are per renderer too: a prop that is
 too far away, or too small on screen, is not drawn. A 20 cm can on a shelf across
 a 50 m hall covers a few pixels: drawing it costs a draw, its shadow and its
 lighting, and shows nothing. Both settings are off by default, so a scene that sets

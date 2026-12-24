@@ -17,7 +17,7 @@ pub(in crate::bake) struct Subject {
     pub normal: Scene,
     pub metallic: Scene,
     pub roughness: Scene,
-    pub holder: Holder,
+    pub(super) holder: Holder,
     /// The drawn entities in the source scene.
     pub drawn: Vec<u32>,
     /// Each run's material and its area in square metres.

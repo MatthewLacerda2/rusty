@@ -117,12 +117,12 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   at `rays::GROUP`; a hit names the object's slot and its run's material record (`hit_record`).
   Only what an opaque material draws of a still, static, shown object is in it (`rays::traced`,
   `top::Placed::of`); a new way to leave one out goes there, and a path changing a static
-  object without re-deriving it touches the tree. With ray queries `rt::trace` asks the GPU's
+  object without re-deriving it touches the tree. A mesh's `ray_mesh` (`scene/ray_meshes.rs`) is hit
+  in its place, with no `GpuMesh` and a colour for a record. With ray queries `rt::trace` asks the GPU's
   structures (`rays/hardware/`, `rt::query`), else, or after a failure, it walks: a pipeline
-  over it is a `RayPipeline`, picked by the path the tree came with (`rays::Taken`).
-  **Rigid moving objects get a second top** (`rays/moving.rs`, SSR's `moving_bind_group`),
-  gathered on the tracing camera's mask; after a whole upload all is written in place, a buffer
-  out of room grown by a GPU copy (`rays/place.rs`). `rays/walk.rs` is the shader's CPU twin. A bake's: `rays::bake`.
+  over it is a `RayPipeline`, picked by the path the tree came with (`rays::Taken`). **Rigid moving
+  objects get a second top** (`rays/moving.rs`), gathered on the tracing camera's mask; after a whole upload all is
+  written in place, a buffer out of room grown by a GPU copy (`rays/place.rs`). `rays/walk.rs` is the shader's CPU twin. A bake's: `rays::bake`.
 
 ## Shaders
 - **Shared WGSL is a naga_oil composable module, never a copy.** WGSL has no

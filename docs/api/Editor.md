@@ -40,6 +40,7 @@ Unity's `EditorApplication` doesn't exist in a player: there `EnterPlay` and
 | `Editor.SplitScene` | `(path, cell)` | the world manifest's path, once it cut the scene file at `path` on a 3D grid of `cell` (a number, or an `{x, y, z}` table, in metres) and wrote its pieces, base and manifest beside it (*Splitting a scene for streaming*, below). Errors for a missing or unreadable scene and for a cell not finite and positive on every axis, writing nothing |
 | `Editor.BakeStandIns` | `(manifest, options?)` | how many stand-ins it wrote, once it baked each piece of the streamed world at `manifest` and listed them in it. `options` is `{budget, atlas}` (*Baking stand-ins*, below). Errors, writing nothing, for a manifest or piece that cannot be read and for an option out of range |
 | `Editor.BakeImpostor` | `(id, name, options?)` | the id of the entity showing `id`'s far picture, once it drew the object from eight sides and added the picture as its `LODGroup`'s last level; `nil`, changing nothing, without a GPU or software adapter. `options` is `{height, atlas}` (*A far picture of an object*, below). Errors in Play, for an object that shows no mesh or a skinned one or whose `LODGroup`s are several under it, a name that is not letters, digits, `_` and `-`, and an option out of range |
+| `Editor.BakeRayMesh` | `(id, name, options?)` | the id of the entity that names the shape, once it wrote a simple trunk and crown in `id`'s bounds for rays to hit in its place (*A shape for rays to hit*, below). `options` is `{fill}`. Errors in Play, for an object that shows no mesh or a skinned one or whose `LODGroup`s are several under it, a name that is not letters, digits, `_` and `-`, and an option out of range |
 
 ### Scene-view gizmos
 
@@ -420,3 +421,29 @@ Scene.SavePrefab(oak, "assets/prefabs/oak.prefab")               -- every copy s
   `Scene.Instantiate("assets/impostors/oak.glb::oak")` with `Material.Set(id, "oak_impostor")`.
 - Edit mode only. An object with no visible mesh, or with a skinned one, is refused. Bake again
   after any change to the object: nothing notices a stale picture.
+
+## A shape for rays to hit
+
+`Editor.BakeRayMesh(id, name, options?)` makes a tree's *Ray mesh* ([`Mesh`](Mesh.md)) from the tree
+itself: a round crown and a six-sided trunk, 92 triangles, in the average colour of its leaves. It
+returns the entity it set it on.
+
+```lua no-run
+local oak = Scene.Instantiate("assets/models/oak.glb")
+Editor.BakeRayMesh(oak, "oak")                    -- the crown at 0.85 of the leaves' size
+Editor.BakeRayMesh(oak, "oak", { fill = 0.7 })    -- again: a sparser tree
+Scene.SavePrefab(oak, "assets/prefabs/oak.prefab") -- every copy shares the one shape
+```
+
+- **What it reads** is the finest level of the object's `LODGroup`, or every mesh under `id`, as
+  `Editor.BakeImpostor` does. Leaves are what a `Cutout` material draws and wood is the rest. The crown
+  is an ellipsoid in the leaves' bounds, `fill` of them each way (over 0 and at most 1, default 0.85: light
+  passes between the leaves). The trunk is as wide as the wood below the crown and ends inside it. With no
+  `Cutout` material the crown stands for all of the object, and there is no trunk.
+- **The colour** is the leaves' base colour averaged by area, over the texels their maps keep. What a
+  surface shader does to it is not read. No GPU is needed.
+- **It is set on** the first mesh that draws wood, else the first there is. The object's other meshes
+  are hit as before.
+- **It writes** `assets/ray_meshes/<name>.glb`, which `make export` ships. A copy placed by hand names it
+  with `Mesh.SetRayMesh(id, "assets/ray_meshes/oak.glb::oak")` and takes `Mesh.SetRayMeshColor`.
+- Edit mode only. Bake again after any change to the object: nothing notices a stale shape.
