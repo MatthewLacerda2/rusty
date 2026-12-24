@@ -29,8 +29,13 @@ fn gpu_cells_behind_the_camera_or_past_the_distance_are_not_drawn() {
     let Some(mut r) = headless_or_skip(W, H) else {
         return;
     };
-    let (scene, ground) = meadow(4.0);
+    let (mut scene, ground) = meadow(4.0);
+    scene.world.set_static(ground, true);
     let (_, ahead) = shot(&mut r, &scene, &walker());
+    r.capture.static_only = true;
+    let (_, baked) = shot(&mut r, &scene, &walker());
+    assert_eq!(baked.grass_clumps, 0, "a bake sees none");
+    r.capture.static_only = false;
     let away = Camera::new(Vec3::new(0.0, 1.7, -30.0), -90.0, 0.0);
     let (_, behind) = shot(&mut r, &scene, &away);
     assert_eq!(behind.grass_clumps, 0, "all of it is behind");

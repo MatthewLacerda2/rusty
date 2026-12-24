@@ -29,7 +29,7 @@ fn ground((vertices, indices): (Vec<Vertex>, Vec<u32>), turned: Mat3, slope: f32
 }
 
 fn cells(surface: &Surface) -> Vec<CellAt> {
-    near(surface, Vec3::ZERO, 200.0)
+    near(surface, Vec3::ZERO, 500.0)
 }
 
 fn all(surface: &Surface, sowing: &Sowing, mask: &Mask) -> Vec<Clump> {
@@ -92,15 +92,18 @@ fn a_cell_holds_only_its_own_square() {
 
 #[test]
 fn a_wall_along_two_cells_edge_is_grown_once() {
-    let at = [[8.0, 0.0, 0.0], [8.0, 8.0, 0.0], [8.0, 0.0, 8.0]];
-    let wall = at.map(|p| Vertex::new(Vec3::from_array(p), Vec3::X, [0.0; 2]));
-    let count = |indices: Vec<u32>| {
-        let surface = ground((wall.to_vec(), indices), Mat3::IDENTITY, 90.0);
-        all(&surface, &SOWING, &Mask::Whole).len()
-    };
-    let both = [count(vec![0, 1, 2]), count(vec![0, 2, 1])];
-    // 32 m² at 4, whichever way it faces.
-    assert!(both.iter().all(|n| (128..=129).contains(n)), "{both:?}");
+    // The long one is wide: every cell tries it, those of the sliver of floor beside it too.
+    for (long, area) in [(8.0, 32.0), (320.0, 1280.0)] {
+        let wall = [[8.0, 0.0, 0.0], [8.0, 8.0, 0.0], [8.0, 0.0, long]];
+        let floor = [[0.0, 0.0, 0.0], [0.0, 0.0, long], [0.01, 0.0, 0.0]];
+        let at = [wall, floor].concat();
+        let vertex = |&p: &[f32; 3]| Vertex::new(Vec3::from_array(p), Vec3::X, [0.0; 2]);
+        let vertices = at.iter().map(vertex).collect();
+        let surface = ground((vertices, vec![0, 1, 2, 3, 4, 5]), Mat3::IDENTITY, 90.0);
+        let count = all(&surface, &SOWING, &Mask::Whole).len() as f32;
+        let expected = area * SOWING.density;
+        assert!((count - expected).abs() <= 24.0, "{count} of {expected}");
+    }
 }
 
 #[test]
