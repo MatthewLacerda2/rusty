@@ -31,6 +31,9 @@ unload) in metres. Point `Streaming.SetSource` at the player on a later step, on
 base has loaded. The player must be in the base or spawned at run time: a player with
 a `Collider` is cut into a piece by the split. Pieces the source is not near are
 absent, so a script must not assume one exists; `docs/api/Streaming.md` has the rules.
+So that the far world is not a hole, run `Editor.BakeStandIns` on the `*.world.json` after
+every cut or change to a piece: each absent piece is then drawn as a simplified stand-in.
+Only objects marked Static (`Scene.SetStatic`) are in it, so mark the level before the cut.
 
 This file is the game's: the engine wrote it once and never touches it again.
 

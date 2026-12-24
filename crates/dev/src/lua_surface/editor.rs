@@ -47,6 +47,7 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     super::backup::verbs(&table, lua, app, scene)?;
     super::game_view::verbs(&table, lua, app, console)?;
     super::split::verbs(&table, lua, console)?;
+    super::stand_ins::verbs(&table, lua, console)?;
     lua.globals()
         .set("Editor", table)
         .map_err(|e| e.to_string())

@@ -10,11 +10,23 @@ pub(super) fn painted(
     unread: UnreadScene,
     lent: Option<&mut Renderer>,
 ) -> UnreadScene {
+    match lent {
+        Some(renderer) => unread.painted(|sheets| Some(renderer.draw_meta(scene, sheets))),
+        None => painted_keeping(scene, unread, &mut None),
+    }
+}
+
+/// On the renderer `kept` holds, made at the first surface shader: one for a run of scenes.
+pub(super) fn painted_keeping(
+    scene: &Scene,
+    unread: UnreadScene,
+    kept: &mut Option<Renderer>,
+) -> UnreadScene {
     unread.painted(|sheets| {
-        if let Some(renderer) = lent {
-            return Some(renderer.draw_meta(scene, sheets));
+        if kept.is_none() {
+            *kept = pollster::block_on(Renderer::new_headless(64, 64));
         }
-        let Some(mut renderer) = pollster::block_on(Renderer::new_headless(64, 64)) else {
+        let Some(renderer) = kept else {
             log::warn!(
                 "[Bake] no GPU/software adapter available: surface shaders bake as their \
                  materials' own colours"
