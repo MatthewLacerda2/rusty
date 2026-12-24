@@ -964,7 +964,8 @@ the other scenes' lightmaps draw as they did.
   with smaller pages sits in its layers' corner, so it costs as much GPU memory as a
   page of the largest. Bake the scenes a game loads together at one *Max Lightmap
   Size* to waste none. The caps stay whole-World: 256 pages and 1 GiB an array, over
-  every loaded scene; a World past them binds no lightmap and says so once. A scene
+  every loaded scene; a World past them binds no lightmap and says so once (a streamed
+  piece fading out does not count: its pages bind only while they fit). A scene
   whose pages are of another format (a preview beside a final bake) draws without its
   lightmap until it is rebaked. A scene with no direction pages draws non-directional
   beside a directional one; one with no shadowmask reads its `Mixed` lights unmasked.

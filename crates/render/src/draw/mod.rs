@@ -96,8 +96,10 @@ impl Renderer {
             self.retained.touch(); // a rebuilt shader slot may change its pipeline id
         }
         let overrides = &scene.shader_overrides;
+        // A piece's member despawned this tick may fade out on the group it drew with.
+        let held = |id| !scene.world.contains(id) && self.stand_ins.holds(scene.id(), id);
         self.materials
-            .release_entities(scene.id(), |id| overrides.has(id));
+            .release_entities(scene.id(), |id| overrides.has(id) || held(id));
 
         if !scene.skybox_path.is_empty() && self.skybox_path != scene.skybox_path {
             self.note_map(scene.id(), &scene.skybox_path);

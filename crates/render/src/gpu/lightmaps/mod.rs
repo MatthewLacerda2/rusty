@@ -26,6 +26,8 @@ enum Entry {
 
 pub(crate) struct Lightmaps {
     bound: Vec<[Vec<String>; 3]>,
+    /// How many of `bound` are loaded scenes' parts; the rest are fading out.
+    live: usize,
     held: Vec<parts::Held>,
     pages: Vec<Option<PageInfo>>,
     layout: u64,
@@ -47,6 +49,7 @@ impl Lightmaps {
         let fallback = create(device, wgpu::TextureFormat::Rgba8Unorm, 1, 1, 1);
         Self {
             bound: Vec::new(),
+            live: 0,
             held: Vec::new(),
             pages: Vec::new(),
             layout: 0,
