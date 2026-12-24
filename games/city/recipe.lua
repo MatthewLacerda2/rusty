@@ -1,7 +1,7 @@
 -- `objects` is the scene's exact entity count: buildings fill what the rest leaves.
 -- `buildings = "nolan"` stands the kit in `assets/models/kit` on the lots (`scripts/kit.lua`).
 
-local p = { size = 400, objects = 3000, levels = 1, seed = 1, origin = 0, navmesh = false, pieces = false, walk = 6, buildings = "boxes" }
+local p = { size = 400, objects = 3000, levels = 1, seed = 1, origin = 0, navmesh = false, pieces = false, stand_ins = true, walk = 6, buildings = "boxes" }
 for key, value in pairs(... or {}) do
     if p[key] == nil then error("city: unknown parameter '" .. key .. "'") end
     p[key] = value
@@ -17,6 +17,7 @@ if p.buildings ~= "boxes" and p.buildings ~= "nolan" then
     error('city: buildings is "boxes" or "nolan", not ' .. tostring(p.buildings))
 end
 if type(p.navmesh) ~= "boolean" then error("city: navmesh is true or false, not " .. tostring(p.navmesh)) end
+if type(p.stand_ins) ~= "boolean" then error("city: stand_ins is true or false, not " .. tostring(p.stand_ins)) end
 if type(p.size) ~= "number" or not (p.size >= 0) then error("city: size is metres, not " .. tostring(p.size)) end
 if type(p.origin) ~= "number" or p.origin ~= p.origin or math.abs(p.origin) > 1e7 then
     error("city: origin is metres within 1e7 of zero, not " .. tostring(p.origin))
@@ -295,5 +296,5 @@ end
 
 local SCENE, BOOT = "assets/scenes/city.scene", "assets/scenes/city_boot.scene"
 local cut = dofile("assets/scripts/cut.lua"); cut.walk(city, p); Scene.Save(SCENE); if p.navmesh then Navigation.Bake(); Scene.Save(SCENE) end
-if p.pieces then cut.cut(SCENE, BOOT, p) end
+if p.pieces then cut.cut(SCENE, BOOT, p, { x = cx, z = cz, side = math.max(EX1 - EX0, EZ1 - EZ0), aim = aim }) end
 Application.SetStartupScene(p.pieces and BOOT or SCENE)
