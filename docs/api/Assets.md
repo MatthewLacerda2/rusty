@@ -259,7 +259,8 @@ print(Assets.GetHumanoid("assets/models/brute.glb").bones.LeftFoot)
 
 ### What a mesh's glTF carries in
 
-Positions, normals, tangents (generated when absent), the first UV set for textures, the
+Positions, normals, tangents (generated when absent, in the same handedness as a file's own:
+see `Material.SetNormalMap`), the first UV set for textures, the
 second (`TEXCOORD_1`) for lightmaps, the first set of joints and weights, and the vertex
 colours (`COLOR_0`, RGB or RGBA), which multiply the material's base colour
 ([`Material`](Material.md)). Further UV, colour and joint sets are not read.

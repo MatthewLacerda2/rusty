@@ -47,13 +47,13 @@ struct Mesh {
 }
 
 #[test]
-fn flat_quad_tangent_follows_u_axis_right_handed() {
+fn flat_quad_tangent_follows_u_axis_with_the_bitangent_up_the_image() {
     for t in quad(|x, y| [x, y]) {
         assert!(
             xyz(t).abs_diff_eq(Vec3::X, 1e-5),
             "tangent must be +X: {t:?}"
         );
-        assert_eq!(t[3], 1.0, "U→+X, V→+Y on a +Z face is right-handed");
+        assert_eq!(t[3], -1.0, "the bitangent points toward -v, here -Y");
     }
 }
 
@@ -65,7 +65,7 @@ fn mirrored_u_flips_tangent_and_handedness() {
             xyz(t).abs_diff_eq(-Vec3::X, 1e-5),
             "tangent must be -X: {t:?}"
         );
-        assert_eq!(t[3], -1.0, "a mirrored UV is encoded as w = -1");
+        assert_eq!(t[3], 1.0, "a mirrored UV flips w");
     }
 }
 
@@ -80,7 +80,10 @@ fn cylinder_matches_its_analytic_reference_tangent() {
             xyz(*t).abs_diff_eq(expected, 1e-3),
             "vertex {i}: {t:?} vs {expected}"
         );
-        assert_eq!(t[3], 1.0, "vertex {i} must be right-handed");
+        assert_eq!(
+            t[3], -1.0,
+            "vertex {i}: V runs up the axis, the bitangent down"
+        );
     }
 }
 
