@@ -103,6 +103,7 @@ impl Renderer {
                 GpuPart::OcclusionSelect | GpuPart::OcclusionPhaseOne => {
                     unreachable!("recorded by `cull_by_hiz` before phase one ends")
                 }
+                GpuPart::OcclusionGrass => unreachable!("recorded by `cull_grass`"),
                 cluster @ (GpuPart::OcclusionClusters
                 | GpuPart::OcclusionClustersTest
                 | GpuPart::OcclusionClustersScan
@@ -186,7 +187,7 @@ fn begin(
 
 pub(super) const HOLD_LAP: &str = "occlusion.hold";
 
-pub(super) fn lap_of(part: GpuPart) -> &'static str {
+pub(crate) fn lap_of(part: GpuPart) -> &'static str {
     match part {
         GpuPart::OcclusionSelect => "occlusion.select",
         GpuPart::OcclusionPhaseOne => "occlusion.phase_one",
@@ -196,6 +197,7 @@ pub(super) fn lap_of(part: GpuPart) -> &'static str {
         | GpuPart::OcclusionClustersTest
         | GpuPart::OcclusionClustersScan
         | GpuPart::OcclusionClustersCopy => "occlusion.clusters",
+        GpuPart::OcclusionGrass => "occlusion.grass",
     }
 }
 
@@ -222,7 +224,8 @@ fn steps_of(part: GpuPart) -> &'static [GpuPart] {
         GpuPart::OcclusionSelect
         | GpuPart::OcclusionPhaseOne
         | GpuPart::OcclusionPyramid
-        | GpuPart::OcclusionTest => &[],
+        | GpuPart::OcclusionTest
+        | GpuPart::OcclusionGrass => &[],
     }
 }
 

@@ -33,6 +33,7 @@ pub(super) fn item(mesh: &str, bone_base: u32, tint: f32, tag: f32) -> DrawItem 
             traits,
             bone_base,
             depth_only: false,
+            ground: false,
         },
         instance,
         depth: 0.0,

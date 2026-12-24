@@ -25,6 +25,22 @@ pub(crate) struct Culled {
 }
 
 impl Culled {
+    /// Of batches no phase drew before, each with one draw in `args`.
+    pub(crate) fn whole(
+        group: wgpu::BindGroup,
+        args: wgpu::Buffer,
+        triangles: Option<Triangles>,
+    ) -> Self {
+        Self {
+            group,
+            args,
+            at: 0,
+            clusters: None,
+            late: None,
+            triangles,
+        }
+    }
+
     /// Each late batch is drawn whole, clustered or not: a culled cluster adds no nearer texel.
     pub(crate) fn late(&self) -> Option<Culled> {
         let at = self.late?;

@@ -17,6 +17,7 @@ pub(super) enum R {
     Library(u8),
     Override(usize, bool),
     Light(usize, bool),
+    Grass(usize, bool),
     Lightmap(usize, u8),
     Density(u8),
     DensityView(bool),
@@ -45,6 +46,7 @@ pub(super) fn r_op() -> impl Strategy<Value = R> {
         1 => (0u8..9).prop_map(R::Other),
         2 => (at(), any::<bool>()).prop_map(|(i, s)| R::Override(i, s)),
         1 => (at(), any::<bool>()).prop_map(|(i, l)| R::Light(i, l)),
+        1 => (at(), any::<bool>()).prop_map(|(i, g)| R::Grass(i, g)),
         1 => (at(), 0u8..4).prop_map(|(i, l)| R::Lightmap(i, l)),
         1 => (0u8..4).prop_map(R::Density),
         1 => any::<bool>().prop_map(R::DensityView),
@@ -110,12 +112,7 @@ pub(super) fn edit(r: &mut Renderer, scene: &mut Scene, op: &R) {
             true => s.shader_overrides.set(id, "tint".into(), vec![1.0]),
             false => s.shader_overrides.clear(id, None),
         }),
-        R::Light(i, l) => on(scene, pick(scene, i), |s, id| {
-            let first = s.world.ids_with_light().first().copied();
-            let sun: Option<LightComponent> =
-                first.and_then(|f| s.world.light(f).map(|c| (*c).clone()));
-            s.world.set_light(id, sun.filter(|_| l));
-        }),
+        R::Light(..) | R::Grass(..) => component(scene, op),
         R::Density(_) | R::DensityView(_) => density(scene, op),
         R::Lightmap(i, l) => on(scene, pick(scene, i), |s, id| match l {
             0 => drop(s.lightmaps.remove(id)),
@@ -147,6 +144,22 @@ fn remesh(scene: &mut Scene, op: &R) {
             if let Some(mut mesh) = s.world.mesh_mut(id) {
                 (mesh.vertices_mut().iter_mut()).for_each(|v| v.position[1] *= 1.5);
             }
+        }),
+        _ => {}
+    }
+}
+
+fn component(scene: &mut Scene, op: &R) {
+    let pick = |s: &Scene, i: usize| s.world.ids().get(i).copied();
+    match *op {
+        R::Light(i, l) => on(scene, pick(scene, i), |s, id| {
+            let first = s.world.ids_with_light().first().copied();
+            let sun: Option<LightComponent> =
+                first.and_then(|f| s.world.light(f).map(|c| (*c).clone()));
+            s.world.set_light(id, sun.filter(|_| l));
+        }),
+        R::Grass(i, g) => on(scene, pick(scene, i), |s, id| {
+            s.world.set_grass_renderer(id, g.then(Default::default));
         }),
         _ => {}
     }

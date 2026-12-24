@@ -51,7 +51,7 @@ pub(super) fn drawn(r: &Renderer, view: &RenderView) -> Vec<u32> {
     words.chunks_exact(5).take(batches).map(|a| a[1]).collect()
 }
 
-pub(super) fn words(r: &Renderer, buffer: &wgpu::Buffer) -> Vec<u32> {
+pub(crate) fn words(r: &Renderer, buffer: &wgpu::Buffer) -> Vec<u32> {
     let staging = r.device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size: buffer.size(),

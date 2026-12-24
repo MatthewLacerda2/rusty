@@ -65,7 +65,9 @@ impl Renderer {
         let mut tags = self.frame_tags(view);
         let idx = ctx.uniform.stack[0] as usize;
         let culled = view.hiz.cameras.get(idx).into_iter();
-        for b in culled.flat_map(|c| c.culled_buffers()) {
+        let grass = view.grass.get(idx).into_iter();
+        let grass = grass.flat_map(|c| c.culled_buffers());
+        for b in culled.flat_map(|c| c.culled_buffers()).chain(grass) {
             tags.push((Object::Buffer(b.clone()), Culled));
         }
         if let Some(output) = ctx.stack.output {

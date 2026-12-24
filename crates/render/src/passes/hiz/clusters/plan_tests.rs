@@ -18,6 +18,7 @@ fn of_mesh(mesh: u32, instances: Range<u32>, indices: Range<u32>, facing: Facing
             traits: RecordTraits::of(&crate::MaterialData::flat([1.0; 4])),
             bone_base: 0,
             depth_only: false,
+            ground: false,
         },
         uniform_slot: 0,
         instances,

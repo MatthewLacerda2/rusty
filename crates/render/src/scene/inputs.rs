@@ -1,6 +1,6 @@
 //! Every input a retained object holds, by how:
-//! - the ECS, by change cursor: mesh, material slots, light, `WorldPose`, `Activity`, `Layer`,
-//!   `StaticSet`;
+//! - the ECS, by cursor: mesh, material slots, light, `WorldPose`, `Activity`, `Layer`,
+//!   `StaticSet`, a `GrassRenderer`'s presence;
 //! - the `Scene`, by revision: each probe set (re-sampled in reach), material library,
 //!   lightmaps by entry (shader overrides compared whole);
 //! - the renderer, by value each frame (`RendererInputs`) or `Retained::touch` at the write.
@@ -14,9 +14,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::records::{library_diff, params_moved, rekeys};
 use rusty_components::{
-    LightComponent, LodGroupComponent, MaterialAsset, MaterialComponent, MeshComponent,
+    GrassRendererComponent, LightComponent, LodGroupComponent, MaterialAsset, MaterialComponent,
+    MeshComponent,
 };
-use rusty_ecs::{Activity, Changes, Cursor, Layer, StaticSet, WorldPose};
+use rusty_ecs::{Activity, Changes, Cursor, Layer, StaticSet, World, WorldPose};
 use rusty_scene::lighting::lightmap_set::{LightmapEntry, LightmapSet};
 use rusty_scene::lighting::probe::change::{FieldChange, SetStamp};
 use rusty_scene::revision::{Revision, Revisioned};
@@ -54,6 +55,7 @@ pub(super) struct Inputs {
     layer: Cursor<Layer>,
     statics: Cursor<StaticSet>,
     lod_groups: Cursor<LodGroupComponent>,
+    grounds: Grounds,
     library: Kept<Library>,
     overrides: ShaderOverrides,
     lightmaps: Baked,
@@ -82,6 +84,7 @@ impl Inputs {
             layer: w.change_cursor(),
             statics: w.change_cursor(),
             lod_groups: w.change_cursor(),
+            grounds: Grounds::of(w),
             library: Kept::of(&scene.materials),
             overrides: scene.shader_overrides.clone(),
             lightmaps: Baked::of(&scene.lightmaps),
@@ -113,6 +116,7 @@ impl Inputs {
         take(w.changes(&mut self.activity), &mut whole);
         take(w.changes(&mut self.layer), &mut whole);
         take(w.changes(&mut self.statics), &mut whole);
+        take(self.grounds.moved(w), &mut whole);
         let mut posed = BTreeSet::new();
         take(w.changes(&mut self.pose), &mut posed);
         rebuild |= std::mem::replace(&mut self.renderer, renderer) != renderer;
@@ -139,6 +143,32 @@ impl Inputs {
         }
         posed.retain(|id| !whole.contains(id));
         (Dirty::Some { whole, posed }, library)
+    }
+}
+
+struct Grounds {
+    cursor: Cursor<GrassRendererComponent>,
+    held: BTreeSet<u32>,
+}
+
+impl Grounds {
+    fn of(w: &World) -> Self {
+        Self {
+            cursor: w.change_cursor(),
+            held: w.ids_with_grass_renderer().into_iter().collect(),
+        }
+    }
+
+    fn moved(&mut self, w: &World) -> Changes {
+        let Changes::Ids(mut ids) = w.changes(&mut self.cursor) else {
+            *self = Self::of(w);
+            return Changes::Rebuild;
+        };
+        ids.retain(|&id| match w.has_grass_renderer(id) {
+            true => self.held.insert(id),
+            false => self.held.remove(&id),
+        });
+        Changes::Ids(ids)
     }
 }
 
