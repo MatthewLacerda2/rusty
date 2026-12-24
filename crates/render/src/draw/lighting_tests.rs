@@ -101,6 +101,32 @@ fn a_bake_capture_draws_mixed_and_baked_lights_only() {
 }
 
 #[test]
+fn a_sun_a_bake_holds_takes_a_slot_after_the_live_ones() {
+    let slots = |scene: &Scene, capture| {
+        let mut uniform = default_lighting_uniform(scene);
+        apply_scene_lights(&mut uniform, scene, capture);
+        let counts = (uniform.num_dir_lights, uniform.num_baked_dir_lights);
+        (counts, uniform.dir_lights.map(|l| l.intensity))
+    };
+    let mut suns = one_per_mode(LightType::Directional);
+    assert_eq!(slots(&suns, false), ((2, 1), [2.0, 1.0, 3.0, 0.0]));
+    assert_eq!(slots(&suns, true).0, (2, 0), "live in a bake capture");
+    let unbaked = unbaked_per_mode(LightType::Directional);
+    assert_eq!(slots(&unbaked, false).0, (3, 0), "previewed live");
+    // Two more live ones: five suns for four slots.
+    for _ in 0..2 {
+        let id = suns.add_entity("More".to_string());
+        let light = LightComponent {
+            light_type: LightType::Directional,
+            mode: LightMode::Realtime,
+            ..rusty_scene::create::default_light()
+        };
+        suns.world.set_light(id, Some(light));
+    }
+    assert_eq!(slots(&suns, false).0, (4, 0), "the live ones come first");
+}
+
+#[test]
 fn an_ambient_light_ignores_its_mode() {
     let scene = one_per_mode(LightType::Ambient);
     let mut uniform = default_lighting_uniform(&scene);

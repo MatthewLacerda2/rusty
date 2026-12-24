@@ -31,6 +31,7 @@ impl Renderer {
         all.extend(self.skybox_renderer.lazy_pipelines());
         all.extend(self.particle_renderer.lazy_pipelines());
         all.extend(self.ribbon_renderer.lazy_pipelines());
+        all.extend(self.stand_ins.lazy_pipelines());
         all.extend(self.ui_renderer.lazy_pipelines());
         all.extend(self.shadow_renderer.lazy_pipelines());
         all.extend(self.mip_generator.lazy_pipelines());

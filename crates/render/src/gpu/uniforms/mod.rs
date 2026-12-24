@@ -122,6 +122,9 @@ pub(crate) struct LightingUniform {
     pub baked_specular: f32,
     pub shadowmask: f32,
     pub masks_bound: f32,
-    pub _pad_baked_specular: [f32; 2],
+    /// Suns a bake holds, in the slots after the live ones. Only what has no lightmap of its own
+    /// to show them (`stand_in.wgsl`) reads them.
+    pub num_baked_dir_lights: u32,
+    pub _pad_baked_dir_lights: f32,
     pub refl_probes: [ReflectionProbeUniform; MAX_REFLECTION_PROBES],
 }

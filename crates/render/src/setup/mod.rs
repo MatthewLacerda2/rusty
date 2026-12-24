@@ -97,8 +97,11 @@ impl Renderer {
             gpu,
             gpu_permit,
         );
-        // Headless reads lightmap pages in line (a lit first frame); a window on a worker.
-        renderer.lightmaps.read_in_line(renderer.surface.is_none());
+        // Headless reads lightmap pages and stand-ins in line (a whole first frame); a window
+        // on a worker.
+        let in_line = renderer.surface.is_none();
+        renderer.lightmaps.read_in_line(in_line);
+        renderer.stand_ins.read_in_line(in_line);
         renderer.generate_grid_mesh();
         renderer.generate_axis_arrows();
         renderer
@@ -213,6 +216,7 @@ impl Renderer {
             opaque_copy: shadows.opaque_copy,
             particle_renderer: billboards.particle_renderer,
             ribbon_renderer: billboards.ribbon_renderer,
+            stand_ins: billboards.stand_ins,
             decals: global.decals,
             scene_depth_layout: billboards.scene_depth_layout,
             ui_renderer: ui,
