@@ -2,7 +2,7 @@ use glam::camera::rh::proj::directx;
 use glam::camera::rh::view::look_to_mat4;
 use glam::{Mat4, Vec3};
 
-use super::CasterIndex;
+use super::{CasterIndex, Casts};
 use crate::Frustum;
 
 fn next(state: &mut u64) -> f32 {
@@ -53,7 +53,11 @@ fn reached(index: &CasterIndex, view_proj: Mat4) -> Vec<u32> {
 fn the_index_reaches_every_caster_a_light_volume_keeps() {
     for (n, seed) in [(1, 7), (5, 11), (300, 3), (2000, 1874)] {
         let boxes = level(n, seed);
-        let index = CasterIndex::build(boxes.iter().map(|&(id, b)| ((id, 0), Some(b), false)));
+        let index = CasterIndex::build(
+            boxes
+                .iter()
+                .map(|&(id, b)| ((id, 0), Some(b), Casts::Baked)),
+        );
         assert_eq!(index.len(), n);
         let mut s = seed * 31 + 1;
         for _ in 0..12 {
@@ -79,7 +83,11 @@ fn the_index_reaches_every_caster_a_light_volume_keeps() {
 #[test]
 fn a_small_volume_reaches_few_of_a_large_level() {
     let boxes = level(6000, 20);
-    let index = CasterIndex::build(boxes.iter().map(|&(id, b)| ((id, 0), Some(b), false)));
+    let index = CasterIndex::build(
+        boxes
+            .iter()
+            .map(|&(id, b)| ((id, 0), Some(b), Casts::Baked)),
+    );
     let at = Vec3::new(100.0, 2.0, 100.0);
     let face = directx::perspective(std::f32::consts::FRAC_PI_2, 1.0, 0.05, 9.0);
     let hits = reached(&index, face * look_to_mat4(at, Vec3::X, Vec3::Y));
@@ -92,9 +100,9 @@ fn an_entity_is_answered_for_only_under_the_bounds_it_was_indexed_with() {
     let nan = (Vec3::ZERO, Vec3::new(f32::NAN, 1.0, 1.0));
     let mut index = CasterIndex::build(
         [
-            ((4, 0), Some(a), false),
-            ((9, 0), Some(nan), false),
-            ((7, 0), None, true),
+            ((4, 0), Some(a), Casts::Baked),
+            ((9, 0), Some(nan), Casts::Baked),
+            ((7, 0), None, Casts::Posed),
         ]
         .into_iter(),
     );
@@ -115,7 +123,7 @@ fn an_entity_is_answered_for_only_under_the_bounds_it_was_indexed_with() {
     ))];
     assert!(index.near(&nowhere).is_empty());
     assert_eq!(index.unanswered().collect::<Vec<_>>(), [9, 7]);
-    assert_eq!(index.per_frame(), [7]);
+    assert_eq!(index.per_frame(&nowhere), [7]);
     let around_a = directx::orthographic(-2.0, 2.0, -2.0, 2.0, 0.1, 10.0);
     let around_a = around_a * look_to_mat4(Vec3::new(0.5, 0.5, 5.0), -Vec3::Z, Vec3::Y);
     assert_eq!(reached(&index, around_a), [4]);
@@ -130,4 +138,22 @@ fn an_entity_is_answered_for_only_under_the_bounds_it_was_indexed_with() {
     let mut hits = 0;
     empty.visit(&Frustum::from_view_proj(Mat4::ZERO), |_| hits += 1);
     assert_eq!(hits, 0);
+}
+
+#[test]
+fn a_view_gathers_the_casters_of_a_frame_near_it_and_every_posed_one() {
+    let near = (Vec3::ZERO, Vec3::ONE);
+    let far = (Vec3::splat(50.0), Vec3::splat(51.0));
+    let objects = [
+        ((1, 0), Some(near), Casts::EachFrame),
+        ((2, 0), Some(far), Casts::EachFrame),
+        ((3, 0), Some(near), Casts::Baked),
+        ((4, 0), Some(far), Casts::Posed),
+    ];
+    let index = CasterIndex::build(objects.into_iter());
+    let lens = directx::orthographic(-2.0, 2.0, -2.0, 2.0, 0.1, 10.0);
+    let view = lens * look_to_mat4(Vec3::new(0.5, 0.5, 5.0), -Vec3::Z, Vec3::Y);
+    let mut ids = index.per_frame(&[Frustum::from_view_proj(view)]);
+    ids.sort_unstable();
+    assert_eq!(ids, [1, 4]);
 }

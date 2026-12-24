@@ -46,10 +46,7 @@ fn level(n: u32, s: &mut u64) -> (Vec<Candidate>, CasterIndex) {
             });
         }
     }
-    (
-        candidates,
-        CasterIndex::build(indexed.into_iter().map(|(id, b)| ((id, 0), Some(b), false))),
-    )
+    (candidates, CasterIndex::of_baked(indexed.into_iter()))
 }
 
 #[test]

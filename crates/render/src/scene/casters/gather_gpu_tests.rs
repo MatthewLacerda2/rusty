@@ -15,7 +15,7 @@ fn at(x: f32) -> Mat4 {
 fn near(r: &mut Renderer, scene: &Scene, x: f32, baked: bool) -> Vec<u32> {
     r.extract_scene(scene);
     let kept = r.retained.scene(scene.id()).expect("extracted");
-    let near = kept.casters_near(&[at(x)], baked);
+    let near = kept.casters_near(&[at(x)], baked, |_| false);
     near.iter().map(|&(id, _)| id).collect()
 }
 
@@ -60,11 +60,10 @@ fn gpu_the_gather_follows_moved_flipped_and_new_casters() {
     scene.world.set_static(new, true);
     assert_eq!(near(&mut r, &scene, 40.0, true), [ids[2], new], "added");
     scene.world.mesh_mut(ids[4]).unwrap().max_draw_distance = 30.0;
-    assert_eq!(
-        near(&mut r, &scene, 90.0, false),
-        [ids[3], ids[4]],
-        "per frame"
-    );
+    let here = near(&mut r, &scene, 2.0, false);
+    assert_eq!(here, [ids[3], ids[4]], "per frame, where it stands");
+    let there = near(&mut r, &scene, 90.0, false);
+    assert_eq!(there, [ids[3]], "and only there");
 
     scene.world.transform_mut(ids[0]).unwrap().position.x = 60.0;
     assert_eq!(
@@ -72,7 +71,7 @@ fn gpu_the_gather_follows_moved_flipped_and_new_casters() {
         [ids[0]],
         "a stray, anywhere"
     );
-    assert_eq!(near(&mut r, &scene, 90.0, false), [ids[0], ids[3], ids[4]]);
+    assert_eq!(near(&mut r, &scene, 90.0, false), [ids[0], ids[3]]);
 }
 
 #[test]

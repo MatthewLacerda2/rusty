@@ -8,7 +8,8 @@
 #import forward::{bake_bits, detail, parallax, specular_aa, view_mode}
 #import lighting::environment::{baked_diffuse, environment_brdf}
 #import forward::reflection::{environment_reflection, specular_occlusion}
-#import forward::lighting::{ambient_occlusion, sun_shadow_parts, fold_decals, indirect_bounce, lamp, lightmap_level, ssil_realtime, with_ssil_share}
+#import forward::lighting::{ambient_occlusion, fold_decals, indirect_bounce, lamp, lightmap_level, ssil_realtime, with_ssil_share}
+#import forward::sun_shadow::sun_shadow_sides
 #import forward::shadowmask::{baked_occlusion, directional_shadows, local_shadows}
 #import forward::facing::{facing_normal, facing_tangent, seen_from_behind, toward_viewer}
 #import forward::lightmap::indirect_diffuse
@@ -296,13 +297,9 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     let skip_baked = lightmap_page > 0u;
 
     let baked_shadow = baked_occlusion(in.lightmap_uv, lightmap_page, lightmap_lod, in.instance.x);
-    var shadow = vec2<f32>(1.0, 1.0);
-    var back_shadow = vec2<f32>(1.0, 1.0);
+    var sun_sides = array<vec2<f32>, 2>(vec2<f32>(1.0), vec2<f32>(1.0));
     if (m.receive_shadows == 1u) {
-        shadow = sun_shadow_parts(in.world_position, N);
-        if (translucent) {
-            back_shadow = sun_shadow_parts(in.world_position, -N);
-        }
+        sun_sides = sun_shadow_sides(in.world_position, N, translucent);
     }
     for (var i = 0u; i < lighting.num_dir_lights; i = i + 1u) {
         let sun = lighting.dir_lights[i];
@@ -311,7 +308,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
         }
         let L = normalize(-sun.direction);
         let radiance = sun.color * sun.intensity;
-        let shadowed = directional_shadows(i, shadow, back_shadow, sun.mask_channel, baked_shadow);
+        let shadowed = directional_shadows(i, sun_sides[0], sun_sides[1], sun.mask_channel, baked_shadow);
         lighting_color += lamp(N, V, L, radiance * shadowed.x, radiance * shadowed.y, F0, F90, metallic, roughness, diffuse_albedo, transmission, sun.bounce_baked);
     }
 
