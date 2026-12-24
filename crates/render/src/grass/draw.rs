@@ -12,6 +12,7 @@ use crate::gpu::uniforms::ObjectData;
 use crate::lod::{packed_motion, packed_proxy, LodSelection};
 use crate::motion::MotionHistory;
 use crate::passes::shadows::moves;
+use crate::scene::MeshHandle;
 use crate::{Frustum, InstanceData, Renderer};
 use rusty_components::GrassRendererComponent;
 use rusty_scene::{Camera, Scene};
@@ -169,27 +170,14 @@ impl Renderer {
         }
         let (world, mesh, slot) = (ground.world, ground.mesh, ground.slot);
         let (middle, local_aabb) = (ground.centre(ground.bounds), ground.local_aabb);
-        let runs: Vec<_> = ground.slots.iter().map(|s| s.key.indices.range()).collect();
+        let runs = ground.slots.iter().map(|s| s.key.indices.range()).collect();
         let key = self.clump_key(scene, grass)?;
-        let held = scene.world.mesh(id)?;
-        let sowing = Sowing::of(grass);
-        let from = Ground {
-            mesh,
-            revision: held.revision,
-            turned: Mat3::from_mat4(world),
-            max_slope: grass.max_slope,
-        };
         let (low, high) = self
             .gpu_mesh_of(key.mesh)
             .map_or((Vec3::ZERO, Vec3::ZERO), |m| m.local_aabb);
-        let size = low.abs().max(high.abs()).length() * sowing.largest();
-        let mask = self.grass.masks.of(grass);
-        let runs = runs.into_iter().enumerate();
-        let runs = runs.map(|(i, run)| (run, scene.material_entry_at(id, i).map(|(_, m)| m)));
-        let paint = Paint::of(runs, &mut self.grass.colours);
+        let size = low.abs().max(high.abs()).length() * Sowing::of(grass).largest();
+        self.keep_field(scene, (id, grass), (world, mesh), runs)?;
         let field = (scene.id(), id);
-        self.grass
-            .field(field, &held, (from, (sowing, mask, paint)));
         let origin = world.w_axis.truncate();
         let gpu = (&self.device, &self.queue);
         let near = self.grass.grow(gpu, field, (cam.position - origin, reach));
@@ -216,6 +204,30 @@ impl Renderer {
             middle,
             local_aabb,
         })
+    }
+
+    /// `runs` are the ground's, one a material.
+    fn keep_field(
+        &mut self,
+        scene: &Scene,
+        (id, grass): (u32, &GrassRendererComponent),
+        (world, mesh): (Mat4, MeshHandle),
+        runs: Vec<Range<u32>>,
+    ) -> Option<()> {
+        let held = scene.world.mesh(id)?;
+        let from = Ground {
+            mesh,
+            revision: held.revision,
+            turned: Mat3::from_mat4(world),
+            max_slope: grass.max_slope,
+        };
+        let mask = self.grass.masks.of(grass);
+        let runs = runs.into_iter().enumerate();
+        let runs = runs.map(|(i, run)| (run, scene.material_entry_at(id, i).map(|(_, m)| m)));
+        let paint = Paint::of(runs, &mut self.grass.colours);
+        let sown = (Sowing::of(grass), mask, paint);
+        self.grass.field((scene.id(), id), &held, (from, sown));
+        Some(())
     }
 
     /// How far a clump sways, per metre it reaches.

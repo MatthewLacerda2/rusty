@@ -6,6 +6,7 @@ use super::cascades::Cascade;
 use super::casters::CasterFrame;
 use super::{atlas, cascades, CascadeUniform, ShadowRenderer};
 use crate::clusters::{self, ClusterGrid};
+use crate::grass::GrassCaster;
 use crate::lod::LodSelection;
 use crate::Renderer;
 use rusty_components::{LightType, ShadowSettings};
@@ -37,11 +38,7 @@ impl Renderer {
             .set_time(&self.queue, self.capture.shader_time(scene));
         self.plan_shadow_atlas(scene, camera, aspect, masking);
 
-        let nearest = self.shadow_renderer.cascades.first().copied();
-        let nearest = nearest.filter(|_| self.casts_shadows() && !capture);
-        let grass = nearest.map_or_else(Vec::new, |c| {
-            self.grass_casters(scene, (camera, lod), (c.light_space, c.split))
-        });
+        let grass = self.nearest_grass(scene, (camera, lod), capture);
         let encoder = commands.encoder();
         let small = self.small_object_cull(camera);
         let objects = self
@@ -78,6 +75,19 @@ impl Renderer {
 }
 
 impl Renderer {
+    fn nearest_grass(
+        &mut self,
+        scene: &Scene,
+        view: (&Camera, &LodSelection),
+        capture: bool,
+    ) -> Vec<GrassCaster> {
+        let nearest = self.shadow_renderer.cascades.first().copied();
+        let nearest = nearest.filter(|_| self.casts_shadows() && !capture);
+        nearest.map_or_else(Vec::new, |c| {
+            self.grass_casters(scene, view, (c.light_space, c.split))
+        })
+    }
+
     fn plan_shadow_atlas(&mut self, scene: &Scene, camera: &Camera, aspect: f32, masking: bool) {
         let view_proj = camera.build_view_projection(aspect);
         let grid = ClusterGrid::new(camera, aspect);

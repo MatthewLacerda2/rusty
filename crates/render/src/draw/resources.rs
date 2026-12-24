@@ -105,10 +105,11 @@ impl Renderer {
         let (mut tested, mut statics) = (Vec::new(), StaticRuns::default());
         let hiz = self.hiz_culls(cam);
         let limits = self.device.limits();
-        let binding = limits.max_storage_buffer_binding_size;
-        let mut proxies = self
-            .proxy_volumes
-            .frame(binding.min(limits.max_buffer_size));
+        let mut proxies = self.proxy_volumes.frame(
+            limits
+                .max_storage_buffer_binding_size
+                .min(limits.max_buffer_size),
+        );
         let ringed = if outline {
             outlined(scene, lod)
         } else {
@@ -134,12 +135,8 @@ impl Renderer {
             self.camera_solids(scene, (&view, eye, &ringed), out, history.as_deref_mut());
         let solids = opaque.len();
         let mesh_particles = self.push_mesh_particles(scene, cam, (&mut opaque, &mut transparent));
-        let grass = self.grass_draws(
-            scene,
-            (cam, frustum, lod),
-            history.as_deref(),
-            (&mut joints, &mut proxies),
-        );
+        let also = (&mut joints, &mut proxies);
+        let grass = self.grass_draws(scene, (cam, frustum, lod), history.as_deref(), also);
         let debris = opaque.len() > solids || grass.moves;
         settle_debris(history, &mut transparent, debris);
         let outline_bounds = self.outline_bounds(scene, &ringed);
