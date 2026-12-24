@@ -3,6 +3,7 @@ use super::batch::{DrawItem, FrameDraws, OpaqueOrder};
 use super::overlays::{BallResource, ColliderScope, OverlayBindings, OverlayDraws};
 use super::visibility::{CameraCulls, ViewCull};
 use crate::gpu::draw_buffers::{FrameUpload, JointMatrix};
+use crate::grass::GrassDraws;
 use crate::lod::LodSelection;
 use crate::motion::MotionHistory;
 use crate::passes::outline::{outlined, OutlineBounds};
@@ -27,6 +28,13 @@ pub(crate) type GridResource = u32;
 pub(crate) type AabbResource = (wgpu::Buffer, u32);
 pub(crate) type AxisResource = (usize, u32);
 pub(crate) type LineResource = (wgpu::Buffer, u32, u32);
+
+type Gathered = (
+    StaticRuns,
+    Vec<DrawItem>,
+    Vec<(DrawItem, TransparentOrder)>,
+    (OpaqueOrder, GrassDraws),
+);
 
 #[derive(Default)]
 pub(crate) struct Overlays {
@@ -126,14 +134,14 @@ impl Renderer {
             self.camera_solids(scene, (&view, eye, &ringed), out, history.as_deref_mut());
         let solids = opaque.len();
         let mesh_particles = self.push_mesh_particles(scene, cam, (&mut opaque, &mut transparent));
-        settle_debris(history, &mut transparent, opaque.len() > solids);
+        let grass = self.grass_draws(scene, (cam, frustum, lod), history.as_deref(), &mut joints);
+        let debris = opaque.len() > solids || grass.moves;
+        settle_debris(history, &mut transparent, debris);
         let outline_bounds = self.outline_bounds(scene, &ringed);
         self.lap("solids.items");
+        let solids = (statics, opaque, transparent, (order, grass));
         SolidResources {
-            draws: self.upload_solids(
-                (statics, opaque, transparent, order),
-                (&joints, &proxies.data),
-            ),
+            draws: self.upload_solids(solids, (&joints, &proxies.data)),
             culls,
             visible,
             mesh_particles,
@@ -146,22 +154,18 @@ impl Renderer {
 
     fn upload_solids(
         &mut self,
-        (statics, opaque, mut transparent, order): (
-            StaticRuns,
-            Vec<DrawItem>,
-            Vec<(DrawItem, TransparentOrder)>,
-            OpaqueOrder,
-        ),
+        (statics, opaque, mut transparent, (order, grass)): Gathered,
         (joints, proxies): (&[JointMatrix], &[[f32; 4]]),
     ) -> FrameDraws {
         transparent_order(&mut transparent);
         let transparent = transparent.into_iter().map(|(item, _)| item).collect();
         let records = &self.retained.records;
-        let draws = FrameDraws::build(
+        let mut draws = FrameDraws::build(
             (statics, opaque, transparent),
             records,
             (self.instancing, order),
         );
+        draws.hold_grass(grass);
         let uniforms = draws.pack();
         self.lap("solids.batch");
         self.draw_buffers.upload(
@@ -177,6 +181,9 @@ impl Renderer {
                 materials: self.retained.records.table_for_sync(),
             },
         );
+        if !draws.opaque.grass.batches.is_empty() {
+            draws.opaque.grass.group = Some(self.grass_group());
+        }
         self.retained.objects.end_camera();
         self.frame_counters.render_upload_bytes += self.draw_buffers.take_written();
         self.lap("solids.upload");

@@ -205,6 +205,7 @@ fn draw_components(
     render::draw_light(ui, world, id);
     lod_group::draw_lod_group(ui, world, id);
     render::draw_light_probe_proxy_volume(ui, world, id);
+    render::draw_grass_renderer(ui, world, id);
 
     gameplay::draw_script(ui, world, id);
     gameplay::draw_animator(ui, world, id);

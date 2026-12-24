@@ -7,9 +7,11 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use crate::{MeshId, Renderer};
+use rusty_components::mesh::SCENE_KIND;
 use rusty_components::ParticleEmitterComponent;
 use rusty_core::fs::written::{written_since, Stale};
 use rusty_scene::serialize::asset_ref_file;
+use rusty_scene::Scene;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum CachedMesh {
@@ -50,7 +52,30 @@ impl Renderer {
         &mut self,
         emitter: &ParticleEmitterComponent,
     ) -> Option<(MeshId, u32)> {
-        let spec = emitter.render.mesh.as_deref()?;
+        self.loose_mesh(emitter.render.mesh.as_deref()?)
+    }
+
+    /// A clump's: a mesh of the scene's library, or as a particle's.
+    pub(crate) fn clump_mesh(&mut self, scene: &Scene, spec: &str) -> Option<(MeshId, u32)> {
+        let found = match scene.meshes.get(spec) {
+            None => self.loose_mesh(spec)?,
+            Some(entry) => {
+                let id = MeshId(format!("{SCENE_KIND}|{spec}"));
+                let resident = self.gpu_meshes.get(&id).map(|m| m.revision);
+                if resident.is_none_or(|r| r < entry.revision) {
+                    let (vertices, indices) = entry.geometry();
+                    self.update_gpu_mesh(id.clone(), entry.revision, vertices, indices);
+                }
+                let count = self.gpu_meshes.get(&id)?.num_indices;
+                (id, count)
+            }
+        };
+        let handle = self.retained.meshes.intern(&found.0);
+        self.note_particle_mesh(scene.id(), handle);
+        Some(found)
+    }
+
+    fn loose_mesh(&mut self, spec: &str) -> Option<(MeshId, u32)> {
         let cached = self.particle_renderer.meshes.get(spec).cloned();
         let id = match cached {
             Some(CachedMesh::Missing { .. }) => return None,

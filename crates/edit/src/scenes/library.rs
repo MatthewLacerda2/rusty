@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rusty_scene::mesh_library::{scene_mesh_users, SceneMesh};
+use rusty_scene::mesh_library::{entity_mesh_users, scene_mesh_users, SceneMesh};
 use rusty_scene::runtime::membership::file::SceneFile;
 use rusty_scene::{Entity, MaterialAsset, Scene};
 
@@ -17,7 +17,9 @@ pub(crate) fn material_users(entity: &Entity) -> Vec<String> {
         .particles
         .iter()
         .filter_map(|p| p.render.material.as_ref());
-    slots.chain(emitted).cloned().collect()
+    let grown = entity.grass_renderer.iter();
+    let grown = grown.filter_map(|g| g.material.as_ref());
+    slots.chain(emitted).chain(grown).cloned().collect()
 }
 
 type Written<V> = (BTreeMap<String, V>, BTreeMap<String, String>);
@@ -35,7 +37,9 @@ pub(super) fn file_materials(
     let mut owned = owned_names(scene, SceneFile::materials);
     owned.extend(used_elsewhere(scene, members, active, |id| {
         let (material, particles) = (scene.world.material(id), scene.world.particles(id));
-        let named = entity_users(id, material.as_deref(), particles.as_deref());
+        let grass = scene.world.grass_renderer(id);
+        let effects = (particles.as_deref(), grass.as_deref());
+        let named = entity_users(id, material.as_deref(), effects);
         named.into_iter().map(|(_, key)| key).collect()
     }));
     let (out, names) = file_library(library, &file.materials(), used, &owned, active);
@@ -59,13 +63,14 @@ pub(super) fn file_meshes(
 ) -> Written<SceneMesh> {
     let used: Vec<String> = entities
         .iter()
-        .flat_map(|e| scene_mesh_users(e.mesh.as_ref(), e.collider.as_ref()))
+        .flat_map(entity_mesh_users)
         .map(str::to_string)
         .collect();
     let mut owned = owned_names(scene, SceneFile::meshes);
     owned.extend(used_elsewhere(scene, members, active, |id| {
         let (mesh, collider) = (scene.world.mesh(id), scene.world.collider(id));
-        let used = scene_mesh_users(mesh.as_deref(), collider.as_deref());
+        let grass = scene.world.grass_renderer(id);
+        let used = scene_mesh_users(mesh.as_deref(), collider.as_deref(), grass.as_deref());
         used.map(str::to_string).collect()
     }));
     let (out, names) = file_library(&scene.meshes, &file.meshes(), used, &owned, active);

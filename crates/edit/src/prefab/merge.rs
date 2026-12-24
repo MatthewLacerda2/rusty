@@ -28,7 +28,9 @@ pub(crate) fn rename_entity_material(entity: &mut Entity, renames: &BTreeMap<Str
     let slots = entity.material.iter_mut().flat_map(|m| &mut m.materials);
     let particles = entity.particles.iter_mut();
     let emitted = particles.filter_map(|p| p.render.material.as_mut());
-    for key in slots.chain(emitted) {
+    let grown = entity.grass_renderer.iter_mut();
+    let grown = grown.filter_map(|g| g.material.as_mut());
+    for key in slots.chain(emitted).chain(grown) {
         if let Some(renamed) = renames.get(key) {
             *key = renamed.clone();
         }

@@ -11,6 +11,7 @@ pub(crate) use traits::RecordTraits;
 use std::ops::Range;
 
 use crate::gpu::pipelines::Facing;
+use crate::grass::GrassDraws;
 use crate::scene::{MaterialRecords, MeshHandle, StaticRuns};
 use crate::InstanceData;
 
@@ -109,6 +110,15 @@ impl FrameDraws {
         let base = out.opaque.len() as u32;
         out.transparent = out.push_runs(transparent, instancing, base);
         out
+    }
+
+    /// Its uniforms go after every other batch's.
+    pub(crate) fn hold_grass(&mut self, mut grass: GrassDraws) {
+        let after = self.batches().count() as u32;
+        for (slot, batch) in (after..).zip(&mut grass.batches) {
+            batch.uniform_slot = slot;
+        }
+        self.opaque.grass = grass;
     }
 
     /// A batch per run: its kept instances, then its items.

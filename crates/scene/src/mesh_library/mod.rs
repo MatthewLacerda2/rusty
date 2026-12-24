@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
 use serde::{Deserialize, Serialize};
@@ -7,7 +8,7 @@ use crate::create::Primitive;
 use crate::Scene;
 use rusty_asset::mesh_data::Shared;
 use rusty_components::mesh::{MeshData, MeshRevision, Vertex, SCENE_KIND};
-use rusty_components::{ColliderComponent, MeshComponent};
+use rusty_components::{ColliderComponent, Entity, GrassRendererComponent, MeshComponent};
 
 pub type Geometry = (Shared<Vertex>, Shared<u32>);
 
@@ -101,12 +102,29 @@ pub fn kept_mesh_name(collider: &ColliderComponent) -> Option<&str> {
         .flatten()
 }
 
+pub fn grown_mesh_name(grass: &GrassRendererComponent) -> Option<&str> {
+    let mesh = grass.mesh.as_deref();
+    mesh.filter(|m| check_name(m).is_ok() && !rusty_asset::is_model_path(Path::new(m)))
+}
+
 pub fn scene_mesh_users<'a>(
     mesh: Option<&'a MeshComponent>,
     collider: Option<&'a ColliderComponent>,
+    grass: Option<&'a GrassRendererComponent>,
 ) -> impl Iterator<Item = &'a str> {
     let own = mesh.and_then(scene_mesh_name);
-    own.into_iter().chain(collider.and_then(kept_mesh_name))
+    let kept = collider.and_then(kept_mesh_name);
+    own.into_iter()
+        .chain(kept)
+        .chain(grass.and_then(grown_mesh_name))
+}
+
+pub fn entity_mesh_users(e: &Entity) -> impl Iterator<Item = &str> {
+    scene_mesh_users(
+        e.mesh.as_ref(),
+        e.collider.as_ref(),
+        e.grass_renderer.as_ref(),
+    )
 }
 
 pub fn checked(library: MeshLibrary) -> MeshLibrary {

@@ -16,6 +16,7 @@ pub mod decals;
 pub mod entity_arg;
 pub mod environment_query;
 pub mod graphics;
+pub mod grass_renderer;
 pub mod image;
 pub mod input;
 pub mod joint;
@@ -100,6 +101,7 @@ fn register_navigation(lua: &Lua, ctx: &ApiCtx) -> Reg {
 
 fn register_renderers(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     // sorted: each registrar makes its own global table
+    grass_renderer::register(lua, scene)?;
     light_probe_proxy_volume::register(lua, scene)?;
     lod_group::register(lua, scene)?;
     material::register(lua, scene)?;

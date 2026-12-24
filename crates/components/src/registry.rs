@@ -27,6 +27,7 @@ macro_rules! first_class {
             canvas_group: ui::layout::canvas_group::CanvasGroupComponent => CanvasGroup [canvas_group_mut has_canvas_group set_canvas_group take_canvas_group ids_with_canvas_group];
             character_controller: physics::character_controller::CharacterControllerComponent => CharacterController [character_controller_mut has_character_controller set_character_controller take_character_controller ids_with_character_controller];
             collider: physics::collider::ColliderComponent => Collider [collider_mut has_collider set_collider take_collider ids_with_collider];
+            grass_renderer: rendering::grass_renderer::GrassRendererComponent => GrassRenderer [grass_renderer_mut has_grass_renderer set_grass_renderer take_grass_renderer ids_with_grass_renderer];
             image: ui::image::ImageComponent => Image [image_mut has_image set_image take_image ids_with_image];
             joint: physics::joint::JointComponent => Joint [joint_mut has_joint set_joint take_joint ids_with_joint];
             layout_element: ui::layout::element::LayoutElementComponent => LayoutElement [layout_element_mut has_layout_element set_layout_element take_layout_element ids_with_layout_element];

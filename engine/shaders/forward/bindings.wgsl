@@ -10,8 +10,9 @@ struct DrawUniforms {
     model_matrix: mat4x4<f32>,
     bone_base: u32,
     material: u32,
-    draw_pad_a: u32,
-    draw_pad_b: u32,
+    clumps: u32,
+    draw_pad: u32,
+    clump_shared: vec4<u32>,
 };
 
 const RENDER_FACE_FRONT: u32 = 0u;
@@ -177,8 +178,37 @@ var<storage, read> instances: array<InstanceData>;
 @group(3) @binding(6)
 var<storage, read> objects: array<ObjectData>;
 
-fn object_of(instance: u32) -> u32 {
-    return instances[instance].object;
+fn instance_of(instance: u32) -> InstanceData {
+    if (draw.clumps == 1u) {
+        let shared_by_all = draw.clump_shared;
+        return InstanceData(shared_by_all.x, shared_by_all.y, shared_by_all.z, shared_by_all.w);
+    }
+    return instances[instance];
+}
+
+const CLUMP_SIZE_CAP: f32 = 16.0;
+
+fn clump_placement(instance: u32) -> mat4x4<f32> {
+    let clump = instances[instance];
+    let foot = bitcast<vec3<f32>>(vec3<u32>(clump.object, clump.reflection_probe, clump.proxy_volume));
+    let turn_size = unpack2x16unorm(clump.motion);
+    let turn = turn_size.x * 6.2831853;
+    let size = turn_size.y * CLUMP_SIZE_CAP;
+    let c = cos(turn) * size;
+    let s = sin(turn) * size;
+    return mat4x4<f32>(
+        vec4<f32>(c, 0.0, -s, 0.0),
+        vec4<f32>(0.0, size, 0.0, 0.0),
+        vec4<f32>(s, 0.0, c, 0.0),
+        vec4<f32>(foot, 1.0),
+    );
+}
+
+fn posed(bone_transform: mat4x4<f32>, instance: u32) -> mat4x4<f32> {
+    if (draw.clumps == 1u) {
+        return clump_placement(instance) * bone_transform;
+    }
+    return bone_transform;
 }
 
 @group(3) @binding(5)
@@ -198,7 +228,7 @@ fn vertex_to_world(model: VertexInput, instance: u32) -> mat4x4<f32> {
         bones[joints.x], bones[joints.y], bones[joints.z], bones[joints.w],
         model.joint_weights,
     );
-    return draw.model_matrix * objects[object_of(instance)].model_matrix * bone_transform;
+    return draw.model_matrix * objects[instance_of(instance).object].model_matrix * posed(bone_transform, instance);
 }
 
 // The cofactor is the inverse-transpose times det, with no inverse; `sign(det)` keeps a
@@ -219,7 +249,7 @@ fn tangent_to_world(to_world: mat4x4<f32>, tangent: vec3<f32>, normal: vec3<f32>
 }
 
 fn vertex_to_world_prev(model: VertexInput, instance: u32) -> mat4x4<f32> {
-    let motion = motion_of(instances[instance].motion);
+    let motion = motion_of(instance_of(instance).motion);
     if (motion == 0u) {
         return vertex_to_world(model, instance);
     }
@@ -229,7 +259,7 @@ fn vertex_to_world_prev(model: VertexInput, instance: u32) -> mat4x4<f32> {
         bones[joints.x], bones[joints.y], bones[joints.z], bones[joints.w],
         model.joint_weights,
     );
-    return draw.model_matrix * bones[motion] * bone_transform;
+    return draw.model_matrix * bones[motion] * posed(bone_transform, instance);
 }
 
 @group(1) @binding(0)

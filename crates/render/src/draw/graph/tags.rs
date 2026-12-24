@@ -22,6 +22,7 @@ impl Renderer {
         for b in self.draw_buffers.tagged() {
             buffer(b, SolidDraws);
         }
+        buffer(self.grass.buffer(), SolidDraws);
         let mut texture = |t: &wgpu::Texture, r| tags.push((Object::Texture(t.clone()), r));
         texture(self.fog_volume.texture(), FogVolume);
         for front in view.render_textures.fronts() {

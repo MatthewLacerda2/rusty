@@ -1,5 +1,5 @@
 #import common::{DecalSurface, VertexInput, blend_joints, cluster_index, local_light_radiance}
-#import forward::bindings::{bones, camera, cluster_lights, cluster_ranges, decals, draw, instances, lighting, lod_fade_of, local_lights, material, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, stands_still, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, vertex_to_world, vertex_to_world_prev}
+#import forward::bindings::{bones, camera, cluster_lights, cluster_ranges, decals, draw, instance_of, lighting, lod_fade_of, local_lights, material, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, stands_still, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, vertex_to_world, vertex_to_world_prev}
 #import lighting::ssr_surface
 #import forward::transparent
 #import forward::layers
@@ -46,7 +46,7 @@ fn forward_vertex(model: VertexInput, instance: u32) -> VertexOutput {
     // `w` as transformed and `@invariant`: every pass reproduces the prepass depth bit for bit,
     // which primed passes test nearer-or-equal (`render::gpu::depth`).
     out.clip_position = camera.view_proj * vec4<f32>(moved.position, world_pos.w);
-    let drawn = instances[instance];
+    let drawn = instance_of(instance);
     out.instance = vec4<u32>(drawn.object, drawn.reflection_probe, drawn.proxy_volume, lod_fade_of(drawn.motion));
     let st = objects[drawn.object].lightmap_st;
     out.lightmap_uv = view_mode::lightmap_uv(model.lightmap_uv * st.xy + st.zw, model.lightmap_uv);

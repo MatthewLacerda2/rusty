@@ -16,10 +16,10 @@ use rusty_shadergen::{bake_recipe, engine_shader_dir, DEFAULT_OUT_DIR};
 const FURTHEST: f32 = 0.25 / 0.3;
 const TALL: f32 = 4.0;
 
-struct Sway(String);
+pub(crate) struct Sway(pub(crate) String);
 
 impl Sway {
-    fn bake(tag: &str) -> Self {
+    pub(crate) fn bake(tag: &str) -> Self {
         let name = format!("test_plant_sway_{tag}_{}", std::process::id());
         let recipe = ShaderRecipe {
             pass: PassKind::Surface,

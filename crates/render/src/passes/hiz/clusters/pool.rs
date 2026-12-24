@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use rusty_asset::clusters::Clusters;
 
-use super::ranges::Ranges;
+use crate::gpu::grow_buffer::ranges::Ranges;
 use crate::gpu::grow_buffer::GrowBuffer;
 use crate::gpu::ops::CountedDevice as _;
 

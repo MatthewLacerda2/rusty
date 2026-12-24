@@ -1,6 +1,6 @@
--- A hill of swaying trees and a path over it. `trees` widens the hill, never thickens the wood.
+-- `trees` widens the hill, never thickens the wood; `grass` is clumps a square metre, `reach` in m.
 
-local p = { seed = 1, trees = 300 }
+local p = { seed = 1, trees = 300, grass = 12, reach = 16 }
 for key, value in pairs(... or {}) do
     if p[key] == nil then error("grove: unknown parameter '" .. key .. "'") end
     p[key] = value
@@ -9,6 +9,10 @@ if math.type(p.trees) ~= "integer" or p.trees < 1 or p.trees > 20000 then
     error("grove: trees is a whole number 1..20000, not " .. tostring(p.trees))
 end
 if math.type(p.seed) ~= "integer" then error("grove: seed is a whole number, not " .. tostring(p.seed)) end
+
+for _, key in ipairs({ "grass", "reach" }) do
+    if type(p[key]) ~= "number" or p[key] < 0 then error("grove: " .. key .. " is a number from 0") end
+end
 
 local SCENE = "assets/scenes/grove.scene"
 local GAP = 5.0        -- m between trees
@@ -120,6 +124,11 @@ local leaves = Texture.Bake({
         { id = "leaves", op = "combine_rgb", inputs = { "r", "g", "b", "cut" } },
     },
 }, "assets/textures/leaves_base_color.png", "base_color")
+local off_path = Texture.Bake({
+    resolution = 256, seed = p.seed,
+    nodes = { { id = "off", op = "expression", k1 = HALF, k2 = PATH,
+        expr = "step(k2 + 0.15, abs((2 * u - 1) * k1 - 7 * sin((2 * v - 1) * k1 * 0.06)))" } },
+}, "assets/textures/off_path.png", "height")
 
 Scene.New()
 Shader.Bake({ pass = "surface", name = "plant", blocks = { { id = "plant_sway" } } })
@@ -129,6 +138,11 @@ Material.DefineAsset("bark", { base_color_map = noise_map("bark", 12, { 0.12, 0.
 Material.DefineAsset("leaves", {
     base_color_map = leaves, render_mode = "Cutout", alpha_cutoff = 0.5, render_face = "Both", roughness = 0.8,
     transmission = 0.5, transmission_color = { 0.7, 0.9, 0.3 }, shader = "plant",
+})
+
+Material.DefineAsset("blades", {
+    base_color = { 0.17, 0.27, 0.07 }, render_face = "Both", roughness = 1,
+    transmission = 0.4, transmission_color = { 0.7, 0.9, 0.3 }, shader = "plant",
 })
 
 local function no_navmesh(id)
@@ -168,6 +182,32 @@ trunk("oak_trunk_far", 5, 0.28, 3)
 crown("oak_crown_far", 20, 5.2, 1.8, 1.4, 1.35)
 trunk("poplar_trunk_far", 7, 0.2, 3)
 crown("poplar_crown_far", 20, 5.2, 0.8, 3.2, 1.05)
+
+local function tuft(name, blades, wide, tall)
+    local m = shape()
+    for _ = 1, blades do
+        local a, out, h = rand(0, 2 * math.pi), rand(0.02, 0.12), rand(0.6, 1) * tall
+        local c, s, lean = math.cos(a), math.sin(a), rand(0.1, 0.35) * h
+        local x, z = c * out, s * out
+        local up = { c * 0.3, 0.95, s * 0.3 }
+        local l = vertex(m, { x - s * wide, -0.05, z + c * wide }, up, 0, 1)
+        local r = vertex(m, { x + s * wide, -0.05, z - c * wide }, up, 1, 1)
+        local tip = vertex(m, { x + c * lean, h, z + s * lean }, up, 0.5, 0)
+        for _, i in ipairs({ l, r, tip }) do m.indices[#m.indices + 1] = i end
+    end
+    create(name, m)
+end
+tuft("tuft", 7, 0.012, 0.32)
+if p.grass > 0 then
+    local hill = Scene.FindEntityByName("Hill")
+    Scene.AddComponent(hill, "GrassRenderer")
+    GrassRenderer.SetMesh(hill, "tuft")
+    GrassRenderer.SetMaterial(hill, "blades")
+    GrassRenderer.SetDensity(hill, p.grass)
+    GrassRenderer.SetDrawDistance(hill, p.reach)
+    GrassRenderer.SetMask(hill, "Texture")
+    GrassRenderer.SetMaskMap(hill, off_path)
+end
 
 -- A jittered grid, filled from the middle.
 local spots = {}
