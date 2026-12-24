@@ -106,7 +106,7 @@ impl Renderer {
             let outside = |(min, max): (Vec3, Vec3)| !view.frustum.intersects_aabb(min, max);
             let unseen =
                 !self.camera_draws(object, view.mask) || object.bounds.is_some_and(outside);
-            if out.lod.fade(*id) == 0 || unseen || !object.resident {
+            if out.lod.fade(*id) == 0 || out.lod.hides(*id) || unseen || !object.resident {
                 continue;
             }
             drawn += 1;

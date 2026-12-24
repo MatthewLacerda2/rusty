@@ -2,11 +2,11 @@
 
 use glam::Vec3;
 
-use super::{StandIns, World};
+use super::{kept::Kept, StandIns, World};
 use crate::lod::LodSelection;
 use crate::scene::{MeshHandle, RenderObject};
 use crate::Renderer;
-use rusty_scene::{Scene, SceneId};
+use rusty_scene::{Camera, Scene, SceneId};
 
 /// Unity's `LODGroup.crossFadeAnimationDuration`.
 pub(super) const FADE_SECONDS: f32 = 0.5;
@@ -16,10 +16,12 @@ pub(crate) type Ghosts = Vec<(u32, RenderObject)>;
 
 #[derive(Default)]
 pub(super) struct Piece {
-    members: Option<Vec<u32>>,
+    pub(super) members: Option<Vec<u32>>,
+    pub(super) kept: Kept,
+    pub(super) lightmap_base: Option<u32>,
     since: Option<f32>,
     /// Objects that left the World, held to be drawn.
-    ghosts: Ghosts,
+    pub(super) ghosts: Ghosts,
     /// The 128ths of the pixels the side fading out keeps; 0 is no fade.
     keeps: u8,
 }
@@ -74,12 +76,17 @@ impl Piece {
 pub(super) struct Seen {
     time: f32,
     shift: Vec3,
+    /// A rewritten texture or shader leaves a ghost's keys stale.
+    inputs: u64,
 }
 
 impl StandIns {
-    pub(crate) fn fade_objects(&self, scene: SceneId, lod: &mut LodSelection) {
+    pub(crate) fn fade_objects(&self, scene: SceneId, camera: &Camera, lod: &mut LodSelection) {
         let world = self.world.as_ref().filter(|w| w.scene == scene);
         for piece in world.iter().flat_map(|w| &w.pieces) {
+            if !piece.ghosts.is_empty() {
+                piece.kept.select(camera, self.shift, lod);
+            }
             for (id, fade) in piece.objects() {
                 lod.fade_piece(id, fade);
             }
@@ -116,6 +123,9 @@ impl World {
 
 impl Renderer {
     pub(super) fn release_ghosts(&mut self, freed: Ghosts) {
+        if !freed.is_empty() {
+            self.retained.residency.ask_release();
+        }
         for (_, object) in freed {
             self.retained.objects.release(object.slot);
         }
@@ -127,8 +137,11 @@ impl Renderer {
             return;
         };
         let now = scene.shader_time;
+        let inputs = self.retained.inputs();
         let recent = world.seen.is_some_and(|seen| {
-            (0.0..=FADE_SECONDS).contains(&(now - seen.time)) && seen.shift == shift
+            (0.0..=FADE_SECONDS).contains(&(now - seen.time))
+                && seen.shift == shift
+                && seen.inputs == inputs
         });
         let mut freed = Ghosts::new();
         for (at, piece) in world.pieces.iter_mut().enumerate() {
@@ -145,6 +158,7 @@ impl Renderer {
                 (false, Some(handle)) => {
                     let members = scene.members(Some(handle));
                     let drawn = members.iter().any(|&id| scene.world.mesh(id).is_some());
+                    piece.kept = Kept::of(scene, handle, &members, shift);
                     piece.members = Some(members);
                     freed.append(&mut piece.ghosts);
                     if fades && was_shown && drawn {
@@ -170,7 +184,11 @@ impl Renderer {
             }
             piece.step(now, &mut freed);
         }
-        world.seen = Some(Seen { time: now, shift });
+        world.seen = Some(Seen {
+            time: now,
+            shift,
+            inputs,
+        });
         self.stand_ins.world = Some(world);
         self.release_ghosts(freed);
     }

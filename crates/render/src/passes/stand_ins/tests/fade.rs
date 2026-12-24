@@ -8,7 +8,7 @@ use rusty_scene::create::{create_entity, Primitive};
 /// A frame at game time `at`, over the middle of the face the eye sees: how much of it is the
 /// blue box's rather than the red stand-in's (0 to 100, by mean colour, since the frame's
 /// anti-aliasing blends the dither), with no hole in it.
-fn face(r: &mut Renderer, town: &mut Town, at: f32) -> (i32, u32) {
+pub(super) fn face(r: &mut Renderer, town: &mut Town, at: f32) -> (i32, u32) {
     town.scene.shader_time = at;
     let (px, counters) = shot(r, &town.scene, &eye());
     let (mut red, mut blue) = (0, 0);
@@ -33,7 +33,7 @@ fn face(r: &mut Renderer, town: &mut Town, at: f32) -> (i32, u32) {
     (share, counters.stand_ins)
 }
 
-fn town() -> Town {
+pub(super) fn town() -> Town {
     let mut scene = dark();
     scene.ambient_intensity = 1.0;
     let mut town = Town::spoilt(scene, &[block(AHEAD)], |_| {});
@@ -48,7 +48,7 @@ fn town() -> Town {
 }
 
 /// The piece's own box, in the stand-in's place.
-fn arrive(town: &mut Town) -> u32 {
+pub(super) fn arrive(town: &mut Town) -> u32 {
     let scene = &mut town.scene;
     let id = create_entity(scene, "Box", Some(Primitive::Box));
     {
@@ -62,7 +62,7 @@ fn arrive(town: &mut Town) -> u32 {
     (town.scene).join_loaded(None, path, settings, &[id], Default::default())
 }
 
-fn leave(town: &mut Town, handle: u32) {
+pub(super) fn leave(town: &mut Town, handle: u32) {
     town.scene.unload_scene(handle).expect("unloaded");
     for id in town.scene.take_pending_destroys() {
         let doomed = town.scene.destroy_set(id);
@@ -71,7 +71,7 @@ fn leave(town: &mut Town, handle: u32) {
     }
 }
 
-fn mixed(share: i32) -> bool {
+pub(super) fn mixed(share: i32) -> bool {
     (25..=75).contains(&share)
 }
 

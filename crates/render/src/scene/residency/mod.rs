@@ -55,6 +55,11 @@ impl Residency {
         scene.is_playing() && (self.main).is_some_and(|(id, played)| played && id != scene.id())
     }
 
+    /// The next frame's end releases again.
+    pub(crate) fn ask_release(&mut self) {
+        self.waiting = true;
+    }
+
     pub(crate) fn warmed(&mut self, token: &Arc<()>, id: MeshId) {
         self.warmup(token).meshes.insert(id);
     }
@@ -129,6 +134,7 @@ impl Renderer {
             self.materials.release_scene(id);
         }
         self.retained.residency.forget(id);
+        self.stand_ins.forget_scene(id);
     }
 
     pub(crate) fn release_unused_meshes(&mut self) -> Released {

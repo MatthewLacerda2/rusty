@@ -3,6 +3,7 @@
 
 mod draw;
 mod fade;
+mod kept;
 mod object;
 mod read;
 
@@ -159,6 +160,7 @@ impl Renderer {
         if !capture {
             self.fade_stand_ins(scene, &shown, shift);
         }
+        (self.stand_ins).relight_ghosts(&self.lightmaps, &mut self.retained.objects);
         if let Some(world) = &mut self.stand_ins.world {
             world.shown = shown;
         }

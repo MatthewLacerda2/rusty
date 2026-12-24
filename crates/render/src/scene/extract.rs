@@ -285,6 +285,7 @@ impl Renderer {
         if let Some(gone) = self.retained.put(id, rs) {
             self.materials.release_scene(gone);
             self.retained.residency.forget(gone);
+            self.stand_ins.forget_scene(gone);
         }
     }
 }

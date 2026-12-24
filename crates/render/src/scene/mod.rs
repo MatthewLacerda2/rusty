@@ -83,6 +83,11 @@ impl Retained {
         self.inputs += 1;
     }
 
+    /// Moves with every [`Self::touch`].
+    pub(crate) fn inputs(&self) -> u64 {
+        self.inputs
+    }
+
     fn take(&mut self, id: SceneId) -> RenderScene {
         match self.scenes.iter().position(|(s, _)| *s == id) {
             Some(at) => self.scenes.remove(at).1,
