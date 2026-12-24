@@ -61,7 +61,7 @@ fn gpu_a_box_painted_differently_a_side_shows_each_colour_from_its_side() {
 }
 
 /// How many pixels only one of the two draws, and how many `mesh` draws.
-fn apart(mesh: &[u8], picture: &[u8]) -> (usize, usize) {
+pub(super) fn apart(mesh: &[u8], picture: &[u8]) -> (usize, usize) {
     let drawn = |p: &[u8]| p[..3] != [0; 3];
     let pairs = mesh.chunks(4).zip(picture.chunks(4));
     let odd = pairs.filter(|(a, b)| drawn(a) != drawn(b)).count();

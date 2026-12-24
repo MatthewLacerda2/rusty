@@ -11,7 +11,8 @@ mod subject;
 
 use std::path::Path;
 
-use rusty_components::MaterialComponent;
+use rusty_asset::sidecar::prepare_bake;
+use rusty_components::{MaterialComponent, ReceiveGi, ShadowCasting};
 use rusty_render::readback::read_texture_rgba8;
 use rusty_scene::Scene;
 use rusty_shadergen::recipe::{BlockSel, PassKind, ShaderRecipe};
@@ -56,7 +57,7 @@ pub fn material_name(name: &str) -> String {
     format!("{name}_impostor")
 }
 
-/// The picture's entity, a new child of `id`; `None`, and nothing changed, without an adapter.
+/// The picture's entity; `None`, and nothing changed, without an adapter.
 pub fn bake_impostor(
     scene: &mut Scene,
     id: u32,
@@ -68,7 +69,7 @@ pub fn bake_impostor(
         return Err("it edits the scene: Stop first".into());
     }
     let subject = Subject::of(scene, id)?;
-    let plan = level::Plan::of(scene, id, &subject, settings.height)?;
+    let plan = level::Plan::of(scene, &subject, settings.height)?;
     let Some(atlas) = drawn(&subject, settings.atlas)? else {
         return Ok(None);
     };
@@ -81,14 +82,14 @@ pub fn bake_impostor(
         }],
     };
     bake_recipe(&recipe, engine_shader_dir(), DEFAULT_OUT_DIR).map_err(|e| e.to_string())?;
-    let at = |file: &str| format!("{DIR}/{name}{file}");
-    let [mesh, colour, normal] = [".glb", "_base_color.png", "_normal.png"].map(at);
+    let [mesh, colour, normal] = files(name, settings.atlas)?;
     write(&mesh, &card::glb(name, &subject.frame(settings.atlas)))?;
     write(&colour, &atlas.png(&atlas.colour)?)?;
     write(&normal, &atlas.png(&atlas.normal)?)?;
 
     let key = material_name(name);
-    let worn = look::material(&subject, &colour, &normal);
+    let earlier = scene.materials.get(&key);
+    let worn = look::material(&subject, atlas.masks(), [&colour, &normal], earlier);
     scene.materials.insert(key.clone(), worn);
     let asset = rusty_asset::import_and_sync_sidecar(Path::new(&mesh))
         .map_err(|e| format!("{mesh}: {e}"))?;
@@ -100,13 +101,35 @@ pub fn bake_impostor(
     let worn = MaterialComponent::new(key);
     scene.world.set_material(picture, Some(worn));
     rusty_edit::authoring::material::drop_unused(scene, &imported.unwrap_or_default());
-    scene.world.set_layer(picture, scene.world.layer(id));
-    scene.world.set_static(picture, scene.world.is_static(id));
+    dress(scene, &subject, picture);
     plan.apply(scene, picture)?;
     Ok(Some(picture))
 }
 
-/// A file name, a sub-object's name and a material's.
+fn dress(scene: &mut Scene, subject: &Subject, picture: u32) {
+    let world = &mut scene.world;
+    let still = subject.drawn.iter().all(|&id| world.is_static(id));
+    world.set_static(picture, still);
+    world.set_layer(picture, world.layer(subject.drawn[0]));
+    if let Some(mut mesh) = world.mesh_mut(picture) {
+        // Inside the object a lightmap is dark; this keeps it out of `for_lightmaps` too.
+        mesh.receive_gi = ReceiveGi::LightProbes;
+        if !subject.casts {
+            mesh.cast_shadows = ShadowCasting::Off;
+        }
+    }
+}
+
+/// The mesh's path and the atlas's two, imported at `edge`.
+fn files(name: &str, edge: u32) -> Result<[String; 3], String> {
+    let at = |file: &str| format!("{DIR}/{name}{file}");
+    let [mesh, colour, normal] = [".glb", "_base_color.png", "_normal.png"].map(at);
+    std::fs::create_dir_all(DIR).map_err(|e| format!("{DIR}: {e}"))?;
+    let atlas = [colour.as_str(), &normal];
+    prepare_bake("Editor.BakeImpostor", (edge, edge), atlas)?;
+    Ok([mesh, colour, normal])
+}
+
 fn check_name(name: &str) -> Result<(), String> {
     let plain = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
     match !name.is_empty() && name.chars().all(plain) {
@@ -118,7 +141,6 @@ fn check_name(name: &str) -> Result<(), String> {
 }
 
 fn write(path: &str, bytes: &[u8]) -> Result<(), String> {
-    std::fs::create_dir_all(DIR).map_err(|e| format!("{DIR}: {e}"))?;
     rusty_core::fs::write_atomic(Path::new(path), bytes).map_err(|e| format!("{path}: {e}"))?;
     rusty_core::fs::written::note_written(path);
     Ok(())
@@ -143,16 +165,26 @@ fn drawn(subject: &Subject, edge: u32) -> Result<Option<Atlas>, String> {
             let pixels = read_texture_rgba8(device, queue, texture, width, height);
             Ok(Some(pixels))
         };
-        let [colour, normal] = [shoot(&subject.colour)?, shoot(&subject.normal)?];
-        let (Some(colour), Some(normal)) = (colour, normal) else {
-            return Ok(None);
-        };
+        let mut channels = Vec::new();
+        for channel in [
+            &subject.colour,
+            &subject.normal,
+            &subject.metallic,
+            &subject.roughness,
+        ] {
+            match shoot(channel)? {
+                Some(pixels) => channels.push(pixels),
+                None => return Ok(None),
+            }
+        }
         atlas.take(
             view,
             &Shot {
                 size: (width, height),
-                colour: &colour,
-                normal: &normal,
+                colour: &channels[0],
+                normal: &channels[1],
+                metallic: &channels[2],
+                roughness: &channels[3],
             },
         );
     }

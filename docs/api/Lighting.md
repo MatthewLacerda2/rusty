@@ -827,7 +827,8 @@ lighting settings (above), whose defaults are the ones listed here.
   card and saved with the scene and its prefabs (a file without it reads `1`). A hero
   prop takes more texels, clutter fewer, without changing the scene's density. At `0`
   the mesh gets **no lightmap** and reads the **light probes** at runtime, as in Unity,
-  while still blocking and bouncing light in the bake as its `cast_shadows` says. A
+  while still blocking and bouncing light in the bake as its `cast_shadows` says (a coarser
+  `LODGroup` level aside, below). A
   value read from a file is held to the same range when the scene or prefab loads.
   Before a bake, `"LightmapDensity"` ([`Camera`](Camera.md)) shows the texel size each mesh would
   get from `texelsPerUnit` and this field, so a density is chosen without spending one.
@@ -838,7 +839,8 @@ lighting settings (above), whose defaults are the ones listed here.
   `Component.Get` (always written), shown in the Inspector's Mesh card and saved with the
   scene and its prefabs. A `LightProbes` mesh is lit as a mesh at Scale In Lightmap `0`
   is: no lightmap texels, its ambient from the light probes of every loaded scene around
-  it, while it still blocks and bounces light in the bake. It keeps its Scale In Lightmap
+  it, while it still blocks and bounces light in the bake (a coarser level of a `LODGroup`
+  does not: the finest stands for it). It keeps its Scale In Lightmap
   for when it is set back to `Lightmaps`. Use it for a piece baked without lightmaps, or
   for clutter too small to be worth texels.
 - **Directional** (#810, Unity's *Directional Mode*). By default the bake also stores,

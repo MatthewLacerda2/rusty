@@ -25,7 +25,7 @@ fn planned(heights: &[f32], height: Option<f32>) -> Result<Vec<f32>, String> {
     let subject = Subject::of(&scene, root)?;
     assert_eq!(subject.drawn.len(), 1, "the finest level's mesh alone");
     let picture = scene.add_entity("Picture".into());
-    Plan::of(&scene, root, &subject, height)?.apply(&mut scene, picture)?;
+    Plan::of(&scene, &subject, height)?.apply(&mut scene, picture)?;
     assert_eq!(scene.world.parent_id(picture), Some(root));
     let group = scene.world.lod_group(root).unwrap();
     Ok(group.levels.iter().map(|l| l.screen_height).collect())

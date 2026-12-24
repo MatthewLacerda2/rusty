@@ -3,21 +3,27 @@
 
 use std::collections::BTreeMap;
 
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 
 use rusty_components::{MaterialAsset, TransformComponent};
 use rusty_scene::view_mode::ViewMode;
 use rusty_scene::Scene;
 
-use super::{level, Frame};
+use super::level::{is_picture, Holder};
+use super::Frame;
 
 pub(super) struct Subject {
     pub colour: Scene,
     pub normal: Scene,
+    pub metallic: Scene,
+    pub roughness: Scene,
+    pub holder: Holder,
     /// The drawn entities in the source scene.
     pub drawn: Vec<u32>,
     /// Each run's material and its area in square metres.
     pub worn: Vec<(MaterialAsset, f32)>,
+    /// Whether most of its area casts a shadow.
+    pub casts: bool,
     radius: f32,
     bottom: f32,
     top: f32,
@@ -28,7 +34,8 @@ impl Subject {
         if !scene.world.contains(root) {
             return Err(format!("no entity {root}"));
         }
-        let drawn = shown(scene, root);
+        let holder = Holder::of(scene, root)?;
+        let drawn = finest(scene, root, holder.id);
         if drawn.is_empty() {
             return Err("it shows no mesh to take a picture of".into());
         }
@@ -36,15 +43,19 @@ impl Subject {
         if drawn.iter().any(skinned) {
             return Err("a skinned mesh has no one shape to take a picture of".into());
         }
-        let colour = alone(scene, root, &drawn, "Albedo")?;
+        let channel = |mode: &str| alone(scene, (root, holder.at), &drawn, mode);
         let mut out = Self {
-            normal: alone(scene, root, &drawn, "Normals")?,
+            colour: channel("Albedo")?,
+            normal: channel("Normals")?,
+            metallic: channel("Metallic")?,
+            roughness: channel("Roughness")?,
+            holder,
+            casts: true,
             worn: Vec::new(),
             drawn,
             radius: 0.0,
             bottom: f32::INFINITY,
             top: f32::NEG_INFINITY,
-            colour,
         };
         out.measure()?;
         Ok(out)
@@ -61,6 +72,7 @@ impl Subject {
 
     fn measure(&mut self) -> Result<(), String> {
         let scene = &self.colour;
+        let mut casting = 0.0;
         for id in scene.world.ids_with_mesh() {
             let to_root = scene.world.local_to_world(id);
             let mesh = scene.world.mesh(id).expect("an id with a mesh");
@@ -81,9 +93,15 @@ impl Subject {
                 });
                 let material = scene.material_entry_at(id, slot).map(|(_, m)| m.clone());
                 let area = area.sum::<f32>();
+                casting += if mesh.cast_shadows.casts() {
+                    area
+                } else {
+                    -area
+                };
                 self.worn.push((material.unwrap_or_default(), area));
             }
         }
+        self.casts = casting >= 0.0;
         let size = self.size();
         match size.is_finite() && size > 0.0 {
             true => Ok(()),
@@ -92,30 +110,35 @@ impl Subject {
     }
 }
 
-/// The finest level's renderers, or without an `LODGroup` every mesh under `root`; no earlier
-/// picture either way.
-fn shown(scene: &Scene, root: u32) -> Vec<u32> {
-    let world = &scene.world;
-    let below: Vec<u32> = world.self_and_descendants(root).collect();
-    let group = world.lod_group(root);
-    let finest = group.as_ref().and_then(|g| g.levels.first());
-    let listed = |id: &u32| finest.is_none_or(|l| l.renderers.contains(id));
-    let visible = |id: &u32| {
-        let mesh = world.mesh(*id);
-        let seen = mesh.is_some_and(|m| m.cast_shadows.is_visible() && !m.indices.is_empty());
-        seen && world.is_active_in_hierarchy(*id) && !level::is_picture(scene, *id)
-    };
-    below.into_iter().filter(listed).filter(visible).collect()
+pub(super) fn is_shown(scene: &Scene, id: u32) -> bool {
+    let mesh = scene.world.mesh(id);
+    let seen = mesh.is_some_and(|m| m.cast_shadows.is_visible() && !m.indices.is_empty());
+    seen && scene.world.is_active_in_hierarchy(id) && !is_picture(scene, id)
 }
 
-fn alone(scene: &Scene, root: u32, drawn: &[u32], mode: &str) -> Result<Scene, String> {
+fn finest(scene: &Scene, root: u32, holder: u32) -> Vec<u32> {
+    let below = scene.world.self_and_descendants(root);
+    let group = scene.world.lod_group(holder);
+    let finest = group.as_ref().and_then(|g| g.levels.first());
+    let listed = |id: &u32| finest.is_none_or(|l| l.renderers.contains(id));
+    let shown = below.filter(listed).filter(|&id| is_shown(scene, id));
+    shown.collect()
+}
+
+/// `at`, in `root`'s space, comes to the origin.
+fn alone(
+    scene: &Scene,
+    (root, at): (u32, Vec3),
+    drawn: &[u32],
+    mode: &str,
+) -> Result<Scene, String> {
     let mut out = Scene::new();
     out.skybox_path = String::new();
     out.materials = scene.materials.clone();
     out.cameras.view_modes.set(None, ViewMode::parse(mode)?);
     let mut copies = BTreeMap::new();
     for &id in drawn {
-        let copy = copied(scene, &mut out, (root, id), &mut copies)?;
+        let copy = copied(scene, &mut out, (root, at, id), &mut copies)?;
         let mut mesh = scene.world.mesh(id).expect("it is drawn").clone();
         // Neither may leave it out of a picture.
         (mesh.max_draw_distance, mesh.min_screen_size) = (0.0, 0.0);
@@ -129,11 +152,11 @@ fn alone(scene: &Scene, root: u32, drawn: &[u32], mode: &str) -> Result<Scene, S
     Ok(out)
 }
 
-/// `id` and what it hangs from, up to `root`, which stands at the origin.
+/// `id` and what it hangs from, up to `root`, which stands unturned.
 fn copied(
     scene: &Scene,
     out: &mut Scene,
-    (root, id): (u32, u32),
+    (root, at, id): (u32, Vec3, u32),
     copies: &mut BTreeMap<u32, u32>,
 ) -> Result<u32, String> {
     if let Some(&copy) = copies.get(&id) {
@@ -141,11 +164,12 @@ fn copied(
     }
     let parent = scene.world.parent_id(id).filter(|_| id != root);
     let parent = parent
-        .map(|p| copied(scene, out, (root, p), copies))
+        .map(|p| copied(scene, out, (root, at, p), copies))
         .transpose()?;
     let copy = out.add_entity(String::new());
     let own = scene.world.transform(id).filter(|_| id != root);
-    let own = own.map_or_else(TransformComponent::default, |t| t.clone());
+    let own = own.map(|t| t.clone());
+    let own = own.unwrap_or_else(|| TransformComponent::from_matrix(Mat4::from_translation(-at)));
     if let Some(mut transform) = out.world.transform_mut(copy) {
         *transform = own;
     }

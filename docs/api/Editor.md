@@ -39,7 +39,7 @@ Unity's `EditorApplication` doesn't exist in a player: there `EnterPlay` and
 | `Editor.GetGameViewSize` | `()` | `{ mode, width, height, low_resolution }`: `mode` is `"Free"`, `"Aspect"` or `"Fixed"`, `width` and `height` the aspect's or the size's (absent for `"Free"`) |
 | `Editor.SplitScene` | `(path, cell)` | the world manifest's path, once it cut the scene file at `path` on a 3D grid of `cell` (a number, or an `{x, y, z}` table, in metres) and wrote its pieces, base and manifest beside it (*Splitting a scene for streaming*, below). Errors for a missing or unreadable scene and for a cell not finite and positive on every axis, writing nothing |
 | `Editor.BakeStandIns` | `(manifest, options?)` | how many stand-ins it wrote, once it baked each piece of the streamed world at `manifest` and listed them in it. `options` is `{budget, atlas}` (*Baking stand-ins*, below). Errors, writing nothing, for a manifest or piece that cannot be read and for an option out of range |
-| `Editor.BakeImpostor` | `(id, name, options?)` | the id of the entity showing `id`'s far picture, once it drew the object from eight sides and added the picture as its `LODGroup`'s last level; `nil`, changing nothing, without a GPU or software adapter. `options` is `{height, atlas}` (*A far picture of an object*, below). Errors in Play, for an object that shows no mesh or a skinned one, a name that is not letters, digits, `_` and `-`, and an option out of range |
+| `Editor.BakeImpostor` | `(id, name, options?)` | the id of the entity showing `id`'s far picture, once it drew the object from eight sides and added the picture as its `LODGroup`'s last level; `nil`, changing nothing, without a GPU or software adapter. `options` is `{height, atlas}` (*A far picture of an object*, below). Errors in Play, for an object that shows no mesh or a skinned one or whose `LODGroup`s are several under it, a name that is not letters, digits, `_` and `-`, and an option out of range |
 
 ### Scene-view gizmos
 
@@ -372,7 +372,7 @@ Editor.BakeStandIns("assets/scenes/city.world.json", { budget = 0.05, atlas = 51
 `Editor.BakeImpostor(id, name, options?)` draws an object from eight directions around it and
 adds the pictures as the last level of its [`LODGroup`](LODGroup.md): far away, a tree is one
 flat card that shows the side nearest to the camera. It returns the picture's entity, a child of
-`id` named `Impostor`, or `nil`, changing nothing, without a GPU or software adapter.
+the entity with the `LODGroup`, named `Impostor`, or `nil`, changing nothing, without a GPU or software adapter.
 
 ```lua no-run
 local oak = Scene.Instantiate("assets/models/oak.glb")
@@ -387,7 +387,10 @@ Scene.SavePrefab(oak, "assets/prefabs/oak.prefab")               -- every copy s
 | `atlas` | 1024 | the side in texels of the image holding all eight, a whole number from 128 to 4096, rounded up to a power of two |
 
 - **What is drawn** is the group's finest level, or without an `LODGroup` every mesh under
-  `id`, which then gets a group with them as its first level. Its own rotation and scale do not
+  `id`, which then gets a group with them as its first level. An imported file's root has its group
+  on a child (`oak.glb` with `Oak_LOD0` and `Oak_LOD1`): that one is used when it holds all the
+  file shows. With several groups under `id`, or meshes beside one, it is refused: bake each
+  group by its id. The object's own rotation and scale do not
   matter: the picture is taken upright, and follows the object. The picture's own level has
   threshold 0, so it is never culled by size; `LODGroup.SetLevelHeight` changes that, and
   `LODGroup.SetFadeMode(id, "CrossFade")` fades it in.
@@ -396,15 +399,22 @@ Scene.SavePrefab(oak, "assets/prefabs/oak.prefab")               -- every copy s
   ([`Shader`](Shader.md)) and the library material `<name>_impostor`. `make export` ships
   them. The same object and options give the same bytes on one adapter and driver.
 - **It keeps** the base colour, the shape and the normals, so the sun's side is right at any
-  hour. Roughness, metallic, specular and light through a leaf (`Material.SetTransmission`)
-  are the object's materials' own numbers averaged by area, their maps left out. Emission, and what a
-  surface shader does to the colour, are not kept.
+  hour. Metallic and roughness are one number each, averaged over what the pictures show, maps
+  included. Specular and light through a leaf (`Material.SetTransmission`) are the object's
+  materials' own numbers averaged by area, their maps left out. Emission, and what a surface
+  shader does to the colour, are not kept.
+- **It takes from the object's meshes** their layer, Static where all of them are, and Cast
+  Shadows `Off` where most of their area has it.
+- **In baked light** it reads the light probes (its `receive_gi` is `"LightProbes"`), and
+  Generate Lighting leaves it out of the lightmaps' rays: the object's own mesh stands for it.
+  A copy you instantiate yourself has the default, `"Lightmaps"`; set it the same way on a static one.
 - **It takes no shadow** (`receive_shadows` is off on its material): the card stands in the
   middle of the object, where the object's own shadow falls. It casts one, turned to face each light.
 - **Its limits.** It shows the nearest of the eight pictures and does not blend between them, so
   it changes at once as the camera goes round. It stands upright: from straight above it is seen edge
   on, and under a light straight above its shadow is a line. It does not sway, unless its
-  material wears a shader with `plant_sway` after `impostor`.
+  material wears a shader with `plant_sway` after `impostor`; baking again keeps that shader and its
+  parameters, and writes the material's other fields anew.
 - **Copies draw together** when they share the mesh and the material: place a prefab, or
   `Scene.Instantiate("assets/impostors/oak.glb::oak")` with `Material.Set(id, "oak_impostor")`.
 - Edit mode only. An object with no visible mesh, or with a skinned one, is refused. Bake again

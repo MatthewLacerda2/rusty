@@ -23,7 +23,8 @@ threshold to `0` to never cull.
   Stacked cameras each pick their own level. Shadows follow the main camera's
   choice, so a shadow never shows a different level than its caster; static casters
   are baked at LOD0 (the bake is cached across frames), and the light probes see the
-  finest level with a static mesh ([`Probe`](Probe.md)). `Debug.Stats()` reports how
+  finest level with a static mesh ([`Probe`](Probe.md)). The lightmaps' rays meet every
+  static level but a coarser one that receives light from the probes. `Debug.Stats()` reports how
   many renderers a frame hid as `lod_hidden_entities`.
 - A renderer's own small-object cull ([`Mesh`](Mesh.md): max draw distance, min
   screen size, measured the same way) still applies to the level shown, whichever

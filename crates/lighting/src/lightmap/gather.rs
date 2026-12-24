@@ -25,19 +25,21 @@ impl BakeScene {
     }
 }
 
-/// A copy of the scene, a frame's work; its maps' averages are a worker's.
+/// A frame's copy of the scene; a worker averages its maps.
 pub struct UnreadScene {
     pub(super) scene: BakeScene,
-    /// One per mesh of `scene`.
     pub(super) draws: Vec<Vec<Draw<MaterialAsset>>>,
 }
 
 impl UnreadScene {
+    /// A coarser LOD level lit by the probes would only stand in the finest one's light.
     pub fn for_lightmaps(scene: &Scene) -> Self {
-        Self::gather(scene, &|_| true)
+        let coarser = super::probe::coarser_levels(scene);
+        let probe_lit = |id| scene.world.mesh(id).is_some_and(|m| m.reads_probes());
+        Self::gather(scene, &|id| !(coarser.contains(&id) && probe_lit(id)))
     }
 
-    /// Each LOD Group at its finest baked level: a coarser hull blacks out a probe inside it.
+    /// A coarser LOD hull blacks out a probe inside it.
     pub fn for_probes(scene: &Scene) -> Self {
         let coarser = super::probe::coarser_levels(scene);
         let mut out = Self::gather(scene, &|id| !coarser.contains(&id));
@@ -107,7 +109,6 @@ impl UnreadScene {
     }
 }
 
-/// Its opaque layer's.
 fn drawn_faces<M: Borrow<MaterialAsset>>(draws: &[Draw<M>]) -> Vec<(u32, RenderFace)> {
     let of = |d: &Draw<M>| match d.material.as_ref().map(M::borrow) {
         Some(m) => (m.render_face, !m.is_transparent()),

@@ -10,9 +10,9 @@ use rusty_scene::{Camera, ClearFlags};
 use super::card::axes;
 use super::{COLUMNS, ROWS};
 
-/// Pixels along a shot's longer side, at most.
+/// Pixels a side.
 const MAX_SHOT: f32 = 2048.0;
-/// Pixels a texel, below that.
+/// Pixels a texel.
 const SAMPLES: f32 = 2.0;
 
 /// The upright cylinder about the origin that holds the object, in metres, and the empty margin
@@ -46,7 +46,6 @@ impl Frame {
         }
     }
 
-    /// Square pixels, unlike the atlas's texels.
     pub(super) fn shot_size(&self, edge: u32) -> (u32, u32) {
         let (wide, tall) = cell(edge);
         let size = Vec2::new(2.0 * self.radius, self.top - self.bottom);
@@ -73,11 +72,17 @@ impl Frame {
     }
 }
 
-/// RGBA8 frames. A normal, `n * 0.5 + 0.5`, is black only where nothing is drawn.
+/// RGBA8 frames, a mask in red. A normal, `n * 0.5 + 0.5`, is black only where nothing is drawn.
 pub(super) struct Shot<'a> {
     pub size: (u32, u32),
     pub colour: &'a [u8],
     pub normal: &'a [u8],
+    pub metallic: &'a [u8],
+    pub roughness: &'a [u8],
+}
+
+fn is_drawn(normal: &[u8]) -> bool {
+    normal[..3] != [0; 3]
 }
 
 pub(super) struct Atlas {
@@ -86,6 +91,8 @@ pub(super) struct Atlas {
     pub colour: Vec<u8>,
     /// Right, down the image (as `Texture.Bake`'s and the import's tangents run), and out of it.
     pub normal: Vec<u8>,
+    /// Metallic's and roughness's bytes summed, and the pixels drawn.
+    masks: ([u64; 2], u64),
 }
 
 impl Atlas {
@@ -95,6 +102,7 @@ impl Atlas {
             edge,
             colour: page.clone(),
             normal: page,
+            masks: ([0; 2], 0),
         }
     }
 
@@ -102,7 +110,21 @@ impl Atlas {
         self.colour.chunks_exact(4).any(|t| t[3] >= 128)
     }
 
+    pub(super) fn masks(&self) -> (f32, f32) {
+        let ([metallic, roughness], drawn) = self.masks;
+        let mean = |sum: u64| (sum as f64 / (drawn.max(1) * 255) as f64) as f32;
+        (mean(metallic), mean(roughness))
+    }
+
     pub(super) fn take(&mut self, view: u32, shot: &Shot) {
+        for (i, normal) in shot.normal.chunks_exact(4).enumerate() {
+            if is_drawn(normal) {
+                let ([metallic, roughness], drawn) = &mut self.masks;
+                *metallic += u64::from(shot.metallic[i * 4]);
+                *roughness += u64::from(shot.roughness[i * 4]);
+                *drawn += 1;
+            }
+        }
         let (wide, tall) = cell(self.edge);
         let texels = (0..tall).flat_map(|y| (0..wide).map(move |x| (x, y)));
         let mut texels: Vec<Texel> = texels
@@ -158,11 +180,10 @@ impl Texel {
                 let at = ((row * width + column) * 4) as usize;
                 let read =
                     |page: &[u8]| Vec3::from([page[at], page[at + 1], page[at + 2]].map(f32::from));
-                let stored = read(shot.normal);
-                if stored == Vec3::ZERO {
+                if !is_drawn(&shot.normal[at..]) {
                     continue;
                 }
-                let n = stored / 127.5 - 1.0;
+                let n = read(shot.normal) / 127.5 - 1.0;
                 // The shader rebuilds z as positive.
                 normal += Vec3::new(n.dot(right), -n.y, n.dot(toward).abs());
                 colour += (read(shot.colour) / 255.0).map(gamma_to_linear);
