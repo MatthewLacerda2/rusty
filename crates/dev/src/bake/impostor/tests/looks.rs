@@ -1,4 +1,5 @@
 use super::*;
+use rusty_scene::create::create_live_light;
 
 /// A box with a colour a side, by its vertices.
 fn painted_box(scene: &mut Scene) -> u32 {
@@ -94,6 +95,37 @@ fn gpu_a_picture_covers_what_its_mesh_covers_and_keeps_its_normals() {
         let (sum, n) = off.fold((0.0, 0.0), |(s, n), d| (s + f32::from(d), n + 1.0));
         // 1.7 at most on lavapipe.
         assert!(sum / n < 6.0, "view {view}: normals {} of 255 off", sum / n);
+    }
+}
+
+#[test]
+fn gpu_a_picture_is_lit_from_above_as_its_mesh_is() {
+    let named = Named::new("above");
+    let mut scene = dark();
+    scene.ambient_intensity = 0.0;
+    let root = scene.add_entity("Ball".into());
+    part(
+        &mut scene,
+        root,
+        Primitive::Sphere,
+        Vec3::Y * 2.0,
+        Vec3::splat(4.0),
+    );
+    let Some((mut host, _)) = baked(&mut scene, root, &named) else {
+        return;
+    };
+    // 45 degrees down, onto the side the camera sees.
+    let sun = create_live_light(&mut scene, "Sun", Primitive::DirectionalLight);
+    let down = Vec3::new(0.0, -1.0, -1.0).normalize();
+    scene.world.transform_mut(sun).unwrap().rotation = Quat::from_rotation_arc(Vec3::NEG_Z, down);
+    for picture in [false, true] {
+        show(&mut scene, root, picture);
+        let px = shot(&mut host, &mut scene, "Shaded", &from(0.0));
+        let [upper, lower] = [RES * 3 / 8, RES * 5 / 8].map(|y| at(&px, RES / 2, y)[1]);
+        assert!(
+            upper > lower + 40,
+            "picture {picture}: {upper} above its middle, {lower} below"
+        );
     }
 }
 

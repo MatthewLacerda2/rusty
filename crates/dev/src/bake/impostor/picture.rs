@@ -89,7 +89,7 @@ pub(super) struct Atlas {
     edge: u32,
     /// sRGB, the coverage in alpha.
     pub colour: Vec<u8>,
-    /// Right, down the image (as `Texture.Bake`'s and the import's tangents run), and out of it.
+    /// Right, up the image (glTF's green), and out of it.
     pub normal: Vec<u8>,
     /// Metallic's and roughness's bytes summed, and the pixels drawn.
     masks: ([u64; 2], u64),
@@ -185,7 +185,7 @@ impl Texel {
                 }
                 let n = read(shot.normal) / 127.5 - 1.0;
                 // The shader rebuilds z as positive.
-                normal += Vec3::new(n.dot(right), -n.y, n.dot(toward).abs());
+                normal += Vec3::new(n.dot(right), n.y, n.dot(toward).abs());
                 colour += (read(shot.colour) / 255.0).map(gamma_to_linear);
                 drawn += 1;
             }
