@@ -100,7 +100,7 @@ fn spread(world: vec3<f32>, t: f32, c: f32, dim: vec2<f32>) -> f32 {
     return min(across(world, t, c, dim), ssr_march::BLUR_FADE_END * min(dim.x, dim.y));
 }
 
-// [`spread`] uncapped.
+// Uncapped.
 fn across(world: vec3<f32>, t: f32, c: f32, dim: vec2<f32>) -> f32 {
     let eye = params.camera_pos.xyz;
     let d0 = distance(world, eye);
@@ -127,6 +127,13 @@ const COUNT_SCALE: f32 = 64.0;
 // A faded found hit's count (1 at full weight); lower, the mean radius swings at a fading
 // edge.
 const FOUND_FLOOR: f32 = 0.4;
+
+// A march's.
+const REACH_FADE: f32 = 0.2;
+
+fn pixel_width(d: f32) -> f32 {
+    return 2.0 * d / f32(textureDimensions(t_velocity).y);
+}
 
 fn takes(s: ssr_surface::SsrSurface, fade: f32, view_depth: f32) -> bool {
     return ssr_surface::reflects(s) && fade > 0.0 && view_depth < ssr_march::SKY_DEPTH;

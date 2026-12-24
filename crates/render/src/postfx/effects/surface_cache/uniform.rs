@@ -1,0 +1,63 @@
+use glam::{IVec3, Mat4, Vec3};
+
+use super::{BLEND, CELL, CELLS, KEEP, RAYS, TILE};
+
+/// Mirrors `CacheParams` in `surface_cache/cache.wgsl`.
+#[repr(C)]
+#[derive(Copy, Clone, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+pub(crate) struct CacheUniform {
+    pub inv_view_proj: [f32; 16],
+    pub view_proj: [f32; 16],
+    pub eye: [f32; 4],
+    pub forward: [f32; 4],
+    pub origin: [f32; 4],
+    pub corner: [i32; 4],
+    pub grid: [u32; 4],
+    pub frame: u32,
+    pub keep: u32,
+    pub rays: u32,
+    pub blend: f32,
+}
+
+pub(super) struct Eye {
+    pub view_proj: Mat4,
+    pub position: Vec3,
+    pub forward: Vec3,
+}
+
+/// A frame's turn: which pixel of each tile asks. Coprime to a tile's pixels, so each has one
+/// turn in `TILE`² frames, neighbours in time far apart in the tile.
+const STRIDE: u32 = 37;
+
+/// The region's least cell: the camera's own is at its middle.
+pub(super) fn corner(eye: Vec3) -> IVec3 {
+    (eye / CELL).floor().as_ivec3() - IVec3::splat(CELLS as i32 / 2)
+}
+
+/// The candidates across and down a `size` depth.
+pub(super) fn grid((w, h): (u32, u32)) -> [u32; 2] {
+    [w.div_ceil(TILE), h.div_ceil(TILE)]
+}
+
+impl CacheUniform {
+    /// `origin`: what the world has moved by since the cache was made.
+    pub(super) fn new(eye: &Eye, origin: Vec3, frame: u32, size: (u32, u32)) -> Self {
+        let [across, down] = grid(size);
+        let turn = frame.wrapping_mul(STRIDE) % (TILE * TILE);
+        Self {
+            inv_view_proj: eye.view_proj.inverse().to_cols_array(),
+            view_proj: eye.view_proj.to_cols_array(),
+            eye: eye.position.extend(CELL).to_array(),
+            forward: eye.forward.normalize().extend(0.0).to_array(),
+            origin: origin.extend(0.0).to_array(),
+            corner: corner(eye.position - origin)
+                .extend(CELLS as i32)
+                .to_array(),
+            grid: [across, down, TILE, turn],
+            frame,
+            keep: KEEP,
+            rays: RAYS,
+            blend: BLEND,
+        }
+    }
+}

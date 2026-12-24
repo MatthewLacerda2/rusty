@@ -51,3 +51,32 @@ fn sky_sh(ambient: AmbientLight, n: vec3<f32>) -> vec3<f32> {
     }
     return max(out, vec3<f32>(0.0));
 }
+
+// `scene::AmbientRadiance::incoming`, clamped at zero as the bake clamps it.
+fn ambient_incoming(ambient: AmbientLight, d: vec3<f32>) -> vec3<f32> {
+    if (ambient.mode > 1.5) {
+        let b = sh_basis(d);
+        var out = ambient.sky_sh[0].xyz * b[0];
+        // Out of the cosine kernel's 1, 2/3 and 1/4.
+        for (var i = 1u; i < 9u; i = i + 1u) {
+            out += ambient.sky_sh[i].xyz * b[i] * select(4.0, 1.5, i < 4u);
+        }
+        return max(out, vec3<f32>(0.0));
+    }
+    var sky = ambient.color;
+    var equator = ambient.color * 0.625;
+    var ground = ambient.color * 0.25;
+    if (ambient.mode > 0.5) {
+        sky = ambient.gradient_sky;
+        equator = ambient.gradient_equator;
+        ground = ambient.gradient_ground;
+    }
+    let out = poles_incoming(equator, (sky - ground) * 0.5, (sky + ground) * 0.5 - equator, d.y);
+    return max(out * ambient.intensity, vec3<f32>(0.0));
+}
+
+// `incoming`'s polynomial in the direction's height, which the bake's rays read too.
+fn poles_incoming(equator: vec3<f32>, odd: vec3<f32>, kink: vec3<f32>, y: f32) -> vec3<f32> {
+    let p2 = 1.5 * y * y - 0.5;
+    return equator + kink * 0.5 + odd * (1.5 * y) + kink * (2.5 * p2);
+}

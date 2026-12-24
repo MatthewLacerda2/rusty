@@ -29,9 +29,9 @@ fn dropped(r: &Renderer, map: &MapRef) -> u32 {
 /// Layers packed by a shot after `step`.
 fn packs(r: &mut Renderer, scene: &Scene, step: impl FnOnce(&mut Renderer)) -> usize {
     step(r);
-    let before = r.ssr_layers_packed();
+    let before = r.ray_layers_packed();
     shot(r, scene);
-    r.ssr_layers_packed() - before
+    r.ray_layers_packed() - before
 }
 
 #[test]
@@ -82,13 +82,13 @@ fn gpu_the_hit_map_array_lets_go_of_its_layers_when_no_map_is_worn() {
         scene.materials.get_mut(material).unwrap().base_color_map = Some(checker(64, name));
     }
     shot(&mut r, &scene);
-    assert_eq!(r.ssr_array_layers(), Some(2), "a layer each");
+    assert_eq!(r.ray_array_layers(), Some(2), "a layer each");
     for (material, _) in worn {
         scene.materials.get_mut(material).unwrap().base_color_map = None;
     }
     shot(&mut r, &scene);
     assert_eq!(
-        r.ssr_array_layers().unwrap_or(1),
+        r.ray_array_layers().unwrap_or(1),
         1,
         "no map worn: the array shrinks to its one placeholder layer"
     );

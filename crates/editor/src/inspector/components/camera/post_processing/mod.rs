@@ -25,6 +25,7 @@ mod lens_flare;
 mod path_field;
 mod ssil;
 mod ssr;
+mod surface_cache;
 mod volume;
 mod volumetric_fog;
 
@@ -67,6 +68,7 @@ pub(crate) const SECTIONS: &[Section] = &[
     lift_gamma_gain::SECTION,
     ssil::SECTION,
     ssr::SECTION,
+    surface_cache::SECTION,
     tonemapping::SECTION,
     vignette::SECTION,
     volume::SHADOWS,

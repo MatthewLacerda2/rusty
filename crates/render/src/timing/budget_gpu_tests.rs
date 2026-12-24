@@ -21,14 +21,14 @@ fn deepest_stack() -> Scene {
         &mut volume.ssr.active,
         &mut volume.ssao.active,
         &mut volume.ssil.active,
+        &mut volume.surface_cache.active,
         &mut volume.volumetric_fog.active,
         &mut volume.bloom.active,
         &mut volume.lens_flare.active,
     ] {
         *active = true;
     }
-    volume.depth_of_field.mode = DofMode::Bokeh;
-    volume.exposure.mode = ExposureMode::Automatic;
+    (volume.depth_of_field.mode, volume.exposure.mode) = (DofMode::Bokeh, ExposureMode::Automatic);
     scene.world.set_post_processing(cam, Some(volume));
     let overlay = scene.add_entity("Overlay".to_string());
     let lens = CameraComponent {

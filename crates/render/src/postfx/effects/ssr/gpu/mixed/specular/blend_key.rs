@@ -20,11 +20,11 @@ fn gpu_mixed_hit_blends_skip_an_every_frame_probe_and_follow_its_volume() {
     // Room for the whole update, so the probe shows from the first frame.
     r.quality.realtime_reflection_probes.faces_per_frame = 7;
     reading(&mut r, "an every-frame probe", &scene);
-    let builds = r.ssr_probe_builds();
+    let builds = r.ray_probe_builds();
     scene.reflection_probes.edit(0, |p| p.intensity = 2.0);
     reading(&mut r, "its intensity tweened", &scene);
-    assert_eq!(r.ssr_probe_builds(), builds, "nothing a blend reads moved");
+    assert_eq!(r.ray_probe_builds(), builds, "nothing a blend reads moved");
     scene.reflection_probes.edit(0, |p| p.box_max.x += 1.0);
     reading(&mut r, "its volume grown", &scene);
-    assert_eq!(r.ssr_probe_builds(), builds + 1, "the volume moved");
+    assert_eq!(r.ray_probe_builds(), builds + 1, "the volume moved");
 }

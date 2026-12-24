@@ -31,6 +31,8 @@ rusty_core::named_enum! {
         Ssil = "ssil",
         VolumetricFog = "volumetric_fog",
         Forward = "forward",
+        SurfaceCache = "surface_cache",
+        SurfaceCacheRays = "surface_cache_rays",
         Ssr = "ssr",
         SsrRays = "ssr_rays",
         SsrTransparentRays = "ssr_transparent_rays",

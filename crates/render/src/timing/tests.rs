@@ -50,6 +50,8 @@ fn pass_names_are_stable_and_unique() {
             "ssil",
             "volumetric_fog",
             "forward",
+            "surface_cache",
+            "surface_cache_rays",
             "ssr",
             "ssr_rays",
             "ssr_transparent_rays",

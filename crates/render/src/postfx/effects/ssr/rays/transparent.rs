@@ -235,7 +235,7 @@ impl Renderer {
         if batches.is_empty() {
             return None;
         }
-        let (tree, shade) = self.ssr_ray_groups()?;
+        let (tree, shade) = self.ray_groups()?;
         Some((divisor as u32, [inputs, shade], tree, batches))
     }
 

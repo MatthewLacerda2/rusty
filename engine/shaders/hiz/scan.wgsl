@@ -1,7 +1,8 @@
 #define_import_path hiz::scan
 
-// The one prefix sum both cull shaders place what they keep by: a workgroup walks its list
-// `CHUNK` entries at a time, four a lane, and each kept entry lands in the order it was given.
+// The one prefix sum both cull shaders and the surface cache place what they keep by: a
+// workgroup walks its list `CHUNK` entries at a time, four a lane, and each kept entry lands
+// in the order it was given.
 
 const LANES: u32 = 64u;
 const PER_LANE: u32 = 4u;

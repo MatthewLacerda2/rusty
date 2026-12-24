@@ -3,6 +3,7 @@ use crate::api::ApiCell;
 use rusty_scene::Scene;
 
 // sorted: one module per effect (or family of effects); none reads another
+// lint: allow(dir-size) a flat registry: one file per effect, and one row
 mod bloom;
 mod custom_effects;
 mod depth_of_field;
@@ -15,6 +16,7 @@ mod lens_flare;
 mod motion_blur;
 mod ssil;
 mod ssr;
+mod surface_cache;
 mod taa;
 mod volumetric_fog;
 
@@ -41,6 +43,7 @@ pub const REGISTRARS: &[(&str, Registrar)] = &[
     ("motion_blur", motion_blur::register),
     ("ssil", ssil::register),
     ("ssr", ssr::register),
+    ("surface_cache", surface_cache::register),
     ("taa", taa::register),
     ("tonemapping", tonemapping::register),
     ("vignette", vignette::register),
