@@ -28,6 +28,8 @@ pub(crate) struct BatchKey {
     pub traits: RecordTraits,
     pub bone_base: u32,
     pub depth_only: bool,
+    /// Carries a `GrassRenderer`: apart from its look-alikes, to be drawn after the grass.
+    pub ground: bool,
 }
 
 impl BatchKey {

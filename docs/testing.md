@@ -1158,7 +1158,7 @@ Harness.AssertBudget{ draw_calls = 2000, lights_dropped = 0, fixed_update_ms = 4
   `triangles`, `lights_dropped`, `entities`, …) for a regression guard that must hold on
   every machine; under a preset with `gpu_occlusion_culling` on, `triangles`,
   `hiz_culled`, `hiz_late`, `hiz_depth_triangles` and `cluster_culled` are read back from the GPU a frame or so late, so budget
-  them with room. A `_ms` budget measures *this* machine — CI runners are slow software
+  them with room; so are `grass_clumps` and grass's share of `triangles`, under any preset. A `_ms` budget measures *this* machine — CI runners are slow software
   adapters — so keep it generous or for local profiling only.
 - **Where the numbers land:** `results.json` gains a `stats` block with the counts only
   (`frames`, `drawn_frames` and the count metrics), so a replay stays byte-identical; `<out_dir>/stats.json` holds everything, per-system
@@ -1323,20 +1323,21 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   frames a culling camera ran it: `gpu.occlusion.select` (last frame's visible
   set, flagged and compacted), `.phase_one` (that set's depth draw), `.pyramid`,
   `.test` (the instance test and compaction) and
-  `.clusters` (the cluster cull, zero on a frame that draws nothing by cluster),
+  `.clusters` (the cluster cull, zero on a frame that draws nothing by cluster) and
+  `.grass` (grass, clump by clump, on any camera with some in view, with the cull on or off),
   summing to `gpu.occlusion`, with `.clusters` split again into its dispatches
   (#2406): `.clusters_test`, `.clusters_scan` and `.clusters_copy`, summing to it
   and so in no sum beside it (the split adds pass boundaries only: a timed frame
   records the same dispatches, in the same order, as an untimed one): on a frame that timed any part every part is
   sampled, zero when absent, so each is averaged over the same frames and
-  viewpoints as its stage; a run that never culls (or has no GPU timing) has no
+  viewpoints as its stage; a run that never culls and shows no grass (or has no GPU timing) has no
   `gpu.occlusion.<part>` row at all. And `render.occlusion.hold` (making room for
   the camera, the pyramid's allocation on a resize, and collecting last frame's
   counters), `.test` (packing the instances' bounds, and copying the verdict
   count), `.clusters` (planning, uploading and copying the cluster cull's),
   `.select` (the uploads and binds before its pass, and the pass), `.phase_one`,
-  `.pyramid` and `.record` (requesting the counters' read-back and handing the
-  cull on), summing to `render.occlusion` but for its returns. The stage submits
+  `.pyramid`, `.record` (requesting the counters' read-back and handing the
+  cull on) and `.grass` (grass's uploads and its clump cull), summing to `render.occlusion` but for its returns. The stage submits
   nothing: its commands go out at the camera's early flush right after it, timed
   in `render.camera.flush` (with the flush after the scene pass), then the rest
   in `render.camera.submit` between cameras and `render.submit` for the last.

@@ -5,7 +5,8 @@ use crate::grass::GrassDraws;
 pub(crate) struct OpaqueBatches {
     batches: Vec<DrawBatch>,
     order: OpaqueOrder,
-    /// Drawn after them by every pass but the depth ones; the GPU cull never sees it.
+    /// Drawn by every pass but the depth ones, after the other solids and before the grounds it
+    /// stands on (`BatchKey::ground`). The Hi-Z stage never sees it: `grass::cull` culls it.
     pub grass: GrassDraws,
 }
 

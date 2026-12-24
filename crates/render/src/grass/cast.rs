@@ -51,7 +51,7 @@ impl Renderer {
                 clip: cut.unwrap_or(dithered_clip(key.material)),
                 thin,
                 lod_fade: lod.fade(id),
-                cells: meadow.standing((cam, &frustum)).collect(),
+                cells: meadow.standing((cam, &frustum)).map(|c| c.clumps).collect(),
             });
         }
         casters.retain(|c| !c.cells.is_empty());
