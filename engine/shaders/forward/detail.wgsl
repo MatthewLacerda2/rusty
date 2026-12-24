@@ -104,7 +104,7 @@ fn apply(c: MapCoords, amount: f32, in_albedo: vec3<f32>, in_roughness: f32, n: 
         let b = cross(n, t) * tangent.w;
         normal = normalize(mat3x3<f32>(t, b, n) * unpack(ty, scale));
     } else {
-        normal = whiteout(unpack(tx, scale), unpack(ty, scale), unpack(tz, scale), w, n);
+        normal = whiteout(unpack(tx, scale), unpack(ty, scale), unpack(tz, scale), w, n, c.flip);
     }
     return Detailed(albedo, roughness, normalize(mix(n, normal, amount)));
 }

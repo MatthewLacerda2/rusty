@@ -148,6 +148,8 @@ mod progress_tests;
 #[cfg(test)]
 mod progressive_tests;
 #[cfg(test)]
+mod projection_tests;
+#[cfg(test)]
 mod run_bake_tests;
 #[cfg(test)]
 mod run_tests;
