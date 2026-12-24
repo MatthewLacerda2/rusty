@@ -4,6 +4,7 @@ use glam::Vec3;
 
 use super::mask::Mask;
 use super::surface::{inside, CellAt, Corner, Surface};
+use rusty_components::GrassRendererComponent;
 
 /// Read by `clump_placement` in `forward/bindings.wgsl`.
 #[repr(C)]
@@ -84,6 +85,15 @@ pub(super) fn sow((surface, cell): (&Surface, CellAt), sowing: &Sowing, mask: &M
 }
 
 impl Sowing {
+    pub(super) fn of(grass: &GrassRendererComponent) -> Self {
+        Self {
+            seed: grass.seed,
+            density: grass.density,
+            size: grass.size,
+            size_variation: grass.size_variation,
+        }
+    }
+
     fn clump(&self, at: Vec3, turn: f32, size: f32) -> Clump {
         let size = self.size * (1.0 + self.size_variation * (size * 2.0 - 1.0));
         let half = |v: f32| (v.clamp(0.0, 1.0) * 65535.0).round() as u32;

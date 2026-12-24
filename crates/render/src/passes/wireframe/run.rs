@@ -1,4 +1,5 @@
 use super::targets::WireframeTargets;
+use crate::draw::batch::FrameDraws;
 use crate::draw::resources::SolidResources;
 use crate::gpu::draw_buffers::DrawBuffers;
 use crate::gpu::groups;
@@ -108,12 +109,14 @@ impl Renderer {
         pass.set_bind_group(groups::GLOBAL, &self.global_bind_group, &[]);
         // The ID pass reads nothing from the scene group; the no-AO one satisfies the layout.
         pass.set_bind_group(groups::SCENE, &self.shadow_bind_group, &[]);
-        let draws = &solids.draws;
+        self.draw_ids(&mut pass, &solids.draws);
+    }
+
+    fn draw_ids(&self, pass: &mut wgpu::RenderPass, draws: &FrameDraws) {
         let mut bound = None;
         let own = self.draw_buffers.bind_group();
         let solids = draws.opaque.iter().chain(&draws.transparent);
-        let grass = draws.opaque.grass.group.iter();
-        let grass = grass.flat_map(|g| draws.opaque.grass.batches.iter().map(move |b| (b, g)));
+        let grass = draws.opaque.grass.bound();
         for (batch, group) in solids.map(|b| (b, own)).chain(grass) {
             let Some(gpu_mesh) = self.gpu_mesh_of(batch.key.mesh) else {
                 continue;

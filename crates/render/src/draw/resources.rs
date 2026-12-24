@@ -29,6 +29,13 @@ pub(crate) type AabbResource = (wgpu::Buffer, u32);
 pub(crate) type AxisResource = (usize, u32);
 pub(crate) type LineResource = (wgpu::Buffer, u32, u32);
 
+type Gathered = (
+    StaticRuns,
+    Vec<DrawItem>,
+    Vec<(DrawItem, TransparentOrder)>,
+    (OpaqueOrder, GrassDraws),
+);
+
 #[derive(Default)]
 pub(crate) struct Overlays {
     pub bindings: Option<OverlayBindings>,
@@ -128,15 +135,13 @@ impl Renderer {
         let solids = opaque.len();
         let mesh_particles = self.push_mesh_particles(scene, cam, (&mut opaque, &mut transparent));
         let grass = self.grass_draws(scene, (cam, frustum, lod), history.as_deref(), &mut joints);
-        let moving = opaque.len() > solids || grass.moves;
-        settle_debris(history, &mut transparent, moving);
+        let debris = opaque.len() > solids || grass.moves;
+        settle_debris(history, &mut transparent, debris);
         let outline_bounds = self.outline_bounds(scene, &ringed);
         self.lap("solids.items");
+        let solids = (statics, opaque, transparent, (order, grass));
         SolidResources {
-            draws: self.upload_solids(
-                (statics, opaque, transparent, (order, grass)),
-                (&joints, &proxies.data),
-            ),
+            draws: self.upload_solids(solids, (&joints, &proxies.data)),
             culls,
             visible,
             mesh_particles,
@@ -149,12 +154,7 @@ impl Renderer {
 
     fn upload_solids(
         &mut self,
-        (statics, opaque, mut transparent, (order, grass)): (
-            StaticRuns,
-            Vec<DrawItem>,
-            Vec<(DrawItem, TransparentOrder)>,
-            (OpaqueOrder, GrassDraws),
-        ),
+        (statics, opaque, mut transparent, (order, grass)): Gathered,
         (joints, proxies): (&[JointMatrix], &[[f32; 4]]),
     ) -> FrameDraws {
         transparent_order(&mut transparent);

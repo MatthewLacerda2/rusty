@@ -24,6 +24,12 @@ pub(crate) struct GrassDraws {
 }
 
 impl GrassDraws {
+    /// Each batch with the draw group it binds; none before the camera's upload.
+    pub(crate) fn bound(&self) -> impl Iterator<Item = (&DrawBatch, &wgpu::BindGroup)> {
+        let group = self.group.iter();
+        group.flat_map(|g| self.batches.iter().map(move |b| (b, g)))
+    }
+
     pub(crate) fn clumps(&self) -> u32 {
         self.batches.iter().map(|b| b.instances.len() as u32).sum()
     }
@@ -95,12 +101,7 @@ impl Renderer {
         let Some(ground) = scene.world.mesh(id) else {
             return;
         };
-        let sowing = Sowing {
-            seed: grass.seed,
-            density: grass.density,
-            size: grass.size,
-            size_variation: grass.size_variation,
-        };
+        let sowing = Sowing::of(grass);
         let from = Ground {
             mesh,
             revision: ground.revision,
@@ -125,16 +126,9 @@ impl Renderer {
                 continue;
             }
             let middle = (cell.bounds.0 + cell.bounds.1) * 0.5 + origin;
-            let (use_sh, sh) = probe_sh_at(scene, middle);
-            let object = self.retained.objects.push_transient(ObjectData {
-                model_matrix: Mat4::from_translation(origin).to_cols_array(),
-                use_sh,
-                sh,
-                occlusion: probe_occlusion_at(scene, middle),
-                ..ObjectData::IDENTITY
-            });
+            let object = lit_at(scene, origin, middle);
             draws.shared.push(InstanceData {
-                object,
+                object: self.retained.objects.push_transient(object),
                 reflection_probe: self.reflection_probes.probe_for(middle),
                 proxy_volume: packed_proxy(0, lod.level(id)),
                 motion: packed_motion(placed.motion, lod.fade(id)),
@@ -169,6 +163,18 @@ impl Renderer {
             return None;
         }
         Some(key)
+    }
+}
+
+/// What a cell's clumps share: the ground's place, and the probes' light at its middle.
+fn lit_at(scene: &Scene, origin: Vec3, middle: Vec3) -> ObjectData {
+    let (use_sh, sh) = probe_sh_at(scene, middle);
+    ObjectData {
+        model_matrix: Mat4::from_translation(origin).to_cols_array(),
+        use_sh,
+        sh,
+        occlusion: probe_occlusion_at(scene, middle),
+        ..ObjectData::IDENTITY
     }
 }
 
