@@ -55,6 +55,7 @@ mod prefab_api;
 mod process_order;
 mod proptest;
 mod ragdoll;
+mod ray_mesh_library;
 mod reflection_probes;
 mod ribbons;
 mod runtime_lights;

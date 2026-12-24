@@ -27,14 +27,14 @@ pub(crate) use bind::layout;
 #[cfg(test)]
 pub(crate) use frame::limit_for_tests;
 pub(crate) use frame::Taken;
+pub(crate) use mesh::{face, MeshTree};
 #[cfg(any(test, feature = "dev"))]
 pub(crate) use top::Packed;
 
 pub use hardware::Path;
 
-use crate::scene::{MeshHandle, RenderObject, RenderScene};
+use crate::scene::{MeshHandle, RayMeshes, RenderObject, RenderScene};
 use crate::Renderer;
-use mesh::MeshTree;
 use rusty_components::mesh::MeshRevision;
 use rusty_scene::{Scene, SceneId};
 use top::Placed;
@@ -145,11 +145,13 @@ impl RayTree {
             return None;
         }
         let mut placed = Vec::new();
-        for (id, o) in rs.objects().filter(|(_, o)| traced(o, layers)) {
-            let Some(p) = Placed::of(o) else {
+        let shapes = &rs.ray_meshes;
+        for (id, o) in rs.objects().filter(|(_, o)| traced(o, layers, shapes)) {
+            let Some(p) = Placed::of(o, shapes) else {
                 continue;
             };
-            if let Some(fresh) = self.keep_mesh((id, o.mesh), scene, (resident, &mut *ahead)) {
+            let source = (id, p.mesh, shapes);
+            if let Some(fresh) = self.keep_mesh(source, scene, (resident, &mut *ahead)) {
                 built.meshes += u32::from(fresh);
                 geometry = true;
             }
@@ -173,9 +175,14 @@ impl RayTree {
     }
 }
 
-fn traced(o: &RenderObject, layers: u32) -> bool {
+fn traced(o: &RenderObject, layers: u32, shapes: &RayMeshes) -> bool {
+    o.is_static && hit(o, layers, shapes)
+}
+
+fn hit(o: &RenderObject, layers: u32, shapes: &RayMeshes) -> bool {
+    let still = o.resident && !o.palette && !o.moving;
     let layer = rusty_scene::layer_in_mask(o.layer, layers);
-    o.is_static && o.shown && o.resident && !o.palette && !o.moving && layer
+    o.shown && layer && (still || shapes.of(o).is_some())
 }
 
 /// What active cameras draw; every layer with none.
@@ -199,6 +206,11 @@ impl Renderer {
         self.retained.scene(scene.id()).map(|rs| &rs.rays)
     }
 
+    fn traced_revision(&self, rs: &RenderScene, mesh: MeshHandle) -> Option<MeshRevision> {
+        let shape = rs.ray_meshes.shape(mesh).map(|s| s.revision);
+        shape.or_else(|| self.gpu_mesh_of(mesh).map(|g| g.revision))
+    }
+
     fn refresh_rays(&mut self, id: SceneId, scene: &Scene) -> Option<()> {
         if self.retained.scene(id)?.rays.held {
             return Some(());
@@ -207,7 +219,7 @@ impl Renderer {
         let mut built = Rebuilt::default();
         let mut prebuilt = std::mem::take(&mut self.retained.ray_meshes);
         let rs = self.retained.scene(id)?;
-        let resident = |h| self.gpu_mesh_of(h).map(|g| g.revision);
+        let resident = |h| self.traced_revision(rs, h);
         let meshes = &self.retained.meshes;
         let mut ahead = |h, rev| prebuilt.remove(&(meshes.id(h).clone(), rev));
         let changed = tree.rebuild(rs, scene, (&resident, &mut ahead), &mut built);
@@ -228,7 +240,7 @@ impl Renderer {
         let kept = self.ray_tree(scene).ok_or("not extracted")?.placed_only();
         let rs = self.retained.scene(scene.id()).ok_or("not extracted")?;
         let mut fresh = RayTree::default();
-        let resident = |h| self.gpu_mesh_of(h).map(|g| g.revision);
+        let resident = |h| self.traced_revision(rs, h);
         let ahead: Ahead = &mut |_, _| None;
         fresh.rebuild(rs, scene, (&resident, ahead), &mut Rebuilt::default());
         let fresh = fresh.packed();
@@ -265,6 +277,8 @@ mod kept_gpu_tests;
 mod limit_gpu_tests;
 #[cfg(test)]
 mod moving_gpu_tests;
+#[cfg(test)]
+mod stand_in_gpu_tests;
 #[cfg(test)]
 mod trace_gpu_tests;
 #[cfg(test)]

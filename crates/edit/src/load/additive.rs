@@ -4,7 +4,7 @@
 
 use rusty_components::EntityRefs;
 use rusty_scene::lighting::lightmap_set::LightmapSet;
-use rusty_scene::mesh_library::grown_mesh_name;
+use rusty_scene::mesh_library::{grown_mesh_name, ray_mesh_name};
 use rusty_scene::runtime::membership::file::SceneFile;
 use rusty_scene::runtime::membership::SceneSettings;
 use rusty_scene::runtime::probe_sets::SceneBakes;
@@ -171,8 +171,13 @@ fn merge_meshes(scene: &mut Scene, incoming: &Scene) -> BTreeMap<String, String>
 
 pub(crate) fn rename_entity_mesh(entity: &mut Entity, renames: &BTreeMap<String, String>) {
     let kind = rusty_components::mesh::SCENE_KIND;
-    let own = entity.mesh.iter_mut().filter(|m| m.primitive_type == kind);
-    let own = own.map(|m| &mut m.asset_ref);
+    let own = entity.mesh.iter_mut().flat_map(|m| {
+        let drawn = m.primitive_type == kind;
+        let traced = ray_mesh_name(m).is_some();
+        let (asset, ray) = (&mut m.asset_ref, &mut m.ray_mesh);
+        [drawn.then_some(asset), traced.then_some(ray)]
+    });
+    let own = own.flatten();
     let kept = entity
         .collider
         .iter_mut()

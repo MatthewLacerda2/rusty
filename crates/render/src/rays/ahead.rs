@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use super::mesh::MeshTree;
 use super::{RayTree, Resident};
 use crate::debug_meshes::has_geometry;
-use crate::scene::MeshHandle;
+use crate::scene::{MeshHandle, RayMeshes};
 use crate::MeshId;
 use rusty_components::mesh::MeshRevision;
 use rusty_scene::Scene;
@@ -26,7 +26,7 @@ impl RayTree {
     /// `Some(true)` built here, `Some(false)` taken from `ahead`.
     pub(super) fn keep_mesh(
         &mut self,
-        (id, mesh): (u32, MeshHandle),
+        (id, mesh, shapes): (u32, MeshHandle, &RayMeshes),
         scene: &Scene,
         (resident, ahead): (Resident, Ahead),
     ) -> Option<bool> {
@@ -38,8 +38,10 @@ impl RayTree {
             slot.insert((revision, tree));
             return Some(false);
         }
-        let m = scene.world.mesh(id)?;
-        let tree = prebuild(&m)?;
+        let tree = match shapes.shape(mesh) {
+            Some(shape) => shape.tree(),
+            None => prebuild(&*scene.world.mesh(id)?)?,
+        };
         slot.insert((revision, tree));
         Some(true)
     }

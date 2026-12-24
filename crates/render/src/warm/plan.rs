@@ -17,6 +17,7 @@ pub(super) enum Item {
     /// A mesh's ray tree, when SSR (*Mixed*) or the cache traces rays: its first traced frame
     /// takes it instead of building it.
     RayMesh(usize),
+    RayShape(String),
     Shader(String),
     Material(String),
     UiTexture(MapRef),
@@ -131,14 +132,21 @@ fn ray_meshes(data: &SceneData) -> Vec<Item> {
     let moving =
         (tracing.iter()).any(|s| s.quality != EffectQuality::Custom || s.trace_dynamic_objects);
     let mut seen = BTreeSet::new();
+    let hit = |e: &&Entity| e.is_static || moving;
+    let shapes: BTreeSet<&String> = (data.entities.iter().filter(hit))
+        .filter_map(|e| e.mesh.as_ref()?.ray_mesh.as_ref())
+        .collect();
+    let shapes = shapes.into_iter().map(|s| Item::RayShape(s.clone()));
     let meshes = (data.entities.iter().enumerate())
         .filter_map(|(i, e)| Some((i, e.is_static, e.mesh.as_ref()?)))
+        .filter(|(_, _, m)| m.ray_mesh.is_none())
         .filter(|(_, is_static, m)| *is_static || (moving && !m.is_skinned()))
         .map(|(i, _, m)| (i, m));
     meshes
         .filter(|(_, m)| has_geometry(&m.vertices, &m.indices))
         .filter(|(_, m)| seen.insert((MeshId::from_mesh(m), m.revision)))
         .map(|(i, _)| Item::RayMesh(i))
+        .chain(shapes)
         .collect()
 }
 

@@ -10,6 +10,7 @@ use std::sync::Arc;
 use crate::debug_meshes::{stale_uploads, UploadCandidate};
 use crate::gpu::pipelines::surface::Compiling;
 use crate::gpu::textures::TextureKind;
+use crate::scene::{ray_mesh_id, RayShape};
 use crate::stats::Uploads;
 use crate::{MeshId, Renderer};
 use plan::Item;
@@ -125,6 +126,13 @@ impl Renderer {
                 let key = (MeshId::from_mesh(mesh), mesh.revision);
                 if let Some(tree) = crate::rays::prebuild(mesh) {
                     self.retained.ray_meshes.insert(key, tree);
+                }
+                true
+            }
+            Item::RayShape(spec) => {
+                if let Some(shape) = RayShape::read(&data.meshes, spec) {
+                    let key = (ray_mesh_id(spec), shape.revision);
+                    self.retained.ray_meshes.insert(key, shape.tree());
                 }
                 true
             }

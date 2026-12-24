@@ -10,6 +10,7 @@ mod moving;
 mod paths;
 mod ripples;
 mod specular;
+mod stand_in;
 mod streamed;
 mod transparent;
 mod viewmodel;

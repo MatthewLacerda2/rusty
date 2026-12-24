@@ -43,7 +43,7 @@ pub(super) fn eye() -> Camera {
     Camera::new(Vec3::new(0.0, 1.0, 3.0), -90.0, -10.0)
 }
 
-pub(super) fn frame(r: &mut Renderer, scene: &Scene) -> (Vec<u8>, RenderCounters) {
+pub(crate) fn frame(r: &mut Renderer, scene: &Scene) -> (Vec<u8>, RenderCounters) {
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, RES, RES);
     let out = view.color_target_view().unwrap();
     r.render(&mut view, scene, &eye(), &out, false);

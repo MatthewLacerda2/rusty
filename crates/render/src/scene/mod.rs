@@ -29,6 +29,7 @@ mod object;
 mod occlusion;
 #[cfg(test)]
 mod priority_gpu_tests;
+mod ray_meshes;
 pub(crate) mod records;
 #[cfg(test)]
 mod records_gpu_tests;
@@ -46,11 +47,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) use casters::CasterIndex;
 pub(crate) use draw::{settle_debris, CameraSolids};
+#[cfg(test)]
+pub(crate) use fixture::frame as fixture_frame;
 pub(crate) use handles::{MeshHandle, MeshHandles};
 pub(crate) use object::{RenderObject, SlotDraw};
 #[cfg(test)]
 pub(crate) use occlusion::fixture as occlusion_fixture;
 pub(crate) use occlusion::{OcclusionBinding, Rows};
+pub(crate) use ray_meshes::{mesh_id as ray_mesh_id, RayMesh, RayMeshes, Shape as RayShape};
 pub(crate) use records::{MaterialRecords, Variant};
 pub(crate) use statics::{Poses, Seen, StaticRun, StaticRuns};
 pub(crate) use table::{ObjectTable, SlotTable, Slotted};
@@ -176,6 +180,7 @@ pub(crate) struct RenderScene {
     statics: statics::Statics,
     library_meshes: Vec<String>,
     pub(crate) rays: crate::rays::RayTree,
+    pub(crate) ray_meshes: RayMeshes,
     /// The objects that are not static: the moving ray top's candidates.
     dynamic: BTreeSet<u32>,
 }
@@ -216,6 +221,7 @@ impl RenderScene {
             false => self.dynamic.remove(&id),
         };
         self.casters.count(old.as_ref(), object.as_ref());
+        self.ray_meshes.count(old.as_ref(), object.as_ref());
         if let Some(old) = old {
             self.order.remove(&old.seq);
             self.forget_casting(id, &old);
@@ -263,6 +269,7 @@ impl RenderScene {
         self.casters = casters::Gathering::default();
         self.statics = statics::Statics::default();
         self.rays = crate::rays::RayTree::default();
+        self.ray_meshes = RayMeshes::default();
     }
 
     fn forget_casting(&mut self, id: u32, object: &RenderObject) {

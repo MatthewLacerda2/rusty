@@ -3,9 +3,10 @@ use std::collections::BTreeMap;
 use glam::{Mat4, Vec3};
 
 use super::build::{build, Leaf, Node, INSTANCES};
+pub(crate) use super::mesh::face;
 use super::mesh::{MeshTree, Tri, TriUv};
 use crate::frustum::transform_aabb;
-use crate::scene::{MeshHandle, RenderObject};
+use crate::scene::{MeshHandle, RayMeshes, RenderObject};
 use rusty_components::RenderFace;
 
 pub(crate) const NONE: u32 = u32::MAX;
@@ -26,18 +27,8 @@ fn top_leaf() -> Leaf {
     INSTANCES
 }
 
-/// A face word: its material's cull mode, then a traced run's material record slot.
-pub(crate) mod face {
-    pub const SKIP: u32 = 0;
-    pub const FRONT: u32 = 1;
-    pub const BACK: u32 = 2;
-    pub const BOTH: u32 = 3;
-    pub const RECORD_SHIFT: u32 = 2;
-}
-
-/// A static object in the top tree: its world-to-local rows, its mesh's root node, its
-/// object slot, and its runs' [`face`] codes in `faces`; `runs` carries [`MORE`] when
-/// the next instance shares its leaf.
+/// Its world-to-local rows, its mesh's root node, its object slot and its runs' [`face`]
+/// words; `runs` carries [`MORE`] when the next instance shares its leaf.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct Instance {
@@ -93,12 +84,15 @@ pub(crate) struct Placed {
 }
 
 impl Placed {
-    pub(crate) fn of(object: &RenderObject) -> Option<Self> {
-        let faces: Vec<u32> = object.slots.iter().map(slot_face).collect();
+    pub(crate) fn of(object: &RenderObject, shapes: &RayMeshes) -> Option<Self> {
+        let (mesh, faces) = match shapes.of(object) {
+            Some(shape) => (shape.mesh, vec![shape.face()]),
+            None => (object.mesh, object.slots.iter().map(slot_face).collect()),
+        };
         let traced = faces.iter().any(|&f| f != face::SKIP);
         let inverse = object.world.inverse();
         (traced && inverse.is_finite()).then_some(Self {
-            mesh: object.mesh,
+            mesh,
             world: object.world,
             slot: object.slot,
             faces,
@@ -164,6 +158,13 @@ pub(crate) struct Top {
 }
 
 impl Top {
+    fn empty() -> Self {
+        Self {
+            root: NONE,
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn end(&self, at: Bases) -> Bases {
         Bases {
             node: at.node + self.nodes.len() as u32,
@@ -256,11 +257,7 @@ pub(crate) fn top(roots: &Roots, placed: &[Placed], at: Bases) -> Top {
         faces.extend_from_slice(&o.faces);
     }
     if instances.is_empty() {
-        let root = NONE;
-        return Top {
-            root,
-            ..Top::default()
-        };
+        return Top::empty();
     }
     let (tree, order) = build(&bounds, top_leaf());
     let nodes = tree.iter().map(|&n| Node {

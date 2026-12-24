@@ -526,7 +526,8 @@ Each `<entity>` (also what `Debug.SnapshotEntity(id)` returns):
                                 // + "subdivisions" when not 1, "cast_shadows" when not "On",
                                 // "max_draw_distance" / "min_screen_size" when set
                                 //   "scale_in_lightmap" when not 1,
-                                //   "receive_gi" when not "Lightmaps"
+                                //   "receive_gi" when not "Lightmaps",
+                                //   "ray_mesh" and "ray_mesh_color" with a ray mesh
   "material":  { "color": [r,g,b], "metallic": .., "roughness": .., "texture": "..",
                  "metallic_map": null, "roughness_map": null },
   "light":     { "type": "Point", "color": [r,g,b], "intensity": .., "range": ..,

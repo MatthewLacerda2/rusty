@@ -11,6 +11,7 @@ mod editor;
 mod game_view;
 mod generate;
 mod impostor;
+mod ray_mesh;
 mod split;
 mod stand_ins;
 

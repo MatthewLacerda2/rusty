@@ -103,8 +103,15 @@ pub fn kept_mesh_name(collider: &ColliderComponent) -> Option<&str> {
 }
 
 pub fn grown_mesh_name(grass: &GrassRendererComponent) -> Option<&str> {
-    let mesh = grass.mesh.as_deref();
-    mesh.filter(|m| check_name(m).is_ok() && !rusty_asset::is_model_path(Path::new(m)))
+    library_name(grass.mesh.as_deref())
+}
+
+pub fn ray_mesh_name(mesh: &MeshComponent) -> Option<&str> {
+    library_name(mesh.ray_mesh.as_deref())
+}
+
+fn library_name(spec: Option<&str>) -> Option<&str> {
+    spec.filter(|m| check_name(m).is_ok() && !rusty_asset::is_model_path(Path::new(m)))
 }
 
 pub fn scene_mesh_users<'a>(
@@ -113,8 +120,10 @@ pub fn scene_mesh_users<'a>(
     grass: Option<&'a GrassRendererComponent>,
 ) -> impl Iterator<Item = &'a str> {
     let own = mesh.and_then(scene_mesh_name);
+    let traced = mesh.and_then(ray_mesh_name);
     let kept = collider.and_then(kept_mesh_name);
     own.into_iter()
+        .chain(traced)
         .chain(kept)
         .chain(grass.and_then(grown_mesh_name))
 }

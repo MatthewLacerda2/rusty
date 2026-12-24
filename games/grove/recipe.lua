@@ -223,7 +223,7 @@ local wood = Scene.CreateEntity("Wood")
 no_navmesh(wood)
 
 -- `picture` is nil without a GPU adapter.
-local function tree(kind, picture)
+local function tree(kind, picture, shape)
     local id = still("Tree", kind .. "_trunk", "bark", wood)
     local leafy = still("Crown", kind .. "_crown", "leaves", id)
     local far_trunk = still("FarTrunk", kind .. "_trunk_far", "bark", id)
@@ -234,6 +234,10 @@ local function tree(kind, picture)
     LODGroup.SetRenderers(id, 1, { far_trunk, far_leafy })
     LODGroup.SetLevelHeight(id, 0, 0.3)
     LODGroup.SetFadeMode(id, "CrossFade")
+    if shape then
+        Mesh.SetRayMesh(id, shape.mesh)
+        Mesh.SetRayMeshColor(id, table.unpack(shape.color))
+    end
     if picture then
         local flat = Scene.Instantiate(picture .. ".glb::" .. kind)
         Material.Set(flat, kind .. "_impostor")
@@ -246,18 +250,20 @@ local function tree(kind, picture)
     end
     return id
 end
-local pictures = {}
+local pictures, shapes = {}, {}
 for _, kind in ipairs({ "oak", "poplar" }) do
     local model = tree(kind)
     if Editor.BakeImpostor(model, kind, { atlas = 512, height = PICTURE }) then
         pictures[kind] = "assets/impostors/" .. kind
     end
+    local shaped = Editor.BakeRayMesh(model, kind)
+    shapes[kind] = { mesh = Mesh.GetRayMesh(shaped), color = { Mesh.GetRayMeshColor(shaped) } }
     Scene.DestroyEntity(model)
 end
 for k = 1, p.trees do
     local x, z = spots[k][1], spots[k][2]
     local kind = rand(0, 1) < 0.7 and "oak" or "poplar"
-    local id = tree(kind, pictures[kind])
+    local id = tree(kind, pictures[kind], shapes[kind])
     Transform.SetPosition(id, x, height(x, z), z)
     Transform.SetRotation(id, 0, rand(0, 360), 0)
     local s = rand(0.8, 1.3)

@@ -6,6 +6,18 @@ use rusty_components::mesh::{clip_runs, Vertex};
 /// `rt/tree.wgsl`'s `RT_LOW`: a [`Tri`] word's bits under its top byte.
 pub(crate) const LOW: u32 = 0xff_ffff;
 
+/// A run's word: its cull mode, then its material record's slot.
+pub(crate) mod face {
+    pub const SKIP: u32 = 0;
+    pub const FRONT: u32 = 1;
+    pub const BACK: u32 = 2;
+    pub const BOTH: u32 = 3;
+    /// A ray mesh's: past [`COLOR_SHIFT`] a colour, not a record.
+    pub const STANDS_IN: u32 = 4;
+    pub const RECORD_SHIFT: u32 = 3;
+    pub const COLOR_SHIFT: u32 = 8;
+}
+
 /// A triangle's corners, its run (its material slot in the mesh) and its corners' vertex
 /// colours. The words' [`LOW`] bits hold the run, then the second and third corners' RGB;
 /// their top bytes, a channel each, the first corner's.
