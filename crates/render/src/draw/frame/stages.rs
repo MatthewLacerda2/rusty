@@ -8,6 +8,7 @@ use crate::motion::HistoryKey;
 use crate::postfx::effects::{ssr, surface_cache, taa};
 use crate::postfx::params::borrow_post_source;
 use crate::{build_camera_stack, RenderView, Renderer};
+use rusty_scene::view_mode::ViewMode;
 
 pub(super) fn assets(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
     r.lap("setup");
@@ -114,7 +115,7 @@ pub(super) fn shadows(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCt
     let settings = settings.unwrap_or_default();
     ctx.open(r);
     let base = &ctx.screen.cameras[0];
-    let lod = LodSelection::for_camera(ctx.scene, base);
+    let lod = LodSelection::for_view(ctx.scene, base, ViewMode::SHADED, !ctx.capture);
     let commands = ctx.commands.as_mut().expect("opened above");
     let at = (base, view.aspect(), ctx.capture);
     r.run_shadow_passes(commands, ctx.scene, at, (&settings, &lod));

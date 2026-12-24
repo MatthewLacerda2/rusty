@@ -8,8 +8,8 @@
 // run (`passes::outline`). `outline/edge.wgsl` rings it.
 
 #import common::VertexInput
-#import forward::bindings::{camera, material, normal_to_world, s_diffuse, t_diffuse, vertex_to_world}
-#import forward::mapping
+#import forward::bindings::{camera, normal_to_world, vertex_to_world}
+#import forward::cutout
 
 struct MaskVertex {
     @builtin(position) clip_position: vec4<f32>,
@@ -38,16 +38,6 @@ fn vs_mask(model: VertexInput, @builtin(instance_index) instance: u32) -> MaskVe
 // translucent or not.
 @fragment
 fn fs_mask(in: MaskVertex) -> @location(0) vec4<f32> {
-    let m = material();
-    if (m.use_cutout == 1u) {
-        var alpha = m.color_tint.a * in.alpha;
-        if (m.use_texture == 1u) {
-            let maps = mapping::coords(in.tex_coords, in.world_position, normalize(in.world_normal));
-            alpha *= mapping::sample(t_diffuse, s_diffuse, maps).a;
-        }
-        if (alpha < m.alpha_cutoff) {
-            discard;
-        }
-    }
+    cutout::clip(in.tex_coords, in.world_position, in.world_normal, in.alpha);
     return vec4<f32>(1.0);
 }

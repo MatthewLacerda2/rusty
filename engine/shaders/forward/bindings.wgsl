@@ -109,6 +109,14 @@ fn stands_still(packed: u32) -> bool {
     return (packed & 0x08000000u) != 0u;
 }
 
+fn motion_of(packed: u32) -> u32 {
+    return packed & 0x00FFFFFFu;
+}
+
+fn lod_fade_of(packed: u32) -> u32 {
+    return packed >> 24u;
+}
+
 fn lod_level_of(packed: u32) -> i32 {
     return i32(packed >> 28u) - 1;
 }
@@ -211,7 +219,7 @@ fn tangent_to_world(to_world: mat4x4<f32>, tangent: vec3<f32>, normal: vec3<f32>
 }
 
 fn vertex_to_world_prev(model: VertexInput, instance: u32) -> mat4x4<f32> {
-    let motion = instances[instance].motion;
+    let motion = motion_of(instances[instance].motion);
     if (motion == 0u) {
         return vertex_to_world(model, instance);
     }

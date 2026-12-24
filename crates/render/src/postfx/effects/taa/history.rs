@@ -8,7 +8,12 @@ use crate::RenderView;
 pub(crate) struct TaaFrame {
     pub jitter: Vec2,
     pub mip_bias: f32,
+    pub pattern_shift: f32,
 }
+
+/// Pixels a frame.
+const PATTERN_STEP: f32 = 5.588_238;
+const PATTERN_FRAMES: u32 = 64;
 
 /// Per pixel: its surface's distance from its camera (the sky's 65504 fits), then that camera's
 /// index in the stack over the pixel's lock (`taa/surface.wgsl`, `packed`).
@@ -146,5 +151,6 @@ pub(crate) fn begin(
     TaaFrame {
         jitter: jitter::ndc(h.pixels, scene),
         mip_bias: bias,
+        pattern_shift: (h.frame % PATTERN_FRAMES) as f32 * PATTERN_STEP,
     }
 }

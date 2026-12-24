@@ -4,7 +4,7 @@ use super::*;
 use rusty_components::LodLevel;
 use rusty_scene::view_mode::ViewMode;
 
-fn scene_with_group(distance: f32) -> (Scene, u32) {
+pub(super) fn scene_with_group(distance: f32) -> (Scene, u32) {
     let mut scene = Scene::new();
     let group = scene.world.spawn("Crate".to_string());
     scene.world.transform_mut(group).unwrap().position = Vec3::new(0.0, 0.0, -distance);
@@ -14,14 +14,19 @@ fn scene_with_group(distance: f32) -> (Scene, u32) {
         .map(|(screen_height, r)| LodLevel {
             screen_height,
             renderers: vec![r],
+            ..Default::default()
         })
         .collect();
-    let lod = LodGroupComponent { levels, size: 2.0 };
+    let lod = LodGroupComponent {
+        levels,
+        size: 2.0,
+        ..Default::default()
+    };
     scene.world.set_lod_group(group, Some(lod));
     (scene, group)
 }
 
-fn camera() -> Camera {
+pub(super) fn camera() -> Camera {
     let mut cam = Camera::new(Vec3::ZERO, -90.0, 0.0);
     cam.fov = 90.0;
     cam
@@ -103,9 +108,9 @@ fn an_orthographic_view_uses_the_held_half_height() {
 #[test]
 fn levels_are_kept_only_under_lod_level() {
     let (scene, _) = scene_with_group(5.0);
-    let shaded = LodSelection::for_view(&scene, &camera(), ViewMode::SHADED);
+    let shaded = LodSelection::for_view(&scene, &camera(), ViewMode::SHADED, true);
     assert_eq!(shaded.level(102), None, "Shaded keeps no levels");
-    let tracked = LodSelection::for_view(&scene, &camera(), ViewMode::LOD_LEVEL);
+    let tracked = LodSelection::for_view(&scene, &camera(), ViewMode::LOD_LEVEL, true);
     assert_eq!(tracked.level(101), None, "LOD0 is not shown at 5 m");
     assert_eq!(tracked.level(102), Some(1), "LOD1 is shown at 5 m");
     assert_eq!(tracked.level(999), None, "a mesh in no group");
@@ -118,7 +123,7 @@ fn a_renderer_listed_in_two_levels_takes_the_shown_one() {
     scene.world.lod_group_mut(group).unwrap().levels[2]
         .renderers
         .push(102);
-    let sel = LodSelection::for_view(&scene, &camera(), ViewMode::LOD_LEVEL);
+    let sel = LodSelection::for_view(&scene, &camera(), ViewMode::LOD_LEVEL, true);
     assert_eq!(sel.level(102), Some(1), "shown in LOD1, so LOD1");
     assert!(!sel.hides(102));
 }

@@ -49,6 +49,7 @@ pub(crate) struct InstanceData {
     // Each field below is 0 for none: the sky alone, no proxy volume, no motion history.
     pub reflection_probe: u32,
     pub proxy_volume: u32,
+    /// The low 24 bits; `lod::packed_motion` keeps a cross-fade over them.
     pub motion: u32,
 }
 

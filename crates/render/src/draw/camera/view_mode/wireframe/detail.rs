@@ -36,9 +36,14 @@ fn gpu_a_coarser_lod_level_has_fewer_lined_pixels() {
         .map(|(screen_height, id)| LodLevel {
             screen_height,
             renderers: vec![id],
+            ..Default::default()
         })
         .to_vec();
-    let lod = LodGroupComponent { levels, size: 1.0 };
+    let lod = LodGroupComponent {
+        levels,
+        size: 1.0,
+        ..Default::default()
+    };
     grouped.world.set_lod_group(group, Some(lod));
     grouped.world.transform_mut(group).unwrap().position = at(2.5);
     let drawn = frame(&mut r, &mut grouped, Some(cam), "Wireframe");

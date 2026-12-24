@@ -37,11 +37,17 @@ fn three_levels(depth: f32) -> (Scene, u32) {
         .map(|(screen_height, &r)| LodLevel {
             screen_height,
             renderers: vec![r],
+            ..Default::default()
         })
         .collect();
-    scene
-        .world
-        .set_lod_group(group, Some(LodGroupComponent { levels, size: 1.0 }));
+    scene.world.set_lod_group(
+        group,
+        Some(LodGroupComponent {
+            levels,
+            size: 1.0,
+            ..Default::default()
+        }),
+    );
     place(&mut scene, group, &ids, depth);
     (scene, cam)
 }

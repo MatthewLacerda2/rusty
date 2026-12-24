@@ -20,7 +20,7 @@ pub(in crate::passes::shadows) struct CasterData {
     /// 0 clips nothing.
     pub alpha_cutoff: f32,
     pub use_texture: u32,
-    _pad: u32,
+    pub lod_fade: u32,
     pub terms: MappingUniform,
 }
 
@@ -31,7 +31,7 @@ impl CasterData {
             bone_base,
             alpha_cutoff: 0.0,
             use_texture: 0,
-            _pad: 0,
+            lod_fade: 0,
             terms: MappingUniform::default(),
         }
     }

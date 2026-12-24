@@ -72,7 +72,7 @@ pub use rendering::light::{
 pub use rendering::light_probe_proxy_volume::{
     LightProbeProxyVolumeComponent, ProxyBoundsMode, ProxyGrid, ProxyQuality, ProxyResolutionMode,
 };
-pub use rendering::lod_group::{LodGroupComponent, LodLevel};
+pub use rendering::lod_group::{LodFade, LodFadeMode, LodGroupComponent, LodLevel, LodShown};
 pub use rendering::post_processing::{
     AutoExposure, Bloom, ChromaticAberration, ColorAdjustments, ColorLookup, ColorWheel,
     CustomEffects, DepthOfField, DofMode, Exposure, ExposureMode, FilmGrain, LiftGammaGain,

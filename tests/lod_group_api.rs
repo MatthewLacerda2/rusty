@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use crate::lua::eval;
 use mlua::Lua;
-use rusty::components::{Entity, LodGroupComponent, LodLevel};
+use rusty::components::{Entity, LodFadeMode, LodGroupComponent, LodLevel};
 use rusty::edit::authoring::{add_component, ComponentKind};
 use rusty::scene::Scene;
 use rusty::script::api::bind;
@@ -64,6 +64,38 @@ fn setters_write_through_and_getters_read_back() {
 }
 
 #[test]
+fn the_fade_mode_and_a_levels_width_read_back() {
+    let mut scene = Scene::new();
+    let id = scene.add_entity("Crate".to_string());
+    let bare = scene.add_entity("Bare".to_string());
+    let lod = LodGroupComponent::default();
+    scene.world.set_lod_group(id, Some(lod));
+    let scene = Rc::new(RefCell::new(scene));
+    with_api(&scene, |lua| {
+        let before = format!("return LODGroup.GetFadeMode({id}), LODGroup.GetFadeMode({bare})");
+        assert_eq!(eval(lua, &before), "String(\"None\"), Nil");
+        let set = format!(
+            "LODGroup.SetFadeMode({id}, 'CrossFade')
+             LODGroup.SetLevelFadeWidth({id}, 0, 0.5)
+             LODGroup.SetLevelFadeWidth({id}, 1, 7)
+             LODGroup.SetLevelFadeWidth({id}, 5, 0.5)"
+        );
+        lua.load(set).exec().unwrap();
+        let got = eval(
+            lua,
+            &format!(
+                "return LODGroup.GetFadeMode({id}), LODGroup.GetLevelFadeWidth({id}, 0),
+                 LODGroup.GetLevelFadeWidth({id}, 1), LODGroup.GetLevelFadeWidth({id}, 5)"
+            ),
+        );
+        assert_eq!(got, "String(\"CrossFade\"), Number(0.5), Number(1), Nil");
+        let wrong = format!("LODGroup.SetFadeMode({id}, 'SpeedTree')");
+        let said = lua.load(wrong).exec().unwrap_err().to_string();
+        assert!(said.contains("unknown fade mode 'SpeedTree'"), "{said}");
+    });
+}
+
+#[test]
 fn an_lod_group_survives_save_and_load() {
     let mut scene = Scene::new();
     let group = scene.add_entity("Crate".to_string());
@@ -72,11 +104,14 @@ fn an_lod_group_survives_save_and_load() {
     let level = |screen_height, r| LodLevel {
         screen_height,
         renderers: vec![r],
+        fade_width: 0.35,
     };
-    let lod = LodGroupComponent {
+    let mut lod = LodGroupComponent {
         levels: vec![level(0.4, lod0), level(0.05, lod1)],
         size: 3.0,
+        ..Default::default()
     };
+    lod.fade_mode = LodFadeMode::CrossFade;
     scene.world.set_lod_group(group, Some(lod.clone()));
     let path = crate::temp::dir()
         .join(format!("rusty_lod_{}.json", std::process::id()))

@@ -34,6 +34,7 @@ fn prop() -> (Scene, u32, [u32; 2]) {
     let component = LodGroupComponent {
         levels: levels.map(of).to_vec(),
         size: 1.0,
+        ..Default::default()
     };
     scene.world.set_lod_group(group, Some(component));
     (scene, group, levels)
