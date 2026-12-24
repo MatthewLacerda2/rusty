@@ -115,6 +115,15 @@ fn environment(slot: u32, p: vec3<f32>, R: vec3<f32>, n: vec3<f32>, roughness: f
     return blended_reflection(k, first, second, rays_lighting.refl_probes[0], t_rays_probes, t_rays_sky, fill, s_rays_clamp, p, R, n, roughness, baked);
 }
 
+// A ray mesh has no lightmap.
+fn hit_object(hit: Hit) -> ObjectData {
+    var o = rays_objects[hit.slot];
+    if (hit_stands_in(hit)) {
+        o.lightmap_page = 0u;
+    }
+    return o;
+}
+
 // Unlit: `albedo` is its whole colour.
 struct Surface {
     lit: bool,
@@ -131,6 +140,12 @@ struct Surface {
 };
 
 fn surface(hit: Hit, record: u32, origin: vec3<f32>, d: vec3<f32>, width: f32) -> Surface {
+    let n = hit_normal(hit, d);
+    let p = origin + d * hit.t;
+    if (hit_stands_in(hit)) {
+        let none = vec2<f32>(0.0);
+        return Surface(true, stand_in_color(hit), 0.0, vec3<f32>(0.0), 0.0, n, p, none, none, 0.0);
+    }
     let m = rays_materials[record];
     let o = rays_objects[hit.slot];
     let uvs = hit_uvs(hit);
@@ -154,39 +169,29 @@ fn surface(hit: Hit, record: u32, origin: vec3<f32>, d: vec3<f32>, width: f32) -
     let dielectric = m.dielectric_reflectance;
     let reflectivity = max(dielectric.r, max(dielectric.g, dielectric.b));
     let luv = uvs.zw * o.lightmap_st.xy + o.lightmap_st.zw;
-    return Surface(m.is_lit != 0u, albedo, clamp(m.metallic * mask, 0.0, 1.0), emissive, reflectivity, hit_normal(hit, d), origin + d * hit.t, luv, uv, lod);
+    return Surface(m.is_lit != 0u, albedo, clamp(m.metallic * mask, 0.0, 1.0), emissive, reflectivity, n, p, luv, uv, lod);
 }
 
 fn diffuse_of(s: Surface) -> vec3<f32> {
     return s.albedo * ((1.0 - s.reflectivity) * (1.0 - s.metallic));
 }
 
-// Its lightmap is another shape's.
-fn shade_stand_in(hit: Hit, origin: vec3<f32>, d: vec3<f32>, ambient: bool) -> vec3<f32> {
-    var o = rays_objects[hit.slot];
-    o.lightmap_page = 0u;
-    let n = hit_normal(hit, d);
-    var baked = vec3<f32>(0.0);
-    if (ambient) {
-        baked = baked_irradiance(o, vec2<f32>(0.0), n);
-    }
-    return stand_in_color(hit) * irradiance(o, vec2<f32>(0.0), baked, origin + d * hit.t, n);
-}
-
 // Simpler than the forward pass (`docs/api/Graphics.md` lists what it leaves out): diffuse
 // plus the environment's split-sum specular. Unlit: its colour, as `surface_color`.
-// `width`: the metres of it a ray covers.
+// `width`: the metres a ray covers.
 fn shade(hit: Hit, origin: vec3<f32>, d: vec3<f32>, width: f32) -> vec3<f32> {
-    if (hit_stands_in(hit)) {
-        return shade_stand_in(hit, origin, d, true);
-    }
     let record = hit_record(hit);
     let s = surface(hit, record, origin, d, width);
     if (!s.lit) {
         return s.albedo;
     }
+    let o = hit_object(hit);
+    let baked = baked_irradiance(o, s.luv, s.n);
+    let diffuse = diffuse_of(s) * irradiance(o, s.luv, baked, s.p, s.n);
+    if (hit_stands_in(hit)) {
+        return diffuse;
+    }
     let m = rays_materials[record];
-    let o = rays_objects[hit.slot];
     let layers = map_layers(record);
     var rough_mask = 1.0;
     if (layers.w != NO_LAYER) {
@@ -197,25 +202,21 @@ fn shade(hit: Hit, origin: vec3<f32>, d: vec3<f32>, width: f32) -> vec3<f32> {
     let dielectric = m.dielectric_reflectance;
     let F0 = mix(dielectric.rgb, s.albedo, s.metallic);
     let F90 = dielectric.w + (1.0 - dielectric.w) * s.metallic;
-    let baked = baked_irradiance(o, s.luv, s.n);
     let R = reflect(d, s.n);
     let baked_luma = baked_diffuse(baked, o.lightmap_page > 0u || o.use_sh == 1u);
     let brdf = environment_brdf(F0, F90, s.reflectivity, s.metallic, roughness, s.n, -d);
     let specular = environment(hit.slot, s.p, R, s.n, roughness, baked_luma) * brdf;
-    return diffuse_of(s) * irradiance(o, s.luv, baked, s.p, s.n) + specular + s.emissive;
+    return diffuse + specular + s.emissive;
 }
 
 // No ambient or probe, which the cache stands in for. A lightmapped hit reads its page, which
 // holds the lights baked into it.
 fn shade_diffuse(hit: Hit, origin: vec3<f32>, d: vec3<f32>, width: f32) -> vec3<f32> {
-    if (hit_stands_in(hit)) {
-        return shade_stand_in(hit, origin, d, false);
-    }
     let s = surface(hit, hit_record(hit), origin, d, width);
     if (!s.lit) {
         return s.albedo;
     }
-    let o = rays_objects[hit.slot];
+    let o = hit_object(hit);
     var baked = vec3<f32>(0.0);
     if (o.lightmap_page > 0u) {
         baked = baked_irradiance(o, s.luv, s.n);
