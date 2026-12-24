@@ -51,7 +51,8 @@ fn gpu_mixed_reads_no_lightmap_on_a_ray_mesh() {
     let mut scene = leaves(true, true);
     let want = mean(&shot(&mut r, &scene));
     let id = scene.find_entity_by_name("Cube").unwrap();
-    let page = std::env::temp_dir().join(format!("ray_mesh_page_{}.png", std::process::id()));
+    let page =
+        rusty_test_support::temp::dir().join(format!("ray_mesh_page_{}.png", std::process::id()));
     let green = image::RgbaImage::from_pixel(8, 8, image::Rgba([0, 255, 0, 255]));
     green.save(&page).unwrap();
     scene.lightmaps.pages = vec![page.to_string_lossy().into_owned()];

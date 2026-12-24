@@ -38,7 +38,8 @@ fn a_shape_is_read_once_until_its_source_changes() {
 fn a_model_is_read_again_once_its_file_appears_or_is_written() {
     let mut handles = MeshHandles::default();
     let library = MeshLibrary::new();
-    let file = std::env::temp_dir().join(format!("ray_shape_{}.obj", std::process::id()));
+    let file =
+        rusty_test_support::temp::dir().join(format!("ray_shape_{}.obj", std::process::id()));
     let file = file.to_string_lossy().into_owned();
     let (mut shapes, mesh) = named(&mut handles, &format!("{file}::0"));
     assert!(!shapes.refresh(&library, &handles), "missing");

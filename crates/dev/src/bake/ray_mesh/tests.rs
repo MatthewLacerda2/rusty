@@ -105,7 +105,7 @@ fn the_shape_is_a_crown_inside_the_leaves_on_a_trunk_of_the_wood_s_width() {
 fn the_colour_is_the_leaves_by_area_over_the_texels_they_keep() {
     let mut scene = Scene::new();
     let root = scene.add_entity("Tree".into());
-    let map = std::env::temp_dir().join(format!("ray_leaf_{}.png", std::process::id()));
+    let map = rusty_test_support::temp::dir().join(format!("ray_leaf_{}.png", std::process::id()));
     // Half kept and red, half cut and white.
     let leaf = |x, _| match x < 4 {
         true => image::Rgba([255, 0, 0, 255]),
