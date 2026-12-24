@@ -6,6 +6,9 @@ use rusty_scene::Scene;
 /// One box cut into a world, under `target/`: a manifest is read inside the project.
 fn world(name: &str) -> String {
     let dir = std::path::Path::new("target/stand-in-lua").join(name);
+    if dir.is_dir() {
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
     std::fs::create_dir_all(&dir).unwrap();
     let mut scene = Scene::new();
     let id = create_entity(&mut scene, "Box", Some(Primitive::Box));
