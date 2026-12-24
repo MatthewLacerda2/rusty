@@ -51,6 +51,7 @@ fn gpu_a_picture_casts_its_mesh_s_shadow_from_each_light() {
             shaded(&ground(&mut host, &mut scene), &lit)
         });
         scene.destroy_entity(lamp);
+        // 0.054 of it at most on lavapipe.
         assert!(
             (mesh - picture).abs() < 0.15 * mesh,
             "{picture}, not {mesh}"
