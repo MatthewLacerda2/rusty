@@ -49,11 +49,12 @@ struct Patch {
     recent: array<vec4<f32>, 3>,
     // rgb: a frame's light about the recent, w: frames `light` holds.
     variance: vec4<f32>,
-    // By quarter of the hemisphere: its brightest ray's number and light, and all that
-    // rays like it bring.
+    // By quarter of the hemisphere: its brightest ray's number, light, and all its like bring.
     watched: vec4<u32>,
     brought: vec4<f32>,
     carried: vec4<f32>,
+    // A dimmer ray's: number, bits.
+    dimmer: vec4<u32>,
 };
 
 struct Key {

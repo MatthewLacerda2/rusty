@@ -424,10 +424,12 @@ many pixels at once. Each patch traces four rays a frame over its hemisphere and
 what they bring: a recent one, a tenth of it new each frame, and a settled one over about four
 seconds, which is what lights the surface. A fifth ray traces an earlier one again, the brightest
 met in each quarter of the hemisphere in turn. Where that ray brings something else, the settled
-mean gives way by how much of the surface's light that source carries; where the two means part by
-more than the rays' noise, it starts over: a light put out is about 95% gone in half a second at 60
-frames a second, a small one included where it is most of what lights the surface, and a still view
-stays still. A small lamp switched off in a **well-lit** place eases out over a second or two, and
+mean gives way by how much of the surface's light that source carries, and one more ray is traced
+again, a dimmer one, to see whether the rest of the light went with it. Where the two means part by
+more than the rays' noise, the settled one starts over. A light put out is about 95% gone in half a
+second at 60 frames a second, over surroundings lit unevenly too, and a small one where it is most of
+what lights the surface; a still view stays still. A light **dimmed by less than about a third**
+eases over a second or more instead. A small lamp switched off in a **well-lit** place eases out over a second or two, and
 the rest of the light hardly moves. The few rays of that half second show as **soft blotches after a
 large change**, which smooth out over the next seconds. A source that lights up, or a dim one that
 goes out beside a brighter, eases in or out over the settled mean's seconds instead where few of a

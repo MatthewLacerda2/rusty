@@ -26,6 +26,7 @@ pub(crate) struct Patch {
     pub watched: [u32; 4],
     pub brought: [f32; 4],
     pub carried: [f32; 4],
+    pub dimmer: [u32; 4],
 }
 
 const PATCH_BYTES: u64 = std::mem::size_of::<Patch>() as u64;

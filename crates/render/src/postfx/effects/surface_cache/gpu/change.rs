@@ -4,7 +4,11 @@ use super::light::LIT;
 use super::*;
 
 /// Of the floor's patches inside the box, what each holds, by its cell.
-fn held(r: &Renderer, view: &RenderView, (lo, hi): (Vec3, Vec3)) -> Vec<([i32; 3], Vec3)> {
+pub(super) fn held(
+    r: &Renderer,
+    view: &RenderView,
+    (lo, hi): (Vec3, Vec3),
+) -> Vec<([i32; 3], Vec3)> {
     let mut all = patches(r, view);
     all.retain(|p| p.faces(Vec3::Y) && p.at().cmpge(lo).all() && p.at().cmple(hi).all());
     let mut all: Vec<_> = all.iter().map(|p| (p.cell, p.irradiance())).collect();

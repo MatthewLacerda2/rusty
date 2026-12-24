@@ -8,6 +8,7 @@
 #import rt::shade::{rays_lighting, shade_diffuse, RAY_OFFSET}
 #import rt::trace::{hit_found, trace_closest}
 #import surface_cache::cache::{cache, kept, Patch}
+#import surface_cache::change::{change, change_rest, Change, LIKE}
 
 @group(1) @binding(0) var<storage, read_write> patches: array<Patch>;
 
@@ -33,6 +34,11 @@ fn seed_of(cell: vec3<i32>, side: u32) -> vec2<u32> {
 // Roberts' R2 sequence, as fractions of 2^32, whose steps wrap exactly.
 fn sequence(seed: vec2<u32>, i: u32) -> vec2<u32> {
     return seed + i * vec2<u32>(3242174889u, 2447445414u);
+}
+
+// From 0 up to 1.
+fn chance(key: vec2<u32>, salt: u32) -> f32 {
+    return f32(pcg(key.x + pcg(key.y + salt)) >> 8u) / 16777216.0;
 }
 
 fn direction(at: vec2<u32>, tb: mat2x3<f32>, n: vec3<f32>) -> vec3<f32> {
@@ -63,27 +69,8 @@ fn brought(c: vec3<f32>, d: vec3<f32>, n: vec3<f32>) -> f32 {
     return (c.r + c.g + c.b) * dot(sh1_light(d), vec4<f32>(1.0, n));
 }
 
-// Likewise of a watched ray's.
-const ALIKE: f32 = 0.1;
-
-// Of a watched ray's: from here up, the same source.
-const LIKE: f32 = 0.5;
-
-// The share of the light shown a watched ray says is gone or new.
-fn change(p: ptr<function, Patch>, quarter: u32, now: f32) -> f32 {
-    let was = (*p).brought[quarter];
-    let share = abs(now - was) / max(now, was);
-    if (share <= ALIKE) {
-        return 0.0;
-    }
-    let settled = sh1_irradiance((*p).light, (*p).normal);
-    let sum = settled.r + settled.g + settled.b;
-    let by = (*p).carried[quarter] * (now / was - 1.0);
-    (*p).brought[quarter] = now;
-    (*p).carried[quarter] *= now / was;
-    // As if in all four quarters.
-    return min(share, 4.0 * abs(by) / max(max(sum, sum + by), 1e-6));
-}
+// Frames a dimmer ray is kept for, about.
+const REFRESH: f32 = 32.0;
 
 fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, carried: vec4<f32>, changed: f32) {
     var p = was;
@@ -123,6 +110,7 @@ fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, carried: vec4<f32>, c
     patches[slot].watched = p.watched;
     patches[slot].brought = p.brought;
     patches[slot].carried = p.carried;
+    patches[slot].dimmer = p.dimmer;
 }
 
 @compute @workgroup_size(64)
@@ -137,26 +125,43 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     let tb = tangents(p.normal);
     let origin = p.position + cache.origin.xyz + p.normal * RAY_OFFSET;
     let seed = seed_of(p.cell, p.side);
+    let settled = sh1_irradiance(p.light, p.normal);
+    let shown = settled.r + settled.g + settled.b;
+    // Of it, what no quarter's brightest source carries.
+    let rest = max(shown - dot(p.carried, vec4<f32>(1.0)), 0.0);
     // In turns, but first where a brighter ray was met, or a source's growth would go unseen.
     var turn = cache.frame & 3u;
     var brighter = 0.0;
     var brightest = 0u;
-    var changed = 0.0;
+    var seen = Change(0.0, 0.0, 0.0);
     var light = array<vec4<f32>, 3>();
     var carried = vec4<f32>(0.0);
-    // The last is the watched one: `gathered` is compiled once.
-    for (var i = 0u; i <= cache.rays; i++) {
-        let again = i == cache.rays;
-        if (again && p.brought[turn] <= 1e-6) {
-            break;
+    var dim = 0.0;
+    var dimmer = vec2<u32>(0u);
+    // Then the watched ray, and where it changed the dimmer one: `gathered` is compiled once.
+    for (var i = 0u; i <= cache.rays + 1u; i++) {
+        var number = cache.frame * cache.rays + i;
+        if (i == cache.rays) {
+            if (p.brought[turn] <= 1e-6) {
+                break;
+            }
+            number = p.watched[turn];
+        } else if (i > cache.rays) {
+            if (seen.share == 0.0 || bitcast<f32>(p.dimmer.y) <= 1e-6) {
+                break;
+            }
+            number = p.dimmer.x;
         }
-        let number = select(cache.frame * cache.rays + i, p.watched[turn], again);
         let at = sequence(seed, number);
         let d = direction(at, tb, p.normal);
         let c = gathered(origin, d);
         let own = brought(c, d, p.normal);
-        if (again) {
-            changed = change(&p, turn, own);
+        if (i == cache.rays) {
+            seen = change(&p, turn, own);
+            continue;
+        }
+        if (i > cache.rays) {
+            seen = change_rest(&p, seen, rest, own);
             break;
         }
         let quarter = at.x >> 30u;
@@ -167,6 +172,11 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         if (own > p.brought[quarter] * LIKE) {
             carried[quarter] += own / f32(cache.rays);
+        } else {
+            dim += own;
+            if (chance(at, 0u) * dim < own) {
+                dimmer = vec2<u32>(number, bitcast<u32>(own));
+            }
         }
         let basis = sh1_light(d) / f32(cache.rays);
         light[0] += basis * c.r;
@@ -181,5 +191,10 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
         p.watched[turn] = brightest;
         p.brought[turn] = brighter;
     }
-    keep(id.x, p, light, carried, changed);
+    let due = dim > chance(vec2<u32>(cache.frame) ^ seed, 1u) * rest * REFRESH * f32(cache.rays);
+    if (dim > 0.0 && (due || bitcast<f32>(p.dimmer.y) <= 1e-6)) {
+        p.dimmer = vec4<u32>(dimmer, 0u, 0u);
+    }
+    let moved = seen.size / max(max(shown, shown + seen.by), 1e-6);
+    keep(id.x, p, light, carried, min(seen.share, moved));
 }

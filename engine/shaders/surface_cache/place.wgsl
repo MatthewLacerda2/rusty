@@ -241,7 +241,7 @@ fn cs_make(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_in
             let c = candidates[first + k];
             let key = key_at(c.position, c.normal);
             let slot = given[rank];
-            patches[slot] = Patch(c.position, cache.frame, c.normal, 0u, key.cell, key.side, array<vec4<f32>, 3>(), array<vec4<f32>, 3>(), vec4<f32>(0.0), vec4<u32>(0u), vec4<f32>(0.0), vec4<f32>(0.0));
+            patches[slot] = Patch(c.position, cache.frame, c.normal, 0u, key.cell, key.side, array<vec4<f32>, 3>(), array<vec4<f32>, 3>(), vec4<f32>(0.0), vec4<u32>(0u), vec4<f32>(0.0), vec4<f32>(0.0), vec4<u32>(0u));
             entries[c.entry] = slot + 1u;
         }
         rank += 1u;

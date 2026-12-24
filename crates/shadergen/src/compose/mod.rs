@@ -94,6 +94,7 @@ pub const MODULES: &[&str] = &[
     "rt/bake_nee.wgsl",
     "rt/bake_glow.wgsl",
     "surface_cache/cache.wgsl",
+    "surface_cache/change.wgsl",
     "surface_cache/steady.wgsl",
 ];
 
