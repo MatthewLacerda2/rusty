@@ -58,6 +58,26 @@ impl Piece {
         freed.append(&mut self.ghosts);
     }
 
+    fn arrive(
+        &mut self,
+        scene: &Scene,
+        handle: u32,
+        (now, shift): (f32, Vec3),
+        fades: bool,
+        freed: &mut Ghosts,
+    ) {
+        let members = scene.members(Some(handle));
+        let drawn = members.iter().any(|&id| scene.world.mesh(id).is_some());
+        self.kept = Kept::of(scene, handle, &members, shift);
+        self.members = Some(members);
+        freed.append(&mut self.ghosts);
+        if fades && drawn {
+            self.start(now);
+        } else {
+            self.end(freed);
+        }
+    }
+
     fn step(&mut self, now: f32, freed: &mut Ghosts) {
         let Some(since) = self.since else {
             return;
@@ -156,16 +176,8 @@ impl Renderer {
                 .flatten();
             match (piece.members.is_some(), handle) {
                 (false, Some(handle)) => {
-                    let members = scene.members(Some(handle));
-                    let drawn = members.iter().any(|&id| scene.world.mesh(id).is_some());
-                    piece.kept = Kept::of(scene, handle, &members, shift);
-                    piece.members = Some(members);
-                    freed.append(&mut piece.ghosts);
-                    if fades && was_shown && drawn {
-                        piece.start(now);
-                    } else {
-                        piece.end(&mut freed);
-                    }
+                    let start = fades && was_shown;
+                    piece.arrive(scene, handle, (now, shift), start, &mut freed);
                 }
                 (true, None) => {
                     let members = piece.members.take().unwrap_or_default();
