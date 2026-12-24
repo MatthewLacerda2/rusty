@@ -21,6 +21,8 @@ pub struct RenderView {
     pub(crate) scene_depth_bind_group: Option<wgpu::BindGroup>,
     pub(crate) ssao: Option<crate::passes::ssao::SsaoTargets>,
     pub(crate) hiz: crate::passes::hiz::HiZView,
+    /// By camera.
+    pub(crate) grass: Vec<crate::grass::cull::CameraGrass>,
     color_target: Option<wgpu::Texture>,
     forward_override: Option<crate::gpu::pipelines::FacedPipeline>,
     ui_format: Option<wgpu::TextureFormat>,
@@ -98,6 +100,7 @@ impl RenderView {
             scene_depth_bind_group: None,
             ssao: None,
             hiz: Default::default(),
+            grass: Vec::new(),
             color_target,
             forward_override: None,
             ui_format,

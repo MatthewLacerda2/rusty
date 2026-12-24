@@ -157,6 +157,7 @@ impl Renderer {
         );
         let backend = device.adapter_info().backend;
         let grass = crate::grass::Grass::new(&device);
+        let grass_cull = crate::grass::cull::GrassCull::new(&device);
         let hiz = crate::passes::hiz::HiZ::new(&device);
         let windowed = surface.is_some();
         Self {
@@ -203,6 +204,7 @@ impl Renderer {
             linear_clamp: global.linear_clamp,
             draw_buffers,
             grass,
+            grass_cull,
             hiz,
             proxy_volumes: Default::default(),
             unbaked: Default::default(),

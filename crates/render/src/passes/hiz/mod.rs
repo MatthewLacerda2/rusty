@@ -59,6 +59,9 @@ use crate::gpu::shaders::ShaderRegistry;
 use crate::Renderer;
 
 pub(crate) use cull::{CameraCull, Culled, ARGS};
+#[cfg(test)]
+pub(crate) use gpu_tests::words;
+pub(crate) use stage::lap_of;
 
 /// Each batch's kept instances start at a run of their own, so its args name a first instance.
 pub(crate) const FEATURE: wgpu::Features = wgpu::Features::INDIRECT_FIRST_INSTANCE;

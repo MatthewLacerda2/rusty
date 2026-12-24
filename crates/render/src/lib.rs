@@ -107,6 +107,7 @@ pub struct Renderer {
     pub(crate) lightmaps: gpu::lightmaps::Lightmaps,
     draw_buffers: gpu::draw_buffers::DrawBuffers,
     grass: grass::Grass,
+    grass_cull: grass::cull::GrassCull,
     hiz: passes::hiz::HiZ,
     proxy_volumes: draw::proxy_volume::ProxyVolumes,
     unbaked: clusters::UnbakedNote,

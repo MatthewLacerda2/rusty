@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use glam::{Mat3, Mat4, Vec3};
 
+use super::cull::{FieldRow, Judged};
 use super::paint::Paint;
 use super::thin::Thin;
 use super::{Ground, Sowing};
@@ -11,6 +12,7 @@ use crate::gpu::draw_buffers::JointMatrix;
 use crate::gpu::uniforms::ObjectData;
 use crate::lod::{packed_motion, packed_proxy, LodSelection};
 use crate::motion::MotionHistory;
+use crate::passes::hiz::Culled;
 use crate::passes::shadows::moves;
 use crate::scene::MeshHandle;
 use crate::{Frustum, InstanceData, Renderer};
@@ -23,6 +25,13 @@ pub(crate) struct GrassDraws {
     pub batches: Vec<DrawBatch>,
     /// By batch.
     pub shared: Vec<(InstanceData, Thin)>,
+    /// By batch: its field, and its distances.
+    pub spans: Vec<(u32, f32, f32)>,
+    pub(super) fields: Vec<FieldRow>,
+    pub grounds: Vec<MeshHandle>,
+    pub culled: Option<Culled>,
+    /// Read back.
+    pub kept: Option<u32>,
     pub group: Option<wgpu::BindGroup>,
     pub moves: bool,
 }
@@ -35,11 +44,18 @@ impl GrassDraws {
     }
 
     pub(crate) fn clumps(&self) -> u32 {
-        self.batches.iter().map(|b| b.instances.len() as u32).sum()
+        let given = || self.batches.iter().map(|b| b.instances.len() as u32).sum();
+        self.kept.unwrap_or_else(given)
     }
 }
 
 pub(crate) type GrassView<'a> = (&'a Camera, &'a Frustum, &'a LodSelection);
+
+pub(super) struct Standing {
+    pub clumps: Range<u32>,
+    pub near: f32,
+    pub far: f32,
+}
 
 pub(super) struct Meadow {
     pub origin: Vec3,
@@ -50,6 +66,8 @@ pub(super) struct Meadow {
     pub size: f32,
     pub lean: f32,
     pub thin: Thin,
+    row: FieldRow,
+    ground: MeshHandle,
     world: Mat4,
     slot: u32,
     middle: Vec3,
@@ -60,7 +78,7 @@ impl Meadow {
     pub(super) fn standing<'a>(
         &'a self,
         (cam, frustum): (&'a Camera, &'a Frustum),
-    ) -> impl Iterator<Item = Range<u32>> + 'a {
+    ) -> impl Iterator<Item = Standing> + 'a {
         self.cells.iter().filter_map(move |(clumps, (low, high))| {
             let near = cam.position.distance(cam.position.clamp(*low, *high));
             let wide = self.thin.widened(near + low.distance(*high));
@@ -68,7 +86,14 @@ impl Meadow {
             let seen =
                 !around.is_finite() || frustum.intersects_aabb(*low - around, *high + around);
             let count = self.thin.standing(clumps.len() as u32, near);
-            (seen && count > 0).then(|| clumps.start..clumps.start + count)
+            (seen && count > 0).then(|| Standing {
+                clumps: clumps.start..clumps.start + count,
+                near,
+                far: (cam.position - *low)
+                    .abs()
+                    .max((cam.position - *high).abs())
+                    .length(),
+            })
         })
     }
 
@@ -78,12 +103,16 @@ impl Meadow {
         shared: InstanceData,
         draws: &mut GrassDraws,
     ) {
-        for instances in self.standing((cam, frustum)) {
+        let field = draws.fields.len() as u32;
+        draws.fields.push(self.row);
+        draws.grounds.push(self.ground);
+        for cell in self.standing((cam, frustum)) {
             draws.shared.push((shared, self.thin));
+            draws.spans.push((field, cell.near, cell.far));
             draws.batches.push(DrawBatch {
                 key: self.key,
                 uniform_slot: 0,
-                instances,
+                instances: cell.clumps,
             });
         }
     }
@@ -185,6 +214,15 @@ impl Renderer {
         let cells = near.iter().filter_map(|at| grown.get(at));
         let cells = cells.filter(|c| !c.clumps.is_empty());
         let placed = |b: (Vec3, Vec3)| (b.0 + origin, b.1 + origin);
+        let lean = self.clump_lean(scene, grass);
+        let judged = Judged::of(moves(&self.surface_shaders, key.pipeline), lean);
+        let thin = Thin {
+            whole: Thin::whole_to(size, cam),
+            reach: grass.draw_distance,
+            over_height: if high.y > 0.0 { high.y.recip() } else { 0.0 },
+            dithers: f32::from(u8::from(lod.dithers())),
+        };
+        let lean = lean.unwrap_or(0.0);
         Some(Meadow {
             origin,
             key,
@@ -192,13 +230,10 @@ impl Renderer {
                 .map(|c| (c.clumps.clone(), placed(c.bounds)))
                 .collect(),
             size,
-            lean: size * self.clump_lean(scene, grass),
-            thin: Thin {
-                whole: Thin::whole_to(size, cam),
-                reach: grass.draw_distance,
-                over_height: if high.y > 0.0 { high.y.recip() } else { 0.0 },
-                dithers: f32::from(u8::from(lod.dithers())),
-            },
+            lean: size * lean,
+            thin,
+            row: FieldRow::new((origin, thin), (low, high), (judged, lean)),
+            ground: mesh,
             world,
             slot,
             middle,
@@ -230,14 +265,13 @@ impl Renderer {
         Some(())
     }
 
-    /// How far a clump sways, per metre it reaches.
-    fn clump_lean(&self, scene: &Scene, grass: &GrassRendererComponent) -> f32 {
+    /// Per metre a clump reaches.
+    fn clump_lean(&self, scene: &Scene, grass: &GrassRendererComponent) -> Option<f32> {
         let material = grass.material.as_ref().and_then(|m| scene.materials.get(m));
-        let lean = material.and_then(|m| {
+        material.and_then(|m| {
             let layout = self.surface_shaders.built_params(m.shader.as_deref()?)?;
             layout.lean(&m.shader_params)
-        });
-        lean.unwrap_or(0.0)
+        })
     }
 
     fn clump_key(&mut self, scene: &Scene, grass: &GrassRendererComponent) -> Option<BatchKey> {

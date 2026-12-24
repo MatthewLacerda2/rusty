@@ -12,6 +12,8 @@ rusty_core::named_enum! {
         OcclusionClustersTest = "clusters_test",
         OcclusionClustersScan = "clusters_scan",
         OcclusionClustersCopy = "clusters_copy",
+        /// Grass, clump by clump.
+        OcclusionGrass = "grass",
     }
 }
 
@@ -25,7 +27,8 @@ impl GpuPart {
             | Self::OcclusionClusters
             | Self::OcclusionClustersTest
             | Self::OcclusionClustersScan
-            | Self::OcclusionClustersCopy => GpuPass::Occlusion,
+            | Self::OcclusionClustersCopy
+            | Self::OcclusionGrass => GpuPass::Occlusion,
         }
     }
 
@@ -38,7 +41,8 @@ impl GpuPart {
             | Self::OcclusionPhaseOne
             | Self::OcclusionPyramid
             | Self::OcclusionTest
-            | Self::OcclusionClusters => None,
+            | Self::OcclusionClusters
+            | Self::OcclusionGrass => None,
         }
     }
 
