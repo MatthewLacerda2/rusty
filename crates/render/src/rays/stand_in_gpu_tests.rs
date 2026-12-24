@@ -7,7 +7,7 @@ use super::probe::{trace, trace_tops};
 use crate::scene::fixture_frame;
 use crate::Renderer;
 use rusty_components::mesh::MeshData;
-use rusty_components::{MaterialAsset, MaterialComponent, RenderMode};
+use rusty_components::{MaterialAsset, MaterialComponent, RenderMode, ShadowCasting};
 use rusty_scene::create::{create_entity, create_live_light, Primitive};
 use rusty_scene::Scene;
 
@@ -130,9 +130,12 @@ fn gpu_a_ray_mesh_is_never_drawn_nor_casts() {
     scene.define_mesh("slab", slab(1.5)).unwrap();
     name(&mut scene, id, Some("slab"));
     let (named, with) = fixture_frame(&mut r, &scene);
-    assert_eq!(down(&mut r, &scene, OVER, false), Some(8.5), "rays hit it");
     assert!(plain == named, "the frame changed");
     assert_eq!(with.draw_calls, without.draw_calls);
     assert_eq!(with.triangles, without.triangles);
     assert_eq!(r.gpu_meshes.len(), meshes, "none uploaded");
+    assert_eq!(down(&mut r, &scene, OVER, false), Some(8.5), "rays hit it");
+    scene.world.mesh_mut(id).unwrap().cast_shadows = ShadowCasting::Off;
+    let (unshadowed, _) = fixture_frame(&mut r, &scene);
+    assert!(plain != unshadowed, "the frame shows the shadow");
 }
