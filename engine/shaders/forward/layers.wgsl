@@ -36,7 +36,7 @@ fn base(in: VertexIn) -> SurfaceBase {
     let lightmap_lod = lightmap_level(in.lightmap_uv);
     // The unflipped normal: a two-sided flip inside a pixel quad is not curvature.
     let specular_kernel = specular_aa::kernel(normalize(in.world_normal));
-    let maps = parallax::displace(mapping::coords(in.tex_coords, in.world_position, geometric), in.world_position, geometric);
+    let maps = parallax::displace(mapping::coords(in.tex_coords, in.world_position, normalize(in.world_normal)), in.world_position, geometric);
     var base_color = m.color_tint * in.color;
     if (m.use_texture == 1u) {
         base_color *= mapping::sample(t_diffuse, s_diffuse, maps);
@@ -80,7 +80,7 @@ fn lit(in: VertexIn, b: SurfaceBase) -> SurfaceLayers {
 
     let surface_metallic = clamp(m.metallic * mapping::mask(m.use_metallic_map, t_metallic, s_metallic, maps, 2u), 0.0, 1.0);
     let main_roughness = clamp(m.roughness * mapping::mask(m.use_roughness_map, t_roughness, s_roughness, maps, 1u), 0.04, 1.0);
-    let detailed = detail::apply(detail::coords(maps, in.world_position, b.geometric), detail::mask(maps), b.base_color.rgb, main_roughness, N, facing_tangent(in.world_tangent, b.behind));
+    let detailed = detail::apply(detail::coords(maps, in.world_position, normalize(in.world_normal)), detail::mask(maps), b.base_color.rgb, main_roughness, N, facing_tangent(in.world_tangent, b.behind));
 
     let cluster = cluster_index(camera.clusters, camera.view_proj, in.world_position);
     var surface = DecalSurface(detailed.albedo, detailed.normal, surface_metallic, detailed.roughness, 1.0);

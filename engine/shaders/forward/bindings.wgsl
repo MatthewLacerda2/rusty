@@ -16,6 +16,7 @@ struct DrawUniforms {
 };
 
 const RENDER_FACE_FRONT: u32 = 0u;
+const RENDER_FACE_BACK: u32 = 1u;
 const RENDER_FACE_BOTH: u32 = 2u;
 
 // Mirrors `MaterialData` byte for byte, its `SurfaceUniform` and `MappingUniform` flat.
