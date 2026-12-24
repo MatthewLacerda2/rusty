@@ -1,7 +1,7 @@
-//! MikkTSpace tangents (`bevy_mikktspace`): the basis Blender and other bakers write normal maps
-//! in, and the one glTF tells a loader to generate; any other basis shows seams. Output is
-//! glTF-convention `[x, y, z, w]`, `w` (±1) the handedness so the bitangent is `w * cross(N, T)`.
-//! The crate's fixed sort seed makes the output a function of the mesh alone.
+//! MikkTSpace tangents (`bevy_mikktspace`), glTF's prescribed basis; another shows seams.
+//! glTF-convention `[x, y, z, w]`: the bitangent `w * cross(N, T)` points up the image (UVs
+//! run down it), so a normal map's green is up. The crate's fixed sort seed makes the output
+//! a function of the mesh alone.
 
 use bevy_mikktspace::Geometry;
 use glam::Vec3;
@@ -100,7 +100,11 @@ impl Geometry for IndexedMesh<'_> {
         vert: usize,
     ) {
         let i = self.vertex(face, vert);
-        self.tangents[i] = tangent_space.map(|ts| ts.tangent_encoded());
+        // Its bitangent runs along +v: negated, up the image.
+        self.tangents[i] = tangent_space.map(|ts| {
+            let [x, y, z, w] = ts.tangent_encoded();
+            [x, y, z, -w]
+        });
     }
 }
 

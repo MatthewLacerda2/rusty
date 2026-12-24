@@ -50,7 +50,7 @@ fn quarter_turn(turns: f32) -> (f32, f32) {
 }
 
 /// Slope is in tile units of the longer side on both axes, as Substance's Normal node, so
-/// `strength` holds at any resolution. Packed as `n · ½ + ½`, the renderer's `2n − 1` decode.
+/// `strength` holds at any resolution. Green is up the image, as glTF's. Packed `n · ½ + ½`.
 pub fn bump_to_normal(img: &Image, strength: Field) -> Image {
     let (w, hh) = (img.width() as f32, img.height() as f32);
     let h = |x: i64, y: i64| img.get_wrapped(x, y)[0];
@@ -64,7 +64,7 @@ pub fn bump_to_normal(img: &Image, strength: Field) -> Image {
         let inv = 1.0 / (dx * dx + dy * dy + 1.0).sqrt();
         [
             -dx * inv * 0.5 + 0.5,
-            -dy * inv * 0.5 + 0.5,
+            dy * inv * 0.5 + 0.5,
             inv * 0.5 + 0.5,
             1.0,
         ]

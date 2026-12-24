@@ -42,7 +42,7 @@ fn bump_to_normal_slopes_in_one_unit_on_both_axes() {
         let dx = TAU * a * (TAU * u).cos() * sinc(64.0);
         let dy = TAU * b * (TAU * v).cos() * sinc(16.0) * 64.0 / 16.0;
         let inv = 1.0 / (dx * dx + dy * dy + 1.0).sqrt();
-        let (nx, ny) = (-dx * inv * 0.5 + 0.5, -dy * inv * 0.5 + 0.5);
+        let (nx, ny) = (-dx * inv * 0.5 + 0.5, dy * inv * 0.5 + 0.5);
         assert!((p[0] - nx).abs() < 1e-4, "({x}, {y}) x: {} vs {nx}", p[0]);
         assert!((p[1] - ny).abs() < 1e-4, "({x}, {y}) y: {} vs {ny}", p[1]);
     }
@@ -52,7 +52,7 @@ fn bump_to_normal_slopes_in_one_unit_on_both_axes() {
         vector::bump_to_normal(&step_x, Field::Const(1.0)),
         vector::bump_to_normal(&step_y, Field::Const(1.0)),
     );
-    assert!((nx.get_wrapped(32, 3)[0] - ny.get_wrapped(5, 8)[1]).abs() < 1e-6);
+    assert!((nx.get_wrapped(32, 3)[0] + ny.get_wrapped(5, 8)[1] - 1.0).abs() < 1e-6);
 }
 
 /// The output `d` tile units from the nearest outside pixel's centre: `d` less the `half`

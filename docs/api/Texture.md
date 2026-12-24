@@ -472,7 +472,8 @@ and `flood_fill` reads it as a mask, its readers the islands it found.
 - `bright_contrast {bright, contrast}` (*color*, 1 input): contrast pivots at linear
   0.5, like Blender's node: right for data maps, but that is a light grey on screen,
   so for a colour map use hex ramp stops or `auto_levels` → `color_ramp`.
-- `bump_to_normal {strength}` (*vector*, 1 input): height → tangent-space normal.
+- `bump_to_normal {strength}` (*vector*, 1 input): height → tangent-space normal, green
+  up the image (glTF's and Unity's convention).
 - `cavity {radius}` (*filter*, 1 input): height → `1 − max(blur(h) − h, 0)` with a
   Gaussian blur: white on flat and raised ground, dark in crevices — multiply into
   albedo for baked occlusion, `invert` it for a dirt mask.
