@@ -8,7 +8,8 @@ use wgpu::naga::{Module, ShaderStage};
 use super::SurfacePipelines;
 use crate::gpu::pipelines::surface_pipelines;
 
-pub(super) type Built = (SurfacePipelines, ParamLayout);
+/// Last, whether it reads the clock (`Baked::animated`).
+pub(super) type Built = (SurfacePipelines, ParamLayout, bool);
 
 /// What a compile needs of [`super::SurfaceShaders`], on any thread.
 #[derive(Clone)]
@@ -80,7 +81,7 @@ impl Builder {
         let pipelines = surface_pipelines(device, &shader, self.format, layouts, cuts, counted);
         match pollster::block_on(scope.pop()) {
             Some(e) => Err(e.to_string()),
-            None => Ok((pipelines, baked.layout(path)?)),
+            None => Ok((pipelines, baked.layout(path)?, baked.animated())),
         }
     }
 }

@@ -10,12 +10,16 @@ use rusty_scene::{Camera, Scene};
 pub(crate) const LEVEL_SHIFT: u32 = 28;
 const LEVEL_CAP: usize = 14;
 
+/// `InstanceData::proxy_volume`'s bit under the level: a translucent that TAA's `Auto` reactivity
+/// leaves to the history. Mirrored by `stands_still` in `forward/bindings.wgsl`.
+pub(crate) const STILL: u32 = 1 << 27;
+
 /// `InstanceData::proxy_volume` for one mesh: the volume's base in the low bits, its level + 1
 /// on top.
 pub(crate) fn packed_proxy(volume: u32, level: Option<usize>) -> u32 {
     debug_assert!(
-        volume >> LEVEL_SHIFT == 0,
-        "a proxy volume's base {volume} overflows the low {LEVEL_SHIFT} bits"
+        volume < STILL,
+        "a proxy volume's base {volume} reaches the bits above it"
     );
     volume | level.map_or(0, |i| (i.min(LEVEL_CAP) as u32 + 1) << LEVEL_SHIFT)
 }

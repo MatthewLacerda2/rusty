@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use super::assemble::vertex;
 use super::engine_shader_dir;
 use super::params::{sidecar_path, ParamLayout};
 use super::rebake::{self, Plan};
@@ -14,6 +15,14 @@ pub struct Baked {
 }
 
 impl Baked {
+    /// Whether a surface module's look or shape follows game time: a block that reads the clock, or
+    /// a vertex hook of its own (the base only hands that hook the time).
+    pub fn animated(&self) -> bool {
+        let mut lines = self.source.lines();
+        let reads = |line: &str| line.contains(".time") && !line.contains("surface_vertex(");
+        vertex::replaced(&self.source) || lines.any(reads)
+    }
+
     pub fn layout(&self, wgsl: &Path) -> Result<ParamLayout, String> {
         let Some(json) = &self.params else {
             return Ok(ParamLayout::default());
@@ -50,6 +59,9 @@ pub fn load_against(wgsl: &Path, engine_shaders: &str, writes: bool) -> Result<B
     Ok(Baked { source, params })
 }
 
+#[cfg(test)]
+#[path = "animated_tests.rs"]
+mod animated_tests;
 #[cfg(test)]
 #[path = "baked_tests.rs"]
 mod tests;
