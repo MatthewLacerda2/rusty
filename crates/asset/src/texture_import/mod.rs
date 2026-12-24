@@ -11,6 +11,7 @@ mod location;
 mod orphans;
 mod refresh;
 mod shrink;
+mod thumb;
 pub mod variance;
 
 use std::fs::File;
@@ -28,6 +29,7 @@ pub use encode::{blocks_len, full_chain_len, max_skip, shift_variance, BlockForm
 pub use location::{cache_file, cache_path_in, extracted_cache, CACHE_SUFFIX};
 pub use refresh::{images, imports, pending, refresh, refresh_all, Refreshed};
 pub use shrink::{fit, fitted_size};
+pub use thumb::{thumb, Thumb};
 
 use super::convert::{source_digest, Seen};
 use super::sidecar::{Compression, TextureSettings, TextureType};

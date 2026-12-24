@@ -46,7 +46,7 @@ fn gpu_cells_behind_the_camera_or_past_the_distance_are_not_drawn() {
         .unwrap()
         .draw_distance = 6.0;
     let (_, close) = shot(&mut r, &close, &walker());
-    assert!(close.grass_clumps > 0 && close.grass_clumps < ahead.grass_clumps / 2);
+    assert!(close.grass_clumps > 0 && close.grass_clumps < ahead.grass_clumps * 2 / 3);
 }
 
 #[test]

@@ -141,8 +141,7 @@ Material.DefineAsset("leaves", {
 })
 
 Material.DefineAsset("blades", {
-    base_color = { 0.17, 0.27, 0.07 }, render_face = "Both", roughness = 1,
-    transmission = 0.4, transmission_color = { 0.7, 0.9, 0.3 }, shader = "plant",
+    base_color = { 0.27, 0.40, 0.10 }, render_face = "Both", roughness = 1, shader = "plant",
 })
 
 -- The bake would be most of a load.

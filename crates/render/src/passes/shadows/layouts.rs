@@ -6,6 +6,8 @@ use crate::gpu::ops::CountedDevice as _;
 const LIGHT_BINDING: u32 = 6;
 /// The forward `camera` slot, holding only the game time for moving cuts.
 const TIME_BINDING: u32 = 0;
+/// The forward `instances` slot, holding clumps of grass.
+pub(super) const CLUMPS_BINDING: u32 = 2;
 pub(super) const CASTERS_BINDING: u32 = 3;
 pub(super) const JOINTS_BINDING: u32 = 1;
 pub(super) const DRAW_BINDING: u32 = 0;
@@ -25,12 +27,13 @@ pub(crate) fn light_entries() -> [wgpu::BindGroupLayoutEntry; 2] {
     ]
 }
 
-pub(crate) fn caster_entries() -> [wgpu::BindGroupLayoutEntry; 4] {
+pub(crate) fn caster_entries() -> [wgpu::BindGroupLayoutEntry; 5] {
     let both = wgpu::ShaderStages::VERTEX_FRAGMENT;
     let draw_size = std::mem::size_of::<crate::DrawUniform>() as u64;
     [
         storage_entry(CASTERS_BINDING, both),
         storage_entry(JOINTS_BINDING, wgpu::ShaderStages::VERTEX),
+        storage_entry(CLUMPS_BINDING, wgpu::ShaderStages::VERTEX),
         dynamic_uniform_entry(DRAW_BINDING, both, draw_size),
         storage_entry(MATERIALS_BINDING, both),
     ]

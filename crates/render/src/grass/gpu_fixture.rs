@@ -1,10 +1,10 @@
-use glam::Vec3;
+use glam::{Quat, Vec3};
 
 use crate::motion::gpu_fixture::{H, W};
 use crate::test_gpu::black_sky;
 use crate::{readback, RenderCounters, RenderView, Renderer, OFFSCREEN_FORMAT};
-use rusty_components::{GrassRendererComponent, MaterialAsset, MeshComponent};
-use rusty_scene::create::{create_entity, Primitive};
+use rusty_components::{GrassRendererComponent, MaterialAsset, MeshComponent, RenderFace};
+use rusty_scene::create::{create_entity, create_live_light, Primitive};
 use rusty_scene::{Camera, Scene};
 
 /// A 40 m black square under a black sky, grown with boxes that glow red.
@@ -62,4 +62,34 @@ pub(super) fn red(px: &[u8]) -> usize {
     px.chunks(4)
         .filter(|p| p[0] > 40 && p[0] / 2 > p[1])
         .count()
+}
+
+/// Blades and soil of one grey under a low sun, a roof over half of them.
+pub(super) fn grey(density: f32) -> (Scene, u32) {
+    let (mut scene, ground) = meadow(density);
+    for name in ["soil", "blade"] {
+        let m = scene.materials.get_mut(name).unwrap();
+        (m.emissive, m.base_color) = ([0.0; 3], [0.1; 3]);
+    }
+    let sun = create_live_light(&mut scene, "Sun", Primitive::DirectionalLight);
+    scene.world.transform_mut(sun).unwrap().rotation = Quat::from_rotation_x(-1.2);
+    let roof = create_entity(&mut scene, "Roof", Some(Primitive::Box));
+    let mut at = scene.world.transform_mut(roof).unwrap();
+    (at.position, at.scale) = (Vec3::new(20.0, 6.0, 0.0), Vec3::new(40.0, 0.2, 60.0));
+    drop(at);
+    (scene, ground)
+}
+
+/// Two blades leaning apart, so one shows the camera its underside whichever way it is turned.
+pub(super) fn leaning(scene: &mut Scene, ground: u32) {
+    let blade = |z: f32| [[-0.3, 0.0, 0.0], [0.3, 0.0, 0.0], [0.0, 1.0, z]];
+    let pair = rusty_components::mesh::MeshData {
+        positions: [blade(0.8), blade(-0.8)].concat(),
+        indices: (0..6).collect(),
+        ..Default::default()
+    };
+    scene.define_mesh("pair", pair).unwrap();
+    let mut grass = scene.world.grass_renderer_mut(ground).unwrap();
+    (grass.mesh, grass.size) = (Some("pair".into()), 0.5);
+    scene.materials.get_mut("blade").unwrap().render_face = RenderFace::Both;
 }

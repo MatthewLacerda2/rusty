@@ -34,18 +34,18 @@ fn setters_write_through_and_getters_read_back() {
              g.SetMesh({id}, 'tuft') g.SetMaterial({id}, 'blades') g.SetDensity({id}, 1e9)
              g.SetSeed({id}, 9) g.SetSize({id}, 0.5) g.SetSizeVariation({id}, 0.25)
              g.SetMaxSlope({id}, -4) g.SetMask({id}, 'Texture') g.SetMaskMap({id}, 'm.png')
-             g.SetDrawDistance({id}, 64)"
+             g.SetDrawDistance({id}, 64) g.SetCastShadows({id}, true)"
         );
         lua.load(set).exec().unwrap();
         let get = format!(
             "local g = GrassRenderer
              return g.GetMesh({id}), g.GetMaterial({id}), g.GetDensity({id}), g.GetSeed({id}),
              g.GetSize({id}), g.GetSizeVariation({id}), g.GetMaxSlope({id}), g.GetMask({id}),
-             g.GetMaskMap({id}), g.GetDrawDistance({id})"
+             g.GetMaskMap({id}), g.GetDrawDistance({id}), g.GetCastShadows({id})"
         );
         let expected = "String(\"tuft\"), String(\"blades\"), Number(100), Integer(9), \
                         Number(0.5), Number(0.25), Number(0), String(\"Texture\"), \
-                        String(\"m.png\"), Number(64)";
+                        String(\"m.png\"), Number(64), Boolean(true)";
         assert_eq!(eval(lua, &get), expected);
         let clear = format!("GrassRenderer.SetMesh({id}) return GrassRenderer.GetMesh({id})");
         assert_eq!(eval(lua, &clear), "Nil");

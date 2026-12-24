@@ -18,7 +18,10 @@ pub(super) struct Corner {
     pub at: Vec3,
     /// Across the mesh's own x and z extent, 0 to 1.
     pub across: Vec2,
-    pub red: f32,
+    pub colour: Vec3,
+    pub normal: Vec3,
+    pub uv: Vec2,
+    pub lightmap_uv: Vec2,
 }
 
 impl Corner {
@@ -26,7 +29,10 @@ impl Corner {
         Self {
             at: self.at.lerp(to.at, t),
             across: self.across.lerp(to.across, t),
-            red: self.red + (to.red - self.red) * t,
+            colour: self.colour.lerp(to.colour, t),
+            normal: self.normal.lerp(to.normal, t),
+            uv: self.uv.lerp(to.uv, t),
+            lightmap_uv: self.lightmap_uv.lerp(to.lightmap_uv, t),
         }
     }
 }
@@ -40,6 +46,7 @@ pub(super) struct Surface {
     vertices: Shared<Vertex>,
     indices: Shared<u32>,
     turned: Mat3,
+    upright: Mat3,
     /// The mesh's own least x and z, and one over its size.
     across: (Vec2, Vec2),
     rows: Vec<(CellAt, u32)>,
@@ -57,6 +64,7 @@ impl Surface {
             vertices,
             indices,
             turned,
+            upright: cofactor(turned),
             ..Self::default()
         };
         surface.across = surface.extent();
@@ -116,7 +124,12 @@ impl Surface {
             Some(Corner {
                 at: self.turned * own,
                 across: (Vec2::new(own.x, own.z) - self.across.0) * self.across.1,
-                red: f32::from(v.color[0]) / 255.0,
+                colour: Vec3::from(
+                    [v.color[0], v.color[1], v.color[2]].map(|c| f32::from(c) / 255.0),
+                ),
+                normal: self.upright * Vec3::from_array(v.normal),
+                uv: Vec2::from_array(v.tex_coords),
+                lightmap_uv: Vec2::from_array(v.lightmap_uv),
             })
         };
         Some([
@@ -167,4 +180,11 @@ fn cut(ring: &[Corner], depth: impl Fn(&Corner) -> f32) -> Vec<Corner> {
         }
     }
     kept
+}
+
+/// Turns normals, whatever their length.
+fn cofactor(m: Mat3) -> Mat3 {
+    let (x, y, z) = (m.x_axis, m.y_axis, m.z_axis);
+    let side = m.determinant().signum();
+    Mat3::from_cols(y.cross(z), z.cross(x), x.cross(y)) * side
 }

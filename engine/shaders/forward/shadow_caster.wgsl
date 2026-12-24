@@ -3,7 +3,8 @@
 
 #define_import_path forward::shadow_caster
 
-#import forward::bindings::{s_diffuse, t_diffuse}
+#import forward::bindings::{clump_at, draw, s_diffuse, t_diffuse}
+#import forward::grass
 #import forward::mapping
 
 struct ShadowLight {
@@ -34,6 +35,18 @@ struct Caster {
 // (and material, when it clips), indexed by `instance_index`.
 @group(3) @binding(3)
 var<storage, read> casters: array<Caster>;
+
+// A field of grass is one caster, its instances clumps.
+fn caster_of(instance: u32) -> u32 {
+    return select(instance, draw.clump_shared.x, draw.clumps == 1u);
+}
+
+fn clump_upright(instance: u32) -> mat4x4<f32> {
+    if (draw.clumps == 1u) {
+        return grass::upright(clump_at(instance), 1.0, 1.0);
+    }
+    return mat4x4<f32>(vec4(1.0, 0.0, 0.0, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+}
 
 fn clip_caster(caster: Caster, uv: vec2<f32>, world: vec3<f32>, normal: vec3<f32>, vertex_alpha: f32) {
     // Sampled whatever `use_texture` says: it is per instance, so a branch on it is not uniform.

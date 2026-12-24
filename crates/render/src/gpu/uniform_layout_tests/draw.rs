@@ -19,7 +19,7 @@ macro_rules! members {
 
 #[test]
 fn draw_uniform_matches_wgsl_layout() {
-    let pairs = members!(DrawUniform, 0; model_matrix, bone_base, material, clumps, clump_shared);
+    let pairs = members!(DrawUniform, 0; model_matrix, bone_base, material, clumps, clump_shared, clump_thin);
     let found = wgsl_struct_in(PROBE, "DrawUniforms");
     assert_members(found, "DrawUniforms", &pairs, size_of::<DrawUniform>());
 }

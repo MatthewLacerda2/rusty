@@ -134,7 +134,12 @@ impl Renderer {
             self.camera_solids(scene, (&view, eye, &ringed), out, history.as_deref_mut());
         let solids = opaque.len();
         let mesh_particles = self.push_mesh_particles(scene, cam, (&mut opaque, &mut transparent));
-        let grass = self.grass_draws(scene, (cam, frustum, lod), history.as_deref(), &mut joints);
+        let grass = self.grass_draws(
+            scene,
+            (cam, frustum, lod),
+            history.as_deref(),
+            (&mut joints, &mut proxies),
+        );
         let debris = opaque.len() > solids || grass.moves;
         settle_debris(history, &mut transparent, debris);
         let outline_bounds = self.outline_bounds(scene, &ringed);

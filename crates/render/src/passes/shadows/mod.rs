@@ -60,6 +60,7 @@ pub struct ShadowRenderer {
 
     static_casters: CasterBuffer,
     dynamic_casters: CasterBuffer,
+    grass_casters: CasterBuffer,
     pub(crate) drawn: Vec<(u32, u32)>,
     pub(crate) culls: ShadowCulls,
     pub(crate) instancing: bool,
@@ -100,6 +101,7 @@ impl ShadowRenderer {
         let ([pipeline, clip_pipeline], twins) = Self::create_pipelines(device, layouts, shader);
         let static_casters = CasterBuffer::new(device, &entity_layout);
         let dynamic_casters = CasterBuffer::new(device, &entity_layout);
+        let grass_casters = CasterBuffer::new(device, &entity_layout);
         let atlas_layouts = [&global_layout, &entity_layout];
         let atlas = ShadowAtlas::new(device, atlas_layouts, &time_buffer, atlas_shader);
 
@@ -123,6 +125,7 @@ impl ShadowRenderer {
             entity_layout,
             static_casters,
             dynamic_casters,
+            grass_casters,
             drawn: Vec::new(),
             culls: ShadowCulls::default(),
             instancing: true,

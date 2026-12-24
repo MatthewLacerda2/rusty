@@ -103,7 +103,6 @@ fn gpu_grass_is_lit_and_shadowed_and_casts_none() {
 fn gpu_a_vertex_mask_and_a_shared_library_mesh_draw() {
     let Some(mut r) = renderer() else { return };
     let (mut scene, ground) = meadow(4.0);
-    let whole = shot(&mut r, &scene, &walker()).1.grass_clumps;
     let mut mesh = scene.world.mesh_mut(ground).unwrap();
     for v in mesh.vertices_mut() {
         v.color[0] = if v.position[0] < 0.0 { 0 } else { 255 };
@@ -122,6 +121,9 @@ fn gpu_a_vertex_mask_and_a_shared_library_mesh_draw() {
     };
     scene.define_mesh("tuft", tuft(1.0)).unwrap();
     let (short, n) = shot(&mut r, &scene, &walker());
+    scene.world.grass_renderer_mut(ground).unwrap().mask = GrassMask::None;
+    let whole = shot(&mut r, &scene, &walker()).1.grass_clumps;
+    scene.world.grass_renderer_mut(ground).unwrap().mask = GrassMask::VertexColor;
     let half = f64::from(n.grass_clumps) / f64::from(whole);
     assert!((half - 0.5).abs() < 0.1, "{half}");
     scene.define_mesh("tuft", tuft(3.0)).unwrap();

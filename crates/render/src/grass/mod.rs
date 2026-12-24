@@ -1,10 +1,14 @@
 //! `GrassRenderer`'s clumps: grown a cell at a time as a camera nears, kept on the GPU, a draw a
 //! cell.
 
+mod cast;
 mod draw;
+mod maps;
 mod mask;
+mod paint;
 mod scatter;
 mod surface;
+pub(crate) mod thin;
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -16,15 +20,17 @@ use crate::gpu::grow_buffer::ranges::Ranges;
 use crate::gpu::grow_buffer::GrowBuffer;
 use crate::gpu::kept::Kept;
 use crate::scene::MeshHandle;
+pub(crate) use cast::GrassCaster;
 pub(crate) use draw::GrassDraws;
 use mask::{Mask, Masks};
+use paint::{Colours, Paint};
 use rusty_components::{MeshComponent, MeshRevision};
 use rusty_scene::SceneId;
 use scatter::{sow, Clump, Sowing};
 use surface::{cell_of, CellAt, Surface, CELL};
 
 const CLUMP_BYTES: u64 = std::mem::size_of::<Clump>() as u64;
-/// Every camera's at once: 32 MB.
+/// Every camera's at once: 64 MB.
 const MOST_CLUMPS: u32 = 1 << 21;
 /// Frames a cell no camera is near stays.
 const LINGER: u64 = 60;
@@ -35,6 +41,7 @@ pub(crate) struct Grass {
     limit: u32,
     fields: BTreeMap<(SceneId, u32), Field>,
     masks: Masks,
+    colours: Colours,
     frame: u64,
     group: Kept<[wgpu::Buffer; 6], wgpu::BindGroup>,
     #[cfg(test)]
@@ -49,10 +56,12 @@ struct Ground {
     max_slope: f32,
 }
 
+type Sown = (Sowing, Mask, Paint);
+
 struct Field {
     ground: Ground,
     surface: Surface,
-    sown: (Sowing, Mask),
+    sown: Sown,
     cells: BTreeMap<CellAt, Cell>,
     used: u64,
 }
@@ -73,6 +82,7 @@ impl Grass {
             limit: MOST_CLUMPS,
             fields: BTreeMap::new(),
             masks: Masks::default(),
+            colours: Colours::default(),
             frame: 0,
             group: Kept::default(),
             #[cfg(test)]
@@ -101,19 +111,16 @@ impl Grass {
     }
 
     pub(crate) fn forget_masks(&mut self, stale: impl Fn(&str) -> bool) {
-        self.masks.forget(stale);
+        self.masks.forget(&stale);
+        self.colours.forget(stale);
     }
 
     pub(crate) fn retry_masks(&mut self) {
         self.masks.retry();
+        self.colours.retry();
     }
 
-    fn field(
-        &mut self,
-        id: (SceneId, u32),
-        mesh: &MeshComponent,
-        (ground, sown): (Ground, (Sowing, Mask)),
-    ) {
+    fn field(&mut self, id: (SceneId, u32), mesh: &MeshComponent, (ground, sown): (Ground, Sown)) {
         let read = || {
             let geometry = (mesh.vertices.clone(), mesh.indices.clone());
             Surface::new(geometry, ground.turned, ground.max_slope)
@@ -153,8 +160,8 @@ impl Grass {
                 cell.used = self.frame;
                 continue;
             }
-            let (sowing, mask) = &field.sown;
-            let clumps = sow((&field.surface, at), sowing, mask);
+            let (sowing, mask, paint) = &field.sown;
+            let clumps = sow((&field.surface, at), sowing, (mask, paint));
             let Some(range) = self.ranges.take(clumps.len() as u32, self.limit) else {
                 warn_full();
                 break;
@@ -225,10 +232,16 @@ fn warn_full() {
 }
 
 #[cfg(test)]
+mod cast_gpu_tests;
+#[cfg(test)]
 mod gpu_fixture;
 #[cfg(test)]
 mod gpu_tests;
 #[cfg(test)]
+mod ground_gpu_tests;
+#[cfg(test)]
 mod look_gpu_tests;
 #[cfg(test)]
 mod scatter_tests;
+#[cfg(test)]
+mod thin_gpu_tests;

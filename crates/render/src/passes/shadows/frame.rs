@@ -37,6 +37,11 @@ impl Renderer {
             .set_time(&self.queue, self.capture.shader_time(scene));
         self.plan_shadow_atlas(scene, camera, aspect, masking);
 
+        let nearest = self.shadow_renderer.cascades.first().copied();
+        let nearest = nearest.filter(|_| self.casts_shadows() && !capture);
+        let grass = nearest.map_or_else(Vec::new, |c| {
+            self.grass_casters(scene, (camera, lod), (c.light_space, c.split))
+        });
         let encoder = commands.encoder();
         let small = self.small_object_cull(camera);
         let objects = self
@@ -56,6 +61,8 @@ impl Renderer {
             timer: &self.gpu_timer,
             statics: objects.statics_key(scene),
             small,
+            grass: &grass,
+            clumps: self.grass.buffer(),
         };
         if self.casts_shadows() {
             let sun = &mut self.shadow_renderer;
