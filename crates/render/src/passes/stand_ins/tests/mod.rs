@@ -1,6 +1,9 @@
 //! A world of 2 m boxes, each a piece of its own, opened as `Streaming.Open` leaves it once
 //! its base is in.
 
+mod fade;
+mod held;
+mod leaving;
 mod life;
 mod looks;
 mod reads;

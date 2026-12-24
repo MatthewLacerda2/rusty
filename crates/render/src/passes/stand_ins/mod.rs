@@ -1,7 +1,9 @@
 //! A streamed world's stand-ins: one retained object each, resident until the world closes and
-//! drawn exactly while its piece is not in the World (`scene::streaming`'s `stand_ins_shown`).
+//! drawn while its piece is not in the World (`scene::streaming`'s `stand_ins_shown`) or `fade`s.
 
 mod draw;
+mod fade;
+mod kept;
 mod object;
 mod read;
 
@@ -18,7 +20,7 @@ use read::Reads;
 use rusty_scene::streaming::{StandInFile, Streaming};
 use rusty_scene::{Scene, SceneId};
 
-/// A frame, so a world of hundreds never stalls one: about 1.5 MB at the default edge.
+/// A frame, so a world of hundreds never stalls: about 1.5 MB at the default edge.
 const INSTALLS_PER_FRAME: usize = 8;
 
 struct World {
@@ -28,6 +30,9 @@ struct World {
     objects: Vec<Option<StandInObject>>,
     shown: Vec<bool>,
     reads: Reads,
+    /// By place in `files`.
+    pieces: Vec<fade::Piece>,
+    seen: Option<fade::Seen>,
 }
 
 pub(crate) struct StandIns {
@@ -118,9 +123,9 @@ impl StandIns {
 }
 
 impl Renderer {
-    pub(crate) fn follow_stand_ins(&mut self, scene: &Scene) {
+    pub(crate) fn follow_stand_ins(&mut self, scene: &Scene, capture: bool) {
         let held = self.stand_ins.world.as_ref();
-        // A preview's scene drawn inside the frame opens and closes nothing here.
+        // A preview scene drawn inside the frame changes nothing here.
         if self.is_aside() && held.is_none_or(|w| w.scene != scene.id()) {
             return;
         }
@@ -131,20 +136,34 @@ impl Renderer {
             .is_some_and(|(w, files)| w.scene == scene.id() && Arc::ptr_eq(&w.files, files));
         if !same {
             let in_line = self.stand_ins.in_line;
+            let mut freed = Vec::new();
+            if let Some(old) = &mut self.stand_ins.world {
+                old.ghosts_into(&mut freed);
+            }
+            self.release_ghosts(freed);
             self.stand_ins.world = files.map(|files| World {
                 scene: scene.id(),
                 files: Arc::clone(files),
                 objects: files.iter().map(|_| None).collect(),
                 shown: Vec::new(),
                 reads: Reads::start(files, in_line),
+                pieces: files.iter().map(|_| Default::default()).collect(),
+                seen: None,
             });
         }
         self.install_stand_ins();
-        let Some(world) = &mut self.stand_ins.world else {
+        if self.stand_ins.world.is_none() {
             return;
-        };
-        world.shown = Streaming::stand_ins_shown(scene);
+        }
+        let shown = Streaming::stand_ins_shown(scene);
         let shift = -scene.loaded.origin.offset_f32();
+        if !capture {
+            self.fade_stand_ins(scene, &shown, shift);
+        }
+        (self.stand_ins).relight_ghosts(&self.lightmaps, &mut self.retained.objects);
+        if let Some(world) = &mut self.stand_ins.world {
+            world.shown = shown;
+        }
         if self.stand_ins.shift != shift {
             self.stand_ins.shift = shift;
             let bytes = shift.to_array();

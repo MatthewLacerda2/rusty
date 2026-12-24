@@ -92,9 +92,10 @@ impl Renderer {
     fn used_maps(&mut self, scene: &Scene) -> BTreeSet<String> {
         let retained = &mut self.retained;
         let objects = retained.scenes.iter().flat_map(|(_, s)| s.objects.values());
-        let groups: BTreeSet<usize> = objects
+        let mut groups: BTreeSet<usize> = objects
             .flat_map(|o| o.slots.iter().map(|slot| slot.key.material))
             .collect();
+        groups.extend(self.stand_ins.ghost_materials());
         let mut used = self.materials.maps_of(&groups);
         let noted = retained.residency.maps.values().flatten();
         used.extend(noted.map(|m| m.as_str().to_owned()));

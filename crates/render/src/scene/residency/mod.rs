@@ -55,6 +55,11 @@ impl Residency {
         scene.is_playing() && (self.main).is_some_and(|(id, played)| played && id != scene.id())
     }
 
+    /// The next frame's end releases again.
+    pub(crate) fn ask_release(&mut self) {
+        self.waiting = true;
+    }
+
     pub(crate) fn warmed(&mut self, token: &Arc<()>, id: MeshId) {
         self.warmup(token).meshes.insert(id);
     }
@@ -129,14 +134,18 @@ impl Renderer {
             self.materials.release_scene(id);
         }
         self.retained.residency.forget(id);
+        self.stand_ins.forget_scene(id);
     }
 
     pub(crate) fn release_unused_meshes(&mut self) -> Released {
         let retained = &mut self.retained;
         let objects = retained.scenes.iter().flat_map(|(_, s)| s.objects.values());
         let particles = retained.residency.particles.values().flatten();
-        let used: BTreeSet<MeshHandle> =
-            objects.map(|o| o.mesh).chain(particles.copied()).collect();
+        let used: BTreeSet<MeshHandle> = objects
+            .map(|o| o.mesh)
+            .chain(particles.copied())
+            .chain(self.stand_ins.ghost_meshes())
+            .collect();
         let mut used: BTreeSet<MeshId> = (used.into_iter())
             .map(|h| retained.meshes.id(h).clone())
             .collect();

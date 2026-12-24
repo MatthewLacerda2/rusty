@@ -18,7 +18,8 @@ const VERTEX: wgpu::VertexBufferLayout = wgpu::VertexBufferLayout {
 };
 
 const SHIFT: wgpu::VertexBufferLayout = wgpu::VertexBufferLayout {
-    array_stride: 12,
+    // Every instance reads the one shift: the instance index is the object's fade.
+    array_stride: 0,
     step_mode: wgpu::VertexStepMode::Instance,
     attributes: &wgpu::vertex_attr_array![3 => Float32x3],
 };
@@ -95,7 +96,7 @@ impl StandIns {
     pub(crate) fn draw(
         &self,
         pass: &mut wgpu::RenderPass,
-        drawn: &[usize],
+        drawn: &[(usize, u8)],
         (velocity, surface): (bool, bool),
     ) {
         if drawn.is_empty() {
@@ -104,23 +105,27 @@ impl StandIns {
         let kind = usize::from(velocity) + usize::from(velocity && surface);
         pass.set_pipeline(self.pipelines[kind].get());
         pass.set_vertex_buffer(1, self.shift_buffer.slice(..));
-        for object in drawn.iter().filter_map(|&at| self.object(at)) {
+        let objects = drawn
+            .iter()
+            .filter_map(|&(at, fade)| Some((self.object(at)?, u32::from(fade))));
+        for (object, fade) in objects {
             pass.set_bind_group(groups::MATERIAL, &object.group, &[]);
             pass.set_vertex_buffer(0, object.vertices.slice(..));
             pass.set_index_buffer(object.indices.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..object.count, 0, 0..1);
+            pass.draw_indexed(0..object.count, 0, fade..fade + 1);
         }
     }
 }
 
 impl Renderer {
-    /// By place in the world's list. A bake capture sees none: a stand-in is no static mesh.
+    /// Each by place in the world's list, with its fade. A bake capture sees none: a stand-in
+    /// is no static mesh.
     pub(crate) fn drawn_stand_ins(
         &mut self,
         scene: &Scene,
         (camera, frustum): (&Camera, &Frustum),
-        own_pipeline: bool,
-    ) -> Vec<usize> {
+        (own_pipeline, fades): (bool, bool),
+    ) -> Vec<(usize, u8)> {
         let world = self.stand_ins.world.as_ref();
         let Some(world) = world.filter(|w| w.scene == scene.id()) else {
             return Vec::new();
@@ -133,14 +138,20 @@ impl Renderer {
             let (min, max) = object.bounds;
             frustum.intersects_aabb(min + shift, max + shift)
         };
-        let objects = world.objects.iter().zip(&world.shown).enumerate();
-        let drawn: Vec<(usize, u32)> = objects
-            .filter(|(_, (_, &shown))| shown)
-            .filter_map(|(at, (object, _))| Some((at, object.as_ref().filter(|o| seen(o))?.count)))
+        let objects = world.objects.iter().zip(&world.shown).zip(&world.pieces);
+        let drawn: Vec<(usize, u8, u32)> = objects
+            .enumerate()
+            .filter_map(|(at, ((object, &shown), piece))| {
+                let fade = match fades {
+                    true => piece.stand_in(shown)?,
+                    false => shown.then_some(0)?,
+                };
+                Some((at, fade, object.as_ref().filter(|o| seen(o))?.count))
+            })
             .collect();
         self.frame_counters.stand_ins += drawn.len() as u32;
-        let draws = drawn.iter().map(|&(_, indices)| (indices, 1));
+        let draws = drawn.iter().map(|&(_, _, indices)| (indices, 1));
         self.frame_counters.add_draws(draws);
-        drawn.into_iter().map(|(at, _)| at).collect()
+        drawn.into_iter().map(|(at, fade, _)| (at, fade)).collect()
     }
 }

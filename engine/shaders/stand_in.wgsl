@@ -5,6 +5,7 @@
 #import common::fog_factor
 #import forward::bindings::{camera, lighting}
 #import forward::facing::{facing_normal, seen_from_behind}
+#import forward::lod_fade
 #import forward::lighting::{flat_ambient, lamp, shadow_cascade, ssil_realtime, sun_shadow_parts, with_ssil_share}
 #import forward::motion::motion_texel
 #import forward::transparent
@@ -31,21 +32,29 @@ struct VertexOut {
     @location(2) uv: vec2<f32>,
     @location(3) clip_now: vec4<f32>,
     @location(4) clip_prev: vec4<f32>,
+    @location(5) @interpolate(flat) fade: u32,
 };
 
 @vertex
-fn vs_main(in: VertexIn) -> VertexOut {
+fn vs_main(in: VertexIn, @builtin(instance_index) fade: u32) -> VertexOut {
     let world = in.position + in.shift;
     let clip = camera.view_proj * vec4<f32>(world, 1.0);
     // `prev_view_proj` is moved with the origin (`motion::history`), so a shift is no motion.
     let prev = camera.prev_view_proj * vec4<f32>(world, 1.0);
-    return VertexOut(clip, world, in.normal, in.uv, clip, prev);
+    return VertexOut(clip, world, in.normal, in.uv, clip, prev, fade);
 }
 
 // A dielectric's reflectance, at full roughness: the atlas keeps no finish.
 const F0: f32 = 0.04;
 
 fn shade(in: VertexOut) -> vec4<f32> {
+    let color = lit_color(in);
+    // Last, after every texture read (`lod_fade.wgsl`).
+    lod_fade::clip(in.fade, in.clip_position.xy, camera.lod.y);
+    return color;
+}
+
+fn lit_color(in: VertexOut) -> vec4<f32> {
     let base = textureSampleBias(t_base, s_atlas, in.uv, camera.lod.x).rgb;
     let emission = textureSampleBias(t_emission, s_atlas, in.uv, camera.lod.x).rgb;
     let N = facing_normal(in.normal, seen_from_behind(in.normal, in.world, true));
