@@ -39,6 +39,7 @@ Streaming.SetSource(Scene.FindEntityByName("Player"))
 - **A loading piece is absent.** A piece is listed by `GetLoaded` only once it has loaded and
   is in the World. Its entities do not exist until then, so a script that needs one waits for
   it to appear, rather than assuming the piece is there because the source is near it.
+  Until then its stand-in, if it has one, is what is drawn.
 - **What stands for an absent piece is its stand-in**, if one is baked: see
   [*Stand-ins*](#stand-ins).
 - **Its navmesh follows it, a tile a tick.** A piece joins with its colliders and scripts at
@@ -61,8 +62,9 @@ Streaming.SetSource(Scene.FindEntityByName("Player"))
 ### Stand-ins
 
 A piece may have a **stand-in**: one simplified mesh with one small atlas, beside the piece's
-scene and listed in the manifest (`stand_in`), one level of Unreal's HLOD. No engine call bakes
-one yet (#3033), so a world cut by `Editor.SplitScene` has none. It is drawn
+scene and listed in the manifest (`stand_in`), one level of Unreal's HLOD.
+[`Editor.BakeStandIns`](Editor.md#baking-stand-ins) makes them: a world cut by
+`Editor.SplitScene` has none until it is baked. A stand-in is drawn
 exactly while its piece is not in the World, so the far city is not a hole: it goes on the tick
 the piece appears and is back on the tick it unloads, whoever loaded or unloaded it. The change
 is a pop, with no fade. A piece with no stand-in is absent, as before.

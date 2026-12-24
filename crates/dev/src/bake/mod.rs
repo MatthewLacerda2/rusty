@@ -10,6 +10,7 @@ pub mod progress;
 pub mod queue;
 pub mod reflection;
 pub mod report;
+pub mod stand_ins;
 pub mod steps;
 
 #[cfg(test)]

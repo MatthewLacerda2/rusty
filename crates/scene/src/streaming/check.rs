@@ -10,11 +10,24 @@ impl WorldManifest {
     /// Reads `manifest` (a project-relative path) and checks it against the project's
     /// files. The first problem found is the error, as a message naming the piece.
     pub fn load(project: &Path, manifest: &str) -> Result<Self, String> {
+        Self::read(project, manifest, |_| {})
+    }
+
+    /// [`load`](Self::load) without the stand-ins, for the bake that writes them again: one
+    /// it lists may be gone.
+    pub fn load_unbaked(project: &Path, manifest: &str) -> Result<Self, String> {
+        Self::read(project, manifest, |world| {
+            world.pieces.iter_mut().for_each(|p| p.stand_in = None);
+        })
+    }
+
+    fn read(project: &Path, manifest: &str, keep: fn(&mut Self)) -> Result<Self, String> {
         let file = project.join(manifest);
         let text = std::fs::read_to_string(&file)
             .map_err(|e| format!("world manifest {manifest}: {e}"))?;
-        let parsed: Self =
+        let mut parsed: Self =
             serde_json::from_str(&text).map_err(|e| format!("world manifest {manifest}: {e}"))?;
+        keep(&mut parsed);
         let folder = Path::new(manifest).parent().unwrap_or(Path::new(""));
         parsed.check(project, folder)?;
         Ok(parsed)
