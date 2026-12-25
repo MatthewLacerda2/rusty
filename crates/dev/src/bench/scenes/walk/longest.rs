@@ -56,12 +56,17 @@ impl Held {
             let stage = ["cpu.", "render.", "gpu."];
             stage.iter().any(|kind| row.starts_with(kind)) || OUTSIDE.contains(&row.as_str())
         };
-        // A wall time is split, so the `cpu.` rows go back to the time they took on it.
-        let clock = samples.values("cpu_clock_pct").last();
-        let clock = clock.map_or(1.0, |pct| pct / 100.0);
-        let measured = |row: &str, ms: f64| match row.starts_with("cpu.") {
-            true => ms / clock,
-            false => ms,
+        // A wall time is split, so the `cpu.` and `render.` rows go back to the time they
+        // took on it, each by the clock it was scaled with.
+        let clock = |row: &str| {
+            let pct = samples.values(row).last();
+            pct.map_or(1.0, |pct| pct / 100.0)
+        };
+        let (tick, draw) = (clock("cpu_clock_pct"), clock("renderer_clock_pct"));
+        let measured = |row: &str, ms: f64| match row.split_once('.') {
+            Some(("cpu", _)) => ms / tick,
+            Some(("render", _)) => ms / draw,
+            _ => ms,
         };
         let mut split = Vec::new();
         for row in samples.rows().filter(timed) {

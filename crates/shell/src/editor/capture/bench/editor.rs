@@ -1,6 +1,7 @@
 use rusty_app::GameWorld;
 use rusty_dev::bench::scenes::editor::{gpu_speed, Drawn, UiTime, UiTimer};
 use rusty_dev::bench::scenes::views::View;
+use rusty_dev::bench::DrawClock;
 use rusty_dev::capture::{CaptureHost, RenderedFrame};
 use rusty_editor::viewport::scene_camera::SceneCamera;
 use rusty_editor::{EditorUi, ViewportInteraction, ViewportTab};
@@ -69,6 +70,7 @@ impl Editor {
         let (output, jobs, drawn) = self.ui(game);
         let ui = timer.stop();
         let before = self.probed();
+        let clock = DrawClock::start();
         let drawing = rusty_dev::stats::now();
         let cost = self.render(game, output, &jobs, drawn);
         let (w, h) = self.size;
@@ -77,6 +79,7 @@ impl Editor {
         // The edit frame, UI and draw until the GPU finished: before the readbacks, no probe.
         let wall_ms = ui.edit_ms + ui.ms + rusty_dev::stats::ms_since(drawing);
         let gpu = renderer.take_gpu_times();
+        let draw = clock.speed();
         let frame = cost.map(|(cpu_ms, stages, counters, view)| Drawn {
             frame: RenderedFrame {
                 counters,
@@ -86,6 +89,7 @@ impl Editor {
                 level_change: false,
             },
             view,
+            draw,
         });
         let after = self.probed();
         (ui, frame, gpu_speed(before, after), wall_ms)

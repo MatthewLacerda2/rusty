@@ -39,6 +39,37 @@ pub fn cpu_speed(before: f64, after: f64) -> Option<f64> {
     (probe_ms > 0.0 && probe_ms.is_finite()).then(|| CPU_REFERENCE_MS / probe_ms)
 }
 
+pub struct DrawClock(f64);
+
+impl DrawClock {
+    pub fn start() -> Self {
+        Self(cpu_probe_ms())
+    }
+
+    pub fn speed(self) -> Option<f64> {
+        cpu_speed(self.0, cpu_probe_ms())
+    }
+}
+
+pub const UNSCALED_KEPT: &str = "the kept report's renderer_ms and render.<stage> rows are \
+     as measured (it has no renderer_raw_ms row), these are at the reference CPU clock: not \
+     compared; the next run compares them";
+
+pub const UNSCALED_DELTA: &str = "not compared (kept as measured)";
+
+/// A renderer row, any prefix, kept as measured.
+pub fn kept_unscaled(metric: &str, kept: impl Fn(&str) -> bool) -> bool {
+    let prefix = metric.strip_suffix("renderer_ms").or_else(|| {
+        let at = metric.find("render.")?;
+        Some(&metric[..at])
+    });
+    prefix.is_some_and(|p| {
+        (p.is_empty() || p.ends_with('.'))
+            && kept(&format!("{p}renderer_ms"))
+            && !kept(&format!("{p}renderer_raw_ms"))
+    })
+}
+
 // Fractions past which the report warns: `docs/testing.md`, *CPU time and the CPU clock*.
 pub const CLOCK_SPREAD: f64 = 0.15;
 pub const CPU_SPREAD: f64 = 0.5;

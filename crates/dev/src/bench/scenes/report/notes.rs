@@ -33,8 +33,10 @@ impl SceneReport {
             ),
             (
                 self.row("renderer_ms").is_some(),
-                "(render.<stage>: the renderer's CPU time by stage, summing to renderer_ms; \
-                 render.other is what no stage timed)",
+                "(renderer_ms, render.<stage>: the renderer's CPU time and its stages, summing \
+                 to renderer_ms, render.other what no stage timed; ms at the reference CPU \
+                 clock; renderer_raw_ms as measured, at renderer_clock_pct of it, read across \
+                 the draw)",
             ),
         ];
         let notes = notes.into_iter().chain(self.clock_notes());
@@ -59,13 +61,18 @@ impl SceneReport {
 }
 
 impl SceneReport {
-    fn clock_notes(&self) -> [(bool, &'static str); 1] {
+    fn clock_notes(&self) -> [(bool, &'static str); 2] {
         [(
             self.row("wall_ms").is_some(),
             "(wall_ms: the frame end to end on the wall, its sim step and its draw until the \
              GPU finished, before the bench's readbacks, as measured: it moves with \
              cpu_clock_pct and gpu_clock_pct; not the windowed game's frame time, \
              docs/testing.md)",
+        ), (
+            self.row("level_change_ms").is_some(),
+            "(level_change.renderer_ms, level_change.render.<stage>: at the reference CPU clock \
+             as renderer_ms is; level_change.tick_ms, level_change.cpu.<system> and the other \
+             level_change ms rows are as measured)",
         )]
     }
 

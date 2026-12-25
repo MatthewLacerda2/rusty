@@ -10,6 +10,7 @@ pub mod stress;
 pub mod verbs;
 mod window;
 
+pub use clock::DrawClock;
 pub use lua::register;
 pub(crate) use lua::spec_from_lua;
 pub use report::{Report, Samples, Summary};
@@ -96,15 +97,17 @@ fn step_and_draw(
     let cpu = clock::cpu_speed(cpu_before, clock::cpu_probe_ms());
     pose(harness);
     let before = time_probe(probe, harness);
+    let draw_clock = DrawClock::start();
     let start = stats::now();
     let frame = harness.render_frame();
+    let draw = draw_clock.speed();
     let idle = harness.idle_at().unwrap_or(start);
     let gpu = clock::speed(before, time_probe(probe, harness));
     let wall = Wall {
         step_ms: step_ms.max(0.0),
         draw_ms: stats::ms_between(start, idle),
     };
-    (frame.map(|f| (f, wall)), Speeds { cpu, gpu })
+    (frame.map(|f| (f, wall)), Speeds { cpu, draw, gpu })
 }
 
 fn beside_counts(stats: &FrameStats) -> (u64, [u64; 3]) {
@@ -140,6 +143,9 @@ mod move_cost_tests;
 #[cfg(test)]
 #[path = "query_cost_tests.rs"]
 mod query_cost_tests;
+#[cfg(test)]
+#[path = "renderer_clock_tests.rs"]
+mod renderer_clock_tests;
 #[cfg(test)]
 #[path = "run_tests.rs"]
 mod run_tests;
