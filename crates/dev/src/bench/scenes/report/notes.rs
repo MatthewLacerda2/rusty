@@ -31,13 +31,6 @@ impl SceneReport {
                 self.row("gpu_mb").is_none(),
                 "(this backend reports no GPU memory: no gpu_mb)",
             ),
-            (
-                self.row("renderer_ms").is_some(),
-                "(renderer_ms, render.<stage>: the renderer's CPU time and its stages, summing \
-                 to renderer_ms, render.other what no stage timed; ms at the reference CPU \
-                 clock; renderer_raw_ms as measured, at renderer_clock_pct of it, read across \
-                 the draw)",
-            ),
         ];
         let notes = notes.into_iter().chain(self.clock_notes());
         let notes = notes.chain(self.part_notes());
@@ -61,8 +54,16 @@ impl SceneReport {
 }
 
 impl SceneReport {
-    fn clock_notes(&self) -> [(bool, &'static str); 2] {
-        [(
+    fn clock_notes(&self) -> [(bool, &'static str); 3] {
+        [
+            (
+                self.row("renderer_ms").is_some(),
+                "(renderer_ms, render.<stage>: the renderer's CPU time and its stages, summing \
+                 to renderer_ms, render.other what no stage timed; ms at the reference CPU \
+                 clock; renderer_raw_ms as measured, at renderer_clock_pct of it, read across \
+                 the draw)",
+            ),
+(
             self.row("wall_ms").is_some(),
             "(wall_ms: the frame end to end on the wall, its sim step and its draw until the \
              GPU finished, before the bench's readbacks, as measured: it moves with \
