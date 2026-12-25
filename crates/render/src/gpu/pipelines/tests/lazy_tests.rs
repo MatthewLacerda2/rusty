@@ -65,6 +65,14 @@ fn gpu_optional_forward_pipelines_build_on_first_draw() {
     assert!(built(&renderer)[0], "a translucent solid draws transparent");
 }
 
+/// Unprimed, so the box draws with the plain forward pipeline.
+fn first_frame_builds_none(warmed: &mut Renderer) {
+    warmed.depth_priming = false;
+    draw(warmed, &box_scene(RenderMode::Opaque), false);
+    let built = warmed.frame_counters.ops.pipelines_built;
+    assert_eq!(built, 0, "a window's first frame builds none");
+}
+
 /// Its list differs without `dev`, so `make test`'s `DEFAULT_SUITE` and `ci.yml` run it by name
 /// in the default suite too.
 #[test]
@@ -124,12 +132,7 @@ fn gpu_warm_pipelines_builds_every_lazy_pipeline() {
         [true, false, false],
         "a game warms no overlays"
     );
-
-    // Unprimed, so it draws with the plain forward pipeline.
-    renderer.depth_priming = false;
-    draw(&mut renderer, &box_scene(RenderMode::Opaque), false);
-    let ops = renderer.frame_counters.ops;
-    assert_eq!(ops.pipelines_built, 0, "a window's first frame builds none");
+    first_frame_builds_none(&mut renderer);
 
     renderer.warm_pipelines(true);
     assert!(renderer.lazy_pipelines(true).iter().all(|p| p.is_built()));
