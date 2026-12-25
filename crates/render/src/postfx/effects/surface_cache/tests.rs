@@ -12,7 +12,7 @@ use rusty_core::settings::graphics_options::GraphicsOption;
 use rusty_core::settings::GraphicsSettings;
 use rusty_scene::view_mode::ViewMode;
 
-const PROBE: &str = "#import surface_cache::cache::{cache, Patch}\n\
+const PROBE: &str = "#import surface_cache::cache::cache\n#import surface_cache::patch::Patch\n\
 @group(1) @binding(0) var<storage, read> patches: array<Patch>;\n\
 @fragment fn fs_main() -> @location(0) vec4<f32> {\n\
     return patches[0].light[0] + cache.blend;\n\
@@ -50,6 +50,14 @@ fn the_uniform_and_a_patch_match_the_shaders() {
         ("brought", offset_of!(Patch, brought)),
         ("carried", offset_of!(Patch, carried)),
         ("dimmer", offset_of!(Patch, dimmer)),
+        ("met", offset_of!(Patch, met)),
+        ("glows", offset_of!(Patch, glows)),
+        ("bounce", offset_of!(Patch, bounce)),
+        ("bounce_recent", offset_of!(Patch, bounce_recent)),
+        ("bounce_variance", offset_of!(Patch, bounce_variance)),
+        ("bounce_frames", offset_of!(Patch, bounce_frames)),
+        ("glowed", offset_of!(Patch, glowed)),
+        ("moved", offset_of!(Patch, moved)),
     ];
     let found = wgsl_struct_in(PROBE, "Patch");
     assert_members(found, "Patch", &pairs, size_of::<Patch>());
@@ -68,7 +76,12 @@ fn every_pixel_of_a_tile_asks_once_a_turn_and_a_seen_patch_outlives_it() {
     asked.sort_unstable();
     assert_eq!(asked, (0..turn).collect::<Vec<_>>());
     const { assert!(KEEP > TILE * TILE, "forgotten between two of its turns") };
-    const { assert!(KEEP < 254, "past `place.wgsl`'s last age class") };
+    const {
+        assert!(
+            KEEP < 241,
+            "past `place.wgsl`'s last age a camera's patch has"
+        )
+    };
 }
 
 #[test]

@@ -1,27 +1,30 @@
-// The surface cache's patches placed: one pixel of each tile asks for the patch it lies on, one
-// asker a patch wins, and an asker whose patch is not held takes a slot, the longest unseen
-// first. Every list keeps its order (`hiz::scan`), so the same frames place the same patches.
+// The surface cache's patches placed: a pixel of each tile asks for the one it lies on, then last
+// frame's rays for those they missed. One asker each wins, and where none is held takes a slot:
+// a pixel the longest unseen, a ray only a free one. Every list keeps its order (`hiz::scan`),
+// so the same frames place the same patches.
 
 #import depth
 #import hiz::scan::{scan, CHUNK, PER_LANE}
 #import lighting::screen_space::{load_depth, world_at}
-#import surface_cache::cache::{answers, cache, entry_of, kept, Key, key_at, NONE, Patch, t_depth, view}
+#import surface_cache::cache::{cache, entry_of, Key, key_at, NONE, t_depth, view}
+#import surface_cache::patch::{alive, answers, kept, Landed, Patch}
 #import surface_cache::steady::steady_normal
 
 struct Candidate {
     position: vec3<f32>,
-    // `NONE` when it asks for nothing, and once another asker or a held patch answers it.
+    // `NONE` once it asks for nothing.
     entry: u32,
     normal: vec3<f32>,
     side: u32,
 };
 
-// A slot's age class: how many frames unseen, or `FREE`.
+// Age classes: frames unseen, from `UNSEEN` those only rays met.
 const CLASSES: u32 = 256u;
 const FREE: u32 = 255u;
+const UNSEEN: u32 = 241u;
 
 struct Counts {
-    // Patches held once this frame's are placed: read back first.
+    // Patches held after the frame's: read back.
     live: u32,
     granted: u32,
     // The youngest class reused, and how many slots are older.
@@ -36,15 +39,29 @@ struct Counts {
 // By table entry: the candidates less the winner's index. Cleared each frame.
 @group(1) @binding(2) var<storage, read_write> claims: array<atomic<u32>>;
 @group(1) @binding(3) var<storage, read_write> candidates: array<Candidate>;
-// Before each chunk: of the candidates (x), then of the slots (x older than the cut, y at it).
+// Before each chunk: candidates (x), then slots (x older than the cut, y at it).
 @group(1) @binding(4) var<storage, read_write> chunks: array<vec2<u32>>;
 // The slots given out, in order.
 @group(1) @binding(5) var<storage, read_write> given: array<u32>;
 // Cleared each frame.
 @group(1) @binding(6) var<storage, read_write> counts: Counts;
+@group(1) @binding(7) var<storage, read_write> landed: array<Landed>;
+
+fn pixels() -> u32 {
+    return cache.grid.x * cache.grid.y;
+}
+
+// The rays' candidates start a chunk of their own.
+fn pixel_chunks() -> u32 {
+    return (pixels() + CHUNK - 1u) / CHUNK;
+}
 
 fn candidate_count() -> u32 {
-    return cache.grid.x * cache.grid.y;
+    return pixel_chunks() * CHUNK + arrayLength(&patches);
+}
+
+fn by_ray(i: u32) -> bool {
+    return i >= pixel_chunks() * CHUNK;
 }
 
 fn candidate_chunks() -> u32 {
@@ -82,14 +99,41 @@ fn cs_ask(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicMax(&claims[entry], candidate_count() - i);
 }
 
+// Last frame's rays, a slot each.
+@compute @workgroup_size(64)
+fn cs_land(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (id.x >= arrayLength(&patches)) {
+        return;
+    }
+    patches[id.x].met = max(patches[id.x].met, atomicLoad(&landed[id.x].met));
+    let i = pixel_chunks() * CHUNK + id.x;
+    candidates[i].entry = NONE;
+    let at = landed[id.x].position;
+    let n = landed[id.x].normal;
+    if (dot(n, n) == 0.0) {
+        return;
+    }
+    let key = key_at(at, n);
+    let entry = entry_of(key);
+    if (entry == NONE) {
+        return;
+    }
+    candidates[i] = Candidate(at, entry, n, key.side);
+    atomicMax(&claims[entry], candidate_count() - i);
+}
+
 fn holds(entry: u32, key: Key) -> bool {
     let held = entries[entry];
     return held != 0u && answers(patches[held - 1u], key);
 }
 
-// Whether candidate `i` won its patch and must take a slot; one held is seen again.
+fn real(i: u32) -> bool {
+    return i < pixels() || (by_ray(i) && i < candidate_count());
+}
+
+// Whether candidate `i` must take a slot; a patch held is seen again.
 fn settle(i: u32) -> bool {
-    if (i >= candidate_count()) {
+    if (!real(i)) {
         return false;
     }
     let c = candidates[i];
@@ -98,7 +142,7 @@ fn settle(i: u32) -> bool {
     }
     let won = atomicLoad(&claims[c.entry]) == candidate_count() - i;
     let held = won && holds(c.entry, key_at(c.position, c.normal));
-    if (held) {
+    if (held && !by_ray(i)) {
         patches[entries[c.entry] - 1u].seen = cache.frame;
     }
     if (!won || held) {
@@ -124,10 +168,13 @@ fn cs_settle(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_
 
 fn class_of(slot: u32) -> u32 {
     let seen = patches[slot].seen;
-    if (!kept(seen)) {
+    if (kept(seen)) {
+        return min(cache.frame - seen, UNSEEN - 1u);
+    }
+    if (!alive(patches[slot])) {
         return FREE;
     }
-    return min(cache.frame - seen, FREE - 1u);
+    return UNSEEN + (cache.frame - patches[slot].met) * (FREE - UNSEEN) / (cache.keep + 1u);
 }
 
 @compute @workgroup_size(64)
@@ -138,15 +185,22 @@ fn cs_age(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 // Lays the candidates' chunks end to end, then cuts the ages where the asked slots are met. A
-// slot seen this frame (class 0) is never reused: past the rest, an asker goes without.
+// slot seen this frame (class 0) is never reused: past the rest, a pixel goes without.
 @compute @workgroup_size(1)
 fn cs_plan() {
     var wanted = 0u;
+    // Pixels'.
+    var first = 0u;
     for (var c = 0u; c < candidate_chunks(); c++) {
         let own = chunks[c].x;
         chunks[c].x = wanted;
         wanted += own;
+        if (c + 1u == pixel_chunks()) {
+            first = wanted;
+        }
     }
+    let free = atomicLoad(&counts.ages[FREE]);
+    wanted = first + min(wanted - first, free - min(free, first));
     var older = 0u;
     var cut = FREE;
     while (cut > 0u) {
@@ -158,7 +212,6 @@ fn cs_plan() {
         cut -= 1u;
     }
     let granted = select(wanted, older, cut == 0u);
-    let free = atomicLoad(&counts.ages[FREE]);
     counts.granted = granted;
     counts.cut = cut;
     counts.older = older;
@@ -217,7 +270,7 @@ fn cs_give(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_in
 }
 
 fn asks(i: u32) -> bool {
-    return i < candidate_count() && candidates[i].entry != NONE;
+    return real(i) && candidates[i].entry != NONE;
 }
 
 @compute @workgroup_size(64)
@@ -241,7 +294,17 @@ fn cs_make(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_in
             let c = candidates[first + k];
             let key = key_at(c.position, c.normal);
             let slot = given[rank];
-            patches[slot] = Patch(c.position, cache.frame, c.normal, 0u, key.cell, key.side, array<vec4<f32>, 3>(), array<vec4<f32>, 3>(), vec4<f32>(0.0), vec4<u32>(0u), vec4<f32>(0.0), vec4<f32>(0.0), vec4<u32>(0u));
+            var p = Patch();
+            p.position = c.position;
+            p.normal = c.normal;
+            p.cell = key.cell;
+            p.side = key.side;
+            if (by_ray(first + k)) {
+                p.met = cache.frame;
+            } else {
+                p.seen = cache.frame;
+            }
+            patches[slot] = p;
             entries[c.entry] = slot + 1u;
         }
         rank += 1u;

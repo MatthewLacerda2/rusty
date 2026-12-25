@@ -1,5 +1,6 @@
 //! Unity 6.7's Surface Cache Global Illumination (`docs/api/Graphics.md`).
 
+mod lamps;
 mod passes;
 mod run;
 mod screen;
@@ -42,7 +43,7 @@ const RAYS: u32 = 4;
 const WATCHED: u32 = 1;
 /// Pixels along the tile one asks for each frame.
 const TILE: u32 = 8;
-/// Frames unseen: past a tile's whole turn, under `place.wgsl`'s `FREE`.
+/// Frames unseen: past a tile's whole turn, under `place.wgsl`'s `UNSEEN`.
 const KEEP: u32 = 240;
 /// A frame's share of a patch's recent light: 95% of a change in half a second.
 const BLEND: f32 = 0.1;

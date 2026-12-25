@@ -120,19 +120,14 @@ fn gpu_the_first_frame_and_a_resize_fall_back_to_the_ambient_never_to_black() {
     assert!((back / ambient - 1.0).abs() < 0.02, "resized: {back}");
 }
 
-#[test]
-fn gpu_the_light_of_a_still_room_does_not_crawl() {
-    let Some(mut r) = renderer() else {
-        return;
-    };
-    let scene = room(true, RED);
-    let mut view = ssil::view(&r);
-    let eye = ssil::eye(0.0);
-    frames(&mut r, &mut view, &scene, &eye, 2 * SETTLED);
+/// The levels the 99th of a hundred values moves over a second.
+pub(super) fn crawl(r: &mut Renderer, scene: &Scene, eye: &Camera) -> u8 {
+    let mut view = ssil::view(r);
+    frames(r, &mut view, scene, eye, 2 * SETTLED);
     let mut span = vec![(u8::MAX, 0); (W * H * 4) as usize];
     for _ in 0..10 {
-        frames(&mut r, &mut view, &scene, &eye, 5);
-        let shot = ssil::draw(&mut r, &mut view, &scene, &eye);
+        frames(r, &mut view, scene, eye, 5);
+        let shot = ssil::draw(r, &mut view, scene, eye);
         for ((lo, hi), now) in span.iter_mut().zip(shot) {
             (*lo, *hi) = (now.min(*lo), now.max(*hi));
         }
@@ -141,6 +136,15 @@ fn gpu_the_light_of_a_still_room_does_not_crawl() {
     span.sort_unstable();
     let [most, all] = [span[span.len() * 99 / 100], span[span.len() - 1]];
     eprintln!("[surface cache] still: 99% of values move {most} levels at most, all {all}");
+    most
+}
+
+#[test]
+fn gpu_the_light_of_a_still_room_does_not_crawl() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let most = crawl(&mut r, &room(true, RED), &ssil::eye(0.0));
     assert!(most <= 6, "{most} levels");
 }
 
