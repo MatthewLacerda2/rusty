@@ -94,6 +94,7 @@ impl Renderer {
         );
         view.post_fx
             .fit_chain(&self.device, taa::chain_size(view, taa_on));
+        view.post_fx.custom.enter(scene.id());
         let key = HistoryKey::new(scene, pass.base_id);
         let size = view.scene_size();
         surface::begin(&mut view.post_fx.targets, &self.device, size, ssr);
