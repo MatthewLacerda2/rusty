@@ -39,6 +39,9 @@ struct Sum {
     trusted: f32,
 };
 
+// Of the light, too little to look for.
+const SPENT: f32 = 0.004;
+
 // Adds the eight cells of a ring around `at` on one side, trilinear.
 fn gather_side(sum: ptr<function, Sum>, ring: u32, side: u32, share: f32, at: vec3<f32>, n: vec3<f32>) {
     let cell = at / cell_size(ring) + n * OFF_SURFACE - 0.5;
@@ -79,29 +82,21 @@ fn fs_gather(@builtin(position) frag: vec4<f32>) -> Gathered {
         return Gathered(vec4<f32>(0.0), surface);
     }
     let at = world - cache.origin.xyz;
-    let finest = ring_at(at);
-    let own = share_of(finest, at);
-    if (own <= 0.0) {
-        return Gathered(vec4<f32>(0.0), surface);
-    }
-    let last = finest + 1u == RINGS;
-    var sum = Sum(vec3<f32>(0.0), 0.0, 0.0);
-    // The finest ring there, then in its band the next.
-    for (var i = 0u; i < 6u; i++) {
-        let axis = i % 3u;
-        let next = i / 3u;
-        let ring_share = select(1.0 - own, own, next == 0u);
-        if (next == 1u && (last || own >= 1.0)) {
-            break;
+    var light = vec3<f32>(0.0);
+    // What the rings so far leave to the next: a band, a hole, a patch too new to trust.
+    var left = 1.0;
+    for (var ring = ring_at(at); ring < RINGS && left > SPENT; ring++) {
+        var sum = Sum(vec3<f32>(0.0), 0.0, 0.0);
+        for (var axis = 0u; axis < 3u; axis++) {
+            let share = n[axis] * n[axis] - SIDE_FLOOR;
+            if (share > 0.0) {
+                gather_side(&sum, ring, axis * 2u + u32(n[axis] < 0.0), share, at, n);
+            }
         }
-        let share = n[axis] * n[axis] - SIDE_FLOOR;
-        if (share > 0.0) {
-            let side = axis * 2u + u32(n[axis] < 0.0);
-            gather_side(&sum, finest + next, side, share * ring_share, at, n);
-        }
+        let old = sum.trusted / max(sum.found, 1e-6);
+        let own = left * share_of(ring, at) * saturate(sum.found * COVERED) * old;
+        light += min(sum.light / max(sum.trusted, 1e-6), vec3<f32>(HALF_MOST)) * own;
+        left -= own;
     }
-    let old = sum.trusted / max(sum.found, 1e-6);
-    let share = saturate(sum.found * COVERED) * old * select(1.0, own, last);
-    let light = min(sum.light / max(sum.trusted, 1e-6), vec3<f32>(HALF_MOST));
-    return Gathered(vec4<f32>(light * share, share), surface);
+    return Gathered(vec4<f32>(light, 1.0 - left), surface);
 }

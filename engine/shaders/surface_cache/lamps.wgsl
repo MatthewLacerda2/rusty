@@ -37,19 +37,26 @@ const NEAR: f32 = 0.25;
 // Mirrors `atlas::plan::near_plane`.
 const BULB: f32 = 0.05;
 
+fn cell_at(level: u32, p: vec3<f32>) -> vec3<i32> {
+    let size = lamp_cells.size * f32(1u << level);
+    return vec3<i32>(floor(p / size)) - lamp_cells.corners[level].xyz;
+}
+
+fn inside(cell: vec3<i32>, across: i32) -> bool {
+    return all(cell >= vec3<i32>(0)) && all(cell < vec3<i32>(across));
+}
+
 // Where the lamps that reach `p` are listed, and where they end.
 fn list_at(p: vec3<f32>) -> vec2<u32> {
-    for (var level = 0u; level < 2u; level++) {
-        let corner = lamp_cells.corners[level];
-        let across = corner.w;
-        let cell = vec3<i32>(floor(p / (lamp_cells.size * f32(1u << level)))) - corner.xyz;
-        if (all(cell >= vec3<i32>(0)) && all(cell < vec3<i32>(across))) {
-            let level_at = i32(level) * across * across * across;
-            let at = u32(level_at + (cell.z * across + cell.y) * across + cell.x);
-            return vec2<u32>(lamp_cells.lists[at], lamp_cells.lists[at + 1u]);
-        }
+    let across = lamp_cells.corners[0].w;
+    let near = inside(cell_at(0u, p), across);
+    let level = select(1u, 0u, near);
+    let cell = cell_at(level, p);
+    if (!inside(cell, across)) {
+        return vec2<u32>(0u);
     }
-    return vec2<u32>(0u);
+    let at = (((i32(level) * across + cell.z) * across) + cell.y) * across + cell.x;
+    return vec2<u32>(lamp_cells.lists[u32(at)], lamp_cells.lists[u32(at) + 1u]);
 }
 
 fn sent(lamp: Lamp, p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {

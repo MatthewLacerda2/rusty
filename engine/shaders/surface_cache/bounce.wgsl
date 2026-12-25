@@ -8,7 +8,7 @@
 #import rt::shade::Lit
 #import surface_cache::cache::cache
 #import surface_cache::patch::{answers, fits, Landed, Patch, offered, trust}
-#import surface_cache::rings::{entry_of, key_at, NONE}
+#import surface_cache::rings::{entry_of, key_in, NONE, ring_at, RINGS}
 
 // The patches as this frame's rays found them.
 @group(1) @binding(1) var<storage, read> before: array<Patch>;
@@ -24,19 +24,43 @@ struct Bounced {
     moved: vec3<f32>,
 };
 
-// Nothing where no patch answers. `slot`: the ray's own patch, which asks for one there.
-fn bounced(slot: u32, hit: Lit) -> Bounced {
-    let none = Bounced(vec3<f32>(0.0), vec3<f32>(0.0));
-    let at = hit.p - cache.origin.xyz;
-    let key = key_at(at, hit.n);
+// Its slot + 1, 0 for none.
+fn held_at(ring: u32, at: vec3<f32>, n: vec3<f32>) -> u32 {
+    if (ring >= RINGS) {
+        return 0u;
+    }
+    let key = key_in(ring, at, n);
     let entry = entry_of(key);
-    if (hit.paged || all(hit.albedo <= vec3<f32>(0.0)) || entry == NONE || cache.screen.w < 2.0) {
-        return none;
+    if (entry == NONE) {
+        return 0u;
     }
     let held = entries[entry];
     if (held == 0u || !answers(before[held - 1u], key)) {
-        landed[slot].position = at;
-        landed[slot].normal = hit.n;
+        return 0u;
+    }
+    return held;
+}
+
+// Nothing where no patch answers. `slot`: the ray's own patch, which asks for one there: past the
+// innermost ring in the next one's larger cells, or what no camera sees would fill the pool.
+fn bounced(slot: u32, hit: Lit) -> Bounced {
+    let none = Bounced(vec3<f32>(0.0), vec3<f32>(0.0));
+    let at = hit.p - cache.origin.xyz;
+    let ring = ring_at(at);
+    if (hit.paged || all(hit.albedo <= vec3<f32>(0.0)) || cache.screen.w < 2.0) {
+        return none;
+    }
+    var held = held_at(ring, at, hit.n);
+    if (held == 0u) {
+        let asked = select(min(ring + 1u, RINGS - 1u), 0u, ring == 0u);
+        held = held_at(ring + 1u, at, hit.n);
+        if (held == 0u || asked == 0u) {
+            landed[slot].position = at;
+            landed[slot].normal = hit.n;
+            landed[slot].ring = asked;
+        }
+    }
+    if (held == 0u) {
         return none;
     }
     atomicStore(&landed[held - 1u].met, cache.frame);

@@ -9,7 +9,7 @@
 #import rt::trace::{hit_found, trace_closest}
 #import surface_cache::bounce::{Bounced, bounced, entries, keep_bounce, landed}
 #import surface_cache::cache::cache
-#import surface_cache::patch::{alive, full_rate, offered, Patch}
+#import surface_cache::patch::{alive, IDLE, idles, offered, Patch, rays_of}
 #import surface_cache::change::{change, change_glows, change_rest, Change, LIKE}
 #import surface_cache::glows::{aim, sought}
 #import surface_cache::lamps::lamp_light
@@ -167,9 +167,14 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!alive(p) || entry == NONE || entries[entry] != id.x + 1u) {
         return;
     }
-    let rays = select(2u, cache.rays, full_rate(p));
+    let rays = rays_of(p);
+    if (rays == 0u) {
+        // Told once.
+        patches[id.x].moved = vec4<f32>(0.0);
+        return;
+    }
+    let frame = select(cache.frame, cache.frame / IDLE, idles(p));
     let tb = tangents(p.normal);
-    // A far place is a rough one.
     let off = RAY_OFFSET * f32(1u << ring_of(p.side));
     let origin = p.position + cache.origin.xyz + p.normal * off;
     let seed = seed_of(p.cell, p.side);
@@ -178,7 +183,7 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     // Of it, what no quarter's brightest source nor small glow brings.
     let rest = max(shown - dot(p.carried, vec4<f32>(1.0)) - p.glowed, 0.0);
     // In turns, but first where a brighter ray was met, or a source's growth would go unseen.
-    var turn = cache.frame & 3u;
+    var turn = frame & 3u;
     var brighter = 0.0;
     var brightest = 0u;
     var seen = Change(0.0, 0.0, 0.0);
@@ -189,11 +194,11 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     var dim = 0.0;
     var glowed = 0.0;
     var dimmer = vec2<u32>(0u);
-    let aimed = aim(origin, p.normal, fractions(sequence(seed.yx, cache.frame)), chance(seed, cache.frame));
+    let aimed = aim(origin, p.normal, fractions(sequence(seed.yx, frame)), chance(seed, frame));
     // The aimed ray, the frame's, the watched and the dimmer: `gathered` is compiled once.
     for (var k = 0u; k <= rays + 2u; k++) {
         let i = k - 1u;
-        var number = cache.frame * rays + i;
+        var number = frame * rays + i;
         if (k == 0u) {
             if (aimed.weight == 0.0) {
                 continue;
@@ -254,7 +259,7 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
         p.watched[turn] = brightest;
         p.brought[turn] = brighter;
     }
-    let due = dim > chance(vec2<u32>(cache.frame) ^ seed, 1u) * rest * REFRESH * f32(rays);
+    let due = dim > chance(vec2<u32>(frame) ^ seed, 1u) * rest * REFRESH * f32(rays);
     if (dim > 0.0 && (due || bitcast<f32>(p.dimmer.y) <= 1e-6)) {
         p.dimmer = dimmer;
     }

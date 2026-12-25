@@ -40,12 +40,8 @@ const CELLS: u32 = 64;
 /// Each of cells twice as long.
 const RINGS: u32 = 4;
 const CAPACITY: u32 = 16_384;
-/// Per patch per frame.
+/// Per patch per frame, near the camera.
 const RAYS: u32 = 4;
-/// `rays.wgsl`'s.
-const FEWER_RAYS: u32 = 2;
-/// Beside them, an earlier ray traced again.
-const WATCHED: u32 = 1;
 /// Pixels along the tile one asks for each frame.
 const TILE: u32 = 8;
 /// Frames unseen: past a tile's whole turn, under `place.wgsl`'s `UNSEEN`.

@@ -50,7 +50,8 @@ struct Landed {
     met: atomic<u32>,
     // Zero for none.
     normal: vec3<f32>,
-    spare: u32,
+    // To make it in.
+    ring: u32,
 };
 
 fn kept(seen: u32) -> bool {
@@ -61,9 +62,20 @@ fn alive(p: Patch) -> bool {
     return kept(max(p.seen, p.met));
 }
 
-// Whether it traces `cache.rays`: the farther rings', and those only rays meet, trace fewer.
-fn full_rate(p: Patch) -> bool {
-    return kept(p.seen) && p.side < SIDES;
+// Frames between a far, unseen patch's turns.
+const IDLE: u32 = 4u;
+
+fn idles(p: Patch) -> bool {
+    return !kept(p.seen) && p.side >= 2u * SIDES;
+}
+
+// This frame's, less those traced again.
+fn rays_of(p: Patch) -> u32 {
+    let turn = cache.frame + u32(p.cell.x + 2 * p.cell.y + 3 * p.cell.z);
+    if (idles(p) && turn % IDLE != 0u) {
+        return 0u;
+    }
+    return select(2u, cache.rays, kept(p.seen) && p.side < SIDES);
 }
 
 // An entry outlives its patch.

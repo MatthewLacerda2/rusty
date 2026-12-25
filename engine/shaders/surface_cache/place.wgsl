@@ -8,8 +8,8 @@
 #import lighting::screen_space::{load_depth, world_at}
 #import surface_cache::cache::{cache, t_depth, view}
 #import surface_cache::inherit::{entries, inherited}
-#import surface_cache::patch::{alive, answers, full_rate, kept, Landed, Patch}
-#import surface_cache::rings::{entry_of, Key, key_at, key_in, NONE, ring_at, ring_of, RINGS, share_of}
+#import surface_cache::patch::{alive, answers, kept, Landed, Patch, rays_of}
+#import surface_cache::rings::{entry_of, Key, key_in, NONE, ring_at, ring_of, RINGS, share_of}
 #import surface_cache::steady::steady_normal
 
 struct Candidate {
@@ -30,9 +30,9 @@ const FREE: u32 = 255u;
 const UNSEEN: u32 = 241u;
 
 struct Counts {
-    // Of patches, read back: held, `full_rate`.
+    // Read back: the patches held, and their rays.
     live: u32,
-    whole: atomic<u32>,
+    rays: atomic<u32>,
     granted: u32,
     // The youngest class reused, and how many slots are older.
     cut: u32,
@@ -96,7 +96,7 @@ fn cs_ask(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let at = world - cache.origin.xyz;
     var ring = ring_at(at);
-    // In its band the tiles ask for it and the next by turns.
+    // In a band, for it and the next by turns.
     let turn = (id.x + id.y + cache.frame / (tile * tile)) & 1u;
     let share = share_of(ring, at);
     if (share < 1.0 && ring + 1u < RINGS) {
@@ -125,7 +125,7 @@ fn cs_land(@builtin(global_invocation_id) id: vec3<u32>) {
     if (dot(n, n) == 0.0) {
         return;
     }
-    let key = key_at(at, n);
+    let key = key_in(landed[id.x].ring, at, n);
     let entry = entry_of(key);
     if (entry == NONE) {
         return;
@@ -199,13 +199,19 @@ fn class_of(slot: u32) -> u32 {
     return UNSEEN + (cache.frame - patches[slot].met) * (FREE - UNSEEN) / (cache.keep + 1u);
 }
 
+fn traced(p: Patch) -> u32 {
+    let rays = rays_of(p);
+    return rays + u32(rays > 0u);
+}
+
 @compute @workgroup_size(64)
 fn cs_age(@builtin(global_invocation_id) id: vec3<u32>) {
     if (id.x < arrayLength(&patches)) {
         let age = class_of(id.x);
         atomicAdd(&counts.ages[age], 1u);
-        let full = age != FREE && full_rate(patches[id.x]);
-        atomicAdd(&counts.whole, u32(full));
+        if (age != FREE) {
+            atomicAdd(&counts.rays, traced(patches[id.x]));
+        }
     }
 }
 
@@ -288,8 +294,9 @@ fn cs_give(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_in
         let rank = select(counts.older + at.y, at.x, mine.x == 1u);
         if (mine.x + mine.y > 0u && rank < counts.granted) {
             given[rank] = first + k;
-            let full = class_of(first + k) != FREE && full_rate(patches[first + k]);
-            atomicSub(&counts.whole, u32(full));
+            if (class_of(first + k) != FREE) {
+                atomicSub(&counts.rays, traced(patches[first + k]));
+            }
         }
         at += mine;
     }
@@ -330,8 +337,7 @@ fn cs_make(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_in
             } else {
                 p.seen = cache.frame;
             }
-            let full = full_rate(p);
-            atomicAdd(&counts.whole, u32(full));
+            atomicAdd(&counts.rays, traced(p));
             patches[slot] = p;
             entries[c.entry] = slot + 1u;
         }
