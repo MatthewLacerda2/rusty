@@ -4,8 +4,9 @@
 
 #import depth
 #import fullscreen
-#import lighting::screen_space::{depth_weight, load_depth, normal_at, view_depth, world_at, world_px}
+#import lighting::screen_space::{depth_weight, load_depth, view_depth, world_at, world_px}
 #import surface_cache::cache::{cache, t_depth, view}
+#import surface_cache::steady::surface_normal
 
 @group(1) @binding(0) var t_light: texture_2d<f32>;
 @group(1) @binding(1) var t_surface: texture_2d<f32>;
@@ -54,11 +55,14 @@ fn fs_blur(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
 
 // Off a texel's plane, as a share of the way to it, at which `beside_crease` leaves it.
 const ON_PLANE: f32 = 0.03;
+// What a texel on the pixel's plane counts for when it faces square to the pixel's normal `n`:
+// hard by a corner the pixel lies on both planes. Not nothing, as on a surface too thin to rebuild
+// a normal from, `n` may be of neither.
+const SQUARE: f32 = 0.1;
 
-// At a crease the pixel's own normal may be of neither surface, and every texel at hand blurred
-// from both: the mean of the texels past it whose plane the pixel lies on, else `without`.
-// `f`: the pixel, in texels.
-fn beside_crease(f: vec2<f32>, world: vec3<f32>, without: vec4<f32>) -> vec4<f32> {
+// Every texel at hand may be blurred from both sides of a crease: the mean of the texels past it
+// whose plane the pixel lies on, else `without`. `f`: the pixel, in texels.
+fn beside_crease(f: vec2<f32>, world: vec3<f32>, n: vec3<f32>, without: vec4<f32>) -> vec4<f32> {
     let v = view();
     let last = vec2<i32>(textureDimensions(t_light)) - 1;
     let middle = vec2<i32>(round(f));
@@ -74,7 +78,8 @@ fn beside_crease(f: vec2<f32>, world: vec3<f32>, without: vec4<f32>) -> vec4<f32
             let to = world_px(t_depth, v, tap * i32(cache.screen.y)) - world;
             let leaves = dot(to, surface.xyz) / (max(length(to), 1e-6) * ON_PLANE);
             let off = vec2<f32>(tap) - f;
-            let w = exp(-leaves * leaves - 0.5 * dot(off, off));
+            let faces = mix(SQUARE, 1.0, pow(saturate(dot(surface.xyz, n)), 4.0));
+            let w = faces * exp(-leaves * leaves - 0.5 * dot(off, off));
             sum += textureLoad(t_light, tap, 0) * w;
             weight += w;
         }
@@ -94,7 +99,7 @@ fn fs_enlarge(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     }
     let v = view();
     let world = world_at(t_depth, v, px, d);
-    let s = vec4<f32>(normal_at(t_depth, v, px, world, 1), view_depth(v, world));
+    let s = vec4<f32>(surface_normal(px, world), view_depth(v, world));
     // Texel `t` was gathered at pixel `t * step`.
     let f = vec2<f32>(px) / cache.screen.y;
     let fr = fract(f);
@@ -121,7 +126,7 @@ fn fs_enlarge(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     var c = sum / max(weight, 1e-6);
     if (weight < SURE) {
         // On a surface too thin to have a texel, the closest in depth answers alone.
-        c = beside_crease(f, world, nearest);
+        c = beside_crease(f, world, s.xyz, nearest);
     }
     return vec4<f32>(c.rgb * cache.screen.x, c.a);
 }

@@ -5,8 +5,8 @@ use super::*;
 use crate::motion::gpu_fixture::f16_to_f32;
 use crate::readback::read_texture_bytes;
 use crate::test_gpu::ssil::{H, W};
+use rusty_scene::camera::set_view_orientation;
 
-/// The light the opaque pass reads, a pixel each.
 fn read(r: &Renderer, view: &RenderView) -> Vec<Vec3> {
     let cache = view.post_fx.targets.get::<SurfaceCache>().expect("runs");
     let full = &cache.sized.value().expect("drawn").screen.full.texture;
@@ -16,7 +16,7 @@ fn read(r: &Renderer, view: &RenderView) -> Vec<Vec3> {
     bytes.chunks(8).map(texel).collect()
 }
 
-/// Whether the pixel sees the room's floor or a wall of it, by its walls' inner faces.
+/// By the room's inner faces.
 fn sees_floor(cam: &Camera, (x, y): (u32, u32)) -> bool {
     let to_world = (cam.build_view_projection(W as f32 / H as f32)).inverse();
     let ndc = Vec3::new(
@@ -36,34 +36,71 @@ fn sees_floor(cam: &Camera, (x, y): (u32, u32)) -> bool {
     to(0.05, 1) < to(-6.0, 2).min(to(3.0, 0)).min(to(-3.0, 0))
 }
 
+/// In pixels down from the view's middle.
+fn corner_at(cam: &Camera) -> f32 {
+    let down = (1.45f32 / 6.0).atan() + cam.pitch.to_radians();
+    down.tan() / (cam.fov.to_radians() / 2.0).tan() * H as f32 / 2.0
+}
+
+fn aim(cam: &mut Camera, corner: f32) {
+    for _ in 0..8 {
+        cam.pitch += (corner - corner_at(cam)) * 0.6;
+    }
+    assert!((corner_at(cam) - corner).abs() < 1e-3, "{}", cam.pitch);
+}
+
+/// The most of the wall's light on five pixels of floor, the least on four of wall. `rolled`: the
+/// lines are rows, less those by the right wall, where the light itself halves in five pixels.
+fn across(light: &[Vec3], cam: &Camera, rolled: bool) -> (f32, f32) {
+    let px = |line, along| if rolled { (along, line) } else { (line, along) };
+    let red = |line, along| {
+        let (x, y) = px(line, along);
+        light[(y * W + x) as usize].x
+    };
+    let (lines, long) = if rolled { (12..64, W) } else { (20..76, H) };
+    let (mut most, mut least) = (0.0f32, f32::INFINITY);
+    for line in lines {
+        let first = (1..long).find(|&along| sees_floor(cam, px(line, along)));
+        let first = first.unwrap();
+        let wall = red(line, first - 5);
+        most = (first..first + 5).fold(most, |m, a| m.max(red(line, a) / wall));
+        least = (first - 4..first).fold(least, |m, a| m.min(red(line, a) / wall));
+    }
+    (most, least)
+}
+
 /// The walls glow red from the sunlit floor; the floor, which sees none of it, stays dark.
 #[test]
 fn gpu_a_red_floor_and_a_white_wall_keep_their_own_light_up_to_the_corner() {
     let Some(mut r) = renderer() else {
         return;
     };
-    let scene = room(true, RED);
+    let mut scene = room(true, RED);
     let mut view = ssil::view(&r);
     frames(&mut r, &mut view, &scene, &ssil::eye(0.0), SETTLED);
-    // The corner falls on even rows and odd ones.
-    for tilt in [0.0, 0.4, 0.8, 1.2] {
-        let mut cam = ssil::eye(0.0);
-        cam.pitch -= tilt;
-        frames(&mut r, &mut view, &scene, &cam, 8);
-        let light = read(&r, &view);
-        let red = |x, y| light[(y * W + x) as usize].x;
-        let (mut most, mut least) = (0.0f32, f32::INFINITY);
-        // The columns the back wall fills.
-        for x in 20..76 {
-            let y = (1..H).find(|&y| sees_floor(&cam, (x, y))).unwrap();
-            let wall = red(x, y - 5);
-            most = (y..y + 5).fold(most, |m, y| m.max(red(x, y) / wall));
-            least = (y - 4..y).fold(least, |m, y| m.min(red(x, y) / wall));
+    let mut bad = Vec::new();
+    for rolled in [false, true] {
+        // An even line's centre and an odd one's: a pixel barely of the floor is nearer the wall's.
+        for line in [2.5, 1.5] {
+            for off in [
+                -0.4, -0.2, -0.15, -0.09, -0.05, -0.02, 0.02, 0.05, 0.09, 0.2,
+            ] {
+                let mut cam = ssil::eye(0.0);
+                aim(&mut cam, line + off);
+                // Rolled, the view's right is down.
+                let (yaw, pitch, roll) = (cam.yaw, cam.pitch, if rolled { -90.0 } else { 0.0 });
+                set_view_orientation(&mut cam, &mut scene, yaw, pitch, roll);
+                frames(&mut r, &mut view, &scene, &cam, 8);
+                let (most, least) = across(&read(&r, &view), &cam, rolled);
+                let row = format!(
+                    "rolled {rolled}, corner {line}{off:+}: floor {most:.3}, wall {least:.3}"
+                );
+                eprintln!("[surface cache] of the wall's light, {row}");
+                if most > 0.05 || least < 0.5 {
+                    bad.push(row);
+                }
+            }
         }
-        eprintln!(
-            "[surface cache] {tilt}: of the wall's light, the floor {most}, the wall {least}"
-        );
-        assert!(most < 0.05, "the wall's light on the floor: {most}");
-        assert!(least > 0.5, "the floor's light on the wall: {least}");
     }
+    assert!(bad.is_empty(), "light crossed the corner: {bad:#?}");
 }
