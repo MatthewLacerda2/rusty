@@ -795,7 +795,7 @@ keep the group of 2; `.github/scripts/tests/test_gpu_config.py` holds the two fi
 
 **Where the time goes.** In a 4-core cloud container on a warm build, GPU tests are about
 four fifths of the `dev` suite's test time (half of that in `rusty-render`'s own), and
-more than half of a typical one's CPU is the driver's shader front end, run for
+about half of a typical one's CPU is the driver's shader front end, run for
 each pipeline of each renderer a test makes. Mesa's disk cache keeps only the machine code
 after it, so neither a warm cache, nor wgpu's debug flags off, nor a third test at a time
 buys much: fewer pipelines per renderer does, and fewer GPU tests per diff
