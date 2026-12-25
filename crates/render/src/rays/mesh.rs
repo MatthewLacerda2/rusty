@@ -1,7 +1,9 @@
 use glam::Vec3;
 
 use super::build::{build, Node};
+use crate::scene::SlotDraw;
 use rusty_components::mesh::{clip_runs, Vertex};
+use rusty_components::RenderFace;
 
 /// `rt/tree.wgsl`'s `RT_LOW`: a [`Tri`] word's bits under its top byte.
 pub(crate) const LOW: u32 = 0xff_ffff;
@@ -16,6 +18,18 @@ pub(crate) mod face {
     pub const STANDS_IN: u32 = 4;
     pub const RECORD_SHIFT: u32 = 3;
     pub const COLOR_SHIFT: u32 = 8;
+}
+
+pub(super) fn slot_face(slot: &SlotDraw) -> u32 {
+    if slot.transparent || slot.clip.is_some() {
+        return face::SKIP;
+    }
+    let code = match slot.face {
+        RenderFace::Front => face::FRONT,
+        RenderFace::Back => face::BACK,
+        RenderFace::Both => face::BOTH,
+    };
+    code | slot.key.record << face::RECORD_SHIFT
 }
 
 /// A triangle's corners, its run (its material slot in the mesh) and its corners' vertex

@@ -26,7 +26,8 @@ struct CacheParams {
     rays: u32,
     // The least share a frame gives a patch's recent light.
     blend: f32,
-    // x: intensity, y: pixels along a gathered texel, z: the least share `light` takes.
+    // x: intensity, y: pixels along a gathered texel, z: the least share `light` takes, w: the
+    // bounces light is followed for, 3 for all.
     screen: vec4<f32>,
 };
 
@@ -34,28 +35,6 @@ struct CacheParams {
 @group(0) @binding(1) var t_depth: texture_depth_2d;
 
 const NONE: u32 = 0xffffffffu;
-
-// Lights: L1 irradiance over pi, a channel each (`lighting::sh::sh1_irradiance`).
-struct Patch {
-    position: vec3<f32>,
-    // The last frame seen, 0 never.
-    seen: u32,
-    normal: vec3<f32>,
-    // Frames of rays.
-    blended: u32,
-    cell: vec3<i32>,
-    side: u32,
-    light: array<vec4<f32>, 3>,
-    recent: array<vec4<f32>, 3>,
-    // rgb: a frame's light about the recent, w: frames `light` holds.
-    variance: vec4<f32>,
-    // By quarter of the hemisphere: its brightest ray's number, light, and all its like bring.
-    watched: vec4<u32>,
-    brought: vec4<f32>,
-    carried: vec4<f32>,
-    // A dimmer ray's: number, bits.
-    dimmer: vec4<u32>,
-};
 
 struct Key {
     cell: vec3<i32>,
@@ -97,11 +76,5 @@ fn entry_of(k: Key) -> u32 {
     return ((w.z * n + w.y) * n + w.x) * 6u + k.side;
 }
 
-fn kept(seen: u32) -> bool {
-    return seen != 0u && cache.frame - seen <= cache.keep;
-}
-
-// An entry outlives its patch.
-fn answers(p: Patch, k: Key) -> bool {
-    return kept(p.seen) && p.side == k.side && all(p.cell == k.cell);
-}
+// The screen's targets are half floats, whose infinity a blur turns into a NaN.
+const HALF_MOST: f32 = 65000.0;

@@ -21,7 +21,7 @@ Run = Callable[[list[str], Path], tuple[int, str]]
 #: nextest's exit codes (`nextest-metadata`'s `NextestExitCode`).
 TESTS_FAILED, NO_TESTS_RUN = 100, 4
 RUST_LINE = re.compile(r"^\s*(PASS|FAIL|SIGSEGV|SIGABRT|SIGKILL|ABORT|TIMEOUT|LEAK-FAIL)\s+\[[^\]]*\]\s+(?:\(\s*\d+/\d+\)\s+)?\S+\s+(\S+)", re.M)
-ERROR_AT = re.compile(r"^\s*-->\s+(\S+?):\d+:\d+", re.M)
+ERROR_AT = re.compile(r"^\s*-->\s+(\S+?):\d+:\d+")
 WORKSPACE = re.compile(r"^\s*\[workspace\]", re.M)
 PY_LINE = re.compile(r"^(\w+) \(([\w.]+)\)(?:\n.*?)? \.\.\. (ok|FAIL|ERROR|skipped.*|expected failure|unexpected success)$", re.M)
 
@@ -53,18 +53,40 @@ def workspace_of(tree: Path, path: str) -> str:
     return ""
 
 
-def rust(run: Run, tree: Path, names: list[str], test_files: list[str], workspace: str = "") -> Outcome:
+def errors_at(out: str) -> set[str]:
+    """The files a build's errors point into; a warning's are left out."""
+    found, warning = set(), False
+    for line in out.splitlines():
+        if line.startswith(("error", "warning")):
+            warning = line.startswith("warning")
+        elif not warning and (at := ERROR_AT.match(line)):
+            found.add(at.group(1))
+    return found
+
+
+def rust(run: Run, tree: Path, names: list[str], test_files: list[str], workspace: str = "",
+         helpers: tuple[str, ...] = (), take_back: Callable[[list[str]], None] = lambda _: None) -> Outcome:
     """Build the merge base with the test files, then run `names` there, in the
-    cargo workspace at `tree / workspace` (`test_files` are under it)."""
+    cargo workspace at `tree / workspace` (`test_files` and `helpers` are under it).
+
+    A `helpers` file proves nothing by not building (it holds no test), and left
+    there it keeps the tests from running: `take_back` undoes it and the build is
+    tried again."""
     at_dir, features = (tree / workspace, []) if workspace else (tree, ["--features", "dev"])
     prefix = f"{workspace}/" if workspace else ""
-    code, out = run(["cargo", "nextest", "run", "--locked", *features, "--no-run"], at_dir)
-    if code != 0:
-        at = sorted({prefix + m for m in ERROR_AT.findall(out) if prefix + m in test_files})
-        if at:
+    left = set(helpers)
+    while True:
+        code, out = run(["cargo", "nextest", "run", "--locked", *features, "--no-run"], at_dir)
+        if code == 0:
+            break
+        errors = {prefix + m for m in errors_at(out)}
+        if at := sorted(errors & set(test_files)):
             return Outcome(unbuilt=[f"{p}: does not compile without the fix" for p in at])
-        return Outcome(error="the merge base did not build, and no error points into a test file: "
-                             "not a verdict on the tests (the build's output is above)")
+        if not (back := sorted(errors & left)):
+            return Outcome(error="the merge base did not build, and no error points into a test file: "
+                                 "not a verdict on the tests (the build's output is above)")
+        take_back(back)
+        left -= set(back)
     code, out = run(["cargo", "nextest", "run", "--locked", *features, "--no-fail-fast",
                      "--status-level", "pass", "--final-status-level", "none",
                      "--no-tests", "fail", "-E", rust_filter(names)], at_dir)

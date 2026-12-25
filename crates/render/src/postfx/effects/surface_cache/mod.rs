@@ -1,5 +1,6 @@
 //! Unity 6.7's Surface Cache Global Illumination (`docs/api/Graphics.md`).
 
+mod lamps;
 mod passes;
 mod run;
 mod screen;
@@ -9,6 +10,8 @@ mod uniform;
 pub(crate) use passes::SurfaceCachePasses;
 pub(crate) use targets::SurfaceCache;
 pub(crate) use uniform::Eye;
+#[cfg(any(test, feature = "dev"))]
+pub(crate) use uniform::BOUNCES;
 
 use super::{History, Owner, PostEffect};
 use crate::postfx::params::{effect_runs, Gate, PostSource};
@@ -38,11 +41,13 @@ const CELLS: u32 = 64;
 const CAPACITY: u32 = 16_384;
 /// Per patch per frame.
 const RAYS: u32 = 4;
-/// Beside them, `rays.wgsl` traces one again, and a second where that one changed.
+/// `rays.wgsl`'s.
+const UNSEEN_RAYS: u32 = 2;
+/// Beside them, an earlier ray traced again.
 const WATCHED: u32 = 1;
 /// Pixels along the tile one asks for each frame.
 const TILE: u32 = 8;
-/// Frames unseen: past a tile's whole turn, under `place.wgsl`'s `FREE`.
+/// Frames unseen: past a tile's whole turn, under `place.wgsl`'s `UNSEEN`.
 const KEEP: u32 = 240;
 /// A frame's share of a patch's recent light: 95% of a change in half a second.
 const BLEND: f32 = 0.1;

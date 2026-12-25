@@ -24,7 +24,9 @@ fn gpu_a_sunlit_red_wall_reddens_the_floor_before_it_and_not_the_floor_behind() 
         if !r.trace_through(path) {
             continue;
         }
-        let all = settled(&mut r, &walled().0);
+        // The sunlit floor lights the wall's back, and that the floor behind.
+        let mut all = Vec::new();
+        one_bounce(|| all = settled(&mut r, &walled().0));
         let hardware = u32::from(path == Path::Hardware);
         assert_eq!(r.frame_counters.ray_tree_hardware, hardware);
         let ((lit, n), (behind, m)) = (mean(&all, LIT), mean(&all, BEHIND));
