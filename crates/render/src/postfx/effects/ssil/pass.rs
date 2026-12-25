@@ -10,25 +10,40 @@ use crate::timing::{GpuPass, GpuTimer};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Stage {
     Source,
-    Gather,
+    /// Above one bounce: the source and what each surface passes on.
+    SourceAndResponse,
+    /// The bounces' sum and, in a target each, the orders the next frame bounces on.
+    Gather {
+        kept: usize,
+    },
     Blur,
     Accumulate,
     Upsample,
 }
 
 impl Stage {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6 + MAX_KEPT] = [
         Self::Source,
-        Self::Gather,
+        Self::SourceAndResponse,
+        Self::Gather { kept: 0 },
+        Self::Gather { kept: 1 },
+        Self::Gather { kept: 2 },
+        Self::Gather { kept: 3 },
+        Self::Gather { kept: 4 },
         Self::Blur,
         Self::Accumulate,
         Self::Upsample,
     ];
 
+    fn index(self) -> usize {
+        let at = Self::ALL.iter().position(|s| *s == self);
+        at.expect("every stage has a pipeline")
+    }
+
     fn label(self) -> &'static str {
         match self {
-            Self::Source => "SSIL Source Pass",
-            Self::Gather => "SSIL Gather Pass",
+            Self::Source | Self::SourceAndResponse => "SSIL Source Pass",
+            Self::Gather { .. } => "SSIL Gather Pass",
             Self::Blur => "SSIL Blur Pass",
             Self::Accumulate => "SSIL Accumulate Pass",
             Self::Upsample => "SSIL Upsample Pass",
@@ -38,7 +53,9 @@ impl Stage {
     fn entry(self) -> &'static str {
         match self {
             Self::Source => "fs_source",
-            Self::Gather => "fs_gather",
+            Self::SourceAndResponse => "fs_source_and_response",
+            Self::Gather { kept: 0 } => "fs_gather",
+            Self::Gather { .. } => "fs_gather_orders",
             Self::Blur => "fs_blur",
             Self::Accumulate => "fs_accumulate",
             Self::Upsample => "fs_upsample",
@@ -53,17 +70,21 @@ impl Stage {
                 write_mask: wgpu::ColorWrites::ALL,
             })
         }
-        const ONE: &[Option<wgpu::ColorTargetState>] = &[plain(HDR_FORMAT)];
-        const TWO: &[Option<wgpu::ColorTargetState>] = &[plain(HDR_FORMAT), plain(NORMAL_FORMAT)];
+        const HDR: &[Option<wgpu::ColorTargetState>] = &[const { plain(HDR_FORMAT) }; 1 + MAX_KEPT];
+        const TWO: &[Option<wgpu::ColorTargetState>] = &[plain(HDR_FORMAT), plain(UNORM_FORMAT)];
         match self {
-            Self::Accumulate => TWO,
-            _ => ONE,
+            Self::Accumulate | Self::SourceAndResponse => TWO,
+            Self::Gather { kept } => &HDR[..=kept],
+            _ => &HDR[..1],
         }
     }
 }
 
-/// `n * 0.5 + 0.5`.
-pub(super) const NORMAL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+/// The orders the most bounces keep: all but the last, which no frame bounces on.
+pub(super) const MAX_KEPT: usize = rusty_components::Ssil::MAX_BOUNCES as usize - 1;
+
+/// A normal's, as `n * 0.5 + 0.5`, and the response's.
+pub(super) const UNORM_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 pub(super) struct StageInputs<'a> {
     pub uniform: &'a wgpu::Buffer,
@@ -71,11 +92,14 @@ pub(super) struct StageInputs<'a> {
     pub input: &'a wgpu::TextureView,
     pub prev: &'a wgpu::TextureView,
     pub prev_normal: &'a wgpu::TextureView,
+    /// The gather's alone, as is `orders`: what it bounces past the first order.
+    pub response: &'a wgpu::TextureView,
+    pub orders: [&'a wgpu::TextureView; MAX_KEPT],
 }
 
 pub(crate) struct SsilPasses {
     layout: wgpu::BindGroupLayout,
-    pipelines: [LazyPipeline; 5],
+    pipelines: [LazyPipeline; Stage::ALL.len()],
 }
 
 impl SsilPasses {
@@ -90,6 +114,11 @@ impl SsilPasses {
                 texture_entry(2, d2),
                 texture_entry(3, d2),
                 texture_entry(4, d2),
+                texture_entry(5, d2),
+                texture_entry(6, d2),
+                texture_entry(7, d2),
+                texture_entry(8, d2),
+                texture_entry(9, d2),
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -128,6 +157,7 @@ impl SsilPasses {
         (targets, timer): (&[&wgpu::TextureView], &GpuTimer),
     ) {
         let view = wgpu::BindingResource::TextureView;
+        let [first, second, third, fourth] = inputs.orders;
         let group = device.counted_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SSIL Bind Group"),
             layout: &self.layout,
@@ -137,6 +167,11 @@ impl SsilPasses {
                 entry(2, view(inputs.input)),
                 entry(3, view(inputs.prev)),
                 entry(4, view(inputs.prev_normal)),
+                entry(5, view(inputs.response)),
+                entry(6, view(first)),
+                entry(7, view(second)),
+                entry(8, view(third)),
+                entry(9, view(fourth)),
             ],
         });
         let attachments: Vec<_> = (targets.iter())
@@ -160,7 +195,7 @@ impl SsilPasses {
             timestamp_writes: timer.writes(GpuPass::Ssil),
             occlusion_query_set: None,
         });
-        pass.set_pipeline(self.pipelines[stage as usize].get());
+        pass.set_pipeline(self.pipelines[stage.index()].get());
         pass.set_bind_group(crate::gpu::ONLY_GROUP, &group, &[]);
         pass.draw(0..3, 0..1);
     }

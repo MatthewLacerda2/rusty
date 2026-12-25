@@ -1,6 +1,7 @@
-//! Godot 4's SSIL: one bounce of realtime light off on-screen surfaces. The source
+//! Godot 4's SSIL: bounces of realtime light off on-screen surfaces. The source
 //! keeps only the realtime share (`forward::lighting::ssil_realtime`), so baked
-//! light is never bounced twice. The 49-tap blur is where to look if over budget.
+//! light is never bounced twice. Bounce `k` reads last frame's `k - 1`, so `N` settle over `N`
+//! frames. The 49-tap blur is where to look if over budget.
 
 mod pass;
 mod run;
@@ -12,6 +13,11 @@ pub(crate) use targets::SsilTargets;
 /// The source target `keep_ssil_source` draws, while SSIL runs.
 pub(crate) fn source_view(post_fx: &crate::postfx::PostFx) -> Option<&wgpu::TextureView> {
     post_fx.targets.get::<SsilTargets>().map(|t| &t.source.view)
+}
+
+pub(crate) fn response_view(post_fx: &crate::postfx::PostFx) -> Option<&wgpu::TextureView> {
+    let targets = post_fx.targets.get::<SsilTargets>()?;
+    targets.response.as_ref().map(|t| &t.view)
 }
 
 use glam::{Mat4, Vec3};
@@ -40,6 +46,7 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
 pub(crate) struct SsilPlan {
     pub intensity: f32,
     pub radius: f32,
+    pub bounces: u32,
     pub quality: SsilQuality,
 }
 
@@ -69,6 +76,7 @@ impl SsilPlan {
         Some(Self {
             intensity: s.intensity.min(Ssil::MAX_INTENSITY),
             radius: radius.clamp(Ssil::MIN_RADIUS, Ssil::MAX_RADIUS),
+            bounces: s.bounces.clamp(1, Ssil::MAX_BOUNCES),
             quality: SsilQuality {
                 samples: picked.samples.clamp(1, Ssil::MAX_SAMPLES),
                 resolution_divisor: picked.resolution_divisor.clamp(1, MAX_RESOLUTION_DIVISOR),
@@ -126,8 +134,9 @@ pub(crate) struct SsilUniform {
     prev_view_proj: [f32; 16],
     /// w: the frame's index, which turns the noise.
     camera_pos: [f32; 4],
-    /// w: 1 with a history, 0 on a cut.
+    /// w: 0 on a cut.
     camera_fwd: [f32; 4],
+    /// w: the bounce count.
     prev_camera_pos: [f32; 4],
     /// radius, intensity, sample count, full-res pixels per texel
     params: [f32; 4],
@@ -167,7 +176,7 @@ impl SsilFrame {
                 .normalize()
                 .extend(f32::from(u8::from(had)))
                 .to_array(),
-            prev_camera_pos: prev.eye.extend(0.0).to_array(),
+            prev_camera_pos: prev.eye.extend(p.bounces as f32).to_array(),
             params: [
                 p.radius,
                 p.intensity,

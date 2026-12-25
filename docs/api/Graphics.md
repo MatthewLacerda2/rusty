@@ -319,7 +319,7 @@ player's `chromatic_aberration` option gates it. Tween paths: `Graphics.chromati
 #### Screen-space indirect lighting
 
 **SSIL** (#1750, Godot 4's SSIL; HDRP's SSGI in its cheap form) gives realtime light
-one bounce off the surfaces on screen: a point light on a red wall tints the white
+one to five bounces off the surfaces on screen: a point light on a red wall tints the white
 floor in front of it, a muzzle flash lights the corridor around it, a lit wall
 colours the enemy beside it. It is **off by default**; a volume turns it on. Each
 frame, before the base camera's opaque pass, a half-resolution pass (at the seeded
@@ -336,14 +336,30 @@ never lights itself) and nothing on screen stands between the two: three depth t
 top showing over a waist-high partition doesn't light the floor behind it.
 A depth-aware blur, a temporal accumulate (90% history, rejected where a surface's
 distance from the eye moved or its normal turned by more than about 25°, clamped to
-the frame's own neighbourhood, so a light switched off is gone within two frames; no
+the frame's own neighbourhood, so a light switched off is gone a frame after its last bounce; no
 TAA needed) and a depth-aware upsample follow. The forward pass adds the result to
 the **indirect diffuse** only, through the same `albedo × (1 − reflectivity) ×
 (1 − metallic)` response (`reflectivity` the dielectric reflectance `Material.md`'s
 `ior`, `specular` and the specular maps set, so 0.96 for the default 4 %) and SSAO as the ambient term: a metal takes none, and a transparent surface
 or an overlay camera (a viewmodel) reads none.
 
-**It never gathers light a bake already bounced.** What the gather reads of each pixel
+**Bounces.** The volume's `bounces` (1 to 5, **default 3**, clamped; a scene saved without it
+takes 3) is how many surfaces the light is followed off. At 1, only what a lamp or a glow
+lights directly passes light on, so a surface two hops from the lamp gets none of it. Above
+1, each bounce is gathered from the one before it as **last frame** left it, times what the
+surface there passes on: its diffuse colour, by the response and occlusion below and the
+fog in front of it. So a green floor turns the light it hands to the wall green, a metal or
+an unlit surface passes nothing on, and no surface passes on more than reached it. Every
+bounce reads the same samples, and the blur, the accumulate and the upsample run once, on their
+sum, so a bounce more costs texture reads and memory, not another chain of passes.
+`intensity` scales that sum once: 2 doubles the light at any count. Each bounce reaches
+1.5 × `radius` from the last surface, and only surfaces on screen take part. The light
+takes a frame per bounce to build up, and is gone within one frame more than the count
+after its lamp goes out. A changed count keeps the history, so it never flashes. The count
+is the scene's own, in no quality preset. It has no `Graphics` function or Inspector row
+yet: it is set in the scene file.
+
+**It never gathers light a bake already bounced.** What the first bounce reads of each pixel
 is the share of its colour that is the direct light of lights **no lightmap bake took
 in**, plus the emission of meshes no bake took in: not its indirect term (lightmap, light probe,
 flat ambient or SSIL itself), not its environment reflection. As Unity's
@@ -378,7 +394,8 @@ silently); a dynamic light meant to bounce is spawned after the bake or set
 script raises later bounces; one baked lit and dimmed to 0 since stays recorded.
 **The share is one number per pixel**, measured by the brightest channel: a pixel
 lit by both a baked red light and a realtime green one passes on its whole colour
-at the green's share, so some of the baked red bounces a second time. The source is
+at the green's share, so some of the baked red bounces a second time. Above one bounce the share
+is kept in 15 dithered steps, beside what the surface passes on, in 16 a channel. The source is
 the base camera's HDR colour right after its opaque pass, before SSR, translucents,
 overlay cameras, bloom, the grade and the UI.
 
@@ -387,7 +404,7 @@ resolution divisor leaves it no history: that frame adds nothing, and the bounce
 builds back over the next frames. A change of sample count, `radius` or `intensity`
 keeps the history, which the accumulate blends over within a few frames, so a
 tweened knob never flashes. **A single headless frame shows no bounce**: render a
-few frames of the same view (four is plenty) before a screenshot is read. Bake
+few frames of the same view (four, and one more for each bounce past the first, is plenty) before a screenshot is read. Bake
 captures and the shader preview never run it; a render texture's camera runs it in
 its own view when its `post_fx` is on. With TAA on (#1702), each frame is drawn
 jittered and SSIL rebuilds and reprojects its points through that frame's jittered
@@ -416,7 +433,8 @@ surface keeps its page and draws as before. Metals take none, reflections stay t
 SSR's, and translucents, particles, fog, an overlay camera (a viewmodel) and a render texture's
 camera keep the probes or the ambient. A room or a shaded pavement the sky's rays barely reach is
 **darker than under the flat ambient**, which lights through walls. With SSIL on
-too, both bounces are added: light that both carry counts twice.
+too, both are added: light that both carry counts twice, and the more bounces SSIL follows, the
+more of it both carry.
 
 The surfaces the camera sees are divided into **patches**: a patch is one side (of six) of one
 half-metre cell of a grid over the 32 m around the camera. A pixel of each 8×8 tile asks for its

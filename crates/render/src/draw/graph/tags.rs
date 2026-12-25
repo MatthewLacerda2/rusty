@@ -35,6 +35,7 @@ impl Renderer {
             (pfx.motion.target_view(), Velocity),
             (pfx.taa_reactive(), TaaReactive),
             (crate::postfx::effects::ssil::source_view(pfx), SsilSource),
+            (crate::postfx::effects::ssil::response_view(pfx), SsilSource),
             (
                 crate::passes::transparent::opaque_copy::view(pfx),
                 OpaqueCopy,
