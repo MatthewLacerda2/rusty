@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use rusty_core::project::EngineStamp;
 use serde::{Deserialize, Serialize};
 
+use super::super::clock::{kept_unscaled, UNSCALED_DELTA};
 use super::super::engine::engine_line;
 use super::super::quiet::{quiet_moved, unshown_line};
 use super::super::report::num;
@@ -138,7 +139,9 @@ impl SceneReport {
                 unshown += 1;
                 continue;
             }
+            let kept = |m: &str| comparable.is_some_and(|p| p.row(m).is_some());
             let delta = match last {
+                Some(_) if kept_unscaled(&row.metric, kept) => UNSCALED_DELTA.into(),
                 Some(b) => notes::view_size_delta(b, row).unwrap_or_else(|| delta(b, row)),
                 None if row.quiet => format!("absent in {against}"),
                 None => String::new(),

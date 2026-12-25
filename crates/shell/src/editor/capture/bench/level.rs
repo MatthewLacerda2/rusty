@@ -6,6 +6,7 @@ use std::time::Instant;
 use rusty_app::GameWorld;
 use rusty_dev::bench::scenes::level::{self, Change};
 use rusty_dev::bench::scenes::report::Row;
+use rusty_dev::bench::DrawClock;
 use rusty_dev::capture::CaptureHost;
 use rusty_scene::runtime::loads::LoadStatus;
 
@@ -60,13 +61,13 @@ fn change(
     let op = (game.scene().borrow_mut().loads).request_async(path.to_string());
     let mut change = Change::default();
     for _ in 0..PATIENCE {
-        let ms = frame(host, game, ticks, size)?;
+        let (ms, draw) = frame(host, game, ticks, size)?;
         let drawn = host.last_frame.as_ref().filter(|f| f.level_change);
         if let Some(drawn) = drawn {
             let stats = game.script_manager().stats_cell();
-            change.swap(ms, drawn, &stats.borrow());
+            change.swap(ms, drawn, draw, &stats.borrow());
             for _ in 0..AFTER {
-                change.after(frame(host, game, ticks, size)?);
+                change.after(frame(host, game, ticks, size)?.0);
             }
             return Ok(change);
         }
@@ -85,7 +86,7 @@ fn frame(
     game: &mut GameWorld,
     ticks: &mut FixedTicks,
     (w, h): (u32, u32),
-) -> Result<f64, String> {
+) -> Result<(f64, Option<f64>), String> {
     let start = Instant::now();
     let renderer = host.renderer(w, h).ok_or("no adapter")?;
     advance_sim(
@@ -95,6 +96,13 @@ fn frame(
     );
     warm_load(renderer, game);
     let camera = game.main_view();
-    host.draw(&game.scene().borrow(), &camera, w, h)?;
-    Ok(start.elapsed().as_secs_f64() * 1000.0)
+    let probing = Instant::now();
+    let clock = DrawClock::start();
+    // The probe is the bench's, not the frame's.
+    let probed = probing.elapsed();
+    let mut draw = None;
+    let recorded = || draw = clock.speed();
+    host.draw_recorded(&game.scene().borrow(), &camera, (w, h), recorded)?;
+    let ms = start.elapsed().saturating_sub(probed).as_secs_f64() * 1000.0;
+    Ok((ms, draw))
 }
