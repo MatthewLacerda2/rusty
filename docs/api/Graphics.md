@@ -360,9 +360,12 @@ is the scene's own, in no quality preset. It has no `Graphics` function or Inspe
 yet: it is set in the scene file.
 
 **It never gathers light a bake already bounced.** What the first bounce reads of each pixel
-is the share of its colour that is the direct light of lights **no lightmap bake took
+is the share of its colour that is the **diffuse** direct light (with what comes through a
+translucent surface) of lights **no lightmap bake took
 in**, plus the emission of meshes no bake took in: not its indirect term (lightmap, light probe,
-flat ambient or SSIL itself), not its environment reflection. As Unity's
+flat ambient or SSIL itself), not its environment reflection, and not a lamp's specular highlight.
+So a highlight on a glossy surface draws no bright squares on what faces it, and a metal, which has
+no diffuse light, passes on none of a lamp's. As Unity's
 `Light.bakingOutput`, a lightmap bake records the lights it took in (every active
 `Mixed` or `Baked` light above intensity 0, in the scene's lightmap set); their
 bounce is in the lightmap, so SSIL leaves them out, until the next bake. A bake
@@ -392,7 +395,10 @@ nowhere, even over surfaces no lightmap holds their bounce for (too little light
 silently); a dynamic light meant to bounce is spawned after the bake or set
 `Realtime`. A `Mixed` light placed at intensity 0 is not recorded, so a flash a
 script raises later bounces; one baked lit and dimmed to 0 since stays recorded.
-**The share is one number per pixel**, measured by the brightest channel: a pixel
+**The share is one number per pixel**, measured by the brightest channel, and it scales the drawn
+colour, highlight and all. Under a highlight the bounce keeps the brightness of the diffuse light
+(by its brightest channel) but is tinted toward the highlight's colour: a white one on a green
+floor passes on some red and blue. A pixel
 lit by both a baked red light and a realtime green one passes on its whole colour
 at the green's share, so some of the baked red bounces a second time. Above one bounce the share
 is kept in 15 dithered steps, beside what the surface passes on, in 16 a channel. The source is
