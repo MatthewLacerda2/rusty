@@ -1,6 +1,7 @@
+use super::super::ssil::Drawn;
 use super::super::{
     DepthPostpassPipelines, FacedPipeline, Facing, PrepassPipelines, PrimedPipelines,
-    TransparentBlend, TransparentPipelines, VelocityPipelines,
+    SsilPipelines, Targets, TransparentBlend, TransparentPipelines, VelocityPipelines,
 };
 use super::SurfaceShaders;
 use crate::passes::overdraw::{Count, Counting};
@@ -12,6 +13,8 @@ pub(crate) enum SolidPass<'a> {
     Prepass(&'a PrepassPipelines),
     Opaque(&'a FacedPipeline, Option<&'a PrimedPipelines>),
     Velocity(&'a VelocityPipelines, Option<&'a PrimedPipelines>, bool),
+    /// `Opaque` or `Velocity` for a camera running SSIL.
+    Ssil(&'a SsilPipelines, Drawn),
     Transparent(&'a TransparentPipelines, bool),
     /// SSR's *Mixed* translucent surface, the nearest one.
     SsrSurface(&'a TransparentPipelines),
@@ -41,6 +44,7 @@ impl<'a> SolidPass<'a> {
             Self::Prepass(_) => None,
             Self::Opaque(all, _) => Some(Self::Opaque(all, None)),
             Self::Velocity(all, _, ssr) => Some(Self::Velocity(all, None, ssr)),
+            Self::Ssil(all, (targets, _)) => Some(Self::Ssil(all, (targets, false))),
             other => Some(other),
         }
     }
@@ -48,8 +52,18 @@ impl<'a> SolidPass<'a> {
     pub(crate) fn primed(self) -> bool {
         matches!(
             self,
-            Self::Opaque(_, Some(_)) | Self::Velocity(_, Some(_), _)
+            Self::Opaque(_, Some(_)) | Self::Velocity(_, Some(_), _) | Self::Ssil(_, (_, true))
         )
+    }
+
+    /// What SSIL would draw this pass's batch with, were it on.
+    fn ssil_twin(self, primed: bool) -> Option<Drawn> {
+        let targets = match self {
+            Self::Opaque(..) => Targets::Colour,
+            Self::Velocity(_, _, ssr) => Targets::of(true, ssr),
+            _ => return None,
+        };
+        Some((targets, primed && self.primed()))
     }
 }
 
@@ -63,6 +77,9 @@ impl SurfaceShaders {
         facing: Facing,
     ) -> &'a wgpu::RenderPipeline {
         let variant = self.get(id);
+        if let (true, Some(v), Some(twin)) = (self.warm, variant, pass.ssil_twin(primed)) {
+            self.ssil_twins.follow(&v.ssil, twin, facing);
+        }
         match pass {
             SolidPass::Prepass(standard) => self
                 .cut(id)
@@ -78,6 +95,9 @@ impl SurfaceShaders {
             SolidPass::Velocity(standard, _, ssr) => {
                 variant.map_or(standard, |v| &v.velocity).get(ssr, facing)
             }
+            SolidPass::Ssil(standard, (targets, prepass)) => variant
+                .map_or(standard, |v| &v.ssil)
+                .get((targets, prepass && primed), facing),
             SolidPass::Transparent(standard, reactive) => variant
                 .map_or(standard, |v| &v.transparent)
                 .get(blend, facing, reactive),

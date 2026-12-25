@@ -4,7 +4,7 @@ use crate::Renderer;
 use rusty_shadergen::recipe::{BlockSel, ParamValue, PassKind, ShaderRecipe};
 use rusty_shadergen::{bake_recipe, engine_shader_dir};
 
-fn bake(dir: &str, name: &str) {
+pub(super) fn bake(dir: &str, name: &str) {
     let color = ParamValue::Vector(vec![0.0, 0.0, 1.0]);
     let recipe = ShaderRecipe {
         pass: PassKind::Surface,
@@ -17,7 +17,7 @@ fn bake(dir: &str, name: &str) {
     bake_recipe(&recipe, engine_shader_dir(), dir).expect("bake succeeds");
 }
 
-fn renderer(tag: &str) -> Option<(Renderer, String)> {
+pub(super) fn renderer(tag: &str) -> Option<(Renderer, String)> {
     let dir = rusty_test_support::temp::dir().join(format!("rusty_ahead_{tag}"));
     std::fs::create_dir_all(&dir).unwrap();
     let dir = dir.to_str().unwrap().to_owned();

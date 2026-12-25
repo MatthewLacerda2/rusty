@@ -169,6 +169,7 @@ impl Renderer {
             render_pipeline: forward.render_pipeline,
             velocity_pipeline: forward.velocity_pipeline,
             primed_pipelines: forward.primed_pipelines,
+            ssil_pipelines: forward.ssil_pipelines,
             post_passes,
             transparent_pipelines: forward.transparent_pipelines,
             depth_postpass_pipelines: forward.depth_postpass_pipelines,

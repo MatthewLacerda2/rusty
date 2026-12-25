@@ -146,7 +146,9 @@ assembles byte-identical WGSL.
   transparent-surface knobs (`Material.SetBlendMode`, refraction, absorption,
   translucency, …) from the standard shader only once re-baked. One baked before
   #1845 lacks `fs_transparent` (a translucent's draw in a view running TAA, which
-  writes TAA's reactive mask) and is refused the same way until re-baked.
+  writes TAA's reactive mask) and is refused the same way until re-baked. So is one
+  lacking `fs_main_ssil`, `fs_velocity_ssil` or `fs_velocity_ssr_ssil`, what a camera
+  running SSIL draws opaque surfaces with.
   Each surface block also says how it changes the environment reflection that SSR
   replaces (#1526): a block adding light (a rim, a glow) keeps it, one scaling the
   colour (a tint, a `mix` toward a colour such as `hit_flash`) scales it alike, and one

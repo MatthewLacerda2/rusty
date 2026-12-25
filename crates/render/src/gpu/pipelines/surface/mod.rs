@@ -11,6 +11,7 @@ mod build;
 #[cfg(any(test, feature = "dev"))]
 mod meta;
 mod pass;
+mod ssil_twins;
 mod upkeep;
 
 use std::collections::HashMap;
@@ -29,6 +30,7 @@ pub(crate) struct SurfacePipelines {
     pub forward: super::FacedPipeline,
     pub velocity: super::VelocityPipelines,
     pub primed: super::PrimedPipelines,
+    pub ssil: std::sync::Arc<super::SsilPipelines>,
     pub transparent: super::TransparentPipelines,
     pub depth_postpass: super::DepthPostpassPipelines,
     /// `"Overdraw"`'s count: built on first use, `None` without a baked `fs_overdraw`.
@@ -58,6 +60,7 @@ pub(crate) struct SurfaceShaders {
     builds: usize,
     seen: u64,
     warm: bool,
+    ssil_twins: ssil_twins::SsilTwins,
 }
 
 impl SurfaceShaders {
@@ -73,6 +76,7 @@ impl SurfaceShaders {
             builds: 0,
             seen: written_since(u64::MAX).0,
             warm: false,
+            ssil_twins: Default::default(),
         }
     }
 
@@ -196,6 +200,8 @@ mod priming_tests;
 #[cfg(test)]
 #[path = "../tests/rebake_tests.rs"]
 mod rebake_tests;
+#[cfg(test)]
+mod ssil_twins_gpu_tests;
 #[cfg(test)]
 #[path = "../tests/surface_tests.rs"]
 mod surface_tests;

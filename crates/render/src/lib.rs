@@ -82,6 +82,7 @@ pub struct Renderer {
     render_pipeline: gpu::pipelines::FacedPipeline,
     velocity_pipeline: gpu::pipelines::VelocityPipelines,
     primed_pipelines: gpu::pipelines::PrimedPipelines,
+    ssil_pipelines: gpu::pipelines::SsilPipelines,
     pub(crate) post_passes: postfx::effects::Passes,
     transparent_pipelines: gpu::pipelines::TransparentPipelines,
     depth_postpass_pipelines: gpu::pipelines::DepthPostpassPipelines,

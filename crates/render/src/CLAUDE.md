@@ -141,7 +141,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   sampled textures and 8 of its 16 storage buffers, counted from the layouts by `setup::limits`'
   test against the floors the device asks for. A new engine-owned texture in group 0 reads through
   the shared `s_linear_clamp` (`gpu::linear_clamp`); a floor is raised only as far as every Vulkan
-  adapter kept reports. Opaque, SSIL and the surface cache take the translucents' slots.
+  adapter kept reports. Opaque, SSIL and the surface cache take the translucents' slots. **What the opaque pass writes for SSIL alone goes in its `_ssil` entries** (`SsilPipelines`, drawn with only while a camera runs SSIL), never behind a flag in the plain ones, where the value stays live to the end of every pixel; a new opaque entry gets its twin there and in `stand_in.wgsl`.
 - Shaders are read from disk at runtime (`ShaderRegistry`): an edit needs no Rust rebuild.
 - **A mip level that varies from pixel to pixel is read through a sampler**
   (`textureSampleLevel` at the texel's centre), and its size is the first level's halved:

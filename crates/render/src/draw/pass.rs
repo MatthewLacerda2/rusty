@@ -3,7 +3,7 @@ use crate::gpu::global_group::GlobalGroup;
 use crate::gpu::groups;
 use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::pipelines::surface::SolidPass;
-use crate::gpu::pipelines::PrimedPipelines;
+use crate::gpu::pipelines::{PrimedPipelines, Targets};
 use crate::ibl::skybox::SkyTargets;
 use crate::motion;
 use crate::passes::hiz::Culled;
@@ -144,7 +144,10 @@ impl Renderer {
             occlusion_query_set: None,
         });
         let surface = frame.surface(view).is_some();
+        let drawn = Targets::of(velocity.is_some(), surface);
+        let ssil = frame.ssil.is_some();
         let solid_pass = match velocity {
+            _ if ssil => SolidPass::Ssil(&self.ssil_pipelines, (drawn, primed.is_some())),
             Some(_) => SolidPass::Velocity(&self.velocity_pipeline, primed, surface),
             None => SolidPass::Opaque(view.forward_pipeline(&self.render_pipeline), primed),
         };
@@ -152,8 +155,7 @@ impl Renderer {
         render_pass.set_bind_group(groups::SCENE, scene, &[]);
         let solids = (solid_batches, frame.culled.as_ref());
         self.draw_solids(&mut render_pass, solids, solid_pass);
-        let targets = (velocity.is_some(), surface);
-        (self.stand_ins).draw(&mut render_pass, &frame.stand_ins, targets);
+        (self.stand_ins).draw(&mut render_pass, &frame.stand_ins, (drawn, ssil));
 
         if clear.flags == ClearFlags::Skybox {
             let (sky, globals) = (&self.skybox_renderer, &self.global_bind_group);
