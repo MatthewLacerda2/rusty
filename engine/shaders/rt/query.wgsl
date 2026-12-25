@@ -5,7 +5,10 @@ enable wgpu_ray_query;
 // index is its place in its top, and its custom data its mesh's first triangle.
 
 #import rt::tree::{rt_header, rt_tris, rt_instances, rt_faces}
-#import rt::tree::{RT_NONE, RT_MORE, RT_FRONT, RT_BACK, RT_LOW}
+#import rt::tree::{RT_NONE, RT_RUNS, RT_FRONT, RT_BACK, RT_LOW}
+
+// `rays::hardware::CASTS`: the instances a shadow ray meets.
+const RT_CASTS: u32 = 1u;
 
 @group(3) @binding(6) var rt_statics: acceleration_structure;
 @group(3) @binding(7) var rt_movers: acceleration_structure;
@@ -22,7 +25,7 @@ struct RtFound {
 fn rt_draws(first: u32, hit: RayIntersection) -> bool {
     let at = rt_instances[first + hit.instance_index];
     let run = rt_tris[hit.instance_custom_data + hit.primitive_index].word_a & RT_LOW;
-    if run >= (at.runs & ~RT_MORE) {
+    if run >= (at.runs & RT_RUNS) {
         return false;
     }
     let need = select(RT_BACK, RT_FRONT, hit.front_face);
@@ -33,14 +36,15 @@ fn rt_draws(first: u32, hit: RayIntersection) -> bool {
 // not drawn from its side does the ray run again, each triangle asked about in turn.
 fn rt_query_in(top: acceleration_structure, first: u32, o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> RtFound {
     let ends = select(RAY_FLAG_NONE, RAY_FLAG_TERMINATE_ON_FIRST_HIT, any);
+    let meets = select(0xffu, RT_CASTS, any);
     var query: ray_query;
-    rayQueryInitialize(&query, top, RayDesc(RAY_FLAG_FORCE_OPAQUE | ends, 0xffu, 0.0, t_max, o, d));
+    rayQueryInitialize(&query, top, RayDesc(RAY_FLAG_FORCE_OPAQUE | ends, meets, 0.0, t_max, o, d));
     while rayQueryProceed(&query) {}
     var hit = rayQueryGetCommittedIntersection(&query);
     if hit.kind != RAY_QUERY_INTERSECTION_NONE && !rt_draws(first, hit) {
         // Nothing at all lies before the closest hit.
         let start = select(hit.t * 0.999, 0.0, any);
-        rayQueryInitialize(&query, top, RayDesc(RAY_FLAG_FORCE_NO_OPAQUE | ends, 0xffu, start, t_max, o, d));
+        rayQueryInitialize(&query, top, RayDesc(RAY_FLAG_FORCE_NO_OPAQUE | ends, meets, start, t_max, o, d));
         while rayQueryProceed(&query) {
             if rt_draws(first, rayQueryGetCandidateIntersection(&query)) {
                 rayQueryConfirmIntersection(&query);

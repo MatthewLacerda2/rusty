@@ -77,6 +77,22 @@ fn a_cell_of_a_hundred_lamps_and_glows_lists_the_brightest_of_each() {
     assert!(listed.iter().all(|&i| i >= 200 - 2 * LISTED as u32));
 }
 
+/// Forty of radius 0.02 against a sign's 0.9, of half their glow.
+#[test]
+fn a_cell_ranks_its_glows_by_size_too() {
+    let glows: Vec<_> = (0..41)
+        .map(|i| {
+            let (radius, bright) = if i == 40 { (0.9, 5.0) } else { (0.02, 10.0) };
+            Lamp {
+                radius,
+                ..lamp(Vec3::splat(4.0), 3.0, bright)
+            }
+        })
+        .collect();
+    let listed = list(&cells(&glows, CORNER), CORNER, Vec3::splat(4.0));
+    assert_eq!((listed.len(), listed[0]), (LISTED, 40));
+}
+
 #[test]
 fn a_lamp_of_no_place_or_no_end_lists_without_harm() {
     let lamps = [

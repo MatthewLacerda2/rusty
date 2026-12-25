@@ -452,11 +452,14 @@ settles, at up to ten times its first bounce. Where no patch is held yet, or pas
 brings the first bounce alone. An unlit surface sends its colour, and one with a lightmap what its page
 holds, which has its bounces and the lamps baked into it already.
 **Point and spot lights** are picked two a hit, the brighter there the more often, and shadowed by a
-ray where they cast shadows, so a hundred lamps cost about what ten do. Each 8 m of the world lists
-the 32 brightest that reach it, within about 64 m of the camera; a dimmer or farther one lights
+ray where they cast shadows, so a hundred lamps cost about what ten do. A mesh whose
+*Cast Shadows* is `"Off"` ([`Light`](Light.md#cast-shadows)) stops neither that ray nor a
+directional light's, so a lamp inside such a bulb bounces as it lights. Each 8 m of the world
+lists the 32 brightest that reach it, within about 64 m of the camera; a dimmer or farther one lights
 surfaces but bounces nothing. An **Area** light bounces only from a page, as it lights only through
-a bake. **Small glowing objects** (a static one within a metre of its middle, by its material's
-`emissive`) are aimed at by a ray of their own, so a bulb or a sign does not flicker; an unlit
+a bake. **Small glowing objects** (what a ray can hit, below, within a metre of its middle, by its
+material's `emissive`; not one hit as its *Ray mesh*, which has no glow) are aimed at by a ray of
+their own, so a bulb or a sign does not flicker; an unlit
 material's colour is not.
 A ray that meets nothing brings the scene's ambient from that direction,
 so an open floor keeps the ambient it would take anyway. Only opaque, **static** objects are
@@ -662,7 +665,8 @@ static objects' tree is never rebuilt or uploaded again for it. A skinned mesh,
 a material whose vertices move (wind, a vertex offset), a `Transparent` or `Cutout`
 material, a trail and particles are never hit, but a mesh that names a *Ray mesh*
 ([`Mesh`](Mesh.md)) is hit as that shape, whatever its materials. A moving object's ray hit is shaded as a
-static one's, and also shadows a ray hit's directional light. The resolve's history
+static one's, and also shadows a ray hit's directional light, unless its *Cast Shadows* is
+`"Off"` ([`Light`](Light.md#cast-shadows)). The resolve's history
 follows the reflecting surface, not what it reflects, so under `"PBRAccumulation"` a fast
 mover's reflection may trail. On the RTX 2060, `games/lab`'s moving objects add
 0.05 ms to `gpu.ssr_rays` with hardware rays, and nothing above noise on the software path;

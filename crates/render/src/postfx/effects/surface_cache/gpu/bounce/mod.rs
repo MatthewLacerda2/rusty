@@ -1,5 +1,8 @@
 //! Light past its first bounce, and the lamps a ray's hit is lit by.
 
+mod casting;
+mod dim;
+mod faded;
 mod further;
 mod glows;
 mod lamps;

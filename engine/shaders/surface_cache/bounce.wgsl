@@ -55,6 +55,8 @@ const RESTART: f32 = 12.0;
 // `rays.wgsl`'s.
 const NOISE: f32 = 4.0;
 const SAME: f32 = 0.02;
+// Light no eye sees. A mean that faded from here down has no ratio to go by: squared, it overflows.
+const DARK: f32 = 1e-4;
 
 // `moved`: what the patches it reads gained, which its mean gains at once, or light would creep
 // from bounce to bounce.
@@ -66,12 +68,12 @@ fn keep_bounce(p: ptr<function, Patch>, light: array<vec4<f32>, 3>, moved: array
     let whole = dot(sh1_irradiance((*p).bounce, (*p).normal), one);
     // Where few rays find the light, their gains are noise.
     let noise = sqrt(max((*p).bounce_variance, 0.0) * LEAST * 0.5);
-    let heeded = 1.0 - smoothstep(0.2, 0.6, select(1.0, noise / whole, whole > 0.0));
+    let heeded = 1.0 - smoothstep(0.2, 0.6, select(1.0, noise / whole, whole > DARK));
     for (var c = 0u; c < 3u; c++) {
         (*p).bounce[c] += moved[c] * heeded;
     }
     // What it is measured against moves with it.
-    let by = select(1.0, dot(sh1_irradiance((*p).bounce, (*p).normal), one) / whole, whole > 0.0);
+    let by = select(1.0, dot(sh1_irradiance((*p).bounce, (*p).normal), one) / whole, whole > DARK);
     (*p).bounce_recent *= by;
     (*p).bounce_variance *= by * by;
     for (var c = 0u; c < 3u; c++) {
@@ -84,7 +86,7 @@ fn keep_bounce(p: ptr<function, Patch>, light: array<vec4<f32>, 3>, moved: array
     let mean = sqrt(max(variance, 0.0) * cache.blend / (2.0 - cache.blend));
     let settled = dot(sh1_irradiance((*p).bounce, (*p).normal), one);
     var frames = min(held + 1.0, HASTE / LEAST);
-    if (abs(recent - settled) > mean * NOISE + settled * SAME + 1e-4) {
+    if (abs(recent - settled) > mean * NOISE + settled * SAME + DARK) {
         frames = min(frames, RESTART);
     }
     (*p).bounce_recent = recent;

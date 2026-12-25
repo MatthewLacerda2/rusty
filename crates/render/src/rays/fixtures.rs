@@ -12,6 +12,7 @@ pub(super) struct Object {
     pub mesh: usize,
     pub world: Mat4,
     pub face: u32,
+    pub casts: bool,
 }
 
 /// Primitive geometry placed by hand, with where its rays start and how flat they run.
@@ -25,7 +26,12 @@ pub(super) struct Fixture {
 
 fn object(mesh: usize, world: Mat4) -> Object {
     let face = face::BOTH;
-    Object { mesh, world, face }
+    Object {
+        mesh,
+        world,
+        face,
+        casts: true,
+    }
 }
 
 pub(super) fn trs(scale: Vec3, turn: Quat, at: Vec3) -> Mat4 {
@@ -91,6 +97,7 @@ impl Fixture {
                 mesh: 0,
                 world,
                 face,
+                casts: true,
             }],
             eyes: (Vec3::ZERO, Vec3::ZERO),
             flat: 1.0,
@@ -115,6 +122,7 @@ impl Fixture {
                 world: o.world,
                 slot,
                 faces: vec![o.face],
+                casts: o.casts,
             })
             .collect();
         let meshes = trees.iter().enumerate();

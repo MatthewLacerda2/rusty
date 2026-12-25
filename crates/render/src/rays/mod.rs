@@ -185,8 +185,18 @@ fn hit(o: &RenderObject, layers: u32, shapes: &RayMeshes) -> bool {
     o.shown && layer && (still || shapes.of(o).is_some())
 }
 
+/// The materials' records a ray finds lit on it.
+pub(crate) fn lit_records(o: &RenderObject, layers: u32, shapes: &RayMeshes) -> Vec<u32> {
+    if !traced(o, layers, shapes) || shapes.of(o).is_some() || Placed::of(o, shapes).is_none() {
+        return Vec::new();
+    }
+    let lit = o.slots.iter().filter(|s| s.key.traits.lit);
+    let met = lit.filter(|s| mesh::slot_face(s) != face::SKIP);
+    met.map(|s| s.key.record).collect()
+}
+
 /// What active cameras draw; every layer with none.
-fn camera_layers(scene: &Scene) -> u32 {
+pub(crate) fn camera_layers(scene: &Scene) -> u32 {
     let world = &scene.world;
     let cameras = world.ids_with_camera().into_iter();
     let active = cameras.filter(|&id| world.is_active_in_hierarchy(id));
@@ -277,6 +287,8 @@ mod kept_gpu_tests;
 mod limit_gpu_tests;
 #[cfg(test)]
 mod moving_gpu_tests;
+#[cfg(test)]
+mod shadow_ray_gpu_tests;
 #[cfg(test)]
 mod stand_in_gpu_tests;
 #[cfg(test)]

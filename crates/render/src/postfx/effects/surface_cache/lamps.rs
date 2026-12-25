@@ -5,7 +5,9 @@ use glam::{IVec3, Vec3};
 use crate::clusters::LocalLight;
 use crate::gpu::grow_buffer::GrowBuffer;
 use crate::passes::shadows::local_light_ids;
-use crate::scene::RenderScene;
+use crate::rays::camera_layers;
+use crate::scene::{MaterialRecords, RenderScene};
+use rusty_core::color::luminance;
 use rusty_scene::Scene;
 
 /// Mirrors `Lamp` in `surface_cache/lamps.wgsl`.
@@ -47,17 +49,19 @@ const SMALL: f32 = 1.0;
 /// Metres.
 const FARTHEST: f32 = 64.0;
 
-/// Small objects of a glowing material, each once.
-pub(super) fn glows(scene: &Scene, drawn: &RenderScene) -> Vec<Lamp> {
+/// Small objects a ray meets glowing, each once.
+pub(super) fn glows(scene: &Scene, drawn: &RenderScene, records: &MaterialRecords) -> Vec<Lamp> {
+    let layers = camera_layers(scene);
     let mut found = BTreeMap::new();
     for (name, material) in scene.materials.iter() {
-        let color = material.emissive;
-        let bright = rusty_core::color::luminance(color);
-        if !(bright > 0.0 && bright.is_finite()) {
+        if !glowing(&material.emissive) {
             continue;
         }
         for id in drawn.users_of_name(name) {
-            let Some(object) = drawn.object(id).filter(|o| o.is_static && o.shown) else {
+            if found.contains_key(&id) {
+                continue;
+            }
+            let Some(object) = drawn.object(id) else {
                 continue;
             };
             let Some((lo, hi)) = object.bounds else {
@@ -67,16 +71,27 @@ pub(super) fn glows(scene: &Scene, drawn: &RenderScene) -> Vec<Lamp> {
             if !(radius > 0.0 && radius <= SMALL) {
                 continue;
             }
+            let lit = crate::rays::lit_records(object, layers, &drawn.ray_meshes);
+            let colors = lit.into_iter().map(|record| {
+                let [r, g, b, _] = records.table().get(record).emissive;
+                [r, g, b]
+            });
+            let colors = colors.filter(glowing);
+            let Some(color) = colors.max_by(|a, b| luminance(*a).total_cmp(&luminance(*b))) else {
+                continue;
+            };
             // To a thousandth of its glow.
-            let range = (bright.sqrt() * radius * 30.0).min(FARTHEST);
+            let range = (luminance(color).sqrt() * radius * 30.0).min(FARTHEST);
             let glow = glow((lo + hi) / 2.0, color, (radius, range), object.slot);
-            let held = found.entry(id).or_insert(glow);
-            if glow.light.brightness() > held.light.brightness() {
-                *held = glow;
-            }
+            found.insert(id, glow);
         }
     }
     found.into_values().collect()
+}
+
+fn glowing(color: &[f32; 3]) -> bool {
+    let bright = luminance(*color);
+    bright > 0.0 && bright.is_finite()
 }
 
 fn glow(at: Vec3, color: [f32; 3], (radius, range): (f32, f32), slot: u32) -> Lamp {
@@ -97,10 +112,14 @@ fn glow(at: Vec3, color: [f32; 3], (radius, range): (f32, f32), slot: u32) -> La
 }
 
 /// Of a lamp at the nearest point of the cell, cones left aside; none when it does not reach.
-fn at_cell(lamp: &LocalLight, lo: Vec3) -> Option<f32> {
-    let (at, range) = lamp.sphere();
+fn at_cell(lamp: &Lamp, lo: Vec3) -> Option<f32> {
+    let (at, range) = lamp.light.sphere();
     let far = at.distance(at.clamp(lo, lo + CELL));
-    (far < range).then(|| lamp.brightness() * rusty_components::falloff(far, range))
+    let size = match lamp.radius > 0.0 {
+        true => lamp.radius * lamp.radius,
+        false => 1.0,
+    };
+    (far < range).then(|| lamp.light.brightness() * size * rusty_components::falloff(far, range))
 }
 
 /// `Cells`' words.
@@ -120,7 +139,7 @@ pub(super) fn cells(lamps: &[Lamp], corner: IVec3) -> Vec<u32> {
             for y in lo.y..=hi.y {
                 for x in lo.x..=hi.x {
                     let least = (corner + IVec3::new(x, y, z)).as_vec3() * CELL;
-                    if let Some(bright) = at_cell(&lamp.light, least) {
+                    if let Some(bright) = at_cell(lamp, least) {
                         let lists = &mut found[((z * ACROSS + y) * ACROSS + x) as usize];
                         lists[usize::from(lamp.radius > 0.0)].push((bright, index));
                     }

@@ -142,7 +142,7 @@ Mesh card and saved with the scene and its prefabs.
 | `cast_shadows` | What it does |
 |---|---|
 | `"On"` *(default)* | casts from the faces its material draws (its Render Face, [`Material`](Material.md): the front faces by default) |
-| `"Off"` | casts nothing: not in the cascades, the atlas, or their static bakes, and blocks no baked light |
+| `"Off"` | casts nothing: not in the cascades, the atlas, or their static bakes, and blocks no baked light nor any at what SSR's *Mixed* or the surface cache's rays hit |
 | `"TwoSided"` | casts from both faces: a one-sided card or `Plane` shadows whichever way it faces the light |
 | `"ShadowsOnly"` | casts as `"On"`, but no camera draws it: an invisible shadow stand-in |
 

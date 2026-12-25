@@ -61,7 +61,7 @@ impl Renderer {
             .listed(RenderSwitch::ClusteredLights, &lamps)
             .to_vec();
         if let Some(drawn) = self.retained.scene(scene.id()) {
-            lamps.extend(lamps::glows(scene, drawn));
+            lamps.extend(lamps::glows(scene, drawn, &self.retained.records));
         }
         cache.lamps.refresh((device, &self.queue), &lamps, eye);
     }

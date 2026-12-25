@@ -172,8 +172,8 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     let seed = seed_of(p.cell, p.side);
     let settled = sh1_irradiance(p.light, p.normal);
     let shown = settled.r + settled.g + settled.b;
-    // Of it, what no quarter's brightest source carries.
-    let rest = max(shown - dot(p.carried, vec4<f32>(1.0)), 0.0);
+    // Of it, what no quarter's brightest source nor small glow brings.
+    let rest = max(shown - dot(p.carried, vec4<f32>(1.0)) - p.glowed, 0.0);
     // In turns, but first where a brighter ray was met, or a source's growth would go unseen.
     var turn = cache.frame & 3u;
     var brighter = 0.0;
