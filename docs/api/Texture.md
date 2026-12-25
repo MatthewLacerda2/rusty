@@ -1150,6 +1150,35 @@ Debug.PreviewMaterial("alley_brick", "out/alley_brick.png", { mesh = "plane", re
 checkout (the sphere, and the plane with `repeats = 3`, at `wear` 0.3 and 1);
 `ONLY=<name>` renders one.
 
+#### Skies — `engine/textures/library/skies/`
+
+Four skies as graphs, each a 2:1 equirectangular panorama for `Lighting.SetSkybox`:
+clouds lie on a flat layer overhead, stars are spread by direction, and a fine dither
+hides 8-bit banding. Instance one at `size = {4096, 2048}` and bake it with the
+`base_color` slot (the sky pass shows the file's bytes as they are). The light to put
+in the scene with each is in `Lighting.md`, *Skies from the library*.
+
+| Graph | Reads as | Params (default) |
+|---|---|---|
+| `sky_morning` | low warm sun, pale haze at the horizon, thin high clouds | `sun_height` 12, `sun_azimuth` 110, `cloud_cover` 0.12, `high_cloud` 0.65, `haze` 0.65 |
+| `sky_afternoon` | clear blue, scattered white clouds, a high sun | `sun_height` 55, `sun_azimuth` 220, `cloud_cover` 0.4, `high_cloud` 0.25, `haze` 0.3 |
+| `sky_evening` | a sunset, lit clouds, orange to violet to blue | `sun_height` 4, `sun_azimuth` 250, `cloud_cover` 0.45, `high_cloud` 0.55, `haze` 0.4 |
+| `sky_night` | a moon, stars, a faint Milky Way, a few dark clouds | `moon_height` 32, `moon_azimuth` 160, `cloud_cover` 0.42, `haze` 0.3 |
+
+Heights and azimuths are degrees; cover and haze run 0 to 1. The instance `seed`
+reshuffles the clouds, and at night the stars. The day skies keep their colours at
+any sun height: moving `sun_height` moves the sun, so pick the sky for the time of
+day first. A 4096 × 2048 bake takes a release build tens of seconds and about
+1.5 GB of memory.
+
+```lua no-run
+local path = Texture.Bake({ size = {4096, 2048}, nodes = {
+    { id = "sky", op = "graph", path = "engine/textures/library/skies/sky_evening.graph.json",
+      params = { cloud_cover = 0.6 }, seed = 3 } } },
+  "assets/textures/sky_evening.png", "base_color")
+Lighting.SetSkybox(path)
+```
+
 ### Tiling
 
 Every periodic param is a **count of repeats per tile**, rounded at evaluation (the
