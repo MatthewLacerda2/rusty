@@ -80,6 +80,8 @@ const TABLE: &[(&str, &str)] = &[
     ("SSIL ", SCREEN),
     ("SSR ", SCREEN),
     ("Stand-in Atlas", TEXTURES),
+    ("Stand-in Indices", MESHES),
+    ("Stand-in Vertices", MESHES),
     ("Streamed Texture", TEXTURES),
     ("Surface Cache ", SURFACE_CACHE),
     ("TAA ", SCREEN),
@@ -148,6 +150,8 @@ mod tests {
             ("(wgpu internal) Staging", 32),
             ("Unlabeled buffer", 64),
             ("Shadow Atlas", 128),
+            ("Stand-in Vertices", 256),
+            ("Stand-in Indices", 512),
         ];
         let held = held(allocations.into_iter());
         assert_eq!(bytes(&held, SHADOWS), 129);
@@ -155,12 +159,13 @@ mod tests {
         assert_eq!(bytes(&held, RAY_STRUCTURES), 4);
         assert_eq!(bytes(&held, TEXTURES), 16);
         assert_eq!(bytes(&held, STAGING), 32);
+        assert_eq!(bytes(&held, MESHES), 768);
         assert_eq!(bytes(&held, OTHER), 64);
-        assert_eq!(held.0.iter().map(|r| r.1).sum::<u64>(), 255);
+        assert_eq!(held.0.iter().map(|r| r.1).sum::<u64>(), 1023);
         let largest: Vec<_> = held.1.iter().map(|(l, b)| (l.as_str(), *b)).collect();
         assert_eq!(largest.len(), LARGEST);
-        assert_eq!(largest[0], ("Shadow Atlas", 129));
-        assert_eq!(largest[1], ("Unlabeled buffer", 64));
+        assert_eq!(largest[0], ("Stand-in Indices", 512));
+        assert_eq!(largest[2], ("Shadow Atlas", 129));
     }
 
     #[test]
