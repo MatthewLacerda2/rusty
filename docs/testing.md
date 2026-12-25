@@ -2105,9 +2105,11 @@ time × clock stays within 2%.
 So the bench divides the clock out. A fixed arithmetic dispatch (the probe,
 `dev::bench::clock`) is timed right before and right after every frame; its
 duration depends only on the clock, so each frame's GPU times are scaled by
-`reference ÷ probe` to **ms at the reference clock** (an M4's top clock: on that
-machine, ms at full speed). That is what `gpu_ms` and `gpu.<pass>` report, and what
-to compare before and after a change. Run to run it agrees within a few percent
+`reference ÷ probe` to **ms at the reference clock** (the fastest the desktop's
+RTX 2060 sustains: on that machine, ms at full speed). That is what `gpu_ms` and
+`gpu.<pass>` report, and what to compare before and after a change. **Hold `gpu_ms`
+(`cpu_ms` for CPU work) against a target in milliseconds on the desktop, not the raw
+rows.** Run to run it agrees within a few percent
 where the raw time swings by tens of percent; read `gpu_raw_ms` for the real time
 at whatever clock the governor picked, and `gpu_clock_pct` for that clock.
 **A frame budget (16.7 ms for 60 fps) is read off `gpu_raw_ms` and `wall_ms`, never
@@ -2120,7 +2122,8 @@ not slow down with the GPU clock, so a few percent of noise remain, more when tw
 runs ran at very different clocks. A GPU-time change smaller than ~5% is not
 resolved; repeat the runs alternately (before, after, before, after) to see one.
 On another GPU the reference ms are that machine's own unit: compare them only with
-runs on the same machine. Pinning the clock does not work: there is no user API
+runs on the same machine. A short boost past the sustained clock reads a
+`gpu_clock_pct` above 100. Pinning the clock does not work: there is no user API
 for it, and keeping the GPU fully busy only holds the top clock for a second or two
 before the power limit pulls it back.
 
@@ -2133,10 +2136,10 @@ tick across runs at a large frame, and 1.43 to 1.48 ms at 720p.
 So the bench divides the CPU clock out the same way: a fixed chain of dependent
 integer steps (the CPU probe, `dev::bench::clock`, ~0.1 ms) is timed right before
 and right after each sim step, and the step's times are scaled by
-`reference ÷ probe`. The reference is the chain's nominal time on an M4 performance
-core at its top clock (4.4 GHz); it is derived, not measured there, so
-`cpu_clock_pct` may read above 100, and on any machine `cpu_ms` is that machine's
-own unit. The probe runs on the thread that steps the sim, and the chain does
+`reference ÷ probe`. The reference is the chain's nominal time on the desktop's
+Ryzen 5 3400G at 3.7 GHz, its base clock and the fastest it sustains in a bench; it
+is derived, not measured, so `cpu_clock_pct` may read above 100, and on another
+machine `cpu_ms` is that machine's own unit. The probe runs on the thread that steps the sim, and the chain does
 not touch memory, so a frame bound by memory or cache does not scale with it.
 
 **Where to read CPU numbers from:** compare `cpu_ms` and `cpu.<system>` before and
