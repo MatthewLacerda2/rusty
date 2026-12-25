@@ -102,7 +102,8 @@ pub(crate) fn surface_pipelines(
         forward: FacedPipeline::eager(|f| set.lazy(forward_spec().facing(f))),
         velocity: VelocityPipelines::new(|surface| set.faced(velocity_spec(surface))),
         primed: PrimedPipelines::new(&set),
-        ssil: std::sync::Arc::new(SsilPipelines::new(|spec| set.faced(spec))),
+        ssil: SsilPipelines::new(|spec| set.faced(spec)),
+        asked: Default::default(),
         transparent: TransparentPipelines::new(
             |blend, reactive| set.faced(transparent_spec(blend, reactive)),
             set.faced(ssr_surface_spec()),
@@ -168,9 +169,13 @@ impl VelocityPipelines {
     }
 
     pub(crate) fn get(&self, surface: bool, facing: Facing) -> &wgpu::RenderPipeline {
+        self.set(surface).get(facing)
+    }
+
+    fn set(&self, surface: bool) -> &FacedPipeline {
         match surface {
-            false => self.plain.get(facing),
-            true => self.surface.get(facing),
+            false => &self.plain,
+            true => &self.surface,
         }
     }
 
