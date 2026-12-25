@@ -953,7 +953,7 @@ lighting settings (above), whose defaults are the ones listed here.
 Each scene loaded with `Scene.Load(path, "Additive")` brings its own lightmaps, as
 Unity appends an additive scene's to `LightmapSettings.lightmaps`: its pages join the
 World's after those already loaded, and its entities' pages are offset past them. An
-unload takes its pages out and frees them on the GPU (`Debug.Stats().gpu_mb` falls);
+unload takes its pages out and frees them on the GPU (`Debug.Stats().lightmap_bytes` falls);
 the other scenes' lightmaps draw as they did.
 
 - **One page array for every loaded scene.** The renderer binds each kind of page
