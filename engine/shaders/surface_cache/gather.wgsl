@@ -4,8 +4,8 @@
 #import depth
 #import fullscreen
 #import lighting::screen_space::{load_depth, view_depth, world_at}
-#import lighting::sh::sh1_irradiance
-#import surface_cache::cache::{answers, cache, entry_of, Key, NONE, OFF_SURFACE, Patch, t_depth, view}
+#import surface_cache::cache::{cache, entry_of, HALF_MOST, Key, NONE, OFF_SURFACE, t_depth, view}
+#import surface_cache::patch::{answers, fits, Patch, shown, trust}
 #import surface_cache::steady::steady_normal
 
 @group(1) @binding(0) var<storage, read> entries: array<u32>;
@@ -14,8 +14,6 @@
 // A side takes part by the square of the normal along it, less this, so a curve fades from one
 // side's patches to the next's and a flat wall reads one side's only.
 const SIDE_FLOOR: f32 = 0.1;
-// Frames of rays, past its first, at which a patch weighs its whole: a new one is mostly noise.
-const TRUSTED: f32 = 8.0;
 // Of the weight found: a surface wholly patched is past 1, whatever its place in a cell.
 const COVERED: f32 = 8.0;
 // Metres inside the region's edge over which the light fades to the fallback.
@@ -32,13 +30,6 @@ struct Gathered {
 @vertex
 fn vs_fullscreen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
     return fullscreen::triangle(i);
-}
-
-// By how much the patch in `slot` lies on the plane at `at` and faces its way.
-fn fits(slot: u32, at: vec3<f32>, n: vec3<f32>) -> f32 {
-    let off = abs(dot(patches[slot].position - at, n)) / cache.eye.w;
-    let facing = saturate(dot(patches[slot].normal, n));
-    return (1.0 - smoothstep(0.5, 1.0, off)) * facing * facing;
 }
 
 struct Sum {
@@ -66,9 +57,9 @@ fn gather_side(sum: ptr<function, Sum>, side: u32, share: f32, at: vec3<f32>, n:
             continue;
         }
         let t = mix(1.0 - f, f, vec3<f32>(o));
-        let w = share * t.x * t.y * t.z * fits(held - 1u, at, n);
-        let trusted = w * saturate((f32(patches[held - 1u].blended) - 1.0) / TRUSTED);
-        (*sum).light += sh1_irradiance(patches[held - 1u].light, n) * trusted;
+        let w = share * t.x * t.y * t.z * fits(patches[held - 1u], at, n);
+        let trusted = w * trust(patches[held - 1u]);
+        (*sum).light += shown(patches[held - 1u], n) * trusted;
         (*sum).found += w;
         (*sum).trusted += trusted;
     }
@@ -100,5 +91,6 @@ fn fs_gather(@builtin(position) frag: vec4<f32>) -> Gathered {
     let inside = f32(cache.corner.w / 2 - 1) * cache.eye.w - max(away.x, max(away.y, away.z));
     let old = sum.trusted / max(sum.found, 1e-6);
     let share = saturate(sum.found * COVERED) * old * saturate(inside / EDGE);
-    return Gathered(vec4<f32>(sum.light / max(sum.trusted, 1e-6) * share, share), surface);
+    let light = min(sum.light / max(sum.trusted, 1e-6), vec3<f32>(HALF_MOST));
+    return Gathered(vec4<f32>(light * share, share), surface);
 }
