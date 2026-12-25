@@ -4,7 +4,8 @@
 // each (`lighting::sh::sh1_irradiance`).
 
 #import lighting::sh::sh1_irradiance
-#import surface_cache::cache::{cache, Key}
+#import surface_cache::cache::cache
+#import surface_cache::rings::{cell_size, Key, ring_of, SIDES}
 
 struct Patch {
     position: vec3<f32>,
@@ -14,6 +15,7 @@ struct Patch {
     // Frames of rays.
     blended: u32,
     cell: vec3<i32>,
+    // `Key::side`.
     side: u32,
     // On its first bounce; `bounce` holds the rest.
     light: array<vec4<f32>, 3>,
@@ -59,6 +61,11 @@ fn alive(p: Patch) -> bool {
     return kept(max(p.seen, p.met));
 }
 
+// Whether it traces `cache.rays`: the farther rings', and those only rays meet, trace fewer.
+fn full_rate(p: Patch) -> bool {
+    return kept(p.seen) && p.side < SIDES;
+}
+
 // An entry outlives its patch.
 fn answers(p: Patch, k: Key) -> bool {
     return alive(p) && p.side == k.side && all(p.cell == k.cell);
@@ -66,7 +73,7 @@ fn answers(p: Patch, k: Key) -> bool {
 
 // By how much it lies on the plane at `at` and faces its way.
 fn fits(p: Patch, at: vec3<f32>, n: vec3<f32>) -> f32 {
-    let off = abs(dot(p.position - at, n)) / cache.eye.w;
+    let off = abs(dot(p.position - at, n)) / cell_size(ring_of(p.side));
     let facing = saturate(dot(p.normal, n));
     return (1.0 - smoothstep(0.5, 1.0, off)) * facing * facing;
 }

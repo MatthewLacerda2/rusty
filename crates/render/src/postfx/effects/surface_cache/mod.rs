@@ -33,16 +33,17 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
 
 const VIEW_MODE: &str = "SurfaceCache";
 
-/// Metres along a side.
+/// Metres along a side, in the innermost ring.
 const CELL: f32 = 0.5;
-/// Along each axis of the region, a power of two.
+/// Along each axis of a ring: a power of two.
 const CELLS: u32 = 64;
-/// Four times the region's floor.
+/// Each of cells twice as long.
+const RINGS: u32 = 4;
 const CAPACITY: u32 = 16_384;
 /// Per patch per frame.
 const RAYS: u32 = 4;
 /// `rays.wgsl`'s.
-const UNSEEN_RAYS: u32 = 2;
+const FEWER_RAYS: u32 = 2;
 /// Beside them, an earlier ray traced again.
 const WATCHED: u32 = 1;
 /// Pixels along the tile one asks for each frame.

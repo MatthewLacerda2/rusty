@@ -7,13 +7,14 @@
 #import numeric::finite3
 #import rt::shade::{glow_of, rays_lighting, shade_diffuse, RAY_OFFSET}
 #import rt::trace::{hit_found, trace_closest}
-#import surface_cache::bounce::{Bounced, bounced, keep_bounce, landed}
+#import surface_cache::bounce::{Bounced, bounced, entries, keep_bounce, landed}
 #import surface_cache::cache::cache
-#import surface_cache::patch::{alive, kept, offered, Patch}
+#import surface_cache::patch::{alive, full_rate, offered, Patch}
 #import surface_cache::change::{change, change_glows, change_rest, Change, LIKE}
 #import surface_cache::glows::{aim, sought}
 #import surface_cache::lamps::lamp_light
 #import surface_cache::random::{chance, pcg}
+#import surface_cache::rings::{entry_of, Key, NONE, ring_of}
 
 @group(1) @binding(0) var<storage, read_write> patches: array<Patch>;
 
@@ -22,7 +23,7 @@ const REACH: f32 = 10000.0;
 // Metres a hit is read over, by the ray's.
 const CONE: f32 = 1.0;
 
-// By the patch's cell and side, never its slot.
+// Never by its slot.
 fn seed_of(cell: vec3<i32>, side: u32) -> vec2<u32> {
     let c = vec3<u32>(cell);
     let a = pcg(c.x + pcg(c.y + pcg(c.z + pcg(side))));
@@ -162,13 +163,15 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     var p = patches[id.x];
     landed[id.x].normal = vec3<f32>(0.0);
-    if (!alive(p)) {
+    let entry = entry_of(Key(p.cell, p.side));
+    if (!alive(p) || entry == NONE || entries[entry] != id.x + 1u) {
         return;
     }
-    // `UNSEEN_RAYS`.
-    let rays = select(2u, cache.rays, kept(p.seen));
+    let rays = select(2u, cache.rays, full_rate(p));
     let tb = tangents(p.normal);
-    let origin = p.position + cache.origin.xyz + p.normal * RAY_OFFSET;
+    // A far place is a rough one.
+    let off = RAY_OFFSET * f32(1u << ring_of(p.side));
+    let origin = p.position + cache.origin.xyz + p.normal * off;
     let seed = seed_of(p.cell, p.side);
     let settled = sh1_irradiance(p.light, p.normal);
     let shown = settled.r + settled.g + settled.b;

@@ -4,8 +4,9 @@
 #import depth
 #import fullscreen
 #import lighting::screen_space::{load_depth, view_depth, world_at}
-#import surface_cache::cache::{cache, entry_of, HALF_MOST, Key, NONE, OFF_SURFACE, t_depth, view}
+#import surface_cache::cache::{cache, HALF_MOST, t_depth, view}
 #import surface_cache::patch::{answers, fits, Patch, shown, trust}
+#import surface_cache::rings::{cell_size, entry_of, Key, NONE, OFF_SURFACE, ring_at, RINGS, share_of, SIDES}
 #import surface_cache::steady::steady_normal
 
 @group(1) @binding(0) var<storage, read> entries: array<u32>;
@@ -16,8 +17,6 @@
 const SIDE_FLOOR: f32 = 0.1;
 // Of the weight found: a surface wholly patched is past 1, whatever its place in a cell.
 const COVERED: f32 = 8.0;
-// Metres inside the region's edge over which the light fades to the fallback.
-const EDGE: f32 = 3.0;
 
 // Mirrored by `filter.wgsl`'s `t_light` and `t_surface`.
 struct Gathered {
@@ -40,14 +39,14 @@ struct Sum {
     trusted: f32,
 };
 
-// Adds the eight cells around `at` on one side, trilinear.
-fn gather_side(sum: ptr<function, Sum>, side: u32, share: f32, at: vec3<f32>, n: vec3<f32>) {
-    let cell = at / cache.eye.w + n * OFF_SURFACE - 0.5;
+// Adds the eight cells of a ring around `at` on one side, trilinear.
+fn gather_side(sum: ptr<function, Sum>, ring: u32, side: u32, share: f32, at: vec3<f32>, n: vec3<f32>) {
+    let cell = at / cell_size(ring) + n * OFF_SURFACE - 0.5;
     let base = floor(cell);
     let f = cell - base;
     for (var i = 0u; i < 8u; i++) {
         let o = vec3<u32>(i & 1u, (i >> 1u) & 1u, i >> 2u);
-        let key = Key(vec3<i32>(base) + vec3<i32>(o), side);
+        let key = Key(vec3<i32>(base) + vec3<i32>(o), ring * SIDES + side);
         let entry = entry_of(key);
         if (entry == NONE) {
             continue;
@@ -80,17 +79,29 @@ fn fs_gather(@builtin(position) frag: vec4<f32>) -> Gathered {
         return Gathered(vec4<f32>(0.0), surface);
     }
     let at = world - cache.origin.xyz;
+    let finest = ring_at(at);
+    let own = share_of(finest, at);
+    if (own <= 0.0) {
+        return Gathered(vec4<f32>(0.0), surface);
+    }
+    let last = finest + 1u == RINGS;
     var sum = Sum(vec3<f32>(0.0), 0.0, 0.0);
-    for (var axis = 0u; axis < 3u; axis++) {
+    // The finest ring there, then in its band the next.
+    for (var i = 0u; i < 6u; i++) {
+        let axis = i % 3u;
+        let next = i / 3u;
+        let ring_share = select(1.0 - own, own, next == 0u);
+        if (next == 1u && (last || own >= 1.0)) {
+            break;
+        }
         let share = n[axis] * n[axis] - SIDE_FLOOR;
         if (share > 0.0) {
-            gather_side(&sum, axis * 2u + u32(n[axis] < 0.0), share, at, n);
+            let side = axis * 2u + u32(n[axis] < 0.0);
+            gather_side(&sum, finest + next, side, share * ring_share, at, n);
         }
     }
-    let away = abs(world - cache.eye.xyz);
-    let inside = f32(cache.corner.w / 2 - 1) * cache.eye.w - max(away.x, max(away.y, away.z));
     let old = sum.trusted / max(sum.found, 1e-6);
-    let share = saturate(sum.found * COVERED) * old * saturate(inside / EDGE);
+    let share = saturate(sum.found * COVERED) * old * select(1.0, own, last);
     let light = min(sum.light / max(sum.trusted, 1e-6), vec3<f32>(HALF_MOST));
     return Gathered(vec4<f32>(light * share, share), surface);
 }

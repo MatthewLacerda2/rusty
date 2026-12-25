@@ -20,10 +20,9 @@ struct Lamp {
 };
 
 struct Cells {
-    // The least cell, and how many along each axis.
-    corner: vec3<i32>,
-    across: i32,
-    // Metres.
+    // By level, the next's cells twice as long: xyz the least cell, w: how many along each axis.
+    corners: array<vec4<i32>, 2>,
+    // Metres, the first level's.
     size: f32,
     // Of each cell its first lamp's place and past its last's, then the lamps by cell.
     lists: array<u32>,
@@ -40,13 +39,17 @@ const BULB: f32 = 0.05;
 
 // Where the lamps that reach `p` are listed, and where they end.
 fn list_at(p: vec3<f32>) -> vec2<u32> {
-    let cell = vec3<i32>(floor(p / lamp_cells.size)) - lamp_cells.corner;
-    let across = lamp_cells.across;
-    if (any(cell < vec3<i32>(0)) || any(cell >= vec3<i32>(across))) {
-        return vec2<u32>(0u);
+    for (var level = 0u; level < 2u; level++) {
+        let corner = lamp_cells.corners[level];
+        let across = corner.w;
+        let cell = vec3<i32>(floor(p / (lamp_cells.size * f32(1u << level)))) - corner.xyz;
+        if (all(cell >= vec3<i32>(0)) && all(cell < vec3<i32>(across))) {
+            let level_at = i32(level) * across * across * across;
+            let at = u32(level_at + (cell.z * across + cell.y) * across + cell.x);
+            return vec2<u32>(lamp_cells.lists[at], lamp_cells.lists[at + 1u]);
+        }
     }
-    let at = u32((cell.z * across + cell.y) * across + cell.x);
-    return vec2<u32>(lamp_cells.lists[at], lamp_cells.lists[at + 1u]);
+    return vec2<u32>(0u);
 }
 
 fn sent(lamp: Lamp, p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {

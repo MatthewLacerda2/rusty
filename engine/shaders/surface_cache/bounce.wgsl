@@ -6,8 +6,9 @@
 
 #import lighting::sh::sh1_irradiance
 #import rt::shade::Lit
-#import surface_cache::cache::{cache, entry_of, key_at, NONE}
+#import surface_cache::cache::cache
 #import surface_cache::patch::{answers, fits, Landed, Patch, offered, trust}
+#import surface_cache::rings::{entry_of, key_at, NONE}
 
 // The patches as this frame's rays found them.
 @group(1) @binding(1) var<storage, read> before: array<Patch>;

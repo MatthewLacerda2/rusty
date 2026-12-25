@@ -1,7 +1,7 @@
 use super::passes::{Step, FRAME, OWN};
 use super::targets::{chunks, Sized, SurfaceCache, CHUNK};
 use super::uniform::{grid, CacheUniform, Eye};
-use super::{draws, lamps, RAYS, UNSEEN_RAYS, WATCHED};
+use super::{draws, lamps, FEWER_RAYS, RAYS, WATCHED};
 use crate::draw::camera::CameraCtx;
 use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
 use crate::motion::HistoryKey;
@@ -28,10 +28,10 @@ fn groups(step: Step, [across, down]: [u32; 2], slots: u32) -> [u32; 2] {
     }
 }
 
-/// Of the patches held, those a camera sees trace [`RAYS`].
-fn rays_of(held: u32, seen: u32) -> u64 {
-    let more = u64::from(seen) * u64::from(RAYS - UNSEEN_RAYS);
-    u64::from(held) * u64::from(UNSEEN_RAYS + WATCHED) + more
+/// Of the patches held, the `whole` trace [`RAYS`].
+fn rays_of(held: u32, whole: u32) -> u64 {
+    let more = u64::from(whole) * u64::from(RAYS - FEWER_RAYS);
+    u64::from(held) * u64::from(FEWER_RAYS + WATCHED) + more
 }
 
 impl Renderer {
