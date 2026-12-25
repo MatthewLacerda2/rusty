@@ -111,6 +111,11 @@ def busy(ps: str, me: int) -> list[str]:
     return found
 
 
+def compilers(ps: str, me: int) -> list[str]:
+    """The builds among [`busy`]'s finds: what may not run beside a leg (`bench/alone.py`)."""
+    return [found for found in busy(ps, me) if found.split(" ")[0] in ("cargo", "rustc") or found.startswith("cargo-")]
+
+
 def settle(find, say, wait: bool = True) -> list[str]:
     """Wait while `find()` (a [`busy`] read) finds something, polling every [`POLL`] s for up
     to [`LIMIT`] s; what it still finds then (`[]` once the machine is quiet). `say(line)` is

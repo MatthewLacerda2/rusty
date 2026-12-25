@@ -106,7 +106,7 @@ def leg(common: Path | None, say, limit: float):
     """`bench-ab`'s side: held while one leg is timed, after letting in a compile that waits.
 
     Past `limit` s it goes on without the lock: the busy check that follows refuses beside a compiler."""
-    if common is None:
+    if common is None or not common.is_dir():
         yield
         return
     with _open(common / WANTED) as wanted, _open(common / LEG) as held:

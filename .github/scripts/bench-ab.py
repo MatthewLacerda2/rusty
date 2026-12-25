@@ -22,7 +22,9 @@ the PR's head, `main` again, the second `main` leg each row's noise floor
    together (`refuse.textures`: two builds that disagree are told apart from a
    project never imported), then the three legs (`bench/legs.py`), each in a
    memory-capped scope where the machine has one, the machine checked again
-   (and waited out) before each, under `--force` too;
+   (and waited out) before each, under `--force` too; each leg and yard run takes
+   its turn with the merge queue's compile and is timed again, once, when a
+   compiler ran beside it (`bench/alone.py`, #3131);
    `--stress` (#2450) then runs the fixture's stress yard in its own three legs
    (`bench/stress.py`), `play` built beside `bench-scenes` in the same cargo
    invocation, **while the PR's tree still holds `main` merged in**; without
@@ -52,7 +54,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from bench import legs, refuse, space, stress, table, trees
+from bench import alone, legs, refuse, space, stress, table, trees
 
 
 def args(argv):
@@ -227,12 +229,16 @@ def main(argv) -> int:
         def runner(argv):
             return subprocess.run(argv).returncode
 
+        def say(line):
+            print(line, file=sys.stderr)
+
+        timing = alone.Alone(trees.common_dir(root), lambda: refuse.compilers(ps(), me), say, retime=not a.force)
         done, why = [], None
         try:
-            done = legs.run(plan, ask, prefix, runner, before(""))
+            done = legs.run(plan, ask, prefix, runner, before(""), timing)
             if len(done) == len(plan) and all(code == 0 for _, code in done):
                 # the PR's tree still holds main merged in: `finally` puts it back only after this
-                done += stress.run(yard, prefix, runner, before("stress "))
+                done += stress.run(yard, prefix, runner, before("stress "), timing)
         except legs.Stopped as e:
             done, why = done + e.done, str(e)
         finished = [leg for leg, code in done if code == 0]
@@ -253,6 +259,7 @@ def main(argv) -> int:
         header += [f"- overridden for the run (--set): {', '.join(a.sets)}"
                    + (" (the scenes only: the stress yard runs at its own)" if yard else "")] if a.sets else []
         header += [f"- FORCE=1 ran past: {o}" for o in gate.overridden]
+        header += timing.notes
         yard_lost = [leg for leg in yard if leg not in finished]
         header += stopped_header(why, plan, finished, yard_lost) if why else []
         legs_dirs = tuple(leg.out if leg in finished else None for leg in plan)

@@ -1984,6 +1984,14 @@ above); the queue during a leg, waiting for it to end and saying so in its log, 
 to 20 minutes, after which it compiles anyway. Neither waits for the other for
 good, and with no `bench-ab` running the queue behaves as if neither lock existed.
 
+**A disturbed leg is timed again** (`bench/alone.py`). A `cargo` or `rustc` seen
+in two samples in a row while a leg runs (one as it starts, one every 2 s, one as
+it ends; a formatter gone in a second is not enough) marks it: the leg is timed
+again, once, and the table's header says which leg, what ran beside it and whether
+the second timing was quiet. On the stress yard it is the disturbed run that is
+taken again. Under `FORCE=1` nothing is timed again; the header says which legs
+had a build beside them.
+
 Each leg runs in a memory-capped scope of its own on Linux (`systemd-run --user
 --scope`, the cap a fraction of the memory available when the run starts, printed);
 without one (no user session) the legs run plain and the run says so. The
