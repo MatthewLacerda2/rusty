@@ -47,3 +47,5 @@ bench = false
 # The engine's patched Lua (the root `Cargo.toml` says why): a fuzzed script walks as Play does.
 [patch.crates-io]
 lua-src = { path = "../vendor/lua-src" }
+# And its patched wgpu core, which the lock derived from the root's names.
+wgpu-core = { path = "../vendor/wgpu-core" }
