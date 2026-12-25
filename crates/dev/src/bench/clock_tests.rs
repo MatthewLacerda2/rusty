@@ -9,6 +9,22 @@ fn speed_is_the_reference_over_the_probe() {
 }
 
 #[test]
+fn the_gpu_reference_is_the_rtx_2060_at_its_sustained_clock() {
+    // The card read 264 to 268% of a 0.13 ms reference: at that clock it now reads 100%.
+    for pct in [264.0, 268.0] {
+        let probe = 0.13 * 100.0 / pct;
+        let got = speed(Some(probe), Some(probe)).unwrap();
+        assert!((got - 1.0).abs() < 0.02, "{got} at {pct}");
+    }
+}
+
+#[test]
+fn the_cpu_reference_is_the_ryzen_5_3400g_at_3_7_ghz() {
+    let ms = f64::from(CPU_STEPS) * 5.0 / 3.7e9 * 1000.0;
+    assert!((CPU_REFERENCE_MS - ms).abs() < 0.0005, "{ms}");
+}
+
+#[test]
 fn speed_averages_the_probes_on_either_side_of_the_frame() {
     let got = speed(Some(REFERENCE_MS), Some(3.0 * REFERENCE_MS));
     assert_eq!(got, Some(0.5));
