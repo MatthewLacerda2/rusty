@@ -6,7 +6,7 @@ use rusty_scene::SceneId;
 
 impl RayTree {
     /// What the hardware's structures need of every mesh `used`, taking over what `gone` held.
-    fn feed(&self, gone: Option<GpuTree>, places: [Vec<top::Place>; 2]) -> Feed {
+    pub(super) fn feed(&self, gone: Option<GpuTree>, places: [Vec<top::Place>; 2]) -> Feed {
         let used = self.used();
         let mut kept = gone
             .and_then(|g| g.hardware)

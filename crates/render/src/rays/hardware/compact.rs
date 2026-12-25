@@ -1,5 +1,5 @@
-//! Each mesh's structure copied into the size it needs, once the GPU has said it. A round's
-//! meshes are traced in their first until all are copied; then the tops are built again, once.
+//! Each mesh's structure copied into the size it needs. A round's meshes are traced in their
+//! first until all are copied; then the tops that place them are built again, once.
 
 use super::{checked, MeshRevision, Structures};
 use crate::gpu::ops::CountedQueue as _;
@@ -7,7 +7,7 @@ use crate::rays::top::Roots;
 use crate::scene::MeshHandle;
 use std::collections::BTreeMap;
 
-/// A frame copies, or frees, until it reaches either, so a level's round is no hitch.
+/// A frame copies, or frees, until either.
 pub(super) const COPIES: usize = 8;
 const TRIS: u32 = 1 << 16;
 
@@ -18,28 +18,60 @@ pub(in crate::rays) type Blases = BTreeMap<MeshHandle, Held>;
 pub(in crate::rays) struct Held {
     pub revision: MeshRevision,
     pub tris: u32,
-    pub blas: wgpu::Blas,
+    pub blas: Structure,
     pub stage: Stage,
 }
 
+/// Freed once the GPU is done with it: wgpu destroys one at once, and a frame in flight holds
+/// only its top.
+pub(in crate::rays) struct Structure {
+    blas: wgpu::Blas,
+    queue: wgpu::Queue,
+}
+
+impl Structure {
+    pub fn new(blas: wgpu::Blas, queue: &wgpu::Queue) -> Self {
+        let queue = queue.clone();
+        Self { blas, queue }
+    }
+}
+
+impl std::ops::Deref for Structure {
+    type Target = wgpu::Blas;
+
+    fn deref(&self) -> &wgpu::Blas {
+        &self.blas
+    }
+}
+
+impl Drop for Structure {
+    fn drop(&mut self) {
+        let blas = self.blas.clone();
+        self.queue.on_submitted_work_done(move || drop(blas));
+    }
+}
+
 pub(in crate::rays) enum Stage {
-    /// Waits for the round in hand to end.
+    /// Waits for the next round.
     Built,
-    /// For its size.
     Asked,
-    /// Not traced yet.
-    Copied(wgpu::Blas),
-    /// Its first structure, traced no more.
-    Spent(wgpu::Blas),
+    Copied(Structure),
+    /// Its first structure.
+    Spent(Structure),
     Done,
 }
 
 impl Held {
-    fn turn(&mut self) {
-        self.stage = match std::mem::replace(&mut self.stage, Stage::Done) {
-            Stage::Copied(small) => Stage::Spent(std::mem::replace(&mut self.blas, small)),
-            other => other,
+    fn turn(&mut self) -> bool {
+        let (stage, turned) = match std::mem::replace(&mut self.stage, Stage::Done) {
+            Stage::Copied(small) => {
+                let first = std::mem::replace(&mut self.blas, small);
+                (Stage::Spent(first), true)
+            }
+            other => (other, false),
         };
+        self.stage = stage;
+        turned
     }
 }
 
@@ -52,8 +84,11 @@ impl Structures {
             return Ok(());
         }
         if any(|s| matches!(s, Stage::Copied(_))) {
-            blases.values_mut().for_each(Held::turn);
-            return self.name_again(gpu, roots);
+            let turned = blases
+                .iter_mut()
+                .filter_map(|(mesh, h)| h.turn().then_some(*mesh));
+            let turned = turned.collect();
+            return self.name_again(gpu, roots, turned);
         }
         if any(|s| matches!(s, Stage::Spent(_))) {
             let spent = |h: &&mut Held| matches!(h.stage, Stage::Spent(_));
@@ -73,23 +108,39 @@ impl Structures {
         Ok(())
     }
 
-    fn name_again(&mut self, (device, queue): Device, roots: &Roots) -> Result<(), String> {
-        let meshes = roots.iter().filter_map(|(mesh, root)| {
-            let held = self.blases.get(mesh)?;
-            Some(((*root)?.tri, &held.blas))
-        });
-        let by_tri: BTreeMap<u32, &wgpu::Blas> = meshes.collect();
+    /// Only in the tops that place a mesh `turned`.
+    fn name_again(
+        &mut self,
+        (device, queue): Device,
+        roots: &Roots,
+        turned: Vec<MeshHandle>,
+    ) -> Result<(), String> {
+        let blases = &self.blases;
+        let by_tri: BTreeMap<u32, &wgpu::Blas> = turned
+            .iter()
+            .filter_map(|mesh| Some(((*roots.get(mesh)?)?.tri, &*blases.get(mesh)?.blas)))
+            .collect();
+        let names = |i: &wgpu::TlasInstance| by_tri.contains_key(&i.custom_data);
+        let mut stale = Vec::new();
         for top in &mut self.tops {
+            if !top.get().iter().flatten().any(names) {
+                continue;
+            }
             let room = top.get().len();
             let slots = top.get_mut_slice(0..room).ok_or("a top lost its room")?;
             for instance in slots.iter_mut().flatten() {
-                let blas = by_tri.get(&instance.custom_data);
-                instance.set_blas(blas.ok_or("a placed mesh has no structure")?);
+                if let Some(blas) = by_tri.get(&instance.custom_data) {
+                    instance.set_blas(blas);
+                }
             }
+            stale.push(&*top);
+        }
+        if stale.is_empty() {
+            return Ok(());
         }
         checked(device, || {
             let mut encoder = device.create_command_encoder(&Default::default());
-            encoder.build_acceleration_structures(&[], &self.tops);
+            encoder.build_acceleration_structures(&[], stale);
             queue.counted_submit(std::iter::once(encoder.finish()));
         })
     }
@@ -118,12 +169,13 @@ fn copy((device, queue): Device, blases: &mut Blases) {
         return;
     }
     let copies = checked(device, || {
-        let copies: Vec<_> = ready.iter().map(|h| queue.compact_blas(&h.blas)).collect();
+        let small = |h: &&mut Held| Structure::new(queue.compact_blas(&h.blas), queue);
+        let copies: Vec<_> = ready.iter().map(small).collect();
         // On its own: wgpu puts no barrier between a copy and a top built in its submission.
         queue.counted_submit(std::iter::empty());
         copies
     });
-    // One that cannot be copied stays in its first.
+    // Else its first stays.
     let mut copies = copies.unwrap_or_default().into_iter();
     for held in &mut ready {
         held.stage = copies.next().map_or(Stage::Done, Stage::Copied);

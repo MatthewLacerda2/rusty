@@ -8,7 +8,7 @@ mod pipeline;
 use std::cell::{Cell, OnceCell};
 
 pub(super) use compact::Blases;
-use compact::{Held, Stage};
+use compact::{Held, Stage, Structure};
 pub(crate) use pipeline::{load, RayCompute, RayPipeline};
 
 use super::mesh::Tri;
@@ -183,7 +183,7 @@ impl Structures {
         tops: &[(Top, &[Place])],
     ) -> Result<bool, String> {
         checked(device, || {
-            let sizes = self.join(device, geometry);
+            let sizes = self.join((device, queue), geometry);
             let mut grown = false;
             for &(top, places) in tops {
                 grown |= self.place(device, top, (geometry.roots, places))?;
@@ -219,7 +219,7 @@ impl Structures {
     /// What each joined mesh is built from.
     fn join(
         &mut self,
-        device: &wgpu::Device,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
         geometry: Geometry,
     ) -> Vec<(MeshHandle, u32, wgpu::BlasTriangleGeometrySizeDescriptor)> {
         use wgpu::AccelerationStructureFlags as F;
@@ -240,7 +240,7 @@ impl Structures {
             let held = Held {
                 revision,
                 tris: root.tris,
-                blas,
+                blas: Structure::new(blas, queue),
                 stage: Stage::Built,
             };
             self.blases.insert(mesh, held);
