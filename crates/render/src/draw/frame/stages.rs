@@ -106,10 +106,10 @@ pub(super) fn ray_tree(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameC
     let guards = borrow_post_source(scene, base);
     let (post, graphics) = (guards.source(), r.graphics(ctx.editor_mode));
     let caches = surface_cache::wanted(post, graphics, scene.view_mode(base))
-        && !view.has_forward_override();
+        .filter(|_| !view.has_forward_override());
     let mask = ctx.screen.cameras[0].culling_mask;
     let movers = ssr::rays::hits_movers(post, graphics).then_some(mask);
-    let wanted = caches || ssr::rays::traces(post, graphics, true);
+    let wanted = caches.is_some() || ssr::rays::traces(post, graphics, true);
     r.begin_ray_shade(scene, wanted, movers);
     r.begin_surface_cache(view, caches, HistoryKey::new(scene, base));
     r.lap("setup");

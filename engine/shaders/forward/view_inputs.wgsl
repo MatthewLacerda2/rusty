@@ -14,6 +14,7 @@ const SOURCE_LIGHTMAP: u32 = 1u;
 const SOURCE_PROBE: u32 = 2u;
 const SOURCE_PROXY_VOLUME: u32 = 3u;
 const SOURCE_FLAT_AMBIENT: u32 = 4u;
+const SOURCE_SURFACE_CACHE: u32 = 5u;
 
 // A new input is a field here and its value in `forward::view_mode`'s `lit` and `unlit`.
 struct ViewInputs {

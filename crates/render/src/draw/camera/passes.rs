@@ -90,6 +90,7 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
                 Culled,
                 SceneDepth,
                 SsilSource,
+                RayTree,
             ],
             &[SceneColor, SceneDepth, Velocity, SsrSurface],
             &[],
@@ -104,19 +105,7 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
     stage(
         "surface_cache",
         surface_cache,
-        [
-            &[
-                Lights,
-                Shadows,
-                Environment,
-                RayTree,
-                SolidDraws,
-                SceneColor,
-                SceneDepth,
-            ],
-            &[SceneColor],
-            &[],
-        ],
+        [&[SceneColor, SceneDepth], &[SceneColor], &[]],
     ),
     stage(
         "ssr",

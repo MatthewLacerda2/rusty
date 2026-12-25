@@ -6,7 +6,7 @@
 #import lighting::sh::sh_basis
 #import forward::proxy_volume::proxy_irradiance
 #import forward::transparent
-#import forward::bindings::{camera, cluster_lights, cluster_ranges, decals, lighting, objects, s_decal, t_ao, t_decal_color, t_decal_data, t_lightmaps, t_opaque}
+#import forward::bindings::{camera, cluster_lights, cluster_ranges, decals, lighting, objects, s_decal, t_ao, t_decal_color, t_decal_data, t_lightmaps, t_opaque, t_ssr_rays}
 
 // Derivatives are taken here, before the cluster's own loop, so the walk may diverge
 // per pixel.
@@ -29,14 +29,22 @@ fn ambient_occlusion(frag: vec2<f32>) -> f32 {
     return textureLoad(t_ao, min(vec2<u32>(frag), last), 0).r;
 }
 
-// E / π. Only a base camera's opaque pass running SSIL reads it (`camera.ssil.x`, a uniform),
-// so the branch is uniform.
+// SSIL's, E / π.
 fn indirect_bounce(frag: vec2<f32>) -> vec3<f32> {
     if (camera.ssil.x <= 0.5) {
         return vec3<f32>(0.0);
     }
     let last = textureDimensions(t_opaque) - vec2<u32>(1u);
     return textureLoad(t_opaque, min(vec2<u32>(frag), last), 0).rgb;
+}
+
+// The surface cache's: rgb E / π times a, the share of the ambient it replaces.
+fn cached_light(frag: vec2<f32>) -> vec4<f32> {
+    if (camera.ssil.y <= 0.5) {
+        return vec4<f32>(0.0);
+    }
+    let last = textureDimensions(t_ssr_rays) - vec2<u32>(1u);
+    return textureLoad(t_ssr_rays, min(vec2<u32>(frag), last), 0, 0);
 }
 
 var<private> ssil_realtime: vec3<f32>;

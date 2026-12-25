@@ -122,7 +122,8 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.GetSsrTraceDynamicObjects` / `SetSsrTraceDynamicObjects` | `()` / `(bool)` | `bool`: whether the `Custom` quality's `"Mixed"` rays also hit rigid moving objects (**default `true`**, as at every level of the seeded presets; see *Screen-space reflections*) |
 | `Graphics.GetSsrTraceResolutionDivisor` / `SetSsrTraceResolutionDivisor` | `()` / `(n)` | `number`: the `Custom` quality's divisor of the march's resolution `"Mixed"`'s rays trace at (1 full, 2 half; clamped 1–4, **default `2`**) |
 | `Graphics.GetSsrTracing` / `SetSsrTracing` | `()` / `(name)` | HDRP's *Tracing*: `"RayMarching"` (**default**) marches the screen alone; `"Mixed"` also traces a ray against the scene, moving objects included, where the march misses (names are case-insensitive, an unknown one raises an error listing them; see *Screen-space reflections*) |
-| `Graphics.GetSurfaceCacheActive` / `SetSurfaceCacheActive` | `()` / `(bool)` | `bool`: surface cache global illumination, which lights nothing yet (**default `false`**; see *Surface cache global illumination*) |
+| `Graphics.GetSurfaceCacheActive` / `SetSurfaceCacheActive` | `()` / `(bool)` | `bool`: surface cache global illumination, unfinished (**default `false`**; see *Surface cache global illumination*) |
+| `Graphics.GetSurfaceCacheIntensity` / `SetSurfaceCacheIntensity` | `()` / `(value)` | `number`: how strongly the surface cache lights a surface (clamped 0–4, **default `1`**, the light as it is kept; `0` leaves none in place of the ambient) |
 | `Graphics.GetTaaActive` / `SetTaaActive` | `()` / `(bool)` | `bool` (**default `false`**; `false` with no screen camera; see *TAA*) |
 | `Graphics.GetTaaAntiFlicker` / `SetTaaAntiFlicker` | `()` / `(value)` | `number`: HDRP's *Anti-Flicker*, how far a still pixel blinking under the jitter holds its history (clamped 0–1, **default `0.5`**, HDRP's; `0` holds nothing; see *TAA*, *Anti-Flicker* for what it softens) |
 | `Graphics.GetTaaBaseBlendFactor` / `SetTaaBaseBlendFactor` | `()` / `(value)` | `number`: URP's *Base Blend Factor*, the history's share for a still pixel (frame influence is `1 - base`; clamped 0.6–0.98, **default `0.9`**; see *TAA*) |
@@ -404,16 +405,42 @@ Tween paths: `Graphics.ssil.intensity`, `Graphics.ssil.radius`.
 <!-- effect: surface_cache -->
 #### Surface cache global illumination
 **Surface cache global illumination** (Unity 6.7's, for URP) is diffuse light that bounces
-with no bake, for a scene too big to bake. It is **off by default and unfinished: on, it
-gathers its light but nothing is lit by it yet**, so the frame is the one it draws off. The
-`"SurfaceCache"` view mode (`Camera.md`) shows what it holds.
+with no bake, for a scene too big to bake. It is **off by default and unfinished**: one bounce,
+of the directional lights and of surfaces' own glow, within about 16 m of the camera. The
+`"SurfaceCache"` view mode (`Camera.md`) shows what it holds, and `"IndirectOnly"` what it lights.
 
-The surfaces the camera sees are divided into **patches**: a patch is one side (of six) of
-one half-metre cell of a grid over the 32 m around the camera. A pixel of each 8×8 tile asks
-for its patch each frame, so a surface that comes into view is wholly patched within 64
-frames, and one of many pixels at once. Each patch traces four rays a frame over its
-hemisphere and blends what they bring into the light it keeps, a tenth of it new each
-frame, so a light put out is 95% gone in half a second at 60 frames a second.
+**What it lights.** On an **opaque** surface with **no lightmap** its light takes the place of the
+light probes' or the ambient's, under SSAO as they are, scaled by `intensity`. A lightmapped
+surface keeps its page and draws as before. Metals take none, reflections stay the probes' and
+SSR's, and translucents, particles, fog, an overlay camera (a viewmodel) and a render texture's
+camera keep the probes or the ambient. A room the sky's rays do not reach, and light reaches only
+after two bounces, is **darker than under the flat ambient**, which lights through walls. With SSIL on
+too, both bounces are added: light that both carry counts twice.
+
+The surfaces the camera sees are divided into **patches**: a patch is one side (of six) of one
+half-metre cell of a grid over the 32 m around the camera. A pixel of each 8×8 tile asks for its
+patch each frame, so a surface that comes into view is wholly patched within 64 frames, and one of
+many pixels at once. Each patch traces four rays a frame over its hemisphere and keeps two means of
+what they bring: a recent one, a tenth of it new each frame, and a settled one over about four
+seconds, which is what lights the surface. A fifth ray traces an earlier one again, the brightest
+met in each quarter of the hemisphere in turn. Where that ray brings something else, the settled
+mean gives way by how much of the surface's light that source carries, and one more ray is traced
+again, a dimmer one, to see whether the rest of the light went with it. Where the two means part by
+more than the rays' noise, the settled one starts over. A light put out is about 95% gone in half a
+second at 60 frames a second, over surroundings lit unevenly too, and a small one where it is most of
+what lights the surface; a still view stays still. A light **dimmed by less than about a third**
+eases over a second or more instead. A small lamp switched off in a **well-lit** place eases out over a second or two, and
+the rest of the light hardly moves. The few rays of that half second show as **soft blotches after a
+large change**, which smooth out over the next seconds. A source that lights up, or a dim one that
+goes out beside a brighter, eases in or out over the settled mean's seconds instead where few of a
+patch's rays meet it.
+
+At half resolution each pixel then gathers the patches around it, which is blurred and brought up to
+full size, each surface keeping its own light up to the edge where it meets another; one too thin to
+hold a half-resolution pixel takes what is nearest in depth. The light follows the geometry's
+normal, not a normal map's. **It falls back to the probes or the ambient, never to black**, where no
+patch is held yet: on the first frame, after a cut, a resize or a turn, settling over the next ten or
+so frames, and past the region, over whose last 3 m it fades.
 
 A ray that lands on a surface brings back **one bounce**: what the directional lights
 (shadowed by a ray each) and the surface's own glow send. An unlit surface sends its
@@ -422,20 +449,25 @@ included. Point, spot and area lights that are not baked send nothing yet, nor d
 that bounced twice. A ray that meets nothing brings the scene's ambient from that direction,
 so an open floor keeps the ambient it would take anyway. Only opaque, **static** objects are
 hit, whatever SSR's *Mixed* tracing hits, and a static tree by its *Ray mesh* ([`Mesh`](Mesh.md)). The rays go through the GPU's ray tracing hardware
-where it has it, else through a shader, to the same light.
+where it has it, else through a shader, to the same light. A wall thinner than a patch can leak:
+the floor on either side of it shares patches.
 
 The pool holds 16,384 patches. One no camera has seen for 240 frames is given up; with the
 pool full, the longest unseen goes first, and a view that needs more than the pool holds
 leaves the rest of its surfaces without. The patches move with a floating-origin shift, and
 a new scene, Play, Stop or a resized window starts them over. The same frames keep the same
-light on the same machine, and no script reads it.
+light on the same machine, and no script reads it. **A single headless frame shows only the
+fallback**: `Harness.Screenshot`'s `settle` draws the frames it needs (120 is plenty).
 
 It runs for the screen's base camera alone: a render texture's camera and a bake hold none.
 Where the scene's ray-traced tree is too big for the GPU it stays off, said once on the
-console. On, it holds about 15 MB at 1080p, beside the ray-traced tree and the hit maps it shares
-with SSR's *Mixed* tracing (`Debug.Stats().surface_cache_bytes`); off, nothing of it exists.
-Its GPU time is `gpu_passes` `surface_cache` and `surface_cache_rays`, **not yet measured**.
+console. On, it holds about 45 MB at 1080p, beside the ray-traced tree and the hit maps it shares
+with SSR's *Mixed* tracing (`Debug.Stats().surface_cache_bytes`), and draws the depth prepass
+where SSAO, SSIL or occlusion culling had not; off, nothing of it exists.
+Its GPU time is `gpu_passes` `surface_cache` and `surface_cache_rays`, about 0.4 ms together at 1080p on
+an RTX 2060 before it lit anything, and `surface_cache_screen`, **not yet measured**.
 The player's `surface_cache` option gates it.
+Tween path: `Graphics.surface_cache.intensity`.
 
 <!-- effect: volumetric_fog -->
 #### Volumetric fog

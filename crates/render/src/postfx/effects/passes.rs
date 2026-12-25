@@ -53,6 +53,7 @@ impl Passes {
         all.extend(self.motion_blur.lazy_pipelines());
         all.extend(self.ssil.lazy_pipelines());
         all.extend(self.ssr.lazy_pipelines());
+        all.extend(self.surface_cache.lazy_pipelines());
         all.extend(self.taa.lazy_pipelines());
         all
     }

@@ -1,6 +1,7 @@
 //! The stages [`super::CAMERA_PASSES`] lists, in
 //! its order: each a thin call into the feature's own module.
 
+use super::buffer::Slot;
 use super::CameraCtx;
 use crate::draw::pass::{PassClear, ScenePassFrame};
 use crate::motion::glass::StackCamera;
@@ -69,6 +70,7 @@ pub(super) fn scene_pass(r: &mut Renderer, view: &mut RenderView, ctx: &mut Came
             .map(|plan| SsaoFrame::for_camera(plan, ctx.view_proj, ctx.cam)),
         base: ctx.is_first,
         ssil: ctx.ssil,
+        surface_cache: ctx.surface_cache,
         screen_space: ctx.screen_space(),
         culled: ctx.solids.culled.clone(),
         floored: ctx.solids.floored,
@@ -84,10 +86,16 @@ pub(super) fn scene_pass(r: &mut Renderer, view: &mut RenderView, ctx: &mut Came
 
 pub(super) fn ssil_source(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     r.keep_ssil_source(view, ctx);
+    // Only the opaque pass reads the bounce and the cache, and writes SSIL's share in alpha.
+    if ctx.uniform.ssil != [0.0; 4] {
+        ctx.uniform.ssil = [0.0; 4];
+        let at = (&r.queue, ctx.commands.encoder());
+        (r.camera_buffer).record(at, Slot::IndirectCleared, &ctx.uniform);
+    }
 }
 
 pub(super) fn surface_cache(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
-    r.run_surface_cache(view, ctx);
+    r.finish_surface_cache(view, ctx);
 }
 
 pub(super) fn ssr(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {

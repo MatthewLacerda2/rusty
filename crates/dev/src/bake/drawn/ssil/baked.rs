@@ -21,7 +21,7 @@ pub(super) fn baked(mode: LightMode, name: &str) -> (Scene, u32) {
     (scene, lamp)
 }
 
-pub(super) fn bake(scene: &mut Scene, name: &str) -> usize {
+pub(in crate::bake::drawn) fn bake(scene: &mut Scene, name: &str) -> usize {
     bake_with(scene, name, false)
 }
 

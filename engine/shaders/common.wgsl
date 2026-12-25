@@ -19,7 +19,7 @@ struct Fog {
     _pad_c: f32,
 };
 
-// Mirrors `ClusterUniform`.
+// `ClusterUniform`.
 struct Clusters {
     view_z: vec4<f32>,
     // x scale, y bias, z 1 log2 (perspective) / 0 linear slices, w near plane.
@@ -31,16 +31,16 @@ struct Clusters {
 struct CameraUniforms {
     view_proj: mat4x4<f32>,
     camera_pos: vec3<f32>,
-    // Scaled game seconds: frozen while paused, 0 in edit mode.
+    // Game seconds: frozen while paused, 0 in edit mode.
     time: f32,
     fog: Fog,
     clusters: Clusters,
     prev_view_proj: mat4x4<f32>,
     stack: vec4<f32>,
     inv_view_proj: mat4x4<f32>,
-    // x steps, y step length, z minimum smoothness, w fade-in smoothness; zero
-    // without SSR.
+    // x steps, y step length, z minimum smoothness, w fade-in smoothness; 0 without.
     ssr: vec4<f32>,
+    // Flags: x SSIL, y the surface cache.
     ssil: vec4<f32>,
     // x: log2(scene/output); y: dither shift.
     lod: vec4<f32>,
@@ -110,7 +110,7 @@ struct LocalLight {
     mask_channel: f32,
 };
 
-// Mirrors `ClusterGrid::cluster_at`.
+// `ClusterGrid::cluster_at`.
 fn cluster_index(c: Clusters, view_proj: mat4x4<f32>, world: vec3<f32>) -> u32 {
     let clip = view_proj * vec4<f32>(world, 1.0);
     let ndc = clip.xy / max(clip.w, 1e-6);
@@ -156,7 +156,7 @@ struct DecalSurface {
     occlusion: f32,
 };
 
-// `dx`/`dy` come from uniform control flow.
+// `dx`, `dy`: from uniform control flow.
 fn apply_decal(
     s: DecalSurface, d: Decal, world: vec3<f32>, facing: vec3<f32>,
     dx: vec3<f32>, dy: vec3<f32>,
@@ -230,8 +230,7 @@ fn local_shadow_tile(light: LocalLight, world: vec3<f32>) -> u32 {
     return light.shadow + face;
 }
 
-// Pushed 0.5 to 2 texels' world size along N, more grazing; taps stay 1.5 texels inside the
-// tile.
+// Pushed 0.5 to 2 texels along N, more grazing; taps stay 1.5 inside the tile.
 fn sample_local_shadow(
     tile: ShadowTile,
     atlas: texture_depth_2d,

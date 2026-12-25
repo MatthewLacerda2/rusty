@@ -4,9 +4,10 @@
 
 #import depth
 #import fullscreen
-#import lighting::screen_space::{load_depth, normal_at, world_at}
+#import lighting::screen_space::{load_depth, world_at}
 #import lighting::sh::sh1_irradiance
 #import surface_cache::cache::{answers, cache, entry_of, key_at, NONE, Patch, t_depth, view}
+#import surface_cache::steady::steady_normal
 
 @group(1) @binding(0) var<storage, read> entries: array<u32>;
 @group(1) @binding(1) var<storage, read> patches: array<Patch>;
@@ -27,7 +28,7 @@ fn fs_view(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     }
     let v = view();
     let world = world_at(t_depth, v, px, d);
-    let n = normal_at(t_depth, v, px, world, 1);
+    let n = steady_normal(px);
     let key = key_at(world - cache.origin.xyz, n);
     let entry = entry_of(key);
     if (dot(n, n) == 0.0 || entry == NONE) {

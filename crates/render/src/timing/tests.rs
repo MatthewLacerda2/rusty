@@ -52,6 +52,7 @@ fn pass_names_are_stable_and_unique() {
             "forward",
             "surface_cache",
             "surface_cache_rays",
+            "surface_cache_screen",
             "ssr",
             "ssr_rays",
             "ssr_transparent_rays",

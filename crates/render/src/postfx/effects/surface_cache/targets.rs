@@ -1,6 +1,7 @@
 use glam::Vec3;
 
 use super::passes::SurfaceCachePasses;
+use super::screen::Screen;
 use super::uniform::{grid, CacheUniform};
 use super::{CAPACITY, CELLS};
 use crate::gpu::bind_entry as entry;
@@ -20,6 +21,12 @@ pub(crate) struct Patch {
     pub cell: [i32; 3],
     pub side: u32,
     pub light: [[f32; 4]; 3],
+    pub recent: [[f32; 4]; 3],
+    pub variance: [f32; 4],
+    pub watched: [u32; 4],
+    pub brought: [f32; 4],
+    pub carried: [f32; 4],
+    pub dimmer: [u32; 4],
 }
 
 const PATCH_BYTES: u64 = std::mem::size_of::<Patch>() as u64;
@@ -36,6 +43,7 @@ const ENTRIES: u64 = (CELLS * CELLS * CELLS * 6) as u64;
 pub(super) struct Sized {
     pub frame: wgpu::BindGroup,
     pub place: wgpu::BindGroup,
+    pub screen: Screen,
     bytes: u64,
 }
 
@@ -55,8 +63,10 @@ pub(crate) struct SurfaceCache {
     key: HistoryKey,
     pub(super) origin: Vec3,
     pub(super) frame: u32,
-    /// Set as a frame begins, taken by the base camera's stage.
+    /// Set as a frame begins, taken by the base camera's opaque stage.
     pub(super) due: bool,
+    pub(super) lit: bool,
+    pub(super) intensity: f32,
 }
 
 #[cfg(test)]
@@ -132,6 +142,8 @@ impl SurfaceCache {
             origin: Vec3::ZERO,
             frame: 0,
             due: false,
+            lit: false,
+            intensity: 1.0,
         }
     }
 
@@ -171,15 +183,17 @@ impl SurfaceCache {
                     entry(1, wgpu::BindingResource::TextureView(depth)),
                 ],
             });
+            let screen = Screen::new(device, &passes.screen, size);
             Sized {
                 frame,
                 place: group(device, "Surface Cache Place", &passes.place, &all),
-                bytes: asked.size() + chunks.size(),
+                bytes: asked.size() + chunks.size() + screen.bytes(),
+                screen,
             }
         });
     }
 
-    /// Of every buffer it holds.
+    /// Of all it holds.
     pub(super) fn bytes(&self) -> u64 {
         let own = [
             &self.uniform,
@@ -191,6 +205,11 @@ impl SurfaceCache {
         ];
         let sized = self.sized.value().map_or(0, |s| s.bytes);
         own.iter().map(|b| b.size()).sum::<u64>() + sized
+    }
+
+    pub(crate) fn read(&self) -> Option<&wgpu::TextureView> {
+        let sized = self.sized.value().filter(|_| self.lit);
+        sized.map(|s| &s.screen.read)
     }
 
     pub(crate) fn due(&self) -> bool {

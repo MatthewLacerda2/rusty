@@ -1,3 +1,4 @@
+use super::screen::{self, ScreenPasses};
 use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::layout_entries::{
     depth_entry, seen_by, storage_entry, uniform_entry, written_entry,
@@ -59,6 +60,7 @@ pub(crate) struct SurfaceCachePasses {
     pub(super) steps: [LazyCompute; 8],
     pub(super) rays: RayCompute,
     pub(super) view: LazyPipeline,
+    pub(super) screen: ScreenPasses,
 }
 
 fn layout(
@@ -98,6 +100,7 @@ impl SurfaceCachePasses {
         let file = "surface_cache/rays.wgsl";
         let module = hardware::load(device, registry, file);
         let rays = RayCompute::compute(device, (file, &module), [&frame, &light, shade]);
+        let screen = ScreenPasses::new(device, registry, [&frame, &shown]);
         let view = view_pipeline(device, registry, [&frame, &shown]);
         Self {
             frame,
@@ -107,7 +110,12 @@ impl SurfaceCachePasses {
             steps,
             rays,
             view,
+            screen,
         }
+    }
+
+    pub(crate) fn lazy_pipelines(&self) -> impl Iterator<Item = &LazyPipeline> {
+        self.screen.lazy_pipelines()
     }
 
     pub(crate) fn lazy_computes(&self) -> impl Iterator<Item = &LazyCompute> {
@@ -122,11 +130,7 @@ fn view_pipeline(
     groups: [&wgpu::BindGroupLayout; 2],
 ) -> LazyPipeline {
     let shader = registry.load(device, "surface_cache/view.wgsl", "Surface Cache View");
-    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("Surface Cache View Pipeline Layout"),
-        bind_group_layouts: &groups.map(Some),
-        immediate_size: 0,
-    });
+    let layout = screen::layout(device, "Surface Cache View", groups);
     LazyPipeline::new(device, move |device| {
         Fullscreen {
             label: "Surface Cache View Pipeline",

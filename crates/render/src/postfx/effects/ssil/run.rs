@@ -1,24 +1,17 @@
 use super::pass::{Stage, StageInputs};
 use super::targets::{History, SsilTargets};
 use super::{Previous, SsilFrame};
-use crate::draw::camera::buffer::Slot;
 use crate::draw::camera::CameraCtx;
-use crate::draw::record::Solids;
-use crate::gpu::bind_layouts::create_shadow_bind_group;
 use crate::gpu::ops::CountedQueue as _;
-use crate::passes::ssao::SsaoTargets;
-use crate::passes::transparent::OpaqueViews;
 use crate::{RenderView, Renderer};
 
 impl Renderer {
-    /// `prepassed`: SSAO already drew the depth prepass.
+    /// Over the depth the prepass left.
     pub(crate) fn record_ssil(
         &mut self,
         view: &mut RenderView,
         encoder: &mut wgpu::CommandEncoder,
         frame: &SsilFrame,
-        solids: Solids,
-        prepassed: bool,
     ) {
         let size = view.scene_size();
         let full = (size.width, size.height);
@@ -39,13 +32,7 @@ impl Renderer {
         let uniform = frame.uniform(prev, t.index);
         self.queue
             .counted_write_buffer(&t.uniform, 0, bytemuck::bytes_of(&uniform));
-        if !prepassed {
-            self.record_prepass(encoder, &view.depth_view, solids);
-            self.count_prepass(solids);
-        }
-
         self.record_stages(encoder, &view.depth_view, t);
-        t.forward_group = Some(self.ssil_scene_group(view.ssao.as_ref().filter(|_| prepassed), t));
         let (w, h) = t.raw_size();
         let samples = u64::from(frame.plan.quality.samples);
         self.frame_counters.ssil_samples += u64::from(w) * u64::from(h) * samples;
@@ -84,22 +71,6 @@ impl Renderer {
         }
     }
 
-    /// The result takes the opaque copy's slot, which the opaque pass never reads, so the group
-    /// binds no more textures than the device's limit.
-    fn ssil_scene_group(&self, ssao: Option<&SsaoTargets>, t: &SsilTargets) -> wgpu::BindGroup {
-        create_shadow_bind_group(
-            &self.device,
-            &self.shadow_layout,
-            &self.shadow_uniform_buffer,
-            &self.shadow_renderer,
-            ssao.map_or(&self.ssao.no_ao, SsaoTargets::ao),
-            OpaqueViews {
-                texture: t.result(),
-                ..self.opaque_copy.fallback()
-            },
-        )
-    }
-
     pub(crate) fn keep_ssil_source(&self, view: &mut RenderView, ctx: &mut CameraCtx) {
         let Some(frame) = ctx.ssil else {
             return;
@@ -125,9 +96,5 @@ impl Renderer {
                 camera,
             });
         }
-        // Only the opaque pass reads the bounce and writes the share in alpha.
-        ctx.uniform.ssil[0] = 0.0;
-        let at = (&self.queue, ctx.commands.encoder());
-        (self.camera_buffer).record(at, Slot::SsilCleared, &ctx.uniform);
     }
 }

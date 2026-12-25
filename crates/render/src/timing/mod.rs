@@ -33,6 +33,7 @@ rusty_core::named_enum! {
         Forward = "forward",
         SurfaceCache = "surface_cache",
         SurfaceCacheRays = "surface_cache_rays",
+        SurfaceCacheScreen = "surface_cache_screen",
         Ssr = "ssr",
         SsrRays = "ssr_rays",
         SsrTransparentRays = "ssr_transparent_rays",

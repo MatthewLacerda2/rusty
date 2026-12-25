@@ -4,8 +4,9 @@
 
 #import depth
 #import hiz::scan::{scan, CHUNK, PER_LANE}
-#import lighting::screen_space::{load_depth, normal_at, world_at}
+#import lighting::screen_space::{load_depth, world_at}
 #import surface_cache::cache::{answers, cache, entry_of, kept, Key, key_at, NONE, Patch, t_depth, view}
+#import surface_cache::steady::steady_normal
 
 struct Candidate {
     position: vec3<f32>,
@@ -67,7 +68,7 @@ fn cs_ask(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let v = view();
     let world = world_at(t_depth, v, px, d);
-    let n = normal_at(t_depth, v, px, world, 1);
+    let n = steady_normal(px);
     if (dot(n, n) == 0.0) {
         return;
     }
@@ -240,7 +241,7 @@ fn cs_make(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_in
             let c = candidates[first + k];
             let key = key_at(c.position, c.normal);
             let slot = given[rank];
-            patches[slot] = Patch(c.position, cache.frame, c.normal, 0u, key.cell, key.side, array<vec4<f32>, 3>());
+            patches[slot] = Patch(c.position, cache.frame, c.normal, 0u, key.cell, key.side, array<vec4<f32>, 3>(), array<vec4<f32>, 3>(), vec4<f32>(0.0), vec4<u32>(0u), vec4<f32>(0.0), vec4<f32>(0.0), vec4<u32>(0u));
             entries[c.entry] = slot + 1u;
         }
         rank += 1u;

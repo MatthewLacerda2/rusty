@@ -59,8 +59,8 @@ shader with the `plant_sway` block ([`Shader`](Shader.md)); each clump sways on 
 - **It casts no shadow** unless `SetCastShadows` turns it on, and then only near the camera, into the
   first of the sun's shadow cascades, never a lamp's. A shadow thins out, widens and fades with its
   clump.
-- It takes no decal, and is in no light or probe bake, ray tree or outline. Ambient occlusion on it
-  is that of the ground behind it.
+- It takes no decal, and is in no light or probe bake, ray tree or outline. Ambient occlusion on it,
+  and the surface cache's light ([`Graphics`](Graphics.md)), are those of the ground behind it.
 - It is **drawing only**: no collider, and neither the simulation nor the navmesh knows of it.
 - A ground that slides carries its grass. One that **turns, changes size or changes colour grows it
   anew**, on every frame it does, so keep it off a turning platform.

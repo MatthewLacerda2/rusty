@@ -14,10 +14,6 @@ pub(crate) fn source_view(post_fx: &crate::postfx::PostFx) -> Option<&wgpu::Text
     post_fx.targets.get::<SsilTargets>().map(|t| &t.source.view)
 }
 
-pub(crate) fn forward_group(post_fx: &crate::postfx::PostFx) -> Option<&wgpu::BindGroup> {
-    post_fx.targets.get::<SsilTargets>()?.forward_group.as_ref()
-}
-
 use glam::{Mat4, Vec3};
 
 use super::{History, Owner, PostEffect};

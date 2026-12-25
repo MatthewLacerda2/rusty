@@ -1,6 +1,8 @@
-//! The Surface Cache Global Illumination section: its switch, under SSIL's.
+//! The Surface Cache Global Illumination section: its switch and, while on, its
+//! intensity, under SSIL's.
 
-use super::{toggle, Section};
+use super::{knob, knob_row, toggle, Section};
+use rusty_components::SurfaceCache;
 use rusty_edit::authoring::rendering::post_processing::surface_cache;
 use rusty_scene::PostProcessingComponent;
 
@@ -16,5 +18,10 @@ fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32, vc: &PostProce
     ui.label("Surface Cache Global Illumination");
     let on = vc.surface_cache.active;
     let label = "  Surface Cache Active";
-    toggle(ui, (world, id), label, on, surface_cache::set_active);
+    toggle(ui, (&mut *world, id), label, on, surface_cache::set_active);
+    if on {
+        let knob = knob(surface_cache::EFFECT.knobs, "intensity");
+        let range = 0.0..=SurfaceCache::MAX_INTENSITY;
+        knob_row(ui, (world, id), ("    Intensity:", knob), vc, range);
+    }
 }
