@@ -5,10 +5,15 @@
 #import lighting::screen_space::tangents
 #import lighting::sh::{sh1_irradiance, sh1_light}
 #import numeric::finite3
-#import rt::shade::{rays_lighting, shade_diffuse, RAY_OFFSET}
+#import rt::shade::{glow_of, rays_lighting, shade_diffuse, RAY_OFFSET}
 #import rt::trace::{hit_found, trace_closest}
-#import surface_cache::cache::{cache, kept, Patch}
-#import surface_cache::change::{change, change_rest, Change, LIKE}
+#import surface_cache::bounce::{Bounced, bounced, keep_bounce, landed}
+#import surface_cache::cache::cache
+#import surface_cache::patch::{alive, kept, offered, Patch}
+#import surface_cache::change::{change, change_glows, change_rest, Change, LIKE}
+#import surface_cache::glows::{aim, sought}
+#import surface_cache::lamps::lamp_light
+#import surface_cache::random::{chance, pcg}
 
 @group(1) @binding(0) var<storage, read_write> patches: array<Patch>;
 
@@ -16,13 +21,6 @@
 const REACH: f32 = 10000.0;
 // Metres a hit is read over, by the ray's.
 const CONE: f32 = 1.0;
-
-// PCG (Jarzynski and Olano 2020).
-fn pcg(v: u32) -> u32 {
-    let s = v * 747796405u + 2891336453u;
-    let w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
-    return (w >> 22u) ^ w;
-}
 
 // By the patch's cell and side, never its slot.
 fn seed_of(cell: vec3<i32>, side: u32) -> vec2<u32> {
@@ -36,26 +34,53 @@ fn sequence(seed: vec2<u32>, i: u32) -> vec2<u32> {
     return seed + i * vec2<u32>(3242174889u, 2447445414u);
 }
 
-// From 0 up to 1.
-fn chance(key: vec2<u32>, salt: u32) -> f32 {
-    return f32(pcg(key.x + pcg(key.y + salt)) >> 8u) / 16777216.0;
+fn fractions(at: vec2<u32>) -> vec2<f32> {
+    return vec2<f32>(at >> vec2<u32>(8u)) / 16777216.0;
 }
 
 fn direction(at: vec2<u32>, tb: mat2x3<f32>, n: vec3<f32>) -> vec3<f32> {
-    let u = vec2<f32>(at >> vec2<u32>(8u)) / 16777216.0;
+    let u = fractions(at);
     let phi = u.x * 6.2831853;
     let across = sqrt(max(1.0 - u.y * u.y, 0.0));
     return tb[0] * (cos(phi) * across) + tb[1] * (sin(phi) * across) + n * u.y;
 }
 
-fn gathered(origin: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
-    let hit = trace_closest(origin, d, REACH);
-    if (!hit_found(hit)) {
-        return ambient_incoming(rays_lighting.ambient, d);
-    }
-    let c = shade_diffuse(hit, origin, d, hit.t * CONE);
-    // A NaN or an infinity would stay in the patch.
+// A NaN or an infinity would stay in the patch.
+fn sane(c: vec3<f32>) -> vec3<f32> {
     return select(vec3<f32>(0.0), c, finite3(c));
+}
+
+// No object's slot.
+const ANY: u32 = 0xffffffffu;
+
+struct Gathered {
+    // On its first bounce.
+    light: vec3<f32>,
+    // On a later one.
+    bounce: Bounced,
+};
+
+// `sought_slot`: the object it is aimed at, for its glow alone.
+fn gathered(slot: u32, origin: vec3<f32>, d: vec3<f32>, at: vec2<u32>, sought_slot: u32) -> Gathered {
+    let hit = trace_closest(origin, d, REACH);
+    if (sought_slot != ANY) {
+        let none = Bounced(vec3<f32>(0.0), vec3<f32>(0.0));
+        if (!hit_found(hit) || hit.slot != sought_slot) {
+            return Gathered(vec3<f32>(0.0), none);
+        }
+        return Gathered(sane(glow_of(hit, origin, d, hit.t * CONE)), none);
+    }
+    if (!hit_found(hit)) {
+        return Gathered(ambient_incoming(rays_lighting.ambient, d), Bounced(vec3<f32>(0.0), vec3<f32>(0.0)));
+    }
+    let lit = shade_diffuse(hit, origin, d, hit.t * CONE);
+    var glow = lit.glow;
+    if (any(glow > vec3<f32>(0.0)) && sought(origin, hit.slot)) {
+        glow = vec3<f32>(0.0);
+    }
+    let lamps = lit.albedo * lamp_light(lit.p, lit.n, lit.paged, at);
+    let b = bounced(slot, lit);
+    return Gathered(sane(lit.color + glow + lamps), Bounced(sane(b.light), sane(b.moved)));
 }
 
 // Deviations of the recent light's mean the settled may stand off by.
@@ -72,7 +97,7 @@ fn brought(c: vec3<f32>, d: vec3<f32>, n: vec3<f32>) -> f32 {
 // Frames a dimmer ray is kept for, about.
 const REFRESH: f32 = 32.0;
 
-fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, carried: vec4<f32>, changed: f32) {
+fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, carried: vec4<f32>, glowed: f32, changed: f32, read_before: vec3<f32>) {
     var p = was;
     var held = p.variance.w;
     // 5% of a light put out is left in half a second.
@@ -91,6 +116,7 @@ fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, carried: vec4<f32>, c
     }
     // Over the same frames as `light`.
     p.carried = mix(p.carried, carried, slow);
+    p.glowed = mix(p.glowed, glowed, slow);
     let recent = sh1_irradiance(p.recent, p.normal);
     let settled = sh1_irradiance(p.light, p.normal);
     let variance = mix(p.variance.rgb, off * (now - recent), max(even, cache.blend * 0.25));
@@ -99,18 +125,34 @@ fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, carried: vec4<f32>, c
     if (any(abs(recent - settled) > mean * NOISE + settled * SAME + 1e-4)) {
         p.light = p.recent;
         let sum = max(settled.r + settled.g + settled.b, 1e-6);
-        p.carried *= (recent.r + recent.g + recent.b) / sum;
+        let by = (recent.r + recent.g + recent.b) / sum;
+        p.carried *= by;
+        p.glowed *= by;
         held = RESTART;
     }
+    // Short of the wrap.
+    p.blended = min(p.blended + 1u, 1u << 16u);
+    patches[slot].moved = vec4<f32>(offered(p, p.normal) - read_before, 0.0);
+    patches[slot].blended = p.blended;
     patches[slot].light = p.light;
     patches[slot].recent = p.recent;
     patches[slot].variance = vec4<f32>(variance, held);
-    // Short of the wrap.
-    patches[slot].blended = min(p.blended + 1u, 1u << 16u);
     patches[slot].watched = p.watched;
     patches[slot].brought = p.brought;
     patches[slot].carried = p.carried;
     patches[slot].dimmer = p.dimmer;
+    patches[slot].glows = p.glows;
+    patches[slot].bounce = p.bounce;
+    patches[slot].bounce_recent = p.bounce_recent;
+    patches[slot].bounce_variance = p.bounce_variance;
+    patches[slot].bounce_frames = p.bounce_frames;
+    patches[slot].glowed = p.glowed;
+}
+
+fn add(to: ptr<function, array<vec4<f32>, 3>>, c: vec3<f32>, basis: vec4<f32>) {
+    for (var k = 0u; k < 3u; k++) {
+        (*to)[k] += basis * c[k];
+    }
 }
 
 @compute @workgroup_size(64)
@@ -119,48 +161,66 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
         return;
     }
     var p = patches[id.x];
-    if (!kept(p.seen)) {
+    landed[id.x].normal = vec3<f32>(0.0);
+    if (!alive(p)) {
         return;
     }
+    // `UNSEEN_RAYS`.
+    let rays = select(2u, cache.rays, kept(p.seen));
     let tb = tangents(p.normal);
     let origin = p.position + cache.origin.xyz + p.normal * RAY_OFFSET;
     let seed = seed_of(p.cell, p.side);
     let settled = sh1_irradiance(p.light, p.normal);
     let shown = settled.r + settled.g + settled.b;
-    // Of it, what no quarter's brightest source carries.
-    let rest = max(shown - dot(p.carried, vec4<f32>(1.0)), 0.0);
+    // Of it, what no quarter's brightest source nor small glow brings.
+    let rest = max(shown - dot(p.carried, vec4<f32>(1.0)) - p.glowed, 0.0);
     // In turns, but first where a brighter ray was met, or a source's growth would go unseen.
     var turn = cache.frame & 3u;
     var brighter = 0.0;
     var brightest = 0u;
     var seen = Change(0.0, 0.0, 0.0);
     var light = array<vec4<f32>, 3>();
+    var bounce = array<vec4<f32>, 3>();
+    var moved = array<vec4<f32>, 3>();
     var carried = vec4<f32>(0.0);
     var dim = 0.0;
+    var glowed = 0.0;
     var dimmer = vec2<u32>(0u);
-    // Then the watched ray, and where it changed the dimmer one: `gathered` is compiled once.
-    for (var i = 0u; i <= cache.rays + 1u; i++) {
-        var number = cache.frame * cache.rays + i;
-        if (i == cache.rays) {
+    let aimed = aim(origin, p.normal, fractions(sequence(seed.yx, cache.frame)), chance(seed, cache.frame));
+    // The aimed ray, the frame's, the watched and the dimmer: `gathered` is compiled once.
+    for (var k = 0u; k <= rays + 2u; k++) {
+        let i = k - 1u;
+        var number = cache.frame * rays + i;
+        if (k == 0u) {
+            if (aimed.weight == 0.0) {
+                continue;
+            }
+        } else if (i == rays) {
             if (p.brought[turn] <= 1e-6) {
                 break;
             }
             number = p.watched[turn];
-        } else if (i > cache.rays) {
+        } else if (i > rays) {
             if (seen.share == 0.0 || bitcast<f32>(p.dimmer.y) <= 1e-6) {
                 break;
             }
             number = p.dimmer.x;
         }
         let at = sequence(seed, number);
-        let d = direction(at, tb, p.normal);
-        let c = gathered(origin, d);
+        let d = select(direction(at, tb, p.normal), aimed.d, k == 0u);
+        let found = gathered(id.x, origin, d, at, select(ANY, aimed.slot, k == 0u));
+        if (k == 0u) {
+            add(&light, found.light, sh1_light(d) * aimed.weight);
+            glowed = brought(found.light, d, p.normal) * aimed.weight;
+            continue;
+        }
+        let c = found.light;
         let own = brought(c, d, p.normal);
-        if (i == cache.rays) {
+        if (i == rays) {
             seen = change(&p, turn, own);
             continue;
         }
-        if (i > cache.rays) {
+        if (i > rays) {
             seen = change_rest(&p, seen, rest, own);
             break;
         }
@@ -171,30 +231,33 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
             brightest = number;
         }
         if (own > p.brought[quarter] * LIKE) {
-            carried[quarter] += own / f32(cache.rays);
+            carried[quarter] += own / f32(rays);
         } else {
             dim += own;
             if (chance(at, 0u) * dim < own) {
                 dimmer = vec2<u32>(number, bitcast<u32>(own));
             }
         }
-        let basis = sh1_light(d) / f32(cache.rays);
-        light[0] += basis * c.r;
-        light[1] += basis * c.g;
-        light[2] += basis * c.b;
+        let basis = sh1_light(d) / f32(rays);
+        add(&light, c, basis);
+        add(&bounce, found.bounce.light, basis);
+        add(&moved, found.bounce.moved, basis);
     }
     if (brighter > p.brought[turn]) {
         if (p.brought[turn] < brighter * LIKE) {
             p.carried[turn] = 0.0;
-            carried[turn] = brighter / f32(cache.rays);
+            carried[turn] = brighter / f32(rays);
         }
         p.watched[turn] = brightest;
         p.brought[turn] = brighter;
     }
-    let due = dim > chance(vec2<u32>(cache.frame) ^ seed, 1u) * rest * REFRESH * f32(cache.rays);
+    let due = dim > chance(vec2<u32>(cache.frame) ^ seed, 1u) * rest * REFRESH * f32(rays);
     if (dim > 0.0 && (due || bitcast<f32>(p.dimmer.y) <= 1e-6)) {
-        p.dimmer = vec4<u32>(dimmer, 0u, 0u);
+        p.dimmer = dimmer;
     }
-    let moved = seen.size / max(max(shown, shown + seen.by), 1e-6);
-    keep(id.x, p, light, carried, min(seen.share, moved));
+    seen = change_glows(&p, seen, aimed.all);
+    let gone = seen.size / max(max(shown, shown + seen.by), 1e-6);
+    let was = offered(p, p.normal);
+    keep_bounce(&p, bounce, moved);
+    keep(id.x, p, light, carried, glowed, min(seen.share, gone), was);
 }

@@ -7,6 +7,12 @@
 const RT_NONE: u32 = 0xffffffffu;
 // On `RtInstance::runs`: the next instance is in the same top leaf.
 const RT_MORE: u32 = 0x80000000u;
+// And: no shadow ray meets it.
+const RT_CASTS_NONE: u32 = 0x40000000u;
+// And: only a shadow ray meets it.
+const RT_UNSEEN: u32 = 0x20000000u;
+// Its runs' count.
+const RT_RUNS: u32 = 0x1fffffffu;
 const RT_FRONT: u32 = 1u;
 const RT_BACK: u32 = 2u;
 // `rays::top::face`'s.

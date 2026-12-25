@@ -176,7 +176,7 @@ fn keep_masked_statics_out(
 }
 
 /// In `clusters::local_lights`' order: each light's tiles are kept under its id.
-pub(super) fn local_light_ids(scene: &Scene, capture: bool) -> Vec<u32> {
+pub(crate) fn local_light_ids(scene: &Scene, capture: bool) -> Vec<u32> {
     let world = &scene.world;
     (world.ids_with_light().into_iter())
         .filter(|&id| world.is_active_in_hierarchy(id))

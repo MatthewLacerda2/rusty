@@ -3,7 +3,7 @@
 // What the rays a patch traces again say of its light: each quarter's brightest, and one dimmer
 // than those, for the rest.
 
-#import surface_cache::cache::Patch
+#import surface_cache::patch::Patch
 
 // A share of a watched ray's light, never a change.
 const ALIKE: f32 = 0.1;
@@ -36,6 +36,22 @@ fn change(p: ptr<function, Patch>, quarter: u32, now: f32) -> Change {
     (*p).carried[quarter] *= now / was;
     // As if in all four quarters.
     return Change(share, 4.0 * abs(by), by);
+}
+
+// A glow lit, moved or put out is known at once, whatever hides it.
+fn change_glows(p: ptr<function, Patch>, seen: Change, now: f32) -> Change {
+    let was = (*p).glows;
+    let share = parted(was, now);
+    if (share <= ALIKE) {
+        return seen;
+    }
+    (*p).glows = now;
+    if (was <= 0.0) {
+        return seen;
+    }
+    let by = (*p).glowed * (now / was - 1.0);
+    (*p).glowed += by;
+    return Change(max(seen.share, share), seen.size + abs(by), seen.by + by);
 }
 
 // The dimmer ray stands for `rest`: it was drawn by what each brings of that.
