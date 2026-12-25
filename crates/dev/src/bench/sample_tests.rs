@@ -63,7 +63,10 @@ fn cpu_rows_are_scaled_by_the_cpu_clock_speed() {
     stats.record("frame_ms", 4.0);
     stats.record_system("tick_nav", 2.0);
     let mut samples = Samples::default();
-    let cpu = |cpu| Speeds { cpu, gpu: None };
+    let cpu = |cpu| Speeds {
+        cpu,
+        ..Speeds::default()
+    };
     sample(&mut samples, &stats, None, cpu(Some(0.5)));
     sample(&mut samples, &stats, None, cpu(None));
     assert_eq!(samples.values("frame_ms"), [4.0, 4.0]);

@@ -47,7 +47,7 @@ STAMP_SUMMARY := $(if $(filter gates,$(MAKECMDGOALS)),:,$(STAMP) summary)
 
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
-.PHONY: help setup compile-cache check gates quick-gates stamp-begin $(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)) pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene level-change bench-ab shader-cost taa-quality bless-converters fuzz-lock
+.PHONY: help setup compile-cache check loop gates quick-gates stamp-begin $(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)) pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene level-change bench-ab shader-cost taa-quality bless-converters fuzz-lock
 
 help: ## List the verbs
 	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | \
@@ -131,6 +131,11 @@ fix-proof: ## A bug PR's new tests must fail without its fix: PR=<n>
 
 check: target-dir fmt size ## Fast edit loop: formatting, size gate, dev-feature clippy
 	cargo clippy --all-targets --features dev
+
+# Incremental for the edit loop alone: the cloud's CARGO_INCREMENTAL=0 (there for the shared
+# cache) beats cargo's config, so it is unset for this call. docs/testing.md, *The edit loop*.
+loop: ## One crate's tests, built incrementally: CRATE=rusty-render ARGS='--features dev <filter>'
+	env -u CARGO_INCREMENTAL cargo nextest run -p $(or $(CRATE),$(error usage: make loop CRATE=<crate> [ARGS=...])) $(ARGS)
 
 # tools/lint is its own crate, out of `--all`'s reach: formatted only when staged (#1096).
 pre-commit: ## What the commit hook runs: formatting + size gate on staged .rs, .py, .lua, .wgsl and .md files

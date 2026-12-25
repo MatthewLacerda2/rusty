@@ -126,17 +126,31 @@ impl Harness {
         self.render_frame_at(self.size())
     }
 
+    /// [`Harness::render_frame`]; `recorded` runs before the GPU wait.
+    pub fn render_frame_recorded(&mut self, recorded: impl FnOnce()) -> Option<RenderedFrame> {
+        self.draw_frame(self.size(), recorded)
+    }
+
     pub fn settle(&mut self, size: (u32, u32), frames: u32) -> bool {
         (0..frames).all(|_| self.render_frame_at(size).is_some())
     }
 
-    fn render_frame_at(&mut self, (width, height): (u32, u32)) -> Option<RenderedFrame> {
+    fn render_frame_at(&mut self, size: (u32, u32)) -> Option<RenderedFrame> {
+        self.draw_frame(size, || {})
+    }
+
+    fn draw_frame(
+        &mut self,
+        (width, height): (u32, u32),
+        recorded: impl FnOnce(),
+    ) -> Option<RenderedFrame> {
         let result = {
             let world = self.world.borrow();
             crate::screenshot::share_world(&mut self.capture, &world, width, height);
             let camera = world.main_view();
             let scene = world.scene().borrow();
-            self.capture.draw(&scene, &camera, width, height)
+            self.capture
+                .draw_recorded(&scene, &camera, (width, height), recorded)
         };
         match result {
             Ok(frame) => {
