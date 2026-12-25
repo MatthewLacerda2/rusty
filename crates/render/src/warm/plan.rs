@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::debug_meshes::{has_geometry, stale_uploads, UploadCandidate};
 use crate::draw::map_slots::material_maps;
 use crate::gpu::textures::TextureKind;
+use crate::passes::shadows::Casting;
 use crate::MeshId;
 use rusty_asset::MapRef;
 use rusty_components::{Entity, Ssr, SsrTracing};
@@ -23,6 +24,7 @@ pub(super) enum Item {
     UiTexture(MapRef),
     /// A texture camera's target.
     RenderTexture(String, (u32, u32)),
+    ShadowMaps(Casting),
     /// Room for the scene's object and material records beside the drawing scene's.
     Records {
         objects: u32,
@@ -75,6 +77,10 @@ pub(super) fn items(data: &SceneData) -> Vec<Item> {
             .into_iter()
             .map(|(p, size)| Item::RenderTexture(p, size)),
     );
+    let casting = Casting::of_document(data);
+    if casting.any() {
+        items.push(Item::ShadowMaps(casting));
+    }
     let drawn = |e: &&Entity| e.mesh.is_some();
     let objects = data.entities.iter().filter(drawn).count() as u32;
     if objects > 0 {

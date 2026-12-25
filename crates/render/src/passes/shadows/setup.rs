@@ -1,4 +1,3 @@
-use super::cascades::MAX_CASCADES;
 use super::layouts::{caster_entries, clip_layout, global_group, global_layout};
 use super::ShadowRenderer;
 use crate::gpu::groups::Groups;
@@ -16,13 +15,16 @@ pub(super) struct DepthTextures {
 }
 
 impl ShadowRenderer {
-    pub(super) fn create_depth_textures(device: &wgpu::Device) -> DepthTextures {
+    pub(super) fn create_depth_textures(
+        device: &wgpu::Device,
+        [side, count]: [u32; 2],
+    ) -> DepthTextures {
         let desc = wgpu::TextureDescriptor {
             label: Some("Shadow Cascade Depth Array"),
             size: wgpu::Extent3d {
-                width: Self::CASCADE_SIZE,
-                height: Self::CASCADE_SIZE,
-                depth_or_array_layers: MAX_CASCADES as u32,
+                width: side,
+                height: side,
+                depth_or_array_layers: count,
             },
             mip_level_count: 1,
             sample_count: 1,
@@ -35,7 +37,7 @@ impl ShadowRenderer {
             view_formats: &[],
         };
         let layers = |texture: &wgpu::Texture| -> Vec<wgpu::TextureView> {
-            (0..MAX_CASCADES as u32)
+            (0..count)
                 .map(|layer| {
                     texture.create_view(&wgpu::TextureViewDescriptor {
                         dimension: Some(wgpu::TextureViewDimension::D2),

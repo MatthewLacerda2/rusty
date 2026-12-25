@@ -35,7 +35,8 @@ impl Renderer {
             let full = (size.width, size.height);
             view.ssao = Some(SsaoTargets::new(self, &view.depth_view, full, divisor));
         }
-        let targets = view.ssao.as_ref().expect("allocated above");
+        let targets = view.ssao.as_mut().expect("allocated above");
+        targets.follow_shadow_maps(self);
         self.queue
             .counted_write_buffer(&targets.uniform, 0, bytemuck::bytes_of(&frame.uniform()));
         let (ssao, timer) = (&self.ssao, &self.gpu_timer);

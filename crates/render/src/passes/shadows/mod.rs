@@ -4,6 +4,7 @@ mod casters;
 mod clips;
 mod frame;
 mod layouts;
+mod maps;
 mod setup;
 mod statics;
 mod sweeps;
@@ -24,6 +25,7 @@ pub(crate) use casters::{shadow_runs, ShadowRun};
 pub(crate) use clips::{depth_only, dithered_clip, moves, slot_clip, CasterClip, Cutout};
 #[cfg(test)]
 pub(crate) use layouts::{caster_entries, light_entries};
+pub(crate) use maps::Casting;
 pub(crate) use setup::{depth_pipeline, lazy_depth_pipeline};
 #[cfg(test)]
 pub(crate) use statics::statics_key;
@@ -34,6 +36,10 @@ pub(crate) use uniform::CascadeUniform;
 const LIGHT_SPACE_STRIDE: u64 = 256;
 
 pub struct ShadowRenderer {
+    device: wgpu::Device,
+    settled: Option<rusty_scene::SceneId>,
+    /// By `Renderer::shadow_bind_group`.
+    bound: [wgpu::TextureView; 2],
     static_texture: wgpu::Texture,
     active_texture: wgpu::Texture,
     static_layers: Vec<wgpu::TextureView>,
@@ -79,7 +85,7 @@ impl ShadowRenderer {
         [shader, atlas_shader]: [&wgpu::ShaderModule; 2],
         material_layout: &wgpu::BindGroupLayout,
     ) -> Self {
-        let textures = Self::create_depth_textures(device);
+        let textures = Self::create_depth_textures(device, maps::STAND_IN);
         let sampler = Self::create_sampler(device);
 
         let light_space_buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -106,6 +112,9 @@ impl ShadowRenderer {
         let atlas = ShadowAtlas::new(device, atlas_layouts, &time_buffer, atlas_shader);
 
         Self {
+            device: device.clone(),
+            settled: None,
+            bound: [textures.active_view.clone(), atlas.view.clone()],
             static_texture: textures.static_texture,
             active_texture: textures.active_texture,
             static_layers: textures.static_layers,
@@ -212,6 +221,9 @@ impl ShadowRenderer {
             );
         }
         self.cascades = cascades;
+        if !self.cascades.is_empty() {
+            self.hold_cascades(true);
+        }
     }
 }
 
@@ -239,5 +251,9 @@ pub(super) mod contact_tests;
 mod live_sun_tests;
 #[cfg(test)]
 mod mapped_cutout_tests;
+#[cfg(test)]
+mod maps_gpu_tests;
+#[cfg(test)]
+mod maps_load_gpu_tests;
 #[cfg(test)]
 mod mirror_tests;
