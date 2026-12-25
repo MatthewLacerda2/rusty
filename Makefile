@@ -289,6 +289,8 @@ ADAPTER ?= $(if $(wildcard /usr/share/vulkan/icd.d/lvp_icd*.json),llvmpipe,)
 GPU_TESTS := -E 'group(gpu*)'
 # PR=<n> runs them on that pull request's head merged with main, in the one tree
 # `test-gpu` under .claude/worktrees/ (`.github/scripts/pr-tree.py`, `bench/gpu_tree.py`),
+# PRS="<a> <b>" runs several heads on one tree in one run (`bench/gpu_share.py`); POST=1 posts
+# each green one's `Done:` comment.
 # built into its own target/ (CARGO_TARGET_DIR set to it, so neither an exported shared dir
 # nor a cargo config runs another tree's tests). A green run deletes that tree's
 # target/debug (the dev build is about 14 GiB; a warm one saves under 4 minutes); a red one
@@ -297,8 +299,8 @@ GPU_TESTS := -E 'group(gpu*)'
 # (an empty one is the machine's own GPU) runs the `desktop` nextest profile: four GPU tests at once where lavapipe's CI gets two
 # (.config/nextest.toml; docs/testing.md, *Concurrency is capped*).
 GPU_PROFILE := $(if $(filter llvmpipe lavapipe,$(ADAPTER)),, --profile desktop)
-test-gpu: ## The GPU tests alone (the dev feature set's), on ADAPTER (lavapipe when installed; a hardware one runs 4 at once). PR=<n> on a PR's head merged with main; FILTER='<nextest filter>'
-	$(if $(PR),python3 .github/scripts/pr-tree.py $(PR) -- )env RUSTY_REQUIRE_GPU=1 WGPU_ADAPTER_NAME='$(ADAPTER)' $(TEST)$(GPU_PROFILE) --features dev $(if $(FILTER),-E '$(FILTER)',$(GPU_TESTS))
+test-gpu: ## The GPU tests alone (the dev feature set's), on ADAPTER (lavapipe when installed; a hardware one runs 4 at once). PR=<n> on a PR's head merged with main (PRS="a b" several in one run, POST=1 answers); FILTER='<nextest filter>'
+	$(if $(PR),$(if $(PRS),$(error give PR= or PRS=, not both)))$(if $(POST),$(if $(PRS),,$(error POST=1 goes with PRS=)))$(if $(PR),python3 .github/scripts/pr-tree.py $(PR) -- )$(if $(PRS),python3 .github/scripts/pr-tree.py --shared $(if $(filter 1,$(POST)),--post )$(PRS) -- )env RUSTY_REQUIRE_GPU=1 WGPU_ADAPTER_NAME='$(ADAPTER)' $(TEST)$(GPU_PROFILE) --features dev $(if $(FILTER),-E '$(FILTER)',$(GPU_TESTS))
 
 # Fresh proptest seeds, as the scheduled ci run draws (#1852): a signal, never a gate. A case
 # it finds is written to proptest-regressions/ and committed with its fix
