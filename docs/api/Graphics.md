@@ -754,7 +754,8 @@ instead of walking the tree in the shader: the same hits, culled face by face as
 draws, with nothing to set. `Debug.Stats` `ray_tree_hardware` says which one runs, and `make
 bench-scenes SET=render.hardware_rays=false` measures the shader's walk; in a running dev
 build `Debug.SetHardwareRays(false)` swaps to it (`Debug.md`). A mesh's hardware structure is built once with its
-tree; a moving object rebuilds only the movers' small one. If the driver fails to make them,
+tree and shrunk to the size it needs over the next frames, with the same hits; a moving object
+rebuilds only the movers' small one. If the driver fails to make them,
 the shader walks from then on, said once on the console. Its cost is `Debug.Stats().gpu_passes` `ssr_rays` and its texels
 `ssr_ray_texels`; a load whose volume traces `"Mixed"` builds the trees of the meshes a
 ray may hit in its warm-up. Nothing of it exists under `"RayMarching"`.

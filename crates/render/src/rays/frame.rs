@@ -25,6 +25,7 @@ impl Renderer {
     pub(crate) fn take_rays(&mut self, scene: &Scene, moving: Option<u32>) -> Option<Taken> {
         self.refresh_rays(scene.id(), scene)?;
         self.refresh_moving(scene.id(), scene, moving)?;
+        self.compact_rays(scene.id())?;
         let tree = &mut self.retained.scene_mut(scene.id())?.rays;
         tree.held = true;
         if tree.refused() {

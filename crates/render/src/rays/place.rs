@@ -66,6 +66,17 @@ impl GpuTree {
         self.build(gpu, &[], (Top::Statics, &statics.places))
     }
 
+    /// A step towards smaller structures; `None` when it must go whole.
+    pub(super) fn compact(&mut self, gpu: Gpu) -> Option<()> {
+        let Some(mut held) = self.hardware.take() else {
+            return Some(());
+        };
+        let stepped = held.compact((gpu.0, gpu.1), &self.roots);
+        gpu.2.held(stepped)?;
+        self.hardware = Some(held);
+        Some(())
+    }
+
     fn write_nodes(&self, queue: &wgpu::Queue, at: u32, nodes: &[Node]) {
         if self.path() == Path::Shader {
             write(queue, &self.nodes, at, nodes);
