@@ -1075,9 +1075,11 @@ runs go behind a `--param`.
 **Re-measuring the budget:** every test game's test prints its line in each log, passing
 too (`<game>: game --test used … s of CPU … N yardsticks of … s (… slices …)`), so
 `cargo nextest run --locked --features dev -E 'test(/test_games::/)'` locally, or any
-CI log, gives each game's count. The bar sits above the heaviest game's count across
-the machines measured, and under twice the lowest machine's count, so a game that
-doubles its work fails on every one.
+CI log, gives each game's count. The bar is placed by the heaviest game: about twice its
+highest container count, so that count times the 1.6 a CI runner has read still lands under
+the 90% that warns. It catches a game that grows past it, not every doubling: `grove`
+reads 432 to 504 in a container, so doubled it reads 864 to 1,008, which passes unwarned
+on one run and fails on another, and a lighter game has more room still.
 
 **Adding a game** is adding its folder and its line in the sorted `games!` list of
 `tests/gpu/test_games/mod.rs`; a folder with no line fails that file's check, naming it:
