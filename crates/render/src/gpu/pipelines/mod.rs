@@ -58,7 +58,7 @@ pub(crate) fn create_pipelines(
     let (render_layout, line_layout) = create_pipeline_layouts(device, groups);
     let set = SpecSet::new(device, shader, format, &render_layout);
     ForwardPipelines {
-        forward: FacedPipeline::eager(|f| set.lazy(forward_spec().facing(f))),
+        forward: set.faced(forward_spec()),
         velocity: VelocityPipelines::new(|surface| set.faced(velocity_spec(surface))),
         transparent: TransparentPipelines::new(
             |blend, reactive| set.faced(transparent_spec(blend, reactive)),

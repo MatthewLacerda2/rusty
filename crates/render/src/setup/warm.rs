@@ -21,7 +21,7 @@ impl Renderer {
     }
 
     pub(crate) fn lazy_pipelines(&self, editor_overlays: bool) -> Vec<&LazyPipeline> {
-        let mut all: Vec<&LazyPipeline> = self.render_pipeline.twins().collect();
+        let mut all: Vec<&LazyPipeline> = self.render_pipeline.lazies().collect();
         all.extend(self.prepass_pipeline.twins());
         all.extend(self.primed_pipelines.lazies());
         all.extend(self.transparent_pipelines.lazies());

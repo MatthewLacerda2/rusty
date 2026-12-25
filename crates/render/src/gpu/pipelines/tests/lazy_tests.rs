@@ -86,7 +86,7 @@ fn gpu_warm_pipelines_builds_every_lazy_pipeline() {
             + (F + 2)
             + 2 * F
             + F
-            + 3 * (F - 1)
+            + (F + 2 * (F - 1))
             + 3
             + 3
             + 5
