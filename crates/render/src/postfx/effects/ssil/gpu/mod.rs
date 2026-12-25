@@ -1,6 +1,6 @@
 mod bounce;
 mod chain;
-mod highlight;
+mod highlight_tests;
 mod history;
 mod occlusion;
 mod orders;
