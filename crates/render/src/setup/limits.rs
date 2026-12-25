@@ -22,6 +22,9 @@ pub(crate) const SAMPLERS_PER_STAGE: u32 = 32;
 /// Storage buffers per stage: twice wgpu's default; lavapipe reports 48.
 pub(crate) const STORAGE_BUFFERS_PER_STAGE: u32 = 16;
 
+/// SSIL's gather writes 40.
+pub(crate) const COLOUR_BYTES_PER_SAMPLE: u32 = 40;
+
 /// `wanted` where had, and the floors.
 pub(crate) fn descriptor(
     adapter: &wgpu::Adapter,
@@ -66,12 +69,15 @@ fn device_limits(features: wgpu::Features) -> wgpu::Limits {
         max_storage_buffers_per_shader_stage: defaults
             .max_storage_buffers_per_shader_stage
             .max(STORAGE_BUFFERS_PER_STAGE),
+        max_color_attachment_bytes_per_sample: defaults
+            .max_color_attachment_bytes_per_sample
+            .max(COLOUR_BYTES_PER_SAMPLE),
         ..defaults
     }
 }
 
-/// A lightmap bake's: the engine's, with storage buffers as large as the adapter takes, since a
-/// level's triangles pass wgpu's default 128 MiB.
+/// A lightmap bake's: storage buffers as large as the adapter takes, since a level's
+/// triangles pass wgpu's default 128 MiB.
 #[cfg(feature = "dev")]
 pub(crate) fn bake_limits(adapter: &wgpu::Limits) -> wgpu::Limits {
     wgpu::Limits {
@@ -98,6 +104,7 @@ mod tests {
             max_sampled_textures_per_shader_stage: 25,
             max_samplers_per_shader_stage: 32,
             max_storage_buffers_per_shader_stage: 16,
+            max_color_attachment_bytes_per_sample: 40,
             ..wgpu::Limits::default()
         };
         assert_eq!(limits, raised);

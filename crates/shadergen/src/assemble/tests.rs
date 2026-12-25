@@ -98,4 +98,5 @@ fn a_scaled_block_s_reflection_factor_runs_once() {
     );
     assert!(wgsl.contains("ssr_surface::scale(ssr_texels, fold_factor_0)"));
     assert!(wgsl.contains("ssil_realtime *= fold_factor_0;"));
+    assert!(wgsl.contains("ssil_response *= fold_factor_0;"));
 }

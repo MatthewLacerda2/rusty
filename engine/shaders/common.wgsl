@@ -40,7 +40,7 @@ struct CameraUniforms {
     inv_view_proj: mat4x4<f32>,
     // x steps, y step length, z minimum smoothness, w fade-in smoothness; 0 without.
     ssr: vec4<f32>,
-    // Flags: x SSIL, y the surface cache.
+    // Flags: x SSIL, y the surface cache, z more bounces.
     ssil: vec4<f32>,
     // x: log2(scene/output); y: dither shift.
     lod: vec4<f32>,
