@@ -16,7 +16,7 @@ const UPGRADES_PER_FRAME: usize = 2;
 /// Reads in flight at once: a camera cut queues only what the next frames install.
 pub(super) const IN_FLIGHT: usize = 4;
 
-type Job = (MapRef, TextureKind, u32);
+pub(super) type Job = (MapRef, TextureKind, u32);
 pub(super) type Done = (MapRef, u32, Option<Decoded>);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -220,6 +220,14 @@ impl crate::Renderer {
         let mut reads = Reads::new(self.device.features());
         reads.jobs = None;
         self.streaming.reads = Some(reads);
+    }
+
+    pub(super) fn hold_reads(&mut self) -> Receiver<Job> {
+        let (tx, held) = channel();
+        let mut reads = Reads::new(self.device.features());
+        reads.jobs = Some(tx);
+        self.streaming.reads = Some(reads);
+        held
     }
 
     pub(crate) fn stream_down(&mut self, map: &MapRef, by: u32) {

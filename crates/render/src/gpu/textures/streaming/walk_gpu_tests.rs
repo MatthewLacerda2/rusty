@@ -2,7 +2,7 @@
 
 use glam::Vec3;
 
-use super::gpu_tests::{boxes, dropped, gradient};
+use super::gpu_tests::{boxes, draw, dropped, gradient, settle};
 use super::StreamCounts;
 use crate::{RenderView, OFFSCREEN_FORMAT};
 use rusty_asset::MapRef;
@@ -63,4 +63,22 @@ fn gpu_a_walk_streams_and_draws_what_a_list_made_every_frame_does() {
         assert!(counts.shrinks > 0 && counts.reads > 0, "{counts:?}");
         eprintln!("[stream] {budget_mb} MB: {last:?} {counts:?}");
     }
+}
+
+#[test]
+fn gpu_a_read_asked_over_a_still_scene_holds_its_room_from_the_next_frame() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+        return;
+    };
+    r.stream_textures(true);
+    let map = gradient("walk_coming", 64);
+    let scene = boxes(&[(&map, 2.0)]);
+    settle(&mut r, &scene, RES, &[&map]);
+    let held = r.hold_reads();
+    r.stream_down(&map, 2);
+    draw(&mut r, &scene, RES);
+    let (_, _, skip) = held.try_recv().expect("its levels asked for");
+    draw(&mut r, &scene, RES);
+    assert_eq!(r.streaming.list.candidates[0].coming, Some(skip));
+    assert!(held.try_recv().is_err(), "asked once");
 }
