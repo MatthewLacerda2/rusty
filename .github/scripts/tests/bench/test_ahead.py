@@ -53,6 +53,7 @@ class Ahead(unittest.TestCase):
         self.assertEqual(code, 0, said)
         self.assertEqual(fake.builds(), ["bench-main", "pr-7-head"])
         self.assertEqual([e[0] for e in fake.log if e[0] in ("run", "ask")], [])
+        self.assertFalse((fake.root / "out/bench/ab/pr-7/table.md").exists(), "no table of no legs")
         self.assertEqual({jobs for jobs, _ in fake.seen}, {8}, "half the cores")
         self.assertTrue(all(refuse.only_builds(holder) for _, holder in fake.seen), fake.seen)
 
