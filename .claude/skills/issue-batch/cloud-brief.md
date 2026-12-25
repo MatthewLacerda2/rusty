@@ -177,6 +177,11 @@ What cloud coders' run logs taught; each one cost a coder real time.
   A red CI shard `build-test (dev, k/4)` is parts `dev<k>` and `dev<k+4>`
   (`make test PART=<part>`). A part that warns it took over 420 s gets a line in the PR.
   After an edit, one call per step is enough.
+- **Edit and test one crate with `make loop`**, not a bare `cargo nextest run`:
+  `make loop CRATE=rusty-render ARGS='--features dev <filter>'` rebuilds after an edit
+  several times faster. Before its first call, build the crate once with plain
+  `cargo nextest run -p <crate> --no-run` (same features), which the shared cache
+  serves (`docs/testing.md`, *The edit loop*). Gates run as below, never through it.
 - **Run each heavy gate once, into a log, then grep it**:
   `make gates STEP=test-dev1 > target/test-dev1.log 2>&1; echo exit=$?`, then `grep` the log for what
   failed. Re-running a gate to see a different slice of its output pays the
