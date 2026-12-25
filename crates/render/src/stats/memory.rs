@@ -34,3 +34,23 @@ pub fn return_large_frees() {
         unsafe { mallopt(M_MMAP_THRESHOLD, 128 << 10) };
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn gpu_a_renderer_leaves_little_of_its_blocks_empty() {
+        let Some(mut r) = crate::test_gpu::headless_or_skip(64, 64) else {
+            return;
+        };
+        let mut view = crate::RenderView::offscreen(&r.device, crate::OFFSCREEN_FORMAT, 64, 64);
+        let camera = rusty_scene::Camera::new(glam::Vec3::ZERO, -90.0, 0.0);
+        let out = view.color_target_view().unwrap();
+        r.render(&mut view, &rusty_scene::Scene::new(), &camera, &out, false);
+        let memory = super::gpu_memory(&r.device).expect("Vulkan reports");
+        let mib = |bytes: u64| bytes >> 20;
+        let used = memory.allocated.expect("the report counts it");
+        let spare = mib(memory.bytes - used);
+        eprintln!("reserved {} MiB, used {}", mib(memory.bytes), mib(used));
+        assert!(spare < 64, "{spare} MiB spare");
+    }
+}
