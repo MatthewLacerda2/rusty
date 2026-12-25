@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::postfx::effects::surface_cache::lamps::{glows, Lamp};
-use rusty_components::{LightMode, MaterialAsset, MaterialComponent, RenderMode};
+use rusty_components::{LightMode, MaterialAsset, MaterialComponent, RenderMode, ShadowCasting};
 
 fn listed(r: &mut Renderer, scene: &Scene) -> Vec<Lamp> {
     r.extract_scene(scene);
@@ -28,7 +28,9 @@ fn gpu_only_a_glow_a_ray_can_meet_is_aimed_at() {
     let Some(mut r) = renderer() else {
         return;
     };
-    let names = ["bulb", "tube", "grate", "lamp", "bush", "mover", "layer"];
+    let names = [
+        "bulb", "tube", "grate", "lamp", "bush", "mover", "layer", "hull",
+    ];
     let (mut scene, ids) = row(&names);
     scene.materials.get_mut("tube").unwrap().render_mode = RenderMode::Transparent;
     scene.materials.get_mut("grate").unwrap().render_mode = RenderMode::Cutout;
@@ -37,6 +39,7 @@ fn gpu_only_a_glow_a_ray_can_meet_is_aimed_at() {
     scene.world.mesh_mut(ids[4]).unwrap().ray_mesh = Some("Sphere".into());
     scene.world.set_static(ids[5], false);
     scene.world.set_layer(ids[6], 5);
+    scene.world.mesh_mut(ids[7]).unwrap().cast_shadows = ShadowCasting::ShadowsOnly;
     let cam = scene.find_entity_by_name("Camera").unwrap();
     scene.world.camera_mut(cam).unwrap().culling_mask = !(1 << 5);
     let at = listed(&mut r, &scene);

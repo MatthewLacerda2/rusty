@@ -52,3 +52,37 @@ fn gpu_the_sun_lights_a_room_through_a_roof_that_casts_none() {
     eprintln!("[surface cache] the sun through a roof casting none {off}, casting {on}");
     assert!(off > 0.05 && on < 0.01 * off, "{off} and {on}");
 }
+
+/// A detailed roof casting none and the simple shape that casts for it: the sun and a lamp
+/// above both.
+#[test]
+fn gpu_no_light_comes_through_a_roof_whose_stand_in_casts_for_it() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let mut lit = |sunny: bool, stand_in: bool| {
+        let mut scene = closed(0.0, ROOM, [0.5; 3]);
+        if sunny {
+            sun(&mut scene, Vec3::NEG_Y);
+        } else {
+            let lamp = ssil::lamp(&mut scene, Vec3::new(0.0, 5.0, 0.0), 40.0);
+            let mut lamp = scene.world.light_mut(lamp).unwrap();
+            (lamp.range, lamp.cast_shadows) = (12.0, true);
+        }
+        let roof = scene.find_entity_by_name("y hi").unwrap();
+        scene.world.mesh_mut(roof).unwrap().cast_shadows = ShadowCasting::Off;
+        if stand_in {
+            let over = (Vec3::new(0.0, 3.5, 0.0), Vec3::new(7.0, 0.2, 7.0));
+            let id = ssil::block(&mut scene, "stand-in", over, BLACK);
+            scene.world.mesh_mut(id).unwrap().cast_shadows = ShadowCasting::ShadowsOnly;
+        }
+        settled(&mut r, &scene)
+    };
+    for sunny in [true, false] {
+        let [open, shut] = [false, true].map(|stand_in| lit(sunny, stand_in));
+        eprintln!(
+            "[surface cache] sun {sunny}: through the roof {open}, its stand-in over it {shut}"
+        );
+        assert!(open > 0.05 && shut < 0.01 * open, "{open} and {shut}");
+    }
+}

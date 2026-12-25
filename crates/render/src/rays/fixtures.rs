@@ -123,6 +123,7 @@ impl Fixture {
                 slot,
                 faces: vec![o.face],
                 casts: o.casts,
+                seen: true,
             })
             .collect();
         let meshes = trees.iter().enumerate();

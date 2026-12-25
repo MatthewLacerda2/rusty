@@ -3,7 +3,7 @@
 use glam::{Vec3, Vec4};
 
 use super::build::{Node, STACK};
-use super::top::{face, Instance, Packed, CASTS_NONE, MORE, NONE};
+use super::top::{face, Instance, Packed, CASTS_NONE, MORE, NONE, UNSEEN};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Hit {
@@ -87,8 +87,8 @@ struct Walk {
     sp: usize,
     base: usize,
     inst: Option<Instance>,
-    /// A shadow ray.
-    any: bool,
+    /// What it does not meet: [`UNSEEN`], or a shadow ray's [`CASTS_NONE`].
+    passes: u32,
 }
 
 impl Walk {
@@ -128,7 +128,7 @@ impl Walk {
                 if at.runs & MORE != 0 {
                     self.push((k + 1) | ENTER);
                 }
-                if self.any && at.runs & CASTS_NONE != 0 {
+                if at.runs & self.passes != 0 {
                     continue;
                 }
                 (self.base, self.ray, e) = (self.sp, local(&at, o, d), at.root);
@@ -153,7 +153,7 @@ fn walk(p: &Packed, (o, d, t_max): (Vec3, Vec3, f32), any: bool, c: &mut Counts)
         sp: 0,
         base: 0,
         inst: None,
-        any,
+        passes: if any { CASTS_NONE } else { UNSEEN },
     };
     if p.header.moving != NONE {
         w.push(p.header.moving);
@@ -198,7 +198,7 @@ fn leaf_tri(
 ) -> Option<Hit> {
     let t = &p.tris[k as usize];
     c.tris += 1;
-    let code = match t.run() < (inst.runs & !(MORE | CASTS_NONE)) {
+    let code = match t.run() < (inst.runs & !(MORE | CASTS_NONE | UNSEEN)) {
         true => p.faces[(inst.faces + t.run()) as usize],
         false => face::SKIP,
     };

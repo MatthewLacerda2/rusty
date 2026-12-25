@@ -7,8 +7,9 @@ enable wgpu_ray_query;
 #import rt::tree::{rt_header, rt_tris, rt_instances, rt_faces}
 #import rt::tree::{RT_NONE, RT_RUNS, RT_FRONT, RT_BACK, RT_LOW}
 
-// `rays::hardware::CASTS`: the instances a shadow ray meets.
+// `rays::hardware`'s `CASTS` and `SEEN`: the instances a shadow ray meets, and any other.
 const RT_CASTS: u32 = 1u;
+const RT_SEEN: u32 = 2u;
 
 @group(3) @binding(6) var rt_statics: acceleration_structure;
 @group(3) @binding(7) var rt_movers: acceleration_structure;
@@ -36,7 +37,7 @@ fn rt_draws(first: u32, hit: RayIntersection) -> bool {
 // not drawn from its side does the ray run again, each triangle asked about in turn.
 fn rt_query_in(top: acceleration_structure, first: u32, o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> RtFound {
     let ends = select(RAY_FLAG_NONE, RAY_FLAG_TERMINATE_ON_FIRST_HIT, any);
-    let meets = select(0xffu, RT_CASTS, any);
+    let meets = select(RT_SEEN, RT_CASTS, any);
     var query: ray_query;
     rayQueryInitialize(&query, top, RayDesc(RAY_FLAG_FORCE_OPAQUE | ends, meets, 0.0, t_max, o, d));
     while rayQueryProceed(&query) {}

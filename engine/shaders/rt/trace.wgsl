@@ -5,7 +5,7 @@
 // queries (`rt::query`). The tests hold the three equal.
 
 #import rt::tree::{RtTri, RtNode, RtInstance, rt_header, rt_nodes, rt_tris, rt_uvs, rt_instances, rt_faces}
-#import rt::tree::{RT_NONE, RT_MORE, RT_CASTS_NONE, RT_RUNS, RT_FRONT, RT_BACK, RT_STANDS_IN, RT_RECORD_SHIFT, RT_COLOR_SHIFT, RT_LOW}
+#import rt::tree::{RT_NONE, RT_MORE, RT_CASTS_NONE, RT_UNSEEN, RT_RUNS, RT_FRONT, RT_BACK, RT_STANDS_IN, RT_RECORD_SHIFT, RT_COLOR_SHIFT, RT_LOW}
 #ifdef HARDWARE_RAYS
 #import rt::query::rt_query
 #endif
@@ -90,6 +90,7 @@ fn rt_local(inst: RtInstance, o: vec3<f32>, d: vec3<f32>) -> RtRay {
 // the bottom. A popped node is tested again. `any`: a shadow ray.
 fn rt_walk(o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
     var hit = Hit(t_max, RT_NONE, RT_NONE, vec2<f32>(0.0), RT_NONE);
+    let passes = select(RT_UNSEEN, RT_CASTS_NONE, any);
     let world = rt_ray(o, d);
     var ray = world;
     var stack: array<u32, RT_STACK>;
@@ -125,7 +126,7 @@ fn rt_walk(o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
                     stack[sp] = (inst + 1u) | RT_ENTER;
                     sp += 1u;
                 }
-                if any && (at.runs & RT_CASTS_NONE) != 0u {
+                if (at.runs & passes) != 0u {
                     inst = RT_NONE;
                     continue;
                 }
@@ -182,7 +183,8 @@ fn rt_walk(o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
 }
 #endif
 
-// The closest surface along `dir` before `t_max` (world units of `dir`'s length).
+// The closest surface along `dir` before `t_max` (world units of `dir`'s length), no
+// `"ShadowsOnly"` one.
 fn trace_closest(origin: vec3<f32>, dir: vec3<f32>, t_max: f32) -> Hit {
     return rt_walk(origin, dir, t_max, false);
 }
