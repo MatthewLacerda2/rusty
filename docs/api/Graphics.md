@@ -357,8 +357,8 @@ sum, so a bounce more costs texture reads and memory, not another chain of passe
 1.5 × `radius` from the last surface, and only surfaces on screen take part. The light
 takes a frame per bounce to build up, and is gone within one frame more than the count
 after its lamp goes out. A changed count keeps the history, so it never flashes. The count
-is the scene's own, in no quality preset. It has no `Graphics` function or Inspector row
-yet: it is set in the scene file.
+is the scene's own, in no quality preset. The Inspector's *Bounces* row and
+`Graphics.SetSsilBounces` set it too, and the scene file keeps it.
 
 **It never gathers light a bake already bounced.** What the first bounce reads of each pixel
 is the share of its colour that is the direct light of lights **no lightmap bake took
