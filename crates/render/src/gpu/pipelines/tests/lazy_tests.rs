@@ -125,6 +125,12 @@ fn gpu_warm_pipelines_builds_every_lazy_pipeline() {
         "a game warms no overlays"
     );
 
+    // Unprimed, so it draws with the plain forward pipeline.
+    renderer.depth_priming = false;
+    draw(&mut renderer, &box_scene(RenderMode::Opaque), false);
+    let ops = renderer.frame_counters.ops;
+    assert_eq!(ops.pipelines_built, 0, "a window's first frame builds none");
+
     renderer.warm_pipelines(true);
     assert!(renderer.lazy_pipelines(true).iter().all(|p| p.is_built()));
 }
