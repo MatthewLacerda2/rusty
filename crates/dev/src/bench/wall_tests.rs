@@ -26,8 +26,18 @@ fn gpu_wall_ms_holds_the_ticks_the_renderers_and_the_gpus_time_each_frame() {
         return;
     }
     let frame = samples.values("frame_ms");
-    let renderer = samples.values("renderer_ms");
+    let renderer = samples.values("renderer_raw_ms");
     assert_eq!((wall.len(), renderer.len(), frame.len()), (4, 4, 4));
+    let scaled = samples.values("renderer_ms");
+    let clock = samples.values("renderer_clock_pct");
+    assert_eq!(
+        (scaled.len(), clock.len()),
+        (4, 4),
+        "the draw's clock is read"
+    );
+    for i in 0..4 {
+        assert!((scaled[i] - renderer[i] * clock[i] / 100.0).abs() < 1e-9);
+    }
     let gpu = samples.values("gpu_raw_ms");
     let outside = ["tick_outside_ms", "draw_outside_ms"].map(|k| samples.values(k));
     for (i, &w) in wall.iter().enumerate() {

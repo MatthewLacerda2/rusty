@@ -6,6 +6,7 @@ fn scene(wall_ms: f64) -> SceneReport {
     let rows = [
         ("frame_ms", 2.0),
         ("renderer_ms", 1.0),
+        ("renderer_raw_ms", 1.0),
         ("wall_ms", wall_ms),
     ];
     let view = Report {
