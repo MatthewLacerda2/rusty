@@ -97,7 +97,7 @@ fn gpu_warm_pipelines_builds_every_lazy_pipeline() {
             + (F + 2 * (F - 1))
             + 3
             + 3
-            + 5
+            + (rusty_components::Ssil::MAX_BOUNCES as usize + 5)
             + 4
             + 3
             + 9

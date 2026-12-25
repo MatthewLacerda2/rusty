@@ -349,8 +349,8 @@ lights directly passes light on, so a surface two hops from the lamp gets none o
 1, each bounce is gathered from the one before it as **last frame** left it, times what the
 surface there passes on: its diffuse colour, by the response and occlusion below and the
 fog in front of it. So a green floor turns the light it hands to the wall green, a metal or
-an unlit surface passes nothing on, and each bounce is dimmer than the last. Every bounce
-reads the same samples, and the blur, the accumulate and the upsample run once, on their
+an unlit surface passes nothing on, and no surface passes on more than reached it. Every
+bounce reads the same samples, and the blur, the accumulate and the upsample run once, on their
 sum, so a bounce more costs texture reads and memory, not another chain of passes.
 `intensity` scales that sum once: 2 doubles the light at any count. Each bounce reaches
 1.5 × `radius` from the last surface, and only surfaces on screen take part. The light
