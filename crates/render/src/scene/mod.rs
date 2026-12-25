@@ -252,7 +252,7 @@ impl RenderScene {
             .copied()
     }
 
-    fn users_of_name<'a>(&'a self, name: &str) -> impl Iterator<Item = u32> + 'a {
+    pub(crate) fn users_of_name<'a>(&'a self, name: &str) -> impl Iterator<Item = u32> + 'a {
         self.by_material.get(name).into_iter().flatten().copied()
     }
 

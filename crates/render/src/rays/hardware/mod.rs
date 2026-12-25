@@ -18,6 +18,9 @@ use rusty_components::mesh::MeshRevision;
 pub(crate) const FEATURE: wgpu::Features = wgpu::Features::EXPERIMENTAL_RAY_QUERY;
 /// The structures `rt::trace`'s group binds.
 pub(crate) const BOUND: u32 = 2;
+/// `rt/query.wgsl`'s `RT_CASTS` and `RT_SEEN`: what a shadow ray asks for, and others.
+const CASTS: u8 = 1;
+const SEEN: u8 = 2;
 const CORNER: u64 = std::mem::size_of::<Tri>() as u64 / 3;
 
 /// What answers `rt::trace`.
@@ -253,7 +256,8 @@ impl Structures {
                 let rows = p.world.transpose().to_cols_array();
                 let mut rows_3x4 = [0.0; 12];
                 rows_3x4.copy_from_slice(&rows[..12]);
-                Some(wgpu::TlasInstance::new(blas, rows_3x4, root.tri, 0xff))
+                let mask = (u8::from(p.casts) * CASTS) | (u8::from(p.seen) * SEEN);
+                Some(wgpu::TlasInstance::new(blas, rows_3x4, root.tri, mask))
             })
             .collect();
         let instances = instances.ok_or("a placed mesh has no structure")?;

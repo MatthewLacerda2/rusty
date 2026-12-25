@@ -17,7 +17,7 @@ use std::process::{Command, Output};
 use std::time::Duration;
 
 /// CPU budget of one game's `game --test`, in yardsticks. `lab`, the heaviest, reads
-/// 719 in a 4-vCPU container, so 1,000 is about 40% over it (`docs/testing.md`, *Test games*,
+/// 791 in a 4-vCPU container, so 1,000 is about 25% over it (`docs/testing.md`, *Test games*,
 /// says how to re-measure).
 const BUDGET: f64 = 1000.0;
 

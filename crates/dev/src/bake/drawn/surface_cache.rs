@@ -3,6 +3,7 @@
 use super::ssil::baked::bake;
 use glam::{Quat, Vec3};
 use rusty_components::{LightMode, Ssil};
+use rusty_render::test_gpu::hold_bounces;
 use rusty_render::test_gpu::ssil::{block, floor, patch, renderer, settled, FLOOR};
 use rusty_scene::create::{create_live_light, Primitive};
 use rusty_scene::Scene;
@@ -43,4 +44,22 @@ fn gpu_a_lightmapped_floor_draws_as_before_and_an_unbaked_prop_takes_the_cache()
     let [before, after] = [patch(&off, prop), patch(&on, prop)];
     eprintln!("[surface cache] the prop's top: {before:?} off, {after:?} on");
     assert_ne!(before, after, "the prop has no page");
+}
+
+/// All the prop sees has a page, which holds its bounces: the patches there add none.
+#[test]
+fn gpu_a_ray_that_lands_on_a_lightmap_reads_its_page_alone() {
+    let Some(mut r) = renderer() else { return };
+    let mut scene = lit();
+    cached(&mut scene, true);
+    let mut prop = |bounces| {
+        hold_bounces(bounces);
+        let shot = settled(&mut r, &scene, 80);
+        hold_bounces(3.0);
+        patch(&shot, Vec3::new(-1.0, 0.5, -4.6))
+    };
+    let (one, all) = (prop(1.0), prop(3.0));
+    eprintln!("[surface cache] the prop's face: {one:?} of one bounce, {all:?} of all");
+    assert!(one[0] > 0.0);
+    assert_eq!(one, all, "the page's bounces counted twice");
 }
