@@ -1,7 +1,8 @@
 use crate::test_gpu::ssil::{draw, eye, on, patch, patch_at, renderer, scene, view, FLOOR, LAMP};
 use rusty_components::Ssil;
 
-const FADE_FRAMES: u32 = 2;
+/// A share of the lit bounce.
+const GONE: f32 = 0.01;
 
 const CRAWL: f32 = 0.1;
 
@@ -10,28 +11,36 @@ fn bounce(on_frame: &[u8], off_frame: &[u8]) -> f32 {
 }
 
 #[test]
-fn gpu_a_light_switched_off_fades_within_two_frames() {
+fn gpu_a_light_switched_off_is_gone_a_frame_after_its_last_bounce() {
     let Some(mut r) = renderer() else { return };
-    let (mut lit, lamp) = scene(on(1.0), LAMP);
-    let (mut v, cam) = (view(&r), eye(0.0));
+    for bounces in [1, 3, 5] {
+        fades(&mut r, bounces);
+    }
+}
+
+fn fades(r: &mut crate::Renderer, bounces: u32) {
+    let ssil = Ssil { bounces, ..on(1.0) };
+    let (mut lit, lamp) = scene(ssil, LAMP);
+    let (mut v, cam) = (view(r), eye(0.0));
     let off_scene = |light| scene(Ssil::default(), light).0;
     let mut frame = Vec::new();
     for _ in 0..6 {
-        frame = draw(&mut r, &mut v, &lit, &cam);
+        frame = draw(r, &mut v, &lit, &cam);
     }
     let before = bounce(
         &frame,
-        &crate::test_gpu::ssil::settled(&mut r, &off_scene(LAMP), 1),
+        &crate::test_gpu::ssil::settled(r, &off_scene(LAMP), 1),
     );
     lit.world.light_mut(lamp).unwrap().intensity = 0.0;
-    for _ in 0..FADE_FRAMES {
-        frame = draw(&mut r, &mut v, &lit, &cam);
+    let frames = bounces + 1;
+    for _ in 0..frames {
+        frame = draw(r, &mut v, &lit, &cam);
     }
-    let dark = crate::test_gpu::ssil::settled(&mut r, &off_scene(0.0), 1);
+    let dark = crate::test_gpu::ssil::settled(r, &off_scene(0.0), 1);
     let after = bounce(&frame, &dark);
-    eprintln!("[ssil] bounce {before} lit, {after} {FADE_FRAMES} frames after");
+    eprintln!("[ssil] {bounces} bounces: {before} lit, {after} {frames} frames after");
     assert!(
-        before > 0.0 && after <= before * 0.1,
+        before > 0.0 && after <= before * GONE,
         "it fades, not sticks"
     );
 }

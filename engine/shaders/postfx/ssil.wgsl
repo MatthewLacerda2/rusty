@@ -1,13 +1,14 @@
-// Godot 4's SSIL: one bounce of last frame's realtime light for the forward pass's
-// indirect diffuse. `fs_source` is next frame's source: HDR colour times the bounce
-// share the opaque pass wrote in alpha, block-averaged; the sky and a NaN add nothing.
-// `fs_gather` reads the source through last frame's view-projection over a cosine-weighted
-// hemisphere (SSAO's), where the surfaces face each other and nothing on screen stands
-// between (`blocked`). Texel `t` is full-resolution pixel `t * step`.
+// Godot 4's SSIL. `fs_source` is next frame's source: HDR colour times the bounce share the
+// opaque pass wrote in alpha, block-averaged; the sky and a NaN add nothing. `fs_gather` reads
+// it through last frame's view-projection over SSAO's hemisphere, where the surfaces face each
+// other and nothing on screen stands between (`blocked`). Past one bounce, order `k` is last
+// frame's order `k - 1` times what the surface there passes on (`ssil_alpha`); all after the
+// gather sees the orders' sum. Texel `t` is full-resolution pixel `t * step`.
 
 #import fullscreen
 #import depth
 #import numeric::finite3
+#import lighting::ssil_alpha
 #import lighting::screen_space::{bilateral_blur, bilateral_upsample, hemisphere, ign, load_depth, normal_at, radius_in_pixels, screen_uv, slope_bias, tangents, View, view_depth, world_at, world_px}
 
 struct SsilParams {
@@ -31,11 +32,22 @@ var t_in: texture_2d<f32>;
 var t_prev: texture_2d<f32>;
 @group(0) @binding(4)
 var t_prev_normal: texture_2d<f32>;
+@group(0) @binding(5)
+var t_response: texture_2d<f32>;
+// Last frame's.
+@group(0) @binding(6)
+var t_order_1: texture_2d<f32>;
+@group(0) @binding(7)
+var t_order_2: texture_2d<f32>;
+@group(0) @binding(8)
+var t_order_3: texture_2d<f32>;
+@group(0) @binding(9)
+var t_order_4: texture_2d<f32>;
 
 const HISTORY: f32 = 0.9;
 // A share of the distance from the eye.
 const REJECT: f32 = 0.05;
-// The least cosine (about 25°) between a normal and its history's.
+// The least cosine (25°) between a normal and its history's.
 const REJECT_TURN: f32 = 0.9;
 // Shares of the point-to-sample segment.
 const OCCLUSION_TAPS: array<f32, 3> = array<f32, 3>(0.3, 0.5, 0.7);
@@ -49,8 +61,7 @@ fn view() -> View {
     return View(p.inv_view_proj, p.view_proj, p.camera_pos.xyz, p.camera_fwd.xyz);
 }
 
-// Black when a channel is not finite or past `Rgba16Float`'s range: no NaN or infinity
-// spreads.
+// Black past `Rgba16Float`'s range: no NaN or infinity spreads.
 fn finite(c: vec3<f32>) -> vec3<f32> {
     return select(vec3<f32>(0.0), c, finite3(c) && all(abs(c) <= vec3<f32>(65504.0)));
 }
@@ -81,6 +92,36 @@ fn fs_source(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     return vec4<f32>(sum / max(count, 1.0), 1.0);
 }
 
+struct Source {
+    @location(0) light: vec4<f32>,
+    @location(1) response: vec4<f32>,
+};
+
+@fragment
+fn fs_source_and_response(@builtin(position) frag: vec4<f32>) -> Source {
+    let step = i32(p.params.w);
+    let base = vec2<i32>(frag.xy) * step;
+    let last = vec2<i32>(textureDimensions(t_in)) - 1;
+    var light = vec3<f32>(0.0);
+    var response = vec3<f32>(0.0);
+    var count = 0.0;
+    for (var y = 0; y < step; y = y + 1) {
+        for (var x = 0; x < step; x = x + 1) {
+            let px = min(base + vec2<i32>(x, y), last);
+            if (depth::is_sky(load_depth(t_depth, px))) {
+                continue;
+            }
+            let c = textureLoad(t_in, px, 0);
+            let b = ssil_alpha::unpack(c.a);
+            light += finite(c.rgb * b.share);
+            response += b.response;
+            count += 1.0;
+        }
+    }
+    let texels = max(count, 1.0);
+    return Source(vec4<f32>(light / texels, 1.0), vec4<f32>(response / texels, 1.0));
+}
+
 // A pillar metres in front of the segment hides it from the eye, not from `P`: hence
 // `thickness`.
 fn blocked(v: View, P: vec3<f32>, Q: vec3<f32>, dims: vec2<f32>, bias: f32, thickness: f32) -> bool {
@@ -98,25 +139,35 @@ fn blocked(v: View, P: vec3<f32>, Q: vec3<f32>, dims: vec2<f32>, bias: f32, thic
     return false;
 }
 
-@fragment
-fn fs_gather(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
+fn last_order(k: u32, t: vec2<i32>) -> vec3<f32> {
+    switch k {
+        case 1u: { return finite(textureLoad(t_order_1, t, 0).rgb); }
+        case 2u: { return finite(textureLoad(t_order_2, t, 0).rgb); }
+        case 3u: { return finite(textureLoad(t_order_3, t, 0).rgb); }
+        default: { return finite(textureLoad(t_order_4, t, 0).rgb); }
+    }
+}
+
+const MAX_BOUNCES: u32 = 5u;
+
+fn gather(frag: vec4<f32>, bounces: u32) -> array<vec3<f32>, 5> {
+    var sums = array<vec3<f32>, 5>();
     let step = i32(p.params.w);
     let px = vec2<i32>(frag.xy) * step;
     let d = load_depth(t_depth, px);
     if (p.camera_fwd.w < 0.5 || depth::is_sky(d)) {
-        return vec4<f32>(0.0);
+        return sums;
     }
     let v = view();
     let P = world_at(t_depth, v, px, d);
     let N = normal_at(t_depth, v, px, P, step);
     if (dot(N, N) == 0.0) {
-        return vec4<f32>(0.0);
+        return sums;
     }
     let tb = tangents(N);
     let radius = p.params.x;
-    let n = u32(p.params.z);
-    // IGN's temporal offset (Jimenez 2014): a still pattern left blotches the blur could not
-    // remove.
+    let n = samples();
+    // IGN's temporal offset (Jimenez 2014): a still pattern left blotches.
     let turn = vec2<f32>(5.588238 * p.camera_pos.w);
     let rot = ign(frag.xy + turn) * 6.2831853;
     let jitter = ign(frag.yx + 17.0 + turn);
@@ -125,7 +176,6 @@ fn fs_gather(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let bias = slope_bias(v, P, N, radius, dims);
     // One pixel's depth step at the reach, not `slope_bias`: the taps sit in the open.
     let between = 0.02 * radius + radius / max(radius_in_pixels(v, P, radius, dims), 1e-3);
-    var sum = vec3<f32>(0.0);
     for (var i = 0u; i < n; i = i + 1u) {
         let s = fract(f32(i) * 0.7548777 + jitter);
         let S = P + N * (0.02 * radius) + hemisphere(i, n, rot, N, tb) * (radius * mix(0.1, 1.0, s));
@@ -149,10 +199,53 @@ fn fs_gather(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         if (!facing || reach <= 0.0 || was.x < 0.0 || blocked(v, P, Q, dims, between, radius)) {
             continue;
         }
-        let light = finite(textureLoad(t_in, vec2<i32>(was * source), 0).rgb);
-        sum += light * reach;
+        let at = vec2<i32>(was * source);
+        let light = finite(textureLoad(t_in, at, 0).rgb);
+        sums[0] += light * reach;
+        if (bounces > 1u) {
+            let passed = textureLoad(t_response, at, 0).rgb * reach;
+            for (var k = 1u; k < bounces; k = k + 1u) {
+                sums[k] += passed * last_order(k, at);
+            }
+        }
     }
-    return vec4<f32>(finite(sum * (p.params.y / f32(max(n, 1u)))), 1.0);
+    return sums;
+}
+
+fn samples() -> u32 {
+    return u32(p.params.z);
+}
+
+@fragment
+fn fs_gather(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
+    let first = gather(frag, 1u)[0];
+    return vec4<f32>(finite(first * (p.params.y / f32(max(samples(), 1u)))), 1.0);
+}
+
+struct Orders {
+    @location(0) sum: vec4<f32>,
+    @location(1) first: vec4<f32>,
+    @location(2) second: vec4<f32>,
+    @location(3) third: vec4<f32>,
+    @location(4) fourth: vec4<f32>,
+};
+
+@fragment
+fn fs_gather_orders(@builtin(position) frag: vec4<f32>) -> Orders {
+    let bounces = min(u32(p.prev_camera_pos.w), MAX_BOUNCES);
+    var orders = gather(frag, bounces);
+    var sum = vec3<f32>(0.0);
+    for (var k = 0u; k < bounces; k = k + 1u) {
+        orders[k] = finite(orders[k] / f32(max(samples(), 1u)));
+        sum += orders[k];
+    }
+    return Orders(
+        vec4<f32>(finite(sum * p.params.y), 1.0),
+        vec4<f32>(orders[0], 1.0),
+        vec4<f32>(orders[1], 1.0),
+        vec4<f32>(orders[2], 1.0),
+        vec4<f32>(orders[3], 1.0),
+    );
 }
 
 @fragment

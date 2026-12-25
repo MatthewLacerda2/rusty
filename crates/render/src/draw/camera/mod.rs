@@ -90,7 +90,8 @@ impl<'a> CameraCtx<'a> {
         });
         let volumetric = volumetric_fog::for_camera(shared.volumetric, idx == 0);
         let plan = volumetric.as_ref().map(|(plan, _)| plan);
-        let lit = [ssil.is_some(), surface_cache.is_some()];
+        let bounces = ssil.map_or(0, |s| s.plan.bounces);
+        let lit = [bounces > 0, surface_cache.is_some(), bounces > 1];
         let at = (idx, view_proj);
         let uniform = uniform(cam, stack, shared, at, (&clusters, march, plan, lit));
         Self {
@@ -124,15 +125,16 @@ impl<'a> CameraCtx<'a> {
     }
 }
 
-/// `lit`: whether SSIL's bounce and the surface cache light its opaque pass.
+/// `lit`: whether SSIL's bounce and the surface cache light its opaque pass, and whether SSIL
+/// bounces on.
 fn uniform(
     cam: &Camera,
     stack: &StackPass,
     shared: &StackShared,
     (idx, view_proj): (usize, glam::Mat4),
-    (clusters, ssr, plan, lit): (&ClusterGrid, [f32; 4], Option<&VolumetricPlan>, [bool; 2]),
+    (clusters, ssr, plan, lit): (&ClusterGrid, [f32; 4], Option<&VolumetricPlan>, [bool; 3]),
 ) -> CameraUniform {
-    let [ssil, surface_cache] = lit.map(|on| f32::from(u8::from(on)));
+    let [ssil, surface_cache, onward] = lit.map(|on| f32::from(u8::from(on)));
     let jitter = shared.taa.jitter;
     CameraUniform {
         view_proj: view_proj.to_cols_array(),
@@ -144,7 +146,7 @@ fn uniform(
         stack: [idx as f32, shared.prev_time, jitter.x, jitter.y],
         inv_view_proj: view_proj.inverse().to_cols_array(),
         ssr,
-        ssil: [ssil, surface_cache, 0.0, 0.0],
+        ssil: [ssil, surface_cache, onward, 0.0],
         lod: [shared.taa.mip_bias, shared.taa.pattern_shift, 0.0, 0.0],
         volumetric: VolumetricPlan::camera_slot(plan),
         view: [stack.view_mode.shader_id(), 0, 0, 0],

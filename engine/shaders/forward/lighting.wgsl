@@ -4,6 +4,7 @@
 #import common::{DecalSurface, PI, apply_decal}
 #import lighting::ambient::ambient_radiance
 #import lighting::sh::sh_basis
+#import lighting::ssil_alpha
 #import forward::proxy_volume::proxy_irradiance
 #import forward::transparent
 #import forward::bindings::{camera, cluster_lights, cluster_ranges, decals, lighting, objects, s_decal, t_ao, t_decal_color, t_decal_data, t_lightmaps, t_opaque, t_ssr_rays}
@@ -48,6 +49,9 @@ fn cached_light(frag: vec2<f32>) -> vec4<f32> {
 }
 
 var<private> ssil_realtime: vec3<f32>;
+// The share of the light reaching the surface that it passes on: its indirect diffuse's factor,
+// dimmed by the fog. Stays zero where unlit.
+var<private> ssil_response: vec3<f32>;
 
 fn lamp(N: vec3<f32>, V: vec3<f32>, L: vec3<f32>, front: vec3<f32>, back: vec3<f32>, F0: vec3<f32>, F90: f32, metallic: f32, roughness: f32, albedo: vec3<f32>, transmission: vec4<f32>, bounce_baked: f32) -> vec3<f32> {
     var c = calculate_pbr(N, V, L, front, F0, F90, metallic, roughness, albedo);
@@ -66,12 +70,17 @@ fn realtime_share(lit: vec3<f32>, realtime: vec3<f32>) -> f32 {
 }
 
 // Only a base camera's opaque pass running SSIL sets `camera.ssil.x`: it writes the realtime
-// share in alpha for SSIL's source, and translucents keep their blend alpha.
-fn with_ssil_share(c: vec4<f32>) -> vec4<f32> {
+// share in alpha for SSIL's source (packed with the response past one bounce), and translucents
+// keep their blend alpha.
+fn with_ssil_share(c: vec4<f32>, frag: vec2<f32>) -> vec4<f32> {
     if (camera.ssil.x <= 0.5) {
         return c;
     }
-    return vec4<f32>(c.rgb, realtime_share(c.rgb, ssil_realtime));
+    let share = realtime_share(c.rgb, ssil_realtime);
+    if (camera.ssil.z <= 0.5) {
+        return vec4<f32>(c.rgb, share);
+    }
+    return vec4<f32>(c.rgb, ssil_alpha::pack(ssil_alpha::Bounced(share, ssil_response), frag));
 }
 
 // Call before any per-pixel branch (derivatives); the sample then reads with

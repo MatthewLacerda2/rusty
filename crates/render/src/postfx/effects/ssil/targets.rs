@@ -1,4 +1,4 @@
-use super::pass::NORMAL_FORMAT;
+use super::pass::{MAX_KEPT, UNORM_FORMAT};
 use super::{Previous, SsilUniform};
 use crate::motion::HistoryKey;
 use crate::postfx::{PfxTarget, PostFx, HDR_FORMAT};
@@ -18,6 +18,10 @@ pub(crate) struct SsilTargets {
     pub(super) normals: [PfxTarget; 2],
     /// `None` at full resolution, where the forward pass reads the result itself.
     pub(super) full: Option<PfxTarget>,
+    /// Above one bounce (`fit_bounces`): what each source texel passes on.
+    pub(super) response: Option<PfxTarget>,
+    /// A pair per order but the last, ping-ponged by `current`.
+    pub(super) orders: Vec<[PfxTarget; 2]>,
     pub(super) uniform: wgpu::Buffer,
     pub(super) current: usize,
     pub(super) index: u32,
@@ -39,11 +43,13 @@ impl SsilTargets {
             blurred: make("SSIL Blurred"),
             results: [make("SSIL Result A"), make("SSIL Result B")],
             normals: [
-                PostFx::target(device, w, h, "SSIL Normals A", NORMAL_FORMAT),
-                PostFx::target(device, w, h, "SSIL Normals B", NORMAL_FORMAT),
+                PostFx::target(device, w, h, "SSIL Normals A", UNORM_FORMAT),
+                PostFx::target(device, w, h, "SSIL Normals B", UNORM_FORMAT),
             ],
             full: (divisor > 1)
                 .then(|| PostFx::target(device, width, height, "SSIL Full", HDR_FORMAT)),
+            response: None,
+            orders: Vec::new(),
             uniform: device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("SSIL Uniform"),
                 size: std::mem::size_of::<SsilUniform>() as u64,
@@ -54,6 +60,30 @@ impl SsilTargets {
             index: 0,
             history: None,
         }
+    }
+
+    /// Keeps the orders it holds, and a new one starts black: a changed count never flashes.
+    pub(super) fn fit_bounces(&mut self, device: &wgpu::Device, bounces: u32) {
+        let kept = bounces as usize - 1;
+        let (w, h) = self.raw_size();
+        let order = |label| PostFx::target(device, w, h, label, HDR_FORMAT);
+        let pair = || [order("SSIL Order A"), order("SSIL Order B")];
+        self.orders.resize_with(kept, pair);
+        if kept == 0 {
+            self.response = None;
+        } else if self.response.is_none() {
+            let make = || PostFx::target(device, w, h, "SSIL Response", UNORM_FORMAT);
+            self.response = Some(make());
+        }
+    }
+
+    /// Last frame's orders, `none` where the count keeps fewer.
+    pub(super) fn last_orders<'a>(
+        &'a self,
+        none: &'a wgpu::TextureView,
+    ) -> [&'a wgpu::TextureView; MAX_KEPT] {
+        let last = 1 - self.current;
+        std::array::from_fn(|k| self.orders.get(k).map_or(none, |o| &o[last].view))
     }
 
     pub(super) fn raw_size(&self) -> (u32, u32) {
@@ -109,6 +139,10 @@ impl PostFx {
             queue,
             t.full.as_ref().unwrap_or(&t.results[t.current]),
         )
+    }
+
+    pub(crate) fn ssil_orders(&self) -> usize {
+        self.targets.get::<SsilTargets>().expect("ran").orders.len()
     }
 
     pub(crate) fn ssil_accumulate(

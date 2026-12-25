@@ -16,6 +16,10 @@ pub fn set_radius(vc: &mut PostProcessingComponent, radius: f32) {
     vc.ssil.radius = clamped(radius, Ssil::MIN_RADIUS, Ssil::MAX_RADIUS);
 }
 
+pub fn set_bounces(vc: &mut PostProcessingComponent, bounces: u32) {
+    vc.ssil.bounces = bounces.clamp(1, Ssil::MAX_BOUNCES);
+}
+
 pub fn set_quality(vc: &mut PostProcessingComponent, quality: EffectQuality) {
     vc.ssil.quality = quality;
 }
@@ -34,6 +38,7 @@ pub const EFFECT: Effect = Effect {
         set_active(c, v.active);
         set_intensity(c, v.intensity);
         set_radius(c, v.radius);
+        set_bounces(c, v.bounces);
         set_quality(c, v.quality);
         set_samples(c, v.samples);
         set_resolution_divisor(c, v.resolution_divisor);

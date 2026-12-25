@@ -1,4 +1,4 @@
-//! Godot 4's SSIL (HDRP's SSGI in its cheap form): one bounce of the frame's realtime light off
+//! Godot 4's SSIL (HDRP's SSGI in its cheap form): the bounces of the frame's realtime light off
 //! on-screen surfaces. Off by default.
 
 use serde::{Deserialize, Serialize};
@@ -13,6 +13,8 @@ pub struct Ssil {
     pub intensity: f32,
     /// `0.1..=10` metres.
     pub radius: f32,
+    /// `1..=5`: how many surfaces light is followed off.
+    pub bounces: u32,
     pub quality: EffectQuality,
     pub samples: u32,
     pub resolution_divisor: u32,
@@ -22,6 +24,7 @@ impl Ssil {
     pub const MAX_INTENSITY: f32 = 4.0;
     pub const MIN_RADIUS: f32 = 0.1;
     pub const MAX_RADIUS: f32 = 10.0;
+    pub const MAX_BOUNCES: u32 = 5;
     pub const MAX_SAMPLES: u32 = 32;
 }
 
@@ -33,6 +36,7 @@ impl Default for Ssil {
             active: false,
             intensity: 1.0,
             radius: 2.0,
+            bounces: 3,
             quality: EffectQuality::Medium,
             samples: 8,
             resolution_divisor: 2,

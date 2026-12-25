@@ -1,4 +1,4 @@
-use super::pass::{Stage, StageInputs};
+use super::pass::{Stage, StageInputs, MAX_KEPT};
 use super::targets::{History, SsilTargets};
 use super::{Previous, SsilFrame};
 use crate::draw::camera::CameraCtx;
@@ -24,6 +24,7 @@ impl Renderer {
         if !t.matches(full, divisor) {
             *t = SsilTargets::new(device, full, divisor);
         }
+        t.fit_bounces(device, frame.plan.bounces);
         let kept = t.history.filter(|h| frame.key.continues(&h.key));
         let prev = kept.map(|h| h.camera.shifted(frame.key.moved_since(&h.key)));
         t.history = t.history.filter(|_| prev.is_some());
@@ -53,12 +54,17 @@ impl Renderer {
                 input,
                 prev,
                 prev_normal: last_normal,
+                response: t.response.as_ref().map_or(&t.source.view, |r| &r.view),
+                orders: t.last_orders(&t.source.view),
             };
             passes.record((device, encoder), stage, inputs, (targets, timer));
         };
         let (source, raw, blurred) = (&t.source.view, &t.raw.view, &t.blurred.view);
         let [result, last] = [&t.results[t.current].view, &t.results[1 - t.current].view];
-        stage(encoder, Stage::Gather, (source, source), &[raw]);
+        let orders = t.orders.iter().map(|o| &o[t.current].view);
+        let gathered: Vec<_> = std::iter::once(raw).chain(orders).collect();
+        let kept = t.orders.len();
+        stage(encoder, Stage::Gather { kept }, (source, source), &gathered);
         stage(encoder, Stage::Blur, (raw, raw), &[blurred]);
         stage(
             encoder,
@@ -83,10 +89,19 @@ impl Renderer {
                 input: scene,
                 prev: scene,
                 prev_normal: scene,
+                response: scene,
+                orders: [scene; MAX_KEPT],
             };
             let gpu = (&self.device, ctx.commands.encoder());
-            let target = (&[&t.source.view][..], &self.gpu_timer);
-            (self.post_passes.ssil).record(gpu, Stage::Source, inputs, target);
+            let (stage, targets) = match &t.response {
+                Some(response) => (
+                    Stage::SourceAndResponse,
+                    vec![&t.source.view, &response.view],
+                ),
+                None => (Stage::Source, vec![&t.source.view]),
+            };
+            let target = (&targets[..], &self.gpu_timer);
+            (self.post_passes.ssil).record(gpu, stage, inputs, target);
             let camera = Previous {
                 view_proj: frame.view_proj,
                 eye: frame.eye,
