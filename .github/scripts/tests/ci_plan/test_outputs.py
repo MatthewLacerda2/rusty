@@ -31,11 +31,25 @@ class Outputs(unittest.TestCase):
         self.assertFalse(any(l.startswith("skips rusty's GPU tests") for l in report))
         self.assertTrue(planned.parse(got["line"]).gpu)
 
-    def test_a_root_test_alone_skips_the_gpu_ones_and_says_so(self):
+    def test_a_root_test_alone_runs_by_name_and_says_so(self):
         got = decided("tests/tweens.rs")
+        self.assertNotIn("package(=rusty) |", got["dev"])
+        self.assertIn("runs rusty's tweens tests: tests/tweens.rs changed", got["report"])
+        self.assertEqual(planned.parse(got["line"]).tests, {"rusty::layout", "rusty::tweens"})
+
+    def test_a_crate_no_gpu_test_reaches_skips_them_and_says_so(self):
+        with mock.patch.object(ci_plan.gate_plan.gate_gpu, "reached", return_value={"rusty-render"}):
+            got = decided("crates/editor/src/lib.rs")
         self.assertIn("(package(=rusty) & not group(gpu*))", got["dev"])
         self.assertIn("skips rusty's GPU tests", got["report"])
         self.assertFalse(planned.parse(got["line"]).gpu)
+
+    def test_a_shader_runs_what_draws_it_and_skips_the_crates_that_cannot_see_it(self):
+        got = decided("engine/shaders/forward/bindings.wgsl")
+        record = planned.parse(got["line"])
+        self.assertEqual((record.crates, record.gpu), ({"rusty-render", "rusty-shadergen"}, True))
+        self.assertIn("package(=rusty-dev)", got["dev"])
+        self.assertIn("skips rusty-physics: ", got["report"])
 
     def test_every_crate_is_run_or_skipped_by_name(self):
         names = {p["name"] for p in ci_plan.gate_plan.metadata()}
@@ -57,7 +71,7 @@ class Outputs(unittest.TestCase):
         reader = ci_plan.gate_plan.gate_readers.Reader("tests/a.rs", "rusty", "a")
         p = ci_plan.Plan(readers=[reader], why={"tests/a.rs": "docs/x.md"})
         got = ci_plan.outputs(["docs/x.md"], p, ["rusty"], ci_plan.gate_run.current())
-        self.assertEqual((got["engine"], got["dev"], got["doctests"]), ("true", "(package(=rusty) & test(/^a::/))", "false"))
+        self.assertEqual((got["engine"], got["dev"], got["doctests"]), ("true", "(package(=rusty) & test(/^a(::|$)/))", "false"))
 
     def test_what_is_unknown_or_unplaceable_runs_everything(self):
         with mock.patch.object(ci_plan.gate_plan, "metadata", return_value="cargo metadata failed: x\ny"):

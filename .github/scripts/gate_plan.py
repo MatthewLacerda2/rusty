@@ -27,9 +27,11 @@ From the files the branch changes against its merge base with `origin/main`
   `-p <crate>` build is not the configuration `make test` builds: cargo unifies
   features only across the selected packages. The doctests run whole, for the same
   reason. The crate of a path is the deepest member directory `cargo metadata` lists
-  above it; the root package holds `src/` and `tests/`, so the integration binary
-  runs only when one of those changed, without its GPU tests when the change cannot
-  reach them (`gate_readers.skips_gpu`).
+  above it; the root package holds `src/`, so the whole integration binary runs only
+  when that changed.
+- **A shader, a test game, a test of the root package** (`engine/shaders/`, `games/`,
+  `tests/`) by what `gate_content.py` finds: the two crates a shader is the source of
+  and the tests that read it, the game's own play test, the test's own module.
 - **Markdown that code reads** (`ci.yml`'s `code` filter) runs the tests that read it,
   found in the sources (`gate_readers.py`).
 - **`doc`** when any `.rs` of the workspace changed; **`fuzz-check`** when the
@@ -40,7 +42,7 @@ workflow or action, `Cargo.lock`, a manifest (it moves features and dependencies
 across the graph), a build script, the toolchain or cargo/nextest config, any file
 under a `fixtures/` directory (tests of crates its path does not name read them),
 Markdown that code reads with no reader found or one in a shared test helper, any
-path outside a crate that no rule here names (`engine/`, `games/`: read by many
+path outside a crate that no rule here names (the rest of `engine/`: read by many
 crates), a tooling file a Rust test runs or reads, the plan's own code, and a
 `cargo metadata` that fails.
 
@@ -50,8 +52,7 @@ that depends on a changed one, the last look before `main`. A crate that names a
 changed one only for its tests (`[dev-dependencies]`) is run, and what depends on
 *it* is not: nothing of the change is in what it builds for others. The root package
 depends on every crate, so its integration tests run for any of them; its GPU tests
-only when a crate they reach changed, read from their sources (`gate_gpu.py`), or
-`tests/` did as above.
+only when a crate they reach changed, read from their sources (`gate_gpu.py`), or as above.
 Stdlib only.
 """
 
@@ -64,6 +65,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import fuzz_gate
+import gate_content
 import gate_gpu
 import gate_readers
 
@@ -80,7 +82,7 @@ FALLBACK = [
     ("Cargo.lock", "the lock moves every crate's dependencies"),
     ("**Cargo.toml", "a manifest moves features and dependencies across the graph"),
     ("rust-toolchain.toml", "the toolchain"),
-    (".cargo/**", "cargo's config"),
+    (".cargo/config*", "cargo's config"),
     (".config/**", "nextest's config"),
     ("fixtures/**", "fixtures are read by tests of crates the path does not name"),
     ("**/fixtures/**", "fixtures are read by tests of crates the path does not name"),
@@ -93,7 +95,7 @@ FALLBACK = [
     (".github/scripts/fuzz_gate.py", "it decides what runs"),
 ]
 # Paths whose every gate is in `quick-gates`; `tools/lint`'s `.rs` adds its clippy.
-QUICK_ONLY = [".github/scripts/**", "tools/**", ".claude/**", ".githooks/**", "rustfmt.toml", "fuzz/**"]
+QUICK_ONLY = [".cargo/mutants.toml", ".github/scripts/**", "tools/**", ".claude/**", ".githooks/**", "rustfmt.toml", "fuzz/**"]
 CLIPPY_ONLY = ["clippy.toml"]
 LINT = "tools/lint/"
 
@@ -223,7 +225,6 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
     read_md = code_read_markdown(ci_yml)
     crates: set[str] = set()
     found: set[gate_readers.Reader] = set()
-    root_changes: list[str] = []
     loaded = [sources] if sources is not None else []
 
     def all_sources() -> dict[str, str]:
@@ -257,12 +258,18 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
                 out.why.setdefault(r.file, path)
             continue
         rust = path.endswith(".rs")
-        if crate is not None:
+        placed = place(path, members, all_sources)
+        if placed is not None:
+            crates.update(gate_content.SHADER_CRATES if path.startswith(gate_content.SHADERS) else ())
+            out.clippy |= rust
+            out.doc |= rust
+            found.update(placed)
+            for r in placed:
+                out.why.setdefault(r.file, path)
+        elif crate is not None:
             crates.add(crate)
             out.clippy |= rust
             out.doc |= rust
-            if crate == ROOT_PACKAGE:
-                root_changes.append(path)
         elif any(matches(path, g) for g in QUICK_ONLY + CLIPPY_ONLY):
             out.clippy |= path in CLIPPY_ONLY
             out.lint_clippy |= rust and path.startswith(LINT)
@@ -277,14 +284,25 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
     embeds = {r.crate for r in found if r.module is None}
     out.changed = sorted(crates | embeds)
     out.crates = out.changed if uses is None else sorted(dependents(set(out.changed), uses))
-    out.root_skips_gpu = bool(root_changes) and gate_readers.skips_gpu(root_changes, all_sources())
     if uses is not None:
         engine = set(out.changed) - {ROOT_PACKAGE}
         reached = gate_gpu.reached(all_sources(), uses) if engine else set()
         untouched = ROOT_PACKAGE in out.crates and ROOT_PACKAGE not in out.changed
-        out.root_skips_gpu = ((untouched or out.root_skips_gpu) and ROOT_PACKAGE not in embeds
+        out.root_skips_gpu = (untouched and ROOT_PACKAGE not in embeds
                               and reached is not None and not engine & reached)
     return out
+
+
+def place(path: str, members: dict[str, str], sources) -> list[gate_readers.Reader] | None:
+    """The tests `gate_content` finds for a shader, a test game or a test of the root
+    package; `None` for any other path, or one it cannot place."""
+    if path.startswith(gate_content.SHADERS) and path.endswith(".wgsl"):
+        return gate_content.shaders(path, members, sources())
+    if path.startswith(gate_content.GAMES):
+        return gate_content.games(path, members, sources())
+    if path.startswith("tests/"):
+        return gate_content.suite(path, members, sources())
+    return None
 
 
 def metadata() -> list[dict] | str:

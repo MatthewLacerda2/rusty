@@ -61,7 +61,7 @@ def report(p: Plan, names: list[str]) -> str:
     """What runs and what is skipped, each with why."""
     said = [f"runs {c}: {'the diff changes it, or a page it reads' if c in p.changed else 'it depends on a crate the diff changes'}"
             for c in p.crates]
-    said += [f"runs {r.crate}'s {r.module}:: tests: {r.file} reads {p.why[r.file]}" for r in gate_run.alone(p)]
+    said += [f"runs {r.crate}'s {r.module} tests: {r.file} {'changed' if p.why[r.file] == r.file else f'reads {p.why[r.file]}'}" for r in gate_run.alone(p)]
     if p.root_skips_gpu:
         said.append(f"skips {ROOT_PACKAGE}'s GPU tests (tests/gpu/): neither a crate they reach nor what they "
                     "share changed")
