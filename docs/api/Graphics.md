@@ -651,7 +651,7 @@ units (HDRP's *Ray Length*, default 80), its hit fading out over that reach's la
 fifth. So a glossy floor or a mirror reflects what is behind the camera, above the
 screen or hidden behind something, where `"RayMarching"` shows the probe or the sky. A
 ray sees only what the ray-traced scene holds: what an opaque material draws of a shown
-object. The static ones are in one tree (see `Debug.Stats` `ray_tree_bytes`); a moving
+object. The static ones are in one tree (see `Debug.Stats` `ray_tree_mb`); a moving
 object is hit where it is this frame, through a second, small tree over those that are
 not static, with the same reach, smoothness and resolution, and only where the screen's
 base camera draws its layer, so a gun only an overlay camera draws is not hit. The quality's
