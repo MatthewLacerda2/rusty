@@ -74,7 +74,9 @@ coder *changing* it must know.
   blocker no body states is reported. Prose never deletes: `--lift`, with both
   numbers given, is the only removal.
 - **`.github/scripts/fixproof/` is `make fix-proof`** (CI's `fix-proof` job): which
-  files are tests and which tests a diff touches (`select.py`), the merge base with
+  files are tests (by name, `select.py`; a Rust file by how it is declared, `declared.py`)
+  and which tests a diff touches (`picked.py`), the word `make gates` says early
+  (`early.py`), the merge base with
   only those files laid over it (`tree.py`), the runs and what they read
   (`runs.py`), and the verdict (`__init__.py`); `fix_proof.py` is the command line
   and its I/O. A test never builds: it fakes the runner, or proves a throwaway

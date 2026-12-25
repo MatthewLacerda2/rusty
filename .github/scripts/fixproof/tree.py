@@ -15,12 +15,12 @@ without it.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Callable
 
-from fixproof import select
+from fixproof import picked
+from fixproof.declared import mods, resolves_to
 
 Git = Callable[[list[str], Path], tuple[int, str]]
 
@@ -48,38 +48,20 @@ def changes(git: Git, root: Path, base: str, head: str) -> list[tuple[str, str]]
     return found
 
 
-def resolves_to(declaring: str, name: str, path: str) -> bool:
-    """Whether a plain `mod <name>;` in the file at `declaring` names the file at
-    `path`, by Rust's rules: beside a `mod.rs`, `lib.rs` or `main.rs` it is
-    `<dir>/<name>.rs` or `<dir>/<name>/mod.rs`; beside any other `foo.rs` it is
-    `<dir>/foo/<name>.rs` or `<dir>/foo/<name>/mod.rs`."""
-    d = PurePosixPath(declaring)
-    folder = d.parent if d.name in ("mod.rs", "lib.rs", "main.rs") else d.parent / d.stem
-    return PurePosixPath(path) in (folder / f"{name}.rs", folder / name / "mod.rs")
-
-
 def declaration(text: str, path: str, declaring: str) -> list[str] | None:
     """The `mod` line in `text`, the file at `declaring`, that declares the file at
     `path`, with the attribute lines above it, or `None`. A `mod` under a
     `#[path = "…"]` attribute is matched by that path's file name; a plain one by
     [`resolves_to`]."""
-    lines = text.splitlines()
     base = PurePosixPath(path).name
-    for i, line in enumerate(lines):
-        mod = re.match(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;", line)
-        if not mod:
-            continue
-        top = i
-        while top > 0 and lines[top - 1].strip().startswith("#["):
-            top -= 1
-        attrs = lines[top:i]
-        named = [a for a in attrs if "path" in a and '"' in a]
+    for name, lines in mods(text):
+        named = [a for a in lines[:-1] if "path" in a and '"' in a]
         if named:
             matched = any(a.split('"')[1].endswith(base) for a in named)
         else:
-            matched = resolves_to(declaring, mod.group(1), path)
+            matched = resolves_to(declaring, name, path)
         if matched:
-            return lines[top:i + 1]
+            return lines
     return None
 
 
@@ -109,16 +91,17 @@ def declare(git: Git, tree: Path, head: str, path: str, sources: list[str]) -> s
 def lay(git: Git, tree: Path, base: str, head: str, found: list[tuple[str, str]]) -> Laid:
     """Lay `head`'s test files over the merge base checked out at `tree`."""
     laid = Laid()
-    tests = [(s, p) for s, p in found if s != "D" and select.kind(p)]
+    kinds = picked.test_files(git, tree, head, found)
+    tests = [(s, p) for s, p in found if p in kinds]
     for _, path in tests:
-        laid.files.setdefault(select.kind(path), []).append(path)
+        laid.files.setdefault(kinds[path], []).append(path)
     if tests:
         code, _ = git(["checkout", head, "--", *[p for _, p in tests]], tree)
         if code != 0:
             raise RuntimeError("git checkout of the test files failed")
-    sources = [p for s, p in found if s != "D" and p.endswith(".rs") and not select.kind(p)]
+    sources = [p for s, p in found if s != "D" and p.endswith(".rs") and p not in kinds]
     for status, path in tests:
-        if select.kind(path) != "rust" or status not in "AR":
+        if kinds[path] != "rust" or status not in "AR":
             continue
         if git(["cat-file", "-e", f"{base}:{path}"], tree)[0] == 0:
             continue
