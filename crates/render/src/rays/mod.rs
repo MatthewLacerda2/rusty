@@ -35,7 +35,7 @@ pub use hardware::Path;
 
 use crate::scene::{MeshHandle, RayMeshes, RenderObject, RenderScene};
 use crate::Renderer;
-use rusty_components::mesh::MeshRevision;
+use rusty_components::{mesh::MeshRevision, ShadowCasting};
 use rusty_scene::{Scene, SceneId};
 use top::Placed;
 
@@ -179,14 +179,27 @@ fn traced(o: &RenderObject, layers: u32, shapes: &RayMeshes) -> bool {
     o.is_static && hit(o, layers, shapes)
 }
 
+/// Stand-ins on any layer.
 fn hit(o: &RenderObject, layers: u32, shapes: &RayMeshes) -> bool {
     let still = o.resident && !o.palette && !o.moving;
-    let layer = rusty_scene::layer_in_mask(o.layer, layers);
-    o.shown && layer && (still || shapes.of(o).is_some())
+    let drawn = o.shown && rusty_scene::layer_in_mask(o.layer, layers);
+    let stands_in = o.active && o.cast == ShadowCasting::ShadowsOnly;
+    (drawn || stands_in) && (still || shapes.of(o).is_some())
+}
+
+/// The records rays find lit.
+pub(crate) fn lit_records(o: &RenderObject, layers: u32, shapes: &RayMeshes) -> Vec<u32> {
+    let met = o.shown && traced(o, layers, shapes);
+    if !met || shapes.of(o).is_some() || Placed::of(o, shapes).is_none() {
+        return Vec::new();
+    }
+    let lit = o.slots.iter().filter(|s| s.key.traits.lit);
+    let met = lit.filter(|s| mesh::slot_face(s) != face::SKIP);
+    met.map(|s| s.key.record).collect()
 }
 
 /// What active cameras draw; every layer with none.
-fn camera_layers(scene: &Scene) -> u32 {
+pub(crate) fn camera_layers(scene: &Scene) -> u32 {
     let world = &scene.world;
     let cameras = world.ids_with_camera().into_iter();
     let active = cameras.filter(|&id| world.is_active_in_hierarchy(id));
@@ -200,7 +213,7 @@ fn camera_layers(scene: &Scene) -> u32 {
 }
 
 impl Renderer {
-    /// `None` before the scene's first extract.
+    /// `None` before its first extract.
     pub fn ray_tree(&mut self, scene: &Scene) -> Option<&RayTree> {
         self.refresh_rays(scene.id(), scene)?;
         self.retained.scene(scene.id()).map(|rs| &rs.rays)
@@ -277,6 +290,8 @@ mod kept_gpu_tests;
 mod limit_gpu_tests;
 #[cfg(test)]
 mod moving_gpu_tests;
+#[cfg(test)]
+mod shadow_ray_gpu_tests;
 #[cfg(test)]
 mod stand_in_gpu_tests;
 #[cfg(test)]

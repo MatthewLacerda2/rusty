@@ -4,14 +4,17 @@ use glam::{Mat4, Vec3};
 
 use super::build::{build, Leaf, Node, INSTANCES};
 pub(crate) use super::mesh::face;
-use super::mesh::{MeshTree, Tri, TriUv};
+use super::mesh::{slot_face, MeshTree, Tri, TriUv};
 use crate::frustum::transform_aabb;
 use crate::scene::{MeshHandle, RayMeshes, RenderObject};
-use rusty_components::RenderFace;
 
 pub(crate) const NONE: u32 = u32::MAX;
-/// `rt/trace.wgsl`'s `RT_MORE`.
+/// `rt/tree.wgsl`'s `RT_MORE`.
 pub(crate) const MORE: u32 = 1 << 31;
+/// `rt/tree.wgsl`'s `RT_CASTS_NONE`.
+pub(crate) const CASTS_NONE: u32 = 1 << 30;
+/// `rt/tree.wgsl`'s `RT_UNSEEN`.
+pub(crate) const UNSEEN: u32 = 1 << 29;
 
 #[cfg(test)]
 thread_local! {
@@ -28,7 +31,8 @@ fn top_leaf() -> Leaf {
 }
 
 /// Its world-to-local rows, its mesh's root node, its object slot and its runs' [`face`]
-/// words; `runs` carries [`MORE`] when the next instance shares its leaf.
+/// words; `runs` carries [`MORE`] when the next instance shares its leaf, and [`CASTS_NONE`]
+/// when no shadow ray meets it, [`UNSEEN`] when only one does.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct Instance {
@@ -81,6 +85,10 @@ pub(crate) struct Placed {
     pub world: Mat4,
     pub slot: u32,
     pub faces: Vec<u32>,
+    /// To a shadow ray.
+    pub casts: bool,
+    /// To others.
+    pub seen: bool,
 }
 
 impl Placed {
@@ -96,20 +104,10 @@ impl Placed {
             world: object.world,
             slot: object.slot,
             faces,
+            casts: object.cast.casts(),
+            seen: object.shown,
         })
     }
-}
-
-fn slot_face(slot: &crate::scene::SlotDraw) -> u32 {
-    if slot.transparent || slot.clip.is_some() {
-        return face::SKIP;
-    }
-    let code = match slot.face {
-        RenderFace::Front => face::FRONT,
-        RenderFace::Back => face::BACK,
-        RenderFace::Both => face::BOTH,
-    };
-    code | slot.key.record << face::RECORD_SHIFT
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -145,6 +143,8 @@ pub(crate) type Roots = BTreeMap<MeshHandle, Option<Root>>;
 pub(crate) struct Place {
     pub mesh: MeshHandle,
     pub world: Mat4,
+    pub casts: bool,
+    pub seen: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -251,6 +251,8 @@ pub(crate) fn top(roots: &Roots, placed: &[Placed], at: Bases) -> Top {
         places.push(Place {
             mesh: o.mesh,
             world: o.world,
+            casts: o.casts,
+            seen: o.seen,
         });
         instances.push(instance);
         bounds.push(bound);
@@ -285,12 +287,14 @@ fn instance(o: &Placed, root: Root, faces: u32) -> (Instance, (Vec3, Vec3)) {
         Vec3::from_array(root.node.hi),
     );
     let rows = o.world.inverse().transpose();
+    let casts = if o.casts { 0 } else { CASTS_NONE };
+    let seen = if o.seen { 0 } else { UNSEEN };
     let instance = Instance {
         to_local: [rows.x_axis, rows.y_axis, rows.z_axis].map(|r| r.to_array()),
         root: root.at,
         slot: o.slot,
         faces,
-        runs: o.faces.len() as u32,
+        runs: o.faces.len() as u32 | casts | seen,
     };
     (instance, transform_aabb(lo, hi, o.world))
 }

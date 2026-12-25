@@ -38,6 +38,23 @@ pub(super) fn corner(eye: Vec3) -> IVec3 {
     (eye / CELL).floor().as_ivec3() - IVec3::splat(CELLS as i32 / 2)
 }
 
+/// Of `cache.wgsl`'s `screen.w`: light bounces for as long as it lasts.
+const ALL: f32 = 3.0;
+
+#[cfg(any(test, feature = "dev"))]
+thread_local! {
+    /// 1 or 2 hold it to as many.
+    pub(crate) static BOUNCES: std::cell::Cell<f32> = const { std::cell::Cell::new(ALL) };
+}
+
+fn bounces() -> f32 {
+    #[cfg(any(test, feature = "dev"))]
+    return BOUNCES.get();
+    // lint: allow(gpu-default-only) what the switch holds unless a test sets it
+    #[cfg(not(any(test, feature = "dev")))]
+    ALL
+}
+
 /// The candidates across and down a `size` depth.
 pub(super) fn grid((w, h): (u32, u32)) -> [u32; 2] {
     [w.div_ceil(TILE), h.div_ceil(TILE)]
@@ -67,7 +84,7 @@ impl CacheUniform {
             keep: KEEP,
             rays: RAYS,
             blend: BLEND,
-            screen: [intensity, DIVISOR as f32, SETTLED, 0.0],
+            screen: [intensity, DIVISOR as f32, SETTLED, bounces()],
         }
     }
 }

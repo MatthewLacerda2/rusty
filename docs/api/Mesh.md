@@ -146,7 +146,8 @@ print(Mesh.GetRayMesh(tree)) --> Sphere
   finds no triangles (a missing model is a console warning), rays treat the mesh as they always did.
 - **It stands in the entity's space**, follows its transform, layer, Static and active state, comes and
   goes with a streamed piece, and stands still while the wind bends the leaves. A skinned mesh's
-  stays at the entity's origin, whatever the pose. A `ShadowsOnly` mesh's is not hit.
+  stays at the entity's origin, whatever the pose. A `ShadowsOnly` mesh's
+  only shadows what the other rays hit.
 - **It is solid**, seen from outside only: a ray that starts inside it, at a leaf, passes out. Model it a
   little smaller than the crown, for the light that passes between the leaves; a trunk and a blob or
   two are enough, and every copy shares the one shape. [`Editor.BakeRayMesh`](Editor.md#a-shape-for-rays-to-hit)
