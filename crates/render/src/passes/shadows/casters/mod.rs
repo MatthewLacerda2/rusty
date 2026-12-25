@@ -97,7 +97,8 @@ impl ShadowRenderer {
         let views: Vec<Mat4> = volumes.iter().map(|v| v.view_proj).collect();
         let (candidates, joints) = match self.index_casters {
             true => {
-                let near = frame.objects.casters_near(&views, sweep.baked());
+                let hides = |id| lod.hides(id);
+                let near = frame.objects.casters_near(&views, sweep.baked(), hides);
                 self.collect_casters(frame, lod, sweep, near)
             }
             false => self.collect_casters(frame, lod, sweep, frame.objects.objects()),

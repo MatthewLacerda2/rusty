@@ -87,7 +87,7 @@ fn gathers_what_a_walk_keeps(kept: &RenderScene) -> Result<(), String> {
     }
     let walk: Vec<u32> = kept.objects().map(|(id, _)| id).collect();
     for (view, baked) in views.into_iter().flat_map(|v| [(v, true), (v, false)]) {
-        let near = kept.casters_near(&[view], baked);
+        let near = kept.casters_near(&[view], baked, |_| false);
         let near: Vec<u32> = near.iter().map(|&(id, _)| id).collect();
         let ordered: Vec<u32> = walk
             .iter()
@@ -104,7 +104,12 @@ fn gathers_what_a_walk_keeps(kept: &RenderScene) -> Result<(), String> {
                     && o.bounds
                         .is_none_or(|(lo, hi)| frustum.intersects_aabb(lo, hi))
             }
-            false => !o.is_static || o.moving || kept.unbaked.holds(id, o.casting.culls_small()),
+            // A pose may stand anywhere; the rest of a frame's casters only where they are seen.
+            false => {
+                let every_frame = o.moving || kept.unbaked.holds(id, o.casting.culls_small());
+                let meets = |(lo, hi)| frustum.intersects_aabb(lo, hi);
+                !o.is_static || (every_frame && (o.palette || o.bounds.is_none_or(meets)))
+            }
         });
         if let Some((id, _)) = taken.find(|(id, _)| !near.contains(id)) {
             return Err(format!(

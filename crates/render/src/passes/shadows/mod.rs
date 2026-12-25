@@ -216,6 +216,8 @@ impl ShadowRenderer {
 }
 
 #[cfg(test)]
+mod box_gpu_tests;
+#[cfg(test)]
 mod cache_tests;
 
 #[cfg(test)]

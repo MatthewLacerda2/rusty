@@ -92,6 +92,7 @@ impl Renderer {
                 full_post_fx: post_fx(cam.target.post_fx, view_mode),
                 motion_frames,
                 view_mode,
+                lod: Default::default(),
             };
             let mut last = self.draw_stack(&mut slot.view, scene, (pass, commands));
             copy_to_front(last.encoder(), &slot.view, &slot.front.texture);

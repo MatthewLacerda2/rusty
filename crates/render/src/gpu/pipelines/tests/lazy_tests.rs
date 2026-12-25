@@ -65,6 +65,14 @@ fn gpu_optional_forward_pipelines_build_on_first_draw() {
     assert!(built(&renderer)[0], "a translucent solid draws transparent");
 }
 
+/// Unprimed, so the box draws with the plain forward pipeline.
+fn first_frame_builds_none(warmed: &mut Renderer) {
+    warmed.depth_priming = false;
+    draw(warmed, &box_scene(RenderMode::Opaque), false);
+    let built = warmed.frame_counters.ops.pipelines_built;
+    assert_eq!(built, 0, "a window's first frame builds none");
+}
+
 /// Its list differs without `dev`, so `make test`'s `DEFAULT_SUITE` and `ci.yml` run it by name
 /// in the default suite too.
 #[test]
@@ -86,7 +94,7 @@ fn gpu_warm_pipelines_builds_every_lazy_pipeline() {
             + (F + 2)
             + 2 * F
             + F
-            + 3 * (F - 1)
+            + (F + 2 * (F - 1))
             + 3
             + 3
             + 5
@@ -108,7 +116,7 @@ fn gpu_warm_pipelines_builds_every_lazy_pipeline() {
             // SSR's accumulating resolve, its Mixed rays, their merge, the base
             // colours' resample, the translucents' rays and their bound.
             + 6
-            // The surface cache's gather, blur and enlarge.
+            // The surface cache's screen passes.
             + 3
             // The wireframe's (dev builds only) ID pipeline per facing and its two line pipelines,
             // on an adapter with primitive-index.
@@ -126,6 +134,7 @@ fn gpu_warm_pipelines_builds_every_lazy_pipeline() {
         [true, false, false],
         "a game warms no overlays"
     );
+    first_frame_builds_none(&mut renderer);
 
     renderer.warm_pipelines(true);
     assert!(renderer.lazy_pipelines(true).iter().all(|p| p.is_built()));

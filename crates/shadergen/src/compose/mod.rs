@@ -70,6 +70,7 @@ pub const MODULES: &[&str] = &[
     "forward/ssr_rays.wgsl",
     "forward/transparent.wgsl",
     "forward/lighting.wgsl",
+    "forward/sun_shadow.wgsl",
     "forward/lightmap.wgsl",
     "forward/reflection.wgsl",
     "forward/local_shadow.wgsl",

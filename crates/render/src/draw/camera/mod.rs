@@ -110,7 +110,7 @@ impl<'a> CameraCtx<'a> {
             ssil,
             surface_cache,
             volumetric,
-            lod: LodSelection::for_view(scene, cam, stack.view_mode, stack.output.is_some()),
+            lod: stack.pick_lod(scene, idx),
             uniform,
             clusters,
             solids: SolidResources::default(),
