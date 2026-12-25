@@ -226,13 +226,12 @@ impl GpuTree {
                 roots: &roots,
                 joined: &feed.meshes,
             };
-            let [statics, movers] = &feed.places;
-            let gpu = (device, queue);
+            let tops = feed.places.each_ref().map(|t| &t[..]);
             support.held(Structures::whole(
-                gpu,
+                (device, queue),
                 geometry,
                 feed.kept,
-                [statics, movers],
+                tops,
             ))
         });
         let header = header_buffer(device, "Ray Tree Header", statics(p.header));
