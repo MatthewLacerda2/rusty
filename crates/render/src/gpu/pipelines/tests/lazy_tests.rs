@@ -87,10 +87,8 @@ fn gpu_warm_pipelines_builds_every_lazy_pipeline() {
         2 * super::TransparentBlend::ALL.len() * F
             // SSR's Mixed translucent surface prepass.
             + F
-            // The opaque pass's with SSIL.
-            + 3 * 2 * F
-            // The stand-ins'.
-            + 3 * 2
+            // With SSIL; the stand-ins'.
+            + 3 * 2 * (F + 1)
             + 3 * F
             + (F + 2)
             + (F + 2)
