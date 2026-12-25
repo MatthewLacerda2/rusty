@@ -116,17 +116,16 @@ fn gpu_a_white_box_at_every_bounce_and_full_intensity_stays_bounded() {
         block(&mut room, name, (at, size), [1.0; 3]);
     }
     lamp(&mut room, Vec3::new(0.0, 1.5, -3.0), 50.0);
-    let mut v = view(&r);
-    after(&mut r, &mut v, &room, 40);
-    let result = v.post_fx.ssil_result(&r.device, &r.queue);
-    let source = v.post_fx.ssil_source(&r.device, &r.queue);
-    let most = |c: &[Vec3]| c.iter().map(|c| c.max_element()).fold(0.0, f32::max);
-    let (light, first) = (most(&result), most(&source));
-    eprintln!("[ssil] a white box: {light} from a source of {first}");
-    assert!(result.iter().all(|c| c.is_finite()) && light > 0.0);
+    let mut at = |bounces| {
+        set_bounces(&mut room, bounces);
+        let mut v = view(&r);
+        let light = after(&mut r, &mut v, &room, 40);
+        let result = v.post_fx.ssil_result(&r.device, &r.queue);
+        assert!(result.iter().all(|c| c.is_finite()), "{bounces} bounces");
+        light
+    };
+    let (one, five) = (at(1), at(5));
+    eprintln!("[ssil] a white box: {one} at one bounce, {five} at five");
     // Each bounce passes on at most what reached it.
-    assert!(
-        light <= first * Ssil::MAX_INTENSITY * 5.0,
-        "it feeds itself"
-    );
+    assert!(one > 0.0 && five <= one * 5.0, "it feeds itself");
 }

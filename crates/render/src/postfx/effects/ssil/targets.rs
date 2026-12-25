@@ -141,15 +141,6 @@ impl PostFx {
         )
     }
 
-    pub(crate) fn ssil_source(
-        &self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-    ) -> Vec<glam::Vec3> {
-        let t = self.targets.get::<SsilTargets>().expect("ran");
-        decode(device, queue, &t.source)
-    }
-
     pub(crate) fn ssil_orders(&self) -> usize {
         self.targets.get::<SsilTargets>().expect("ran").orders.len()
     }
