@@ -2602,21 +2602,41 @@ mount at `/home/user/rusty`, the path a cloud session works in. What that gives:
   not stop the hits above.
 
 `CARGO_INCREMENTAL=0` is part of the list, because sccache declines a crate compiled
-incrementally; the price is that a changed crate recompiles in full on each edit in
-a session. Measured in a cloud session (the `dev` test build from an empty `target/`,
-the bucket filled by `main`):
+incrementally, and it stays for the warm-up and the gates: the cold build is paid in
+every session. The variable is part of every entry's key, so with it unset a build of
+the whole `dev` suite from an empty `target/` took 318 s with no hit, against 108 s at 98%.
+(sccache refuses to start under `CARGO_INCREMENTAL=1`.) Only the edit loop turns it
+off (*The edit loop*, below).
 
-| `CARGO_INCREMENTAL` | empty `target/` | one-line edit to `rusty-dev` | Rust hit rate |
+### The edit loop
+
+`make loop CRATE=rusty-render ARGS='--features dev <filter>'` runs one crate's tests
+built incrementally. It *unsets* the variable for that call: `--config
+build.incremental=true` would not do, since the variable beats cargo's config. On a
+desktop, where nothing sets it, the verb is plain `cargo nextest run`.
+
+A line changed in one function of `rusty-render`, then one cheap test, in a cloud
+session (4 cores, `target/` warm, the crate's tests built once before), three samples
+or more, median:
+
+| `cargo nextest run -p rusty-render` | each edit today | each edit, `make loop` | first `make loop`, once |
 |---|---|---|---|
-| `0` (the list) | 108 s | 26 s | 98% |
-| unset (cargo's default) | 318 s | 11 s | 0% |
+| default features | 33 s | 8 s | 66 s |
+| `--features dev` | 48 s | 10 s | 76 s |
 
-The unset row is not a fair cold time: the variable is itself part of every key, so
-none of the writer's entries matched, the dependencies compiled too, and the edit
-row is the comparison that holds (incremental is faster on an edit). A fair "on"
-would need the writer and the sessions to set incrementality in cargo's config file
-instead of the environment. `0` is kept: the cold build is paid in every session, the
-edit a few times. (sccache refuses to start under `CARGO_INCREMENTAL=1`.)
+The first call compiles the workspace crates the one under test builds on, so the loop
+pays for itself by the third edit.
+
+- **The two kinds of build sit side by side in one `target/`**: incrementality is part
+  of an artifact's file name, so neither pushes the other out (after the loop, a plain
+  edit still recompiled one crate, and the loop's next edit still took 8 s). No second
+  target folder; `target/debug/incremental` took 3.5 GB after both rows above.
+- **Build the crate once without the loop first** (`cargo nextest run -p <crate>
+  --no-run`, with the same features). A dependency compiled with the variable unset
+  misses the shared cache: from an empty target folder that build took 339 s through
+  the loop's environment and 233 s without (one sample each).
+- **A gate run after the loop still hits the cache**: the `dev` test build from an
+  empty `target/debug`, after the runs above, hit 91% of its Rust compiles.
 
 **Reading the hit rate.** `sccache --show-stats` in the session (`Cache hits rate`,
 with `Cache misses` and `Non-cacheable calls`); `fill`'s job summary prints the
