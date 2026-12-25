@@ -31,7 +31,9 @@ coder *changing* it must know.
   and `make queue-quiet`, the same log with its routine done by `view/chores.py`
   and only what needs someone said, `view/quiet.py`, with the shepherd's starts and
   verdicts, `view/shepherding.py`); the watch never imports it. `mergeable.py`, `merge-queue.py` and `queue-view.py` are only the
-  command lines. A new concern is a new module, not a longer one.
+  command lines. A new concern is a new module, not a longer one. `merging/timed.py`
+  keeps a queue compile off a `bench-ab` leg being timed (who yields is in its docstring):
+  a new compile on the merge path goes inside `timed.compiling`.
 - **`.github/scripts/dispatch/` is the batch's dispatch steps**: the brief, the coder's
   routine, the routines API, the coders waiting for a slot (`dispatch/waiting.py`, kept in
   `merge-queue/coders-waiting.json` through `merging/state.py`, and launched from it under

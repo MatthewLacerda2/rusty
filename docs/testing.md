@@ -1976,6 +1976,14 @@ without `--set` refuses outright. `SET` takes dotted keys with plain values
 `SET=option.ssao=false`: *an override*, above); a JSON object value
 (`{…}`) is refused: pass one key per field.
 
+**The merge queue does not compile beside a leg.** Its local check and its lint
+build ask first (two `flock`s in the common git directory, `merging/timed.py`, so a
+dead holder never blocks). **Who yields:** `bench-ab` between legs, starting none
+while a compile wants the machine (up to 10 minutes, then its busy check as
+above); the queue during a leg, waiting for it to end and saying so in its log, up
+to 20 minutes, after which it compiles anyway. Neither waits for the other for
+good, and with no `bench-ab` running the queue behaves as if neither lock existed.
+
 Each leg runs in a memory-capped scope of its own on Linux (`systemd-run --user
 --scope`, the cap a fraction of the memory available when the run starts, printed);
 without one (no user session) the legs run plain and the run says so. The

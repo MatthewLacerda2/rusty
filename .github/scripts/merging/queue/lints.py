@@ -51,6 +51,7 @@ import re
 import shutil
 import subprocess
 
+from merging import timed
 from merging.queue import checks, gitio, outcomes
 
 
@@ -151,7 +152,8 @@ class Linter:
         argv = ["cargo", "build", "--quiet", "--release", "--locked", "--manifest-path", "tools/lint/Cargo.toml"]
         machine = False
         try:
-            done = self.runner(argv, cwd=work, env=env, capture_output=True, text=True, check=False)
+            with timed.compiling(timed.common_dir(work), self.say):  # never beside a timed leg (#3131)
+                done = self.runner(argv, cwd=work, env=env, capture_output=True, text=True, check=False)
             said = output(done)
             why = "" if done.returncode == 0 else (said or ["(no output)"])[-1]
             machine = done.returncode != 0 and machines("\n".join(said), done.returncode)
