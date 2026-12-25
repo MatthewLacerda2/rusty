@@ -68,3 +68,21 @@ fn gpu_a_shader_rewritten_while_it_compiled_is_left_to_its_first_draw() {
     r.surface_shaders.pipeline_id(&r.device, Some("blue"));
     assert_eq!(r.surface_shaders.builds(), 1);
 }
+
+/// The module is valid; only building `fs_main`'s pipeline finds the binding no layout has.
+#[test]
+fn gpu_a_shader_whose_pipeline_fails_falls_back_before_a_frame_draws_it() {
+    let Some((mut r, dir)) = renderer("unbound") else {
+        return;
+    };
+    bake(&dir, "blue");
+    let path = format!("{dir}/blue.wgsl");
+    let baked = std::fs::read_to_string(&path).unwrap();
+    let lit = "-> @location(0) vec4<f32> {\n    return shaded(in);";
+    let read = "-> @location(0) vec4<f32> {\n    return shaded(in) * unbound;";
+    assert_eq!(baked.matches(lit).count(), 1, "`fs_main`'s body moved");
+    let unbound = "\n@group(0) @binding(99) var<uniform> unbound: f32;\n";
+    std::fs::write(&path, baked.replace(lit, read) + unbound).unwrap();
+    let id = r.surface_shaders.pipeline_id(&r.device, Some("blue"));
+    assert_eq!(id, super::STANDARD);
+}
