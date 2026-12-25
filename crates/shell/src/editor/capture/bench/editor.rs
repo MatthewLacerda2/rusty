@@ -1,6 +1,7 @@
 use rusty_app::GameWorld;
 use rusty_dev::bench::scenes::editor::{gpu_speed, Drawn, UiTime, UiTimer};
 use rusty_dev::bench::scenes::views::View;
+use rusty_dev::bench::DrawClock;
 use rusty_dev::capture::{CaptureHost, RenderedFrame};
 use rusty_editor::viewport::scene_camera::SceneCamera;
 use rusty_editor::{EditorUi, ViewportInteraction, ViewportTab};
@@ -69,12 +70,15 @@ impl Editor {
         let (output, jobs, drawn) = self.ui(game);
         let ui = timer.stop();
         let before = self.probed();
+        let clock = DrawClock::start();
         let drawing = rusty_dev::stats::now();
-        let cost = self.render(game, output, &jobs, drawn);
+        let mut draw = None;
+        let recorded = || draw = clock.speed();
+        let cost = self.render(game, output, &jobs, drawn, recorded);
         let (w, h) = self.size;
         let renderer = self.host.renderer(w, h).expect("built in new");
         renderer.wait_idle();
-        // The edit frame, UI and draw until the GPU finished: before the readbacks, no probe.
+        // Edit frame, UI and draw until the GPU finished: before readbacks and the GPU probe.
         let wall_ms = ui.edit_ms + ui.ms + rusty_dev::stats::ms_since(drawing);
         let gpu = renderer.take_gpu_times();
         let frame = cost.map(|(cpu_ms, stages, counters, view)| Drawn {
@@ -86,6 +90,7 @@ impl Editor {
                 level_change: false,
             },
             view,
+            draw,
         });
         let after = self.probed();
         (ui, frame, gpu_speed(before, after), wall_ms)
@@ -95,7 +100,7 @@ impl Editor {
     pub(super) fn draw(&mut self, game: &mut GameWorld) {
         game.edit_frame();
         let (output, jobs, drawn) = self.ui(game);
-        self.render(game, output, &jobs, drawn);
+        self.render(game, output, &jobs, drawn, || {});
         let (w, h) = self.size;
         self.host.renderer(w, h).expect("built in new").wait_idle();
     }
@@ -126,12 +131,14 @@ impl Editor {
         output: egui::FullOutput,
         jobs: &[egui::ClippedPrimitive],
         drawn: ViewportInteraction,
+        recorded: impl FnOnce(),
     ) -> Option<Cost> {
         let (w, h) = self.size;
         let host = &mut self.host;
         let (egui, texture) = (&mut self.egui, &mut self.texture);
         let rendered =
             super::super::viewport::render_viewport(host, egui, game, &self.ui, drawn, texture);
+        recorded();
         let renderer = host.renderer(w, h).expect("built in new");
         let cost = rendered.map(|view| {
             let cpu_ms = renderer.frame_cost().cpu_ms;

@@ -106,6 +106,7 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.GetSsaoResolutionDivisor` / `SetSsaoResolutionDivisor` | `()` / `(n)` | `number`: the `Custom` occlusion target is the view's size over this (clamped 1–4, **default `2`**) |
 | `Graphics.GetSsaoSamples` / `SetSsaoSamples` | `()` / `(n)` | `number`: the `Custom` samples per texel (clamped 1–64, **default `8`**) |
 | `Graphics.GetSsilActive` / `SetSsilActive` | `()` / `(bool)` | `bool`: screen-space indirect lighting (**default `false`**; see *Screen-space indirect lighting*) |
+| `Graphics.GetSsilBounces` / `SetSsilBounces` | `()` / `(n)` | `number`: how many surfaces the light is followed off (clamped 1–5, **default `3`**; see *Screen-space indirect lighting*) |
 | `Graphics.GetSsilIntensity` / `SetSsilIntensity` | `()` / `(value)` | `number`: how strongly the bounce lights a surface (clamped 0–4, **default `1`**) |
 | `Graphics.GetSsilQuality` / `SetSsilQuality` | `()` / `(name)` | which samples and resolution it gathers at (**default `"Medium"`**; `"Low"` / `"Medium"` / `"High"` take the running preset's values, `"Custom"` the ones beside it; names are case-insensitive, an unknown one raises an error listing them; see *Quality presets*) |
 | `Graphics.GetSsilRadius` / `SetSsilRadius` | `()` / `(units)` | `number`: the gather's reach, world units (clamped 0.1–10, **default `2`**) |
@@ -344,7 +345,7 @@ the **indirect diffuse** only, through the same `albedo × (1 − reflectivity) 
 or an overlay camera (a viewmodel) reads none.
 
 **Bounces.** The volume's `bounces` (1 to 5, **default 3**, clamped; a scene saved without it
-takes 3) is how many surfaces the light is followed off. At 1, only what a lamp or a glow
+takes 3) is how many surfaces the light is followed off, set with `Graphics.SetSsilBounces(n)`. At 1, only what a lamp or a glow
 lights directly passes light on, so a surface two hops from the lamp gets none of it. Above
 1, each bounce is gathered from the one before it as **last frame** left it, times what the
 surface there passes on: its diffuse colour, by the response and occlusion below and the
@@ -356,13 +357,16 @@ sum, so a bounce more costs texture reads and memory, not another chain of passe
 1.5 × `radius` from the last surface, and only surfaces on screen take part. The light
 takes a frame per bounce to build up, and is gone within one frame more than the count
 after its lamp goes out. A changed count keeps the history, so it never flashes. The count
-is the scene's own, in no quality preset. It has no `Graphics` function or Inspector row
-yet: it is set in the scene file.
+is the scene's own, in no quality preset. The Inspector's *Bounces* row and
+`Graphics.SetSsilBounces` set it too, and the scene file keeps it.
 
 **It never gathers light a bake already bounced.** What the first bounce reads of each pixel
-is the share of its colour that is the direct light of lights **no lightmap bake took
+is the share of its colour that is the **diffuse** direct light (with what comes through a
+translucent surface) of lights **no lightmap bake took
 in**, plus the emission of meshes no bake took in: not its indirect term (lightmap, light probe,
-flat ambient or SSIL itself), not its environment reflection. As Unity's
+flat ambient or SSIL itself), not its environment reflection, and not a lamp's specular highlight.
+So a highlight on a glossy surface draws no bright squares on what faces it, and a metal, which has
+no diffuse light, passes on none of a lamp's. As Unity's
 `Light.bakingOutput`, a lightmap bake records the lights it took in (every active
 `Mixed` or `Baked` light above intensity 0, in the scene's lightmap set); their
 bounce is in the lightmap, so SSIL leaves them out, until the next bake. A bake
@@ -392,7 +396,10 @@ nowhere, even over surfaces no lightmap holds their bounce for (too little light
 silently); a dynamic light meant to bounce is spawned after the bake or set
 `Realtime`. A `Mixed` light placed at intensity 0 is not recorded, so a flash a
 script raises later bounces; one baked lit and dimmed to 0 since stays recorded.
-**The share is one number per pixel**, measured by the brightest channel: a pixel
+**The share is one number per pixel**, measured by the brightest channel, and it scales the drawn
+colour, highlight and all. Under a highlight the bounce keeps the brightness of the diffuse light
+(by its brightest channel) but is tinted toward the highlight's colour: a white one on a green
+floor passes on some red and blue. A pixel
 lit by both a baked red light and a realtime green one passes on its whole colour
 at the green's share, so some of the baked red bounces a second time. Above one bounce the share
 is kept in 15 dithered steps, beside what the surface passes on, in 16 a channel. The source is
