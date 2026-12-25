@@ -53,9 +53,11 @@ def repo(base: dict[str, str], head: dict[str, str]):
 
 
 def _cargo(cmd: list[str], cwd: Path) -> tuple[int, str]:
-    if "--no-run" in cmd:
-        return 0, ""
     add = 1 if "a + b" in (cwd / "crates/a/src/calc.rs").read_text() else -1
+    if "--no-run" in cmd:
+        #: `fixed_only()` names something the fix alone has.
+        bad = [p.relative_to(cwd) for p in cwd.glob("crates/a/src/**/*.rs") if "fixed_only()" in p.read_text()]
+        return (101, "".join(f"  --> {p}:1:1\n" for p in bad)) if bad and add < 0 else (0, "")
     out, code = "", 0
     for path in cwd.glob("crates/a/src/**/*.rs"):
         for a, b, want in re.findall(r"fn adds\(\) \{\n\s*check\(add\((\d), (\d)\), (\d)\)", path.read_text()):

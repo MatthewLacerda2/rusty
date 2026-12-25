@@ -35,8 +35,9 @@ def resolves_to(declaring: str, name: str, path: str) -> bool:
 
 
 def mods(text: str) -> Iterator[tuple[str, list[str]]]:
-    """Each `mod <name>;` of a file: the name, and its lines from the first
-    attribute above it to the `mod` line itself."""
+    """Each `mod <name>;` of a file: the name, and the attribute lines above it with
+    the `mod` line itself. The comments among them are left out: they are no part of
+    the declaration, and a `//!` cannot be copied below another item."""
     lines = text.splitlines()
     for i, line in enumerate(lines):
         mod = MOD.match(line)
@@ -45,7 +46,7 @@ def mods(text: str) -> Iterator[tuple[str, list[str]]]:
         top = i
         while top > 0 and lines[top - 1].strip().startswith(("#[", "//")):
             top -= 1
-        yield mod.group(1), lines[top:i + 1]
+        yield mod.group(1), [a for a in lines[top:i] if a.strip().startswith("#[")] + [line]
 
 
 def needs_test(cfg: str) -> bool:
@@ -70,9 +71,12 @@ def gated(attrs: list[str]) -> bool:
     return any((m := OUTER_CFG.match(a)) and needs_test(m.group(1)) for a in attrs)
 
 
-def _declares(declaring: str, name: str, attrs: list[str], path: str) -> bool:
+def declares(declaring: str, name: str, attrs: list[str], path: str) -> bool:
+    """Whether the `mod <name>;` under `attrs` in the file at `declaring` names the
+    file at `path`: by its `#[path]`, read from `declaring`'s folder, else by
+    [`resolves_to`]."""
     for attr in attrs:
-        if attr.strip().startswith("#") and (named := PATH.search(attr)):
+        if (named := PATH.search(attr)):
             at = posixpath.normpath(posixpath.join(posixpath.dirname(declaring), named.group(1)))
             if at == path:
                 return True
@@ -104,6 +108,6 @@ def test_only(read: Read, path: str, pathed: dict[str, list[str]], seen: frozens
     found = []
     for declaring in dict.fromkeys(_candidates(path) + pathed.get(PurePosixPath(path).name, [])):
         for name, lines in mods(read(declaring) or ""):
-            if _declares(declaring, name, lines[:-1], path):
+            if declares(declaring, name, lines[:-1], path):
                 found.append((declaring, gated(lines[:-1])))
     return bool(found) and all(g or test_only(read, d, pathed, seen | {path}) for d, g in found)

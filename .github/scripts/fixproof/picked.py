@@ -7,7 +7,7 @@ the same questions and get the same answers.
 
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Callable
 
 from fixproof import declared, runs, select
@@ -39,6 +39,23 @@ def test_files(git: Git, root: Path, head: str, found: list[tuple[str, str]]) ->
         if kind:
             kinds[path] = kind
     return kinds
+
+
+def holds_test(at: Path, path: str, kinds: dict[str, str]) -> bool:
+    """Whether the Rust test file at `path`, or one of `kinds` in its module's
+    folder, has a test `fn`. A module of helpers alone proves nothing by not being
+    built: the fix may hold no test at all."""
+    own = PurePosixPath(path)
+    folder = own.parent if own.name == "mod.rs" else own.with_suffix("")
+    below = [p for p, k in kinds.items() if k == "rust" and PurePosixPath(p).is_relative_to(folder)]
+    return any(select.rust_spans((at / p).read_text(errors="replace")) for p in [path, *below])
+
+
+def can_prove(at: Path, path: str) -> bool:
+    """Whether the merge base failing to compile the test file at `path` counts as
+    proof: a test file by name, or one with a test `fn`. A helper read as a test
+    file by its declaration alone does not."""
+    return select.kind(path) == "rust" or bool(select.rust_spans((at / path).read_text(errors="replace")))
 
 
 def _pathed(git: Git, root: Path, head: str) -> dict[str, list[str]]:

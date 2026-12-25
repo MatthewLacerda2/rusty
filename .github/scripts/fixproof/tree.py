@@ -10,7 +10,7 @@ would build without it, so its test would never run and never fail. [`declare`]
 copies that declaration, and the attributes above it, from the head onto the
 end of the merge base's copy of the declaring file; when the declaring file is
 itself new, the test's module is the fix's code, and the test cannot be built
-without it.
+without it. A new module that holds no test proves nothing that way.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pathlib import Path, PurePosixPath
 from typing import Callable
 
 from fixproof import picked
-from fixproof.declared import mods, resolves_to
+from fixproof.declared import declares, mods
 
 Git = Callable[[list[str], Path], tuple[int, str]]
 
@@ -28,7 +28,8 @@ Git = Callable[[list[str], Path], tuple[int, str]]
 @dataclass
 class Laid:
     """What [`lay`] did: the test files applied (by kind), the Rust ones whose
-    module only the fix declares (`undeclared`), and lines worth printing."""
+    module only the fix declares and that holds a test (`undeclared`), and lines
+    worth printing."""
 
     files: dict[str, list[str]] = field(default_factory=dict)
     undeclared: list[str] = field(default_factory=list)
@@ -50,17 +51,9 @@ def changes(git: Git, root: Path, base: str, head: str) -> list[tuple[str, str]]
 
 def declaration(text: str, path: str, declaring: str) -> list[str] | None:
     """The `mod` line in `text`, the file at `declaring`, that declares the file at
-    `path`, with the attribute lines above it, or `None`. A `mod` under a
-    `#[path = "…"]` attribute is matched by that path's file name; a plain one by
-    [`resolves_to`]."""
-    base = PurePosixPath(path).name
+    `path`, with the attribute lines above it, or `None` ([`declares`])."""
     for name, lines in mods(text):
-        named = [a for a in lines[:-1] if "path" in a and '"' in a]
-        if named:
-            matched = any(a.split('"')[1].endswith(base) for a in named)
-        else:
-            matched = resolves_to(declaring, name, path)
-        if matched:
+        if declares(declaring, name, lines[:-1], path):
             return lines
     return None
 
@@ -109,6 +102,7 @@ def lay(git: Git, tree: Path, base: str, head: str, found: list[tuple[str, str]]
         if how == "declared":
             laid.notes.append(f"{path}: new; its `mod` line copied from the fix's code onto the merge base")
         elif how == "new":
-            laid.undeclared.append(path)
+            if picked.holds_test(tree, path, kinds):
+                laid.undeclared.append(path)
             laid.notes.append(f"{path}: its module is new in the fix, so it cannot be built without the fix")
     return laid
