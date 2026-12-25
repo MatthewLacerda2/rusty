@@ -8,7 +8,7 @@ behind the job it judges. One line ([`line`]):
 
     Plan whole: <why>.
     Plan <digest> none.
-    Plan <digest> some gpu=<yes|no> crates=<a,b> tests=<c::d,e::f>.
+    Plan <digest> some gpu=<yes|no> crates=<a,b> tests=<c::d,e>.
 
 The digest is of the changed paths the plan was made from ([`digest`]). [`refusal`]
 holds it to the pull request's own files: a run planned for another diff (a dispatch
@@ -16,7 +16,10 @@ with a wrong `base`), one that prints no plan, and one that planned nothing thou
 crate changed are each refused. A whole run answers for any diff.
 
 `crates` are the ones the diff changes, not their dependents, which follow from them:
-so one plan [`covers`] another when it holds its crates and tests. `proved_tree.py`
+so one plan [`covers`] another when it holds its crates and tests. `tests` are the
+modules the diff asks for by name (`c::d`), or the crate alone (`e`) where that crate ran
+whole anyway for one it depends on: a merge train that ran all of `rusty` answers for a
+last squash that needs `rusty::tweens`. `proved_tree.py`
 asks that before a run's tree stands in for a build: the tree is the same, but the
 run tested only what its own diff could break. The last `.` closes the line: one cut
 short parses as no plan.
@@ -57,7 +60,7 @@ def digest(paths: list[str]) -> str:
 
 def line(paths: list[str], crates: list[str], tests: list[str], gpu: bool) -> str:
     """The line of a plan narrowed to `paths`: the crates they change, the test modules
-    run by name, and whether the root package's GPU tests run."""
+    they ask for (a crate's name alone: it ran whole), and whether the root package's GPU tests run."""
     if not crates and not tests:
         return f"Plan {digest(paths)} {NONE}."
     held = [",".join(names) for names in (crates, tests)]
@@ -96,7 +99,9 @@ def covers(ran: Record | None, needed: Record) -> bool:
         return True
     if ran.kind == NONE or MANY in ran.crates | needed.crates:
         return False
-    return needed.crates <= ran.crates and needed.tests <= ran.tests and (ran.gpu or not needed.gpu)
+    whole = ran.crates | ran.tests  # a crate's own name in either: all its tests ran
+    tested = all(t in ran.tests or t.partition("::")[0] in whole for t in needed.tests)
+    return needed.crates <= ran.crates and tested and (ran.gpu or not needed.gpu)
 
 
 def changed(pull: dict) -> list[str]:

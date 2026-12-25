@@ -75,10 +75,17 @@ class Covers(unittest.TestCase):
     def covers(self, ran: str, needed: str) -> bool:
         return planned.covers(planned.parse(ran), planned.parse(needed))
 
-    def test_a_trains_union_covers_its_last_member(self):
+    def test_a_plan_of_more_crates_covers_one_of_them(self):
         train = line(["a", "b"], ("rusty-editor", "rusty-physics"), gpu=True)
         self.assertTrue(self.covers(train, line()))
         self.assertFalse(self.covers(line(), train))
+
+    def test_a_crate_that_ran_whole_covers_its_modules_and_no_others(self):
+        needed = line(["z"], (), ("rusty::a",))
+        self.assertTrue(self.covers(line(tests=("rusty",)), needed))
+        self.assertTrue(self.covers(line(crates=("rusty",)), needed))
+        self.assertFalse(self.covers(line(tests=("rusty::b", "rusty-core")), needed))
+        self.assertFalse(self.covers(line(tests=("rusty::a",)), line(["z"], (), ("rusty",))))
 
     def test_the_same_diff_covers_itself_however_long(self):
         self.assertTrue(self.covers(line(crates=["a b"]), line(crates=["a b"])))

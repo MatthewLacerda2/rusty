@@ -70,15 +70,23 @@ def report(p: Plan, names: list[str]) -> str:
     return "\n".join(said + [f"skips {n}: {why}" for n in skipped])
 
 
+def named(p: Plan) -> list[str]:
+    """The test modules the plan's line names: each by name, or by its crate alone when
+    that runs whole for a crate it depends on, so a smaller plan's module is found in it
+    (`planned.covers`). A changed crate is in the line already."""
+    alone = gate_run.alone(p)
+    return list(dict.fromkeys(f"{r.crate}::{r.module}" if r in alone else r.crate for r in p.readers
+                              if r.module is not None and (r in alone or r.crate not in p.changed)))
+
+
 def outputs(paths: list[str], p: Plan, names: list[str], r: gate_run.Recipes) -> dict[str, str]:
     """The step's outputs for plan `p` of `paths`, over the workspace's crates `names`."""
     if p.fallback:
         return whole(p.fallback)
     filters = {name: cmds[0][cmds[0].index("-E") + 1] for name, cmds in gate_run.test_steps(p, r) if name != "test-doc"}
     dev = next((f for name, f in filters.items() if name != "test-default"), "")
-    modules = [f"{x.crate}::{x.module}" for x in gate_run.alone(p)]
     gpu = ROOT_PACKAGE in p.crates and not p.root_skips_gpu
-    return {"line": planned.line(paths, p.changed, modules, gpu), "engine": "true" if filters else "false",
+    return {"line": planned.line(paths, p.changed, named(p), gpu), "engine": "true" if filters else "false",
             "default": filters.get("test-default", ""), "dev": dev, "doctests": "true" if p.crates else "false",
             "report": report(p, names)}
 
