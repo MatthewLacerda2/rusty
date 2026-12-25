@@ -1481,7 +1481,7 @@ every binary's open makes them.
     across a run, or `editor.ui_ms` spreading, warns as a viewpoint's does, and so
     does `editor.cpu_clock_pct` moving since the last run;
   - `editor.renderer_ms`, `editor.render.<stage>` (at the reference CPU clock, by
-    the CPU probe timed across the viewport's draw, with `editor.renderer_raw_ms`
+    the CPU probe timed across the viewport's recording, with `editor.renderer_raw_ms`
     and `editor.renderer_clock_pct`), `editor.gpu.<pass>` (the GPU
     rows at the reference GPU clock) and the counters: the viewport's frame,
     sampled as a viewpoint's is, prefixed so they never mix with the game rows
@@ -2121,7 +2121,8 @@ at whatever clock the governor picked, and `gpu_clock_pct` for that clock.
 **A frame budget (16.7 ms for 60 fps) is read off `gpu_raw_ms` and `wall_ms`, never
 `gpu_ms`**: the reference is one M4's, so on another GPU `gpu_ms` may be well over or
 under the time the frame took. Where `wall_ms` stands far above `gpu_raw_ms`, read
-`renderer_ms` and its `render.<stage>` rows: `cpu_ms` is the tick alone.
+`renderer_raw_ms`, the recording as it ran (`cpu_ms` is the tick alone). `renderer_ms`
+and its `render.<stage>` rows, at the reference CPU clock, say which part of it is large.
 
 What it does not do: the scaling is linear, and a frame's memory-bound part does
 not slow down with the GPU clock, so a few percent of noise remain, more when two
@@ -2143,7 +2144,9 @@ So the bench divides the CPU clock out the same way: a fixed chain of dependent
 integer steps (the CPU probe, `dev::bench::clock`, ~0.1 ms) is timed right before
 and right after each sim step, and the step's times are scaled by
 `reference ÷ probe`. The draw that follows can run at another clock, so the probe
-is timed right before and right after it too (`dev::bench::DrawClock`), and
+is timed right before the draw and again once the renderer has recorded the frame,
+before the wait for the GPU (`dev::bench::DrawClock`; the second run is in `wall_ms`
+only where the GPU finishes before it does), and
 `renderer_ms` and `render.<stage>` are scaled by that one (`renderer_clock_pct`;
 `renderer_raw_ms` is the time as measured). `wall_ms`, `tick_outside_ms` and
 `draw_outside_ms` stay as measured. A report kept before the renderer rows were

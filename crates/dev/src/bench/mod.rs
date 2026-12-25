@@ -99,8 +99,8 @@ fn step_and_draw(
     let before = time_probe(probe, harness);
     let draw_clock = DrawClock::start();
     let start = stats::now();
-    let frame = harness.render_frame();
-    let draw = draw_clock.speed();
+    let mut draw = None;
+    let frame = harness.render_frame_recorded(|| draw = draw_clock.speed());
     let idle = harness.idle_at().unwrap_or(start);
     let gpu = clock::speed(before, time_probe(probe, harness));
     let wall = Wall {

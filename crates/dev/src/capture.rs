@@ -29,8 +29,8 @@ pub struct RenderedFrame {
     pub level_change: bool,
 }
 
-/// Holds a slot of the headless budget (`render::setup::budget`) while its renderer
-/// lives: own one per batch of work, never one per process.
+/// Holds a headless budget slot (`render::setup::budget`) while its renderer lives:
+/// own one per batch, never per process.
 #[derive(Default)]
 pub struct CaptureHost {
     renderer: Option<Renderer>,
@@ -87,6 +87,17 @@ impl CaptureHost {
         width: u32,
         height: u32,
     ) -> Result<Option<RenderedFrame>, String> {
+        self.draw_recorded(scene, camera, (width, height), || {})
+    }
+
+    /// [`CaptureHost::draw`]; `recorded` runs before the GPU wait.
+    pub fn draw_recorded(
+        &mut self,
+        scene: &Scene,
+        camera: &Camera,
+        (width, height): (u32, u32),
+        recorded: impl FnOnce(),
+    ) -> Result<Option<RenderedFrame>, String> {
         let scale = self.renderer(width, height).map(|r| r.render_scale(false));
         let gizmos = self.gizmos;
         let Some((renderer, view)) = self.frame(width, height, scale.unwrap_or_default()) else {
@@ -98,6 +109,7 @@ impl CaptureHost {
             .color_target_view()
             .ok_or_else(|| "capture view owns no colour target".to_string())?;
         renderer.render(view, scene, camera, &target, false);
+        recorded();
         let cost = renderer.frame_cost();
         renderer.wait_idle();
         let idle_at = crate::stats::now();
@@ -115,8 +127,8 @@ impl CaptureHost {
         Ok(Some(frame))
     }
 
-    /// `Harness.Mean`: the mean colour (0 to 255) of a rectangle of the last drawn frame, as the
-    /// PNG holds it: display-encoded, after the post effects and tonemapping.
+    /// `Harness.Mean`: mean colour (0 to 255) of a rectangle of the last drawn frame, as the
+    /// PNG holds it: display-encoded, post effects and tonemapping applied.
     pub fn mean_rgb(&self, x: u32, y: u32, width: u32, height: u32) -> Result<[f64; 3], String> {
         let (Some(renderer), Some(view)) = (self.renderer.as_ref(), self.view.as_ref()) else {
             return Err("capture host has no rendered frame to read".to_string());

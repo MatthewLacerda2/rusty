@@ -100,7 +100,9 @@ fn frame(
     let clock = DrawClock::start();
     // The probe is the bench's, not the frame's.
     let probed = probing.elapsed();
-    host.draw(&game.scene().borrow(), &camera, w, h)?;
+    let mut draw = None;
+    let recorded = || draw = clock.speed();
+    host.draw_recorded(&game.scene().borrow(), &camera, (w, h), recorded)?;
     let ms = start.elapsed().saturating_sub(probed).as_secs_f64() * 1000.0;
-    Ok((ms, clock.speed()))
+    Ok((ms, draw))
 }
