@@ -39,7 +39,7 @@ impl Renderer {
         let held = top_only && tree.refused.is_none() && tree.missing(&tree.placed).is_empty();
         let mut gone = tree.gpu.take();
         if let Some(kept) = gone.as_mut().filter(|_| held) {
-            if kept.top(gpu, &tree.placed) == Ok(true) {
+            if kept.top(gpu, &tree.placed).is_some() {
                 tree.gpu = gone;
                 return;
             }

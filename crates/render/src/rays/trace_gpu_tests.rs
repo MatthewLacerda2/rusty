@@ -6,6 +6,7 @@ use super::probe::trace_tops;
 use super::top::{MORE, TOP_LEAF};
 use super::walk::trace_closest;
 use super::Path;
+use crate::Renderer;
 use rusty_components::RenderFace;
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::Scene;
@@ -61,6 +62,18 @@ pub(super) fn level_with(moving: bool) -> Scene {
         scene.world.set_static(id, !moving);
     }
     scene
+}
+
+/// `test` with a renderer for each path the adapter has.
+pub(super) fn on_each_path(test: impl Fn(&mut Renderer)) {
+    for path in [Path::Shader, Path::Hardware] {
+        let Some(mut r) = crate::test_gpu::headless_or_skip(8, 8) else {
+            return;
+        };
+        if r.trace_through(path) {
+            test(&mut r);
+        }
+    }
 }
 
 #[test]

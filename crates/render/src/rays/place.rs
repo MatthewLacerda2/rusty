@@ -2,8 +2,8 @@
 //! a buffer short of room grows by a GPU copy.
 
 use super::build::Node;
-use super::gpu::{fits, limit, tri_usage, Gpu, GpuTree, Refused, NODE, STORAGE};
-use super::hardware::{Geometry, Top};
+use super::gpu::{fits, limit, tri_usage, Gpu, GpuTree, NODE, STORAGE};
+use super::hardware::{Geometry, Path, Top};
 use super::mesh::{MeshTree, Tri, TriUv};
 use super::top::{self, Bases, Header, Instance, Place, Placed, Root, NONE};
 use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
@@ -26,8 +26,8 @@ struct Need {
 }
 
 impl GpuTree {
-    /// The moving top left to write; `Ok(false)` past its slot.
-    pub(super) fn top(&mut self, gpu: Gpu, placed: &[Placed]) -> Result<bool, Refused> {
+    /// The moving top left to write; `None` when it must go whole.
+    pub(super) fn top(&mut self, gpu: Gpu, placed: &[Placed]) -> Option<()> {
         let (first, end) = self.slot;
         let at = Bases {
             node: first,
@@ -37,7 +37,7 @@ impl GpuTree {
         let past = statics.end(at);
         let appended = self.after.node > end;
         if past.node > end && appended {
-            return Ok(false);
+            return None;
         }
         let end = end.max(past.node);
         let need = Need {
@@ -48,7 +48,7 @@ impl GpuTree {
         };
         self.grow(gpu, need)?;
         let queue = gpu.1;
-        write(queue, &self.nodes, first, &statics.nodes);
+        self.write_nodes(queue, first, &statics.nodes);
         write(queue, &self.instances, 0, &statics.instances);
         write(queue, &self.faces, 0, &statics.faces);
         self.header_value = Header {
@@ -63,14 +63,25 @@ impl GpuTree {
         let node = if appended { self.after.node } else { end };
         self.after = Bases { node, ..past };
         self.moving_written = false;
-        self.build(gpu, &[], (Top::Statics, &statics.places));
-        Ok(true)
+        self.build(gpu, &[], (Top::Statics, &statics.places))
     }
 
-    /// The hardware's structures after the buffers; the shader's path if they fail.
-    fn build(&mut self, gpu: Gpu, joined: &[(MeshHandle, MeshRevision)], top: (Top, &[Place])) {
+    fn write_nodes(&self, queue: &wgpu::Queue, at: u32, nodes: &[Node]) {
+        if self.path() == Path::Shader {
+            write(queue, &self.nodes, at, nodes);
+        }
+    }
+
+    /// The hardware's structures after the buffers; `None` once they fail, as the shader's
+    /// walk has no nodes here.
+    fn build(
+        &mut self,
+        gpu: Gpu,
+        joined: &[(MeshHandle, MeshRevision)],
+        top: (Top, &[Place]),
+    ) -> Option<()> {
         let Some(mut held) = self.hardware.take() else {
-            return;
+            return Some(());
         };
         let geometry = Geometry {
             tris: &self.tris,
@@ -78,20 +89,21 @@ impl GpuTree {
             joined,
         };
         let built = held.build((gpu.0, gpu.1), geometry, &[top]);
-        let grown = gpu.2.held(built);
-        self.hardware = grown.map(|_| held);
-        if grown != Some(false) {
+        let grown = gpu.2.held(built)?;
+        self.hardware = Some(held);
+        if grown {
             self.regroup(gpu);
         }
+        Some(())
     }
 
-    /// The growths it took.
+    /// The growths it took; `None` when it must go whole.
     pub(super) fn moving(
         &mut self,
         gpu: Gpu,
         meshes: &[(MeshHandle, MeshRevision, &MeshTree)],
         placed: &[Placed],
-    ) -> Result<u32, Refused> {
+    ) -> Option<u32> {
         let (mut node, mut tri) = (self.after.node, self.tris_used);
         for &(handle, _, tree) in meshes {
             self.roots.insert(handle, Root::of(tree, node, tri));
@@ -119,13 +131,13 @@ impl GpuTree {
                     ..n
                 })
                 .collect();
-            write(queue, &self.nodes, node, &rebased);
+            self.write_nodes(queue, node, &rebased);
             write(queue, &self.tris, tri, &tree.tris);
             write(queue, &self.uvs, tri, &tree.uvs);
             node += tree.nodes.len() as u32;
             tri += tree.tris.len() as u32;
         }
-        write(queue, &self.nodes, at.node, &moving.nodes);
+        self.write_nodes(queue, at.node, &moving.nodes);
         write(queue, &self.instances, at.instance, &moving.instances);
         write(queue, &self.faces, at.face, &moving.faces);
         let header = Header {
@@ -137,14 +149,16 @@ impl GpuTree {
         (self.after.node, self.tris_used) = (at.node, tri);
         self.moving_written = true;
         let joined: Vec<_> = meshes.iter().map(|&(h, rev, _)| (h, rev)).collect();
-        self.build(gpu, &joined, (Top::Movers, &moving.places));
-        Ok(grown)
+        self.build(gpu, &joined, (Top::Movers, &moving.places))?;
+        Some(grown)
     }
 
-    /// 1 when one grew; refused, unchanged, past the limit.
-    fn grow(&mut self, gpu: Gpu, need: Need) -> Result<u32, Refused> {
+    /// 1 when one grew; `None`, unchanged, past the limit.
+    fn grow(&mut self, gpu: Gpu, need: Need) -> Option<u32> {
         let (device, queue, _) = gpu;
-        let (limit, tri_usage) = (limit(device), tri_usage(self.path()));
+        let path = self.path();
+        let (limit, tri_usage) = (limit(device), tri_usage(path));
+        let walked = if path == Path::Shader { need.nodes } else { 0 };
         let Self {
             nodes,
             tris,
@@ -154,7 +168,7 @@ impl GpuTree {
             ..
         } = self;
         let mut short: Vec<(&'static str, &mut wgpu::Buffer, u64, u64)> = [
-            ("nodes", nodes, NODE, need.nodes),
+            ("nodes", nodes, NODE, walked),
             ("triangles", tris, size::<Tri>(), need.tris),
             ("UVs", uvs, size::<TriUv>(), need.tris),
             ("instances", instances, size::<Instance>(), need.instances),
@@ -165,10 +179,10 @@ impl GpuTree {
         .filter(|(_, b, item, need)| b.size() < need * item)
         .collect();
         if short.is_empty() {
-            return Ok(0);
+            return Some(0);
         }
         let sizes: Vec<(&'static str, u64)> = short.iter().map(|s| (s.0, s.3 * s.2)).collect();
-        fits(device, &sizes)?;
+        fits(device, &sizes).ok()?;
         let mut encoder = device.create_command_encoder(&Default::default());
         for (name, b, item, need) in &mut short {
             let grown = (*need + *need / 2).min(limit / *item) * *item;
@@ -186,7 +200,7 @@ impl GpuTree {
         }
         queue.counted_submit(std::iter::once(encoder.finish()));
         self.regroup(gpu);
-        Ok(1)
+        Some(1)
     }
 }
 

@@ -21,7 +21,7 @@ pub(super) const STORAGE: wgpu::BufferUsages = wgpu::BufferUsages::STORAGE
 pub(super) const NODE: u64 = std::mem::size_of::<Node>() as u64;
 
 /// `group` walks the static top alone, `moving_group` both. Nodes: mesh trees, the static
-/// top's slot, movers' mesh trees, the moving top.
+/// top's slot, movers' mesh trees, the moving top; a stand-in under `hardware`.
 pub(super) struct GpuTree {
     pub(super) header: wgpu::Buffer,
     pub(super) moving_header: wgpu::Buffer,
@@ -173,8 +173,10 @@ impl GpuTree {
     ) -> Result<Self, Refused> {
         let device = gpu.0;
         let room = Room::of(p, at);
+        let asked = feed.is_some();
+        let nodes = if asked { 0 } else { p.nodes.len() + room.nodes };
         let sizes = [
-            ("nodes", bytes::<Node>(p.nodes.len() + room.nodes)),
+            ("nodes", bytes::<Node>(nodes)),
             ("triangles", bytes::<Tri>(p.tris.len() + room.tris)),
             ("UVs", bytes::<TriUv>(p.uvs.len() + room.tris)),
             (
@@ -184,7 +186,13 @@ impl GpuTree {
             ("faces", bytes::<u32>(p.faces.len() + room.faces)),
         ];
         fits(device, &sizes)?;
-        Ok(Self::upload(gpu, p, (at, room), (roots, feed)))
+        let mut made = Self::upload(gpu, p, (at, room), (roots, feed));
+        if asked && made.hardware.is_none() {
+            let roots = std::mem::take(&mut made.roots);
+            drop(made);
+            return Self::whole(gpu, p, (at, roots), None);
+        }
+        Ok(made)
     }
 
     /// Bound in place of a refused tree.
@@ -201,7 +209,10 @@ impl GpuTree {
     ) -> Self {
         let (device, queue, support) = gpu;
         let path = feed.as_ref().map_or(Path::Shader, |_| Path::Hardware);
-        let sized = (&p.nodes[..], room.nodes);
+        let sized = match path {
+            Path::Shader => (&p.nodes[..], room.nodes),
+            Path::Hardware => (&[][..], 0),
+        };
         let nodes = buffer(device, "Ray Tree Nodes", sized, STORAGE);
         let sized = (&p.tris[..], room.tris);
         let tris = buffer(device, "Ray Tree Triangles", sized, tri_usage(path));
@@ -253,23 +264,8 @@ impl GpuTree {
         path_of(self.hardware.as_ref())
     }
 
-    pub(super) fn regroup(&mut self, gpu: Gpu) {
-        let storage = [
-            &self.nodes,
-            &self.tris,
-            &self.uvs,
-            &self.instances,
-            &self.faces,
-        ];
-        let headers = (&self.header, &self.moving_header);
-        let hardware = self.hardware.as_ref();
-        (self.group, self.moving_group) = groups(gpu, headers, storage, hardware);
-    }
-
-    #[cfg(test)]
-    pub(super) fn buffers(&self) -> [&wgpu::Buffer; 6] {
+    fn storage(&self) -> [&wgpu::Buffer; 5] {
         [
-            &self.header,
             &self.nodes,
             &self.tris,
             &self.uvs,
@@ -278,16 +274,21 @@ impl GpuTree {
         ]
     }
 
+    pub(super) fn regroup(&mut self, gpu: Gpu) {
+        let headers = (&self.header, &self.moving_header);
+        let hardware = self.hardware.as_ref();
+        (self.group, self.moving_group) = groups(gpu, headers, self.storage(), hardware);
+    }
+
+    #[cfg(test)]
+    pub(super) fn buffers(&self) -> [&wgpu::Buffer; 6] {
+        let [nodes, tris, uvs, instances, faces] = self.storage();
+        [&self.header, nodes, tris, uvs, instances, faces]
+    }
+
     pub(super) fn bytes(&self) -> u64 {
-        let all = [
-            &self.header,
-            &self.moving_header,
-            &self.nodes,
-            &self.tris,
-            &self.uvs,
-            &self.instances,
-            &self.faces,
-        ];
-        all.iter().map(|b| b.size()).sum()
+        let headers = [&self.header, &self.moving_header];
+        let all = headers.into_iter().chain(self.storage());
+        all.map(wgpu::Buffer::size).sum()
     }
 }
