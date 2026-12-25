@@ -6,7 +6,6 @@ use std::cell::Cell;
 use super::FrameCtx;
 use crate::draw::stack::StackPass;
 use crate::lod::LodSelection;
-use crate::motion::HistoryKey;
 use crate::postfx::effects::{ssr, surface_cache, taa};
 use crate::postfx::params::borrow_post_source;
 use crate::{build_camera_stack, RenderSwitch, RenderView, Renderer};
@@ -111,7 +110,8 @@ pub(super) fn ray_tree(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameC
     let movers = ssr::rays::hits_movers(post, graphics).then_some(mask);
     let wanted = caches.is_some() || ssr::rays::traces(post, graphics, true);
     r.begin_ray_shade(scene, wanted, movers);
-    r.begin_surface_cache(view, caches, HistoryKey::new(scene, base));
+    let eye = ctx.screen.cameras[0].position;
+    r.begin_surface_cache(view, caches, (scene, base), eye);
     r.lap("setup");
 }
 
