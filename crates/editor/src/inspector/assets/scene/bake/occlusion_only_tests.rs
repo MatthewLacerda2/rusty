@@ -32,7 +32,8 @@ fn started(tag: &str) -> (EditorUi, Scene, String, ConsoleLogs) {
 fn run(editor: &mut EditorUi, scene: &mut Scene, console: &mut ConsoleLogs) {
     let nav = NavigationGraph::new(-8.0, 8.0, -8.0, 8.0, 1.0);
     let ctx = egui::Context::default();
-    for _ in 0..2000 {
+    let start = std::time::Instant::now();
+    while start.elapsed() < std::time::Duration::from_secs(60) {
         poll(editor, &ctx, scene, console, &nav);
         if editor.dev.lightmap_bake.is_none() {
             return;

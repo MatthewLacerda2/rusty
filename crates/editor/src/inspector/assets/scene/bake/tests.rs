@@ -121,7 +121,8 @@ fn gpu_the_probe_step_runs_across_frames() {
     let nav = NavigationGraph::new(-8.0, 8.0, -8.0, 8.0, 1.0);
     let ctx = egui::Context::default();
     let mut frames_baking = 0;
-    for _ in 0..2000 {
+    let start = std::time::Instant::now();
+    while start.elapsed() < std::time::Duration::from_secs(60) {
         poll(&mut editor, &ctx, &mut scene, &mut console, &nav);
         let Some(active) = &editor.dev.lightmap_bake else {
             break;

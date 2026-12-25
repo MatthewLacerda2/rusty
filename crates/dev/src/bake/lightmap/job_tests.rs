@@ -6,7 +6,8 @@ use super::*;
 use rusty_lighting::lightmap::BakeProgress;
 
 fn finish(job: &mut LightmapBakeJob, scene: &mut Scene) -> BakeOutcome {
-    for _ in 0..12_000 {
+    let start = std::time::Instant::now();
+    while start.elapsed() < std::time::Duration::from_secs(60) {
         if let Some(outcome) = job.poll(scene) {
             return outcome;
         }

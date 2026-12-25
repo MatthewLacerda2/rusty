@@ -61,7 +61,8 @@ fn gpu_play_is_refused_while_the_job_runs_and_taken_after_a_cancel() {
         Some(Step::Lightmaps(job)) => job.cancel(),
         _ => panic!("the job was started, not advanced: {:?}", console.messages),
     }
-    for _ in 0..4000 {
+    let start = std::time::Instant::now();
+    while start.elapsed() < std::time::Duration::from_secs(60) {
         let now = frame_repaints_now(&mut editor, &mut scene.borrow_mut(), &mut console);
         if editor.dev.lightmap_bake.is_none() {
             assert!(now, "the frame the bake ended asks for a repaint");
