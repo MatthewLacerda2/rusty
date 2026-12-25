@@ -60,20 +60,6 @@ fn history_bicubic(uv: vec2<f32>) -> vec3<f32> {
     return (a * wa + b * wb + c * wc + d * wd + e * we) / (wa + wb + wc + wd + we);
 }
 
-fn filtered_center(p: vec2<i32>) -> vec4<f32> {
-    let shift = vec2<f32>(taa.jitter.x, -taa.jitter.y);
-    var sum = vec3<f32>(0.0);
-    var weights = 0.0;
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            let w = sample_weight(vec2<f32>(f32(x), f32(y)) - shift);
-            sum += current(p + vec2<i32>(x, y)).rgb * w;
-            weights += w;
-        }
-    }
-    return vec4<f32>(sum / max(weights, 1e-6), current(p).a);
-}
-
 struct Pixel {
     frame: Frame,
     uv: vec2<f32>,
@@ -94,25 +80,30 @@ fn fs_resolve_held(@builtin(position) pos: vec4<f32>) -> HeldOut {
 
 fn resolved(pos: vec4<f32>) -> Pixel {
     let p = vec2<i32>(pos.xy);
-    var here: vec4<f32>;
-    if (taa.levels.w >= 1.0) {
-        here = filtered_center(p);
-    } else {
-        here = current(p);
-    }
-    let center = ycocg::from_rgb(here.rgb);
-
+    let filtered = taa.levels.w >= 1.0;
     let cross = taa.levels.x < 1.0;
-    var lo = center;
-    var hi = center;
-    var m1 = center;
-    var m2 = center * center;
+    let own = current(p);
+    let shift = vec2<f32>(taa.jitter.x, -taa.jitter.y);
+    var sum = own.rgb * sample_weight(shift);
+    var weights = sample_weight(shift);
+    var lo = vec3<f32>(1e9);
+    var hi = vec3<f32>(-1e9);
+    var m1 = vec3<f32>(0.0);
+    var m2 = vec3<f32>(0.0);
     var lumas: array<f32, 16>;
-    lumas[5] = ycocg::from_rgb(current(p).rgb).x;
+    lumas[5] = ycocg::from_rgb(own.rgb).x;
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
-            if ((x != 0 || y != 0) && !(cross && x != 0 && y != 0)) {
-                let c = ycocg::from_rgb(current(p + vec2<i32>(x, y)).rgb);
+            let boxed = !(cross && x != 0 && y != 0);
+            if ((x == 0 && y == 0) || !(boxed || filtered)) {
+                continue;
+            }
+            let rgb = current(p + vec2<i32>(x, y)).rgb;
+            let w = sample_weight(vec2<f32>(f32(x), f32(y)) - shift);
+            sum += rgb * w;
+            weights += w;
+            if (boxed) {
+                let c = ycocg::from_rgb(rgb);
                 lumas[4 * y + x + 5] = c.x;
                 lo = min(lo, c);
                 hi = max(hi, c);
@@ -121,6 +112,12 @@ fn resolved(pos: vec4<f32>) -> Pixel {
             }
         }
     }
+    let here = vec4<f32>(select(own.rgb, sum / max(weights, 1e-6), filtered), own.a);
+    let center = ycocg::from_rgb(here.rgb);
+    lo = min(lo, center);
+    hi = max(hi, center);
+    m1 += center;
+    m2 += center * center;
     let whole = Box(lo, hi);
     if (taa.levels.x >= 2.0) {
         let mean = m1 / 9.0;

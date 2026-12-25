@@ -63,7 +63,8 @@ pub(super) fn run_out(
     scene: &std::cell::RefCell<Scene>,
     console: &mut ConsoleLogs,
 ) {
-    for _ in 0..4000 {
+    let start = std::time::Instant::now();
+    while start.elapsed() < std::time::Duration::from_secs(60) {
         frame(editor, &mut scene.borrow_mut(), console);
         if editor.dev.lightmap_bake.is_none() {
             return;

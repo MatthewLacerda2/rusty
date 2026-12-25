@@ -13,6 +13,15 @@ struct Entry {
     slot: u32,
     lo: Vec3,
     hi: Vec3,
+    casts: Casts,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Casts {
+    Baked,
+    EachFrame,
+    /// Each frame too, but not from its bounds here.
+    Posed,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -32,24 +41,30 @@ pub(crate) struct CasterIndex {
     entries: Vec<Entry>,
     nodes: Vec<Node>,
     loose: Vec<u32>,
-    per_frame: Vec<u32>,
+    posed: Vec<u32>,
     strays: BTreeSet<u32>,
     /// By entry: its object was touched since the build, so the entry's bounds are old.
     stale: Vec<bool>,
 }
 
 impl CasterIndex {
-    /// Of each object's (id, slot), bounds, and whether its shadow is drawn every frame.
+    /// Of each object's (id, slot), bounds, and when its shadow is drawn.
     pub(crate) fn build(
-        objects: impl Iterator<Item = ((u32, u32), Option<(Vec3, Vec3)>, bool)>,
+        objects: impl Iterator<Item = ((u32, u32), Option<(Vec3, Vec3)>, Casts)>,
     ) -> Self {
-        let (mut entries, mut loose, mut per_frame) = (Vec::new(), Vec::new(), Vec::new());
-        for ((id, slot), bounds, frame) in objects {
-            if frame {
-                per_frame.push(id);
+        let (mut entries, mut loose, mut posed) = (Vec::new(), Vec::new(), Vec::new());
+        for ((id, slot), bounds, casts) in objects {
+            if casts == Casts::Posed {
+                posed.push(id);
             }
             match bounds.filter(|(lo, hi)| lo.is_finite() && hi.is_finite()) {
-                Some((lo, hi)) => entries.push(Entry { id, slot, lo, hi }),
+                Some((lo, hi)) => entries.push(Entry {
+                    id,
+                    slot,
+                    lo,
+                    hi,
+                    casts,
+                }),
                 None => loose.push(id),
             }
         }
@@ -65,9 +80,14 @@ impl CasterIndex {
             entries,
             nodes,
             loose,
-            per_frame,
+            posed,
             strays: BTreeSet::new(),
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn of_baked(boxes: impl Iterator<Item = (u32, (Vec3, Vec3))>) -> Self {
+        Self::build(boxes.map(|(id, b)| ((id, 0), Some(b), Casts::Baked)))
     }
 
     /// The object changed since the build: [`Self::visit`] no longer answers for it, and
@@ -91,8 +111,18 @@ impl CasterIndex {
         ids
     }
 
-    pub(crate) fn per_frame(&self) -> Vec<u32> {
-        self.per_frame.clone()
+    /// An id may repeat.
+    pub(crate) fn per_frame(&self, frustums: &[Frustum]) -> Vec<u32> {
+        let mut ids = self.posed.clone();
+        for frustum in frustums {
+            self.visit(frustum, |e| {
+                let entry = &self.entries[e as usize];
+                if entry.casts == Casts::EachFrame {
+                    ids.push(entry.id);
+                }
+            });
+        }
+        ids
     }
 
     pub(crate) fn unanswered(&self) -> impl Iterator<Item = u32> + '_ {

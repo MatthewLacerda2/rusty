@@ -37,7 +37,7 @@ fn frontmost(p: vec2<i32>) -> Front {
     if (dilation >= 1.0) {
         for (var y = -1; y <= 1; y++) {
             for (var x = -1; x <= 1; x++) {
-                if (dilation < 2.0 && x != 0 && y != 0) {
+                if ((x == 0 && y == 0) || (dilation < 2.0 && x != 0 && y != 0)) {
                     continue;
                 }
                 let t = textureLoad(t_velocity, clamp(p + vec2<i32>(x, y), vec2<i32>(0), last), 0);
@@ -73,17 +73,20 @@ fn reveal_gap(then: vec2<f32>, now: vec2<f32>) -> f32 {
 }
 
 // FSR2's depth clip: the least gap in its 3×3, so a sub-pixel wire the jitter moved
-// still finds its own surface. Under TAAU the 3×3 steps a scene pixel, several history
-// pixels, so the wire is found at any render scale.
+// still finds its own surface: one under `rejection.z` settles it. Under TAAU the 3×3 steps a
+// scene pixel, so it is found at any scale.
 fn depth_mismatch(at: vec2<f32>, now: vec2<f32>) -> f32 {
     let last = vec2<i32>(textureDimensions(t_surface_history)) - 1;
     let c = vec2<i32>(floor(at));
     let step = max(taa.size.xy * taa.scene.zw, vec2<f32>(1.0));
     var best = MAX_HDR;
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            let k = clamp(c + vec2<i32>(round(vec2<f32>(f32(x), f32(y)) * step)), vec2<i32>(0), last);
-            best = min(best, reveal_gap(textureLoad(t_surface_history, k, 0).xy, now));
+    for (var i = 0; i < 9; i++) {
+        let k = (i + 4) % 9;
+        let to = vec2<f32>(f32(k % 3 - 1), f32(k / 3 - 1));
+        let there = clamp(c + vec2<i32>(round(to * step)), vec2<i32>(0), last);
+        best = min(best, reveal_gap(textureLoad(t_surface_history, there, 0).xy, now));
+        if (best <= taa.rejection.z) {
+            break;
         }
     }
     return best;

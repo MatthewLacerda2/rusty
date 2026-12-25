@@ -1,6 +1,9 @@
+use std::cell::Cell;
+
 use super::camera::{flushes_after, CameraCtx, StackShared, CAMERA_PASSES};
 use crate::gpu::commands::Commands;
 use crate::gpu::uniforms::FogUniform;
+use crate::lod::LodSelection;
 use crate::motion::{self, HistoryKey, Velocity};
 use crate::passes::ssao::SsaoPlan;
 use crate::postfx::effects::ssil;
@@ -45,6 +48,19 @@ pub(crate) struct StackPass<'a> {
     pub motion_frames: u32,
     /// The base camera's, for the whole stack.
     pub view_mode: ViewMode,
+    /// The base camera's `SHADED` pick, once made.
+    pub lod: Cell<Option<LodSelection>>,
+}
+
+impl StackPass<'_> {
+    pub(crate) fn pick_lod(&self, scene: &Scene, idx: usize) -> LodSelection {
+        let made = (idx == 0).then(|| self.lod.take()).flatten();
+        let made = made.filter(|_| self.view_mode != ViewMode::LOD_LEVEL);
+        let fades = self.output.is_some();
+        made.unwrap_or_else(|| {
+            LodSelection::for_view(scene, &self.stack[idx], self.view_mode, fades)
+        })
+    }
 }
 
 /// A debug view skips the post stack, so a buffer reads as its value (SSIL too: it would
