@@ -1,4 +1,4 @@
-use super::super::super::clock::{clock_drift, GAME_ROWS};
+use super::super::super::clock::{clock_drift, kept_unscaled, GAME_ROWS, UNSCALED_KEPT};
 use super::super::super::report::{change, num, tick_timed_since};
 use super::super::editor;
 use super::{Row, SceneReport, ViewKey};
@@ -49,7 +49,14 @@ impl SceneReport {
             drift.map(|w| format!("{said}{w}"))
         });
         let warnings = drift.into_iter().flatten().chain(self.set_moved(previous));
-        warnings.chain(self.tick_timed_since(previous)).collect()
+        let warnings = warnings.chain(self.tick_timed_since(previous));
+        warnings.chain(self.unscaled_since(previous)).collect()
+    }
+
+    fn unscaled_since(&self, previous: &SceneReport) -> Option<String> {
+        let kept = |m: &str| previous.row(m).is_some();
+        let any = self.rows.iter().any(|r| kept_unscaled(&r.metric, kept));
+        any.then(|| UNSCALED_KEPT.to_string())
     }
 
     fn tick_timed_since(&self, previous: &SceneReport) -> Option<String> {

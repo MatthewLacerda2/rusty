@@ -6,7 +6,10 @@ use std::time::Instant;
 use serde::{Deserialize, Serialize};
 
 use super::super::clock::{self, ClockRows, Spread};
-use super::super::{sample::sample_render, Samples};
+use super::super::{
+    sample::{sample_render, Speeds},
+    Samples,
+};
 use super::fold;
 use super::report::Row;
 use crate::capture::RenderedFrame;
@@ -89,6 +92,8 @@ pub fn gpu_speed(before: Option<f64>, after: Option<f64>) -> Option<f64> {
 pub struct Drawn {
     pub frame: RenderedFrame,
     pub view: (u32, u32),
+    /// The CPU's speed across the draw.
+    pub draw: Option<f64>,
 }
 
 pub const VIEW_ROWS: [&str; 2] = ["editor.view_w", "editor.view_h"];
@@ -114,7 +119,12 @@ impl Meter {
             self.samples.push("cpu_clock_pct", cpu * 100.0);
         }
         if let Some(drawn) = drawn {
-            sample_render(&mut self.samples, &drawn.frame, wall_ms, gpu);
+            let speed = Speeds {
+                cpu: ui.speed,
+                draw: drawn.draw,
+                gpu,
+            };
+            sample_render(&mut self.samples, &drawn.frame, wall_ms, speed);
             self.view = Some(drawn.view);
         }
         self.samples.end_frame();
