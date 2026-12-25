@@ -62,6 +62,10 @@ impl SlotDraw {
 }
 
 impl RenderObject {
+    pub(crate) fn throws_shadow(&self) -> bool {
+        self.resident && self.active && self.cast.casts()
+    }
+
     /// Drawn away from where the PVS bake sampled it.
     pub(crate) fn outside_pvs(&self) -> bool {
         self.lean != 0.0
