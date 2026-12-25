@@ -2,6 +2,7 @@
 //! it comes out in as it first did.
 
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use glam::Vec3;
 use rusty::render::{readback, RenderView, Renderer, OFFSCREEN_FORMAT};
@@ -11,7 +12,7 @@ use crate::lifecycle::{self, Matrix};
 
 const RES: u32 = 40;
 /// For each patch to be asked for and trusted.
-const FRAMES: u32 = 40;
+const FRAMES: u32 = 24;
 
 const ROOM: &str = "\
 local function wall(name, x, y, z, sx, sy, sz, color)
@@ -56,16 +57,25 @@ fn drawn(r: &mut Renderer, view: &mut RenderView, cell: &lifecycle::Cell) -> Vec
     lit.sum::<Vec3>() / (RES * RES) as f32
 }
 
+/// Every Play draws a while with the sun gone.
 #[test]
 fn a_view_drawn_through_every_event_lights_the_world_as_it_first_did() {
     let Some(r) = rusty::render::test_gpu::headless_or_skip(RES, RES) else {
         return;
     };
     let view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, RES, RES);
-    let kept = RefCell::new((view, r));
-    // Every event ends in the World it began in: what a new view first drew of it.
+    let kept = Rc::new(RefCell::new((view, r)));
+    let played = kept.clone();
+    // Every event ends in the World it began in.
     let first = Cell::new(None);
     Matrix::new(room)
+        .during_play(move |cell| {
+            cell.run("Scene.DestroyEntity(Scene.FindEntityByName('Sun'))")?;
+            cell.run("Time.Step(1)")?;
+            let (view, r) = &mut *played.borrow_mut();
+            drawn(r, view, cell);
+            Ok(())
+        })
         .check("the wall is lit as at first", move |cell| {
             let (view, r) = &mut *kept.borrow_mut();
             let now = drawn(r, view, cell);
@@ -74,7 +84,7 @@ fn a_view_drawn_through_every_event_lights_the_world_as_it_first_did() {
             if r.frame_counters.surface_cache_patches == 0 {
                 return Err("no patch is held".to_string());
             }
-            match (was - now).abs().max_element() < 0.03 * was.max_element() {
+            match (was - now).abs().max_element() < 0.01 * was.max_element() {
                 true => Ok(()),
                 false => Err(format!("{now}, not {was}")),
             }
