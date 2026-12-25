@@ -7,6 +7,13 @@ use rusty_scene::Scene;
 pub(super) fn register(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) -> Reg {
     let cx = (table, scene);
     register_flag(lua, cx, "SsilActive", |vc| vc.ssil.active, ssil::set_active)?;
+    register_count(
+        lua,
+        cx,
+        "SsilBounces",
+        |vc| vc.ssil.bounces,
+        ssil::set_bounces,
+    )?;
     register_quality(
         lua,
         cx,

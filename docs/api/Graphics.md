@@ -106,6 +106,7 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.GetSsaoResolutionDivisor` / `SetSsaoResolutionDivisor` | `()` / `(n)` | `number`: the `Custom` occlusion target is the view's size over this (clamped 1–4, **default `2`**) |
 | `Graphics.GetSsaoSamples` / `SetSsaoSamples` | `()` / `(n)` | `number`: the `Custom` samples per texel (clamped 1–64, **default `8`**) |
 | `Graphics.GetSsilActive` / `SetSsilActive` | `()` / `(bool)` | `bool`: screen-space indirect lighting (**default `false`**; see *Screen-space indirect lighting*) |
+| `Graphics.GetSsilBounces` / `SetSsilBounces` | `()` / `(n)` | `number`: how many surfaces the light is followed off (clamped 1–5, **default `3`**; see *Screen-space indirect lighting*) |
 | `Graphics.GetSsilIntensity` / `SetSsilIntensity` | `()` / `(value)` | `number`: how strongly the bounce lights a surface (clamped 0–4, **default `1`**) |
 | `Graphics.GetSsilQuality` / `SetSsilQuality` | `()` / `(name)` | which samples and resolution it gathers at (**default `"Medium"`**; `"Low"` / `"Medium"` / `"High"` take the running preset's values, `"Custom"` the ones beside it; names are case-insensitive, an unknown one raises an error listing them; see *Quality presets*) |
 | `Graphics.GetSsilRadius` / `SetSsilRadius` | `()` / `(units)` | `number`: the gather's reach, world units (clamped 0.1–10, **default `2`**) |
@@ -344,7 +345,7 @@ the **indirect diffuse** only, through the same `albedo × (1 − reflectivity) 
 or an overlay camera (a viewmodel) reads none.
 
 **Bounces.** The volume's `bounces` (1 to 5, **default 3**, clamped; a scene saved without it
-takes 3) is how many surfaces the light is followed off. At 1, only what a lamp or a glow
+takes 3) is how many surfaces the light is followed off, set with `Graphics.SetSsilBounces(n)`. At 1, only what a lamp or a glow
 lights directly passes light on, so a surface two hops from the lamp gets none of it. Above
 1, each bounce is gathered from the one before it as **last frame** left it, times what the
 surface there passes on: its diffuse colour, by the response and occlusion below and the
