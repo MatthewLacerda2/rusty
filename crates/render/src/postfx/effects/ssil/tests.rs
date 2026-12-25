@@ -87,6 +87,14 @@ fn intensity_and_radius_are_bounded() {
 }
 
 #[test]
+fn bounces_default_to_three_and_stay_within_one_to_five() {
+    let g = GraphicsSettings::default();
+    let at = |bounces| plan_of(Ssil { bounces, ..on() }, g, true).unwrap().bounces;
+    assert_eq!(plan_of(on(), g, true).unwrap().bounces, 3);
+    assert_eq!([0, 1, 5, 6, u32::MAX].map(at), [1, 1, 5, 5, 5]);
+}
+
+#[test]
 fn a_level_takes_the_presets_row() {
     for preset in &QualityPresets::default().presets {
         let g = GraphicsSettings {
@@ -137,6 +145,6 @@ fn the_uniform_says_whether_there_is_a_history() {
     let held = f.uniform(Some(prev), 0);
     assert_eq!(held.camera_fwd[3], 1.0);
     assert_eq!(held.prev_view_proj, Mat4::IDENTITY.to_cols_array());
-    assert_eq!(held.prev_camera_pos, [1.0, 0.0, 0.0, 0.0]);
+    assert_eq!(held.prev_camera_pos, [1.0, 0.0, 0.0, 3.0], "w: bounces");
     assert_eq!(held.params, [2.0, 1.0, 8.0, 2.0]);
 }

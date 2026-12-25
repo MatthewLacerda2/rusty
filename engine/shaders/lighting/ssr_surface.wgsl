@@ -1,7 +1,7 @@
 // Two `Rgba16Float` SSR texels per pixel: on a hit, `postfx/ssr.wgsl` swaps `applied`, the
 // forward pass's environment reflection, for `weight` × the hit; an unwritten texel is zero: no
-// SSR. With the colour and velocity, four `Rgba16Float` targets fill wgpu's 32 bytes a sample,
-// so each alpha holds an integer (`pack_lane`): neither texel may be blended or filtered.
+// SSR. With the colour and velocity they fill wgpu's default 32 bytes a sample, so each alpha
+// holds an integer (`pack_lane`): neither texel may be blended or filtered.
 
 #define_import_path lighting::ssr_surface
 
@@ -11,22 +11,32 @@ const OCT_LEVELS: f32 = 2046.0;
 const DIGIT: u32 = 15u;
 // The payload's offset into the `f16` bits: exponent 1, the smallest normal number.
 const F16_NORMAL: u32 = 1024u;
+// One sign's normal numbers.
+const PAYLOADS: u32 = 30720u;
 
-// An octahedral component `e` in [-1, 1] and a roughness digit (0..14), as the normal `f16`
-// whose bits are the payload, built exactly in `f32` (`pack2x16float` needs a capability naga
-// does not grant).
-fn pack_lane(e: f32, digit: u32) -> f32 {
-    let q = u32(round(clamp(e * 0.5 + 0.5, 0.0, 1.0) * OCT_LEVELS));
-    let bits = q * DIGIT + digit + F16_NORMAL;
+// The normal `f16` whose bits are `payload`, built exactly in `f32` (`pack2x16float` needs a
+// capability naga does not grant).
+fn f16_of(payload: u32) -> f32 {
+    let bits = payload + F16_NORMAL;
     let mantissa = 1.0 + f32(bits & 1023u) / 1024.0;
     return ldexp(mantissa, i32(bits >> 10u) - 15);
 }
 
-fn unpack_lane(a: f32) -> vec2<f32> {
+fn payload_of(a: f32) -> u32 {
     let split = frexp(max(a, ldexp(1.0, -14)));
     let exponent = u32(split.exp + 14);
     let mantissa = u32(round((split.fract * 2.0 - 1.0) * 1024.0));
-    let payload = ((exponent << 10u) | mantissa) - F16_NORMAL;
+    return ((exponent << 10u) | mantissa) - F16_NORMAL;
+}
+
+// An octahedral component in [-1, 1] and a roughness digit (0..14).
+fn pack_lane(e: f32, digit: u32) -> f32 {
+    let q = u32(round(clamp(e * 0.5 + 0.5, 0.0, 1.0) * OCT_LEVELS));
+    return f16_of(q * DIGIT + digit);
+}
+
+fn unpack_lane(a: f32) -> vec2<f32> {
+    let payload = payload_of(a);
     // Integer division: Metal's fast math may divide by a reciprocal, so a float difference of 0
     // could land at about -1e-9.
     let level = i32(payload / DIGIT) * 2 - i32(OCT_LEVELS);

@@ -5,7 +5,12 @@ use rusty_components::Ssil;
 use rusty_scene::{FogMode, Scene};
 
 fn bounce(r: &mut crate::Renderer, build: impl Fn(Ssil) -> Scene, p: Vec3) -> Vec3 {
-    let lit = settled(r, &build(on(1.0)), 6);
+    // One hop: a second goes round a partition, as light does.
+    let one = Ssil {
+        bounces: 1,
+        ..on(1.0)
+    };
+    let lit = settled(r, &build(one), 6);
     let plain = settled(r, &build(Ssil::default()), 1);
     Vec3::from(patch(&lit, p)) - Vec3::from(patch(&plain, p))
 }

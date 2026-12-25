@@ -7,7 +7,7 @@
 #import forward::facing::{facing_normal, seen_from_behind}
 #import forward::lod_fade
 #import forward::sun_shadow::{shadow_cascade, sun_shadow_parts}
-#import forward::lighting::{flat_ambient, lamp, ssil_realtime, with_ssil_share}
+#import forward::lighting::{flat_ambient, lamp, ssil_realtime, ssil_response, with_ssil_share}
 #import forward::motion::motion_texel
 #import forward::transparent
 #import forward::view_inputs::{NO_MAP_MIP, SOURCE_FLAT_AMBIENT, ViewInputs}
@@ -79,11 +79,13 @@ fn lit_color(in: VertexOut) -> vec4<f32> {
         return vec4<f32>(dispatch::output(camera.view.x, v), 1.0);
     }
     ssil_realtime += emission;
-    ssil_realtime *= 1.0 - transparent::surface_fog(in.world);
+    let clear = 1.0 - transparent::surface_fog(in.world);
+    ssil_realtime *= clear;
+    ssil_response = albedo * (1.0 - F0) * clear;
     let fog = fog_factor(camera.fog, in.world, camera.camera_pos);
     let air = transparent::volumetric(in.world);
     let lit = mix(direct + indirect + emission, camera.fog.color, fog) * air.a + air.rgb;
-    return with_ssil_share(transparent::finite_hdr(vec4<f32>(lit, 1.0)));
+    return with_ssil_share(transparent::finite_hdr(vec4<f32>(lit, 1.0)), in.clip_position.xy);
 }
 
 @fragment

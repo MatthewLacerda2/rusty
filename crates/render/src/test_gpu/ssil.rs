@@ -163,3 +163,9 @@ pub fn set_ssil(scene: &mut Scene, ssil: Ssil) {
         scene.world.post_processing_mut(id).unwrap().ssil = ssil;
     }
 }
+
+pub fn set_bounces(scene: &mut Scene, bounces: u32) {
+    for id in scene.world.ids_with_post_processing() {
+        scene.world.post_processing_mut(id).unwrap().ssil.bounces = bounces;
+    }
+}
