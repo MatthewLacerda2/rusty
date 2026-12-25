@@ -38,7 +38,7 @@ pub fn return_large_frees() {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn gpu_a_renderer_leaves_little_of_its_blocks_empty() {
+    fn gpu_a_small_scene_shares_blocks_of_at_most_32_mib() {
         let Some(mut r) = crate::test_gpu::headless_or_skip(64, 64) else {
             return;
         };
@@ -47,10 +47,10 @@ mod tests {
         let out = view.color_target_view().unwrap();
         r.render(&mut view, &rusty_scene::Scene::new(), &camera, &out, false);
         let memory = super::gpu_memory(&r.device).expect("Vulkan reports");
-        let mib = |bytes: u64| bytes >> 20;
-        let used = memory.allocated.expect("the report counts it");
-        let spare = mib(memory.bytes - used);
-        eprintln!("reserved {} MiB, used {}", mib(memory.bytes), mib(used));
-        assert!(spare < 64, "{spare} MiB spare");
+        eprintln!("reserved {}, used {:?}", memory.bytes, memory.allocated);
+        let report = r.device.generate_allocator_report().expect("as above");
+        let shared = report.blocks.iter().filter(|b| b.allocations.len() > 1);
+        let largest = shared.map(|b| b.size).max().expect("a shared block");
+        assert!(largest <= 32 << 20, "a block of {} MiB", largest >> 20);
     }
 }

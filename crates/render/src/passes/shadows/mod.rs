@@ -88,19 +88,7 @@ impl ShadowRenderer {
         let textures = Self::create_depth_textures(device, maps::STAND_IN);
         let sampler = Self::create_sampler(device);
 
-        let light_space_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Shadow Light Space Buffer"),
-            size: LIGHT_SPACE_STRIDE * MAX_CASCADES as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
-        let time_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Shadow Game Time Buffer"),
-            size: std::mem::size_of::<CameraUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let [light_space_buffer, time_buffer] = Self::create_uniforms(device);
         let (global_layout, global_bind_group, entity_layout) =
             Self::create_pass_layouts(device, [&light_space_buffer, &time_buffer]);
         let layouts = [&global_layout, &entity_layout, material_layout];
@@ -251,9 +239,5 @@ pub(super) mod contact_tests;
 mod live_sun_tests;
 #[cfg(test)]
 mod mapped_cutout_tests;
-#[cfg(test)]
-mod maps_gpu_tests;
-#[cfg(test)]
-mod maps_load_gpu_tests;
 #[cfg(test)]
 mod mirror_tests;

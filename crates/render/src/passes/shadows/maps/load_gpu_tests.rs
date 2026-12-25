@@ -1,4 +1,4 @@
-use super::maps_gpu_tests::{draw, set_casting, view, yard, LAMPS, RES};
+use super::gpu_tests::{draw, set_casting, view, yard, LAMPS, RES};
 use crate::warm::Warming;
 use rusty_scene::parse_scene_text;
 

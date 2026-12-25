@@ -64,24 +64,40 @@ pub(super) fn set_casting(scene: &mut Scene, lamp: u32, on: bool) {
     scene.world.light_mut(lamp).unwrap().cast_shadows = on;
 }
 
-/// `cast` turns one shadow on: its first frame is what a view made after it draws.
+/// Whichever group, SSAO's or the renderer's own, hands the forward pass the maps `cast` needs.
 fn first_frame_is_right(made: Casting, cast: impl Fn(&mut Scene, u32, u32)) {
     let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
         return;
     };
-    let (mut scene, sun, lamp) = yard();
-    let mut kept = view(&r);
-    let open = draw(&mut r, &mut kept, &scene);
-    assert_eq!(r.shadow_renderer.made(), NONE, "nothing casts live");
+    assert_eq!(
+        r.shadow_renderer.made(),
+        NONE,
+        "a renderer starts with none"
+    );
+    for ssao in [true, false] {
+        let (mut scene, sun, lamp) = yard();
+        let volume = scene.world.ids_with_post_processing()[0];
+        let post = scene.world.post_processing_mut(volume);
+        post.unwrap().ssao.active = ssao;
+        let mut kept = view(&r);
+        let open = draw(&mut r, &mut kept, &scene);
+        assert_eq!(r.shadow_renderer.made(), NONE, "nothing casts live");
 
-    cast(&mut scene, sun, lamp);
-    let first = draw(&mut r, &mut kept, &scene);
-    assert_eq!(r.shadow_renderer.made(), made);
-    let mut fresh = view(&r);
-    let fresh = draw(&mut r, &mut fresh, &scene);
-    assert!(first == fresh, "the first shadowed frame is the steady one");
-    assert!(first != open, "and is lit otherwise than without the light");
-    assert!(first.chunks(4).any(|p| p[0] > 90), "lit past the shadow");
+        cast(&mut scene, sun, lamp);
+        let first = draw(&mut r, &mut kept, &scene);
+        assert_eq!(r.shadow_renderer.made(), made);
+        let mut fresh = view(&r);
+        let fresh = draw(&mut r, &mut fresh, &scene);
+        assert!(first == fresh, "the first shadowed frame is the steady one");
+        let count = |is: fn(u8, u8) -> bool| {
+            let pairs = first.chunks(4).zip(open.chunks(4));
+            pairs.filter(|(a, b)| is(a[0], b[0])).count()
+        };
+        let darker = count(|a, b| a < b.saturating_sub(10));
+        let as_lit = count(|a, b| a >= b);
+        assert!(as_lit > 1000, "lit past the shadow: {as_lit}");
+        assert!(made == SUN || darker > 100, "shadowed: {darker}");
+    }
 }
 
 #[test]

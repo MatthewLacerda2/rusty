@@ -124,3 +124,8 @@ impl Renderer {
         );
     }
 }
+
+#[cfg(test)]
+mod gpu_tests;
+#[cfg(test)]
+mod load_gpu_tests;
