@@ -1,4 +1,4 @@
-//! A test's budget says so before it is spent: past [`NEAR`] of it the test still passes, and
+//! A test's budget says so before it is spent: past nine tenths of it the test still passes, and
 //! warns in its log and in CI's job summary, so whoever used up the room reads it, not the
 //! author of the next change.
 
