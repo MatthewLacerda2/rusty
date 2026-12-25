@@ -67,3 +67,29 @@ fn gpu_a_piece_bounces_and_blocks_from_the_frames_it_joins_until_it_leaves() {
     );
     assert!((back / held - 1.0).abs() < 0.1, "all of it is back");
 }
+
+/// Under the cache of the World it joins: a piece has no volume that says so.
+#[test]
+fn gpu_a_piece_s_mesh_trees_are_built_in_its_warm_up_not_on_the_frame_it_joins() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let mut scene = street();
+    let mut view = wide(&r);
+    frames(&mut r, &mut view, &scene, &down(0.0), 2);
+    let mut alone = Scene::new();
+    let ball = |s: &mut Scene| {
+        let id = rusty_scene::create::create_entity(s, "ball", Some(Primitive::Sphere));
+        s.world.set_static(id, true);
+    };
+    ball(&mut alone);
+    let sparse = r#"{"entities": [], "next_entity_id": 1, "selected_entity_id": null}"#;
+    let mut data = rusty_scene::parse_scene_text(sparse, "piece.scene").expect("a sparse scene");
+    data.entities = alone.world.collect_entities();
+    let mut warming = crate::warm::Warming::plan(&data);
+    while r.warm_step(&data, &mut warming) {}
+    ball(&mut scene);
+    frames(&mut r, &mut view, &scene, &down(0.0), 1);
+    let c = &r.frame_counters;
+    assert_eq!((c.ray_tree_rebuilds, c.ray_mesh_builds), (1, 0));
+}

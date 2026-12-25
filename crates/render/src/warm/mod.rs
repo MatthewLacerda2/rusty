@@ -81,6 +81,9 @@ impl Renderer {
         if !std::mem::replace(&mut warming.started, true) {
             self.retained.ray_meshes.clear(); // an earlier load's, never taken
             self.retained.spare_targets.clear();
+            if self.holds_ray_shade() {
+                plan::joins_traced(&mut warming.items, data);
+            }
             let shaders = plan::shaders(&warming.items);
             warming.compiling = self.surface_shaders.compile_ahead(&self.device, shaders);
         }

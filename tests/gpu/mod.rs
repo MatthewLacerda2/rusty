@@ -69,6 +69,7 @@ mod specular_aa_screenshot;
 mod ssao_screenshot;
 mod stand_ins;
 mod stopped_unload_lightmaps;
+mod surface_cache_lifecycle;
 mod taa_cut_screenshot;
 mod taa_quality;
 mod test_games;

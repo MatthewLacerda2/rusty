@@ -429,27 +429,33 @@ Tween paths: `Graphics.ssil.intensity`, `Graphics.ssil.radius`.
 <!-- effect: surface_cache -->
 #### Surface cache global illumination
 **Surface cache global illumination** (Unity 6.7's, for URP) is diffuse light that bounces
-with no bake, for a scene too big to bake. It is **off by default and unfinished**: it
-lights what is within about 16 m of the camera. Light goes on bouncing for as long as it lasts, from
+with no bake, for a scene too big to bake. It is **off by default and unfinished**. It
+lights what is within about 100 m of the camera, fading to the ambient by 120 m. Light goes on bouncing for as long as it lasts, from
 directional, point and spot lights and from surfaces' own glow. The
 `"SurfaceCache"` view mode (`Camera.md`) shows what it holds, and `"IndirectOnly"` what it lights.
 
 **What it lights.** On an **opaque** surface with **no lightmap** its light takes the place of the
 light probes' or the ambient's, under SSAO as they are, scaled by `intensity`. A lightmapped
 surface keeps its page and draws as before. Metals take none, reflections stay the probes' and
-SSR's, and translucents, particles, fog, an overlay camera (a viewmodel) and a render texture's
-camera keep the probes or the ambient. A room or a shaded pavement the sky's rays barely reach is
+SSR's, and translucents, particles, fog, a streamed piece's stand-in, an overlay camera (a viewmodel)
+and a render texture's camera keep the probes or the ambient. A room or a shaded pavement the sky's rays barely reach is
 **darker than under the flat ambient**, which lights through walls. With SSIL on
 too, both are added: light that both carry counts twice, and the more bounces SSIL follows, the
 more of it both carry.
 
 The surfaces the camera sees are divided into **patches**: a patch is one side (of six) of one
-half-metre cell of a grid over the 32 m around the camera. A pixel of each 8×8 tile asks for its
-patch each frame, so a surface that comes into view is wholly patched within 64 frames, and one of
-many pixels at once. A ray that lands where no patch is asks for one too, behind the camera as well,
-which takes only a slot no other holds, traces two rays a frame in place of four, and gives way to
-any the camera asks for. A patch the camera sees traces four rays a frame over its hemisphere, and
-each keeps two means of what they bring: a recent one, a tenth of it new each frame, and a settled one over about four
+cell of a grid about the camera. **Four rings** of them nest there, each reaching twice as far with cells
+twice as long: 0.5 m cells to 15 m off (along the farthest axis), then 1 m to 30, 2 m to 60 and 4 m to 120.
+Over the last fifth of each its light blends into the next ring's, and the last ring's into the probes' or the
+ambient's, so no edge shows. **A surface that changes ring starts from the light it had** and sharpens
+over the next second, so neither walking up to a wall nor off it drops its light. A pixel of each 8×8 tile asks for its
+patch each frame, so a surface that comes into view is wholly patched within 64 frames (128 where two
+rings blend), and one of many pixels at once. A ray that lands where no patch is asks for one too, behind the camera as well
+(past the first ring, in the next one's larger cells),
+which takes only a slot no other holds and gives way to
+any the camera asks for. A patch of the first ring the camera sees traces four rays a frame over its
+hemisphere, any other two, and one of the two farther rings no camera sees only every fourth frame, so far
+light off screen changes more slowly. Each keeps two means of what they bring: a recent one, a tenth of it new each frame, and a settled one over about four
 seconds, which is what lights the surface. A fifth ray traces an earlier one again, the brightest
 met in each quarter of the hemisphere in turn. Where that ray brings something else, the settled
 mean gives way by how much of the surface's light that source carries, and one more ray is traced
@@ -468,12 +474,12 @@ full size, each surface keeping its own light up to the edge where it meets anot
 hold a half-resolution pixel takes what is nearest in depth. The light follows the geometry's
 normal, not a normal map's. **It falls back to the probes or the ambient, never to black**, where no
 patch is held yet: on the first frame, after a cut, a resize or a turn, settling over the next ten or
-so frames, and past the region, over whose last 3 m it fades.
+so frames, and past the last ring. A patch missing or new in one ring shows the next ring's light until it settles.
 
 A ray that lands on a surface brings back what the directional lights (shadowed by a ray each), the
 lamps and the surface's own glow send, and **the light the patch there keeps**, so each frame adds a
 bounce. A surface sends back at most nine tenths of what its patch keeps, so a closed white room
-settles, at up to ten times its first bounce. Where no patch is held yet, or past the region, the ray
+settles, at up to ten times its first bounce. Where no patch is held yet, or past the last ring, the ray
 brings the first bounce alone. An unlit surface sends its colour, and one with a lightmap what its page
 holds, which has its bounces and the lamps baked into it already.
 **Point and spot lights** are picked two a hit, the brighter there the more often, and shadowed by a
@@ -481,7 +487,7 @@ ray where they cast shadows, so a hundred lamps cost about what ten do. A mesh w
 *Cast Shadows* is `"Off"` ([`Light`](Light.md#cast-shadows)) stops neither that ray nor a
 directional light's, so a lamp inside such a bulb bounces as it lights; a `"ShadowsOnly"` one stops
 both and is itself never hit. Each 8 m of the world
-lists the 32 brightest that reach it, within about 64 m of the camera; a dimmer or farther one lights
+lists the 32 brightest that reach it, and past about 64 m of the camera each 16 m, to about 128 m; a dimmer or farther one lights
 surfaces but bounces nothing. An **Area** light bounces only from a page, as it lights only through
 a bake. **Small glowing objects** (what a ray can hit, below, within a metre of its middle, by its
 material's `emissive`; not one hit as its *Ray mesh*, which has no glow) are aimed at by a ray of
@@ -492,23 +498,26 @@ so an open floor keeps the ambient it would take anyway. Only opaque, **static**
 hit, whatever SSR's *Mixed* tracing hits, and a static tree by its *Ray mesh* ([`Mesh`](Mesh.md)). The rays go through the GPU's ray tracing hardware
 where it has it, else through a shader, to the same light. A wall thinner than a patch can leak:
 the floor on either side of it shares patches, and a dark room shows a bright line
-along a thin wall with a lit room behind it. Make such a wall over half a metre thick.
+along a thin wall with a lit room behind it. Make such a wall over half a metre thick; far from the
+camera, where cells are larger, a thicker one leaks too.
 
 The pool holds 16,384 patches. One no camera has seen and no ray met for 240 frames is given up;
 with the pool full, those only rays met go first, then the longest unseen, and a view that needs more than the pool holds
-leaves the rest of its surfaces without. The patches move with a floating-origin shift, and
-a new scene, Play, Stop or a resized window starts them over. The same frames keep the same
+leaves the rest of its surfaces without. The patches move with a floating-origin shift, go on
+through an additive scene or a streamed piece that joins or leaves, and a new scene, Play, Stop or a resized
+window starts them over. A piece blocks and bounces light from the frame it joins until the frame it leaves,
+and what it lit follows as any change does; one that is out does neither, its stand-in included. The same frames keep the same
 light on the same machine, and no script reads it. **A single headless frame shows only the
 fallback**: `Harness.Screenshot`'s `settle` draws the frames it needs (120 is plenty).
 
 It runs for the screen's base camera alone: a render texture's camera and a bake hold none.
 Where the scene's ray-traced tree is too big for the GPU it stays off, said once on the
-console. On, it holds about 53 MB at 1080p, beside the ray-traced tree and the hit maps it shares
+console. On, it holds about 92 MB at 1080p, beside the ray-traced tree and the hit maps it shares
 with SSR's *Mixed* tracing (`Debug.Stats().surface_cache_bytes`), and draws the depth prepass
 where SSAO, SSIL or occlusion culling had not; off, nothing of it exists.
-Its GPU time is `gpu_passes` `surface_cache` and `surface_cache_rays`, about 0.4 ms together at 1080p on
-an RTX 2060 before it lit anything or bounced twice, and `surface_cache_screen`; **none is measured
-since**.
+Its GPU time is `gpu_passes` `surface_cache`, `surface_cache_rays` and `surface_cache_screen`: 0.18, 0.63 and
+0.99 ms at 1080p on an RTX 2060 in the full-size `city` while it had the first ring alone; **the four are not
+measured yet**.
 The player's `surface_cache` option gates it.
 Tween path: `Graphics.surface_cache.intensity`.
 

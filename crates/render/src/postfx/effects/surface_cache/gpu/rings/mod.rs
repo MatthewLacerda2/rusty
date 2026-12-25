@@ -70,6 +70,29 @@ fn taken(r: &Renderer, view: &RenderView, cam: &Camera, p: Vec3) -> (Vec3, f32) 
     (Vec3::new(r, g, b) / a.max(1e-3), a)
 }
 
+/// Past the finer of the two grids that list lamps.
+#[test]
+fn gpu_a_lamp_ninety_metres_off_bounces_too() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let mut scene = floor();
+    scene.ambient_color = Vec3::ZERO;
+    let wall = (Vec3::new(0.0, 5.0, -90.0), Vec3::new(20.0, 10.0, 0.2));
+    ssil::block(&mut scene, "wall", wall, [0.8; 3]);
+    let ground = scene.find_entity_by_name("floor").unwrap();
+    scene.world.transform_mut(ground).unwrap().position.z = -80.0;
+    ssil::lamp(&mut scene, Vec3::new(0.0, 2.0, -87.0), 40.0);
+    let mut view = wide(&r);
+    let cam = Camera::new(Vec3::new(0.0, 5.0, 0.0), -90.0, 0.0);
+    frames(&mut r, &mut view, &scene, &cam, LONG);
+    let held = patches(&r, &view);
+    let lit = held
+        .iter()
+        .filter(|p| p.faces(Vec3::Z) && p.irradiance().x > 1e-3);
+    assert!(lit.count() > 4, "of {}", held.len());
+}
+
 /// Every ring's patches asked for, and settled.
 const LONG: u32 = 128 + SETTLED;
 
