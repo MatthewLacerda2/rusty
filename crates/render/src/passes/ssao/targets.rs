@@ -1,5 +1,4 @@
 use super::{SsaoUniform, AO_FORMAT};
-use crate::gpu::bind_layouts::create_shadow_bind_group;
 use crate::gpu::ops::CountedDevice as _;
 use crate::Renderer;
 
@@ -16,9 +15,6 @@ pub(crate) struct SsaoTargets {
     pub(super) ao_group: wgpu::BindGroup,
     pub(super) blur_group: wgpu::BindGroup,
     pub(super) upsample_group: Option<wgpu::BindGroup>,
-    pub(crate) forward_group: wgpu::BindGroup,
-    /// The shadow maps `forward_group` binds.
-    maps: [wgpu::TextureView; 2],
 }
 
 impl SsaoTargets {
@@ -55,20 +51,11 @@ impl SsaoTargets {
             ao_group: group(&r.ssao.no_ao),
             blur_group: group(&raw),
             upsample_group: blurred.as_ref().map(group),
-            forward_group: forward_group(r, &ao),
-            maps: r.shadow_renderer.views(),
             _textures: textures,
             raw,
             blurred,
             ao,
             uniform,
-        }
-    }
-
-    pub(super) fn follow_shadow_maps(&mut self, r: &Renderer) {
-        let maps = r.shadow_renderer.views();
-        if self.maps != maps {
-            (self.forward_group, self.maps) = (forward_group(r, &self.ao), maps);
         }
     }
 
@@ -79,17 +66,6 @@ impl SsaoTargets {
     pub(super) fn blur_target(&self) -> &wgpu::TextureView {
         self.blurred.as_ref().unwrap_or(&self.ao)
     }
-}
-
-fn forward_group(r: &Renderer, ao: &wgpu::TextureView) -> wgpu::BindGroup {
-    create_shadow_bind_group(
-        &r.device,
-        &r.shadow_layout,
-        &r.shadow_uniform_buffer,
-        &r.shadow_renderer,
-        ao,
-        r.opaque_copy.fallback(),
-    )
 }
 
 fn target(
