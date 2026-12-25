@@ -1879,6 +1879,15 @@ refuses, naming the free space, the need, `make reclaim` and the trees whose
 `target/` holds the most; `FORCE=1` does not run past it. How much is free is the
 machine's: check it (`df -h`).
 
+**Compile ahead.** `make bench-ab PR=<n> BUILD=1` builds both trees (`bench-scenes`
+and `play`, whatever the timed run will ask) and stops; `PROJECT` and `STRESS` are
+not needed. The timed run after it builds nothing while neither head moved: each
+tree notes in its `target/` the commits it was built from (`bench/built.py`; a moved
+PR head rebuilds its tree only, a moved `main` both). Nothing is timed, so **it may
+run beside `make test-gpu PR=`**, whose tests do not depend on speed: it takes half
+the cores, and beside a live test run it refuses without 8 GiB of memory available
+or room on the disk for that run's build too. No timed run starts while it builds.
+
 **Why three legs.** Not every row repeats. On a desktop the GPU rows, the memory
 rows and the op counters repeat to under 1% between two takes of one binary; the
 CPU rows (`cpu_ms`, `renderer_ms`, `render.<stage>`) drift by 10 to 19% between two
@@ -2017,8 +2026,8 @@ commits, or a `git status --porcelain --ignored` that lists more than `target/`,
 A conflict refuses, saying to update the branch. **Two runs never share the tree**:
 a second `make test-gpu PR=` refuses at once, naming the first's PID and PR; the
 tests run as a child that inherits the lock, so it stays held until they end even if
-the parent is killed. Any live `make bench-ab` (whatever PR) refuses the run too: a
-build beside timed legs spoils them. **The disk is checked** after the fetch and the
+the parent is killed. Any live `make bench-ab` (whatever PR) refuses the run too, its `BUILD=1`
+apart: a build beside timed legs spoils them. **The disk is checked** after the fetch and the
 merge commit, before the checkout (so a wrong number, no network or a conflict costs
 nothing): the `dev` test build's figure (`space.NEEDS`) less what an unfinished run
 left built, refusing naming `make reclaim` and the largest trees.

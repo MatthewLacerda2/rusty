@@ -382,7 +382,7 @@ After an update, re-check any claim **about the base** the branch measured (the 
 survivor count, a coverage number, a byte-identical proof): a measurement against an older `main`
 is stale. The queue dates the Gates line on each update it pushes (`updated by the queue to main at
 <main>; local gates not re-run; CI judged <head>`). A performance PR's **measured row**, owed before
-it queues, is `make bench-ab PR=<n> PROJECT=<dir>`'s table (`docs/testing.md`, *A pull request's measured rows*); CPU-only work's is the container's own table (`issue-batch`, *Where a branch runs*).
+it queues, is `make bench-ab PR=<n> PROJECT=<dir>`'s table (`docs/testing.md`, *A pull request's measured rows*; `BUILD=1` compiles its two trees ahead); CPU-only work's is the container's own table (`issue-batch`, *Where a branch runs*).
 
 ## The same-commit obligations
 
@@ -470,6 +470,6 @@ The platform layer (`shell`, `render`, `dev`) is unfloored. CI runs on Linux onl
 and its GPU tests run on lavapipe with `RUSTY_REQUIRE_GPU=1`, so a green run means
 they rendered. Lavapipe is a software adapter, so CI proves no real-GPU behaviour:
 that check is `make test-gpu` on the operator's desktop, which the orchestrator runs
-(`make test-gpu PR=<n>`: the head merged with `main`, in one tree; four GPU tests at once on a hardware `ADAPTER`, about 22 minutes against 43; one run at a time, a second refuses naming the first, as does a live `make bench-ab`) for a pull request that changes the renderer
+(`make test-gpu PR=<n>`: the head merged with `main`, in one tree; four GPU tests at once on a hardware `ADAPTER`, about 22 minutes against 43; one run at a time, a second refuses naming the first, as does a live `make bench-ab`, its `BUILD=1` apart, which may compile beside it) for a pull request that changes the renderer
 (`crates/render/`, `engine/shaders/`, what a bake writes) or a GPU tolerance, before
 it merges (`docs/testing.md`, *Which adapters a GPU tolerance holds on*).

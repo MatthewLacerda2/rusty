@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`bench-ab.py --pr N [--project DIR] [--stress] [--scenes a,b] [--runs n] [--load-runs n] [--size WxH] [--set k=v]... [--no-editor] [--force]` (#2381).
+"""`bench-ab.py --pr N [--project DIR] [--stress] [--scenes a,b] [--runs n] [--load-runs n] [--size WxH] [--set k=v]... [--no-editor] [--build] [--force]` (#2381).
 
 `make bench-ab` is this: a pull request's measured rows in three legs, `main`,
 the PR's head, `main` again, the second `main` leg each row's noise floor
@@ -39,6 +39,10 @@ the PR's head, `main` again, the second `main` leg each row's noise floor
    header naming the legs that did not; a later run never reuses them (each leg's
    folder is emptied before it runs).
 
+`--build` (`BUILD=1`, #3131) stops once both trees are built, every binary a timed
+run could want; it may run beside `make test-gpu` (`bench/ahead.py`). A tree built
+at the heads a run asks for is not built again (`bench/built.py`).
+
 `--force` runs past a refusal and the table lists each one it ran past. Exits 0 when the table
 was made from every leg, 1 on a refusal or a failed leg (with a table when any leg finished),
 2 on a usage error.
@@ -54,7 +58,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from bench import alone, legs, refuse, space, stress, table, trees
+from bench import ahead, alone, built, legs, refuse, space, stress, table, trees
 
 
 def args(argv):
@@ -68,16 +72,17 @@ def args(argv):
     p.add_argument("--size")
     p.add_argument("--set", action="append", default=[], dest="sets")
     p.add_argument("--no-editor", action="store_true", dest="no_editor")
+    p.add_argument("--build", action="store_true")
     p.add_argument("--force", action="store_true")
     a = p.parse_args(argv)
     if a.runs is not None and a.runs < 1:
         p.error(f"--runs {a.runs}: a leg takes at least one run")
-    if a.project is None and not a.stress:
+    if a.project is None and not (a.stress or a.build):
         p.error("give --project DIR (the project's scenes), --stress (the fixture's stress yard), or both")
-    alone = [f for f, v in (("--scenes", a.scenes), ("--load-runs", a.load_runs), ("--size", a.size),
+    scene_flags = [f for f, v in (("--scenes", a.scenes), ("--load-runs", a.load_runs), ("--size", a.size),
                             ("--set", a.sets), ("--no-editor", a.no_editor)) if v]
-    if a.project is None and alone:
-        p.error(f"{', '.join(alone)} ask(s) the scenes' bench: give --project DIR, or leave them out for "
+    if a.project is None and scene_flags and not a.build:
+        p.error(f"{', '.join(scene_flags)} ask(s) the scenes' bench: give --project DIR, or leave them out for "
                 "the stress yard alone")
     for pair in a.sets:
         if "{" in pair:  # make splits SET on spaces and the shell eats its quotes: no JSON objects
@@ -181,24 +186,50 @@ def check_textures(main: tuple[str, str | None], pr: tuple[str, str | None], gat
     return comparable
 
 
+def say(line: str) -> None:
+    print(line, file=sys.stderr)
+
+
+def settled(me: int, gate: Gate, root: Path, building: bool) -> list:
+    """The checks before any build, and the builds still to fit on the disk besides this
+    run's: beside a live `make test-gpu`, `BUILD=1` asks for memory and counts that run's."""
+    if not building:
+        gate.check(quiet(me, gate))
+        return []
+    if not ahead.testing(root):
+        found = refuse.settle(lambda: ahead.benches(ps(), me), say, gate.waits)
+        gate.check(refuse.busy_refusal(found))
+        return []
+    short = ahead.memory_refusal()
+    if short:
+        sys.exit(f"bench-ab: refused: {short}")
+    return [(trees.path(root, trees.GPU_TREE), "debug")]
+
+
 def main(argv) -> int:
     a = args(argv)
     project = a.project.expanduser().resolve() if a.project else None
     if project is not None and not project.is_dir():
         sys.exit(f"bench-ab: no project at {project}")
     bins = ((trees.BENCH,) if project else ()) + ((trees.PLAY,) if a.stress else ())
+    if a.build:  # built ahead for whatever the timed run asks
+        bins = (trees.BENCH, trees.PLAY)
+    jobs = ahead.jobs() if a.build else None
     me, gate = os.getpid(), Gate(a.force)
     root = trees.main_checkout()
     held, said = refuse.hold(root / refuse.LOCK)
     gate.check(said)
+    if a.build and held is not None:
+        ahead.mark(held)
     locked: list[Path] = []
     pr_tree, pr_sha = trees.path(root, trees.pr_tree(a.pr)), None
     try:
-        gate.check(quiet(me, gate))
+        beside = settled(me, gate, root, a.build)
         # every binary the invocation links, the first included: a yard-only run's `play` in a
         # profile folder an earlier `bench-scenes` build filled is still counted (`space.EXTRA`)
         builds = [(trees.path(root, trees.MAIN_TREE), "release", bins), (pr_tree, "release", bins)]
-        roomless = space.refusal(root, builds, f"`make bench-ab PR={a.pr}`'s two release builds", subprocess.run)
+        roomless = space.refusal(root, builds + beside, f"`make bench-ab PR={a.pr}`'s two release builds",
+                                 subprocess.run)
         if roomless:
             raise RuntimeError(f"refused: {roomless}")
         main_sha, pr_sha = trees.fetch(a.pr, again=f"`make bench-ab PR={a.pr}`")
@@ -207,12 +238,14 @@ def main(argv) -> int:
         main_tree = trees.take(root, trees.MAIN_TREE, main_sha, me, locked, exclusive=exclusive)
         trees.take(root, trees.pr_tree(a.pr), pr_sha, me, locked, exclusive=exclusive)
         merged = trees.merge_main(pr_tree, a.pr, main_sha)
-        print(f"bench-ab: building main {main_sha[:9]} in {main_tree}", file=sys.stderr)
-        main_bin = trees.build(main_tree, bins=bins)
+        main_bin = built.build(main_tree, [main_sha], bins, say, jobs)
+        if a.build:
+            built.build(pr_tree, [main_sha, pr_sha], bins, say, jobs)
+            print(f"bench-ab: PR #{a.pr} and main are built; `make bench-ab PR={a.pr}` without BUILD=1 times them")
+            return 0
         main_said = ask_binary(main_bin, project, tuple(a.sets), "main") if project else None
-        print(f"bench-ab: building PR #{a.pr} {pr_sha[:9]} (main merged in: {merged[:9]}) in {pr_tree}",
-              file=sys.stderr)
-        pr_bin = trees.build(pr_tree, bins=bins)
+        say(f"bench-ab: PR #{a.pr} {pr_sha[:9]} with main merged in is {merged[:9]}")
+        pr_bin = built.build(pr_tree, [main_sha, pr_sha], bins, say)
         comparable = project is None or check_textures(main_said, ask_binary(pr_bin, project, tuple(a.sets),
                                                                              "the PR"), gate)
         out = root / "out" / "bench" / "ab" / f"pr-{a.pr}"
@@ -228,9 +261,6 @@ def main(argv) -> int:
 
         def runner(argv):
             return subprocess.run(argv).returncode
-
-        def say(line):
-            print(line, file=sys.stderr)
 
         timing = alone.Alone(trees.common_dir(root), lambda: refuse.compilers(ps(), me), say, retime=not a.force)
         done, why = [], None

@@ -53,7 +53,9 @@ coder *changing* it must know.
   machine waited out first, `refuse.settle`, then refused), the three legs,
   the stress yard's three legs (`STRESS=1`, `bench/stress.py`, run before the PR's
   tree is put back at its bare head) and the table, written from the legs that
-  finished when a run stops (`legs.Stopped`). `bench-ab.py` and `pr-tree.py` are only the command lines. A test never
+  finished when a run stops (`legs.Stopped`). Each timing takes
+  its turn with the queue's compile and is taken again when a compiler ran beside it
+  (`bench/alone.py`); `BUILD=1` compiles ahead (`bench/ahead.py`, `bench/built.py`). `bench-ab.py` and `pr-tree.py` are only the command lines. A test never
   builds or benches: the legs take a stub runner.
 - **`.github/scripts/shadercost/` is `make shader-cost`'s table**: parsing the `shader-cost`
   binary's rows and setting two trees' against each other, each row past +10% flagged;

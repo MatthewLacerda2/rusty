@@ -73,6 +73,16 @@ CLOCK = time.monotonic
 SLEEP = time.sleep
 
 
+# The word the timed-run lock's file carries after the PID while a `BUILD=1` holds it.
+BUILDS = "build"
+
+
+def only_builds(holder: str) -> bool:
+    """Whether the timed-run lock's holder, as its file says it, is a `BUILD=1`, which times
+    nothing (`ahead.mark`, #3131): what `make test-gpu` may run beside."""
+    return holder.endswith(f" {BUILDS}")
+
+
 def hold(path: Path):
     """`(handle, None)` with the timed-run lock held while `handle` stays open,
     or `(None, refusal)` naming the run that holds it."""

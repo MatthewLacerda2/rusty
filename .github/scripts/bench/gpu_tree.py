@@ -26,7 +26,8 @@ that inherits the lock's descriptor ([`run_tests`]), so a killed parent leaves
 the lock held until the build and the tests have ended. A second run refuses at
 once naming the first's PID and PR, rather than swapping sources under a build.
 Any live `make bench-ab` (its timed-run lock), whatever PR it measures, refuses
-too: a build beside timed legs spoils them.
+too: a build beside timed legs spoils them. Its `BUILD=1`, which only compiles,
+does not (`bench/ahead.py`).
 
 **Disk**: checked after the lock, the fetch and the merge commit (a wrong number,
 no network or a conflict costs nothing) and before the checkout, as the cold
@@ -67,9 +68,10 @@ def hold(root: Path, pr: int):
 
 
 def bench_refusal(root: Path) -> str | None:
-    """Why a live `make bench-ab` (any PR's) stops this run, or `None`."""
+    """Why a live `make bench-ab` (any PR's) stops this run, or `None`. A `BUILD=1` does
+    not: it times nothing (`refuse.only_builds`, #3131)."""
     holder = flock.holder(root / refuse.LOCK)
-    if holder is not None:
+    if holder is not None and not refuse.only_builds(holder):
         return (f"a `make bench-ab` run (PID {holder}) holds {root / refuse.LOCK}: a build beside timed "
                 f"legs spoils them, so wait for it to end")
     return None
