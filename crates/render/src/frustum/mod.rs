@@ -24,6 +24,11 @@ impl Frustum {
         }
     }
 
+    /// Pointing in.
+    pub(crate) fn planes(&self) -> [Vec4; 6] {
+        self.planes
+    }
+
     /// Monotone in the box (a box holding a passing box passes): the caster BVH
     /// (`scene/casters`) relies on it.
     pub fn intersects_aabb(&self, min: Vec3, max: Vec3) -> bool {

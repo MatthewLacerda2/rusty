@@ -31,8 +31,8 @@ GrassRenderer.SetDrawDistance(ground, 50)
   fewer do, each up to 4 times wider, and over the last quarter of the draw distance the rest go,
   until only the ground is left. A clump goes by a dither, not at once. What counts is the size on
   screen, so larger clumps stand farther off, and so does a field seen through a scope.
-- **Past the draw distance** nothing is drawn. Grass is grown and dropped, and culled, in squares
-  of 8 m. All cameras together hold two million clumps, the nearest to each first; past that the
+- **Past the draw distance** nothing is drawn. Grass is grown and dropped in squares of 8 m, and
+  culled by square, then clump by clump on the GPU (*Culling*, below). All cameras together hold two million clumps, the nearest to each first; past that the
   console says so once.
 
 **How it is drawn.** As any opaque or Cutout surface: suns, lamps, their shadows, fog, reflections
@@ -47,6 +47,15 @@ shader with the `plant_sway` block ([`Shader`](Shader.md)); each clump sways on 
   colour. The clump's own comes in toward its tip, and fades again where the grass ends, so no edge
   shows. A surface shader on the ground is not read, and a ground mapped by world position gives
   its map's average.
+- **Culling.** Of the squares in view the GPU draws only the clumps that are in view themselves and
+  still stand at their distance, the nearest first, and the object that carries the `GrassRenderer`
+  after its grass, so what a blade hides is seldom shaded. It changes no pixel. Keep walls off that
+  object: an object without grass hides what is behind it before it is shaded, that one only
+  where the camera has a depth prepass. Under a quality preset with `gpu_occlusion_culling`
+  on, what the camera's solids hide goes too ([`Lighting`](Lighting.md), *GPU occlusion culling*),
+  but not where the material's shader moves vertices, as `plant_sway` does. A shader that moves them
+  without `plant_sway` has its clumps culled by square and distance alone; one that chains another
+  moving block after it is culled by the sway alone, so a far move can lose a clump at the screen's edge.
 - **It casts no shadow** unless `SetCastShadows` turns it on, and then only near the camera, into the
   first of the sun's shadow cascades, never a lamp's. A shadow thins out, widens and fades with its
   clump.
@@ -56,7 +65,7 @@ shader with the `plant_sway` block ([`Shader`](Shader.md)); each clump sways on 
 - A ground that slides carries its grass. One that **turns, changes size or changes colour grows it
   anew**, on every frame it does, so keep it off a turning platform.
 
-`Debug.Stats()` counts the clumps drawn as `grass_clumps` ([`Debug`](Debug.md)).
+`Debug.Stats()` counts the clumps drawn as `grass_clumps` ([`Debug`](Debug.md)), read back from the GPU.
 
 Getters return `nil` without the component; setters raise. A number is held to its range.
 Add or remove it with `Scene.AddComponent(id, "GrassRenderer")` / `RemoveComponent` (alias `Grass`).

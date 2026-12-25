@@ -50,6 +50,7 @@ pub(super) fn batch_solids(r: &mut Renderer, view: &mut RenderView, ctx: &mut Ca
 
 pub(super) fn occlusion(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     r.cull_by_hiz(view, ctx);
+    r.cull_grass(view, ctx);
 }
 
 const OPEN_CLEAR: PassClear = PassClear {

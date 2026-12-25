@@ -70,11 +70,20 @@ fn upright(clump: Clump, wide: f32, tall: f32) -> mat4x4<f32> {
     );
 }
 
-// The fewer stand, the wider each; one that is gone is a point, which draws nothing.
+// Whether it draws at all, by the same rule in the draw and in the cull before it.
+fn there(rank: f32, distance: f32, thin: vec4<f32>) -> bool {
+    return standing(rank, distance, thin) >= 1e-6;
+}
+
+// The fewer stand, the wider each.
+fn widened(distance: f32, thin: vec4<f32>) -> f32 {
+    return clamp(distance / max(thin.x, 1e-3), 1.0, WIDEST);
+}
+
+// One that is gone is a point, which draws nothing.
 fn placement(clump: Clump, distance: f32, thin: vec4<f32>) -> mat4x4<f32> {
-    let there = step(1e-6, standing(clump.rank, distance, thin));
-    let wide = clamp(distance / max(thin.x, 1e-3), 1.0, WIDEST);
-    return upright(clump, wide * there, there);
+    let kept = select(0.0, 1.0, there(clump.rank, distance, thin));
+    return upright(clump, widened(distance, thin) * kept, kept);
 }
 
 // The ground's colour, by how much of it the clump takes: all at its root and below, and all of it
