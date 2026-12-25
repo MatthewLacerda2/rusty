@@ -11,6 +11,9 @@ copies that declaration, and the attributes above it, from the head onto the
 end of the merge base's copy of the declaring file; when the declaring file is
 itself new, the test's module is the fix's code, and the test cannot be built
 without it. A new module that holds no test proves nothing that way.
+
+A helper ([`picked.can_prove`] says no) that does not build there is taken back
+out ([`take_back`]), so it does not keep the tests from running.
 """
 
 from __future__ import annotations
@@ -79,6 +82,23 @@ def declare(git: Git, tree: Path, head: str, path: str, sources: list[str]) -> s
             f.write("\n" + "\n".join(lines) + "\n")
         return "declared"
     return None
+
+
+def take_back(git: Git, tree: Path, base: str, head: str, path: str, laid: list[str]) -> None:
+    """Undo the laid helper at `path`: the merge base's copy, or an empty file for
+    a new one, so a `mod` naming it still finds it. The `mod` lines by which it
+    declares other `laid` files are kept, or their tests would not be built."""
+    target = tree / path
+    if git(["cat-file", "-e", f"{base}:{path}"], tree)[0] != 0:
+        target.write_text("")
+    elif git(["checkout", base, "--", path], tree)[0] != 0:
+        raise RuntimeError(f"git checkout of {path} at the merge base failed")
+    code, text = git(["show", f"{head}:{path}"], tree)
+    for child in laid if code == 0 else []:
+        lines = declaration(text, child, path)
+        if lines and not declaration(target.read_text(errors="replace"), child, path):
+            with target.open("a") as f:
+                f.write("\n" + "\n".join(lines) + "\n")
 
 
 def lay(git: Git, tree: Path, base: str, head: str, found: list[tuple[str, str]]) -> Laid:

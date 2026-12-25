@@ -103,6 +103,12 @@ def checkout(root: Path, number: int, base: str, in_place: bool) -> Path:
     return where
 
 
+def take_back(at: Path, base: str, head: str, back: list[str], laid: list[str]) -> None:
+    for path in back:
+        print(f"  {path}: holds no test and does not build without the fix; taken back out", flush=True)
+        tree.take_back(git, at, base, head, path, laid)
+
+
 def prove(root: Path, number: int, base: str, head: str, in_place: bool = False) -> int:
     """Lay `head`'s test files over `base` and run their tests; the exit status."""
     started = time.monotonic()
@@ -118,9 +124,11 @@ def prove(root: Path, number: int, base: str, head: str, in_place: bool = False)
     outcomes = [runs.Outcome(unbuilt=[f"{p}: not built without the fix" for p in laid.undeclared])]
     for workspace, names in sorted(rust.items()):
         print("".join(f"  runs: {n}{f' (in {workspace}/)' if workspace else ''}\n" for n in sorted(names)), end="")
-        files = [f for f in laid.files.get("rust", [])
-                 if runs.workspace_of(at, f) == workspace and picked.can_prove(at, f)]
-        outcomes.append(runs.rust(lambda c, w: sh(c, w, echo=True), at, sorted(names), files, workspace))
+        mine = [f for f in laid.files.get("rust", []) if runs.workspace_of(at, f) == workspace]
+        files = [f for f in mine if picked.can_prove(at, f)]
+        outcomes.append(runs.rust(lambda c, w: sh(c, w, echo=True), at, sorted(names), files, workspace,
+                                  tuple(f for f in mine if f not in files),
+                                  lambda back: take_back(at, base, head, back, laid.files["rust"])))
     for top, ids in python.items():
         print("".join(f"  runs: {i}\n" for i in ids), end="")
         outcomes.append(runs.python(lambda c, w: sh(c, w, echo=True), at / top, ids))

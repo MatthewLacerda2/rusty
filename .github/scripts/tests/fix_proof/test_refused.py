@@ -36,7 +36,7 @@ class NoTest(unittest.TestCase):
         head = {SRC + "lib.rs": LIB + "#[cfg(test)]\nmod cases;\n#[cfg(test)]\nmod help;\n",
                 SRC + "cases.rs": NOTHING, SRC + "help.rs": "fn h() {\n    fixed_only();\n}\n"}
         status, out = proved({}, head)
-        self.assertEqual(status, 2, out)
+        self.assertEqual(status, 1, out)
         self.assertNotIn("proved: a test fails", out)
 
     def test_a_test_that_does_not_compile_proves_it(self):
