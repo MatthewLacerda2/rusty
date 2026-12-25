@@ -6,7 +6,7 @@ use glam::{Mat4, Vec3};
 
 use super::StandIns;
 use crate::gpu::lightmaps::{Lightmaps, PartLists};
-use crate::lod::{max_scale, screen_height, LodSelection};
+use crate::lod::{max_scale, screen_height, Lens, LodSelection};
 use crate::scene::{ObjectTable, RenderObject};
 use rusty_components::LodGroupComponent;
 use rusty_scene::{Camera, Scene, SceneId};
@@ -67,10 +67,11 @@ impl Kept {
 
     /// One level of each group, with no cross-fade.
     pub(super) fn select(&self, camera: &Camera, shift: Vec3, lod: &mut LodSelection) {
+        let lens = Lens::of(camera);
         for (group, world) in &self.lods {
             let mut world = *world;
             world.w_axis += (shift - self.shift).extend(0.0);
-            let height = screen_height(group.size * max_scale(world), camera, world);
+            let height = screen_height(group.size * max_scale(world), camera.position, lens, world);
             let level = group.level_at(height).and_then(|i| group.levels.get(i));
             let shown: BTreeSet<u32> = level.iter().flat_map(|l| l.renderers.clone()).collect();
             group
