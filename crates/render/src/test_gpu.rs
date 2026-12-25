@@ -130,3 +130,9 @@ mod tests {
         );
     }
 }
+
+/// The surface cache's light followed for 1 or 2 bounces, or for all with 3, on this thread.
+#[cfg(any(test, feature = "dev"))]
+pub fn hold_bounces(to: f32) {
+    crate::postfx::effects::surface_cache::BOUNCES.set(to);
+}

@@ -24,8 +24,9 @@ const FREE: u32 = 255u;
 const UNSEEN: u32 = 241u;
 
 struct Counts {
-    // Patches held after the frame's: read back.
+    // Of patches held, read back.
     live: u32,
+    seen: u32,
     granted: u32,
     // The youngest class reused, and how many slots are older.
     cut: u32,
@@ -33,15 +34,15 @@ struct Counts {
     ages: array<atomic<u32>, 256>,
 };
 
-// By table entry, a slot + 1.
+// By entry, a slot + 1.
 @group(1) @binding(0) var<storage, read_write> entries: array<u32>;
 @group(1) @binding(1) var<storage, read_write> patches: array<Patch>;
-// By table entry: the candidates less the winner's index. Cleared each frame.
+// By entry: the candidates less the winner's index. Cleared each frame.
 @group(1) @binding(2) var<storage, read_write> claims: array<atomic<u32>>;
 @group(1) @binding(3) var<storage, read_write> candidates: array<Candidate>;
 // Before each chunk: candidates (x), then slots (x older than the cut, y at it).
 @group(1) @binding(4) var<storage, read_write> chunks: array<vec2<u32>>;
-// The slots given out, in order.
+// In order.
 @group(1) @binding(5) var<storage, read_write> given: array<u32>;
 // Cleared each frame.
 @group(1) @binding(6) var<storage, read_write> counts: Counts;
@@ -143,7 +144,13 @@ fn settle(i: u32) -> bool {
     let won = atomicLoad(&claims[c.entry]) == candidate_count() - i;
     let held = won && holds(c.entry, key_at(c.position, c.normal));
     if (held && !by_ray(i)) {
-        patches[entries[c.entry] - 1u].seen = cache.frame;
+        let slot = entries[c.entry] - 1u;
+        // A ray may have made it in a corner.
+        if (patches[slot].seen == 0u) {
+            patches[slot].position = c.position;
+            patches[slot].normal = c.normal;
+        }
+        patches[slot].seen = cache.frame;
     }
     if (!won || held) {
         candidates[i].entry = NONE;
@@ -189,7 +196,6 @@ fn cs_age(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(1)
 fn cs_plan() {
     var wanted = 0u;
-    // Pixels'.
     var first = 0u;
     for (var c = 0u; c < candidate_chunks(); c++) {
         let own = chunks[c].x;
@@ -212,10 +218,16 @@ fn cs_plan() {
         cut -= 1u;
     }
     let granted = select(wanted, older, cut == 0u);
+    var met = 0u;
+    for (var c = UNSEEN; c < FREE; c++) {
+        met += atomicLoad(&counts.ages[c]);
+    }
+    met -= min(met, granted - min(free, granted));
     counts.granted = granted;
     counts.cut = cut;
     counts.older = older;
     counts.live = arrayLength(&patches) - (free - min(free, granted));
+    counts.seen = counts.live - met - (granted - min(granted, first));
 }
 
 fn reusable(slot: u32) -> vec2<u32> {

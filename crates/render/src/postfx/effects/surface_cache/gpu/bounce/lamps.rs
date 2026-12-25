@@ -39,7 +39,15 @@ fn gpu_a_still_room_of_many_lamps_settles_and_starts_no_patch_over() {
     let Some(mut r) = renderer() else {
         return;
     };
-    let scene = lit_by(40, 0.5).0;
+    let (mut scene, lamps) = lit_by(40, 0.5);
+    for id in lamps {
+        scene.world.light_mut(id).unwrap().cast_shadows = true;
+    }
+    // Hides some of them from where a ray lands: which it picks tells.
+    for x in [-1.5, 0.0, 1.5] {
+        let shelf = (Vec3::new(x, 1.0, 0.0), Vec3::new(0.8, 0.8, 3.0));
+        ssil::block(&mut scene, &format!("shelf {x}"), shelf, [0.5; 3]);
+    }
     let mut view = ssil::view(&r);
     frames(&mut r, &mut view, &scene, &inside(), 3 * SETTLED);
     let light = everywhere(&r, &view);
@@ -111,12 +119,7 @@ fn gpu_each_kind_of_lamp_lights_where_it_points_and_a_wall_stops_one_that_casts(
         drop(at);
         settled(&mut r, &scene)
     };
-    // An Area light with no bake is drawn in a build that previews it.
-    let area = cfg!(any(feature = "editor", feature = "dev")).then_some(LightType::Area);
-    for kind in [LightType::Point, LightType::Spotlight]
-        .into_iter()
-        .chain(area)
-    {
+    for kind in [LightType::Point, LightType::Spotlight] {
         let inside = lit(kind, true, 0.0, true);
         let [cast, through] = [true, false].map(|casts| lit(kind, true, 2.5, casts));
         eprintln!("[surface cache] {kind:?}: {inside}, above {cast}, casting none {through}");

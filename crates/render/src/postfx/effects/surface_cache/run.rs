@@ -1,11 +1,11 @@
 use super::passes::{Step, FRAME, OWN};
 use super::targets::{chunks, Sized, SurfaceCache, CHUNK};
 use super::uniform::{grid, CacheUniform, Eye};
-use super::{draws, lamps, RAYS, WATCHED};
+use super::{draws, lamps, RAYS, UNSEEN_RAYS, WATCHED};
 use crate::draw::camera::CameraCtx;
 use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
 use crate::motion::HistoryKey;
-use crate::passes::hiz::counters::Counter;
+use crate::passes::hiz::counters::Read;
 use crate::rays::shade::SHADE;
 use crate::rays::Taken;
 use crate::timing::GpuPass;
@@ -26,6 +26,12 @@ fn groups(step: Step, [across, down]: [u32; 2], slots: u32) -> [u32; 2] {
         Step::Plan | Step::OrderSlots => [1, 1],
         Step::CountSlots | Step::Give => [slots.div_ceil(CHUNK), 1],
     }
+}
+
+/// Of the patches held, those a camera sees trace [`RAYS`].
+fn rays_of(held: u32, seen: u32) -> u64 {
+    let more = u64::from(seen) * u64::from(RAYS - UNSEEN_RAYS);
+    u64::from(held) * u64::from(UNSEEN_RAYS + WATCHED) + more
 }
 
 impl Renderer {
@@ -104,18 +110,22 @@ impl Renderer {
             return;
         };
         cache.lit = false;
-        cache.counter.collect(&self.device, Counter::first_word);
+        cache.counter.collect(&self.device, |words| Read {
+            drawn: words[0],
+            late: words[1],
+            ..Read::default()
+        });
         let sized = cache.sized.value().expect("fitted before the opaque pass");
         let encoder = ctx.commands.encoder();
         if draws(ctx.stack.view_mode) {
             self.draw_patches(encoder, (cache, sized), &view.post_fx.scene_hdr.view);
         }
-        let counts = (&cache.counts, 0, 4);
+        let counts = (&cache.counts, 0, 8);
         cache.counter.copy(&self.device, encoder, &[counts]);
         cache.counter.request(0, &mut ctx.commands);
         let counters = &mut self.frame_counters;
         counters.surface_cache_patches = cache.counter.drawn;
-        counters.surface_cache_rays = u64::from(cache.counter.drawn) * u64::from(RAYS + WATCHED);
+        counters.surface_cache_rays = rays_of(cache.counter.drawn, cache.counter.late);
         counters.surface_cache_bytes = cache.bytes();
     }
 

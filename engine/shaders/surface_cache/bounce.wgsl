@@ -49,7 +49,7 @@ fn bounced(slot: u32, hit: Lit) -> Bounced {
 
 // The mean leans on its latest frames by this: the patches it reads are still growing.
 const HASTE: f32 = 4.0;
-const LEAST: f32 = 1.0 / 64.0;
+const LEAST: f32 = 1.0 / 256.0;
 // Frames it stands for once the recent parts from it: a quarter is then the next's.
 const RESTART: f32 = 12.0;
 // `rays.wgsl`'s.

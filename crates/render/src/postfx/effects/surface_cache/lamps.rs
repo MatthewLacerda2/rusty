@@ -187,3 +187,7 @@ impl Lamps {
         self.held = Some((lamps.to_vec(), corner));
     }
 }
+
+#[cfg(test)]
+#[path = "lamps_tests.rs"]
+mod tests;

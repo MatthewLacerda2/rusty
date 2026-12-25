@@ -54,5 +54,6 @@ fn gpu_a_glow_of_300000_leaves_no_infinity_or_nan_on_screen() {
         most = light.iter().map(|l| l.max_element()).fold(most, f32::max);
     }
     eprintln!("[surface cache] a glow of 300000: at most {most} on screen");
-    assert!(most > 60_000.0, "{most} is short of the limit");
+    // Past 65504 some adapters write an infinity, lavapipe that number.
+    assert!(most > 60_000.0 && most < 65_504.0, "{most}");
 }

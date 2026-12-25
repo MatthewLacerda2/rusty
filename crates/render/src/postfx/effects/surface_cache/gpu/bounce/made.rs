@@ -36,9 +36,9 @@ fn gpu_rays_make_patches_behind_the_camera_and_give_up_those_none_meets() {
         0,
         "a ray's patch is the next frame's"
     );
-    frames(&mut r, &mut view, &scene, &toward(0.0), 2 * SETTLED);
+    frames(&mut r, &mut view, &scene, &toward(0.0), KEEP + 60);
     let held = slots(&r, &view);
-    let behind = |p: &&Patch| p.faces(Vec3::X) && p.at().x < -3.9 && p.irradiance().x > 0.0;
+    let behind = |p: &&Patch| p.faces(Vec3::X) && p.at().x < -3.9 && p.blended > KEEP;
     let count = held.iter().filter(behind).count();
     // 16 by 6 cells.
     eprintln!(

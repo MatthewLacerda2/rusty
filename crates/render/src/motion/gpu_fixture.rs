@@ -89,6 +89,8 @@ pub(crate) fn f16_to_f32(bits: u16) -> f32 {
     let frac = f32::from(bits & 0x3ff);
     match exp {
         0 => sign * frac * 2f32.powi(-24),
+        0x1f if frac == 0.0 => sign * f32::INFINITY,
+        0x1f => f32::NAN,
         _ => sign * (1.0 + frac / 1024.0) * 2f32.powi(exp - 15),
     }
 }

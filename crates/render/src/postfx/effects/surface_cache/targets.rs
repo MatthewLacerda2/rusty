@@ -43,8 +43,8 @@ const PATCH_BYTES: u64 = std::mem::size_of::<Patch>() as u64;
 const CANDIDATE_BYTES: u64 = 32;
 /// `patch.wgsl`'s `Landed`.
 const LANDED_BYTES: u64 = 32;
-/// `place.wgsl`'s `Counts`: four words and an age class each of 256.
-const COUNTS_BYTES: u64 = 4 * (4 + 256);
+/// `place.wgsl`'s `Counts`: five words and an age class each of 256.
+const COUNTS_BYTES: u64 = 4 * (5 + 256);
 /// `hiz/scan.wgsl`'s `CHUNK`.
 pub(super) const CHUNK: u32 = 256;
 /// A cell has six sides.

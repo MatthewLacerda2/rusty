@@ -41,16 +41,16 @@ pub(super) fn corner(eye: Vec3) -> IVec3 {
 /// Of `cache.wgsl`'s `screen.w`: light bounces for as long as it lasts.
 const ALL: f32 = 3.0;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "dev"))]
 thread_local! {
     /// 1 or 2 hold it to as many.
-    pub(super) static BOUNCES: std::cell::Cell<f32> = const { std::cell::Cell::new(ALL) };
+    pub(crate) static BOUNCES: std::cell::Cell<f32> = const { std::cell::Cell::new(ALL) };
 }
 
 fn bounces() -> f32 {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "dev"))]
     return BOUNCES.get();
-    #[cfg(not(test))]
+    #[cfg(not(any(test, feature = "dev")))]
     ALL
 }
 

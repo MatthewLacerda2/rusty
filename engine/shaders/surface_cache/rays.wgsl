@@ -9,7 +9,7 @@
 #import rt::trace::{hit_found, trace_closest}
 #import surface_cache::bounce::{Bounced, bounced, keep_bounce, landed}
 #import surface_cache::cache::cache
-#import surface_cache::patch::{alive, Patch, offered}
+#import surface_cache::patch::{alive, kept, offered, Patch}
 #import surface_cache::change::{change, change_glows, change_rest, Change, LIKE}
 #import surface_cache::glows::{aim, sought}
 #import surface_cache::lamps::lamp_light
@@ -165,6 +165,8 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!alive(p)) {
         return;
     }
+    // `UNSEEN_RAYS`.
+    let rays = select(2u, cache.rays, kept(p.seen));
     let tb = tangents(p.normal);
     let origin = p.position + cache.origin.xyz + p.normal * RAY_OFFSET;
     let seed = seed_of(p.cell, p.side);
@@ -186,19 +188,19 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     var dimmer = vec2<u32>(0u);
     let aimed = aim(origin, p.normal, fractions(sequence(seed.yx, cache.frame)), chance(seed, cache.frame));
     // The aimed ray, the frame's, the watched and the dimmer: `gathered` is compiled once.
-    for (var k = 0u; k <= cache.rays + 2u; k++) {
+    for (var k = 0u; k <= rays + 2u; k++) {
         let i = k - 1u;
-        var number = cache.frame * cache.rays + i;
+        var number = cache.frame * rays + i;
         if (k == 0u) {
             if (aimed.weight == 0.0) {
                 continue;
             }
-        } else if (i == cache.rays) {
+        } else if (i == rays) {
             if (p.brought[turn] <= 1e-6) {
                 break;
             }
             number = p.watched[turn];
-        } else if (i > cache.rays) {
+        } else if (i > rays) {
             if (seen.share == 0.0 || bitcast<f32>(p.dimmer.y) <= 1e-6) {
                 break;
             }
@@ -214,11 +216,11 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         let c = found.light;
         let own = brought(c, d, p.normal);
-        if (i == cache.rays) {
+        if (i == rays) {
             seen = change(&p, turn, own);
             continue;
         }
-        if (i > cache.rays) {
+        if (i > rays) {
             seen = change_rest(&p, seen, rest, own);
             break;
         }
@@ -229,14 +231,14 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
             brightest = number;
         }
         if (own > p.brought[quarter] * LIKE) {
-            carried[quarter] += own / f32(cache.rays);
+            carried[quarter] += own / f32(rays);
         } else {
             dim += own;
             if (chance(at, 0u) * dim < own) {
                 dimmer = vec2<u32>(number, bitcast<u32>(own));
             }
         }
-        let basis = sh1_light(d) / f32(cache.rays);
+        let basis = sh1_light(d) / f32(rays);
         add(&light, c, basis);
         add(&bounce, found.bounce.light, basis);
         add(&moved, found.bounce.moved, basis);
@@ -244,12 +246,12 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     if (brighter > p.brought[turn]) {
         if (p.brought[turn] < brighter * LIKE) {
             p.carried[turn] = 0.0;
-            carried[turn] = brighter / f32(cache.rays);
+            carried[turn] = brighter / f32(rays);
         }
         p.watched[turn] = brightest;
         p.brought[turn] = brighter;
     }
-    let due = dim > chance(vec2<u32>(cache.frame) ^ seed, 1u) * rest * REFRESH * f32(cache.rays);
+    let due = dim > chance(vec2<u32>(cache.frame) ^ seed, 1u) * rest * REFRESH * f32(rays);
     if (dim > 0.0 && (due || bitcast<f32>(p.dimmer.y) <= 1e-6)) {
         p.dimmer = dimmer;
     }
