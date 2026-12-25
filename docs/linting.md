@@ -161,8 +161,8 @@ The full scan (`make size`, CI's `lint` job) reads the whole repository: every
 `.rs`, `.py`, `.lua` and `.wgsl` file git can commit, the root `build.rs` and the test
 games under `games/` included, so the size caps and the comment checks read one file
 set. `assets/` is not read: it is gitignored, the open project's seeded and baked
-copies. `vendor/` is not read either: it holds a patched dependency as its upstream
-wrote it (`size::VENDORED`; `vendor/lua-src/PATCH.md`). Until #535 it walked only `src/`,
+copies. `vendor/` is not read either: it holds patched dependencies as their upstreams
+wrote them (`size::VENDORED`; each folder's `PATCH.md`). Until #535 it walked only `src/`,
 so oversized integration-test files passed unseen, and until #541 it skipped `tools/`,
 so the lint crate itself could drift past the cap. Any `target/` directory (cargo
 build output, e.g. `tools/lint/target/` or `fuzz/target/`) is never descended into.
@@ -928,7 +928,8 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   is not, cargo builds the registry's stock crate and only records the patch under
   `[[patch.unused]]` in `Cargo.lock`: the build stays green and the patch is gone
   (for `vendor/lua-src`, `pairs` walks by address again, which the determinism rule
-  forbids). The rule fails each such table, on its line of `Cargo.lock`, naming the
+  forbids; for `vendor/wgpu-core`, a submit that traces walks every instance). The rule
+  fails each such table, on its line of `Cargo.lock`, naming the
   crate, the registry version the graph asked for and the vendored one. The fix is
   rebasing `vendor/<crate>` onto the version asked for, as its `PATCH.md` says, then
   `cargo update -p <crate>`. Nothing excuses it (`Allow::Never`; cargo rewrites the
