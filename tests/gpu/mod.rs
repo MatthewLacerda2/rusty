@@ -1,36 +1,17 @@
 //! Integration tests that render, skipping when no adapter exists. Grouped under one
 //! `gpu::` path because nextest's `gpu` test group (`.config/nextest.toml`) selects
 //! them by it; a test that builds a renderer outside it panics in debug builds
-//! (`render::setup::gpu_rule`).
+//! (`render::setup::gpu_rule`). Modules and re-exports only: a function here would make every
+//! new GPU test's `mod` line run them all (`.github/scripts/gate_content.py`).
 
-use std::path::Path;
-
-/// The mean of every RGB channel of the PNG at `path`, in `0..=255`.
-pub fn mean_brightness(path: &Path) -> f64 {
-    mean(&image::open(path).expect("open the capture").to_rgb8())
-}
-
-/// The mean of every RGB channel of `img`, in `0..=255`.
-pub fn mean(img: &image::RgbImage) -> f64 {
-    let sum: u64 = img.pixels().flat_map(|p| p.0).map(u64::from).sum();
-    sum as f64 / (img.pixels().len() * 3) as f64
-}
-
-/// Give `scene` a black skybox panorama, so only its own lights and emissives light
-/// it: `ambient_intensity = 0` leaves the procedural sky lighting every surface.
-pub fn black_sky(scene: &mut rusty::scene::Scene) {
-    let path = crate::temp::dir().join("black_sky.png");
-    image::RgbaImage::from_pixel(2, 1, image::Rgba([0, 0, 0, 255]))
-        .save(&path)
-        .expect("write the black sky");
-    scene.skybox_path = path.to_string_lossy().into_owned();
-}
+pub use brightness::{black_sky, mean, mean_brightness};
 
 mod additive_release;
 mod bake_queue_cli;
 mod baked_specular;
 mod bloom_screenshot;
 mod bounds_centre;
+mod brightness;
 mod camera_background;
 mod cascaded_shadows_screenshot;
 mod custom_postfx_screenshot;

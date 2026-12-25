@@ -58,7 +58,7 @@ pub(crate) fn create_pipelines(
     let (render_layout, line_layout) = create_pipeline_layouts(device, groups);
     let set = SpecSet::new(device, shader, format, &render_layout);
     ForwardPipelines {
-        forward: FacedPipeline::eager(|f| set.lazy(forward_spec().facing(f))),
+        forward: set.faced(forward_spec()),
         velocity: VelocityPipelines::new(|surface| set.faced(velocity_spec(surface))),
         transparent: TransparentPipelines::new(
             |blend, reactive| set.faced(transparent_spec(blend, reactive)),
@@ -93,6 +93,8 @@ pub(crate) fn surface_pipelines(
     let lazy = |f| lazy_depth_pipeline(device, shader, shadow_layout, Some(CUT_SHADOW), f);
     let set = SpecSet::new(device, shader, format, layout);
     surface::SurfacePipelines {
+        // Early, inside the caller's error scope: a binding no layout has shows only when a
+        // pipeline is built, and on a first draw it would panic instead of falling back.
         forward: FacedPipeline::eager(|f| set.lazy(forward_spec().facing(f))),
         velocity: VelocityPipelines::new(|surface| set.faced(velocity_spec(surface))),
         primed: PrimedPipelines::new(&set),

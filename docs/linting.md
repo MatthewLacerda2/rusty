@@ -207,14 +207,19 @@ Nobody runs a test for what already worked and the change does not touch, so
 (`.github/scripts/gate_plan.py`, run by `gate_run.py`): `quick-gates` always;
 `clippy` and `doc` over the workspace when any `.rs` changed; the tests of each
 crate holding a changed file, in `make test`'s parts; `fuzz-check` and `deny` when
-their inputs changed. The root package's integration tests run when `tests/` or
-`src/` changed, without its GPU tests when the changed test modules cannot reach
-them. **Markdown that code reads** (`docs/api/`, `docs/game-agent.md`,
+their inputs changed. The root package's integration tests run whole when `src/`
+changed. **What a renderer branch changes beside a crate** is placed by who can see it
+(`gate_content.py`): a shader under `engine/shaders/` runs `rusty-render` and
+`rusty-shadergen`, as their own `.rs` would, and any other test that names it; a test
+game its own play test and the tests that generate it; a file of `tests/` its module and
+the files that use it (`gate_suite.py`), or the whole suite when most of it does
+(`tests/play.rs`). A `mod.rs` of only `mod` and `use` lines runs no test but the layout
+guard, so keep helpers out of `tests/gpu/mod.rs`. **Markdown that code reads** (`docs/api/`, `docs/game-agent.md`,
 `game_claude.md`) runs the tests that read it, found by the string literals naming
 it (`gate_readers.py`): a test's module, a production reader's whole crate and the
 tests that name it, every gate for a shared test helper. A change it cannot place
 (a manifest, the lockfile, the toolchain, the `Makefile`, a workflow, a fixture,
-`engine/`, `games/`) runs every gate, and says which path and why.
+the rest of `engine/`) runs every gate, and says which path and why.
 `make gates ARGS=--plan` prints the steps, the readers chosen and the `Gates on`
 line; `make gates STEP=<step>` runs one; `make gates ALL=1` runs everything.
 
@@ -223,7 +228,7 @@ line; `make gates STEP=<step>` runs one; `make gates ALL=1` runs everything.
 that depends on one* (`cargo metadata`), the last look before `main` and the only one
 that would see a physics change break navigation. The root package depends on every
 crate, so its integration tests run whenever a crate's do; its GPU ones (`tests/gpu/`)
-only when a crate they reach changed, or `tests/` itself in a way that reaches them. The
+only when a crate they reach changed, and a changed one by name. The
 crates they reach are read from the sources (`gate_gpu.py`), not listed: the ones their
 files name, the helpers they use and the binaries they start (`game`, for the test
 games), with every crate those are built from; a name it cannot follow runs them. A pull request, the queue's update or dispatch, a push to `main` and a

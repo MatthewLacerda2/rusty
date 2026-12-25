@@ -21,6 +21,7 @@ follow (`rusty::*`, a helper or a binary that is not found, no GPU test at all) 
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 import gate_readers
 
@@ -56,6 +57,7 @@ def named(source: str, root: str) -> set[str] | None:
     return out
 
 
+@lru_cache(maxsize=None)
 def bare(text: str) -> str:
     """The source with comments blanked and every string emptied: names in code alone."""
     return gate_readers.TOKEN.sub(lambda m: '""' if m["string"] else " ", text)
