@@ -256,7 +256,7 @@ impl Structures {
                 let rows = p.world.transpose().to_cols_array();
                 let mut rows_3x4 = [0.0; 12];
                 rows_3x4.copy_from_slice(&rows[..12]);
-                let mask = u8::from(p.casts) * CASTS | u8::from(p.seen) * SEEN;
+                let mask = (u8::from(p.casts) * CASTS) | (u8::from(p.seen) * SEEN);
                 Some(wgpu::TlasInstance::new(blas, rows_3x4, root.tri, mask))
             })
             .collect();
