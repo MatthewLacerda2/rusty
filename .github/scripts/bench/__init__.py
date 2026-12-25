@@ -21,4 +21,8 @@ on a project whose textures were never imported.
 - `stress`: `STRESS=1`'s three legs of the fixture's stress yard (`make bench`'s
   scenario), run on the same trees before the PR's is put back.
 - `table`: the three legs' reports as the table a PR comment takes.
+- `alone`: each timing in turn with the merge queue's compile (`merging/timed.py`),
+  and taken again when a compiler ran beside it (#3131).
+- `ahead`, `built`: `BUILD=1`'s build of both trees beforehand, and a tree already
+  built at its heads not built again.
 """
