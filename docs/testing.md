@@ -1231,17 +1231,18 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   entering Play, a load, is in no tick's time: the schedule and the tick's own work
   around it), `cpu_ms` (the same at a fixed reference CPU clock, below) and
   `cpu_clock_pct` (the CPU clock it ran at), `renderer_ms` (CPU time recording the
-  frame, as measured), `wall_ms` (the frame end to end on the wall: from its sim
+  frame, at the reference CPU clock, below), `renderer_raw_ms` (the same as measured)
+  and `renderer_clock_pct` (the CPU clock the draw ran at), `wall_ms` (the frame end to end on the wall: from its sim
   step's start to the GPU going idle at the end of its draw. One definition for
   every round, `editor.wall_ms` too: it ends at the GPU's idle, before the bench's
   own readbacks (the settled exposure, the timestamps, the stats' recording), and
   leaves out what `frame_ms` leaves out of the tick (`loads_ms`, `taps_ms`,
   `probe_ms`), the clock probes and the bench's pose; sampled only for a frame
   that was drawn. It is `frame_ms`, `tick_outside_ms` (the rest of the sim step),
-  `renderer_ms` and `draw_outside_ms` (the rest of the draw: the CPU's wait for the GPU, and
+  `renderer_raw_ms` and `draw_outside_ms` (the rest of the draw: the CPU's wait for the GPU, and
   what runs beside the renderer) added up. The one row that moves when a change shifts *when* the GPU
   starts or how long the CPU waits on it, which can leave `frame_ms`,
-  `renderer_ms` and `gpu_ms` level; a raw time, so it moves with
+  `renderer_raw_ms` and `gpu_ms` level; a raw time, so it moves with
   `cpu_clock_pct` and `gpu_clock_pct`, and the clock warnings name it beside
   `frame_ms`. It is **not** the windowed game's frame time: the bench draws one
   frame after another offscreen, each finished before the next steps, with no
@@ -1301,8 +1302,8 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   bookkeeping: the world counters read at the frame's end and the tick's rows
   recorded), since `frame_ms` and `cpu_ms`
   time only what a shipped, windowed game does on its tick (`docs/api/Debug.md`,
-  `frame_ms`); and `render.<stage>` for every stage of the renderer's frame, summing
-  to `renderer_ms`: `setup`, `assets`, `prepare`, `realtime_probes` (the realtime
+  `frame_ms`); and `render.<stage>` for every stage of the renderer's frame, at the
+  reference CPU clock as `renderer_ms` is and summing to it: `setup`, `assets`, `prepare`, `realtime_probes` (the realtime
   reflection probes' faces and prefilter steps, #3021), `extract` (the retained scene's
   update), `shadows` and `shadow_gather` (the sweeps' caster gather, cull and
   batch, a lap of its own, so absent from a frame no shadow sweep ran), `render_textures`, `ui` (its layout and its draw),
@@ -1428,8 +1429,8 @@ every binary's open makes them.
   in two walks is work, not noise), and `wall_max_ticks_after_change` how many ticks after the
   last join or leave (0 on one, absent before the first): a piece's navmesh is built in the
   ticks after its own. `stream_change.<row>` and `wall_max.<row>` split those two frames, each
-  row of 0.1 ms or more, in ms as measured (a split's `cpu.` rows are not at the reference
-  clock): `cpu.<system>`, `tick_outside_ms`, `render.<stage>` and `draw_outside_ms` add up to
+  row of 0.1 ms or more, in ms as measured (a split's `cpu.` and `render.` rows are not at
+  the reference clock): `cpu.<system>`, `tick_outside_ms`, `render.<stage>` and `draw_outside_ms` add up to
   the frame, less the rows left out (a `render.<stage>.<part>` is inside its stage).
   `gpu.<pass>`, `gpu_raw_ms` and `gpu_between_submits_ms` overlap them.
   `rss_peak_mb` is reset before the walk, so it holds no load's peak, and
@@ -1479,7 +1480,9 @@ every binary's open makes them.
     right before and after both; `editor.cpu_clock_pct` is the clock they ran at); the round's clock moving
     across a run, or `editor.ui_ms` spreading, warns as a viewpoint's does, and so
     does `editor.cpu_clock_pct` moving since the last run;
-  - `editor.renderer_ms`, `editor.render.<stage>`, `editor.gpu.<pass>` (the GPU
+  - `editor.renderer_ms`, `editor.render.<stage>` (at the reference CPU clock, by
+    the CPU probe timed across the viewport's recording, with `editor.renderer_raw_ms`
+    and `editor.renderer_clock_pct`), `editor.gpu.<pass>` (the GPU
     rows at the reference GPU clock) and the counters: the viewport's frame,
     sampled as a viewpoint's is, prefixed so they never mix with the game rows
     (`editor.render.handles` is the editor's gizmos, `editor.render.outline` the
@@ -1541,7 +1544,10 @@ every binary's open makes them.
   - `level_change.load_ms` and `level_change.load_<step>_ms`: the swap's own steps
     (`docs/api/Debug.md`, `load_ms`), inside `level_change.swap_ms`;
   - `level_change.renderer_ms` and `level_change.render.<stage>`: the renderer's CPU time
-    on the swap's frame and its split (`render.<stage>`, above);
+    on the swap's frame and its split (`render.<stage>`, above), at the reference CPU
+    clock, with `level_change.renderer_raw_ms` and `level_change.renderer_clock_pct`;
+    every other `level_change` time, `level_change.tick_ms` and
+    `level_change.cpu.<system>` too, is as measured;
   - `level_change.count.<counter>`: what that frame made (`docs/api/Debug.md`,
     `level_change_<count>`).
 
@@ -2115,7 +2121,8 @@ at whatever clock the governor picked, and `gpu_clock_pct` for that clock.
 **A frame budget (16.7 ms for 60 fps) is read off `gpu_raw_ms` and `wall_ms`, never
 `gpu_ms`**: the reference is one M4's, so on another GPU `gpu_ms` may be well over or
 under the time the frame took. Where `wall_ms` stands far above `gpu_raw_ms`, read
-`renderer_ms` and its `render.<stage>` rows: `cpu_ms` is the tick alone.
+`renderer_raw_ms`, the recording as it ran (`cpu_ms` is the tick alone). `renderer_ms`
+and its `render.<stage>` rows, at the reference CPU clock, say which part of it is large.
 
 What it does not do: the scaling is linear, and a frame's memory-bound part does
 not slow down with the GPU clock, so a few percent of noise remain, more when two
@@ -2136,13 +2143,22 @@ tick across runs at a large frame, and 1.43 to 1.48 ms at 720p.
 So the bench divides the CPU clock out the same way: a fixed chain of dependent
 integer steps (the CPU probe, `dev::bench::clock`, ~0.1 ms) is timed right before
 and right after each sim step, and the step's times are scaled by
-`reference ÷ probe`. The reference is the chain's nominal time on the desktop's
+`reference ÷ probe`. The draw that follows can run at another clock, so the probe
+is timed right before the draw and again once the renderer has recorded the frame,
+before the wait for the GPU (`dev::bench::DrawClock`; the second run is in `wall_ms`
+only where the GPU finishes before it does), and
+`renderer_ms` and `render.<stage>` are scaled by that one (`renderer_clock_pct`;
+`renderer_raw_ms` is the time as measured). `wall_ms`, `tick_outside_ms` and
+`draw_outside_ms` stay as measured. A report kept before the renderer rows were
+scaled has no `renderer_raw_ms`: against it they read *not compared* and a warning
+says so. The reference is the chain's nominal time on the desktop's
 Ryzen 5 3400G at 3.7 GHz, its base clock and the fastest it sustains in a bench; it
 is derived, not measured, so `cpu_clock_pct` may read above 100, and on another
 machine `cpu_ms` is that machine's own unit. The probe runs on the thread that steps the sim, and the chain does
 not touch memory, so a frame bound by memory or cache does not scale with it.
 
-**Where to read CPU numbers from:** compare `cpu_ms` and `cpu.<system>` before and
+**Where to read CPU numbers from:** compare `cpu_ms`, `cpu.<system>`,
+`renderer_ms` and `render.<stage>` before and
 after a change, never raw `frame_ms`, and prefer a small-frame run (the bench's
 1280x720) for CPU work: the smaller the frame, the less the GPU takes from the
 CPU's budget. The report warns in words when its CPU numbers need care:

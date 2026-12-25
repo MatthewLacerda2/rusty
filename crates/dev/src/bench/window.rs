@@ -62,7 +62,15 @@ impl Run {
         let kept = last.as_ref();
         let untimed = kept.and_then(|k| tick_timed_since(|m| report.has(m), |m| k.has(m)));
         let drift = clock::cpu_drift(&report, kept);
-        report.warnings.extend(drift.into_iter().chain(untimed));
+        let unscaled = kept.and_then(|k| {
+            let any = report
+                .metrics
+                .iter()
+                .any(|(m, _)| clock::kept_unscaled(m, |m| k.has(m)));
+            any.then(|| clock::UNSCALED_KEPT.to_string())
+        });
+        let said = drift.into_iter().chain(untimed).chain(unscaled);
+        report.warnings.extend(said);
         let mut text = match name {
             Some(name) => format!("window `{name}` (its rows kept as `{name}.<row>`)\n"),
             None => String::new(),
@@ -172,6 +180,12 @@ fn footnotes(report: &Report) -> String {
         "(cpu_ms, cpu.<system>: ms at the reference CPU clock; frame_ms as measured, \
          at cpu_clock_pct of it)\n",
     );
+    if report.has("renderer_ms") {
+        text.push_str(
+            "(renderer_ms, render.<stage>: ms at the reference CPU clock; renderer_raw_ms as \
+             measured, at renderer_clock_pct of it, read across the draw)\n",
+        );
+    }
     if report.has("wall_ms") {
         text.push_str(
             "(wall_ms: the frame end to end on the wall, its sim step and its draw until the \

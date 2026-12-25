@@ -136,10 +136,13 @@ fn a_frame_is_split_into_its_own_rows_alone() {
     let mut samples = Samples::default();
     samples.push("cpu_clock_pct", 100.0);
     samples.push("cpu.rebake_nav", 3.0);
+    samples.push("renderer_clock_pct", 100.0);
     samples.push("render.late", 9.0);
     held.split_of(&samples);
     samples.push("cpu_clock_pct", 50.0);
     samples.push("cpu.rebake_nav", 300.0);
+    samples.push("renderer_clock_pct", 25.0);
+    samples.push("render.scene", 2.0);
     samples.push("cpu.animate", 0.01);
     samples.push("gpu_ms", 1.0);
     samples.push("gpu_raw_ms", 2.0);
@@ -147,6 +150,7 @@ fn a_frame_is_split_into_its_own_rows_alone() {
     let split = held.split_of(&samples);
     let want = [
         ("cpu.rebake_nav", 600.0), // on the wall, at half the reference clock
+        ("render.scene", 8.0),     // by the draw's own, a quarter
         ("gpu_raw_ms", 2.0),
         ("draw_outside_ms", 7.0),
     ];
