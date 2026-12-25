@@ -67,17 +67,22 @@ pub(super) fn prepare(path: &str) -> PreparedScene {
     PreparedScene::from_data(rusty::scene::read_scene_file(path).unwrap(), path)
 }
 
+/// Past this a warm-up is a hang, not a slow compile.
+pub(super) const WARM_LIMIT: std::time::Duration = std::time::Duration::from_secs(60);
+
 pub(super) fn warm(renderer: &mut Renderer, prepared: &PreparedScene) -> Uploads {
     let mut warming = Warming::plan(prepared.data());
-    for _ in 0..4000 {
+    let start = std::time::Instant::now();
+    while !warming.is_done() {
         if !renderer.warm_step(prepared.data(), &mut warming) && !warming.is_done() {
+            assert!(
+                start.elapsed() < WARM_LIMIT,
+                "the warm-up never finished: {warming:?}"
+            );
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
-        if warming.is_done() {
-            return warming.uploads;
-        }
     }
-    panic!("the warm-up never finished: {warming:?}");
+    warming.uploads
 }
 
 #[test]

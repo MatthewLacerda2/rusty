@@ -44,7 +44,8 @@ fn ask(root: &Path, scene: &mut Scene, paths: &[&str]) {
 fn frames(editor: &mut EditorUi, scene: &mut Scene, until: impl Fn(&EditorUi) -> bool) {
     let (ctx, mut nav) = (egui::Context::default(), NavigationGraph::from_scene(scene));
     let mut console = ConsoleLogs::new();
-    for _ in 0..4000 {
+    let start = std::time::Instant::now();
+    while start.elapsed() < std::time::Duration::from_secs(60) {
         editor.frame_work(&ctx, scene, &mut console, &mut nav, false, Paint::Undrawn);
         if until(editor) {
             return;

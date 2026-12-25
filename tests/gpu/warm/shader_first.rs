@@ -1,6 +1,6 @@
 //! A level whose first thing to make is a custom shader, compiled over many frames.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rusty::components::particle::ParticleEmitterComponent;
 use rusty::render::warm::Warming;
@@ -8,7 +8,7 @@ use rusty::scene::{MaterialAsset, Scene};
 
 use crate::gpu::height_map::Boost;
 
-use super::first_frame::prepare;
+use super::first_frame::{prepare, WARM_LIMIT};
 
 /// An emitter alone: no mesh, texture, sky or lightmap is listed before its shader.
 fn sparks(shader: &str) -> String {
@@ -39,13 +39,15 @@ fn gpu_a_level_whose_first_item_is_a_shader_finishes_warming() {
     let boost = Boost::bake("test_warm_shader_first");
     let prepared = prepare(&sparks(&boost.0));
     let mut warming = Warming::plan(prepared.data());
-    // Up to 20 s in few frames, so a compile started a frame cannot fill the machine.
-    let done = (0..11).any(|n| {
+    // Doubling naps; bounded by the clock, not by a count.
+    let start = Instant::now();
+    let mut nap = Duration::from_millis(10);
+    while !warming.is_done() {
         while renderer.warm_step(prepared.data(), &mut warming) {}
         if !warming.is_done() {
-            std::thread::sleep(Duration::from_millis(10 << n));
+            assert!(start.elapsed() < WARM_LIMIT, "{warming:?}");
+            std::thread::sleep(nap);
+            nap = (nap * 2).min(Duration::from_secs(1));
         }
-        warming.is_done()
-    });
-    assert!(done, "{warming:?}");
+    }
 }

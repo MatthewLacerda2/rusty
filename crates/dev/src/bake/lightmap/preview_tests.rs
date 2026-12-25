@@ -16,7 +16,8 @@ pub(super) fn preview_pages(path: &str) -> usize {
 
 pub(super) fn run(job: &mut LightmapBakeJob, scene: &mut Scene) -> (BakeOutcome, usize) {
     let mut shown = 0;
-    for _ in 0..12_000 {
+    let start = std::time::Instant::now();
+    while start.elapsed() < std::time::Duration::from_secs(60) {
         shown += usize::from(job.show_preview(scene).is_some());
         if let Some(outcome) = job.poll(scene) {
             return (outcome, shown);
@@ -34,7 +35,8 @@ pub(super) fn showing(scene: &mut Scene, path: &str) -> (LightmapBakeJob, Pass) 
     };
     let mut job =
         LightmapBakeJob::start(scene, Some(path), slow, None, Default::default()).unwrap();
-    for _ in 0..12_000 {
+    let start = std::time::Instant::now();
+    while start.elapsed() < std::time::Duration::from_secs(60) {
         if let Some(pass) = job.show_preview(scene) {
             return (job, pass);
         }

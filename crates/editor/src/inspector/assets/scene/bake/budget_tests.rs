@@ -30,7 +30,8 @@ fn frames_in_probes(tag: &str, budget: Option<Duration>) -> (usize, Vec<String>)
     let nav = NavigationGraph::new(-8.0, 8.0, -8.0, 8.0, 1.0);
     let ctx = egui::Context::default();
     let mut frames = 0;
-    for _ in 0..2000 {
+    let start = std::time::Instant::now();
+    while start.elapsed() < std::time::Duration::from_secs(60) {
         paced(&mut editor, &ctx, &mut scene, &mut console, &nav, budget);
         let Some(active) = &editor.dev.lightmap_bake else {
             break;
