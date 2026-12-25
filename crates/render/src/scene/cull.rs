@@ -1,5 +1,6 @@
 use glam::Vec3;
 
+use super::casters::Brief;
 use super::draw::Bounds;
 use super::statics::Statics;
 use super::{RenderObject, RenderScene, Rows, Seen};
@@ -80,6 +81,10 @@ impl Renderer {
 
     /// Whether a camera of culling `mask` draws the object at all, before LOD and its bounds.
     pub(crate) fn camera_draws(&self, object: &RenderObject, mask: u32) -> bool {
+        self.camera_draws_brief(Brief::of(object), mask)
+    }
+
+    fn camera_draws_brief(&self, object: Brief, mask: u32) -> bool {
         let static_only = self.capture.static_only && !object.is_static;
         object.shown && !static_only && rusty_scene::layer_in_mask(object.layer, mask)
     }
@@ -115,8 +120,8 @@ impl<'a> Cull<'a, '_> {
     fn aside(&self) -> (Seen, u32, Vec<Listed<'a>>) {
         let (mut aside, mut hidden) = (self.statics.none_seen(), 0);
         let lod = self.view.lod;
-        for (_, o) in lod.hidden().filter_map(|id| self.object(id)) {
-            hidden += u32::from(self.renderer.camera_draws(o, self.view.mask));
+        for o in lod.hidden().filter_map(|id| self.rs.brief(id)) {
+            hidden += u32::from(self.renderer.camera_draws_brief(o, self.view.mask));
             if let Some(row) = self.row_of(o.slot) {
                 aside.insert(row);
             }
@@ -157,7 +162,8 @@ impl<'a> Cull<'a, '_> {
             *listed = self.rs.objects().map(|(id, o)| (id, o, false)).collect();
             return rows;
         };
-        let others = others.into_iter().filter_map(|id| self.object(id));
+        let others = others.into_iter().filter(|&id| !self.view.lod.hides(id));
+        let others = others.filter_map(|id| self.object(id));
         listed.extend(others.map(|(id, o)| (id, o, true)));
         for (id, o) in unsure.into_iter().filter_map(|id| self.object(id)) {
             let Some(row) = self.row_of(o.slot) else {

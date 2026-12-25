@@ -3,7 +3,9 @@ mod bvh;
 use std::collections::BTreeSet;
 
 pub(crate) use bvh::CasterIndex;
+use bvh::Casts;
 use glam::Mat4;
+use rusty_core::collections::Map;
 
 use super::{RenderObject, RenderScene};
 use crate::passes::shadows::{casting_key, StaticsKey};
@@ -22,12 +24,36 @@ pub(super) struct Gathering {
     /// Shown objects by (static, layer), so a camera counts the objects it would test without
     /// walking them: `[0]` the moving ones, `[1]` the static.
     shown: [[u32; LAYER_COUNT]; 2],
+    briefs: Map<u32, Brief>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Brief {
+    pub slot: u32,
+    pub layer: u8,
+    pub shown: bool,
+    pub is_static: bool,
+}
+
+impl Brief {
+    pub(crate) fn of(o: &RenderObject) -> Self {
+        Self {
+            slot: o.slot,
+            layer: o.layer,
+            shown: o.shown,
+            is_static: o.is_static,
+        }
+    }
 }
 
 impl Gathering {
     pub(super) fn set(&mut self, id: u32, object: Option<&RenderObject>) {
         self.dynamic.remove(&id);
         self.unresident.remove(&id);
+        match object {
+            Some(o) => self.briefs.insert(id, Brief::of(o)),
+            None => self.briefs.remove(&id),
+        };
         if let Some(o) = object {
             if !o.is_static {
                 self.dynamic.insert(id);
@@ -84,7 +110,12 @@ impl RenderScene {
             let statics = self.objects().filter(|(_, o)| o.is_static);
             let statics = statics.map(|(id, o)| {
                 let per_frame = o.moving || unbaked.holds(id, o.casting.culls_small());
-                ((id, o.slot), o.bounds, per_frame)
+                let casts = match (per_frame, o.palette) {
+                    (false, _) => Casts::Baked,
+                    (true, false) => Casts::EachFrame,
+                    (true, true) => Casts::Posed,
+                };
+                ((id, o.slot), o.bounds, casts)
             });
             self.casters.index = CasterIndex::build(statics);
             self.casters.key = Some(key);
@@ -95,24 +126,29 @@ impl RenderScene {
         &self.casters.index
     }
 
+    pub(crate) fn brief(&self, id: u32) -> Option<Brief> {
+        self.casters.briefs.get(&id).copied()
+    }
+
     pub(crate) fn casters_near(
         &self,
         view_projs: &[Mat4],
         baked: bool,
+        hides: impl Fn(u32) -> bool,
     ) -> Vec<(u32, &RenderObject)> {
         let gathering = &self.casters;
+        let frustums = view_projs.iter().map(|&v| Frustum::from_view_proj(v));
+        let frustums: Vec<Frustum> = frustums.collect();
         let mut ids = match baked {
-            true => {
-                let frustums = view_projs.iter().map(|&v| Frustum::from_view_proj(v));
-                gathering.index.near(&frustums.collect::<Vec<_>>())
-            }
+            true => gathering.index.near(&frustums),
             false => {
-                let mut ids = gathering.index.per_frame();
+                let mut ids = gathering.index.per_frame(&frustums);
                 ids.extend(gathering.dynamic.iter().copied());
                 ids
             }
         };
         ids.extend(gathering.index.unanswered());
+        ids.retain(|&id| !hides(id));
         // Overlapping volumes each name what they share: once is enough to look it up.
         ids.sort_unstable();
         ids.dedup();

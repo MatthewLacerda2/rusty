@@ -5,6 +5,7 @@ pub(crate) mod passes;
 mod stages;
 
 use crate::gpu::commands::Commands;
+use crate::lod::LodSelection;
 use crate::{RenderView, Renderer, ScreenStack, TextureCamera};
 use rusty_scene::{Camera, Scene};
 
@@ -22,6 +23,8 @@ pub(crate) struct FrameCtx<'a> {
     pub capture: bool,
     pub textures: Vec<TextureCamera>,
     pub screen: ScreenStack,
+    /// The base camera's, from the shadows' stage to its own.
+    pub lod: Option<LodSelection>,
     /// Whose volume sets the shadows.
     pub shadow_source: Option<u32>,
     /// Opened by the first stage recording into it.
@@ -58,6 +61,7 @@ impl<'a> FrameCtx<'a> {
             editor_mode: false,
             capture: false,
             textures: Vec::new(),
+            lod: None,
             shadow_source: None,
             commands: None,
             scaled: None,

@@ -6,7 +6,8 @@
 #import forward::bindings::{camera, lighting}
 #import forward::facing::{facing_normal, seen_from_behind}
 #import forward::lod_fade
-#import forward::lighting::{flat_ambient, lamp, shadow_cascade, ssil_realtime, sun_shadow_parts, with_ssil_share}
+#import forward::sun_shadow::{shadow_cascade, sun_shadow_parts}
+#import forward::lighting::{flat_ambient, lamp, ssil_realtime, with_ssil_share}
 #import forward::motion::motion_texel
 #import forward::transparent
 #import forward::view_inputs::{NO_MAP_MIP, SOURCE_FLAT_AMBIENT, ViewInputs}

@@ -6,7 +6,7 @@
 #import lighting::sh::sh_basis
 #import forward::proxy_volume::proxy_irradiance
 #import forward::transparent
-#import forward::bindings::{camera, cluster_lights, cluster_ranges, decals, lighting, objects, s_decal, s_shadow, shadow, t_ao, t_decal_color, t_decal_data, t_lightmaps, t_opaque, t_shadow}
+#import forward::bindings::{camera, cluster_lights, cluster_ranges, decals, lighting, objects, s_decal, t_ao, t_decal_color, t_decal_data, t_lightmaps, t_opaque}
 
 // Derivatives are taken here, before the cluster's own loop, so the walk may diverge
 // per pixel.
@@ -170,76 +170,6 @@ fn calculate_pbr(
     let diffuse = kD * albedo / PI;
 
     return diffuse * radiance * diffuse_response(dot(N, L)) + specular * radiance * NdotL;
-}
-
-// PCF kernel radius in texels.
-const PCF_RADIUS: i32 = 2;
-
-// Both in texels of the cascade sampled, so every cascade gets the same relative bias.
-const NORMAL_OFFSET_TEXELS: f32 = 1.5;
-const DEPTH_BIAS_TEXELS: f32 = 1.0;
-
-fn sample_cascade(c: i32, world_pos: vec3<f32>, N: vec3<f32>, NdotL: f32) -> f32 {
-    let texel = shadow.texels[c];
-    let offset_pos = world_pos + N * texel * NORMAL_OFFSET_TEXELS * (1.0 - NdotL);
-    let light_space_pos = shadow.light_space[c] * vec4<f32>(offset_pos, 1.0);
-    let proj_coords = light_space_pos.xyz / light_space_pos.w;
-    let uv = vec2<f32>(proj_coords.x * 0.5 + 0.5, -proj_coords.y * 0.5 + 0.5);
-    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || proj_coords.z > 1.0) {
-        return 1.0;
-    }
-    let current_depth = proj_coords.z - texel * DEPTH_BIAS_TEXELS / shadow.depth_ranges[c];
-
-    let size = textureDimensions(t_shadow);
-    let texel_size = vec2<f32>(1.0 / f32(size.x), 1.0 / f32(size.y));
-
-    // `Level` sampling: the cascade is picked per fragment, so this runs in non-uniform
-    // control flow.
-    var lit = 0.0;
-    var taps = 0.0;
-    for (var x = -PCF_RADIUS; x <= PCF_RADIUS; x = x + 1) {
-        for (var y = -PCF_RADIUS; y <= PCF_RADIUS; y = y + 1) {
-            let offset = vec2<f32>(f32(x), f32(y)) * texel_size;
-            lit += textureSampleCompareLevel(t_shadow, s_shadow, uv + offset, c, current_depth);
-            taps += 1.0;
-        }
-    }
-    return lit / taps;
-}
-
-fn shadow_cascade(world_pos: vec3<f32>) -> i32 {
-    let count = i32(shadow.params.x);
-    let depth = dot(world_pos - shadow.view_pos.xyz, shadow.view_dir.xyz);
-    if (count == 0 || depth >= shadow.params.y) {
-        return -1;
-    }
-    var c = 0;
-    while (c < count - 1 && depth > shadow.splits[c]) {
-        c = c + 1;
-    }
-    return c;
-}
-
-// y: fade-out over the last tenth of the shadow distance (0 inside, 1 past it or with
-// no cascade).
-fn sun_shadow_parts(world_pos: vec3<f32>, N: vec3<f32>) -> vec2<f32> {
-    let c = shadow_cascade(world_pos);
-    if (c < 0) {
-        return vec2<f32>(1.0, 1.0);
-    }
-    let count = i32(shadow.params.x);
-    let distance = shadow.params.y;
-    let depth = dot(world_pos - shadow.view_pos.xyz, shadow.view_dir.xyz);
-    let NdotL = clamp(dot(N, normalize(-lighting.dir_lights[0].direction)), 0.0, 1.0);
-    var lit = sample_cascade(c, world_pos, N, NdotL);
-
-    let blend_start = shadow.splits[c] * (1.0 - shadow.params.z);
-    if (c < count - 1 && depth > blend_start) {
-        let t = (depth - blend_start) / (shadow.splits[c] - blend_start);
-        lit = mix(lit, sample_cascade(c + 1, world_pos, N, NdotL), t);
-    }
-    let fade = clamp((depth - distance * 0.9) / (distance * 0.1), 0.0, 1.0);
-    return vec2<f32>(lit, fade);
 }
 
 // Mirrors `Sh9::eval`'s band factors (π, 2π/3, π/4), so the GPU and headless path agree.

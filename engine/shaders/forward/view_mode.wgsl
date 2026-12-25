@@ -11,7 +11,7 @@
 #import forward::bake_bits::{in_bake_clamped, lightmap_edge}
 #import forward::bindings::{camera, lod_level_of, objects}
 #import forward::layers
-#import forward::lighting::shadow_cascade
+#import forward::sun_shadow::shadow_cascade
 #import forward::mapping::MapCoords
 #import forward::view_inputs::{SOURCE_NONE, ViewInputs}
 #import forward::view_modes::dispatch

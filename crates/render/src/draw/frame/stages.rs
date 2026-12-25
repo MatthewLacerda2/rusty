@@ -1,6 +1,8 @@
 //! The stages [`super::FRAME_PASSES`] and [`super::CAPTURE_PASSES`] list, in their
 //! order: each a thin call into the feature's own module.
 
+use std::cell::Cell;
+
 use super::FrameCtx;
 use crate::draw::stack::StackPass;
 use crate::lod::LodSelection;
@@ -125,6 +127,7 @@ pub(super) fn shadows(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCt
     let commands = ctx.commands.as_mut().expect("opened above");
     let at = (base, view.aspect(), ctx.capture);
     r.run_shadow_passes(commands, ctx.scene, at, (&settings, &lod));
+    ctx.lod = Some(lod);
     if !ctx.capture {
         r.lap("shadows");
     }
@@ -163,6 +166,7 @@ pub(super) fn cameras(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCt
         full_post_fx: full,
         motion_frames: 1,
         view_mode,
+        lod: Cell::new(ctx.lod.take()),
     };
     let commands = r.draw_stack(view, ctx.scene, (pass, commands));
     ctx.commands = Some(commands);
@@ -196,6 +200,7 @@ pub(super) fn capture_camera(r: &mut Renderer, view: &mut RenderView, ctx: &mut 
         motion_frames: 1,
         // A capture lights what it bakes, whatever any camera's mode.
         view_mode: Default::default(),
+        lod: Cell::default(),
     };
     let commands = r.draw_stack(view, ctx.scene, (pass, commands));
     ctx.commands = Some(commands);

@@ -1,8 +1,9 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 use glam::Mat4;
 
 use rusty_components::{LodFade, LodGroupComponent, LodShown, Projection};
+use rusty_core::collections::Set;
 use rusty_scene::view_mode::ViewMode;
 use rusty_scene::{Camera, Scene};
 
@@ -50,7 +51,7 @@ fn drawn(shown: LodShown) -> (Option<usize>, Option<(Option<usize>, u8)>) {
 
 #[derive(Debug, Default)]
 pub(crate) struct LodSelection {
-    hidden: HashSet<u32>,
+    hidden: Set<u32>,
     /// Each shown renderer's level, filled only under `LodLevel`.
     levels: BTreeMap<u32, usize>,
     fades: BTreeMap<u32, u8>,
@@ -132,9 +133,10 @@ impl LodSelection {
         track: bool,
         pick: impl Fn(&LodGroupComponent, Mat4) -> LodShown,
     ) -> Self {
-        let mut hidden = HashSet::new();
+        let groups = scene.world.ids_with_lod_group();
+        let mut hidden = Set::with_capacity_and_hasher(groups.len() * 2, Default::default());
         let (mut levels, mut fades) = (BTreeMap::new(), BTreeMap::new());
-        for id in scene.world.ids_with_lod_group() {
+        for id in groups {
             if !scene.world.is_active_in_hierarchy(id) {
                 continue;
             }
