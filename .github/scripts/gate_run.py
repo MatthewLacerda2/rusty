@@ -80,7 +80,7 @@ def picked(p: Plan) -> str:
     for crate in p.crates:
         skip = " & not group(gpu*)" if crate == ROOT_PACKAGE and p.root_skips_gpu else ""
         terms.append(f"(package(={crate}){skip})" if skip else f"package(={crate})")
-    terms += [f"(package(={r.crate}) & test(/^{r.module}::/))" for r in alone(p)]
+    terms += [f"(package(={r.crate}) & test(/^{r.module}(::|$)/))" for r in alone(p)]
     return " | ".join(dict.fromkeys(terms))
 
 
@@ -143,7 +143,7 @@ def summary(p: Plan, head: str) -> str:
                    f"the workspace build, so make test's features{gpu}) and the workspace's doctests")
     modules = [f"{x.crate}::{x.module}" for x in alone(p)]
     if modules:
-        ran.append(f"the tests reading the changed files: {', '.join(modules)}")
+        ran.append(f"the tests the changed files name: {', '.join(modules)}")
     ran += [g for g, on in (("fuzz-check", p.fuzz), ("deny", p.deny)) if on]
     unrun = [g for g, on in (("clippy", p.clippy), ("doc", p.doc), ("deny", p.deny)) if not on]
     left = (unrun if p.code else []) + (["the tests of the crates that depend on those"] if p.crates else [])
@@ -158,8 +158,9 @@ def shown(p: Plan, r: Recipes) -> str:
     lines = [f"  make gates STEP={name}  # " + " && ".join(shlex.join(c) for c in cmds)
              for name, cmds in steps(p, r)]
     for x in p.readers:
-        runs = f"the tests of {x.module}::" if x.module else f"all of {x.crate}'s tests (no test module to name)"
-        lines.append(f"  reader: {x.file} names {p.why[x.file]}, so {runs}")
+        runs = f"the tests of {x.module}" if x.module else f"all of {x.crate}'s tests (no test module to name)"
+        changed = "changed" if p.why[x.file] == x.file else f"names {p.why[x.file]}"
+        lines.append(f"  reader: {x.file} {changed}, so {runs}")
     return "\n".join(lines)
 
 

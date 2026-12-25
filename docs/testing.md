@@ -793,6 +793,14 @@ four was fastest measured on a 4-core, 8-thread desktop (53 tests: 94.6 s at fou
 six, 83.6 s at eight; the whole suite about 22 minutes against 43 at two). CI and lavapipe
 keep the group of 2; `.github/scripts/tests/test_gpu_config.py` holds the two filters equal.
 
+**Where the time goes.** In a 4-core cloud container on a warm build, GPU tests are about
+four fifths of the `dev` suite's test time (half of that in `rusty-render`'s own), and
+about half of a typical one's CPU is the driver's shader front end, run for
+each pipeline of each renderer a test makes. Mesa's disk cache keeps only the machine code
+after it, so neither a warm cache, nor wgpu's debug flags off, nor a third test at a time
+buys much: fewer pipelines per renderer does, and fewer GPU tests per diff
+(`docs/linting.md`, *What the gates run*).
+
 - **nextest (the gate):** every test is its own process, so nothing in-process can see
   its neighbours. The GPU **test group** in `.config/nextest.toml` bounds how many GPU
   tests run at once: the `gpu` group, picked by an override with the one filter; a

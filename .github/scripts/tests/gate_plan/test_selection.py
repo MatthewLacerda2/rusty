@@ -24,8 +24,7 @@ class Selection(unittest.TestCase):
         p = plan("crates/time/src/lib.rs", "crates/time/src/clock.rs")
         self.assertEqual(p.crates, ["rusty-time"])
 
-    def test_the_root_tests_run_for_tests_or_the_root_crate(self):
-        self.assertEqual(plan("tests/physics_api.rs").crates, ["rusty"])
+    def test_the_root_tests_run_for_the_root_crate(self):
         self.assertEqual(plan("src/bin/play.rs").crates, ["rusty"])
 
     def test_a_docs_only_diff_runs_quick_gates_alone(self):
@@ -35,6 +34,8 @@ class Selection(unittest.TestCase):
 
     def test_tooling_outside_rust_runs_quick_gates_alone(self):
         self.assertEqual(steps(".github/scripts/coder.py", ".claude/skills/x/SKILL.md"), QUICK)
+        p = plan(".cargo/mutants.toml")
+        self.assertEqual((p.fallback, p.crates, p.clippy), (None, [], False))
 
     def test_a_tools_lint_change_runs_its_clippy_not_the_workspaces(self):
         p = plan("tools/lint/src/main.rs")
@@ -65,7 +66,7 @@ class Fallback(unittest.TestCase):
         for path in ("Makefile", ".github/workflows/ci.yml", "Cargo.lock", "Cargo.toml",
                      "crates/core/Cargo.toml", "build.rs", "crates/core/build.rs",
                      ".config/nextest.toml", "rust-toolchain.toml",
-                     "engine/shaders/pbr.wgsl", "games/arena/main.lua"):
+                     ".cargo/config.toml", "engine/materials/a.mat", "games/notes.txt"):
             with self.subTest(path=path):
                 p = plan("crates/time/src/clock.rs", path)
                 self.assertIn(path, p.fallback)

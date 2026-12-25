@@ -59,8 +59,9 @@ partial landing leaves its last squash as the tip, and that one builds.
 **The run must have tested what this change needs** (#3007). `ci` runs the tests its
 own diff can break, so a green run of the same tree may have run too few: `--plan` is
 the line this run's `changes` job planned, and a proving run's own plan must cover it
-(`merging/verdict/planned.py`). A train's covers its last squash's, being the union of
-its members'. A superseded push is still skipped: the tree it leaves was tested when
+(`merging/verdict/planned.py`). A train's covers its last squash's, its diff
+holding its members': what one needs by name, the train ran by name or with its whole
+crate (`ci_plan.named`). A superseded push is still skipped: the tree it leaves was tested when
 its pull request, or its train, was proved, and the nightly run of `main` is whole.
 
 **Fail toward running.** Any error (an API failure, a field missing, a compare

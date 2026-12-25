@@ -5,7 +5,6 @@ from __future__ import annotations
 import unittest
 
 import gate_plan
-import gate_readers
 import gate_run
 
 from .fixtures import CI, RECIPES
@@ -24,7 +23,7 @@ class Found(unittest.TestCase):
             with self.subTest(literal=literal):
                 p = plan({"tests/drift/mod.rs": f"#[test]\nfn t() {{ {literal}; }}"})
                 self.assertEqual([(r.crate, r.module) for r in p.readers], [("rusty", "drift")])
-                self.assertIn("(package(=rusty) & test(/^drift::/))", gate_run.picked(p))
+                self.assertIn("(package(=rusty) & test(/^drift(::|$)/))", gate_run.picked(p))
 
     def test_a_join_chain_reads_as_its_path(self):
         source = '#[test]\nfn t() { dir()\n    .join("docs")\n    .join("api"); }'
@@ -53,10 +52,21 @@ class Found(unittest.TestCase):
         p = plan({"tests/common/mod.rs": 'pub fn page() { "docs/api"; }'})
         self.assertIn("a shared test helper", p.fallback)
 
-    def test_a_module_placed_by_path_attribute_runs_its_whole_crate(self):
-        p = plan({"crates/a/tests/suite/main.rs": '#[path = "x/written.rs"]\nmod w;',
-                  "crates/a/tests/suite/x/written.rs": '#[test]\nfn t() { "docs/api"; }'})
-        self.assertEqual(p.crates, ["a"])
+    def test_a_module_placed_by_path_attribute_is_named_by_who_declares_it(self):
+        test = '#[test]\nfn t() { "docs/api"; }'
+        for declarer, module in (("lib.rs", "w"), ("b/mod.rs", "b::w"), ("b.rs", "b::w")):
+            folder = "crates/a/src/" + ("b/" if "/" in declarer else "")
+            with self.subTest(declarer=declarer):
+                p = plan({f"crates/a/src/{declarer}": '#[cfg(test)]\n#[path = "w_tests.rs"]\nmod w;',
+                          f"{folder}w_tests.rs": test})
+                self.assertEqual((p.crates, [r.module for r in p.readers]), ([], [module]))
+
+    def test_a_module_two_files_place_or_a_binary_does_runs_its_whole_crate(self):
+        test, place = '#[test]\nfn t() { "docs/api"; }', '#[path = "w_tests.rs"]\nmod w;'
+        for declarers in (("a.rs", "b.rs"), ("main.rs",)):
+            with self.subTest(declarers=declarers):
+                p = plan({"crates/a/src/w_tests.rs": test, **{f"crates/a/src/{d}": place for d in declarers}})
+                self.assertEqual(p.crates, ["a"])
 
     def test_a_readers_only_plan_runs_no_doctest_and_is_named(self):
         p = plan({"tests/drift.rs": '#[test]\nfn t() { "docs/api"; }'})
@@ -64,35 +74,7 @@ class Found(unittest.TestCase):
         self.assertIn("test-dev1", names)
         self.assertNotIn("test-doc", names)
         self.assertNotIn("clippy", names)
-        self.assertIn(f"reader: tests/drift.rs names {PAGE}, so the tests of drift::", gate_run.shown(p, RECIPES))
-
-
-class Gpu(unittest.TestCase):
-    """The root package's GPU tests run only when the change can reach them."""
-
-    def skips(self, changed: str, **more: str) -> bool:
-        sources = {"tests/main.rs": "mod gpu;", "tests/streaming/mod.rs": "#[test]\nfn t() {}",
-                   "tests/gpu/draw.rs": "#[test]\nfn t() {}",
-                   **{k.replace("__", "/") + ".rs": v for k, v in more.items()}}
-        return gate_readers.skips_gpu([changed], sources)
-
-    def test_a_test_module_of_its_own_skips_them(self):
-        self.assertTrue(self.skips("tests/streaming/mod.rs"))
-
-    def test_src_the_gpu_folder_and_the_binary_root_keep_them(self):
-        for path in ("src/lib.rs", "tests/gpu/draw.rs", "tests/main.rs", "tests/shots/a.png"):
-            self.assertFalse(self.skips(path), path)
-
-    def test_a_module_a_gpu_test_uses_or_holds_keeps_them(self):
-        self.assertFalse(self.skips("tests/streaming/mod.rs", tests__gpu__x="use crate::streaming::w;"))
-        self.assertFalse(self.skips("tests/streaming/mod.rs", tests__gpu__x="use crate::{layout, streaming};"))
-        self.assertFalse(self.skips("tests/streaming/mod.rs", tests__other="fn gpu_a() { crate::streaming::w(); }"))
-        self.assertFalse(self.skips("tests/streaming/mod.rs", tests__gpu__x="use super::super::streaming::w;"))
-        self.assertFalse(self.skips("tests/streaming/a.rs", tests__streaming__a="fn gpu_b() {}"))
-
-    def test_the_plan_leaves_them_out(self):
-        p = plan({"tests/streaming/mod.rs": "#[test]\nfn t() {}"}, "tests/streaming/mod.rs")
-        self.assertIn("(package(=rusty) & not group(gpu*))", gate_run.picked(p))
+        self.assertIn(f"reader: tests/drift.rs names {PAGE}, so the tests of drift", gate_run.shown(p, RECIPES))
 
 
 if __name__ == "__main__":

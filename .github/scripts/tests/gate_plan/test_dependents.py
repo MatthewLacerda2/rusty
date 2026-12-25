@@ -63,22 +63,18 @@ class Dependents(unittest.TestCase):
     def test_a_coder_runs_the_changed_crate_alone(self):
         self.assertEqual(plan("crates/physics/src/world.rs", dependents=False).crates, ["rusty-physics"])
 
-    def test_a_root_test_no_gpu_test_reaches_leaves_them_out(self):
-        self.assertIn("(package(=rusty) & not group(gpu*))", gate_run.picked(plan("tests/tweens.rs")))
-        self.assertFalse(plan("tests/tweens.rs", "tests/gpu/taa_quality.rs").root_skips_gpu)
-
     def test_the_binaries_the_gpu_tests_start_run_them(self):
         self.assertFalse(plan("src/bin/play.rs").root_skips_gpu)
 
     def test_a_gpu_reader_runs_by_name_when_the_roots_gpu_tests_do_not(self):
         reader = gate_readers.Reader("tests/gpu/x.rs", "rusty", "gpu::x")
         p = gate_plan.Plan(crates=["rusty"], root_skips_gpu=True, readers=[reader])
-        self.assertIn("test(/^gpu::x::/)", gate_run.picked(p))
+        self.assertIn("test(/^gpu::x(::|$)/)", gate_run.picked(p))
         p.root_skips_gpu = False
         self.assertEqual(gate_run.picked(p), "package(=rusty)")
 
     def test_what_a_coder_cannot_place_ci_cannot_either(self):
-        for path in ("Cargo.lock", "crates/editor/Cargo.toml", "engine/shaders/ui.wgsl", "games/city/game.lua",
+        for path in ("Cargo.lock", "crates/editor/Cargo.toml", "engine/fonts/a.ttf", "games/notes.txt",
                      ".github/workflows/ci.yml", "tests/fixtures/a.gltf", "surprise.bin"):
             with self.subTest(path=path):
                 self.assertIsNotNone(plan(path).fallback)

@@ -14,8 +14,7 @@ reads that page alone. What a reader runs:
   and the test modules under a `tests/` that name it (`completeness::`);
 - test code with no test in it (a shared helper): every gate, since any test may use it.
 
-The same sources say whether a change to the root package's `tests/` can reach its GPU
-tests (`skips_gpu`); `gate_gpu.py` says which crates those reach. Pure over the sources it is given, so the tests need no cargo.
+Pure over the sources it is given, so the tests need no cargo.
 """
 
 from __future__ import annotations
@@ -31,7 +30,7 @@ TOKEN = re.compile(r"""(?P<comment>//[^\n]*|/\*.*?\*/)"""
 JOINED = re.compile(r'"\s*,?\s*\)\s*\.join\(\s*"')
 TEST_MOD = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{")
 HAS_TEST = re.compile(r"#\[(?:\w+::)?test\]|\bproptest!|#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*mod\s")
-PATH_ATTRIBUTE = re.compile(r'#\[path\s*=\s*"([^"]+)"\]')
+PATH_ATTRIBUTE = re.compile(r'#\[path\s*=\s*"([^"]+)"\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;')
 GPU_TEST = re.compile(r"\bfn\s+gpu_|\bmod\s+gpu")
 
 
@@ -83,14 +82,28 @@ def is_test_file(path: str) -> bool:
     return "/tests/" in f"/{path}" or name == "tests.rs" or name.endswith("_tests.rs")
 
 
+@lru_cache(maxsize=None)
+def moves(text: str) -> tuple[tuple[str, str], ...]:
+    """The files the source's `#[path]`s place, relative to it, and the names it gives them."""
+    return tuple(PATH_ATTRIBUTE.findall(text)) if "#[path" in text else ()
+
+
 def module_of(path: str, directory: str, sources: dict[str, str]) -> str | None:
     """The module path nextest names `path`'s tests by; `None` when its place does not say."""
     inside = path[len(directory) + 1 if directory else 0:]
     top, _, rest = inside.partition("/")
     base = f"{directory}/" if directory else ""
-    if any(posixpath.normpath(posixpath.join(posixpath.dirname(file), moved)) == path
-           for file, text in sources.items() for moved in PATH_ATTRIBUTE.findall(text)):
-        return None
+    last = path.rsplit("/", 1)[-1]
+    moved = [(file, name) for file, text in sources.items() for to, name in moves(text) if to.endswith(last)
+             and posixpath.normpath(posixpath.join(posixpath.dirname(file), to)) == path]
+    if moved:  # named by who declares it, when one file does and its own place says
+        (file, name), *more = moved
+        if more or not file.startswith(base):
+            return None
+        if file == f"{base}src/lib.rs":
+            return name
+        above = module_of(file, directory, sources)
+        return f"{above}::{name}" if above else None
     parts = rest.removesuffix(".rs").split("/")
     if top == "src":
         if parts[0] == "bin" or parts in (["lib"], ["main"]):
@@ -115,18 +128,23 @@ def holds_tests(path: str, sources: dict[str, str]) -> bool:
 
 def readers(path: str, glob: str, members: dict[str, str], sources: dict[str, str]) -> list[Reader]:
     """Each source that reads `path`, and what it runs."""
-    out = []
     last = (path.rsplit("/", 1)[0] if "*" in glob else path).rsplit("/", 1)[-1]
-    for file, text in sorted(sources.items()):
-        if last not in text:  # no literal can name it: spare the tokenising
-            continue
-        source = code(text)
-        found = mentions(source, path, glob)
-        if not found:
+    # No literal of a source without `last` can name it: spare the tokenising.
+    return found(lambda source: mentions(source, path, glob), members, sources, lambda file: last in sources[file])
+
+
+def found(reads, members: dict[str, str], sources: dict[str, str], asked=lambda file: True) -> list[Reader]:
+    """Each source `asked` keeps where `reads` (a source as `code` gives it → where in it)
+    finds something, and what it runs."""
+    out = []
+    for file in sorted(filter(asked, sources)):
+        source = code(sources[file])
+        at = reads(source)
+        if not at:
             continue
         directory = member_of(file, members)
         block = TEST_MOD.search(source)
-        test_code = is_test_file(file) or (block is not None and min(found) > block.start())
+        test_code = is_test_file(file) or (block is not None and min(at) > block.start())
         if test_code and not holds_tests(file, sources):
             out.append(Reader(file, members[directory], None, helper=True))
         elif test_code:
@@ -153,27 +171,3 @@ def importers(reader: str, members: dict[str, str], sources: dict[str, str]) -> 
         if inside.startswith("tests/") and used.search(code(text)) and holds_tests(file, sources):
             out.append(Reader(file, members[directory], module_of(file, directory, sources)))
     return out
-
-
-def skips_gpu(changed: list[str], sources: dict[str, str]) -> bool:
-    """Whether the root package's GPU tests are out of reach of its changed files: each
-    is a test module of its own under `tests/` that holds no GPU test and that no file
-    holding one names."""
-    tops = set()
-    for path in changed:
-        parts = path.split("/")
-        if parts[0] != "tests" or len(parts) < 2 or not path.endswith(".rs"):
-            return False
-        top = parts[1].removesuffix(".rs")
-        if top in ("gpu", "main") or GPU_TEST.search(sources.get(path, "")):
-            return False
-        tops.add(top)
-    for top in tops:
-        uses = re.compile(rf"\b(?:crate|super)::(?:{top}\b|\{{[^;]*\b{top}\b)")
-        own = (f"tests/{top}.rs", f"tests/{top}/")
-        for file, text in sources.items():
-            if not file.startswith("tests/") or file.startswith(own) or file == "tests/main.rs":
-                continue
-            if (file.startswith("tests/gpu/") or GPU_TEST.search(text)) and uses.search(code(text)):
-                return False
-    return bool(tops)
