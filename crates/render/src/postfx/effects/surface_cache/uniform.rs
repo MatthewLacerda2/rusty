@@ -50,6 +50,7 @@ thread_local! {
 fn bounces() -> f32 {
     #[cfg(any(test, feature = "dev"))]
     return BOUNCES.get();
+    // lint: allow(gpu-default-only) what the switch holds unless a test sets it
     #[cfg(not(any(test, feature = "dev")))]
     ALL
 }
