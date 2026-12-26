@@ -5,6 +5,7 @@ use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::layout_entries::{texture_entry, uniform_entry};
 use crate::gpu::mesh::vertex_layout;
 use crate::gpu::ops::CountedDevice as _;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::{FacedPipeline, Facing, LazyPipeline};
 use crate::gpu::shaders::ShaderRegistry;
 
@@ -107,7 +108,7 @@ fn mask_pipeline(
     layout: &wgpu::PipelineLayout,
     facing: Facing,
 ) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Selection Mask Pipeline"),
         layout: Some(layout),
         vertex: wgpu::VertexState {

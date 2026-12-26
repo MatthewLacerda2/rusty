@@ -3,7 +3,7 @@ use std::cell::Cell;
 use super::camera::{flushes_after, CameraCtx, StackShared, CAMERA_PASSES};
 use crate::gpu::commands::Commands;
 use crate::gpu::uniforms::FogUniform;
-use crate::lod::LodSelection;
+use crate::lod::{Groups, LodSelection};
 use crate::motion::{self, HistoryKey, Velocity};
 use crate::passes::ssao::SsaoPlan;
 use crate::postfx::effects::ssil;
@@ -53,12 +53,12 @@ pub(crate) struct StackPass<'a> {
 }
 
 impl StackPass<'_> {
-    pub(crate) fn pick_lod(&self, scene: &Scene, idx: usize) -> LodSelection {
+    pub(crate) fn pick_lod(&self, groups: &Groups, idx: usize) -> LodSelection {
         let made = (idx == 0).then(|| self.lod.take()).flatten();
         let made = made.filter(|_| self.view_mode != ViewMode::LOD_LEVEL);
         let fades = self.output.is_some();
         made.unwrap_or_else(|| {
-            LodSelection::for_view(scene, &self.stack[idx], self.view_mode, fades)
+            LodSelection::for_view(groups, &self.stack[idx], self.view_mode, fades)
         })
     }
 }
@@ -142,7 +142,10 @@ impl Renderer {
                 commands.flush();
                 self.lap("camera.submit");
             }
-            let mut ctx = CameraCtx::new(scene, pass, shared, (idx, commands));
+            let kept = self.retained.scene(scene.id());
+            let groups = &kept.expect("the `extract` frame stage ran").lod_groups;
+            let lod = pass.pick_lod(groups, idx);
+            let mut ctx = CameraCtx::new(scene, pass, shared, (idx, commands, lod));
             self.lap("stack");
             // Sending a capture in parts starts nothing sooner.
             let flushes = match pass.output {

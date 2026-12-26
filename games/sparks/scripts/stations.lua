@@ -14,4 +14,5 @@ return {
     "smoke",
     "static",
     "surface",
+    "trails",
 }

@@ -1,4 +1,5 @@
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _};
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::Renderer;
 
 /// The load `dev::bench::clock::REFERENCE_MS` was measured on: change it or WORKGROUPS, re-measure.
@@ -140,7 +141,7 @@ fn pipeline(device: &wgpu::Device) -> wgpu::ComputePipeline {
         label: Some("Bench clock probe"),
         source: wgpu::ShaderSource::Wgsl(SHADER.into()),
     });
-    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    device.cached_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some("Bench clock probe"),
         layout: None,
         module: &module,

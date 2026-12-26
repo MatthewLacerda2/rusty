@@ -241,3 +241,18 @@ fn a_ray_mesh_has_its_own_tree_made_ahead_in_its_meshs_place() {
         .collect();
     assert_eq!(trees, [Item::RayMesh(2), Item::RayShape("blob".into())]);
 }
+
+#[test]
+fn a_particle_trails_texture_is_made_ahead_and_counted_as_used() {
+    let mut scene = scene();
+    let emitter = scene.add_entity("Sparks".into());
+    let mut sparks = rusty_components::particle::ParticleEmitterComponent::default();
+    sparks.trails.style.texture = Some(MapRef::from("streak.png"));
+    scene.world.set_particles(emitter, Some(sparks));
+    let streak = MapRef::from("streak.png");
+    let used: Vec<MapRef> = crate::scene::residency::scene_maps(&scene).collect();
+    assert!(used.contains(&streak), "{used:?}");
+    let items = Warming::plan(&document(&scene)).items;
+    let item = Item::Texture(streak, TextureKind::Colour);
+    assert!(items.contains(&item), "{items:?}");
+}

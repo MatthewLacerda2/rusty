@@ -26,13 +26,13 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   camera: read it in `scene/draw/mod.rs`. `scene/inputs.rs` lists every input by which way it is
   held. Add a case to `scene/equivalence_tests.rs`, which holds that an incrementally kept
   scene equals one built from scratch.
-- **The shadow sweeps gather from the objects too**: a caster's
-  cast mode, clips and static-bake terms are kept on its `RenderObject`, and the
-  static bakes' key is `RenderScene::statics_key`, refolded only when a static object
-  was re-derived. A new input a shadow reads is kept or read per frame the same way,
-  and `passes::shadows::statics_key` (the from-scratch digest the tests compare)
-  folds it too. A sweep and a camera's cull (`camera_candidates`) gather through the scene's
-  BVH of its statics (`scene/casters/`), rebuilt when that key moves (`tree_equals_walk`).
+- **The shadow sweeps gather from the objects too**: a caster's cast mode, clips and
+  static-bake terms are kept on its `RenderObject`; the static bakes' key,
+  `RenderScene::statics_key`, is refolded only when a static object was re-derived. A new
+  input a shadow reads is kept or read per frame the same way, and `shadows::statics_key` (the
+  tests' from-scratch digest) folds it too; one a `Casts::ByView` static's shadow reads
+  (`passes::shadows::kept`) touches it or joins `Seen`, and `EVENTS`. Sweeps and camera culls
+  gather through a BVH of the statics (`scene/casters/`, `tree_equals_walk`), rebuilt with that key.
 - **A static opaque object's draws are kept as a row** (`scene/statics/`), gathered with no
   `DrawItem`, nearest depth bucket first by a counting sort (`NearestFirst`). A path changing a static without re-deriving it touches it there and
   in the BVH (as a pose does), which draws it item by item until a rebuild; so does what one

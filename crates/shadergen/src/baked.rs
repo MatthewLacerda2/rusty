@@ -18,9 +18,18 @@ impl Baked {
     /// Whether a surface module's look or shape follows game time: a block that reads the clock, or
     /// a vertex hook of its own (the base only hands that hook the time).
     pub fn animated(&self) -> bool {
+        vertex::replaced(&self.source) || self.reads_clock()
+    }
+
+    /// Whether a surface module's shadow follows only its mesh, its material and the light: a
+    /// picture that turns to the light, not a plant that sways.
+    pub fn casts_still(&self) -> bool {
+        !self.reads_clock() && vertex::still(&self.source)
+    }
+
+    fn reads_clock(&self) -> bool {
         let mut lines = self.source.lines();
-        let reads = |line: &str| line.contains(".time") && !line.contains("surface_vertex(");
-        vertex::replaced(&self.source) || lines.any(reads)
+        lines.any(|line| line.contains(".time") && !line.contains("surface_vertex("))
     }
 
     pub fn layout(&self, wgsl: &Path) -> Result<ParamLayout, String> {

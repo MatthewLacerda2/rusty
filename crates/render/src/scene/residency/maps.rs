@@ -127,7 +127,8 @@ pub(crate) fn scene_maps(scene: &Scene) -> impl Iterator<Item = MapRef> + '_ {
     let emitters = emitters.filter_map(|id| world.particles(id)).flat_map(|e| {
         let material = (e.render.material.as_ref()).and_then(|m| scene.materials.get(m));
         let maps = material_maps(material).map(|(map, _)| Some(map));
-        std::iter::once(e.texture.clone())
+        [e.texture.clone(), e.trails.style.texture.clone()]
+            .into_iter()
             .chain(maps)
             .collect::<Vec<_>>()
     });

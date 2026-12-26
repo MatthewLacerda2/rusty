@@ -48,20 +48,24 @@ impl Renderer {
 
         // No real swapchain offscreen: only the always-available `Fifo` mode.
         Some(Self::from_parts(
-            device,
-            queue,
+            (device, queue),
             None,
             offscreen_config(width, height),
             vec![wgpu::PresentMode::Fifo],
             Some(permit),
+            rusty_core::project::pipelines_folder(),
         ))
     }
 }
 
 async fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
+    device_with(WANTED).await
+}
+
+pub(crate) async fn device_with(wanted: wgpu::Features) -> Option<(wgpu::Device, wgpu::Queue)> {
     let adapter = pick_adapter(instance()).await?;
     let descriptor =
-        super::limits::descriptor(&adapter, WANTED, Some("Headless Screenshot Device"));
+        super::limits::descriptor(&adapter, wanted, Some("Headless Screenshot Device"));
     adapter.request_device(&descriptor).await.ok()
 }
 

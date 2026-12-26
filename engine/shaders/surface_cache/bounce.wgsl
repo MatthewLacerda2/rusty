@@ -8,7 +8,7 @@
 #import surface_cache::cache::cache
 #import surface_cache::held::{before, held_at}
 #import surface_cache::patch::{Landed, offered, Patch, trust}
-#import surface_cache::rings::{ring_at, RINGS}
+#import surface_cache::rings::ring_at
 
 @group(1) @binding(3) var<storage, read_write> landed: array<Landed>;
 
@@ -34,7 +34,7 @@ fn bounced(slot: u32, hit: Lit) -> Bounced {
     }
     var held = held_at(ring, at, hit.n);
     if (held.slot == 0u) {
-        let asked = select(min(ring + 1u, RINGS - 1u), 0u, ring == 0u);
+        let asked = select(min(ring + 1u, cache.rings - 1u), 0u, ring == 0u);
         held = held_at(ring + 1u, at, hit.n);
         if (held.slot == 0u || asked == 0u) {
             landed[slot].position = at;

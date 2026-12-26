@@ -1,11 +1,10 @@
 //! Every input a retained object holds, by how:
-//! - the ECS, by cursor: mesh, material slots, light, `WorldPose`, `Activity`, `Layer`,
+//! - the ECS, by cursor: mesh, material slots, LOD groups, light, `WorldPose`, `Activity`, `Layer`,
 //!   `StaticSet`, a `GrassRenderer`'s presence;
 //! - the `Scene`, by revision: each probe set (re-sampled in reach), material library,
 //!   lightmaps by entry (shader overrides compared whole);
 //! - the renderer, by value each frame (`RendererInputs`) or `Retained::touch` at the write.
-//!   Render textures keep their own revision, since a `touch` would rebuild on every
-//!   Scene/Game view switch;
+//!   Render textures keep their own revision: a `touch` would rebuild on every view switch;
 //! - between ticks, the drawn pose (`DrawPoses::repose`);
 //! - per camera, on purpose (`draw`): LOD, mask, frustum, motion history, probe pick, the
 //!   skinned palette (`World::set_pose_palette` stamps no change).
@@ -13,6 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::records::{library_diff, params_moved, rekeys};
+use crate::lod::LodDirty;
 use rusty_components::{
     GrassRendererComponent, LightComponent, LodGroupComponent, MaterialAsset, MaterialComponent,
     MeshComponent,
@@ -66,11 +66,16 @@ pub(super) struct Inputs {
     pub uploads_seen: u64,
     pub render_textures_seen: u64,
     pub regroup: bool,
+    lod: LodDirty,
 }
 
 impl Inputs {
     pub fn library(&self) -> &Library {
         &self.library.copy
+    }
+
+    pub fn take_lod(&mut self) -> LodDirty {
+        std::mem::replace(&mut self.lod, LodDirty::Ids(BTreeSet::new()))
     }
 
     pub fn open(scene: &Scene, renderer: RendererInputs) -> Self {
@@ -95,6 +100,7 @@ impl Inputs {
             uploads_seen: 0,
             render_textures_seen: 0,
             regroup: true,
+            lod: LodDirty::Rebuild,
         }
     }
 
@@ -109,6 +115,7 @@ impl Inputs {
         let meshes = w.changes(&mut self.mesh);
         let groups = w.changes(&mut self.lod_groups);
         self.regroup = !(meshes.is_empty() && groups.is_empty());
+        let relisted = !groups.is_empty();
         take(meshes, &mut whole);
         take(groups, &mut BTreeSet::new());
         take(w.changes(&mut self.material), &mut whole);
@@ -137,6 +144,10 @@ impl Inputs {
             whole.extend(override_diff(&self.overrides, &scene.shader_overrides));
             self.overrides.clone_from(&scene.shader_overrides);
         }
+        self.lod = match rebuild || relisted {
+            true => LodDirty::Rebuild,
+            false => LodDirty::Ids(&whole | &posed),
+        };
         if rebuild {
             self.regroup = true;
             return (Dirty::Rebuild, library);

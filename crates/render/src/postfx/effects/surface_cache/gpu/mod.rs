@@ -5,6 +5,7 @@ mod chain;
 mod change;
 mod corner;
 mod leaks;
+mod levels;
 mod light;
 mod off;
 mod pool;

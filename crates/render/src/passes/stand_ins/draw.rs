@@ -2,6 +2,7 @@ use super::object::{StandInObject, VERTEX_LEN};
 use super::StandIns;
 use crate::gpu::depth::{NEARER, NEARER_OR_EQUAL};
 use crate::gpu::groups;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::{velocity_target, LazyPipeline, Targets};
 use crate::gpu::DEPTH_FORMAT;
 use crate::postfx::effects::ssr::surface;
@@ -83,7 +84,7 @@ fn pipeline(
         surface(),
         surface(),
     ];
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Stand-in Pipeline"),
         layout: Some(layout),
         vertex: wgpu::VertexState {

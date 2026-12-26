@@ -4,6 +4,7 @@ use super::{ShadowRenderer, LIGHT_SPACE_STRIDE};
 use crate::gpu::groups::Groups;
 use crate::gpu::mesh::vertex_layout;
 use crate::gpu::ops::CountedDevice as _;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::winding::Facing;
 use crate::gpu::pipelines::LazyPipeline;
 use crate::CameraUniform;
@@ -170,7 +171,7 @@ pub(crate) fn depth_pipeline(
     fragment: Option<&str>,
     facing: Facing,
 ) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(match (fragment, facing) {
             (None, Facing::Ccw) => "Shadow Render Pipeline",
             (None, Facing::Cw) => "Shadow Mirrored Pipeline",

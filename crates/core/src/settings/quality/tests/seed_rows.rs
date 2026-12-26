@@ -8,10 +8,11 @@ fn flat<T: PartialEq>(l: &Levels<T>) -> bool {
 }
 
 /// Names every field, so a row added to [`QualityValues`] fails to compile until it is here.
-fn rows(values: &QualityValues) -> [(&'static str, bool); 7] {
+fn rows(values: &QualityValues) -> [(&'static str, bool); 8] {
     let QualityValues {
         ssao,
         ssil,
+        surface_cache,
         ssr,
         bloom_resolution_divisor,
         depth_of_field_resolution_divisor,
@@ -27,6 +28,7 @@ fn rows(values: &QualityValues) -> [(&'static str, bool); 7] {
     [
         ("ssao", flat(ssao)),
         ("ssil", flat(ssil)),
+        ("surface_cache", flat(surface_cache)),
         ("ssr", flat(ssr)),
         ("bloom_resolution_divisor", flat(bloom_resolution_divisor)),
         (
@@ -87,4 +89,14 @@ fn every_seeded_preset_ships_the_gpu_cull_off() {
     }
     let engine = QualityValues::default();
     assert!(!engine.gpu_occlusion_culling && !engine.gpu_cluster_culling);
+}
+
+#[test]
+fn every_seeded_level_traces_moving_objects() {
+    for preset in &QualityPresets::default().presets {
+        let ssr = &preset.values.ssr;
+        for level in [&ssr.low, &ssr.medium, &ssr.high] {
+            assert!(level.trace_dynamic_objects, "{}", preset.name);
+        }
+    }
 }

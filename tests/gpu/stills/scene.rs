@@ -70,6 +70,32 @@ fn gpu_a_still_lab_scene_keeps_to_its_budget() {
     rusty_test_support::alone!(|| holds("lab", &budgets::LAB));
 }
 
+#[test]
+fn gpu_a_still_grove_scene_keeps_to_its_budget() {
+    rusty_test_support::alone!(|| {
+        let out = crate::temp::dir().join("still_grove");
+        let Some((mut harness, made)) = still("grove", &out) else {
+            return;
+        };
+        says(
+            &made,
+            &[
+                KeptList::LodGroups,
+                KeptList::LodPick,
+                KeptList::KeptCasters,
+            ],
+        );
+        hold("grove", &mut harness, &budgets::GROVE).unwrap_or_else(|wrong| panic!("{wrong}"));
+    });
+}
+
+fn says(made: &[String], lists: &[KeptList]) {
+    for list in lists {
+        let name = list.name().to_string();
+        assert!(made.contains(&name), "`{name}` not said: {made:?}");
+    }
+}
+
 /// A count of no list proves nothing unless the rows are wired: the scenes' first frames
 /// make these.
 #[test]
@@ -79,20 +105,20 @@ fn gpu_a_scene_s_first_frames_say_which_lists_they_make() {
         let Some((_, made)) = still("lab", &out) else {
             return;
         };
-        for list in [
-            KeptList::UnstreamedMaps,
-            KeptList::StreamedTextures,
-            KeptList::TextureSights,
-            KeptList::Occlusion,
-            KeptList::CasterIndex,
-            KeptList::StaticDraws,
-            KeptList::RayTree,
-            KeptList::RayMaps,
-            KeptList::RayProbes,
-        ] {
-            let name = list.name().to_string();
-            assert!(made.contains(&name), "`{name}` not said: {made:?}");
-        }
+        says(
+            &made,
+            &[
+                KeptList::UnstreamedMaps,
+                KeptList::StreamedTextures,
+                KeptList::TextureSights,
+                KeptList::Occlusion,
+                KeptList::CasterIndex,
+                KeptList::StaticDraws,
+                KeptList::RayTree,
+                KeptList::RayMaps,
+                KeptList::RayProbes,
+            ],
+        );
     });
 }
 

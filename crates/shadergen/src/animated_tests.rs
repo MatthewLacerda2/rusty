@@ -37,6 +37,33 @@ fn a_surface_is_animated_when_a_block_reads_the_clock() {
 }
 
 #[test]
+fn a_shadow_is_still_when_neither_the_clock_nor_the_eye_can_change_it() {
+    for id in ["impostor", "dissolve", "tint"] {
+        assert!(baked(&[id]).casts_still(), "{id}");
+    }
+    for ids in [
+        &["plant_sway"][..],
+        &["impostor", "vertex_waves"],
+        &["dissolve", "uv_scroll"],
+    ] {
+        assert!(!baked(ids).casts_still(), "{ids:?}");
+    }
+    for block in catalog(PassKind::Surface) {
+        let clocked = block.helper.contains("time") || block.call.contains("time");
+        assert_eq!(baked(&[block.id]).casts_still(), !clocked, "{}", block.id);
+        let cut = block.cut.is_some() || block.stage == Stage::Uv;
+        let eyed = ["toward_eye", "camera_pos"]
+            .iter()
+            .any(|e| block.helper.contains(e));
+        assert!(
+            !(cut && eyed),
+            "{}: its shadow would follow the camera",
+            block.id
+        );
+    }
+}
+
+#[test]
 fn every_surface_block_that_names_the_time_is_animated() {
     for block in catalog(PassKind::Surface) {
         let clocked = block.helper.contains("time") || block.call.contains("time");

@@ -36,3 +36,14 @@ pub const LAB: Budget = Budget {
     buffers_grown: 0,
     lists_remade: 0,
 };
+
+/// A wood of LOD Groups, whose near trees sway and so cast each frame.
+pub const GROVE: Budget = Budget {
+    render_passes: 33,
+    compute_passes: 1,
+    buffer_writes: 27,
+    bind_groups_created: 9,
+    textures_created: 0,
+    buffers_grown: 0,
+    lists_remade: 0,
+};

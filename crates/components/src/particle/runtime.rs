@@ -3,6 +3,7 @@ use glam::{Quat, Vec3};
 use super::simulation::GpuSim;
 use super::space::EmitterFrame;
 use super::surface::AreaTable;
+use super::trails::{TrailRef, TrailStore};
 use rusty_core::random::Random;
 
 /// One live particle: runtime state, never serialized.
@@ -24,6 +25,7 @@ pub struct Particle {
     /// Four numbers a script keeps per particle (Unity's *Custom Data*): zero at
     /// birth, never read by the engine, written by `Particles.SetParticles`.
     pub custom: [f32; 4],
+    pub trail: TrailRef,
     pub light: bool,
 }
 
@@ -41,6 +43,7 @@ impl Particle {
             axis: Vec3::Y,
             turn: Quat::IDENTITY,
             custom: [0.0; 4],
+            trail: TrailRef::Undecided,
             light: false,
         }
     }
@@ -77,6 +80,7 @@ pub struct SubEmitEvent {
 pub struct EmitterRuntime {
     pub particles: Vec<Particle>,
     pub gpu: GpuSim,
+    pub trails: TrailStore,
     pub spawn_accum: f32,
     pub rng: Random,
     pub burst_fired: bool,
@@ -102,6 +106,7 @@ impl Default for EmitterRuntime {
         Self {
             particles: Vec::new(),
             gpu: GpuSim::default(),
+            trails: TrailStore::default(),
             spawn_accum: 0.0,
             rng: Random::new(0),
             burst_fired: false,
@@ -158,6 +163,7 @@ impl super::ParticleEmitterComponent {
             seed,
             render,
             forces,
+            trails,
             lights,
             depth_collision,
             collision_source,

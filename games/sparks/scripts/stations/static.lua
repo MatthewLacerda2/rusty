@@ -1,6 +1,6 @@
 -- `Gpu` sparks falling on a flight of stairs with the `Static` collision source: they land
 -- on the static geometry over every tick replayed, whether or not a frame saw it.
-local Stairs = { x = 270, shot = 90, emitters = { "Landing" } }
+local Stairs = { x = 330, shot = 90, emitters = { "Landing" } }
 
 function Stairs.build(kit)
     local x = Stairs.x

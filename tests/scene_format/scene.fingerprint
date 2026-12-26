@@ -647,6 +647,23 @@ scene.entities[].particles.sub_emitters.death: u32
 scene.entities[].particles.sub_emitters.inherit_velocity: f32
 scene.entities[].particles.texture: option
 scene.entities[].particles.texture: string
+scene.entities[].particles.trails.min_vertex_distance: f32
+scene.entities[].particles.trails.ratio: f32
+scene.entities[].particles.trails.style.blend: enum Alpha|Additive
+scene.entities[].particles.trails.style.color.alpha.keys: seq
+scene.entities[].particles.trails.style.color.alpha.keys[].t: f32
+scene.entities[].particles.trails.style.color.alpha.keys[].value: f32
+scene.entities[].particles.trails.style.color.color_keys: seq
+scene.entities[].particles.trails.style.color.color_keys[].color: tuple(3)
+scene.entities[].particles.trails.style.color.color_keys[].color[]: f32
+scene.entities[].particles.trails.style.color.color_keys[].t: f32
+scene.entities[].particles.trails.style.texture: option
+scene.entities[].particles.trails.style.texture: string
+scene.entities[].particles.trails.style.texture_mode: enum Stretch|Tile
+scene.entities[].particles.trails.style.width.keys: seq
+scene.entities[].particles.trails.style.width.keys[].t: f32
+scene.entities[].particles.trails.style.width.keys[].value: f32
+scene.entities[].particles.trails.time: f32
 scene.entities[].particles: option
 scene.entities[].post_processing.active: bool
 scene.entities[].post_processing.bloom.active: bool
@@ -739,6 +756,11 @@ scene.entities[].post_processing.ssr.trace_resolution_divisor: u32
 scene.entities[].post_processing.ssr.tracing: enum RayMarching|Mixed
 scene.entities[].post_processing.surface_cache.active: bool
 scene.entities[].post_processing.surface_cache.intensity: f32
+scene.entities[].post_processing.surface_cache.patch_size: f32
+scene.entities[].post_processing.surface_cache.quality: enum Low|Medium|High|Custom
+scene.entities[].post_processing.surface_cache.rays: u32
+scene.entities[].post_processing.surface_cache.resolution_divisor: u32
+scene.entities[].post_processing.surface_cache.rings: u32
 scene.entities[].post_processing.tonemapping.display_gamma: f32
 scene.entities[].post_processing.tonemapping.mode: enum Neutral|AgX|ACES|Reinhard|None
 scene.entities[].post_processing.vignette.active: bool

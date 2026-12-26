@@ -128,7 +128,8 @@ fn ui_textures(e: &Entity) -> Vec<MapRef> {
 }
 
 fn sprite_textures(e: &Entity) -> Vec<MapRef> {
-    let particles = e.particles.iter().map(|p| &p.texture);
+    let particles = e.particles.iter();
+    let particles = particles.flat_map(|p| [&p.texture, &p.trails.style.texture]);
     let trail = e.trail.iter().map(|t| &t.style.texture);
     let line = e.line.iter().map(|l| &l.style.texture);
     let all = particles.chain(trail).chain(line);
