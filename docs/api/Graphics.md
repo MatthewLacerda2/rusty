@@ -467,7 +467,7 @@ again, a dimmer one, to see whether the rest of the light went with it. Where th
 more than the rays' noise, the settled one starts over. **A light put out or swapped for another colour is
 followed in frames, near and far alike**: what a surface gets straight from what it lit is 95% gone in 5 frames, and
 in a closed hall, where light goes on bouncing, four fifths of the old light is gone in 10 frames and over nine tenths
-in 30, all but one patch in twenty within a tenth of the others. A small light where it is most of
+in 30, all but one patch in twenty within an eighth of the others. A small light where it is most of
 what lights the surface goes as fast; a still view stays still. A light **dimmed by less than about a third**
 eases over a second or more instead. A small lamp switched off in a **well-lit** place eases out over a second or two, and
 the rest of the light hardly moves. The few rays of the first frames show as **soft blotches after a
@@ -524,7 +524,7 @@ fallback**: `Harness.Screenshot`'s `settle` draws the frames it needs (120 is pl
 
 It runs for the screen's base camera alone: a render texture's camera and a bake hold none.
 Where the scene's ray-traced tree is too big for the GPU it stays off, said once on the
-console. On, it holds about 92 MB at 1080p, beside the ray-traced tree and the hit maps it shares
+console. On, it holds about 93 MB at 1080p, beside the ray-traced tree and the hit maps it shares
 with SSR's *Mixed* tracing (`Debug.Stats().surface_cache_bytes`), and draws the depth prepass
 where SSAO, SSIL or occlusion culling had not; off, nothing of it exists.
 Its GPU time is `gpu_passes` `surface_cache`, `surface_cache_rays` and `surface_cache_screen`: 0.18, 0.63 and
