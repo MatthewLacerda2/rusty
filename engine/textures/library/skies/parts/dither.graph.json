@@ -1,0 +1,10 @@
+{
+  "size": [4096, 2048],
+  "inputs": ["colour"],
+  "nodes": [
+    {"id": "n1", "op": "white_noise", "seed": 901},
+    {"id": "n2", "op": "white_noise", "seed": 902},
+    {"id": "out", "op": "expression", "r": "max(a.r + (b + c - 1) / 255 * max(0.0774, 2.275 * pow(max(a.r, 0), 0.5833)), 0)", "g": "max(a.g + (b + c - 1) / 255 * max(0.0774, 2.275 * pow(max(a.g, 0), 0.5833)), 0)", "b": "max(a.b + (b + c - 1) / 255 * max(0.0774, 2.275 * pow(max(a.b, 0), 0.5833)), 0)", "inputs": ["colour", "n1", "n2"]}
+  ],
+  "output": "out"
+}

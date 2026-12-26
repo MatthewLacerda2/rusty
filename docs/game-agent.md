@@ -200,6 +200,11 @@ are that model's UV0 atlas, so its material maps by `uv_mapping = "UV0"`, with n
 from the library's parts (`grunge`, `edge_wear`, `crevice_dirt`, `scratches`) where
 they fit.
 
+For a sky, the library also ships four (morning, afternoon, evening, night) under
+`engine/textures/library/skies/`: bake one, set it with `Lighting.SetSkybox`, and
+give the scene's sun and ambient that sky's row (`docs/api/Texture.md`, *Skies*;
+`docs/api/Lighting.md`, *Skies from the library*).
+
 ## Look at a material before it goes into a level
 
 You never see a texture or a material unless you render it, so **look before you
