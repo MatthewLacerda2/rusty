@@ -28,7 +28,16 @@ local sr, sg, sb = patch(-14.89, 2.0, -1.5, 6)
 local br, bg, bb = patch(-14.89, 1.0, 0.5, 4)
 local rr, rg, rb = patch(-12.44, 3.8, -3.5, 3)
 
+-- Nothing static moves: no frame after the first rebuilds the ray tree.
+Harness.Step(1)
+Harness.Render()
+local s = Debug.Stats{ window = 1 }
+Harness.Expect(s.ray_tree_rebuilds.last == 0, "a frame after the first rebuilds no ray tree")
+Harness.Expect(s.ray_tree_mb.last > 0, "the mirror traces a ray tree")
+Harness.Expect(s.ssr_ray_texels.last > 0, "the room's volume traces SSR rays")
+
 look(0)
+local with_sun = luma(Harness.Mean(400, 650, 200, 60))
 local dr, dg, db = patch(4.95, 2.0, -1.5, 6)
 local direct_side = luma(dr, dg, db)
 local direct_bottom = luma(patch(4.95, 1.0, 0.5, 4))
@@ -45,18 +54,7 @@ Harness.Expect(side > 0.5 * direct_side, "the frame's side bar in the mirror is 
 Harness.Expect(bottom > 0.5 * direct_bottom, "the frame's bottom bar in the mirror is as bright as seen directly")
 Harness.Expect(rafter > 15, "the rafter in the mirror is not black")
 
--- Nothing static moves: no frame after the first rebuilds the ray tree.
-look(180)
-Harness.Step(1)
-Harness.Render()
-local s = Debug.Stats{ window = 1 }
-Harness.Expect(s.ray_tree_rebuilds.last == 0, "a frame after the first rebuilds no ray tree")
-Harness.Expect(s.ray_tree_mb.last > 0, "the mirror traces a ray tree")
-Harness.Expect(s.ssr_ray_texels.last > 0, "the room's volume traces SSR rays")
-
 -- The one sun, over the open-roofed rooms, leaves this closed room as it was.
-look(0)
-local with_sun = luma(Harness.Mean(400, 650, 200, 60))
 Scene.SetActive(Scene.FindEntityByName("Daylight"), false)
 Harness.Step(1)
 Harness.Render()

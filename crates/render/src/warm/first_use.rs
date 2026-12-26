@@ -24,6 +24,7 @@ impl Renderer {
             Item::Material(name) => self.warm_material(&data.materials[name]),
             Item::RenderTexture(path, size) => self.spare_render_texture(path, *size),
             Item::UiTexture(map) => self.warm_ui_texture(map),
+            Item::ShadowMaps(casting) => self.warm_shadow_maps(*casting),
             Item::Records { objects, materials } => self.warm_records(*objects, *materials),
             Item::Mesh(_)
             | Item::Texture(..)

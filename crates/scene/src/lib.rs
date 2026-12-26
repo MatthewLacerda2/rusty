@@ -7,7 +7,7 @@ pub mod decal;
 pub mod edits;
 pub mod identity;
 pub mod io;
-mod light_mode;
+pub mod light_mode;
 pub mod lighting;
 mod material_lookup;
 pub mod mesh_library;
