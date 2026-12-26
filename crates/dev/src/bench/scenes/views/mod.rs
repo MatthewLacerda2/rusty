@@ -49,6 +49,16 @@ impl Viewpoint {
         }
     }
 
+    fn camera(scene: &Scene, id: u32) -> Self {
+        let name = scene.world.name(id).map_or(String::new(), |n| n.clone());
+        Self {
+            label: format!("camera {name}"),
+            view: View::Camera(id),
+            at: scene.world.world_position(id),
+            yaw: facing(scene, id),
+        }
+    }
+
     pub fn key(&self) -> ViewKey {
         ViewKey {
             label: self.label.clone(),
@@ -93,16 +103,8 @@ pub fn pick_from(scene: &Scene, nav: &NavigationGraph, mut cameras: Vec<u32>) ->
             .extend(capped(cameras.len(), spawn.is_some(), floors > 0));
         cameras.truncate(MAX_POINTS);
     }
-    for &id in &cameras {
-        let name = scene.world.name(id).map_or(String::new(), |n| n.clone());
-        let (at, yaw) = (scene.world.world_position(id), facing(scene, id));
-        out.views.push(Viewpoint {
-            label: format!("camera {name}"),
-            view: View::Camera(id),
-            at,
-            yaw,
-        });
-    }
+    let authored = cameras.iter().map(|&id| Viewpoint::camera(scene, id));
+    out.views.extend(authored);
     let spawn = spawn.filter(|_| cameras.len() < MAX_POINTS);
     let points = cameras.len() + usize::from(spawn.is_some());
     out.views.extend(spawn);
@@ -123,6 +125,31 @@ pub fn pick_from(scene: &Scene, nav: &NavigationGraph, mut cameras: Vec<u32>) ->
         }
     }
     out
+}
+
+pub fn named(scene: &Scene, cameras: Vec<u32>, name: &str) -> Result<Views, String> {
+    let names: Vec<(u32, String)> = cameras
+        .into_iter()
+        .filter(|&id| scene.world.camera(id).is_some())
+        .map(|id| {
+            (
+                id,
+                scene.world.name(id).map_or(String::new(), |n| n.clone()),
+            )
+        })
+        .collect();
+    let Some(&(id, _)) = names.iter().find(|(_, n)| n == name) else {
+        let has: Vec<&str> = names.iter().map(|(_, n)| n.as_str()).collect();
+        return Err(format!(
+            "no active screen camera is called '{name}': the scene has [{}]",
+            has.join(", ")
+        ));
+    };
+    let views = vec![Viewpoint::camera(scene, id)];
+    Ok(Views {
+        views,
+        warnings: Vec::new(),
+    })
 }
 
 fn capped(cameras: usize, spawn: bool, floors: bool) -> Option<String> {

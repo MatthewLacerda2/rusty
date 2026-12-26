@@ -62,6 +62,7 @@ pub struct Extra {
     pub loads: Vec<Load>,
     pub set: Vec<String>,
     pub editor: Option<editor::EditorRound>,
+    pub view: Option<String>,
 }
 
 pub fn open(path: &Path, set: &set::Overrides) -> Result<rusty_core::project::Opened, String> {
@@ -132,7 +133,8 @@ pub fn bench(
 
     let probe = harness.renderer().and_then(|r| ClockProbe::new(r));
     let cameras = std::mem::take(&mut own.cameras);
-    let mut report = measure::all(&mut harness, probe.as_ref(), cameras, opts);
+    let view = extra.view.as_deref();
+    let mut report = measure::all(&mut harness, probe.as_ref(), cameras, view, opts)?;
     drop(probe);
     report.scene = scene.to_string();
     report.size = opts.size;
@@ -162,7 +164,7 @@ pub fn bench(
     report.engine = Some(engine);
 
     let previous = match &extra.baseline {
-        Some(dir) => report::read_baseline(dir, &extra.key, scene, report.script),
+        Some(dir) => report::read_baseline(dir, &extra.key, scene, report.script, view),
         None => report::read(out_dir, scene),
     };
     publish(&mut report, previous, out_dir, extra)?;
@@ -278,3 +280,7 @@ mod set_gpu_tests;
 #[cfg(test)]
 #[path = "held_gpu_tests.rs"]
 mod held_gpu_tests;
+
+#[cfg(test)]
+#[path = "view_gpu_tests.rs"]
+mod view_gpu_tests;

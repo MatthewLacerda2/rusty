@@ -12,7 +12,7 @@ use rusty::core::project::Opened;
 use rusty::dev::bench::scenes::{self, import, profile, report, set::Overrides, Extra, Options};
 
 const USAGE: &str = "usage: bench-scenes --project <dir> [--scenes <a,b>] [--size <W>x<H>] [--runs <n>] \
-     [--load-runs <n>] [--before <dir>] [--set <k=v>]... [--profile] [--import] [--script] [--no-editor] [--walk <ticks>] \
+     [--load-runs <n>] [--before <dir>] [--set <k=v>]... [--profile] [--import] [--script] [--no-editor] [--walk <ticks> | --view <camera>] \
      <out_dir> | --project <dir> --pending-imports | --project <dir> [--scenes <a,b>] --rays <out_dir> | --project <dir> [--scenes <a,b>] [--size <W>x<H>] --level-change <out_dir>";
 
 /// What one invocation was asked for.
@@ -33,13 +33,15 @@ struct Run {
     editor: bool,
     set: Overrides,
     walk: Option<u32>,
+    view: Option<String>,
 }
 
 impl Run {
     fn reports(&self) -> PathBuf {
-        match self.walk {
-            Some(_) => self.out.join("walk"),
-            None => self.out.clone(),
+        match (self.walk, &self.view) {
+            (Some(_), _) => self.out.join("walk"),
+            (None, Some(view)) => report::view_dir(&self.out, view),
+            (None, None) => self.out.clone(),
         }
     }
 }
@@ -87,6 +89,7 @@ fn main() {
         editor: !a.no_editor,
         set: std::mem::take(&mut a.set),
         walk: a.walk,
+        view: a.view.take(),
     };
     dispatch(&run, a, key);
 }
@@ -164,12 +167,13 @@ fn bench_one(run: &Run, scene: &str, key: String, kept: Kept) {
         loads: loads.unwrap_or_else(|e| fail(&e)).unwrap_or_default(),
         set: run.set.said.clone(),
         editor,
+        view: run.view.clone(),
     };
     let done = scenes::bench(
         &opened.root,
         scene,
         opened.settings,
-        &run.out,
+        &run.reports(),
         run.opts,
         &extra,
     );
@@ -207,6 +211,9 @@ fn walk_one(run: &Run, scene: &str, key: String) {
 fn bench_all(run: &Run, list: Option<&str>) {
     if run.walk.is_some() && (run.profile || run.script || run.import) {
         fail("--walk takes no --profile, --script or --import");
+    }
+    if run.view.is_some() && (run.walk.is_some() || run.profile) {
+        fail("--view takes no --walk or --profile");
     }
     if run.profile {
         let profiler = profile::find(std::env::var_os("PATH").as_deref());
