@@ -66,12 +66,14 @@ mod tests {
     #[test]
     fn force_ops_make_every_number_safe() {
         let mut p = ParticleEmitterComponent::default();
-        let mut f = ParticleForces::default();
-        f.noise = NoiseForce {
-            strength: f32::NAN,
-            frequency: -1.0,
-            scroll_speed: f32::INFINITY,
-            octaves: 9,
+        let mut f = ParticleForces {
+            noise: NoiseForce {
+                strength: f32::NAN,
+                frequency: -1.0,
+                scroll_speed: f32::INFINITY,
+                octaves: 9,
+            },
+            ..Default::default()
         };
         f.force.acceleration = Vec3::new(f32::NAN, 1.0, 0.0);
         f.vortex.axis = Vec3::NAN;

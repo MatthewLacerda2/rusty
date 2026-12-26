@@ -48,7 +48,8 @@ fn emitter(forces: &ParticleForces, space: SimulationSpace) -> ParticleEmitterCo
     }
 }
 
-fn check(r: &mut Renderer, name: &str, forces: &ParticleForces, space: SimulationSpace) {
+/// 64 particles born under a turned frame, the sim `STEPS` ticks on.
+fn stepped(name: &str, forces: &ParticleForces, space: SimulationSpace) -> (Scene, u32) {
     let mut scene = Scene::new();
     let id = scene.add_entity(name.to_string());
     scene.world.set_particles(id, Some(emitter(forces, space)));
@@ -64,6 +65,11 @@ fn check(r: &mut Renderer, name: &str, forces: &ParticleForces, space: Simulatio
             e.runtime.gpu.step(DT);
         }
     }
+    (scene, id)
+}
+
+fn check(r: &mut Renderer, name: &str, forces: &ParticleForces, space: SimulationSpace) {
+    let (scene, id) = stepped(name, forces, space);
     r.step_gpu_particles(&scene);
     let got = read(
         r,

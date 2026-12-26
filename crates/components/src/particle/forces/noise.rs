@@ -37,8 +37,8 @@ fn curl_at(q: Vec3) -> Vec3 {
         let at = IVec3::new(i & 1, (i >> 1) & 1, (i >> 2) & 1);
         let value = corner(cell.wrapping_add(at));
         let near = at.cmpeq(IVec3::ZERO);
-        let w = Vec3::select(near.into(), Vec3::ONE - u, u);
-        let dw = Vec3::select(near.into(), -du, du);
+        let w = Vec3::select(near, Vec3::ONE - u, u);
+        let dw = Vec3::select(near, -du, du);
         dx += value * (dw.x * w.y * w.z);
         dy += value * (w.x * dw.y * w.z);
         dz += value * (w.x * w.y * dw.z);
