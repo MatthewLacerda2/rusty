@@ -18,8 +18,11 @@ fn user_cache_from(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
 
 /// Where the open project keeps the renderer's compiled pipelines; `None` with no project open.
 pub fn pipelines_folder() -> Option<PathBuf> {
-    let root = root();
-    (moves() > 0 && is_project(&root)).then(|| root.join(CACHE_DIR).join(PIPELINES))
+    pipelines_of(&root(), moves())
+}
+
+fn pipelines_of(root: &Path, moves: u64) -> Option<PathBuf> {
+    (moves > 0 && is_project(root)).then(|| root.join(CACHE_DIR).join(PIPELINES))
 }
 
 /// Where a game keeps them on a player's machine, whose install may be read-only; `None` names
@@ -72,9 +75,12 @@ mod tests {
     }
 
     #[test]
-    fn no_open_project_keeps_no_pipelines() {
-        if moves() == 0 {
-            assert_eq!(pipelines_folder(), None);
-        }
+    fn only_an_opened_project_keeps_its_pipelines() {
+        let root = rusty_test_support::temp::dir();
+        assert_eq!(pipelines_of(&root, 1), None, "no project");
+        std::fs::create_dir(root.join(crate::project::ASSETS_DIR)).unwrap();
+        assert_eq!(pipelines_of(&root, 0), None, "never opened");
+        let kept = Some(root.join("cache/pipelines"));
+        assert_eq!(pipelines_of(&root, 1), kept);
     }
 }
