@@ -33,6 +33,7 @@ pub struct Args {
     /// `--walk <ticks>`: a walk (`walk`) in place of the viewpoints.
     pub walk: Option<u32>,
     pub level_change: bool,
+    pub view: Option<String>,
     pub rest: Vec<String>,
 }
 
@@ -72,6 +73,7 @@ pub fn parse(mut args: Vec<String>) -> Result<Args, String> {
         rays: take_switch(&mut args, "--rays"),
         walk: walk.transpose()?,
         level_change: take_switch(&mut args, "--level-change"),
+        view: take_value(&mut args, "--view")?,
         rest: args,
     })
 }

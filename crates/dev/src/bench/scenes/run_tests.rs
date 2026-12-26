@@ -102,6 +102,13 @@ fn gpu_a_projects_scenes_bench_from_their_viewpoints_with_load_and_memory() {
 
     let again = bench(&root, "yard", settings(), &out, OPTS, &extra).unwrap();
     assert_eq!(again.views, yard.views);
+    let one = Extra {
+        view: Some("Cam".into()),
+        ..Extra::default()
+    };
+    let one = bench(&root, "yard", settings(), &out, OPTS, &one).unwrap();
+    assert_eq!(labels(&one), ["camera Cam"]);
+    assert_eq!(one.measured, 2 * 2, "that view's frames alone");
     let text = std::fs::read_to_string(out.join("yard.txt")).unwrap();
     assert!(!text.contains("no previous report"), "{text}");
 }

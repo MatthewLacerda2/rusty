@@ -208,9 +208,16 @@ pub fn read(out_dir: &Path, scene: &str) -> Option<SceneReport> {
     serde_json::from_str(&json).ok()
 }
 
-pub fn read_baseline(dir: &Path, key: &str, scene: &str, script: bool) -> Option<SceneReport> {
+pub fn read_baseline(
+    dir: &Path,
+    key: &str,
+    scene: &str,
+    script: bool,
+    view: Option<&str>,
+) -> Option<SceneReport> {
     let keyed = dir.join(key);
     let folders = [dir.join("script"), keyed.join("script"), dir.into(), keyed];
+    let folders = folders.map(|d| view.map_or_else(|| d.clone(), |v| view_dir(&d, v)));
     let found: Vec<SceneReport> = folders.iter().filter_map(|d| read(d, scene)).collect();
     let own = found.iter().position(|r| r.script == script);
     found.into_iter().nth(own.unwrap_or(0))
@@ -218,6 +225,11 @@ pub fn read_baseline(dir: &Path, key: &str, scene: &str, script: bool) -> Option
 
 /// A walk's baseline: the `walk/` folder of a project's reports or of the whole out dir, or `dir`
 /// itself when it is one. A viewpoint report there is never a walk's.
+/// One camera's view reports apart, so they never replace the whole scene's.
+pub fn view_dir(reports: &Path, view: &str) -> PathBuf {
+    reports.join("view").join(view.replace('/', "_"))
+}
+
 pub fn read_walk_baseline(dir: &Path, key: &str, scene: &str) -> Option<SceneReport> {
     let folders = [dir.join("walk"), dir.join(key).join("walk"), dir.into()];
     let mut found = folders.iter().filter_map(|d| read(d, scene));
