@@ -27,6 +27,7 @@ fn a_candle_inside_a_cluster_does_not_outrank_a_floodlight_beside_it() {
         per_camera: usize::MAX,
         per_cluster,
         brightness: Some(&brightness),
+        scene: usize::MAX,
     };
     let all = bin_spheres(
         &grid,

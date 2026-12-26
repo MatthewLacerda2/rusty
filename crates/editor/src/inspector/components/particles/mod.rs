@@ -1,5 +1,6 @@
 mod depth_collision;
 mod forces;
+mod lights;
 mod mesh;
 mod over_life;
 mod render;
@@ -68,6 +69,8 @@ pub fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) {
             over_life::draw(ui, &mut cx, &p);
             ui.separator();
             forces::draw(ui, &mut cx, &p);
+            ui.separator();
+            lights::draw(ui, &mut cx, &p);
             ui.separator();
             over_life::draw_sub_emitters(ui, &mut cx, &p, id);
             ui.separator();

@@ -591,6 +591,11 @@ scene.entities[].particles.forces.vortex.strength: f32
 scene.entities[].particles.gravity: tuple(3)
 scene.entities[].particles.gravity[]: f32
 scene.entities[].particles.lifetime: any
+scene.entities[].particles.lights.enabled: bool
+scene.entities[].particles.lights.intensity: f32
+scene.entities[].particles.lights.max_lights: u32
+scene.entities[].particles.lights.range: f32
+scene.entities[].particles.lights.ratio: f32
 scene.entities[].particles.looping: bool
 scene.entities[].particles.max_particles: u32
 scene.entities[].particles.rate: f32
