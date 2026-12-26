@@ -1,7 +1,9 @@
+mod depth_collision;
 mod forces;
 mod render;
 mod simulation;
 
+pub use depth_collision::*;
 pub use forces::*;
 pub use render::*;
 use simulation::Dishonoured;
@@ -154,7 +156,6 @@ pub fn set_inherit_velocity(p: &mut ParticleEmitterComponent, fraction: f32) {
 
 pub fn set_collision(p: &mut ParticleEmitterComponent, collision: CollisionResponse) {
     p.collision = collision;
-    Dishonoured::Collision.warn(p);
 }
 
 pub fn set_bounciness(p: &mut ParticleEmitterComponent, bounciness: f32) {

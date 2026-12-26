@@ -30,6 +30,8 @@ pub const MODULES: &[&str] = &[
     "reactive.wgsl",
     "particles/forces.wgsl",
     "particles/gpu.wgsl",
+    "particles/collide.wgsl",
+    "particles/depth_hit.wgsl",
     "lighting/sh.wgsl",
     "color/srgb.wgsl",
     "sky/noise.wgsl",

@@ -1,4 +1,5 @@
 mod arrays;
+mod depth_collision;
 mod forces;
 mod gpu;
 mod live;
@@ -29,6 +30,7 @@ pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     render::register(lua, &table, scene)?;
     space::register(lua, &table, scene)?;
     reactive::register(lua, &table, scene)?;
+    depth_collision::register(lua, &table, scene.clone())?;
     forces::register(lua, &table, scene)?;
     live::register(lua, &table, scene)?;
     arrays::register(lua, &table, scene)?;
