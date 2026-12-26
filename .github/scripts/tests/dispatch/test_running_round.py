@@ -68,5 +68,36 @@ class BeforeTheRelaunch(unittest.TestCase):
         self.assertEqual((fake.run("6")[0], fake.launched()), (0, [6]))
 
 
+class TwoRounds(unittest.TestCase):
+    """#6 and #7 are both held, one slot free: the free slot goes to one, in line order."""
+
+    def held(self, *line: int):
+        fake = queued(*line, rounds=line)
+        free(fake, 1)
+        for number in (6, 7):
+            fake.open(number, comments=[brief_on(number, at="2026-10-29T14:01:00Z", body=ROUND)])
+            fake.pulls.append({**drafts(number)[0], "number": 100 + number})
+        fake.routines["data"] += busy(6, 7)["data"][1:]
+        return fake
+
+    def test_a_pass_launches_the_first_in_line_and_only_it(self):
+        fake = self.held(6, 7)
+        self.assertEqual((fake.coders()[0], fake.launched(), line_of(fake)), (0, [6], [7]))
+
+    def test_a_hand_launch_goes_and_the_next_one_waits(self):
+        fake = self.held()
+        self.assertEqual((fake.run("6")[0], fake.launched()), (0, [6]))
+        self.assertEqual((fake.run("7")[0], fake.launched(), line_of(fake)), (0, [6], [7]))
+
+    def test_a_hand_launch_never_jumps_a_held_round_ahead_in_line(self):
+        fake = self.held(6, 7)
+        self.assertEqual((fake.run("7")[0], fake.launched(), line_of(fake)), (0, [], [6, 7]))
+
+    def test_a_first_launch_takes_neither_slot(self):
+        fake = self.held()
+        fake.open(9)
+        self.assertEqual((fake.run("9")[0], fake.launched(), line_of(fake)), (0, [], [9]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -29,7 +29,8 @@ launches it when a slot frees, and `--no-wait` refuses instead. A free slot is
 not enough while the line holds others: an issue that is not within the free
 slots in the line's order waits too, and says who is ahead, so a hand launch
 never jumps a round that has waited an hour (an entry ahead whose issue already
-holds a slot, a round replacing its coder, takes none). An entry of its own the
+holds a slot, a round replacing its coder, takes none). A round's brief holds its slot against a first
+launch, never against another round's: between rounds the line's order decides (#3165). An entry of its own the
 line still holds though its routine was made (`drain.launched_since`: a pass that
 died before its write) is dropped, said, and not launched again unless
 `--over-limit`. It also refuses, exit 2, when a routine for the issue already names
@@ -172,7 +173,9 @@ def decide(argv: list[str], number: int, issue: dict, found: dict, listed: list[
     entries = waiting.load(line)
     taken = {running.issue(found) for found, _ in holding}
     current = listed if dry else launch.routines(call)
-    taken |= drain.fresh(current, listed) - {number}
+    started = drain.fresh(current, listed) - {number}
+    held = {running.issue(made) for made, why in holding if why == running.LAUNCHING} - started
+    taken = drain.claims(taken | started, held, waiting.is_round(found))
     if "--over-limit" not in argv and (status := already(entries, number, found, current, dry, line)) is not None:
         return status
     ceiling, ignored = cap.read(line)

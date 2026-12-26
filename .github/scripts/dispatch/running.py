@@ -45,7 +45,8 @@ its pull request is ready (`cloud-brief.md`). For each issue's newest
   [`ROUND_HOLD`] old → running ([`LAUNCHING`], #3165): the shepherd posts the brief
   a minute or two before it launches, and a `make coders` pass in between would give
   the round's slot to the line. Past [`ROUND_HOLD`] it has no coder, so a shepherd
-  that died holds nothing. A first brief (no `Round:` line) holds nothing;
+  that died holds nothing. A first brief (no `Round:` line) holds nothing. The hold is
+  against first launches only: a round's launch counts no other round's (`drain.claims`);
 - fired, N's pull request a draft, and N blocked by an open issue M on GitHub
   (its native `Blocked by`, `ghrest.blocked_by`) → ended, and said
   ([`BLOCKED`] `#M`, #2063): a coder that finished and parked its draft on a
