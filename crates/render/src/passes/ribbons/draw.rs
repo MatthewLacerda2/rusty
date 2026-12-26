@@ -44,16 +44,11 @@ impl Renderer {
         (camera, stack_index): (&Camera, f32),
         view_proj: Mat4,
     ) -> u32 {
+        // Taken out for the frame, so the renderer can be borrowed while they are read.
         let mut ribbons = std::mem::take(&mut self.ribbon_renderer.lists);
         ribbons.collect(scene, camera);
-        let draws = self.upload_ribbons(
-            encoder,
-            view,
-            scene,
-            &ribbons,
-            (camera, stack_index),
-            view_proj,
-        );
+        let pass = (camera, stack_index, view_proj);
+        let draws = self.upload_ribbons(encoder, (view, scene), &ribbons, pass);
         self.ribbon_renderer.lists = ribbons;
         draws
     }
@@ -61,11 +56,9 @@ impl Renderer {
     fn upload_ribbons(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
-        view: &RenderView,
-        scene: &Scene,
+        (view, scene): (&RenderView, &Scene),
         ribbons: &Ribbons,
-        (camera, stack_index): (&Camera, f32),
-        view_proj: Mat4,
+        (camera, stack_index, view_proj): (&Camera, f32, Mat4),
     ) -> u32 {
         if ribbons.draws.is_empty() {
             return 0;
