@@ -1,6 +1,7 @@
 use super::{FacedPipeline, Facing, LazyPipeline};
 use crate::gpu::groups::Groups;
 use crate::gpu::mesh::vertex_layout;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::DEPTH_FORMAT;
 
 pub(super) fn prepass_set(
@@ -76,7 +77,7 @@ fn make_prepass(
     fragment: Option<&str>,
     facing: Facing,
 ) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Depth Prepass Pipeline"),
         layout: Some(layout),
         vertex: wgpu::VertexState {

@@ -1,4 +1,5 @@
 use crate::gpu::ops::CountedDevice as _;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use std::collections::HashMap;
 
 use super::key::{DrawnInputs, MaskInputs};
@@ -96,7 +97,7 @@ pub(crate) fn mask_pipeline(
         dst_factor: wgpu::BlendFactor::One,
         operation: wgpu::BlendOperation::Max,
     };
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("UI Mask Pipeline"),
         layout: Some(layout),
         vertex: wgpu::VertexState {

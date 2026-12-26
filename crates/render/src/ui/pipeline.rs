@@ -1,5 +1,6 @@
 use super::blend::blend_state;
 use super::vertex::vertex_layout;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::DEPTH_FORMAT;
 use crate::postfx::HDR_FORMAT;
 use rusty_components::UiBlend;
@@ -45,7 +46,7 @@ pub(crate) fn build_entry(
             }),
         ),
     };
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(label),
         layout: Some(layout),
         vertex: wgpu::VertexState {

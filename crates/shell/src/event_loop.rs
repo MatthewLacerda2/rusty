@@ -42,11 +42,12 @@ where
         }
     }
 
-    pub(super) fn start(&mut self, window: Arc<Window>, renderer: Renderer) {
+    pub(super) fn start(&mut self, window: Arc<Window>, mut renderer: Renderer) {
         let Some(launch) = self.launch.take() else {
             return;
         };
         window.set_title(&launch.title);
+        renderer.keep_pipelines_in(boot::pipelines_folder(F::HOST, &launch.title));
         let shell = Shell::new(window, renderer, &self.game, launch.video_defaults);
         #[cfg(feature = "dev")]
         let shell = Shell {
@@ -89,7 +90,8 @@ where
             size,
             launch.maximized,
         );
-        let renderer = boot::init_renderer(&window);
+        let pipelines = boot::pipelines_folder(F::HOST, &launch.title);
+        let renderer = boot::init_renderer(&window, pipelines);
         self.start(window, renderer);
     }
 
