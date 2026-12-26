@@ -125,7 +125,7 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let frame = select(cache.frame, cache.frame / IDLE, idles(p));
     let tb = tangents(p.normal);
-    let off = RAY_OFFSET * f32(1u << ring_of(p.side));
+    let off = RAY_OFFSET * max(cell_size(ring_of(p.side)) * 2.0, 1.0);
     let origin = p.position + cache.origin.xyz + p.normal * off;
     let seed = seed_of(p.cell, p.side);
     patches[id.x].walls = walls_about(p, origin);

@@ -240,7 +240,7 @@ if s.gpu_ms then print(s.gpu_ms.avg) end                                -- times
 | `ssao_samples` | depth taps the SSAO pass traced (occlusion texels × the samples its quality picks, #436, #1522); `0` when AO is off |
 | `ssr_ray_texels` | texels SSR's *Mixed* tracing shaded this frame (the march's size over `trace_resolution_divisor`, #2291): each traces one ray where the march missed on a smooth enough surface, and skips the rest, plus as many again for the nearest `receive_ssr` translucent while one is in view; `0` under `"RayMarching"`. Its GPU time is `gpu_passes` `ssr_rays` and `ssr_transparent_rays` |
 | `ssil_samples` | samples the SSIL gather took (its texels × the samples its quality picks, #1750); `0` when SSIL is off |
-| `surface_cache_patches` / `surface_cache_rays` / `surface_cache_bytes` | the surface cache (`Graphics.md`, *Surface cache global illumination*): the patches held, those only rays met included, and the rays they traced from their surfaces (five each that a camera sees in the first ring and three each other, one of them an earlier ray traced again, two short ones more on a frame it looks for a wall, sixteen on its first, and none on three frames of four for one of the two farthest rings that no camera sees; the one more a patch traces on a frame it sees its light change, the one aimed at a small glow, and a hit's shadow rays are not counted), both as last read back from the GPU, a frame or more ago / the bytes of its buffers and its screen targets; all `0` while it is off |
+| `surface_cache_patches` / `surface_cache_rays` / `surface_cache_bytes` | the surface cache (`Graphics.md`, *Surface cache global illumination*): the patches held, those only rays met included, and the rays they traced from their surfaces (at `Medium` five each that a camera sees in the first ring and three each other: the level's rays, or half, and an earlier ray traced again, two short ones more on a frame it looks for a wall, sixteen on its first, and none on three frames of four for one of the two farthest rings that no camera sees; the one more a patch traces on a frame it sees its light change, the one aimed at a small glow, and a hit's shadow rays are not counted), both as last read back from the GPU, a frame or more ago / the bytes of its buffers and its screen targets; while a changed level fills its new patches the bytes are both caches' and the counts the shown one's; all `0` while it is off |
 | `volumetric_froxels` | froxels the volumetric fog lit (its grid, on the base camera of each view running it, #1703); `0` when it is off |
 | `particles_drawn` | particles the renderer drew — sprite instances plus mesh particles, summed over the camera stack (#440). Their draws are in `draw_calls`: one per merged sprite batch, one per instanced run of mesh particles |
 | `grass_clumps` | clumps of grass drawn ([`GrassRenderer`](GrassRenderer.md)), summed over the camera stack: those the GPU kept, clump by clump, read back like `hiz_culled`, a frame or so late. Until a camera's first read comes back, and on a GPU without indirect first-instance draws, every clump standing in its squares in view, an upper bound. They are in `triangles`, and in `draw_calls` as one a square of 8 m |
@@ -306,7 +306,7 @@ each kind's passes summed, under names that never change so two reports diff:
 | `forward` | the opaque scene pass: solids, decals folded in, skybox — every camera's, render-texture cameras included |
 | `surface_cache` | the surface cache: its patches placed from the base camera's depth, and, in the `"SurfaceCache"` view mode, drawn |
 | `surface_cache_rays` | the surface cache: its patches' rays traced, shaded and blended into the light they keep |
-| `surface_cache_screen` | the surface cache: its light gathered at half resolution, blurred and brought up to full size for the opaque pass |
+| `surface_cache_screen` | the surface cache: its light gathered at its level's part of the resolution, blurred and brought up to full size for the opaque pass |
 | `ssr` | screen-space reflections (#1526): the trace over the base camera's opaque image, which writes each pixel's hit. The copy of that image before it is a command between the camera's passes, not a pass, so it is in `gpu_other_ms` |
 | `ssr_rays` | SSR's *Mixed* tracing (#2291): the rays against the scene, moving objects included (`trace_dynamic_objects`), where the march missed, shaded, at `trace_resolution_divisor`, and their merge into the march's hits, all in the one time; absent under `"RayMarching"` |
 | `ssr_transparent_rays` | SSR's *Mixed* tracing for `receive_ssr` translucents: the prepass drawing the nearest one's surface at `trace_resolution_divisor`, the rays traced and shaded from it, and the pass bounding each by its neighbours'; absent under `"RayMarching"` and while no such translucent is in view |
@@ -582,7 +582,12 @@ Each `<entity>` (also what `Debug.SnapshotEntity(id)` returns):
   "image":     { "color": [r,g,b,a], "texture": null, "type": "Filled",
                  "border": [l,b,r,t], "fill_method": "Horizontal", "fill_origin": "Left",
                  "fill_amount": 0.5, "fill_clockwise": true, "preserve_aspect": false,
-                 "raycast_target": true },
+                 "raycast_target": true,
+                 "gradient": null,  // or { "kind", "angle", "center", "radius", "stops" }
+                 "shadow": { "offset": [x,y], "blur": .., "color": [r,g,b,a] },
+                 "glow":   { "size": .., "intensity": .., "color": [r,g,b,a] },
+                 "shader": null,    // or { "name": "..", "params": { .. } }
+                 "blend": "Normal" },
   "canvas_group": { "alpha": 1.0, "interactable": true, "blocks_raycasts": true },
   "rect_mask": { "padding": [l,b,r,t] },
   "ui_rect":   { "x": .., "y": .., "width": .., "height": ..,      // UI.GetRect's shape

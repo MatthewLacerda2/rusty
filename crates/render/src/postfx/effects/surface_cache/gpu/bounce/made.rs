@@ -1,7 +1,7 @@
 //! Patches where rays land: made and kept for those, and never at a pixel's cost.
 
 use super::*;
-use crate::postfx::effects::surface_cache::targets::POOL;
+use crate::postfx::effects::surface_cache::level::POOL;
 use crate::postfx::effects::surface_cache::KEEP;
 use std::collections::BTreeSet;
 
@@ -67,7 +67,7 @@ fn gpu_a_ray_takes_no_slot_a_pixel_wants_or_holds() {
     };
     let scene = closed(0.0, ROOM, [0.5; 3]);
     let mut run = |size: Option<u32>| {
-        let was = POOL.replace(size.unwrap_or(POOL.get()));
+        let was = POOL.replace(size.or(POOL.get()));
         let mut view = ssil::view(&r);
         frames(&mut r, &mut view, &scene, &toward(0.0), 80);
         let first = keys(&slots(&r, &view), 0);

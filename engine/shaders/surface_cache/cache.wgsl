@@ -13,20 +13,25 @@ struct CacheParams {
     forward: vec4<f32>,
     origin: vec4<f32>,
     // By ring. xyz: its least cell, w: how many it spans along each axis (a power of two).
-    corners: array<vec4<i32>, 4>,
+    corners: array<vec4<i32>, 6>,
     // xy: the candidates across and down, z: the pixels along a candidate's tile, w: which of
     // them this frame reads.
     grid: vec4<u32>,
     frame: u32,
     // Frames unseen.
     keep: u32,
-    // Per patch per frame.
+    // Per frame, of a patch of the first ring in view.
     rays: u32,
     // The least share a frame gives a patch's recent light.
     blend: f32,
     // x: intensity, y: pixels along a gathered texel, z: the least share `light` takes, w: the
     // bounces light is followed for, 3 for all.
     screen: vec4<f32>,
+    rings: u32,
+    // `walls::passes`: of the way to a wall, what is still this side of it, and what is past it.
+    hard_by: f32,
+    past: f32,
+    spare: u32,
 };
 
 @group(0) @binding(0) var<uniform> cache: CacheParams;

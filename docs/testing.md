@@ -409,7 +409,8 @@ that is not in `EVENTS`) is a row here with the tests that hold it.
 | the walls a patch knows of, and the patches of one cell | looked for again within 16 frames (`leaks::cover`, a crate that lands; `lab`'s `walls`, a door) | kept: they are distances from the patch | with the patches | with the patches | with the patches |
 | particle lights (a flag on each live particle, `tests/particles/modules/lights_lifecycle.rs`) | a piece's or scene's particles bring and take theirs | follow the particles | none after Stop: the particles are dropped | none: the particles are dropped | kept |
 
-The modules are under `crates/render/src/postfx/effects/surface_cache/gpu/`;
+The modules are under `crates/render/src/postfx/effects/surface_cache/gpu/`
+(`levels::turn` changes the level on the way);
 `tests/gpu/surface_cache_lifecycle.rs` draws one view through every pair of the matrix's events.
 
 ## The test runner: cargo-nextest
