@@ -14,7 +14,7 @@
 #import surface_cache::look::walls_about
 #import surface_cache::patch::{alive, IDLE, idles, offered, rays_of}
 #import surface_cache::change::{change, change_glows, change_rest, Change, LIKE}
-#import surface_cache::glows::{aim, sought}
+#import surface_cache::glows::{aim, unaimed}
 #import surface_cache::lamps::lamp_light
 #import surface_cache::random::{chance, pcg}
 #import surface_cache::rings::{cell_size, ring_of}
@@ -78,8 +78,8 @@ fn gathered(slot: u32, origin: vec3<f32>, wide: f32, d: vec3<f32>, at: vec2<u32>
     }
     let lit = shade_diffuse(hit, origin, d, hit.t * CONE);
     var glow = lit.glow;
-    if (any(glow > vec3<f32>(0.0)) && sought(vec4<f32>(origin, wide), hit.slot)) {
-        glow = vec3<f32>(0.0);
+    if (any(glow > vec3<f32>(0.0))) {
+        glow *= unaimed(vec4<f32>(origin, wide), hit.slot, hit.t);
     }
     let lamps = lit.albedo * lamp_light(lit.p, lit.n, lit.paged, at);
     let b = bounced(slot, lit);

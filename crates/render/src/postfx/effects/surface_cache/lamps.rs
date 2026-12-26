@@ -51,9 +51,13 @@ const SMALL: f32 = 1.0;
 /// Metres.
 const FARTHEST: f32 = 64.0;
 
-/// Small objects a ray meets glowing, each once.
-pub(super) fn glows(scene: &Scene, drawn: &RenderScene, records: &MaterialRecords) -> Vec<Lamp> {
-    let layers = camera_layers(scene);
+/// Small objects a ray meets glowing, each once. `movers`: the mask the moving ones are traced on.
+pub(super) fn glows(
+    scene: &Scene,
+    (drawn, records): (&RenderScene, &MaterialRecords),
+    movers: u32,
+) -> Vec<Lamp> {
+    let still = camera_layers(scene);
     let mut found = BTreeMap::new();
     for (name, material) in scene.materials.iter() {
         if !glowing(&material.emissive) {
@@ -73,6 +77,7 @@ pub(super) fn glows(scene: &Scene, drawn: &RenderScene, records: &MaterialRecord
             if !(radius > 0.0 && radius <= SMALL) {
                 continue;
             }
+            let layers = if object.is_static { still } else { movers };
             let lit = crate::rays::lit_records(object, layers, &drawn.ray_meshes);
             let colors = lit.into_iter().map(|record| {
                 let [r, g, b, _] = records.table().get(record).emissive;

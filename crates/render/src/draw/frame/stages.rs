@@ -111,7 +111,7 @@ pub(super) fn ray_tree(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameC
     let wanted = caches.is_some() || ssr::rays::traces(post, graphics, true);
     r.begin_ray_shade(scene, wanted, movers);
     let eye = ctx.screen.cameras[0].position;
-    r.begin_surface_cache(view, caches, (scene, base), eye);
+    r.begin_surface_cache(view, caches, (scene, base), (eye, mask));
     r.lap("setup");
 }
 

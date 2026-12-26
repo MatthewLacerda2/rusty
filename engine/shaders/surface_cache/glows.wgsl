@@ -15,30 +15,33 @@ struct Aim {
     all: f32,
 };
 
-// The share of a hemisphere the sphere about it fills; 0 from inside that. A glow nearer than
-// `origin.w`, most of a cell, counts as from there: a patch lights a whole cell, and one that
-// chanced to lie by a lamp would show as a bright blob.
+// The share of a hemisphere the sphere about it fills; 0 from inside that, which the middle says
+// little of: the ordinary rays find it. A glow nearer than `origin.w`, most of a cell, counts as
+// from there: a patch lights a whole cell, and one that chanced to lie by a lamp would show as a
+// bright blob.
 fn fills(glow: Lamp, origin: vec4<f32>) -> f32 {
     let to = glow.light.position - origin.xyz;
-    let away = max(dot(to, to), origin.w * origin.w);
+    let away = dot(to, to);
     let reach = glow.radius * glow.radius;
     if (glow.radius <= 0.0 || reach >= away) {
         return 0.0;
     }
-    let sine = reach / away;
+    let sine = reach / max(away, origin.w * origin.w);
     return sine / (1.0 + sqrt(1.0 - sine));
 }
 
-// Whether the object in `slot` is one the aimed ray answers for from `origin`.
-fn sought(origin: vec4<f32>, slot: u32) -> bool {
+// Of the glow an ordinary ray meets on the object in `slot`, `t` metres off, the share it brings:
+// none where the aimed ray answers for it, and from inside its sphere what `fills` softens.
+fn unaimed(origin: vec4<f32>, slot: u32, t: f32) -> f32 {
     let list = list_at(origin.xyz);
     for (var i = list.x; i < list.y; i++) {
         let glow = lamps[lamp_cells.lists[i]];
         if (glow.radius > 0.0 && glow.id == slot) {
-            return fills(glow, origin) > 0.0;
+            let near = min(t / origin.w, 1.0);
+            return select(near * near, 0.0, fills(glow, origin) > 0.0);
         }
     }
-    return false;
+    return 1.0;
 }
 
 // `spot`: as `fills`' origin; `at`: where on the sphere; `pick`: which, both from 0 up to 1.

@@ -31,12 +31,13 @@ fn groups(step: Step, [across, down]: [u32; 2], slots: u32) -> [u32; 2] {
 impl Renderer {
     /// Before any pass records, once the frame's tree is taken; the screen's own view only, so a
     /// texture camera never holds a cache. Off, or with the tree refused, nothing is kept.
+    /// `movers`: the mask that tree holds the moving on.
     pub(crate) fn begin_surface_cache(
         &mut self,
         view: &mut RenderView,
         wanted: Option<f32>,
         (scene, base): (&Scene, Option<u32>),
-        eye: Vec3,
+        (eye, movers): (Vec3, u32),
     ) {
         let key = HistoryKey::new(scene, base);
         let targets = &mut view.post_fx.targets;
@@ -55,7 +56,7 @@ impl Renderer {
             .listed(RenderSwitch::ClusteredLights, &lamps)
             .to_vec();
         if let Some(drawn) = self.retained.scene(scene.id()) {
-            lamps.extend(lamps::glows(scene, drawn, &self.retained.records));
+            lamps.extend(lamps::glows(scene, (drawn, &self.retained.records), movers));
         }
         cache.lamps.refresh((device, &self.queue), &lamps, eye);
     }

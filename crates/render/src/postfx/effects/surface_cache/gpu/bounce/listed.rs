@@ -4,10 +4,11 @@ use super::*;
 use crate::postfx::effects::surface_cache::lamps::{glows, Lamp};
 use rusty_components::{LightMode, MaterialAsset, MaterialComponent, RenderMode, ShadowCasting};
 
-fn listed(r: &mut Renderer, scene: &Scene) -> Vec<Lamp> {
+/// The moving ones on `movers`.
+fn listed(r: &mut Renderer, scene: &Scene, movers: u32) -> Vec<Lamp> {
     r.extract_scene(scene);
     let drawn = r.retained.scene(scene.id()).unwrap();
-    glows(scene, drawn, &r.retained.records)
+    glows(scene, (drawn, &r.retained.records), movers)
 }
 
 /// Of one glow, a metre from each other.
@@ -42,7 +43,7 @@ fn gpu_only_a_glow_a_ray_can_meet_is_aimed_at() {
     scene.world.mesh_mut(ids[7]).unwrap().cast_shadows = ShadowCasting::ShadowsOnly;
     let cam = scene.find_entity_by_name("Camera").unwrap();
     scene.world.camera_mut(cam).unwrap().culling_mask = !(1 << 5);
-    let at = listed(&mut r, &scene);
+    let at = listed(&mut r, &scene, u32::MAX);
     let at: Vec<usize> = at
         .iter()
         .map(|g| g.light.position[0].round() as usize)
@@ -70,7 +71,7 @@ fn gpu_a_bulb_in_a_brighter_clear_pane_is_aimed_at_for_its_own_glow() {
     mesh.ranges = vec![0..6, 6..end];
     mesh.vertices_mut();
     drop(mesh);
-    let colors: Vec<_> = listed(&mut r, &scene)
+    let colors: Vec<_> = listed(&mut r, &scene, u32::MAX)
         .iter()
         .map(|g| g.light.color)
         .collect();

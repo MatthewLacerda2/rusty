@@ -9,9 +9,8 @@
 #import surface_cache::cache::{cache, t_depth, view}
 #import surface_cache::age::{class_of, FREE, traced}
 #import surface_cache::inherit::entries
-#import surface_cache::patch::belongs
 #import surface_cache::rings::{entry_of, key_in, NONE, ring_at, RINGS, share_of}
-#import surface_cache::seat::{Candidate, key_of, landed, made, patches, placed, suited}
+#import surface_cache::seat::{Candidate, GIVEN, joined, key_of, landed, made, patches, placed, suited}
 #import surface_cache::steady::steady_normal
 
 struct Counts {
@@ -111,10 +110,12 @@ fn cs_land(@builtin(global_invocation_id) id: vec3<u32>) {
     candidates[i].entry = NONE;
     let at = landed[id.x].position;
     let n = landed[id.x].normal;
+    let ring = landed[id.x].ring;
+    landed[id.x].ring = 0u;
     if (dot(n, n) == 0.0) {
         return;
     }
-    let key = key_in(landed[id.x].ring, at, n);
+    let key = key_in(ring, at, n);
     let entry = entry_of(key);
     if (entry == NONE) {
         return;
@@ -248,6 +249,7 @@ fn cs_give(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_in
         let rank = select(counts.older + at.y, at.x, mine.x == 1u);
         if (mine.x + mine.y > 0u && rank < counts.granted) {
             given[rank] = first + k;
+            landed[first + k].ring = GIVEN;
             if (class_of(first + k) != FREE) {
                 atomicSub(&counts.rays, traced(patches[first + k]));
             }
@@ -281,10 +283,7 @@ fn cs_make(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_in
             let c = candidates[first + k];
             let key = key_of(c);
             let slot = given[rank];
-            // Where the cell's first is given away now, the link ends at another cell's.
-            let head = entries[c.entry];
-            let joins = head != 0u && belongs(patches[head - 1u], key);
-            let p = made(c, by_ray(first + k), select(0u, head, joins));
+            let p = made(c, by_ray(first + k), joined(c.entry, key));
             atomicStore(&landed[slot].seen, 0u);
             atomicAdd(&counts.rays, traced(p));
             patches[slot] = p;

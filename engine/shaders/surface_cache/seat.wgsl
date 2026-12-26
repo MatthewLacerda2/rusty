@@ -20,6 +20,9 @@ struct Candidate {
     side: u32,
 };
 
+// `Landed::ring` of a slot given away this frame, from `cs_give` to the next `cs_land`.
+const GIVEN: u32 = 0xffffffffu;
+
 fn key_of(c: Candidate) -> Key {
     return key_in(ring_of(c.side), c.position, c.normal);
 }
@@ -59,6 +62,30 @@ fn made(c: Candidate, ray: bool, next: u32) -> Patch {
         p.seen = cache.frame;
     }
     return p;
+}
+
+// The cell's first patch, for a new one to link to, the chain cut where a slot is given away or
+// went to another cell: it may be the new one's own, and the chain would close on itself. Only a
+// cell's one winner walks its chain, and a slot given away is not read, as it is being written.
+fn joined(entry: u32, key: Key) -> u32 {
+    let head = entries[entry];
+    var held = head;
+    var last = NONE;
+    for (var i = 0u; i < CHAIN && held != 0u; i++) {
+        let slot = held - 1u;
+        if (landed[slot].ring == GIVEN || !belongs(patches[slot], key)) {
+            break;
+        }
+        last = slot;
+        held = patches[slot].next;
+    }
+    if (last == NONE) {
+        return 0u;
+    }
+    if (held != 0u) {
+        patches[last].next = 0u;
+    }
+    return head;
 }
 
 // The winner's: whether it takes a slot of its own.
