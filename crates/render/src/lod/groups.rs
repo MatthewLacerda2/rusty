@@ -7,6 +7,7 @@ use std::sync::Arc;
 use glam::Vec3;
 
 use super::{drawn, max_scale, Lens, FADE_IN};
+use crate::gpu::ops::{remade, KeptList};
 use rusty_components::{LodGroupComponent, LodShown};
 use rusty_core::collections::{Map, Set};
 use rusty_scene::Scene;
@@ -142,6 +143,7 @@ pub(crate) fn fresh_stamp() -> u64 {
 
 impl Groups {
     pub(crate) fn of(scene: &Scene) -> Self {
+        remade(KeptList::LodGroups);
         let ids = scene.world.ids_with_lod_group().into_iter();
         let list: Vec<Group> = ids.filter_map(|id| Group::of(scene, id)).collect();
         let at = list.iter().zip(0..).map(|(g, i)| (g.id, i)).collect();
@@ -205,11 +207,13 @@ impl Groups {
     /// [`Self::pick`], writing only the groups that changed since the last, with its stamp.
     pub(super) fn follow_eye(&mut self, eye: Eye) -> (Arc<Pick>, u64) {
         let Some(last) = &mut self.last else {
+            remade(KeptList::LodPick);
             return self.start(eye);
         };
         if last.eye == eye {
             return (last.pick.clone(), last.stamp);
         }
+        remade(KeptList::LodPick);
         last.eye = eye;
         let mut changed = false;
         for (group, was) in self.list.iter().zip(&mut last.shown) {

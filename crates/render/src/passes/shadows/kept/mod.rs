@@ -10,6 +10,7 @@ pub(super) use patch::{patches, Patch};
 
 use super::casters::CasterFrame;
 use super::StaticsKey;
+use crate::gpu::ops::{remade, KeptList};
 use crate::lod::{max_scale, LodSelection};
 use crate::scene::{Casts, RenderObject};
 use crate::{SmallLimits, SmallObjectCull};
@@ -132,6 +133,7 @@ impl KeptCasters {
         if was == Some(now) {
             return Changed::Boxes(Vec::new());
         }
+        remade(KeptList::KeptCasters);
         let same = was.filter(|w| (w.statics, w.build) == (now.statics, now.build));
         let mut changed = match same {
             Some(was) => self.touch(frame, lod, was.touches),
