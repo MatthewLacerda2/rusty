@@ -1,7 +1,7 @@
 //! Display-side: the wall clock the call log reads never reaches the sim.
 //! stored-format: `saved/logs/mcp-<n>.jsonl`, the rolling log of the tool calls `session-mcp` served
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Instant;
 
