@@ -534,8 +534,8 @@ small thing is softer, and `High` adds one of smaller. `Low` aims at half of `Me
 and `Medium` for the three levels, and `High` runs `Medium`, `High` and `High`. **`Custom`** takes the volume's own
 `patch_size` (0.25–2), `rings` (1–6), `rays` (1–16) and `resolution_divisor` (1–4): it reaches
 `30 * patch_size` metres in the first ring and twice as far in each after, fading over the last fifth. A number out of its
-range is refused with the range, by `Graphics.*`, a component write and a preset; a scene file's is kept,
-warned of, and held to the range as it draws. Each ring adds 13 MB of tables and 4,096 patches to
+range is refused with the range, by `Graphics.*`, a component write and a preset; a scene file's is held
+to the range as it loads. Each ring adds 13 MB of tables and 4,096 patches to
 the pool, half as many where `patch_size` is 1 or more; the rays and the resolution change no patch.
 
 **A level changed while it runs never drops the light.** Other rays or another resolution show on the

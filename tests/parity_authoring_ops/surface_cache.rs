@@ -1,5 +1,5 @@
 //! `Graphics.*SurfaceCache*` quality knobs: what a script sets reads back, and one out of its range
-//! is refused with the range, by the call, a component write and a scene file alike.
+//! is refused with the range, by the call and a component write alike; a scene file's is held.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -79,7 +79,7 @@ fn a_script_reaches_every_knob_and_is_refused_with_the_range() {
 }
 
 #[test]
-fn a_component_write_out_of_range_is_refused_whole_and_a_file_s_is_kept_for_the_renderer_to_hold() {
+fn a_component_write_out_of_range_is_refused_whole_and_a_file_s_is_held() {
     let (mut scene, id) = scene();
     let kind = find("PostProcessing").unwrap();
     let mut write = |json: serde_json::Value| {
@@ -95,9 +95,12 @@ fn a_component_write_out_of_range_is_refused_whole_and_a_file_s_is_kept_for_the_
     write(serde_json::json!({"surface_cache": {"rings": 2}})).unwrap();
     let now = held(&scene, id);
     assert_eq!((now.intensity, now.rings, now.rays), (1.0, 2, 4));
+    let file = r#"{"intensity": 9.0, "patch_size": 0.1, "rings": 99, "rays": 0}"#;
     let mut volume = default_post_processing();
-    volume.surface_cache.rings = 99;
+    volume.surface_cache = serde_json::from_str(file).unwrap();
     scene.world.set_post_processing(id, Some(volume));
     hold_entity(&mut scene.world, id);
-    assert_eq!(held(&scene, id).rings, 99);
+    let now = held(&scene, id);
+    assert_eq!((now.intensity, now.patch_size), (4.0, 0.25));
+    assert_eq!((now.rings, now.rays), (6, 1));
 }

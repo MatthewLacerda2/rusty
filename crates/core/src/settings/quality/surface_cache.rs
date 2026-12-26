@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::MAX_RESOLUTION_DIVISOR;
 
@@ -39,6 +39,11 @@ impl Span {
 
     fn held(&self, value: u32) -> u32 {
         value.clamp(self.least as u32, self.most as u32)
+    }
+
+    /// A count as a scene file loads it.
+    pub fn read<'de, D: Deserializer<'de>>(&self, d: D) -> Result<u32, D::Error> {
+        u32::deserialize(d).map(|n| self.held(n))
     }
 
     /// The counts a slider offers.
@@ -85,15 +90,19 @@ impl SurfaceCacheQuality {
             .try_for_each(|(span, value)| span.check(value))
     }
 
-    /// Clamped, a NaN to `Medium`'s: a scene file skips the ops.
-    pub fn held(self) -> Self {
-        let size = if self.patch_size.is_nan() {
+    /// Clamped, a NaN to `Medium`'s.
+    pub fn held_size(size: f32) -> f32 {
+        let size = if size.is_nan() {
             Self::default().patch_size
         } else {
-            self.patch_size
+            size
         };
+        size.clamp(Self::PATCH_SIZE.least, Self::PATCH_SIZE.most)
+    }
+
+    pub fn held(self) -> Self {
         Self {
-            patch_size: size.clamp(Self::PATCH_SIZE.least, Self::PATCH_SIZE.most),
+            patch_size: Self::held_size(self.patch_size),
             rings: Self::RINGS.held(self.rings),
             rays: Self::RAYS.held(self.rays),
             resolution_divisor: Self::RESOLUTION_DIVISOR.held(self.resolution_divisor),
