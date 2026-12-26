@@ -255,7 +255,7 @@ none (warned).
 same fields and the style; `Component.Set` keeps what its table leaves out, and
 a misspelled key is an error.
 
-```lua with=sparks
+```lua with=sparks:Particles
 Particles.SetTrails(sparks, 1, { time = 0.3, min_vertex_distance = 0.05 })
 Component.Set(sparks, "Particles", { trails = { style = { blend = "Additive" } } })
 ```
