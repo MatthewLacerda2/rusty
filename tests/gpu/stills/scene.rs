@@ -105,7 +105,7 @@ fn gpu_a_list_or_a_write_planted_in_every_frame_fails_the_budget() {
         };
         for (work, count, at) in [
             (Planted::List(KeptList::MipPlan), "lists_remade", "mip plan"),
-            (Planted::Write, "buffer_writes", "gpu/sites.rs"),
+            (Planted::Write, "buffer_writes", "gpu/ops/sites.rs"),
         ] {
             plant(Some(work));
             let failed = hold("smoke", &mut harness, &budgets::SMOKE);
