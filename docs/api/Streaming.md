@@ -82,13 +82,15 @@ no stand-in is absent, as before.
   a piece that draws no mesh; a texture or shader file re-written mid-fade ends it.
 - **It is only a picture.** It is no entity: scripts, saves, physics, raycasts and the navmesh
   never see it, and `GetLoaded` does not list it. It follows the floating origin.
-- **It is lit live, and simply:** by the directional lights, and by the scene's ambient, plus the
+- **It is lit live, and simply:** by the directional lights, and by the scene's ambient (or, on a
+  camera that runs it, the surface cache's light: [`Graphics`](Graphics.md)), plus the
   glow of its own emission; then fogged. A live sun's shadows fall on it within the shadow
   distance. A `Baked` sun lights it once a bake holds that sun, with no shadows: those are in the
   pieces' lightmaps. Four directional lights at most, the live ones first. It takes no lightmap,
   no light probe, no reflection and **no point, spot or area light**. So a piece whose look comes from baked lamps goes dark at a distance but for
   what glows: give the lamps' own meshes an emission.
-- **It casts no shadow**, and it is in no light bake or probe bake. SSAO and decals skip it.
+- **It casts no shadow**, and it is in no light bake or probe bake. Decals skip it, and so do SSAO and
+  SSIL's bounce but on a camera that runs the surface cache.
 - **A camera draws it as an object on the `Default` layer**: a viewmodel camera whose culling
   mask leaves that layer out draws none.
 - **Every stand-in is held from `Open` until the world closes** (`Close`, Stop, another

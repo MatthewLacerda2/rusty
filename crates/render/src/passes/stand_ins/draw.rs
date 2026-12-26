@@ -1,5 +1,6 @@
 use super::object::{StandInObject, VERTEX_LEN};
 use super::StandIns;
+use crate::gpu::depth::{NEARER, NEARER_OR_EQUAL};
 use crate::gpu::groups;
 use crate::gpu::pipelines::{velocity_target, LazyPipeline, Targets};
 use crate::gpu::DEPTH_FORMAT;
@@ -24,25 +25,42 @@ const SHIFT: wgpu::VertexBufferLayout = wgpu::VertexBufferLayout {
     attributes: &wgpu::vertex_attr_array![3 => Float32x3],
 };
 
-/// By the scene pass's targets, without SSIL then with it.
-pub(super) fn pipelines(
-    device: &wgpu::Device,
-    shader: &wgpu::ShaderModule,
-    layout: &wgpu::PipelineLayout,
-) -> [[LazyPipeline; 3]; 2] {
-    let plain = [("fs_main", 1), ("fs_velocity", 2), ("fs_velocity_ssr", 4)];
-    let ssil = [
-        ("fs_main_ssil", 1),
-        ("fs_velocity_ssil", 2),
-        ("fs_velocity_ssr_ssil", 4),
-    ];
-    let lazy = |(fragment, targets)| {
-        let (shader, layout) = (shader.clone(), layout.clone());
-        LazyPipeline::new(device, move |device| {
-            pipeline(device, &shader, &layout, (fragment, targets))
-        })
-    };
-    [plain, ssil].map(|set| set.map(lazy))
+pub(super) struct Pipelines {
+    /// By whether the prepass drew them too, by SSIL, by the scene pass's targets.
+    colour: [[[LazyPipeline; 3]; 2]; 2],
+    depth: LazyPipeline,
+}
+
+impl Pipelines {
+    pub(super) fn new(
+        device: &wgpu::Device,
+        shader: &wgpu::ShaderModule,
+        [layout, depth_layout]: [&wgpu::PipelineLayout; 2],
+    ) -> Self {
+        let plain = [("fs_main", 1), ("fs_velocity", 2), ("fs_velocity_ssr", 4)];
+        let ssil = [
+            ("fs_main_ssil", 1),
+            ("fs_velocity_ssil", 2),
+            ("fs_velocity_ssr_ssil", 4),
+        ];
+        let lazy = |layout: &wgpu::PipelineLayout, fragment, compare| {
+            let (shader, layout) = (shader.clone(), layout.clone());
+            LazyPipeline::new(device, move |device| {
+                pipeline(device, &shader, &layout, fragment, compare)
+            })
+        };
+        let colour = [NEARER, NEARER_OR_EQUAL]
+            .map(|compare| [plain, ssil].map(|set| set.map(|f| lazy(layout, f, compare))));
+        Self {
+            colour,
+            depth: lazy(depth_layout, ("fs_depth", 0), NEARER),
+        }
+    }
+
+    pub(super) fn all(&self) -> impl Iterator<Item = &LazyPipeline> {
+        let colour = self.colour.iter().flatten().flatten();
+        colour.chain([&self.depth])
+    }
 }
 
 fn pipeline(
@@ -50,6 +68,7 @@ fn pipeline(
     shader: &wgpu::ShaderModule,
     layout: &wgpu::PipelineLayout,
     (fragment, targets): (&str, usize),
+    compare: wgpu::CompareFunction,
 ) -> wgpu::RenderPipeline {
     let all = wgpu::ColorWrites::ALL;
     let colour = wgpu::ColorTargetState {
@@ -83,9 +102,9 @@ fn pipeline(
         primitive: wgpu::PrimitiveState::default(),
         depth_stencil: Some(wgpu::DepthStencilState {
             format: DEPTH_FORMAT,
-            // In no prepass, so it writes its depth itself, primed pass or not.
+            // The scene pass's too: the prepass seldom draws one.
             depth_write_enabled: Some(true),
-            depth_compare: Some(crate::gpu::depth::NEARER),
+            depth_compare: Some(compare),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         }),
@@ -96,26 +115,58 @@ fn pipeline(
 }
 
 impl StandIns {
-    fn object(&self, at: usize) -> Option<&StandInObject> {
-        self.world.as_ref()?.objects.get(at)?.as_ref()
+    fn objects_of<'a>(
+        &'a self,
+        drawn: &'a [(usize, u8)],
+    ) -> impl Iterator<Item = (&'a StandInObject, u8)> {
+        let objects = self.world.as_ref().map_or(&[][..], |w| &w.objects);
+        let object = |at: usize| objects.get(at)?.as_ref();
+        (drawn.iter()).filter_map(move |&(at, fade)| Some((object(at)?, fade)))
     }
 
+    pub(crate) fn draws_of<'a>(
+        &'a self,
+        drawn: &'a [(usize, u8)],
+    ) -> impl Iterator<Item = (u32, u32)> + 'a {
+        self.objects_of(drawn).map(|(object, _)| (object.count, 1))
+    }
+
+    /// `laid`: after a [`Self::draw_depth`].
     pub(crate) fn draw(
         &self,
         pass: &mut wgpu::RenderPass,
         drawn: &[(usize, u8)],
-        (targets, ssil): (Targets, bool),
+        (targets, ssil, laid): (Targets, bool, bool),
     ) {
         if drawn.is_empty() {
             return;
         }
-        pass.set_pipeline(self.pipelines[usize::from(ssil)][targets as usize].get());
-        pass.set_vertex_buffer(1, self.shift_buffer.slice(..));
-        let objects = drawn
-            .iter()
-            .filter_map(|&(at, fade)| Some((self.object(at)?, u32::from(fade))));
-        for (object, fade) in objects {
+        let set = &self.pipelines.colour[usize::from(laid)][usize::from(ssil)];
+        pass.set_pipeline(set[targets as usize].get());
+        self.issue(pass, drawn, |pass, object| {
             pass.set_bind_group(groups::MATERIAL, &object.group, &[]);
+        });
+    }
+
+    /// With the pixels their colour will keep.
+    pub(crate) fn draw_depth(&self, pass: &mut wgpu::RenderPass, drawn: &[(usize, u8)]) {
+        if drawn.is_empty() {
+            return;
+        }
+        pass.set_pipeline(self.pipelines.depth.get());
+        self.issue(pass, drawn, |_, _| {});
+    }
+
+    fn issue(
+        &self,
+        pass: &mut wgpu::RenderPass,
+        drawn: &[(usize, u8)],
+        bind: impl Fn(&mut wgpu::RenderPass, &StandInObject),
+    ) {
+        pass.set_vertex_buffer(1, self.shift_buffer.slice(..));
+        for (object, fade) in self.objects_of(drawn) {
+            let fade = u32::from(fade);
+            bind(pass, object);
             pass.set_vertex_buffer(0, object.vertices.slice(..));
             pass.set_index_buffer(object.indices.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..object.count, 0, fade..fade + 1);
