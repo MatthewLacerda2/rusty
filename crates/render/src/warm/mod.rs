@@ -127,15 +127,13 @@ impl Renderer {
             Item::RayMesh(entity) => {
                 let mesh = data.entities[*entity].mesh.as_ref().expect("planned");
                 let key = (MeshId::from_mesh(mesh), mesh.revision);
-                if let Some(tree) = crate::rays::prebuild(mesh) {
-                    self.retained.ray_meshes.insert(key, tree);
-                }
+                self.warm_ray_tree(key, || crate::rays::prebuild(mesh));
                 true
             }
             Item::RayShape(spec) => {
                 if let Some(shape) = RayShape::read(&data.meshes, spec) {
                     let key = (ray_mesh_id(spec), shape.revision);
-                    self.retained.ray_meshes.insert(key, shape.tree());
+                    self.warm_ray_tree(key, || Some(shape.tree()));
                 }
                 true
             }
