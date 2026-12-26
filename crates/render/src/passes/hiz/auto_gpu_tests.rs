@@ -39,7 +39,7 @@ pub(super) fn street(scene: &mut Scene, walled: bool) {
     block(scene, "Kiosk", lo, lo + Vec3::ONE);
 }
 
-fn plain(walled: bool) -> Scene {
+pub(super) fn plain(walled: bool) -> Scene {
     let mut scene = Scene::new();
     scene.skybox_path = String::new();
     street(&mut scene, walled);
@@ -50,7 +50,7 @@ pub(super) fn eye(yaw: f32) -> Camera {
     Camera::new(Vec3::new(0.0, 1.0, 8.0), -90.0 + yaw, 0.0)
 }
 
-fn why(r: &Renderer) -> CullWhy {
+pub(super) fn why(r: &Renderer) -> CullWhy {
     r.occlusion_cameras[0].why
 }
 
@@ -118,27 +118,4 @@ fn gpu_a_slow_turn_over_the_edge_and_back_switches_once_each_way() {
     }
     let flips = on.windows(2).filter(|w| w[0] != w[1]).count();
     assert_eq!(flips, 3, "on at the start, off past the edge, on again");
-}
-
-/// Whether the machine keeps up changes no frame: a read lands on its fixed frame.
-#[test]
-fn gpu_the_frames_culled_do_not_depend_on_when_the_gpu_finishes() {
-    let Some(mut r) = auto_or_skip() else {
-        return;
-    };
-    let scene = plain(true);
-    let mut run = |wait: bool| -> Vec<_> {
-        let mut view = offscreen(&r);
-        let out = view.color_target_view().unwrap();
-        let mut frame = |k: u32| {
-            r.render(&mut view, &scene, &eye(k as f32), &out, false);
-            if wait {
-                r.wait_idle();
-            }
-            (r.occlusion_cameras.clone(), r.frame_counters.triangles)
-        };
-        (0..40).map(&mut frame).collect()
-    };
-    let (waited, free) = (run(true), run(false));
-    assert!(waited == free, "{waited:#?} {free:#?}");
 }

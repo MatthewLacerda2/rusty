@@ -24,6 +24,8 @@ mod auto_switch_gpu_tests;
 #[cfg(test)]
 mod auto_tests;
 #[cfg(test)]
+mod auto_trial_gpu_tests;
+#[cfg(test)]
 mod cluster_floor_gpu_tests;
 #[cfg(test)]
 pub(crate) mod cluster_gpu_tests;

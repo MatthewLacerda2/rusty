@@ -44,10 +44,14 @@ fn scene(case: Case) -> (Scene, u32) {
         let mut volume = scene.world.post_processing_mut(id).unwrap();
         (volume.ssao.active, volume.ssil.active) = (case.ssao, case.ssil);
     }
-    // Flush with the floor, one lit and one unlit: at one depth, the draw order decides.
-    for (x, unlit) in [(-3.0, true), (1.0, false)] {
-        let lo = Vec3::new(x, -1.0, 2.0);
-        let hatch = block(&mut scene, "Hatch", lo, lo + Vec3::new(2.0, 1.0, 2.0));
+    // Tops at one depth, where the draw order decides: one flush with the floor, and an unlit
+    // one flush with a lit one nearer the eye.
+    for (lo, size, unlit) in [
+        (Vec3::new(1.0, -1.0, 2.0), Vec3::new(2.0, 1.0, 2.0), false),
+        (Vec3::new(-3.0, -1.0, 2.5), Vec3::new(2.0, 1.2, 2.0), false),
+        (Vec3::new(-2.5, -1.0, 0.5), Vec3::new(1.0, 1.2, 3.0), true),
+    ] {
+        let hatch = block(&mut scene, "Hatch", lo, lo + size);
         let light = ssil::point(0.0, LightMode::Realtime);
         scene.world.set_light(hatch, unlit.then_some(light));
     }

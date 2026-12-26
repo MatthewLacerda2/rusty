@@ -11,16 +11,9 @@ use rusty_core::frame_stats::{CullWhy, OcclusionCamera};
 use rusty_core::settings::quality::GpuOcclusionCulling;
 
 impl Renderer {
-    pub(crate) fn opaque_order(
-        &self,
-        view: &RenderView,
-        cam: &rusty_scene::Camera,
-        screen_space: bool,
-    ) -> OpaqueOrder {
-        // `Auto` primes some frames: one order for all, so a tie falls the same way on each.
-        let auto = self.quality.gpu_occlusion_culling == GpuOcclusionCulling::Auto;
-        let prepass = screen_space || auto || self.hiz_culls(cam);
-        OpaqueOrder::primed(self.primes_by(view, prepass))
+    /// The primed order whether or not this frame primes, so a tie in depth falls the same way.
+    pub(crate) fn opaque_order(&self, view: &RenderView) -> OpaqueOrder {
+        OpaqueOrder::primed(self.primes_by(view, true))
     }
 
     pub(crate) fn plan_cull(&mut self, view: &mut RenderView, ctx: &mut CameraCtx) {
