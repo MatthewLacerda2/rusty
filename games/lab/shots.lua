@@ -10,4 +10,5 @@ return {
     { name = "movers", position = { 71.5, 1.6, 0 }, target = { 66, 1.6, 0 }, size = SIZE },
     { name = "lamps", position = { 92, 1.6, 0 }, target = { 100, 1.6, 0 }, size = SIZE },
     { name = "doorway", position = { 124.5, 1.6, -4 }, target = { 120, 1.2, -0.8 }, size = SIZE },
+    { name = "walls", position = { 144.6, 2.4, -10.5 }, target = { 144.6, 2.2, 0 }, size = SIZE },
 }

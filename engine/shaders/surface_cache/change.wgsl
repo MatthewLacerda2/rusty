@@ -4,6 +4,7 @@
 // than those, for the rest.
 
 #import surface_cache::patch::Patch
+#import surface_cache::tint::{pack_tint, sum_of, unpack_tint}
 
 // A share of a watched ray's light, never a change.
 const ALIKE: f32 = 0.1;
@@ -25,17 +26,22 @@ fn parted(was: f32, now: f32) -> f32 {
     return abs(now - was) / max(max(now, was), 1e-6);
 }
 
-fn change(p: ptr<function, Patch>, quarter: u32, now: f32) -> Change {
-    let was = (*p).brought[quarter];
-    let share = parted(was, now);
+// Whole where one colour is swapped for another as bright.
+fn turned(was: vec3<f32>, now: vec3<f32>) -> f32 {
+    return min(sum_of(abs(now - was)) / max(max(sum_of(now), sum_of(was)), 1e-6), 1.0);
+}
+
+fn change(p: ptr<function, Patch>, quarter: u32, now: vec3<f32>) -> Change {
+    let was = unpack_tint((*p).brought[quarter]);
+    let share = turned(was, now);
     if (share <= ALIKE) {
         return Change(0.0, 0.0, 0.0);
     }
-    let by = (*p).carried[quarter] * (now / was - 1.0);
-    (*p).brought[quarter] = now;
-    (*p).carried[quarter] *= now / was;
+    let carried = (*p).carried[quarter] / sum_of(was);
+    (*p).brought[quarter] = pack_tint(now);
+    (*p).carried[quarter] = carried * sum_of(now);
     // As if in all four quarters.
-    return Change(share, 4.0 * abs(by), by);
+    return Change(share, 4.0 * abs(carried) * sum_of(abs(now - was)), carried * (sum_of(now) - sum_of(was)));
 }
 
 // A glow lit, moved or put out is known at once, whatever hides it.
@@ -55,13 +61,13 @@ fn change_glows(p: ptr<function, Patch>, seen: Change, now: f32) -> Change {
 }
 
 // The dimmer ray stands for `rest`: it was drawn by what each brings of that.
-fn change_rest(p: ptr<function, Patch>, seen: Change, rest: f32, now: f32) -> Change {
-    let was = bitcast<f32>((*p).dimmer.y);
-    let share = parted(was, now);
+fn change_rest(p: ptr<function, Patch>, seen: Change, rest: f32, now: vec3<f32>) -> Change {
+    let was = unpack_tint((*p).dimmer.y);
+    let share = turned(was, now);
     if (share <= DRIFT) {
         return seen;
     }
-    let by = rest * (now / was - 1.0);
-    (*p).dimmer.y = bitcast<u32>(now);
-    return Change(max(seen.share, share), seen.size + abs(by), seen.by + by);
+    let each = rest / sum_of(was);
+    (*p).dimmer.y = pack_tint(now);
+    return Change(max(seen.share, share), seen.size + each * sum_of(abs(now - was)), seen.by + each * (sum_of(now) - sum_of(was)));
 }

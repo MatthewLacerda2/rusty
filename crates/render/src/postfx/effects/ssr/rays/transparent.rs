@@ -177,7 +177,7 @@ impl Renderer {
         encoder: &mut wgpu::CommandEncoder,
         view: &mut RenderView,
         translucents: &[DrawBatch],
-        rays: Option<[f32; 4]>,
+        rays: Option<([f32; 4], bool)>,
     ) -> u64 {
         let Some((divisor, [inputs, shade], tree, batches)) =
             self.transparent_ray_inputs(view, translucents, rays)
@@ -220,9 +220,9 @@ impl Renderer {
         &mut self,
         view: &RenderView,
         translucents: &[DrawBatch],
-        rays: Option<[f32; 4]>,
+        rays: Option<([f32; 4], bool)>,
     ) -> Option<(u32, [wgpu::BindGroup; 2], Taken, Vec<DrawBatch>)> {
-        let [threshold, _, divisor, _] = rays?;
+        let ([threshold, _, divisor, _], movers) = rays?;
         view.post_fx.targets.get::<RayTargets>()?;
         let inputs = view
             .post_fx
@@ -235,7 +235,7 @@ impl Renderer {
         if batches.is_empty() {
             return None;
         }
-        let (tree, shade) = self.ray_groups()?;
+        let (tree, shade) = self.ray_groups(movers)?;
         Some((divisor as u32, [inputs, shade], tree, batches))
     }
 
