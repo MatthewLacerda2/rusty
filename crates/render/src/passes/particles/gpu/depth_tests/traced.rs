@@ -72,6 +72,18 @@ fn gpu_a_static_particle_at_rest_for_ten_seconds_neither_sinks_nor_creeps() {
 }
 
 #[test]
+fn gpu_an_origin_shift_moves_the_tree_with_the_particle() {
+    let Some(mut r) = still(traced(0.8), FROM) else {
+        return;
+    };
+    r.run(5);
+    let by = r.scene.shift_origin(glam::IVec3::new(1, 0, 0));
+    assert!(by.x.abs() > 100.0, "the World moved: {by}");
+    let (low, up) = r.run(60);
+    assert!(low > -0.02 && up > 2.0, "low {low}, up {up}");
+}
+
+#[test]
 fn gpu_a_turned_local_static_emitter_bounces_on_the_floor() {
     let mut e = traced(0.8);
     e.simulation_space = SimulationSpace::Local;
