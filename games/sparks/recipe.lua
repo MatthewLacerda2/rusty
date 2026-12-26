@@ -1,7 +1,9 @@
 -- Particle stations (`docs/testing.md`, *Test games*): one per effect, to look at and to time.
--- `load` is the `Gpu` station's live particles: small as CI draws it, 100000 on a desktop.
+-- `load` is the `load` and `collide` stations' live particles: small as CI draws it, 100000 on a
+-- desktop.
+-- `lights` is how many particle lights the `embers` station carries.
 
-local p = { seed = 1, load = 2000 }
+local p = { seed = 1, load = 2000, lights = 8 }
 for key, value in pairs(... or {}) do
     if p[key] == nil then error("sparks: unknown parameter '" .. key .. "'") end
     p[key] = value
@@ -9,6 +11,10 @@ end
 
 if math.type(p.load) ~= "integer" or p.load < 1 then
     error("sparks: load is a whole number of particles, 1 or more, not '" .. tostring(p.load) .. "'")
+end
+
+if math.type(p.lights) ~= "integer" or p.lights < 0 then
+    error("sparks: lights is a whole number, 0 or more, not '" .. tostring(p.lights) .. "'")
 end
 
 local SCENE = "assets/scenes/sparks.scene"

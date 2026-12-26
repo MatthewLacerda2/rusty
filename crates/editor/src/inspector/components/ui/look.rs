@@ -1,12 +1,14 @@
 //! Widgets the UI graphic cards share: a colour row, a drag row, the blend
-//! mode picker and the gradient editor (kind, direction or centre/radius, 2–4
-//! stops). They edit a snapshot; the card writes it back through its ops.
+//! mode picker, the shadow and glow rows and the gradient editor (kind, direction or
+//! centre/radius, 2–4 stops). They edit a snapshot; the card writes it back through its ops.
 
 use crate::widgets::DragRange;
 use glam::{Vec2, Vec4};
 
 use super::{combo, vec2_row};
-use rusty_components::{GradientKind, GradientStop, UiBlend, UiGradient, MAX_GRADIENT_STOPS};
+use rusty_components::{
+    GradientKind, GradientStop, ShapeGlow, ShapeShadow, UiBlend, UiGradient, MAX_GRADIENT_STOPS,
+};
 
 /// A labelled colour button (straight alpha).
 pub(super) fn color_row(ui: &mut egui::Ui, label: &str, color: &mut Vec4) -> bool {
@@ -28,6 +30,20 @@ pub(super) fn drag_row(ui: &mut egui::Ui, label: &str, value: &mut f32, speed: f
         ui.add(egui::DragValue::new(value).speed(speed)).changed()
     })
     .inner
+}
+
+pub(super) fn effects_rows(
+    ui: &mut egui::Ui,
+    shadow: &mut ShapeShadow,
+    glow: &mut ShapeGlow,
+) -> bool {
+    let mut changed = vec2_edit(ui, "Shadow Offset:", &mut shadow.offset, 0.5);
+    changed |= drag_row(ui, "Shadow Blur:", &mut shadow.blur, 0.1);
+    changed |= color_row(ui, "Shadow Color:", &mut shadow.color);
+    changed |= drag_row(ui, "Glow Size:", &mut glow.size, 0.1);
+    changed |= drag_row(ui, "Glow Intensity:", &mut glow.intensity, 0.05);
+    changed |= color_row(ui, "Glow Color:", &mut glow.color);
+    changed
 }
 
 /// The blend-mode combo.
@@ -94,7 +110,7 @@ fn draw_stops(ui: &mut egui::Ui, stops: &mut Vec<GradientStop>) -> bool {
 }
 
 /// A labelled `x, y` row writing into `v` (`true` when it changed).
-pub(super) fn vec2_edit(ui: &mut egui::Ui, label: &str, v: &mut Vec2, speed: f32) -> bool {
+fn vec2_edit(ui: &mut egui::Ui, label: &str, v: &mut Vec2, speed: f32) -> bool {
     match vec2_row(ui, label, *v, speed) {
         Some(n) => {
             *v = n;

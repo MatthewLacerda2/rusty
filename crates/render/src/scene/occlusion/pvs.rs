@@ -1,3 +1,4 @@
+use crate::gpu::ops::{remade, KeptList};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -79,6 +80,7 @@ impl ScenePvs {
         }
         let revision = pvs.revision();
         if self.stale || self.seen != Some(revision) {
+            remade(KeptList::Occlusion);
             self.bind(scene, pvs);
         } else if !self.touched.is_empty() {
             let touched = std::mem::take(&mut self.touched);

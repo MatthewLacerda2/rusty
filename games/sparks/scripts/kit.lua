@@ -2,7 +2,7 @@
 -- others: its effect about z = 0, a wall behind it, its camera looking along -Z.
 
 return function(p)
-    local kit = { seed = p.seed, load = p.load }
+    local kit = { seed = p.seed, load = p.load, lights = p.lights }
 
     local function puff(name, nodes)
         return Texture.Bake({ resolution = 64, seed = p.seed, nodes = nodes },

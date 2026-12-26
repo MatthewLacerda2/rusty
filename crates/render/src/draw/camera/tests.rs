@@ -19,6 +19,7 @@ fn stages_run_in_the_frames_order() {
             "solids",
             "occlusion",
             "scene",
+            "particle_depth",
             "ssil_source",
             "surface_cache",
             "ssr",

@@ -31,6 +31,9 @@ impl Renderer {
         let pfx = &view.post_fx;
         texture(&pfx.scene_hdr.texture, SceneColor);
         texture(&view.depth_texture, SceneDepth);
+        if let Some(t) = view.particle_depth.as_ref().and_then(|k| k.texture()) {
+            texture(t, ParticleDepth);
+        }
         let views = [
             (pfx.motion.target_view(), Velocity),
             (pfx.taa_reactive(), TaaReactive),

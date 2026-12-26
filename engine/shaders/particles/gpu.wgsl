@@ -1,5 +1,5 @@
-// A GPU emitter's step (`particles_step.wgsl`) and draw (`particles.wgsl`) share these; their
-// Rust twins, field for field, are in `passes::particles::gpu::record`.
+// Shared by a GPU emitter's step and draw; Rust twins, field for field:
+// `passes::particles::gpu::record`.
 #define_import_path particles::gpu
 
 #import particles::forces::GpuForces
@@ -45,11 +45,15 @@ struct GpuEmitter {
     stretch: vec4<f32>,
     // Render mode code; slots in use; the step to move to; the step of `dts[0]`.
     info: vec4<u32>,
-    // Births to scatter this upload; `dts` in use; unused, unused.
+    // Births to scatter this upload; `dts` in use.
     counts: vec4<u32>,
     // Floating-origin shift.
     shift: vec4<f32>,
     forces: GpuForces,
+    // Response (0 none, 1 die, 2 bounce), bounciness, thickness, unused.
+    hit: vec4<f32>,
+    // `frame`'s inverse.
+    unframe: mat4x4<f32>,
 };
 
 @group(3) @binding(1) var<uniform> gpu_emitter: GpuEmitter;
@@ -63,8 +67,7 @@ fn life_t(p: GpuParticle) -> f32 {
     return clamp(p.age / p.lifetime, 0.0, 1.0);
 }
 
-// The lookup table at `t` for curve row `row` (0: size/drag/spin/force, 1: colour),
-// linear between samples.
+// The table at `t`, curve row `row` (0: size/drag/spin/force, 1: colour), linear.
 fn lut_at(row: u32, t: f32) -> vec4<f32> {
     let x = clamp(t, 0.0, 1.0) * f32(LUT_SIZE - 1u);
     let i = min(u32(floor(x)), LUT_SIZE - 2u);

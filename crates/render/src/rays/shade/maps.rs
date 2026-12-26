@@ -1,6 +1,7 @@
 //! Static materials' maps in one array a ray hit reads, a layer a map at `SIZE` with mips.
 //! A metallic texel's sRGB round trip keeps it within an 8-bit step.
 
+use crate::gpu::ops::{remade, KeptList};
 use std::rc::{Rc, Weak};
 
 use super::array::{array, array_view, layers_buffer, sampler, SIZE};
@@ -199,6 +200,7 @@ impl Renderer {
         {
             self.ray_shade.maps_gathered += 1;
         }
+        remade(KeptList::RayMaps);
         let worn: Vec<_> = scene
             .materials
             .iter()

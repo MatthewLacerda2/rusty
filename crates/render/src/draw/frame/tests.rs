@@ -19,8 +19,8 @@ fn the_frame_runs_its_stages_in_todays_order() {
             "extract",
             "sky_reflection",
             "decals",
-            "particles",
             "camera_stack",
+            "particles",
             "ray_tree",
             "shadows",
             "render_textures",
@@ -34,9 +34,10 @@ fn the_frame_runs_its_stages_in_todays_order() {
 
 #[test]
 fn a_capture_prepares_as_the_frame_does_then_draws_its_one_camera() {
-    let frame = names(FRAME_PASSES);
+    let mut frame = names(FRAME_PASSES);
+    frame.retain(|n| *n != "camera_stack"); // a capture is given its camera
     let capture = names(CAPTURE_PASSES);
-    let prepare = frame.iter().position(|n| *n == "camera_stack").unwrap();
+    let prepare = frame.iter().position(|n| *n == "ray_tree").unwrap();
     assert_eq!(capture[..prepare], frame[..prepare]);
     assert_eq!(capture[prepare..], ["shadows", "cameras", "counters"]);
 }

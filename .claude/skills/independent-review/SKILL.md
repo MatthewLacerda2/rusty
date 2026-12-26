@@ -203,6 +203,10 @@ Paste every list whose trigger the PR hits.
   A diff under `engine/shaders/` also carries the flagged rows of `make shader-cost
   BASE=origin/main` (or says none were flagged); a missing line is a finding, and
   a flagged row with no desktop measurement named under *For a human* is one too.
+  A change to the opaque pass's shader, or another every-pixel shader, owes a
+  desktop time **with each feature it adds off as well as on**: the still-scene
+  budget (`docs/testing.md`) counts work, not GPU time inside a pass, so a
+  missing off-side time is a finding.
 - **API surface**: `docs/api/` matches what the code does, not only what exists;
   errors a script can trigger reach the console instead of a panic; argument
   shapes match the namespace's siblings; the editor can do the same thing.

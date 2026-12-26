@@ -22,6 +22,9 @@ pub(crate) struct Budget<'a> {
     pub per_camera: usize,
     pub per_cluster: usize,
     pub brightness: Option<&'a [f32]>,
+    /// The first `scene` items are the scene's own lights, which outrank the rest (particle
+    /// lights) wherever a budget is short.
+    pub scene: usize,
 }
 
 impl Budget<'_> {
@@ -30,15 +33,19 @@ impl Budget<'_> {
             per_camera: n,
             per_cluster: usize::MAX,
             brightness: None,
+            scene: usize::MAX,
         }
     }
 
-    fn view_score(&self, c: &Candidate) -> f32 {
+    /// A scene light that shines, then the score: dimmest and farthest last.
+    fn view_score(&self, c: &Candidate) -> (bool, f32) {
         let d2 = c.center.length_squared();
-        match self.brightness {
+        let first = (c.item as usize) < self.scene && self.lists(c.item);
+        let score = match self.brightness {
             Some(b) => b[c.item as usize] * c.radius * c.radius / (c.radius * c.radius + d2),
             None => c.radius - d2.sqrt(),
-        }
+        };
+        (first, score)
     }
 
     /// Floored at the cluster's squared half-diagonal, so a dim lamp inside it can't outrank a
@@ -64,9 +71,23 @@ struct Candidate {
 }
 
 pub(crate) fn bin(grid: &ClusterGrid, lights: &[LocalLight], cache: &mut AabbCache) -> Binned {
+    bin_ranked(grid, lights, lights.len(), cache)
+}
+
+/// [`bin`] where only the first `scene` lights are the scene's own.
+pub(crate) fn bin_ranked(
+    grid: &ClusterGrid,
+    lights: &[LocalLight],
+    scene: usize,
+    cache: &mut AabbCache,
+) -> Binned {
     let bounds: Vec<_> = lights.iter().map(LocalLight::bounds).collect();
     let brightness: Vec<_> = lights.iter().map(LocalLight::brightness).collect();
-    bin_bounds(grid, &bounds, &light_budget(&brightness), cache)
+    let budget = Budget {
+        scene,
+        ..light_budget(&brightness)
+    };
+    bin_bounds(grid, &bounds, &budget, cache)
 }
 
 pub(crate) fn shadow_requests(
@@ -88,6 +109,7 @@ fn light_budget(brightness: &[f32]) -> Budget<'_> {
         per_camera: MAX_VISIBLE_LIGHTS,
         per_cluster: MAX_CLUSTER_LIGHTS,
         brightness: Some(brightness),
+        scene: usize::MAX,
     }
 }
 
@@ -156,7 +178,7 @@ fn bin_bounds(
             out.culled += 1;
         }
     }
-    fill_lists(&mut out, &pairs, budget.per_cluster);
+    fill_lists(&mut out, &pairs, budget.per_cluster, budget.scene);
     cache.pairs = pairs;
     out
 }
@@ -173,7 +195,11 @@ fn camera_cut(
     let mut dropped = 0;
     if candidates.len() > budget.per_camera {
         let key = |c: &Candidate| budget.view_score(c);
-        candidates.sort_by(|a, b| key(b).total_cmp(&key(a)).then(a.item.cmp(&b.item)));
+        candidates.sort_by(|a, b| {
+            let ((first_a, a_score), (first_b, b_score)) = (key(a), key(b));
+            let order = first_b.cmp(&first_a).then(b_score.total_cmp(&a_score));
+            order.then(a.item.cmp(&b.item))
+        });
         dropped = (candidates.len() - budget.per_camera) as u32;
         candidates.truncate(budget.per_camera);
         candidates.sort_by_key(|c| c.item);

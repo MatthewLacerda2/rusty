@@ -48,6 +48,7 @@ fn the_brighter_far_light_beats_the_dimmer_near_one() {
         per_camera: 1,
         per_cluster: usize::MAX,
         brightness: Some(&brightness),
+        scene: usize::MAX,
     };
     let binned = bin_with(&spheres, &budget);
     assert_eq!((binned.visible, binned.dropped), (1, 1));

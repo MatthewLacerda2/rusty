@@ -15,6 +15,7 @@ const STILL: OpCounts = OpCounts {
     textures_created: 0,
     buffers_grown: 0,
     pipelines_built: 0,
+    lists_remade: 0,
 };
 
 /// [`STILL`] with the GPU cull on, unprimed; lavapipe primes, so it measures one more
@@ -28,6 +29,7 @@ const STILL_CULLING: OpCounts = OpCounts {
     textures_created: 0,
     buffers_grown: 0,
     pipelines_built: 0,
+    lists_remade: 0,
 };
 
 /// A timed frame splits the pyramid from the test; lavapipe, with no timestamps, is

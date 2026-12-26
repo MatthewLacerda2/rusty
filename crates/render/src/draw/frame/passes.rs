@@ -94,7 +94,7 @@ const DECALS: FrameStage = sending(stage(
 const PARTICLES: FrameStage = sending(stage(
     "particles",
     particles,
-    [&[], &[Particles], &[Particles]],
+    [&[ParticleDepth], &[Particles], &[Particles]],
 ));
 const SHADOWS: FrameStage = stage(
     "shadows",
@@ -117,8 +117,8 @@ pub(crate) const FRAME_PASSES: &[FrameStage] = &[
     EXTRACT,
     SKY_REFLECTION,
     DECALS,
-    PARTICLES,
     stage("camera_stack", camera_stack, [&[], &[], &[]]),
+    PARTICLES,
     stage(
         "ray_tree",
         ray_tree,
