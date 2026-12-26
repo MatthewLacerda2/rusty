@@ -42,6 +42,7 @@ pub(crate) struct CasterIndex {
     nodes: Vec<Node>,
     loose: Vec<u32>,
     posed: Vec<u32>,
+    each_frame: Vec<u32>,
     strays: BTreeSet<u32>,
     /// By entry: its object was touched since the build, so the entry's bounds are old.
     stale: Vec<bool>,
@@ -52,10 +53,14 @@ impl CasterIndex {
     pub(crate) fn build(
         objects: impl Iterator<Item = ((u32, u32), Option<(Vec3, Vec3)>, Casts)>,
     ) -> Self {
-        let (mut entries, mut loose, mut posed) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut entries, mut loose) = (Vec::new(), Vec::new());
+        let (mut posed, mut each_frame) = (Vec::new(), Vec::new());
         for ((id, slot), bounds, casts) in objects {
             if casts == Casts::Posed {
                 posed.push(id);
+            }
+            if casts != Casts::Baked {
+                each_frame.push(id);
             }
             match bounds.filter(|(lo, hi)| lo.is_finite() && hi.is_finite()) {
                 Some((lo, hi)) => entries.push(Entry {
@@ -81,6 +86,7 @@ impl CasterIndex {
             nodes,
             loose,
             posed,
+            each_frame,
             strays: BTreeSet::new(),
         }
     }
@@ -123,6 +129,11 @@ impl CasterIndex {
             });
         }
         ids
+    }
+
+    /// Posed or not.
+    pub(crate) fn each_frame(&self) -> &[u32] {
+        &self.each_frame
     }
 
     pub(crate) fn unanswered(&self) -> impl Iterator<Item = u32> + '_ {

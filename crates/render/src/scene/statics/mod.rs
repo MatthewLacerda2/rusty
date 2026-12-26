@@ -15,7 +15,7 @@ use super::RenderObject;
 use crate::draw::batch::nearest_first::NearestFirst;
 use crate::draw::batch::BatchKey;
 use crate::lod::max_scale;
-use crate::{InstanceData, SmallLimits};
+use crate::SmallLimits;
 use rusty_scene::ReflectionProbe;
 
 const NONE: u32 = u32::MAX;
@@ -72,8 +72,8 @@ pub(crate) struct Statics {
     /// By row: its pick, and the `generation` of `probes` it was made under.
     picks: Vec<(u32, u32)>,
     generation: u32,
-    /// Each visible draw's batch and instance.
-    ordering: NearestFirst<(u32, InstanceData)>,
+    /// Each draw's batch, slot, probe.
+    ordering: NearestFirst<(u32, u32, u32)>,
 }
 
 fn keepable(o: &RenderObject) -> Option<(Vec3, Vec3)> {
@@ -155,6 +155,8 @@ impl Statics {
 mod causes_gpu_tests;
 #[cfg(test)]
 mod inputs_gpu_tests;
+#[cfg(test)]
+mod order_gpu_tests;
 #[cfg(test)]
 pub(super) mod tests;
 #[cfg(test)]

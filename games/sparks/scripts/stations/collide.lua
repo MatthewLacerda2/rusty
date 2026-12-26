@@ -1,7 +1,7 @@
 -- `Gpu` sparks falling on a flight of stairs, bouncing on what the camera sees. It holds
 -- about the recipe's `load`, so a desktop times 100000 colliding particles here. They
 -- collide over the ticks a frame is drawn for, so a `Harness.Step` alone lets them fall through.
-local Collide = { x = 210, shot = 90, emitters = { "Shower" } }
+local Collide = { x = 240, shot = 90, emitters = { "Shower" } }
 
 function Collide.build(kit)
     local x = Collide.x

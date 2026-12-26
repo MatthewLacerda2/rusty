@@ -4,19 +4,35 @@ use serde::{Deserialize, Serialize};
 use rusty_core::random::Random;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub enum EmitShape {
     #[default]
     Point,
-    /// Radius in world units.
-    Sphere { radius: f32 },
-    /// Radius in world units.
-    Hemisphere { radius: f32 },
+    Sphere {
+        radius: f32,
+    },
+    Hemisphere {
+        radius: f32,
+    },
     /// Full extents in world units.
-    Box { size: Vec3 },
+    Box {
+        size: Vec3,
+    },
     /// Half-angle in degrees.
-    Cone { angle: f32, radius: f32 },
-    /// Radius in world units.
-    Circle { radius: f32 },
+    Cone {
+        angle: f32,
+        radius: f32,
+    },
+    Circle {
+        radius: f32,
+    },
+    /// `target`'s surface, else its own. `external`: a cleared target is not "my own".
+    Mesh {
+        #[serde(default)]
+        target: Option<u32>,
+        #[serde(default)]
+        external: bool,
+    },
 }
 
 /// Emit from the whole shape, or only from its surface / edge.
@@ -28,7 +44,17 @@ pub enum EmitFrom {
 }
 
 impl EmitShape {
-    pub const NAMES: [&'static str; 6] = ["Point", "Sphere", "Hemisphere", "Box", "Cone", "Circle"];
+    pub const NAMES: [&'static str; 7] = [
+        "Point",
+        "Sphere",
+        "Hemisphere",
+        "Box",
+        "Cone",
+        "Circle",
+        "Mesh",
+    ];
+
+    pub const TARGET_POINTER: &'static str = "/shape/Mesh/target";
 
     pub fn name(&self) -> &'static str {
         match self {
@@ -38,6 +64,7 @@ impl EmitShape {
             Self::Box { .. } => "Box",
             Self::Cone { .. } => "Cone",
             Self::Circle { .. } => "Circle",
+            Self::Mesh { .. } => "Mesh",
         }
     }
 
@@ -49,6 +76,10 @@ impl EmitShape {
             "box" => Self::Box { size },
             "cone" => Self::Cone { angle, radius },
             "circle" => Self::Circle { radius },
+            "mesh" => Self::Mesh {
+                target: None,
+                external: false,
+            },
             _ => return None,
         })
     }
@@ -58,7 +89,8 @@ impl EmitShape {
     pub fn sample(&self, from: EmitFrom, axis: Vec3, rng: &mut Random) -> (Vec3, Vec3) {
         let surface = from == EmitFrom::Surface;
         match *self {
-            Self::Point => (Vec3::ZERO, axis),
+            // With a surface, `spawn.rs` never gets here.
+            Self::Point | Self::Mesh { .. } => (Vec3::ZERO, axis),
             Self::Sphere { radius } => radial(ball(surface, rng) * radius, axis),
             Self::Hemisphere { radius } => {
                 let p = ball(surface, rng);
@@ -81,7 +113,6 @@ impl EmitShape {
     }
 }
 
-/// A point in (or, for `surface`, on) the unit ball.
 fn ball(surface: bool, rng: &mut Random) -> Vec3 {
     if surface {
         rng.on_unit_sphere()
@@ -90,7 +121,6 @@ fn ball(surface: bool, rng: &mut Random) -> Vec3 {
     }
 }
 
-/// A point in (or on the edge of) the unit disc.
 fn disc(surface: bool, rng: &mut Random) -> Vec2 {
     if surface {
         let phi = rng.value() as f32 * std::f32::consts::TAU;
@@ -105,7 +135,7 @@ fn radial(offset: Vec3, fallback: Vec3) -> (Vec3, Vec3) {
     (offset, if dir == Vec3::ZERO { fallback } else { dir })
 }
 
-/// Two unit vectors perpendicular to `axis` (and each other).
+/// Perpendicular to `axis` and each other.
 fn basis(axis: Vec3) -> (Vec3, Vec3) {
     if axis == Vec3::ZERO {
         (Vec3::X, Vec3::Z)
