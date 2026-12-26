@@ -79,7 +79,7 @@ impl Renderer {
             return false;
         }
         if !std::mem::replace(&mut warming.started, true) {
-            self.retained.ray_meshes.clear(); // an earlier load's, never taken
+            self.retained.ray_meshes = crate::rays::Prebuilt::of(&warming.token);
             self.retained.spare_targets.clear();
             let shaded = self.holds_ray_shade();
             if shaded || self.particles_hold_rays() {

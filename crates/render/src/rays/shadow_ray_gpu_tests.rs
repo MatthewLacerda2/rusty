@@ -33,7 +33,7 @@ fn agrees(path: Path, moving: bool, mode: ShadowCasting) {
     }
     r.extract_scene(&scene);
     let some = trace_tops(&mut r, &scene, &rays, moving);
-    let packed = r.ray_tree(&scene).expect("extracted").packed();
+    let packed = r.packed_rays(&scene).expect("extracted");
     for id in odd {
         scene.world.set_mesh(id, None);
     }

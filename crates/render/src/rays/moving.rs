@@ -1,5 +1,5 @@
 //! The moving objects' top: a second, small top over the shared mesh trees, walked after
-//! the static one, regathered on a frame one moved and written in place (`place.rs`), so
+//! the static one, regathered on a frame one moved and written in place (`gpu/place.rs`), so
 //! the static top is never rebuilt or uploaded again for it.
 
 use crate::gpu::ops::{remade, KeptList};
@@ -8,12 +8,11 @@ use std::collections::BTreeSet;
 use glam::Vec3;
 
 use super::ahead::Ahead;
-use super::mesh::MeshTree;
+use super::hardware::Top;
 use super::top::Placed;
-use super::{RayTree, Rebuilt, Resident};
+use super::{RayTree, Rebuilt, Resident, TRIES};
 use crate::scene::{MeshHandle, RayMeshes, RenderObject, RenderScene};
 use crate::Renderer;
-use rusty_components::mesh::MeshRevision;
 use rusty_scene::{Scene, SceneId};
 
 #[derive(Default)]
@@ -107,19 +106,12 @@ impl RayTree {
         placed.map(|p| p.mesh).collect()
     }
 
-    /// Kept mesh trees `placed` names and the GPU lacks.
-    pub(super) fn missing(&self, placed: &[Placed]) -> Vec<MeshHandle> {
-        let Some(gpu) = &self.gpu else {
-            return Vec::new();
-        };
-        let mut missing: Vec<MeshHandle> = placed
-            .iter()
-            .map(|p| p.mesh)
-            .filter(|h| self.meshes.contains_key(h) && !gpu.roots.contains_key(h))
-            .collect();
-        missing.sort_unstable();
-        missing.dedup();
-        missing
+    /// What rays can hit, in both tops.
+    pub(super) fn traced_objects(&self) -> u32 {
+        match self.gpu {
+            Some(_) if !self.refused() => (self.placed.len() + self.moving.placed.len()) as u32,
+            _ => 0,
+        }
     }
 
     #[cfg(test)]
@@ -129,7 +121,7 @@ impl RayTree {
 }
 
 impl Renderer {
-    /// Those on `layers`, empty with `None`; refused, retried once they shrank.
+    /// Those on `layers`, empty with `None`; refused, retried once they shrank and it all fits.
     pub(super) fn refresh_moving(
         &mut self,
         id: SceneId,
@@ -140,54 +132,55 @@ impl Renderer {
             return Some(());
         }
         let mut tree = std::mem::take(&mut self.retained.scene_mut(id)?.rays);
-        let mut built = Rebuilt::default();
-        let before = tree.moving.placed.len();
-        let changed = if let Some(layers) = layers {
-            let mut prebuilt = std::mem::take(&mut self.retained.ray_meshes);
-            let rs = self.retained.scene(id)?;
-            let resident = |h| self.traced_revision(rs, h);
-            let meshes = &self.retained.meshes;
-            let mut ahead = |h, rev| prebuilt.remove(&(meshes.id(h).clone(), rev));
-            let changed = tree.regather((rs, layers), scene, (&resident, &mut ahead), &mut built);
-            self.retained.ray_meshes = prebuilt;
-            changed
-        } else {
-            tree.clear_moving()
-        };
-        let written = tree.gpu.as_ref().is_none_or(|g| g.moving_written);
-        let mut rebuilt = changed || (!written && !tree.refused());
-        if tree.refused() {
-            if changed && tree.moving.placed.len() < before {
-                self.upload_rays(&mut tree, false, id);
-            }
-        } else if rebuilt {
-            match self.place_moving(&mut tree) {
-                Some(grown) => self.frame_counters.ray_tree_growths += grown,
-                None => {
-                    self.upload_rays(&mut tree, false, id);
-                    rebuilt = changed;
-                }
-            }
-        }
-        self.frame_counters.ray_moving_rebuilds += u32::from(rebuilt);
-        self.frame_counters.ray_mesh_builds += built.meshes;
+        self.place_movers(&mut tree, id, (scene, layers));
         self.retained.scene_mut(id)?.rays = tree;
         Some(())
     }
 
-    /// The growths it took; `None` when it must go whole.
-    fn place_moving(&self, tree: &mut RayTree) -> Option<u32> {
-        let gpu = (&self.device, &self.queue, &self.retained.ray_support);
-        let missing = tree.missing(&tree.moving.placed);
-        let RayTree {
-            meshes,
-            moving,
-            gpu: held,
-            ..
-        } = tree;
-        let joined: Vec<(MeshHandle, MeshRevision, &MeshTree)> = (missing.iter())
-            .filter_map(|h| meshes.get(h).map(|(rev, t)| (*h, *rev, &**t)))
-            .collect();
-        held.as_mut()?.moving(gpu, &joined, &moving.placed)
+    /// `tree` is the scene's, taken out of it.
+    fn place_movers(
+        &mut self,
+        tree: &mut RayTree,
+        id: SceneId,
+        (scene, layers): (&Scene, Option<u32>),
+    ) -> Option<()> {
+        let mut built = Rebuilt::default();
+        let before = tree.moving.placed.len();
+        for _ in 0..TRIES {
+            let changed = match layers {
+                Some(layers) => {
+                    let mut ready = std::mem::take(&mut self.retained.ray_meshes);
+                    let rs = self.retained.scene(id)?;
+                    let resident = |h| self.traced_revision(rs, h);
+                    let mut ahead = |h, rev| self.take_ready(&mut ready, (h, rev));
+                    let sources = (&resident as _, &mut ahead as _);
+                    let changed = tree.regather((rs, layers), scene, sources, &mut built);
+                    self.retained.ray_meshes = ready;
+                    changed
+                }
+                None => tree.clear_moving(),
+            };
+            let written = tree.gpu.as_ref().is_none_or(|g| g.moving_written);
+            built.top |= u32::from(changed || (!written && !tree.refused()));
+            if tree.refused() {
+                let shrank = changed && tree.moving.placed.len() < before;
+                if !shrank || tree.fits(&self.device, self.ray_path()).is_err() {
+                    break;
+                }
+                tree.gpu = None;
+                self.place_statics(tree, id, scene);
+                continue;
+            } else if written && !changed {
+                break;
+            } else if let Some(grown) = self.upload_rays(tree, Top::Movers, id) {
+                self.frame_counters.ray_tree_growths += grown;
+                break;
+            }
+            tree.start_over();
+            self.place_statics(tree, id, scene);
+        }
+        self.frame_counters.ray_moving_rebuilds += built.top;
+        self.frame_counters.ray_mesh_builds += built.meshes;
+        Some(())
     }
 }
