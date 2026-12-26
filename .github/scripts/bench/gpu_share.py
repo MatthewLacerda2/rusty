@@ -109,7 +109,8 @@ class Tree:
         """The tree checked out at `sha`, proved to hold every commit of `holds`."""
         self.refuse()
         gpu_tree.clean(self.path, self.git)
-        no_room = space.refusal(self.root, [(self.path, "debug")], f"{what}'s dev test build", self.run, self.free)
+        builds = [(self.path, "debug"), *gpu_tree.beside_a_build(self.root)]
+        no_room = space.refusal(self.root, builds, f"{what}'s dev test build", self.run, self.free)
         if no_room:
             raise RuntimeError(f"refused: {no_room}")
         trees.checkout(self.root, trees.GPU_TREE, sha, self.git)
