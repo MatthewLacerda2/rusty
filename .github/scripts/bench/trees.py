@@ -250,6 +250,8 @@ def build_env(env=None) -> dict:
 
 BUILD = ["cargo", "build", "--release", "--locked", "--quiet", "--features", "dev"]
 BENCH, PLAY = "bench-scenes", "play"  # the scenes' bench; the stress yard's (`STRESS=1`, `bench/stress.py`)
+# Every binary a timed run could want: what `BUILD=1` builds (#3131).
+BUILT = (BENCH, PLAY)
 
 
 def binary(tree: Path, name: str) -> Path:
@@ -257,10 +259,13 @@ def binary(tree: Path, name: str) -> Path:
     return tree / "target" / "release" / name
 
 
-def build(tree: Path, git=run, bins: tuple[str, ...] = (BENCH,)) -> Path:
+def build(tree: Path, git=run, bins: tuple[str, ...] = (BENCH,), jobs: int | None = None) -> Path:
     """Build `tree`'s `bins` (release, `dev`) into `<tree>/target` in one cargo invocation,
     so their shared crates build once; the first binary's path ([`binary`] names the rest)."""
     target = tree / "target"
     named = [arg for name in bins for arg in ("--bin", name)]
-    git([*BUILD, *named, "--target-dir", str(target)], cwd=tree, env=build_env())
+    env = build_env()
+    if jobs:
+        env["CARGO_BUILD_JOBS"] = str(jobs)
+    git([*BUILD, *named, "--target-dir", str(target)], cwd=tree, env=env)
     return binary(tree, bins[0])

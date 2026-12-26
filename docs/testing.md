@@ -1900,6 +1900,16 @@ refuses, naming the free space, the need, `make reclaim` and the trees whose
 `target/` holds the most; `FORCE=1` does not run past it. How much is free is the
 machine's: check it (`df -h`).
 
+**Compile ahead.** `make bench-ab PR=<n> BUILD=1` builds both trees (`bench-scenes`
+and `play`, whatever the timed run will ask) and stops; `PROJECT` and `STRESS` are
+not needed. The timed run after it builds nothing while neither head moved: each
+tree notes in its `target/` the commits it was built from (`bench/built.py`; a moved
+PR head rebuilds its tree only, a moved `main` both). Nothing is timed, so **it may
+run beside `make test-gpu PR=`**, whose tests do not depend on speed: it takes half
+the cores, and beside a live test run it refuses without 8 GiB of memory available
+or room on the disk for that run's build too; a `test-gpu` started while it builds asks
+the same of it. No timed run starts while it builds.
+
 **Why three legs.** Not every row repeats. On a desktop the GPU rows, the memory
 rows and the op counters repeat to under 1% between two takes of one binary; the
 CPU rows (`cpu_ms`, `renderer_ms`, `render.<stage>`) drift by 10 to 19% between two
@@ -1997,6 +2007,24 @@ without `--set` refuses outright. `SET` takes dotted keys with plain values
 `SET=option.ssao=false`: *an override*, above); a JSON object value
 (`{…}`) is refused: pass one key per field.
 
+**The merge queue does not compile beside a leg.** Its local check and its lint
+build ask first (two `flock`s in the common git directory, `merging/timed.py`, so a
+dead holder never blocks). **Who yields:** `bench-ab` between legs, starting none
+while a compile wants the machine (up to 10 minutes, then its busy check as
+above); the queue during a leg, waiting for it to end and saying so in its log, up
+to 20 minutes, after which it compiles anyway. Neither waits for the other for
+good, and with no `bench-ab` running the queue behaves as if neither lock existed.
+
+**A disturbed leg is timed again** (`bench/alone.py`). A `cargo` or `rustc` seen
+in two samples in a row while a leg runs (one as it starts, one every 2 s, one as
+it ends; a formatter gone in a second is not enough) marks it: the leg is timed
+again, once, and the table's header says which leg, what ran beside it and whether
+the second timing was quiet. On the stress yard it is the disturbed run that is
+taken again. When the second timing is refused (the build outlasts the wait), the
+first one stands and the header says it was disturbed and could not be timed again.
+Under `FORCE=1` nothing is timed again; the header says which legs
+had a build beside them.
+
 Each leg runs in a memory-capped scope of its own on Linux (`systemd-run --user
 --scope`, the cap a fraction of the memory available when the run starts, printed);
 without one (no user session) the legs run plain and the run says so. The
@@ -2022,8 +2050,9 @@ commits, or a `git status --porcelain --ignored` that lists more than `target/`,
 A conflict refuses, saying to update the branch. **Two runs never share the tree**:
 a second `make test-gpu PR=` refuses at once, naming the first's PID and PR; the
 tests run as a child that inherits the lock, so it stays held until they end even if
-the parent is killed. Any live `make bench-ab` (whatever PR) refuses the run too: a
-build beside timed legs spoils them. **The disk is checked** after the fetch and the
+the parent is killed. Any live `make bench-ab` (whatever PR) refuses the run too, its `BUILD=1`
+apart: a build beside timed legs spoils them. Beside a live `BUILD=1` the run also asks for
+8 GiB of memory available and counts on the disk what that build still has to write. **The disk is checked** after the fetch and the
 merge commit, before the checkout (so a wrong number, no network or a conflict costs
 nothing): the `dev` test build's figure (`space.NEEDS`) less what an unfinished run
 left built, refusing naming `make reclaim` and the largest trees.
