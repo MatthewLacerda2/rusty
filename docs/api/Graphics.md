@@ -503,7 +503,7 @@ material's colour is not. The wall by a bulb is lit as a whole patch would be: c
 glow is softened, more so the farther the camera, whose cells are larger.
 A ray that meets nothing brings the scene's ambient from that direction,
 so an open floor keeps the ambient it would take anyway. Opaque objects are
-hit, **moving ones where they are this frame**, whether SSR's *Mixed* tracing hits those or not
+hit, **moving ones where they are this frame** (those the base camera's `culling_mask` draws, so not a viewmodel's own), whether SSR's *Mixed* tracing hits those or not
 (`trace_dynamic_objects`), and a static tree by its *Ray mesh* ([`Mesh`](Mesh.md)). A door that shuts or a crate that
 lands blocks at once, and the patches it covers light nothing about it from their next looks, within 16 frames. A moving
 thing carries its light with it into new cells. A **skinned** character takes the light and neither blocks nor
