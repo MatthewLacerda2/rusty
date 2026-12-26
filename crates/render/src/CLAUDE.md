@@ -113,8 +113,8 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   left a static object placed or drawn otherwise, or an active camera's culling mask changed,
   and built the first time `Renderer::ray_tree` is asked. A pass tracing every frame takes it
   with `Renderer::take_rays` before any pass records and holds it until `release_rays`; a
-  load's warm-up builds mesh trees ahead (`rays::prebuild`) when its volume traces SSR's
-  *Mixed*. A mesh's tree lives as long as its `GpuMesh`, at its revision. A tree past the
+  load's warm-up makes mesh trees ahead (`Renderer::warm_ray_tree`: shared if a kept scene holds it) when its
+  volume traces (SSR's *Mixed*, the surface cache), or for a piece joining while the World's rays run. A mesh's tree lives as long as its `GpuMesh`, at its revision. A tree past the
   device's limits is refused whole, said once. A shader imports `rt::trace` and binds the tree
   at `rays::GROUP`; `trace_any` is a shadow ray, which passes what casts none (`top::CASTS_NONE`) and alone meets a `"ShadowsOnly"` stand-in (`top::UNSEEN`); a hit names the object's slot and its run's material record (`hit_record`).
   Only what an opaque material draws of a still, static object, shown or a stand-in, is in it (`rays::traced`,
