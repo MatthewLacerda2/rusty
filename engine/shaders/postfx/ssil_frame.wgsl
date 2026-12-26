@@ -3,7 +3,7 @@
 #define_import_path postfx::ssil_frame
 
 #import lighting::screen_space::{screen_uv, View}
-#import surface_cache::band::share_at
+#import surface_cache::band::cell_over
 
 struct SsilParams {
     inv_view_proj: mat4x4<f32>,
@@ -48,15 +48,9 @@ fn cache_share(source: texture_2d<f32>, px: vec2<i32>, P: vec3<f32>) -> f32 {
     return saturate(textureLoad(t_cached, px, 0).a) * reads;
 }
 
-// Metres along the cache's cell at `P`, from one ring's to the next's as its light goes.
 fn cell_at(P: vec3<f32>) -> f32 {
-    let last = i32(p.beside.y) - 1;
-    var size = p.beside.x * f32(1 << u32(last));
-    for (var ring = last - 1; ring >= 0; ring = ring - 1) {
-        let own = p.beside.x * f32(1 << u32(ring));
-        size = mix(size, own, share_at((P - p.camera_pos.xyz) / own, i32(p.beside.z)));
-    }
-    return size;
+    let cache = p.beside;
+    return cell_over(P - p.camera_pos.xyz, cache.x, i32(cache.y), i32(cache.z));
 }
 
 // The volume's where the cache lights nothing, a cell of it where it does.
