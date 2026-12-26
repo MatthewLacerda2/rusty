@@ -6,14 +6,13 @@ use rusty_scene::SceneId;
 
 impl RayTree {
     /// What the hardware's structures need of every mesh `used`, taking over what `gone` held.
-    fn feed(&self, gone: Option<GpuTree>, places: [Vec<top::Place>; 2]) -> Feed {
+    pub(super) fn feed(&self, gone: Option<GpuTree>, places: [Vec<top::Place>; 2]) -> Feed {
         let used = self.used();
         let mut kept = gone
             .and_then(|g| g.hardware)
             .map_or_else(Default::default, |h| h.blases);
-        kept.retain(|h, (rev, _)| {
-            used.contains(h) && self.meshes.get(h).is_some_and(|(held, _)| held == rev)
-        });
+        let current = |h: &_| self.meshes.get(h).map(|m| m.0);
+        kept.retain(|h, held| used.contains(h) && current(h) == Some(held.revision));
         let revisions = self.meshes.iter().map(|(&h, &(rev, _))| (h, rev));
         let meshes = revisions
             .filter(|(h, _)| used.contains(h) && !kept.contains_key(h))
@@ -27,6 +26,22 @@ impl RayTree {
 }
 
 impl Renderer {
+    /// A step towards smaller structures, which no ray's hit tells.
+    pub(super) fn compact_rays(&mut self, id: SceneId) -> Option<()> {
+        let rays = &mut self.retained.scene_mut(id)?.rays;
+        if rays.held {
+            return Some(());
+        }
+        let mut tree = std::mem::take(rays);
+        let gpu = (&self.device, &self.queue, &self.retained.ray_support);
+        let held = tree.gpu.as_mut();
+        if held.is_some_and(|g| g.compact(gpu).is_none()) {
+            self.upload_rays(&mut tree, false, id);
+        }
+        self.retained.scene_mut(id)?.rays = tree;
+        Some(())
+    }
+
     /// The path a tree uploaded now takes.
     pub(crate) fn ray_path(&self) -> Path {
         let wanted = self.switches.on(RenderSwitch::HardwareRays);
@@ -39,7 +54,7 @@ impl Renderer {
         let held = top_only && tree.refused.is_none() && tree.missing(&tree.placed).is_empty();
         let mut gone = tree.gpu.take();
         if let Some(kept) = gone.as_mut().filter(|_| held) {
-            if kept.top(gpu, &tree.placed) == Ok(true) {
+            if kept.top(gpu, &tree.placed).is_some() {
                 tree.gpu = gone;
                 return;
             }

@@ -2,6 +2,7 @@ use glam::Vec3;
 
 use super::gpu_tests::{apart, both, eyes, faces, renderer};
 use super::FAIL;
+use crate::rays::gpu::NODE;
 use crate::rays::probe::trace_tops;
 use crate::rays::trace_gpu_tests::level_with;
 use rusty_scene::create::{create_entity, Primitive};
@@ -69,4 +70,42 @@ fn gpu_an_empty_scene_misses_and_takes_its_first_object_in_place() {
     create_entity(&mut scene, "Mover", Some(Primitive::Box));
     let hits = both(&mut r, &scene, &down);
     assert!(hits.iter().all(|h| h[0].1), "{hits:?}");
+}
+
+/// The walk's nodes, which only the shader reads.
+fn nodes(r: &crate::Renderer, scene: &Scene) -> u64 {
+    let tree = &r.retained.scene(scene.id()).expect("extracted").rays;
+    tree.gpu.as_ref().expect("uploaded").nodes.size()
+}
+
+#[test]
+fn gpu_the_hardware_holds_no_node_of_the_walk_and_a_failure_brings_them_back() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let rays = eyes(500);
+    let mut scene = level_with(true);
+    r.extract_scene(&scene);
+    let first = trace_tops(&mut r, &scene, &rays, true);
+    assert_eq!(nodes(&r, &scene), NODE, "a stand-in");
+    let ids = scene.world.ids_with_mesh();
+    for id in [ids[2], ids[8]] {
+        scene.world.transform_mut(id).unwrap().position += Vec3::Y * 1e-6;
+    }
+    create_entity(&mut scene, "Joins", Some(Primitive::Sphere));
+    r.extract_scene(&scene);
+    trace_tops(&mut r, &scene, &rays, true);
+    assert_eq!(
+        nodes(&r, &scene),
+        NODE,
+        "after a static, a mover and a mesh"
+    );
+
+    let scene = level_with(true);
+    r.extract_scene(&scene);
+    FAIL.set(true);
+    let walked = trace_tops(&mut r, &scene, &rays, true);
+    FAIL.set(false);
+    assert!(nodes(&r, &scene) > NODE, "its first upload failed");
+    assert!(apart(&[first, walked]) <= 2, "with the same hits");
 }
