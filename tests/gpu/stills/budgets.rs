@@ -25,11 +25,13 @@ pub const SHOWROOM: Budget = Budget {
     lists_remade: 0,
 };
 
+// The lab draws a camera a room: raised from 56, 58 and 14 when the walls room added the
+// seventh.
 pub const LAB: Budget = Budget {
-    render_passes: 56,
+    render_passes: 61,
     compute_passes: 0,
-    buffer_writes: 58,
-    bind_groups_created: 14,
+    buffer_writes: 65,
+    bind_groups_created: 15,
     textures_created: 0,
     buffers_grown: 0,
     lists_remade: 0,
