@@ -1,6 +1,6 @@
 use super::DeviceThread;
 use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -11,9 +11,9 @@ fn dropping_it_waits_for_the_job_in_progress_and_drops_the_rest() {
     let count = finished.clone();
     let thread = DeviceThread::start("held", move |_: Arc<()>, stop| {
         _ = began.send(());
-        while !stop.asked() {
-            std::thread::yield_now();
-        }
+        // Bounded, so an owner that never asks fails the count rather than hang.
+        let polls = (0..1000).take_while(|_| !stop.asked());
+        polls.for_each(|_| std::thread::sleep(Duration::from_millis(1)));
         std::thread::sleep(Duration::from_millis(50));
         count.fetch_add(1, SeqCst);
     });
@@ -43,13 +43,20 @@ fn a_closed_one_works_off_its_queue_and_ends() {
     let mut thread = DeviceThread::start("closed", move |n: u32, _| _ = tx.send(n)).unwrap();
     (0..5).for_each(|n| thread.queue(n));
     thread.close();
-    // Ends only once the thread has let go of its sender.
-    assert_eq!(rx.iter().collect::<Vec<_>>(), [0, 1, 2, 3, 4]);
+    assert_eq!(rx.iter().take(5).collect::<Vec<_>>(), [0, 1, 2, 3, 4]);
+    let ended = rx.recv_timeout(Duration::from_secs(10));
+    assert_eq!(ended, Err(RecvTimeoutError::Disconnected));
 }
 
 #[test]
 fn a_job_that_panics_does_not_panic_the_owner() {
-    let thread = DeviceThread::start("panics", |(), _| panic!("a job's own")).unwrap();
+    let (began, begun) = channel();
+    let thread = DeviceThread::start("panics", move |(), _| {
+        _ = began.send(());
+        panic!("a job's own");
+    });
+    let thread = thread.unwrap();
     thread.queue(());
+    begun.recv().unwrap();
     drop(thread);
 }
