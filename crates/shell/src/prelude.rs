@@ -159,7 +159,8 @@ where
                 boot,
             } => {
                 let window = boot::create_window(event_loop, &title, app_id, size, maximized);
-                let renderer = boot::init_renderer(&window);
+                let renderer =
+                    boot::init_renderer(&window, rusty_core::project::game_pipelines_folder(None));
                 let prelude = make(&window, &renderer);
                 self.stage = Stage::Prelude(Box::new(Open {
                     window,

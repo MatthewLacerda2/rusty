@@ -2,6 +2,7 @@ use super::{add, FORMAT};
 use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::layout_entries::texture_entry;
 use crate::gpu::mesh::vertex_layout;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::{FacedPipeline, LazyPipeline};
 use crate::gpu::shaders::ShaderRegistry;
 use crate::gpu::DEPTH_FORMAT;
@@ -79,7 +80,7 @@ fn counting(
        + Sync
        + 'static {
     move |device, shader, layout, facing| {
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(label),
             layout: Some(layout),
             vertex: wgpu::VertexState {

@@ -1,5 +1,6 @@
 use crate::gpu::layout_entries::uniform_entry;
 use crate::gpu::ops::CountedDevice as _;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::LazyPipeline;
 use crate::gpu::DEPTH_FORMAT;
 use crate::postfx::effects::taa;
@@ -61,7 +62,7 @@ impl BlendPipelines {
         let lazy = |blend, fragment_entry: &'static str, reactive: bool| {
             let (shader, layout, vertex) = (shader.clone(), layout.clone(), vertex.clone());
             LazyPipeline::new(device, move |device| {
-                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some(label),
                     layout: Some(&layout),
                     vertex: wgpu::VertexState {
@@ -155,7 +156,7 @@ pub(crate) fn overdraw_pipeline(
 ) -> LazyPipeline {
     let (shader, layout) = (shader.clone(), layout.clone());
     LazyPipeline::new(device, move |device| {
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(label),
             layout: Some(&layout),
             vertex: wgpu::VertexState {

@@ -44,6 +44,7 @@ pub use frustum::{transform_aabb, Frustum, SkinBounds};
 pub(crate) use frustum::{SmallLimits, SmallObjectCull};
 pub use gpu::mesh::MeshId;
 pub use gpu::ops::STAGING_BUDGET;
+pub use gpu::pipelines::cache::PIPELINES_ENV;
 pub use gpu::textures::streaming::StreamCounts;
 pub use gpu::textures::GpuTexture;
 pub use ibl::cubemap_capture::{CubemapCapture, CubemapFace};
@@ -76,6 +77,8 @@ pub struct GpuMesh {
 pub struct Renderer {
     // Declared first: fields drop in order, so its thread has ended before the device goes.
     pub(crate) surface_shaders: gpu::pipelines::surface::SurfaceShaders,
+    /// Next, so its last save holds what those threads built.
+    pub(crate) pipeline_keeper: Option<gpu::pipelines::cache::PipelineKeeper>,
 
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,

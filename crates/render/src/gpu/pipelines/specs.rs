@@ -2,6 +2,7 @@ use super::ssil::Targets;
 use super::transparent::TransparentBlend;
 use super::winding::Facing;
 use crate::gpu::mesh::vertex_layout;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::DEPTH_FORMAT;
 use crate::postfx::effects::ssr::surface::target_state as surface_target_state;
 use crate::postfx::effects::taa::reactive;
@@ -189,7 +190,7 @@ pub(super) fn make_pipeline(
     layout: &wgpu::PipelineLayout,
     spec: &PipelineSpec,
 ) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(spec.label),
         layout: Some(layout),
         vertex: wgpu::VertexState {

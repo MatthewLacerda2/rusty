@@ -16,6 +16,7 @@ mod twin;
 
 use crate::gpu::groups;
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _};
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use std::collections::{HashMap, HashSet};
 
 use emitter::{EmitterBuffers, Work};
@@ -58,7 +59,7 @@ impl GpuParticles {
         let pipeline = |entry: &'static str| {
             let (shader, layout) = (shader.clone(), layout.clone());
             LazyCompute::new(device, move |device| {
-                device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                device.cached_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some(entry),
                     layout: Some(&layout),
                     module: &shader,

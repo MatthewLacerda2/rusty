@@ -1,3 +1,4 @@
+pub(crate) mod cache;
 mod depth_postpass;
 mod lazy;
 mod prepass;
