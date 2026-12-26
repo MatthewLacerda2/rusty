@@ -2,6 +2,7 @@ use crate::gpu::ops::CountedQueue as _;
 use std::collections::{BTreeSet, HashMap};
 
 use rusty_asset::MapRef;
+use rusty_scene::revision::Revision;
 use rusty_scene::SceneId;
 use rusty_shadergen::params::PackedParams;
 
@@ -27,6 +28,8 @@ pub(crate) struct MaterialCache {
     index: HashMap<GroupKey, usize>,
     groups: Vec<Option<(wgpu::BindGroup, MapPaths)>>,
     free: Vec<usize>,
+    /// Moves when a group index names other maps.
+    revision: Revision,
     zero_params: wgpu::Buffer,
     params: HashMap<ParamOwner, (wgpu::Buffer, PackedParams)>,
 }
@@ -37,6 +40,7 @@ impl MaterialCache {
             index: HashMap::new(),
             groups: Vec::new(),
             free: Vec::new(),
+            revision: Revision::default(),
             zero_params,
             params: HashMap::new(),
         }
@@ -60,6 +64,7 @@ impl MaterialCache {
             }
         };
         self.groups[i] = Some((group, paths));
+        self.revision = Revision::default();
         self.index.insert(key, i);
         i
     }
@@ -67,6 +72,10 @@ impl MaterialCache {
     pub(crate) fn group(&self, i: usize) -> &wgpu::BindGroup {
         let group = self.groups[i].as_ref();
         &group.expect("a released group is never drawn").0
+    }
+
+    pub(crate) fn revision(&self) -> Revision {
+        self.revision
     }
 
     pub(crate) fn paths_of(&self, i: usize) -> Option<&MapPaths> {
@@ -104,15 +113,7 @@ impl MaterialCache {
 
     fn release(&mut self, stale: impl Fn(&ParamOwner) -> bool) {
         self.params.retain(|owner, _| !stale(owner));
-        let (groups, free) = (&mut self.groups, &mut self.free);
-        self.index.retain(|(_, owner), i| {
-            let keep = !owner.as_ref().is_some_and(&stale);
-            if !keep {
-                groups[*i] = None;
-                free.push(*i);
-            }
-            keep
-        });
+        self.free_groups(|(_, owner)| owner.as_ref().is_some_and(&stale));
     }
 
     /// The param buffer `owner` binds: its own, else the shared zero one.
@@ -154,6 +155,7 @@ impl MaterialCache {
     /// param buffers stay.
     pub(crate) fn forget_groups(&mut self) {
         self.index.clear();
+        self.revision = Revision::default();
         self.groups.clear();
         self.free.clear();
     }
@@ -166,12 +168,17 @@ impl MaterialCache {
     }
 
     pub(crate) fn forget_groups_binding(&mut self, gone: impl Fn(&str) -> bool) {
-        let (groups, free) = (&mut self.groups, &mut self.free);
-        self.index.retain(|(maps, _), i| {
-            let keep = !maps.iter().any(|m| gone(m));
+        self.free_groups(|(maps, _)| maps.iter().any(|m| gone(m)));
+    }
+
+    fn free_groups(&mut self, gone: impl Fn(&GroupKey) -> bool) {
+        let (groups, free, revision) = (&mut self.groups, &mut self.free, &mut self.revision);
+        self.index.retain(|key, i| {
+            let keep = !gone(key);
             if !keep {
                 groups[*i] = None;
                 free.push(*i);
+                *revision = Revision::default();
             }
             keep
         });

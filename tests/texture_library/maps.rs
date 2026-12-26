@@ -65,34 +65,34 @@ fn spread(mut v: Vec<f32>) -> Option<(f32, f32)> {
 /// Why `img` does not tile, if it doesn't: on either axis the mean jump across the
 /// wrap is well above every mean jump between two neighbouring interior lines.
 pub fn seam(img: &Image) -> Option<String> {
+    seam_on(img, true).or_else(|| seam_on(img, false))
+}
+
+/// `seam` on one axis: a sky wraps left to right only.
+pub fn seam_on(img: &Image, across: bool) -> Option<String> {
     let (w, h) = (img.width() as i64, img.height() as i64);
-    for across in [true, false] {
-        let (n, m) = if across { (w, h) } else { (h, w) };
-        let at = |i: i64, j: i64| {
-            if across {
-                img.get_wrapped(i, j)
-            } else {
-                img.get_wrapped(j, i)
-            }
-        };
-        let line = |i: i64| -> f32 {
-            let jump = |j| {
-                (0..4)
-                    .map(|c| (at(i, j)[c] - at(i + 1, j)[c]).abs())
-                    .fold(0.0, f32::max)
-            };
-            (0..m).map(jump).sum::<f32>() / m as f32
-        };
-        let interior = (0..n - 1).map(line).fold(0.0, f32::max);
-        let wrap = line(n - 1);
-        if wrap > interior * 1.25 + 1e-3 {
-            let axis = if across { "across" } else { "down" };
-            return Some(format!(
-                "seam {axis}: mean jump {wrap:.4} at the wrap, {interior:.4} at most inside"
-            ));
+    let (n, m) = if across { (w, h) } else { (h, w) };
+    let at = |i: i64, j: i64| {
+        if across {
+            img.get_wrapped(i, j)
+        } else {
+            img.get_wrapped(j, i)
         }
-    }
-    None
+    };
+    let line = |i: i64| -> f32 {
+        let jump = |j| {
+            (0..4)
+                .map(|c| (at(i, j)[c] - at(i + 1, j)[c]).abs())
+                .fold(0.0, f32::max)
+        };
+        (0..m).map(jump).sum::<f32>() / m as f32
+    };
+    let interior = (0..n - 1).map(line).fold(0.0, f32::max);
+    let wrap = line(n - 1);
+    let axis = if across { "across" } else { "down" };
+    (wrap > interior * 1.25 + 1e-3).then(|| {
+        format!("seam {axis}: mean jump {wrap:.4} at the wrap, {interior:.4} at most inside")
+    })
 }
 
 #[test]

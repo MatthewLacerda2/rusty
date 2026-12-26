@@ -2,6 +2,7 @@
 //! and ahead of it, off screen: the march cannot see the cube, a ray can.
 
 mod albedo;
+mod bookkeeping;
 mod fog;
 mod follow;
 mod kept;
