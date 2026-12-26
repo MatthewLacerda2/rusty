@@ -5,6 +5,7 @@ mod mesh;
 mod over_life;
 mod render;
 mod start;
+mod trails;
 pub(in crate::inspector::components) mod widgets;
 
 use crate::inspector::components::card::remove_component;
@@ -69,6 +70,8 @@ pub fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) {
             over_life::draw(ui, &mut cx, &p);
             ui.separator();
             forces::draw(ui, &mut cx, &p);
+            ui.separator();
+            trails::draw(ui, &mut cx, &p);
             ui.separator();
             lights::draw(ui, &mut cx, &p);
             ui.separator();

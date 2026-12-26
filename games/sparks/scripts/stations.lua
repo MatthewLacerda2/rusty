@@ -13,4 +13,5 @@ return {
     "muzzle",
     "smoke",
     "surface",
+    "trails",
 }

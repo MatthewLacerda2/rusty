@@ -35,6 +35,27 @@ pub(crate) fn tick_particles(world: &mut World, res: &mut Resources) {
     dispatch_sub_emitters(world, &events);
 }
 
+pub(crate) fn record_particle_trails(world: &mut World, _res: &mut Resources) {
+    let mut scene = world.scene.borrow_mut();
+    for id in scene.world.ids_with_particles() {
+        if !scene.world.is_active_in_hierarchy(id) {
+            continue;
+        }
+        let Some(mut emitter) = scene.world.particles_mut(id) else {
+            continue;
+        };
+        if emitter.on_gpu() {
+            continue;
+        }
+        let e = &mut *emitter;
+        let cap = e.max_particles as usize;
+        let runtime = &mut e.runtime;
+        runtime
+            .trails
+            .record(&e.trails, &mut runtime.particles, cap);
+    }
+}
+
 /// After `LateUpdate` and the bone pass, so a gun moved there draws with its flash on it.
 pub(crate) fn carry_local_particles(world: &mut World, _res: &mut Resources) {
     let mut scene = world.scene.borrow_mut();
@@ -86,6 +107,11 @@ fn simulate_emitter(
     if emitter.on_gpu() {
         emitter.runtime.gpu.step(dt);
     } else {
+        let runtime = &mut emitter.runtime;
+        runtime.trails.advance(dt);
+        runtime
+            .trails
+            .adopt(&emitter.trails, &mut runtime.particles);
         integrate_and_collide(emitter, dt, physics);
         emitter.runtime.time += f64::from(dt);
     }
@@ -128,19 +154,11 @@ fn integrate_and_collide(emitter: &mut ParticleEmitterComponent, dt: f32, physic
     let (drag, spin) = (&emitter.drag, &emitter.rotation_speed);
     let (field, force_over_life) = (emitter.force_field(), &emitter.forces.force.over_life);
     let time = emitter.runtime.time as f32;
+    let trail_config = &emitter.trails;
     let phys = physics.borrow();
+    let inherit = subs.inherit_velocity;
     let runtime = &mut emitter.runtime;
-    let pending = &mut runtime.pending;
-    let fire = |target: Option<u32>, p: &Particle, pending: &mut Vec<SubEmitEvent>| {
-        if let Some(target) = target {
-            pending.push(SubEmitEvent {
-                target,
-                position: p.position,
-                velocity: p.velocity * subs.inherit_velocity,
-            });
-        }
-    };
-
+    let (pending, trails) = (&mut runtime.pending, &mut runtime.trails);
     runtime.particles.retain_mut(|p| {
         let t = p.life_t();
         let pushed = field.as_ref().map(|f| {
@@ -154,15 +172,17 @@ fn integrate_and_collide(emitter: &mut ParticleEmitterComponent, dt: f32, physic
         let mut step = p.velocity * dt;
 
         let mut alive = true;
+        let mut stopped = None;
         if response != CollisionResponse::None {
             if let Some(world) = phys.as_ref() {
                 if let Some(hit) = resolve_collision(p, &mut step, world, response, bounciness) {
                     alive = hit.survived;
+                    stopped = (!hit.survived).then_some(hit.point);
                     let at = Particle {
                         position: hit.point,
                         ..*p
                     };
-                    fire(subs.collision, &at, pending);
+                    fire(subs.collision, &at, inherit, pending);
                 }
             }
         }
@@ -171,10 +191,23 @@ fn integrate_and_collide(emitter: &mut ParticleEmitterComponent, dt: f32, physic
         p.age += dt;
         let alive = alive && p.age < p.lifetime;
         if !alive {
-            fire(subs.death, p, pending);
+            // A `Die` hit ends the trail at the surface.
+            let position = stopped.unwrap_or(p.position);
+            trails.push(trail_config, &Particle { position, ..*p });
+            fire(subs.death, p, inherit, pending);
         }
         alive
     });
+}
+
+fn fire(target: Option<u32>, p: &Particle, inherit: f32, pending: &mut Vec<SubEmitEvent>) {
+    if let Some(target) = target {
+        pending.push(SubEmitEvent {
+            target,
+            position: p.position,
+            velocity: p.velocity * inherit,
+        });
+    }
 }
 
 struct Hit {

@@ -52,7 +52,7 @@ pub use particle::{
     AreaTable, AttractForce, BirthSource, CollisionResponse, DepthCollision, EmitFrom, EmitMode,
     EmitShape, Flipbook, ForceField, LifetimeForce, NoiseForce, Particle, ParticleBlend,
     ParticleEmitterComponent, ParticleForces, ParticleLights, ParticleRender, ParticleRenderMode,
-    ParticleSimulation, SimulationSpace, SubEmitTrigger, SubEmitters, VortexForce,
+    ParticleSimulation, ParticleTrails, SimulationSpace, SubEmitTrigger, SubEmitters, VortexForce,
 };
 pub use physics::character_controller::CharacterControllerComponent;
 pub use physics::collider::{
