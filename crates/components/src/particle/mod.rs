@@ -11,7 +11,7 @@ mod sub_emitter;
 mod surface;
 mod trails;
 
-pub use depth_collision::DepthCollision;
+pub use depth_collision::{CollisionSource, DepthCollision};
 pub use forces::{
     AttractForce, ForceField, LifetimeForce, NoiseForce, ParticleForces, VortexForce,
     NOISE_MAX_COORD, NOISE_MAX_OCTAVES, ON_AXIS,
@@ -59,7 +59,7 @@ pub struct ParticleEmitterComponent {
     pub active: bool,
     pub emit_mode: EmitMode,
     pub blend: ParticleBlend,
-    /// `Cpu`: with the physics world; `Gpu`: what the camera sees.
+    /// `Cpu`: with the physics world; `Gpu`: with what `collision_source` names.
     pub collision: CollisionResponse,
     #[serde(default)]
     pub texture: Option<MapRef>,
@@ -119,6 +119,8 @@ pub struct ParticleEmitterComponent {
     pub lights: ParticleLights,
     #[serde(default)]
     pub depth_collision: DepthCollision,
+    #[serde(default)]
+    pub collision_source: CollisionSource,
 
     #[serde(skip)]
     pub runtime: EmitterRuntime,
@@ -168,6 +170,7 @@ impl Default for ParticleEmitterComponent {
             trails: ParticleTrails::default(),
             lights: ParticleLights::default(),
             depth_collision: DepthCollision::default(),
+            collision_source: CollisionSource::default(),
             runtime: EmitterRuntime::default(),
         }
     }

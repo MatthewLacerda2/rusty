@@ -9,7 +9,8 @@ use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _
 use crate::gpu::DEPTH_FORMAT;
 use crate::motion::{shifted_view, HistoryKey};
 use crate::{PixelSize, RenderView, Renderer};
-use rusty_components::CollisionResponse;
+use rusty_components::particle::CollisionSource;
+use rusty_components::{CollisionResponse, ParticleEmitterComponent};
 use rusty_scene::Scene;
 
 /// `lighting::screen_space::View`.
@@ -113,24 +114,35 @@ pub(crate) fn none(device: &wgpu::Device, layout: &wgpu::BindGroupLayout) -> wgp
     target(device, layout, size).group
 }
 
+/// An emitter whose particles meet something on the GPU.
+pub(super) fn responds(e: &ParticleEmitterComponent) -> bool {
+    e.on_gpu() && e.runtime.initialized && e.collision != CollisionResponse::None
+}
+
 pub(crate) fn collides(scene: &Scene) -> bool {
+    any_colliding(scene, |_| true)
+}
+
+fn any_colliding(scene: &Scene, also: impl Fn(&ParticleEmitterComponent) -> bool) -> bool {
     scene.world.ids_with_particles().into_iter().any(|id| {
-        scene.world.particles(id).is_some_and(|e| {
-            e.on_gpu() && e.runtime.initialized && e.collision != CollisionResponse::None
-        })
+        let emitter = scene.world.particles(id);
+        emitter.is_some_and(|e| responds(&e) && also(&e))
     })
 }
 
 impl Renderer {
     /// Last frame's depth, unless the view was resized or cut since; while an emitter
-    /// collides, asks for this frame's too.
+    /// collides with it, asks for this frame's too. `traced`: the ray tree is to be had, so
+    /// a `Static` emitter reads no depth.
     pub(crate) fn take_particle_depth(
         &mut self,
         view: &mut RenderView,
         scene: &Scene,
-        base: Option<u32>,
+        (base, traced): (Option<u32>, bool),
     ) -> Option<wgpu::BindGroup> {
-        let wanted = collides(scene);
+        let wanted = any_colliding(scene, |e| {
+            !traced || e.collision_source == CollisionSource::Depth
+        });
         if !wanted {
             view.particle_depth = None;
             return None;

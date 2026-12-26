@@ -27,8 +27,7 @@ struct GpuParticle {
 struct GpuBirth {
     particle: GpuParticle,
     slot: u32,
-    // Padded to the Rust record's 16 bytes (a vec2 pad would align to 8 and
-    // make the record 96 bytes).
+    // Pads to 16 bytes; a vec2 would make the record 96.
     @size(12) jumped: f32,
 };
 
@@ -56,8 +55,14 @@ struct GpuEmitter {
     unframe: mat4x4<f32>,
 };
 
+// The ray tree takes group 3.
+#ifdef STATIC_RAYS
+@group(0) @binding(1) var<uniform> gpu_emitter: GpuEmitter;
+@group(0) @binding(3) var<storage, read> gpu_lut: array<vec4<f32>>;
+#else
 @group(3) @binding(1) var<uniform> gpu_emitter: GpuEmitter;
 @group(3) @binding(3) var<storage, read> gpu_lut: array<vec4<f32>>;
+#endif
 
 // Normalised life in [0, 1], as `Particle::life_t`.
 fn life_t(p: GpuParticle) -> f32 {

@@ -4,6 +4,9 @@
 mod events;
 mod hits;
 mod ortho;
+mod slopes;
+mod traced;
+mod two_sided;
 
 use glam::{Quat, Vec3};
 

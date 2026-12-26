@@ -166,6 +166,7 @@ impl super::ParticleEmitterComponent {
             trails,
             lights,
             depth_collision,
+            collision_source,
         )
     }
 }

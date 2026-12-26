@@ -87,6 +87,7 @@ pub const MODULES: &[&str] = &[
     "rt/tree.wgsl",
     "rt/query.wgsl",
     "rt/trace.wgsl",
+    "particles/ray_hit.wgsl",
     "rt/shade.wgsl",
     "rt/bake_cut.wgsl",
     "rt/bake_paint.wgsl",

@@ -6,7 +6,8 @@ use crate::gpu::textures::TextureKind;
 use crate::passes::shadows::Casting;
 use crate::MeshId;
 use rusty_asset::MapRef;
-use rusty_components::{Entity, Ssr, SsrTracing};
+use rusty_components::particle::CollisionSource;
+use rusty_components::{CollisionResponse, Entity, Ssr, SsrTracing};
 use rusty_core::settings::quality::EffectQuality;
 use rusty_scene::serialize::SceneData;
 
@@ -15,8 +16,7 @@ pub(super) enum Item {
     Mesh(usize),
     Texture(MapRef, TextureKind),
     Lightmaps,
-    /// A mesh's ray tree, when SSR (*Mixed*) or the cache traces rays: its first traced frame
-    /// takes it instead of building it.
+    /// A mesh's ray tree, when anything traces rays: built before the first traced frame.
     RayMesh(usize),
     RayShape(String),
     Shader(String),
@@ -81,12 +81,13 @@ pub(super) fn items(data: &SceneData) -> Vec<Item> {
     items
 }
 
-/// A piece has no volume to say rays run.
-pub(super) fn joins_traced(items: &mut Vec<Item>, data: &SceneData) {
-    let planned = |i: &Item| matches!(i, Item::RayMesh(_) | Item::RayShape(_));
-    if !items.iter().any(planned) {
-        items.extend(hit_meshes(data, true));
-    }
+/// A piece has no volume to say rays run. Without `moving`, statics only.
+pub(super) fn joins_traced(items: &mut Vec<Item>, data: &SceneData, moving: bool) {
+    let missing: Vec<Item> = hit_meshes(data, moving)
+        .into_iter()
+        .filter(|i| !items.contains(i))
+        .collect();
+    items.extend(missing);
 }
 
 pub(super) fn shaders(items: &[Item]) -> impl Iterator<Item = String> + '_ {
@@ -143,7 +144,13 @@ fn ray_meshes(data: &SceneData) -> Vec<Item> {
         .filter(|s| s.active && s.tracing == SsrTracing::Mixed)
         .collect();
     let caches = volumes().any(|v| v.surface_cache.active);
-    if tracing.is_empty() && !caches {
+    let emitted = data.entities.iter().filter_map(|e| e.particles.as_ref());
+    let particles = emitted.into_iter().any(|p| {
+        p.on_gpu()
+            && p.collision != CollisionResponse::None
+            && p.collision_source == CollisionSource::Static
+    });
+    if tracing.is_empty() && !caches && !particles {
         return Vec::new();
     }
     let hits = |s: &&Ssr| s.quality != EffectQuality::Custom || s.trace_dynamic_objects;

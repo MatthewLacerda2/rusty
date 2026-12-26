@@ -1,18 +1,30 @@
 // A GPU emitter's update. Each step in the uploaded window takes its own `dt`, so on one adapter a
 // run draws the same particles whatever the frame rate, save a moving `World` emitter's placed
 // forces; older steps are one closed-form `jump`. A step is
-// `app::systems::particles::integrate_and_collide`, colliding with what the camera saw, not
-// the physics world (`jump` leaves forces and collision out). Its CPU twin, which changes
+// `app::systems::particles::integrate_and_collide`, colliding with what the camera saw (or,
+// under `STATIC_RAYS`, with the static geometry's ray tree), not the physics world (`jump`
+// leaves forces and collision out). Its CPU twin, which changes
 // with it and leaves collision out, is `render::passes::particles::gpu::twin`.
 #import particles::gpu::{GpuParticle, GpuBirth, EMPTY, gpu_emitter, life_t, lut_at}
 #import particles::forces::force_at
 #import particles::collide::respond
+#ifdef STATIC_RAYS
+#import particles::ray_hit::ray_hit
+#else
 #import particles::depth_hit::depth_hit
+#endif
 
+#ifdef STATIC_RAYS
+@group(0) @binding(2) var<storage, read_write> particles: array<GpuParticle>;
+@group(0) @binding(4) var<storage, read> dts: array<vec2<f32>>;
+#else
 @group(3) @binding(2) var<storage, read_write> particles: array<GpuParticle>;
 @group(3) @binding(4) var<storage, read> dts: array<vec2<f32>>;
 @group(3) @binding(5) var<storage, read> births: array<GpuBirth>;
+#endif
 
+// Births trace nothing: the plain module holds their one pipeline.
+#ifndef STATIC_RAYS
 @compute @workgroup_size(64)
 fn cs_birth(@builtin(global_invocation_id) id: vec3<u32>) {
     if (id.x >= gpu_emitter.counts.x) {
@@ -29,6 +41,7 @@ fn cs_birth(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     particles[b.slot] = p;
 }
+#endif
 
 // `age < lifetime` failing, a NaN lifetime included, as on the CPU.
 fn is_dead(p: GpuParticle) -> bool {
@@ -97,9 +110,13 @@ fn cs_step(@builtin(global_invocation_id) id: vec3<u32>) {
         if (gpu_emitter.hit.x > 0.0) {
             let start = (gpu_emitter.frame * vec4<f32>(before, 1.0)).xyz;
             let end = (gpu_emitter.frame * vec4<f32>(p.position, 1.0)).xyz;
+#ifdef STATIC_RAYS
+            let hit = ray_hit(start, end);
+#else
             let hit = depth_hit(start, end, gpu_emitter.hit.z);
+#endif
             if (hit.found) {
-                respond(&p, hit, start, end);
+                respond(&p, hit);
             }
         }
         p.next = select(p.next + 1u, EMPTY, is_dead(p));
