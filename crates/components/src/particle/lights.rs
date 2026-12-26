@@ -45,6 +45,9 @@ pub struct ParticleLight {
 
 impl ParticleEmitterComponent {
     pub(super) fn light_carriers(&self) -> u32 {
+        if !self.lights.enabled {
+            return 0;
+        }
         let carriers = self.runtime.particles.iter().filter(|p| p.light);
         carriers.count() as u32
     }
@@ -57,9 +60,13 @@ impl ParticleEmitterComponent {
     /// Oldest first, at most `max_lights`; none on `Gpu`, or from a faded or empty carrier.
     pub fn particle_lights(&self) -> impl Iterator<Item = ParticleLight> + '_ {
         let on = self.lights.enabled && !self.on_gpu();
-        let carriers = self.runtime.particles.iter().filter(move |p| on && p.light);
+        let carriers = self.runtime.particles.iter().filter(|p| p.light);
         carriers
-            .take(self.lights.max_lights as usize)
+            .take(if on {
+                self.lights.max_lights as usize
+            } else {
+                0
+            })
             .filter_map(|p| self.light_of(p))
     }
 

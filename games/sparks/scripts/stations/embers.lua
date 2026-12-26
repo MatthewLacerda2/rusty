@@ -9,7 +9,7 @@ function Embers.build(kit)
         size = { min = 0.05, max = 0.07 },
         color = { min = { 1, 0.35, 0.05, 1 }, max = { 1, 0.65, 0.2, 1 } },
     })
-    Particles.SetLights(motes, kit.lights > 0, { max_lights = kit.lights, range = 30, intensity = 2 })
+    Particles.SetLights(motes, kit.lights > 0, { max_lights = kit.lights, range = 15, intensity = 3 })
 end
 
 return Embers

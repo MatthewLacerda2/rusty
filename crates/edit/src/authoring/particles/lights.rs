@@ -39,4 +39,23 @@ mod tests {
         assert_eq!((got.ratio, got.max_lights), (1.0, PARTICLE_LIGHTS_MAX));
         assert_eq!((got.intensity, got.range), (0.0, 0.0));
     }
+
+    #[test]
+    fn a_gpu_emitter_is_told_its_lights_do_nothing() {
+        let mut p = ParticleEmitterComponent {
+            simulation: rusty_components::ParticleSimulation::Gpu,
+            ..Default::default()
+        };
+        let told = |p: &ParticleEmitterComponent| {
+            let lines = crate::authoring::particles::gpu_warnings(p);
+            lines.iter().any(|l| l.starts_with("particle lights"))
+        };
+        assert!(!told(&p));
+        let on = ParticleLights {
+            enabled: true,
+            ..p.lights
+        };
+        set_lights(&mut p, on);
+        assert!(told(&p));
+    }
 }

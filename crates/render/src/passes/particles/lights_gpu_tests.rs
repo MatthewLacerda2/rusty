@@ -76,3 +76,41 @@ fn gpu_a_particle_lights_the_floor_in_its_colour_and_the_light_goes_with_it() {
         "and left: {left_behind}"
     );
 }
+
+#[test]
+fn gpu_a_lit_particle_is_lit_by_its_own_emitters_light() {
+    let Some(mut renderer) = crate::test_gpu::headless_or_skip(W, H) else {
+        return;
+    };
+    let mut puff_under = |enabled| {
+        let mut scene = scene(Vec3::new(1.5, 0.5, 0.0), enabled);
+        let id = scene.find_entity_by_name("Glow").expect("the emitter");
+        {
+            let mut emitter = scene.world.particles_mut(id).expect("its component");
+            emitter.render.lit = true;
+            let puff = Particle::at(Vec3::new(0.0, 1.0, 0.0), 2.0, [1.0; 4], 99.0);
+            emitter.runtime.particles.push(puff);
+        }
+        // Read through the puff's middle, half a metre from the floor point under it.
+        floor_at(&mut renderer, &scene, -0.5)
+    };
+    let ([_, lit, _], [_, dark, _]) = (puff_under(true), puff_under(false));
+    assert!(lit > dark.saturating_add(20), "lit: {lit} against {dark}");
+}
+
+#[test]
+fn a_bakes_capture_gathers_no_particle_light() {
+    let scene = scene(Vec3::ZERO, true);
+    assert_eq!(particle_lights(&scene, false).len(), 1);
+    assert!(particle_lights(&scene, true).is_empty());
+}
+
+#[test]
+fn gpu_the_shadow_atlas_and_the_surface_cache_are_staged_no_particle_light() {
+    let Some(mut renderer) = crate::test_gpu::headless_or_skip(W, H) else {
+        return;
+    };
+    floor_at(&mut renderer, &scene(Vec3::ZERO, true), 0.0);
+    assert_eq!(renderer.frame_counters.lights_visible, 1);
+    assert!(renderer.clusters.staged().is_empty());
+}
