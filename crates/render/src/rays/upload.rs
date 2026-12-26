@@ -81,7 +81,10 @@ impl Renderer {
             Top::Movers => &tree.moving.placed,
         };
         let meshes = (&mut tree.meshes, &others as _);
-        let grown = tree.gpu.as_mut()?.place(gpu, meshes, (which, placed));
+        let held = tree.gpu.as_mut()?;
+        let grown = held.place(gpu, meshes, (which, placed));
+        // The statics' headers walk no mover.
+        held.moving_written |= tree.moving.placed.is_empty();
         if grown.is_none() {
             if let Err(refused) = tree.fits(gpu.0, self.ray_path()) {
                 self.refuse(tree, refused, id);

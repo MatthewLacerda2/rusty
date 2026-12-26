@@ -73,6 +73,11 @@ fn gpu_a_warm_up_builds_only_what_no_scene_s_buffers_can_give_the_next() {
         // As when the old scene is let go of, with the copies on their way.
         r.retained.scene_mut(world.id()).unwrap().rays = Default::default();
         step(r, &next);
+        // A piece of meshes the World holds.
+        warmed(r, &kit());
+        let id = next.world.ids_with_mesh()[0];
+        next.world.transform_mut(id).unwrap().position.y -= 0.1;
+        step(r, &next);
         assert!(r.retained.ray_meshes.trees.is_empty(), "none left over");
     });
 }
@@ -92,7 +97,6 @@ fn gpu_a_warm_up_builds_a_held_mesh_at_a_new_revision() {
     assert_eq!(from(&r, &plane(&next)), None, "not the old revision's");
 }
 
-/// A piece that leaves while one that shares its mesh loads.
 #[test]
 fn gpu_a_mesh_a_warm_up_counts_on_stays_when_all_that_drew_it_left() {
     let Some(mut r) = crate::test_gpu::headless_or_skip(8, 8) else {

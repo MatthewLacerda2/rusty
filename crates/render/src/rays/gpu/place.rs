@@ -83,10 +83,8 @@ impl GpuTree {
                     first: end.instance,
                 };
                 write(&self.header, &self.header_value);
-                self.moving_written = self.still;
-                if self.still {
-                    write(&self.moving_header, &self.header_value);
-                }
+                write(&self.moving_header, &self.header_value);
+                self.moving_written = false;
             }
             Top::Movers => {
                 let header = Header {
@@ -95,7 +93,7 @@ impl GpuTree {
                     ..self.header_value
                 };
                 write(&self.moving_header, &header);
-                (self.moving_written, self.still) = (true, root == NONE);
+                self.moving_written = true;
             }
         }
     }

@@ -45,8 +45,6 @@ pub(super) struct GpuTree {
     /// The moving top's first instance and face.
     after: Bases,
     pub(super) moving_written: bool,
-    /// The moving top holds nothing.
-    still: bool,
     path: Path,
     built: bool,
     pub(super) hardware: Option<Structures>,
@@ -216,7 +214,6 @@ impl GpuTree {
             tops: [(0, 0); 2],
             after: Bases::default(),
             moving_written: true,
-            still: true,
             path,
             built: false,
             hardware,
