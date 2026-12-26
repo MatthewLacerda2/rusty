@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from bench import ahead, built, gpu_tree, refuse, trees
+from bench import ahead, built, gpu_tree, refuse, space, trees
 from merging.watch import lock as flock
 from tests.bench.test_stress_flow import Fake, bench_ab
 
@@ -100,14 +100,14 @@ class BesideTestGpu(unittest.TestCase):
     def test_test_gpu_starts_beside_a_build_and_not_beside_a_timed_run(self):
         handle = self.hold(self.root / refuse.LOCK)
         self.assertIn("bench-ab", gpu_tree.bench_refusal(self.root))
-        ahead.mark(handle)
+        ahead.mark(handle, 7)
         self.assertIsNone(gpu_tree.bench_refusal(self.root))
 
     def test_short_of_memory_it_refuses_beside_a_test_run(self):
         self.hold(self.root / ".git" / gpu_tree.LOCK)
         meminfo = self.root / "meminfo"
         meminfo.write_text("MemAvailable: 1048576 kB\n")
-        with mock.patch.object(ahead, "MEMINFO", meminfo), self.assertRaises(SystemExit) as stop:
+        with mock.patch.object(space, "MEMINFO", meminfo), self.assertRaises(SystemExit) as stop:
             bench_ab.settled(1, bench_ab.Gate(True), self.root, True)
         self.assertIn("1.0 GiB of memory", str(stop.exception.code))
 

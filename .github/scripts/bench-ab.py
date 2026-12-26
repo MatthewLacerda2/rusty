@@ -213,14 +213,14 @@ def main(argv) -> int:
         sys.exit(f"bench-ab: no project at {project}")
     bins = ((trees.BENCH,) if project else ()) + ((trees.PLAY,) if a.stress else ())
     if a.build:  # built ahead for whatever the timed run asks
-        bins = (trees.BENCH, trees.PLAY)
+        bins = trees.BUILT
     jobs = ahead.jobs() if a.build else None
     me, gate = os.getpid(), Gate(a.force)
     root = trees.main_checkout()
     held, said = refuse.hold(root / refuse.LOCK)
     gate.check(said)
     if a.build and held is not None:
-        ahead.mark(held)
+        ahead.mark(held, a.pr)
     locked: list[Path] = []
     pr_tree, pr_sha = trees.path(root, trees.pr_tree(a.pr)), None
     try:

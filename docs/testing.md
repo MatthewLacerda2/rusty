@@ -1901,7 +1901,8 @@ tree notes in its `target/` the commits it was built from (`bench/built.py`; a m
 PR head rebuilds its tree only, a moved `main` both). Nothing is timed, so **it may
 run beside `make test-gpu PR=`**, whose tests do not depend on speed: it takes half
 the cores, and beside a live test run it refuses without 8 GiB of memory available
-or room on the disk for that run's build too. No timed run starts while it builds.
+or room on the disk for that run's build too; a `test-gpu` started while it builds asks
+the same of it. No timed run starts while it builds.
 
 **Why three legs.** Not every row repeats. On a desktop the GPU rows, the memory
 rows and the op counters repeat to under 1% between two takes of one binary; the
@@ -2013,7 +2014,9 @@ in two samples in a row while a leg runs (one as it starts, one every 2 s, one a
 it ends; a formatter gone in a second is not enough) marks it: the leg is timed
 again, once, and the table's header says which leg, what ran beside it and whether
 the second timing was quiet. On the stress yard it is the disturbed run that is
-taken again. Under `FORCE=1` nothing is timed again; the header says which legs
+taken again. When the second timing is refused (the build outlasts the wait), the
+first one stands and the header says it was disturbed and could not be timed again.
+Under `FORCE=1` nothing is timed again; the header says which legs
 had a build beside them.
 
 Each leg runs in a memory-capped scope of its own on Linux (`systemd-run --user
@@ -2042,7 +2045,8 @@ A conflict refuses, saying to update the branch. **Two runs never share the tree
 a second `make test-gpu PR=` refuses at once, naming the first's PID and PR; the
 tests run as a child that inherits the lock, so it stays held until they end even if
 the parent is killed. Any live `make bench-ab` (whatever PR) refuses the run too, its `BUILD=1`
-apart: a build beside timed legs spoils them. **The disk is checked** after the fetch and the
+apart: a build beside timed legs spoils them. Beside a live `BUILD=1` the run also asks for
+8 GiB of memory available and counts on the disk what that build still has to write. **The disk is checked** after the fetch and the
 merge commit, before the checkout (so a wrong number, no network or a conflict costs
 nothing): the `dev` test build's figure (`space.NEEDS`) less what an unfinished run
 left built, refusing naming `make reclaim` and the largest trees.

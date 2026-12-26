@@ -73,13 +73,26 @@ CLOCK = time.monotonic
 SLEEP = time.sleep
 
 
-# The word the timed-run lock's file carries after the PID while a `BUILD=1` holds it.
+# The word that ends the timed-run lock's file while a `BUILD=1` holds it.
 BUILDS = "build"
+
+
+def build_mark(pid: int, pr: int) -> str:
+    """What the timed-run lock's file says while `pid`'s `BUILD=1` of PR `pr` holds it."""
+    return f"{pid} #{pr} {BUILDS}"
+
+
+def built_pr(holder: str | None) -> int | None:
+    """The PR a `BUILD=1` holding the lock builds, `None` for any other holder or none."""
+    words = (holder or "").split()
+    if len(words) != 3 or words[2] != BUILDS or not words[1][1:].isdigit():
+        return None
+    return int(words[1][1:])
 
 
 def only_builds(holder: str) -> bool:
     """Whether the timed-run lock's holder, as its file says it, is a `BUILD=1`, which times
-    nothing (`ahead.mark`, #3131): what `make test-gpu` may run beside."""
+    nothing (`build_mark`, #3131): what `make test-gpu` may run beside."""
     return holder.endswith(f" {BUILDS}")
 
 

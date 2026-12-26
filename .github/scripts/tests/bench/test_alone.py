@@ -79,6 +79,46 @@ class Disturbed(unittest.TestCase):
         self.assertEqual(refuse.compilers(ps, 0), ["cargo (PID 3)", "cargo-nextest (PID 4)", "rustc (PID 5)"])
 
 
+class RefusedAgain(unittest.TestCase):
+    """The second attempt is refused (the build outlasts the wait): the first one stands."""
+
+    def run_one(self, run, plan):
+        machine, asks = alone.Alone(None, lambda: [], lambda line: None), []
+
+        def before_each(leg):
+            asks.append(leg.name)
+            return "a build runs on the machine\nmore" if len(asks) > 1 else None
+
+        with mock.patch.object(alone, "watched", lambda go, find: (go(), RUSTC)):
+            done = run(plan, before_each, machine)
+        self.assertEqual(len(asks), 2, "asked before the second attempt")
+        self.assertEqual(done, [(plan[0], 0)])
+        self.assertEqual(len(machine.notes), 1)
+        self.assertIn("could not be timed again (a build runs on the machine)", machine.notes[0])
+
+    def writes(self, out: Path):
+        def runner(argv):
+            out.mkdir(parents=True)
+            (out / "report").write_text("x")
+            return 0
+        return runner
+
+    def test_a_scenes_leg_keeps_its_first_result(self):
+        root = Path(tempfile.mkdtemp())
+        plan = legs.plan(Path("/main"), Path("/pr"), root)[2:]
+        self.run_one(lambda plan, before, timing: legs.run(plan, legs.Ask(root), [], self.writes(plan[0].out),
+                                                           before, timing), plan)
+        self.assertTrue((plan[0].out / "report").exists())
+
+    def test_the_yard_keeps_its_first_result(self):
+        root = Path(tempfile.mkdtemp())
+        tree = (root, root / "play")
+        plan = stress.plan(tree, tree, root, 1)[2:]
+        self.run_one(lambda plan, before, timing: stress.run(plan, [], self.writes(plan[0].runs[0]),
+                                                             before, timing), plan)
+        self.assertTrue((plan[0].runs[0] / "report").exists())
+
+
 class Legs(unittest.TestCase):
     def twice(self, what, before, go):
         go()

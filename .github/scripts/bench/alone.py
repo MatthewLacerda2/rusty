@@ -60,13 +60,18 @@ class Alone:
 
     def __call__(self, what: str, before, go) -> tuple[str | None, int | None]:
         """`(None, code)` once `go()` has timed `what`, or `(refusal, None)` when `before()`
-        refuses (asked with the leg lock held, before each attempt)."""
+        refuses the first attempt (asked with the leg lock held, before each); a refused
+        second attempt leaves the first standing, noted."""
         first: list[str] = []
         while True:
             with timed.leg(self.common, self.say, refuse.LIMIT):
                 said = before()
-                if said:
+                if said and not first:
                     return said, None
+                if said:  # the first attempt exited 0 and its reports are on disk: it stands
+                    self.note(first, what, f"could not be timed again ({said.splitlines()[0]}), "
+                                           "so its numbers are not to be trusted")
+                    return None, 0
                 code, seen = watched(go, self.find)
             if code != 0:
                 return None, code

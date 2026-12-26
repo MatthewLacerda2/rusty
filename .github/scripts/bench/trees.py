@@ -250,6 +250,8 @@ def build_env(env=None) -> dict:
 
 BUILD = ["cargo", "build", "--release", "--locked", "--quiet", "--features", "dev"]
 BENCH, PLAY = "bench-scenes", "play"  # the scenes' bench; the stress yard's (`STRESS=1`, `bench/stress.py`)
+# Every binary a timed run could want: what `BUILD=1` builds (#3131).
+BUILT = (BENCH, PLAY)
 
 
 def binary(tree: Path, name: str) -> Path:
