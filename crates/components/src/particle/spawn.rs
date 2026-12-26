@@ -74,6 +74,7 @@ impl ParticleEmitterComponent {
             axis,
             turn: self.birth_turn(frame),
             custom: [0.0; 4],
+            trail: Default::default(),
         }
     }
 

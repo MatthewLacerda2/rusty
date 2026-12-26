@@ -1,11 +1,13 @@
 mod forces;
 mod render;
 mod simulation;
+mod trails;
 
 pub use forces::*;
 pub use render::*;
 use simulation::Dishonoured;
 pub use simulation::{commit, draft, gpu_warnings, set_simulation, switch_simulation};
+pub use trails::set_trails;
 
 use glam::Vec3;
 

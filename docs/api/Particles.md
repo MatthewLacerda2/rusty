@@ -36,6 +36,7 @@ actually spawned (the `max_particles` cap may swallow some).
 | `Particles.SetForce` | `(id, x, y, z)` | — (a constant acceleration; *Forces*) |
 | `Particles.SetVortex` | `(id, strength, opts?)` | — (`opts`: `pull`, and the axis as `x`, `y`, `z`; *Forces*) |
 | `Particles.SetAttract` | `(id, strength, opts?)` | — (`opts`: the point as `x`, `y`, `z`, and `radius` ≥ 0; *Forces*) |
+| `Particles.SetTrails` | `(id, ratio, opts?)` | — (`ratio` clamped to `[0, 1]`, 0 = off; `opts`: `time` ≥ 0, `min_vertex_distance` ≥ 0; *Trails*) |
 | `Particles.SetSoft` | `(id, distance)` | — (world units, clamped ≥ 0; 0 = off) |
 | `Particles.SetLit` | `(id, lit)` | — |
 | `Particles.SetReactive` | `(id, name)` | — (`"Auto"`, `"Off"` or `"Full"`, any case; an unknown name is an error): the sprites' reactivity under TAA (`Graphics.md` → *TAA*, #1845); `Auto`, the default, from their alpha (Alpha) or what they add (Additive). Mesh particles take their material's |
@@ -120,6 +121,7 @@ particles are **visual only**; what it does not do:
 - fire the `death` or `collision` sub-emitter (warned too); the `birth` one
   fires, and a `Gpu` emitter can be any sub-emitter's target;
 - draw `"mesh"` particles: they draw as billboards (warned);
+- draw trails (warned);
 - let a script read or write its particles: `GetParticles`, `GetArrays` and
   `ForEach` see none, and `SetParticles` and `SetArrays` change nothing (one
   warning);
@@ -191,6 +193,31 @@ Particles.SetNoise(smoke, 1.5, { frequency = 0.8, scroll_speed = 0.3, octaves = 
 Particles.SetForce(smoke, 0.4, 0.8, 0)
 Particles.SetVortex(smoke, 2, { pull = 0.5 })
 Particles.SetAttract(smoke, 3, { y = 2, radius = 4 })
+```
+
+**Trails** (Unity's *Trails*, Niagara's *Ribbon Renderer*). A `ratio` of the
+particles (0, the default, is off; spread evenly over births, drawing nothing
+from the seeded stream) each draw a ribbon behind them. `time` (default 0.5) is
+how many seconds a point lives, `min_vertex_distance` (default 0.1) how far the
+particle moves before a new point starts, and `style` is a `Trail`'s (width and
+colour over the trail's length, 0 at the particle; texture, `texture_mode`,
+`blend`). Points are recorded on the fixed tick, after `LateUpdate`, so they
+follow a particle a script moves; a `SetParticles`, `ForEach` or `SetArrays`
+write keeps each trail with its particle. A trail holds at most 32 points,
+thinning from the oldest. It outlives its particle until its last point fades
+(`GetCount` counts particles only); at most `max_particles` fade at once, the
+oldest dropped, so at `ratio` 1 an emitter holds `2 × max_particles` trails.
+`Particles.Clear`, a switch to `"Gpu"` and Stop forget them; a `"Local"`
+emitter's points move with it; a floating-origin shift moves them with the
+particles. All of an emitter's trails are one draw. A `"Gpu"` emitter draws
+none (warned).
+`Component.Set(e, "Particles", { trails = { ... } })` and the inspector write the
+same fields and the style; `Component.Set` keeps what its table leaves out, and
+a misspelled key is an error.
+
+```lua with=sparks
+Particles.SetTrails(sparks, 1, { time = 0.3, min_vertex_distance = 0.05 })
+Component.Set(sparks, "Particles", { trails = { style = { blend = "Additive" } } })
 ```
 
 **Sub-emitters.** `trigger` is `"birth"`, `"death"` or `"collision"`; `target` is

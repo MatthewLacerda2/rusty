@@ -65,15 +65,17 @@ pub(super) enum Dishonoured {
     /// The sub-emitter fired at this trigger (death or collision): it never fires.
     SubEmitter(SubEmitTrigger),
     Mesh,
+    Trails,
     Cap,
 }
 
 impl Dishonoured {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Collision,
         Self::SubEmitter(SubEmitTrigger::Death),
         Self::SubEmitter(SubEmitTrigger::Collision),
         Self::Mesh,
+        Self::Trails,
         Self::Cap,
     ];
 
@@ -95,6 +97,9 @@ impl Dishonoured {
                 .map(|_| format!("the {} sub-emitter never fires on the GPU", trigger.name())),
             Self::Mesh => (p.render.mode == ParticleRenderMode::Mesh)
                 .then(|| "mesh particles are not drawn on the GPU: they draw as billboards".into()),
+            Self::Trails => {
+                (p.trails.ratio > 0.0).then(|| "trails are not drawn on the GPU: none are".into())
+            }
             Self::Cap => (p.max_particles > GPU_MAX_PARTICLES).then(|| {
                 format!(
                     "max_particles {} is above the GPU's cap: it holds {GPU_MAX_PARTICLES} \

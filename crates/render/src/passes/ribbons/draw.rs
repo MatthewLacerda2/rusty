@@ -189,12 +189,57 @@ fn collect(scene: &Scene, camera: &Camera) -> Ribbons {
         let points = line.world_positions(scene.world.local_to_world(id));
         draws.extend(out.push(&points, line.looping, &line.style, eye));
     }
+    for id in scene
+        .world
+        .ids_with_particles()
+        .into_iter()
+        .filter(|&id| visible(id))
+    {
+        let Some(emitter) = scene.world.particles(id) else {
+            continue;
+        };
+        if !emitter.on_gpu() {
+            let paths = emitter.runtime.trails.paths(&emitter.runtime.particles);
+            draws.extend(out.push_all(&paths, &emitter.trails.style, eye));
+        }
+    }
     back_to_front(&mut draws);
     out.draws = draws.into_iter().map(|(draw, _)| draw).collect();
     out
 }
 
 impl Ribbons {
+    /// One draw for all of `paths`: an emitter's trails share their style.
+    fn push_all(
+        &mut self,
+        paths: &[Vec<Vec3>],
+        style: &RibbonStyle,
+        (cam_pos, cam_fwd): (Vec3, Vec3),
+    ) -> Option<(RibbonDraw, f32)> {
+        let first = self.indices.len() as u32;
+        let (mut count, mut sum, mut points) = (0, Vec3::ZERO, 0);
+        for path in paths {
+            let (v, i) = (&mut self.vertices, &mut self.indices);
+            let added = strip::build(path, false, style, v, i);
+            if added > 0 {
+                count += added;
+                sum += path.iter().sum::<Vec3>();
+                points += path.len();
+            }
+        }
+        if count == 0 {
+            return None;
+        }
+        let draw = RibbonDraw {
+            blend: style.blend,
+            texture: style.texture.clone(),
+            first,
+            count,
+        };
+        let centroid = sum / points as f32;
+        Some((draw, view_depth(centroid, cam_pos, cam_fwd)))
+    }
+
     fn push(
         &mut self,
         points: &[Vec3],
