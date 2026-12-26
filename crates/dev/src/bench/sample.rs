@@ -31,6 +31,8 @@ pub(super) const SHOWN: [&str; 19] = [
 #[derive(Clone, Copy, Default)]
 pub(super) struct Speeds {
     pub(super) cpu: Option<f64>,
+    /// The CPU's speed across the draw ([`super::clock::DrawClock`]).
+    pub(super) draw: Option<f64>,
     pub(super) gpu: Option<f64>,
 }
 
@@ -59,7 +61,7 @@ pub(super) fn sample(
         }
     }
     if let Some((frame, wall)) = frame {
-        sample_render(samples, frame, wall.step_ms + wall.draw_ms, speed.gpu);
+        sample_render(samples, frame, wall.step_ms + wall.draw_ms, speed);
         let tick = stats.get("frame_ms").map_or(0.0, |s| s.last);
         samples.push("tick_outside_ms", wall.step_ms - tick);
         samples.push("draw_outside_ms", wall.draw_ms - frame.cpu_ms);
@@ -95,20 +97,18 @@ pub(super) fn sample_render(
     samples: &mut Samples,
     frame: &RenderedFrame,
     wall_ms: f64,
-    gpu_speed: Option<f64>,
+    speed: Speeds,
 ) {
-    samples.push("renderer_ms", frame.cpu_ms);
-    samples.push("wall_ms", wall_ms);
-    let (stages, parts) = stage_rows(&frame.stages);
-    push_parts(samples, "render", frame.cpu_ms, stages.iter().copied(), 1.0);
-    for &(stage, _) in &stages {
-        let of = parts
-            .iter()
-            .filter(|(p, _)| p.split_once('.').is_some_and(|(s, _)| s == stage));
-        let rows = of.map(|&(p, ms)| (format!("render.{p}"), ms));
-        samples.push_stage_parts(&format!("render.{stage}"), rows.collect::<Vec<_>>());
+    if let Some(draw) = speed.draw {
+        samples.push("renderer_ms", frame.cpu_ms * draw);
     }
-    if let (Some(gpu), Some(speed)) = (&frame.gpu, gpu_speed) {
+    samples.push("wall_ms", wall_ms);
+    if let Some(draw) = speed.draw {
+        push_stages(samples, frame, draw);
+        samples.push("renderer_raw_ms", frame.cpu_ms);
+        samples.push("renderer_clock_pct", draw * 100.0);
+    }
+    if let (Some(gpu), Some(speed)) = (&frame.gpu, speed.gpu) {
         samples.push("gpu_ms", gpu.total_ms() * speed);
         for pass in GpuPass::ALL {
             let ms = gpu.passes.iter().find(|(p, _)| *p == pass);
@@ -124,8 +124,27 @@ pub(super) fn sample_render(
     }
     for (key, value) in frame.counters.pairs() {
         if is_counter(key) {
-            push_counter(samples, key, value as f64);
+            push_counter(samples, key, value);
         }
+    }
+}
+
+/// `render.<stage>` and its parts, ms at the reference CPU clock.
+fn push_stages(samples: &mut Samples, frame: &RenderedFrame, draw: f64) {
+    let (stages, parts) = stage_rows(&frame.stages);
+    push_parts(
+        samples,
+        "render",
+        frame.cpu_ms,
+        stages.iter().copied(),
+        draw,
+    );
+    for &(stage, _) in &stages {
+        let of = parts
+            .iter()
+            .filter(|(p, _)| p.split_once('.').is_some_and(|(s, _)| s == stage));
+        let rows = of.map(|&(p, ms)| (format!("render.{p}"), ms * draw));
+        samples.push_stage_parts(&format!("render.{stage}"), rows.collect::<Vec<_>>());
     }
 }
 

@@ -115,6 +115,7 @@ fn gpu_bench_reports_frame_render_and_counter_rows() {
 
 fn rows_of(frame: &RenderedFrame) -> Vec<(String, f64)> {
     let speed = Speeds {
+        draw: Some(1.0),
         gpu: Some(1.0),
         ..Speeds::default()
     };
@@ -204,7 +205,7 @@ fn cpu_rows_fold_to_the_timed_tick() {
     let mut samples = Samples::default();
     let at_reference = Speeds {
         cpu: Some(1.0),
-        gpu: None,
+        ..Speeds::default()
     };
     sample(&mut samples, &stats, None, at_reference);
     let flush = samples.values("cpu.flush_bounds");

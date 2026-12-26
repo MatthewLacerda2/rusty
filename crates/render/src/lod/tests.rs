@@ -32,6 +32,11 @@ pub(super) fn camera() -> Camera {
     cam
 }
 
+fn height_in(cam: &Camera, scene: &Scene, group: u32) -> f32 {
+    let world = scene.world.local_to_world(group);
+    screen_height(2.0, cam.position, Lens::of(cam), world)
+}
+
 fn hidden(sel: &LodSelection) -> Vec<u32> {
     let mut ids: Vec<u32> = (101..104).filter(|&id| sel.hides(id)).collect();
     ids.sort_unstable();
@@ -41,7 +46,7 @@ fn hidden(sel: &LodSelection) -> Vec<u32> {
 #[test]
 fn screen_height_is_size_over_the_visible_height() {
     let (scene, group) = scene_with_group(4.0);
-    let h = screen_height(2.0, &camera(), scene.world.local_to_world(group));
+    let h = height_in(&camera(), &scene, group);
     assert!((h - 0.25).abs() < 1e-5, "2 m at 4 m under a 90° fov: {h}");
 }
 
@@ -98,10 +103,10 @@ fn an_orthographic_view_uses_the_held_half_height() {
     };
     let mut cam = camera();
     rusty_scene::camera::apply_lens(&mut cam, &ortho(5.0));
-    let h = screen_height(2.0, &cam, scene.world.local_to_world(group));
+    let h = height_in(&cam, &scene, group);
     assert!((h - 0.2).abs() < 1e-6, "2 m under a 5 m half-height: {h}");
     rusty_scene::camera::apply_lens(&mut cam, &ortho(0.0));
-    let h = screen_height(2.0, &cam, scene.world.local_to_world(group));
+    let h = height_in(&cam, &scene, group);
     assert_eq!(h, 2.0 / (2.0 * MIN_ORTHO_SIZE));
 }
 

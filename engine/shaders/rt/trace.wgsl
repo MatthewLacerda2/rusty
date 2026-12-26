@@ -5,7 +5,7 @@
 // queries (`rt::query`). The tests hold the three equal.
 
 #import rt::tree::{RtTri, RtNode, RtInstance, rt_header, rt_nodes, rt_tris, rt_uvs, rt_instances, rt_faces}
-#import rt::tree::{RT_NONE, RT_MORE, RT_FRONT, RT_BACK, RT_STANDS_IN, RT_RECORD_SHIFT, RT_COLOR_SHIFT, RT_LOW}
+#import rt::tree::{RT_NONE, RT_MORE, RT_CASTS_NONE, RT_UNSEEN, RT_RUNS, RT_FRONT, RT_BACK, RT_STANDS_IN, RT_RECORD_SHIFT, RT_COLOR_SHIFT, RT_LOW}
 #ifdef HARDWARE_RAYS
 #import rt::query::rt_query
 #endif
@@ -87,9 +87,10 @@ fn rt_local(inst: RtInstance, o: vec3<f32>, d: vec3<f32>) -> RtRay {
 
 // Both levels of both tops in one loop over one stack: an instance's entries sit above
 // `base`, popped down to it the ray is back in world space. The moving root waits at
-// the bottom. A popped node is tested again.
+// the bottom. A popped node is tested again. `any`: a shadow ray.
 fn rt_walk(o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
     var hit = Hit(t_max, RT_NONE, RT_NONE, vec2<f32>(0.0), RT_NONE);
+    let passes = select(RT_UNSEEN, RT_CASTS_NONE, any);
     let world = rt_ray(o, d);
     var ray = world;
     var stack: array<u32, RT_STACK>;
@@ -125,6 +126,10 @@ fn rt_walk(o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
                     stack[sp] = (inst + 1u) | RT_ENTER;
                     sp += 1u;
                 }
+                if (at.runs & passes) != 0u {
+                    inst = RT_NONE;
+                    continue;
+                }
                 base = sp;
                 ray = rt_local(at, o, d);
                 e = at.root;
@@ -159,7 +164,7 @@ fn rt_walk(o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
                 sp += 1u;
             }
         } else {
-            let runs = at.runs & ~RT_MORE;
+            let runs = at.runs & RT_RUNS;
             for (var k = n.first; k < n.first + n.count; k++) {
                 let tri = rt_tris[k];
                 let run = tri.word_a & RT_LOW;
@@ -178,12 +183,13 @@ fn rt_walk(o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> Hit {
 }
 #endif
 
-// The closest surface along `dir` before `t_max` (world units of `dir`'s length).
+// The closest surface along `dir` before `t_max` (world units of `dir`'s length), no
+// `"ShadowsOnly"` one.
 fn trace_closest(origin: vec3<f32>, dir: vec3<f32>, t_max: f32) -> Hit {
     return rt_walk(origin, dir, t_max, false);
 }
 
-// A shadow ray.
+// A shadow ray: a mesh whose Cast Shadows is `"Off"` stops none.
 fn trace_any(origin: vec3<f32>, dir: vec3<f32>, t_max: f32) -> bool {
     return rt_walk(origin, dir, t_max, true).tri != RT_NONE;
 }

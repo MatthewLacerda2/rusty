@@ -436,4 +436,7 @@ debug = "line-tables-only"
 # space (the determinism rule). What changed and why: `vendor/lua-src/PATCH.md`.
 [patch.crates-io]
 lua-src = { path = "vendor/lua-src" }
+# wgpu's core, so a top ray structure lists each mesh's structure once, not once an instance:
+# a submit walked them all. wgpu 31 has it. What changed and why: `vendor/wgpu-core/PATCH.md`.
+wgpu-core = { path = "vendor/wgpu-core" }
 

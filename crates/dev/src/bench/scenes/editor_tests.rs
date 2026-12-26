@@ -19,6 +19,7 @@ pub(super) fn round(ui_ms: [f64; 2], enter: [f64; 2]) -> EditorRound {
         let drawn = Drawn {
             frame,
             view: (1306, 963),
+            draw: Some(0.5),
         };
         meter.frame(ui(ui_ms[run]), Some(&drawn), None, 1.0);
         meter.frame(ui(ui_ms[run]), None, None, 1.0);
@@ -40,8 +41,9 @@ fn the_meter_folds_each_runs_frames_and_singles_into_rows_with_their_spread() {
     assert_eq!((ui_ms.avg, ui_ms.lo, ui_ms.hi), (3.0, 2.0, 4.0));
     assert_eq!(row(&round, "editor.edit_ms").avg, 1.5, "a row of its own");
     assert_eq!(row(&round, "editor.cpu_clock_pct").avg, 100.0);
-    assert_eq!(row(&round, "editor.render.handles").avg, 0.2);
-    assert_eq!(row(&round, "editor.renderer_ms").avg, 0.5);
+    assert_eq!(row(&round, "editor.render.handles").avg, 0.1);
+    assert_eq!(row(&round, "editor.renderer_ms").avg, 0.25);
+    assert_eq!(row(&round, "editor.renderer_raw_ms").avg, 0.5);
     let view = VIEW_ROWS.map(|m| row(&round, m));
     assert_eq!(
         view.map(|r| (r.avg, r.lo, r.hi, r.quiet)),
@@ -130,6 +132,7 @@ fn the_round_carries_the_scene_views_counters() {
     let drawn = Drawn {
         frame,
         view: (8, 8),
+        draw: Some(1.0),
     };
     meter.frame(ui(1.0), Some(&drawn), None, 1.0);
     meter.end_run();

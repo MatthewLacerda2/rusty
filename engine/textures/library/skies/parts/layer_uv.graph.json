@@ -1,0 +1,13 @@
+{
+  "size": [4096, 2048],
+  "params": {
+    "scale": {"type": "number", "default": 0.25, "min": 0.001, "max": 10},
+    "shift_x": {"type": "number", "default": 0, "min": -10, "max": 10},
+    "shift_z": {"type": "number", "default": 0, "min": -10, "max": 10}
+  },
+  "inputs": ["dir"],
+  "nodes": [
+    {"id": "uv", "op": "expression", "r": "a.r / (max(a.g, 0) + k4) * k1 + k2", "g": "a.b / (max(a.g, 0) + k4) * k1 + k3", "b": "0", "k1": {"param": "scale"}, "k2": {"param": "shift_x"}, "k3": {"param": "shift_z"}, "k4": 0.09, "inputs": ["dir"]}
+  ],
+  "output": "uv"
+}

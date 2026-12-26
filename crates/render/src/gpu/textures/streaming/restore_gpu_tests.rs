@@ -81,10 +81,13 @@ fn gpu_a_restore_the_file_turns_down_is_given_up_not_asked_every_frame() {
     settle(&mut r, &scene, RES, &[&map]);
     assert_eq!(dropped(&r, &map), was, "turned down: kept as it was");
     assert!(r.gave_up_on(&map, &r.gpu_textures[&map]), "given up");
-    for _ in 0..5 {
+    let plans = r.streaming.work().plans;
+    for mb in 0..5 {
+        r.quality.texture_streaming.budget_mb = 100 + mb;
         draw(&mut r, &scene, RES);
         assert_eq!(r.streaming.pending(), 0, "never asked again");
     }
+    assert_eq!(r.streaming.work().plans, plans, "nor planned for");
 }
 
 #[test]

@@ -24,8 +24,9 @@ impl Change {
         self.warm_ms = self.warm_ms.max(ms);
     }
 
-    /// The frame that swapped the new scene in and drew it.
-    pub fn swap(&mut self, ms: f64, drawn: &RenderedFrame, stats: &FrameStats) {
+    /// The frame that swapped the new scene in and drew it, `draw` the CPU's speed across
+    /// its draw.
+    pub fn swap(&mut self, ms: f64, drawn: &RenderedFrame, draw: Option<f64>, stats: &FrameStats) {
         self.swap_ms = ms;
         // The load probe's steps, `load_ms` their sum.
         for (key, s) in stats.metrics.iter().filter(|(k, _)| k.starts_with("load_")) {
@@ -39,14 +40,18 @@ impl Change {
         let systems = stats.tick_systems.iter();
         self.split
             .extend(systems.map(|(name, ms)| row(&format!("cpu.{name}"), *ms)));
-        self.split.push(row("renderer_ms", drawn.cpu_ms));
-        let stages = drawn.stages.iter();
-        self.split
-            .extend(stages.map(|(stage, ms)| row(&format!("render.{stage}"), *ms)));
+        if let Some(draw) = draw {
+            self.split.push(row("renderer_ms", drawn.cpu_ms * draw));
+            self.split.push(row("renderer_raw_ms", drawn.cpu_ms));
+            self.split.push(row("renderer_clock_pct", draw * 100.0));
+            let stages = drawn.stages.iter();
+            self.split
+                .extend(stages.map(|(stage, ms)| row(&format!("render.{stage}"), ms * draw)));
+        }
         let counters = drawn.counters.pairs().into_iter();
         let made = counters.filter(|(name, _)| MADE.contains(name));
         self.split
-            .extend(made.map(|(name, n)| row(&format!("count.{name}"), n as f64)));
+            .extend(made.map(|(name, n)| row(&format!("count.{name}"), n)));
     }
 
     pub fn after(&mut self, ms: f64) {

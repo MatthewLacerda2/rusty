@@ -1513,3 +1513,18 @@ during Play goes back on Stop, as every scene edit does.
   the ambient colour (or the gradient's colours), not the sky's: the sky's colours
   light nothing, as Unity's skybox lights nothing in those modes. In `Skybox` mode
   they are the light (clouds included, by their average brightness).
+
+### Skies from the library
+
+The engine ships four skies to bake and set (`Texture.md`, *Skies*). The sun or moon
+drawn in one agrees with a directional light rotated
+`Transform.SetRotation(light, -height, azimuth, 0)`, with the `sun_height` /
+`sun_azimuth` (`moon_…` at night) the sky was baked with. At the defaults, with
+`SetAmbientMode("Gradient")` and ambient intensity 1:
+
+| Sky | Light rotation | Light colour | Intensity | Ambient sky | Ambient equator | Ambient ground |
+|---|---|---|---|---|---|---|
+| `sky_morning` | `-12, 110, 0` | `1.00, 0.72, 0.45` | 1.0 | `0.22, 0.30, 0.45` | `0.30, 0.27, 0.24` | `0.10, 0.09, 0.08` |
+| `sky_afternoon` | `-55, 220, 0` | `1.00, 0.95, 0.88` | 1.4 | `0.25, 0.38, 0.62` | `0.30, 0.33, 0.38` | `0.12, 0.11, 0.09` |
+| `sky_evening` | `-4, 250, 0` | `1.00, 0.45, 0.18` | 0.9 | `0.14, 0.12, 0.28` | `0.35, 0.18, 0.14` | `0.05, 0.035, 0.04` |
+| `sky_night` | `-32, 160, 0` | `0.55, 0.66, 0.90` | 0.12 | `0.014, 0.020, 0.045` | `0.012, 0.016, 0.032` | `0.004, 0.004, 0.006` |

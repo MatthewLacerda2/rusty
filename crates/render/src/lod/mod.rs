@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use glam::Mat4;
+use glam::{Mat4, Vec3};
 
 use rusty_components::{LodFade, LodGroupComponent, LodShown, Projection};
 use rusty_core::collections::Set;
@@ -67,8 +67,9 @@ impl LodSelection {
     /// A capture passes no `fades`: nothing smooths the pattern out of a cubemap.
     pub(crate) fn for_view(scene: &Scene, cam: &Camera, mode: ViewMode, fades: bool) -> Self {
         let track = mode == ViewMode::LOD_LEVEL;
+        let lens = Lens::of(cam);
         let picked = Self::build(scene, track, |group, world| {
-            let height = screen_height(group.size * max_scale(world), cam, world);
+            let height = screen_height(group.size * max_scale(world), cam.position, lens, world);
             match fades {
                 true => group.shown_at(height),
                 false => LodShown {
@@ -176,20 +177,40 @@ impl LodSelection {
     }
 }
 
-pub(crate) fn screen_height(size: f32, cam: &Camera, world: Mat4) -> f32 {
-    let distance = world.w_axis.truncate().distance(cam.position);
-    relative_height(size, distance, cam.fov, cam.projection)
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Lens {
+    Perspective { half_tan: f32 },
+    Orthographic { half_height: f32 },
 }
 
-pub(crate) fn relative_height(size: f32, distance: f32, fov: f32, projection: Projection) -> f32 {
-    if let Projection::Orthographic { size: half } = projection {
-        return size / (2.0 * half);
+impl Lens {
+    pub(crate) fn new(fov: f32, projection: Projection) -> Self {
+        match projection {
+            Projection::Orthographic { size } => Self::Orthographic { half_height: size },
+            Projection::Perspective => Self::Perspective {
+                half_tan: (fov.to_radians() * 0.5).tan(),
+            },
+        }
     }
-    let half_fov = (fov.to_radians() * 0.5).tan();
-    match distance * half_fov {
-        d if d > 0.0 => size / (2.0 * d),
-        _ => f32::INFINITY,
+
+    pub(crate) fn of(cam: &Camera) -> Self {
+        Self::new(cam.fov, cam.projection)
     }
+
+    pub(crate) fn relative_height(self, size: f32, distance: f32) -> f32 {
+        match self {
+            Self::Orthographic { half_height } => size / (2.0 * half_height),
+            Self::Perspective { half_tan } => match distance * half_tan {
+                d if d > 0.0 => size / (2.0 * d),
+                _ => f32::INFINITY,
+            },
+        }
+    }
+}
+
+pub(crate) fn screen_height(size: f32, eye: Vec3, lens: Lens, world: Mat4) -> f32 {
+    let distance = world.w_axis.truncate().distance(eye);
+    lens.relative_height(size, distance)
 }
 
 pub(crate) fn max_scale(world: Mat4) -> f32 {
@@ -205,5 +226,7 @@ mod fade_gpu;
 mod fade_tests;
 #[cfg(test)]
 mod gpu_tests;
+#[cfg(test)]
+mod lens_tests;
 #[cfg(test)]
 mod tests;

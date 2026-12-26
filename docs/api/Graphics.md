@@ -106,6 +106,7 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.GetSsaoResolutionDivisor` / `SetSsaoResolutionDivisor` | `()` / `(n)` | `number`: the `Custom` occlusion target is the view's size over this (clamped 1–4, **default `2`**) |
 | `Graphics.GetSsaoSamples` / `SetSsaoSamples` | `()` / `(n)` | `number`: the `Custom` samples per texel (clamped 1–64, **default `8`**) |
 | `Graphics.GetSsilActive` / `SetSsilActive` | `()` / `(bool)` | `bool`: screen-space indirect lighting (**default `false`**; see *Screen-space indirect lighting*) |
+| `Graphics.GetSsilBounces` / `SetSsilBounces` | `()` / `(n)` | `number`: how many surfaces the light is followed off (clamped 1–5, **default `3`**; see *Screen-space indirect lighting*) |
 | `Graphics.GetSsilIntensity` / `SetSsilIntensity` | `()` / `(value)` | `number`: how strongly the bounce lights a surface (clamped 0–4, **default `1`**) |
 | `Graphics.GetSsilQuality` / `SetSsilQuality` | `()` / `(name)` | which samples and resolution it gathers at (**default `"Medium"`**; `"Low"` / `"Medium"` / `"High"` take the running preset's values, `"Custom"` the ones beside it; names are case-insensitive, an unknown one raises an error listing them; see *Quality presets*) |
 | `Graphics.GetSsilRadius` / `SetSsilRadius` | `()` / `(units)` | `number`: the gather's reach, world units (clamped 0.1–10, **default `2`**) |
@@ -344,7 +345,7 @@ the **indirect diffuse** only, through the same `albedo × (1 − reflectivity) 
 or an overlay camera (a viewmodel) reads none.
 
 **Bounces.** The volume's `bounces` (1 to 5, **default 3**, clamped; a scene saved without it
-takes 3) is how many surfaces the light is followed off. At 1, only what a lamp or a glow
+takes 3) is how many surfaces the light is followed off, set with `Graphics.SetSsilBounces(n)`. At 1, only what a lamp or a glow
 lights directly passes light on, so a surface two hops from the lamp gets none of it. Above
 1, each bounce is gathered from the one before it as **last frame** left it, times what the
 surface there passes on: its diffuse colour, by the response and occlusion below and the
@@ -356,13 +357,16 @@ sum, so a bounce more costs texture reads and memory, not another chain of passe
 1.5 × `radius` from the last surface, and only surfaces on screen take part. The light
 takes a frame per bounce to build up, and is gone within one frame more than the count
 after its lamp goes out. A changed count keeps the history, so it never flashes. The count
-is the scene's own, in no quality preset. It has no `Graphics` function or Inspector row
-yet: it is set in the scene file.
+is the scene's own, in no quality preset. The Inspector's *Bounces* row and
+`Graphics.SetSsilBounces` set it too, and the scene file keeps it.
 
 **It never gathers light a bake already bounced.** What the first bounce reads of each pixel
-is the share of its colour that is the direct light of lights **no lightmap bake took
+is the share of its colour that is the **diffuse** direct light (with what comes through a
+translucent surface) of lights **no lightmap bake took
 in**, plus the emission of meshes no bake took in: not its indirect term (lightmap, light probe,
-flat ambient or SSIL itself), not its environment reflection. As Unity's
+flat ambient or SSIL itself), not its environment reflection, and not a lamp's specular highlight.
+So a highlight on a glossy surface draws no bright squares on what faces it, and a metal, which has
+no diffuse light, passes on none of a lamp's. As Unity's
 `Light.bakingOutput`, a lightmap bake records the lights it took in (every active
 `Mixed` or `Baked` light above intensity 0, in the scene's lightmap set); their
 bounce is in the lightmap, so SSIL leaves them out, until the next bake. A bake
@@ -392,7 +396,10 @@ nowhere, even over surfaces no lightmap holds their bounce for (too little light
 silently); a dynamic light meant to bounce is spawned after the bake or set
 `Realtime`. A `Mixed` light placed at intensity 0 is not recorded, so a flash a
 script raises later bounces; one baked lit and dimmed to 0 since stays recorded.
-**The share is one number per pixel**, measured by the brightest channel: a pixel
+**The share is one number per pixel**, measured by the brightest channel, and it scales the drawn
+colour, highlight and all. Under a highlight the bounce keeps the brightness of the diffuse light
+(by its brightest channel) but is tinted toward the highlight's colour: a white one on a green
+floor passes on some red and blue. A pixel
 lit by both a baked red light and a realtime green one passes on its whole colour
 at the green's share, so some of the baked red bounces a second time. Above one bounce the share
 is kept in 15 dithered steps, beside what the surface passes on, in 16 a channel. The source is
@@ -422,24 +429,27 @@ Tween paths: `Graphics.ssil.intensity`, `Graphics.ssil.radius`.
 <!-- effect: surface_cache -->
 #### Surface cache global illumination
 **Surface cache global illumination** (Unity 6.7's, for URP) is diffuse light that bounces
-with no bake, for a scene too big to bake. It is **off by default and unfinished**: one bounce,
-of the directional lights and of surfaces' own glow, within about 16 m of the camera. The
+with no bake, for a scene too big to bake. It is **off by default and unfinished**: it
+lights what is within about 16 m of the camera. Light goes on bouncing for as long as it lasts, from
+directional, point and spot lights and from surfaces' own glow. The
 `"SurfaceCache"` view mode (`Camera.md`) shows what it holds, and `"IndirectOnly"` what it lights.
 
 **What it lights.** On an **opaque** surface with **no lightmap** its light takes the place of the
 light probes' or the ambient's, under SSAO as they are, scaled by `intensity`. A lightmapped
 surface keeps its page and draws as before. Metals take none, reflections stay the probes' and
 SSR's, and translucents, particles, fog, an overlay camera (a viewmodel) and a render texture's
-camera keep the probes or the ambient. A room the sky's rays do not reach, and light reaches only
-after two bounces, is **darker than under the flat ambient**, which lights through walls. With SSIL on
+camera keep the probes or the ambient. A room or a shaded pavement the sky's rays barely reach is
+**darker than under the flat ambient**, which lights through walls. With SSIL on
 too, both are added: light that both carry counts twice, and the more bounces SSIL follows, the
 more of it both carry.
 
 The surfaces the camera sees are divided into **patches**: a patch is one side (of six) of one
 half-metre cell of a grid over the 32 m around the camera. A pixel of each 8×8 tile asks for its
 patch each frame, so a surface that comes into view is wholly patched within 64 frames, and one of
-many pixels at once. Each patch traces four rays a frame over its hemisphere and keeps two means of
-what they bring: a recent one, a tenth of it new each frame, and a settled one over about four
+many pixels at once. A ray that lands where no patch is asks for one too, behind the camera as well,
+which takes only a slot no other holds, traces two rays a frame in place of four, and gives way to
+any the camera asks for. A patch the camera sees traces four rays a frame over its hemisphere, and
+each keeps two means of what they bring: a recent one, a tenth of it new each frame, and a settled one over about four
 seconds, which is what lights the surface. A fifth ray traces an earlier one again, the brightest
 met in each quarter of the hemisphere in turn. Where that ray brings something else, the settled
 mean gives way by how much of the surface's light that source carries, and one more ray is traced
@@ -460,18 +470,32 @@ normal, not a normal map's. **It falls back to the probes or the ambient, never 
 patch is held yet: on the first frame, after a cut, a resize or a turn, settling over the next ten or
 so frames, and past the region, over whose last 3 m it fades.
 
-A ray that lands on a surface brings back **one bounce**: what the directional lights
-(shadowed by a ray each) and the surface's own glow send. An unlit surface sends its
-colour. A surface with a lightmap sends what its page holds, the lamps baked into it
-included. Point, spot and area lights that are not baked send nothing yet, nor does light
-that bounced twice. A ray that meets nothing brings the scene's ambient from that direction,
+A ray that lands on a surface brings back what the directional lights (shadowed by a ray each), the
+lamps and the surface's own glow send, and **the light the patch there keeps**, so each frame adds a
+bounce. A surface sends back at most nine tenths of what its patch keeps, so a closed white room
+settles, at up to ten times its first bounce. Where no patch is held yet, or past the region, the ray
+brings the first bounce alone. An unlit surface sends its colour, and one with a lightmap what its page
+holds, which has its bounces and the lamps baked into it already.
+**Point and spot lights** are picked two a hit, the brighter there the more often, and shadowed by a
+ray where they cast shadows, so a hundred lamps cost about what ten do. A mesh whose
+*Cast Shadows* is `"Off"` ([`Light`](Light.md#cast-shadows)) stops neither that ray nor a
+directional light's, so a lamp inside such a bulb bounces as it lights; a `"ShadowsOnly"` one stops
+both and is itself never hit. Each 8 m of the world
+lists the 32 brightest that reach it, within about 64 m of the camera; a dimmer or farther one lights
+surfaces but bounces nothing. An **Area** light bounces only from a page, as it lights only through
+a bake. **Small glowing objects** (what a ray can hit, below, within a metre of its middle, by its
+material's `emissive`; not one hit as its *Ray mesh*, which has no glow) are aimed at by a ray of
+their own, so a bulb or a sign does not flicker; an unlit
+material's colour is not.
+A ray that meets nothing brings the scene's ambient from that direction,
 so an open floor keeps the ambient it would take anyway. Only opaque, **static** objects are
 hit, whatever SSR's *Mixed* tracing hits, and a static tree by its *Ray mesh* ([`Mesh`](Mesh.md)). The rays go through the GPU's ray tracing hardware
 where it has it, else through a shader, to the same light. A wall thinner than a patch can leak:
-the floor on either side of it shares patches.
+the floor on either side of it shares patches, and a dark room shows a bright line
+along a thin wall with a lit room behind it. Make such a wall over half a metre thick.
 
-The pool holds 16,384 patches. One no camera has seen for 240 frames is given up; with the
-pool full, the longest unseen goes first, and a view that needs more than the pool holds
+The pool holds 16,384 patches. One no camera has seen and no ray met for 240 frames is given up;
+with the pool full, those only rays met go first, then the longest unseen, and a view that needs more than the pool holds
 leaves the rest of its surfaces without. The patches move with a floating-origin shift, and
 a new scene, Play, Stop or a resized window starts them over. The same frames keep the same
 light on the same machine, and no script reads it. **A single headless frame shows only the
@@ -479,11 +503,12 @@ fallback**: `Harness.Screenshot`'s `settle` draws the frames it needs (120 is pl
 
 It runs for the screen's base camera alone: a render texture's camera and a bake hold none.
 Where the scene's ray-traced tree is too big for the GPU it stays off, said once on the
-console. On, it holds about 45 MB at 1080p, beside the ray-traced tree and the hit maps it shares
+console. On, it holds about 53 MB at 1080p, beside the ray-traced tree and the hit maps it shares
 with SSR's *Mixed* tracing (`Debug.Stats().surface_cache_bytes`), and draws the depth prepass
 where SSAO, SSIL or occlusion culling had not; off, nothing of it exists.
 Its GPU time is `gpu_passes` `surface_cache` and `surface_cache_rays`, about 0.4 ms together at 1080p on
-an RTX 2060 before it lit anything, and `surface_cache_screen`, **not yet measured**.
+an RTX 2060 before it lit anything or bounced twice, and `surface_cache_screen`; **none is measured
+since**.
 The player's `surface_cache` option gates it.
 Tween path: `Graphics.surface_cache.intensity`.
 
@@ -651,7 +676,7 @@ units (HDRP's *Ray Length*, default 80), its hit fading out over that reach's la
 fifth. So a glossy floor or a mirror reflects what is behind the camera, above the
 screen or hidden behind something, where `"RayMarching"` shows the probe or the sky. A
 ray sees only what the ray-traced scene holds: what an opaque material draws of a shown
-object. The static ones are in one tree (see `Debug.Stats` `ray_tree_bytes`); a moving
+object. The static ones are in one tree (see `Debug.Stats` `ray_tree_mb`); a moving
 object is hit where it is this frame, through a second, small tree over those that are
 not static, with the same reach, smoothness and resolution, and only where the screen's
 base camera draws its layer, so a gun only an overlay camera draws is not hit. The quality's
@@ -666,7 +691,8 @@ static objects' tree is never rebuilt or uploaded again for it. A skinned mesh,
 a material whose vertices move (wind, a vertex offset), a `Transparent` or `Cutout`
 material, a trail and particles are never hit, but a mesh that names a *Ray mesh*
 ([`Mesh`](Mesh.md)) is hit as that shape, whatever its materials. A moving object's ray hit is shaded as a
-static one's, and also shadows a ray hit's directional light. The resolve's history
+static one's, and also shadows a ray hit's directional light, unless its *Cast Shadows* is
+`"Off"` ([`Light`](Light.md#cast-shadows)); a `"ShadowsOnly"` one shadows it and is not hit. The resolve's history
 follows the reflecting surface, not what it reflects, so under `"PBRAccumulation"` a fast
 mover's reflection may trail. On the RTX 2060, `games/lab`'s moving objects add
 0.05 ms to `gpu.ssr_rays` with hardware rays, and nothing above noise on the software path;

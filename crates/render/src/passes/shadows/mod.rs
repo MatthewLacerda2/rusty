@@ -23,6 +23,7 @@ use glam::Mat4;
 
 pub(crate) use casters::{shadow_runs, ShadowRun};
 pub(crate) use clips::{depth_only, dithered_clip, moves, slot_clip, CasterClip, Cutout};
+pub(crate) use frame::local_light_ids;
 #[cfg(test)]
 pub(crate) use layouts::{caster_entries, light_entries};
 pub(crate) use maps::Casting;
