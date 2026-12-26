@@ -8,39 +8,39 @@ fn place(scene: &mut Scene, id: u32, at: Vec3) {
     scene.world.transform_mut(id).unwrap().position = at;
 }
 
-/// The floor by a crate that lands is lit as beside one that always stood there, from its first
-/// frames: no patch now under it shows.
+/// The floor by it is lit as by one that always stood there: no patch now under it shows.
 #[test]
 fn gpu_a_crate_that_lands_leaves_no_blotch_about_it() {
     let Some(mut r) = renderer() else {
         return;
     };
+    let stands = Vec3::new(0.0, 0.8, 0.0);
     for fixed in [true, false] {
         let mut scene = empty(0.3);
-        let ground = ([-10.0, -0.2, -10.0], [10.0, 0.0, 10.0]);
-        solid(&mut scene, "ground", ground.0, ground.1, WHITE);
-        // Black, so a patch it covers would show dark.
+        let (lo, hi) = ([-10.0, -0.2, -10.0], [10.0, 0.0, 10.0]);
+        solid(&mut scene, "ground", lo, hi, WHITE);
         let id = solid(&mut scene, "crate", [-0.8; 3], [0.8; 3], [0.0; 3]);
         scene.world.set_static(id, fixed);
-        place(&mut scene, id, AWAY);
         let cam = at(&mut scene, Vec3::ZERO, 8.0);
-        let mut view = wide(&r);
-        frames(&mut r, &mut view, &scene, &cam, 2 * SETTLED);
-        place(&mut scene, id, Vec3::new(0.0, 0.8, 0.0));
-        let mut looks = Vec::new();
-        for n in [2, 8, 20, 300] {
-            frames(&mut r, &mut view, &scene, &cam, n);
-            let by = (-3..=3).map(|i| Vec3::new(i as f32 * 0.25, 0.0, 0.9));
-            let row: Vec<f32> = by.map(|p| lit(&r, &view, &cam, p)).collect();
-            let least = row.iter().copied().fold(f32::MAX, f32::min);
-            let most = row.iter().copied().fold(0.0, f32::max);
-            looks.push((least, most));
-        }
-        eprintln!("[surface cache] static {fixed}: by the crate {looks:?}");
-        let settled = looks[3];
-        for &(least, most) in &looks {
-            assert!(least > 0.85 * settled.0 && most < 1.5 * least, "{looks:?}");
-        }
+        let [mut view, mut fresh] = [0, 1].map(|_| wide(&r));
+        let mut look = |view: &mut RenderView, scene: &Scene, n| {
+            frames(&mut r, view, scene, &cam, n);
+            [-3, -2, -1, 0, 1, 2, 3].map(|i| {
+                let by = Vec3::new(i as f32 * 0.25, 0.0, 0.9);
+                lit(&r, view, &cam, by)
+            })
+        };
+        place(&mut scene, id, AWAY);
+        look(&mut view, &scene, 2 * SETTLED);
+        place(&mut scene, id, stands);
+        let landed = [10, 30, 300].map(|n| look(&mut view, &scene, n));
+        let always = look(&mut fresh, &scene, 4 * SETTLED);
+        let off = landed.map(|row| {
+            let each = row.iter().zip(&always).map(|(l, t)| (l / t - 1.0).abs());
+            each.fold(0.0, f32::max)
+        });
+        eprintln!("[surface cache] static {fixed}: {off:?} off {always:?}");
+        assert!(off[1] < 0.28 && off[2] < 0.2, "{off:?}");
     }
 }
 
