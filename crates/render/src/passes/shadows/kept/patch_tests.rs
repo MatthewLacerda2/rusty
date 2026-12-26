@@ -52,11 +52,9 @@ fn many_or_large_changes_draw_the_layer_whole() {
     assert_eq!(of(row(30).collect()), None);
     assert_eq!(of(vec![(Vec3::splat(-9.0), Vec3::splat(9.0))]), None);
     assert_eq!(patches(&Changed::All, layer(), SIDE), None);
-    let mut changed = Changed::Boxes(Vec::new());
-    changed.add(None);
-    assert_eq!(
-        changed,
-        Changed::All,
-        "a box that is nowhere may be anywhere"
-    );
+    for nowhere in [None, Some((Vec3::NAN, Vec3::ONE))] {
+        let mut changed = Changed::Boxes(Vec::new());
+        changed.add(nowhere);
+        assert_eq!(changed, Changed::All, "{nowhere:?} may be anywhere");
+    }
 }
