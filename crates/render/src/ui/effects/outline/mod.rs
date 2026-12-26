@@ -148,6 +148,8 @@ fn grown_quad(by: Vec2) -> [UnitVertex; 6] {
 }
 
 #[cfg(test)]
+mod gpu_fixture;
+#[cfg(test)]
 mod gpu_tests;
 #[cfg(test)]
 mod kept_gpu_tests;

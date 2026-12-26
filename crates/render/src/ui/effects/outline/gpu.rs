@@ -16,9 +16,10 @@ use crate::ui::pipeline::SOURCE_GROUP;
 use crate::ui::vertex::{vertex_layout, UiVertex};
 use crate::Renderer;
 
-/// Red: the blurred alpha. Green: the sharp one.
-const KEPT: wgpu::TextureFormat = wgpu::TextureFormat::Rg8Unorm;
-const SCRATCH: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
+/// Red: the blurred alpha. Green: the sharp one. Half floats: eight bits band on a world
+/// canvas, whose faint glow blends in linear light.
+const KEPT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
+const SCRATCH: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
 
 pub(crate) struct OutlinePipelines {
     silhouette: LazyPipeline,

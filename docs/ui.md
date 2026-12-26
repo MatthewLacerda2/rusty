@@ -172,6 +172,7 @@ adds a `RectTransform`.
 | `border` | `Sliced`: the frame in texels — left, bottom, right, top. |
 | `fill_method`, `fill_origin`, `fill_amount`, `fill_clockwise` | `Filled`: `Horizontal` / `Vertical` bars from an edge, or a `Radial360` sweep from an edge (health bars, cooldown rings, reload circles). |
 | `preserve_aspect` | `Simple`: letterbox the texture inside the rect instead of stretching it. |
+| `shadow`, `glow` | As on a `Shape`, following the picture's outline (*Effects by graphic*, below). |
 | `raycast_target` | Whether the pointer can hit it (see *Interaction*). |
 
 **UI sprites.** One texel is one reference unit — Unity's 100-pixels-per-unit sprite on
@@ -335,9 +336,17 @@ flashes), `Multiply` darkens (white leaves the backdrop unchanged), `Screen` lig
 
 **Effects by graphic.** Shape and Text are both SDF graphics, and both cut their
 effects from their own field: a Shape has `shadow` and `glow` (its `border` is the
-outline), a Text has `outline`, `shadow` and `glow` (above). A textured `Image` has
-none yet: its effects need a blurred-alpha pass of the texture, deferred to a
-follow-up — put a `Shape` behind it for a frame, glow or shadow.
+outline), a Text has `outline`, `shadow` and `glow` (above). An `Image` has the same
+`shadow` and `glow`, taken from a **blurred copy of its drawn outline**: the texture's
+alpha, laid out by the image type, fill and `preserve_aspect`. Both take their own
+colour, never the picture's, and neither reads the Image's `color` or gradient alpha,
+so a clear Image still glows. An Image with no texture, or with a live one
+(`"rt:<name>"`), glows from its rectangle.
+
+A blur spreads the light a picture has, so a thin stroke glows more faintly than a solid
+shape of the same size: raise `intensity`, or the picture's weight. A `glow` or a blurred
+`shadow` is a draw of its own under the picture, so an inventory of glowing icons costs
+two draws an icon. How the copies are kept is in *Masks and backdrops*.
 
 **Recipe — a Cyberpunk panel.** Dark glass with cut corners, a neon edge and glow, a
 gradient header strip and an additive dashed scan line (`hud` is a canvas; this exact
@@ -493,6 +502,15 @@ change of clip.
   level doubles the reach, `level = ceil(log2(radius_px / (2 × divisor)))`, capped at
   6. One blur per distinct level per frame across every canvas; **none** when no
   backdrop is visible. `ui_blur_passes` counts them (the composite included).
+- **An Image's glow and soft shadow: a kept blur.** The Image's triangles are drawn as
+  bare alpha into a small target (`render::ui::effects::outline`), blurred by the
+  backdrop's down and up passes, and kept by the view: a still HUD pays only the extra
+  quad (`ui_outline_passes` reads `0`). Its texels are sized to the blur, not the screen,
+  so a wide glow is a small target. Images with the same texture, layout, size and blur
+  share one. It is made again when its texture is reloaded or streamed to another size, or
+  when any of those change, and released on the first frame no Image uses it (it counts in
+  the `textures` row of the GPU memory report). A hard shadow (`blur` 0) is the picture's
+  own triangles, with no blur at all.
 - **Why overlay only.** A world or camera canvas draws inside the camera pass, into
   the HDR target before post-FX, when no finished frame exists to blur; frosted glass
   in the world would need a mid-stack copy of the HDR target per camera. On those

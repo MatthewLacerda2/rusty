@@ -2,7 +2,7 @@
 
 use glam::{Vec2, Vec4};
 
-use super::gpu_tests::{disc, green};
+use super::gpu_fixture::{disc, green};
 use crate::ui::effects::gpu_fixture::{canvas, element, Frames, SIZE};
 use crate::Renderer;
 use rusty_asset::MapRef;
