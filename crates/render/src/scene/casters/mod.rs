@@ -1,5 +1,6 @@
 mod bvh;
 
+use crate::gpu::ops::{remade, KeptList};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) use bvh::{CasterIndex, Casts};
@@ -144,6 +145,7 @@ impl RenderScene {
         let index = &self.casters.index;
         let strayed = index.strays() > STRAYS + index.len() / 8;
         if self.casters.key != Some(key) || strayed {
+            remade(KeptList::CasterIndex);
             let unbaked = &self.unbaked;
             let statics = self.objects().filter(|(_, o)| o.is_static);
             let statics = statics.map(|(id, o)| {

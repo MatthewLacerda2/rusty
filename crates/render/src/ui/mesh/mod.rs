@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use glam::Vec2;
 
@@ -9,6 +10,7 @@ mod graphic;
 use super::custom::shaded::UiShade;
 use super::effects::backdrop::{push_backdrop, UiBackdrop};
 use super::effects::mask::{push_mask, MaskDraw};
+use super::effects::outline::Silhouette;
 #[cfg(test)]
 pub(crate) use super::kept::build_canvas_meshes;
 use super::shape::push_shape;
@@ -16,7 +18,7 @@ use super::text::atlas::FontAtlases;
 use super::text::emit::push_text;
 pub(crate) use super::vertex::UiVertex;
 use graphic::push_image;
-pub(in crate::ui) use graphic::{push_graphic, Coverage};
+pub(in crate::ui) use graphic::{drawn_triangles, push_graphic, unit_vertex, Coverage};
 use rusty_components::UiBlend;
 use rusty_ecs::World;
 use rusty_ui::{CanvasSpace, UiLayout, UiRect};
@@ -26,6 +28,7 @@ pub(crate) enum UiSource {
     Solid,
     Texture(String),
     Font(Option<String>),
+    Outline(Rc<Silhouette>),
 }
 
 #[derive(Clone, Debug, PartialEq)]

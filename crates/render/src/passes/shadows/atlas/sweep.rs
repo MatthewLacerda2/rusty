@@ -2,6 +2,7 @@ use super::super::casters::{CasterFrame, Gather, LightVolume, Sweep};
 use super::super::sweeps::depth_pass;
 use super::super::ShadowRenderer;
 use super::Tile;
+use crate::gpu::ops::{remade, KeptList};
 use crate::lod::LodSelection;
 use crate::scene::OcclusionBinding;
 
@@ -24,6 +25,7 @@ impl ShadowRenderer {
             // With nothing casting per frame, no tile has a batch to find.
             let batches = match frame.objects.any_per_frame_caster() {
                 true => {
+                    remade(KeptList::AtlasCasters);
                     let pvs = &frame.objects.occlusion;
                     let volumes: Vec<LightVolume> = tiles.iter().map(|t| volume(pvs, t)).collect();
                     self.prepare_casters(frame, Gather::new(Sweep::AtlasDynamic, lod), &volumes)

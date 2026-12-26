@@ -69,6 +69,8 @@ mod sky_reflection_screenshot;
 mod specular_aa_screenshot;
 mod ssao_screenshot;
 mod stand_ins;
+#[cfg(feature = "dev")]
+mod stills;
 mod stopped_unload_lightmaps;
 mod surface_cache_lifecycle;
 mod taa_cut_screenshot;

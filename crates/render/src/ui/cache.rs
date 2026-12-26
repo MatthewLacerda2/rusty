@@ -70,6 +70,10 @@ impl UiViewCache {
         self.effects.mask_passes
     }
 
+    pub fn last_outline_passes(&self) -> u32 {
+        self.effects.outline_passes
+    }
+
     pub fn last_blur_passes(&self) -> u32 {
         self.effects.blur_passes
     }
