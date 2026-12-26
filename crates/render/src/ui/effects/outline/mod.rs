@@ -1,4 +1,5 @@
 pub(crate) mod gpu;
+mod silhouette;
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
@@ -16,6 +17,7 @@ use rusty_ui::UiRect;
 
 const MAX_SIDE: u32 = 2048;
 const MAX_LEVELS: u32 = 3;
+const MAX_TAPS: u32 = 16;
 /// The blur's tail runs this many reaches out.
 const TAIL: f32 = 1.5;
 
@@ -26,6 +28,7 @@ pub(crate) struct Silhouette {
     texture: Option<String>,
     size: (u32, u32),
     levels: u32,
+    taps: u32,
     /// Position in the blur's NDC and uv, as bits.
     corners: Vec<[u32; 4]>,
 }
@@ -42,6 +45,8 @@ struct Plan {
     size: (u32, u32),
     /// Reference units added on every side of the rect.
     margin: f32,
+    /// Per reference unit.
+    texels: f32,
 }
 
 /// `levels` halvings spread an edge about `2 << levels` texels, so the texels are sized to
@@ -62,7 +67,17 @@ fn plan(size: Vec2, reach: f32) -> Option<Plan> {
         levels,
         size,
         margin,
+        texels,
     })
+}
+
+/// A side: enough that one falls in any part a unit thick, or as thin as the whole picture.
+fn taps(tris: &[UnitVertex], size: Vec2, texels: f32) -> u32 {
+    let ends = |(lo, hi): (Vec2, Vec2), &(p, _): &UnitVertex| (lo.min(p), hi.max(p));
+    let (lo, hi) = tris.iter().fold((Vec2::MAX, Vec2::MIN), ends);
+    let thinnest = ((hi - lo) * size).min_element().clamp(1e-3, 1.0);
+    let wanted = (1.5 / (texels * thinnest)).ceil() as u32;
+    wanted.clamp(1, MAX_TAPS).next_power_of_two()
 }
 
 fn silhouette(
@@ -84,6 +99,7 @@ fn silhouette(
         texture,
         size: plan.size,
         levels: plan.levels,
+        taps: taps(tris, size, plan.texels),
         corners,
     })
 }
@@ -155,3 +171,5 @@ mod gpu_tests;
 mod kept_gpu_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod thin_and_glass_tests;

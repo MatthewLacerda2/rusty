@@ -1,28 +1,23 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use bytemuck::Zeroable as _;
-use wgpu::util::DeviceExt as _;
-
+use super::silhouette::silhouette_pipeline;
 use super::Silhouette;
-use crate::gpu::fullscreen::{color_pass, Fullscreen};
+use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::pipelines::LazyPipeline;
-use crate::timing::GpuPass;
 use crate::ui::cache::UiViewCache;
 use crate::ui::effects::blur::fullscreen;
 use crate::ui::mesh::UiSource;
-use crate::ui::pipeline::SOURCE_GROUP;
-use crate::ui::vertex::{vertex_layout, UiVertex};
 use crate::Renderer;
 
-/// Red: the blurred alpha. Green: the sharp one. Half floats: eight bits band on a world
+/// Red: the blurred alpha. Green: the sharp inside. Half floats: eight bits band on a world
 /// canvas, whose faint glow blends in linear light.
-const KEPT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
+pub(super) const KEPT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 const SCRATCH: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
 
 pub(crate) struct OutlinePipelines {
-    silhouette: LazyPipeline,
+    pub(super) silhouette: LazyPipeline,
     down: LazyPipeline,
     up: LazyPipeline,
     /// The last `up`, into a kept target's red alone.
@@ -72,34 +67,6 @@ impl OutlinePipelines {
     pub(crate) fn lazy(&self) -> impl Iterator<Item = &LazyPipeline> {
         [&self.silhouette, &self.down, &self.up, &self.finish].into_iter()
     }
-}
-
-fn silhouette_pipeline(
-    device: &wgpu::Device,
-    shader: &wgpu::ShaderModule,
-    layout: &wgpu::PipelineLayout,
-) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("UI Outline Pipeline"),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module: shader,
-            entry_point: Some("vs_main"),
-            compilation_options: Default::default(),
-            buffers: &[Some(vertex_layout())],
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: shader,
-            entry_point: Some("fs_silhouette"),
-            compilation_options: Default::default(),
-            targets: &[Some(KEPT.into())],
-        }),
-        primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    })
 }
 
 type Load<'a> = (&'a wgpu::TextureView, wgpu::LoadOp<wgpu::Color>);
@@ -257,37 +224,5 @@ impl Renderer {
             pool.used.push(from);
         }
         kept
-    }
-
-    fn draw_silhouette(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        of: &Silhouette,
-        target: &wgpu::TextureView,
-    ) {
-        let vertex = |c: &[u32; 4]| {
-            let [x, y, u, v] = c.map(f32::from_bits);
-            UiVertex {
-                pos: [x, y],
-                uv: [u, v],
-                ..UiVertex::zeroed()
-            }
-        };
-        let vertices: Vec<UiVertex> = of.corners.iter().map(vertex).collect();
-        let buffer = (self.device).create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("UI Outline Vertices"),
-            contents: bytemuck::cast_slice(&vertices),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        let ui = &self.ui_renderer;
-        let path = of.texture.as_ref();
-        let source = path.and_then(|p| ui.textures.get(p)).map(|(_, g)| g);
-        let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
-        let label = ("UI Outline Pass", &self.gpu_timer, GpuPass::Ui);
-        let mut pass = color_pass(encoder, label, target, clear);
-        pass.set_pipeline(ui.outlines.silhouette.get());
-        pass.set_vertex_buffer(0, buffer.slice(..));
-        pass.set_bind_group(SOURCE_GROUP, source.unwrap_or(&ui.white), &[]);
-        pass.draw(0..vertices.len() as u32, 0..1);
     }
 }

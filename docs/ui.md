@@ -346,7 +346,8 @@ so a clear Image still glows. An Image with no texture, or with a live one
 A blur spreads the light a picture has, so a thin stroke glows more faintly than a solid
 shape of the same size: raise `intensity`, or the picture's weight. A `glow` or a blurred
 `shadow` is a draw of its own under the picture, so an inventory of glowing icons costs
-two draws an icon. How the copies are kept is in *Masks and backdrops*.
+two draws an icon. The glow stops at the picture, see-through parts included: a glass
+panel has a halo and is not filled by it. How the copies are kept is in *Masks and backdrops*.
 
 **Recipe — a Cyberpunk panel.** Dark glass with cut corners, a neon edge and glow, a
 gradient header strip and an additive dashed scan line (`hud` is a canvas; this exact
@@ -506,7 +507,8 @@ change of clip.
   bare alpha into a small target (`render::ui::effects::outline`), blurred by the
   backdrop's down and up passes, and kept by the view: a still HUD pays only the extra
   quad (`ui_outline_passes` reads `0`). Its texels are sized to the blur, not the screen,
-  so a wide glow is a small target. Images with the same texture, layout, size and blur
+  so a wide glow is a small target; each texel averages a grid of taps (up to 16 a side), so
+  a line thinner than a texel still counts. Images with the same texture, layout, size and blur
   share one. It is made again when its texture is reloaded or streamed to another size, or
   when any of those change, and released on the first frame no Image uses it (it counts in
   the `textures` row of the GPU memory report). A hard shadow (`blur` 0) is the picture's
