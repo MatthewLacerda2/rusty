@@ -72,6 +72,7 @@ it before readying a PR (`make gates ALL=1` runs everything CI blocks on). `make
 | Dead-pub fold names | `tools/lint -- --rules` (`fold-names`) | **hard gate**: every file the dead-pub fold rewrites (each member's `src/`, each `[[bin]]`, `tests/`) names its sibling crates and the lib in a form the fold can rewrite, read with the fold's own tokenizer (`dead_pub::names`), so a pull request learns what the weekly job would only find on Monday; it flags a whole crate re-exported by a `pub` item and the lib named alone (`use rusty;`, `use rusty::{self};`); a bare name outside a crate position is left alone; no allow (#2433) |
 | Dependency locks | cargo-deny (`deny.toml`) | **hard gate**: every git dependency is pinned by `rev` (`required-git-spec`); `nalgebra` only through the physics stack and no `cgmath` — glam is the one math crate (#975) |
 | Depth runs one way | `tools/lint -- --rules` (`depth-direction`) | **hard gate**: outside its two homes (`rusty_scene::camera::depth`, `render::gpu`'s `depth`), a non-test line of `src/` that spells a depth compare (`CompareFunction::Less…` / `Greater…`), a projection (`directx::perspective` / `orthographic`) or a depth clear (`LoadOp::Clear(` a number) fails; it names `gpu::depth::NEARER` / `NEARER_OR_EQUAL`, `camera::depth::perspective` / `orthographic` or `gpu::depth::CLEAR`. A shadow map's own ordinary depth takes `// lint: allow(depth-direction) <why>`. Shaders are not scanned (*Rules*, below) |
+| Device threads are joined | `tools/lint -- --rules` (`device-thread`) | **hard gate**: a non-test line of `crates/render/src/` that starts a thread (`thread::Builder`, `thread::spawn`) outside `gpu/device_thread.rs` fails: a thread still in the driver when the process exits crashes it, so one that calls the device is a `DeviceThread`, stopped and joined on drop. One that never calls the device takes `// lint: allow(device-thread) <why>` (*Rules*, below) |
 | Directory size | `tools/lint -- --rules` (`dir-size`) | **hard gate**: no directory under `src/` holds more than 12 source files directly in it (tests and its `mod.rs` aside); cluster by responsibility into subfolders, or a flat registry of one file per public unit says so with an inline `// lint: allow(dir-size) <why>` in its `mod.rs` (`crates/script/src/api/`). The ≲10 aim prints as a signal (#1367) |
 | Docs point at what exists | `make size` (`doc-pointer`) | **hard gate**: in every tracked `.md` but `vendor/`'s, outside fenced code, a backticked path starting at a top-level folder is tracked or gitignored, every `` `make <verb>` `` is a root `Makefile` target, a backticked or linked `.md` file followed by an italic *Section* has a heading or bold lead by that name, and CLAUDE.md's API namespaces each have a `docs/api/` page; placeholders pass, anything else takes `<!-- lint: allow(doc-pointer) <why> -->` (*Doc pointers*, below) |
 | Editor errors reach the developer | `tools/lint -- --rules` (`dropped-result`) | **hard gate**: no non-test line of `crates/editor/src/` or `crates/shell/src/editor/` drops a call's value with `let _ =` or ends a statement in a bare `.ok();` without `// lint: allow(dropped-result) <why>`: an editor action reports its failure through `editor::report::failed`, the console line the REPL prints for an API call's error (#2618) |
@@ -82,7 +83,7 @@ it before readying a PR (`make gates ALL=1` runs everything CI blocks on). `make
 | Every ECS write is stamped | `tools/lint -- --rules` (`ecs-write`) | **hard gate**: a non-test line of `crates/ecs/src/` that borrows a hecs column mutably (`get::<&mut …>`, `query_one::<(&mut …)>`, `query_mut`) or reshapes the store through `inner.` (`spawn`, `despawn`, `insert`, `remove`, `clear`, …) fails, since a write that skips `World::touch` stamps no change and every change-log consumer misses it; each funnel line, and `World::derived_mut`, takes `// lint: allow(ecs-write) <why>` (#1705) |
 | File length | `tools/lint` | <= 300 lines: every line of a `.rs` file, the lines of code of a `.py`, `.lua` or `.wgsl` one (docstrings, comments and blank lines free, #926, #1015); nothing grandfathered |
 | Finite authoring floats | `tools/lint -- --rules` (`sanitize`) | **hard gate**: every `pub fn set_*` under `crates/edit/src/authoring/` that takes a float (an `f32`/`f64`, a glam vector, or a float struct such as `Curve`) passes it to a `scene::rules` function (a bare `pub fn`: a `rules::sanitize` helper or a bound such as `rules::lens::hold_fov`) at a position that rule holds, or a sibling setter of its file; a rule taking floats and holding none (a pass-through) fails too, so NaN and `±inf` from Lua or the editor take the field's fallback and never reach a field; a value checked another way takes `// lint: allow(sanitize) <why>` (#1361) |
-| Fix proof | `make fix-proof PR=<n>` (`.github/scripts/fix_proof.py`; CI's `fix-proof` job) | **hard gate** on a pull request that closes an issue labelled `bug` (its `Closes #N` lines), passing at once on any other: the merge base with only the PR's test files laid over it (Rust `*_tests.rs`, `tests.rs` and `.rs` under a `tests/` folder, a new one's `mod` line copied from the fix; Python under `.github/scripts/tests/` and `tools/launcher/tests/`; Lua under `tests/`, through the Rust tests naming it) runs only the tests those files add or change (Rust in the cargo workspace that builds the file: the engine's at the root with `--features dev`, `tools/lint`'s in `tools/lint/`), and at least one must fail there, or its file not compile or import (the test reaches the fix's code). Fails "these tests pass without the fix, so they do not prove it", naming them: make one fail without the fix (assert the behaviour the bug broke, not a value that holds either way). A PR changing no test fails too. The exception is a line of the description, `Fix proof: none: <why>` (a GPU-only or real-window bug a container cannot reproduce, a fix whose test is the existing suite), printed as it passes. A build broken outside the test files is no verdict (exit 2). Locally it builds in a worktree under `.claude/worktrees/` with its own `target/` |
+| Fix proof | `make fix-proof PR=<n>` (`.github/scripts/fix_proof.py`; CI's `fix-proof` job) | **hard gate** on a pull request that closes an issue labelled `bug` (its `Closes #N` lines), passing at once on any other: the merge base with only the PR's test files laid over it (Rust `*_tests.rs`, `tests.rs`, `.rs` under a `tests/` folder, and a file of any name that only tests build, reached through a `#[cfg(test)] mod` alone, a new one's `mod` line copied from the fix; not an inline `mod tests { .. }`, which shares its file with the fix; Python under `.github/scripts/tests/` and `tools/launcher/tests/`; Lua under `tests/`, through the Rust tests naming it) runs only the tests those files add or change (Rust in the cargo workspace that builds the file: the engine's at the root with `--features dev`, `tools/lint`'s in `tools/lint/`), and at least one must fail there, or its file not compile or import (the test reaches the fix's code; a file that only its declaration makes a test file, holding no test `fn`, is a helper and proves nothing that way: one that does not build there is taken back out, to the merge base's copy or empty when new, and the tests still run; nor does a new module that holds no test). Fails "these tests pass without the fix, so they do not prove it", naming them: make one fail without the fix (assert the behaviour the bug broke, not a value that holds either way). A PR changing no test fails too, and one whose changed tests are inline in a source file is told to move them to a file of their own. `make gates` says it early on a branch named for a bug issue (`<N>-slug`) that has commits and no test to run, from git alone, without failing. The exception is a line of the description, `Fix proof: none: <why>` (a GPU-only or real-window bug a container cannot reproduce, a fix whose test is the existing suite), printed as it passes. A build broken outside the test files is no verdict (exit 2). Locally it builds in a worktree under `.claude/worktrees/` with its own `target/` |
 | Folder grouping | `tools/lint -- --rules` | **hard gate** (`prefix-group`): no three sibling `.rs` files share a first word (`nav_agent.rs`, `nav_obstacle.rs`, …); make it a subfolder and drop the prefix (#934) |
 | Full component literals in tests | `tools/lint -- --rules` (`full-literal`) | **hard gate**: test code builds a first-class component with `..rest` or a constructor, never a literal naming every field (#663, #976) |
 | Function ("endpoint") length | clippy `too_many_lines` + `tools/lint -- --determinism` | **hard gate**: `too-many-lines-threshold = 50` (`clippy.toml`), denied crate-wide in `Cargo.toml`'s `[lints]`; its one exception, `Renderer::assemble`, is locked (`ESCAPE`, #961) |
@@ -161,8 +162,8 @@ The full scan (`make size`, CI's `lint` job) reads the whole repository: every
 `.rs`, `.py`, `.lua` and `.wgsl` file git can commit, the root `build.rs` and the test
 games under `games/` included, so the size caps and the comment checks read one file
 set. `assets/` is not read: it is gitignored, the open project's seeded and baked
-copies. `vendor/` is not read either: it holds a patched dependency as its upstream
-wrote it (`size::VENDORED`; `vendor/lua-src/PATCH.md`). Until #535 it walked only `src/`,
+copies. `vendor/` is not read either: it holds patched dependencies as their upstreams
+wrote them (`size::VENDORED`; each folder's `PATCH.md`). Until #535 it walked only `src/`,
 so oversized integration-test files passed unseen, and until #541 it skipped `tools/`,
 so the lint crate itself could drift past the cap. Any `target/` directory (cargo
 build output, e.g. `tools/lint/target/` or `fuzz/target/`) is never descended into.
@@ -213,7 +214,13 @@ changed. **What a renderer branch changes beside a crate** is placed by who can 
 `rusty-shadergen`, as their own `.rs` would, and any other test that names it; a test
 game its own play test and the tests that generate it; a file of `tests/` its module and
 the files that use it (`gate_suite.py`), or the whole suite when most of it does
-(`tests/play.rs`). A `mod.rs` of only `mod` and `use` lines runs no test but the layout
+(`tests/play.rs`). **A root test that holds a list or a serde shape of another crate's**
+(the scene format's fingerprint, the Lua surface against `docs/api/`) names what it
+checks in its own source, `//! guards: crates/components/src/, crates/scene/src/`
+(folders or files, several lines add up): a changed `.rs` under one runs that test's
+module, and `make scripts` refuses a path that does not exist (`gate_readers.py`). A
+new test of that kind carries the line; no check can tell which tests are of that kind.
+A `mod.rs` of only `mod` and `use` lines runs no test but the layout
 guard, so keep helpers out of `tests/gpu/mod.rs`. **Markdown that code reads** (`docs/api/`, `docs/game-agent.md`,
 `game_claude.md`) runs the tests that read it, found by the string literals naming
 it (`gate_readers.py`): a test's module, a production reader's whole crate and the
@@ -661,6 +668,15 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   a weight, a UV), so a text match would misfire on nearly every line it
   flagged; `depth.wgsl`'s constants are held equal to the Rust ones by
   `render::gpu`'s depth tests instead (`rules/depth_direction.rs`).
+- **`device-thread`** — at exit the Vulkan driver unmaps itself, so a thread still
+  compiling a pipeline in it dies with a SIGSEGV after the work passed. In
+  `crates/render/src/` a thread therefore starts through
+  `render::gpu::device_thread::DeviceThread`, whose drop drops the queue and joins,
+  waiting for at most the build in progress; `thread::Builder` or `thread::spawn` on
+  any other non-test line fails. A `thread::scope` joins by itself and passes. A
+  thread that only reads files says so with `// lint: allow(device-thread) <why>`.
+  A `DeviceThread` in a `static`, or leaked, is never dropped, and no check sees
+  that (`rules/device_thread.rs`).
 - **`dir-size`** (#1367) — CLAUDE.md's "aim for ≲10 source files per module
   directory", gated at **12**: a directory under `src/` with more than twelve
   source files directly in it fails, so ≲10 stays the aim and the gate leaves two
@@ -928,7 +944,8 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   is not, cargo builds the registry's stock crate and only records the patch under
   `[[patch.unused]]` in `Cargo.lock`: the build stays green and the patch is gone
   (for `vendor/lua-src`, `pairs` walks by address again, which the determinism rule
-  forbids). The rule fails each such table, on its line of `Cargo.lock`, naming the
+  forbids; for `vendor/wgpu-core`, a submit that traces walks every instance). The rule
+  fails each such table, on its line of `Cargo.lock`, naming the
   crate, the registry version the graph asked for and the vendored one. The fix is
   rebasing `vendor/<crate>` onto the version asked for, as its `PATCH.md` says, then
   `cargo update -p <crate>`. Nothing excuses it (`Allow::Never`; cargo rewrites the

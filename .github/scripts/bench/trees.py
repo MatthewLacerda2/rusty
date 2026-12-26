@@ -132,6 +132,25 @@ def fetch(pr: int | None, git=run, again: str = "this") -> tuple[str, str | None
     return shas[0], (shas[1] if pr is not None else None)
 
 
+def fetch_all(prs: list[int], git=run, again: str = "this") -> tuple[str, dict, dict]:
+    """[`fetch`] for several pull requests, `main` read and fetched once: `main`'s commit,
+    `{pr: head}`, and `{pr: why}` for one origin has no head of."""
+    wanted = [MAIN_REF] + [pull_ref(pr) for pr in prs]
+    try:
+        found = heads(git(["git", "ls-remote", "origin", *wanted]))
+        if MAIN_REF not in found:
+            raise RuntimeError(f"origin has no {MAIN_REF}")
+        git(["git", "fetch", "--quiet", "--no-write-fetch-head", "origin",
+             *(found[ref] for ref in wanted if ref in found)])
+    except RuntimeError as e:
+        why = " ".join(str(e).split())
+        raise RuntimeError(f"could not fetch main and the PRs' heads ({why}): check origin is reachable, "
+                           f"then run {again} again") from None
+    shas = {pr: found[pull_ref(pr)] for pr in prs if pull_ref(pr) in found}
+    gone = {pr: f"origin has no {pull_ref(pr)}: check the PR's number" for pr in prs if pr not in shas}
+    return found[MAIN_REF], shas, gone
+
+
 def path(root: Path, name: str) -> Path:
     """Where the tree `name` lives: `<root>/.claude/worktrees/<name>`."""
     return root / ".claude" / "worktrees" / name
@@ -250,6 +269,8 @@ def build_env(env=None) -> dict:
 
 BUILD = ["cargo", "build", "--release", "--locked", "--quiet", "--features", "dev"]
 BENCH, PLAY = "bench-scenes", "play"  # the scenes' bench; the stress yard's (`STRESS=1`, `bench/stress.py`)
+# Every binary a timed run could want: what `BUILD=1` builds (#3131).
+BUILT = (BENCH, PLAY)
 
 
 def binary(tree: Path, name: str) -> Path:
@@ -257,10 +278,13 @@ def binary(tree: Path, name: str) -> Path:
     return tree / "target" / "release" / name
 
 
-def build(tree: Path, git=run, bins: tuple[str, ...] = (BENCH,)) -> Path:
+def build(tree: Path, git=run, bins: tuple[str, ...] = (BENCH,), jobs: int | None = None) -> Path:
     """Build `tree`'s `bins` (release, `dev`) into `<tree>/target` in one cargo invocation,
     so their shared crates build once; the first binary's path ([`binary`] names the rest)."""
     target = tree / "target"
     named = [arg for name in bins for arg in ("--bin", name)]
-    git([*BUILD, *named, "--target-dir", str(target)], cwd=tree, env=build_env())
+    env = build_env()
+    if jobs:
+        env["CARGO_BUILD_JOBS"] = str(jobs)
+    git([*BUILD, *named, "--target-dir", str(target)], cwd=tree, env=env)
     return binary(tree, bins[0])

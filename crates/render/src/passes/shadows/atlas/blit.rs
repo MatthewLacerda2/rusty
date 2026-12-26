@@ -8,6 +8,7 @@ use crate::gpu::ops::CountedDevice as _;
 pub(super) struct TileBlit {
     copy: wgpu::RenderPipeline,
     clear: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
     source: wgpu::BindGroup,
 }
 
@@ -21,14 +22,7 @@ impl TileBlit {
             label: Some("Shadow Atlas Blit Layout"),
             entries: &[depth_entry(0, wgpu::TextureViewDimension::D2)],
         });
-        let source = device.counted_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Shadow Atlas Blit Source"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(static_view),
-            }],
-        });
+        let source = source(device, &layout, static_view);
         let copy = pipeline(device, shader, &[&layout], "fs_copy");
         // The clear binds nothing: it draws into the static atlas the copy samples, and a pass may
         // not do both to one texture.
@@ -36,8 +30,13 @@ impl TileBlit {
         Self {
             copy,
             clear,
+            layout,
             source,
         }
+    }
+
+    pub(super) fn read(&mut self, device: &wgpu::Device, static_view: &wgpu::TextureView) {
+        self.source = source(device, &self.layout, static_view);
     }
 
     pub(super) fn copy<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
@@ -50,6 +49,21 @@ impl TileBlit {
         pass.set_pipeline(&self.clear);
         pass.draw(0..3, 0..1);
     }
+}
+
+fn source(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    static_view: &wgpu::TextureView,
+) -> wgpu::BindGroup {
+    device.counted_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("Shadow Atlas Blit Source"),
+        layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: wgpu::BindingResource::TextureView(static_view),
+        }],
+    })
 }
 
 fn pipeline(

@@ -3,6 +3,7 @@ mod lazy;
 mod prepass;
 pub(crate) mod priming;
 mod specs;
+pub(crate) mod ssil;
 pub(crate) mod surface;
 pub(crate) mod transparent;
 pub(crate) mod winding;
@@ -10,6 +11,7 @@ pub(crate) mod winding;
 pub(crate) use depth_postpass::DepthPostpassPipelines;
 use lazy::lazy_pipeline;
 pub(crate) use lazy::{lazy_compute, LazyCompute, LazyPipeline};
+pub(crate) use ssil::{SsilPipelines, Targets};
 pub(crate) use transparent::{TransparentBlend, TransparentPipelines};
 pub(crate) use winding::{FacedPipeline, Facing};
 
@@ -33,6 +35,7 @@ pub(crate) struct ForwardPipelines {
     pub vertex_line: LazyPipeline,
     pub prepass: PrepassPipelines,
     pub primed: PrimedPipelines,
+    pub ssil: SsilPipelines,
     pub layout: wgpu::PipelineLayout,
 }
 
@@ -75,6 +78,7 @@ pub(crate) fn create_pipelines(
         ),
         prepass: PrepassPipelines::new(device, shader, &render_layout, groups),
         primed: PrimedPipelines::new(&set),
+        ssil: SsilPipelines::new(|spec| set.faced(spec)),
         layout: render_layout,
     }
 }
@@ -98,6 +102,8 @@ pub(crate) fn surface_pipelines(
         forward: FacedPipeline::eager(|f| set.lazy(forward_spec().facing(f))),
         velocity: VelocityPipelines::new(|surface| set.faced(velocity_spec(surface))),
         primed: PrimedPipelines::new(&set),
+        ssil: SsilPipelines::new(|spec| set.faced(spec)),
+        asked: Default::default(),
         transparent: TransparentPipelines::new(
             |blend, reactive| set.faced(transparent_spec(blend, reactive)),
             set.faced(ssr_surface_spec()),
@@ -163,9 +169,13 @@ impl VelocityPipelines {
     }
 
     pub(crate) fn get(&self, surface: bool, facing: Facing) -> &wgpu::RenderPipeline {
+        self.set(surface).get(facing)
+    }
+
+    fn set(&self, surface: bool) -> &FacedPipeline {
         match surface {
-            false => self.plain.get(facing),
-            true => self.surface.get(facing),
+            false => &self.plain,
+            true => &self.surface,
         }
     }
 

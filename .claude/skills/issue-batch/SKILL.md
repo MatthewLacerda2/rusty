@@ -228,7 +228,8 @@ round spent before the check may be polishing the wrong fix. **So does a pull re
 that changes the GPU's work per frame**: its brief tells the coder to end on a draft
 that says *waiting for the desktop*; the local session runs `make bench-ab` and
 `make test-gpu` on it, posts the rows, then readies it (the hook's escape, naming the
-coder's stamps) or briefs a round. lavapipe shows the picture is right, never what it
+coder's stamps) or briefs a round. When more than one pull request waits for `make test-gpu`,
+they share a run: `make test-gpu PRS="<a> <b>" ADAPTER=<gpu> POST=1` (`docs/testing.md`). lavapipe shows the picture is right, never what it
 costs. **Work that runs on the CPU alone is measured in the container, a speed-up
 included**: `main` and the head in turn, three runs each, the table in the PR. It owes a
 desktop row only where its issue names a limit in ms (a frame, say) and the container's

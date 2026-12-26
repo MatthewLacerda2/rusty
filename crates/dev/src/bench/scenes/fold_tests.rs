@@ -135,7 +135,10 @@ fn cpu_parts_on_some_frames_only_still_sum_to_their_stage() {
                 &mut samples,
                 &stats,
                 Some((&frame, Wall::default())),
-                Speeds::default(),
+                Speeds {
+                    draw: Some(1.0),
+                    ..Speeds::default()
+                },
             );
         }
         samples.report()

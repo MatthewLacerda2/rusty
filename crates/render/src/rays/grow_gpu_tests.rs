@@ -4,8 +4,9 @@ use super::fixtures::{rays, Fixture};
 use super::gpu::{LIMIT, TRI_ROOM};
 use super::probe::{read, trace, trace_tops};
 use super::top::{Header, Packed};
-use super::trace_gpu_tests::{level, level_with};
+use super::trace_gpu_tests::{level, level_with, on_each_path};
 use super::walk::trace_closest;
+use super::Path;
 use crate::Renderer;
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::Scene;
@@ -33,8 +34,9 @@ fn on_gpu(r: &Renderer, scene: &Scene) -> Packed {
     }
 }
 
-/// A frame of SSR with the moving top: what its GPU copy hits equals what a fresh packing
-/// hits; returns (static top rebuilds, moving top rebuilds, moving objects).
+/// A frame of SSR with the moving top: what its GPU copy hits, or its structures where the
+/// hardware traces, equals what a fresh packing hits; returns (static top rebuilds, moving
+/// top rebuilds, moving objects).
 pub(super) fn step(r: &mut Renderer, scene: &Scene) -> (u32, u32, usize) {
     r.frame_counters = Default::default();
     r.extract_scene(scene);
@@ -42,17 +44,29 @@ pub(super) fn step(r: &mut Renderer, scene: &Scene) -> (u32, u32, usize) {
     r.release_rays();
     let tree = &r.retained.scene(scene.id()).expect("extracted").rays;
     let (packed, count) = (tree.packed(), tree.moving_count());
-    let gpu = on_gpu(r, scene);
+    let c = r.frame_counters;
     let mut eyes = Fixture::one(0, glam::Mat4::IDENTITY);
     eyes.eyes = (Vec3::new(-4.0, 0.2, -1.0), Vec3::new(7.0, 3.0, 7.0));
-    for (o, d, reach) in rays(&eyes, 400) {
-        let hit = |p: &Packed| trace_closest(p, o, d, reach).map(|h| (h.slot, h.t));
-        let (want, got) = (hit(&packed), hit(&gpu));
+    let rays = rays(&eyes, 400);
+    let walk = |p: &Packed| -> Vec<_> {
+        let hits = rays
+            .iter()
+            .map(|&(o, d, reach)| trace_closest(p, o, d, reach));
+        hits.collect()
+    };
+    let got = match r.ray_path() {
+        Path::Shader => walk(&on_gpu(r, scene)),
+        Path::Hardware => {
+            let hits = trace_tops(r, scene, &rays, true).into_iter();
+            hits.map(|(hit, _)| hit).collect()
+        }
+    };
+    for (want, got) in walk(&packed).into_iter().zip(got) {
+        let [want, got] = [want, got].map(|h| h.map(|h| (h.slot, h.t)));
         let near = |(a, b): ((u32, f32), (u32, f32))| a.0 == b.0 && (a.1 - b.1).abs() < 1e-4;
         let same = want.zip(got).map_or(want.is_none() && got.is_none(), near);
         assert!(same, "the GPU's tree hits {got:?}, a fresh one {want:?}");
     }
-    let c = r.frame_counters;
     (c.ray_tree_rebuilds, c.ray_moving_rebuilds, count)
 }
 
@@ -73,28 +87,25 @@ fn slot(r: &Renderer, scene: &Scene, id: u32) -> Option<u32> {
 
 #[test]
 fn gpu_a_new_mesh_is_appended_in_place_and_grows_the_buffers_only_past_their_room() {
-    let Some(mut r) = crate::test_gpu::headless_or_skip(8, 8) else {
-        return;
-    };
+    on_each_path(appended_in_place);
+}
+
+fn appended_in_place(r: &mut Renderer) {
     for (room, growths) in [(None, 0), (Some(0), 1)] {
         TRI_ROOM.set(room);
         let mut scene = level_with(true);
-        assert_eq!(step(&mut r, &scene), (1, 1, 9), "a first build");
+        assert_eq!(step(r, &scene), (1, 1, 9), "a first build");
         let (ball, down) = sphere(&mut scene);
-        assert_eq!(
-            step(&mut r, &scene),
-            (0, 1, 10),
-            "its mesh joins: room {room:?}"
-        );
+        assert_eq!(step(r, &scene), (0, 1, 10), "its mesh joins: room {room:?}");
         assert_eq!(r.frame_counters.ray_tree_growths, growths, "room {room:?}");
-        let hit = trace_tops(&mut r, &scene, &down, true)[0].0;
+        let hit = trace_tops(r, &scene, &down, true)[0].0;
         assert_eq!(
             hit.map(|h| h.slot),
-            slot(&r, &scene, ball),
+            slot(r, &scene, ball),
             "the ball is hit"
         );
-        assert!(trace(&mut r, &scene, &STAIR)[0].1, "and the static stair");
-        assert_eq!(step(&mut r, &scene), (0, 0, 10), "nothing more");
+        assert!(trace(r, &scene, &STAIR)[0].1, "and the static stair");
+        assert_eq!(step(r, &scene), (0, 0, 10), "nothing more");
         assert_eq!(r.frame_counters.ray_tree_growths, 0);
     }
     TRI_ROOM.set(None);

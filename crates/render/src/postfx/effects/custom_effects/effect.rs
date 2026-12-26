@@ -45,8 +45,7 @@ fn reads_history(cx: &EffectCx) -> bool {
 
 fn prepare(pfx: &mut PostFx, device: &wgpu::Device, cx: &EffectCx) -> bool {
     let (names, _) = chain(cx);
-    pfx.custom.prepare(device, names);
-    !pfx.custom.loaded(names).is_empty()
+    pfx.custom.prepare(device, names, pfx.chain_size)
 }
 
 fn run(
@@ -59,12 +58,13 @@ fn run(
     let (names, params) = chain(cx);
     let effects = pfx.custom.loaded(names);
     CustomChain::write_params(queue, &effects, params);
-    let (mut src, mut dst) = (&pfx.ldr, &pfx.custom.ldr_b);
+    let targets = pfx.custom.targets.as_ref().expect("`prepare` made them");
+    let (mut src, mut dst) = (&pfx.ldr, &targets.ldr_b);
     for effect in &effects {
         let bg = pfx.io_bind_group(
             device,
             &src.view,
-            &pfx.custom.history.view,
+            &targets.history.view,
             ctx.depth_view,
             ctx.skybox,
         );
@@ -74,10 +74,10 @@ fn run(
     }
     encoder.counted_copy_texture_to_texture(
         src.texture.as_image_copy(),
-        pfx.custom.history.texture.as_image_copy(),
+        targets.history.texture.as_image_copy(),
         src.texture.size(),
     );
-    if effects.len() % 2 == 1 {
-        std::mem::swap(&mut pfx.ldr, &mut pfx.custom.ldr_b);
+    if let (1, Some(targets)) = (effects.len() % 2, &mut pfx.custom.targets) {
+        std::mem::swap(&mut pfx.ldr, &mut targets.ldr_b);
     }
 }

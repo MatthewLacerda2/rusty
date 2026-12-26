@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use rusty_core::project::EngineStamp;
 use serde::{Deserialize, Serialize};
 
+use super::super::clock::{kept_unscaled, UNSCALED_DELTA};
 use super::super::engine::engine_line;
 use super::super::quiet::{quiet_moved, unshown_line};
 use super::super::report::num;
@@ -138,7 +139,9 @@ impl SceneReport {
                 unshown += 1;
                 continue;
             }
+            let kept = |m: &str| comparable.is_some_and(|p| p.row(m).is_some());
             let delta = match last {
+                Some(_) if kept_unscaled(&row.metric, kept) => UNSCALED_DELTA.into(),
                 Some(b) => notes::view_size_delta(b, row).unwrap_or_else(|| delta(b, row)),
                 None if row.quiet => format!("absent in {against}"),
                 None => String::new(),
@@ -205,12 +208,24 @@ pub fn read(out_dir: &Path, scene: &str) -> Option<SceneReport> {
     serde_json::from_str(&json).ok()
 }
 
-pub fn read_baseline(dir: &Path, key: &str, scene: &str, script: bool) -> Option<SceneReport> {
+pub fn read_baseline(
+    dir: &Path,
+    key: &str,
+    scene: &str,
+    script: bool,
+    view: Option<&str>,
+) -> Option<SceneReport> {
     let keyed = dir.join(key);
     let folders = [dir.join("script"), keyed.join("script"), dir.into(), keyed];
+    let folders = folders.map(|d| view.map_or_else(|| d.clone(), |v| view_dir(&d, v)));
     let found: Vec<SceneReport> = folders.iter().filter_map(|d| read(d, scene)).collect();
     let own = found.iter().position(|r| r.script == script);
     found.into_iter().nth(own.unwrap_or(0))
+}
+
+/// One camera's view reports apart, so they never replace the whole scene's.
+pub fn view_dir(reports: &Path, view: &str) -> PathBuf {
+    reports.join("view").join(view.replace('/', "_"))
 }
 
 /// A walk's baseline: the `walk/` folder of a project's reports or of the whole out dir, or `dir`

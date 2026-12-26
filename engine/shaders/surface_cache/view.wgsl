@@ -5,8 +5,9 @@
 #import depth
 #import fullscreen
 #import lighting::screen_space::{load_depth, world_at}
-#import lighting::sh::sh1_irradiance
-#import surface_cache::cache::{answers, cache, entry_of, key_at, NONE, Patch, t_depth, view}
+#import surface_cache::cache::{cache, t_depth, view}
+#import surface_cache::patch::{answers, Patch, shown}
+#import surface_cache::rings::{entry_of, key_at, NONE}
 #import surface_cache::steady::steady_normal
 
 @group(1) @binding(0) var<storage, read> entries: array<u32>;
@@ -43,5 +44,5 @@ fn fs_view(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         discard;
     }
     let odd = (key.cell.x + key.cell.y + key.cell.z) & 1;
-    return vec4<f32>(sh1_irradiance(p.light, n) * select(1.0, CHECKER, odd == 1), 1.0);
+    return vec4<f32>(shown(p, n) * select(1.0, CHECKER, odd == 1), 1.0);
 }

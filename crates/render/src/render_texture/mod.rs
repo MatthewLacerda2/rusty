@@ -37,18 +37,24 @@ impl Renderer {
                 rts.slots.insert(path, slot);
             }
         }
-        self.gpu_textures
-            .retain(|path, _| !is_render_texture(path.as_str()));
         let before = std::mem::take(&mut self.render_texture_ids.0);
         for (path, slot) in &mut rts.slots {
             let (w, h) = slot.size;
             slot.view.resize(&self.device, w, h);
-            self.gpu_textures
-                .insert(MapRef::new(path.clone()), Rc::clone(&slot.front));
             self.render_texture_ids.0.insert(path.clone(), slot.id);
         }
-        if self.render_texture_ids.0 != before {
+        let moved = self.render_texture_ids.0 != before;
+        if moved {
             self.retained.render_textures += 1;
+        }
+        let held = |path: &String| self.gpu_textures.contains_key(path.as_str());
+        if moved || !rts.slots.keys().all(held) {
+            self.gpu_textures
+                .retain(|path, _| !is_render_texture(path.as_str()));
+            for (path, slot) in &rts.slots {
+                self.gpu_textures
+                    .insert(MapRef::new(path.clone()), Rc::clone(&slot.front));
+            }
         }
     }
 

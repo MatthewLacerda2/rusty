@@ -25,6 +25,8 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+from bench import legs
+
 GIB = 2**30
 # What a cold build writes into a tree's `target/<profile>`, measured: a bench
 # tree's release `bench-scenes` is about 1.7 GiB (the operator's desktop); a
@@ -43,14 +45,29 @@ NEEDS = {"release": 2 * GIB, "debug": 12 * GIB}
 # 4-core Linux cloud container (#2450; 7 min 12 s for `bench-scenes`, 3 min 31 s more
 # for `play`). Rounded up, as `NEEDS` is.
 EXTRA = {"bench-scenes": 0, "play": GIB // 4}
+KEPT = GIB // 4  # a tree stripped to its binaries (`bench/room.py`), rounded up as `EXTRA` is
 HEADROOM = 2 * GIB  # left free after the build: git, logs, the queue supervisor
 SHOWN = 5  # trees named in a refusal, largest first
+# What a half-the-cores release build (`BUILD=1`) and the GPU tests are allowed for
+# together, set before any desktop measurement of the two side by side: the run
+# `#3131` asks for says what was left, and whether a test timed out.
+MEMORY = 8 * GIB
+MEMINFO = Path("/proc/meminfo")
 # What git and the OS say when a write found the disk full (the kernel's; git's own; another).
 FULL = ("no space left on device", "out of diskspace", "disk full")
 
 
 def gib(n_bytes: int) -> str:
     return f"{n_bytes / GIB:.1f} GiB"
+
+
+def short_of_memory() -> int | None:
+    """The memory available, when it is under [`MEMORY`]; `None` when there is enough or it cannot be read."""
+    try:
+        left = legs.available_bytes(MEMINFO.read_text())
+    except OSError:
+        return None
+    return left if left is not None and left < MEMORY else None
 
 
 def du(path: Path, run) -> int:
@@ -85,17 +102,21 @@ def still(tree: Path, profile: str, extra: tuple[str, ...], run) -> int:
     return more + sum(EXTRA[name] for name in extra if not (built / name).exists())
 
 
-def refusal(root: Path, builds: list[tuple], what: str, run, free=None) -> str | None:
+def refusal(root: Path, builds: list[tuple], what: str, run, free=None,
+            stripped: frozenset = frozenset()) -> str | None:
     """Why `what` must not start, or `None` when it fits: `builds` are `(tree, profile)`,
     each a build of `profile` into `<tree>/target`, or `(tree, profile, extra)` with
     the binaries ([`EXTRA`]) the same invocation links.
 
     `free(path)` is the free bytes of the filesystem holding `path`
     (`shutil.disk_usage`, faked in tests); what a tree's `target/<profile>`
-    already holds is counted as built."""
+    already holds is counted as built. A tree in `stripped` is cut to its binaries once
+    built ([`KEPT`]), so only the largest of them is ever whole."""
     free = free or (lambda p: shutil.disk_usage(p).free)
     more = [(b[0], b[1], still(b[0], b[1], tuple(b[2]) if len(b) > 2 else (), run)) for b in builds]
-    need = sum(m for _, _, m in more) + HEADROOM
+    whole = max((m - KEPT for tree, _, m in more if tree in stripped), default=0)
+    more = [(tree, profile, min(m, KEPT) if tree in stripped else m) for tree, profile, m in more]
+    need = sum(m for _, _, m in more) + max(whole, 0) + HEADROOM
     base = root / ".claude" / "worktrees"
     left = free(base if base.is_dir() else root)
     if left >= need:

@@ -57,7 +57,7 @@ class Busy(Fake):
 
 class Waits(unittest.TestCase):
     def test_a_formatter_gone_within_two_polls_lets_the_third_leg_run(self):
-        fake = Busy(busy_at=2, polls=2)
+        fake = Busy(busy_at=2, polls=3)  # the first of them is the PR leg's closing sample (`bench/alone.py`)
         code, said = fake.go()
         self.assertEqual(code, 0, said)
         self.assertEqual([e[2].name for e in fake.runs()], ["main", "pr", "main-again"])
@@ -86,6 +86,13 @@ class Waits(unittest.TestCase):
         self.assertEqual(len(fake.runs()), 3 + 6, "every scene leg and yard run ran")
         self.assertLess(fake.now, refuse.LIMIT + refuse.POLL, "the later checks did not wait again")
         self.assertEqual(said.count("bench-ab: waiting for"), 1)
+
+
+class Disturbed(unittest.TestCase):
+    def test_a_build_that_ran_through_a_leg_is_said_in_the_table(self):
+        fake = Busy(busy_at=0, polls=None)  # the whole run, which `--force` goes through
+        fake.go("--force")
+        self.assertIn("- **disturbed**: cargo-fmt (PID 4155958) ran beside the pr leg", fake.table())
 
 
 class Stopped(unittest.TestCase):

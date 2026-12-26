@@ -44,8 +44,8 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-from bench import table
-from bench.legs import Stopped
+from bench import order, table
+from bench.legs import Stopped, unwatched, until_a_failure
 
 RUNS = 3
 PROJECT = Path("tests/fixtures/project")
@@ -61,12 +61,19 @@ class Leg:
 
 
 def plan(main: tuple[Path, Path], pr: tuple[Path, Path], root: Path, runs: int | None = None) -> list[Leg]:
-    """The three legs, in order; `main` and `pr` are each `(tree, play binary)`."""
+    """One pull request's three legs, in order; `main` and `pr` are each `(tree, play binary)`."""
+    return chain(main, [[("pr", pr, root / "pr")]], root, runs)
+
+
+def chain(main: tuple[Path, Path], grouped: list[list[tuple]], mains: Path, runs: int | None = None) -> list[Leg]:
+    """The legs in `order.sequence`: `grouped` holds each head's `(name, (tree, play binary),
+    out)`, the `main` legs' reports go under `mains`."""
     n = runs or RUNS
 
-    def leg(name, tree_bin):
-        return Leg(name, tree_bin[0], tree_bin[1], tuple(root / name / table.STRESS_RUNS / str(i) for i in range(n)))
-    return [leg("main", main), leg("pr", pr), leg("main-again", main)]
+    def leg(name, tree_bin, out):
+        return Leg(name, tree_bin[0], tree_bin[1], tuple(out / table.STRESS_RUNS / str(i) for i in range(n)))
+    return [leg(*head) if name is None else leg(name, main, mains / name)
+            for name, head in order.sequence(grouped)]
 
 
 def command(leg: Leg, out: Path) -> list[str]:
@@ -74,27 +81,35 @@ def command(leg: Leg, out: Path) -> list[str]:
     return [str(leg.binary), "--project", str(leg.tree / PROJECT), str(leg.tree / SCENARIO), str(out)]
 
 
-def run(legs: list[Leg], prefix: list[str], runner, before_each=None) -> list[tuple[Leg, int]]:
-    """Every run of each leg in order through `runner(argv) -> exit code`, stopping at a
-    failed one; `(leg, code)` per leg begun, its last run's code.
+def run(legs: list[Leg], prefix: list[str], runner, before_each=None, alone=unwatched,
+        needed=until_a_failure, after=None) -> list[tuple[Leg, int]]:
+    """Every run of each leg in order through `runner(argv) -> exit code`, a leg stopping at a
+    failed run; `(leg, code)` per leg begun, its last run's code. `needed` and `after` are
+    `legs.run`'s.
 
     `before_each(leg)` is asked before every run and returns a refusal to stop on, or `None`:
-    [`Stopped`] is raised with the legs finished so far, a leg stopped inside its runs not among them."""
+    [`Stopped`] is raised with the legs finished so far, a leg stopped inside its runs not among them.
+    `alone` times each run (`alone.Alone`): a disturbed one is taken again, not its whole leg."""
     done = []
     for leg in legs:
+        if not needed(leg, done):
+            continue
         code = 0
-        for out in leg.runs:
-            said = before_each(leg) if before_each else None
+        for i, out in enumerate(leg.runs, start=1):
+            def once(leg=leg, out=out):
+                if out.exists():
+                    shutil.rmtree(out)
+                return runner(prefix + command(leg, out))
+
+            said, code = alone(f"run {i} of the stress {leg.name} leg",
+                               lambda: before_each(leg) if before_each else None, once)
             if said:
                 raise Stopped(f"before a run of the stress {leg.name} leg: {said}", done)
-            if out.exists():
-                shutil.rmtree(out)
-            code = runner(prefix + command(leg, out))
             if code != 0:
                 break
         done.append((leg, code))
-        if code != 0:
-            break
+        if after:
+            after(leg)
     return done
 
 

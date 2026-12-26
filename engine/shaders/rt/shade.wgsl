@@ -210,17 +210,34 @@ fn shade(hit: Hit, origin: vec3<f32>, d: vec3<f32>, width: f32) -> vec3<f32> {
     return diffuse + specular + s.emissive;
 }
 
-// No ambient or probe, which the cache stands in for. A lightmapped hit reads its page, which
-// holds the lights baked into it.
-fn shade_diffuse(hit: Hit, origin: vec3<f32>, d: vec3<f32>, width: f32) -> vec3<f32> {
+struct Lit {
+    color: vec3<f32>,
+    glow: vec3<f32>,
+    // Zero where unlit.
+    albedo: vec3<f32>,
+    p: vec3<f32>,
+    n: vec3<f32>,
+    // Lit by a page.
+    paged: bool,
+};
+
+fn glow_of(hit: Hit, origin: vec3<f32>, d: vec3<f32>, width: f32) -> vec3<f32> {
+    let s = surface(hit, hit_record(hit), origin, d, width);
+    return select(vec3<f32>(0.0), s.emissive, s.lit);
+}
+
+// No ambient or probe, which the cache stands in for, and no lamp.
+fn shade_diffuse(hit: Hit, origin: vec3<f32>, d: vec3<f32>, width: f32) -> Lit {
     let s = surface(hit, hit_record(hit), origin, d, width);
     if (!s.lit) {
-        return s.albedo;
+        return Lit(s.albedo, vec3<f32>(0.0), vec3<f32>(0.0), s.p, s.n, false);
     }
     let o = hit_object(hit);
     var baked = vec3<f32>(0.0);
     if (o.lightmap_page > 0u) {
         baked = baked_irradiance(o, s.luv, s.n);
     }
-    return diffuse_of(s) * irradiance(o, s.luv, baked, s.p, s.n) + s.emissive;
+    let albedo = diffuse_of(s);
+    let color = albedo * irradiance(o, s.luv, baked, s.p, s.n);
+    return Lit(color, s.emissive, albedo, s.p, s.n, o.lightmap_page > 0u);
 }

@@ -2,6 +2,8 @@
 //! cell the renderer reads, `ResetOptions` returns to the project's defaults
 //! (`Get/SetDefaultOption`, on `Application`), `GetOptionNames` lists every
 //! switch, and an unknown name is an error naming the valid ones.
+//!
+//! guards: crates/core/src/settings/graphics_options.rs
 
 use std::cell::RefCell;
 use std::rc::Rc;

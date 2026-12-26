@@ -52,3 +52,28 @@ fn particles_api_and_shared_op_converge() -> Result<(), Box<dyn std::error::Erro
     assert_eq!(a.rate, 0.0, "single-sourced clamp");
     Ok(())
 }
+
+#[test]
+fn a_partial_forces_table_keeps_the_rest_and_refuses_a_misspelled_key() {
+    let scene = Rc::new(RefCell::new(Scene::new()));
+    let id = entity_with_emitter(&mut scene.borrow_mut(), "Smoke");
+    let lua = Lua::new();
+    rusty::script::api::component::register(&lua, bind(&lua, &scene)).unwrap();
+    lua.load(format!(
+        r#"
+        Component.Set({id}, "Particles", {{ forces = {{ vortex = {{ strength = 2 }},
+            attract = {{ strength = 3 }}, noise = {{ frequency = 3 }} }} }})
+        Component.Set({id}, "Particles", {{ forces = {{ noise = {{ strength = 2 }} }} }})
+    "#
+    ))
+    .exec()
+    .unwrap();
+    let misspelled = lua.load(format!(
+        r#"Component.Set({id}, "Particles", {{ forces = {{ noise = {{ strenght = 9 }} }} }})"#
+    ));
+    let error = misspelled.exec().expect_err("an unknown key").to_string();
+    assert!(error.contains("strenght"), "{error}");
+    let f = scene.borrow().world.particles(id).unwrap().forces.clone();
+    assert_eq!((f.noise.strength, f.noise.frequency), (2.0, 3.0));
+    assert_eq!((f.vortex.strength, f.attract.strength), (2.0, 3.0));
+}

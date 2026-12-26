@@ -12,7 +12,8 @@ and this run's are one list (`steps`), and a step run alone leaves its stamp:
 A step that is a whole `make` verb runs that verb, which stamps itself; a narrowed one
 (a test run's filter, `tools/lint`'s clippy alone) is stamped here. The `Gates on
 <sha>:` line is what a coder pastes into the PR: what ran, on which commit, what it left
-to CI and what CI skips for this diff too (its `code` and `fuzz` filters). A run that
+to CI and what CI skips for this diff too (its `code` and `fuzz` filters). On a bug's branch with no test the `fix-proof` job can run, it says so first
+(`fix_proof.py --early`), from git alone. A run that
 passes prints its `gates-summary:` times after it. The suite, the seed and the
 `cargo-nextest` hint are read from the `Makefile` and `ci.yml`, so there is one copy of
 each. `make gates ALL=1` is every gate, and runs nothing here. Stdlib only.
@@ -159,7 +160,8 @@ def shown(p: Plan, r: Recipes) -> str:
              for name, cmds in steps(p, r)]
     for x in p.readers:
         runs = f"the tests of {x.module}" if x.module else f"all of {x.crate}'s tests (no test module to name)"
-        changed = "changed" if p.why[x.file] == x.file else f"names {p.why[x.file]}"
+        how = "guards" if x.guards else "names"
+        changed = "changed" if p.why[x.file] == x.file else f"{how} {p.why[x.file]}"
         lines.append(f"  reader: {x.file} {changed}, so {runs}")
     return "\n".join(lines)
 
@@ -186,12 +188,14 @@ def main(argv: list[str]) -> int:
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                           capture_output=True, text=True).stdout.strip() or "HEAD"
     line = summary(p, head)
+    only = argv[argv.index("--step") + 1] if "--step" in argv else None
+    if only in (None, "quick-gates"):  # before any build (#3121); a run of its own, not the planner's import
+        subprocess.run([sys.executable, str(ROOT / ".github/scripts/fix_proof.py"), "--early"], cwd=ROOT)
     if "--plan" in argv:
         print(shown(p, r))
         print(line)
         return 0
     todo = steps(p, r)
-    only = argv[argv.index("--step") + 1] if "--step" in argv else None
     if only is not None:
         if only not in [name for name, _ in full(r)]:
             print(f"gates: no step `{only}`; `make gates ARGS=--plan` lists this branch's.")

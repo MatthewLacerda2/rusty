@@ -38,10 +38,7 @@ impl ShadowTile {
 }
 
 pub(crate) struct ShadowAtlas {
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "only the tests read the atlas texture back")
-    )]
+    device: wgpu::Device,
     pub(super) texture: wgpu::Texture,
     pub view: wgpu::TextureView,
     _static_texture: wgpu::Texture,
@@ -66,10 +63,7 @@ impl ShadowAtlas {
         time_buffer: &wgpu::Buffer,
         blit_shader: &wgpu::ShaderModule,
     ) -> Self {
-        let texture = depth_texture(device, "Shadow Atlas");
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let static_texture = depth_texture(device, "Shadow Atlas Static");
-        let static_view = static_texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let ([texture, static_texture], [view, static_view]) = depth_textures(device, 1);
         let blit = TileBlit::new(device, blit_shader, &static_view);
         let buffer = |label, size, usage| {
             device.create_buffer(&wgpu::BufferDescriptor {
@@ -93,6 +87,7 @@ impl ShadowAtlas {
         );
         let global = super::layouts::global_group(device, global_layout, &light_space, time_buffer);
         Self {
+            device: device.clone(),
             texture,
             view,
             _static_texture: static_texture,
@@ -111,8 +106,27 @@ impl ShadowAtlas {
         }
     }
 
+    /// Makes the atlas, or lets it go for a stand-in of one texel.
+    pub(super) fn hold(&mut self, made: bool) {
+        if self.is_made() == made {
+            return;
+        }
+        let side = if made { ATLAS_SIZE } else { 1 };
+        let ([texture, static_texture], views) = depth_textures(&self.device, side);
+        (self.texture, self._static_texture) = (texture, static_texture);
+        [self.view, self.static_view] = views;
+        self.blit.read(&self.device, &self.static_view);
+        self.invalidate();
+        self.fresh = true;
+    }
+
+    pub(super) fn is_made(&self) -> bool {
+        self.texture.width() == ATLAS_SIZE
+    }
+
     pub(crate) fn update(&mut self, queue: &wgpu::Queue, tiles: Vec<Tile>) {
         if !tiles.is_empty() {
+            self.hold(true);
             let gpu: Vec<ShadowTile> = tiles.iter().map(ShadowTile::new).collect();
             queue.counted_write_buffer(&self.tiles, 0, bytemuck::cast_slice(&gpu));
             queue.counted_write_buffer(&self.light_space, 0, &light_space_bytes(&tiles));
@@ -137,12 +151,23 @@ fn light_space_bytes(tiles: &[Tile]) -> Vec<u8> {
     bytes
 }
 
-fn depth_texture(device: &wgpu::Device, label: &str) -> wgpu::Texture {
+/// The active atlas and the static one.
+fn depth_textures(
+    device: &wgpu::Device,
+    side: u32,
+) -> ([wgpu::Texture; 2], [wgpu::TextureView; 2]) {
+    let textures = ["Shadow Atlas", "Shadow Atlas Static"].map(|l| depth_texture(device, l, side));
+    let view = |t: &wgpu::Texture| t.create_view(&wgpu::TextureViewDescriptor::default());
+    let views = [view(&textures[0]), view(&textures[1])];
+    (textures, views)
+}
+
+fn depth_texture(device: &wgpu::Device, label: &str, side: u32) -> wgpu::Texture {
     device.counted_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
-            width: ATLAS_SIZE,
-            height: ATLAS_SIZE,
+            width: side,
+            height: side,
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,

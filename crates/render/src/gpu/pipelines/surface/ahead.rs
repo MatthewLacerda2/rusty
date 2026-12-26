@@ -4,13 +4,16 @@ use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use super::build::Built;
 use super::upkeep::rewrote;
 use super::{SurfacePipelines, SurfaceShaders};
+use crate::gpu::device_thread::{DeviceThread, Stop};
 use rusty_core::fs::written::{written_since, Stale};
 
-/// Surface shaders compiled on a worker, for a load to install before a frame draws them.
+/// Surface shaders compiled on a worker, for a load to install before a frame draws them. Dropped
+/// before its load is done, it waits for the build in progress and leaves the rest.
 pub(crate) struct Compiling {
-    rx: Receiver<(String, Result<Built, String>)>,
+    pub(super) rx: Receiver<(String, Result<Built, String>)>,
     done: BTreeMap<String, Result<Built, String>>,
     since: u64,
+    _thread: Option<DeviceThread<String>>,
 }
 
 impl SurfaceShaders {
@@ -27,25 +30,29 @@ impl SurfaceShaders {
         let since = written_since(u64::MAX).0;
         let (tx, rx) = channel();
         let (builder, device, warm) = (self.builder.clone(), device.clone(), self.warm);
-        let compile = move || {
-            for name in names {
-                let built = builder.build(&device, &name);
-                if let Some((pipelines, ..)) = built.as_ref().ok().filter(|_| warm) {
-                    SurfacePipelines::facing_lazies(pipelines).for_each(|p| _ = p.get());
-                }
-                if tx.send((name, built)).is_err() {
-                    return;
-                }
+        let compile = move |name: String, stop: &Stop| {
+            let built = builder.build(&device, &name);
+            if let Some((pipelines, ..)) = built.as_ref().ok().filter(|_| warm) {
+                let lazies = SurfacePipelines::facing_lazies(pipelines);
+                lazies
+                    .take_while(|_| !stop.asked())
+                    .for_each(|p| _ = p.get());
             }
+            _ = tx.send((name, built));
         };
-        let thread = std::thread::Builder::new().name("shader-compile".into());
-        if let Err(e) = thread.spawn(compile) {
+        let thread = DeviceThread::start("shader-compile", compile).map(|mut thread| {
+            names.into_iter().for_each(|name| thread.queue(name));
+            thread.close();
+            thread
+        });
+        if let Err(e) = &thread {
             log::warn!("[Load] no shader thread could start ({e}); compiling in the frame");
         }
         Some(Compiling {
             rx,
             done: BTreeMap::new(),
             since,
+            _thread: thread.ok(),
         })
     }
 

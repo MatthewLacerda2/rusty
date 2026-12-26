@@ -2,11 +2,13 @@
 //! top, so a mover never rebuilds the statics'. Once one cannot be made, rays walk in the
 //! shader.
 
+mod compact;
 mod pipeline;
 
 use std::cell::{Cell, OnceCell};
-use std::collections::BTreeMap;
 
+pub(super) use compact::Blases;
+use compact::{Held, Stage, Structure};
 pub(crate) use pipeline::{load, RayCompute, RayPipeline};
 
 use super::mesh::Tri;
@@ -18,6 +20,9 @@ use rusty_components::mesh::MeshRevision;
 pub(crate) const FEATURE: wgpu::Features = wgpu::Features::EXPERIMENTAL_RAY_QUERY;
 /// The structures `rt::trace`'s group binds.
 pub(crate) const BOUND: u32 = 2;
+/// `rt/query.wgsl`'s `RT_CASTS` and `RT_SEEN`: what a shadow ray asks for, and others.
+const CASTS: u8 = 1;
+const SEEN: u8 = 2;
 const CORNER: u64 = std::mem::size_of::<Tri>() as u64 / 3;
 
 /// What answers `rt::trace`.
@@ -78,8 +83,6 @@ impl Support {
         None
     }
 }
-
-pub(super) type Blases = BTreeMap<MeshHandle, (MeshRevision, wgpu::Blas)>;
 
 #[derive(Clone, Copy)]
 pub(super) struct Geometry<'a> {
@@ -180,7 +183,7 @@ impl Structures {
         tops: &[(Top, &[Place])],
     ) -> Result<bool, String> {
         checked(device, || {
-            let sizes = self.join(device, geometry);
+            let sizes = self.join((device, queue), geometry);
             let mut grown = false;
             for &(top, places) in tops {
                 grown |= self.place(device, top, (geometry.roots, places))?;
@@ -189,7 +192,7 @@ impl Structures {
                 .iter()
                 .filter_map(|(mesh, first, size)| {
                     Some(wgpu::BlasBuildEntry {
-                        blas: &self.blases.get(mesh)?.1,
+                        blas: &self.blases.get(mesh)?.blas,
                         geometry: wgpu::BlasGeometries::TriangleGeometries(vec![
                             wgpu::BlasTriangleGeometry {
                                 size,
@@ -216,9 +219,10 @@ impl Structures {
     /// What each joined mesh is built from.
     fn join(
         &mut self,
-        device: &wgpu::Device,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
         geometry: Geometry,
     ) -> Vec<(MeshHandle, u32, wgpu::BlasTriangleGeometrySizeDescriptor)> {
+        use wgpu::AccelerationStructureFlags as F;
         let mut sizes = Vec::new();
         for &(mesh, revision) in geometry.joined {
             let Some(&Some(root)) = geometry.roots.get(&mesh) else {
@@ -227,13 +231,19 @@ impl Structures {
             let size = size(root.tris);
             let descriptor = wgpu::CreateBlasDescriptor {
                 label: Some("Ray Mesh"),
-                flags: wgpu::AccelerationStructureFlags::PREFER_FAST_TRACE,
+                flags: F::PREFER_FAST_TRACE | F::ALLOW_COMPACTION,
                 update_mode: wgpu::AccelerationStructureUpdateMode::Build,
             };
             let descriptors = vec![size.clone()];
             let sized = wgpu::BlasGeometrySizeDescriptors::Triangles { descriptors };
             let blas = device.create_blas(&descriptor, sized);
-            self.blases.insert(mesh, (revision, blas));
+            let held = Held {
+                revision,
+                tris: root.tris,
+                blas: Structure::new(blas, queue),
+                stage: Stage::Built,
+            };
+            self.blases.insert(mesh, held);
             sizes.push((mesh, root.tri, size));
         }
         sizes
@@ -249,11 +259,12 @@ impl Structures {
         let instances: Option<Vec<wgpu::TlasInstance>> = places
             .iter()
             .map(|p| {
-                let (blas, root) = (&self.blases.get(&p.mesh)?.1, (*roots.get(&p.mesh)?)?);
+                let (blas, root) = (&self.blases.get(&p.mesh)?.blas, (*roots.get(&p.mesh)?)?);
                 let rows = p.world.transpose().to_cols_array();
                 let mut rows_3x4 = [0.0; 12];
                 rows_3x4.copy_from_slice(&rows[..12]);
-                Some(wgpu::TlasInstance::new(blas, rows_3x4, root.tri, 0xff))
+                let mask = (u8::from(p.casts) * CASTS) | (u8::from(p.seen) * SEEN);
+                Some(wgpu::TlasInstance::new(blas, rows_3x4, root.tri, mask))
             })
             .collect();
         let instances = instances.ok_or("a placed mesh has no structure")?;
@@ -278,6 +289,9 @@ impl Structures {
 #[cfg(test)]
 #[path = "gpu_tests.rs"]
 mod gpu_tests;
+#[cfg(test)]
+#[path = "submit_gpu_tests.rs"]
+mod submit_gpu_tests;
 #[cfg(test)]
 #[path = "switch_gpu_tests.rs"]
 mod switch_gpu_tests;

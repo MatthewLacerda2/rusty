@@ -39,7 +39,7 @@ class Fake:
         (out / "bench.json").write_text(json.dumps({"metrics": [["cpu_ms", {"avg": 2.0 if tree == "pr" else 4.0}]]}))
         return subprocess.CompletedProcess(argv, 0, "", "")
 
-    def main(self, *argv) -> tuple[int, str]:
+    def main(self, *argv, over=None, asked=("--pr", "7")) -> tuple[int, str]:
         patches = [
             ("trees.main_checkout", lambda: self.root),
             ("trees.fetch", lambda pr, again: ("m" * 40, "p" * 40)),
@@ -54,6 +54,7 @@ class Fake:
             ("capped_scope", lambda: ([], "legs run plain")),
             ("subprocess.run", self.run),
         ]
+        patches = list({**dict(patches), **(over or {})}.items())
         out, err = StringIO(), StringIO()
         with ExitStack() as stack:
             for name, fake in patches:
@@ -61,7 +62,7 @@ class Fake:
                 stack.enter_context(mock.patch.object(getattr(bench_ab, owner) if owner else bench_ab, attr, fake))
             stack.enter_context(redirect_stdout(out))
             stack.enter_context(redirect_stderr(err))
-            code = bench_ab.main(["--pr", "7", *argv])
+            code = bench_ab.main([*asked, *argv])
         return code, out.getvalue() + err.getvalue()
 
 

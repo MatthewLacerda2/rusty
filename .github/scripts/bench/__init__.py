@@ -1,4 +1,4 @@
-"""`make bench-ab` and `make test-gpu PR=`: a pull request's measured rows as one verb (#2381).
+"""`make bench-ab` and `make test-gpu PR=`/`PRS=`: a pull request's measured rows as one verb (#2381).
 
 Every performance PR owes a measured row before it queues, and on a desktop the
 rows are only sound one way. The GPU rows, the memory rows and the op counters
@@ -21,4 +21,10 @@ on a project whose textures were never imported.
 - `stress`: `STRESS=1`'s three legs of the fixture's stress yard (`make bench`'s
   scenario), run on the same trees before the PR's is put back.
 - `table`: the three legs' reports as the table a PR comment takes.
+- `order`, `report`, `room`: several pull requests on shared `main` legs (#3132):
+  their order, a table each, and the disk when their trees do not all fit.
+- `alone`: each timing in turn with the merge queue's compile (`merging/timed.py`),
+  and taken again when a compiler ran beside it (#3131).
+- `ahead`, `built`: `BUILD=1`'s build of both trees beforehand, and a tree already
+  built at its heads not built again.
 """

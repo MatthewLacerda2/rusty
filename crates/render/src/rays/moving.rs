@@ -18,7 +18,7 @@ use rusty_scene::{Scene, SceneId};
 #[derive(Default)]
 pub(super) struct Moving {
     pub placed: Vec<Placed>,
-    /// Slots and centres, for the probe blends.
+    /// Slots and centres of those a hit shades, for the probe blends.
     pub centres: Vec<(u32, Vec3)>,
     fresh: bool,
     layers: Option<u32>,
@@ -72,7 +72,9 @@ impl RayTree {
                 built.meshes += u32::from(fresh);
                 geometry = true;
             }
-            centres.push((p.slot, o.centre(o.bounds)));
+            if p.seen {
+                centres.push((p.slot, o.centre(o.bounds)));
+            }
             placed.push(p);
         }
         (self.moving.fresh, self.moving.layers) = (true, Some(layers));
@@ -181,8 +183,8 @@ impl Renderer {
             ..
         } = tree;
         let joined: Vec<(MeshHandle, MeshRevision, &MeshTree)> = (missing.iter())
-            .filter_map(|h| meshes.get(h).map(|(rev, t)| (*h, *rev, t)))
+            .filter_map(|h| meshes.get(h).map(|(rev, t)| (*h, *rev, &**t)))
             .collect();
-        held.as_mut()?.moving(gpu, &joined, &moving.placed).ok()
+        held.as_mut()?.moving(gpu, &joined, &moving.placed)
     }
 }

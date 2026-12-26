@@ -52,6 +52,13 @@ class Fetch(unittest.TestCase):
             self.assertIn("PR #42", text)
             self.assertIn("run `make bench-ab PR=42` again", text)
 
+    def test_several_prs_are_one_listing_one_fetch_and_a_missing_one_is_named(self):
+        calls, git = fake()
+        main, shas, gone = trees.fetch_all([42, 43], git)
+        self.assertEqual((main, shas, list(gone)), ("aaa", {42: "bbb"}, [43]))
+        self.assertIn("refs/pull/43/head", gone[43])
+        self.assertEqual([argv[1] for argv in calls], ["ls-remote", "fetch"])
+
 
 def sh(cwd, *argv) -> str:
     return subprocess.run(["git", "-C", str(cwd), *argv], check=True, text=True, capture_output=True).stdout

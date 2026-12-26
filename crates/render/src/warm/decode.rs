@@ -35,6 +35,7 @@ impl Decoding {
                 }
             }
         };
+        // lint: allow(device-thread) reads files, and never calls the device
         let thread = std::thread::Builder::new().name("texture-decode".into());
         if let Err(e) = thread.spawn(read) {
             log::warn!("[Load] no texture thread could start ({e}); reading in the frame");

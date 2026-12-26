@@ -48,17 +48,22 @@ fn cached_light(frag: vec2<f32>) -> vec4<f32> {
     return textureLoad(t_ssr_rays, min(vec2<u32>(frag), last), 0, 0);
 }
 
+// Realtime diffuse light and glow, never a specular lobe: an HDR highlight drew bright squares.
 var<private> ssil_realtime: vec3<f32>;
 // The share of the light reaching the surface that it passes on: its indirect diffuse's factor,
 // dimmed by the fog. Stays zero where unlit.
 var<private> ssil_response: vec3<f32>;
 
 fn lamp(N: vec3<f32>, V: vec3<f32>, L: vec3<f32>, front: vec3<f32>, back: vec3<f32>, F0: vec3<f32>, F90: f32, metallic: f32, roughness: f32, albedo: vec3<f32>, transmission: vec4<f32>, bounce_baked: f32) -> vec3<f32> {
-    var c = calculate_pbr(N, V, L, front, F0, F90, metallic, roughness, albedo);
+    let lobes = calculate_pbr(N, V, L, front, F0, F90, metallic, roughness, albedo);
+    var c = lobes.diffuse + lobes.specular;
+    var passed = lobes.diffuse;
     if (transmission.w > 0.0) {
-        c += transparent::transmitted(N, L, back, albedo, transmission.rgb);
+        let through = transparent::transmitted(N, L, back, albedo, transmission.rgb);
+        c += through;
+        passed += through;
     }
-    ssil_realtime += c * (1.0 - bounce_baked);
+    ssil_realtime += passed * (1.0 - bounce_baked);
     return c;
 }
 
@@ -69,13 +74,9 @@ fn realtime_share(lit: vec3<f32>, realtime: vec3<f32>) -> f32 {
     return select(0.0, saturate(part / whole), whole > 0.0);
 }
 
-// Only a base camera's opaque pass running SSIL sets `camera.ssil.x`: it writes the realtime
-// share in alpha for SSIL's source (packed with the response past one bounce), and translucents
-// keep their blend alpha.
+// The realtime share in alpha for SSIL's source, packed with the response past one bounce. Only
+// the `_ssil` entries call it: a flag here would hold `ssil_*` to the end of every opaque pixel.
 fn with_ssil_share(c: vec4<f32>, frag: vec2<f32>) -> vec4<f32> {
-    if (camera.ssil.x <= 0.5) {
-        return c;
-    }
     let share = realtime_share(c.rgb, ssil_realtime);
     if (camera.ssil.z <= 0.5) {
         return vec4<f32>(c.rgb, share);
@@ -164,6 +165,11 @@ fn diffuse_response(NdotL_raw: f32) -> f32 {
     return select(max(NdotL_raw, 0.0), wrap * wrap, lighting.diffuse_wrap > 0.5);
 }
 
+struct Lobes {
+    diffuse: vec3<f32>,
+    specular: vec3<f32>,
+};
+
 fn calculate_pbr(
     N: vec3<f32>, 
     V: vec3<f32>, 
@@ -174,7 +180,7 @@ fn calculate_pbr(
     metallic: f32, 
     roughness: f32, 
     albedo: vec3<f32>
-) -> vec3<f32> {
+) -> Lobes {
     let H = normalize(L + V);
     let NdotL = max(dot(N, L), 0.0);
     let F = FresnelSchlick(max(dot(H, V), 0.0), F0, F90);
@@ -186,7 +192,7 @@ fn calculate_pbr(
     let specular = ggx_specular(N, V, L, H, F, roughness);
     let diffuse = kD * albedo / PI;
 
-    return diffuse * radiance * diffuse_response(dot(N, L)) + specular * radiance * NdotL;
+    return Lobes(diffuse * radiance * diffuse_response(dot(N, L)), specular * radiance * NdotL);
 }
 
 // Mirrors `Sh9::eval`'s band factors (π, 2π/3, π/4), so the GPU and headless path agree.

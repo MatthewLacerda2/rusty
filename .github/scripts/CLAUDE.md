@@ -31,7 +31,9 @@ coder *changing* it must know.
   and `make queue-quiet`, the same log with its routine done by `view/chores.py`
   and only what needs someone said, `view/quiet.py`, with the shepherd's starts and
   verdicts, `view/shepherding.py`); the watch never imports it. `mergeable.py`, `merge-queue.py` and `queue-view.py` are only the
-  command lines. A new concern is a new module, not a longer one.
+  command lines. A new concern is a new module, not a longer one. `merging/timed.py`
+  keeps a queue compile off a `bench-ab` leg being timed (who yields is in its docstring):
+  a new compile on the merge path goes inside `timed.compiling`.
 - **`.github/scripts/dispatch/` is the batch's dispatch steps**: the brief, the coder's
   routine, the routines API, the coders waiting for a slot (`dispatch/waiting.py`, kept in
   `merge-queue/coders-waiting.json` through `merging/state.py`, and launched from it under
@@ -48,10 +50,16 @@ coder *changing* it must know.
   token a script reads: the claude.ai login stays inside `claude`.
 - **`.github/scripts/bench/` is a PR's measured rows**: its trees (`main` and the
   PR's head, detached under `.claude/worktrees/`), the refusals (a build on the
-  machine waited out first, `refuse.settle`, then refused), the three legs,
+  machine waited out first, `refuse.settle`, then refused), the legs (several pull
+  requests share their `main` legs: `order.py`, `report.py`, `room.py`),
   the stress yard's three legs (`STRESS=1`, `bench/stress.py`, run before the PR's
   tree is put back at its bare head) and the table, written from the legs that
-  finished when a run stops (`legs.Stopped`). `bench-ab.py` and `pr-tree.py` are only the command lines. A test never
+  finished when a run stops (`legs.Stopped`). Each timing takes
+  its turn with the queue's compile and is taken again when a compiler ran beside it
+  (`bench/alone.py`); `BUILD=1` compiles ahead (`bench/ahead.py`, `bench/built.py`).
+  `make test-gpu`'s one tree is
+  `gpu_tree.py`, its shared run of several pull requests `gpu_share.py` (with `gpu_results.py`, nextest's
+  lines and whose a red test is, and `gpu_done.py`, the `Done:` comments). `bench-ab.py` and `pr-tree.py` are only the command lines. A test never
   builds or benches: the legs take a stub runner.
 - **`.github/scripts/shadercost/` is `make shader-cost`'s table**: parsing the `shader-cost`
   binary's rows and setting two trees' against each other, each row past +10% flagged;
@@ -66,7 +74,7 @@ coder *changing* it must know.
   with the crates that depend on the changed ones. `merging/verdict/planned.py` writes and
   reads the line a run prints it in, and holds that line to the head's diff. `gate_gpu.py`
   reads which crates `tests/gpu/` reaches from the sources, `gate_readers.py` who names a
-  page, `gate_content.py` who sees a shader or a test game, and `gate_suite.py` which root tests
+  page or guards a path (a test's `//! guards:` line), `gate_content.py` who sees a shader or a test game, and `gate_suite.py` which root tests
   use a changed one. A new rule about a path goes in `gate_plan.py`; what it cannot place, or a plan that failed, runs everything.
 - **`.github/scripts/deps/` reads what an issue body says about its dependencies**
   for `make blockers` (`blockers.py`, the command line and the audit): `prose.stated`
@@ -74,7 +82,9 @@ coder *changing* it must know.
   blocker no body states is reported. Prose never deletes: `--lift`, with both
   numbers given, is the only removal.
 - **`.github/scripts/fixproof/` is `make fix-proof`** (CI's `fix-proof` job): which
-  files are tests and which tests a diff touches (`select.py`), the merge base with
+  files are tests (by name, `select.py`; a Rust file by how it is declared, `declared.py`)
+  and which tests a diff touches (`picked.py`), the word `make gates` says early
+  (`early.py`), the merge base with
   only those files laid over it (`tree.py`), the runs and what they read
   (`runs.py`), and the verdict (`__init__.py`); `fix_proof.py` is the command line
   and its I/O. A test never builds: it fakes the runner, or proves a throwaway
