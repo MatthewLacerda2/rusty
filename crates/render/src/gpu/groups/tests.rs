@@ -77,6 +77,22 @@ fn engine_wgsl(path: &str) -> String {
     std::fs::read_to_string(format!("{dir}/{path}")).expect("an engine shader")
 }
 
+/// One side of each `#ifdef STATIC_RAYS`.
+fn variant(wgsl: &str, traced: bool) -> String {
+    let mut keep = true;
+    let lines = wgsl.lines().filter(|line| {
+        match line.trim() {
+            "#ifdef STATIC_RAYS" => keep = traced,
+            "#ifndef STATIC_RAYS" => keep = !traced,
+            "#else" => keep = !keep,
+            "#endif" => keep = true,
+            _ => return keep,
+        }
+        false
+    });
+    lines.map(|line| format!("{line}\n")).collect()
+}
+
 fn assert_in_layout(decl: &Decl, groups: &[Option<&[wgpu::BindGroupLayoutEntry]>; COUNT]) {
     let layout = groups
         .get(decl.group as usize)
@@ -213,7 +229,8 @@ fn the_particle_wgsl_declares_each_binding_in_its_rust_group() {
     );
     let cpu = four(&global[..], &depth[..], &sprite[..], &globals[..]).ordered();
     let gpu = four(&global[..], &depth[..], &sprite[..], &draw[..]).ordered();
-    let emitter = declared(&engine_wgsl("particles/gpu.wgsl"));
+    let shared = engine_wgsl("particles/gpu.wgsl");
+    let emitter = declared(&variant(&shared, false));
     let drawn = declared(&engine_wgsl("particles.wgsl"));
     assert!(drawn.len() > 10, "parsed {} bindings", drawn.len());
     for decl in drawn.iter().chain(&emitter) {
@@ -227,12 +244,16 @@ fn the_particle_wgsl_declares_each_binding_in_its_rust_group() {
             assert_in_layout(decl, &gpu);
         }
     }
-    let stepped = draw_only(&step[..]);
-    for decl in declared(&engine_wgsl("particles_step.wgsl"))
-        .iter()
-        .chain(&emitter)
-    {
-        assert_in_layout(decl, &stepped);
+    // The traced step's emitter sits at `GLOBAL`: the ray tree takes `DRAW`'s index.
+    let mut traced = draw_only(&step[..]);
+    traced.swap(GLOBAL as usize, DRAW as usize);
+    let step_file = engine_wgsl("particles_step.wgsl");
+    for (side, stepped) in [(false, draw_only(&step[..])), (true, traced)] {
+        for wgsl in [&step_file, &shared] {
+            for decl in &declared(&variant(wgsl, side)) {
+                assert_in_layout(decl, &stepped);
+            }
+        }
     }
 }
 
