@@ -13,12 +13,18 @@ fn a_failing_scenario_fails_the_play_test() {
                   Scene.Save(\"assets/scenes/broken.scene\")\n\
                   Application.SetStartupScene(\"assets/scenes/broken.scene\")\n";
     std::fs::write(game.join("recipe.lua"), recipe).unwrap();
-    let scenario = "Harness.Step(1)\nHarness.Expect(false, \"this always fails\")\n";
+    let scenario = "Harness.Step(1)\nHarness.Expect(true, \"this holds\")\n\
+                    for _ = 1, 3 do Harness.Expect(false, \"this always fails\") end\n\
+                    error(\"and it raises\")\n";
     std::fs::write(game.join("scenarios").join("fails.lua"), scenario).unwrap();
     let out = game_test("broken", Some(&games));
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert_eq!(out.status.code(), Some(1), "{stdout}");
     assert!(stdout.contains("FAIL scenario fails"), "{stdout}");
+    let under = "\n       frame 1: this always fails (3 times)\n";
+    assert!(stdout.contains(under), "{stdout}");
+    assert!(stdout.contains("and it raises"), "{stdout}");
+    assert!(!stdout.contains("this holds"), "{stdout}");
     assert!(stdout.contains("ok   generating twice"), "{stdout}");
 }
 

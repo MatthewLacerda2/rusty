@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::MeshId;
+use crate::{GpuMesh, MeshId, Renderer};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct MeshHandle(pub u32);
@@ -50,6 +50,12 @@ impl MeshHandles {
 
     pub(crate) fn uploaded_since(&self, handle: MeshHandle, seen: u64) -> bool {
         self.uploaded_at(handle) > seen
+    }
+}
+
+impl Renderer {
+    pub(crate) fn gpu_mesh_of(&self, handle: MeshHandle) -> Option<&GpuMesh> {
+        self.gpu_meshes.get(self.retained.meshes.id(handle))
     }
 }
 

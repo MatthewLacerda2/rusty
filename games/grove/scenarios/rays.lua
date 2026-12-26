@@ -8,14 +8,14 @@ for _, tree in ipairs(trees) do
     Harness.Expect(Mesh.GetRayMesh(tree) ~= nil, "every tree names a shape for rays")
 end
 
-local function tree_mb(name)
+local function traced(name)
     if not Harness.Screenshot("cache/test/shots/" .. name .. ".png", SIZE) then return nil end
-    return Debug.Stats({ window = 1 }).ray_tree_mb.last
+    return Debug.Stats({ window = 1 }).ray_tree_objects.last
 end
 
 local function frames(name)
     Harness.Step(1)
-    return tree_mb(name)
+    return traced(name)
 end
 
 local off = frames("rays_off")
@@ -28,5 +28,5 @@ Graphics.SetSurfaceCacheActive(true)
 local shaped = frames("rays_on")
 for _, tree in ipairs(trees) do Mesh.SetRayMesh(tree) end
 local bare = frames("rays_bare")
-Harness.Log(string.format("%d trees: %.2f MB of ray tree with their shapes, %.2f without", #trees, shaped, bare))
-Harness.Expect(shaped > bare, "the wood is in the ray tree")
+Harness.Log(string.format("%d trees: rays can hit %d objects with their shapes, %d without", #trees, shaped, bare))
+Harness.Expect(shaped - bare == #trees, string.format("rays hit each tree by its shape alone (%d of %d)", shaped - bare, #trees))
