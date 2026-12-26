@@ -1,10 +1,8 @@
 use glam::{Vec2, Vec4};
 
-use crate::authoring::ui::look::sanitize_gradient;
-use rusty_components::{
-    ShapeComponent, ShapeCorner, ShapeGlow, ShapeKind, ShapeShadow, UiBlend, UiGradient,
-};
-use rusty_scene::rules::sanitize::{finite2, finite4, finite_or, non_negative, unit_color};
+use crate::authoring::ui::look::{self, sanitize_gradient};
+use rusty_components::{ShapeComponent, ShapeCorner, ShapeKind, UiBlend, UiGradient};
+use rusty_scene::rules::sanitize::{finite4, finite_or, non_negative, unit_color};
 
 pub fn set_kind(s: &mut ShapeComponent, kind: ShapeKind) {
     s.kind = kind;
@@ -49,20 +47,14 @@ pub fn set_border(s: &mut ShapeComponent, width: f32, color: Vec4) {
     (s.border_width, s.border_color) = (non_negative(width), unit_color(color));
 }
 
+// lint: allow(sanitize) `look` runs every field through the helpers
 pub fn set_shadow(s: &mut ShapeComponent, offset: Vec2, blur: f32, color: Vec4) {
-    s.shadow = ShapeShadow {
-        offset: finite2(offset),
-        blur: non_negative(blur),
-        color: unit_color(color),
-    };
+    s.shadow = look::shadow(offset, blur, color);
 }
 
+// lint: allow(sanitize) `look` runs every field through the helpers
 pub fn set_glow(s: &mut ShapeComponent, size: f32, intensity: f32, color: Vec4) {
-    s.glow = ShapeGlow {
-        size: non_negative(size),
-        intensity: non_negative(intensity),
-        color: unit_color(color),
-    };
+    s.glow = look::glow(size, intensity, color);
 }
 
 pub fn set_blend(s: &mut ShapeComponent, blend: UiBlend) {

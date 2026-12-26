@@ -1,3 +1,4 @@
+use crate::gpu::ops::{remade, KeptList};
 use std::collections::BTreeSet;
 
 use glam::Vec3;
@@ -63,6 +64,7 @@ impl BakedLamps {
         if !self.changed(scene) {
             return false;
         }
+        remade(KeptList::FogLamps);
         self.lamps = baked_lamps(scene);
         self.listed = baked_ids(scene).collect();
         self.rebuilds += 1;

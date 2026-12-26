@@ -22,8 +22,23 @@ shader (glitch, hologram, dissolve…), use `UI.SetShader` (see `UI.md`, #427).
 | `Image.GetPreserveAspect` / `SetPreserveAspect` | `(id)` / `(id, bool)` | `Simple`: fit the texture's aspect inside the rect |
 | `Image.GetRaycastTarget` / `SetRaycastTarget` | `(id)` / `(id, bool)` | whether the pointer can hit it |
 | `Image.GetGradient` / `SetGradient` | `(id)` / `(id, gradient)` | a gradient tint in place of the colour (the table in [`Shape`](Shape.md)), or `nil`; `nil` clears it (#425) |
+| `Image.GetShadow` / `SetShadow` | `(id)` / `(id, dx, dy, blur, r, g, b, a)` | drop shadow of the picture's outline: offset (y up), edge softness (0: hard), colour (alpha 0: off) |
+| `Image.GetGlow` / `SetGlow` | `(id)` / `(id, size, intensity, r, g, b, a)` | outer glow round the picture's outline: reach past the edge, brightness multiplier, colour (size or alpha 0: off) |
 | `Image.GetBlend` / `SetBlend` | `(id)` / `(id, name)` | `"Normal"`, `"Additive"`, `"Multiply"` or `"Screen"` (#425) |
 
 Name setters are case-insensitive; an unrecognized name is ignored. A health bar
 is `SetType(id, "Filled")` + `SetFillAmount(id, hp / max)`; a cooldown ring is the
 same with `SetFillMethod(id, "Radial360")`.
+
+The shadow and glow follow what is drawn, whatever the type: an icon's transparent
+parts, a 9-slice frame, the filled part of a bar. Lengths are reference units.
+Changing an effect's colour, intensity or offset, or moving, turning or fading the
+Image, costs nothing extra; changing its glow size, shadow blur, rect size or fill
+amount blurs its outline again (small passes, on that frame only). A see-through texture
+shows its glow through itself: a glass panel that glows is a [`Shape`](Shape.md). What they look like
+on thin pictures and live textures is in [`docs/ui.md`](../ui.md#look-shapes-gradients-effects-and-blend-modes).
+
+```lua with=id
+Image.SetGlow(id, 12, 1.2, 0.0, 0.8, 1.0, 1.0)        -- a cyan halo, 12 units out
+Image.SetShadow(id, 4, -4, 6, 0, 0, 0, 0.6)           -- down and right, soft
+```

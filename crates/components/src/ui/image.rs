@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::look::{UiBlend, UiGradient};
 use super::shader::UiShader;
+use super::shape::{ShapeGlow, ShapeShadow};
 
 rusty_core::named_enum! {
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -51,6 +52,8 @@ pub struct ImageComponent {
     pub preserve_aspect: bool,
     pub raycast_target: bool,
     pub gradient: Option<UiGradient>,
+    pub shadow: ShapeShadow,
+    pub glow: ShapeGlow,
     pub blend: UiBlend,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shader: Option<UiShader>,
@@ -74,6 +77,8 @@ impl Default for ImageComponent {
             preserve_aspect: false,
             raycast_target: true,
             gradient: None,
+            shadow: ShapeShadow::default(),
+            glow: ShapeGlow::default(),
             blend: UiBlend::Normal,
             shader: None,
             state_tint: Vec4::ONE,

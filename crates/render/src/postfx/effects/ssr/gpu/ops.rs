@@ -13,6 +13,7 @@ const SSR: OpCounts = OpCounts {
     textures_created: 0,
     buffers_grown: 0,
     pipelines_built: 0,
+    lists_remade: 0,
 };
 
 fn still(r: &mut Renderer, on: bool) -> OpCounts {
@@ -35,6 +36,7 @@ fn minus(a: OpCounts, b: OpCounts) -> OpCounts {
         textures_created: a.textures_created - b.textures_created,
         buffers_grown: a.buffers_grown - b.buffers_grown,
         pipelines_built: a.pipelines_built - b.pipelines_built,
+        lists_remade: a.lists_remade - b.lists_remade,
     }
 }
 

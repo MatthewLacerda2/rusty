@@ -44,6 +44,7 @@ pub struct RenderCounters {
     pub ui_relaid: [u32; 7],
     pub ui_mask_passes: u32,
     pub ui_blur_passes: u32,
+    pub ui_outline_passes: u32,
     pub ssao_samples: u64,
     pub ssil_samples: u64,
     pub ssr_ray_texels: u64,

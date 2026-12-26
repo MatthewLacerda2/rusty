@@ -162,7 +162,11 @@ impl Renderer {
             );
             pass.set_pipeline(&ui.mask_pipeline);
             pass.set_vertex_buffer(0, canvas.buffer.slice(..));
-            pass.set_bind_group(SOURCE_GROUP, ui.source_group(&draw.source), &[]);
+            pass.set_bind_group(
+                SOURCE_GROUP,
+                ui.source_group(&cache.effects, &draw.source),
+                &[],
+            );
             let slot = cache.effects.mask_offset(i, m);
             pass.set_bind_group(BATCH_GROUP, cache.effects.group(&key(draw)), &[slot]);
             pass.draw(draw.range.clone(), 0..1);
@@ -194,7 +198,7 @@ impl Renderer {
     ) -> Option<MaskInputs<'a>> {
         let source = match &draw.source {
             UiSource::Solid => None,
-            UiSource::Font(_) => return None,
+            UiSource::Font(_) | UiSource::Outline(_) => return None,
             UiSource::Texture(p) if is_render_texture(p) => return None,
             UiSource::Texture(p) => self.ui_renderer.textures.get(p).map(|(t, _)| &t.view),
         };

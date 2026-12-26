@@ -1,13 +1,13 @@
 // Vertices arrive in NDC with a straight-alpha tint in display (sRGB-encoded) space.
-// The pass targets a NON-sRGB view of the frame, so blending happens on encoded values,
-// as designers author UI. Textures are sRGB, so sampling decodes them; they are re-
-// encoded here before the tint. Output is premultiplied. World canvases use
+// The pass targets a NON-sRGB view of the frame, so blending happens on encoded values:
+// sRGB textures are re-encoded here before the tint. Output is premultiplied. World canvases use
 // `vs_world`/`fs_world`: drawn into the linear HDR scene target before post-FX, so the
 // display-space result is decoded before it fogs and blends. Clipping is per fragment
 // (`clip_coverage`): RectMask bounds arrive as canvas-NDC bounds (a scissor cannot
 // follow a plane in perspective). Text vertices (`sdf.x` = 1): 0.5 is the glyph edge,
 // the field reaches SPREAD atlas pixels either side. Shape vertices (`sdf.x` = 2):
 // `local.xy` in reference units from the rect's centre, `local.zw` the half size.
+// `sdf.x` 3 to 5: an Image's hard shadow, soft shadow, glow.
 
 #import common::{Fog, fog_factor}
 #import color::srgb::{decode_srgb, encode_srgb}
@@ -99,6 +99,14 @@ fn vs_main(in: VertexIn) -> VertexOut {
     return pass_through(in, vec4<f32>(in.pos, 0.0, 1.0), vec3<f32>(0.0));
 }
 
+// `local`: the tap grid's NDC step, its side.
+@vertex
+fn vs_silhouette(in: VertexIn, @builtin(instance_index) tap: u32) -> VertexOut {
+    let n = u32(in.local.z);
+    let at = vec2<f32>(vec2<u32>(tap % n, tap / n)) - 0.5 * (in.local.z - 1.0);
+    return pass_through(in, vec4<f32>(in.pos + at * in.local.xy, 0.0, 1.0), vec3<f32>(0.0));
+}
+
 @vertex
 fn vs_world(in: VertexIn) -> VertexOut {
     let world = world_ui.to_world * vec4<f32>(in.pos, 0.0, 1.0);
@@ -148,10 +156,28 @@ fn shade(in: VertexOut) -> vec4<f32> {
     let aa = max(fwidth(d), 1e-4) * 0.5;
     let ds = shape_distance(in);
     let aa_shape = max(fwidth(ds), 1e-4) * 0.5;
-    let c = vec4<f32>(encode_srgb(texel.rgb), texel.a) * tint(in);
+    let paint = tint(in);
+    let c = vec4<f32>(encode_srgb(texel.rgb), texel.a) * paint;
     let image = vec4<f32>(c.rgb * c.a, c.a);
     let text = select(image, sdf_text(in, d, aa), in.sdf.x > 0.5);
-    return select(text, sdf_shape(in, ds, aa_shape), in.sdf.x > 1.5);
+    let sdf = select(text, sdf_shape(in, ds, aa_shape), in.sdf.x > 1.5);
+    return select(sdf, premul(paint, outline_cover(texel, in.uv, in.sdf.x)), in.sdf.x > 2.5);
+}
+
+// Red: blurred alpha; green: sharp.
+fn outline_cover(texel: vec4<f32>, uv: vec2<f32>, mode: f32) -> f32 {
+    if mode < 4.5 {
+        return select(texel.a, texel.r, mode > 3.5);
+    }
+    // Eroded a texel, or hard edges get a dark rim.
+    let by = 1.0 / vec2<f32>(textureDimensions(ui_texture));
+    let x = min(alpha_at(uv - vec2<f32>(by.x, 0.0)), alpha_at(uv + vec2<f32>(by.x, 0.0)));
+    let y = min(alpha_at(uv - vec2<f32>(0.0, by.y)), alpha_at(uv + vec2<f32>(0.0, by.y)));
+    return min(texel.r * 2.0, 1.0) * (1.0 - min(texel.g, min(x, y)));
+}
+
+fn alpha_at(uv: vec2<f32>) -> f32 {
+    return textureSampleLevel(ui_texture, ui_sampler, uv, 0.0).g;
 }
 
 fn segment_distance(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
@@ -287,6 +313,13 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
 @fragment
 fn fs_mask(in: VertexOut) -> @location(0) vec4<f32> {
     return vec4<f32>(shade(in).a * clip_coverage(in.canvas), 0.0, 0.0, 0.0);
+}
+
+@fragment
+fn fs_silhouette(in: VertexOut) -> @location(0) vec4<f32> {
+    let n = in.local.z;
+    let a = textureSampleBias(ui_texture, ui_sampler, in.uv, -log2(n)).a;
+    return vec4<f32>(a, a, 0.0, 0.0) / (n * n);
 }
 
 @fragment
