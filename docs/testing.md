@@ -407,11 +407,13 @@ that is not in `EVENTS`) is a row here with the tests that hold it.
 | the surface cache's patches | survive; what the piece lit follows (`rings::pieces`, `rings::life`) | move with the World (`rings::life`) | start over (`rings::life`) | start over (`rings::life`) | start over (`gpu::screen`) |
 | its rays' tree, the moving objects' too | rebuilt once, that frame; a piece's mesh trees in its warm-up (`rings::pieces`) | placed again (`rings::life`) | kept with its scene (the matrix's red wall moves) | the new scene's | kept |
 | the walls a patch knows of, and the patches of one cell | looked for again within 16 frames (`leaks::cover`, a crate that lands; `lab`'s `walls`, a door) | kept: they are distances from the patch | with the patches | with the patches | with the patches |
+| the kept LOD groups, and the sun's layers that hold static casters at the level shown | the groups listed again; the layers drawn again where a caster changed | placed again; drawn again | follow what moved | the new scene's | kept |
 | particle lights (a flag on each live particle, `tests/particles/modules/lights_lifecycle.rs`) | a piece's or scene's particles bring and take theirs | follow the particles | none after Stop: the particles are dropped | none: the particles are dropped | kept |
 
 The modules are under `crates/render/src/postfx/effects/surface_cache/gpu/`
 (`levels::turn` changes the level on the way);
-`tests/gpu/surface_cache_lifecycle.rs` draws one view through every pair of the matrix's events.
+`tests/gpu/surface_cache_lifecycle.rs` draws one view through every pair of the matrix's events,
+and `tests/gpu/kept_shadows_lifecycle.rs` a wood through them.
 
 ## The test runner: cargo-nextest
 `make test` and CI run the suite with [cargo-nextest](https://nexte.st) (#484),

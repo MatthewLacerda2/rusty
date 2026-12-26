@@ -130,7 +130,12 @@ pub(super) fn shadows(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCt
     let settings = settings.unwrap_or_default();
     ctx.open(r);
     let base = &ctx.screen.cameras[0];
-    let lod = LodSelection::for_view(ctx.scene, base, ViewMode::SHADED, !ctx.capture);
+    let kept = r.retained.scene_mut(ctx.scene.id());
+    let groups = &mut kept.expect("`extract` ran").lod_groups;
+    let lod = match ctx.capture {
+        true => LodSelection::for_view(groups, base, ViewMode::SHADED, false),
+        false => LodSelection::for_shadows(groups, base),
+    };
     let commands = ctx.commands.as_mut().expect("opened above");
     let at = (base, view.aspect(), ctx.capture);
     r.settle_shadow_maps(ctx.scene);

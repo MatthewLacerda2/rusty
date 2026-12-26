@@ -94,9 +94,11 @@ impl Renderer {
         let inputs = rs.inputs.as_mut().expect("opened above");
         inputs.uploads_seen = self.retained.meshes.uploads();
         inputs.render_textures_seen = self.retained.render_textures;
+        let lod = inputs.take_lod();
         if inputs.regroup {
             rs.regroup(scene, UnbakedCasters::of(scene));
         }
+        rs.lod_groups.follow(scene, lod);
         rs.refold_casting();
         rs.occlusion.refresh(scene);
         rs.refresh_casters(scene);
@@ -111,7 +113,7 @@ impl Renderer {
     fn apply_library(
         &mut self,
         scene: &Scene,
-        rs: &RenderScene,
+        rs: &mut RenderScene,
         edits: &LibraryEdits,
     ) -> BTreeSet<u32> {
         let mut rederive: BTreeSet<u32> = rs.users_of(&edits.rekeyed).collect();
@@ -128,6 +130,7 @@ impl Renderer {
                 let record = self.variant_record(variant, Some(asset));
                 self.retained.records.write(slot, record);
             }
+            rs.recast_users(name);
             if !params {
                 continue;
             }

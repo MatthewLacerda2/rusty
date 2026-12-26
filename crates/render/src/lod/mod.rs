@@ -1,11 +1,18 @@
+mod groups;
+
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
 
-use rusty_components::{LodFade, LodGroupComponent, LodShown, Projection};
+pub(crate) use groups::{fresh_stamp, Groups, LodDirty};
+use groups::{Eye, Pick};
+use rusty_components::{LodFade, LodShown, Projection};
 use rusty_core::collections::Set;
 use rusty_scene::view_mode::ViewMode;
-use rusty_scene::{Camera, Scene};
+use rusty_scene::Camera;
+#[cfg(test)]
+use rusty_scene::Scene;
 
 /// `InstanceData::proxy_volume`'s top 4 bits hold the level.
 pub(crate) const LEVEL_SHIFT: u32 = 28;
@@ -51,44 +58,65 @@ fn drawn(shown: LodShown) -> (Option<usize>, Option<(Option<usize>, u8)>) {
 
 #[derive(Debug, Default)]
 pub(crate) struct LodSelection {
+    pick: Arc<Pick>,
+    stamp: u64,
     hidden: Set<u32>,
-    /// Each shown renderer's level, filled only under `LodLevel`.
-    levels: BTreeMap<u32, usize>,
     fades: BTreeMap<u32, u8>,
+    levels: BTreeMap<u32, usize>,
     dithers: bool,
 }
 
 impl LodSelection {
     #[cfg(test)]
     pub(crate) fn for_camera(scene: &Scene, cam: &Camera) -> Self {
-        Self::for_view(scene, cam, ViewMode::SHADED, true)
+        Self::for_view(&Groups::of(scene), cam, ViewMode::SHADED, true)
     }
 
     /// A capture passes no `fades`: nothing smooths the pattern out of a cubemap.
-    pub(crate) fn for_view(scene: &Scene, cam: &Camera, mode: ViewMode, fades: bool) -> Self {
-        let track = mode == ViewMode::LOD_LEVEL;
-        let lens = Lens::of(cam);
-        let picked = Self::build(scene, track, |group, world| {
-            let height = screen_height(group.size * max_scale(world), cam.position, lens, world);
-            match fades {
-                true => group.shown_at(height),
-                false => LodShown {
-                    level: group.level_at(height),
-                    fade: None,
-                },
-            }
-        });
+    pub(crate) fn for_view(groups: &Groups, cam: &Camera, mode: ViewMode, fades: bool) -> Self {
+        let eye = Eye {
+            at: cam.position,
+            lens: Lens::of(cam),
+            fades,
+        };
+        let levels = match mode == ViewMode::LOD_LEVEL {
+            true => levels(groups, &eye),
+            false => BTreeMap::new(),
+        };
         Self {
+            pick: Arc::new(groups.pick(&eye)),
+            stamp: fresh_stamp(),
+            levels,
             dithers: fades,
-            ..picked
+            ..Self::default()
         }
     }
 
-    pub(crate) fn finest(scene: &Scene) -> Self {
-        Self::build(scene, false, |_, _| LodShown {
-            level: Some(0),
-            fade: None,
-        })
+    /// Of the camera shadows follow.
+    pub(crate) fn for_shadows(groups: &mut Groups, cam: &Camera) -> Self {
+        let (pick, stamp) = groups.follow_eye(Eye {
+            at: cam.position,
+            lens: Lens::of(cam),
+            fades: true,
+        });
+        Self {
+            pick,
+            stamp,
+            dithers: true,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn finest(groups: &Groups) -> Self {
+        Self {
+            pick: groups.finest(),
+            stamp: fresh_stamp(),
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn stamp(&self) -> u64 {
+        self.stamp
     }
 
     /// The level a renderer shows, `None` for a mesh in no LOD Group or outside `LodLevel`.
@@ -102,7 +130,8 @@ impl LodSelection {
 
     /// 0 for one drawn whole.
     pub(crate) fn fade(&self, id: u32) -> u8 {
-        self.fades.get(&id).copied().unwrap_or(0)
+        let fade = self.pick.fades.get(&id).or_else(|| self.fades.get(&id));
+        fade.copied().unwrap_or(0)
     }
 
     pub(crate) fn dithers(&self) -> bool {
@@ -110,71 +139,40 @@ impl LodSelection {
     }
 
     pub(crate) fn fading(&self) -> impl Iterator<Item = u32> + '_ {
-        self.fades.keys().copied()
+        self.pick.fades.keys().chain(self.fades.keys()).copied()
     }
 
     pub(crate) fn fade_piece(&mut self, id: u32, fade: u8) {
-        self.fades.entry(id).or_insert(fade);
+        if !self.pick.fades.contains_key(&id) {
+            self.fades.entry(id).or_insert(fade);
+        }
     }
 
     pub(crate) fn hide(&mut self, id: u32) {
-        self.hidden.insert(id);
+        if !self.pick.hidden.contains(&id) {
+            self.hidden.insert(id);
+        }
     }
 
     pub(crate) fn hides(&self, id: u32) -> bool {
-        !self.hidden.is_empty() && self.hidden.contains(&id)
+        self.pick.hidden.contains(&id) || self.hidden.contains(&id)
     }
 
     pub(crate) fn hidden(&self) -> impl Iterator<Item = u32> + '_ {
-        self.hidden.iter().copied()
+        self.pick.hidden.iter().chain(&self.hidden).copied()
     }
+}
 
-    fn build(
-        scene: &Scene,
-        track: bool,
-        pick: impl Fn(&LodGroupComponent, Mat4) -> LodShown,
-    ) -> Self {
-        let groups = scene.world.ids_with_lod_group();
-        let mut hidden = Set::with_capacity_and_hasher(groups.len() * 2, Default::default());
-        let (mut levels, mut fades) = (BTreeMap::new(), BTreeMap::new());
-        for id in groups {
-            if !scene.world.is_active_in_hierarchy(id) {
-                continue;
-            }
-            let Some(group) = scene.world.lod_group(id) else {
-                continue;
-            };
-            let (level, fade) = drawn(pick(&group, scene.world.local_to_world(id)));
-            let of = |level: Option<usize>| -> &[u32] {
-                let level = level.and_then(|i| group.levels.get(i));
-                level.map_or(&[], |l| &l.renderers)
-            };
-            let (out, into) = (of(level), of(fade.and_then(|(to, _)| to)));
-            let keep = |r: &u32| out.contains(r) || into.contains(r);
-            hidden.extend(group.renderers().filter(|r| !keep(r)));
-            if let Some((to, steps)) = fade {
-                // One both levels list is drawn whole.
-                let parts = |of: &[u32], other: &[u32], fade: u8| -> Vec<(u32, u8)> {
-                    let alone = of.iter().filter(|r| !other.contains(r));
-                    alone.map(|&r| (r, fade)).collect()
-                };
-                fades.extend(parts(out, into, steps));
-                fades.extend(parts(into, out, steps | FADE_IN));
-                if let (true, Some(to)) = (track, to) {
-                    levels.extend(into.iter().map(|&r| (r, to)));
-                }
-            }
-            if let (true, Some(level)) = (track, level) {
-                levels.extend(out.iter().map(|&r| (r, level)));
-            }
-        }
-        Self {
-            hidden,
-            levels,
-            fades,
-            dithers: false,
+fn levels(groups: &Groups, eye: &Eye) -> BTreeMap<u32, usize> {
+    let mut levels = BTreeMap::new();
+    for group in groups.iter() {
+        let (level, fade) = group.shown(eye);
+        for level in [fade.and_then(|(to, _)| to), level].into_iter().flatten() {
+            let shown = group.renderers_of(Some(level)).iter();
+            levels.extend(shown.map(|&r| (r, level)));
         }
     }
+    levels
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
