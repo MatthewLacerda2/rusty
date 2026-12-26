@@ -36,11 +36,11 @@ class Diffs(unittest.TestCase):
     """A leaf crate, a crate `render` uses, the docs, a manifest and Markdown alone."""
 
     def test_a_crate_change_runs_that_crate_and_no_render_test(self):
-        for path, crate in (("crates/navigation/src/lib.rs", "rusty-navigation"),
-                            ("crates/scene/src/lib.rs", "rusty-scene")):
+        for path, crate, guards in (("crates/navigation/src/lib.rs", "rusty-navigation", []),
+                                    ("crates/scene/src/lib.rs", "rusty-scene", ["scene_format"])):
             with self.subTest(path=path):
                 p = plan(path)
-                self.assertEqual((p.fallback, p.crates, p.readers), (None, [crate], []))
+                self.assertEqual((p.fallback, p.crates, [r.module for r in p.readers]), (None, [crate], guards))
                 self.assertNotIn("render", gate_run.picked(p))
 
     def test_an_api_page_runs_its_readers_and_no_render_test(self):

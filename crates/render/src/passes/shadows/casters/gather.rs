@@ -24,15 +24,10 @@ impl ShadowRenderer {
         let mut casters = Vec::with_capacity(objects.size_hint().0);
         let mut joints = Vec::new();
         for (id, object) in objects {
-            let off = !object.cast.casts() || !object.active;
-            if !object.resident || off || lod.hides(id) {
+            if !object.throws_shadow() || lod.hides(id) {
                 continue;
             }
-            let unbaked = frame
-                .objects
-                .unbaked
-                .holds(id, object.casting.culls_small());
-            if !sweep.takes(object.is_static && !object.moving && !unbaked) {
+            if !sweep.takes(frame.objects.casts_from_bake(id, object)) {
                 continue;
             }
             let world = object.world;

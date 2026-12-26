@@ -32,7 +32,12 @@ impl<T: Copy> NearestFirst<T> {
         for at in 1..BUCKETS {
             starts[at] += starts[at - 1];
         }
-        self.ordered.clone_from(&self.given);
+        // Sized, not copied: the loop below writes every entry.
+        if let Some(&any) = self.given.first() {
+            self.ordered.resize(self.given.len(), any);
+        } else {
+            self.ordered.clear();
+        }
         for (draw, bucket) in self.given.drain(..).zip(self.buckets.drain(..)) {
             let at = &mut starts[bucket as usize];
             self.ordered[*at] = draw;

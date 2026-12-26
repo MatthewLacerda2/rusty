@@ -11,16 +11,18 @@ mod build;
 #[cfg(any(test, feature = "dev"))]
 mod meta;
 mod pass;
+mod ssil_twins;
 mod upkeep;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use rusty_core::fs::written::written_since;
 use rusty_shadergen::params::ParamLayout;
 
 pub(crate) const STANDARD: usize = 0;
 
-pub(crate) use pass::SolidPass;
+pub(crate) use pass::{Flipped, SolidPass};
 
 pub(crate) use ahead::Compiling;
 use build::{Builder, Built};
@@ -29,6 +31,8 @@ pub(crate) struct SurfacePipelines {
     pub forward: super::FacedPipeline,
     pub velocity: super::VelocityPipelines,
     pub primed: super::PrimedPipelines,
+    pub ssil: super::SsilPipelines,
+    pub asked: ssil_twins::Asked,
     pub transparent: super::TransparentPipelines,
     pub depth_postpass: super::DepthPostpassPipelines,
     /// `"Overdraw"`'s count: built on first use, `None` without a baked `fs_overdraw`.
@@ -45,7 +49,7 @@ pub(crate) struct CutPipelines {
 
 struct Slot {
     name: String,
-    pipelines: Option<SurfacePipelines>,
+    pipelines: Option<Arc<SurfacePipelines>>,
     params: ParamLayout,
     animated: bool,
     stale: bool,
@@ -58,6 +62,7 @@ pub(crate) struct SurfaceShaders {
     builds: usize,
     seen: u64,
     warm: bool,
+    ssil_twins: ssil_twins::SsilTwins,
 }
 
 impl SurfaceShaders {
@@ -73,6 +78,7 @@ impl SurfaceShaders {
             builds: 0,
             seen: written_since(u64::MAX).0,
             warm: false,
+            ssil_twins: Default::default(),
         }
     }
 
@@ -124,7 +130,7 @@ impl SurfaceShaders {
         self.builds
     }
 
-    fn get(&self, id: usize) -> Option<&SurfacePipelines> {
+    fn get(&self, id: usize) -> Option<&Arc<SurfacePipelines>> {
         self.slots.get(id.checked_sub(1)?)?.pipelines.as_ref()
     }
 
@@ -163,7 +169,7 @@ impl SurfaceShaders {
             })
             .ok();
         (slot.pipelines, slot.params, slot.animated) = match built {
-            Some((pipelines, params, animated)) => (Some(pipelines), params, animated),
+            Some((pipelines, params, animated)) => (Some(Arc::new(pipelines)), params, animated),
             None => (None, ParamLayout::default(), false),
         };
         slot.stale = false;
@@ -196,6 +202,8 @@ mod priming_tests;
 #[cfg(test)]
 #[path = "../tests/rebake_tests.rs"]
 mod rebake_tests;
+#[cfg(test)]
+mod ssil_twins_gpu_tests;
 #[cfg(test)]
 #[path = "../tests/surface_tests.rs"]
 mod surface_tests;

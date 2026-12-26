@@ -1,10 +1,26 @@
-// The velocity target's texel, which `shader.wgsl`'s motion-vector entry points
-// (`fs_velocity`, `fs_velocity_ssr`, `fs_depth_postpass`) write at location 1. It sits apart
-// from `shader.wgsl` for that file's size cap.
+// The motion-vector entry points' targets, and the velocity target's texel, which they
+// (`fs_velocity`, `fs_velocity_ssr`, their `_ssil` twins, `fs_depth_postpass`) write at location 1.
+// It sits apart from `shader.wgsl` for that file's size cap.
 
 #define_import_path forward::motion
 
 #import forward::bindings::camera
+
+struct VelocityTargets {
+    @location(0) color: vec4<f32>,
+    @location(1) velocity: vec4<f32>,
+};
+
+struct VelocitySsrTargets {
+    @location(0) color: vec4<f32>,
+    @location(1) velocity: vec4<f32>,
+    @location(2) ssr_weight: vec4<f32>,
+    @location(3) ssr_applied: vec4<f32>,
+};
+
+struct DepthPostpassTargets {
+    @location(1) velocity: vec4<f32>,
+};
 
 // The texel for a fragment at `world` whose clip position is `clip_now` this frame and
 // was `clip_prev` last frame: its screen motion in NDC, its view depth and its camera's

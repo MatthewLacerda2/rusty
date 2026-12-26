@@ -13,6 +13,7 @@ mod body_table;
 mod cfg_test_switch;
 mod converter_log;
 mod depth_direction;
+mod device_thread;
 mod dir_size;
 mod drag_range;
 mod drawn_mode;
@@ -82,6 +83,7 @@ const RULES: &[(&str, Rule, Allow)] = &[
     (cfg_test_switch::RULE, cfg_test_switch::run, Allow::Inline),
     (converter_log::RULE, converter_log::run, Allow::Inline),
     (depth_direction::RULE, depth_direction::run, Allow::Inline),
+    (device_thread::RULE, device_thread::run, Allow::Inline),
     (dir_size::RULE, dir_size::run, Allow::Own),
     (drag_range::RULE, drag_range::run, Allow::Inline),
     (drawn_mode::RULE, drawn_mode::run, Allow::Inline),
