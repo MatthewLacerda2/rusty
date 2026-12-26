@@ -106,7 +106,7 @@ fn gpu_warm_pipelines_builds_every_lazy_pipeline() {
             + 4
             + 4
             + 4
-            + UiBlend::ALL.len()
+            + (UiBlend::ALL.len() + 4)
             + 2
             + 2
             + 2

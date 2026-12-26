@@ -536,7 +536,8 @@ UI.SetShaderParam(healthBar, "glitch_slices.amount", 16)       -- on hit; ease i
 - **What it changes.** A ui shader is the standard UI shader with one function
   replaced: the graphic's own shaded colour — texture, tint or gradient, a Shape's SDF
   with its shadow and glow, SDF text with outline and glow, CanvasGroup alpha — goes
-  through the blocks before it blends. Everything else is the standard pass:
+  through the blocks before it blends (an Image's shadow and glow too, each a draw of its
+  own). Everything else is the standard pass:
   display-space premultiplied blending, the blend mode, the RectMask clip and
   feather, the `Mask` coverage (see *Masks and backdrops*), and on world canvases the
   depth test and fog. A custom-shaded graphic is clipped and masked exactly like any

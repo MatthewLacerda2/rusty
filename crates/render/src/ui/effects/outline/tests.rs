@@ -75,7 +75,7 @@ fn the_shadow_then_the_glow_draw_under_the_picture() {
         glow: glow(8.0),
         ..image("a.png")
     };
-    let m = mesh(&[lit.clone()]);
+    let m = mesh(std::slice::from_ref(&lit));
     let modes: Vec<f32> = m.vertices.iter().step_by(6).map(|v| v.sdf[0]).collect();
     assert_eq!(modes, [MODE_SOFT_SHADOW, MODE_GLOW, MODE_IMAGE]);
     assert_eq!(m.vertices[6].color, [0.0, 2.0, 0.0, 0.5], "intensity");

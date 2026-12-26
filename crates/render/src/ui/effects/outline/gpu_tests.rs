@@ -1,3 +1,5 @@
+//! Bounds measured on lavapipe.
+
 use glam::{Vec2, Vec4};
 
 use super::gpu_fixture::{at, green, picture};

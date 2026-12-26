@@ -35,55 +35,56 @@ pub(super) fn register_effects(
         set_shadow,
         set_glow,
     } = access;
-    let color = |v: &[f32]| Vec4::new(v[0], v[1], v[2], v[3]);
-    put(
-        table,
-        "GetShadow",
-        lua.create_function(move |lua, id: EntityArg| {
-            let s = get(&scene.get(lua)?.borrow(), id.read()).map(|e| e.0);
-            let row = s.map(|s| ([s.offset.x, s.offset.y, s.blur], s.color.to_array()));
-            let (lead, color) = row.unwrap_or_default();
-            Ok(Variadic::from_iter(lead.into_iter().chain(color)))
-        }),
-    )?;
-    put(
-        table,
-        "GetGlow",
-        lua.create_function(move |lua, id: EntityArg| {
-            let g = get(&scene.get(lua)?.borrow(), id.read()).map(|e| e.1);
-            let row = g.map(|g| ([g.size, g.intensity], g.color.to_array()));
-            let (lead, color) = row.unwrap_or_default();
-            Ok(Variadic::from_iter(lead.into_iter().chain(color)))
-        }),
-    )?;
-    let numbers = move |v: &[f32], verb: &str, count: usize| match v.len() < count {
-        true => Err(mlua::Error::RuntimeError(format!(
-            "{namespace}.{verb} expects {count} numbers"
-        ))),
-        false => Ok(()),
+    let shadow = move |s: &Scene, id: u32| {
+        let s = get(s, id).map(|(s, _)| s);
+        let (lead, color) = s
+            .map(|s| ([s.offset.x, s.offset.y, s.blur], s.color))
+            .unwrap_or_default();
+        lead.into_iter().chain(color.to_array()).collect()
     };
+    let glow = move |s: &Scene, id: u32| {
+        let g = get(s, id).map(|(_, g)| g);
+        let (lead, color) = g
+            .map(|g| ([g.size, g.intensity], g.color))
+            .unwrap_or_default();
+        lead.into_iter().chain(color.to_array()).collect()
+    };
+    let color = |v: &[f32]| Vec4::new(v[0], v[1], v[2], v[3]);
+    register_numbers(lua, table, scene, (namespace, "Shadow", 7), shadow, {
+        move |s, id, v| set_shadow(s, id, (Vec2::new(v[0], v[1]), v[2], color(&v[3..])))
+    })?;
+    register_numbers(lua, table, scene, (namespace, "Glow", 6), glow, {
+        move |s, id, v| set_glow(s, id, (v[0], v[1], color(&v[2..])))
+    })
+}
+
+fn register_numbers(
+    lua: &mlua::Lua,
+    table: &Table,
+    scene: ApiCell<Scene>,
+    (namespace, suffix, count): (&'static str, &'static str, usize),
+    get: impl Fn(&Scene, u32) -> Vec<f32> + 'static,
+    set: impl Fn(&mut Scene, u32, &[f32]) + 'static,
+) -> Reg {
     put(
         table,
-        "SetShadow",
-        lua.create_function(move |lua, (id, v): (EntityArg, Variadic<f32>)| {
-            let id = id.live(namespace, "SetShadow")?;
-            numbers(&v, "SetShadow", 7)?;
-            let to = (Vec2::new(v[0], v[1]), v[2], color(&v[3..]));
-            set_shadow(&mut scene.get(lua)?.borrow_mut(), id, to);
-            Ok(())
+        &format!("Get{suffix}"),
+        lua.create_function(move |lua, id: EntityArg| {
+            let numbers = get(&scene.get(lua)?.borrow(), id.read());
+            Ok(Variadic::from_iter(numbers))
         }),
     )?;
+    let verb = format!("Set{suffix}");
     put(
         table,
-        "SetGlow",
+        &format!("Set{suffix}"),
         lua.create_function(move |lua, (id, v): (EntityArg, Variadic<f32>)| {
-            let id = id.live(namespace, "SetGlow")?;
-            numbers(&v, "SetGlow", 6)?;
-            set_glow(
-                &mut scene.get(lua)?.borrow_mut(),
-                id,
-                (v[0], v[1], color(&v[2..])),
-            );
+            let id = id.live(namespace, &verb)?;
+            if v.len() < count {
+                let msg = format!("{namespace}.{verb} expects {count} numbers");
+                return Err(mlua::Error::RuntimeError(msg));
+            }
+            set(&mut scene.get(lua)?.borrow_mut(), id, &v);
             Ok(())
         }),
     )
