@@ -14,6 +14,8 @@ const STORAGE: wgpu::BufferUsages = wgpu::BufferUsages::STORAGE
 
 type Fresh = (GpuBirth, (u64, f64));
 
+type DtAndStart = [f32; 2];
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Work {
     pub(crate) births: u32,
@@ -77,7 +79,7 @@ impl EmitterBuffers {
             capacity,
             births: buffer::<GpuBirth>(device, "GPU Particle Births", 64, STORAGE),
             births_capacity: 64,
-            dts: buffer::<f32>(device, "GPU Particle Steps", DT_HISTORY as u32, STORAGE),
+            dts: buffer::<DtAndStart>(device, "GPU Particle Steps", DT_HISTORY as u32, STORAGE),
             lut: buffer::<[f32; 4]>(device, "GPU Particle Curves", 2 * LUT_SIZE as u32, STORAGE),
             baked: Vec::new(),
             uniform: buffer::<GpuEmitter>(device, "GPU Particle Emitter", 1, uniform_usage),
@@ -162,7 +164,7 @@ impl EmitterBuffers {
         &self,
         sim: &GpuSim,
         oldest: Option<u64>,
-    ) -> (Vec<f32>, u64, impl Fn(u64, f64) -> f32) {
+    ) -> (Vec<DtAndStart>, u64, impl Fn(u64, f64) -> f32) {
         let goal = sim.steps();
         let done = self.done.map(|(step, _)| step);
         let from = match (oldest, done) {
@@ -170,7 +172,12 @@ impl EmitterBuffers {
             (b, d) => b.or(d).unwrap_or(goal),
         };
         let start = (from + 1).max((goal + 1).saturating_sub(DT_HISTORY as u64));
-        let dts: Vec<f32> = (start..=goal).filter_map(|s| sim.dt_of(s)).collect();
+        let dts: Vec<DtAndStart> = (start..=goal)
+            .filter_map(|s| {
+                let begins = sim.time_at(s - 1).unwrap_or_else(|| sim.time());
+                sim.dt_of(s).map(|dt| [dt, begins as f32])
+            })
+            .collect();
         let first = goal + 1 - dts.len() as u64;
         let window_starts = sim.time_at(first - 1).unwrap_or_else(|| sim.time());
         let jumped = move |step: u64, time: f64| {

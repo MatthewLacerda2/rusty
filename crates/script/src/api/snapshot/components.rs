@@ -158,6 +158,7 @@ pub(crate) fn particle_value(p: &ParticleEmitterComponent) -> Value {
         "emit_from": p.emit_from,
         "size": p.size,
         "sub_emitters": p.sub_emitters,
+        "forces": p.forces,
     })
 }
 
