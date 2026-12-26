@@ -13,7 +13,8 @@ fn style() -> RibbonStyle {
 
 fn run(points: &[Vec3], looping: bool, style: &RibbonStyle) -> (Vec<RibbonVertex>, Vec<u32>) {
     let (mut v, mut i) = (Vec::new(), Vec::new());
-    let n = build(points, looping, style, &mut v, &mut i);
+    let points = points.iter().copied();
+    let n = build(points, looping, style, &mut Line::default(), &mut v, &mut i);
     assert_eq!(n as usize, i.len());
     (v, i)
 }
@@ -64,7 +65,16 @@ fn a_loop_closes_and_its_seam_tangent_wraps() {
 #[test]
 fn indices_offset_past_existing_vertices() {
     let (mut v, mut i) = (Vec::new(), Vec::new());
-    build(&[Vec3::ZERO, Vec3::X], false, &style(), &mut v, &mut i);
-    build(&[Vec3::ZERO, Vec3::Y], false, &style(), &mut v, &mut i);
+    let mut line = Line::default();
+    for end in [Vec3::X, Vec3::Y] {
+        build(
+            [Vec3::ZERO, end],
+            false,
+            &style(),
+            &mut line,
+            &mut v,
+            &mut i,
+        );
+    }
     assert_eq!(&i[6..], &[4, 5, 6, 5, 7, 6]);
 }

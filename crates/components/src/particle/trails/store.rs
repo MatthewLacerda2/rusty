@@ -1,5 +1,5 @@
-//! Sim state: points live here, not on the particle, so they outlive it. At `ratio` 1 an
-//! emitter holds at most `2 × max_particles` trails.
+//! Sim state: points outlive particles. At `ratio` 1 an emitter holds at most
+//! `2 × max_particles` trails.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -57,24 +57,37 @@ impl TrailStore {
         trail.into_iter().flatten().map(|p| p.position)
     }
 
-    /// Head first; a live particle's starts where it stands now.
-    pub fn paths(&self, particles: &[Particle]) -> Vec<Vec<Vec3>> {
-        let heads: BTreeMap<u64, Vec3> = particles
-            .iter()
-            .filter_map(|p| match p.trail {
-                TrailRef::At(key) => Some((key, p.position)),
-                _ => None,
-            })
-            .collect();
-        let path = |(key, points): (&u64, &Vec<Point>)| {
-            let head = heads.get(key).copied();
+    /// Head first, from a live particle. `heads` is scratch.
+    pub fn walk<'a>(
+        &'a self,
+        particles: &'a [Particle],
+        heads: &'a mut Vec<(u64, u32)>,
+    ) -> impl Iterator<Item = impl Iterator<Item = Vec3> + 'a> + 'a {
+        heads.clear();
+        heads.extend((0..).zip(particles).filter_map(|(i, p)| match p.trail {
+            TrailRef::At(key) => Some((key, i)),
+            _ => None,
+        }));
+        // Of two particles claiming a trail, the later heads it.
+        heads.sort_unstable();
+        let heads = &*heads;
+        self.trails.iter().map(move |(&key, points)| {
+            let after = heads.partition_point(|&(k, _)| k <= key);
+            let head = after.checked_sub(1).map(|i| heads[i]);
+            let head = head.filter(|&(k, _)| k == key);
+            let head = head.map(|(_, i)| particles[i as usize].position);
             let recorded = points.iter().rev().map(|p| p.position);
-            head.into_iter().chain(recorded).collect()
-        };
-        self.trails.iter().map(path).collect()
+            head.into_iter().chain(recorded)
+        })
     }
 
-    /// Once per tick, before recording.
+    pub fn paths(&self, particles: &[Particle]) -> Vec<Vec<Vec3>> {
+        let mut heads = Vec::new();
+        let paths = self.walk(particles, &mut heads);
+        paths.map(Iterator::collect).collect()
+    }
+
+    /// Once a tick, before recording.
     pub fn advance(&mut self, dt: f32) {
         if self.trails.is_empty() {
             self.clock = 0.0;
