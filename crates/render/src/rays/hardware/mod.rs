@@ -15,7 +15,6 @@ use super::mesh::Tri;
 use super::top::{Place, Roots};
 use crate::gpu::ops::CountedQueue as _;
 use crate::scene::MeshHandle;
-use rusty_components::mesh::MeshRevision;
 
 pub(crate) const FEATURE: wgpu::Features = wgpu::Features::EXPERIMENTAL_RAY_QUERY;
 /// The structures `rt::trace`'s group binds.
@@ -88,8 +87,7 @@ impl Support {
 pub(super) struct Geometry<'a> {
     pub tris: &'a wgpu::Buffer,
     pub roots: &'a Roots,
-    /// Not built yet.
-    pub joined: &'a [(MeshHandle, MeshRevision)],
+    pub joined: &'a [MeshHandle],
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -152,27 +150,18 @@ fn size(tris: u32) -> wgpu::BlasTriangleGeometrySizeDescriptor {
 }
 
 impl Structures {
-    /// `kept` meshes are not built again.
-    pub(super) fn whole(
-        gpu: (&wgpu::Device, &wgpu::Queue),
-        geometry: Geometry,
-        kept: Blases,
-        [statics, movers]: [&[Place]; 2],
+    /// To be built before they are traced.
+    pub(super) fn empty(
+        device: &wgpu::Device,
+        [statics, movers]: [usize; 2],
     ) -> Result<Self, String> {
-        let device = gpu.0;
-        let mut made = checked(device, || Self {
-            blases: kept,
+        checked(device, || Self {
+            blases: Blases::new(),
             tops: [
-                tlas(device, Top::Statics, statics.len()),
-                tlas(device, Top::Movers, movers.len()),
+                tlas(device, Top::Statics, statics),
+                tlas(device, Top::Movers, movers),
             ],
-        })?;
-        made.build(
-            gpu,
-            geometry,
-            &[(Top::Statics, statics), (Top::Movers, movers)],
-        )?;
-        Ok(made)
+        })
     }
 
     /// Whether a top was made anew, for want of room.
@@ -224,7 +213,10 @@ impl Structures {
     ) -> Vec<(MeshHandle, u32, wgpu::BlasTriangleGeometrySizeDescriptor)> {
         use wgpu::AccelerationStructureFlags as F;
         let mut sizes = Vec::new();
-        for &(mesh, revision) in geometry.joined {
+        for &mesh in geometry.joined {
+            if self.blases.contains_key(&mesh) {
+                continue;
+            }
             let Some(&Some(root)) = geometry.roots.get(&mesh) else {
                 continue;
             };
@@ -238,7 +230,6 @@ impl Structures {
             let sized = wgpu::BlasGeometrySizeDescriptors::Triangles { descriptors };
             let blas = device.create_blas(&descriptor, sized);
             let held = Held {
-                revision,
                 tris: root.tris,
                 blas: Structure::new(blas, queue),
                 stage: Stage::Built,

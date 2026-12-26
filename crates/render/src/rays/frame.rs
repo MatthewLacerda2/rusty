@@ -2,7 +2,7 @@
 //! walks, so the frame takes it once before any pass records and keeps it until it ends.
 
 use crate::Renderer;
-use rusty_scene::Scene;
+use rusty_scene::{Scene, SceneId};
 
 #[cfg(test)]
 pub(crate) fn limit_for_tests(bytes: Option<u64>) {
@@ -23,9 +23,16 @@ impl Renderer {
     /// `moving`, the group walks the top of the moving objects on those layers too (the
     /// tracing camera's culling mask), and otherwise empties it.
     pub(crate) fn take_rays(&mut self, scene: &Scene, moving: Option<u32>) -> Option<Taken> {
+        let before = self.retained.scene(scene.id())?.rays.generation;
         self.refresh_rays(scene.id(), scene)?;
         self.refresh_moving(scene.id(), scene, moving)?;
-        self.compact_rays(scene.id())?;
+        if !self.compact_rays(scene.id())? {
+            self.refresh_rays(scene.id(), scene)?;
+            self.refresh_moving(scene.id(), scene, moving)?;
+        }
+        if self.retained.scene(scene.id())?.rays.generation != before {
+            self.retained.ray_meshes.settle();
+        }
         let tree = &mut self.retained.scene_mut(scene.id())?.rays;
         tree.held = true;
         if tree.refused() {
@@ -49,6 +56,23 @@ impl Renderer {
             statics: tree.bind_group()?.clone(),
             path: tree.path()?,
         })
+    }
+
+    /// `false` when the tree must be refreshed again.
+    fn compact_rays(&mut self, id: SceneId) -> Option<bool> {
+        let rays = &mut self.retained.scene_mut(id)?.rays;
+        if rays.held {
+            return Some(true);
+        }
+        let mut tree = std::mem::take(rays);
+        let gpu = (&self.device, &self.queue, &self.retained.ray_support);
+        let held = tree.gpu.as_mut();
+        let stepped = held.is_none_or(|g| g.compact(gpu).is_some());
+        if !stepped {
+            tree.start_over();
+        }
+        self.retained.scene_mut(id)?.rays = tree;
+        Some(stepped)
     }
 
     pub(crate) fn release_rays(&mut self) {

@@ -1,92 +1,116 @@
-use super::gpu::{Feed, GpuTree};
-use super::{top, Path, RayTree};
+//! From the kept meshes and the placed objects to the GPU, and what is done when they do not go.
+
+use super::ahead::Where;
+use super::gpu::{GpuTree, Need, Refused};
+use super::hardware::Top;
+use super::{Path, RayTree};
 use crate::stats::RenderSwitch;
 use crate::Renderer;
 use rusty_scene::SceneId;
 
 impl RayTree {
-    /// What the hardware's structures need of every mesh `used`, taking over what `gone` held.
-    pub(super) fn feed(&self, gone: Option<GpuTree>, places: [Vec<top::Place>; 2]) -> Feed {
-        let used = self.used();
-        let mut kept = gone
-            .and_then(|g| g.hardware)
-            .map_or_else(Default::default, |h| h.blases);
-        let current = |h: &_| self.meshes.get(h).map(|m| m.0);
-        kept.retain(|h, held| used.contains(h) && current(h) == Some(held.revision));
-        let revisions = self.meshes.iter().map(|(&h, &(rev, _))| (h, rev));
-        let meshes = revisions
-            .filter(|(h, _)| used.contains(h) && !kept.contains_key(h))
-            .collect();
-        Feed {
-            meshes,
-            kept,
-            places,
+    fn need(&self) -> Need {
+        let meshes = self.meshes.values().map(|k| k.extent);
+        Need::of(meshes, [&self.placed, &self.moving.placed])
+    }
+
+    /// Whether all it traces fits, letting go of the meshes nothing places if that is what it
+    /// takes.
+    pub(super) fn fits(&mut self, device: &wgpu::Device, path: Path) -> Result<(), Refused> {
+        if self.need().fits(device, path).is_ok() {
+            return Ok(());
         }
+        let used = self.used();
+        self.meshes.retain(|h, _| used.contains(h));
+        self.need().fits(device, path)
+    }
+
+    /// Every mesh built again from its source at the next refresh: what the GPU holds is not
+    /// read back.
+    pub(super) fn start_over(&mut self) {
+        self.meshes.clear();
+        self.gpu = None;
+        self.touch();
+        self.touch_moving();
+    }
+
+    fn move_all(&mut self, from: fn(&Where) -> bool, to: fn() -> Where) {
+        let moved = self.meshes.values_mut().filter(|k| from(&k.at));
+        moved.for_each(|k| k.at = to());
     }
 }
 
 impl Renderer {
-    /// A step towards smaller structures, which no ray's hit tells.
-    pub(super) fn compact_rays(&mut self, id: SceneId) -> Option<()> {
-        let rays = &mut self.retained.scene_mut(id)?.rays;
-        if rays.held {
-            return Some(());
-        }
-        let mut tree = std::mem::take(rays);
-        let gpu = (&self.device, &self.queue, &self.retained.ray_support);
-        let held = tree.gpu.as_mut();
-        if held.is_some_and(|g| g.compact(gpu).is_none()) {
-            self.upload_rays(&mut tree, false, id);
-        }
-        self.retained.scene_mut(id)?.rays = tree;
-        Some(())
-    }
-
     /// The path a tree uploaded now takes.
     pub(crate) fn ray_path(&self) -> Path {
         let wanted = self.switches.on(RenderSwitch::HardwareRays);
         self.retained.ray_support.path(&self.device, wanted)
     }
 
-    /// In place when `top_only` can; else whole.
-    pub(super) fn upload_rays(&self, tree: &mut RayTree, top_only: bool, id: SceneId) {
+    /// The growths it took, none when it was refused; `None` when it must start over.
+    pub(super) fn upload_rays(&self, tree: &mut RayTree, which: Top, id: SceneId) -> Option<u32> {
         let gpu = (&self.device, &self.queue, &self.retained.ray_support);
-        let held = top_only && tree.refused.is_none() && tree.missing(&tree.placed).is_empty();
-        let mut gone = tree.gpu.take();
-        if let Some(kept) = gone.as_mut().filter(|_| held) {
-            if kept.top(gpu, &tree.placed).is_some() {
-                tree.gpu = gone;
-                return;
+        let path = self.ray_path();
+        // Buffers made anew hold neither top, and a mover's upload writes only its own.
+        let statics = matches!(which, Top::Statics);
+        let roomy = |g: &mut GpuTree| statics && g.path() == Path::Hardware && g.is_roomy();
+        let mut gone = tree.gpu.take_if(|g| tree.refused.is_some() || roomy(g));
+        if tree.gpu.is_none() {
+            if tree.refused.is_none() {
+                tree.move_all(|at| matches!(at, Where::Placed), || Where::Copy(None));
             }
+            if let Err(refused) = tree.fits(gpu.0, path) {
+                self.refuse(tree, refused, id);
+                return Some(0);
+            }
+            if tree.meshes.values().any(|k| matches!(k.at, Where::Lost)) {
+                return None;
+            }
+            let tops = [&tree.placed, &tree.moving.placed].map(Vec::len);
+            let mut made = GpuTree::new(gpu, tree.need(), (path, tops))?;
+            let held = gone.as_mut().and_then(|g| g.hardware.as_mut());
+            if let Some((old, new)) = held.zip(made.hardware.as_mut()) {
+                new.blases = std::mem::take(&mut old.blases);
+                new.blases.retain(|mesh, _| tree.meshes.contains_key(mesh));
+            }
+            (tree.gpu, tree.refused) = (Some(made), None);
         }
-        let used = tree.used();
-        let meshes = || {
-            let meshes = tree.meshes.iter().filter(|(h, _)| used.contains(h));
-            meshes.map(|(&h, (_, t))| (h, &**t))
+        let others = |scene: Option<SceneId>| match scene {
+            Some(id) => self.retained.scene(id)?.rays.gpu.as_ref(),
+            None => gone.as_ref(),
         };
-        let tops = (&tree.placed[..], &tree.moving.placed[..]);
-        let (whole, at, places) = top::pack(meshes(), tops, true);
-        let hardware = self.ray_path() == Path::Hardware;
-        let feed = hardware.then(|| tree.feed(gone, places));
-        match GpuTree::whole(gpu, &whole, (at, top::roots(meshes()).0), feed) {
-            Ok(uploaded) => {
-                tree.refused = None;
-                tree.gpu = Some(uploaded);
-            }
-            Err(refused) => {
-                if tree.refused.is_none() {
-                    log::warn!(
-                        "[Render] the ray-traced tree of scene {id:?} is not uploaded: its {} buffer \
-                         would take {} bytes, past this GPU's limit of {}; rays miss \
-                         everything in the scene until it fits",
-                        refused.buffer,
-                        refused.bytes,
-                        refused.limit
-                    );
-                }
-                tree.refused = Some(refused);
-                tree.gpu = Some(GpuTree::empty(gpu));
+        let placed = match which {
+            Top::Statics => &tree.placed,
+            Top::Movers => &tree.moving.placed,
+        };
+        let meshes = (&mut tree.meshes, &others as _);
+        let held = tree.gpu.as_mut()?;
+        let grown = held.place(gpu, meshes, (which, placed));
+        // The statics' headers walk no mover.
+        held.moving_written |= tree.moving.placed.is_empty();
+        if grown.is_none() {
+            if let Err(refused) = tree.fits(gpu.0, self.ray_path()) {
+                self.refuse(tree, refused, id);
+                return Some(0);
             }
         }
+        grown
+    }
+
+    fn refuse(&self, tree: &mut RayTree, refused: Refused, id: SceneId) {
+        if tree.refused.is_none() {
+            log::warn!(
+                "[Render] the ray-traced tree of scene {id:?} is not uploaded: its {} buffer \
+                 would take {} bytes, past this GPU's limit of {}; rays miss \
+                 everything in the scene until it fits",
+                refused.buffer,
+                refused.bytes,
+                refused.limit
+            );
+        }
+        tree.move_all(|at| !matches!(at, Where::Tree(_)), || Where::Lost);
+        tree.refused = Some(refused);
+        let gpu = (&self.device, &self.queue, &self.retained.ray_support);
+        tree.gpu = Some(GpuTree::empty(gpu));
     }
 }

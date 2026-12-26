@@ -1,7 +1,8 @@
 use glam::{Mat4, Quat, Vec3};
 
 use super::mesh::MeshTree;
-use super::top::{face, pack, Packed, Placed};
+use super::packed::{in_order, pack, Packed, Trees};
+use super::top::{face, room, Placed};
 use super::walk::Hit;
 use crate::scene::MeshHandle;
 use rusty_components::mesh::primitives::{generate_box, generate_plane};
@@ -110,11 +111,11 @@ impl Fixture {
 
     /// The first `statics` objects in the static top, the rest in the moving one.
     pub(super) fn split(&self, statics: usize) -> Packed {
-        let trees: Vec<MeshTree> = self
-            .meshes
-            .iter()
-            .map(|(v, i)| MeshTree::build(v, i, std::iter::once(0..i.len() as u32)))
-            .collect();
+        let tree = |(v, i): &(Vec<Vertex>, Vec<u32>)| {
+            MeshTree::build(v, i, std::iter::once(0..i.len() as u32))
+        };
+        let handles = (0..).map(MeshHandle);
+        let trees: Trees = handles.zip(self.meshes.iter().map(tree)).collect();
         let placed: Vec<Placed> = (1..)
             .zip(&self.objects)
             .map(|(slot, o)| Placed {
@@ -126,14 +127,10 @@ impl Fixture {
                 seen: true,
             })
             .collect();
-        let meshes = trees.iter().enumerate();
         let (statics, moving) = placed.split_at(statics);
-        pack(
-            meshes.map(|(i, t)| (MeshHandle(i as u32), t)),
-            (statics, moving),
-            true,
-        )
-        .0
+        let (roots, end) = in_order(&trees);
+        let after = end + room(statics);
+        pack(&trees, &roots, [(end, statics), (after, moving)])
     }
 
     pub(super) fn world_tris(&self) -> Vec<[Vec3; 3]> {

@@ -739,7 +739,7 @@ object is reflected while on screen, through the march, and drops to the probe w
 under `"RayMarching"`. What a moving object costs: that small tree rebuilt
 on a frame one of them moved (`Debug.Stats` `ray_moving_rebuilds`), its mesh's tree built
 once and written after the ones already held, and the tree's buffers grown when they run
-out of room, rarely, as each growth leaves half again as much (`ray_tree_growths`); the
+out of room, rarely, as each growth leaves a quarter more (`ray_tree_growths`); the
 static objects' tree is never rebuilt or uploaded again for it. A skinned mesh,
 a material whose vertices move (wind, a vertex offset), a `Transparent` or `Cutout`
 material, a trail and particles are never hit, but a mesh that names a *Ray mesh*

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::{generate, tree, Game, Params, SHOTS};
 use crate::harness::Harness;
-use crate::scenario;
+use crate::scenario::{self, RunReport};
 use rusty_core::project::{boot_scene, Access, Opened};
 use rusty_scene::camera::screen_cameras;
 use rusty_scene::Scene;
@@ -24,6 +24,14 @@ impl Report {
         self.passed &= ok;
         self.lines
             .push(format!("{} {line}", if ok { "ok  " } else { "FAIL" }));
+    }
+
+    /// What failed goes under its line: CI keeps no `results.json`.
+    fn run(&mut self, run: &RunReport, what: &str) {
+        let results = run.results_path.display();
+        self.step(run.passed, format!("{what} ({results})"));
+        let failures = run.failures.iter().flat_map(|f| f.lines());
+        self.lines.extend(failures.map(|f| format!("       {f}")));
     }
 }
 
@@ -53,8 +61,7 @@ pub fn check(game: &Game, out: &Path, params: &Params) -> Result<Report, String>
             opened.settings.clone(),
             Default::default(),
         )?;
-        let results = run.results_path.display();
-        report.step(run.passed, format!("scenario {stem} ({results})"));
+        report.run(&run, &format!("scenario {stem}"));
         replays(&run.demos, &dir, &stem, &mut report)?;
     }
     if out.join(SHOTS).is_file() {
@@ -70,11 +77,7 @@ fn replays(demos: &[PathBuf], dir: &Path, stem: &str, report: &mut Report) -> Re
             _ => dir.join(format!("replay-{i}")),
         };
         let run = crate::demo::replay(demo, None, &out, Default::default())?;
-        let results = run.results_path.display();
-        report.step(
-            run.passed,
-            format!("scenario {stem}'s demo replays ({results})"),
-        );
+        report.run(&run, &format!("scenario {stem}'s demo replays"));
     }
     Ok(())
 }
@@ -153,10 +156,7 @@ fn shots(out: &Path, scene: &str, opened: &Opened, report: &mut Report) -> Resul
     let run = main_camera_alone(&world, || {
         scenario::run_code(harness, SHOTS_SCENARIO, SHOTS)
     })?;
-    report.step(
-        run.passed,
-        format!("shots ({})", run.results_path.display()),
-    );
+    report.run(&run, "shots");
     let mut pngs: Vec<PathBuf> = std::fs::read_dir(&dir)
         .map_err(|e| format!("{}: {e}", dir.display()))?
         .filter_map(Result::ok)

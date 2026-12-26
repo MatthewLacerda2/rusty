@@ -72,7 +72,7 @@ pub(super) fn agree(r: &mut Renderer, scene: &Scene, when: &str) {
     let rays = eyes(400);
     let tree = &mut r.retained.scene_mut(scene.id()).expect("extracted").rays;
     tree.held = true; // no step before the trace
-    let packed = tree.packed();
+    let packed = r.packed_rays(scene).expect("extracted");
     let walk = |&(o, d, reach): &_| trace_closest(&packed, o, d, reach);
     let walked: Vec<_> = rays.iter().map(walk).collect();
     let asked = trace_tops(r, scene, &rays, true);

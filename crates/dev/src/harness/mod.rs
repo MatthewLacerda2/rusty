@@ -107,6 +107,22 @@ impl Harness {
         self.expectations.iter().all(|e| e.passed)
     }
 
+    /// Each message that failed, with its first frame and how often.
+    pub fn failures(&self) -> Vec<String> {
+        let mut seen: Vec<(&str, u64, usize)> = Vec::new();
+        for e in self.expectations.iter().filter(|e| !e.passed) {
+            match seen.iter_mut().find(|s| s.0 == e.message) {
+                Some(s) => s.2 += 1,
+                None => seen.push((&e.message, e.frame, 1)),
+            }
+        }
+        let line = |(message, frame, times)| match times {
+            1 => format!("frame {frame}: {message}"),
+            _ => format!("frame {frame}: {message} ({times} times)"),
+        };
+        seen.into_iter().map(line).collect()
+    }
+
     pub fn write_results(&self) -> std::io::Result<PathBuf> {
         self.finish_audio();
         rusty_logging::forward(&self.console);

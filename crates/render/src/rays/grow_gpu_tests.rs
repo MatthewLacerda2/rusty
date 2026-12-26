@@ -2,8 +2,9 @@ use glam::Vec3;
 
 use super::fixtures::{rays, Fixture};
 use super::gpu::{LIMIT, TRI_ROOM};
+use super::packed::Packed;
 use super::probe::{read, trace, trace_tops};
-use super::top::{Header, Packed};
+use super::top::Header;
 use super::trace_gpu_tests::{level, level_with, on_each_path};
 use super::walk::trace_closest;
 use super::Path;
@@ -43,7 +44,8 @@ pub(super) fn step(r: &mut Renderer, scene: &Scene) -> (u32, u32, usize) {
     r.take_rays(scene, Some(u32::MAX)).expect("fits");
     r.release_rays();
     let tree = &r.retained.scene(scene.id()).expect("extracted").rays;
-    let (packed, count) = (tree.packed(), tree.moving_count());
+    let count = tree.moving_count();
+    let packed = r.packed_rays(scene).expect("extracted");
     let c = r.frame_counters;
     let mut eyes = Fixture::one(0, glam::Mat4::IDENTITY);
     eyes.eyes = (Vec3::new(-4.0, 0.2, -1.0), Vec3::new(7.0, 3.0, 7.0));

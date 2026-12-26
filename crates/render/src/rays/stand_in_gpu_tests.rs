@@ -69,6 +69,7 @@ fn gpu_rays_hit_the_named_shape_as_it_is_edited_and_none_without_a_name() {
     scene.define_mesh("slab", slab(2.0)).unwrap();
     name(&mut scene, id, Some("slab"));
     assert_eq!(down(&mut r, &scene, OVER, false), Some(8.0));
+    assert_eq!(r.ray_traced_objects(), 1);
     scene.define_mesh("slab", slab(3.0)).unwrap();
     assert_eq!(down(&mut r, &scene, OVER, false), Some(7.0), "redefined");
     scene.world.transform_mut(id).unwrap().position = Vec3::new(5.0, 1.0, 0.0);
@@ -85,8 +86,9 @@ fn gpu_rays_hit_the_named_shape_as_it_is_edited_and_none_without_a_name() {
     assert_eq!(down(&mut r, &scene, there, false), Some(5.0), "made since");
     name(&mut scene, id, None);
     assert_eq!(down(&mut r, &scene, there, false), None, "as before it");
-    let kept = r.retained.scene(scene.id()).unwrap();
-    assert!(kept.rays.packed().instances.is_empty());
+    assert_eq!(r.ray_traced_objects(), 0, "whatever room it keeps");
+    let kept = r.packed_rays(&scene).unwrap();
+    assert!(kept.instances.is_empty());
 }
 
 #[test]
@@ -100,6 +102,7 @@ fn gpu_a_mover_and_a_skinned_mesh_carry_theirs_in_the_moving_top() {
     scene.world.set_static(id, false);
     assert_eq!(down(&mut r, &scene, OVER, false), None, "no static");
     assert_eq!(down(&mut r, &scene, OVER, true), Some(8.0));
+    assert_eq!(r.ray_traced_objects(), 1, "a mover");
     scene.define_mesh("slab", slab(3.0)).unwrap();
     assert_eq!(down(&mut r, &scene, OVER, true), Some(7.0), "redefined");
     scene.world.transform_mut(id).unwrap().position.y = 1.0;
