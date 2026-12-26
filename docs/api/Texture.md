@@ -1166,7 +1166,7 @@ in the scene with each is in `Lighting.md`, *Skies from the library*.
 | `sky_night` | a moon, stars, a faint Milky Way, a few dark clouds | `moon_height` 32, `moon_azimuth` 160, `cloud_cover` 0.42, `haze` 0.3 |
 
 Heights and azimuths are degrees; cover and haze run 0 to 1. The instance `seed`
-reshuffles the clouds, and at night the stars. The day skies keep their colours at
+reshuffles the clouds, and at night the stars, which are the same at every bake size. The day skies keep their colours at
 any sun height: moving `sun_height` moves the sun, so pick the sky for the time of
 day first. A 4096 × 2048 bake takes a release build tens of seconds and about
 1.5 GB of memory.

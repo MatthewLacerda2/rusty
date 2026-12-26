@@ -40,7 +40,7 @@
     {"id": "sky_glow", "op": "mix", "mode": "mix", "inputs": ["sky_hazed", "c_glow", "f_glow"]},
     {"id": "c_sun", "op": "constant", "color": {"param": "sun_colour"}},
     {"id": "f_sun", "op": "expression", "expr": "smoothstep(0.99988, 0.99994, a) + 0.55 * smoothstep(0.9992, 0.99995, a)", "inputs": ["mu"]},
-    {"id": "f_sun_c", "op": "expression", "expr": "clamp(a, 0, 1)", "inputs": ["f_sun"]},
+    {"id": "f_sun_c", "op": "expression", "expr": "clamp(a, 0, 1) * (1 - smoothstep(-0.004, 0.012, -b.g))", "inputs": ["f_sun", "dir"]},
     {"id": "sky_sun", "op": "mix", "mode": "mix", "inputs": ["sky_glow", "c_sun", "f_sun_c"]},
     {"id": "uv_high", "op": "graph", "path": "engine/textures/library/skies/parts/layer_uv.graph.json", "params": {"scale": 0.22}, "inputs": ["dir"]},
     {"id": "high_raw", "op": "noise", "kind": "fbm", "scale": 3, "octaves": 7, "gain": 0.62, "seed": 11, "aspect": [1, 5]},
@@ -76,9 +76,7 @@
     {"id": "sky_cloud", "op": "mix", "mode": "mix", "inputs": ["sky_high", "cloud_far", "f_cloud"]},
     {"id": "c_ground", "op": "constant", "color": {"param": "ground"}},
     {"id": "f_ground", "op": "expression", "expr": "smoothstep(0.0, 0.14, -a.g)", "inputs": ["dir"]},
-    {"id": "f_skirt", "op": "expression", "expr": "smoothstep(-0.012, 0.004, -a.g)", "inputs": ["dir"]},
-    {"id": "skirt", "op": "mix", "mode": "mix", "inputs": ["sky_cloud", "c_haze", "f_skirt"]},
-    {"id": "land", "op": "mix", "mode": "mix", "inputs": ["skirt", "c_ground", "f_ground"]},
+    {"id": "land", "op": "mix", "mode": "mix", "inputs": ["sky_cloud", "c_ground", "f_ground"]},
     {"id": "out", "op": "graph", "path": "engine/textures/library/skies/parts/dither.graph.json", "inputs": ["land"]}
   ],
   "output": "out"

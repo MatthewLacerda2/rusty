@@ -8,9 +8,7 @@
   },
   "nodes": [
     {"id": "dir", "op": "graph", "path": "engine/textures/library/skies/parts/direction.graph.json"},
-    {"id": "salt_noise", "op": "white_noise", "seed": 5},
-    {"id": "salt_uv", "op": "expression", "r": "0.3173", "g": "0.7137", "b": "0"},
-    {"id": "salt", "op": "sample_at", "inputs": ["salt_noise", "salt_uv"]},
+    {"id": "salt", "op": "brick", "rows": 1, "cols": 1, "mortar": 0, "output": "random", "seed": 5},
     {"id": "mu", "op": "expression", "expr": "a.r * cos(k1 * pi / 180) * sin(k2 * pi / 180) + a.g * sin(k1 * pi / 180) + a.b * cos(k1 * pi / 180) * cos(k2 * pi / 180)", "k1": {"param": "moon_height"}, "k2": {"param": "moon_azimuth"}, "inputs": ["dir"]},
     {"id": "c_zenith", "op": "constant", "color": "#050a1c"},
     {"id": "c_horizon", "op": "constant", "color": "#1a2440"},

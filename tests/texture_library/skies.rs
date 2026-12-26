@@ -13,15 +13,20 @@ use super::{graphs_in, library, maps::seam_on};
 const W: u32 = 512;
 const H: u32 = 256;
 
-fn skies() -> Vec<String> {
+pub fn skies() -> Vec<String> {
     let found = graphs_in(&library().join("skies"));
     assert_eq!(found.len(), 4, "morning, afternoon, evening, night");
     found
 }
 
 fn bake(path: &str, params: Value, seed: u64) -> Image {
+    bake_at(path, params, seed, W)
+}
+
+/// The sky at `width` × half of it.
+pub fn bake_at(path: &str, params: Value, seed: u64, width: u32) -> Image {
     let node = json!({ "id": "s", "op": "graph", "path": path, "params": params, "seed": seed });
-    let outer = json!({ "size": [W, H], "nodes": [node] });
+    let outer = json!({ "size": [width, width / 2], "nodes": [node] });
     let recipe: TextureRecipe = serde_json::from_value(outer).expect("the instance parses");
     let roots = ContentRoots::new(&crate::temp::dir());
     let loaded = load_recipe(&recipe, &roots).unwrap_or_else(|e| panic!("{path}: {e}"));
