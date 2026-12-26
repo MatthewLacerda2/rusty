@@ -104,6 +104,7 @@ impl Renderer {
         c.ui_relaid = view.ui.last_relaid();
         c.ui_mask_passes = view.ui.last_mask_passes();
         c.ui_blur_passes = view.ui.last_blur_passes();
+        c.ui_outline_passes = view.ui.last_outline_passes();
         c.draw_calls += c.ui_draws;
         c.texture_bytes = texture_bytes;
         c.lightmap_bytes = self.lightmaps.gpu_bytes();
@@ -119,7 +120,9 @@ impl Renderer {
         c.uploads = std::mem::take(&mut self.uploads);
         c.uploads
             .add_all(std::mem::take(&mut self.lightmaps.uploads));
-        c.ops = crate::gpu::ops::take();
+        #[cfg(any(test, feature = "dev"))]
+        crate::gpu::ops::run_planted(&self.device, &self.queue);
+        self.frame_counters.ops = crate::gpu::ops::take();
     }
 }
 

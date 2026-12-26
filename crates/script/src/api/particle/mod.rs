@@ -2,6 +2,7 @@ mod arrays;
 mod depth_collision;
 mod forces;
 mod gpu;
+mod lights;
 mod live;
 mod reactive;
 mod render;
@@ -34,6 +35,7 @@ pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     depth_collision::register(lua, &table, scene)?;
     forces::register(lua, &table, scene)?;
     trails::register(lua, &table, scene)?;
+    lights::register(lua, &table, scene)?;
     live::register(lua, &table, scene)?;
     arrays::register(lua, &table, scene)?;
 

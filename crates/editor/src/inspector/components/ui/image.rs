@@ -1,13 +1,13 @@
 //! The Image inspector card: tint, texture, image type and the per-type
 //! fields (9-slice border, fill, preserve aspect), the raycast target, and the
-//! look: a gradient tint and the blend mode. Widgets
+//! look: gradient tint, shadow, glow and blend mode. Widgets
 //! edit a snapshot; every write routes through `edit::authoring::ui::image`.
 
 use crate::inspector::components::card::remove_component;
 use egui_phosphor::regular as icon;
 use rusty_edit::authoring::ComponentKind;
 
-use super::look::{blend_row, gradient_editor};
+use super::look::{blend_row, effects_rows, gradient_editor};
 use super::{combo, vec4_row};
 use crate::inspector::components::card::component_card;
 use rusty_asset::MapRef;
@@ -38,6 +38,7 @@ pub fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) {
             .checkbox(&mut edit.raycast_target, "Raycast Target")
             .changed();
         changed |= gradient_editor(ui, &mut edit.gradient);
+        changed |= effects_rows(ui, &mut edit.shadow, &mut edit.glow);
         changed |= blend_row(ui, &mut edit.blend);
         changed |= super::shader::row(ui, &mut edit.shader);
     });
@@ -115,6 +116,8 @@ fn write_back(i: &mut ImageComponent, edit: ImageComponent) {
     image_ops::set_preserve_aspect(i, edit.preserve_aspect);
     image_ops::set_raycast_target(i, edit.raycast_target);
     image_ops::set_gradient(i, edit.gradient);
+    image_ops::set_shadow(i, edit.shadow.offset, edit.shadow.blur, edit.shadow.color);
+    image_ops::set_glow(i, edit.glow.size, edit.glow.intensity, edit.glow.color);
     image_ops::set_blend(i, edit.blend);
     super::shader::write_back(&mut i.shader, edit.shader);
 }

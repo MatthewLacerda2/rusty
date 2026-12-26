@@ -9,6 +9,8 @@ pub fn headless_or_skip(width: u32, height: u32) -> Option<Renderer> {
 }
 
 #[cfg(any(test, feature = "dev"))]
+pub use crate::gpu::ops::{plant, sites_of, KeptList, Planted, Site};
+#[cfg(any(test, feature = "dev"))]
 pub mod culling;
 pub mod pair;
 #[cfg(test)]

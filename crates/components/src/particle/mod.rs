@@ -1,5 +1,6 @@
 mod depth_collision;
 mod forces;
+mod lights;
 mod render;
 mod runtime;
 mod shape;
@@ -15,6 +16,7 @@ pub use forces::{
     AttractForce, ForceField, LifetimeForce, NoiseForce, ParticleForces, VortexForce,
     NOISE_MAX_COORD, NOISE_MAX_OCTAVES, ON_AXIS,
 };
+pub use lights::{ParticleLight, ParticleLights, PARTICLE_LIGHTS_MAX};
 pub use render::{Flipbook, ParticleRender, ParticleRenderMode};
 pub use runtime::{EmitterRuntime, Particle, SubEmitEvent};
 pub use shape::{EmitFrom, EmitShape};
@@ -113,6 +115,9 @@ pub struct ParticleEmitterComponent {
     pub forces: ParticleForces,
     #[serde(default)]
     pub trails: ParticleTrails,
+    #[serde(default)]
+    pub lights: ParticleLights,
+    #[serde(default)]
     pub depth_collision: DepthCollision,
 
     #[serde(skip)]
@@ -161,6 +166,7 @@ impl Default for ParticleEmitterComponent {
             render: ParticleRender::default(),
             forces: ParticleForces::default(),
             trails: ParticleTrails::default(),
+            lights: ParticleLights::default(),
             depth_collision: DepthCollision::default(),
             runtime: EmitterRuntime::default(),
         }

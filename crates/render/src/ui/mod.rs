@@ -25,6 +25,7 @@ use rusty_asset::sidecar::FilterMode;
 use rusty_components::UiBlend;
 
 pub use cache::UiViewCache;
+use effects::outline::gpu::OutlinePipelines;
 
 pub struct UiRenderer {
     shader: wgpu::ShaderModule,
@@ -39,6 +40,7 @@ pub struct UiRenderer {
     batch_layout: wgpu::BindGroupLayout,
     mask_pipeline: wgpu::RenderPipeline,
     blur: effects::blur::BlurPipelines,
+    outlines: effects::outline::gpu::OutlinePipelines,
     textures: HashMap<String, (Rc<GpuTexture>, wgpu::BindGroup)>,
     atlases: text::atlas::FontAtlases,
     fonts: HashMap<Option<String>, text::gpu::AtlasGpu>,
@@ -63,6 +65,7 @@ impl UiRenderer {
         });
         let mask_pipeline = effects::mask::gpu::mask_pipeline(device, &shader, &pipeline_layout);
         let blur_shader = registry.load(device, "ui_blur.wgsl", "UI Blur Shader");
+        let outlines = OutlinePipelines::new(device, (&shader, &blur_shader), &layout);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("UI Sampler"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -87,6 +90,7 @@ impl UiRenderer {
             batch_layout,
             mask_pipeline,
             blur: effects::blur::BlurPipelines::new(device, blur_shader),
+            outlines,
             textures: HashMap::new(),
             atlases: Default::default(),
             fonts: HashMap::new(),
@@ -97,7 +101,7 @@ impl UiRenderer {
     }
 
     pub(crate) fn lazy_pipelines(&self) -> impl Iterator<Item = &LazyPipeline> {
-        self.world.lazy()
+        self.world.lazy().chain(self.outlines.lazy())
     }
 
     fn ensure_pipeline(&mut self, device: &wgpu::Device, format: wgpu::TextureFormat) {
@@ -128,11 +132,16 @@ impl UiRenderer {
         )
     }
 
-    fn source_group(&self, source: &mesh::UiSource) -> &wgpu::BindGroup {
+    fn source_group<'a>(
+        &'a self,
+        effects: &'a effects::UiEffects,
+        source: &mesh::UiSource,
+    ) -> &'a wgpu::BindGroup {
         let group = match source {
             mesh::UiSource::Solid => None,
             mesh::UiSource::Texture(p) => self.textures.get(p).map(|(_, g)| g),
             mesh::UiSource::Font(f) => self.fonts.get(f).map(|a| &a.group),
+            mesh::UiSource::Outline(s) => effects.outlines.group(s),
         };
         group.unwrap_or(&self.white)
     }

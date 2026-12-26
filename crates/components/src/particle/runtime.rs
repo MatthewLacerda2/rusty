@@ -26,6 +26,7 @@ pub struct Particle {
     /// birth, never read by the engine, written by `Particles.SetParticles`.
     pub custom: [f32; 4],
     pub trail: TrailRef,
+    pub light: bool,
 }
 
 impl Particle {
@@ -43,6 +44,7 @@ impl Particle {
             turn: Quat::IDENTITY,
             custom: [0.0; 4],
             trail: TrailRef::Undecided,
+            light: false,
         }
     }
 
@@ -162,6 +164,7 @@ impl super::ParticleEmitterComponent {
             render,
             forces,
             trails,
+            lights,
             depth_collision,
         )
     }

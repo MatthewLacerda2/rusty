@@ -12,7 +12,9 @@ mod lists;
 mod unbaked;
 
 pub(crate) use baked::BakedLamps;
-pub(crate) use bin::{bin, shadow_requests};
+#[cfg(test)]
+use bin::bin;
+pub(crate) use bin::shadow_requests;
 pub(crate) use gpu::ClusterBuffers;
 pub(crate) use grid::ClusterGrid;
 pub(crate) use lights::{local_lights, LocalLight};
@@ -51,6 +53,9 @@ mod gpu_tests;
 #[cfg(test)]
 #[path = "lights_tests.rs"]
 mod lights_tests;
+#[cfg(test)]
+#[path = "particle_tests.rs"]
+mod particle_tests;
 #[cfg(test)]
 #[path = "score_tests.rs"]
 mod score_tests;

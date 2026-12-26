@@ -18,7 +18,7 @@ use rusty::script::api::bind;
 const RECIPE: &str = include_str!("look_recipe.lua");
 
 /// Run `f` with the namespaces the recipe uses registered over `scene`.
-fn with_api(scene: &Rc<RefCell<Scene>>, f: impl FnOnce(&Lua)) {
+pub(super) fn with_api(scene: &Rc<RefCell<Scene>>, f: impl FnOnce(&Lua)) {
     let path = Rc::new(RefCell::new(None));
     let screen = Rc::new(RefCell::new(rusty::ui::ScreenSize::default()));
     let video = Rc::new(RefCell::new(

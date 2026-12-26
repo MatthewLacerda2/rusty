@@ -3,6 +3,7 @@
 
 mod view;
 
+use crate::gpu::ops::{remade, KeptList};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::sync::Arc;
@@ -104,6 +105,7 @@ impl Statics {
     }
 
     fn build(&mut self, objects: &BTreeMap<u32, RenderObject>) {
+        remade(KeptList::StaticDraws);
         *self = Self::default();
         let mut poses = Poses::default();
         let mut known: BTreeMap<BatchKey, u32> = BTreeMap::new();
