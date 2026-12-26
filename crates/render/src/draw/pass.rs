@@ -54,6 +54,14 @@ pub(crate) struct ScenePassFrame {
 }
 
 impl ScenePassFrame {
+    /// The stand-ins the depth prepass draws: the surface cache lights what is in that depth.
+    pub(crate) fn stand_ins_laid(&self) -> &[(usize, u8)] {
+        match self.surface_cache {
+            Some(_) => &self.stand_ins,
+            None => &[],
+        }
+    }
+
     fn surface<'a>(&self, view: &'a RenderView) -> Option<[&'a wgpu::TextureView; 2]> {
         ssr::surface::views(&view.post_fx).filter(|_| self.base)
     }
@@ -153,7 +161,7 @@ impl Renderer {
         (self.stand_ins).draw(
             &mut render_pass,
             &frame.stand_ins,
-            (drawn, frame.ssil.is_some()),
+            (drawn, frame.ssil.is_some(), frame.surface_cache.is_some()),
         );
 
         if clear.flags == ClearFlags::Skybox {

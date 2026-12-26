@@ -58,6 +58,9 @@ fn the_uniform_and_a_patch_match_the_shaders() {
         ("bounce_frames", offset_of!(Patch, bounce_frames)),
         ("glowed", offset_of!(Patch, glowed)),
         ("moved", offset_of!(Patch, moved)),
+        ("next", offset_of!(Patch, next)),
+        ("walls", offset_of!(Patch, walls)),
+        ("stirred", offset_of!(Patch, stirred)),
     ];
     let found = wgsl_struct_in(PROBE, "Patch");
     assert_members(found, "Patch", &pairs, size_of::<Patch>());

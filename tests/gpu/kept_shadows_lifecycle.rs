@@ -60,7 +60,7 @@ fn a_wood_drawn_through_every_event_casts_as_it_first_did() {
             cell.run("Transform.SetPosition(Scene.FindEntityByName('tree3'), 4, 0, 0)")?;
             cell.run("Time.Step(1)")?;
             let (view, r) = &mut *played.borrow_mut();
-            for z in [8.0, 14.0] {
+            for z in [14.0, 8.0] {
                 drawn(r, view, cell, z);
             }
             Ok(())
