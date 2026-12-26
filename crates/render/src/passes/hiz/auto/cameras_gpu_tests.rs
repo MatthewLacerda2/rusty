@@ -1,7 +1,7 @@
 use glam::Vec3;
 
-use super::auto_gpu_tests::{auto_or_skip, eye, street};
-use super::gpu_tests::{offscreen, shot};
+use super::super::gpu_tests::{offscreen, shot};
+use super::gpu_tests::{auto_or_skip, eye, street};
 use rusty_components::CameraComponent;
 use rusty_core::frame_stats::CullWhy;
 use rusty_core::settings::quality::GpuOcclusionCulling;

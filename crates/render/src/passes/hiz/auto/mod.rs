@@ -1,6 +1,8 @@
 //! `GpuOcclusionCulling::Auto`, by camera. It reads counts, never a clock, and each on a fixed
 //! frame: two runs of one path cull the same frames.
 
+mod plan;
+
 use glam::Mat4;
 
 use super::counters::Triangles;
@@ -145,3 +147,14 @@ pub(super) fn whole(batches: &OpaqueBatches, prepass: bool) -> u64 {
     };
     batches.iter().map(of).sum()
 }
+
+#[cfg(test)]
+mod cameras_gpu_tests;
+#[cfg(test)]
+mod gpu_tests;
+#[cfg(test)]
+mod switch_gpu_tests;
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod trial_gpu_tests;

@@ -1,8 +1,8 @@
 use glam::{Quat, Vec3};
 
-use super::auto::{Pays, RETRY};
-use super::cluster_gpu_tests::panel;
-use super::gpu_tests::{offscreen, shot, H, W};
+use super::super::cluster_gpu_tests::panel;
+use super::super::gpu_tests::{offscreen, shot, H, W};
+use super::{Pays, RETRY};
 use crate::Renderer;
 use rusty_core::frame_stats::CullWhy;
 use rusty_core::settings::quality::GpuOcclusionCulling;
@@ -87,7 +87,7 @@ fn gpu_under_the_engine_s_own_numbers_a_small_scene_never_tries() {
     let Some(mut r) = auto_or_skip() else {
         return;
     };
-    r.hiz.pays = super::auto::PAYS;
+    r.hiz.pays = super::PAYS;
     let (scene, mut view) = (plain(true), offscreen(&r));
     for k in 0..6 {
         let (_, c) = shot(&mut r, &mut view, &scene, &eye(k as f32));

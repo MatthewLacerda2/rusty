@@ -1,7 +1,7 @@
 use glam::{Mat4, Vec3};
 
-use super::auto::{AutoCull, Load, Pays, ANSWER, PAYS, RETRY};
-use super::counters::Triangles;
+use super::super::counters::Triangles;
+use super::{AutoCull, Load, Pays, ANSWER, PAYS, RETRY};
 use crate::motion::HistoryKey;
 use rusty_core::frame_stats::CullWhy;
 use rusty_scene::Scene;

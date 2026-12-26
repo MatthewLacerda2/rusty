@@ -2,8 +2,8 @@
 
 use glam::{Quat, Vec3};
 
-use super::auto_gpu_tests::{auto_or_skip, eye, street};
-use super::gpu_tests::{offscreen, shot, H, W};
+use super::super::gpu_tests::{offscreen, shot, H, W};
+use super::gpu_tests::{auto_or_skip, eye, street};
 use crate::readback::read_texture_bytes;
 use crate::test_gpu::ssil;
 use crate::Renderer;

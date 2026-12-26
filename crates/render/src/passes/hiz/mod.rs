@@ -7,7 +7,6 @@ pub(crate) mod clusters;
 pub(crate) mod counters;
 mod cull;
 mod drawn;
-mod plan;
 pub(crate) mod pyramid;
 mod stage;
 mod tables;
@@ -15,16 +14,6 @@ mod upload;
 
 #[cfg(test)]
 mod args_gpu_tests;
-#[cfg(test)]
-mod auto_cameras_gpu_tests;
-#[cfg(test)]
-mod auto_gpu_tests;
-#[cfg(test)]
-mod auto_switch_gpu_tests;
-#[cfg(test)]
-mod auto_tests;
-#[cfg(test)]
-mod auto_trial_gpu_tests;
 #[cfg(test)]
 mod cluster_floor_gpu_tests;
 #[cfg(test)]

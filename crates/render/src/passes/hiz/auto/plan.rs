@@ -1,8 +1,8 @@
 //! Which way each camera goes this frame, decided before its solids are gathered, and what
 //! `Debug.Stats` says of it.
 
-use super::auto::{whole, AutoCull, Load};
-use super::FEATURE;
+use super::super::{HiZ, FEATURE};
+use super::{whole, AutoCull, Load};
 use crate::draw::batch::OpaqueOrder;
 use crate::draw::camera::CameraCtx;
 use crate::motion::HistoryKey;
@@ -59,7 +59,12 @@ impl Renderer {
         why
     }
 
-    pub(super) fn report_cull(&mut self, view: &mut RenderView, ctx: &mut CameraCtx, ran: bool) {
+    pub(in super::super) fn report_cull(
+        &mut self,
+        view: &mut RenderView,
+        ctx: &mut CameraCtx,
+        ran: bool,
+    ) {
         if self.capture.static_only {
             return;
         }
@@ -92,4 +97,13 @@ impl Renderer {
 /// A capture's cameras have none.
 fn entity(ctx: &CameraCtx, idx: usize) -> Option<u32> {
     ctx.stack.entities.get(idx).copied().flatten()
+}
+
+impl HiZ {
+    /// The counts of camera `idx`'s frame are on their way: `Auto` will want them.
+    pub(in super::super) fn ask(&self, auto: &mut [AutoCull], idx: usize, whole: u64) {
+        if self.chosen {
+            auto[idx].ask(whole);
+        }
+    }
 }

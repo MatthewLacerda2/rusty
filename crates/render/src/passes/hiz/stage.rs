@@ -13,9 +13,7 @@ use rusty_core::settings::quality::GpuOcclusionCulling;
 impl Renderer {
     pub(crate) fn cull_by_hiz(&mut self, view: &mut RenderView, ctx: &mut CameraCtx) {
         let idx = ctx.uniform.stack[0] as usize;
-        let n = self.hiz_instances(view, ctx, idx);
-        self.report_cull(view, ctx, n.is_some());
-        let Some(n) = n else {
+        let Some(n) = self.hiz_instances(view, ctx, idx) else {
             return;
         };
         self.hold_hiz(view, idx);
@@ -52,9 +50,7 @@ impl Renderer {
             let clustered = last.clusters.as_ref().map_or(&[][..], |c| &c.draws[..]);
             let reading = Layout::of(opaque, clustered, plan.jobs.len());
             cam.copy_counts(&self.device, encoder, reading);
-            if self.hiz.chosen {
-                view.hiz.auto[idx].ask(ctx.solids.offers);
-            }
+            self.hiz.ask(&mut view.hiz.auto, idx, ctx.solids.offers);
         }
         self.lap(lap_of(GpuPart::OcclusionTest));
         cam.counter.request(n, &mut ctx.commands);
@@ -69,12 +65,19 @@ impl Renderer {
         self.lap("occlusion.record");
     }
 
-    fn hiz_instances(&self, view: &mut RenderView, ctx: &mut CameraCtx, idx: usize) -> Option<u32> {
+    fn hiz_instances(
+        &mut self,
+        view: &mut RenderView,
+        ctx: &mut CameraCtx,
+        idx: usize,
+    ) -> Option<u32> {
         (ctx.solids.culled, ctx.solids.floored) = (None, false);
         let n = ctx.solids.draws.opaque.last().map(|b| b.instances.end);
         let culls = n.is_some() && self.hiz_culls(ctx.cam);
         // `Auto` weighed the floor before it chose.
-        if culls && (self.hiz.chosen || self.hiz_draws_enough(&ctx.solids)) {
+        let runs = culls && (self.hiz.chosen || self.hiz_draws_enough(&ctx.solids));
+        self.report_cull(view, ctx, runs);
+        if runs {
             return n;
         }
         ctx.solids.floored = culls;
