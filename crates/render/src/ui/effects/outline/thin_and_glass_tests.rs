@@ -60,3 +60,23 @@ fn gpu_a_see_through_picture_is_not_filled_by_its_own_glow() {
         assert!(at(&img, 49, 32).1 > 20, "{alpha}: {:?}", at(&img, 49, 32));
     }
 }
+
+#[test]
+fn gpu_a_soft_edged_picture_glows_through_its_edge() {
+    let path = rusty_test_support::temp::dir().join("soft.png");
+    let soft = image::RgbaImage::from_fn(64, 64, |x, y| {
+        let from = Vec2::new(x as f32 - 31.5, y as f32 - 31.5).length();
+        let alpha = ((32.0 - from) / 20.0).clamp(0.0, 1.0);
+        image::Rgba([255, 255, 255, (alpha * 255.0) as u8])
+    });
+    soft.save(&path).expect("write the picture");
+    let path = path.to_string_lossy().into_owned();
+    let Some(img) = picture(|_, _, i| {
+        (i.texture, i.glow) = (Some(path.as_str().into()), green(6.0));
+    }) else {
+        return;
+    };
+    assert!(at(&img, 32, 32).1 < 3, "its core: {:?}", at(&img, 32, 32));
+    let edge = at(&img, 45, 32);
+    assert!(edge.1 > 60, "a quarter opaque: {edge:?}");
+}
