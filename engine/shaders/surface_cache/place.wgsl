@@ -6,8 +6,10 @@
 #import depth
 #import hiz::scan::{scan, CHUNK, PER_LANE}
 #import lighting::screen_space::{load_depth, world_at}
-#import surface_cache::cache::{cache, entry_of, Key, key_at, NONE, t_depth, view}
-#import surface_cache::patch::{alive, answers, kept, Landed, Patch}
+#import surface_cache::cache::{cache, t_depth, view}
+#import surface_cache::inherit::{entries, inherited}
+#import surface_cache::patch::{alive, answers, kept, Landed, Patch, rays_of}
+#import surface_cache::rings::{entry_of, Key, key_in, NONE, ring_at, ring_of, RINGS, share_of}
 #import surface_cache::steady::steady_normal
 
 struct Candidate {
@@ -18,15 +20,19 @@ struct Candidate {
     side: u32,
 };
 
+fn key_of(c: Candidate) -> Key {
+    return key_in(ring_of(c.side), c.position, c.normal);
+}
+
 // Age classes: frames unseen, from `UNSEEN` those only rays met.
 const CLASSES: u32 = 256u;
 const FREE: u32 = 255u;
 const UNSEEN: u32 = 241u;
 
 struct Counts {
-    // Of patches held, read back.
+    // Read back: the patches held, and their rays.
     live: u32,
-    seen: u32,
+    rays: atomic<u32>,
     granted: u32,
     // The youngest class reused, and how many slots are older.
     cut: u32,
@@ -34,8 +40,6 @@ struct Counts {
     ages: array<atomic<u32>, 256>,
 };
 
-// By entry, a slot + 1.
-@group(1) @binding(0) var<storage, read_write> entries: array<u32>;
 @group(1) @binding(1) var<storage, read_write> patches: array<Patch>;
 // By entry: the candidates less the winner's index. Cleared each frame.
 @group(1) @binding(2) var<storage, read_write> claims: array<atomic<u32>>;
@@ -91,7 +95,14 @@ fn cs_ask(@builtin(global_invocation_id) id: vec3<u32>) {
         return;
     }
     let at = world - cache.origin.xyz;
-    let key = key_at(at, n);
+    var ring = ring_at(at);
+    // In a band, for it and the next by turns.
+    let turn = (id.x + id.y + cache.frame / (tile * tile)) & 1u;
+    let share = share_of(ring, at);
+    if (share < 1.0 && ring + 1u < RINGS) {
+        ring += turn;
+    }
+    let key = key_in(ring, at, n);
     let entry = entry_of(key);
     if (entry == NONE) {
         return;
@@ -100,7 +111,7 @@ fn cs_ask(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicMax(&claims[entry], candidate_count() - i);
 }
 
-// Last frame's rays, a slot each.
+// By slot.
 @compute @workgroup_size(64)
 fn cs_land(@builtin(global_invocation_id) id: vec3<u32>) {
     if (id.x >= arrayLength(&patches)) {
@@ -114,7 +125,7 @@ fn cs_land(@builtin(global_invocation_id) id: vec3<u32>) {
     if (dot(n, n) == 0.0) {
         return;
     }
-    let key = key_at(at, n);
+    let key = key_in(landed[id.x].ring, at, n);
     let entry = entry_of(key);
     if (entry == NONE) {
         return;
@@ -132,7 +143,7 @@ fn real(i: u32) -> bool {
     return i < pixels() || (by_ray(i) && i < candidate_count());
 }
 
-// Whether candidate `i` must take a slot; a patch held is seen again.
+// Whether candidate `i` must take a slot.
 fn settle(i: u32) -> bool {
     if (!real(i)) {
         return false;
@@ -142,7 +153,7 @@ fn settle(i: u32) -> bool {
         return false;
     }
     let won = atomicLoad(&claims[c.entry]) == candidate_count() - i;
-    let held = won && holds(c.entry, key_at(c.position, c.normal));
+    let held = won && holds(c.entry, key_of(c));
     if (held && !by_ray(i)) {
         let slot = entries[c.entry] - 1u;
         // A ray may have made it in a corner.
@@ -174,6 +185,10 @@ fn cs_settle(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_
 }
 
 fn class_of(slot: u32) -> u32 {
+    let entry = entry_of(Key(patches[slot].cell, patches[slot].side));
+    if (entry == NONE || entries[entry] != slot + 1u) {
+        return FREE;
+    }
     let seen = patches[slot].seen;
     if (kept(seen)) {
         return min(cache.frame - seen, UNSEEN - 1u);
@@ -184,10 +199,19 @@ fn class_of(slot: u32) -> u32 {
     return UNSEEN + (cache.frame - patches[slot].met) * (FREE - UNSEEN) / (cache.keep + 1u);
 }
 
+fn traced(p: Patch) -> u32 {
+    let rays = rays_of(p);
+    return rays + u32(rays > 0u);
+}
+
 @compute @workgroup_size(64)
 fn cs_age(@builtin(global_invocation_id) id: vec3<u32>) {
     if (id.x < arrayLength(&patches)) {
-        atomicAdd(&counts.ages[class_of(id.x)], 1u);
+        let age = class_of(id.x);
+        atomicAdd(&counts.ages[age], 1u);
+        if (age != FREE) {
+            atomicAdd(&counts.rays, traced(patches[id.x]));
+        }
     }
 }
 
@@ -218,16 +242,10 @@ fn cs_plan() {
         cut -= 1u;
     }
     let granted = select(wanted, older, cut == 0u);
-    var met = 0u;
-    for (var c = UNSEEN; c < FREE; c++) {
-        met += atomicLoad(&counts.ages[c]);
-    }
-    met -= min(met, granted - min(free, granted));
     counts.granted = granted;
     counts.cut = cut;
     counts.older = older;
     counts.live = arrayLength(&patches) - (free - min(free, granted));
-    counts.seen = counts.live - met - (granted - min(granted, first));
 }
 
 fn reusable(slot: u32) -> vec2<u32> {
@@ -276,6 +294,9 @@ fn cs_give(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_in
         let rank = select(counts.older + at.y, at.x, mine.x == 1u);
         if (mine.x + mine.y > 0u && rank < counts.granted) {
             given[rank] = first + k;
+            if (class_of(first + k) != FREE) {
+                atomicSub(&counts.rays, traced(patches[first + k]));
+            }
         }
         at += mine;
     }
@@ -304,9 +325,9 @@ fn cs_make(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_in
         }
         if (rank < counts.granted) {
             let c = candidates[first + k];
-            let key = key_at(c.position, c.normal);
+            let key = key_of(c);
             let slot = given[rank];
-            var p = Patch();
+            var p = inherited(c.position, c.normal, ring_of(key.side));
             p.position = c.position;
             p.normal = c.normal;
             p.cell = key.cell;
@@ -316,6 +337,7 @@ fn cs_make(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_in
             } else {
                 p.seen = cache.frame;
             }
+            atomicAdd(&counts.rays, traced(p));
             patches[slot] = p;
             entries[c.entry] = slot + 1u;
         }

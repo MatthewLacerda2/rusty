@@ -5,8 +5,9 @@
 #import depth
 #import fullscreen
 #import lighting::screen_space::{load_depth, world_at}
-#import surface_cache::cache::{cache, entry_of, key_at, NONE, t_depth, view}
+#import surface_cache::cache::{cache, t_depth, view}
 #import surface_cache::patch::{answers, Patch, shown}
+#import surface_cache::rings::{entry_of, key_at, NONE}
 #import surface_cache::steady::steady_normal
 
 @group(1) @binding(0) var<storage, read> entries: array<u32>;

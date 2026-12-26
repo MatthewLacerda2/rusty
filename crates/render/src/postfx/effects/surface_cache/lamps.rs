@@ -21,14 +21,16 @@ pub(super) struct Lamp {
     pub spare: u32,
 }
 
-/// Metres along a cell.
+/// Metres along a first level's cell.
 const CELL: f32 = 8.0;
-/// Cells along each axis, about the camera.
+/// Each of cells twice as long.
+const LEVELS: usize = 2;
+/// Cells along each axis.
 const ACROSS: i32 = 16;
-/// Of either kind a cell lists, the brightest.
+/// Of either kind a cell lists.
 const LISTED: usize = 32;
 
-/// `staged`: the frame's local lights, no shadow tile given yet.
+/// `staged`: no shadow tile given yet.
 pub(super) fn of(scene: &Scene, staged: Vec<(LocalLight, bool)>) -> Vec<Lamp> {
     let ids = local_light_ids(scene, false);
     let lamps = staged.into_iter().zip(ids);
@@ -111,26 +113,36 @@ fn glow(at: Vec3, color: [f32; 3], (radius, range): (f32, f32), slot: u32) -> La
     }
 }
 
-/// Of a lamp at the nearest point of the cell, cones left aside; none when it does not reach.
-fn at_cell(lamp: &Lamp, lo: Vec3) -> Option<f32> {
+/// At the cell's nearest point, cones left aside.
+fn at_cell(lamp: &Lamp, lo: Vec3, size: f32) -> Option<f32> {
     let (at, range) = lamp.light.sphere();
-    let far = at.distance(at.clamp(lo, lo + CELL));
-    let size = match lamp.radius > 0.0 {
+    let far = at.distance(at.clamp(lo, lo + size));
+    let area = match lamp.radius > 0.0 {
         true => lamp.radius * lamp.radius,
         false => 1.0,
     };
-    (far < range).then(|| lamp.light.brightness() * size * rusty_components::falloff(far, range))
+    (far < range).then(|| lamp.light.brightness() * area * rusty_components::falloff(far, range))
 }
 
-/// `Cells`' words.
-pub(super) fn cells(lamps: &[Lamp], corner: IVec3) -> Vec<u32> {
+/// Lamps, glows.
+type Lists = [Vec<(f32, u32)>; 2];
+
+fn size(level: usize) -> f32 {
+    CELL * (1 << level) as f32
+}
+
+/// By level, the least cell.
+fn corners(eye: Vec3) -> [IVec3; LEVELS] {
+    std::array::from_fn(|level| (eye / size(level)).floor().as_ivec3() - ACROSS / 2)
+}
+
+fn level(lamps: &[Lamp], corner: IVec3, size: f32) -> Vec<Lists> {
     let count = (ACROSS * ACROSS * ACROSS) as usize;
-    // Lamps, glows.
-    let mut found: Vec<[Vec<(f32, u32)>; 2]> = vec![Default::default(); count];
+    let mut found: Vec<Lists> = vec![Default::default(); count];
     let last = IVec3::splat(ACROSS - 1);
     for (index, lamp) in (0..).zip(lamps) {
         let (at, range) = lamp.light.sphere();
-        let cell = |p: Vec3| (p / CELL).floor().as_ivec3().saturating_sub(corner);
+        let cell = |p: Vec3| (p / size).floor().as_ivec3().saturating_sub(corner);
         let (lo, hi) = (
             cell(at - range).max(IVec3::ZERO),
             cell(at + range).min(last),
@@ -138,8 +150,8 @@ pub(super) fn cells(lamps: &[Lamp], corner: IVec3) -> Vec<u32> {
         for z in lo.z..=hi.z {
             for y in lo.y..=hi.y {
                 for x in lo.x..=hi.x {
-                    let least = (corner + IVec3::new(x, y, z)).as_vec3() * CELL;
-                    if let Some(bright) = at_cell(lamp, least) {
+                    let least = (corner + IVec3::new(x, y, z)).as_vec3() * size;
+                    if let Some(bright) = at_cell(lamp, least, size) {
                         let lists = &mut found[((z * ACROSS + y) * ACROSS + x) as usize];
                         lists[usize::from(lamp.radius > 0.0)].push((bright, index));
                     }
@@ -147,10 +159,19 @@ pub(super) fn cells(lamps: &[Lamp], corner: IVec3) -> Vec<u32> {
             }
         }
     }
-    let head = [corner.x, corner.y, corner.z, ACROSS].map(|v| v as u32);
-    let mut words = Vec::from(head);
+    found
+}
+
+/// `Cells`' words.
+fn cells(lamps: &[Lamp], corners: [IVec3; LEVELS]) -> Vec<u32> {
+    let levels = corners.into_iter().enumerate();
+    let mut found: Vec<Lists> = levels
+        .flat_map(|(at, corner)| level(lamps, corner, size(at)))
+        .collect();
+    let head = corners.into_iter().flat_map(|c| [c.x, c.y, c.z, ACROSS]);
+    let mut words: Vec<u32> = head.map(|v| v as u32).collect();
     words.push(CELL.to_bits());
-    let mut end = count as u32 + 1;
+    let mut end = found.len() as u32 + 1;
     words.push(end);
     for lists in &mut found {
         for list in lists {
@@ -166,9 +187,9 @@ pub(super) fn cells(lamps: &[Lamp], corner: IVec3) -> Vec<u32> {
     words
 }
 
-/// The lamps a hit may pick from, uploaded where they or the camera's cell changed.
+/// The lamps a hit may pick from.
 pub(super) struct Lamps {
-    held: Option<(Vec<Lamp>, IVec3)>,
+    held: Option<(Vec<Lamp>, [IVec3; LEVELS])>,
     lamps: GrowBuffer,
     cells: GrowBuffer,
 }
@@ -193,17 +214,17 @@ impl Lamps {
         lamps: &[Lamp],
         eye: Vec3,
     ) {
-        let corner = (eye / CELL).floor().as_ivec3() - ACROSS / 2;
-        let same = |(held, at): &(Vec<Lamp>, IVec3)| *at == corner && held == lamps;
+        let corners = corners(eye);
+        let same = |(held, at): &(Vec<Lamp>, [IVec3; LEVELS])| *at == corners && held == lamps;
         if self.held.as_ref().is_some_and(same) {
             return;
         }
         self.lamps
             .upload(device, queue, bytemuck::cast_slice(lamps));
-        let words = cells(lamps, corner);
+        let words = cells(lamps, corners);
         self.cells
             .upload(device, queue, bytemuck::cast_slice(&words));
-        self.held = Some((lamps.to_vec(), corner));
+        self.held = Some((lamps.to_vec(), corners));
     }
 }
 
