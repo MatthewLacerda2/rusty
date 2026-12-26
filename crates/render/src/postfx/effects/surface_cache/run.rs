@@ -31,12 +31,13 @@ fn groups(step: Step, [across, down]: [u32; 2], slots: u32) -> [u32; 2] {
 impl Renderer {
     /// Before any pass records, once the frame's tree is taken; the screen's own view only, so a
     /// texture camera never holds a cache. Off, or with the tree refused, nothing is kept.
+    /// `movers`: the mask that tree holds the moving on.
     pub(crate) fn begin_surface_cache(
         &mut self,
         view: &mut RenderView,
         wanted: Option<f32>,
         (scene, base): (&Scene, Option<u32>),
-        eye: Vec3,
+        (eye, movers): (Vec3, u32),
     ) {
         let key = HistoryKey::new(scene, base);
         let targets = &mut view.post_fx.targets;
@@ -55,7 +56,7 @@ impl Renderer {
             .listed(RenderSwitch::ClusteredLights, &lamps)
             .to_vec();
         if let Some(drawn) = self.retained.scene(scene.id()) {
-            lamps.extend(lamps::glows(scene, drawn, &self.retained.records));
+            lamps.extend(lamps::glows(scene, (drawn, &self.retained.records), movers));
         }
         cache.lamps.refresh((device, &self.queue), &lamps, eye);
     }
@@ -75,7 +76,7 @@ impl Renderer {
             return;
         };
         cache.due = false;
-        let Some((tree, shade)) = self.ray_groups() else {
+        let Some((tree, shade)) = self.ray_groups(true) else {
             return;
         };
         let passes = &self.post_passes.surface_cache;
@@ -160,7 +161,7 @@ impl Renderer {
         pass.set_bind_group(FRAME, &sized.frame, &[]);
         pass.set_bind_group(OWN, light, &[]);
         pass.set_bind_group(SHADE, shade, &[]);
-        pass.set_bind_group(crate::rays::GROUP, &tree.statics, &[]);
+        pass.set_bind_group(crate::rays::GROUP, &tree.group, &[]);
         pass.dispatch_workgroups(capacity.div_ceil(LANES), 1, 1);
     }
 

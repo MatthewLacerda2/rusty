@@ -1,33 +1,17 @@
 // The surface cache's patches placed: a pixel of each tile asks for the one it lies on, then last
-// frame's rays for those they missed. One asker each wins, and where none is held takes a slot:
-// a pixel the longest unseen, a ray only a free one. Every list keeps its order (`hiz::scan`),
-// so the same frames place the same patches.
+// frame's rays for those they missed. Of those with none, one a cell's side wins and takes a slot:
+// a pixel the longest unseen, a ray only a free one. Every list keeps its order (`hiz::scan`), so
+// the same frames place the same patches.
 
 #import depth
 #import hiz::scan::{scan, CHUNK, PER_LANE}
 #import lighting::screen_space::{load_depth, world_at}
 #import surface_cache::cache::{cache, t_depth, view}
-#import surface_cache::inherit::{entries, inherited}
-#import surface_cache::patch::{alive, answers, kept, Landed, Patch, rays_of}
-#import surface_cache::rings::{entry_of, Key, key_in, NONE, ring_at, ring_of, RINGS, share_of}
+#import surface_cache::age::{class_of, FREE, traced}
+#import surface_cache::inherit::entries
+#import surface_cache::rings::{entry_of, key_in, NONE, ring_at, RINGS, share_of}
+#import surface_cache::seat::{Candidate, GIVEN, joined, key_of, landed, made, patches, placed, suited}
 #import surface_cache::steady::steady_normal
-
-struct Candidate {
-    position: vec3<f32>,
-    // `NONE` once it asks for nothing.
-    entry: u32,
-    normal: vec3<f32>,
-    side: u32,
-};
-
-fn key_of(c: Candidate) -> Key {
-    return key_in(ring_of(c.side), c.position, c.normal);
-}
-
-// Age classes: frames unseen, from `UNSEEN` those only rays met.
-const CLASSES: u32 = 256u;
-const FREE: u32 = 255u;
-const UNSEEN: u32 = 241u;
 
 struct Counts {
     // Read back: the patches held, and their rays.
@@ -40,7 +24,6 @@ struct Counts {
     ages: array<atomic<u32>, 256>,
 };
 
-@group(1) @binding(1) var<storage, read_write> patches: array<Patch>;
 // By entry: the candidates less the winner's index. Cleared each frame.
 @group(1) @binding(2) var<storage, read_write> claims: array<atomic<u32>>;
 @group(1) @binding(3) var<storage, read_write> candidates: array<Candidate>;
@@ -50,7 +33,6 @@ struct Counts {
 @group(1) @binding(5) var<storage, read_write> given: array<u32>;
 // Cleared each frame.
 @group(1) @binding(6) var<storage, read_write> counts: Counts;
-@group(1) @binding(7) var<storage, read_write> landed: array<Landed>;
 
 fn pixels() -> u32 {
     return cache.grid.x * cache.grid.y;
@@ -107,6 +89,11 @@ fn cs_ask(@builtin(global_invocation_id) id: vec3<u32>) {
     if (entry == NONE) {
         return;
     }
+    let slot = suited(entry, key, at, n);
+    if (slot != NONE && patches[slot].seen != 0u) {
+        atomicMax(&landed[slot].seen, cache.frame);
+        return;
+    }
     candidates[i] = Candidate(at, entry, n, key.side);
     atomicMax(&claims[entry], candidate_count() - i);
 }
@@ -118,25 +105,23 @@ fn cs_land(@builtin(global_invocation_id) id: vec3<u32>) {
         return;
     }
     patches[id.x].met = max(patches[id.x].met, atomicLoad(&landed[id.x].met));
+    patches[id.x].seen = max(patches[id.x].seen, atomicLoad(&landed[id.x].seen));
     let i = pixel_chunks() * CHUNK + id.x;
     candidates[i].entry = NONE;
     let at = landed[id.x].position;
     let n = landed[id.x].normal;
+    let ring = landed[id.x].ring;
+    landed[id.x].ring = 0u;
     if (dot(n, n) == 0.0) {
         return;
     }
-    let key = key_in(landed[id.x].ring, at, n);
+    let key = key_in(ring, at, n);
     let entry = entry_of(key);
     if (entry == NONE) {
         return;
     }
     candidates[i] = Candidate(at, entry, n, key.side);
     atomicMax(&claims[entry], candidate_count() - i);
-}
-
-fn holds(entry: u32, key: Key) -> bool {
-    let held = entries[entry];
-    return held != 0u && answers(patches[held - 1u], key);
 }
 
 fn real(i: u32) -> bool {
@@ -153,17 +138,7 @@ fn settle(i: u32) -> bool {
         return false;
     }
     let won = atomicLoad(&claims[c.entry]) == candidate_count() - i;
-    let held = won && holds(c.entry, key_of(c));
-    if (held && !by_ray(i)) {
-        let slot = entries[c.entry] - 1u;
-        // A ray may have made it in a corner.
-        if (patches[slot].seen == 0u) {
-            patches[slot].position = c.position;
-            patches[slot].normal = c.normal;
-        }
-        patches[slot].seen = cache.frame;
-    }
-    if (!won || held) {
+    if (!won || !placed(c, by_ray(i))) {
         candidates[i].entry = NONE;
         return false;
     }
@@ -182,26 +157,6 @@ fn cs_settle(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_
     if (lane == 0u && chunk < candidate_chunks()) {
         chunks[chunk] = sums.all;
     }
-}
-
-fn class_of(slot: u32) -> u32 {
-    let entry = entry_of(Key(patches[slot].cell, patches[slot].side));
-    if (entry == NONE || entries[entry] != slot + 1u) {
-        return FREE;
-    }
-    let seen = patches[slot].seen;
-    if (kept(seen)) {
-        return min(cache.frame - seen, UNSEEN - 1u);
-    }
-    if (!alive(patches[slot])) {
-        return FREE;
-    }
-    return UNSEEN + (cache.frame - patches[slot].met) * (FREE - UNSEEN) / (cache.keep + 1u);
-}
-
-fn traced(p: Patch) -> u32 {
-    let rays = rays_of(p);
-    return rays + u32(rays > 0u);
 }
 
 @compute @workgroup_size(64)
@@ -294,6 +249,7 @@ fn cs_give(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_in
         let rank = select(counts.older + at.y, at.x, mine.x == 1u);
         if (mine.x + mine.y > 0u && rank < counts.granted) {
             given[rank] = first + k;
+            landed[first + k].ring = GIVEN;
             if (class_of(first + k) != FREE) {
                 atomicSub(&counts.rays, traced(patches[first + k]));
             }
@@ -327,16 +283,8 @@ fn cs_make(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_in
             let c = candidates[first + k];
             let key = key_of(c);
             let slot = given[rank];
-            var p = inherited(c.position, c.normal, ring_of(key.side));
-            p.position = c.position;
-            p.normal = c.normal;
-            p.cell = key.cell;
-            p.side = key.side;
-            if (by_ray(first + k)) {
-                p.met = cache.frame;
-            } else {
-                p.seen = cache.frame;
-            }
+            let p = made(c, by_ray(first + k), joined(c.entry, key));
+            atomicStore(&landed[slot].seen, 0u);
             atomicAdd(&counts.rays, traced(p));
             patches[slot] = p;
             entries[c.entry] = slot + 1u;
