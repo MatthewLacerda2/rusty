@@ -1,7 +1,7 @@
 use super::object::{StandInObject, VERTEX_LEN};
 use super::StandIns;
 use crate::gpu::groups;
-use crate::gpu::pipelines::{velocity_target, LazyPipeline};
+use crate::gpu::pipelines::{velocity_target, LazyPipeline, Targets};
 use crate::gpu::DEPTH_FORMAT;
 use crate::postfx::effects::ssr::surface;
 use crate::postfx::HDR_FORMAT;
@@ -24,18 +24,25 @@ const SHIFT: wgpu::VertexBufferLayout = wgpu::VertexBufferLayout {
     attributes: &wgpu::vertex_attr_array![3 => Float32x3],
 };
 
-/// The scene pass's targets: colour alone, with velocity, and with SSR's surface.
+/// By the scene pass's targets, without SSIL then with it.
 pub(super) fn pipelines(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,
     layout: &wgpu::PipelineLayout,
-) -> [LazyPipeline; 3] {
-    [("fs_main", 1), ("fs_velocity", 2), ("fs_velocity_ssr", 4)].map(|(fragment, targets)| {
+) -> [[LazyPipeline; 3]; 2] {
+    let plain = [("fs_main", 1), ("fs_velocity", 2), ("fs_velocity_ssr", 4)];
+    let ssil = [
+        ("fs_main_ssil", 1),
+        ("fs_velocity_ssil", 2),
+        ("fs_velocity_ssr_ssil", 4),
+    ];
+    let lazy = |(fragment, targets)| {
         let (shader, layout) = (shader.clone(), layout.clone());
         LazyPipeline::new(device, move |device| {
             pipeline(device, &shader, &layout, (fragment, targets))
         })
-    })
+    };
+    [plain, ssil].map(|set| set.map(lazy))
 }
 
 fn pipeline(
@@ -97,13 +104,12 @@ impl StandIns {
         &self,
         pass: &mut wgpu::RenderPass,
         drawn: &[(usize, u8)],
-        (velocity, surface): (bool, bool),
+        (targets, ssil): (Targets, bool),
     ) {
         if drawn.is_empty() {
             return;
         }
-        let kind = usize::from(velocity) + usize::from(velocity && surface);
-        pass.set_pipeline(self.pipelines[kind].get());
+        pass.set_pipeline(self.pipelines[usize::from(ssil)][targets as usize].get());
         pass.set_vertex_buffer(1, self.shift_buffer.slice(..));
         let objects = drawn
             .iter()

@@ -36,7 +36,7 @@ struct World {
 }
 
 pub(crate) struct StandIns {
-    pipelines: [LazyPipeline; 3],
+    pipelines: [[LazyPipeline; 3]; 2],
     layout: wgpu::BindGroupLayout,
     /// The emission of a piece that glows nowhere: never written, so zero.
     dark: wgpu::TextureView,
@@ -106,7 +106,7 @@ impl StandIns {
     }
 
     pub(crate) fn lazy_pipelines(&self) -> impl Iterator<Item = &LazyPipeline> {
-        self.pipelines.iter()
+        self.pipelines.iter().flatten()
     }
 
     fn objects(&self) -> impl Iterator<Item = &StandInObject> {
