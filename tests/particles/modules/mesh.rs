@@ -34,7 +34,7 @@ fn emitter(target: Option<u32>) -> ParticleEmitterComponent {
 }
 
 /// A scene with a triangle named `Skull` and an emitter naming it.
-fn scene() -> (Scene, u32, u32) {
+pub(super) fn scene() -> (Scene, u32, u32) {
     let mut scene = Scene::new();
     let target = scene.add_entity("Skull".to_string());
     let (vertices, indices) = triangle(0);
@@ -46,7 +46,7 @@ fn scene() -> (Scene, u32, u32) {
 }
 
 /// Where `n` more births land.
-fn emit(scene: &mut Scene, id: u32, n: u32) -> Vec<Vec3> {
+pub(super) fn emit(scene: &mut Scene, id: u32, n: u32) -> Vec<Vec3> {
     let before = scene.world.particles(id).unwrap().live_count();
     scene.emit_particles(id, n);
     let e = scene.world.particles(id).unwrap();

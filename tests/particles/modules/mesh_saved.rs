@@ -4,10 +4,14 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use glam::Vec3;
 use mlua::Lua;
 use rusty::components::particle::EmitShape;
+use rusty::edit::authoring::particles::set_shape;
 use rusty::scene::Scene;
 use rusty::script::api::bind;
+
+use super::mesh::{emit, scene};
 
 #[test]
 fn a_prefab_instance_names_its_own_copy_of_the_target() {
@@ -38,6 +42,26 @@ fn a_prefab_instance_names_its_own_copy_of_the_target() {
         external: true,
     };
     assert_eq!(scene.world.particles(fire).unwrap().shape, want);
+}
+
+#[test]
+fn a_sub_birth_is_offset_from_the_surface_and_set_shape_forgets_a_lost_mesh() {
+    let surface = {
+        let (mut scene, id, _) = scene();
+        emit(&mut scene, id, 4)
+    };
+    let (mut scene, id, target) = scene();
+    scene.world.particles_mut(id).unwrap().burst_count = 4;
+    scene.emit_sub_particles(id, Vec3::Z * 3.0, Vec3::ZERO);
+    let e = scene.world.particles(id).unwrap().clone();
+    for (p, on) in e.runtime.particles.iter().zip(surface) {
+        assert_eq!(p.position, on + Vec3::Z * 3.0);
+    }
+    scene.world.set_mesh(target, None);
+    assert_eq!(emit(&mut scene, id, 2), []);
+    let shape = e.shape;
+    set_shape(&mut scene.world.particles_mut(id).unwrap(), shape);
+    assert_eq!(emit(&mut scene, id, 2), [Vec3::ZERO; 2], "the point");
 }
 
 /// Every new birth lies on the box named `Body`, a unit cube where it now stands.
