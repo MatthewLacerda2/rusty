@@ -11,7 +11,7 @@ pub struct OpCounts {
     pub buffers_grown: u32,
     /// A surface shader compiled counts one.
     pub pipelines_built: u32,
-    /// [`KeptList`]s made again on the CPU.
+    /// `KeptList`s made again on the CPU.
     pub lists_remade: u32,
 }
 
