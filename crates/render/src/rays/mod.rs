@@ -35,7 +35,7 @@ pub(crate) use packed::Packed;
 pub use hardware::Path;
 
 use crate::scene::{MeshHandle, RayMeshes, RenderObject, RenderScene};
-use crate::Renderer;
+use crate::{gpu::ops::remade, gpu::ops::KeptList, Renderer};
 use hardware::Top;
 use rusty_components::{mesh::MeshRevision, ShadowCasting};
 use rusty_scene::{Scene, SceneId};
@@ -119,6 +119,7 @@ impl RayTree {
         if !geometry && !self.stale && self.layers == Some(layers) {
             return false;
         }
+        remade(KeptList::RayTree);
         let mut placed = Vec::new();
         let shapes = &rs.ray_meshes;
         for (id, o) in rs.objects().filter(|(_, o)| traced(o, layers, shapes)) {

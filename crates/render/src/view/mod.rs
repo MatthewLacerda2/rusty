@@ -19,6 +19,7 @@ pub struct RenderView {
     pub(crate) depth_view: wgpu::TextureView,
     pub(crate) post_fx: PostFx,
     pub(crate) scene_depth_bind_group: Option<wgpu::BindGroup>,
+    pub(crate) particle_depth: Option<crate::passes::particles::gpu::depth::KeptDepth>,
     pub(crate) ssao: Option<crate::passes::ssao::SsaoTargets>,
     pub(crate) hiz: crate::passes::hiz::HiZView,
     /// By camera.
@@ -98,6 +99,7 @@ impl RenderView {
             depth_view,
             post_fx,
             scene_depth_bind_group: None,
+            particle_depth: None,
             ssao: None,
             hiz: Default::default(),
             grass: Vec::new(),

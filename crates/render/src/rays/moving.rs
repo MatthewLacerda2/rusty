@@ -2,6 +2,7 @@
 //! the static one, regathered on a frame one moved and written in place (`gpu/place.rs`), so
 //! the static top is never rebuilt or uploaded again for it.
 
+use crate::gpu::ops::{remade, KeptList};
 use std::collections::BTreeSet;
 
 use glam::Vec3;
@@ -57,6 +58,7 @@ impl RayTree {
         if self.moving.fresh && self.moving.layers == Some(layers) {
             return false;
         }
+        remade(KeptList::RayMovingTree);
         let (mut placed, mut centres, mut geometry) = (Vec::new(), Vec::new(), false);
         let shapes = &rs.ray_meshes;
         for (id, o) in rs
@@ -88,6 +90,7 @@ impl RayTree {
         self.moving.fresh = false;
         let held = !self.moving.placed.is_empty();
         if held {
+            remade(KeptList::RayMovingTree);
             self.keep_moving(Vec::new(), Vec::new());
         }
         held

@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use glam::Vec4;
 use mlua::Lua;
 
-use super::ui_look::{BlendAccess, GradientAccess};
+use super::ui_look::{BlendAccess, EffectsAccess, GradientAccess};
 use super::{put, Reg};
 use crate::api::entity_arg::EntityArg;
 use crate::api::ApiCell;
@@ -82,6 +82,20 @@ const BLEND: BlendAccess = BlendAccess {
     },
 };
 
+const EFFECTS: EffectsAccess = EffectsAccess {
+    get: |s, id| s.world.image(id).map(|i| (i.shadow, i.glow)),
+    set_shadow: |s, id, (offset, blur, color)| {
+        if let Some(mut i) = s.world.image_mut(id) {
+            image_ops::set_shadow(&mut i, offset, blur, color);
+        }
+    },
+    set_glow: |s, id, (size, intensity, color)| {
+        if let Some(mut i) = s.world.image_mut(id) {
+            image_ops::set_glow(&mut i, size, intensity, color);
+        }
+    },
+};
+
 const GRADIENT: GradientAccess = GradientAccess {
     get: |s, id| s.world.image(id).map(|i| i.gradient.clone()),
     set: |s, id, g| {
@@ -105,6 +119,7 @@ pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     register_texture_and_amount(lua, &table, scene)?;
     super::ui_look::register_blend(lua, &table, scene, ("Image", BLEND))?;
     super::ui_look::register_gradient(lua, &table, scene, ("Image", GRADIENT))?;
+    super::ui_look::register_effects(lua, &table, scene, ("Image", EFFECTS))?;
     lua.globals().set("Image", table).map_err(|e| e.to_string())
 }
 

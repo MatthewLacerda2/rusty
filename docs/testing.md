@@ -1021,7 +1021,7 @@ recipe and scripts are committed; the project is regenerable output.
 | `runner` | An endless runner: a kinematic runner at rising speed in three lanes (jump, slide, lane change), a following camera, seeded chunks built ahead and destroyed behind (the entity count stays flat), crates and barrels dropped as rigidbodies that settle the same way every load, dust, sparks and a trail, a crash on any hit, a distance counter; a dodging bot (`runner/bot.lua`) drives four scenarios and two in-run shots. |
 | `showroom` | Lighting and reflections in one interior room: a polished floor (SSR from a minimum smoothness of 0.1), a mirror, a clear and a tinted glass pane, a drinking glass before the mirror, a lacquered pedestal (`ior`, `KHR_materials_specular`), an emissive sign, daylight through a window, a turned box and a sphere reflection probe, six light probes and a ball rolling through them with a proxy volume, a placard on a world-space canvas by the pedestal and a marker label (`RectTransform.SetWorldAnchor`) over the drinking glass. Scenarios: `load`, `ball` (its probe light rises in the sun), `probes` (the volumes drawn as gizmos), `bake` (only with `--param bake=true`: a tiny Generate Lighting, applied on load). |
 | `smoke` | The generator's own proof: a floor, a crate with a Snyder texture, a looping zimmer blip and `mover.lua` sliding it along +X, a sun, a camera; one scenario asserting the crate moved, two shots. |
-| `sparks` | Particles, to look at and to time: eight stations 30 m apart along X from primitives, under a dim sun and a fixed exposure, each with its camera under `Viewpoints` named as the station (all active in the saved scene, so `make bench-scenes ... VIEW=<station>` times one; without `VIEW` its rows average every viewpoint; Play keeps the first): `campfire` (additive flame and embers under lit smoke), `debris` (mesh particles of a `Cpu` emitter bouncing on the floor), `dust` (a burst slowed by drag), `explosion` (every 200 ticks a flash, a fireball that turns to smoke, sparks, a ring of dust along the floor, mesh debris and a point light that dies away), `load` (one `Gpu` emitter), `muzzle` (a muzzle flash and stretched sparks off a plate), `smoke` (two lit, soft streams crossing) and `surface` (a swaying dummy burning from its own surface, the `Mesh` shape). A station is a file in `scripts/stations/` named in the sorted list `scripts/stations.lua`. It has no `shots.lua`, whose shots are drawn in edit mode, where no emitter draws: scenario `stations` takes each station's shot in Play and checks that its emitters hold particles and change its view; `quality` checks light in the flame and none beside it, and the same picture for the same seed from a `Cpu` and a `Gpu` emitter (the explosion's fireball too); `explosion` checks the floor lit at the blast and by nothing once the light has died, smoke still in view after the flash, and the next blast. `load` (2000) is the `Gpu` station's particles and `seed` the other parameter. To time 100,000 on a desktop: `make game NAME=sparks ARGS="--param load=100000"`, `make import PROJECT=target/games/sparks`, `make bench-scenes PROJECT=target/games/sparks SCENES=sparks VIEW=load`, whose rows are the `load` station's view alone (the report of all viewpoints takes at most eight cameras). |
+| `sparks` | Particles, to look at and to time: nine stations 30 m apart along X from primitives, under a dim sun and a fixed exposure, each with its camera under `Viewpoints` named as the station (all active in the saved scene, so `make bench-scenes ... VIEW=<station>` times one; without `VIEW` its rows average every viewpoint; Play keeps the first): `campfire` (additive flame and embers under lit smoke), `collide` (`Gpu` sparks bouncing on a flight of stairs; `load` of them), `debris` (mesh particles of a `Cpu` emitter bouncing on the floor), `dust` (a burst slowed by drag), `explosion` (every 200 ticks a flash, a fireball that turns to smoke, sparks, a ring of dust along the floor, mesh debris and a point light that dies away), `load` (one `Gpu` emitter), `muzzle` (a muzzle flash and stretched sparks off a plate), `smoke` (two lit, soft streams crossing) and `surface` (a swaying dummy burning from its own surface, the `Mesh` shape). A station is a file in `scripts/stations/` named in the sorted list `scripts/stations.lua`. It has no `shots.lua`, whose shots are drawn in edit mode, where no emitter draws: scenario `stations` takes each station's shot in Play and checks that its emitters hold particles and change its view; `quality` checks light in the flame and none beside it, and the same picture for the same seed from a `Cpu` and a `Gpu` emitter (the explosion's fireball too); `explosion` checks the floor lit at the blast and by nothing once the light has died, smoke still in view after the flash, and the next blast. `load` (2000) is the particles of the `load` station, and about what `collide` holds, and `seed` the other parameter. To time 100,000 on a desktop: `make game NAME=sparks ARGS="--param load=100000"`, `make import PROJECT=target/games/sparks`, `make bench-scenes PROJECT=target/games/sparks SCENES=sparks VIEW=load`, whose rows are the `load` station's view alone (the report of all viewpoints takes at most eight cameras). |
 | `taa` | What temporal anti-aliasing finds hard, from primitives, for `make taa-quality` (*TAA's quality*, below): five stations 60 m apart, each with a view (an empty entity of that name holding the camera's pose): `leaves` (90 alpha-tested leaf cards against the sky), `water` (a calm transparent plane, thin posts and a finely checked wall beyond it), `glasses` (transparent tumblers and bowls before chrome and glazed balls and a checked wall), `bars` (24 bars 6 mm wide before a light wall) and `strip` (8 mm emissive strips, bloom on, in a dark room). Nothing in it moves, so whatever changes in a still view is the anti-aliasing's. No scenarios; a shot of each view. |
 | `tetris` | A 3D falling-blocks puzzle: held/tapped input with repeat timing on the fixed tick, a HUD with layout groups (stats column, 4×4 next-piece grid), many small lit cubes spawned and moved every few ticks, cleared lines bursting as rigidbodies then despawning, a pulse light, zimmer one-shots and a loop; scenarios clear a line, play to game over, and replay one seed twice for the same board. |
 | `topple` | Physics at scale and its determinism: four levels of box and plank stacks, jointed box figures (powered joints that go limp into ragdolls on a hard hit) and explosive barrels (`Damage.ApplyRadial` with impulse) that the player topples with thrown balls; scenarios prove the levels settle, a throw clears a level, a click throws at what the cursor is over (`click`, through the input path), a blast reaches exactly its radius, and a replay is bit-identical. `pile=16` is a 1,498-body pile. |
@@ -1164,6 +1164,31 @@ unit:
   (`yardstick::spent` around the step alone); set its budget from ten runs, and see it fail
   with the slowness it guards against put back.
 
+## A still scene's budget
+
+A frame of a scene where nothing moves has a budget of **work**, in counts that no
+machine's speed changes, so work redone though its inputs did not change fails CI
+(`tests/gpu/stills/`). The counts are `render_passes`, `compute_passes`,
+`buffer_writes`, `bind_groups_created`, `textures_created`, `buffers_grown` and
+`lists_remade`.
+
+- **The scenes** are test games (*Test games*), built by their recipes, their saved scene
+  drawn with no sim tick. Each one's line is in `budgets.rs`, held **both ways**: a count
+  over it fails, and so does one under it, so a budget lowered by a change is lowered in
+  that change. Raising one takes a reason on its line. A failure names the count, the
+  scene and the call sites that did the frame's work (`render::test_gpu::sites_of`).
+- **`lists_remade`** counts the renderer's kept lists made again. Each is a row of
+  `KeptList` (`crates/render/src/gpu/ops/remade.rs`) and a `remade` call where its making
+  starts, whether or not the result differs: **a new kept list adds both**, or nothing sees it redone every frame.
+- **A feature that is off costs nothing** (`off/`): each post effect, configured and
+  switched off by its own flag or the player's option, counts what one that never had it
+  counts, and each lighting switch what a scene without the thing it switches does. A new
+  effect or option is a row in `off/features.rs`; a test fails without one.
+- **It does not see GPU time inside a pass**: a shader that does more work a pixel counts
+  the same. That takes a desktop timing (`independent-review`, *Steering, by nature*).
+- The counts are pinned on lavapipe, which CI draws with. An adapter that culls, primes
+  or compresses otherwise may count differently.
+
 ## Performance budgets (frame stats, #433)
 A scenario can assert on performance the same way it asserts on behaviour. The harness
 records frame stats every tick (see `Debug.Stats` in `docs/api/Debug.md` for the
@@ -1283,7 +1308,7 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   indirect draws), and
   the frame's GPU calls `render_passes`, `compute_passes`, `submits`,
   `bind_groups_created`, `buffer_writes` (counted through `render::gpu::ops`, as
-  the quiet `textures_created`, `buffers_grown` and `pipelines_built` are; a
+  the quiet `textures_created`, `buffers_grown`, `pipelines_built` and `lists_remade` are; a
   render-CPU fix whose timing moves inside the spread proves itself by these).
   **Those are the counters every table prints; the bench reports every counter.**
   The rows are derived, not listed: every `Debug.Stats` key

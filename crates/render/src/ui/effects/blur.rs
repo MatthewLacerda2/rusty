@@ -202,7 +202,8 @@ impl Renderer {
                 &src.view,
                 &self.ui_renderer.sampler,
             );
-            fullscreen(encoder, (pipeline, &self.gpu_timer), &group, dst);
+            let clear = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
+            fullscreen(encoder, (pipeline, &self.gpu_timer), &group, (dst, clear));
             passes += 1;
         };
         for k in 1..=deepest as usize {
@@ -220,14 +221,13 @@ impl Renderer {
     }
 }
 
-fn fullscreen(
+pub(super) fn fullscreen(
     encoder: &mut wgpu::CommandEncoder,
     (pipeline, timer): (&wgpu::RenderPipeline, &GpuTimer),
     group: &wgpu::BindGroup,
-    target: &wgpu::TextureView,
+    (target, load): (&wgpu::TextureView, wgpu::LoadOp<wgpu::Color>),
 ) {
-    let clear = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
-    let mut pass = color_pass(encoder, ("UI Blur Pass", timer, GpuPass::Ui), target, clear);
+    let mut pass = color_pass(encoder, ("UI Blur Pass", timer, GpuPass::Ui), target, load);
     pass.set_pipeline(pipeline);
     pass.set_bind_group(crate::gpu::ONLY_GROUP, group, &[]);
     pass.draw(0..3, 0..1);

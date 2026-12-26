@@ -1,10 +1,13 @@
 // A GPU emitter's update. Each step in the uploaded window takes its own `dt`, so on one adapter a
 // run draws the same particles whatever the frame rate, save a moving `World` emitter's placed
 // forces; older steps are one closed-form `jump`. A step is
-// `app::systems::particles::integrate_and_collide` minus collision (`jump` leaves the forces
-// out); its CPU twin, which changes with it, is `render::passes::particles::gpu::twin`.
+// `app::systems::particles::integrate_and_collide`, colliding with what the camera saw, not
+// the physics world (`jump` leaves forces and collision out). Its CPU twin, which changes
+// with it and leaves collision out, is `render::passes::particles::gpu::twin`.
 #import particles::gpu::{GpuParticle, GpuBirth, EMPTY, gpu_emitter, life_t, lut_at}
 #import particles::forces::force_at
+#import particles::collide::respond
+#import particles::depth_hit::depth_hit
 
 @group(3) @binding(2) var<storage, read_write> particles: array<GpuParticle>;
 @group(3) @binding(4) var<storage, read> dts: array<vec2<f32>>;
@@ -88,8 +91,17 @@ fn cs_step(@builtin(global_invocation_id) id: vec3<u32>) {
         p.velocity = p.velocity + pushed * dt;
         p.velocity = p.velocity * max(1.0 - curves.y * dt, 0.0);
         p.rotation = p.rotation + radians(curves.z) * dt;
+        let before = p.position;
         p.position = p.position + p.velocity * dt;
         p.age = p.age + dt;
+        if (gpu_emitter.hit.x > 0.0) {
+            let start = (gpu_emitter.frame * vec4<f32>(before, 1.0)).xyz;
+            let end = (gpu_emitter.frame * vec4<f32>(p.position, 1.0)).xyz;
+            let hit = depth_hit(start, end, gpu_emitter.hit.z);
+            if (hit.found) {
+                respond(&p, hit, start, end);
+            }
+        }
         p.next = select(p.next + 1u, EMPTY, is_dead(p));
     }
     particles[id.x] = p;

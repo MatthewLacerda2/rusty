@@ -281,6 +281,10 @@ scene.entities[].image.fill_amount: f32
 scene.entities[].image.fill_clockwise: bool
 scene.entities[].image.fill_method: enum Horizontal|Vertical|Radial360
 scene.entities[].image.fill_origin: enum Left|Right|Bottom|Top
+scene.entities[].image.glow.color: tuple(4)
+scene.entities[].image.glow.color[]: f32
+scene.entities[].image.glow.intensity: f32
+scene.entities[].image.glow.size: f32
 scene.entities[].image.gradient.angle: f32
 scene.entities[].image.gradient.center: tuple(2)
 scene.entities[].image.gradient.center[]: f32
@@ -300,6 +304,11 @@ scene.entities[].image.shader.params{key}: string
 scene.entities[].image.shader.params{}: seq
 scene.entities[].image.shader.params{}[]: f32
 scene.entities[].image.shader: option
+scene.entities[].image.shadow.blur: f32
+scene.entities[].image.shadow.color: tuple(4)
+scene.entities[].image.shadow.color[]: f32
+scene.entities[].image.shadow.offset: tuple(2)
+scene.entities[].image.shadow.offset[]: f32
 scene.entities[].image.texture: option
 scene.entities[].image.texture: string
 scene.entities[].image: option
@@ -554,6 +563,7 @@ scene.entities[].particles.color_over_life.color_keys: seq
 scene.entities[].particles.color_over_life.color_keys[].color: tuple(3)
 scene.entities[].particles.color_over_life.color_keys[].color[]: f32
 scene.entities[].particles.color_over_life.color_keys[].t: f32
+scene.entities[].particles.depth_collision.thickness: f32
 scene.entities[].particles.direction: tuple(3)
 scene.entities[].particles.direction[]: f32
 scene.entities[].particles.drag.keys: seq

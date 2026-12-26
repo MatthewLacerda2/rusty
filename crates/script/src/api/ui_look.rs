@@ -1,10 +1,11 @@
-use mlua::{Table, Value};
+use glam::{Vec2, Vec4};
+use mlua::{Table, Value, Variadic};
 
 use super::lua_json::{recipe_from_lua, to_lua};
 use super::{put, Reg};
 use crate::api::entity_arg::EntityArg;
 use crate::api::ApiCell;
-use rusty_components::{UiBlend, UiGradient};
+use rusty_components::{ShapeGlow, ShapeShadow, UiBlend, UiGradient};
 use rusty_scene::Scene;
 
 pub(super) struct BlendAccess {
@@ -15,6 +16,78 @@ pub(super) struct BlendAccess {
 pub(super) struct GradientAccess {
     pub(super) get: fn(&Scene, u32) -> Option<Option<UiGradient>>,
     pub(super) set: fn(&mut Scene, u32, Option<UiGradient>),
+}
+
+pub(super) struct EffectsAccess {
+    pub(super) get: fn(&Scene, u32) -> Option<(ShapeShadow, ShapeGlow)>,
+    pub(super) set_shadow: fn(&mut Scene, u32, (Vec2, f32, Vec4)),
+    pub(super) set_glow: fn(&mut Scene, u32, (f32, f32, Vec4)),
+}
+
+pub(super) fn register_effects(
+    lua: &mlua::Lua,
+    table: &Table,
+    scene: ApiCell<Scene>,
+    (namespace, access): (&'static str, EffectsAccess),
+) -> Reg {
+    let EffectsAccess {
+        get,
+        set_shadow,
+        set_glow,
+    } = access;
+    let shadow = move |s: &Scene, id: u32| {
+        let s = get(s, id).map(|(s, _)| s);
+        let (lead, color) = s
+            .map(|s| ([s.offset.x, s.offset.y, s.blur], s.color))
+            .unwrap_or_default();
+        lead.into_iter().chain(color.to_array()).collect()
+    };
+    let glow = move |s: &Scene, id: u32| {
+        let g = get(s, id).map(|(_, g)| g);
+        let (lead, color) = g
+            .map(|g| ([g.size, g.intensity], g.color))
+            .unwrap_or_default();
+        lead.into_iter().chain(color.to_array()).collect()
+    };
+    let color = |v: &[f32]| Vec4::new(v[0], v[1], v[2], v[3]);
+    register_numbers(lua, table, scene, (namespace, "Shadow", 7), shadow, {
+        move |s, id, v| set_shadow(s, id, (Vec2::new(v[0], v[1]), v[2], color(&v[3..])))
+    })?;
+    register_numbers(lua, table, scene, (namespace, "Glow", 6), glow, {
+        move |s, id, v| set_glow(s, id, (v[0], v[1], color(&v[2..])))
+    })
+}
+
+fn register_numbers(
+    lua: &mlua::Lua,
+    table: &Table,
+    scene: ApiCell<Scene>,
+    (namespace, suffix, count): (&'static str, &'static str, usize),
+    get: impl Fn(&Scene, u32) -> Vec<f32> + 'static,
+    set: impl Fn(&mut Scene, u32, &[f32]) + 'static,
+) -> Reg {
+    put(
+        table,
+        &format!("Get{suffix}"),
+        lua.create_function(move |lua, id: EntityArg| {
+            let numbers = get(&scene.get(lua)?.borrow(), id.read());
+            Ok(Variadic::from_iter(numbers))
+        }),
+    )?;
+    let verb = format!("Set{suffix}");
+    put(
+        table,
+        &format!("Set{suffix}"),
+        lua.create_function(move |lua, (id, v): (EntityArg, Variadic<f32>)| {
+            let id = id.live(namespace, &verb)?;
+            if v.len() < count {
+                let msg = format!("{namespace}.{verb} expects {count} numbers");
+                return Err(mlua::Error::RuntimeError(msg));
+            }
+            set(&mut scene.get(lua)?.borrow_mut(), id, &v);
+            Ok(())
+        }),
+    )
 }
 
 /// `Get/SetBlend` on `table`. The getter returns `"None"` without the component;

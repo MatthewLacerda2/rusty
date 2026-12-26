@@ -6,6 +6,7 @@ mod reads;
 mod shrink;
 mod sight;
 
+use crate::gpu::ops::{remade, KeptList};
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -164,6 +165,7 @@ impl Renderer {
         {
             list.work.plans += 1;
         }
+        remade(KeptList::MipPlan);
         let plan = match asked.active && !candidates.is_empty() {
             true => plan::plan(candidates, others, asked.budget),
             false => plan::Plan {

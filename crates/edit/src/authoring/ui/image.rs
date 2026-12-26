@@ -1,8 +1,8 @@
 //! The fill origin always suits the fill method (Unity's per-method origin enums, folded into one).
 
-use glam::Vec4;
+use glam::{Vec2, Vec4};
 
-use crate::authoring::ui::look::sanitize_gradient;
+use crate::authoring::ui::look::{self, sanitize_gradient};
 use rusty_asset::MapRef;
 use rusty_components::{FillMethod, FillOrigin, ImageComponent, ImageType, UiBlend, UiGradient};
 use rusty_scene::rules::sanitize::{finite4, unit, unit_color};
@@ -54,6 +54,16 @@ pub fn set_raycast_target(i: &mut ImageComponent, target: bool) {
 // lint: allow(sanitize) `ui_look::sanitize_gradient` runs every field through the helpers
 pub fn set_gradient(i: &mut ImageComponent, g: Option<UiGradient>) {
     i.gradient = g.and_then(sanitize_gradient);
+}
+
+// lint: allow(sanitize) `look` runs every field through the helpers
+pub fn set_shadow(i: &mut ImageComponent, offset: Vec2, blur: f32, color: Vec4) {
+    i.shadow = look::shadow(offset, blur, color);
+}
+
+// lint: allow(sanitize) `look` runs every field through the helpers
+pub fn set_glow(i: &mut ImageComponent, size: f32, intensity: f32, color: Vec4) {
+    i.glow = look::glow(size, intensity, color);
 }
 
 pub fn set_blend(i: &mut ImageComponent, blend: UiBlend) {

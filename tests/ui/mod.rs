@@ -2,6 +2,7 @@ mod anchor_preset_api;
 mod api;
 mod events;
 mod graphics_api;
+mod image_effects_api;
 mod layout_api;
 mod look_api;
 mod mask_api;
