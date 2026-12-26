@@ -10,6 +10,7 @@ use naga_oil::compose::Composer;
 use crate::gpu::layout_entries::uniform_entry;
 use crate::postfx::{PfxTarget, PostFx};
 use rusty_core::fs::written::written_since;
+use rusty_scene::SceneId;
 use rusty_shadergen::params::{is_shader_file, PackedParams, ParamLayout};
 use rusty_shadergen::{compose, engine_shader_dir, DEFAULT_OUT_DIR};
 
@@ -20,9 +21,16 @@ pub(crate) struct Effect {
     buffer: wgpu::Buffer,
 }
 
-pub struct CustomChain {
+pub(super) struct ChainTargets {
     pub ldr_b: PfxTarget,
     pub history: PfxTarget,
+}
+
+pub struct CustomChain {
+    /// `None` until an effect of the scene runs; then kept while the scene is drawn, as the
+    /// history outlives an emptied list.
+    targets: Option<ChainTargets>,
+    scene: Option<SceneId>,
     effects: EffectCache,
 }
 
@@ -31,7 +39,6 @@ impl CustomChain {
         device: &wgpu::Device,
         io_layout: &wgpu::BindGroupLayout,
         format: wgpu::TextureFormat,
-        (width, height): (u32, u32),
     ) -> Self {
         let params_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("PostFX Custom Params Layout"),
@@ -42,10 +49,9 @@ impl CustomChain {
             bind_group_layouts: &[Some(io_layout), Some(&params_layout)],
             immediate_size: 0,
         });
-        let (ldr_b, history) = Self::targets(device, format, width, height);
         Self {
-            ldr_b,
-            history,
+            targets: None,
+            scene: None,
             effects: EffectCache {
                 dir: DEFAULT_OUT_DIR.to_string(),
                 layout,
@@ -58,23 +64,35 @@ impl CustomChain {
         }
     }
 
-    pub(crate) fn resize(&mut self, device: &wgpu::Device, width: u32, height: u32) {
-        (self.ldr_b, self.history) = Self::targets(device, self.effects.format, width, height);
+    pub(crate) fn drop_targets(&mut self) {
+        self.targets = None;
     }
 
-    fn targets(
+    /// Called every frame, before any effect runs.
+    pub(crate) fn enter(&mut self, scene: SceneId) {
+        if self.scene.replace(scene) != Some(scene) {
+            self.drop_targets();
+        }
+    }
+
+    /// Whether any of `names` runs, its targets then made.
+    pub(crate) fn prepare(
+        &mut self,
         device: &wgpu::Device,
-        format: wgpu::TextureFormat,
-        width: u32,
-        height: u32,
-    ) -> (PfxTarget, PfxTarget) {
-        let ldr_b = PostFx::target(device, width, height, "PostFX LDR B", format);
-        let history = PostFx::target(device, width, height, "PostFX History", format);
-        (ldr_b, history)
-    }
-
-    pub(crate) fn prepare(&mut self, device: &wgpu::Device, names: &[String]) {
+        names: &[String],
+        (width, height): (u32, u32),
+    ) -> bool {
         self.effects.prepare(device, names);
+        if self.loaded(names).is_empty() {
+            return false;
+        }
+        let format = self.effects.format;
+        let target = |label| PostFx::target(device, width, height, label, format);
+        self.targets.get_or_insert_with(|| ChainTargets {
+            ldr_b: target("PostFX LDR B"),
+            history: target("PostFX History"),
+        });
+        true
     }
 
     pub(crate) fn loaded<'a>(&'a self, names: &'a [String]) -> Vec<&'a Effect> {
@@ -191,3 +209,6 @@ impl EffectCache {
         }
     }
 }
+
+#[cfg(test)]
+mod gpu_tests;

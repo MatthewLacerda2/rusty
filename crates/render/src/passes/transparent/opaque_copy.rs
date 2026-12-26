@@ -96,7 +96,15 @@ impl OpaqueCopyPass {
 pub(crate) struct OpaqueCopy {
     size: (u32, u32),
     target: PfxTarget,
-    pub(crate) group: Option<wgpu::BindGroup>,
+    /// From the copy to the end of the transparent pass.
+    group: Option<wgpu::BindGroup>,
+}
+
+/// A group kept past its frame would hold shadow maps the renderer has let go.
+pub(crate) fn drop_group(view: &mut RenderView) {
+    if let Some(copy) = view.post_fx.targets.get_mut::<OpaqueCopy>() {
+        copy.group = None;
+    }
 }
 
 /// The copy translucents read, once a frame drew one.
@@ -120,9 +128,6 @@ impl Renderer {
         traces: bool,
     ) {
         if !wanted(translucents, traces) {
-            if let Some(copy) = view.post_fx.targets.get_mut::<OpaqueCopy>() {
-                copy.group = None;
-            }
             return;
         }
         let extent = view.post_fx.scene_hdr.texture.size();

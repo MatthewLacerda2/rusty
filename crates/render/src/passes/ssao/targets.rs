@@ -1,5 +1,4 @@
 use super::{SsaoUniform, AO_FORMAT};
-use crate::gpu::bind_layouts::create_shadow_bind_group;
 use crate::gpu::ops::CountedDevice as _;
 use crate::Renderer;
 
@@ -16,7 +15,6 @@ pub(crate) struct SsaoTargets {
     pub(super) ao_group: wgpu::BindGroup,
     pub(super) blur_group: wgpu::BindGroup,
     pub(super) upsample_group: Option<wgpu::BindGroup>,
-    pub(crate) forward_group: wgpu::BindGroup,
 }
 
 impl SsaoTargets {
@@ -53,14 +51,6 @@ impl SsaoTargets {
             ao_group: group(&r.ssao.no_ao),
             blur_group: group(&raw),
             upsample_group: blurred.as_ref().map(group),
-            forward_group: create_shadow_bind_group(
-                device,
-                &r.shadow_layout,
-                &r.shadow_uniform_buffer,
-                &r.shadow_renderer,
-                &ao,
-                r.opaque_copy.fallback(),
-            ),
             _textures: textures,
             raw,
             blurred,

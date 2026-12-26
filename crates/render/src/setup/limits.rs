@@ -16,14 +16,17 @@ pub(crate) const WINDOW: wgpu::Features = match cfg!(feature = "dev") {
 /// unfit adapter fails at device creation, not at a pipeline.
 pub(crate) const SAMPLED_TEXTURES_PER_STAGE: u32 = 25;
 
-/// Samplers per stage: twice wgpu's default (Metal's cap); lavapipe reports 124,976.
+/// Lavapipe reports 124,976.
 pub(crate) const SAMPLERS_PER_STAGE: u32 = 32;
 
-/// Storage buffers per stage: twice wgpu's default; lavapipe reports 48.
+/// Twice wgpu's default; lavapipe reports 48.
 pub(crate) const STORAGE_BUFFERS_PER_STAGE: u32 = 16;
 
 /// SSIL's gather writes 40.
 pub(crate) const COLOUR_BYTES_PER_SAMPLE: u32 = 40;
+
+/// Host blocks are half. Larger leaves more spare, smaller makes more.
+const MEMORY_BLOCK_BYTES: std::ops::Range<u64> = (32 << 20)..(128 << 20);
 
 /// `wanted` where had, and the floors.
 pub(crate) fn descriptor(
@@ -48,6 +51,9 @@ pub(crate) fn descriptor(
         required_features: features,
         required_limits: device_limits(features),
         experimental_features,
+        memory_hints: wgpu::MemoryHints::Manual {
+            suballocated_device_memory_block_size: MEMORY_BLOCK_BYTES,
+        },
         label,
         ..Default::default()
     }
