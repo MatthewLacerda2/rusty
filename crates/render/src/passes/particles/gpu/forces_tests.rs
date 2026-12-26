@@ -70,7 +70,7 @@ fn stepped(name: &str, forces: &ParticleForces, space: SimulationSpace) -> (Scen
 
 fn check(r: &mut Renderer, name: &str, forces: &ParticleForces, space: SimulationSpace) {
     let (scene, id) = stepped(name, forces, space);
-    r.step_gpu_particles(&scene, None);
+    r.step_gpu_particles(&scene, None, None);
     let got = read(
         r,
         &r.particle_renderer.gpu.emitters[&(scene.id(), id)].particles,

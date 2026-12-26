@@ -546,6 +546,7 @@ scene.entities[].particles.blend: enum Alpha|Additive
 scene.entities[].particles.bounciness: f32
 scene.entities[].particles.burst_count: u32
 scene.entities[].particles.collision: enum None|Die|Bounce
+scene.entities[].particles.collision_source: enum Depth|Static
 scene.entities[].particles.color: any
 scene.entities[].particles.color_over_life.alpha.keys: seq
 scene.entities[].particles.color_over_life.alpha.keys[].t: f32

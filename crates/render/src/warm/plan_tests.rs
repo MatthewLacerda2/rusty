@@ -186,6 +186,19 @@ fn a_volume_tracing_rays_lists_its_static_and_rigid_moving_meshes_trees() {
     assert_eq!(trees(off), [ids[0]], "the static box");
     let cache = |v: &mut PostProcessingComponent| v.surface_cache.active = true;
     assert_eq!(trees(cache), [ids[0], ids[2]], "the surface cache's hits");
+    let emitter = scene.add_entity("Sparks".into());
+    let sparks = rusty_components::ParticleEmitterComponent {
+        simulation: rusty_components::ParticleSimulation::Gpu,
+        collision: rusty_components::CollisionResponse::Bounce,
+        collision_source: rusty_components::particle::CollisionSource::Static,
+        ..Default::default()
+    };
+    scene.world.set_particles(emitter, Some(sparks));
+    let volume = PostProcessingComponent::default();
+    scene.world.set_post_processing(camera, Some(volume));
+    let items = Warming::plan(&document(&scene)).items;
+    let planned = items.iter().filter(|i| matches!(i, Item::RayMesh(_)));
+    assert_eq!(planned.count(), 1, "a Static emitter's static meshes");
 }
 
 #[test]

@@ -36,6 +36,7 @@ actually spawned (the `max_particles` cap may swallow some).
 | `Particles.SetForce` | `(id, x, y, z)` | — (a constant acceleration; *Forces*) |
 | `Particles.SetVortex` | `(id, strength, opts?)` | — (`opts`: `pull`, and the axis as `x`, `y`, `z`; *Forces*) |
 | `Particles.SetAttract` | `(id, strength, opts?)` | — (`opts`: the point as `x`, `y`, `z`, and `radius` ≥ 0; *Forces*) |
+| `Particles.SetCollisionSource` | `(id, source)` | — (`"Depth"` or `"Static"`, any case; an unknown name is an error): what a `Gpu` emitter's *Collision* meets |
 | `Particles.SetDepthCollision` | `(id, thickness)` | — (units, clamped ≥ 0; a `Gpu` emitter's *Collision*) |
 | `Particles.SetSoft` | `(id, distance)` | — (world units, clamped ≥ 0; 0 = off) |
 | `Particles.SetLit` | `(id, lit)` | — |
@@ -156,8 +157,8 @@ moved when a frame draws them, all with the force placed where the emitter stand
 then, so its trail's shape follows the frame rate. Both simulation spaces work. A `Gpu` emitter's
 particles are **visual only**; what it does not do:
 
-- collide with the physics world: it collides with what the camera sees
-  (*Collision*);
+- collide with the physics world: it collides with what the camera sees, or
+  with the static geometry (*Collision*);
 - fire the `death` or `collision` sub-emitter (warned too); the `birth` one
   fires, and a `Gpu` emitter can be any sub-emitter's target;
 - draw `"mesh"` particles: they draw as billboards (warned);
@@ -200,8 +201,13 @@ Particles.SetRate(smoke, 50000) -- 100k live at a 2 s lifetime
 
 **Collision.** `collision` (`"None"`, the default, `"Die"` or `"Bounce"`) and
 `bounciness` are set with `Component.Set` or in the inspector, on both targets. A
-`"Cpu"` emitter collides with the physics world, static and moving. A `"Gpu"` one
-collides with the **depth buffer** (Niagara's *Scene Depth* collision): the opaque
+`"Cpu"` emitter collides with the physics world, static and moving. What a `"Gpu"`
+one collides with is its `collision_source` (`SetCollisionSource`): `"Depth"`, the
+default, or `"Static"`. A `"Cpu"` emitter reads none of it, so `"Static"` changes
+nothing there.
+
+Under `"Depth"` it collides with the **depth buffer** (Niagara's *Scene Depth*
+collision): the opaque
 surfaces the screen's base camera drew in the view's last frame, moving and
 skinned ones included, not glass, not other particles and not what an overlay
 camera draws.
@@ -230,6 +236,33 @@ camera draws.
 Scene.AddComponent(smoke, "Particles")
 Component.Set(smoke, "Particles", { collision = "Bounce", bounciness = 0.4 })
 Particles.SetDepthCollision(smoke, 0.3)
+```
+
+Under `"Static"` each tick's step is one ray through the **ray tree** of the scene's
+static geometry (the one SSR's `"Mixed"` rays and the surface cache trace, on the
+GPU's ray tracing hardware where it has any), so a particle lands on it off screen
+and behind things alike, from the first frame.
+
+- It meets only what the tree holds: entities marked Static, drawn by an opaque
+  material, from the sides that material draws (a ray mesh stands in for its
+  model). Moving and skinned objects, translucent and `"Cutout"` materials, grass and a
+  streamed world's stand-ins are passed through, even while another effect traces
+  movers. So is an entity on a layer no active camera's culling mask draws.
+- A particle at rest still traces each tick while gravity moves it; one that does
+  not move at all traces nothing. `thickness` is not read.
+- The tree is built and held only while a `"Static"` emitter with a collision
+  response is in Play and active: it costs the memory and build time `Debug.Stats`
+  `ray_tree_mb` counts. A load of a scene holding such an emitter builds its mesh
+  trees in the warm-up.
+- A scene whose tree does not fit the GPU falls back to `"Depth"`, said once on the
+  console.
+- The ticks one frame draws are all traced, so a `Harness` script's particles land
+  at its next `Harness.Render`, up to the last 256 ticks (*Simulation*).
+
+```lua with=smoke
+Scene.AddComponent(smoke, "Particles")
+Component.Set(smoke, "Particles", { simulation = "Gpu", collision = "Bounce" })
+Particles.SetCollisionSource(smoke, "Static")
 ```
 
 **Forces.** Four, all off by default (a strength of 0), on `"Cpu"` and `"Gpu"`

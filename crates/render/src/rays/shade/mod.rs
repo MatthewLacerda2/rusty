@@ -84,6 +84,12 @@ impl Renderer {
         }
     }
 
+    /// Without movers.
+    pub(crate) fn shaded_statics(&self) -> Option<(wgpu::BindGroup, super::Path)> {
+        let tree = self.ray_shade.tree.as_ref()?;
+        Some((tree.statics.clone(), tree.path))
+    }
+
     pub(crate) fn holds_ray_shade(&self) -> bool {
         self.ray_shade.tree.is_some() || self.ray_shade.maps.is_some()
     }
@@ -93,8 +99,7 @@ impl Renderer {
         self.release_rays();
     }
 
-    /// `None` when nothing traces or the tree was refused. [`Taken::group`] walks `movers` only
-    /// if asked here.
+    /// `None` when nothing traces. [`Taken::group`] walks `movers` only if asked.
     pub(crate) fn ray_groups(&mut self, movers: bool) -> Option<(Taken, wgpu::BindGroup)> {
         let tree = self.ray_shade.taken(movers)?;
         let blends = self.ray_probe_blends(self.ray_shade.owner?)?;

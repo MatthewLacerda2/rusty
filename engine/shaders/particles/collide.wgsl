@@ -1,6 +1,7 @@
 // What a `Gpu` particle does where its step meets a surface (`collision` and `bounciness`, as
 // `app::systems::particles::resolve_collision` does them on `Cpu`), apart from where the `Hit`
-// comes from: `particles::depth_hit` finds one in the camera's depth.
+// comes from: `particles::depth_hit` finds one in the camera's depth, `particles::ray_hit`
+// in the static geometry.
 #define_import_path particles::collide
 
 #import particles::gpu::{GpuParticle, gpu_emitter}

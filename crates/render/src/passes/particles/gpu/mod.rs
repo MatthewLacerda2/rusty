@@ -1,7 +1,6 @@
 //! Particles inside an emitter are not sorted: additive ones sum in any order, alpha ones draw
 //! in slot order.
-//! Compute and vertex-stage storage are required of the adapter; the cap's buffers fit wgpu's
-//! default limits.
+//! The adapter needs compute and vertex storage; buffers fit wgpu's default limits.
 
 pub(crate) mod depth;
 #[cfg(test)]
@@ -10,6 +9,7 @@ pub(crate) mod emitter;
 pub(crate) mod forces;
 #[cfg(test)]
 mod forces_tests;
+pub(crate) mod rays;
 pub(crate) mod record;
 #[cfg(test)]
 mod twin;
@@ -27,17 +27,22 @@ use crate::gpu::shaders::ShaderRegistry;
 use crate::passes::particles::instance::emitter_light;
 use crate::timing::GpuPass;
 use crate::Renderer;
-use rusty_components::particle::ParticleEmitterComponent;
+use rays::{Rays, StaticStep};
+use rusty_components::particle::{CollisionSource, ParticleEmitterComponent};
 use rusty_scene::{Scene, SceneId};
 
 /// Renders with no draw before an emitter's buffers drop.
 const IDLE_RENDERS: u32 = 600;
+
+/// The flag: its step traces.
+type Owed = ((SceneId, u32), Work, bool);
 
 pub(crate) struct GpuParticles {
     step_layout: wgpu::BindGroupLayout,
     pub(crate) draw_layout: wgpu::BindGroupLayout,
     birth: LazyCompute,
     step: LazyCompute,
+    static_step: StaticStep,
     pub(crate) depth_layout: wgpu::BindGroupLayout,
     no_depth: wgpu::BindGroup,
     pub(crate) emitters: HashMap<(SceneId, u32), EmitterBuffers>,
@@ -69,6 +74,7 @@ impl GpuParticles {
             })
         };
         Self {
+            static_step: StaticStep::new(device, &step_layout),
             step_layout,
             draw_layout,
             birth: pipeline("cs_birth"),
@@ -79,20 +85,25 @@ impl GpuParticles {
         }
     }
 
-    pub(crate) fn lazy_computes(&self) -> [&LazyCompute; 2] {
-        [&self.birth, &self.step]
+    pub(crate) fn lazy_computes(&self) -> [&LazyCompute; 3] {
+        [&self.birth, &self.step, self.static_step.warmed()]
     }
 }
 
 impl Renderer {
-    /// Once a frame, before any camera draws: every camera draws the same buffers.
-    pub(crate) fn step_gpu_particles(&mut self, scene: &Scene, depth: Option<wgpu::BindGroup>) {
+    /// Once a frame, before any camera draws. Without `rays`, `Static` emitters meet `depth`.
+    pub(crate) fn step_gpu_particles(
+        &mut self,
+        scene: &Scene,
+        depth: Option<wgpu::BindGroup>,
+        rays: Option<Rays>,
+    ) {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("GPU Particle Step Encoder"),
             });
-        let mut owed: Vec<((SceneId, u32), Work)> = Vec::new();
+        let mut owed: Vec<Owed> = Vec::new();
         let gpu = &mut self.particle_renderer.gpu;
         for e in gpu.emitters.values_mut() {
             e.idle += 1;
@@ -114,6 +125,8 @@ impl Renderer {
                 continue;
             }
             let uniform = uniform_of(scene, id, &emitter);
+            let traced =
+                uniform.hit[0] > 0.0 && emitter.collision_source == CollisionSource::Static;
             let (device, queue) = (&self.device, &self.queue);
             let wants = emitter::wants(&emitter);
             let buffers = gpu
@@ -122,27 +135,29 @@ impl Renderer {
                 .or_insert_with(|| EmitterBuffers::new(device, wants.1));
             buffers.idle = 0;
             let work = buffers.upload((device, queue, &mut encoder), sim, uniform, wants);
-            owed.push((key, work));
+            owed.push((key, work, traced));
         }
         let this = scene.id();
         gpu.emitters
             .retain(|k, e| (k.0 != this || kept.contains(&k.1)) && e.idle < IDLE_RENDERS);
-        self.encode_gpu_steps(encoder, &owed, depth);
+        self.encode_gpu_steps(encoder, &owed, (depth, rays));
     }
 
     fn encode_gpu_steps(
         &mut self,
         mut encoder: wgpu::CommandEncoder,
-        owed: &[((SceneId, u32), Work)],
-        depth: Option<wgpu::BindGroup>,
+        owed: &[Owed],
+        (depth, rays): (Option<wgpu::BindGroup>, Option<Rays>),
     ) {
-        let dispatches = owed.iter().any(|(_, w)| w.births > 0 || w.step.is_some());
-        if !dispatches && !owed.iter().any(|(_, w)| w.encoded) {
+        let dispatches = owed
+            .iter()
+            .any(|(_, w, _)| w.births > 0 || w.step.is_some());
+        if !dispatches && !owed.iter().any(|(_, w, _)| w.encoded) {
             return;
         }
         let pr = &mut self.particle_renderer;
         let (gpu, globals) = (&mut pr.gpu, &pr.globals_buffer);
-        for (key, _) in owed {
+        for (key, ..) in owed {
             if let Some(e) = gpu.emitters.get_mut(key) {
                 if e.groups.is_none() {
                     e.groups = Some(groups(
@@ -160,11 +175,13 @@ impl Renderer {
                 label: Some("GPU Particle Step"),
                 timestamp_writes: self.gpu_timer.compute_writes(GpuPass::Particles),
             });
-            pass.set_bind_group(groups::GLOBAL, depth.as_ref().unwrap_or(&gpu.no_depth), &[]);
-            for (key, work) in owed {
+            let depth = depth.as_ref().unwrap_or(&gpu.no_depth);
+            for (key, work, traced) in owed {
                 let Some((group, _)) = gpu.emitters.get(key).and_then(|e| e.groups.as_ref()) else {
                     continue;
                 };
+                // Both groups: a traced step rebinds them.
+                pass.set_bind_group(groups::GLOBAL, depth, &[]);
                 pass.set_bind_group(groups::DRAW, group, &[]);
                 if work.births > 0 {
                     pass.set_pipeline(gpu.birth.get());
@@ -172,7 +189,14 @@ impl Renderer {
                     pass.dispatch_workgroups(work.births.div_ceil(64), 1, 1);
                 }
                 if let Some(slots) = work.step {
-                    pass.set_pipeline(gpu.step.get());
+                    match rays.as_ref().filter(|_| *traced) {
+                        Some((tree, path)) => {
+                            pass.set_pipeline(gpu.static_step.get(*path));
+                            pass.set_bind_group(0, group, &[]);
+                            pass.set_bind_group(crate::rays::GROUP, tree, &[]);
+                        }
+                        None => pass.set_pipeline(gpu.step.get()),
+                    }
                     pass.dispatch_workgroups(slots.div_ceil(64), 1, 1);
                 }
             }

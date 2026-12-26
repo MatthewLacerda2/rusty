@@ -83,6 +83,7 @@ inspect! {
         with!("render", |p, v: ParticleRender| set_render(p, v)),
         effect!(forces, |p, v: ParticleForces| fx::set_forces(p, v)),
         effect!(depth_collision, |p, v: DepthCollision| fx::set_depth_collision(p, v)),
+        op!("collision_source", fx::set_collision_source),
     ], draft fx::draft, fx::commit;
     AudioSourceComponent => audio, audio_mut, &[
         op!("clip", audio::set_clip),
