@@ -1,7 +1,7 @@
 //! The frame a piece replaces its stand-in, lit by the surface cache.
 
 use super::*;
-use rusty_components::MaterialAsset;
+use rusty_components::{MaterialAsset, ShadowCasting};
 use rusty_scene::create::{create_live_light, Primitive};
 
 /// Every pixel's tile has asked, and its patches have settled.
@@ -45,21 +45,27 @@ fn gpu_a_piece_that_replaces_its_stand_in_keeps_its_indirect_light() {
         let mut town = Town::spoilt(yard(ssao, bounced), &[grey], |_| {});
         let mut view = view(&r);
         town.scene.shader_time = 1.0;
-        frames(&mut r, &mut view, &town.scene, 1);
-        let ambient = seen(&r, &view);
         frames(&mut r, &mut view, &town.scene, SETTLED);
         assert_eq!(r.frame_counters.stand_ins, 1);
         let before = seen(&r, &view);
-        arrive(&mut town);
-        // Past the fade: the piece whole at once.
-        town.scene.shader_time = 3.0;
-        frames(&mut r, &mut view, &town.scene, 1);
-        assert_eq!(r.frame_counters.stand_ins, 0);
-        let after = seen(&r, &view);
-        eprintln!("[stand-in] SSAO {ssao}, SSIL {bounced}: {ambient:?}, {before:?} to {after:?}");
-        for (b, a) in before.into_iter().zip(after) {
-            assert!(b.x > 1.5 * b.y, "the red wall lights it: {b}");
-            assert!((b - a).abs().max_element() < 0.05 * a.x, "{b} to {a}");
+        let handle = arrive(&mut town);
+        // Its shadow, which its stand-in had none of, would be a change of light.
+        for id in town.scene.members(Some(handle)) {
+            town.scene.world.mesh_mut(id).expect("the box").cast_shadows = ShadowCasting::Off;
+        }
+        // The switch, halfway through the fade, and the piece alone.
+        for (time, stand_ins) in [(1.25, 1), (1.5, 1), (1.8, 0)] {
+            town.scene.shader_time = time;
+            frames(&mut r, &mut view, &town.scene, 1);
+            assert_eq!(r.frame_counters.stand_ins, stand_ins);
+            let after = seen(&r, &view);
+            for (b, a) in before.into_iter().zip(after) {
+                assert!(b.x > 1.5 * b.y, "the red wall lights it: {b}");
+                // Lavapipe: 0.03, the ambient the box reflects and a stand-in does not.
+                let off = (b - a).abs().max_element() / a.x;
+                eprintln!("[stand-in] SSAO {ssao}, SSIL {bounced}, {time}: {off}");
+                assert!(off < 0.05, "{b} to {a}, {time}");
+            }
         }
     }
 }

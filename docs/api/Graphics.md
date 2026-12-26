@@ -437,8 +437,10 @@ directional, point and spot lights and from surfaces' own glow. The
 **What it lights.** On an **opaque** surface with **no lightmap** its light takes the place of the
 light probes' or the ambient's, under SSAO as they are, scaled by `intensity`. A lightmapped
 surface keeps its page and draws as before. Metals take none, reflections stay the probes' and
-SSR's, and translucents, particles, fog, a streamed piece's stand-in, an overlay camera (a viewmodel)
-and a render texture's camera keep the probes or the ambient. A room or a shaded pavement the sky's rays barely reach is
+SSR's, and translucents, particles, fog, an overlay camera (a viewmodel)
+and a render texture's camera keep the probes or the ambient. A streamed piece's **stand-in** is lit as
+the piece is, so the light stays through their cross-fade; where the two lie apart, what the piece
+uncovers starts from the ambient, as any surface that comes into view. A room or a shaded pavement the sky's rays barely reach is
 **darker than under the flat ambient**, which lights through walls. With SSIL on
 too, both are added: light that both carry counts twice, and the more bounces SSIL follows, the
 more of it both carry.
@@ -506,7 +508,7 @@ with the pool full, those only rays met go first, then the longest unseen, and a
 leaves the rest of its surfaces without. The patches move with a floating-origin shift, go on
 through an additive scene or a streamed piece that joins or leaves, and a new scene, Play, Stop or a resized
 window starts them over. A piece blocks and bounces light from the frame it joins until the frame it leaves,
-and what it lit follows as any change does; one that is out does neither, its stand-in included. The same frames keep the same
+and what it lit follows as any change does; one that is out does neither: rays pass its stand-in, which is lit but blocks and bounces nothing. The same frames keep the same
 light on the same machine, and no script reads it. **A single headless frame shows only the
 fallback**: `Harness.Screenshot`'s `settle` draws the frames it needs (120 is plenty).
 
@@ -514,7 +516,7 @@ It runs for the screen's base camera alone: a render texture's camera and a bake
 Where the scene's ray-traced tree is too big for the GPU it stays off, said once on the
 console. On, it holds about 92 MB at 1080p, beside the ray-traced tree and the hit maps it shares
 with SSR's *Mixed* tracing (`Debug.Stats().surface_cache_bytes`), and draws the depth prepass
-where SSAO, SSIL or occlusion culling had not; off, nothing of it exists.
+where SSAO, SSIL or occlusion culling had not, the stand-ins in view in it, each drawn once more; off, nothing of it exists.
 Its GPU time is `gpu_passes` `surface_cache`, `surface_cache_rays` and `surface_cache_screen`: 0.18, 0.63 and
 0.99 ms at 1080p on an RTX 2060 in the full-size `city` while it had the first ring alone; **the four are not
 measured yet**.
