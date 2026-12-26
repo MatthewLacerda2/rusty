@@ -1,9 +1,11 @@
-//! The post effects' completeness gate (`render::postfx::completeness`) over every
-//! layer, the three above `render`'s live code included: the authoring layer
-//! (`edit::authoring`'s field tables, effect rows and knob tables), and each effect
-//! has its `Graphics.*` registrar (`script::api::graphics::effects::REGISTRARS`) and
-//! its Inspector section, and neither lists an effect the renderer lacks. The
-//! gate's own cases are `post_effect_cases`.
+//! The post effects' completeness gate (`render::postfx::completeness`) over every layer, those
+//! above `render` included: the authoring tables (`edit::authoring`), each effect's `Graphics.*`
+//! registrar and its Inspector section, none listing an effect the renderer lacks. The gate's own
+//! cases are `post_effect_cases`.
+//!
+//! guards: crates/render/src/postfx/, crates/components/src/rendering/
+//! guards: crates/core/src/settings/graphics_options.rs, crates/edit/src/authoring/
+//! guards: crates/script/src/api/graphics/, crates/editor/src/inspector/components/camera/
 
 use rusty::edit::authoring::rendering::post_processing::authored;
 use rusty::render::postfx::completeness::problems;

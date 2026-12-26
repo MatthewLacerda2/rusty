@@ -7,6 +7,7 @@ use super::upload::{fits, upload, LightmapArray};
 
 pub(super) fn start(list: Vec<String>, kind: Kind, bc: bool) -> Receiver<Result<Loaded, String>> {
     let (outbox, inbox) = channel();
+    // lint: allow(device-thread) reads files, and never calls the device
     let spawned = std::thread::Builder::new()
         .name("lightmap-load".into())
         .spawn(move || {

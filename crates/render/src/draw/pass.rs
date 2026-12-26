@@ -2,8 +2,8 @@ use crate::draw::batch::{OpaqueBatches, OpaqueOrder};
 use crate::gpu::global_group::GlobalGroup;
 use crate::gpu::groups;
 use crate::gpu::ops::CountedEncoder as _;
-use crate::gpu::pipelines::surface::SolidPass;
-use crate::gpu::pipelines::PrimedPipelines;
+use crate::gpu::pipelines::surface::{Flipped, SolidPass};
+use crate::gpu::pipelines::{PrimedPipelines, Targets};
 use crate::ibl::skybox::SkyTargets;
 use crate::motion;
 use crate::passes::hiz::Culled;
@@ -144,16 +144,17 @@ impl Renderer {
             occlusion_query_set: None,
         });
         let surface = frame.surface(view).is_some();
-        let solid_pass = match velocity {
-            Some(_) => SolidPass::Velocity(&self.velocity_pipeline, primed, surface),
-            None => SolidPass::Opaque(view.forward_pipeline(&self.render_pipeline), primed),
-        };
+        let drawn = Targets::of(velocity.is_some(), surface);
+        let solid_pass = self.opaque_pass(view, frame, (drawn, primed));
         render_pass.set_bind_group(groups::GLOBAL, &self.global_bind_group, &[]);
         render_pass.set_bind_group(groups::SCENE, scene, &[]);
         let solids = (solid_batches, frame.culled.as_ref());
         self.draw_solids(&mut render_pass, solids, solid_pass);
-        let targets = (velocity.is_some(), surface);
-        (self.stand_ins).draw(&mut render_pass, &frame.stand_ins, targets);
+        (self.stand_ins).draw(
+            &mut render_pass,
+            &frame.stand_ins,
+            (drawn, frame.ssil.is_some()),
+        );
 
         if clear.flags == ClearFlags::Skybox {
             let (sky, globals) = (&self.skybox_renderer, &self.global_bind_group);
@@ -168,6 +169,27 @@ impl Renderer {
         }
     }
 
+    fn opaque_pass<'a>(
+        &'a self,
+        view: &'a RenderView,
+        frame: &ScenePassFrame,
+        (drawn, primed): (Targets, Option<&'a PrimedPipelines>),
+    ) -> SolidPass<'a> {
+        let flipped = self.ssil_flipped(view, frame);
+        if frame.ssil.is_some() {
+            return SolidPass::Ssil(&self.ssil_pipelines, (drawn, primed.is_some()), flipped);
+        }
+        let velocity = |ssr| SolidPass::Velocity(&self.velocity_pipeline, primed, ssr, flipped);
+        match drawn {
+            Targets::Colour => {
+                let forward = view.forward_pipeline(&self.render_pipeline);
+                SolidPass::Opaque(forward, primed, flipped)
+            }
+            Targets::Velocity => velocity(false),
+            Targets::Surface => velocity(true),
+        }
+    }
+
     fn prime_depth(&self, view: &RenderView, frame: &ScenePassFrame) -> Option<&PrimedPipelines> {
         self.primes(view, frame).then_some(&self.primed_pipelines)
     }
@@ -175,6 +197,15 @@ impl Renderer {
     pub(crate) fn primes(&self, view: &RenderView, frame: &ScenePassFrame) -> bool {
         let prepass = frame.screen_space || frame.culled.is_some() || frame.floored;
         self.primes_by(view, prepass)
+    }
+
+    /// `primes` were this frame's SSIL switched, all else the same.
+    fn ssil_flipped(&self, view: &RenderView, frame: &ScenePassFrame) -> Flipped {
+        let others = frame.ssao.is_some() || frame.surface_cache.is_some();
+        let prepass = frame.ssil.is_none() || others || frame.culled.is_some() || frame.floored;
+        Flipped {
+            primed: self.primes_by(view, prepass),
+        }
     }
 
     pub(crate) fn opaque_order(

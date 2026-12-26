@@ -5,4 +5,5 @@ mod history;
 mod occlusion;
 mod orders;
 mod packing;
+mod share;
 mod turn;

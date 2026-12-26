@@ -1,6 +1,8 @@
 //! The "Script lifecycle callbacks" section of `docs/api/index.md` must match
 //! `scripting::callbacks::LIFECYCLE_CALLBACKS`, the list dispatch and discovery read. Existence
 //! parity both directions; not `dev`-gated.
+//!
+//! guards: crates/script/src/scripting/callbacks.rs
 
 use std::collections::BTreeSet;
 
