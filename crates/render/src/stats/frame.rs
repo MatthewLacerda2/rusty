@@ -88,6 +88,7 @@ impl Renderer {
         let texture_bytes = self.texture_bytes();
         let stand_in_bytes = self.stand_ins.mesh_bytes();
         let ray_tree_bytes = self.ray_tree_bytes();
+        let ray_tree_objects = self.ray_traced_objects();
         let ray_tree_hardware = self.ray_trees_in_hardware();
         let c = &mut self.frame_counters;
         c.shadow_draws = self.shadow_renderer.drawn.len() as u32;
@@ -116,6 +117,7 @@ impl Renderer {
         c.mesh_bytes = self.gpu_meshes.values().map(mesh_bytes).sum::<u64>() + stand_in_bytes;
         c.cluster_pool_bytes = self.hiz.clusters.pool.leased_bytes();
         c.ray_tree_bytes = ray_tree_bytes;
+        c.ray_tree_objects = ray_tree_objects;
         c.ray_tree_hardware = ray_tree_hardware;
         c.uploads = std::mem::take(&mut self.uploads);
         c.uploads

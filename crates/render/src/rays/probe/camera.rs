@@ -90,7 +90,7 @@ pub fn measure(
     r.device.poll(wgpu::PollType::wait_indefinitely()).ok();
     let build_ms = start.elapsed().as_secs_f64() * 1e3;
     let tree = &r.retained.scene(scene.id())?.rays;
-    let packed = tree.packed();
+    let packed = r.packed_rays(scene)?;
     let (gpu_bytes, path) = (tree.gpu_bytes(), tree.path()?);
     let group_tree = tree.bind_group()?.clone();
     let timer = Stamps::new(&r.device, &r.queue);

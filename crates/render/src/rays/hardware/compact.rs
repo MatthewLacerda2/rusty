@@ -1,7 +1,7 @@
 //! Each mesh's structure copied into the size it needs. A round's meshes are traced in their
 //! first until all are copied; then the tops that place them are built again, once.
 
-use super::{checked, MeshRevision, Structures};
+use super::{checked, Structures};
 use crate::gpu::ops::CountedQueue as _;
 use crate::rays::top::Roots;
 use crate::scene::MeshHandle;
@@ -16,7 +16,6 @@ type Device<'a> = (&'a wgpu::Device, &'a wgpu::Queue);
 pub(in crate::rays) type Blases = BTreeMap<MeshHandle, Held>;
 
 pub(in crate::rays) struct Held {
-    pub revision: MeshRevision,
     pub tris: u32,
     pub blas: Structure,
     pub stage: Stage,

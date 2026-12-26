@@ -105,6 +105,9 @@ fn gpu_a_warm_up_under_mixed_builds_the_mesh_trees_before_the_first_traced_frame
         let data = document(&scene);
         let mut warming = crate::warm::Warming::plan(&data);
         while r.warm_step(&data, &mut warming) {}
-        assert!(r.retained.ray_meshes.is_empty(), "{case}: none built ahead");
+        assert!(
+            r.retained.ray_meshes.trees.is_empty(),
+            "{case}: none built ahead"
+        );
     }
 }
