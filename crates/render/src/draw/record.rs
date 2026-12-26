@@ -63,7 +63,6 @@ impl Renderer {
             if solid_pass.is_prepass() && !in_prepass {
                 continue;
             }
-            let primed = solid_pass.primed() && in_prepass;
             let blend = batch.key.traits.blend;
             let facing = batch.key.facing;
             let plain = batch.key.depth_only.then(|| solid_pass.depth_only(facing));
@@ -71,14 +70,14 @@ impl Renderer {
             let pipeline = (
                 batch.key.pipeline,
                 depth_only.is_some(),
-                primed,
+                in_prepass,
                 blend,
                 facing,
             );
             if bound != Some(pipeline) {
                 let pick = depth_only.unwrap_or_else(|| {
-                    self.surface_shaders
-                        .pick(solid_pass, batch.key.pipeline, primed, blend, facing)
+                    let shaders = &self.surface_shaders;
+                    shaders.pick(solid_pass, batch.key.pipeline, in_prepass, blend, facing)
                 });
                 render_pass.set_pipeline(pick);
                 bound = Some(pipeline);

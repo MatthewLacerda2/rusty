@@ -1,5 +1,7 @@
 //! Existence parity, both directions, between `docs/api/` and the live Lua API surface (signatures
 //! are out of scope). The session boots an empty scene so only `api::` namespaces populate `_G`.
+//!
+//! guards: crates/script/src/, crates/dev/src/lua_surface/
 
 use std::collections::{BTreeMap, BTreeSet};
 
