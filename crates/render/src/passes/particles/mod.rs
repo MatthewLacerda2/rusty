@@ -4,7 +4,9 @@
 //! GPU emitters are the exception: their live particles are render state.
 
 mod draw;
+mod lights;
 pub(crate) use draw::ParticleDraws;
+pub(crate) use lights::particle_lights;
 pub(crate) mod gpu;
 pub(crate) mod instance;
 mod mesh;

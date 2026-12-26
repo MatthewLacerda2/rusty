@@ -8,12 +8,13 @@ pub(super) struct Pair {
     pub score: f32,
 }
 
-pub(super) fn fill_lists(out: &mut Binned, pairs: &[Pair], cap: usize) {
+/// A full cluster keeps items below `first` ahead of the rest, then the highest scores.
+pub(super) fn fill_lists(out: &mut Binned, pairs: &[Pair], cap: usize, first: usize) {
     for p in pairs {
         out.ranges[p.cluster as usize][1] += 1;
     }
     if out.ranges.iter().any(|r| r[1] as usize > cap) {
-        return cut_lists(out, pairs, cap);
+        return cut_lists(out, pairs, cap, first);
     }
     let mut offset = 0;
     for range in &mut out.ranges {
@@ -29,7 +30,7 @@ pub(super) fn fill_lists(out: &mut Binned, pairs: &[Pair], cap: usize) {
     }
 }
 
-fn cut_lists(out: &mut Binned, pairs: &[Pair], cap: usize) {
+fn cut_lists(out: &mut Binned, pairs: &[Pair], cap: usize, first: usize) {
     let mut cursor = Vec::with_capacity(CLUSTER_COUNT);
     let mut offset = 0;
     for range in &out.ranges {
@@ -50,7 +51,10 @@ fn cut_lists(out: &mut Binned, pairs: &[Pair], cap: usize) {
         let keep = list.len().min(cap);
         if keep < list.len() {
             list.select_nth_unstable_by(keep, |a, b| {
-                b.score.total_cmp(&a.score).then(a.item.cmp(&b.item))
+                // A zero score is a light that adds nothing here: it keeps no place.
+                let rank = |p: &Pair| (p.item as usize) < first && p.score > 0.0;
+                let order = rank(b).cmp(&rank(a)).then(b.score.total_cmp(&a.score));
+                order.then(a.item.cmp(&b.item))
             });
             list[..keep].sort_unstable_by_key(|p| p.item);
             out.cluster_dropped += (list.len() - keep) as u32;
