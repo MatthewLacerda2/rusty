@@ -30,12 +30,3 @@ rusty_core::named_enum! {
 pub(crate) fn remade(list: KeptList) {
     bump("lists_remade", Some(list.name()), |n| n.lists_remade += 1);
 }
-
-/// `made`, saying `list` was made again where it is not zero.
-#[track_caller]
-pub(crate) fn remade_if(made: u32, list: KeptList) -> u32 {
-    if made > 0 {
-        remade(list);
-    }
-    made
-}

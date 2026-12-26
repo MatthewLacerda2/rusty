@@ -2,8 +2,8 @@
 //! a frame goes through `Renderer::aside`.
 
 pub use counts::OpCounts;
+pub(crate) use remade::remade;
 pub use remade::KeptList;
-pub(crate) use remade::{remade, remade_if};
 #[cfg(any(test, feature = "dev"))]
 pub(crate) use sites::run_planted;
 #[cfg(any(test, feature = "dev"))]
