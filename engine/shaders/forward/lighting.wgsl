@@ -74,13 +74,9 @@ fn realtime_share(lit: vec3<f32>, realtime: vec3<f32>) -> f32 {
     return select(0.0, saturate(part / whole), whole > 0.0);
 }
 
-// Only a base camera's opaque pass running SSIL sets `camera.ssil.x`: it writes the realtime
-// share in alpha for SSIL's source (packed with the response past one bounce), and translucents
-// keep their blend alpha.
+// The realtime share in alpha for SSIL's source, packed with the response past one bounce. Only
+// the `_ssil` entries call it: a flag here would hold `ssil_*` to the end of every opaque pixel.
 fn with_ssil_share(c: vec4<f32>, frag: vec2<f32>) -> vec4<f32> {
-    if (camera.ssil.x <= 0.5) {
-        return c;
-    }
     let share = realtime_share(c.rgb, ssil_realtime);
     if (camera.ssil.z <= 0.5) {
         return vec4<f32>(c.rgb, share);

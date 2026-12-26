@@ -1,17 +1,32 @@
+use super::super::ssil::Drawn;
 use super::super::{
     DepthPostpassPipelines, FacedPipeline, Facing, PrepassPipelines, PrimedPipelines,
-    TransparentBlend, TransparentPipelines, VelocityPipelines,
+    SsilPipelines, Targets, TransparentBlend, TransparentPipelines, VelocityPipelines,
 };
-use super::SurfaceShaders;
+use super::ssil_twins::OpaqueDraw;
+use super::{SurfacePipelines, SurfaceShaders};
 use crate::passes::overdraw::{Count, Counting};
+
+/// Whether the pass would be primed were SSIL switched, which asks for the prepass itself.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Flipped {
+    pub primed: bool,
+}
 
 /// A batch the prepass leaves out (`BatchKey::in_prepass`: an unlit solid) keeps the depth-writing
 /// pipeline.
 #[derive(Clone, Copy)]
 pub(crate) enum SolidPass<'a> {
     Prepass(&'a PrepassPipelines),
-    Opaque(&'a FacedPipeline, Option<&'a PrimedPipelines>),
-    Velocity(&'a VelocityPipelines, Option<&'a PrimedPipelines>, bool),
+    Opaque(&'a FacedPipeline, Option<&'a PrimedPipelines>, Flipped),
+    Velocity(
+        &'a VelocityPipelines,
+        Option<&'a PrimedPipelines>,
+        bool,
+        Flipped,
+    ),
+    /// `Opaque` or `Velocity` for a camera running SSIL.
+    Ssil(&'a SsilPipelines, Drawn, Flipped),
     Transparent(&'a TransparentPipelines, bool),
     /// SSR's *Mixed* translucent surface, the nearest one.
     SsrSurface(&'a TransparentPipelines),
@@ -37,10 +52,12 @@ impl<'a> SolidPass<'a> {
 
     /// The same pass over what no prepass drew; `None` for a prepass.
     pub(crate) fn unprimed(self) -> Option<Self> {
+        let never = Flipped { primed: false };
         match self {
             Self::Prepass(_) => None,
-            Self::Opaque(all, _) => Some(Self::Opaque(all, None)),
-            Self::Velocity(all, _, ssr) => Some(Self::Velocity(all, None, ssr)),
+            Self::Opaque(all, ..) => Some(Self::Opaque(all, None, never)),
+            Self::Velocity(all, _, ssr, _) => Some(Self::Velocity(all, None, ssr, never)),
+            Self::Ssil(all, (targets, _), _) => Some(Self::Ssil(all, (targets, false), never)),
             other => Some(other),
         }
     }
@@ -48,8 +65,43 @@ impl<'a> SolidPass<'a> {
     pub(crate) fn primed(self) -> bool {
         matches!(
             self,
-            Self::Opaque(_, Some(_)) | Self::Velocity(_, Some(_), _)
+            Self::Opaque(_, Some(_), _)
+                | Self::Velocity(_, Some(_), ..)
+                | Self::Ssil(_, (_, true), _)
         )
+    }
+
+    /// What an opaque pass draws a batch with, and would with SSIL switched.
+    fn opaque(self, in_prepass: bool) -> Option<[OpaqueDraw; 2]> {
+        let (ssil, targets, flipped) = match self {
+            Self::Opaque(_, _, flipped) => (false, Targets::Colour, flipped),
+            Self::Velocity(_, _, ssr, flipped) => (false, Targets::of(true, ssr), flipped),
+            Self::Ssil(_, (targets, _), flipped) => (true, targets, flipped),
+            _ => return None,
+        };
+        let draw = |ssil, primed| OpaqueDraw {
+            ssil,
+            drawn: (targets, primed && in_prepass),
+        };
+        Some([draw(ssil, self.primed()), draw(!ssil, flipped.primed)])
+    }
+}
+
+impl SurfacePipelines {
+    pub(super) fn opaque(&self, draw: OpaqueDraw) -> &FacedPipeline {
+        let (targets, primed) = draw.drawn;
+        if draw.ssil {
+            return self.ssil.set(draw.drawn);
+        }
+        let (forward, velocity) = match primed {
+            true => (&self.primed.forward, &self.primed.velocity),
+            false => (&self.forward, &self.velocity),
+        };
+        match targets {
+            Targets::Colour => forward,
+            Targets::Velocity => velocity.set(false),
+            Targets::Surface => velocity.set(true),
+        }
     }
 }
 
@@ -58,25 +110,28 @@ impl SurfaceShaders {
         &'a self,
         pass: SolidPass<'a>,
         id: usize,
-        primed: bool,
+        in_prepass: bool,
         blend: TransparentBlend,
         facing: Facing,
     ) -> &'a wgpu::RenderPipeline {
         let variant = self.get(id);
+        if let (Some(v), Some([draw, flipped])) = (variant, pass.opaque(in_prepass)) {
+            if self.warm {
+                self.ssil_twins.follow(v, flipped, facing);
+            }
+            return v.opaque(draw).get(facing);
+        }
         match pass {
             SolidPass::Prepass(standard) => self
                 .cut(id)
                 .map_or(&standard.clip, |c| &c.prepass)
                 .get(facing),
-            SolidPass::Opaque(_, Some(p)) if primed => variant
-                .map_or(&p.forward, |v| &v.primed.forward)
-                .get(facing),
-            SolidPass::Opaque(standard, _) => variant.map_or(standard, |v| &v.forward).get(facing),
-            SolidPass::Velocity(_, Some(p), ssr) if primed => variant
-                .map_or(&p.velocity, |v| &v.primed.velocity)
-                .get(ssr, facing),
-            SolidPass::Velocity(standard, _, ssr) => {
-                variant.map_or(standard, |v| &v.velocity).get(ssr, facing)
+            SolidPass::Opaque(_, Some(p), _) if in_prepass => p.forward.get(facing),
+            SolidPass::Opaque(standard, ..) => standard.get(facing),
+            SolidPass::Velocity(_, Some(p), ssr, _) if in_prepass => p.velocity.get(ssr, facing),
+            SolidPass::Velocity(standard, _, ssr, _) => standard.get(ssr, facing),
+            SolidPass::Ssil(standard, (targets, primed), _) => {
+                standard.get((targets, primed && in_prepass), facing)
             }
             SolidPass::Transparent(standard, reactive) => variant
                 .map_or(standard, |v| &v.transparent)

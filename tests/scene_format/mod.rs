@@ -2,6 +2,9 @@
 //! holds must update `scene.fingerprint` beside this file, so it is a decision
 //! someone saw, not a side effect. A place read as `any` (an untagged enum, a
 //! `serde_json::Value`) hides what it holds: a change inside one passes.
+//!
+//! guards: crates/asset/src/, crates/components/src/, crates/core/src/
+//! guards: crates/scene/src/, crates/snyder/src/
 
 mod access;
 mod de;
