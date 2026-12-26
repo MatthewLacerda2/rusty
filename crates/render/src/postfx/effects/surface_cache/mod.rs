@@ -37,7 +37,7 @@ const VIEW_MODE: &str = "SurfaceCache";
 
 /// Along each axis of a ring: a power of two.
 const CELLS: u32 = 64;
-/// The pool's patches, by ring: a view holds about as many of each, whatever their size.
+/// The pool's patches, by ring of cells of half a metre or less.
 const A_RING: u32 = 4096;
 /// Pixels along the tile one asks for each frame.
 const TILE: u32 = 8;

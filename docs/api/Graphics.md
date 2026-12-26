@@ -125,6 +125,11 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.GetSsrTracing` / `SetSsrTracing` | `()` / `(name)` | HDRP's *Tracing*: `"RayMarching"` (**default**) marches the screen alone; `"Mixed"` also traces a ray against the scene, moving objects included, where the march misses (names are case-insensitive, an unknown one raises an error listing them; see *Screen-space reflections*) |
 | `Graphics.GetSurfaceCacheActive` / `SetSurfaceCacheActive` | `()` / `(bool)` | `bool`: surface cache global illumination, unfinished (**default `false`**; see *Surface cache global illumination*) |
 | `Graphics.GetSurfaceCacheIntensity` / `SetSurfaceCacheIntensity` | `()` / `(value)` | `number`: how strongly the surface cache lights a surface (clamped 0–4, **default `1`**, the light as it is kept; `0` leaves none in place of the ambient) |
+| `Graphics.GetSurfaceCachePatchSize` / `SetSurfaceCachePatchSize` | `()` / `(metres)` | `number`: the `Custom` patches' side in the first ring (0.25–2, **default `0.5`**; out of range raises an error naming it, as the three below do) |
+| `Graphics.GetSurfaceCacheQuality` / `SetSurfaceCacheQuality` | `()` / `(name)` | which patches, rings, rays and resolution it runs at (**default `"Medium"`**; `"Low"` / `"Medium"` / `"High"` take the running preset's values, `"Custom"` the ones beside it; see *Quality presets*) |
+| `Graphics.GetSurfaceCacheRays` / `SetSurfaceCacheRays` | `()` / `(n)` | `number`: the `Custom` rays a frame of a patch of the first ring in view, any other tracing half (a whole number, 1–16, **default `4`**) |
+| `Graphics.GetSurfaceCacheResolutionDivisor` / `SetSurfaceCacheResolutionDivisor` | `()` / `(n)` | `number`: the `Custom` light is gathered on screen at the view's size over this (a whole number, 1–4, **default `2`**) |
+| `Graphics.GetSurfaceCacheRings` / `SetSurfaceCacheRings` | `()` / `(n)` | `number`: how many `Custom` rings of patches, each reaching twice as far as the last (a whole number, 1–6, **default `4`**) |
 | `Graphics.GetTaaActive` / `SetTaaActive` | `()` / `(bool)` | `bool` (**default `false`**; `false` with no screen camera; see *TAA*) |
 | `Graphics.GetTaaAntiFlicker` / `SetTaaAntiFlicker` | `()` / `(value)` | `number`: HDRP's *Anti-Flicker*, how far a still pixel blinking under the jitter holds its history (clamped 0–1, **default `0.5`**, HDRP's; `0` holds nothing; see *TAA*, *Anti-Flicker* for what it softens) |
 | `Graphics.GetTaaBaseBlendFactor` / `SetTaaBaseBlendFactor` | `()` / `(value)` | `number`: URP's *Base Blend Factor*, the history's share for a still pixel (frame influence is `1 - base`; clamped 0.6–0.98, **default `0.9`**; see *TAA*) |
@@ -444,8 +449,8 @@ too, both are added: light that both carry counts twice, and the more bounces SS
 more of it both carry.
 
 The surfaces the camera sees are divided into **patches**: a patch is one side (of six) of one
-cell of a grid about the camera. **Four rings** of them nest there, each reaching twice as far with cells
-twice as long: 0.5 m cells to 15 m off (along the farthest axis), then 1 m to 30, 2 m to 60 and 4 m to 120.
+cell of a grid about the camera. **Rings** of them nest there, each reaching twice as far with cells
+twice as long. The numbers here are the `Medium` level's (*Levels*, below), four rings: 0.5 m cells to 15 m off (along the farthest axis), then 1 m to 30, 2 m to 60 and 4 m to 120.
 Over the last fifth of each its light blends into the next ring's, and the last ring's into the probes' or the
 ambient's, so no edge shows. **A surface that changes ring starts from the light it had** and sharpens
 over the next second, so neither walking up to a wall nor off it drops its light. One side of a cell holds
@@ -458,7 +463,7 @@ rings blend), and one of many pixels at once. A ray that lands where no patch is
 (past the first ring, in the next one's larger cells),
 which takes only a slot no other holds and gives way to
 any the camera asks for. A patch of the first ring the camera sees traces four rays a frame over its
-hemisphere, any other two (a look for a wall is two short ones more), and one of the two farther rings no camera sees only every fourth frame, so far
+hemisphere, any other two (a look for a wall is two short ones more), and one of the two farthest rings no camera sees only every fourth frame, so far
 light off screen changes more slowly. Each keeps two means of what they bring: a recent one, a tenth of it new each frame, and a settled one over about four
 seconds, which is what lights the surface. A fifth ray traces an earlier one again, the brightest
 met in each quarter of the hemisphere in turn. Where that ray brings something else, the settled
@@ -475,7 +480,7 @@ large change**, which smooth out over the next seconds. A source that lights up,
 goes out beside a brighter, eases in or out over the settled mean's seconds instead where few of a
 patch's rays meet it.
 
-At half resolution each pixel then gathers the patches around it, which is blurred and brought up to
+At half resolution (the level's) each pixel then gathers the patches around it, which is blurred and brought up to
 full size, each surface keeping its own light up to the edge where it meets another; one too thin to
 hold a half-resolution pixel takes what is nearest in depth, and among parts packed as close as pipes or seats
 far off, the light of whatever there faces the camera. The light follows the geometry's
@@ -494,7 +499,7 @@ ray where they cast shadows, so a hundred lamps cost about what ten do. A mesh w
 *Cast Shadows* is `"Off"` ([`Light`](Light.md#cast-shadows)) stops neither that ray nor a
 directional light's, so a lamp inside such a bulb bounces as it lights; a `"ShadowsOnly"` one stops
 both and is itself never hit. Each 8 m of the world
-lists the 32 brightest that reach it, and past about 64 m of the camera each 16 m, to about 128 m; a dimmer or farther one lights
+lists the 32 brightest that reach it, and past about 64 m of the camera each 16 m, to about 128 m (longer cells, and farther, where a `Custom` cache reaches past that); a dimmer or farther one lights
 surfaces but bounces nothing. An **Area** light bounces only from a page, as it lights only through
 a bake. **Small glowing objects** (what a ray can hit, below, within a metre of its middle, by its
 material's `emissive`; not one hit as its *Ray mesh*, which has no glow) are aimed at by a ray of
@@ -513,7 +518,31 @@ cells up to a tenth of a lit room's light can show in a dark one along such a wa
 plane seen from both sides) may leak anywhere. A cell with more than six surfaces on one side leaves the rest to the
 next ring, then to the probes or the ambient.
 
-The pool holds 16,384 patches. One no camera has seen and no ray met for 240 frames is given up;
+**Levels.** `quality` picks them, from the running preset (*Quality presets*); the seeded `Medium` preset's are
+
+| level | `patch_size` | `rings` | `rays` | `resolution_divisor` | pool | patches and rays a frame down a `city` street | held at 1080p |
+|---|---|---|---|---|---|---|---|
+| `Low` | 1 m | 3 | 4 | 3 | 6,144 | 6,144 and 21,000 | 66 MB |
+| `Medium` | 0.5 m | 4 | 4 | 2 | 16,384 | 16,384 and 36,000 | 93 MB |
+| `High` | 0.25 m | 5 | 6 | 2 | 20,480 | 20,480 and 57,000 | 109 MB |
+
+All three reach 120 m: `Low` leaves out the ring of the smallest patches, so light by a corner or a
+small thing is softer, and `High` adds one of smaller. `Low` aims at half of `Medium`'s GPU time and
+`High` at up to one and a half times; **neither is measured yet**. The seeded `Low` preset runs `Low`, `Low`
+and `Medium` for the three levels, and `High` runs `Medium`, `High` and `High`. **`Custom`** takes the volume's own
+`patch_size` (0.25–2), `rings` (1–6), `rays` (1–16) and `resolution_divisor` (1–4): it reaches
+`30 * patch_size` metres in the first ring and twice as far in each after, fading over the last fifth. A number out of its
+range is refused with the range, by `Graphics.*`, a component write and a preset; a scene file's is kept,
+warned of, and held to the range as it draws. Each ring adds 13 MB of tables and 4,096 patches to
+the pool, half as many where `patch_size` is 1 or more; the rays and the resolution change no patch.
+
+**A level changed while it runs never drops the light.** Other rays or another resolution show on the
+next frame, over the same patches. Another `patch_size` or `rings` makes new patches, which fill
+unseen for 96 frames while the old ones go on lighting the view, then take their place: until then the
+cache holds the memory and does the work of both. So does a quality preset selected, or a camera switched to one at
+another level. A scene load, Play, Stop or a resized window starts over at the level then set.
+
+The pool holds 16,384 patches at `Medium`. One no camera has seen and no ray met for 240 frames is given up;
 with the pool full, those only rays met go first, then the longest unseen, and a view that needs more than the pool holds
 leaves the rest of its surfaces without. The patches move with a floating-origin shift, go on
 through an additive scene or a streamed piece that joins or leaves, and a new scene, Play, Stop or a resized
@@ -525,11 +554,11 @@ fallback**: `Harness.Screenshot`'s `settle` draws the frames it needs (120 is pl
 It runs for the screen's base camera alone: a render texture's camera and a bake hold none.
 Where the scene's ray-traced tree is too big for the GPU it stays off, said once on the
 console. On, it holds about 93 MB at 1080p, beside the ray-traced tree and the hit maps it shares
-with SSR's *Mixed* tracing (`Debug.Stats().surface_cache_bytes`), and draws the depth prepass
+with SSR's *Mixed* tracing at `Medium` (`Debug.Stats().surface_cache_bytes`), and draws the depth prepass
 where SSAO, SSIL or occlusion culling had not; off, nothing of it exists.
 Its GPU time is `gpu_passes` `surface_cache`, `surface_cache_rays` and `surface_cache_screen`: 0.18, 0.63 and
-0.99 ms at 1080p on an RTX 2060 in the full-size `city` while it had the first ring alone, and 0.24, 1.75 and 0.95 with
-the four; **the looks for walls are not measured yet**. A moving object the rays can hit costs a rebuild of the movers'
+0.99 ms at 1080p on an RTX 2060 in the full-size `city` while it had the first ring alone, and 0.37, 1.89 and 1.22 at `Medium`
+in the streamed one. A moving object the rays can hit costs a rebuild of the movers'
 small tree on each frame one moves (`Debug.Stats().ray_moving_rebuilds`).
 The player's `surface_cache` option gates it.
 Tween path: `Graphics.surface_cache.intensity`.
@@ -1457,7 +1486,8 @@ Every post effect with a cost carries a **quality** on its camera or volume (#15
 HDRP's model: `"Low"`, `"Medium"` or `"High"` take that effect's values from the
 **running quality preset**, its row for that level, and `"Custom"` takes the values
 authored beside it (SSAO's and SSIL's `samples` and `resolution_divisor`, SSR's `steps`,
-`step_length`, `trace_resolution_divisor` and `trace_dynamic_objects`, bloom's and depth of field's `resolution_divisor`, motion blur's
+`step_length`, `trace_resolution_divisor` and `trace_dynamic_objects`, the surface cache's
+`patch_size`, `rings`, `rays` and `resolution_divisor`, bloom's and depth of field's `resolution_divisor`, motion blur's
 `samples`, volumetric fog's `resolution` and `slices`). A new volume and camera start at `"Medium"`. A preset never turns an
 effect off: an effect a camera has on (and the player allows) runs, at the quality
 its settings say. The Inspector shows each effect's quality, and its `Custom` fields
@@ -1472,7 +1502,8 @@ without one, the middle preset):
 ```json
 "quality": { "default": "Medium", "presets": [
   { "name": "Low", "ssao": { "low": { "samples": 4, "resolution_divisor": 2 }, … },
-    "ssil": { … }, "ssr": { … }, "bloom_resolution_divisor": { "low": 4, "medium": 4, "high": 2 },
+    "ssil": { … }, "surface_cache": { "low": { "patch_size": 1.0, "rings": 3, "rays": 4, "resolution_divisor": 3 }, … },
+    "ssr": { … }, "bloom_resolution_divisor": { "low": 4, "medium": 4, "high": 2 },
     "depth_of_field_resolution_divisor": { … }, "motion_blur_samples": { … },
     "volumetric_fog": { "low": { "resolution": 64, "slices": 32 }, … },
     "ui_blur_divisor": 4, "shadowmask_mode": "Shadowmask", "gpu_occlusion_culling": false,

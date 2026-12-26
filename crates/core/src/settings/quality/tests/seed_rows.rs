@@ -90,3 +90,13 @@ fn every_seeded_preset_ships_the_gpu_cull_off() {
     let engine = QualityValues::default();
     assert!(!engine.gpu_occlusion_culling && !engine.gpu_cluster_culling);
 }
+
+#[test]
+fn every_seeded_level_traces_moving_objects() {
+    for preset in &QualityPresets::default().presets {
+        let ssr = &preset.values.ssr;
+        for level in [&ssr.low, &ssr.medium, &ssr.high] {
+            assert!(level.trace_dynamic_objects, "{}", preset.name);
+        }
+    }
+}

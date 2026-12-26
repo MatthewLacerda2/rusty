@@ -115,3 +115,16 @@ fn a_lamp_of_no_place_or_no_end_lists_without_harm() {
     let listed = list(&words, Vec3::splat(-60.0));
     assert!(listed.iter().all(|&i| i == 1), "{listed:?}");
 }
+
+#[test]
+fn patches_that_reach_farther_find_the_lamps_out_there() {
+    let far = |reach| {
+        let cell = fitted(reach);
+        let words = |lamps: &[Lamp]| cells(lamps, CORNERS, cell);
+        let found = words(&[lamp(Vec3::new(300.0, 4.0, 4.0), 5.0, 1.0)]);
+        assert_eq!(f32::from_bits(found[4 * LEVELS]), cell);
+        found.len() > words(&[]).len()
+    };
+    assert_eq!([16.0, 128.0, 512.0].map(fitted), [CELL, CELL, 4.0 * CELL]);
+    assert!(far(512.0) && !far(128.0));
+}

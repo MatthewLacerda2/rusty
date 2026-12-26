@@ -408,7 +408,8 @@ that is not in `EVENTS`) is a row here with the tests that hold it.
 | its rays' tree, the moving objects' too | rebuilt once, that frame; a piece's mesh trees in its warm-up (`rings::pieces`) | placed again (`rings::life`) | kept with its scene (the matrix's red wall moves) | the new scene's | kept |
 | the walls a patch knows of, and the patches of one cell | looked for again within 16 frames (`leaks::cover`, a crate that lands; `lab`'s `walls`, a door) | kept: they are distances from the patch | with the patches | with the patches | with the patches |
 
-The modules are under `crates/render/src/postfx/effects/surface_cache/gpu/`;
+The modules are under `crates/render/src/postfx/effects/surface_cache/gpu/`
+(`levels::turn` changes the level on the way);
 `tests/gpu/surface_cache_lifecycle.rs` draws one view through every pair of the matrix's events.
 
 ## The test runner: cargo-nextest

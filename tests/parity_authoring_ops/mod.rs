@@ -21,3 +21,4 @@ mod scene_settings;
 mod sky;
 mod ssil;
 mod ssr;
+mod surface_cache;

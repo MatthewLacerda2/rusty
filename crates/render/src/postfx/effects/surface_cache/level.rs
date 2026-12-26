@@ -46,7 +46,9 @@ impl Grid {
         if let Some(pool) = POOL.get() {
             return pool;
         }
-        A_RING * self.rings
+        // Larger patches cover a view with fewer.
+        let share = (0.5 / self.cell).clamp(0.5, 1.0);
+        (A_RING as f32 * share) as u32 * self.rings
     }
 
     pub fn walls(self) -> [f32; 2] {
@@ -87,3 +89,7 @@ impl SurfaceCache {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "level_tests.rs"]
+mod tests;
