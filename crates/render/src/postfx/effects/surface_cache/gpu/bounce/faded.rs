@@ -13,7 +13,7 @@ fn fade(r: &Renderer, view: &RenderView, minutes: f32) {
         }
         p.recent = [[0.0; 4]; 3];
         (p.variance[0], p.variance[1], p.variance[2]) = (0.0, 0.0, 0.0);
-        (p.bounce_recent, p.bounce_variance, p.moved) = (0.0, 0.0, [0.0; 4]);
+        (p.bounce_recent, p.bounce_variance, p.moved) = (0.0, 0.0, [0.0; 3]);
         p.bounce_frames = 1024.0;
     }
     let cache = view.post_fx.targets.get::<SurfaceCache>().expect("runs");

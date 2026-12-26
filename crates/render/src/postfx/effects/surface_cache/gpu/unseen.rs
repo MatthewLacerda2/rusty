@@ -49,4 +49,4 @@ fn gpu_a_patch_seen_again_within_its_keep_goes_on_and_past_it_starts_over() {
 }
 
 /// Metres, the floor's top staying in the cell it was in.
-const RISE: f32 = 0.2;
+pub(super) const RISE: f32 = 0.2;
