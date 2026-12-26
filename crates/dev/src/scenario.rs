@@ -10,6 +10,8 @@ const DEFAULT_BOT_SCRIPT: &str = rusty_edit::default_scene::BOT_SCRIPT;
 pub struct RunReport {
     pub results_path: PathBuf,
     pub passed: bool,
+    /// What failed, a line each: the expectations, then the error that ended it.
+    pub failures: Vec<String>,
     pub demos: Vec<PathBuf>,
 }
 
@@ -84,9 +86,12 @@ pub fn run_code(harness: Harness, code: &str, name: &str) -> Result<RunReport, S
     let results_path = h
         .write_results()
         .map_err(|e| format!("Failed to write results: {}", e))?;
+    let mut failures = h.failures();
+    failures.extend(exec.err().map(|e| e.to_string()));
     Ok(RunReport {
         results_path,
-        passed: h.all_passed() && exec.is_ok(),
+        passed: failures.is_empty(),
+        failures,
         demos,
     })
 }

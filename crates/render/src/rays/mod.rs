@@ -259,6 +259,11 @@ impl Renderer {
         self.retained.scenes().map(|rs| rs.rays.gpu_bytes()).sum()
     }
 
+    pub(crate) fn ray_traced_objects(&self) -> u32 {
+        let scenes = self.retained.scenes();
+        scenes.map(|rs| rs.rays.traced_objects()).sum()
+    }
+
     pub(crate) fn ray_trees_in_hardware(&self) -> u32 {
         let paths = self.retained.scenes().filter_map(|rs| rs.rays.path());
         paths.filter(|&p| p == Path::Hardware).count() as u32

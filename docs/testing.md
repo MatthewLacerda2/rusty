@@ -1049,7 +1049,7 @@ and takes the shots. A shot is drawn in edit mode through the main camera, moved
 to the shot's pose, with every other screen camera off (render-texture cameras stay on),
 so each shot has the main camera's lens and post-processing, at 1280x720 unless it
 names a `size`: a smaller one makes a game costly to draw cheaper to test. It prints one `ok`/`FAIL` line per
-step and exits 1 when one failed. Results go to the project's `cache/test/<scenario>/`
+step, under a run that failed the expectations that did (or the error that ended it), and exits 1 when one failed. Results go to the project's `cache/test/<scenario>/`
 (`results.json`, `console.log`) and the shots to `cache/test/shots/<name>.png`; open
 them with `Read`. A shot fails only when it is all one colour, or the same bytes as
 another PNG there (a scenario's included), and then both are named: rendering changes too

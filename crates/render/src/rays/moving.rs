@@ -106,6 +106,14 @@ impl RayTree {
         placed.map(|p| p.mesh).collect()
     }
 
+    /// What rays can hit, in both tops.
+    pub(super) fn traced_objects(&self) -> u32 {
+        match self.gpu {
+            Some(_) if !self.refused() => (self.placed.len() + self.moving.placed.len()) as u32,
+            _ => 0,
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn moving_count(&self) -> usize {
         self.moving.placed.len()
