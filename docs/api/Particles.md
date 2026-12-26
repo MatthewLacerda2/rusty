@@ -183,6 +183,7 @@ camera draws.
   `Harness` script it collides over the ticks a `Harness.Render` follows.
 
 ```lua with=smoke
+Scene.AddComponent(smoke, "Particles")
 Component.Set(smoke, "Particles", { collision = "Bounce", bounciness = 0.4 })
 Particles.SetDepthCollision(smoke, 0.3)
 ```
