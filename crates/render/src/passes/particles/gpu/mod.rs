@@ -1,6 +1,6 @@
 //! Particles inside an emitter are not sorted: additive ones sum in any order, alpha ones draw
 //! in slot order.
-//! The adapter needs compute and vertex storage; buffers fit wgpu's default limits.
+//! The adapter needs compute and vertex storage.
 
 pub(crate) mod depth;
 #[cfg(test)]
@@ -34,7 +34,9 @@ use rusty_scene::{Scene, SceneId};
 /// Renders with no draw before an emitter's buffers drop.
 const IDLE_RENDERS: u32 = 600;
 
-/// The flag: its step traces.
+/// The traced step's: the tree takes `DRAW`'s index.
+const TRACED_EMITTER: u32 = 0;
+
 type Owed = ((SceneId, u32), Work, bool);
 
 pub(crate) struct GpuParticles {
@@ -87,6 +89,34 @@ impl GpuParticles {
 
     pub(crate) fn lazy_computes(&self) -> [&LazyCompute; 3] {
         [&self.birth, &self.step, self.static_step.warmed()]
+    }
+
+    /// Sets every group: a traced step rebinds both.
+    fn dispatch(
+        &self,
+        pass: &mut wgpu::ComputePass<'_>,
+        (group, depth): (&wgpu::BindGroup, &wgpu::BindGroup),
+        work: &Work,
+        tree: Option<&Rays>,
+    ) {
+        pass.set_bind_group(groups::GLOBAL, depth, &[]);
+        pass.set_bind_group(groups::DRAW, group, &[]);
+        if work.births > 0 {
+            pass.set_pipeline(self.birth.get());
+            // 64: `particles_step.wgsl`'s workgroup size, here and below.
+            pass.dispatch_workgroups(work.births.div_ceil(64), 1, 1);
+        }
+        if let Some(slots) = work.step {
+            match tree {
+                Some((tree, path)) => {
+                    pass.set_pipeline(self.static_step.get(*path));
+                    pass.set_bind_group(TRACED_EMITTER, group, &[]);
+                    pass.set_bind_group(crate::rays::GROUP, tree, &[]);
+                }
+                None => pass.set_pipeline(self.step.get()),
+            }
+            pass.dispatch_workgroups(slots.div_ceil(64), 1, 1);
+        }
     }
 }
 
@@ -180,25 +210,8 @@ impl Renderer {
                 let Some((group, _)) = gpu.emitters.get(key).and_then(|e| e.groups.as_ref()) else {
                     continue;
                 };
-                // Both groups: a traced step rebinds them.
-                pass.set_bind_group(groups::GLOBAL, depth, &[]);
-                pass.set_bind_group(groups::DRAW, group, &[]);
-                if work.births > 0 {
-                    pass.set_pipeline(gpu.birth.get());
-                    // 64: `particles_step.wgsl`'s workgroup size, here and below.
-                    pass.dispatch_workgroups(work.births.div_ceil(64), 1, 1);
-                }
-                if let Some(slots) = work.step {
-                    match rays.as_ref().filter(|_| *traced) {
-                        Some((tree, path)) => {
-                            pass.set_pipeline(gpu.static_step.get(*path));
-                            pass.set_bind_group(0, group, &[]);
-                            pass.set_bind_group(crate::rays::GROUP, tree, &[]);
-                        }
-                        None => pass.set_pipeline(gpu.step.get()),
-                    }
-                    pass.dispatch_workgroups(slots.div_ceil(64), 1, 1);
-                }
+                let tree = rays.as_ref().filter(|_| *traced);
+                gpu.dispatch(&mut pass, (group, depth), work, tree);
             }
         }
         self.queue.counted_submit(std::iter::once(encoder.finish()));
