@@ -452,18 +452,18 @@ uncovers starts from the ambient, as any surface that comes into view. A room or
 
 **Beside SSIL**, with both on, no light is counted twice and there is nothing to set. The cache
 carries every bounce, near and far; a patch holds the mean of the light about it, and SSIL adds only
-how a point differs from that mean: the brighter line where a lit wall meets the floor, the
-colour under a small box. It may take light away as well as add it, so a room is as bright with both as with
-the cache alone (within a thousandth in the tests' room and corner). SSIL then looks no farther than one patch
-**where the point is** (0.5 m near the camera, 4 m in the last ring at `Medium`), nor than its own
-`radius`, and its `bounces` past the first count only where the cache does not light. Its `intensity`
-scales what it adds. A lightmapped surface, which the cache leaves alone, keeps SSIL as it is without the
-cache, less the later bounces off surfaces the cache lights.
-Either can come or go in play: SSIL gives way pixel by pixel as the cache's light arrives, and takes over again within some 20 frames
-when it is turned off.
-**Smaller patches do more for the picture than SSIL beside larger ones**: on lavapipe, against
-patches of 6 cm, SSIL took 5% off the error of 0.5 m patches among small boxes and 16% off
-that of 1 m patches by a sunlit wall, and nothing in a plain room, where halving the patches took off two fifths to two thirds of it in each.
+how a point differs from that mean: the brighter line where a lit wall meets the floor, the colour
+under a small box. It may take light away as well as add it, so a room is as bright with both as
+with the cache alone (within a thousandth in the tests' room and corner). SSIL then looks no farther
+than one patch **where the point is** (0.5 m near the camera, 4 m in the last ring at `Medium`), nor
+than its own `radius`, and its `bounces` past the first count only where the cache does not light.
+Its `intensity` scales what it adds. A lightmapped surface, which the cache leaves alone, keeps SSIL
+as it is without the cache, less the later bounces off surfaces the cache lights. Either can come or
+go in play: SSIL gives way pixel by pixel as the cache's light arrives, and takes over again within
+some 20 frames when it is turned off. **Smaller patches do more for the picture than SSIL beside
+larger ones**: on lavapipe, against patches of 6 cm, SSIL took 5% off the error of 0.5 m patches
+among small boxes and 16% off that of 1 m patches by a sunlit wall, and nothing in a plain room,
+where halving the patches took off two fifths to two thirds of it in each.
 
 **Whether to run both:** leave SSIL off beside the cache unless a scene of small things shows the
 difference; its GPU time there is not yet measured.
