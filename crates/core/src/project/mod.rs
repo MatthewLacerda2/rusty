@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub use agent::{CLAUDE_FILE, MCP_FILE};
 pub use args::{answer_help, positionals, take_flag, take_value};
 pub use boot::{boot_scene, remember_scene, scene_to_remember, BootPlan, LAST_SCENE_PATH};
-pub use cache::{game_pipelines_folder, pipelines_folder, user_cache};
+pub use cache::{game_pipelines_folder, in_pipelines_folder, pipelines_folder, user_cache};
 pub use content::{engine_relative, ContentRoots, ENGINE_PREFIX};
 #[doc(hidden)]
 pub use engine::commit::pin as pin_engine;

@@ -25,6 +25,12 @@ fn pipelines_of(root: &Path, moves: u64) -> Option<PathBuf> {
     (moves > 0 && is_project(root)).then(|| root.join(CACHE_DIR).join(PIPELINES))
 }
 
+/// Whether `rel`, a path in a project, is a file of that folder: what this machine's driver gave,
+/// other bytes on every run, so never part of what the project holds.
+pub fn in_pipelines_folder(rel: &Path) -> bool {
+    rel.starts_with(Path::new(CACHE_DIR).join(PIPELINES))
+}
+
 /// Where a game keeps them on a player's machine, whose install may be read-only; `None` names
 /// what runs before any project is open.
 pub fn game_pipelines_folder(game: Option<&str>) -> Option<PathBuf> {

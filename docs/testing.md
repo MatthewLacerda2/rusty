@@ -1131,6 +1131,8 @@ byte-equal to the source: edit the source, then copy it over.
   a `seed` parameter (`Texture`'s and `Sound`'s `seed`, `Random`), never a clock.
   The check leaves a scene's bake reports (`<scene>.bake/`) out: they record when
   and how long a bake ran, by design, while the baked data they describe is compared.
+  It leaves the engine's pipeline cache (`cache/pipelines/`) out too: a recipe that draws
+  writes it, with bytes from the graphics driver that differ from run to run.
 - **Every test game is 3D**, and has no lightmap bake by default: a `bake`
   parameter may offer a tiny, lowest-resolution one, off unless asked for.
 - The generator clears its output folder before writing, but only one it made

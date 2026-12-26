@@ -1,3 +1,5 @@
+mod second_launch;
+
 use super::*;
 use crate::test_gpu::headless_or_skip;
 
@@ -27,52 +29,6 @@ fn size(keeper: &PipelineKeeper) -> usize {
         .get_data()
         .expect("the cache's data")
         .len()
-}
-
-#[test]
-fn gpu_a_second_device_takes_the_first_ones_file_and_adds_only_what_is_new() {
-    let folder = rusty_test_support::temp::dir().join("pipelines");
-    let Some(first) = headless_or_skip(4, 4) else {
-        return;
-    };
-    let keeper = PipelineKeeper::open_in(&first.device, folder.clone()).expect("the feature");
-    let (file, empty) = (keeper.kept.file.clone(), size(&keeper));
-    build(&first.device, "main");
-    let one = size(&keeper);
-    // Lavapipe's cache is its header alone, whatever it built (Mesa 25.2).
-    let hardware = first.device.adapter_info().device_type != wgpu::DeviceType::Cpu;
-    assert!(one > empty || !hardware, "the pipeline went into the cache");
-    assert!(!file.exists(), "nothing is written as it is built");
-    drop(keeper);
-    let written = std::fs::read(&file).expect("the drop saved it");
-    drop(first);
-
-    let second = headless_or_skip(4, 4).expect("an adapter, as before");
-    let keeper = PipelineKeeper::open_in(&second.device, folder.clone()).unwrap();
-    let taken = size(&keeper);
-    assert!(taken > empty || !hardware, "the driver took the file");
-    build(&second.device, "main");
-    assert_eq!(size(&keeper), taken, "found, not built again");
-    std::fs::remove_file(&file).unwrap();
-    drop(keeper);
-    assert!(!file.exists(), "nothing new, nothing written");
-
-    std::fs::write(&file, written).unwrap();
-    let keeper = PipelineKeeper::open_in(&second.device, folder.clone()).unwrap();
-    build(&second.device, "other");
-    assert!(size(&keeper) > taken || !hardware, "a new one is added");
-    drop(keeper);
-    std::fs::write(&file, b"RUSTYPC1 torn").unwrap();
-    let keeper = PipelineKeeper::open_in(&second.device, folder).unwrap();
-    assert_eq!(size(&keeper), empty, "a torn file is left out");
-    build(&second.device, "main");
-    drop(keeper);
-    let mended = file::read(
-        &file,
-        file::maker(&second.device.adapter_info()),
-        file::MAX_BYTES,
-    );
-    assert!(mended.is_some_and(|d| d.len() >= one), "and replaced");
 }
 
 #[test]
