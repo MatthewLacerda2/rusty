@@ -9,23 +9,9 @@
 #import depth
 #import numeric::finite3
 #import lighting::ssil_alpha
+#import postfx::ssil_frame::{cache_share, p, prev_uv, reach_at, t_depth, view}
 #import lighting::screen_space::{bilateral_blur, bilateral_upsample, hemisphere, ign, load_depth, normal_at, radius_in_pixels, screen_uv, slope_bias, tangents, View, view_depth, world_at, world_px}
 
-struct SsilParams {
-    inv_view_proj: mat4x4<f32>,
-    view_proj: mat4x4<f32>,
-    prev_view_proj: mat4x4<f32>,
-    camera_pos: vec4<f32>,
-    camera_fwd: vec4<f32>,
-    prev_camera_pos: vec4<f32>,
-    // `ssil::SsilUniform` says what each `w` and these hold; the radius is in world units.
-    params: vec4<f32>,
-};
-
-@group(0) @binding(0)
-var<uniform> p: SsilParams;
-@group(0) @binding(1)
-var t_depth: texture_depth_2d;
 @group(0) @binding(2)
 var t_in: texture_2d<f32>;
 @group(0) @binding(3)
@@ -57,18 +43,9 @@ fn vs_fullscreen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> 
     return fullscreen::triangle(i);
 }
 
-fn view() -> View {
-    return View(p.inv_view_proj, p.view_proj, p.camera_pos.xyz, p.camera_fwd.xyz);
-}
-
 // Black past `Rgba16Float`'s range: no NaN or infinity spreads.
 fn finite(c: vec3<f32>) -> vec3<f32> {
     return select(vec3<f32>(0.0), c, finite3(c) && all(abs(c) <= vec3<f32>(65504.0)));
-}
-
-fn prev_uv(P: vec3<f32>) -> vec2<f32> {
-    let prev = View(p.inv_view_proj, p.prev_view_proj, p.prev_camera_pos.xyz, p.camera_fwd.xyz);
-    return screen_uv(prev, P);
 }
 
 @fragment
@@ -77,6 +54,7 @@ fn fs_source(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let base = vec2<i32>(frag.xy) * step;
     let last = vec2<i32>(textureDimensions(t_in)) - 1;
     var sum = vec3<f32>(0.0);
+    var paged = 0.0;
     var count = 0.0;
     for (var y = 0; y < step; y = y + 1) {
         for (var x = 0; x < step; x = x + 1) {
@@ -85,11 +63,17 @@ fn fs_source(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
                 continue;
             }
             let c = textureLoad(t_in, px, 0);
-            sum += finite(c.rgb * saturate(c.a));
+            var share = c.a;
+            if (p.beside.x > 0.0) {
+                let b = ssil_alpha::unpack_share(c.a);
+                share = b.share;
+                paged += b.paged;
+            }
+            sum += finite(c.rgb * saturate(share));
             count += 1.0;
         }
     }
-    return vec4<f32>(sum / max(count, 1.0), 1.0);
+    return vec4<f32>(sum / max(count, 1.0), 1.0 - paged / max(count, 1.0));
 }
 
 struct Source {
@@ -104,6 +88,7 @@ fn fs_source_and_response(@builtin(position) frag: vec4<f32>) -> Source {
     let last = vec2<i32>(textureDimensions(t_in)) - 1;
     var light = vec3<f32>(0.0);
     var response = vec3<f32>(0.0);
+    var paged = 0.0;
     var count = 0.0;
     for (var y = 0; y < step; y = y + 1) {
         for (var x = 0; x < step; x = x + 1) {
@@ -112,14 +97,15 @@ fn fs_source_and_response(@builtin(position) frag: vec4<f32>) -> Source {
                 continue;
             }
             let c = textureLoad(t_in, px, 0);
-            let b = ssil_alpha::unpack(c.a);
+            let b = ssil_alpha::unpack(c.a, p.beside.x > 0.0);
+            paged += b.paged;
             light += finite(c.rgb * b.share);
             response += b.response;
             count += 1.0;
         }
     }
     let texels = max(count, 1.0);
-    return Source(vec4<f32>(light / texels, 1.0), vec4<f32>(response / texels, 1.0));
+    return Source(vec4<f32>(light / texels, 1.0 - paged / texels), vec4<f32>(response / texels, 1.0));
 }
 
 // A pillar metres in front of the segment hides it from the eye, not from `P`: hence
@@ -165,7 +151,8 @@ fn gather(frag: vec4<f32>, bounces: u32) -> array<vec3<f32>, 5> {
         return sums;
     }
     let tb = tangents(N);
-    let radius = p.params.x;
+    let cached = cache_share(t_in, px, P);
+    let radius = reach_at(P, cached);
     let n = samples();
     // IGN's temporal offset (Jimenez 2014): a still pattern left blotches.
     let turn = vec2<f32>(5.588238 * p.camera_pos.w);
@@ -202,8 +189,9 @@ fn gather(frag: vec4<f32>, bounces: u32) -> array<vec3<f32>, 5> {
         let at = vec2<i32>(was * source);
         let light = finite(textureLoad(t_in, at, 0).rgb);
         sums[0] += light * reach;
-        if (bounces > 1u) {
-            let passed = textureLoad(t_response, at, 0).rgb * reach;
+        // The cache's own light has every later bounce.
+        if (bounces > 1u && cached < 1.0) {
+            let passed = textureLoad(t_response, at, 0).rgb * (reach * (1.0 - cached));
             for (var k = 1u; k < bounces; k = k + 1u) {
                 sums[k] += passed * last_order(k, at);
             }

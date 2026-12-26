@@ -65,7 +65,23 @@ thread_local! {
 /// Frames a new grid fills unseen: every pixel asks, and each patch is trusted.
 pub(super) const HANDOVER: u32 = 96;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Beside {
+    pub cell: f32,
+    pub rings: u32,
+    pub across: u32,
+}
+
 impl SurfaceCache {
+    /// What SSIL fits.
+    pub(crate) fn beside(&self) -> Option<Beside> {
+        self.due.map(|_| Beside {
+            cell: self.grid.cell,
+            rings: self.grid.rings,
+            across: CELLS,
+        })
+    }
+
     /// This one lights the screen until another grid's is filled.
     pub(super) fn turn_to(
         &mut self,

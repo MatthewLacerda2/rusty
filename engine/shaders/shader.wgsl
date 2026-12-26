@@ -8,7 +8,7 @@
 #import forward::{bake_bits, detail, parallax, specular_aa, view_mode}
 #import lighting::environment::{baked_diffuse, environment_brdf}
 #import forward::reflection::{environment_reflection, specular_occlusion}
-#import forward::lighting::{ambient_occlusion, fold_decals, indirect_bounce, lamp, lightmap_level, ssil_realtime, ssil_response, with_ssil_share}
+#import forward::lighting::{ambient_occlusion, fold_decals, lamp, lightmap_level, ssil_paged, ssil_realtime, ssil_response, with_bounce, with_ssil_share}
 #import forward::sun_shadow::sun_shadow_sides
 #import forward::shadowmask::{baked_occlusion, directional_shadows, local_shadows}
 #import forward::facing::{facing_normal, facing_tangent, seen_from_behind, toward_viewer}
@@ -294,7 +294,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     // The diffuse share is URP's `albedo * oneMinusReflectivity`: what the environment
     // reflection takes, a dielectric's reflectivity, is not diffused too.
     let diffuse_share = (1.0 - dielectric_reflectivity) * (1.0 - metallic);
-    var lighting_color = (ambient_irradiance + indirect_bounce(in.clip_position.xy)) * diffuse_albedo * diffuse_share * ao;
+    var lighting_color = with_bounce(ambient_irradiance, in.clip_position.xy) * diffuse_albedo * diffuse_share * ao;
     lighting_color += indirect.light.specular * specular_occlusion(saturate(abs(dot(N, V))), ao, roughness);
     let indirect_light = lighting_color;
 
@@ -355,6 +355,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     ssil_realtime += emissive * f32(lightmap_page == 0u && !bake_bits::in_bake_flag(objects[in.instance.x].in_bake));
     ssil_realtime *= (1.0 - surface_fog);
     ssil_response = diffuse_albedo * diffuse_share * ao * (1.0 - surface_fog);
+    ssil_paged = f32(lightmap_page > 0u);
 
     return transparent::composite(lighting_color, base_color.a, env_brdf, in.world_position, N, in.clip_position.xy);
 }

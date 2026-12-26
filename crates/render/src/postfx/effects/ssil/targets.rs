@@ -16,12 +16,14 @@ pub(crate) struct SsilTargets {
     pub(super) blurred: PfxTarget,
     pub(super) results: [PfxTarget; 2],
     pub(super) normals: [PfxTarget; 2],
-    /// `None` at full resolution, where the forward pass reads the result itself.
+    /// `None` at full resolution without the cache: the forward pass reads the result itself.
     pub(super) full: Option<PfxTarget>,
     /// Above one bounce (`fit_bounces`): what each source texel passes on.
     pub(super) response: Option<PfxTarget>,
     /// A pair per order but the last, ping-ponged by `current`.
     pub(super) orders: Vec<[PfxTarget; 2]>,
+    /// Beside the surface cache: the result less what a patch there averages.
+    pub(super) level: Option<PfxTarget>,
     pub(super) uniform: wgpu::Buffer,
     pub(super) current: usize,
     pub(super) index: u32,
@@ -46,10 +48,10 @@ impl SsilTargets {
                 PostFx::target(device, w, h, "SSIL Normals A", UNORM_FORMAT),
                 PostFx::target(device, w, h, "SSIL Normals B", UNORM_FORMAT),
             ],
-            full: (divisor > 1)
-                .then(|| PostFx::target(device, width, height, "SSIL Full", HDR_FORMAT)),
+            full: None,
             response: None,
             orders: Vec::new(),
+            level: None,
             uniform: device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("SSIL Uniform"),
                 size: std::mem::size_of::<SsilUniform>() as u64,
@@ -75,6 +77,16 @@ impl SsilTargets {
             let make = || PostFx::target(device, w, h, "SSIL Response", UNORM_FORMAT);
             self.response = Some(make());
         }
+    }
+
+    pub(super) fn fit_level(&mut self, device: &wgpu::Device, beside: bool) {
+        let (width, height, divisor) = self.key;
+        let (w, h) = self.raw_size();
+        let make = |label, w, h| PostFx::target(device, w, h, label, HDR_FORMAT);
+        self.level =
+            beside.then(|| (self.level.take()).unwrap_or_else(|| make("SSIL Level", w, h)));
+        self.full = (beside || divisor > 1)
+            .then(|| (self.full.take()).unwrap_or_else(|| make("SSIL Full", width, height)));
     }
 
     /// Last frame's orders, `none` where the count keeps fewer.

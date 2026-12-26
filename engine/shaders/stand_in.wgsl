@@ -8,7 +8,7 @@
 #import forward::facing::{facing_normal, seen_from_behind}
 #import forward::lod_fade
 #import forward::sun_shadow::{shadow_cascade, sun_shadow_parts}
-#import forward::lighting::{ambient_occlusion, cached_light, flat_ambient, indirect_bounce, lamp, ssil_realtime, ssil_response, with_ssil_share}
+#import forward::lighting::{ambient_occlusion, cached_light, flat_ambient, lamp, ssil_realtime, ssil_response, with_bounce, with_ssil_share}
 #import forward::motion::{VelocitySsrTargets, VelocityTargets, motion_texel}
 #import forward::transparent
 #import forward::view_inputs::{NO_MAP_MIP, SOURCE_FLAT_AMBIENT, SOURCE_SURFACE_CACHE, ViewInputs}
@@ -73,7 +73,7 @@ fn indirect_at(pixel: vec2<f32>, N: vec3<f32>) -> Indirect {
         return Indirect(ambient, 1.0, SOURCE_FLAT_AMBIENT);
     }
     let cached = cached_light(pixel);
-    let light = ambient * (1.0 - cached.a) + cached.rgb + indirect_bounce(pixel);
+    let light = with_bounce(ambient * (1.0 - cached.a) + cached.rgb, pixel);
     let source = select(SOURCE_FLAT_AMBIENT, SOURCE_SURFACE_CACHE, cached.a > 0.5);
     return Indirect(light, ambient_occlusion(pixel), source);
 }

@@ -2,6 +2,7 @@ use glam::{Mat4, Vec3};
 
 use super::{Previous, SsilFrame, SsilPlan};
 use crate::motion::HistoryKey;
+use crate::postfx::effects::surface_cache::Beside;
 use crate::postfx::params::PostSource;
 use rusty_components::{PostProcessingComponent, Ssil};
 use rusty_core::settings::graphics_options::GraphicsOption;
@@ -133,7 +134,7 @@ fn frame() -> SsilFrame {
 
 #[test]
 fn the_uniform_says_whether_there_is_a_history() {
-    let f = frame();
+    let mut f = frame();
     let cut = f.uniform(None, 3);
     assert_eq!(cut.camera_pos[3], 3.0, "the noise's frame index");
     assert_eq!(cut.camera_fwd, [0.0, 0.0, -1.0, 0.0]);
@@ -147,4 +148,12 @@ fn the_uniform_says_whether_there_is_a_history() {
     assert_eq!(held.prev_view_proj, Mat4::IDENTITY.to_cols_array());
     assert_eq!(held.prev_camera_pos, [1.0, 0.0, 0.0, 3.0], "w: bounces");
     assert_eq!(held.params, [2.0, 1.0, 8.0, 2.0]);
+    assert_eq!(held.beside, [0.0; 4], "no cache beside it");
+    let cache = Beside {
+        cell: 0.5,
+        rings: 4,
+        across: 64,
+    };
+    f.plan.beside = Some(cache);
+    assert_eq!(f.uniform(Some(prev), 0).beside, [0.5, 4.0, 64.0, 0.0]);
 }

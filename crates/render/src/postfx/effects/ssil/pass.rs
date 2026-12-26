@@ -19,10 +19,13 @@ pub(crate) enum Stage {
     Blur,
     Accumulate,
     Upsample,
+    /// Beside the surface cache: less what a patch there averages.
+    Level,
+    UpsampleLevel,
 }
 
 impl Stage {
-    const ALL: [Self; 6 + MAX_KEPT] = [
+    const ALL: [Self; 8 + MAX_KEPT] = [
         Self::Source,
         Self::SourceAndResponse,
         Self::Gather { kept: 0 },
@@ -33,6 +36,8 @@ impl Stage {
         Self::Blur,
         Self::Accumulate,
         Self::Upsample,
+        Self::Level,
+        Self::UpsampleLevel,
     ];
 
     fn index(self) -> usize {
@@ -46,7 +51,8 @@ impl Stage {
             Self::Gather { .. } => "SSIL Gather Pass",
             Self::Blur => "SSIL Blur Pass",
             Self::Accumulate => "SSIL Accumulate Pass",
-            Self::Upsample => "SSIL Upsample Pass",
+            Self::Level => "SSIL Level Pass",
+            Self::Upsample | Self::UpsampleLevel => "SSIL Upsample Pass",
         }
     }
 
@@ -58,7 +64,8 @@ impl Stage {
             Self::Gather { .. } => "fs_gather_orders",
             Self::Blur => "fs_blur",
             Self::Accumulate => "fs_accumulate",
-            Self::Upsample => "fs_upsample",
+            Self::Level => "fs_level",
+            Self::Upsample | Self::UpsampleLevel => "fs_upsample",
         }
     }
 
@@ -95,6 +102,8 @@ pub(super) struct StageInputs<'a> {
     /// The gather's alone, as is `orders`: what it bounces past the first order.
     pub response: &'a wgpu::TextureView,
     pub orders: [&'a wgpu::TextureView; MAX_KEPT],
+    /// The surface cache's light on this frame, read only beside one.
+    pub cached: &'a wgpu::TextureView,
 }
 
 pub(crate) struct SsilPasses {
@@ -105,6 +114,7 @@ pub(crate) struct SsilPasses {
 impl SsilPasses {
     pub(crate) fn new(device: &wgpu::Device, registry: &mut ShaderRegistry) -> Self {
         let shader = registry.load(device, "postfx/ssil.wgsl", "SSIL Shader");
+        let beside = registry.load(device, "postfx/ssil_beside.wgsl", "SSIL Beside Shader");
         let d2 = wgpu::TextureViewDimension::D2;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("SSIL Layout"),
@@ -119,6 +129,7 @@ impl SsilPasses {
                 texture_entry(7, d2),
                 texture_entry(8, d2),
                 texture_entry(9, d2),
+                texture_entry(10, d2),
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -127,6 +138,10 @@ impl SsilPasses {
             immediate_size: 0,
         });
         let pipeline = |stage: Stage| {
+            let shader = match stage {
+                Stage::Level | Stage::UpsampleLevel => &beside,
+                _ => &shader,
+            };
             let (shader, layout) = (shader.clone(), pipeline_layout.clone());
             LazyPipeline::new(device, move |device| {
                 let pass = Fullscreen {
@@ -172,6 +187,7 @@ impl SsilPasses {
                 entry(7, view(second)),
                 entry(8, view(third)),
                 entry(9, view(fourth)),
+                entry(10, view(inputs.cached)),
             ],
         });
         let attachments: Vec<_> = (targets.iter())

@@ -407,6 +407,7 @@ that is not in `EVENTS`) is a row here with the tests that hold it.
 | the surface cache's patches | survive; what the piece lit follows (`rings::pieces`, `rings::life`) | move with the World (`rings::life`) | start over (`rings::life`) | start over (`rings::life`) | start over (`gpu::screen`) |
 | its rays' tree, the moving objects' too | rebuilt once, that frame; a piece's mesh trees in its warm-up (`rings::pieces`) | placed again (`rings::life`) | kept with its scene (the matrix's red wall moves) | the new scene's | kept |
 | the walls a patch knows of, and the patches of one cell | looked for again within 16 frames (`leaks::cover`, a crate that lands; `lab`'s `walls`, a door) | kept: they are distances from the patch | with the patches | with the patches | with the patches |
+| SSIL's history beside the cache | kept | moves with the World | starts over with the patches (`pairing::turn`) | starts over | starts over |
 | particle lights (a flag on each live particle, `tests/particles/modules/lights_lifecycle.rs`) | a piece's or scene's particles bring and take theirs | follow the particles | none after Stop: the particles are dropped | none: the particles are dropped | kept |
 
 The modules are under `crates/render/src/postfx/effects/surface_cache/gpu/`
