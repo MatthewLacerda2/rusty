@@ -19,6 +19,8 @@ const FILE: &str = "particles_step.wgsl";
 pub(super) struct StaticStep {
     best: (Path, LazyCompute),
     walk: LazyCompute,
+    /// The scene whose `Static` emitters last traced its tree.
+    rays_of: Option<rusty_scene::SceneId>,
 }
 
 impl StaticStep {
@@ -28,6 +30,7 @@ impl StaticStep {
         Self {
             best: (best, at(best)),
             walk: at(Path::Shader),
+            rays_of: None,
         }
     }
 
@@ -81,13 +84,25 @@ impl Renderer {
     /// The static tree while an emitter traces it, shared with ray shading. Call after
     /// `begin_ray_shade`; `end_ray_shade` releases it.
     pub(crate) fn take_particle_rays(&mut self, scene: &Scene) -> Option<Rays> {
+        let id = scene.id();
         if !wanted(scene) {
+            // A render of another scene (the Inspector's preview) keeps the owner.
+            let owner = self.particle_renderer.gpu.static_step.rays_of;
+            if owner.is_some_and(|o| o == id || self.retained.scene(o).is_none()) {
+                self.particle_renderer.gpu.static_step.rays_of = None;
+            }
             return None;
         }
-        if let Some(held) = self.shaded_statics() {
-            return Some(held);
-        }
-        let taken = self.take_rays(scene, None)?;
-        Some((taken.statics, taken.path))
+        let held = self.shaded_statics().or_else(|| {
+            let taken = self.take_rays(scene, None)?;
+            Some((taken.statics, taken.path))
+        });
+        self.particle_renderer.gpu.static_step.rays_of = held.is_some().then_some(id);
+        held
+    }
+
+    /// Whether a `Static` emitter of the World traced its tree, so a joining piece is traced.
+    pub(crate) fn particles_hold_rays(&self) -> bool {
+        self.particle_renderer.gpu.static_step.rays_of.is_some()
     }
 }

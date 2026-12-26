@@ -13,11 +13,13 @@
 // A step may start this far behind the surface and still hit: rounding leaves a particle
 // at rest there.
 const SKIN: f32 = 0.02;
+// A step that bounces stops this share of the way to the surface, never inside it.
+const SHORT_OF: f32 = 0.99;
 
 // A hit when the step from `start` to `end` (world space) crosses the surface seen at `end`
 // and ends within `thickness` behind it.
 fn depth_hit(start: vec3<f32>, end: vec3<f32>, thickness: f32) -> Hit {
-    let miss = Hit(false, 0.0, vec3<f32>(0.0));
+    let miss = Hit(false, vec3<f32>(0.0), vec3<f32>(0.0));
     let uv = screen_uv(seen, end);
     if (uv.x < 0.0) {
         return miss;
@@ -37,5 +39,6 @@ fn depth_hit(start: vec3<f32>, end: vec3<f32>, thickness: f32) -> Hit {
     if (!(ends_at < 0.0 && ends_at >= -thickness && starts_at >= -SKIN)) {
         return miss;
     }
-    return Hit(true, clamp(starts_at / (starts_at - ends_at), 0.0, 1.0), n);
+    let at = clamp(starts_at / (starts_at - ends_at), 0.0, 1.0);
+    return Hit(true, start + (end - start) * (at * SHORT_OF), n);
 }

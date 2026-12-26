@@ -252,10 +252,12 @@ and behind things alike, from the first frame.
   movers. So is an entity on a layer no active camera's culling mask draws.
 - A particle at rest still traces each tick while gravity moves it; one that does
   not move at all traces nothing. `thickness` is not read.
-- The tree is built and held only while a `"Static"` emitter with a collision
-  response is in Play and active: it costs the memory and build time `Debug.Stats`
-  `ray_tree_mb` counts. A load of a scene holding such an emitter builds its mesh
-  trees in the warm-up.
+- The tree is first built when a `"Static"` emitter with a collision response is
+  in Play and active, and kept up to date only while something traces it. Its
+  memory (`Debug.Stats` `ray_tree_mb`) is held until the scene is unloaded. A load
+  of a scene holding such an emitter, or a piece that joins while one traces,
+  builds its mesh trees in the warm-up.
+- A bounce leaves the particle 2 mm off the surface.
 - A scene whose tree does not fit the GPU falls back to `"Depth"`, said once on the
   console.
 - The ticks one frame draws are all traced, so a `Harness` script's particles land

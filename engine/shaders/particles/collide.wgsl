@@ -8,19 +8,16 @@
 
 // `gpu_emitter.hit.x`: the response.
 const DIE: f32 = 1.0;
-// A step that bounces stops this share of the way to the surface, never inside it.
-const SHORT_OF: f32 = 0.99;
-
 struct Hit {
     found: bool,
-    // The share of the step, from its start, that reaches the surface.
-    at: f32,
+    // Where a bounce leaves the particle, in world space: never inside the surface.
+    stop: vec3<f32>,
     // Unit, in world space, out of the surface.
     normal: vec3<f32>,
 };
 
-// `start` and `end` are the step's ends in world space; `p` is at `end`, in the stored space.
-fn respond(p: ptr<function, GpuParticle>, h: Hit, start: vec3<f32>, end: vec3<f32>) {
+// `p` is at the step's end, in the stored space.
+fn respond(p: ptr<function, GpuParticle>, h: Hit) {
     if (gpu_emitter.hit.x == DIE) {
         // It stops drawing; the sim counts it until its lifetime ends.
         (*p).age = (*p).lifetime;
@@ -34,7 +31,6 @@ fn respond(p: ptr<function, GpuParticle>, h: Hit, start: vec3<f32>, end: vec3<f3
         return;
     }
     let bounced = (velocity - 2.0 * into * h.normal) * gpu_emitter.hit.y;
-    let at = start + (end - start) * (h.at * SHORT_OF);
     (*p).velocity = (gpu_emitter.unframe * vec4<f32>(bounced, 0.0)).xyz;
-    (*p).position = (gpu_emitter.unframe * vec4<f32>(at, 1.0)).xyz;
+    (*p).position = (gpu_emitter.unframe * vec4<f32>(h.stop, 1.0)).xyz;
 }

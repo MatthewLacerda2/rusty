@@ -81,12 +81,13 @@ pub(super) fn items(data: &SceneData) -> Vec<Item> {
     items
 }
 
-/// A piece has no volume to say rays run.
-pub(super) fn joins_traced(items: &mut Vec<Item>, data: &SceneData) {
-    let planned = |i: &Item| matches!(i, Item::RayMesh(_) | Item::RayShape(_));
-    if !items.iter().any(planned) {
-        items.extend(hit_meshes(data, true));
-    }
+/// A piece has no volume to say rays run. Without `moving`, statics only.
+pub(super) fn joins_traced(items: &mut Vec<Item>, data: &SceneData, moving: bool) {
+    let missing: Vec<Item> = hit_meshes(data, moving)
+        .into_iter()
+        .filter(|i| !items.contains(i))
+        .collect();
+    items.extend(missing);
 }
 
 pub(super) fn shaders(items: &[Item]) -> impl Iterator<Item = String> + '_ {

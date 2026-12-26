@@ -116,7 +116,7 @@ fn cs_step(@builtin(global_invocation_id) id: vec3<u32>) {
             let hit = depth_hit(start, end, gpu_emitter.hit.z);
 #endif
             if (hit.found) {
-                respond(&p, hit, start, end);
+                respond(&p, hit);
             }
         }
         p.next = select(p.next + 1u, EMPTY, is_dead(p));
