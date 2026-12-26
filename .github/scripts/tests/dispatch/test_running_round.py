@@ -11,7 +11,12 @@ from tests.dispatch.test_drain import line_of
 from tests.dispatch.test_coders import free, queued
 from tests.dispatch.test_running import FIRED, REVIEWED, hub, note, pr
 
-HELD = ("running", running.LAUNCHING)
+
+def held() -> tuple:
+    """The state of a held slot, read at call time so the module loads where `running.LAUNCHING` is missing."""
+    return ("running", running.LAUNCHING)
+
+
 WAITING = ("ended", "a newer brief waits for its relaunch")
 POSTED = "2026-11-07T05:00:00Z"
 
@@ -25,7 +30,7 @@ def placed(at: str, now: str | None = None, minutes: int = 0, body: str = ROUND,
 
 class RoundBrief(unittest.TestCase):
     def test_it_holds_the_slot_for_ten_minutes(self):
-        self.assertEqual(placed(POSTED, minutes=2), HELD)
+        self.assertEqual(placed(POSTED, minutes=2), held())
         self.assertEqual(placed(POSTED, minutes=10), WAITING)
         self.assertEqual(placed(POSTED, minutes=11), WAITING)
 
@@ -33,13 +38,13 @@ class RoundBrief(unittest.TestCase):
         self.assertEqual(placed(POSTED, minutes=0, body="Brief\n\nBranch: x"), WAITING)
 
     def test_the_slot_3146_lost(self):
-        self.assertEqual(placed("2026-12-26T08:35:00Z", now="2026-12-26T08:36:00Z"), HELD)
+        self.assertEqual(placed("2026-12-26T08:35:00Z", now="2026-12-26T08:36:00Z"), held())
 
     def test_the_slot_3048_lost(self):
-        self.assertEqual(placed("2026-12-26T09:59:01Z", now="2026-12-26T10:00:14Z"), HELD)
+        self.assertEqual(placed("2026-12-26T09:59:01Z", now="2026-12-26T10:00:14Z"), held())
 
     def test_a_queued_pull_request_handed_back_holds_it_too(self):
-        self.assertEqual(placed(POSTED, minutes=2, draft=False), HELD)
+        self.assertEqual(placed(POSTED, minutes=2, draft=False), held())
         self.assertEqual(placed(POSTED, minutes=11, draft=False), ("ended", "its pull request is ready and queued"))
 
     def test_the_count_names_the_held_slot(self):
