@@ -85,8 +85,8 @@ fn gpu_rays_hit_the_named_shape_as_it_is_edited_and_none_without_a_name() {
     assert_eq!(down(&mut r, &scene, there, false), Some(5.0), "made since");
     name(&mut scene, id, None);
     assert_eq!(down(&mut r, &scene, there, false), None, "as before it");
-    let kept = r.retained.scene(scene.id()).unwrap();
-    assert!(kept.rays.packed().instances.is_empty());
+    let kept = r.packed_rays(&scene).unwrap();
+    assert!(kept.instances.is_empty());
 }
 
 #[test]

@@ -108,7 +108,7 @@ fn agrees(path: Path, moving: bool) -> bool {
     let tree = r.ray_tree(&scene).expect("extracted");
     assert_eq!(tree.path(), Some(path));
     assert_eq!(tree.moving_count(), if moving { 9 } else { 0 });
-    let packed = tree.packed();
+    let packed = r.packed_rays(&scene).expect("extracted");
     assert!(packed.instances.len() >= 15, "every solid is traced");
     let mut eyes = Fixture::one(0, glam::Mat4::IDENTITY);
     eyes.eyes = (Vec3::new(-4.0, 0.2, -1.0), Vec3::new(5.0, 3.0, 4.0));

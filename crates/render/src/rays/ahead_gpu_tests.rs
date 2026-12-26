@@ -1,18 +1,16 @@
-//! What a warm-up makes of mesh trees a kept scene holds: the same trees, not built again.
+//! What a warm-up makes of meshes a kept scene holds: copied from its buffers, not built again.
 
-use std::sync::Arc;
-
-use crate::rays::trace_gpu_tests::level;
-use crate::rays::MeshTree;
+use super::Ready;
+use crate::rays::grow_gpu_tests::step;
+use crate::rays::trace_gpu_tests::{level, on_each_path};
+use crate::rays::Path;
 use crate::scene::ray_mesh_id;
 use crate::warm::Warming;
 use crate::{MeshId, Renderer};
 use rusty_components::mesh::MeshRevision;
 use rusty_components::SsrTracing;
 use rusty_scene::create::{create_entity, default_post_processing, Primitive};
-use rusty_scene::Scene;
-
-type Trees = Vec<((MeshId, MeshRevision), Arc<MeshTree>)>;
+use rusty_scene::{Scene, SceneId};
 
 /// The level, its first solid hit as a sphere.
 fn kit() -> Scene {
@@ -41,36 +39,42 @@ fn traced(r: &mut Renderer, scene: &Scene) -> u32 {
     r.frame_counters.ray_mesh_builds
 }
 
-fn kept(r: &Renderer, scene: &Scene) -> Trees {
-    let tree = &r.retained.scene(scene.id()).expect("kept").rays;
-    let named = |h| r.retained.meshes.id(h).clone();
-    let trees = tree.meshes.iter();
-    trees
-        .map(|(&h, (rev, t))| ((named(h), *rev), t.clone()))
-        .collect()
+fn plane(scene: &Scene) -> (MeshId, MeshRevision) {
+    let plane = scene.world.mesh(scene.world.ids_with_mesh()[0]).unwrap();
+    (MeshId::from_mesh(&plane), plane.revision)
+}
+
+/// The scene the warm-up counts on for the mesh; `None` when it built its tree.
+fn from(r: &Renderer, key: &(MeshId, MeshRevision)) -> Option<SceneId> {
+    match &r.retained.ray_meshes.trees[key] {
+        Ready::Held(scene, _) => Some(*scene),
+        Ready::Built(_) => None,
+    }
 }
 
 #[test]
-fn gpu_a_warm_up_shares_the_trees_the_world_holds_and_builds_only_the_rest() {
-    let Some(mut r) = crate::test_gpu::headless_or_skip(8, 8) else {
-        return;
-    };
-    let world = kit();
-    assert_eq!(traced(&mut r, &world), 3, "the plane, the box, the shape");
-    let held = kept(&r, &world);
-    assert!(held.iter().any(|((id, _), _)| *id == ray_mesh_id("Sphere")));
-
-    let mut next = kit();
-    let new = create_entity(&mut next, "New", Some(Primitive::Capsule));
-    next.world.set_static(new, true);
-    warmed(&mut r, &next);
-    assert_eq!(r.retained.ray_meshes.len(), 4, "and the capsule's");
-    for (key, tree) in &held {
-        let ahead = &r.retained.ray_meshes[key];
-        assert!(Arc::ptr_eq(ahead, tree), "{:?} is built again", key.0);
-    }
-    // A load that replaces the World: its own tree starts empty.
-    assert_eq!(traced(&mut r, &next), 0, "nothing left to its first frame");
+fn gpu_a_warm_up_builds_only_what_no_scene_s_buffers_can_give_the_next() {
+    on_each_path(|r| {
+        let world = kit();
+        assert_eq!(traced(r, &world), 3, "the plane, the box, the shape");
+        let mut next = kit();
+        let new = create_entity(&mut next, "New", Some(Primitive::Capsule));
+        next.world.set_static(new, true);
+        warmed(r, &next);
+        let trees = &r.retained.ray_meshes.trees;
+        assert_eq!(trees.len(), 4, "and the capsule's");
+        assert!(trees.keys().any(|(id, _)| *id == ray_mesh_id("Sphere")));
+        let built = trees.values().filter(|t| matches!(t, Ready::Built(_)));
+        // The shader's nodes hold where they are.
+        let hardware = r.ray_path() == Path::Hardware;
+        assert_eq!(built.count(), if hardware { 1 } else { 4 });
+        // A load that replaces the World: its own tree starts empty.
+        assert_eq!(traced(r, &next), 0, "nothing left to its first frame");
+        // As when the old scene is let go of, with the copies on their way.
+        r.retained.scene_mut(world.id()).unwrap().rays = Default::default();
+        step(r, &next);
+        assert!(r.retained.ray_meshes.trees.is_empty(), "none left over");
+    });
 }
 
 /// A file read again: the same id at a new revision.
@@ -82,14 +86,38 @@ fn gpu_a_warm_up_builds_a_held_mesh_at_a_new_revision() {
     let world = kit();
     traced(&mut r, &world);
     let mut next = kit();
-    let plane = next.world.ids_with_mesh()[0];
-    let mut mesh = next.world.mesh_mut(plane).unwrap();
-    mesh.revision = MeshRevision::next();
-    let key = (MeshId::from_mesh(&mesh), mesh.revision);
-    drop(mesh);
-    let held = kept(&r, &world);
-    let (_, old) = held.iter().find(|((id, _), _)| *id == key.0).unwrap();
+    let id = next.world.ids_with_mesh()[0];
+    next.world.mesh_mut(id).unwrap().revision = MeshRevision::next();
     warmed(&mut r, &next);
-    let ahead = &r.retained.ray_meshes[&key];
-    assert!(!Arc::ptr_eq(ahead, old), "the old revision's tree");
+    assert_eq!(from(&r, &plane(&next)), None, "not the old revision's");
+}
+
+/// A piece that leaves while one that shares its mesh loads.
+#[test]
+fn gpu_a_mesh_a_warm_up_counts_on_stays_when_all_that_drew_it_left() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(8, 8) else {
+        return;
+    };
+    if !r.trace_through(Path::Hardware) {
+        return;
+    }
+    let mut world = kit();
+    traced(&mut r, &world);
+    let key = plane(&world);
+    let next = kit();
+    warmed(&mut r, &next);
+    assert_eq!(from(&r, &key), Some(world.id()));
+    let id = world.world.ids_with_mesh()[0];
+    let mesh = world.world.mesh(id).unwrap().clone();
+    world.world.set_mesh(id, None);
+    r.gpu_meshes.remove(&key.0);
+    assert_eq!(traced(&mut r, &world), 0);
+    world.world.set_mesh(id, Some(mesh));
+    assert_eq!(traced(&mut r, &world), 0, "back, and built by nobody");
+    r.retained.ray_meshes = Default::default();
+    world.world.set_mesh(id, None);
+    r.gpu_meshes.remove(&key.0);
+    traced(&mut r, &world);
+    let kept = &r.retained.scene(world.id()).unwrap().rays.meshes;
+    assert_eq!(kept.len(), 2, "let go of once no warm-up does");
 }

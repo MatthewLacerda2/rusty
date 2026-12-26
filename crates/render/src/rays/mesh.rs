@@ -74,7 +74,22 @@ pub(crate) struct MeshTree {
     pub uvs: Vec<TriUv>,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Extent {
+    pub root: Option<Node>,
+    pub nodes: u32,
+    pub tris: u32,
+}
+
 impl MeshTree {
+    pub(crate) fn extent(&self) -> Extent {
+        Extent {
+            root: self.nodes.first().copied(),
+            nodes: self.nodes.len() as u32,
+            tris: self.tris.len() as u32,
+        }
+    }
+
     pub(crate) fn build(
         vertices: &[Vertex],
         indices: &[u32],

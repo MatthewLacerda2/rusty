@@ -103,10 +103,7 @@ fn gpu_a_structure_let_go_of_stays_until_the_gpu_has_done_the_frames_before() {
     };
     let left = |r: &mut Renderer, scene: &Scene| {
         let tree = &mut r.retained.scene_mut(scene.id()).expect("extracted").rays;
-        tree.placed.clear();
-        tree.moving.placed.clear();
-        let gone = tree.gpu.take();
-        assert!(tree.feed(gone, Default::default()).kept.is_empty());
+        assert!(tree.drop_released(&|_| None));
     };
     type Way<'a> = (&'a str, &'a dyn Fn(&mut Renderer, &Scene));
     let ways: [Way; 3] = [

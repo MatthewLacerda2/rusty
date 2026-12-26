@@ -107,9 +107,8 @@ impl Retained {
     }
 
     fn drop_scene(&mut self, id: SceneId) -> bool {
-        let Some(at) = self.scenes.iter().position(|(s, _)| *s == id) else {
-            return false;
-        };
+        let at = self.scenes.iter().position(|(s, _)| *s == id);
+        let Some(at) = at else { return false };
         self.scenes.remove(at).1.release(&mut self.objects);
         self.records.release_scene(id);
         true
@@ -125,14 +124,16 @@ impl Retained {
     }
 
     pub(crate) fn scene_mut(&mut self, id: SceneId) -> Option<&mut RenderScene> {
-        self.scenes
-            .iter_mut()
-            .find(|(s, _)| *s == id)
-            .map(|(_, r)| r)
+        let mut scenes = self.scenes.iter_mut();
+        scenes.find(|(s, _)| *s == id).map(|(_, r)| r)
     }
 
     pub(crate) fn scenes(&self) -> impl Iterator<Item = &RenderScene> {
         self.scenes.iter().map(|(_, r)| r)
+    }
+
+    pub(crate) fn scenes_by_id(&self) -> impl Iterator<Item = (SceneId, &RenderScene)> {
+        self.scenes.iter().map(|(id, r)| (*id, r))
     }
 
     pub(crate) fn scenes_mut(&mut self) -> impl Iterator<Item = &mut RenderScene> {

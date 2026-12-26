@@ -3,7 +3,8 @@
 use glam::{Vec3, Vec4};
 
 use super::build::{Node, STACK};
-use super::top::{face, Instance, Packed, CASTS_NONE, MORE, NONE, UNSEEN};
+use super::packed::Packed;
+use super::top::{face, Instance, CASTS_NONE, MORE, NONE, UNSEEN};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Hit {

@@ -30,10 +30,8 @@ fn gpu_a_tree_past_the_device_limit_is_refused_whole_and_said_once() {
     assert_eq!(refusals(&mut r, &scene), 1, "a refusal is said");
     let tree = r.ray_tree(&scene).expect("extracted");
     assert_eq!(tree.gpu_bytes(), 0, "a refused tree holds no bytes");
-    assert!(
-        tree.packed().tris.len() == 14,
-        "the CPU tree is still whole: a plane and a box"
-    );
+    let packed = r.packed_rays(&scene).expect("extracted");
+    assert_eq!(packed.tris.len(), 14, "what it traces: a plane and a box");
     let mut eyes = Fixture::one(0, glam::Mat4::IDENTITY);
     eyes.eyes = (Vec3::new(-4.0, 0.2, -1.0), Vec3::new(5.0, 3.0, 4.0));
     let rays = rays(&eyes, 200);

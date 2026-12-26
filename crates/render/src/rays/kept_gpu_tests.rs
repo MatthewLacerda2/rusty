@@ -7,15 +7,15 @@ use crate::Renderer;
 use rusty_components::{CameraComponent, RenderMode};
 use rusty_scene::Scene;
 
-/// Refreshes the tree; checks it against a fresh one and its GPU copy against it (its nodes
-/// where the shader walks them), and
+/// Refreshes the tree; checks it against a fresh one and the GPU's buffers (its nodes where the
+/// shader walks them) against its meshes' trees built again, and
 /// returns (top rebuilds, mesh builds).
 fn step(r: &mut Renderer, scene: &Scene) -> (u32, u32) {
     r.frame_counters = Default::default();
     r.extract_scene(scene);
     r.rays_kept_equal_fresh(scene).unwrap();
+    let packed = r.packed_rays(scene).expect("extracted");
     let tree = r.ray_tree(scene).expect("extracted");
-    let packed = tree.packed();
     let gpu = tree.gpu.as_ref().expect("uploaded");
     let buffers = gpu.buffers().map(Clone::clone);
     let walked = gpu.path() == Path::Shader;
@@ -33,7 +33,15 @@ fn step(r: &mut Renderer, scene: &Scene) -> (u32, u32) {
             continue;
         }
         let bytes = read(r, buffer);
-        assert!(bytes[..want.len()] == *want, "the GPU's {name} differ");
+        assert!(bytes.len() >= want.len(), "the GPU's {name} are short");
+        // No node or triangle is all zeros: a hole a mesh left, whatever the GPU still has there.
+        let item = if name == "nodes" { 32 } else { 48 };
+        let mut items = want.chunks(item).zip(bytes.chunks(item));
+        let holes = ["nodes", "triangles", "UVs"].contains(&name);
+        let same = |(want, got): (&[u8], &[u8])| {
+            got.starts_with(want) || (holes && want.iter().all(|&b| b == 0))
+        };
+        assert!(items.all(same), "the GPU's {name} differ");
     }
     let c = r.frame_counters;
     (c.ray_tree_rebuilds, c.ray_mesh_builds)
@@ -118,7 +126,7 @@ fn gpu_what_no_camera_shows_opaque_is_left_out() {
     step(&mut r, &scene);
     scene.materials.get_mut("both").unwrap().render_mode = RenderMode::Transparent;
     step(&mut r, &scene);
-    let none = r.ray_tree(&scene).unwrap().packed();
+    let none = r.packed_rays(&scene).unwrap();
     assert_eq!(
         none.instances.len(),
         ids.len() - 9,
@@ -133,6 +141,6 @@ fn gpu_what_no_camera_shows_opaque_is_left_out() {
     };
     scene.world.set_camera(cam, Some(camera));
     step(&mut r, &scene);
-    let after = r.ray_tree(&scene).unwrap().packed().instances.len();
+    let after = r.packed_rays(&scene).unwrap().instances.len();
     assert_eq!(after, before - 1, "a layer no camera draws is left out");
 }

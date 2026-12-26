@@ -88,7 +88,6 @@ impl Support {
 pub(super) struct Geometry<'a> {
     pub tris: &'a wgpu::Buffer,
     pub roots: &'a Roots,
-    /// Not built yet.
     pub joined: &'a [(MeshHandle, MeshRevision)],
 }
 
@@ -152,27 +151,12 @@ fn size(tris: u32) -> wgpu::BlasTriangleGeometrySizeDescriptor {
 }
 
 impl Structures {
-    /// `kept` meshes are not built again.
-    pub(super) fn whole(
-        gpu: (&wgpu::Device, &wgpu::Queue),
-        geometry: Geometry,
-        kept: Blases,
-        [statics, movers]: [&[Place]; 2],
-    ) -> Result<Self, String> {
-        let device = gpu.0;
-        let mut made = checked(device, || Self {
-            blases: kept,
-            tops: [
-                tlas(device, Top::Statics, statics.len()),
-                tlas(device, Top::Movers, movers.len()),
-            ],
-        })?;
-        made.build(
-            gpu,
-            geometry,
-            &[(Top::Statics, statics), (Top::Movers, movers)],
-        )?;
-        Ok(made)
+    /// To be built before they are traced.
+    pub(super) fn empty(device: &wgpu::Device, instances: usize) -> Result<Self, String> {
+        checked(device, || Self {
+            blases: Blases::new(),
+            tops: [Top::Statics, Top::Movers].map(|top| tlas(device, top, instances)),
+        })
     }
 
     /// Whether a top was made anew, for want of room.
@@ -225,6 +209,9 @@ impl Structures {
         use wgpu::AccelerationStructureFlags as F;
         let mut sizes = Vec::new();
         for &(mesh, revision) in geometry.joined {
+            if self.blases.contains_key(&mesh) {
+                continue;
+            }
             let Some(&Some(root)) = geometry.roots.get(&mesh) else {
                 continue;
             };
