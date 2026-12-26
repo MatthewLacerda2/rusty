@@ -260,8 +260,4 @@ impl SurfaceCache {
         let sized = self.sized.value().filter(|_| self.lit);
         sized.map(|s| &s.screen.full.view)
     }
-
-    pub(crate) fn due(&self) -> bool {
-        self.due.is_some()
-    }
 }
