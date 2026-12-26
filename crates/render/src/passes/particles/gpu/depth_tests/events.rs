@@ -4,8 +4,10 @@
 use glam::{IVec3, Quat, Vec3};
 
 use super::{falling, rig, Rig};
+use crate::{RenderView, OFFSCREEN_FORMAT};
 use rusty_components::CollisionResponse::Bounce;
 use rusty_core::settings::render_scale::RenderScale;
+use rusty_scene::Scene;
 
 const FROM: Vec3 = Vec3::new(0.0, 2.0, 0.0);
 
@@ -90,6 +92,22 @@ fn gpu_a_capture_between_two_frames_spends_no_colliding_ticks() {
     let Some(mut r) = above() else {
         return;
     };
+    r.tick(12);
+    (r.r.render_capture_face(&mut r.view, &r.scene, &r.camera)).send();
+    r.render();
+    let y = r.particle().1.y;
+    assert!(y > -0.02, "{y}");
+}
+
+#[test]
+fn gpu_a_capture_after_another_scenes_frame_spends_no_colliding_ticks() {
+    let Some(mut r) = above() else {
+        return;
+    };
+    // As the editor's Preview tab does: the same renderer draws a scene with no emitter.
+    let mut other = RenderView::offscreen(&r.r.device, OFFSCREEN_FORMAT, 64, 64);
+    let out = other.color_target_view().expect("a target");
+    (r.r).render(&mut other, &Scene::new(), &r.camera, &out, false);
     r.tick(12);
     (r.r.render_capture_face(&mut r.view, &r.scene, &r.camera)).send();
     r.render();

@@ -6,6 +6,7 @@ use std::cell::Cell;
 use super::FrameCtx;
 use crate::draw::stack::StackPass;
 use crate::lod::LodSelection;
+use crate::passes::particles::gpu::depth::collides;
 use crate::postfx::effects::{ssr, surface_cache, taa};
 use crate::postfx::params::borrow_post_source;
 use crate::{build_camera_stack, RenderSwitch, RenderView, Renderer};
@@ -93,7 +94,7 @@ pub(super) fn particles(r: &mut Renderer, view: &mut RenderView, ctx: &mut Frame
     if !ctx.capture {
         let depth = r.take_particle_depth(view, ctx.scene, ctx.screen.base_id);
         r.step_gpu_particles(ctx.scene, depth);
-    } else if !r.particle_renderer.gpu.colliding {
+    } else if !collides(ctx.scene) {
         // With no depth, it must not spend a colliding emitter's ticks.
         r.step_gpu_particles(ctx.scene, None);
     }

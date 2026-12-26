@@ -3,6 +3,7 @@
 
 mod events;
 mod hits;
+mod ortho;
 
 use glam::{Quat, Vec3};
 

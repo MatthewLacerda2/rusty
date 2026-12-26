@@ -113,7 +113,7 @@ pub(crate) fn none(device: &wgpu::Device, layout: &wgpu::BindGroupLayout) -> wgp
     target(device, layout, size).group
 }
 
-fn collides(scene: &Scene) -> bool {
+pub(crate) fn collides(scene: &Scene) -> bool {
     scene.world.ids_with_particles().into_iter().any(|id| {
         scene.world.particles(id).is_some_and(|e| {
             e.on_gpu() && e.runtime.initialized && e.collision != CollisionResponse::None
@@ -131,7 +131,6 @@ impl Renderer {
         base: Option<u32>,
     ) -> Option<wgpu::BindGroup> {
         let wanted = collides(scene);
-        self.particle_renderer.gpu.colliding = wanted;
         if !wanted {
             view.particle_depth = None;
             return None;

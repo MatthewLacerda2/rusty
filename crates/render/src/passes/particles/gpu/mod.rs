@@ -40,8 +40,6 @@ pub(crate) struct GpuParticles {
     step: LazyCompute,
     pub(crate) depth_layout: wgpu::BindGroupLayout,
     no_depth: wgpu::BindGroup,
-    /// At the last screen step: a capture then leaves the ticks alone.
-    pub(crate) colliding: bool,
     pub(crate) emitters: HashMap<(SceneId, u32), EmitterBuffers>,
 }
 
@@ -77,7 +75,6 @@ impl GpuParticles {
             step: pipeline("cs_step"),
             no_depth: depth::none(device, &depth_layout),
             depth_layout,
-            colliding: false,
             emitters: HashMap::new(),
         }
     }

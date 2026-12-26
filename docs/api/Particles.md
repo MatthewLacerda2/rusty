@@ -174,6 +174,10 @@ camera draws.
   something falls on, and there is no collision in a view's first frame, or the
   frame after a resize, a camera switch, `Camera.ResetHistory`, Play, Stop or a
   scene load. A change of render scale and a floating-origin shift keep it.
+- A view keeps the depth only while a colliding `"Gpu"` emitter is in Play, emitting or
+  not. So one that starts when there was none (an impact burst spawned on a hit) has no
+  collision in the first frame that draws it, and a spark born just above a floor can end
+  that frame below it and fall through. A colliding emitter already in the scene avoids it.
 - `"Die"` stops drawing the particle, which `GetCount` still counts until its
   lifetime ends: the sim never reads the GPU, so the count stays exact and the
   same on every machine. The `death` and `collision` sub-emitters never fire.
