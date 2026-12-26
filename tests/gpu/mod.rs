@@ -33,6 +33,7 @@ mod harness_size_screenshot;
 mod hdr_overflow_screenshot;
 mod height_map;
 mod instancing_budget;
+mod kept_shadows_lifecycle;
 mod lightmap_formats_screenshot;
 mod lightmap_screenshot;
 mod linear_data_maps_screenshot;

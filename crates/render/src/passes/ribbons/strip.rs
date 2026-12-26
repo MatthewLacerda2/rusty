@@ -36,74 +36,90 @@ impl RibbonVertex {
 /// Metres: closer points merge, since a zero-length segment has no direction.
 const MERGE: f32 = 1e-5;
 
+/// One strip's working lists, kept from strip to strip.
+#[derive(Default)]
+pub(crate) struct Line {
+    points: Vec<Vec3>,
+    /// The length of the line up to each point.
+    lengths: Vec<f32>,
+}
+
+impl Line {
+    fn merge(&mut self, points: impl IntoIterator<Item = Vec3>) {
+        self.points.clear();
+        self.lengths.clear();
+        let mut length = 0.0;
+        for p in points.into_iter().filter(|p| p.is_finite()) {
+            if let Some(&last) = self.points.last() {
+                let step = last.distance(p);
+                if step <= MERGE {
+                    continue;
+                }
+                length += step;
+            }
+            self.points.push(p);
+            self.lengths.push(length);
+        }
+    }
+
+    fn close(&mut self) {
+        let (first, last) = (self.points[0], self.points[self.points.len() - 1]);
+        let length = self.lengths[self.lengths.len() - 1];
+        self.lengths.push(length + last.distance(first));
+        self.points.push(first);
+    }
+}
+
 /// `points` in world space. Returns the indices added: 0 when under two distinct points remain.
 pub(crate) fn build(
-    points: &[Vec3],
+    points: impl IntoIterator<Item = Vec3>,
     looping: bool,
     style: &RibbonStyle,
+    line: &mut Line,
     vertices: &mut Vec<RibbonVertex>,
     indices: &mut Vec<u32>,
 ) -> u32 {
-    let mut line = merged(points);
-    if line.len() < 2 {
+    line.merge(points);
+    if line.points.len() < 2 {
         return 0;
     }
-    let closed = looping && line.len() > 2;
+    let closed = looping && line.points.len() > 2;
     if closed {
-        line.push(line[0]);
+        line.close();
     }
-    let lengths = cumulative(&line);
+    let (points, lengths) = (&line.points[..], &line.lengths[..]);
     let total = lengths[lengths.len() - 1];
     let base = vertices.len() as u32;
-    for (i, &center) in line.iter().enumerate() {
-        let t = if total > 0.0 { lengths[i] / total } else { 0.0 };
+    vertices.reserve(2 * points.len());
+    for (i, (&center, &length)) in points.iter().zip(lengths).enumerate() {
+        let t = if total > 0.0 { length / total } else { 0.0 };
         let u = match style.texture_mode {
             TextureMode::Stretch => t,
-            TextureMode::Tile => lengths[i],
+            TextureMode::Tile => length,
         };
-        let tangent = tangent_at(&line, i, closed);
-        for side in [-1.0, 1.0] {
-            vertices.push(RibbonVertex {
-                center: center.to_array(),
-                side,
-                tangent: tangent.to_array(),
-                width: style.width.evaluate(t),
-                color: style.color.evaluate(t),
-                u,
-            });
-        }
+        let vertex = RibbonVertex {
+            center: center.to_array(),
+            side: -1.0,
+            tangent: tangent_at(points, i, closed).to_array(),
+            width: style.width.evaluate(t),
+            color: style.color.evaluate(t),
+            u,
+        };
+        vertices.extend_from_slice(&[
+            vertex,
+            RibbonVertex {
+                side: 1.0,
+                ..vertex
+            },
+        ]);
     }
-    let segments = line.len() as u32 - 1;
+    let segments = points.len() as u32 - 1;
+    indices.reserve(6 * segments as usize);
     for s in 0..segments {
-        let (a, b, c, d) = (
-            base + 2 * s,
-            base + 2 * s + 1,
-            base + 2 * s + 2,
-            base + 2 * s + 3,
-        );
-        indices.extend_from_slice(&[a, b, c, b, d, c]);
+        let a = base + 2 * s;
+        indices.extend_from_slice(&[a, a + 1, a + 2, a + 1, a + 3, a + 2]);
     }
     segments * 6
-}
-
-fn merged(points: &[Vec3]) -> Vec<Vec3> {
-    let mut out: Vec<Vec3> = Vec::with_capacity(points.len());
-    for &p in points.iter().filter(|p| p.is_finite()) {
-        if out.last().is_none_or(|last| last.distance(p) > MERGE) {
-            out.push(p);
-        }
-    }
-    out
-}
-
-fn cumulative(line: &[Vec3]) -> Vec<f32> {
-    let mut acc = 0.0;
-    let mut out = vec![0.0];
-    for pair in line.windows(2) {
-        acc += pair[0].distance(pair[1]);
-        out.push(acc);
-    }
-    out
 }
 
 fn tangent_at(line: &[Vec3], i: usize, closed: bool) -> Vec3 {

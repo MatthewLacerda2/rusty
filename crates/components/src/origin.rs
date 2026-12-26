@@ -109,6 +109,7 @@ impl ParticleEmitterComponent {
         if self.simulation_space == SimulationSpace::World {
             runtime.gpu.shift(by);
         }
+        runtime.trails.carry(|p| p + by);
         runtime.shifted += by;
         runtime.revision = runtime.revision.wrapping_add(1);
     }

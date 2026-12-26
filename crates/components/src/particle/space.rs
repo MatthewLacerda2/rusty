@@ -62,6 +62,7 @@ impl ParticleEmitterComponent {
                 p.velocity = delta.transform_vector3(p.velocity);
                 p.turn = (turn * p.turn).normalize();
             }
+            runtime.trails.carry(|p| delta.transform_point3(p));
         }
         runtime.anchor = Some(frame);
         runtime.base.get_or_insert(frame);

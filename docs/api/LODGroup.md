@@ -21,15 +21,17 @@ threshold to `0` to never cull.
 - **Which level is shown is decided by the renderer, per camera, each frame, and is
   not readable from scripts** — the simulation never depends on it (determinism).
   Stacked cameras each pick their own level. Shadows follow the main camera's
-  choice, so a shadow never shows a different level than its caster; static casters
-  are baked at LOD0 (the bake is cached across frames), and the light probes see the
+  choice; static casters are baked at LOD0 (the bake is cached across frames) unless
+  the group has a small-object cull (below), and the light probes see the
   finest level with a static mesh ([`Probe`](Probe.md)). The lightmaps' rays meet every
   static level but a coarser one that receives light from the probes. `Debug.Stats()` reports how
   many renderers a frame hid as `lod_hidden_entities`.
 - A renderer's own small-object cull ([`Mesh`](Mesh.md): max draw distance, min
   screen size, measured the same way) still applies to the level shown, whichever
-  culls first. When any renderer of the group sets one, the whole group leaves the
-  static shadow bake and casts per frame at the level the camera shows.
+  culls first. When any renderer of the group sets one, the whole group
+  casts at the level the main camera shows. Static ones still cost the sun's shadows
+  nothing while they stand still at one level: the cached cascades hold them, and only the
+  patch around one that changes level is drawn again.
 
 **Fading between levels** (Unity's *Fade Mode*). With `SetFadeMode(id, "CrossFade")` a level
 does not swap for the next at once: over the last part of its range both are drawn, each
@@ -51,8 +53,8 @@ keeping the pixels the other drops, in a dithered pattern. The default, `"None"`
 - **It costs both levels inside the band**, in the view and in the shadows, so keep widths
   small where many groups stand at one distance. The band goes by distance, not time: a
   camera that stops inside it goes on drawing both.
-- A renderer both levels list is drawn whole. A per-frame shadow fades with its caster; the
-  baked shadow of a static caster stays LOD0's. Reflection probe captures and light bakes
+- A renderer both levels list is drawn whole. A shadow that follows the camera's levels
+  fades with its caster, and casts every frame inside the band; one baked at LOD0 stays so. Reflection probe captures and light bakes
   never fade: they take the one level its threshold picks.
 
 **A picture as the last level.** Far away a whole tree can be one flat picture of itself:

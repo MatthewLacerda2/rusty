@@ -113,3 +113,17 @@ fn old_defaults_keep_the_linear_fade() {
     );
     assert_eq!(e.drag.evaluate(0.5), 0.0);
 }
+
+#[test]
+fn a_scene_without_the_optional_modules_loads_their_defaults() {
+    let want = ParticleEmitterComponent::default();
+    let mut object = serde_json::to_value(&want).unwrap();
+    for key in ["forces", "trails", "lights", "depth_collision"] {
+        object.as_object_mut().unwrap().remove(key).expect(key);
+    }
+    let got: ParticleEmitterComponent = serde_json::from_value(object).expect("loads");
+    assert_eq!(got.forces, want.forces);
+    assert_eq!(got.trails, want.trails);
+    assert_eq!(got.lights, want.lights);
+    assert_eq!(got.depth_collision, want.depth_collision);
+}

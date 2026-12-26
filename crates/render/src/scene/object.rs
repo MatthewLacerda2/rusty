@@ -7,7 +7,7 @@ use crate::draw::uniforms::solid_object;
 use crate::frustum::transform_aabb;
 use crate::gpu::pipelines::Facing;
 use crate::passes::shadows::{
-    depth_only, moves, shadow_runs, slot_clip, CasterClip, ObjectCasting, ShadowRun,
+    casts_still, depth_only, moves, shadow_runs, slot_clip, CasterClip, ObjectCasting, ShadowRun,
 };
 use crate::render_texture::is_render_texture;
 use crate::{MeshId, Renderer, SmallLimits};
@@ -40,6 +40,8 @@ pub(crate) struct RenderObject {
     pub active: bool,
     pub cast: ShadowCasting,
     pub moving: bool,
+    /// Its shadow reads no clock.
+    pub casts_still: bool,
     /// How far to the side its shader may lean a vertex, per metre above the object's origin.
     pub lean: f32,
     pub casting: ObjectCasting,
@@ -121,6 +123,7 @@ impl Renderer {
         let slot = slot.unwrap_or_else(|| self.retained.objects.alloc());
         let mesh_id = MeshId::from_mesh(&mesh);
         let handle = self.retained.meshes.intern(&mesh_id);
+        let (moving, casts_still) = self.moves(scene, id);
         let model = self.draw_poses.world(scene, id);
         let gpu = self.gpu_meshes.get(&mesh_id);
         let runs = gpu.map_or_else(Vec::new, |g| g.runs(&mesh, world.material(id).as_deref()));
@@ -138,7 +141,8 @@ impl Renderer {
             shown: active && mesh.cast_shadows.is_visible(),
             active,
             cast: mesh.cast_shadows,
-            moving: self.moves(scene, id),
+            moving,
+            casts_still,
             lean: self.lean(scene, id),
             casting: ObjectCasting::of(scene, id, &mesh),
             is_static: world.is_static(id),
@@ -190,16 +194,16 @@ impl Renderer {
         });
     }
 
-    fn moves(&mut self, scene: &Scene, id: u32) -> bool {
+    fn moves(&mut self, scene: &Scene, id: u32) -> (bool, bool) {
         let count = scene.world.material(id).map_or(0, |m| m.materials.len());
-        (0..count).any(|slot| {
-            let Some((_, asset)) = scene.material_entry_at(id, slot) else {
-                return false;
-            };
+        let slots = (0..count).filter_map(|slot| {
+            let (_, asset) = scene.material_entry_at(id, slot)?;
             let shader = asset.shader.as_deref();
             let pipeline = self.surface_shaders.pipeline_id(&self.device, shader);
-            moves(&self.surface_shaders, pipeline)
-        })
+            let surfaces = &self.surface_shaders;
+            Some((moves(surfaces, pipeline), casts_still(surfaces, pipeline)))
+        });
+        slots.fold((false, true), |a, b| (a.0 || b.0, a.1 && b.1))
     }
 
     /// Rounded up to a power of two, so a wind rising frame by frame re-derives its plants only

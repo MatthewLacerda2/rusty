@@ -193,25 +193,26 @@ with both set, whichever culls first.
   that camera culls casts nothing, and one it draws keeps its shadow, so the shadow
   never pops on its own. Another camera (a stacked one, a render-texture CCTV
   screen) has its own verdict for the prop but shares those shadows, so it can
-  show a prop the main camera culled, with no shadow under it. A mesh with either
-  setting is never baked into the cached static shadows (the sun's static
-  cascades, a light's static atlas tiles): it casts from the per-frame shadow pass
-  even when Static, so its shadow can follow the camera. Turning a setting on or
-  off re-bakes them. A `ShadowsOnly` mesh (no camera draws it,
+  show a prop the main camera culled, with no shadow under it. A Static
+  mesh with either setting is kept in the sun's cached cascades while the main
+  camera shows it, and the patch it stands in is drawn again on the frame that
+  camera's verdict changes. A lamp's cached atlas tiles never hold it: there it
+  casts every frame. Turning a setting on or off re-bakes both. A `ShadowsOnly` mesh (no camera draws it,
   [`Light`](Light.md#cast-shadows)) is measured the same way for its shadow.
 - **LODGroup.** A level its group hides is skipped before this test; a level the
   group shows is still culled by its own renderer's settings, whichever culls
   first. When any renderer of a group sets either, **every** renderer of that
-  group leaves the static shadow bake, Static or not: the bake draws a group at
-  LOD0 only, so a group split between the bake and the per-frame pass would leave
+  group casts at the level the main camera shows, Static or not: other Static
+  groups are baked at LOD0 only, so a group split between the two would leave
   a level with no shadow, or with two.
 - **Bakes see everything.** Light-probe, reflection-probe and lightmap captures
   cull nothing by these settings: a probe on the far side of a prop still sees it.
 - **The cost.** The test runs only on meshes the frustum kept: a branch with both
   settings off, a distance and a division with one on, nothing for what the
   frustum culled. A culled mesh is never drawn, in a camera view or a shadow map,
-  but the shadow pass still gathers it each frame to test it (its material runs
-  and one entry per run; a skinned one uploads no bone palette). A prop pops in
+  but a shadow pass still gathers it each frame to test it (its material runs
+  and one entry per run; a skinned one uploads no bone palette), except a Static
+  one under the sun, tested by a distance when the camera moves. A prop pops in
   and out at the threshold; there is no fade.
 
 `Debug.Stats()` counts it per frame ([`Debug`](Debug.md)): `cull_tested`,

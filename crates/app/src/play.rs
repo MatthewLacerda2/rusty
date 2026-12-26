@@ -78,6 +78,10 @@ pub(super) fn register(app: &mut App) {
             Stage::FixedUpdate,
             super::systems::particles::carry_local_particles,
         )
+        .add_system(
+            Stage::FixedUpdate,
+            super::systems::particles::record_particle_trails,
+        )
         .add_system(Stage::FixedUpdate, super::systems::trails::tick_trails)
         .add_system(Stage::FixedUpdate, stream_world)
         .add_system(Stage::FixedUpdate, apply_destroys)

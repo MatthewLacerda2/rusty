@@ -3,6 +3,7 @@ use glam::camera::rh::view::look_to_mat4;
 use glam::{Mat4, Vec3};
 
 use super::super::fixture::{yard, RES};
+use super::super::{Casts, Near};
 use crate::Renderer;
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::Scene;
@@ -15,7 +16,8 @@ fn at(x: f32) -> Mat4 {
 fn near(r: &mut Renderer, scene: &Scene, x: f32, baked: bool) -> Vec<u32> {
     r.extract_scene(scene);
     let kept = r.retained.scene(scene.id()).expect("extracted");
-    let near = kept.casters_near(&[at(x)], baked, |_| false);
+    let from = if baked { Near::Statics } else { Near::PerFrame };
+    let near = kept.casters_near(&[at(x)], from, |_| false);
     near.iter().map(|&(id, _)| id).collect()
 }
 
@@ -95,4 +97,35 @@ fn gpu_past_the_strays_limit_the_bvh_is_rebuilt_where_they_are() {
         .iter()
         .all(|id| all.iter().position(|a| a == id).unwrap() % 2 == 0));
     assert!(!row.is_empty(), "the row's casters near x = 0");
+}
+
+#[test]
+fn gpu_a_static_that_follows_the_camera_casts_each_frame_when_its_look_may_change() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+        return;
+    };
+    let mut scene = yard(1);
+    let id = scene.world.ids_with_mesh()[0];
+    scene.world.set_static(id, true);
+    r.extract_scene(&scene);
+    let kept = r.retained.scene(scene.id()).expect("extracted");
+    let object = kept.object(id).unwrap();
+    let casts = |edit: fn(&mut crate::scene::RenderObject)| {
+        let mut object = object.clone();
+        edit(&mut object);
+        kept.casts(id, &object)
+    };
+    assert_eq!(casts(|_| {}), Casts::Baked);
+    assert_eq!(casts(|o| o.moving = true), Casts::ByView);
+    assert_eq!(
+        casts(|o| (o.moving, o.casts_still) = (true, false)),
+        Casts::EachFrame
+    );
+    let screen =
+        |o: &mut crate::scene::RenderObject| (o.moving, o.reads_render_texture) = (true, true);
+    assert_eq!(casts(screen), Casts::EachFrame);
+    assert_eq!(
+        casts(|o| (o.moving, o.palette) = (true, true)),
+        Casts::Posed
+    );
 }

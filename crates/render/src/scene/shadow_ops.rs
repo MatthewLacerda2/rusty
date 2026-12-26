@@ -3,7 +3,8 @@ use glam::camera::rh::view::look_to_mat4;
 use glam::{Mat4, Vec3};
 use proptest::prelude::*;
 
-use super::RenderScene;
+use super::{Casts, Near, RenderScene};
+use crate::lod::Groups;
 use crate::passes::shadows::{statics_key, UnbakedCasters};
 use crate::{Frustum, Renderer};
 use rusty_components::{LodGroupComponent, RenderMode, ShadowCasting};
@@ -72,6 +73,9 @@ pub(super) fn kept_equals_fresh(r: &Renderer, scene: &Scene) -> Result<(), Strin
     if key != fresh {
         return Err(format!("statics key {key:?}, from scratch {fresh:?}"));
     }
+    if !kept.lod_groups.lists_as(&Groups::of(scene)) {
+        return Err("the kept LOD groups differ".into());
+    }
     if kept.unbaked != UnbakedCasters::of(scene) {
         return Err("the unbaked renderers differ".into());
     }
@@ -87,7 +91,8 @@ fn gathers_what_a_walk_keeps(kept: &RenderScene) -> Result<(), String> {
     }
     let walk: Vec<u32> = kept.objects().map(|(id, _)| id).collect();
     for (view, baked) in views.into_iter().flat_map(|v| [(v, true), (v, false)]) {
-        let near = kept.casters_near(&[view], baked, |_| false);
+        let from = if baked { Near::Statics } else { Near::PerFrame };
+        let near = kept.casters_near(&[view], from, |_| false);
         let near: Vec<u32> = near.iter().map(|&(id, _)| id).collect();
         let ordered: Vec<u32> = walk
             .iter()
@@ -106,7 +111,7 @@ fn gathers_what_a_walk_keeps(kept: &RenderScene) -> Result<(), String> {
             }
             // A pose may stand anywhere; the rest of a frame's casters only where they are seen.
             false => {
-                let every_frame = o.moving || kept.unbaked.holds(id, o.casting.culls_small());
+                let every_frame = kept.casts(id, o) != Casts::Baked;
                 let meets = |(lo, hi)| frustum.intersects_aabb(lo, hi);
                 !o.is_static || (every_frame && (o.palette || o.bounds.is_none_or(meets)))
             }

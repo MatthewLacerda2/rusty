@@ -3,6 +3,7 @@ mod forces;
 mod lights;
 mod render;
 mod simulation;
+mod trails;
 
 pub use depth_collision::*;
 pub use forces::*;
@@ -10,6 +11,7 @@ pub use lights::*;
 pub use render::*;
 use simulation::Dishonoured;
 pub use simulation::{commit, draft, gpu_warnings, set_simulation, switch_simulation};
+pub use trails::set_trails;
 
 use glam::Vec3;
 

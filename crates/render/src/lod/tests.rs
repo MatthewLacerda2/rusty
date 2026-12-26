@@ -1,7 +1,7 @@
 use glam::Vec3;
 
 use super::*;
-use rusty_components::LodLevel;
+use rusty_components::{LodGroupComponent, LodLevel};
 use rusty_scene::view_mode::ViewMode;
 
 pub(super) fn scene_with_group(distance: f32) -> (Scene, u32) {
@@ -86,7 +86,10 @@ fn a_renderer_shared_with_the_shown_level_stays_visible() {
 #[test]
 fn the_static_bake_and_inactive_groups() {
     let (mut scene, group) = scene_with_group(100.0);
-    assert_eq!(hidden(&LodSelection::finest(&scene)), vec![102, 103]);
+    assert_eq!(
+        hidden(&LodSelection::finest(&Groups::of(&scene))),
+        vec![102, 103]
+    );
     scene.world.set_active(group, false);
     let sel = LodSelection::for_camera(&scene, &camera());
     assert!(hidden(&sel).is_empty(), "an inactive group hides nothing");
@@ -113,9 +116,9 @@ fn an_orthographic_view_uses_the_held_half_height() {
 #[test]
 fn levels_are_kept_only_under_lod_level() {
     let (scene, _) = scene_with_group(5.0);
-    let shaded = LodSelection::for_view(&scene, &camera(), ViewMode::SHADED, true);
+    let shaded = LodSelection::for_view(&Groups::of(&scene), &camera(), ViewMode::SHADED, true);
     assert_eq!(shaded.level(102), None, "Shaded keeps no levels");
-    let tracked = LodSelection::for_view(&scene, &camera(), ViewMode::LOD_LEVEL, true);
+    let tracked = LodSelection::for_view(&Groups::of(&scene), &camera(), ViewMode::LOD_LEVEL, true);
     assert_eq!(tracked.level(101), None, "LOD0 is not shown at 5 m");
     assert_eq!(tracked.level(102), Some(1), "LOD1 is shown at 5 m");
     assert_eq!(tracked.level(999), None, "a mesh in no group");
@@ -128,7 +131,7 @@ fn a_renderer_listed_in_two_levels_takes_the_shown_one() {
     scene.world.lod_group_mut(group).unwrap().levels[2]
         .renderers
         .push(102);
-    let sel = LodSelection::for_view(&scene, &camera(), ViewMode::LOD_LEVEL, true);
+    let sel = LodSelection::for_view(&Groups::of(&scene), &camera(), ViewMode::LOD_LEVEL, true);
     assert_eq!(sel.level(102), Some(1), "shown in LOD1, so LOD1");
     assert!(!sel.hides(102));
 }

@@ -16,7 +16,6 @@ use crate::gpu::groups;
 use crate::gpu::material_cache::MaterialCache;
 use crate::gpu::pipelines::surface::SurfaceShaders;
 use crate::gpu::pipelines::winding::Facing;
-use crate::lod::LodSelection;
 use crate::scene::{MaterialRecords, MeshHandle, MeshHandles, RenderScene};
 use crate::{GpuMesh, MeshId, SmallObjectCull};
 pub(super) use buffer::CasterBuffer;
@@ -29,7 +28,7 @@ use runs::batch_casters;
 pub(crate) use runs::{shadow_runs, ShadowRun};
 use rusty_components::RenderFace;
 use rusty_scene::Scene;
-pub(super) use sweep::Sweep;
+pub(super) use sweep::{Gather, Sweep};
 
 /// Its material's render face, as Unity's ShadowCaster pass culls by `_Cull`.
 pub(super) fn caster_facing(world: Mat4, two_sided: bool, face: RenderFace) -> Facing {
@@ -88,8 +87,7 @@ impl ShadowRenderer {
     pub(super) fn prepare_casters(
         &mut self,
         frame: &CasterFrame,
-        lod: &LodSelection,
-        sweep: Sweep,
+        gather: Gather,
         volumes: &[LightVolume],
     ) -> Vec<Vec<CasterBatch>> {
         frame.timer.lap("shadows");
@@ -97,11 +95,12 @@ impl ShadowRenderer {
         let views: Vec<Mat4> = volumes.iter().map(|v| v.view_proj).collect();
         let (candidates, joints) = match self.index_casters {
             true => {
-                let hides = |id| lod.hides(id);
-                let near = frame.objects.casters_near(&views, sweep.baked(), hides);
-                self.collect_casters(frame, lod, sweep, near)
+                // A static sweep draws the baked of a level the camera may hide.
+                let hides = |id| !gather.sweep.baked() && gather.lod.hides(id);
+                let near = frame.objects.casters_near(&views, gather.near(), hides);
+                self.collect_casters(frame, &gather, near)
             }
-            false => self.collect_casters(frame, lod, sweep, frame.objects.objects()),
+            false => self.collect_casters(frame, &gather, frame.objects.objects()),
         };
         let (walls, pvs) = (frame.objects.walls(), &frame.objects.occlusion);
         let index = self.index_casters.then(|| frame.objects.caster_index());
@@ -124,7 +123,7 @@ impl ShadowRenderer {
         }
         self.culls.gather_us += start.elapsed().as_micros() as u64;
         frame.timer.lap("shadow_gather");
-        let buffer = match sweep {
+        let buffer = match gather.sweep {
             Sweep::Static => &mut self.static_casters,
             Sweep::Dynamic => &mut self.dynamic_casters,
             Sweep::AtlasStatic => &mut self.atlas.static_casters,

@@ -22,6 +22,9 @@ rusty_core::named_enum! {
         StaticDraws = "static draws",
         Occlusion = "occlusion binding",
         FogLamps = "baked fog lamps",
+        LodGroups = "LOD groups",
+        LodPick = "LOD pick of shadows",
+        KeptCasters = "casters by view",
     }
 }
 

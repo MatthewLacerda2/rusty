@@ -52,6 +52,7 @@ struct Slot {
     pipelines: Option<Arc<SurfacePipelines>>,
     params: ParamLayout,
     animated: bool,
+    casts_still: bool,
     stale: bool,
 }
 
@@ -110,6 +111,7 @@ impl SurfaceShaders {
             pipelines: None,
             params: ParamLayout::default(),
             animated: false,
+            casts_still: false,
             stale: true,
         });
         self.index.insert(name.to_owned(), self.slots.len() - 1);
@@ -143,6 +145,11 @@ impl SurfaceShaders {
         slot.is_some_and(|s| s.animated)
     }
 
+    pub(crate) fn casts_still(&self, id: usize) -> bool {
+        let slot = id.checked_sub(1).and_then(|i| self.slots.get(i));
+        slot.is_some_and(|s| s.casts_still)
+    }
+
     #[cfg(all(test, feature = "dev"))]
     pub(crate) fn overdraw_counted(&self, id: usize) -> Option<bool> {
         self.get(id).map(|p| p.overdraw.is_some())
@@ -168,10 +175,12 @@ impl SurfaceShaders {
                 );
             })
             .ok();
-        (slot.pipelines, slot.params, slot.animated) = match built {
-            Some((pipelines, params, animated)) => (Some(Arc::new(pipelines)), params, animated),
-            None => (None, ParamLayout::default(), false),
+        let (pipelines, params, clock) = match built {
+            Some((pipelines, params, clock)) => (Some(Arc::new(pipelines)), params, clock),
+            None => (None, ParamLayout::default(), [false; 2]),
         };
+        (slot.pipelines, slot.params) = (pipelines, params);
+        [slot.animated, slot.casts_still] = clock;
         slot.stale = false;
     }
 }

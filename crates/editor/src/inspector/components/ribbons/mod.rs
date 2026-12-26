@@ -11,7 +11,7 @@ use rusty_core::curve::{Curve, Gradient};
 use rusty_edit::authoring::ribbon as ribbon_ops;
 
 /// One edit the Style section made, applied through the shared ribbon ops.
-enum StyleEdit {
+pub(super) enum StyleEdit {
     Width(Curve),
     Color(Gradient),
     Texture(String),
@@ -20,7 +20,7 @@ enum StyleEdit {
 }
 
 impl StyleEdit {
-    fn apply(self, s: &mut RibbonStyle) {
+    pub(super) fn apply(self, s: &mut RibbonStyle) {
         match self {
             Self::Width(c) => ribbon_ops::set_width(s, c),
             Self::Color(g) => ribbon_ops::set_color(s, g),
@@ -32,7 +32,7 @@ impl StyleEdit {
 }
 
 /// The Style section; returns the edit made this frame, if any.
-fn draw_style(ui: &mut egui::Ui, s: &RibbonStyle) -> Option<StyleEdit> {
+pub(super) fn draw_style(ui: &mut egui::Ui, s: &RibbonStyle) -> Option<StyleEdit> {
     ui.separator();
     ui.label("Style (0 = start, 1 = end)");
     let mut edit = None;

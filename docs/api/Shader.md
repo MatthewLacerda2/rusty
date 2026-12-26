@@ -435,9 +435,11 @@ Material.SetShader(pool, "pool_water")
 Material.SetShaderParam(pool, "vertex_waves.amplitude", 0.05)   -- live, no re-bake
 ```
 
-A **Static** moving surface still casts a moving shadow: a variant that moves its
-vertices is drawn in the dynamic shadow sweep every frame, as a cutting one is,
-never frozen into the cached static map. What a bake captures stays as modelled:
+A **Static** moving surface still casts a moving shadow: a variant whose shadow follows
+the clock (`plant_sway`, `vertex_waves`, a cut with `uv_scroll`) is drawn in the dynamic
+shadow sweep every frame, never frozen into the cached static map. One that cuts or turns
+without it (`dissolve`, `impostor`) is kept in the sun's cached cascades and drawn again when
+its material changes; a lamp's shadows draw it every frame. What a bake captures stays as modelled:
 the lightmap baker sees the flat mesh, and a reflection probe captures the surface
 at the moment it was baked. It is drawing only: colliders, raycasts and scripts see the
 mesh where it was modelled. Culling, a camera's and a light's, widens a `plant_sway`
