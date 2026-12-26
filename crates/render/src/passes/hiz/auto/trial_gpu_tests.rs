@@ -77,3 +77,26 @@ fn gpu_a_trial_judges_the_view_and_not_what_was_seen_long_before() {
     let on = [CullWhy::Trial, CullWhy::HidesEnough];
     assert_eq!([whys[0], whys[3]], on, "{whys:?}");
 }
+
+/// A glance away leaves a read in flight, which the trial on the way back must not wait for.
+#[test]
+fn gpu_a_glance_away_costs_a_culling_camera_one_trial() {
+    let Some(mut r) = auto_or_skip() else {
+        return;
+    };
+    let (scene, mut view) = (plain(true), offscreen(&r));
+    let mut look = |yaw: f32, frames: usize| -> Vec<_> {
+        let mut frame = || {
+            shot(&mut r, &mut view, &scene, &eye(yaw));
+            why(&r)
+        };
+        (0..frames).map(|_| frame()).collect()
+    };
+    for held in 8..11 {
+        assert_eq!(look(0.0, held).last(), Some(&CullWhy::HidesEnough));
+        assert_eq!(look(180.0, 2)[1], CullWhy::FewTriangles);
+        let whys = look(0.0, 6);
+        assert_eq!(whys[1], CullWhy::Trial, "{whys:?}");
+        assert_eq!(whys[4..], [CullWhy::HidesEnough; 2], "{whys:?}");
+    }
+}

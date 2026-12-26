@@ -8,15 +8,15 @@ use rusty_scene::Scene;
 
 const M: u64 = 1_000_000;
 
-struct Camera {
-    auto: AutoCull,
+pub(super) struct Camera {
+    pub(super) auto: AutoCull,
     key: HistoryKey,
     /// Of the frame whose read is in flight.
     kept: Option<u64>,
 }
 
 impl Camera {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             auto: AutoCull::default(),
             key: HistoryKey::new(&Scene::new(), None),
@@ -29,7 +29,7 @@ impl Camera {
         self.with(x, (whole, kept), true)
     }
 
-    fn with(&mut self, x: f32, (whole, kept): (u64, u64), enough: bool) -> CullWhy {
+    pub(super) fn with(&mut self, x: f32, (whole, kept): (u64, u64), enough: bool) -> CullWhy {
         if self.auto.arrive(self.key) {
             self.kept = None;
         } else if self.auto.answers() {
@@ -41,7 +41,7 @@ impl Camera {
         }
         let eye = Mat4::from_translation(Vec3::X * x);
         let why = self.auto.choose(eye, PAYS);
-        if why.culls() && self.kept.is_none() {
+        if why == CullWhy::Trial || (why.culls() && self.kept.is_none()) {
             self.auto.ask(whole);
             self.kept = Some(kept);
         }
@@ -50,16 +50,16 @@ impl Camera {
         why
     }
 
-    fn walk(&mut self, frames: u32, view: (u64, u64)) -> Vec<CullWhy> {
+    pub(super) fn walk(&mut self, frames: u32, view: (u64, u64)) -> Vec<CullWhy> {
         (0..frames).map(|k| self.frame(k as f32, view)).collect()
     }
 }
 
-fn culled(whys: &[CullWhy]) -> usize {
+pub(super) fn culled(whys: &[CullWhy]) -> usize {
     whys.iter().filter(|w| w.culls()).count()
 }
 
-const CITY: (u64, u64) = (6_630_000, 1_310_000);
+pub(super) const CITY: (u64, u64) = (6_630_000, 1_310_000);
 
 #[test]
 fn a_city_tries_the_cull_on_its_second_frame_and_keeps_it() {

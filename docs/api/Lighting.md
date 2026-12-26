@@ -1243,7 +1243,8 @@ is wholly behind depth the camera drew this frame.
     camera or a cut (`Camera.ResetHistory`), then at most every 120 frames, and only once the
     view or the triangles in it have changed since the last trial. A camera with under 1.5
     million triangles to draw, or under 32 mesh entities' draws, never tries. A cut leaves a
-    cull that is on as it is.
+    cull that is on as it is. One turned off for having too little in view (a glance at the
+    sky) had no trial fail, so it tries again on the second frame with enough in view, without the wait.
   - **It reads counts, never time.** A frame's counts are read exactly three frames after it, so
     the same frames cull on a slow and a fast machine, and in two runs of one path.
   - **A switch changes no pixel**: on the frame it happens as on every other, the image is the

@@ -87,7 +87,7 @@ impl AutoCull {
         let saved = whole.saturating_sub(drawn.last + drawn.depth);
         self.saved = Some(saved);
         match self.on {
-            true if saved < pays.stay_on => self.turn_off(whole),
+            true if saved < pays.stay_on => self.turn_off(Some((self.eye, whole))),
             true => {}
             false => self.on = saved >= pays.turn_on,
         }
@@ -107,7 +107,7 @@ impl AutoCull {
         };
         if let Some(why) = few {
             if self.on {
-                self.turn_off(load.triangles);
+                self.turn_off(None);
             }
             return why;
         }
@@ -133,9 +133,9 @@ impl AutoCull {
         }
     }
 
-    fn turn_off(&mut self, triangles: u64) {
+    fn turn_off(&mut self, failed_in: Option<(Mat4, u64)>) {
         (self.on, self.asked) = (false, None);
-        (self.tried, self.since) = (Some((self.eye, triangles)), 0);
+        (self.tried, self.since) = (failed_in, 0);
     }
 }
 
@@ -150,6 +150,8 @@ pub(super) fn whole(batches: &OpaqueBatches, prepass: bool) -> u64 {
 
 #[cfg(test)]
 mod cameras_gpu_tests;
+#[cfg(test)]
+mod glance_tests;
 #[cfg(test)]
 mod gpu_tests;
 #[cfg(test)]
