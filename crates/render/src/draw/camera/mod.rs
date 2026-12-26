@@ -74,7 +74,7 @@ impl<'a> CameraCtx<'a> {
         scene: &'a Scene,
         stack: &'a StackPass<'a>,
         shared: &StackShared,
-        (idx, commands): (usize, Commands),
+        (idx, commands, lod): (usize, Commands, LodSelection),
     ) -> Self {
         let cam = &stack.stack[idx];
         let unjittered = shared.view_projs[idx];
@@ -111,7 +111,7 @@ impl<'a> CameraCtx<'a> {
             ssil,
             surface_cache,
             volumetric,
-            lod: stack.pick_lod(scene, idx),
+            lod,
             uniform,
             clusters,
             solids: SolidResources::default(),

@@ -4,7 +4,7 @@ use super::tests::{holds, rows, solids, statics};
 use crate::draw::batch::nearest_first::coarse_bucket;
 use crate::draw::batch::sort::view_depth;
 use crate::ibl::reflection_probes::gpu_tests::cube_file;
-use crate::lod::{LodSelection, LEVEL_SHIFT};
+use crate::lod::{Groups, LodSelection, LEVEL_SHIFT};
 use crate::scene::fixture::{eye, frame, RES};
 use crate::{Frustum, InstanceData, Renderer};
 use rusty_components::{LightProbeProxyVolumeComponent, LodGroupComponent, LodLevel, ReceiveGi};
@@ -51,7 +51,7 @@ fn gpu_an_lod_and_an_outline_reach_the_kept_rows_of_one_camera() {
     scene.selected_entity_id = Some(ids[8]);
     let cam = eye();
     let frustum = Frustum::from_view_proj(cam.build_view_projection(1.0));
-    let lod = LodSelection::for_view(&scene, &cam, ViewMode::LOD_LEVEL, true);
+    let lod = LodSelection::for_view(&Groups::of(&scene), &cam, ViewMode::LOD_LEVEL, true);
     let marks = (true, None, Default::default());
     let drawn = r.precreate_solid_resources(&scene, &cam, (&frustum, &lod), marks);
     let levelled = |i: &&InstanceData| i.proxy_volume >> LEVEL_SHIFT != 0;

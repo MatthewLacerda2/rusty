@@ -3,6 +3,7 @@ use glam::camera::rh::view::look_to_mat4;
 use glam::{Mat4, Vec3};
 
 use super::super::fixture::{yard, RES};
+use super::super::Near;
 use crate::Renderer;
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::Scene;
@@ -15,7 +16,8 @@ fn at(x: f32) -> Mat4 {
 fn near(r: &mut Renderer, scene: &Scene, x: f32, baked: bool) -> Vec<u32> {
     r.extract_scene(scene);
     let kept = r.retained.scene(scene.id()).expect("extracted");
-    let near = kept.casters_near(&[at(x)], baked, |_| false);
+    let from = if baked { Near::Statics } else { Near::PerFrame };
+    let near = kept.casters_near(&[at(x)], from, |_| false);
     near.iter().map(|&(id, _)| id).collect()
 }
 

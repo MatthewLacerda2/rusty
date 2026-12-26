@@ -406,9 +406,11 @@ that is not in `EVENTS`) is a row here with the tests that hold it.
 |---|---|---|---|---|---|
 | the surface cache's patches | survive; what the piece lit follows (`rings::pieces`, `rings::life`) | move with the World (`rings::life`) | start over (`rings::life`) | start over (`rings::life`) | start over (`gpu::screen`) |
 | its rays' tree | rebuilt once, that frame; a piece's mesh trees in its warm-up (`rings::pieces`) | placed again (`rings::life`) | kept with its scene | the new scene's | kept |
+| the kept LOD groups, and the sun's layers that hold static casters at the level shown | listed again; the layers drawn again whole | placed again; drawn again whole | survive what did not change | the new scene's | kept |
 
-The modules are under `crates/render/src/postfx/effects/surface_cache/gpu/`;
-`tests/gpu/surface_cache_lifecycle.rs` draws one view through every pair of the matrix's events.
+The surface cache's modules are under `crates/render/src/postfx/effects/surface_cache/gpu/`;
+`tests/gpu/surface_cache_lifecycle.rs` draws one view through every pair of the matrix's events,
+and `tests/gpu/kept_shadows_lifecycle.rs` a wood through them.
 
 ## The test runner: cargo-nextest
 `make test` and CI run the suite with [cargo-nextest](https://nexte.st) (#484),

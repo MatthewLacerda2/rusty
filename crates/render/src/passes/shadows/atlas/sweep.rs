@@ -1,4 +1,4 @@
-use super::super::casters::{CasterFrame, LightVolume, Sweep};
+use super::super::casters::{CasterFrame, Gather, LightVolume, Sweep};
 use super::super::sweeps::depth_pass;
 use super::super::ShadowRenderer;
 use super::Tile;
@@ -19,14 +19,14 @@ impl ShadowRenderer {
         lod: &LodSelection,
     ) -> AtlasBake {
         let tiles = std::mem::take(&mut self.atlas.frame_tiles);
-        let bake = self.bake_static_tiles(encoder, frame, &tiles);
+        let bake = self.bake_static_tiles(encoder, frame, lod, &tiles);
         if !tiles.is_empty() {
             // With nothing casting per frame, no tile has a batch to find.
             let batches = match frame.objects.any_per_frame_caster() {
                 true => {
                     let pvs = &frame.objects.occlusion;
                     let volumes: Vec<LightVolume> = tiles.iter().map(|t| volume(pvs, t)).collect();
-                    self.prepare_casters(frame, lod, Sweep::AtlasDynamic, &volumes)
+                    self.prepare_casters(frame, Gather::new(Sweep::AtlasDynamic, lod), &volumes)
                 }
                 false => tiles.iter().map(|_| Vec::new()).collect(),
             };
@@ -64,6 +64,7 @@ impl ShadowRenderer {
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
         frame: &CasterFrame,
+        lod: &LodSelection,
         tiles: &[Tile],
     ) -> AtlasBake {
         let scene = frame.statics;
@@ -75,9 +76,6 @@ impl ShadowRenderer {
         if stale.is_empty() {
             return bake;
         }
-        // The bake outlives the frame, so it cannot follow the camera's LOD: every group at
-        // LOD0.
-        let finest = LodSelection::finest(frame.scene);
         let drawn: Vec<usize> = stale
             .iter()
             .copied()
@@ -87,7 +85,7 @@ impl ShadowRenderer {
         let volumes: Vec<LightVolume> = drawn.iter().map(|&i| volume(pvs, &tiles[i])).collect();
         let batches = match volumes.is_empty() {
             true => Vec::new(),
-            false => self.prepare_casters(frame, &finest, Sweep::AtlasStatic, &volumes),
+            false => self.prepare_casters(frame, Gather::new(Sweep::AtlasStatic, lod), &volumes),
         };
         {
             let view = &self.atlas.static_view;

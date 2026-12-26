@@ -19,8 +19,10 @@ struct Entry {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Casts {
     Baked,
+    /// Static, at the LOD and size the camera sees.
+    ByView,
     EachFrame,
-    /// Each frame too, but not from its bounds here.
+    /// Each frame, not from its bounds here.
     Posed,
 }
 
@@ -31,7 +33,7 @@ struct Node {
     /// Its entries, contiguous.
     first: u32,
     end: u32,
-    /// Its second child, the first being the next node; 0 for a leaf.
+    /// Its second child, the first being next; 0 for a leaf.
     second: u32,
 }
 
@@ -43,8 +45,9 @@ pub(crate) struct CasterIndex {
     loose: Vec<u32>,
     posed: Vec<u32>,
     each_frame: Vec<u32>,
+    by_view: Vec<u32>,
     strays: BTreeSet<u32>,
-    /// By entry: its object was touched since the build, so the entry's bounds are old.
+    /// By entry: touched since the build.
     stale: Vec<bool>,
 }
 
@@ -54,13 +57,15 @@ impl CasterIndex {
         objects: impl Iterator<Item = ((u32, u32), Option<(Vec3, Vec3)>, Casts)>,
     ) -> Self {
         let (mut entries, mut loose) = (Vec::new(), Vec::new());
-        let (mut posed, mut each_frame) = (Vec::new(), Vec::new());
+        let (mut posed, mut each_frame, mut by_view) = (Vec::new(), Vec::new(), Vec::new());
         for ((id, slot), bounds, casts) in objects {
             if casts == Casts::Posed {
                 posed.push(id);
             }
-            if casts != Casts::Baked {
-                each_frame.push(id);
+            match casts {
+                Casts::Baked => {}
+                Casts::ByView => by_view.push(id),
+                Casts::EachFrame | Casts::Posed => each_frame.push(id),
             }
             match bounds.filter(|(lo, hi)| lo.is_finite() && hi.is_finite()) {
                 Some((lo, hi)) => entries.push(Entry {
@@ -87,6 +92,7 @@ impl CasterIndex {
             loose,
             posed,
             each_frame,
+            by_view,
             strays: BTreeSet::new(),
         }
     }
@@ -117,13 +123,17 @@ impl CasterIndex {
         ids
     }
 
-    /// An id may repeat.
-    pub(crate) fn per_frame(&self, frustums: &[Frustum]) -> Vec<u32> {
+    /// With the posed. An id may repeat.
+    pub(crate) fn per_frame(&self, frustums: &[Frustum], wanted: &[Casts]) -> Vec<u32> {
         let mut ids = self.posed.clone();
+        let by_view = wanted.contains(&Casts::ByView) && !self.by_view.is_empty();
+        if self.each_frame.len() == self.posed.len() && !by_view {
+            return ids;
+        }
         for frustum in frustums {
             self.visit(frustum, |e| {
                 let entry = &self.entries[e as usize];
-                if entry.casts == Casts::EachFrame {
+                if wanted.contains(&entry.casts) {
                     ids.push(entry.id);
                 }
             });
@@ -134,6 +144,10 @@ impl CasterIndex {
     /// Posed or not.
     pub(crate) fn each_frame(&self) -> &[u32] {
         &self.each_frame
+    }
+
+    pub(crate) fn by_view(&self) -> &[u32] {
+        &self.by_view
     }
 
     pub(crate) fn unanswered(&self) -> impl Iterator<Item = u32> + '_ {

@@ -1,9 +1,25 @@
-use super::cascades::Cascade;
-use super::casters::{CasterFrame, LightVolume, Sweep};
+use super::cascades::MAX_CASCADES;
+use super::casters::{CasterFrame, Gather, LightVolume, Sweep};
+use super::kept::{self, Patch};
 use super::ShadowRenderer;
 use crate::gpu::ops::CountedEncoder as _;
 use crate::lod::LodSelection;
 use crate::timing::GpuPass;
+
+/// A cascade whose static casters are drawn again: all of them, or those of some patches.
+struct Redraw {
+    cascade: usize,
+    patches: Option<Vec<Patch>>,
+}
+
+impl Redraw {
+    fn whole(cascade: usize) -> Self {
+        Self {
+            cascade,
+            patches: None,
+        }
+    }
+}
 
 impl ShadowRenderer {
     pub(super) fn render_cascades(
@@ -15,18 +31,39 @@ impl ShadowRenderer {
         if self.cascades.is_empty() {
             return;
         }
-        let (statics, with_statics) = (frame.statics, self.sun_statics);
-        let key = |c: &Cascade| Some((statics, c.light_space, with_statics));
-        let stale: Vec<usize> = (0..self.cascades.len())
-            .filter(|&i| self.static_cache[i] != key(&self.cascades[i]))
-            .collect();
-        self.draw_statics(encoder, frame, &stale, |s| &s.static_layers);
-        for i in stale {
-            self.static_cache[i] = key(&self.cascades[i]);
-        }
+        let keeps = self.keeps_by_view;
+        let redraws = self.stale_layers(frame, lod);
+        self.draw_statics(
+            encoder,
+            (frame, lod),
+            &redraws,
+            (keeps, |s| &s.static_layers),
+        );
         self.copy_static_layers(encoder);
-        self.draw_dynamics(encoder, frame, lod);
+        self.draw_dynamics(encoder, (frame, lod), keeps);
         self.draw_grass(encoder, frame);
+    }
+
+    /// What the static layers must draw to hold this frame's shadows, noted as drawn.
+    fn stale_layers(&mut self, frame: &CasterFrame, lod: &LodSelection) -> Vec<Redraw> {
+        let changed = self.kept.follow(frame, lod);
+        if !changed.nothing() {
+            // A layer no cascade uses now misses the change.
+            self.static_cache[self.cascades.len()..MAX_CASCADES].fill(None);
+        }
+        let mut redraws = Vec::new();
+        for (cascade, c) in self.cascades.iter().enumerate() {
+            let key = Some((frame.statics, c.light_space, self.sun_statics));
+            let patches = match self.static_cache[cascade] == key {
+                true => kept::patches(&changed, c.light_space, Self::CASCADE_SIZE),
+                false => None,
+            };
+            self.static_cache[cascade] = key;
+            if patches.as_ref().is_none_or(|p| !p.is_empty()) {
+                redraws.push(Redraw { cascade, patches });
+            }
+        }
+        redraws
     }
 
     /// A capture fits its cascades to a face no later frame looks through, so its statics go
@@ -40,50 +77,72 @@ impl ShadowRenderer {
         if self.cascades.is_empty() {
             return;
         }
-        let all: Vec<usize> = (0..self.cascades.len()).collect();
-        self.draw_statics(encoder, frame, &all, |s| &s.active_layers);
-        self.draw_dynamics(encoder, frame, lod);
+        let all: Vec<Redraw> = (0..self.cascades.len()).map(Redraw::whole).collect();
+        self.draw_statics(encoder, (frame, lod), &all, (false, |s| &s.active_layers));
+        self.draw_dynamics(encoder, (frame, lod), false);
     }
 
-    /// Clears `cascades`' layers and draws the static casters into them. A bake outlives the
-    /// frame, so it cannot follow the camera's LOD: every group at LOD0.
+    /// Clears what `redraws` names in `layers` and draws the static casters into it: the baked
+    /// ones and, when it `keeps` them, those that follow the camera.
     fn draw_statics(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
-        frame: &CasterFrame,
-        cascades: &[usize],
-        layers: fn(&Self) -> &[wgpu::TextureView],
+        (frame, lod): (&CasterFrame, &LodSelection),
+        redraws: &[Redraw],
+        (keeps, layers): (bool, fn(&Self) -> &[wgpu::TextureView]),
     ) {
-        if cascades.is_empty() {
+        if redraws.is_empty() {
             return;
         }
-        let batches = match self.sun_statics {
-            true => {
-                let volumes: Vec<LightVolume> = cascades
-                    .iter()
-                    .map(|&i| LightVolume::open(self.cascades[i].light_space))
-                    .collect();
-                let finest = LodSelection::finest(frame.scene);
-                self.prepare_casters(frame, &finest, Sweep::Static, &volumes)
+        let light_space = |r: &Redraw| self.cascades[r.cascade].light_space;
+        let volumes = redraws.iter().flat_map(|r| match &r.patches {
+            None => vec![LightVolume::open(light_space(r))],
+            Some(patches) => {
+                let part = |p: &Patch| p.volume(light_space(r), Self::CASCADE_SIZE);
+                patches.iter().map(|p| LightVolume::open(part(p))).collect()
             }
-            false => cascades.iter().map(|_| Vec::new()).collect(),
+        });
+        let volumes: Vec<LightVolume> = volumes.collect();
+        let gather = Gather {
+            baked: self.sun_statics,
+            unkept: keeps.then_some(&[]),
+            ..Gather::new(Sweep::Static, lod)
         };
-        for (&i, batches) in cascades.iter().zip(&batches) {
-            let view = &layers(self)[i];
-            let mut pass = depth_pass(encoder, frame, "Shadow Static Pass", view, true);
-            self.draw_casters(&mut pass, frame, batches, Sweep::Static, i);
+        let batches = match self.sun_statics || keeps {
+            true => self.prepare_casters(frame, gather, &volumes),
+            false => volumes.iter().map(|_| Vec::new()).collect(),
+        };
+        let mut batches = batches.iter();
+        for Redraw { cascade, patches } in redraws {
+            let whole = patches.is_none();
+            let view = &layers(self)[*cascade];
+            let mut pass = depth_pass(encoder, frame, "Shadow Static Pass", view, whole);
+            let count = patches.as_ref().map_or(1, Vec::len);
+            for (i, batches) in batches.by_ref().take(count).enumerate() {
+                if let Some(Patch { from, to }) = patches.as_ref().map(|p| p[i]) {
+                    let [w, h] = [to[0] - from[0], to[1] - from[1]];
+                    pass.set_scissor_rect(from[0], from[1], w, h);
+                    self.atlas.blit.clear(&mut pass);
+                }
+                self.draw_casters(&mut pass, frame, batches, Sweep::Static, *cascade);
+            }
         }
     }
 
     fn draw_dynamics(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
-        frame: &CasterFrame,
-        lod: &LodSelection,
+        (frame, lod): (&CasterFrame, &LodSelection),
+        keeps: bool,
     ) {
         let all = self.cascades.iter();
         let all: Vec<LightVolume> = all.map(|c| LightVolume::open(c.light_space)).collect();
-        let batches = self.prepare_casters(frame, lod, Sweep::Dynamic, &all);
+        let fading = self.kept.fading().to_vec();
+        let gather = Gather {
+            unkept: keeps.then_some(&fading),
+            ..Gather::new(Sweep::Dynamic, lod)
+        };
+        let batches = self.prepare_casters(frame, gather, &all);
         for (i, batches) in batches.iter().enumerate() {
             if batches.is_empty() {
                 continue;

@@ -12,6 +12,9 @@ use crate::Frustum;
 /// No candidate holds this index entry.
 const NONE: u32 = u32::MAX;
 
+/// Candidates are few when the index holds more than this many entries for each.
+const FEW: usize = 16;
+
 pub(super) struct Reach<'a> {
     index: Option<&'a CasterIndex>,
     groups: Vec<Range<usize>>,
@@ -31,6 +34,8 @@ impl<'a> Reach<'a> {
         // Batching sorts what each volume keeps by draw key, stably: grouped in that order
         // here, once a sweep, every volume's list reaches it all but sorted.
         groups.sort_by(|a, b| candidates[a.start].key.cmp(&candidates[b.start].key));
+        // Testing a handful against each volume beats walking all the volume holds for them.
+        let index = index.filter(|i| groups.len() * FEW > i.len());
         let mut by_entry = vec![NONE; index.map_or(0, CasterIndex::len)];
         let mut always = Vec::new();
         for (g, runs) in groups.iter().enumerate() {

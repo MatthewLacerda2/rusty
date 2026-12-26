@@ -3,6 +3,7 @@ pub(crate) mod cascades;
 mod casters;
 mod clips;
 mod frame;
+mod kept;
 mod layouts;
 mod maps;
 mod setup;
@@ -65,15 +66,18 @@ pub struct ShadowRenderer {
     global_layout: wgpu::BindGroupLayout,
     entity_layout: wgpu::BindGroupLayout,
 
+    kept: kept::KeptCasters,
     static_casters: CasterBuffer,
     dynamic_casters: CasterBuffer,
     grass_casters: CasterBuffer,
     pub(crate) drawn: Vec<(u32, u32)>,
     pub(crate) culls: ShadowCulls,
     pub(crate) instancing: bool,
-    /// Whether light volumes find casters through the scene's caster index. A test hook: only
-    /// `index_gpu_tests` turns it off, to compare against testing every caster.
+    /// Whether light volumes find casters through the scene's index. Off only in
+    /// `index_gpu_tests`.
     pub(crate) index_casters: bool,
+    /// Off only in `kept`'s tests.
+    pub(crate) keeps_by_view: bool,
     pub(crate) atlas: ShadowAtlas,
 }
 
@@ -121,6 +125,7 @@ impl ShadowRenderer {
             global_bind_group,
             global_layout,
             entity_layout,
+            kept: kept::KeptCasters::default(),
             static_casters,
             dynamic_casters,
             grass_casters,
@@ -128,6 +133,7 @@ impl ShadowRenderer {
             culls: ShadowCulls::default(),
             instancing: true,
             index_casters: true,
+            keeps_by_view: true,
             atlas,
         }
     }
@@ -184,6 +190,12 @@ impl ShadowRenderer {
         let map = &self.active_texture;
         let bytes = crate::readback::read_texture_bytes(device, queue, map, size, 4);
         bytemuck::pod_collect_to_vec(&bytes)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn sun_layer(&self, device: &wgpu::Device, queue: &wgpu::Queue, i: u32) -> Vec<u8> {
+        let size = (Self::CASCADE_SIZE, Self::CASCADE_SIZE);
+        crate::readback::read_mip_bytes(device, queue, (&self.active_texture, 0, i), size, 4)
     }
 
     pub fn invalidate_static_cache(&mut self) {

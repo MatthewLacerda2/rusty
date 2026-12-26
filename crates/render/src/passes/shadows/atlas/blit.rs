@@ -5,7 +5,7 @@ use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::layout_entries::depth_entry;
 use crate::gpu::ops::CountedDevice as _;
 
-pub(super) struct TileBlit {
+pub(in crate::passes::shadows) struct TileBlit {
     copy: wgpu::RenderPipeline,
     clear: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
@@ -45,7 +45,7 @@ impl TileBlit {
         pass.draw(0..3, 0..1);
     }
 
-    pub(super) fn clear<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+    pub(in crate::passes::shadows) fn clear<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
         pass.set_pipeline(&self.clear);
         pass.draw(0..3, 0..1);
     }

@@ -94,9 +94,11 @@ impl Renderer {
         let inputs = rs.inputs.as_mut().expect("opened above");
         inputs.uploads_seen = self.retained.meshes.uploads();
         inputs.render_textures_seen = self.retained.render_textures;
+        let lod = inputs.take_lod();
         if inputs.regroup {
             rs.regroup(scene, UnbakedCasters::of(scene));
         }
+        rs.lod_groups.follow(scene, lod);
         rs.refold_casting();
         rs.occlusion.refresh(scene);
         rs.refresh_casters(scene);

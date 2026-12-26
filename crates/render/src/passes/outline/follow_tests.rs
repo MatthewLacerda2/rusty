@@ -2,7 +2,7 @@ use glam::{Mat4, Vec3};
 
 use super::select::outline_targets;
 use super::tests::{frame, outline_stats, RES};
-use crate::lod::LodSelection;
+use crate::lod::{Groups, LodSelection};
 use rusty_asset::{JointTransform, SkinData};
 use rusty_components::mesh::primitives::generate_sphere;
 use rusty_components::{LodGroupComponent, LodLevel, MeshComponent, ShadowCasting};
@@ -101,7 +101,7 @@ fn a_lod_selection_outlines_the_level_the_camera_shows() {
     assert_eq!(outline_targets(&scene, lod0, &lod), vec![body, hat]);
     assert_eq!(outline_targets(&scene, body, &lod), vec![body]);
     assert_eq!(outline_targets(&scene, hat, &lod), vec![hat]);
-    let finest = LodSelection::finest(&scene);
+    let finest = LodSelection::finest(&Groups::of(&scene));
     assert_eq!(outline_targets(&scene, hat, &finest), vec![lod0]);
     assert_eq!(outline_targets(&scene, lod0, &finest), vec![lod0]);
 }

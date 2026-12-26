@@ -1,9 +1,8 @@
 mod bvh;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-pub(crate) use bvh::CasterIndex;
-use bvh::Casts;
+pub(crate) use bvh::{CasterIndex, Casts};
 use glam::Mat4;
 use rusty_core::collections::Map;
 
@@ -19,10 +18,12 @@ const STRAYS: usize = 64;
 pub(super) struct Gathering {
     index: CasterIndex,
     key: Option<StaticsKey>,
+    build: u64,
+    touches: u64,
+    touched: BTreeMap<u32, u64>,
     dynamic: BTreeSet<u32>,
     unresident: BTreeSet<u32>,
-    /// Shown objects by (static, layer), so a camera counts the objects it would test without
-    /// walking them: `[0]` the moving ones, `[1]` the static.
+    /// Shown objects by (static, layer), counted for a camera without a walk: `[0]` the moving.
     shown: [[u32; LAYER_COUNT]; 2],
     briefs: Map<u32, Brief>,
 }
@@ -75,6 +76,8 @@ impl Gathering {
 
     pub(super) fn touch(&mut self, id: u32) {
         self.index.touch(id);
+        self.touches += 1;
+        self.touched.insert(id, self.touches);
     }
 
     pub(super) fn stale(&mut self) {
@@ -82,8 +85,22 @@ impl Gathering {
     }
 }
 
-fn baked(unbaked: &UnbakedCasters, id: u32, o: &RenderObject) -> bool {
-    o.is_static && !o.moving && !unbaked.holds(id, o.casting.culls_small())
+#[derive(Clone, Copy)]
+pub(crate) enum Near<'a> {
+    Statics,
+    /// All but the baked.
+    PerFrame,
+    /// Only these `ByView`.
+    EachFrame(&'a [u32]),
+}
+
+fn casts(unbaked: &UnbakedCasters, id: u32, o: &RenderObject) -> Casts {
+    match unbaked.holds(id, o.casting.culls_small()) {
+        _ if !o.is_static || o.moving => Casts::EachFrame,
+        false => Casts::Baked,
+        true if o.palette => Casts::Posed,
+        true => Casts::ByView,
+    }
 }
 
 fn shown_slot<'a>(shown: &'a mut [[u32; LAYER_COUNT]; 2], o: &RenderObject) -> Option<&'a mut u32> {
@@ -113,29 +130,41 @@ impl RenderScene {
             let unbaked = &self.unbaked;
             let statics = self.objects().filter(|(_, o)| o.is_static);
             let statics = statics.map(|(id, o)| {
-                let casts = match (!baked(unbaked, id, o), o.palette) {
-                    (false, _) => Casts::Baked,
-                    (true, false) => Casts::EachFrame,
-                    (true, true) => Casts::Posed,
+                let casts = match casts(unbaked, id, o) {
+                    Casts::EachFrame if o.palette => Casts::Posed,
+                    casts => casts,
                 };
                 ((id, o.slot), o.bounds, casts)
             });
             self.casters.index = CasterIndex::build(statics);
             self.casters.key = Some(key);
+            self.casters.build = crate::lod::fresh_stamp();
+            self.casters.touched.clear();
         }
     }
 
-    pub(crate) fn casts_from_bake(&self, id: u32, o: &RenderObject) -> bool {
-        baked(&self.unbaked, id, o)
+    pub(crate) fn casts(&self, id: u32, o: &RenderObject) -> Casts {
+        casts(&self.unbaked, id, o)
+    }
+
+    /// The index build, its touches.
+    pub(crate) fn caster_changes(&self) -> (u64, u64) {
+        (self.casters.build, self.casters.touches)
+    }
+
+    pub(crate) fn touched_since(&self, touches: u64) -> impl Iterator<Item = u32> + '_ {
+        let touched = self.casters.touched.iter();
+        touched.filter_map(move |(&id, &at)| (at > touches).then_some(id))
     }
 
     pub(crate) fn any_per_frame_caster(&self) -> bool {
         let gathering = &self.casters;
         let index = &gathering.index;
-        let listed = gathering.dynamic.iter().chain(index.each_frame()).copied();
+        let listed = gathering.dynamic.iter().chain(index.each_frame());
+        let listed = listed.chain(index.by_view()).copied();
         listed.chain(index.unanswered()).any(|id| {
             let object = self.objects.get(&id);
-            object.is_some_and(|o| o.throws_shadow() && !self.casts_from_bake(id, o))
+            object.is_some_and(|o| o.throws_shadow() && self.casts(id, o) != Casts::Baked)
         })
     }
 
@@ -150,23 +179,27 @@ impl RenderScene {
     pub(crate) fn casters_near(
         &self,
         view_projs: &[Mat4],
-        baked: bool,
+        from: Near,
         hides: impl Fn(u32) -> bool,
     ) -> Vec<(u32, &RenderObject)> {
         let gathering = &self.casters;
         let frustums = view_projs.iter().map(|&v| Frustum::from_view_proj(v));
         let frustums: Vec<Frustum> = frustums.collect();
-        let mut ids = match baked {
-            true => gathering.index.near(&frustums),
-            false => {
-                let mut ids = gathering.index.per_frame(&frustums);
-                ids.extend(gathering.dynamic.iter().copied());
-                ids
-            }
+        let index = &gathering.index;
+        let mut ids = match from {
+            Near::Statics => index.near(&frustums),
+            Near::PerFrame => index.per_frame(&frustums, &[Casts::EachFrame, Casts::ByView]),
+            Near::EachFrame(_) => index.per_frame(&frustums, &[Casts::EachFrame]),
         };
-        ids.extend(gathering.index.unanswered());
+        if let Near::EachFrame(by_view) = from {
+            ids.extend(by_view);
+        }
+        if !matches!(from, Near::Statics) {
+            ids.extend(&gathering.dynamic);
+        }
+        ids.extend(index.unanswered());
         ids.retain(|&id| !hides(id));
-        // Overlapping volumes each name what they share: once is enough to look it up.
+        // Overlapping volumes each name what they share.
         ids.sort_unstable();
         ids.dedup();
         let mut near: Vec<(u32, &RenderObject)> = ids

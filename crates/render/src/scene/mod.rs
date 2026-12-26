@@ -45,7 +45,7 @@ mod table;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(crate) use casters::CasterIndex;
+pub(crate) use casters::{CasterIndex, Casts, Near};
 pub(crate) use draw::{settle_debris, CameraSolids};
 #[cfg(test)]
 pub(crate) use fixture::frame as fixture_frame;
@@ -174,6 +174,7 @@ pub(crate) struct RenderScene {
     order: BTreeMap<u64, u32>,
     by_material: BTreeMap<String, BTreeSet<u32>>,
     pub(crate) unbaked: UnbakedCasters,
+    pub(crate) lod_groups: crate::lod::Groups,
     casting: Option<u64>,
     pub(crate) occlusion: OcclusionBinding,
     casters: casters::Gathering,

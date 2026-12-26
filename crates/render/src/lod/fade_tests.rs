@@ -67,8 +67,8 @@ fn a_renderer_both_levels_list_is_drawn_whole() {
 #[test]
 fn a_capture_and_the_static_bake_never_fade() {
     let scene = fading(1.0 / 0.625);
-    let capture = LodSelection::for_view(&scene, &camera(), ViewMode::SHADED, false);
-    for sel in [capture, LodSelection::finest(&scene)] {
+    let capture = LodSelection::for_view(&Groups::of(&scene), &camera(), ViewMode::SHADED, false);
+    for sel in [capture, LodSelection::finest(&Groups::of(&scene))] {
         assert_eq!((sel.fading().count(), sel.dithers()), (0, false));
         assert_eq!([101, 102].map(|id| sel.hides(id)), [false, true]);
     }
@@ -77,7 +77,7 @@ fn a_capture_and_the_static_bake_never_fade() {
 #[test]
 fn lod_level_keeps_both_levels_of_a_fade() {
     let scene = fading(1.0 / 0.625);
-    let sel = LodSelection::for_view(&scene, &camera(), ViewMode::LOD_LEVEL, true);
+    let sel = LodSelection::for_view(&Groups::of(&scene), &camera(), ViewMode::LOD_LEVEL, true);
     assert_eq!([101, 102].map(|id| sel.level(id)), [Some(0), Some(1)]);
 }
 
