@@ -34,7 +34,8 @@ The shadow and glow follow what is drawn, whatever the type: an icon's transpare
 parts, a 9-slice frame, the filled part of a bar. Lengths are reference units.
 Changing an effect's colour, intensity or offset, or moving, turning or fading the
 Image, costs nothing extra; changing its glow size, shadow blur, rect size or fill
-amount blurs its outline again (small passes, on that frame only). What they look like
+amount blurs its outline again (small passes, on that frame only). A see-through texture
+shows its glow through itself: a glass panel that glows is a [`Shape`](Shape.md). What they look like
 on thin pictures and live textures is in [`docs/ui.md`](../ui.md#look-shapes-gradients-effects-and-blend-modes).
 
 ```lua with=id

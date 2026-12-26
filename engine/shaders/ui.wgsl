@@ -1,7 +1,6 @@
 // Vertices arrive in NDC with a straight-alpha tint in display (sRGB-encoded) space.
-// The pass targets a NON-sRGB view of the frame, so blending happens on encoded values,
-// as designers author UI: sRGB textures are re-encoded here before the tint. Output is
-// premultiplied. World canvases use
+// The pass targets a NON-sRGB view of the frame, so blending happens on encoded values:
+// sRGB textures are re-encoded here before the tint. Output is premultiplied. World canvases use
 // `vs_world`/`fs_world`: drawn into the linear HDR scene target before post-FX, so the
 // display-space result is decoded before it fogs and blends. Clipping is per fragment
 // (`clip_coverage`): RectMask bounds arrive as canvas-NDC bounds (a scissor cannot
@@ -162,13 +161,23 @@ fn shade(in: VertexOut) -> vec4<f32> {
     let image = vec4<f32>(c.rgb * c.a, c.a);
     let text = select(image, sdf_text(in, d, aa), in.sdf.x > 0.5);
     let sdf = select(text, sdf_shape(in, ds, aa_shape), in.sdf.x > 1.5);
-    return select(sdf, premul(paint, outline_cover(texel, in.sdf.x)), in.sdf.x > 2.5);
+    return select(sdf, premul(paint, outline_cover(texel, in.uv, in.sdf.x)), in.sdf.x > 2.5);
 }
 
-// Red: blurred, 0.5 at an edge; green: the sharp inside.
-fn outline_cover(texel: vec4<f32>, mode: f32) -> f32 {
-    let glow = min(texel.r * 2.0, 1.0) * (1.0 - clamp(texel.g * 2.0 - 1.0, 0.0, 1.0));
-    return select(select(texel.a, texel.r, mode > 3.5), glow, mode > 4.5);
+// Red: blurred alpha; green: sharp.
+fn outline_cover(texel: vec4<f32>, uv: vec2<f32>, mode: f32) -> f32 {
+    if mode < 4.5 {
+        return select(texel.a, texel.r, mode > 3.5);
+    }
+    // Eroded a texel, or hard edges get a dark rim.
+    let by = 1.0 / vec2<f32>(textureDimensions(ui_texture));
+    let x = min(alpha_at(uv - vec2<f32>(by.x, 0.0)), alpha_at(uv + vec2<f32>(by.x, 0.0)));
+    let y = min(alpha_at(uv - vec2<f32>(0.0, by.y)), alpha_at(uv + vec2<f32>(0.0, by.y)));
+    return min(texel.r * 2.0, 1.0) * (1.0 - min(texel.g, min(x, y)));
+}
+
+fn alpha_at(uv: vec2<f32>) -> f32 {
+    return textureSampleLevel(ui_texture, ui_sampler, uv, 0.0).g;
 }
 
 fn segment_distance(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
@@ -306,26 +315,11 @@ fn fs_mask(in: VertexOut) -> @location(0) vec4<f32> {
     return vec4<f32>(shade(in).a * clip_coverage(in.canvas), 0.0, 0.0, 0.0);
 }
 
-fn slope(a: f32, before: vec2<f32>, after: vec2<f32>, by: vec2<f32>) -> f32 {
-    let rise = max(before, after) - a;
-    let fall = a - min(before, after);
-    return length(max(min(rise, fall), vec2<f32>(0.0)) / by) / max(a, 0.016);
-}
-
 @fragment
 fn fs_silhouette(in: VertexOut) -> @location(0) vec4<f32> {
     let n = in.local.z;
-    let bias = -log2(n);
-    let texel = 1.0 / vec2<f32>(textureDimensions(ui_texture));
-    let by = max(max(texel, fwidth(in.uv) / n), vec2<f32>(1.0 / 64.0));
-    let a = textureSampleBias(ui_texture, ui_sampler, in.uv, bias).a;
-    let left = textureSampleBias(ui_texture, ui_sampler, in.uv - vec2<f32>(by.x, 0.0), bias).a;
-    let right = textureSampleBias(ui_texture, ui_sampler, in.uv + vec2<f32>(by.x, 0.0), bias).a;
-    let up = textureSampleBias(ui_texture, ui_sampler, in.uv - vec2<f32>(0.0, by.y), bias).a;
-    let down = textureSampleBias(ui_texture, ui_sampler, in.uv + vec2<f32>(0.0, by.y), bias).a;
-    let steep = slope(a, vec2<f32>(left, up), vec2<f32>(right, down), by);
-    let glass = step(0.016, a) * (1.0 - smoothstep(1.0, 2.0, steep));
-    return vec4<f32>(a, max(a, glass), 0.0, 0.0) / (n * n);
+    let a = textureSampleBias(ui_texture, ui_sampler, in.uv, -log2(n)).a;
+    return vec4<f32>(a, a, 0.0, 0.0) / (n * n);
 }
 
 @fragment

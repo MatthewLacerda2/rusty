@@ -1,10 +1,5 @@
 //! The sharp outline a blur starts from. Its texels are sized to the blur, so a thin part is
 //! smaller than one: the triangles are drawn once per tap of a grid within the texel, and summed.
-//!
-//! Green, what the glow is cut by, fills see-through glass but not a feathered edge. `ui.wgsl`
-//! tells them apart by alpha's slope across the picture, so neither the glow's size nor the
-//! texture's resolution matters: a fade to nothing within half the picture slopes by 2 or more,
-//! flat glass by 0. Its step is wide enough to pass over a two-level grain.
 
 use bytemuck::Zeroable as _;
 use wgpu::util::DeviceExt as _;

@@ -172,4 +172,4 @@ mod kept_gpu_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-mod thin_and_glass_tests;
+mod thin_and_soft_tests;

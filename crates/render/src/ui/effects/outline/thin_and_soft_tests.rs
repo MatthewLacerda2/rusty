@@ -4,7 +4,6 @@ use glam::Vec2;
 
 use super::gpu_fixture::{at, green, picture};
 use super::{plan, taps, MAX_TAPS};
-use crate::ui::effects::gpu_fixture::texture_file;
 
 #[test]
 fn a_tap_falls_in_a_part_one_unit_thick_and_in_a_thinner_picture() {
@@ -46,21 +45,6 @@ fn gpu_a_thin_picture_glows_however_wide_the_glow() {
     }
 }
 
-#[test]
-fn gpu_a_see_through_picture_is_not_filled_by_its_own_glow() {
-    for alpha in [38, 128, 178] {
-        let path = texture_file(&format!("glass_{alpha}.png"), [255, 255, 255, alpha]);
-        let glass =
-            picture(|_, _, i| (i.texture, i.glow) = (Some(path.as_str().into()), green(6.0)));
-        let Some(img) = glass else {
-            return;
-        };
-        assert!(at(&img, 32, 32).1 < 3, "{alpha}: {:?}", at(&img, 32, 32));
-        assert!(at(&img, 20, 32).1 < 3, "{alpha}: {:?}", at(&img, 20, 32));
-        assert!(at(&img, 49, 32).1 > 20, "{alpha}: {:?}", at(&img, 49, 32));
-    }
-}
-
 /// A white picture `side` texels wide; `alpha` takes a point from -1 to 1 on both axes.
 fn drawn(name: &str, side: u32, alpha: impl Fn(Vec2) -> f32) -> String {
     let path = rusty_test_support::temp::dir().join(name);
@@ -73,13 +57,24 @@ fn drawn(name: &str, side: u32, alpha: impl Fn(Vec2) -> f32) -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// 60 units wide, its centre at 32.
-fn wide(path: &str, size: f32) -> Option<Vec<u8>> {
+/// A square `width` units wide, its centre at 32.
+fn wide(path: &str, width: f32, size: f32) -> Option<Vec<u8>> {
     picture(|s, id, i| {
         (i.texture, i.glow) = (Some(path.into()), green(size));
         let mut rt = s.world.rect_transform_mut(id).expect("rect");
-        (rt.anchored_position, rt.size_delta) = (Vec2::splat(2.0), Vec2::splat(60.0));
+        rt.anchored_position = Vec2::splat(32.0 - width * 0.5);
+        rt.size_delta = Vec2::splat(width);
     })
+}
+
+/// What a picture that is red alone lets through: one less its alpha.
+fn through((red, _): (u8, u8)) -> f32 {
+    1.0 - f32::from(red) / 255.0
+}
+
+/// How much of the glow is drawn behind the picture.
+fn behind((red, lit): (u8, u8)) -> f32 {
+    f32::from(lit) / f32::from(255 - red)
 }
 
 #[test]
@@ -88,48 +83,55 @@ fn gpu_a_soft_edge_has_the_glow_behind_it_whatever_its_width_and_resolution() {
         for (side, size) in [(64, 6.0), (256, 6.0), (512, 6.0), (256, 3.0), (256, 14.0)] {
             let soft = |p: Vec2| (1.0 - p.length()) / feather;
             let path = drawn(&format!("soft_{side}_{feather}.png"), side, soft);
-            let Some(img) = wide(&path, size) else {
+            let Some(img) = wide(&path, 60.0, size) else {
                 return;
             };
             let case = format!("feather {feather}, {side} px, glow {size}");
             assert!(at(&img, 32, 32).1 < 3, "{case}: its core");
             for alpha in [0.55, 0.45, 0.35] {
                 let x = 32.0 + 30.0 * (1.0 - alpha * feather);
-                let (red, lit) = at(&img, x as usize, 32);
-                let behind = f32::from(lit) / f32::from(255 - red);
-                assert!(behind > 0.6, "{case}, alpha {alpha}: {behind}");
+                let edge = at(&img, x as usize, 32);
+                let over = behind(edge) - through(edge);
+                assert!(
+                    (-0.25..0.2).contains(&over),
+                    "{case}, alpha {alpha}: {over}"
+                );
             }
         }
     }
 }
 
 #[test]
-fn gpu_glass_in_an_opaque_frame_is_clear_up_to_the_frame() {
-    let framed = |p: Vec2| match p.abs().max_element() {
-        far if far > 0.8 => 0.0,
-        far if far > 0.6 => 1.0,
-        _ => 0.5,
-    };
-    let Some(img) = wide(&drawn("framed.png", 256, framed), 6.0) else {
+fn gpu_a_soft_line_on_a_large_picture_has_the_glow_behind_it() {
+    let line = |p: Vec2| 1.0 - p.y.abs() * 512.0 / 8.0;
+    let Some(img) = wide(&drawn("line.png", 1024, line), 1024.0, 16.0) else {
         return;
     };
-    for x in [32, 40, 46, 48] {
-        assert!(at(&img, x, 32).1 < 20, "{x}: {:?}", at(&img, x, 32));
+    for y in [33, 34, 36] {
+        let edge = at(&img, 32, y);
+        let over = behind(edge) - through(edge);
+        assert!(over.abs() < 0.16, "{y}: {over}");
     }
-    assert!(at(&img, 57, 32).1 > 60, "its halo: {:?}", at(&img, 57, 32));
 }
 
 #[test]
-fn gpu_a_grain_in_glass_lets_no_glow_through() {
-    let grain = |p: Vec2| {
-        let texel = ((p + 1.0) * 128.0).as_uvec2();
-        let level = (texel.x * 7919 + texel.y * 104_729) % 97 % 5;
-        (126.0 + level as f32) / 255.0
-    };
-    let Some(img) = wide(&drawn("grain.png", 256, grain), 6.0) else {
+fn gpu_a_see_through_picture_shows_its_glow_by_as_much_as_it_lets_through() {
+    for alpha in [0.25, 0.5, 0.75] {
+        let path = drawn(&format!("panel_{alpha}.png"), 64, |_| alpha);
+        let Some(img) = wide(&path, 32.0, 6.0) else {
+            return;
+        };
+        let (share, full) = (behind(at(&img, 32, 32)), (alpha * 2.0).min(1.0));
+        let wanted = full * (1.0 - alpha);
+        assert!((share - wanted).abs() < 0.03, "{alpha}: {share}, {wanted}");
+    }
+}
+
+#[test]
+fn gpu_a_wide_glow_leaves_no_dark_rim_round_a_hard_edge() {
+    let Some(img) = picture(|_, _, i| i.glow = green(60.0)) else {
         return;
     };
-    let lit = (10..54).flat_map(|y| (10..54).map(move |x| (x, y)));
-    let most = lit.map(|(x, y)| at(&img, x, y).1).max();
-    assert!(most < Some(8), "{most:?}");
+    let lit = [49, 50, 51, 52, 54].map(|x| at(&img, x, 32).1);
+    assert!(lit.is_sorted_by(|a, b| a >= b), "{lit:?}");
 }

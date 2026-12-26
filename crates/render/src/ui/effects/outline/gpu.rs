@@ -11,8 +11,8 @@ use crate::ui::effects::blur::fullscreen;
 use crate::ui::mesh::UiSource;
 use crate::Renderer;
 
-/// Red: the blurred alpha. Green: the sharp inside. Half floats: eight bits band on a world
-/// canvas, whose faint glow blends in linear light.
+/// Red: the blurred alpha. Green: the picture's alpha, which cuts the glow. Half floats: eight
+/// bits band on a world canvas, whose faint glow blends in linear light.
 pub(super) const KEPT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 const SCRATCH: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
 

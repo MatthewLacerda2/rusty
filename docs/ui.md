@@ -344,14 +344,13 @@ so a clear Image still glows. An Image with no texture, or with a live one
 (`"rt:<name>"`), glows from its rectangle.
 
 A blur spreads the light a picture has, so a thin stroke glows more faintly than a solid
-shape of the same size: raise `intensity`, or the picture's weight. A `glow` or a blurred
-`shadow` is a draw of its own under the picture, so an inventory of glowing icons costs
-two draws an icon. The glow stops at the picture, see-through parts included: a glass
-panel has a halo and is not filled by it, while a feathered edge has the glow behind it,
-however wide the feather. The two are told apart by how steeply alpha slopes across the
-picture: flat, or changing gently from one side to the other, is glass; fading to nothing
-within half the picture is an edge. So a see-through puff with no flat part is lit almost to
-its centre. How the copies are kept is in *Masks and backdrops*.
+shape of the same size: raise `intensity`, or the picture's weight. A `glow` or a
+blurred `shadow` is a draw of its own under the picture, so an inventory of glowing
+icons costs two draws an icon. The glow is cut by the picture's own alpha, in
+proportion: none of it is drawn behind an opaque part, half of it behind a half-clear
+one. So a feathered edge has the glow behind it, and a see-through picture shows its
+glow through itself: for a glass panel with only a halo, use a `Shape`, whose field
+knows its edge. How the copies are kept is in *Masks and backdrops*.
 
 **Recipe — a Cyberpunk panel.** Dark glass with cut corners, a neon edge and glow, a
 gradient header strip and an additive dashed scan line (`hud` is a canvas; this exact
