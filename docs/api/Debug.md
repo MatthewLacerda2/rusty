@@ -582,7 +582,12 @@ Each `<entity>` (also what `Debug.SnapshotEntity(id)` returns):
   "image":     { "color": [r,g,b,a], "texture": null, "type": "Filled",
                  "border": [l,b,r,t], "fill_method": "Horizontal", "fill_origin": "Left",
                  "fill_amount": 0.5, "fill_clockwise": true, "preserve_aspect": false,
-                 "raycast_target": true },
+                 "raycast_target": true,
+                 "gradient": null,  // or { "kind", "angle", "center", "radius", "stops" }
+                 "shadow": { "offset": [x,y], "blur": .., "color": [r,g,b,a] },
+                 "glow":   { "size": .., "intensity": .., "color": [r,g,b,a] },
+                 "shader": null,    // or { "name": "..", "params": { .. } }
+                 "blend": "Normal" },
   "canvas_group": { "alpha": 1.0, "interactable": true, "blocks_raycasts": true },
   "rect_mask": { "padding": [l,b,r,t] },
   "ui_rect":   { "x": .., "y": .., "width": .., "height": ..,      // UI.GetRect's shape

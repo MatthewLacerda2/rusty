@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use rusty_components::{
     CanvasComponent, CanvasGroupComponent, ImageComponent, RectMaskComponent,
-    RectTransformComponent, ShapeComponent,
+    RectTransformComponent, ShapeComponent, ShapeGlow, ShapeShadow,
 };
 
 pub(crate) fn canvas_value(c: &CanvasComponent) -> Value {
@@ -52,7 +52,28 @@ pub(crate) fn image_value(i: &ImageComponent) -> Value {
         "preserve_aspect": i.preserve_aspect,
         "raycast_target": i.raycast_target,
         "gradient": i.gradient,
+        "shadow": shadow_value(&i.shadow),
+        "glow": glow_value(&i.glow),
+        "shader": i.shader,
         "blend": i.blend.name(),
+    })
+}
+
+/// A drop shadow, written the same way for a `Shape` and an `Image`.
+fn shadow_value(s: &ShapeShadow) -> Value {
+    json!({
+        "offset": [s.offset.x, s.offset.y],
+        "blur": s.blur,
+        "color": [s.color.x, s.color.y, s.color.z, s.color.w],
+    })
+}
+
+/// An outer glow, written the same way for a `Shape` and an `Image`.
+fn glow_value(g: &ShapeGlow) -> Value {
+    json!({
+        "size": g.size,
+        "intensity": g.intensity,
+        "color": [g.color.x, g.color.y, g.color.z, g.color.w],
     })
 }
 
@@ -69,12 +90,8 @@ pub(crate) fn shape_value(s: &ShapeComponent) -> Value {
         "color": v4(s.color),
         "gradient": s.gradient,
         "border": { "width": s.border_width, "color": v4(s.border_color) },
-        "shadow": {
-            "offset": [s.shadow.offset.x, s.shadow.offset.y],
-            "blur": s.shadow.blur,
-            "color": v4(s.shadow.color),
-        },
-        "glow": { "size": s.glow.size, "intensity": s.glow.intensity, "color": v4(s.glow.color) },
+        "shadow": shadow_value(&s.shadow),
+        "glow": glow_value(&s.glow),
         "blend": s.blend.name(),
         "raycast_target": s.raycast_target,
     })
