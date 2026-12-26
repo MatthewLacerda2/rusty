@@ -58,6 +58,35 @@ class Tables(unittest.TestCase):
         self.assertIn("**no floor** for the scenes", fake.table(1).read_text())
         self.assertNotIn("pr-3", fake.legs, "nothing to read it against")
 
+    def test_a_failed_head_is_named_when_a_later_refusal_stops_the_run(self):
+        fake = Several(fail={"pr-1"})
+        code, said = fake.go("1 2", over={"quiet": lambda me, gate: "a build runs" if "pr-2" in fake.legs else None})
+        self.assertEqual(code, 1, said)
+        why = "the pr-1 leg failed; before the main-again leg: a build runs"
+        self.assertIn(f"**this run stopped** ({why})", fake.table(1).read_text())
+        self.assertIn(f"PR #1: stopped: {why}", said)
+        self.assertNotIn("pr-1", fake.table(2).read_text())
+
+    def test_each_table_lists_only_the_overrides_a_run_of_its_own_would(self):
+        fake = Several()
+
+        def quiet(me, gate):  # busy once before pr-2's leg, again before the shared last one
+            busy = fake.legs[-1:] in (["pr-1"], ["pr-2"])
+            return "a build runs" if busy else None
+
+        def ask(binary, project, sets, build):
+            return ("pending", "a.png") if "pr-1-head" in str(binary) else ("clean", None)
+
+        code, said = fake.go("1 2", "--force", over={"quiet": quiet, "ask_binary": ask})
+        self.assertEqual(code, 0, said)
+        one, two = fake.table(1).read_text(), fake.table(2).read_text()
+        self.assertIn("disagree", one)
+        self.assertNotIn("disagree", two)
+        self.assertIn("before the pr-2 leg", two)
+        self.assertNotIn("before the pr-2 leg", one)
+        for table in (one, two):
+            self.assertIn("before the main-again leg", table)
+
     def test_a_head_that_conflicts_is_left_out_and_named(self):
         fake = Several(conflicts={2})
         code, said = fake.go("1 2 3")

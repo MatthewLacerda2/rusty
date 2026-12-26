@@ -7,7 +7,8 @@ head's, and the `main` leg after (`bench/order.py`). With one pull request they 
 and run into `out/bench/ab/main-legs/`; each pull request's two are copied into its own
 folder after the table is made, so every `pr-<n>/` holds the reports its table came
 from. The header names the other heads that ran between those two `main` legs, and
-carries only the notes about this table's own legs.
+carries only the notes about this table's own legs and the `FORCE=1` overrides of its own
+legs, its own pull request or the whole run.
 """
 
 from __future__ import annotations
@@ -41,7 +42,7 @@ class Run:
     main_sha: str
     scope: str
     sets: tuple[str, ...]
-    overridden: list
+    overridden: dict  # each refusal `FORCE=1` ran past -> what it was about (`bench-ab.py`'s `Gate`)
     notes: list  # `alone.Alone.about`: `(what was timed, the header line)`
     stopped: str | None  # why the run stopped before a leg, if it did
 
@@ -68,7 +69,9 @@ def why_short(t: Table, done: list, stopped: str | None) -> str | None:
         return None
     failed = [("stress " if isinstance(leg, stress.Leg) else "") + leg.name
               for leg, code in done if code != 0 and leg in mine]
-    return stopped or f"the {', '.join(failed) or 'last'} leg failed"
+    said = [f"the {', '.join(failed)} leg failed"] if failed else []
+    said += [stopped] if stopped else []
+    return "; ".join(said) or "the last leg failed"
 
 
 def about(t: Table, notes: list) -> list[str]:
@@ -76,6 +79,13 @@ def about(t: Table, notes: list) -> list[str]:
     scenes = {f"the {leg.name} leg" for leg in t.scenes}
     yard = tuple(f"of the stress {leg.name} leg" for leg in t.yard)
     return [line for what, line in notes if what in scenes or (yard and what.endswith(yard))]
+
+
+def overrides(t: Table, overridden: dict) -> list[str]:
+    """The refusals run past that a run of `t` alone would list: run-wide (`None`), `t`'s pull
+    request's, or before one of its legs."""
+    mine = {None, t.pr, *(leg.name for leg in t.scenes), *(f"stress {leg.name}" for leg in t.yard)}
+    return [line for line, about_what in overridden.items() if about_what & mine]
 
 
 def text(t: Table, run: Run, done: list, why: str | None) -> str:
@@ -91,7 +101,7 @@ def text(t: Table, run: Run, done: list, why: str | None) -> str:
                                        "disagree on the texture cache, so one leg loaded textures uncompressed"]
     header += [f"- overridden for the run (--set): {', '.join(run.sets)}"
                + (" (the scenes only: the stress yard runs at its own)" if t.yard else "")] if run.sets else []
-    header += [f"- FORCE=1 ran past: {o}" for o in run.overridden]
+    header += [f"- FORCE=1 ran past: {o}" for o in overrides(t, run.overridden)]
     header += about(t, run.notes)
     yard_lost = [leg for leg in t.yard if leg not in finished]
     header += stopped_header(why, t.scenes, finished, yard_lost) if why else []

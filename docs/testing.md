@@ -1904,7 +1904,8 @@ so); a failed `main` leg names the pull requests it leaves without a floor. The 
 exits 0 only when every pull request named got its table from every leg. All the trees
 are built before the first leg and the disk is checked for all of them: when they do
 not fit, each PR tree **this run made** is stripped to its binaries as it is built and
-removed after its last leg (`bench/room.py`); a tree that was there before is never
+removed after its last leg, or once it is left out, or at the latest when the timed run
+ends (`bench/room.py`); a tree that was there before is never
 touched. `PR=<n>` is `PRS="<n>"`; giving both is a usage error.
 
 **The PR's leg is its head with the measured `main` merged in** (locally, never

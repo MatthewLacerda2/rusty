@@ -5,7 +5,8 @@ Every tree is built before the first leg, so a run of several pull requests hold
 their `target/`s at once. When they do not fit, each pull request's tree **this run
 made** is stripped to its binaries as soon as it is built ([`strip`]: cargo's
 intermediates are most of a tree, and nothing builds in it again), and removed once
-its last leg is done ([`remove`]). The disk then holds one full build at a time beside
+its last leg is done, or once it is left out, and any still there when a timed run ends
+(a leg skipped or never reached) ([`remove`]). The disk then holds one full build at a time beside
 the binaries already made. A tree that was there before the run is never stripped or
 removed, whatever it holds: another run's, a `BUILD=1`'s, or one with local changes.
 `bench-main` is kept whoever made it.

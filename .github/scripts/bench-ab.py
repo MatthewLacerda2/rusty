@@ -114,21 +114,26 @@ class Gate:
 
     def __init__(self, force: bool):
         self.force, self.overridden, self.waits = force, [], True
+        self.about: dict[str, set] = {}  # each of `overridden` -> what it was about
 
-    def check(self, said: str | None) -> None:
+    def check(self, said: str | None, about: int | str | None = None) -> None:
+        """`about`: the pull request or leg `said` concerns, `None` for the whole run; a
+        table lists only its own (`report.overrides`)."""
         if not said:
             return
         if not self.force:
             sys.exit(f"bench-ab: refused: {said}\n(FORCE=1 runs anyway, and the table says so)")
-        if said.splitlines()[0] in self.overridden:
+        line = said.splitlines()[0]
+        self.about.setdefault(line, set()).add(about)
+        if line in self.overridden:
             return
         print(f"bench-ab: FORCE=1 runs past: {said}", file=sys.stderr)
-        self.overridden.append(said.splitlines()[0])
+        self.overridden.append(line)
 
     def leg(self, name: str, said: str | None) -> str | None:
         """The busy check before leg `name`: the refusal to stop on, or under `--force` noted, `None`."""
         if said and self.force:
-            self.check(f"before the {name} leg: {said}")
+            self.check(f"before the {name} leg: {said}", name)
             return None
         return said
 
@@ -175,11 +180,12 @@ def ask_binary(binary: Path, project: Path, sets: tuple[str, ...], build: str) -
     return refuse.pending_answer(build, pending.returncode, pending.stdout)
 
 
-def check_textures(main: tuple[str, str | None], pr: tuple[str, str | None], gate: Gate) -> bool:
+def check_textures(main: tuple[str, str | None], pr: tuple[str, str | None], gate: Gate,
+                   number: int | None = None) -> bool:
     """Every texture refusal through `gate`; whether `gpu_mb` and the load rows compare."""
     refusals, comparable = refuse.textures(main, pr)
     for said in refusals:
-        gate.check(said)
+        gate.check(said, number)
     return comparable
 
 
@@ -223,6 +229,7 @@ def main(argv) -> int:
     locked: list[Path] = []
     shas: dict[int, str] = {}
     dropped: dict[int, str] = {}
+    tight: frozenset = frozenset()  # the PR trees a full disk strips and removes (`bench/room.py`)
 
     def pr_tree(pr: int) -> Path:
         return trees.path(root, trees.pr_tree(pr))
@@ -237,6 +244,8 @@ def main(argv) -> int:
             text = str(e)
             dropped[pr] = space.full(text, root, subprocess.run) if space.said_full(text) else text
             say(f"bench-ab: PR #{pr} left out: {dropped[pr]}")
+            if pr_tree(pr) in tight:  # no leg will run it: its room is the next build's
+                room.remove(root, pr_tree(pr), me, locked, say)
             return None
 
     try:
@@ -283,7 +292,7 @@ def main(argv) -> int:
                 say(f"bench-ab: PR #{pr} {shas[pr][:9]} with main merged in is {merged[pr][:9]}")
                 binary = build(pr)
                 comparable = project is None or check_textures(
-                    main_said, ask_binary(binary, project, tuple(a.sets), "the PR"), gate)
+                    main_said, ask_binary(binary, project, tuple(a.sets), "the PR"), gate, pr)
                 return binary, comparable
             found = attempt(pr, prepared)
             if found is not None:
@@ -344,7 +353,8 @@ def main(argv) -> int:
         except legs.Stopped as e:
             done, stopped = done + e.done, str(e)
         what = f"project `{project.name}`" if project else "the stress yard alone"
-        run = report.Run(what, main_sha, scope, tuple(a.sets), gate.overridden, timing.about, stopped)
+        overridden = {line: gate.about[line] for line in gate.overridden}
+        run = report.Run(what, main_sha, scope, tuple(a.sets), overridden, timing.about, stopped)
         code = report.write(ab, tables, run, done, several, say)
         return 1 if dropped else code
     except RuntimeError as e:
@@ -353,6 +363,9 @@ def main(argv) -> int:
               file=sys.stderr)
         return 1
     finally:
+        # a leg skipped or never reached leaves its tree; `BUILD=1` keeps what it built
+        for tree in () if a.build else tight:
+            room.remove(root, tree, me, locked, say)
         for pr, sha in shas.items():
             tree = pr_tree(pr)
             if tree not in locked:

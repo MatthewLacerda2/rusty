@@ -86,7 +86,8 @@ def beside_a_build(root: Path) -> list[tuple]:
         return []
     left = space.short_of_memory()
     if left is not None:
-        named = f"PR={prs[0]}" if len(prs) == 1 else f'PRS="{' '.join(map(str, prs))}"'
+        spaced = " ".join(map(str, prs))
+        named = f"PR={prs[0]}" if len(prs) == 1 else f'PRS="{spaced}"'
         raise RuntimeError(f"refused: a `make bench-ab {named} BUILD=1` is going and {space.gib(left)} of memory "
                            f"is available, under the {space.gib(space.MEMORY)} the tests need beside it: "
                            f"run them after it")
