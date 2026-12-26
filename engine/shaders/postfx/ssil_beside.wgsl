@@ -60,7 +60,7 @@ fn fs_blur(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     return vec4<f32>(sum / max(weight, 1e-4), whole);
 }
 
-// a: whether the texel is sure of its surface.
+// a: the share the texel is sure of: on a lone one, what was gathered whole.
 @fragment
 fn fs_level(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let step = i32(p.params.w);
@@ -110,16 +110,17 @@ fn fs_level(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     return vec4<f32>(mix(own, DETAIL * p.beside.w * detail, cached), 1.0);
 }
 
-// The mean of the sure texels near, for a pixel whose own are not, or a crease shows dark specks.
+// Fills what `up` lacks, or a crease shows dark specks: from cached texels near, never lightmapped.
 fn about_crease(px: vec2<i32>, step: i32, center: f32, up: vec4<f32>) -> vec3<f32> {
     let v = view();
     let last = vec2<i32>(textureDimensions(t_in)) - 1;
-    var sum = up;
+    var sum = vec4<f32>(0.0);
     for (var i = 0; i < 9; i = i + 1) {
         let tap = clamp(px / step + vec2<i32>(i % 3, i / 3) - 1, vec2<i32>(0), last);
-        sum += textureLoad(t_in, tap, 0) * (0.25 * depth_weight(texel_depth(t_depth, v, tap, step), center));
+        let w = depth_weight(texel_depth(t_depth, v, tap, step), center) * alike(0.0, kept_normal(tap).a);
+        sum += textureLoad(t_in, tap, 0) * w;
     }
-    return sum.rgb / max(sum.a, 0.05);
+    return up.rgb + sum.rgb * ((1.0 - up.a) / max(sum.a, 0.2));
 }
 
 @fragment

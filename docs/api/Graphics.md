@@ -460,7 +460,9 @@ than its own `radius`, and its `bounces` past the first count only where the cac
 Its `intensity` scales what it adds, and so does the cache's: at `SetSurfaceCacheIntensity(0)` SSIL
 adds nothing where the cache lights. A lightmapped surface, which the cache leaves alone, keeps SSIL
 as it is without the cache, less the later bounces off surfaces the cache lights. A cached surface
-just come into view shows the cache's light alone for its first frame. Either can come or
+shows the cache's light alone in its first frame in view, and for as long as it comes at the camera
+or leaves it by over some 1% of its distance a frame (4 cm at 4 m, so a crate at 3 m/s and 60 frames
+a second): SSIL looks for it where it stood. Either can come or
 go in play: SSIL gives way pixel by pixel as the cache's light arrives, and takes over again within
 some 20 frames when it is turned off. **Smaller patches do more for the picture than SSIL beside
 larger ones**: on lavapipe, against patches of 6 cm, SSIL took 5% off the error of 0.5 m patches
