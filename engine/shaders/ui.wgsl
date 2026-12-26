@@ -149,11 +149,12 @@ fn shade(in: VertexOut) -> vec4<f32> {
     let aa = max(fwidth(d), 1e-4) * 0.5;
     let ds = shape_distance(in);
     let aa_shape = max(fwidth(ds), 1e-4) * 0.5;
-    let c = vec4<f32>(encode_srgb(texel.rgb), texel.a) * tint(in);
+    let paint = tint(in);
+    let c = vec4<f32>(encode_srgb(texel.rgb), texel.a) * paint;
     let image = vec4<f32>(c.rgb * c.a, c.a);
     let text = select(image, sdf_text(in, d, aa), in.sdf.x > 0.5);
     let sdf = select(text, sdf_shape(in, ds, aa_shape), in.sdf.x > 1.5);
-    return select(sdf, premul(tint(in), outline_cover(texel, in.sdf.x)), in.sdf.x > 2.5);
+    return select(sdf, premul(paint, outline_cover(texel, in.sdf.x)), in.sdf.x > 2.5);
 }
 
 // Red is blurred, 0.5 at a straight edge; green is sharp.
