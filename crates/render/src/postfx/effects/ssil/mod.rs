@@ -190,7 +190,9 @@ impl SsilFrame {
                 p.quality.samples as f32,
                 p.quality.resolution_divisor as f32,
             ],
-            beside: (p.beside).map_or([0.0; 4], |c| [c.cell, c.rings as f32, c.across as f32, 0.0]),
+            beside: (p.beside).map_or([0.0; 4], |c| {
+                [c.cell, c.rings as f32, c.across as f32, c.intensity]
+            }),
         }
     }
 }

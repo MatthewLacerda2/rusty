@@ -294,7 +294,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     // The diffuse share is URP's `albedo * oneMinusReflectivity`: what the environment
     // reflection takes, a dielectric's reflectivity, is not diffused too.
     let diffuse_share = (1.0 - dielectric_reflectivity) * (1.0 - metallic);
-    var lighting_color = with_bounce(ambient_irradiance, in.clip_position.xy) * diffuse_albedo * diffuse_share * ao;
+    var lighting_color = with_bounce(ambient_irradiance, in.clip_position.xy, lightmap_page > 0u) * diffuse_albedo * diffuse_share * ao;
     lighting_color += indirect.light.specular * specular_occlusion(saturate(abs(dot(N, V))), ao, roughness);
     let indirect_light = lighting_color;
 

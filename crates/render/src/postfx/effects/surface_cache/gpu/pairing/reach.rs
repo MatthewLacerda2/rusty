@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::test_gpu::run_probe;
-use rusty_scene::lighting::lightmap_set::LightmapEntry;
 use rusty_shadergen::compose;
 
 const PROBE: &str = "
@@ -90,17 +89,7 @@ fn gpu_a_lightmapped_floor_keeps_ssil_whole() {
     };
     let mut scene = walled().0;
     ssil_on(&mut scene, true);
-    let name = format!("pairing_page_{}.png", std::process::id());
-    let page = rusty_test_support::temp::dir().join(name);
-    let grey = image::RgbaImage::from_pixel(8, 8, image::Rgba([40, 40, 40, 255]));
-    grey.save(&page).unwrap();
-    scene.lightmaps.pages = vec![page.to_string_lossy().into_owned()];
-    let entity = scene.find_entity_by_name("floor").unwrap();
-    scene.lightmaps.insert(LightmapEntry {
-        entity,
-        page: 0,
-        scale_offset: [1.0, 1.0, 0.0, 0.0],
-    });
+    page(&mut scene, &["floor"]);
     for (bounces, least) in [(1, 0.98), (3, 0.8)] {
         ssil::set_bounces(&mut scene, bounces);
         let [alone, beside] = [false, true].map(|on| {
@@ -110,5 +99,4 @@ fn gpu_a_lightmapped_floor_keeps_ssil_whole() {
         eprintln!("[surface cache] on a page, {bounces} bounces: {alone} alone, {beside} beside");
         assert!(beside > least * alone && beside < 1.02 * alone, "{beside}");
     }
-    let _ = std::fs::remove_file(&page);
 }

@@ -20,12 +20,7 @@ fn lit_wall() -> Scene {
 fn look(r: &mut Renderer, view: &mut RenderView, scene: &Scene) -> [f32; 2] {
     let cam = Camera::new(EYE, -90.0, -30.0);
     frames(r, view, scene, &cam, 1);
-    let hdr = &view.post_fx.scene_hdr.texture;
-    let size = (ssil::W, ssil::H);
-    let bytes = crate::readback::read_texture_bytes(&r.device, &r.queue, hdr, size, 8);
-    let half = |b: &[u8]| crate::motion::gpu_fixture::f16_to_f32(u16::from_le_bytes([b[0], b[1]]));
-    let texel = |t: &[u8]| Vec3::new(half(&t[..2]), half(&t[2..4]), half(&t[4..6]));
-    let lit: Vec<Vec3> = bytes.chunks(8).map(texel).collect();
+    let lit = drawn(r, view);
     STRIPS.map(|rows| {
         let count = rows.len() * ssil::W as usize;
         let strip = &lit[(rows.start * ssil::W) as usize..][..count];

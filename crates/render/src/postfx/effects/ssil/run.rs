@@ -64,7 +64,7 @@ impl Renderer {
                 input,
                 prev,
                 // The accumulate writes this frame's.
-                prev_normal: if stage == Stage::Level {
+                prev_normal: if matches!(stage, Stage::Level | Stage::UpsampleLevel) {
                     normal
                 } else {
                     last_normal
@@ -80,8 +80,13 @@ impl Renderer {
         let orders = t.orders.iter().map(|o| &o[t.current].view);
         let gathered: Vec<_> = std::iter::once(raw).chain(orders).collect();
         let kept = t.orders.len();
-        stage(encoder, Stage::Gather { kept }, (source, source), &gathered);
-        stage(encoder, Stage::Blur, (raw, raw), &[blurred]);
+        stage(encoder, Stage::Gather { kept }, (source, last), &gathered);
+        let blur = if t.level.is_some() {
+            Stage::BlurAlike
+        } else {
+            Stage::Blur
+        };
+        stage(encoder, blur, (raw, raw), &[blurred]);
         stage(
             encoder,
             Stage::Accumulate,
@@ -90,7 +95,7 @@ impl Renderer {
         );
         let (bounce, upsample) = match &t.level {
             Some(level) => {
-                stage(encoder, Stage::Level, (result, source), &[&level.view]);
+                stage(encoder, Stage::Level, (result, result), &[&level.view]);
                 (&level.view, Stage::UpsampleLevel)
             }
             None => (result, Stage::Upsample),

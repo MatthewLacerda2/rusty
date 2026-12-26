@@ -153,7 +153,8 @@ fn the_uniform_says_whether_there_is_a_history() {
         cell: 0.5,
         rings: 4,
         across: 64,
+        intensity: 0.25,
     };
     f.plan.beside = Some(cache);
-    assert_eq!(f.uniform(Some(prev), 0).beside, [0.5, 4.0, 64.0, 0.0]);
+    assert_eq!(f.uniform(Some(prev), 0).beside, [0.5, 4.0, 64.0, 0.25]);
 }

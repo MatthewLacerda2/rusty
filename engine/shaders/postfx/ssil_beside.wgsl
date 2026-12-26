@@ -5,12 +5,10 @@
 #import depth
 #import fullscreen
 #import lighting::screen_space::{bilateral_upsample, depth_weight, load_depth, screen_uv, tangents, texel_depth, view_depth, world_at, world_px}
-#import postfx::ssil_frame::{cache_share, cell_at, p, t_depth, view}
+#import postfx::ssil_frame::{alike, cell_at, p, t_depth, view}
 
 @group(0) @binding(2) var t_in: texture_2d<f32>;
-// The source, last frame's.
-@group(0) @binding(3) var t_source: texture_2d<f32>;
-// This frame's.
+// This frame's. a: as `ssil_frame::alike` says.
 @group(0) @binding(4) var t_normal: texture_2d<f32>;
 
 @vertex
@@ -29,9 +27,37 @@ const LONE: f32 = 0.6;
 // Of a cell: a tap farther from where it was sought is another surface's.
 const OFF_SURFACE: f32 = 0.25;
 
-fn kept_normal(t: vec2<i32>) -> vec3<f32> {
+fn kept_normal(t: vec2<i32>) -> vec4<f32> {
     let last = vec2<i32>(textureDimensions(t_normal)) - 1;
-    return textureLoad(t_normal, clamp(t, vec2<i32>(0), last), 0).xyz * 2.0 - 1.0;
+    let kept = textureLoad(t_normal, clamp(t, vec2<i32>(0), last), 0);
+    return vec4<f32>(kept.xyz * 2.0 - 1.0, kept.a);
+}
+
+// Over the texels gathered alike.
+@fragment
+fn fs_blur(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
+    let step = i32(p.params.w);
+    let t = vec2<i32>(frag.xy);
+    let d = load_depth(t_depth, t * step);
+    if (depth::is_sky(d)) {
+        return vec4<f32>(0.0);
+    }
+    let v = view();
+    let center = view_depth(v, world_at(t_depth, v, t * step, d));
+    let whole = textureLoad(t_in, t, 0).a;
+    let last = vec2<i32>(textureDimensions(t_in)) - 1;
+    var sum = vec3<f32>(0.0);
+    var weight = 0.0;
+    for (var y = -3; y <= 3; y = y + 1) {
+        for (var x = -3; x <= 3; x = x + 1) {
+            let tap = clamp(t + vec2<i32>(x, y), vec2<i32>(0), last);
+            let c = textureLoad(t_in, tap, 0);
+            let w = depth_weight(texel_depth(t_depth, v, tap, step), center) * alike(whole, c.a);
+            sum += c.rgb * w;
+            weight += w;
+        }
+    }
+    return vec4<f32>(sum / max(weight, 1e-4), whole);
 }
 
 // a: whether the texel is sure of its surface.
@@ -46,11 +72,12 @@ fn fs_level(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     }
     let v = view();
     let P = world_at(t_depth, v, t * step, d);
-    let cached = cache_share(t_source, t * step, P);
-    let N = kept_normal(t);
-    if (cached == 0.0) {
+    let kept = kept_normal(t);
+    if (kept.a == 1.0) {
         return vec4<f32>(own, 1.0);
     }
+    let N = kept.xyz;
+    let cached = 1.0 - kept.a;
     let tb = tangents(normalize(N));
     let wide = cell_at(P);
     let dims = vec2<f32>(textureDimensions(t_in));
@@ -67,11 +94,11 @@ fn fs_level(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         }
         let at = vec2<i32>(uv * dims);
         let Q = world_px(t_depth, v, at * step);
-        let facing = dot(kept_normal(at), N);
-        if (facing < 0.8 || distance(Q, S) > OFF_SURFACE * wide) {
+        let there = kept_normal(at);
+        if (dot(there.xyz, N) < 0.8 || distance(Q, S) > OFF_SURFACE * wide) {
             continue;
         }
-        let w = 1.0 - 0.75 * r;
+        let w = (1.0 - 0.75 * r) * alike(kept.a, there.a);
         sum += textureLoad(t_in, at, 0).rgb * w;
         weight += w;
     }
@@ -79,7 +106,8 @@ fn fs_level(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         return vec4<f32>(own * (1.0 - cached), 1.0 - cached);
     }
     let detail = (own - sum / max(weight, 1e-3)) * saturate(weight / SURE);
-    return vec4<f32>(mix(own, DETAIL * detail, cached), 1.0);
+    // As strong as the light it corrects.
+    return vec4<f32>(mix(own, DETAIL * p.beside.w * detail, cached), 1.0);
 }
 
 // The mean of the sure texels near, for a pixel whose own are not, or a crease shows dark specks.
@@ -105,8 +133,9 @@ fn fs_upsample(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let v = view();
     let center = view_depth(v, world_at(t_depth, v, px, d));
     let up = bilateral_upsample(t_depth, v, t_in, px, step, center);
+    let whole = bilateral_upsample(t_depth, v, t_normal, px, step, center).a;
     if (up.a < 0.9) {
-        return vec4<f32>(about_crease(px, step, center, up), 1.0);
+        return vec4<f32>(about_crease(px, step, center, up), whole);
     }
-    return vec4<f32>(up.rgb, 1.0);
+    return vec4<f32>(up.rgb, whole);
 }

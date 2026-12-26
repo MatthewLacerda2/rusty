@@ -70,15 +70,17 @@ pub(crate) struct Beside {
     pub cell: f32,
     pub rings: u32,
     pub across: u32,
+    pub intensity: f32,
 }
 
 impl SurfaceCache {
     /// What SSIL fits.
     pub(crate) fn beside(&self) -> Option<Beside> {
-        self.due.map(|_| Beside {
+        self.due.map(|plan| Beside {
             cell: self.grid.cell,
             rings: self.grid.rings,
             across: CELLS,
+            intensity: plan.intensity,
         })
     }
 

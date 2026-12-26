@@ -34,18 +34,11 @@ fn prev_uv(P: vec3<f32>) -> vec2<f32> {
     return screen_uv(prev, P);
 }
 
-// How far the cache lights the surface at `P`, the pixel `px`: not where it has a lightmap, as
-// `source`, last frame's, says.
-fn cache_share(source: texture_2d<f32>, px: vec2<i32>, P: vec3<f32>) -> f32 {
-    if (p.beside.x == 0.0) {
-        return 0.0;
-    }
-    let was = prev_uv(P);
-    var reads = 1.0;
-    if (was.x >= 0.0) {
-        reads = textureLoad(source, vec2<i32>(was * vec2<f32>(textureDimensions(source))), 0).a;
-    }
-    return saturate(textureLoad(t_cached, px, 0).a) * reads;
+// Beside the cache each texel keeps, in alpha, the share of its light that was gathered as without
+// one: over the whole radius, with every bounce. How far two such texels hold the same light: a
+// lightmapped floor's never enters a mean over the cached one beside it.
+fn alike(whole: f32, other: f32) -> f32 {
+    return saturate(1.5 - 4.0 * abs(whole - other));
 }
 
 fn cell_at(P: vec3<f32>) -> f32 {

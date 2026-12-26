@@ -19,13 +19,15 @@ pub(crate) enum Stage {
     Blur,
     Accumulate,
     Upsample,
-    /// Beside the surface cache: less what a patch there averages.
+    /// Beside the surface cache: the blur over texels gathered alike.
+    BlurAlike,
+    /// There too: less what a patch there averages.
     Level,
     UpsampleLevel,
 }
 
 impl Stage {
-    const ALL: [Self; 8 + MAX_KEPT] = [
+    const ALL: [Self; 9 + MAX_KEPT] = [
         Self::Source,
         Self::SourceAndResponse,
         Self::Gather { kept: 0 },
@@ -36,6 +38,7 @@ impl Stage {
         Self::Blur,
         Self::Accumulate,
         Self::Upsample,
+        Self::BlurAlike,
         Self::Level,
         Self::UpsampleLevel,
     ];
@@ -49,7 +52,7 @@ impl Stage {
         match self {
             Self::Source | Self::SourceAndResponse => "SSIL Source Pass",
             Self::Gather { .. } => "SSIL Gather Pass",
-            Self::Blur => "SSIL Blur Pass",
+            Self::Blur | Self::BlurAlike => "SSIL Blur Pass",
             Self::Accumulate => "SSIL Accumulate Pass",
             Self::Level => "SSIL Level Pass",
             Self::Upsample | Self::UpsampleLevel => "SSIL Upsample Pass",
@@ -62,7 +65,7 @@ impl Stage {
             Self::SourceAndResponse => "fs_source_and_response",
             Self::Gather { kept: 0 } => "fs_gather",
             Self::Gather { .. } => "fs_gather_orders",
-            Self::Blur => "fs_blur",
+            Self::Blur | Self::BlurAlike => "fs_blur",
             Self::Accumulate => "fs_accumulate",
             Self::Level => "fs_level",
             Self::Upsample | Self::UpsampleLevel => "fs_upsample",
@@ -139,7 +142,7 @@ impl SsilPasses {
         });
         let pipeline = |stage: Stage| {
             let shader = match stage {
-                Stage::Level | Stage::UpsampleLevel => &beside,
+                Stage::BlurAlike | Stage::Level | Stage::UpsampleLevel => &beside,
                 _ => &shader,
             };
             let (shader, layout) = (shader.clone(), pipeline_layout.clone());
