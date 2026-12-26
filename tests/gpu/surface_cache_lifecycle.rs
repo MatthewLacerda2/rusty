@@ -26,6 +26,7 @@ end
 wall('ground', 0, -0.1, 0, 8, 0.2, 8, { 0.8, 0.8, 0.8 })
 wall('lit', 3, 1.5, 0, 0.2, 3, 8, { 0.9, 0.1, 0.1 })
 wall('shaded', -3, 1.5, 0, 0.2, 3, 8, { 0.8, 0.8, 0.8 })
+Scene.SetStatic(Scene.FindEntityByName('lit'), false)
 local sun = Scene.CreateEntity('Sun', 'DirectionalLight')
 Transform.SetRotation(sun, -20, -90, 0)
 local cam = Scene.CreateEntity('Eye')

@@ -15,30 +15,42 @@ struct Aim {
     all: f32,
 };
 
-// The share of a hemisphere the sphere about it fills; 0 from inside that.
-fn fills(glow: Lamp, origin: vec3<f32>) -> f32 {
-    let to = glow.light.position - origin;
-    let sine = glow.radius * glow.radius / max(dot(to, to), 1e-12);
-    if (glow.radius <= 0.0 || sine >= 1.0) {
-        return 0.0;
-    }
+// The share of a hemisphere a sphere fills, by its radius and its middle's distance, squared.
+fn filled(reach: f32, away: f32) -> f32 {
+    let sine = min(reach / away, 1.0);
     return sine / (1.0 + sqrt(1.0 - sine));
 }
 
-// Whether the object in `slot` is one the aimed ray answers for from `origin`.
-fn sought(origin: vec3<f32>, slot: u32) -> bool {
-    let list = list_at(origin);
+// The share the sphere about a glow fills; 0 from inside that, which the middle says little of: the
+// others find it. A glow nearer than `origin.w`, half a cell, counts as from there: a
+// patch lights a whole cell, and one that chanced to lie by a lamp would show as a bright blob.
+fn fills(glow: Lamp, origin: vec4<f32>) -> f32 {
+    let to = glow.light.position - origin.xyz;
+    let away = dot(to, to);
+    let reach = glow.radius * glow.radius;
+    if (glow.radius <= 0.0 || reach >= away) {
+        return 0.0;
+    }
+    return filled(reach, max(away, origin.w * origin.w));
+}
+
+// Of the glow an ordinary ray meets on the object in `slot`, the share it brings: none where the
+// aimed ray answers for it, and inside its sphere what `fills` leaves at the edge, for no step.
+fn unaimed(origin: vec4<f32>, slot: u32) -> f32 {
+    let list = list_at(origin.xyz);
     for (var i = list.x; i < list.y; i++) {
         let glow = lamps[lamp_cells.lists[i]];
         if (glow.radius > 0.0 && glow.id == slot) {
-            return fills(glow, origin) > 0.0;
+            let edge = filled(glow.radius * glow.radius, origin.w * origin.w);
+            return select(edge, 0.0, fills(glow, origin) > 0.0);
         }
     }
-    return false;
+    return 1.0;
 }
 
-// `at`: where on the sphere; `pick`: which, both from 0 up to 1.
-fn aim(origin: vec3<f32>, n: vec3<f32>, at: vec2<f32>, pick: f32) -> Aim {
+// `spot`: as `fills`' origin; `at`: where on the sphere; `pick`: which, both from 0 up to 1.
+fn aim(spot: vec4<f32>, n: vec3<f32>, at: vec2<f32>, pick: f32) -> Aim {
+    let origin = spot.xyz;
     let list = list_at(origin);
     var all = 0.0;
     var own = 0.0;
@@ -48,7 +60,7 @@ fn aim(origin: vec3<f32>, n: vec3<f32>, at: vec2<f32>, pick: f32) -> Aim {
         let index = lamp_cells.lists[i];
         let glow = lamps[index];
         let to = glow.light.position - origin;
-        let share = fills(glow, origin);
+        let share = fills(glow, spot);
         // Wholly under the surface.
         if (share == 0.0 || dot(to, n) <= -glow.radius) {
             continue;
@@ -69,10 +81,12 @@ fn aim(origin: vec3<f32>, n: vec3<f32>, at: vec2<f32>, pick: f32) -> Aim {
         return Aim(n, 0.0, 0u, 0.0);
     }
     let glow = lamps[taken];
-    let share = fills(glow, origin);
-    let to = normalize(glow.light.position - origin);
+    let share = fills(glow, spot);
+    let middle = glow.light.position - origin;
+    let to = normalize(middle);
     let tb = tangents(to);
-    let cosine = 1.0 - at.y * share;
+    // All of it: a tube fills its middle more than its rim.
+    let cosine = 1.0 - at.y * filled(glow.radius * glow.radius, dot(middle, middle));
     let across = sqrt(max(1.0 - cosine * cosine, 0.0));
     let phi = at.x * 6.2831853;
     let d = tb[0] * (cos(phi) * across) + tb[1] * (sin(phi) * across) + to * cosine;
