@@ -9,8 +9,10 @@ pub(crate) mod textures;
 mod warm;
 
 use self::build::GpuResources;
+use crate::gpu::pipelines::cache::{self, PipelineKeeper};
 use crate::{PixelSize, RenderSwitches, Renderer};
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 /// The one backend rusty renders on, windowed and headless: Linux on Vulkan. GL would hold
 /// the device's floors (`limits`) down for everyone, and its EGL display is process-wide.
@@ -26,7 +28,11 @@ impl<W> SurfaceWindow for W where
 }
 
 impl Renderer {
-    pub async fn new(window: impl SurfaceWindow, size: PixelSize) -> Result<Self, String> {
+    pub async fn new(
+        window: impl SurfaceWindow,
+        size: PixelSize,
+        pipelines: Option<PathBuf>,
+    ) -> Result<Self, String> {
         // 1. The instance takes the window's display handle, for the surface to present on.
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: BACKENDS,
@@ -69,20 +75,36 @@ impl Renderer {
         surface.configure(&device, &config);
 
         let present_modes = surface_caps.present_modes.clone();
-        let mut renderer =
-            Self::from_parts(device, queue, Some(surface), config, present_modes, None);
+        let mut renderer = Self::from_parts(
+            (device, queue),
+            Some(surface),
+            config,
+            present_modes,
+            None,
+            pipelines,
+        );
         renderer.warm_pipelines(cfg!(feature = "editor"));
         Ok(renderer)
     }
 
+    pub fn keep_pipelines_in(&mut self, folder: Option<PathBuf>) {
+        let folder = cache::wanted_folder(folder);
+        let current = self.pipeline_keeper.as_ref().map(|k| k.folder());
+        if folder.is_some() && current != folder.as_deref() {
+            self.pipeline_keeper = None;
+            self.pipeline_keeper = PipelineKeeper::open(&self.device, folder);
+        }
+    }
+
     pub(crate) fn from_parts(
-        device: wgpu::Device,
-        queue: wgpu::Queue,
+        (device, queue): (wgpu::Device, wgpu::Queue),
         surface: Option<wgpu::Surface<'static>>,
         config: wgpu::SurfaceConfiguration,
         present_modes: Vec<wgpu::PresentMode>,
         gpu_permit: Option<budget::Permit>,
+        pipelines: Option<PathBuf>,
     ) -> Self {
+        let pipeline_keeper = PipelineKeeper::open(&device, pipelines);
         crate::gpu::device_errors::watch(&device);
         // Freed streaming decodes must not stay resident.
         crate::stats::return_large_frees();
@@ -97,6 +119,7 @@ impl Renderer {
             gpu,
             gpu_permit,
         );
+        renderer.pipeline_keeper = pipeline_keeper;
         // Headless reads lightmap pages and stand-ins in line (a whole first frame); a window
         // on a worker.
         let in_line = renderer.surface.is_none();
@@ -211,6 +234,7 @@ impl Renderer {
             unbaked: Default::default(),
             materials: crate::gpu::material_cache::MaterialCache::new(textures.zero_params),
             surface_shaders,
+            pipeline_keeper: None,
             instancing: true,
             depth_priming: true,
             priming_recommended: crate::gpu::pipelines::priming::recommended(backend),

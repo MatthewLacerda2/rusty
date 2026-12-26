@@ -3,6 +3,7 @@
 
 use super::{velocity_target, FacedPipeline, Facing, LazyPipeline};
 use crate::gpu::mesh::vertex_layout;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::DEPTH_FORMAT;
 
 pub(crate) struct DepthPostpassPipelines {
@@ -67,7 +68,7 @@ fn build(
         ),
     };
     let targets = [None, Some(velocity_target(wgpu::ColorWrites::ALL))];
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(label),
         layout: Some(layout),
         vertex: wgpu::VertexState {

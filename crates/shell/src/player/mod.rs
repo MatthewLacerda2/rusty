@@ -1,5 +1,6 @@
-//! The player boots read-only, as Unity's: no seeding, no asset refresh, and it writes only
-//! under `saved/` (Unity's `persistentDataPath`).
+//! The player boots read-only, as Unity's: no seeding, no asset refresh, and in its install it
+//! writes only under `saved/` (Unity's `persistentDataPath`). Its compiled pipelines go in the
+//! user's cache folder.
 
 use super::frame::Host;
 use super::{boot, Frontend, Launch, Shell};

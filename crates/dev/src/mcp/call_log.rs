@@ -93,15 +93,10 @@ fn logs_dir() -> PathBuf {
     if rusty_core::project::is_project(&root) {
         return root.join(LOGS_DIR);
     }
-    let cache = std::env::var_os("XDG_CACHE_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| {
-            let home = std::env::var_os("HOME")?;
-            Some(Path::new(&home).join(".cache"))
-        })
-        .unwrap_or_else(std::env::temp_dir);
-    cache.join("rusty/logs")
+    let cache = rusty_core::project::user_cache();
+    cache
+        .unwrap_or_else(|| std::env::temp_dir().join("rusty"))
+        .join("logs")
 }
 
 /// One id per process, so two sessions writing a project's log tell apart.

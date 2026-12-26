@@ -3,6 +3,7 @@ mod params;
 
 use crate::gpu::commands::Commands;
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _};
+use crate::gpu::pipelines::cache::CachedDevice as _;
 pub(crate) use effect::EFFECT;
 pub use params::{Clock, ExposureParams, Step};
 
@@ -64,7 +65,7 @@ impl ExposurePasses {
             immediate_size: 0,
         });
         let pipeline = |entry| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.cached_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("Auto Exposure"),
                 layout: Some(&pipeline_layout),
                 module: &module,

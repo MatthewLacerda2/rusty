@@ -303,13 +303,23 @@ in the editor) before a first export, or add `ARGS=--allow-stale-lighting` to sh
 lighting as it is, with the same lines as warnings. An `.mp3` left because a `.wav` of
 its name already exists is warned of, and that `.wav` ships. `cache/` and `saved/` are made empty rather than
 copied. The player boots read-only (it seeds nothing and converts no audio), so it
-writes only under `saved/`, never into the rest of the install. `PROJECT`
+writes only under `saved/`, never into the rest of the install; the pipelines its GPU
+compiled go in the user's cache folder (*The first launch*, below). `PROJECT`
 must be a project, and `OUT` a new or empty folder outside it. Files are copied in
 sorted order, so two exports of one project are identical. The exported project
 has nothing to convert, so the player never converts and never needs Blender;
 scenes still name `soldier.fbx::Body` and `soldier.fbx#tex/Skin`, which resolve
 through the cache. Run straight from a project folder instead, the player brings
 its sources up to date before Play, as the editor does.
+
+**The first launch** on a machine compiles the game's GPU pipelines, so its first load can
+take several times as long as later ones. The engine keeps what was compiled, so later
+launches load fast whatever state the graphics driver's own cache is in. A new graphics
+driver or another GPU makes one launch slow again. The files, one per GPU, are
+`$XDG_CACHE_HOME/rusty/pipelines/<product name>/` (else under `~/.cache`) for a shipped
+game, and the project's `cache/pipelines/` for everything run from the editor or
+headlessly. They may be deleted at any time, at the cost of one slow launch, and are never
+exported (`docs/testing.md`, *The engine's pipeline cache*).
 
 A shipped game is laid out with its project and the engine's content beside the
 binary; the player finds both from wherever it is launched:

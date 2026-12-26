@@ -6,6 +6,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::tracer::GpuTracer;
+use crate::gpu::pipelines::cache::PipelineKeeper;
 use rusty_lighting::lightmap::{
     bake_progressive_with, BakeProgress, BakeScene, BakeTexels, BakeView, ChartLight, Lightmap,
     PassAsk, PassProgress, PassSink, PassTracer,
@@ -64,6 +65,8 @@ impl BakeAdapter {
             let made = pollster::block_on(crate::setup::headless::bake_device(&self.adapter));
             let (device, queue) = made.map_err(|e| format!("no device: {e}"))?;
             faults.watch(&device);
+            let folder = rusty_core::project::pipelines_folder().map(|f| f.join("bake"));
+            let _keeper = PipelineKeeper::open(&device, folder);
             if progress.is_cancelled() {
                 return Ok(None);
             }

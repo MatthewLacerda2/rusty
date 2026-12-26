@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
@@ -11,7 +12,7 @@ use super::{settings, Shell};
 use rusty_app::GameWorld;
 use rusty_core::input::keymap::{Keymap, KEYBINDINGS_KEY, KEYBINDINGS_NAMESPACE};
 use rusty_core::input::InputState;
-use rusty_core::project::BootPlan;
+use rusty_core::project::{self, BootPlan};
 use rusty_core::settings::video::VideoSettings;
 use rusty_navigation::NavigationGraph;
 use rusty_render::{PixelSize, Renderer};
@@ -64,9 +65,17 @@ pub fn create_window(
     )
 }
 
-pub fn init_renderer(window: &Arc<winit::window::Window>) -> Renderer {
+/// The player writes nothing into its install.
+pub(crate) fn pipelines_folder(host: super::frame::Host, title: &str) -> Option<PathBuf> {
+    match host {
+        super::frame::Host::Player => project::game_pipelines_folder(Some(title)),
+        super::frame::Host::Editor => project::pipelines_folder(),
+    }
+}
+
+pub fn init_renderer(window: &Arc<winit::window::Window>, pipelines: Option<PathBuf>) -> Renderer {
     let size = pixel_size(window.inner_size());
-    match pollster::block_on(Renderer::new(Arc::clone(window), size)) {
+    match pollster::block_on(Renderer::new(Arc::clone(window), size, pipelines)) {
         Ok(r) => r,
         Err(err) => {
             eprintln!("[Engine] Could not initialize the renderer: {err}");
@@ -177,7 +186,20 @@ impl Shell {
 
 #[cfg(test)]
 mod tests {
-    use super::window_attributes;
+    use super::{pipelines_folder, window_attributes};
+    use crate::frame::Host;
+
+    #[test]
+    fn a_game_keeps_its_pipelines_out_of_its_install_and_the_editor_in_its_project() {
+        let game = pipelines_folder(Host::Player, "Arena");
+        assert_eq!(
+            game,
+            rusty_core::project::game_pipelines_folder(Some("Arena"))
+        );
+        let project = rusty_core::project::pipelines_folder();
+        assert_eq!(pipelines_folder(Host::Editor, "Arena"), project);
+        assert_ne!(game, project);
+    }
 
     #[test]
     fn only_a_maximized_request_maximizes_the_window() {

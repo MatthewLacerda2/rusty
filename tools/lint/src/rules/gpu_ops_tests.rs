@@ -35,6 +35,18 @@ fn a_raw_call_in_a_render_module_is_flagged_naming_its_helper() {
 }
 
 #[test]
+fn a_pipeline_made_past_the_engines_cache_is_flagged() {
+    let raw = "d.create_render_pipeline(&p);\nwgpu::Device::create_compute_pipeline(d, &p);\n";
+    let found = check_file("crates/render/src/passes/a.rs", raw);
+    assert_eq!(found.len(), 2, "{found:?}");
+    let said = &found[0].message;
+    assert!(said.contains("cached_render_pipeline") && said.contains("pipelines::cache"));
+    assert!(check_file("crates/render/src/gpu/pipelines/cache/mod.rs", raw).is_empty());
+    let cached = "d.cached_render_pipeline(&p);\nd.cached_compute_pipeline(&p);\n";
+    assert!(check_file("crates/render/src/passes/a.rs", cached).is_empty());
+}
+
+#[test]
 fn a_path_form_call_is_flagged_too() {
     let path = "wgpu::Queue::submit(&q, x);\nwgpu::Device::create_bind_group(d, &desc);\n";
     let found = check_file("crates/render/src/passes/a.rs", path);
