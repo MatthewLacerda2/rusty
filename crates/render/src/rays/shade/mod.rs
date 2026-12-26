@@ -49,6 +49,14 @@ impl RayShade {
         self.tree.is_some()
     }
 
+    fn taken(&self, movers: bool) -> Option<Taken> {
+        let mut tree = self.tree.clone()?;
+        if !movers {
+            tree.group = tree.statics.clone();
+        }
+        Some(tree)
+    }
+
     fn free(&mut self) {
         self.owner = None;
         self.maps = None;
@@ -88,10 +96,7 @@ impl Renderer {
     /// `None` when nothing traces or the tree was refused. [`Taken::group`] walks `movers` only
     /// if asked here.
     pub(crate) fn ray_groups(&mut self, movers: bool) -> Option<(Taken, wgpu::BindGroup)> {
-        let mut tree = self.ray_shade.tree.clone()?;
-        if !movers {
-            tree.group = tree.statics.clone();
-        }
+        let tree = self.ray_shade.taken(movers)?;
         let blends = self.ray_probe_blends(self.ray_shade.owner?)?;
         let maps = self.ray_shade.maps.as_ref()?;
         let (objects, materials) = self.draw_buffers.shade_buffers();
