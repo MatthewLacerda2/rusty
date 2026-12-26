@@ -19,24 +19,28 @@ pub fn set_quality(vc: &mut PostProcessingComponent, quality: EffectQuality) {
 
 /// Refused out of its range, as the three below: a held value would remake the cache at a size
 /// nobody asked for.
+// lint: allow(sanitize) `check` refuses a NaN and an infinity too
 pub fn set_patch_size(vc: &mut PostProcessingComponent, metres: f64) -> Result<(), String> {
     Quality::PATCH_SIZE.check(metres)?;
     vc.surface_cache.patch_size = metres as f32;
     Ok(())
 }
 
+// lint: allow(sanitize) `check` refuses a NaN and an infinity too
 pub fn set_rings(vc: &mut PostProcessingComponent, rings: f64) -> Result<(), String> {
     Quality::RINGS.check(rings)?;
     vc.surface_cache.rings = rings as u32;
     Ok(())
 }
 
+// lint: allow(sanitize) `check` refuses a NaN and an infinity too
 pub fn set_rays(vc: &mut PostProcessingComponent, rays: f64) -> Result<(), String> {
     Quality::RAYS.check(rays)?;
     vc.surface_cache.rays = rays as u32;
     Ok(())
 }
 
+// lint: allow(sanitize) `check` refuses a NaN and an infinity too
 pub fn set_resolution_divisor(
     vc: &mut PostProcessingComponent,
     divisor: f64,

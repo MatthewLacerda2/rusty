@@ -38,7 +38,10 @@ fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32, vc: &PostProce
     }
 }
 
-/// A slider stays in its range, so no op refuses it.
+fn told(set: Result<(), String>) {
+    crate::report::failed("setting the surface cache", set);
+}
+
 fn draw_custom(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32, s: &SurfaceCache) {
     type Set = fn(&mut PostProcessingComponent, u32);
     let span = Quality::PATCH_SIZE;
@@ -50,22 +53,22 @@ fn draw_custom(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32, s: &Sur
         s.patch_size,
         range,
         |vc, v| {
-            let _ = surface_cache::set_patch_size(vc, v.into());
+            told(surface_cache::set_patch_size(vc, v.into()));
         },
     );
     let rows: [(&str, u32, _, Set); 3] = [
         ("    Rings:", s.rings, Quality::RINGS, |vc, n| {
-            let _ = surface_cache::set_rings(vc, n.into());
+            told(surface_cache::set_rings(vc, n.into()));
         }),
         ("    Rays:", s.rays, Quality::RAYS, |vc, n| {
-            let _ = surface_cache::set_rays(vc, n.into());
+            told(surface_cache::set_rays(vc, n.into()));
         }),
         (
             "    Resolution Divisor:",
             s.resolution_divisor,
             Quality::RESOLUTION_DIVISOR,
             |vc, n| {
-                let _ = surface_cache::set_resolution_divisor(vc, n.into());
+                told(surface_cache::set_resolution_divisor(vc, n.into()));
             },
         ),
     ];
