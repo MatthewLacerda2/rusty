@@ -156,6 +156,7 @@ impl super::ParticleEmitterComponent {
             seed,
             render,
             forces,
+            depth_collision,
         )
     }
 }

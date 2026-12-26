@@ -1,3 +1,4 @@
+mod depth_collision;
 mod forces;
 mod render;
 mod runtime;
@@ -8,6 +9,7 @@ mod spawn;
 mod sub_emitter;
 mod surface;
 
+pub use depth_collision::DepthCollision;
 pub use forces::{
     AttractForce, ForceField, LifetimeForce, NoiseForce, ParticleForces, VortexForce,
     NOISE_MAX_COORD, NOISE_MAX_OCTAVES, ON_AXIS,
@@ -53,6 +55,7 @@ pub struct ParticleEmitterComponent {
     pub active: bool,
     pub emit_mode: EmitMode,
     pub blend: ParticleBlend,
+    /// `Cpu`: with the physics world; `Gpu`: what the camera sees.
     pub collision: CollisionResponse,
     #[serde(default)]
     pub texture: Option<MapRef>,
@@ -73,7 +76,7 @@ pub struct ParticleEmitterComponent {
     pub shape: EmitShape,
     #[serde(default)]
     pub emit_from: EmitFrom,
-    /// Particle lifetime in seconds (random per particle within the range).
+    /// Seconds, random within the range.
     pub lifetime: Range,
     pub speed: Range,
     pub direction: Vec3,
@@ -106,8 +109,9 @@ pub struct ParticleEmitterComponent {
     pub render: ParticleRender,
     #[serde(default)]
     pub forces: ParticleForces,
+    #[serde(default)]
+    pub depth_collision: DepthCollision,
 
-    /// Live runtime — transient, never serialized.
     #[serde(skip)]
     pub runtime: EmitterRuntime,
 }
@@ -153,6 +157,7 @@ impl Default for ParticleEmitterComponent {
             seed: 1,
             render: ParticleRender::default(),
             forces: ParticleForces::default(),
+            depth_collision: DepthCollision::default(),
             runtime: EmitterRuntime::default(),
         }
     }

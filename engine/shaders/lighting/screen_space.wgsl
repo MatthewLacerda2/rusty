@@ -1,5 +1,5 @@
-// SSAO (`ssao.wgsl`) and SSIL (`postfx/ssil.wgsl`) share these helpers. Full-resolution pixel
-// `px` is a depth texel; a pass at a lower resolution reads texel `t` as pixel `t * step`.
+// Shared by SSAO, SSIL and GPU particle collision. Pixel `px` is a depth texel; a
+// lower-resolution pass reads texel `t` as pixel `t * step`.
 
 #define_import_path lighting::screen_space
 
@@ -31,8 +31,7 @@ fn world_px(t: texture_depth_2d, v: View, px: vec2<i32>) -> vec3<f32> {
     return world_at(t, v, px, load_depth(t, px));
 }
 
-// Distance along the camera's forward axis, the depth the range checks and blurs
-// compare.
+// The depth the range checks and blurs compare.
 fn view_depth(v: View, world: vec3<f32>) -> f32 {
     return dot(world - v.eye, v.forward);
 }
@@ -72,7 +71,10 @@ fn normal_at(t: texture_depth_2d, v: View, px: vec2<i32>, P: vec3<f32>, step: i3
         return vec3<f32>(0.0);
     }
     let N = normalize(c);
-    return select(N, -N, dot(N, v.eye - P) < 0.0);
+    // Orthographic (zero w row): a seen face can have the eye behind its plane.
+    let w_row = vec3<f32>(v.view_proj[0].w, v.view_proj[1].w, v.view_proj[2].w);
+    let to_viewer = select(v.eye - P, -v.forward, dot(w_row, w_row) == 0.0);
+    return select(N, -N, dot(N, to_viewer) < 0.0);
 }
 
 fn tangents(N: vec3<f32>) -> mat2x3<f32> {

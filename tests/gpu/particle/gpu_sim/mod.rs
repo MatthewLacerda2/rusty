@@ -2,6 +2,7 @@
 //! the closed form says, `Gpu` and `Cpu` twins cover the same pixels, a `Local` one
 //! follows its emitter, a dead one is not drawn.
 
+mod collision;
 mod frames;
 mod motion;
 mod origin;
