@@ -1,18 +1,15 @@
 #define_import_path surface_cache::bounce
 
-// Light past its first bounce: what a ray's hit reads of the patch there, and the mean a patch
-// keeps of it, apart from `Patch::light`, so that a room filling with bounces is no light that
-// changed.
+// Light past its first bounce, whose mean is kept apart from `Patch::light`: a room filling with
+// bounces is no light that changed.
 
 #import lighting::sh::sh1_irradiance
 #import rt::shade::Lit
 #import surface_cache::cache::cache
-#import surface_cache::patch::{answers, fits, Landed, Patch, offered, trust}
-#import surface_cache::rings::{entry_of, key_in, NONE, ring_at, RINGS}
+#import surface_cache::held::{before, held_at}
+#import surface_cache::patch::{Landed, offered, Patch, trust}
+#import surface_cache::rings::{ring_at, RINGS}
 
-// The patches as this frame's rays found them.
-@group(1) @binding(1) var<storage, read> before: array<Patch>;
-@group(1) @binding(2) var<storage, read> entries: array<u32>;
 @group(1) @binding(3) var<storage, read_write> landed: array<Landed>;
 
 // The most a surface sends back of what it reads, so a closed white room settles.
@@ -22,54 +19,39 @@ struct Bounced {
     light: vec3<f32>,
     // What it gained since the frame before.
     moved: vec3<f32>,
+    // The patch's `stirred`.
+    stirred: f32,
 };
-
-// Its slot + 1, 0 for none.
-fn held_at(ring: u32, at: vec3<f32>, n: vec3<f32>) -> u32 {
-    if (ring >= RINGS) {
-        return 0u;
-    }
-    let key = key_in(ring, at, n);
-    let entry = entry_of(key);
-    if (entry == NONE) {
-        return 0u;
-    }
-    let held = entries[entry];
-    if (held == 0u || !answers(before[held - 1u], key)) {
-        return 0u;
-    }
-    return held;
-}
 
 // Nothing where no patch answers. `slot`: the ray's own patch, which asks for one there: past the
 // innermost ring in the next one's larger cells, or what no camera sees would fill the pool.
 fn bounced(slot: u32, hit: Lit) -> Bounced {
-    let none = Bounced(vec3<f32>(0.0), vec3<f32>(0.0));
+    let none = Bounced(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
     let at = hit.p - cache.origin.xyz;
     let ring = ring_at(at);
     if (hit.paged || all(hit.albedo <= vec3<f32>(0.0)) || cache.screen.w < 2.0) {
         return none;
     }
     var held = held_at(ring, at, hit.n);
-    if (held == 0u) {
+    if (held.slot == 0u) {
         let asked = select(min(ring + 1u, RINGS - 1u), 0u, ring == 0u);
         held = held_at(ring + 1u, at, hit.n);
-        if (held == 0u || asked == 0u) {
+        if (held.slot == 0u || asked == 0u) {
             landed[slot].position = at;
             landed[slot].normal = hit.n;
             landed[slot].ring = asked;
         }
     }
-    if (held == 0u) {
+    if (held.slot == 0u) {
         return none;
     }
-    atomicStore(&landed[held - 1u].met, cache.frame);
-    let p = before[held - 1u];
-    let back = min(hit.albedo, vec3<f32>(MOST)) * fits(p, at, hit.n);
+    atomicStore(&landed[held.slot - 1u].met, cache.frame);
+    let p = before[held.slot - 1u];
+    let back = min(hit.albedo, vec3<f32>(MOST)) * held.share;
     if (cache.screen.w < 3.0) {
-        return Bounced(back * sh1_irradiance(p.light, hit.n) * trust(p), vec3<f32>(0.0));
+        return Bounced(back * sh1_irradiance(p.light, hit.n) * trust(p), vec3<f32>(0.0), 0.0);
     }
-    return Bounced(back * offered(p, hit.n), back * p.moved.rgb);
+    return Bounced(back * offered(p, hit.n), back * p.moved, p.stirred);
 }
 
 // The mean leans on its latest frames by this: the patches it reads are still growing.
@@ -77,6 +59,9 @@ const HASTE: f32 = 4.0;
 const LEAST: f32 = 1.0 / 256.0;
 // Frames it stands for once the recent parts from it: a quarter is then the next's.
 const RESTART: f32 = 12.0;
+// The share of the light read that changed, from which its mean starts over. Never told by gains:
+// patches would stir each other for ever.
+const STIRRED: f32 = 0.1;
 // `rays.wgsl`'s.
 const NOISE: f32 = 4.0;
 const SAME: f32 = 0.02;
@@ -111,7 +96,7 @@ fn keep_bounce(p: ptr<function, Patch>, light: array<vec4<f32>, 3>, moved: array
     let mean = sqrt(max(variance, 0.0) * cache.blend / (2.0 - cache.blend));
     let settled = dot(sh1_irradiance((*p).bounce, (*p).normal), one);
     var frames = min(held + 1.0, HASTE / LEAST);
-    if (abs(recent - settled) > mean * NOISE + settled * SAME + DARK) {
+    if ((*p).stirred > STIRRED || abs(recent - settled) > mean * NOISE + settled * SAME + DARK) {
         frames = min(frames, RESTART);
     }
     (*p).bounce_recent = recent;
