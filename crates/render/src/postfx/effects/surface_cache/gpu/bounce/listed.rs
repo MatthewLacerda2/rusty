@@ -47,7 +47,7 @@ fn gpu_only_a_glow_a_ray_can_meet_is_aimed_at() {
         .iter()
         .map(|g| g.light.position[0].round() as usize)
         .collect();
-    assert_eq!(at, [0], "of {names:?}");
+    assert_eq!(at, [0, 5], "of {names:?}");
 }
 
 #[test]

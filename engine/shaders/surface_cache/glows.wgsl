@@ -15,19 +15,23 @@ struct Aim {
     all: f32,
 };
 
-// The share of a hemisphere the sphere about it fills; 0 from inside that.
-fn fills(glow: Lamp, origin: vec3<f32>) -> f32 {
-    let to = glow.light.position - origin;
-    let sine = glow.radius * glow.radius / max(dot(to, to), 1e-12);
-    if (glow.radius <= 0.0 || sine >= 1.0) {
+// The share of a hemisphere the sphere about it fills; 0 from inside that. A glow nearer than
+// `origin.w`, most of a cell, counts as from there: a patch lights a whole cell, and one that
+// chanced to lie by a lamp would show as a bright blob.
+fn fills(glow: Lamp, origin: vec4<f32>) -> f32 {
+    let to = glow.light.position - origin.xyz;
+    let away = max(dot(to, to), origin.w * origin.w);
+    let reach = glow.radius * glow.radius;
+    if (glow.radius <= 0.0 || reach >= away) {
         return 0.0;
     }
+    let sine = reach / away;
     return sine / (1.0 + sqrt(1.0 - sine));
 }
 
 // Whether the object in `slot` is one the aimed ray answers for from `origin`.
-fn sought(origin: vec3<f32>, slot: u32) -> bool {
-    let list = list_at(origin);
+fn sought(origin: vec4<f32>, slot: u32) -> bool {
+    let list = list_at(origin.xyz);
     for (var i = list.x; i < list.y; i++) {
         let glow = lamps[lamp_cells.lists[i]];
         if (glow.radius > 0.0 && glow.id == slot) {
@@ -37,8 +41,9 @@ fn sought(origin: vec3<f32>, slot: u32) -> bool {
     return false;
 }
 
-// `at`: where on the sphere; `pick`: which, both from 0 up to 1.
-fn aim(origin: vec3<f32>, n: vec3<f32>, at: vec2<f32>, pick: f32) -> Aim {
+// `spot`: as `fills`' origin; `at`: where on the sphere; `pick`: which, both from 0 up to 1.
+fn aim(spot: vec4<f32>, n: vec3<f32>, at: vec2<f32>, pick: f32) -> Aim {
+    let origin = spot.xyz;
     let list = list_at(origin);
     var all = 0.0;
     var own = 0.0;
@@ -48,7 +53,7 @@ fn aim(origin: vec3<f32>, n: vec3<f32>, at: vec2<f32>, pick: f32) -> Aim {
         let index = lamp_cells.lists[i];
         let glow = lamps[index];
         let to = glow.light.position - origin;
-        let share = fills(glow, origin);
+        let share = fills(glow, spot);
         // Wholly under the surface.
         if (share == 0.0 || dot(to, n) <= -glow.radius) {
             continue;
@@ -69,7 +74,7 @@ fn aim(origin: vec3<f32>, n: vec3<f32>, at: vec2<f32>, pick: f32) -> Aim {
         return Aim(n, 0.0, 0u, 0.0);
     }
     let glow = lamps[taken];
-    let share = fills(glow, origin);
+    let share = fills(glow, spot);
     let to = normalize(glow.light.position - origin);
     let tb = tangents(to);
     let cosine = 1.0 - at.y * share;

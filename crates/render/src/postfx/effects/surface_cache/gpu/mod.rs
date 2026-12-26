@@ -3,11 +3,13 @@
 mod bounce;
 mod change;
 mod corner;
+mod leaks;
 mod light;
 mod off;
 mod pool;
 mod rings;
 mod screen;
+mod switch;
 mod trees;
 mod uneven;
 mod unseen;

@@ -107,7 +107,7 @@ pub(super) fn ray_tree(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameC
     let caches = surface_cache::wanted(post, graphics, scene.view_mode(base))
         .filter(|_| !view.has_forward_override());
     let mask = ctx.screen.cameras[0].culling_mask;
-    let movers = ssr::rays::hits_movers(post, graphics).then_some(mask);
+    let movers = (caches.is_some() || ssr::rays::hits_movers(post, graphics)).then_some(mask);
     let wanted = caches.is_some() || ssr::rays::traces(post, graphics, true);
     r.begin_ray_shade(scene, wanted, movers);
     let eye = ctx.screen.cameras[0].position;

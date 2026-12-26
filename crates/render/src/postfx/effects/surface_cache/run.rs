@@ -75,7 +75,7 @@ impl Renderer {
             return;
         };
         cache.due = false;
-        let Some((tree, shade)) = self.ray_groups() else {
+        let Some((tree, shade)) = self.ray_groups(true) else {
             return;
         };
         let passes = &self.post_passes.surface_cache;
@@ -160,7 +160,7 @@ impl Renderer {
         pass.set_bind_group(FRAME, &sized.frame, &[]);
         pass.set_bind_group(OWN, light, &[]);
         pass.set_bind_group(SHADE, shade, &[]);
-        pass.set_bind_group(crate::rays::GROUP, &tree.statics, &[]);
+        pass.set_bind_group(crate::rays::GROUP, &tree.group, &[]);
         pass.dispatch_workgroups(capacity.div_ceil(LANES), 1, 1);
     }
 

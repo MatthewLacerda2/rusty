@@ -1,15 +1,16 @@
 #define_import_path surface_cache::patch
 
-// What a patch keeps, and how far it is to be believed. Lights: L1 irradiance over pi, a channel
-// each (`lighting::sh::sh1_irradiance`).
+// What a patch keeps, and how far to believe it. Lights: L1 irradiance over pi, a channel
+// each.
 
 #import lighting::sh::sh1_irradiance
 #import surface_cache::cache::cache
-#import surface_cache::rings::{cell_size, Key, ring_of, SIDES}
+#import surface_cache::rings::{Key, SIDES}
+#import surface_cache::walls::UNTRACED
 
 struct Patch {
     position: vec3<f32>,
-    // The last frame a camera saw it, 0 never.
+    // The last frame in view, 0 never.
     seen: u32,
     normal: vec3<f32>,
     // Frames of rays.
@@ -22,28 +23,37 @@ struct Patch {
     recent: array<vec4<f32>, 3>,
     // rgb: a frame's light about the recent, w: frames `light` holds.
     variance: vec4<f32>,
-    // By quarter of the hemisphere: its brightest ray's number, light, and all its like bring.
+    // By quarter of the hemisphere: its brightest ray's number, tint, and all its like bring.
     watched: vec4<u32>,
-    brought: vec4<f32>,
+    brought: vec4<u32>,
     carried: vec4<f32>,
-    // A dimmer ray's: number, bits.
+    // A dimmer ray's.
     dimmer: vec2<u32>,
     // The last frame a ray landed on it.
     met: u32,
     // What the small glows about it would bring, none hidden.
     glows: f32,
     bounce: array<vec4<f32>, 3>,
-    // Of `bounce` as `recent`, `variance` and its frames are of `light`, summed over channels.
+    // As `light`'s, summed over channels.
     bounce_recent: f32,
     bounce_variance: f32,
     bounce_frames: f32,
     // Of `light`, the small glows'.
     glowed: f32,
-    // rgb: what `offered` gained last frame.
-    moved: vec4<f32>,
+    // What `offered` gained last frame.
+    moved: vec3<f32>,
+    // Another surface's in its cell and side: a slot + 1, 0 for none.
+    next: u32,
+    // `walls.wgsl`.
+    walls: vec4<u32>,
+    // The share of its light that changed of late.
+    stirred: f32,
 };
 
-// By slot: whether a ray met it, and where one of its own rays found no patch.
+// Surfaces told apart in one side of a cell.
+const CHAIN: u32 = 3u;
+
+// By slot: whether it was met, and where a ray of its own found no patch.
 struct Landed {
     position: vec3<f32>,
     // The frame.
@@ -52,6 +62,8 @@ struct Landed {
     normal: vec3<f32>,
     // To make it in.
     ring: u32,
+    // The last frame a pixel read it.
+    seen: atomic<u32>,
 };
 
 fn kept(seen: u32) -> bool {
@@ -62,35 +74,32 @@ fn alive(p: Patch) -> bool {
     return kept(max(p.seen, p.met));
 }
 
-// Frames between a far, unseen patch's turns.
+// Frames between an unseen patch's turns.
 const IDLE: u32 = 4u;
 
 fn idles(p: Patch) -> bool {
     return !kept(p.seen) && p.side >= 2u * SIDES;
 }
 
-// This frame's, less those traced again.
+fn untraced(p: Patch) -> bool {
+    return p.walls.x == UNTRACED;
+}
+
+// Less those traced again and those that look for walls.
 fn rays_of(p: Patch) -> u32 {
     let turn = cache.frame + u32(p.cell.x + 2 * p.cell.y + 3 * p.cell.z);
-    if (idles(p) && turn % IDLE != 0u) {
+    if (idles(p) && turn % IDLE != 0u && !untraced(p)) {
         return 0u;
     }
     return select(2u, cache.rays, kept(p.seen) && p.side < SIDES);
 }
 
 // An entry outlives its patch.
-fn answers(p: Patch, k: Key) -> bool {
-    return alive(p) && p.side == k.side && all(p.cell == k.cell);
+fn belongs(p: Patch, k: Key) -> bool {
+    return p.side == k.side && all(p.cell == k.cell);
 }
 
-// By how much it lies on the plane at `at` and faces its way.
-fn fits(p: Patch, at: vec3<f32>, n: vec3<f32>) -> f32 {
-    let off = abs(dot(p.position - at, n)) / cell_size(ring_of(p.side));
-    let facing = saturate(dot(p.normal, n));
-    return (1.0 - smoothstep(0.5, 1.0, off)) * facing * facing;
-}
-
-// Frames past its first at which it weighs its whole: a new one is mostly noise.
+// Frames past its first at which it weighs its whole.
 const TRUSTED: f32 = 8.0;
 
 fn trust(p: Patch) -> f32 {
