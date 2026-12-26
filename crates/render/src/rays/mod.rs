@@ -34,7 +34,7 @@ pub(crate) use top::Packed;
 pub use hardware::Path;
 
 use crate::scene::{MeshHandle, RayMeshes, RenderObject, RenderScene};
-use crate::Renderer;
+use crate::{gpu::ops::remade_if, gpu::ops::KeptList, Renderer};
 use rusty_components::{mesh::MeshRevision, ShadowCasting};
 use rusty_scene::{Scene, SceneId};
 use top::Placed;
@@ -242,7 +242,7 @@ impl Renderer {
             let top_only = changed == Some(Changed::Top) && same_path;
             self.upload_rays(&mut tree, top_only, id);
         }
-        self.frame_counters.ray_tree_rebuilds += built.top;
+        self.frame_counters.ray_tree_rebuilds += remade_if(built.top, KeptList::RayTree);
         self.frame_counters.ray_mesh_builds += built.meshes;
         self.retained.scene_mut(id)?.rays = tree;
         Some(())

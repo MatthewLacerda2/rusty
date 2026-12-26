@@ -119,7 +119,9 @@ impl Renderer {
         c.uploads = std::mem::take(&mut self.uploads);
         c.uploads
             .add_all(std::mem::take(&mut self.lightmaps.uploads));
-        c.ops = crate::gpu::ops::take();
+        #[cfg(any(test, feature = "dev"))]
+        crate::gpu::sites::run_planted(&self.device, &self.queue);
+        self.frame_counters.ops = crate::gpu::ops::take();
     }
 }
 

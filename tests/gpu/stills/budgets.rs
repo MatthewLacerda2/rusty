@@ -1,0 +1,36 @@
+//! What a frame of each still scene does today. **These only fall**: raising one takes a
+//! reason on its line, and lowering the work lowers its line in the same change. Every scene
+//! still makes some bind groups a frame: motion blur's four, the post chain's IO pair and its
+//! effect textures.
+
+use super::budget::Budget;
+
+pub const SMOKE: Budget = Budget {
+    render_passes: 11,
+    compute_passes: 0,
+    buffer_writes: 17,
+    bind_groups_created: 7,
+    textures_created: 0,
+    buffers_grown: 0,
+    lists_remade: 0,
+};
+
+pub const SHOWROOM: Budget = Budget {
+    render_passes: 34,
+    compute_passes: 0,
+    buffer_writes: 23,
+    bind_groups_created: 9,
+    textures_created: 0,
+    buffers_grown: 0,
+    lists_remade: 0,
+};
+
+pub const LAB: Budget = Budget {
+    render_passes: 56,
+    compute_passes: 0,
+    buffer_writes: 58,
+    bind_groups_created: 14,
+    textures_created: 0,
+    buffers_grown: 0,
+    lists_remade: 0,
+};

@@ -1,5 +1,6 @@
 //! The textures that stream, kept until an upload, a use of one or its sight moves.
 
+use crate::gpu::ops::{remade, KeptList};
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::plan::Candidate;
@@ -110,6 +111,7 @@ impl Others {
         if self.from.as_ref().is_some_and(|f| f.holds(scene, r)) {
             return false;
         }
+        remade(KeptList::UnstreamedMaps);
         let mut now: BTreeSet<MapRef> = scene_maps(scene).collect();
         now.insert(MapRef::from(r.skybox_path.as_str()));
         now.extend(r.texture_fallbacks.keys().cloned());
@@ -137,6 +139,7 @@ impl Renderer {
         if same {
             return s.sights.repeat();
         }
+        remade(KeptList::TextureSights);
         let drawn = self.seen_pixels(&self.streaming.noted.0, height);
         self.streaming.sights.note(drawn);
         true
@@ -184,6 +187,7 @@ impl Renderer {
     }
 
     fn list_streamed(&self, list: &mut List) {
+        remade(KeptList::StreamedTextures);
         let mut both = Vec::new();
         list.restores.clear();
         for (map, tex) in self.gpu_textures.iter() {

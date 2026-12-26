@@ -2,6 +2,7 @@
 //! the static one, regathered on a frame one moved and written in place (`place.rs`), so
 //! the static top is never rebuilt or uploaded again for it.
 
+use crate::gpu::ops::{remade_if, KeptList};
 use std::collections::BTreeSet;
 
 use glam::Vec3;
@@ -166,7 +167,8 @@ impl Renderer {
                 }
             }
         }
-        self.frame_counters.ray_moving_rebuilds += u32::from(rebuilt);
+        self.frame_counters.ray_moving_rebuilds +=
+            remade_if(u32::from(rebuilt), KeptList::RayMovingTree);
         self.frame_counters.ray_mesh_builds += built.meshes;
         self.retained.scene_mut(id)?.rays = tree;
         Some(())
