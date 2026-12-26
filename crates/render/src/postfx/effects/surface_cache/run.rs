@@ -1,7 +1,7 @@
 use super::passes::{Step, FRAME, OWN};
 use super::targets::{chunks, Sized, SurfaceCache, CHUNK};
 use super::uniform::{grid, CacheUniform, Eye};
-use super::{draws, lamps, RAYS, UNSEEN_RAYS, WATCHED};
+use super::{draws, lamps};
 use crate::draw::camera::CameraCtx;
 use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
 use crate::motion::HistoryKey;
@@ -26,12 +26,6 @@ fn groups(step: Step, [across, down]: [u32; 2], slots: u32) -> [u32; 2] {
         Step::Plan | Step::OrderSlots => [1, 1],
         Step::CountSlots | Step::Give => [slots.div_ceil(CHUNK), 1],
     }
-}
-
-/// Of the patches held, those a camera sees trace [`RAYS`].
-fn rays_of(held: u32, seen: u32) -> u64 {
-    let more = u64::from(seen) * u64::from(RAYS - UNSEEN_RAYS);
-    u64::from(held) * u64::from(UNSEEN_RAYS + WATCHED) + more
 }
 
 impl Renderer {
@@ -125,7 +119,7 @@ impl Renderer {
         cache.counter.request(0, &mut ctx.commands);
         let counters = &mut self.frame_counters;
         counters.surface_cache_patches = cache.counter.drawn;
-        counters.surface_cache_rays = rays_of(cache.counter.drawn, cache.counter.late);
+        counters.surface_cache_rays = cache.counter.late.into();
         counters.surface_cache_bytes = cache.bytes();
     }
 

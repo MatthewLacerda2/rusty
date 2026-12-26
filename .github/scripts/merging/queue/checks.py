@@ -51,7 +51,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from merging.queue import stopping
+from merging import timed
+from merging.queue import outcomes, stopping
 from merging.verdict import changes, github
 
 
@@ -87,10 +88,16 @@ def verify(work: str, target: str, runner=subprocess.run) -> list[str]:
 
     Stops at the first failure and quotes its tail. A failure that is the
     machine's ([`ENVIRONMENT`]) raises [`stopping.Stopped`] instead. `runner` is
-    `subprocess.run`'s shape, injected so the tests need no toolchain.
+    `subprocess.run`'s shape, injected so the tests need no toolchain. It first
+    waits out a timed leg of `make bench-ab` (`merging/timed.py`, #3131).
     """
     env = {**os.environ, "CARGO_TARGET_DIR": target}
     env.setdefault("CARGO_BUILD_JOBS", str(max(1, (os.cpu_count() or 2) // 2)))
+    with timed.compiling(timed.common_dir(work), outcomes.say):
+        return _checks(work, target, env, runner)
+
+
+def _checks(work: str, target: str, env: dict, runner) -> list[str]:
     for name, argv in LOCAL_CHECKS:
         done = runner(list(argv), cwd=work, env=env, capture_output=True, text=True, check=False)
         if done.returncode != 0:

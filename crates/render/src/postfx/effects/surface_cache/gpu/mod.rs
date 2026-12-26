@@ -6,6 +6,7 @@ mod corner;
 mod light;
 mod off;
 mod pool;
+mod rings;
 mod screen;
 mod trees;
 mod uneven;

@@ -89,9 +89,9 @@ impl SurfaceCachePasses {
         let depth = seen_by(depth_entry(1, wgpu::TextureViewDimension::D2), both);
         let entries = [uniform_entry(0, both), depth];
         let frame = layout(device, "Surface Cache Frame Layout", &entries);
-        let written: Vec<_> = (0..8).map(written_entry).collect();
-        let place = layout(device, "Surface Cache Place Layout", &written);
         let read = |b| storage_entry(b, S::COMPUTE);
+        let placed: Vec<_> = (0..8).map(written_entry).chain([read(8)]).collect();
+        let place = layout(device, "Surface Cache Place Layout", &placed);
         let traced = [
             written_entry(0),
             read(1),

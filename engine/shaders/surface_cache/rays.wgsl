@@ -7,13 +7,14 @@
 #import numeric::finite3
 #import rt::shade::{glow_of, rays_lighting, shade_diffuse, RAY_OFFSET}
 #import rt::trace::{hit_found, trace_closest}
-#import surface_cache::bounce::{Bounced, bounced, keep_bounce, landed}
+#import surface_cache::bounce::{Bounced, bounced, entries, keep_bounce, landed}
 #import surface_cache::cache::cache
-#import surface_cache::patch::{alive, kept, offered, Patch}
+#import surface_cache::patch::{alive, IDLE, idles, offered, Patch, rays_of}
 #import surface_cache::change::{change, change_glows, change_rest, Change, LIKE}
 #import surface_cache::glows::{aim, sought}
 #import surface_cache::lamps::lamp_light
 #import surface_cache::random::{chance, pcg}
+#import surface_cache::rings::{entry_of, Key, NONE, ring_of}
 
 @group(1) @binding(0) var<storage, read_write> patches: array<Patch>;
 
@@ -22,7 +23,7 @@ const REACH: f32 = 10000.0;
 // Metres a hit is read over, by the ray's.
 const CONE: f32 = 1.0;
 
-// By the patch's cell and side, never its slot.
+// Never by its slot.
 fn seed_of(cell: vec3<i32>, side: u32) -> vec2<u32> {
     let c = vec3<u32>(cell);
     let a = pcg(c.x + pcg(c.y + pcg(c.z + pcg(side))));
@@ -162,20 +163,27 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     var p = patches[id.x];
     landed[id.x].normal = vec3<f32>(0.0);
-    if (!alive(p)) {
+    let entry = entry_of(Key(p.cell, p.side));
+    if (!alive(p) || entry == NONE || entries[entry] != id.x + 1u) {
         return;
     }
-    // `UNSEEN_RAYS`.
-    let rays = select(2u, cache.rays, kept(p.seen));
+    let rays = rays_of(p);
+    if (rays == 0u) {
+        // Told once.
+        patches[id.x].moved = vec4<f32>(0.0);
+        return;
+    }
+    let frame = select(cache.frame, cache.frame / IDLE, idles(p));
     let tb = tangents(p.normal);
-    let origin = p.position + cache.origin.xyz + p.normal * RAY_OFFSET;
+    let off = RAY_OFFSET * f32(1u << ring_of(p.side));
+    let origin = p.position + cache.origin.xyz + p.normal * off;
     let seed = seed_of(p.cell, p.side);
     let settled = sh1_irradiance(p.light, p.normal);
     let shown = settled.r + settled.g + settled.b;
     // Of it, what no quarter's brightest source nor small glow brings.
     let rest = max(shown - dot(p.carried, vec4<f32>(1.0)) - p.glowed, 0.0);
     // In turns, but first where a brighter ray was met, or a source's growth would go unseen.
-    var turn = cache.frame & 3u;
+    var turn = frame & 3u;
     var brighter = 0.0;
     var brightest = 0u;
     var seen = Change(0.0, 0.0, 0.0);
@@ -186,11 +194,11 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     var dim = 0.0;
     var glowed = 0.0;
     var dimmer = vec2<u32>(0u);
-    let aimed = aim(origin, p.normal, fractions(sequence(seed.yx, cache.frame)), chance(seed, cache.frame));
+    let aimed = aim(origin, p.normal, fractions(sequence(seed.yx, frame)), chance(seed, frame));
     // The aimed ray, the frame's, the watched and the dimmer: `gathered` is compiled once.
     for (var k = 0u; k <= rays + 2u; k++) {
         let i = k - 1u;
-        var number = cache.frame * rays + i;
+        var number = frame * rays + i;
         if (k == 0u) {
             if (aimed.weight == 0.0) {
                 continue;
@@ -251,7 +259,7 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
         p.watched[turn] = brightest;
         p.brought[turn] = brighter;
     }
-    let due = dim > chance(vec2<u32>(cache.frame) ^ seed, 1u) * rest * REFRESH * f32(rays);
+    let due = dim > chance(vec2<u32>(frame) ^ seed, 1u) * rest * REFRESH * f32(rays);
     if (dim > 0.0 && (due || bitcast<f32>(p.dimmer.y) <= 1e-6)) {
         p.dimmer = dimmer;
     }

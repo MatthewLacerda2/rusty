@@ -45,7 +45,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bench import table
-from bench.legs import Stopped
+from bench.legs import Stopped, unwatched
 
 RUNS = 3
 PROJECT = Path("tests/fixtures/project")
@@ -74,22 +74,26 @@ def command(leg: Leg, out: Path) -> list[str]:
     return [str(leg.binary), "--project", str(leg.tree / PROJECT), str(leg.tree / SCENARIO), str(out)]
 
 
-def run(legs: list[Leg], prefix: list[str], runner, before_each=None) -> list[tuple[Leg, int]]:
+def run(legs: list[Leg], prefix: list[str], runner, before_each=None, alone=unwatched) -> list[tuple[Leg, int]]:
     """Every run of each leg in order through `runner(argv) -> exit code`, stopping at a
     failed one; `(leg, code)` per leg begun, its last run's code.
 
     `before_each(leg)` is asked before every run and returns a refusal to stop on, or `None`:
-    [`Stopped`] is raised with the legs finished so far, a leg stopped inside its runs not among them."""
+    [`Stopped`] is raised with the legs finished so far, a leg stopped inside its runs not among them.
+    `alone` times each run (`alone.Alone`): a disturbed one is taken again, not its whole leg."""
     done = []
     for leg in legs:
         code = 0
-        for out in leg.runs:
-            said = before_each(leg) if before_each else None
+        for i, out in enumerate(leg.runs, start=1):
+            def once(leg=leg, out=out):
+                if out.exists():
+                    shutil.rmtree(out)
+                return runner(prefix + command(leg, out))
+
+            said, code = alone(f"run {i} of the stress {leg.name} leg",
+                               lambda: before_each(leg) if before_each else None, once)
             if said:
                 raise Stopped(f"before a run of the stress {leg.name} leg: {said}", done)
-            if out.exists():
-                shutil.rmtree(out)
-            code = runner(prefix + command(leg, out))
             if code != 0:
                 break
         done.append((leg, code))
