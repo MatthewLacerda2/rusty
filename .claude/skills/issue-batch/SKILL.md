@@ -40,6 +40,8 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   of CAP (the cap; the limit is 5)`. A ready pull request in review holds its slot
   until it has the go-ahead (the `queue` label, or its newest review record's
   `Verdict: queue`), since a round relaunches its coder into that slot.
+  A `Round:` brief holds its issue's slot for 10 minutes against first launches
+  only; between rounds the free slots go in line order.
 - **Local coders ≤2**: the queue lands one tested tree per CI run, so a third
   finishes nothing sooner.
 - **Read-only agents** (research, review, planning) **without limit**: they build

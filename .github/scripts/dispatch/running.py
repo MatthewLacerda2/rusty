@@ -25,7 +25,8 @@ its pull request is ready (`cloud-brief.md`). For each issue's newest
   naming*) is ready → running, *in review* ([`REVIEWING`]), until it is given
   the go-ahead ([`queued`]): the `queue` label, or a newest review record (a
   comment `merging/verdict/reviewed.py` takes, by someone who can push) with a
-  `Verdict: queue` line, #2628's machine line (#2017, #2630). A record that
+  `Verdict: queue` line, #2628's machine line (#2017, #2630); a fresh round brief
+  (below) holds its slot even then, since a handed-back ready pull request needs one. A record that
   sends it back (`Verdict: round`, or none) keeps the slot, since its round
   relaunches the coder; before #2630 any record freed it, and the round then
   found the cap full. On 2026-11-10 the slot
@@ -40,6 +41,12 @@ its pull request is ready (`cloud-brief.md`). For each issue's newest
   who can push (`ghrest.can_push`) is newer than the fire. The orchestrator
   posts a re-brief, then launches, so a newer brief is a hand-back waiting for
   its relaunch, with no coder on it;
+- fired, N's issue open, and that newer `Brief` has a `Round:` line and is under
+  [`ROUND_HOLD`] old → running ([`LAUNCHING`], #3165): the shepherd posts the brief
+  a minute or two before it launches, and a `make coders` pass in between would give
+  the round's slot to the line. Past [`ROUND_HOLD`] it has no coder, so a shepherd
+  that died holds nothing. A first brief (no `Round:` line) holds nothing. The hold is
+  against first launches only: a round's launch counts no other round's (`drain.claims`);
 - fired, N's pull request a draft, and N blocked by an open issue M on GitHub
   (its native `Blocked by`, `ghrest.blocked_by`) → ended, and said
   ([`BLOCKED`] `#M`, #2063): a coder that finished and parked its draft on a
@@ -111,6 +118,9 @@ STALE = "no PR in 2 h: ended or stalled"
 STOOD_DOWN = "stood down before its first push"
 #: Why a ready pull request with no review record still counts (#2017).
 REVIEWING = "in review"
+#: How long a round's brief holds its issue's slot for the launch that follows it, and why it counts (#3165).
+ROUND_HOLD = timedelta(minutes=10)
+LAUNCHING = "its round is about to launch"
 #: Why a fired coder's draft on a blocked issue is not counted (#2063); `#M…` follows.
 BLOCKED = "draft blocked by"
 
@@ -173,12 +183,16 @@ def closed_since(pulls: list[dict], since: datetime) -> dict | None:
     return max(after, key=lambda p: when(p["closed_at"]), default=None)
 
 
-def rebriefed(comments: list[dict], since: datetime) -> bool:
-    """Whether a `Brief` from someone who can push was posted after `since`."""
-    trusted = [c for c in comments if ghrest.can_push(c)]
-    newest = brief.newest(trusted)
-    posted = when(newest.get("created_at")) if newest else None
-    return posted is not None and posted > since
+def rebriefed(comments: list[dict], since: datetime, now: datetime) -> tuple[str, str] | None:
+    """Where a `Brief` from someone who can push, posted after `since`, leaves the coder:
+    running for [`ROUND_HOLD`] when it has a `Round:` line, else ended; `None` without one."""
+    found = brief.newest([c for c in comments if ghrest.can_push(c)])
+    posted = when(found.get("created_at")) if found else None
+    if posted is None or posted <= since:
+        return None
+    if brief.ROUND.search(found.get("body") or "") and now - posted < ROUND_HOLD:
+        return "running", LAUNCHING
+    return "ended", "a newer brief waits for its relaunch"
 
 
 def stood_down(comments: list[dict], since: datetime) -> bool:
@@ -197,8 +211,9 @@ def state(found: dict, github: GitHub) -> tuple[str, str]:
         return "unknown", "fired, no fire time listed"
     number = issue(found)
     mine = pulls_for(number, github.pulls)
-    if mine and not any(p.get("draft") for p in mine):
-        return in_review(mine, github)
+    ready = bool(mine) and not any(p.get("draft") for p in mine)
+    if ready and (placed := in_review(mine, github))[0] != "ended":
+        return placed
     if not mine:
         opened = issue_open(number, since, github)
         if opened is None:
@@ -213,8 +228,11 @@ def state(found: dict, github: GitHub) -> tuple[str, str]:
     comments = github.comments(number)
     if comments is None:
         return "unknown", f"could not read #{number}'s comments"
-    if rebriefed(comments, since):
-        return "ended", "a newer brief waits for its relaunch"
+    again = rebriefed(comments, since, github.now)
+    if ready:  # queued: only a round about to launch still holds its slot
+        return again if again and again[1] == LAUNCHING else placed
+    if again:
+        return again
     if not mine:
         if stood_down(comments, since):
             return "ended", STOOD_DOWN
@@ -303,10 +321,11 @@ def named(placed: str, why: str) -> bool:
 
 
 def describe(found: dict, why: str = "") -> str:
-    """One counted coder for the refusal: its name, when it fired or fires, and `in review`
-    for a ready pull request still waiting on its go-ahead ([`REVIEWING`], [`queued`])."""
+    """One counted coder for the refusal: its name, when it fired or fires, `in review`
+    for a ready pull request still waiting on its go-ahead ([`REVIEWING`], [`queued`]) and
+    [`LAUNCHING`] for a slot a round's brief holds."""
     since = fired_at(found)
     told = f"fired {since:%Y-%m-%dT%H:%M}Z" if since and fired(found) else f"fires {found.get('run_once_at', '?')}"
-    if why == REVIEWING:
-        told += f", {REVIEWING}"
+    if why in (REVIEWING, LAUNCHING):
+        told += f", {why}"
     return f"{found.get('name', '?')} ({told})"
