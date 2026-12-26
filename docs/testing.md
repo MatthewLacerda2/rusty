@@ -1325,7 +1325,8 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   reference CPU clock as `renderer_ms` is and summing to it: `setup`, `assets`, `prepare`, `realtime_probes` (the realtime
   reflection probes' faces and prefilter steps, #3021), `extract` (the retained scene's
   update), `shadows` and `shadow_gather` (the sweeps' caster gather, cull and
-  batch, a lap of its own, so absent from a frame no shadow sweep ran), `render_textures`, `ui` (its layout and its draw),
+  batch, a lap of its own, so absent from a frame that gathered no caster: no shadow sweep
+  ran, or the atlas's ran with nothing casting per frame), `render_textures`, `ui` (its layout and its draw),
   `stack`, then each per-camera pass by its name in
   `render::draw::camera::CAMERA_PASSES` (`clusters`, `solids`: the per-camera cull
   and batch, `scene`, `transparent`, `post_fx`, …), each summed over every camera

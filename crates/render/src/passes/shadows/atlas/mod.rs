@@ -191,6 +191,8 @@ mod gpu_fixture;
 #[path = "gpu_tests.rs"]
 mod gpu_tests;
 #[cfg(test)]
+mod idle_tests;
+#[cfg(test)]
 #[path = "plan_tests.rs"]
 mod plan_tests;
 #[cfg(test)]
