@@ -1,7 +1,8 @@
+use super::level::Grid;
 use super::passes::{Step, FRAME, OWN};
 use super::targets::{chunks, Sized, SurfaceCache, CHUNK};
 use super::uniform::{grid, CacheUniform, Eye};
-use super::{draws, lamps};
+use super::{draws, lamps, Plan};
 use crate::draw::camera::CameraCtx;
 use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
 use crate::motion::HistoryKey;
@@ -35,22 +36,24 @@ impl Renderer {
     pub(crate) fn begin_surface_cache(
         &mut self,
         view: &mut RenderView,
-        wanted: Option<f32>,
+        wanted: Option<Plan>,
         (scene, base): (&Scene, Option<u32>),
         (eye, movers): (Vec3, u32),
     ) {
         let key = HistoryKey::new(scene, base);
         let targets = &mut view.post_fx.targets;
-        let Some(intensity) = wanted.filter(|_| self.ray_shade.traces()) else {
+        let Some(plan) = wanted.filter(|_| self.ray_shade.traces()) else {
             targets.remove::<SurfaceCache>();
             return;
         };
         let (device, passes) = (&self.device, &self.post_passes.surface_cache);
-        let cache = targets.get_or(|| SurfaceCache::new(device, passes, key));
+        let grid = Grid::of(&plan.quality);
+        let cache = targets.get_or(|| SurfaceCache::new(device, passes, (key, grid)));
         if !cache.follows(key) {
-            *cache = SurfaceCache::new(device, passes, key);
+            *cache = SurfaceCache::new(device, passes, (key, grid));
         }
-        (cache.due, cache.lit, cache.intensity) = (true, false, intensity);
+        cache.turn_to(device, passes, grid);
+        (cache.due, cache.lit) = (Some(plan), false);
         let lamps = lamps::of(scene, self.clusters.staged());
         let mut lamps = (self.switches)
             .listed(RenderSwitch::ClusteredLights, &lamps)
@@ -58,7 +61,11 @@ impl Renderer {
         if let Some(drawn) = self.retained.scene(scene.id()) {
             lamps.extend(lamps::glows(scene, (drawn, &self.retained.records), movers));
         }
-        cache.lamps.refresh((device, &self.queue), &lamps, eye);
+        let gpu = (device, &self.queue);
+        if let Some(next) = &mut cache.next {
+            next.lamps.refresh(gpu, &lamps, eye);
+        }
+        cache.lamps.refresh(gpu, &lamps, eye);
     }
 
     /// The base camera's, over the depth its prepass left: its opaque pass reads
@@ -72,18 +79,37 @@ impl Renderer {
         let size = view.scene_size();
         let size = (size.width, size.height);
         let cache = view.post_fx.targets.get_mut::<SurfaceCache>();
-        let Some(cache) = cache.filter(|c| c.due) else {
+        let Some((cache, plan)) = cache.and_then(|c| c.due.take().map(|plan| (c, plan))) else {
             return;
         };
-        cache.due = false;
-        let Some((tree, shade)) = self.ray_groups(true) else {
+        let Some(rays) = self.ray_groups(true) else {
             return;
         };
-        let passes = &self.post_passes.surface_cache;
-        cache.fit(&self.device, passes, &view.depth_view, size);
-        cache.frame += 1;
         cache.lit = true;
-        let stamp = (cache.frame, cache.intensity);
+        let (rays, at) = ((&rays.0, &rays.1), (&view.depth_view, size, plan));
+        if let Some(next) = &mut cache.next {
+            self.feed(encoder, next, eye, at, rays);
+        }
+        self.feed(encoder, cache, eye, at, rays);
+        let sized = cache.sized.value().expect("fitted as it was fed");
+        let screen = &self.post_passes.surface_cache.screen;
+        let groups = [&sized.frame, &cache.shown];
+        (sized.screen).record(encoder, screen, groups, &self.gpu_timer);
+    }
+
+    /// A frame of patches placed and rays traced.
+    fn feed(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        cache: &mut SurfaceCache,
+        eye: &Eye,
+        (depth, size, plan): (&wgpu::TextureView, (u32, u32), Plan),
+        rays: (&Taken, &wgpu::BindGroup),
+    ) {
+        let passes = &self.post_passes.surface_cache;
+        cache.fit(&self.device, passes, depth, (size, plan));
+        cache.frame += 1;
+        let stamp = (cache.frame, plan, cache.grid);
         let uniform = CacheUniform::new(eye, cache.origin, stamp, size);
         self.queue
             .counted_write_buffer(&cache.uniform, 0, bytemuck::bytes_of(&uniform));
@@ -92,10 +118,7 @@ impl Renderer {
         self.place_patches(encoder, (cache, sized), size);
         let (now, before) = (&cache.patches, &cache.before);
         encoder.counted_copy_buffer_to_buffer((now, 0), (before, 0), now.size());
-        self.trace_patches(encoder, (cache.capacity, sized), &light, (&tree, &shade));
-        let screen = &self.post_passes.surface_cache.screen;
-        let groups = [&sized.frame, &cache.shown];
-        (sized.screen).record(encoder, screen, groups, &self.gpu_timer);
+        self.trace_patches(encoder, (cache.capacity, sized), &light, rays);
     }
 
     /// Once the base camera's opaque pass has read it: the view mode's picture, and the counts.

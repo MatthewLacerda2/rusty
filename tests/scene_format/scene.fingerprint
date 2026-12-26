@@ -591,6 +591,11 @@ scene.entities[].particles.forces.vortex.strength: f32
 scene.entities[].particles.gravity: tuple(3)
 scene.entities[].particles.gravity[]: f32
 scene.entities[].particles.lifetime: any
+scene.entities[].particles.lights.enabled: bool
+scene.entities[].particles.lights.intensity: f32
+scene.entities[].particles.lights.max_lights: u32
+scene.entities[].particles.lights.range: f32
+scene.entities[].particles.lights.ratio: f32
 scene.entities[].particles.looping: bool
 scene.entities[].particles.max_particles: u32
 scene.entities[].particles.rate: f32
@@ -733,6 +738,11 @@ scene.entities[].post_processing.ssr.trace_resolution_divisor: u32
 scene.entities[].post_processing.ssr.tracing: enum RayMarching|Mixed
 scene.entities[].post_processing.surface_cache.active: bool
 scene.entities[].post_processing.surface_cache.intensity: f32
+scene.entities[].post_processing.surface_cache.patch_size: f32
+scene.entities[].post_processing.surface_cache.quality: enum Low|Medium|High|Custom
+scene.entities[].post_processing.surface_cache.rays: u32
+scene.entities[].post_processing.surface_cache.resolution_divisor: u32
+scene.entities[].post_processing.surface_cache.rings: u32
 scene.entities[].post_processing.tonemapping.display_gamma: f32
 scene.entities[].post_processing.tonemapping.mode: enum Neutral|AgX|ACES|Reinhard|None
 scene.entities[].post_processing.vignette.active: bool

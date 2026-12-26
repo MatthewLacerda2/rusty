@@ -4,6 +4,7 @@
 // thing is along eight ways of its plane. Ways and distances are in cells of the two axes its side
 // spans.
 
+#import surface_cache::cache::cache
 #import surface_cache::rings::SIDES
 
 // In `Patch::walls`, before its first look.
@@ -50,11 +51,6 @@ fn with_wall(walls: vec4<u32>, k: u32, near: f32) -> vec4<u32> {
     return all;
 }
 
-// Of the way to a wall: what lies hard by it is on this side, for a corner's own surfaces, and what
-// is this far past it is not, for a wall of 0.1 m seen from the far end of the widest cell's reach.
-const HARD_BY: f32 = 1.005;
-const PAST: f32 = 1.015;
-
 // Whether what is `off` a patch, in cells, is on its side of every wall.
 fn passes(walls: vec4<u32>, side: u32, off: vec3<f32>) -> f32 {
     if (walls.x == UNTRACED) {
@@ -76,5 +72,5 @@ fn passes(walls: vec4<u32>, side: u32, off: vec3<f32>) -> f32 {
         let less = min(a.x, a.y);
         past = (max(a.x, a.y) - less) * select(along_y, along_x, a.x >= a.y) + less * slant;
     }
-    return saturate((PAST - past) / (PAST - HARD_BY));
+    return saturate((cache.past - past) / (cache.past - cache.hard_by));
 }

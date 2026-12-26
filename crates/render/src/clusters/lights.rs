@@ -71,6 +71,26 @@ impl LocalLight {
         })
     }
 
+    /// A point light with no shadow and no bake, as a particle carries.
+    pub(crate) fn point(position: Vec3, color: [f32; 3], intensity: f32, range: f32) -> Self {
+        Self {
+            position: position.to_array(),
+            range,
+            color,
+            intensity,
+            direction: Vec3::NEG_Z.to_array(),
+            kind: KIND_POINT,
+            inner_cone: 1.0,
+            outer_cone: 1.0,
+            shadow: NO_SHADOW,
+            baked: 0.0,
+            shadow_fade: 0.0,
+            near: 0.0,
+            bounce_baked: 0.0,
+            mask_channel: -1.0,
+        }
+    }
+
     pub(crate) fn brightness(&self) -> f32 {
         self.intensity * rusty_core::color::luminance(self.color)
     }

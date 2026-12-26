@@ -23,6 +23,8 @@ pub(super) struct Lamp {
 
 /// Metres along a first level's cell.
 const CELL: f32 = 8.0;
+/// Its patches', past which cells grow.
+const REACH: f32 = 128.0;
 /// Each of cells twice as long.
 const LEVELS: usize = 2;
 /// Cells along each axis.
@@ -132,13 +134,17 @@ fn at_cell(lamp: &Lamp, lo: Vec3, size: f32) -> Option<f32> {
 /// Lamps, glows.
 type Lists = [Vec<(f32, u32)>; 2];
 
-fn size(level: usize) -> f32 {
-    CELL * (1 << level) as f32
+fn fitted(reach: f32) -> f32 {
+    CELL * (reach / REACH).max(1.0)
+}
+
+fn size(cell: f32, level: usize) -> f32 {
+    cell * (1 << level) as f32
 }
 
 /// By level, the least cell.
-fn corners(eye: Vec3) -> [IVec3; LEVELS] {
-    std::array::from_fn(|level| (eye / size(level)).floor().as_ivec3() - ACROSS / 2)
+fn corners(eye: Vec3, cell: f32) -> [IVec3; LEVELS] {
+    std::array::from_fn(|level| (eye / size(cell, level)).floor().as_ivec3() - ACROSS / 2)
 }
 
 fn level(lamps: &[Lamp], corner: IVec3, size: f32) -> Vec<Lists> {
@@ -168,14 +174,14 @@ fn level(lamps: &[Lamp], corner: IVec3, size: f32) -> Vec<Lists> {
 }
 
 /// `Cells`' words.
-fn cells(lamps: &[Lamp], corners: [IVec3; LEVELS]) -> Vec<u32> {
+fn cells(lamps: &[Lamp], corners: [IVec3; LEVELS], cell: f32) -> Vec<u32> {
     let levels = corners.into_iter().enumerate();
     let mut found: Vec<Lists> = levels
-        .flat_map(|(at, corner)| level(lamps, corner, size(at)))
+        .flat_map(|(at, corner)| level(lamps, corner, size(cell, at)))
         .collect();
     let head = corners.into_iter().flat_map(|c| [c.x, c.y, c.z, ACROSS]);
     let mut words: Vec<u32> = head.map(|v| v as u32).collect();
-    words.push(CELL.to_bits());
+    words.push(cell.to_bits());
     let mut end = found.len() as u32 + 1;
     words.push(end);
     for lists in &mut found {
@@ -197,15 +203,17 @@ pub(super) struct Lamps {
     held: Option<(Vec<Lamp>, [IVec3; LEVELS])>,
     lamps: GrowBuffer,
     cells: GrowBuffer,
+    cell: f32,
 }
 
 impl Lamps {
-    pub(super) fn new(device: &wgpu::Device) -> Self {
+    pub(super) fn new(device: &wgpu::Device, reach: f32) -> Self {
         let storage = |label| GrowBuffer::new(device, label, wgpu::BufferUsages::STORAGE);
         Self {
             held: None,
             lamps: storage("Surface Cache Lamps"),
             cells: storage("Surface Cache Lamp Cells"),
+            cell: fitted(reach),
         }
     }
 
@@ -219,14 +227,14 @@ impl Lamps {
         lamps: &[Lamp],
         eye: Vec3,
     ) {
-        let corners = corners(eye);
+        let corners = corners(eye, self.cell);
         let same = |(held, at): &(Vec<Lamp>, [IVec3; LEVELS])| *at == corners && held == lamps;
         if self.held.as_ref().is_some_and(same) {
             return;
         }
         self.lamps
             .upload(device, queue, bytemuck::cast_slice(lamps));
-        let words = cells(lamps, corners);
+        let words = cells(lamps, corners, self.cell);
         self.cells
             .upload(device, queue, bytemuck::cast_slice(&words));
         self.held = Some((lamps.to_vec(), corners));

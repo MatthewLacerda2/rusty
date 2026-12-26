@@ -3,8 +3,10 @@ use serde::{Deserialize, Serialize};
 mod partial;
 mod presets;
 mod seeds;
+mod surface_cache;
 
 pub use presets::{QualityPreset, QualityPresets};
+pub use surface_cache::{Span, SurfaceCacheQuality};
 
 crate::named_enum! {
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -95,6 +97,8 @@ pub struct QualityValues {
     pub ssao: Levels<SsaoQuality>,
     #[serde(deserialize_with = "partial::ssil")]
     pub ssil: Levels<SsilQuality>,
+    #[serde(deserialize_with = "partial::surface_cache")]
+    pub surface_cache: Levels<SurfaceCacheQuality>,
     #[serde(deserialize_with = "partial::ssr")]
     pub ssr: Levels<SsrQuality>,
     #[serde(deserialize_with = "partial::bloom")]

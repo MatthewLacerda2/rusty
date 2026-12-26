@@ -2,9 +2,10 @@
 
 // The patches a ray finds.
 
+#import surface_cache::cache::cache
 #import surface_cache::fit::{fits, level}
 #import surface_cache::patch::{alive, belongs, CHAIN, Patch}
-#import surface_cache::rings::{entry_of, Key, key_in, NONE, RINGS}
+#import surface_cache::rings::{entry_of, Key, key_in, NONE}
 
 // The patches as this frame's rays found them.
 @group(1) @binding(1) var<storage, read> before: array<Patch>;
@@ -35,7 +36,7 @@ struct Held {
 
 fn held_at(ring: u32, at: vec3<f32>, n: vec3<f32>) -> Held {
     var best = Held(0u, 0.0);
-    if (ring >= RINGS) {
+    if (ring >= cache.rings) {
         return best;
     }
     let key = key_in(ring, at, n);

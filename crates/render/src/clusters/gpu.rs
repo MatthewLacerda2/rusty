@@ -1,8 +1,8 @@
 use std::time::Instant;
 
-use super::bin::{bin_spheres, Binned, Budget};
+use super::bin::{bin_ranked, bin_spheres, Binned, Budget};
 use super::grid::AabbCache;
-use super::{bin, ClusterGrid, LocalLight, CLUSTER_COUNT};
+use super::{ClusterGrid, LocalLight, CLUSTER_COUNT};
 use crate::gpu::grow_buffer::GrowBuffer;
 use crate::{RenderSwitch, Renderer};
 
@@ -11,6 +11,9 @@ pub(crate) struct ClusterBuffers {
     ranges: GrowBuffer,
     indices: GrowBuffer,
     frame_lights: Vec<LocalLight>,
+    /// The particles' lights: shaded after `frame_lights`, unseen by shadows and the surface
+    /// cache.
+    particle_lights: Vec<LocalLight>,
     shadow_requests: Vec<bool>,
     aabbs: AabbCache,
 }
@@ -23,6 +26,7 @@ impl ClusterBuffers {
             ranges: storage("Cluster Ranges"),
             indices: storage("Cluster Light Indices"),
             frame_lights: Vec::new(),
+            particle_lights: Vec::new(),
             shadow_requests: Vec::new(),
             aabbs: AabbCache::default(),
         }
@@ -43,6 +47,14 @@ impl ClusterBuffers {
         (self.frame_lights, self.shadow_requests) = lights.into_iter().unzip();
     }
 
+    pub(crate) fn stage_particles(&mut self, lights: Vec<LocalLight>) {
+        self.particle_lights = lights;
+    }
+
+    fn all_lights(&self) -> Vec<LocalLight> {
+        [self.frame_lights.as_slice(), &self.particle_lights].concat()
+    }
+
     pub(crate) fn staged(&self) -> Vec<(LocalLight, bool)> {
         let requests = self.shadow_requests.iter().copied();
         self.frame_lights.iter().copied().zip(requests).collect()
@@ -58,7 +70,8 @@ impl Renderer {
     /// (`set_shadow`).
     pub(crate) fn upload_local_lights(&mut self) {
         let c = &mut self.clusters;
-        let bytes = bytemuck::cast_slice(&c.frame_lights);
+        let all = c.all_lights();
+        let bytes = bytemuck::cast_slice(&all);
         self.global_bind_group_dirty |= c.lights.upload(&self.device, &self.queue, bytes);
     }
 
@@ -66,8 +79,10 @@ impl Renderer {
         let started = Instant::now();
         let c = &mut self.clusters;
         // With the `clustered_lights` switch off none is binned: every range empty.
-        let frame = (self.switches).listed(RenderSwitch::ClusteredLights, &c.frame_lights);
-        let lights = bin(grid, frame, &mut c.aabbs);
+        let all = c.all_lights();
+        let frame = (self.switches).listed(RenderSwitch::ClusteredLights, &all);
+        let scene_lights = c.frame_lights.len();
+        let lights = bin_ranked(grid, frame, scene_lights, &mut c.aabbs);
         let spheres: &[_] = if decals { &self.decals.spheres } else { &[] };
         let stamps = bin_spheres(grid, spheres, &Budget::nearest(spheres.len()), &mut c.aabbs);
         let (ranges, indices) = concat(&lights, &stamps);

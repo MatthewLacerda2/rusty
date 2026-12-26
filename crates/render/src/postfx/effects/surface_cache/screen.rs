@@ -12,9 +12,6 @@ use crate::gpu::shaders::ShaderRegistry;
 use crate::postfx::{PfxTarget, PostFx, HDR_FORMAT};
 use crate::timing::{GpuPass, GpuTimer};
 
-/// Pixels along a gathered texel.
-pub(super) const DIVISOR: u32 = 2;
-
 const TWO: [Option<wgpu::ColorTargetState>; 2] = {
     const HDR: Option<wgpu::ColorTargetState> = Some(wgpu::ColorTargetState {
         format: HDR_FORMAT,
@@ -96,14 +93,20 @@ pub(super) struct Screen {
 }
 
 impl Screen {
-    pub(super) fn new(device: &wgpu::Device, passes: &ScreenPasses, (w, h): (u32, u32)) -> Self {
+    /// `divisor`: pixels along a gathered texel.
+    pub(super) fn new(
+        device: &wgpu::Device,
+        passes: &ScreenPasses,
+        (w, h): (u32, u32),
+        divisor: u32,
+    ) -> Self {
         let make = |label, by: u32| {
             let (w, h) = (w.div_ceil(by), h.div_ceil(by));
             PostFx::target(device, w, h, label, HDR_FORMAT)
         };
         let gathered =
-            ["Surface Cache Light", "Surface Cache Surface"].map(|label| make(label, DIVISOR));
-        let blurred = make("Surface Cache Blurred", DIVISOR);
+            ["Surface Cache Light", "Surface Cache Surface"].map(|label| make(label, divisor));
+        let blurred = make("Surface Cache Blurred", divisor);
         let full = make("Surface Cache Full", 1);
         let read = full.texture.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
