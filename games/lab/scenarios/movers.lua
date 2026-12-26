@@ -10,28 +10,31 @@ Camera.SetYaw(180)
 Camera.SetPitch(0)
 Graphics.SetSsrQuality("Custom")
 
+-- Half the Game view: only a wide band is read.
+local function draw()
+    return Harness.Screenshot("cache/test/shots/movers_on.png", { width = 640, height = 360 })
+end
 -- The band of the mirror where the movers show, as a mean over a wide rectangle.
 local function band()
-    local r, g, b = Harness.Mean(440, 340, 320, 130)
+    local r, g, b = Harness.Mean(220, 170, 160, 65)
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 end
 local function frame(trace)
     Graphics.SetSsrTraceDynamicObjects(trace)
     Camera.ResetHistory()
-    Harness.Render() -- the switch rebuilds once
+    draw() -- the switch rebuilds once
     Harness.Step(1)
-    Harness.Render()
+    draw()
     return band(), Debug.Stats{ window = 1 }
 end
 
 Harness.Step(30) -- the movers are mid-sway
-if not Harness.Render() then
+if not draw() then
     Harness.Log("skipped: no GPU adapter")
     return
 end
 local off, off_stats = frame(false)
 local on, on_stats = frame(true)
-Harness.Screenshot("cache/test/shots/movers_on.png")
 Harness.Log(string.format("mirror band: off %.1f, on %.1f; moving rebuilds off %s on %s", off, on, tostring(off_stats.ray_moving_rebuilds.last), tostring(on_stats.ray_moving_rebuilds.last)))
 -- lavapipe: off 42.4, on 104.1.
 Harness.Expect(on > off + 3, string.format("the movers show in the mirror only with the switch on (off %.1f, on %.1f)", off, on))

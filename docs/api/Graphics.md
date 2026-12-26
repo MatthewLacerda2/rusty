@@ -1035,16 +1035,17 @@ Graphics.SetCustomEffects({})           -- off again
   frame, so a fixed or edited effect is picked up live.
 - **What a module sees.** Binding 1 is the colour so far (binding 2 its sampler);
   binding 3 is **the previous frame's** result of this chain, for feedback effects
-  (black on the first frame and after a resize; after the list was empty for a
-  while, the last frame it ran); bindings 0, 4 and 5 are the post
+  (black on the first frame, after a resize and in a newly loaded scene; after the list
+  was empty for a while, the last frame it ran); bindings 0, 4 and 5 are the post
   params, scene depth and skybox, as for the built-in passes; group 1 is the
   module's runtime params (see *Post params* below).
 - **Where it lives.** The list is saved with the volume, and the Inspector's
   **Custom Effects** section (add by name, reorder, remove) edits the same field. No
   active volume, no custom effects.
 - **Cost.** One fullscreen pass per effect, plus one copy that keeps the history
-  (and, with FXAA off, one more that lands the result on screen). An empty list
-  costs nothing.
+  (and, with FXAA off, one more that lands the result on screen). Its two
+  targets (16 MB at 1080p, per view) are made when the scene's first effect runs and
+  kept until another scene is drawn; an empty list costs nothing else.
 
 **Post params** (#671) drive a custom effect's **runtime** block params per frame —
 the strengths a game fades with gameplay (`*` in `Shader.md`'s postfx list):

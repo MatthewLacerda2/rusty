@@ -344,7 +344,8 @@ namespaces hand out ids, not objects, so Unity's `AsyncOperation` is polled thro
   draws: each mesh's buffers, every material map, the textures of its UI images,
   particles, trails and lines, the sky's panorama, the lightmap pages, its materials'
   custom shaders and bind groups, the targets of its active texture cameras
-  (`target_texture`), and room for its records in the renderer's tables. Image files are
+  (`target_texture`), the shadow maps its lights may cast into
+  (`Light.md`, *Shadow memory*), and room for its records in the renderer's tables. Image files are
   read and decoded, and shaders compiled, on worker threads; a frame only takes what they
   finished. It spends at most a frame's budget at it, Unity's
   `Application.backgroundLoadingPriority` (`Application.SetBackgroundLoadingPriority`:

@@ -114,29 +114,39 @@ def scope(cap: int | None, has_systemd: bool) -> tuple[list[str], str]:
     return prefix, f"each leg in its own scope capped at {gib:.1f} GiB ({CAP_FRACTION:.0%} of the memory available now)"
 
 
-def run(legs: list[Leg], ask: Ask, prefix: list[str], runner, before_each=None) -> list[tuple[Leg, int]]:
+def unwatched(what: str, before, go) -> tuple[str | None, int | None]:
+    """A timing with no watch on it: `before()`'s refusal, else `go()`'s code (`alone.Alone`'s shape)."""
+    said = before()
+    return (said, None) if said else (None, go())
+
+
+def run(legs: list[Leg], ask: Ask, prefix: list[str], runner, before_each=None,
+        alone=unwatched) -> list[tuple[Leg, int]]:
     """Run each leg in order through `runner(argv) -> exit code`, stopping at a failed one.
 
     Each leg gets an empty shader cache of its own, made beside its report folder
     (same disk, not `/tmp`) and removed when the leg ends, however it ends.
     `before_each(leg)` returns a refusal to stop on (a build started mid-run), or `None`:
-    [`Stopped`] is raised with the legs run so far.
+    [`Stopped`] is raised with the legs run so far. `alone` times each leg
+    (`alone.Alone`), and may run it twice, each time with a fresh folder and cache.
     """
     done = []
     for leg in legs:
         leg.out.parent.mkdir(parents=True, exist_ok=True)
-        cache = Path(tempfile.mkdtemp(prefix=".shader-cache-", dir=leg.out.parent))
-        try:
-            said = before_each(leg) if before_each else None
-            if said:
-                raise Stopped(f"before the {leg.name} leg: {said}", done)
-            if leg.out.exists():
-                shutil.rmtree(leg.out)
-            argv = prefix + ["env", *cache_env(cache)] + command(leg, ask)
-            code = runner(argv)
-            done.append((leg, code))
-        finally:
-            shutil.rmtree(cache, ignore_errors=True)
+
+        def once(leg=leg):
+            cache = Path(tempfile.mkdtemp(prefix=".shader-cache-", dir=leg.out.parent))
+            try:
+                if leg.out.exists():
+                    shutil.rmtree(leg.out)
+                return runner(prefix + ["env", *cache_env(cache)] + command(leg, ask))
+            finally:
+                shutil.rmtree(cache, ignore_errors=True)
+
+        said, code = alone(f"the {leg.name} leg", lambda: before_each(leg) if before_each else None, once)
+        if said:
+            raise Stopped(f"before the {leg.name} leg: {said}", done)
+        done.append((leg, code))
         if code != 0:
             break
     return done

@@ -1,0 +1,7 @@
+{
+  "size": [4096, 2048],
+  "nodes": [
+    {"id": "dir", "op": "expression", "r": "sin(v * pi) * cos(u * tau - pi)", "g": "cos(v * pi)", "b": "sin(v * pi) * sin(u * tau - pi)"}
+  ],
+  "output": "dir"
+}

@@ -16,7 +16,7 @@ pub(crate) use bin::{bin, shadow_requests};
 pub(crate) use gpu::ClusterBuffers;
 pub(crate) use grid::ClusterGrid;
 pub(crate) use lights::{local_lights, LocalLight};
-pub(crate) use unbaked::{drawn_mode, UnbakedNote};
+pub(crate) use unbaked::{drawn_mode, UnbakedNote, PREVIEWS_UNBAKED};
 
 /// Tiles across, tiles up, depth slices: square-ish tiles on 16:9; slices exponential in
 /// perspective.
