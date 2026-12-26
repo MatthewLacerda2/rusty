@@ -139,6 +139,9 @@ fn child(run: &Run, project: &Path, scene: &str) -> Command {
         "--runs",
         &run.opts.runs.to_string(),
     ]);
+    if let Some(view) = &run.view {
+        cmd.args(["--view", view]);
+    }
     for pair in &run.set.said {
         cmd.args(["--set", pair]);
     }
