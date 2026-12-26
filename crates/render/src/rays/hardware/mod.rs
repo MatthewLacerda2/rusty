@@ -15,7 +15,6 @@ use super::mesh::Tri;
 use super::top::{Place, Roots};
 use crate::gpu::ops::CountedQueue as _;
 use crate::scene::MeshHandle;
-use rusty_components::mesh::MeshRevision;
 
 pub(crate) const FEATURE: wgpu::Features = wgpu::Features::EXPERIMENTAL_RAY_QUERY;
 /// The structures `rt::trace`'s group binds.
@@ -88,7 +87,7 @@ impl Support {
 pub(super) struct Geometry<'a> {
     pub tris: &'a wgpu::Buffer,
     pub roots: &'a Roots,
-    pub joined: &'a [(MeshHandle, MeshRevision)],
+    pub joined: &'a [MeshHandle],
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -208,7 +207,7 @@ impl Structures {
     ) -> Vec<(MeshHandle, u32, wgpu::BlasTriangleGeometrySizeDescriptor)> {
         use wgpu::AccelerationStructureFlags as F;
         let mut sizes = Vec::new();
-        for &(mesh, revision) in geometry.joined {
+        for &mesh in geometry.joined {
             if self.blases.contains_key(&mesh) {
                 continue;
             }
@@ -225,7 +224,6 @@ impl Structures {
             let sized = wgpu::BlasGeometrySizeDescriptors::Triangles { descriptors };
             let blas = device.create_blas(&descriptor, sized);
             let held = Held {
-                revision,
                 tris: root.tris,
                 blas: Structure::new(blas, queue),
                 stage: Stage::Built,

@@ -63,7 +63,10 @@ impl Kept {
 pub(crate) enum Ready {
     Built(MeshTree),
     /// By that scene, while this is.
-    Held(SceneId, Arc<()>),
+    Held {
+        scene: SceneId,
+        _lease: Arc<()>,
+    },
 }
 
 #[derive(Default)]
@@ -102,7 +105,8 @@ impl Renderer {
             let mut scenes = self.retained.scenes_by_id();
             scenes.find_map(|(scene, rs)| {
                 let kept = rs.rays.lends(h, revision)?;
-                Some(Ready::Held(scene, kept.lease.clone()))
+                let _lease = kept.lease.clone();
+                Some(Ready::Held { scene, _lease })
             })
         });
         if let Some(ready) = held.or_else(|| build().map(Ready::Built)) {
@@ -119,11 +123,11 @@ impl Renderer {
         let id = self.retained.meshes.id(mesh).clone();
         match ready.trees.remove(&(id, revision))? {
             Ready::Built(tree) => Some(Kept::new(revision, tree.extent(), Where::Tree(tree))),
-            Ready::Held(scene, _) if self.ray_path() == Path::Hardware => {
+            Ready::Held { scene, .. } if self.ray_path() == Path::Hardware => {
                 let lent = self.retained.scene(scene)?.rays.lends(mesh, revision)?;
                 Some(Kept::new(revision, lent.extent, Where::Copy(Some(scene))))
             }
-            Ready::Held(..) => None,
+            Ready::Held { .. } => None,
         }
     }
 }

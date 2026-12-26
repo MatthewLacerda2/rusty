@@ -47,7 +47,7 @@ fn plane(scene: &Scene) -> (MeshId, MeshRevision) {
 /// The scene the warm-up counts on for the mesh; `None` when it built its tree.
 fn from(r: &Renderer, key: &(MeshId, MeshRevision)) -> Option<SceneId> {
     match &r.retained.ray_meshes.trees[key] {
-        Ready::Held(scene, _) => Some(*scene),
+        Ready::Held { scene, .. } => Some(*scene),
         Ready::Built(_) => None,
     }
 }

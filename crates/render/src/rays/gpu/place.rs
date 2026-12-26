@@ -8,7 +8,6 @@ use crate::rays::hardware::{Geometry, Path, Top};
 use crate::rays::mesh::{Tri, TriUv};
 use crate::rays::top::{self, Bases, Header, Instance, Place, Placed, Root, NONE};
 use crate::scene::MeshHandle;
-use rusty_components::mesh::MeshRevision;
 use rusty_scene::SceneId;
 use std::collections::BTreeMap;
 
@@ -30,9 +29,9 @@ impl GpuTree {
         (meshes, others): (&mut BTreeMap<MeshHandle, Kept>, Others),
         (which, placed): (Top, &[Placed]),
     ) -> Option<u32> {
-        let new = |(&h, k): (&_, &Kept)| (!k.is_placed()).then_some((h, k.revision));
-        let joined: Vec<(MeshHandle, MeshRevision)> = meshes.iter().filter_map(new).collect();
-        for (mesh, _) in &joined {
+        let new = |(&h, k): (&_, &Kept)| (!k.is_placed()).then_some(h);
+        let joined: Vec<MeshHandle> = meshes.iter().filter_map(new).collect();
+        for mesh in &joined {
             let extent = meshes.get(mesh)?.extent;
             let node = self.node_space.take(extent.nodes);
             let tri = self.tri_space.take(extent.tris);
@@ -106,10 +105,10 @@ impl GpuTree {
         &self,
         (device, queue, _): Gpu,
         (meshes, others): (&mut BTreeMap<MeshHandle, Kept>, Others),
-        joined: &[(MeshHandle, MeshRevision)],
+        joined: &[MeshHandle],
     ) -> Option<()> {
         let mut copies = None;
-        for (mesh, _) in joined {
+        for mesh in joined {
             let from = std::mem::replace(&mut meshes.get_mut(mesh)?.at, Where::Placed);
             let Some(root) = self.roots.get(mesh).copied().flatten() else {
                 continue;
@@ -159,12 +158,7 @@ impl GpuTree {
 
     /// The hardware's structures after the buffers; `None` once they fail, as the shader's
     /// walk has no nodes here.
-    fn build(
-        &mut self,
-        gpu: Gpu,
-        joined: &[(MeshHandle, MeshRevision)],
-        top: (Top, &[Place]),
-    ) -> Option<()> {
+    fn build(&mut self, gpu: Gpu, joined: &[MeshHandle], top: (Top, &[Place])) -> Option<()> {
         let Some(mut held) = self.hardware.take() else {
             return Some(());
         };
