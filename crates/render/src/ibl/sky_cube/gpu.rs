@@ -1,5 +1,6 @@
 use super::SKY_FACE;
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _};
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::gpu::uniforms::ProceduralSkyUniform;
 use crate::ibl::reflection_prefilter;
@@ -90,7 +91,7 @@ pub(super) struct Filter {
 impl Filter {
     pub(super) fn new(device: &wgpu::Device, registry: &mut ShaderRegistry) -> Self {
         let module = registry.load(device, "sky/prefilter.wgsl", "Sky Reflection Prefilter");
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.cached_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("Sky Reflection Prefilter"),
             layout: None,
             module: &module,

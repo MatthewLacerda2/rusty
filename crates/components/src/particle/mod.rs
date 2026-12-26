@@ -9,6 +9,7 @@ mod space;
 mod spawn;
 mod sub_emitter;
 mod surface;
+mod trails;
 
 pub use depth_collision::DepthCollision;
 pub use forces::{
@@ -23,6 +24,7 @@ pub use simulation::{Birth, GpuSim, ParticleSimulation, DT_HISTORY, GPU_MAX_PART
 pub use space::{EmitterFrame, SimulationSpace};
 pub use sub_emitter::{SubEmitTrigger, SubEmitters};
 pub use surface::{AreaTable, BirthSource, MeshSurface};
+pub use trails::{ParticleTrails, TrailRef, TrailStore, TRAIL_POINTS};
 
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -112,6 +114,8 @@ pub struct ParticleEmitterComponent {
     #[serde(default)]
     pub forces: ParticleForces,
     #[serde(default)]
+    pub trails: ParticleTrails,
+    #[serde(default)]
     pub lights: ParticleLights,
     #[serde(default)]
     pub depth_collision: DepthCollision,
@@ -161,6 +165,7 @@ impl Default for ParticleEmitterComponent {
             seed: 1,
             render: ParticleRender::default(),
             forces: ParticleForces::default(),
+            trails: ParticleTrails::default(),
             lights: ParticleLights::default(),
             depth_collision: DepthCollision::default(),
             runtime: EmitterRuntime::default(),
@@ -179,6 +184,7 @@ impl ParticleEmitterComponent {
     pub fn clear_particles(&mut self) {
         self.runtime.particles.clear();
         self.runtime.gpu.clear();
+        self.runtime.trails.clear();
         self.runtime.time = 0.0;
         self.runtime.revision = self.runtime.revision.wrapping_add(1);
     }
@@ -258,6 +264,8 @@ impl crate::FirstClass for ParticleEmitterComponent {
     const NAME: &'static str = "Particles";
     const ALIASES: &'static [&'static str] = &["particlesystem"];
     const INVENTORY: &'static str = "ParticleEmitter";
-    const DEFAULT_EXCEPTIONS: &'static [(&'static str, &'static str)] =
-        &[("color_over_life.alpha", GRADIENT_LIST)];
+    const DEFAULT_EXCEPTIONS: &'static [(&'static str, &'static str)] = &[
+        ("color_over_life.alpha", GRADIENT_LIST),
+        ("trails.style.color.alpha", GRADIENT_LIST),
+    ];
 }

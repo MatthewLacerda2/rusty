@@ -104,7 +104,9 @@ fn deterministic(game: &Game, out: &Path, params: &Params) -> Result<bool, Strin
 
 fn compared_differences(first: &Path, second: &Path) -> Result<Vec<PathBuf>, String> {
     let mut differ = tree::differences(first, second)?;
-    differ.retain(|rel| !crate::bake::report::in_report_dir(rel));
+    differ.retain(|rel| {
+        !crate::bake::report::in_report_dir(rel) && !rusty_core::project::in_pipelines_folder(rel)
+    });
     Ok(differ)
 }
 

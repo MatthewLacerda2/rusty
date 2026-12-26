@@ -54,27 +54,27 @@ fn two_frames(scene: &Scene) -> Option<[RenderCounters; 2]> {
 
 #[test]
 fn gpu_a_cull_on_any_level_takes_the_whole_group_out_of_the_bake() {
+    let Some([lod0, _]) = two_frames(&group([0.0, 0.0])) else {
+        return;
+    };
     for cull in [[1000.0, 0.0], [0.0, 1000.0]] {
         let Some([bake, cached]) = two_frames(&group(cull)) else {
             return;
         };
-        assert!(cached.shadow_cull_tested > 0, "{cull:?}: {cached:?}");
         assert_eq!(
-            bake.shadow_cull_tested, cached.shadow_cull_tested,
-            "{cull:?}: a level was baked"
+            bake.shadow_cull_tested, lod0.shadow_cull_tested,
+            "{cull:?}: the level shown and LOD0 were both drawn"
         );
-        assert_eq!(cached.shadow_size_culled, 0, "{cached:?}");
+        assert_eq!(cached.shadow_cull_tested, 0, "{cull:?}: {cached:?}");
+        assert_eq!(bake.shadow_size_culled, 0, "{bake:?}");
     }
     let Some([bake, cached]) = two_frames(&group([0.0, 5.0])) else {
         return;
     };
+    assert_eq!(cached.shadow_cull_tested, 0, "{cached:?}");
     assert_eq!(
-        bake.shadow_cull_tested, cached.shadow_cull_tested,
-        "{bake:?}"
+        bake.shadow_size_culled,
+        bake.shadow_cull_tested - bake.shadow_frustum_culled
     );
-    assert_eq!(
-        cached.shadow_size_culled,
-        cached.shadow_cull_tested - cached.shadow_frustum_culled
-    );
-    assert!(cached.shadow_size_culled > 0, "{cached:?}");
+    assert!(bake.shadow_size_culled > 0, "{bake:?}");
 }

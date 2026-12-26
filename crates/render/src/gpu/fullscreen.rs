@@ -1,4 +1,5 @@
 use crate::gpu::ops::CountedEncoder as _;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::timing::{GpuPass, GpuTimer};
 
 pub(crate) struct Fullscreen<'a> {
@@ -32,7 +33,7 @@ impl Fullscreen<'_> {
         targets: &[Option<wgpu::ColorTargetState>],
         depth_stencil: Option<wgpu::DepthStencilState>,
     ) -> wgpu::RenderPipeline {
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(self.label),
             layout: Some(self.layout),
             vertex: wgpu::VertexState {

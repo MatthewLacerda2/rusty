@@ -1,5 +1,5 @@
 //! A variant whose cut moves draws in the dynamic sweep even when static: a cached bake would
-//! freeze it. The pipeline cannot tell a move from a cut, so a scroller that clips nothing pays.
+//! freeze it. A scroller that clips nothing pays too.
 
 use crate::draw::batch::BatchKey;
 use crate::draw::uniforms::mapping_uniform;
@@ -92,6 +92,10 @@ pub(crate) fn depth_only(pipeline: usize, clip: Option<&CasterClip>) -> bool {
 
 pub(crate) fn moves(surfaces: &SurfaceShaders, pipeline: usize) -> bool {
     pipeline != STANDARD && surfaces.cut(pipeline).is_some()
+}
+
+pub(crate) fn casts_still(surfaces: &SurfaceShaders, pipeline: usize) -> bool {
+    !moves(surfaces, pipeline) || surfaces.casts_still(pipeline)
 }
 
 #[cfg(test)]

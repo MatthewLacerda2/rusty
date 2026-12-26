@@ -149,11 +149,12 @@ fn a_view_gathers_the_casters_of_a_frame_near_it_and_every_posed_one() {
         ((2, 0), Some(far), Casts::EachFrame),
         ((3, 0), Some(near), Casts::Baked),
         ((4, 0), Some(far), Casts::Posed),
+        ((5, 0), Some(near), Casts::ByView),
     ];
     let index = CasterIndex::build(objects.into_iter());
     let lens = directx::orthographic(-2.0, 2.0, -2.0, 2.0, 0.1, 10.0);
     let view = lens * look_to_mat4(Vec3::new(0.5, 0.5, 5.0), -Vec3::Z, Vec3::Y);
     let mut ids = index.per_frame(&[Frustum::from_view_proj(view)]);
     ids.sort_unstable();
-    assert_eq!(ids, [1, 4]);
+    assert_eq!(ids, [1, 4, 5]);
 }

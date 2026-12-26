@@ -7,6 +7,7 @@ mod counts;
 pub use camera::{measure, Clock, Measure};
 pub use counts::PerRay;
 
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use std::time::Instant;
 
 #[cfg(test)]
@@ -75,7 +76,7 @@ fn probe(r: &Renderer, path: Path, entry_point: &str, io: &[wgpu::BindGroupLayou
         bind_group_layouts: &groups,
         immediate_size: 0,
     });
-    let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    let pipeline = device.cached_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some("Ray Probe"),
         layout: Some(&layout),
         module: &module,

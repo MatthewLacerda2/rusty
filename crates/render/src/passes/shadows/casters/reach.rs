@@ -6,7 +6,7 @@ use std::ops::Range;
 use glam::Mat4;
 
 use super::cull::Candidate;
-use crate::scene::CasterIndex;
+use crate::scene::{CasterIndex, FEW};
 use crate::Frustum;
 
 /// No candidate holds this index entry.
@@ -31,6 +31,7 @@ impl<'a> Reach<'a> {
         // Batching sorts what each volume keeps by draw key, stably: grouped in that order
         // here, once a sweep, every volume's list reaches it all but sorted.
         groups.sort_by(|a, b| candidates[a.start].key.cmp(&candidates[b.start].key));
+        let index = index.filter(|i| groups.len() * FEW > i.len());
         let mut by_entry = vec![NONE; index.map_or(0, CasterIndex::len)];
         let mut always = Vec::new();
         for (g, runs) in groups.iter().enumerate() {

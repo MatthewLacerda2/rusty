@@ -47,7 +47,7 @@ pub(crate) struct ShadowAtlas {
     clean_tiles: StaticTiles,
     fresh: bool,
     pub(crate) slots: ShadowSlots,
-    blit: TileBlit,
+    pub(super) blit: TileBlit,
     pub tiles: wgpu::Buffer,
     light_space: wgpu::Buffer,
     pub(super) global: wgpu::BindGroup,
