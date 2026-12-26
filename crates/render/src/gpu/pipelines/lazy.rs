@@ -1,3 +1,4 @@
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use std::sync::OnceLock;
 
 use super::specs::{make_pipeline, PipelineSpec};
@@ -66,7 +67,7 @@ pub(crate) fn lazy_compute(
     });
     let module = module.clone();
     LazyCompute::new(device, move |device| {
-        device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        device.cached_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some(label),
             layout: layout.as_ref(),
             module: &module,

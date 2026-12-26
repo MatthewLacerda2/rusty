@@ -1,3 +1,4 @@
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use wgpu::util::DeviceExt as _;
 
 use super::cells::{Vertex, PAGE};
@@ -115,7 +116,7 @@ fn pipeline(
         0 => Float32x2, 1 => Float32x3, 2 => Float32x3, 3 => Float32x2, 4 => Unorm8x4
     ];
     let target = Some(wgpu::ColorTargetState::from(FORMAT));
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Bake Meta Pass"),
         layout: Some(layout),
         vertex: wgpu::VertexState {

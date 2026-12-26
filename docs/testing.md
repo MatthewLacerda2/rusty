@@ -1025,7 +1025,7 @@ recipe and scripts are committed; the project is regenerable output.
 | `runner` | An endless runner: a kinematic runner at rising speed in three lanes (jump, slide, lane change), a following camera, seeded chunks built ahead and destroyed behind (the entity count stays flat), crates and barrels dropped as rigidbodies that settle the same way every load, dust, sparks and a trail, a crash on any hit, a distance counter; a dodging bot (`runner/bot.lua`) drives four scenarios and two in-run shots. |
 | `showroom` | Lighting and reflections in one interior room: a polished floor (SSR from a minimum smoothness of 0.1), a mirror, a clear and a tinted glass pane, a drinking glass before the mirror, a lacquered pedestal (`ior`, `KHR_materials_specular`), an emissive sign, daylight through a window, a turned box and a sphere reflection probe, six light probes and a ball rolling through them with a proxy volume, a placard on a world-space canvas by the pedestal and a marker label (`RectTransform.SetWorldAnchor`) over the drinking glass. Scenarios: `load`, `ball` (its probe light rises in the sun), `probes` (the volumes drawn as gizmos), `bake` (only with `--param bake=true`: a tiny Generate Lighting, applied on load). |
 | `smoke` | The generator's own proof: a floor, a crate with a Snyder texture, a looping zimmer blip and `mover.lua` sliding it along +X, a sun, a camera; one scenario asserting the crate moved, two shots. |
-| `sparks` | Particles, to look at and to time: ten stations 30 m apart along X from primitives, under a dim sun and a fixed exposure, each with its camera under `Viewpoints` named as the station (all active in the saved scene, so `make bench-scenes ... VIEW=<station>` times one; without `VIEW` its rows average every viewpoint; Play keeps the first): `campfire` (additive flame and embers under lit smoke), `collide` (`Gpu` sparks bouncing on a flight of stairs; about `load` of them), `debris` (mesh particles of a `Cpu` emitter bouncing on the floor), `dust` (a burst slowed by drag), `embers` (hot motes over a bare floor, each carrying a point light, at most `lights` of them lit at once), `explosion` (every 200 ticks a flash, a fireball that turns to smoke, sparks, a ring of dust along the floor, mesh debris and a point light that dies away), `load` (one `Gpu` emitter), `muzzle` (a muzzle flash and stretched sparks off a plate), `smoke` (two lit, soft streams crossing) and `surface` (a swaying dummy burning from its own surface, the `Mesh` shape). A station is a file in `scripts/stations/` named in the sorted list `scripts/stations.lua`. It has no `shots.lua`, whose shots are drawn in edit mode, where no emitter draws: scenario `stations` takes each station's shot in Play and checks that its emitters hold particles and change its view; `quality` checks light in the flame and none beside it, and the same picture for the same seed from a `Cpu` and a `Gpu` emitter (the explosion's fireball too); `explosion` checks the floor lit at the blast and by nothing once the light has died, smoke still in view after the flash, and the next blast. `load` (2000) is the particles of the `load` station, and about what `collide` holds, `lights` (8) the `embers` station's particle lights (0: none), and `seed` the other parameter. To time 100,000 on a desktop: `make game NAME=sparks ARGS="--param load=100000"`, `make import PROJECT=target/games/sparks`, `make bench-scenes PROJECT=target/games/sparks SCENES=sparks VIEW=load`, whose rows are the `load` station's view alone (the report of all viewpoints takes at most eight cameras). |
+| `sparks` | Particles, to look at and to time: eleven stations 30 m apart along X from primitives, under a dim sun and a fixed exposure, each with its camera under `Viewpoints` named as the station (all active in the saved scene, so `make bench-scenes ... VIEW=<station>` times one; without `VIEW` its rows average every viewpoint; Play keeps the first): `campfire` (additive flame and embers under lit smoke), `collide` (`Gpu` sparks bouncing on a flight of stairs; about `load` of them), `debris` (mesh particles of a `Cpu` emitter bouncing on the floor), `dust` (a burst slowed by drag), `embers` (hot motes over a bare floor, each carrying a point light, at most `lights` of them lit at once), `explosion` (every 200 ticks a flash, a fireball that turns to smoke, sparks, a ring of dust along the floor, mesh debris and a point light that dies away), `load` (one `Gpu` emitter), `muzzle` (a muzzle flash and stretched sparks off a plate), `smoke` (two lit, soft streams crossing), `surface` (a swaying dummy burning from its own surface, the `Mesh` shape) and `trails` (bouncing embers, each drawing a trail). A station is a file in `scripts/stations/` named in the sorted list `scripts/stations.lua`. It has no `shots.lua`, whose shots are drawn in edit mode, where no emitter draws: scenario `stations` takes each station's shot in Play and checks that its emitters hold particles and change its view; `quality` checks light in the flame and none beside it, and the same picture for the same seed from a `Cpu` and a `Gpu` emitter (the explosion's fireball too); `explosion` checks the floor lit at the blast and by nothing once the light has died, smoke still in view after the flash, and the next blast. `load` (2000) is the particles of the `load` station, and about what `collide` holds, `lights` (8) the `embers` station's particle lights (0: none), and `seed` the other parameter. To time 100,000 on a desktop: `make game NAME=sparks ARGS="--param load=100000"`, `make import PROJECT=target/games/sparks`, `make bench-scenes PROJECT=target/games/sparks SCENES=sparks VIEW=load`, whose rows are the `load` station's view alone (the report of all viewpoints takes at most eight cameras, so the last three are timed with `VIEW`). |
 | `taa` | What temporal anti-aliasing finds hard, from primitives, for `make taa-quality` (*TAA's quality*, below): five stations 60 m apart, each with a view (an empty entity of that name holding the camera's pose): `leaves` (90 alpha-tested leaf cards against the sky), `water` (a calm transparent plane, thin posts and a finely checked wall beyond it), `glasses` (transparent tumblers and bowls before chrome and glazed balls and a checked wall), `bars` (24 bars 6 mm wide before a light wall) and `strip` (8 mm emissive strips, bloom on, in a dark room). Nothing in it moves, so whatever changes in a still view is the anti-aliasing's. No scenarios; a shot of each view. |
 | `tetris` | A 3D falling-blocks puzzle: held/tapped input with repeat timing on the fixed tick, a HUD with layout groups (stats column, 4×4 next-piece grid), many small lit cubes spawned and moved every few ticks, cleared lines bursting as rigidbodies then despawning, a pulse light, zimmer one-shots and a loop; scenarios clear a line, play to game over, and replay one seed twice for the same board. |
 | `topple` | Physics at scale and its determinism: four levels of box and plank stacks, jointed box figures (powered joints that go limp into ragdolls on a hard hit) and explosive barrels (`Damage.ApplyRadial` with impulse) that the player topples with thrown balls; scenarios prove the levels settle, a throw clears a level, a click throws at what the cursor is over (`click`, through the input path), a blast reaches exactly its radius, and a replay is bit-identical. `pile=16` is a 1,498-body pile. |
@@ -1135,6 +1135,8 @@ byte-equal to the source: edit the source, then copy it over.
   a `seed` parameter (`Texture`'s and `Sound`'s `seed`, `Random`), never a clock.
   The check leaves a scene's bake reports (`<scene>.bake/`) out: they record when
   and how long a bake ran, by design, while the baked data they describe is compared.
+  It leaves the engine's pipeline cache (`cache/pipelines/`) out too: a recipe that draws
+  writes it, with bytes from the graphics driver that differ from run to run.
 - **Every test game is 3D**, and has no lightmap bake by default: a `bake`
   parameter may offer a tiny, lowest-resolution one, off unless asked for.
 - The generator clears its output folder before writing, but only one it made
@@ -1621,7 +1623,8 @@ every binary's open makes them.
     warm sample of the page cache, not of the shader cache: every `bench-ab` leg
     starts with an empty shader cache of its own (*A pull request's measured rows*),
     so each leg's `load_cold_ms` holds every pipeline's compile and compares between
-    legs. A report from before these rows holds its one first load under
+    legs. The engine's own pipeline cache starts empty for each scene, in any run
+    (*The engine's pipeline cache*). A report from before these rows holds its one first load under
     `load_ms`, so it compares with `load_cold_ms`, not with today's `load_ms`.
     With `LOAD_RUNS=1` the one load stands as `load_ms`, the first, and
     with no spread. The import cache is as the project holds it: its converted
@@ -1908,6 +1911,31 @@ every binary's open makes them.
 
 Like `make bench`, it is a release build and a signal, never a gate: it is not in
 `make gates` or CI.
+
+### The engine's pipeline cache
+A graphics driver keeps compiled pipelines in a cache every program on the machine shares, and
+once that is full it may keep none of a level's, so the engine keeps its own
+(`render::gpu::pipelines::cache`), handed to every pipeline the renderer creates. egui's own
+two or three, made inside `egui-wgpu`, are the exception.
+
+- **Where:** the open project's `cache/pipelines/<adapter>.bin` for the editor, `play`, the
+  harness and captures, with a GPU lightmap bake's beside it in `bake/`; the user's cache
+  folder for the player (`$XDG_CACHE_HOME/rusty/pipelines/<product name>/`) and for the
+  editor's project picker (`rusty/pipelines/`). With no project open (the in-crate tests)
+  there is none. `RUSTY_PIPELINE_CACHE=<dir>` keeps it elsewhere, and set empty turns it off.
+- **When:** read as the renderer starts; written on a thread of its own once no pipeline was
+  built for two seconds, and as the renderer is dropped, and only when the driver's data grew.
+  Of two processes writing at once the last one's file stands, whole.
+- **What is ignored**, and replaced by the next save: a file cut short or altered, one from
+  another driver version or adapter, one another machine made (`/etc/machine-id`), and one past
+  256 MB, which is how the pipelines of deleted shaders go. An ignored file costs that launch
+  its compiles, never an error.
+- **What may be deleted:** all of it, any time. Nothing in the sim reads it, and a frame is the
+  same with and without it.
+- **To measure it**, turn the driver's cache off: `__GL_SHADER_DISK_CACHE=0 make bench-scenes
+  PROJECT=<dir>` on NVIDIA (`MESA_SHADER_CACHE_DISABLE=true` on Mesa). `load_cold_ms` is then a
+  first launch and `load_ms` the later ones: `bench-scenes` points each scene's children at an
+  empty folder in its out dir, removed after, so no run finds the project's file or leaves one.
 
 ### A pull request's measured rows: `make bench-ab` (#2381)
 A performance PR whose work is only the CPU's (navigation, physics, a script API) measures its

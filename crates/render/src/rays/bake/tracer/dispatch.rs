@@ -1,6 +1,7 @@
 //! The bake's device and what both halves' dispatches share: a chunk a submission, each read
 //! back before the next is sent.
 
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use std::time::{Duration, Instant};
 
 use super::super::{layout as tree_layout, BakeTree, GpuBakeTree, GROUP};
@@ -94,7 +95,7 @@ pub(super) fn pipeline(
         bind_group_layouts: &groups,
         immediate_size: 0,
     });
-    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    device.cached_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some(label),
         layout: Some(&layout),
         module: &module,

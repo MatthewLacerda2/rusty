@@ -7,6 +7,7 @@ use wgpu::util::DeviceExt as _;
 use super::gpu::KEPT;
 use super::Silhouette;
 use crate::gpu::fullscreen::color_pass;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::timing::GpuPass;
 use crate::ui::pipeline::SOURCE_GROUP;
 use crate::ui::vertex::{vertex_layout, UiVertex};
@@ -22,7 +23,7 @@ pub(super) fn silhouette_pipeline(
         dst_factor: wgpu::BlendFactor::One,
         operation: wgpu::BlendOperation::Add,
     };
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("UI Outline Pipeline"),
         layout: Some(layout),
         vertex: wgpu::VertexState {

@@ -4,7 +4,8 @@ use crate::rays::hardware as rays;
 pub(crate) const OPTIONAL: wgpu::Features = crate::gpu::textures::compressed::FEATURE
     .union(crate::passes::hiz::FEATURE)
     .union(crate::passes::wireframe::FEATURE)
-    .union(rays::FEATURE);
+    .union(rays::FEATURE)
+    .union(crate::gpu::pipelines::cache::FEATURE);
 
 // lint: allow(gpu-default-only) only the window's device takes it; every GPU test renders headless, which never does
 pub(crate) const WINDOW: wgpu::Features = match cfg!(feature = "dev") {

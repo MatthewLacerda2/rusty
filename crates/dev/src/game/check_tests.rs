@@ -20,23 +20,29 @@ fn a_flat_image_is_one_colour_and_one_differing_pixel_is_not() {
 }
 
 #[test]
-fn a_scenes_bake_reports_are_left_out_and_everything_else_is_compared() {
-    let dir = rusty_test_support::temp::dir().join("bake-reports");
-    let differing = [
-        std::path::PathBuf::from("assets/scenes/x.scene.bake/probes.json"),
-        std::path::PathBuf::from("assets/scenes/x.scene.bake/sub/probes.json"),
-        std::path::PathBuf::from("assets/bread.bake/probes.json"),
-        std::path::PathBuf::from("assets/scenes/x.scene.lighting.json"),
+fn bake_reports_and_the_drivers_pipelines_are_left_out_and_everything_else_is_compared() {
+    let dir = rusty_test_support::temp::dir().join("compared");
+    let left_out = [
+        "assets/scenes/x.scene.bake/probes.json",
+        "assets/scenes/x.scene.bake/sub/probes.json",
+        "cache/pipelines/adapter.bin",
+        "cache/pipelines/bake/adapter.bin",
+    ];
+    let compared = [
+        "assets/bread.bake/probes.json",
+        "assets/cache/pipelines/x.bin",
+        "assets/scenes/x.scene.lighting.json",
+        "cache/pipelines.json",
     ];
     for (side, text) in [("a", "1"), ("b", "2")] {
-        for rel in &differing {
+        for rel in left_out.iter().chain(&compared) {
             let path = dir.join(side).join(rel);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, text).unwrap();
         }
     }
     let differ = compared_differences(&dir.join("a"), &dir.join("b")).unwrap();
-    assert_eq!(differ, &differing[2..], "the reports alone are left out");
+    assert_eq!(differ, compared.map(std::path::PathBuf::from));
 }
 
 #[test]

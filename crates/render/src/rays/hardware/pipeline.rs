@@ -1,5 +1,6 @@
 use super::{super::layout, Path};
 use crate::gpu::fullscreen::Fullscreen;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::LazyPipeline;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::postfx::HDR_FORMAT;
@@ -120,7 +121,7 @@ fn compute(
     (label, module): Shader,
     layout: &wgpu::PipelineLayout,
 ) -> wgpu::ComputePipeline {
-    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    device.cached_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some(label),
         layout: Some(layout),
         module,

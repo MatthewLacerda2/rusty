@@ -1,5 +1,5 @@
 use std::ffi::OsString;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 // lint: allow(subprocess) each scene benches in children of this binary, so each load is a fresh process's and its memory peak its own
 use std::process::Command;
 
@@ -16,7 +16,20 @@ pub enum Benched {
     Unprofiled,
 }
 
+/// The scene's first child finds no pipelines of the engine's own, as a first launch, and the
+/// later ones find its: never the project's.
 pub fn bench_scene(run: &Run, scene: &str, import_ms: Option<f64>) -> Benched {
+    let _ = std::fs::remove_dir_all(pipelines(run));
+    let benched = children_of(run, scene, import_ms);
+    let _ = std::fs::remove_dir_all(pipelines(run));
+    benched
+}
+
+fn pipelines(run: &Run) -> PathBuf {
+    run.out.join(".pipelines")
+}
+
+fn children_of(run: &Run, scene: &str, import_ms: Option<f64>) -> Benched {
     if let Some(ticks) = run.walk {
         let mut walked = child(run, &run.project, scene);
         walked.args(["--walk", &ticks.to_string()]);
@@ -132,6 +145,7 @@ fn child(run: &Run, project: &Path, scene: &str) -> Command {
     let me = std::env::current_exe().unwrap_or_else(|e| fail(&e.to_string()));
     let (w, h) = run.opts.size;
     let mut cmd = Command::new(me);
+    cmd.env(rusty::render::PIPELINES_ENV, pipelines(run));
     cmd.arg("--project").arg(project).args(["--scene", scene]);
     cmd.args([
         "--size",

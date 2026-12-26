@@ -1,6 +1,7 @@
 //! The capture's compute passes, `engine/shaders/ibl/probe_capture.wgsl`.
 
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _};
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::timing::{GpuPass, GpuTimer};
 
@@ -21,7 +22,7 @@ impl CapturePasses {
         let label = "Realtime Probe Capture";
         let module = registry.load(device, "ibl/probe_capture.wgsl", label);
         let pipeline = |entry: &str| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.cached_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(label),
                 layout: None,
                 module: &module,

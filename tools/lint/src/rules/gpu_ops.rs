@@ -5,12 +5,26 @@ use crate::modules::module_path;
 
 pub const RULE: &str = "gpu-ops";
 const SCOPE: &str = "src/render/";
-const HOME: &str = "src/render/gpu/ops.rs";
+const HOMES: [&str; 2] = ["src/render/gpu/ops.rs", CACHE_HOME];
+const CACHE_HOME: &str = "src/render/gpu/pipelines/cache/mod.rs";
 
 const ROWS: &str = "the frame's GPU-call rows";
 const WRITES: &str = "the camera stages' write check (`draw::graph::written`)";
 
-const CALLS: [(&str, &str, &str); 12] = [
+const PIPELINES: &str =
+    "the engine's pipeline cache (`gpu::pipelines::cache`), so every launch compiles it again";
+
+const CALLS: [(&str, &str, &str); 14] = [
+    (
+        "create_render_pipeline",
+        "cached_render_pipeline",
+        PIPELINES,
+    ),
+    (
+        "create_compute_pipeline",
+        "cached_compute_pipeline",
+        PIPELINES,
+    ),
     ("begin_render_pass", "counted_render_pass", ROWS),
     ("begin_compute_pass", "counted_compute_pass", ROWS),
     ("submit", "counted_submit", ROWS),
@@ -45,9 +59,16 @@ const CALLS: [(&str, &str, &str); 12] = [
     ("clear_buffer", "counted_clear_buffer", WRITES),
 ];
 
+fn home(missed: &str) -> &'static str {
+    match missed == PIPELINES {
+        true => "crate::gpu::pipelines::cache",
+        false => "crate::gpu::ops",
+    }
+}
+
 pub fn check_file(path: &str, source: &str, test: &[bool]) -> Vec<Finding> {
     let at = module_path(path);
-    if !at.starts_with(SCOPE) || at == HOME {
+    if !at.starts_with(SCOPE) || HOMES.contains(&at.as_ref()) {
         return Vec::new();
     }
     let mut found = Vec::new();
@@ -63,9 +84,9 @@ pub fn check_file(path: &str, source: &str, test: &[bool]) -> Vec<Finding> {
                     line: i + 1,
                     rule: RULE,
                     message: format!(
-                        "`{raw}` goes uncounted in {missed}; call \
-                         `.{helper}(` from `crate::gpu::ops` instead (import its trait \
-                         `as _`)"
+                        "`{raw}` goes past {missed}; call `.{helper}(` from `{}` instead \
+                         (import its trait `as _`)",
+                        home(missed)
                     ),
                 });
             }
