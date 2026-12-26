@@ -73,7 +73,7 @@ coder *changing* it must know.
   with the crates that depend on the changed ones. `merging/verdict/planned.py` writes and
   reads the line a run prints it in, and holds that line to the head's diff. `gate_gpu.py`
   reads which crates `tests/gpu/` reaches from the sources, `gate_readers.py` who names a
-  page, `gate_content.py` who sees a shader or a test game, and `gate_suite.py` which root tests
+  page or guards a path (a test's `//! guards:` line), `gate_content.py` who sees a shader or a test game, and `gate_suite.py` which root tests
   use a changed one. A new rule about a path goes in `gate_plan.py`; what it cannot place, or a plan that failed, runs everything.
 - **`.github/scripts/deps/` reads what an issue body says about its dependencies**
   for `make blockers` (`blockers.py`, the command line and the audit): `prose.stated`

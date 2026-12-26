@@ -160,7 +160,8 @@ def shown(p: Plan, r: Recipes) -> str:
              for name, cmds in steps(p, r)]
     for x in p.readers:
         runs = f"the tests of {x.module}" if x.module else f"all of {x.crate}'s tests (no test module to name)"
-        changed = "changed" if p.why[x.file] == x.file else f"names {p.why[x.file]}"
+        how = "guards" if x.guards else "names"
+        changed = "changed" if p.why[x.file] == x.file else f"{how} {p.why[x.file]}"
         lines.append(f"  reader: {x.file} {changed}, so {runs}")
     return "\n".join(lines)
 

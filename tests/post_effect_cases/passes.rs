@@ -1,6 +1,8 @@
 //! The completeness gate's pass-declaration cases: a pass that writes nothing, a scene
 //! pass that skips its own targets, a write of another effect's, an effect that does
 //! not exist, and a history read never written.
+//!
+//! guards: crates/render/src/postfx/
 
 use super::engine;
 use rusty::render::postfx::completeness::{check, Layers, PassUse};

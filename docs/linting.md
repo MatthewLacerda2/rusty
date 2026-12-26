@@ -213,7 +213,13 @@ changed. **What a renderer branch changes beside a crate** is placed by who can 
 `rusty-shadergen`, as their own `.rs` would, and any other test that names it; a test
 game its own play test and the tests that generate it; a file of `tests/` its module and
 the files that use it (`gate_suite.py`), or the whole suite when most of it does
-(`tests/play.rs`). A `mod.rs` of only `mod` and `use` lines runs no test but the layout
+(`tests/play.rs`). **A root test that holds a list or a serde shape of another crate's**
+(the scene format's fingerprint, the Lua surface against `docs/api/`) names what it
+checks in its own source, `//! guards: crates/components/src/, crates/scene/src/`
+(folders or files, several lines add up): a changed `.rs` under one runs that test's
+module, and `make scripts` refuses a path that does not exist (`gate_readers.py`). A
+new test of that kind carries the line; no check can tell which tests are of that kind.
+A `mod.rs` of only `mod` and `use` lines runs no test but the layout
 guard, so keep helpers out of `tests/gpu/mod.rs`. **Markdown that code reads** (`docs/api/`, `docs/game-agent.md`,
 `game_claude.md`) runs the tests that read it, found by the string literals naming
 it (`gate_readers.py`): a test's module, a production reader's whole crate and the
