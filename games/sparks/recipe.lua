@@ -1,5 +1,6 @@
 -- Particle stations (`docs/testing.md`, *Test games*): one per effect, to look at and to time.
--- `load` is the `Gpu` station's live particles: small as CI draws it, 100000 on a desktop.
+-- `load` is the `load` and `collide` stations' live particles: small as CI draws it, 100000 on a
+-- desktop.
 -- `lights` is how many particle lights the `embers` station carries.
 
 local p = { seed = 1, load = 2000, lights = 8 }

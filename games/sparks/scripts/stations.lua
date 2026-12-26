@@ -4,6 +4,7 @@
 return {
     -- sorted: one station per line, so two branches adding one land on different lines
     "campfire",
+    "collide",
     "debris",
     "dust",
     "embers",

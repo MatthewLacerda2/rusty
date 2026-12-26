@@ -28,6 +28,8 @@ pub(crate) enum FrameResource {
     Culled,
     SceneColor,
     SceneDepth,
+    /// For GPU particle collision.
+    ParticleDepth,
     Velocity,
     TaaReactive,
     SsilSource,
@@ -46,13 +48,15 @@ pub(crate) enum FrameResource {
 impl FrameResource {
     /// Read as last frame left it, before this frame writes it.
     pub(crate) const fn history(self) -> bool {
-        matches!(self, FrameResource::SsilSource)
+        matches!(
+            self,
+            FrameResource::SsilSource | FrameResource::ParticleDepth
+        )
     }
 }
 
 /// A write lands in the encoder's order (or is CPU state); an upload is a queue write,
-/// landing at the submit ahead of all recorded before it. Declare what a stage touches
-/// only on some frames too.
+/// landing at submit ahead of all recorded before it. Declare what only some frames touch.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Access {
     #[cfg_attr(

@@ -34,10 +34,17 @@ permissions:
   contents: read
 
 jobs:
+  # One job per feature set, each with its own 60 minutes and cache, so a slow or
+  # red set neither cuts off nor cancels the other. A night, build and run:
+  # default 18 to 30 min, dev about 29 min.
   cargo-test:
+    name: cargo-test (${{ matrix.set }})
     runs-on: ubuntu-24.04
-    # Two cold builds and two runs; measured ~12 min in a 4-core container.
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [default, dev]
     env:
       # A missing adapter fails the canary test instead of skipping every GPU test
       # (#489): under `cargo test` the in-process headless budget is what bounds
@@ -50,6 +57,7 @@ jobs:
       - name: Cache cargo registry + target
         uses: Swatinem/rust-cache@v2
         with:
+          key: ${{ matrix.set }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: System libs for winit/wgpu builds
         uses: ./.github/actions/system-libs
@@ -59,16 +67,17 @@ jobs:
         uses: ./.github/actions/system-libs
         with:
           packages: mesa-vulkan-drivers libvulkan1
-      # Both feature sets. Each step keeps its log so the summary below can name the
-      # failing tests instead of pointing at the raw log; `--no-fail-fast` runs every
-      # binary, so every leak is named, not only the first binary's. The `dev` step is
-      # `make test-one-process` without `--quiet` (the summary reads the per-test
+      # Each job runs its own set's step. A step keeps its log so the summary below can
+      # name the failing tests instead of pointing at the raw log; `--no-fail-fast` runs
+      # every binary, so every leak is named, not only the first binary's. The `dev` step
+      # is `make test-one-process` without `--quiet` (the summary reads the per-test
       # lines), and doctests are left to `make test`, which runs them in the gate.
       - name: cargo test (default)
+        if: matrix.set == 'default'
         run: cargo test --locked --no-fail-fast 2>&1 | tee test-default.log
         shell: bash -o pipefail {0}
       - name: cargo test (dev features)
-        if: always()
+        if: matrix.set == 'dev'
         run: cargo test --locked --features dev --tests --no-fail-fast 2>&1 | tee test-dev.log
         shell: bash -o pipefail {0}
       - name: Summary
@@ -77,19 +86,19 @@ jobs:
           {
             echo '### Plain `cargo test` on `main` (scheduled signal, #981, #1338)'
             echo ''
-            for fs in default dev; do
-              log="test-$fs.log"
-              if [ ! -f "$log" ]; then echo "- \`$fs\`: did not run"; continue; fi
-              failed=$(grep -E '^test .* \.\.\. FAILED$' "$log" | sed -E 's/^test (.*) \.\.\. FAILED$/\1/' || true)
-              if [ -n "$failed" ]; then
-                echo "- \`$fs\`: **failed** (if nextest passes it on this commit, suspect shared process state):"
-                echo "$failed" | sed 's/^/  - `/; s/$/`/'
-              elif grep -q '^test result: FAILED' "$log" || ! grep -q '^test result: ok' "$log"; then
-                echo "- \`$fs\`: **red before any test failed** (build or a crashed binary); see the step log"
-              else
-                echo "- \`$fs\`: green ($(grep -c '^test result: ok' "$log") binaries)"
-              fi
-            done
+            fs='${{ matrix.set }}'
+            log="test-$fs.log"
+            failed=$(grep -E '^test .* \.\.\. FAILED$' "$log" 2>/dev/null | sed -E 's/^test (.*) \.\.\. FAILED$/\1/' || true)
+            if [ ! -f "$log" ]; then
+              echo "- \`$fs\`: did not run"
+            elif [ -n "$failed" ]; then
+              echo "- \`$fs\`: **failed** (if nextest passes it on this commit, suspect shared process state):"
+              echo "$failed" | sed 's/^/  - `/; s/$/`/'
+            elif grep -q '^test result: FAILED' "$log" || ! grep -q '^test result: ok' "$log"; then
+              echo "- \`$fs\`: **red before any test failed** (build or a crashed binary); see the step log"
+            else
+              echo "- \`$fs\`: green ($(grep -c '^test result: ok' "$log") binaries)"
+            fi
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # `make dead-pub` (#1003), the same weekly backstop (#1205): `pub` items nothing

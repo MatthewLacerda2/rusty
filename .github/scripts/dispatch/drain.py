@@ -23,6 +23,10 @@ an ordinary case:
   routine another session created since this pass's listing ([`fresh`]) holds a
   slot. So two sessions never launch one entry twice, and never pass the limit
   between them.
+- **A round counts no other round's hold** ([`claims`], #3165): [`running.LAUNCHING`] keeps a
+  slot from a first launch. Between rounds the free slots go in line order, and one a pass or a
+  hand launch has started counts from then on. Two queued pull requests handed back at once, one
+  slot free, each counted the other's hold and neither launched.
 - **A launched entry is dropped whether or not a slot is free** ([`launched`]):
   with none free, a pass that only said "no free slot" kept a launched issue
   listed as waiting, and the operator, believing the list, ran `make coder` for
@@ -87,6 +91,12 @@ def room(holders: set[int], number: int, cap: int = running.LIMIT) -> bool:
     return len(holders - {number}) < cap
 
 
+def claims(holders: set[int], held: set[int], again: bool) -> set[int]:
+    """The `holders` that count against a launch: for a round (`again`), none of the slots `held`
+    for another round's launch (#3165), since two held rounds would refuse each other a free one."""
+    return holders - held if again else holders
+
+
 @dataclass
 class Pass:
     """One `make coders` pass: the line, the routines and running coders it read, how it reads an
@@ -103,6 +113,8 @@ class Pass:
     dry: bool
     #: The cap in force (`dispatch/cap.py`), the limit when none is set (#2630).
     cap: int = running.LIMIT
+    #: The `holders` with no coder yet, only a round's hold ([`running.LAUNCHING`]).
+    held: set[int] = field(default_factory=set)
     #: The brief, round and priority each entry read this pass has now, by its issue and the brief
     #: it was loaded on: [`forget`] writes them only onto an entry still on that brief.
     seen: dict[tuple[int, str], dict] = field(default_factory=dict)
@@ -116,12 +128,22 @@ def run(go: Pass) -> int:
     dropped = launched(go, entries, read)
     entries = [e for e in entries if e not in dropped]
     status = 0
-    if not any(room(go.holders, e["issue"], go.cap) for e in entries):
+    if not any(fits(go, e) for e in entries):
         if entries:
             go.say("no free slot: nothing launched")
     else:
         status = fill(go, entries, read, dropped)
     return forget(go, dropped) or status
+
+
+def fits(go: Pass, entry: dict) -> bool:
+    return room(claims(go.holders, go.held, bool(entry.get("round"))), entry["issue"], go.cap)
+
+
+def taken(go: Pass, number: int) -> None:
+    """#`number` has a coder now: it holds its slot against every launch."""
+    go.holders.add(number)
+    go.held.discard(number)
 
 
 def launched(go: Pass, entries: list[dict], read: dict[int, tuple]) -> list[dict]:
@@ -148,13 +170,13 @@ def fill(go: Pass, entries: list[dict], read: dict[int, tuple], dropped: list[di
     could take a slot: an issue that already holds one still can, a new one cannot."""
     queued = {e["issue"]: e["brief"] for e in entries}  # `refresh` moves an entry to a newer brief
     for entry in waiting.ordered(entries):
-        if not room(go.holders, entry["issue"], go.cap):
+        if not fits(go, entry):
             continue
         issue, comments = read[entry["issue"]] if entry["issue"] in read else go.read(entry["issue"])
         found = refreshed(go, entry, issue, comments)
         if found is None:
             dropped.append(entry)
-        elif found and (status := launch(go, entry, issue, found, queued[entry["issue"]])):
+        elif found and fits(go, entry) and (status := launch(go, entry, issue, found, queued[entry["issue"]])):
             return status
     return 0
 
@@ -198,11 +220,12 @@ def launch(go: Pass, entry: dict, issue: dict, found: dict, queued: str) -> int:
                    f"{made.get('created_at')}); would be dropped from the line, not launched again")
             return 0
         go.say(f"would launch #{number} from the line")
-        go.holders.add(number)
+        taken(go, number)
         return go.start(number, issue, found, force=force)
     with waiting.held(go.line, go.say):
         listed = go.relist()
-        go.holders |= fresh(listed, go.listed)
+        for other in fresh(listed, go.listed):
+            taken(go, other)
         on_disk = next((e for e in waiting.load(go.line) if e["issue"] == number), None)
         if on_disk is None or on_disk["brief"] not in (queued, found.get("html_url")):
             go.say(f"#{number}: left the line or was asked again during this pass; the next pass decides")
@@ -212,13 +235,13 @@ def launch(go: Pass, entry: dict, issue: dict, found: dict, queued: str) -> int:
             go.say(f"#{number}: already launched ({made.get('name', '?')}, created {made.get('created_at')}); "
                    "dropped from the line, not launched again")
             return wrote(go, waiting.save(go.line, waiting.without(waiting.load(go.line), number)))
-        if not room(go.holders, number, go.cap):
+        if not fits(go, entry):
             go.say(f"#{number}: another session took the last slot; it stays in line")
             return 0
         go.say(f"launching #{number} from the line")
         if go.start(number, issue, found, force=force) != 0:
             return 2
-        go.holders.add(number)
+        taken(go, number)
         return wrote(go, waiting.save(go.line, waiting.without(waiting.load(go.line), number)))
 
 
