@@ -257,7 +257,8 @@ and behind things alike, from the first frame.
   memory (`Debug.Stats` `ray_tree_mb`) is held until the scene is unloaded. A load
   of a scene holding such an emitter, or a piece that joins while one traces,
   builds its mesh trees in the warm-up.
-- A bounce leaves the particle 2 mm off the surface.
+- A step ends no closer to a surface than 2 mm, stopping short along its own path, so
+  a particle at rest on a slope stays where it is.
 - A scene whose tree does not fit the GPU falls back to `"Depth"`, said once on the
   console.
 - The ticks one frame draws are all traced, so a `Harness` script's particles land
