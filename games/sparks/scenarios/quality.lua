@@ -47,7 +47,7 @@ local function differing(a, b)
 end
 
 Harness.Step(1)
-for _, case in ipairs({ { "campfire", "Flame" }, { "load", "Load" } }) do
+for _, case in ipairs({ { "campfire", "Flame" }, { "explosion", "Fireball" }, { "load", "Load" } }) do
     local name, emitter = case[1], case[2]
     local first = run(name, emitter, nil, 90)
     if not first then

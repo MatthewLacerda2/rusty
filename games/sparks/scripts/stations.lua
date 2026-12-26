@@ -6,6 +6,7 @@ return {
     "campfire",
     "debris",
     "dust",
+    "explosion",
     "load",
     "muzzle",
     "smoke",
