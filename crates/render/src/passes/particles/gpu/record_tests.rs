@@ -25,7 +25,7 @@ fn record(position: Vec3, velocity: Vec3, lifetime: f32) -> GpuParticle {
 fn the_records_match_the_shader_layout() {
     assert_eq!(std::mem::size_of::<GpuParticle>(), 64);
     assert_eq!(std::mem::size_of::<GpuBirth>(), 80);
-    assert_eq!(std::mem::size_of::<GpuEmitter>(), 176);
+    assert_eq!(std::mem::size_of::<GpuEmitter>(), 400);
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn a_step_under_gravity_lands_where_the_closed_form_says() {
         30,
     );
     let mut p = record(Vec3::ZERO, v0, 10.0);
-    advance(&mut p, (n, 1), g, &lut, (&[dt; 30], 0.0));
+    advance(&mut p, (n, 1), g, &lut, (&[[dt, 0.0]; 30], 0.0), None);
     let nf = n as f32;
     let want = v0 * nf * dt + g * dt * dt * nf * (nf + 1.0) / 2.0;
     assert!(
@@ -81,9 +81,23 @@ fn a_step_under_gravity_lands_where_the_closed_form_says() {
 fn a_particle_dies_on_the_step_its_age_reaches_its_lifetime_and_stays_dead() {
     let lut = bake_lut(&ParticleEmitterComponent::default());
     let mut p = record(Vec3::ZERO, Vec3::ZERO, 0.05);
-    advance(&mut p, (2, 1), Vec3::ZERO, &lut, (&[1.0 / 60.0; 2], 0.0));
+    advance(
+        &mut p,
+        (2, 1),
+        Vec3::ZERO,
+        &lut,
+        (&[[1.0 / 60.0, 0.0]; 2], 0.0),
+        None,
+    );
     assert!(p.alive());
-    advance(&mut p, (10, 3), Vec3::ZERO, &lut, (&[1.0 / 60.0; 8], 0.0));
+    advance(
+        &mut p,
+        (10, 3),
+        Vec3::ZERO,
+        &lut,
+        (&[[1.0 / 60.0, 0.0]; 8], 0.0),
+        None,
+    );
     assert!(!p.alive(), "0.05 s is three steps");
     let emitter = GpuEmitter::new(
         &ParticleEmitterComponent::default(),
@@ -92,7 +106,14 @@ fn a_particle_dies_on_the_step_its_age_reaches_its_lifetime_and_stays_dead() {
     );
     assert!(sprite(&p, &emitter, &lut).is_none());
     let mut dead = GpuParticle::EMPTY;
-    advance(&mut dead, (5, 1), Vec3::Y, &lut, (&[1.0; 5], 0.0));
+    advance(
+        &mut dead,
+        (5, 1),
+        Vec3::Y,
+        &lut,
+        (&[[1.0, 0.0]; 5], 0.0),
+        None,
+    );
     assert_eq!(dead, GpuParticle::EMPTY);
 }
 
@@ -150,8 +171,22 @@ fn steps_older_than_the_window_jump_in_closed_form_where_stepping_would_land() {
         lut_source.drag = Curve::constant(drag);
         let lut = bake_lut(&lut_source);
         let (mut stepped, mut jumped) = (record(Vec3::ZERO, v0, 1e6), record(Vec3::ZERO, v0, 1e6));
-        advance(&mut stepped, (1000, 1), g, &lut, (&[dt; 1000], 0.0));
-        advance(&mut jumped, (1000, 991), g, &lut, (&[dt; 10], 990.0 * dt));
+        advance(
+            &mut stepped,
+            (1000, 1),
+            g,
+            &lut,
+            (&[[dt, 0.0]; 1000], 0.0),
+            None,
+        );
+        advance(
+            &mut jumped,
+            (1000, 991),
+            g,
+            &lut,
+            (&[[dt, 0.0]; 10], 990.0 * dt),
+            None,
+        );
         let (a, b) = (Vec3::from(stepped.position), Vec3::from(jumped.position));
         assert!(
             (a - b).length() < 1e-2 * a.length().max(1.0),
@@ -162,7 +197,14 @@ fn steps_older_than_the_window_jump_in_closed_form_where_stepping_would_land() {
     }
     let mut short = record(Vec3::ZERO, v0, 0.5);
     let lut = bake_lut(&ParticleEmitterComponent::default());
-    advance(&mut short, (1000, 991), g, &lut, (&[dt; 10], 990.0 * dt));
+    advance(
+        &mut short,
+        (1000, 991),
+        g,
+        &lut,
+        (&[[dt, 0.0]; 10], 990.0 * dt),
+        None,
+    );
     assert!(
         !short.alive(),
         "a particle dead inside the jump is dead after it"
@@ -173,7 +215,7 @@ fn steps_older_than_the_window_jump_in_closed_form_where_stepping_would_land() {
 fn a_jump_over_a_pause_ages_by_the_time_that_passed_not_the_windows_dt() {
     let lut = bake_lut(&ParticleEmitterComponent::default());
     let dt = 1.0 / 60.0;
-    let paused = [0.0; 256];
+    let paused = [[0.0, 0.0]; 256];
     let upload = |lifetime: f32| GpuBirth {
         particle: record(Vec3::ZERO, Vec3::X, lifetime),
         slot: 0,
@@ -181,7 +223,14 @@ fn a_jump_over_a_pause_ages_by_the_time_that_passed_not_the_windows_dt() {
         pad: [0; 2],
     };
     let mut long = birth(&upload(6.0), 345, Vec3::ZERO, &lut);
-    advance(&mut long, (600, 345), Vec3::ZERO, &lut, (&paused, 0.0));
+    advance(
+        &mut long,
+        (600, 345),
+        Vec3::ZERO,
+        &lut,
+        (&paused, 0.0),
+        None,
+    );
     assert!(long.alive());
     assert!(
         (long.age - 5.0).abs() < 1e-4,
@@ -194,6 +243,13 @@ fn a_jump_over_a_pause_ages_by_the_time_that_passed_not_the_windows_dt() {
         long.position
     );
     let mut short = birth(&upload(4.0), 345, Vec3::ZERO, &lut);
-    advance(&mut short, (600, 345), Vec3::ZERO, &lut, (&paused, 0.0));
+    advance(
+        &mut short,
+        (600, 345),
+        Vec3::ZERO,
+        &lut,
+        (&paused, 0.0),
+        None,
+    );
     assert!(!short.alive(), "a 4 s life ended inside the pause's jump");
 }

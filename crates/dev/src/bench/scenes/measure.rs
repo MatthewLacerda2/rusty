@@ -10,13 +10,17 @@ pub(super) fn all(
     harness: &mut Harness,
     probe: Option<&ClockProbe>,
     cameras: Vec<u32>,
+    view: Option<&str>,
     opts: Options,
-) -> SceneReport {
+) -> Result<SceneReport, String> {
     let views = {
         let world = harness.world.borrow();
         let scene = world.scene().borrow();
         let nav = world.resources.nav.borrow();
-        views::pick_from(&scene, &nav, cameras)
+        match view {
+            Some(name) => views::named(&scene, cameras, name)?,
+            None => views::pick_from(&scene, &nav, cameras),
+        }
     };
     let mut runs = Vec::new();
     let mut spreads = Vec::new();
@@ -42,7 +46,7 @@ pub(super) fn all(
     warnings.extend(fold::spread_warnings(&spreads, clock::GAME_ROWS));
     let planned = opts.runs.max(1) * views.views.len() as u32 * opts.frames;
     warnings.extend(quit.map(|at| quit_warning(&at, measured, planned)));
-    SceneReport {
+    Ok(SceneReport {
         views: views.views.iter().map(Viewpoint::key).collect(),
         frames: opts.frames,
         runs: opts.runs.max(1),
@@ -50,7 +54,7 @@ pub(super) fn all(
         rows: fold::over_runs(&runs),
         warnings,
         ..SceneReport::default()
-    }
+    })
 }
 
 fn one(

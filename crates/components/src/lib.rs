@@ -49,9 +49,10 @@ pub use nav::offmesh_link::{
     OffMeshLinkComponent, OffMeshLinkData, OffMeshLinkKind, LINK_SNAP_DISTANCE,
 };
 pub use particle::{
-    CollisionResponse, EmitFrom, EmitMode, EmitShape, Flipbook, Particle, ParticleBlend,
-    ParticleEmitterComponent, ParticleRender, ParticleRenderMode, ParticleSimulation,
-    SimulationSpace, SubEmitTrigger, SubEmitters,
+    AttractForce, CollisionResponse, EmitFrom, EmitMode, EmitShape, Flipbook, ForceField,
+    LifetimeForce, NoiseForce, Particle, ParticleBlend, ParticleEmitterComponent, ParticleForces,
+    ParticleRender, ParticleRenderMode, ParticleSimulation, SimulationSpace, SubEmitTrigger,
+    SubEmitters, VortexForce,
 };
 pub use physics::character_controller::CharacterControllerComponent;
 pub use physics::collider::{
