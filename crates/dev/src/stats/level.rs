@@ -29,7 +29,7 @@ pub(super) fn record(drawn: &mut DrawnFrame<'_>, frame: &RenderedFrame) {
     let made = |name: &str| MADE.contains(&name);
     let counters = frame.counters.pairs().into_iter();
     for (name, n) in counters.filter(|(name, _)| made(name)) {
-        drawn.record(&format!("level_change_{name}"), n as f64);
+        drawn.record(&format!("level_change_{name}"), n);
     }
     drawn.ends_as("level_change_wall_ms");
 }

@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use crate::lod::relative_height;
+use crate::lod::Lens;
 use crate::motion::gpu_fixture::{cube, eye, scene as yard, view, H, W};
 use crate::test_gpu::black_sky;
 use crate::{readback, RenderView, Renderer};
@@ -34,7 +34,7 @@ pub(super) fn fresh_frame(r: &mut Renderer, scene: &Scene, cam: &Camera) -> Vec<
 /// Sets `levels` so that the group, seen from `distance` by a `fov` camera, has `left` of its
 /// first level left.
 pub(super) fn fade_from(scene: &mut Scene, group: u32, (distance, fov): (f32, f32), left: f32) {
-    let height = relative_height(1.0, distance, fov, Projection::Perspective);
+    let height = Lens::new(fov, Projection::Perspective).relative_height(1.0, distance);
     let end = height * 0.8;
     let mut lod = scene.world.lod_group_mut(group).unwrap();
     lod.levels[0].screen_height = end;

@@ -51,7 +51,7 @@ impl Change {
         let counters = drawn.counters.pairs().into_iter();
         let made = counters.filter(|(name, _)| MADE.contains(name));
         self.split
-            .extend(made.map(|(name, n)| row(&format!("count.{name}"), n as f64)));
+            .extend(made.map(|(name, n)| row(&format!("count.{name}"), n)));
     }
 
     pub fn after(&mut self, ms: f64) {

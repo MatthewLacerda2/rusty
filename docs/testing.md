@@ -1650,7 +1650,7 @@ every binary's open makes them.
     (`total_reserved_bytes`: live allocations and their free space). The
     report names its source, and without one the row is absent and the report
     says so. Beside it, `gpu_allocated_mb` (what of those blocks live
-    allocations use, from the same report) and the
+    allocations use, from the same report), the same memory by what holds it, and the
     renderer's own resident bytes by kind, which follow the scene where `gpu_mb`
     does not: `gpu_texture_mb` (image textures by path, as many mip levels as
     streaming keeps: the bench streams as a window does, and
@@ -1659,6 +1659,20 @@ every binary's open makes them.
     array), `gpu_mesh_mb` (the mesh vertex and index buffers) and
     `gpu_cluster_pool_mb` (what the clustered meshes lease of the cluster pool),
     as of the last measured frame (`docs/api/Debug.md`, the `_bytes` keys);
+  - with `gpu_mb`: `gpu_held.<row>_mb`, the report's allocations summed by the label
+    the code gives each, in rows that add up to `gpu_allocated_mb` (the table is
+    `render::stats::holders`): `screen` (targets sized by the view, the volumetric fog's
+    froxels among them), `shadows` (shadow maps and the casters' buffers), `ray_tree`
+    (the traced scene's buffers and the maps a hit is shaded from: more than
+    `Debug.Stats` `ray_tree_mb`, the tree alone), `ray_structures` (the hardware's
+    acceleration structures with their build scratch and instance buffers),
+    `surface_cache` (all of it, its targets too), `textures`, `meshes`, `lightmaps`
+    (light probes and baked lamps too), `reflections`, `clusters`, `staging` (uploads
+    and read-backs) and `other`, every label the table does not place, an unlabelled
+    allocation included: give it a label, or the table an entry. These are whole
+    allocations, so they differ from the renderer's own rows above (the whole cluster
+    pool, not what is leased of it). `gpu_largest.<label>_mb` names the five labels
+    holding the most, allocations of one label summed;
   - `level_lights` and `level_lights_live` (apart from the frame counter `lights`,
     what a frame drew): the level's lights active in its hierarchy (the
     ambient light aside, which ignores modes), and of them those shaded live every
