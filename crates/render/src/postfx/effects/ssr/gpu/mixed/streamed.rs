@@ -8,7 +8,7 @@ use crate::Renderer;
 use rusty_asset::MapRef;
 use rusty_scene::Scene;
 
-fn checker(side: u32, name: &str) -> MapRef {
+pub(super) fn checker(side: u32, name: &str) -> MapRef {
     let img = image::RgbaImage::from_fn(side, side, |x, y| {
         let on = (x / 16 + y / 16) % 2 == 0;
         image::Rgba(if on {

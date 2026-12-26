@@ -17,6 +17,24 @@ impl Renderer {
             .chain(self.stand_ins.textures())
     }
 
+    /// [`Self::resident_textures`]' bytes, the maps' kept until an upload comes or goes.
+    pub(crate) fn texture_bytes(&mut self) -> u64 {
+        let of = (
+            self.gpu_textures.revision(),
+            self.texture_fallbacks.revision(),
+        );
+        let maps = match self.streaming.map_bytes {
+            Some((seen, bytes)) if seen == of => bytes,
+            _ => {
+                let maps = self.gpu_textures.values();
+                let maps = maps.chain(self.texture_fallbacks.values());
+                maps.map(|t| gpu_bytes(&t.texture)).sum()
+            }
+        };
+        self.streaming.map_bytes = Some((of, maps));
+        maps + self.stand_ins.textures().map(gpu_bytes).sum::<u64>()
+    }
+
     pub(crate) fn begin_frame_clocks(&mut self, level_change: bool) {
         self.gpu_timer.begin_frame(level_change);
         // Zero the GPU call counts: what ran before the render is counted on no frame.
@@ -67,7 +85,7 @@ impl Renderer {
     }
 
     pub(crate) fn finish_counters(&mut self, view: &RenderView) {
-        let texture_bytes = self.resident_textures().map(gpu_bytes).sum();
+        let texture_bytes = self.texture_bytes();
         let stand_in_bytes = self.stand_ins.mesh_bytes();
         let ray_tree_bytes = self.ray_tree_bytes();
         let ray_tree_hardware = self.ray_trees_in_hardware();

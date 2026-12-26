@@ -1,6 +1,7 @@
 //! What a ray's hit reads to be shaded (`rt/shade.wgsl`, group [`SHADE`]), which SSR's *Mixed*
 //! rays and the surface cache's share.
 
+mod array;
 mod maps;
 mod pass;
 mod probes;
@@ -29,10 +30,12 @@ pub(crate) struct RayShade {
     maps: Option<maps::HitMaps>,
     probes: Option<probes::HitProbes>,
     shade: Kept<ShadeKey, wgpu::BindGroup>,
-    /// For the tests: map arrays built from nothing, layers packed, the statics' and the
+    /// For the tests: map arrays built from nothing, gathers, layers packed, the statics' and the
     /// moving objects' probe blends computed.
     #[cfg(test)]
     maps_builds: u32,
+    #[cfg(test)]
+    maps_gathered: u32,
     #[cfg(test)]
     layers_packed: usize,
     #[cfg(test)]
@@ -141,6 +144,10 @@ impl Renderer {
 
     pub(crate) fn ray_maps_builds(&self) -> u32 {
         self.ray_shade.maps_builds
+    }
+
+    pub(crate) fn ray_maps_gathered(&self) -> u32 {
+        self.ray_shade.maps_gathered
     }
 
     pub(crate) fn ray_probe_builds(&self) -> u32 {
