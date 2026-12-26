@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::mpsc::{channel, TryRecvError};
 
 use crate::Renderer;
 use rusty_shadergen::recipe::{BlockSel, ParamValue, PassKind, ShaderRecipe};
@@ -52,6 +53,26 @@ fn gpu_a_shader_compiled_ahead_is_not_built_by_its_first_draw() {
     assert_eq!(r.surface_shaders.builds(), 0, "neither compiled in a frame");
     let again = std::iter::once("blue".to_owned());
     assert!((r.surface_shaders.compile_ahead(&r.device, again)).is_none());
+}
+
+/// A second load replaces the first in a frame, which waits for one build, not the list.
+#[test]
+fn gpu_a_load_dropped_while_its_shaders_compile_leaves_the_rest() {
+    let Some((r, dir)) = renderer("dropped") else {
+        return;
+    };
+    let names = ["a", "b", "c", "d"];
+    names.iter().for_each(|name| bake(&dir, name));
+    let names = names.iter().map(|name| (*name).to_owned());
+    let mut compiling = (r.surface_shaders.compile_ahead(&r.device, names)).expect("unbuilt");
+    let rx = std::mem::replace(&mut compiling.rx, channel().1);
+    drop(compiling);
+    assert!(rx.try_iter().count() < 4, "the list was worked off");
+    assert_eq!(
+        rx.try_recv().err(),
+        Some(TryRecvError::Disconnected),
+        "ended"
+    );
 }
 
 #[test]

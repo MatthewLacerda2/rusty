@@ -31,6 +31,7 @@ impl Reads {
         }
         let (outbox, inbox) = sync_channel(AHEAD);
         let list = Arc::clone(files);
+        // lint: allow(device-thread) reads files, and never calls the device
         let spawned = std::thread::Builder::new()
             .name("stand-in-read".into())
             .spawn(move || {

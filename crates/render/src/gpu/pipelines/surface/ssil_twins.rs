@@ -1,10 +1,10 @@
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, OnceLock};
 
 use super::super::ssil::Drawn;
 use super::super::Facing;
 use super::SurfacePipelines;
+use crate::gpu::device_thread::DeviceThread;
 
 /// Which of a shader's opaque pipelines a batch draws with.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -41,15 +41,15 @@ type Twin = (Arc<SurfacePipelines>, OpaqueDraw, Facing);
 /// replaced by were that camera's SSIL switched, on or off, and nothing else changed. A switch
 /// that comes before the thread is done waits for it, or builds in the frame.
 #[derive(Default)]
-pub(super) struct SsilTwins(OnceLock<Option<Sender<Twin>>>);
+pub(super) struct SsilTwins(OnceLock<Option<DeviceThread<Twin>>>);
 
 impl SsilTwins {
     pub(super) fn follow(&self, of: &Arc<SurfacePipelines>, twin: OpaqueDraw, facing: Facing) {
         if !of.asked.first(twin, facing) {
             return;
         }
-        if let Some(tx) = self.0.get_or_init(worker) {
-            _ = tx.send((Arc::clone(of), twin, facing));
+        if let Some(thread) = self.0.get_or_init(worker) {
+            thread.queue((Arc::clone(of), twin, facing));
         }
     }
 
@@ -59,19 +59,11 @@ impl SsilTwins {
     }
 }
 
-fn worker() -> Option<Sender<Twin>> {
-    let (tx, rx) = channel::<Twin>();
-    let build = move || {
-        for (of, twin, facing) in rx {
-            of.opaque(twin).get(facing);
-        }
-    };
-    let thread = std::thread::Builder::new().name("ssil-twins".into());
-    match thread.spawn(build) {
-        Ok(_) => Some(tx),
-        Err(e) => {
+fn worker() -> Option<DeviceThread<Twin>> {
+    let build = |(of, twin, facing): Twin, _: &_| _ = of.opaque(twin).get(facing);
+    DeviceThread::start("ssil-twins", build)
+        .map_err(|e| {
             log::warn!("[Render] no thread for SSIL's pipelines ({e}); compiling in the frame");
-            None
-        }
-    }
+        })
+        .ok()
 }

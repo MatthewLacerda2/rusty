@@ -6,6 +6,7 @@ use crate::Renderer;
 use glam::Vec3;
 use rusty_components::{GrassRendererComponent, LightMode, PostProcessingComponent};
 use rusty_scene::Scene;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 type Draw = (OpaqueDraw, Facing);
@@ -46,14 +47,18 @@ fn volume(room: &mut Scene, set: impl Fn(&mut PostProcessingComponent)) {
     }
 }
 
+fn every() -> Vec<Draw> {
+    let sets = Targets::ALL.map(|t| [false, true].map(|p| [false, true].map(|s| (s, (t, p)))));
+    let sets = sets.into_iter().flatten().flatten();
+    let all = sets.map(|(ssil, drawn)| OpaqueDraw { ssil, drawn });
+    all.flat_map(|d| Facing::ALL.map(|f| (d, f))).collect()
+}
+
 /// The authored shader's opaque pipelines: those built, and whether every one queued is.
 fn built(r: &mut Renderer, shader: &str) -> (Vec<Draw>, bool) {
     let id = r.surface_shaders.pipeline_id(&r.device, Some(shader));
     let v = r.surface_shaders.get(id).expect("baked");
-    let sets = Targets::ALL.map(|t| [false, true].map(|p| [false, true].map(|s| (s, (t, p)))));
-    let sets = sets.into_iter().flatten().flatten();
-    let all = sets.map(|(ssil, drawn)| OpaqueDraw { ssil, drawn });
-    let all: Vec<Draw> = all.flat_map(|d| Facing::ALL.map(|f| (d, f))).collect();
+    let all = every();
     let done = |(d, f): &Draw| v.opaque(*d).is_built(*f);
     let settled = all.iter().all(|at| done(at) || !v.asked.has(at.0, at.1));
     (all.into_iter().filter(done).collect(), settled)
@@ -114,4 +119,26 @@ fn gpu_a_renderer_never_warmed_builds_nothing_ahead() {
     let mut v = view(&r);
     draw(&mut r, &mut v, &room([false; 2], "blue"), &eye(0.0));
     assert!(r.surface_shaders.ssil_twins.idle());
+}
+
+#[test]
+fn gpu_a_dropped_renderer_ends_its_twins_thread_with_the_queue_unbuilt() {
+    let Some((mut r, dir)) = renderer("twins_dropped") else {
+        return;
+    };
+    bake(&dir, "blue");
+    let id = r.surface_shaders.pipeline_id(&r.device, Some("blue"));
+    let pipelines = Arc::clone(r.surface_shaders.get(id).expect("baked"));
+    let built = || {
+        let done = |(d, f): &Draw| pipelines.opaque(*d).is_built(*f);
+        every().iter().filter(|at| done(at)).count()
+    };
+    let before = built();
+    for (twin, facing) in every() {
+        (r.surface_shaders.ssil_twins).follow(&pipelines, twin, facing);
+    }
+    drop(r);
+    // The thread and its queue held the others.
+    assert_eq!(Arc::strong_count(&pipelines), 1, "the thread has ended");
+    assert!(built() - before < every().len() - before, "not worked off");
 }

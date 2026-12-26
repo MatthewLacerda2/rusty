@@ -74,6 +74,9 @@ pub struct GpuMesh {
 }
 
 pub struct Renderer {
+    // Declared first: fields drop in order, so its thread has ended before the device goes.
+    pub(crate) surface_shaders: gpu::pipelines::surface::SurfaceShaders,
+
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     pub surface: Option<wgpu::Surface<'static>>,
@@ -113,7 +116,6 @@ pub struct Renderer {
     proxy_volumes: draw::proxy_volume::ProxyVolumes,
     unbaked: clusters::UnbakedNote,
     materials: gpu::material_cache::MaterialCache,
-    pub(crate) surface_shaders: gpu::pipelines::surface::SurfaceShaders,
     // Instancing and depth priming: always on in the engine; tests turn them off to
     // compare against one draw per entity and the unprimed pass.
     pub(crate) instancing: bool,
