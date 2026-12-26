@@ -36,7 +36,7 @@ struct World {
 }
 
 pub(crate) struct StandIns {
-    pipelines: [[LazyPipeline; 3]; 2],
+    pipelines: draw::Pipelines,
     layout: wgpu::BindGroupLayout,
     /// The emission of a piece that glows nowhere: never written, so zero.
     dark: wgpu::TextureView,
@@ -71,8 +71,13 @@ impl StandIns {
             bind_group_layouts: &bound,
             immediate_size: 0,
         });
+        let depth_bound = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Stand-in Depth Pipeline Layout"),
+            bind_group_layouts: &[Some(global)],
+            immediate_size: 0,
+        });
         let shader = registry.load(device, "stand_in.wgsl", "Stand-in Shader");
-        let pipelines = draw::pipelines(device, &shader, &bound);
+        let pipelines = draw::Pipelines::new(device, &shader, [&bound, &depth_bound]);
         let dark = device.counted_texture(&wgpu::TextureDescriptor {
             label: Some("Stand-in No Emission"),
             size: wgpu::Extent3d::default(),
@@ -106,7 +111,7 @@ impl StandIns {
     }
 
     pub(crate) fn lazy_pipelines(&self) -> impl Iterator<Item = &LazyPipeline> {
-        self.pipelines.iter().flatten()
+        self.pipelines.all()
     }
 
     fn objects(&self) -> impl Iterator<Item = &StandInObject> {

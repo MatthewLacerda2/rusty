@@ -1,9 +1,11 @@
 #define_import_path surface_cache::inherit
 
-// The light a new patch starts from: what the patches of another ring kept there, so that a
-// surface changing ring goes on as it was and only sharpens.
+// The light a new patch starts from: what the patches about it kept there, so that a
+// surface changing ring goes on as it was and only sharpens, and a moving thing carries its light
+// from cell to cell.
 
-#import surface_cache::patch::{answers, fits, Patch, trust}
+#import surface_cache::fit::{fits, level}
+#import surface_cache::patch::{alive, belongs, CHAIN, Patch, trust, untraced}
 #import surface_cache::rings::{cell_size, entry_of, Key, NONE, OFF_SURFACE, RINGS, side_of, SIDES}
 
 // As last frame's rays found them: this frame's are being made meanwhile.
@@ -15,6 +17,8 @@
 const FOUND: f32 = 0.05;
 // Frames its settled light stands for: its own rays then take over within a second.
 const FRAMES: f32 = 32.0;
+// And a neighbour's of its own ring, which lies elsewhere.
+const BESIDE: f32 = 8.0;
 
 fn mixed(to: ptr<function, array<vec4<f32>, 3>>, c: array<vec4<f32>, 3>, w: f32) {
     (*to)[0] += c[0] * w;
@@ -28,7 +32,7 @@ fn scaled(c: array<vec4<f32>, 3>, by: f32) -> array<vec4<f32>, 3> {
 
 // Of the eight cells of `ring` around `at`. What says which rays to trace again is left out: they
 // are numbered by patch.
-fn from_ring(ring: u32, at: vec3<f32>, n: vec3<f32>, found: ptr<function, f32>) -> Patch {
+fn from_ring(ring: u32, at: vec3<f32>, n: vec3<f32>, most: f32, found: ptr<function, f32>) -> Patch {
     let cell = at / cell_size(ring) + n * OFF_SURFACE - 0.5;
     let base = floor(cell);
     let f = cell - base;
@@ -38,6 +42,7 @@ fn from_ring(ring: u32, at: vec3<f32>, n: vec3<f32>, found: ptr<function, f32>) 
     var bounce = array<vec4<f32>, 3>();
     var blended = 0.0;
     var all = 0.0;
+    var near = 0.0;
     for (var i = 0u; i < 8u; i++) {
         let o = vec3<u32>(i & 1u, (i >> 1u) & 1u, i >> 2u);
         let key = Key(vec3<i32>(base) + vec3<i32>(o), ring * SIDES + side_of(n));
@@ -45,48 +50,66 @@ fn from_ring(ring: u32, at: vec3<f32>, n: vec3<f32>, found: ptr<function, f32>) 
         if (entry == NONE) {
             continue;
         }
-        let held = entries[entry];
-        if (held == 0u || !answers(before[held - 1u], key)) {
-            continue;
-        }
-        let was = before[held - 1u];
+        var held = entries[entry];
         let t = mix(1.0 - f, f, vec3<f32>(o));
-        let w = t.x * t.y * t.z * fits(was, at, n) * trust(was);
-        all += w;
-        mixed(&light, was.light, w);
-        mixed(&recent, was.recent, w);
-        mixed(&bounce, was.bounce, w);
-        p.variance += was.variance * w;
-        p.moved += was.moved * w;
-        p.glowed += was.glowed * w;
-        p.bounce_recent += was.bounce_recent * w;
-        p.bounce_variance += was.bounce_variance * w;
-        p.bounce_frames += was.bounce_frames * w;
-        blended += f32(was.blended) * w;
+        for (var k = 0u; k < CHAIN && held != 0u; k++) {
+            var was = before[held - 1u];
+            if (!belongs(was, key)) {
+                break;
+            }
+            held = was.next;
+            // Made last frame, it had not looked for walls yet, and a fast thing has no older.
+            if (untraced(was)) {
+                was.walls = vec4<u32>(0u);
+            }
+            if (!alive(was)) {
+                continue;
+            }
+            let own = t.x * t.y * t.z * fits(was, at, n) * trust(was);
+            let w = own * level(was, at, n);
+            near += own;
+            all += w;
+            mixed(&light, was.light, w);
+            mixed(&recent, was.recent, w);
+            mixed(&bounce, was.bounce, w);
+            p.variance += was.variance * w;
+            p.moved += was.moved * w;
+            p.glowed += was.glowed * w;
+            p.bounce_recent += was.bounce_recent * w;
+            p.bounce_variance += was.bounce_variance * w;
+            p.bounce_frames += was.bounce_frames * w;
+            blended += f32(was.blended) * w;
+        }
     }
-    *found = all;
+    *found = near;
     let by = 1.0 / max(all, 1e-6);
     p.light = scaled(light, by);
     p.recent = scaled(recent, by);
     p.bounce = scaled(bounce, by);
-    p.variance = vec4<f32>(p.variance.rgb * by, min(p.variance.w * by, FRAMES));
+    p.variance = vec4<f32>(p.variance.rgb * by, min(p.variance.w * by, most));
     p.moved *= by;
     p.glowed *= by;
     p.bounce_recent *= by;
     p.bounce_variance *= by;
-    p.bounce_frames = min(p.bounce_frames * by, FRAMES);
+    p.bounce_frames = min(p.bounce_frames * by, most);
     p.blended = u32(blended * by);
     return p;
 }
 
-// Nothing where no other ring holds the surface. The next coarser first, the finer last.
+// Nothing where no ring holds the surface. The next coarser first, then the finer, and its own
+// last: beside it, not over it.
 fn inherited(at: vec3<f32>, n: vec3<f32>, ring: u32) -> Patch {
-    for (var i = 1u; i < RINGS; i++) {
+    for (var i = 1u; i <= RINGS; i++) {
         let coarser = ring + i < RINGS;
-        let from_r = select(RINGS - 1u - i, ring + i, coarser);
+        let own = i == RINGS;
+        let from_r = select(select(RINGS - 1u - i, ring + i, coarser), ring, own);
         var found = 0.0;
-        let p = from_ring(from_r, at, n, &found);
+        var p = from_ring(from_r, at, n, select(FRAMES, BESIDE, own), &found);
         if (found > FOUND) {
+            if (own) {
+                // Told by them already.
+                p.moved = vec3<f32>(0.0);
+            }
             return p;
         }
     }
