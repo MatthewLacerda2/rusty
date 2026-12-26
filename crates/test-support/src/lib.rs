@@ -6,6 +6,7 @@ pub mod heap;
 pub mod logs;
 pub mod luts;
 pub mod models;
+pub mod near_budget;
 pub mod panorama;
 pub mod process;
 pub mod rebakes;

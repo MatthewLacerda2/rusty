@@ -12,13 +12,15 @@ mod failing;
 mod measure;
 mod shots;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::Duration;
 
-/// CPU budget of one game's `game --test`, in yardsticks. `lab`, the heaviest, reads
-/// 791 in a 4-vCPU container, so 1,000 is about 25% over it (`docs/testing.md`, *Test games*,
-/// says how to re-measure).
+use rusty_test_support::near_budget;
+
+/// CPU budget of one game's `game --test`, in yardsticks. `grove`, the heaviest, reads 504 in a
+/// 4-vCPU container and `lab` 265; a slower machine reads up to 1.6 times that. Past 90% a game
+/// warns (`docs/testing.md`, *Test games*, says how to re-measure).
 const BUDGET: f64 = 1000.0;
 
 /// Wall time after which a game is killed as hung, whatever its budget.
@@ -103,6 +105,10 @@ fn passes_within_budget(name: &str) {
         samples.iter().min().unwrap().as_secs_f64(),
         samples.iter().max().unwrap().as_secs_f64()
     );
+    if let Some(warning) = near_budget::warning(name, budget.of(run.cpu), BUDGET) {
+        let summary = std::env::var_os("GITHUB_STEP_SUMMARY").map(PathBuf::from);
+        near_budget::say(&warning, summary.as_deref()).expect("the job summary is written");
+    }
 }
 
 pub(super) fn game_test(name: &str, games: Option<&Path>) -> Output {
