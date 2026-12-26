@@ -31,8 +31,7 @@ threshold to `0` to never cull.
   culls first. When any renderer of the group sets one, the whole group
   casts at the level the main camera shows. Static ones still cost the sun's shadows
   nothing while they stand still at one level: the cached cascades hold them, and only the
-  patch around one that changes level is drawn again. **Set one on a wood's far level** (a
-  tiny `min_screen_size` will do) to have its shadows follow its levels.
+  patch around one that changes level is drawn again.
 
 **Fading between levels** (Unity's *Fade Mode*). With `SetFadeMode(id, "CrossFade")` a level
 does not swap for the next at once: over the last part of its range both are drawn, each
