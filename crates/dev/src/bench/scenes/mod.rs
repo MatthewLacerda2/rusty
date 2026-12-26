@@ -280,3 +280,7 @@ mod set_gpu_tests;
 #[cfg(test)]
 #[path = "held_gpu_tests.rs"]
 mod held_gpu_tests;
+
+#[cfg(test)]
+#[path = "view_gpu_tests.rs"]
+mod view_gpu_tests;
