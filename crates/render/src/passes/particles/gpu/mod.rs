@@ -3,7 +3,13 @@
 //! Compute and vertex-stage storage are required of the adapter; the cap's buffers fit wgpu's
 //! default limits.
 
+pub(crate) mod depth;
+#[cfg(test)]
+mod depth_tests;
 pub(crate) mod emitter;
+pub(crate) mod forces;
+#[cfg(test)]
+mod forces_tests;
 pub(crate) mod record;
 #[cfg(test)]
 mod twin;
@@ -32,6 +38,8 @@ pub(crate) struct GpuParticles {
     pub(crate) draw_layout: wgpu::BindGroupLayout,
     birth: LazyCompute,
     step: LazyCompute,
+    pub(crate) depth_layout: wgpu::BindGroupLayout,
+    no_depth: wgpu::BindGroup,
     pub(crate) emitters: HashMap<(SceneId, u32), EmitterBuffers>,
 }
 
@@ -39,9 +47,12 @@ impl GpuParticles {
     pub(crate) fn new(device: &wgpu::Device, registry: &mut ShaderRegistry) -> Self {
         let (step_layout, draw_layout) = layouts(device);
         let shader = registry.load(device, "particles_step.wgsl", "GPU Particle Step Shader");
+        let depth_layout = depth::layout(device);
+        let mut at = groups::draw_only(&step_layout);
+        at[groups::GLOBAL as usize] = Some(&depth_layout);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("GPU Particle Step Pipeline Layout"),
-            bind_group_layouts: &groups::draw_only(&step_layout),
+            bind_group_layouts: &at,
             immediate_size: 0,
         });
         let pipeline = |entry: &'static str| {
@@ -62,6 +73,8 @@ impl GpuParticles {
             draw_layout,
             birth: pipeline("cs_birth"),
             step: pipeline("cs_step"),
+            no_depth: depth::none(device, &depth_layout),
+            depth_layout,
             emitters: HashMap::new(),
         }
     }
@@ -73,7 +86,7 @@ impl GpuParticles {
 
 impl Renderer {
     /// Once a frame, before any camera draws: every camera draws the same buffers.
-    pub(crate) fn step_gpu_particles(&mut self, scene: &Scene) {
+    pub(crate) fn step_gpu_particles(&mut self, scene: &Scene, depth: Option<wgpu::BindGroup>) {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -114,13 +127,14 @@ impl Renderer {
         let this = scene.id();
         gpu.emitters
             .retain(|k, e| (k.0 != this || kept.contains(&k.1)) && e.idle < IDLE_RENDERS);
-        self.encode_gpu_steps(encoder, &owed);
+        self.encode_gpu_steps(encoder, &owed, depth);
     }
 
     fn encode_gpu_steps(
         &mut self,
         mut encoder: wgpu::CommandEncoder,
         owed: &[((SceneId, u32), Work)],
+        depth: Option<wgpu::BindGroup>,
     ) {
         let dispatches = owed.iter().any(|(_, w)| w.births > 0 || w.step.is_some());
         if !dispatches && !owed.iter().any(|(_, w)| w.encoded) {
@@ -146,6 +160,7 @@ impl Renderer {
                 label: Some("GPU Particle Step"),
                 timestamp_writes: self.gpu_timer.compute_writes(GpuPass::Particles),
             });
+            pass.set_bind_group(groups::GLOBAL, depth.as_ref().unwrap_or(&gpu.no_depth), &[]);
             for (key, work) in owed {
                 let Some((group, _)) = gpu.emitters.get(key).and_then(|e| e.groups.as_ref()) else {
                     continue;
@@ -177,7 +192,7 @@ fn groups(
         layout: layouts.0,
         entries: &e.step_entries(),
     });
-    // The step group's first three, bound again as the draw group's 1 to 3.
+    // The step group's first three, again as the draw group's 1 to 3.
     let [emitter, particles, lut, ..] = e.step_entries();
     let draw = device.counted_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("GPU Particle Draw Group"),

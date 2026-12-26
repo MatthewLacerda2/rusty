@@ -49,6 +49,14 @@ impl RayShade {
         self.tree.is_some()
     }
 
+    fn taken(&self, movers: bool) -> Option<Taken> {
+        let mut tree = self.tree.clone()?;
+        if !movers {
+            tree.group = tree.statics.clone();
+        }
+        Some(tree)
+    }
+
     fn free(&mut self) {
         self.owner = None;
         self.maps = None;
@@ -58,8 +66,7 @@ impl RayShade {
 }
 
 impl Renderer {
-    /// Before any pass records. With `movers`, [`Taken::group`] walks the movers on that mask
-    /// too.
+    /// Before any pass records. `movers`: a mask.
     pub(crate) fn begin_ray_shade(&mut self, scene: &Scene, wanted: bool, movers: Option<u32>) {
         self.ray_shade.tree = None;
         let owner = self.ray_shade.owner;
@@ -77,14 +84,19 @@ impl Renderer {
         }
     }
 
+    pub(crate) fn holds_ray_shade(&self) -> bool {
+        self.ray_shade.tree.is_some() || self.ray_shade.maps.is_some()
+    }
+
     pub(crate) fn end_ray_shade(&mut self) {
         self.ray_shade.tree = None;
         self.release_rays();
     }
 
-    /// `None` when nothing traces, or the tree was refused.
-    pub(crate) fn ray_groups(&mut self) -> Option<(Taken, wgpu::BindGroup)> {
-        let tree = self.ray_shade.tree.clone()?;
+    /// `None` when nothing traces or the tree was refused. [`Taken::group`] walks `movers` only
+    /// if asked here.
+    pub(crate) fn ray_groups(&mut self, movers: bool) -> Option<(Taken, wgpu::BindGroup)> {
+        let tree = self.ray_shade.taken(movers)?;
         let blends = self.ray_probe_blends(self.ray_shade.owner?)?;
         let maps = self.ray_shade.maps.as_ref()?;
         let (objects, materials) = self.draw_buffers.shade_buffers();
@@ -138,10 +150,6 @@ impl Renderer {
 
 #[cfg(test)]
 impl Renderer {
-    pub(crate) fn holds_ray_shade(&self) -> bool {
-        self.ray_shade.tree.is_some() || self.ray_shade.maps.is_some()
-    }
-
     pub(crate) fn ray_maps_builds(&self) -> u32 {
         self.ray_shade.maps_builds
     }

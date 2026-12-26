@@ -1,7 +1,7 @@
 use rusty_components::particle::GPU_MAX_PARTICLES;
 use rusty_components::{
-    CollisionResponse, ParticleEmitterComponent, ParticleRenderMode, ParticleSimulation,
-    SimulationSpace, SubEmitTrigger,
+    ParticleEmitterComponent, ParticleRenderMode, ParticleSimulation, SimulationSpace,
+    SubEmitTrigger,
 };
 
 pub fn set_simulation(p: &mut ParticleEmitterComponent, simulation: ParticleSimulation) {
@@ -44,6 +44,12 @@ pub(super) fn retarget(
     p.simulation_space = space;
 }
 
+/// Another shape or target has no mesh to have lost.
+pub(super) fn forget_surface(p: &mut ParticleEmitterComponent) {
+    p.runtime.surface = None;
+    p.runtime.surface_warned = false;
+}
+
 pub fn draft(live: &ParticleEmitterComponent) -> ParticleEmitterComponent {
     live.config()
 }
@@ -54,14 +60,18 @@ pub fn commit(live: &mut ParticleEmitterComponent, mut draft: ParticleEmitterCom
     draft.simulation_space = live.simulation_space;
     draft.runtime = std::mem::take(&mut live.runtime);
     let was = live.simulation;
+    // `set_shape` ran on the draft, whose runtime is not the one kept.
+    let reshaped = draft.shape != live.shape;
     *live = draft;
+    if reshaped {
+        forget_surface(live);
+    }
     retarget(live, simulation, space);
     warn_switch(was, live);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Dishonoured {
-    Collision,
     /// The sub-emitter fired at this trigger (death or collision): it never fires.
     SubEmitter(SubEmitTrigger),
     Mesh,
@@ -69,8 +79,7 @@ pub(super) enum Dishonoured {
 }
 
 impl Dishonoured {
-    const ALL: [Self; 5] = [
-        Self::Collision,
+    const ALL: [Self; 4] = [
         Self::SubEmitter(SubEmitTrigger::Death),
         Self::SubEmitter(SubEmitTrigger::Collision),
         Self::Mesh,
@@ -82,12 +91,6 @@ impl Dishonoured {
             return None;
         }
         match self {
-            Self::Collision => (p.collision != CollisionResponse::None).then(|| {
-                format!(
-                    "collision {:?} is not simulated on the GPU: it behaves as None",
-                    p.collision
-                )
-            }),
             Self::SubEmitter(SubEmitTrigger::Birth) => None,
             Self::SubEmitter(trigger) => p
                 .sub_emitters

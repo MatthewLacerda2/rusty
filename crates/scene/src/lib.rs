@@ -12,6 +12,7 @@ pub mod lighting;
 mod material_lookup;
 pub mod mesh_library;
 pub mod nav_settings;
+mod particle_surface;
 pub mod physics_material;
 pub mod prefab_link;
 pub mod rehydrate;

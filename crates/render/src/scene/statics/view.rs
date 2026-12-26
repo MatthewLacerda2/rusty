@@ -139,17 +139,13 @@ impl Statics {
             if *made != self.generation {
                 (*pick, *made) = (probes.probe_for(centre), self.generation);
             }
-            let instance = InstanceData {
-                reflection_probe: *pick,
-                ..InstanceData::of(row.slot)
-            };
             let depth = view_depth(centre, eye, forward);
             let share = small.share(centre, (max - min).max_element());
             for &batch in &self.draws[row.draws.start as usize..row.draws.end as usize] {
                 let run = &mut runs[batch as usize];
                 run.nearest = run.nearest.min(depth);
                 run.share = run.share.max(share.unwrap_or_default());
-                self.ordering.push(depth, (batch, instance));
+                self.ordering.push(depth, (batch, row.slot, *pick));
             }
             if let Some(tested) = tested.as_deref_mut() {
                 tested.push((row.slot, row.bounds));
@@ -157,9 +153,12 @@ impl Statics {
             visible += 1;
         }
         // Front to back inside each batch too, or its far instances are shaded and then covered.
-        for &(batch, instance) in self.ordering.sorted() {
+        for &(batch, slot, reflection_probe) in self.ordering.sorted() {
             let run = &mut runs[batch as usize].instances;
-            instances[run.end] = instance;
+            instances[run.end] = InstanceData {
+                reflection_probe,
+                ..InstanceData::of(slot)
+            };
             run.end += 1;
         }
         runs.retain(|run| !run.instances.is_empty());

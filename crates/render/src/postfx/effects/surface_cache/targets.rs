@@ -4,7 +4,7 @@ use super::lamps::Lamps;
 use super::passes::SurfaceCachePasses;
 use super::screen::Screen;
 use super::uniform::{grid, CacheUniform};
-use super::{CAPACITY, CELLS};
+use super::{CAPACITY, CELLS, RINGS};
 use crate::gpu::bind_entry as entry;
 use crate::gpu::kept::Kept;
 use crate::gpu::ops::CountedDevice as _;
@@ -25,7 +25,7 @@ pub(crate) struct Patch {
     pub recent: [[f32; 4]; 3],
     pub variance: [f32; 4],
     pub watched: [u32; 4],
-    pub brought: [f32; 4],
+    pub brought: [u32; 4],
     pub carried: [f32; 4],
     pub dimmer: [u32; 2],
     pub met: u32,
@@ -35,20 +35,24 @@ pub(crate) struct Patch {
     pub bounce_variance: f32,
     pub bounce_frames: f32,
     pub glowed: f32,
-    pub moved: [f32; 4],
+    pub moved: [f32; 3],
+    pub next: u32,
+    pub walls: [u32; 4],
+    pub stirred: f32,
+    pub _pad: [u32; 3],
 }
 
 const PATCH_BYTES: u64 = std::mem::size_of::<Patch>() as u64;
 /// `place.wgsl`'s `Candidate`.
 const CANDIDATE_BYTES: u64 = 32;
 /// `patch.wgsl`'s `Landed`.
-const LANDED_BYTES: u64 = 32;
+const LANDED_BYTES: u64 = 48;
 /// `place.wgsl`'s `Counts`: five words and an age class each of 256.
 const COUNTS_BYTES: u64 = 4 * (5 + 256);
 /// `hiz/scan.wgsl`'s `CHUNK`.
 pub(super) const CHUNK: u32 = 256;
 /// A cell has six sides.
-const ENTRIES: u64 = (CELLS * CELLS * CELLS * 6) as u64;
+const ENTRIES: u64 = (CELLS * CELLS * CELLS * 6 * RINGS) as u64;
 
 pub(super) fn chunks(pixels: u32, slots: u32) -> u32 {
     pixels.div_ceil(CHUNK) + slots.div_ceil(CHUNK)
@@ -190,7 +194,7 @@ impl SurfaceCache {
         let candidates = across * down;
         let (uniform, entries, patches) = (&self.uniform, &self.entries, &self.patches);
         let (claims, given, counts) = (&self.claims, &self.given, &self.counts);
-        let landed = &self.landed;
+        let (landed, before) = (&self.landed, &self.before);
         let chunks = chunks(candidates, self.capacity) + self.capacity.div_ceil(CHUNK);
         let candidates = candidates.next_multiple_of(CHUNK) + self.capacity;
         self.sized.get(depth.clone(), || {
@@ -198,7 +202,7 @@ impl SurfaceCache {
             let asked = buffer(device, "Surface Cache Candidates", asked);
             let chunks = buffer(device, "Surface Cache Chunks", u64::from(chunks) * 8);
             let all = [
-                entries, patches, claims, &asked, &chunks, given, counts, landed,
+                entries, patches, claims, &asked, &chunks, given, counts, landed, before,
             ];
             let frame = device.counted_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("Surface Cache Frame"),

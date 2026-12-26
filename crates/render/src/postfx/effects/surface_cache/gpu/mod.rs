@@ -1,12 +1,16 @@
 //! A white floor either side of a red wall the sun lights from the camera's side.
 
 mod bounce;
+mod chain;
 mod change;
 mod corner;
+mod leaks;
 mod light;
 mod off;
 mod pool;
+mod rings;
 mod screen;
+mod switch;
 mod trees;
 mod uneven;
 mod unseen;

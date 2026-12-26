@@ -26,6 +26,10 @@ impl MeshHandles {
         handle
     }
 
+    pub(crate) fn find(&self, id: &MeshId) -> Option<MeshHandle> {
+        self.index.get(id).copied()
+    }
+
     pub(crate) fn id(&self, handle: MeshHandle) -> &MeshId {
         &self.ids[handle.0 as usize].0
     }

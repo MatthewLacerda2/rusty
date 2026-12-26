@@ -19,7 +19,7 @@ mod upload;
 #[cfg(any(test, feature = "dev"))]
 pub(crate) mod walk;
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use ahead::Ahead;
 pub(crate) use ahead::{prebuild, Prebuilt};
@@ -46,7 +46,7 @@ pub const GROUP: u32 = 3;
 /// layers change. A mesh's tree lives while its `GpuMesh` does, at its revision.
 #[derive(Default)]
 pub struct RayTree {
-    meshes: BTreeMap<MeshHandle, (MeshRevision, MeshTree)>,
+    meshes: BTreeMap<MeshHandle, (MeshRevision, Arc<MeshTree>)>,
     placed: Vec<Placed>,
     layers: Option<u32>,
     stale: bool,
@@ -88,7 +88,7 @@ impl RayTree {
             .meshes
             .iter()
             .filter(|(h, _)| used.contains(h) || held(h));
-        let meshes = meshes.map(|(&h, (_, t))| (h, t));
+        let meshes = meshes.map(|(&h, (_, t))| (h, &**t));
         top::pack(meshes, (&self.placed, &self.moving.placed), true).0
     }
 
@@ -97,7 +97,7 @@ impl RayTree {
     fn placed_only(&self) -> Packed {
         let placed = |h: &MeshHandle| self.placed.iter().any(|p| p.mesh == *h);
         let meshes = self.meshes.iter().filter(|(h, _)| placed(h));
-        let meshes = meshes.map(|(&h, (_, t))| (h, t));
+        let meshes = meshes.map(|(&h, (_, t))| (h, &**t));
         top::pack(meshes, (&self.placed, &[]), true).0
     }
 
@@ -189,7 +189,7 @@ fn hit(o: &RenderObject, layers: u32, shapes: &RayMeshes) -> bool {
 
 /// The records rays find lit.
 pub(crate) fn lit_records(o: &RenderObject, layers: u32, shapes: &RayMeshes) -> Vec<u32> {
-    let met = o.shown && traced(o, layers, shapes);
+    let met = o.shown && hit(o, layers, shapes);
     if !met || shapes.of(o).is_some() || Placed::of(o, shapes).is_none() {
         return Vec::new();
     }

@@ -57,6 +57,7 @@ class Alone:
     def __init__(self, common, find, say, retime: bool = True):
         self.common, self.find, self.say, self.retime = common, find, say, retime
         self.notes: list[str] = []
+        self.about: list[tuple[str, str]] = []  # each note with the timing it is about
 
     def __call__(self, what: str, before, go) -> tuple[str | None, int | None]:
         """`(None, code)` once `go()` has timed `what`, or `(refusal, None)` when `before()`
@@ -90,3 +91,4 @@ class Alone:
 
     def note(self, seen: list[str], what: str, then: str) -> None:
         self.notes.append(f"- **disturbed**: {', '.join(seen)} ran beside {what}: {then}")
+        self.about.append((what, self.notes[-1]))

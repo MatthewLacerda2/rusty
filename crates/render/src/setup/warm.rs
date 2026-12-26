@@ -24,6 +24,7 @@ impl Renderer {
         let mut all: Vec<&LazyPipeline> = self.render_pipeline.lazies().collect();
         all.extend(self.prepass_pipeline.twins());
         all.extend(self.primed_pipelines.lazies());
+        all.extend(self.ssil_pipelines.lazies());
         all.extend(self.transparent_pipelines.lazies());
         all.extend(self.depth_postpass_pipelines.lazies());
         all.extend(self.velocity_pipeline.lazies());

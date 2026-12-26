@@ -32,6 +32,11 @@ actually spawned (the `max_particles` cap may swallow some).
 | `Particles.SetTexture` | `(id, path?)` | — (a project-relative image; `nil` or `""` goes back to the default soft disc) |
 | `Particles.GetTexture` | `(id)` | the sprite's image path, or `nil` (the default sprite, or no emitter) |
 | `Particles.SetFlipbook` | `(id, columns, rows, opts?)` | — |
+| `Particles.SetNoise` | `(id, strength, opts?)` | — (curl noise; `opts`: `frequency` ≥ 0, `scroll_speed`, `octaves` 1 to 3; *Forces*) |
+| `Particles.SetForce` | `(id, x, y, z)` | — (a constant acceleration; *Forces*) |
+| `Particles.SetVortex` | `(id, strength, opts?)` | — (`opts`: `pull`, and the axis as `x`, `y`, `z`; *Forces*) |
+| `Particles.SetAttract` | `(id, strength, opts?)` | — (`opts`: the point as `x`, `y`, `z`, and `radius` ≥ 0; *Forces*) |
+| `Particles.SetDepthCollision` | `(id, thickness)` | — (units, clamped ≥ 0; a `Gpu` emitter's *Collision*) |
 | `Particles.SetSoft` | `(id, distance)` | — (world units, clamped ≥ 0; 0 = off) |
 | `Particles.SetLit` | `(id, lit)` | — |
 | `Particles.SetReactive` | `(id, name)` | — (`"Auto"`, `"Off"` or `"Full"`, any case; an unknown name is an error): the sprites' reactivity under TAA (`Graphics.md` → *TAA*, #1845); `Auto`, the default, from their alpha (Alpha) or what they add (Additive). Mesh particles take their material's |
@@ -51,7 +56,7 @@ draws its start value uniformly between them from the emitter's seeded stream.
 Omit `max` for a constant.
 
 **Shapes.** `kind` is one of `Point`, `Sphere`, `Hemisphere`, `Box`, `Cone`,
-`Circle` (case-insensitive). `opts` is a table: `radius` (default 1), `angle`
+`Circle`, `Mesh` (case-insensitive). `opts` is a table: `radius` (default 1), `angle`
 (cone half-angle in degrees, default 25), `x`/`y`/`z` (box size, default 1) and
 `surface` (`true` emits from the surface / edge instead of the volume). Shapes are
 oriented by the emitter's direction, in the emitter's own space (its rotation
@@ -64,6 +69,46 @@ Particles.SetShape(sparks, "Hemisphere", { radius = 0.05 })
 Particles.SetDirection(sparks, nx, ny, nz)
 Particles.Burst(sparks)
 ```
+
+**Mesh.** Unity's *Mesh* and *Skinned Mesh Renderer* shapes: births on a mesh's
+surface, uniform by area, launched along the face's normal (plus `spread`, about
+the world's axes). The mesh is the emitter's own entity's, or `opts.target`'s, so
+an effect can be a child of what it covers:
+
+```lua no-run
+Particles.SetShape(flames, "Mesh", { target = enemy })
+```
+
+`Component.Set` writes the same as `shape = { Mesh = { target = enemy } }`
+(`shape = { Mesh = {} }` is the emitter's own mesh); a misspelled key is an error.
+The saved shape also holds `external`, set with a target, so a target that was
+destroyed does not read as "my own mesh".
+
+- **Where.** The target as it stands on the tick of the birth, in world space; a
+  skinned mesh in its bones' pose after that tick's animation and ragdolls, and
+  before `LateUpdate` and IK (from a script, the pose as it stands at the call).
+  Only the triangles picked are skinned. The target's own transform places them:
+  the emitter's position, rotation and scale do not, and its `speed` is in world
+  units, unscaled. A `"Local"` emitter then carries the particles with itself, not
+  with the target's deformation.
+- **By area** of the mesh as it is in its rest pose, under the target's scale.
+  `emit_from` does nothing: the surface only.
+- **No mesh.** A mesh with no triangle of any area, or none at all, warns once and
+  emits from the point, as `Point` does. A named target that is destroyed or
+  inactive stops the births, as does a mesh the emitter has already emitted from
+  and then lost (or flattened to no area); each warns once. A sub-emitter's mesh
+  births are on the target, offset as far as the parent particle is from the
+  sub-emitter.
+- **Cost.** The area table is built once per mesh and proportions of its target
+  (proportions within 0.01% are the same ones, so a turning parent rebuilds
+  nothing; a target squashed or stretched unevenly every tick rebuilds it every
+  tick); a
+  skinned target also resolves its bones once per emitter per tick.
+- **Kept between ticks:** that table, and that a mesh was sampled and warned
+  about. Stop, a scene load, `SetShape` and a `Component.Set` of a different shape
+  forget them; a reloaded or edited mesh
+  and a new `simulation` target build or keep the table as above; a
+  floating-origin shift leaves it (it is in the mesh's own space).
 
 **Simulation space.** Unity's *Simulation Space*. `"World"` (the default): a
 particle, once born, stays where physics takes it, and the emitter moving leaves
@@ -93,8 +138,8 @@ Particles.Burst(muzzle_flash) -- stays on the gun while the player turns
 ```
 
 **Simulation.** Niagara's per-emitter *sim target*. `"Cpu"` (the default): the
-sim moves the live particles, so they collide, fire every sub-emitter and a
-script reads and rewrites them; the right choice for gameplay particles. `"Gpu"`:
+sim moves the live particles, so they collide with the physics world, fire every
+sub-emitter and a script reads and rewrites them; the right choice for gameplay particles. `"Gpu"`:
 the renderer keeps the live particles in a GPU buffer, moves them in a compute
 pass and draws them straight from it, so one emitter holds 100,000 particles and
 more (a room of smoke, an explosion's debris, rain) with nothing per particle
@@ -102,14 +147,17 @@ rebuilt, sorted or uploaded per camera. Births still happen on the CPU, through
 the same seeded path, so `Emit`/`Burst` return exact counts, every shape and
 start range works as on `"Cpu"`, and `GetCount` and the `max_particles` cap are
 exact and deterministic (each particle's lifetime is known at birth: no readback).
-Each sim tick moves the particles one step of that tick's `dt` (gravity, the drag
-and rotation-speed curves, velocity, age), so the same run draws the same
+Each sim tick moves the particles one step of that tick's `dt` (gravity, the
+forces, the drag and rotation-speed curves, velocity, age), so the same run draws the same
 particles on one GPU whatever the frame rate; across GPUs the floats may differ,
-which only the picture sees. Both simulation spaces work. A `Gpu` emitter's
+which only the picture sees. One exception: a `"World"` emitter with a force over
+life, a vortex or an attraction (*Forces*) that moves or turns. Its ticks are
+moved when a frame draws them, all with the force placed where the emitter stands
+then, so its trail's shape follows the frame rate. Both simulation spaces work. A `Gpu` emitter's
 particles are **visual only**; what it does not do:
 
-- collide: a `Die` or `Bounce` collision response behaves as `None` (a warning
-  says so when one is set);
+- collide with the physics world: it collides with what the camera sees
+  (*Collision*);
 - fire the `death` or `collision` sub-emitter (warned too); the `birth` one
   fires, and a `Gpu` emitter can be any sub-emitter's target;
 - draw `"mesh"` particles: they draw as billboards (warned);
@@ -148,6 +196,76 @@ Particles.SetSimulation(smoke, "Gpu")
 Component.Set(smoke, "Particles", { max_particles = 100000 })
 Particles.SetLifetime(smoke, 2)
 Particles.SetRate(smoke, 50000) -- 100k live at a 2 s lifetime
+```
+
+**Collision.** `collision` (`"None"`, the default, `"Die"` or `"Bounce"`) and
+`bounciness` are set with `Component.Set` or in the inspector, on both targets. A
+`"Cpu"` emitter collides with the physics world, static and moving. A `"Gpu"` one
+collides with the **depth buffer** (Niagara's *Scene Depth* collision): the opaque
+surfaces the screen's base camera drew in the view's last frame, moving and
+skinned ones included, not glass, not other particles and not what an overlay
+camera draws.
+
+- A particle hits when a tick's step crosses a seen surface and ends within
+  `depth_collision.thickness` behind it (default 0.5). One already farther behind
+  passes on, so it does not jump to the front of a thin wall; one moving more
+  than the thickness past a surface in one tick goes through it.
+- What the camera does not see is not there: a particle off screen or behind
+  something falls on, and there is no collision in a view's first frame, or the
+  frame after a resize, a camera switch, `Camera.ResetHistory`, Play, Stop or a
+  scene load. A change of render scale and a floating-origin shift keep it.
+- A view keeps the depth only while a colliding `"Gpu"` emitter is in Play, emitting or
+  not. So one that starts when there was none (an impact burst spawned on a hit) has no
+  collision in the first frame that draws it, and a spark born just above a floor can end
+  that frame below it and fall through. A colliding emitter already in the scene avoids it.
+- `"Die"` stops drawing the particle, which `GetCount` still counts until its
+  lifetime ends: the sim never reads the GPU, so the count stays exact and the
+  same on every machine. The `death` and `collision` sub-emitters never fire.
+- The ticks a frame draws all test that frame's one depth, and the closed-form
+  jump past 256 ticks ignores collision (*Simulation*). So a colliding `"Gpu"`
+  emitter's picture follows the frame rate and the camera, and in a
+  `Harness` script it collides over the ticks a `Harness.Render` follows.
+
+```lua with=smoke
+Scene.AddComponent(smoke, "Particles")
+Component.Set(smoke, "Particles", { collision = "Bounce", bounciness = 0.4 })
+Particles.SetDepthCollision(smoke, 0.3)
+```
+
+**Forces.** Four, all off by default (a strength of 0), on `"Cpu"` and `"Gpu"`
+alike; each adds an acceleration (units/s²) on top of gravity, before drag:
+
+- **Noise** (Unity's *Noise*, Niagara's *Curl Noise Force*): swirls that never
+  bunch particles up. `strength` scales it, `frequency` is noise cells per unit
+  (default 1), `scroll_speed` is cells per second the field moves through, so it
+  churns in place, and `octaves` (1 to 3) adds finer, weaker swirls. It is
+  sampled at the particle's position in the emitter's **simulation space** (a
+  `Local` emitter carries its swirls with it) at the emitter's running time. A
+  floating-origin shift does not move a `World` emitter's swirls against its
+  particles.
+- **Force over life** (Unity's *Force over Lifetime*): a constant acceleration,
+  scaled by a curve over each particle's life (authored; empty is 1). No
+  scene-wide wind exists: give an effect that needs one this force.
+- **Vortex**: `strength` around an axis through the emitter (right-handed about
+  `axis`, default up; negative turns the other way), and `pull` toward the axis.
+- **Attraction**: `strength` toward a point, fading linearly to nothing at
+  `radius` from it (default 5; negative strength repels; radius 0 is off).
+
+The force, the axis and the point are in the **emitter's own space**, as its
+shape and direction are (an unrotated, unscaled emitter's are world directions
+and offsets from it). Every verb keeps the parts of that force it is not given.
+`Component.Set(e, "Particles", { forces = { noise = { strength = 2 } } })` and
+the inspector write the same fields, and the force curve with them
+(`forces.force.over_life`); `Component.Set` keeps what its table leaves out too,
+and a misspelled key is an error. The `"Gpu"` renderer places a force by where the
+emitter stands when it draws, and the one-jump it takes over ticks older than
+the last 256 (*Simulation*) ignores all four.
+
+```lua with=smoke
+Particles.SetNoise(smoke, 1.5, { frequency = 0.8, scroll_speed = 0.3, octaves = 2 })
+Particles.SetForce(smoke, 0.4, 0.8, 0)
+Particles.SetVortex(smoke, 2, { pull = 0.5 })
+Particles.SetAttract(smoke, 3, { y = 2, radius = 4 })
 ```
 
 **Sub-emitters.** `trigger` is `"birth"`, `"death"` or `"collision"`; `target` is
@@ -210,8 +328,8 @@ Particles.SetMesh(casings, "assets/models/casing.glb", "Brass")
 Over-life curves (size, colour gradient, drag, rotation speed) are authored in the
 inspector or the scene file, not scripted.
 
-**Custom logic.** A rule the emitter's modules cannot express (sparks pulled
-toward a point, embers swirling, colour by speed, a custom kill rule) is plain Lua
+**Custom logic.** A rule the emitter's modules cannot express (sparks homing
+on a moving target, colour by speed, a custom kill rule) is plain Lua
 in a script's `Update` or `LateUpdate`, written one of three ways. A particle is
 flat and in world space, for a `World` and a `Local` emitter alike; each field is
 one number:

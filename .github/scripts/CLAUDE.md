@@ -50,7 +50,8 @@ coder *changing* it must know.
   token a script reads: the claude.ai login stays inside `claude`.
 - **`.github/scripts/bench/` is a PR's measured rows**: its trees (`main` and the
   PR's head, detached under `.claude/worktrees/`), the refusals (a build on the
-  machine waited out first, `refuse.settle`, then refused), the three legs,
+  machine waited out first, `refuse.settle`, then refused), the legs (several pull
+  requests share their `main` legs: `order.py`, `report.py`, `room.py`),
   the stress yard's three legs (`STRESS=1`, `bench/stress.py`, run before the PR's
   tree is put back at its bare head) and the table, written from the legs that
   finished when a run stops (`legs.Stopped`). Each timing takes
@@ -73,7 +74,7 @@ coder *changing* it must know.
   with the crates that depend on the changed ones. `merging/verdict/planned.py` writes and
   reads the line a run prints it in, and holds that line to the head's diff. `gate_gpu.py`
   reads which crates `tests/gpu/` reaches from the sources, `gate_readers.py` who names a
-  page, `gate_content.py` who sees a shader or a test game, and `gate_suite.py` which root tests
+  page or guards a path (a test's `//! guards:` line), `gate_content.py` who sees a shader or a test game, and `gate_suite.py` which root tests
   use a changed one. A new rule about a path goes in `gate_plan.py`; what it cannot place, or a plan that failed, runs everything.
 - **`.github/scripts/deps/` reads what an issue body says about its dependencies**
   for `make blockers` (`blockers.py`, the command line and the audit): `prose.stated`

@@ -3,8 +3,8 @@ use glam::Vec3;
 use crate::resources::Resources;
 use crate::world::World;
 use rusty_components::particle::{
-    CollisionResponse, EmitMode, EmitterFrame, Particle, ParticleEmitterComponent, SimulationSpace,
-    SubEmitEvent,
+    BirthSource, CollisionResponse, EmitMode, EmitterFrame, Particle, ParticleEmitterComponent,
+    SimulationSpace, SubEmitEvent,
 };
 use rusty_physics::PhysicsWorld;
 
@@ -20,10 +20,15 @@ pub(crate) fn tick_particles(world: &mut World, res: &mut Resources) {
                 continue;
             }
             let origin = scene.world.emitter_frame(id);
+            // A `Mesh` shape's target, as the animation step left it this tick.
+            let source = match scene.world.particles(id).map(|p| p.active) {
+                Some(true) => scene.birth_source(id),
+                _ => BirthSource::Shape,
+            };
             let Some(mut emitter) = scene.world.particles_mut(id) else {
                 continue;
             };
-            simulate_emitter(&mut emitter, origin, dt, &res.physics);
+            simulate_emitter(&mut emitter, origin, &source, dt, &res.physics);
             events.append(&mut emitter.runtime.pending);
         }
     }
@@ -57,17 +62,14 @@ fn dispatch_sub_emitters(world: &mut World, events: &[SubEmitEvent]) {
         if !scene.world.contains(e.target) || !scene.world.is_active_in_hierarchy(e.target) {
             continue;
         }
-        let frame = scene.world.emitter_frame(e.target);
-        if let Some(mut target) = scene.world.particles_mut(e.target) {
-            let count = target.burst_count;
-            target.emit_sub(frame, e.position, e.velocity, count);
-        }
+        scene.emit_sub_particles(e.target, e.position, e.velocity);
     }
 }
 
 fn simulate_emitter(
     emitter: &mut ParticleEmitterComponent,
     origin: EmitterFrame,
+    source: &BirthSource,
     dt: f32,
     physics: &Physics,
 ) {
@@ -77,7 +79,7 @@ fn simulate_emitter(
     emitter.runtime.revision = emitter.runtime.revision.wrapping_add(1);
 
     if emitter.active {
-        emit(emitter, origin, dt);
+        emit(emitter, origin, source, dt);
     }
     // The renderer moves a `Gpu` emitter's particles: here only its tally ages, so it
     // never collides or fires a death or collision sub-emitter.
@@ -85,10 +87,16 @@ fn simulate_emitter(
         emitter.runtime.gpu.step(dt);
     } else {
         integrate_and_collide(emitter, dt, physics);
+        emitter.runtime.time += f64::from(dt);
     }
 }
 
-fn emit(emitter: &mut ParticleEmitterComponent, origin: EmitterFrame, dt: f32) {
+fn emit(
+    emitter: &mut ParticleEmitterComponent,
+    origin: EmitterFrame,
+    source: &BirthSource,
+    dt: f32,
+) {
     let to_spawn = match emitter.emit_mode {
         EmitMode::Continuous => {
             emitter.runtime.spawn_accum += emitter.rate * dt;
@@ -111,13 +119,15 @@ fn emit(emitter: &mut ParticleEmitterComponent, origin: EmitterFrame, dt: f32) {
         }
     };
 
-    emitter.emit_at(origin, to_spawn);
+    emitter.emit_from_source(origin, to_spawn, source);
 }
 
 fn integrate_and_collide(emitter: &mut ParticleEmitterComponent, dt: f32, physics: &Physics) {
     let (gravity, response) = (emitter.gravity, emitter.collision);
     let (bounciness, subs) = (emitter.bounciness, emitter.sub_emitters);
     let (drag, spin) = (&emitter.drag, &emitter.rotation_speed);
+    let (field, force_over_life) = (emitter.force_field(), &emitter.forces.force.over_life);
+    let time = emitter.runtime.time as f32;
     let phys = physics.borrow();
     let runtime = &mut emitter.runtime;
     let pending = &mut runtime.pending;
@@ -133,7 +143,12 @@ fn integrate_and_collide(emitter: &mut ParticleEmitterComponent, dt: f32, physic
 
     runtime.particles.retain_mut(|p| {
         let t = p.life_t();
-        p.velocity += gravity * dt;
+        let pushed = field.as_ref().map(|f| {
+            let scale = force_over_life.evaluate(t);
+            f.acceleration(p.position, scale, time)
+        });
+        // No force, no sum: such an emitter steps bit for bit as before.
+        p.velocity += pushed.map_or(gravity, |a| gravity + a) * dt;
         p.velocity *= (1.0 - drag.evaluate(t) * dt).max(0.0);
         p.rotation += spin.evaluate(t).to_radians() * dt;
         let mut step = p.velocity * dt;

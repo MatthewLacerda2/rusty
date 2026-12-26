@@ -1,6 +1,10 @@
+mod depth_collision;
+mod forces;
 mod render;
 mod simulation;
 
+pub use depth_collision::*;
+pub use forces::*;
 pub use render::*;
 use simulation::Dishonoured;
 pub use simulation::{commit, draft, gpu_warnings, set_simulation, switch_simulation};
@@ -98,7 +102,12 @@ pub fn set_shape(p: &mut ParticleEmitterComponent, shape: EmitShape) {
         EmitShape::Circle { radius } => EmitShape::Circle {
             radius: non_negative(radius),
         },
+        EmitShape::Mesh { target, external } => EmitShape::Mesh {
+            target,
+            external: external || target.is_some(),
+        },
     };
+    simulation::forget_surface(p);
 }
 
 pub fn set_emit_from(p: &mut ParticleEmitterComponent, from: EmitFrom) {
@@ -152,7 +161,6 @@ pub fn set_inherit_velocity(p: &mut ParticleEmitterComponent, fraction: f32) {
 
 pub fn set_collision(p: &mut ParticleEmitterComponent, collision: CollisionResponse) {
     p.collision = collision;
-    Dishonoured::Collision.warn(p);
 }
 
 pub fn set_bounciness(p: &mut ParticleEmitterComponent, bounciness: f32) {

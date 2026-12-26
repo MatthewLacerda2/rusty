@@ -14,6 +14,9 @@ pub(super) fn draw_shape(ui: &mut egui::Ui, cx: &mut Cx<'_>, p: &ParticleEmitter
     let mut changed = combo(ui, "Shape", &mut name, &options);
     match p.shape {
         EmitShape::Point => {}
+        EmitShape::Mesh { target, external } => {
+            changed |= super::mesh::draw_target(ui, cx, target, external)
+        }
         EmitShape::Box { .. } => changed |= vec3(ui, "Size:", &mut size, 0.05),
         EmitShape::Cone { .. } => {
             changed |= clamped(ui, "Angle (deg):", &mut angle, 0.0..=90.0);
@@ -21,7 +24,8 @@ pub(super) fn draw_shape(ui: &mut egui::Ui, cx: &mut Cx<'_>, p: &ParticleEmitter
         }
         _ => changed |= clamped(ui, "Radius:", &mut radius, 0.0..=100.0),
     }
-    if changed {
+    // The target picker writes its own shape: only another kind or size goes this way.
+    if changed && (name != "Mesh" || p.shape.name() != "Mesh") {
         if let Some(shape) = EmitShape::from_parts(name, radius, angle, size) {
             apply(cx, |c| particle_ops::set_shape(c, shape));
         }
@@ -40,7 +44,7 @@ pub(super) fn draw_shape(ui: &mut egui::Ui, cx: &mut Cx<'_>, p: &ParticleEmitter
 fn shape_parts(shape: EmitShape) -> (f32, f32, Vec3) {
     let (mut radius, mut angle, mut size) = (1.0, 25.0, Vec3::ONE);
     match shape {
-        EmitShape::Point => {}
+        EmitShape::Point | EmitShape::Mesh { .. } => {}
         EmitShape::Sphere { radius: r }
         | EmitShape::Hemisphere { radius: r }
         | EmitShape::Circle { radius: r } => radius = r,

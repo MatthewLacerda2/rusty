@@ -3,8 +3,8 @@ use std::mem::{offset_of, size_of};
 use glam::Vec3;
 
 use super::targets::Patch;
-use super::uniform::{corner, grid, CacheUniform};
-use super::{wanted, CELL, CELLS, KEEP, TILE};
+use super::uniform::{corner, grid, size, CacheUniform};
+use super::{wanted, CELLS, KEEP, RINGS, TILE};
 use crate::gpu::uniform_layout_tests::{assert_members, wgsl_struct_in};
 use crate::postfx::params::PostSource;
 use rusty_components::PostProcessingComponent;
@@ -26,7 +26,7 @@ fn the_uniform_and_a_patch_match_the_shaders() {
         ("eye", offset_of!(CacheUniform, eye)),
         ("forward", offset_of!(CacheUniform, forward)),
         ("origin", offset_of!(CacheUniform, origin)),
-        ("corner", offset_of!(CacheUniform, corner)),
+        ("corners", offset_of!(CacheUniform, corners)),
         ("grid", offset_of!(CacheUniform, grid)),
         ("frame", offset_of!(CacheUniform, frame)),
         ("keep", offset_of!(CacheUniform, keep)),
@@ -58,6 +58,9 @@ fn the_uniform_and_a_patch_match_the_shaders() {
         ("bounce_frames", offset_of!(Patch, bounce_frames)),
         ("glowed", offset_of!(Patch, glowed)),
         ("moved", offset_of!(Patch, moved)),
+        ("next", offset_of!(Patch, next)),
+        ("walls", offset_of!(Patch, walls)),
+        ("stirred", offset_of!(Patch, stirred)),
     ];
     let found = wgsl_struct_in(PROBE, "Patch");
     assert_members(found, "Patch", &pairs, size_of::<Patch>());
@@ -85,17 +88,20 @@ fn every_pixel_of_a_tile_asks_once_a_turn_and_a_seen_patch_outlives_it() {
 }
 
 #[test]
-fn the_grid_covers_a_part_tile_and_the_region_centres_on_the_camera() {
+fn the_grid_covers_a_part_tile_and_each_ring_centres_on_the_camera() {
     assert_eq!(grid((1920, 1080)), [240, 135]);
     assert_eq!(grid((1, 9)), [1, 2]);
-    let half = CELLS as f32 * CELL / 2.0;
-    for eye in [Vec3::ZERO, Vec3::new(-100.3, 7.1, 1000.0)] {
-        let lo = corner(eye).as_vec3() * CELL;
-        let off = eye - (lo + half);
-        assert!(
-            off.min_element() >= 0.0 && off.max_element() <= CELL,
-            "{off}"
-        );
+    for ring in 0..RINGS {
+        let cell = size(ring);
+        let half = CELLS as f32 * cell / 2.0;
+        for eye in [Vec3::ZERO, Vec3::new(-100.3, 7.1, 1000.0)] {
+            let lo = corner(eye, ring).as_vec3() * cell;
+            let off = eye - (lo + half);
+            assert!(
+                off.min_element() >= 0.0 && off.max_element() <= cell,
+                "{ring}: {off}"
+            );
+        }
     }
 }
 

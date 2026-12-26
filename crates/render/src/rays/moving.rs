@@ -183,8 +183,8 @@ impl Renderer {
             ..
         } = tree;
         let joined: Vec<(MeshHandle, MeshRevision, &MeshTree)> = (missing.iter())
-            .filter_map(|h| meshes.get(h).map(|(rev, t)| (*h, *rev, t)))
+            .filter_map(|h| meshes.get(h).map(|(rev, t)| (*h, *rev, &**t)))
             .collect();
-        held.as_mut()?.moving(gpu, &joined, &moving.placed).ok()
+        held.as_mut()?.moving(gpu, &joined, &moving.placed)
     }
 }

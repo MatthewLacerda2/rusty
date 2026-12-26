@@ -5,6 +5,7 @@ use glam::{Mat4, Vec3, Vec4};
 
 use super::record::{GpuBirth, GpuEmitter, GpuParticle, EMPTY, LUT_SIZE};
 use crate::passes::particles::instance::ParticleInstance;
+use rusty_components::ForceField;
 
 impl GpuParticle {
     fn life_t(&self) -> f32 {
@@ -42,7 +43,8 @@ pub(crate) fn advance(
     (goal, first): (u32, u32),
     gravity: Vec3,
     lut: &[[f32; 4]],
-    (dts, jumped): (&[f32], f32),
+    (dts, jumped): (&[[f32; 2]], f32),
+    field: Option<&ForceField>,
 ) {
     if !p.alive() || p.next > goal || dts.is_empty() {
         return;
@@ -56,9 +58,13 @@ pub(crate) fn advance(
     }
     let (mut position, mut velocity) = (Vec3::from(p.position), Vec3::from(p.velocity));
     while p.next <= goal {
-        let dt = dts[((p.next - first) as usize).min(dts.len() - 1)];
+        let [dt, time] = dts[((p.next - first) as usize).min(dts.len() - 1)];
         let curves = lut_at(lut, 0, p.life_t());
-        velocity += gravity * dt;
+        let mut pushed = gravity;
+        if let Some(f) = field {
+            pushed += f.acceleration(position, curves.w, time);
+        }
+        velocity += pushed * dt;
         velocity *= (1.0 - curves.y * dt).max(0.0);
         p.rotation += curves.z.to_radians() * dt;
         position += velocity * dt;

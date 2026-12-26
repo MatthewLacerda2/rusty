@@ -563,6 +563,7 @@ scene.entities[].particles.color_over_life.color_keys: seq
 scene.entities[].particles.color_over_life.color_keys[].color: tuple(3)
 scene.entities[].particles.color_over_life.color_keys[].color[]: f32
 scene.entities[].particles.color_over_life.color_keys[].t: f32
+scene.entities[].particles.depth_collision.thickness: f32
 scene.entities[].particles.direction: tuple(3)
 scene.entities[].particles.direction[]: f32
 scene.entities[].particles.drag.keys: seq
@@ -570,6 +571,23 @@ scene.entities[].particles.drag.keys[].t: f32
 scene.entities[].particles.drag.keys[].value: f32
 scene.entities[].particles.emit_from: enum Volume|Surface
 scene.entities[].particles.emit_mode: enum Continuous|Burst
+scene.entities[].particles.forces.attract.point: tuple(3)
+scene.entities[].particles.forces.attract.point[]: f32
+scene.entities[].particles.forces.attract.radius: f32
+scene.entities[].particles.forces.attract.strength: f32
+scene.entities[].particles.forces.force.acceleration: tuple(3)
+scene.entities[].particles.forces.force.acceleration[]: f32
+scene.entities[].particles.forces.force.over_life.keys: seq
+scene.entities[].particles.forces.force.over_life.keys[].t: f32
+scene.entities[].particles.forces.force.over_life.keys[].value: f32
+scene.entities[].particles.forces.noise.frequency: f32
+scene.entities[].particles.forces.noise.octaves: u32
+scene.entities[].particles.forces.noise.scroll_speed: f32
+scene.entities[].particles.forces.noise.strength: f32
+scene.entities[].particles.forces.vortex.axis: tuple(3)
+scene.entities[].particles.forces.vortex.axis[]: f32
+scene.entities[].particles.forces.vortex.pull: f32
+scene.entities[].particles.forces.vortex.strength: f32
 scene.entities[].particles.gravity: tuple(3)
 scene.entities[].particles.gravity[]: f32
 scene.entities[].particles.lifetime: any
@@ -595,13 +613,16 @@ scene.entities[].particles.rotation_speed.keys: seq
 scene.entities[].particles.rotation_speed.keys[].t: f32
 scene.entities[].particles.rotation_speed.keys[].value: f32
 scene.entities[].particles.seed: u64
-scene.entities[].particles.shape: enum Point|Sphere|Hemisphere|Box|Cone|Circle
+scene.entities[].particles.shape: enum Point|Sphere|Hemisphere|Box|Cone|Circle|Mesh
 scene.entities[].particles.shape<Box>.size: tuple(3)
 scene.entities[].particles.shape<Box>.size[]: f32
 scene.entities[].particles.shape<Circle>.radius: f32
 scene.entities[].particles.shape<Cone>.angle: f32
 scene.entities[].particles.shape<Cone>.radius: f32
 scene.entities[].particles.shape<Hemisphere>.radius: f32
+scene.entities[].particles.shape<Mesh>.external: bool
+scene.entities[].particles.shape<Mesh>.target: option
+scene.entities[].particles.shape<Mesh>.target: u32
 scene.entities[].particles.shape<Sphere>.radius: f32
 scene.entities[].particles.simulation: enum Cpu|Gpu
 scene.entities[].particles.simulation_space: enum World|Local

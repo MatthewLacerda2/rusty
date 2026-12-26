@@ -1,4 +1,6 @@
 mod arrays;
+mod depth_collision;
+mod forces;
 mod gpu;
 mod live;
 mod reactive;
@@ -28,6 +30,8 @@ pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     render::register(lua, &table, scene)?;
     space::register(lua, &table, scene)?;
     reactive::register(lua, &table, scene)?;
+    depth_collision::register(lua, &table, scene)?;
+    forces::register(lua, &table, scene)?;
     live::register(lua, &table, scene)?;
     arrays::register(lua, &table, scene)?;
 
@@ -43,13 +47,8 @@ fn register_emission(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>
         lua.create_function(move |lua, (id, count): (EntityArg, u32)| {
             let scene = &*scene.get(lua)?;
             let id = id.live("Particles", "Emit")?;
-            let mut scene = scene.borrow_mut();
-            let origin = scene.world.emitter_frame(id);
-            let spawned = scene
-                .world
-                .particles_mut(id)
-                .map(|mut p| p.emit_at(origin, count));
-            Ok(spawned.unwrap_or(0))
+            let spawned = scene.borrow_mut().emit_particles(id, count);
+            Ok(spawned)
         }),
     )?;
 
@@ -59,13 +58,8 @@ fn register_emission(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>
         lua.create_function(move |lua, id: EntityArg| {
             let scene = &*scene.get(lua)?;
             let id = id.live("Particles", "Burst")?;
-            let mut scene = scene.borrow_mut();
-            let origin = scene.world.emitter_frame(id);
-            let spawned = scene.world.particles_mut(id).map(|mut p| {
-                let burst = p.burst_count;
-                p.emit_at(origin, burst)
-            });
-            Ok(spawned.unwrap_or(0))
+            let spawned = scene.borrow_mut().emit_particles(id, None);
+            Ok(spawned)
         }),
     )
 }
@@ -102,7 +96,7 @@ fn register_tuning(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) 
 
 fn register_shape(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) -> Reg {
     // `SetShape(id, kind, opts?)` — opts: radius, angle (cone, degrees), x/y/z (box
-    // size), surface. Returns false (and changes nothing) for an unknown kind.
+    // size), surface, target (mesh). Returns false (and changes nothing) for an unknown kind.
     put(
         table,
         "SetShape",
@@ -120,11 +114,14 @@ fn register_shape(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) -
                 } else {
                     EmitFrom::Volume
                 };
-                let Some(shape) =
+                let Some(mut shape) =
                     EmitShape::from_parts(&kind, get("radius", 1.0), get("angle", 25.0), size)
                 else {
                     return Ok(false);
                 };
+                if let (EmitShape::Mesh { target, .. }, Some(opts)) = (&mut shape, &opts) {
+                    *target = opts.get("target")?;
+                }
                 with_emitter(&*scene.get(lua)?, id, |p| {
                     particle_ops::set_shape(p, shape);
                     particle_ops::set_emit_from(p, from);

@@ -104,7 +104,12 @@ fn gpu_a_patch_unseen_past_its_keep_is_counted_out_and_its_slot_reused() {
     let one = patches(&r, &view).len();
     let c = &r.frame_counters;
     assert_eq!(c.surface_cache_patches as usize, one);
-    assert_eq!(c.surface_cache_rays, 5 * one as u64);
+    // Four, one traced again, and two that look for a wall every other frame.
+    let looks = c.surface_cache_rays - 5 * one as u64;
+    assert!(
+        looks.abs_diff(one as u64) < one as u64 / 4,
+        "{looks} of {one}"
+    );
     assert!(
         c.surface_cache_bytes > 14_000_000,
         "{}",

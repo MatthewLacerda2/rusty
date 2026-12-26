@@ -1,4 +1,5 @@
-"""The three legs of `make bench-ab` (#2381): `main`, the PR's head, `main` again.
+"""The legs of `make bench-ab` (#2381): `main`, the PR's head, `main` again, or several
+heads between shared `main` legs (`order`, #3132).
 
 Each leg is one `bench-scenes` run of its tree's build, into a folder of its
 own under `out/bench/ab/pr-<n>/` (emptied first, so no leg compares with an
@@ -28,6 +29,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from bench import order
+
 CAP_FRACTION = 0.75
 
 
@@ -49,13 +52,22 @@ class Leg:
 
 
 def plan(main_bin: Path, pr_bin: Path, root: Path) -> list[Leg]:
-    """The three legs, in order, their reports under `root`."""
-    first = root / "main"
-    return [
-        Leg("main", main_bin, first, None),
-        Leg("pr", pr_bin, root / "pr", first),
-        Leg("main-again", main_bin, root / "main-again", first),
-    ]
+    """One pull request's three legs, in order, their reports under `root`."""
+    return chain(main_bin, [[("pr", pr_bin, root / "pr")]], root)
+
+
+def chain(main_bin: Path, grouped: list[list[tuple]], mains: Path) -> list[Leg]:
+    """The legs in `order.sequence`: `grouped` holds each head's `(name, binary, out)`, the
+    `main` legs' reports go under `mains`. Each leg prints its change against the `main`
+    leg before it."""
+    out, before = [], None
+    for name, head in order.sequence(grouped):
+        if name is None:
+            out.append(Leg(head[0], head[1], head[2], before))
+        else:
+            out.append(Leg(name, main_bin, mains / name, before))
+            before = mains / name
+    return out
 
 
 @dataclass(frozen=True)
@@ -120,9 +132,15 @@ def unwatched(what: str, before, go) -> tuple[str | None, int | None]:
     return (said, None) if said else (None, go())
 
 
+def until_a_failure(leg, done) -> bool:
+    return all(code == 0 for _, code in done)
+
+
 def run(legs: list[Leg], ask: Ask, prefix: list[str], runner, before_each=None,
-        alone=unwatched) -> list[tuple[Leg, int]]:
-    """Run each leg in order through `runner(argv) -> exit code`, stopping at a failed one.
+        alone=unwatched, needed=until_a_failure, after=None) -> list[tuple[Leg, int]]:
+    """Run each leg in order through `runner(argv) -> exit code`. `needed(leg, done)` skips a
+    leg no table can use (by default every leg after a failed one); `after(leg)` is told of
+    each leg run.
 
     Each leg gets an empty shader cache of its own, made beside its report folder
     (same disk, not `/tmp`) and removed when the leg ends, however it ends.
@@ -132,6 +150,8 @@ def run(legs: list[Leg], ask: Ask, prefix: list[str], runner, before_each=None,
     """
     done = []
     for leg in legs:
+        if not needed(leg, done):
+            continue
         leg.out.parent.mkdir(parents=True, exist_ok=True)
 
         def once(leg=leg):
@@ -147,6 +167,6 @@ def run(legs: list[Leg], ask: Ask, prefix: list[str], runner, before_each=None,
         if said:
             raise Stopped(f"before the {leg.name} leg: {said}", done)
         done.append((leg, code))
-        if code != 0:
-            break
+        if after:
+            after(leg)
     return done

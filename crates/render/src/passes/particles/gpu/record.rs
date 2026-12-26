@@ -1,11 +1,14 @@
 //! `EMPTY` is zero so an all-zero buffer holds no particle. Gravity is a world acceleration; a
 //! `Local` emitter's particles are stored in its frame, so it is turned and scaled into that space.
-//! Curves: row 0 size, drag, spin (degrees/second); row 1 colour.
+//! Curves: row 0 size, drag, spin (degrees/second), force over life; row 1 colour.
 
 use glam::Mat4;
 
+use super::forces::GpuForces;
+
 use crate::passes::particles::instance::mode_code;
 use rusty_components::particle::{Birth, ParticleEmitterComponent};
+use rusty_components::CollisionResponse;
 
 /// The records, `EMPTY` and `LUT_SIZE` mirror `particles/gpu.wgsl`'s: change both together.
 pub(crate) const EMPTY: u32 = 0;
@@ -78,6 +81,10 @@ pub(crate) struct GpuEmitter {
     pub(crate) info: [u32; 4],
     pub(crate) counts: [u32; 4],
     pub(crate) shift: [f32; 4],
+    pub(crate) forces: GpuForces,
+    /// Response code, bounciness, thickness, unused.
+    pub(crate) hit: [f32; 4],
+    pub(crate) unframe: [f32; 16],
 }
 
 impl GpuEmitter {
@@ -92,6 +99,14 @@ impl GpuEmitter {
             gravity
         } else {
             emitter.gravity.to_array()
+        };
+        let unframe = frame.inverse();
+        // A frame with no inverse cannot take a bounce back: no collision under it.
+        let response = match emitter.collision {
+            _ if !unframe.is_finite() => 0.0,
+            CollisionResponse::None => 0.0,
+            CollisionResponse::Die => 1.0,
+            CollisionResponse::Bounce => 2.0,
         };
         Self {
             frame: frame.to_cols_array(),
@@ -112,6 +127,18 @@ impl GpuEmitter {
             info: [mode_code(render.mode), 0, 0, 0],
             counts: [0; 4],
             shift: [0.0; 4],
+            forces: GpuForces::new(emitter.force_field().as_ref()),
+            hit: [
+                response,
+                emitter.bounciness,
+                emitter.depth_collision.thickness,
+                0.0,
+            ],
+            unframe: if response > 0.0 {
+                unframe.to_cols_array()
+            } else {
+                Mat4::IDENTITY.to_cols_array()
+            },
         }
     }
 }
@@ -124,7 +151,7 @@ pub(crate) fn bake_lut(emitter: &ParticleEmitterComponent) -> Vec<[f32; 4]> {
             emitter.size_over_life.evaluate(t),
             emitter.drag.evaluate(t),
             emitter.rotation_speed.evaluate(t),
-            0.0,
+            emitter.forces.force.over_life.evaluate(t),
         ]
     });
     let colors = (0..LUT_SIZE).map(|i| emitter.color_over_life.evaluate(at(i)));

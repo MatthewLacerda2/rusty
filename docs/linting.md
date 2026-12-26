@@ -72,6 +72,7 @@ it before readying a PR (`make gates ALL=1` runs everything CI blocks on). `make
 | Dead-pub fold names | `tools/lint -- --rules` (`fold-names`) | **hard gate**: every file the dead-pub fold rewrites (each member's `src/`, each `[[bin]]`, `tests/`) names its sibling crates and the lib in a form the fold can rewrite, read with the fold's own tokenizer (`dead_pub::names`), so a pull request learns what the weekly job would only find on Monday; it flags a whole crate re-exported by a `pub` item and the lib named alone (`use rusty;`, `use rusty::{self};`); a bare name outside a crate position is left alone; no allow (#2433) |
 | Dependency locks | cargo-deny (`deny.toml`) | **hard gate**: every git dependency is pinned by `rev` (`required-git-spec`); `nalgebra` only through the physics stack and no `cgmath` — glam is the one math crate (#975) |
 | Depth runs one way | `tools/lint -- --rules` (`depth-direction`) | **hard gate**: outside its two homes (`rusty_scene::camera::depth`, `render::gpu`'s `depth`), a non-test line of `src/` that spells a depth compare (`CompareFunction::Less…` / `Greater…`), a projection (`directx::perspective` / `orthographic`) or a depth clear (`LoadOp::Clear(` a number) fails; it names `gpu::depth::NEARER` / `NEARER_OR_EQUAL`, `camera::depth::perspective` / `orthographic` or `gpu::depth::CLEAR`. A shadow map's own ordinary depth takes `// lint: allow(depth-direction) <why>`. Shaders are not scanned (*Rules*, below) |
+| Device threads are joined | `tools/lint -- --rules` (`device-thread`) | **hard gate**: a non-test line of `crates/render/src/` that starts a thread (`thread::Builder`, `thread::spawn`) outside `gpu/device_thread.rs` fails: a thread still in the driver when the process exits crashes it, so one that calls the device is a `DeviceThread`, stopped and joined on drop. One that never calls the device takes `// lint: allow(device-thread) <why>` (*Rules*, below) |
 | Directory size | `tools/lint -- --rules` (`dir-size`) | **hard gate**: no directory under `src/` holds more than 12 source files directly in it (tests and its `mod.rs` aside); cluster by responsibility into subfolders, or a flat registry of one file per public unit says so with an inline `// lint: allow(dir-size) <why>` in its `mod.rs` (`crates/script/src/api/`). The ≲10 aim prints as a signal (#1367) |
 | Docs point at what exists | `make size` (`doc-pointer`) | **hard gate**: in every tracked `.md` but `vendor/`'s, outside fenced code, a backticked path starting at a top-level folder is tracked or gitignored, every `` `make <verb>` `` is a root `Makefile` target, a backticked or linked `.md` file followed by an italic *Section* has a heading or bold lead by that name, and CLAUDE.md's API namespaces each have a `docs/api/` page; placeholders pass, anything else takes `<!-- lint: allow(doc-pointer) <why> -->` (*Doc pointers*, below) |
 | Editor errors reach the developer | `tools/lint -- --rules` (`dropped-result`) | **hard gate**: no non-test line of `crates/editor/src/` or `crates/shell/src/editor/` drops a call's value with `let _ =` or ends a statement in a bare `.ok();` without `// lint: allow(dropped-result) <why>`: an editor action reports its failure through `editor::report::failed`, the console line the REPL prints for an API call's error (#2618) |
@@ -213,7 +214,13 @@ changed. **What a renderer branch changes beside a crate** is placed by who can 
 `rusty-shadergen`, as their own `.rs` would, and any other test that names it; a test
 game its own play test and the tests that generate it; a file of `tests/` its module and
 the files that use it (`gate_suite.py`), or the whole suite when most of it does
-(`tests/play.rs`). A `mod.rs` of only `mod` and `use` lines runs no test but the layout
+(`tests/play.rs`). **A root test that holds a list or a serde shape of another crate's**
+(the scene format's fingerprint, the Lua surface against `docs/api/`) names what it
+checks in its own source, `//! guards: crates/components/src/, crates/scene/src/`
+(folders or files, several lines add up): a changed `.rs` under one runs that test's
+module, and `make scripts` refuses a path that does not exist (`gate_readers.py`). A
+new test of that kind carries the line; no check can tell which tests are of that kind.
+A `mod.rs` of only `mod` and `use` lines runs no test but the layout
 guard, so keep helpers out of `tests/gpu/mod.rs`. **Markdown that code reads** (`docs/api/`, `docs/game-agent.md`,
 `game_claude.md`) runs the tests that read it, found by the string literals naming
 it (`gate_readers.py`): a test's module, a production reader's whole crate and the
@@ -661,6 +668,15 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   a weight, a UV), so a text match would misfire on nearly every line it
   flagged; `depth.wgsl`'s constants are held equal to the Rust ones by
   `render::gpu`'s depth tests instead (`rules/depth_direction.rs`).
+- **`device-thread`** — at exit the Vulkan driver unmaps itself, so a thread still
+  compiling a pipeline in it dies with a SIGSEGV after the work passed. In
+  `crates/render/src/` a thread therefore starts through
+  `render::gpu::device_thread::DeviceThread`, whose drop drops the queue and joins,
+  waiting for at most the build in progress; `thread::Builder` or `thread::spawn` on
+  any other non-test line fails. A `thread::scope` joins by itself and passes. A
+  thread that only reads files says so with `// lint: allow(device-thread) <why>`.
+  A `DeviceThread` in a `static`, or leaked, is never dropped, and no check sees
+  that (`rules/device_thread.rs`).
 - **`dir-size`** (#1367) — CLAUDE.md's "aim for ≲10 source files per module
   directory", gated at **12**: a directory under `src/` with more than twelve
   source files directly in it fails, so ≲10 stays the aim and the gate leaves two
