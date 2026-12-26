@@ -155,13 +155,14 @@ impl RenderCounters {
         ]
     }
 
-    fn ui_pairs(&self) -> [(&'static str, u64); 5] {
+    fn ui_pairs(&self) -> [(&'static str, u64); 6] {
         [
             ("ui_draws", self.ui_draws.into()),
             ("ui_meshed", self.ui_meshed.into()),
             ("ui_laid_out", self.ui_laid_out.into()),
             ("ui_mask_passes", self.ui_mask_passes.into()),
             ("ui_blur_passes", self.ui_blur_passes.into()),
+            ("ui_outline_passes", self.ui_outline_passes.into()),
         ]
     }
 }

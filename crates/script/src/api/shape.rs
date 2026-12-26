@@ -1,7 +1,8 @@
-use glam::{Vec2, Vec4};
+use glam::Vec4;
 use mlua::{Lua, Table, Variadic};
 
-use super::ui_look::{register_blend, register_gradient, BlendAccess, GradientAccess};
+use super::ui_look::{register_blend, register_effects, register_gradient};
+use super::ui_look::{BlendAccess, EffectsAccess, GradientAccess};
 use super::{put, Reg};
 use crate::api::entity_arg::EntityArg;
 use crate::api::ApiCell;
@@ -13,7 +14,7 @@ use rusty_scene::Scene;
 type NumsGet = fn(&ShapeComponent) -> Vec<f32>;
 type NumsSet = fn(&mut ShapeComponent, &[f32]);
 
-const NUMS: [(&str, usize, NumsGet, NumsSet); 9] = [
+const NUMS: [(&str, usize, NumsGet, NumsSet); 7] = [
     (
         "Radius",
         4,
@@ -56,23 +57,6 @@ const NUMS: [(&str, usize, NumsGet, NumsSet); 9] = [
         |s| lead(&[s.border_width], s.border_color),
         |s, v| ops::set_border(s, v[0], v4(&v[1..])),
     ),
-    (
-        "Shadow",
-        7,
-        |s| {
-            lead(
-                &[s.shadow.offset.x, s.shadow.offset.y, s.shadow.blur],
-                s.shadow.color,
-            )
-        },
-        |s, v| ops::set_shadow(s, Vec2::new(v[0], v[1]), v[2], v4(&v[3..])),
-    ),
-    (
-        "Glow",
-        6,
-        |s| lead(&[s.glow.size, s.glow.intensity], s.glow.color),
-        |s, v| ops::set_glow(s, v[0], v[1], v4(&v[2..])),
-    ),
 ];
 
 fn v4(v: &[f32]) -> Vec4 {
@@ -91,6 +75,7 @@ pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     register_names(lua, &table, scene)?;
     register_blend(lua, &table, scene, ("Shape", BLEND))?;
     register_gradient(lua, &table, scene, ("Shape", GRADIENT))?;
+    register_effects(lua, &table, scene, ("Shape", EFFECTS))?;
     lua.globals().set("Shape", table).map_err(|e| e.to_string())
 }
 
@@ -103,6 +88,16 @@ fn with_shape(scene: &mut Scene, id: u32, f: impl FnOnce(&mut ShapeComponent)) {
 const BLEND: BlendAccess = BlendAccess {
     get: |s, id| s.world.shape(id).map(|c| c.blend),
     set: |s, id, b| with_shape(s, id, |c| ops::set_blend(c, b)),
+};
+
+const EFFECTS: EffectsAccess = EffectsAccess {
+    get: |s, id| s.world.shape(id).map(|c| (c.shadow, c.glow)),
+    set_shadow: |s, id, (offset, blur, color)| {
+        with_shape(s, id, |c| ops::set_shadow(c, offset, blur, color))
+    },
+    set_glow: |s, id, (size, intensity, color)| {
+        with_shape(s, id, |c| ops::set_glow(c, size, intensity, color))
+    },
 };
 
 const GRADIENT: GradientAccess = GradientAccess {
