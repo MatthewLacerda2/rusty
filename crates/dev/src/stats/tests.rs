@@ -19,6 +19,46 @@ fn stats_table_has_frames_metrics_and_systems() {
 }
 
 #[test]
+fn each_camera_s_occlusion_reaches_lua_as_the_newest_frame_left_it() {
+    use rusty_core::frame_stats::{CullWhy, OcclusionCamera};
+    let camera = |camera, ran, why, saved| OcclusionCamera {
+        camera,
+        ran,
+        why,
+        triangles: 9,
+        saved,
+    };
+    let mut stats = FrameStats::default();
+    let mut frame = |cameras: Vec<OcclusionCamera>| {
+        let occlusion_cameras = cameras;
+        let frame = RenderedFrame {
+            occlusion_cameras,
+            ..Default::default()
+        };
+        record_render(&mut stats, &frame);
+    };
+    frame(vec![camera(Some(1), true, CullWhy::Trial, None)]);
+    frame(vec![
+        camera(None, true, CullWhy::HidesEnough, Some(7)),
+        camera(Some(4), false, CullWhy::FewObjects, None),
+    ]);
+    let lua = mlua::Lua::new();
+    for stats in [&stats, &stats.window(60)] {
+        let table = to_lua(&lua, stats).unwrap();
+        lua.globals().set("s", table).unwrap();
+        let said = "local a, b = s.occlusion_cameras[1], s.occlusion_cameras[2]
+            return #s.occlusion_cameras == 2 and a.camera == nil and a.ran
+                and a.why == 'HidesEnough' and a.saved == 7 and a.triangles == 9
+                and b.camera == 4 and not b.ran and b.why == 'FewObjects' and b.saved == nil";
+        assert!(lua.load(said).eval::<bool>().unwrap());
+    }
+    let json = stats.to_json(true);
+    assert_eq!(json["occlusion_cameras"][1]["why"], "FewObjects");
+    let replayed = stats.to_json(false);
+    assert!(replayed.get("occlusion_cameras").is_none(), "not a result");
+}
+
+#[test]
 fn budgets_come_back_sorted_by_metric() {
     let lua = mlua::Lua::new();
     let t: mlua::Table = lua
