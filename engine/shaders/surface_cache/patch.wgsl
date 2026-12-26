@@ -78,7 +78,7 @@ fn alive(p: Patch) -> bool {
 const IDLE: u32 = 4u;
 
 fn idles(p: Patch) -> bool {
-    return !kept(p.seen) && p.side >= 2u * SIDES;
+    return !kept(p.seen) && p.side >= (max(cache.rings, 3u) - 2u) * SIDES;
 }
 
 fn untraced(p: Patch) -> bool {
@@ -98,7 +98,7 @@ fn rays_of(p: Patch) -> u32 {
     if (idles(p) && turn_of(p) % IDLE != 0u && !untraced(p)) {
         return 0u;
     }
-    return select(2u, cache.rays, kept(p.seen) && p.side < SIDES);
+    return select(max(cache.rays / 2u, 1u), cache.rays, kept(p.seen) && p.side < SIDES);
 }
 
 // Ways it looks along for walls: all at first, then one a turn.

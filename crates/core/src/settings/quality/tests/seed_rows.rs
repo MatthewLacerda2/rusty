@@ -8,10 +8,11 @@ fn flat<T: PartialEq>(l: &Levels<T>) -> bool {
 }
 
 /// Names every field, so a row added to [`QualityValues`] fails to compile until it is here.
-fn rows(values: &QualityValues) -> [(&'static str, bool); 7] {
+fn rows(values: &QualityValues) -> [(&'static str, bool); 8] {
     let QualityValues {
         ssao,
         ssil,
+        surface_cache,
         ssr,
         bloom_resolution_divisor,
         depth_of_field_resolution_divisor,
@@ -27,6 +28,7 @@ fn rows(values: &QualityValues) -> [(&'static str, bool); 7] {
     [
         ("ssao", flat(ssao)),
         ("ssil", flat(ssil)),
+        ("surface_cache", flat(surface_cache)),
         ("ssr", flat(ssr)),
         ("bloom_resolution_divisor", flat(bloom_resolution_divisor)),
         (

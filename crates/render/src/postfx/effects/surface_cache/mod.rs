@@ -1,6 +1,7 @@
 //! Unity 6.7's Surface Cache Global Illumination (`docs/api/Graphics.md`).
 
 mod lamps;
+mod level;
 mod passes;
 mod run;
 mod screen;
@@ -17,6 +18,7 @@ use super::{History, Owner, PostEffect};
 use crate::postfx::params::{effect_runs, Gate, PostSource};
 use rusty_components::SurfaceCache as Settings;
 use rusty_core::settings::graphics_options::GraphicsOption;
+use rusty_core::settings::quality::SurfaceCacheQuality;
 use rusty_core::settings::GraphicsSettings;
 use rusty_scene::view_mode::ViewMode;
 
@@ -33,15 +35,10 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
 
 const VIEW_MODE: &str = "SurfaceCache";
 
-/// Metres along a side, in the innermost ring.
-const CELL: f32 = 0.5;
 /// Along each axis of a ring: a power of two.
 const CELLS: u32 = 64;
-/// Each of cells twice as long.
-const RINGS: u32 = 4;
-const CAPACITY: u32 = 16_384;
-/// Per patch per frame, near the camera.
-const RAYS: u32 = 4;
+/// The pool's patches, by ring: a view holds about as many of each, whatever their size.
+const A_RING: u32 = 4096;
 /// Pixels along the tile one asks for each frame.
 const TILE: u32 = 8;
 /// Frames unseen: past a tile's whole turn, under `place.wgsl`'s `UNSEEN`.
@@ -57,8 +54,15 @@ fn draws(mode: ViewMode) -> bool {
 
 const LIT_BY: [&str; 3] = ["IndirectOnly", "IndirectSource", "LightingOnly"];
 
-/// The intensity it lights with, where it runs; a file may hold any.
-pub(crate) fn wanted(post: PostSource, graphics: GraphicsSettings, mode: ViewMode) -> Option<f32> {
+/// What it runs with; a file may hold any.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Plan {
+    pub intensity: f32,
+    pub quality: SurfaceCacheQuality,
+}
+
+/// `None` where it does not run.
+pub(crate) fn wanted(post: PostSource, graphics: GraphicsSettings, mode: ViewMode) -> Option<Plan> {
     let knobs = post.volume?.surface_cache;
     let shown = mode.shaded() || draws(mode) || LIT_BY.contains(&mode.name());
     if !shown || !effect_runs(graphics, EFFECT.gate, knobs.active) {
@@ -69,7 +73,11 @@ pub(crate) fn wanted(post: PostSource, graphics: GraphicsSettings, mode: ViewMod
     } else {
         knobs.intensity
     };
-    Some(intensity.clamp(0.0, Settings::MAX_INTENSITY))
+    let picked = (knobs.quality).pick(&graphics.quality.surface_cache, knobs.custom());
+    Some(Plan {
+        intensity: intensity.clamp(0.0, Settings::MAX_INTENSITY),
+        quality: picked.held(),
+    })
 }
 
 #[cfg(test)]
