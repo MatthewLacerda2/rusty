@@ -78,6 +78,8 @@ fn a_table_is_kept_until_the_mesh_or_the_proportions_change() {
     };
     assert!(kept(&m, Vec3::splat(3.0)));
     assert!(!kept(&m, Vec3::new(2.0, 1.0, 1.0)));
+    assert!(!kept(&m, Vec3::new(1.0, 0.999, 1.0)));
+    assert!(!kept(&m, Vec3::new(1.0, 1.0, 0.0)), "flattened");
     m.vertices_mut()[0].position[0] = -1.0;
     assert!(!kept(&m, Vec3::ONE));
 }

@@ -4,6 +4,7 @@
 mod api;
 mod forces;
 mod mesh;
+mod mesh_kept;
 mod mesh_saved;
 mod replay;
 mod sub_emitters;

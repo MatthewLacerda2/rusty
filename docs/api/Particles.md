@@ -99,10 +99,13 @@ destroyed does not read as "my own mesh".
   births are on the target, offset as far as the parent particle is from the
   sub-emitter.
 - **Cost.** The area table is built once per mesh and proportions of its target
-  (a target squashed or stretched unevenly every tick rebuilds it every tick); a
+  (proportions within 0.01% are the same ones, so a turning parent rebuilds
+  nothing; a target squashed or stretched unevenly every tick rebuilds it every
+  tick); a
   skinned target also resolves its bones once per emitter per tick.
 - **Kept between ticks:** that table, and that a mesh was sampled and warned
-  about. Stop, a scene load and `SetShape` forget them; a reloaded or edited mesh
+  about. Stop, a scene load, `SetShape` and a `Component.Set` of a different shape
+  forget them; a reloaded or edited mesh
   and a new `simulation` target build or keep the table as above; a
   floating-origin shift leaves it (it is in the mesh's own space).
 

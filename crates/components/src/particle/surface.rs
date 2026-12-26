@@ -20,6 +20,13 @@ pub enum BirthSource {
     Surface(MeshSurface),
 }
 
+/// A turning parent jitters a child's lossy scale by ulps.
+const SAME_PROPORTION: f32 = 1e-4;
+
+fn same_proportions(a: Vec3, b: Vec3) -> bool {
+    (a - b).abs().cmple(a.max(b) * SAME_PROPORTION).all()
+}
+
 /// Cumulative areas in the mesh's own order: derived, so never saved.
 #[derive(Debug)]
 pub struct AreaTable {
@@ -41,7 +48,9 @@ impl AreaTable {
         };
         match held {
             Some(t)
-                if t.revision == mesh.revision && t.ranges == mesh.ranges && t.scale == scale =>
+                if t.revision == mesh.revision
+                    && t.ranges == mesh.ranges
+                    && same_proportions(t.scale, scale) =>
             {
                 t.clone()
             }

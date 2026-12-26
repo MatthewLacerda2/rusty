@@ -105,9 +105,7 @@ pub fn set_shape(p: &mut ParticleEmitterComponent, shape: EmitShape) {
             external: external || target.is_some(),
         },
     };
-    // Another shape or target has no mesh to have lost.
-    p.runtime.surface = None;
-    p.runtime.surface_warned = false;
+    simulation::forget_surface(p);
 }
 
 pub fn set_emit_from(p: &mut ParticleEmitterComponent, from: EmitFrom) {
