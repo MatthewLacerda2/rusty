@@ -25,6 +25,7 @@ pub struct Particle {
     /// Four numbers a script keeps per particle (Unity's *Custom Data*): zero at
     /// birth, never read by the engine, written by `Particles.SetParticles`.
     pub custom: [f32; 4],
+    pub light: bool,
 }
 
 impl Particle {
@@ -41,6 +42,7 @@ impl Particle {
             axis: Vec3::Y,
             turn: Quat::IDENTITY,
             custom: [0.0; 4],
+            light: false,
         }
     }
 
@@ -152,6 +154,7 @@ impl super::ParticleEmitterComponent {
             seed,
             render,
             forces,
+            lights,
         )
     }
 }

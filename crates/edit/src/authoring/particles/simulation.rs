@@ -66,15 +66,17 @@ pub(super) enum Dishonoured {
     SubEmitter(SubEmitTrigger),
     Mesh,
     Cap,
+    Lights,
 }
 
 impl Dishonoured {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Collision,
         Self::SubEmitter(SubEmitTrigger::Death),
         Self::SubEmitter(SubEmitTrigger::Collision),
         Self::Mesh,
         Self::Cap,
+        Self::Lights,
     ];
 
     fn line(self, p: &ParticleEmitterComponent) -> Option<String> {
@@ -82,6 +84,10 @@ impl Dishonoured {
             return None;
         }
         match self {
+            Self::Lights => p
+                .lights
+                .enabled
+                .then(|| "particle lights are not placed on the GPU: it lights nothing".into()),
             Self::Collision => (p.collision != CollisionResponse::None).then(|| {
                 format!(
                     "collision {:?} is not simulated on the GPU: it behaves as None",

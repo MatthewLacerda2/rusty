@@ -36,6 +36,7 @@ actually spawned (the `max_particles` cap may swallow some).
 | `Particles.SetForce` | `(id, x, y, z)` | — (a constant acceleration; *Forces*) |
 | `Particles.SetVortex` | `(id, strength, opts?)` | — (`opts`: `pull`, and the axis as `x`, `y`, `z`; *Forces*) |
 | `Particles.SetAttract` | `(id, strength, opts?)` | — (`opts`: the point as `x`, `y`, `z`, and `radius` ≥ 0; *Forces*) |
+| `Particles.SetLights` | `(id, enabled, opts?)` | — (`opts`: `ratio`, `max_lights`, `intensity`, `range`; *Lights*) |
 | `Particles.SetSoft` | `(id, distance)` | — (world units, clamped ≥ 0; 0 = off) |
 | `Particles.SetLit` | `(id, lit)` | — |
 | `Particles.SetReactive` | `(id, name)` | — (`"Auto"`, `"Off"` or `"Full"`, any case; an unknown name is an error): the sprites' reactivity under TAA (`Graphics.md` → *TAA*, #1845); `Auto`, the default, from their alpha (Alpha) or what they add (Additive). Mesh particles take their material's |
@@ -120,6 +121,7 @@ particles are **visual only**; what it does not do:
 - fire the `death` or `collision` sub-emitter (warned too); the `birth` one
   fires, and a `Gpu` emitter can be any sub-emitter's target;
 - draw `"mesh"` particles: they draw as billboards (warned);
+- carry lights (*Lights*, warned);
 - let a script read or write its particles: `GetParticles`, `GetArrays` and
   `ForEach` see none, and `SetParticles` and `SetArrays` change nothing (one
   warning);
@@ -191,6 +193,31 @@ Particles.SetNoise(smoke, 1.5, { frequency = 0.8, scroll_speed = 0.3, octaves = 
 Particles.SetForce(smoke, 0.4, 0.8, 0)
 Particles.SetVortex(smoke, 2, { pull = 0.5 })
 Particles.SetAttract(smoke, 3, { y = 2, radius = 4 })
+```
+
+**Lights.** Unity's *Lights* module, Niagara's *Light Renderer*: some particles
+carry a point light, so embers, sparks and fire light what is near them. Off by
+default. `ratio` (`0` to `1`, default 1) is the share of particles born carrying
+one and `max_lights` (default 8, at most 256) the most live particles of the
+emitter that do; a particle born past it carries none for life. Which particles do
+is drawn at birth from the emitter's seeded stream, only with the module on. The
+light has the particle's colour (with *color over life*), its intensity is
+`intensity` (default 1) times the particle's alpha, and its reach is `range`
+(default 10) times the particle's size, in metres (with *size over life*): a
+0.05 m ember at range 30 reaches 1.5 m.
+
+The lights join the frame's point lights, so they light whatever one would, lit
+particles included, their own emitter's too. Each camera shades 64 point and spot
+lights and each cluster 32: where those are short, the scene's own lights come
+first and particle lights are dropped, dimmest and farthest first
+(`Debug.Stats` `lights_dropped`, `cluster_lights_dropped`). They cast no shadow,
+are no entities and are the picture's only: the sim, the realtime GI's surface
+cache and the bakes do not see them. A `"Gpu"` emitter lights nothing, and says so
+in the log when its lights are turned on. A particle a script adds with
+`SetParticles` carries none.
+
+```lua with=smoke
+Particles.SetLights(smoke, true, { ratio = 0.25, max_lights = 8, intensity = 2, range = 6 })
 ```
 
 **Sub-emitters.** `trigger` is `"birth"`, `"death"` or `"collision"`; `target` is

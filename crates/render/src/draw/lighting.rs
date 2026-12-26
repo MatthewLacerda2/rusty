@@ -126,6 +126,8 @@ impl crate::Renderer {
             scene,
             self.capture.static_only,
         ));
+        let particles = crate::passes::particles::particle_lights(scene, self.capture.static_only);
+        self.clusters.stage_particles(particles);
         self.begin_counters(scene);
     }
 

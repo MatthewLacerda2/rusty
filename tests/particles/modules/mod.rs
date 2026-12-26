@@ -3,6 +3,8 @@
 
 mod api;
 mod forces;
+mod lights;
+mod lights_lifecycle;
 mod replay;
 mod sub_emitters;
 

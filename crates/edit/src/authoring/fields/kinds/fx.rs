@@ -8,8 +8,8 @@ use crate::authoring::{
 };
 use rusty_components::{
     AnimatorComponent, AudioSourceComponent, LineComponent, ParticleEmitterComponent,
-    ParticleForces, ParticleRender, ReverbZoneComponent, RibbonStyle, SubEmitTrigger, SubEmitters,
-    TrailComponent,
+    ParticleForces, ParticleLights, ParticleRender, ReverbZoneComponent, RibbonStyle,
+    SubEmitTrigger, SubEmitters, TrailComponent,
 };
 
 const PLAYBACK: &str =
@@ -82,6 +82,7 @@ inspect! {
         op!("seed", fx::set_seed),
         with!("render", |p, v: ParticleRender| set_render(p, v)),
         effect!(forces, |p, v: ParticleForces| fx::set_forces(p, v)),
+        effect!(lights, |p, v: ParticleLights| fx::set_lights(p, v)),
     ], draft fx::draft, fx::commit;
     AudioSourceComponent => audio, audio_mut, &[
         op!("clip", audio::set_clip),

@@ -62,6 +62,8 @@ impl ParticleEmitterComponent {
         } else {
             Vec3::Y
         };
+        // Last: other draws are unmoved.
+        let light = self.draw_light();
         Particle {
             position: origin + frame.matrix.transform_vector3(offset),
             velocity: frame.matrix.transform_vector3(dir * speed),
@@ -74,6 +76,7 @@ impl ParticleEmitterComponent {
             axis,
             turn: self.birth_turn(frame),
             custom: [0.0; 4],
+            light,
         }
     }
 
@@ -121,6 +124,7 @@ impl ParticleEmitterComponent {
         let birth = self.sub_emitters.birth.filter(|_| births);
         let inherit = self.sub_emitters.inherit_velocity;
         let mut spawned = 0;
+        let mut carriers = self.light_carriers();
         let to_local = (self.on_gpu() && self.simulation_space == SimulationSpace::Local)
             .then(|| self.gpu_space())
             .filter(|m| *m != Mat4::IDENTITY)
@@ -131,6 +135,8 @@ impl ParticleEmitterComponent {
                 break;
             }
             let mut p = self.spawn_particle(&frame, origin);
+            p.light &= !self.on_gpu() && carriers < self.lights.max_lights;
+            carriers += u32::from(p.light);
             p.velocity += inherited;
             if let Some(target) = birth {
                 self.runtime.pending.push(SubEmitEvent {
