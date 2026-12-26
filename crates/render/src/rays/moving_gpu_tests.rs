@@ -3,6 +3,7 @@ use glam::Vec3;
 use super::grow_gpu_tests::step;
 use super::probe::{trace, trace_tops};
 use super::trace_gpu_tests::{level_with, on_each_path};
+use crate::test_gpu::{sites_of, KeptList};
 use crate::Renderer;
 use rusty_scene::create::{create_entity, Primitive};
 
@@ -40,6 +41,25 @@ fn follows_each_edit(r: &mut Renderer) {
     r.release_rays();
     let tree = r.ray_tree(&scene).expect("extracted");
     assert_eq!(tree.moving_count(), 0, "off empties the moving top");
+}
+
+/// The still budget reads these rows: a tree touched though nothing changed still walks.
+#[test]
+fn gpu_a_tree_walked_again_to_the_same_result_is_counted_as_remade() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(8, 8) else {
+        return;
+    };
+    let scene = level_with(true);
+    step(&mut r, &scene);
+    let rays = &mut r.retained.scene_mut(scene.id()).unwrap().rays;
+    rays.touch();
+    rays.touch_moving();
+    let (walked, sites) = sites_of(|| step(&mut r, &scene));
+    assert_eq!((walked.0, walked.1), (0, 0), "nothing came out different");
+    for list in [KeptList::RayTree, KeptList::RayMovingTree] {
+        let said = |s: &crate::test_gpu::Site| s.what.as_deref() == Some(list.name());
+        assert!(sites.iter().any(said), "`{}` not said", list.name());
+    }
 }
 
 #[test]
