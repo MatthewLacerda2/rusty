@@ -34,6 +34,8 @@ From the files the branch changes against its merge base with `origin/main`
   and the tests that read it, the game's own play test, the test's own module.
 - **Markdown that code reads** (`ci.yml`'s `code` filter) runs the tests that read it,
   found in the sources (`gate_readers.py`).
+- **A `.rs` a test of the root package guards** (its `//! guards:` line, for a list or
+  shape of another crate's) runs that test's module too. A coder's plan alone.
 - **`doc`** when any `.rs` of the workspace changed; **`fuzz-check`** when the
   diff matches `ci.yml`'s `fuzz` filter; **`deny`** when `deny.toml` changed.
 
@@ -244,6 +246,11 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
             why = "a build script"
         if why is not None:
             return cannot(path, why)
+        # CI needs no guard: it runs the whole root package for any crate that depends.
+        if uses is None and path.endswith(".rs"):
+            for r in gate_readers.guarding(path, all_sources()):
+                found.add(r)
+                out.why.setdefault(r.file, path)
         if path.endswith(".md"):
             glob = next((g for g in read_md if matches(path, g)), None)
             if glob is None:
