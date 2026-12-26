@@ -20,6 +20,31 @@ fn draw(range: &Range, rng: &mut Random) -> f32 {
     }
 }
 
+/// `in_world`: from a surface, not in the emitter's space.
+struct Start {
+    offset: Vec3,
+    launch: Vec3,
+    in_world: bool,
+}
+
+impl Start {
+    fn placed(&self, frame: &EmitterFrame, velocity: Vec3) -> (Vec3, Vec3) {
+        if self.in_world {
+            (self.offset, velocity)
+        } else {
+            let turn = |v| frame.matrix.transform_vector3(v);
+            (turn(self.offset), turn(velocity))
+        }
+    }
+}
+
+/// `births`: fire the birth sub-emitter.
+struct Batch {
+    origin: Vec3,
+    inherited: Vec3,
+    births: bool,
+}
+
 impl ParticleEmitterComponent {
     pub fn ensure_initialized(&mut self) {
         if !self.runtime.initialized {
@@ -28,29 +53,43 @@ impl ParticleEmitterComponent {
         }
     }
 
+    fn birth_point(&mut self, frame: &EmitterFrame, source: &BirthSource) -> Option<Start> {
+        let rng = &mut self.runtime.rng;
+        Some(match (self.shape, source) {
+            (EmitShape::Mesh { .. }, BirthSource::Surface(s)) => {
+                let (point, launch) = s.sample(rng)?;
+                Start {
+                    offset: point - frame.origin(),
+                    launch,
+                    in_world: true,
+                }
+            }
+            _ => {
+                let axis = self.direction.normalize_or_zero();
+                let (offset, launch) = self.shape.sample(self.emit_from, axis, rng);
+                Start {
+                    offset,
+                    launch,
+                    in_world: false,
+                }
+            }
+        })
+    }
+
     fn spawn_particle(
         &mut self,
         frame: &EmitterFrame,
         origin: Vec3,
         source: &BirthSource,
     ) -> Option<Particle> {
-        let axis = self.direction.normalize_or_zero();
+        let start = self.birth_point(frame, source)?;
         let rng = &mut self.runtime.rng;
-        // A surface is in world space already.
-        let surface = match (self.shape, source) {
-            (EmitShape::Mesh { .. }, BirthSource::Surface(s)) => Some(s.sample(rng)?),
-            _ => None,
-        };
-        let (offset, launch) = match surface {
-            Some((point, normal)) => (point - frame.origin(), normal),
-            None => self.shape.sample(self.emit_from, axis, rng),
-        };
         let jitter = if self.spread > 0.0 {
             Vec3::new(signed(rng), signed(rng), signed(rng)) * self.spread
         } else {
             Vec3::ZERO
         };
-        let dir = (launch + jitter).normalize_or_zero();
+        let dir = (start.launch + jitter).normalize_or_zero();
         let speed = draw(&self.speed, rng);
         let lifetime = draw(&self.lifetime, rng);
         let size = draw(&self.size, rng);
@@ -76,13 +115,7 @@ impl ParticleEmitterComponent {
         } else {
             Vec3::Y
         };
-        let (offset, velocity) = match surface {
-            Some(_) => (offset, dir * speed),
-            None => (
-                frame.matrix.transform_vector3(offset),
-                frame.matrix.transform_vector3(dir * speed),
-            ),
-        };
+        let (offset, velocity) = start.placed(frame, dir * speed);
         Some(Particle {
             position: origin + offset,
             velocity,
@@ -120,7 +153,12 @@ impl ParticleEmitterComponent {
         count: u32,
         source: &BirthSource,
     ) -> u32 {
-        self.spawn(frame, frame.origin(), Vec3::ZERO, count, true, source)
+        let batch = Batch {
+            origin: frame.origin(),
+            inherited: Vec3::ZERO,
+            births: true,
+        };
+        self.spawn(frame, batch, count, source)
     }
 
     /// Never queues birth sub-emitters, so two emitters naming each other cannot feed back
@@ -133,16 +171,19 @@ impl ParticleEmitterComponent {
         count: u32,
         source: &BirthSource,
     ) -> u32 {
-        self.spawn(frame, origin, inherited, count, false, source)
+        let batch = Batch {
+            origin,
+            inherited,
+            births: false,
+        };
+        self.spawn(frame, batch, count, source)
     }
 
     fn spawn(
         &mut self,
         frame: EmitterFrame,
-        origin: Vec3,
-        inherited: Vec3,
+        batch: Batch,
         count: u32,
-        births: bool,
         source: &BirthSource,
     ) -> u32 {
         self.ensure_initialized();
@@ -150,7 +191,7 @@ impl ParticleEmitterComponent {
         // below reads the new anchor.
         self.carry_to(frame);
         let cap = self.particle_cap() as usize;
-        let birth = self.sub_emitters.birth.filter(|_| births);
+        let birth = self.sub_emitters.birth.filter(|_| batch.births);
         let inherit = self.sub_emitters.inherit_velocity;
         let mut spawned = 0;
         let to_local = (self.on_gpu() && self.simulation_space == SimulationSpace::Local)
@@ -162,10 +203,10 @@ impl ParticleEmitterComponent {
             if self.live_count() >= cap || matches!(source, BirthSource::Gone) {
                 break;
             }
-            let Some(mut p) = self.spawn_particle(&frame, origin, source) else {
+            let Some(mut p) = self.spawn_particle(&frame, batch.origin, source) else {
                 continue;
             };
-            p.velocity += inherited;
+            p.velocity += batch.inherited;
             if let Some(target) = birth {
                 self.runtime.pending.push(SubEmitEvent {
                     target,
