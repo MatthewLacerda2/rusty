@@ -1,4 +1,4 @@
-"""`make bench-ab` and `make test-gpu PR=`: a pull request's measured rows as one verb (#2381).
+"""`make bench-ab` and `make test-gpu PR=`/`PRS=`: a pull request's measured rows as one verb (#2381).
 
 Every performance PR owes a measured row before it queues, and on a desktop the
 rows are only sound one way. The GPU rows, the memory rows and the op counters

@@ -61,7 +61,9 @@ scripts` fails when they drift), and `make help` names each gate.
 - **A bug fix's test must fail without the fix.** A PR closing an issue labelled
   `bug` also meets CI's `fix-proof` job, a hard gate outside `make gates`: its new
   and changed tests run on the merge base with only its test files laid over it,
-  and one must fail there (or not compile). Run `make fix-proof PR=<n>` before
+  and one must fail there (or not compile). An inline `mod tests { .. }` cannot be
+  laid over without the fix: the new test goes in a file of its own. `make gates` says
+  so early on a bug's branch with no test to run. Run `make fix-proof PR=<n>` before
   readying; when it says the tests pass without the fix, make one assert what the
   bug broke. A bug no container reproduces (GPU-only, a real window) writes `Fix
   proof: none: <why>` on a line of the description (`docs/linting.md`, *Fix proof*).

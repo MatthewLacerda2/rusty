@@ -87,6 +87,7 @@ pub struct RenderCounters {
 }
 
 mod frame;
+mod holders;
 mod memory;
 mod pairs;
 pub(crate) mod switches;

@@ -55,7 +55,10 @@ coder *changing* it must know.
   tree is put back at its bare head) and the table, written from the legs that
   finished when a run stops (`legs.Stopped`). Each timing takes
   its turn with the queue's compile and is taken again when a compiler ran beside it
-  (`bench/alone.py`); `BUILD=1` compiles ahead (`bench/ahead.py`, `bench/built.py`). `bench-ab.py` and `pr-tree.py` are only the command lines. A test never
+  (`bench/alone.py`); `BUILD=1` compiles ahead (`bench/ahead.py`, `bench/built.py`).
+  `make test-gpu`'s one tree is
+  `gpu_tree.py`, its shared run of several pull requests `gpu_share.py` (with `gpu_results.py`, nextest's
+  lines and whose a red test is, and `gpu_done.py`, the `Done:` comments). `bench-ab.py` and `pr-tree.py` are only the command lines. A test never
   builds or benches: the legs take a stub runner.
 - **`.github/scripts/shadercost/` is `make shader-cost`'s table**: parsing the `shader-cost`
   binary's rows and setting two trees' against each other, each row past +10% flagged;
@@ -78,7 +81,9 @@ coder *changing* it must know.
   blocker no body states is reported. Prose never deletes: `--lift`, with both
   numbers given, is the only removal.
 - **`.github/scripts/fixproof/` is `make fix-proof`** (CI's `fix-proof` job): which
-  files are tests and which tests a diff touches (`select.py`), the merge base with
+  files are tests (by name, `select.py`; a Rust file by how it is declared, `declared.py`)
+  and which tests a diff touches (`picked.py`), the word `make gates` says early
+  (`early.py`), the merge base with
   only those files laid over it (`tree.py`), the runs and what they read
   (`runs.py`), and the verdict (`__init__.py`); `fix_proof.py` is the command line
   and its I/O. A test never builds: it fakes the runner, or proves a throwaway

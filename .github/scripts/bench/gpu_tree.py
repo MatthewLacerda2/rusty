@@ -95,7 +95,7 @@ def stale_build(tree: Path, pr: int) -> None:
     target = tree / "target"
     note = target / BUILD_FOR
     built_for = note.read_text().strip() if note.exists() else None
-    if built_for != str(pr) and (target / "debug").exists():
+    if str(pr) not in (built_for or "").split() and (target / "debug").exists():
         shutil.rmtree(target / "debug", ignore_errors=True)
         print(f"pr-tree: {target}/debug was built for PR #{built_for or '?'}, not #{pr}: deleted, "
               f"so this run builds cold", file=sys.stderr)

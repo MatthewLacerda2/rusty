@@ -213,6 +213,7 @@ fn push_gpu_memory(report: &mut SceneReport, r: &rusty_render::Renderer) {
         if let Some(bytes) = gpu.allocated {
             report.push_value("gpu_allocated_mb", mb(bytes));
         }
+        push_held(report, &gpu);
         report.gpu_mb_source = Some(gpu.source.to_string());
     }
     if let Some(heap) = crate::memory::heap() {
@@ -220,6 +221,16 @@ fn push_gpu_memory(report: &mut SceneReport, r: &rusty_render::Renderer) {
     }
     push_resident(report, &r.frame_counters);
     push_streamed(report, r.stream_counts());
+}
+
+/// The `gpu_held.` rows add up to `gpu_allocated_mb`.
+fn push_held(report: &mut SceneReport, gpu: &rusty_render::GpuMemory) {
+    for (row, bytes) in &gpu.held {
+        report.push_value(&format!("gpu_held.{row}_mb"), mb(*bytes));
+    }
+    for (label, bytes) in &gpu.largest {
+        report.push_value(&format!("gpu_largest.{label}_mb"), mb(*bytes));
+    }
 }
 
 /// Over the whole run, the load's frame included.
@@ -263,3 +274,7 @@ mod rows_tests;
 #[cfg(test)]
 #[path = "set_gpu_tests.rs"]
 mod set_gpu_tests;
+
+#[cfg(test)]
+#[path = "held_gpu_tests.rs"]
+mod held_gpu_tests;
