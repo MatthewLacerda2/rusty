@@ -1,10 +1,11 @@
 use glam::Vec3;
 
 use super::fixtures::{rays, Fixture};
-use super::gpu::LIMIT;
+use super::gpu::{LIMIT, TRI_ROOM};
 use super::probe::trace;
-use super::trace_gpu_tests::level;
+use super::trace_gpu_tests::{level, on_each_path};
 use crate::Renderer;
+use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::Scene;
 
 fn refusals(r: &mut Renderer, scene: &Scene) -> usize {
@@ -56,4 +57,52 @@ fn gpu_a_tree_past_the_device_limit_is_refused_whole_and_said_once() {
     );
     let hits = trace(&mut r, &scene, &rays);
     assert!(hits.iter().any(|(hit, _)| hit.is_some()), "and rays hit it");
+}
+
+/// A frame with the movers' top: whether it was taken, the mesh trees built, the refusals said.
+fn frame(r: &mut Renderer, scene: &Scene) -> (bool, u32, usize) {
+    r.frame_counters = Default::default();
+    r.extract_scene(scene);
+    let taken = r.take_rays(scene, Some(u32::MAX)).is_some();
+    r.release_rays();
+    let logged = rusty_test_support::logs::take();
+    let said = logged.iter().filter(|m| m.contains("is not uploaded"));
+    (taken, r.frame_counters.ray_mesh_builds, said.count())
+}
+
+#[test]
+fn gpu_movers_leaving_a_refused_tree_build_nothing_until_it_fits() {
+    rusty_test_support::logs::init();
+    on_each_path(|r| {
+        TRI_ROOM.set(Some(0));
+        // A ball's triangles pass it, the rest does not.
+        LIMIT.set(Some(16 << 10));
+        for statics_fit in [true, false] {
+            let mut scene = level();
+            let mut ball = |fixed| {
+                let id = create_entity(&mut scene, "Ball", Some(Primitive::Sphere));
+                scene.world.set_static(id, fixed);
+                id
+            };
+            let balls = [(); 3].map(|()| ball(false));
+            if !statics_fit {
+                ball(true);
+            }
+            rusty_test_support::logs::take();
+            assert_eq!(frame(r, &scene), (false, 3, 1), "{statics_fit}");
+            for id in &balls[..2] {
+                scene.world.despawn(*id);
+                assert_eq!(frame(r, &scene), (false, 0, 0), "{statics_fit}: one fewer");
+            }
+            scene.world.despawn(balls[2]);
+            let last = if statics_fit {
+                (true, 2, 0)
+            } else {
+                (false, 0, 0)
+            };
+            assert_eq!(frame(r, &scene), last, "{statics_fit}: none left");
+        }
+        LIMIT.set(None);
+        TRI_ROOM.set(None);
+    });
 }

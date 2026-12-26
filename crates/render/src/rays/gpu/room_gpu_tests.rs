@@ -90,3 +90,40 @@ fn gpu_buffers_mostly_room_are_made_smaller_where_no_node_holds_its_place() {
     });
     TRI_ROOM.set(None);
 }
+
+#[test]
+fn gpu_a_mover_over_roomy_buffers_leaves_the_statics_where_they_are() {
+    on_each_path(|r| {
+        TRI_ROOM.set(None);
+        let mut scene = level_with(true);
+        let ball = solid(&mut scene, Primitive::Sphere, 0.0);
+        scene.world.set_static(ball, false);
+        joins(r, &scene);
+        let before = tris(r, &scene);
+        TRI_ROOM.set(Some(0));
+        assert!(tree(r, &scene).gpu.as_ref().unwrap().is_roomy());
+        for x in [1.0, 2.0] {
+            scene.world.transform_mut(ball).unwrap().position.x = x;
+            assert_eq!(step(r, &scene).0, 0, "no static changed");
+            assert_eq!(tris(r, &scene), before, "nor were the buffers replaced");
+        }
+        TRI_ROOM.set(None);
+    });
+}
+
+#[test]
+fn gpu_the_movers_top_has_no_slot_for_a_static_object() {
+    on_each_path(|r| {
+        let mut scene = level_with(true);
+        for i in 0..200 {
+            solid(&mut scene, Primitive::Box, i as f32 * 2.0);
+        }
+        let (_, _, movers) = step(r, &scene);
+        let gpu = tree(r, &scene).gpu.as_ref().unwrap();
+        if let Some(held) = &gpu.hardware {
+            let [statics, moving] = held.tops.each_ref().map(|top| top.get().len());
+            assert!(statics >= 200);
+            assert!(moving < movers * 2 + 32, "{moving} slots, {movers} movers");
+        }
+    });
+}

@@ -16,7 +16,7 @@ impl RayTree {
 
     /// Whether all it traces fits, letting go of the meshes nothing places if that is what it
     /// takes.
-    fn fits(&mut self, device: &wgpu::Device, path: Path) -> Result<(), Refused> {
+    pub(super) fn fits(&mut self, device: &wgpu::Device, path: Path) -> Result<(), Refused> {
         if self.need().fits(device, path).is_ok() {
             return Ok(());
         }
@@ -51,7 +51,9 @@ impl Renderer {
     pub(super) fn upload_rays(&self, tree: &mut RayTree, which: Top, id: SceneId) -> Option<u32> {
         let gpu = (&self.device, &self.queue, &self.retained.ray_support);
         let path = self.ray_path();
-        let roomy = |g: &mut GpuTree| g.path() == Path::Hardware && g.is_roomy();
+        // Buffers made anew hold neither top, and a mover's upload writes only its own.
+        let statics = matches!(which, Top::Statics);
+        let roomy = |g: &mut GpuTree| statics && g.path() == Path::Hardware && g.is_roomy();
         let mut gone = tree.gpu.take_if(|g| tree.refused.is_some() || roomy(g));
         if tree.gpu.is_none() {
             if tree.refused.is_none() {
@@ -64,7 +66,8 @@ impl Renderer {
             if tree.meshes.values().any(|k| matches!(k.at, Where::Lost)) {
                 return None;
             }
-            let mut made = GpuTree::new(gpu, tree.need(), path)?;
+            let tops = [&tree.placed, &tree.moving.placed].map(Vec::len);
+            let mut made = GpuTree::new(gpu, tree.need(), (path, tops))?;
             let held = gone.as_mut().and_then(|g| g.hardware.as_mut());
             if let Some((old, new)) = held.zip(made.hardware.as_mut()) {
                 new.blases = std::mem::take(&mut old.blases);

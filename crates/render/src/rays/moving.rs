@@ -110,7 +110,7 @@ impl RayTree {
 }
 
 impl Renderer {
-    /// Those on `layers`, empty with `None`; refused, retried once they shrank.
+    /// Those on `layers`, empty with `None`; refused, retried once they shrank and it all fits.
     pub(super) fn refresh_moving(
         &mut self,
         id: SceneId,
@@ -152,9 +152,13 @@ impl Renderer {
             let written = tree.gpu.as_ref().is_none_or(|g| g.moving_written);
             built.top |= u32::from(changed || (!written && !tree.refused()));
             if tree.refused() {
-                if !changed || tree.moving.placed.len() >= before {
+                let shrank = changed && tree.moving.placed.len() < before;
+                if !shrank || tree.fits(&self.device, self.ray_path()).is_err() {
                     break;
                 }
+                tree.gpu = None;
+                self.place_statics(tree, id, scene);
+                continue;
             } else if written && !changed {
                 break;
             } else if let Some(grown) = self.upload_rays(tree, Top::Movers, id) {

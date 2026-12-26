@@ -151,10 +151,16 @@ fn size(tris: u32) -> wgpu::BlasTriangleGeometrySizeDescriptor {
 
 impl Structures {
     /// To be built before they are traced.
-    pub(super) fn empty(device: &wgpu::Device, instances: usize) -> Result<Self, String> {
+    pub(super) fn empty(
+        device: &wgpu::Device,
+        [statics, movers]: [usize; 2],
+    ) -> Result<Self, String> {
         checked(device, || Self {
             blases: Blases::new(),
-            tops: [Top::Statics, Top::Movers].map(|top| tlas(device, top, instances)),
+            tops: [
+                tlas(device, Top::Statics, statics),
+                tlas(device, Top::Movers, movers),
+            ],
         })
     }
 

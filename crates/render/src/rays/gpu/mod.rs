@@ -168,13 +168,11 @@ fn storage(device: &wgpu::Device, path: Path, (name, size): (&str, u64)) -> wgpu
 
 impl GpuTree {
     /// `None` when the hardware's structures fail.
-    pub(super) fn new(gpu: Gpu, need: Need, path: Path) -> Option<Self> {
+    /// `tops`: the objects each places.
+    pub(super) fn new(gpu: Gpu, need: Need, (path, tops): (Path, [usize; 2])) -> Option<Self> {
         let hardware = match path {
             Path::Shader => None,
-            Path::Hardware => Some(
-                gpu.2
-                    .held(Structures::empty(gpu.0, need.instances as usize))?,
-            ),
+            Path::Hardware => Some(gpu.2.held(Structures::empty(gpu.0, tops))?),
         };
         let buffers = need.sizes(path).map(|sized| storage(gpu.0, path, sized));
         Some(Self::over(gpu, buffers, (path, hardware)))
