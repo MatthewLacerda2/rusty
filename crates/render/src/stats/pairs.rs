@@ -11,7 +11,16 @@ const UI_RELAID: [&str; 7] = [
 ];
 
 impl RenderCounters {
-    pub fn pairs(&self) -> Vec<(&'static str, u64)> {
+    /// Every counter by the name `Debug.Stats` gives it.
+    pub fn pairs(&self) -> Vec<(&'static str, f64)> {
+        let whole = self.whole_pairs().into_iter();
+        let mut pairs: Vec<_> = whole.map(|(key, n)| (key, n as f64)).collect();
+        // In MiB and not rounded, so a small tree never reads `0`.
+        pairs.push(("ray_tree_mb", self.ray_tree_bytes as f64 / (1 << 20) as f64));
+        pairs
+    }
+
+    fn whole_pairs(&self) -> Vec<(&'static str, u64)> {
         let mut pairs = vec![
             ("draw_calls", self.draw_calls.into()),
             ("triangles", self.triangles),
@@ -77,7 +86,7 @@ impl RenderCounters {
         ]
     }
 
-    fn memory_pairs(&self) -> [(&'static str, u64); 12] {
+    fn memory_pairs(&self) -> [(&'static str, u64); 11] {
         [
             ("texture_bytes", self.texture_bytes),
             ("lightmap_bytes", self.lightmap_bytes),
@@ -85,7 +94,6 @@ impl RenderCounters {
             ("mesh_count", self.mesh_count.into()),
             ("mesh_bytes", self.mesh_bytes),
             ("cluster_pool_bytes", self.cluster_pool_bytes),
-            ("ray_tree_bytes", self.ray_tree_bytes),
             ("ray_tree_rebuilds", self.ray_tree_rebuilds.into()),
             ("ray_mesh_builds", self.ray_mesh_builds.into()),
             ("ray_moving_rebuilds", self.ray_moving_rebuilds.into()),

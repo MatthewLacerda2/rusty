@@ -790,7 +790,8 @@ first, so a number tuned there is first seen failing on the second, by whoever r
 - **A pull request that changes the renderer** (`crates/render/`, `engine/shaders/`,
   what a bake writes) gets the same run before it merges: CI's GPU tests run on
   lavapipe only, so the orchestrator runs `make test-gpu` on the operator's desktop
-  on its head merged with `main` (`make test-gpu PR=<n>`, one tree) and the `Gates` line names the adapter.
+  on its head merged with `main` (`make test-gpu PR=<n>`, one tree) and the `Gates` line names the adapter. When more
+  than one pull request waits for that run, they share it (`make test-gpu PRS="<a> <b>"`, below).
 
 **Concurrency is capped.** A `Renderer` is a device, the full pipeline set and shadow
 maps, and a software adapter (lavapipe) allocates all of that in system RAM shared with rustc — so
@@ -1655,7 +1656,7 @@ every binary's open makes them.
     (`total_reserved_bytes`: live allocations and their free space). The
     report names its source, and without one the row is absent and the report
     says so. Beside it, `gpu_allocated_mb` (what of those blocks live
-    allocations use, from the same report) and the
+    allocations use, from the same report), the same memory by what holds it, and the
     renderer's own resident bytes by kind, which follow the scene where `gpu_mb`
     does not: `gpu_texture_mb` (image textures by path, as many mip levels as
     streaming keeps: the bench streams as a window does, and
@@ -1664,6 +1665,20 @@ every binary's open makes them.
     array), `gpu_mesh_mb` (the mesh vertex and index buffers) and
     `gpu_cluster_pool_mb` (what the clustered meshes lease of the cluster pool),
     as of the last measured frame (`docs/api/Debug.md`, the `_bytes` keys);
+  - with `gpu_mb`: `gpu_held.<row>_mb`, the report's allocations summed by the label
+    the code gives each, in rows that add up to `gpu_allocated_mb` (the table is
+    `render::stats::holders`): `screen` (targets sized by the view, the volumetric fog's
+    froxels among them), `shadows` (shadow maps and the casters' buffers), `ray_tree`
+    (the traced scene's buffers and the maps a hit is shaded from: more than
+    `Debug.Stats` `ray_tree_mb`, the tree alone), `ray_structures` (the hardware's
+    acceleration structures with their build scratch and instance buffers),
+    `surface_cache` (all of it, its targets too), `textures`, `meshes`, `lightmaps`
+    (light probes and baked lamps too), `reflections`, `clusters`, `staging` (uploads
+    and read-backs) and `other`, every label the table does not place, an unlabelled
+    allocation included: give it a label, or the table an entry. These are whole
+    allocations, so they differ from the renderer's own rows above (the whole cluster
+    pool, not what is leased of it). `gpu_largest.<label>_mb` names the five labels
+    holding the most, allocations of one label summed;
   - `level_lights` and `level_lights_live` (apart from the frame counter `lights`,
     what a frame drew): the level's lights active in its hierarchy (the
     ambient light aside, which ignores modes), and of them those shaded live every
@@ -2017,6 +2032,20 @@ build beside timed legs spoils them. **The disk is checked** after the fetch and
 merge commit, before the checkout (so a wrong number, no network or a conflict costs
 nothing): the `dev` test build's figure (`space.NEEDS`) less what an unfinished run
 left built, refusing naming `make reclaim` and the largest trees.
+**When more than one pull request waits, they share a run**: `make test-gpu PRS="<a> <b>
+<c>" ADAPTER=<gpu>` puts `main` and each head, merged in the order given, on that one
+tree (`bench/gpu_share.py`); a head that conflicts is left out and named, and the run
+goes on. **Green** prints each pull request's `Done:` comment (its head, `main`'s commit,
+the others on the tree, the counts, that it was not run alone), and `POST=1` posts it
+where the head has not moved and the record owes a `Needs:` this run answers, in that
+line's words (`bench/gpu_done.py`): one naming `test-gpu`, no other `make` verb, this
+run's `FILTER` (or none, for the whole group) and, if it names an adapter, this one. A
+software adapter answers nothing. **Red** posts nothing: only the failed tests run again,
+on `main` and on each pull request merged with `main` alone, and each is named as `main`'s
+(nobody's), one pull request's, or failing only together. Each of those runs rebuilds what
+differs, its output in the tree's `target/test-gpu-<leg>.log`, and the build is kept for a
+re-run of any pull request that was on the tree. The lock and the disk check are those of
+one.
 `make reclaim` works on a full disk: it judges without a git write, deletes the
 build output of the trees it removes before any git command that writes, and says a
 git write refused for lack of space as a full disk, naming the largest trees.

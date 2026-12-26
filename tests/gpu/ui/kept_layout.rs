@@ -91,7 +91,7 @@ fn gpu_a_game_hud_lays_out_only_when_a_sized_text_changes() {
         let key = format!("ui_relaid_{reason}");
         assert_eq!(
             named(&key),
-            Some(1),
+            Some(1.0),
             "frame {frame}: {key} ({:?})",
             c.ui_relaid
         );

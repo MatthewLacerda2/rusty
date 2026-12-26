@@ -8,6 +8,7 @@ use crate::draw::uniforms::material_data;
 use crate::passes::shadows::Cutout;
 use crate::MaterialData;
 use rusty_components::MaterialAsset;
+use rusty_scene::revision::Revision;
 use rusty_scene::SceneId;
 
 impl Slotted for MaterialData {
@@ -51,6 +52,8 @@ pub(crate) struct MaterialRecords {
     classes: Classes,
     named: BTreeMap<SceneId, BTreeMap<String, Slots>>,
     unnamed: BTreeMap<SceneId, Slots>,
+    /// Moves when a record takes or leaves a slot, not when one is written.
+    layout: Revision,
 }
 
 impl MaterialRecords {
@@ -69,8 +72,11 @@ impl MaterialRecords {
             }
             None => self.unnamed.entry(scene).or_default(),
         };
-        let table = &mut self.table;
-        let slot = *slots[variant.at()].get_or_insert_with(|| table.alloc());
+        let (table, layout) = (&mut self.table, &mut self.layout);
+        let slot = *slots[variant.at()].get_or_insert_with(|| {
+            *layout = Revision::default();
+            table.alloc()
+        });
         self.write(slot, data);
         slot
     }
@@ -84,6 +90,10 @@ impl MaterialRecords {
         self.classes.rep(slot)
     }
 
+    pub(crate) fn layout(&self) -> Revision {
+        self.layout
+    }
+
     pub(crate) fn table(&self) -> &SlotTable<MaterialData> {
         &self.table
     }
@@ -95,6 +105,7 @@ impl MaterialRecords {
     fn free(&mut self, slot: u32) {
         self.classes.clear(slot);
         self.table.release(slot);
+        self.layout = Revision::default();
     }
 
     pub(crate) fn variants_of(&self, scene: SceneId, name: &str) -> Vec<(Variant, u32)> {

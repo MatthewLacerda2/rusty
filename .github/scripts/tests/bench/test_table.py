@@ -61,6 +61,15 @@ class Table(unittest.TestCase):
         self.assertEqual(gpu[2], "-50.0% (floor unknown)")
         self.assertIn("unknown", gpu[3])
 
+    def test_a_bar_in_a_row_name_stays_in_its_cell(self):
+        root = Path(tempfile.mkdtemp())
+        name = "gpu_largest.Mesh Vertices (gltf|a.glb)_mb"
+        legs = tuple(leg(root, n, {name: 8.0}) for n in ("main", "pr", "main-again"))
+        line = table.scene_table("levels/a", legs).splitlines()
+        line = next(x for x in line if x.startswith("| gpu_largest."))
+        self.assertIn("gltf\\|a.glb", line)
+        self.assertEqual(line.count("|") - line.count("\\|"), 6, "five cells")
+
     def rows_of(self, legs):
         self.legs = legs
         return self.rows()

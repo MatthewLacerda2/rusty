@@ -51,7 +51,7 @@ Harness.Step(1)
 Harness.Render()
 local s = Debug.Stats{ window = 1 }
 Harness.Expect(s.ray_tree_rebuilds.last == 0, "a frame after the first rebuilds no ray tree")
-Harness.Expect(s.ray_tree_bytes.last > 0, "the mirror traces a ray tree")
+Harness.Expect(s.ray_tree_mb.last > 0, "the mirror traces a ray tree")
 Harness.Expect(s.ssr_ray_texels.last > 0, "the room's volume traces SSR rays")
 
 -- The one sun, over the open-roofed rooms, leaves this closed room as it was.
