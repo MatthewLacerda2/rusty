@@ -84,6 +84,8 @@ pub struct EmitterRuntime {
     pub pending: Vec<SubEmitEvent>,
     pub anchor: Option<EmitterFrame>,
     pub base: Option<EmitterFrame>,
+    pub frame: Option<EmitterFrame>,
+    pub time: f64,
     /// Bumped by a tick, emit, clear or scripted write; a script's write checks the one its read
     /// recorded. The sim never reads it.
     pub revision: u64,
@@ -101,6 +103,8 @@ impl Default for EmitterRuntime {
             pending: Vec::new(),
             anchor: None,
             base: None,
+            frame: None,
+            time: 0.0,
             revision: 0,
         }
     }
@@ -144,6 +148,7 @@ impl super::ParticleEmitterComponent {
             sub_emitters,
             seed,
             render,
+            forces,
         )
     }
 }

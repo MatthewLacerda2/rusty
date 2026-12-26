@@ -2,6 +2,7 @@
 //! sub-emitters, driven through the real play loop (`GameWorld::tick`).
 
 mod api;
+mod forces;
 mod replay;
 mod sub_emitters;
 

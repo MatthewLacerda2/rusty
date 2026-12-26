@@ -32,6 +32,10 @@ actually spawned (the `max_particles` cap may swallow some).
 | `Particles.SetTexture` | `(id, path?)` | — (a project-relative image; `nil` or `""` goes back to the default soft disc) |
 | `Particles.GetTexture` | `(id)` | the sprite's image path, or `nil` (the default sprite, or no emitter) |
 | `Particles.SetFlipbook` | `(id, columns, rows, opts?)` | — |
+| `Particles.SetNoise` | `(id, strength, opts?)` | — (curl noise; `opts`: `frequency` ≥ 0, `scroll_speed`, `octaves` 1 to 3; *Forces*) |
+| `Particles.SetForce` | `(id, x, y, z)` | — (a constant acceleration; *Forces*) |
+| `Particles.SetVortex` | `(id, strength, opts?)` | — (`opts`: `pull`, and the axis as `x`, `y`, `z`; *Forces*) |
+| `Particles.SetAttract` | `(id, strength, opts?)` | — (`opts`: the point as `x`, `y`, `z`, and `radius` ≥ 0; *Forces*) |
 | `Particles.SetSoft` | `(id, distance)` | — (world units, clamped ≥ 0; 0 = off) |
 | `Particles.SetLit` | `(id, lit)` | — |
 | `Particles.SetReactive` | `(id, name)` | — (`"Auto"`, `"Off"` or `"Full"`, any case; an unknown name is an error): the sprites' reactivity under TAA (`Graphics.md` → *TAA*, #1845); `Auto`, the default, from their alpha (Alpha) or what they add (Additive). Mesh particles take their material's |
@@ -102,8 +106,8 @@ rebuilt, sorted or uploaded per camera. Births still happen on the CPU, through
 the same seeded path, so `Emit`/`Burst` return exact counts, every shape and
 start range works as on `"Cpu"`, and `GetCount` and the `max_particles` cap are
 exact and deterministic (each particle's lifetime is known at birth: no readback).
-Each sim tick moves the particles one step of that tick's `dt` (gravity, the drag
-and rotation-speed curves, velocity, age), so the same run draws the same
+Each sim tick moves the particles one step of that tick's `dt` (gravity, the
+forces, the drag and rotation-speed curves, velocity, age), so the same run draws the same
 particles on one GPU whatever the frame rate; across GPUs the floats may differ,
 which only the picture sees. Both simulation spaces work. A `Gpu` emitter's
 particles are **visual only**; what it does not do:
@@ -148,6 +152,39 @@ Particles.SetSimulation(smoke, "Gpu")
 Component.Set(smoke, "Particles", { max_particles = 100000 })
 Particles.SetLifetime(smoke, 2)
 Particles.SetRate(smoke, 50000) -- 100k live at a 2 s lifetime
+```
+
+**Forces.** Four, all off by default (a strength of 0), on `"Cpu"` and `"Gpu"`
+alike; each adds an acceleration (units/s²) on top of gravity, before drag:
+
+- **Noise** (Unity's *Noise*, Niagara's *Curl Noise Force*): swirls that never
+  bunch particles up. `strength` scales it, `frequency` is noise cells per unit
+  (default 1), `scroll_speed` is cells per second the field moves through, so it
+  churns in place, and `octaves` (1 to 3) adds finer, weaker swirls. It is
+  sampled at the particle's position in the emitter's **simulation space** (a
+  `Local` emitter carries its swirls with it) at the emitter's running time.
+- **Force over life** (Unity's *Force over Lifetime*): a constant acceleration,
+  scaled by a curve over each particle's life (authored; empty is 1). No
+  scene-wide wind exists: give an effect that needs one this force.
+- **Vortex**: `strength` around an axis through the emitter (right-handed about
+  `axis`, default up; negative turns the other way), and `pull` toward the axis.
+- **Attraction**: `strength` toward a point, fading linearly to nothing at
+  `radius` from it (default 5; negative strength repels; radius 0 is off).
+
+The force, the axis and the point are in the **emitter's own space**, as its
+shape and direction are (an unrotated, unscaled emitter's are world directions
+and offsets from it). Every verb keeps the parts of that force it is not given.
+`Component.Set(e, "Particles", { forces = { noise = { strength = 2 } } })` and
+the inspector write the same fields, and the force curve with them
+(`forces.force.over_life`). The `"Gpu"` renderer places a force by where the
+emitter stands when it draws, and the one-jump it takes over ticks older than
+the last 256 (*Simulation*) ignores all four.
+
+```lua with=smoke
+Particles.SetNoise(smoke, 1.5, { frequency = 0.8, scroll_speed = 0.3, octaves = 2 })
+Particles.SetForce(smoke, 0.4, 0.8, 0)
+Particles.SetVortex(smoke, 2, { pull = 0.5 })
+Particles.SetAttract(smoke, 3, { y = 2, radius = 4 })
 ```
 
 **Sub-emitters.** `trigger` is `"birth"`, `"death"` or `"collision"`; `target` is

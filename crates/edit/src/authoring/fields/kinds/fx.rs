@@ -80,6 +80,7 @@ inspect! {
         }),
         op!("seed", fx::set_seed),
         with!("render", |p, v: ParticleRender| set_render(p, v)),
+        op!("forces", fx::set_forces),
     ], draft fx::draft, fx::commit;
     AudioSourceComponent => audio, audio_mut, &[
         op!("clip", audio::set_clip),

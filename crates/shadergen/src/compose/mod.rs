@@ -28,6 +28,7 @@ pub const MODULES: &[&str] = &[
     "hiz/hidden.wgsl",
     "hiz/scan.wgsl",
     "reactive.wgsl",
+    "particles/forces.wgsl",
     "particles/gpu.wgsl",
     "lighting/sh.wgsl",
     "color/srgb.wgsl",

@@ -85,6 +85,7 @@ fn simulate_emitter(
         emitter.runtime.gpu.step(dt);
     } else {
         integrate_and_collide(emitter, dt, physics);
+        emitter.runtime.time += f64::from(dt);
     }
 }
 
@@ -118,6 +119,9 @@ fn integrate_and_collide(emitter: &mut ParticleEmitterComponent, dt: f32, physic
     let (gravity, response) = (emitter.gravity, emitter.collision);
     let (bounciness, subs) = (emitter.bounciness, emitter.sub_emitters);
     let (drag, spin) = (&emitter.drag, &emitter.rotation_speed);
+    let field = emitter.force_field();
+    let force_over_life = &emitter.forces.force.over_life;
+    let time = emitter.runtime.time as f32;
     let phys = physics.borrow();
     let runtime = &mut emitter.runtime;
     let pending = &mut runtime.pending;
@@ -133,7 +137,14 @@ fn integrate_and_collide(emitter: &mut ParticleEmitterComponent, dt: f32, physic
 
     runtime.particles.retain_mut(|p| {
         let t = p.life_t();
-        p.velocity += gravity * dt;
+        // The branch keeps an emitter with no force stepping bit for bit as before.
+        match &field {
+            Some(f) => {
+                let scale = force_over_life.evaluate(t);
+                p.velocity += (gravity + f.acceleration(p.position, scale, time)) * dt;
+            }
+            None => p.velocity += gravity * dt,
+        }
         p.velocity *= (1.0 - drag.evaluate(t) * dt).max(0.0);
         p.rotation += spin.evaluate(t).to_radians() * dt;
         let mut step = p.velocity * dt;

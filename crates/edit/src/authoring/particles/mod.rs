@@ -1,6 +1,8 @@
+mod forces;
 mod render;
 mod simulation;
 
+pub use forces::*;
 pub use render::*;
 use simulation::Dishonoured;
 pub use simulation::{commit, draft, gpu_warnings, set_simulation, switch_simulation};
