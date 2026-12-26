@@ -19,7 +19,7 @@ use std::time::Duration;
 use rusty_test_support::near_budget;
 
 /// CPU budget of one game's `game --test`, in yardsticks. `grove`, the heaviest, reads 504 in a
-/// 4-vCPU container and `lab` 265; a slower machine reads up to 1.6 times that. Past 90% a game
+/// 4-vCPU container and `lab` 470; a slower machine reads up to 1.6 times that. Past 90% a game
 /// warns (`docs/testing.md`, *Test games*, says how to re-measure).
 const BUDGET: f64 = 1000.0;
 

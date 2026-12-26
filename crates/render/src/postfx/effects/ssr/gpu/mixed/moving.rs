@@ -58,6 +58,23 @@ fn gpu_mixed_reflects_a_moving_cube_where_it_is_unless_trace_dynamic_objects_is_
     assert!(hidden < 0.02, "hidden, it is not hit: {hidden}");
 }
 
+/// The surface cache, whose rays always hit it, puts it in the tree they share.
+#[test]
+fn gpu_mixed_leaves_a_moving_cube_out_while_the_surface_cache_traces_it() {
+    let Some(mut r) = super::super::fixture::renderer() else {
+        return;
+    };
+    let scene = room(MIRROR, false, |v| {
+        statics_only(v);
+        v.surface_cache.active = true;
+        v.surface_cache.intensity = 0.0;
+    });
+    let share = red_share(&shot(&mut r, &scene));
+    let held = &r.retained.scene(scene.id()).unwrap().rays;
+    assert_eq!(held.moving_count(), 1, "the cache's rays hit it");
+    assert!(share < 0.02, "its switch off, SSR leaves it out: {share}");
+}
+
 #[test]
 fn gpu_mixed_shades_a_moving_hit_as_a_static_one() {
     let Some(mut r) = super::super::fixture::renderer() else {

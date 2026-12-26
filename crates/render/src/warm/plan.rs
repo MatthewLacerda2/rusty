@@ -85,7 +85,7 @@ pub(super) fn items(data: &SceneData) -> Vec<Item> {
 pub(super) fn joins_traced(items: &mut Vec<Item>, data: &SceneData) {
     let planned = |i: &Item| matches!(i, Item::RayMesh(_) | Item::RayShape(_));
     if !items.iter().any(planned) {
-        items.extend(hit_meshes(data, false));
+        items.extend(hit_meshes(data, true));
     }
 }
 
@@ -134,18 +134,19 @@ fn sprite_textures(e: &Entity) -> Vec<MapRef> {
     all.flatten().cloned().collect()
 }
 
-/// Rigid moving ones too when SSR traces, unless every such volume's own `Custom` values leave
-/// them out (the running preset is not known here).
+/// Rigid moving ones too, unless SSR alone traces and each such volume's `Custom` values
+/// leave them out (the running preset is not known here).
 fn ray_meshes(data: &SceneData) -> Vec<Item> {
     let volumes = || (data.entities.iter()).filter_map(|e| e.post_processing.as_ref());
     let tracing: Vec<&Ssr> = (volumes().map(|v| &v.ssr))
         .filter(|s| s.active && s.tracing == SsrTracing::Mixed)
         .collect();
-    if tracing.is_empty() && !volumes().any(|v| v.surface_cache.active) {
+    let caches = volumes().any(|v| v.surface_cache.active);
+    if tracing.is_empty() && !caches {
         return Vec::new();
     }
-    let moving =
-        (tracing.iter()).any(|s| s.quality != EffectQuality::Custom || s.trace_dynamic_objects);
+    let hits = |s: &&Ssr| s.quality != EffectQuality::Custom || s.trace_dynamic_objects;
+    let moving = caches || tracing.iter().any(hits);
     hit_meshes(data, moving)
 }
 
