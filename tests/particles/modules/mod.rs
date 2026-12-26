@@ -6,6 +6,7 @@ mod forces;
 mod lights;
 #[cfg(feature = "dev")]
 mod lights_lifecycle;
+mod mesh;
 mod replay;
 mod sub_emitters;
 

@@ -102,7 +102,12 @@ pub fn set_shape(p: &mut ParticleEmitterComponent, shape: EmitShape) {
         EmitShape::Circle { radius } => EmitShape::Circle {
             radius: non_negative(radius),
         },
+        EmitShape::Mesh { target, external } => EmitShape::Mesh {
+            target,
+            external: external || target.is_some(),
+        },
     };
+    simulation::forget_surface(p);
 }
 
 pub fn set_emit_from(p: &mut ParticleEmitterComponent, from: EmitFrom) {

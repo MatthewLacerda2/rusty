@@ -21,9 +21,15 @@ impl ShadowRenderer {
         let tiles = std::mem::take(&mut self.atlas.frame_tiles);
         let bake = self.bake_static_tiles(encoder, frame, &tiles);
         if !tiles.is_empty() {
-            let pvs = &frame.objects.occlusion;
-            let volumes: Vec<LightVolume> = tiles.iter().map(|t| volume(pvs, t)).collect();
-            let batches = self.prepare_casters(frame, lod, Sweep::AtlasDynamic, &volumes);
+            // With nothing casting per frame, no tile has a batch to find.
+            let batches = match frame.objects.any_per_frame_caster() {
+                true => {
+                    let pvs = &frame.objects.occlusion;
+                    let volumes: Vec<LightVolume> = tiles.iter().map(|t| volume(pvs, t)).collect();
+                    self.prepare_casters(frame, lod, Sweep::AtlasDynamic, &volumes)
+                }
+                false => tiles.iter().map(|_| Vec::new()).collect(),
+            };
             let scene = frame.statics;
             let clean = &self.atlas.clean_tiles;
             let fresh = self.atlas.fresh;

@@ -1,5 +1,5 @@
 -- Hot motes over a bare floor, each carrying a point light (`--param lights=` how many, 0 none).
-local Embers = { x = 210, shot = 120, emitters = { "Motes" } }
+local Embers = { x = 240, shot = 120, emitters = { "Motes" } }
 
 function Embers.build(kit)
     local motes = kit.emitter("Motes", Embers.x, 0.45, 0, {
