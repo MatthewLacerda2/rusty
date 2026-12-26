@@ -6,7 +6,7 @@ use crate::inspector::components::card::remove_component;
 use egui_phosphor::regular as icon;
 use rusty_edit::authoring::ComponentKind;
 
-use super::look::{blend_row, color_row, drag_row, gradient_editor, vec2_edit};
+use super::look::{blend_row, color_row, drag_row, effects_rows, gradient_editor};
 use super::{combo, vec4_row};
 use crate::inspector::components::card::component_card;
 use rusty_components::{ShapeComponent, ShapeCorner, ShapeKind};
@@ -30,7 +30,7 @@ pub fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) {
         changed |= drag_row(ui, "Border:", &mut edit.border_width, 0.1);
         changed |= color_row(ui, "Border Color:", &mut edit.border_color);
         ui.separator();
-        changed |= draw_effects(ui, &mut edit);
+        changed |= effects_rows(ui, &mut edit.shadow, &mut edit.glow);
         changed |= blend_row(ui, &mut edit.blend);
         changed |= ui
             .checkbox(&mut edit.raycast_target, "Raycast Target")
@@ -72,17 +72,6 @@ fn draw_kind(ui: &mut egui::Ui, s: &mut ShapeComponent) -> bool {
             changed |= drag_row(ui, "Gap:", &mut s.gap, 0.5);
         }
     }
-    changed
-}
-
-/// Shadow and glow.
-fn draw_effects(ui: &mut egui::Ui, s: &mut ShapeComponent) -> bool {
-    let mut changed = vec2_edit(ui, "Shadow Offset:", &mut s.shadow.offset, 0.5);
-    changed |= drag_row(ui, "Shadow Blur:", &mut s.shadow.blur, 0.1);
-    changed |= color_row(ui, "Shadow Color:", &mut s.shadow.color);
-    changed |= drag_row(ui, "Glow Size:", &mut s.glow.size, 0.1);
-    changed |= drag_row(ui, "Glow Intensity:", &mut s.glow.intensity, 0.05);
-    changed |= color_row(ui, "Glow Color:", &mut s.glow.color);
     changed
 }
 

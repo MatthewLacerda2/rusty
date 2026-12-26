@@ -1,6 +1,7 @@
 pub(crate) mod backdrop;
 pub(crate) mod blur;
 pub(crate) mod mask;
+pub(crate) mod outline;
 
 use crate::gpu::ops::CountedDevice as _;
 use std::collections::{HashMap, HashSet};
@@ -71,7 +72,9 @@ pub(crate) struct UiEffects {
     slots: Vec<(u32, u32)>,
     pub(crate) masks: mask::gpu::MaskTargets,
     pub(crate) blur: Option<blur::BlurTargets>,
+    pub(crate) outlines: outline::gpu::Outlines,
     pub(crate) mask_passes: u32,
+    pub(crate) outline_passes: u32,
     pub(crate) blur_passes: u32,
 }
 

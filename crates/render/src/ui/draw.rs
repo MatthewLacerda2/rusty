@@ -70,6 +70,8 @@ impl Renderer {
         self.upload_batch_uniforms(&mut view.ui);
         self.lap("ui.uniforms");
         self.render_masks(commands.encoder(), view);
+        self.blur_outlines(commands.encoder(), &mut view.ui);
+        self.lap("ui.outlines");
     }
 
     pub(crate) fn draw_ui(&mut self, commands: &mut Commands, view: &mut RenderView) {
@@ -126,7 +128,11 @@ impl Renderer {
                     if !ui.bind_batch(&mut pass, at, UiPass::Screen(format), &mut bound) {
                         continue;
                     }
-                    pass.set_bind_group(SOURCE_GROUP, ui.source_group(&batch.source), &[]);
+                    pass.set_bind_group(
+                        SOURCE_GROUP,
+                        ui.source_group(&cache.effects, &batch.source),
+                        &[],
+                    );
                     let slot = cache.effects.batch_offset(i, b);
                     pass.set_bind_group(
                         BATCH_GROUP,

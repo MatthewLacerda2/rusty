@@ -1,7 +1,23 @@
-use glam::Vec2;
+use glam::{Vec2, Vec4};
 
-use rusty_components::{UiGradient, MAX_GRADIENT_STOPS};
-use rusty_scene::rules::sanitize::{finite, unit_color, MIN_EXTENT};
+use rusty_components::{ShapeGlow, ShapeShadow, UiGradient, MAX_GRADIENT_STOPS};
+use rusty_scene::rules::sanitize::{finite, finite2, non_negative, unit_color, MIN_EXTENT};
+
+pub fn shadow(offset: Vec2, blur: f32, color: Vec4) -> ShapeShadow {
+    ShapeShadow {
+        offset: finite2(offset),
+        blur: non_negative(blur),
+        color: unit_color(color),
+    }
+}
+
+pub fn glow(size: f32, intensity: f32, color: Vec4) -> ShapeGlow {
+    ShapeGlow {
+        size: non_negative(size),
+        intensity: non_negative(intensity),
+        color: unit_color(color),
+    }
+}
 
 pub fn sanitize_gradient(mut g: UiGradient) -> Option<UiGradient> {
     g.stops.truncate(MAX_GRADIENT_STOPS);
@@ -22,7 +38,6 @@ pub fn sanitize_gradient(mut g: UiGradient) -> Option<UiGradient> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::Vec4;
     use rusty_components::GradientStop;
 
     fn stop(t: f32) -> GradientStop {
