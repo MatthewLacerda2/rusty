@@ -49,12 +49,14 @@ fn finite3(v: Vec3) -> Vec3 {
 }
 
 impl ForceField {
-    /// `home` is the emitter's frame in the stored space. `None` when all are off, so such an
+    /// `home` is the emitter's frame in the stored space, `shifted` what origin shifts added to
+    /// it (a `World` emitter's noise takes it back out). `None` when all are off, so such an
     /// emitter steps bit for bit as before. Scene files are unchecked: made safe here too.
     pub fn new(
         forces: &ParticleForces,
         space: SimulationSpace,
         home: EmitterFrame,
+        shifted: Vec3,
     ) -> Option<Self> {
         let ParticleForces {
             noise,
@@ -86,7 +88,7 @@ impl ForceField {
         let (to_sim, from_sim) = if local && inverse.is_finite() {
             (inverse, home.matrix)
         } else {
-            (Mat4::IDENTITY, Mat4::IDENTITY)
+            (Mat4::from_translation(-shifted), Mat4::IDENTITY)
         };
         Some(Self {
             to_sim,

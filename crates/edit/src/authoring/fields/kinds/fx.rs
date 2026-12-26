@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::super::table::{inspect, op, ro, with};
+use super::super::table::{effect, inspect, op, ro, with};
 use crate::authoring::particles as fx;
 use crate::authoring::{
     animator, audio::reverb_zone as reverb, audio::source as audio, ribbon, ribbon::line,
@@ -8,7 +8,8 @@ use crate::authoring::{
 };
 use rusty_components::{
     AnimatorComponent, AudioSourceComponent, LineComponent, ParticleEmitterComponent,
-    ParticleRender, ReverbZoneComponent, RibbonStyle, SubEmitTrigger, SubEmitters, TrailComponent,
+    ParticleForces, ParticleRender, ReverbZoneComponent, RibbonStyle, SubEmitTrigger, SubEmitters,
+    TrailComponent,
 };
 
 const PLAYBACK: &str =
@@ -80,7 +81,7 @@ inspect! {
         }),
         op!("seed", fx::set_seed),
         with!("render", |p, v: ParticleRender| set_render(p, v)),
-        op!("forces", fx::set_forces),
+        effect!(forces, |p, v: ParticleForces| fx::set_forces(p, v)),
     ], draft fx::draft, fx::commit;
     AudioSourceComponent => audio, audio_mut, &[
         op!("clip", audio::set_clip),

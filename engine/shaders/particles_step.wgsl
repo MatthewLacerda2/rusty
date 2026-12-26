@@ -1,8 +1,8 @@
 // A GPU emitter's update. Each step in the uploaded window takes its own `dt`, so on one adapter a
-// run draws the same particles whatever the frame rate; older steps are one closed-form `jump`. A
-// step is `app::systems::particles::integrate_and_collide` minus collision (the forces are
-// `particles/forces.wgsl`, and `jump` leaves them out); its CPU twin, which
-// changes with it, is `render::passes::particles::gpu::twin`.
+// run draws the same particles whatever the frame rate, save a moving `World` emitter's placed
+// forces; older steps are one closed-form `jump`. A step is
+// `app::systems::particles::integrate_and_collide` minus collision (`jump` leaves the forces
+// out); its CPU twin, which changes with it, is `render::passes::particles::gpu::twin`.
 #import particles::gpu::{GpuParticle, GpuBirth, EMPTY, gpu_emitter, life_t, lut_at}
 #import particles::forces::force_at
 

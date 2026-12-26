@@ -197,6 +197,7 @@ impl ParticleEmitterComponent {
             &self.forces,
             self.simulation_space,
             home.unwrap_or(EmitterFrame::IDENTITY),
+            self.runtime.shifted,
         )
     }
 

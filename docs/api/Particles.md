@@ -109,7 +109,10 @@ exact and deterministic (each particle's lifetime is known at birth: no readback
 Each sim tick moves the particles one step of that tick's `dt` (gravity, the
 forces, the drag and rotation-speed curves, velocity, age), so the same run draws the same
 particles on one GPU whatever the frame rate; across GPUs the floats may differ,
-which only the picture sees. Both simulation spaces work. A `Gpu` emitter's
+which only the picture sees. One exception: a `"World"` emitter with a force over
+life, a vortex or an attraction (*Forces*) that moves or turns. Its ticks are
+moved when a frame draws them, all with the force placed where the emitter stands
+then, so its trail's shape follows the frame rate. Both simulation spaces work. A `Gpu` emitter's
 particles are **visual only**; what it does not do:
 
 - collide: a `Die` or `Bounce` collision response behaves as `None` (a warning
@@ -162,7 +165,9 @@ alike; each adds an acceleration (units/s²) on top of gravity, before drag:
   (default 1), `scroll_speed` is cells per second the field moves through, so it
   churns in place, and `octaves` (1 to 3) adds finer, weaker swirls. It is
   sampled at the particle's position in the emitter's **simulation space** (a
-  `Local` emitter carries its swirls with it) at the emitter's running time.
+  `Local` emitter carries its swirls with it) at the emitter's running time. A
+  floating-origin shift does not move a `World` emitter's swirls against its
+  particles.
 - **Force over life** (Unity's *Force over Lifetime*): a constant acceleration,
   scaled by a curve over each particle's life (authored; empty is 1). No
   scene-wide wind exists: give an effect that needs one this force.
@@ -176,7 +181,8 @@ shape and direction are (an unrotated, unscaled emitter's are world directions
 and offsets from it). Every verb keeps the parts of that force it is not given.
 `Component.Set(e, "Particles", { forces = { noise = { strength = 2 } } })` and
 the inspector write the same fields, and the force curve with them
-(`forces.force.over_life`). The `"Gpu"` renderer places a force by where the
+(`forces.force.over_life`); `Component.Set` keeps what its table leaves out too,
+and a misspelled key is an error. The `"Gpu"` renderer places a force by where the
 emitter stands when it draws, and the one-jump it takes over ticks older than
 the last 256 (*Simulation*) ignores all four.
 

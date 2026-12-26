@@ -23,8 +23,8 @@ struct GpuForces {
 const ON_AXIS: f32 = 1e-6;
 const NOISE_MAX_COORD: f32 = 1e9;
 
-// Three independent values in [-1, 1] for a lattice corner (PCG3D).
-fn corner(cell: vec3<i32>) -> vec3<f32> {
+// Three gradients for a lattice corner, one per column, components in [-1, 1] (PCG3D).
+fn corner(cell: vec3<i32>) -> mat3x3<f32> {
     var v = bitcast<vec3<u32>>(cell) * 1664525u + vec3<u32>(1013904223u);
     v.x = v.x + v.y * v.z;
     v.y = v.y + v.z * v.x;
@@ -33,10 +33,16 @@ fn corner(cell: vec3<i32>) -> vec3<f32> {
     v.x = v.x + v.y * v.z;
     v.y = v.y + v.z * v.x;
     v.z = v.z + v.x * v.y;
-    return vec3<f32>(v >> vec3<u32>(8u)) * (2.0 / 16777215.0) - vec3<f32>(1.0);
+    return mat3x3<f32>(gradient(v.x), gradient(v.y), gradient(v.z));
 }
 
-// The curl of the three-component value-noise potential at `q`.
+// Ten bits a component.
+fn gradient(h: u32) -> vec3<f32> {
+    let bits = (vec3<u32>(h) >> vec3<u32>(22u, 12u, 2u)) & vec3<u32>(1023u);
+    return vec3<f32>(bits) * (2.0 / 1023.0) - vec3<f32>(1.0);
+}
+
+// The curl of the three-component gradient-noise potential at `q`.
 fn curl_at(q: vec3<f32>) -> vec3<f32> {
     let low = floor(q);
     let f = q - low;
@@ -48,13 +54,16 @@ fn curl_at(q: vec3<f32>) -> vec3<f32> {
     var dz = vec3<f32>(0.0);
     for (var i = 0; i < 8; i = i + 1) {
         let at = vec3<i32>(i & 1, (i >> 1u) & 1, (i >> 2u) & 1);
-        let value = corner(cell + at);
+        // Column `n` is potential `n`'s slope along one axis.
+        let slopes = transpose(corner(cell + at));
+        let value = slopes * (f - vec3<f32>(at));
         let near = at == vec3<i32>(0);
         let w = select(u, vec3<f32>(1.0) - u, near);
         let dw = select(du, -du, near);
-        dx = dx + value * (dw.x * w.y * w.z);
-        dy = dy + value * (w.x * dw.y * w.z);
-        dz = dz + value * (w.x * w.y * dw.z);
+        let weight = w.x * w.y * w.z;
+        dx = dx + value * (dw.x * w.y * w.z) + slopes[0] * weight;
+        dy = dy + value * (w.x * dw.y * w.z) + slopes[1] * weight;
+        dz = dz + value * (w.x * w.y * dw.z) + slopes[2] * weight;
     }
     return vec3<f32>(dy.z - dz.y, dz.x - dx.z, dx.y - dy.x);
 }

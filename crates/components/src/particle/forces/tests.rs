@@ -4,7 +4,7 @@ use super::*;
 use crate::particle::{EmitterFrame, SimulationSpace};
 
 fn field(forces: &ParticleForces, space: SimulationSpace, home: EmitterFrame) -> ForceField {
-    ForceField::new(forces, space, home).expect("a force is on")
+    ForceField::new(forces, space, home, Vec3::ZERO).expect("a force is on")
 }
 
 fn world(forces: &ParticleForces) -> ForceField {
@@ -17,8 +17,10 @@ fn near(a: Vec3, b: Vec3) {
 
 #[test]
 fn no_force_is_no_field() {
-    let off =
-        |f: ParticleForces| ForceField::new(&f, SimulationSpace::World, EmitterFrame::IDENTITY);
+    let off = |f: ParticleForces| {
+        let home = EmitterFrame::IDENTITY;
+        ForceField::new(&f, SimulationSpace::World, home, Vec3::ZERO)
+    };
     assert_eq!(off(ParticleForces::default()), None);
     let mut inert = ParticleForces::default();
     inert.noise.frequency = 9.0;
@@ -149,5 +151,16 @@ fn far_out_and_broken_positions_read_no_noise() {
     let field = world(&noisy(3));
     for p in [Vec3::splat(3e9), Vec3::splat(f32::INFINITY), Vec3::NAN] {
         assert_eq!(field.acceleration(p, 1.0, 0.0), Vec3::ZERO, "{p}");
+    }
+}
+
+#[test]
+fn noise_pushes_a_particle_at_a_lattice_corner() {
+    for octaves in [1, 3] {
+        let field = world(&noisy(octaves));
+        for p in [Vec3::ZERO, Vec3::new(3.0, -2.0, 7.0)] {
+            let a = field.acceleration(p, 1.0, 0.0);
+            assert!(a.length() > 0.05, "{a} at {p}, {octaves} octaves");
+        }
     }
 }

@@ -1,5 +1,5 @@
 //! The forces half of a GPU emitter's record: `ForceField`, field for field as the
-//! `GpuForces` of `particles/gpu.wgsl`. Change both together.
+//! `GpuForces` of `particles/forces.wgsl`. Change both together.
 
 use rusty_components::ForceField;
 
