@@ -1877,6 +1877,25 @@ Each leg runs with an empty shader cache of its own (`__GL_SHADER_DISK_CACHE_PAT
 so a shared cache at its size cap cannot make one leg's first load compile pipelines the other
 cached: every leg's `load_cold_ms` compiles them all.
 
+**Several pull requests share their `main` legs.** `make bench-ab PRS="a b c"`, the
+other arguments as above and applied to every one, runs `main`, each head in the
+order given, then `main`: five legs for three, where three runs take nine. Past three
+a third `main` leg goes in the middle (`main a b main c d main`, an odd count putting
+the larger half first), and each pull request is read against the two `main` legs
+around it; the floor is still `main` against `main`, taken further apart, so it can
+only be wider. `STRESS=1`'s yard legs follow the same order. Each pull request has its
+own table at `out/bench/ab/pr-<n>/table.md`, its header naming the others that ran
+between its `main` legs; the shared legs run into `out/bench/ab/main-legs/` and each
+table's two are copied into its `pr-<n>/`. One `main` commit is fetched for all. A
+head that origin lacks, that conflicts, fails to build, is refused or whose leg fails
+costs only its own table (a failed head still gets one from the `main` legs, saying
+so); a failed `main` leg names the pull requests it leaves without a floor. The run
+exits 0 only when every pull request named got its table from every leg. All the trees
+are built before the first leg and the disk is checked for all of them: when they do
+not fit, each PR tree **this run made** is stripped to its binaries as it is built and
+removed after its last leg (`bench/room.py`); a tree that was there before is never
+touched. `PR=<n>` is `PRS="<n>"`; giving both is a usage error.
+
 **The PR's leg is its head with the measured `main` merged in** (locally, never
 pushed), so the legs differ by the PR's diff alone and a PR branched before a
 speed-up merged does not show it as a regression; a conflict refuses, saying to

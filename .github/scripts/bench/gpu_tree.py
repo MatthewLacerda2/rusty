@@ -79,17 +79,19 @@ def bench_refusal(root: Path) -> str | None:
 
 
 def beside_a_build(root: Path) -> list[tuple]:
-    """A live `BUILD=1`'s two builds, to fit on the disk beside this run's (`space.refusal`'s
-    shape), `[]` with none; raises when the two builds lack memory to run side by side."""
-    pr = refuse.built_pr(flock.holder(root / refuse.LOCK))
-    if pr is None:
+    """A live `BUILD=1`'s builds, to fit on the disk beside this run's (`space.refusal`'s
+    shape), `[]` with none; raises when the two runs lack memory to run side by side."""
+    prs = refuse.built_prs(flock.holder(root / refuse.LOCK))
+    if not prs:
         return []
     left = space.short_of_memory()
     if left is not None:
-        raise RuntimeError(f"refused: a `make bench-ab PR={pr} BUILD=1` is going and {space.gib(left)} of memory "
+        named = f"PR={prs[0]}" if len(prs) == 1 else f'PRS="{' '.join(map(str, prs))}"'
+        raise RuntimeError(f"refused: a `make bench-ab {named} BUILD=1` is going and {space.gib(left)} of memory "
                            f"is available, under the {space.gib(space.MEMORY)} the tests need beside it: "
                            f"run them after it")
-    return [(trees.path(root, name), "release", trees.BUILT) for name in (trees.MAIN_TREE, trees.pr_tree(pr))]
+    names = (trees.MAIN_TREE, *map(trees.pr_tree, prs))
+    return [(trees.path(root, name), "release", trees.BUILT) for name in names]
 
 
 def clean(tree: Path, git=trees.run) -> None:

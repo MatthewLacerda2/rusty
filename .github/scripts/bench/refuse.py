@@ -77,17 +77,16 @@ SLEEP = time.sleep
 BUILDS = "build"
 
 
-def build_mark(pid: int, pr: int) -> str:
-    """What the timed-run lock's file says while `pid`'s `BUILD=1` of PR `pr` holds it."""
-    return f"{pid} #{pr} {BUILDS}"
+def build_mark(pid: int, *prs: int) -> str:
+    """What the timed-run lock's file says while `pid`'s `BUILD=1` of `prs` holds it."""
+    return f"{pid} #{','.join(map(str, prs))} {BUILDS}"
 
 
-def built_pr(holder: str | None) -> int | None:
-    """The PR a `BUILD=1` holding the lock builds, `None` for any other holder or none."""
+def built_prs(holder: str | None) -> list[int]:
+    """The PRs a `BUILD=1` holding the lock builds, `[]` for any other holder or none."""
     words = (holder or "").split()
-    if len(words) != 3 or words[2] != BUILDS or not words[1][1:].isdigit():
-        return None
-    return int(words[1][1:])
+    named = words[1][1:].split(",") if len(words) == 3 and words[2] == BUILDS else []
+    return [int(pr) for pr in named] if all(pr.isdigit() for pr in named) else []
 
 
 def only_builds(holder: str) -> bool:
