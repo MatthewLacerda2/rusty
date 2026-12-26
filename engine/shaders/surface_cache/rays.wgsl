@@ -11,15 +11,14 @@
 #import surface_cache::cache::cache
 #import surface_cache::held::holds
 #import surface_cache::keep::{keep, patches}
-#import surface_cache::look::wall
-#import surface_cache::patch::{alive, IDLE, idles, offered, rays_of, untraced}
+#import surface_cache::look::walls_about
+#import surface_cache::patch::{alive, IDLE, idles, offered, rays_of}
 #import surface_cache::change::{change, change_glows, change_rest, Change, LIKE}
 #import surface_cache::glows::{aim, sought}
 #import surface_cache::lamps::lamp_light
 #import surface_cache::random::{chance, pcg}
 #import surface_cache::rings::{cell_size, ring_of}
 #import surface_cache::tint::{pack_tint, sum_of, unpack_tint}
-#import surface_cache::walls::{WAYS, with_wall}
 
 // Metres: past any level's far wall.
 const REACH: f32 = 10000.0;
@@ -129,13 +128,7 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     let off = RAY_OFFSET * f32(1u << ring_of(p.side));
     let origin = p.position + cache.origin.xyz + p.normal * off;
     let seed = seed_of(p.cell, p.side);
-    let first = untraced(p);
-    var walls = select(p.walls, vec4<u32>(0u), first);
-    for (var k = 0u; k < select(1u, WAYS, first); k++) {
-        let which = (frame + k) % WAYS;
-        walls = with_wall(walls, which, wall(p, origin, which));
-    }
-    patches[id.x].walls = walls;
+    patches[id.x].walls = walls_about(p, origin);
     let settled = sh1_irradiance(p.light, p.normal);
     let shown = settled.r + settled.g + settled.b;
     // Of it, what no quarter's brightest source nor small glow brings.

@@ -4,10 +4,9 @@
 
 #import surface_cache::cache::cache
 #import surface_cache::inherit::entries
-#import surface_cache::patch::{alive, belongs, CHAIN, kept, Patch, rays_of, untraced}
+#import surface_cache::patch::{alive, belongs, CHAIN, kept, looks, Patch, rays_of}
 #import surface_cache::rings::{entry_of, Key, NONE}
 #import surface_cache::seat::patches
-#import surface_cache::walls::WAYS
 
 // Age classes: frames unseen, from `UNSEEN` those only rays met.
 const CLASSES: u32 = 256u;
@@ -44,8 +43,8 @@ fn class_of(slot: u32) -> u32 {
     return age;
 }
 
-// The ray it traces again and the two that look for a wall are its too.
+// The ray it traces again and the two of each look for a wall are its too.
 fn traced(p: Patch) -> u32 {
     let rays = rays_of(p);
-    return select(rays + 1u + 2u * select(1u, WAYS, untraced(p)), 0u, rays == 0u);
+    return select(rays + 1u + 2u * looks(p), 0u, rays == 0u);
 }

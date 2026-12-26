@@ -3,9 +3,10 @@
 // The rays that find the walls about a patch (`walls.wgsl`).
 
 #import rt::trace::{hit_found, trace_closest}
-#import surface_cache::patch::Patch
+#import surface_cache::cache::cache
+#import surface_cache::patch::{looks, Patch, pause, untraced}
 #import surface_cache::rings::{cell_size, ring_of}
-#import surface_cache::walls::{along, WAYS_REACH}
+#import surface_cache::walls::{along, WAYS, WAYS_REACH, with_wall}
 
 // How steeply the look for walls rises off the surface, over its bumps.
 const RISE: f32 = 0.1;
@@ -24,4 +25,16 @@ fn wall(p: Patch, origin: vec3<f32>, k: u32) -> f32 {
         return long / max(end - back.t, 1e-4);
     }
     return select(0.0, long / hit.t, hit_found(hit));
+}
+
+// The walls about it as it now finds them: all of them at its first look.
+fn walls_about(p: Patch, origin: vec3<f32>) -> vec4<u32> {
+    let first = untraced(p);
+    var walls = select(p.walls, vec4<u32>(0u), first);
+    let step = cache.frame / pause(p);
+    for (var k = 0u; k < looks(p); k++) {
+        let which = (step + k) % WAYS;
+        walls = with_wall(walls, which, wall(p, origin, which));
+    }
+    return walls;
 }

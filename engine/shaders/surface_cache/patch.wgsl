@@ -6,7 +6,7 @@
 #import lighting::sh::sh1_irradiance
 #import surface_cache::cache::cache
 #import surface_cache::rings::{Key, SIDES}
-#import surface_cache::walls::UNTRACED
+#import surface_cache::walls::{UNTRACED, WAYS}
 
 struct Patch {
     position: vec3<f32>,
@@ -31,7 +31,7 @@ struct Patch {
     dimmer: vec2<u32>,
     // The last frame a ray landed on it.
     met: u32,
-    // What the small glows about it would bring, none hidden.
+    // What small glows would bring, none hidden.
     glows: f32,
     bounce: array<vec4<f32>, 3>,
     // As `light`'s, summed over channels.
@@ -51,7 +51,7 @@ struct Patch {
 };
 
 // Surfaces told apart in one side of a cell.
-const CHAIN: u32 = 3u;
+const CHAIN: u32 = 6u;
 
 // By slot: whether it was met, and where a ray of its own found no patch.
 struct Landed {
@@ -74,7 +74,7 @@ fn alive(p: Patch) -> bool {
     return kept(max(p.seen, p.met));
 }
 
-// Frames between an unseen patch's turns.
+// Frames between turns.
 const IDLE: u32 = 4u;
 
 fn idles(p: Patch) -> bool {
@@ -85,13 +85,26 @@ fn untraced(p: Patch) -> bool {
     return p.walls.x == UNTRACED;
 }
 
-// Less those traced again and those that look for walls.
+fn pause(p: Patch) -> u32 {
+    return select(IDLE, 2u, kept(p.seen));
+}
+
+fn turn_of(p: Patch) -> u32 {
+    return cache.frame + u32(p.cell.x + 2 * p.cell.y + 3 * p.cell.z);
+}
+
+// Of new directions.
 fn rays_of(p: Patch) -> u32 {
-    let turn = cache.frame + u32(p.cell.x + 2 * p.cell.y + 3 * p.cell.z);
-    if (idles(p) && turn % IDLE != 0u && !untraced(p)) {
+    if (idles(p) && turn_of(p) % IDLE != 0u && !untraced(p)) {
         return 0u;
     }
     return select(2u, cache.rays, kept(p.seen) && p.side < SIDES);
+}
+
+// Ways it looks along for walls: all at first, then one a turn.
+fn looks(p: Patch) -> u32 {
+    let due = turn_of(p) % pause(p) == 0u;
+    return select(u32(due), WAYS, untraced(p));
 }
 
 // An entry outlives its patch.
