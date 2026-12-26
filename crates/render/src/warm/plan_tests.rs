@@ -185,7 +185,7 @@ fn a_volume_tracing_rays_lists_its_static_and_rigid_moving_meshes_trees() {
     };
     assert_eq!(trees(off), [ids[0]], "the static box");
     let cache = |v: &mut PostProcessingComponent| v.surface_cache.active = true;
-    assert_eq!(trees(cache), [ids[0]], "the surface cache's hits");
+    assert_eq!(trees(cache), [ids[0], ids[2]], "the surface cache's hits");
 }
 
 #[test]

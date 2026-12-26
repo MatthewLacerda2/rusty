@@ -37,6 +37,7 @@ actually spawned (the `max_particles` cap may swallow some).
 | `Particles.SetVortex` | `(id, strength, opts?)` | — (`opts`: `pull`, and the axis as `x`, `y`, `z`; *Forces*) |
 | `Particles.SetAttract` | `(id, strength, opts?)` | — (`opts`: the point as `x`, `y`, `z`, and `radius` ≥ 0; *Forces*) |
 | `Particles.SetTrails` | `(id, ratio, opts?)` | — (`ratio` clamped to `[0, 1]`, 0 = off; `opts`: `time` ≥ 0, `min_vertex_distance` ≥ 0; *Trails*) |
+| `Particles.SetDepthCollision` | `(id, thickness)` | — (units, clamped ≥ 0; a `Gpu` emitter's *Collision*) |
 | `Particles.SetSoft` | `(id, distance)` | — (world units, clamped ≥ 0; 0 = off) |
 | `Particles.SetLit` | `(id, lit)` | — |
 | `Particles.SetReactive` | `(id, name)` | — (`"Auto"`, `"Off"` or `"Full"`, any case; an unknown name is an error): the sprites' reactivity under TAA (`Graphics.md` → *TAA*, #1845); `Auto`, the default, from their alpha (Alpha) or what they add (Additive). Mesh particles take their material's |
@@ -138,8 +139,8 @@ Particles.Burst(muzzle_flash) -- stays on the gun while the player turns
 ```
 
 **Simulation.** Niagara's per-emitter *sim target*. `"Cpu"` (the default): the
-sim moves the live particles, so they collide, fire every sub-emitter and a
-script reads and rewrites them; the right choice for gameplay particles. `"Gpu"`:
+sim moves the live particles, so they collide with the physics world, fire every
+sub-emitter and a script reads and rewrites them; the right choice for gameplay particles. `"Gpu"`:
 the renderer keeps the live particles in a GPU buffer, moves them in a compute
 pass and draws them straight from it, so one emitter holds 100,000 particles and
 more (a room of smoke, an explosion's debris, rain) with nothing per particle
@@ -156,8 +157,8 @@ moved when a frame draws them, all with the force placed where the emitter stand
 then, so its trail's shape follows the frame rate. Both simulation spaces work. A `Gpu` emitter's
 particles are **visual only**; what it does not do:
 
-- collide: a `Die` or `Bounce` collision response behaves as `None` (a warning
-  says so when one is set);
+- collide with the physics world: it collides with what the camera sees
+  (*Collision*);
 - fire the `death` or `collision` sub-emitter (warned too); the `birth` one
   fires, and a `Gpu` emitter can be any sub-emitter's target;
 - draw `"mesh"` particles: they draw as billboards (warned);
@@ -197,6 +198,40 @@ Particles.SetSimulation(smoke, "Gpu")
 Component.Set(smoke, "Particles", { max_particles = 100000 })
 Particles.SetLifetime(smoke, 2)
 Particles.SetRate(smoke, 50000) -- 100k live at a 2 s lifetime
+```
+
+**Collision.** `collision` (`"None"`, the default, `"Die"` or `"Bounce"`) and
+`bounciness` are set with `Component.Set` or in the inspector, on both targets. A
+`"Cpu"` emitter collides with the physics world, static and moving. A `"Gpu"` one
+collides with the **depth buffer** (Niagara's *Scene Depth* collision): the opaque
+surfaces the screen's base camera drew in the view's last frame, moving and
+skinned ones included, not glass, not other particles and not what an overlay
+camera draws.
+
+- A particle hits when a tick's step crosses a seen surface and ends within
+  `depth_collision.thickness` behind it (default 0.5). One already farther behind
+  passes on, so it does not jump to the front of a thin wall; one moving more
+  than the thickness past a surface in one tick goes through it.
+- What the camera does not see is not there: a particle off screen or behind
+  something falls on, and there is no collision in a view's first frame, or the
+  frame after a resize, a camera switch, `Camera.ResetHistory`, Play, Stop or a
+  scene load. A change of render scale and a floating-origin shift keep it.
+- A view keeps the depth only while a colliding `"Gpu"` emitter is in Play, emitting or
+  not. So one that starts when there was none (an impact burst spawned on a hit) has no
+  collision in the first frame that draws it, and a spark born just above a floor can end
+  that frame below it and fall through. A colliding emitter already in the scene avoids it.
+- `"Die"` stops drawing the particle, which `GetCount` still counts until its
+  lifetime ends: the sim never reads the GPU, so the count stays exact and the
+  same on every machine. The `death` and `collision` sub-emitters never fire.
+- The ticks a frame draws all test that frame's one depth, and the closed-form
+  jump past 256 ticks ignores collision (*Simulation*). So a colliding `"Gpu"`
+  emitter's picture follows the frame rate and the camera, and in a
+  `Harness` script it collides over the ticks a `Harness.Render` follows.
+
+```lua with=smoke
+Scene.AddComponent(smoke, "Particles")
+Component.Set(smoke, "Particles", { collision = "Bounce", bounciness = 0.4 })
+Particles.SetDepthCollision(smoke, 0.3)
 ```
 
 **Forces.** Four, all off by default (a strength of 0), on `"Cpu"` and `"Gpu"`

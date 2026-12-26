@@ -97,6 +97,11 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         ],
     ),
     stage(
+        "particle_depth",
+        particle_depth,
+        [&[SceneDepth], &[ParticleDepth], &[]],
+    ),
+    stage(
         "ssil_source",
         ssil_source,
         [&[SceneColor, SceneDepth], &[SsilSource, CameraUniform], &[]],

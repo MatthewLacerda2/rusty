@@ -6,6 +6,7 @@ use std::cell::Cell;
 use super::FrameCtx;
 use crate::draw::stack::StackPass;
 use crate::lod::LodSelection;
+use crate::passes::particles::gpu::depth::collides;
 use crate::postfx::effects::{ssr, surface_cache, taa};
 use crate::postfx::params::borrow_post_source;
 use crate::{build_camera_stack, RenderSwitch, RenderView, Renderer};
@@ -25,7 +26,7 @@ pub(super) fn assets(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx
 
 pub(super) fn reflection_probes(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
     // A realtime probe's capture shades with the cubes as the frame placed them: placing from the
-    // probe would move slots, the one being written among them.
+    // probe would move slots, even the one being written.
     if ctx.capture && !r.capture.static_only {
         return;
     }
@@ -33,7 +34,7 @@ pub(super) fn reflection_probes(r: &mut Renderer, _: &mut RenderView, ctx: &mut 
     r.update_reflection_probes(ctx.scene, ctx.camera.position);
 }
 
-/// A capture never refreshes one: it is one already, or a bake, which sees no realtime probe.
+/// A capture never refreshes one: it is one, or a bake.
 pub(super) fn realtime_probes(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
     if ctx.capture {
         return;
@@ -89,8 +90,14 @@ pub(super) fn decals(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
     r.upload_decals(ctx.scene);
 }
 
-pub(super) fn particles(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
-    r.step_gpu_particles(ctx.scene);
+pub(super) fn particles(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
+    if !ctx.capture {
+        let depth = r.take_particle_depth(view, ctx.scene, ctx.screen.base_id);
+        r.step_gpu_particles(ctx.scene, depth);
+    } else if !collides(ctx.scene) {
+        // With no depth, it must not spend a colliding emitter's ticks.
+        r.step_gpu_particles(ctx.scene, None);
+    }
     r.lap("prepare");
 }
 
@@ -107,11 +114,11 @@ pub(super) fn ray_tree(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameC
     let caches = surface_cache::wanted(post, graphics, scene.view_mode(base))
         .filter(|_| !view.has_forward_override());
     let mask = ctx.screen.cameras[0].culling_mask;
-    let movers = ssr::rays::hits_movers(post, graphics).then_some(mask);
+    let movers = (caches.is_some() || ssr::rays::hits_movers(post, graphics)).then_some(mask);
     let wanted = caches.is_some() || ssr::rays::traces(post, graphics, true);
     r.begin_ray_shade(scene, wanted, movers);
     let eye = ctx.screen.cameras[0].position;
-    r.begin_surface_cache(view, caches, (scene, base), eye);
+    r.begin_surface_cache(view, caches, (scene, base), (eye, mask));
     r.lap("setup");
 }
 
@@ -200,7 +207,7 @@ pub(super) fn capture_camera(r: &mut Renderer, view: &mut RenderView, ctx: &mut 
         editor_mode: false,
         full_post_fx: false,
         motion_frames: 1,
-        // A capture lights what it bakes, whatever any camera's mode.
+        // Lights what it bakes, whatever any camera's mode.
         view_mode: Default::default(),
         lod: Cell::default(),
     };

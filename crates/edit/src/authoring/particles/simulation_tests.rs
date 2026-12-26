@@ -5,6 +5,7 @@ use crate::authoring::particles::{
 };
 use crate::authoring::{add_component, ComponentKind};
 use rusty_components::particle::EmitterFrame;
+use rusty_components::CollisionResponse;
 use rusty_test_support::logs;
 use serde_json::{json, Map, Value};
 
@@ -25,7 +26,7 @@ fn a_switch_to_gpu_warns_for_each_setting_it_does_not_honour() {
     set_simulation(&mut p, ParticleSimulation::Gpu);
     assert_eq!(p.live_count(), 0, "the switch forgets the live ones");
     let said = logs::take();
-    assert_eq!(said.len(), 3, "{said:?}");
+    assert_eq!(said.len(), 2, "{said:?}");
     assert!(said.iter().all(|s| s.contains("Gpu emitter")));
     set_simulation(&mut p, ParticleSimulation::Gpu);
     assert!(logs::take().is_empty(), "no change, no warning");
@@ -38,7 +39,7 @@ fn each_op_on_a_gpu_emitter_warns_only_of_its_own_setting() {
     set_collision(&mut p, CollisionResponse::Die);
     assert!(logs::take().is_empty(), "a Cpu emitter honours it");
     set_simulation(&mut p, ParticleSimulation::Gpu);
-    assert_eq!(logs::take().len(), 1, "the switch lists the collision");
+    assert!(logs::take().is_empty(), "a Gpu emitter collides");
     let one = |what: &str| {
         let said = logs::take();
         assert_eq!(said.len(), 1, "{what}: {said:?}");
@@ -53,7 +54,7 @@ fn each_op_on_a_gpu_emitter_warns_only_of_its_own_setting() {
     set_max_particles(&mut p, 2_000_000);
     one("max_particles");
     set_collision(&mut p, CollisionResponse::Bounce);
-    one("Bounce");
+    assert!(logs::take().is_empty(), "a Gpu emitter bounces");
     set_sub_emitter(&mut p, SubEmitTrigger::Birth, Some(3));
     set_max_particles(&mut p, 500);
     assert!(
@@ -215,9 +216,5 @@ fn a_set_that_switches_to_gpu_warns_once_as_written_and_a_refused_one_not_at_all
         json!({"simulation": "Gpu", "collision": "Bounce", "max_particles": 3_000_000}),
     );
     let said = logs::take();
-    assert_eq!(
-        said.len(),
-        2,
-        "the collision and the cap, once each: {said:?}"
-    );
+    assert_eq!(said.len(), 1, "the cap, once: {said:?}");
 }

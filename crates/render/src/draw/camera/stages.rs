@@ -84,6 +84,12 @@ pub(super) fn scene_pass(r: &mut Renderer, view: &mut RenderView, ctx: &mut Came
     r.execute_scene_pass(encoder, view, frame, &ctx.solids.draws.opaque);
 }
 
+pub(super) fn particle_depth(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
+    if ctx.is_first && ctx.stack.output.is_some() {
+        r.keep_particle_depth(view, ctx);
+    }
+}
+
 pub(super) fn ssil_source(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     r.keep_ssil_source(view, ctx);
     // Only the opaque pass reads the bounce and the cache, and writes SSIL's share in alpha.
@@ -107,7 +113,7 @@ pub(super) fn ssr(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) 
             stack.full_post_fx,
         );
         let at = (ctx.view_proj, ctx.cam.position, ctx.fog);
-        let rays = r.ray_groups();
+        let rays = r.ray_groups(ssr::rays::hits_movers(stack.post, settings.1));
         let texels = ssr::run((r, &mut ctx.commands), view, settings, at, rays);
         r.frame_counters.ssr_ray_texels += texels;
     }
@@ -122,7 +128,9 @@ pub(super) fn transparent_rays(r: &mut Renderer, view: &mut RenderView, ctx: &mu
     if ctx.is_first {
         let stack = ctx.stack;
         let full = stack.full_post_fx;
-        let rays = ssr::ray_frame(stack.post, r.graphics(stack.editor_mode), full);
+        let graphics = r.graphics(stack.editor_mode);
+        let movers = ssr::rays::hits_movers(stack.post, graphics);
+        let rays = ssr::ray_frame(stack.post, graphics, full).map(|rays| (rays, movers));
         let translucents = &ctx.solids.draws.transparent;
         let encoder = ctx.commands.encoder();
         let texels = r.trace_transparent_rays(encoder, view, translucents, rays);

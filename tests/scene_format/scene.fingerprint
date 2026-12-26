@@ -554,6 +554,7 @@ scene.entities[].particles.color_over_life.color_keys: seq
 scene.entities[].particles.color_over_life.color_keys[].color: tuple(3)
 scene.entities[].particles.color_over_life.color_keys[].color[]: f32
 scene.entities[].particles.color_over_life.color_keys[].t: f32
+scene.entities[].particles.depth_collision.thickness: f32
 scene.entities[].particles.direction: tuple(3)
 scene.entities[].particles.direction[]: f32
 scene.entities[].particles.drag.keys: seq

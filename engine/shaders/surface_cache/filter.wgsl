@@ -23,7 +23,7 @@ fn creased(s: vec4<f32>) -> bool {
 }
 
 // How far the texel is of the surface with normal and view depth `s`. A crease gathered nothing
-// to give, and takes from whatever is near it.
+// sure to give, and takes from whatever is near it.
 fn same(tap: vec4<f32>, s: vec4<f32>) -> f32 {
     if (tap.w <= 0.0 || creased(tap)) {
         return 0.0;
@@ -50,7 +50,11 @@ fn fs_blur(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
             weight += w;
         }
     }
-    return sum / max(weight, 1e-6);
+    // Creases alone about it.
+    if (weight < 0.05) {
+        return textureLoad(t_light, at, 0);
+    }
+    return sum / weight;
 }
 
 // Off a texel's plane, as a share of the way to it, at which `beside_crease` leaves it.
@@ -118,14 +122,14 @@ fn fs_enlarge(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         sum += c * w;
         weight += w;
         let gap = abs(surface.w - s.w);
-        if (surface.w > 0.0 && gap < nearest_gap) {
+        if (surface.w > 0.0 && c.a > 0.0 && gap < nearest_gap) {
             nearest_gap = gap;
             nearest = c;
         }
     }
     var c = sum / max(weight, 1e-6);
     if (weight < SURE) {
-        // On a surface too thin to have a texel, the closest in depth answers alone.
+        // On a surface too thin to have a texel, the closest in depth that found light answers.
         c = beside_crease(f, world, s.xyz, nearest);
     }
     return vec4<f32>(min(c.rgb * cache.screen.x, vec3<f32>(HALF_MOST)), c.a);
