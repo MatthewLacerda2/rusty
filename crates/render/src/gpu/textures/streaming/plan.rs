@@ -60,6 +60,11 @@ pub(crate) struct Plan {
     pub over: bool,
 }
 
+pub(crate) fn keeps_all(candidates: &[Candidate], others: u64, budget: u64) -> bool {
+    let held = candidates.iter().map(|c| c.bytes(c.start())).sum::<u64>();
+    others + held <= budget && !candidates.iter().any(|c| c.lacks(c.start()))
+}
+
 /// In bytes; `others` do not stream.
 pub(crate) fn plan(candidates: &[Candidate], others: u64, budget: u64) -> Plan {
     let targets: Vec<u32> = candidates.iter().map(Candidate::start).collect();

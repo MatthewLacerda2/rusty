@@ -1,22 +1,21 @@
 //! Unity's mip streaming: textures keep their levels until the budget is short.
 
+mod list;
 mod plan;
 mod reads;
 mod shrink;
 mod sight;
 
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use super::compressed::level_bytes;
 use super::TextureKind;
-use crate::render_texture::is_render_texture;
-use crate::scene::residency::scene_maps;
 use crate::{GpuTexture, Renderer};
-use plan::Candidate;
 pub use reads::StreamCounts;
 use rusty_asset::MapRef;
+use rusty_scene::revision::Revision;
 use rusty_scene::Scene;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,7 +65,12 @@ pub(crate) struct MipStreaming {
     pub(crate) allowed: bool,
     /// Per material group: the largest share of the view's height it covered.
     seen: Vec<f32>,
+    /// The last frame's `seen`, with the view's height and the groups' maps it stood for.
+    noted: (Vec<f32>, Option<(f32, Revision)>),
     sights: sight::Sights,
+    list: list::List,
+    /// The uploads' and the fallbacks' bytes, at those revisions.
+    pub(crate) map_bytes: Option<((Revision, Revision), u64)>,
     reads: Option<reads::Reads>,
     shrinks: u64,
     /// Uploads a read was turned down for.
@@ -79,7 +83,10 @@ impl MipStreaming {
         Self {
             allowed,
             seen: Vec::new(),
+            noted: Default::default(),
             sights: sight::Sights::default(),
+            list: Default::default(),
+            map_bytes: None,
             reads: None,
             shrinks: 0,
             given_up: BTreeMap::new(),
@@ -97,6 +104,11 @@ impl MipStreaming {
     #[cfg(test)]
     pub(crate) fn pending(&self) -> usize {
         self.reads.as_ref().map_or(0, |r| r.in_flight)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn work(&self) -> list::Work {
+        self.list.work
     }
 }
 
@@ -122,26 +134,38 @@ impl Renderer {
         if self.is_aside() {
             return;
         }
-        let seen = std::mem::take(&mut self.streaming.seen);
-        let active = self.streams_textures();
         let mut copies = shrink::Copies::default();
         self.install_reads(&mut copies);
         self.streaming
             .given_up
             .retain(|_, of| of.strong_count() > 0);
-        let drawn = self.seen_pixels(&seen, height as f32 * (-mip_bias).exp2());
-        self.streaming.sights.note(drawn);
-        let (maps, candidates, restores) = self.candidates(scene);
-        let plan = match active && !candidates.is_empty() {
-            true => {
-                let streamed: u64 = candidates.iter().map(|c| c.bytes(c.dropped)).sum();
-                let all: u64 = self
-                    .resident_textures()
-                    .map(super::compressed::gpu_bytes)
-                    .sum();
-                let budget = u64::from(self.quality.texture_streaming.budget_mb) << 20;
-                plan::plan(&candidates, all - streamed, budget)
-            }
+        let sighted = self.note_sights(height as f32 * (-mip_bias).exp2());
+        let mut list = std::mem::take(&mut self.streaming.list);
+        if self.refresh_list(&mut list, scene, sighted) {
+            self.move_levels(&mut copies, &mut list);
+        }
+        self.streaming.list = list;
+        copies.send(&self.queue);
+    }
+
+    fn move_levels(&mut self, copies: &mut shrink::Copies, list: &mut list::List) {
+        let asked = list.asked.expect("refreshed");
+        let candidates = &list.candidates;
+        let streamed: u64 = candidates.iter().map(|c| c.bytes(c.dropped)).sum();
+        let others = asked.bytes - streamed;
+        let still = match asked.active {
+            true => candidates.is_empty() || plan::keeps_all(candidates, others, asked.budget),
+            false => candidates.iter().all(|c| c.dropped == 0),
+        };
+        if still && list.restores.is_empty() {
+            return;
+        }
+        #[cfg(test)]
+        {
+            list.work.plans += 1;
+        }
+        let plan = match asked.active && !candidates.is_empty() {
+            true => plan::plan(candidates, others, asked.budget),
             false => plan::Plan {
                 targets: vec![0; candidates.len()],
                 over: false,
@@ -149,17 +173,16 @@ impl Renderer {
         };
         self.warn_over(plan.over);
         // Restores first: nothing else upgrades them.
-        let mut upgrades: Vec<_> = (restores.iter())
+        let mut upgrades: Vec<_> = (list.restores.iter())
             .map(|m| (Some(f32::INFINITY), m, 0))
             .collect();
-        for ((map, candidate), target) in maps.iter().zip(&candidates).zip(plan.targets) {
+        for ((map, candidate), target) in list.maps.iter().zip(candidates).zip(plan.targets) {
             match target.cmp(&candidate.dropped) {
-                Ordering::Greater => self.drop_levels(&mut copies, map, target - candidate.dropped),
+                Ordering::Greater => self.drop_levels(copies, map, target - candidate.dropped),
                 Ordering::Less => upgrades.push((candidate.pixels, map, target)),
                 Ordering::Equal => {}
             }
         }
-        copies.send(&self.queue);
         upgrades.sort_by(|a, b| b.0.unwrap_or(0.0).total_cmp(&a.0.unwrap_or(0.0)));
         for (_, map, target) in upgrades {
             self.ask_read(map, target);
@@ -173,62 +196,6 @@ impl Renderer {
                  every streamed one at its smallest: raise texture_streaming.budget_mb",
                 self.quality.texture_streaming.budget_mb
             );
-        }
-    }
-
-    fn seen_pixels(&self, seen: &[f32], height: f32) -> BTreeMap<String, f32> {
-        let mut pixels: BTreeMap<String, f32> = BTreeMap::new();
-        let worn = seen.iter().enumerate().filter(|(_, &s)| s > 0.0);
-        for (group, &share) in worn {
-            let Some(paths) = self.materials.paths_of(group) else {
-                continue;
-            };
-            for map in paths.iter().flatten() {
-                let at = pixels.entry(map.as_str().to_owned()).or_default();
-                *at = at.max(share * height);
-            }
-        }
-        pixels
-    }
-
-    /// A material's, never one a UI image, particle, the sky or a second upload binds; and
-    /// the ones streamed down that no longer stream, to restore.
-    fn candidates(&self, scene: &Scene) -> (Vec<MapRef>, Vec<Candidate>, Vec<MapRef>) {
-        let mut others: BTreeSet<MapRef> = scene_maps(scene).collect();
-        others.insert(MapRef::from(self.skybox_path.as_str()));
-        others.extend(self.texture_fallbacks.keys().cloned());
-        let mut both = Vec::new();
-        let mut restores = Vec::new();
-        for (map, tex) in &self.gpu_textures {
-            let Some(mips) = tex.mips else {
-                continue;
-            };
-            match others.contains(map) || is_render_texture(map.as_str()) {
-                false => both.push((map.clone(), self.candidate(map, tex, mips))),
-                true if mips.dropped > 0 && !self.gave_up_on(map, tex) => {
-                    restores.push(map.clone())
-                }
-                true => {}
-            }
-        }
-        both.sort_by(|a, b| a.0.cmp(&b.0));
-        restores.sort();
-        let (maps, candidates) = both.into_iter().unzip();
-        (maps, candidates, restores)
-    }
-
-    fn candidate(&self, map: &MapRef, tex: &Rc<GpuTexture>, mips: Mips) -> Candidate {
-        let (w, h) = mips.full_size;
-        let sight = self.streaming.sights.of(map.as_str());
-        let reads = self.streaming.reads.as_ref();
-        Candidate {
-            side: w.max(h),
-            dropped: mips.dropped,
-            coming: reads.and_then(|r| r.coming(map, tex)),
-            most: mips.most,
-            pixels: sight.map(|(pixels, _)| pixels),
-            grows: sight.is_some_and(|(_, drawn)| drawn) && !self.gave_up_on(map, tex),
-            levels: mips.level_bytes(tex.texture.format()),
         }
     }
 
@@ -271,6 +238,12 @@ impl Renderer {
 
 #[cfg(test)]
 mod plan_tests;
+
+#[cfg(test)]
+mod keeps_tests;
+
+#[cfg(test)]
+mod walk_gpu_tests;
 
 #[cfg(test)]
 pub(super) mod gpu_tests;

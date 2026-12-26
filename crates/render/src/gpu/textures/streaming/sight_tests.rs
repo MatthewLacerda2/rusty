@@ -85,3 +85,33 @@ fn a_map_worn_near_one_way_and_far_the_other_is_not_read_at_each_turn() {
     }
     assert_eq!(late, 0, "levels still moved after the first turns");
 }
+
+/// Runs of the same frame, longer and shorter than the hold, against each frame noted whole.
+#[test]
+fn a_repeated_frame_leaves_what_noting_it_again_would() {
+    let (mut kept, mut whole) = (Sights::default(), Sights::default());
+    let maps = ["a", "b", "c"];
+    let mut quiet = 0;
+    for run in 0..60u64 {
+        let drawn: BTreeMap<String, f32> = (maps.iter().zip(1u64..))
+            .filter(|(_, i)| (run * 5 + i * 3) % 4 != 0)
+            .map(|(m, i)| (m.to_string(), ((run * 37 + i * 91) % 400) as f32))
+            .collect();
+        for at in 0..[1, 3, 50, HOLD + 7][run as usize % 4] {
+            let before = maps.map(|m| kept.of(m));
+            let moved = match at {
+                0 => {
+                    kept.note(drawn.clone());
+                    true
+                }
+                _ => kept.repeat(),
+            };
+            whole.note(drawn.clone());
+            let now = maps.map(|m| kept.of(m));
+            assert_eq!(now, maps.map(|m| whole.of(m)), "run {run}, frame {at}");
+            assert!(moved || now == before, "run {run}, frame {at}: unsaid");
+            quiet += u32::from(!moved);
+        }
+    }
+    assert!(quiet > 1000, "a repeat asks for no look: {quiet}");
+}
