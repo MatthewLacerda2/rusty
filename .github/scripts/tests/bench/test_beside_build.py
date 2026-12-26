@@ -45,6 +45,12 @@ class Beside(unittest.TestCase):
                 run(15)
             run(19)
 
+    def test_a_build_of_several_counts_every_tree(self):
+        self.assertEqual(refuse.built_prs(refuse.build_mark(123, 9, 11)), [9, 11])
+        with mock.patch.object(gpu_share.gpu_tree.flock, "holder", lambda _: "123 #9,11 build"):
+            names = [build[0].name for build in gpu_share.gpu_tree.beside_a_build(self.repo.root)]
+        self.assertEqual(names, ["bench-main", "pr-9-head", "pr-11-head"])
+
     def test_short_of_memory_the_tests_do_not_start(self):
         self.available(4)
         for run in (self.one, self.several):

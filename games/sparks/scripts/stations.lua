@@ -1,0 +1,13 @@
+-- A station is a file in `stations/` named here. It returns `x` (m, its own, 30 apart),
+-- `build(kit)` for the recipe, `emitters` (their names), `shot` (the tick from Play's start
+-- its picture is taken on) and, to act in Play, the lifecycle functions of a script.
+return {
+    -- sorted: one station per line, so two branches adding one land on different lines
+    "campfire",
+    "debris",
+    "dust",
+    "explosion",
+    "load",
+    "muzzle",
+    "smoke",
+}
