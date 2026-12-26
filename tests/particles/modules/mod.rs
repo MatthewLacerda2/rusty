@@ -4,6 +4,7 @@
 mod api;
 mod forces;
 mod lights;
+#[cfg(feature = "dev")]
 mod lights_lifecycle;
 mod replay;
 mod sub_emitters;
