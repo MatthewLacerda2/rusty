@@ -60,7 +60,7 @@ pub(crate) use statics::{Poses, Seen, StaticRun, StaticRuns};
 pub(crate) use table::{ObjectTable, SlotTable, Slotted};
 
 use crate::passes::shadows::UnbakedCasters;
-use crate::{GpuMesh, Renderer};
+use crate::Renderer;
 use rusty_scene::{Scene, SceneId};
 
 /// Scenes kept at once (the main one, a preview tab, a capture's); past it the least recently drawn
@@ -291,11 +291,5 @@ impl RenderScene {
             self.casting = None;
             self.casters.stale();
         }
-    }
-}
-
-impl Renderer {
-    pub(crate) fn gpu_mesh_of(&self, handle: MeshHandle) -> Option<&GpuMesh> {
-        self.gpu_meshes.get(self.retained.meshes.id(handle))
     }
 }
