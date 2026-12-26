@@ -306,18 +306,25 @@ fn fs_mask(in: VertexOut) -> @location(0) vec4<f32> {
     return vec4<f32>(shade(in).a * clip_coverage(in.canvas), 0.0, 0.0, 0.0);
 }
 
+fn slope(a: f32, before: vec2<f32>, after: vec2<f32>, by: vec2<f32>) -> f32 {
+    let rise = max(before, after) - a;
+    let fall = a - min(before, after);
+    return length(max(min(rise, fall), vec2<f32>(0.0)) / by) / max(a, 0.016);
+}
+
 @fragment
 fn fs_silhouette(in: VertexOut) -> @location(0) vec4<f32> {
     let n = in.local.z;
     let bias = -log2(n);
-    let by = max(1.0 / vec2<f32>(textureDimensions(ui_texture)), fwidth(in.uv) * 0.5);
+    let texel = 1.0 / vec2<f32>(textureDimensions(ui_texture));
+    let by = max(max(texel, fwidth(in.uv) / n), vec2<f32>(1.0 / 64.0));
     let a = textureSampleBias(ui_texture, ui_sampler, in.uv, bias).a;
     let left = textureSampleBias(ui_texture, ui_sampler, in.uv - vec2<f32>(by.x, 0.0), bias).a;
     let right = textureSampleBias(ui_texture, ui_sampler, in.uv + vec2<f32>(by.x, 0.0), bias).a;
     let up = textureSampleBias(ui_texture, ui_sampler, in.uv - vec2<f32>(0.0, by.y), bias).a;
     let down = textureSampleBias(ui_texture, ui_sampler, in.uv + vec2<f32>(0.0, by.y), bias).a;
-    let fall = length(max(a - vec2<f32>(min(left, right), min(up, down)), vec2<f32>(0.0)));
-    let glass = step(0.016, a) * (1.0 - smoothstep(0.05, 0.15, fall / max(a, 0.016)));
+    let steep = slope(a, vec2<f32>(left, up), vec2<f32>(right, down), by);
+    let glass = step(0.016, a) * (1.0 - smoothstep(1.0, 2.0, steep));
     return vec4<f32>(a, max(a, glass), 0.0, 0.0) / (n * n);
 }
 

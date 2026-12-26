@@ -61,22 +61,75 @@ fn gpu_a_see_through_picture_is_not_filled_by_its_own_glow() {
     }
 }
 
-#[test]
-fn gpu_a_soft_edged_picture_glows_through_its_edge() {
-    let path = rusty_test_support::temp::dir().join("soft.png");
-    let soft = image::RgbaImage::from_fn(64, 64, |x, y| {
-        let from = Vec2::new(x as f32 - 31.5, y as f32 - 31.5).length();
-        let alpha = ((32.0 - from) / 20.0).clamp(0.0, 1.0);
-        image::Rgba([255, 255, 255, (alpha * 255.0) as u8])
+/// A white picture `side` texels wide; `alpha` takes a point from -1 to 1 on both axes.
+fn drawn(name: &str, side: u32, alpha: impl Fn(Vec2) -> f32) -> String {
+    let path = rusty_test_support::temp::dir().join(name);
+    let image = image::RgbaImage::from_fn(side, side, |x, y| {
+        let p = (Vec2::new(x as f32, y as f32) + 0.5) / side as f32 * 2.0 - 1.0;
+        let alpha = alpha(p).clamp(0.0, 1.0) * 255.0;
+        image::Rgba([255, 255, 255, alpha.round() as u8])
     });
-    soft.save(&path).expect("write the picture");
-    let path = path.to_string_lossy().into_owned();
-    let Some(img) = picture(|_, _, i| {
-        (i.texture, i.glow) = (Some(path.as_str().into()), green(6.0));
-    }) else {
+    image.save(&path).expect("write the picture");
+    path.to_string_lossy().into_owned()
+}
+
+/// 60 units wide, its centre at 32.
+fn wide(path: &str, size: f32) -> Option<Vec<u8>> {
+    picture(|s, id, i| {
+        (i.texture, i.glow) = (Some(path.into()), green(size));
+        let mut rt = s.world.rect_transform_mut(id).expect("rect");
+        (rt.anchored_position, rt.size_delta) = (Vec2::splat(2.0), Vec2::splat(60.0));
+    })
+}
+
+#[test]
+fn gpu_a_soft_edge_has_the_glow_behind_it_whatever_its_width_and_resolution() {
+    for feather in [0.3, 0.6, 0.9] {
+        for (side, size) in [(64, 6.0), (256, 6.0), (512, 6.0), (256, 3.0), (256, 14.0)] {
+            let soft = |p: Vec2| (1.0 - p.length()) / feather;
+            let path = drawn(&format!("soft_{side}_{feather}.png"), side, soft);
+            let Some(img) = wide(&path, size) else {
+                return;
+            };
+            let case = format!("feather {feather}, {side} px, glow {size}");
+            assert!(at(&img, 32, 32).1 < 3, "{case}: its core");
+            for alpha in [0.55, 0.45, 0.35] {
+                let x = 32.0 + 30.0 * (1.0 - alpha * feather);
+                let (red, lit) = at(&img, x as usize, 32);
+                let behind = f32::from(lit) / f32::from(255 - red);
+                assert!(behind > 0.6, "{case}, alpha {alpha}: {behind}");
+            }
+        }
+    }
+}
+
+#[test]
+fn gpu_glass_in_an_opaque_frame_is_clear_up_to_the_frame() {
+    let framed = |p: Vec2| match p.abs().max_element() {
+        far if far > 0.8 => 0.0,
+        far if far > 0.6 => 1.0,
+        _ => 0.5,
+    };
+    let Some(img) = wide(&drawn("framed.png", 256, framed), 6.0) else {
         return;
     };
-    assert!(at(&img, 32, 32).1 < 3, "its core: {:?}", at(&img, 32, 32));
-    let edge = at(&img, 45, 32);
-    assert!(edge.1 > 60, "a quarter opaque: {edge:?}");
+    for x in [32, 40, 46, 48] {
+        assert!(at(&img, x, 32).1 < 20, "{x}: {:?}", at(&img, x, 32));
+    }
+    assert!(at(&img, 57, 32).1 > 60, "its halo: {:?}", at(&img, 57, 32));
+}
+
+#[test]
+fn gpu_a_grain_in_glass_lets_no_glow_through() {
+    let grain = |p: Vec2| {
+        let texel = ((p + 1.0) * 128.0).as_uvec2();
+        let level = (texel.x * 7919 + texel.y * 104_729) % 97 % 5;
+        (126.0 + level as f32) / 255.0
+    };
+    let Some(img) = wide(&drawn("grain.png", 256, grain), 6.0) else {
+        return;
+    };
+    let lit = (10..54).flat_map(|y| (10..54).map(move |x| (x, y)));
+    let most = lit.map(|(x, y)| at(&img, x, y).1).max();
+    assert!(most < Some(8), "{most:?}");
 }

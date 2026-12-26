@@ -347,8 +347,11 @@ A blur spreads the light a picture has, so a thin stroke glows more faintly than
 shape of the same size: raise `intensity`, or the picture's weight. A `glow` or a blurred
 `shadow` is a draw of its own under the picture, so an inventory of glowing icons costs
 two draws an icon. The glow stops at the picture, see-through parts included: a glass
-panel has a halo and is not filled by it, while a feathered edge has the glow behind it. How
-the copies are kept is in *Masks and backdrops*.
+panel has a halo and is not filled by it, while a feathered edge has the glow behind it,
+however wide the feather. The two are told apart by how steeply alpha slopes across the
+picture: flat, or changing gently from one side to the other, is glass; fading to nothing
+within half the picture is an edge. So a see-through puff with no flat part is lit almost to
+its centre. How the copies are kept is in *Masks and backdrops*.
 
 **Recipe — a Cyberpunk panel.** Dark glass with cut corners, a neon edge and glow, a
 gradient header strip and an additive dashed scan line (`hud` is a canvas; this exact
