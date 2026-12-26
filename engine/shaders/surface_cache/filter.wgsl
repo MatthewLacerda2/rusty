@@ -5,7 +5,7 @@
 #import depth
 #import fullscreen
 #import lighting::screen_space::{depth_weight, load_depth, view_depth, world_at, world_px}
-#import surface_cache::cache::{cache, t_depth, view}
+#import surface_cache::cache::{cache, HALF_MOST, t_depth, view}
 #import surface_cache::steady::surface_normal
 
 @group(1) @binding(0) var t_light: texture_2d<f32>;
@@ -128,5 +128,5 @@ fn fs_enlarge(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         // On a surface too thin to have a texel, the closest in depth answers alone.
         c = beside_crease(f, world, s.xyz, nearest);
     }
-    return vec4<f32>(c.rgb * cache.screen.x, c.a);
+    return vec4<f32>(min(c.rgb * cache.screen.x, vec3<f32>(HALF_MOST)), c.a);
 }

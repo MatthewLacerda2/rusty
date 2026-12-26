@@ -17,6 +17,12 @@ pub(crate) mod slow;
 pub mod ssil;
 pub use pair::{headless_pair_or_skip, HeadlessPair};
 
+/// The surface cache's light followed for 1 or 2 bounces, or for all with 3, on this thread.
+#[cfg(any(test, feature = "dev"))]
+pub fn hold_bounces(to: f32) {
+    crate::postfx::effects::surface_cache::BOUNCES.set(to);
+}
+
 #[cfg(test)]
 pub(crate) fn black_sky(scene: &mut rusty_scene::Scene) {
     let path = rusty_test_support::temp::dir().join("black_sky.png");

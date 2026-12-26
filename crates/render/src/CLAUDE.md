@@ -114,9 +114,9 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   load's warm-up builds mesh trees ahead (`rays::prebuild`) when its volume traces SSR's
   *Mixed*. A mesh's tree lives as long as its `GpuMesh`, at its revision. A tree past the
   device's limits is refused whole, said once. A shader imports `rt::trace` and binds the tree
-  at `rays::GROUP`; a hit names the object's slot and its run's material record (`hit_record`).
-  Only what an opaque material draws of a still, static, shown object is in it (`rays::traced`,
-  `top::Placed::of`); a new way to leave one out goes there, and a path changing a static
+  at `rays::GROUP`; `trace_any` is a shadow ray, which passes what casts none (`top::CASTS_NONE`) and alone meets a `"ShadowsOnly"` stand-in (`top::UNSEEN`); a hit names the object's slot and its run's material record (`hit_record`).
+  Only what an opaque material draws of a still, static object, shown or a stand-in, is in it (`rays::traced`,
+  `top::Placed::of`); a new way to leave one out goes there (`rays::lit_records` reads both), and a path changing a static
   object without re-deriving it touches the tree. A mesh's `ray_mesh` (`scene/ray_meshes.rs`) is hit
   in its place, with no `GpuMesh` and a colour for a record. With ray queries `rt::trace` asks the GPU's
   structures (`rays/hardware/`, `rt::query`), else, or after a failure, it walks: a pipeline

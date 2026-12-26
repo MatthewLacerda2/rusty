@@ -9,6 +9,9 @@ A green run deletes the tree's `target/debug`, a red one keeps it (`bench/gpu_tr
 and why a second run refuses while one holds the tree).
 Without `CMD` it prints the tree's path and holds nothing afterwards.
 
+`pr-tree.py --shared [--post] N... -- CMD...` is `make test-gpu PRS="..."`: several
+heads on that one tree, one run (`bench/gpu_share.py`).
+
 Exits 1 on a refusal or a failed fetch, merge or proof, printing nothing on
 stdout, the reason on stderr; with `CMD`, `CMD`'s own status.
 
@@ -22,12 +25,21 @@ from __future__ import annotations
 import subprocess
 import sys
 
-from bench import gpu_tree, space, trees
+from bench import gpu_share, gpu_tree, space, trees
+
+
+SHARED_USAGE = "usage: pr-tree.py --shared [--post] PR... -- CMD... -E FILTER"
 
 
 def main(argv) -> int:
     cmd = argv[argv.index("--") + 1:] if "--" in argv else []
     argv = argv[:argv.index("--")] if "--" in argv else argv
+    if argv[:1] == ["--shared"]:
+        prs = [a for a in argv[1:] if a != "--post"]
+        if not prs or not all(a.isdigit() for a in prs) or "-E" not in cmd:
+            print(SHARED_USAGE, file=sys.stderr)
+            return 2
+        return gpu_share.command(list(dict.fromkeys(map(int, prs))), cmd, "--post" in argv)
     if len(argv) != 1 or not argv[0].isdigit():
         print("usage: pr-tree.py PR [-- CMD...]", file=sys.stderr)
         return 2

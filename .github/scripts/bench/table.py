@@ -263,7 +263,9 @@ def section(title: str, rows: tuple[dict, dict, dict], heading: list[str], hushe
         if metric in hushed and metric in main and main.get(metric) == pr.get(metric):
             identical += 1
             continue
-        lines.append("| " + " | ".join(row(metric, main.get(metric), pr.get(metric), again.get(metric))) + " |")
+        cells = row(metric, main.get(metric), pr.get(metric), again.get(metric))
+        # A `gpu_largest.<label>` name holds a GPU label, and a mesh's label holds a `|`.
+        lines.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
     if identical:
         lines += ["", f"The other {identical} counters are identical between main and the PR (in each leg's report)."]
     return "\n".join(lines) + "\n"

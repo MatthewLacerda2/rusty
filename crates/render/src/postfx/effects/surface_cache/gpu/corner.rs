@@ -7,7 +7,7 @@ use crate::readback::read_texture_bytes;
 use crate::test_gpu::ssil::{H, W};
 use rusty_scene::camera::set_view_orientation;
 
-fn read(r: &Renderer, view: &RenderView) -> Vec<Vec3> {
+pub(super) fn read(r: &Renderer, view: &RenderView) -> Vec<Vec3> {
     let cache = view.post_fx.targets.get::<SurfaceCache>().expect("runs");
     let full = &cache.sized.value().expect("drawn").screen.full.texture;
     let bytes = read_texture_bytes(&r.device, &r.queue, full, (W, H), 8);
@@ -69,13 +69,15 @@ fn across(light: &[Vec3], cam: &Camera, rolled: bool) -> (f32, f32) {
     (most, least)
 }
 
-/// The walls glow red from the sunlit floor; the floor, which sees none of it, stays dark.
+/// The walls glow red from the sunlit floor; the floor, which sees none of it on its first
+/// bounce, stays dark.
 #[test]
 fn gpu_a_red_floor_and_a_white_wall_keep_their_own_light_up_to_the_corner() {
     let Some(mut r) = renderer() else {
         return;
     };
     let mut scene = room(true, RED);
+    BOUNCES.set(1.0);
     let mut view = ssil::view(&r);
     frames(&mut r, &mut view, &scene, &ssil::eye(0.0), SETTLED);
     let mut bad = Vec::new();
@@ -102,5 +104,6 @@ fn gpu_a_red_floor_and_a_white_wall_keep_their_own_light_up_to_the_corner() {
             }
         }
     }
+    BOUNCES.set(3.0);
     assert!(bad.is_empty(), "light crossed the corner: {bad:#?}");
 }

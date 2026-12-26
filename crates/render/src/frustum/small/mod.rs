@@ -1,23 +1,24 @@
 use glam::{Mat4, Vec3};
 
-use crate::lod::{max_scale, relative_height};
-use rusty_components::{MeshComponent, Projection};
+use crate::lod::{max_scale, Lens};
+use rusty_components::MeshComponent;
 use rusty_scene::Camera;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SmallObjectCull {
-    lens: Option<(Vec3, f32, Projection)>,
+    /// The eye and its lens, `None` to cull nothing.
+    view: Option<(Vec3, Lens)>,
 }
 
 impl SmallObjectCull {
     pub(crate) fn from_camera(cam: &Camera) -> Self {
         Self {
-            lens: Some((cam.position, cam.fov, cam.projection)),
+            view: Some((cam.position, Lens::of(cam))),
         }
     }
 
     pub(crate) fn off() -> Self {
-        Self { lens: None }
+        Self { view: None }
     }
 
     #[cfg(test)]
@@ -33,8 +34,8 @@ impl SmallObjectCull {
 
     /// The share of the view's height a world box of `size` at `centre` covers.
     pub(crate) fn share(&self, centre: Vec3, size: f32) -> Option<f32> {
-        let (eye, fov, projection) = self.lens?;
-        Some(relative_height(size, centre.distance(eye), fov, projection))
+        let (eye, lens) = self.view?;
+        Some(lens.relative_height(size, centre.distance(eye)))
     }
 
     pub(crate) fn culls_by(
@@ -56,7 +57,7 @@ impl SmallObjectCull {
         centre: Vec3,
         size: impl FnOnce() -> f32,
     ) -> bool {
-        let Some((eye, fov, projection)) = self.lens else {
+        let Some((eye, lens)) = self.view else {
             return false;
         };
         // Each limit culls only when set: one rule with `MeshComponent::culls_when_small`,
@@ -66,7 +67,7 @@ impl SmallObjectCull {
             return true;
         }
         limits.min_screen_size > 0.0
-            && relative_height(size(), distance, fov, projection) < limits.min_screen_size
+            && lens.relative_height(size(), distance) < limits.min_screen_size
     }
 }
 

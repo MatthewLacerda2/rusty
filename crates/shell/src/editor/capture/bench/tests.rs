@@ -106,6 +106,8 @@ fn has_its_rows(round: &EditorRound) {
         "level_change_ms",
         "level_change.swap_ms",
         "level_change.renderer_ms",
+        "level_change.renderer_clock_pct",
+        "editor.renderer_clock_pct",
     ] {
         assert!(
             row(metric).is_some_and(|r| r.avg > 0.0),

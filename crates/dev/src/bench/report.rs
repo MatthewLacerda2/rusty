@@ -6,6 +6,7 @@ use std::path::Path;
 
 use rusty_core::project::EngineStamp;
 
+use super::clock::{kept_unscaled, UNSCALED_DELTA};
 use super::engine::engine_line;
 use super::quiet::{quiet_moved, unshown_line};
 use serde::{Deserialize, Serialize};
@@ -188,6 +189,7 @@ impl Report {
                 continue;
             }
             let delta = match (previous, last) {
+                (Some(p), Some(_)) if kept_unscaled(metric, |m| p.has(m)) => UNSCALED_DELTA.into(),
                 (_, Some(b)) => change(b.avg, s.avg),
                 (Some(_), None) => "absent on the last run".to_string(),
                 (None, None) => String::new(),
