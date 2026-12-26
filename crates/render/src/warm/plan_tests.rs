@@ -99,7 +99,6 @@ fn what_binds_maps_and_shaders_is_listed_once_after_them() {
         ..Default::default()
     };
     sparks.render.material = Some("debris".into());
-    sparks.trails.style.texture = Some(MapRef::from("streak.png"));
     scene.world.set_particles(emitter, Some(sparks));
     for name in ["A", "B"] {
         let icon = scene.add_entity(name.into());
@@ -125,19 +124,10 @@ fn what_binds_maps_and_shaders_is_listed_once_after_them() {
         ..MaterialAsset::default()
     };
     scene.materials.insert("debris".into(), debris);
-    let used: Vec<MapRef> = crate::scene::residency::scene_maps(&scene).collect();
-    assert!(used.contains(&MapRef::from("streak.png")), "{used:?}");
     let items = Warming::plan(&document(&scene)).items;
     let colour = |path: &str| Item::Texture(MapRef::from(path), TextureKind::Colour);
     let last_map = (items.iter().rposition(|i| matches!(i, Item::Texture(..)))).unwrap();
-    let maps = [
-        "spark.png",
-        "streak.png",
-        "icon.png",
-        "rubble.png",
-        "albedo.png",
-    ];
-    for map in maps {
+    for map in ["spark.png", "icon.png", "rubble.png", "albedo.png"] {
         assert!(items.contains(&colour(map)), "{map}: {items:?}");
     }
     let records = Item::Records {
@@ -237,4 +227,19 @@ fn a_ray_mesh_has_its_own_tree_made_ahead_in_its_meshs_place() {
         .filter(|i| matches!(i, Item::RayMesh(_) | Item::RayShape(_)))
         .collect();
     assert_eq!(trees, [Item::RayMesh(2), Item::RayShape("blob".into())]);
+}
+
+#[test]
+fn a_particle_trails_texture_is_made_ahead_and_counted_as_used() {
+    let mut scene = scene();
+    let emitter = scene.add_entity("Sparks".into());
+    let mut sparks = rusty_components::particle::ParticleEmitterComponent::default();
+    sparks.trails.style.texture = Some(MapRef::from("streak.png"));
+    scene.world.set_particles(emitter, Some(sparks));
+    let streak = MapRef::from("streak.png");
+    let used: Vec<MapRef> = crate::scene::residency::scene_maps(&scene).collect();
+    assert!(used.contains(&streak), "{used:?}");
+    let items = Warming::plan(&document(&scene)).items;
+    let item = Item::Texture(streak, TextureKind::Colour);
+    assert!(items.contains(&item), "{items:?}");
 }
