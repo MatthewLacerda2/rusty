@@ -104,6 +104,23 @@ fn a_local_emitter_carries_nothing_on_its_next_tick() {
 }
 
 #[test]
+fn a_world_emitters_noise_does_not_see_a_shift() {
+    let mut e = emitter(SimulationSpace::World, ParticleSimulation::Cpu);
+    e.forces.noise.strength = 4.0;
+    e.forces.noise.frequency = 0.7;
+    let at = Vec3::new(5001.3, 2.7, -4.1);
+    let push = |e: &ParticleEmitterComponent, p| {
+        let field = e.force_field().expect("noise is on");
+        field.acceleration(p, 1.0, 0.0)
+    };
+    let before = push(&e, at);
+    e.shift_origin(BY);
+    e.shift_origin(BY);
+    let after = push(&e, at + BY * 2.0);
+    assert!((before - after).length() < 1e-2, "{before} vs {after}");
+}
+
+#[test]
 fn an_ik_point_moves_and_an_entity_goal_stays() {
     let mut a = AnimatorComponent::default();
     let mut look = IkConstraint::aim("Look", vec!["Head".into()]);

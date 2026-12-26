@@ -1,8 +1,10 @@
 //! `EMPTY` is zero so an all-zero buffer holds no particle. Gravity is a world acceleration; a
 //! `Local` emitter's particles are stored in its frame, so it is turned and scaled into that space.
-//! Curves: row 0 size, drag, spin (degrees/second); row 1 colour.
+//! Curves: row 0 size, drag, spin (degrees/second), force over life; row 1 colour.
 
 use glam::Mat4;
+
+use super::forces::GpuForces;
 
 use crate::passes::particles::instance::mode_code;
 use rusty_components::particle::{Birth, ParticleEmitterComponent};
@@ -78,6 +80,7 @@ pub(crate) struct GpuEmitter {
     pub(crate) info: [u32; 4],
     pub(crate) counts: [u32; 4],
     pub(crate) shift: [f32; 4],
+    pub(crate) forces: GpuForces,
 }
 
 impl GpuEmitter {
@@ -112,6 +115,7 @@ impl GpuEmitter {
             info: [mode_code(render.mode), 0, 0, 0],
             counts: [0; 4],
             shift: [0.0; 4],
+            forces: GpuForces::new(emitter.force_field().as_ref()),
         }
     }
 }
@@ -124,7 +128,7 @@ pub(crate) fn bake_lut(emitter: &ParticleEmitterComponent) -> Vec<[f32; 4]> {
             emitter.size_over_life.evaluate(t),
             emitter.drag.evaluate(t),
             emitter.rotation_speed.evaluate(t),
-            0.0,
+            emitter.forces.force.over_life.evaluate(t),
         ]
     });
     let colors = (0..LUT_SIZE).map(|i| emitter.color_over_life.evaluate(at(i)));
