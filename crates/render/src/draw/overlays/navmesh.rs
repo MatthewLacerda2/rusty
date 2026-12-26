@@ -1,3 +1,4 @@
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use glam::{Mat4, Vec3};
 use wgpu::util::DeviceExt;
 
@@ -51,7 +52,7 @@ impl NavMeshGizmo {
         let shader = registry.load(device, "gizmos/navmesh.wgsl", "NavMesh Gizmo Shader");
         let layout = layout.clone();
         let pipeline = LazyPipeline::new(device, move |device| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("NavMesh Gizmo Pipeline"),
                 layout: Some(&layout),
                 vertex: wgpu::VertexState {

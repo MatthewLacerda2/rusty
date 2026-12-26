@@ -1,6 +1,7 @@
 use super::effects::grading::color_lookup::{self, Lookup, UserLuts};
 use super::effects::{assemble, grade_slots, grade_slots_len, GradeCx};
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _};
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::shaders::ShaderRegistry;
 use rusty_components::PostProcessingComponent;
 
@@ -15,7 +16,7 @@ impl GradeBake {
         assemble::register_modules(registry);
         let source = assemble::bake_source();
         let module = registry.load_source(device, &source, assemble::BAKE);
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.cached_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("Grading LUT Bake"),
             layout: None,
             module: &module,

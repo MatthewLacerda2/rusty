@@ -1,4 +1,5 @@
 use crate::gpu::mesh::vertex_layout;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::{velocity_target, LazyPipeline};
 use crate::gpu::shaders::ShaderRegistry;
 use crate::gpu::DEPTH_FORMAT;
@@ -34,7 +35,7 @@ impl SkyKind {
             Some(surface::target_state(wgpu::ColorWrites::empty())),
             Some(surface::target_state(wgpu::ColorWrites::empty())),
         ];
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(self.label),
             layout: Some(&self.layout),
             vertex: wgpu::VertexState {

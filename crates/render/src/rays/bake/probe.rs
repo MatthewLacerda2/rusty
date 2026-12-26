@@ -1,5 +1,6 @@
 //! Traces given rays through a [`BakeTree`] on the GPU, for the tests.
 
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use glam::Vec3;
 use wgpu::util::DeviceExt;
 
@@ -53,7 +54,7 @@ fn pipeline(
         bind_group_layouts: &groups,
         immediate_size: 0,
     });
-    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    device.cached_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some("Bake Ray Probe"),
         layout: Some(&layout),
         module: &module,

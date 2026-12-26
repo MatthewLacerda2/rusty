@@ -1,4 +1,5 @@
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _, Writes};
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use glam::Vec3;
 
 use super::source::{encode_face, source_chain};
@@ -24,7 +25,7 @@ impl ProbePrefilter {
         let mut registry = ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
         let label = "Reflection Probe Prefilter";
         let module = registry.load(device, "ibl/probe_prefilter.wgsl", label);
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.cached_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some(label),
             layout: None,
             module: &module,

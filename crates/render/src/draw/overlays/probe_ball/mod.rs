@@ -1,3 +1,4 @@
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use glam::{Mat4, Vec3};
 
 use super::{OverlayBindings, OverlayDraws};
@@ -78,7 +79,7 @@ pub(crate) fn ball_pipeline(
     let shader = registry.load(device, "gizmos/probe_ball.wgsl", "Probe Ball Shader");
     let layout = layout.clone();
     LazyPipeline::new(device, move |device| {
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Probe Ball Pipeline"),
             layout: Some(&layout),
             vertex: wgpu::VertexState {

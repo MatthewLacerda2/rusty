@@ -53,6 +53,9 @@ impl Renderer {
         let mut ctx = FrameCtx::new(scene, blended, output, (editor_mode, textures));
         self.run_frame(view, &mut ctx, ("FRAME_PASSES", FRAME_PASSES));
         self.gpu_timer.end_frame(&self.device, &self.queue);
+        if let Some(keeper) = &mut self.pipeline_keeper {
+            keeper.frame();
+        }
     }
 
     fn finish_screen(
