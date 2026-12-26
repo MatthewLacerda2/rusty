@@ -2,13 +2,15 @@ use std::mem::{offset_of, size_of};
 
 use glam::Vec3;
 
+use super::level::Grid;
 use super::targets::Patch;
-use super::uniform::{corner, grid, size, CacheUniform};
-use super::{wanted, CELLS, KEEP, RINGS, TILE};
+use super::uniform::{corner, grid, CacheUniform};
+use super::{wanted, Plan, CELLS, KEEP, TILE};
 use crate::gpu::uniform_layout_tests::{assert_members, wgsl_struct_in};
 use crate::postfx::params::PostSource;
 use rusty_components::PostProcessingComponent;
 use rusty_core::settings::graphics_options::GraphicsOption;
+use rusty_core::settings::quality::SurfaceCacheQuality;
 use rusty_core::settings::GraphicsSettings;
 use rusty_scene::view_mode::ViewMode;
 
@@ -33,6 +35,10 @@ fn the_uniform_and_a_patch_match_the_shaders() {
         ("rays", offset_of!(CacheUniform, rays)),
         ("blend", offset_of!(CacheUniform, blend)),
         ("screen", offset_of!(CacheUniform, screen)),
+        ("rings", offset_of!(CacheUniform, rings)),
+        ("hard_by", offset_of!(CacheUniform, hard_by)),
+        ("past", offset_of!(CacheUniform, past)),
+        ("spare", offset_of!(CacheUniform, spare)),
     ];
     let found = wgsl_struct_in(PROBE, "CacheParams");
     assert_members(found, "CacheParams", &pairs, size_of::<CacheUniform>());
@@ -74,7 +80,9 @@ fn every_pixel_of_a_tile_asks_once_a_turn_and_a_seen_patch_outlives_it() {
         position: Vec3::ZERO,
         forward: Vec3::X,
     };
-    let at = |frame| CacheUniform::new(&eye(), Vec3::ZERO, (frame, 1.0), (64, 64)).grid[3];
+    let (quality, intensity) = (SurfaceCacheQuality::default(), 1.0);
+    let (plan, rings) = (Plan { intensity, quality }, Grid::of(&quality));
+    let at = |frame| CacheUniform::new(&eye(), Vec3::ZERO, (frame, plan, rings), (64, 64)).grid[3];
     let mut asked: Vec<u32> = (1..=turn).map(at).collect();
     asked.sort_unstable();
     assert_eq!(asked, (0..turn).collect::<Vec<_>>());
@@ -91,11 +99,12 @@ fn every_pixel_of_a_tile_asks_once_a_turn_and_a_seen_patch_outlives_it() {
 fn the_grid_covers_a_part_tile_and_each_ring_centres_on_the_camera() {
     assert_eq!(grid((1920, 1080)), [240, 135]);
     assert_eq!(grid((1, 9)), [1, 2]);
-    for ring in 0..RINGS {
-        let cell = size(ring);
+    let rings = Grid::of(&SurfaceCacheQuality::default());
+    for ring in 0..rings.rings {
+        let cell = rings.size(ring);
         let half = CELLS as f32 * cell / 2.0;
         for eye in [Vec3::ZERO, Vec3::new(-100.3, 7.1, 1000.0)] {
-            let lo = corner(eye, ring).as_vec3() * cell;
+            let lo = corner(eye, cell).as_vec3() * cell;
             let off = eye - (lo + half);
             assert!(
                 off.min_element() >= 0.0 && off.max_element() <= cell,
@@ -113,7 +122,8 @@ fn it_runs_shaded_or_in_its_own_view_where_the_volume_and_the_player_allow_it() 
             volume: Some(volume),
             ..PostSource::default()
         };
-        wanted(post, graphics, ViewMode::parse(mode).unwrap())
+        let plan = wanted(post, graphics, ViewMode::parse(mode).unwrap());
+        plan.map(|plan| plan.intensity)
     };
     let mut graphics = GraphicsSettings::default();
     assert_eq!(runs(&volume, graphics, "Shaded"), None, "off by default");

@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::{
     seeds, Levels, RealtimeReflectionProbes, SsaoQuality, SsilQuality, SsrQuality,
-    TextureStreaming, VolumetricFogQuality,
+    SurfaceCacheQuality, TextureStreaming, VolumetricFogQuality,
 };
 
 /// Write `patch` over `base` key by key, `path` naming where for a refusal. A key
@@ -29,9 +29,23 @@ where
     D: Deserializer<'de>,
     T: Serialize + DeserializeOwned,
 {
+    over_checked(d, base, path, |_| Ok(()))
+}
+
+fn over_checked<'de, D, T>(
+    d: D,
+    base: T,
+    path: &str,
+    check: fn(&Value) -> Result<(), String>,
+) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Serialize + DeserializeOwned,
+{
     let patch = Value::deserialize(d)?;
     let mut merged = serde_json::to_value(base).map_err(D::Error::custom)?;
     merge(&mut merged, &patch, path).map_err(D::Error::custom)?;
+    check(&merged).map_err(D::Error::custom)?;
     serde_json::from_value(merged).map_err(D::Error::custom)
 }
 
@@ -41,6 +55,19 @@ pub(super) fn ssao<'de, D: Deserializer<'de>>(d: D) -> Result<Levels<SsaoQuality
 
 pub(super) fn ssil<'de, D: Deserializer<'de>>(d: D) -> Result<Levels<SsilQuality>, D::Error> {
     over(d, seeds::medium().ssil, "ssil.")
+}
+
+pub(super) fn surface_cache<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Levels<SurfaceCacheQuality>, D::Error> {
+    let check = |levels: &Value| {
+        let mut levels = levels.as_object().into_iter().flatten();
+        levels.try_for_each(|(level, written)| {
+            SurfaceCacheQuality::check(written).map_err(|e| format!("surface_cache.{level}.{e}"))
+        })
+    };
+    let base = seeds::medium().surface_cache;
+    over_checked(d, base, "surface_cache.", check)
 }
 
 pub(super) fn ssr<'de, D: Deserializer<'de>>(d: D) -> Result<Levels<SsrQuality>, D::Error> {

@@ -1,7 +1,7 @@
 //! Which patches the pool holds, and which go.
 
 use super::*;
-use crate::postfx::effects::surface_cache::targets::POOL;
+use crate::postfx::effects::surface_cache::level::POOL;
 use std::collections::BTreeSet;
 
 /// Down at the floor at `x`: about 5 m of it across.
@@ -15,7 +15,7 @@ fn near(patches: &[Patch], x: f32) -> usize {
 }
 
 fn pooled(size: u32, test: impl FnOnce()) {
-    let was = POOL.replace(size);
+    let was = POOL.replace(Some(size));
     test();
     POOL.set(was);
 }

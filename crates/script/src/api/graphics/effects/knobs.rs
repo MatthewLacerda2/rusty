@@ -119,3 +119,29 @@ pub(in crate::api::graphics) fn register_count(
         }),
     )
 }
+
+/// A number whose op refuses one out of its range, naming the range.
+pub(super) fn register_refusing<T: mlua::IntoLua + 'static>(
+    lua: &mlua::Lua,
+    (table, scene): (&mlua::Table, ApiCell<Scene>),
+    name: &'static str,
+    get: fn(&PostProcessingComponent) -> T,
+    set: fn(&mut PostProcessingComponent, f64) -> Result<(), String>,
+) -> Reg {
+    put(
+        table,
+        &format!("Set{name}"),
+        lua.create_function(move |lua, value: f64| {
+            let mut result = Ok(());
+            with_vc_mut(&*scene.get(lua)?, |vc| result = set(vc, value));
+            result.map_err(|e| mlua::Error::RuntimeError(format!("Graphics.Set{name}: {e}")))
+        }),
+    )?;
+    put(
+        table,
+        &format!("Get{name}"),
+        lua.create_function(move |lua, ()| {
+            Ok(with_vc(&*scene.get(lua)?, get).unwrap_or_else(|| get(&default_post_processing())))
+        }),
+    )
+}
