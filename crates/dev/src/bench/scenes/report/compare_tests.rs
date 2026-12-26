@@ -69,12 +69,12 @@ fn a_baseline_is_read_from_a_project_folder_or_the_whole_out_dir() {
     let report = scene(2.0);
     write(&dir.join("game-0011"), &report, "t").unwrap();
     assert_eq!(
-        read_baseline(&dir, "game-0011", "pool", false),
+        read_baseline(&dir, "game-0011", "pool", false, None),
         Some(report.clone())
     );
     let project = dir.join("game-0011");
     assert_eq!(
-        read_baseline(&project, "game-0011", "pool", false),
+        read_baseline(&project, "game-0011", "pool", false, None),
         Some(report)
     );
     let mut now = scene(3.0);
@@ -125,13 +125,13 @@ fn a_script_runs_baseline_is_the_script_report_beside_the_plain_one() {
     write(&project, &plain, "t").unwrap();
     write(&project.join("script"), &timed, "t").unwrap();
     for at in [&dir, &project] {
-        let base = |script| read_baseline(at, "game-0011", "pool", script);
+        let base = |script| read_baseline(at, "game-0011", "pool", script, None);
         assert_eq!(base(true), Some(timed.clone()), "{}", at.display());
         assert_eq!(base(false), Some(plain.clone()), "{}", at.display());
     }
     let only_plain = dir.join("plain");
     write(&only_plain, &plain, "t").unwrap();
-    let fallback = read_baseline(&only_plain, "game-0011", "pool", true);
+    let fallback = read_baseline(&only_plain, "game-0011", "pool", true, None);
     assert_eq!(
         fallback,
         Some(plain),

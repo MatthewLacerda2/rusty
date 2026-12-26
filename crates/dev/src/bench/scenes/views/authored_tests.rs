@@ -66,3 +66,26 @@ fn its_view_wakes_it_alone_and_restore_puts_it_back_to_sleep() {
     );
     assert!(scene.world.is_active_self(ids[0]));
 }
+
+#[test]
+fn a_named_camera_is_the_one_view_even_past_the_cap() {
+    let mut scene = Scene::new();
+    let ids: Vec<u32> = (0..=MAX_POINTS)
+        .map(|i| {
+            let id = scene.add_entity(format!("cam{i}"));
+            scene.world.set_camera(id, Some(CameraComponent::default()));
+            id
+        })
+        .collect();
+    let name = format!("cam{MAX_POINTS}");
+    let one = named(&scene, ids.clone(), &name).unwrap();
+    let got: Vec<View> = one.views.iter().map(|v| v.view.clone()).collect();
+    assert_eq!(got, [View::Camera(ids[MAX_POINTS])]);
+    assert_eq!(one.views[0].label, format!("camera {name}"));
+    assert!(one.warnings.is_empty(), "{:?}", one.warnings);
+    let e = named(&scene, ids[..2].to_vec(), "load").unwrap_err();
+    assert_eq!(
+        e,
+        "no active screen camera is called 'load': the scene has [cam0, cam1]"
+    );
+}
