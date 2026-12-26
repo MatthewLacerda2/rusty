@@ -90,19 +90,26 @@ fn gpu_a_cut_of_its_own_is_kept_unless_the_clock_moves_it() {
     }
 }
 
-/// Every tree changes level at once, over and over.
+/// By a zoom and a jump, then by an edit under a still eye, whose cascades stand.
 #[test]
-fn gpu_a_zoom_and_a_jump_draw_the_layers_whole() {
+fn gpu_every_tree_changing_level_at_once_draws_the_layers_whole() {
     let Some(mut pair) = Pair::new() else {
         return;
     };
-    let wood = wood(12, LodFadeMode::None);
-    for (step, fov) in [60.0, 45.0, 20.0, 8.0, 30.0, 60.0, 90.0]
-        .into_iter()
-        .enumerate()
-    {
-        let mut eye = eye(2.0 - (step % 3) as f32 * 20.0);
-        eye.fov = fov;
-        pair.frame(&format!("fov {fov}"), &wood.scene, &eye);
+    // Past the patches a layer takes, then past the boxes a frame does.
+    for side in [8, 12] {
+        let mut wood = wood(side, LodFadeMode::None);
+        for (z, fov) in [(-18.0, 8.0), (2.0, 90.0), (2.0, 60.0)] {
+            let mut eye = eye(z);
+            eye.fov = fov;
+            pair.frame(&format!("fov {fov}"), &wood.scene, &eye);
+        }
+        for height in [0.9, 0.04, 0.9] {
+            for &tree in &wood.trees {
+                let mut lod = wood.scene.world.lod_group_mut(tree).unwrap();
+                lod.levels[0].screen_height = height;
+            }
+            pair.frame(&format!("LOD0 to {height}"), &wood.scene, &eye(2.0));
+        }
     }
 }
