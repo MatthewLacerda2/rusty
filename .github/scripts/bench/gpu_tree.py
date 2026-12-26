@@ -26,7 +26,9 @@ that inherits the lock's descriptor ([`run_tests`]), so a killed parent leaves
 the lock held until the build and the tests have ended. A second run refuses at
 once naming the first's PID and PR, rather than swapping sources under a build.
 Any live `make bench-ab` (its timed-run lock), whatever PR it measures, refuses
-too: a build beside timed legs spoils them.
+too: a build beside timed legs spoils them. Its `BUILD=1`, which only compiles,
+does not (`bench/ahead.py`), but beside one the memory floor is asked and what it
+still has to write is counted ([`beside_a_build`]).
 
 **Disk**: checked after the lock, the fetch and the merge commit (a wrong number,
 no network or a conflict costs nothing) and before the checkout, as the cold
@@ -67,12 +69,30 @@ def hold(root: Path, pr: int):
 
 
 def bench_refusal(root: Path) -> str | None:
-    """Why a live `make bench-ab` (any PR's) stops this run, or `None`."""
+    """Why a live `make bench-ab` (any PR's) stops this run, or `None`. A `BUILD=1` does
+    not: it times nothing (`refuse.only_builds`, #3131)."""
     holder = flock.holder(root / refuse.LOCK)
-    if holder is not None:
+    if holder is not None and not refuse.only_builds(holder):
         return (f"a `make bench-ab` run (PID {holder}) holds {root / refuse.LOCK}: a build beside timed "
                 f"legs spoils them, so wait for it to end")
     return None
+
+
+def beside_a_build(root: Path) -> list[tuple]:
+    """A live `BUILD=1`'s builds, to fit on the disk beside this run's (`space.refusal`'s
+    shape), `[]` with none; raises when the two runs lack memory to run side by side."""
+    prs = refuse.built_prs(flock.holder(root / refuse.LOCK))
+    if not prs:
+        return []
+    left = space.short_of_memory()
+    if left is not None:
+        spaced = " ".join(map(str, prs))
+        named = f"PR={prs[0]}" if len(prs) == 1 else f'PRS="{spaced}"'
+        raise RuntimeError(f"refused: a `make bench-ab {named} BUILD=1` is going and {space.gib(left)} of memory "
+                           f"is available, under the {space.gib(space.MEMORY)} the tests need beside it: "
+                           f"run them after it")
+    names = (trees.MAIN_TREE, *map(trees.pr_tree, prs))
+    return [(trees.path(root, name), "release", trees.BUILT) for name in names]
 
 
 def clean(tree: Path, git=trees.run) -> None:
@@ -93,7 +113,7 @@ def stale_build(tree: Path, pr: int) -> None:
     target = tree / "target"
     note = target / BUILD_FOR
     built_for = note.read_text().strip() if note.exists() else None
-    if built_for != str(pr) and (target / "debug").exists():
+    if str(pr) not in (built_for or "").split() and (target / "debug").exists():
         shutil.rmtree(target / "debug", ignore_errors=True)
         print(f"pr-tree: {target}/debug was built for PR #{built_for or '?'}, not #{pr}: deleted, "
               f"so this run builds cold", file=sys.stderr)
@@ -152,7 +172,8 @@ def prepare(root: Path, pr: int, git=trees.run, run=subprocess.run, free=None) -
     merged = merge_commit(root, pr, pr_sha, main_sha, git)
     clean(tree, git)
     stale_build(tree, pr)
-    said = space.refusal(root, [(tree, "debug")], f"`make test-gpu PR={pr}`'s dev test build", run, free)
+    builds = [(tree, "debug"), *beside_a_build(root)]
+    said = space.refusal(root, builds, f"`make test-gpu PR={pr}`'s dev test build", run, free)
     if said:
         raise RuntimeError(f"refused: {said}")
     trees.checkout(root, trees.GPU_TREE, merged, git)

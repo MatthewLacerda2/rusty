@@ -1,4 +1,4 @@
--- The renderer's hard cases in five rooms (`docs/testing.md`, *Test games*).
+-- The renderer's hard cases in six rooms (`docs/testing.md`, *Test games*).
 
 local p = { seed = 1, bake = false }
 for key, value in pairs(... or {}) do
@@ -9,7 +9,7 @@ end
 local SCENE = "assets/scenes/lab.scene"
 local W, D, H = 5, 5, 4 -- half width (X), half depth (Z), height, m
 local STEP = 24 -- m between room centres along X
-local ROOMS = { mirror = 0, floor = 1, metal = 2, movers = 3, lamps = 4 }
+local ROOMS = { mirror = 0, floor = 1, metal = 2, movers = 3, lamps = 4, doorway = 5 }
 
 Scene.New()
 Lighting.SetAmbientColor(0.05, 0.05, 0.06)
@@ -38,6 +38,7 @@ local rough = noise("floor_mr", "metallic_roughness", 3.0, {
 local tiles = noise("floor_base_color", "base_color", 4.0, {
     { pos = 0.0, color = { 0.04, 0.04, 0.035, 1 } }, { pos = 1.0, color = { 0.1, 0.09, 0.085, 1 } } })
 Material.DefineAsset("wall", { base_color = { 0.7, 0.68, 0.64 }, roughness = 0.9 })
+Material.DefineAsset("redwall", { base_color = { 0.8, 0.1, 0.06 }, roughness = 0.9 })
 Material.DefineAsset("mirror", { base_color = { 0.95, 0.95, 0.95 }, metallic = 1.0, roughness = 0.0 })
 Material.DefineAsset("frame", { base_color = { 0.9, 0.08, 0.05 }, metallic = 1.0, roughness = 0.35 })
 Material.DefineAsset("greenwall", { base_color = { 0.1, 0.8, 0.12 }, roughness = 0.9, emissive = { 0.05, 0.9, 0.1 } })
@@ -144,6 +145,17 @@ Light.SetCastShadows(daylight, true)
 Scene.SetStatic(block("Pillar", "wall", cx, 1.5, 0, 0.8, 3.0, 0.8), false)
 Scene.SetStatic(block("Pillar2", "wall", cx + 3.5, 1.5, 0, 0.8, 3.0, 0.8), false)
 
+-- The east half sees the lamp's light through a doorway alone.
+cx = ROOMS.doorway * STEP
+room("Doorway", cx)
+block("DoorwayRed", "redwall", cx - W + 0.05, H / 2, 0, 0.1, H, 2 * D)
+block("DoorwayNorth", "wall", cx, H / 2, D / 2 + 0.3, 0.8, H, D - 0.6)
+block("DoorwaySouth", "wall", cx, H / 2, -D / 2 - 0.3, 0.8, H, D - 0.6)
+block("DoorwayLintel", "wall", cx, (H + 2.2) / 2, 0, 0.8, H - 2.2, 1.2)
+local doorway_lamp = light("DoorwayLamp", "PointLight", cx - 3, 3.0, 3)
+Light.SetIntensity(doorway_lamp, 40)
+Light.SetCastShadows(doorway_lamp, true)
+
 -- One camera a room; Play keeps the first.
 local views = Scene.CreateEntity("Viewpoints")
 local VIEWS = {
@@ -152,6 +164,7 @@ local VIEWS = {
     { "Metal", ROOMS.metal, -3.5, 1.6, -3.5, 40 },
     { "Movers", ROOMS.movers, -0.5, 1.6, 0, 180 },
     { "Lamps", ROOMS.lamps, -4.0, 1.6, 0, 0 },
+    { "Doorway", ROOMS.doorway, 4.5, 1.6, -4.0, 145 },
 }
 for _, v in ipairs(VIEWS) do
     local id = Scene.CreateEntity(v[1] .. "View")
@@ -168,7 +181,7 @@ for _, camera in ipairs(Scene.GetChildren(views)) do
         -- SSR off in the metal room: only its probe is reflected
         active = Scene.GetName(camera) ~= "MetalView", quality = "Custom", tracing = "Mixed", min_smoothness = 0.1,
         trace_dynamic_objects = Scene.GetName(camera) == "MoversView",
-    } })
+    }, surface_cache = { active = Scene.GetName(camera) == "DoorwayView" } })
 end
 
 Scene.Save(SCENE)

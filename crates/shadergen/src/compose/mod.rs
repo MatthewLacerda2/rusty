@@ -28,6 +28,7 @@ pub const MODULES: &[&str] = &[
     "hiz/hidden.wgsl",
     "hiz/scan.wgsl",
     "reactive.wgsl",
+    "particles/forces.wgsl",
     "particles/gpu.wgsl",
     "lighting/sh.wgsl",
     "color/srgb.wgsl",
@@ -96,7 +97,14 @@ pub const MODULES: &[&str] = &[
     "rt/bake_nee.wgsl",
     "rt/bake_glow.wgsl",
     "surface_cache/cache.wgsl",
+    "surface_cache/rings.wgsl",
+    "surface_cache/patch.wgsl",
+    "surface_cache/inherit.wgsl",
     "surface_cache/change.wgsl",
+    "surface_cache/random.wgsl",
+    "surface_cache/lamps.wgsl",
+    "surface_cache/glows.wgsl",
+    "surface_cache/bounce.wgsl",
     "surface_cache/steady.wgsl",
 ];
 

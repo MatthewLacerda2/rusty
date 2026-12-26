@@ -17,6 +17,7 @@ pub(super) const OWN: u32 = 1;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Step {
     Ask,
+    Land,
     Settle,
     Age,
     Plan,
@@ -27,8 +28,9 @@ pub(super) enum Step {
 }
 
 impl Step {
-    pub(super) const ALL: [Self; 8] = [
+    pub(super) const ALL: [Self; 9] = [
         Self::Ask,
+        Self::Land,
         Self::Settle,
         Self::Age,
         Self::Plan,
@@ -41,6 +43,7 @@ impl Step {
     fn entry(self) -> &'static str {
         match self {
             Self::Ask => "cs_ask",
+            Self::Land => "cs_land",
             Self::Settle => "cs_settle",
             Self::Age => "cs_age",
             Self::Plan => "cs_plan",
@@ -57,7 +60,7 @@ pub(crate) struct SurfaceCachePasses {
     pub(super) place: wgpu::BindGroupLayout,
     pub(super) light: wgpu::BindGroupLayout,
     pub(super) shown: wgpu::BindGroupLayout,
-    pub(super) steps: [LazyCompute; 8],
+    pub(super) steps: [LazyCompute; 9],
     pub(super) rays: RayCompute,
     pub(super) view: LazyPipeline,
     pub(super) screen: ScreenPasses,
@@ -86,9 +89,18 @@ impl SurfaceCachePasses {
         let depth = seen_by(depth_entry(1, wgpu::TextureViewDimension::D2), both);
         let entries = [uniform_entry(0, both), depth];
         let frame = layout(device, "Surface Cache Frame Layout", &entries);
-        let written: Vec<_> = (0..7).map(written_entry).collect();
-        let place = layout(device, "Surface Cache Place Layout", &written);
-        let light = layout(device, "Surface Cache Light Layout", &written[..1]);
+        let read = |b| storage_entry(b, S::COMPUTE);
+        let placed: Vec<_> = (0..8).map(written_entry).chain([read(8)]).collect();
+        let place = layout(device, "Surface Cache Place Layout", &placed);
+        let traced = [
+            written_entry(0),
+            read(1),
+            read(2),
+            written_entry(3),
+            read(4),
+            read(5),
+        ];
+        let light = layout(device, "Surface Cache Light Layout", &traced);
         let read = [0, 1].map(|b| storage_entry(b, S::FRAGMENT));
         let shown = layout(device, "Surface Cache View Layout", &read);
 

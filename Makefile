@@ -289,6 +289,8 @@ ADAPTER ?= $(if $(wildcard /usr/share/vulkan/icd.d/lvp_icd*.json),llvmpipe,)
 GPU_TESTS := -E 'group(gpu*)'
 # PR=<n> runs them on that pull request's head merged with main, in the one tree
 # `test-gpu` under .claude/worktrees/ (`.github/scripts/pr-tree.py`, `bench/gpu_tree.py`),
+# PRS="<a> <b>" runs several heads on one tree in one run (`bench/gpu_share.py`); POST=1 posts
+# each green one's `Done:` comment.
 # built into its own target/ (CARGO_TARGET_DIR set to it, so neither an exported shared dir
 # nor a cargo config runs another tree's tests). A green run deletes that tree's
 # target/debug (the dev build is about 14 GiB; a warm one saves under 4 minutes); a red one
@@ -297,8 +299,8 @@ GPU_TESTS := -E 'group(gpu*)'
 # (an empty one is the machine's own GPU) runs the `desktop` nextest profile: four GPU tests at once where lavapipe's CI gets two
 # (.config/nextest.toml; docs/testing.md, *Concurrency is capped*).
 GPU_PROFILE := $(if $(filter llvmpipe lavapipe,$(ADAPTER)),, --profile desktop)
-test-gpu: ## The GPU tests alone (the dev feature set's), on ADAPTER (lavapipe when installed; a hardware one runs 4 at once). PR=<n> on a PR's head merged with main; FILTER='<nextest filter>'
-	$(if $(PR),python3 .github/scripts/pr-tree.py $(PR) -- )env RUSTY_REQUIRE_GPU=1 WGPU_ADAPTER_NAME='$(ADAPTER)' $(TEST)$(GPU_PROFILE) --features dev $(if $(FILTER),-E '$(FILTER)',$(GPU_TESTS))
+test-gpu: ## The GPU tests alone (the dev feature set's), on ADAPTER (lavapipe when installed; a hardware one runs 4 at once). PR=<n> on a PR's head merged with main (PRS="a b" several in one run, POST=1 answers); FILTER='<nextest filter>'
+	$(if $(PR),$(if $(PRS),$(error give PR= or PRS=, not both)))$(if $(POST),$(if $(PRS),,$(error POST=1 goes with PRS=)))$(if $(PR),python3 .github/scripts/pr-tree.py $(PR) -- )$(if $(PRS),python3 .github/scripts/pr-tree.py --shared $(if $(filter 1,$(POST)),--post )$(PRS) -- )env RUSTY_REQUIRE_GPU=1 WGPU_ADAPTER_NAME='$(ADAPTER)' $(TEST)$(GPU_PROFILE) --features dev $(if $(FILTER),-E '$(FILTER)',$(GPU_TESTS))
 
 # Fresh proptest seeds, as the scheduled ci run draws (#1852): a signal, never a gate. A case
 # it finds is written to proptest-regressions/ and committed with its fix
@@ -640,9 +642,9 @@ bench: ## Benchmark the stress scene (release build), with the change against th
 # the whole run, so a PROFILE=1 run's timed rows come from it too (each report says so):
 # on a desktop GPU they measured inside the release build's spread. RUSTFLAGS only
 # reaches that profile's own target folder; a run without PROFILE=1 is the release build.
-bench-scenes: ## Benchmark a project's own scenes. make bench-scenes PROJECT=~/games/horde [SCENES=a,b] [RES=WxH] [RUNS=n] [LOAD_RUNS=n] [BEFORE=dir] [PROFILE=1] [IMPORT=1] [SCRIPT=1] [EDITOR=0] [SET=key=value] [WALK=ticks]
-	@test -n "$(PROJECT)" || { echo "bench-scenes: make bench-scenes PROJECT=<project dir> [SCENES=a,b] [RES=WxH] [RUNS=n] [LOAD_RUNS=n] [BEFORE=dir] [PROFILE=1] [IMPORT=1] [SCRIPT=1] [EDITOR=0] [SET=key=value] [WALK=ticks]" >&2; exit 1; }
-	$(if $(filter 1,$(PROFILE)),RUSTFLAGS="$$RUSTFLAGS -C force-frame-pointers=yes") cargo run $(if $(filter 1,$(PROFILE)),--profile profiling,--release) --quiet --features dev --bin bench-scenes -- --project $(PROJECT) $(if $(SCENES),--scenes $(SCENES)) $(if $(RES),--size $(RES)) $(if $(RUNS),--runs $(RUNS)) $(if $(LOAD_RUNS),--load-runs $(LOAD_RUNS)) $(if $(BEFORE),--before $(BEFORE)) $(if $(filter 1,$(PROFILE)),--profile) $(if $(filter 1,$(IMPORT)),--import) $(if $(filter 1,$(SCRIPT)),--script) $(if $(filter 0,$(EDITOR)),--no-editor) $(foreach s,$(SET),--set '$(s)') $(if $(WALK),--walk $(WALK)) out/bench/scenes
+bench-scenes: ## Benchmark a project's own scenes. make bench-scenes PROJECT=~/games/horde [SCENES=a,b] [RES=WxH] [RUNS=n] [LOAD_RUNS=n] [BEFORE=dir] [PROFILE=1] [IMPORT=1] [SCRIPT=1] [EDITOR=0] [SET=key=value] [WALK=ticks] [VIEW=camera]
+	@test -n "$(PROJECT)" || { echo "bench-scenes: make bench-scenes PROJECT=<project dir> [SCENES=a,b] [RES=WxH] [RUNS=n] [LOAD_RUNS=n] [BEFORE=dir] [PROFILE=1] [IMPORT=1] [SCRIPT=1] [EDITOR=0] [SET=key=value] [WALK=ticks] [VIEW=camera]" >&2; exit 1; }
+	$(if $(filter 1,$(PROFILE)),RUSTFLAGS="$$RUSTFLAGS -C force-frame-pointers=yes") cargo run $(if $(filter 1,$(PROFILE)),--profile profiling,--release) --quiet --features dev --bin bench-scenes -- --project $(PROJECT) $(if $(SCENES),--scenes $(SCENES)) $(if $(RES),--size $(RES)) $(if $(RUNS),--runs $(RUNS)) $(if $(LOAD_RUNS),--load-runs $(LOAD_RUNS)) $(if $(BEFORE),--before $(BEFORE)) $(if $(filter 1,$(PROFILE)),--profile) $(if $(filter 1,$(IMPORT)),--import) $(if $(filter 1,$(SCRIPT)),--script) $(if $(filter 0,$(EDITOR)),--no-editor) $(foreach s,$(SET),--set '$(s)') $(if $(WALK),--walk $(WALK)) $(if $(VIEW),--view '$(VIEW)') out/bench/scenes
 
 # The ray-traced scene's numbers per scene: its triangles, instances and meshes, the
 # tree's GPU bytes, a from-scratch build (its upload waited for) and the median of five
@@ -692,7 +694,11 @@ taa-quality: ## TAA's quality per mode, a table and crops. make taa-quality OUT=
 # feature (SET='a=true ssao.high.radius=1.5 render.shadows=false'), each passed quoted; a JSON object value
 # ({...}) is refused. STRESS=1 adds `make bench`'s stress yard in three legs of its own,
 # RUNS a leg (3 by default), on the same trees; with no PROJECT only the yard runs.
+# BUILD=1 builds both trees and stops, and may run beside `make test-gpu`; the run after it
+# builds nothing while neither head moved.
 # The table lands in out/bench/ab/pr-<n>/table.md.
-bench-ab: ## A PR's measured rows in three legs (main, PR, main again). make bench-ab PR=<n> PROJECT=<dir> [STRESS=1] [SCENES=a,b] [RUNS=n] [LOAD_RUNS=n] [RES=WxH] [SET=key=value] [EDITOR=0] [FORCE=1], or make bench-ab PR=<n> STRESS=1 [RUNS=n] [FORCE=1] for the stress yard alone
-	@test -n "$(PR)" && test -n "$(PROJECT)$(filter 1,$(STRESS))" || { echo "bench-ab: make bench-ab PR=<n> PROJECT=<project dir> [STRESS=1] [SCENES=a,b] [RUNS=n] [LOAD_RUNS=n] [RES=WxH] [SET=key=value] [EDITOR=0] [FORCE=1], or PR=<n> STRESS=1 for the stress yard alone" >&2; exit 1; }
-	@python3 .github/scripts/bench-ab.py --pr $(PR) $(if $(PROJECT),--project $(PROJECT)) $(if $(filter 1,$(STRESS)),--stress) $(if $(SCENES),--scenes $(SCENES)) $(if $(RUNS),--runs $(RUNS)) $(if $(LOAD_RUNS),--load-runs $(LOAD_RUNS)) $(if $(RES),--size $(RES)) $(foreach s,$(SET),--set '$(s)') $(if $(filter 0,$(EDITOR)),--no-editor) $(if $(filter 1,$(FORCE)),--force)
+# PRS="a b c" times several pull requests against one pair of main legs (a third
+# in the middle past three), a table each at that same path; PR=<n> is PRS="<n>".
+bench-ab: ## PRs' measured rows in legs (main, each PR, main again). make bench-ab PR=<n>|PRS="a b" PROJECT=<dir> [STRESS=1] [SCENES=a,b] [RUNS=n] [LOAD_RUNS=n] [RES=WxH] [SET=key=value] [EDITOR=0] [FORCE=1], or make bench-ab PR=<n> STRESS=1 [RUNS=n] [FORCE=1] for the stress yard alone; BUILD=1 compiles both trees ahead and stops
+	@test -n "$(PR)$(PRS)" && test -n "$(PROJECT)$(filter 1,$(STRESS) $(BUILD))" || { echo "bench-ab: make bench-ab PR=<n> (or PRS=\"a b\") PROJECT=<project dir> [STRESS=1] [SCENES=a,b] [RUNS=n] [LOAD_RUNS=n] [RES=WxH] [SET=key=value] [EDITOR=0] [FORCE=1], or PR=<n> STRESS=1 for the stress yard alone, or PR=<n> BUILD=1" >&2; exit 1; }
+	@python3 .github/scripts/bench-ab.py $(if $(PR),--pr $(PR)) $(if $(PRS),--prs '$(PRS)') $(if $(PROJECT),--project $(PROJECT)) $(if $(filter 1,$(STRESS)),--stress) $(if $(SCENES),--scenes $(SCENES)) $(if $(RUNS),--runs $(RUNS)) $(if $(LOAD_RUNS),--load-runs $(LOAD_RUNS)) $(if $(RES),--size $(RES)) $(foreach s,$(SET),--set '$(s)') $(if $(filter 0,$(EDITOR)),--no-editor) $(if $(filter 1,$(BUILD)),--build) $(if $(filter 1,$(FORCE)),--force)

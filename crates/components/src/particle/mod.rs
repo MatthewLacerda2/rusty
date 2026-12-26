@@ -1,3 +1,4 @@
+mod forces;
 mod render;
 mod runtime;
 mod shape;
@@ -6,6 +7,10 @@ mod space;
 mod spawn;
 mod sub_emitter;
 
+pub use forces::{
+    AttractForce, ForceField, LifetimeForce, NoiseForce, ParticleForces, VortexForce,
+    NOISE_MAX_COORD, NOISE_MAX_OCTAVES, ON_AXIS,
+};
 pub use render::{Flipbook, ParticleRender, ParticleRenderMode};
 pub use runtime::{EmitterRuntime, Particle, SubEmitEvent};
 pub use shape::{EmitFrom, EmitShape};
@@ -97,6 +102,8 @@ pub struct ParticleEmitterComponent {
     pub seed: u64,
     #[serde(default)]
     pub render: ParticleRender,
+    #[serde(default)]
+    pub forces: ParticleForces,
 
     /// Live runtime — transient, never serialized.
     #[serde(skip)]
@@ -143,6 +150,7 @@ impl Default for ParticleEmitterComponent {
             sub_emitters: SubEmitters::default(),
             seed: 1,
             render: ParticleRender::default(),
+            forces: ParticleForces::default(),
             runtime: EmitterRuntime::default(),
         }
     }
@@ -159,6 +167,7 @@ impl ParticleEmitterComponent {
     pub fn clear_particles(&mut self) {
         self.runtime.particles.clear();
         self.runtime.gpu.clear();
+        self.runtime.time = 0.0;
         self.runtime.revision = self.runtime.revision.wrapping_add(1);
     }
 
@@ -176,6 +185,20 @@ impl ParticleEmitterComponent {
     /// Never negative, as in Unity: that would mirror a mesh particle inside out.
     pub fn size_of(&self, p: &Particle) -> f32 {
         (p.size * self.size_over_life.evaluate(p.life_t())).max(0.0)
+    }
+
+    pub fn force_field(&self) -> Option<ForceField> {
+        let home = match self.simulation_space {
+            SimulationSpace::World => self.runtime.frame,
+            SimulationSpace::Local if self.on_gpu() => self.runtime.base,
+            SimulationSpace::Local => self.runtime.anchor,
+        };
+        ForceField::new(
+            &self.forces,
+            self.simulation_space,
+            home.unwrap_or(EmitterFrame::IDENTITY),
+            self.runtime.shifted,
+        )
     }
 
     pub fn color_of(&self, p: &Particle) -> [f32; 4] {

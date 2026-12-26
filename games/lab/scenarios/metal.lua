@@ -10,11 +10,10 @@ Camera.SetPosition(44.5, 1.6, -3.5)
 Camera.SetYaw(math.deg(math.atan(2.0, 4.5)))
 Camera.SetPitch(-5)
 Camera.ResetHistory()
-if not Harness.Render() then
+if not Harness.Screenshot("cache/test/shots/metal_view.png") then
     Harness.Log("skipped: no GPU adapter")
     return
 end
-Harness.Screenshot("cache/test/shots/metal_view.png")
 local function patch(x, y, z, half)
     local sx, sy = Camera.WorldToScreen(x, y, z)
     return Harness.Mean(math.floor(sx) - half, math.floor(720 - sy) - half, 2 * half, 2 * half)

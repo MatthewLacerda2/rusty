@@ -15,6 +15,8 @@ fn gpu_a_patch_seen_again_within_its_keep_goes_on_and_past_it_starts_over() {
     let Some(mut r) = renderer() else {
         return;
     };
+    // The wall's rays would keep the floor's.
+    BOUNCES.set(1.0);
     for (gone, kept) in [(KEEP / 2, true), (KEEP + 1, false)] {
         let (mut scene, sun) = walled();
         let mut view = ssil::view(&r);
@@ -43,6 +45,7 @@ fn gpu_a_patch_seen_again_within_its_keep_goes_on_and_past_it_starts_over() {
             assert!(floor.iter().all(up), "on the floor as it stands");
         }
     }
+    BOUNCES.set(3.0);
 }
 
 /// Metres, the floor's top staying in the cell it was in.

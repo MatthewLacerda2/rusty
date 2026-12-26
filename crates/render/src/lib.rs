@@ -123,8 +123,8 @@ pub struct Renderer {
     pub(crate) priming_recommended: bool,
 
     pub gpu_meshes: HashMap<MeshId, GpuMesh>,
-    pub gpu_textures: HashMap<rusty_asset::MapRef, Rc<GpuTexture>>,
-    pub(crate) texture_fallbacks: HashMap<rusty_asset::MapRef, Rc<GpuTexture>>,
+    pub gpu_textures: gpu::textures::Uploaded,
+    pub(crate) texture_fallbacks: gpu::textures::Uploaded,
     pub(crate) texture_kinds: crate::gpu::textures::kind_watch::KindWatch,
     pub(crate) texture_freshness: rusty_core::fs::freshness::Freshness,
     pub(crate) staging: gpu::ops::Staging,

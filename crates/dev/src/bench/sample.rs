@@ -124,7 +124,7 @@ pub(super) fn sample_render(
     }
     for (key, value) in frame.counters.pairs() {
         if is_counter(key) {
-            push_counter(samples, key, value as f64);
+            push_counter(samples, key, value);
         }
     }
 }

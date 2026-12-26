@@ -32,7 +32,7 @@ impl PostFx {
 
         let (full_size, scene_hdr, ldr) =
             Self::create_targets(device, width, height, output_format);
-        let custom = CustomChain::new(device, &io_layout, output_format, full_size);
+        let custom = CustomChain::new(device, &io_layout, output_format);
         let grade = GradeLut::new(device);
         let exposure = ExposureMeter::new(device);
 
@@ -125,7 +125,7 @@ impl PostFx {
         let (w, h) = (width.max(1), height.max(1));
         self.full_size = (w, h);
         self.scene_hdr = Self::target(device, w, h, "PostFX Scene HDR", HDR_FORMAT);
-        // No chain is 0 wide, so the next `fit_chain` remakes the LDR targets once.
+        // No chain is 0 wide, so the next `fit_chain` remakes the LDR target once.
         self.chain_size = (0, 0);
         self.motion.reset();
         self.exposure.cut();
@@ -140,7 +140,7 @@ impl PostFx {
         }
         self.chain_size = size;
         self.ldr = Self::target(device, size.0, size.1, "PostFX LDR", self.output_format);
-        self.custom.resize(device, size.0, size.1);
+        self.custom.drop_targets();
     }
 
     fn create_targets(

@@ -1,10 +1,12 @@
 //! A white floor either side of a red wall the sun lights from the camera's side.
 
+mod bounce;
 mod change;
 mod corner;
 mod light;
 mod off;
 mod pool;
+mod rings;
 mod screen;
 mod trees;
 mod uneven;
@@ -15,11 +17,19 @@ mod view;
 use glam::{Quat, Vec3};
 
 use super::targets::{Patch, SurfaceCache};
+use super::uniform::BOUNCES;
 use crate::test_gpu::ssil;
 use crate::{RenderView, Renderer};
 use rusty_components::Ssil;
 use rusty_scene::create::{create_live_light, Primitive};
 use rusty_scene::{Camera, Scene};
+
+/// No light past its first bounce, nor patch rays met.
+fn one_bounce(test: impl FnOnce()) {
+    BOUNCES.set(1.0);
+    test();
+    BOUNCES.set(3.0);
+}
 
 /// Frames for every pixel to have asked, and each patch to settle.
 const SETTLED: u32 = 96;
@@ -95,7 +105,7 @@ impl Patch {
     fn irradiance(&self) -> Vec3 {
         let n = Vec3::from(self.normal);
         let read = |c: [f32; 4]| (c[0] + n.dot(Vec3::new(c[1], c[2], c[3]))).max(0.0);
-        Vec3::from(self.light.map(read))
+        Vec3::from(self.light.map(read)) + Vec3::from(self.bounce.map(read))
     }
 
     fn at(&self) -> Vec3 {

@@ -45,11 +45,14 @@ fn gpu_the_view_mode_shows_no_patch_past_its_keep() {
         let red = |px: &&[u8]| px[0] > px[1].max(px[2]).saturating_add(8);
         shot.chunks_exact(4).filter(red).count()
     };
+    // The wall's rays would keep the floor's.
+    BOUNCES.set(1.0);
     let lit = red(&shot(&mut r, &mut view, &mut scene, SETTLED));
     assert!(lit > 200, "{lit} red pixels");
     frames(&mut r, &mut view, &scene, &away(), KEEP + 1);
     scene.world.set_light(sun, None);
     // One frame asks for a few of them only: the rest are held by nothing.
     let back = red(&shot(&mut r, &mut view, &mut scene, 1));
+    BOUNCES.set(3.0);
     assert_eq!(back, 0, "pixels of light put out");
 }

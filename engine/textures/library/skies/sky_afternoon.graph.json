@@ -1,0 +1,14 @@
+{
+  "size": [4096, 2048],
+  "params": {
+    "cloud_cover": {"type": "number", "default": 0.4, "min": 0, "max": 1},
+    "high_cloud": {"type": "number", "default": 0.25, "min": 0, "max": 1},
+    "sun_height": {"type": "number", "default": 55, "min": -5, "max": 90},
+    "sun_azimuth": {"type": "number", "default": 220, "min": -360, "max": 360},
+    "haze": {"type": "number", "default": 0.3, "min": 0, "max": 1}
+  },
+  "nodes": [
+    {"id": "sky", "op": "graph", "path": "engine/textures/library/skies/parts/daylight.graph.json", "params": {"zenith": "#2259a8", "middle": "#4f8ace", "horizon": "#a3c4e6", "haze_colour": "#bfd2e6", "sunward": "#bfd2e6", "cloud_cover": {"param": "cloud_cover"}, "high_cloud": {"param": "high_cloud"}, "sun_height": {"param": "sun_height"}, "sun_azimuth": {"param": "sun_azimuth"}, "haze": {"param": "haze"}}}
+  ],
+  "output": "sky"
+}

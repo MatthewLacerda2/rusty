@@ -70,3 +70,13 @@ fn level_change_is_a_switch() {
     assert_eq!(a.rest, ["out"]);
     assert!(!parse(argv(&["out"])).unwrap().level_change);
 }
+
+#[test]
+fn view_takes_a_camera_name() {
+    let a = parse(argv(&["--view", "load", "out"])).unwrap();
+    assert_eq!(a.view.as_deref(), Some("load"));
+    assert_eq!(a.rest, ["out"]);
+    assert!(a.no_editor, "the editor round is another camera's");
+    let whole = parse(argv(&["out"])).unwrap();
+    assert_eq!((whole.view, whole.no_editor), (None, false));
+}

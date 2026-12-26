@@ -95,7 +95,14 @@ one included, with its single colour (`Lighting.md`, *Environment*).
 **Shadows.** The sun (slot 0 above) always casts its cascaded shadows. A baked
 `Baked` sun is not drawn live, so it is no sun here: outside a bake capture, which does draw
 it live and shadow it, a scene with no live directional light fits, draws and samples
-no cascade at all (#1713). A point or
+no cascade at all (#1713).
+**Shadow memory** (#3109): the sun's maps and the point and spot lights' atlas are 32 MB
+of GPU memory each, and neither exists in a scene that needs neither. A scene's load makes
+the ones its lights may cast into, hidden lights and those of its prefab instances
+included. A light a script creates, or sets to cast or live, makes its maps on the first
+frame it shadows, so place a muzzle flash that casts in the scene (inactive is enough).
+Once made they are kept until another scene replaces this one, however often the light
+flashes. A point or
 spot light casts only when `SetCastShadows(id, true)` (off by default, as in Unity:
 each one costs a depth pass per tile), or when a script creates it while the game
 plays (*Mode*, below). Shadowed point and spot lights share one
@@ -142,9 +149,9 @@ Mesh card and saved with the scene and its prefabs.
 | `cast_shadows` | What it does |
 |---|---|
 | `"On"` *(default)* | casts from the faces its material draws (its Render Face, [`Material`](Material.md): the front faces by default) |
-| `"Off"` | casts nothing: not in the cascades, the atlas, or their static bakes, and blocks no baked light |
+| `"Off"` | casts nothing: not in the cascades, the atlas, or their static bakes, and blocks no baked light nor any at what SSR's *Mixed* or the surface cache's rays hit |
 | `"TwoSided"` | casts from both faces: a one-sided card or `Plane` shadows whichever way it faces the light |
-| `"ShadowsOnly"` | casts as `"On"`, but no camera draws it: an invisible shadow stand-in |
+| `"ShadowsOnly"` | casts as `"On"`, but no camera draws it: an invisible shadow stand-in, at a ray's hit (SSR's *Mixed*, the surface cache) too |
 
 Every shadow path reads it on its next frame, a static mesh's cached shadow bake
 included. Its neighbour on the Mesh card, `scale_in_lightmap` (Unity's *Scale In

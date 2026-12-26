@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::debug_meshes::{has_geometry, stale_uploads, UploadCandidate};
 use crate::draw::map_slots::material_maps;
 use crate::gpu::textures::TextureKind;
+use crate::passes::shadows::Casting;
 use crate::MeshId;
 use rusty_asset::MapRef;
 use rusty_components::{Entity, Ssr, SsrTracing};
@@ -23,6 +24,7 @@ pub(super) enum Item {
     UiTexture(MapRef),
     /// A texture camera's target.
     RenderTexture(String, (u32, u32)),
+    ShadowMaps(Casting),
     /// Room for the scene's object and material records beside the drawing scene's.
     Records {
         objects: u32,
@@ -65,16 +67,11 @@ pub(super) fn items(data: &SceneData) -> Vec<Item> {
         .iter()
         .filter(|name| data.materials.contains_key(**name));
     items.extend(known.map(|name| Item::Material((*name).to_owned())));
-    let targets = data.entities.iter().filter(|e| e.active);
-    let targets = targets.filter_map(|e| e.camera.as_ref()?.target_texture.as_ref());
-    let targets: BTreeMap<String, (u32, u32)> = targets
-        .map(|t| (t.path(), (t.width.max(1), t.height.max(1))))
-        .collect();
-    items.extend(
-        targets
-            .into_iter()
-            .map(|(p, size)| Item::RenderTexture(p, size)),
-    );
+    items.extend(render_textures(data));
+    let casting = Casting::of_document(data);
+    if casting.any() {
+        items.push(Item::ShadowMaps(casting));
+    }
     let drawn = |e: &&Entity| e.mesh.is_some();
     let objects = data.entities.iter().filter(drawn).count() as u32;
     if objects > 0 {
@@ -84,11 +81,29 @@ pub(super) fn items(data: &SceneData) -> Vec<Item> {
     items
 }
 
+/// A piece has no volume to say rays run.
+pub(super) fn joins_traced(items: &mut Vec<Item>, data: &SceneData) {
+    let planned = |i: &Item| matches!(i, Item::RayMesh(_) | Item::RayShape(_));
+    if !items.iter().any(planned) {
+        items.extend(hit_meshes(data, false));
+    }
+}
+
 pub(super) fn shaders(items: &[Item]) -> impl Iterator<Item = String> + '_ {
     items.iter().filter_map(|item| match item {
         Item::Shader(name) => Some(name.clone()),
         _ => None,
     })
+}
+
+fn render_textures(data: &SceneData) -> impl Iterator<Item = Item> {
+    let targets = data.entities.iter().filter(|e| e.active);
+    let targets = targets.filter_map(|e| e.camera.as_ref()?.target_texture.as_ref());
+    let targets: BTreeMap<String, (u32, u32)> = targets
+        .map(|t| (t.path(), (t.width.max(1), t.height.max(1))))
+        .collect();
+    let targets = targets.into_iter();
+    targets.map(|(path, size)| Item::RenderTexture(path, size))
 }
 
 fn worn(data: &SceneData) -> BTreeSet<&str> {
@@ -119,8 +134,8 @@ fn sprite_textures(e: &Entity) -> Vec<MapRef> {
     all.flatten().cloned().collect()
 }
 
-/// The meshes the volumes' rays may hit: rigid moving ones too when SSR traces, unless every
-/// such volume's own `Custom` values leave them out (the running preset is not known here).
+/// Rigid moving ones too when SSR traces, unless every such volume's own `Custom` values leave
+/// them out (the running preset is not known here).
 fn ray_meshes(data: &SceneData) -> Vec<Item> {
     let volumes = || (data.entities.iter()).filter_map(|e| e.post_processing.as_ref());
     let tracing: Vec<&Ssr> = (volumes().map(|v| &v.ssr))
@@ -131,6 +146,10 @@ fn ray_meshes(data: &SceneData) -> Vec<Item> {
     }
     let moving =
         (tracing.iter()).any(|s| s.quality != EffectQuality::Custom || s.trace_dynamic_objects);
+    hit_meshes(data, moving)
+}
+
+fn hit_meshes(data: &SceneData, moving: bool) -> Vec<Item> {
     let mut seen = BTreeSet::new();
     let hit = |e: &&Entity| e.is_static || moving;
     let shapes: BTreeSet<&String> = (data.entities.iter().filter(hit))

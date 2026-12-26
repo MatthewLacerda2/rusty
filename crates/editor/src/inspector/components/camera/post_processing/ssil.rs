@@ -1,5 +1,5 @@
 //! The Screen Space Indirect Lighting section: the switch and, while on,
-//! its intensity and radius, its quality level and, at `Custom`, its sample count
+//! its intensity, radius and bounces, its quality level and, at `Custom`, its sample count
 //! and resolution divisor. It sits beside SSAO, the other indirect-light section.
 
 use super::{count_row, knob, knob_row, quality_row, toggle, Section};
@@ -30,6 +30,16 @@ fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32, vc: &PostProce
     let row = ("    Radius:", knob(knobs, "radius"));
     let range = Ssil::MIN_RADIUS..=Ssil::MAX_RADIUS;
     knob_row(ui, (&mut *world, id), row, vc, range);
+    let cx = (&mut *world, id);
+    let bounces = (vc.ssil.bounces, 1..=Ssil::MAX_BOUNCES);
+    count_row(
+        ui,
+        cx,
+        "    Bounces:",
+        bounces.0,
+        bounces.1,
+        ssil::set_bounces,
+    );
     if let Some(quality) = quality_row(ui, "SSIL Quality", vc.ssil.quality) {
         if let Some(mut c) = world.post_processing_mut(id) {
             ssil::set_quality(&mut c, quality);

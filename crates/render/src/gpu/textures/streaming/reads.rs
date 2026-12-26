@@ -16,7 +16,7 @@ const UPGRADES_PER_FRAME: usize = 2;
 /// Reads in flight at once: a camera cut queues only what the next frames install.
 pub(super) const IN_FLIGHT: usize = 4;
 
-type Job = (MapRef, TextureKind, u32);
+pub(super) type Job = (MapRef, TextureKind, u32);
 pub(super) type Done = (MapRef, u32, Option<Decoded>);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -41,6 +41,8 @@ pub(super) struct Reads {
     pending: BTreeMap<MapRef, (u32, Asked)>,
     /// Asked, not yet taken: what [`IN_FLIGHT`] caps.
     pub in_flight: usize,
+    /// Asked and taken.
+    pub moves: u64,
     pub counts: StreamCounts,
     grown: BTreeSet<MapRef>,
 }
@@ -76,6 +78,7 @@ impl Reads {
             features,
             pending: BTreeMap::new(),
             in_flight: 0,
+            moves: 0,
             counts: StreamCounts::default(),
             grown: BTreeSet::new(),
         }
@@ -87,6 +90,7 @@ impl Reads {
             return;
         }
         self.in_flight += 1;
+        self.moves += 1;
         self.pending.insert(map.clone(), (skip, of));
         let job = (map.clone(), kind, skip);
         if let Some(Err(_)) = self.jobs.as_ref().map(|tx| tx.send(job.clone())) {
@@ -106,6 +110,7 @@ impl Reads {
     pub(super) fn take(&mut self) -> Option<(Done, Option<Asked>)> {
         let done = self.done.try_recv().ok()?;
         self.in_flight -= 1;
+        self.moves += 1;
         self.counts.reads += 1;
         let asked = self.pending.remove(&done.0).map(|(_, of)| of);
         Some((done, asked))
@@ -206,18 +211,32 @@ impl crate::Renderer {
         );
         let of = std::rc::Rc::downgrade(tex);
         self.streaming.given_up.insert(map.clone(), of);
+        self.streaming.list.uploads = None;
     }
 }
 
 #[cfg(test)]
 impl crate::Renderer {
+    pub(crate) fn stream_in_line(&mut self) {
+        let mut reads = Reads::new(self.device.features());
+        reads.jobs = None;
+        self.streaming.reads = Some(reads);
+    }
+
+    pub(super) fn hold_reads(&mut self) -> Receiver<Job> {
+        let (tx, held) = channel();
+        let mut reads = Reads::new(self.device.features());
+        reads.jobs = Some(tx);
+        self.streaming.reads = Some(reads);
+        held
+    }
+
     pub(crate) fn stream_down(&mut self, map: &MapRef, by: u32) {
         let mut copies = Copies::default();
         self.drop_levels(&mut copies, map, by);
         copies.send(&self.queue);
     }
 
-    /// Installed the next frame.
     pub(crate) fn stream_up(&mut self, map: &MapRef, skip: u32) {
         self.ask_read(map, skip);
     }

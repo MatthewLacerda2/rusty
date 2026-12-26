@@ -1,11 +1,12 @@
 use super::cascades::MAX_CASCADES;
 use super::layouts::{caster_entries, clip_layout, global_group, global_layout};
-use super::ShadowRenderer;
+use super::{ShadowRenderer, LIGHT_SPACE_STRIDE};
 use crate::gpu::groups::Groups;
 use crate::gpu::mesh::vertex_layout;
 use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::pipelines::winding::Facing;
 use crate::gpu::pipelines::LazyPipeline;
+use crate::CameraUniform;
 
 pub(super) struct DepthTextures {
     pub static_texture: wgpu::Texture,
@@ -16,13 +17,16 @@ pub(super) struct DepthTextures {
 }
 
 impl ShadowRenderer {
-    pub(super) fn create_depth_textures(device: &wgpu::Device) -> DepthTextures {
+    pub(super) fn create_depth_textures(
+        device: &wgpu::Device,
+        [side, count]: [u32; 2],
+    ) -> DepthTextures {
         let desc = wgpu::TextureDescriptor {
             label: Some("Shadow Cascade Depth Array"),
             size: wgpu::Extent3d {
-                width: Self::CASCADE_SIZE,
-                height: Self::CASCADE_SIZE,
-                depth_or_array_layers: MAX_CASCADES as u32,
+                width: side,
+                height: side,
+                depth_or_array_layers: count,
             },
             mip_level_count: 1,
             sample_count: 1,
@@ -35,7 +39,7 @@ impl ShadowRenderer {
             view_formats: &[],
         };
         let layers = |texture: &wgpu::Texture| -> Vec<wgpu::TextureView> {
-            (0..MAX_CASCADES as u32)
+            (0..count)
                 .map(|layer| {
                     texture.create_view(&wgpu::TextureViewDescriptor {
                         dimension: Some(wgpu::TextureViewDimension::D2),
@@ -60,6 +64,24 @@ impl ShadowRenderer {
             active_texture,
             active_view,
         }
+    }
+
+    /// The cascades' light spaces, and the game time.
+    pub(super) fn create_uniforms(device: &wgpu::Device) -> [wgpu::Buffer; 2] {
+        let uniform = |label, size| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        };
+        let light_spaces = LIGHT_SPACE_STRIDE * MAX_CASCADES as u64;
+        let camera = std::mem::size_of::<CameraUniform>() as u64;
+        [
+            uniform("Shadow Light Space Buffer", light_spaces),
+            uniform("Shadow Game Time Buffer", camera),
+        ]
     }
 
     pub(super) fn create_sampler(device: &wgpu::Device) -> wgpu::Sampler {
