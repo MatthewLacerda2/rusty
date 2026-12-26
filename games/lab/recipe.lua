@@ -1,4 +1,4 @@
--- The renderer's hard cases in six rooms (`docs/testing.md`, *Test games*).
+-- The renderer's hard cases in seven rooms (`docs/testing.md`, *Test games*).
 
 local p = { seed = 1, bake = false }
 for key, value in pairs(... or {}) do
@@ -9,7 +9,7 @@ end
 local SCENE = "assets/scenes/lab.scene"
 local W, D, H = 5, 5, 4 -- half width (X), half depth (Z), height, m
 local STEP = 24 -- m between room centres along X
-local ROOMS = { mirror = 0, floor = 1, metal = 2, movers = 3, lamps = 4, doorway = 5 }
+local ROOMS = { mirror = 0, floor = 1, metal = 2, movers = 3, lamps = 4, doorway = 5, walls = 6 }
 
 Scene.New()
 Lighting.SetAmbientColor(0.05, 0.05, 0.06)
@@ -156,6 +156,25 @@ local doorway_lamp = light("DoorwayLamp", "PointLight", cx - 3, 3.0, 3)
 Light.SetIntensity(doorway_lamp, 40)
 Light.SetCastShadows(doorway_lamp, true)
 
+cx = ROOMS.walls * STEP
+block("WallsFloor", "wall", cx, -0.1, 0, 2 * W + 0.4, 0.2, 2 * D + 0.4)
+block("WallsCeiling", "wall", cx, H + 0.1, 0, 2 * W + 0.4, 0.2, 2 * D + 0.4)
+block("WallsW", "wall", cx - W - 0.1, H / 2, 0, 0.2, H, 2 * D)
+block("WallsE", "wall", cx + W + 0.1, H / 2, 0, 0.2, H, 2 * D)
+block("ThinWall", "wall", cx, H / 2, -1.5, 0.1, H, 7)
+block("ThinWallEnd", "wall", cx, H / 2, 4.1, 0.1, H, 1.8)
+block("ThinWallLintel", "wall", cx, (H + 2.2) / 2, 2.6, 0.1, H - 2.2, 1.2)
+Scene.SetStatic(block("Door", "wall", cx, 1.1, 1.4, 0.06, 2.2, 1.2), false)
+block("WallsN", "wall", cx - 0.05, H / 2, D + 0.4, 1.3, H, 0.8)
+block("WallsNE", "wall", cx + 2.9, H / 2, D + 0.4, 4.6, H, 0.8)
+block("WallsNW", "wall", cx - 3.45, H / 2, D + 0.4, 3.5, H, 0.8)
+block("PaneUnder", "wall", cx - 1.2, 0.5, D + 0.4, 1.0, 1.0, 0.8)
+block("PaneOver", "wall", cx - 1.2, (H + 2.4) / 2, D + 0.4, 1.0, H - 2.4, 0.8)
+block("Pane", "gloss", cx - 1.2, 1.7, D + 0.75, 1.0, 1.4, 0.1)
+local walls_lamp = light("WallsLamp", "PointLight", cx - 2.5, 2.6, -1.0)
+Light.SetIntensity(walls_lamp, 40)
+Light.SetCastShadows(walls_lamp, true)
+
 -- One camera a room; Play keeps the first.
 local views = Scene.CreateEntity("Viewpoints")
 local VIEWS = {
@@ -165,6 +184,7 @@ local VIEWS = {
     { "Movers", ROOMS.movers, -0.5, 1.6, 0, 180 },
     { "Lamps", ROOMS.lamps, -4.0, 1.6, 0, 0 },
     { "Doorway", ROOMS.doorway, 4.5, 1.6, -4.0, 145 },
+    { "Walls", ROOMS.walls, 0.6, 2.4, -10.5, 90 },
 }
 for _, v in ipairs(VIEWS) do
     local id = Scene.CreateEntity(v[1] .. "View")
@@ -181,7 +201,7 @@ for _, camera in ipairs(Scene.GetChildren(views)) do
         -- SSR off in the metal room: only its probe is reflected
         active = Scene.GetName(camera) ~= "MetalView", quality = "Custom", tracing = "Mixed", min_smoothness = 0.1,
         trace_dynamic_objects = Scene.GetName(camera) == "MoversView",
-    }, surface_cache = { active = Scene.GetName(camera) == "DoorwayView" } })
+    }, surface_cache = { active = Scene.GetName(camera) == "DoorwayView" or Scene.GetName(camera) == "WallsView" } })
 end
 
 Scene.Save(SCENE)

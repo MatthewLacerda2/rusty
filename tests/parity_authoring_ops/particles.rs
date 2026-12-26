@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use mlua::Lua;
+use rusty::components::particle::EmitShape;
 use rusty::components::ParticleEmitterComponent;
 use rusty::edit::authoring::particles as particle_ops;
 use rusty::scene::Scene;
@@ -76,4 +77,25 @@ fn a_partial_forces_table_keeps_the_rest_and_refuses_a_misspelled_key() {
     let f = scene.borrow().world.particles(id).unwrap().forces.clone();
     assert_eq!((f.noise.strength, f.noise.frequency), (2.0, 3.0));
     assert_eq!((f.vortex.strength, f.attract.strength), (2.0, 3.0));
+}
+
+#[test]
+fn a_mesh_shape_table_names_its_target_and_refuses_a_misspelled_key() {
+    let scene = Rc::new(RefCell::new(Scene::new()));
+    let id = entity_with_emitter(&mut scene.borrow_mut(), "Fire");
+    let body = scene.borrow_mut().add_entity("Body".to_string());
+    let lua = Lua::new();
+    rusty::script::api::component::register(&lua, bind(&lua, &scene)).unwrap();
+    let set = |shape: String| {
+        let line = format!(r#"Component.Set({id}, "Particles", {{ shape = {shape} }})"#);
+        lua.load(line).exec()
+    };
+    set(format!("{{ Mesh = {{ target = {body} }} }}")).unwrap();
+    let error = set("{ Mesh = { targe = 1 } }".into()).expect_err("an unknown key");
+    assert!(error.to_string().contains("targe"), "{error}");
+    let want = EmitShape::Mesh {
+        target: Some(body),
+        external: true,
+    };
+    assert_eq!(scene.borrow().world.particles(id).unwrap().shape, want);
 }

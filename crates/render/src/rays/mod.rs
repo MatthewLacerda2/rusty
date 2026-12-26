@@ -159,7 +159,7 @@ fn hit(o: &RenderObject, layers: u32, shapes: &RayMeshes) -> bool {
 
 /// The records rays find lit.
 pub(crate) fn lit_records(o: &RenderObject, layers: u32, shapes: &RayMeshes) -> Vec<u32> {
-    let met = o.shown && traced(o, layers, shapes);
+    let met = o.shown && hit(o, layers, shapes);
     if !met || shapes.of(o).is_some() || Placed::of(o, shapes).is_none() {
         return Vec::new();
     }

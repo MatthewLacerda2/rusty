@@ -8,7 +8,7 @@ use glam::Mat4;
 use rusty_core::collections::Map;
 
 use super::{RenderObject, RenderScene};
-use crate::passes::shadows::{casting_key, StaticsKey};
+use crate::passes::shadows::{casting_key, StaticsKey, UnbakedCasters};
 use crate::Frustum;
 use rusty_scene::{Scene, LAYER_COUNT};
 
@@ -82,6 +82,10 @@ impl Gathering {
     }
 }
 
+fn baked(unbaked: &UnbakedCasters, id: u32, o: &RenderObject) -> bool {
+    o.is_static && !o.moving && !unbaked.holds(id, o.casting.culls_small())
+}
+
 fn shown_slot<'a>(shown: &'a mut [[u32; LAYER_COUNT]; 2], o: &RenderObject) -> Option<&'a mut u32> {
     let row = &mut shown[usize::from(o.is_static)];
     row.get_mut(usize::from(o.layer)).filter(|_| o.shown)
@@ -109,8 +113,7 @@ impl RenderScene {
             let unbaked = &self.unbaked;
             let statics = self.objects().filter(|(_, o)| o.is_static);
             let statics = statics.map(|(id, o)| {
-                let per_frame = o.moving || unbaked.holds(id, o.casting.culls_small());
-                let casts = match (per_frame, o.palette) {
+                let casts = match (!baked(unbaked, id, o), o.palette) {
                     (false, _) => Casts::Baked,
                     (true, false) => Casts::EachFrame,
                     (true, true) => Casts::Posed,
@@ -120,6 +123,20 @@ impl RenderScene {
             self.casters.index = CasterIndex::build(statics);
             self.casters.key = Some(key);
         }
+    }
+
+    pub(crate) fn casts_from_bake(&self, id: u32, o: &RenderObject) -> bool {
+        baked(&self.unbaked, id, o)
+    }
+
+    pub(crate) fn any_per_frame_caster(&self) -> bool {
+        let gathering = &self.casters;
+        let index = &gathering.index;
+        let listed = gathering.dynamic.iter().chain(index.each_frame()).copied();
+        listed.chain(index.unanswered()).any(|id| {
+            let object = self.objects.get(&id);
+            object.is_some_and(|o| o.throws_shadow() && !self.casts_from_bake(id, o))
+        })
     }
 
     pub(crate) fn caster_index(&self) -> &CasterIndex {

@@ -14,7 +14,7 @@ const W: u32 = 256;
 const H: u32 = 192;
 
 /// Wide enough that a far cell has pixels to ask for it.
-fn wide(r: &Renderer) -> RenderView {
+pub(super) fn wide(r: &Renderer) -> RenderView {
     RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, W, H)
 }
 
@@ -53,20 +53,25 @@ fn on_wall(z: f32) -> Vec3 {
     Vec3::new(-HALF, 8.0, z)
 }
 
-/// What the opaque pass takes at a point in view: the light, and its share.
-fn taken(r: &Renderer, view: &RenderView, cam: &Camera, p: Vec3) -> (Vec3, f32) {
+/// What the opaque pass takes, by pixel: the light times its share, and the share.
+pub(super) fn read(r: &Renderer, view: &RenderView) -> Vec<[f32; 4]> {
     let cache = view.post_fx.targets.get::<SurfaceCache>().expect("runs");
     let full = &cache.sized.value().expect("drawn").screen.full.texture;
     let bytes = read_texture_bytes(&r.device, &r.queue, full, (W, H), 8);
+    let half = |t: &[u8], at| f16_to_f32(u16::from_le_bytes([t[at], t[at + 1]]));
+    let texel = |t: &[u8]| [0, 2, 4, 6].map(|at| half(t, at));
+    bytes.chunks_exact(8).map(texel).collect()
+}
+
+/// At a point in view: the light, and its share.
+pub(super) fn taken(r: &Renderer, view: &RenderView, cam: &Camera, p: Vec3) -> (Vec3, f32) {
     let ndc = cam
         .build_view_projection(W as f32 / H as f32)
         .project_point3(p);
     assert!(ndc.abs().max_element() < 1.0, "{p} is out of view: {ndc}");
     let x = ((ndc.x * 0.5 + 0.5) * W as f32) as usize;
     let y = ((0.5 - ndc.y * 0.5) * H as f32) as usize;
-    let texel = &bytes[(y * W as usize + x) * 8..][..8];
-    let [r, g, b, a] =
-        [0, 2, 4, 6].map(|at| f16_to_f32(u16::from_le_bytes([texel[at], texel[at + 1]])));
+    let [r, g, b, a] = read(r, view)[y * W as usize + x];
     (Vec3::new(r, g, b) / a.max(1e-3), a)
 }
 

@@ -182,3 +182,6 @@ impl RayTree {
 #[cfg(test)]
 #[path = "ahead_gpu_tests.rs"]
 mod gpu_tests;
+#[cfg(test)]
+#[path = "ahead_moving_gpu_tests.rs"]
+mod moving_gpu_tests;

@@ -6,6 +6,7 @@ mod simulation;
 mod space;
 mod spawn;
 mod sub_emitter;
+mod surface;
 
 pub use forces::{
     AttractForce, ForceField, LifetimeForce, NoiseForce, ParticleForces, VortexForce,
@@ -17,6 +18,7 @@ pub use shape::{EmitFrom, EmitShape};
 pub use simulation::{Birth, GpuSim, ParticleSimulation, DT_HISTORY, GPU_MAX_PARTICLES};
 pub use space::{EmitterFrame, SimulationSpace};
 pub use sub_emitter::{SubEmitTrigger, SubEmitters};
+pub use surface::{AreaTable, BirthSource, MeshSurface};
 
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -207,19 +209,35 @@ impl ParticleEmitterComponent {
     }
 }
 
-/// The sub-emitters are its only references.
+/// The sub-emitters and a `Mesh` shape's target are its references.
 impl EntityRefs for ParticleEmitterComponent {
     fn visit_refs(&mut self, visit: &mut RefVisit<'_>) {
         self.sub_emitters.visit_refs(visit);
+        if let EmitShape::Mesh { target, .. } = &mut self.shape {
+            visit(EmitShape::TARGET_POINTER, target);
+        }
     }
 
     fn each_ref(&self, visit: &mut dyn FnMut(&str, u32)) {
         self.sub_emitters.each_ref(visit);
+        if let EmitShape::Mesh {
+            target: Some(target),
+            ..
+        } = self.shape
+        {
+            visit(EmitShape::TARGET_POINTER, target);
+        }
     }
 
     #[doc(hidden)]
     fn every_ref() -> Self {
-        Self::default()
+        Self {
+            shape: EmitShape::Mesh {
+                target: None,
+                external: false,
+            },
+            ..Self::default()
+        }
     }
 }
 

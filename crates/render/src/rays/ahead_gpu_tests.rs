@@ -24,7 +24,7 @@ fn kit() -> Scene {
     scene
 }
 
-fn warmed(r: &mut Renderer, scene: &Scene) {
+pub(super) fn warmed(r: &mut Renderer, scene: &Scene) {
     let sparse = r#"{"entities": [], "next_entity_id": 1, "selected_entity_id": null}"#;
     let mut data = rusty_scene::parse_scene_text(sparse, "kit.scene").expect("a sparse scene");
     data.entities = scene.world.collect_entities();
