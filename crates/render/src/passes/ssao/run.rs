@@ -61,8 +61,9 @@ impl Renderer {
         solids: Solids,
     ) -> wgpu::BindGroup {
         if frame.screen_space || self.primes(view, frame) {
-            self.record_prepass(encoder, &view.depth_view, solids);
-            self.count_prepass(solids);
+            let stand_ins = frame.stand_ins_laid();
+            self.record_prepass(encoder, &view.depth_view, (solids, stand_ins));
+            self.count_prepass(solids, stand_ins);
         }
         if let Some(ssao) = &frame.ssao {
             self.record_ssao(view, encoder, ssao);
@@ -76,11 +77,13 @@ impl Renderer {
         self.scene_group(view, frame)
     }
 
-    pub(crate) fn count_prepass(&mut self, solids: Solids) {
+    pub(crate) fn count_prepass(&mut self, solids: Solids, stand_ins: &[(usize, u8)]) {
         let prepass = solids.0.iter().filter(|b| b.key.in_prepass());
         let draws = prepass.map(|b| (b.key.indices.len(), b.instances.len() as u32));
         let read = solids.1.map(|culled| culled.triangles.map(|t| t.late));
         self.frame_counters.add_read_draws(draws, read.flatten());
+        let draws = self.stand_ins.draws_of(stand_ins);
+        self.frame_counters.add_draws(draws);
     }
 
     /// SSIL's bounce takes the opaque copy's slot and the surface cache's light the translucents'
@@ -117,7 +120,7 @@ impl Renderer {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         depth: &wgpu::TextureView,
-        solids: Solids,
+        (solids, stand_ins): (Solids, &[(usize, u8)]),
     ) {
         let timed = self.gpu_timer.writes(GpuPass::DepthPrepass);
         let late = solids.1.and_then(Culled::late);
@@ -126,16 +129,18 @@ impl Renderer {
             None => (solids, crate::gpu::depth::CLEAR),
         };
         let pass = ("Depth Prepass", timed, load);
-        self.record_depth(encoder, depth, solids, pass);
+        let mut pass = self.record_depth(encoder, depth, solids, pass);
+        self.stand_ins.draw_depth(&mut pass, stand_ins);
     }
 
-    pub(crate) fn record_depth(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
+    /// The pass it leaves open, for what else belongs in that depth.
+    pub(crate) fn record_depth<'a>(
+        &'a self,
+        encoder: &'a mut wgpu::CommandEncoder,
         depth: &wgpu::TextureView,
-        solids: Solids,
+        solids: Solids<'a>,
         (label, timestamp_writes, load): DepthPass,
-    ) {
+    ) -> wgpu::RenderPass<'a> {
         let mut pass = encoder.counted_render_pass(&wgpu::RenderPassDescriptor {
             multiview_mask: None,
             label: Some(label),
@@ -159,5 +164,6 @@ impl Renderer {
             solids,
             SolidPass::Prepass(&self.prepass_pipeline),
         );
+        pass
     }
 }
