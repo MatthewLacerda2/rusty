@@ -779,7 +779,8 @@ first, so a number tuned there is first seen failing on the second, by whoever r
 - **A pull request that changes the renderer** (`crates/render/`, `engine/shaders/`,
   what a bake writes) gets the same run before it merges: CI's GPU tests run on
   lavapipe only, so the orchestrator runs `make test-gpu` on the operator's desktop
-  on its head merged with `main` (`make test-gpu PR=<n>`, one tree) and the `Gates` line names the adapter.
+  on its head merged with `main` (`make test-gpu PR=<n>`, one tree) and the `Gates` line names the adapter. When more
+  than one pull request waits for that run, they share it (`make test-gpu PRS="<a> <b>"`, below).
 
 **Concurrency is capped.** A `Renderer` is a device, the full pipeline set and shadow
 maps, and a software adapter (lavapipe) allocates all of that in system RAM shared with rustc — so
@@ -2020,6 +2021,20 @@ build beside timed legs spoils them. **The disk is checked** after the fetch and
 merge commit, before the checkout (so a wrong number, no network or a conflict costs
 nothing): the `dev` test build's figure (`space.NEEDS`) less what an unfinished run
 left built, refusing naming `make reclaim` and the largest trees.
+**When more than one pull request waits, they share a run**: `make test-gpu PRS="<a> <b>
+<c>" ADAPTER=<gpu>` puts `main` and each head, merged in the order given, on that one
+tree (`bench/gpu_share.py`); a head that conflicts is left out and named, and the run
+goes on. **Green** prints each pull request's `Done:` comment (its head, `main`'s commit,
+the others on the tree, the counts, that it was not run alone), and `POST=1` posts it
+where the head has not moved and the record owes a `Needs:` this run answers, in that
+line's words (`bench/gpu_done.py`): one naming `test-gpu`, no other `make` verb, this
+run's `FILTER` (or none, for the whole group) and, if it names an adapter, this one. A
+software adapter answers nothing. **Red** posts nothing: only the failed tests run again,
+on `main` and on each pull request merged with `main` alone, and each is named as `main`'s
+(nobody's), one pull request's, or failing only together. Each of those runs rebuilds what
+differs, its output in the tree's `target/test-gpu-<leg>.log`, and the build is kept for a
+re-run of any pull request that was on the tree. The lock and the disk check are those of
+one.
 `make reclaim` works on a full disk: it judges without a git write, deletes the
 build output of the trees it removes before any git command that writes, and says a
 git write refused for lack of space as a full disk, naming the largest trees.
