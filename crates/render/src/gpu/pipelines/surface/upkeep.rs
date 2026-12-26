@@ -47,12 +47,12 @@ impl SurfaceShaders {
     }
 
     pub(crate) fn lazy_pipelines(&self) -> impl Iterator<Item = &LazyPipeline> {
-        let built = self.slots.iter().filter_map(|s| s.pipelines.as_ref());
+        let built = self.slots.iter().filter_map(|s| s.pipelines.as_deref());
         built.flat_map(SurfacePipelines::facing_lazies)
     }
 
     pub(super) fn warm_slot(&self, i: usize) {
-        let built = self.slots[i].pipelines.as_ref();
+        let built = self.slots[i].pipelines.as_deref();
         for pipeline in built.into_iter().flat_map(SurfacePipelines::facing_lazies) {
             pipeline.get();
         }

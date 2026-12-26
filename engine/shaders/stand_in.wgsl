@@ -8,7 +8,7 @@
 #import forward::lod_fade
 #import forward::sun_shadow::{shadow_cascade, sun_shadow_parts}
 #import forward::lighting::{flat_ambient, lamp, ssil_realtime, ssil_response, with_ssil_share}
-#import forward::motion::motion_texel
+#import forward::motion::{VelocitySsrTargets, VelocityTargets, motion_texel}
 #import forward::transparent
 #import forward::view_inputs::{NO_MAP_MIP, SOURCE_FLAT_AMBIENT, ViewInputs}
 #import forward::view_mode
@@ -85,7 +85,7 @@ fn lit_color(in: VertexOut) -> vec4<f32> {
     let fog = fog_factor(camera.fog, in.world, camera.camera_pos);
     let air = transparent::volumetric(in.world);
     let lit = mix(direct + indirect + emission, camera.fog.color, fog) * air.a + air.rgb;
-    return with_ssil_share(transparent::finite_hdr(vec4<f32>(lit, 1.0)), in.clip_position.xy);
+    return transparent::finite_hdr(vec4<f32>(lit, 1.0));
 }
 
 @fragment
@@ -93,29 +93,36 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     return shade(in);
 }
 
+@fragment
+fn fs_main_ssil(in: VertexOut) -> @location(0) vec4<f32> {
+    return shade_for_ssil(in);
+}
+
+fn shade_for_ssil(in: VertexOut) -> vec4<f32> {
+    return with_ssil_share(shade(in), in.clip_position.xy);
+}
+
 fn moved(in: VertexOut) -> vec4<f32> {
     return motion_texel(in.clip_now, in.clip_prev, in.world);
 }
-
-struct VelocityTargets {
-    @location(0) color: vec4<f32>,
-    @location(1) velocity: vec4<f32>,
-};
 
 @fragment
 fn fs_velocity(in: VertexOut) -> VelocityTargets {
     return VelocityTargets(shade(in), moved(in));
 }
 
+@fragment
+fn fs_velocity_ssil(in: VertexOut) -> VelocityTargets {
+    return VelocityTargets(shade_for_ssil(in), moved(in));
+}
+
 // Zeroes, so a glossy solid hidden behind the stand-in reflects nothing onto it.
-struct SsrTargets {
-    @location(0) color: vec4<f32>,
-    @location(1) velocity: vec4<f32>,
-    @location(2) ssr_weight: vec4<f32>,
-    @location(3) ssr_applied: vec4<f32>,
-};
+@fragment
+fn fs_velocity_ssr(in: VertexOut) -> VelocitySsrTargets {
+    return VelocitySsrTargets(shade(in), moved(in), vec4<f32>(0.0), vec4<f32>(0.0));
+}
 
 @fragment
-fn fs_velocity_ssr(in: VertexOut) -> SsrTargets {
-    return SsrTargets(shade(in), moved(in), vec4<f32>(0.0), vec4<f32>(0.0));
+fn fs_velocity_ssr_ssil(in: VertexOut) -> VelocitySsrTargets {
+    return VelocitySsrTargets(shade_for_ssil(in), moved(in), vec4<f32>(0.0), vec4<f32>(0.0));
 }

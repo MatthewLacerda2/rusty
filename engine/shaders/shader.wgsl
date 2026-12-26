@@ -13,7 +13,7 @@
 #import forward::shadowmask::{baked_occlusion, directional_shadows, local_shadows}
 #import forward::facing::{facing_normal, facing_tangent, seen_from_behind, toward_viewer}
 #import forward::lightmap::indirect_diffuse
-#import forward::motion::{motion_texel}
+#import forward::motion::{DepthPostpassTargets, VelocitySsrTargets, VelocityTargets, motion_texel}
 #import forward::{clump_light, cutout, lod_fade}
 #import forward::surface_vertex::{SurfaceVertex, world_vertex}
 #import forward::shadow_caster::{cast_of, caster_of, casters, clip_caster, shadow_light, toward_light}
@@ -134,10 +134,19 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 }
 
 fn shaded(in: VertexOutput) -> vec4<f32> {
+    let color = transparent::finite_hdr(surface_color(in));
+    fade_clip(in);
+    return color;
+}
+
+// What the `_ssil` entries write; the others read no `ssil_*`, so they compile without it.
+fn shaded_for_ssil(in: VertexOutput) -> vec4<f32> {
     let color = with_ssil_share(transparent::finite_hdr(surface_color(in)), in.clip_position.xy);
     fade_clip(in);
     return color;
 }
+
+@fragment fn fs_main_ssil(in: VertexOutput) -> @location(0) vec4<f32> { return shaded_for_ssil(in); }
 
 @fragment
 fn fs_transparent(in: VertexOutput) -> transparent::ReactiveTargets {
@@ -158,11 +167,6 @@ struct VelocityVertex {
     @location(9) ground: vec4<f32>,
 };
 
-struct VelocityTargets {
-    @location(0) color: vec4<f32>,
-    @location(1) velocity: vec4<f32>,
-};
-
 @vertex
 fn vs_velocity(model: VertexInput, @builtin(instance_index) instance: u32) -> VelocityVertex {
     let v = forward_vertex(model, instance);
@@ -178,15 +182,18 @@ fn vs_velocity(model: VertexInput, @builtin(instance_index) instance: u32) -> Ve
 
 @fragment
 fn fs_velocity(in: VelocityVertex) -> VelocityTargets {
-    return velocity_targets(in);
+    return VelocityTargets(shaded(still_part(in)), velocity_texel(in));
 }
 
-fn velocity_targets(in: VelocityVertex) -> VelocityTargets {
-    let v = VertexOutput(
+@fragment fn fs_velocity_ssil(in: VelocityVertex) -> VelocityTargets {
+    return VelocityTargets(shaded_for_ssil(still_part(in)), velocity_texel(in));
+}
+
+fn still_part(in: VelocityVertex) -> VertexOutput {
+    return VertexOutput(
         in.clip_position, in.world_position, in.world_normal, in.tex_coords,
         in.world_tangent, in.instance, in.lightmap_uv, in.color, in.ground,
     );
-    return VelocityTargets(shaded(v), velocity_texel(in));
 }
 
 fn velocity_texel(in: VelocityVertex) -> vec4<f32> {
@@ -195,10 +202,6 @@ fn velocity_texel(in: VelocityVertex) -> vec4<f32> {
 
 // HDRP's Transparent Depth Postpass: after the translucents, a surface that asks writes its
 // depth and velocity, so depth of field and motion blur see it.
-struct DepthPostpassTargets {
-    @location(1) velocity: vec4<f32>,
-};
-
 @fragment
 fn fs_depth_postpass(in: VelocityVertex) -> DepthPostpassTargets {
     lod_fade::clip(in.instance.w, in.clip_position.xy, camera.lod.y);
@@ -207,16 +210,16 @@ fn fs_depth_postpass(in: VelocityVertex) -> DepthPostpassTargets {
 
 var<private> ssr_texels: ssr_surface::SsrTexels;
 
-struct VelocitySsrTargets {
-    @location(0) color: vec4<f32>,
-    @location(1) velocity: vec4<f32>,
-    @location(2) ssr_weight: vec4<f32>,
-    @location(3) ssr_applied: vec4<f32>,
-};
-
 @fragment
 fn fs_velocity_ssr(in: VelocityVertex) -> VelocitySsrTargets {
-    let t = velocity_targets(in);
+    return with_ssr(VelocityTargets(shaded(still_part(in)), velocity_texel(in)));
+}
+
+@fragment fn fs_velocity_ssr_ssil(in: VelocityVertex) -> VelocitySsrTargets {
+    return with_ssr(VelocityTargets(shaded_for_ssil(still_part(in)), velocity_texel(in)));
+}
+
+fn with_ssr(t: VelocityTargets) -> VelocitySsrTargets {
     return VelocitySsrTargets(t.color, t.velocity, ssr_texels.weight, ssr_texels.applied);
 }
 
