@@ -9,6 +9,8 @@ tree it is laid in with `git`, the runs with `cargo nextest`
 - `--pr N`: the pull request; `--branch NAME` finds the open one whose head is
   that branch (a dispatch run has no pull request in its event), and passes when
   there is none.
+- `--early`: the word `make gates` says first on a bug's branch with no test to
+  run (`fixproof/early.py`); it never fails.
 - `--decide`: only say whether the tests must run, and write `prove=true|false`
   to `$GITHUB_OUTPUT` when set, so CI installs a toolchain only for a bug fix.
 - `--in-place`: lay the merge base in this checkout (CI's throwaway one, whose
@@ -29,7 +31,7 @@ import time
 from pathlib import Path
 
 import ghrest
-from fixproof import decide, runs, select, tree, verdict
+from fixproof import decide, early, picked, runs, tree, verdict
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -101,25 +103,10 @@ def checkout(root: Path, number: int, base: str, in_place: bool) -> Path:
     return where
 
 
-def selection(at: Path, head: str, base: str, laid: tree.Laid) -> tuple[dict[str, set[str]], dict[str, list[str]]]:
-    """The Rust test names by the cargo workspace that builds them (`""`: the
-    engine's), and the Python ids by the directory they run from."""
-    rust: dict[str, set[str]] = {}
-    python: dict[str, list[str]] = {}
-    lua_sources = {str(p.relative_to(at)): p.read_text(errors="replace") for p in (at / "tests").rglob("*.rs")}
-    for kind, paths in laid.files.items():
-        for path in paths:
-            if kind == "lua":
-                rust.setdefault("", set()).update(select.lua_tests(path, lua_sources))
-                continue
-            new = sh(["git", "cat-file", "-e", f"{base}:{path}"], at)[0] != 0
-            lines = None if new else select.touched(sh(["git", "diff", "-U0", base, head, "--", path], at)[1])
-            text = (at / path).read_text(errors="replace")
-            if kind == "rust" and path not in laid.undeclared:
-                rust.setdefault(runs.workspace_of(at, path), set()).update(select.rust_tests(text, lines))
-            elif kind == "python":
-                python.setdefault(select.python_module(path)[0], []).extend(select.python_tests(path, text, lines))
-    return {w: names for w, names in rust.items() if names}, python
+def take_back(at: Path, base: str, head: str, back: list[str], laid: list[str]) -> None:
+    for path in back:
+        print(f"  {path}: holds no test and does not build without the fix; taken back out", flush=True)
+        tree.take_back(git, at, base, head, path, laid)
 
 
 def prove(root: Path, number: int, base: str, head: str, in_place: bool = False) -> int:
@@ -131,19 +118,33 @@ def prove(root: Path, number: int, base: str, head: str, in_place: bool = False)
     laid = tree.lay(git, at, base, head, found)
     for note in laid.notes:
         print(f"  {note}")
-    rust, python = selection(at, head, base, laid)
+    rust, python = picked.selection(git, at, base, head, laid.files, laid.undeclared)
+    kinds = {p: k for k, paths in laid.files.items() for p in paths}
+    inline = picked.inline_tests(git, at, base, head, found, kinds)
     outcomes = [runs.Outcome(unbuilt=[f"{p}: not built without the fix" for p in laid.undeclared])]
     for workspace, names in sorted(rust.items()):
         print("".join(f"  runs: {n}{f' (in {workspace}/)' if workspace else ''}\n" for n in sorted(names)), end="")
-        files = [f for f in laid.files.get("rust", []) if runs.workspace_of(at, f) == workspace]
-        outcomes.append(runs.rust(lambda c, w: sh(c, w, echo=True), at, sorted(names), files, workspace))
+        mine = [f for f in laid.files.get("rust", []) if runs.workspace_of(at, f) == workspace]
+        files = [f for f in mine if picked.can_prove(at, f)]
+        outcomes.append(runs.rust(lambda c, w: sh(c, w, echo=True), at, sorted(names), files, workspace,
+                                  tuple(f for f in mine if f not in files),
+                                  lambda back: take_back(at, base, head, back, laid.files["rust"])))
     for top, ids in python.items():
         print("".join(f"  runs: {i}\n" for i in ids), end="")
         outcomes.append(runs.python(lambda c, w: sh(c, w, echo=True), at / top, ids))
-    status, lines = verdict(outcomes, sum(map(len, rust.values())) + sum(map(len, python.values())) + len(laid.undeclared))
+    status, lines = verdict(outcomes, sum(map(len, rust.values())) + sum(map(len, python.values())) + len(laid.undeclared), inline)
     print("\n".join(lines))
     print(f"fix-proof: took {time.monotonic() - started:.0f} s")
     return status
+
+
+def early_word() -> str | None:
+    """[`early.word`] for this checkout, its labels read over REST when asked for
+    (`--early`, which `make gates` runs)."""
+    try:
+        return early.word(git, ROOT, lambda n: labels_of(ghrest.slug(), n))
+    except (OSError, RuntimeError, ValueError):
+        return None  # no `gh`, or git or REST saying something unreadable: CI still judges
 
 
 def main(argv: list[str]) -> int:
@@ -152,7 +153,12 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--branch")
     ap.add_argument("--decide", action="store_true")
     ap.add_argument("--in-place", action="store_true")
+    ap.add_argument("--early", action="store_true", help="warn about this branch (no pull request needed)")
     args = ap.parse_args(argv)
+    if args.early:
+        if word := early_word():
+            print(word, flush=True)
+        return 0
     if (args.pr is None) == (args.branch is None):
         ap.error("give exactly one of --pr N and --branch NAME")
     repo = ghrest.slug()

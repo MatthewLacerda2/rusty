@@ -4,11 +4,12 @@ The check runs these, and only these, on the merge base (`fixproof/__init__.py`)
 A test file is one that holds tests alone, so it can be laid over the merge base
 without the fix:
 
-- **Rust:** a `<x>_tests.rs` sibling, a `tests.rs`, or any `.rs` under a `tests/`
+- **Rust:** a `<x>_tests.rs` sibling, a `tests.rs`, any `.rs` under a `tests/`
   directory (the root's integration binary and a crate's own `tests/` folders),
-  `tools/lint`'s included: it runs in the workspace that builds it (`runs.workspace_of`).
-  A `#[cfg(test)] mod tests` inside a source file is part of the fix's file, so it
-  cannot be applied apart from it.
+  or a file of any name that only tests build (`declared.test_only`), `tools/lint`'s
+  included: it runs in the workspace that builds it (`runs.workspace_of`).
+  A `#[cfg(test)] mod tests { .. }` inside a source file is part of the fix's file,
+  so it cannot be applied apart from it: the verdict names the file.
 - **Python:** a `.py` under `.github/scripts/tests/` or `tools/launcher/tests/`,
   the two trees `make scripts` runs.
 - **Lua:** a `.lua` under `tests/`, reached through the Rust tests under `tests/`
@@ -25,11 +26,14 @@ import ast
 import re
 from pathlib import PurePosixPath
 
+from fixproof.declared import OUTER_CFG, needs_test
+
 #: The Python test trees, each with the directory `unittest` imports it from
 #: (the `--top-level-directory` of `make scripts`).
 PY_ROOTS = {".github/scripts/tests/": ".github/scripts", "tools/launcher/tests/": "tools/launcher"}
 
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.M)
+INLINE_MOD = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{")
 RUST_FN = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+(\w+)")
 #: An attribute that makes the `fn` under it a test: `#[test]`, `#[tokio::test]`,
 #: `#[rstest]`, `#[test_case(..)]`.
@@ -38,7 +42,8 @@ ATTR_OR_DOC = re.compile(r"^\s*(?:#\[|///|//)")
 
 
 def kind(path: str) -> str | None:
-    """`rust`, `python` or `lua` for a test file, `None` for anything else."""
+    """`rust`, `python` or `lua` for a file its path makes a test file, `None` for
+    anything else (`picked.test_files` also reads how a Rust file is declared)."""
     p = PurePosixPath(path)
     if p.suffix == ".rs" and (p.name.endswith("_tests.rs") or p.name == "tests.rs" or "tests" in p.parts[:-1]):
         return "rust"
@@ -81,6 +86,23 @@ def _closing(lines: list[str], at: int) -> int:
         if not opened and text.rstrip().endswith(";"):
             return i
     return len(lines) - 1
+
+
+def inline_spans(text: str) -> list[tuple[int, int]]:
+    """The first and last line (1-based) of each inline test module and test `fn`
+    of a source file."""
+    lines = text.splitlines()
+    spans = [(first, last) for _, first, last in rust_spans(text)]
+    for i, line in enumerate(lines):
+        cfg = OUTER_CFG.match(line)
+        if not (cfg and needs_test(cfg.group(1))):
+            continue
+        at = i + 1
+        while at < len(lines) and ATTR_OR_DOC.match(lines[at]):
+            at += 1
+        if at < len(lines) and INLINE_MOD.match(lines[at]):
+            spans.append((i + 1, _closing(lines, at) + 1))
+    return spans
 
 
 def rust_spans(text: str) -> list[tuple[str, int, int]]:
