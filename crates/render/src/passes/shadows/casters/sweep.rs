@@ -46,7 +46,18 @@ impl<'a> Gather<'a> {
         }
     }
 
-    pub(super) fn takes(&self, casts: Casts, fading: bool) -> bool {
+    /// The fade it draws the caster with, `None` for one it leaves out. A bake outlives the
+    /// frame, so it cannot follow the camera's LOD: `finest`.
+    pub(super) fn level_of(&self, id: u32, casts: Casts, finest: &LodSelection) -> Option<u8> {
+        let lod = match casts {
+            Casts::Baked => finest,
+            _ => self.lod,
+        };
+        let fade = lod.fade(id);
+        (!lod.hides(id) && self.takes(casts, fade != 0)).then_some(fade)
+    }
+
+    fn takes(&self, casts: Casts, fading: bool) -> bool {
         match (self.sweep.baked(), casts) {
             (true, Casts::Baked) => self.baked,
             (true, Casts::ByView) => self.unkept.is_some() && !fading,

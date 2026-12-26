@@ -67,11 +67,12 @@ fn tree(scene: &mut Scene, at: Vec3, fade: LodFadeMode) -> u32 {
         renderers,
         fade_width: 0.2,
     };
-    let lod = LodGroupComponent {
+    let mut lod = LodGroupComponent {
         levels: vec![level(0.2, vec![trunk, leaves]), level(0.03, vec![far])],
         size: 3.0,
-        fade_mode: fade,
+        ..LodGroupComponent::default()
     };
+    lod.fade_mode = fade;
     scene.world.set_lod_group(group, Some(lod));
     group
 }

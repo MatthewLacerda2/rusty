@@ -72,10 +72,9 @@ fn gpu_a_cut_of_its_own_is_kept_unless_the_clock_moves_it() {
     assert!(each.shadow_draws > 0, "{each:?}");
     for amount in [0.4, 0.7] {
         let leaves = wood.scene.materials.get_mut("leaves").unwrap();
-        let amount = vec![amount].into();
         leaves
             .shader_params
-            .insert("dissolve.amount".into(), amount);
+            .insert("dissolve.amount".into(), vec![amount]);
         let [cut, _] = pair.frame("dissolving", &wood.scene, &eye(2.0));
         assert!(cut.shadow_draws > 0, "{cut:?}");
     }

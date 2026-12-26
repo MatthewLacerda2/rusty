@@ -4,7 +4,7 @@ use super::{caster_facing, CasterFrame, CasterKey, Gather, ShadowRenderer};
 use crate::gpu::draw_buffers::{push_palette, JointMatrix};
 use crate::lod::LodSelection;
 use crate::passes::shadows::clips::{dithered_clip, CasterClip};
-use crate::scene::{Casts, RenderObject};
+use crate::scene::RenderObject;
 use rusty_components::ShadowCasting;
 
 fn faded_clip(object: &RenderObject, fade: u8) -> Option<CasterClip> {
@@ -27,16 +27,9 @@ impl ShadowRenderer {
             if !object.throws_shadow() {
                 continue;
             }
-            // A bake outlives the frame, so it cannot follow the camera's LOD: LOD0.
-            let casts = frame.objects.casts(id, object);
-            let lod = match casts {
-                Casts::Baked => &finest,
-                _ => gather.lod,
-            };
-            let fade = lod.fade(id);
-            if lod.hides(id) || !gather.takes(casts, fade != 0) {
+            let Some(fade) = gather.level_of(id, frame.objects.casts(id, object), &finest) else {
                 continue;
-            }
+            };
             let world = object.world;
             let mesh = object.palette.then(|| frame.scene.world.mesh(id)).flatten();
             let bounds = match (&mesh, frame.gpu_mesh(object.mesh)) {

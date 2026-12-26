@@ -120,15 +120,12 @@ impl Inputs {
         take(groups, &mut BTreeSet::new());
         take(w.changes(&mut self.material), &mut whole);
         take(w.changes(&mut self.light), &mut whole);
-        let mut placed = BTreeSet::new();
-        take(w.changes(&mut self.activity), &mut placed);
-        whole.extend(&placed);
+        take(w.changes(&mut self.activity), &mut whole);
         take(w.changes(&mut self.layer), &mut whole);
         take(w.changes(&mut self.statics), &mut whole);
         take(self.grounds.moved(w), &mut whole);
         let mut posed = BTreeSet::new();
         take(w.changes(&mut self.pose), &mut posed);
-        placed.extend(&posed);
         rebuild |= std::mem::replace(&mut self.renderer, renderer) != renderer;
         let density = density_key(scene, renderer.density_view);
         rebuild |= std::mem::replace(&mut self.density, density) != density;
@@ -149,7 +146,7 @@ impl Inputs {
         }
         self.lod = match rebuild || relisted {
             true => LodDirty::Rebuild,
-            false => LodDirty::Ids(placed),
+            false => LodDirty::Ids(&whole | &posed),
         };
         if rebuild {
             self.regroup = true;

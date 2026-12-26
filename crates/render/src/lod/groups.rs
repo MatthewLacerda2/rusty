@@ -120,7 +120,7 @@ struct Last {
 
 pub(crate) enum LodDirty {
     Rebuild,
-    /// Moved, shown or hidden: groups or not.
+    /// Changed in any way, groups or not.
     Ids(BTreeSet<u32>),
 }
 
