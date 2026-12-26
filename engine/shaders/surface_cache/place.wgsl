@@ -9,7 +9,7 @@
 #import surface_cache::cache::{cache, t_depth, view}
 #import surface_cache::age::{class_of, FREE, traced}
 #import surface_cache::inherit::entries
-#import surface_cache::rings::{entry_of, key_in, NONE, ring_at, RINGS, share_of}
+#import surface_cache::rings::{entry_of, key_in, NONE, ring_at, share_of}
 #import surface_cache::seat::{Candidate, GIVEN, joined, key_of, landed, made, patches, placed, suited}
 #import surface_cache::steady::steady_normal
 
@@ -81,7 +81,7 @@ fn cs_ask(@builtin(global_invocation_id) id: vec3<u32>) {
     // In a band, for it and the next by turns.
     let turn = (id.x + id.y + cache.frame / (tile * tile)) & 1u;
     let share = share_of(ring, at);
-    if (share < 1.0 && ring + 1u < RINGS) {
+    if (share < 1.0 && ring + 1u < cache.rings) {
         ring += turn;
     }
     let key = key_in(ring, at, n);

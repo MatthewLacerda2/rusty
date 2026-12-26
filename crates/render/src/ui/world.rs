@@ -173,7 +173,11 @@ impl Renderer {
                 for (b, batch) in canvas.mesh.batches.iter().enumerate() {
                     ui.bind_batch(&mut pass, (&view.ui, i, b), UiPass::World, &mut blend);
                     let slot = view.ui.effects.batch_offset(i, b);
-                    pass.set_bind_group(SOURCE_GROUP, ui.source_group(&batch.source), &[]);
+                    pass.set_bind_group(
+                        SOURCE_GROUP,
+                        ui.source_group(&view.ui.effects, &batch.source),
+                        &[],
+                    );
                     pass.set_bind_group(
                         BATCH_GROUP,
                         view.ui.effects.group(&GroupKey::of(batch, None)),

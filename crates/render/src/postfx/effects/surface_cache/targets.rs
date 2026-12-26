@@ -1,10 +1,11 @@
 use glam::Vec3;
 
 use super::lamps::Lamps;
+use super::level::Grid;
 use super::passes::SurfaceCachePasses;
 use super::screen::Screen;
 use super::uniform::{grid, CacheUniform};
-use super::{CAPACITY, CELLS, RINGS};
+use super::Plan;
 use crate::gpu::bind_entry as entry;
 use crate::gpu::kept::Kept;
 use crate::gpu::ops::CountedDevice as _;
@@ -51,8 +52,6 @@ const LANDED_BYTES: u64 = 48;
 const COUNTS_BYTES: u64 = 4 * (5 + 256);
 /// `hiz/scan.wgsl`'s `CHUNK`.
 pub(super) const CHUNK: u32 = 256;
-/// A cell has six sides.
-const ENTRIES: u64 = (CELLS * CELLS * CELLS * 6 * RINGS) as u64;
 
 pub(super) fn chunks(pixels: u32, slots: u32) -> u32 {
     pixels.div_ceil(CHUNK) + slots.div_ceil(CHUNK)
@@ -80,28 +79,17 @@ pub(crate) struct SurfaceCache {
     light: Kept<[wgpu::Buffer; 2], wgpu::BindGroup>,
     pub(super) lamps: Lamps,
     pub(super) shown: wgpu::BindGroup,
-    pub(super) sized: Kept<wgpu::TextureView, Sized>,
+    pub(super) sized: Kept<(wgpu::TextureView, u32), Sized>,
     pub(super) counter: Counter,
-    key: HistoryKey,
+    pub(super) key: HistoryKey,
+    pub(super) grid: Grid,
+    /// Another grid's, which fills behind this one (`level::HANDOVER`).
+    pub(super) next: Option<Box<SurfaceCache>>,
     pub(super) origin: Vec3,
     pub(super) frame: u32,
     /// Set as a frame begins, taken by the base camera's opaque stage.
-    pub(super) due: bool,
+    pub(super) due: Option<Plan>,
     pub(super) lit: bool,
-    pub(super) intensity: f32,
-}
-
-#[cfg(test)]
-thread_local! {
-    /// A smaller pool than [`CAPACITY`], for a test to fill.
-    pub(super) static POOL: std::cell::Cell<u32> = const { std::cell::Cell::new(CAPACITY) };
-}
-
-fn capacity() -> u32 {
-    #[cfg(test)]
-    return POOL.get();
-    #[cfg(not(test))]
-    CAPACITY
 }
 
 fn buffer(device: &wgpu::Device, label: &str, size: u64) -> wgpu::Buffer {
@@ -132,9 +120,13 @@ fn group(
 }
 
 impl SurfaceCache {
-    pub(super) fn new(device: &wgpu::Device, passes: &SurfaceCachePasses, key: HistoryKey) -> Self {
-        let capacity = capacity();
-        let entries = buffer(device, "Surface Cache Entries", ENTRIES * 4);
+    pub(super) fn new(
+        device: &wgpu::Device,
+        passes: &SurfaceCachePasses,
+        (key, grid): (HistoryKey, Grid),
+    ) -> Self {
+        let capacity = grid.capacity();
+        let entries = buffer(device, "Surface Cache Entries", grid.entries() * 4);
         let held = u64::from(capacity) * PATCH_BYTES;
         let patches = buffer(device, "Surface Cache Patches", held);
         let shown = [&entries, &patches];
@@ -149,7 +141,7 @@ impl SurfaceCache {
             }),
             entries,
             patches,
-            claims: buffer(device, "Surface Cache Claims", ENTRIES * 4),
+            claims: buffer(device, "Surface Cache Claims", grid.entries() * 4),
             given: buffer(device, "Surface Cache Given", u64::from(capacity) * 4),
             counts: buffer(device, "Surface Cache Counts", COUNTS_BYTES),
             before: buffer(device, "Surface Cache Patches Before", held),
@@ -159,16 +151,17 @@ impl SurfaceCache {
                 u64::from(capacity) * LANDED_BYTES,
             ),
             light: Kept::default(),
-            lamps: Lamps::new(device),
+            lamps: Lamps::new(device, grid.reach()),
             shown,
             sized: Kept::default(),
             counter: Counter::default(),
             key,
+            grid,
+            next: None,
             origin: Vec3::ZERO,
             frame: 0,
-            due: false,
+            due: None,
             lit: false,
-            intensity: 1.0,
         }
     }
 
@@ -180,6 +173,9 @@ impl SurfaceCache {
         }
         self.origin += key.moved_since(&self.key);
         self.key = key;
+        if let Some(next) = &mut self.next {
+            next.follows(key);
+        }
         true
     }
 
@@ -188,7 +184,7 @@ impl SurfaceCache {
         device: &wgpu::Device,
         passes: &SurfaceCachePasses,
         depth: &wgpu::TextureView,
-        size: (u32, u32),
+        (size, plan): ((u32, u32), Plan),
     ) {
         let [across, down] = grid(size);
         let candidates = across * down;
@@ -197,7 +193,8 @@ impl SurfaceCache {
         let (landed, before) = (&self.landed, &self.before);
         let chunks = chunks(candidates, self.capacity) + self.capacity.div_ceil(CHUNK);
         let candidates = candidates.next_multiple_of(CHUNK) + self.capacity;
-        self.sized.get(depth.clone(), || {
+        let divisor = plan.quality.resolution_divisor;
+        self.sized.get((depth.clone(), divisor), || {
             let asked = u64::from(candidates) * CANDIDATE_BYTES;
             let asked = buffer(device, "Surface Cache Candidates", asked);
             let chunks = buffer(device, "Surface Cache Chunks", u64::from(chunks) * 8);
@@ -212,7 +209,7 @@ impl SurfaceCache {
                     entry(1, wgpu::BindingResource::TextureView(depth)),
                 ],
             });
-            let screen = Screen::new(device, &passes.screen, size);
+            let screen = Screen::new(device, &passes.screen, size, divisor);
             Sized {
                 frame,
                 place: group(device, "Surface Cache Place", &passes.place, &all),
@@ -236,7 +233,7 @@ impl SurfaceCache {
         })
     }
 
-    /// Of all it holds.
+    /// Of all it holds, and what fills behind it.
     pub(super) fn bytes(&self) -> u64 {
         let own = [
             &self.uniform,
@@ -250,7 +247,8 @@ impl SurfaceCache {
         ];
         let sized = self.sized.value().map_or(0, |s| s.bytes);
         let lamps: u64 = self.lamps.buffers().iter().map(|b| b.size()).sum();
-        own.iter().map(|b| b.size()).sum::<u64>() + lamps + sized
+        let next = self.next.as_ref().map_or(0, |next| next.bytes());
+        own.iter().map(|b| b.size()).sum::<u64>() + lamps + sized + next
     }
 
     pub(crate) fn read(&self) -> Option<&wgpu::TextureView> {
@@ -259,6 +257,6 @@ impl SurfaceCache {
     }
 
     pub(crate) fn due(&self) -> bool {
-        self.due
+        self.due.is_some()
     }
 }

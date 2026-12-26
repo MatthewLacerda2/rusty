@@ -1,6 +1,6 @@
 use super::{
     levels, QualityValues, RealtimeReflectionProbes, ShadowmaskMode, SsaoQuality, SsilQuality,
-    SsrQuality, TextureStreaming, VolumetricFogQuality,
+    SsrQuality, SurfaceCacheQuality, TextureStreaming, VolumetricFogQuality,
 };
 
 const fn ssao(samples: u32, resolution_divisor: u32) -> SsaoQuality {
@@ -16,6 +16,23 @@ const fn ssil(samples: u32, resolution_divisor: u32) -> SsilQuality {
         resolution_divisor,
     }
 }
+
+const fn cache(
+    (patch_size, rings): (f32, u32),
+    rays: u32,
+    resolution_divisor: u32,
+) -> SurfaceCacheQuality {
+    SurfaceCacheQuality {
+        patch_size,
+        rings,
+        rays,
+        resolution_divisor,
+    }
+}
+
+const CACHE_LOW: SurfaceCacheQuality = cache((1.0, 3), 4, 3);
+const CACHE_MEDIUM: SurfaceCacheQuality = cache((0.5, 4), 4, 2);
+const CACHE_HIGH: SurfaceCacheQuality = cache((0.25, 5), 6, 2);
 
 // The `Medium` preset's SSR rows march HDRP's Max Ray Steps (16, 32, 64); steps × step length
 // is the reach in metres (8, 12, 16). *Mixed*'s rays trace at half resolution at every level,
@@ -54,6 +71,7 @@ pub(super) fn low() -> QualityValues {
     QualityValues {
         ssao: levels(ssao(4, 2), ssao(6, 2), ssao(8, 2)),
         ssil: levels(ssil(4, 2), ssil(6, 2), ssil(8, 2)),
+        surface_cache: levels(CACHE_LOW, CACHE_LOW, CACHE_MEDIUM),
         ssr: levels(march(16, 0.5), march(16, 0.5), march(32, 0.375)),
         bloom_resolution_divisor: levels(4, 4, 2),
         depth_of_field_resolution_divisor: levels(4, 2, 2),
@@ -73,6 +91,7 @@ pub(super) fn medium() -> QualityValues {
     QualityValues {
         ssao: levels(ssao(6, 2), ssao(8, 2), ssao(16, 1)),
         ssil: levels(ssil(6, 2), ssil(8, 2), ssil(12, 2)),
+        surface_cache: levels(CACHE_LOW, CACHE_MEDIUM, CACHE_HIGH),
         ssr: levels(march(16, 0.5), march(32, 0.375), march(64, 0.25)),
         bloom_resolution_divisor: levels(4, 2, 2),
         depth_of_field_resolution_divisor: levels(2, 2, 1),
@@ -92,6 +111,7 @@ pub(super) fn high() -> QualityValues {
     QualityValues {
         ssao: levels(ssao(8, 2), ssao(16, 1), ssao(32, 1)),
         ssil: levels(ssil(8, 2), ssil(12, 2), ssil(16, 1)),
+        surface_cache: levels(CACHE_MEDIUM, CACHE_HIGH, CACHE_HIGH),
         ssr: levels(march(32, 0.375), march(64, 0.25), march(128, 0.2)),
         bloom_resolution_divisor: levels(4, 3, 2),
         depth_of_field_resolution_divisor: levels(2, 1, 1),

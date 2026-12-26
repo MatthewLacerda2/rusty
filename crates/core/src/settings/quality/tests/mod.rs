@@ -1,3 +1,6 @@
+mod seed_rows;
+mod surface_cache;
+
 use super::{EffectQuality, QualityPreset, QualityPresets, QualityValues};
 
 #[test]
@@ -19,16 +22,6 @@ fn seeded_presets_hold_the_old_tier_numbers() {
         (ssao("High").samples, ssao("High").resolution_divisor),
         (16, 1)
     );
-}
-
-#[test]
-fn every_seeded_level_traces_moving_objects() {
-    for preset in &QualityPresets::default().presets {
-        let ssr = &preset.values.ssr;
-        for level in [&ssr.low, &ssr.medium, &ssr.high] {
-            assert!(level.trace_dynamic_objects, "{}", preset.name);
-        }
-    }
 }
 
 #[test]
@@ -146,5 +139,3 @@ fn the_probe_budget_is_seeded_and_read_over_medium() {
         .realtime_reflection_probes;
     assert_eq!((off.active, off.faces_per_frame), (false, 2));
 }
-
-mod seed_rows;

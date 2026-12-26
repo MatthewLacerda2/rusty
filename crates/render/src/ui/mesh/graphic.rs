@@ -1,10 +1,11 @@
-use glam::Vec4;
+use glam::{Vec2, Vec4};
 
 use super::{close_batch, to_ndc, visible_clip, CanvasMesh, Frame, Inherited, UiSource};
 use crate::ui::custom::shaded::shade;
-use crate::ui::geometry::image_triangles;
+use crate::ui::effects::outline::push_effects;
+use crate::ui::geometry::{image_triangles, UnitVertex};
 use crate::ui::shape::push_shape_body;
-use crate::ui::vertex::{Fill, MODE_IMAGE};
+use crate::ui::vertex::{Fill, UiVertex, MODE_IMAGE};
 use rusty_components::ImageComponent;
 use rusty_ui::UiRect;
 
@@ -21,12 +22,15 @@ pub(super) fn push_image(
     let tint = image.state_tint * Vec4::new(1.0, 1.0, 1.0, state.alpha);
     let flat = image.gradient.is_none().then_some(image.color);
     let fill = Fill::new(image.gradient.as_ref(), flat.unwrap_or(Vec4::ONE) * tint);
+    let shade = shade(&image.shader, rect, frame.screen);
+    if let Some(clip) = visible_clip(state, state.alpha, frame.screen) {
+        push_effects(mesh, frame, rect, &image, (tint, clip, &shade));
+    }
     let Some(clip) = visible_clip(state, fill.max_alpha(), frame.screen) else {
         return;
     };
     let start = mesh.vertices.len() as u32;
     let source = push_image_tris(mesh, frame, rect, &image, fill);
-    let shade = shade(&image.shader, rect, frame.screen);
     close_batch(mesh, (source, image.blend, &shade), clip, start);
 }
 
@@ -37,23 +41,39 @@ fn push_image_tris(
     image: &ImageComponent,
     fill: Fill,
 ) -> UiSource {
-    let size = rect.rect.1;
-    let tex = image
-        .shown_texture()
-        .and_then(|t| (frame.tex_size)(t.as_str()));
-    let tris = image_triangles(image, size, tex);
-    let [bl, tl, _, br] = rect.corners;
-    let half = size * 0.5;
-    mesh.vertices.extend(tris.iter().map(|&(p, uv)| {
-        let pos = to_ndc(bl + (br - bl) * p.x + (tl - bl) * p.y, rect, frame.screen);
-        let local = ((p - 0.5) * size).extend(half.x).extend(half.y);
-        let mut v = fill.vertex(pos, [uv.x, 1.0 - uv.y], local.to_array());
-        v.sdf[0] = MODE_IMAGE;
-        v
-    }));
+    let tris = drawn_triangles(frame, image, rect.rect.1);
+    let place = |&at: &UnitVertex| unit_vertex(frame, rect, &fill, at, MODE_IMAGE);
+    mesh.vertices.extend(tris.iter().map(place));
     image
         .shown_texture()
         .map_or(UiSource::Solid, |t| UiSource::Texture(t.to_string()))
+}
+
+pub(in crate::ui) fn drawn_triangles(
+    frame: &Frame,
+    image: &ImageComponent,
+    size: Vec2,
+) -> Vec<UnitVertex> {
+    let shown = image.shown_texture();
+    let tex = shown.and_then(|t| (frame.tex_size)(t.as_str()));
+    image_triangles(image, size, tex)
+}
+
+pub(in crate::ui) fn unit_vertex(
+    frame: &Frame,
+    rect: &UiRect,
+    fill: &Fill,
+    (p, uv): UnitVertex,
+    mode: f32,
+) -> UiVertex {
+    let size = rect.rect.1;
+    let half = size * 0.5;
+    let [bl, tl, _, br] = rect.corners;
+    let pos = to_ndc(bl + (br - bl) * p.x + (tl - bl) * p.y, rect, frame.screen);
+    let local = ((p - 0.5) * size).extend(half.x).extend(half.y);
+    let mut v = fill.vertex(pos, [uv.x, 1.0 - uv.y], local.to_array());
+    v.sdf[0] = mode;
+    v
 }
 
 #[derive(Clone, Copy)]

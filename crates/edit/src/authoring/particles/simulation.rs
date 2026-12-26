@@ -1,7 +1,7 @@
 use rusty_components::particle::GPU_MAX_PARTICLES;
 use rusty_components::{
-    CollisionResponse, ParticleEmitterComponent, ParticleRenderMode, ParticleSimulation,
-    SimulationSpace, SubEmitTrigger,
+    ParticleEmitterComponent, ParticleRenderMode, ParticleSimulation, SimulationSpace,
+    SubEmitTrigger,
 };
 
 pub fn set_simulation(p: &mut ParticleEmitterComponent, simulation: ParticleSimulation) {
@@ -72,20 +72,20 @@ pub fn commit(live: &mut ParticleEmitterComponent, mut draft: ParticleEmitterCom
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Dishonoured {
-    Collision,
     /// The sub-emitter fired at this trigger (death or collision): it never fires.
     SubEmitter(SubEmitTrigger),
     Mesh,
     Cap,
+    Lights,
 }
 
 impl Dishonoured {
     const ALL: [Self; 5] = [
-        Self::Collision,
         Self::SubEmitter(SubEmitTrigger::Death),
         Self::SubEmitter(SubEmitTrigger::Collision),
         Self::Mesh,
         Self::Cap,
+        Self::Lights,
     ];
 
     fn line(self, p: &ParticleEmitterComponent) -> Option<String> {
@@ -93,12 +93,10 @@ impl Dishonoured {
             return None;
         }
         match self {
-            Self::Collision => (p.collision != CollisionResponse::None).then(|| {
-                format!(
-                    "collision {:?} is not simulated on the GPU: it behaves as None",
-                    p.collision
-                )
-            }),
+            Self::Lights => p
+                .lights
+                .enabled
+                .then(|| "particle lights are not placed on the GPU: it lights nothing".into()),
             Self::SubEmitter(SubEmitTrigger::Birth) => None,
             Self::SubEmitter(trigger) => p
                 .sub_emitters

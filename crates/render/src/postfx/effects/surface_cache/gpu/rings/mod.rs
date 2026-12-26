@@ -22,7 +22,7 @@ pub(super) fn wide(r: &Renderer) -> RenderView {
 const HALF: f32 = 5.0;
 const TALL: f32 = 14.0;
 
-fn street() -> Scene {
+pub(super) fn street() -> Scene {
     let mut scene = floor();
     scene.ambient_color = Vec3::splat(0.02);
     let mut side = |name, x: f32, colour| {
@@ -40,7 +40,7 @@ fn street() -> Scene {
 }
 
 /// Down the street from `z`, or back up it.
-fn down(z: f32) -> Camera {
+pub(super) fn down(z: f32) -> Camera {
     Camera::new(Vec3::new(0.0, 6.0, z), -90.0, 0.0)
 }
 
@@ -49,7 +49,7 @@ fn up(z: f32) -> Camera {
 }
 
 /// The shaded wall 8 m up.
-fn on_wall(z: f32) -> Vec3 {
+pub(super) fn on_wall(z: f32) -> Vec3 {
     Vec3::new(-HALF, 8.0, z)
 }
 
@@ -99,7 +99,7 @@ fn gpu_a_lamp_ninety_metres_off_bounces_too() {
 }
 
 /// Every ring's patches asked for, and settled.
-const LONG: u32 = 128 + SETTLED;
+pub(super) const LONG: u32 = 128 + SETTLED;
 
 #[test]
 fn gpu_a_street_is_lit_alike_through_every_ring_and_fades_to_the_ambient_past_the_last() {

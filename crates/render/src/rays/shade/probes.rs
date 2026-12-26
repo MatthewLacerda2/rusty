@@ -5,6 +5,7 @@
 //! probes (`ReflectionProbe::blend_inputs`) changed; the moving objects' over them when those
 //! move.
 
+use crate::gpu::ops::{remade, KeptList};
 use wgpu::util::DeviceExt;
 
 use crate::gpu::ops::CountedQueue as _;
@@ -62,6 +63,7 @@ impl Renderer {
             None => self.static_blends(owner)?,
         };
         let rs = self.retained.scene(owner)?;
+        remade(KeptList::RayProbes);
         let mut blends = statics.clone();
         for &(slot, centre) in rs.rays.moving_centres() {
             put(&mut blends, slot, self.reflection_probes.probe_for(centre));
@@ -91,6 +93,7 @@ impl Renderer {
 
     fn static_blends(&mut self, owner: SceneId) -> Option<Vec<u32>> {
         let rs = self.retained.scene(owner)?;
+        remade(KeptList::RayProbes);
         let statics = rs.objects().map(|(_, o)| o).filter(|o| o.is_static);
         let mut blends = Vec::new();
         for o in statics {
