@@ -94,7 +94,7 @@ const DECALS: FrameStage = sending(stage(
 const PARTICLES: FrameStage = sending(stage(
     "particles",
     particles,
-    [&[ParticleDepth], &[Particles], &[Particles]],
+    [&[ParticleDepth, RayTree], &[Particles], &[Particles]],
 ));
 const SHADOWS: FrameStage = stage(
     "shadows",
@@ -118,12 +118,12 @@ pub(crate) const FRAME_PASSES: &[FrameStage] = &[
     SKY_REFLECTION,
     DECALS,
     stage("camera_stack", camera_stack, [&[], &[], &[]]),
-    PARTICLES,
     stage(
         "ray_tree",
         ray_tree,
         [&[SceneTables], &[RayTree], &[RayTree]],
     ),
+    PARTICLES,
     SHADOWS,
     running(
         Cameras::Texture,
