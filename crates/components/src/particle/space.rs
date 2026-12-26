@@ -49,6 +49,7 @@ impl EmitterFrame {
 
 impl ParticleEmitterComponent {
     pub fn carry_to(&mut self, frame: EmitterFrame) {
+        self.runtime.frame = Some(frame);
         if self.simulation_space != SimulationSpace::Local || frame.singular() {
             return;
         }

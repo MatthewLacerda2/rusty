@@ -2,6 +2,8 @@
 // Rust twins, field for field, are in `passes::particles::gpu::record`.
 #define_import_path particles::gpu
 
+#import particles::forces::GpuForces
+
 // A slot's `next` when nothing lives in it: zero, so an all-zero buffer is empty.
 const EMPTY: u32 = 0u;
 // Samples per over-life curve.
@@ -47,6 +49,7 @@ struct GpuEmitter {
     counts: vec4<u32>,
     // Floating-origin shift.
     shift: vec4<f32>,
+    forces: GpuForces,
 };
 
 @group(3) @binding(1) var<uniform> gpu_emitter: GpuEmitter;
@@ -60,7 +63,7 @@ fn life_t(p: GpuParticle) -> f32 {
     return clamp(p.age / p.lifetime, 0.0, 1.0);
 }
 
-// The lookup table at `t` for curve row `row` (0: size, drag, spin; 1: colour),
+// The lookup table at `t` for curve row `row` (0: size/drag/spin/force, 1: colour),
 // linear between samples.
 fn lut_at(row: u32, t: f32) -> vec4<f32> {
     let x = clamp(t, 0.0, 1.0) * f32(LUT_SIZE - 1u);

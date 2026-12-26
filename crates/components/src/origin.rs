@@ -94,7 +94,10 @@ impl ParticleEmitterComponent {
     /// its draw space (`anchor` over `base`) carries its GPU births by the shift.
     pub fn shift_origin(&mut self, by: Vec3) {
         let runtime = &mut self.runtime;
-        if let Some(frame) = runtime.anchor.as_mut() {
+        for frame in [&mut runtime.anchor, &mut runtime.frame]
+            .into_iter()
+            .flatten()
+        {
             moved(frame, by);
         }
         for p in &mut runtime.particles {
@@ -106,6 +109,7 @@ impl ParticleEmitterComponent {
         if self.simulation_space == SimulationSpace::World {
             runtime.gpu.shift(by);
         }
+        runtime.shifted += by;
         runtime.revision = runtime.revision.wrapping_add(1);
     }
 }

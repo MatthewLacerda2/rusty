@@ -4,19 +4,19 @@ use super::simulation::GpuSim;
 use super::space::EmitterFrame;
 use rusty_core::random::Random;
 
-/// One live particle. Transient runtime state — never serialized.
+/// One live particle: runtime state, never serialized.
 #[derive(Clone, Copy, Debug)]
 pub struct Particle {
     /// World-space position.
     pub position: Vec3,
     /// World-space velocity (units/second).
     pub velocity: Vec3,
-    /// Seconds lived so far.
+    /// Seconds lived.
     pub age: f32,
     /// Total lifetime in seconds; despawns when `age >= lifetime`.
     pub lifetime: f32,
     pub size: f32,
-    /// Sprite rotation in radians (about the view axis).
+    /// Radians, about the view axis.
     pub rotation: f32,
     pub color: [f32; 4],
     pub start_frame: u32,
@@ -84,6 +84,10 @@ pub struct EmitterRuntime {
     pub pending: Vec<SubEmitEvent>,
     pub anchor: Option<EmitterFrame>,
     pub base: Option<EmitterFrame>,
+    pub frame: Option<EmitterFrame>,
+    /// Origin shifts, metres.
+    pub shifted: Vec3,
+    pub time: f64,
     /// Bumped by a tick, emit, clear or scripted write; a script's write checks the one its read
     /// recorded. The sim never reads it.
     pub revision: u64,
@@ -101,6 +105,9 @@ impl Default for EmitterRuntime {
             pending: Vec::new(),
             anchor: None,
             base: None,
+            frame: None,
+            shifted: Vec3::ZERO,
+            time: 0.0,
             revision: 0,
         }
     }
@@ -144,6 +151,7 @@ impl super::ParticleEmitterComponent {
             sub_emitters,
             seed,
             render,
+            forces,
         )
     }
 }
