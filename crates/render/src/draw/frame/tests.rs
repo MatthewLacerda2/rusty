@@ -20,8 +20,8 @@ fn the_frame_runs_its_stages_in_todays_order() {
             "sky_reflection",
             "decals",
             "camera_stack",
-            "particles",
             "ray_tree",
+            "particles",
             "shadows",
             "render_textures",
             "ui",
@@ -39,7 +39,11 @@ fn a_capture_prepares_as_the_frame_does_then_draws_its_one_camera() {
     let capture = names(CAPTURE_PASSES);
     let prepare = frame.iter().position(|n| *n == "ray_tree").unwrap();
     assert_eq!(capture[..prepare], frame[..prepare]);
-    assert_eq!(capture[prepare..], ["shadows", "cameras", "counters"]);
+    // A capture traces nothing, so it has no tree's stage before its particles'.
+    assert_eq!(
+        capture[prepare..],
+        ["particles", "shadows", "cameras", "counters"]
+    );
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use rusty_components::particle::DepthCollision;
+use rusty_components::particle::{CollisionSource, DepthCollision};
 use rusty_components::ParticleEmitterComponent;
 use rusty_scene::rules::sanitize::non_negative;
 
@@ -8,6 +8,10 @@ pub fn set_depth_collision(p: &mut ParticleEmitterComponent, collision: DepthCol
     p.depth_collision = DepthCollision {
         thickness: non_negative(collision.thickness),
     };
+}
+
+pub fn set_collision_source(p: &mut ParticleEmitterComponent, source: CollisionSource) {
+    p.collision_source = source;
 }
 
 #[cfg(test)]

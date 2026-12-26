@@ -92,11 +92,13 @@ pub(super) fn decals(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
 
 pub(super) fn particles(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
     if !ctx.capture {
-        let depth = r.take_particle_depth(view, ctx.scene, ctx.screen.base_id);
-        r.step_gpu_particles(ctx.scene, depth);
+        let rays = ctx.particle_rays.take();
+        let at = (ctx.screen.base_id, rays.is_some());
+        let depth = r.take_particle_depth(view, ctx.scene, at);
+        r.step_gpu_particles(ctx.scene, depth, rays);
     } else if !collides(ctx.scene) {
         // With no depth, it must not spend a colliding emitter's ticks.
-        r.step_gpu_particles(ctx.scene, None);
+        r.step_gpu_particles(ctx.scene, None, None);
     }
     r.lap("prepare");
 }
@@ -117,6 +119,7 @@ pub(super) fn ray_tree(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameC
     let movers = (caches.is_some() || ssr::rays::hits_movers(post, graphics)).then_some(mask);
     let wanted = caches.is_some() || ssr::rays::traces(post, graphics, true);
     r.begin_ray_shade(scene, wanted, movers);
+    ctx.particle_rays = r.take_particle_rays(scene);
     let eye = ctx.screen.cameras[0].position;
     r.begin_surface_cache(view, caches, (scene, base), (eye, mask));
     r.lap("setup");

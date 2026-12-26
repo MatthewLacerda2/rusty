@@ -1,5 +1,6 @@
 mod api;
 mod collision;
+mod collision_source;
 mod determinism;
 mod gpu_sim;
 mod in_place;
