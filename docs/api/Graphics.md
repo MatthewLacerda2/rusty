@@ -123,7 +123,7 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.GetSsrTraceDynamicObjects` / `SetSsrTraceDynamicObjects` | `()` / `(bool)` | `bool`: whether the `Custom` quality's `"Mixed"` rays also hit rigid moving objects (**default `true`**, as at every level of the seeded presets; see *Screen-space reflections*) |
 | `Graphics.GetSsrTraceResolutionDivisor` / `SetSsrTraceResolutionDivisor` | `()` / `(n)` | `number`: the `Custom` quality's divisor of the march's resolution `"Mixed"`'s rays trace at (1 full, 2 half; clamped 1–4, **default `2`**) |
 | `Graphics.GetSsrTracing` / `SetSsrTracing` | `()` / `(name)` | HDRP's *Tracing*: `"RayMarching"` (**default**) marches the screen alone; `"Mixed"` also traces a ray against the scene, moving objects included, where the march misses (names are case-insensitive, an unknown one raises an error listing them; see *Screen-space reflections*) |
-| `Graphics.GetSurfaceCacheActive` / `SetSurfaceCacheActive` | `()` / `(bool)` | `bool`: surface cache global illumination, unfinished (**default `false`**; see *Surface cache global illumination*) |
+| `Graphics.GetSurfaceCacheActive` / `SetSurfaceCacheActive` | `()` / `(bool)` | `bool`: surface cache global illumination (**default `false`**; see *Surface cache global illumination*) |
 | `Graphics.GetSurfaceCacheIntensity` / `SetSurfaceCacheIntensity` | `()` / `(value)` | `number`: how strongly the surface cache lights a surface (clamped 0–4, **default `1`**, the light as it is kept; `0` leaves none in place of the ambient) |
 | `Graphics.GetSurfaceCachePatchSize` / `SetSurfaceCachePatchSize` | `()` / `(metres)` | `number`: the `Custom` patches' side in the first ring (0.25–2, **default `0.5`**; out of range raises an error naming it, as the three below do) |
 | `Graphics.GetSurfaceCacheQuality` / `SetSurfaceCacheQuality` | `()` / `(name)` | which patches, rings, rays and resolution it runs at (**default `"Medium"`**; `"Low"` / `"Medium"` / `"High"` take the running preset's values, `"Custom"` the ones beside it; see *Quality presets*) |
@@ -428,13 +428,15 @@ lavapipe has no timer). Its **quality** sets the samples and resolution (see
 the seeded `Medium` preset gathers 6, 8 or 12 samples at half resolution at its
 `Low`, `Medium` and `High` levels (the `Low` preset 4, 6 and 8; the `High` preset 8
 and 12 at half, 16 at full), and `Custom` gathers `samples` at `resolution_divisor`.
+With the surface cache on too, it adds only what is smaller than a patch (*Surface cache
+global illumination*, **Beside SSIL**).
 The player's `ssil` option gates it.
 Tween paths: `Graphics.ssil.intensity`, `Graphics.ssil.radius`.
 
 <!-- effect: surface_cache -->
 #### Surface cache global illumination
 **Surface cache global illumination** (Unity 6.7's, for URP) is diffuse light that bounces
-with no bake, for a scene too big to bake. It is **off by default and unfinished**. It
+with no bake, for a scene too big to bake. It is **off by default**. It
 lights what is within about 100 m of the camera, fading to the ambient by 120 m. Light goes on bouncing for as long as it lasts, from
 directional, point and spot lights and from surfaces' own glow. The
 `"SurfaceCache"` view mode (`Camera.md`) shows what it holds, and `"IndirectOnly"` what it lights.
@@ -446,9 +448,25 @@ SSR's, and translucents, particles, fog, an overlay camera (a viewmodel)
 and a render texture's camera keep the probes or the ambient. A streamed piece's **stand-in** is lit as
 the piece is, so the light stays through their cross-fade; where the two lie apart, what the piece
 uncovers starts from the ambient, as any surface that comes into view. A room or a shaded pavement the sky's rays barely reach is
-**darker than under the flat ambient**, which lights through walls. With SSIL on
-too, both are added: light that both carry counts twice, and the more bounces SSIL follows, the
-more of it both carry.
+**darker than under the flat ambient**, which lights through walls.
+
+**Beside SSIL**, with both on, no light is counted twice and there is nothing to set. The cache
+carries every bounce, near and far; a patch holds the mean of the light about it, and SSIL adds only
+how a point differs from that mean: the brighter line where a lit wall meets the floor, the
+colour under a small box. It may take light away as well as add it, so a room is as bright with both as with
+the cache alone (within a thousandth in the tests' room and corner). SSIL then looks no farther than one patch
+**where the point is** (0.5 m near the camera, 4 m in the last ring at `Medium`), nor than its own
+`radius`, and its `bounces` past the first count only where the cache does not light. Its `intensity`
+scales what it adds. A lightmapped surface, which the cache leaves alone, keeps SSIL as it is without the
+cache, less the later bounces off surfaces the cache lights.
+Either can come or go in play: SSIL gives way pixel by pixel as the cache's light arrives, and takes over again within some 20 frames
+when it is turned off.
+**Smaller patches do more for the picture than SSIL beside larger ones**: on lavapipe, against
+patches of 6 cm, SSIL took 5% off the error of 0.5 m patches among small boxes and 16% off
+that of 1 m patches by a sunlit wall, and nothing in a plain room, where halving the patches took off two fifths to two thirds of it in each.
+
+**Whether to run both:** leave SSIL off beside the cache unless a scene of small things shows the
+difference; its GPU time there is not yet measured.
 
 The surfaces the camera sees are divided into **patches**: a patch is one side (of six) of one
 cell of a grid about the camera. **Rings** of them nest there, each reaching twice as far with cells
@@ -529,8 +547,8 @@ next ring, then to the probes or the ambient.
 | `High` | 0.25 m | 5 | 6 | 2 | 20,480 | 20,480 and 57,000 | 109 MB |
 
 All three reach 120 m: `Low` leaves out the ring of the smallest patches, so light by a corner or a
-small thing is softer, and `High` adds one of smaller. `Low` aims at half of `Medium`'s GPU time and
-`High` at up to one and a half times; **neither is measured yet**. The seeded `Low` preset runs `Low`, `Low`
+small thing is softer, and `High` adds one of smaller. Walking the streamed full-size `city`
+at 1080p on an RTX 2060 the cache takes 1.8 ms of GPU time at `Low`, 3.5 at `Medium` and 4.6 at `High`. The seeded `Low` preset runs `Low`, `Low`
 and `Medium` for the three levels, and `High` runs `Medium`, `High` and `High`. **`Custom`** takes the volume's own
 `patch_size` (0.25–2), `rings` (1–6), `rays` (1–16) and `resolution_divisor` (1–4): it reaches
 `30 * patch_size` metres in the first ring and twice as far in each after, fading over the last fifth. A number out of its
