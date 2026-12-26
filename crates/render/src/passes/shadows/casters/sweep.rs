@@ -23,8 +23,8 @@ pub(in crate::passes::shadows) struct Gather<'a> {
     pub lod: &'a LodSelection,
     /// Whether it draws what is baked at LOD0.
     pub baked: bool,
-    /// The statics of the camera's pick that are not kept in the sun's static layers;
-    /// `None` where no layer keeps any, so each casts every frame.
+    /// The statics of the camera's pick that the sun's static layers do not keep; `None`
+    /// where no layer keeps any.
     pub unkept: Option<&'a [u32]>,
 }
 
@@ -42,7 +42,7 @@ impl<'a> Gather<'a> {
         match (self.sweep.baked(), self.unkept) {
             (true, _) => Near::Statics,
             (false, None) => Near::PerFrame,
-            (false, Some(unkept)) => Near::EachFrame(unkept),
+            (false, Some(unkept)) => Near::Listed(unkept),
         }
     }
 

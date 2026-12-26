@@ -26,15 +26,15 @@ enum Held {
     No,
     /// In the static layers.
     Kept,
-    /// Cast each frame.
-    Fading,
+    /// Drawn each frame: in a cross-fade, or moved by its shader.
+    EachFrame,
 }
 
 /// Copied from its object at each touch.
 struct Caster {
     id: u32,
     held: Held,
-    casts: bool,
+    casts: Option<Casts>,
     bounds: Bounds,
     limits: SmallLimits,
     /// Its longest side in the world.
@@ -44,7 +44,6 @@ struct Caster {
 impl Caster {
     fn of(frame: &CasterFrame, id: u32) -> Self {
         let object = frame.objects.object(id);
-        let object = object.filter(|o| frame.objects.casts(id, o) == Casts::ByView);
         let size = |o: &RenderObject| {
             let (min, max) = o.local_aabb;
             (max - min).max_element() * max_scale(o.world)
@@ -52,7 +51,10 @@ impl Caster {
         Self {
             id,
             held: Held::No,
-            casts: object.is_some_and(RenderObject::throws_shadow),
+            casts: object
+                .filter(|o| o.throws_shadow())
+                .map(|o| frame.objects.casts(id, o))
+                .filter(|&casts| casts != Casts::Baked),
             bounds: object.and_then(|o| o.bounds),
             limits: object.map_or_else(SmallLimits::default, |o| o.small),
             size: object.map_or(0.0, size),
@@ -64,11 +66,12 @@ impl Caster {
             let centre = self.bounds.map(|(lo, hi)| (lo + hi) * 0.5);
             centre.is_some_and(|c| small.culls_sized(self.limits, c, || self.size))
         };
-        self.held = match () {
-            () if !self.casts || lod.hides(self.id) => Held::No,
-            () if lod.fade(self.id) != 0 => Held::Fading,
-            () if culled() => Held::No,
-            () => Held::Kept,
+        self.held = match self.casts {
+            None => Held::No,
+            Some(_) if lod.hides(self.id) => Held::No,
+            Some(casts) if casts != Casts::ByView || lod.fade(self.id) != 0 => Held::EachFrame,
+            Some(_) if culled() => Held::No,
+            Some(_) => Held::Kept,
         };
     }
 }
@@ -81,6 +84,7 @@ pub(super) enum Changed {
 
 impl Changed {
     fn add(&mut self, bounds: Bounds) {
+        let bounds = bounds.filter(|(lo, hi)| lo.is_finite() && hi.is_finite());
         match (bounds, &mut *self) {
             (Some(b), Self::Boxes(boxes)) if boxes.len() < MAX_BOXES => boxes.push(b),
             _ => *self = Self::All,
@@ -106,12 +110,12 @@ pub(super) struct KeptCasters {
     seen: Option<Seen>,
     casters: Vec<Caster>,
     at: Map<u32, u32>,
-    fading: Vec<u32>,
+    each_frame: Vec<u32>,
 }
 
 impl KeptCasters {
-    pub(super) fn fading(&self) -> &[u32] {
-        &self.fading
+    pub(super) fn each_frame(&self) -> &[u32] {
+        &self.each_frame
     }
 
     /// Where the static layers must be drawn again this frame.
@@ -140,16 +144,17 @@ impl KeptCasters {
         if picked && !self.casters.is_empty() {
             self.pick(&frame.small, lod, &mut changed);
         }
-        self.fading.clear();
-        let fading = self.casters.iter().filter(|c| c.held == Held::Fading);
-        self.fading.extend(fading.map(|c| c.id));
+        self.each_frame.clear();
+        let each_frame = self.casters.iter().filter(|c| c.held == Held::EachFrame);
+        self.each_frame.extend(each_frame.map(|c| c.id));
         changed
     }
 
     fn list(&mut self, frame: &CasterFrame) {
-        let ids = frame.objects.caster_index().by_view();
-        self.casters = ids.iter().map(|&id| Caster::of(frame, id)).collect();
-        self.at = ids.iter().copied().zip(0..).collect();
+        let index = frame.objects.caster_index();
+        let ids = index.by_view().iter().chain(index.each_frame());
+        self.casters = ids.map(|&id| Caster::of(frame, id)).collect();
+        self.at = self.casters.iter().map(|c| c.id).zip(0..).collect();
     }
 
     fn touch(&mut self, frame: &CasterFrame, lod: &LodSelection, since: u64) -> Changed {
@@ -167,7 +172,7 @@ impl KeptCasters {
                         changed.add(was.bounds);
                     }
                 }
-                None if now.casts => {
+                None if now.casts.is_some() => {
                     self.at.insert(id, self.casters.len() as u32);
                     self.casters.push(now);
                 }

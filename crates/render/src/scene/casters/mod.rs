@@ -11,7 +11,10 @@ use crate::passes::shadows::{casting_key, StaticsKey, UnbakedCasters};
 use crate::Frustum;
 use rusty_scene::{Scene, LAYER_COUNT};
 
-/// Strays past which, plus an eighth of the entries, the BVH is rebuilt.
+/// Index entries an id, past which a list is walked.
+pub(crate) const FEW: usize = 16;
+
+/// Strays past which, plus an eighth of the entries, it is rebuilt.
 const STRAYS: usize = 64;
 
 #[derive(Default)]
@@ -95,8 +98,8 @@ pub(crate) enum Near<'a> {
     Statics,
     /// All but the baked.
     PerFrame,
-    /// Only these `ByView`.
-    EachFrame(&'a [u32]),
+    /// Of the statics only these.
+    Listed(&'a [u32]),
 }
 
 fn casts(unbaked: &UnbakedCasters, id: u32, o: &RenderObject) -> Casts {
@@ -201,18 +204,14 @@ impl RenderScene {
         let index = &gathering.index;
         let mut ids = match from {
             Near::Statics => index.near(&frustums),
-            Near::PerFrame => index.per_frame(&frustums, &[Casts::EachFrame, Casts::ByView]),
-            Near::EachFrame(_) => index.per_frame(&frustums, &[Casts::EachFrame]),
+            Near::Listed(ids) if ids.len() * FEW <= index.len() => ids.to_vec(),
+            Near::Listed(_) | Near::PerFrame => index.per_frame(&frustums),
         };
-        if let Near::EachFrame(by_view) = from {
-            ids.extend(by_view);
-        }
         if !matches!(from, Near::Statics) {
             ids.extend(&gathering.dynamic);
         }
         ids.extend(index.unanswered());
         ids.retain(|&id| !hides(id));
-        // Overlapping volumes each name what they share.
         ids.sort_unstable();
         ids.dedup();
         let mut near: Vec<(u32, &RenderObject)> = ids

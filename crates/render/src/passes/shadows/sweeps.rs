@@ -137,9 +137,9 @@ impl ShadowRenderer {
     ) {
         let all = self.cascades.iter();
         let all: Vec<LightVolume> = all.map(|c| LightVolume::open(c.light_space)).collect();
-        let fading = self.kept.fading().to_vec();
+        let each_frame = self.kept.each_frame().to_vec();
         let gather = Gather {
-            unkept: keeps.then_some(&fading),
+            unkept: keeps.then_some(&each_frame),
             ..Gather::new(Sweep::Dynamic, lod)
         };
         let batches = self.prepare_casters(frame, gather, &all);

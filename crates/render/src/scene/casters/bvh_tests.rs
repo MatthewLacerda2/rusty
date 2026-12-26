@@ -123,7 +123,7 @@ fn an_entity_is_answered_for_only_under_the_bounds_it_was_indexed_with() {
     ))];
     assert!(index.near(&nowhere).is_empty());
     assert_eq!(index.unanswered().collect::<Vec<_>>(), [9, 7]);
-    assert_eq!(index.per_frame(&nowhere, &[Casts::EachFrame]), [7]);
+    assert_eq!(index.per_frame(&nowhere), [7]);
     let around_a = directx::orthographic(-2.0, 2.0, -2.0, 2.0, 0.1, 10.0);
     let around_a = around_a * look_to_mat4(Vec3::new(0.5, 0.5, 5.0), -Vec3::Z, Vec3::Y);
     assert_eq!(reached(&index, around_a), [4]);
@@ -154,11 +154,7 @@ fn a_view_gathers_the_casters_of_a_frame_near_it_and_every_posed_one() {
     let index = CasterIndex::build(objects.into_iter());
     let lens = directx::orthographic(-2.0, 2.0, -2.0, 2.0, 0.1, 10.0);
     let view = lens * look_to_mat4(Vec3::new(0.5, 0.5, 5.0), -Vec3::Z, Vec3::Y);
-    let per_frame = |wanted: &[Casts]| {
-        let mut ids = index.per_frame(&[Frustum::from_view_proj(view)], wanted);
-        ids.sort_unstable();
-        ids
-    };
-    assert_eq!(per_frame(&[Casts::EachFrame]), [1, 4]);
-    assert_eq!(per_frame(&[Casts::EachFrame, Casts::ByView]), [1, 4, 5]);
+    let mut ids = index.per_frame(&[Frustum::from_view_proj(view)]);
+    ids.sort_unstable();
+    assert_eq!(ids, [1, 4, 5]);
 }

@@ -124,16 +124,15 @@ impl CasterIndex {
     }
 
     /// With the posed. An id may repeat.
-    pub(crate) fn per_frame(&self, frustums: &[Frustum], wanted: &[Casts]) -> Vec<u32> {
+    pub(crate) fn per_frame(&self, frustums: &[Frustum]) -> Vec<u32> {
         let mut ids = self.posed.clone();
-        let by_view = wanted.contains(&Casts::ByView) && !self.by_view.is_empty();
-        if self.each_frame.len() == self.posed.len() && !by_view {
+        if self.each_frame.len() == self.posed.len() && self.by_view.is_empty() {
             return ids;
         }
         for frustum in frustums {
             self.visit(frustum, |e| {
                 let entry = &self.entries[e as usize];
-                if wanted.contains(&entry.casts) {
+                if matches!(entry.casts, Casts::ByView | Casts::EachFrame) {
                     ids.push(entry.id);
                 }
             });

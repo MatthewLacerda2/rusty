@@ -47,8 +47,9 @@ fn boxes_in_one_place_are_one_patch_and_one_outside_is_none() {
 
 #[test]
 fn many_or_large_changes_draw_the_layer_whole() {
-    let spread = (0..100).map(|i| cube((i % 10) as f32 * 2.0 - 9.0, (i / 10) as f32 * 2.0 - 9.0));
-    assert_eq!(of(spread.collect()), None);
+    let row = |n: i32| (0..n).map(|i| cube((i % 6) as f32 * 3.0 - 8.0, (i / 6) as f32 * 3.0 - 8.0));
+    assert_eq!(of(row(24).collect()).map(|p| p.len()), Some(24));
+    assert_eq!(of(row(30).collect()), None);
     assert_eq!(of(vec![(Vec3::splat(-9.0), Vec3::splat(9.0))]), None);
     assert_eq!(patches(&Changed::All, layer(), SIDE), None);
     let mut changed = Changed::Boxes(Vec::new());

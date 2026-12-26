@@ -3,7 +3,6 @@
 
 use glam::{Quat, Vec3};
 
-use crate::passes::shadows::cascades::MAX_CASCADES;
 use crate::{readback, RenderCounters, RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_components::{LodFadeMode, LodGroupComponent, LodLevel, MaterialAsset};
 use rusty_components::{MaterialComponent, RenderMode};
@@ -104,6 +103,13 @@ pub(super) fn eye(z: f32) -> Camera {
     Camera::new(Vec3::new(0.5, 1.7, z), -90.0, -8.0)
 }
 
+fn layers(r: &Renderer) -> Vec<Vec<u8>> {
+    let sun = &r.shadow_renderer;
+    let layers = 0..sun.cascades.len() as u32;
+    let layers = layers.map(|i| sun.sun_layer(&r.device, &r.queue, i));
+    layers.collect()
+}
+
 pub(super) struct Pair {
     kept: (Renderer, RenderView),
     each: (Renderer, RenderView),
@@ -121,6 +127,11 @@ impl Pair {
         Some(Self { kept, each })
     }
 
+    /// The sun's maps where the trees are kept.
+    pub(super) fn sun(&self) -> Vec<Vec<u8>> {
+        layers(&self.kept.0)
+    }
+
     /// Draws a frame on each, asserts them equal, and gives their counters: keeping, casting
     /// each frame.
     pub(super) fn frame(&mut self, at: &str, scene: &Scene, eye: &Camera) -> [RenderCounters; 2] {
@@ -129,10 +140,7 @@ impl Pair {
             r.render(view, scene, eye, &out, false);
             let target = view.color_target().unwrap();
             let px = readback::read_texture_rgba8(&r.device, &r.queue, target, RES, RES);
-            let sun = &r.shadow_renderer;
-            let layers = 0..sun.cascades.len().min(MAX_CASCADES) as u32;
-            let layers = layers.map(|i| sun.sun_layer(&r.device, &r.queue, i));
-            (layers.collect::<Vec<_>>(), px, r.frame_counters)
+            (layers(r), px, r.frame_counters)
         });
         for (i, (kept, each)) in kept.0.iter().zip(&each.0).enumerate() {
             let texels = kept.chunks_exact(4).zip(each.chunks_exact(4));

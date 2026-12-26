@@ -89,6 +89,36 @@ fn gpu_every_event_casts_what_a_wood_cast_each_frame_does() {
     }
 }
 
+/// The second camera picks its own levels from far off; the shadows stay the first one's.
+#[test]
+fn gpu_a_second_camera_moves_no_shadow() {
+    let Some(mut pair) = Pair::new() else {
+        return;
+    };
+    let mut wood = wood(4, LodFadeMode::None);
+    for (render_order, z) in [(0, 2.0), (1, 40.0)] {
+        let id = create_entity(&mut wood.scene, "Eye", None);
+        let camera = rusty_components::CameraComponent {
+            render_order,
+            clear_flags: rusty_components::ClearFlags::DepthOnly,
+            ..Default::default()
+        };
+        wood.scene.world.set_camera(id, Some(camera));
+        let mut t = wood.scene.world.transform_mut(id).unwrap();
+        t.position = Vec3::new(0.5, 1.7, z);
+    }
+    let far = wood.scene.world.ids_with_camera()[1];
+    for z in [2.0, 8.0] {
+        let sun = [false, true].map(|both| {
+            wood.scene.world.set_active(far, both);
+            pair.frame(&format!("at {z}, both: {both}"), &wood.scene, &eye(z));
+            pair.sun()
+        });
+        assert!(sun[0] == sun[1], "at {z}");
+        assert_ne!(sun[0].len(), 0);
+    }
+}
+
 #[test]
 fn gpu_a_layer_left_unused_comes_back_with_todays_trees() {
     let Some(mut pair) = Pair::new() else {

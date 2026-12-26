@@ -45,7 +45,7 @@ mod table;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(crate) use casters::{CasterIndex, Casts, Near};
+pub(crate) use casters::{CasterIndex, Casts, Near, FEW};
 pub(crate) use draw::{settle_debris, CameraSolids};
 #[cfg(test)]
 pub(crate) use fixture::frame as fixture_frame;
