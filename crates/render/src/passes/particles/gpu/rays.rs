@@ -5,6 +5,7 @@ use rusty_components::ParticleEmitterComponent;
 use rusty_scene::Scene;
 
 use super::depth::responds;
+use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::LazyCompute;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::rays::Path;
@@ -58,7 +59,7 @@ fn pipeline(device: &wgpu::Device, step: wgpu::BindGroupLayout, path: Path) -> L
             bind_group_layouts: &[Some(&step), None, None, Some(&tree)],
             immediate_size: 0,
         });
-        device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        device.cached_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("cs_step, traced"),
             layout: Some(&layout),
             module: &module,
