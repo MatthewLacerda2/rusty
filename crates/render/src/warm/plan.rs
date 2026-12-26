@@ -81,6 +81,14 @@ pub(super) fn items(data: &SceneData) -> Vec<Item> {
     items
 }
 
+/// A piece has no volume to say rays run.
+pub(super) fn joins_traced(items: &mut Vec<Item>, data: &SceneData) {
+    let planned = |i: &Item| matches!(i, Item::RayMesh(_) | Item::RayShape(_));
+    if !items.iter().any(planned) {
+        items.extend(hit_meshes(data, false));
+    }
+}
+
 pub(super) fn shaders(items: &[Item]) -> impl Iterator<Item = String> + '_ {
     items.iter().filter_map(|item| match item {
         Item::Shader(name) => Some(name.clone()),
@@ -126,8 +134,8 @@ fn sprite_textures(e: &Entity) -> Vec<MapRef> {
     all.flatten().cloned().collect()
 }
 
-/// The meshes the volumes' rays may hit: rigid moving ones too when SSR traces, unless every
-/// such volume's own `Custom` values leave them out (the running preset is not known here).
+/// Rigid moving ones too when SSR traces, unless every such volume's own `Custom` values leave
+/// them out (the running preset is not known here).
 fn ray_meshes(data: &SceneData) -> Vec<Item> {
     let volumes = || (data.entities.iter()).filter_map(|e| e.post_processing.as_ref());
     let tracing: Vec<&Ssr> = (volumes().map(|v| &v.ssr))
@@ -138,6 +146,10 @@ fn ray_meshes(data: &SceneData) -> Vec<Item> {
     }
     let moving =
         (tracing.iter()).any(|s| s.quality != EffectQuality::Custom || s.trace_dynamic_objects);
+    hit_meshes(data, moving)
+}
+
+fn hit_meshes(data: &SceneData, moving: bool) -> Vec<Item> {
     let mut seen = BTreeSet::new();
     let hit = |e: &&Entity| e.is_static || moving;
     let shapes: BTreeSet<&String> = (data.entities.iter().filter(hit))

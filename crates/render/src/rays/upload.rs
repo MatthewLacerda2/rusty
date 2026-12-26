@@ -47,7 +47,7 @@ impl Renderer {
         let used = tree.used();
         let meshes = || {
             let meshes = tree.meshes.iter().filter(|(h, _)| used.contains(h));
-            meshes.map(|(&h, (_, t))| (h, t))
+            meshes.map(|(&h, (_, t))| (h, &**t))
         };
         let tops = (&tree.placed[..], &tree.moving.placed[..]);
         let (whole, at, places) = top::pack(meshes(), tops, true);

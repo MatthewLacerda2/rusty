@@ -77,6 +77,10 @@ impl Renderer {
         }
     }
 
+    pub(crate) fn holds_ray_shade(&self) -> bool {
+        self.ray_shade.tree.is_some() || self.ray_shade.maps.is_some()
+    }
+
     pub(crate) fn end_ray_shade(&mut self) {
         self.ray_shade.tree = None;
         self.release_rays();
@@ -138,10 +142,6 @@ impl Renderer {
 
 #[cfg(test)]
 impl Renderer {
-    pub(crate) fn holds_ray_shade(&self) -> bool {
-        self.ray_shade.tree.is_some() || self.ray_shade.maps.is_some()
-    }
-
     pub(crate) fn ray_maps_builds(&self) -> u32 {
         self.ray_shade.maps_builds
     }
