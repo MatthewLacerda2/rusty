@@ -247,8 +247,8 @@ Particles.SetMesh(casings, "assets/models/casing.glb", "Brass")
 Over-life curves (size, colour gradient, drag, rotation speed) are authored in the
 inspector or the scene file, not scripted.
 
-**Custom logic.** A rule the emitter's modules cannot express (sparks pulled
-toward a point, embers swirling, colour by speed, a custom kill rule) is plain Lua
+**Custom logic.** A rule the emitter's modules cannot express (sparks homing
+on a moving target, colour by speed, a custom kill rule) is plain Lua
 in a script's `Update` or `LateUpdate`, written one of three ways. A particle is
 flat and in world space, for a `World` and a `Local` emitter alike; each field is
 one number:
