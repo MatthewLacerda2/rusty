@@ -7,6 +7,7 @@ return {
     "collide",
     "debris",
     "dust",
+    "embers",
     "explosion",
     "load",
     "muzzle",
