@@ -499,8 +499,8 @@ surfaces but bounces nothing. An **Area** light bounces only from a page, as it 
 a bake. **Small glowing objects** (what a ray can hit, below, within a metre of its middle, by its
 material's `emissive`; not one hit as its *Ray mesh*, which has no glow) are aimed at by a ray of
 their own, so a bulb or a sign does not flicker; an unlit
-material's colour is not. The wall by a bulb is lit as a whole patch would be: closer to it than most of a cell, its
-glow is softened, more so the farther the camera, whose cells are larger.
+material's colour is not. The wall by a bulb is lit as a whole patch would be: closer to it than half a cell, its
+glow is softened, more so the farther the camera, whose cells are larger. A glow as long as a cell, a tube along a wall, is not.
 A ray that meets nothing brings the scene's ambient from that direction,
 so an open floor keeps the ambient it would take anyway. Opaque objects are
 hit, **moving ones where they are this frame** (those the base camera's `culling_mask` draws, so not a viewmodel's own), whether SSR's *Mixed* tracing hits those or not

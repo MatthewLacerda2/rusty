@@ -45,7 +45,7 @@ fn gpu_a_moving_glow_only_an_overlay_camera_draws_is_not_aimed_at() {
     }
 }
 
-/// In the second ring, whose patches soften a glow nearer than 0.7 m.
+/// In the second ring, whose patches soften a glow nearer than 0.5 m.
 #[test]
 fn gpu_a_patch_on_a_glowing_thing_itself_does_not_aim_into_it() {
     let Some(mut r) = renderer() else {

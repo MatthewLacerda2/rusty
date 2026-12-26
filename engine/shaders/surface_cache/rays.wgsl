@@ -79,7 +79,7 @@ fn gathered(slot: u32, origin: vec3<f32>, wide: f32, d: vec3<f32>, at: vec2<u32>
     let lit = shade_diffuse(hit, origin, d, hit.t * CONE);
     var glow = lit.glow;
     if (any(glow > vec3<f32>(0.0))) {
-        glow *= unaimed(vec4<f32>(origin, wide), hit.slot, hit.t);
+        glow *= unaimed(vec4<f32>(origin, wide), hit.slot);
     }
     let lamps = lit.albedo * lamp_light(lit.p, lit.n, lit.paged, at);
     let b = bounced(slot, lit);
@@ -91,7 +91,7 @@ fn brought(c: vec3<f32>, d: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
 }
 
 // Of a cell: nearer than that, a small glow is softened (`glows.wgsl`).
-const NEAR_GLOW: f32 = 0.7;
+const NEAR_GLOW: f32 = 0.5;
 
 // Of a change, what a patch lit by what changed passes on.
 const SPREADS: f32 = 0.7;
