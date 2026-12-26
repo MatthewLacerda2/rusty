@@ -11,7 +11,7 @@ use rusty::edit::authoring::particles::set_shape;
 use rusty::scene::Scene;
 use rusty::script::api::bind;
 
-use super::mesh::{emit, scene};
+use super::{emit, scene};
 
 #[test]
 fn a_prefab_instance_names_its_own_copy_of_the_target() {

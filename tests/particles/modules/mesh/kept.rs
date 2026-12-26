@@ -11,7 +11,7 @@ use rusty::components::particle::AreaTable;
 use rusty::scene::Scene;
 use rusty::script::api::bind;
 
-use super::mesh::{emit, scene};
+use super::{emit, scene};
 
 fn table(scene: &Scene, id: u32) -> Arc<AreaTable> {
     scene
@@ -28,7 +28,7 @@ fn table(scene: &Scene, id: u32) -> Arc<AreaTable> {
 fn a_turning_parent_keeps_the_table_of_a_target_whose_scale_holds() {
     let (mut scene, id, target) = scene();
     let root = scene.add_entity("Root".to_string());
-    scene.set_parent(target, Some(root));
+    scene.set_parent(target, Some(root)).unwrap();
     emit(&mut scene, id, 1);
     let built = table(&scene, id);
     let axis = Vec3::new(1.0, 2.0, 3.0).normalize();

@@ -8,6 +8,9 @@ use rusty::core::curve::Range;
 use rusty::scene::skeleton::rig;
 use rusty::scene::{MeshComponent, Scene};
 
+mod kept;
+mod saved;
+
 /// One triangle in the XY plane, facing +Z, every corner weighted to joint `joint`.
 fn triangle(joint: u32) -> (Vec<Vertex>, Vec<u32>) {
     let vertices = [Vec3::ZERO, Vec3::X, Vec3::Y].map(|p| {
