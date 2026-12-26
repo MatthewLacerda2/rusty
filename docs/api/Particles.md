@@ -56,7 +56,7 @@ draws its start value uniformly between them from the emitter's seeded stream.
 Omit `max` for a constant.
 
 **Shapes.** `kind` is one of `Point`, `Sphere`, `Hemisphere`, `Box`, `Cone`,
-`Circle` (case-insensitive). `opts` is a table: `radius` (default 1), `angle`
+`Circle`, `Mesh` (case-insensitive). `opts` is a table: `radius` (default 1), `angle`
 (cone half-angle in degrees, default 25), `x`/`y`/`z` (box size, default 1) and
 `surface` (`true` emits from the surface / edge instead of the volume). Shapes are
 oriented by the emitter's direction, in the emitter's own space (its rotation
@@ -69,6 +69,46 @@ Particles.SetShape(sparks, "Hemisphere", { radius = 0.05 })
 Particles.SetDirection(sparks, nx, ny, nz)
 Particles.Burst(sparks)
 ```
+
+**Mesh.** Unity's *Mesh* and *Skinned Mesh Renderer* shapes: births on a mesh's
+surface, uniform by area, launched along the face's normal (plus `spread`, about
+the world's axes). The mesh is the emitter's own entity's, or `opts.target`'s, so
+an effect can be a child of what it covers:
+
+```lua no-run
+Particles.SetShape(flames, "Mesh", { target = enemy })
+```
+
+`Component.Set` writes the same as `shape = { Mesh = { target = enemy } }`
+(`shape = { Mesh = {} }` is the emitter's own mesh); a misspelled key is an error.
+The saved shape also holds `external`, set with a target, so a target that was
+destroyed does not read as "my own mesh".
+
+- **Where.** The target as it stands on the tick of the birth, in world space; a
+  skinned mesh in its bones' pose after that tick's animation and ragdolls, and
+  before `LateUpdate` and IK (from a script, the pose as it stands at the call).
+  Only the triangles picked are skinned. The target's own transform places them:
+  the emitter's position, rotation and scale do not, and its `speed` is in world
+  units, unscaled. A `"Local"` emitter then carries the particles with itself, not
+  with the target's deformation.
+- **By area** of the mesh as it is in its rest pose, under the target's scale.
+  `emit_from` does nothing: the surface only.
+- **No mesh.** A mesh with no triangle of any area, or none at all, warns once and
+  emits from the point, as `Point` does. A named target that is destroyed or
+  inactive stops the births, as does a mesh the emitter has already emitted from
+  and then lost (or flattened to no area); each warns once. A sub-emitter's mesh
+  births are on the target, offset as far as the parent particle is from the
+  sub-emitter.
+- **Cost.** The area table is built once per mesh and proportions of its target
+  (proportions within 0.01% are the same ones, so a turning parent rebuilds
+  nothing; a target squashed or stretched unevenly every tick rebuilds it every
+  tick); a
+  skinned target also resolves its bones once per emitter per tick.
+- **Kept between ticks:** that table, and that a mesh was sampled and warned
+  about. Stop, a scene load, `SetShape` and a `Component.Set` of a different shape
+  forget them; a reloaded or edited mesh
+  and a new `simulation` target build or keep the table as above; a
+  floating-origin shift leaves it (it is in the mesh's own space).
 
 **Simulation space.** Unity's *Simulation Space*. `"World"` (the default): a
 particle, once born, stays where physics takes it, and the emitter moving leaves

@@ -603,13 +603,16 @@ scene.entities[].particles.rotation_speed.keys: seq
 scene.entities[].particles.rotation_speed.keys[].t: f32
 scene.entities[].particles.rotation_speed.keys[].value: f32
 scene.entities[].particles.seed: u64
-scene.entities[].particles.shape: enum Point|Sphere|Hemisphere|Box|Cone|Circle
+scene.entities[].particles.shape: enum Point|Sphere|Hemisphere|Box|Cone|Circle|Mesh
 scene.entities[].particles.shape<Box>.size: tuple(3)
 scene.entities[].particles.shape<Box>.size[]: f32
 scene.entities[].particles.shape<Circle>.radius: f32
 scene.entities[].particles.shape<Cone>.angle: f32
 scene.entities[].particles.shape<Cone>.radius: f32
 scene.entities[].particles.shape<Hemisphere>.radius: f32
+scene.entities[].particles.shape<Mesh>.external: bool
+scene.entities[].particles.shape<Mesh>.target: option
+scene.entities[].particles.shape<Mesh>.target: u32
 scene.entities[].particles.shape<Sphere>.radius: f32
 scene.entities[].particles.simulation: enum Cpu|Gpu
 scene.entities[].particles.simulation_space: enum World|Local

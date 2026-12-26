@@ -44,6 +44,12 @@ pub(super) fn retarget(
     p.simulation_space = space;
 }
 
+/// Another shape or target has no mesh to have lost.
+pub(super) fn forget_surface(p: &mut ParticleEmitterComponent) {
+    p.runtime.surface = None;
+    p.runtime.surface_warned = false;
+}
+
 pub fn draft(live: &ParticleEmitterComponent) -> ParticleEmitterComponent {
     live.config()
 }
@@ -54,7 +60,12 @@ pub fn commit(live: &mut ParticleEmitterComponent, mut draft: ParticleEmitterCom
     draft.simulation_space = live.simulation_space;
     draft.runtime = std::mem::take(&mut live.runtime);
     let was = live.simulation;
+    // `set_shape` ran on the draft, whose runtime is not the one kept.
+    let reshaped = draft.shape != live.shape;
     *live = draft;
+    if reshaped {
+        forget_surface(live);
+    }
     retarget(live, simulation, space);
     warn_switch(was, live);
 }

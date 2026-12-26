@@ -10,5 +10,6 @@ return {
     "load",
     "muzzle",
     "smoke",
+    "surface",
     "trails",
 }

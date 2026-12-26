@@ -1,6 +1,6 @@
 -- Embers that draw their paths: thrown up in a fountain, bouncing on the floor, each with a
 -- trail that outlives it.
-local Trails = { x = 210, shot = 90, emitters = { "Streaks" } }
+local Trails = { x = 240, shot = 90, emitters = { "Streaks" } }
 
 function Trails.build(kit)
     local id = kit.emitter("Streaks", Trails.x, 0.3, 0, {

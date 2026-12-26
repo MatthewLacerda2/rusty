@@ -2,17 +2,16 @@ use glam::{Quat, Vec3};
 
 use super::simulation::GpuSim;
 use super::space::EmitterFrame;
+use super::surface::AreaTable;
 use super::trails::{TrailRef, TrailStore};
 use rusty_core::random::Random;
 
 /// One live particle: runtime state, never serialized.
 #[derive(Clone, Copy, Debug)]
 pub struct Particle {
-    /// World-space position.
     pub position: Vec3,
     /// World-space velocity (units/second).
     pub velocity: Vec3,
-    /// Seconds lived.
     pub age: f32,
     /// Total lifetime in seconds; despawns when `age >= lifetime`.
     pub lifetime: f32,
@@ -74,7 +73,7 @@ pub struct SubEmitEvent {
     pub velocity: Vec3,
 }
 
-/// Transient per-emitter runtime. Reset on entering Play.
+/// Reset on entering Play.
 #[derive(Clone, Debug)]
 pub struct EmitterRuntime {
     pub particles: Vec<Particle>,
@@ -84,7 +83,7 @@ pub struct EmitterRuntime {
     pub rng: Random,
     pub burst_fired: bool,
     pub initialized: bool,
-    /// Sub-emitter firings not yet dispatched.
+    /// Firings not yet dispatched.
     pub pending: Vec<SubEmitEvent>,
     pub anchor: Option<EmitterFrame>,
     pub base: Option<EmitterFrame>,
@@ -95,6 +94,9 @@ pub struct EmitterRuntime {
     /// Bumped by a tick, emit, clear or scripted write; a script's write checks the one its read
     /// recorded. The sim never reads it.
     pub revision: u64,
+    /// Held once a mesh was sampled: losing it then stops births.
+    pub surface: Option<std::sync::Arc<AreaTable>>,
+    pub surface_warned: bool,
 }
 
 impl Default for EmitterRuntime {
@@ -114,6 +116,8 @@ impl Default for EmitterRuntime {
             shifted: Vec3::ZERO,
             time: 0.0,
             revision: 0,
+            surface: None,
+            surface_warned: false,
         }
     }
 }

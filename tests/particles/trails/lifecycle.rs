@@ -9,7 +9,8 @@ fn trail_settings_hold_and_no_recorded_trail_outlives_play() {
         cell.run(
             "local e = Scene.CreateEntity('Sparks'); Scene.AddComponent(e, 'Particles')
              Particles.SetTrails(e, 1, { time = 2 })",
-        );
+        )
+        .unwrap();
     })
     .check("the settings hold and nothing is recorded", |cell| {
         let scene = cell.scene().borrow();

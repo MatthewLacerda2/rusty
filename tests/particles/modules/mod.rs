@@ -3,6 +3,7 @@
 
 mod api;
 mod forces;
+mod mesh;
 mod replay;
 mod sub_emitters;
 

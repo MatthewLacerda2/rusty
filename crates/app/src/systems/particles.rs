@@ -3,8 +3,8 @@ use glam::Vec3;
 use crate::resources::Resources;
 use crate::world::World;
 use rusty_components::particle::{
-    CollisionResponse, EmitMode, EmitterFrame, Particle, ParticleEmitterComponent, SimulationSpace,
-    SubEmitEvent,
+    BirthSource, CollisionResponse, EmitMode, EmitterFrame, Particle, ParticleEmitterComponent,
+    SimulationSpace, SubEmitEvent,
 };
 use rusty_physics::PhysicsWorld;
 
@@ -20,17 +20,21 @@ pub(crate) fn tick_particles(world: &mut World, res: &mut Resources) {
                 continue;
             }
             let origin = scene.world.emitter_frame(id);
+            // A `Mesh` shape's target, as the animation step left it this tick.
+            let source = match scene.world.particles(id).map(|p| p.active) {
+                Some(true) => scene.birth_source(id),
+                _ => BirthSource::Shape,
+            };
             let Some(mut emitter) = scene.world.particles_mut(id) else {
                 continue;
             };
-            simulate_emitter(&mut emitter, origin, dt, &res.physics);
+            simulate_emitter(&mut emitter, origin, &source, dt, &res.physics);
             events.append(&mut emitter.runtime.pending);
         }
     }
     dispatch_sub_emitters(world, &events);
 }
 
-/// After the carry, so a trail's head is where its particle is drawn.
 pub(crate) fn record_particle_trails(world: &mut World, _res: &mut Resources) {
     let mut scene = world.scene.borrow_mut();
     for id in scene.world.ids_with_particles() {
@@ -79,17 +83,14 @@ fn dispatch_sub_emitters(world: &mut World, events: &[SubEmitEvent]) {
         if !scene.world.contains(e.target) || !scene.world.is_active_in_hierarchy(e.target) {
             continue;
         }
-        let frame = scene.world.emitter_frame(e.target);
-        if let Some(mut target) = scene.world.particles_mut(e.target) {
-            let count = target.burst_count;
-            target.emit_sub(frame, e.position, e.velocity, count);
-        }
+        scene.emit_sub_particles(e.target, e.position, e.velocity);
     }
 }
 
 fn simulate_emitter(
     emitter: &mut ParticleEmitterComponent,
     origin: EmitterFrame,
+    source: &BirthSource,
     dt: f32,
     physics: &Physics,
 ) {
@@ -99,7 +100,7 @@ fn simulate_emitter(
     emitter.runtime.revision = emitter.runtime.revision.wrapping_add(1);
 
     if emitter.active {
-        emit(emitter, origin, dt);
+        emit(emitter, origin, source, dt);
     }
     // The renderer moves a `Gpu` emitter's particles: here only its tally ages, so it
     // never collides or fires a death or collision sub-emitter.
@@ -116,7 +117,12 @@ fn simulate_emitter(
     }
 }
 
-fn emit(emitter: &mut ParticleEmitterComponent, origin: EmitterFrame, dt: f32) {
+fn emit(
+    emitter: &mut ParticleEmitterComponent,
+    origin: EmitterFrame,
+    source: &BirthSource,
+    dt: f32,
+) {
     let to_spawn = match emitter.emit_mode {
         EmitMode::Continuous => {
             emitter.runtime.spawn_accum += emitter.rate * dt;
@@ -139,7 +145,7 @@ fn emit(emitter: &mut ParticleEmitterComponent, origin: EmitterFrame, dt: f32) {
         }
     };
 
-    emitter.emit_at(origin, to_spawn);
+    emitter.emit_from_source(origin, to_spawn, source);
 }
 
 fn integrate_and_collide(emitter: &mut ParticleEmitterComponent, dt: f32, physics: &Physics) {
@@ -150,18 +156,9 @@ fn integrate_and_collide(emitter: &mut ParticleEmitterComponent, dt: f32, physic
     let time = emitter.runtime.time as f32;
     let trail_config = &emitter.trails;
     let phys = physics.borrow();
+    let inherit = subs.inherit_velocity;
     let runtime = &mut emitter.runtime;
     let (pending, trails) = (&mut runtime.pending, &mut runtime.trails);
-    let fire = |target: Option<u32>, p: &Particle, pending: &mut Vec<SubEmitEvent>| {
-        if let Some(target) = target {
-            pending.push(SubEmitEvent {
-                target,
-                position: p.position,
-                velocity: p.velocity * subs.inherit_velocity,
-            });
-        }
-    };
-
     runtime.particles.retain_mut(|p| {
         let t = p.life_t();
         let pushed = field.as_ref().map(|f| {
@@ -185,7 +182,7 @@ fn integrate_and_collide(emitter: &mut ParticleEmitterComponent, dt: f32, physic
                         position: hit.point,
                         ..*p
                     };
-                    fire(subs.collision, &at, pending);
+                    fire(subs.collision, &at, inherit, pending);
                 }
             }
         }
@@ -194,13 +191,23 @@ fn integrate_and_collide(emitter: &mut ParticleEmitterComponent, dt: f32, physic
         p.age += dt;
         let alive = alive && p.age < p.lifetime;
         if !alive {
-            // Where it died ends its trail, at the surface if one killed it.
+            // A `Die` hit ends the trail at the surface.
             let position = stopped.unwrap_or(p.position);
             trails.push(trail_config, &Particle { position, ..*p });
-            fire(subs.death, p, pending);
+            fire(subs.death, p, inherit, pending);
         }
         alive
     });
+}
+
+fn fire(target: Option<u32>, p: &Particle, inherit: f32, pending: &mut Vec<SubEmitEvent>) {
+    if let Some(target) = target {
+        pending.push(SubEmitEvent {
+            target,
+            position: p.position,
+            velocity: p.velocity * inherit,
+        });
+    }
 }
 
 struct Hit {
