@@ -1425,7 +1425,8 @@ written into it; a folder missing the project skeleton gets its empty folders, a
 every binary's open makes them.
 
 - **one camera's view alone** (`VIEW=<camera>`, `bench-scenes --view`; no `WALK` or
-  `PROFILE`): the rows are that view's, not an average over every viewpoint. The camera is
+  `PROFILE`): the rows are that view's, not an average over every viewpoint. It runs no editor
+  round, so there are no `editor.` rows: that round draws from the first viewpoint. The camera is
   named as in the scene, active and drawing to the screen; another name fails the scene and
   lists those it has. The report goes to `view/<camera>/<scene>.json`, never over the whole
   scene's, and `BEFORE=` compares with the same camera's report in the baseline.

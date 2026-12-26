@@ -50,6 +50,7 @@ pub fn parse(mut args: Vec<String>) -> Result<Args, String> {
         pairs.push(pair);
     }
     let import_ms = take_value(&mut args, "--import-ms")?.and_then(|v| v.parse::<f64>().ok());
+    let view = take_value(&mut args, "--view")?;
     Ok(Args {
         project,
         list: take_value(&mut args, "--scenes")?,
@@ -64,7 +65,8 @@ pub fn parse(mut args: Vec<String>) -> Result<Args, String> {
         import_ms,
         editor_out: take_value(&mut args, "--editor-out")?.map(PathBuf::from),
         editor: take_value(&mut args, "--editor")?.map(PathBuf::from),
-        no_editor: take_switch(&mut args, "--no-editor"),
+        // The editor round draws from the first viewpoint, so it is never a `--view` report's.
+        no_editor: take_switch(&mut args, "--no-editor") || view.is_some(),
         profile: take_switch(&mut args, "--profile"),
         import: take_switch(&mut args, "--import"),
         script: take_switch(&mut args, "--script"),
@@ -73,7 +75,7 @@ pub fn parse(mut args: Vec<String>) -> Result<Args, String> {
         rays: take_switch(&mut args, "--rays"),
         walk: walk.transpose()?,
         level_change: take_switch(&mut args, "--level-change"),
-        view: take_value(&mut args, "--view")?,
+        view,
         rest: args,
     })
 }

@@ -223,13 +223,13 @@ pub fn read_baseline(
     found.into_iter().nth(own.unwrap_or(0))
 }
 
-/// A walk's baseline: the `walk/` folder of a project's reports or of the whole out dir, or `dir`
-/// itself when it is one. A viewpoint report there is never a walk's.
 /// One camera's view reports apart, so they never replace the whole scene's.
 pub fn view_dir(reports: &Path, view: &str) -> PathBuf {
     reports.join("view").join(view.replace('/', "_"))
 }
 
+/// A walk's baseline: the `walk/` folder of a project's reports or of the whole out dir, or `dir`
+/// itself when it is one. A viewpoint report there is never a walk's.
 pub fn read_walk_baseline(dir: &Path, key: &str, scene: &str) -> Option<SceneReport> {
     let folders = [dir.join("walk"), dir.join(key).join("walk"), dir.into()];
     let mut found = folders.iter().filter_map(|d| read(d, scene));
