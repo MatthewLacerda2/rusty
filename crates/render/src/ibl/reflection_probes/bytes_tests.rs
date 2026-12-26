@@ -29,7 +29,7 @@ fn published(r: &mut Renderer, scene: &Scene) -> u64 {
         .iter()
         .find(|(k, _)| *k == "reflection_bytes")
         .unwrap();
-    *bytes
+    *bytes as u64
 }
 
 #[test]

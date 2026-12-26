@@ -290,5 +290,8 @@ impl Structures {
 #[path = "gpu_tests.rs"]
 mod gpu_tests;
 #[cfg(test)]
+#[path = "submit_gpu_tests.rs"]
+mod submit_gpu_tests;
+#[cfg(test)]
 #[path = "switch_gpu_tests.rs"]
 mod switch_gpu_tests;

@@ -1,5 +1,7 @@
 mod bar;
 mod maps;
+mod skies;
+mod sky_detail;
 
 use std::path::PathBuf;
 

@@ -11,6 +11,9 @@ pub(crate) use sampler::TRILINEAR_ANISOTROPY;
 pub(crate) mod streaming;
 mod uncached;
 
+use std::collections::HashMap;
+use std::rc::Rc;
+
 use crate::gpu::ops::{CountedDevice as _, CountedQueue as _, Writes};
 use crate::Renderer;
 pub(crate) use freshness::texture_written;
@@ -20,12 +23,16 @@ pub(crate) use mips::{MipGenerator, MipSettings, TextureKind};
 use rusty_asset::sidecar::{FilterMode, TextureSettings};
 use rusty_asset::texture_import::variance::VarianceTable;
 use rusty_asset::MapRef;
+use rusty_scene::revision::Revisioned;
 pub(crate) use sampler::{sampler, ui_sampler};
 
 /// Colour is authored in sRGB, so the colour view decodes it on sample.
 const IMAGE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 /// The same bytes undecoded: data maps store raw values (glTF 2.0), read through `data_view`.
 const DATA_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+/// Written only to change something: what is kept from it names its revision.
+pub type Uploaded = Revisioned<HashMap<MapRef, Rc<GpuTexture>>>;
 
 pub struct GpuTexture {
     pub texture: wgpu::Texture,
@@ -41,7 +48,7 @@ pub struct GpuTexture {
     /// Set when the texture may stream: which of its levels are resident.
     pub mips: Option<streaming::Mips>,
     /// New per upload, kept by a streamed re-make: what its texels are.
-    pub content: std::rc::Rc<()>,
+    pub content: Rc<()>,
 }
 
 impl Renderer {
@@ -128,7 +135,7 @@ impl Renderer {
             normal_variance: None,
             deep_normal: false,
             mips: None,
-            content: std::rc::Rc::new(()),
+            content: Rc::new(()),
         }
     }
 }

@@ -156,7 +156,7 @@ pub fn record_render(stats: &mut FrameStats, frame: &RenderedFrame) {
 
 pub fn record_render_into(drawn: &mut DrawnFrame<'_>, frame: &RenderedFrame) {
     for (key, value) in frame.counters.pairs() {
-        drawn.record(key, value as f64);
+        drawn.record(key, value);
     }
     drawn.record("renderer_ms", frame.cpu_ms);
     drawn.rendered();
