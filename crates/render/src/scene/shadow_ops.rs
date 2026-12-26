@@ -3,7 +3,7 @@ use glam::camera::rh::view::look_to_mat4;
 use glam::{Mat4, Vec3};
 use proptest::prelude::*;
 
-use super::{Near, RenderScene};
+use super::{Casts, Near, RenderScene};
 use crate::lod::Groups;
 use crate::passes::shadows::{statics_key, UnbakedCasters};
 use crate::{Frustum, Renderer};
@@ -111,7 +111,7 @@ fn gathers_what_a_walk_keeps(kept: &RenderScene) -> Result<(), String> {
             }
             // A pose may stand anywhere; the rest of a frame's casters only where they are seen.
             false => {
-                let every_frame = o.moving || kept.unbaked.holds(id, o.casting.culls_small());
+                let every_frame = kept.casts(id, o) != Casts::Baked;
                 let meets = |(lo, hi)| frustum.intersects_aabb(lo, hi);
                 !o.is_static || (every_frame && (o.palette || o.bounds.is_none_or(meets)))
             }

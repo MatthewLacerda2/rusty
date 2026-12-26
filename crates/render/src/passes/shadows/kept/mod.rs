@@ -191,6 +191,8 @@ impl KeptCasters {
 #[cfg(test)]
 mod events_gpu_tests;
 #[cfg(test)]
+mod look;
+#[cfg(test)]
 mod walk_gpu_tests;
 #[cfg(test)]
 mod wood;

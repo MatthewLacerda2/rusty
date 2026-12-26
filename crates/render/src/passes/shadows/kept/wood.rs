@@ -55,6 +55,8 @@ fn tree(scene: &mut Scene, at: Vec3, fade: LodFadeMode) -> u32 {
         Vec3::new(1.0, 3.0, 0.2),
     );
     scene.world.mesh_mut(far).unwrap().min_screen_size = 0.06;
+    let flat = Some(MaterialComponent::new("far".to_string()));
+    scene.world.set_material(far, flat);
     let group = scene.world.spawn("Tree".to_string());
     scene.world.transform_mut(group).unwrap().position = at;
     scene.world.set_static(group, true);
@@ -85,6 +87,8 @@ pub(super) fn wood(side: u32, fade: LodFadeMode) -> Wood {
         ..MaterialAsset::default()
     };
     scene.materials.insert("leaves".into(), leaves);
+    let far = MaterialAsset::default();
+    scene.materials.insert("far".into(), far);
     let ground = Vec3::new(120.0, 0.1, 120.0);
     still(&mut scene, "Ground", Primitive::Box, Vec3::ZERO, ground);
     let place = |i: u32| {

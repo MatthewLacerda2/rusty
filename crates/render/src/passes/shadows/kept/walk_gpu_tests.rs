@@ -1,3 +1,4 @@
+use super::look::Look;
 use super::wood::{eye, wood, Pair};
 use rusty_components::LodFadeMode;
 
@@ -53,6 +54,41 @@ fn gpu_a_cross_fade_casts_each_frame_and_goes_back_to_the_layers() {
         fading > 5 && settled > 5,
         "fading {fading}, settled {settled}"
     );
+}
+
+/// A far picture turns to the light; the near crown dissolves, then sways.
+#[test]
+fn gpu_a_cut_of_its_own_is_kept_unless_the_clock_moves_it() {
+    let Some(mut pair) = Pair::new() else {
+        return;
+    };
+    let [picture, dissolve, sway] = ["impostor", "dissolve", "plant_sway"].map(Look::bake);
+    let mut wood = wood(4, LodFadeMode::None);
+    wood.wear("far", &picture);
+    wood.wear("leaves", &dissolve);
+    pair.frame("the first frame", &wood.scene, &eye(2.0));
+    let [still, each] = pair.frame("still", &wood.scene, &eye(2.0));
+    assert_eq!(still.shadow_draws, 0, "{still:?}");
+    assert!(each.shadow_draws > 0, "{each:?}");
+    for amount in [0.4, 0.7] {
+        let leaves = wood.scene.materials.get_mut("leaves").unwrap();
+        let amount = vec![amount].into();
+        leaves
+            .shader_params
+            .insert("dissolve.amount".into(), amount);
+        let [cut, _] = pair.frame("dissolving", &wood.scene, &eye(2.0));
+        assert!(cut.shadow_draws > 0, "{cut:?}");
+    }
+    for step in 0..12 {
+        let at = eye(2.0 + step as f32 * 2.0);
+        pair.frame(&format!("step {step}"), &wood.scene, &at);
+    }
+    wood.wear("leaves", &sway);
+    for time in [0.3, 0.8, 1.1] {
+        wood.scene.shader_time = time;
+        let [kept, _] = pair.frame("swaying", &wood.scene, &eye(2.0));
+        assert!(kept.shadow_draws > 0, "{kept:?}");
+    }
 }
 
 /// Every tree changes level at once, over and over.

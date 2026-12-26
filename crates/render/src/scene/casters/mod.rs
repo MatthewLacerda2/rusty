@@ -76,6 +76,11 @@ impl Gathering {
 
     pub(super) fn touch(&mut self, id: u32) {
         self.index.touch(id);
+        self.recast(id);
+    }
+
+    /// Its shadow changed, not its bounds.
+    fn recast(&mut self, id: u32) {
         self.touches += 1;
         self.touched.insert(id, self.touches);
     }
@@ -95,10 +100,11 @@ pub(crate) enum Near<'a> {
 }
 
 fn casts(unbaked: &UnbakedCasters, id: u32, o: &RenderObject) -> Casts {
-    match unbaked.holds(id, o.casting.culls_small()) {
-        _ if !o.is_static || o.moving => Casts::EachFrame,
+    match unbaked.holds(id, o.casting.culls_small()) || o.moving {
+        _ if !o.is_static || !o.casts_still => Casts::EachFrame,
         false => Casts::Baked,
         true if o.palette => Casts::Posed,
+        true if o.reads_render_texture => Casts::EachFrame,
         true => Casts::ByView,
     }
 }
@@ -109,6 +115,14 @@ fn shown_slot<'a>(shown: &'a mut [[u32; LAYER_COUNT]; 2], o: &RenderObject) -> O
 }
 
 impl RenderScene {
+    pub(super) fn recast_users(&mut self, material: &str) {
+        for id in self.by_material.get(material).into_iter().flatten() {
+            if self.objects[id].moving {
+                self.casters.recast(*id);
+            }
+        }
+    }
+
     pub(super) fn refold_casting(&mut self) {
         if self.casting.is_none() {
             let statics = self.objects().filter(|(_, o)| o.is_static);
@@ -147,7 +161,6 @@ impl RenderScene {
         casts(&self.unbaked, id, o)
     }
 
-    /// The index build, its touches.
     pub(crate) fn caster_changes(&self) -> (u64, u64) {
         (self.casters.build, self.casters.touches)
     }
