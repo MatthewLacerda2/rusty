@@ -24,11 +24,11 @@ def jobs(env=None, cores: int | None = None) -> int | None:
     return None if "CARGO_BUILD_JOBS" in env else max(1, (cores or os.cpu_count() or 2) // 2)
 
 
-def mark(handle, pr: int) -> None:
+def mark(handle, *prs: int) -> None:
     """Says in the held timed-run lock that this holder only builds (`refuse.only_builds`)."""
     handle.seek(0)
     handle.truncate()
-    handle.write(f"{refuse.build_mark(os.getpid(), pr)}\n")
+    handle.write(f"{refuse.build_mark(os.getpid(), *prs)}\n")
     handle.flush()
 
 

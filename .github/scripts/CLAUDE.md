@@ -50,7 +50,8 @@ coder *changing* it must know.
   token a script reads: the claude.ai login stays inside `claude`.
 - **`.github/scripts/bench/` is a PR's measured rows**: its trees (`main` and the
   PR's head, detached under `.claude/worktrees/`), the refusals (a build on the
-  machine waited out first, `refuse.settle`, then refused), the three legs,
+  machine waited out first, `refuse.settle`, then refused), the legs (several pull
+  requests share their `main` legs: `order.py`, `report.py`, `room.py`),
   the stress yard's three legs (`STRESS=1`, `bench/stress.py`, run before the PR's
   tree is put back at its bare head) and the table, written from the legs that
   finished when a run stops (`legs.Stopped`). Each timing takes

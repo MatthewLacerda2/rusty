@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""`bench-ab.py --pr N [--project DIR] [--stress] [--scenes a,b] [--runs n] [--load-runs n] [--size WxH] [--set k=v]... [--no-editor] [--build] [--force]` (#2381).
+"""`bench-ab.py (--pr N | --prs "N M") [--project DIR] [--stress] [--scenes a,b] [--runs n] [--load-runs n] [--size WxH] [--set k=v]... [--no-editor] [--build] [--force]` (#2381).
 
 `make bench-ab` is this: a pull request's measured rows in three legs, `main`,
 the PR's head, `main` again, the second `main` leg each row's noise floor
-(`bench/__init__.py` says why). In order:
+(`bench/__init__.py` says why). `--prs` (`PRS=`, #3132) times several against
+shared `main` legs (`bench/order.py`), one table each: one `main` commit, every
+tree built before the first leg (stripped to its binaries and removed after its
+leg when they do not all fit, `bench/room.py`), and a head that conflicts, fails
+to build, is refused or whose leg fails costs only its own table. In order:
 
 1. the refusals that need no build (`bench/refuse.py`): another timed run (an
    `flock` under `out/bench/`, refused at once), a build or a bench on the machine
@@ -30,11 +34,11 @@ the PR's head, `main` again, the second `main` leg each row's noise floor
    invocation, **while the PR's tree still holds `main` merged in**; without
    `--project` only the stress legs run, no `bench-scenes` is built and the
    texture refusals do not apply;
-5. the table (`bench/table.py`), printed and kept as
+5. the table (`bench/table.py`, `bench/report.py`), printed and kept as
    `out/bench/ab/pr-<n>/table.md`, beside each leg's reports; the PR's tree
    put back at its head and the trees unlocked, each only if this run locked it.
    A run stopped by a refusal before a leg, or by a failed leg, still writes the
-   table from the legs that finished ([`stopped_header`]; #2463: PR #2439's run
+   table from the legs that finished (`report.stopped_header`; #2463: PR #2439's run
    lost 19 minutes of measured legs to a `cargo-fmt` before its third), its
    header naming the legs that did not; a later run never reuses them (each leg's
    folder is emptied before it runs).
@@ -43,9 +47,9 @@ the PR's head, `main` again, the second `main` leg each row's noise floor
 run could want; it may run beside `make test-gpu` (`bench/ahead.py`). A tree built
 at the heads a run asks for is not built again (`bench/built.py`).
 
-`--force` runs past a refusal and the table lists each one it ran past. Exits 0 when the table
-was made from every leg, 1 on a refusal or a failed leg (with a table when any leg finished),
-2 on a usage error.
+`--force` runs past a refusal and the table lists each one it ran past. Exits 0 when every
+pull request named got its table from every leg, 1 on a refusal, a failed leg or one left
+out (each table with any leg finished is still written), 2 on a usage error.
 """
 
 from __future__ import annotations
@@ -58,12 +62,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-from bench import ahead, alone, built, legs, refuse, space, stress, table, trees
+from bench import ahead, alone, built, legs, order, refuse, report, room, space, stress, trees
 
 
 def args(argv):
     p = argparse.ArgumentParser(prog="bench-ab.py")
-    p.add_argument("--pr", type=int, required=True)
+    p.add_argument("--pr", type=int)
+    p.add_argument("--prs")
     p.add_argument("--project", type=Path)
     p.add_argument("--stress", action="store_true")
     p.add_argument("--scenes")
@@ -75,6 +80,12 @@ def args(argv):
     p.add_argument("--build", action="store_true")
     p.add_argument("--force", action="store_true")
     a = p.parse_args(argv)
+    if (a.pr is None) == (a.prs is None):
+        p.error("give one of --pr N (PR=N) and --prs \"N M\" (PRS=\"N M\")")
+    named = a.prs.split() if a.pr is None else [str(a.pr)]
+    if not named or not all(n.isdigit() for n in named) or len(set(map(int, named))) != len(named):
+        p.error(f"--prs {a.prs!r}: pull request numbers, each once")
+    a.prs = [int(n) for n in named]
     if a.runs is not None and a.runs < 1:
         p.error(f"--runs {a.runs}: a leg takes at least one run")
     if a.project is None and not (a.stress or a.build):
@@ -103,21 +114,26 @@ class Gate:
 
     def __init__(self, force: bool):
         self.force, self.overridden, self.waits = force, [], True
+        self.about: dict[str, set] = {}  # each of `overridden` -> what it was about
 
-    def check(self, said: str | None) -> None:
+    def check(self, said: str | None, about: int | str | None = None) -> None:
+        """`about`: the pull request or leg `said` concerns, `None` for the whole run; a
+        table lists only its own (`report.overrides`)."""
         if not said:
             return
         if not self.force:
             sys.exit(f"bench-ab: refused: {said}\n(FORCE=1 runs anyway, and the table says so)")
-        if said.splitlines()[0] in self.overridden:
+        line = said.splitlines()[0]
+        self.about.setdefault(line, set()).add(about)
+        if line in self.overridden:
             return
         print(f"bench-ab: FORCE=1 runs past: {said}", file=sys.stderr)
-        self.overridden.append(said.splitlines()[0])
+        self.overridden.append(line)
 
     def leg(self, name: str, said: str | None) -> str | None:
         """The busy check before leg `name`: the refusal to stop on, or under `--force` noted, `None`."""
         if said and self.force:
-            self.check(f"before the {name} leg: {said}")
+            self.check(f"before the {name} leg: {said}", name)
             return None
         return said
 
@@ -129,20 +145,6 @@ def quiet(me: int, gate: Gate) -> str | None:
     if found and gate.force:
         gate.waits = False
     return refuse.busy_refusal(found)
-
-
-def stopped_header(why: str, plan: list, finished: list, yard_lost: list) -> list[str]:
-    """The header lines of a table written from a stopped run: why, which legs did not
-    finish (`yard_lost`: the stress legs that did not), and whether either section is left
-    without its floor (the yard's legs run in order, so any lost one takes its last)."""
-    lost = [leg.name for leg in plan if leg not in finished] + ["stress " + leg.name for leg in yard_lost]
-    floorless = [what for what, gone in (("the scenes", bool(plan) and plan[-1] not in finished),
-                                         ("the stress yard", bool(yard_lost))) if gone]
-    lines = [f"- **this run stopped** ({why}): the {', '.join(lost)} leg{'s' if len(lost) != 1 else ''} "
-             "did not finish, so their columns are empty"]
-    if floorless:
-        lines.append(f"- **no floor** for {' and '.join(floorless)}: no change there is judged")
-    return lines
 
 
 def capped_scope() -> tuple[list[str], str]:
@@ -178,11 +180,12 @@ def ask_binary(binary: Path, project: Path, sets: tuple[str, ...], build: str) -
     return refuse.pending_answer(build, pending.returncode, pending.stdout)
 
 
-def check_textures(main: tuple[str, str | None], pr: tuple[str, str | None], gate: Gate) -> bool:
+def check_textures(main: tuple[str, str | None], pr: tuple[str, str | None], gate: Gate,
+                   number: int | None = None) -> bool:
     """Every texture refusal through `gate`; whether `gpu_mb` and the load rows compare."""
     refusals, comparable = refuse.textures(main, pr)
     for said in refusals:
-        gate.check(said)
+        gate.check(said, number)
     return comparable
 
 
@@ -215,45 +218,116 @@ def main(argv) -> int:
     if a.build:  # built ahead for whatever the timed run asks
         bins = trees.BUILT
     jobs = ahead.jobs() if a.build else None
+    several = len(a.prs) > 1
+    asked = f'PRS="{" ".join(map(str, a.prs))}"' if several else f"PR={a.prs[0]}"
     me, gate = os.getpid(), Gate(a.force)
     root = trees.main_checkout()
     held, said = refuse.hold(root / refuse.LOCK)
     gate.check(said)
     if a.build and held is not None:
-        ahead.mark(held, a.pr)
+        ahead.mark(held, *a.prs)
     locked: list[Path] = []
-    pr_tree, pr_sha = trees.path(root, trees.pr_tree(a.pr)), None
+    shas: dict[int, str] = {}
+    dropped: dict[int, str] = {}
+    tight: frozenset = frozenset()  # the PR trees a full disk strips and removes (`bench/room.py`)
+
+    def pr_tree(pr: int) -> Path:
+        return trees.path(root, trees.pr_tree(pr))
+
+    def attempt(pr: int, go):
+        """`go()` for pull request `pr`: with several, its refusal or failure leaves it out."""
+        try:
+            return go()
+        except (RuntimeError, SystemExit) as e:
+            if not several:
+                raise
+            text = str(e)
+            dropped[pr] = space.full(text, root, subprocess.run) if space.said_full(text) else text
+            say(f"bench-ab: PR #{pr} left out: {dropped[pr]}")
+            if pr_tree(pr) in tight:  # no leg will run it: its room is the next build's
+                room.remove(root, pr_tree(pr), me, locked, say)
+            return None
+
     try:
         beside = settled(me, gate, root, a.build)
-        # every binary the invocation links, the first included: a yard-only run's `play` in a
-        # profile folder an earlier `bench-scenes` build filled is still counted (`space.EXTRA`)
-        builds = [(trees.path(root, trees.MAIN_TREE), "release", bins), (pr_tree, "release", bins)]
-        roomless = space.refusal(root, builds + beside, f"`make bench-ab PR={a.pr}`'s two release builds",
-                                 subprocess.run)
-        if roomless:
-            raise RuntimeError(f"refused: {roomless}")
-        main_sha, pr_sha = trees.fetch(a.pr, again=f"`make bench-ab PR={a.pr}`")
+        if several:
+            main_sha, found, gone = trees.fetch_all(a.prs, again=f"`make bench-ab {asked}`")
+            shas.update(found)
+            for pr, why in gone.items():
+                dropped[pr] = why
+                say(f"bench-ab: PR #{pr} left out: {why}")
+            tight = room.check(root, list(shas), bins, shas, main_sha, beside, asked)
+        else:  # refused before anything is fetched
+            tight = room.check(root, a.prs, bins, shas, None, beside, asked)
+            main_sha, shas[a.prs[0]] = trees.fetch(a.prs[0], again=f"`make bench-ab {asked}`")
         # holding the timed-run flock, every bench-ab lock found is a dead run's (`trees.lock`)
         exclusive = held is not None
         main_tree = trees.take(root, trees.MAIN_TREE, main_sha, me, locked, exclusive=exclusive)
-        trees.take(root, trees.pr_tree(a.pr), pr_sha, me, locked, exclusive=exclusive)
-        merged = trees.merge_main(pr_tree, a.pr, main_sha)
+        merged = {}
+        for pr in [pr for pr in a.prs if pr in shas]:
+            def checked_out(pr=pr):
+                trees.take(root, trees.pr_tree(pr), shas[pr], me, locked, exclusive=exclusive)
+                return trees.merge_main(pr_tree(pr), pr, main_sha)
+            sha = attempt(pr, checked_out)
+            if sha is not None:
+                merged[pr] = sha
         main_bin = built.build(main_tree, [main_sha], bins, say, jobs)
+
+        def build(pr: int, jobs=None) -> Path:
+            binary = built.build(pr_tree(pr), [main_sha, shas[pr]], bins, say, jobs)
+            if pr_tree(pr) in tight:
+                room.strip(pr_tree(pr))
+            return binary
+
         if a.build:
-            built.build(pr_tree, [main_sha, pr_sha], bins, say, jobs)
-            print(f"bench-ab: PR #{a.pr} and main are built; `make bench-ab PR={a.pr}` without BUILD=1 times them")
-            return 0
+            done = [pr for pr in merged if attempt(pr, lambda: build(pr, jobs)) is not None]
+            if done:
+                named = ", ".join(f"PR #{pr}" for pr in done)
+                print(f"bench-ab: {named} and main are built; `make bench-ab {asked}` without BUILD=1 times them")
+            return 1 if dropped else 0
         main_said = ask_binary(main_bin, project, tuple(a.sets), "main") if project else None
-        say(f"bench-ab: PR #{a.pr} {pr_sha[:9]} with main merged in is {merged[:9]}")
-        pr_bin = built.build(pr_tree, [main_sha, pr_sha], bins, say)
-        comparable = project is None or check_textures(main_said, ask_binary(pr_bin, project, tuple(a.sets),
-                                                                             "the PR"), gate)
-        out = root / "out" / "bench" / "ab" / f"pr-{a.pr}"
-        plan = legs.plan(main_bin, pr_bin, out) if project else []
-        yard = stress.plan((main_tree, trees.binary(main_tree, trees.PLAY)),
-                           (pr_tree, trees.binary(pr_tree, trees.PLAY)), out, a.runs) if a.stress else []
-        prefix, said = capped_scope()
-        print(f"bench-ab: {said}", file=sys.stderr)
+        ready = {}  # pr -> (its binary, whether gpu_mb and the load rows compare)
+        for pr in merged:
+            def prepared(pr=pr):
+                say(f"bench-ab: PR #{pr} {shas[pr][:9]} with main merged in is {merged[pr][:9]}")
+                binary = build(pr)
+                comparable = project is None or check_textures(
+                    main_said, ask_binary(binary, project, tuple(a.sets), "the PR"), gate, pr)
+                return binary, comparable
+            found = attempt(pr, prepared)
+            if found is not None:
+                ready[pr] = found
+        if not ready:
+            say("bench-ab: no pull request left to time: no table")
+            return 1
+
+        ab = root / "out" / "bench" / "ab"
+        mains = ab / report.SHARED_MAINS if several else ab / f"pr-{a.prs[0]}"
+        if several:
+            shutil.rmtree(mains, ignore_errors=True)
+        name = {pr: f"pr-{pr}" if several else "pr" for pr in ready}
+        grouped = order.groups(list(ready))
+        names = [[name[pr] for pr in group] for group in grouped]
+
+        def heads(of):
+            return [[(name[pr], of(pr), ab / f"pr-{pr}" / "pr") for pr in group] for group in grouped]
+
+        plan = legs.chain(main_bin, heads(lambda pr: ready[pr][0]), mains) if project else []
+        yard = stress.chain((main_tree, trees.binary(main_tree, trees.PLAY)),
+                            heads(lambda pr: (pr_tree(pr), trees.binary(pr_tree(pr), trees.PLAY))),
+                            mains, a.runs) if a.stress else []
+        tables = []
+        for group in grouped:
+            for pr in group:
+                before, after = order.around(names)[name[pr]]
+                three = (before, name[pr], after)
+                tables.append(report.Table(
+                    pr, shas[pr], merged[pr], ready[pr][1],
+                    [next(leg for leg in plan if leg.name == n) for n in three] if plan else [],
+                    [next(leg for leg in yard if leg.name == n) for n in three] if yard else [],
+                    [other for other in group if other != pr]))
+        prefix, scope = capped_scope()
+        print(f"bench-ab: {scope}", file=sys.stderr)
         ask = legs.Ask(project, a.scenes, a.runs, a.size, tuple(a.sets), a.load_runs, a.no_editor)
 
         def before(label):
@@ -262,56 +336,44 @@ def main(argv) -> int:
         def runner(argv):
             return subprocess.run(argv).returncode
 
+        def over(leg):  # its last leg is done: a tree made for a full disk goes
+            for pr in ready:
+                if leg.name == name[pr] and pr_tree(pr) in tight:
+                    room.remove(root, pr_tree(pr), me, locked, say)
+
         timing = alone.Alone(trees.common_dir(root), lambda: refuse.compilers(ps(), me), say, retime=not a.force)
-        done, why = [], None
+        done, stopped = [], None
         try:
-            done = legs.run(plan, ask, prefix, runner, before(""), timing)
-            if len(done) == len(plan) and all(code == 0 for _, code in done):
-                # the PR's tree still holds main merged in: `finally` puts it back only after this
-                done += stress.run(yard, prefix, runner, before("stress "), timing)
+            done = legs.run(plan, ask, prefix, runner, before(""), timing, order.needed(names),
+                            None if yard else over)
+            finished = [leg for leg, code in done if code == 0]
+            whole = [name[t.pr] for t in tables if all(leg in finished for leg in t.scenes)]
+            # the PRs' trees still hold main merged in: `finally` puts them back only after this
+            done += stress.run(yard, prefix, runner, before("stress "), timing, order.needed(names, whole), over)
         except legs.Stopped as e:
-            done, why = done + e.done, str(e)
-        finished = [leg for leg, code in done if code == 0]
-        failed = [("stress " if isinstance(leg, stress.Leg) else "") + leg.name for leg, code in done if code != 0]
-        if why is None and (failed or len(done) != len(plan) + len(yard)):
-            why = f"the {', '.join(failed) or 'last'} leg failed"
-        if why is not None:
-            print(f"bench-ab: stopped: {why}", file=sys.stderr)
-            if not finished:
-                print("bench-ab: no leg finished: no table", file=sys.stderr)
-                return 1
+            done, stopped = done + e.done, str(e)
         what = f"project `{project.name}`" if project else "the stress yard alone"
-        header = [f"`make bench-ab` PR #{a.pr}, {what}; floor = main again against main",
-                  f"- main: {main_sha[:9]}; PR head: {pr_sha[:9]}, measured with main merged in ({merged[:9]})",
-                  f"- {said}"]
-        header += [] if comparable else ["- **gpu_mb and the load rows are not comparable**: the two builds "
-                                         "disagree on the texture cache, so one leg loaded textures uncompressed"]
-        header += [f"- overridden for the run (--set): {', '.join(a.sets)}"
-                   + (" (the scenes only: the stress yard runs at its own)" if yard else "")] if a.sets else []
-        header += [f"- FORCE=1 ran past: {o}" for o in gate.overridden]
-        header += timing.notes
-        yard_lost = [leg for leg in yard if leg not in finished]
-        header += stopped_header(why, plan, finished, yard_lost) if why else []
-        legs_dirs = tuple(leg.out if leg in finished else None for leg in plan)
-        scenes = table.scenes_of_all(legs_dirs[:2]) if plan else []
-        header += table.count_changes(scenes, legs_dirs)
-        lost = frozenset(leg.name for leg in yard_lost)
-        text = table.render(scenes, legs_dirs, header, (stress.section(yard, lost),) if yard else ())
-        out.mkdir(parents=True, exist_ok=True)
-        (out / "table.md").write_text(text)
-        print(text)
-        return 1 if why else 0
+        overridden = {line: gate.about[line] for line in gate.overridden}
+        run = report.Run(what, main_sha, scope, tuple(a.sets), overridden, timing.about, stopped)
+        code = report.write(ab, tables, run, done, several, say)
+        return 1 if dropped else code
     except RuntimeError as e:
         said = str(e)
         print(f"bench-ab: {space.full(said, root, subprocess.run) if space.said_full(said) else said}",
               file=sys.stderr)
         return 1
     finally:
-        if pr_tree in locked and pr_sha is not None:
+        # a leg skipped or never reached leaves its tree; `BUILD=1` keeps what it built
+        for tree in () if a.build else tight:
+            room.remove(root, tree, me, locked, say)
+        for pr, sha in shas.items():
+            tree = pr_tree(pr)
+            if tree not in locked:
+                continue
             try:  # back at the PR's own head, so reclaim judges it by the PR's commit
-                trees.run(["git", "-C", str(pr_tree), "checkout", "--quiet", "--detach", pr_sha])
+                trees.run(["git", "-C", str(tree), "checkout", "--quiet", "--detach", sha])
             except RuntimeError as e:
-                print(f"bench-ab: {pr_tree} not put back at the PR's head: {e}", file=sys.stderr)
+                print(f"bench-ab: {tree} not put back at the PR's head: {e}", file=sys.stderr)
         for tree in locked:
             trees.unlock(root, tree, me)
         if held is not None:
