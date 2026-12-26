@@ -82,7 +82,7 @@ impl TrailStore {
         self.clock += dt;
     }
 
-    /// Before the particles move, so a newborn's trail starts at its birth.
+    /// Before the move, so a trail starts at birth.
     pub fn adopt(&mut self, config: &ParticleTrails, particles: &mut [Particle]) {
         if config.ratio <= 0.0 {
             return;
@@ -142,6 +142,10 @@ impl TrailStore {
     /// After every script has moved what it moves.
     pub fn record(&mut self, config: &ParticleTrails, particles: &mut [Particle], cap: usize) {
         if config.ratio <= 0.0 {
+            // Keys restart: a kept one would be reused.
+            particles
+                .iter_mut()
+                .for_each(|p| p.trail = TrailRef::Undecided);
             self.clear();
             return;
         }
@@ -149,7 +153,7 @@ impl TrailStore {
         for p in particles {
             match p.trail {
                 TrailRef::Undecided => self.decide(config.ratio, p),
-                // Gone, or a script listed one particle twice: each needs its own.
+                // Gone, or listed twice by a script.
                 TrailRef::At(key) if !self.trails.contains_key(&key) || owned.contains(&key) => {
                     p.trail = TrailRef::At(self.open());
                 }
@@ -181,7 +185,7 @@ impl TrailStore {
     }
 }
 
-/// The oldest of the least detailed inner points: the tail keeps its reach.
+/// Oldest of the coarsest inner points: the tail keeps its reach.
 fn thin(points: &mut Vec<Point>) {
     let inner = 1..points.len() - 2;
     let cost = |i: &usize| points[*i].weight + points[*i + 1].weight;

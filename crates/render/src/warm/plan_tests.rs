@@ -99,6 +99,7 @@ fn what_binds_maps_and_shaders_is_listed_once_after_them() {
         ..Default::default()
     };
     sparks.render.material = Some("debris".into());
+    sparks.trails.style.texture = Some(MapRef::from("streak.png"));
     scene.world.set_particles(emitter, Some(sparks));
     for name in ["A", "B"] {
         let icon = scene.add_entity(name.into());
@@ -124,10 +125,19 @@ fn what_binds_maps_and_shaders_is_listed_once_after_them() {
         ..MaterialAsset::default()
     };
     scene.materials.insert("debris".into(), debris);
+    let used: Vec<MapRef> = crate::scene::residency::scene_maps(&scene).collect();
+    assert!(used.contains(&MapRef::from("streak.png")), "{used:?}");
     let items = Warming::plan(&document(&scene)).items;
     let colour = |path: &str| Item::Texture(MapRef::from(path), TextureKind::Colour);
     let last_map = (items.iter().rposition(|i| matches!(i, Item::Texture(..)))).unwrap();
-    for map in ["spark.png", "icon.png", "rubble.png", "albedo.png"] {
+    let maps = [
+        "spark.png",
+        "streak.png",
+        "icon.png",
+        "rubble.png",
+        "albedo.png",
+    ];
+    for map in maps {
         assert!(items.contains(&colour(map)), "{map}: {items:?}");
     }
     let records = Item::Records {

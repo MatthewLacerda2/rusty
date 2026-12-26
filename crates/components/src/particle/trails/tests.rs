@@ -69,3 +69,18 @@ fn a_particle_listed_twice_gets_two_trails() {
     assert_ne!(twice[0].trail, twice[1].trail);
     assert_eq!(store.len(), 2);
 }
+
+#[test]
+fn trails_turned_off_and_on_never_join_a_newborn_to_an_older_particle() {
+    let (mut store, mut ps) = (TrailStore::default(), particles(1));
+    tick(&mut store, &config(1.0), &mut ps);
+    tick(&mut store, &config(0.0), &mut ps);
+    ps.extend(particles(1));
+    ps[0].position = Vec3::X;
+    store.adopt(&config(1.0), &mut ps[1..]);
+    ps[1].position = Vec3::Y;
+    tick(&mut store, &config(1.0), &mut ps);
+    let points = |p: &Particle| store.points(p.trail).collect::<Vec<_>>();
+    assert_eq!(points(&ps[1]), [Vec3::ZERO, Vec3::Y], "from its birth");
+    assert_eq!(points(&ps[0]), [Vec3::X]);
+}

@@ -247,7 +247,7 @@ write keeps each trail with its particle. A trail holds at most 32 points,
 thinning from the oldest. It outlives its particle until its last point fades
 (`GetCount` counts particles only); at most `max_particles` fade at once, the
 oldest dropped, so at `ratio` 1 an emitter holds `2 × max_particles` trails.
-`Particles.Clear`, a switch to `"Gpu"` and Stop forget them; a `"Local"`
+`Particles.Clear`, a tick at `ratio` 0, a switch to `"Gpu"` and Stop forget them; a `"Local"`
 emitter's points move with it; a floating-origin shift moves them with the
 particles. All of an emitter's trails are one draw. A `"Gpu"` emitter draws
 none (warned).
