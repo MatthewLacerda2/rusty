@@ -39,6 +39,11 @@ fn indirect_bounce(frag: vec2<f32>) -> vec3<f32> {
     return textureLoad(t_opaque, min(vec2<u32>(frag), last), 0).rgb;
 }
 
+// SSIL's may be negative.
+fn with_bounce(indirect: vec3<f32>, frag: vec2<f32>) -> vec3<f32> {
+    return max(indirect + indirect_bounce(frag), vec3<f32>(0.0));
+}
+
 // The surface cache's: rgb E / π times a, the share of the ambient it replaces.
 fn cached_light(frag: vec2<f32>) -> vec4<f32> {
     if (camera.ssil.y <= 0.5) {
@@ -53,6 +58,8 @@ var<private> ssil_realtime: vec3<f32>;
 // The share of the light reaching the surface that it passes on: its indirect diffuse's factor,
 // dimmed by the fog. Stays zero where unlit.
 var<private> ssil_response: vec3<f32>;
+// 1 with a lightmap, which the cache leaves alone.
+var<private> ssil_paged: f32;
 
 fn lamp(N: vec3<f32>, V: vec3<f32>, L: vec3<f32>, front: vec3<f32>, back: vec3<f32>, F0: vec3<f32>, F90: f32, metallic: f32, roughness: f32, albedo: vec3<f32>, transmission: vec4<f32>, bounce_baked: f32) -> vec3<f32> {
     let lobes = calculate_pbr(N, V, L, front, F0, F90, metallic, roughness, albedo);
@@ -78,10 +85,11 @@ fn realtime_share(lit: vec3<f32>, realtime: vec3<f32>) -> f32 {
 // the `_ssil` entries call it: a flag here would hold `ssil_*` to the end of every opaque pixel.
 fn with_ssil_share(c: vec4<f32>, frag: vec2<f32>) -> vec4<f32> {
     let share = realtime_share(c.rgb, ssil_realtime);
+    let beside = camera.ssil.y > 0.5;
     if (camera.ssil.z <= 0.5) {
-        return vec4<f32>(c.rgb, share);
+        return vec4<f32>(c.rgb, select(share, ssil_alpha::pack_share(share, ssil_paged), beside));
     }
-    return vec4<f32>(c.rgb, ssil_alpha::pack(ssil_alpha::Bounced(share, ssil_response), frag));
+    return vec4<f32>(c.rgb, ssil_alpha::pack(ssil_alpha::Bounced(share, ssil_response, ssil_paged), beside, frag));
 }
 
 // Call before any per-pixel branch (derivatives); the sample then reads with

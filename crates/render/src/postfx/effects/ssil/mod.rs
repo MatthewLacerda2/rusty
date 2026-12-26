@@ -25,6 +25,7 @@ use glam::{Mat4, Vec3};
 use super::{History, Owner, PostEffect};
 use crate::draw::stack::StackPass;
 use crate::motion::HistoryKey;
+use crate::postfx::effects::surface_cache::Beside;
 use crate::postfx::params::{effect_runs, Gate, PostSource};
 use rusty_components::Ssil;
 use rusty_core::settings::graphics_options::GraphicsOption;
@@ -48,6 +49,7 @@ pub(crate) struct SsilPlan {
     pub radius: f32,
     pub bounces: u32,
     pub quality: SsilQuality,
+    pub beside: Option<Beside>,
 }
 
 impl SsilPlan {
@@ -81,6 +83,7 @@ impl SsilPlan {
                 samples: picked.samples.clamp(1, Ssil::MAX_SAMPLES),
                 resolution_divisor: picked.resolution_divisor.clamp(1, MAX_RESOLUTION_DIVISOR),
             },
+            beside: None,
         })
     }
 }
@@ -88,10 +91,13 @@ impl SsilPlan {
 pub(crate) fn begin(
     post_fx: &mut crate::postfx::PostFx,
     (stack, graphics, key): (&StackPass, GraphicsSettings, HistoryKey),
-    keeps: bool,
+    (keeps, cache): (bool, Option<Beside>),
 ) -> Option<SsilView> {
     let plan = SsilPlan::for_view(stack.post, graphics, stack.full_post_fx);
-    let plan = plan.filter(|_| keeps);
+    let plan = plan.filter(|_| keeps).map(|plan| SsilPlan {
+        beside: cache,
+        ..plan
+    });
     if plan.is_none() {
         post_fx.targets.remove::<SsilTargets>();
     }
@@ -140,6 +146,7 @@ pub(crate) struct SsilUniform {
     prev_camera_pos: [f32; 4],
     /// radius, intensity, sample count, full-res pixels per texel
     params: [f32; 4],
+    beside: [f32; 4],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -183,6 +190,7 @@ impl SsilFrame {
                 p.quality.samples as f32,
                 p.quality.resolution_divisor as f32,
             ],
+            beside: (p.beside).map_or([0.0; 4], |c| [c.cell, c.rings as f32, c.across as f32, 0.0]),
         }
     }
 }

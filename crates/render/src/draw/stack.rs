@@ -106,6 +106,9 @@ impl Renderer {
         let prev_time = view.post_fx.motion.history.game_time(time);
         let keeps = !own_pipeline && !self.capture.static_only;
         let taa = taa::begin(view, &self.device, taa_on, taa_knobs(pass.post.camera));
+        let cache = view.post_fx.targets.get::<SurfaceCache>();
+        let beside = cache.and_then(SurfaceCache::beside);
+        let surface_cache = cache.is_some_and(SurfaceCache::due);
         let shared = StackShared {
             aspect,
             view_projs,
@@ -116,9 +119,8 @@ impl Renderer {
             fog: FogUniform::from_settings(&scene.fog),
             ssao: SsaoPlan::for_volume(pass.post.volume, self.graphics(pass.editor_mode)),
             ssr_march: transparent::camera_march(pass.post, graphics, ssr),
-            ssil: ssil::begin(&mut view.post_fx, (&pass, graphics, key), keeps),
-            surface_cache: (view.post_fx.targets.get::<SurfaceCache>())
-                .is_some_and(SurfaceCache::due),
+            ssil: ssil::begin(&mut view.post_fx, (&pass, graphics, key), (keeps, beside)),
+            surface_cache,
             volumetric: volumetric_fog::begin(&mut view.post_fx, (&pass, graphics, key), keeps),
         };
         let history = reads_history(view, (&pass, graphics, taa_on), &shared);

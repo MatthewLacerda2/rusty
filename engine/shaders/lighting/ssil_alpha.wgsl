@@ -8,13 +8,21 @@
 #import lighting::screen_space::ign
 #import lighting::ssr_surface::{PAYLOADS, f16_of, payload_of}
 
+// Beside the surface cache it also says which pixels have a lightmap, which the cache does not
+// light: the share then has 7 levels, a lightmap's after the others.
+
 // 15 shares by 16³ responses fill the two signs' normal numbers exactly.
 const SHARE_TOP: f32 = 14.0;
 const RESPONSE_TOP: f32 = 15.0;
+const BESIDE_TOP: f32 = 6.0;
+// At one bounce, what a lightmap adds to a share of up to 1.
+const PAGED: f32 = 2.0;
 
 struct Bounced {
     share: f32,
     response: vec3<f32>,
+    // 1 with a lightmap, told only beside the cache.
+    paged: f32,
 };
 
 // The square of `level / top`: finer steps in the dark. Dithered between two levels so that it
@@ -31,9 +39,12 @@ fn value_of(level: u32, top: f32) -> f32 {
     return root * root;
 }
 
-fn pack(b: Bounced, frag: vec2<f32>) -> f32 {
+fn pack(b: Bounced, beside: bool, frag: vec2<f32>) -> f32 {
     // `ign` is below 1 and may be 0; a value on a level never rounds up.
-    let share = level_of(b.share, SHARE_TOP, ign(frag));
+    var share = level_of(b.share, select(SHARE_TOP, BESIDE_TOP, beside), ign(frag));
+    if (beside && b.paged > 0.5) {
+        share += u32(BESIDE_TOP) + 1u;
+    }
     let r = level_of(b.response.r, RESPONSE_TOP, ign(frag + 11.0));
     let g = level_of(b.response.g, RESPONSE_TOP, ign(frag + 23.0));
     let blue = level_of(b.response.b, RESPONSE_TOP, ign(frag + 37.0));
@@ -42,11 +53,25 @@ fn pack(b: Bounced, frag: vec2<f32>) -> f32 {
     return select(lane, -lane, payload >= PAYLOADS);
 }
 
-fn unpack(a: f32) -> Bounced {
+fn unpack(a: f32, beside: bool) -> Bounced {
     let payload = payload_of(abs(a)) + select(0u, PAYLOADS, a < 0.0);
     let colour = vec3<u32>(payload >> 8u, payload >> 4u, payload) & vec3<u32>(15u);
+    let share = payload >> 12u;
+    let own = u32(BESIDE_TOP) + 1u;
+    let paged = beside && share >= own;
     return Bounced(
-        value_of(payload >> 12u, SHARE_TOP),
+        value_of(select(share, share - own, paged), select(SHARE_TOP, BESIDE_TOP, beside)),
         vec3<f32>(value_of(colour.r, RESPONSE_TOP), value_of(colour.g, RESPONSE_TOP), value_of(colour.b, RESPONSE_TOP)),
+        f32(paged),
     );
+}
+
+// At one bounce, beside the cache.
+fn pack_share(share: f32, paged: f32) -> f32 {
+    return share + PAGED * paged;
+}
+
+fn unpack_share(a: f32) -> Bounced {
+    let paged = a >= PAGED;
+    return Bounced(select(a, a - PAGED, paged), vec3<f32>(0.0), f32(paged));
 }

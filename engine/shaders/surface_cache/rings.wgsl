@@ -4,6 +4,7 @@
 // around the camera, which wraps as it moves. The grids nest in rings, each of cells twice as long
 // as those of the ring inside it.
 
+#import surface_cache::band::share_at
 #import surface_cache::cache::cache
 
 const NONE: u32 = 0xffffffffu;
@@ -25,15 +26,9 @@ fn cell_size(ring: u32) -> f32 {
     return cache.eye.w * f32(1u << ring);
 }
 
-// Cells at a ring's edge over which it gives way to the next, and the last to the fallback.
-const BAND: f32 = 6.0;
-
-// How far `at` is the ring's: 1 up to its band, 0 past it. Two cells short of its last, so that
-// where it is more, every cell a gather reads is in the region.
+// How far `at` is the ring's.
 fn share_of(ring: u32, at: vec3<f32>) -> f32 {
-    let away = abs(at - (cache.eye.xyz - cache.origin.xyz)) / cell_size(ring);
-    let left = f32(cache.corners[ring].w / 2 - 2) - max(away.x, max(away.y, away.z));
-    return saturate(left / BAND);
+    return share_at((at - (cache.eye.xyz - cache.origin.xyz)) / cell_size(ring), cache.corners[ring].w);
 }
 
 // The finest that reaches `at`; the last where none does.

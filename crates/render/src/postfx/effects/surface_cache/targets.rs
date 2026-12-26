@@ -256,6 +256,11 @@ impl SurfaceCache {
         sized.map(|s| &s.screen.read)
     }
 
+    pub(crate) fn full(&self) -> Option<&wgpu::TextureView> {
+        let sized = self.sized.value().filter(|_| self.lit);
+        sized.map(|s| &s.screen.full.view)
+    }
+
     pub(crate) fn due(&self) -> bool {
         self.due.is_some()
     }
