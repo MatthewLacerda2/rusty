@@ -1177,7 +1177,7 @@ machine's speed changes, so work redone though its inputs did not change fails C
   that change. Raising one takes a reason on its line. A failure names the count, the
   scene and the call sites that did the frame's work (`render::test_gpu::sites_of`).
 - **`lists_remade`** counts the renderer's kept lists made again. Each is a row of
-  `KeptList` (`crates/render/src/gpu/remade.rs`) and a `remade` call where it is made: **a
+  `KeptList` (`crates/render/src/gpu/ops/remade.rs`) and a `remade` call where it is made: **a
   new kept list adds both**, or nothing sees it redone every frame.
 - **A feature that is off costs nothing** (`off.rs`): each post effect, configured and
   switched off by its own flag or the player's option, counts what one that never had it

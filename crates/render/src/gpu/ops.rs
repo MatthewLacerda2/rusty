@@ -1,43 +1,23 @@
 //! Counts are per thread: two renderers on one thread never nest frames, and a render inside
 //! a frame goes through `Renderer::aside`.
 
-pub(crate) use super::remade::{remade, remade_if, KeptList};
+pub use counts::OpCounts;
+pub use remade::KeptList;
+pub(crate) use remade::{remade, remade_if};
+#[cfg(any(test, feature = "dev"))]
+pub(crate) use sites::run_planted;
+#[cfg(any(test, feature = "dev"))]
+pub use sites::{plant, sites_of, Planted, Site};
+
+mod counts;
+mod remade;
+#[cfg(any(test, feature = "dev"))]
+mod sites;
 pub use super::staging::STAGING_BUDGET;
 pub(crate) use super::staging::{Staging, Writes};
 use crate::draw::graph::written::{note, note_attachments, How, Target};
 use std::cell::Cell;
 use std::panic::Location;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct OpCounts {
-    pub render_passes: u32,
-    pub compute_passes: u32,
-    pub submits: u32,
-    pub bind_groups_created: u32,
-    pub buffer_writes: u32,
-    pub textures_created: u32,
-    pub buffers_grown: u32,
-    /// A surface shader compiled counts one.
-    pub pipelines_built: u32,
-    /// [`KeptList`]s made again on the CPU.
-    pub lists_remade: u32,
-}
-
-impl OpCounts {
-    pub fn pairs(&self) -> [(&'static str, u64); 9] {
-        [
-            ("render_passes", self.render_passes.into()),
-            ("compute_passes", self.compute_passes.into()),
-            ("submits", self.submits.into()),
-            ("bind_groups_created", self.bind_groups_created.into()),
-            ("buffer_writes", self.buffer_writes.into()),
-            ("textures_created", self.textures_created.into()),
-            ("buffers_grown", self.buffers_grown.into()),
-            ("pipelines_built", self.pipelines_built.into()),
-            ("lists_remade", self.lists_remade.into()),
-        ]
-    }
-}
 
 thread_local! {
     static COUNTS: Cell<OpCounts> = const { Cell::new(OpCounts {
@@ -83,8 +63,7 @@ pub(super) fn bump(count: &'static str, what: Option<&str>, add: impl FnOnce(&mu
         c.set(n);
     });
     #[cfg(any(test, feature = "dev"))]
-    super::sites::note_site(count, what, Location::caller());
-    #[cfg(not(any(test, feature = "dev")))]
+    sites::note_site(count, what, Location::caller());
     let _ = (count, what);
 }
 

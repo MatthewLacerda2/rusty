@@ -168,7 +168,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   since a shader's `>= 1.0` or `max(` is mostly a colour or a weight, not depth.
 - `render::gpu::commands::Commands`: the frame's stages (`draw::frame::passes`, state on
   `FrameCtx`) and a camera's (`CAMERA_PASSES`, into `CameraCtx::commands`) are rows declaring
-  `[reads, writes, uploads]`: new per-frame work is a row, never a line in `render`; a list kept across frames is a `gpu::remade::KeptList` row (`docs/testing.md`, *A still scene's budget*). One
+  `[reads, writes, uploads]`: new per-frame work is a row, never a line in `render`; a list kept across frames is a `gpu::ops::KeptList` row (`docs/testing.md`, *A still scene's budget*). One
   check walks the frame rows with the camera rows spliced in where they run
   (`draw::graph::order`; a read before its writer is only last frame's), and debug builds
   panic on an undeclared counted write (a shared resource's objects go in `draw::graph::tags`).

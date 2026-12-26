@@ -3,7 +3,7 @@
 //! started being made every frame. **A new kept list is a row below and a [`remade`] call
 //! where it is made.**
 
-use super::ops::bump;
+use super::bump;
 
 rusty_core::named_enum! {
     /// Each row's name is what a failed budget prints.

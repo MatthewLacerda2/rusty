@@ -4,7 +4,7 @@
 use std::cell::{Cell, RefCell};
 use std::panic::Location;
 
-use super::ops::{remade, CountedQueue, KeptList};
+use super::{remade, CountedQueue, KeptList};
 
 /// One counted piece of work: the count, what it was called, and where it was asked.
 #[derive(Clone, Debug)]

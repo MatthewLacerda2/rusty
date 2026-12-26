@@ -61,10 +61,7 @@ pub(crate) mod material_cache;
 pub mod mesh;
 pub(crate) mod ops;
 pub(crate) mod pipelines;
-pub(crate) mod remade;
 pub(crate) mod shaders;
-#[cfg(any(test, feature = "dev"))]
-pub(crate) mod sites;
 mod staging;
 pub use shaders::cost as shader_cost;
 pub(crate) mod textures;
