@@ -8,11 +8,10 @@ Camera.SetPosition(92.0, 1.6, 0)
 Camera.SetYaw(0)
 Camera.SetPitch(-15)
 Camera.ResetHistory()
-if not Harness.Render() then
+if not Harness.Screenshot("cache/test/shots/lamps_view.png") then
     Harness.Log("skipped: no GPU adapter")
     return
 end
-Harness.Screenshot("cache/test/shots/lamps_view.png")
 
 local function floor_luma(x, z, half)
     local sx, sy = Camera.WorldToScreen(x, 0, z)

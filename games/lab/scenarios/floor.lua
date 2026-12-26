@@ -23,12 +23,11 @@ Camera.SetPosition(CAM[1], CAM[2], 0)
 Camera.SetYaw(180)
 Camera.SetPitch(10)
 Camera.ResetHistory()
-if not Harness.Render() then
+if not Harness.Screenshot("cache/test/shots/floor_view.png") then
     Harness.Log("skipped: no GPU adapter")
     return
 end
 Harness.Expect(Graphics.GetExposureMode() == "Fixed", "the exposure is fixed")
-Harness.Screenshot("cache/test/shots/floor_view.png")
 Harness.Expect(Debug.Stats{ window = 1 }.ssr_ray_texels.last > 0, "the room's volume traces SSR rays")
 
 -- The spot shows in the panel at its mirror image.
@@ -48,7 +47,6 @@ Camera.SetPosition(px, py, 0)
 Camera.SetYaw(0)
 Camera.SetPitch(math.deg(math.atan(-py, SPOT[1] - px)))
 Camera.ResetHistory()
-Harness.Render()
 Harness.Screenshot("cache/test/shots/floor_direct.png")
 local direct = patch(SPOT[1], SPOT[2], SPOT[3], 4)
 Harness.Log(string.format("floor spot in the mirror %.1f, seen directly %.1f", reflected, direct))

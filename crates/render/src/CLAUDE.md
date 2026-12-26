@@ -9,8 +9,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
 - **Platform layer, downstream of the sim.** Render depends on the sim crates its row in
   `tools/lint/src/layers/table.rs` lists; no sim crate depends on `rusty-render`,
   `wgpu` or `egui`, not even in its tests (`make layers`). What the sim needs from shaders (validating a
-  bake, say) lives in a sim module render reads, as `shadergen` does, never in a call
-  up into render.
+  bake, say) lives in a sim module render reads, as `shadergen` does, never in a call up into render.
 - The module root opts out of the clock ban because GPU timing is wall-clock;
   the opt-out stays at the root, never in a file below it.
 
@@ -105,14 +104,17 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   `Renderer::draw_solids` does that for every opaque pass, so a new opaque pass gets it for
   free. Phase one still draws whole meshes. A cluster test reads the same pyramid through
   `hiz/hidden.wgsl`; both cull shaders import it and `hiz/scan.wgsl`, which keeps a batch's order.
+- **The shadow maps are stand-ins until a scene needs them** (`passes::shadows::maps`), so no
+  bind group of them is kept on a view, which would hold maps let go: `bind_shadow_maps` rebuilds
+  the renderer's one, and any other is made and dropped within its frame; a new kind of light that casts is counted in `Casting`.
 - **Rays trace the scene's static geometry through `render::rays`**: a two-level tree (one
   per mesh, shared by its instances, and a top one over the static objects) kept on
   `RenderScene::rays`, rebuilt only after `RayTree::touch` (the hooks that touch the casters)
   left a static object placed or drawn otherwise, or an active camera's culling mask changed,
   and built the first time `Renderer::ray_tree` is asked. A pass tracing every frame takes it
   with `Renderer::take_rays` before any pass records and holds it until `release_rays`; a
-  load's warm-up builds mesh trees ahead (`rays::prebuild`) when its volume traces SSR's
-  *Mixed*. A mesh's tree lives as long as its `GpuMesh`, at its revision. A tree past the
+  load's warm-up makes mesh trees ahead (`Renderer::warm_ray_tree`: shared if a kept scene holds it) when its
+  volume traces (SSR's *Mixed*, the surface cache), or for a piece joining while the World's rays run. A mesh's tree lives as long as its `GpuMesh`, at its revision. A tree past the
   device's limits is refused whole, said once. A shader imports `rt::trace` and binds the tree
   at `rays::GROUP`; `trace_any` is a shadow ray, which passes what casts none (`top::CASTS_NONE`) and alone meets a `"ShadowsOnly"` stand-in (`top::UNSEEN`); a hit names the object's slot and its run's material record (`hit_record`).
   Only what an opaque material draws of a still, static object, shown or a stand-in, is in it (`rays::traced`,
@@ -237,15 +239,13 @@ in every layer. The vignette, the smallest real effect, is the worked example: g
   an effect that is off skips the fetch on a slot's on flag, as bloom and the flare
   do (`p.w`), so per pixel it costs a uniform branch, not a texture read. It samples with the chain's own samplers (`s_color`, `s_skybox`).
 - **Gate** — its `PostEffect::gate`: the player option, when it is player-facing.
-  It asks through `EffectCx::runs(EFFECT.gate, on)`; no shared `match` names it. No
-  quality preset gates an effect.
+  It asks through `EffectCx::runs(EFFECT.gate, on)`, no shared `match`; no preset gates one.
 - **History** — its `PostEffect::history`: `History::Reads(runs)` when it keeps
   per-view state a later frame reads (TAA, SSIL, the fog), else `History::None("<why>")`.
 - **Quality** — an effect with a cost knob carries an `EffectQuality` selector and its
   `Custom` values on its settings, and its row in `core::settings::quality::QualityValues`
   (three `Levels`); its render code picks with `quality.pick(&graphics.quality.<row>, custom)`.
-- **Option** — a player-facing effect adds its `GraphicsOption` row, named as the
-  effect.
+- **Option** — a player-facing effect adds its `GraphicsOption` row, named as the effect.
 - **Docs** — a `<!-- effect: <name> -->` section in `docs/api/Graphics.md` naming each
   tween path, its rows in the sorted function table, and its *Player options* row.
 - **Completeness** — `render::postfx::effects::completeness` fails when any layer lacks the

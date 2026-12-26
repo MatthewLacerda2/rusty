@@ -25,6 +25,8 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+from bench import legs
+
 GIB = 2**30
 # What a cold build writes into a tree's `target/<profile>`, measured: a bench
 # tree's release `bench-scenes` is about 1.7 GiB (the operator's desktop); a
@@ -45,12 +47,26 @@ NEEDS = {"release": 2 * GIB, "debug": 12 * GIB}
 EXTRA = {"bench-scenes": 0, "play": GIB // 4}
 HEADROOM = 2 * GIB  # left free after the build: git, logs, the queue supervisor
 SHOWN = 5  # trees named in a refusal, largest first
+# What a half-the-cores release build (`BUILD=1`) and the GPU tests are allowed for
+# together, set before any desktop measurement of the two side by side: the run
+# `#3131` asks for says what was left, and whether a test timed out.
+MEMORY = 8 * GIB
+MEMINFO = Path("/proc/meminfo")
 # What git and the OS say when a write found the disk full (the kernel's; git's own; another).
 FULL = ("no space left on device", "out of diskspace", "disk full")
 
 
 def gib(n_bytes: int) -> str:
     return f"{n_bytes / GIB:.1f} GiB"
+
+
+def short_of_memory() -> int | None:
+    """The memory available, when it is under [`MEMORY`]; `None` when there is enough or it cannot be read."""
+    try:
+        left = legs.available_bytes(MEMINFO.read_text())
+    except OSError:
+        return None
+    return left if left is not None and left < MEMORY else None
 
 
 def du(path: Path, run) -> int:

@@ -1,6 +1,26 @@
+use crate::lighting::lightmap_set::LightmapSet;
 use crate::lighting::MixedLightingMode;
 use crate::Scene;
 use rusty_components::{LightComponent, LightMode, LightType};
+
+/// [`Scene::drawn_mode`] of a scene not loaded yet, from its document's `lightmaps`.
+pub fn drawn_mode(
+    lightmaps: &LightmapSet,
+    id: u32,
+    light: &LightComponent,
+    preview: bool,
+) -> LightMode {
+    match preview && awaits_bake(lightmaps, id, light) {
+        true => LightMode::Mixed,
+        false => lightmaps.baked_mode(id, light.effective_mode()),
+    }
+}
+
+fn awaits_bake(lightmaps: &LightmapSet, id: u32, light: &LightComponent) -> bool {
+    !matches!(light.light_type, LightType::Area | LightType::Ambient)
+        && lightmaps.baked_mode(id, light.effective_mode()) == LightMode::Baked
+        && !lightmaps.bakes_direct(id)
+}
 
 impl Scene {
     /// The mode the renderer acts on, held to what the last bake made of it. A bake decides
@@ -12,18 +32,13 @@ impl Scene {
     /// A `Baked` lamp or sun whose direct light no bake holds: dark until Generate Lighting unless
     /// the frame previews it. An Area panel has no live path to preview.
     pub fn awaits_bake(&self, id: u32, light: &LightComponent) -> bool {
-        !matches!(light.light_type, LightType::Area | LightType::Ambient)
-            && self.light_mode(id, light) == LightMode::Baked
-            && !self.lightmaps.bakes_direct(id)
+        awaits_bake(&self.lightmaps, id, light)
     }
 
     /// With `preview`, a light awaiting a bake draws as `Mixed`, so a new light is never silently
     /// dark in the editor.
     pub fn drawn_mode(&self, id: u32, light: &LightComponent, preview: bool) -> LightMode {
-        match preview && self.awaits_bake(id, light) {
-            true => LightMode::Mixed,
-            false => self.light_mode(id, light),
-        }
+        drawn_mode(&self.lightmaps, id, light, preview)
     }
 
     pub fn waits_for_bake(&self, id: u32) -> bool {

@@ -85,6 +85,7 @@ impl Renderer {
 
     /// SSIL's bounce takes the opaque copy's slot and the surface cache's light the translucents'
     /// rays': the opaque pass reads neither, and has no texture slot free.
+    /// Made each frame, not kept on the view: a kept one outlives the shadow maps it binds.
     fn scene_group(&self, view: &RenderView, frame: &ScenePassFrame) -> wgpu::BindGroup {
         let targets = &view.post_fx.targets;
         let ssao = view.ssao.as_ref().filter(|_| frame.ssao.is_some());
@@ -94,9 +95,8 @@ impl Renderer {
         let cache = targets.get::<SurfaceCache>();
         let cache = cache.filter(|_| frame.surface_cache.is_some());
         let cache = cache.and_then(SurfaceCache::read);
-        if ssil.is_none() && cache.is_none() {
-            let group = ssao.map_or(&self.shadow_bind_group, |t| &t.forward_group);
-            return group.clone();
+        if ssao.is_none() && ssil.is_none() && cache.is_none() {
+            return self.shadow_bind_group.clone();
         }
         let none = self.opaque_copy.fallback();
         create_shadow_bind_group(

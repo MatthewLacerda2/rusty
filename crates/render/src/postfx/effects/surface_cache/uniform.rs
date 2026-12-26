@@ -1,7 +1,7 @@
 use glam::{IVec3, Mat4, Vec3};
 
 use super::screen::DIVISOR;
-use super::{BLEND, CELL, CELLS, KEEP, RAYS, SETTLED, TILE};
+use super::{BLEND, CELL, CELLS, KEEP, RAYS, RINGS, SETTLED, TILE};
 
 /// Mirrors `CacheParams` in `surface_cache/cache.wgsl`.
 #[repr(C)]
@@ -12,7 +12,7 @@ pub(crate) struct CacheUniform {
     pub eye: [f32; 4],
     pub forward: [f32; 4],
     pub origin: [f32; 4],
-    pub corner: [i32; 4],
+    pub corners: [[i32; 4]; RINGS as usize],
     pub grid: [u32; 4],
     pub frame: u32,
     pub keep: u32,
@@ -33,9 +33,14 @@ pub(crate) struct Eye {
 /// turn in `TILE`² frames, neighbours in time far apart in the tile.
 const STRIDE: u32 = 37;
 
-/// The region's least cell: the camera's own is at its middle.
-pub(super) fn corner(eye: Vec3) -> IVec3 {
-    (eye / CELL).floor().as_ivec3() - IVec3::splat(CELLS as i32 / 2)
+/// A ring's least cell: the camera's own is at its middle.
+pub(super) fn corner(eye: Vec3, ring: u32) -> IVec3 {
+    (eye / size(ring)).floor().as_ivec3() - IVec3::splat(CELLS as i32 / 2)
+}
+
+/// Metres along a ring's cell.
+pub(super) fn size(ring: u32) -> f32 {
+    CELL * (1 << ring) as f32
 }
 
 /// Of `cache.wgsl`'s `screen.w`: light bounces for as long as it lasts.
@@ -76,9 +81,10 @@ impl CacheUniform {
             eye: eye.position.extend(CELL).to_array(),
             forward: eye.forward.normalize().extend(0.0).to_array(),
             origin: origin.extend(0.0).to_array(),
-            corner: corner(eye.position - origin)
-                .extend(CELLS as i32)
-                .to_array(),
+            corners: std::array::from_fn(|ring| {
+                let least = corner(eye.position - origin, ring as u32);
+                least.extend(CELLS as i32).to_array()
+            }),
             grid: [across, down, TILE, turn],
             frame,
             keep: KEEP,

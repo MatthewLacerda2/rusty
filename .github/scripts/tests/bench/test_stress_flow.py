@@ -39,7 +39,7 @@ class Fake:
         (out / "bench.json").write_text(json.dumps({"metrics": [["cpu_ms", {"avg": 2.0 if tree == "pr" else 4.0}]]}))
         return subprocess.CompletedProcess(argv, 0, "", "")
 
-    def main(self, *argv) -> tuple[int, str]:
+    def main(self, *argv, over=None) -> tuple[int, str]:
         patches = [
             ("trees.main_checkout", lambda: self.root),
             ("trees.fetch", lambda pr, again: ("m" * 40, "p" * 40)),
@@ -54,6 +54,7 @@ class Fake:
             ("capped_scope", lambda: ([], "legs run plain")),
             ("subprocess.run", self.run),
         ]
+        patches = [(name, (over or {}).get(name, fake)) for name, fake in patches]
         out, err = StringIO(), StringIO()
         with ExitStack() as stack:
             for name, fake in patches:
