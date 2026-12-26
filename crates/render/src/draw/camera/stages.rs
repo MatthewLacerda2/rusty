@@ -132,6 +132,7 @@ pub(super) fn transparent_rays(r: &mut Renderer, view: &mut RenderView, ctx: &mu
 
 pub(super) fn transparent(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     r.draw_transparent(ctx.commands.encoder(), view, &ctx.solids.draws.transparent);
+    crate::passes::transparent::opaque_copy::drop_group(view);
 }
 
 pub(super) fn depth_postpass(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {

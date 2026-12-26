@@ -11,7 +11,7 @@ impl Renderer {
     /// at its full size and every level, not the levels it keeps now.
     pub fn uncached_textures(&self, root: &Path) -> Uploads {
         let mut found = Uploads::default();
-        for (map, tex) in &self.gpu_textures {
+        for (map, tex) in self.gpu_textures.iter() {
             if self.wants_cache(root, map, tex) {
                 found.add(loaded(tex).1);
             }

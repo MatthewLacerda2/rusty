@@ -44,3 +44,23 @@ pub fn return_large_frees() {
         unsafe { mallopt(M_MMAP_THRESHOLD, 128 << 10) };
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn gpu_a_small_scene_shares_blocks_of_at_most_32_mib() {
+        let Some(mut r) = crate::test_gpu::headless_or_skip(64, 64) else {
+            return;
+        };
+        let mut view = crate::RenderView::offscreen(&r.device, crate::OFFSCREEN_FORMAT, 64, 64);
+        let camera = rusty_scene::Camera::new(glam::Vec3::ZERO, -90.0, 0.0);
+        let out = view.color_target_view().unwrap();
+        r.render(&mut view, &rusty_scene::Scene::new(), &camera, &out, false);
+        let memory = super::gpu_memory(&r.device).expect("Vulkan reports");
+        eprintln!("reserved {}, used {:?}", memory.bytes, memory.allocated);
+        let report = r.device.generate_allocator_report().expect("as above");
+        let shared = report.blocks.iter().filter(|b| b.allocations.len() > 1);
+        let largest = shared.map(|b| b.size).max().expect("a shared block");
+        assert!(largest <= 32 << 20, "a block of {} MiB", largest >> 20);
+    }
+}
