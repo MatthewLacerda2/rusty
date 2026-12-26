@@ -15,6 +15,7 @@ pub(crate) mod depth {
 }
 
 pub(crate) mod device_errors;
+pub(crate) mod device_thread;
 
 #[cfg(test)]
 #[path = "depth_tests.rs"]

@@ -14,6 +14,14 @@ reads that page alone. What a reader runs:
   and the test modules under a `tests/` that name it (`completeness::`);
 - test code with no test in it (a shared helper): every gate, since any test may use it.
 
+**A test that reads no file of what it checks** (a list or a serde shape of another
+crate's types) names no path a search could find, so it says what it guards, in its own
+source: `//! guards: crates/components/src/, crates/scene/src/` (folders or files, by
+path prefix; several lines add up). A changed `.rs` under one runs that test's module
+(`guarding`), and `unguarded` refuses a path that does not exist. A new field on a
+component once turned a ready pull request red in the merge queue, the scene format
+test never having run on the coder's side (#3156).
+
 Pure over the sources it is given, so the tests need no cargo.
 """
 
@@ -32,6 +40,7 @@ TEST_MOD = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\)
 HAS_TEST = re.compile(r"#\[(?:\w+::)?test\]|\bproptest!|#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*mod\s")
 PATH_ATTRIBUTE = re.compile(r'#\[path\s*=\s*"([^"]+)"\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;')
 GPU_TEST = re.compile(r"\bfn\s+gpu_|\bmod\s+gpu")
+GUARDS = re.compile(r"^//![ \t]*guards:(.*)$", re.M)
 
 
 @dataclass(frozen=True)
@@ -40,6 +49,7 @@ class Reader:
     crate: str
     module: str | None  # the tests to run, `a::b`; `None` runs the whole crate
     helper: bool = False  # test code holding no test: nothing says which tests use it
+    guards: bool = False  # picked by its `//! guards:` line
 
 
 def load(root: Path, members: dict[str, str]) -> dict[str, str]:
@@ -170,4 +180,32 @@ def importers(reader: str, members: dict[str, str], sources: dict[str, str]) -> 
         inside = file[len(directory) + 1 if directory else 0:]
         if inside.startswith("tests/") and used.search(code(text)) and holds_tests(file, sources):
             out.append(Reader(file, members[directory], module_of(file, directory, sources)))
+    return out
+
+
+def guarded(text: str) -> list[str]:
+    """The paths the source's `//! guards:` lines name."""
+    return [p.strip() for line in GUARDS.findall(text) for p in line.split(",") if p.strip()]
+
+
+def guard_lines(sources: dict[str, str]) -> list[tuple[str, list[str]]]:
+    """Each test of the root package that guards paths, and those paths."""
+    return [(f, paths) for f, text in sorted(sources.items())
+            if f.startswith("tests/") and (paths := guarded(text))]
+
+
+def guarding(path: str, sources: dict[str, str]) -> list[Reader]:
+    """The root package's tests that guard `path`, each run by its module."""
+    return [Reader(f, "rusty", module_of(f, "", sources), guards=True) for f, paths in guard_lines(sources)
+            if any(path == p or path.startswith(p.rstrip("/") + "/") for p in paths)]
+
+
+def unguarded(root: Path, sources: dict[str, str]) -> list[str]:
+    """What is wrong with the `//! guards:` lines, one message each."""
+    out = []
+    for file, paths in guard_lines(sources):
+        out += [f"{file} guards `{p}`, which does not exist: name the folder or file that holds what it checks"
+                for p in paths if not (root / p).exists()]
+        if module_of(file, "", sources) is None or not holds_tests(file, sources):
+            out.append(f"{file} has a `guards:` line and no test module to run: move the line to the test's file")
     return out

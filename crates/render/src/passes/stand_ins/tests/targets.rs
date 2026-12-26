@@ -1,5 +1,8 @@
 //! What a stand-in writes beside its colour: its motion, and no reflection.
 
+#[path = "ssil.rs"]
+mod ssil;
+
 use super::*;
 use rusty_components::{
     CameraComponent, MaterialAsset, MaterialComponent, PostProcessingComponent, Ssr,

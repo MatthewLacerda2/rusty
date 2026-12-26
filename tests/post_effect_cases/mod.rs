@@ -1,6 +1,8 @@
 //! The post effects' completeness gate's must-pass and must-flag cases (each part
 //! removed in turn), the registrars and sections as the renderer's own names; over
 //! the real ones it is `post_effect_layers`.
+//!
+//! guards: crates/render/src/postfx/
 
 use rusty::edit::authoring::rendering::post_processing::authored;
 use rusty::render::postfx::completeness::{check, engine_from, Layers};

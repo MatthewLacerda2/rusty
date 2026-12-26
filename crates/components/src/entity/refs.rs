@@ -99,6 +99,7 @@ impl Entity {
         under("/selectable", &SelectableComponent::REF_POINTERS)
             || under("/joint", &JointComponent::REF_POINTERS)
             || under("/particles", &SubEmitters::REF_POINTERS)
+            || under("/particles", &[crate::EmitShape::TARGET_POINTER])
             || pointer
                 .strip_prefix("/lod_group")
                 .is_some_and(LodGroupComponent::is_ref_pointer)

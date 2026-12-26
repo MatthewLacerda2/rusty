@@ -1,3 +1,4 @@
+use super::ssil::Targets;
 use super::transparent::TransparentBlend;
 use super::winding::Facing;
 use crate::gpu::mesh::vertex_layout;
@@ -75,6 +76,23 @@ pub(super) fn primed_velocity_spec(surface: bool) -> PipelineSpec {
     PipelineSpec {
         label,
         ..primed(velocity_spec(surface))
+    }
+}
+
+pub(super) fn ssil_spec(targets: Targets, primed: bool) -> PipelineSpec {
+    let (plain, fragment) = match targets {
+        Targets::Colour => (forward_spec(), "fs_main_ssil"),
+        Targets::Velocity => (velocity_spec(false), "fs_velocity_ssil"),
+        Targets::Surface => (velocity_spec(true), "fs_velocity_ssr_ssil"),
+    };
+    let spec = PipelineSpec {
+        label: "Forward SSIL Pipeline",
+        fragment,
+        ..plain
+    };
+    match primed {
+        true => self::primed(spec),
+        false => spec,
     }
 }
 
