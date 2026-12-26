@@ -2,10 +2,12 @@
 //! prepass of the final set byte for byte. Unlike the baked PVS, an orthographic or far-near-plane
 //! camera does cull: the test reads the depth that camera drew.
 
+pub(crate) mod auto;
 pub(crate) mod clusters;
 pub(crate) mod counters;
 mod cull;
 mod drawn;
+mod plan;
 pub(crate) mod pyramid;
 mod stage;
 mod tables;
@@ -13,6 +15,12 @@ mod upload;
 
 #[cfg(test)]
 mod args_gpu_tests;
+#[cfg(test)]
+mod auto_gpu_tests;
+#[cfg(test)]
+mod auto_switch_gpu_tests;
+#[cfg(test)]
+mod auto_tests;
 #[cfg(test)]
 mod cluster_floor_gpu_tests;
 #[cfg(test)]
@@ -57,6 +65,7 @@ mod waves_gpu_tests;
 use crate::gpu::pipelines::{lazy_compute, LazyCompute};
 use crate::gpu::shaders::ShaderRegistry;
 use crate::Renderer;
+use rusty_core::settings::quality::GpuOcclusionCulling;
 
 pub(crate) use cull::{CameraCull, Culled, ARGS};
 #[cfg(test)]
@@ -89,12 +98,16 @@ pub(crate) struct HiZ {
     pub(crate) clusters: clusters::ClusterPipelines,
     /// `MIN_INSTANCES`; the mechanism tests lower it to 0, so their few boxes still cull.
     pub(crate) min_instances: u32,
+    pub(crate) pays: auto::Pays,
+    /// `Auto` culls this camera.
+    pub(crate) chosen: bool,
 }
 
 #[derive(Default)]
 pub(crate) struct HiZView {
     pub(crate) pyramid: Option<pyramid::Pyramid>,
     pub(crate) cameras: Vec<CameraCull>,
+    pub(crate) auto: Vec<auto::AutoCull>,
 }
 
 impl HiZ {
@@ -116,6 +129,8 @@ impl HiZ {
             cull_layout,
             clusters: clusters::ClusterPipelines::new(device, &by_cluster),
             min_instances: MIN_INSTANCES,
+            pays: auto::PAYS,
+            chosen: false,
         }
     }
 
@@ -148,10 +163,12 @@ impl HiZ {
 impl Renderer {
     pub(crate) fn hiz_culls(&self, cam: &rusty_scene::Camera) -> bool {
         let supported = self.device.features().contains(FEATURE);
-        let on = (
-            self.quality.gpu_occlusion_culling,
-            cam.use_occlusion_culling,
-        );
+        let preset = match self.quality.gpu_occlusion_culling {
+            GpuOcclusionCulling::Off => false,
+            GpuOcclusionCulling::Auto => self.hiz.chosen,
+            GpuOcclusionCulling::On => true,
+        };
+        let on = (preset, cam.use_occlusion_culling);
         culls(supported, on, self.capture.static_only)
     }
 

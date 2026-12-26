@@ -158,6 +158,7 @@ pub fn record_render_into(drawn: &mut DrawnFrame<'_>, frame: &RenderedFrame) {
     for (key, value) in frame.counters.pairs() {
         drawn.record(key, value);
     }
+    drawn.record_occlusion(&frame.occlusion_cameras);
     drawn.record("renderer_ms", frame.cpu_ms);
     drawn.rendered();
     level::record(drawn, frame);
@@ -192,6 +193,19 @@ pub fn to_lua(lua: &mlua::Lua, stats: &FrameStats) -> mlua::Result<mlua::Table> 
         systems.set(name.as_str(), series(s)?)?;
     }
     out.set("systems", systems)?;
+    if !stats.occlusion_cameras.is_empty() {
+        let cameras = stats.occlusion_cameras.iter().map(|c| -> mlua::Result<_> {
+            let t = lua.create_table()?;
+            t.set("camera", c.camera)?;
+            t.set("ran", c.ran)?;
+            t.set("why", c.why.name())?;
+            t.set("triangles", c.triangles)?;
+            t.set("saved", c.saved)?;
+            Ok(t)
+        });
+        let cameras = cameras.collect::<mlua::Result<Vec<_>>>()?;
+        out.set("occlusion_cameras", cameras)?;
+    }
     if !stats.gpu_passes.is_empty() {
         let passes = lua.create_table()?;
         for (name, s) in &stats.gpu_passes {

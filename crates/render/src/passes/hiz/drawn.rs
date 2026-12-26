@@ -61,6 +61,7 @@ impl Layout {
                 phase_one: triangles(first, &prepass),
                 late: triangles(late, &prepass),
                 last: triangles(last, &whole) + triangles(jobs, &|_| true),
+                depth: triangles(last, &prepass),
             },
         }
     }
@@ -105,6 +106,7 @@ mod tests {
         assert_eq!((read.drawn, read.late), (7, 2), "every batch's instances");
         let t = read.triangles;
         assert_eq!((t.phase_one, t.late), (4, 2), "the lit batch alone");
+        assert_eq!(t.depth, 6, "the lit batch's kept instances");
         assert_eq!(t.last, 6 + 1, "the whole batch, then the kept clusters");
     }
 

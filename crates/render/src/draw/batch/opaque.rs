@@ -19,10 +19,9 @@ impl OpaqueBatches {
         }
     }
 
-    /// Whether they were sorted for a forward pass `primed` or not. No batches count as
-    /// sorted for both.
+    /// Whether a forward pass `primed` or not may draw them as sorted: an unprimed one takes any.
     pub(crate) fn ranked_for(&self, primed: bool) -> bool {
-        self.batches.is_empty() || self.order == OpaqueOrder::primed(primed)
+        !primed || self.batches.is_empty() || self.order == OpaqueOrder::primed(true)
     }
 
     /// The batches in draw order, never a slice: `draw_batches` takes one and would draw what the

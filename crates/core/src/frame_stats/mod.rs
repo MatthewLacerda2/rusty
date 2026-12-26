@@ -5,9 +5,11 @@
 use std::collections::{BTreeMap, VecDeque};
 
 mod keys;
+mod occlusion;
 mod recent;
 
 pub use keys::{is_counter, is_timing};
+pub use occlusion::{CullWhy, OcclusionCamera};
 
 use recent::{bounded, fold_recent, push, Recent, Stamp};
 use serde::Serialize;
@@ -49,6 +51,8 @@ pub struct FrameStats {
     tick_closed: bool,
     /// Empty where the adapter has no timestamps.
     pub gpu_passes: BTreeMap<String, Series>,
+    /// The newest drawn frame's alone.
+    pub occlusion_cameras: Vec<OcclusionCamera>,
     recent: Recent,
 }
 
@@ -69,6 +73,13 @@ impl DrawnFrame<'_> {
         let at = self.stats.recent.stamp(false);
         let session = self.in_session.then_some(&mut self.stats.gpu_passes);
         push(session, &mut self.stats.recent.gpu_passes, at, name, ms);
+    }
+
+    pub fn record_occlusion(&mut self, cameras: &[OcclusionCamera]) {
+        self.stats.recent.occlusion_cameras = cameras.to_vec();
+        if self.in_session {
+            self.stats.occlusion_cameras = cameras.to_vec();
+        }
     }
 
     pub fn ends_as(&mut self, key: &'static str) {
@@ -170,6 +181,7 @@ impl FrameStats {
             metrics: fold_recent(r, &r.metrics, n, &keep),
             systems: fold_recent(r, &r.systems, n, &keep),
             gpu_passes: fold_recent(r, &r.gpu_passes, n, &keep),
+            occlusion_cameras: r.occlusion_cameras.clone(),
             tick_systems: Vec::new(),
             tick_closed: false,
             recent: Recent::default(),
@@ -210,6 +222,9 @@ impl FrameStats {
         });
         if timings {
             out["systems"] = json!(self.systems);
+            if !self.occlusion_cameras.is_empty() {
+                out["occlusion_cameras"] = json!(self.occlusion_cameras);
+            }
             if !self.gpu_passes.is_empty() {
                 out["gpu_passes"] = json!(self.gpu_passes);
             }

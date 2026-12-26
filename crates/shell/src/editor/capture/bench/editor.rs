@@ -84,6 +84,7 @@ impl Editor {
         let frame = cost.map(|(cpu_ms, stages, counters, view)| Drawn {
             frame: RenderedFrame {
                 counters,
+                occlusion_cameras: Vec::new(),
                 cpu_ms,
                 stages,
                 gpu,

@@ -28,6 +28,7 @@ pub(super) fn volumetric_fog(r: &mut Renderer, view: &mut RenderView, ctx: &mut 
 
 pub(super) fn batch_solids(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     let outline = ctx.stack.editor_mode;
+    r.plan_cull(view, ctx);
     let order = r.opaque_order(view, ctx.cam, ctx.screen_space());
     let taa = view.post_fx.taa_reactive().is_some();
     let motion = &mut view.post_fx.motion;

@@ -1,4 +1,5 @@
 use glam::Vec3;
+use rusty_core::settings::quality::GpuOcclusionCulling;
 
 use super::gpu_tests::{drawn, offscreen, shot, H, W};
 use crate::RenderCounters;
@@ -74,7 +75,7 @@ fn gpu_a_waved_plane_behind_a_rim_still_draws_its_crests() {
         shot(&mut r, &mut view, &flat, &cam);
     }
     assert_eq!(drawn(&r, &view).iter().sum::<u32>(), 1, "the rim alone");
-    r.quality.gpu_occlusion_culling = false;
+    r.quality.gpu_occlusion_culling = GpuOcclusionCulling::Off;
     let mut fresh = offscreen(&r);
     let (off, off_counts) = shot(&mut r, &mut fresh, &water, &cam);
     let state = || mismatch(&[&empty, &on, &off], &on_drawn, [&on_counts, &off_counts]);

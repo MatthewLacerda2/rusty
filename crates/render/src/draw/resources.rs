@@ -23,6 +23,8 @@ pub(crate) struct SolidResources {
     pub tested: Vec<(u32, (Vec3, Vec3))>,
     pub culled: Option<crate::passes::hiz::Culled>,
     pub floored: bool,
+    /// Triangles its opaque passes would draw with the GPU cull off.
+    pub offers: u64,
 }
 pub(crate) type GridResource = u32;
 pub(crate) type AabbResource = (wgpu::Buffer, u32);
@@ -146,6 +148,7 @@ impl Renderer {
             tested,
             culled: None,
             floored: false,
+            offers: 0,
         }
     }
 

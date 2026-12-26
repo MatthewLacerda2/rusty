@@ -48,6 +48,7 @@ impl Renderer {
             lights_dropped,
             ..Default::default()
         };
+        self.occlusion_cameras.clear();
         self.shadow_renderer.drawn.clear();
         self.shadow_renderer.culls = Default::default();
     }

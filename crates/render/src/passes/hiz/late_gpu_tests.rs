@@ -1,4 +1,6 @@
+use crate::test_gpu::culling::on_or_off;
 use glam::{Quat, Vec3};
+use rusty_core::settings::quality::GpuOcclusionCulling;
 
 use super::cluster_gpu_tests::panel;
 use super::gpu_tests::{facing_the_wall, offscreen, shot, walled, words, H, W};
@@ -44,9 +46,9 @@ fn late(r: &Renderer, view: &RenderView) -> u32 {
 }
 
 fn frame(r: &mut Renderer, view: &mut RenderView, scene: &Scene, on: bool) -> Frame {
-    r.quality.gpu_occlusion_culling = on;
+    r.quality.gpu_occlusion_culling = on_or_off(on);
     let (px, counters) = shot(r, view, scene, &facing_the_wall());
-    r.quality.gpu_occlusion_culling = true;
+    r.quality.gpu_occlusion_culling = GpuOcclusionCulling::On;
     let depth = read_texture_bytes(&r.device, &r.queue, &view.depth_texture, (W, H), 4);
     (px, depth, counters)
 }

@@ -68,6 +68,7 @@ pub fn window_frame(
     let cost = renderer.frame_cost();
     let render = (cost.frames != frames_before).then(|| RenderedFrame {
         counters: renderer.frame_counters,
+        occlusion_cameras: renderer.occlusion_cameras.clone(),
         cpu_ms: cost.cpu_ms,
         // Copied for a level change alone, never on every live frame.
         stages: match cost.level_change {
