@@ -123,6 +123,56 @@ fn ui_elements_report_their_components_and_computed_rect() {
 }
 
 #[test]
+fn an_image_reads_back_its_shadow_and_glow_as_a_shape_does() {
+    use rusty_components::{ImageComponent, ShapeComponent, ShapeGlow, ShapeShadow};
+    let shadow = ShapeShadow {
+        offset: Vec2::new(2.0, -3.0),
+        blur: 5.0,
+        color: glam::Vec4::new(0.0, 0.0, 0.0, 0.5),
+    };
+    let glow = ShapeGlow {
+        size: 6.0,
+        intensity: 0.75,
+        color: glam::Vec4::new(1.0, 0.5, 0.0, 1.0),
+    };
+    let image = ImageComponent {
+        shadow,
+        glow,
+        ..Default::default()
+    };
+    let shape = ShapeComponent {
+        shadow,
+        glow,
+        ..Default::default()
+    };
+    let v = super::ui::image_value(&image);
+    assert_eq!(v["shadow"]["offset"], json!([2.0, -3.0]));
+    assert_eq!(v["shadow"]["blur"], json!(5.0));
+    assert_eq!(v["glow"]["size"], json!(6.0));
+    assert_eq!(v["glow"]["intensity"], json!(0.75));
+    assert_eq!(v["glow"]["color"], json!([1.0, 0.5, 0.0, 1.0]));
+    assert_eq!(v["shadow"], super::ui::shape_value(&shape)["shadow"]);
+    assert_eq!(v["glow"], super::ui::shape_value(&shape)["glow"]);
+}
+
+#[test]
+fn an_image_reads_back_its_shader_and_none_when_it_has_none() {
+    use rusty_components::{ImageComponent, UiShader};
+    assert!(super::ui::image_value(&ImageComponent::default())["shader"].is_null());
+    let image = ImageComponent {
+        shader: Some(UiShader {
+            name: "glitch".into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    assert_eq!(
+        super::ui::image_value(&image)["shader"]["name"],
+        json!("glitch")
+    );
+}
+
+#[test]
 fn nav_agent_reports_its_turning() {
     let mut scene = Scene::new();
     let id = create_entity(&mut scene, "Bot", None);
