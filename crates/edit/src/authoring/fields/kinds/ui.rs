@@ -11,7 +11,8 @@ use crate::authoring::{ui::layout::rect_transform as rect, ui::rect_mask, ui::se
 use rusty_components::{
     BackdropFilterComponent, CanvasComponent, CanvasGroupComponent, ImageComponent, LayoutAxisFit,
     LayoutElementComponent, LayoutGroupComponent, MaskComponent, RectMaskComponent,
-    RectTransformComponent, SelectableComponent, SelectionState, UiShader, WorldAnchor,
+    RectTransformComponent, SelectableComponent, SelectionState, ShapeGlow, ShapeShadow, UiShader,
+    WorldAnchor,
 };
 
 const CONTROL: Group<LayoutGroupComponent> =
@@ -74,6 +75,8 @@ inspect! {
         op!("preserve_aspect", image::set_preserve_aspect),
         op!("raycast_target", image::set_raycast_target),
         op!("gradient", image::set_gradient),
+        with!("shadow", |i, v: ShapeShadow| image::set_shadow(i, v.offset, v.blur, v.color)),
+        with!("glow", |i, v: ShapeGlow| image::set_glow(i, v.size, v.intensity, v.color)),
         op!("blend", image::set_blend),
         unheld!(
             "its op reads the shader's baked param layout from disk",

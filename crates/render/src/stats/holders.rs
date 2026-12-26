@@ -88,6 +88,7 @@ const TABLE: &[(&str, &str)] = &[
     ("UI Backdrop Blur", SCREEN),
     ("UI Glyph Atlas", TEXTURES),
     ("UI Mask", SCREEN),
+    ("UI Outline Blur", TEXTURES),
     ("UI White", TEXTURES),
     ("Velocity Target", SCREEN),
     ("View ", SCREEN),

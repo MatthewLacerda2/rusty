@@ -8,6 +8,7 @@
 // follow a plane in perspective). Text vertices (`sdf.x` = 1): 0.5 is the glyph edge,
 // the field reaches SPREAD atlas pixels either side. Shape vertices (`sdf.x` = 2):
 // `local.xy` in reference units from the rect's centre, `local.zw` the half size.
+// `sdf.x` 3 to 5: an Image's hard shadow, soft shadow, glow.
 
 #import common::{Fog, fog_factor}
 #import color::srgb::{decode_srgb, encode_srgb}
@@ -151,7 +152,14 @@ fn shade(in: VertexOut) -> vec4<f32> {
     let c = vec4<f32>(encode_srgb(texel.rgb), texel.a) * tint(in);
     let image = vec4<f32>(c.rgb * c.a, c.a);
     let text = select(image, sdf_text(in, d, aa), in.sdf.x > 0.5);
-    return select(text, sdf_shape(in, ds, aa_shape), in.sdf.x > 1.5);
+    let sdf = select(text, sdf_shape(in, ds, aa_shape), in.sdf.x > 1.5);
+    return select(sdf, premul(tint(in), outline_cover(texel, in.sdf.x)), in.sdf.x > 2.5);
+}
+
+// Red is blurred, 0.5 at a straight edge; green is sharp.
+fn outline_cover(texel: vec4<f32>, mode: f32) -> f32 {
+    let glow = min(texel.r * 2.0, 1.0) * (1.0 - clamp(texel.g * 2.0 - 1.0, 0.0, 1.0));
+    return select(select(texel.a, texel.r, mode > 3.5), glow, mode > 4.5);
 }
 
 fn segment_distance(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
@@ -287,6 +295,11 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
 @fragment
 fn fs_mask(in: VertexOut) -> @location(0) vec4<f32> {
     return vec4<f32>(shade(in).a * clip_coverage(in.canvas), 0.0, 0.0, 0.0);
+}
+
+@fragment
+fn fs_silhouette(in: VertexOut) -> @location(0) vec4<f32> {
+    return vec4<f32>(textureSample(ui_texture, ui_sampler, in.uv).a);
 }
 
 @fragment
