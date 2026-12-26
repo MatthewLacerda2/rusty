@@ -4,9 +4,10 @@
 // surface changing ring goes on as it was and only sharpens, and a moving thing carries its light
 // from cell to cell.
 
+#import surface_cache::cache::cache
 #import surface_cache::fit::{fits, level}
 #import surface_cache::patch::{alive, belongs, CHAIN, Patch, trust, untraced}
-#import surface_cache::rings::{cell_size, entry_of, Key, NONE, OFF_SURFACE, RINGS, side_of, SIDES}
+#import surface_cache::rings::{cell_size, entry_of, Key, NONE, OFF_SURFACE, side_of, SIDES}
 
 // As last frame's rays found them: this frame's are being made meanwhile.
 @group(1) @binding(8) var<storage, read> before: array<Patch>;
@@ -99,10 +100,10 @@ fn from_ring(ring: u32, at: vec3<f32>, n: vec3<f32>, most: f32, found: ptr<funct
 // Nothing where no ring holds the surface. The next coarser first, then the finer, and its own
 // last: beside it, not over it.
 fn inherited(at: vec3<f32>, n: vec3<f32>, ring: u32) -> Patch {
-    for (var i = 1u; i <= RINGS; i++) {
-        let coarser = ring + i < RINGS;
-        let own = i == RINGS;
-        let from_r = select(select(RINGS - 1u - i, ring + i, coarser), ring, own);
+    for (var i = 1u; i <= cache.rings; i++) {
+        let coarser = ring + i < cache.rings;
+        let own = i == cache.rings;
+        let from_r = select(select(cache.rings - 1u - i, ring + i, coarser), ring, own);
         var found = 0.0;
         var p = from_ring(from_r, at, n, select(FRAMES, BESIDE, own), &found);
         if (found > FOUND) {

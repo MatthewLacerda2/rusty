@@ -1,7 +1,8 @@
 use glam::{IVec3, Mat4, Vec3};
 
-use super::screen::DIVISOR;
-use super::{BLEND, CELL, CELLS, KEEP, RAYS, RINGS, SETTLED, TILE};
+use super::level::Grid;
+use super::{Plan, BLEND, CELLS, KEEP, SETTLED, TILE};
+use rusty_core::settings::quality::SurfaceCacheQuality;
 
 /// Mirrors `CacheParams` in `surface_cache/cache.wgsl`.
 #[repr(C)]
@@ -12,13 +13,17 @@ pub(crate) struct CacheUniform {
     pub eye: [f32; 4],
     pub forward: [f32; 4],
     pub origin: [f32; 4],
-    pub corners: [[i32; 4]; RINGS as usize],
+    pub corners: [[i32; 4]; SurfaceCacheQuality::MAX_RINGS as usize],
     pub grid: [u32; 4],
     pub frame: u32,
     pub keep: u32,
     pub rays: u32,
     pub blend: f32,
     pub screen: [f32; 4],
+    pub rings: u32,
+    pub hard_by: f32,
+    pub past: f32,
+    pub spare: u32,
 }
 
 /// What a camera sees the cache by.
@@ -33,14 +38,9 @@ pub(crate) struct Eye {
 /// turn in `TILE`² frames, neighbours in time far apart in the tile.
 const STRIDE: u32 = 37;
 
-/// A ring's least cell: the camera's own is at its middle.
-pub(super) fn corner(eye: Vec3, ring: u32) -> IVec3 {
-    (eye / size(ring)).floor().as_ivec3() - IVec3::splat(CELLS as i32 / 2)
-}
-
-/// Metres along a ring's cell.
-pub(super) fn size(ring: u32) -> f32 {
-    CELL * (1 << ring) as f32
+/// The least cell of a ring of cells of `size`: the camera's own is at its middle.
+pub(super) fn corner(eye: Vec3, size: f32) -> IVec3 {
+    (eye / size).floor().as_ivec3() - IVec3::splat(CELLS as i32 / 2)
 }
 
 /// Of `cache.wgsl`'s `screen.w`: light bounces for as long as it lasts.
@@ -70,27 +70,37 @@ impl CacheUniform {
     pub(super) fn new(
         eye: &Eye,
         origin: Vec3,
-        (frame, intensity): (u32, f32),
+        (frame, plan, rings): (u32, Plan, Grid),
         size: (u32, u32),
     ) -> Self {
         let [across, down] = grid(size);
+        let [hard_by, past] = rings.walls();
         let turn = frame.wrapping_mul(STRIDE) % (TILE * TILE);
         Self {
             inv_view_proj: eye.view_proj.inverse().to_cols_array(),
             view_proj: eye.view_proj.to_cols_array(),
-            eye: eye.position.extend(CELL).to_array(),
+            eye: eye.position.extend(rings.cell).to_array(),
             forward: eye.forward.normalize().extend(0.0).to_array(),
             origin: origin.extend(0.0).to_array(),
             corners: std::array::from_fn(|ring| {
-                let least = corner(eye.position - origin, ring as u32);
+                let least = corner(eye.position - origin, rings.size(ring as u32));
                 least.extend(CELLS as i32).to_array()
             }),
             grid: [across, down, TILE, turn],
             frame,
             keep: KEEP,
-            rays: RAYS,
+            rays: plan.quality.rays,
             blend: BLEND,
-            screen: [intensity, DIVISOR as f32, SETTLED, bounces()],
+            screen: [
+                plan.intensity,
+                plan.quality.resolution_divisor as f32,
+                SETTLED,
+                bounces(),
+            ],
+            rings: rings.rings,
+            hard_by,
+            past,
+            spare: 0,
         }
     }
 }

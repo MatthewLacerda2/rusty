@@ -410,7 +410,8 @@ that is not in `EVENTS`) is a row here with the tests that hold it.
 | the kept LOD groups, and the sun's layers that hold static casters at the level shown | the groups listed again; the layers drawn again where a caster changed | placed again; drawn again | follow what moved | the new scene's | kept |
 | particle lights (a flag on each live particle, `tests/particles/modules/lights_lifecycle.rs`) | a piece's or scene's particles bring and take theirs | follow the particles | none after Stop: the particles are dropped | none: the particles are dropped | kept |
 
-The surface cache's modules are under `crates/render/src/postfx/effects/surface_cache/gpu/`;
+The modules are under `crates/render/src/postfx/effects/surface_cache/gpu/`
+(`levels::turn` changes the level on the way);
 `tests/gpu/surface_cache_lifecycle.rs` draws one view through every pair of the matrix's events,
 and `tests/gpu/kept_shadows_lifecycle.rs` a wood through them.
 

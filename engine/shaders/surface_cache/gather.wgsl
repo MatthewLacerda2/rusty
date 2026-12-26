@@ -7,7 +7,7 @@
 #import surface_cache::cache::{cache, HALF_MOST, t_depth, view}
 #import surface_cache::fit::{fits, level, open_to}
 #import surface_cache::patch::{alive, belongs, CHAIN, Patch, shown, trust}
-#import surface_cache::rings::{cell_size, entry_of, Key, NONE, OFF_SURFACE, ring_at, RINGS, share_of, SIDES}
+#import surface_cache::rings::{cell_size, entry_of, Key, NONE, OFF_SURFACE, ring_at, share_of, SIDES}
 #import surface_cache::steady::steady_normal
 
 @group(1) @binding(0) var<storage, read> entries: array<u32>;
@@ -99,7 +99,7 @@ fn fs_gather(@builtin(position) frag: vec4<f32>) -> Gathered {
     var light = vec3<f32>(0.0);
     // What the rings so far leave to the next: a band, a hole, a patch too new to trust.
     var left = 1.0;
-    for (var ring = ring_at(at); ring < RINGS && left > SPENT; ring++) {
+    for (var ring = ring_at(at); ring < cache.rings && left > SPENT; ring++) {
         var sum = Sum(vec3<f32>(0.0), 0.0, 0.0, 0.0);
         for (var axis = 0u; axis < 3u; axis++) {
             let share = n[axis] * n[axis] - SIDE_FLOOR;

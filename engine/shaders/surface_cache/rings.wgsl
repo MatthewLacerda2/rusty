@@ -8,7 +8,6 @@
 
 const NONE: u32 = 0xffffffffu;
 
-const RINGS: u32 = 4u;
 const SIDES: u32 = 6u;
 
 struct Key {
@@ -39,12 +38,12 @@ fn share_of(ring: u32, at: vec3<f32>) -> f32 {
 
 // The finest that reaches `at`; the last where none does.
 fn ring_at(at: vec3<f32>) -> u32 {
-    for (var ring = 0u; ring + 1u < RINGS; ring++) {
+    for (var ring = 0u; ring + 1u < cache.rings; ring++) {
         if (share_of(ring, at) > 0.0) {
             return ring;
         }
     }
-    return RINGS - 1u;
+    return cache.rings - 1u;
 }
 
 // 0 to 5: +x -x +y -y +z -z.
@@ -81,5 +80,5 @@ fn entry_of(k: Key) -> u32 {
     }
     let w = vec3<u32>(k.cell & vec3<i32>(across - 1));
     let n = u32(across);
-    return ((w.z * n + w.y) * n + w.x) * (SIDES * RINGS) + k.side;
+    return ((w.z * n + w.y) * n + w.x) * (SIDES * cache.rings) + k.side;
 }
