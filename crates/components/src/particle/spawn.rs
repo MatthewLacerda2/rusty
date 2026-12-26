@@ -4,13 +4,14 @@
 use glam::{Mat4, Vec3};
 
 use super::runtime::{Particle, SubEmitEvent};
-use super::shape::signed;
+use super::shape::{signed, EmitShape};
 use super::space::{EmitterFrame, SimulationSpace};
+use super::surface::BirthSource;
 use super::ParticleEmitterComponent;
 use rusty_core::curve::Range;
 use rusty_core::random::Random;
 
-/// Sample `range`, spending a draw only when it is not a constant.
+/// A constant spends no draw.
 fn draw(range: &Range, rng: &mut Random) -> f32 {
     if range.is_constant() {
         range.min
@@ -27,10 +28,23 @@ impl ParticleEmitterComponent {
         }
     }
 
-    fn spawn_particle(&mut self, frame: &EmitterFrame, origin: Vec3) -> Particle {
+    fn spawn_particle(
+        &mut self,
+        frame: &EmitterFrame,
+        origin: Vec3,
+        source: &BirthSource,
+    ) -> Option<Particle> {
         let axis = self.direction.normalize_or_zero();
         let rng = &mut self.runtime.rng;
-        let (offset, launch) = self.shape.sample(self.emit_from, axis, rng);
+        // A surface is in world space already.
+        let surface = match (self.shape, source) {
+            (EmitShape::Mesh { .. }, BirthSource::Surface(s)) => Some(s.sample(rng)?),
+            _ => None,
+        };
+        let (offset, launch) = match surface {
+            Some((point, normal)) => (point - frame.origin(), normal),
+            None => self.shape.sample(self.emit_from, axis, rng),
+        };
         let jitter = if self.spread > 0.0 {
             Vec3::new(signed(rng), signed(rng), signed(rng)) * self.spread
         } else {
@@ -62,9 +76,16 @@ impl ParticleEmitterComponent {
         } else {
             Vec3::Y
         };
-        Particle {
-            position: origin + frame.matrix.transform_vector3(offset),
-            velocity: frame.matrix.transform_vector3(dir * speed),
+        let (offset, velocity) = match surface {
+            Some(_) => (offset, dir * speed),
+            None => (
+                frame.matrix.transform_vector3(offset),
+                frame.matrix.transform_vector3(dir * speed),
+            ),
+        };
+        Some(Particle {
+            position: origin + offset,
+            velocity,
             age: 0.0,
             lifetime,
             size,
@@ -74,7 +95,7 @@ impl ParticleEmitterComponent {
             axis,
             turn: self.birth_turn(frame),
             custom: [0.0; 4],
-        }
+        })
     }
 
     pub fn placed(&self, frame: &EmitterFrame) -> Particle {
@@ -90,7 +111,16 @@ impl ParticleEmitterComponent {
     }
 
     pub fn emit_at(&mut self, frame: EmitterFrame, count: u32) -> u32 {
-        self.spawn(frame, frame.origin(), Vec3::ZERO, count, true)
+        self.emit_from_source(frame, count, &BirthSource::Shape)
+    }
+
+    pub fn emit_from_source(
+        &mut self,
+        frame: EmitterFrame,
+        count: u32,
+        source: &BirthSource,
+    ) -> u32 {
+        self.spawn(frame, frame.origin(), Vec3::ZERO, count, true, source)
     }
 
     /// Never queues birth sub-emitters, so two emitters naming each other cannot feed back
@@ -101,8 +131,9 @@ impl ParticleEmitterComponent {
         origin: Vec3,
         inherited: Vec3,
         count: u32,
+        source: &BirthSource,
     ) -> u32 {
-        self.spawn(frame, origin, inherited, count, false)
+        self.spawn(frame, origin, inherited, count, false, source)
     }
 
     fn spawn(
@@ -112,6 +143,7 @@ impl ParticleEmitterComponent {
         inherited: Vec3,
         count: u32,
         births: bool,
+        source: &BirthSource,
     ) -> u32 {
         self.ensure_initialized();
         // Carry first: a particle born now is never carried by an earlier move, and `gpu_space`
@@ -127,10 +159,12 @@ impl ParticleEmitterComponent {
             .map(|m| m.inverse())
             .filter(|m| m.is_finite());
         for _ in 0..count {
-            if self.live_count() >= cap {
+            if self.live_count() >= cap || matches!(source, BirthSource::Gone) {
                 break;
             }
-            let mut p = self.spawn_particle(&frame, origin);
+            let Some(mut p) = self.spawn_particle(&frame, origin, source) else {
+                continue;
+            };
             p.velocity += inherited;
             if let Some(target) = birth {
                 self.runtime.pending.push(SubEmitEvent {

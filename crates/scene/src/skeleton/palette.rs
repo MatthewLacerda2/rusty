@@ -15,7 +15,7 @@ impl Scene {
         }
     }
 
-    fn skin_palette(&self, owner: u32, out: &mut Vec<Mat4>) -> bool {
+    pub(crate) fn skin_palette(&self, owner: u32, out: &mut Vec<Mat4>) -> bool {
         out.clear();
         let Some(mesh) = self.world.mesh(owner) else {
             return false;
