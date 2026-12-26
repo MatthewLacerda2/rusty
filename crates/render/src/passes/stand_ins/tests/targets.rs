@@ -1,5 +1,7 @@
 //! What a stand-in writes beside its colour: its motion, and no reflection.
 
+#[path = "cached.rs"]
+mod cached;
 #[path = "ssil.rs"]
 mod ssil;
 
