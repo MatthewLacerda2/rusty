@@ -58,6 +58,7 @@ impl Reads {
                 }
             }
         };
+        // lint: allow(device-thread) reads files, and never calls the device
         let thread = std::thread::Builder::new().name("mip-stream".into());
         let jobs = match thread.spawn(read) {
             Ok(_) => Some(tx),
