@@ -62,16 +62,16 @@ impl ScenePassFrame {
         }
     }
 
-    fn surface<'a>(&self, view: &'a RenderView) -> Option<[&'a wgpu::TextureView; 2]> {
+    pub(super) fn surface<'a>(&self, view: &'a RenderView) -> Option<[&'a wgpu::TextureView; 2]> {
         ssr::surface::views(&view.post_fx).filter(|_| self.base)
     }
 }
 
-fn scene_targets<'a>(
+pub(super) fn scene_targets<'a>(
     view: &'a RenderView,
     frame: &ScenePassFrame,
+    clear: PassClear,
 ) -> Vec<Option<wgpu::RenderPassColorAttachment<'a>>> {
-    let clear = frame.clear;
     let attachment = |view, clear_to| {
         Some(wgpu::RenderPassColorAttachment {
             depth_slice: None,
@@ -104,15 +104,15 @@ impl Renderer {
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
         view: &mut RenderView,
-        frame: ScenePassFrame,
+        frame: &ScenePassFrame,
         solid_batches: &OpaqueBatches,
-    ) {
+    ) -> wgpu::BindGroup {
         self.update_global_bind_group();
         let solids = (solid_batches, frame.culled.as_ref());
-        let scene = self.record_screen_space(view, encoder, &frame, solids);
-        self.record_scene_pass(view, encoder, (&frame, &scene), solid_batches);
+        let scene = self.record_screen_space(view, encoder, frame, solids);
+        self.record_scene_pass(view, encoder, (frame, &scene), solid_batches);
         let velocity = view.post_fx.motion.target_view().is_some();
-        let primed = self.primes(view, &frame);
+        let primed = self.primes(view, frame);
         debug_assert!(solid_batches.ranked_for(primed), "opaque order != priming");
         let counters = &mut self.frame_counters;
         counters.velocity_passes += u32::from(velocity);
@@ -120,6 +120,7 @@ impl Renderer {
         counters.count_forward(solid_batches.iter(), primed);
         counters.count_forward(solid_batches.grass.batches.iter(), false);
         counters.ssr_surface_passes += u32::from(frame.surface(view).is_some());
+        scene
     }
 
     fn record_scene_pass(
@@ -132,7 +133,7 @@ impl Renderer {
         let clear = frame.clear;
         let velocity = view.post_fx.motion.target_view();
         let primed = self.prime_depth(view, frame);
-        let targets = scene_targets(view, frame);
+        let targets = scene_targets(view, frame, clear);
         let mut render_pass = encoder.counted_render_pass(&wgpu::RenderPassDescriptor {
             multiview_mask: None,
             label: Some("Scene Render Pass"),
@@ -177,7 +178,7 @@ impl Renderer {
         }
     }
 
-    fn opaque_pass<'a>(
+    pub(super) fn opaque_pass<'a>(
         &'a self,
         view: &'a RenderView,
         frame: &ScenePassFrame,

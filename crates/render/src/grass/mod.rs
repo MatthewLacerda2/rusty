@@ -16,7 +16,7 @@ use std::ops::Range;
 
 use glam::{Mat3, Vec2, Vec3};
 
-use crate::gpu::draw_buffers::DRAW_GROUP_INSTANCES;
+use crate::gpu::draw_buffers::{DRAW_GROUP_BUFFERS, DRAW_GROUP_INSTANCES};
 use crate::gpu::grow_buffer::ranges::Ranges;
 use crate::gpu::grow_buffer::GrowBuffer;
 use crate::gpu::kept::Kept;
@@ -44,7 +44,7 @@ pub(crate) struct Grass {
     masks: Masks,
     colours: Colours,
     frame: u64,
-    group: Kept<[wgpu::Buffer; 6], wgpu::BindGroup>,
+    group: Kept<[wgpu::Buffer; DRAW_GROUP_BUFFERS], wgpu::BindGroup>,
     #[cfg(test)]
     pub(crate) grown: u32,
 }

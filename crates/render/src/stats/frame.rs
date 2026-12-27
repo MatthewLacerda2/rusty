@@ -58,7 +58,18 @@ impl Renderer {
         let culled = solids.culled.as_ref();
         let clustered = culled.and_then(|c| c.clusters.as_ref());
         let clustered = clustered.map_or(&[][..], |c| &c.draws[..]);
-        c.add_draws(draws_of(solids.draws.transparent.iter(), &[]));
+        let sprung = |b: &&DrawBatch| b.key.emitter.is_some();
+        let glass = solids.draws.transparent.iter();
+        c.add_draws(draws_of(glass.clone().filter(|b| !sprung(b)), &[]));
+        let emitted = solids.draws.debris.iter().chain(glass.filter(sprung));
+        let live = |b: &DrawBatch| {
+            let drawn = b
+                .key
+                .emitter
+                .and_then(|key| solids.draws.emitters.get(&key));
+            (b.key.indices.len(), drawn.map_or(0, |e| e.live))
+        };
+        c.add_draws(emitted.map(live));
         let draws = draws_of(solids.draws.opaque.iter(), clustered);
         match culled {
             Some(culled) => {

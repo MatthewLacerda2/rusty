@@ -12,6 +12,7 @@ use std::ops::Range;
 
 use crate::gpu::pipelines::Facing;
 use crate::grass::GrassDraws;
+use crate::passes::particles::gpu::solid::{EmitterDraws, EmitterKey};
 use crate::scene::{MaterialRecords, MeshHandle, StaticRuns};
 use crate::InstanceData;
 
@@ -30,6 +31,8 @@ pub(crate) struct BatchKey {
     pub depth_only: bool,
     /// Carries a `GrassRenderer`: apart from its look-alikes, to be drawn after the grass.
     pub ground: bool,
+    /// A `Gpu` emitter's particles.
+    pub emitter: Option<EmitterKey>,
 }
 
 impl BatchKey {
@@ -89,6 +92,10 @@ pub(crate) struct DrawBatch {
 #[derive(Default)]
 pub(crate) struct FrameDraws {
     pub instances: Vec<InstanceData>,
+    /// The opaque `Gpu` mesh emitters.
+    pub debris: Vec<DrawBatch>,
+    /// Theirs and the `transparent` ones'.
+    pub emitters: EmitterDraws,
     pub opaque: OpaqueBatches,
     pub transparent: Vec<DrawBatch>,
     pub outline: Vec<LoneDraw>,
@@ -133,6 +140,13 @@ impl FrameDraws {
             batch.uniform_slot = slot;
         }
         self.opaque.grass = grass;
+    }
+
+    /// After [`Self::hold_grass`].
+    pub(crate) fn hold_debris(&mut self, items: Vec<DrawItem>, emitters: EmitterDraws) {
+        let after = self.batches().count() + self.opaque.grass.batches.len();
+        self.debris = self.push_runs(items, false, after as u32);
+        self.emitters = emitters;
     }
 
     /// A batch per run: its kept instances, then its items.

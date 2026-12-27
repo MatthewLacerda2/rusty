@@ -13,6 +13,7 @@ mod forces_tests;
 mod layouts;
 pub(crate) mod rays;
 pub(crate) mod record;
+pub(crate) mod solid;
 pub(crate) mod sort;
 #[cfg(test)]
 mod twin;
@@ -27,6 +28,7 @@ use emitter::{EmitterBuffers, Work};
 pub(crate) use layouts::{draw_layout_entries, step_layout_entries};
 use layouts::{groups_of, layouts};
 use record::GpuEmitter;
+use solid::SolidPipelines;
 use sort::SortPipelines;
 
 use crate::gpu::pipelines::LazyCompute;
@@ -35,7 +37,7 @@ use crate::passes::particles::instance::emitter_light;
 use crate::timing::GpuPass;
 use crate::Renderer;
 use rays::{Rays, StaticStep};
-use rusty_components::particle::{CollisionSource, ParticleBlend, ParticleEmitterComponent};
+use rusty_components::particle::{CollisionSource, ParticleEmitterComponent};
 use rusty_scene::{Scene, SceneId};
 
 /// Renders with no draw before an emitter's buffers drop.
@@ -44,7 +46,7 @@ const IDLE_RENDERS: u32 = 600;
 /// The traced step's: the tree takes `DRAW`'s index.
 const TRACED_EMITTER: u32 = 0;
 
-type Owed = ((SceneId, u32), Work, bool);
+type Owed = ((SceneId, u32), Work, bool, (f64, glam::Vec3));
 
 pub(crate) struct GpuParticles {
     step_layout: wgpu::BindGroupLayout,
@@ -56,6 +58,7 @@ pub(crate) struct GpuParticles {
     no_depth: wgpu::BindGroup,
     pub(crate) dust_layout: wgpu::BindGroupLayout,
     sort: SortPipelines,
+    solid: SolidPipelines,
     no_order: wgpu::Buffer,
     pub(crate) emitters: HashMap<(SceneId, u32), EmitterBuffers>,
 }
@@ -95,6 +98,7 @@ impl GpuParticles {
             depth_layout,
             dust_layout: dust::dust_layout(device),
             sort: SortPipelines::new(device, registry),
+            solid: SolidPipelines::new(device, registry),
             no_order: sort::no_order(device),
             emitters: HashMap::new(),
         }
@@ -102,7 +106,8 @@ impl GpuParticles {
 
     pub(crate) fn lazy_computes(&self) -> impl Iterator<Item = &LazyCompute> {
         let step = [&self.birth, &self.step, self.static_step.warmed()];
-        step.into_iter().chain(self.sort.lazy_computes())
+        let step = step.into_iter().chain(self.solid.lazy_computes());
+        step.chain(self.sort.lazy_computes())
     }
 
     /// Sets every group: a traced step rebinds both.
@@ -180,12 +185,13 @@ impl Renderer {
                 .entry(key)
                 .or_insert_with(|| EmitterBuffers::new(device, wants.1));
             buffers.idle = 0;
-            if emitter.blend != ParticleBlend::Alpha {
+            if !solid::sorts(scene, &emitter) {
                 buffers.sort = None;
             }
+            buffers.hold_solid(device, &emitter);
             buffers.hold_dust(device, emitter.dissolves());
             let work = buffers.upload((device, queue, &mut encoder), sim, uniform, wants);
-            owed.push((key, work, traced));
+            owed.push((key, work, traced, (sim.time(), buffers.moved)));
         }
         let this = scene.id();
         gpu.emitters
@@ -201,8 +207,8 @@ impl Renderer {
     ) {
         let dispatches = owed
             .iter()
-            .any(|(_, w, _)| w.births > 0 || w.step.is_some());
-        if !dispatches && !owed.iter().any(|(_, w, _)| w.encoded) {
+            .any(|(_, w, ..)| w.births > 0 || w.step.is_some());
+        if !dispatches && !owed.iter().any(|(_, w, ..)| w.encoded) {
             return;
         }
         let pr = &mut self.particle_renderer;
@@ -219,22 +225,32 @@ impl Renderer {
                 }
             }
         }
+        let measured = self.measure_solids(owed);
         let gpu = &self.particle_renderer.gpu;
+        for (key, ..) in &measured {
+            let solid = gpu.emitters.get(key).and_then(|e| e.solid.as_ref());
+            solid.into_iter().for_each(|s| s.bounds.clear(&mut encoder));
+        }
         if dispatches {
             let mut pass = encoder.counted_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("GPU Particle Step"),
                 timestamp_writes: self.gpu_timer.compute_writes(GpuPass::Particles),
             });
             let depth = depth.as_ref().unwrap_or(&gpu.no_depth);
-            for (key, work, traced) in owed {
+            for (key, work, traced, _) in owed {
                 let Some((group, _)) = gpu.emitters.get(key).and_then(|e| e.groups.as_ref()) else {
                     continue;
                 };
                 let tree = rays.as_ref().filter(|_| *traced);
                 gpu.dispatch(&mut pass, (group, depth), work, tree);
             }
+            for (_, group, slots, _) in &measured {
+                gpu.solid.run_bounds(&mut pass, group, *slots);
+            }
         }
-        self.queue.counted_submit(std::iter::once(encoder.finish()));
+        self.ask_bounds(&mut encoder, &measured);
+        let sent = (self.queue).counted_submit(std::iter::once(encoder.finish()));
+        self.bounds_sent(&measured, &sent);
     }
 }
 

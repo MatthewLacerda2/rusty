@@ -82,8 +82,15 @@ impl ParticleEmitterComponent {
         }
     }
 
-    /// The turn a particle born under `frame` starts with: the frame's rotation
-    /// for a `Local` emitter (identity for a singular one), identity for `World`.
+    /// Every `Cpu` particle's `turn`.
+    pub fn gpu_turn(&self) -> Quat {
+        match self.runtime.anchor {
+            Some(anchor) if self.simulation_space == SimulationSpace::Local => anchor.rotation,
+            _ => Quat::IDENTITY,
+        }
+    }
+
+    /// The frame's rotation for a `Local` emitter it is not singular for.
     pub(super) fn birth_turn(&self, frame: &EmitterFrame) -> Quat {
         if self.simulation_space == SimulationSpace::Local && !frame.singular() {
             frame.rotation

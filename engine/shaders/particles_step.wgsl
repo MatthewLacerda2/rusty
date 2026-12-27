@@ -65,7 +65,7 @@ fn jump(p: ptr<function, GpuParticle>, n: u32, g: vec3<f32>, span: f32) {
         (*p).velocity = (v - rest) * kn + rest;
         (*p).position = (*p).position + ((v - rest) * k * (1.0 - kn) / (1.0 - k) + rest * nf) * dt;
     }
-    (*p).rotation = (*p).rotation + radians(curves.z) * span;
+    (*p).rotation = (*p).rotation + radians(curves.z) * span * (*p).spin;
     (*p).age = (*p).age + span;
 }
 
@@ -103,7 +103,7 @@ fn cs_step(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         p.velocity = p.velocity + pushed * dt;
         p.velocity = p.velocity * max(1.0 - curves.y * dt, 0.0);
-        p.rotation = p.rotation + radians(curves.z) * dt;
+        p.rotation = p.rotation + radians(curves.z) * dt * p.spin;
         let before = p.position;
         p.position = p.position + p.velocity * dt;
         p.age = p.age + dt;

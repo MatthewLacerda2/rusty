@@ -116,8 +116,15 @@ impl Renderer {
         let mut bound = None;
         let own = self.draw_buffers.bind_group();
         let solids = draws.opaque.iter().chain(&draws.transparent);
+        let solids = solids.chain(&draws.debris);
         let grass = draws.opaque.grass.bound();
         for (batch, group) in solids.map(|b| (b, own)).chain(grass) {
+            let gpu = &self.particle_renderer.gpu;
+            let emitter = batch.key.emitter.map(|key| gpu.solid_draw(key));
+            if emitter.is_some_and(|drawn| drawn.is_none()) {
+                continue;
+            }
+            let emitter = emitter.flatten();
             let Some(gpu_mesh) = self.gpu_mesh_of(batch.key.mesh) else {
                 continue;
             };
@@ -128,13 +135,19 @@ impl Renderer {
             pass.set_vertex_buffer(0, gpu_mesh.vertex_buffer.slice(..));
             pass.set_index_buffer(gpu_mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             let offsets = DrawBuffers::offsets(batch.uniform_slot);
+            let group = emitter.map_or(group, |(own, _)| own);
             pass.set_bind_group(groups::DRAW, group, &offsets);
             pass.set_bind_group(
                 groups::MATERIAL,
                 self.materials.group(batch.key.material),
                 &[],
             );
-            pass.draw_indexed(batch.key.indices.range(), 0, batch.instances.clone());
+            match emitter {
+                Some((_, args)) => pass.draw_indexed_indirect(args, 0),
+                None => {
+                    pass.draw_indexed(batch.key.indices.range(), 0, batch.instances.clone());
+                }
+            }
         }
     }
 }
