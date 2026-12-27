@@ -40,7 +40,7 @@ pub(super) fn collect_runs(
             let Some(buffers) = gpu.emitters.get(&(scene.id(), id)) else {
                 continue;
             };
-            let slots = emitter.runtime.gpu.extent().min(buffers.capacity);
+            let slots = buffers.slots(&emitter.runtime.gpu);
             if slots == 0 {
                 continue;
             }

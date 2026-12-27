@@ -43,10 +43,13 @@ pub(crate) struct DrawItem {
     pub instance: InstanceData,
     pub depth: f32,
     pub outline: bool,
+    /// The entity and material slot whose newly cut pixels spawn particles.
+    pub dust: Option<(u32, u32)>,
 }
 
+/// One instance, drawn again by itself.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct OutlineDraw {
+pub(crate) struct LoneDraw {
     pub mesh: MeshHandle,
     pub facing: Facing,
     pub material: usize,
@@ -55,7 +58,7 @@ pub(crate) struct OutlineDraw {
     pub instance: u32,
 }
 
-impl OutlineDraw {
+impl LoneDraw {
     fn of(batch: &DrawBatch, instance: u32) -> Self {
         Self {
             mesh: batch.key.mesh,
@@ -66,6 +69,14 @@ impl OutlineDraw {
             instance,
         }
     }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct DustDraw {
+    pub draw: LoneDraw,
+    pub pipeline: usize,
+    /// `DrawItem::dust`.
+    pub of: (u32, u32),
 }
 
 #[derive(Clone)]
@@ -80,7 +91,8 @@ pub(crate) struct FrameDraws {
     pub instances: Vec<InstanceData>,
     pub opaque: OpaqueBatches,
     pub transparent: Vec<DrawBatch>,
-    pub outline: Vec<OutlineDraw>,
+    pub outline: Vec<LoneDraw>,
+    pub dust: Vec<DustDraw>,
 }
 
 impl FrameDraws {
@@ -138,9 +150,7 @@ impl FrameDraws {
                 instances: first..items + run.items.len() as u32,
             };
             for (index, item) in (items..).zip(run.items) {
-                if item.outline {
-                    self.outline.push(OutlineDraw::of(&batch, index));
-                }
+                self.draw_again(&item, &batch, index);
                 self.instances.push(item.instance);
             }
             batches.push(batch);
@@ -160,13 +170,22 @@ impl FrameDraws {
                     instances: index..index + 1,
                 }),
             }
-            if item.outline {
-                let run = batches.last().expect("the item joined or opened a run");
-                self.outline.push(OutlineDraw::of(run, index));
-            }
+            let run = batches.last().expect("the item joined or opened a run");
+            self.draw_again(&item, run, index);
             self.instances.push(item.instance);
         }
         batches
+    }
+
+    fn draw_again(&mut self, item: &DrawItem, batch: &DrawBatch, index: u32) {
+        if item.outline {
+            self.outline.push(LoneDraw::of(batch, index));
+        }
+        self.dust.extend(item.dust.map(|of| DustDraw {
+            draw: LoneDraw::of(batch, index),
+            pipeline: batch.key.pipeline,
+            of,
+        }));
     }
 
     pub(crate) fn batches(&self) -> impl Iterator<Item = &DrawBatch> {

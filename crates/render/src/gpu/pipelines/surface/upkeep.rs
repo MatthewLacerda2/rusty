@@ -8,7 +8,12 @@ impl SurfacePipelines {
         let cut = self.cut.iter();
         let prepass = cut.clone().flat_map(|c| c.prepass.twins());
         let shadow = cut.map(|c| &c.two_sided_shadow);
-        self.forward.twins().chain(prepass).chain(shadow)
+        let dust = self.dust.iter().flat_map(|d| d.lazies());
+        self.forward
+            .twins()
+            .chain(prepass)
+            .chain(shadow)
+            .chain(dust)
     }
 }
 

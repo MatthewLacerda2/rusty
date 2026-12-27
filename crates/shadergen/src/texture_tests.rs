@@ -62,7 +62,8 @@ fn only_a_cutting_variant_gets_depth_entry_points_and_they_compose() {
 fn a_scrolled_cut_moves_its_uvs_in_the_depth_passes_too() {
     let wgsl = surface(&["uv_scroll", "dissolve"]);
     let opened = "_raw: VertexOutput) {\n    var in = in_raw;\n    in.tex_coords = uv_uv_scroll(";
-    assert_eq!(wgsl.matches(opened).count(), 2, "{wgsl}");
+    // The prepass', the shadow's and the shed particles'.
+    assert_eq!(wgsl.matches(opened).count(), 3, "{wgsl}");
     validate(engine_shader_dir(), &wgsl).expect("scrolled cut composes");
 }
 

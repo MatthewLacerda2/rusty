@@ -11,6 +11,7 @@ mod budget;
 mod failing;
 mod measure;
 mod shots;
+mod station_x;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};

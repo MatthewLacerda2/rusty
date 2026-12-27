@@ -234,6 +234,8 @@ instantiated at runtime keeps the mode its file says, so a prefab spawned in pla
 names `Realtime` for its lights. Until a bake takes a `Baked` light in, the editor and the
 harness preview it live and the console names it; a shipped game draws it dark. So
 bake before you judge a level's look, and read the console for lights waiting on one.
+A world too big to bake, or whose lamps and doors change in play, takes its bounced light from
+the surface cache instead (`docs/api/Graphics.md`, *Surface cache global illumination*).
 
 ## Play-testing headlessly
 

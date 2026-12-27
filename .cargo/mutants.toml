@@ -62,6 +62,7 @@ exclude_re = [
   '^crates/components/src/mesh/mod\.rs:\d+:\d+: replace (one|one_f32|white) -> ',
   '^crates/components/src/nav/agent\.rs:\d+:\d+: replace (default_angular_acceleration|default_angular_speed|default_area_mask|default_avoidance_priority|default_true) -> ',
   '^crates/components/src/particle/mod\.rs:\d+:\d+: replace (zero_curve|zero_range) -> ',
+  '^crates/components/src/particle/shape\.rs:\d+:\d+: replace (every_pixel) -> ',
   '^crates/components/src/physics/character_controller\.rs:\d+:\d+: replace (up) -> ',
   '^crates/components/src/physics/collider/shared_mesh\.rs:\d+:\d+: replace (one) -> ',
   '^crates/components/src/physics/rigidbody\.rs:\d+:\d+: replace (default_angular_drag) -> ',

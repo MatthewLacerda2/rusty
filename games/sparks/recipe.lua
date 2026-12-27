@@ -22,15 +22,27 @@ local SCENE = "assets/scenes/sparks.scene"
 Scene.New()
 Lighting.SetAmbientColor(0.04, 0.04, 0.05)
 
-local kit = dofile("assets/scripts/kit.lua")(p)
-local views = Scene.CreateEntity("Viewpoints")
+-- Two stations at one x would be built on top of each other, so every x is checked before any
+-- is built: the error names both stations and the x they share.
+local loaded, at = {}, {}
 for _, name in ipairs(dofile("assets/scripts/stations.lua")) do
     local path = "assets/scripts/stations/" .. name .. ".lua"
     local station = dofile(path)
-    kit.stage(name, station.x)
-    station.build(kit)
-    kit.view(views, name, station.x)
-    Scene.AddScript(Scene.CreateEntity(name .. " station"), path)
+    if at[station.x] then
+        error("sparks: stations '" .. at[station.x] .. "' and '" .. name .. "' both stand at x = "
+            .. tostring(station.x) .. "; each station needs an x of its own")
+    end
+    at[station.x] = name
+    loaded[#loaded + 1] = { name = name, path = path, station = station }
+end
+
+local kit = dofile("assets/scripts/kit.lua")(p)
+local views = Scene.CreateEntity("Viewpoints")
+for _, s in ipairs(loaded) do
+    kit.stage(s.name, s.station.x)
+    s.station.build(kit)
+    kit.view(views, s.name, s.station.x)
+    Scene.AddScript(Scene.CreateEntity(s.name .. " station"), s.path)
 end
 Scene.AddScript(views, "assets/scripts/viewpoints.lua")
 
