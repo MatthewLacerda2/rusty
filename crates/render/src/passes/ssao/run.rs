@@ -68,11 +68,12 @@ impl Renderer {
         if let Some(ssao) = &frame.ssao {
             self.record_ssao(view, encoder, ssao);
         }
-        if let Some(ssil) = &frame.ssil {
-            self.record_ssil(view, encoder, ssil);
-        }
         if let Some(eye) = &frame.surface_cache {
             self.record_surface_cache(view, encoder, eye);
+        }
+        // It fits its reach to the light the cache just left.
+        if let Some(ssil) = &frame.ssil {
+            self.record_ssil(view, encoder, ssil);
         }
         self.scene_group(view, frame)
     }

@@ -41,9 +41,28 @@ fn blended_air(color: vec3<f32>, air: vec4<f32>, coverage: f32) -> vec3<f32> {
     return color * air.a + air.rgb * coverage;
 }
 
-// Preserve specular (URP's `_ALPHAPREMULTIPLY_ON`) blends premultiplied; opacity is
-// URP's `alpha * oneMinusReflectivity + reflectivity`. A surface over the opaque copy
-// writes alpha 1.
+// URP's `alpha * oneMinusReflectivity + reflectivity`.
+fn opacity_of(alpha: f32, env_brdf: vec3<f32>) -> f32 {
+    if (material().premultiply_diffuse == 0u) {
+        return alpha;
+    }
+    let reflected = max(env_brdf.r, max(env_brdf.g, env_brdf.b));
+    return alpha + (1.0 - alpha) * saturate(reflected);
+}
+
+// For straight blends.
+fn straight(lit: vec3<f32>, alpha: f32, env_brdf: vec3<f32>) -> vec4<f32> {
+    let m = material();
+    let opacity = opacity_of(alpha, env_brdf);
+    if (m.premultiply_diffuse == 0u && m.blend_mode != 1u) {
+        return vec4<f32>(lit, opacity);
+    }
+    // A glow of alpha 0 stays.
+    let share = max(opacity, 1.0 / 256.0);
+    return vec4<f32>(lit / share, share);
+}
+
+// A surface over the opaque copy writes alpha 1.
 fn composite(lit: vec3<f32>, alpha: f32, env_brdf: vec3<f32>, world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>) -> vec4<f32> {
     let m = material();
     let fog = fog_factor(camera.fog, world, camera.camera_pos);
@@ -51,12 +70,9 @@ fn composite(lit: vec3<f32>, alpha: f32, env_brdf: vec3<f32>, world: vec3<f32>, 
     if (m.premultiply_diffuse == 0u && m.uses_opaque == 0u) {
         return vec4<f32>(blended_air(mix(lit, camera.fog.color, fog), air, 1.0), alpha);
     }
-    var opacity = alpha;
+    let opacity = opacity_of(alpha, env_brdf);
     var color = lit;
-    if (m.premultiply_diffuse == 1u) {
-        let reflected = max(env_brdf.r, max(env_brdf.g, env_brdf.b));
-        opacity = alpha + (1.0 - alpha) * saturate(reflected);
-    } else if (m.blend_mode == 0u) {
+    if (m.premultiply_diffuse == 0u && m.blend_mode == 0u) {
         color = lit * alpha;
     }
     color = mix(color, camera.fog.color * opacity, fog);
@@ -73,8 +89,7 @@ fn debug_composite(value: vec3<f32>, alpha: f32, lit: bool, env_brdf: vec3<f32>,
     var color = value;
     var opacity = alpha;
     if (lit && m.premultiply_diffuse == 1u) {
-        let reflected = max(env_brdf.r, max(env_brdf.g, env_brdf.b));
-        opacity = alpha + (1.0 - alpha) * saturate(reflected);
+        opacity = opacity_of(alpha, env_brdf);
     } else if (m.blend_mode != 1u && (m.premultiply_diffuse == 1u || m.uses_opaque == 1u)) {
         color = value * alpha;
     }

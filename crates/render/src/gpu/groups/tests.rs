@@ -189,6 +189,17 @@ fn the_forward_wgsl_declares_each_binding_in_its_rust_group() {
 }
 
 #[test]
+fn a_dissolves_births_declare_each_binding_beside_the_scene_groups() {
+    let scene = crate::passes::particles::gpu::dust::dust_entries();
+    let groups = four(&[][..], &scene[..], &[][..], &[][..]).ordered();
+    let decls = declared(&engine_wgsl("forward/dust.wgsl"));
+    assert_eq!(decls.len(), 3);
+    for decl in &decls {
+        assert_in_layout(decl, &groups);
+    }
+}
+
+#[test]
 fn the_shadow_stage_declares_each_caster_binding_at_its_rust_group() {
     let (light, casters, material) = (
         light_entries(),

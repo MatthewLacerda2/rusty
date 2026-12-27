@@ -94,7 +94,7 @@ impl ParticleRender {
     }
 
     /// Whether spawning must draw a random start frame.
-    pub(crate) fn wants_start_frame(&self) -> bool {
+    pub fn wants_start_frame(&self) -> bool {
         self.flipbook.random_start && self.flipbook.frames() > 1
     }
 

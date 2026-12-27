@@ -156,7 +156,8 @@ impl Renderer {
         instance.motion = packed_motion(instance.motion, fade);
         let still = self.keeps_look(scene, (id, object, palette), history.as_deref_mut());
         let depth = view_depth(centre, eye.0, eye.1);
-        for slot in &object.slots {
+        let dusts = self.particle_renderer.gpu.dusts((scene.id(), id));
+        for (at, slot) in (0..).zip(&object.slots) {
             let mut item = DrawItem {
                 key: crate::draw::batch::BatchKey {
                     bone_base,
@@ -167,6 +168,7 @@ impl Renderer {
                 instance,
                 depth,
                 outline,
+                dust: dusts.then_some((id, at)),
             };
             if still && slot.settles {
                 item.instance.proxy_volume |= STILL;

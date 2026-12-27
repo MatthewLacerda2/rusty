@@ -96,6 +96,7 @@ pub(super) fn particles(r: &mut Renderer, view: &mut RenderView, ctx: &mut Frame
         let at = (ctx.screen.base_id, rays.is_some());
         let depth = r.take_particle_depth(view, ctx.scene, at);
         r.step_gpu_particles(ctx.scene, depth, rays);
+        r.follow_dissolves(ctx.scene);
     } else if !collides(ctx.scene) {
         // With no depth, it must not spend a colliding emitter's ticks.
         r.step_gpu_particles(ctx.scene, None, None);
