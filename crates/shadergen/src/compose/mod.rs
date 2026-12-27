@@ -82,6 +82,8 @@ pub const MODULES: &[&str] = &[
     "forward/layers.wgsl",
     "forward/view_mode.wgsl",
     "forward/dust.wgsl",
+    "surface_cache/band.wgsl",
+    "postfx/ssil_frame.wgsl",
     "postfx/params.wgsl",
     "postfx/frame.wgsl",
     "postfx/grade.wgsl",
