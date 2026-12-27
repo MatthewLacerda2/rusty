@@ -39,8 +39,10 @@ fn gpu_an_unprimed_pass_counts_its_lit_draws_unprimed() {
     let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
         return;
     };
+    // Or a camera of so few objects primes.
+    r.depth_priming = false;
     let c = counters(&mut r);
-    assert_eq!(c.primed_passes, 0, "no SSAO, SSIL or GPU cull: not primed");
+    assert_eq!(c.primed_passes, 0);
     assert_eq!(split(&c), [0, 1, 1]);
 }
 

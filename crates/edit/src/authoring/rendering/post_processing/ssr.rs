@@ -42,6 +42,10 @@ pub fn set_ray_length(vc: &mut PostProcessingComponent, length: f32) {
     vc.ssr.ray_length = clamped(length, Ssr::MIN_RAY_LENGTH, Ssr::MAX_RAY_LENGTH);
 }
 
+pub fn set_resolution_divisor(vc: &mut PostProcessingComponent, divisor: u32) {
+    vc.ssr.resolution_divisor = divisor.clamp(1, MAX_RESOLUTION_DIVISOR);
+}
+
 pub fn set_trace_resolution_divisor(vc: &mut PostProcessingComponent, divisor: u32) {
     vc.ssr.trace_resolution_divisor = divisor.clamp(1, MAX_RESOLUTION_DIVISOR);
 }
@@ -62,6 +66,7 @@ pub const EFFECT: Effect = Effect {
         set_tracing(c, v.tracing);
         set_ray_min_smoothness(c, v.ray_min_smoothness);
         set_ray_length(c, v.ray_length);
+        set_resolution_divisor(c, v.resolution_divisor);
         set_trace_resolution_divisor(c, v.trace_resolution_divisor);
         set_trace_dynamic_objects(c, v.trace_dynamic_objects);
     }),

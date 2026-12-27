@@ -7,7 +7,7 @@ use rusty_components::CameraComponent;
 use rusty_scene::create::{create_entity, default_post_processing, Primitive};
 use rusty_scene::{Camera, ClearFlags, Scene};
 
-const GUN: u8 = 8;
+pub(super) const GUN: u8 = 8;
 const PARKED: u8 = 9;
 
 fn block(scene: &mut Scene, at: Vec3, size: f32, layer: u8) -> u32 {
@@ -19,7 +19,9 @@ fn block(scene: &mut Scene, at: Vec3, size: f32, layer: u8) -> u32 {
     id
 }
 
-fn scene((ssao, blur): (bool, bool)) -> (Scene, u32, Vec<u32>) {
+/// 40 blocks under the base camera, three under a stacked one, and `MIN_INSTANCES` more that no
+/// camera draws until they move to its layer.
+pub(super) fn scene((ssao, blur): (bool, bool)) -> (Scene, u32, Vec<u32>) {
     let mut scene = Scene::new();
     scene.skybox_path = String::new();
     let base = scene.add_entity("Camera".to_string());
@@ -73,12 +75,14 @@ fn step(
     r: &mut Renderer,
     (view, off): (&mut RenderView, &mut RenderView),
     at: (&mut Scene, u32),
-    label: &str,
+    (label, more): (&str, bool),
 ) -> (u32, usize, u32) {
     let (px, tested, held, primed) = frame(r, view, (&mut *at.0, at.1), true);
-    let (px_off, tested_off, _, primed_off) = frame(r, off, at, false);
+    let (px_off, tested_off, _, primed_off) = frame(r, off, (&mut *at.0, at.1), false);
     let primes = u32::from(r.depth_priming && r.priming_recommended);
-    assert_eq!((primed, primed_off), (2 * primes, primes), "{label}");
+    let few = u32::from(!more);
+    let want = (2 * primes, (1 + few) * primes);
+    assert_eq!((primed, primed_off), want, "{label}");
     assert!(px == px_off, "{label}: the stacked camera's pixels moved");
     (tested, held, tested_off)
 }
@@ -102,7 +106,8 @@ fn gpu_a_stacked_camera_under_the_floor_draws_as_with_its_flag_off() {
             }
             let label = format!("{case:?} step {step}");
             let views = (&mut view, &mut off);
-            let (tested, held, tested_off) = self::step(&mut r, views, (&mut scene, gun), &label);
+            let (tested, held, tested_off) =
+                self::step(&mut r, views, (&mut scene, gun), (&label, more));
             match (step, more) {
                 (0, _) => {
                     base = tested;

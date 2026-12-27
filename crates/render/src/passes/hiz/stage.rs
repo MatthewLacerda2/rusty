@@ -4,6 +4,7 @@ use super::clusters::ClusterDraws;
 use super::cull::CameraCull;
 use super::drawn::Layout;
 use super::pyramid::Pyramid;
+use super::under_floor;
 use crate::draw::camera::CameraCtx;
 use crate::gpu::ops::CountedEncoder as _;
 use crate::timing::GpuPart;
@@ -80,7 +81,8 @@ impl Renderer {
         if runs {
             return n;
         }
-        ctx.solids.floored = culls;
+        ctx.solids.floored = !self.capture.static_only
+            && under_floor(&ctx.solids.draws.opaque, self.hiz.min_instances);
         let auto = self.quality.gpu_occlusion_culling == GpuOcclusionCulling::Auto;
         // `Auto`'s may be of a trial, and it forgets them itself (`plan_cull`).
         if let Some(cam) = view.hiz.cameras.get_mut(idx).filter(|_| !auto) {

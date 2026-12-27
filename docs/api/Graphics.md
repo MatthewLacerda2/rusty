@@ -118,10 +118,11 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.GetSsrQuality` / `SetSsrQuality` | `()` / `(name)` | which march it runs (**default `"Medium"`**; `"Low"` / `"Medium"` / `"High"` take the running preset's values, `"Custom"` the ones beside it; names are case-insensitive, an unknown one raises an error listing them; see *Quality presets*) |
 | `Graphics.GetSsrRayLength` / `SetSsrRayLength` | `()` / `(units)` | `number`: under `"Mixed"` tracing, how far a traced ray reaches, world units, HDRP's *Ray Length* (clamped 1–500, **default `80`**); past it the probe or sky |
 | `Graphics.GetSsrRayMinSmoothness` / `SetSsrRayMinSmoothness` | `()` / `(smoothness)` | `number`: under `"Mixed"` tracing, the smoothness a surface needs for its misses to trace a ray (clamped 0–1, **default `0.7`**, roughness 0.3; read as never below `min_smoothness`, so it keeps the value asked for when that one moves) |
+| `Graphics.GetSsrResolutionDivisor` / `SetSsrResolutionDivisor` | `()` / `(n)` | `number`: the `Custom` march runs at the frame's size over this (1 full, 2 half; clamped 1–4, **default `2`**); a near-mirror marches every pixel at any |
 | `Graphics.GetSsrStepLength` / `SetSsrStepLength` | `()` / `(units)` | `number`: the `Custom` march's step, world units (clamped 0.05–2, **default `0.375`**) |
 | `Graphics.GetSsrSteps` / `SetSsrSteps` | `()` / `(n)` | `number`: the `Custom` march's step count (clamped 1–256, **default `32`**) |
 | `Graphics.GetSsrTraceDynamicObjects` / `SetSsrTraceDynamicObjects` | `()` / `(bool)` | `bool`: whether the `Custom` quality's `"Mixed"` rays also hit rigid moving objects (**default `true`**, as at every level of the seeded presets; see *Screen-space reflections*) |
-| `Graphics.GetSsrTraceResolutionDivisor` / `SetSsrTraceResolutionDivisor` | `()` / `(n)` | `number`: the `Custom` quality's divisor of the march's resolution `"Mixed"`'s rays trace at (1 full, 2 half; clamped 1–4, **default `2`**) |
+| `Graphics.GetSsrTraceResolutionDivisor` / `SetSsrTraceResolutionDivisor` | `()` / `(n)` | `number`: the `Custom` quality's divisor of the frame's resolution `"Mixed"`'s rays trace at, whatever the march's own (1 full, 2 half; clamped 1–4, **default `2`**) |
 | `Graphics.GetSsrTracing` / `SetSsrTracing` | `()` / `(name)` | HDRP's *Tracing*: `"RayMarching"` (**default**) marches the screen alone; `"Mixed"` also traces a ray against the scene, moving objects included, where the march misses (names are case-insensitive, an unknown one raises an error listing them; see *Screen-space reflections*) |
 | `Graphics.GetSurfaceCacheActive` / `SetSurfaceCacheActive` | `()` / `(bool)` | `bool`: surface cache global illumination (**default `false`**; see *Surface cache global illumination*) |
 | `Graphics.GetSurfaceCacheIntensity` / `SetSurfaceCacheIntensity` | `()` / `(value)` | `number`: how strongly the surface cache lights a surface (clamped 0–4, **default `1`**, the light as it is kept; `0` leaves none in place of the ambient) |
@@ -723,7 +724,19 @@ the sky or a reflection probe. Its **quality** sets the march (see *Quality pres
 the seeded `Medium` preset marches 16, 32 or 64 steps at its `Low`, `Medium` and
 `High` levels, reaching at most 8, 12 or 16 m (the `Low` preset 16, 16 and 32; the
 `High` preset 32, 64 and 128, reaching 25.6 m; less where the ray crosses the screen
-fast), and `Custom` marches `steps` steps of at most `step_length` world units. No preset turns it off. The player's `ssr` option gates
+fast), and `Custom` marches `steps` steps of at most `step_length` world units. It also sets the
+march's **resolution**, `resolution_divisor`: every preset marches each pixel at `High` and one
+pixel in a 2×2 block at `Medium` and `Low`, as what a march costs is mostly its pixels (`Custom`
+takes 1 to 4). The resolve still runs at full resolution: each pixel first takes the four
+marched ones nearest it, only those on its own surface (within 2% of its distance from its
+plane, and facing its way), so no reflection bleeds across an edge; one with none on its surface
+keeps its probe or sky reflection, or its ray under `"Mixed"`, as where a march misses. A near-mirror (roughness up
+to 0.05), whose reflected detail would soften, marches every pixel at any divisor, so a view full of
+mirrors saves nothing. Under `"PBRAccumulation"` the marched pixel of a block moves each frame, in the
+same order in a replay, so the frames it keeps gather them all; under `"Approximation"` it stays put,
+and a tiny, very bright light reflected in a rough surface blinks more as the camera pans (about twice
+as much for a 5-pixel bulb in a rough metal ceiling): `High`, or a divisor of 1, is the fix there.
+A translucent's own march is not affected. No preset turns it off. The player's `ssr` option gates
 it. A new volume starts with SSR on at the `Medium` quality.
 
 Its **algorithm** (HDRP's *Algorithm*) is `"Approximation"` by default: each frame's
@@ -742,7 +755,7 @@ A reflection that moves across a still surface (a hit object moving, a light com
 settles over those ten frames. It costs two more frames of history (an `Rgba16Float`
 reflection and an `R16Float` distance each, at 1080p about 41 MB in all), the resolve's
 reads of them, inside `ssr_resolve`, and the motion vectors where nothing else drew them;
-the trace does not change.
+the trace does not change but for which pixels it marches below full resolution.
 
 Its **tracing** (HDRP's *Tracing*) is `"RayMarching"` by default: the march above,
 alone. `"Mixed"` (HDRP's *Mixed*) also traces a ray against the scene where the
@@ -808,7 +821,7 @@ camera to the hit, so the two meet without a seam;
 the volumetric fog is not in it, since its grid holds only the view's frustum and a ray
 hit is mostly outside it. A ray hit then counts as a hit of the march, with its distance, so the resolve averages
 the two alike: a reflection's edge between them has no seam. The rays trace at
-`trace_resolution_divisor` of the march's resolution (the quality's: 2 at every level
+`trace_resolution_divisor` of the frame's resolution, whatever the march's own `resolution_divisor` (the quality's: 2 at every level
 of every preset, half, as HDRP's ray-traced reflections trace unless *Full Resolution* is
 ticked; a preset's field or `Custom` sets 1), each ray shared by the pixels of its block
 on the same surface (by depth and normal), so it does not bleed across an edge. A
@@ -875,7 +888,7 @@ transparent pass reads up to eight more texels a pixel), so its levers are the o
 `ray_length`, and `trace_dynamic_objects` (off, no ray walks the moving objects).
 Tween paths: `Graphics.ssr.step_length`, `Graphics.ssr.min_smoothness`,
 `Graphics.ssr.ray_min_smoothness`, `Graphics.ssr.ray_length` (a count, as `steps` and
-`trace_resolution_divisor`, does not tween; nor do the `tracing` and `algorithm` names,
+`resolution_divisor` and `trace_resolution_divisor`, does not tween; nor do the `tracing` and `algorithm` names,
 nor the `trace_dynamic_objects` switch).
 
 <!-- effect: bloom -->
@@ -1502,9 +1515,9 @@ prepass and the upsample scales with the divisor. The frame stats report it
 (`ssao_samples`, the prepass inside `draw_calls` / `triangles`, and GPU time as
 `depth_prepass`, `ssao` and `ssao_blur`; see `Debug`). `SetSsaoActive(false)` —
 or intensity `0` — skips the occlusion, blur and upsample, and the prepass unless
-something else still needs it: SSIL, or a camera the GPU culls where depth priming
-runs, which then draws only its late set (`Lighting.md`, *GPU
-occlusion culling*).
+something else still needs it: SSIL or the surface cache, or, where depth priming runs,
+a camera the GPU culls, which then draws only its late set, or one that draws fewer
+than 32 opaque instances (`Lighting.md`, *GPU occlusion culling*).
 
 ### Quality presets
 
@@ -1512,7 +1525,7 @@ Every post effect with a cost carries a **quality** on its camera or volume (#15
 HDRP's model: `"Low"`, `"Medium"` or `"High"` take that effect's values from the
 **running quality preset**, its row for that level, and `"Custom"` takes the values
 authored beside it (SSAO's and SSIL's `samples` and `resolution_divisor`, SSR's `steps`,
-`step_length`, `trace_resolution_divisor` and `trace_dynamic_objects`, the surface cache's
+`step_length`, `resolution_divisor`, `trace_resolution_divisor` and `trace_dynamic_objects`, the surface cache's
 `patch_size`, `rings`, `rays` and `resolution_divisor`, bloom's and depth of field's `resolution_divisor`, motion blur's
 `samples`, volumetric fog's `resolution` and `slices`). A new volume and camera start at `"Medium"`, the surface
 cache at `"High"`. A preset never turns an
