@@ -3,6 +3,7 @@
 
 mod albedo;
 mod bookkeeping;
+mod cached;
 mod fog;
 mod follow;
 mod kept;

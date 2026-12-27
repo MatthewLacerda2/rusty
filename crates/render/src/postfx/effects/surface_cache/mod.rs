@@ -10,7 +10,7 @@ mod uniform;
 
 pub(crate) use level::Beside;
 pub(crate) use passes::SurfaceCachePasses;
-pub(crate) use targets::SurfaceCache;
+pub(crate) use targets::{hit_light, HitLight, SurfaceCache};
 pub(crate) use uniform::Eye;
 #[cfg(any(test, feature = "dev"))]
 pub(crate) use uniform::BOUNCES;

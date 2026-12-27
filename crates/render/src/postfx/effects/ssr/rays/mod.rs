@@ -2,6 +2,7 @@
 //! merged into its hits (`postfx/ssr_rays.wgsl`), and the translucents' rays (`transparent`).
 //! Nothing here exists under `RayMarching`; what a hit reads is `rays::shade`'s.
 
+mod cached;
 mod pass;
 mod targets;
 pub(crate) mod transparent;
@@ -29,7 +30,14 @@ pub(crate) fn hits_movers(post: PostSource, graphics: GraphicsSettings) -> bool 
 
 #[cfg(test)]
 impl crate::postfx::PostFx {
+    /// Its textures, or a group over them.
     pub(crate) fn holds_transparent_rays(&self) -> bool {
+        let groups = self.targets.get::<cached::CachedGroups>();
         self.targets.get::<transparent::TransparentRays>().is_some()
+            || groups.is_some_and(|g| g.transparent.is_held())
+    }
+
+    pub(crate) fn holds_cached_rays(&self) -> bool {
+        self.targets.get::<cached::CachedGroups>().is_some()
     }
 }

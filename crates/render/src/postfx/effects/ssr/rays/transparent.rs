@@ -3,6 +3,7 @@
 
 use super::super::record::{begin, opaque_target, pipeline_layout};
 use super::super::targets::SsrTargets;
+use super::cached::RayPass;
 use super::targets::{ray_size, RayTargets};
 use crate::draw::batch::DrawBatch;
 use crate::gpu::bind_entry as entry;
@@ -14,23 +15,20 @@ use crate::gpu::pipelines::surface::SolidPass;
 use crate::gpu::pipelines::LazyPipeline;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::gpu::DEPTH_FORMAT;
+use crate::postfx::effects::surface_cache::hit_light;
 use crate::postfx::HDR_FORMAT;
-use crate::rays::hardware::{self, RayPipeline};
-use crate::rays::Taken;
+use crate::rays::{hardware, Taken};
 use crate::scene::MaterialRecords;
 use crate::timing::GpuPass;
 use crate::{MaterialData, RenderView, Renderer};
 
-const INPUTS: u32 = 0;
-const SURFACE: u32 = 1;
-const SHADE: u32 = 2;
 const LAYERS: u32 = 3;
 /// The bound's one group.
 const RAYS: u32 = 0;
 
 pub(crate) struct TransparentRayPass {
     surface: wgpu::BindGroupLayout,
-    ray: RayPipeline,
+    ray: RayPass,
     bound: LazyPipeline,
 }
 
@@ -46,7 +44,7 @@ impl TransparentRayPass {
         });
         let file = "postfx/ssr_transparent.wgsl";
         let shader = hardware::load(device, registry, file);
-        let ray = RayPipeline::new(device, (file, &shader), [inputs, &surface, shade]);
+        let ray = RayPass::new(device, (file, &shader), [inputs, &surface, shade], 1);
         let layout = pipeline_layout(device, &[&surface]);
         let shader = ("postfx/ssr_transparent_bound.wgsl", "fs_bound");
         let bound = fullscreen(device, registry, shader, layout);
@@ -57,8 +55,9 @@ impl TransparentRayPass {
         }
     }
 
-    pub(super) fn lazy_pipelines(&self) -> [&LazyPipeline; 2] {
-        [self.ray.warmed(), &self.bound]
+    pub(super) fn lazy_pipelines(&self) -> [&LazyPipeline; 3] {
+        let [ray, cached] = self.ray.lazy_pipelines();
+        [ray, cached, &self.bound]
     }
 }
 
@@ -182,22 +181,22 @@ impl Renderer {
         let Some((divisor, [inputs, shade], tree, batches)) =
             self.transparent_ray_inputs(view, translucents, rays)
         else {
-            view.post_fx.targets.remove::<TransparentRays>();
+            view.post_fx.remove_transparent_rays();
             return 0;
         };
         let t = self.fit_transparent_rays(view, divisor);
         self.draw_transparent_surface(encoder, view, &t, &batches);
         let passes = &self.post_passes.ssr.rays.transparent;
+        let light = hit_light(view);
+        let own = [&t.surface];
+        let own = (&self.device, &passes.ray, own.as_slice());
+        let cached = (view.post_fx).cached_group(own, light, |g| &mut g.transparent);
         let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
         {
             let timed = self.gpu_timer.writes(GpuPass::SsrTransparentRays);
             let mut pass = begin(encoder, "SSR Transparent Rays", &[(&t.ray, clear)], timed);
-            pass.set_pipeline(passes.ray.get(tree.path));
-            pass.set_bind_group(INPUTS, &inputs, &[]);
-            pass.set_bind_group(SURFACE, &t.groups[0], &[]);
-            pass.set_bind_group(SHADE, &shade, &[]);
-            pass.set_bind_group(crate::rays::GROUP, &tree.group, &[]);
-            pass.draw(0..3, 0..1);
+            let bound = [&inputs, &t.groups[0], &shade];
+            (passes.ray).draw(&mut pass, bound, cached.as_ref(), &tree);
         }
         {
             let timed = self.gpu_timer.writes(GpuPass::SsrTransparentRays);

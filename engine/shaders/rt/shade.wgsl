@@ -188,7 +188,12 @@ fn shade(hit: Hit, origin: vec3<f32>, d: vec3<f32>, width: f32) -> vec3<f32> {
     }
     let o = hit_object(hit);
     let baked = baked_irradiance(o, s.luv, s.n);
-    let diffuse = diffuse_of(s) * irradiance(o, s.luv, baked, s.p, s.n);
+    return shaded(hit, record, d, s, o, baked, baked);
+}
+
+// `light` stands for `baked`.
+fn shaded(hit: Hit, record: u32, d: vec3<f32>, s: Surface, o: ObjectData, baked: vec3<f32>, light: vec3<f32>) -> vec3<f32> {
+    let diffuse = diffuse_of(s) * irradiance(o, s.luv, light, s.p, s.n);
     if (hit_stands_in(hit)) {
         return diffuse;
     }

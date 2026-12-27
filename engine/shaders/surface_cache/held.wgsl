@@ -7,9 +7,9 @@
 #import surface_cache::patch::{alive, belongs, CHAIN, Patch}
 #import surface_cache::rings::{entry_of, Key, key_in, NONE}
 
-// The patches as this frame's rays found them.
-@group(1) @binding(1) var<storage, read> before: array<Patch>;
-@group(1) @binding(2) var<storage, read> entries: array<u32>;
+// The patches as this frame's rays found them; for a reflection's, as they left them.
+@group(1) @binding(2) var<storage, read> before: array<Patch>;
+@group(1) @binding(3) var<storage, read> entries: array<u32>;
 
 // Whether a patch is found in its cell still.
 fn holds(slot: u32) -> bool {
@@ -35,11 +35,15 @@ struct Held {
 };
 
 fn held_at(ring: u32, at: vec3<f32>, n: vec3<f32>) -> Held {
-    var best = Held(0u, 0.0);
     if (ring >= cache.rings) {
-        return best;
+        return Held(0u, 0.0);
     }
-    let key = key_in(ring, at, n);
+    return held_in(key_in(ring, at, n), at, n);
+}
+
+// Of `key`'s, the one that lights `at` best.
+fn held_in(key: Key, at: vec3<f32>, n: vec3<f32>) -> Held {
+    var best = Held(0u, 0.0);
     let entry = entry_of(key);
     if (entry == NONE) {
         return best;
