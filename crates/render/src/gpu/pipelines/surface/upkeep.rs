@@ -11,6 +11,8 @@ impl SurfacePipelines {
         let dust = self.dust.iter().flat_map(|d| d.lazies());
         self.forward
             .twins()
+            // A camera of few objects primes with no effect or cull to ask for it.
+            .chain(self.primed.forward.lazies())
             .chain(prepass)
             .chain(shadow)
             .chain(dust)
