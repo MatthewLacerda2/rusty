@@ -5,6 +5,7 @@ use crate::gpu::uniforms::FogUniform;
 use glam::{Mat4, Vec3};
 
 use super::history::{Accumulate, SsrHistory, Turn};
+use super::march::{middle_pixel, Blocks, March};
 use super::pyramid::{HitPyramids, PyramidPass};
 use super::rays::{trace_and_merge, RayGroups, RayPasses, RayTargets};
 use super::record::{begin, opaque_target, pipeline_layout};
@@ -28,8 +29,8 @@ pub(crate) struct SsrParams {
     inv_view_proj: [f32; 16],
     view_proj: [f32; 16],
     pub(super) camera_pos: [f32; 4],
-    /// x: step count, y: step length (world units).
-    march: [f32; 4],
+    /// Steps, step length (world units), resolution divisor, each block's marched pixel.
+    pub(super) march: [f32; 4],
     pub(super) surface: [f32; 4],
     /// *Mixed*: the ray's smoothness, reach and divisor, and 1 when rays trace.
     pub(super) rays: [f32; 4],
@@ -49,7 +50,11 @@ impl SsrParams {
             inv_view_proj: view_proj.inverse().to_cols_array(),
             view_proj: view_proj.to_cols_array(),
             camera_pos: eye.extend(0.0).to_array(),
-            march: [m.steps as f32, m.step_length, 0.0, 0.0],
+            march: {
+                let divisor = m.resolution_divisor;
+                let pixel = middle_pixel(divisor);
+                [m.steps as f32, m.step_length, divisor as f32, pixel as f32]
+            },
             surface: {
                 let [min, width] = super::fade(min_smoothness);
                 [min, width, f32::from(u8::from(accumulate)), 0.0]
@@ -64,7 +69,7 @@ impl SsrParams {
 pub(crate) struct SsrPasses {
     pub(super) layout: wgpu::BindGroupLayout,
     pub(super) traced: wgpu::BindGroupLayout,
-    trace: LazyPipeline,
+    march: March,
     resolve: LazyPipeline,
     pub(super) accumulate: Accumulate,
     pub(super) pyramid: PyramidPass,
@@ -99,25 +104,13 @@ impl SsrPasses {
             label: Some("SSR Resolve Layout"),
             entries: &[texture_entry(0, d2), texture_entry(1, d2)],
         });
-        let trace_layout = pipeline_layout(device, &[&layout]);
         let resolve_layout = pipeline_layout(device, &[&layout, &traced]);
         let accumulate = Accumulate::new(device, &shader, [&layout, &traced]);
-        let shader2 = shader.clone();
-        let trace = LazyPipeline::new(device, move |device| {
-            let targets = [HDR_FORMAT; 2].map(|f| Some(opaque_target(f)));
-            Fullscreen {
-                label: "SSR Trace Pipeline",
-                shader: &shader,
-                layout: &trace_layout,
-                vs: "vs_fullscreen",
-                fs: "fs_trace",
-            }
-            .colour(device, &targets)
-        });
+        let march = March::new(device, registry, [&layout, &traced]);
         let resolve = LazyPipeline::new(device, move |device| {
             Fullscreen {
                 label: "SSR Resolve Pipeline",
-                shader: &shader2,
+                shader: &shader,
                 layout: &resolve_layout,
                 vs: "vs_fullscreen",
                 fs: "fs_resolve",
@@ -128,18 +121,22 @@ impl SsrPasses {
             rays: RayPasses::new(device, registry, [&layout, &traced, shade]),
             layout,
             traced,
-            trace,
+            march,
             resolve,
             accumulate,
             pyramid: PyramidPass::new(device, registry),
         }
     }
 
-    pub(crate) fn lazy_pipelines(&self) -> [&LazyPipeline; 8] {
+    pub(crate) fn lazy_pipelines(&self) -> [&LazyPipeline; 11] {
         let [ray, merge, transparent, bound] = self.rays.lazy_pipelines();
         let pyramid = self.pyramid.lazy_pipeline();
+        let [trace, blocks, gather, mirrors] = self.march.lazy_pipelines();
         [
-            &self.trace,
+            trace,
+            blocks,
+            gather,
+            mirrors,
             &self.resolve,
             &self.accumulate.pipeline,
             pyramid,
@@ -183,6 +180,7 @@ impl PostFx {
         let Some(mut params) = params.filter(|_| inputs) else {
             self.targets.remove::<SsrTargets>();
             self.targets.remove::<RayTargets>();
+            self.targets.remove::<Blocks>();
             self.targets.remove::<SsrHistory>();
             return 0;
         };
@@ -196,6 +194,7 @@ impl PostFx {
         }
         let texels = ray_targets.as_ref().map_or(0, RayTargets::texels);
         self.fit_ssr(device, passes);
+        self.fit_blocks(device, &passes.traced, params.divisor());
         let velocity = self.motion.target_view().expect("checked above").clone();
         let [weight, applied] = surface::views(self).expect("checked above");
         let inputs = [velocity, weight.clone(), applied.clone()];
@@ -207,6 +206,7 @@ impl PostFx {
         let group = t.group(device, passes, inputs).clone();
         let t = self.targets.get::<SsrTargets>().expect("fitted above");
         let history = self.targets.get::<SsrHistory>().map(|h| h.turn(cut));
+        let blocks = self.targets.get::<Blocks>();
 
         let encoder = commands.encoder();
         let extent = self.scene_hdr.texture.size();
@@ -216,7 +216,7 @@ impl PostFx {
         trace_and_resolve(
             encoder,
             passes,
-            (&group, rays),
+            (&group, blocks, rays),
             (&t.traced, &t.resolve),
             (&self.scene_hdr.view, history),
             timer,
@@ -235,29 +235,26 @@ pub(crate) struct Rays {
     pub params: [f32; 4],
 }
 
+type Inputs<'a> = (
+    &'a wgpu::BindGroup,
+    Option<&'a Blocks>,
+    Option<(&'a Rays, &'a RayTargets)>,
+);
+
 fn trace_and_resolve(
     encoder: &mut wgpu::CommandEncoder,
     passes: &SsrPasses,
-    (group, rays): (&wgpu::BindGroup, Option<(&Rays, &RayTargets)>),
+    (group, blocks, rays): Inputs,
     (pyramids, traced): (&HitPyramids, &wgpu::BindGroup),
     (scene, history): (&wgpu::TextureView, Option<Turn>),
     timer: &GpuTimer,
 ) {
-    {
-        // Cleared: a pixel that takes no SSR is discarded, so it traced nothing.
-        let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
-        // Under *Mixed* the march writes its own targets, which the merge folds into the tops.
-        let [hits, spread] = match rays {
-            Some((_, t)) => [&t.march[0], &t.march[1]],
-            None => pyramids.tops(),
-        };
-        let targets = [(hits, clear), (spread, clear)];
-        let timed = timer.writes(GpuPass::Ssr);
-        let mut pass = begin(encoder, "SSR Trace", &targets, timed);
-        pass.set_pipeline(passes.trace.get());
-        pass.set_bind_group(INPUTS, group, &[]);
-        pass.draw(0..3, 0..1);
-    }
+    // Under *Mixed* the march writes its own targets, which the merge folds into the tops.
+    let hits = match rays {
+        Some((_, t)) => [&t.march[0], &t.march[1]],
+        None => pyramids.tops(),
+    };
+    passes.march.record(encoder, (group, blocks), hits, timer);
     if let Some((r, t)) = rays {
         let groups = RayGroups {
             inputs: group,

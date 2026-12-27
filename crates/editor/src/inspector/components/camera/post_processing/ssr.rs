@@ -50,6 +50,9 @@ fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32, vc: &PostProce
     let row = ("    Step Length:", knob(ssr::EFFECT.knobs, "step_length"));
     let range = Ssr::MIN_STEP_LENGTH..=Ssr::MAX_STEP_LENGTH;
     knob_row(ui, (&mut *world, id), row, vc, range);
+    let (divisor, range) = (vc.ssr.resolution_divisor, 1..=MAX_RESOLUTION_DIVISOR);
+    let (label, set) = ("    Resolution Divisor:", ssr::set_resolution_divisor);
+    count_row(ui, (&mut *world, id), label, divisor, range, set);
     if vc.ssr.tracing == SsrTracing::Mixed {
         mixed_custom_rows(ui, world, id, vc);
     }

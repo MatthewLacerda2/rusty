@@ -1,5 +1,5 @@
 // SSR's frame: its uniform, its group-0 inputs and the view helpers every SSR pass reads
-// (`postfx/ssr.wgsl`'s march and resolve, `postfx/ssr_rays.wgsl`'s rays).
+// (`postfx/ssr_trace.wgsl`'s march, `postfx/ssr.wgsl`'s resolve, `postfx/ssr_rays.wgsl`'s rays).
 
 #define_import_path postfx::ssr_view
 
@@ -14,7 +14,7 @@ struct SsrParams {
     camera_pos: vec4<f32>,
     march: vec4<f32>,
     surface: vec4<f32>,
-    // *Mixed*: x the smoothness a ray needs, y its reach (world units), z the trace's
+    // *Mixed*: x the smoothness a ray needs, y its reach (world units), z their
     // resolution divisor, w 1 when rays trace.
     rays: vec4<f32>,
     // *PBR Accumulation*: xyz the frame before's camera, w 1 when its reflection is kept.

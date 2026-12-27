@@ -33,6 +33,8 @@ fn each_level_marches_more_steps_and_reaches_further() {
                 |m: rusty_core::settings::quality::SsrQuality| m.steps as f32 * m.step_length;
             assert!(reach(lo) <= reach(hi), "{}: {lo:?} vs {hi:?}", preset.name);
         }
+        let divisors = levels.map(|m| m.resolution_divisor);
+        assert_eq!(divisors, [2, 2, 1], "{}", preset.name);
     }
 }
 
@@ -46,6 +48,14 @@ fn custom_marches_as_authored() {
     };
     let m = march(&ssr, GraphicsSettings::default());
     assert_eq!((m.steps, m.step_length), (40, 0.3));
+    for (authored, runs) in [(0, 1), (3, 3), (9, 4)] {
+        let ssr = Ssr {
+            resolution_divisor: authored,
+            ..ssr.clone()
+        };
+        let m = march(&ssr, GraphicsSettings::default());
+        assert_eq!(m.resolution_divisor, runs, "held to 1..=4");
+    }
 }
 
 #[test]
