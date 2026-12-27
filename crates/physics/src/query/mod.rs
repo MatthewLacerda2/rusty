@@ -140,7 +140,7 @@ impl PhysicsWorld {
         hits.into_iter().find(|h| h.distance > 1e-3)
     }
 
-    /// Metres to the nearest solid on `from → to`; one it starts inside is looked past.
+    /// Metres to the nearest solid on `from → to`; one it starts inside (0) is looked past.
     pub fn segment_hit(&self, from: Vec3, to: Vec3, accept: impl Fn(u32) -> bool) -> Option<f32> {
         let delta = to - from;
         let length = delta.length();
@@ -156,7 +156,7 @@ impl PhysicsWorld {
             .queries(filter)
             .intersect_ray(ray, length, true)
             .map(|(_, _, hit)| hit.time_of_impact)
-            .filter(|&toi| toi > 1e-3)
+            .filter(|&toi| toi > 0.0)
             .min_by(f32::total_cmp);
         nearest
     }

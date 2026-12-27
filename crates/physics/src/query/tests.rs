@@ -69,6 +69,10 @@ fn a_segment_is_blocked_only_by_a_solid_on_it() {
         None,
         "no length"
     );
+    // The wall's near face is at x = 4.5: from a hair outside it blocks, from inside not.
+    let hair = physics.segment_hit(to(4.4995), to(8.0), any);
+    assert!(hair.is_some_and(|d| d < 1e-3), "{hair:?}");
+    assert_eq!(physics.segment_hit(to(5.0), to(8.0), any), None, "inside");
 }
 
 const DT: f32 = 1.0 / 60.0;

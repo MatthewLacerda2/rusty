@@ -93,6 +93,16 @@ fn an_impact_on_the_face_of_a_wall_is_not_muffled_by_that_wall() {
 }
 
 #[test]
+fn an_impact_far_along_a_wall_is_not_muffled_by_that_wall() {
+    // (metres the ear is off the face, metres along the wall)
+    for (off, along) in [(0.5, 15.0), (0.4, 12.0), (1.0, 30.0)] {
+        let ear = Vec3::new(0.0, 0.0, 0.3 - off);
+        let info = heard(ear, Vec3::new(along, 0.0, 0.3), 0.0);
+        assert_eq!(info.occlusion, 0.0, "{off} off, {along} along: {info:?}");
+    }
+}
+
+#[test]
 fn a_source_in_plain_sight_beside_a_wall_is_clear() {
     let info = heard(Vec3::new(0.0, 0.0, -1.7), Vec3::new(1.0, 0.0, 0.1), 0.0);
     assert_eq!(info.occlusion, 0.0, "{info:?}");
