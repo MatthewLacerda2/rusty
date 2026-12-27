@@ -60,13 +60,15 @@ fn gpu_equal_records_under_their_own_names_draw_as_one_material() {
     colour(&mut scene, "p5", [0.9, 0.1, 0.1]);
     let c = checked(&mut r, &pair, &scene, "p5 red");
     assert_eq!(c.render_extracted, 0, "a colour edit derives nothing");
-    assert_eq!(c.draw_calls, base.draw_calls + 1, "p5 draws apart");
+    // In the forward pass, and in the prepass that primes so few.
+    let apart = 1 + base.primed_passes;
+    assert_eq!(c.draw_calls, base.draw_calls + apart, "p5 draws apart");
     colour(&mut scene, "p5", GREY);
     let c = checked(&mut r, &pair, &scene, "p5 grey again");
     assert_eq!((c.render_extracted, c.draw_calls), (0, base.draw_calls));
     colour(&mut scene, "p0", [0.1, 0.1, 0.9]);
     let c = checked(&mut r, &pair, &scene, "p0 blue");
-    assert_eq!(c.draw_calls, base.draw_calls + 1);
+    assert_eq!(c.draw_calls, base.draw_calls + apart);
     colour(&mut scene, "p0", GREY);
     assert_eq!(
         checked(&mut r, &pair, &scene, "p0 back").draw_calls,

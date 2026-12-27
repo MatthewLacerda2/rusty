@@ -5,7 +5,8 @@ use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_scene::create::{create_entity, create_live_light, Primitive};
 use rusty_scene::{Camera, Scene};
 
-/// Pinned as measured on lavapipe: one call more shows, one fewer is a fix to re-pin.
+/// Pinned as measured on lavapipe but for the prepass that primes so few objects
+/// ([`with_prepass`]): one call more shows, one fewer is a fix to re-pin.
 const STILL: OpCounts = OpCounts {
     render_passes: 7,
     compute_passes: 0,
@@ -19,7 +20,7 @@ const STILL: OpCounts = OpCounts {
 };
 
 /// [`STILL`] with the GPU cull on, unprimed; lavapipe primes, so it measures one more
-/// render pass ([`late_prepass`]).
+/// render pass ([`with_prepass`]).
 const STILL_CULLING: OpCounts = OpCounts {
     render_passes: 8,
     compute_passes: 2,
@@ -39,7 +40,7 @@ const STILL_CULLING_TIMED: OpCounts = OpCounts {
     ..STILL_CULLING
 };
 
-fn late_prepass(renderer: &Renderer, want: OpCounts) -> OpCounts {
+fn with_prepass(renderer: &Renderer, want: OpCounts) -> OpCounts {
     let primes = renderer.depth_priming && renderer.priming_recommended;
     OpCounts {
         render_passes: want.render_passes + u32::from(primes),
@@ -85,7 +86,8 @@ fn gpu_a_still_frame_makes_the_calls_the_one_before_made() {
     };
     let scene = still_scene();
     let (counts, tested) = frames(&mut renderer, &scene, 4);
-    assert_eq!(counts[1..], [STILL; 3], "every still frame: {counts:#?}");
+    let want = with_prepass(&renderer, STILL);
+    assert_eq!(counts[1..], [want; 3], "every still frame: {counts:#?}");
     assert_eq!(tested, 0, "a seeded preset runs no Hi-Z stage");
     assert!(counts[0].bind_groups_created > STILL.bind_groups_created);
 }
@@ -99,7 +101,7 @@ fn gpu_a_still_frame_with_the_gpu_cull_on_makes_its_stage_s_calls() {
         renderer.gpu_timer.split_override.set(Some(timed));
         let scene = still_scene();
         let (counts, tested) = frames(&mut renderer, &scene, 4);
-        let want = late_prepass(&renderer, want);
+        let want = with_prepass(&renderer, want);
         assert_eq!(counts[1..], [want; 3], "timed {timed}: {counts:#?}");
         let late = renderer.frame_counters.hiz_late;
         assert_eq!(
@@ -124,7 +126,8 @@ fn gpu_each_flush_shape_adds_its_submits() {
     ] {
         renderer.switches.set_flushes(flushes);
         let (counts, _) = frames(&mut renderer, &scene, 2);
-        let want = OpCounts { submits, ..STILL };
+        let still = with_prepass(&renderer, STILL);
+        let want = OpCounts { submits, ..still };
         assert_eq!(counts[1], want, "{flushes}: only the submits move");
     }
 }
