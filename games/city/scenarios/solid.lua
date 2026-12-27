@@ -44,11 +44,15 @@ for _, key in ipairs(order) do
         if not (hit and b.ids[id]) then open[#open + 1] = string.format("%s open at %.1f m", key, h) end
     end
     local hit, id, _, _, py = Physics.Raycast(b.x, 500, b.z, 0, -1, 0)
-    if not (hit and b.ids[id] and py > b.y + top - 1) then
+    -- A setback's roof steps down from its crown, so the middle may sit well under the top.
+    if not (hit and b.ids[id] and py > b.y + 0.75 * top) then
         open[#open + 1] = string.format("%s: a ray from above lands at %s, under its %.1f m roof",
             key, hit and string.format("%.1f m", py - b.y) or "nothing", top)
     end
 end
+
+local awning = Scene.FindEntityByName("Awning")
+Harness.Expect(awning and Material.GetRenderFace(awning) == "Both", "an awning draws both faces")
 
 Harness.Log("kit buildings checked: " .. #order)
 for _, family in ipairs({ "brownstone", "tenement", "storefront", "glass", "deco" }) do

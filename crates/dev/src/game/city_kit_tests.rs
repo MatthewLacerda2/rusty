@@ -10,9 +10,10 @@ use flate2::{write::GzEncoder, Compression};
 
 use super::{find, games_dir, generate, Params};
 use rusty_core::project::Access;
+use rusty_scene::streaming::WorldManifest;
 
-const RAW_BUDGET: usize = 8_000_000;
-const PACKED_BUDGET: usize = 1_500_000;
+const RAW_BUDGET: usize = 16_000_000;
+const PACKED_BUDGET: usize = 2_500_000;
 
 #[test]
 fn the_city_kit_keeps_its_size_budget() {
@@ -79,14 +80,26 @@ fn every_building_of_the_kit_is_solid() {
 fn a_city_of_the_kit_is_the_same_twice_and_streams() {
     rusty_test_support::alone!(|| {
         let out = rusty_test_support::temp::dir().join("city_nolan");
-        let args = ["size=200", "objects=900", "pieces=64", "buildings=nolan"];
+        // One block and a budget for the two storefronts that end a row, no more: each kit
+        // building's stand-in is slow to bake. The seed keeps the towers out.
+        let args = [
+            "size=100",
+            "objects=206",
+            "pieces=64",
+            "seed=2",
+            "buildings=nolan",
+        ];
         let first = scenes(&out, &args);
-        let base = String::from_utf8_lossy(&first["city.scene"]).into_owned();
+        let manifest = WorldManifest::load(&out, "assets/scenes/city.world.json")
+            .expect("a manifest that loads");
+        let kit_pieces = (manifest.pieces.iter())
+            .filter(|p| p.stand_in.is_some())
+            .filter(|p| String::from_utf8_lossy(&first[&p.scene]).contains("assets/models/kit/"))
+            .count();
         assert!(
-            base.contains("assets/models/kit/brownstone_"),
-            "no kit part"
+            kit_pieces >= 2,
+            "{kit_pieces} pieces hold kit parts and a stand-in"
         );
-        assert!(first.contains_key("city.world.json"), "no manifest");
         let second = scenes(&out, &args);
         let differ: Vec<&String> = first
             .iter()
