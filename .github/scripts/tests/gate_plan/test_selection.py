@@ -37,6 +37,13 @@ class Selection(unittest.TestCase):
         p = plan(".cargo/mutants.toml")
         self.assertEqual((p.fallback, p.crates, p.clippy), (None, [], False))
 
+    def test_the_root_gitignore_runs_quick_gates_alone(self):
+        self.assertIsNone(plan(".gitignore").fallback)
+        self.assertEqual(steps(".gitignore"), QUICK)
+
+    def test_a_rust_file_beside_the_gitignore_keeps_its_steps(self):
+        self.assertEqual(steps(".gitignore", "crates/time/src/clock.rs"), steps("crates/time/src/clock.rs"))
+
     def test_a_tools_lint_change_runs_its_clippy_not_the_workspaces(self):
         p = plan("tools/lint/src/main.rs")
         self.assertTrue(p.lint_clippy)

@@ -34,6 +34,8 @@ not authoring tooling that calls an external service.
   namespace), `ui.md` (in-game UI), `mcp.md` (the `session-mcp` bridge) and
   `game-agent.md` (the guide it serves a game project).
 - **auxmd.md** *(gitignored)* — the operator's scratchpad; read it if pointed there.
+- **local-games.md** *(gitignored)* — the rusty games on this computer: path, engine version,
+  what each leans on. `project.rusty` is the truth for the version; update a game, update its row.
 - **Nested CLAUDE.md files** carry one area's rules and load only when you read files
   there: `.github/scripts/CLAUDE.md` (merge and batch tooling), `tools/lint/CLAUDE.md`,
   `crates/render/src/CLAUDE.md` (with `engine/shaders/`), `crates/snyder/src/CLAUDE.md`

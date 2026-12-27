@@ -1,5 +1,7 @@
 //! What the opaque pass takes from the cache: a white room the sun enters through one window.
 
+mod mapped;
+
 use super::*;
 use crate::test_gpu::ssil::{H, W};
 use rusty_components::MaterialComponent;

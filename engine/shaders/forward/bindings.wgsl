@@ -355,6 +355,6 @@ var<storage, read> shadow_tiles: array<ShadowTile>;
 var t_opaque: texture_2d<f32>;
 @group(2) @binding(7)
 var s_opaque: sampler;
-// Or the surface cache's (`camera.ssil.y`).
+// Or the cache's light and way.
 @group(2) @binding(8)
 var t_ssr_rays: texture_2d_array<f32>;

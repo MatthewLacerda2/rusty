@@ -510,8 +510,10 @@ patch's rays meet it.
 At half resolution (the level's) each pixel then gathers the patches around it, which is blurred and brought up to
 full size, each surface keeping its own light up to the edge where it meets another; one too thin to
 hold a half-resolution pixel takes what is nearest in depth, and among parts packed as close as pipes or seats
-far off, the light of whatever there faces the camera. The light follows the geometry's
-normal, not a normal map's. **It falls back to the probes or the ambient, never to black**, where no
+far off, the light of whatever there faces the camera. **The light follows a normal map** (and
+a detail map's or a decal's bend), as a directional lightmap's does: the cache keeps which way it mostly comes from,
+and the relief that leans to it is brighter, up to twice, the rest dimmer. A surface with none, and SSIL's part, take the
+geometry's normal. **It falls back to the probes or the ambient, never to black**, where no
 patch is held yet: on the first frame, after a cut, a resize or a turn, settling over the next ten or
 so frames, and past the last ring. A patch missing or new in one ring shows the next ring's light until it settles.
 
@@ -549,9 +551,9 @@ next ring, then to the probes or the ambient.
 
 | level | `patch_size` | `rings` | `rays` | `resolution_divisor` | pool | patches and rays a frame down a `city` street | held at 1080p |
 |---|---|---|---|---|---|---|---|
-| `Low` | 1 m | 3 | 4 | 3 | 6,144 | 6,144 and 21,000 | 66 MB |
-| `Medium` | 0.5 m | 4 | 4 | 2 | 16,384 | 16,384 and 36,000 | 93 MB |
-| `High` | 0.25 m | 5 | 6 | 2 | 20,480 | 20,480 and 57,000 | 109 MB |
+| `Low` | 1 m | 3 | 4 | 3 | 6,144 | 6,144 and 21,000 | 86 MB |
+| `Medium` | 0.5 m | 4 | 4 | 2 | 16,384 | 16,384 and 36,000 | 118 MB |
+| `High` | 0.25 m | 5 | 6 | 2 | 20,480 | 20,480 and 57,000 | 134 MB |
 
 All three reach 120 m: `Low` leaves out the ring of the smallest patches, so light by a corner or a
 small thing is softer, and `High` adds one of smaller. Walking the streamed full-size `city`
@@ -580,7 +582,7 @@ fallback**: `Harness.Screenshot`'s `settle` draws the frames it needs (120 is pl
 
 It runs for the screen's base camera alone: a render texture's camera and a bake hold none.
 Where the scene's ray-traced tree is too big for the GPU it stays off, said once on the
-console. On, it holds about 93 MB at 1080p at `Medium`, beside the ray-traced tree and the hit maps it shares
+console. On, it holds about 118 MB at 1080p at `Medium`, beside the ray-traced tree and the hit maps it shares
 with SSR's *Mixed* tracing (`Debug.Stats().surface_cache_bytes`), and draws the depth prepass
 where SSAO, SSIL or occlusion culling had not, the stand-ins in view in it, each drawn once more; off, nothing of it exists.
 Its GPU time is `gpu_passes` `surface_cache`, `surface_cache_rays` and `surface_cache_screen`: 0.18, 0.63 and
