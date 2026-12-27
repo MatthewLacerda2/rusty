@@ -22,7 +22,7 @@ pub(super) fn committed(model: &str, scratch: &str) -> String {
 
 pub(super) fn named(scene: &Scene, name: &str) -> u32 {
     let is = |&&id: &&u32| scene.world.name(id).is_some_and(|n| *n == name);
-    let found = scene.world.ids().into_iter().find(is);
+    let found = scene.world.ids().iter().find(is);
     *found.unwrap_or_else(|| panic!("no entity {name}"))
 }
 
