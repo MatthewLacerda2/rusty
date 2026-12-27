@@ -1,4 +1,5 @@
 mod depth;
+mod dust;
 mod emit;
 mod meta;
 mod postfx;
@@ -16,6 +17,7 @@ use super::recipe::{PassKind, ShaderRecipe};
 use super::textures;
 
 pub use depth::{CUT_PREPASS, CUT_SHADOW};
+pub use dust::DUST_FRAGMENT;
 pub use meta::{META_FRAGMENT, META_VERTEX};
 
 /// `shader.wgsl`'s last line of `surface_color`, character for character: it fogs and
@@ -87,13 +89,18 @@ fn assemble_surface(
         }
     }
     additions.push_str(meta::EYE);
+    additions.push_str(dust::state(resolved));
     emit_params(&mut additions, resolved, layout);
     emit_helpers(&mut additions, resolved);
 
-    let folded = chain(resolved, "lighting_color", layout, Stage::Color);
+    let mut folded = chain(resolved, "lighting_color", layout, Stage::Color);
     let mut new_return = String::from(FACED_IN);
     for fold in reflection_folds(resolved, layout) {
         let _ = write!(new_return, "{fold}\n        ");
+    }
+    if let Some(kept) = dust::kept(resolved, &folded) {
+        new_return.push_str(&kept);
+        folded = "authored".to_owned();
     }
     new_return.push_str(&SURFACE_RETURN.replace("lighting_color", &folded));
     new_return.push_str("\n    }");
@@ -112,9 +119,13 @@ fn assemble_surface(
     let (imports, body) = hoist_imports(&body);
     let depth = depth::entry_points(resolved, layout);
     let baked = meta::entry_points(resolved, layout);
-    let import = meta::IMPORT;
+    let dust = dust::entry_point(resolved, layout);
+    let import = match dust.is_empty() {
+        true => meta::IMPORT.to_owned(),
+        false => format!("{}#import forward::dust\n", meta::IMPORT),
+    };
     Ok(format!(
-        "{header}{imports}{import}{additions}\n{body}{depth}{baked}"
+        "{header}{imports}{import}{additions}\n{body}{depth}{baked}{dust}"
     ))
 }
 

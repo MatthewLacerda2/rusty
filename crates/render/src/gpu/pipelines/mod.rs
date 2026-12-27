@@ -88,10 +88,10 @@ pub(crate) fn surface_pipelines(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,
     format: wgpu::TextureFormat,
-    [layout, shadow_layout]: [&wgpu::PipelineLayout; 2],
-    cut: bool,
-    counted: bool,
+    [layout, shadow_layout, dust_layout]: [&wgpu::PipelineLayout; 3],
+    [cut, counted, dusts]: [bool; 3],
 ) -> surface::SurfacePipelines {
+    use crate::passes::particles::gpu::dust::dust_pipelines;
     use crate::passes::shadows::{depth_pipeline, lazy_depth_pipeline};
     use rusty_shadergen::assemble::{CUT_PREPASS, CUT_SHADOW};
     let shadow = |facing| depth_pipeline(device, shader, shadow_layout, Some(CUT_SHADOW), facing);
@@ -110,6 +110,7 @@ pub(crate) fn surface_pipelines(
             set.faced(ssr_surface_spec()),
         ),
         depth_postpass: DepthPostpassPipelines::new(device, shader, layout),
+        dust: dusts.then(|| dust_pipelines(device, shader, dust_layout)),
         overdraw: counted.then(|| crate::passes::overdraw::Counting::new(device, shader, layout)),
         cut: cut.then(|| surface::CutPipelines {
             prepass: prepass_set(device, shader, layout, CUT_PREPASS),

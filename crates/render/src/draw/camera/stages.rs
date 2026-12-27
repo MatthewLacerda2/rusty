@@ -100,6 +100,10 @@ pub(super) fn ssil_source(r: &mut Renderer, view: &mut RenderView, ctx: &mut Cam
     }
 }
 
+pub(super) fn dissolve_births(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
+    r.spawn_dust(view, ctx);
+}
+
 pub(super) fn surface_cache(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     r.finish_surface_cache(view, ctx);
 }

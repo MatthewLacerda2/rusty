@@ -78,6 +78,7 @@ impl Renderer {
                     },
                     depth: view_depth(p.position, cam.position, cam.forward()),
                     outline: false,
+                    dust: None,
                 };
                 match glass {
                     Some(priority) => {

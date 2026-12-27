@@ -174,7 +174,7 @@ pub fn reflection_folds(instances: &[Instance], layout: &ParamLayout) -> Vec<Str
         .collect()
 }
 
-fn args(block: &Block, index: usize, layout: &ParamLayout) -> String {
+pub fn args(block: &Block, index: usize, layout: &ParamLayout) -> String {
     block
         .params
         .iter()

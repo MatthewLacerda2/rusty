@@ -50,6 +50,14 @@ pub(super) fn forget_surface(p: &mut ParticleEmitterComponent) {
     p.runtime.surface_warned = false;
 }
 
+/// The renderer fills a `Dissolve` emitter's slots and the sim any other's, so neither may
+/// find the other's particles there.
+pub(super) fn reshaped(p: &mut ParticleEmitterComponent, dissolved: bool) {
+    if p.on_gpu() && p.dissolves() != dissolved {
+        p.clear_particles();
+    }
+}
+
 pub fn draft(live: &ParticleEmitterComponent) -> ParticleEmitterComponent {
     live.config()
 }
@@ -61,11 +69,13 @@ pub fn commit(live: &mut ParticleEmitterComponent, mut draft: ParticleEmitterCom
     draft.runtime = std::mem::take(&mut live.runtime);
     let was = live.simulation;
     // `set_shape` ran on the draft, whose runtime is not the one kept.
-    let reshaped = draft.shape != live.shape;
+    let another = draft.shape != live.shape;
+    let dissolved = live.dissolves();
     *live = draft;
-    if reshaped {
+    if another {
         forget_surface(live);
     }
+    reshaped(live, dissolved);
     retarget(live, simulation, space);
     warn_switch(was, live);
 }
@@ -81,7 +91,8 @@ pub(super) enum Dishonoured {
 }
 
 impl Dishonoured {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
+        Self::SubEmitter(SubEmitTrigger::Birth),
         Self::SubEmitter(SubEmitTrigger::Death),
         Self::SubEmitter(SubEmitTrigger::Collision),
         Self::Mesh,
@@ -99,7 +110,7 @@ impl Dishonoured {
                 .lights
                 .enabled
                 .then(|| "particle lights are not placed on the GPU: it lights nothing".into()),
-            Self::SubEmitter(SubEmitTrigger::Birth) => None,
+            Self::SubEmitter(SubEmitTrigger::Birth) if !p.dissolves() => None,
             Self::SubEmitter(trigger) => p
                 .sub_emitters
                 .get(trigger)

@@ -19,6 +19,10 @@ enum Target {
 impl Scene {
     /// Read the target in the pose it has now, so after the animation step for this tick's.
     pub fn birth_source(&mut self, id: u32) -> BirthSource {
+        if self.world.particles(id).is_some_and(|p| p.dissolves()) {
+            self.warn_cpu_dissolve(id);
+            return BirthSource::Gone;
+        }
         let Some((target, external, held)) = self.world.particles(id).and_then(|p| match p.shape {
             EmitShape::Mesh { target, external } => {
                 Some((target, external, p.runtime.surface.clone()))
@@ -60,6 +64,15 @@ impl Scene {
             }
         }
         source
+    }
+
+    fn warn_cpu_dissolve(&mut self, id: u32) {
+        let told =
+            (self.world.particles(id)).is_none_or(|p| p.on_gpu() || p.runtime.surface_warned);
+        if let Some(mut p) = self.world.particles_mut(id).filter(|_| !told) {
+            p.runtime.surface_warned = true;
+            log::warn!("[Particles] entity {id}: Dissolve shape: a Cpu emitter emits nothing: set simulation to \"Gpu\"");
+        }
     }
 
     fn surface_of(&self, id: u32, held: Option<&std::sync::Arc<AreaTable>>) -> Target {

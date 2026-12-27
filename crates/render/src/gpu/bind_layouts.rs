@@ -189,43 +189,32 @@ pub(crate) fn create_shadow_bind_group(
     device.counted_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("Main Shadow Bind Group"),
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniform.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::TextureView(&shadows.active_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::Sampler(&shadows.sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 3,
-                resource: wgpu::BindingResource::TextureView(ao),
-            },
-            wgpu::BindGroupEntry {
-                binding: 4,
-                resource: wgpu::BindingResource::TextureView(&shadows.atlas.view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 5,
-                resource: shadows.atlas.tiles.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 6,
-                resource: wgpu::BindingResource::TextureView(opaque.texture),
-            },
-            wgpu::BindGroupEntry {
-                binding: 7,
-                resource: wgpu::BindingResource::Sampler(opaque.sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 8,
-                resource: wgpu::BindingResource::TextureView(opaque.rays),
-            },
-        ],
+        entries: &shadow_group_entries(uniform, shadows, ao, opaque),
+    })
+}
+
+/// [`shadow_entries`]' resources.
+pub(crate) fn shadow_group_entries<'a>(
+    uniform: &'a wgpu::Buffer,
+    shadows: &'a crate::passes::shadows::ShadowRenderer,
+    ao: &'a wgpu::TextureView,
+    opaque: OpaqueViews<'a>,
+) -> [wgpu::BindGroupEntry<'a>; 9] {
+    use wgpu::BindingResource::{Sampler, TextureView};
+    let mut binding = 0..;
+    [
+        uniform.as_entire_binding(),
+        TextureView(&shadows.active_view),
+        Sampler(&shadows.sampler),
+        TextureView(ao),
+        TextureView(&shadows.atlas.view),
+        shadows.atlas.tiles.as_entire_binding(),
+        TextureView(opaque.texture),
+        Sampler(opaque.sampler),
+        TextureView(opaque.rays),
+    ]
+    .map(|resource| wgpu::BindGroupEntry {
+        binding: binding.next().expect("endless"),
+        resource,
     })
 }
