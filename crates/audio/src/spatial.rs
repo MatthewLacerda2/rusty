@@ -19,6 +19,11 @@ impl Listener {
     }
 }
 
+/// Metres from the listener within which pan fades to centre (Unreal's *Non-Spatialized
+/// Radius*): about a head and a sprinting player's step, so a shot fired at the eye,
+/// resolved against the previous frame's listener, does not swap speakers on a turn.
+pub const NEAR_FIELD_RADIUS: f32 = 0.5;
+
 /// Linear distance rolloff in `[0, 1]`: flat `1.0` out to `initial`, a linear ramp
 /// down across `initial → final`, then `0.0` beyond. A non-positive band
 /// (`final <= initial`) degenerates to a hard cutoff at `initial`.
@@ -55,7 +60,7 @@ pub fn resolve(
     let pan = match to_source.try_normalize() {
         None => 0.0,
         Some(dir) => listener.right.dot(dir).clamp(-1.0, 1.0),
-    };
+    } * (distance / NEAR_FIELD_RADIUS).min(1.0);
 
     let gain = volume + (spatial_gain - volume) * blend;
     let pan = pan * blend;

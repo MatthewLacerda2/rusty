@@ -56,7 +56,7 @@ pub(super) fn on_wall(z: f32) -> Vec3 {
 /// What the opaque pass takes, by pixel: the light times its share, and the share.
 pub(super) fn read(r: &Renderer, view: &RenderView) -> Vec<[f32; 4]> {
     let cache = view.post_fx.targets.get::<SurfaceCache>().expect("runs");
-    let full = &cache.sized.value().expect("drawn").screen.full.texture;
+    let full = &cache.sized.value().expect("drawn").screen.full;
     let bytes = read_texture_bytes(&r.device, &r.queue, full, (W, H), 8);
     let half = |t: &[u8], at| f16_to_f32(u16::from_le_bytes([t[at], t[at + 1]]));
     let texel = |t: &[u8]| [0, 2, 4, 6].map(|at| half(t, at));
