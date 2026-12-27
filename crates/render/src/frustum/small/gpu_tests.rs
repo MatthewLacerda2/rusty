@@ -74,7 +74,9 @@ fn gpu_a_prop_past_its_distance_draws_in_no_pass() {
             "the frustum tests them still"
         );
         assert!(near.shadow_size_culled >= 2, "{near:?}");
-        let box_tris = 12 * u64::from(near.shadow_size_culled + 2);
+        // The forward pass, and the prepass that primes a camera of so few.
+        let camera = 2 * (1 + near.primed_passes);
+        let box_tris = 12 * u64::from(near.shadow_size_culled + camera);
         assert_eq!(
             near.triangles,
             all.triangles - box_tris,

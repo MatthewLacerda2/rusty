@@ -84,8 +84,8 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   batch is never culled. `Renderer::hiz_culls` says which camera culls (the preset's
   `gpu_occlusion_culling`, the camera's flag, no capture); under `Auto`, `Renderer::plan_cull` decides before the solids are gathered, from last frame's triangles and a cull's counts (how many it saves, and what share) read a fixed number of frames later (`passes::hiz::auto`: a new input is a count, never a time). Under `On` the stage skips one testing fewer
   than `passes::hiz::MIN_INSTANCES` objects and drawing no batch by cluster
-  (`Renderer::hiz_draws_enough`), leaving it drawn as with the flag off but still primed
-  (`SolidResources::floored`: a prepass of its few batches under the forward pass); an object is
+  (`Renderer::hiz_draws_enough`), leaving it drawn as with the flag off. Whatever the setting, a camera drawing fewer opaque instances than
+  that is primed (`SolidResources::floored`: a prepass of its few batches), but in a static capture. An object is
   tested only when `camera_solids` lists it in `CameraSolids::tested`, so a new kind of instance
   (a particle, a ringed object) stays drawn. A material whose vertices move past the mesh's
   bounds (`RenderObject::moving`) is never listed (`scene/draw/mod.rs`, `hiz_testable`);
