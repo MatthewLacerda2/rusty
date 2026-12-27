@@ -296,6 +296,7 @@ each kind's passes summed, under names that never change so two reports diff:
 | `gpu_passes` key | What it covers |
 |---|---|
 | `realtime_probes` | realtime reflection probe updates: the face renders, every pass of each, and the prefilter. Absent on a frame that did no probe work |
+| `particle_sort` | the sort of `Gpu` `"Alpha"` emitters' particles, a compute pass per camera that draws any |
 | `sky_reflection` | the sky's reflection cube (#1553): the capture and GGX prefilter of the panorama or the procedural sky, on the frames the sky changed (counted in `sky_reflection_bakes`) |
 | `shadows` | the sun's cascades (static bake + dynamic casters) and the point/spot shadow atlas |
 | `occlusion` | GPU occlusion culling (#1963), each culling camera's whole `occlusion` stage: the select of last frame's visible set, its depth-only draw (phase one), the Hi-Z depth pyramid, the bounds test, the compaction, the per-cluster cull and grass's clump cull (which runs on any camera with grass in view, culling or not), each part its own pass and timestamp pair, summed here. All of it goes out in one submit with no readback inside, so it is the stage's GPU work, not its wall time; a gap between two parts (an encoder command) is in `gpu_other_ms`. No key holds a part: the bench reports them as `gpu.occlusion.<part>` (`docs/testing.md`, *Benchmark: `make bench`*) |

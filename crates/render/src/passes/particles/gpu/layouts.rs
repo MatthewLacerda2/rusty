@@ -6,18 +6,29 @@ pub(super) fn groups_of(
     device: &wgpu::Device,
     layouts: (&wgpu::BindGroupLayout, &wgpu::BindGroupLayout),
     e: &EmitterBuffers,
-    globals: &wgpu::Buffer,
+    (globals, order): (&wgpu::Buffer, &wgpu::Buffer),
 ) -> (wgpu::BindGroup, wgpu::BindGroup) {
     let step = device.counted_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("GPU Particle Step Group"),
         layout: layouts.0,
         entries: &e.step_entries(),
     });
+    (step, draw_group(device, layouts.1, e, globals, order))
+}
+
+/// `order` is the emitter's sorted pairs, or `sort::no_order`.
+pub(super) fn draw_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    e: &EmitterBuffers,
+    globals: &wgpu::Buffer,
+    order: &wgpu::Buffer,
+) -> wgpu::BindGroup {
     // The step group's first three, again as the draw group's 1 to 3.
     let [emitter, particles, lut, ..] = e.step_entries();
-    let draw = device.counted_bind_group(&wgpu::BindGroupDescriptor {
+    device.counted_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("GPU Particle Draw Group"),
-        layout: layouts.1,
+        layout,
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,
@@ -26,9 +37,12 @@ pub(super) fn groups_of(
             emitter,
             particles,
             lut,
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: order.as_entire_binding(),
+            },
         ],
-    });
-    (step, draw)
+    })
 }
 
 pub(super) fn layouts(device: &wgpu::Device) -> (wgpu::BindGroupLayout, wgpu::BindGroupLayout) {
@@ -54,12 +68,13 @@ pub(crate) fn step_layout_entries() -> [wgpu::BindGroupLayoutEntry; 5] {
     ]
 }
 
-pub(crate) fn draw_layout_entries() -> [wgpu::BindGroupLayoutEntry; 4] {
+pub(crate) fn draw_layout_entries() -> [wgpu::BindGroupLayoutEntry; 5] {
     let vertex = wgpu::ShaderStages::VERTEX;
     [
         uniform_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT),
         uniform_entry(1, vertex),
         storage_entry(2, vertex),
         storage_entry(3, vertex),
+        storage_entry(4, vertex),
     ]
 }

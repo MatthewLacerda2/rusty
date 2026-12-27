@@ -41,6 +41,7 @@ rusty_core::named_enum! {
         SsrResolve = "ssr_resolve",
         Transparent = "transparent",
         Ribbons = "ribbons",
+        ParticleSort = "particle_sort",
         Particles = "particles",
         DepthOfField = "depth_of_field",
         Taa = "taa",
