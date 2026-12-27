@@ -172,7 +172,7 @@ def decide(argv: list[str], number: int, issue: dict, found: dict, listed: list[
     dry, now = "--dry-run" in argv, clock()
     entries = waiting.load(line)
     taken = {running.issue(found) for found, _ in holding}
-    current = listed if dry else launch.routines(call)
+    current = listed if dry else launch.routines(call, running.when(found.get("created_at")))
     started = drain.fresh(current, listed) - {number}
     held = {running.issue(made) for made, why in holding if why == running.LAUNCHING} - started
     taken = drain.claims(taken | started, held, waiting.is_round(found))
@@ -236,7 +236,7 @@ def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = N
             raise brief.Refused(over)
         if "--local" in argv:
             return launch.local(number, issue, found, repository, dry, say, "--force" in argv, send)
-        listed = launch.routines(call)
+        listed = launch.routines(call, running.when(found.get("created_at")))
         holding = counted(listed, number, launch.github(gh, repository, now))
         # the decision and the create under the line's lock, as `make coders` launches (dispatch/drain.py)
         with contextlib.ExitStack() as stack:
