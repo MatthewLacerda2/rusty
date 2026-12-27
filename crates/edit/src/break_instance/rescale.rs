@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 
 use rusty_asset::AssetRef;
 use rusty_components::{Entity, MeshComponent};
+use rusty_scene::prefab_link::is_model_source;
 use rusty_scene::Scene;
 
 /// Each model's sidecar, read once.
@@ -55,7 +56,8 @@ pub(crate) fn stamp(scene: &mut Scene, id: u32) {
     }
 }
 
-/// An instance's own edit of a piece's position follows too.
+/// A `.prefab` instance's own edit of a piece's position follows too; a whole-model instance's
+/// keeps its place.
 pub(crate) fn follow_scale(entities: &mut [Entity]) {
     let mut factors = Factors::default();
     let at: BTreeMap<u32, usize> = entities.iter().map(|e| e.id).zip(0..).collect();
@@ -79,12 +81,28 @@ pub(crate) fn follow_scale(entities: &mut [Entity]) {
         let Some(link) = entity.prefab_link.as_mut() else {
             continue;
         };
-        for (path, value) in &mut link.overrides.modifications {
-            if path.starts_with("/transform/position") {
-                scale_numbers(value, ratio);
-            }
+        let edits = link.overrides.modifications.iter_mut();
+        let edits = edits.filter(|(path, _)| path.starts_with("/transform/position"));
+        if is_model_source(&link.source) {
+            entity.transform.position = with_edits(entity.transform.position, edits);
+        } else {
+            edits.for_each(|(_, value)| scale_numbers(value, ratio));
         }
     }
+}
+
+/// An edit may name one axis only.
+fn with_edits<'a>(
+    position: Vec3,
+    edits: impl Iterator<Item = (&'a String, &'a mut Value)>,
+) -> Vec3 {
+    let mut doc = json!({ "transform": { "position": position } });
+    for (path, value) in edits {
+        if let Some(slot) = doc.pointer_mut(path) {
+            *slot = value.clone();
+        }
+    }
+    serde_json::from_value(doc["transform"]["position"].take()).unwrap_or(position)
 }
 
 /// A linked piece's baseline moves with it: no override.
