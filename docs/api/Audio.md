@@ -93,6 +93,9 @@ camera when there is none (see [`Camera`](Camera.md), *Which pose these move*). 
 - **Pan** — the source direction projected onto the listener's right axis: a source to
   the left pans left (`-1`), to the right pans right (`+1`), dead ahead/behind is
   centred (`0`).
+- **Near field** — within 0.5 m of the listener pan fades linearly to centre, reaching
+  `0` at the listener (Unreal's *Non-Spatialized Radius*), so a shot fired at the eye
+  stays put as the player turns.
 - **`spatial_blend`** — linearly lerps 2D ↔ 3D: `0` is pure 2D (full `volume`, centred —
   the non-spatialized default), `1` is fully spatialized, and intermediate values lerp
   each of gain and pan toward the spatial value.
@@ -134,9 +137,15 @@ wall is **muffled**: quieter and low-passed, so a shot behind concrete sounds
 unlike one in line of sight (Steam Audio's occlusion, cut down).
 
 - **Casts.** Three rays go through the physics world from the listener (the main
-  view) to the source: one at the source and one 0.5 m to each side of it, level,
-  across the line of sight. The fraction blocked is the **occlusion factor**, so
-  stepping past a door frame takes it through ⅓ and ⅔ instead of flipping it.
+  view) to the source: one to the source and one to each side of it, level, across
+  the line of sight. The fraction blocked is the **occlusion factor**, so stepping
+  past a door frame takes it through ⅓ and ⅔ instead of flipping it. A side point is
+  0.5 m from the source, never farther than the source is from the listener, and
+  stops short of whatever lies between it and the source (up to two more rays find
+  it, five a voice at most), so a source beside a wall is heard in the open.
+- **On a surface.** The rays stop 3 cm short of the source, so an impact played at its
+  hit point is not muffled by the face it struck. The same reach carries a sound
+  through a sheet thinner than that.
   Triggers pass sound, the collider the listener stands in is looked past, and so
   are the source's own entity and its parents. Only colliders on a layer in the
   `layer_mask` occlude: clear the bits of characters and props sound should pass.

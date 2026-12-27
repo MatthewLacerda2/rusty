@@ -140,23 +140,25 @@ impl PhysicsWorld {
         hits.into_iter().find(|h| h.distance > 1e-3)
     }
 
-    /// Sensors pass sound; a collider the segment starts inside is looked past.
-    pub fn segment_blocked(&self, from: Vec3, to: Vec3, accept: impl Fn(u32) -> bool) -> bool {
+    /// Metres to the nearest solid on `from → to`; one it starts inside is looked past.
+    pub fn segment_hit(&self, from: Vec3, to: Vec3, accept: impl Fn(u32) -> bool) -> Option<f32> {
         let delta = to - from;
         let length = delta.length();
         if length <= 1e-3 {
-            return false;
+            return None;
         }
         let ray = Ray::new(from, delta / length);
         let predicate = self.handle_accepts(&accept);
         let filter = QueryFilter::default()
             .exclude_sensors()
             .predicate(&predicate);
-        let blocked = self
+        let nearest = self
             .queries(filter)
             .intersect_ray(ray, length, true)
-            .any(|(_, _, hit)| hit.time_of_impact > 1e-3);
-        blocked
+            .map(|(_, _, hit)| hit.time_of_impact)
+            .filter(|&toi| toi > 1e-3)
+            .min_by(f32::total_cmp);
+        nearest
     }
 
     fn ray_hit(&self, ray: &Ray, handle: ColliderHandle, hit: RayIntersection) -> Option<RayHit> {
