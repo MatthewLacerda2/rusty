@@ -101,7 +101,7 @@ impl Rig {
     /// The particle where it is drawn, and its drawn velocity.
     fn particle(&self) -> (GpuParticle, Vec3, Vec3) {
         let held = &self.r.particle_renderer.gpu.emitters[&(self.scene.id(), self.id)];
-        let p = read(&self.r, &held.particles)[0];
+        let p: GpuParticle = read(&self.r, &held.particles)[0];
         let frame = glam::Mat4::from_cols_array(&held.emitter.frame);
         let at = frame.transform_point3(Vec3::from(p.position));
         (p, at, frame.transform_vector3(Vec3::from(p.velocity)))

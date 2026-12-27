@@ -72,9 +72,7 @@ local function noise_map(name, scale, dark, light)
         },
     }, "assets/textures/" .. name .. "_base_color.png", "base_color")
 end
-Material.DefineAsset("street", { base_color_map = noise_map("asphalt", 12.0,
-    { 0.08, 0.08, 0.09, 1 }, { 0.22, 0.22, 0.23, 1 }), roughness = 0.85 })
-Material.DefineAsset("pavement", { base_color = { 0.55, 0.54, 0.5 }, roughness = 0.9 })
+dofile("assets/scripts/surfaces.lua").streets(p.seed)
 Material.DefineAsset("steel", { base_color = { 0.3, 0.32, 0.34 }, metallic = 1.0, roughness = 0.45 })
 Material.DefineAsset("signal", { base_color = { 0.9, 0.7, 0.1 }, roughness = 0.5 })
 Material.DefineAsset("barrier", { base_color = { 0.6, 0.15, 0.1 }, roughness = 0.7 })
@@ -84,68 +82,23 @@ Material.DefineAsset("stone", { base_color_map = noise_map("stone", 6.0,
 Material.DefineAsset("glass", { base_color = { 0.25, 0.35, 0.45 }, metallic = 0.6, roughness = 0.15 })
 Material.DefineAsset("render", { base_color = { 0.8, 0.76, 0.66 }, roughness = 0.8 })
 
--- Each quad is wound to face along `n`.
-local function mesh_builder()
-    local m = { positions = {}, indices = {}, n = 0 }
-    function m.quad(c, n)
-        local a, b, d = c[1], c[2], c[3]
-        local u = { b[1] - a[1], b[2] - a[2], b[3] - a[3] }
-        local v = { d[1] - a[1], d[2] - a[2], d[3] - a[3] }
-        local cross = { u[2] * v[3] - u[3] * v[2], u[3] * v[1] - u[1] * v[3], u[1] * v[2] - u[2] * v[1] }
-        if cross[1] * n[1] + cross[2] * n[2] + cross[3] * n[3] < 0 then c = { c[4], c[3], c[2], c[1] } end
-        for _, q in ipairs(c) do
-            for k = 1, 3 do m.positions[#m.positions + 1] = q[k] end
-        end
-        for _, k in ipairs({ 0, 1, 2, 0, 2, 3 }) do m.indices[#m.indices + 1] = m.n + k end
-        m.n = m.n + 4
-    end
-    function m.top(x0, x1, z0, z1, y) m.quad({ { x0, y, z0 }, { x0, y, z1 }, { x1, y, z1 }, { x1, y, z0 } }, { 0, 1, 0 }) end
-    function m.bottom(x0, x1, z0, z1, y) m.quad({ { x0, y, z0 }, { x0, y, z1 }, { x1, y, z1 }, { x1, y, z0 } }, { 0, -1, 0 }) end
-    function m.wall_x(x, z0, z1, y0, y1, nx) m.quad({ { x, y0, z0 }, { x, y1, z0 }, { x, y1, z1 }, { x, y0, z1 } }, { nx, 0, 0 }) end
-    function m.wall_z(z, x0, x1, y0, y1, nz) m.quad({ { x0, y0, z }, { x0, y1, z }, { x1, y1, z }, { x1, y0, z } }, { 0, 0, nz }) end
-    return m
-end
+local streets = dofile("assets/scripts/streets.lua")
+streets.meshes({ ave = AVE, ave_walk = AVE_WALK, st = ST, st_walk = ST_WALK, curb = CURB,
+    deck = DECK_T, decks = p.levels > 1 })
 
--- One metre along Z, scaled to its length.
-local function strip(name, w, walk, deck)
-    local m, h, a = mesh_builder(), w / 2, w / 2 - walk
-    local low = deck and -DECK_T or 0
-    m.top(-h, -a, -0.5, 0.5, CURB); m.top(a, h, -0.5, 0.5, CURB); m.top(-a, a, -0.5, 0.5, 0)
-    m.wall_x(-a, -0.5, 0.5, 0, CURB, 1); m.wall_x(a, -0.5, 0.5, 0, CURB, -1)
-    m.wall_x(-h, -0.5, 0.5, low, CURB, -1); m.wall_x(h, -0.5, 0.5, low, CURB, 1)
-    if deck then m.bottom(-h, h, -0.5, 0.5, low) end
-    Mesh.Create(name, { positions = m.positions, indices = m.indices })
-end
-local function tile(name, deck)
-    local m = mesh_builder()
-    local hx, hz, ax, az = AVE / 2, ST / 2, AVE / 2 - AVE_WALK, ST / 2 - ST_WALK
-    for _, sx in ipairs({ -1, 1 }) do
-        for _, sz in ipairs({ -1, 1 }) do
-            m.top(math.min(sx * ax, sx * hx), math.max(sx * ax, sx * hx),
-                math.min(sz * az, sz * hz), math.max(sz * az, sz * hz), CURB)
-            m.wall_x(sx * ax, math.min(sz * az, sz * hz), math.max(sz * az, sz * hz), 0, CURB, -sx)
-            m.wall_z(sz * az, math.min(sx * ax, sx * hx), math.max(sx * ax, sx * hx), 0, CURB, -sz)
-        end
-    end
-    m.top(-ax, ax, -az, az, 0)
-    m.top(-ax, ax, az, hz, 0); m.top(-ax, ax, -hz, -az, 0)
-    m.top(ax, hx, -az, az, 0); m.top(-hx, -ax, -az, az, 0)
-    if deck then m.bottom(-hx, hx, -hz, hz, -DECK_T) end
-    Mesh.Create(name, { positions = m.positions, indices = m.indices })
-end
-strip("Avenue", AVE, AVE_WALK); strip("Street", ST, ST_WALK); tile("Crossing")
-if p.levels > 1 then strip("AvenueDeck", AVE, AVE_WALK, true); tile("CrossingDeck", true) end
-
+-- A segment is two entities: its asphalt, and its sidewalks and curbs.
 local function road(name, mesh, x, y, z, length, yaw)
-    local id = entity(name, nil, groups.Streets)
-    Mesh.SetSharedMesh(id, mesh)
-    Material.Set(id, "street")
-    Transform.SetPosition(id, x, y, z)
-    if yaw then Transform.SetRotation(id, 0, yaw, 0) end
-    if length then Transform.SetLocalScale(id, 1, 1, length) end
-    Scene.AddComponent(id, "Collider")
-    Physics.SetColliderShape(id, { kind = "Mesh", convex = false })
-    Scene.SetStatic(id, true)
+    for _, part in ipairs({ { "", "asphalt" }, { "Walk", "pavement" } }) do
+        local id = entity(name .. part[1], nil, groups.Streets)
+        Mesh.SetSharedMesh(id, mesh .. part[1])
+        Material.Set(id, part[2])
+        Transform.SetPosition(id, x, y, z)
+        if yaw then Transform.SetRotation(id, 0, yaw, 0) end
+        if length then Transform.SetLocalScale(id, 1, 1, length) end
+        Scene.AddComponent(id, "Collider")
+        Physics.SetColliderShape(id, { kind = "Mesh", convex = false })
+        Scene.SetStatic(id, true)
+    end
 end
 local function box(name, parent, x, y, z, sx, sy, sz, material, collide)
     local id = entity(name, "Box", parent)
@@ -260,7 +213,7 @@ if p.buildings == "nolan" then
     local used
     used, tallest = dofile("assets/scripts/kit.lua").build({
         blocks = blocks, budget = budget, rand = rand, box = box, curb = CURB,
-        buildings = groups.Buildings, yards = yards, cx = cx, cz = cz, reach = reach })
+        seed = p.seed, buildings = groups.Buildings, yards = yards, cx = cx, cz = cz, reach = reach })
     made = made + used
 else
     tallest = dofile("assets/scripts/boxes.lua").build({

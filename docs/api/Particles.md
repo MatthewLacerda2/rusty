@@ -215,10 +215,14 @@ particles are **visual only**; what it does not do:
 - carry lights (*Lights*, warned);
 - let a script read or write its particles: `GetParticles`, `GetArrays` and
   `ForEach` see none, and `SetParticles` and `SetArrays` change nothing (one
-  warning);
-- sort its own sprites: additive ones sum the same in any order, alpha ones draw
-  in the order of their buffer slots. Emitters still sort back to front among
-  themselves, a `Gpu` one by where the emitter stands.
+  warning).
+
+Its sprites sort as a `"Cpu"` emitter's do. An `"Alpha"` one's draw back to
+front, each camera in its own order, worked out on the GPU (depth is compared in
+65,535 steps, finest near the camera; particles within a step draw in slot
+order). An `"Additive"` one's sum the same in any order and are not sorted.
+Emitters sort back to front among themselves, a `Gpu` one by where the emitter
+stands, so two emitters' particles do not interleave.
 
 A `Gpu` emitter holds at most **1,000,000** particles, whatever its
 `max_particles`: the same cap on every machine and every GPU, so `GetCount`
