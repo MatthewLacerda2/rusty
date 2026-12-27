@@ -27,12 +27,15 @@ fn picked(volume: &PostProcessingComponent, preset: &str) -> SurfaceCacheQuality
 fn a_level_is_the_running_preset_s_and_custom_the_volume_s_own() {
     let mut volume = PostProcessingComponent::default();
     volume.surface_cache.active = true;
+    let unnamed = ["Low", "Medium", "High"].map(|preset| picked(&volume, preset).patch_size);
+    assert_eq!(unnamed, [0.5, 0.25, 0.25], "each preset's `High`");
+    volume.surface_cache.quality = EffectQuality::Medium;
     let sizes = ["Low", "Medium", "High"].map(|preset| picked(&volume, preset).patch_size);
     assert_eq!(sizes, [1.0, 0.5, 0.25]);
     volume.surface_cache.quality = EffectQuality::Custom;
     volume.surface_cache.rays = 7;
     assert_eq!(picked(&volume, "High").rays, 7);
-    assert_eq!(picked(&volume, "High").patch_size, 0.5, "the default's");
+    assert_eq!(picked(&volume, "High").patch_size, 0.25, "the default's");
 }
 
 #[test]
@@ -43,7 +46,7 @@ fn a_file_s_wild_custom_values_are_held() {
     (s.patch_size, s.rings) = (f32::NAN, 0);
     (s.rays, s.resolution_divisor) = (u32::MAX, u32::MAX);
     let held = picked(&volume, "Medium");
-    assert_eq!((held.patch_size, held.rings), (0.5, 1));
+    assert_eq!((held.patch_size, held.rings), (0.25, 1));
     assert_eq!((held.rays, held.resolution_divisor), (16, 4));
     for (file, kept) in [(-1.0, 0.25), (f32::INFINITY, 2.0)] {
         volume.surface_cache.patch_size = file;

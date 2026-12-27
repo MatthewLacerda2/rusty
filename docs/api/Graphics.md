@@ -125,11 +125,11 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.GetSsrTracing` / `SetSsrTracing` | `()` / `(name)` | HDRP's *Tracing*: `"RayMarching"` (**default**) marches the screen alone; `"Mixed"` also traces a ray against the scene, moving objects included, where the march misses (names are case-insensitive, an unknown one raises an error listing them; see *Screen-space reflections*) |
 | `Graphics.GetSurfaceCacheActive` / `SetSurfaceCacheActive` | `()` / `(bool)` | `bool`: surface cache global illumination (**default `false`**; see *Surface cache global illumination*) |
 | `Graphics.GetSurfaceCacheIntensity` / `SetSurfaceCacheIntensity` | `()` / `(value)` | `number`: how strongly the surface cache lights a surface (clamped 0–4, **default `1`**, the light as it is kept; `0` leaves none in place of the ambient) |
-| `Graphics.GetSurfaceCachePatchSize` / `SetSurfaceCachePatchSize` | `()` / `(metres)` | `number`: the `Custom` patches' side in the first ring (0.25–2, **default `0.5`**; out of range raises an error naming it, as the three below do) |
-| `Graphics.GetSurfaceCacheQuality` / `SetSurfaceCacheQuality` | `()` / `(name)` | which patches, rings, rays and resolution it runs at (**default `"Medium"`**; `"Low"` / `"Medium"` / `"High"` take the running preset's values, `"Custom"` the ones beside it; see *Quality presets*) |
-| `Graphics.GetSurfaceCacheRays` / `SetSurfaceCacheRays` | `()` / `(n)` | `number`: the `Custom` rays a frame of a patch of the first ring in view, any other tracing half (a whole number, 1–16, **default `4`**) |
+| `Graphics.GetSurfaceCachePatchSize` / `SetSurfaceCachePatchSize` | `()` / `(metres)` | `number`: the `Custom` patches' side in the first ring (0.25–2, **default `0.25`**; out of range raises an error naming it, as the three below do) |
+| `Graphics.GetSurfaceCacheQuality` / `SetSurfaceCacheQuality` | `()` / `(name)` | which patches, rings, rays and resolution it runs at (**default `"High"`**; `"Low"` / `"Medium"` / `"High"` take the running preset's values, `"Custom"` the ones beside it; see *Quality presets*) |
+| `Graphics.GetSurfaceCacheRays` / `SetSurfaceCacheRays` | `()` / `(n)` | `number`: the `Custom` rays a frame of a patch of the first ring in view, any other tracing half (a whole number, 1–16, **default `6`**) |
 | `Graphics.GetSurfaceCacheResolutionDivisor` / `SetSurfaceCacheResolutionDivisor` | `()` / `(n)` | `number`: the `Custom` light is gathered on screen at the view's size over this (a whole number, 1–4, **default `2`**) |
-| `Graphics.GetSurfaceCacheRings` / `SetSurfaceCacheRings` | `()` / `(n)` | `number`: how many `Custom` rings of patches, each reaching twice as far as the last (a whole number, 1–6, **default `4`**) |
+| `Graphics.GetSurfaceCacheRings` / `SetSurfaceCacheRings` | `()` / `(n)` | `number`: how many `Custom` rings of patches, each reaching twice as far as the last (a whole number, 1–6, **default `5`**) |
 | `Graphics.GetTaaActive` / `SetTaaActive` | `()` / `(bool)` | `bool` (**default `false`**; `false` with no screen camera; see *TAA*) |
 | `Graphics.GetTaaAntiFlicker` / `SetTaaAntiFlicker` | `()` / `(value)` | `number`: HDRP's *Anti-Flicker*, how far a still pixel blinking under the jitter holds its history (clamped 0–1, **default `0.5`**, HDRP's; `0` holds nothing; see *TAA*, *Anti-Flicker* for what it softens) |
 | `Graphics.GetTaaBaseBlendFactor` / `SetTaaBaseBlendFactor` | `()` / `(value)` | `number`: URP's *Base Blend Factor*, the history's share for a still pixel (frame influence is `1 - base`; clamped 0.6–0.98, **default `0.9`**; see *TAA*) |
@@ -470,7 +470,9 @@ among small boxes and 16% off that of 1 m patches by a sunlit wall, and nothing 
 where halving the patches took off two fifths to two thirds of it in each.
 
 **Whether to run both:** leave SSIL off beside the cache unless a scene of small things shows the
-difference; its GPU time there is not yet measured.
+difference. At 1080p on an RTX 2060 it costs 1.2 ms of GPU time there in a room and 1.9 ms in a `city` street,
+2 to 3 ms of the whole frame, and changes about 1% of the pixels in the room and 0.1% in the street
+(by more than 2 of 255, the cache at `Medium`). The cache at `High` without SSIL costs less than at `Medium` with it.
 
 The surfaces the camera sees are divided into **patches**: a patch is one side (of six) of one
 cell of a grid about the camera. **Rings** of them nest there, each reaching twice as far with cells
@@ -542,7 +544,7 @@ cells up to a tenth of a lit room's light can show in a dark one along such a wa
 plane seen from both sides) may leak anywhere. A cell with more than six surfaces on one side leaves the rest to the
 next ring, then to the probes or the ambient.
 
-**Levels.** `quality` picks them, from the running preset (*Quality presets*); the seeded `Medium` preset's are
+**Levels.** `quality` picks them, from the running preset (*Quality presets*): `High` where a volume names none. The seeded `Medium` preset's are
 
 | level | `patch_size` | `rings` | `rays` | `resolution_divisor` | pool | patches and rays a frame down a `city` street | held at 1080p |
 |---|---|---|---|---|---|---|---|
@@ -554,7 +556,7 @@ All three reach 120 m: `Low` leaves out the ring of the smallest patches, so lig
 small thing is softer, and `High` adds one of smaller. Walking the streamed full-size `city`
 at 1080p on an RTX 2060 the cache takes 1.8 ms of GPU time at `Low`, 3.5 at `Medium` and 4.6 at `High`. The seeded `Low` preset runs `Low`, `Low`
 and `Medium` for the three levels, and `High` runs `Medium`, `High` and `High`. **`Custom`** takes the volume's own
-`patch_size` (0.25–2), `rings` (1–6), `rays` (1–16) and `resolution_divisor` (1–4): it reaches
+`patch_size` (0.25–2), `rings` (1–6), `rays` (1–16) and `resolution_divisor` (1–4), which start as the table's `High`: it reaches
 `30 * patch_size` metres in the first ring and twice as far in each after, fading over the last fifth. A number out of its
 range is refused with the range, by `Graphics.*`, a component write and a preset; a scene file's is held
 to the range as it loads. Each ring adds 13 MB of tables and 4,096 patches to
@@ -1512,7 +1514,8 @@ HDRP's model: `"Low"`, `"Medium"` or `"High"` take that effect's values from the
 authored beside it (SSAO's and SSIL's `samples` and `resolution_divisor`, SSR's `steps`,
 `step_length`, `trace_resolution_divisor` and `trace_dynamic_objects`, the surface cache's
 `patch_size`, `rings`, `rays` and `resolution_divisor`, bloom's and depth of field's `resolution_divisor`, motion blur's
-`samples`, volumetric fog's `resolution` and `slices`). A new volume and camera start at `"Medium"`. A preset never turns an
+`samples`, volumetric fog's `resolution` and `slices`). A new volume and camera start at `"Medium"`, the surface
+cache at `"High"`. A preset never turns an
 effect off: an effect a camera has on (and the player allows) runs, at the quality
 its settings say. The Inspector shows each effect's quality, and its `Custom` fields
 while it is `Custom`.
