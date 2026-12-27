@@ -1,7 +1,7 @@
 # The `city` test game's building kit
 
 `assets/models/kit/*.glb` are what `buildings=nolan` stands on the lots. They are the operator's
-work, made with [Nolan](https://github.com/MatthewLacerda2/nolan) at commit `06e0d4d` under
+work, made with [Nolan](https://github.com/MatthewLacerda2/nolan) at commit `36d5dfc` under
 Blender 5.2, and committed here under this repository's licence. Only the `.glb` is kept: the
 sidecars and previews are not. A test holds the kit to 8 MB raw and 1.5 MB compressed.
 
