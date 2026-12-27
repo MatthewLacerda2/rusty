@@ -1,4 +1,4 @@
-use crate::gpu::ops::CountedEncoder as _;
+use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _};
 
 pub(super) fn pipeline_layout(
     device: &wgpu::Device,
@@ -50,4 +50,29 @@ pub(super) fn begin<'e>(
         occlusion_query_set: None,
         multiview_mask: None,
     })
+}
+
+/// The view of a one-level texture a pass draws and a later one reads.
+pub(super) fn target(
+    device: &wgpu::Device,
+    label: &str,
+    size: (u32, u32),
+    format: wgpu::TextureFormat,
+) -> wgpu::TextureView {
+    use wgpu::TextureUsages as U;
+    let texture = device.counted_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d {
+            width: size.0.max(1),
+            height: size.1.max(1),
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
+        view_formats: &[],
+    });
+    texture.create_view(&Default::default())
 }

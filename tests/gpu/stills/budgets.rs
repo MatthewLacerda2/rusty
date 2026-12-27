@@ -16,7 +16,8 @@ pub const SMOKE: Budget = Budget {
 };
 
 pub const SHOWROOM: Budget = Budget {
-    render_passes: 34,
+    // Raised for SSR's gather.
+    render_passes: 35,
     compute_passes: 0,
     buffer_writes: 23,
     bind_groups_created: 9,
@@ -28,7 +29,8 @@ pub const SHOWROOM: Budget = Budget {
 // The lab draws a camera a room: raised from 56, 58 and 14 when the walls room added the
 // seventh.
 pub const LAB: Budget = Budget {
-    render_passes: 61,
+    // Raised for SSR's gather.
+    render_passes: 62,
     compute_passes: 0,
     buffer_writes: 65,
     bind_groups_created: 15,
@@ -39,7 +41,8 @@ pub const LAB: Budget = Budget {
 
 /// A wood of LOD Groups, whose near trees sway and so cast each frame.
 pub const GROVE: Budget = Budget {
-    render_passes: 33,
+    // Raised for SSR's gather.
+    render_passes: 34,
     compute_passes: 1,
     buffer_writes: 27,
     bind_groups_created: 9,

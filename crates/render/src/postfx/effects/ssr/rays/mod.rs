@@ -7,7 +7,7 @@ mod targets;
 pub(crate) mod transparent;
 
 pub(crate) use pass::{trace_and_merge, RayGroups, RayPasses};
-pub(crate) use targets::RayTargets;
+pub(crate) use targets::{ray_size, RayTargets};
 
 use crate::postfx::params::PostSource;
 use rusty_components::SsrTracing;

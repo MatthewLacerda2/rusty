@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::bottles::{eye, put, shelf, surface, H, W};
+use super::bottles::{every_pixel, eye, put, shelf, surface, H, W};
 use crate::postfx::effects::taa::gpu::flicker::measure::{luma, tiles_of};
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_components::SsrAlgorithm::{Approximation, PbrAccumulation};
@@ -42,7 +42,8 @@ const GLOWING: f32 = 240.0;
 const PLATE: (Vec3, Vec3) = (Vec3::new(-1.2, 2.3, -2.2), Vec3::new(0.8, 0.8, 0.05));
 
 /// A satin plate in front of the shelf's left half.
-fn occluded(mut s: Scene) -> Scene {
+fn occluded(s: Scene) -> Scene {
+    let mut s = every_pixel(s);
     put(
         &mut s,
         "plate",
