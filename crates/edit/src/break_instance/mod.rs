@@ -3,7 +3,7 @@
 
 mod rescale;
 
-pub(crate) use rescale::{piece_extents, rescale_pieces};
+pub(crate) use rescale::{follow_scale, rescale_pieces};
 
 use glam::{Mat3, Mat4, Vec3};
 
@@ -99,6 +99,7 @@ fn make_piece(scene: &mut Scene, asset: &Imported, mesh: Option<&str>, id: u32, 
     crate::authoring::physics::rigidbody::set_mass(&mut body, whole_mass * share);
     scene.world.set_rigidbody(id, Some(body));
     scene.world.set_active(id, false);
+    rescale::stamp(scene, id);
 }
 
 /// For a whole spawned by reference.

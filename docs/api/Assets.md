@@ -178,8 +178,8 @@ to one piece (`path .. "::Vase_BREAK0"`) brings that piece alone.
 - The whole may have levels of detail (`Vase_LOD0`, `Vase_LOD1` beside `Vase_BREAK0`):
   the pieces then hang from the `LODGroup`. A name with both (`Vase_LOD1_BREAK0`) is not
   supported: the console says so and it imports as a plain object.
-- Changing the model's Scale Factor moves a placed whole's pieces with it. A scene saved
-  with a `path .. "::Vase"` reference and not loaded then keeps the offsets it was saved with.
+- Changing the model's Scale Factor moves a placed whole's pieces with it: in the open scene
+  at once, and in a scene or `.prefab` saved at another factor when it is next loaded.
 - Pieces with no whole import as separate objects, and the console names what is missing.
 - A piece's volume is read from its triangles, so model each one closed.
 

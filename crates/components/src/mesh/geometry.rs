@@ -27,6 +27,7 @@ impl MeshComponent {
         Self {
             primitive_type: self.primitive_type.clone(),
             asset_ref: self.asset_ref.clone(),
+            offset_scale: self.offset_scale,
             subdivisions: self.subdivisions,
             cast_shadows: self.cast_shadows,
             scale_in_lightmap: self.scale_in_lightmap,

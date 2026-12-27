@@ -169,6 +169,7 @@ pub fn read_prefab_file(path: &str) -> Result<PrefabData, String> {
     let mut prefab: PrefabData =
         serde_json::from_str(&json).map_err(|e| format!("Failed to deserialize prefab: {e}"))?;
     crate::authoring::fields::hold_entities(&mut prefab.entities);
+    crate::break_instance::follow_scale(&mut prefab.entities);
     Ok(prefab)
 }
 

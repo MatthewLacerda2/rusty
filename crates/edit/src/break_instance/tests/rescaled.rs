@@ -4,6 +4,7 @@ use glam::Vec3;
 
 use super::{committed, pieces};
 use crate::asset_instance::{instantiate_asset, set_model_scale_factor};
+use crate::serialize::{apply_scene_data, to_scene_data};
 use crate::{list_instance_overrides, load_and_instantiate_linked, save_prefab};
 use rusty_scene::Scene;
 
@@ -19,6 +20,12 @@ fn offsets(scene: &Scene, whole: u32) -> Vec<(String, Vec3)> {
     let origin = scene.world.world_position(whole);
     let found = pieces(scene, whole).into_iter();
     found.map(|(n, (_, at))| (n, at - origin)).collect()
+}
+
+fn named_under(scene: &Scene, whole: u32, name: &str) -> u32 {
+    let mut children = scene.world.children(whole).into_iter();
+    let is = |&id: &u32| scene.world.name(id).is_some_and(|n| *n == name);
+    children.find(is).unwrap()
 }
 
 #[test]
@@ -47,6 +54,44 @@ fn a_scale_factor_change_moves_a_referenced_wholes_pieces_with_it() {
     assert_eq!(scene.world.world_position(alone), Vec3::Z);
     let edits = list_instance_overrides(&scene, linked).unwrap();
     assert!(edits.is_empty(), "{edits:?}");
+
+    // What Stop and a load both do takes the `.prefab`, which still holds the old offsets.
+    let saved = to_scene_data(&scene);
+    apply_scene_data(&mut scene, saved);
+    follows(&scene, placed, &before);
+    follows(&scene, linked, &before);
+    let later = load_and_instantiate_linked(&mut scene, &prefab, None).unwrap();
+    follows(&scene, later, &before);
+    for id in [linked, later] {
+        let edits = list_instance_overrides(&scene, id).unwrap();
+        assert!(edits.is_empty(), "{edits:?}");
+    }
+}
+
+#[test]
+fn a_scene_saved_at_another_factor_loads_with_its_pieces_in_place() {
+    let path = committed("vase.glb", "rusty_3209_unloaded.glb");
+    let reference = format!("{path}::Vase");
+    let prefab = rusty_test_support::temp::dir().join("rusty_3209_unloaded.prefab");
+    let prefab = prefab.to_string_lossy().into_owned();
+    let mut scene = Scene::new();
+    let placed = instantiate_asset(&mut scene, &reference, None, Vec3::Y).unwrap();
+    save_prefab(&scene, placed, &prefab).unwrap();
+    let linked = load_and_instantiate_linked(&mut scene, &prefab, None).unwrap();
+    // An instance's own edit of a piece is in the old factor too.
+    let edited = named_under(&scene, linked, "Vase_BREAK0");
+    scene.world.transform_mut(edited).unwrap().position += Vec3::splat(2.0);
+    let before = offsets(&scene, linked);
+    let unedited = offsets(&scene, placed);
+    let saved = to_scene_data(&scene);
+
+    set_model_scale_factor(&mut Scene::new(), &path, 0.01).unwrap();
+    apply_scene_data(&mut scene, saved);
+
+    follows(&scene, placed, &unedited);
+    follows(&scene, linked, &before);
+    let edits = list_instance_overrides(&scene, linked).unwrap();
+    assert!(!edits.is_empty());
 }
 
 #[test]
