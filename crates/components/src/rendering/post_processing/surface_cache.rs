@@ -53,7 +53,7 @@ impl SurfaceCache {
 }
 
 impl Default for SurfaceCache {
-    /// The preset's `Medium` level, where `Custom` starts too.
+    /// The preset's `High` level, where `Custom` starts too.
     fn default() -> Self {
         let SurfaceCacheQuality {
             patch_size,
@@ -64,7 +64,7 @@ impl Default for SurfaceCache {
         Self {
             active: false,
             intensity: 1.0,
-            quality: EffectQuality::Medium,
+            quality: EffectQuality::High,
             patch_size,
             rings,
             rays,

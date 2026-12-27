@@ -201,7 +201,9 @@ for _, camera in ipairs(Scene.GetChildren(views)) do
         -- SSR off in the metal room: only its probe is reflected
         active = Scene.GetName(camera) ~= "MetalView", quality = "Custom", tracing = "Mixed", min_smoothness = 0.1,
         trace_dynamic_objects = Scene.GetName(camera) == "MoversView",
-    }, surface_cache = { active = Scene.GetName(camera) == "DoorwayView" or Scene.GetName(camera) == "WallsView" } })
+    }, surface_cache = {
+        active = Scene.GetName(camera) == "DoorwayView" or Scene.GetName(camera) == "WallsView", quality = "Medium",
+    } })
 end
 
 Scene.Save(SCENE)

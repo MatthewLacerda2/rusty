@@ -1,4 +1,5 @@
 use super::*;
+use rusty_core::settings::quality::{EffectQuality, QualityPresets};
 
 fn load(json: &str) -> PostProcessingComponent {
     serde_json::from_str(json).unwrap()
@@ -32,6 +33,24 @@ fn an_effect_object_keeps_the_defaults_of_the_fields_it_leaves_out() {
     let vc = load(r#"{"shadows": {"cascades": 2}, "ssao": {"radius": 1.5}}"#);
     assert_eq!((vc.shadows.cascades, vc.shadows.distance), (2, 100.0));
     assert_eq!((vc.ssao.active, vc.ssao.radius), (true, 1.5));
+}
+
+#[test]
+fn a_surface_cache_with_no_level_named_is_high_and_custom_starts_from_its_numbers() {
+    let high = QualityPresets::default().values(None).surface_cache.high;
+    let on = load(r#"{"surface_cache": {"active": true}}"#).surface_cache;
+    assert_eq!((on.active, on.quality), (true, EffectQuality::High));
+    let new = PostProcessingComponent::default();
+    assert_eq!(
+        (new.surface_cache.active, new.ssil.active),
+        (false, false),
+        "both off until asked for"
+    );
+    assert_eq!(new.surface_cache.quality, EffectQuality::High);
+    assert_eq!([on.custom(), new.surface_cache.custom()], [high; 2]);
+    let named = load(r#"{"surface_cache": {"active": true, "quality": "Medium"}}"#);
+    let kept = round_trip(&named).surface_cache.quality;
+    assert_eq!(kept, EffectQuality::Medium, "a saved level is kept");
 }
 
 #[test]
