@@ -10,13 +10,23 @@ use crate::draw::batch::OpaqueBatches;
 use crate::motion::HistoryKey;
 use rusty_core::frame_stats::CullWhy;
 
-/// Triangles a frame, every opaque pass counted. An RTX 2060 draws a million in 1.1 ms, and the
-/// cull takes 1.1 (`docs/api/Lighting.md`, *Auto*).
+/// Triangles a frame, every opaque pass counted (`docs/api/Lighting.md`, *Auto*).
 pub(crate) const PAYS: Pays = Pays {
-    turn_on: 1_500_000,
-    stay_on: 1_000_000,
+    turn_on: Bar {
+        saved: 1_500_000,
+        percent: 40,
+        of_share: 200_000,
+    },
+    stay_on: Bar {
+        saved: 1_000_000,
+        percent: 30,
+        of_share: 150_000,
+    },
 };
-const _: () = assert!(PAYS.stay_on < PAYS.turn_on);
+const _: () = {
+    let (on, off) = (PAYS.turn_on, PAYS.stay_on);
+    assert!(off.saved < on.saved && off.percent < on.percent && off.of_share < on.of_share);
+};
 
 /// Frames between two trials.
 pub(super) const RETRY: u32 = 120;
@@ -26,8 +36,28 @@ pub(super) const ANSWER: u32 = 3;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Pays {
-    pub(crate) turn_on: u64,
-    pub(crate) stay_on: u64,
+    pub(crate) turn_on: Bar,
+    pub(crate) stay_on: Bar,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Bar {
+    pub(crate) saved: u64,
+    pub(crate) percent: u64,
+    /// The fewest saved a share counts from.
+    pub(crate) of_share: u64,
+}
+
+impl Bar {
+    fn met(self, saved: u64, whole: u64) -> bool {
+        let share = saved >= self.of_share && saved * 100 >= whole * self.percent;
+        saved >= self.saved || share
+    }
+
+    /// Fewer triangles can never meet it.
+    fn least(self) -> u64 {
+        self.saved.min(self.of_share)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -87,9 +117,9 @@ impl AutoCull {
         let saved = whole.saturating_sub(drawn.last + drawn.depth);
         self.saved = Some(saved);
         match self.on {
-            true if saved < pays.stay_on => self.turn_off(Some((self.eye, whole))),
+            true if !pays.stay_on.met(saved, whole) => self.turn_off(Some((self.eye, whole))),
             true => {}
-            false => self.on = saved >= pays.turn_on,
+            false => self.on = pays.turn_on.met(saved, whole),
         }
     }
 
@@ -99,8 +129,8 @@ impl AutoCull {
         let Some(load) = self.load else {
             return CullWhy::FirstFrame;
         };
-        let least = if self.on { pays.stay_on } else { pays.turn_on };
-        let few = match (load.enough, load.triangles >= least) {
+        let bar = if self.on { pays.stay_on } else { pays.turn_on };
+        let few = match (load.enough, load.triangles >= bar.least()) {
             (false, _) => Some(CullWhy::FewObjects),
             (true, false) => Some(CullWhy::FewTriangles),
             (true, true) => None,
@@ -154,6 +184,8 @@ mod cameras_gpu_tests;
 mod glance_tests;
 #[cfg(test)]
 mod gpu_tests;
+#[cfg(test)]
+mod share_tests;
 #[cfg(test)]
 mod switch_gpu_tests;
 #[cfg(test)]
