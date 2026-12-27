@@ -34,6 +34,7 @@ pub struct Ssr {
     /// `Custom`: longest step, `0.05..=2` world units; also held to `max(1/64, 1/steps)` of the
     /// screen's shorter side.
     pub step_length: f32,
+    pub resolution_divisor: u32,
     /// HDRP's *Minimum Smoothness*, `0..=1` (smoothness is `1 − roughness`): a rougher surface
     /// keeps its probe or sky reflection.
     pub min_smoothness: f32,
@@ -71,6 +72,7 @@ impl Default for Ssr {
             quality: EffectQuality::Medium,
             steps: 32,
             step_length: 0.375,
+            resolution_divisor: 2,
             min_smoothness: 0.7,
             algorithm: SsrAlgorithm::Approximation,
             tracing: SsrTracing::RayMarching,

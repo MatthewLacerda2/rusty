@@ -119,3 +119,13 @@ pub(super) fn steps(r: &mut Renderer, scene: &Scene) -> (f32, f32) {
     }
     (swing(&hdr), swing(&taa))
 }
+
+/// Otherwise the algorithms march different pixels.
+pub(super) fn every_pixel(mut s: Scene) -> Scene {
+    let cam = s.find_entity_by_name("Camera").unwrap();
+    let mut volume = s.world.post_processing_mut(cam).unwrap();
+    volume.ssr.quality = rusty_core::settings::quality::EffectQuality::Custom;
+    volume.ssr.resolution_divisor = 1;
+    drop(volume);
+    s
+}

@@ -1,5 +1,6 @@
 mod blur;
 mod cover;
+mod divisor;
 mod energy;
 mod fixture;
 mod mixed;

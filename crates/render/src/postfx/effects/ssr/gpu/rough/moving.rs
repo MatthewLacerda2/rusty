@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::bottles::{eye, put, shelf, surface, H, W};
+use super::bottles::{every_pixel, eye, put, shelf, surface, H, W};
 use crate::postfx::effects::taa::gpu::flicker::measure::{luma, tiles_of};
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_components::SsrAlgorithm::{Approximation, PbrAccumulation};
@@ -19,7 +19,7 @@ const SLIDE: f32 = 0.15;
 /// The shelf with TAA off (so nothing else wants motion vectors) and a satin metal door
 /// sliding sideways in front of it, a glowing handle on its face that it reflects.
 fn sliding(algorithm: SsrAlgorithm, m: MaterialAsset) -> Scene {
-    let mut s = shelf(true, algorithm);
+    let mut s = every_pixel(shelf(true, algorithm));
     let cam = s.find_entity_by_name("Camera").unwrap();
     let mut camera = s.world.camera(cam).unwrap().clone();
     camera.taa_active = false;
