@@ -75,3 +75,23 @@ fn stream_mipmaps_is_on_by_default_and_turns_off_through_a_round_trip() {
     round_trip(&lua, "s.streamMipmaps = false");
     assert!(!rusty_asset::sidecar::texture(&path).stream_mipmaps);
 }
+
+#[test]
+fn an_unknown_texture_key_is_refused_and_the_sidecar_keeps_its_bytes() {
+    let (lua, path) = baked("rusty_unknown_key.png");
+    let before = rusty_asset::sidecar::texture(&path);
+    let err = lua
+        .load("Assets.SetTextureImportSettings(OUT, { max_size = 4096 })")
+        .exec()
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("unknown key \"max_size\""), "{err}");
+    assert!(err.contains("maxSize"), "names the known keys: {err}");
+    assert_eq!(rusty_asset::sidecar::texture(&path), before);
+}
+
+#[test]
+fn a_get_table_is_accepted_by_its_set() {
+    let (lua, _path) = baked("rusty_get_round_trip.png");
+    round_trip(&lua, "");
+}
