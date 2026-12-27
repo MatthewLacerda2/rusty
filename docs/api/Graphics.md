@@ -1580,7 +1580,7 @@ not bound yet, when every caster does; the seeded `Low` and `Medium`) or
 `Graphics.SetQualityPreset("High", { shadowmask_mode = "Shadowmask" })` sets it.
 `gpu_occlusion_culling` (#1963) is Unity 6's *GPU Occlusion* toggle with a third value:
 `"Off"`, `"On"`, or `"Auto"` (every seeded preset), where each camera turns it on while it
-hides enough to pay for itself (*Auto*, there, #3182). It says whether a camera with
+hides enough triangles, or a large enough share of its own, to pay for itself (*Auto*, there, #3182). It says whether a camera with
 `use_occlusion_culling` culls the opaque meshes its GPU depth pyramid finds hidden ([`Lighting`](Lighting.md), *GPU occlusion
 culling*). `gpu_cluster_culling` (#1968, `false` in every seeded preset) has that cull
 also test a big static mesh's clusters one by one, so the part of it another wall
