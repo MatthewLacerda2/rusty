@@ -356,9 +356,10 @@ deny: ## [gate] Advisories, bans, sources, licenses (cargo-deny)
 # The merge helpers' own tests: stdlib `unittest`, no build, well under a
 # second — and a gate, because `mergeable` is the merge path's judge: the
 # ruleset's required checks (#491) cannot tell a draft's run from a ready one.
-scripts: ## [gate] Tests of the merge and mutation helpers in .github/scripts, and of tools/launcher
+scripts: ## [gate] Tests of the merge and mutation helpers in .github/scripts, tools/launcher and tools/breaker
 	python3 -m unittest discover --start-directory .github/scripts/tests --top-level-directory .github/scripts --quiet
 	python3 -m unittest discover --start-directory tools/launcher/tests --top-level-directory tools/launcher --quiet
+	python3 -m unittest discover --start-directory tools/breaker/tests --top-level-directory tools/breaker --quiet
 
 # Did CI really run, and pass, on this PR's head commit? Both workflows' gates,
 # a gated job that genuinely ran, and no red run beside a green one. The last

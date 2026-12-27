@@ -30,6 +30,9 @@ pub struct MeshComponent {
     pub asset_ref: Option<String>,
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub subdivisions: u32,
+    /// A piece's Scale Factor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset_scale: Option<f32>,
     /// Unity's *Cast Shadows*. Always written, so `Component.Get` reads `On` too.
     #[serde(default)]
     pub cast_shadows: ShadowCasting,
@@ -110,7 +113,7 @@ impl MeshComponent {
         self.receive_gi == ReceiveGi::LightProbes || self.scale_in_lightmap <= 0.0
     }
 
-    /// A test hook: `edit`'s and `script`'s import tests ask it.
+    /// A test hook.
     #[doc(hidden)]
     pub fn has_lightmap_uv(&self) -> bool {
         self.vertices.iter().any(|v| v.lightmap_uv != [0.0, 0.0])
@@ -128,6 +131,7 @@ impl MeshComponent {
         Self {
             primitive_type: primitive_type.into(),
             asset_ref: None,
+            offset_scale: None,
             subdivisions: 1,
             cast_shadows: ShadowCasting::On,
             scale_in_lightmap: 1.0,

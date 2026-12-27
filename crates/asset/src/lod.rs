@@ -1,5 +1,5 @@
-//! As in Unity and Blender, `Crate_LOD0` and `Crate_LOD1` are one prop at falling detail.
-//! The `_LOD<n>` suffix, its `LOD` in either case, is read off the glTF node name, else the id.
+//! `Crate_LOD0` and `Crate_LOD1` are one prop at falling detail, as in Unity. `LOD`, either case,
+//! is read off the node name, else the id; with `_BREAK` too it is neither.
 
 use super::ImportedAsset;
 
@@ -10,11 +10,13 @@ pub struct LodSet {
     pub levels: Vec<Vec<String>>,
 }
 
-fn lod_suffix(name: &str) -> Option<(&str, u32)> {
+pub(crate) fn numbered<'a>(name: &'a str, tag: &str) -> Option<(&'a str, u32)> {
     let at = name.rfind('_')?;
     let (base, tail) = (&name[..at], &name[at + 1..]);
-    let tag = tail.get(..3).filter(|t| t.eq_ignore_ascii_case("lod"));
-    let digits = tag.and(tail.get(3..))?;
+    let found = tail
+        .get(..tag.len())
+        .filter(|t| t.eq_ignore_ascii_case(tag));
+    let digits = found.and(tail.get(tag.len()..))?;
     let numeric = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
     match numeric && !base.is_empty() {
         true => Some((base, digits.parse().ok()?)),
@@ -22,15 +24,23 @@ fn lod_suffix(name: &str) -> Option<(&str, u32)> {
     }
 }
 
-/// Base, level and Blender's duplicate suffix (`Crate_LOD0.001` → `Crate`, 0,
-/// `.001`), so each Alt+D copy of a set is a set of its own. Nodes sharing a
-/// parent, base and suffix are one LODGroup, as Unity groups by name.
-pub fn node_lod(name: &str) -> Option<(&str, u32, &str)> {
+fn lod_suffix(name: &str) -> Option<(&str, u32)> {
+    numbered(name, "lod").filter(|(base, _)| numbered(base, "break").is_none())
+}
+
+pub(crate) fn split_duplicate(name: &str) -> (&str, &str) {
     let dup = name.rfind('.').filter(|&at| {
         let digits = &name[at + 1..];
         !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
     });
-    let (stem, suffix) = name.split_at(dup.unwrap_or(name.len()));
+    name.split_at(dup.unwrap_or(name.len()))
+}
+
+/// Base, level and Blender's duplicate suffix (`Crate_LOD0.001` → `Crate`, 0,
+/// `.001`), so each Alt+D copy of a set is a set of its own. Nodes sharing a
+/// parent, base and suffix are one LODGroup, as Unity groups by name.
+pub fn node_lod(name: &str) -> Option<(&str, u32, &str)> {
+    let (stem, suffix) = split_duplicate(name);
     let (base, level) = lod_suffix(stem)?;
     Some((base, level, suffix))
 }

@@ -30,7 +30,32 @@ pub fn instantiate_asset(
     instantiate_imported(scene, path, &asset, sub, name, position)
 }
 
+/// With its break pieces.
 pub fn instantiate_imported(
+    scene: &mut Scene,
+    path: &str,
+    asset: &Imported,
+    sub: &str,
+    name: Option<&str>,
+    position: Vec3,
+) -> Result<u32, String> {
+    let mesh = match asset.sub_mesh(sub) {
+        Some(_) => None,
+        None => match rusty_asset::lod::lod_set(asset, sub) {
+            Some(set) => return instantiate_lod_set(scene, path, asset, &set, name, position),
+            // A whole named by its node.
+            None => crate::break_instance::whole_mesh(asset, sub),
+        },
+    };
+    let mesh = mesh.as_deref().unwrap_or(sub);
+    let label = name.unwrap_or(sub);
+    let id = instantiate_sub(scene, path, asset, mesh, Some(label), position)?;
+    crate::break_instance::attach(scene, path, asset, sub, id)?;
+    Ok(id)
+}
+
+/// No pieces: a model's node or a set's level.
+pub(crate) fn instantiate_sub(
     scene: &mut Scene,
     path: &str,
     asset: &Imported,
@@ -42,12 +67,9 @@ pub fn instantiate_imported(
         .map_err(|e| e.to_string())?
         .to_string_ref();
     let Some(sub_mesh) = asset.sub_mesh(sub) else {
-        return match rusty_asset::lod::lod_set(asset, sub) {
-            Some(set) => instantiate_lod_set(scene, path, asset, &set, name, position),
-            None => Err(format!(
-                "asset reference '{reference}' has no such sub-object"
-            )),
-        };
+        return Err(format!(
+            "asset reference '{reference}' has no such sub-object"
+        ));
     };
 
     let label = name.unwrap_or(sub);
@@ -216,6 +238,7 @@ pub fn set_model_scale_factor(scene: &mut Scene, path: &str, scale: f32) -> Resu
         let before = crate::lod_instance::lod0_extents(scene);
         let ids = reimports::model_writes::reimport_noted_except(scene, path, Rig::Rebuild, skip);
         crate::lod_instance::rescale_groups_over(scene, &ids, &before);
+        crate::break_instance::rescale_pieces(scene);
         ids.len() + skip.len()
     };
     // The write log's match, so a link spelling the model another way is found too.

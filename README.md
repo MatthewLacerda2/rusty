@@ -79,7 +79,11 @@ missing from the project is served from its cache without asking Blender anythin
 never parses a `.blend` itself. Levels of detail
 follow the Unity / Blender naming convention: objects named `Crate_LOD0`,
 `Crate_LOD1`, … import as one `Crate` carrying an `LODGroup` that shows one level at
-a time by on-screen size (see `docs/api/LODGroup.md`). A
+a time by on-screen size (see `docs/api/LODGroup.md`). A model made to break is named the
+same way: `Vase` is the whole and `Vase_BREAK0`, `Vase_BREAK1`, … its pieces, modelled
+where they sit inside it; it imports as one `Vase` with the pieces as inactive children,
+each with a convex collider and a `Rigidbody` ([`Assets`](docs/api/Assets.md), *Models made
+to break*; `tools/breaker/break.py` makes one from a primitive). A
 `GrassRenderer` grows clumps of a small mesh over a ground from a seed (`docs/api/GrassRenderer.md`). A mesh's second UV map (glTF
 `TEXCOORD_1`) is its lightmap UV for baked lighting ([`Lighting`](docs/api/Lighting.md)), and
 its vertex colours (`COLOR_0`) multiply its material's base colour ([`Material`](docs/api/Material.md)).

@@ -628,7 +628,8 @@ one name and never drift.
   extension when omitted) at `(x, y, z)`, and under it one child per glTF node with
   that node's local transform, each mesh node carrying its sub-object as below. An
   empty node is an empty child; a `_LOD<n>` set of sibling nodes is one LODGroup (an
-  Alt+D copy, `Crate_LOD0.001`, is a group of its own); what a skeleton's joint holds
+  Alt+D copy, `Crate_LOD0.001`, is a group of its own); a `_BREAK<n>` node hangs inactive
+  from its whole ([`Assets`](Assets.md), *Models made to break*); what a skeleton's joint holds
   (a mesh on the joint, a gun under `Hand`) hangs from that bone's entity, so it
   follows the animation. Each skinned entity whose model has at least one clip (its own
   or borrowed through `clipsFrom`) gets an `Animator` playing the model's first clip, as
@@ -697,6 +698,8 @@ one name and never drift.
   objects named `Crate_LOD0`, `Crate_LOD1`) spawns the whole set as one entity carrying
   an `LODGroup`, one child per level, and returns the group's id — see
   [`LODGroup`](LODGroup.md).
+  A sub-object with `_BREAK<n>` pieces (`props.glb::Vase`) comes with them, as inactive
+  children ([`Assets`](Assets.md), *Models made to break*).
 
 In every case the geometry is stored only as a reference and rehydrated on the next
 scene load, exactly like a primitive's `primitive_type` — no GPU buffers are inlined.

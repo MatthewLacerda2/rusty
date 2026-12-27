@@ -178,6 +178,8 @@ fn apply(scene: &mut Scene, document: RehydratedScene, from_disk: bool) {
     take_materials(scene, &mut data);
     rusty_scene::mesh_library::put_back(std::mem::take(&mut data.meshes), &mut scene.meshes);
 
+    crate::break_instance::follow_scale(&mut data.entities);
+
     let bone_parents = rusty_scene::skeleton::take_bone_parents(&mut data.entities);
     let bone_refs = rusty_scene::skeleton::take_bone_refs(&mut data.entities);
     drop_old_world(scene);

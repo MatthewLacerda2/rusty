@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use crate::asset_instance::instantiate_imported;
+use crate::asset_instance::instantiate_sub;
 use crate::authoring::rendering::lod_group::MIN_SIZE;
 use rusty_asset::lod::LodSet;
 use rusty_asset::{Imported, ImportedAsset};
@@ -24,7 +24,7 @@ pub fn instantiate_lod_set(
     for subs in &set.levels {
         let mut renderers = Vec::with_capacity(subs.len());
         for sub in subs {
-            let child = instantiate_imported(scene, path, asset, sub, Some(sub), Vec3::ZERO)?;
+            let child = instantiate_sub(scene, path, asset, sub, Some(sub), Vec3::ZERO)?;
             scene.set_parent(child, Some(group))?;
             renderers.push(child);
         }
@@ -33,6 +33,11 @@ pub fn instantiate_lod_set(
     let lod0 = set.levels.first().into_iter().flatten();
     let size = lod0_size(asset, lod0.map(String::as_str));
     set_levels(scene, group, levels, size);
+    let nodes = asset.node_tree();
+    let breaks = rusty_asset::breaks::break_sets(&nodes).sets;
+    if let Some(breaks) = breaks.iter().find(|b| b.lod && b.name == set.base) {
+        crate::break_instance::spawn_pieces(scene, path, asset, &nodes, breaks, group)?;
+    }
     // The children were spawned before they were parented: their collider AABBs are stale.
     scene.update_all_colliders();
     Ok(group)

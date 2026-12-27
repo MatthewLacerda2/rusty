@@ -36,6 +36,7 @@ pub fn soldier() -> MeshComponent {
     MeshComponent {
         primitive_type: PRIMITIVE.to_string(),
         asset_ref: None,
+        offset_scale: None,
         subdivisions: 1,
         cast_shadows: Default::default(),
         scale_in_lightmap: 1.0,
