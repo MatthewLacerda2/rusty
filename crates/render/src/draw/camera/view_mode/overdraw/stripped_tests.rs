@@ -48,6 +48,8 @@ fn gpu_a_module_without_the_count_entry_is_counted_as_the_standard() {
     let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
         return;
     };
+    // The standard's vertices do not wave, so they miss a depth the module's own prepass laid.
+    r.depth_priming = false;
     let old = stripped();
     let (mut scene, cam) = empty();
     let wall = slab(&mut scene, "Wall", -3.0, None);
