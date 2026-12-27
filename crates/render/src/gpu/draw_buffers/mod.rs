@@ -17,6 +17,8 @@ use crate::{DrawUniform, InstanceData, MaterialData};
 pub(crate) const UNIFORM_STRIDE: usize = 256;
 const _: () = assert!(std::mem::size_of::<DrawUniform>() <= UNIFORM_STRIDE);
 
+pub(crate) const DRAW_GROUP_BUFFERS: usize = 8;
+
 /// The instances' index in `draw_group`'s buffer array.
 pub(crate) const DRAW_GROUP_INSTANCES: usize = 2;
 
@@ -103,6 +105,8 @@ impl DrawBuffers {
                 materials.buffer(),
                 proxies.buffer(),
                 objects.buffer(),
+                &default_bones,
+                &default_bones,
             ],
         );
         Self {
@@ -218,7 +222,16 @@ impl DrawBuffers {
     pub(crate) fn draw_group_buffers<'a>(
         &'a self,
         instances: &'a wgpu::Buffer,
-    ) -> [&'a wgpu::Buffer; 6] {
+    ) -> [&'a wgpu::Buffer; DRAW_GROUP_BUFFERS] {
+        self.particle_group_buffers(instances, [&self.default_bones; 2])
+    }
+
+    /// For `DrawUniform::PARTICLES`.
+    pub(crate) fn particle_group_buffers<'a>(
+        &'a self,
+        instances: &'a wgpu::Buffer,
+        [slots, curves]: [&'a wgpu::Buffer; 2],
+    ) -> [&'a wgpu::Buffer; DRAW_GROUP_BUFFERS] {
         let buffers = [
             self.uniforms.buffer(),
             self.bones.buffer(),
@@ -226,6 +239,8 @@ impl DrawBuffers {
             self.materials.buffer(),
             self.proxies.buffer(),
             self.objects.buffer(),
+            slots,
+            curves,
         ];
         debug_assert!(std::ptr::eq(buffers[DRAW_GROUP_INSTANCES], instances));
         buffers

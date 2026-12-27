@@ -1,4 +1,4 @@
-use super::{IDENTITY_JOINT, UNIFORM_STRIDE};
+use super::{DRAW_GROUP_BUFFERS, IDENTITY_JOINT, UNIFORM_STRIDE};
 use crate::gpu::ops::CountedDevice as _;
 use crate::DrawUniform;
 
@@ -33,44 +33,25 @@ pub(crate) fn draw_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     label: &str,
-    [uniform, bones, instances, materials, proxies, objects]: [&wgpu::Buffer; 6],
+    buffers: [&wgpu::Buffer; DRAW_GROUP_BUFFERS],
 ) -> wgpu::BindGroup {
-    let sized = |buffer, size: usize| {
-        wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-            buffer,
-            offset: 0,
-            size: wgpu::BufferSize::new(size as u64),
-        })
-    };
+    // Binding 3 is `forward::shadow_caster`'s.
+    let bindings = [0, 1, 2, 4, 5, 6, 7, 8];
+    let entries = std::array::from_fn::<_, DRAW_GROUP_BUFFERS, _>(|i| wgpu::BindGroupEntry {
+        binding: bindings[i],
+        resource: match i {
+            0 => wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                buffer: buffers[0],
+                offset: 0,
+                size: wgpu::BufferSize::new(std::mem::size_of::<DrawUniform>() as u64),
+            }),
+            _ => buffers[i].as_entire_binding(),
+        },
+    });
     device.counted_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: sized(uniform, std::mem::size_of::<DrawUniform>()),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: bones.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: instances.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 4,
-                resource: materials.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 5,
-                resource: proxies.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 6,
-                resource: objects.as_entire_binding(),
-            },
-        ],
+        entries: &entries,
     })
 }
 

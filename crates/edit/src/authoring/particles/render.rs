@@ -3,7 +3,6 @@ use rusty_scene::rules::sanitize::non_negative;
 
 pub fn set_render_mode(p: &mut ParticleEmitterComponent, mode: ParticleRenderMode) {
     p.render.mode = mode;
-    super::Dishonoured::Mesh.warn(p);
 }
 
 /// Set the stretched-billboard length: `length_scale × size + speed_scale × speed`,

@@ -4,6 +4,7 @@
 
 mod collision;
 mod frames;
+mod mesh;
 mod motion;
 mod origin;
 mod pause;

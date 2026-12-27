@@ -210,12 +210,25 @@ particles are **visual only**; what it does not do:
   with the static geometry (*Collision*);
 - fire the `death` or `collision` sub-emitter (warned too); the `birth` one
   fires (but for a `Dissolve` shape), and a `Gpu` emitter can be any sub-emitter's target;
-- draw `"mesh"` particles: they draw as billboards (warned);
 - draw trails (warned);
 - carry lights (*Lights*, warned);
 - let a script read or write its particles: `GetParticles`, `GetArrays` and
   `ForEach` see none, and `SetParticles` and `SetArrays` change nothing (one
   warning).
+
+Its `"mesh"` particles look as a `"Cpu"` emitter's do (*Render modes*), in one draw
+for the whole emitter, so thousands of casings, shards or chips cost no CPU per
+particle after birth. They differ in four ways: light and reflection probes are read
+where the emitter stands, not at each particle; a bounce leaves a particle
+`bounciness` of its spin as of its speed, so a chip at rest lies still; they are in
+no depth prepass, so ambient occlusion under them is that of what is behind; and a
+Transparent material's particles sort back to front among themselves, while the
+emitter sorts with the other glass as one, by where it stands. What one emitter
+draws, no `"Depth"` collision meets, its own included. An emitter no camera has in
+view costs its simulation alone, except a `Dissolve` one, one whose material moves
+its vertices, and one whose particles can gain speed without a bound (a drag below 0,
+a `bounciness` above 1, a bounce under an unevenly scaled `Local` emitter): those are
+always drawn.
 
 Its sprites sort as a `"Cpu"` emitter's do. An `"Alpha"` one's draw back to
 front, each camera in its own order, worked out on the GPU (depth is compared in
@@ -431,7 +444,8 @@ set by the emitter's `inherit_velocity`.
   entity carrying it (lit, receives shadows, fogged; no shadow cast). Size scales
   the mesh; rotation tumbles it about a random per-particle axis. The emitter's
   colour and gradient do not apply — the material is the look. Casings, debris,
-  glass (a Transparent material sorts with the glass).
+  glass (a Transparent material sorts with the glass). For more than some hundreds, use
+  a `"Gpu"` emitter (*Simulation*).
 
 **Texture.** `SetTexture(id, path)` sets the sprite image (the inspector's
 *Texture* and `Component.Set(id, "Particles", { texture = … })` write the same

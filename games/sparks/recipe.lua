@@ -2,9 +2,10 @@
 -- `load` is the `load` and `collide` stations' live particles: small as CI draws it, 100000 on a
 -- desktop.
 -- `dissolve` and `sand` stand on committed models (`assets/models/`); the rest is primitives.
--- `lights` is how many particle lights the `embers` station carries.
+-- `lights` is how many particle lights the `embers` station carries, `chips` the chips the
+-- `chips` station's panel breaks into.
 
-local p = { seed = 1, load = 2000, lights = 8 }
+local p = { seed = 1, load = 2000, lights = 8, chips = 3000 }
 for key, value in pairs(... or {}) do
     if p[key] == nil then error("sparks: unknown parameter '" .. key .. "'") end
     p[key] = value
@@ -16,6 +17,10 @@ end
 
 if math.type(p.lights) ~= "integer" or p.lights < 0 then
     error("sparks: lights is a whole number, 0 or more, not '" .. tostring(p.lights) .. "'")
+end
+
+if math.type(p.chips) ~= "integer" or p.chips < 1 then
+    error("sparks: chips is a whole number, 1 or more, not '" .. tostring(p.chips) .. "'")
 end
 
 local SCENE = "assets/scenes/sparks.scene"

@@ -26,7 +26,7 @@ fn a_switch_to_gpu_warns_for_each_setting_it_does_not_honour() {
     set_simulation(&mut p, ParticleSimulation::Gpu);
     assert_eq!(p.live_count(), 0, "the switch forgets the live ones");
     let said = logs::take();
-    assert_eq!(said.len(), 2, "{said:?}");
+    assert_eq!(said.len(), 1, "{said:?}");
     assert!(said.iter().all(|s| s.contains("Gpu emitter")));
     set_simulation(&mut p, ParticleSimulation::Gpu);
     assert!(logs::take().is_empty(), "no change, no warning");
@@ -46,7 +46,7 @@ fn each_op_on_a_gpu_emitter_warns_only_of_its_own_setting() {
         assert!(said[0].contains(what), "{what}: {said:?}");
     };
     set_render_mode(&mut p, ParticleRenderMode::Mesh);
-    one("mesh");
+    assert!(logs::take().is_empty(), "a Gpu emitter draws meshes");
     set_sub_emitter(&mut p, SubEmitTrigger::Death, Some(3));
     one("death");
     set_sub_emitter(&mut p, SubEmitTrigger::Collision, Some(3));

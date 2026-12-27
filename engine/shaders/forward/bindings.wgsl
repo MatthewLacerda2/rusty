@@ -4,9 +4,10 @@
 #import common::{CameraUniforms, Decal, LightingUniforms, LocalLight, ShadowTile, VertexInput, blend_joints}
 #import lighting::cascades::ShadowCascades
 #import forward::grass
+#import forward::particle_mesh
 
 // Mirrors `DrawUniform` byte for byte: the draw's transform over each instance's (identity
-// for instanced solids), its joint 0 in `bones` (0 the shared identity), its `materials` record.
+// for instanced solids), its joint 0 in `bones` (0 the shared identity), its record.
 struct DrawUniforms {
     model_matrix: mat4x4<f32>,
     bone_base: u32,
@@ -16,6 +17,10 @@ struct DrawUniforms {
     clump_shared: vec4<u32>,
     clump_thin: vec4<f32>,
 };
+
+// Grass; `Gpu` particles.
+const CLUMPS: u32 = 1u;
+const PARTICLES: u32 = 2u;
 
 const RENDER_FACE_FRONT: u32 = 0u;
 const RENDER_FACE_BACK: u32 = 1u;
@@ -182,7 +187,7 @@ var<storage, read> instances: array<InstanceData>;
 var<storage, read> objects: array<ObjectData>;
 
 fn instance_of(instance: u32) -> InstanceData {
-    if (draw.clumps == 1u) {
+    if (draw.clumps != 0u) {
         let shared_by_all = draw.clump_shared;
         return InstanceData(shared_by_all.x, shared_by_all.y, shared_by_all.z, shared_by_all.w);
     }
@@ -206,6 +211,30 @@ fn clump_placed(instance: u32) -> mat4x4<f32> {
     return grass::placement(clump, clump_distance(clump), draw.clump_thin);
 }
 
+@group(3) @binding(7)
+var<storage, read> particle_slots: array<vec2<u32>>;
+@group(3) @binding(8)
+var<storage, read> particle_curves: array<vec4<f32>>;
+
+fn particle_placed(nth: u32) -> mat4x4<f32> {
+    let at = particle_slots[nth].y * particle_mesh::WORDS;
+    let place = instances[at];
+    let moving = instances[at + 1u];
+    let look = instances[at + 3u];
+    let turn = instances[at + 4u];
+    let life = particle_mesh::curve_at(bitcast<f32>(moving.motion), bitcast<f32>(place.motion));
+    let i = u32(life.x);
+    let grown = mix(particle_curves[i].x, particle_curves[i + 1u].x, life.y);
+    let local = bitcast<vec3<f32>>(vec3<u32>(place.object, place.reflection_probe, place.proxy_volume));
+    return particle_mesh::placement(
+        (objects[draw.clump_shared.x].model_matrix * vec4<f32>(local, 1.0)).xyz,
+        max(bitcast<f32>(look.object) * grown, 0.0),
+        bitcast<f32>(look.reflection_probe),
+        turn.object,
+        draw.clump_thin,
+    );
+}
+
 @group(3) @binding(5)
 var<storage, read> proxy_volumes: array<vec4<f32>>;
 
@@ -218,8 +247,11 @@ fn material() -> MaterialData {
 }
 
 fn vertex_to_world(model: VertexInput, instance: u32) -> mat4x4<f32> {
-    if (draw.clumps == 1u) {
+    if (draw.clumps == CLUMPS) {
         return objects[draw.clump_shared.x].model_matrix * clump_placed(instance);
+    }
+    if (draw.clumps == PARTICLES) {
+        return particle_placed(instance);
     }
     let joints = model.joint_indices + vec4<u32>(draw.bone_base);
     let bone_transform = blend_joints(
@@ -229,8 +261,8 @@ fn vertex_to_world(model: VertexInput, instance: u32) -> mat4x4<f32> {
     return draw.model_matrix * objects[instance_of(instance).object].model_matrix * bone_transform;
 }
 
-// The cofactor is the inverse-transpose times det, with no inverse; `sign(det)` keeps a
-// mirrored placement's normals outward.
+// The cofactor is the inverse-transpose times det; `sign(det)` keeps a mirrored placement's
+// normals outward.
 fn normal_to_world(to_world: mat4x4<f32>, normal: vec3<f32>) -> vec3<f32> {
     let c0 = to_world[0].xyz;
     let c1 = to_world[1].xyz;
@@ -251,7 +283,7 @@ fn vertex_to_world_prev(model: VertexInput, instance: u32) -> mat4x4<f32> {
     if (motion == 0u) {
         return vertex_to_world(model, instance);
     }
-    if (draw.clumps == 1u) {
+    if (draw.clumps == CLUMPS) {
         return bones[motion] * clump_placed(instance);
     }
     let prev_base = select(0u, motion + 1u, draw.bone_base != 0u);

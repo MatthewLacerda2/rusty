@@ -20,6 +20,7 @@ fn stages_run_in_the_frames_order() {
             "occlusion",
             "scene",
             "particle_depth",
+            "debris",
             "ssil_source",
             "dissolve_births",
             "surface_cache",

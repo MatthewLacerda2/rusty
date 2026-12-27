@@ -1,7 +1,9 @@
 pub(crate) mod buffer;
 pub(crate) mod passes;
+mod stage;
 mod stages;
 
+use super::pass::ScenePassFrame;
 use super::resources::SolidResources;
 use super::stack::StackPass;
 use crate::clusters::ClusterGrid;
@@ -49,6 +51,8 @@ pub(crate) struct CameraCtx<'a> {
     pub uniform: CameraUniform,
     pub cull_why: rusty_core::frame_stats::CullWhy,
     pub solids: SolidResources,
+    /// The scene pass's frame and group, for the `debris` stage to draw more of it.
+    pub scene_pass: Option<(ScenePassFrame, wgpu::BindGroup)>,
     pub effects: ParticleDraws,
     pub commands: Commands,
 }
@@ -117,6 +121,7 @@ impl<'a> CameraCtx<'a> {
             clusters,
             cull_why: Default::default(),
             solids: SolidResources::default(),
+            scene_pass: None,
             effects: ParticleDraws::default(),
             commands,
         }

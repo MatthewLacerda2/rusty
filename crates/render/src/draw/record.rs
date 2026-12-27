@@ -59,6 +59,13 @@ impl Renderer {
             let Some(gpu_mesh) = self.gpu_mesh_of(batch.key.mesh) else {
                 continue;
             };
+            let emitter = match batch.key.emitter {
+                Some(key) => match self.particle_renderer.gpu.solid_draw(key) {
+                    None => continue,
+                    drawn => drawn,
+                },
+                None => None,
+            };
             let in_prepass = batch.key.in_prepass();
             if solid_pass.is_prepass() && !in_prepass {
                 continue;
@@ -88,6 +95,7 @@ impl Renderer {
             render_pass.set_vertex_buffer(0, gpu_mesh.vertex_buffer.slice(..));
             render_pass
                 .set_index_buffer(gpu_mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            let group = emitter.map_or(group, |(own, _)| own);
             render_pass.set_bind_group(groups::DRAW, group, &offsets);
             if depth_only.is_none() {
                 render_pass.set_bind_group(
@@ -98,6 +106,10 @@ impl Renderer {
             }
             #[cfg(test)]
             probe::draw(solid_pass, depth_only.is_none());
+            if let Some((_, args)) = emitter {
+                render_pass.draw_indexed_indirect(args, 0);
+                continue;
+            }
             Self::issue(render_pass, culled, i, batch);
         }
     }

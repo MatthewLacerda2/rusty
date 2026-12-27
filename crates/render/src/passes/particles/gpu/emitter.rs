@@ -4,6 +4,7 @@
 
 use super::dust::Dust;
 use super::record::{bake_lut, GpuBirth, GpuEmitter, GpuParticle, LUT_SIZE};
+use super::solid::Solid;
 use super::sort::EmitterSort;
 use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
@@ -14,7 +15,7 @@ const STORAGE: wgpu::BufferUsages = wgpu::BufferUsages::STORAGE
     .union(wgpu::BufferUsages::COPY_DST)
     .union(wgpu::BufferUsages::COPY_SRC);
 
-type Fresh = (GpuBirth, (u64, f64));
+pub(super) type Fresh = (GpuBirth, (u64, f64));
 
 type DtAndStart = [f32; 2];
 
@@ -34,11 +35,11 @@ pub(crate) struct EmitterBuffers {
     emptied: u64,
     pub(crate) particles: wgpu::Buffer,
     pub(crate) capacity: u32,
-    births: wgpu::Buffer,
+    pub(super) births: wgpu::Buffer,
     births_capacity: u32,
-    dts: wgpu::Buffer,
+    pub(super) dts: wgpu::Buffer,
     pub(crate) lut: wgpu::Buffer,
-    baked: Vec<[f32; 4]>,
+    pub(super) baked: Vec<[f32; 4]>,
     pub(crate) uniform: wgpu::Buffer,
     pub(crate) emitter: GpuEmitter,
     pub(crate) groups: Option<(wgpu::BindGroup, wgpu::BindGroup)>,
@@ -46,6 +47,8 @@ pub(crate) struct EmitterBuffers {
     pub(super) moved: glam::Vec3,
     pub(crate) dust: Option<Dust>,
     pub(crate) sort: Option<EmitterSort>,
+    pub(super) solid: Option<Solid>,
+    pub(super) largest: f32,
 }
 
 fn bytes<T>(count: u32) -> u64 {
@@ -93,6 +96,8 @@ impl EmitterBuffers {
             moved: glam::Vec3::ZERO,
             dust: None,
             sort: None,
+            solid: None,
+            largest: 0.0,
         }
     }
 
@@ -111,6 +116,7 @@ impl EmitterBuffers {
             self.baked = lut;
         }
         let (births, oldest) = self.new_births(sim);
+        self.note_births(&births, sim, &emitter);
         let goal = sim.steps();
         let (dts, first, jumped) = self.window(sim, oldest);
         let births: Vec<GpuBirth> = births
@@ -131,7 +137,6 @@ impl EmitterBuffers {
         if step.is_some() {
             emitter.shift = pending.extend(0.0).to_array();
         }
-        // None to shift.
         if step.is_some() || extent == 0 {
             self.moved = sim.moved();
         }
@@ -239,6 +244,10 @@ impl EmitterBuffers {
         encoder.counted_clear_buffer(&self.particles, 0, None);
         (self.epoch, self.cursor, self.done) = (epoch, 0, None);
         self.dust.iter_mut().for_each(Dust::reset);
+        self.largest = 0.0;
+        if let Some(solid) = &mut self.solid {
+            solid.bounds.forget();
+        }
     }
 
     fn grow(
@@ -264,24 +273,6 @@ impl EmitterBuffers {
         let size = births_slots(count);
         self.births = buffer::<GpuBirth>(device, "GPU Particle Births", size, STORAGE);
         (self.births_capacity, self.groups) = (size, None);
-    }
-
-    pub(crate) fn step_entries(&self) -> [wgpu::BindGroupEntry<'_>; 5] {
-        let buffers = [
-            &self.uniform,
-            &self.particles,
-            &self.lut,
-            &self.dts,
-            &self.births,
-        ];
-        let mut binding = 0;
-        buffers.map(|buffer| {
-            binding += 1;
-            wgpu::BindGroupEntry {
-                binding,
-                resource: buffer.as_entire_binding(),
-            }
-        })
     }
 }
 

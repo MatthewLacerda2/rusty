@@ -2,13 +2,13 @@
 //! `Local` emitter's particles are stored in its frame, so it is turned and scaled into that space.
 //! Curves: row 0 size, drag, spin (degrees/second), force over life; row 1 colour.
 
-use glam::Mat4;
+use glam::{Mat4, Vec3};
 
 use super::forces::GpuForces;
 
 use crate::passes::particles::instance::mode_code;
 use rusty_components::particle::{Birth, ParticleEmitterComponent};
-use rusty_components::CollisionResponse;
+use rusty_components::{CollisionResponse, ParticleRenderMode};
 
 /// The records, `EMPTY` and `LUT_SIZE` mirror `particles/gpu.wgsl`'s: change both together.
 pub(crate) const EMPTY: u32 = 0;
@@ -27,6 +27,21 @@ pub(crate) struct GpuParticle {
     pub(crate) start_frame: u32,
     /// The first step it has yet to take: steps count from 1, so 0 is `EMPTY`.
     pub(crate) next: u32,
+    pub(crate) tumble: u32,
+    pub(crate) spin: f32,
+    pub(crate) pad: [u32; 2],
+}
+
+/// Octahedral, 16 bits a half.
+pub(crate) fn packed_axis(axis: Vec3) -> u32 {
+    let n = axis / axis.abs().element_sum();
+    let sign = |v: f32| if v >= 0.0 { 1.0 } else { -1.0 };
+    let (x, y) = match n.z < 0.0 {
+        true => ((1.0 - n.y.abs()) * sign(n.x), (1.0 - n.x.abs()) * sign(n.y)),
+        false => (n.x, n.y),
+    };
+    let half = |v: f32| u32::from((v.clamp(-1.0, 1.0) * 32767.0).round() as i16 as u16);
+    half(x) | half(y) << 16
 }
 
 impl GpuParticle {
@@ -40,6 +55,9 @@ impl GpuParticle {
         rotation: 0.0,
         start_frame: 0,
         next: EMPTY,
+        tumble: 0,
+        spin: 0.0,
+        pad: [0; 2],
     };
 
     pub(crate) fn born(birth: &Birth) -> Self {
@@ -57,6 +75,9 @@ impl GpuParticle {
             rotation: p.rotation,
             start_frame: p.start_frame,
             next: birth.step as u32 + 1,
+            tumble: packed_axis(p.axis.try_normalize().unwrap_or(Vec3::Y)),
+            spin: 1.0,
+            pad: [0; 2],
         }
     }
 }
@@ -122,7 +143,7 @@ impl GpuEmitter {
                 render.length_scale,
                 render.speed_scale,
                 render.reactive.gpu(),
-                0.0,
+                f32::from(u8::from(render.mode == ParticleRenderMode::Mesh)),
             ],
             info: [mode_code(render.mode), 0, 0, 0],
             counts: [0; 4],

@@ -73,6 +73,7 @@ fn a_batch_drawn_by_cluster_counts_a_draw_per_instance() {
             bone_base: 0,
             depth_only: false,
             ground: false,
+            emitter: None,
         },
         uniform_slot: 0,
         instances,

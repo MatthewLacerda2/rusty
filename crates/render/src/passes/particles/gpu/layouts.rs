@@ -2,6 +2,26 @@ use super::emitter::EmitterBuffers;
 use crate::gpu::layout_entries::{storage_entry, uniform_entry, writable_storage_entry};
 use crate::gpu::ops::CountedDevice as _;
 
+impl EmitterBuffers {
+    fn step_entries(&self) -> [wgpu::BindGroupEntry<'_>; 5] {
+        let buffers = [
+            &self.uniform,
+            &self.particles,
+            &self.lut,
+            &self.dts,
+            &self.births,
+        ];
+        let mut binding = 0;
+        buffers.map(|buffer| {
+            binding += 1;
+            wgpu::BindGroupEntry {
+                binding,
+                resource: buffer.as_entire_binding(),
+            }
+        })
+    }
+}
+
 pub(super) fn groups_of(
     device: &wgpu::Device,
     layouts: (&wgpu::BindGroupLayout, &wgpu::BindGroupLayout),

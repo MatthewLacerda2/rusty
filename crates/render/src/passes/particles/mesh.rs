@@ -1,10 +1,11 @@
-//! Mesh particles draw as solid entities (forward shader, shadows received, fog), one DrawItem
-//! each, so a mesh and material batch into one instanced draw. Emitter colour and gradient do not
-//! apply; they cast no shadows and take no decal stamp. A particle is placed unmirrored, so the
-//! material's face alone picks the cull.
+//! Mesh particles draw as solid entities (forward shader, shadows received, fog), a DrawItem each,
+//! so a mesh and material batch into one instanced draw (a `Gpu` emitter's go through
+//! [`super::gpu::solid`]). Emitter colour and gradient do not apply; they cast no shadows and take
+//! no decal stamp. One is placed unmirrored: the material's face alone picks the cull.
 
 use glam::{Mat4, Quat, Vec3};
 
+use super::gpu::solid::Debris;
 use crate::draw::batch::sort::{view_depth, TransparentOrder};
 use crate::draw::batch::{BatchKey, DrawItem};
 use crate::draw::map_slots::material_maps;
@@ -13,7 +14,7 @@ use crate::gpu::pipelines::Facing;
 use crate::gpu::uniforms::ObjectData;
 use crate::passes::shadows::{depth_only, slot_clip};
 use crate::scene::Variant;
-use crate::{InstanceData, MeshId, Renderer};
+use crate::{Frustum, InstanceData, MeshId, Renderer};
 use rusty_components::{MaterialAsset, ParticleEmitterComponent, ParticleRenderMode};
 use rusty_scene::create::{primitive_mesh_component, Primitive};
 use rusty_scene::serialize::asset_mesh_component;
@@ -22,6 +23,7 @@ use rusty_scene::{Camera, MeshComponent, Scene};
 type SolidLists<'a> = (
     &'a mut Vec<DrawItem>,
     &'a mut Vec<(DrawItem, TransparentOrder)>,
+    &'a mut Debris,
 );
 
 pub(crate) fn mesh_for_spec(spec: &str) -> MeshComponent {
@@ -38,11 +40,11 @@ impl Renderer {
     pub(crate) fn push_mesh_particles(
         &mut self,
         scene: &Scene,
-        cam: &Camera,
+        (cam, frustum): (&Camera, &Frustum),
         lists: SolidLists,
     ) -> u32 {
-        let (opaque, transparent) = lists;
-        let before = opaque.len() + transparent.len();
+        let (opaque, transparent, debris) = lists;
+        let mut drawn = 0;
         for id in scene.world.ids_with_particles() {
             let emitter = scene.world.particles(id).expect("id has particles");
             if emitter.render.mode != ParticleRenderMode::Mesh {
@@ -51,15 +53,20 @@ impl Renderer {
             // Before the checks: an inactive or culled emitter's mesh stays resident, as an
             // inactive entity's does.
             self.note_emitter_mesh(scene, &emitter);
-            if emitter.runtime.particles.is_empty()
+            if (emitter.runtime.particles.is_empty() && !emitter.on_gpu())
                 || !scene.world.is_active_in_hierarchy(id)
                 || !rusty_scene::layer_in_mask(scene.world.layer(id), cam.culling_mask)
             {
                 continue;
             }
+            if emitter.on_gpu() {
+                self.push_gpu_solid(scene, (cam, frustum), (id, &emitter), (transparent, debris));
+                continue;
+            }
             let Some((key, glass)) = self.mesh_emitter_key(scene, &emitter) else {
                 continue;
             };
+            drawn += emitter.runtime.particles.len() as u32;
             for p in &emitter.runtime.particles {
                 let model = mesh_particle_matrix(p.position, emitter.size_of(p), p.orientation());
                 let (use_sh, sh) = probe_sh_at(scene, p.position);
@@ -89,7 +96,7 @@ impl Renderer {
                 }
             }
         }
-        (opaque.len() + transparent.len() - before) as u32
+        drawn + debris.emitters.values().map(|e| e.live).sum::<u32>()
     }
 
     fn note_emitter_mesh(&mut self, scene: &Scene, emitter: &ParticleEmitterComponent) {
@@ -99,7 +106,7 @@ impl Renderer {
         }
     }
 
-    fn mesh_emitter_key(
+    pub(super) fn mesh_emitter_key(
         &mut self,
         scene: &Scene,
         emitter: &ParticleEmitterComponent,
@@ -142,6 +149,7 @@ impl Renderer {
             bone_base: 0,
             depth_only: false,
             ground: false,
+            emitter: None,
         };
         let clip = material.and_then(|m| slot_clip(&self.surface_shaders, &key, m));
         key.depth_only = depth_only(key.pipeline, clip.as_ref());
