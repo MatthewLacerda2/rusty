@@ -98,7 +98,12 @@ pub fn break_sets(nodes: &[ModelNode]) -> Breaks {
             }),
         }
     }
-    found.warnings = orphans
+    found.warnings = warnings(orphans, &both);
+    found
+}
+
+fn warnings(orphans: Vec<(String, Vec<&str>)>, both: &[&str]) -> Vec<String> {
+    let mut said: Vec<String> = orphans
         .into_iter()
         .map(|(name, pieces)| {
             format!(
@@ -109,13 +114,13 @@ pub fn break_sets(nodes: &[ModelNode]) -> Breaks {
         })
         .collect();
     if !both.is_empty() {
-        found.warnings.push(format!(
+        said.push(format!(
             "a name with both _LOD and _BREAK is not supported, so these import as plain \
              objects: {}",
             both.join(", ")
         ));
     }
-    found
+    said
 }
 
 /// Said by the import: once a parse.
