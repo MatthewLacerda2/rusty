@@ -30,7 +30,21 @@ pub(super) fn table(lua: &Lua, s: &TextureSettings) -> mlua::Result<Table> {
     Ok(t)
 }
 
+/// The keys `table` writes and `settings` reads: a `Get`'s table goes back to its `Set` unchanged.
+const KEYS: [&str; 9] = [
+    "wrapMode",
+    "filterMode",
+    "generateMipmaps",
+    "textureType",
+    "sRGB",
+    "compression",
+    "maxSize",
+    "maxSizeChosen",
+    "streamMipmaps",
+];
+
 pub(super) fn settings(mut s: TextureSettings, t: &Table) -> mlua::Result<TextureSettings> {
+    super::known_keys(t, "Assets.SetTextureImportSettings", &KEYS)?;
     let stored_chosen = s.max_size_chosen;
     if let Some(name) = t.get::<Option<String>>("wrapMode")? {
         s.wrap_mode = WrapMode::parse(&name).map_err(runtime)?;

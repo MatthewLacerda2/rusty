@@ -61,6 +61,11 @@ fn merge_into(stored: &mut BTreeMap<String, SubObjectCollider>, t: &Table) -> ml
 }
 
 fn entry_of(sub: &str, entry: &Table) -> mlua::Result<SubObjectCollider> {
+    super::known_keys(
+        entry,
+        &format!("Assets.SetModelImportSettings: colliders.{sub}"),
+        &["kind", "mesh"],
+    )?;
     let kind = match entry.get::<Option<String>>("kind")?.as_deref() {
         Some("TriMesh") | None => MeshColliderKind::TriMesh,
         Some("Convex") => MeshColliderKind::Convex,
