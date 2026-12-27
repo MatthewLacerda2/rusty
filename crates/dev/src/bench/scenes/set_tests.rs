@@ -1,4 +1,4 @@
-use rusty_core::settings::quality::{QualityPresets, ShadowmaskMode};
+use rusty_core::settings::quality::{GpuOcclusionCulling, QualityPresets, ShadowmaskMode};
 
 use super::*;
 
@@ -12,20 +12,20 @@ fn a_known_key_changes_the_running_preset_and_only_it() {
     let mut presets = QualityPresets::default();
     let before = presets.clone();
     let o = set(&[
-        "gpu_occlusion_culling=true",
+        "gpu_occlusion_culling=On",
         "shadowmask_mode=DistanceShadowmask",
     ])
     .unwrap();
     assert_eq!(
         o.said,
         [
-            "gpu_occlusion_culling=true",
+            "gpu_occlusion_culling=On",
             "shadowmask_mode=DistanceShadowmask"
         ]
     );
     o.apply(&mut presets).unwrap();
     let running = presets.values(None);
-    assert!(running.gpu_occlusion_culling);
+    assert_eq!(running.gpu_occlusion_culling, GpuOcclusionCulling::On);
     assert_eq!(running.shadowmask_mode, ShadowmaskMode::DistanceShadowmask);
     assert_eq!(
         presets.get("Low"),
@@ -80,7 +80,7 @@ fn a_malformed_pair_or_a_wrong_shape_fails() {
         .contains("key=value"));
     assert!(
         set(&["gpu_occlusion_culling=maybe"]).is_err(),
-        "a bool wants a bool"
+        "a name the setting has none of"
     );
 }
 
@@ -106,7 +106,7 @@ fn an_option_key_sets_the_project_default_and_a_render_key_its_switch() {
     assert_eq!(settings.quality, quality, "no quality field moved");
     assert!(!o.switches().on(RenderSwitch::Shadows));
     assert!(o.switches().on(RenderSwitch::Lightmaps));
-    assert!(set(&["gpu_occlusion_culling=true"])
+    assert!(set(&["gpu_occlusion_culling=On"])
         .unwrap()
         .switches()
         .all_on());

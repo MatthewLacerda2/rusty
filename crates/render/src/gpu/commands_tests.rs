@@ -96,7 +96,7 @@ fn gpu_one_recording_is_one_submit_and_its_maps_wait_for_it() {
     let ran = Rc::new(Cell::new(false));
     let mut commands = Commands::new(&r.device, &r.queue, "Maps");
     let seen = Rc::clone(&ran);
-    commands.after_send(move || seen.set(true));
+    commands.after_send(move |_| seen.set(true));
     let tag = super::pair_tag();
     commands
         .encoder()

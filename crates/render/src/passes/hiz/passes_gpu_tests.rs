@@ -1,4 +1,5 @@
 use glam::{Quat, Vec3};
+use rusty_core::settings::quality::GpuOcclusionCulling;
 
 use super::cluster_gpu_tests::panel;
 use super::gpu_tests::{offscreen, shot, H, W};
@@ -65,7 +66,7 @@ fn stage_timed(n: usize, timed: bool) -> Option<Staged> {
     );
     assert!(c.hiz_culled > 0 && c.cluster_culled > 0, "{c:?}");
     assert_eq!(occlusion_laps(&r), PARTS, "the stage's CPU parts (#2401)");
-    r.quality.gpu_occlusion_culling = false;
+    r.quality.gpu_occlusion_culling = GpuOcclusionCulling::Off;
     let mut fresh = offscreen(&r);
     let (off, _) = shot(&mut r, &mut fresh, &scene, &cam);
     assert!(

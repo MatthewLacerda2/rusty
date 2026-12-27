@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::time::Instant;
 
+use rusty_core::frame_stats::OcclusionCamera;
 use rusty_core::settings::render_scale::RenderScale;
 use rusty_render::{
     gpu_required, readback, GpuTimes, RenderCounters, RenderView, Renderer, ADAPTER_ENV,
@@ -22,6 +23,7 @@ pub fn no_adapter(what: &str) -> Result<(), String> {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RenderedFrame {
     pub counters: RenderCounters,
+    pub occlusion_cameras: Vec<OcclusionCamera>,
     pub cpu_ms: f64,
     pub stages: Vec<(&'static str, f64)>,
     pub gpu: Option<GpuTimes>,
@@ -116,6 +118,7 @@ impl CaptureHost {
         let exposure = view.settled_exposure(&renderer.device);
         let frame = RenderedFrame {
             counters: renderer.frame_counters,
+            occlusion_cameras: renderer.occlusion_cameras.clone(),
             cpu_ms: cost.cpu_ms,
             level_change: cost.level_change,
             stages: renderer.frame_stages().to_vec(),

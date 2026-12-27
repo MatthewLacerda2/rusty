@@ -1,6 +1,6 @@
 use crate::gpu::ops::CountedEncoder as _;
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use crate::gpu::commands::Commands;
 
@@ -13,6 +13,7 @@ pub(crate) struct Counter {
     staging: Option<wgpu::Buffer>,
     in_flight: Option<(u32, u64)>,
     mapped: Arc<AtomicU8>,
+    sent: Arc<OnceLock<wgpu::SubmissionIndex>>,
     copied: bool,
     pub(crate) culled: u32,
     pub(crate) drawn: u32,
@@ -32,6 +33,8 @@ pub(crate) struct Triangles {
     pub phase_one: u64,
     pub late: u64,
     pub last: u64,
+    /// The depth of what the test kept: phase one's next, over a held view.
+    pub depth: u64,
 }
 
 impl Counter {
@@ -46,14 +49,34 @@ impl Counter {
         self.in_flight.is_none()
     }
 
-    pub(crate) fn collect(&mut self, device: &wgpu::Device, read: impl FnOnce(&[u32]) -> Read) {
+    /// [`Counter::collect`], waiting for the GPU to finish the read's own submit and no later one.
+    pub(crate) fn finish(
+        &mut self,
+        device: &wgpu::Device,
+        read: impl FnOnce(&[u32]) -> Read,
+    ) -> bool {
+        if let Some(sent) = self.sent.get().cloned() {
+            let _ = device.poll(wgpu::PollType::Wait {
+                submission_index: Some(sent),
+                timeout: None,
+            });
+        }
+        self.collect(device, read)
+    }
+
+    /// Whether a read came back.
+    pub(crate) fn collect(
+        &mut self,
+        device: &wgpu::Device,
+        read: impl FnOnce(&[u32]) -> Read,
+    ) -> bool {
         let Some((tested, bytes)) = self.in_flight else {
-            return;
+            return false;
         };
         // Lets a pending map's callback run without waiting: `Wait` would stall the frame.
         let _ = device.poll(wgpu::PollType::Poll);
         if !self.settle() {
-            return;
+            return false;
         }
         let staging = self
             .staging
@@ -64,12 +87,14 @@ impl Counter {
             .get_mapped_range()
             .map(|view| read(bytemuck::cast_slice(&view)));
         staging.unmap();
+        self.in_flight = None;
+        let came = read.is_ok();
         if let Ok(read) = read {
             self.culled = tested.saturating_sub(read.drawn);
             (self.drawn, self.late) = (read.drawn, read.late);
             self.triangles = Some(read.triangles);
         }
-        self.in_flight = None;
+        came
     }
 
     /// The staging buffer goes too: a map still pending would refuse the next copy into it.
@@ -143,7 +168,10 @@ impl Counter {
         self.in_flight = Some((tested, bytes));
         let staging = self.staging.clone().expect("copied into it");
         let mapped = Arc::clone(&self.mapped);
-        commands.after_send(move || {
+        self.sent = Arc::default();
+        let submit = Arc::clone(&self.sent);
+        commands.after_send(move |sent| {
+            let _ = submit.set(sent.clone());
             staging
                 .slice(..bytes)
                 .map_async(wgpu::MapMode::Read, move |result| {

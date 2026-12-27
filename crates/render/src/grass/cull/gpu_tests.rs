@@ -1,4 +1,5 @@
 use glam::Vec3;
+use rusty_core::settings::quality::GpuOcclusionCulling;
 
 use crate::gpu::pipelines::plant_sway_tests::Sway;
 use crate::grass::gpu_fixture::{meadow, red, walker};
@@ -94,7 +95,7 @@ fn gpu_grass_behind_a_wall_is_dropped_where_the_occlusion_stage_ran() {
     let (mut scene, _) = meadow(10.0);
     wall(&mut scene);
     let (px, hidden, _) = settled(&mut r, &scene, &walker());
-    r.quality.gpu_occlusion_culling = false;
+    r.quality.gpu_occlusion_culling = GpuOcclusionCulling::Off;
     let (without, all, _) = settled(&mut r, &scene, &walker());
     assert!(px == without, "what the wall hides changes no pixel");
     let (hidden, all) = (hidden.grass_clumps, all.grass_clumps);

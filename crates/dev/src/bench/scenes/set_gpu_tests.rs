@@ -69,7 +69,7 @@ fn gpu_set_turns_the_occlusion_cull_on_for_one_run_and_writes_nothing() {
     };
     let off = bench(&root, "yard", settings(), &out, OPTS, &Extra::default()).unwrap();
     assert!(off.set.is_empty());
-    let on_set = Overrides::parse(&["gpu_occlusion_culling=true".to_string()]).unwrap();
+    let on_set = Overrides::parse(&["gpu_occlusion_culling=On".to_string()]).unwrap();
     let mut on_settings = settings();
     on_set.apply(&mut on_settings.quality).unwrap();
     let extra = Extra {
@@ -77,7 +77,7 @@ fn gpu_set_turns_the_occlusion_cull_on_for_one_run_and_writes_nothing() {
         ..Extra::default()
     };
     let on = bench(&root, "yard", on_settings, &out, OPTS, &extra).unwrap();
-    assert_eq!(on.set, ["gpu_occlusion_culling=true"]);
+    assert_eq!(on.set, ["gpu_occlusion_culling=On"]);
     assert!(
         on.warnings
             .iter()
@@ -96,7 +96,7 @@ fn gpu_set_turns_the_occlusion_cull_on_for_one_run_and_writes_nothing() {
     assert_eq!(
         tested(&off),
         Some(0.0),
-        "off in the seeded preset: {:?}",
+        "a small yard, under the seeded preset's Auto: {:?}",
         off.rows
     );
     assert!(tested(&on).is_some_and(|n| n > 0.0), "{:?}", on.rows);

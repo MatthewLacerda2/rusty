@@ -1,6 +1,7 @@
 use super::{
-    levels, QualityValues, RealtimeReflectionProbes, ShadowmaskMode, SsaoQuality, SsilQuality,
-    SsrQuality, SurfaceCacheQuality, TextureStreaming, VolumetricFogQuality,
+    levels, GpuOcclusionCulling, QualityValues, RealtimeReflectionProbes, ShadowmaskMode,
+    SsaoQuality, SsilQuality, SsrQuality, SurfaceCacheQuality, TextureStreaming,
+    VolumetricFogQuality,
 };
 
 const fn ssao(samples: u32, resolution_divisor: u32) -> SsaoQuality {
@@ -79,7 +80,7 @@ pub(super) fn low() -> QualityValues {
         volumetric_fog: levels(froxels(64, 32), froxels(80, 48), froxels(120, 64)),
         ui_blur_divisor: 4,
         shadowmask_mode: ShadowmaskMode::Shadowmask,
-        gpu_occlusion_culling: false,
+        gpu_occlusion_culling: GpuOcclusionCulling::Auto,
         gpu_cluster_culling: false,
         texture_streaming: streaming(256),
         realtime_reflection_probes: probes(1),
@@ -99,7 +100,7 @@ pub(super) fn medium() -> QualityValues {
         volumetric_fog: levels(froxels(80, 48), froxels(120, 64), froxels(160, 64)),
         ui_blur_divisor: 2,
         shadowmask_mode: ShadowmaskMode::Shadowmask,
-        gpu_occlusion_culling: false,
+        gpu_occlusion_culling: GpuOcclusionCulling::Auto,
         gpu_cluster_culling: false,
         texture_streaming: streaming(512),
         realtime_reflection_probes: probes(2),
@@ -119,7 +120,7 @@ pub(super) fn high() -> QualityValues {
         volumetric_fog: levels(froxels(120, 64), froxels(160, 64), froxels(160, 128)),
         ui_blur_divisor: 2,
         shadowmask_mode: ShadowmaskMode::DistanceShadowmask,
-        gpu_occlusion_culling: false,
+        gpu_occlusion_culling: GpuOcclusionCulling::Auto,
         gpu_cluster_culling: false,
         texture_streaming: streaming(1024),
         realtime_reflection_probes: probes(2),

@@ -44,8 +44,16 @@ impl PipelineSpec {
     }
 }
 
+/// At one depth the last drawn wins, as over a primed depth: priming moves no pixel.
+fn solid(label: &'static str) -> PipelineSpec {
+    PipelineSpec {
+        depth_compare: crate::gpu::depth::NEARER_OR_EQUAL,
+        ..PipelineSpec::opaque(label)
+    }
+}
+
 pub(super) fn forward_spec() -> PipelineSpec {
-    PipelineSpec::opaque("Forward Lit Pipeline")
+    solid("Forward Lit Pipeline")
 }
 
 pub(super) fn velocity_spec(surface: bool) -> PipelineSpec {
@@ -58,13 +66,12 @@ pub(super) fn velocity_spec(surface: bool) -> PipelineSpec {
         fragment,
         velocity: Some(wgpu::ColorWrites::ALL),
         surface,
-        ..PipelineSpec::opaque(label)
+        ..solid(label)
     }
 }
 
 /// URP tests `Equal`; with the vertex position `@invariant`, nearer-or-equal passes the same
-/// fragments and still draws one a driver rounds a step nearer. Two lit surfaces at identical
-/// depth both pass, so the last drawn wins.
+/// fragments and still draws one a driver rounds a step nearer.
 pub(super) fn primed_spec() -> PipelineSpec {
     primed(PipelineSpec::opaque("Forward Primed Pipeline"))
 }

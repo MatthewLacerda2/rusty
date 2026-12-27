@@ -1,4 +1,5 @@
 use rusty_asset::mesh_data::Shared;
+use rusty_core::settings::quality::GpuOcclusionCulling;
 use std::sync::Arc;
 
 use glam::Vec3;
@@ -22,11 +23,11 @@ fn gpu_hiz_dust2_counts() {
     for (name, at, yaw, pitch) in EYES {
         let cam = Camera::new(at, yaw, pitch);
         let mut view = offscreen(&r);
-        r.quality.gpu_occlusion_culling = true;
+        r.quality.gpu_occlusion_culling = GpuOcclusionCulling::On;
         shot(&mut r, &mut view, &scene, &cam);
         let (on, c) = shot(&mut r, &mut view, &scene, &cam);
         let kept: u32 = drawn(&r, &view).iter().sum();
-        r.quality.gpu_occlusion_culling = false;
+        r.quality.gpu_occlusion_culling = GpuOcclusionCulling::Off;
         let mut fresh = offscreen(&r);
         let (off, _) = shot(&mut r, &mut fresh, &scene, &cam);
         let same = ["PIXELS DIFFER", "same pixels"][usize::from(on == off)];
@@ -36,7 +37,7 @@ fn gpu_hiz_dust2_counts() {
         );
         assert!(on == off, "{name}: Hi-Z moved pixels");
     }
-    r.quality.gpu_occlusion_culling = true;
+    r.quality.gpu_occlusion_culling = GpuOcclusionCulling::On;
     let (scene, statue) = with_dense_statues(scene);
     for (name, at, yaw, pitch) in EYES {
         let cam = Camera::new(at, yaw, pitch);
