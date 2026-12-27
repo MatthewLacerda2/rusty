@@ -112,7 +112,7 @@ and the bone GameObjects. Use it for a model authored at the wrong unit (centime
 an `.fbx` file's own unit is already converted on import, so this is the per-model
 override on top. It is not the entity's `Transform` scale, which stays `1`.
 
-`SetModelImportSettings` changes only the keys it is given, writes the sidecar, and
+`SetModelImportSettings` changes only the keys it is given (an unknown key, or an unknown key inside a `colliders` entry, is an error that writes nothing), writes the sidecar, and
 re-imports every mesh in the open scene instanced from that model, a skinned one with its
 bones moved to the scaled rest pose (a bone moved off its rest pose keeps its pose) — the
 same verb the inspector's drag runs. `scaleFactor` must be finite: a NaN or infinite one
@@ -241,7 +241,7 @@ problem too.
 
 `GetHumanoid` returns the map as resolved on the model's first skinned mesh (overrides
 and guesses together), the sources, and what resolving found wrong. `SetHumanoid`
-changes only the keys it is given: each `bones` entry sets its canonical bone (`""`
+changes only the keys it is given, and refuses any other key by name (a `GetHumanoid` table's `problems` is accepted and ignored): each `bones` entry sets its canonical bone (`""`
 unmaps it, `false` returns it to the guess), and `clipsFrom` replaces the list. It
 writes the sidecar and gives every skinned mesh in the open scene whose clips it shapes
 (instanced from that model, or from a model borrowing from it) its re-imported clips;
@@ -281,7 +281,7 @@ a mesh exported without one (no glTF `TEXCOORD_1`) still gets a lightmap from
   `texelsPerUnit` (8), so it holds whatever the mesh's size; a bake at a higher
   resolution gets proportionally more (Unity's *Pack Margin*).
 
-`SetLightmapUVSettings` changes only the keys it is given (each clamped to its range),
+`SetLightmapUVSettings` changes only the keys it is given (each clamped to its range), and an unknown key is an error naming the known ones, with nothing written,
 writes the sidecar, and re-imports every mesh in the open scene instanced from that
 model, so the change shows at once — the same verb the inspector's box runs. A file
 with no sidecar yet gets one. Skinned meshes are never unwrapped (they are never
@@ -406,8 +406,8 @@ clamped sampler.
 
 `SetTextureImportSettings` changes only the keys it is given, writes the sidecar (a
 file with none gets one), and the texture is re-uploaded with the new settings on the
-next frame — the same verb the inspector's card runs. An unknown mode name is an
-error naming the known ones. A texture extracted from a converted model
+next frame — the same verb the inspector's card runs. An unknown key or mode name is an
+error naming the known ones (a misspelled key is refused, never dropped), and a refused call writes nothing. A texture extracted from a converted model
 (`model.fbx#tex/Skin`, an FBX's embedded image or a `.blend`'s packed one) has no
 sidecar of its own: it imports with the defaults, typed by the slots the model's
 materials use it in, and is compressed like any image. Used only as a normal map it

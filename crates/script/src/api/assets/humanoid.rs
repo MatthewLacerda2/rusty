@@ -32,6 +32,9 @@ pub(super) fn register_set(lua: &Lua, table: &Table, scene: ApiCell<Scene>) -> R
 }
 
 fn merged(mut stored: HumanoidSettings, t: &Table) -> mlua::Result<HumanoidSettings> {
+    // `problems` is what `GetHumanoid` returns and this setter does not write: it is
+    // known, and ignored.
+    super::known_keys(t, "Assets.SetHumanoid", &["bones", "clipsFrom", "problems"])?;
     if let Some(bones) = t.get::<Option<Table>>("bones")? {
         for pair in bones.pairs::<String, mlua::Value>() {
             let (canonical, bone) = pair?;

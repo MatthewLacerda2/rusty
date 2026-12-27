@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use mlua::{Lua, Table};
+use mlua::{Lua, Table, Value};
 
 use super::{global_table, put, Reg};
 
@@ -79,6 +79,11 @@ pub fn register_reimport(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
         "SetLightmapUVSettings",
         lua.create_function(move |lua, (path, t): (String, Table)| {
             let scene = &*scene.get(lua)?;
+            known_keys(
+                &t,
+                "Assets.SetLightmapUVSettings",
+                &["generate", "hardAngle", "packMargin"],
+            )?;
             let stored = sidecar::load(Path::new(&path)).map_err(runtime)?;
             let mut s = stored.lightmap_uvs;
             s.generate = t.get::<Option<bool>>("generate")?.unwrap_or(s.generate);
@@ -94,6 +99,11 @@ pub fn register_reimport(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
         "SetModelImportSettings",
         lua.create_function(move |lua, (path, t): (String, Table)| {
             let scene = &*scene.get(lua)?;
+            known_keys(
+                &t,
+                "Assets.SetModelImportSettings",
+                &["scaleFactor", "colliders"],
+            )?;
             let mut stored = sidecar::load(Path::new(&path)).map_err(runtime)?;
             let scale = t.get::<Option<f32>>("scaleFactor")?.unwrap_or(stored.scale);
             // Every key is read and checked before the sidecar is written, so a bad call
@@ -129,6 +139,22 @@ fn model_import_table(lua: &Lua, path: &str) -> mlua::Result<Table> {
 
 fn runtime(e: impl ToString) -> mlua::Error {
     mlua::Error::RuntimeError(e.to_string())
+}
+
+/// Refuses a key of a setter's table the setter does not read, naming the ones it does.
+/// A misspelled key would otherwise be dropped in silence. Each setter calls this before it
+/// writes anything, so a refused call leaves the sidecar as it was.
+fn known_keys(t: &Table, call: &str, known: &[&str]) -> mlua::Result<()> {
+    for pair in t.pairs::<String, Value>() {
+        let (key, _) = pair?;
+        if !known.contains(&key.as_str()) {
+            return Err(runtime(format!(
+                "{call}: unknown key {key:?}; expected one of {}",
+                known.join(", ")
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn manifest_table(lua: &Lua) -> mlua::Result<Table> {
