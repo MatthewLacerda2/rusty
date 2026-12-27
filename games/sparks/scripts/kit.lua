@@ -23,6 +23,26 @@ return function(p)
     Material.DefineAsset("iron", { base_color = { 0.05, 0.05, 0.055 }, roughness = 0.5 })
     Material.DefineAsset("rubble", { base_color = { 0.45, 0.35, 0.25 }, roughness = 0.8 })
 
+    -- A `dissolve` mask: `sum`, about `mean` by `spread`, ranked, so an even amount cuts evenly
+    -- from its first ticks on.
+    function kit.mask(name, nodes, sum, mean, spread)
+        local inputs = {}
+        for i, node in ipairs(nodes) do inputs[i] = node.id end
+        nodes[#nodes + 1] = { id = "out", op = "expression", inputs = inputs, expr = string.format(
+            "0.04 + 0.92 / (1 + exp(-1.7 * (%s - %g) / %g))", sum, mean, spread) }
+        return Texture.Bake({ resolution = 512, seed = p.seed, nodes = nodes },
+            "assets/textures/" .. name .. ".png", "data")
+    end
+
+    function kit.lamps(name, x, lamps)
+        for part, l in pairs(lamps) do
+            local lamp = Scene.CreateEntity(name .. " " .. part, "PointLight")
+            Transform.SetPosition(lamp, x + l[1], l[2], l[3])
+            Light.SetMode(lamp, "Realtime")
+            Light.SetIntensity(lamp, l[4])
+        end
+    end
+
     function kit.solid(name, primitive, material, x, y, z, sx, sy, sz)
         local id = Scene.CreateEntity(name, primitive)
         Transform.SetPosition(id, x, y, z)
