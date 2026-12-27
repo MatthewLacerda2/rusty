@@ -51,6 +51,9 @@ for _, key in ipairs(order) do
     end
 end
 
+local awning = Scene.FindEntityByName("Awning")
+Harness.Expect(awning and Material.GetRenderFace(awning) == "Both", "an awning draws both faces")
+
 Harness.Log("kit buildings checked: " .. #order)
 for _, family in ipairs({ "brownstone", "tenement", "storefront", "glass", "deco" }) do
     Harness.Expect(seen[family], "the city stands a " .. family .. " building")

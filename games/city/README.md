@@ -45,4 +45,4 @@ The kit ships no textures: each Nolan material is shared by every building, unde
 | painted metal | `frame`, `door`, `metal`, `ac`, `shutter` | the library's `metal_painted_worn`, paled, 1 m |
 | asphalt | `roof` (its relief and roughness only), and the streets | the library's `asphalt`, 2 m |
 | sidewalk | none: the sidewalks and the lots' ground | concrete flags of 1.5 m, 3 m |
-| flat, no texture | `glass`, `curtain`, `blind`, `awning` | — |
+| flat, no texture | `glass`, `curtain`, `blind`, `awning` (an open sheet, so both faces draw) | — |

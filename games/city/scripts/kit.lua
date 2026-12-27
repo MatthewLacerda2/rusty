@@ -15,8 +15,9 @@ local SURFACE = {
     roof = "roof",
     glass = "glass", curtain = "curtain", blind = "blind", awning = "awning",
 }
+-- Awnings are open.
 local FLAT = {
-    glass = { 0.2, 0.15 }, curtain = { 0.3, 0.1 }, blind = { 0, 0.2 }, awning = { 0, 0.9 },
+    glass = { 0.2, 0.15 }, curtain = { 0.3, 0.1 }, blind = { 0, 0.2 }, awning = { 0, 0.9, "Both" },
 }
 -- Fronts painted as brick.
 local BRICK_FRONTS = { tenement = true, deco = true }
@@ -58,7 +59,7 @@ local function define(surface, seed)
     local name = "nolan_" .. surface
     if FLAT[surface] then
         local m = FLAT[surface]
-        Material.DefineAsset(name, { metallic = m[1], roughness = m[2] })
+        Material.DefineAsset(name, { metallic = m[1], roughness = m[2], render_face = m[3] })
     elseif surface == "roof" then
         Material.DefineAsset(name, { uv_mapping = "Triplanar", world_size = 2, roughness = 1,
             normal_map = "assets/textures/asphalt_normal.png",
