@@ -30,7 +30,7 @@ fn ambient_occlusion(frag: vec2<f32>) -> f32 {
     return textureLoad(t_ao, min(vec2<u32>(frag), last), 0).r;
 }
 
-// SSIL guesses which pixels are `paged`. A cached one drops light gathered `whole`.
+// A cached pixel drops light gathered `whole`.
 fn fitting(whole: f32, cached: f32, paged: bool) -> f32 {
     if (paged) {
         return whole / max(whole * whole, 0.0625);
@@ -62,6 +62,16 @@ fn cached_light(frag: vec2<f32>) -> vec4<f32> {
     }
     let last = textureDimensions(t_ssr_rays) - vec2<u32>(1u);
     return textureLoad(t_ssr_rays, min(vec2<u32>(frag), last), 0, 0);
+}
+
+// 2 at most: what a neighbour's direction holds from behind the surface is left out.
+fn cached_rebalance(frag: vec2<f32>, N: vec3<f32>, Ng: vec3<f32>) -> f32 {
+    if (camera.ssil.y <= 0.5 || all(N == Ng)) {
+        return 1.0;
+    }
+    let last = textureDimensions(t_ssr_rays) - vec2<u32>(1u);
+    let toward = textureLoad(t_ssr_rays, min(vec2<u32>(frag), last), 1, 0).xyz;
+    return lightmap_direction_rebalance(toward - Ng * min(dot(toward, Ng), 0.0), N, Ng);
 }
 
 // Realtime diffuse light and glow, never a specular lobe: an HDR highlight drew bright squares.
@@ -118,8 +128,7 @@ fn lightmap_level(uv: vec2<f32>) -> f32 {
 fn lightmap_direction_rebalance(dir: vec3<f32>, N: vec3<f32>, Ng: vec3<f32>) -> f32 {
     let shaded = dot(N, dir) * 0.5 + 0.5;
     let baked = dot(Ng, dir) * 0.5 + 0.5;
-    // Bytes round, so the decoded vector can be a hair over 1 and `shaded` dip under 0
-    // behind a lamp.
+    // Bytes round: the decoded vector can be a hair over 1.
     return max(shaded, 0.0) / max(baked, 1e-3);
 }
 
