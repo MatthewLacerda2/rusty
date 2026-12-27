@@ -1,3 +1,4 @@
+use rusty_core::settings::quality::GpuOcclusionCulling;
 use std::sync::Arc;
 
 use glam::Vec3;
@@ -81,7 +82,7 @@ fn gpu_a_wall_leaves_the_box_behind_it_undrawn_with_no_bake() {
     let (_, c) = shot(&mut r, &mut view, &scene, &cam);
     let (_, c2) = shot(&mut r, &mut view, &scene, &cam);
     assert_eq!(c.hiz_culled.max(c2.hiz_culled), 1, "{c:?}");
-    r.quality.gpu_occlusion_culling = false;
+    r.quality.gpu_occlusion_culling = GpuOcclusionCulling::Off;
     let (off, c) = shot(&mut r, &mut view, &scene, &cam);
     assert_eq!(c.hiz_tested, 0, "the preset turns it off");
     assert!(on == off, "a hidden box moved pixels");
@@ -130,7 +131,7 @@ fn gpu_where_nothing_is_hidden_a_frame_is_the_same_on_and_off() {
         on == again,
         "a second frame, from last frame's set, differs"
     );
-    r.quality.gpu_occlusion_culling = false;
+    r.quality.gpu_occlusion_culling = GpuOcclusionCulling::Off;
     let mut fresh = offscreen(&r);
     let (off, _) = shot(&mut r, &mut fresh, &scene, &cam);
     assert!(on == off, "Hi-Z moved pixels where nothing is hidden");

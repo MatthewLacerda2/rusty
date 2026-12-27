@@ -193,7 +193,7 @@ impl ExposureMeter {
             // Mapped once the copy is submitted: wgpu refuses a map while it waits.
             self.mapping.store(MAPPING, Ordering::Release);
             let (mapping, staging) = (Arc::clone(&self.mapping), self.staging.clone());
-            commands.after_send(move || {
+            commands.after_send(move |_| {
                 staging.map_async(wgpu::MapMode::Read, .., move |res| {
                     mapping.store(if res.is_ok() { MAPPED } else { IDLE }, Ordering::Release);
                 });

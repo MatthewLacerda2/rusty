@@ -55,8 +55,8 @@ for _, name in ipairs(names) do
     Harness.Step(station.shot - drawn - tick)
     tick = station.shot
     look(name)
-    for _ = 1, drawn // 3 do
-        Harness.Step(3)
+    for _ = 1, drawn // 6 do
+        Harness.Step(6)
         Harness.Render()
     end
     local own = emitters(station) -- found while active: `Find` skips an inactive entity

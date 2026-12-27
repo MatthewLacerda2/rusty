@@ -192,6 +192,8 @@ pub struct Renderer {
     pub draw_poses: interpolate::DrawPoses,
 
     pub frame_counters: RenderCounters,
+    /// Each camera the frame drew, in draw order.
+    pub occlusion_cameras: Vec<rusty_core::frame_stats::OcclusionCamera>,
     pub(crate) uploads: stats::Uploads,
     pub(crate) gpu_timer: timing::GpuTimer,
 

@@ -1229,10 +1229,29 @@ no pixel: a mesh it skips is one no ray from the camera's cell reaches.
 Unity 6's *GPU Occlusion Culling* (#1963): with no bake, wherever the camera stands
 (outside the baked cells, in the editor's Scene view far from the play area), a
 camera with `use_occlusion_culling` on leaves undrawn the opaque meshes that what it
-drew hides. The quality preset's `gpu_occlusion_culling` turns it on (off in every seeded
-preset, opt-in until it is measured to pay on the project's scenes; [`Graphics`](Graphics.md), *Quality*). It changes no pixel: a mesh it skips
+drew hides. The quality preset's `gpu_occlusion_culling` turns it `"On"`, `"Off"`, or, in every seeded
+preset, leaves it to each camera (`"Auto"`, below; [`Graphics`](Graphics.md), *Quality*). It changes no pixel: a mesh it skips
 is wholly behind depth the camera drew this frame.
 
+- **Auto** (#3182). Each camera culls while that saves enough triangles, counted over its
+  opaque passes (a camera with SSAO, SSIL or the surface cache draws each solid twice, once
+  for its depth): it turns on at **1.5 million** saved a frame and off under **1 million**, so
+  a camera at the edge does not flip. On the RTX 2060 and Ryzen 5 3400G the numbers come from,
+  at 1080p, a city saved 5.3 million and 6 ms of GPU time, about 1.1 ms a million, where the
+  cull costs the CPU 1.1 to 3 ms; an indoor level saved 0.23 million and lost 1 ms.
+  - **Off, it tries the cull for one frame**: on the second frame after a scene load, a new
+    camera or a cut (`Camera.ResetHistory`), then at most every 120 frames, and only once the
+    view or the triangles in it have changed since the last trial. A camera with under 1.5
+    million triangles to draw, or under 32 mesh entities' draws, never tries. A cut leaves a
+    cull that is on as it is. One turned off for having too little in view (a glance at the
+    sky) had no trial fail, so it tries again on the second frame with enough in view, without the wait.
+  - **It reads counts, never time.** A frame's counts are read exactly three frames after it, so
+    the same frames cull on a slow and a fast machine, and in two runs of one path.
+  - **A switch changes no pixel**: on the frame it happens as on every other, the image is the
+    one `"Off"` draws, two surfaces at exactly the same depth included.
+  - **It decides per camera**: a viewmodel overlay or a render texture's camera answers for
+    itself. `Debug.Stats().occlusion_cameras` says which culled, and why the others did not
+    ([`Debug`](Debug.md)).
 - **How.** Two phases per camera, the standard way: the meshes it drew last frame
   draw their depth first; that depth is reduced into a pyramid of farthest depths;
   every opaque mesh's bounds are tested against it on the GPU, at the pyramid level
@@ -1257,7 +1276,7 @@ is wholly behind depth the camera drew this frame.
   bake, an orthographic camera and one whose near plane is far out cull too: the test
   reads the depth the camera drew, so a wall its near plane clips away hides
   nothing. Probe and reflection bakes, and a GPU without indirect first-instance
-  draws, cull nothing this way. Nor does a camera whose cull would test fewer than 32 mesh
+  draws, cull nothing this way. Nor, under `"On"`, does a camera whose cull would test fewer than 32 mesh
   entities this frame (a viewmodel camera drawing a gun), unless it draws a
   clustered mesh (*Per cluster*, below) with `gpu_cluster_culling` on: culling so
   few costs more than it could hide, so it draws them all, as with its
@@ -1289,7 +1308,7 @@ is wholly behind depth the camera drew this frame.
   past the instance floor of *Which cameras* above: one big shell gains by
   cluster whatever the count. It is its own switch, the
   preset's `gpu_cluster_culling` (off in every seeded preset), and does nothing
-  without `gpu_occlusion_culling`: a preset that wants it names both
+  on a camera `gpu_occlusion_culling` leaves off: a preset that wants it everywhere names both
   ([`Graphics`](Graphics.md), *Quality presets*). A split mesh is
   drawn once per instance, not instanced, so many copies of one big mesh cost a
   draw each; past a per-camera budget (8M indices) a batch is tested whole. Every split
@@ -1302,7 +1321,7 @@ is wholly behind depth the camera drew this frame.
   and is culled only as a whole instance until a later load's release frees room,
   when it is leased again (the next upload of a mesh only a preview or a mesh
   particle draws). `Debug.Stats().cluster_pool_bytes` reads what is leased.
-- **Measure** with `Debug.Stats().hiz_tested`, `hiz_culled` and `hiz_late` (read
+- **Measure** with `Debug.Stats().occlusion_cameras`, `hiz_tested`, `hiz_culled` and `hiz_late` (read
   back a frame or so late), and `cluster_tested` / `cluster_culled` for the clusters;
   `draw_calls` and `triangles` count what its passes drew, phase one's depth apart in
   `hiz_depth_triangles` and the per-instance draws of a clustered batch in

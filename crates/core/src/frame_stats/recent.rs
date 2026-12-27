@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, VecDeque};
 
-use super::{Series, RECENT};
+use super::{OcclusionCamera, Series, RECENT};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Stamp {
@@ -16,6 +16,7 @@ pub(super) struct Recent {
     pub(super) metrics: BTreeMap<String, VecDeque<(Stamp, f64)>>,
     pub(super) systems: BTreeMap<String, VecDeque<(Stamp, f64)>>,
     pub(super) gpu_passes: BTreeMap<String, VecDeque<(Stamp, f64)>>,
+    pub(super) occlusion_cameras: Vec<OcclusionCamera>,
     pub(super) tick_marks: VecDeque<Stamp>,
     pub(super) drawn_marks: VecDeque<Stamp>,
     pub(super) open: Option<(Stamp, bool)>,

@@ -1,3 +1,4 @@
+use crate::test_gpu::culling::on_or_off;
 use glam::{Quat, Vec3};
 
 use super::cluster_gpu_tests::panel;
@@ -41,7 +42,7 @@ fn panels(scene: &mut Scene) {
 pub(super) type Shot = (Vec<u8>, RenderCounters);
 
 pub(super) fn frames(r: &mut Renderer, scene: &Scene, on: bool, n: usize) -> Vec<Shot> {
-    r.quality.gpu_occlusion_culling = on;
+    r.quality.gpu_occlusion_culling = on_or_off(on);
     let cam = Camera::new(Vec3::new(0.0, 1.0, 8.0), -90.0, 0.0);
     let mut view = offscreen(r);
     (0..n).map(|_| shot(r, &mut view, scene, &cam)).collect()

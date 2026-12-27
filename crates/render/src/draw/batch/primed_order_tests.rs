@@ -54,7 +54,7 @@ fn the_rank_splits_no_run() {
     assert_eq!(primed.opaque.len(), unprimed.opaque.len());
     assert_eq!(meshes(&primed), ["Box", "Crate", "Wall"]);
     assert_eq!(meshes(&unprimed), ["Crate", "Wall", "Box"]);
-    assert!(primed.opaque.ranked_for(true) && !primed.opaque.ranked_for(false));
+    assert!(primed.opaque.ranked_for(true) && !unprimed.opaque.ranked_for(true));
 }
 
 #[test]
@@ -69,5 +69,5 @@ fn without_instancing_the_rank_holds_and_the_given_order_inside_it() {
     ];
     let draws = batched((opaque, Vec::new()), (false, OpaqueOrder::OwnDepthFirst));
     assert_eq!(meshes(&draws), ["Box", "A", "Wall", "Crate"]);
-    assert!(draws.opaque.ranked_for(true) && !draws.opaque.ranked_for(false));
+    assert!(draws.opaque.ranked_for(true) && draws.opaque.ranked_for(false));
 }

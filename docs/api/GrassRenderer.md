@@ -51,8 +51,8 @@ shader with the `plant_sway` block ([`Shader`](Shader.md)); each clump sways on 
   still stand at their distance, the nearest first, and the object that carries the `GrassRenderer`
   after its grass, so what a blade hides is seldom shaded. It changes no pixel. Keep walls off that
   object: an object without grass hides what is behind it before it is shaded, that one only
-  where the camera has a depth prepass. Under a quality preset with `gpu_occlusion_culling`
-  on, what the camera's solids hide goes too ([`Lighting`](Lighting.md), *GPU occlusion culling*),
+  where the camera has a depth prepass. Where the camera culls
+  by the GPU (`gpu_occlusion_culling`), what the camera's solids hide goes too ([`Lighting`](Lighting.md), *GPU occlusion culling*),
   but not where the material's shader moves vertices, as `plant_sway` does. A shader that moves them
   without `plant_sway` has its clumps culled by square and distance alone; one that chains another
   moving block after it is culled by the sway alone, so a far move can lose a clump at the screen's edge.
