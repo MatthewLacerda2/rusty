@@ -123,6 +123,11 @@ fn shown(p: Patch, n: vec3<f32>) -> vec3<f32> {
     return sh1_irradiance(p.light, n) + sh1_irradiance(p.bounce, n);
 }
 
+fn luma_bands(p: Patch) -> vec4<f32> {
+    let luma = vec3<f32>(0.2126, 0.7152, 0.0722);
+    return luma.r * (p.light[0] + p.bounce[0]) + luma.g * (p.light[1] + p.bounce[1]) + luma.b * (p.light[2] + p.bounce[2]);
+}
+
 // What a ray's hit reads.
 fn offered(p: Patch, n: vec3<f32>) -> vec3<f32> {
     return shown(p, n) * trust(p);

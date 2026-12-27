@@ -288,7 +288,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
 
     let lightmap_page = objects[in.instance.x].lightmap_page;
     // E / π, whichever source lights it (`probe_irradiance` alone returns E).
-    let indirect = indirect_diffuse(in.clip_position.xy, in.world_position, in.lightmap_uv, in.instance.xyz, lightmap_lod, b.behind, N, geometric, V, F0, F90, roughness);
+    let indirect = indirect_diffuse(in.clip_position.xy, in.world_position, in.lightmap_uv, in.instance.xyz, lightmap_lod, b.behind, translucent, N, geometric, V, F0, F90, roughness);
     let ambient_irradiance = indirect.light.irradiance;
     let ao = min(ambient_occlusion(in.clip_position.xy), mapping::occlusion(maps)) * surface.occlusion;
     // The diffuse share is URP's `albedo * oneMinusReflectivity`: what the environment
