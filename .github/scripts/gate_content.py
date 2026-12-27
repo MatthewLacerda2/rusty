@@ -67,7 +67,9 @@ def games(path: str, members: dict[str, str], sources: dict[str, str]) -> list[R
     def reads(source: str) -> list[int]:
         return named_in(source, folder) + (named_in(source, whole) if GENERATES.search(source) else [])
 
-    found = gate_readers.found(reads, members, sources, lambda file: not file.startswith("tests/gpu/test_games/"))
+    # `mod.rs` is out: its `games!` list is the `PLAY_TESTS` above, placed already. Its sibling
+    # files are read like any other test, so one that checks a single game (`station_x.rs`) runs.
+    found = gate_readers.found(reads, members, sources, lambda file: file != PLAY_FILE)
     return None if any(r.helper for r in found) else out + found
 
 
