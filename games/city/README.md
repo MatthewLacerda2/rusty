@@ -3,7 +3,7 @@
 `assets/models/kit/*.glb` are what `buildings=nolan` stands on the lots. They are the operator's
 work, made with [Nolan](https://github.com/MatthewLacerda2/nolan) at commit `36d5dfc` under
 Blender 5.2, and committed here under this repository's licence. Only the `.glb` is kept: the
-sidecars and previews are not. A test holds the kit to 8 MB raw and 1.5 MB compressed.
+sidecars and previews are not. A test holds the kit to 16 MB raw and 2.5 MB compressed.
 
 To make them again, run in a Nolan checkout, with `K` this folder's `assets/models/kit`
 (each run also writes a `.json` beside the file: delete it):
@@ -29,5 +29,20 @@ gen deco_setback_b --archetype deco_setback --width 22 --depth 20 --floors 10 --
 `scripts/kit.lua` picks files by name (`brownstone_`, `tenement_`, `storefront_a`,
 `storefront_left`, `storefront_right`, `glass_tower_`, `deco_setback_`) and reads their parts and
 extents from the files, so a remade kit that keeps Nolan's part names needs no other change:
-colliders go on `Base`, `Curtain` and `Facade`, whichever a file has. The two `storefront_left` and
+colliders go on `Base`, `Curtain`, `Facade` and `Brick` (the rooftop's bulkheads and parapets,
+not one hull), whichever a file has. The two `storefront_left` and
 `storefront_right` files have that side built: they end the rows.
+
+## Surfaces
+
+The kit ships no textures: each Nolan material is shared by every building, under one of these
+(`scripts/kit.lua`, `SURFACE`). The vertex colour is the paint, and a texture multiplies it.
+
+| Surface | Nolan materials (`CityGen_*`) | Texture (`scripts/surfaces.lua`), one repeat |
+|---|---|---|
+| brick | `brick`, and `facade` on tenements and deco setbacks | the library's `brick_wall`, paled, 1 m |
+| cut stone | `base`, `trim`, and `facade` elsewhere | ashlar blocks, 1.2 m |
+| painted metal | `frame`, `door`, `metal`, `ac`, `shutter` | the library's `metal_painted_worn`, paled, 1 m |
+| asphalt | `roof` (its relief and roughness only), and the streets | the library's `asphalt`, 2 m |
+| sidewalk | none: the sidewalks and the lots' ground | concrete flags of 1.5 m, 3 m |
+| flat, no texture | `glass`, `curtain`, `blind`, `awning` | — |

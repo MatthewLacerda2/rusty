@@ -3,16 +3,23 @@
 local Kit = {}
 
 local DIR = "assets/models/kit/"
-local SETBACK = 2.6 -- m: the widest front projection
+local SETBACK = 3.6 -- m: the widest front projection, a brownstone's stoop
 local YARD_CELL = 2 -- m: one box a cell
 local YARD_DEPTH = 19 -- m from the block edge
 
--- Metallic and roughness a role; `COLOR_0` is the paint.
-local ROLES = {
-    facade = { 0, 0.85 }, base = { 0, 0.8 }, trim = { 0, 0.7 }, roof = { 0, 0.9 },
-    frame = { 0, 0.5 }, door = { 0, 0.6 }, glass = { 0.2, 0.15 }, curtain = { 0.3, 0.1 },
-    metal = { 0.6, 0.5 },
+-- Each kit material's surface (`README.md`, *Surfaces*).
+local SURFACE = {
+    brick = "brick",
+    facade = "stone", base = "stone", trim = "stone",
+    frame = "metal", door = "metal", metal = "metal", ac = "metal", shutter = "metal",
+    roof = "roof",
+    glass = "glass", curtain = "curtain", blind = "blind", awning = "awning",
 }
+local FLAT = {
+    glass = { 0.2, 0.15 }, curtain = { 0.3, 0.1 }, blind = { 0, 0.2 }, awning = { 0, 0.9 },
+}
+-- Fronts painted as brick.
+local BRICK_FRONTS = { tenement = true, deco = true }
 
 local function read()
     local files = {}
@@ -23,7 +30,7 @@ local function read()
                         min = { x = 0, y = 0, z = 0 }, max = { x = 0, y = 0, z = 0 } }
             for _, s in ipairs(asset.subObjects) do
                 f.parts[#f.parts + 1] = s.id
-                -- A fire escape hangs past the body.
+                -- Stoops overhang.
                 if s.id == "Facade" then f.back = -s.min.z end
                 for _, k in ipairs({ "x", "y", "z" }) do
                     f.min[k] = math.min(f.min[k], s.min[k])
@@ -47,27 +54,37 @@ local function of(files, pattern)
 end
 
 local shared = {}
-local function share(id)
+local function define(surface, seed)
+    local name = "nolan_" .. surface
+    if FLAT[surface] then
+        local m = FLAT[surface]
+        Material.DefineAsset(name, { metallic = m[1], roughness = m[2] })
+    elseif surface == "roof" then
+        Material.DefineAsset(name, { uv_mapping = "Triplanar", world_size = 2, roughness = 1,
+            normal_map = "assets/textures/asphalt_normal.png",
+            roughness_map = "assets/textures/asphalt_roughness.png" })
+    else
+        dofile("assets/scripts/surfaces.lua").kit(surface, name, seed)
+    end
+    return name
+end
+
+local function share(id, file, seed)
     for slot, key in ipairs(Material.GetAll(id)) do
         local role = key:match("CityGen_(%a+)")
-        if not ROLES[role] then error("city: a kit material with no role: " .. key) end
-        if not shared[role] then
-            shared[role] = "nolan_" .. role
-            local m = ROLES[role]
-            Material.DefineAsset(shared[role], { metallic = m[1], roughness = m[2] })
-            Material.SetAt(id, slot - 1, shared[role])
-            -- Rails are seen from both sides.
-            if role == "metal" then Material.SetRenderFace(id, "Both") end
-        else
-            Material.SetAt(id, slot - 1, shared[role])
-        end
+        local surface = SURFACE[role]
+        if not surface then error("city: a kit material with no role: " .. key) end
+        if role == "facade" and BRICK_FRONTS[file:match("^%a+")] then surface = "brick" end
+        shared[surface] = shared[surface] or define(surface, seed)
+        Material.SetAt(id, slot - 1, shared[surface])
     end
 end
 
--- The body's parts by height, differing by file: all collide.
-local BODY = { Base = true, Curtain = true, Facade = true }
+-- Solid parts, and whether each is one convex hull. `Brick` is scattered over the roof:
+-- a hull would fill the gaps.
+local BODY = { Base = true, Curtain = true, Facade = true, Brick = false }
 
--- Returns the entities instanced and the tallest `{ h, x, z }`.
+-- Returns entities made, tallest `{ h, x, z }`.
 function Kit.build(env)
     local files = read()
     local rows = of(files, "^brownstone_")
@@ -86,10 +103,10 @@ function Kit.build(env)
             Scene.SetParent(id, env.buildings)
             Transform.SetPosition(id, x, env.curb, z)
             Transform.SetRotation(id, 0, yaw, 0)
-            share(id)
-            if BODY[part] then
+            share(id, f.name, env.seed)
+            if BODY[part] ~= nil then
                 Scene.AddComponent(id, "Collider")
-                Physics.SetColliderShape(id, { kind = "Mesh", convex = true })
+                Physics.SetColliderShape(id, { kind = "Mesh", convex = BODY[part] })
             end
             Scene.SetStatic(id, true)
         end
@@ -98,7 +115,7 @@ function Kit.build(env)
         return true
     end
 
-    -- `side`: -1 west, 1 east. Returns the metres taken.
+    -- `side`: -1 west, 1 east.
     local function tower(b, side)
         local x = side < 0 and b.x0 or b.x1
         local core = 1 - math.sqrt((x - env.cx) ^ 2 + ((b.z0 + b.z1) / 2 - env.cz) ^ 2) / env.reach

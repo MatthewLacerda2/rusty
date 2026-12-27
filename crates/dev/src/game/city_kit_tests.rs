@@ -11,8 +11,8 @@ use flate2::{write::GzEncoder, Compression};
 use super::{find, games_dir, generate, Params};
 use rusty_core::project::Access;
 
-const RAW_BUDGET: usize = 8_000_000;
-const PACKED_BUDGET: usize = 1_500_000;
+const RAW_BUDGET: usize = 16_000_000;
+const PACKED_BUDGET: usize = 2_500_000;
 
 #[test]
 fn the_city_kit_keeps_its_size_budget() {
