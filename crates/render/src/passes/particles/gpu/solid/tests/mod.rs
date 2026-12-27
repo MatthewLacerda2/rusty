@@ -1,6 +1,8 @@
 //! A `Gpu` mesh emitter on a real adapter: what its buffers hold, what each camera records.
 
 mod draws;
+#[cfg(feature = "dev")]
+mod modes;
 mod rest;
 mod twin;
 mod view;

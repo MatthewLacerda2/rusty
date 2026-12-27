@@ -23,7 +23,11 @@ fn picture(
     e.size = Range::new(0.3, 0.7);
     e.rotation = Range::new(0.0, 360.0);
     e.rotation_speed = Curve::constant(180.0);
-    e.gravity = Vec3::new(0.0, -0.5, 0.0);
+    // The ticks a frame replays all fall as the emitter stands then: a turned `Local` one's differ.
+    e.gravity = match space {
+        SimulationSpace::World => Vec3::new(0.0, -0.5, 0.0),
+        SimulationSpace::Local => Vec3::ZERO,
+    };
     e.seed = 3148;
     e.render.mode = ParticleRenderMode::Mesh;
     e.render.mesh = Some("Box".into());
@@ -36,7 +40,7 @@ fn picture(
         let light = LightComponent {
             light_type: LightType::Directional,
             intensity: 3.0,
-            ..Default::default()
+            ..rusty::edit::authoring::default_light()
         };
         scene.world.set_light(sun, Some(light));
         let mut at = scene.world.transform_mut(sun).expect("placed");
@@ -59,7 +63,7 @@ fn picture(
 fn a_gpu_and_a_cpu_mesh_emitter_of_one_seed_draw_one_picture() {
     let mut host = CaptureHost::new();
     let solid = MaterialAsset {
-        base_color: Vec3::new(0.8, 0.3, 0.1),
+        base_color: [0.8, 0.3, 0.1],
         ..Default::default()
     };
     let glass = MaterialAsset {
