@@ -7,7 +7,7 @@ use super::stage::{lap_of, HOLD_LAP};
 use super::tables::Tables;
 use super::upload::{pack_bounds, Frame, Params};
 use crate::draw::resources::SolidResources;
-use crate::gpu::draw_buffers::DRAW_GROUP_INSTANCES;
+use crate::gpu::draw_buffers::{DRAW_GROUP_BUFFERS, DRAW_GROUP_INSTANCES};
 use crate::gpu::grow_buffer::GrowBuffer;
 use crate::gpu::kept::Kept;
 use crate::timing::GpuPart;
@@ -79,7 +79,7 @@ pub(crate) struct CameraCull {
     pub(crate) drawn_batches: u32,
 }
 
-type CulledKey = ([wgpu::Buffer; 6], wgpu::Buffer);
+type CulledKey = ([wgpu::Buffer; DRAW_GROUP_BUFFERS], wgpu::Buffer);
 
 pub(super) type CullKey = ([[wgpu::Buffer; 8]; 2], wgpu::TextureView);
 

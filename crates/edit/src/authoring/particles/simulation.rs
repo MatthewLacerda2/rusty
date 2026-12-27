@@ -1,7 +1,6 @@
 use rusty_components::particle::GPU_MAX_PARTICLES;
 use rusty_components::{
-    ParticleEmitterComponent, ParticleRenderMode, ParticleSimulation, SimulationSpace,
-    SubEmitTrigger,
+    ParticleEmitterComponent, ParticleSimulation, SimulationSpace, SubEmitTrigger,
 };
 
 pub fn set_simulation(p: &mut ParticleEmitterComponent, simulation: ParticleSimulation) {
@@ -84,18 +83,16 @@ pub fn commit(live: &mut ParticleEmitterComponent, mut draft: ParticleEmitterCom
 pub(super) enum Dishonoured {
     /// The sub-emitter fired at this trigger (death or collision): it never fires.
     SubEmitter(SubEmitTrigger),
-    Mesh,
     Trails,
     Cap,
     Lights,
 }
 
 impl Dishonoured {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 6] = [
         Self::SubEmitter(SubEmitTrigger::Birth),
         Self::SubEmitter(SubEmitTrigger::Death),
         Self::SubEmitter(SubEmitTrigger::Collision),
-        Self::Mesh,
         Self::Trails,
         Self::Cap,
         Self::Lights,
@@ -115,8 +112,6 @@ impl Dishonoured {
                 .sub_emitters
                 .get(trigger)
                 .map(|_| format!("the {} sub-emitter never fires on the GPU", trigger.name())),
-            Self::Mesh => (p.render.mode == ParticleRenderMode::Mesh)
-                .then(|| "mesh particles are not drawn on the GPU: they draw as billboards".into()),
             Self::Trails => {
                 (p.trails.ratio > 0.0).then(|| "trails are not drawn on the GPU: none are".into())
             }

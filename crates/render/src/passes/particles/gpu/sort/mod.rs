@@ -1,5 +1,5 @@
-//! An alpha `Gpu` emitter's draw order per camera (`particles_sort.wgsl`), made again before
-//! every draw that reads it. Only an emitter a camera draws allocates one.
+//! An alpha or glass `Gpu` emitter's draw order per camera (`particles_sort.wgsl`), made again
+//! before every draw that reads it. Only an emitter a camera draws allocates one.
 
 mod pipelines;
 #[cfg(test)]
@@ -15,6 +15,9 @@ use crate::timing::GpuPass;
 use crate::Renderer;
 pub(super) use pipelines::SortPipelines;
 use pipelines::Stage;
+
+/// An emitter's key, its slots and a particle's indices.
+pub(super) type Sorted = ((SceneId, u32), (u32, u32));
 
 /// The shader's `TILE`.
 const TILE: u32 = 256;
@@ -48,7 +51,6 @@ fn key_range(camera: &Camera) -> [f32; 4] {
 pub(crate) struct EmitterSort {
     /// A grown emitter's is new: the groups are remade.
     particles: wgpu::Buffer,
-    #[cfg(test)]
     pub(super) order: wgpu::Buffer,
     uniform: wgpu::Buffer,
     pub(crate) args: wgpu::Buffer,
@@ -72,7 +74,13 @@ impl EmitterSort {
         }
     }
 
-    fn upload(&self, queue: &wgpu::Queue, camera: &Camera, emitter: &EmitterBuffers, slots: u32) {
+    fn upload(
+        &self,
+        queue: &wgpu::Queue,
+        camera: &Camera,
+        emitter: &EmitterBuffers,
+        (slots, indices): (u32, u32),
+    ) {
         let forward: Vec3 = camera.forward();
         let mut bytes = vec![0u8; (STRIDE * u64::from(DIGITS)) as usize];
         for (digit, at) in (0..).zip(bytes.chunks_exact_mut(STRIDE as usize)) {
@@ -86,7 +94,7 @@ impl EmitterSort {
             at[..std::mem::size_of::<SortUniform>()].copy_from_slice(bytemuck::bytes_of(&uniform));
         }
         queue.counted_write_buffer(&self.uniform, 0, &bytes);
-        let args: [u32; 5] = [6, 0, 0, 0, 0];
+        let args: [u32; 5] = [indices, 0, 0, 0, 0];
         queue.counted_write_buffer(&self.args, 0, bytemuck::cast_slice(&args));
     }
 }
@@ -116,19 +124,19 @@ pub(super) fn no_order(device: &wgpu::Device) -> wgpu::Buffer {
 }
 
 impl Renderer {
-    /// Ahead of the camera's particle pass; `emitters` carry the slots they draw.
+    /// Ahead of the pass that draws them.
     pub(crate) fn sort_particles(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
         camera: &Camera,
-        emitters: &[((SceneId, u32), u32)],
+        emitters: &[Sorted],
     ) {
         if emitters.is_empty() {
             return;
         }
         let pr = &mut self.particle_renderer;
         let (gpu, globals) = (&mut pr.gpu, &pr.globals_buffer);
-        for (key, slots) in emitters {
+        for (key, drawn) in emitters {
             let Some(e) = gpu.emitters.get_mut(key) else {
                 continue;
             };
@@ -137,14 +145,14 @@ impl Renderer {
                 e.sort = Some(EmitterSort::new(&self.device, layouts, e, globals));
             }
             if let Some(sort) = &e.sort {
-                sort.upload(&self.queue, camera, e, *slots);
+                sort.upload(&self.queue, camera, e, *drawn);
             }
         }
         let mut pass = encoder.counted_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("GPU Particle Sort"),
             timestamp_writes: self.gpu_timer.compute_writes(GpuPass::ParticleSort),
         });
-        for (key, slots) in emitters {
+        for (key, (slots, _)) in emitters {
             let held = self.particle_renderer.gpu.emitters.get(key);
             if let Some(sort) = held.and_then(|e| e.sort.as_ref()) {
                 sort.record(&mut pass, &self.particle_renderer.gpu.sort, *slots);
@@ -194,7 +202,6 @@ impl EmitterSort {
         let draw = super::layouts::draw_group(device, draw_layout, e, globals, &pairs[0]);
         Self {
             particles: e.particles.clone(),
-            #[cfg(test)]
             order: pairs[0].clone(),
             uniform,
             args,

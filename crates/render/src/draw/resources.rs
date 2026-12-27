@@ -7,6 +7,7 @@ use crate::grass::GrassDraws;
 use crate::lod::LodSelection;
 use crate::motion::MotionHistory;
 use crate::passes::outline::{outlined, OutlineBounds};
+use crate::passes::particles::gpu::solid::Debris;
 use crate::scene::{settle_debris, CameraSolids, StaticRuns};
 use crate::{Frustum, Renderer};
 use glam::Vec3;
@@ -35,7 +36,7 @@ type Gathered = (
     StaticRuns,
     Vec<DrawItem>,
     Vec<(DrawItem, TransparentOrder)>,
-    (OpaqueOrder, GrassDraws),
+    (OpaqueOrder, GrassDraws, Debris),
 );
 
 #[derive(Default)]
@@ -107,10 +108,9 @@ impl Renderer {
         let (mut tested, mut statics) = (Vec::new(), StaticRuns::default());
         let hiz = self.hiz_culls(cam);
         let mut proxies = self.proxy_frame();
-        let ringed = if outline {
-            outlined(scene, lod)
-        } else {
-            Vec::new()
+        let ringed = match outline {
+            true => outlined(scene, lod),
+            false => Vec::new(),
         };
         let view = ViewCull {
             mask: cam.culling_mask,
@@ -131,14 +131,16 @@ impl Renderer {
         let (culls, visible) =
             self.camera_solids(scene, (&view, eye, &ringed), out, history.as_deref_mut());
         let solids = opaque.len();
-        let mesh_particles = self.push_mesh_particles(scene, cam, (&mut opaque, &mut transparent));
+        let mut chips = Debris::default();
+        let lists = (&mut opaque, &mut transparent, &mut chips);
+        let mesh_particles = self.push_mesh_particles(scene, (cam, frustum), lists);
         let also = (&mut joints, &mut proxies);
         let grass = self.grass_draws(scene, (cam, frustum, lod), history.as_deref(), also);
-        let debris = opaque.len() > solids || grass.moves;
+        let debris = opaque.len() > solids || grass.moves || !chips.opaque.is_empty();
         settle_debris(history, &mut transparent, debris);
         let outline_bounds = self.outline_bounds(scene, &ringed);
         self.lap("solids.items");
-        let solids = (statics, opaque, transparent, (order, grass));
+        let solids = (statics, opaque, transparent, (order, grass, chips));
         SolidResources {
             draws: self.upload_solids(solids, (&joints, &proxies.data)),
             culls,
@@ -160,7 +162,7 @@ impl Renderer {
 
     fn upload_solids(
         &mut self,
-        (statics, opaque, mut transparent, (order, grass)): Gathered,
+        (statics, opaque, mut transparent, (order, grass, debris)): Gathered,
         (joints, proxies): (&[JointMatrix], &[[f32; 4]]),
     ) -> FrameDraws {
         transparent_order(&mut transparent);
@@ -172,6 +174,7 @@ impl Renderer {
             (self.instancing, order),
         );
         draws.hold_grass(grass);
+        draws.hold_debris(debris.opaque, debris.emitters);
         let uniforms = draws.pack();
         self.lap("solids.batch");
         self.draw_buffers.upload(

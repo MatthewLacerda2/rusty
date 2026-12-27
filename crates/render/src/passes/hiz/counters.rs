@@ -159,18 +159,26 @@ impl Counter {
     }
 
     pub(crate) fn request(&mut self, tested: u32, commands: &mut Commands) {
-        if !std::mem::take(&mut self.copied) {
-            return;
+        if let Some(map) = self.mapping(tested) {
+            commands.after_send(map);
         }
-        let Some((_, bytes)) = self.in_flight else {
-            return;
-        };
+    }
+
+    /// What maps the read, for a copy recorded in no [`Commands`]: call it with its submit.
+    pub(crate) fn mapping(
+        &mut self,
+        tested: u32,
+    ) -> Option<impl FnOnce(&wgpu::SubmissionIndex) + 'static> {
+        if !std::mem::take(&mut self.copied) {
+            return None;
+        }
+        let (_, bytes) = self.in_flight?;
         self.in_flight = Some((tested, bytes));
         let staging = self.staging.clone().expect("copied into it");
         let mapped = Arc::clone(&self.mapped);
         self.sent = Arc::default();
         let submit = Arc::clone(&self.sent);
-        commands.after_send(move |sent| {
+        Some(move |sent: &wgpu::SubmissionIndex| {
             let _ = submit.set(sent.clone());
             staging
                 .slice(..bytes)
@@ -178,7 +186,7 @@ impl Counter {
                     let state = if result.is_ok() { MAPPED } else { FAILED };
                     mapped.store(state, Ordering::Release);
                 });
-        });
+        })
     }
 }
 

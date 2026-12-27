@@ -114,7 +114,7 @@ impl Renderer {
         let sorted: Vec<_> = batches
             .iter()
             .filter(|b| b.blend == ParticleBlend::Alpha)
-            .filter_map(|b| Some((b.gpu?, b.instances.end)))
+            .filter_map(|b| Some((b.gpu?, (b.instances.end, 6))))
             .collect();
         self.sort_particles(encoder, camera, &sorted);
         self.ensure_scene_depth_bind_group(view);

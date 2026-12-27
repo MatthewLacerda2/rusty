@@ -82,13 +82,18 @@ pub(super) fn scene_pass(r: &mut Renderer, view: &mut RenderView, ctx: &mut Came
         ),
     };
     let encoder = ctx.commands.encoder();
-    r.execute_scene_pass(encoder, view, frame, &ctx.solids.draws.opaque);
+    let scene = r.execute_scene_pass(encoder, view, &frame, &ctx.solids.draws.opaque);
+    ctx.scene_pass = Some((frame, scene));
 }
 
 pub(super) fn particle_depth(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     if ctx.is_first && ctx.stack.output.is_some() {
         r.keep_particle_depth(view, ctx);
     }
+}
+
+pub(super) fn debris(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
+    r.draw_debris(view, ctx);
 }
 
 pub(super) fn ssil_source(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {

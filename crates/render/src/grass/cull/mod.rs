@@ -5,6 +5,7 @@ mod rows;
 
 use super::CLUMP_BYTES;
 use crate::draw::camera::CameraCtx;
+use crate::gpu::draw_buffers::DRAW_GROUP_BUFFERS;
 use crate::gpu::grow_buffer::GrowBuffer;
 use crate::gpu::kept::Kept;
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _};
@@ -77,7 +78,7 @@ pub(crate) struct CameraGrass {
     kept: GrowBuffer,
     args: GrowBuffer,
     group: Kept<(Buffers, wgpu::TextureView), wgpu::BindGroup>,
-    drawn: Kept<[wgpu::Buffer; 6], wgpu::BindGroup>,
+    drawn: Kept<[wgpu::Buffer; DRAW_GROUP_BUFFERS], wgpu::BindGroup>,
     pub(super) counter: Counter,
 }
 
