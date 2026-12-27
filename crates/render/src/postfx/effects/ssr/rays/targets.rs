@@ -14,6 +14,8 @@ pub(crate) struct RayTargets {
     pub(super) march_group: wgpu::BindGroup,
     pub(super) rays: wgpu::TextureView,
     pub(super) merge_group: wgpu::BindGroup,
+    /// In `march_group`'s place while the surface cache lights the hits, on a frame's clone.
+    pub(super) cached: Option<wgpu::BindGroup>,
 }
 
 /// `size` over `divisor`, rounded up so every pixel has a texel.
@@ -50,6 +52,7 @@ impl RayTargets {
             march_group,
             rays,
             merge_group,
+            cached: None,
         }
     }
 

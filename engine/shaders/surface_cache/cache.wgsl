@@ -34,8 +34,13 @@ struct CacheParams {
     spare: u32,
 };
 
+#ifdef CACHE_LIT
+// Beside a reflection's rays, whose group 0 is SSR's (`reflect.wgsl`).
+@group(1) @binding(6) var<uniform> cache: CacheParams;
+#else
 @group(0) @binding(0) var<uniform> cache: CacheParams;
 @group(0) @binding(1) var t_depth: texture_depth_2d;
+#endif
 
 fn view() -> View {
     return View(cache.inv_view_proj, cache.view_proj, cache.eye.xyz, cache.forward.xyz);

@@ -81,7 +81,7 @@ fn gathered(slot: u32, origin: vec3<f32>, wide: f32, d: vec3<f32>, at: vec2<u32>
     if (any(glow > vec3<f32>(0.0))) {
         glow *= unaimed(vec4<f32>(origin, wide), hit.slot);
     }
-    let lamps = lit.albedo * lamp_light(lit.p, lit.n, lit.paged, at);
+    let lamps = lit.albedo * lamp_light(lit.p, lit.n, lit.paged, at, false);
     let b = bounced(slot, lit);
     return Gathered(sane(lit.color + glow + lamps), Bounced(sane(b.light), sane(b.moved), b.stirred));
 }

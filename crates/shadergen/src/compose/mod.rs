@@ -120,6 +120,7 @@ pub const MODULES: &[&str] = &[
     "surface_cache/lamps.wgsl",
     "surface_cache/glows.wgsl",
     "surface_cache/bounce.wgsl",
+    "surface_cache/reflect.wgsl",
     "surface_cache/steady.wgsl",
 ];
 
@@ -251,6 +252,7 @@ pub fn compose(composer: &mut Composer, source: &str, file_path: &str) -> Result
 
 /// Under it `rt::trace` asks the GPU's ray queries.
 pub const HARDWARE_RAYS: &str = "HARDWARE_RAYS";
+pub const CACHE_LIT: &str = "CACHE_LIT";
 
 pub fn compose_with(
     composer: &mut Composer,

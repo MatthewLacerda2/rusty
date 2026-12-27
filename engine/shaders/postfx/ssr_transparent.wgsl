@@ -8,7 +8,12 @@
 #import common::fog_factor
 #import lighting::ssr_surface
 #import rt::trace::{trace_closest, hit_found}
-#import rt::shade::{shade, RAY_OFFSET}
+#import rt::shade::RAY_OFFSET
+#ifdef CACHE_LIT
+#import surface_cache::reflect::shade
+#else
+#import rt::shade::shade
+#endif
 #import postfx::ssr_view::{params, view_forward, world_at, pixel_width, REACH_FADE}
 
 // Octahedral normal, roughness (below 0: no ray), view depth (0: no surface).

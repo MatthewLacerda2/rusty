@@ -445,7 +445,7 @@ directional, point and spot lights and from surfaces' own glow. The
 **What it lights.** On an **opaque** surface with **no lightmap** its light takes the place of the
 light probes' or the ambient's, under SSAO as they are, scaled by `intensity`. A lightmapped
 surface keeps its page and draws as before. Metals take none, reflections stay the probes' and
-SSR's, and translucents, particles, fog, an overlay camera (a viewmodel)
+SSR's, whose *Mixed* rays light what they hit by the cache (*Screen-space reflections*), and translucents, particles, fog, an overlay camera (a viewmodel)
 and a render texture's camera keep the probes or the ambient. A streamed piece's **stand-in** is lit as
 the piece is, so the light stays through their cross-fade; where the two lie apart, what the piece
 uncovers starts from the ambient, as any surface that comes into view. A room or a shaded pavement the sky's rays barely reach is
@@ -814,8 +814,18 @@ alone. Its light is the lightmap at the
 hit (every light's bounce and `Baked` lights' direct light, so an Area light, which
 always bakes, is reflected in full), or its probe light without one, plus each `Mixed`
 or `Realtime` directional light's direct light, shadowed by a ray against the same
-scene or by the shadowmask where the scene bakes one. A `Mixed` or `Realtime` point,
-spot or Area light's direct light is not in a ray hit. A ray hit is fogged by the
+scene or by the shadowmask where the scene bakes one. **With the surface cache off**, a `Mixed`
+or `Realtime` point or spot light's direct light is not in a ray hit. **With the cache on**
+(*Surface cache global illumination*, above), a hit with no lightmap takes the light the cache
+keeps there, scaled by its `intensity`, in place of the probe light or the ambient, so a mirror
+shows the bounced light the room has on screen: blended between the patches about the hit, and
+giving way to the probes or the ambient where none is held or it is still settling, so
+neither a scene load nor a resize makes it jump. And every hit takes the `Mixed` and `Realtime` point and
+spot lights that reach it too, but one a lightmap already holds: the colour of all those its place
+in the world lists (the 32 brightest), dimmed by as much of the two brightest there as a shadow ray
+each finds hidden. So a mirror shows no speckle, but the shadow of a third lamp is not in it.
+A reflection makes no patch: what only a mirror shows is lit once the cache's own rays have
+met it. A lamp's highlight is in no hit. A ray hit is fogged by the
 scene's height fog (*Fog*, below) as a march hit is, over the straight line from the
 camera to the hit, so the two meet without a seam;
 the volumetric fog is not in it, since its grid holds only the view's frustum and a ray

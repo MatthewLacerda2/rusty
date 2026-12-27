@@ -94,9 +94,9 @@ impl SurfaceCachePasses {
         let place = layout(device, "Surface Cache Place Layout", &placed);
         let traced = [
             written_entry(0),
-            read(1),
+            written_entry(1),
             read(2),
-            written_entry(3),
+            read(3),
             read(4),
             read(5),
         ];

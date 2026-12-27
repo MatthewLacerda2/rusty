@@ -10,7 +10,7 @@
 #import surface_cache::patch::{Landed, offered, Patch, trust}
 #import surface_cache::rings::ring_at
 
-@group(1) @binding(3) var<storage, read_write> landed: array<Landed>;
+@group(1) @binding(1) var<storage, read_write> landed: array<Landed>;
 
 // The most a surface sends back of what it reads, so a closed white room settles.
 const MOST: f32 = 0.9;

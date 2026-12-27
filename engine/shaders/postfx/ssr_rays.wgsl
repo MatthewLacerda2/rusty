@@ -6,7 +6,12 @@
 #import common::fog_factor
 #import lighting::ssr_surface
 #import rt::trace::{trace_closest, hit_found}
-#import rt::shade::{shade, RAY_OFFSET}
+#import rt::shade::RAY_OFFSET
+#ifdef CACHE_LIT
+#import surface_cache::reflect::shade
+#else
+#import rt::shade::shade
+#endif
 #import postfx::ssr_view::{params, t_velocity, t_weight, t_applied, view_forward, world_at, geometric_normal, across, takes, pixel_width, REACH_FADE, UNIT_CONE, UNIT_MAX, COUNT_SCALE, FOUND_FLOOR}
 
 @group(1) @binding(0) var t_march_hits: texture_2d<f32>;

@@ -15,6 +15,7 @@ use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::layout_entries::{sampler_entry, texture_entry, uniform_entry};
 use crate::gpu::pipelines::LazyPipeline;
 use crate::gpu::shaders::ShaderRegistry;
+use crate::postfx::effects::surface_cache::HitLight;
 use crate::postfx::{PostFx, HDR_FORMAT};
 use crate::timing::{GpuPass, GpuTimer};
 use rusty_core::settings::quality::SsrQuality;
@@ -128,8 +129,9 @@ impl SsrPasses {
         }
     }
 
-    pub(crate) fn lazy_pipelines(&self) -> [&LazyPipeline; 11] {
-        let [ray, merge, transparent, bound] = self.rays.lazy_pipelines();
+    pub(crate) fn lazy_pipelines(&self) -> [&LazyPipeline; 13] {
+        let [ray, cached, merge, transparent, cached_transparent, bound] =
+            self.rays.lazy_pipelines();
         let pyramid = self.pyramid.lazy_pipeline();
         let [trace, blocks, gather, mirrors] = self.march.lazy_pipelines();
         [
@@ -141,25 +143,16 @@ impl SsrPasses {
             &self.accumulate.pipeline,
             pyramid,
             ray,
+            cached,
             merge,
             transparent,
+            cached_transparent,
             bound,
         ]
     }
 }
 
 impl PostFx {
-    /// *Mixed*'s targets at this size and `divisor`; a clone sharing them.
-    fn fit_rays(&mut self, device: &wgpu::Device, passes: &SsrPasses, divisor: u32) -> RayTargets {
-        let size = self.full_size;
-        let layouts = (&passes.rays, &passes.traced);
-        let t = (self.targets).get_or(|| RayTargets::new(device, layouts, size, divisor));
-        if !t.fits(size, divisor) {
-            *t = RayTargets::new(device, layouts, size, divisor);
-        }
-        t.clone()
-    }
-
     fn fit_ssr(&mut self, device: &wgpu::Device, passes: &SsrPasses) {
         let size = self.full_size;
         let fitted = (self.targets).get_or(|| SsrTargets::new(device, passes, size));
@@ -179,7 +172,7 @@ impl PostFx {
         let inputs = self.motion.target_view().is_some() && surface::target(self).is_some();
         let Some(mut params) = params.filter(|_| inputs) else {
             self.targets.remove::<SsrTargets>();
-            self.targets.remove::<RayTargets>();
+            self.remove_rays();
             self.targets.remove::<Blocks>();
             self.targets.remove::<SsrHistory>();
             return 0;
@@ -187,10 +180,10 @@ impl PostFx {
         let cut = self.ssr_history_turn(device, passes, &mut params);
         let ray_targets = rays.as_ref().map(|r| {
             params.rays = r.params;
-            self.fit_rays(device, passes, r.params[2] as u32)
+            self.fit_rays(device, passes, (r.params[2] as u32, r.light.clone()))
         });
         if rays.is_none() {
-            self.targets.remove::<RayTargets>();
+            self.remove_rays();
         }
         let texels = ray_targets.as_ref().map_or(0, RayTargets::texels);
         self.fit_ssr(device, passes);
@@ -233,6 +226,8 @@ pub(crate) struct Rays {
     pub tree: crate::rays::Taken,
     pub shade: wgpu::BindGroup,
     pub params: [f32; 4],
+    /// While the surface cache lights this view.
+    pub light: Option<HitLight>,
 }
 
 type Inputs<'a> = (

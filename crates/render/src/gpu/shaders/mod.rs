@@ -213,6 +213,23 @@ mod tests {
     }
 
     #[test]
+    fn a_reflections_rays_bind_the_surface_cache_only_when_it_lights_them() {
+        let mut registry = ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
+        for name in ["postfx/ssr_rays.wgsl", "postfx/ssr_transparent.wgsl"] {
+            let mut bound = |defines: &[&str]| {
+                let module = registry.compose_with(name, defines);
+                let globals = module.global_variables.iter();
+                let own = globals.filter_map(|(_, v)| v.binding.as_ref());
+                own.filter(|b| b.group == 1 && b.binding >= 2).count()
+            };
+            assert_eq!(bound(&[]), 0, "{name}");
+            let cached = [compose::CACHE_LIT, compose::HARDWARE_RAYS];
+            assert_eq!(bound(&cached[..1]), 5, "{name}, walked");
+            assert_eq!(bound(&cached), 5, "{name}, asked");
+        }
+    }
+
+    #[test]
     fn a_broken_top_level_shader_fails_the_walk_naming_it() {
         let dir = rusty_test_support::temp::dir().join("rusty-2726");
         let base = rusty_shadergen::engine_shader_dir();

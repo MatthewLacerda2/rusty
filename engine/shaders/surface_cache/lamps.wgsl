@@ -76,14 +76,16 @@ fn reaches(lamp: Lamp, p: vec3<f32>, n: vec3<f32>) -> bool {
     return reach <= 0.0 || !trace_any(from_p, to / far, reach);
 }
 
-// E / pi at `p`. `paged`: a lamp baked into its page is left out.
-fn lamp_light(p: vec3<f32>, n: vec3<f32>, paged: bool, ray: vec2<u32>) -> vec3<f32> {
+// E / pi at `p`. `paged`: a lamp baked into its page is left out. `still`, where a pick would
+// show as a dot: all of them, shadowed by as much as the brightest `PICKS` are.
+fn lamp_light(p: vec3<f32>, n: vec3<f32>, paged: bool, ray: vec2<u32>, still: bool) -> vec3<f32> {
     let list = list_at(p);
     // Each pick a race the brighter win more often, by lamp: one gone changes no other's.
     var picked = array<u32, PICKS>();
     var least = array<f32, PICKS>(3.4e38, 3.4e38);
     var share = array<f32, PICKS>();
     var all = 0.0;
+    var sum = vec3<f32>(0.0);
     for (var i = list.x; i < list.y; i++) {
         let index = lamp_cells.lists[i];
         let lamp = lamps[index];
@@ -96,12 +98,23 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, paged: bool, ray: vec2<u32>) -> vec3<f
             continue;
         }
         all += own;
+        sum += c;
         for (var k = 0u; k < PICKS; k++) {
-            let time = -log(1.0 - chance(ray, pcg(lamp.id * PICKS + k))) / own;
-            if (time < least[k]) {
-                least[k] = time;
-                picked[k] = index;
-                share[k] = own;
+            let race = -log(1.0 - chance(ray, pcg(lamp.id * PICKS + k)));
+            let time = select(race, 1.0, still) / own;
+            if (time >= least[k]) {
+                continue;
+            }
+            if (still && k + 1u < PICKS) {
+                least[k + 1u] = least[k];
+                picked[k + 1u] = picked[k];
+                share[k + 1u] = share[k];
+            }
+            least[k] = time;
+            picked[k] = index;
+            share[k] = own;
+            if (still) {
+                break;
             }
         }
     }
@@ -110,12 +123,18 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, paged: bool, ray: vec2<u32>) -> vec3<f
     }
     var light = vec3<f32>(0.0);
     var lit = false;
+    // Of the shares met, what is lit, then all.
+    var open = vec2<f32>(0.0);
     for (var k = 0u; k < PICKS; k++) {
+        if (share[k] <= 0.0) {
+            break;
+        }
         let lamp = lamps[picked[k]];
         if (k == 0u || picked[k] != picked[0]) {
             lit = reaches(lamp, p, n);
         }
         light += sent(lamp, p, n) * (all / share[k] * f32(lit) / f32(PICKS));
+        open += vec2<f32>(share[k] * f32(lit), share[k]);
     }
-    return light;
+    return select(light, sum * (open.x / open.y), still);
 }
