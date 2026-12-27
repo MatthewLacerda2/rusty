@@ -93,15 +93,13 @@ fn assemble_surface(
     emit_params(&mut additions, resolved, layout);
     emit_helpers(&mut additions, resolved);
 
-    let mut folded = chain(resolved, "lighting_color", layout, Stage::Color);
+    let folded = chain(resolved, "lighting_color", layout, Stage::Color);
     let mut new_return = String::from(FACED_IN);
     for fold in reflection_folds(resolved, layout) {
         let _ = write!(new_return, "{fold}\n        ");
     }
-    if let Some(kept) = dust::kept(resolved, &folded) {
-        new_return.push_str(&kept);
-        folded = "authored".to_owned();
-    }
+    let (keeping, folded) = dust::kept(resolved, folded);
+    new_return.push_str(&keeping);
     new_return.push_str(&SURFACE_RETURN.replace("lighting_color", &folded));
     new_return.push_str("\n    }");
 
@@ -120,10 +118,7 @@ fn assemble_surface(
     let depth = depth::entry_points(resolved, layout);
     let baked = meta::entry_points(resolved, layout);
     let dust = dust::entry_point(resolved, layout);
-    let import = match dust.is_empty() {
-        true => meta::IMPORT.to_owned(),
-        false => format!("{}#import forward::dust\n", meta::IMPORT),
-    };
+    let import = [meta::IMPORT, dust::import(resolved)].concat();
     Ok(format!(
         "{header}{imports}{import}{additions}\n{body}{depth}{baked}{dust}"
     ))

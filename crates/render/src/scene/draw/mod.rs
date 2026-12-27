@@ -56,7 +56,6 @@ impl Renderer {
             &mut culls,
         );
         self.lap("solids.cull");
-        let dusting = self.particle_renderer.gpu.dusting(scene.id());
         let tested = out.tested.as_deref_mut();
         let probes = &self.reflection_probes;
         let (runs, mut visible) = statics.runs(&kept.rows, (eye, &view.small), probes, tested);
@@ -82,8 +81,7 @@ impl Renderer {
                 tested.push((object.slot, bounds));
             }
             let at = (id, object, bounds);
-            let again = (outline, dusting.contains(&id));
-            self.object_items(scene, at, (eye, again), &mut history, &mut out);
+            self.object_items(scene, at, (eye, outline), &mut history, &mut out);
         }
         visible += self.ghost_solids(scene, (view, eye), &mut out);
         if let Some(history) = history {
@@ -113,7 +111,7 @@ impl Renderer {
             }
             drawn += 1;
             let at = (*id, object, object.bounds);
-            self.object_items(scene, at, (eye, (false, false)), &mut None, out);
+            self.object_items(scene, at, (eye, false), &mut None, out);
         }
         self.stand_ins.keep_ghosts(scene.id(), ghosts);
         drawn
@@ -132,7 +130,7 @@ impl Renderer {
         &mut self,
         scene: &Scene,
         (id, object, bounds): (u32, &RenderObject, Bounds),
-        (eye, (outline, dusts)): ((Vec3, Vec3), (bool, bool)),
+        (eye, outline): ((Vec3, Vec3), bool),
         history: &mut Option<&mut MotionHistory>,
         out: &mut CameraSolids,
     ) {
@@ -158,6 +156,7 @@ impl Renderer {
         instance.motion = packed_motion(instance.motion, fade);
         let still = self.keeps_look(scene, (id, object, palette), history.as_deref_mut());
         let depth = view_depth(centre, eye.0, eye.1);
+        let dusts = self.particle_renderer.gpu.dusts((scene.id(), id));
         for (at, slot) in (0..).zip(&object.slots) {
             let mut item = DrawItem {
                 key: crate::draw::batch::BatchKey {

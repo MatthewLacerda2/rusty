@@ -96,11 +96,16 @@ impl Dust {
 }
 
 impl GpuParticles {
+    pub(crate) fn dusts(&self, key: (SceneId, u32)) -> bool {
+        let dust = self.emitters.get(&key).and_then(|e| e.dust.as_ref());
+        dust.is_some_and(|d| !d.owed.is_empty())
+    }
+
     pub(crate) fn dusting(&self, scene: SceneId) -> Vec<u32> {
-        let owes = |d: &Dust| !d.owed.is_empty();
-        let owing = (self.emitters.iter())
-            .filter(|(key, e)| key.0 == scene && e.dust.as_ref().is_some_and(owes));
-        owing.map(|(key, _)| key.1).collect()
+        let own = self.emitters.keys().filter(|key| key.0 == scene);
+        own.filter(|key| self.dusts(**key))
+            .map(|key| key.1)
+            .collect()
     }
 }
 

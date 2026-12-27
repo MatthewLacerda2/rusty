@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 
 use super::uniform::{DustUniform, Frame};
-use super::Band;
+use super::{Band, Dust};
 use crate::draw::batch::DustDraw;
 use crate::draw::camera::CameraCtx;
 use crate::gpu::bind_layouts::shadow_group_entries;
@@ -10,6 +10,7 @@ use crate::gpu::groups;
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _};
 use crate::timing::GpuPass;
 use crate::{RenderView, Renderer};
+use rusty_components::ParticleEmitterComponent;
 use rusty_scene::Scene;
 
 /// A `Dust` per dissolving material slot, at the largest offset alignment a device asks for.
@@ -21,6 +22,41 @@ struct Spawn {
     /// The bands by their place in the uniform buffer.
     bands: Vec<Band>,
     id: u32,
+}
+
+impl Dust {
+    /// Notes a frame of births, and returns its seed.
+    fn spawned(&mut self, emitter: &ParticleEmitterComponent, id: u32) -> u32 {
+        let lifetime = emitter.lifetime.max.max(emitter.lifetime.min);
+        let dies = emitter.runtime.gpu.time() + f64::from(lifetime);
+        self.until = Some(self.until.map_or(dies, |until| until.max(dies)));
+        self.spawns = self.spawns.wrapping_add(1);
+        (emitter.seed as u32 ^ id).wrapping_add(self.spawns.wrapping_mul(0x9e37_79b9))
+    }
+
+    fn upload(
+        &mut self,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
+        (emitter, bands, frame): (&ParticleEmitterComponent, &[Band], &Frame),
+    ) -> wgpu::Buffer {
+        let mut bytes = vec![0; bands.len() * STRIDE];
+        for (at, band) in bytes.chunks_exact_mut(STRIDE).zip(bands) {
+            let uniform = DustUniform::new(emitter, *band, frame);
+            at[..std::mem::size_of::<DustUniform>()].copy_from_slice(bytemuck::bytes_of(&uniform));
+        }
+        let size = bytes.len() as u64;
+        let held = self.uniform.take().filter(|b| b.size() >= size);
+        let uniform = self.uniform.insert(held.unwrap_or_else(|| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("Dissolve Births Uniform"),
+                size,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        }));
+        queue.counted_write_buffer(uniform, 0, &bytes);
+        uniform.clone()
+    }
 }
 
 impl Renderer {
@@ -55,73 +91,47 @@ impl Renderer {
         let emitter = scene.world.particles(id)?;
         let gpu = &mut self.particle_renderer.gpu;
         let buffers = gpu.emitters.get_mut(&(scene.id(), id))?;
-        let sim = &emitter.runtime.gpu;
-        let pending = buffers.pending(sim);
+        let pending = buffers.pending(&emitter.runtime.gpu);
         let slots = emitter.particle_cap().min(buffers.capacity);
         let dust = buffers.dust.as_mut()?;
         let shown = |b: &Band| drawn.iter().any(|d| d.of == (id, b.slot));
-        let bands: Vec<Band> = std::mem::take(&mut dust.owed)
-            .into_iter()
-            .filter(shown)
-            .collect();
+        let mut bands = std::mem::take(&mut dust.owed);
+        bands.retain(shown);
         if bands.is_empty() {
             return None;
         }
-        dust.spawns = dust.spawns.wrapping_add(1);
         let frame = Frame {
             height,
             slots,
-            seed: (emitter.seed as u32 ^ id).wrapping_add(dust.spawns.wrapping_mul(0x9e37_79b9)),
+            seed: dust.spawned(&emitter, id),
             pending,
         };
-        let dies = sim.time() + f64::from(emitter.lifetime.max.max(emitter.lifetime.min));
-        dust.until = Some(dust.until.map_or(dies, |until| until.max(dies)));
-        let mut bytes = vec![0; bands.len() * STRIDE];
-        for (at, band) in bytes.chunks_exact_mut(STRIDE).zip(&bands) {
-            let uniform = DustUniform::new(&emitter, *band, &frame);
-            at[..std::mem::size_of::<DustUniform>()].copy_from_slice(bytemuck::bytes_of(&uniform));
-        }
-        let size = bytes.len() as u64;
-        let held = dust.uniform.take().filter(|b| b.size() >= size);
-        let device = &self.device;
-        let uniform = held.unwrap_or_else(|| {
-            device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("Dissolve Births Uniform"),
-                size,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            })
-        });
-        self.queue.counted_write_buffer(&uniform, 0, &bytes);
-        let mut entries = shadow_group_entries(
-            &self.shadow_uniform_buffer,
-            &self.shadow_renderer,
-            &self.ssao.no_ao,
-            self.opaque_copy.fallback(),
-        )
-        .to_vec();
-        let one = NonZeroU64::new(std::mem::size_of::<DustUniform>() as u64);
+        let uniform = dust.upload((&self.device, &self.queue), (&emitter, &bands, &frame));
+        let size = NonZeroU64::new(std::mem::size_of::<DustUniform>() as u64);
         let births = [
             wgpu::BindingResource::Buffer(wgpu::BufferBinding {
                 buffer: &uniform,
                 offset: 0,
-                size: one,
+                size,
             }),
             buffers.particles.as_entire_binding(),
             dust.next.as_entire_binding(),
         ];
-        entries.extend(
-            (9..)
-                .zip(births)
-                .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource }),
+        let entry = |(binding, resource)| wgpu::BindGroupEntry { binding, resource };
+        let scene_group = shadow_group_entries(
+            &self.shadow_uniform_buffer,
+            &self.shadow_renderer,
+            &self.ssao.no_ao,
+            self.opaque_copy.fallback(),
         );
+        let births = (9..).zip(births).map(entry);
+        let entries: Vec<_> = scene_group.into_iter().chain(births).collect();
         // Made each frame, as every scene group: a kept one outlives the shadow maps it binds.
-        let group = device.counted_bind_group(&wgpu::BindGroupDescriptor {
+        let group = self.device.counted_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Dissolve Births Group"),
             layout: &gpu.dust_layout,
             entries: &entries,
         });
-        dust.uniform = Some(uniform);
         Some(Spawn { group, bands, id })
     }
 

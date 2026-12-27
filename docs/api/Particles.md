@@ -59,8 +59,9 @@ draws its start value uniformly between them from the emitter's seeded stream.
 Omit `max` for a constant.
 
 **Shapes.** `kind` is one of `Point`, `Sphere`, `Hemisphere`, `Box`, `Cone`,
-`Circle`, `Mesh` (case-insensitive). `opts` is a table: `radius` (default 1), `angle`
-(cone half-angle in degrees, default 25), `x`/`y`/`z` (box size, default 1) and
+`Circle`, `Mesh`, `Dissolve` (case-insensitive). `opts` is a table: `radius` (default 1), `angle`
+(cone half-angle in degrees, default 25), `x`/`y`/`z` (box size, default 1), `target`
+(*Mesh*), `density` (*Dissolve*) and
 `surface` (`true` emits from the surface / edge instead of the volume). Shapes are
 oriented by the emitter's direction, in the emitter's own space (its rotation
 turns it; an unrotated emitter's direction is a world direction), so aiming a
@@ -113,6 +114,50 @@ destroyed does not read as "my own mesh".
   and a new `simulation` target build or keep the table as above; a
   floating-origin shift leaves it (it is in the mesh's own space).
 
+**Dissolve.** The death effect of *God of War* (2018): a body whose material's
+`dissolve` block (`Shader.md`) cuts it away breaks into particles where it is cut.
+Every pixel cut since the last frame becomes one, at its place on the surface, in the
+colour it was lit. The emitter is a `"Gpu"` one **on the entity that dissolves**:
+
+```lua no-run
+Shader.Bake({ pass = "surface", name = "to_dust", blocks = { { id = "dissolve" } } })
+Material.SetShader(enemy, "to_dust")
+Material.SetShaderTexture(enemy, "mask", "assets/textures/noise.png")
+Scene.AddComponent(enemy, "Particles")
+Component.Set(enemy, "Particles", {
+  simulation = "Gpu", shape = { Dissolve = { density = 0.5 } }, max_particles = 100000,
+  size = { min = 1.5, max = 5 }, speed = { min = 0.1, max = 0.4 }, spread = 0.5,
+  lifetime = { min = 1.4, max = 2.4 },
+})
+Particles.SetForce(enemy, 1, 0.5, 0) -- the wind
+-- from the frame after, in Update: 0 → 1 over the death
+Material.SetShaderParam(enemy, "dissolve.amount", t)
+```
+
+- **The mask is the choreography.** Noise eats the body everywhere at once; a ramp over
+  the body (`Texture.BakeMeshMaps`' `position`) with some noise added sweeps across it.
+- **`density`** (0 to 1, default 1) is the share of the cut pixels that become
+  particles. `max_particles` is a ring: past it the oldest are overwritten.
+- **`size` counts pixels**: 1 is as wide as the pixel it was born from, near or far, so
+  about `1 / sqrt(density)` covers what was cut. It keeps that size in the world.
+- **`speed`** is along the surface's normal, in world units, and `spread` as for `Mesh`.
+  `color` multiplies the surface's colour. Leave `SetLit` off: the colour is lit already.
+  A `Transparent` surface's particles take its alpha. `direction` and `emit_from` do nothing.
+- **Only while it is seen.** The screen's base camera spawns them, in the first view a
+  frame draws; what is off screen, behind something opaque, or cut with no frame drawn
+  makes none. The whole does not depend on the frame rate.
+- **Only a rise.** `amount` standing still or falling makes none, and a jump from 0 to 1
+  makes them all at once. Neither does the first frame the body and its emitter are drawn
+  (a spawn, a scene load, Play, a `Clear`): there is no last amount to have risen from.
+  Set the shader and the emitter a frame before the amount rises.
+- **The renderer counts them, the sim does not**: `GetCount` returns 0, `Emit` and `Burst`
+  do nothing and return 0, `rate` and `burst_count` are not read, and the `birth`
+  sub-emitter never fires (warned). On a `"Cpu"` emitter it warns once and emits nothing.
+- An unlit material, which no surface block changes, makes none. With several `dissolve`
+  blocks in one shader, the first one's cut does.
+- **Cost.** The body is drawn once more on the frames it is cut, shaded only near the cut;
+  every slot of `max_particles` is stepped and drawn while any may live, and nothing after.
+
 **Simulation space.** Unity's *Simulation Space*. `"World"` (the default): a
 particle, once born, stays where physics takes it, and the emitter moving leaves
 it behind (smoke, debris, a trail of sparks). `"Local"`: live particles keep
@@ -150,6 +195,7 @@ rebuilt, sorted or uploaded per camera. Births still happen on the CPU, through
 the same seeded path, so `Emit`/`Burst` return exact counts, every shape and
 start range works as on `"Cpu"`, and `GetCount` and the `max_particles` cap are
 exact and deterministic (each particle's lifetime is known at birth: no readback).
+The `Dissolve` shape is the one exception.
 Each sim tick moves the particles one step of that tick's `dt` (gravity, the
 forces, the drag and rotation-speed curves, velocity, age), so the same run draws the same
 particles on one GPU whatever the frame rate; across GPUs the floats may differ,
@@ -162,7 +208,7 @@ particles are **visual only**; what it does not do:
 - collide with the physics world: it collides with what the camera sees, or
   with the static geometry (*Collision*);
 - fire the `death` or `collision` sub-emitter (warned too); the `birth` one
-  fires, and a `Gpu` emitter can be any sub-emitter's target;
+  fires (but for a `Dissolve` shape), and a `Gpu` emitter can be any sub-emitter's target;
 - draw `"mesh"` particles: they draw as billboards (warned);
 - draw trails (warned);
 - carry lights (*Lights*, warned);

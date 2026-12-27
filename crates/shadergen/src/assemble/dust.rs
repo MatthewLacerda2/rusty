@@ -22,12 +22,19 @@ pub fn state(instances: &[Instance]) -> &'static str {
     dissolving(instances).map_or("", |_| STATE)
 }
 
-/// Keeps `color`, what the blocks made of the surface, before the fog.
-pub fn kept(instances: &[Instance], color: &str) -> Option<String> {
-    dissolving(instances)?;
-    Some(format!(
+pub fn import(instances: &[Instance]) -> &'static str {
+    dissolving(instances).map_or("", |_| "#import forward::dust\n")
+}
+
+/// The lines that keep `color`, what the blocks made of the surface before the fog, and its name.
+pub fn kept(instances: &[Instance], color: String) -> (String, String) {
+    if dissolving(instances).is_none() {
+        return (String::new(), color);
+    }
+    let lines = format!(
         "let authored = {color};\n        cut_color = vec4<f32>(authored, base_color.a);\n        "
-    ))
+    );
+    (lines, "authored".to_owned())
 }
 
 pub fn entry_point(instances: &[Instance], layout: &ParamLayout) -> String {
