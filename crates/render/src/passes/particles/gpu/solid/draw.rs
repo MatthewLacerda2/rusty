@@ -45,7 +45,7 @@ impl Renderer {
         }
     }
 
-    /// The slots of the last upload, which is what the particles' buffer holds.
+    /// The slots of the last upload and of the births since: what the particles' buffer holds.
     fn slots_of(&self, (key, indices): (EmitterKey, u32)) -> Option<Sorted> {
         let held = self.particle_renderer.gpu.emitters.get(&key)?;
         Some((key, (held.emitter.info[1].min(held.capacity), indices)))

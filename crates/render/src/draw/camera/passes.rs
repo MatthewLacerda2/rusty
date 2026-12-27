@@ -62,6 +62,26 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         particle_depth,
         [&[SceneDepth], &[ParticleDepth], &[]],
     ),
+    // Ahead of `debris`, which draws these births as meshes and whose depth would hide the cut
+    // pixels behind an older flake.
+    stage(
+        "dissolve_births",
+        dissolve_births,
+        [
+            &[
+                CameraUniform,
+                Lights,
+                Shadows,
+                Environment,
+                ClusterLists,
+                FogVolume,
+                SolidDraws,
+                SceneDepth,
+            ],
+            &[Particles],
+            &[DustBands],
+        ],
+    ),
     // After the depth particles collide with is kept, or debris would bounce off itself; before
     // `ssil_source`, whose bounce it is lit by.
     stage(
@@ -88,26 +108,6 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         "ssil_source",
         ssil_source,
         [&[SceneColor, SceneDepth], &[SsilSource, CameraUniform], &[]],
-    ),
-    // Once `ssil_source` cleared SSIL's bounce and the surface cache from the camera: their slots
-    // hold neither here.
-    stage(
-        "dissolve_births",
-        dissolve_births,
-        [
-            &[
-                CameraUniform,
-                Lights,
-                Shadows,
-                Environment,
-                ClusterLists,
-                FogVolume,
-                SolidDraws,
-                SceneDepth,
-            ],
-            &[Particles],
-            &[DustBands],
-        ],
     ),
     // Its view mode alone draws over the scene's colour.
     stage(

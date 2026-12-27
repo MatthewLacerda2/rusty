@@ -15,7 +15,8 @@ pub(crate) struct Debris {
 
 impl Renderer {
     /// One item for the whole emitter, sorted with the glass by where the emitter stands, or kept
-    /// apart from the solids. Out of view it draws nothing.
+    /// apart from the solids. Out of view it draws nothing. One yet to shed its first flakes
+    /// this frame is an item too.
     pub(in crate::passes::particles) fn push_gpu_solid(
         &mut self,
         scene: &Scene,
@@ -36,7 +37,8 @@ impl Renderer {
         let Some(buffers) = self.particle_renderer.gpu.emitters.get(&of) else {
             return;
         };
-        if buffers.slots(sim) == 0 || !buffers.in_view(sim, radius, frustum) {
+        let dusts = self.particle_renderer.gpu.dusts(of);
+        if (buffers.slots(sim) == 0 && !dusts) || !buffers.in_view(sim, radius, frustum) {
             return;
         }
         let frame = buffers.emitter.frame;

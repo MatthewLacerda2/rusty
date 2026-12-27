@@ -106,6 +106,13 @@ impl Renderer {
             seed: dust.spawned(&emitter, id),
             pending,
         };
+        // The `debris` stage's list goes by it.
+        let held = buffers.capacity;
+        if std::mem::replace(&mut buffers.emitter.info[1], held) != held {
+            let emitter = bytemuck::bytes_of(&buffers.emitter);
+            self.queue
+                .counted_write_buffer(&buffers.uniform, 0, emitter);
+        }
         let uniform = dust.upload((&self.device, &self.queue), (&emitter, &bands, &frame));
         let size = NonZeroU64::new(std::mem::size_of::<DustUniform>() as u64);
         let births = [
@@ -122,6 +129,7 @@ impl Renderer {
             &self.shadow_uniform_buffer,
             &self.shadow_renderer,
             &self.ssao.no_ao,
+            // Black: SSIL's bounce and the surface cache add nothing.
             self.opaque_copy.fallback(),
         );
         let births = (9..).zip(births).map(entry);
