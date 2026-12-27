@@ -28,6 +28,16 @@ pub(crate) struct Node {
     pub count: u32,
 }
 
+impl Node {
+    pub(crate) fn moved(self, (nodes, items): (u32, u32)) -> Self {
+        let base = if self.count == 0 { nodes } else { items };
+        Self {
+            first: self.first + base,
+            ..self
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Prim {
     lo: Vec3,

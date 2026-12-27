@@ -73,6 +73,20 @@ pub(crate) fn storage_entry(
     }
 }
 
+pub(crate) fn writable_storage_entry(
+    binding: u32,
+    visibility: wgpu::ShaderStages,
+) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Storage { read_only: false },
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        ..storage_entry(binding, visibility)
+    }
+}
+
 pub(crate) fn depth_entry(
     binding: u32,
     dim: wgpu::TextureViewDimension,

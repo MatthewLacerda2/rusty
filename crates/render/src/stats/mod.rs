@@ -74,6 +74,7 @@ pub struct RenderCounters {
     pub mesh_bytes: u64,
     pub cluster_pool_bytes: u64,
     pub ray_tree_bytes: u64,
+    pub ray_tree_objects: u32,
     pub ray_tree_rebuilds: u32,
     pub ray_mesh_builds: u32,
     pub ray_moving_rebuilds: u32,

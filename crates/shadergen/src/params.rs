@@ -18,6 +18,8 @@ pub const PARAM_BINDING: u32 = 6;
 /// The block that leans a plant, and the param saying how far.
 const LEANS: (&str, &str) = ("plant_sway", "strength");
 
+pub(crate) const DISSOLVES: (&str, &str) = ("dissolve", "amount");
+
 pub type PackedParams = [[f32; 4]; PARAM_SLOTS];
 
 pub fn uniform_decl() -> String {
@@ -171,6 +173,12 @@ impl ParamLayout {
         strengths.peek()?;
         let packed = self.pack(values);
         Some(strengths.map(|s| packed[s.slot][0].abs()).sum())
+    }
+
+    pub fn dissolved(&self, packed: &PackedParams) -> Option<f32> {
+        let mut amounts = self.params.iter();
+        let amount = amounts.find(|s| DISSOLVES == (&s.block, &s.param))?;
+        Some(packed[amount.slot][0])
     }
 
     pub fn read_beside(wgsl: &Path) -> Result<Self, String> {

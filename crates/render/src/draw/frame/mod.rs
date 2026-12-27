@@ -31,6 +31,8 @@ pub(crate) struct FrameCtx<'a> {
     pub commands: Option<Commands>,
     pub scaled: Option<wgpu::TextureView>,
     pub taa_on: bool,
+    /// The tree the `Static` particle emitters trace, from the tree's stage to theirs.
+    pub particle_rays: Option<crate::passes::particles::gpu::rays::Rays>,
 }
 
 impl<'a> FrameCtx<'a> {
@@ -66,6 +68,7 @@ impl<'a> FrameCtx<'a> {
             commands: None,
             scaled: None,
             taa_on: false,
+            particle_rays: None,
         }
     }
 

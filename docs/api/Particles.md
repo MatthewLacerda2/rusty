@@ -36,6 +36,7 @@ actually spawned (the `max_particles` cap may swallow some).
 | `Particles.SetForce` | `(id, x, y, z)` | — (a constant acceleration; *Forces*) |
 | `Particles.SetVortex` | `(id, strength, opts?)` | — (`opts`: `pull`, and the axis as `x`, `y`, `z`; *Forces*) |
 | `Particles.SetAttract` | `(id, strength, opts?)` | — (`opts`: the point as `x`, `y`, `z`, and `radius` ≥ 0; *Forces*) |
+| `Particles.SetCollisionSource` | `(id, source)` | — (`"Depth"` or `"Static"`, any case; an unknown name is an error): what a `Gpu` emitter's *Collision* meets |
 | `Particles.SetTrails` | `(id, ratio, opts?)` | — (`ratio` clamped to `[0, 1]`, 0 = off; `opts`: `time` ≥ 0, `min_vertex_distance` ≥ 0; *Trails*) |
 | `Particles.SetLights` | `(id, enabled, opts?)` | — (`opts`: `ratio`, `max_lights`, `intensity`, `range`; *Lights*) |
 | `Particles.SetDepthCollision` | `(id, thickness)` | — (units, clamped ≥ 0; a `Gpu` emitter's *Collision*) |
@@ -58,8 +59,9 @@ draws its start value uniformly between them from the emitter's seeded stream.
 Omit `max` for a constant.
 
 **Shapes.** `kind` is one of `Point`, `Sphere`, `Hemisphere`, `Box`, `Cone`,
-`Circle`, `Mesh` (case-insensitive). `opts` is a table: `radius` (default 1), `angle`
-(cone half-angle in degrees, default 25), `x`/`y`/`z` (box size, default 1) and
+`Circle`, `Mesh`, `Dissolve` (case-insensitive). `opts` is a table: `radius` (default 1), `angle`
+(cone half-angle in degrees, default 25), `x`/`y`/`z` (box size, default 1), `target`
+(*Mesh*), `density` (*Dissolve*) and
 `surface` (`true` emits from the surface / edge instead of the volume). Shapes are
 oriented by the emitter's direction, in the emitter's own space (its rotation
 turns it; an unrotated emitter's direction is a world direction), so aiming a
@@ -112,6 +114,51 @@ destroyed does not read as "my own mesh".
   and a new `simulation` target build or keep the table as above; a
   floating-origin shift leaves it (it is in the mesh's own space).
 
+**Dissolve.** The death effect of *God of War* (2018): a body whose material's
+`dissolve` block (`Shader.md`) cuts it away breaks into particles where it is cut.
+Every pixel cut since the last frame becomes one, at its place on the surface, in the
+colour it was lit. The emitter is a `"Gpu"` one **on the entity that dissolves**:
+
+```lua no-run
+Shader.Bake({ pass = "surface", name = "to_dust", blocks = { { id = "dissolve" } } })
+Material.SetShader(enemy, "to_dust")
+Material.SetShaderTexture(enemy, "mask", "assets/textures/noise.png")
+Scene.AddComponent(enemy, "Particles")
+Component.Set(enemy, "Particles", {
+  simulation = "Gpu", shape = { Dissolve = { density = 0.5 } }, max_particles = 100000,
+  size = { min = 1.5, max = 5 }, speed = { min = 0.1, max = 0.4 }, spread = 0.5,
+  lifetime = { min = 1.4, max = 2.4 },
+})
+Particles.SetForce(enemy, 1, 0.5, 0) -- the wind
+-- from the frame after, in Update: 0 → 1 over the death
+Material.SetShaderParam(enemy, "dissolve.amount", t)
+```
+
+- **The mask is the choreography.** Noise eats the body everywhere at once; a ramp over
+  the body (`Texture.BakeMeshMaps`' `position`) with some noise added sweeps across it.
+- **`density`** (0 to 1, default 1) is the share of the cut pixels that become
+  particles. `max_particles` is a ring: past it the oldest are overwritten.
+- **`size` counts pixels**: 1 is as wide as the pixel it was born from, near or far, so
+  about `1 / sqrt(density)` covers what was cut. It keeps that size in the world.
+- **`speed`** is along the surface's normal, in world units, and `spread` as for `Mesh`.
+  `color` multiplies the surface's colour. Leave `SetLit` off: the colour is lit already.
+  A `Transparent` surface's particles take its opacity and add the light it did: give the
+  emitter the surface's own `blend`, `"Alpha"` or `"Additive"`. `direction` and `emit_from` do nothing.
+- **Only while it is seen.** The screen's base camera spawns them, in the first view a
+  frame draws; what is off screen, behind something opaque, or cut with no frame drawn
+  makes none. The whole does not depend on the frame rate.
+- **Only a rise.** `amount` standing still or falling makes none, and a jump from 0 to 1
+  makes them all at once. Neither does the first frame the body and its emitter are drawn
+  (a spawn, a scene load, Play, a `Clear`): there is no last amount to have risen from.
+  Set the shader and the emitter a frame before the amount rises.
+- **The renderer counts them, the sim does not**: `GetCount` returns 0, `Emit` and `Burst`
+  do nothing and return 0, `rate` and `burst_count` are not read, and the `birth`
+  sub-emitter never fires (warned). On a `"Cpu"` emitter it warns once and emits nothing.
+- An unlit material, which no surface block changes, makes none. With several `dissolve`
+  blocks in one shader, the first one's cut does.
+- **Cost.** The body is drawn once more on the frames it is cut, shaded only near the cut;
+  every slot of `max_particles` is stepped and drawn while any may live, and nothing after.
+
 **Simulation space.** Unity's *Simulation Space*. `"World"` (the default): a
 particle, once born, stays where physics takes it, and the emitter moving leaves
 it behind (smoke, debris, a trail of sparks). `"Local"`: live particles keep
@@ -149,6 +196,7 @@ rebuilt, sorted or uploaded per camera. Births still happen on the CPU, through
 the same seeded path, so `Emit`/`Burst` return exact counts, every shape and
 start range works as on `"Cpu"`, and `GetCount` and the `max_particles` cap are
 exact and deterministic (each particle's lifetime is known at birth: no readback).
+The `Dissolve` shape is the one exception.
 Each sim tick moves the particles one step of that tick's `dt` (gravity, the
 forces, the drag and rotation-speed curves, velocity, age), so the same run draws the same
 particles on one GPU whatever the frame rate; across GPUs the floats may differ,
@@ -158,10 +206,10 @@ moved when a frame draws them, all with the force placed where the emitter stand
 then, so its trail's shape follows the frame rate. Both simulation spaces work. A `Gpu` emitter's
 particles are **visual only**; what it does not do:
 
-- collide with the physics world: it collides with what the camera sees
-  (*Collision*);
+- collide with the physics world: it collides with what the camera sees, or
+  with the static geometry (*Collision*);
 - fire the `death` or `collision` sub-emitter (warned too); the `birth` one
-  fires, and a `Gpu` emitter can be any sub-emitter's target;
+  fires (but for a `Dissolve` shape), and a `Gpu` emitter can be any sub-emitter's target;
 - draw `"mesh"` particles: they draw as billboards (warned);
 - draw trails (warned);
 - carry lights (*Lights*, warned);
@@ -204,8 +252,13 @@ Particles.SetRate(smoke, 50000) -- 100k live at a 2 s lifetime
 
 **Collision.** `collision` (`"None"`, the default, `"Die"` or `"Bounce"`) and
 `bounciness` are set with `Component.Set` or in the inspector, on both targets. A
-`"Cpu"` emitter collides with the physics world, static and moving. A `"Gpu"` one
-collides with the **depth buffer** (Niagara's *Scene Depth* collision): the opaque
+`"Cpu"` emitter collides with the physics world, static and moving. What a `"Gpu"`
+one collides with is its `collision_source` (`SetCollisionSource`): `"Depth"`, the
+default, or `"Static"`. A `"Cpu"` emitter reads none of it, so `"Static"` changes
+nothing there.
+
+Under `"Depth"` it collides with the **depth buffer** (Niagara's *Scene Depth*
+collision): the opaque
 surfaces the screen's base camera drew in the view's last frame, moving and
 skinned ones included, not glass, not other particles and not what an overlay
 camera draws.
@@ -234,6 +287,36 @@ camera draws.
 Scene.AddComponent(smoke, "Particles")
 Component.Set(smoke, "Particles", { collision = "Bounce", bounciness = 0.4 })
 Particles.SetDepthCollision(smoke, 0.3)
+```
+
+Under `"Static"` each tick's step is one ray through the **ray tree** of the scene's
+static geometry (the one SSR's `"Mixed"` rays and the surface cache trace, on the
+GPU's ray tracing hardware where it has any), so a particle lands on it off screen
+and behind things alike, from the first frame.
+
+- It meets only what the tree holds: entities marked Static, drawn by an opaque
+  material, from the sides that material draws (a ray mesh stands in for its
+  model). Moving and skinned objects, translucent and `"Cutout"` materials, grass and a
+  streamed world's stand-ins are passed through, even while another effect traces
+  movers. So is an entity on a layer no active camera's culling mask draws.
+- A particle at rest still traces each tick while gravity moves it; one that does
+  not move at all traces nothing. `thickness` is not read.
+- The tree is first built when a `"Static"` emitter with a collision response is
+  in Play and active, and kept up to date only while something traces it. Its
+  memory (`Debug.Stats` `ray_tree_mb`) is held until the scene is unloaded. A load
+  of a scene holding such an emitter, or a piece that joins while one traces,
+  builds its mesh trees in the warm-up.
+- A step ends no closer to a surface than 2 mm, stopping short along its own path, so
+  a particle at rest on a slope stays where it is.
+- A scene whose tree does not fit the GPU falls back to `"Depth"`, said once on the
+  console.
+- The ticks one frame draws are all traced, so a `Harness` script's particles land
+  at its next `Harness.Render`, up to the last 256 ticks (*Simulation*).
+
+```lua with=smoke
+Scene.AddComponent(smoke, "Particles")
+Component.Set(smoke, "Particles", { simulation = "Gpu", collision = "Bounce" })
+Particles.SetCollisionSource(smoke, "Static")
 ```
 
 **Forces.** Four, all off by default (a strength of 0), on `"Cpu"` and `"Gpu"`

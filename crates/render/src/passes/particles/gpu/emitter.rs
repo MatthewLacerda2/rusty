@@ -2,6 +2,7 @@
 //! newest birth, so the scatter never races. Steps older than the dt window are one jump by the
 //! sim's running time, so a pause at time scale 0 ages correctly.
 
+use super::dust::Dust;
 use super::record::{bake_lut, GpuBirth, GpuEmitter, GpuParticle, LUT_SIZE};
 use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
@@ -41,7 +42,8 @@ pub(crate) struct EmitterBuffers {
     pub(crate) emitter: GpuEmitter,
     pub(crate) groups: Option<(wgpu::BindGroup, wgpu::BindGroup)>,
     pub(crate) idle: u32,
-    moved: glam::Vec3,
+    pub(super) moved: glam::Vec3,
+    pub(crate) dust: Option<Dust>,
 }
 
 fn bytes<T>(count: u32) -> u64 {
@@ -87,6 +89,7 @@ impl EmitterBuffers {
             groups: None,
             idle: 0,
             moved: glam::Vec3::ZERO,
+            dust: None,
         }
     }
 
@@ -98,7 +101,7 @@ impl EmitterBuffers {
         (lut, wanted): (Vec<[f32; 4]>, u32),
     ) -> Work {
         let mut encoded = self.cleared(encoder, sim);
-        let pending = sim.moved() - self.moved;
+        let pending = self.pending(sim);
         encoded |= self.grow(device, encoder, wanted);
         if lut != self.baked {
             queue.counted_write_buffer(&self.lut, 0, bytemuck::cast_slice(&lut));
@@ -115,7 +118,7 @@ impl EmitterBuffers {
                 b
             })
             .collect();
-        let extent = sim.extent().min(self.capacity);
+        let extent = self.slots(sim);
         emitter.gravity[3] = self.done.map_or(0.0, |(step, time)| jumped(step, time));
         emitter.info[1] = extent;
         emitter.info[2] = goal as u32;
@@ -124,6 +127,9 @@ impl EmitterBuffers {
         let step = (!dts.is_empty() && extent > 0).then_some(extent);
         if step.is_some() {
             emitter.shift = pending.extend(0.0).to_array();
+        }
+        // None to shift.
+        if step.is_some() || extent == 0 {
             self.moved = sim.moved();
         }
         self.done = Some((goal, sim.time()));
@@ -150,6 +156,11 @@ impl EmitterBuffers {
             cleared = true;
         // All died since the last upload: a birth born and dead unseen left a stale particle.
         } else if self.emptied != sim.emptied() {
+            encoder.counted_clear_buffer(&self.particles, 0, None);
+            cleared = true;
+        }
+        let dust = self.dust.as_mut();
+        if dust.is_some_and(|d| d.expired(sim.time())) {
             encoder.counted_clear_buffer(&self.particles, 0, None);
             cleared = true;
         }
@@ -224,6 +235,7 @@ impl EmitterBuffers {
     fn reset(&mut self, encoder: &mut wgpu::CommandEncoder, epoch: u64) {
         encoder.counted_clear_buffer(&self.particles, 0, None);
         (self.epoch, self.cursor, self.done) = (epoch, 0, None);
+        self.dust.iter_mut().for_each(Dust::reset);
     }
 
     fn grow(

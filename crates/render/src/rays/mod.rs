@@ -10,7 +10,8 @@ mod gpu;
 pub(crate) mod hardware;
 mod mesh;
 mod moving;
-mod place;
+#[cfg(any(test, feature = "dev"))]
+mod packed;
 #[cfg(any(test, feature = "dev"))]
 pub mod probe;
 pub(crate) mod shade;
@@ -19,22 +20,23 @@ mod upload;
 #[cfg(any(test, feature = "dev"))]
 pub(crate) mod walk;
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::collections::BTreeMap;
 
-use ahead::Ahead;
 pub(crate) use ahead::{prebuild, Prebuilt};
+use ahead::{Ahead, Kept};
 pub(crate) use bind::layout;
 #[cfg(test)]
 pub(crate) use frame::limit_for_tests;
 pub(crate) use frame::Taken;
 pub(crate) use mesh::{face, MeshTree};
 #[cfg(any(test, feature = "dev"))]
-pub(crate) use top::Packed;
+pub(crate) use packed::Packed;
 
 pub use hardware::Path;
 
 use crate::scene::{MeshHandle, RayMeshes, RenderObject, RenderScene};
 use crate::{gpu::ops::remade, gpu::ops::KeptList, Renderer};
+use hardware::Top;
 use rusty_components::{mesh::MeshRevision, ShadowCasting};
 use rusty_scene::{Scene, SceneId};
 use top::Placed;
@@ -43,10 +45,10 @@ use top::Placed;
 pub const GROUP: u32 = 3;
 
 /// Rebuilt after a static object's `touch` moved its placement or the active cameras'
-/// layers change. A mesh's tree lives while its `GpuMesh` does, at its revision.
+/// layers change. A mesh is kept while its `GpuMesh` is, at its revision.
 #[derive(Default)]
 pub struct RayTree {
-    meshes: BTreeMap<MeshHandle, (MeshRevision, Arc<MeshTree>)>,
+    meshes: BTreeMap<MeshHandle, Kept>,
     placed: Vec<Placed>,
     layers: Option<u32>,
     stale: bool,
@@ -65,11 +67,8 @@ pub(crate) struct Rebuilt {
     pub meshes: u32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Changed {
-    Top,
-    Geometry,
-}
+/// The hardware fails, then the buffers are too full of holes.
+const TRIES: usize = 3;
 
 /// `None` once the mesh was released.
 type Resident<'a> = &'a dyn Fn(MeshHandle) -> Option<MeshRevision>;
@@ -77,28 +76,6 @@ type Resident<'a> = &'a dyn Fn(MeshHandle) -> Option<MeshRevision>;
 impl RayTree {
     pub(crate) fn touch(&mut self) {
         self.stale = true;
-    }
-
-    /// The meshes placed or on the GPU: as there until a mover brings one.
-    #[cfg(any(test, feature = "dev"))]
-    pub(crate) fn packed(&self) -> Packed {
-        let used = self.used();
-        let held = |h: &MeshHandle| self.gpu.as_ref().is_some_and(|g| g.roots.contains_key(h));
-        let meshes = self
-            .meshes
-            .iter()
-            .filter(|(h, _)| used.contains(h) || held(h));
-        let meshes = meshes.map(|(&h, (_, t))| (h, &**t));
-        top::pack(meshes, (&self.placed, &self.moving.placed), true).0
-    }
-
-    /// What a fresh build holds.
-    #[cfg(test)]
-    fn placed_only(&self) -> Packed {
-        let placed = |h: &MeshHandle| self.placed.iter().any(|p| p.mesh == *h);
-        let meshes = self.meshes.iter().filter(|(h, _)| placed(h));
-        let meshes = meshes.map(|(&h, (_, t))| (h, &**t));
-        top::pack(meshes, (&self.placed, &[]), true).0
     }
 
     #[cfg(any(test, feature = "dev"))]
@@ -136,13 +113,11 @@ impl RayTree {
         scene: &Scene,
         (resident, ahead): (Resident, Ahead),
         built: &mut Rebuilt,
-    ) -> Option<Changed> {
+    ) -> bool {
         let layers = camera_layers(scene);
-        let before = self.meshes.len();
-        self.meshes.retain(|&h, (rev, _)| resident(h) == Some(*rev));
-        let mut geometry = self.meshes.len() != before;
+        let mut geometry = self.drop_released(resident);
         if !geometry && !self.stale && self.layers == Some(layers) {
-            return None;
+            return false;
         }
         remade(KeptList::RayTree);
         let mut placed = Vec::new();
@@ -161,17 +136,13 @@ impl RayTree {
         let same = placed == self.placed && self.layers == Some(layers);
         self.stale = false;
         if !geometry && same && self.gpu.is_some() {
-            return None;
+            return false;
         }
         self.placed = placed;
         self.layers = Some(layers);
         self.generation += 1;
-        built.top += 1;
-        Some(if geometry {
-            Changed::Geometry
-        } else {
-            Changed::Top
-        })
+        built.top = 1;
+        true
     }
 }
 
@@ -229,45 +200,68 @@ impl Renderer {
             return Some(());
         }
         let mut tree = std::mem::take(&mut self.retained.scene_mut(id)?.rays);
+        self.place_statics(&mut tree, id, scene);
+        self.retained.scene_mut(id)?.rays = tree;
+        Some(())
+    }
+
+    fn place_statics(&mut self, tree: &mut RayTree, id: SceneId, scene: &Scene) -> Option<()> {
+        let mut ready = std::mem::take(&mut self.retained.ray_meshes);
         let mut built = Rebuilt::default();
-        let mut prebuilt = std::mem::take(&mut self.retained.ray_meshes);
         let rs = self.retained.scene(id)?;
         let resident = |h| self.traced_revision(rs, h);
-        let meshes = &self.retained.meshes;
-        let mut ahead = |h, rev| prebuilt.remove(&(meshes.id(h).clone(), rev));
-        let changed = tree.rebuild(rs, scene, (&resident, &mut ahead), &mut built);
-        self.retained.ray_meshes = prebuilt;
-        let same_path = tree.refused() || tree.path() == Some(self.ray_path());
-        if changed.is_some() || !same_path || tree.gpu.is_none() {
-            let top_only = changed == Some(Changed::Top) && same_path;
-            self.upload_rays(&mut tree, top_only, id);
+        let mut ahead = |h, rev| self.take_ready(&mut ready, (h, rev));
+        let mut grown = 0;
+        for _ in 0..TRIES {
+            if !tree.refused() && tree.path().is_some_and(|p| p != self.ray_path()) {
+                tree.start_over();
+            }
+            let changed = tree.rebuild(rs, scene, (&resident, &mut ahead), &mut built);
+            if !changed && tree.gpu.is_some() {
+                break;
+            }
+            if let Some(growths) = self.upload_rays(tree, Top::Statics, id) {
+                grown = growths;
+                break;
+            }
+            tree.start_over();
         }
+        self.retained.ray_meshes = ready;
         self.frame_counters.ray_tree_rebuilds += built.top;
         self.frame_counters.ray_mesh_builds += built.meshes;
-        self.retained.scene_mut(id)?.rays = tree;
+        self.frame_counters.ray_tree_growths += grown;
         Some(())
     }
 
     #[cfg(test)]
     pub(crate) fn rays_kept_equal_fresh(&mut self, scene: &Scene) -> Result<(), String> {
-        let kept = self.ray_tree(scene).ok_or("not extracted")?.placed_only();
+        self.ray_tree(scene).ok_or("not extracted")?;
         let rs = self.retained.scene(scene.id()).ok_or("not extracted")?;
         let mut fresh = RayTree::default();
         let resident = |h| self.traced_revision(rs, h);
         let ahead: Ahead = &mut |_, _| None;
         fresh.rebuild(rs, scene, (&resident, ahead), &mut Rebuilt::default());
-        let fresh = fresh.packed();
-        match kept == fresh {
+        let kept = &rs.rays;
+        let same = |(h, new): (_, &Kept)| {
+            let old = kept.meshes.get(h).map(|k| (k.revision, k.extent));
+            old == Some((new.revision, new.extent))
+        };
+        match kept.placed == fresh.placed && fresh.meshes.iter().all(same) {
             true => Ok(()),
             false => Err(format!(
                 "the kept ray tree differs from a fresh one: {:?} vs {:?}",
-                kept.instances, fresh.instances
+                kept.placed, fresh.placed
             )),
         }
     }
 
     pub(crate) fn ray_tree_bytes(&self) -> u64 {
         self.retained.scenes().map(|rs| rs.rays.gpu_bytes()).sum()
+    }
+
+    pub(crate) fn ray_traced_objects(&self) -> u32 {
+        let scenes = self.retained.scenes();
+        scenes.map(|rs| rs.rays.traced_objects()).sum()
     }
 
     pub(crate) fn ray_trees_in_hardware(&self) -> u32 {

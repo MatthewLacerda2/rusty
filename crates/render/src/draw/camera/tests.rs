@@ -21,6 +21,7 @@ fn stages_run_in_the_frames_order() {
             "scene",
             "particle_depth",
             "ssil_source",
+            "dissolve_births",
             "surface_cache",
             "ssr",
             "opaque_copy",

@@ -85,6 +85,7 @@ inspect! {
         effect!(trails, |p, v: ParticleTrails| fx::set_trails(p, v)),
         effect!(lights, |p, v: ParticleLights| fx::set_lights(p, v)),
         effect!(depth_collision, |p, v: DepthCollision| fx::set_depth_collision(p, v)),
+        op!("collision_source", fx::set_collision_source),
     ], draft fx::draft, fx::commit;
     AudioSourceComponent => audio, audio_mut, &[
         op!("clip", audio::set_clip),

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use rusty_shadergen::assemble::{CUT_PREPASS, CUT_SHADOW};
+use rusty_shadergen::assemble::{CUT_PREPASS, CUT_SHADOW, DUST_FRAGMENT};
 use rusty_shadergen::params::{resolve_module, ParamLayout};
 use rusty_shadergen::{baked, baked::Baked, compose, engine_shader_dir, DEFAULT_OUT_DIR};
 use wgpu::naga::{Module, ShaderStage};
@@ -14,20 +14,16 @@ pub(super) type Built = (SurfacePipelines, ParamLayout, [bool; 2]);
 /// What a compile needs of [`super::SurfaceShaders`], on any thread.
 #[derive(Clone)]
 pub(super) struct Builder {
-    layout: wgpu::PipelineLayout,
-    shadow_layout: wgpu::PipelineLayout,
+    /// The solids', the shadow casters' and the `Dissolve` births'.
+    layouts: [wgpu::PipelineLayout; 3],
     format: wgpu::TextureFormat,
     pub dirs: Vec<String>,
 }
 
 impl Builder {
-    pub(super) fn new(
-        [layout, shadow_layout]: [wgpu::PipelineLayout; 2],
-        format: wgpu::TextureFormat,
-    ) -> Self {
+    pub(super) fn new(layouts: [wgpu::PipelineLayout; 3], format: wgpu::TextureFormat) -> Self {
         Self {
-            layout,
-            shadow_layout,
+            layouts,
             format,
             dirs: vec![DEFAULT_OUT_DIR.into(), engine_shader_dir().into()],
         }
@@ -74,14 +70,18 @@ impl Builder {
             }
         }
         let cuts = has(CUT_PREPASS, fragment) && has(CUT_SHADOW, fragment);
-        let counted = has("fs_overdraw", fragment);
+        let has_own = [
+            cuts,
+            has("fs_overdraw", fragment),
+            has(DUST_FRAGMENT, fragment),
+        ];
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Surface Variant Shader"),
             source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned(module)),
         });
-        let layouts = [&self.layout, &self.shadow_layout];
-        let pipelines = surface_pipelines(device, &shader, self.format, layouts, cuts, counted);
+        let layouts = self.layouts.each_ref();
+        let pipelines = surface_pipelines(device, &shader, self.format, layouts, has_own);
         match pollster::block_on(scope.pop()) {
             Some(e) => Err(e.to_string()),
             None => {

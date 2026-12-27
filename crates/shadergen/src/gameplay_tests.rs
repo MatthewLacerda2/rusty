@@ -38,6 +38,26 @@ fn gameplay_blocks_compose_in_one_chain_with_the_mask_blocks() {
 }
 
 #[test]
+fn a_dissolve_alone_scrolled_or_twice_sheds_by_its_first_cut() {
+    for ids in [
+        &["dissolve"][..],
+        &["uv_scroll", "dissolve"],
+        &["dissolve", "dissolve"],
+    ] {
+        let wgsl = surface(ids);
+        validate(engine_shader_dir(), &wgsl).unwrap_or_else(|e| panic!("{ids:?}: {e}"));
+        let sheds = &wgsl[wgsl.find("fn fs_dust(").expect("its entry")..];
+        let others = ids.iter().filter(|id| **id == "dissolve").count() - 1;
+        assert_eq!(sheds.matches("_ = srf_dissolve_cut(").count(), others);
+        let opened = sheds.find("cut_open = true").expect("the cut opens");
+        assert!(sheds
+            .rfind("_ = srf_dissolve_cut(")
+            .is_none_or(|at| at < opened));
+    }
+    assert!(!surface(&["pulse_glow"]).contains("cut_open"));
+}
+
+#[test]
 fn uv_scroll_moves_the_uvs_before_any_map_is_sampled() {
     let wgsl = surface(&["toon_ramp", "uv_scroll"]);
     let opened = "fn surface_color(in_raw: VertexOutput) -> vec4<f32> {\n    var in = in_raw;\n    in.tex_coords = uv_uv_scroll(in.tex_coords, in, uv_scroll_1_speed);";

@@ -33,6 +33,15 @@ pub enum EmitShape {
         #[serde(default)]
         external: bool,
     },
+    /// What its own entity's `dissolve` block cuts away on screen, `density` of the pixels.
+    Dissolve {
+        #[serde(default = "every_pixel")]
+        density: f32,
+    },
+}
+
+fn every_pixel() -> f32 {
+    1.0
 }
 
 /// Emit from the whole shape, or only from its surface / edge.
@@ -44,7 +53,7 @@ pub enum EmitFrom {
 }
 
 impl EmitShape {
-    pub const NAMES: [&'static str; 7] = [
+    pub const NAMES: [&'static str; 8] = [
         "Point",
         "Sphere",
         "Hemisphere",
@@ -52,6 +61,7 @@ impl EmitShape {
         "Cone",
         "Circle",
         "Mesh",
+        "Dissolve",
     ];
 
     pub const TARGET_POINTER: &'static str = "/shape/Mesh/target";
@@ -65,6 +75,7 @@ impl EmitShape {
             Self::Cone { .. } => "Cone",
             Self::Circle { .. } => "Circle",
             Self::Mesh { .. } => "Mesh",
+            Self::Dissolve { .. } => "Dissolve",
         }
     }
 
@@ -80,6 +91,9 @@ impl EmitShape {
                 target: None,
                 external: false,
             },
+            "dissolve" => Self::Dissolve {
+                density: every_pixel(),
+            },
             _ => return None,
         })
     }
@@ -89,8 +103,8 @@ impl EmitShape {
     pub fn sample(&self, from: EmitFrom, axis: Vec3, rng: &mut Random) -> (Vec3, Vec3) {
         let surface = from == EmitFrom::Surface;
         match *self {
-            // With a surface, `spawn.rs` never gets here.
-            Self::Point | Self::Mesh { .. } => (Vec3::ZERO, axis),
+            // `spawn.rs` never gets here with a surface, or for a `Dissolve`.
+            Self::Point | Self::Mesh { .. } | Self::Dissolve { .. } => (Vec3::ZERO, axis),
             Self::Sphere { radius } => radial(ball(surface, rng) * radius, axis),
             Self::Hemisphere { radius } => {
                 let p = ball(surface, rng);

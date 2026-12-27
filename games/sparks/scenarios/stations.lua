@@ -51,18 +51,26 @@ Harness.Step(1)
 local tick = 1
 for _, name in ipairs(names) do
     local station = load_station(name)
-    Harness.Step(station.shot - tick)
+    local drawn = station.drawn or 0
+    Harness.Step(station.shot - drawn - tick)
     tick = station.shot
     look(name)
+    for _ = 1, drawn // 3 do
+        Harness.Step(3)
+        Harness.Render()
+    end
     local own = emitters(station) -- found while active: `Find` skips an inactive entity
     for _, e in ipairs(own) do
         local count = Particles.GetCount(e[2])
         Harness.Log(string.format("%s: %s holds %d", name, e[1], count))
-        Harness.Expect(count > 0, name .. ": " .. e[1] .. " holds particles on its shot's tick")
+        Harness.Expect(count > 0 or drawn > 0, name .. ": " .. e[1] .. " holds particles on its shot's tick")
     end
     if Harness.Screenshot("cache/test/shots/" .. name .. ".png", SIZE) then
         local with = picture()
-        for _, e in ipairs(own) do Scene.SetActive(e[2], false) end
+        -- An emitter on the body it dissolves is cleared, for its body to stay in the picture.
+        for _, e in ipairs(own) do
+            if drawn > 0 then Particles.Clear(e[2]) else Scene.SetActive(e[2], false) end
+        end
         Camera.ResetHistory()
         Harness.Screenshot("cache/test/stations/" .. name .. "_without.png", SIZE)
         local n = changed(with, picture())

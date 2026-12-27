@@ -407,7 +407,8 @@ Material.SetShaderParam(enemy, "dissolve.amount", t)   -- 0 → 1
 The cut reaches every pass that draws the mesh (#648): a dissolved fragment casts
 no **shadow** and leaves no ambient occlusion, reading the same `amount` and mask
 as the colour pass. At `amount = 1` the entity is invisible, shadow and all — no
-need to hide it to finish the effect. Behind a UV-stage block (`uv_scroll`) the
+need to hide it to finish the effect. A `Particles` emitter with the `Dissolve` shape
+turns what is cut into particles (`Particles.md`). Behind a UV-stage block (`uv_scroll`) the
 cut samples the moved UVs in every pass.
 
 Behind `uv_scroll` alone, a Cutout material's alpha-tested shadow and depth clip

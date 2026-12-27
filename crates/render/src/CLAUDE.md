@@ -113,8 +113,8 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   left a static object placed or drawn otherwise, or an active camera's culling mask changed,
   and built the first time `Renderer::ray_tree` is asked. A pass tracing every frame takes it
   with `Renderer::take_rays` before any pass records and holds it until `release_rays`; a
-  load's warm-up makes mesh trees ahead (`Renderer::warm_ray_tree`: shared if a kept scene holds it) when its
-  volume traces (SSR's *Mixed*, the surface cache), or for a piece joining while the World's rays run. A mesh's tree lives as long as its `GpuMesh`, at its revision. A tree past the
+  load's warm-up makes mesh trees ahead (`Renderer::warm_ray_tree`: copied on the GPU if a kept scene holds it, hardware rays only) when its
+  volume traces (SSR's *Mixed*, the surface cache) or an emitter collides with `Static`, or for a piece joining while the World's rays (shaded or a particle's) run. A mesh stays in the tree as long as its `GpuMesh`, at its revision. A tree past the
   device's limits is refused whole, said once. A shader imports `rt::trace` and binds the tree
   at `rays::GROUP`; `trace_any` is a shadow ray, which passes what casts none (`top::CASTS_NONE`) and alone meets a `"ShadowsOnly"` stand-in (`top::UNSEEN`); a hit names the object's slot and its run's material record (`hit_record`).
   Only what an opaque material draws of a still, static object, shown or a stand-in, is in it (`rays::traced`,
@@ -124,7 +124,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   structures (`rays/hardware/`, `rt::query`), else, or after a failure, it walks: a pipeline
   over it is a `RayPipeline`, picked by the path the tree came with (`rays::Taken`). **Rigid moving
   objects get a second top** (`rays/moving.rs`), gathered on the tracing camera's mask; after a whole upload all is
-  written in place, a buffer out of room grown by a GPU copy (`rays/place.rs`). `rays/walk.rs` is the shader's CPU twin. A bake's: `rays::bake`.
+  written in place, a buffer out of room grown by a GPU copy (`rays/gpu/place.rs`). A mesh keeps its place there (`gpu/arena.rs`) and its tree leaves the CPU once written: what needs it again builds it from the mesh (`ahead::source_tree`). `rays/walk.rs` is the shader's CPU twin. A bake's: `rays::bake`.
 
 ## Shaders
 - **Shared WGSL is a naga_oil composable module, never a copy.** WGSL has no
@@ -143,7 +143,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   sampled textures and 8 of its 16 storage buffers, counted from the layouts by `setup::limits`'
   test against the floors the device asks for. A new engine-owned texture in group 0 reads through
   the shared `s_linear_clamp` (`gpu::linear_clamp`); a floor is raised only as far as every Vulkan
-  adapter kept reports. Opaque, SSIL and the surface cache take the translucents' slots. **What the opaque pass writes for SSIL alone goes in its `_ssil` entries** (`SsilPipelines`, drawn with only while a camera runs SSIL), never behind a flag in the plain ones, where the value stays live to the end of every pixel; a new opaque entry gets its twin there and in `stand_in.wgsl`.
+  adapter kept reports. Opaque, SSIL and the surface cache take the translucents' slots. **What the opaque pass writes for SSIL alone goes in its `_ssil` entries** (`SsilPipelines`, drawn with only while a camera runs SSIL), never behind a flag in the plain ones, where the value stays live to the end of every pixel; a new opaque entry gets its twin there and in `stand_in.wgsl`. A dissolving surface's `fs_dust` binds two more storage buffers and writes particles (`passes::particles::gpu::dust`): a fragment entry that writes a buffer forces the early depth test, or it writes behind walls too.
 - Shaders are read from disk at runtime (`ShaderRegistry`): an edit needs no Rust rebuild.
 - **A mip level that varies from pixel to pixel is read through a sampler**
   (`textureSampleLevel` at the texel's centre), and its size is the first level's halved:
