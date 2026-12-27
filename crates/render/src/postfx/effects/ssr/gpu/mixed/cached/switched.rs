@@ -1,6 +1,7 @@
 //! The cache as it comes and goes.
 
 use super::*;
+use rusty_components::RenderMode;
 
 /// The view is new: no patch is held yet.
 #[test]
@@ -32,6 +33,22 @@ fn gpu_a_hits_light_starts_as_it_is_without_the_cache_and_never_jumps() {
         seen[0], seen[40]
     );
     assert!(whole > 0.1 && jump < 0.4 * whole, "{jump} of {whole}");
+}
+
+#[test]
+fn gpu_the_translucents_ray_texture_goes_with_the_last_of_them() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let mut s = hall(|_| {});
+    let glass = s.materials.get_mut("mirror").unwrap();
+    (glass.render_mode, glass.receive_ssr) = (RenderMode::Transparent, Some(true));
+    let mut view = view(&r);
+    for (yaw, held) in [(AT_MIRROR, true), (AT_WALL, false), (AT_MIRROR, true)] {
+        shot(&mut r, &mut view, &s, yaw, 2);
+        assert!(view.post_fx.holds_cached_rays(), "the opaque rays run on");
+        assert_eq!(view.post_fx.holds_transparent_rays(), held, "at {yaw}");
+    }
 }
 
 #[test]

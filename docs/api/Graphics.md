@@ -821,9 +821,9 @@ keeps there, scaled by its `intensity`, in place of the probe light or the ambie
 shows the bounced light the room has on screen: blended between the patches about the hit, and
 giving way to the probes or the ambient where none is held or it is still settling, so
 neither a scene load nor a resize makes it jump. And every hit takes the `Mixed` and `Realtime` point and
-spot lights that reach it too, but one a lightmap already holds: the colour of all those its place
-in the world lists (the 32 brightest), dimmed by as much of the two brightest there as a shadow ray
-each finds hidden. So a mirror shows no speckle, but the shadow of a third lamp is not in it.
+spot lights that reach it too, but one a lightmap already holds: all those its place in the world lists (the 32
+brightest), each shadowed by a ray of its own, so a hit costs a ray more for every lamp that
+could light it.
 A reflection makes no patch: what only a mirror shows is lit once the cache's own rays have
 met it. A lamp's highlight is in no hit. A ray hit is fogged by the
 scene's height fog (*Fog*, below) as a march hit is, over the straight line from the

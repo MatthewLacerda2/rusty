@@ -2,6 +2,7 @@
 //! cache runs, by its patches and lamps too (`surface_cache/reflect.wgsl`).
 
 use super::super::SsrPasses;
+use super::transparent::TransparentRays;
 use super::RayTargets;
 use crate::gpu::bind_entry as entry;
 use crate::gpu::kept::Kept;
@@ -38,6 +39,11 @@ pub(super) struct CachedGroups {
 pub(super) struct CachedGroup(Kept<(Vec<wgpu::TextureView>, HitLight), wgpu::BindGroup>);
 
 impl CachedGroup {
+    #[cfg(test)]
+    pub(super) fn is_held(&self) -> bool {
+        self.0.key().is_some()
+    }
+
     pub(super) fn group(
         &mut self,
         (device, pass, textures): (&wgpu::Device, &RayPass, &[&wgpu::TextureView]),
@@ -140,6 +146,14 @@ impl PostFx {
         };
         let groups = self.targets.get_or(CachedGroups::default);
         Some(which(groups).group(own, light))
+    }
+
+    /// A kept group holds the texture it reads.
+    pub(super) fn remove_transparent_rays(&mut self) {
+        self.targets.remove::<TransparentRays>();
+        if let Some(groups) = self.targets.get_mut::<CachedGroups>() {
+            groups.transparent = CachedGroup::default();
+        }
     }
 
     pub(in super::super) fn remove_rays(&mut self) {

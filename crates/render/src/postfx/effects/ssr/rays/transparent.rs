@@ -181,7 +181,7 @@ impl Renderer {
         let Some((divisor, [inputs, shade], tree, batches)) =
             self.transparent_ray_inputs(view, translucents, rays)
         else {
-            view.post_fx.targets.remove::<TransparentRays>();
+            view.post_fx.remove_transparent_rays();
             return 0;
         };
         let t = self.fit_transparent_rays(view, divisor);

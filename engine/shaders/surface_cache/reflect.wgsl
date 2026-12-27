@@ -7,7 +7,7 @@
 #import surface_cache::cache::cache
 #import surface_cache::fit::level
 #import surface_cache::held::{before, held_in}
-#import surface_cache::lamps::lamp_light
+#import surface_cache::lamps::every_lamps_light
 #import surface_cache::patch::{shown, trust}
 #import surface_cache::rings::{cell_size, Key, OFF_SURFACE, ring_at, share_of, side_of, SIDES}
 
@@ -73,6 +73,6 @@ fn shade(hit: Hit, origin: vec3<f32>, d: vec3<f32>, width: f32) -> vec3<f32> {
     if (!paged) {
         light = kept_light(s.p - cache.origin.xyz, s.n, baked);
     }
-    light += lamp_light(s.p, s.n, paged, vec2<u32>(0u), true);
+    light += every_lamps_light(s.p, s.n, paged);
     return shaded(hit, record, d, s, o, baked, light);
 }
