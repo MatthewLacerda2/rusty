@@ -35,6 +35,8 @@ class Pages:
 
     def __call__(self, arguments: dict):
         self.calls.append(arguments)
+        if len(self.calls) > 200:  # a reading that never stops fails here, not by filling the memory
+            raise AssertionError("the listing was asked for over 200 pages")
         return self.answers[arguments.get("cursor")]
 
 
