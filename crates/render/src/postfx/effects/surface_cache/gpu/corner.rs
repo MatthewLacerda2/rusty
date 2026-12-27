@@ -9,7 +9,7 @@ use rusty_scene::camera::set_view_orientation;
 
 pub(super) fn read(r: &Renderer, view: &RenderView) -> Vec<Vec3> {
     let cache = view.post_fx.targets.get::<SurfaceCache>().expect("runs");
-    let full = &cache.sized.value().expect("drawn").screen.full.texture;
+    let full = &cache.sized.value().expect("drawn").screen.full;
     let bytes = read_texture_bytes(&r.device, &r.queue, full, (W, H), 8);
     let half = |b: &[u8]| f16_to_f32(u16::from_le_bytes([b[0], b[1]]));
     let texel = |t: &[u8]| Vec3::new(half(&t[..2]), half(&t[2..4]), half(&t[4..6]));

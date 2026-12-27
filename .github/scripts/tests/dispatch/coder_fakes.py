@@ -25,6 +25,11 @@ ROUTINES = {"data": [{"name": "rusty #8 earlier", "created_at": "2026-10-28T00:0
                       "job_config": {"ccr": {"environment_id": "env_cloud"}}}]}
 
 
+def newest_first(listing: dict) -> dict:
+    """`listing` in the order the routines API answers: newest `created_at` first."""
+    return {**listing, "data": sorted(listing["data"], key=lambda r: r.get("created_at", ""), reverse=True)}
+
+
 class Fake:
     """GitHub and the routines API, answering from tables and noting the calls."""
 
@@ -64,7 +69,7 @@ class Fake:
     def call(self, arguments: dict):
         self.calls.append(arguments)
         if arguments["action"] == "list":
-            return 200, self.routines
+            return 200, newest_first(self.routines)
         if isinstance(self.create, list):  # one answer per create, in turn; an exception is raised
             answer = self.create.pop(0)
             if isinstance(answer, Exception):

@@ -19,40 +19,70 @@ import functools
 import json
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 import ghrest
 from dispatch import model, remote, routine, running
 
 
-MAX_PAGES = 50  # 1,000 routines at the API's 20 a page; the account holds a few hundred at most
+#: How far back the listing is read unless a caller's `since` is earlier: every caller asks
+#: about recent routines, and the account's list only grows (none can be deleted).
+HORIZON = timedelta(days=14)
 
 
-def routines(call) -> list[dict]:
-    """Every routine the account holds: the routines API answers in pages (`has_more`,
-    `next_cursor`), and each is followed, all through one `claude mcp serve` session
-    ([`remote.reuse`]). A page that fails raises, as the first does: a partial list would
-    under-count the running coders and fail the cap open."""
+def routines(call, since: datetime | None = None, now: datetime | None = None) -> list[dict]:
+    """The routines made since [`HORIZON`] ago, or since `since` when that is earlier, and no
+    older one, however far a page reaches: two listings differ by nothing that is not new
+    (`drain.fresh`). A command that lists twice passes both the same `now`, so both have one
+    horizon whatever the clock does between them. The routines API answers in pages (`has_more`,
+    `next_cursor`), newest `created_at` first, and they are followed through one
+    `claude mcp serve` session ([`remote.reuse`]) until a page's newest routine is older than
+    that. A page that fails raises, as the first does, and so does an order that is not
+    newest-first or a cursor seen before: a partial list would under-count the running coders
+    and fail the cap open. A routine with no readable `created_at` never ends the reading, and
+    is returned unless it comes after one older than that."""
+    horizon = (now or datetime.now(timezone.utc)) - HORIZON
     with remote.reuse(call) as ask:
-        return _pages(ask)
+        return _pages(ask, min(horizon, since) if since else horizon)
 
 
-def _pages(call) -> list[dict]:
+def _pages(call, horizon: datetime) -> list[dict]:
     listed: list[dict] = []
     arguments: dict = {"action": "list"}
-    for _ in range(MAX_PAGES):
+    seen: set[str] = set()
+    last: tuple[datetime, dict] | None = None
+    past = False  # at a routine older than the horizon: what follows is older still
+    while True:
         status, answer = call(arguments)
         if status != 200 or not isinstance(answer, dict):
             raise remote.RemoteError(f"listing routines answered HTTP {status}: {str(answer)[:300]}")
-        listed.extend(answer.get("data") or [])
-        if not answer.get("has_more"):
+        page = answer.get("data") or []
+        newest = None
+        for made in page:
+            at = running.when(made.get("created_at"))
+            if at is not None and at.tzinfo is not None:
+                if last and at > last[0]:
+                    raise remote.RemoteError(f"the routines listing is not newest-first: {_named(made)} comes "
+                                             f"after {_named(last[1])}; a list cut short would under-count")
+                last = at, made
+                newest = newest or at
+                past = past or at < horizon
+            if not past:
+                listed.append(made)
+        if not answer.get("has_more") or (newest and newest < horizon):
             return listed
         cursor = answer.get("next_cursor")
         if not cursor:
             raise remote.RemoteError("listing routines said more follow but gave no cursor; a partial list would under-count")
+        if cursor in seen:
+            raise remote.RemoteError(f"listing routines gave the cursor {cursor!r} twice; the listing does not end")
+        seen.add(cursor)
         arguments = {"action": "list", "cursor": cursor}
-    raise remote.RemoteError(f"listing routines ran past {MAX_PAGES} pages; the cursor does not end")
+
+
+def _named(made: dict) -> str:
+    return f"{made.get('name', '?')!r} (created {made.get('created_at')})"
 
 
 def environment_id(env: dict) -> str:

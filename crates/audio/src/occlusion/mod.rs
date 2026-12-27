@@ -7,18 +7,20 @@ use glam::Vec3;
 use super::backend::VoiceId;
 use super::mixer::settings::LOW_PASS_OFF;
 
-/// Whether the segment `from → to` is blocked, skipping entity `ignore` (and its
-/// ancestors) and any collider whose layer is not in the `mask`.
-pub type Occluder = Box<dyn Fn(Vec3, Vec3, Option<u32>, u32) -> bool>;
+/// Metres to what first blocks `from → to`, past entity `ignore`, its ancestors and
+/// layers outside `mask`.
+pub type Occluder = Box<dyn Fn(Vec3, Vec3, Option<u32>, u32) -> Option<f32>>;
 
-/// The voice's gain at full occlusion (about −9 dB).
+/// Gain at full occlusion.
 pub const OCCLUDED_GAIN: f32 = 0.35;
-/// The voice's low-pass cutoff at full occlusion, in Hz.
+/// Low-pass Hz at full occlusion.
 pub const OCCLUDED_CUTOFF: f32 = 800.0;
-/// Seconds (unscaled) for the factor to travel the whole `0 ↔ 1` range.
+/// Unscaled seconds for `0 ↔ 1`.
 pub const FADE_SECONDS: f32 = 0.25;
-/// Metres from the source to each outer ray's target, across the line of sight.
+/// Metres to each side ray's target.
 pub const SOURCE_SPREAD: f32 = 0.5;
+/// Metres rays stop short: an impact lies on the face it struck.
+pub const SURFACE_CLEARANCE: f32 = 0.03;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OcclusionSettings {
@@ -49,20 +51,37 @@ pub fn effect(occlusion: f32) -> (f32, f32) {
     )
 }
 
-/// Level with the source (crossed with +Y): no target sits below a footstep, in the floor.
-pub fn ray_targets(listener: Vec3, source: Vec3) -> [Vec3; 3] {
-    let side = (source - listener)
-        .cross(Vec3::Y)
-        .try_normalize()
-        .unwrap_or(Vec3::X)
-        * SOURCE_SPREAD;
-    [source, source - side, source + side]
+/// Middle and sides, level (none dips into the floor). A side stops short of what is
+/// beside the source, and is never wider than the source is far.
+pub fn ray_targets(
+    listener: Vec3,
+    source: Vec3,
+    hit: impl Fn(Vec3, Vec3) -> Option<f32>,
+) -> [Vec3; 3] {
+    let to_source = source - listener;
+    let distance = to_source.length();
+    let middle = if distance > SURFACE_CLEARANCE {
+        source - to_source * (SURFACE_CLEARANCE / distance)
+    } else {
+        listener
+    };
+    let right = to_source.cross(Vec3::Y).try_normalize().unwrap_or(Vec3::X);
+    let spread = SOURCE_SPREAD.min(distance);
+    let side = |dir: Vec3| {
+        let reach = match hit(middle, middle + dir * spread) {
+            Some(wall) => (wall - SURFACE_CLEARANCE).max(0.0),
+            None => spread,
+        };
+        middle + dir * reach
+    };
+    [middle, side(-right), side(right)]
 }
 
-pub fn cast(listener: Vec3, source: Vec3, blocked: impl Fn(Vec3, Vec3) -> bool) -> f32 {
-    let targets = ray_targets(listener, source);
-    let hits = targets.iter().filter(|&&t| blocked(listener, t)).count();
-    hits as f32 / targets.len() as f32
+/// The blocked share of [`ray_targets`].
+pub fn cast(listener: Vec3, source: Vec3, hit: impl Fn(Vec3, Vec3) -> Option<f32>) -> f32 {
+    let targets = ray_targets(listener, source, &hit);
+    let blocked = targets.iter().filter(|&&t| hit(listener, t).is_some());
+    blocked.count() as f32 / targets.len() as f32
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -79,7 +98,6 @@ impl VoiceOcclusion {
         }
     }
 
-    /// Move the factor toward the target over `dt` seconds.
     pub fn step(&mut self, dt: f32) {
         let reach = dt.max(0.0) / FADE_SECONDS;
         let delta = (self.target - self.value).clamp(-reach, reach);
@@ -109,3 +127,7 @@ impl Occlusion {
 #[cfg(test)]
 #[path = "occlusion_tests.rs"]
 mod occlusion_tests;
+
+#[cfg(test)]
+#[path = "rays_tests.rs"]
+mod rays_tests;
