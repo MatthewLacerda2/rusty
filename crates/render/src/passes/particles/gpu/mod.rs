@@ -1,5 +1,5 @@
-//! Particles inside an emitter are not sorted: additive ones sum in any order, alpha ones draw
-//! in slot order.
+//! An alpha emitter's particles are sorted back to front per camera ([`sort`]); additive ones
+//! sum in any order and draw in slot order.
 //! The adapter needs compute and vertex storage.
 
 pub(crate) mod depth;
@@ -13,6 +13,7 @@ mod forces_tests;
 mod layouts;
 pub(crate) mod rays;
 pub(crate) mod record;
+pub(crate) mod sort;
 #[cfg(test)]
 mod twin;
 
@@ -26,6 +27,7 @@ use emitter::{EmitterBuffers, Work};
 pub(crate) use layouts::{draw_layout_entries, step_layout_entries};
 use layouts::{groups_of, layouts};
 use record::GpuEmitter;
+use sort::SortPipelines;
 
 use crate::gpu::pipelines::LazyCompute;
 use crate::gpu::shaders::ShaderRegistry;
@@ -33,7 +35,7 @@ use crate::passes::particles::instance::emitter_light;
 use crate::timing::GpuPass;
 use crate::Renderer;
 use rays::{Rays, StaticStep};
-use rusty_components::particle::{CollisionSource, ParticleEmitterComponent};
+use rusty_components::particle::{CollisionSource, ParticleBlend, ParticleEmitterComponent};
 use rusty_scene::{Scene, SceneId};
 
 /// Renders with no draw before an emitter's buffers drop.
@@ -53,6 +55,8 @@ pub(crate) struct GpuParticles {
     pub(crate) depth_layout: wgpu::BindGroupLayout,
     no_depth: wgpu::BindGroup,
     pub(crate) dust_layout: wgpu::BindGroupLayout,
+    sort: SortPipelines,
+    no_order: wgpu::Buffer,
     pub(crate) emitters: HashMap<(SceneId, u32), EmitterBuffers>,
 }
 
@@ -90,12 +94,15 @@ impl GpuParticles {
             no_depth: depth::none(device, &depth_layout),
             depth_layout,
             dust_layout: dust::dust_layout(device),
+            sort: SortPipelines::new(device, registry),
+            no_order: sort::no_order(device),
             emitters: HashMap::new(),
         }
     }
 
-    pub(crate) fn lazy_computes(&self) -> [&LazyCompute; 3] {
-        [&self.birth, &self.step, self.static_step.warmed()]
+    pub(crate) fn lazy_computes(&self) -> impl Iterator<Item = &LazyCompute> {
+        let step = [&self.birth, &self.step, self.static_step.warmed()];
+        step.into_iter().chain(self.sort.lazy_computes())
     }
 
     /// Sets every group: a traced step rebinds both.
@@ -173,6 +180,9 @@ impl Renderer {
                 .entry(key)
                 .or_insert_with(|| EmitterBuffers::new(device, wants.1));
             buffers.idle = 0;
+            if emitter.blend != ParticleBlend::Alpha {
+                buffers.sort = None;
+            }
             buffers.hold_dust(device, emitter.dissolves());
             let work = buffers.upload((device, queue, &mut encoder), sim, uniform, wants);
             owed.push((key, work, traced));
@@ -204,7 +214,7 @@ impl Renderer {
                         &self.device,
                         (&gpu.step_layout, &gpu.draw_layout),
                         e,
-                        globals,
+                        (globals, &gpu.no_order),
                     ));
                 }
             }

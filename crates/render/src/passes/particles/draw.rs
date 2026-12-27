@@ -10,6 +10,7 @@ use std::rc::Rc;
 use glam::{Mat4, Vec3};
 use wgpu::util::DeviceExt;
 
+use super::gpu::emitter::EmitterBuffers;
 use super::instance::{Eye, ParticleGlobals, ParticleInstance};
 use super::runs::{collect_runs, EmitterRun, Sprites};
 use crate::gpu::uniforms::FogUniform;
@@ -41,6 +42,24 @@ struct ParticleBatch {
 pub(crate) struct ParticleDraws {
     pub draw_calls: u32,
     pub instances: u32,
+}
+
+fn draw_gpu(
+    pass: &mut wgpu::RenderPass<'_>,
+    batch: &ParticleBatch,
+    (emitter, unsorted): (&EmitterBuffers, &wgpu::BindGroup),
+) {
+    let sort = emitter.sort.as_ref();
+    match sort.filter(|_| batch.blend == ParticleBlend::Alpha) {
+        Some(sort) => {
+            pass.set_bind_group(groups::DRAW, &sort.draw, &[]);
+            pass.draw_indexed_indirect(&sort.args, 0);
+        }
+        None => {
+            pass.set_bind_group(groups::DRAW, unsorted, &[]);
+            pass.draw_indexed(0..6, 0, batch.instances.clone());
+        }
+    }
 }
 
 impl Renderer {
@@ -92,6 +111,12 @@ impl Renderer {
                     usage: wgpu::BufferUsages::VERTEX,
                 })
         });
+        let sorted: Vec<_> = batches
+            .iter()
+            .filter(|b| b.blend == ParticleBlend::Alpha)
+            .filter_map(|b| Some((b.gpu?, b.instances.end)))
+            .collect();
+        self.sort_particles(encoder, camera, &sorted);
         self.ensure_scene_depth_bind_group(view);
         self.encode_particle_pass(encoder, view, &batches, instance_buffer.as_ref());
         ParticleDraws {
@@ -200,14 +225,13 @@ impl Renderer {
             }
             for batch in batches {
                 pass.set_bind_group(groups::MATERIAL, &batch.texture.bind_group, &[]);
-                let group = batch.gpu.and_then(|key| pr.gpu.emitters.get(&key));
-                match group.and_then(|e| e.groups.as_ref()) {
-                    Some((_, draw)) => {
+                let held = batch.gpu.and_then(|key| pr.gpu.emitters.get(&key));
+                match held.and_then(|e| Some((e, e.groups.as_ref()?))) {
+                    Some((e, (_, draw))) => {
                         pass.set_pipeline(
                             pr.pipeline_in((true, counting), (batch.blend, reactive)),
                         );
-                        pass.set_bind_group(groups::DRAW, draw, &[]);
-                        pass.draw_indexed(0..6, 0, batch.instances.clone());
+                        draw_gpu(&mut pass, batch, (e, draw));
                         pass.set_bind_group(groups::DRAW, &pr.globals_bind_group, &[]);
                     }
                     None if batch.gpu.is_some() => {}
