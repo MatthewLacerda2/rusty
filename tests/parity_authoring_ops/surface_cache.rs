@@ -26,11 +26,11 @@ fn held(scene: &Scene, id: u32) -> SurfaceCache {
 }
 
 const SCRIPT: &str = r#"
-assert(Graphics.GetSurfaceCacheQuality() == "Medium")
+assert(Graphics.GetSurfaceCacheQuality() == "High")
 Graphics.SetSurfaceCacheQuality("custom")
-Graphics.SetSurfaceCachePatchSize(0.25)
-Graphics.SetSurfaceCacheRings(5)
-Graphics.SetSurfaceCacheRays(6)
+Graphics.SetSurfaceCachePatchSize(0.75)
+Graphics.SetSurfaceCacheRings(2)
+Graphics.SetSurfaceCacheRays(9)
 Graphics.SetSurfaceCacheResolutionDivisor(1)
 local function refused(set, value, range)
     local ok, why = pcall(Graphics["SetSurfaceCache" .. set], value)
@@ -43,8 +43,8 @@ refused("Rings", 0, "from 1 to 6")
 refused("Rays", 17, "from 1 to 16")
 refused("Rays", 2.5, "a whole number from 1 to 16")
 refused("ResolutionDivisor", -1, "from 1 to 4")
-assert(Graphics.GetSurfaceCachePatchSize() == 0.25 and Graphics.GetSurfaceCacheRings() == 5)
-assert(Graphics.GetSurfaceCacheRays() == 6 and Graphics.GetSurfaceCacheResolutionDivisor() == 1)
+assert(Graphics.GetSurfaceCachePatchSize() == 0.75 and Graphics.GetSurfaceCacheRings() == 2)
+assert(Graphics.GetSurfaceCacheRays() == 9 and Graphics.GetSurfaceCacheResolutionDivisor() == 1)
 "#;
 
 #[test]
@@ -70,9 +70,9 @@ fn a_script_reaches_every_knob_and_is_refused_with_the_range() {
     let (mut op_scene, op_id) = scene();
     let mut vc = op_scene.world.post_processing_mut(op_id).unwrap();
     surface_cache::set_quality(&mut vc, EffectQuality::Custom);
-    surface_cache::set_patch_size(&mut vc, 0.25).unwrap();
-    surface_cache::set_rings(&mut vc, 5.0).unwrap();
-    surface_cache::set_rays(&mut vc, 6.0).unwrap();
+    surface_cache::set_patch_size(&mut vc, 0.75).unwrap();
+    surface_cache::set_rings(&mut vc, 2.0).unwrap();
+    surface_cache::set_rays(&mut vc, 9.0).unwrap();
     surface_cache::set_resolution_divisor(&mut vc, 1.0).unwrap();
     drop(vc);
     assert_eq!(held(&lua_scene.borrow(), id), held(&op_scene, op_id));
@@ -94,7 +94,7 @@ fn a_component_write_out_of_range_is_refused_whole_and_a_file_s_is_held() {
     );
     write(serde_json::json!({"surface_cache": {"rings": 2}})).unwrap();
     let now = held(&scene, id);
-    assert_eq!((now.intensity, now.rings, now.rays), (1.0, 2, 4));
+    assert_eq!((now.intensity, now.rings, now.rays), (1.0, 2, 6));
     let file = r#"{"intensity": 9.0, "patch_size": 0.1, "rings": 99, "rays": 0}"#;
     let mut volume = default_post_processing();
     volume.surface_cache = serde_json::from_str(file).unwrap();

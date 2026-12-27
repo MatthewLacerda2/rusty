@@ -1,4 +1,4 @@
-use crate::draw::batch::{OpaqueBatches, OpaqueOrder};
+use crate::draw::batch::OpaqueBatches;
 use crate::gpu::global_group::GlobalGroup;
 use crate::gpu::groups;
 use crate::gpu::ops::CountedEncoder as _;
@@ -214,15 +214,6 @@ impl Renderer {
         Flipped {
             primed: self.primes_by(view, prepass),
         }
-    }
-
-    pub(crate) fn opaque_order(
-        &self,
-        view: &RenderView,
-        cam: &rusty_scene::Camera,
-        screen_space: bool,
-    ) -> OpaqueOrder {
-        OpaqueOrder::primed(self.primes_by(view, screen_space || self.hiz_culls(cam)))
     }
 
     pub(crate) fn primes_by(&self, view: &RenderView, prepass: bool) -> bool {

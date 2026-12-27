@@ -30,7 +30,7 @@ class Legs(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.plan = legs.plan(MAIN, PR, self.root)
-        self.ask = legs.Ask(Path("/games/yard"), "a,b", 3, None, ("gpu_occlusion_culling=true",))
+        self.ask = legs.Ask(Path("/games/yard"), "a,b", 3, None, ("gpu_occlusion_culling=On",))
 
     def test_three_legs_in_order_the_second_and_third_against_the_first(self):
         ran = []
@@ -45,7 +45,7 @@ class Legs(unittest.TestCase):
         for argv in ran:
             self.assertEqual(argv[:2], ["cap", "--"], "each leg in the scope")
             self.assertEqual(argv[2], "env", "each leg's shader cache set on its command")
-            self.assertEqual(argv[argv.index("--set") + 1], "gpu_occlusion_culling=true")
+            self.assertEqual(argv[argv.index("--set") + 1], "gpu_occlusion_culling=On")
             self.assertEqual(argv[argv.index("--scenes") + 1], "a,b")
 
     def test_each_leg_gets_a_shader_cache_of_its_own_empty_and_removed_after(self):

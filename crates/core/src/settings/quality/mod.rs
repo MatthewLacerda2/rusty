@@ -111,12 +111,22 @@ pub struct QualityValues {
     pub volumetric_fog: Levels<VolumetricFogQuality>,
     pub ui_blur_divisor: u32,
     pub shadowmask_mode: ShadowmaskMode,
-    pub gpu_occlusion_culling: bool,
+    pub gpu_occlusion_culling: GpuOcclusionCulling,
     pub gpu_cluster_culling: bool,
     #[serde(deserialize_with = "partial::texture_streaming")]
     pub texture_streaming: TextureStreaming,
     #[serde(deserialize_with = "partial::realtime_reflection_probes")]
     pub realtime_reflection_probes: RealtimeReflectionProbes,
+}
+
+crate::named_enum! {
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub enum GpuOcclusionCulling {
+        Off = "Off",
+        #[default]
+        Auto = "Auto",
+        On = "On",
+    }
 }
 
 crate::named_enum! {

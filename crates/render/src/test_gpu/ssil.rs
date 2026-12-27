@@ -2,8 +2,10 @@ use glam::{Vec2, Vec3};
 
 use crate::{readback, RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_components::{
-    LightComponent, LightMode, LightType, MaterialAsset, MaterialComponent, Ssil, Tonemap,
+    LightComponent, LightMode, LightType, MaterialAsset, MaterialComponent, Ssil, SurfaceCache,
+    Tonemap,
 };
+use rusty_core::settings::quality::{EffectQuality, QualityPresets};
 use rusty_scene::create::{create_entity, default_light, default_post_processing, Primitive};
 use rusty_scene::{Camera, Scene};
 
@@ -60,6 +62,19 @@ pub fn scene(ssil: Ssil, light: f32) -> (Scene, u32) {
     (scene, lamp)
 }
 
+/// Off, at the level the tests' bounds were measured at; `Custom` starts there.
+pub fn medium_cache() -> SurfaceCache {
+    let level = QualityPresets::default().values(None).surface_cache.medium;
+    SurfaceCache {
+        quality: EffectQuality::Medium,
+        patch_size: level.patch_size,
+        rings: level.rings,
+        rays: level.rays,
+        resolution_divisor: level.resolution_divisor,
+        ..SurfaceCache::default()
+    }
+}
+
 pub fn floor(ssil: Ssil) -> Scene {
     let mut scene = Scene::new();
     scene.skybox_path = String::new();
@@ -70,6 +85,7 @@ pub fn floor(ssil: Ssil) -> Scene {
     (volume.bloom.active, volume.ssao.active, volume.ssr.active) = (false, false, false);
     volume.tonemapping.mode = Tonemap::None;
     volume.ssil = ssil;
+    volume.surface_cache = medium_cache();
     scene.world.set_post_processing(cam, Some(volume));
     let floor = (Vec3::new(0.0, -0.05, -10.0), Vec3::new(20.0, 0.1, 30.0));
     block(&mut scene, "floor", floor, [0.9, 0.9, 0.9]);

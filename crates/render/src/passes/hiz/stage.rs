@@ -8,6 +8,7 @@ use crate::draw::camera::CameraCtx;
 use crate::gpu::ops::CountedEncoder as _;
 use crate::timing::GpuPart;
 use crate::{RenderView, Renderer};
+use rusty_core::settings::quality::GpuOcclusionCulling;
 
 impl Renderer {
     pub(crate) fn cull_by_hiz(&mut self, view: &mut RenderView, ctx: &mut CameraCtx) {
@@ -49,6 +50,7 @@ impl Renderer {
             let clustered = last.clusters.as_ref().map_or(&[][..], |c| &c.draws[..]);
             let reading = Layout::of(opaque, clustered, plan.jobs.len());
             cam.copy_counts(&self.device, encoder, reading);
+            self.hiz.ask(&mut view.hiz.auto, idx, ctx.solids.offers);
         }
         self.lap(lap_of(GpuPart::OcclusionTest));
         cam.counter.request(n, &mut ctx.commands);
@@ -63,15 +65,25 @@ impl Renderer {
         self.lap("occlusion.record");
     }
 
-    fn hiz_instances(&self, view: &mut RenderView, ctx: &mut CameraCtx, idx: usize) -> Option<u32> {
+    fn hiz_instances(
+        &mut self,
+        view: &mut RenderView,
+        ctx: &mut CameraCtx,
+        idx: usize,
+    ) -> Option<u32> {
         (ctx.solids.culled, ctx.solids.floored) = (None, false);
         let n = ctx.solids.draws.opaque.last().map(|b| b.instances.end);
         let culls = n.is_some() && self.hiz_culls(ctx.cam);
-        if culls && self.hiz_draws_enough(&ctx.solids) {
+        // `Auto` weighed the floor before it chose.
+        let runs = culls && (self.hiz.chosen || self.hiz_draws_enough(&ctx.solids));
+        self.report_cull(view, ctx, runs);
+        if runs {
             return n;
         }
         ctx.solids.floored = culls;
-        if let Some(cam) = view.hiz.cameras.get_mut(idx) {
+        let auto = self.quality.gpu_occlusion_culling == GpuOcclusionCulling::Auto;
+        // `Auto`'s may be of a trial, and it forgets them itself (`plan_cull`).
+        if let Some(cam) = view.hiz.cameras.get_mut(idx).filter(|_| !auto) {
             // Its first culled frame back must not report a read left in flight before.
             cam.forget_reads();
         }
@@ -149,7 +161,7 @@ impl super::HiZ {
 }
 
 impl CameraCull {
-    fn forget_reads(&mut self) {
+    pub(super) fn forget_reads(&mut self) {
         self.counter.forget();
         self.clusters.counter.forget();
     }

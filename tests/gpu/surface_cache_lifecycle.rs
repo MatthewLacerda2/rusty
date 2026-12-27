@@ -5,6 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use glam::Vec3;
+use rusty::core::settings::quality::EffectQuality;
 use rusty::render::{readback, RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty::scene::Camera;
 
@@ -38,7 +39,8 @@ fn room(cell: &mut lifecycle::Cell) {
     let mut scene = cell.scene().borrow_mut();
     let eye = scene.find_entity_by_name("Eye").expect("the camera");
     let mut volume = scene.world.post_processing_mut(eye).expect("a volume");
-    volume.surface_cache.active = true;
+    let cache = &mut volume.surface_cache;
+    (cache.active, cache.quality) = (true, EffectQuality::Medium);
     (volume.ssao.active, volume.bloom.active, volume.ssr.active) = (false, false, false);
 }
 
