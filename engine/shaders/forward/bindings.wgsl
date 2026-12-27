@@ -218,19 +218,16 @@ var<storage, read> particle_curves: array<vec4<f32>>;
 
 fn particle_placed(nth: u32) -> mat4x4<f32> {
     let at = particle_slots[nth].y * particle_mesh::WORDS;
-    let place = instances[at];
-    let moving = instances[at + 1u];
-    let look = instances[at + 3u];
-    let turn = instances[at + 4u];
-    let life = particle_mesh::curve_at(bitcast<f32>(moving.motion), bitcast<f32>(place.motion));
+    let words = array(instances[at], instances[at + 1u], instances[at + 3u], instances[at + 4u]);
+    let life = particle_mesh::curve_at(bitcast<f32>(words[1].motion), bitcast<f32>(words[0].motion));
     let i = u32(life.x);
     let grown = mix(particle_curves[i].x, particle_curves[i + 1u].x, life.y);
-    let local = bitcast<vec3<f32>>(vec3<u32>(place.object, place.reflection_probe, place.proxy_volume));
+    let local = bitcast<vec3<f32>>(vec3<u32>(words[0].object, words[0].reflection_probe, words[0].proxy_volume));
     return particle_mesh::placement(
         (objects[draw.clump_shared.x].model_matrix * vec4<f32>(local, 1.0)).xyz,
-        max(bitcast<f32>(look.object) * grown, 0.0),
-        bitcast<f32>(look.reflection_probe),
-        turn.object,
+        max(bitcast<f32>(words[2].object) * grown, 0.0),
+        bitcast<f32>(words[2].reflection_probe),
+        words[3].object,
         draw.clump_thin,
     );
 }
