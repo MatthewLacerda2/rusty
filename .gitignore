@@ -23,6 +23,7 @@ ehthumbs.db
 
 #Project Specifics
 auxmd.md
+local-games.md
 # A local secrets file: yours, never committed.
 .env
 # A developer's local game project: what every binary opens when no `--project`
