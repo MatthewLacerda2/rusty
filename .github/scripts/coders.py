@@ -84,14 +84,17 @@ def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = N
             say(f"#{number} not launched: {refused}")
             return 2
 
+    # back to the oldest entry's ask, so a launch it waits for is seen however long it has waited
+    asked = [at for e in waiting.load(line) if (at := running.when(e["asked"]))]
+    since = min(asked, default=None)
     try:
-        listed = launch.routines(call)
+        listed = launch.routines(call, since, now)
         places = running.placements(listed, 0, launch.github(gh, repository, now))
         show(places, waiting.load(line), ceiling)
         holders = {running.issue(found) for found, placed, _ in places if placed == "running"}
         held = {running.issue(found) for found, _, why in places if why == running.LAUNCHING}
         return drain.run(drain.Pass(held=held, line=line, listed=listed, holders=holders, read=read,
-                                    relist=lambda: launch.routines(call), start=start, say=say, dry=dry,
+                                    relist=lambda: launch.routines(call, since, now), start=start, say=say, dry=dry,
                                     cap=ceiling))
     except remote.RemoteError as down:  # waiting.Busy and waiting.Unwritable too
         say(str(down))
