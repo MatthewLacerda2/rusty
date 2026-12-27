@@ -1082,7 +1082,7 @@ all**: on an 8-core SMT desktop `runner` read 1.15× its yardsticks beside a ful
 cold `cargo build`, where its CPU time rose 1.92×. The bar of 1,000 is one for every game,
 about twice the heaviest, `grove` (`BUDGET`'s comment has its count): a CI runner has read
 1.6× what a container does, so a game needs that room to pass wherever it lands.
-**A game past 90% of its budget passes and warns**, in its test's log and in CI's job summary
+**A game past 75% of its budget passes and warns**, in its test's log and in CI's job summary
 (`warning: <game> used … yardsticks, …% of its budget`, `rusty_test_support::near_budget`):
 make it cheaper in the change that brought it there, before another machine fails an
 unrelated pull request.
@@ -1097,9 +1097,10 @@ too (`<game>: game --test used … s of CPU … N yardsticks of … s (… slice
 `cargo nextest run --locked --features dev -E 'test(/test_games::/)'` locally, or any
 CI log, gives each game's count. The bar is placed by the heaviest game: about twice its
 highest container count, so that count times the 1.6 a CI runner has read still lands under
-the 90% that warns. It catches a game that grows past it, not every doubling: `grove`
-has read from 389 to 504 in a container, so doubled it can read under 800 there and pass
-unwarned, and a lighter game has more room still.
+the bar. The warning sits lower, at 75%, because the same code reads that much higher on a
+slower machine: the heaviest game can warn there with nothing changed, which is the cue to
+make it cheaper. It catches a game that grows past it, not every growth: a game at 400 in a
+container can grow by four fifths before it warns there.
 
 **Adding a game** is adding its folder and its line in the sorted `games!` list of
 `tests/gpu/test_games/mod.rs`; a folder with no line fails that file's check, naming it:

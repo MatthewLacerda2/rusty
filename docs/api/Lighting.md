@@ -1235,14 +1235,16 @@ is wholly behind depth the camera drew this frame.
 
 - **Auto** (#3182). Each camera culls while that saves enough triangles, counted over its
   opaque passes (a camera with SSAO, SSIL or the surface cache draws each solid twice, once
-  for its depth): it turns on at **1.5 million** saved a frame and off under **1 million**, so
-  a camera at the edge does not flip. On the RTX 2060 and Ryzen 5 3400G the numbers come from,
+  for its depth), or a large share of the camera's (#3190). It turns on at **1.5 million** saved
+  a frame, or at **40%** of its triangles where that is at least 300,000. It turns off once it
+  saves under **1 million** and also under **30%** (or under 240,000), so a camera at the edge does not flip. On the RTX 2060 and Ryzen 5 3400G the numbers come from,
   at 1080p, a city saved 5.3 million and 6 ms of GPU time, about 1.1 ms a million, where the
-  cull costs the CPU 1.1 to 3 ms; an indoor level saved 0.23 million and lost 1 ms.
+  cull costs the CPU 1.1 to 3 ms; a dense level saved 0.33 million, half of what it draws, and
+  0.8 ms a frame; an indoor level saved 0.23 million, a quarter, and lost 0.2 to 1 ms.
   - **Off, it tries the cull for one frame**: on the second frame after a scene load, a new
     camera or a cut (`Camera.ResetHistory`), then at most every 120 frames, and only once the
-    view or the triangles in it have changed since the last trial. A camera with under 1.5
-    million triangles to draw, or under 32 mesh entities' draws, never tries. A cut leaves a
+    view or the triangles in it have changed since the last trial. A camera with under
+    300,000 triangles to draw, or under 32 mesh entities' draws, never tries. A cut leaves a
     cull that is on as it is. One turned off for having too little in view (a glance at the
     sky) had no trial fail, so it tries again on the second frame with enough in view, without the wait.
   - **It reads counts, never time.** A frame's counts are read exactly three frames after it, so

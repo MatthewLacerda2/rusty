@@ -4,7 +4,7 @@ use super::tests::{culled, Camera, CITY};
 use super::{PAYS, RETRY};
 use rusty_core::frame_stats::CullWhy::{self, *};
 
-const SKY: (u64, u64) = (PAYS.stay_on - 1, 0);
+const SKY: (u64, u64) = (PAYS.stay_on.of_share - 1, 0);
 
 /// Two frames of `sky`, the first still judged by the street's count, then the street again.
 fn glance(camera: &mut Camera, sky: (u64, u64), enough: bool) -> Vec<CullWhy> {

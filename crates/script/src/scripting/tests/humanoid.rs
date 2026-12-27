@@ -54,3 +54,20 @@ fn the_assets_api_reads_the_map_and_borrows_clips_into_the_scene() {
         .collect();
     assert_eq!(clips, ["Idle", "Wave"]);
 }
+
+#[test]
+fn a_misspelled_humanoid_key_is_refused() {
+    let dir = rusty_test_support::temp::dir().join("rusty_humanoid_unknown_key");
+    let b = model(&dir, "b.gltf", "Idle", &[]);
+    let b = b.to_string_lossy();
+    let mut raw = Scene::new();
+    instantiate_asset(&mut raw, &format!("{b}::Animated"), None, Vec3::ZERO).unwrap();
+    let scene = Rc::new(RefCell::new(raw));
+    let lua = format!(
+        "local ok, err = pcall(Assets.SetHumanoid, {b:?}, {{ clipFrom = {{}} }})
+         assert(not ok and tostring(err):find('unknown key \"clipFrom\"'), tostring(err))
+         local h = Assets.GetHumanoid({b:?})
+         assert(Assets.SetHumanoid({b:?}, h) == 0, 'a Get table goes back unchanged')"
+    );
+    manager(&scene).exec(&lua).unwrap();
+}
