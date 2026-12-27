@@ -47,7 +47,7 @@ fn drawn(r: &mut Renderer, scene: &Scene, primed: bool) -> (Vec<BatchKey>, u32) 
     let cam = Camera::new(Vec3::ZERO, -90.0, 0.0);
     r.render(&mut view, scene, &cam, &out, false);
     let passes = r.frame_counters.primed_passes;
-    let order = r.opaque_order(&view, &cam, true);
+    let order = r.opaque_order(&view);
     assert_eq!(
         order,
         OpaqueOrder::primed(passes > 0),

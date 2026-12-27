@@ -1,4 +1,5 @@
 use super::gpu_tests::{drawn, facing_the_wall, offscreen, shot, walled, H, W};
+use rusty_core::settings::quality::GpuOcclusionCulling;
 
 #[test]
 fn gpu_a_box_out_from_behind_the_wall_is_drawn_the_same_frame() {
@@ -22,7 +23,7 @@ fn gpu_a_box_out_from_behind_the_wall_is_drawn_the_same_frame() {
     }
     let (on, _) = shot(&mut r, &mut view, &scene, &cam);
     assert_eq!(drawn(&r, &view).iter().sum::<u32>(), 2, "drawn this frame");
-    r.quality.gpu_occlusion_culling = false;
+    r.quality.gpu_occlusion_culling = GpuOcclusionCulling::Off;
     let mut fresh = offscreen(&r);
     let (off, _) = shot(&mut r, &mut fresh, &scene, &cam);
     assert!(on == off, "the box came out a frame late");

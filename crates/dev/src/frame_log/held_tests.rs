@@ -7,6 +7,7 @@ use rusty_render::GpuPass;
 fn record(n: u64, drew: bool) -> FrameRecord {
     let render = drew.then(|| crate::capture::RenderedFrame {
         counters: Default::default(),
+        occlusion_cameras: Vec::new(),
         cpu_ms: 1.0,
         stages: Vec::new(),
         level_change: false,

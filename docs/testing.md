@@ -407,6 +407,7 @@ that is not in `EVENTS`) is a row here with the tests that hold it.
 | the surface cache's patches | survive; what the piece lit follows (`rings::pieces`, `rings::life`) | move with the World (`rings::life`) | start over (`rings::life`) | start over (`rings::life`) | start over (`gpu::screen`) |
 | its rays' tree, the moving objects' too | rebuilt once, that frame; a piece's mesh trees in its warm-up (`rings::pieces`) | placed again (`rings::life`) | kept with its scene (the matrix's red wall moves) | the new scene's | kept |
 | the walls a patch knows of, and the patches of one cell | looked for again within 16 frames (`leaks::cover`, a crate that lands; `lab`'s `walls`, a door) | kept: they are distances from the patch | with the patches | with the patches | with the patches |
+| SSIL's history beside the cache | kept | moves with the World | starts over with the patches (`pairing::turn`) | starts over | starts over |
 | the kept LOD groups, and the sun's layers that hold static casters at the level shown | the groups listed again; the layers drawn again where a caster changed | placed again; drawn again | follow what moved | the new scene's | kept |
 | a dissolving body's particles, their ring and its last `amount` (`render::passes::particles::gpu::dust::tests::life`) | a piece's or scene's bring and take theirs | the particles follow the World; the amount is kept | none after Stop; Play's first frame spawns nothing | none: the new scene's first frame spawns nothing | kept |
 | particle lights (a flag on each live particle, `tests/particles/modules/lights_lifecycle.rs`) | a piece's or scene's particles bring and take theirs | follow the particles | none after Stop: the particles are dropped | none: the particles are dropped | kept |
@@ -1216,7 +1217,7 @@ Harness.AssertBudget{ draw_calls = 2000, lights_dropped = 0, fixed_update_ms = 4
   `draw_calls` budget in a run with no `Screenshot` is a mistake, not a pass.
 - **Counts are deterministic, timings are not.** Budget counters (`draw_calls`,
   `triangles`, `lights_dropped`, `entities`, …) for a regression guard that must hold on
-  every machine; under a preset with `gpu_occlusion_culling` on, `triangles`,
+  every machine; on a camera the GPU occlusion cull draws (`gpu_occlusion_culling` `"On"`, or `"Auto"` where it chose to), `triangles`,
   `hiz_culled`, `hiz_late`, `hiz_depth_triangles` and `cluster_culled` are read back from the GPU a frame or so late, so budget
   them with room; so are `grass_clumps` and grass's share of `triangles`, under any preset. A `_ms` budget measures *this* machine — CI runners are slow software
   adapters — so keep it generous or for local profiling only.
@@ -1441,7 +1442,7 @@ are a shipped game's. It is an **informational signal, never a gate**, and not i
 and would make them meaningless anyway. The counts (`draw_calls`, `triangles`, …) are
 deterministic — same scene, same seeded scripts, fixed dt — so they match from run to
 run and machine to machine, except the read-back ones above (`triangles` among them
-under `gpu_occlusion_culling`); the timings compare only on one machine. Without
+where the GPU occlusion cull runs); the timings compare only on one machine. Without
 timestamp queries the GPU rows are absent and the report says so.
 
 `Harness.LoadStress([opts])` takes `enemies`, `lights`, `flickering`, `shadowed`,
@@ -1790,7 +1791,7 @@ every binary's open makes them.
   - **a quality field** of the running preset (the project's initial one), as
     `project.rusty` names it, a nested one dotted (`ssao.high.radius`), through
     the path `Graphics.SetQualityPreset(name, { … })` takes:
-    `--set gpu_occlusion_culling=true` measures the GPU occlusion cull on;
+    `--set gpu_occlusion_culling=On` measures the GPU occlusion cull on;
   - **`option.<name>`**, a player graphics option as `Graphics.SetOption` names
     it (`option.ssao=false`, `option.ssil=false`), written over the project's
     defaults (a bench has no saved player choice). It reaches **the game rounds
@@ -2101,7 +2102,7 @@ uncompressed), and only the other rows are read. Each binary is
 asked its `--help` first: one without `--pending-imports` (a `main` from before it
 merged) means the check could not run, refused unless `FORCE=1`; `SET=` on a binary
 without `--set` refuses outright. `SET` takes dotted keys with plain values
-(`SET='gpu_occlusion_culling=false ssao.high.radius=1.5'`, `SET=render.shadows=false`,
+(`SET='gpu_occlusion_culling=Off ssao.high.radius=1.5'`, `SET=render.shadows=false`,
 `SET=option.ssao=false`: *an override*, above); a JSON object value
 (`{…}`) is refused: pass one key per field.
 

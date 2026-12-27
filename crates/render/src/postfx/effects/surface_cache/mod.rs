@@ -8,6 +8,7 @@ mod screen;
 mod targets;
 mod uniform;
 
+pub(crate) use level::Beside;
 pub(crate) use passes::SurfaceCachePasses;
 pub(crate) use targets::SurfaceCache;
 pub(crate) use uniform::Eye;

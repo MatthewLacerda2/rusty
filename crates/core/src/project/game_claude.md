@@ -41,6 +41,15 @@ shares: bake one of each kind, save it as a prefab, and place the prefab. Bake a
 change to the tree. Before that, `Editor.BakeRayMesh(tree, "oak")` gives it a simple hidden shape, so
 it shades and tints what is near it in ray-traced light and reflections, which pass through leaves.
 
+**Bounced light: bake it, or let the surface cache run.** Bake (`Lightmapping.Bake`) a level
+that fits a bake and whose lights and walls stay put: it costs almost nothing to draw. Use the
+surface cache (`Graphics.SetSurfaceCacheActive(true)`) for a world too big to bake, or where lamps,
+doors and the sun change in play: it follows them, at 2 to 5 ms of GPU time (measured at 1080p on
+an RTX 2060) and about 100 MB. Both can share a scene: a lightmapped surface keeps its page. The
+cache lights opaque surfaces only, to about 120 m, so particles, glass and fog still want light
+probes or a fitting ambient, and a wall must be 10 cm thick or more, a box and not a plane, or light
+leaks through it. `docs/api/Graphics.md`, *Surface cache global illumination*, has its levels.
+
 This file is the game's: the engine wrote it once and never touches it again.
 
 ## This game

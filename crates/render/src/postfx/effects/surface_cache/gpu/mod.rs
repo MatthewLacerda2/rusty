@@ -8,6 +8,7 @@ mod leaks;
 mod levels;
 mod light;
 mod off;
+mod pairing;
 mod pool;
 mod rings;
 mod screen;

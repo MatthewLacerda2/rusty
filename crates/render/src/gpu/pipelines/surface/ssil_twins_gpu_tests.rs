@@ -5,6 +5,7 @@ use crate::test_gpu::ssil::{block, draw, eye, on, point, scene, view, LAMP};
 use crate::Renderer;
 use glam::Vec3;
 use rusty_components::{GrassRendererComponent, LightMode, PostProcessingComponent};
+use rusty_core::settings::quality::GpuOcclusionCulling;
 use rusty_scene::Scene;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -76,7 +77,7 @@ fn switch(tag: &str, ssil: bool) {
     let Some((mut r, dir)) = renderer(tag) else {
         return;
     };
-    r.quality.gpu_occlusion_culling = false;
+    r.quality.gpu_occlusion_culling = GpuOcclusionCulling::Off;
     r.surface_shaders.warm();
     for (i, camera) in CAMERAS.into_iter().enumerate() {
         let [ssao, taa, ssr, unlit] = camera;
