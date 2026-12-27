@@ -37,14 +37,16 @@ fn a_share_that_hovers_between_the_two_never_switches() {
     assert_eq!(whys.last(), Some(&HidesLittle), "under both: off");
 }
 
-/// All of a view that small hidden still saves less than the cull costs.
+/// `tower-bar` gains nothing saving 232,000: no share of that few is known to pay.
 #[test]
 fn a_large_share_of_too_few_triangles_does_not_pay() {
-    assert_eq!(settles(hides(400_000, 190_000)), HidesLittle);
-    assert_eq!(settles(hides(400_000, 200_000)), HidesEnough);
+    let whys = Camera::new().walk(4 * RETRY, hides(500_000, 200_000));
+    assert!(!whys.contains(&HidesEnough), "40%, but few");
+    assert_eq!(settles(hides(500_000, 290_000)), HidesLittle);
+    assert_eq!(settles(hides(500_000, 300_000)), HidesEnough);
     let mut on = Camera::new();
     on.walk(20, CITY);
-    assert_eq!(culled(&on.walk(20, hides(300_000, 160_000))), 20);
-    let whys = on.walk(20, hides(300_000, 140_000));
+    assert_eq!(culled(&on.walk(20, hides(500_000, 250_000))), 20);
+    let whys = on.walk(20, hides(500_000, 230_000));
     assert_eq!(whys.last(), Some(&HidesLittle));
 }

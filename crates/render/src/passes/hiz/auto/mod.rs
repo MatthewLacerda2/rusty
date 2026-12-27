@@ -15,12 +15,12 @@ pub(crate) const PAYS: Pays = Pays {
     turn_on: Bar {
         saved: 1_500_000,
         percent: 40,
-        of_share: 200_000,
+        of_share: 300_000,
     },
     stay_on: Bar {
         saved: 1_000_000,
         percent: 30,
-        of_share: 150_000,
+        of_share: 240_000,
     },
 };
 const _: () = {
