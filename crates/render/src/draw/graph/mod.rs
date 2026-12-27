@@ -25,6 +25,8 @@ pub(crate) enum FrameResource {
     FogVolume,
     /// With the tables' GPU copies.
     SolidDraws,
+    DebrisDraws,
+    DustBands,
     Culled,
     SceneColor,
     SceneDepth,

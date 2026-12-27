@@ -55,7 +55,7 @@ impl ShadowRenderer {
             })
             .collect();
         let draw = |(i, field): (u32, &GrassCaster)| DrawUniform {
-            clumps: 1,
+            clumps: DrawUniform::CLUMPS,
             clump_shared: InstanceData::of(i),
             clump_thin: field.thin,
             ..DrawUniform::new(

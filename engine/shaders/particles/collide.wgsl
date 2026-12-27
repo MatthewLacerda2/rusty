@@ -31,6 +31,10 @@ fn respond(p: ptr<function, GpuParticle>, h: Hit) {
         return;
     }
     let bounced = (velocity - 2.0 * into * h.normal) * gpu_emitter.hit.y;
+    if (gpu_emitter.stretch.w > 0.0) {
+        // A mesh loses spin as it loses speed, so a chip at rest lies still.
+        (*p).spin = (*p).spin * clamp(gpu_emitter.hit.y, 0.0, 1.0);
+    }
     (*p).velocity = (gpu_emitter.unframe * vec4<f32>(bounced, 0.0)).xyz;
     (*p).position = (gpu_emitter.unframe * vec4<f32>(h.stop, 1.0)).xyz;
 }

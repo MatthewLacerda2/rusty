@@ -2,12 +2,12 @@ use super::{say, warning};
 
 #[test]
 fn a_test_near_its_budget_warns_and_one_with_room_does_not() {
-    let line = warning("lab", 910.0, 1000.0).expect("91% warns");
+    let line = warning("lab", 760.0, 1000.0).expect("76% warns");
     assert!(
-        line.starts_with("warning: lab used 910 yardsticks, 91% of its budget of 1000"),
+        line.starts_with("warning: lab used 760 yardsticks, 76% of its budget of 1000"),
         "{line}"
     );
-    assert_eq!(warning("lab", 890.0, 1000.0), None, "89% has room");
+    assert_eq!(warning("lab", 740.0, 1000.0), None, "74% has room");
     assert_eq!(
         warning("lab", 1010.0, 1000.0),
         None,

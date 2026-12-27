@@ -17,6 +17,8 @@ use crate::{DrawUniform, InstanceData, MaterialData};
 pub(crate) const UNIFORM_STRIDE: usize = 256;
 const _: () = assert!(std::mem::size_of::<DrawUniform>() <= UNIFORM_STRIDE);
 
+pub(crate) const DRAW_GROUP_BUFFERS: usize = 8;
+
 /// The instances' index in `draw_group`'s buffer array.
 pub(crate) const DRAW_GROUP_INSTANCES: usize = 2;
 
@@ -75,23 +77,16 @@ impl DrawBuffers {
         let materials = GrowBuffer::new(device, "Material Records", U::STORAGE | U::COPY_SRC);
         let proxies = GrowBuffer::new(device, "Frame Proxy Volumes", U::STORAGE);
         let objects = GrowBuffer::new(device, "Object Records", U::STORAGE | U::COPY_SRC);
-        let init = |label, contents: &[u8], usage| {
+        let init = |label, contents: &[u8]| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some(label),
                 contents,
-                usage,
+                usage: U::STORAGE,
             })
         };
-        let default_bones = init(
-            "Shared Default Bones",
-            bytemuck::bytes_of(&IDENTITY_JOINT),
-            U::STORAGE,
-        );
-        let identity_instance = init(
-            "Identity Instance",
-            bytemuck::bytes_of(&InstanceData::IDENTITY),
-            U::STORAGE,
-        );
+        let (bone, instance) = (&IDENTITY_JOINT, &InstanceData::IDENTITY);
+        let default_bones = init("Shared Default Bones", bytemuck::bytes_of(bone));
+        let identity_instance = init("Identity Instance", bytemuck::bytes_of(instance));
         let bind_group = draw_group(
             device,
             layout,
@@ -103,6 +98,8 @@ impl DrawBuffers {
                 materials.buffer(),
                 proxies.buffer(),
                 objects.buffer(),
+                &default_bones,
+                &default_bones,
             ],
         );
         Self {
@@ -218,7 +215,16 @@ impl DrawBuffers {
     pub(crate) fn draw_group_buffers<'a>(
         &'a self,
         instances: &'a wgpu::Buffer,
-    ) -> [&'a wgpu::Buffer; 6] {
+    ) -> [&'a wgpu::Buffer; DRAW_GROUP_BUFFERS] {
+        self.particle_group_buffers(instances, [&self.default_bones; 2])
+    }
+
+    /// For `DrawUniform::PARTICLES`.
+    pub(crate) fn particle_group_buffers<'a>(
+        &'a self,
+        instances: &'a wgpu::Buffer,
+        [slots, curves]: [&'a wgpu::Buffer; 2],
+    ) -> [&'a wgpu::Buffer; DRAW_GROUP_BUFFERS] {
         let buffers = [
             self.uniforms.buffer(),
             self.bones.buffer(),
@@ -226,6 +232,8 @@ impl DrawBuffers {
             self.materials.buffer(),
             self.proxies.buffer(),
             self.objects.buffer(),
+            slots,
+            curves,
         ];
         debug_assert!(std::ptr::eq(buffers[DRAW_GROUP_INSTANCES], instances));
         buffers

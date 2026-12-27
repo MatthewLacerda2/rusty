@@ -1,14 +1,14 @@
-//! A test's budget says so before it is spent: past nine tenths of it the test still passes, and
-//! warns in its log and in CI's job summary, so whoever used up the room reads it, not the
+//! A test's budget says so before it is spent: past three quarters of it the test still passes,
+//! and warns in its log and in CI's job summary, so whoever used up the room reads it, not the
 //! author of the next change.
 
 use std::io::Write;
 use std::path::Path;
 
 /// The share of a budget past which [`warning`] speaks.
-const NEAR: f64 = 0.9;
+const NEAR: f64 = 0.75;
 
-/// The line for `name`, `used` of `budget` yardsticks, when it passes with under a tenth to spare.
+/// The line for `name`, `used` of `budget` yardsticks, when under a quarter is left to spare.
 pub fn warning(name: &str, used: f64, budget: f64) -> Option<String> {
     (used > NEAR * budget && used <= budget).then(|| {
         format!(

@@ -74,6 +74,8 @@ pub(crate) fn entity_bones_entries() -> Vec<wgpu::BindGroupLayoutEntry> {
         storage_entry(4, wgpu::ShaderStages::VERTEX_FRAGMENT),
         storage_entry(5, wgpu::ShaderStages::FRAGMENT),
         storage_entry(6, wgpu::ShaderStages::VERTEX_FRAGMENT),
+        storage_entry(7, wgpu::ShaderStages::VERTEX),
+        storage_entry(8, wgpu::ShaderStages::VERTEX),
     ]
 }
 

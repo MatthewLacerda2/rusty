@@ -6,7 +6,7 @@
 #define_import_path forward::dust
 
 #import forward::bindings::camera
-#import particles::gpu::GpuParticle
+#import particles::gpu::{GpuParticle, packed_axis}
 
 // Mirrors `dust::DustUniform` byte for byte.
 struct Dust {
@@ -83,5 +83,9 @@ fn spawn(world: vec3<f32>, normal: vec3<f32>, color: vec4<f32>, pixel: vec2<f32>
     p.rotation = mix(dust.size_turn.z, dust.size_turn.w, random(&state));
     p.start_frame = min(u32(random(&state) * f32(dust.info.w)), dust.info.w - 1u);
     p.next = dust.info.y;
+    let z = random(&state) * 2.0 - 1.0;
+    let around = random(&state) * 6.2831853;
+    p.tumble = packed_axis(vec3<f32>(sqrt(1.0 - z * z) * vec2<f32>(cos(around), sin(around)), z));
+    p.spin = 1.0;
     flakes[atomicAdd(&next_flake, 1u) % dust.info.x] = p;
 }

@@ -36,6 +36,9 @@ pub(super) fn collect_runs(
             .particles(id)
             .expect("id came from ids_with_particles");
         let origin = scene.world.world_position(id);
+        if emitter.render.mode == ParticleRenderMode::Mesh {
+            continue;
+        }
         if emitter.on_gpu() {
             let Some(buffers) = gpu.emitters.get(&(scene.id(), id)) else {
                 continue;
@@ -53,7 +56,7 @@ pub(super) fn collect_runs(
             runs.push((run, view_depth(origin, eye.pos, eye.fwd)));
             continue;
         }
-        if emitter.runtime.particles.is_empty() || emitter.render.mode == ParticleRenderMode::Mesh {
+        if emitter.runtime.particles.is_empty() {
             continue;
         }
         let light = emitter_light(scene, &emitter, origin);
