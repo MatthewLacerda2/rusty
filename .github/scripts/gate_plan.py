@@ -15,6 +15,8 @@ From the files the branch changes against its merge base with `origin/main`
 - **`quick-gates`, always.** Seconds, and the only gates a diff of prose gets.
 - **`quick-gates` alone** for a `Makefile` change that moves text only (comments, the
   help after `##`). Any other `Makefile` change falls back.
+- **`quick-gates` alone** for the root `.gitignore`: of the gates only `tools/lint` reads
+  it, and `quick-gates` runs that.
 - **`clippy`** when any `.rs` of the workspace changed: it compiles every crate's
   targets, so a signature change that breaks a dependent's code or tests is caught
   here even though only the changed crates' tests run. A change under `tools/lint`
@@ -97,7 +99,7 @@ FALLBACK = [
     (".github/scripts/fuzz_gate.py", "it decides what runs"),
 ]
 # Paths whose every gate is in `quick-gates`; `tools/lint`'s `.rs` adds its clippy.
-QUICK_ONLY = [".cargo/mutants.toml", ".github/scripts/**", "tools/**", ".claude/**", ".githooks/**", "rustfmt.toml", "fuzz/**"]
+QUICK_ONLY = [".cargo/mutants.toml", ".github/scripts/**", "tools/**", ".claude/**", ".githooks/**", ".gitignore", "rustfmt.toml", "fuzz/**"]
 CLIPPY_ONLY = ["clippy.toml"]
 LINT = "tools/lint/"
 

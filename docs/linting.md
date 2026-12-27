@@ -208,8 +208,9 @@ Nobody runs a test for what already worked and the change does not touch, so
 (`.github/scripts/gate_plan.py`, run by `gate_run.py`): `quick-gates` always;
 `clippy` and `doc` over the workspace when any `.rs` changed; the tests of each
 crate holding a changed file, in `make test`'s parts; `fuzz-check` and `deny` when
-their inputs changed. The root package's integration tests run whole when `src/`
-changed. **What a renderer branch changes beside a crate** is placed by who can see it
+their inputs changed. The root `.gitignore`
+adds no step: `tools/lint`, in `quick-gates`, is the one gate that reads it. The root
+package's integration tests run whole when `src/` changed. **What a renderer branch changes beside a crate** is placed by who can see it
 (`gate_content.py`): a shader under `engine/shaders/` runs `rusty-render` and
 `rusty-shadergen`, as their own `.rs` would, and any other test that names it; a test
 game its own play test and the tests that generate it; a file of `tests/` its module and
