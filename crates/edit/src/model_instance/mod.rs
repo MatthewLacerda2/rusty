@@ -1,10 +1,11 @@
+mod breaks;
 mod lod;
 
 use std::borrow::Cow;
 
 use glam::{Mat4, Vec3};
 
-use crate::asset_instance::{collision_sub_objects, instantiate_imported};
+use crate::asset_instance::{collision_sub_objects, instantiate_sub};
 use crate::extract_prefab;
 use crate::prefab::instantiate_prefab_linked;
 use crate::prefab::PrefabData;
@@ -96,6 +97,7 @@ fn spawn_tree(scene: &mut Scene, path: &str, asset: &Imported) -> u32 {
         spawned.push(id);
     }
     lods.finish(scene, asset);
+    breaks::finish(scene, asset, &nodes, &spawned);
     scene.update_all_colliders();
     root
 }
@@ -122,7 +124,7 @@ fn spawn_node(
     let made = node
         .mesh
         .as_deref()
-        .map(|mesh| instantiate_imported(scene, path, asset, mesh, name, Vec3::ZERO));
+        .map(|mesh| instantiate_sub(scene, path, asset, mesh, name, Vec3::ZERO));
     // A mesh that fails to spawn still leaves its node, a parent for its children.
     let id = match made {
         Some(Ok(id)) => id,

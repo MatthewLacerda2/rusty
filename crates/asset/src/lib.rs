@@ -7,6 +7,7 @@
 pub mod anim_data;
 pub mod animation_graph;
 pub mod audio;
+pub mod breaks;
 pub mod clusters;
 pub mod convert;
 pub mod cook;
@@ -121,6 +122,7 @@ fn import_with(
 ) -> Result<ImportedAsset, ImportError> {
     let mut asset = import_own(path, read, settings)?;
     humanoid::borrow_clips(path, &mut asset, &settings.humanoid, borrowed_source);
+    breaks::warn(path, &asset);
     Ok(asset)
 }
 
