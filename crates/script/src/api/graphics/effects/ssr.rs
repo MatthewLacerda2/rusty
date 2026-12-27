@@ -89,6 +89,13 @@ pub(super) fn register(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scen
     register_count(
         lua,
         (table, scene),
+        "SsrResolutionDivisor",
+        |vc| vc.ssr.resolution_divisor,
+        ssr::set_resolution_divisor,
+    )?;
+    register_count(
+        lua,
+        (table, scene),
         "SsrTraceResolutionDivisor",
         |vc| vc.ssr.trace_resolution_divisor,
         ssr::set_trace_resolution_divisor,

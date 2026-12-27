@@ -3,54 +3,11 @@
 #import lighting::ssr_march
 #import lighting::ssr_vogel
 #import numeric
-#import postfx::ssr_view::{SsrParams, params, t_color, s_color, t_velocity, t_weight, t_applied, world_from_depth, view_forward, world_at, NEAR_MIRROR, cone, world_px, near, geometric_normal, spread, across, UNIT_CONE, UNIT_MAX, COUNT_SCALE, FOUND_FLOOR, takes}
+#import postfx::ssr_view::{params, t_color, s_color, t_velocity, t_weight, t_applied, view_forward, world_at, cone, world_px, near, geometric_normal, spread, COUNT_SCALE, takes}
 
 @vertex
 fn vs_fullscreen(@builtin(vertex_index) vid: u32) -> @builtin(position) vec4<f32> {
     return fullscreen::triangle(vid);
-}
-
-struct Traced {
-    @location(0) hit: vec4<f32>,
-    @location(1) spread: vec4<f32>,
-};
-
-@fragment
-fn fs_trace(@builtin(position) pos: vec4<f32>) -> Traced {
-    let px = vec2<i32>(pos.xy);
-    let dim = vec2<f32>(textureDimensions(t_color));
-    let uv = pos.xy / dim;
-    let s = ssr_surface::decode(textureLoad(t_weight, px, 0), textureLoad(t_applied, px, 0));
-    let v = textureLoad(t_velocity, px, 0);
-    let fade = ssr_surface::smoothness_fade(s.roughness, params.surface.x, params.surface.y);
-    if (!takes(s, fade, v.z)) {
-        discard;
-    }
-    let fwd = view_forward();
-    let world = world_at(uv, v.z, fwd);
-    let r = reflect(normalize(world - params.camera_pos.xyz), s.normal);
-    let missed = Traced(vec4<f32>(0.0), vec4<f32>(1.0, 0.0, 0.0, 0.0));
-    // A normal map can aim the ray into its own surface: a miss, or the floor reflects itself.
-    if (dot(r, geometric_normal(px, world, fwd, s.normal)) < 0.0) {
-        return missed;
-    }
-    let origin = world + s.normal * 0.02;
-    let f = ssr_march::Frame(params.view_proj, params.camera_pos.xyz, fwd, vec4<f32>(0.0, 0.0, 1.0, 0.0));
-    let c = cone(s.roughness);
-    // Sharp (`blur_scale` 0): the resolve blurs hits by the cone.
-    let hit = ssr_march::trace_hit(f, t_velocity, t_color, s_color, origin, r, i32(params.march.x), params.march.y, c, 0.0);
-    if (hit.dist <= 0.0) {
-        return missed;
-    }
-    // An emissive past f16 is `inf` in the copy: no reflection.
-    let w = select(0.0, hit.colour.w, numeric::finite4(hit.colour));
-    let unit = min(across(world, hit.dist, UNIT_CONE, dim) / UNIT_CONE, UNIT_MAX);
-    let k = max(w, FOUND_FLOOR);
-    let found = vec4<f32>(1.0, unit * k, k * COUNT_SCALE, 0.0);
-    if (w <= 0.0) {
-        return Traced(vec4<f32>(0.0), found);
-    }
-    return Traced(vec4<f32>(hit.colour.rgb * w, w), found);
 }
 
 @group(1) @binding(0) var t_hits: texture_2d<f32>;

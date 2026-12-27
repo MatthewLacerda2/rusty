@@ -98,9 +98,14 @@ impl PostFx {
     ) -> bool {
         self.fit_ssr_history(device, passes, params.accumulates());
         let cut = self.motion.history.cut();
-        let history = self.targets.get::<SsrHistory>();
-        if let Some(eye) = history.and_then(|h| h.turn(cut).eye) {
-            params.holding(eye);
+        if let Some(h) = self.targets.get_mut::<SsrHistory>() {
+            if cut {
+                h.frames_kept = 0;
+            }
+            params.marching(h.frames_kept);
+            if let Some(eye) = h.turn(cut).eye {
+                params.holding(eye);
+            }
         }
         cut
     }
@@ -130,6 +135,7 @@ pub(crate) struct SsrHistory {
     latest: usize,
     /// The camera `latest` was written from.
     eye: Option<Vec3>,
+    frames_kept: u32,
 }
 
 /// This frame's read group, the pair it writes, and the camera position the read was written
@@ -186,6 +192,7 @@ impl SsrHistory {
             frames: [frame(0), frame(1)],
             latest: 0,
             eye: None,
+            frames_kept: 0,
         }
     }
 
@@ -202,5 +209,6 @@ impl SsrHistory {
     pub(super) fn wrote(&mut self, eye: Vec3) {
         self.latest = 1 - self.latest;
         self.eye = Some(eye);
+        self.frames_kept = self.frames_kept.wrapping_add(1);
     }
 }

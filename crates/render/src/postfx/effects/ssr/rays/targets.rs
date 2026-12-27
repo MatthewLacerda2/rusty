@@ -1,3 +1,4 @@
+use super::super::record::target;
 use super::pass::{RayPasses, RAY_FORMAT};
 use crate::gpu::bind_entry as entry;
 use crate::gpu::ops::CountedDevice as _;
@@ -15,31 +16,7 @@ pub(crate) struct RayTargets {
     pub(super) merge_group: wgpu::BindGroup,
 }
 
-fn target(
-    device: &wgpu::Device,
-    label: &str,
-    size: (u32, u32),
-    format: wgpu::TextureFormat,
-) -> wgpu::TextureView {
-    use wgpu::TextureUsages as U;
-    let texture = device.counted_texture(&wgpu::TextureDescriptor {
-        label: Some(label),
-        size: wgpu::Extent3d {
-            width: size.0.max(1),
-            height: size.1.max(1),
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format,
-        usage: U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
-        view_formats: &[],
-    });
-    texture.create_view(&Default::default())
-}
-
-/// The rays' size: `size` over `divisor`, rounded up so every pixel has a ray texel.
+/// `size` over `divisor`, rounded up so every pixel has a texel.
 pub(crate) fn ray_size((w, h): (u32, u32), divisor: u32) -> (u32, u32) {
     let d = divisor.max(1);
     (w.div_ceil(d), h.div_ceil(d))

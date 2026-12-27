@@ -32,6 +32,10 @@ assert(Graphics.GetSsrAlgorithm() == "Approximation")
 Graphics.SetSsrAlgorithm("pbraccumulation")
 assert(Graphics.GetSsrAlgorithm() == "PBRAccumulation", Graphics.GetSsrAlgorithm())
 assert(not pcall(Graphics.SetSsrAlgorithm, "denoise"))
+Graphics.SetSsrResolutionDivisor(0)
+assert(Graphics.GetSsrResolutionDivisor() == 1, "clamped up to 1")
+Graphics.SetSsrResolutionDivisor(3)
+assert(Graphics.GetSsrResolutionDivisor() == 3)
 Graphics.SetSsrTraceResolutionDivisor(1)
 assert(Graphics.GetSsrTraceResolutionDivisor() == 1)
 Graphics.SetSsrTraceResolutionDivisor(0)
@@ -46,6 +50,7 @@ assert(Graphics.GetSsrRayLength() == 80, "80 units by default")
 fn apply_ops(vc: &mut PostProcessingComponent) {
     vc_ops::ssr::set_tracing(vc, SsrTracing::Mixed);
     vc_ops::ssr::set_algorithm(vc, SsrAlgorithm::PbrAccumulation);
+    vc_ops::ssr::set_resolution_divisor(vc, 3);
     vc_ops::ssr::set_trace_resolution_divisor(vc, 99);
     vc_ops::ssr::set_trace_dynamic_objects(vc, false);
 }
