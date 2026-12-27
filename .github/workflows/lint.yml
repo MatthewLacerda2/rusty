@@ -218,6 +218,10 @@ jobs:
       - name: Launcher tests (tools/launcher)
         if: needs.changes.outputs.code != 'false'
         run: python3 -m unittest discover --start-directory tools/launcher/tests --top-level-directory tools/launcher --verbose
+      # The committed breakable models are what `tools/breaker` writes, byte for byte.
+      - name: Breaker tests (tools/breaker)
+        if: needs.changes.outputs.code != 'false'
+        run: python3 -m unittest discover --start-directory tools/breaker/tests --top-level-directory tools/breaker --verbose
 
   # The single required status check for lint.yml (issue #229) — the lint-workflow
   # analog of ci.yml's `ci-gate`. `main`'s ruleset (`.github/rulesets/main.json`,
