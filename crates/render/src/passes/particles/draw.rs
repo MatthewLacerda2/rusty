@@ -10,6 +10,7 @@ use std::rc::Rc;
 use glam::{Mat4, Vec3};
 use wgpu::util::DeviceExt;
 
+use super::gpu::emitter::EmitterBuffers;
 use super::instance::{Eye, ParticleGlobals, ParticleInstance};
 use super::runs::{collect_runs, EmitterRun, Sprites};
 use crate::gpu::uniforms::FogUniform;
@@ -41,6 +42,24 @@ struct ParticleBatch {
 pub(crate) struct ParticleDraws {
     pub draw_calls: u32,
     pub instances: u32,
+}
+
+fn draw_gpu(
+    pass: &mut wgpu::RenderPass<'_>,
+    batch: &ParticleBatch,
+    (emitter, unsorted): (&EmitterBuffers, &wgpu::BindGroup),
+) {
+    let sort = emitter.sort.as_ref();
+    match sort.filter(|_| batch.blend == ParticleBlend::Alpha) {
+        Some(sort) => {
+            pass.set_bind_group(groups::DRAW, &sort.draw, &[]);
+            pass.draw_indexed_indirect(&sort.args, 0);
+        }
+        None => {
+            pass.set_bind_group(groups::DRAW, unsorted, &[]);
+            pass.draw_indexed(0..6, 0, batch.instances.clone());
+        }
+    }
 }
 
 impl Renderer {
@@ -212,20 +231,7 @@ impl Renderer {
                         pass.set_pipeline(
                             pr.pipeline_in((true, counting), (batch.blend, reactive)),
                         );
-                        match e
-                            .sort
-                            .as_ref()
-                            .filter(|_| batch.blend == ParticleBlend::Alpha)
-                        {
-                            Some(sort) => {
-                                pass.set_bind_group(groups::DRAW, &sort.draw, &[]);
-                                pass.draw_indexed_indirect(&sort.args, 0);
-                            }
-                            None => {
-                                pass.set_bind_group(groups::DRAW, draw, &[]);
-                                pass.draw_indexed(0..6, 0, batch.instances.clone());
-                            }
-                        }
+                        draw_gpu(&mut pass, batch, (e, draw));
                         pass.set_bind_group(groups::DRAW, &pr.globals_bind_group, &[]);
                     }
                     None if batch.gpu.is_some() => {}
