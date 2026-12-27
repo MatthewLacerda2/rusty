@@ -85,7 +85,10 @@ fn first_two(shader: &str, warmed: bool) -> Option<[OpCounts; 2]> {
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, W, W);
     let mut scene = Scene::new();
     scene.skybox_path = String::new();
-    create_entity(&mut scene, "Ball", Some(Primitive::Sphere));
+    // As many as the level draws unprimed, or its first frame builds what a window's start-up does.
+    for _ in 0..40 {
+        create_entity(&mut scene, "Ball", Some(Primitive::Sphere));
+    }
     frame(&mut r, &mut view, &scene);
     let prepared = prepare(&level(shader));
     if warmed {
