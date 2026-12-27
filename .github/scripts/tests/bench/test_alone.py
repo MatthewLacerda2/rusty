@@ -31,15 +31,20 @@ class Machine:
         planted = self.builds[min(self.attempts, len(self.builds)) - 1] if self.attempts else []
         return planted
 
-    def go(self):
+    def start(self):
+        """`Alone` asks this before each attempt, before the watch takes its first sample:
+        the attempt is counted here, so that sample reads the attempt it belongs to."""
         self.attempts += 1
         self.found, self.enough = [], threading.Event()
+        return None
+
+    def go(self):
         assert self.enough.wait(10), "the watch stopped sampling"
         return 0
 
     def time(self):
         with mock.patch.object(alone, "EVERY", 0.001):
-            return self.alone("the pr leg", lambda: None, self.go)
+            return self.alone("the pr leg", self.start, self.go)
 
 
 class Disturbed(unittest.TestCase):
