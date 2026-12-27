@@ -3,8 +3,8 @@
 local FALL, REST, RISE, STAND = 360, 120, 360, 120 -- ticks
 local MODEL = "assets/models/castle.glb"
 local MASKS = { fall = "assets/textures/castle_fall.png", rise = "assets/textures/castle_rise.png" }
-local HEIGHT = 1.75 -- m, the castle's as it stands here
--- `drawn`: as the `dissolve` station's, whose window this one's follows.
+local HEIGHT = 1.75 -- m, the castle's
+-- `drawn`: its window follows the `dissolve` station's.
 local Sand = { x = 420, shot = 360, drawn = 84, start = 60, loop = FALL + REST + RISE + STAND,
     emitters = { "Castle" } }
 
@@ -24,7 +24,7 @@ function Sand.at(tick)
     return "stand", (t - RISE) / STAND, 0, 0
 end
 
--- A lumpy heap 1 m in radius, its rim under the floor.
+-- A lumpy heap 1 m in radius, its rim buried.
 local function mound()
     local RINGS, SIDES = 20, 48
     local positions, uvs, indices = {}, {}, {}
@@ -98,7 +98,13 @@ function Sand.build(kit)
     Material.Set(heap, "heap")
     Transform.SetPosition(heap, x, -0.02, z)
     Transform.SetLocalScale(heap, 1, 0.01, 1)
-    Scene.SetStatic(heap, true) -- the grains land on it
+    Scene.SetStatic(heap, true) -- for the grains
+    -- A Static mesh's shadow is baked once: a moving child casts it.
+    Component.Set(heap, "Mesh", { cast_shadows = "Off" })
+    local shadow = Scene.CreateEntity("Heap shadow")
+    Scene.SetParent(shadow, heap)
+    Mesh.SetSharedMesh(shadow, "mound")
+    Component.Set(shadow, "Mesh", { cast_shadows = "ShadowsOnly" })
 
     local rising = kit.emitter("Rising sand", x, 0.05, z, {
         simulation = "Gpu", blend = "Alpha", rate = 0, max_particles = 20000, texture = grain,

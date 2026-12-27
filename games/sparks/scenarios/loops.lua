@@ -1,5 +1,5 @@
 -- The two death loops by tick: when each phase of the monkey's and the castle's starts and ends,
--- read off what is drawn (the cut, its mask, the mound, the emitters), and no jump at the seam.
+-- read off what is drawn, and no jump at the seam.
 
 local function find(name) return Scene.FindEntityByName(name) end
 local function near(a, b) return math.abs(a - b) < 1e-4 end
@@ -54,7 +54,36 @@ Harness.Expect(monkey[600].edge > monkey[0].edge, "monkey: its edge chars in dea
 Harness.Expect(monkey[300].motes == 0 and monkey[660].motes > 100 and monkey[899].motes == 0,
     "monkey: motes fly only as it comes back")
 
+-- In a view taken up while the mound is high, its shadow sinks with it.
+local VIEW, STANDS, HIGH = "cache/test/stations/sand_gate.png", 900, 420
+local function ground()
+    if not Harness.Screenshot(VIEW, { width = 640, height = 360 }) then return nil end
+    local r, g, b = Harness.Mean(340, 300, 20, 20)
+    return (r + g + b) / 3
+end
+local function sun_check(t)
+    if t == HIGH then
+        for _, camera in ipairs(Scene.GetChildren(find("Viewpoints"))) do
+            Scene.SetActive(camera, Scene.GetName(camera) == "sand")
+        end
+        Harness.Render()
+    elseif t == STANDS then
+        local kept, crate = ground(), find("sand crate")
+        if not kept then return Harness.Log("skipped: no GPU adapter") end
+        Scene.SetStatic(crate, false) -- redraws the sun's cached shadow maps
+        Harness.Render()
+        Scene.SetStatic(crate, true)
+        local fresh = ground()
+        Harness.Log(string.format("castle: the ground in its gate reads %.2f, %.2f with its shadows afresh", kept, fresh))
+        -- lavapipe: 0, or 6 when baked.
+        Harness.Expect(math.abs(kept - fresh) < 2, "castle: the sun's shadow sinks with the mound")
+    end
+end
+
+local at = -1
 local sand = film(60, 960, function()
+    at = at + 1
+    sun_check(at)
     local _, high = Transform.GetLocalScale(find("Heap"))
     return { amount = Material.GetShaderParam(find("Castle"), "dissolve.amount"), mask = mask(find("Castle")),
         heap = high, rising = Particles.GetCount(find("Rising sand")) }
