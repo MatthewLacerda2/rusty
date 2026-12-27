@@ -94,7 +94,11 @@ const DECALS: FrameStage = sending(stage(
 const PARTICLES: FrameStage = sending(stage(
     "particles",
     particles,
-    [&[ParticleDepth, RayTree], &[Particles], &[Particles]],
+    [
+        &[ParticleDepth, RayTree, SceneTables],
+        &[Particles],
+        &[Particles],
+    ],
 ));
 const SHADOWS: FrameStage = stage(
     "shadows",

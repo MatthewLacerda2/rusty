@@ -163,19 +163,22 @@ impl Renderer {
         let draw_buffers =
             crate::gpu::draw_buffers::DrawBuffers::new(&device, &entity_bones_layout);
         let gpu_timer = crate::timing::GpuTimer::new(&device, &queue);
+        let solid_layout = |scene| {
+            let groups = crate::gpu::groups::Groups {
+                global: &camera_lighting_layout,
+                scene: Some(scene),
+                material: Some(&textures.material_layout),
+                draw: &entity_bones_layout,
+            };
+            crate::gpu::pipelines::forward_layout(&device, groups)
+        };
+        let casters = &shadows.renderer;
         let surface_shaders = crate::gpu::pipelines::surface::SurfaceShaders::new(
-            crate::gpu::pipelines::forward_layout(
-                &device,
-                crate::gpu::groups::Groups {
-                    global: &camera_lighting_layout,
-                    scene: Some(&shadows.layout),
-                    material: Some(&textures.material_layout),
-                    draw: &entity_bones_layout,
-                },
-            ),
-            shadows
-                .renderer
-                .clip_layout(&device, &textures.material_layout),
+            [
+                solid_layout(&shadows.layout),
+                casters.clip_layout(&device, &textures.material_layout),
+                solid_layout(&billboards.particle_renderer.gpu.dust_layout),
+            ],
             crate::postfx::HDR_FORMAT,
         );
         let backend = device.adapter_info().backend;

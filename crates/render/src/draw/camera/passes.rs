@@ -106,6 +106,26 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         ssil_source,
         [&[SceneColor, SceneDepth], &[SsilSource, CameraUniform], &[]],
     ),
+    // Once `ssil_source` cleared SSIL's bounce and the surface cache from the camera: their slots
+    // hold neither here.
+    stage(
+        "dissolve_births",
+        dissolve_births,
+        [
+            &[
+                CameraUniform,
+                Lights,
+                Shadows,
+                Environment,
+                ClusterLists,
+                FogVolume,
+                SolidDraws,
+                SceneDepth,
+            ],
+            &[Particles],
+            &[Particles],
+        ],
+    ),
     // Its view mode alone draws over the scene's colour.
     stage(
         "surface_cache",

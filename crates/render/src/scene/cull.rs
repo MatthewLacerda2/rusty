@@ -127,7 +127,8 @@ impl<'a> Cull<'a, '_> {
             }
         }
         let volumes = &self.renderer.proxy_volumes.holders;
-        let itemised = self.ringed.iter().chain(volumes).copied();
+        let dusting = self.renderer.particle_renderer.gpu.dusting(self.scene.id());
+        let itemised = self.ringed.iter().chain(volumes).chain(&dusting).copied();
         let mut listed = Vec::new();
         for (id, o) in itemised
             .chain(lod.levelled())

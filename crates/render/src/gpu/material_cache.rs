@@ -74,6 +74,11 @@ impl MaterialCache {
         &group.expect("a released group is never drawn").0
     }
 
+    pub(crate) fn values_of(&self, i: usize) -> Option<&PackedParams> {
+        let ((_, owner), _) = self.index.iter().find(|(_, at)| **at == i)?;
+        self.params.get(owner.as_ref()?).map(|(_, values)| values)
+    }
+
     pub(crate) fn revision(&self) -> Revision {
         self.revision
     }
