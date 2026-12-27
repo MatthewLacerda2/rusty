@@ -733,7 +733,9 @@ plane, and facing its way), so no reflection bleeds across an edge; one with non
 keeps its probe or sky reflection, or its ray under `"Mixed"`, as where a march misses. A near-mirror (roughness up
 to 0.05), whose reflected detail would soften, marches every pixel at any divisor, so a view full of
 mirrors saves nothing. Under `"PBRAccumulation"` the marched pixel of a block moves each frame, in the
-same order in a replay, so the frames it keeps gather them all; under `"Approximation"` it stays put.
+same order in a replay, so the frames it keeps gather them all; under `"Approximation"` it stays put,
+and a tiny, very bright light reflected in a rough surface blinks more as the camera pans (about twice
+as much for a 5-pixel bulb in a rough metal ceiling): `High`, or a divisor of 1, is the fix there.
 A translucent's own march is not affected. No preset turns it off. The player's `ssr` option gates
 it. A new volume starts with SSR on at the `Medium` quality.
 
