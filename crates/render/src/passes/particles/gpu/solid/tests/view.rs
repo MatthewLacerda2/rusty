@@ -3,8 +3,9 @@
 use glam::{IVec3, Vec3};
 
 use super::{boxes, rig, Rig};
+use crate::passes::particles::gpu::record::GpuParticle;
 use crate::Frustum;
-use rusty_components::particle::{EmitShape, ParticleSimulation};
+use rusty_components::particle::ParticleSimulation;
 use rusty_core::curve::Range;
 use rusty_scene::Camera;
 
@@ -52,44 +53,45 @@ fn gpu_out_of_view_an_emitter_records_its_step_alone() {
     }
 }
 
-/// Chips thrown fast across a narrow view, the origin shifted on the way.
+/// Chips shot one by one across a narrow view, each entering it a little further on in its
+/// tick, the origin shifted on the way.
 #[test]
 fn gpu_a_frame_that_holds_a_particle_always_draws_the_emitter() {
     let mut e = boxes(ParticleSimulation::Gpu);
-    e.shape = EmitShape::Box {
-        size: Vec3::splat(0.5),
-    };
     e.direction = Vec3::X;
-    e.speed = Range::new(20.0, 60.0);
+    e.speed = Range::constant(60.0);
     e.gravity = Vec3::new(-60.0, 0.0, 0.0);
-    e.size = Range::constant(0.1);
-    e.forces.noise.strength = 3.0;
+    e.size = Range::constant(0.02);
+    e.lifetime = Range::constant(0.3);
     let Some(mut rig) = rig(e) else {
         return;
     };
     rig.camera.fov = 20.0;
     rig.edit(|e| e.ensure_initialized());
     frames(&mut rig, 3);
-    rig.emit_at(Vec3::new(-10.0, 0.0, 0.0), 20);
-    let (mut seen, mut unseen) = (0, 0);
-    for tick in 0..150 {
-        if tick == 40 {
+    let (mut seen, mut unseen, mut from) = (0, 0, Vec3::X * -8.0);
+    for tick in 0..160 {
+        if tick == 80 {
             let by = rig.scene.shift_origin(IVec3::new(1, 0, 0));
             rig.camera.position += by;
+            from += by;
+        }
+        if tick % 20 == 0 {
+            rig.emit_at(from + Vec3::X * (tick as f32 * 0.0065), 1);
         }
         frames(&mut rig, 1);
         let frustum = Frustum::from_view_proj(rig.camera.build_view_projection(1.0));
-        let shows = |p: &crate::passes::particles::gpu::record::GpuParticle| {
+        let shows = |p: &GpuParticle| {
             let at = Vec3::from(p.position);
             p.alive() && frustum.intersects_aabb(at, at)
         };
         let inside = rig.particles().iter().any(shows);
         assert!(
-            !inside || rig.drawn() == 20,
+            !inside || rig.drawn() > 0,
             "tick {tick}: lost while in view"
         );
         seen += u32::from(inside);
         unseen += u32::from(rig.drawn() == 0);
     }
-    assert!(seen > 10 && unseen > 10, "both happen: {seen}, {unseen}");
+    assert!(seen > 10 && unseen > 60, "both happen: {seen}, {unseen}");
 }

@@ -440,7 +440,7 @@ set by the emitter's `inherit_velocity`.
 - `"horizontal"` — flat on the ground plane (XZ), spun about Y. Splashes, rings.
 - `"vertical"` — faces the camera but stays upright. Fire columns, standing smoke.
 - `"mesh"` — each particle is the mesh set by `SetMesh` (a primitive name such as
-  `"Box"`, or a model path), drawn with the named scene material exactly like an
+  `"Box"`, or a model reference, `path::sub_object`), drawn with the named scene material exactly like an
   entity carrying it (lit, receives shadows, fogged; no shadow cast). Size scales
   the mesh; rotation tumbles it about a random per-particle axis. The emitter's
   colour and gradient do not apply — the material is the look. Casings, debris,
@@ -477,7 +477,7 @@ Particles.SetFlipbook(smoke, 4, 4, { random_start = true })
 Particles.SetSoft(smoke, 0.5)
 Particles.SetLit(smoke, true)
 Particles.SetRenderMode(casings, "mesh")
-Particles.SetMesh(casings, "assets/models/casing.glb", "Brass")
+Particles.SetMesh(casings, "assets/models/casing.glb::Casing", "Brass")
 ```
 
 Over-life curves (size, colour gradient, drag, rotation speed) are authored in the
