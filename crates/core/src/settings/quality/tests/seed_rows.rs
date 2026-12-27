@@ -1,4 +1,4 @@
-use crate::settings::quality::{Levels, QualityPresets, QualityValues};
+use crate::settings::quality::{GpuOcclusionCulling, Levels, QualityPresets, QualityValues};
 
 /// `(preset, row, why)`: a seeded row allowed three equal levels.
 const FLAT: &[(&str, &str, &str)] = &[];
@@ -78,17 +78,18 @@ fn flat_means_all_three_levels_equal() {
 }
 
 #[test]
-fn every_seeded_preset_ships_the_gpu_cull_off() {
+fn every_seeded_preset_leaves_the_gpu_cull_to_the_engine_and_clusters_off() {
     for preset in &QualityPresets::default().presets {
         let v = &preset.values;
         assert!(
-            !v.gpu_occlusion_culling && !v.gpu_cluster_culling,
-            "{} seeds the GPU cull on",
+            v.gpu_occlusion_culling == GpuOcclusionCulling::Auto && !v.gpu_cluster_culling,
+            "{} seeds the GPU cull another way",
             preset.name
         );
     }
     let engine = QualityValues::default();
-    assert!(!engine.gpu_occlusion_culling && !engine.gpu_cluster_culling);
+    assert_eq!(engine.gpu_occlusion_culling, GpuOcclusionCulling::Auto);
+    assert!(!engine.gpu_cluster_culling);
 }
 
 #[test]

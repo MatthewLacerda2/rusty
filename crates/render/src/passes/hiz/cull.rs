@@ -125,6 +125,24 @@ impl CameraCull {
         self.args[1].buffer()
     }
 
+    /// As a camera's first culled frame: phase one draws everything, and no read is in flight.
+    pub(super) fn start_over(&mut self) {
+        self.forget_reads();
+        self.slots = 0;
+    }
+
+    pub(super) fn finish_reads(&mut self, device: &wgpu::Device) -> Option<Triangles> {
+        let reading = &self.reading;
+        let came = self.counter.finish(device, |words| reading.read(words));
+        let clusters = &mut self.clusters.counter;
+        clusters.finish(device, Counter::first_word);
+        if !came {
+            // One that failed would refuse the next copy.
+            self.forget_reads();
+        }
+        self.counter.triangles
+    }
+
     fn collect_reads(&mut self, device: &wgpu::Device) {
         let reading = &self.reading;
         self.counter.collect(device, |words| reading.read(words));
@@ -173,7 +191,10 @@ impl Renderer {
     ) -> ([Culled; 2], Plan) {
         let cam = &mut view.hiz.cameras[idx];
         let pyramid = view.hiz.pyramid.as_ref().expect("held");
-        cam.collect_reads(&self.device);
+        // Under `Auto` they came at their fixed frame (`plan_cull`).
+        if !self.hiz.chosen {
+            cam.collect_reads(&self.device);
+        }
         self.lap(HOLD_LAP);
         let instances = &solids.draws.instances[..n as usize];
         let tested = pack_bounds(&mut cam.tables, instances, &solids.tested);

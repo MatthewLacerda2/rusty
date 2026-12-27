@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::panic::Location;
 
 /// A map (or any step) that must wait for the recorded commands' submit.
-type AfterSend = Box<dyn FnOnce()>;
+type AfterSend = Box<dyn FnOnce(&wgpu::SubmissionIndex)>;
 
 /// An open command encoder, sent once ([`Commands::send`]; dropping it sends
 /// it too, so a read-back it holds is never left unmapped, except while the
@@ -37,9 +37,9 @@ impl Commands {
             .expect("an open recording has its encoder")
     }
 
-    /// Run `step` once these commands are submitted: a read-back's `map_async`,
+    /// Run `step` with these commands' submit: a read-back's `map_async`,
     /// which wgpu refuses while the copy into its buffer waits unsubmitted.
-    pub(crate) fn after_send(&mut self, step: impl FnOnce() + 'static) {
+    pub(crate) fn after_send(&mut self, step: impl FnOnce(&wgpu::SubmissionIndex) + 'static) {
         self.after.push(Box::new(step));
     }
 
@@ -58,12 +58,12 @@ impl Commands {
         let Some(encoder) = self.encoder.take() else {
             return;
         };
-        self.queue.counted_submit(std::iter::once(encoder.finish()));
+        let sent = self.queue.counted_submit(std::iter::once(encoder.finish()));
         if self.outer.is_none() {
             forget_writes();
         }
         for step in std::mem::take(&mut self.after) {
-            step();
+            step(&sent);
         }
     }
 }

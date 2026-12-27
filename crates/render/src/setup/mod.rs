@@ -280,6 +280,7 @@ impl Renderer {
             retained: Default::default(),
             draw_poses: Default::default(),
             frame_counters: Default::default(),
+            occlusion_cameras: Vec::new(),
             uploads: Default::default(),
             gpu_timer,
             render_texture_ids: Default::default(),

@@ -1530,7 +1530,7 @@ without one, the middle preset):
     "ssr": { … }, "bloom_resolution_divisor": { "low": 4, "medium": 4, "high": 2 },
     "depth_of_field_resolution_divisor": { … }, "motion_blur_samples": { … },
     "volumetric_fog": { "low": { "resolution": 64, "slices": 32 }, … },
-    "ui_blur_divisor": 4, "shadowmask_mode": "Shadowmask", "gpu_occlusion_culling": false,
+    "ui_blur_divisor": 4, "shadowmask_mode": "Shadowmask", "gpu_occlusion_culling": "Auto",
     "gpu_cluster_culling": false,
     "texture_streaming": { "active": true, "budget_mb": 256 },
     "realtime_reflection_probes": { "active": true, "faces_per_frame": 1 } }, … ] }
@@ -1575,30 +1575,30 @@ level, read only in a scene whose Mixed Lighting Mode is `"Shadowmask"`
 not bound yet, when every caster does; the seeded `Low` and `Medium`) or
 `"DistanceShadowmask"` (every caster, within the shadow distance; the seeded `High`).
 `Graphics.SetQualityPreset("High", { shadowmask_mode = "Shadowmask" })` sets it.
-`gpu_occlusion_culling` (#1963, `false` in every seeded preset) is Unity 6's *GPU
-Occlusion* toggle: whether a camera with `use_occlusion_culling` culls the opaque
-meshes its GPU depth pyramid finds hidden ([`Lighting`](Lighting.md), *GPU occlusion
+`gpu_occlusion_culling` (#1963) is Unity 6's *GPU Occlusion* toggle with a third value:
+`"Off"`, `"On"`, or `"Auto"` (every seeded preset), where each camera turns it on while it
+hides enough to pay for itself (*Auto*, there, #3182). It says whether a camera with
+`use_occlusion_culling` culls the opaque meshes its GPU depth pyramid finds hidden ([`Lighting`](Lighting.md), *GPU occlusion
 culling*). `gpu_cluster_culling` (#1968, `false` in every seeded preset) has that cull
 also test a big static mesh's clusters one by one, so the part of it another wall
 hides is not drawn ([`Lighting`](Lighting.md), *GPU occlusion culling*, *Per
 cluster*). They are two switches: the first alone culls whole meshes, the second
-alone does nothing, and both on gives the whole cull. `SetQualityPreset` writes only
+does nothing on a camera the first leaves off, and both on gives the whole cull. `SetQualityPreset` writes only
 the keys it names, so a preset that wants the whole cull names both:
 
 ```lua
-Graphics.SetQualityPreset("High", { gpu_occlusion_culling = true, gpu_cluster_culling = true })
+Graphics.SetQualityPreset("High", { gpu_occlusion_culling = "On", gpu_cluster_culling = true })
 ```
 
-The cull is opt-in, as in Unity, because its own passes can cost more than the draws
-it saves: turn it on for a preset only once it is measured to pay on the project's
-scenes. `make bench-scenes` opens the project read-only and plays with its
+The cull's own passes can cost more than the draws it saves, which is what `"Auto"` weighs;
+name `"On"` or `"Off"` only where a measurement on the project's scenes beats it. `make bench-scenes` opens the project read-only and plays with its
 `"default"` preset (the middle one without it); run it once as it is and once with
-`SET="gpu_occlusion_culling=true gpu_cluster_culling=true"` (`docs/testing.md`, *an
+`SET="gpu_occlusion_culling=On gpu_cluster_culling=true"` (`docs/testing.md`, *an
 override*): each row prints its change against the scene's last run. The cull
 pays where `gpu_ms` and `renderer_ms` drop; `hiz_culled` and `cluster_culled` say
-what it removed. The baked PVS reads neither switch. A project made before the seed went
-`false` holds `true` in its own `project.rusty` (a new project writes its presets in
-full), and keeps it: set both keys to `false` there to get the new default.
+what it removed. The baked PVS reads neither switch. A new project writes its presets in full, so one
+made while the key was `true` or `false` holds that, which no longer loads: write `"Auto"`,
+`"On"` or `"Off"` in its `project.rusty`.
 
 `texture_streaming` is Unity's `QualitySettings.streamingMipmapsActive` and
 `streamingMipmapsMemoryBudget`: whether a material's textures give up mip levels when
