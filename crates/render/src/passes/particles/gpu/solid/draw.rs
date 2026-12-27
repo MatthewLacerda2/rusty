@@ -2,6 +2,7 @@ use super::{slots_buffer, EmitterKey};
 use crate::draw::batch::{DrawBatch, FrameDraws};
 use crate::draw::camera::CameraCtx;
 use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
+use crate::passes::particles::gpu::sort::Sorted;
 use crate::timing::GpuPass;
 use crate::{RenderView, Renderer};
 use rusty_scene::Camera;
@@ -45,16 +46,12 @@ impl Renderer {
     }
 
     /// The slots of the last upload, which is what the particles' buffer holds.
-    fn slots_of(&self, (key, indices): (EmitterKey, u32)) -> Option<(EmitterKey, (u32, u32))> {
+    fn slots_of(&self, (key, indices): (EmitterKey, u32)) -> Option<Sorted> {
         let held = self.particle_renderer.gpu.emitters.get(&key)?;
         Some((key, (held.emitter.info[1].min(held.capacity), indices)))
     }
 
-    fn list_solids(
-        &mut self,
-        encoder: &mut wgpu::CommandEncoder,
-        emitters: &[(EmitterKey, (u32, u32))],
-    ) {
+    fn list_solids(&mut self, encoder: &mut wgpu::CommandEncoder, emitters: &[Sorted]) {
         let gpu = &mut self.particle_renderer.gpu;
         let mut groups = Vec::with_capacity(emitters.len());
         for (key, (slots, indices)) in emitters {

@@ -108,10 +108,9 @@ impl Renderer {
         let (mut tested, mut statics) = (Vec::new(), StaticRuns::default());
         let hiz = self.hiz_culls(cam);
         let mut proxies = self.proxy_frame();
-        let ringed = if outline {
-            outlined(scene, lod)
-        } else {
-            Vec::new()
+        let ringed = match outline {
+            true => outlined(scene, lod),
+            false => Vec::new(),
         };
         let view = ViewCull {
             mask: cam.culling_mask,
@@ -133,10 +132,8 @@ impl Renderer {
             self.camera_solids(scene, (&view, eye, &ringed), out, history.as_deref_mut());
         let solids = opaque.len();
         let mut chips = Debris::default();
-        let mesh_particles = {
-            let lists = (&mut opaque, &mut transparent, &mut chips);
-            self.push_mesh_particles(scene, (cam, frustum), lists)
-        };
+        let lists = (&mut opaque, &mut transparent, &mut chips);
+        let mesh_particles = self.push_mesh_particles(scene, (cam, frustum), lists);
         let also = (&mut joints, &mut proxies);
         let grass = self.grass_draws(scene, (cam, frustum, lod), history.as_deref(), also);
         let debris = opaque.len() > solids || grass.moves || !chips.opaque.is_empty();

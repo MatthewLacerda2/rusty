@@ -16,6 +16,9 @@ use crate::Renderer;
 pub(super) use pipelines::SortPipelines;
 use pipelines::Stage;
 
+/// An emitter's key, its slots and a particle's indices.
+pub(super) type Sorted = ((SceneId, u32), (u32, u32));
+
 /// The shader's `TILE`.
 const TILE: u32 = 256;
 /// Even, so the order ends in `pairs[0]`.
@@ -121,12 +124,12 @@ pub(super) fn no_order(device: &wgpu::Device) -> wgpu::Buffer {
 }
 
 impl Renderer {
-    /// Ahead of the pass that draws them; `emitters` carry their slots and a particle's indices.
+    /// Ahead of the pass that draws them.
     pub(crate) fn sort_particles(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
         camera: &Camera,
-        emitters: &[((SceneId, u32), (u32, u32))],
+        emitters: &[Sorted],
     ) {
         if emitters.is_empty() {
             return;

@@ -69,34 +69,43 @@ impl Renderer {
             drawn += emitter.runtime.particles.len() as u32;
             for p in &emitter.runtime.particles {
                 let model = mesh_particle_matrix(p.position, emitter.size_of(p), p.orientation());
-                let (use_sh, sh) = probe_sh_at(scene, p.position);
-                let object = self.retained.objects.push_transient(ObjectData {
-                    model_matrix: model.to_cols_array(),
-                    use_sh,
-                    sh,
-                    occlusion: probe_occlusion_at(scene, p.position),
-                    ..ObjectData::IDENTITY
-                });
-                let item = DrawItem {
-                    key,
-                    instance: InstanceData {
-                        reflection_probe: self.reflection_probes.probe_for(p.position),
-                        ..InstanceData::of(object)
-                    },
-                    depth: view_depth(p.position, cam.position, cam.forward()),
-                    outline: false,
-                    dust: None,
-                };
-                match glass {
-                    Some(priority) => {
-                        let depth = item.depth;
-                        transparent.push((item, TransparentOrder { priority, depth }));
-                    }
-                    None => opaque.push(item),
-                }
+                let at = (p.position, model.to_cols_array());
+                self.push_placed((scene, cam), (key, glass), at, (opaque, transparent));
             }
         }
         drawn + debris.emitters.values().map(|e| e.live).sum::<u32>()
+    }
+
+    pub(super) fn push_placed(
+        &mut self,
+        (scene, cam): (&Scene, &Camera),
+        (key, glass): (BatchKey, Option<i32>),
+        (at, model_matrix): (Vec3, [f32; 16]),
+        (opaque, transparent): (&mut Vec<DrawItem>, &mut Vec<(DrawItem, TransparentOrder)>),
+    ) {
+        let (use_sh, sh) = probe_sh_at(scene, at);
+        let object = self.retained.objects.push_transient(ObjectData {
+            model_matrix,
+            use_sh,
+            sh,
+            occlusion: probe_occlusion_at(scene, at),
+            ..ObjectData::IDENTITY
+        });
+        let depth = view_depth(at, cam.position, cam.forward());
+        let item = DrawItem {
+            key,
+            instance: InstanceData {
+                reflection_probe: self.reflection_probes.probe_for(at),
+                ..InstanceData::of(object)
+            },
+            depth,
+            outline: false,
+            dust: None,
+        };
+        match glass {
+            Some(priority) => transparent.push((item, TransparentOrder { priority, depth })),
+            None => opaque.push(item),
+        }
     }
 
     fn note_emitter_mesh(&mut self, scene: &Scene, emitter: &ParticleEmitterComponent) {

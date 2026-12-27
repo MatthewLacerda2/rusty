@@ -1,10 +1,8 @@
 use super::{EmitterDraw, EmitterDraws};
-use crate::draw::batch::sort::{view_depth, TransparentOrder};
-use crate::draw::batch::DrawItem;
-use crate::draw::uniforms::{probe_occlusion_at, probe_sh_at};
-use crate::gpu::uniforms::ObjectData;
+use crate::draw::batch::sort::TransparentOrder;
+use crate::draw::batch::{BatchKey, DrawItem};
 use crate::passes::shadows::moves;
-use crate::{Frustum, InstanceData, Renderer};
+use crate::{Frustum, Renderer};
 use rusty_components::ParticleEmitterComponent;
 use rusty_scene::{Camera, Scene};
 
@@ -33,13 +31,7 @@ impl Renderer {
             return;
         };
         let of = (scene.id(), id);
-        let (low, high) = self
-            .gpu_mesh_of(key.mesh)
-            .map_or((glam::Vec3::ZERO, glam::Vec3::ZERO), |m| m.local_aabb);
-        let radius = match moves(&self.surface_shaders, key.pipeline) {
-            true => f32::INFINITY,
-            false => low.abs().max(high.abs()).length(),
-        };
+        let radius = self.solid_radius(&key);
         let sim = &emitter.runtime.gpu;
         let Some(buffers) = self.particle_renderer.gpu.emitters.get(&of) else {
             return;
@@ -48,37 +40,23 @@ impl Renderer {
             return;
         }
         let frame = buffers.emitter.frame;
-        let origin = scene.world.world_position(id);
-        let (use_sh, sh) = probe_sh_at(scene, origin);
-        let object = self.retained.objects.push_transient(ObjectData {
-            model_matrix: frame,
-            use_sh,
-            sh,
-            occlusion: probe_occlusion_at(scene, origin),
-            ..ObjectData::IDENTITY
-        });
         key.emitter = Some(of);
-        let item = DrawItem {
-            key,
-            instance: InstanceData {
-                reflection_probe: self.reflection_probes.probe_for(origin),
-                ..InstanceData::of(object)
-            },
-            depth: view_depth(origin, cam.position, cam.forward()),
-            outline: false,
-            dust: None,
-        };
+        let at = (scene.world.world_position(id), frame);
+        let lists = (&mut debris.opaque, transparent);
+        self.push_placed((scene, cam), (key, glass), at, lists);
         let drawn = EmitterDraw {
             turn: emitter.gpu_turn(),
             live: emitter.live_count() as u32,
         };
         debris.emitters.insert(of, drawn);
-        match glass {
-            Some(priority) => {
-                let depth = item.depth;
-                transparent.push((item, TransparentOrder { priority, depth }));
-            }
-            None => debris.opaque.push(item),
+    }
+
+    /// Of the mesh at size 1, about its origin; infinite where its material moves it further.
+    fn solid_radius(&self, key: &BatchKey) -> f32 {
+        if moves(&self.surface_shaders, key.pipeline) {
+            return f32::INFINITY;
         }
+        let mesh = self.gpu_mesh_of(key.mesh).map(|m| m.local_aabb);
+        mesh.map_or(0.0, |(low, high)| low.abs().max(high.abs()).length())
     }
 }

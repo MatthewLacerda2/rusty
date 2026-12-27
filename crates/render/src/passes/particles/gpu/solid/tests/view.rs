@@ -29,7 +29,8 @@ fn gpu_out_of_view_an_emitter_records_its_step_alone() {
         return;
     };
     let away = Camera::new(Vec3::new(0.0, 0.0, 8.0), 90.0, 0.0);
-    let toward = std::mem::replace(&mut rig.camera, away);
+    let toward = rig.camera.clone();
+    rig.camera = away.clone();
     rig.edit(|e| e.ensure_initialized());
     rig.render();
     let [_, bare] = passes(&rig);
@@ -41,14 +42,12 @@ fn gpu_out_of_view_an_emitter_records_its_step_alone() {
         frames(&mut rig, 4);
         assert_eq!(rig.drawn(), 0, "glass {glass}");
         assert_eq!(passes(&rig), [1, bare], "glass {glass}: the step's pass");
-        std::mem::swap(&mut rig.camera, &mut toward.clone());
-        let away = std::mem::replace(&mut rig.camera, toward.clone());
+        rig.camera = toward.clone();
         frames(&mut rig, 1);
         assert!(rig.drawn() >= 10, "glass {glass}: seen again at once");
         let [compute, render] = passes(&rig);
         assert!(compute > 1 && render > bare, "glass {glass}: it draws");
-        rig.camera = away;
-        rig.camera.yaw = 90.0;
+        rig.camera = away.clone();
         frames(&mut rig, 1);
     }
 }

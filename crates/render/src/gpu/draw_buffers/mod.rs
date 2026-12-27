@@ -77,23 +77,16 @@ impl DrawBuffers {
         let materials = GrowBuffer::new(device, "Material Records", U::STORAGE | U::COPY_SRC);
         let proxies = GrowBuffer::new(device, "Frame Proxy Volumes", U::STORAGE);
         let objects = GrowBuffer::new(device, "Object Records", U::STORAGE | U::COPY_SRC);
-        let init = |label, contents: &[u8], usage| {
+        let init = |label, contents: &[u8]| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some(label),
                 contents,
-                usage,
+                usage: U::STORAGE,
             })
         };
-        let default_bones = init(
-            "Shared Default Bones",
-            bytemuck::bytes_of(&IDENTITY_JOINT),
-            U::STORAGE,
-        );
-        let identity_instance = init(
-            "Identity Instance",
-            bytemuck::bytes_of(&InstanceData::IDENTITY),
-            U::STORAGE,
-        );
+        let (bone, instance) = (&IDENTITY_JOINT, &InstanceData::IDENTITY);
+        let default_bones = init("Shared Default Bones", bytemuck::bytes_of(bone));
+        let identity_instance = init("Identity Instance", bytemuck::bytes_of(instance));
         let bind_group = draw_group(
             device,
             layout,

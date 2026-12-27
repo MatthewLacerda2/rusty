@@ -59,13 +59,11 @@ impl Renderer {
             let Some(gpu_mesh) = self.gpu_mesh_of(batch.key.mesh) else {
                 continue;
             };
-            let emitter = match batch.key.emitter {
-                Some(key) => match self.particle_renderer.gpu.solid_draw(key) {
-                    None => continue,
-                    drawn => drawn,
-                },
-                None => None,
-            };
+            let emitter = batch.key.emitter;
+            let emitter = emitter.map(|key| self.particle_renderer.gpu.solid_draw(key));
+            if emitter.is_some_and(|drawn| drawn.is_none()) {
+                continue;
+            }
             let in_prepass = batch.key.in_prepass();
             if solid_pass.is_prepass() && !in_prepass {
                 continue;
@@ -74,17 +72,12 @@ impl Renderer {
             let facing = batch.key.facing;
             let plain = batch.key.depth_only.then(|| solid_pass.depth_only(facing));
             let depth_only = plain.flatten();
-            let pipeline = (
-                batch.key.pipeline,
-                depth_only.is_some(),
-                in_prepass,
-                blend,
-                facing,
-            );
+            let surface = batch.key.pipeline;
+            let pipeline = (surface, depth_only.is_some(), in_prepass, blend, facing);
             if bound != Some(pipeline) {
                 let pick = depth_only.unwrap_or_else(|| {
                     let shaders = &self.surface_shaders;
-                    shaders.pick(solid_pass, batch.key.pipeline, in_prepass, blend, facing)
+                    shaders.pick(solid_pass, surface, in_prepass, blend, facing)
                 });
                 render_pass.set_pipeline(pick);
                 bound = Some(pipeline);
@@ -95,22 +88,19 @@ impl Renderer {
             render_pass.set_vertex_buffer(0, gpu_mesh.vertex_buffer.slice(..));
             render_pass
                 .set_index_buffer(gpu_mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-            let group = emitter.map_or(group, |(own, _)| own);
+            let (own, args) = emitter.flatten().unzip();
+            let group = own.unwrap_or(group);
             render_pass.set_bind_group(groups::DRAW, group, &offsets);
             if depth_only.is_none() {
-                render_pass.set_bind_group(
-                    groups::MATERIAL,
-                    self.materials.group(batch.key.material),
-                    &[],
-                );
+                let material = self.materials.group(batch.key.material);
+                render_pass.set_bind_group(groups::MATERIAL, material, &[]);
             }
             #[cfg(test)]
             probe::draw(solid_pass, depth_only.is_none());
-            if let Some((_, args)) = emitter {
-                render_pass.draw_indexed_indirect(args, 0);
-                continue;
+            match args {
+                Some(args) => render_pass.draw_indexed_indirect(args, 0),
+                None => Self::issue(render_pass, culled, i, batch),
             }
-            Self::issue(render_pass, culled, i, batch);
         }
     }
 

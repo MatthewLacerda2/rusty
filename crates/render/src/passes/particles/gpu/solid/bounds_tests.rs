@@ -59,8 +59,10 @@ fn what_can_speed_a_particle_up_without_an_end_leaves_the_bounds_unknown() {
 
 #[test]
 fn no_force_exceeds_the_pace() {
-    let mut e = ParticleEmitterComponent::default();
-    e.gravity = Vec3::ZERO;
+    let mut e = ParticleEmitterComponent {
+        gravity: Vec3::ZERO,
+        ..Default::default()
+    };
     e.forces.noise.strength = 2.0;
     e.forces.noise.octaves = 3;
     e.forces.vortex.strength = 3.0;

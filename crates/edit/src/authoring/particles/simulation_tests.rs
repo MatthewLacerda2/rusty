@@ -5,7 +5,7 @@ use crate::authoring::particles::{
 };
 use crate::authoring::{add_component, ComponentKind};
 use rusty_components::particle::EmitterFrame;
-use rusty_components::CollisionResponse;
+use rusty_components::{CollisionResponse, ParticleRenderMode};
 use rusty_test_support::logs;
 use serde_json::{json, Map, Value};
 
