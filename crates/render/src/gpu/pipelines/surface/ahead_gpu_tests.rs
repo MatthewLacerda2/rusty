@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::sync::mpsc::{channel, TryRecvError};
 
+use crate::gpu::pipelines::render_face_tests::{asset, card, frame};
 use crate::Renderer;
+use rusty_components::RenderFace;
 use rusty_shadergen::recipe::{BlockSel, ParamValue, PassKind, ShaderRecipe};
 use rusty_shadergen::{bake_recipe, engine_shader_dir};
 
@@ -53,6 +55,35 @@ fn gpu_a_shader_compiled_ahead_is_not_built_by_its_first_draw() {
     assert_eq!(r.surface_shaders.builds(), 0, "neither compiled in a frame");
     let again = std::iter::once("blue".to_owned());
     assert!((r.surface_shaders.compile_ahead(&r.device, again)).is_none());
+}
+
+/// The few objects of a first-person weapon's camera, which starts from a depth prepass.
+#[test]
+fn gpu_a_warmed_shader_builds_nothing_for_a_camera_of_few_objects() {
+    let Some((mut r, dir)) = renderer("few") else {
+        return;
+    };
+    r.surface_shaders.warm();
+    // The standard's own, which a window warms too.
+    r.prepass_pipeline.twins().for_each(|p| _ = p.get());
+    bake(&dir, "blue");
+    // Or the first frame finds the bake in the write log and compiles it again.
+    r.surface_shaders.refresh();
+    ahead(&mut r, "blue", || ());
+    let faces = [(RenderFace::Front, 1.0), (RenderFace::Front, -1.0)];
+    for (face, x) in faces.into_iter().chain([(RenderFace::Both, 1.0)]) {
+        let (mut scene, cam) = card(face, true, false);
+        let id = scene.world.find_by_name("Card").expect("the card");
+        scene.world.transform_mut(id).unwrap().scale.x = x;
+        // The standard shader's pipelines, and the frame's own.
+        let plain = frame(&mut r, &scene, &cam);
+        asset(&mut scene, id).shader = Some("blue".into());
+        let blue = frame(&mut r, &scene, &cam);
+        assert!(plain != blue, "control: {face:?} {x} draws the shader");
+        let c = r.frame_counters;
+        assert_eq!(c.primed_passes, u32::from(r.priming_recommended));
+        assert_eq!(c.ops.pipelines_built, 0, "{face:?} {x}");
+    }
 }
 
 /// A second load replaces the first in a frame, which waits for one build, not the list.

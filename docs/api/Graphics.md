@@ -1525,9 +1525,9 @@ prepass and the upsample scales with the divisor. The frame stats report it
 (`ssao_samples`, the prepass inside `draw_calls` / `triangles`, and GPU time as
 `depth_prepass`, `ssao` and `ssao_blur`; see `Debug`). `SetSsaoActive(false)` —
 or intensity `0` — skips the occlusion, blur and upsample, and the prepass unless
-something else still needs it: SSIL, or a camera the GPU culls where depth priming
-runs, which then draws only its late set (`Lighting.md`, *GPU
-occlusion culling*).
+something else still needs it: SSIL or the surface cache, or, where depth priming runs,
+a camera the GPU culls, which then draws only its late set, or one that draws fewer
+than 32 opaque instances (`Lighting.md`, *GPU occlusion culling*).
 
 ### Quality presets
 

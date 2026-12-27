@@ -50,6 +50,8 @@ fn gpu_each_quality_traces_what_it_promises() {
     });
     assert_eq!(cost(&mut r, &mut view, &custom, "Low").0, 48 * 32 * 32);
 
+    // Or so few objects would have a prepass with no SSAO too.
+    r.depth_priming = false;
     let (lit, lit_draws) = cost(&mut r, &mut view, &on, "High");
     let (unlit, unlit_draws) = cost(&mut r, &mut view, &off, "High");
     assert!(lit > 0);
