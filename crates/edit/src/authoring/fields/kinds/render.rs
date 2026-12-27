@@ -27,6 +27,7 @@ inspect! {
     MeshComponent => mesh, mesh_mut, &[
         ro!("primitive_type", MESH),
         ro!("asset_ref", MESH),
+        ro!("offset_scale", MESH),
         unheld!(
             "rehydration holds it (mesh::hold_subdivisions), with the grid it builds",
             with!("subdivisions", |m, n: u32| mesh::set_subdivisions(m, n)?)
