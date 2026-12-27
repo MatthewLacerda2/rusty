@@ -127,6 +127,9 @@ impl EmitterBuffers {
         let step = (!dts.is_empty() && extent > 0).then_some(extent);
         if step.is_some() {
             emitter.shift = pending.extend(0.0).to_array();
+        }
+        // None to shift.
+        if step.is_some() || extent == 0 {
             self.moved = sim.moved();
         }
         self.done = Some((goal, sim.time()));

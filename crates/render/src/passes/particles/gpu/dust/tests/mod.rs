@@ -2,7 +2,9 @@
 //! round the ball, so each step of `amount` cuts another slice.
 
 mod births;
+mod glass;
 mod life;
+mod shift;
 mod skinned;
 
 use std::cell::RefCell;

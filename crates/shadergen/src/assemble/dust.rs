@@ -32,7 +32,7 @@ pub fn kept(instances: &[Instance], color: String) -> (String, String) {
         return (String::new(), color);
     }
     let lines = format!(
-        "let authored = {color};\n        cut_color = vec4<f32>(authored, base_color.a);\n        "
+        "let authored = {color};\n        cut_color = transparent::straight(authored, base_color.a, env_brdf);\n        "
     );
     (lines, "authored".to_owned())
 }

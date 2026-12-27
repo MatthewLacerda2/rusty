@@ -1,7 +1,7 @@
 //! The ring and the last amount through what a particle meets.
 
 use super::{dust, rig};
-use rusty_components::particle::{EmitShape, ParticleSimulation, SimulationSpace};
+use rusty_components::particle::{EmitShape, ParticleSimulation};
 use rusty_core::curve::Range;
 
 #[test]
@@ -102,33 +102,4 @@ fn gpu_a_cpu_emitter_and_an_undissolved_shape_shed_nothing() {
     r.frame(0.0);
     r.frame(1.0);
     assert_eq!(r.count(), 0);
-}
-
-#[test]
-fn gpu_an_origin_shift_and_a_local_emitter_keep_flakes_on_the_body() {
-    for space in [SimulationSpace::World, SimulationSpace::Local] {
-        let mut e = dust(1.0);
-        e.simulation_space = space;
-        let Some(mut r) = rig("shift", e) else {
-            return;
-        };
-        r.frame(0.0);
-        r.frame(0.4);
-        let by = r.scene.borrow_mut().shift_origin(glam::IVec3::new(1, 0, 0));
-        r.camera.position += by;
-        // No tick since the shift: these births meet particles yet to take it.
-        super::dissolve(&r.scene, r.ball, &r.look, 0.8);
-        r.render();
-        r.frame(0.8);
-        let key = (r.scene.borrow().id(), r.ball);
-        let frame = r.r.particle_renderer.gpu.emitters[&key].emitter.frame;
-        let frame = glam::Mat4::from_cols_array(&frame);
-        let flakes = r.living();
-        assert!(flakes.len() > 500, "{space:?}: {}", flakes.len());
-        for p in flakes {
-            let at = frame.transform_point3(p.position.into()) - by;
-            // A float's step at the shift's 1 km or so.
-            assert!((at.length() - 1.0).abs() < 0.05, "{space:?}: {at}, by {by}");
-        }
-    }
 }

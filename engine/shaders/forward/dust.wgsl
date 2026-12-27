@@ -57,8 +57,8 @@ fn pixel_size(world: vec3<f32>) -> f32 {
     return 2.0 * abs(w) / max(up * dust.band.w, 1e-6);
 }
 
-// `normal` is a unit, on the side seen; `color` the lit surface's before the fog, which the flake
-// takes as it is drawn.
+// `normal` is a unit, on the side seen; `color` the lit surface's, not multiplied by its alpha
+// and before the fog: the flake takes both as it is drawn.
 fn spawn(world: vec3<f32>, normal: vec3<f32>, color: vec4<f32>, pixel: vec2<f32>) {
     let cell = vec2<u32>(pixel);
     var state = scrambled(cell.x + scrambled(cell.y + scrambled(dust.info.z)));

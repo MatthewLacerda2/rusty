@@ -142,7 +142,8 @@ Material.SetShaderParam(enemy, "dissolve.amount", t)
   about `1 / sqrt(density)` covers what was cut. It keeps that size in the world.
 - **`speed`** is along the surface's normal, in world units, and `spread` as for `Mesh`.
   `color` multiplies the surface's colour. Leave `SetLit` off: the colour is lit already.
-  A `Transparent` surface's particles take its alpha. `direction` and `emit_from` do nothing.
+  A `Transparent` surface's particles take its opacity and add the light it did: give the
+  emitter the surface's own `blend`, `"Alpha"` or `"Additive"`. `direction` and `emit_from` do nothing.
 - **Only while it is seen.** The screen's base camera spawns them, in the first view a
   frame draws; what is off screen, behind something opaque, or cut with no frame drawn
   makes none. The whole does not depend on the frame rate.
