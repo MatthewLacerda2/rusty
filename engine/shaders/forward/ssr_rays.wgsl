@@ -21,9 +21,10 @@ fn view_depth(world: vec3<f32>) -> f32 {
 }
 
 // The *Mixed* ray traced from the surface at `world`, bilinear over its texels: rgb radiance,
-// a its share. 0 on the one-layer stand-in, so `RayMarching` reads nothing.
+// a its share. 0 on the one-layer stand-in, so `RayMarching` reads nothing, and on the surface
+// cache's two, which an opaque pass binds.
 fn traced_ray(world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>) -> vec4<f32> {
-    if (textureNumLayers(t_ssr_rays) < 2u) {
+    if (textureNumLayers(t_ssr_rays) <= u32(BOUNDED)) {
         return vec4<f32>(0.0);
     }
     let rays = vec2<i32>(textureDimensions(t_ssr_rays));

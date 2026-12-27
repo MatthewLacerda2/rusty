@@ -12,13 +12,13 @@ use crate::gpu::shaders::ShaderRegistry;
 use crate::postfx::{PfxTarget, PostFx, HDR_FORMAT};
 use crate::timing::{GpuPass, GpuTimer};
 
-const TWO: [Option<wgpu::ColorTargetState>; 2] = {
+const TARGETS: [Option<wgpu::ColorTargetState>; 3] = {
     const HDR: Option<wgpu::ColorTargetState> = Some(wgpu::ColorTargetState {
         format: HDR_FORMAT,
         blend: None,
         write_mask: wgpu::ColorWrites::ALL,
     });
-    [HDR, HDR]
+    [HDR, HDR, HDR]
 };
 
 pub(super) struct ScreenPasses {
@@ -38,7 +38,7 @@ impl ScreenPasses {
         let d2 = wgpu::TextureViewDimension::D2;
         let filtered = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("Surface Cache Filter Layout"),
-            entries: &[texture_entry(0, d2), texture_entry(1, d2)],
+            entries: &[0, 1, 2].map(|b| texture_entry(b, d2)),
         });
         let gather = registry.load(device, "surface_cache/gather.wgsl", "Surface Cache Gather");
         let filter = registry.load(device, "surface_cache/filter.wgsl", "Surface Cache Filter");
@@ -53,14 +53,14 @@ impl ScreenPasses {
                     vs: "vs_fullscreen",
                     fs,
                 };
-                pass.colour(device, &TWO[..targets])
+                pass.colour(device, &TARGETS[..targets])
             })
         };
         let filter = (&filter, &filtered);
         Self {
-            gather: pipeline("Surface Cache Gather", (&gather, shown), "fs_gather", 2),
-            blur: pipeline("Surface Cache Blur", filter, "fs_blur", 1),
-            enlarge: pipeline("Surface Cache Enlarge", filter, "fs_enlarge", 1),
+            gather: pipeline("Surface Cache Gather", (&gather, shown), "fs_gather", 3),
+            blur: pipeline("Surface Cache Blur", filter, "fs_blur", 2),
+            enlarge: pipeline("Surface Cache Enlarge", filter, "fs_enlarge", 2),
             filtered,
         }
     }
@@ -83,9 +83,12 @@ pub(super) fn layout(
 }
 
 pub(super) struct Screen {
-    gathered: [PfxTarget; 2],
-    blurred: PfxTarget,
-    pub(super) full: PfxTarget,
+    /// `gather.wgsl`'s `Gathered`, in order.
+    gathered: [PfxTarget; 3],
+    /// `filter.wgsl`'s `Filtered`, as `full`'s layers are.
+    blurred: [PfxTarget; 2],
+    pub(super) full: wgpu::Texture,
+    pub(super) layers: [wgpu::TextureView; 2],
     /// `full`, as the forward pass's slot binds it.
     pub(super) read: wgpu::TextureView,
     blur: wgpu::BindGroup,
@@ -104,42 +107,58 @@ impl Screen {
             let (w, h) = (w.div_ceil(by), h.div_ceil(by));
             PostFx::target(device, w, h, label, HDR_FORMAT)
         };
-        let gathered =
-            ["Surface Cache Light", "Surface Cache Surface"].map(|label| make(label, divisor));
-        let blurred = make("Surface Cache Blurred", divisor);
-        let full = make("Surface Cache Full", 1);
-        let read = full.texture.create_view(&wgpu::TextureViewDescriptor {
+        let gathered = [
+            "Surface Cache Light",
+            "Surface Cache Surface",
+            "Surface Cache Leaning",
+        ]
+        .map(|label| make(label, divisor));
+        let blurred = ["Surface Cache Blurred", "Surface Cache Leaning Blurred"]
+            .map(|label| make(label, divisor));
+        let full = full(device, (w, h));
+        let layers = [0, 1].map(|base_array_layer| {
+            full.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2),
+                base_array_layer,
+                array_layer_count: Some(1),
+                ..Default::default()
+            })
+        });
+        let read = full.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
             ..Default::default()
         });
-        let group = |label, light: &PfxTarget| {
+        let group = |label, light: &PfxTarget, leaning: &PfxTarget| {
             device.counted_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some(label),
                 layout: &passes.filtered,
                 entries: &[
                     entry(0, wgpu::BindingResource::TextureView(&light.view)),
                     entry(1, wgpu::BindingResource::TextureView(&gathered[1].view)),
+                    entry(2, wgpu::BindingResource::TextureView(&leaning.view)),
                 ],
             })
         };
         Self {
-            blur: group("Surface Cache Blur", &gathered[0]),
-            enlarge: group("Surface Cache Enlarge", &blurred),
+            blur: group("Surface Cache Blur", &gathered[0], &gathered[2]),
+            enlarge: group("Surface Cache Enlarge", &blurred[0], &blurred[1]),
             gathered,
             blurred,
             full,
+            layers,
             read,
         }
     }
 
     pub(super) fn bytes(&self) -> u64 {
-        let [light, surface] = &self.gathered;
-        let texels = |t: &PfxTarget| {
-            let size = t.texture.size();
-            u64::from(size.width) * u64::from(size.height)
+        let texels = |t: &wgpu::Texture| {
+            let size = t.size();
+            let layer = u64::from(size.width) * u64::from(size.height);
+            layer * u64::from(size.depth_or_array_layers)
         };
-        let all = [light, surface, &self.blurred, &self.full];
-        all.map(texels).iter().sum::<u64>() * 8
+        let parts = self.gathered.iter().chain(&self.blurred);
+        let parts = parts.map(|t| texels(&t.texture)).sum::<u64>();
+        (parts + texels(&self.full)) * 8
     }
 
     /// `frame` and `shown`: `cache.wgsl`'s group, and the entries and the patches.
@@ -150,9 +169,8 @@ impl Screen {
         [frame, shown]: [&wgpu::BindGroup; 2],
         timer: &GpuTimer,
     ) {
-        let [light, surface] = &self.gathered;
-        let mut draw = |pipeline: &LazyPipeline, own, targets: &[&PfxTarget]| {
-            let targets: Vec<_> = targets.iter().map(|t| attachment(&t.view)).collect();
+        let mut draw = |pipeline: &LazyPipeline, own, targets: &[&wgpu::TextureView]| {
+            let targets: Vec<_> = targets.iter().map(|t| attachment(t)).collect();
             let mut pass = encoder.counted_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("Surface Cache Screen"),
                 color_attachments: &targets,
@@ -166,10 +184,36 @@ impl Screen {
             pass.set_bind_group(OWN, own, &[]);
             pass.draw(0..3, 0..1);
         };
-        draw(&passes.gather, shown, &[light, surface]);
-        draw(&passes.blur, &self.blur, &[&self.blurred]);
-        draw(&passes.enlarge, &self.enlarge, &[&self.full]);
+        draw(
+            &passes.gather,
+            shown,
+            &self.gathered.each_ref().map(|t| &t.view),
+        );
+        draw(
+            &passes.blur,
+            &self.blur,
+            &self.blurred.each_ref().map(|t| &t.view),
+        );
+        draw(&passes.enlarge, &self.enlarge, &self.layers.each_ref());
     }
+}
+
+fn full(device: &wgpu::Device, (width, height): (u32, u32)) -> wgpu::Texture {
+    use wgpu::TextureUsages as U;
+    device.counted_texture(&wgpu::TextureDescriptor {
+        label: Some("Surface Cache Full"),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 2,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: HDR_FORMAT,
+        usage: U::RENDER_ATTACHMENT | U::TEXTURE_BINDING | U::COPY_SRC,
+        view_formats: &[],
+    })
 }
 
 fn attachment(view: &wgpu::TextureView) -> Option<wgpu::RenderPassColorAttachment<'_>> {

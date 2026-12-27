@@ -24,6 +24,8 @@ pub(crate) struct RayPipeline<P = wgpu::RenderPipeline> {
 
 pub(crate) type RayCompute = RayPipeline<wgpu::ComputePipeline>;
 
+/// Composed on first use, under these defines beside the path's.
+type Defined = (&'static str, &'static [&'static str]);
 type Shader<'a> = (&'static str, &'a wgpu::ShaderModule);
 type Make<P> = fn(&wgpu::Device, Shader, &wgpu::PipelineLayout) -> P;
 
@@ -35,6 +37,15 @@ impl RayPipeline {
         groups: [&wgpu::BindGroupLayout; 3],
     ) -> Self {
         Self::made(device, shader, groups, fragment)
+    }
+
+    /// A variant of a file already loaded, which few frames draw.
+    pub(crate) fn defined(
+        device: &wgpu::Device,
+        shader: Defined,
+        groups: [&wgpu::BindGroupLayout; 3],
+    ) -> Self {
+        Self::lazy(device, (shader, None), groups, fragment)
     }
 }
 
@@ -56,21 +67,32 @@ impl<P: 'static> RayPipeline<P> {
         groups: [&wgpu::BindGroupLayout; 3],
         make: Make<P>,
     ) -> Self {
+        Self::lazy(device, ((file, &[]), Some(module)), groups, make)
+    }
+
+    /// `module`: the best path's.
+    fn lazy(
+        device: &wgpu::Device,
+        ((file, defines), module): (Defined, Option<&wgpu::ShaderModule>),
+        groups: [&wgpu::BindGroupLayout; 3],
+        make: Make<P>,
+    ) -> Self {
         let best = Path::best(device);
-        let at = |path, module: Option<wgpu::ShaderModule>| {
+        let at = |path: Path, module: Option<wgpu::ShaderModule>| {
             let groups = groups.map(Clone::clone);
             LazyPipeline::new(device, move |device| {
-                let walk = || {
+                let composed = || {
                     let mut registry = ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
-                    registry.load(device, file, file)
+                    let defines = [path.defines(), defines].concat();
+                    registry.load_with(device, (file, file), &defines)
                 };
-                let module = module.clone().unwrap_or_else(walk);
+                let module = module.clone().unwrap_or_else(composed);
                 let layout = pipeline_layout(device, file, &groups, path);
                 make(device, (file, &module), &layout)
             })
         };
         Self {
-            best: (best, at(best, Some(module.clone()))),
+            best: (best, at(best, module.cloned())),
             walk: at(Path::Shader, None),
         }
     }

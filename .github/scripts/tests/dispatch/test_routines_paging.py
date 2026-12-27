@@ -35,6 +35,8 @@ class Pages:
 
     def __call__(self, arguments: dict):
         self.calls.append(arguments)
+        if len(self.calls) > 200:  # a reading that never stops fails here, not by filling the memory
+            raise AssertionError("the listing was asked for over 200 pages")
         return self.answers[arguments.get("cursor")]
 
 
@@ -62,11 +64,11 @@ class Paging(unittest.TestCase):
         with self.assertRaises(remote.RemoteError):
             launch.routines(api)
 
-    def test_a_cursor_that_never_ends_raises_naming_the_bound(self):
+    def test_a_cursor_seen_before_raises(self):
         api = Pages((200, page(["rusty #1 x"], cursor="same")), (200, page(["rusty #2 x"], cursor="same")))
-        with self.assertRaisesRegex(remote.RemoteError, str(launch.MAX_PAGES)):
+        with self.assertRaisesRegex(remote.RemoteError, "twice"):
             launch.routines(api)
-        self.assertEqual(len(api.calls), launch.MAX_PAGES)
+        self.assertEqual(len(api.calls), 2)
 
 
 class LaterPages(unittest.TestCase):

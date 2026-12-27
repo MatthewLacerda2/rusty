@@ -11,6 +11,7 @@ use crate::gpu::kept::Kept;
 use crate::gpu::ops::CountedDevice as _;
 use crate::motion::HistoryKey;
 use crate::passes::hiz::counters::Counter;
+use crate::RenderView;
 
 /// Mirrors `Patch` in `surface_cache/patch.wgsl`.
 #[repr(C)]
@@ -90,6 +91,13 @@ pub(crate) struct SurfaceCache {
     /// Set as a frame begins, taken by the base camera's opaque stage.
     pub(super) due: Option<Plan>,
     pub(super) lit: bool,
+}
+
+/// `reflect.wgsl`'s order.
+pub(crate) type HitLight = [wgpu::Buffer; 5];
+
+pub(crate) fn hit_light(view: &RenderView) -> Option<HitLight> {
+    view.post_fx.targets.get::<SurfaceCache>()?.hit_light()
 }
 
 fn buffer(device: &wgpu::Device, label: &str, size: u64) -> wgpu::Buffer {
@@ -228,7 +236,7 @@ impl SurfaceCache {
         let (entries, landed) = (&self.entries, &self.landed);
         self.light.get(self.lamps.buffers(), || {
             let [lamps, cells] = &self.lamps.buffers();
-            let all = [patches, before, entries, landed, lamps, cells];
+            let all = [patches, landed, before, entries, lamps, cells];
             group(device, "Surface Cache Light", &passes.light, &all)
         })
     }
@@ -251,6 +259,13 @@ impl SurfaceCache {
         own.iter().map(|b| b.size()).sum::<u64>() + lamps + sized + next
     }
 
+    fn hit_light(&self) -> Option<HitLight> {
+        let ran = self.frame > 0 && self.due.is_none();
+        let [lamps, cells] = self.lamps.buffers();
+        let (patches, entries) = (self.patches.clone(), self.entries.clone());
+        ran.then(|| [patches, entries, lamps, cells, self.uniform.clone()])
+    }
+
     pub(crate) fn read(&self) -> Option<&wgpu::TextureView> {
         let sized = self.sized.value().filter(|_| self.lit);
         sized.map(|s| &s.screen.read)
@@ -258,6 +273,6 @@ impl SurfaceCache {
 
     pub(crate) fn full(&self) -> Option<&wgpu::TextureView> {
         let sized = self.sized.value().filter(|_| self.lit);
-        sized.map(|s| &s.screen.full.view)
+        sized.map(|s| &s.screen.layers[0])
     }
 }

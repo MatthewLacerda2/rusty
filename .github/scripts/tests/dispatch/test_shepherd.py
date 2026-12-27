@@ -21,6 +21,7 @@ from unittest import mock
 from dispatch import routine, running, shepherd
 from merging.verdict import reviewed, standing
 from tests import load
+from tests.dispatch.coder_fakes import newest_first
 
 cli = load("shepherd.py", "shepherd_cli")
 NOW = datetime(2026, 11, 23, 12, 0, tzinfo=timezone.utc)
@@ -54,7 +55,7 @@ class Fake:
 
     def call(self, arguments: dict):
         self.calls.append(arguments)
-        return (200, self.routines) if arguments["action"] == "list" else (201, {"id": "trig_1"})
+        return (200, newest_first(self.routines)) if arguments["action"] == "list" else (201, {"id": "trig_1"})
 
     def run(self, *argv: str, send=None) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()

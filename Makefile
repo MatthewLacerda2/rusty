@@ -504,8 +504,8 @@ rebriefs: ## Briefs per issue, re-briefs by Round and, in a window, by PR size. 
 model-report: ## Review outcomes by model and kind label, and the checkpoint that tightens the picker. ARGS="--since 2026-12-01"
 	@python3 .github/scripts/model-report.py $(ARGS)
 
-# Reads the run log of every coder routine the routines API still lists (its 20
-# newest) and keeps the numbers in .git/coder-cost.json. Needs the claude.ai login.
+# Reads the run log of every coder routine listed since the newest session already
+# measured and keeps the numbers in .git/coder-cost.json. Needs the claude.ai login.
 coder-cost: ## What coder sessions cost: sandbox, reading, gates and the rest, first briefs vs rounds
 	@python3 .github/scripts/coder-cost.py
 

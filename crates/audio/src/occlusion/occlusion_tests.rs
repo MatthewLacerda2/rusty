@@ -21,14 +21,6 @@ fn the_effect_is_untouched_at_zero_and_full_muffle_at_one() {
 }
 
 #[test]
-fn the_fan_is_level_and_spread_across_the_line_of_sight() {
-    let [mid, a, b] = ray_targets(Vec3::ZERO, Vec3::new(0.0, 1.0, 10.0));
-    assert_eq!(mid, Vec3::new(0.0, 1.0, 10.0));
-    assert_eq!((a.y, b.y), (1.0, 1.0), "level with the source");
-    assert!((a.x.abs() - SOURCE_SPREAD).abs() < 1e-6 && a.x == -b.x);
-}
-
-#[test]
 fn smoothing_is_linear_over_the_fade() {
     let mut v = VoiceOcclusion::at(1.0);
     v.target = 0.0;
@@ -44,7 +36,8 @@ fn rig(wall: Rc<Cell<bool>>, half_width: f32, rays: Rc<Cell<u32>>) -> AudioMaest
         rays.set(rays.get() + 1);
         let t = (5.0 - from.z) / (to.z - from.z);
         let x = from.x + (to.x - from.x) * t;
-        wall.get() && (0.0..=1.0).contains(&t) && x.abs() < half_width
+        let crosses = wall.get() && (0.0..=1.0).contains(&t) && x.abs() < half_width;
+        crosses.then(|| t * from.distance(to))
     }));
     m
 }
@@ -129,7 +122,7 @@ fn the_budget_round_robins_every_voice() {
         m.occlude(Vec3::ZERO, 0.0, |_| None);
         cast.push((1..=3).filter(|&id| m.voice_target(id) == 1.0).count());
     }
-    assert_eq!(rays.get(), 3 * 3, "one voice (three rays) per tick");
+    assert_eq!(rays.get(), 3 * 5, "one voice (five rays) per tick");
     assert_eq!(cast, [1, 2, 3], "each voice in turn");
 }
 

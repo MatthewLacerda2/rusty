@@ -76,7 +76,30 @@ fn reaches(lamp: Lamp, p: vec3<f32>, n: vec3<f32>) -> bool {
     return reach <= 0.0 || !trace_any(from_p, to / far, reach);
 }
 
-// E / pi at `p`. `paged`: a lamp baked into its page is left out.
+// `paged`: a lamp baked into the surface's page is left out.
+fn counts(lamp: Lamp, paged: bool) -> bool {
+    return lamp.radius <= 0.0 && !(paged && lamp.light.baked > 0.5);
+}
+
+// E / pi at `p` of every lamp listed there (`lamps::LISTED` at most), a shadow ray each: where a
+// pick would show as a dot.
+fn every_lamps_light(p: vec3<f32>, n: vec3<f32>, paged: bool) -> vec3<f32> {
+    let list = list_at(p);
+    var light = vec3<f32>(0.0);
+    for (var i = list.x; i < list.y; i++) {
+        let lamp = lamps[lamp_cells.lists[i]];
+        if (!counts(lamp, paged)) {
+            continue;
+        }
+        let c = sent(lamp, p, n);
+        if (any(c > vec3<f32>(0.0)) && reaches(lamp, p, n)) {
+            light += c;
+        }
+    }
+    return light;
+}
+
+// `every_lamps_light` by a few of them, picked.
 fn lamp_light(p: vec3<f32>, n: vec3<f32>, paged: bool, ray: vec2<u32>) -> vec3<f32> {
     let list = list_at(p);
     // Each pick a race the brighter win more often, by lamp: one gone changes no other's.
@@ -87,7 +110,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, paged: bool, ray: vec2<u32>) -> vec3<f
     for (var i = list.x; i < list.y; i++) {
         let index = lamp_cells.lists[i];
         let lamp = lamps[index];
-        if (lamp.radius > 0.0 || (paged && lamp.light.baked > 0.5)) {
+        if (!counts(lamp, paged)) {
             continue;
         }
         let c = sent(lamp, p, n);

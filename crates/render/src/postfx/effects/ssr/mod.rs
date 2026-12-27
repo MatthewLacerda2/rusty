@@ -102,12 +102,14 @@ pub(crate) fn run(
             let accumulate = vc.ssr.algorithm == SsrAlgorithm::PbrAccumulation;
             SsrParams::new(at, m, vc.ssr.min_smoothness, accumulate)
         });
+    let light = super::surface_cache::hit_light(view);
     let rays = ray_frame(post, graphics, full)
         .zip(groups)
         .map(|(params, (tree, shade))| Rays {
             tree,
             shade,
             params,
+            light,
         });
     let gpu = (&r.device, &r.queue);
     view.post_fx.run_ssr(

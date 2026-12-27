@@ -81,7 +81,8 @@ a just-filed issue. A listing that cannot be read leaves those coders *unknown*.
 A stalled coder (draft, no newer brief, no open blocker) counts until the orchestrator deals
 with it, which is the right pressure; the refusal names every counted routine
 and when it fired, and `--over-limit` launches anyway. The routines listing reads
-every page, so a coder is seen however many newer routines the account holds.
+back [`launch.HORIZON`] (`launch.routines`), so a coder is seen however many newer
+routines the account holds, and one made longer ago than that is no longer counted.
 
 A re-brief is not one more coder: the issue being launched is left out of
 the count, so its own earlier routine never blocks it.

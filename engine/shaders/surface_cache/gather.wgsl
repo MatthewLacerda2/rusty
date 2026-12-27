@@ -6,7 +6,7 @@
 #import lighting::screen_space::{load_depth, view_depth, world_at}
 #import surface_cache::cache::{cache, HALF_MOST, t_depth, view}
 #import surface_cache::fit::{fits, level, open_to}
-#import surface_cache::patch::{alive, belongs, CHAIN, Patch, shown, trust}
+#import surface_cache::patch::{alive, belongs, CHAIN, luma_bands, Patch, shown, trust}
 #import surface_cache::rings::{cell_size, entry_of, Key, NONE, OFF_SURFACE, ring_at, share_of, SIDES}
 #import surface_cache::steady::steady_normal
 
@@ -18,12 +18,14 @@ const SIDE_FLOOR: f32 = 0.1;
 // Of the weight found: a surface wholly patched is past 1, whatever its place in a cell.
 const COVERED: f32 = 8.0;
 
-// Mirrored by `filter.wgsl`'s `t_light` and `t_surface`.
+// Mirrored by `filter.wgsl`'s `t_light`, `t_surface` and `t_leaning`.
 struct Gathered {
     // rgb: E / pi times a, a: the share of the indirect light it stands for.
     @location(0) light: vec4<f32>,
     // xyz: the normal, zero at a crease, w: the view depth, 0 where there is no surface.
     @location(1) surface: vec4<f32>,
+    // `patch::luma_bands` times `light`'s a.
+    @location(2) leaning: vec4<f32>,
 };
 
 @vertex
@@ -34,6 +36,7 @@ fn vs_fullscreen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> 
 struct Sum {
     // Times the weight, which leans to the patches on the surface itself.
     light: vec3<f32>,
+    leaning: vec4<f32>,
     weight: f32,
     // Of the patches found, then of how far each is to be trusted.
     found: f32,
@@ -71,6 +74,7 @@ fn gather_side(sum: ptr<function, Sum>, ring: u32, side: u32, share: f32, at: ve
             let trusted = w * trust(p);
             let own = trusted * select(level(p, at, n), 1.0, thin);
             (*sum).light += shown(p, facing) * own;
+            (*sum).leaning += luma_bands(p) * own;
             (*sum).weight += own;
             (*sum).found += w;
             (*sum).trusted += trusted;
@@ -83,7 +87,7 @@ fn fs_gather(@builtin(position) frag: vec4<f32>) -> Gathered {
     let px = vec2<i32>(frag.xy) * i32(cache.screen.y);
     let d = load_depth(t_depth, px);
     if (depth::is_sky(d)) {
-        return Gathered(vec4<f32>(0.0), vec4<f32>(0.0));
+        return Gathered(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0));
     }
     let v = view();
     let world = world_at(t_depth, v, px, d);
@@ -97,10 +101,11 @@ fn fs_gather(@builtin(position) frag: vec4<f32>) -> Gathered {
     }
     let at = world - cache.origin.xyz;
     var light = vec3<f32>(0.0);
+    var leans = vec4<f32>(0.0);
     // What the rings so far leave to the next: a band, a hole, a patch too new to trust.
     var left = 1.0;
     for (var ring = ring_at(at); ring < cache.rings && left > SPENT; ring++) {
-        var sum = Sum(vec3<f32>(0.0), 0.0, 0.0, 0.0);
+        var sum = Sum(vec3<f32>(0.0), vec4<f32>(0.0), 0.0, 0.0, 0.0);
         for (var axis = 0u; axis < 3u; axis++) {
             let share = n[axis] * n[axis] - SIDE_FLOOR;
             if (share > 0.0) {
@@ -110,7 +115,8 @@ fn fs_gather(@builtin(position) frag: vec4<f32>) -> Gathered {
         let old = sum.trusted / max(sum.found, 1e-6);
         let own = left * share_of(ring, at) * saturate(sum.found * COVERED) * old;
         light += min(sum.light / max(sum.weight, 1e-9), vec3<f32>(HALF_MOST)) * own;
+        leans += clamp(sum.leaning / max(sum.weight, 1e-9), vec4<f32>(-HALF_MOST), vec4<f32>(HALF_MOST)) * own;
         left -= own;
     }
-    return Gathered(vec4<f32>(light, 1.0 - left), surface);
+    return Gathered(vec4<f32>(light, 1.0 - left), surface, leans);
 }

@@ -445,7 +445,7 @@ directional, point and spot lights and from surfaces' own glow. The
 **What it lights.** On an **opaque** surface with **no lightmap** its light takes the place of the
 light probes' or the ambient's, under SSAO as they are, scaled by `intensity`. A lightmapped
 surface keeps its page and draws as before. Metals take none, reflections stay the probes' and
-SSR's, and translucents, particles, fog, an overlay camera (a viewmodel)
+SSR's, whose *Mixed* rays light what they hit by the cache (*Screen-space reflections*), and translucents, particles, fog, an overlay camera (a viewmodel)
 and a render texture's camera keep the probes or the ambient. A streamed piece's **stand-in** is lit as
 the piece is, so the light stays through their cross-fade; where the two lie apart, what the piece
 uncovers starts from the ambient, as any surface that comes into view. A room or a shaded pavement the sky's rays barely reach is
@@ -510,8 +510,10 @@ patch's rays meet it.
 At half resolution (the level's) each pixel then gathers the patches around it, which is blurred and brought up to
 full size, each surface keeping its own light up to the edge where it meets another; one too thin to
 hold a half-resolution pixel takes what is nearest in depth, and among parts packed as close as pipes or seats
-far off, the light of whatever there faces the camera. The light follows the geometry's
-normal, not a normal map's. **It falls back to the probes or the ambient, never to black**, where no
+far off, the light of whatever there faces the camera. **The light follows a normal map** (and
+a detail map's or a decal's bend), as a directional lightmap's does: the cache keeps which way it mostly comes from,
+and the relief that leans to it is brighter, up to twice, the rest dimmer. A surface with none, and SSIL's part, take the
+geometry's normal. **It falls back to the probes or the ambient, never to black**, where no
 patch is held yet: on the first frame, after a cut, a resize or a turn, settling over the next ten or
 so frames, and past the last ring. A patch missing or new in one ring shows the next ring's light until it settles.
 
@@ -549,9 +551,9 @@ next ring, then to the probes or the ambient.
 
 | level | `patch_size` | `rings` | `rays` | `resolution_divisor` | pool | patches and rays a frame down a `city` street | held at 1080p |
 |---|---|---|---|---|---|---|---|
-| `Low` | 1 m | 3 | 4 | 3 | 6,144 | 6,144 and 21,000 | 66 MB |
-| `Medium` | 0.5 m | 4 | 4 | 2 | 16,384 | 16,384 and 36,000 | 93 MB |
-| `High` | 0.25 m | 5 | 6 | 2 | 20,480 | 20,480 and 57,000 | 109 MB |
+| `Low` | 1 m | 3 | 4 | 3 | 6,144 | 6,144 and 21,000 | 86 MB |
+| `Medium` | 0.5 m | 4 | 4 | 2 | 16,384 | 16,384 and 36,000 | 118 MB |
+| `High` | 0.25 m | 5 | 6 | 2 | 20,480 | 20,480 and 57,000 | 134 MB |
 
 All three reach 120 m: `Low` leaves out the ring of the smallest patches, so light by a corner or a
 small thing is softer, and `High` adds one of smaller. Walking the streamed full-size `city`
@@ -580,7 +582,7 @@ fallback**: `Harness.Screenshot`'s `settle` draws the frames it needs (120 is pl
 
 It runs for the screen's base camera alone: a render texture's camera and a bake hold none.
 Where the scene's ray-traced tree is too big for the GPU it stays off, said once on the
-console. On, it holds about 93 MB at 1080p at `Medium`, beside the ray-traced tree and the hit maps it shares
+console. On, it holds about 118 MB at 1080p at `Medium`, beside the ray-traced tree and the hit maps it shares
 with SSR's *Mixed* tracing (`Debug.Stats().surface_cache_bytes`), and draws the depth prepass
 where SSAO, SSIL or occlusion culling had not, the stand-ins in view in it, each drawn once more; off, nothing of it exists.
 Its GPU time is `gpu_passes` `surface_cache`, `surface_cache_rays` and `surface_cache_screen`: 0.18, 0.63 and
@@ -814,8 +816,18 @@ alone. Its light is the lightmap at the
 hit (every light's bounce and `Baked` lights' direct light, so an Area light, which
 always bakes, is reflected in full), or its probe light without one, plus each `Mixed`
 or `Realtime` directional light's direct light, shadowed by a ray against the same
-scene or by the shadowmask where the scene bakes one. A `Mixed` or `Realtime` point,
-spot or Area light's direct light is not in a ray hit. A ray hit is fogged by the
+scene or by the shadowmask where the scene bakes one. **With the surface cache off**, a `Mixed`
+or `Realtime` point or spot light's direct light is not in a ray hit. **With the cache on**
+(*Surface cache global illumination*, above), a hit with no lightmap takes the light the cache
+keeps there, scaled by its `intensity`, in place of the probe light or the ambient, so a mirror
+shows the bounced light the room has on screen: blended between the patches about the hit, and
+giving way to the probes or the ambient where none is held or it is still settling, so
+neither a scene load nor a resize makes it jump. And every hit takes the `Mixed` and `Realtime` point and
+spot lights that reach it too, but one a lightmap already holds: all those its place in the world lists (the 32
+brightest), each shadowed by a ray of its own, so a hit costs a ray more for every lamp that
+could light it.
+A reflection makes no patch: what only a mirror shows is lit once the cache's own rays have
+met it. A lamp's highlight is in no hit. A ray hit is fogged by the
 scene's height fog (*Fog*, below) as a march hit is, over the straight line from the
 camera to the hit, so the two meet without a seam;
 the volumetric fog is not in it, since its grid holds only the view's frustum and a ray

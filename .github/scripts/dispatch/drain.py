@@ -47,8 +47,8 @@ whether to trust the line needs:
   ahead by more than the time from ask to create (right after a reboot, before
   the clock syncs) stamps the ask after the routine it led to, and the launch is
   not seen.
-- **The routines listing reads every page**, so a launch is seen however many
-  newer routines the account holds.
+- **The routines listing reads back to the oldest ask in the line**, at least
+  `launch.HORIZON`, so a launch is seen however many newer routines the account holds.
 - **A dry run takes no lock and writes nothing**, and says "would" for each
   drop and launch.
 

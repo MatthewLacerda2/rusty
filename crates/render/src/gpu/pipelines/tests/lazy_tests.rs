@@ -114,8 +114,8 @@ fn gpu_warm_pipelines_builds_every_lazy_pipeline() {
             + (4 + F + 2)
             + 2
             // SSR's accumulating resolve, blocks, gather, mirrors, rays, their merge, the base
-            // colours' resample, the translucents' rays and their bound.
-            + 9
+            // colours' resample, the translucents' rays, their bound; both cache-lit.
+            + 9 + 2
             // The surface cache's screen passes.
             + 3
             // The wireframe's (dev builds only) ID pipeline per facing and its two line pipelines,

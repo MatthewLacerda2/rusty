@@ -23,11 +23,12 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import ghrest
 from coder import gh_json
-from dispatch import cost, launch, remote
+from dispatch import cost, launch, remote, running
 from merging import state
 
 
@@ -50,12 +51,15 @@ def main(argv: list[str], gh=gh_json, ask=remote.answer, path: Path | None = Non
             threads[number] = ghrest.pages(gh, f"repos/{repository}/issues/{number}/comments")
         return threads[number]
 
+    kept = cost.load(path)
+    # back to the newest session already measured; everything when none is
+    fired = [at for record in kept.values() if (at := running.when(record.get("fired")))]
     try:
-        listed = launch.routines(lambda arguments: ask(arguments)[:2])
+        listed = launch.routines(lambda arguments: ask(arguments)[:2],
+                                 max(fired, default=datetime.min.replace(tzinfo=timezone.utc)))
     except remote.RemoteError as down:
         print(f"coder-cost: {down}", file=sys.stderr)
         return 2
-    kept = cost.load(path)
     done = cost.read(listed, kept, ask, comments)
     records = {**{k: v for k, v in kept.items() if k not in done.stale}, **done.records}
     if (done.records or done.stale) and (failed := state.write(path, records)):
