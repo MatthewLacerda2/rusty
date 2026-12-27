@@ -150,6 +150,46 @@ Assets.SetModelImportSettings("project/models/crate_cm.glb", { scaleFactor = 0.0
 print(Assets.GetModelImportSettings("project/models/crate_cm.glb").scaleFactor)  -- 0.0099999997764826: an f32
 ```
 
+### Models made to break
+
+A vase or a crate that breaks is one file holding the whole and its pieces, told apart by
+their **object names** (in Blender, the names in the Outliner):
+
+| Object name | What it is |
+|---|---|
+| `Vase` | the whole model |
+| `Vase_BREAK0`, `Vase_BREAK1`, … | what it breaks into, each **modelled in place**: where it sits inside the whole |
+
+In Blender: model `Vase`, cut a copy of it into closed, convex parts (the bundled *Cell
+Fracture* extension does it), leave each part where it is, name the parts `Vase_BREAK0`,
+`Vase_BREAK1`, …, and export them together with `Vase`, or import the `.blend` itself. A
+part may sit beside `Vase` or be parented to it. The numbers need only be digits; `_break`
+works too, and so does Blender's duplicate suffix (the pieces of `Vase.001` are
+`Vase_BREAK0.001`, …). The rule reads the object's name in every format the importer takes,
+as `_LOD<n>` is read.
+
+It imports as one `Vase`, the whole with its mesh, materials and collider as any model,
+and one child for each piece, **inactive**, with its own mesh and materials, a convex
+collider and a `Rigidbody` whose mass is the piece's share, by volume, of the default
+body's mass (1 kg, no piece under 0.01 kg). Nothing breaks it by itself yet: a script turns
+the whole off and the pieces on. Placing the model (`Scene.Instantiate(path)`,
+`Scene.Instantiate(path .. "::Vase")`, the editor, a prefab) brings the pieces; a reference
+to one piece (`path .. "::Vase_BREAK0"`) brings that piece alone.
+
+- The whole may have levels of detail (`Vase_LOD0`, `Vase_LOD1` beside `Vase_BREAK0`):
+  the pieces then hang from the `LODGroup`. A name with both (`Vase_LOD1_BREAK0`) is not
+  supported: the console says so and it imports as a plain object.
+- Pieces with no whole import as separate objects, and the console names what is missing.
+- A piece's volume is read from its triangles, so model each one closed.
+
+`tools/breaker/break.py`, in the engine's repository, makes such a model (a `.glb`) from a
+box, sphere or cylinder, or from a closed convex `.obj`, `.glb` or `.gltf`, the same bytes
+for the same `--seed`; an open or concave model is refused with the reason:
+
+```text
+python3 tools/breaker/break.py cylinder -o vase.glb --name Vase --radius 0.15 --height 0.45 --pieces 10
+```
+
 ### Humanoid retargeting
 
 Godot 4's `BoneMap` and Unity's Humanoid avatar, in a simpler form (#1747): rigs of
