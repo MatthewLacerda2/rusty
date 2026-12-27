@@ -199,6 +199,10 @@ impl ParticleEmitterComponent {
         }
     }
 
+    pub fn dissolves(&self) -> bool {
+        matches!(self.shape, EmitShape::Dissolve { .. })
+    }
+
     pub fn on_gpu(&self) -> bool {
         self.simulation == ParticleSimulation::Gpu
     }

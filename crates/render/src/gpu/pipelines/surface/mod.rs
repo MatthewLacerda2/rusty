@@ -38,6 +38,8 @@ pub(crate) struct SurfacePipelines {
     /// `"Overdraw"`'s count: built on first use, `None` without a baked `fs_overdraw`.
     pub overdraw: Option<crate::passes::overdraw::Counting>,
     pub cut: Option<CutPipelines>,
+    /// With a `dissolve` block.
+    pub dust: Option<super::FacedPipeline>,
 }
 
 pub(crate) struct CutPipelines {
@@ -67,13 +69,9 @@ pub(crate) struct SurfaceShaders {
 }
 
 impl SurfaceShaders {
-    pub(crate) fn new(
-        layout: wgpu::PipelineLayout,
-        shadow_layout: wgpu::PipelineLayout,
-        format: wgpu::TextureFormat,
-    ) -> Self {
+    pub(crate) fn new(layouts: [wgpu::PipelineLayout; 3], format: wgpu::TextureFormat) -> Self {
         Self {
-            builder: Builder::new([layout, shadow_layout], format),
+            builder: Builder::new(layouts, format),
             index: HashMap::new(),
             slots: Vec::new(),
             builds: 0,
@@ -138,6 +136,10 @@ impl SurfaceShaders {
 
     pub(crate) fn cut(&self, id: usize) -> Option<&CutPipelines> {
         self.get(id)?.cut.as_ref()
+    }
+
+    pub(crate) fn dust(&self, id: usize) -> Option<&super::FacedPipeline> {
+        self.get(id)?.dust.as_ref()
     }
 
     pub(crate) fn animated(&self, id: usize) -> bool {

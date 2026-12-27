@@ -100,7 +100,8 @@ fn register_tuning(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) 
 
 fn register_shape(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) -> Reg {
     // `SetShape(id, kind, opts?)` — opts: radius, angle (cone, degrees), x/y/z (box
-    // size), surface, target (mesh). Returns false (and changes nothing) for an unknown kind.
+    // size), surface, target (mesh), density (dissolve). Returns false (and changes nothing) for
+    // an unknown kind.
     put(
         table,
         "SetShape",
@@ -125,6 +126,9 @@ fn register_shape(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) -
                 };
                 if let (EmitShape::Mesh { target, .. }, Some(opts)) = (&mut shape, &opts) {
                     *target = opts.get("target")?;
+                }
+                if let EmitShape::Dissolve { density } = &mut shape {
+                    *density = get("density", 1.0);
                 }
                 with_emitter(&*scene.get(lua)?, id, |p| {
                     particle_ops::set_shape(p, shape);

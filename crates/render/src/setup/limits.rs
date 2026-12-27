@@ -5,7 +5,10 @@ pub(crate) const OPTIONAL: wgpu::Features = crate::gpu::textures::compressed::FE
     .union(crate::passes::hiz::FEATURE)
     .union(crate::passes::wireframe::FEATURE)
     .union(rays::FEATURE)
+    .union(EARLY_DEPTH)
     .union(crate::gpu::pipelines::cache::FEATURE);
+
+const EARLY_DEPTH: wgpu::Features = wgpu::Features::SHADER_EARLY_DEPTH_TEST;
 
 // lint: allow(gpu-default-only) only the window's device takes it; every GPU test renders headless, which never does
 pub(crate) const WINDOW: wgpu::Features = match cfg!(feature = "dev") {

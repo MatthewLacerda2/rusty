@@ -38,6 +38,7 @@ pub(super) fn item(mesh: &str, bone_base: u32, tint: f32, tag: f32) -> DrawItem 
         instance,
         depth: 0.0,
         outline: false,
+        dust: None,
     }
 }
 

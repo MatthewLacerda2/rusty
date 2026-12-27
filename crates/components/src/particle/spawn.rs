@@ -193,6 +193,9 @@ impl ParticleEmitterComponent {
         // Carry first: a particle born now is never carried by an earlier move, and `gpu_space`
         // below reads the new anchor.
         self.carry_to(frame);
+        if self.dissolves() {
+            return 0;
+        }
         let cap = self.particle_cap() as usize;
         let birth = self.sub_emitters.birth.filter(|_| batch.births);
         let inherit = self.sub_emitters.inherit_velocity;

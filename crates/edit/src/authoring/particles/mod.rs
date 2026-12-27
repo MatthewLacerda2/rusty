@@ -88,6 +88,7 @@ pub fn set_gravity(p: &mut ParticleEmitterComponent, gravity: Vec3) {
 
 // lint: allow(sanitize) each variant's floats go through a helper in the match
 pub fn set_shape(p: &mut ParticleEmitterComponent, shape: EmitShape) {
+    let dissolved = p.dissolves();
     p.shape = match shape {
         EmitShape::Point => EmitShape::Point,
         EmitShape::Sphere { radius } => EmitShape::Sphere {
@@ -110,7 +111,11 @@ pub fn set_shape(p: &mut ParticleEmitterComponent, shape: EmitShape) {
             target,
             external: external || target.is_some(),
         },
+        EmitShape::Dissolve { density } => EmitShape::Dissolve {
+            density: clamped(density, 0.0, 1.0),
+        },
     };
+    simulation::reshaped(p, dissolved);
     simulation::forget_surface(p);
 }
 

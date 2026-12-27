@@ -81,6 +81,7 @@ pub const MODULES: &[&str] = &[
     "forward/shadowmask.wgsl",
     "forward/layers.wgsl",
     "forward/view_mode.wgsl",
+    "forward/dust.wgsl",
     "postfx/params.wgsl",
     "postfx/frame.wgsl",
     "postfx/grade.wgsl",
@@ -143,10 +144,11 @@ fn read(base: &str, module: &str) -> Result<String, String> {
     std::fs::read_to_string(&path).map_err(|e| format!("cannot read {path}: {e}"))
 }
 
-/// For `wireframe/ids.wgsl` and `rt/query.wgsl`.
+/// `wireframe/ids.wgsl`, `rt/query.wgsl`, `fs_dust`.
 fn new_composer() -> Composer {
     use naga::valid::Capabilities;
-    let wanted = Capabilities::PRIMITIVE_INDEX | Capabilities::RAY_QUERY;
+    let wanted =
+        Capabilities::PRIMITIVE_INDEX | Capabilities::RAY_QUERY | Capabilities::EARLY_DEPTH_TEST;
     Composer::default().with_capabilities(Capabilities::default() | wanted)
 }
 
