@@ -24,12 +24,12 @@ return function(p)
     Material.DefineAsset("rubble", { base_color = { 0.45, 0.35, 0.25 }, roughness = 0.8 })
 
     -- A `dissolve` mask: `sum`, about `mean` by `spread`, ranked, so an even amount cuts evenly
-    -- from its first ticks on.
-    function kit.mask(name, nodes, sum, mean, spread)
+    -- from `low` to 0.96: an edge narrower than `low` is gone before the amount falls to 0.
+    function kit.mask(name, nodes, sum, mean, spread, low)
         local inputs = {}
         for i, node in ipairs(nodes) do inputs[i] = node.id end
         nodes[#nodes + 1] = { id = "out", op = "expression", inputs = inputs, expr = string.format(
-            "0.04 + 0.92 / (1 + exp(-1.7 * (%s - %g) / %g))", sum, mean, spread) }
+            "%g + %g / (1 + exp(-1.7 * (%s - %g) / %g))", low, 0.96 - low, sum, mean, spread) }
         return Texture.Bake({ resolution = 512, seed = p.seed, nodes = nodes },
             "assets/textures/" .. name .. ".png", "data")
     end

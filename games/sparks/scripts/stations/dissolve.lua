@@ -6,7 +6,7 @@ local MASKS = { death = "assets/textures/monkey_death.png", back = "assets/textu
 local CHAR, WARM = { 0.03, 0.02, 0.015 }, { 0.7, 0.3, 0.1 }
 -- `drawn`: these births are the renderer's, a frame at a time, so the ticks before its shot are
 -- drawn, and no count sees them.
-local Dissolve = { x = 390, shot = 310, drawn = 90, start = 60, loop = DEATH + GONE + BACK,
+local Dissolve = { x = 390, shot = 270, drawn = 90, start = 60, loop = DEATH + GONE + BACK,
     emitters = { "Monkey" } }
 
 -- At `tick` from Play's start: the phase, how far through it is (0 to 1), the cut.
@@ -22,9 +22,9 @@ function Dissolve.build(kit)
     local maps = Texture.BakeMeshMaps(MODEL, { "position" }, "assets/textures/monkey_", 512)
     local at = { id = "at", op = "image", path = maps.position, encoding = "linear" }
     kit.mask("monkey_death", { at, { id = "n", op = "noise", kind = "fbm", scale = 24, octaves = 5 } },
-        "0.76 * (1 - a.r) + 0.5 * b", 0.63, 0.2)
+        "0.76 * (1 - a.r) + 0.5 * b", 0.7, 0.2, 0.004)
     kit.mask("monkey_back", { at, { id = "n", op = "noise", kind = "fbm", scale = 14, octaves = 5, seed = 7 } },
-        "0.6 * b - sqrt((1.6 * (a.r - 0.5)) ^ 2 + (1.1 * (a.g - 0.5)) ^ 2 + (1 - a.b) ^ 2)", -0.2, 0.3)
+        "0.6 * b - sqrt((1.6 * (a.r - 0.5)) ^ 2 + (1.1 * (a.g - 0.5)) ^ 2 + (1 - a.b) ^ 2)", -0.2, 0.3, 0.04)
     local flake = Texture.Bake({ resolution = 64, seed = kit.seed, nodes = {
         { id = "white", op = "constant", color = { 1, 1, 1, 1 } },
         { id = "chip", op = "shape", kind = "polygon", sides = 5, size = { 0.9, 0.6 }, softness = 0.15 },

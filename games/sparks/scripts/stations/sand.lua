@@ -4,8 +4,8 @@ local FALL, REST, RISE, STAND = 360, 120, 360, 120 -- ticks
 local MODEL = "assets/models/castle.glb"
 local MASKS = { fall = "assets/textures/castle_fall.png", rise = "assets/textures/castle_rise.png" }
 local HEIGHT = 1.75 -- m, the castle's as it stands here
--- `drawn`: as the `dissolve` station's.
-local Sand = { x = 420, shot = 330, drawn = 180, start = 60, loop = FALL + REST + RISE + STAND,
+-- `drawn`: as the `dissolve` station's, whose window this one's follows.
+local Sand = { x = 420, shot = 360, drawn = 84, start = 60, loop = FALL + REST + RISE + STAND,
     emitters = { "Castle" } }
 
 local function smooth(from, to, v)
@@ -54,11 +54,11 @@ function Sand.build(kit)
     kit.mask("castle_fall", {
         { id = "large", op = "noise", kind = "perlin", scale = 4 },
         { id = "small", op = "noise", kind = "fbm", scale = 24, octaves = 4, seed = 3 },
-    }, "0.6 * v + 0.9 * a + 0.35 * b", 0.93, 0.2)
+    }, "0.6 * v + 0.9 * a + 0.35 * b", 0.93, 0.2, 0.004)
     kit.mask("castle_rise", {
         { id = "large", op = "noise", kind = "perlin", scale = 3, seed = 11 },
         { id = "small", op = "noise", kind = "fbm", scale = 14, octaves = 4, seed = 12 },
-    }, "0.9 * v + 0.5 * a + 0.25 * b", 0.83, 0.25)
+    }, "0.9 * v + 0.5 * a + 0.25 * b", 0.83, 0.25, 0.04)
     local grain = Texture.Bake({ resolution = 32, seed = kit.seed, nodes = {
         { id = "white", op = "constant", color = { 1, 1, 1, 1 } },
         { id = "dot", op = "shape", kind = "circle", size = { 0.9, 0.9 }, softness = 0.15 },
