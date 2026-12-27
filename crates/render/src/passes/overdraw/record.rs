@@ -87,6 +87,9 @@ impl Renderer {
                     batches,
                     SolidPass::Overdraw(&this.overdraw.standard, kind),
                 );
+                // In no prepass, but the depth it is primed by holds them.
+                let debris = SolidPass::Overdraw(&this.overdraw.standard, kind);
+                this.draw_batches(pass, &solids.draws.debris, debris);
             },
         );
         if solids.draws.transparent.is_empty() {

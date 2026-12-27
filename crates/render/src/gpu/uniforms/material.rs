@@ -12,7 +12,6 @@ pub(crate) struct DrawUniform {
     pub model_matrix: [f32; 16],
     pub bone_base: u32,
     pub material: u32,
-    /// 1: its instances are clumps of grass.
     pub clumps: u32,
     pub _pad: u32,
     pub clump_shared: InstanceData,
@@ -20,6 +19,9 @@ pub(crate) struct DrawUniform {
 }
 
 impl DrawUniform {
+    pub(crate) const CLUMPS: u32 = 1;
+    pub(crate) const PARTICLES: u32 = 2;
+
     pub(crate) fn new(model: glam::Mat4, bone_base: u32, material: u32) -> Self {
         Self {
             model_matrix: model.to_cols_array(),

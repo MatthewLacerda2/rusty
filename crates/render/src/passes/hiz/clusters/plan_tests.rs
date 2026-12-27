@@ -19,6 +19,7 @@ fn of_mesh(mesh: u32, instances: Range<u32>, indices: Range<u32>, facing: Facing
             bone_base: 0,
             depth_only: false,
             ground: false,
+            emitter: None,
         },
         uniform_slot: 0,
         instances,

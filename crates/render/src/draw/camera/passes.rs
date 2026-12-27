@@ -1,48 +1,9 @@
 //! The per-camera stages in draw order, each declaring what it touches ([`Access`]).
 
+use super::stage::stage;
+pub(crate) use super::stage::{CameraStage, Declared};
 use super::stages::*;
-use super::CameraPass;
-use crate::draw::graph::Access;
 use crate::draw::graph::FrameResource::{self, *};
-
-pub(crate) struct CameraStage {
-    pub name: &'static str,
-    pub run: CameraPass,
-    pub declared: Declared,
-}
-
-#[derive(Clone, Copy)]
-pub(crate) enum Declared {
-    Row(Access),
-    /// The post chain's: the union of its passes' (`postfx::effects::declared`), which
-    /// the order check walks one by one.
-    Chain,
-}
-
-impl CameraStage {
-    pub(crate) fn access(&self) -> Access {
-        match self.declared {
-            Declared::Row(access) => access,
-            Declared::Chain => crate::postfx::effects::declared::access(),
-        }
-    }
-}
-
-const fn stage(
-    name: &'static str,
-    run: CameraPass,
-    [reads, writes, uploads]: [&'static [FrameResource]; 3],
-) -> CameraStage {
-    CameraStage {
-        name,
-        run,
-        declared: Declared::Row(Access {
-            reads,
-            writes,
-            uploads,
-        }),
-    }
-}
 
 /// `[reads, writes, uploads]` per stage.
 pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
@@ -101,13 +62,8 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         particle_depth,
         [&[SceneDepth], &[ParticleDepth], &[]],
     ),
-    stage(
-        "ssil_source",
-        ssil_source,
-        [&[SceneColor, SceneDepth], &[SsilSource, CameraUniform], &[]],
-    ),
-    // Once `ssil_source` cleared SSIL's bounce and the surface cache from the camera: their slots
-    // hold neither here.
+    // Ahead of `debris`, which draws these births as meshes and whose depth would hide the cut
+    // pixels behind an older flake.
     stage(
         "dissolve_births",
         dissolve_births,
@@ -123,8 +79,35 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
                 SceneDepth,
             ],
             &[Particles],
-            &[Particles],
+            &[DustBands],
         ],
+    ),
+    // After the depth particles collide with is kept, or debris would bounce off itself; before
+    // `ssil_source`, whose bounce it is lit by.
+    stage(
+        "debris",
+        debris,
+        [
+            &[
+                CameraUniform,
+                Lights,
+                Shadows,
+                Environment,
+                ClusterLists,
+                FogVolume,
+                SolidDraws,
+                SceneDepth,
+                SsilSource,
+                Particles,
+            ],
+            &[SceneColor, SceneDepth, Velocity, SsrSurface, DebrisDraws],
+            &[DebrisDraws],
+        ],
+    ),
+    stage(
+        "ssil_source",
+        ssil_source,
+        [&[SceneColor, SceneDepth], &[SsilSource, CameraUniform], &[]],
     ),
     // Its view mode alone draws over the scene's colour.
     stage(
@@ -155,7 +138,13 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         "opaque_copy",
         opaque_copy,
         [
-            &[CameraUniform, SolidDraws, SceneColor, SceneDepth],
+            &[
+                CameraUniform,
+                SolidDraws,
+                DebrisDraws,
+                SceneColor,
+                SceneDepth,
+            ],
             &[OpaqueCopy],
             &[],
         ],
@@ -173,6 +162,7 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
                 FogVolume,
                 RayTree,
                 SolidDraws,
+                DebrisDraws,
                 SsrRays,
                 OpaqueCopy,
             ],
@@ -192,6 +182,7 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
                 ClusterLists,
                 FogVolume,
                 SolidDraws,
+                DebrisDraws,
                 SceneDepth,
                 OpaqueCopy,
                 TransparentRays,
@@ -203,12 +194,16 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
     stage(
         "overdraw",
         overdraw,
-        [&[CameraUniform, SolidDraws, Culled, SceneDepth], &[], &[]],
+        [
+            &[CameraUniform, SolidDraws, DebrisDraws, Culled, SceneDepth],
+            &[],
+            &[],
+        ],
     ),
     stage(
         "depth_postpass",
         depth_postpass,
-        [&GLOBALS_AND_SOLIDS, &[SceneDepth, Velocity], &[]],
+        [&WITH_DEBRIS, &[SceneDepth, Velocity], &[]],
     ),
     stage(
         "world_ui",
@@ -253,11 +248,7 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
         run: post_fx,
         declared: Declared::Chain,
     },
-    stage(
-        "wireframe",
-        wireframe,
-        [&GLOBALS_AND_SOLIDS, &[ChainOutput], &[]],
-    ),
+    stage("wireframe", wireframe, [&WITH_DEBRIS, &[ChainOutput], &[]]),
     stage(
         "outline",
         outline,
@@ -283,4 +274,16 @@ const GLOBALS_AND_SOLIDS: [FrameResource; 7] = [
     ClusterLists,
     FogVolume,
     SolidDraws,
+];
+
+/// [`GLOBALS_AND_SOLIDS`], and the `Gpu` emitters' meshes among them.
+const WITH_DEBRIS: [FrameResource; 8] = [
+    CameraUniform,
+    Lights,
+    Shadows,
+    Environment,
+    ClusterLists,
+    FogVolume,
+    SolidDraws,
+    DebrisDraws,
 ];

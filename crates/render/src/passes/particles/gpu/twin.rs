@@ -66,7 +66,7 @@ pub(crate) fn advance(
         }
         velocity += pushed * dt;
         velocity *= (1.0 - curves.y * dt).max(0.0);
-        p.rotation += curves.z.to_radians() * dt;
+        p.rotation += curves.z.to_radians() * dt * p.spin;
         position += velocity * dt;
         p.age += dt;
         p.next += 1;
@@ -106,7 +106,7 @@ pub(crate) fn jump(p: &mut GpuParticle, n: u32, gravity: Vec3, lut: &[[f32; 4]],
     };
     p.velocity = v.to_array();
     p.position = x.to_array();
-    p.rotation += curves.z.to_radians() * span;
+    p.rotation += curves.z.to_radians() * span * p.spin;
     p.age += span;
 }
 
