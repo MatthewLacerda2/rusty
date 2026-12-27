@@ -1,12 +1,12 @@
 use glam::{Quat, Vec3};
 
 use super::OpCounts;
+use crate::test_gpu::sites_of;
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_scene::create::{create_entity, create_live_light, Primitive};
 use rusty_scene::{Camera, Scene};
 
-/// Pinned as measured on lavapipe but for the prepass that primes so few objects
-/// ([`with_prepass`]): one call more shows, one fewer is a fix to re-pin.
+/// Measured on lavapipe, less [`with_prepass`]'s: one call more shows, one fewer is a re-pin.
 const STILL: OpCounts = OpCounts {
     render_passes: 7,
     compute_passes: 0,
@@ -19,8 +19,7 @@ const STILL: OpCounts = OpCounts {
     lists_remade: 0,
 };
 
-/// [`STILL`] with the GPU cull on, unprimed; lavapipe primes, so it measures one more
-/// render pass ([`with_prepass`]).
+/// [`STILL`] with the GPU cull on, less [`with_prepass`]'s pass too.
 const STILL_CULLING: OpCounts = OpCounts {
     render_passes: 8,
     compute_passes: 2,
@@ -66,17 +65,20 @@ fn still_scene() -> Scene {
     scene
 }
 
-fn frames(renderer: &mut Renderer, scene: &Scene, n: usize) -> (Vec<OpCounts>, u32) {
+/// Each frame's counts, and by name the kept lists it made again.
+fn frames(renderer: &mut Renderer, scene: &Scene, n: usize) -> (Vec<OpCounts>, Vec<Vec<String>>) {
     let mut view = RenderView::offscreen(&renderer.device, OFFSCREEN_FORMAT, W, H);
     let out = view.color_target_view().unwrap();
     let cam = Camera::new(Vec3::new(0.0, 3.0, 5.0), -90.0, -25.0);
-    let ops = (0..n)
+    (0..n)
         .map(|_| {
-            renderer.render(&mut view, scene, &cam, &out, false);
-            renderer.frame_counters.ops
+            let render = || renderer.render(&mut view, scene, &cam, &out, false);
+            let (_, sites) = sites_of(render);
+            let lists = sites.into_iter().filter(|s| s.count == "lists_remade");
+            let names = lists.filter_map(|s| s.what).collect();
+            (renderer.frame_counters.ops, names)
         })
-        .collect();
-    (ops, renderer.frame_counters.hiz_tested)
+        .unzip()
 }
 
 #[test]
@@ -85,10 +87,10 @@ fn gpu_a_still_frame_makes_the_calls_the_one_before_made() {
         return;
     };
     let scene = still_scene();
-    let (counts, tested) = frames(&mut renderer, &scene, 4);
-    let want = with_prepass(&renderer, STILL);
-    assert_eq!(counts[1..], [want; 3], "every still frame: {counts:#?}");
-    assert_eq!(tested, 0, "a seeded preset runs no Hi-Z stage");
+    let (counts, remade) = frames(&mut renderer, &scene, 4);
+    let want = [with_prepass(&renderer, STILL); 3];
+    assert_eq!(counts[1..], want, "remade {remade:?}: {counts:#?}");
+    assert_eq!(renderer.frame_counters.hiz_tested, 0, "no Hi-Z stage");
     assert!(counts[0].bind_groups_created > STILL.bind_groups_created);
 }
 
@@ -100,14 +102,16 @@ fn gpu_a_still_frame_with_the_gpu_cull_on_makes_its_stage_s_calls() {
         };
         renderer.gpu_timer.split_override.set(Some(timed));
         let scene = still_scene();
-        let (counts, tested) = frames(&mut renderer, &scene, 4);
+        let (counts, remade) = frames(&mut renderer, &scene, 4);
         let want = with_prepass(&renderer, want);
-        assert_eq!(counts[1..], [want; 3], "timed {timed}: {counts:#?}");
+        let why = format!("timed {timed}, remade {remade:?}: {counts:#?}");
+        assert_eq!(counts[1..], [want; 3], "{why}");
         let late = renderer.frame_counters.hiz_late;
         assert_eq!(
             late, 0,
             "a held view's late set is empty: the prepass adds nothing"
         );
+        let tested = renderer.frame_counters.hiz_tested;
         assert!(tested > 0, "the floor and the props are tested");
     }
 }
@@ -118,16 +122,29 @@ fn gpu_each_flush_shape_adds_its_submits() {
     let Some(mut renderer) = crate::test_gpu::headless_or_skip(W, H) else {
         return;
     };
-    let scene = still_scene();
+    let (scene, still) = (still_scene(), with_prepass(&renderer, STILL));
     for (flushes, submits) in [
         (EarlyFlushes::None, 1),
         (EarlyFlushes::Occlusion, 2),
         (EarlyFlushes::OcclusionScene, 3),
     ] {
         renderer.switches.set_flushes(flushes);
-        let (counts, _) = frames(&mut renderer, &scene, 2);
-        let still = with_prepass(&renderer, STILL);
+        let (counts, remade) = frames(&mut renderer, &scene, 2);
         let want = OpCounts { submits, ..still };
-        assert_eq!(counts[1], want, "{flushes}: only the submits move");
+        let why = format!("{flushes}: only the submits move, remade {remade:?}");
+        assert_eq!(counts[1], want, "{why}");
     }
+}
+
+/// The write log is the process's: another test thread's write, or a save, lands in it.
+#[test]
+fn gpu_a_write_of_a_file_no_texture_came_from_remakes_nothing() {
+    let Some(mut renderer) = crate::test_gpu::headless_or_skip(W, H) else {
+        return;
+    };
+    let scene = still_scene();
+    frames(&mut renderer, &scene, 2);
+    rusty_core::fs::written::note_written("out/no_texture_here.json");
+    let (_, remade) = frames(&mut renderer, &scene, 1);
+    assert_eq!(remade, [Vec::<String>::new()]);
 }

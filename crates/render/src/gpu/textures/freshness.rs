@@ -1,6 +1,8 @@
+use super::Uploaded;
 use crate::Renderer;
 use rusty_asset::convert::texture_ref;
 use rusty_asset::sidecar::meta_path;
+use rusty_asset::MapRef;
 use rusty_core::fs::written::Stale;
 
 impl Renderer {
@@ -26,12 +28,10 @@ impl Renderer {
         self.retained.reread_ray_meshes(Some(&stale));
         self.grass.forget_masks(is_stale);
         self.decals.atlas.forget(is_stale);
-        let before = self.gpu_textures.len();
-        self.gpu_textures.retain(|key, _| !is_stale(key.as_str()));
-        self.texture_fallbacks
-            .retain(|key, _| !is_stale(key.as_str()));
+        let dropped_uploads = drop_stale(&mut self.gpu_textures, is_stale);
+        drop_stale(&mut self.texture_fallbacks, is_stale);
         let missed = self.texture_freshness.forget_misses_where(is_stale);
-        let dropped = self.gpu_textures.len() != before || missed;
+        let dropped = dropped_uploads || missed;
         if !dropped {
             return;
         }
@@ -41,6 +41,19 @@ impl Renderer {
             self.skybox_path.clear();
         }
     }
+}
+
+/// Whether any went. A map with nothing stale is not borrowed `&mut`, which would move its
+/// revision and remake the lists read from it.
+fn drop_stale(uploads: &mut Uploaded, is_stale: impl Fn(&str) -> bool) -> bool {
+    let stale: Vec<MapRef> = (uploads.keys())
+        .filter(|key| is_stale(key.as_str()))
+        .cloned()
+        .collect();
+    for key in &stale {
+        uploads.remove(key);
+    }
+    !stale.is_empty()
 }
 
 pub(crate) fn texture_written(stale: &Stale, key: &str) -> bool {
