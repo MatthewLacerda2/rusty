@@ -9,6 +9,7 @@ use rusty_components::ColliderShape;
 use rusty_scene::Scene;
 
 mod hand_made;
+mod rescaled;
 
 /// A copy of a committed breakable model, so its sidecar lands in a scratch folder.
 pub(super) fn committed(model: &str, scratch: &str) -> String {

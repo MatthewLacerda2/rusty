@@ -1,6 +1,10 @@
 //! Each break piece hangs from its whole inactive, with a convex collider and a Rigidbody whose
 //! mass is its share, by volume, of the default body's (`rusty_asset::breaks`).
 
+mod rescale;
+
+pub(crate) use rescale::{piece_extents, rescale_pieces};
+
 use glam::{Mat3, Mat4, Vec3};
 
 use crate::asset_instance::instantiate_sub;
@@ -44,7 +48,7 @@ pub(crate) fn spawn_pieces(
         }
         pieces.push((id, index));
     }
-    make_pieces(scene, asset, nodes, set, &pieces);
+    make_pieces(scene, asset, nodes, &pieces);
     scene.update_all_colliders();
     Ok(())
 }
@@ -54,7 +58,6 @@ pub(crate) fn make_pieces(
     scene: &mut Scene,
     asset: &Imported,
     nodes: &[ModelNode],
-    set: &BreakSet,
     pieces: &[(u32, usize)],
 ) {
     let worlds = worlds(nodes);
@@ -63,31 +66,15 @@ pub(crate) fn make_pieces(
         let own = mesh.and_then(|m| asset.sub_mesh(m)).map_or(0.0, volume);
         own * placed_scale(worlds[index])
     };
-    let finest = set
-        .whole
-        .iter()
-        .filter(|&&i| !set.lod || level(&nodes[i]) == finest_level(nodes, set));
-    let mut whole: f32 = finest.map(|&i| size(i)).sum();
-    // A flat whole encloses nothing.
-    if whole <= 0.0 {
-        whole = pieces.iter().map(|&(_, i)| size(i)).sum();
-    }
+    // Of the pieces' sum, not the whole's volume: an open whole has none worth dividing by.
+    let total: f32 = pieces.iter().map(|&(_, i)| size(i)).sum();
     for &(id, index) in pieces {
-        let share = match whole > 0.0 {
-            true => size(index) / whole,
+        let share = match total > 0.0 {
+            true => size(index) / total,
             false => 1.0 / pieces.len() as f32,
         };
         make_piece(scene, asset, nodes[index].mesh.as_deref(), id, share);
     }
-}
-
-fn level(node: &ModelNode) -> u32 {
-    rusty_asset::lod::node_lod(&node.name).map_or(0, |(_, level, _)| level)
-}
-
-fn finest_level(nodes: &[ModelNode], set: &BreakSet) -> u32 {
-    let levels = set.whole.iter().map(|&i| level(&nodes[i]));
-    levels.min().unwrap_or(0)
 }
 
 fn placed_scale(world: Mat4) -> f32 {

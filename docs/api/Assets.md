@@ -171,16 +171,40 @@ as `_LOD<n>` is read.
 It imports as one `Vase`, the whole with its mesh, materials and collider as any model,
 and one child for each piece, **inactive**, with its own mesh and materials, a convex
 collider and a `Rigidbody` whose mass is the piece's share, by volume, of the default
-body's mass (1 kg, no piece under 0.01 kg). Nothing breaks it by itself yet: a script turns
-the whole off and the pieces on. Placing the model (`Scene.Instantiate(path)`,
+body's mass (1 kg split by the pieces' volumes, no piece under 0.01 kg). Placing the model (`Scene.Instantiate(path)`,
 `Scene.Instantiate(path .. "::Vase")`, the editor, a prefab) brings the pieces; a reference
 to one piece (`path .. "::Vase_BREAK0"`) brings that piece alone.
 
 - The whole may have levels of detail (`Vase_LOD0`, `Vase_LOD1` beside `Vase_BREAK0`):
   the pieces then hang from the `LODGroup`. A name with both (`Vase_LOD1_BREAK0`) is not
   supported: the console says so and it imports as a plain object.
+- Changing the model's Scale Factor moves a placed whole's pieces with it. A scene saved
+  with a `path .. "::Vase"` reference and not loaded then keeps the offsets it was saved with.
 - Pieces with no whole import as separate objects, and the console names what is missing.
 - A piece's volume is read from its triangles, so model each one closed.
+
+Nothing breaks it by itself yet: a script does. The pieces are the whole's inactive
+children, and an inactive parent stops its whole subtree (`Scene.md`), so each is moved out,
+put back where it was in the world (`Scene.SetParent` keeps the local transform) and turned
+on, then the whole is turned off:
+
+```lua
+local function breakApart(whole)
+  for _, piece in ipairs(Scene.GetChildren(whole)) do
+    if not Scene.IsActive(piece) then
+      local x, y, z = Transform.GetPosition(piece)
+      local rx, ry, rz = Transform.GetRotation(piece)
+      local sx, sy, sz = Transform.GetLossyScale(piece)
+      Scene.SetParent(piece, nil)
+      Transform.SetPosition(piece, x, y, z)
+      Transform.SetRotation(piece, rx, ry, rz)
+      Transform.SetLocalScale(piece, sx, sy, sz)
+      Scene.SetActive(piece, true)
+    end
+  end
+  Scene.SetActive(whole, false)
+end
+```
 
 `tools/breaker/break.py`, in the engine's repository, makes such a model (a `.glb`) from a
 box, sphere or cylinder, or from a closed convex `.obj`, `.glb` or `.gltf`, the same bytes

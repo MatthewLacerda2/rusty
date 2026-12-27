@@ -37,6 +37,6 @@ pub(super) fn finish(scene: &mut Scene, asset: &Imported, nodes: &[ModelNode], s
             set_matrix(scene, id, from * worlds[index]);
             pieces.push((id, index));
         }
-        make_pieces(scene, asset, nodes, &set, &pieces);
+        make_pieces(scene, asset, nodes, &pieces);
     }
 }

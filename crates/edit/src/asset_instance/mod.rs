@@ -236,8 +236,10 @@ pub fn set_model_scale_factor(scene: &mut Scene, path: &str, scale: f32) -> Resu
     rusty_asset::sidecar::set_scale(source, scale).map_err(|e| e.to_string())?;
     let refit = |scene: &mut Scene, skip: &_| {
         let before = crate::lod_instance::lod0_extents(scene);
+        let pieces = crate::break_instance::piece_extents(scene, path, skip);
         let ids = reimports::model_writes::reimport_noted_except(scene, path, Rig::Rebuild, skip);
         crate::lod_instance::rescale_groups_over(scene, &ids, &before);
+        crate::break_instance::rescale_pieces(scene, &pieces);
         ids.len() + skip.len()
     };
     // The write log's match, so a link spelling the model another way is found too.
