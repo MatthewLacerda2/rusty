@@ -13,6 +13,7 @@ return {
     "explosion",
     "load",
     "muzzle",
+    "sand",
     "smoke",
     "static",
     "surface",
