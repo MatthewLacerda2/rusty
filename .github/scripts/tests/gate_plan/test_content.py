@@ -80,6 +80,13 @@ class Games(unittest.TestCase):
         self.assertEqual(sorted(ran(p)), sorted([("a", "kit_tests"), ("rusty", "origin"), *self.PLAYED]))
         self.assertEqual((p.fallback, p.crates, p.clippy), (None, [], False))
 
+    def test_a_test_of_one_game_beside_the_play_tests_runs_with_that_game(self):
+        p = plan("games/sparks/recipe.lua",
+                 t__gpu__test_games__station_x=test('copy(&games_dir().join("sparks"))'),
+                 t__gpu__test_games__shots=test('copy(&games_dir().join("lab"))'))
+        self.assertIn(("rusty", "gpu::test_games::station_x"), ran(p))
+        self.assertNotIn(("rusty", "gpu::test_games::shots"), ran(p))
+
     def test_the_shared_scripts_run_every_game(self):
         self.assertEqual(ran(plan("games/shared/hud.lua", a__hud_tests=test('"games/shared"'))),
                          [("a", "hud_tests"), ("rusty", "gpu::test_games")])
