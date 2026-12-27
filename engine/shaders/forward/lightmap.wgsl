@@ -23,7 +23,7 @@ struct IndirectDiffuse {
     source: u32,
 };
 
-fn indirect_diffuse(pixel: vec2<f32>, at: vec3<f32>, uv: vec2<f32>, instance: vec3<u32>, lod: f32, behind: bool, N: vec3<f32>, Ng: vec3<f32>, V: vec3<f32>, F0: vec3<f32>, F90: f32, roughness: f32) -> IndirectDiffuse {
+fn indirect_diffuse(pixel: vec2<f32>, at: vec3<f32>, uv: vec2<f32>, instance: vec3<u32>, lod: f32, behind: bool, translucent: bool, N: vec3<f32>, Ng: vec3<f32>, V: vec3<f32>, F0: vec3<f32>, F90: f32, roughness: f32) -> IndirectDiffuse {
     let object = objects[instance.x];
     if (object.lightmap_page > 0u) {
         let light = lightmap_light(uv, object.lightmap_page - 1u, lod, object.lightmap_directional == 1u, behind, N, Ng, V, F0, F90, roughness);
@@ -41,7 +41,7 @@ fn indirect_diffuse(pixel: vec2<f32>, at: vec3<f32>, uv: vec2<f32>, instance: ve
     if (cached.a > 0.5) {
         source = SOURCE_SURFACE_CACHE;
     }
-    let light = LightmapLight(baked * (1.0 - cached.a) + cached.rgb * cached_rebalance(pixel, N, Ng), vec3<f32>(0.0));
+    let light = LightmapLight(baked * (1.0 - cached.a) + cached.rgb * cached_rebalance(pixel, N, Ng, V, translucent), vec3<f32>(0.0));
     return IndirectDiffuse(light, baked, source);
 }
 

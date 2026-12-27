@@ -64,9 +64,18 @@ fn cached_light(frag: vec2<f32>) -> vec4<f32> {
     return textureLoad(t_ssr_rays, min(vec2<u32>(frag), last), 0, 0);
 }
 
-// 2 at most: what a neighbour's direction holds from behind the surface is left out.
-fn cached_rebalance(frag: vec2<f32>, N: vec3<f32>, Ng: vec3<f32>) -> f32 {
-    if (camera.ssil.y <= 0.5 || all(N == Ng)) {
+// 2 at most: no light from behind. Both normals go to the side seen if `translucent`.
+fn cached_rebalance(frag: vec2<f32>, turned: vec3<f32>, geometric: vec3<f32>, V: vec3<f32>, translucent: bool) -> f32 {
+    if (camera.ssil.y <= 0.5) {
+        return 1.0;
+    }
+    var N = turned;
+    var Ng = geometric;
+    if (translucent) {
+        Ng = faceForward(Ng, -V, Ng);
+        N = faceForward(N, -Ng, N);
+    }
+    if (all(N == Ng)) {
         return 1.0;
     }
     let last = textureDimensions(t_ssr_rays) - vec2<u32>(1u);

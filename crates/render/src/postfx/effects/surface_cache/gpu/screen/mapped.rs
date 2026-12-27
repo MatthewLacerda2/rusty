@@ -20,7 +20,6 @@ fn mapped(on: bool, y: Option<f32>) -> Scene {
     scene
 }
 
-/// The way the light comes from, by pixel.
 fn ways(r: &Renderer, view: &RenderView) -> Vec<Vec3> {
     let cache = view.post_fx.targets.get::<SurfaceCache>().expect("runs");
     let full = &cache.sized.value().expect("drawn").screen.full;
@@ -30,13 +29,13 @@ fn ways(r: &Renderer, view: &RenderView) -> Vec<Vec3> {
     bytes.chunks_exact(8).map(texel).collect()
 }
 
-/// The wall is lit by the sun's patch on the floor alone, from below it.
+/// The wall is lit from the floor alone.
 #[test]
 fn gpu_a_normal_mapped_wall_is_brighter_where_it_leans_to_the_bounced_light() {
     let Some(mut r) = renderer() else {
         return;
     };
-    // Which of the two maps leans to the floor, as a lamp down there lights it.
+    // A lamp on the floor tells which map leans to it.
     let mut lamplit = |y| {
         let mut scene = mapped(false, Some(y));
         ssil::lamp(&mut scene, Vec3::new(0.5, 0.3, -4.8), 6.0);
@@ -61,33 +60,74 @@ fn gpu_a_normal_mapped_wall_is_brighter_where_it_leans_to_the_bounced_light() {
     });
 }
 
+/// Of the light gathered at `p`.
+fn taken(r: &mut Renderer, p: Vec3, scene: impl Fn(bool) -> Scene) -> Vec3 {
+    let dark = at(&ssil::settled(r, &scene(false), 2), p);
+    let (mut view, scene, eye) = (ssil::view(r), scene(true), ssil::eye(0.0));
+    frames(r, &mut view, &scene, &eye, SETTLED);
+    let lit = at(&ssil::draw(r, &mut view, &scene, &eye), p) - dark;
+    let (x, y) = ssil::pixel_at(p, 0.0);
+    let gathered = corner::read(r, &view)[(y * W + x) as usize];
+    lit / (gathered * WHITE[0] * 0.96)
+}
+
 #[test]
 fn gpu_a_wall_with_no_map_takes_the_light_as_it_was_gathered() {
     let Some(mut r) = renderer() else {
         return;
     };
-    let dark = at(&ssil::settled(&mut r, &mapped(false, None), 2), UNLIT);
-    let mut view = ssil::view(&r);
-    let (scene, eye) = (mapped(true, None), ssil::eye(0.0));
-    frames(&mut r, &mut view, &scene, &eye, SETTLED);
-    let lit = at(&ssil::draw(&mut r, &mut view, &scene, &eye), UNLIT) - dark;
-    let (x, y) = ssil::pixel_at(UNLIT, 0.0);
-    let gathered = corner::read(&r, &view)[(y * W + x) as usize];
-    let taken = gathered * WHITE[0] * 0.96;
-    eprintln!("[surface cache] a flat wall: {lit}, of the light {taken}");
-    // lavapipe: within 0.5%.
-    assert!((lit / taken - 1.0).abs().max_element() < 0.02);
+    let share = taken(&mut r, UNLIT, |on| mapped(on, None));
+    eprintln!("[surface cache] a flat wall takes {share} of the light");
+    // lavapipe: within 1%.
+    assert!((share - 1.0).abs().max_element() < 0.02);
 }
 
-/// A panel in front of the back wall, lit from under it.
+const PANEL: (Vec3, Vec3) = (Vec3::new(1.0, 1.2, -3.0), Vec3::new(1.2, 1.2, 0.1));
+
+/// A translucent panel, its normals `z` to the eye, the rest down.
+fn leaf(on: bool, y: Option<f32>, z: f32) -> Scene {
+    let mut scene = mapped(on, y);
+    let id = ssil::block(&mut scene, "panel", PANEL, WHITE);
+    let map = scene.materials.get("back").unwrap().normal_map.clone();
+    let panel = scene.materials.get_mut("panel").unwrap();
+    (panel.normal_map, panel.transmission) = (map, 0.5);
+    // A normal is drawn over the panel's scale.
+    let normal = Vec3::new(0.0, -(1.0 - z * z).sqrt(), z) * PANEL.1;
+    let mut mesh = scene.world.mesh_mut(id).unwrap();
+    for v in mesh.vertices_mut() {
+        v.normal = normal.normalize().into();
+        v.tangent = [1.0, 0.0, 0.0, 1.0];
+    }
+    drop(mesh);
+    scene
+}
+
+#[test]
+fn gpu_a_translucent_surface_takes_the_light_by_the_side_it_shows() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let middle = PANEL.0 + Vec3::Z * 0.05;
+    let mut share = |y, z| taken(&mut r, middle, |on| leaf(on, y, z)).x;
+    let away = share(None, -0.2);
+    eprintln!("[surface cache] a leaf turned away takes {away}");
+    assert!((away - 1.0).abs() < 0.05, "no map: {away}");
+    // At each, another of the two normals faces away.
+    for z in [-0.2, 0.2] {
+        let (one, other) = (share(Some(0.6), z), share(Some(-0.6), z));
+        eprintln!("[surface cache] a mapped leaf at {z} takes {one} and {other}");
+        let (to, off) = (one.max(other), one.min(other));
+        assert!(to > 1.03 && off < 0.95 && off > 0.6, "{z}: {to} {off}");
+    }
+}
+
 #[test]
 fn gpu_the_way_the_light_comes_from_crosses_no_depth_edge() {
     let Some(mut r) = renderer() else {
         return;
     };
     let mut scene = mapped(true, None);
-    let panel = (Vec3::new(1.0, 1.2, -3.0), Vec3::new(1.2, 1.2, 0.1));
-    ssil::block(&mut scene, "panel", panel, WHITE);
+    ssil::block(&mut scene, "panel", PANEL, WHITE);
     let mut view = ssil::view(&r);
     frames(&mut r, &mut view, &scene, &ssil::eye(0.0), SETTLED);
     let ways = ways(&r, &view);
