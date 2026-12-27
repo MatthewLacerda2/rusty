@@ -124,6 +124,7 @@ fn pieces_survive_a_save_and_a_load_and_a_prefab() {
         let mut scene = Scene::new();
         instantiate_asset(&mut scene, &reference, None, Vec3::ZERO).unwrap();
         let before = pieces(&scene, named(&scene, "Vase"));
+        assert_eq!(before.len(), 10, "{reference}");
 
         let data = to_scene_data(&scene);
         let mut loaded = Scene::new();
