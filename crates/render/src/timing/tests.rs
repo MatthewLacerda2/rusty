@@ -60,6 +60,7 @@ fn pass_names_are_stable_and_unique() {
             "ssr_resolve",
             "transparent",
             "ribbons",
+            "particle_sort",
             "particles",
             "depth_of_field",
             "taa",

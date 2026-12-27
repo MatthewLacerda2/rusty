@@ -4,6 +4,7 @@
 
 use super::dust::Dust;
 use super::record::{bake_lut, GpuBirth, GpuEmitter, GpuParticle, LUT_SIZE};
+use super::sort::EmitterSort;
 use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::ops::CountedQueue as _;
 use glam::Vec3;
@@ -44,6 +45,7 @@ pub(crate) struct EmitterBuffers {
     pub(crate) idle: u32,
     pub(super) moved: glam::Vec3,
     pub(crate) dust: Option<Dust>,
+    pub(crate) sort: Option<EmitterSort>,
 }
 
 fn bytes<T>(count: u32) -> u64 {
@@ -90,6 +92,7 @@ impl EmitterBuffers {
             idle: 0,
             moved: glam::Vec3::ZERO,
             dust: None,
+            sort: None,
         }
     }
 

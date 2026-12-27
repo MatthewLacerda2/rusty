@@ -25,6 +25,7 @@ struct ParticleGlobals {
 @group(0) @binding(8) var<storage, read> cluster_ranges: array<vec2<u32>>;
 @group(0) @binding(9) var<storage, read> cluster_lights: array<u32>;
 @group(3) @binding(2) var<storage, read> gpu_particles: array<GpuParticle>;
+@group(3) @binding(4) var<storage, read> gpu_order: array<vec2<u32>>;
 @group(0) @binding(17) var t_fog_volume: texture_3d<f32>;
 @group(0) @binding(18) var s_linear_clamp: sampler;
 
@@ -57,8 +58,8 @@ struct VsOut {
     @location(6) @interpolate(flat) reactive: f32,
 };
 
-// A unit quad's corner from the vertex index (indices 0,1,2,0,2,3), by arithmetic: naga
-// forbids indexing a const array by a non-constant.
+// The quad corner of vertex `vid` (indices 0,1,2,0,2,3): naga forbids indexing a const
+// array by a non-constant.
 fn corner_of(vid: u32) -> vec2<f32> {
     let x = select(-0.5, 0.5, vid == 1u || vid == 2u);
     let y = select(-0.5, 0.5, vid == 2u || vid == 3u);
@@ -139,7 +140,11 @@ fn gpu_frame(p: GpuParticle, sheet: vec4<f32>) -> f32 {
 }
 
 @vertex
-fn vs_gpu(@builtin(vertex_index) vid: u32, @builtin(instance_index) slot: u32) -> VsOut {
+fn vs_gpu(@builtin(vertex_index) vid: u32, @builtin(instance_index) nth: u32) -> VsOut {
+    var slot = nth;
+    if (arrayLength(&gpu_order) > 1u) {
+        slot = gpu_order[nth].y;
+    }
     let p = gpu_particles[slot];
     if (p.next == EMPTY) {
         var out: VsOut;

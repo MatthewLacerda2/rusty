@@ -17,7 +17,7 @@ const TOLERANCE: f32 = 1e-3;
 const STEPS: u32 = 90;
 const DT: f32 = 1.0 / 60.0;
 
-pub(super) fn read(r: &Renderer, buffer: &wgpu::Buffer) -> Vec<GpuParticle> {
+pub(super) fn read<T: bytemuck::Pod>(r: &Renderer, buffer: &wgpu::Buffer) -> Vec<T> {
     let staging = r.device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size: buffer.size(),
@@ -71,7 +71,7 @@ fn stepped(name: &str, forces: &ParticleForces, space: SimulationSpace) -> (Scen
 fn check(r: &mut Renderer, name: &str, forces: &ParticleForces, space: SimulationSpace) {
     let (scene, id) = stepped(name, forces, space);
     r.step_gpu_particles(&scene, None, None);
-    let got = read(
+    let got: Vec<GpuParticle> = read(
         r,
         &r.particle_renderer.gpu.emitters[&(scene.id(), id)].particles,
     );
