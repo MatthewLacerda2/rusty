@@ -49,12 +49,15 @@ mod passes_gpu_tests;
 #[cfg(test)]
 mod pool_gpu_tests;
 #[cfg(test)]
+mod prime_gpu_tests;
+#[cfg(test)]
 mod projection_gpu_tests;
 #[cfg(test)]
 mod scale_gpu_tests;
 #[cfg(test)]
 mod waves_gpu_tests;
 
+use crate::draw::batch::OpaqueBatches;
 use crate::gpu::pipelines::{lazy_compute, LazyCompute};
 use crate::gpu::shaders::ShaderRegistry;
 use crate::Renderer;
@@ -78,6 +81,11 @@ fn culls(supported: bool, (preset, camera): (bool, bool), capturing: bool) -> bo
 
 fn draws_enough((tested, clustered): (usize, impl FnOnce() -> bool), floor: u32) -> bool {
     tested >= floor as usize || clustered()
+}
+
+fn under_floor(opaque: &OpaqueBatches, floor: u32) -> bool {
+    opaque.last().is_some_and(|b| b.instances.end < floor)
+        && opaque.iter().any(|b| b.key.in_prepass())
 }
 
 pub(crate) struct HiZ {
