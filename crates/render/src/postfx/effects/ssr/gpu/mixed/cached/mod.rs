@@ -1,11 +1,14 @@
 //! Hits lit by the surface cache: a mirror shows the white wall behind the camera.
 
+mod lit;
+mod switched;
+
 use glam::{Quat, Vec3};
 
 use super::super::fixture::{draw, linear, paint, place, renderer, Surface, H, W};
 use crate::test_gpu::ssil::{medium_cache, point};
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
-use rusty_components::{LightMode, PostProcessingComponent, RenderMode, SsrTracing, Tonemap};
+use rusty_components::{LightMode, PostProcessingComponent, SsrTracing, Tonemap};
 use rusty_scene::create::{create_entity, create_live_light, default_post_processing, Primitive};
 use rusty_scene::{Camera, Scene};
 
@@ -117,115 +120,6 @@ fn alike([mirrored, direct]: [Vec3; 2]) -> bool {
     mirrored.distance(direct) < TOLERANCE * direct.length()
 }
 
-#[test]
-fn gpu_a_mirror_shows_a_walls_bounced_colour_as_it_looks_directly() {
-    let Some(mut r) = renderer() else {
-        return;
-    };
-    let mut s = hall(|_| {});
-    noon(&mut s);
-    for spot in both(&mut r, &s, &[-1.5, 0.0, 1.5]) {
-        let direct = spot[1];
-        assert!(direct.x > 0.05 && direct.x > 5.0 * direct.y, "{direct}");
-        assert!(alike(spot), "{spot:?}");
-    }
-}
-
-#[test]
-fn gpu_a_mirror_shows_a_lamp_lit_wall_and_the_lamps_shadow_on_it() {
-    let Some(mut r) = renderer() else {
-        return;
-    };
-    let mut s = hall(|v| v.surface_cache.intensity = 0.0);
-    lamp(&mut s, Vec3::new(-1.5, 3.4, 2.0), Vec3::new(1.0, 0.2, 0.2));
-    lamp(&mut s, Vec3::new(-0.5, 3.4, 2.0), Vec3::new(0.2, 0.2, 1.0));
-    let post = create_entity(&mut s, "post", Some(Primitive::Box));
-    place(
-        &mut s,
-        post,
-        Vec3::new(0.6, 1.5, 3.0),
-        Vec3::new(0.2, 3.0, 1.6),
-    );
-    paint(&mut s, post, "post", WHITE);
-    s.world.set_static(post, true);
-    let spots = both(&mut r, &s, &[-2.0, -1.0, 1.5]);
-    for spot in &spots[..2] {
-        assert!(spot[1].min_element() > 0.02 && alike(*spot), "{spots:?}");
-    }
-    let shadowed = spots[2][0].length() / spots[0][0].length();
-    assert!(shadowed < 0.1, "{shadowed} behind the post");
-}
-
 fn middle(frame: &[u8]) -> Vec3 {
     about(frame, (W / 2, H / 2))
-}
-
-/// The view is new: no patch is held yet.
-#[test]
-fn gpu_a_hits_light_starts_as_it_is_without_the_cache_and_never_jumps() {
-    let Some(mut r) = renderer() else {
-        return;
-    };
-    let mut s = hall(|_| {});
-    s.ambient_color = Vec3::splat(0.5);
-    let (mut on, mut off) = (view(&r), view(&r));
-    noon(&mut s);
-    let mut seen = vec![middle(&shot(&mut r, &mut on, &s, AT_MIRROR, 1))];
-    for _ in 0..40 {
-        seen.push(middle(&shot(&mut r, &mut on, &s, AT_MIRROR, 1)));
-    }
-    let cam = s.find_entity_by_name("Camera").unwrap();
-    s.world
-        .post_processing_mut(cam)
-        .unwrap()
-        .surface_cache
-        .active = false;
-    let fallback = middle(&shot(&mut r, &mut off, &s, AT_MIRROR, 1));
-    assert!(seen[0].distance(fallback) < 0.01, "{} {fallback}", seen[0]);
-    let whole = seen[0].distance(seen[40]);
-    let jump = seen.windows(2).map(|w| w[0].distance(w[1]));
-    let jump = jump.fold(0.0, f32::max);
-    eprintln!(
-        "[ssr] {} to {}, by {jump} a frame at most",
-        seen[0], seen[40]
-    );
-    assert!(whole > 0.1 && jump < 0.4 * whole, "{jump} of {whole}");
-}
-
-#[test]
-fn gpu_the_cache_off_again_leaves_the_mirror_as_it_was_and_holds_no_group() {
-    let Some(mut r) = renderer() else {
-        return;
-    };
-    let mut s = hall(|_| {});
-    noon(&mut s);
-    lamp(&mut s, Vec3::new(-1.5, 3.4, 2.0), Vec3::ONE);
-    let cam = s.find_entity_by_name("Camera").unwrap();
-    let mut view = view(&r);
-    let shots = [false, true, false].map(|on| {
-        s.world
-            .post_processing_mut(cam)
-            .unwrap()
-            .surface_cache
-            .active = on;
-        let frame = shot(&mut r, &mut view, &s, AT_MIRROR, 24);
-        assert_eq!(view.post_fx.holds_cached_rays(), on);
-        frame
-    });
-    assert!(shots[0] == shots[2], "a pixel changed");
-    let [off, on] = [&shots[0], &shots[1]].map(|f| middle(f).x);
-    assert!(on > off + 0.05, "the cache lights the hit: {off} to {on}");
-}
-
-#[test]
-fn gpu_a_translucents_ray_is_lit_by_the_cache_too() {
-    let Some(mut r) = renderer() else {
-        return;
-    };
-    let mut s = hall(|_| {});
-    noon(&mut s);
-    let glass = s.materials.get_mut("mirror").unwrap();
-    (glass.render_mode, glass.receive_ssr) = (RenderMode::Transparent, Some(true));
-    let [mirrored, direct] = both(&mut r, &s, &[0.0])[0];
-    assert!(mirrored.x > 0.5 * direct.x, "{mirrored} {direct}");
 }
