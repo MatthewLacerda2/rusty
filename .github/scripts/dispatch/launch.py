@@ -31,15 +31,18 @@ from dispatch import model, remote, routine, running
 HORIZON = timedelta(days=14)
 
 
-def routines(call, since: datetime | None = None) -> list[dict]:
-    """The routines made since [`HORIZON`] ago, or since `since` when that is earlier, and the
-    rest of the page that reaches back past it. The routines API answers in pages (`has_more`,
+def routines(call, since: datetime | None = None, now: datetime | None = None) -> list[dict]:
+    """The routines made since [`HORIZON`] ago, or since `since` when that is earlier, and no
+    older one, however far a page reaches: two listings differ by nothing that is not new
+    (`drain.fresh`). A command that lists twice passes both the same `now`, so both have one
+    horizon whatever the clock does between them. The routines API answers in pages (`has_more`,
     `next_cursor`), newest `created_at` first, and they are followed through one
     `claude mcp serve` session ([`remote.reuse`]) until a page's newest routine is older than
     that. A page that fails raises, as the first does, and so does an order that is not
     newest-first or a cursor seen before: a partial list would under-count the running coders
-    and fail the cap open. A routine with no readable `created_at` never ends the reading."""
-    horizon = datetime.now(timezone.utc) - HORIZON
+    and fail the cap open. A routine with no readable `created_at` never ends the reading, and
+    is returned unless it comes after one older than that."""
+    horizon = (now or datetime.now(timezone.utc)) - HORIZON
     with remote.reuse(call) as ask:
         return _pages(ask, min(horizon, since) if since else horizon)
 
@@ -49,22 +52,24 @@ def _pages(call, horizon: datetime) -> list[dict]:
     arguments: dict = {"action": "list"}
     seen: set[str] = set()
     last: tuple[datetime, dict] | None = None
+    past = False  # at a routine older than the horizon: what follows is older still
     while True:
         status, answer = call(arguments)
         if status != 200 or not isinstance(answer, dict):
             raise remote.RemoteError(f"listing routines answered HTTP {status}: {str(answer)[:300]}")
         page = answer.get("data") or []
-        listed.extend(page)
         newest = None
         for made in page:
             at = running.when(made.get("created_at"))
-            if at is None or at.tzinfo is None:
-                continue
-            if last and at > last[0]:
-                raise remote.RemoteError(f"the routines listing is not newest-first: {_named(made)} comes after "
-                                         f"{_named(last[1])}; a list cut short would under-count")
-            last = at, made
-            newest = newest or at
+            if at is not None and at.tzinfo is not None:
+                if last and at > last[0]:
+                    raise remote.RemoteError(f"the routines listing is not newest-first: {_named(made)} comes "
+                                             f"after {_named(last[1])}; a list cut short would under-count")
+                last = at, made
+                newest = newest or at
+                past = past or at < horizon
+            if not past:
+                listed.append(made)
         if not answer.get("has_more") or (newest and newest < horizon):
             return listed
         cursor = answer.get("next_cursor")

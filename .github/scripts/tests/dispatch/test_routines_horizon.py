@@ -31,16 +31,16 @@ class Horizon(unittest.TestCase):
 
     def test_no_page_past_the_horizon_is_asked_for(self):
         api = listing([made(1)], [made(13), made(15)], [made(16)], [made(17)])
-        self.assertEqual(len(launch.routines(api)), 4)
+        self.assertEqual(len(launch.routines(api)), 2)
         self.assertEqual(len(api.calls), 3)
 
     def test_a_since_older_than_the_horizon_reads_back_to_it(self):
         api = listing([made(1)], [made(20)], [made(31)], [made(32)])
-        self.assertEqual(len(launch.routines(api, NOW - timedelta(days=30))), 3)
+        self.assertEqual(len(launch.routines(api, NOW - timedelta(days=30))), 2)
 
     def test_a_since_inside_the_horizon_does_not_shorten_it(self):
         api = listing([made(5)], [made(15)], [made(16)])
-        self.assertEqual(len(launch.routines(api, NOW - timedelta(days=1))), 2)
+        self.assertEqual(len(launch.routines(api, NOW - timedelta(days=1))), 1)
 
     def test_a_routine_with_no_readable_created_at_does_not_end_the_reading(self):
         api = listing([{"name": "a"}, {"name": "b", "created_at": "soon"}, {"name": "c", "created_at": "2000-01-01"}],

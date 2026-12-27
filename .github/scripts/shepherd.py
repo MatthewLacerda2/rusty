@@ -207,7 +207,7 @@ def start(number: int, pull: dict, found: stage.Stage, call, gh, repository: str
     if found.what == stage.STOP:
         say(f"refused: #{number} {told(found)}")
         return 1
-    listed = launch.routines(call)
+    listed = launch.routines(call, now=now)
     flying = routine.in_flight(listed, lambda n: ghrest.pages(gh, f"repos/{repository}/issues/{n}/comments"), now)
     if number in flying:
         say(f"refused: #{number}'s shepherd {flying[number].get('name', '?')} is still in flight "

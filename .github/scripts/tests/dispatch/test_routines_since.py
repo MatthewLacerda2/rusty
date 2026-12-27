@@ -12,7 +12,7 @@ from unittest import mock
 from dispatch import launch, waiting
 from merging import state
 from tests import load
-from tests.dispatch.coder_fakes import BRIEF, Board, Fake
+from tests.dispatch.coder_fakes import BRIEF, NOW, Board, Fake
 
 cost_cli = load("coder-cost.py")
 
@@ -30,8 +30,8 @@ class Since(unittest.TestCase):
         fake = Fake()
         with spy() as listed:
             fake.run("9")
-        self.assertEqual({call.args[1] for call in listed.call_args_list}, {at(BRIEF["created_at"])})
-        self.assertEqual(listed.call_count, 2)  # the first reading and the one under the line's lock
+        # the first reading and the one under the line's lock, on one horizon
+        self.assertEqual([call.args[1:] for call in listed.call_args_list], [(at(BRIEF["created_at"]), NOW)] * 2)
 
     def test_make_coders_reads_back_to_the_oldest_ask_in_the_line(self):
         board = Board({})
@@ -41,8 +41,10 @@ class Since(unittest.TestCase):
             {"issue": n, "brief": "u", "asked": asked} for n, asked in
             ((10, "2026-10-02T00:00:00Z"), (11, "2026-10-01T00:00:00Z"))]))
         with spy() as listed:
-            board.coders("--dry-run")
-        self.assertEqual(listed.call_args_list[0].args[1], at("2026-10-01T00:00:00Z"))
+            board.coders()
+        calls = [call.args[1:] for call in listed.call_args_list]
+        self.assertGreater(len(calls), 1)  # the pass lists again before it launches
+        self.assertEqual(set(calls), {(at("2026-10-01T00:00:00Z"), NOW)})
 
     def test_coder_cost_reads_back_to_the_newest_kept_session_and_all_with_none(self):
         with tempfile.TemporaryDirectory() as home, mock.patch.object(cost_cli.ghrest, "slug", return_value="o/r"):
