@@ -77,6 +77,8 @@ fn gpu_twenty_enemies_five_flashing_cost_five_draws_and_the_rest_still_batch() {
     let Some(mut renderer) = crate::test_gpu::headless_or_skip(RES, RES) else {
         return;
     };
+    // A prepass would draw each batch once more.
+    renderer.depth_priming = false;
     let (scene, ids) = shared(20, &flash.0);
     let scene = std::rc::Rc::new(std::cell::RefCell::new(scene));
     let calm = counters(&mut renderer, &scene.borrow());

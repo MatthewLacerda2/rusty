@@ -6,7 +6,7 @@ use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_scene::create::{create_entity, create_live_light, Primitive};
 use rusty_scene::{Camera, Scene};
 
-/// Pinned as measured on lavapipe: one call more shows, one fewer is a fix to re-pin.
+/// Measured on lavapipe, less [`with_prepass`]'s: one call more shows, one fewer is a re-pin.
 const STILL: OpCounts = OpCounts {
     render_passes: 7,
     compute_passes: 0,
@@ -19,8 +19,7 @@ const STILL: OpCounts = OpCounts {
     lists_remade: 0,
 };
 
-/// [`STILL`] with the GPU cull on, unprimed; lavapipe primes, so it measures one more
-/// render pass ([`late_prepass`]).
+/// [`STILL`] with the GPU cull on, less [`with_prepass`]'s pass too.
 const STILL_CULLING: OpCounts = OpCounts {
     render_passes: 8,
     compute_passes: 2,
@@ -40,7 +39,7 @@ const STILL_CULLING_TIMED: OpCounts = OpCounts {
     ..STILL_CULLING
 };
 
-fn late_prepass(renderer: &Renderer, want: OpCounts) -> OpCounts {
+fn with_prepass(renderer: &Renderer, want: OpCounts) -> OpCounts {
     let primes = renderer.depth_priming && renderer.priming_recommended;
     OpCounts {
         render_passes: want.render_passes + u32::from(primes),
@@ -89,7 +88,8 @@ fn gpu_a_still_frame_makes_the_calls_the_one_before_made() {
     };
     let scene = still_scene();
     let (counts, remade) = frames(&mut renderer, &scene, 4);
-    assert_eq!(counts[1..], [STILL; 3], "remade {remade:?}: {counts:#?}");
+    let want = [with_prepass(&renderer, STILL); 3];
+    assert_eq!(counts[1..], want, "remade {remade:?}: {counts:#?}");
     assert_eq!(renderer.frame_counters.hiz_tested, 0, "no Hi-Z stage");
     assert!(counts[0].bind_groups_created > STILL.bind_groups_created);
 }
@@ -103,7 +103,7 @@ fn gpu_a_still_frame_with_the_gpu_cull_on_makes_its_stage_s_calls() {
         renderer.gpu_timer.split_override.set(Some(timed));
         let scene = still_scene();
         let (counts, remade) = frames(&mut renderer, &scene, 4);
-        let want = late_prepass(&renderer, want);
+        let want = with_prepass(&renderer, want);
         let why = format!("timed {timed}, remade {remade:?}: {counts:#?}");
         assert_eq!(counts[1..], [want; 3], "{why}");
         let late = renderer.frame_counters.hiz_late;
@@ -122,7 +122,7 @@ fn gpu_each_flush_shape_adds_its_submits() {
     let Some(mut renderer) = crate::test_gpu::headless_or_skip(W, H) else {
         return;
     };
-    let scene = still_scene();
+    let (scene, still) = (still_scene(), with_prepass(&renderer, STILL));
     for (flushes, submits) in [
         (EarlyFlushes::None, 1),
         (EarlyFlushes::Occlusion, 2),
@@ -130,7 +130,7 @@ fn gpu_each_flush_shape_adds_its_submits() {
     ] {
         renderer.switches.set_flushes(flushes);
         let (counts, remade) = frames(&mut renderer, &scene, 2);
-        let want = OpCounts { submits, ..STILL };
+        let want = OpCounts { submits, ..still };
         let why = format!("{flushes}: only the submits move, remade {remade:?}");
         assert_eq!(counts[1], want, "{why}");
     }

@@ -64,16 +64,14 @@ pub(super) fn occluder(
 ) -> Occluder {
     Box::new(move |from, to, ignore, mask| {
         let (Ok(scene), Ok(physics)) = (scene.try_borrow(), physics.try_borrow()) else {
-            return false;
+            return None;
         };
-        let Some(physics) = physics.as_ref() else {
-            return false;
-        };
+        let physics = physics.as_ref()?;
         // The source and its ancestors: a voice on a character's child is not hidden by its body.
         let skip: Vec<u32> = std::iter::successors(ignore, |&id| scene.world.parent_id(id))
             .take(64)
             .collect();
-        physics.segment_blocked(from, to, |id| {
+        physics.segment_hit(from, to, |id| {
             !skip.contains(&id)
                 && is_hittable(&scene, id)
                 && layer_in_mask(scene.world.layer(id), mask)
@@ -122,6 +120,10 @@ pub(super) fn start_sources(world: &World, res: &Resources, admit: impl Fn(u32) 
 #[cfg(test)]
 #[path = "tests.rs"]
 mod audio_tests;
+
+#[cfg(test)]
+#[path = "beside_wall_tests.rs"]
+mod audio_beside_wall_tests;
 
 #[cfg(test)]
 #[path = "occlusion_tests.rs"]
