@@ -90,7 +90,7 @@ impl SurfaceCacheQuality {
             .try_for_each(|(span, value)| span.check(value))
     }
 
-    /// Clamped, a NaN to `Medium`'s.
+    /// Clamped, a NaN to the default's.
     pub fn held_size(size: f32) -> f32 {
         let size = if size.is_nan() {
             Self::default().patch_size
@@ -112,6 +112,6 @@ impl SurfaceCacheQuality {
 
 impl Default for SurfaceCacheQuality {
     fn default() -> Self {
-        super::seeds::medium().surface_cache.medium
+        super::seeds::medium().surface_cache.high
     }
 }
