@@ -73,8 +73,8 @@ fn a_city_tries_the_cull_on_its_second_frame_and_keeps_it() {
 }
 
 #[test]
-fn an_indoor_level_with_too_little_in_view_never_tries() {
-    let whys = Camera::new().walk(3 * RETRY, (920_000, 690_000));
+fn a_camera_with_too_little_in_view_never_tries() {
+    let whys = Camera::new().walk(3 * RETRY, (PAYS.turn_on.of_share - 1, 0));
     assert_eq!(culled(&whys), 0);
     assert_eq!(whys.last(), Some(&CullWhy::FewTriangles));
     let mut few = Camera::new();
@@ -98,7 +98,7 @@ fn an_open_field_tries_one_frame_now_and_then_while_it_moves_and_none_held_still
 
 #[test]
 fn between_the_two_thresholds_a_camera_stays_as_it_is() {
-    let between = (6 * M, 6 * M - (PAYS.turn_on + PAYS.stay_on) / 2);
+    let between = (6 * M, 6 * M - (PAYS.turn_on.saved + PAYS.stay_on.saved) / 2);
     let mut on = Camera::new();
     on.walk(20, CITY);
     assert_eq!(culled(&on.walk(500, between)), 500, "on stays on");
@@ -118,7 +118,7 @@ fn a_culling_camera_turns_off_where_it_saves_too_little_or_sees_too_few() {
     assert_eq!(whys.last(), Some(&CullWhy::HidesLittle));
     let mut camera = Camera::new();
     camera.walk(20, CITY);
-    let whys = camera.walk(2, (PAYS.stay_on - 1, 0));
+    let whys = camera.walk(2, (PAYS.stay_on.of_share - 1, 0));
     assert_eq!(whys[1], CullWhy::FewTriangles, "at the next frame");
 }
 

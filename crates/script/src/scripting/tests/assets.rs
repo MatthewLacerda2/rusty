@@ -115,3 +115,23 @@ pub(super) fn manager(scene: &Rc<RefCell<Scene>>) -> ScriptManager {
     m.init_runtime().unwrap();
     m
 }
+
+#[test]
+fn a_misspelled_key_in_an_import_setter_is_refused_and_writes_nothing() {
+    let path = quad_model("rusty_unknown_import_key");
+    let mut raw = Scene::new();
+    instantiate_asset(&mut raw, &format!("{path}::Quad"), None, Vec3::ZERO).unwrap();
+    let scene = Rc::new(RefCell::new(raw));
+    let lua = format!(
+        "local p = {path:?}
+         local ok, err = pcall(Assets.SetModelImportSettings, p, {{ scale = 2 }})
+         assert(not ok and tostring(err):find('unknown key \"scale\"'), tostring(err))
+         ok, err = pcall(Assets.SetModelImportSettings, p, {{ scaleFactor = 2,
+            colliders = {{ Quad = {{ kind = 'TriMesh', meshh = 'x' }} }} }})
+         assert(not ok and tostring(err):find('unknown key \"meshh\"'), tostring(err))
+         assert(Assets.GetModelImportSettings(p).scaleFactor == 1, 'the refused call wrote nothing')
+         ok, err = pcall(Assets.SetLightmapUVSettings, p, {{ generat = true }})
+         assert(not ok and tostring(err):find('unknown key \"generat\"'), tostring(err))"
+    );
+    manager(&scene).exec(&lua).unwrap();
+}

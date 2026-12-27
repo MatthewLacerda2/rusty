@@ -2,7 +2,7 @@ use glam::{Quat, Vec3};
 
 use super::super::cluster_gpu_tests::panel;
 use super::super::gpu_tests::{offscreen, shot, H, W};
-use super::{Pays, RETRY};
+use super::{Bar, Pays, RETRY};
 use crate::Renderer;
 use rusty_core::frame_stats::CullWhy;
 use rusty_core::settings::quality::GpuOcclusionCulling;
@@ -14,9 +14,18 @@ const PANEL: u64 = 8192;
 
 /// Two panels hidden turn the cull on and one keeps it, over one opaque pass.
 const FEW: Pays = Pays {
-    turn_on: 2 * PANEL - 100,
-    stay_on: PANEL - 100,
+    turn_on: count(2 * PANEL - 100),
+    stay_on: count(PANEL - 100),
 };
+
+/// Whatever the share.
+const fn count(saved: u64) -> Bar {
+    Bar {
+        saved,
+        percent: 0,
+        of_share: saved,
+    }
+}
 
 pub(super) fn auto_or_skip() -> Option<Renderer> {
     let mut r = crate::test_gpu::headless_or_skip(W, H)?;
@@ -74,7 +83,7 @@ fn gpu_a_street_turns_the_cull_on_and_an_open_room_leaves_it_off() {
         if walled {
             assert_eq!(said[0].why, CullWhy::HidesEnough);
             assert!(c.hiz_culled >= 5, "{c:?}");
-            assert!(said[0].saved >= Some(FEW.turn_on), "{said:?}");
+            assert!(said[0].saved >= Some(FEW.turn_on.saved), "{said:?}");
         } else {
             assert_eq!(said[0].why, CullWhy::HidesLittle);
             assert_eq!((culled, said[0].saved), (1, Some(0)), "one trial: {said:?}");
