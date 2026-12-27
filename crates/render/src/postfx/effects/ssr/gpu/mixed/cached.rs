@@ -69,7 +69,7 @@ fn lamp(s: &mut Scene, at: Vec3, color: Vec3) {
     let id = s.add_entity("Lamp".into());
     s.world.transform_mut(id).unwrap().position = at;
     let mut light = point(3.0, LightMode::Realtime);
-    (light.color, light.range, light.cast_shadows) = (color.into(), 8.0, true);
+    (light.color, light.range, light.cast_shadows) = (color, 8.0, true);
     s.world.set_light(id, Some(light));
 }
 
