@@ -1,6 +1,7 @@
 use glam::{Quat, Vec3};
 
 use crate::PhysicsWorld;
+use rusty_components::mesh::{MeshComponent, Vertex};
 use rusty_components::{ColliderComponent, ColliderShape, RigidBodyComponent};
 use rusty_scene::create::{
     create_entity, default_collider, defaults::default_rigidbody, Primitive,
@@ -84,4 +85,33 @@ pub(super) fn run(scene: &mut Scene, seconds: f32, mut each: impl FnMut(&Scene))
         world.step(scene, DT);
         each(scene);
     }
+}
+
+/// A dynamic upright prism with a convex `Mesh` collider: `sides`, its radius and its height, the
+/// corners in the order `games/topple`'s `vase.glb` holds them.
+pub(super) fn prism(
+    scene: &mut Scene,
+    (sides, radius, height): (usize, f32, f32),
+    pos: Vec3,
+    rot: Quat,
+) -> u32 {
+    let corner = |i: usize, y| {
+        let angle = std::f32::consts::TAU * i as f32 / sides as f32;
+        Vec3::new(radius * angle.cos(), y, -radius * angle.sin())
+    };
+    let half = Vec3::new(radius, height / 2.0, radius);
+    let vertices: Vec<Vertex> = (0..sides)
+        .flat_map(|i| [corner(i, -half.y), corner(i, half.y)])
+        .map(|at| Vertex::new(at, Vec3::Y, [0.0, 0.0]))
+        .collect();
+    let shape = ColliderShape::Mesh {
+        convex: true,
+        local_min: -half,
+        local_max: half,
+    };
+    let id = body(scene, shape, rot, pos, Vec3::ZERO, Vec3::ZERO);
+    let indices: Vec<u32> = (0..vertices.len() as u32).collect();
+    let mesh = MeshComponent::new("Prism", vertices, indices);
+    scene.world.set_mesh(id, Some(mesh));
+    id
 }
