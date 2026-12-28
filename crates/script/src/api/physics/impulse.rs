@@ -6,7 +6,7 @@ use mlua::Table;
 use super::super::{put, Reg};
 use crate::api::entity_arg::EntityArg;
 use crate::api::ApiCell;
-use rusty_physics::PhysicsWorld;
+use rusty_physics::{velocity_change, PhysicsWorld};
 use rusty_scene::Scene;
 use rusty_time::FIXED_DELTA_TIME;
 
@@ -47,19 +47,15 @@ pub(in crate::api) fn apply(
     impulse: Vec3,
     point: Vec3,
 ) {
-    let response = physics
-        .borrow()
-        .as_ref()
-        .and_then(|p| p.impulse_response(id, impulse, point));
     let mut scene = scene.borrow_mut();
+    let physics = physics.borrow();
+    let change = velocity_change(&scene, physics.as_ref(), id, (impulse, point));
+    let Some((dv, dw)) = change else {
+        return;
+    };
     let Some(mut rb) = scene.world.rigidbody_mut(id) else {
         return;
     };
-    if rb.is_kinematic {
-        return;
-    }
-    // Without a live body (outside Play) only the linear part applies; 0.0001 kg floors the mass.
-    let (dv, dw) = response.unwrap_or((impulse / rb.mass.max(0.0001), Vec3::ZERO));
     rb.velocity += dv;
     rb.angular_velocity += dw;
 }

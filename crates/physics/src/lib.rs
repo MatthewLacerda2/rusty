@@ -41,7 +41,10 @@ mod wire;
 mod world;
 mod writes;
 
-pub use breakable::{age_pieces, break_whole, breakable_above, Broken, MAX_PIECES};
+pub use breakable::{
+    age_pieces, break_whole, breakable_above, pieces_of, velocity_change, Broken, PushAhead,
+    MAX_PIECES,
+};
 #[doc(hidden)]
 pub use character::bench as character_bench;
 pub use character::{can_stand, move_character, CharacterMove, ControllerHit};

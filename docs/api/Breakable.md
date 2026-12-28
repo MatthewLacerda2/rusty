@@ -9,7 +9,7 @@ convex collider). An active child stays under the whole.
 
 | Function | Signature | Returns |
 |---|---|---|
-| `Breakable.Break` | `(id [, { point = {x, y, z} }])` — breaks it now, whatever its thresholds; `point` is where it is struck, the pieces' centre without one | `true` when it broke; `false` when it was broken already, is inactive, has no `Breakable`, or has no pieces (logged once, naming the entity) |
+| `Breakable.Break` | `(id [, { point = {x, y, z} }])` — breaks it now, whatever its thresholds; `point` is where it is struck, the pieces' centre without one | `true` when it broke; `false` when it was broken already, is inactive or being destroyed, has no `Breakable`, or has no pieces (logged once, naming the entity) |
 | `Breakable.IsBroken` | `(id)` | whether it has broken |
 | `Breakable.GetDamageThreshold` / `SetDamageThreshold` | `(id)` / `(id, damage)` | the damage of **one** hit that breaks it (default `1`). Smaller hits leave no trace: the engine keeps no health ([`Damage`](Damage.md)) |
 | `Breakable.GetImpactThreshold` / `SetImpactThreshold` | `(id)` / `(id, impulse)` | the impulse of a collision that breaks it, N·s, as `contact.impulse` reads (default `0`: never) |
@@ -24,7 +24,8 @@ NaN or infinite value is `0`.
 - **A `Damage.*` call** on it, or on anything beneath it, of `damage_threshold` or more. The
   one compared is the nearest `Breakable` from the entity struck upward. A script that
   receives the hit answers first, and what its `OnTakeDamage` returns is compared, so armour
-  that returns `0` holds. Damage of zero or less never breaks.
+  that returns `0` holds, and so does a whole the script destroyed with
+  `Scene.DestroyEntity`. Damage of zero or less never breaks.
 - **A collision** whose impulse in one tick is `impact_threshold` or more. Resting weight
   counts too: a body carries `mass × 9.81 / 60` N·s a tick. A 1 kg vase dropped 1 m lands
   with about 4.4.
@@ -37,10 +38,13 @@ NaN or infinite value is `0`.
 3. The break. The whole's `Mesh`, `Rigidbody` and `Joint` are removed, its collider is
    deactivated, and its LOD levels are too; the entity stays, for its scripts. Each piece
    moves to the top of the hierarchy where it stood, no longer Static, and turns on with the
-   velocity the whole had at that place. `impulse` is added, away from the point: shared by
-   the pieces' mass, it is `impulse / mass` m/s at the point, falling in a line to
-   nothing a whole's diagonal away. A blast then pushes each piece as it would any body: its
-   full `impulse`, scaled by the falloff at that piece, so a light piece flies far.
+   velocity the whole had at that place, also when a moving kinematic body or
+   parent carried it. `impulse` is added, away from the point: shared by the pieces' mass,
+   it is `impulse / mass` m/s at the point, falling in a line to nothing a whole's diagonal
+   away. A blast then pushes each piece as it would any body: its
+   full `impulse`, scaled by the falloff at that piece, so a light piece flies far. The push
+   of a blast or an `ApplyPoint` reaches the pieces too when the whole's own `OnTakeDamage`
+   broke it with `Breakable.Break`.
 4. [`OnBreak(id, point)`](index.md) on the whole's scripts, once.
 
 All of it lands on the tick of the hit. A script's hit comes before that tick's physics, so

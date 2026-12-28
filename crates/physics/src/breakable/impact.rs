@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use glam::Vec3;
 
-use super::{breakable_above, cut, Broken, Motion};
+use super::{breakable_above, carrier, cut, Broken, Motion};
 use crate::events::collision::{CollisionEvents, VelocitySnapshot};
 use crate::world::PhysicsWorld;
 use rusty_scene::Scene;
@@ -11,6 +11,11 @@ impl PhysicsWorld {
     pub(super) fn centre_of_mass(&self, id: u32) -> Option<Vec3> {
         let body = self.bodies.get(*self.id_to_body.get(&id)?)?;
         Some(body.center_of_mass())
+    }
+
+    pub(super) fn velocity_of(&self, id: u32) -> Option<(Vec3, Vec3)> {
+        let body = self.bodies.get(*self.id_to_body.get(&id)?)?;
+        Some((body.linvel(), body.angvel()))
     }
 
     /// Each whole at its tick's hardest contact, with the velocity it had before the solve.
@@ -51,17 +56,15 @@ impl PhysicsWorld {
     }
 
     fn motion_before(&self, scene: &Scene, whole: u32, before: &VelocitySnapshot) -> Motion {
-        let body = scene.world.body_carrier(whole);
-        let handle = body.and_then(|b| self.id_to_body.get(&b));
+        let body = carrier(&scene.world, whole);
+        let handle = self.id_to_body.get(&body);
         // A kinematic body's rapier velocity is its scripted move, which its pieces keep too.
         let was = handle.and_then(|h| before.get(h));
         was.map_or_else(Motion::default, |v| Motion {
             lin: v.lin,
             ang: v.ang,
             // Where the step left it, as the pieces are.
-            com: body
-                .and_then(|b| self.centre_of_mass(b))
-                .unwrap_or_default(),
+            com: self.centre_of_mass(body).unwrap_or_default(),
         })
     }
 }

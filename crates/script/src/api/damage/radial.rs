@@ -76,10 +76,10 @@ struct Row {
     point: Vec3,
 }
 
-struct Group {
+pub(super) struct Group {
     nearest: Row,
     bodies: Vec<(u32, Vec3, u32)>,
-    wholes: Vec<wholes::Whole>,
+    pub(super) wholes: Vec<wholes::Whole>,
 }
 
 fn rows(
@@ -206,6 +206,7 @@ pub(super) fn function(
         let cells = (scene, physics);
         let scene = &*scene.get(lua)?;
         let found = gather(lua, scene, &*physics.get(lua)?, &blast, common.causer);
+        let mut standing = wholes::standing(&scene.borrow(), &found);
         let results = lua.create_table()?;
         let mut sensed: BTreeMap<u32, f64> = BTreeMap::new();
         for g in found {
@@ -233,7 +234,8 @@ pub(super) fn function(
                 results.push(row)?;
                 answered = Some(taken);
             }
-            wholes::break_each(lua, cells, (&blast, common.impulse), &g.wholes, answered)?;
+            let at = (&blast, common.impulse);
+            wholes::break_each(lua, cells, at, &g.wholes, answered, &mut standing)?;
             let strength = common.impulse * scale as f32;
             for (body, point, id) in g.bodies {
                 let dir = away(scene, origin, point, id);

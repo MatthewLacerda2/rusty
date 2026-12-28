@@ -12,7 +12,7 @@ use mlua::{Lua, Table, Value};
 use super::{breakable, put, Reg};
 use crate::api::entity_arg::EntityArg;
 use crate::api::ApiCell;
-use rusty_physics::PhysicsWorld;
+use rusty_physics::{PhysicsWorld, PushAhead};
 use rusty_scene::Scene;
 
 /// How many `Damage.*` calls may nest before the next is a Lua error; `docs/api/Damage.md` says 16.
@@ -181,13 +181,21 @@ fn apply_point(
         event.set("hit", copy.clone())?;
         let cells = (scene, physics);
         let scene = &*scene.get(lua)?;
+        let struck = match copy.get::<Option<Table>>("point")? {
+            Some(p) => Some(Vec3::new(p.get("x")?, p.get("y")?, p.get("z")?)),
+            None => None,
+        };
+        let impulse = direction * common.impulse;
+        let physics = &*physics.get(lua)?;
+        let ahead = struck.and_then(|point| {
+            let physics = physics.borrow();
+            PushAhead::read(&scene.borrow(), physics.as_ref(), id, (impulse, point))
+        });
         let taken = deliver::to_receiver(lua, scene, id, amount, &event)?;
-        let mut struck = None;
-        if let Some(p) = copy.get::<Option<Table>>("point")? {
-            let point = Vec3::new(p.get("x")?, p.get("y")?, p.get("z")?);
+        let gone = ahead.is_some_and(|a| a.follow(&mut scene.borrow_mut()));
+        if let Some(point) = struck.filter(|_| !gone) {
             let body = scene.borrow().world.body_carrier(id).unwrap_or(id);
-            push(lua, body, direction * common.impulse, point)?;
-            struck = Some(point);
+            push(lua, body, impulse, point)?;
         }
         // After the push, which a whole with a body hands to its pieces.
         breakable::strike(lua, cells, id, taken.unwrap_or(amount), struck)?;

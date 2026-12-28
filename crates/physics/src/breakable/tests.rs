@@ -4,6 +4,7 @@ use super::*;
 use rusty_components::{ColliderComponent, ColliderShape, RigidBodyComponent};
 use rusty_scene::create::{default_collider, default_rigidbody};
 
+mod carried;
 mod impact;
 mod limit;
 

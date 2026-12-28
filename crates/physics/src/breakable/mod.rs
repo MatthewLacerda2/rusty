@@ -2,12 +2,14 @@
 
 mod impact;
 mod loose;
+mod push;
 #[cfg(test)]
 mod tests;
 
 use glam::Vec3;
 
 pub use loose::{age_pieces, MAX_PIECES};
+pub use push::{velocity_change, PushAhead};
 
 use crate::world::PhysicsWorld;
 use rusty_components::{BreakableComponent, TransformComponent};
@@ -43,7 +45,7 @@ pub fn breakable_above(world: &World, id: u32) -> Option<u32> {
         .find(|&a| world.has_breakable(a))
 }
 
-/// `None` when it was broken already, is inactive or has no pieces.
+/// `None` when it was broken already, is inactive, is being destroyed or has no pieces.
 pub fn break_whole(
     scene: &mut Scene,
     physics: Option<&PhysicsWorld>,
@@ -55,25 +57,35 @@ pub fn break_whole(
 }
 
 /// Its pieces, in the order the model's file lists them.
-fn pieces_of(world: &World, whole: u32) -> Vec<u32> {
+pub fn pieces_of(world: &World, whole: u32) -> Vec<u32> {
     let mut pieces = world.children(whole);
     // lint: allow(active-self) a piece hangs switched off itself, whatever its parents are
     pieces.retain(|&p| !world.is_active_self(p) && world.has_rigidbody(p));
     pieces
 }
 
+/// Its own collider's body when no `Rigidbody` is above.
+fn carrier(world: &World, id: u32) -> u32 {
+    world.body_carrier(id).unwrap_or(id)
+}
+
 fn motion_of(scene: &Scene, physics: Option<&PhysicsWorld>, id: u32) -> Motion {
     let w = &scene.world;
-    let Some(body) = w.body_carrier(id).filter(|&b| !w.is_static(b)) else {
+    let body = carrier(w, id);
+    if w.is_static(body) {
         return Motion::default();
-    };
-    let Some(rb) = w.rigidbody(body).filter(|rb| !rb.is_kinematic) else {
+    }
+    let dynamic = w.rigidbody(body).filter(|rb| !rb.is_kinematic);
+    let velocity = dynamic
+        .map(|rb| (rb.velocity, rb.angular_velocity))
+        .or_else(|| physics?.velocity_of(body));
+    let Some((lin, ang)) = velocity else {
         return Motion::default();
     };
     let com = physics.and_then(|p| p.centre_of_mass(body));
     Motion {
-        lin: rb.velocity,
-        ang: rb.angular_velocity,
+        lin,
+        ang,
         com: com.unwrap_or_else(|| centre(w, body)),
     }
 }
@@ -85,7 +97,8 @@ fn centre(world: &World, id: u32) -> Vec3 {
 
 fn cut(scene: &mut Scene, id: u32, point: Option<Vec3>, motion: Motion) -> Option<Broken> {
     let whole = scene.world.breakable(id).map(|b| b.clone())?;
-    if whole.broken || !scene.world.is_active_in_hierarchy(id) {
+    let gone = !scene.world.is_active_in_hierarchy(id) || scene.is_doomed(id);
+    if whole.broken || gone {
         return None;
     }
     let pieces = pieces_of(&scene.world, id);
