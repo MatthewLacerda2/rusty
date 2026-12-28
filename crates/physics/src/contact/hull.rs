@@ -80,6 +80,32 @@ fn closest(
     }
 }
 
+/// Whether a face had corners parry drops.
+fn meet(
+    pos12: &Pose,
+    shapes: (&dyn Shape, &dyn Shape),
+    (map1, map2): (&dyn PolygonalFeatureMap, &dyn PolygonalFeatureMap),
+    (p1, p2): (Vector, Vector),
+    (n1, n2): (Vector, Vector),
+    manifold: &mut Manifold,
+) -> bool {
+    let (mut feature1, mut feature2) = (PolygonalFeature::default(), PolygonalFeature::default());
+    map1.local_support_feature_toward(n1, p1, &mut feature1);
+    map2.local_support_feature_toward(n2, p2, &mut feature2);
+    let hull1 = shapes.0.as_convex_polyhedron();
+    let hull2 = shapes.1.as_convex_polyhedron();
+    let whole = face::is_cut(hull1, &feature1) || face::is_cut(hull2, &feature2);
+    if whole {
+        let first = Face::new(hull1, &feature1, &Pose::IDENTITY, n1);
+        let second = Face::new(hull2, &feature2, pos12, n1);
+        face::contacts(pos12, n1, &first, &second, manifold);
+    } else {
+        let pos21 = pos12.inverse();
+        PolygonalFeature::contacts(pos12, &pos21, n1, n2, &feature1, &feature2, manifold, false);
+    }
+    whole
+}
+
 /// parry's `contact_manifold_pfm_pfm`, but a hull's face keeps the corners past its fourth.
 pub(super) fn manifold(
     pos12: &Pose,
@@ -112,32 +138,23 @@ pub(super) fn manifold(
         return;
     }
     let local_p2 = pos12.inverse_transform_point(p2);
-    let (mut feature1, mut feature2) = (PolygonalFeature::default(), PolygonalFeature::default());
-    map1.local_support_feature_toward(n1, p1, &mut feature1);
-    map2.local_support_feature_toward(n2, local_p2, &mut feature2);
-
-    let (hull1, hull2) = (shape1.as_convex_polyhedron(), shape2.as_convex_polyhedron());
-    let whole = face::is_cut(hull1, &feature1) || face::is_cut(hull2, &feature2);
-    if whole {
-        let first = Face::new(hull1, &feature1, &Pose::IDENTITY, n1);
-        let second = Face::new(hull2, &feature2, pos12, n1);
-        face::contacts(pos12, n1, &first, &second, manifold);
-    } else {
-        let pos21 = pos12.inverse();
-        PolygonalFeature::contacts(pos12, &pos21, n1, n2, &feature1, &feature2, manifold, false);
-    }
-    let deepest = manifold
-        .points
-        .iter()
-        .map(|p| p.dist)
-        .fold(Real::MAX, Real::min);
+    let whole = meet(
+        pos12,
+        (shape1, shape2),
+        (map1, map2),
+        (p1, local_p2),
+        (n1, n2),
+        manifold,
+    );
+    let dists = manifold.points.iter().map(|p| p.dist);
+    let deepest = dists.fold(Real::MAX, Real::min);
     if n1 == dir && (!whole || gap < deepest - DEEPER) {
         let unknown = PackedFeatureId::UNKNOWN;
         let closest = TrackedContact::new(p1, local_p2, unknown, unknown, gap);
         manifold.points.push(closest);
     }
     if constraints.0.is_some() || constraints.1.is_some() {
-        // A bent normal can read a far point of the other shape as deep inside it.
+        // A bent normal can read a far point as deep inside.
         (manifold.points).retain(|p| gap >= 0.0 || p.dist >= 0.0 || p.dist >= gap * 5.0);
     }
     for contact in &mut manifold.points {
