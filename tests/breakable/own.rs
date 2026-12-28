@@ -23,7 +23,8 @@ fn thrown(script: Option<&str>, handle: bool, hit: &str) -> Vec<[Vec3; 2]> {
         let handle = static_box(&mut scene, Vec3::ZERO, Vec3::splat(0.1), Some(quiet));
         scene.world.set_static(handle, false);
         scene.set_parent(handle, Some(id)).unwrap();
-        scene.world.transform_mut(handle).unwrap().position = Vec3::Y * 0.2;
+        // Clear of the whole, which would cover it from the blast.
+        scene.world.transform_mut(handle).unwrap().position = Vec3::new(-0.5, 0.6, 0.0);
     }
     if let Some(source) = script {
         attach_script(&mut scene, id, "own.lua", source);
