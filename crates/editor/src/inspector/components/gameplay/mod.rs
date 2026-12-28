@@ -5,6 +5,7 @@ use std::path::Path;
 
 mod ai_perception;
 mod bone_lengths;
+mod breakable;
 mod character_controller;
 mod collider;
 mod joint;
@@ -13,6 +14,7 @@ mod offmesh_link;
 mod physics;
 
 pub use ai_perception::draw_ai_perception;
+pub use breakable::draw_breakable;
 pub use character_controller::draw_character_controller;
 pub use collider::{commit_abandoned as commit_abandoned_collider, draw_collider};
 pub use joint::draw_joint;
@@ -24,11 +26,12 @@ use crate::inspector::components::card::component_card;
 use crate::theme;
 use rusty_edit::authoring::animator as animator_ops;
 
-/// The body cards, in inspector order: RigidBody, Joint, CharacterController.
+/// The body cards, in inspector order: RigidBody, Joint, CharacterController, Breakable.
 pub fn draw_bodies(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) {
     draw_rigidbody(ui, world, id);
     draw_joint(ui, world, id);
     draw_character_controller(ui, world, id);
+    draw_breakable(ui, world, id);
 }
 
 pub fn draw_navigation(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) {

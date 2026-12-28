@@ -184,10 +184,12 @@ impl PhysicsWorld {
         self.prev_collisions = collisions.stayed_keys();
         let joint_breaks = self.break_joints(scene, &pre_solve, dt);
         self.sync_from_rapier(scene, &synced, stepped);
+        let broken = self.break_on_impact(scene, &collisions, &pre_solve);
         PhysicsEvents {
             triggers,
             collisions,
             joint_breaks,
+            broken,
             rebuilt: None,
         }
     }

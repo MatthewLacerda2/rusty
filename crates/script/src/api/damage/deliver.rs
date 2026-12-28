@@ -20,19 +20,20 @@ pub(super) fn receiver(lua: &Lua, scene: &Scene, id: u32) -> Option<u32> {
     })
 }
 
+/// `None`: nothing received it.
 pub(super) fn to_receiver(
     lua: &Lua,
     scene: &RefCell<Scene>,
     id: u32,
     amount: f64,
     event: &Table,
-) -> mlua::Result<f64> {
+) -> mlua::Result<Option<f64>> {
     sense_event(scene, id, amount, event)?;
     // Bound apart so the scene borrow ends before a handler runs; a `match` scrutinee's would not.
     let found = receiver(lua, &scene.borrow(), id);
     match found {
-        Some(r) => call(lua, r, amount, event),
-        None => Ok(0.0),
+        Some(r) => call(lua, r, amount, event).map(Some),
+        None => Ok(None),
     }
 }
 

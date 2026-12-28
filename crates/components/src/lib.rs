@@ -54,6 +54,7 @@ pub use particle::{
     ParticleEmitterComponent, ParticleForces, ParticleLights, ParticleRender, ParticleRenderMode,
     ParticleSimulation, ParticleTrails, SimulationSpace, SubEmitTrigger, SubEmitters, VortexForce,
 };
+pub use physics::breakable::BreakableComponent;
 pub use physics::character_controller::CharacterControllerComponent;
 pub use physics::collider::{
     capsule_dims, CapsuleAxis, ColliderComponent, ColliderShape, CombineMode, PhysicsMaterial,

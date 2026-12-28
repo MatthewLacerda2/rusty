@@ -6,6 +6,7 @@ pub mod application;
 pub mod assets;
 pub mod audio;
 pub mod backdrop_filter;
+pub mod breakable;
 pub mod camera;
 pub mod canvas;
 pub mod canvas_group;
@@ -124,6 +125,7 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     assets::register(lua)?;
     assets::register_reimport(lua, ctx.scene)?;
     audio::register(lua, ctx)?;
+    breakable::register(lua, ctx.scene, ctx.physics)?;
     camera::register(lua, ctx)?;
     canvas::register(lua, ctx.scene, ctx.screen, ctx.video)?;
     character_controller::register(lua, ctx.scene, ctx.physics)?;

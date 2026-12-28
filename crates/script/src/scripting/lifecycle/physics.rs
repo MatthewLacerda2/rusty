@@ -1,13 +1,13 @@
 use glam::Vec3;
 use mlua::{Lua, Table};
 
-use super::super::callbacks::ON_JOINT_BREAK;
+use super::super::callbacks::{ON_BREAK, ON_JOINT_BREAK};
 use super::super::callbacks::{
     ON_COLLISION_ENTER, ON_COLLISION_EXIT, ON_COLLISION_STAY, ON_TRIGGER, ON_TRIGGER_ENTER,
     ON_TRIGGER_EXIT,
 };
 use super::super::manager::ScriptManager;
-use rusty_physics::{CollisionEvents, Contact, JointBreak, PhysicsEvents, TriggerEvents};
+use rusty_physics::{Broken, CollisionEvents, Contact, JointBreak, PhysicsEvents, TriggerEvents};
 
 impl ScriptManager {
     pub fn dispatch_physics_events(&mut self, events: PhysicsEvents) {
@@ -20,6 +20,22 @@ impl ScriptManager {
         if !events.joint_breaks.is_empty() {
             self.dispatch_joint_breaks(&events.joint_breaks);
         }
+        if !events.broken.is_empty() {
+            self.dispatch_broken(&events.broken);
+        }
+    }
+
+    fn dispatch_broken(&mut self, broken: &[Broken]) {
+        self.with_lua(|lua| {
+            for b in broken {
+                let Ok(point) = vec_table(lua, b.point) else {
+                    continue;
+                };
+                for key in self.awoken_keys_for(b.id) {
+                    self.call_hook(lua, key, ON_BREAK, (b.id, point.clone()));
+                }
+            }
+        });
     }
 
     fn dispatch_joint_breaks(&mut self, breaks: &[JointBreak]) {
@@ -93,14 +109,16 @@ pub(super) fn material_of(scene: &rusty_scene::Scene, other: u32) -> Option<Stri
     rusty_scene::physics_material::named(&collider)
 }
 
+fn vec_table(lua: &Lua, v: Vec3) -> mlua::Result<Table> {
+    let t = lua.create_table()?;
+    t.set("x", v.x)?;
+    t.set("y", v.y)?;
+    t.set("z", v.z)?;
+    Ok(t)
+}
+
 fn contact_table(lua: &Lua, c: &Contact, material: Option<String>) -> mlua::Result<Table> {
-    let vec = |v: Vec3| -> mlua::Result<Table> {
-        let t = lua.create_table()?;
-        t.set("x", v.x)?;
-        t.set("y", v.y)?;
-        t.set("z", v.z)?;
-        Ok(t)
-    };
+    let vec = |v: Vec3| vec_table(lua, v);
     let t = lua.create_table()?;
     t.set("point", vec(c.point)?)?;
     t.set("normal", vec(c.normal)?)?;

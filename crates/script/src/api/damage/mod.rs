@@ -8,7 +8,7 @@ use std::rc::Rc;
 use glam::Vec3;
 use mlua::{Lua, Table, Value};
 
-use super::{put, Reg};
+use super::{breakable, put, Reg};
 use crate::api::entity_arg::EntityArg;
 use crate::api::ApiCell;
 use rusty_physics::PhysicsWorld;
@@ -131,18 +131,24 @@ pub fn register(lua: &Lua, scene: ApiCell<Scene>, physics: ApiCell<Option<Physic
                 return Ok(0.0);
             };
             let event = common.event(lua, "any")?;
-            deliver::to_receiver(lua, &*scene.get(lua)?, id, amount, &event)
+            let taken = deliver::to_receiver(lua, &*scene.get(lua)?, id, amount, &event)?;
+            breakable::strike(lua, (scene, physics), id, taken.unwrap_or(amount), None)?;
+            Ok(taken.unwrap_or(0.0))
         },
     );
     put(&table, "Apply", f)?;
-    put(&table, "ApplyPoint", apply_point(lua, scene))?;
+    put(&table, "ApplyPoint", apply_point(lua, scene, physics))?;
     put(&table, "ApplyRadial", radial::function(lua, scene, physics))?;
     lua.globals()
         .set("Damage", table)
         .map_err(|e| e.to_string())
 }
 
-fn apply_point(lua: &Lua, scene: ApiCell<Scene>) -> mlua::Result<mlua::Function> {
+fn apply_point(
+    lua: &Lua,
+    scene: ApiCell<Scene>,
+    physics: ApiCell<Option<PhysicsWorld>>,
+) -> mlua::Result<mlua::Function> {
     type Args = (Table, f64, f32, f32, f32, Option<Table>);
     lua.create_function(move |lua, (hit, amount, dx, dy, dz, opts): Args| {
         let _depth = enter(lua, "ApplyPoint")?;
@@ -172,13 +178,18 @@ fn apply_point(lua: &Lua, scene: ApiCell<Scene>) -> mlua::Result<mlua::Function>
         copy.set("direction", vec_table(lua, direction)?)?;
         let event = common.event(lua, "point")?;
         event.set("hit", copy.clone())?;
+        let cells = (scene, physics);
         let scene = &*scene.get(lua)?;
         let taken = deliver::to_receiver(lua, scene, id, amount, &event)?;
+        let mut struck = None;
         if let Some(p) = copy.get::<Option<Table>>("point")? {
             let point = Vec3::new(p.get("x")?, p.get("y")?, p.get("z")?);
             let body = scene.borrow().world.body_carrier(id).unwrap_or(id);
             push(lua, body, direction * common.impulse, point)?;
+            struck = Some(point);
         }
-        Ok(taken)
+        // After the push, which a whole with a body hands to its pieces.
+        breakable::strike(lua, cells, id, taken.unwrap_or(amount), struck)?;
+        Ok(taken.unwrap_or(0.0))
     })
 }

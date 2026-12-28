@@ -1,0 +1,60 @@
+use std::collections::BTreeMap;
+
+use glam::Vec3;
+
+use super::{breakable_above, cut, Broken, Motion};
+use crate::events::collision::{CollisionEvents, VelocitySnapshot};
+use crate::world::PhysicsWorld;
+use rusty_scene::Scene;
+
+impl PhysicsWorld {
+    pub(super) fn centre_of_mass(&self, id: u32) -> Option<Vec3> {
+        let body = self.bodies.get(*self.id_to_body.get(&id)?)?;
+        Some(body.center_of_mass())
+    }
+
+    /// Each whole at its tick's hardest contact, with the velocity it had before the solve.
+    pub(crate) fn break_on_impact(
+        &self,
+        scene: &mut Scene,
+        collisions: &CollisionEvents,
+        before: &VelocitySnapshot,
+    ) -> Vec<Broken> {
+        let mut hits: BTreeMap<u32, (f32, Vec3)> = BTreeMap::new();
+        for pair in &collisions.stayed {
+            for (id, _, contact) in pair.sides() {
+                let Some(whole) = breakable_above(&scene.world, id) else {
+                    continue;
+                };
+                let breaks = scene.world.breakable(whole).is_some_and(|b| {
+                    let holds = b.impact_threshold <= 0.0 || b.broken || b.loose.is_some();
+                    !holds && contact.impulse >= b.impact_threshold
+                });
+                let harder = hits.get(&whole).is_none_or(|h| contact.impulse > h.0);
+                if breaks && harder {
+                    hits.insert(whole, (contact.impulse, contact.point));
+                }
+            }
+        }
+        let cut_one = |(whole, (_, point)): (u32, (f32, Vec3))| {
+            let motion = self.motion_before(scene, whole, before);
+            cut(scene, whole, Some(point), motion)
+        };
+        hits.into_iter().filter_map(cut_one).collect()
+    }
+
+    fn motion_before(&self, scene: &Scene, whole: u32, before: &VelocitySnapshot) -> Motion {
+        let body = scene.world.body_carrier(whole);
+        let handle = body.and_then(|b| self.id_to_body.get(&b));
+        // A kinematic body's rapier velocity is its scripted move, which its pieces keep too.
+        let was = handle.and_then(|h| before.get(h));
+        was.map_or_else(Motion::default, |v| Motion {
+            lin: v.lin,
+            ang: v.ang,
+            // Where the step left it, as the pieces are.
+            com: body
+                .and_then(|b| self.centre_of_mass(b))
+                .unwrap_or_default(),
+        })
+    }
+}

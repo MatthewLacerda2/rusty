@@ -6,8 +6,8 @@ use mlua::{Lua, Table};
 
 use super::cover::{clear, solid_on, SKIN};
 use super::{deliver, enter, finite, push, vec_table, Common};
-use crate::api::ApiCell;
-use rusty_physics::PhysicsWorld;
+use crate::api::{breakable, ApiCell};
+use rusty_physics::{breakable_above, PhysicsWorld};
 use rusty_scene::Scene;
 use rusty_ui::events::is_under;
 
@@ -51,6 +51,10 @@ impl Blast {
         })
     }
 
+    fn damage(&self, scale: f64) -> f64 {
+        self.min + (self.amount - self.min) * scale
+    }
+
     fn scale(&self, distance: f32) -> Option<f64> {
         if distance > self.outer {
             return None;
@@ -75,6 +79,8 @@ struct Row {
 struct Group {
     nearest: Row,
     bodies: Vec<(u32, Vec3, u32)>,
+    /// Each `Breakable` reached, at its nearest reached collider's distance and point.
+    wholes: Vec<(u32, f32, Vec3)>,
 }
 
 fn rows(
@@ -134,8 +140,22 @@ fn group(
             bodies.push((r.body, r.point, r.id));
         }
     }
+    let mut wholes: Vec<(u32, f32, Vec3)> = Vec::new();
+    for r in &rows {
+        let Some(whole) = breakable_above(&scene.world, r.id) else {
+            continue;
+        };
+        let known = wholes.iter().any(|w| w.0 == whole);
+        if !known && reached(scene, physics, ctx, r) {
+            wholes.push((whole, r.distance, r.point));
+        }
+    }
     let nearest = rows.into_iter().find(|r| reached(scene, physics, ctx, r))?;
-    Some(Group { nearest, bodies })
+    Some(Group {
+        nearest,
+        bodies,
+        wholes,
+    })
 }
 
 fn groups(
@@ -174,6 +194,24 @@ fn away(scene: &RefCell<Scene>, origin: Vec3, point: Vec3, id: u32) -> Vec3 {
     })
 }
 
+/// As any body in reach, at its centre: the physics world has not seen it loose yet.
+fn push_pieces(scene: &RefCell<Scene>, blast: &Blast, impulse: f32, pieces: &[u32]) {
+    let world = &mut scene.borrow_mut().world;
+    for &piece in pieces {
+        let Some((lo, hi)) = world.collider_bounds(piece) else {
+            continue;
+        };
+        let out = (lo + hi) * 0.5 - blast.origin;
+        let Some(scale) = blast.scale(out.length()) else {
+            continue;
+        };
+        if let Some(mut rb) = world.rigidbody_mut(piece) {
+            let speed = impulse * scale as f32 / rb.mass.max(0.0001);
+            rb.velocity += out.normalize_or_zero() * speed;
+        }
+    }
+}
+
 pub(super) fn function(
     lua: &Lua,
     scene: ApiCell<Scene>,
@@ -186,6 +224,7 @@ pub(super) fn function(
         finite("ApplyRadial", "the origin", origin.length() as f64)?;
         let blast = Blast::read(origin, amount, &opts)?;
         let common = Common::read("ApplyRadial", Some(&opts))?;
+        let cells = (scene, physics);
         let scene = &*scene.get(lua)?;
         let found = gather(lua, scene, &*physics.get(lua)?, &blast, common.causer);
         let results = lua.create_table()?;
@@ -196,12 +235,13 @@ pub(super) fn function(
             };
             let owner = g.nearest.owner;
             let active = scene.borrow().world.is_active_in_hierarchy(owner);
-            let damage = blast.min + (blast.amount - blast.min) * scale;
+            let damage = blast.damage(scale);
             let perceiver = rusty_ai::perception::perceiver_of(&scene.borrow(), g.nearest.id);
             if let Some(p) = perceiver {
                 let most = sensed.entry(p).or_insert(damage);
                 *most = most.max(damage);
             }
+            let mut answered = None;
             if g.nearest.receives && active {
                 let event = common.event(lua, "radial")?;
                 event.set("origin", vec_table(lua, origin)?)?;
@@ -212,6 +252,19 @@ pub(super) fn function(
                 row.set("amount", taken)?;
                 row.set("distance", g.nearest.distance)?;
                 results.push(row)?;
+                answered = Some(taken);
+            }
+            for (whole, distance, point) in g.wholes {
+                let own = || blast.scale(distance).map(|s| blast.damage(s));
+                let Some(damage) = answered.or_else(own) else {
+                    continue;
+                };
+                let hit = breakable::hit(lua, cells, whole, damage, Some(point))?;
+                let Some(broken) = hit else {
+                    continue;
+                };
+                push_pieces(scene, &blast, common.impulse, &broken.pieces);
+                breakable::tell(lua, &broken)?;
             }
             let strength = common.impulse * scale as f32;
             for (body, point, id) in g.bodies {

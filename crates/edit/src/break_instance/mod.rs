@@ -1,5 +1,6 @@
 //! Each break piece hangs from its whole inactive, with a convex collider and a Rigidbody whose
-//! mass is its share, by volume, of the default body's (`rusty_asset::breaks`).
+//! mass is its share, by volume, of the default body's (`rusty_asset::breaks`); the whole gets a
+//! `Breakable`.
 
 mod rescale;
 
@@ -48,7 +49,7 @@ pub(crate) fn spawn_pieces(
         }
         pieces.push((id, index));
     }
-    make_pieces(scene, asset, nodes, &pieces);
+    make_pieces(scene, asset, nodes, whole, &pieces);
     scene.update_all_colliders();
     Ok(())
 }
@@ -58,8 +59,12 @@ pub(crate) fn make_pieces(
     scene: &mut Scene,
     asset: &Imported,
     nodes: &[ModelNode],
+    whole: u32,
     pieces: &[(u32, usize)],
 ) {
+    if !pieces.is_empty() {
+        scene.world.set_breakable(whole, Some(Default::default()));
+    }
     let worlds = worlds(nodes);
     let size = |index: usize| {
         let mesh = nodes[index].mesh.as_deref();

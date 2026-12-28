@@ -253,6 +253,7 @@ super::fields::snapshot! {
     NavMeshAgentComponent => nav_agent_value,
     ParticleEmitterComponent => particle_value,
     JointComponent => joint_value,
+    rusty_components::BreakableComponent => serialized,
     CharacterControllerComponent => character_controller_value,
     LodGroupComponent => lod_group_value,
     TrailComponent => trail_value,
