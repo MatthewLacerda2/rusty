@@ -83,7 +83,7 @@ fn a_drop_breaks_on_the_tick_it_lands_and_tells_the_script_after_the_collision()
     let mut game = play(scene);
     for _ in 0..90 {
         run(&mut game, 1);
-        if eval(&game, "return LOG") != "" {
+        if !eval(&game, "return LOG").is_empty() {
             break;
         }
     }
