@@ -2,19 +2,22 @@
 -- The blast is Damage.ApplyRadial's: damage and an impulse away from the
 -- barrel on every body within OUTER metres, falling off linearly from INNER.
 
-local Barrel = {}
+local Barrel = {
+    fields = {
+        impulse = { type = "number", default = 5, tooltip = "N·s, the push at full strength" },
+    },
+}
 
 local HARD = 8.0    -- N·s, the impulse of a hit that sets it off
 local OUTER = 3.5   -- metres, the blast's reach
 local INNER = 0.5   -- metres, full strength inside it
-local IMPULSE = 5   -- N·s, the push at full strength
 
 local function explode(id)
     if Barrel.exploded then return end
     Barrel.exploded = true
     local x, y, z = Transform.GetPosition(id)
     Damage.ApplyRadial(x, y, z, 100, {
-        outer = OUTER, inner = INNER, impulse = IMPULSE, type = "explosion", causer = id,
+        outer = OUTER, inner = INNER, impulse = Barrel.impulse, type = "explosion", causer = id,
         blocking_mask = 0, -- the bodies don't shield each other
     })
     Audio.PlayAt("assets/sounds/boom.wav", x, y, z, 1.0, 2, 60)

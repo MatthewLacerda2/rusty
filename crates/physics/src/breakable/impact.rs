@@ -20,16 +20,23 @@ impl PhysicsWorld {
         collisions: &CollisionEvents,
         before: &VelocitySnapshot,
     ) -> Vec<Broken> {
+        let w = &scene.world;
+        let threshold = |id: u32| {
+            let b = w.breakable(id).filter(|b| !b.broken)?;
+            (b.impact_threshold > 0.0).then_some((id, b.impact_threshold))
+        };
+        let ids = w.ids_with_breakable().into_iter();
+        let armed: BTreeMap<u32, f32> = ids.filter_map(threshold).collect();
+        if armed.is_empty() {
+            return Vec::new();
+        }
         let mut hits: BTreeMap<u32, (f32, Vec3)> = BTreeMap::new();
         for pair in &collisions.stayed {
             for (id, _, contact) in pair.sides() {
                 let Some(whole) = breakable_above(&scene.world, id) else {
                     continue;
                 };
-                let breaks = scene.world.breakable(whole).is_some_and(|b| {
-                    let holds = b.impact_threshold <= 0.0 || b.broken || b.loose.is_some();
-                    !holds && contact.impulse >= b.impact_threshold
-                });
+                let breaks = armed.get(&whole).is_some_and(|&t| contact.impulse >= t);
                 let harder = hits.get(&whole).is_none_or(|h| contact.impulse > h.0);
                 if breaks && harder {
                     hits.insert(whole, (contact.impulse, contact.point));

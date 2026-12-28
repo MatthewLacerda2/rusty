@@ -1,7 +1,9 @@
 //! `Breakable` end to end on a committed model: a shot, a drop and a blast break it on the tick
 //! they land, its scripts are asked and told in order (`told`), the pieces are pushed, land and
-//! go (`blast`), and Play/Stop, saves, additive scenes and origin shifts keep it (`lifecycle`).
+//! go (`blast`), time, an unload and the navmesh treat them as they should (`around`), and
+//! Play/Stop, saves, additive scenes and origin shifts keep it (`lifecycle`).
 
+mod around;
 mod blast;
 #[cfg(feature = "dev")]
 mod lifecycle;

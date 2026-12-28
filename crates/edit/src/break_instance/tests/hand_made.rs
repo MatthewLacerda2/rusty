@@ -51,6 +51,10 @@ fn lod_levels_beside_the_pieces_are_one_group_that_holds_them() {
             .filter(|&id| !scene.world.is_active_in_hierarchy(id))
             .collect();
         assert_eq!(off.len(), 2, "{reference}");
+        assert!(scene.world.has_breakable(group), "{reference}");
+        let solid = |l: &rusty_components::LodLevel| scene.world.has_collider(l.renderers[0]);
+        let solid: Vec<_> = lod.levels.iter().map(solid).collect();
+        assert_eq!(solid, [true, false], "{reference}: the finest level");
         for id in off {
             assert_eq!(scene.world.rigidbody(id).unwrap().mass, 0.5);
         }

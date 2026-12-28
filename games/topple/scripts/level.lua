@@ -54,7 +54,7 @@ function Level.Standing()
     local n = 0
     for _, target in ipairs(Level.targets) do
         local _, y = Transform.GetPosition(target)
-        if y > Level.top - FALLEN then n = n + 1 end
+        if y > Level.top - FALLEN and not Breakable.IsBroken(target) then n = n + 1 end
     end
     return n
 end

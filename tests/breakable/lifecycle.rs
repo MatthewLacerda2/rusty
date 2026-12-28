@@ -3,7 +3,7 @@ use crate::lifecycle::{Cell, Matrix};
 
 /// The whole's state, its children, and each loose piece's age and place.
 const STATE: &str = "local v = Scene.FindEntityByName('Vase')
-    local out = { tostring(Breakable.IsBroken(v)), tostring(Component.Has(v, 'Mesh')),
+    local out = { tostring(Breakable.IsBroken(v)), tostring(Mesh.GetSharedMesh(v) ~= nil),
         #Scene.GetChildren(v) }
     for n = 0, 9 do
         local p = Scene.FindEntityByName('Vase_BREAK' .. n)
@@ -51,27 +51,26 @@ fn stop_restores_a_whole_broken_in_play() {
 }
 
 #[test]
-fn a_save_in_play_keeps_the_pieces_where_they_lay_with_the_time_they_have_left() {
+fn a_document_written_in_play_keeps_the_pieces_where_they_lay_with_the_time_they_have_left() {
     for reference in references() {
         let matrix = Matrix::new(move |cell| {
             place(cell, &reference);
-            let path = cell.dir().join("broken.scene");
-            let path = format!("{:?}", path.to_string_lossy());
             for line in [
                 "Time.Pause()",
                 "Editor.EnterPlay()",
                 "Time.Step(1)",
                 "assert(Breakable.Break(Scene.FindEntityByName('Vase')))",
                 "Time.Step(30)",
-                &format!("Scene.Save({path})"),
             ] {
                 cell.run(line).unwrap();
             }
             let lying = cell.eval(STATE).unwrap();
             assert!(lying.starts_with("true false 0 30:"), "{lying}");
+            // The document a save writes; `Scene.Save` itself refuses in Play.
+            let document = rusty::edit::to_scene_data(&cell.scene().borrow());
             cell.run("Editor.ExitPlay()").unwrap();
             cell.run("Time.Resume()").unwrap();
-            cell.run(&format!("Scene.Load({path})")).unwrap();
+            rusty::edit::apply_scene_data(&mut cell.scene().borrow_mut(), document);
             assert_eq!(cell.eval(STATE).unwrap(), lying);
         });
         holds_as_set_up(matrix);

@@ -156,6 +156,9 @@ impl PhysicsWorld {
                 body.and_then(|&h| body_to_write(&mut self.bodies, h, |b| b.is_enabled() != on));
             if let Some(body) = body {
                 body.set_enabled(on);
+                if let Some(p) = world_pose(scene, owner).filter(|_| on && !body.is_fixed()) {
+                    body.set_position(to_pose(p.pos, p.rot), true);
+                }
             }
             for &id in ids {
                 let on = scene.world.is_active_in_hierarchy(id);

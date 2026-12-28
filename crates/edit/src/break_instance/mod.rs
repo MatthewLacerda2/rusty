@@ -1,6 +1,6 @@
 //! Each break piece hangs from its whole inactive, with a convex collider and a Rigidbody whose
 //! mass is its share, by volume, of the default body's (`rusty_asset::breaks`); the whole gets a
-//! `Breakable`.
+//! `Breakable` and a convex collider.
 
 mod rescale;
 
@@ -63,7 +63,7 @@ pub(crate) fn make_pieces(
     pieces: &[(u32, usize)],
 ) {
     if !pieces.is_empty() {
-        scene.world.set_breakable(whole, Some(Default::default()));
+        make_whole(scene, whole);
     }
     let worlds = worlds(nodes);
     let size = |index: usize| {
@@ -78,27 +78,43 @@ pub(crate) fn make_pieces(
             true => size(index) / total,
             false => 1.0 / pieces.len() as f32,
         };
-        make_piece(scene, asset, nodes[index].mesh.as_deref(), id, share);
+        make_piece(scene, id, share);
     }
+}
+
+fn make_whole(scene: &mut Scene, whole: u32) {
+    let group = scene.world.lod_group(whole);
+    let finest = group.and_then(|g| Some(g.levels.first()?.renderers.clone()));
+    for id in finest.unwrap_or_else(|| vec![whole]) {
+        make_convex(scene, id);
+    }
+    scene.world.set_breakable(whole, Some(Default::default()));
+}
+
+fn make_convex(scene: &mut Scene, id: u32) {
+    let bounds = scene.world.mesh(id).and_then(|m| {
+        let points = m.vertices.iter().map(|v| v.position);
+        rehydrate::bounds_of(points)
+    });
+    if scene.world.has_collider(id) || bounds.is_none() {
+        return;
+    }
+    let mut collider = ColliderComponent::from_mesh_bounds(true, Vec3::ZERO, Vec3::ZERO);
+    rehydrate::refit_collider(&mut collider, bounds);
+    scene.world.set_collider(id, Some(collider));
 }
 
 fn placed_scale(world: Mat4) -> f32 {
     Mat3::from_mat4(world).determinant().abs()
 }
 
-fn make_piece(scene: &mut Scene, asset: &Imported, mesh: Option<&str>, id: u32, share: f32) {
-    let bounds = mesh
-        .and_then(|m| asset.sub_mesh(m))
-        .and_then(|s| s.bounds());
-    // Import settings may give one, with a collision mesh.
-    let held = scene.world.collider(id).map(|c| (*c).clone());
-    let mut collider =
-        held.unwrap_or_else(|| ColliderComponent::from_mesh_bounds(true, Vec3::ZERO, Vec3::ZERO));
-    if let ColliderShape::Mesh { convex, .. } = &mut collider.shape {
-        *convex = true;
+fn make_piece(scene: &mut Scene, id: u32, share: f32) {
+    make_convex(scene, id);
+    if let Some(mut collider) = scene.world.collider_mut(id) {
+        if let ColliderShape::Mesh { convex, .. } = &mut collider.shape {
+            *convex = true;
+        }
     }
-    rehydrate::refit_collider(&mut collider, bounds);
-    scene.world.set_collider(id, Some(collider));
     let mut body = crate::authoring::default_rigidbody();
     let whole_mass = body.mass;
     crate::authoring::physics::rigidbody::set_mass(&mut body, whole_mass * share);

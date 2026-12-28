@@ -117,7 +117,7 @@ case-insensitive: `Mesh` (aliases `MeshFilter`, `MeshRenderer`), `Light`, `Anima
 `TextMeshPro`, `TextMeshProUGUI`), `Shape`, `Selectable`, `LayoutGroup`, `LayoutElement` (alias
 `ContentSizeFitter`), `Joint` (aliases `FixedJoint`, `HingeJoint`,
 `CharacterJoint` — all add a default `Fixed` joint; set its kind with
-`Joint.SetKind`), `CharacterController` (alias `Character`), `LODGroup` (alias `LOD`),
+`Joint.SetKind`), `Breakable`, `CharacterController` (alias `Character`), `LODGroup` (alias `LOD`),
 `GrassRenderer` (alias `Grass`),
 `LightProbeProxyVolume` (aliases `ProxyVolume`, `LPPV`), `Trail` (alias `TrailRenderer`),
 `Line` (alias `LineRenderer`).

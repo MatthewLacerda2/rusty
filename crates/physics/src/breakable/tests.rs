@@ -4,6 +4,7 @@ use super::*;
 use rusty_components::{ColliderComponent, ColliderShape, RigidBodyComponent};
 use rusty_scene::create::{default_collider, default_rigidbody};
 
+mod impact;
 mod limit;
 
 const DT: f32 = 1.0 / 60.0;
@@ -113,37 +114,6 @@ fn the_impulse_pushes_out_from_the_point_and_falls_with_distance() {
     // The nearer piece, 0.25 m off, leaves faster.
     let near = 4.0 * (1.0 - 0.25 / 3f32.sqrt());
     assert!((v(right).x + near).abs() < 1e-4, "{}", v(right));
-}
-
-fn dropped(threshold: f32) -> (Scene, Option<(usize, Broken)>) {
-    let mut scene = Scene::new();
-    floor(&mut scene);
-    let (whole, _) = halved(&mut scene, Vec3::Y * 2.5);
-    scene.world.set_rigidbody(whole, body(1.0));
-    set(&mut scene, whole, |b| b.impact_threshold = threshold);
-    let mut physics = PhysicsWorld::from_scene(&scene);
-    for tick in 0..90 {
-        let mut events = physics.step(&mut scene, DT);
-        if let Some(broken) = events.broken.pop() {
-            assert!(!events.collisions.entered.is_empty(), "the impact's tick");
-            return (scene, Some((tick, broken)));
-        }
-    }
-    (scene, None)
-}
-
-#[test]
-fn an_impact_over_the_threshold_breaks_with_the_speed_it_fell_at() {
-    // 2 m of fall is 6.26 m/s, so 6.26 N·s on 1 kg.
-    let (scene, broken) = dropped(5.0);
-    let (_, broken) = broken.expect("breaks on landing");
-    assert!(broken.point.y.abs() < 0.05, "{}", broken.point);
-    for piece in broken.pieces {
-        let fall = scene.world.rigidbody(piece).unwrap().velocity.y;
-        assert!((-6.6..-5.9).contains(&fall), "{fall}");
-    }
-    assert!(dropped(8.0).1.is_none(), "a softer landing holds");
-    assert!(dropped(0.0).1.is_none(), "0 never breaks");
 }
 
 #[test]

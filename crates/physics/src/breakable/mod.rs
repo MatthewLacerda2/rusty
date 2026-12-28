@@ -170,7 +170,6 @@ fn detach(scene: &mut Scene, piece: u32, whole: &BreakableComponent) {
     if let Some(mut t) = w.transform_mut(piece) {
         *t = TransformComponent::from_matrix(world);
     }
-    w.cut_pose(piece);
     if let Some(mut mesh) = w.mesh_mut(piece) {
         mesh.offset_scale = None;
     }

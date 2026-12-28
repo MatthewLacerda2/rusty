@@ -160,6 +160,7 @@ Component menu offers.
 | `OnCollisionExit` | `OnCollisionExit(id, other)` | Once, on the first frame the pair's surfaces no longer touch (or either collider is deactivated, or neither side is dynamic any more: `Physics.SetKinematic`, `Scene.SetStatic`) — after that frame's `OnCollisionStay`. No `contact`: nothing is touching any more. |
 | `OnControllerColliderHit` | `OnControllerColliderHit(id, hit)` | Synchronously, inside a [`CharacterController.Move`](CharacterController.md) (#1879) — once per collider the move touched, in the order the sweep met them, on the controller's own entity's scripts. Static colliders count: the floor fires every move that presses into it. A move root motion makes is dispatched with the tick's `OnAnimationEvent`s. `hit` carries `id`, `root`, `rigidbody`, `point`, `normal`, `moveDirection`, `moveLength`, `material`. Rules: [`CharacterController`](CharacterController.md), *Hits and pushing*. |
 | `OnJointBreak` | `OnJointBreak(id, force, torque)` | Once, on the tick the entity's `Joint` carried more than its non-zero `break_force` (newtons) or `break_torque` (newton-metres) — after that tick's collision callbacks. `force` / `torque` are what it carried. The `Joint` component is already destroyed (Unity), so the bodies are free. |
+| `OnBreak` | `OnBreak(id, point)` | Once, when the entity's [`Breakable`](Breakable.md) breaks: its pieces are loose and pushed already, its own mesh, collider and body off. `point` is where it was struck, `{x, y, z}`. Synchronously inside the `Damage.*` or `Breakable.Break` call that broke it; for an impact, after that tick's collision callbacks and `OnJointBreak`s. |
 | `OnAnimationEvent` | `OnAnimationEvent(id, name, info)` | Once per animation event the entity's `Animator` crossed this tick (#459): an authored marker on the playing graph node, blend-tree child or montage, `"End"` when a non-looping clip or tree reaches its end, or a montage's `"MontageBlendOut"` / `"MontageEnd"` (#1894). `info` is `{ montage, slot, interrupted }` for those two and `nil` for every other event. After the animation step (and ragdoll posing), before `LateUpdate`. Rules and order: [`Animator`](Animator.md), *Animation events*. |
 | `OnStateEnter` | `OnStateEnter(id, info)` | The step the entity's `Animator` enters a graph state (#1901), Unity's `StateMachineBehaviour.OnStateEnter`: as a transition into it **starts**, or on a hard cut (`PlayNode`, binding the entry node), in every layer. `info` is the state's `{ layer, layer_name, state, tag, time, normalized_time, length }`. Rules and order: [`Animator`](Animator.md), *State callbacks*. |
 | `OnStateUpdate` | `OnStateUpdate(id, info)` | Every step a graph state stays active (#1901), from the step after its enter to the step before its exit — both states of a crossfade, each step it blends. Only scripts that define it are called. |
@@ -249,7 +250,8 @@ headless replays stay byte-identical):
   `(low id, high id)`. Every trigger and collision callback notifies both
   sides of its pair — A about B, then B about A — and an entity carrying
   several scripts is notified in ascending script-index order. The tick's
-  `OnJointBreak`s come last, ascending by joint entity id.
+  `OnJointBreak`s follow, ascending by joint entity id, then the `OnBreak`s of the
+  wholes an impact broke, ascending by whole.
 - The state callbacks (`OnStateExit` / `OnStateEnter` / `OnStateUpdate`) fire
   after the tick's animation step and before its `OnAnimationEvent`s: by
   entity id ascending, then layer (base first), each layer's exits, then
@@ -372,6 +374,7 @@ where it reads best. -->
 - [`AIPerception`](AIPerception.md)
 - [`Physics`](Physics.md)
 - [`Joint`](Joint.md)
+- [`Breakable`](Breakable.md)
 - [`Ragdoll`](Ragdoll.md)
 - [`Damage`](Damage.md)
 - [`CharacterController`](CharacterController.md)

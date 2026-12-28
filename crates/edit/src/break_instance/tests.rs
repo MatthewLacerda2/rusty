@@ -11,6 +11,7 @@ use rusty_scene::Scene;
 mod hand_made;
 mod moved;
 mod rescaled;
+mod taken_off;
 
 /// A copy of a committed breakable model, so its sidecar lands in a scratch folder.
 pub(super) fn committed(model: &str, scratch: &str) -> String {
@@ -57,6 +58,9 @@ fn a_model_imports_as_one_whole_with_its_pieces_off_beneath_it() {
     assert_eq!(*scene.world.name(vase).unwrap(), "Vase");
     assert!(scene.world.mesh(vase).is_some() && scene.world.is_active_in_hierarchy(vase));
     assert!(scene.world.rigidbody(vase).is_none());
+    assert!(scene.world.has_collider(vase), "a shot reaches it");
+    let on = scene.world.breakable(vase).map(|b| b.clone());
+    assert_eq!(on, Some(Default::default()));
     let overrides = crate::list_instance_overrides(&scene, root).unwrap();
     assert!(overrides.is_empty(), "{overrides:?}");
 
