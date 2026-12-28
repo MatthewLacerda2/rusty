@@ -22,6 +22,7 @@ macro_rules! first_class {
             animator: animator::AnimatorComponent => Animator [animator_mut has_animator set_animator take_animator ids_with_animator];
             audio: audio::source::AudioSourceComponent => Audio [audio_mut has_audio set_audio take_audio ids_with_audio];
             backdrop_filter: ui::backdrop::BackdropFilterComponent => BackdropFilter [backdrop_filter_mut has_backdrop_filter set_backdrop_filter take_backdrop_filter ids_with_backdrop_filter];
+            breakable: physics::breakable::BreakableComponent => Breakable [breakable_mut has_breakable set_breakable take_breakable ids_with_breakable];
             camera: rendering::camera::CameraComponent => Camera [camera_mut has_camera set_camera take_camera ids_with_camera];
             canvas: ui::layout::canvas::CanvasComponent => Canvas [canvas_mut has_canvas set_canvas take_canvas ids_with_canvas];
             canvas_group: ui::layout::canvas_group::CanvasGroupComponent => CanvasGroup [canvas_group_mut has_canvas_group set_canvas_group take_canvas_group ids_with_canvas_group];

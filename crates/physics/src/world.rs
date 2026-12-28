@@ -184,10 +184,12 @@ impl PhysicsWorld {
         self.prev_collisions = collisions.stayed_keys();
         let joint_breaks = self.break_joints(scene, &pre_solve, dt);
         self.sync_from_rapier(scene, &synced, stepped);
+        let broken = self.break_on_impact(scene, &collisions, &pre_solve);
         PhysicsEvents {
             triggers,
             collisions,
             joint_breaks,
+            broken,
             rebuilt: None,
         }
     }
@@ -218,7 +220,9 @@ impl PhysicsWorld {
             .id_to_body
             .get(&owner)
             .and_then(|&h| self.bodies.get(h));
-        let Some(body) = body.filter(|_| self.plan.contains_key(&owner)) else {
+        // A disabled body stays behind.
+        let planned = |b: &&RigidBody| b.is_enabled() && self.plan.contains_key(&owner);
+        let Some(body) = body.filter(planned) else {
             return false;
         };
         // Only a dynamic pose is the solver's; writing a kinematic one back adds world↔local
@@ -237,7 +241,7 @@ impl PhysicsWorld {
                 t.rotation = local_rot;
             }
         }
-        // Compared before borrowing: a borrow stamps the Rigidbody as edited.
+        // A borrow stamps an edit.
         let (vel, ang) = (body.linvel(), body.angvel());
         let new_velocity = scene.world.rigidbody(owner).is_some_and(|rb| {
             !rb.is_kinematic && (rb.velocity != vel || rb.angular_velocity != ang)

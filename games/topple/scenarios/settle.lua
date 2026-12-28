@@ -20,7 +20,7 @@ local function poses(list)
 end
 
 Harness.Step(1) -- enter Play
-for n = 1, 4 do
+for n = 1, 5 do
     Scene.Load(string.format("assets/scenes/level_%d.scene", n))
     Harness.Step(30) -- the load lands, the scripts start, the stacks take their weight
     local list = bodies(Scene.FindEntityByName("Bodies"), {})

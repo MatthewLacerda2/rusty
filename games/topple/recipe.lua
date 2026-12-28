@@ -12,7 +12,7 @@ local function whole(key, lo, hi)
     end
 end
 whole("pile", 2, 16)
-whole("start", 1, 4)
+whole("start", 1, 5)
 
 local TOP = 1.0   -- m
 local BOX = 0.5   -- m
@@ -145,9 +145,19 @@ local function figure(x, z)
     limb("Leg", 0.13, 0.35, 0, 0.2, 0.7, 0.24, 1.5, "cloth", 0.5, 120)
 end
 
-local function barrel(x, y, z)
+local function barrel(x, y, z, fields)
     local id = body("Barrel", "Cylinder", x, y + 0.45, z, 0.6, 0.45, 0.6, 2.0, "barrel")
-    Scene.AddScript(id, "assets/scripts/barrel.lua")
+    Scene.AddScript(id, "assets/scripts/barrel.lua", fields)
+    return id
+end
+
+-- `hold`: N·s.
+local function breakable(model, x, y, z, hold)
+    local id = Scene.Instantiate(string.format("assets/models/%s.glb::%s", model:lower(), model), x, y, z)
+    Scene.SetName(id, "Target" .. model)
+    Scene.SetParent(id, bodies)
+    Scene.AddComponent(id, "RigidBody")
+    Breakable.SetImpactThreshold(id, hold)
     return id
 end
 
@@ -211,7 +221,7 @@ local function level(n, balls, eye, build)
     Image.SetColor(shade, 0.05, 0.05, 0.07, 0.85)
     Text.SetColor(label(loading, "LoadingText", 0.5, 0, 44), 1, 1, 1, 1)
 
-    local next_scene = n < 4 and string.format("assets/scenes/level_%d.scene", n + 1) or ""
+    local next_scene = n < 5 and string.format("assets/scenes/level_%d.scene", n + 1) or ""
     local manager = Scene.CreateEntity("Level")
     Scene.AddScript(manager, "assets/scripts/level.lua", { number = n, top = TOP, next = next_scene })
     Scene.Save(string.format("assets/scenes/level_%d.scene", n))
@@ -245,7 +255,7 @@ level(3, 4, { 0, 2.6, -9, 90, -6 }, function()
     stack(-1.3, 0, 2)
     stack(1.3, 0, 2)
     figure(0, 0.9)
-    -- Past barrel.lua's 3.5 m `OUTER` blast.
+    -- Past the barrel's blast.
     platform(7, 0, 2, 2)
     stack(7, 0, 3)
 end)
@@ -266,6 +276,22 @@ level(4, 10, { 0, 3.5, -4 - p.pile, 90, -12 }, function()
     end
     barrel(-side / 2 + 0.4, TOP, -side / 2 + 0.4)
     barrel(side / 2 - 0.4, TOP, -side / 2 + 0.4)
+end)
+
+level(5, 6, { 0, 3.0, -6, 90, -10 }, function()
+    platform(0, 0, 7, 2)
+    local SHELF, VASE, CRATE = TOP + 1.0, 0.45, 0.6
+    static("Shelf", -2.3, SHELF - 0.04, 0, 2.2, 0.08, 0.5, "plank")
+    for _, x in ipairs({ -3.36, -1.24 }) do
+        static("ShelfSide", x, TOP + 0.46, 0, 0.08, 0.92, 0.5, "plank")
+    end
+    for _, x in ipairs({ -3.0, -2.3, -1.6 }) do
+        local vase = breakable("Vase", x, SHELF + VASE / 2, 0, 3)
+        -- Its hull rocks.
+        Physics.SetColliderShape(vase, { kind = "Cylinder", radius = 0.15, height = VASE })
+    end
+    for k = 0, 2 do breakable("Crate", 1.5, TOP + CRATE * (k + 0.5), 0, 8) end
+    barrel(2.6, TOP, 0, { impulse = 0.8 })
 end)
 
 Application.SetStartupScene(string.format("assets/scenes/level_%d.scene", p.start))

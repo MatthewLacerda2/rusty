@@ -6,6 +6,7 @@ pub mod application;
 pub mod assets;
 pub mod audio;
 pub mod backdrop_filter;
+pub mod breakable;
 pub mod camera;
 pub mod canvas;
 pub mod canvas_group;
@@ -89,6 +90,13 @@ use rusty_scene::Scene;
 
 pub type Reg = Result<(), String>;
 
+fn register_bodies(lua: &Lua, ctx: &ApiCtx) -> Reg {
+    // sorted: each registrar makes its own global table
+    breakable::register(lua, ctx.scene, ctx.physics)?;
+    character_controller::register(lua, ctx.scene, ctx.physics)?;
+    joint::register(lua, ctx.scene)
+}
+
 fn register_navigation(lua: &Lua, ctx: &ApiCtx) -> Reg {
     // sorted: each registrar makes its own global table
     ai_perception::register(lua, ctx.scene)?;
@@ -126,13 +134,11 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     audio::register(lua, ctx)?;
     camera::register(lua, ctx)?;
     canvas::register(lua, ctx.scene, ctx.screen, ctx.video)?;
-    character_controller::register(lua, ctx.scene, ctx.physics)?;
     damage::register(lua, ctx.scene, ctx.physics)?;
     decals::register(lua, ctx.scene)?;
     environment_query::register(lua, ctx)?;
     graphics::register(lua, ctx.scene, (ctx.graphics, ctx.screen), ctx.application)?;
     input::register(lua, ctx.input)?;
-    joint::register(lua, ctx.scene)?;
     layers::register(lua, ctx.scene)?;
     light::register(lua, ctx.scene, ctx.console)?;
     lighting::register(lua, ctx.scene)?;
@@ -145,6 +151,7 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     random::register(lua, ctx.random)?;
     rect_transform::register(lua, ctx.scene, (ctx.screen, ctx.video))?;
     reflection::register(lua, ctx.scene)?;
+    register_bodies(lua, ctx)?;
     register_navigation(lua, ctx)?;
     register_renderers(lua, ctx.scene)?;
     register_scene(lua, ctx)?;

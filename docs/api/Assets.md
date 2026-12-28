@@ -168,7 +168,8 @@ works too, and so does Blender's duplicate suffix (the pieces of `Vase.001` are
 `Vase_BREAK0.001`, …). The rule reads the object's name in every format the importer takes,
 as `_LOD<n>` is read.
 
-It imports as one `Vase`, the whole with its mesh, materials and collider as any model,
+It imports as one `Vase`, the whole with its mesh, materials and a collider (a
+convex one, on the finest level of detail, unless the import settings give it another),
 and one child for each piece, **inactive**, with its own mesh and materials, a convex
 collider and a `Rigidbody` whose mass is the piece's share, by volume, of the default
 body's mass (1 kg split by the pieces' volumes, no piece under 0.01 kg). Placing the model (`Scene.Instantiate(path)`,
@@ -183,28 +184,8 @@ to one piece (`path .. "::Vase_BREAK0"`) brings that piece alone.
 - Pieces with no whole import as separate objects, and the console names what is missing.
 - A piece's volume is read from its triangles, so model each one closed.
 
-Nothing breaks it by itself yet: a script does. The pieces are the whole's inactive
-children, and an inactive parent stops its whole subtree (`Scene.md`), so each is moved out,
-put back where it was in the world (`Scene.SetParent` keeps the local transform) and turned
-on, then the whole is turned off:
-
-```lua
-local function breakApart(whole)
-  for _, piece in ipairs(Scene.GetChildren(whole)) do
-    if not Scene.IsActive(piece) then
-      local x, y, z = Transform.GetPosition(piece)
-      local rx, ry, rz = Transform.GetRotation(piece)
-      local sx, sy, sz = Transform.GetLossyScale(piece)
-      Scene.SetParent(piece, nil)
-      Transform.SetPosition(piece, x, y, z)
-      Transform.SetRotation(piece, rx, ry, rz)
-      Transform.SetLocalScale(piece, sx, sy, sz)
-      Scene.SetActive(piece, true)
-    end
-  end
-  Scene.SetActive(whole, false)
-end
-```
+The whole carries a [`Breakable`](Breakable.md) from import, so a hit breaks it with nothing
+scripted; an instance or a scene that takes the component off keeps it off.
 
 `tools/breaker/break.py`, in the engine's repository, makes such a model (a `.glb`) from a
 box, sphere or cylinder, or from a closed convex `.obj`, `.glb` or `.gltf`, the same bytes

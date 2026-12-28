@@ -2,11 +2,12 @@ use glam::Vec2;
 
 use super::super::table::{inspect, op, ro, with};
 use crate::authoring::{
-    physics::character_controller as cc, physics::collider, physics::joint,
+    physics::breakable, physics::character_controller as cc, physics::collider, physics::joint,
     physics::rigidbody as rb,
 };
 use rusty_components::{
-    CharacterControllerComponent, ColliderComponent, JointComponent, RigidBodyComponent,
+    BreakableComponent, CharacterControllerComponent, ColliderComponent, JointComponent,
+    RigidBodyComponent,
 };
 
 inspect! {
@@ -47,6 +48,14 @@ inspect! {
         op!("enable_collision", joint::set_enable_collision),
         op!("drive_strength", joint::set_drive_strength),
         op!("drive_damping", joint::set_drive_damping),
+    ];
+    BreakableComponent => breakable, breakable_mut, &[
+        op!("damage_threshold", breakable::set_damage_threshold),
+        op!("impact_threshold", breakable::set_impact_threshold),
+        op!("impulse", breakable::set_impulse),
+        op!("lifetime", breakable::set_lifetime),
+        ro!("broken", "set by the break (Breakable.Break)"),
+        ro!("loose", "a loose piece's age in ticks, counted by the physics step"),
     ];
     CharacterControllerComponent => character_controller, character_controller_mut, &[
         op!("height", cc::set_height),

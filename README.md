@@ -82,7 +82,8 @@ follow the Unity / Blender naming convention: objects named `Crate_LOD0`,
 a time by on-screen size (see `docs/api/LODGroup.md`). A model made to break is named the
 same way: `Vase` is the whole and `Vase_BREAK0`, `Vase_BREAK1`, … its pieces, modelled
 where they sit inside it; it imports as one `Vase` with the pieces as inactive children,
-each with a convex collider and a `Rigidbody` ([`Assets`](docs/api/Assets.md), *Models made
+each with a convex collider and a `Rigidbody`, and breaks when hit
+([`Breakable`](docs/api/Breakable.md); [`Assets`](docs/api/Assets.md), *Models made
 to break*; `tools/breaker/break.py` makes one from a primitive). A
 `GrassRenderer` grows clumps of a small mesh over a ground from a seed (`docs/api/GrassRenderer.md`). A mesh's second UV map (glTF
 `TEXCOORD_1`) is its lightmap UV for baked lighting ([`Lighting`](docs/api/Lighting.md)), and

@@ -5,9 +5,9 @@ use glam::Vec3;
 use mlua::{Lua, Table};
 
 use super::cover::{clear, solid_on, SKIN};
-use super::{deliver, enter, finite, push, vec_table, Common};
+use super::{deliver, enter, finite, push, vec_table, wholes, Common};
 use crate::api::ApiCell;
-use rusty_physics::PhysicsWorld;
+use rusty_physics::{breakable_above, PhysicsWorld};
 use rusty_scene::Scene;
 use rusty_ui::events::is_under;
 
@@ -51,7 +51,11 @@ impl Blast {
         })
     }
 
-    fn scale(&self, distance: f32) -> Option<f64> {
+    pub(super) fn damage(&self, scale: f64) -> f64 {
+        self.min + (self.amount - self.min) * scale
+    }
+
+    pub(super) fn scale(&self, distance: f32) -> Option<f64> {
         if distance > self.outer {
             return None;
         }
@@ -72,9 +76,10 @@ struct Row {
     point: Vec3,
 }
 
-struct Group {
+pub(super) struct Group {
     nearest: Row,
     bodies: Vec<(u32, Vec3, u32)>,
+    pub(super) wholes: Vec<wholes::Whole>,
 }
 
 fn rows(
@@ -134,8 +139,20 @@ fn group(
             bodies.push((r.body, r.point, r.id));
         }
     }
+    let mut wholes: Vec<wholes::Whole> = Vec::new();
+    for r in &rows {
+        let whole = breakable_above(&scene.world, r.id);
+        let new = whole.filter(|w| wholes.iter().all(|known| known.0 != *w));
+        if let Some(whole) = new.filter(|_| reached(scene, physics, ctx, r)) {
+            wholes.push((whole, r.distance, r.point));
+        }
+    }
     let nearest = rows.into_iter().find(|r| reached(scene, physics, ctx, r))?;
-    Some(Group { nearest, bodies })
+    Some(Group {
+        nearest,
+        bodies,
+        wholes,
+    })
 }
 
 fn groups(
@@ -174,6 +191,14 @@ fn away(scene: &RefCell<Scene>, origin: Vec3, point: Vec3, id: u32) -> Vec3 {
     })
 }
 
+/// Each perceiver senses a blast once, at its largest amount.
+fn note_sensed(sensed: &mut BTreeMap<u32, f64>, scene: &Scene, struck: u32, damage: f64) {
+    if let Some(p) = rusty_ai::perception::perceiver_of(scene, struck) {
+        let most = sensed.entry(p).or_insert(damage);
+        *most = most.max(damage);
+    }
+}
+
 pub(super) fn function(
     lua: &Lua,
     scene: ApiCell<Scene>,
@@ -186,8 +211,10 @@ pub(super) fn function(
         finite("ApplyRadial", "the origin", origin.length() as f64)?;
         let blast = Blast::read(origin, amount, &opts)?;
         let common = Common::read("ApplyRadial", Some(&opts))?;
+        let cells = (scene, physics);
         let scene = &*scene.get(lua)?;
         let found = gather(lua, scene, &*physics.get(lua)?, &blast, common.causer);
+        let mut standing = wholes::standing(&scene.borrow(), &found);
         let results = lua.create_table()?;
         let mut sensed: BTreeMap<u32, f64> = BTreeMap::new();
         for g in found {
@@ -196,12 +223,9 @@ pub(super) fn function(
             };
             let owner = g.nearest.owner;
             let active = scene.borrow().world.is_active_in_hierarchy(owner);
-            let damage = blast.min + (blast.amount - blast.min) * scale;
-            let perceiver = rusty_ai::perception::perceiver_of(&scene.borrow(), g.nearest.id);
-            if let Some(p) = perceiver {
-                let most = sensed.entry(p).or_insert(damage);
-                *most = most.max(damage);
-            }
+            let damage = blast.damage(scale);
+            note_sensed(&mut sensed, &scene.borrow(), g.nearest.id, damage);
+            let mut answered = None;
             if g.nearest.receives && active {
                 let event = common.event(lua, "radial")?;
                 event.set("origin", vec_table(lua, origin)?)?;
@@ -212,7 +236,10 @@ pub(super) fn function(
                 row.set("amount", taken)?;
                 row.set("distance", g.nearest.distance)?;
                 results.push(row)?;
+                answered = Some(taken);
             }
+            let at = (&blast, common.impulse);
+            wholes::break_each(lua, cells, at, &g.wholes, answered, &mut standing)?;
             let strength = common.impulse * scale as f32;
             for (body, point, id) in g.bodies {
                 let dir = away(scene, origin, point, id);

@@ -12,6 +12,7 @@ pub const ON_COLLISION_STAY: &str = "OnCollisionStay";
 pub const ON_COLLISION_EXIT: &str = "OnCollisionExit";
 pub const ON_CONTROLLER_COLLIDER_HIT: &str = "OnControllerColliderHit";
 pub const ON_JOINT_BREAK: &str = "OnJointBreak";
+pub const ON_BREAK: &str = "OnBreak";
 pub const ON_ANIMATION_EVENT: &str = "OnAnimationEvent";
 pub const ON_STATE_ENTER: &str = "OnStateEnter";
 pub const ON_STATE_UPDATE: &str = "OnStateUpdate";
@@ -59,6 +60,7 @@ pub const LIFECYCLE_CALLBACKS: &[&str] = &[
     ON_COLLISION_EXIT,
     ON_CONTROLLER_COLLIDER_HIT,
     ON_JOINT_BREAK,
+    ON_BREAK,
     ON_ANIMATION_EVENT,
     ON_STATE_ENTER,
     ON_STATE_UPDATE,

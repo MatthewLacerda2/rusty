@@ -163,6 +163,14 @@ scene.entities[].bone_refs: map
 scene.entities[].bone_refs{key}: string
 scene.entities[].bone_refs{}: seq
 scene.entities[].bone_refs{}[]: string
+scene.entities[].breakable.broken: bool
+scene.entities[].breakable.damage_threshold: f32
+scene.entities[].breakable.impact_threshold: f32
+scene.entities[].breakable.impulse: f32
+scene.entities[].breakable.lifetime: f32
+scene.entities[].breakable.loose: option
+scene.entities[].breakable.loose: u32
+scene.entities[].breakable: option
 scene.entities[].camera.active: bool
 scene.entities[].camera.background_color: tuple(3)
 scene.entities[].camera.background_color[]: f32

@@ -44,6 +44,12 @@ scripts' handlers too (`docs/testing.md`, *What a scenario can call*).
   centre when the origin is on it), scaled by the falloff, whether or not it
   takes damage.
 
+**What it breaks.** The nearest [`Breakable`](Breakable.md) from the entity struck upward
+breaks when the damage reaches its threshold, whether or not a script received it. The
+order is the hit, `OnTakeDamage` (what it returns is compared), `ApplyPoint`'s push, the
+break, `OnBreak`. An `ApplyRadial` blast breaks each one it reaches, at that one's own
+distance when no script answered, and pushes the pieces as any body.
+
 ### Who receives it
 
 The event **bubbles**: it goes to the nearest entity from the one named (or the

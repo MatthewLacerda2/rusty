@@ -571,6 +571,8 @@ Each `<entity>` (also what `Debug.SnapshotEntity(id)` returns):
                  "play_on_start": false, "is_time_scaled": true,
                  "spatial_blend": 0.0, "initial_distance": .., "final_distance": ..,
                  "output_group": "", "occlusion_enabled": true, "doppler_level": 1.0 },
+  "breakable": { "damage_threshold": 1.0, "impact_threshold": 0.0, "impulse": 2.0,
+                 "lifetime": 10.0, "broken": false, "loose": null },  // a loose piece: its age in ticks
   "reverb_zone": { "min_distance": 10.0, "max_distance": 15.0, "preset": "Room",
                    "decay_time": .., "pre_delay": .., "damping": .., "wet": .. },
   "canvas":    { "render_mode": "ScreenSpaceOverlay", "sort_order": 0,

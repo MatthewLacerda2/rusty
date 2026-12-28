@@ -7,6 +7,9 @@ pub(crate) fn step_physics(world: &mut World, res: &mut Resources) {
     let dt = res.frame_dt;
     let mut events = {
         let mut s = world.scene.borrow_mut();
+        if dt > 0.0 {
+            rusty_physics::age_pieces(&mut s);
+        }
         match res.physics.borrow_mut().as_mut() {
             Some(physics) => physics.step(&mut s, dt),
             None => rusty_physics::PhysicsEvents::default(),
