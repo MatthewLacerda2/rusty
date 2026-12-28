@@ -191,6 +191,14 @@ fn away(scene: &RefCell<Scene>, origin: Vec3, point: Vec3, id: u32) -> Vec3 {
     })
 }
 
+/// Each perceiver senses a blast once, at its largest amount.
+fn note_sensed(sensed: &mut BTreeMap<u32, f64>, scene: &Scene, struck: u32, damage: f64) {
+    if let Some(p) = rusty_ai::perception::perceiver_of(scene, struck) {
+        let most = sensed.entry(p).or_insert(damage);
+        *most = most.max(damage);
+    }
+}
+
 pub(super) fn function(
     lua: &Lua,
     scene: ApiCell<Scene>,
@@ -216,11 +224,7 @@ pub(super) fn function(
             let owner = g.nearest.owner;
             let active = scene.borrow().world.is_active_in_hierarchy(owner);
             let damage = blast.damage(scale);
-            let perceiver = rusty_ai::perception::perceiver_of(&scene.borrow(), g.nearest.id);
-            if let Some(p) = perceiver {
-                let most = sensed.entry(p).or_insert(damage);
-                *most = most.max(damage);
-            }
+            note_sensed(&mut sensed, &scene.borrow(), g.nearest.id, damage);
             let mut answered = None;
             if g.nearest.receives && active {
                 let event = common.event(lua, "radial")?;
