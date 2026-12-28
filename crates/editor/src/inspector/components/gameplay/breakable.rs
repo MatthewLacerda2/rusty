@@ -1,6 +1,7 @@
 //! A THIN client of `authoring::physics::breakable`, the ops the `Breakable.*` Lua setters call.
 
 use crate::inspector::components::card::{component_card, remove_component};
+use crate::widgets::DragRange;
 use egui_phosphor::regular as icon;
 use rusty_components::BreakableComponent;
 use rusty_edit::authoring::physics::breakable as ops;
@@ -33,7 +34,7 @@ pub fn draw_breakable(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) 
                 ui.label(label);
                 let drag = egui::DragValue::new(&mut value)
                     .speed(0.1)
-                    .range(0.0..=f32::MAX);
+                    .ranged(0.0..=f32::MAX);
                 if ui.add(drag).changed() {
                     if let Some(mut live) = world.breakable_mut(id) {
                         op(&mut live, value);
