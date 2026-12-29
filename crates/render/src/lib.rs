@@ -167,6 +167,7 @@ pub struct Renderer {
     pub quality: rusty_core::settings::quality::QualityValues,
     pub graphics_options: rusty_core::settings::graphics_options::GraphicsOptions,
     pub render_scale: rusty_core::settings::render_scale::RenderScale,
+    pub texture_budget: Option<rusty_core::settings::texture_budget::TextureBudget>,
     present_modes: Vec<wgpu::PresentMode>,
 
     particle_renderer: particles::ParticleRenderer,

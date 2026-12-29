@@ -147,7 +147,12 @@ impl Renderer {
     }
 
     /// Whether anything that moves a level changed.
-    pub(super) fn refresh_list(&mut self, list: &mut List, scene: &Scene, sighted: bool) -> bool {
+    pub(super) fn refresh_list(
+        &mut self,
+        list: &mut List,
+        scene: &Scene,
+        (sighted, budget_mb): (bool, u32),
+    ) -> bool {
         let uploads = Some(self.gpu_textures.revision());
         let listed = list.others.refresh(scene, self) || list.uploads != uploads;
         if listed {
@@ -156,7 +161,7 @@ impl Renderer {
         }
         let asked = Asked {
             active: self.streams_textures(),
-            budget: u64::from(self.quality.texture_streaming.budget_mb) << 20,
+            budget: u64::from(budget_mb) << 20,
             bytes: self.texture_bytes(),
             reads: self.streaming.reads.as_ref().map_or(0, |r| r.moves),
         };

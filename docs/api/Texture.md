@@ -1434,7 +1434,9 @@ sharpens over a few frames rather than hitching. Only what is drawn changes: the
 simulation never sees which levels are resident, so determinism is untouched.
 
 - **The budget and the switch** are the quality preset's `texture_streaming`
-  (`active`, `budget_mb`; [`Graphics`](Graphics.md), *Quality presets*): the bytes of
+  (`active`, `budget_mb`; [`Graphics`](Graphics.md), *Quality presets*), and a
+  player's own choice replaces the budget (`Graphics.SetTextureBudget`;
+  [`Graphics`](Graphics.md), *Texture budget*). It counts the bytes of
   every texture the renderer holds, streamed or not, as `Debug.Stats`' `texture_bytes`
   counts them. When the budget cannot be met with every streamed texture at its
   smallest, the console says so once.

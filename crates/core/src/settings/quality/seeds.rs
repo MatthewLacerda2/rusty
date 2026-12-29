@@ -49,7 +49,7 @@ const fn march(steps: u32, step_length: f32, resolution_divisor: u32) -> SsrQual
     }
 }
 
-// Unity's default budget, 512 MB, halved and doubled.
+// 1024 MB, over Unity's 512 on purpose, halved and doubled.
 const fn streaming(budget_mb: u32) -> TextureStreaming {
     TextureStreaming {
         active: true,
@@ -83,7 +83,7 @@ pub(super) fn low() -> QualityValues {
         shadowmask_mode: ShadowmaskMode::Shadowmask,
         gpu_occlusion_culling: GpuOcclusionCulling::Auto,
         gpu_cluster_culling: false,
-        texture_streaming: streaming(256),
+        texture_streaming: streaming(512),
         realtime_reflection_probes: probes(1),
     }
 }
@@ -103,7 +103,7 @@ pub(super) fn medium() -> QualityValues {
         shadowmask_mode: ShadowmaskMode::Shadowmask,
         gpu_occlusion_culling: GpuOcclusionCulling::Auto,
         gpu_cluster_culling: false,
-        texture_streaming: streaming(512),
+        texture_streaming: streaming(1024),
         realtime_reflection_probes: probes(2),
     }
 }
@@ -123,7 +123,7 @@ pub(super) fn high() -> QualityValues {
         shadowmask_mode: ShadowmaskMode::DistanceShadowmask,
         gpu_occlusion_culling: GpuOcclusionCulling::Auto,
         gpu_cluster_culling: false,
-        texture_streaming: streaming(1024),
+        texture_streaming: streaming(2048),
         realtime_reflection_probes: probes(2),
     }
 }

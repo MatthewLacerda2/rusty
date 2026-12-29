@@ -134,7 +134,12 @@ impl Renderer {
         self.streaming.allowed && self.quality.texture_streaming.active
     }
 
-    pub(crate) fn stream_mips(&mut self, scene: &Scene, height: u32, mip_bias: f32) {
+    pub(crate) fn stream_mips(
+        &mut self,
+        scene: &Scene,
+        height: u32,
+        (mip_bias, budget_mb): (f32, u32),
+    ) {
         if self.is_aside() {
             return;
         }
@@ -145,7 +150,7 @@ impl Renderer {
             .retain(|_, of| of.strong_count() > 0);
         let sighted = self.note_sights(height as f32 * (-mip_bias).exp2());
         let mut list = std::mem::take(&mut self.streaming.list);
-        if self.refresh_list(&mut list, scene, sighted) {
+        if self.refresh_list(&mut list, scene, (sighted, budget_mb)) {
             self.move_levels(&mut copies, &mut list);
         }
         self.streaming.list = list;
@@ -176,7 +181,7 @@ impl Renderer {
                 over: false,
             },
         };
-        self.warn_over(plan.over);
+        self.warn_over(plan.over, asked.budget);
         // Restores first: nothing else upgrades them.
         let mut upgrades: Vec<_> = (list.restores.iter())
             .map(|m| (Some(f32::INFINITY), m, 0))
@@ -194,12 +199,13 @@ impl Renderer {
         }
     }
 
-    fn warn_over(&mut self, over: bool) {
+    fn warn_over(&mut self, over: bool, budget: u64) {
         if over && !std::mem::replace(&mut self.streaming.warned, true) {
             log::warn!(
-                "[Render] the textures pass the quality preset's streaming budget ({} MB) with \
-                 every streamed one at its smallest: raise texture_streaming.budget_mb",
-                self.quality.texture_streaming.budget_mb
+                "[Render] the textures pass the streaming budget ({} MB) with every streamed one \
+                 at its smallest: raise texture_streaming.budget_mb or the player's choice \
+                 (Graphics.SetTextureBudget)",
+                budget >> 20
             );
         }
     }
@@ -255,6 +261,9 @@ pub(super) mod gpu_tests;
 
 #[cfg(test)]
 mod budget_gpu_tests;
+
+#[cfg(test)]
+mod choice_gpu_tests;
 
 #[cfg(test)]
 mod churn_gpu_tests;
