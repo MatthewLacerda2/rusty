@@ -13,11 +13,14 @@ use crate::sidecar::MAX_SIZES;
 use rusty_core::color::{linear_to_srgb, srgb_to_linear};
 
 /// An image of more than 8 bits a channel fitted for a normal slot stays 16-bit, so a normal map
-/// kept at 16 bits keeps its slopes; every other kind is fitted at 8 bits.
+/// kept at 16 bits keeps its slopes; a float image stays float, every other is fitted at 8 bits.
 pub fn fit(image: DynamicImage, max_size: u32, kind: TextureKind) -> DynamicImage {
     let (w, h) = fitted_size(image.width(), image.height(), max_size);
     if (w, h) == (image.width(), image.height()) {
         return image;
+    }
+    if super::is_hdr(image.color()) {
+        return super::hdr::fit(&image, (w, h));
     }
     if kind == TextureKind::Normal && super::is_deep(image.color()) {
         let resized = resize(&image.to_rgba32f(), w, h, FilterType::Triangle);

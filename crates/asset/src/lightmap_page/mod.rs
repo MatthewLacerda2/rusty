@@ -9,7 +9,8 @@ mod container;
 
 use std::path::Path;
 
-pub use blocks::{bc6h_level, bc6h_texels, decode_bc6h, encode_bc6h, to_rgba16f};
+pub use blocks::{bc6h_level, bc6h_rect_texels, bc6h_texels, decode_bc6h, encode_bc6h, to_rgba16f};
+pub(crate) use blocks::{bc6h_rect, clean};
 pub use container::{read, write};
 
 /// `foo.scene` → `foo.scene.lightmaps/`; the texture importer skips it.

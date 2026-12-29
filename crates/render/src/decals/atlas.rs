@@ -91,9 +91,9 @@ impl DecalAtlas {
             let Some(layer) = self.free_layer() else {
                 break;
             };
-            match crate::gpu::textures::open(path) {
+            match crate::gpu::textures::open(path, kind) {
                 Some(img) => {
-                    upload(writes, &self.texture, layer, img.to_rgba8());
+                    upload(writes, &self.texture, layer, img);
                     mips.generate_layer(device, writes.0, (&self.texture, layer), kind);
                     self.kinds.uploaded(path.as_str(), kind);
                     self.slots.insert(path.clone(), layer);

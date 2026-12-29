@@ -23,7 +23,7 @@ pub(super) fn file_name(raw: &str, bytes: &[u8]) -> (String, String) {
     let base = raw.rsplit(['/', '\\']).next().unwrap_or(raw);
     let (stem, ext) = base.rsplit_once('.').unwrap_or((base, ""));
     let ext = clean(ext).to_ascii_lowercase();
-    let named = IMAGE_EXTENSIONS.contains(&ext.as_str()) || ext == "exr";
+    let named = IMAGE_EXTENSIONS.contains(&ext.as_str());
     let (stem, ext) = match sniff(bytes) {
         Some("jpg") if ext == "jpeg" => (clean(stem), ext),
         Some(sniffed) if named => (clean(stem), sniffed.to_string()),
@@ -57,6 +57,8 @@ pub(super) fn sniff(bytes: &[u8]) -> Option<&'static str> {
         Some("jpg")
     } else if bytes.starts_with(&[0x76, 0x2F, 0x31, 0x01]) {
         Some("exr")
+    } else if bytes.starts_with(b"#?RADIANCE") {
+        Some("hdr")
     } else {
         None
     }

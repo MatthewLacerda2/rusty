@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use super::encode::{self, Cores};
-use super::{cache, cache_file, fit, format_of, keeps_deep, open, reader, shrink, TextureKind};
+use super::TextureKind;
+use super::{cache, cache_file, fit, format_of, hdr, keeps_deep, open, reader, shrink};
 use crate::convert::texture_ref::extracted;
 use crate::convert::{self, Seen};
 use crate::lightmap_page::is_baked;
@@ -34,10 +35,11 @@ pub(super) struct Cached {
 /// neither makes a cache the other would not.
 pub(super) fn cached_as(source: &Path, settings: &TextureSettings) -> Result<Cached, Uncached> {
     use image::ImageDecoder;
-    let format = format_of(settings).ok_or(Uncached::Left("compression is off"))?;
     let header = open(source)
         .and_then(|r| r.into_decoder())
         .map_err(|e| Uncached::Unreadable(format!("{}: {e}", source.display())))?;
+    let format = hdr::format_for(settings, header.color_type())
+        .ok_or(Uncached::Left("compression is off"))?;
     if keeps_deep(settings, header.color_type()) {
         return Err(Uncached::Left("a 16-bit normal map is kept uncompressed"));
     }
@@ -107,7 +109,7 @@ pub(super) fn refresh_on(source: &Path, progress: &str, cores: Cores) -> Result<
     }
     log::info!("[Import] compressing {}{progress}", source.display());
     let image = reader(source, std::io::Cursor::new(&bytes))
-        .and_then(|r| r.decode())
+        .and_then(hdr::decode)
         .map_err(|e| named(&e))?;
     let kind = TextureKind::of_settings(&settings);
     let fitted = fit(image, settings.max_size, kind);

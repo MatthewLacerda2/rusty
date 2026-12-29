@@ -245,6 +245,8 @@ mod formats_tests;
 #[cfg(test)]
 mod freshness_tests;
 #[cfg(test)]
+mod hdr_gpu_tests;
+#[cfg(test)]
 mod normal_variance_gpu_tests;
 #[cfg(test)]
 mod panorama_tests;
@@ -253,6 +255,7 @@ mod soft_disc_tests;
 #[cfg(test)]
 mod uncached_gpu_tests;
 
-pub(crate) fn open(map: &MapRef) -> Option<image::DynamicImage> {
-    image::open(map.file()?).ok()
+pub(crate) fn open(map: &MapRef, kind: TextureKind) -> Option<image::RgbaImage> {
+    use rusty_asset::texture_import::{decoded, to_rgba8};
+    Some(to_rgba8(&decoded(&map.file()?).ok()?, kind))
 }

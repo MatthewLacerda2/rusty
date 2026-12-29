@@ -50,18 +50,6 @@ fn only_a_normal_slot_of_a_16_bit_normal_map_uploads_at_16_bits() {
 }
 
 #[test]
-fn a_16_bit_upload_serves_only_a_normal_slot() {
-    for kind in KINDS {
-        let normal = kind == TextureKind::Normal;
-        assert_eq!(reads_as(DEEP_FORMAT, kind), normal, "{kind:?}");
-        assert!(
-            reads_as(wgpu::TextureFormat::Rgba8UnormSrgb, kind),
-            "{kind:?}"
-        );
-    }
-}
-
-#[test]
 fn the_shader_reads_the_flag_a_signed_upload_sets() {
     let wgsl = include_str!("../../../../../../engine/shaders/forward/mapping.wgsl");
     let line = format!("const SIGNED_NORMAL_MAP: u32 = {SIGNED_NORMAL_MAP}u;");
@@ -97,6 +85,9 @@ fn gpu_a_polish_keeps_its_16_bit_slopes_on_the_gpu() {
     let map = MapRef::from(path.as_str());
     let texture = renderer.load_texture_as(&map, TextureKind::Normal);
     assert_eq!(texture.texture.format(), DEEP_FORMAT);
+    for kind in KINDS {
+        assert_eq!(serves(&texture, kind), kind == TextureKind::Normal);
+    }
     let (device, queue) = (&renderer.device, &renderer.queue);
     let bytes = read_texture_bytes(device, queue, &texture.texture, (16, 16), 8);
     let half = |b: &[u8]| f64::from(f16_to_f32(u16::from_le_bytes([b[0], b[1]])));
