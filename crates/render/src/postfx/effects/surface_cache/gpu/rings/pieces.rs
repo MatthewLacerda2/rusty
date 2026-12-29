@@ -78,6 +78,7 @@ fn gpu_a_piece_s_mesh_trees_are_built_in_its_warm_up_not_on_the_frame_it_joins()
     let mut view = wide(&r);
     frames(&mut r, &mut view, &scene, &down(0.0), 2);
     let mut alone = Scene::new();
+    alone.flat_ambient();
     let ball = |s: &mut Scene| {
         let id = rusty_scene::create::create_entity(s, "ball", Some(Primitive::Sphere));
         s.world.set_static(id, true);

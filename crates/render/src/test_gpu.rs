@@ -36,6 +36,7 @@ pub(crate) fn black_sky(scene: &mut rusty_scene::Scene) {
         .save(&path)
         .expect("write the black sky");
     scene.skybox_path = path.to_string_lossy().into_owned();
+    scene.flat_ambient();
 }
 
 /// Runs `source`'s `main` (`@workgroup_size(1)`) on a 64×2 grid; returns binding 0's 256 `vec4`s.

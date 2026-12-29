@@ -4,12 +4,14 @@
 
 use glam::{Quat, Vec3};
 use rusty::components::MaterialAsset;
-use rusty::scene::{Camera, Scene};
+use rusty::scene::{AmbientMode, Camera, Scene};
 
 use super::highlight::{agree, highlights};
 use super::{bake, most, plane, scene, shot};
 
 pub(super) fn sky(scene: &mut Scene, radiance: f32) {
+    // `Skybox` mode would read the black panorama under it as no sky light at all.
+    scene.ambient.mode = AmbientMode::Color;
     scene.ambient_color = Vec3::ONE;
     scene.ambient_intensity = radiance;
 }

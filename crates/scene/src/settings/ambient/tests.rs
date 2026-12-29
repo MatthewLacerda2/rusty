@@ -18,6 +18,10 @@ fn mode_names_round_trip() {
 #[test]
 fn the_drawn_ambient_is_the_scenes_source_unless_an_ambient_light_overrides() {
     let mut scene = Scene::new();
+    assert!(
+        scene.drawn_ambient().skybox.is_some(),
+        "a new scene's source"
+    );
     assert_eq!(scene.drawn_ambient().gradient, None);
     scene.ambient.mode = AmbientMode::Gradient;
     let a = scene.ambient;
@@ -70,6 +74,7 @@ fn the_hemisphere_fades_to_a_quarter_and_the_trilight_meets_each_colour() {
 #[test]
 fn the_default_gradient_lights_as_the_default_colour() {
     let mut scene = Scene::new();
+    scene.ambient.mode = AmbientMode::Color;
     let color = scene.drawn_ambient().radiance();
     scene.ambient.mode = AmbientMode::Gradient;
     let gradient = scene.drawn_ambient().radiance();
