@@ -60,7 +60,7 @@ fn remesh(scene: &mut crate::Scene, id: u32, vertices: &[Vertex]) {
     scene.world.set_mesh(id, Some(mesh));
 }
 
-/// An opaque surface reads none of them, a Transparent one only its vertices' alpha.
+/// An opaque surface reads none of them, a Transparent one only its vertices' alpha, where asked.
 #[test]
 fn a_cutouts_holes_moved_since_the_bake_report_its_mesh_changed() {
     let changed = [row(ChangeKind::Mesh, "Floor", "changed")];
@@ -70,7 +70,8 @@ fn a_cutouts_holes_moved_since_the_bake_report_its_mesh_changed() {
         RenderMode::Cutout,
     ] {
         let (mut scene, [floor, ..]) = baked();
-        scene.materials.get_mut("stone").unwrap().render_mode = mode;
+        let stone = scene.materials.get_mut("stone").unwrap();
+        (stone.render_mode, stone.vertex_colors) = (mode, true);
         assert_eq!(whats(&scene).is_empty(), mode == RenderMode::Opaque);
         bake(&mut scene);
         let cut = mode == RenderMode::Cutout;

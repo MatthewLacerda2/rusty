@@ -57,8 +57,9 @@ pub struct LightComponent {
     pub range: f32,
     pub inner_cone: f32, // Degrees
     pub outer_cone: f32, // Degrees
-    /// Off by default, as in Unity (atlas space, a depth pass per tile). The sun ignores it.
-    #[serde(default)]
+    /// On by default, where Unity's is off: a lamp must not shine through a wall unasked. The
+    /// sun ignores it.
+    #[serde(default = "casts")]
     pub cast_shadows: bool,
     #[serde(default)]
     pub mode: LightMode,
@@ -68,6 +69,10 @@ pub struct LightComponent {
     /// HDRP's *Shadow Fade Distance*, world units; `0` means no fade.
     #[serde(default)]
     pub shadow_fade_distance: f32,
+}
+
+fn casts() -> bool {
+    true
 }
 
 fn unit_area() -> Vec2 {
@@ -124,6 +129,21 @@ mod tests {
         let l: LightComponent = serde_json::from_str(json).unwrap();
         assert_eq!(l.mode, LightMode::Baked);
         assert_eq!(l.area_size, Vec2::ONE, "Unity's default area size");
+    }
+
+    #[test]
+    fn a_light_naming_no_cast_shadows_casts_and_one_saying_false_does_not() {
+        let casts = |key: &str| {
+            let json = format!(
+                r#"{{"light_type":"Spot","color":[1,1,1],"intensity":1,
+                "range":5,"inner_cone":0,"outer_cone":0{key}}}"#
+            );
+            serde_json::from_str::<LightComponent>(&json)
+                .unwrap()
+                .cast_shadows
+        };
+        assert!(casts(""));
+        assert!(!casts(r#","cast_shadows":false"#));
     }
 
     #[test]

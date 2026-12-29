@@ -216,7 +216,7 @@ fn hit_stands_in(hit: Hit) -> bool {
 
 fn stand_in_color(hit: Hit) -> vec3<f32> {
     let root = unpack4x8unorm(hit_face(hit) >> RT_COLOR_SHIFT).rgb;
-    return root * root * hit_color(hit);
+    return root * root;
 }
 
 fn rt_instance_of(hit: Hit) -> RtInstance {

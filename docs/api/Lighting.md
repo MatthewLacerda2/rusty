@@ -135,7 +135,7 @@ first.
     lamp casts shadows: a bake always traces a shadow ray, and from a point facing away
     from the lamp that ray hits the surface's own mesh, as a shadow-casting live lamp's
     shadow map does. A live point or spot lamp without shadows (`Light.SetCastShadows`,
-    off by default; the sun always casts them) keeps the wrap's back-side light (fading
+    on by default; the sun always casts them) keeps the wrap's back-side light (fading
     from a quarter at the terminator to none straight behind); a baked or shadowed
     one cuts it to dark at N·L = 0, a hard step where the wrap still gives a
     quarter. A dynamic object lit through the probes beside it keeps the back-side
@@ -594,8 +594,9 @@ lighting settings (above), whose defaults are the ones listed here.
   base-colour map's average, darkened by its occlusion map's average at its
   `OcclusionStrength` ([`Material`](Material.md)), so a recess's shade bakes the same
   bounce whether the albedo or the occlusion map carries it. A `Cutout`'s averages leave out the
-  texels its base map clips. A mesh's vertex colours
-  multiply that average where a ray lands, not averaged; their alpha is not read. A material
+  texels its base map clips. A mesh's vertex colours,
+  where its material asks for them (`vertex_colors`), multiply that average where a ray lands, not
+  averaged; an opaque surface's alpha is not read. A material
   that names a surface shader bounces and emits what the shader draws, point by point
   ([`Probe`](Probe.md), *A surface shader is baked as it draws*). A mesh at
   Scale In Lightmap `0` (below) gets no lightmap and reads the light probes. Dynamic objects keep
@@ -902,7 +903,7 @@ lighting settings (above), whose defaults are the ones listed here.
   drops the references (the files stay until the next bake).
 - **Out of date** (Unity's Lighting window). A lightmap bake records what it read in the
   scene file's `lightmaps` block (`inputs`): each baked static mesh's world matrix and
-  shape (its triangles, normals, lightmap UVs and vertex colours, its material runs and what the bake
+  shape (its triangles, normals, lightmap UVs, its vertex colours where a material shows them, its material runs and what the bake
   reads of each material: colours, emission, alpha, a Cutout's cutoff and where its map lies,
   the texture each map names, not a texture's pixels, a surface shader's name, params, textures
   and the UVs it reads, not its module; its Cast Shadows, Scale In Lightmap and Receive Global Illumination),
@@ -1473,23 +1474,24 @@ during Play goes back on Stop, as every scene edit does.
 - **The ambient colour** is linear RGB, each channel clamped to `≥ 0`; a colour with
   a NaN or infinite channel is refused and changes nothing. **The intensity** scales
   it, clamped to `≥ 0` (NaN or `math.huge` reads as 0; the editor's slider stops at
-  `5`, a script may go past it). Together they are the flat hemispherical ambient a
-  surface takes where no baked probe or lightmap reaches. The procedural sky is
-  tinted by the colour alone: the intensity dims or brightens what the ambient lights,
+  `5`, a script may go past it). A new scene's colour is `0.45, 0.55, 0.70` and its
+  intensity `0.42`; in `"Color"` mode the two together are the flat hemispherical
+  ambient a surface takes where no baked probe or lightmap reaches. The procedural
+  sky is tinted by the colour alone: the intensity dims or brightens what the ambient lights,
   never the sky itself, as Unity's `ambientIntensity` leaves the skybox. An active **Ambient**
   light entity, when the scene has one, overrides both (see [`Light`](Light.md)),
   and the mode below with them: it always lights as `Color`.
-- **The ambient mode** is Unity's *Environment Lighting → Source*. `"Color"` (the
-  default) is the hemisphere above: the colour on up-facing surfaces, fading to a
+- **The ambient mode** is Unity's *Environment Lighting → Source*. `"Color"` is the
+  hemisphere above: the colour on up-facing surfaces, fading to a
   quarter of it on down-facing ones. `"Gradient"` (Unity's `AmbientMode.Trilight`)
   takes three colours instead: **sky** on up-facing surfaces, **equator** on
   sideways ones and **ground** on down-facing ones, blended by how much a surface
   faces up or down. The intensity scales all three. The colours follow the ambient
   colour's rule (linear RGB, `≥ 0`, a NaN or infinite channel refused) and are kept
-  in the other modes; their defaults are the default ambient's hemisphere at its top,
-  middle and bottom, so switching the default scene to `"Gradient"` lights it the
-  same. `"Skybox"` (Unity's `AmbientMode.Skybox`, Unity's default; rusty's stays
-  `"Color"`) lights the scene from the sky itself: the panorama (`SetSkybox`) when
+  in the other modes; their defaults are the default colour's hemisphere at its top,
+  middle and bottom, so at default colours `"Color"` and `"Gradient"` light a scene
+  the same. `"Skybox"` (Unity's `AmbientMode.Skybox`, the default, as in Unity)
+  lights the scene from the sky itself: the panorama (`SetSkybox`) when
   one is set, else the procedural sky below, projected into three SH bands
   (Unity's *ambient probe*), so an HDRI's blue zenith and warm horizon light up-
   and sideways-facing surfaces with their own colours. The intensity scales it; the
@@ -1499,8 +1501,8 @@ during Play goes back on Stop, as every scene edit does.
   engine makes, or one the editor's file watch sees, while a shipped game re-reads
   nothing; a scripted ambient colour tinting the procedural sky re-projects
   nothing. A panorama is read as the sky pass draws it (8-bit, no sRGB decode), and
-  one that cannot be read lights as the procedural sky does. A scene in `Color` mode
-  with default colours leaves the `ambient` block out of its file. Lightmaps and light probes, both Generate Lighting's (`Probe.Bake`)
+  one that cannot be read lights as the procedural sky does. A scene in `Skybox` mode
+  with default gradient colours leaves the `ambient` block out of its file. Lightmaps and light probes, both Generate Lighting's (`Probe.Bake`)
   and the analytic fill (`Probe.BakeAnalytic`), bake from the same ambient, so an
   open lightmapped or probe-lit surface takes the light an unbaked one facing the
   same way does: exactly in `Color` mode, in `Skybox` mode while the sky's three

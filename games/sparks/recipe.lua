@@ -26,6 +26,8 @@ end
 local SCENE = "assets/scenes/sparks.scene"
 
 Scene.New()
+Lighting.SetAmbientMode("Color")
+Lighting.SetAmbientIntensity(0.55)
 Lighting.SetAmbientColor(0.04, 0.04, 0.05)
 
 -- Two stations at one x would be built on top of each other, so every x is checked before any

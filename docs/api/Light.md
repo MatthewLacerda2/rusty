@@ -21,7 +21,7 @@ entity has no light. A spotlight's cone half-angles have no verb here: write
 | `Light.GetIntensity` / `SetIntensity` | `(id)` / `(id, value)` | `number` (clamped ≥ 0; NaN or `math.huge` reads as 0) |
 | `Light.GetRange` / `SetRange` | `(id)` / `(id, value)` | `number` (clamped ≥ 0; NaN or `math.huge` reads as 0); a shadow fade still at four times the old range, a runtime light's default, moves to four times the new one |
 | `Light.GetType` / `SetType` | `(id)` / `(id, name)` | `"Ambient"` / `"Directional"` / `"Point"` / `"Spot"` / `"Area"` (Unity's names) |
-| `Light.GetCastShadows` / `SetCastShadows` | `(id)` / `(id, on)` | `boolean` (default `false`, `true` for a light created during Play, *Mode*; point and spot lights, and an Area light's stand-in in a bake capture: the lightmap and probe bake shadow an Area light always) |
+| `Light.GetCastShadows` / `SetCastShadows` | `(id)` / `(id, on)` | `boolean` (default `true`, where Unity's is off, *Shadows*; point and spot lights, and an Area light's stand-in in a bake capture: the lightmap and probe bake shadow an Area light always) |
 | `Light.GetShadowFadeDistance` / `SetShadowFadeDistance` | `(id)` / `(id, metres)` | `number`: how far from the camera a point or spot light's shadow reaches (default `0`, no fade, or four times the range for a light created during Play; clamped ≥ 0; NaN or `math.huge` reads as 0) |
 | `Light.GetMode` / `SetMode` | `(id)` / `(id, name)` | `"Realtime"` / `"Mixed"` / `"Baked"` (an Area light reads `"Baked"` and refuses all but `"Baked"`, with a console warning) |
 | `Light.GetAreaSize` / `SetAreaSize` | `(id)` / `(id, width, height)` | `width, height` in world units (default `1, 1`; each side floored at `0.01`; a NaN or `math.huge` side refuses the whole size, keeping the current one; `0, 0` with no light) |
@@ -89,8 +89,8 @@ by, and how far it reaches into the cluster grid, so a tight range is the cheap
 one; a spotlight is listed only in the clusters its cone touches, so a narrow beam
 costs fewer pixels than a point light of the same range. Up to **4** directional lights
 shade at once; the last active one is the sun that casts the cascaded shadows. Only
-the last active ambient light counts: it replaces the scene's ambient, a `Gradient`
-one included, with its single colour (`Lighting.md`, *Environment*).
+the last active ambient light counts: it replaces the scene's ambient, the `Skybox` and
+`Gradient` sources included, with its single colour (`Lighting.md`, *Environment*).
 
 **Shadows.** The sun (slot 0 above) always casts its cascaded shadows. A baked
 `Baked` sun is not drawn live, so it is no sun here: outside a bake capture, which does draw
@@ -104,17 +104,20 @@ included. A light a script creates, or sets to cast or live, makes its maps on t
 frame it shadows, so place a muzzle flash that casts in the scene (inactive is enough).
 Once made they are kept until another scene replaces this one or the preset changes their size, however often the light
 flashes. A point or
-spot light casts only when `SetCastShadows(id, true)` (off by default, as in Unity:
-each one costs a depth pass per tile), or when a script creates it while the game
-plays (*Mode*, below). Shadowed point and spot lights share one
-**shadow atlas** (#468), 2048² at `Medium`, 1024² at `Low` and 4096² at `High`: a spotlight takes one tile, a point light six (one
-per cube face), of 512² down to 128² by how much of the screen the light covers.
+spot light casts unless `SetCastShadows(id, false)`: a new one casts however it is made
+(the Create menu, Add Component, `Scene.CreateEntity`, `Scene.AddComponent`, a scene or
+prefab file that leaves `cast_shadows` out; a model import makes no lights). This departs
+from Unity, whose new point and spot lights cast none: a lamp that shines through a wall
+is never what was meant. Each live one costs a depth pass per tile, so turn off a
+lamp nothing stands before. A file that says `false` keeps it. Shadowed point and spot lights share one
+**shadow atlas** (#468), 2048² at `Medium`, 1024² at `Low` and 4096² at `High`: a spotlight takes one tile,
+a point light six (one per cube face), of 512² down to 128² by how much of the screen the light covers.
 **Every light in view gets a shadow before any gets a sharp one** (#3243). When the
 sizes they want do not fit, tiles are halved, the least important light's first
 (importance is screen coverage times intensity), until all fit; the room left over
 goes back to the most important first. So a hall of 50 lamps has 50 shadows, the
 dim ones soft. A light is dropped only when they do not fit even at 128² each (at
-2048², 256 tiles: 42 point lights, or 256 spots), the least important first, though a spot may
+`Medium`'s 2048², 256 tiles: 42 point lights, or 256 spots), the least important first, though a spot may
 take a tile too few for a more important point light's six. A dropped light
 still shades, unshadowed, and is counted in `Debug.Stats().shadow_lights_dropped`;
 `shadowed_lights`, `shadow_atlas_tiles` and `shadow_atlas_texels` show how full the
@@ -141,7 +144,7 @@ important. A moving or
 turning light re-bakes every frame it moves, and so does a light whose tiles the
 atlas has to repack (a new light that the free space could hold only once
 rearranged).
-A 2048² atlas holds sixteen 512² tiles, so one point light at full size takes
+At `Medium`'s 2048² atlas sixteen 512² tiles fit, so one point light at full size takes
 six of them, and three do not all fit at it. Every caster shadows
 into the atlas as it does into the cascades: cutout and dissolving materials clip
 their shadow, skinned meshes cast in their animated pose. Lit particles are not
@@ -229,9 +232,8 @@ whether it is drawn live:
   a scene or prefab file whose light has no `mode`). A light created **while the
   game plays** (`Scene.CreateEntity` or `Scene.AddComponent` during Play: a muzzle
   flash) is `Realtime` instead, as in Unity: no bake can take in a light the
-  edit-mode scene never held. It also casts shadows, at the cheapest settings the
-  component has: `cast_shadows` on and a shadow fade distance of four times its
-  range (both off in edit mode), so its shadow is drawn while its pool can fill a
+  edit-mode scene never held. It casts shadows as any new light does, with a
+  shadow fade distance of four times its range (`0`, no fade, in edit mode), so its shadow is drawn while its pool can fill a
   fair part of the screen and sampled no further (*Shadows*, below). To make it
   cheaper still: a spot is one shadow view where a point is six, a short range
   keeps its tiles small and its fade near, and a flash too brief to read a shadow

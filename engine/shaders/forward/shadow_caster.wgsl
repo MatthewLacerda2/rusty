@@ -3,7 +3,7 @@
 
 #define_import_path forward::shadow_caster
 
-#import forward::bindings::{camera, clump_at, draw, s_diffuse, t_diffuse}
+#import forward::bindings::{camera, clump_at, draw, s_diffuse, t_diffuse, vertex_color}
 #import forward::grass
 #import forward::mapping
 
@@ -36,14 +36,17 @@ fn toward_light(p: vec3<f32>) -> vec3<f32> {
 
 // One caster: its world matrix, where its joint palette starts in `bones` (0, the shared
 // identity, for a mesh with no skin), and its cutout alpha test: the vertex colour's alpha, by
-// the albedo map's when `use_texture == 1` (a cutout's tint alpha is always 1), read where its
+// the albedo map's, each when `reads` says so (a cutout's tint alpha is always 1), read where its
 // material's `mapping` puts it, clipped below `alpha_cutoff` (0 for one that does not clip).
 // Mirrors `CasterData` (crates/render/src/passes/shadows/casters/buffer.rs) byte-for-byte.
+const CASTER_MAP: u32 = 1u;
+const CASTER_VERTEX_COLORS: u32 = 2u;
+
 struct Caster {
     model: mat4x4<f32>,
     bone_base: u32,
     alpha_cutoff: f32,
-    use_texture: u32,
+    reads: u32,
     // As an instance's (`lod_fade.wgsl`).
     lod_fade: u32,
     // Its material's mapping; not named `mapping`, which is the module's.
@@ -78,10 +81,15 @@ fn cast_of(instance: u32) -> Cast {
     return Cast(caster.model, caster.bone_base, caster.lod_fade);
 }
 
+// A standard clip names no record.
+fn caster_color(caster: Caster, color: vec4<f32>) -> vec4<f32> {
+    return select(vertex_color(color), color, (caster.reads & CASTER_VERTEX_COLORS) != 0u);
+}
+
 fn clip_caster(caster: Caster, uv: vec2<f32>, world: vec3<f32>, normal: vec3<f32>, vertex_alpha: f32) {
-    // Sampled whatever `use_texture` says: it is per instance, so a branch on it is not uniform.
+    // Sampled whatever `reads` says: it is per instance, so a branch on it is not uniform.
     let texel = mapping::sample_any(t_diffuse, s_diffuse, caster.terms, uv, world, normalize(normal)).a;
-    if (select(1.0, texel, caster.use_texture == 1u) * vertex_alpha < caster.alpha_cutoff) {
+    if (select(1.0, texel, (caster.reads & CASTER_MAP) != 0u) * vertex_alpha < caster.alpha_cutoff) {
         discard;
     }
 }

@@ -12,6 +12,8 @@ local STEP = 24 -- m between room centres along X
 local ROOMS = { mirror = 0, floor = 1, metal = 2, movers = 3, lamps = 4, doorway = 5, walls = 6 }
 
 Scene.New()
+Lighting.SetAmbientMode("Color")
+Lighting.SetAmbientIntensity(0.55)
 Lighting.SetAmbientColor(0.05, 0.05, 0.06)
 
 local function block(name, material, x, y, z, sx, sy, sz, parent)
@@ -68,6 +70,7 @@ local function light(name, kind, x, y, z)
     local id = Scene.CreateEntity(name, area and "PointLight" or kind)
     Transform.SetPosition(id, x, y, z)
     if area then Light.SetType(id, "Area") else Light.SetMode(id, "Realtime") end
+    Light.SetCastShadows(id, false)
     return id
 end
 

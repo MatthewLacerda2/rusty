@@ -47,7 +47,10 @@ fn gpu_every_sheet_is_whole_over_several_pages() {
         .map(|n| {
             sheet(
                 &mut scene,
-                MaterialAsset::default(),
+                MaterialAsset {
+                    vertex_colors: true,
+                    ..MaterialAsset::default()
+                },
                 &[1, 256, 20, 256],
                 colour(n),
             )
@@ -88,5 +91,24 @@ fn gpu_maps_are_drawn_by_texel() {
     for (i, white) in [(1, true), (5, false), (9, true), (13, false)] {
         let on = Vec3::splat(f32::from(u8::from(white)));
         close(drawn[i], [on, on * 2.0], "column");
+    }
+}
+
+#[test]
+fn gpu_a_sheet_shows_its_vertices_colours_only_where_its_material_asks() {
+    let Some((mut r, _)) = renderer("asks") else {
+        return;
+    };
+    let mut scene = Scene::new();
+    let sheets = [true, false].map(|vertex_colors| {
+        let material = MaterialAsset {
+            vertex_colors,
+            ..MaterialAsset::default()
+        };
+        sheet(&mut scene, material, &[1], [51, 102, 255, 255])
+    });
+    let drawn = r.draw_meta(&scene, &sheets);
+    for (got, want) in drawn.iter().zip([Vec3::new(0.2, 0.4, 1.0), Vec3::ONE]) {
+        close(got[0], [want, Vec3::ZERO], "asks, then does not");
     }
 }

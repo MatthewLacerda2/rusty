@@ -307,8 +307,8 @@ print(Assets.GetHumanoid("assets/models/brute.glb").bones.LeftFoot)
 Positions, normals, tangents (generated when absent, in the same handedness as a file's own:
 see `Material.SetNormalMap`), the first UV set for textures, the
 second (`TEXCOORD_1`) for lightmaps, the first set of joints and weights, and the vertex
-colours (`COLOR_0`, RGB or RGBA), which multiply the material's base colour
-([`Material`](Material.md)). Further UV, colour and joint sets are not read.
+colours (`COLOR_0`, RGB or RGBA), which show only where a material asks for them
+(`vertex_colors`, off on an imported one: [`Material`](Material.md)). Further UV, colour and joint sets are not read.
 
 ### Generate Lightmap UVs
 

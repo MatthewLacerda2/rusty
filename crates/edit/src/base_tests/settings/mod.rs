@@ -38,7 +38,7 @@ fn an_untouched_sky_stays_out_of_the_file() {
 }
 
 #[test]
-fn an_ambient_light_overrides_the_sky_and_the_mode_saves() {
+fn an_ambient_light_overrides_the_sky_and_the_default_mode_is_not_written() {
     let mut scene = Scene::new();
     scene.ambient.mode = AmbientMode::Skybox;
     let id = scene.add_entity("Ambient".into());
@@ -52,7 +52,11 @@ fn an_ambient_light_overrides_the_sky_and_the_mode_saves() {
     assert_eq!((drawn.skybox, drawn.color), (None, Vec3::X));
     let json = serde_json::to_string(&to_scene_data(&scene)).unwrap();
     assert!(
-        json.contains("\"Skybox\"") && !json.contains("sky_sh"),
+        !json.contains("\"ambient\"") && !json.contains("sky_sh"),
         "{json}"
     );
+    let mut back = Scene::new();
+    back.ambient.mode = AmbientMode::Color;
+    apply_scene_data(&mut back, serde_json::from_str::<SceneData>(&json).unwrap());
+    assert_eq!(back.ambient.mode, AmbientMode::Skybox);
 }

@@ -153,7 +153,7 @@ fn surface(hit: Hit, record: u32, origin: vec3<f32>, d: vec3<f32>, width: f32) -
     let layers = map_layers(record);
     let uv = uvs.xy * m.uv_st.xy + m.uv_st.zw;
     let lod = map_lod(width, m.uv_st.xy);
-    var albedo = m.color_tint.rgb * hit_color(hit);
+    var albedo = m.color_tint.rgb * select(vec3<f32>(1.0), hit_color(hit), m.vertex_colors == 1u);
     if (layers.x != NO_LAYER && m.use_texture == 1u) {
         albedo *= textureSampleLevel(t_rays_maps, s_rays_repeat, uv, layers.x, lod).rgb;
     }

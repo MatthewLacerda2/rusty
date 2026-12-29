@@ -66,10 +66,8 @@ impl UnreadScene {
             }
             let mut baked = BakeMesh::of_entity(scene, id, &mesh, indices, Vec::new());
             let mirrored = scene.world.local_to_world(id).determinant() < 0.0;
-            let fades = mesh.vertices.iter().any(|v| v.color[3] != u8::MAX);
-            if fades && drawn.iter().any(|d| d.mode() != RenderMode::Opaque) {
-                baked.colors = mesh.vertices.iter().map(|v| v.color).collect();
-            }
+            let asking = drawn.iter().filter(|d| d.vertex_colors());
+            baked.colors = super::density::read_colors(&mesh, asking.map(Draw::mode));
             if (drawn.iter()).any(|d| d.mode() == RenderMode::Cutout || d.shaded) {
                 baked.uvs = mesh.vertices.iter().map(|v| v.tex_coords.into()).collect();
             }
@@ -98,7 +96,7 @@ impl UnreadScene {
         for (mesh, draws) in self.scene.meshes.iter_mut().zip(&self.draws) {
             let mut runs = runs_of(draws, maps);
             for run in &mut runs {
-                if matches!(&run.skin, Skin::Cut(cut) if !cut.opens(mesh)) {
+                if matches!(&run.skin, Skin::Cut(cut) if !cut.opens(mesh, run.vertex_colors)) {
                     run.skin = Skin::Solid;
                 }
             }
@@ -141,6 +139,10 @@ pub(super) struct Draw<M> {
 impl Draw<&MaterialAsset> {
     fn mode(&self) -> RenderMode {
         self.material.map(|m| m.render_mode).unwrap_or_default()
+    }
+
+    fn vertex_colors(&self) -> bool {
+        self.material.is_some_and(|m| m.vertex_colors)
     }
 
     fn owned(self) -> Draw<MaterialAsset> {
@@ -220,7 +222,7 @@ fn runs_of<M: Borrow<MaterialAsset>>(draws: &[Draw<M>], maps: MapReads<'_>) -> V
         match (last.occludes, run.occludes) {
             (false, solid) if covers => {
                 (last.occludes, last.albedo, last.skin) = (solid, run.albedo, run.skin);
-                last.unlit = run.unlit;
+                (last.unlit, last.vertex_colors) = (run.unlit, run.vertex_colors);
             }
             (true, true) if matches!(run.skin, Skin::Solid) => last.skin = Skin::Solid,
             _ => {}
@@ -285,6 +287,7 @@ fn surface(material: Option<&MaterialAsset>, maps: MapReads<'_>, unlit: bool) ->
     };
     BakeRun {
         albedo: (base * occlusion).clamp(Vec3::ZERO, Vec3::ONE),
+        vertex_colors: m.vertex_colors,
         emissive: emissive * m.emission_share(),
         unlit: unlit.then(|| Unlit {
             colour: base,
