@@ -5,15 +5,17 @@
 //! ```
 //! and downstream nodes read `brick` (the graph's `output`) or `brick.height` (its
 //! named output `height`). Inside the graph a node's value may be the placeholder
-//! `{ param = "age" }` ([`placeholder`]), which a parse reads at the param's default and
-//! a save writes back ([`TextureRecipe::bound`]).
+//! `{ param = "age" }` or `{ calc = "2 * age" }` ([`Placeholder`]), which a parse reads at
+//! the params' defaults and a save writes back ([`TextureRecipe::bound`]).
 
 mod bind;
+mod calc;
 mod expand;
 mod params;
 mod resolve;
 
 pub use bind::Bound;
+pub use calc::Placeholder;
 pub use expand::{expand, Expanded, Graphs};
 pub use params::{ParamDecl, ParamType};
 
@@ -59,14 +61,6 @@ impl Op for Instance {
     }
 }
 
-pub fn placeholder(value: &Value) -> Option<&str> {
-    let map = value.as_object()?;
-    match (map.len(), map.get("param")) {
-        (1, Some(Value::String(name))) => Some(name),
-        _ => None,
-    }
-}
-
 impl TextureRecipe {
     pub fn graph_paths(&self) -> Vec<(&str, &str)> {
         let mut paths: Vec<(&str, &str)> = Vec::new();
@@ -81,6 +75,8 @@ impl TextureRecipe {
     }
 }
 
+#[cfg(test)]
+mod calc_tests;
 #[cfg(test)]
 mod guard_tests;
 #[cfg(test)]

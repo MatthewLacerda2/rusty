@@ -41,6 +41,21 @@ struct Point {
 }
 
 impl Program {
+    /// Its value where it reads no pixel.
+    pub(super) fn constant(&self) -> f32 {
+        let at = Point {
+            u: 0.0,
+            v: 0.0,
+            index: 0,
+        };
+        let env = Env {
+            inputs: &[],
+            k: [Field::Const(0.0); 4],
+            size: Size::new(1, 1),
+        };
+        self.eval(&at, &env, &mut Vec::with_capacity(self.stack))
+    }
+
     fn eval(&self, at: &Point, env: &Env, values: &mut Vec<f32>) -> f32 {
         values.clear();
         for instr in &self.code {
