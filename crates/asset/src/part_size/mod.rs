@@ -135,5 +135,4 @@ fn root(parent: &mut [usize], mut i: usize) -> usize {
 }
 
 #[cfg(test)]
-#[path = "part_size_tests.rs"]
 mod tests;
