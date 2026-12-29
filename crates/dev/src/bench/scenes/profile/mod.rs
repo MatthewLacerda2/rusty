@@ -82,8 +82,7 @@ pub fn run(
         opts.frames,
         "perf",
     );
-    let expected = measured * f64::from(perf::HZ);
-    let refused = trust::refusal(&tally, expected);
+    let refused = trust::refusal(&tally, measured * f64::from(perf::HZ));
     let tables = tables_path(out_dir, scene);
     let folded = out_dir.join(format!("{scene}.folded"));
     let write = |path: &Path, text: String| {
@@ -103,8 +102,7 @@ pub fn run(
         head = format!("{head}\nwarning: {warning}");
     }
     head = format!("{head}\n{}", counts.summary(frames).trim_end());
-    let report = stacks.tables(&head) + &counts.table(&stacks);
-    write(&tables, report)?;
+    write(&tables, stacks.tables(&head) + &counts.table(&stacks))?;
     write(&folded, stacks.text())?;
     println!("{head}\n  {}", tables.display());
     Ok(tables)
