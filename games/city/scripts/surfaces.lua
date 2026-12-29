@@ -13,8 +13,8 @@ local function asphalt(seed)
     local maps = outputs("a", "a.normal", "a.roughness")
     maps.occlusion = "a.occlusion"
     return { resolution = RESOLUTION, seed = seed, outputs = maps, nodes = {
-        -- Worn, its tar patches repeat down the avenue.
-        { id = "a", op = "graph", path = LIBRARY .. "asphalt.graph.json", params = { wear = 0 } },
+        -- Worn, its tar patches repeat down the avenue. `tile_m` is the material's `world_size`.
+        { id = "a", op = "graph", path = LIBRARY .. "asphalt.graph.json", params = { wear = 0, tile_m = 2 } },
     } }
 end
 
@@ -85,12 +85,12 @@ end
 -- Metres one repeat covers, and the recipe.
 local KIT = {
     brick = { 1, function(seed)
-        return paled(seed, "brick_wall", { tint = "#9a9a9a", wear = 0.3 }, 0.55,
+        return paled(seed, "brick_wall", { tint = "#9a9a9a", wear = 0.3, tile_m = 1 }, 0.55,
             { occlusion = "g.occlusion" })
     end },
     stone = { 1.2, stone },
     metal = { 1, function(seed)
-        return paled(seed, "metal_painted_worn", { tint = "#b0b0b0", wear = 0.15 }, 0.75)
+        return paled(seed, "metal_painted_worn", { tint = "#b0b0b0", wear = 0.15, tile_m = 1 }, 0.75)
     end },
 }
 
