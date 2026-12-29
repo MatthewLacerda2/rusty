@@ -10,8 +10,10 @@ const EDGE: u32 = 16;
 /// The most a channel may be off, linear light.
 const NEAR: f32 = 1e-5;
 
-/// `(name, texel at t)`, `t` 0 to 1 across the level.
-const LEVELS: [(&str, fn(f32) -> Vec3); 6] = [
+/// At 0 to 1 across the level.
+type Texel = fn(f32) -> Vec3;
+
+const LEVELS: [(&str, Texel); 6] = [
     ("black", |_| Vec3::ZERO),
     ("one channel at the smallest half", |_| Vec3::X * TINIEST),
     ("a grey ramp", |t| Vec3::splat(1e-3 * t)),
