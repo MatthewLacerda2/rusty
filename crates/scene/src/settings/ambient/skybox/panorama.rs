@@ -16,7 +16,7 @@ use rusty_core::fs::freshness::Freshness;
 use rusty_core::fs::written::Stale;
 use rusty_core::project;
 
-/// Enough to switch between a few skies in the editor.
+/// Enough for the editor.
 const KEPT: usize = 4;
 
 type Key = (PathBuf, u64, TextureSettings);
@@ -115,27 +115,68 @@ fn radiance_in(memo: &Memo, path: &str) -> Option<Sh9> {
 }
 
 fn projected(memo: &Memo, path: &str) -> Option<(PathBuf, Option<Sh9>)> {
+    let key = key(path)?;
+    let mut kept = memo.projected.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, sh)) = kept.iter().find(|(k, _)| *k == key) {
+        return Some((key.0.clone(), *sh));
+    }
+    let sh = counted_decode(memo, &key);
+    let file = key.0.clone();
+    keep(&mut kept, key, sh);
+    Some((file, sh))
+}
+
+/// Decodes unlocked: the frame thread waits on neither.
+pub(crate) fn prepare(path: &str) {
+    with_memo(|memo| prepare_in(memo, path));
+}
+
+fn prepare_in(memo: &Memo, path: &str) {
+    let Some(key) = key(path) else {
+        return;
+    };
+    let lock = || memo.projected.lock().unwrap_or_else(|e| e.into_inner());
+    if lock().iter().any(|(k, _)| *k == key) {
+        return;
+    }
+    let sh = counted_decode(memo, &key);
+    keep(&mut lock(), key, sh);
+}
+
+fn key(path: &str) -> Option<Key> {
     let file = MapRef::from(path).file()?;
     let Seen::Read(digest) = source_digest(&file) else {
         return None;
     };
     let settings = rusty_asset::sidecar::texture(&file);
-    let key = (file, digest, settings);
-    let mut kept = memo.projected.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((_, sh)) = kept.iter().find(|(k, _)| *k == key) {
-        return Some((key.0.clone(), *sh));
-    }
-    #[cfg(test)]
-    memo.decodes
-        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let sh = decode(&key.0, &settings);
+    Some((file, digest, settings))
+}
+
+fn keep(kept: &mut Vec<(Key, Option<Sh9>)>, key: Key, sh: Option<Sh9>) {
     kept.retain(|((f, _, _), _)| *f != key.0);
     if kept.len() == KEPT {
         kept.remove(0);
     }
-    let file = key.0.clone();
     kept.push((key, sh));
-    Some((file, sh))
+}
+
+#[cfg_attr(not(test), allow(unused_variables))]
+fn counted_decode(memo: &Memo, key: &Key) -> Option<Sh9> {
+    #[cfg(test)]
+    memo.decodes
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    decode(&key.0, &key.2)
+}
+
+/// Test hook.
+pub(crate) fn is_projected(path: &str) -> bool {
+    let Some(key) = key(path) else {
+        return false;
+    };
+    with_memo(|memo| {
+        let kept = memo.projected.lock().unwrap_or_else(|e| e.into_inner());
+        kept.iter().any(|(k, _)| *k == key)
+    })
 }
 
 fn decode(file: &Path, settings: &TextureSettings) -> Option<Sh9> {
@@ -153,7 +194,7 @@ pub(super) fn decodes() -> usize {
     with_memo(|memo| memo.decodes.load(std::sync::atomic::Ordering::Relaxed))
 }
 
-/// Rows kept at most: L2 needs far fewer, and a block sums cheaply where per-texel bases would not.
+/// L2 needs far fewer rows, and summing blocks is cheap.
 const ROWS: u32 = 128;
 
 pub(super) fn project(w: u32, h: u32, rgba: &[u8]) -> Sh9 {

@@ -92,6 +92,22 @@ impl DrawnAmbient {
     }
 }
 
+impl crate::SceneData {
+    /// Projects the panorama `drawn_ambient` will ask for, on a load's worker thread, so the
+    /// new scene's first frame decodes no image.
+    pub fn prepare_sky_ambient(&self) {
+        if self.ambient.mode == AmbientMode::Skybox && !self.skybox_path.is_empty() {
+            skybox::prepare(&self.skybox_path);
+        }
+    }
+}
+
+/// Test hook: whether the panorama at `path` is already projected.
+#[doc(hidden)]
+pub fn sky_is_projected(path: &str) -> bool {
+    skybox::is_projected(path)
+}
+
 impl Scene {
     /// Test hook: flat light, `Color` at intensity 0.55, what renderer tests are measured under.
     #[doc(hidden)]

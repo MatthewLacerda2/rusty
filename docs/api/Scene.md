@@ -342,7 +342,8 @@ namespaces hand out ids, not objects, so Unity's `AsyncOperation` is polled thro
 - **The GPU warm-up:** before a windowed host reports the operation ready, the
   renderer makes what the prepared scene draws with, while the current scene still
   draws: each mesh's buffers, every material map, the textures of its UI images,
-  particles, trails and lines, the sky's panorama, the lightmap pages, its materials'
+  particles, trails and lines, the sky's panorama (and, on the load's own thread, the
+  ambient light `Skybox` mode takes from it), the lightmap pages, its materials'
   custom shaders and bind groups, the targets of its active texture cameras
   (`target_texture`), the shadow maps its lights may cast into
   (`Light.md`, *Shadow memory*), and room for its records in the renderer's tables. Image files are
