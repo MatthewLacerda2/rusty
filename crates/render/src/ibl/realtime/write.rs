@@ -110,16 +110,19 @@ pub(super) fn encode(
             if !tasks.contains(&((6 * level + face) as usize)) {
                 continue;
             }
-            if size < 4 && face == 0 {
-                let block = pad_layers(&bc6h.pad, first);
-                let views = (&mip_view(texture, mip), &block);
-                scratch.passes.pad((gpu.0, encoder, timer), views);
+            let (edge, at) = (across * 4, Some(at as u32));
+            if face == 0 {
+                let blocks = match size < 4 {
+                    true => pad_layers(&bc6h.pad, first),
+                    false => mip_view(&bc6h.whole, level),
+                };
+                let views = (&mip_view(texture, mip), &blocks);
+                (scratch.passes).blocks((gpu.0, encoder, timer), views, edge);
             }
             let view = match size < 4 {
                 true => face_view(&bc6h.pad, 0, first + face),
-                false => face_view(texture, mip, face),
+                false => face_view(&bc6h.whole, level, face),
             };
-            let (edge, at) = (across * 4, Some(at as u32));
             (bc6h.compressor).add_compression_task(BC6H, &view, edge, edge, &bc6h.blocks, None, at);
         }
         small += u32::from(size < 4);
@@ -184,20 +187,24 @@ fn copy_blocks(
 fn bc6h_parts((device, queue): Gpu, size: u32) -> Bc6h {
     let levels = mip_count(size);
     let small = (0..levels).filter(|&l| (size >> l).max(1) < 4).count() as u32;
-    let pad = device.counted_texture(&wgpu::TextureDescriptor {
-        label: Some("Realtime Probe Pad"),
-        size: wgpu::Extent3d {
-            width: 4,
-            height: 4,
-            depth_or_array_layers: 6 * small.max(1),
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba16Float,
-        usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-    });
+    let source = |edge: u32, layers: u32, mips: u32| {
+        device.counted_texture(&wgpu::TextureDescriptor {
+            label: Some("Realtime Probe BC6H Source"),
+            size: wgpu::Extent3d {
+                width: edge,
+                height: edge,
+                depth_or_array_layers: layers,
+            },
+            mip_level_count: mips,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba16Float,
+            usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+    };
+    let whole = source(size.max(4), 6, (levels - small).max(1));
+    let pad = source(4, 6 * small.max(1), 1);
     let bytes: u64 = (0..levels)
         .map(|l| u64::from((size >> l).max(1).div_ceil(4).pow(2) * BLOCK * 6))
         .sum();
@@ -210,6 +217,7 @@ fn bc6h_parts((device, queue): Gpu, size: u32) -> Bc6h {
     let compressor = GpuBlockCompressor::new(device.clone(), queue.clone());
     Bc6h {
         compressor,
+        whole,
         pad,
         blocks,
     }
