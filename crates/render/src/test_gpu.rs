@@ -34,6 +34,15 @@ pub(crate) fn black_sky(scene: &mut rusty_scene::Scene) {
     scene.skybox_path = path.to_string_lossy().into_owned();
 }
 
+/// An `.exr` holding 50 everywhere.
+#[cfg(test)]
+pub(crate) fn hdr_map() -> String {
+    let img = image::Rgb32FImage::from_pixel(8, 8, image::Rgb([50.0; 3]));
+    let path = rusty_test_support::temp::dir().join("rusty_hdr_map.exr");
+    img.save(&path).unwrap();
+    path.to_string_lossy().into_owned()
+}
+
 /// Gives `id` a mesh of its own, its vertices coloured: the primitives' ids are shared.
 #[cfg(test)]
 pub(crate) fn paint(

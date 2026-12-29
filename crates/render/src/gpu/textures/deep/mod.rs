@@ -22,18 +22,16 @@ pub(crate) fn wanted(import: &TextureSettings, img: &DynamicImage, kind: Texture
 /// A normal slot never takes an 8-bit upload of a 16-bit normal map: it gets its own copy.
 pub(crate) fn serves(tex: &GpuTexture, kind: TextureKind) -> bool {
     if tex.deep_normal {
-        return is_signed(tex) == (kind == TextureKind::Normal);
+        return tex.signed_normal == (kind == TextureKind::Normal);
     }
     super::compressed::reads_as(tex.texture.format(), kind)
 }
 
-/// Not an HDR image's half floats.
-pub(crate) fn is_signed(tex: &GpuTexture) -> bool {
-    tex.deep_normal && tex.texture.format() == DEEP_FORMAT
-}
-
-pub(super) fn radiant(import: &TextureSettings, img: &DynamicImage) -> bool {
-    import.texture_type == TextureType::Default && is_hdr(img.color())
+pub(crate) fn holds_radiance(tex: &GpuTexture) -> bool {
+    match tex.texture.format() {
+        wgpu::TextureFormat::Bc6hRgbUfloat => true,
+        format => format == DEEP_FORMAT && !tex.signed_normal,
+    }
 }
 
 /// One channel as uploaded: x, y and z signed (`v * 2 - 1`), where half floats are
@@ -51,9 +49,18 @@ pub(super) fn signed_texels(image: &ImageBuffer<Rgba<u16>, Vec<u16>>) -> Vec<u8>
         .collect()
 }
 
-pub(super) fn radiance_texels(image: &DynamicImage) -> Vec<u8> {
+/// Never bytes: a colour slot reads those through the sRGB curve.
+pub(super) fn linear_texels(import: &TextureSettings, image: &DynamicImage) -> Option<Vec<u8>> {
+    if !is_hdr(image.color()) {
+        return None;
+    }
+    let top = match import.texture_type {
+        TextureType::Default => f32::MAX,
+        TextureType::NormalMap | TextureType::SingleChannel => 1.0,
+    };
     let texels = image.to_rgba32f().into_raw().into_iter();
-    texels.flat_map(|v| f32_to_f16(v).to_le_bytes()).collect()
+    let halves = texels.flat_map(|v| f32_to_f16(v.min(top)).to_le_bytes());
+    Some(halves.collect())
 }
 
 pub(super) fn upload(

@@ -72,7 +72,38 @@ fn gpu_a_float_normal_map_reaches_its_slot_signed() {
     let map = MapRef::from(path.as_str());
     let texture = renderer.load_texture_as(&map, TextureKind::Normal);
     assert_eq!(texture.texture.format(), DEEP_FORMAT);
-    assert!(super::deep::is_signed(&texture));
+    assert!(texture.signed_normal);
+}
+
+/// Halved by the factor: 0.25 is sRGB byte 137, and 4, clamped at 1 as in 8 bits, 188. The mask
+/// slot comes second, so it reads the colour slot's copy.
+#[test]
+fn gpu_a_float_data_map_in_a_colour_slot_draws_its_linear_value() {
+    let Some(mut renderer) = crate::test_gpu::headless_or_skip(16, 16) else {
+        return;
+    };
+    for texture_type in [TextureType::SingleChannel, TextureType::NormalMap] {
+        let name = texture_type.name();
+        let path = flat(&format!("hdr_{name}_colour"), [0.5, 0.5, 4.0]);
+        let settings = TextureSettings {
+            texture_type,
+            ..Default::default()
+        };
+        set_texture(Path::new(&path), settings).unwrap();
+        let mut scene = emissive_scene(&path);
+        scene.materials.get_mut("glow").unwrap().emissive = [0.5; 3];
+        let drawn = centre(&mut renderer, &scene);
+        let off = [137u8, 137, 188].iter().zip(&drawn);
+        let off = off.map(|(a, b)| a.abs_diff(*b)).max().unwrap();
+        assert!(off <= 4, "{name}: {drawn:?}");
+        let map = MapRef::from(path.as_str());
+        let mask = renderer.load_texture_as(&map, TextureKind::Mask);
+        assert_eq!(mask.texture.format(), DEEP_FORMAT, "{name}: no curve");
+        assert!(!mask.signed_normal, "{name}");
+        let normal = renderer.load_texture_as(&map, TextureKind::Normal);
+        let signed = texture_type == TextureType::NormalMap;
+        assert_eq!(normal.signed_normal, signed, "{name}");
+    }
 }
 
 /// The factor scales the map back under 1: a map clamped at 1 would draw eight times darker.

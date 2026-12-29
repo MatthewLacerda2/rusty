@@ -458,13 +458,16 @@ float's largest, infinity included) becomes 65504; alpha is dropped. Every textu
 slot takes one, an emissive map at its full range (`Material.SetEmissiveMap`), and it
 is imported, sized by `maxSize`, streamed and shipped like any other image. As a
 `"NormalMap"` it is kept as half floats like a 16-bit one, its values read as 0–1;
-as a `"SingleChannel"` map, and in a decal or a `GrassRenderer`'s maps, it is read at 8 bits, clamped at 1.
+as a `"SingleChannel"` map, and in a decal or a `GrassRenderer`'s maps, it is read at 8 bits, clamped at 1
+(a `"SingleChannel"` or `"NormalMap"` one that no block format fits, in a colour slot say, as half floats clamped at 1).
+While a static material wears one, the maps that traced rays read (SSR's `"Mixed"`, the surface cache) take twice the memory.
 A lightmap bake lights with the map's unclamped average. An `.exr` needs R, G and B channels
 (one holding a single grey channel is refused), and DWAA/DWAB compression is not read.
 A file whose decoded floats pass 512 MB (twelve bytes a texel, sixteen with alpha: a
 16384×8192 panorama does) is refused. A file refused or damaged is named in the console,
 listed in `Assets.Refresh`'s `failed`, and draws as a missing texture does. As a skybox,
-one is not supported yet: the sky still reads its image as 8-bit values.
+one is drawn, and reflected, at its unclamped values, but the `"Skybox"` ambient taken from it
+still reads the image as 8-bit values, clamped at 1, so the sky lights a scene dimmer than it looks.
 
 `SetTextureImportSettings` changes only the keys it is given, writes the sidecar (a
 file with none gets one), and the texture is re-uploaded with the new settings on the

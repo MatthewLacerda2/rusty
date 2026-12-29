@@ -5,7 +5,7 @@ use super::map_slots::{
     all_bindings, map_kind, map_sampler_binding, material_texture_paths, MAP_SLOTS,
 };
 use crate::gpu::material_cache::{MapPaths, ParamOwner, MATERIAL_MAPS, MATERIAL_TEXTURES};
-use crate::gpu::textures::deep::{is_signed, SIGNED_NORMAL_MAP};
+use crate::gpu::textures::deep::SIGNED_NORMAL_MAP;
 use crate::gpu::textures::TextureKind;
 use crate::{GpuTexture, MaterialData, Renderer};
 use rusty_asset::MapRef;
@@ -109,7 +109,7 @@ impl Renderer {
         let normal = m.normal_map.as_ref();
         let bound = normal.and_then(|p| self.texture_for(p, TextureKind::Normal));
         match bound.as_deref() {
-            Some(t) if is_signed(t) => record.use_normal_map = SIGNED_NORMAL_MAP,
+            Some(t) if t.signed_normal => record.use_normal_map = SIGNED_NORMAL_MAP,
             Some(GpuTexture {
                 normal_variance: Some(table),
                 ..

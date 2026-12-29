@@ -46,7 +46,7 @@ impl Passes {
     }
 
     pub(crate) fn lazy_pipelines(&self) -> Vec<&LazyPipeline> {
-        let mut all = vec![self.ray_shade.lazy_pipeline()];
+        let mut all: Vec<_> = self.ray_shade.lazy_pipelines().iter().collect();
         all.extend(self.bloom.lazy_pipelines());
         all.extend(self.depth_of_field.lazy_pipelines());
         all.extend(self.lens_flare.lazy_pipelines());

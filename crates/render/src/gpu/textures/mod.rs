@@ -45,6 +45,7 @@ pub struct GpuTexture {
     pub single_channel: bool,
     pub normal_variance: Option<VarianceTable>,
     pub deep_normal: bool,
+    pub signed_normal: bool,
     /// Set when the texture may stream: which of its levels are resident.
     pub mips: Option<streaming::Mips>,
     /// New per upload, kept by a streamed re-make: what its texels are.
@@ -134,6 +135,7 @@ impl Renderer {
             single_channel: false,
             normal_variance: None,
             deep_normal: false,
+            signed_normal: false,
             mips: None,
             content: Rc::new(()),
         }
