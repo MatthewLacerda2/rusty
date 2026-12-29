@@ -54,12 +54,8 @@ fn gpu_a_float_image_serves_every_slot_as_bc6h_and_as_half_floats() {
         assert_ne!(record.use_normal_map, SIGNED_NORMAL_MAP, "not a signed one");
     }
     let root = Path::new(&raw).parent().unwrap();
-    let uncached = renderer.uncached_textures(root).count;
-    assert_eq!(
-        uncached,
-        u64::from(packed != DEEP_FORMAT) as _,
-        "the raw one"
-    );
+    let uncached = renderer.uncached_textures(root).count == 1;
+    assert_eq!(uncached, packed != DEEP_FORMAT, "the raw one");
 }
 
 #[test]

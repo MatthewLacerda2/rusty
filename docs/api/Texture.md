@@ -948,9 +948,10 @@ imported model, an earlier bake, a hand-made mask or logo
   folder named `engine/` is unreachable from a recipe.
 - `encoding = "srgb"` (the default, a colour image) decodes RGB from sRGB to linear;
   `"linear"` (a mask, a height, a normal map) reads every channel as stored. Alpha is
-  always as stored. 16-bit files keep their precision. png, jpeg and tga are read.
-  The format comes from the file's extension; a `path` whose extension names no
-  image format is read by its content instead, which finds a png or a jpeg but not
+  always as stored. 16-bit files keep their precision. A float
+  file (`.hdr`, `.exr`) is linear light, read as stored under either encoding: values
+  above 1 are kept, one that is not a number or is negative reads 0, and one above 65504 reads 65504. The format comes from the file's extension; a `path` whose extension names no
+  image format is read by its content instead, which finds any other format but not
   a tga (a tga has no signature to go by).
 - The file is resampled **bilinearly, wrapped**, to the recipe's `resolution` (or
   `size`, each axis on its own), so the recipe stays resolution-independent. A file
@@ -958,7 +959,7 @@ imported model, an earlier bake, a hand-made mask or logo
 - Its **tiling is the file's own**: a photo that doesn't tile keeps its seam (the
   wrap joins its right edge to its left). Every other op still wraps, so a seamless
   source stays seamless through the graph.
-- Any format the importer reads: png, jpeg, tga.
+- Any format the importer reads: png, jpeg, tga, hdr, exr.
 - A file that can't be read or decoded is an **error** naming the node and the path,
   never a black canvas: a missing one before anything runs, one that doesn't decode
   when its node runs. Every verb reads the files when it runs (`Texture.Bake`,

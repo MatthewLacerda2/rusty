@@ -62,7 +62,7 @@ fn a_texel_at_1000_keeps_its_value_from_every_float_format() {
         assert_eq!((made.format, made.levels.len()), (BlockFormat::Bc6h, 7));
         let top = level(&made, 0);
         let sun = top[10 * 64 + 21];
-        assert!((sun - 1000.0).abs().max_element() < 40.0, "{name}: {sun}");
+        assert!((sun - 1000.0).abs().max_element() < 20.0, "{name}: {sun}");
         let sky = top[2 * 64 + 40];
         assert!(
             (sky - Vec3::new(0.25, 0.5, 0.0625)).abs().max_element() < 0.02,

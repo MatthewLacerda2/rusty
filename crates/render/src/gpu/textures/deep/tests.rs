@@ -2,8 +2,7 @@ use std::path::Path;
 
 use image::{DynamicImage, ImageBuffer, Rgba};
 
-use super::{stored, wanted, DEEP_FORMAT, SIGNED_NORMAL_MAP};
-use crate::gpu::textures::compressed::reads_as;
+use super::{serves, stored, wanted, DEEP_FORMAT, SIGNED_NORMAL_MAP};
 use crate::gpu::textures::freshness_tests::temp_png;
 use crate::gpu::textures::TextureKind;
 use crate::readback::read_texture_bytes;
