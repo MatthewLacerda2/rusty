@@ -206,12 +206,6 @@ mod deep_tests;
 #[cfg(test)]
 mod extracted_tests;
 #[cfg(test)]
-mod hdr_damaged_tests;
-#[cfg(test)]
-mod hdr_file_tests;
-#[cfg(test)]
-mod hdr_tests;
-#[cfg(test)]
 mod load_tests;
 #[cfg(test)]
 mod orphans_tests;

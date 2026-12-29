@@ -2,9 +2,9 @@
 
 use image::Rgb32FImage;
 
-use super::hdr_tests::{blocks, level, panorama, save, FILES};
-use super::*;
+use super::tests::{blocks, level, panorama, save, FILES};
 use crate::sidecar::set_texture;
+use crate::texture_import::*;
 
 #[test]
 fn a_float_file_takes_its_types_format_and_a_colour_ignores_srgb() {

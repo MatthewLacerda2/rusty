@@ -97,3 +97,10 @@ pub(super) fn encode(
         working = half(&working);
     }
 }
+
+#[cfg(test)]
+mod damaged_tests;
+#[cfg(test)]
+mod settings_tests;
+#[cfg(test)]
+mod tests;

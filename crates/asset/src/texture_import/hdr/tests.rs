@@ -6,9 +6,9 @@ use exr::prelude::{f16, write_rgb_file};
 use glam::Vec3;
 use image::{ColorType, Rgb32FImage};
 
-use super::*;
 use crate::lightmap_page::bc6h_rect_texels;
 use crate::sidecar::set_texture;
+use crate::texture_import::*;
 
 pub(super) const FILES: [&str; 3] = ["sky.hdr", "sky_full.exr", "sky_half.exr"];
 

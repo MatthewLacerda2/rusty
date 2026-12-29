@@ -2,8 +2,8 @@
 
 use image::Rgb32FImage;
 
-use super::hdr_tests::{blocks, level, panorama, save, FILES};
-use super::*;
+use super::tests::{blocks, level, panorama, save, FILES};
+use crate::texture_import::*;
 
 #[test]
 fn a_texel_no_half_float_holds_is_cleaned() {
