@@ -11,6 +11,7 @@ use crate::passes::shadows::{
 };
 use crate::render_texture::is_render_texture;
 use crate::{MeshId, Renderer, SmallLimits};
+use rusty_asset::mesh_data::UvSpan;
 use rusty_components::{MaterialAsset, MaterialComponent, RenderFace, ShadowCasting};
 use rusty_scene::Scene;
 
@@ -25,6 +26,8 @@ pub(crate) struct SlotDraw {
     pub face: RenderFace,
     pub settles: bool,
     pub clip: Option<CasterClip>,
+    pub uv_span: UvSpan,
+    pub uv_metres: [f32; 2],
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -158,9 +161,13 @@ impl Renderer {
                 color: mesh.ray_mesh_color,
             }),
         };
+        let mut gpu = self.gpu_meshes.get_mut(&mesh_id);
+        let spans: Vec<UvSpan> = (runs.iter())
+            .filter_map(|(_, run)| Some(gpu.as_mut()?.uv_span(&mesh, run.clone())))
+            .collect();
         drop(mesh);
-        for run in runs {
-            self.push_slot(scene, id, run, &mut object);
+        for (run, span) in runs.into_iter().zip(spans) {
+            self.push_slot(scene, id, (run, span), &mut object);
         }
         object.shadow_runs = shadow_runs(&object.slots);
         self.pose_object(scene, id, &mut object);
@@ -171,7 +178,7 @@ impl Renderer {
         &mut self,
         scene: &Scene,
         id: u32,
-        (slot, indices): (usize, std::ops::Range<u32>),
+        ((slot, indices), uv_span): ((usize, std::ops::Range<u32>), UvSpan),
         object: &mut RenderObject,
     ) {
         let entry = scene.material_entry_at(id, slot);
@@ -191,6 +198,8 @@ impl Renderer {
             face: material.map_or(RenderFace::Front, |m: &MaterialAsset| m.render_face),
             settles: transparent && !animated && !key.traits.writes_motion,
             clip,
+            uv_span,
+            uv_metres: [0.0; 2],
         });
     }
 
@@ -245,6 +254,7 @@ impl Renderer {
         self.retained.objects.write(object.slot, data);
         for slot in &mut object.slots {
             slot.key.facing = Facing::of(model, slot.face);
+            slot.uv_metres = slot.uv_span.metres(model);
         }
     }
 }

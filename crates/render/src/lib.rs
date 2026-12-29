@@ -72,6 +72,7 @@ pub struct GpuMesh {
     pub skin_bounds: SkinBounds,
     pub revision: MeshRevision,
     pub(crate) clusters: Option<crate::passes::hiz::clusters::GpuClusters>,
+    pub(crate) uv_spans: Vec<(std::ops::Range<u32>, rusty_asset::mesh_data::UvSpan)>,
 }
 
 pub struct Renderer {

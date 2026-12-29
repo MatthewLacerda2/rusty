@@ -87,6 +87,7 @@ pub(in crate::scene) fn tree_equals_walk(r: &Renderer, scene: &Scene) -> Result<
                 lod: &lod,
                 frustum: &frustum,
                 small: r.small_object_cull(&cam),
+                near: None,
                 occlusion: r.occlusion_eye(&cam),
             };
             let tree = culled(r, scene, &view);
@@ -145,6 +146,7 @@ fn gpu_a_static_prop_moved_out_of_view_or_hidden_by_its_lod_is_culled_as_the_wal
         lod: &lod,
         frustum: &frustum,
         small: r.small_object_cull(&cam),
+        near: None,
         occlusion: None,
     };
     let (kept, culls) = culled(&r, &scene, &view);

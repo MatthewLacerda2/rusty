@@ -27,6 +27,7 @@ pub(super) struct Row {
     pub slot: u32,
     pub layer: u8,
     small: SmallLimits,
+    local: (Vec3, Vec3),
     /// Its longest local side, scaled.
     size: f32,
     /// Into [`Statics::draws`].
@@ -63,8 +64,8 @@ pub(crate) struct Statics {
     /// By object slot: its row, or `NONE`.
     row_of: Vec<u32>,
     poses: Arc<Poses>,
-    /// Batches, one per material slot of a row.
-    draws: Vec<u32>,
+    /// Batch and `uv_metres`, by row and slot.
+    draws: Vec<(u32, [f32; 2])>,
     /// With how many rows name each.
     batches: Vec<(BatchKey, u32)>,
     /// Changed since the build.
@@ -125,7 +126,7 @@ impl Statics {
                 };
                 last = Some((slot.key, batch));
                 self.batches[batch as usize].1 += 1;
-                self.draws.push(batch);
+                self.draws.push((batch, slot.uv_metres));
             }
             let at = o.slot as usize;
             if self.row_of.len() <= at {
@@ -138,6 +139,7 @@ impl Statics {
                 slot: o.slot,
                 layer: o.layer,
                 small: o.small,
+                local: o.local_aabb,
                 size: (max - min).max_element() * max_scale(o.world),
                 draws: first..self.draws.len() as u32,
             });
@@ -157,6 +159,8 @@ impl Statics {
 mod causes_gpu_tests;
 #[cfg(test)]
 mod inputs_gpu_tests;
+#[cfg(test)]
+mod needs_gpu_tests;
 #[cfg(test)]
 mod order_gpu_tests;
 #[cfg(test)]

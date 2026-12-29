@@ -1,8 +1,10 @@
 //! Unity's mip streaming: textures keep their levels until the budget is short.
 
 mod list;
+mod near;
 mod plan;
 mod reads;
+mod repeat;
 mod shrink;
 mod sight;
 
@@ -14,6 +16,7 @@ use std::rc::Rc;
 use super::compressed::level_bytes;
 use super::TextureKind;
 use crate::{GpuTexture, Renderer};
+pub(crate) use near::{NearView, Worn};
 pub use reads::StreamCounts;
 use rusty_asset::MapRef;
 use rusty_scene::revision::Revision;
@@ -64,10 +67,10 @@ impl Mips {
 pub(crate) struct MipStreaming {
     /// Headless only when asked: a golden never depends on read timing.
     pub(crate) allowed: bool,
-    /// Per material group: the largest share of the view's height it covered.
-    seen: Vec<f32>,
+    /// Per material group.
+    seen: Vec<repeat::Repeat>,
     /// The last frame's `seen`, with the view's height and the groups' maps it stood for.
-    noted: (Vec<f32>, Option<(f32, Revision)>),
+    noted: (Vec<repeat::Repeat>, Option<(f32, Revision)>),
     sights: sight::Sights,
     list: list::List,
     /// The uploads' and the fallbacks' bytes, at those revisions.
@@ -95,11 +98,11 @@ impl MipStreaming {
         }
     }
 
-    pub(crate) fn see(&mut self, group: usize, share: f32) {
+    fn see(&mut self, group: usize, repeat: repeat::Repeat) {
         if self.seen.len() <= group {
-            self.seen.resize(group + 1, 0.0);
+            self.seen.resize(group + 1, repeat::Repeat::default());
         }
-        self.seen[group] = self.seen[group].max(share);
+        self.seen[group].widen(repeat);
     }
 
     #[cfg(test)]
@@ -273,3 +276,6 @@ mod restore_gpu_tests;
 
 #[cfg(test)]
 mod upscale_gpu_tests;
+
+#[cfg(test)]
+mod tiled_gpu_tests;

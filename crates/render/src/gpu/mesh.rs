@@ -1,3 +1,4 @@
+use rusty_asset::mesh_data::UvSpan;
 use rusty_components::mesh::Vertex;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -59,5 +60,19 @@ impl crate::GpuMesh {
     ) -> Vec<(usize, std::ops::Range<u32>)> {
         let runs = rusty_components::mesh::clip_runs(mesh.index_ranges(), self.num_indices);
         rusty_components::mesh::material_runs(runs, material.map(|m| m.materials.len()))
+    }
+
+    pub(crate) fn uv_span(
+        &mut self,
+        mesh: &rusty_scene::MeshComponent,
+        run: std::ops::Range<u32>,
+    ) -> UvSpan {
+        if let Some((_, span)) = self.uv_spans.iter().find(|(of, _)| *of == run) {
+            return *span;
+        }
+        let indices = mesh.indices.get(run.start as usize..run.end as usize);
+        let span = UvSpan::of(&mesh.vertices, indices.unwrap_or_default());
+        self.uv_spans.push((run, span));
+        span
     }
 }

@@ -101,6 +101,7 @@ impl Renderer {
                 existing.skin_bounds = skin_bounds;
                 existing.revision = revision;
                 existing.clusters = None;
+                existing.uv_spans.clear();
                 queue.counted_write_buffer(&existing.vertex_buffer, 0, v_bytes);
                 queue.counted_write_buffer(&existing.index_buffer, 0, i_bytes);
                 return;
@@ -133,6 +134,7 @@ impl Renderer {
                 skin_bounds,
                 revision,
                 clusters: None,
+                uv_spans: Vec::new(),
             },
         );
     }

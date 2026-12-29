@@ -1,3 +1,4 @@
+use crate::gpu::textures::streaming::NearView;
 use crate::lod::LodSelection;
 use crate::{Frustum, Renderer, SmallObjectCull};
 
@@ -15,6 +16,8 @@ pub(crate) struct ViewCull<'a> {
     pub lod: &'a LodSelection,
     pub frustum: &'a Frustum,
     pub small: SmallObjectCull,
+    /// `None` where no texture streams.
+    pub near: Option<NearView>,
     pub occlusion: Option<glam::Vec3>,
 }
 

@@ -1389,13 +1389,30 @@ A texture a material draws is not always resident whole: with the running qualit
 preset's `texture_streaming` on (every seeded preset), the textures share the preset's
 budget by what each one's largest use on screen needs, Unity's *Mipmap Streaming*. As in
 Unity, a texture keeps the levels it has until the budget is short. Each frame the
-renderer measures every visible object's on-screen height (the camera's frustum and size
-cull, no GPU feedback), in the pixels its texture is sampled at: a texture needs the
-levels that height shows, plus one, and one drawn with fewer grows back to them. Under
-TAA the materials sample with a mip bias, which the need follows:
-upscaling from a lower render scale samples at the output's levels, and the camera's
-`taa_mip_bias` adds its own (−1 keeps one level more, +1 one fewer). A 1024² map on an object
-40 pixels tall needs the 128² level and below.
+renderer measures how many pixels **one repeat** of the texture covers on every visible
+object (no GPU feedback): a texture needs the levels that size shows, and one drawn with
+fewer grows back to them. A 1024² map whose repeat covers 40 pixels needs the 64² level
+and below, whether the wall that wears it is one repeat tall or twenty, so tiling a wall is
+what makes its texture cheap. Under TAA the materials sample with a mip bias, which the
+need follows: upscaling from a lower render scale samples at the output's levels, and the
+camera's `taa_mip_bias` adds its own (−1 keeps one level more, +1 one fewer).
+
+A level the nearest visible part of a surface can show is not given up for the measure
+being rough, so where it is unsure it keeps more, commonly one level:
+
+- **The size of a repeat** is the mesh's UV density, measured once when it is loaded, times
+  the object's scale, over the material's `tiling` (read each frame, so a script may move
+  it). A mesh, or one material's part of it, that mixes densities is judged by its largest
+  repeat. A face whose UVs all sit on one point or one line of the texture (a palette swatch)
+  keeps every level. Under `Triplanar` a repeat is `world_size` metres over the tiling, times
+  what a slope stretches it before another projection takes over: four times at the default
+  `blend_sharpness`, less at a higher one. Under `Planar` it is sixteen times, since the
+  sides of what wears it stretch without end. A detail map goes by its own tiling.
+- **Where it is seen** is the object's nearest part: a wall that runs past the camera is
+  judged by the metre beside it, and a mesh the camera stands inside keeps every level
+  close up. One mesh for a whole level is always that near: split it, as for culling.
+- **A material with a `shader` of its own** may stretch a texture as it likes, so its
+  textures keep at least what one repeat over the whole object needs.
 
 When there is no room, the textures farthest from needing their top levels lose them
 first: those not drawn lately, a level each in turn, then those whose levels most outsize
