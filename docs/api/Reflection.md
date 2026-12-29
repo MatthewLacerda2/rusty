@@ -215,6 +215,8 @@ lights, lightmaps and the other probes as the frame placed them (Unity's one ref
 bounce), through the probe's clip planes and its `shadows`, at its `resolution` (or the
 scene's), in HDR with no grade or tonemap. It never sees a camera's post effects or view
 mode. It culls nothing (neither the baked occlusion nor the depth cull applies to it).
+On a GPU that stores cubes in BC6H, a colour channel under 2^-14 (0.00006 of linear light)
+is stored as 0 or 2^-14, whichever is nearer.
 
 **When it renders**, by its `refreshMode`, Unity's:
 - `"OnAwake"` renders once when the probe's scene loads, when Play starts or stops, when
@@ -312,5 +314,5 @@ it) does it lose that cube, whose file belongs to the new index.
 
 **Memory.** A realtime probe holds two cubes of the resident budget (the one shown and
 the one being written, or one where only one fits), and the first one allocates a capture
-target of about 1.6 MiB at 128 texels, freed when the last realtime probe goes (`Debug.Stats().reflection_bytes`
+target of about 2.6 MiB at 128 texels, freed when the last realtime probe goes (`Debug.Stats().reflection_bytes`
 counts both).
