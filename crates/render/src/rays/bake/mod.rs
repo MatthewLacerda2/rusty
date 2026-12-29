@@ -157,7 +157,7 @@ fn corners(scene: &BakeScene, soup: &[rusty_lighting::lightmap::Tri]) -> Vec<[Co
             let at = mesh.indices[(t.first + k) as usize] as usize;
             Corner {
                 normal: mesh.normals[at].to_array(),
-                color: u32::from_le_bytes(mesh.color_at(at)),
+                color: u32::from_le_bytes(mesh.corner_color(t.first, k)),
             }
         })
     };

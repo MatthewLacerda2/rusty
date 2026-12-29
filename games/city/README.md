@@ -36,7 +36,8 @@ not one hull), whichever a file has. The two `storefront_left` and
 ## Surfaces
 
 The kit ships no textures: each Nolan material is shared by every building, under one of these
-(`scripts/kit.lua`, `SURFACE`). The vertex colour is the paint, and a texture multiplies it.
+(`scripts/kit.lua`, `SURFACE`). The vertex colour is the paint, which each surface asks for
+(`vertex_colors`), and a texture multiplies it.
 
 | Surface | Nolan materials (`CityGen_*`) | Texture (`scripts/surfaces.lua`), one repeat |
 |---|---|---|

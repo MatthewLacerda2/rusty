@@ -12,7 +12,7 @@ fn the_caster_layout_matches_the_shadow_stage() {
     let pairs = [
         ("bone_base", offset_of!(CasterData, bone_base)),
         ("alpha_cutoff", offset_of!(CasterData, alpha_cutoff)),
-        ("use_texture", offset_of!(CasterData, use_texture)),
+        ("reads", offset_of!(CasterData, reads)),
         ("terms", offset_of!(CasterData, terms)),
     ];
     let found = wgsl_struct_in(&shader, "Caster");

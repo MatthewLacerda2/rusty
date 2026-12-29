@@ -77,6 +77,7 @@ fn only_what_is_left_of_a_glowing_sheet_emits() {
 fn a_vertex_alpha_below_the_cutoff_clips_without_a_map() {
     let mut m = sheet(None, 1.0);
     let clear = [255, 255, 255, 0];
+    m.runs[0].vertex_colors = true;
     m.colors = vec![clear, [255; 4], [255; 4], clear];
     let rays = Rays::of(&under(vec![m], 0.0));
     let up = |x: f32| rays.reaching(0, Vec3::new(x, 0.0, 0.0), Vec3::Y, (1e-4, 5.0));

@@ -135,8 +135,10 @@ pub fn scene_fingerprint(scene: &Scene) -> u64 {
             Some((print, _)) => hash.write(&print.to_le_bytes()),
             None => raw_geometry(scene, id, &mut hash),
         }
-        vertex_colors(scene, id, &mut hash);
         let slots = world.material(id).map_or(1, |m| m.materials.len().max(1));
+        if scene.material_assets_of(id).any(|m| m.vertex_colors) {
+            vertex_colors(scene, id, &mut hash);
+        }
         for slot in 0..slots {
             let material = scene.material_entry_at(id, slot).map(|(_, m)| m);
             hash.write(format!("{material:?}").as_bytes());

@@ -1,5 +1,5 @@
 #import common::{DecalSurface, VertexInput, blend_joints, cluster_index, local_light_radiance}
-#import forward::bindings::{bones, camera, cluster_lights, cluster_ranges, decals, draw, instance_of, lighting, lod_fade_of, local_lights, material, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, stands_still, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, vertex_to_world, vertex_to_world_prev}
+#import forward::bindings::{bones, camera, cluster_lights, cluster_ranges, decals, draw, instance_of, lighting, lod_fade_of, local_lights, material, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, stands_still, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, vertex_color, vertex_to_world, vertex_to_world_prev}
 #import lighting::ssr_surface
 #import forward::transparent
 #import forward::layers
@@ -16,7 +16,7 @@
 #import forward::motion::{DepthPostpassTargets, VelocitySsrTargets, VelocityTargets, motion_texel}
 #import forward::{clump_light, cutout, lod_fade}
 #import forward::surface_vertex::{SurfaceVertex, world_vertex}
-#import forward::shadow_caster::{cast_of, caster_of, casters, clip_caster, shadow_light, toward_light}
+#import forward::shadow_caster::{cast_of, caster_color, caster_of, casters, clip_caster, shadow_light, toward_light}
 
 struct VertexOutput {
     @invariant @builtin(position) clip_position: vec4<f32>,
@@ -54,7 +54,7 @@ fn forward_vertex(model: VertexInput, instance: u32) -> VertexOutput {
     out.instance = vec4<u32>(drawn.object, drawn.reflection_probe, drawn.proxy_volume, lit.fade);
     let st = objects[drawn.object].lightmap_st;
     out.lightmap_uv = view_mode::lightmap_uv(lit.lightmap_uv * st.xy + st.zw, lit.lightmap_uv);
-    out.color = model.color;
+    out.color = vertex_color(model.color);
     out.ground = lit.ground;
     return out;
 }
@@ -97,7 +97,7 @@ fn vs_shadow(model: VertexInput, @builtin(instance_index) instance: u32) -> Vert
     out.world_normal = moved.normal;
     out.tex_coords = model.tex_coords;
     out.instance = vec4<u32>(caster_of(instance), 0u, 0u, casting.fade);
-    out.color = model.color;
+    out.color = caster_color(casters[out.instance.x], model.color);
     return out;
 }
 

@@ -106,7 +106,7 @@ pub(crate) struct SurfaceUniform {
     pub receive_ssr: u32,
     pub reactive: f32,
     pub writes_motion: u32,
-    pub _pad: u32,
+    pub vertex_colors: u32,
 }
 
 #[repr(C)]

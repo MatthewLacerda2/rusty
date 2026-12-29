@@ -96,7 +96,8 @@ local KIT = {
 
 function Surfaces.kit(name, material, seed)
     local size, maps = KIT[name][1], KIT[name][2]
-    local asset = { tiling = { 1 / size, 1 / size }, roughness = 1, maps = maps(seed) }
+    local asset = { tiling = { 1 / size, 1 / size }, roughness = 1, maps = maps(seed),
+        vertex_colors = true }
     -- Rails.
     if name == "metal" then asset.render_face = "Both" end
     Material.DefineAsset(material, asset)

@@ -166,10 +166,12 @@ fn a_map_larger_than_a_bake_keeps_the_share_of_its_holes() {
 /// White vertices that only fade: an opaque surface reads no alpha, so its colours stay out.
 #[test]
 fn a_vertex_alpha_reaches_the_surfaces_that_read_it() {
-    for mode in RenderMode::ALL {
+    let cases = RenderMode::ALL.map(|m| [(m, false), (m, true)]);
+    for (mode, asks) in cases.into_iter().flatten() {
         let mut scene = Scene::new();
         let m = MaterialAsset {
             render_mode: mode,
+            vertex_colors: asks,
             ..MaterialAsset::default()
         };
         scene.materials.insert("m".into(), m);
@@ -182,14 +184,15 @@ fn a_vertex_alpha_reaches_the_surfaces_that_read_it() {
         scene.world.set_mesh(id, Some(mesh));
         let baked = BakeScene::gather(&scene, &|_, _| None).meshes.remove(0);
         let read = mode != RenderMode::Opaque;
-        assert_eq!(baked.color_at(2)[3] == 9, read, "{mode:?}");
+        assert_eq!(baked.color_at(2)[3] == 9, read && asks, "{mode:?} {asks}");
         assert_eq!(
             baked.uvs.len(),
             if baked.runs[0].occludes && read { 8 } else { 0 }
         );
         assert_eq!(
             matches!(baked.runs[0].skin, Skin::Cut(_)),
-            mode == RenderMode::Cutout
+            mode == RenderMode::Cutout && asks,
+            "nothing it reads cuts it"
         );
     }
 }
