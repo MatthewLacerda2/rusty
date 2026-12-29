@@ -1655,7 +1655,7 @@ returns the one that runs. The preset is never written to: `QualityPresets()` li
 what the project set. A value below 64 is raised to 64, there is no ceiling tied to
 the card, a fraction is dropped and a NaN is an error.
 
-It takes effect the next frame, down or up, through the texture streaming
+It takes effect from the next frame, down or up, through the texture streaming
 ([`Texture`](Texture.md), *Mip streaming*). With the running preset's
 `texture_streaming` `active` off, the choice is kept and does nothing. It applies in
 the standalone player and the editor's Game view; the **Scene view** follows the
