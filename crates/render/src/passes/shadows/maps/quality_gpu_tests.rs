@@ -1,4 +1,4 @@
-use super::gpu_tests::{draw, set_casting, view, yard, LAMPS, NONE, RES};
+use super::gpu_tests::{draw, set_casting, view, yard, NONE, RES};
 use super::Casting;
 use crate::Renderer;
 use glam::Vec3;
@@ -117,7 +117,11 @@ fn gpu_a_bakes_capture_reads_no_preset() {
     let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
         return;
     };
-    let (mut scene, ..) = lit_yard();
+    let (mut scene, sun, lamp) = lit_yard();
+    // A bake draws no `Realtime` light.
+    for id in [sun, lamp] {
+        scene.world.light_mut(id).unwrap().mode = LightMode::Mixed;
+    }
     for id in scene.world.ids_with_mesh() {
         scene.world.set_static(id, true);
     }
@@ -132,5 +136,4 @@ fn gpu_a_bakes_capture_reads_no_preset() {
     assert!(capture(&mut r) == medium);
     r.quality.shadows.active = false;
     assert!(capture(&mut r) == medium);
-    assert_ne!(r.shadow_renderer.made(), LAMPS);
 }

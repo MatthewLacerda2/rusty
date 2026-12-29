@@ -80,7 +80,7 @@ fn gpu_a_shaft_loses_its_dark_side_by_degrees_at_the_lamp_distance() {
     };
     let [whole, half, gone] = [60.0, 5.9, 5.5].map(&mut dark);
     eprintln!("[volumetric] shaded side: {whole}, half faded {half}, past {gone}");
-    // Measured: see the pull request; a bar of a quarter of the way from either end.
+    // Measured: lavapipe 0.11, 3.70, 7.62. The bar is a quarter of the way from either end.
     let step = (gone - whole) / 4.0;
     assert!(step > 0.1, "{whole} to {gone}");
     assert!(half > whole + step && half < gone - step, "{half}");
