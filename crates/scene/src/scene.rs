@@ -23,8 +23,8 @@ fn default_skybox_path() -> String {
 
 /// Hemisphere ambient's sky (up) colour; the default gradient's other two scale it.
 pub const DEFAULT_AMBIENT_COLOR: Vec3 = Vec3::new(0.45, 0.55, 0.70);
-/// Unitless, on the ambient colour.
-pub const DEFAULT_AMBIENT_INTENSITY: f32 = 0.55;
+/// Unitless. Default sky: an up face 0.86, a side one 1.14, of `Color` at 0.55.
+pub const DEFAULT_AMBIENT_INTENSITY: f32 = 0.42;
 
 pub struct Scene {
     pub(crate) id: SceneId,

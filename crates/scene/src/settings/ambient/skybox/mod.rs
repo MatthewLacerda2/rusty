@@ -8,6 +8,8 @@ use glam::Vec3;
 
 use crate::{Scene, Sh9};
 
+pub(super) use panorama::{is_projected, prepare};
+
 pub(super) fn sky_radiance(scene: &Scene, color: Vec3) -> Sh9 {
     if !scene.skybox_path.is_empty() {
         if let Some(sh) = panorama::radiance(&scene.skybox_path) {

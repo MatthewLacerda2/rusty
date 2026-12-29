@@ -1,13 +1,14 @@
 //! A light made while the game plays is live: no bake can take in a light
 //! the edit-mode scene never held, so `Baked`, the edit-mode default, would light
 //! nothing in a shipped game. It casts a shadow that fades a few ranges from the
-//! camera. One made in edit mode stays `Baked` and unshadowed.
+//! camera. One made in edit mode stays `Baked`, and casts with no fade.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use rusty::components::LightMode;
 use rusty::edit::authoring::{add_component, create_entity, ComponentKind, Primitive};
+use rusty::edit::prefab::{instantiate_prefab, read_prefab_file, save_prefab};
 use rusty::scene::create::RUNTIME_SHADOW_FADE_RANGES;
 use rusty::scene::Scene;
 
@@ -46,16 +47,44 @@ fn a_light_created_in_update_is_realtime_and_drawn_live() {
 }
 
 #[test]
-fn a_light_created_in_edit_mode_is_baked() {
+fn a_light_created_in_edit_mode_is_baked_and_casts() {
     let mut scene = Scene::new();
     let lamp = create_entity(&mut scene, "Lamp", Some(Primitive::PointLight));
+    let torch = create_entity(&mut scene, "Torch", Some(Primitive::SpotLight));
     let empty = scene.add_entity("Empty".to_string());
     assert!(add_component(&mut scene, empty, ComponentKind::Light));
-    for id in [lamp, empty] {
+    for id in [lamp, torch, empty] {
         let light = scene.world.light(id).unwrap();
         assert_eq!(light.mode, LightMode::Baked);
-        assert!(!light.cast_shadows && light.shadow_fade_distance == 0.0);
+        assert!(light.cast_shadows && light.shadow_fade_distance == 0.0);
     }
+}
+
+#[test]
+fn a_file_naming_no_cast_shadows_loads_a_light_that_casts() {
+    let mut scene = Scene::new();
+    let lamp = create_entity(&mut scene, "Lamp", Some(Primitive::PointLight));
+    scene.world.light_mut(lamp).unwrap().cast_shadows = false;
+    let path = |name: &str| crate::temp::dir().join(name).to_string_lossy().into_owned();
+    let (file, prefab) = (path("rusty_3244.scene"), path("rusty_3244.prefab"));
+    rusty::edit::save_to_file(&scene, &file).unwrap();
+    save_prefab(&scene, lamp, &prefab).unwrap();
+    let loaded = || {
+        let mut loaded = Scene::new();
+        rusty::edit::load_from_file(&mut loaded, &file).unwrap();
+        let mut stamped = Scene::new();
+        let root = instantiate_prefab(&mut stamped, &read_prefab_file(&prefab).unwrap(), None);
+        let casts = |s: &Scene, id| s.world.light(id).expect("a light").cast_shadows;
+        [casts(&loaded, lamp), casts(&stamped, root)]
+    };
+    assert_eq!(loaded(), [false, false], "a file's `false` stays");
+    for f in [&file, &prefab] {
+        let text = std::fs::read_to_string(f).unwrap();
+        let bare = text.replace("\"cast_shadows\": false,", "");
+        assert_ne!(bare, text, "{f} names the key");
+        std::fs::write(f, bare).unwrap();
+    }
+    assert_eq!(loaded(), [true, true], "a left-out key casts");
 }
 
 /// A runtime light's fade follows its range while it is still the runtime

@@ -45,6 +45,7 @@ fn an_open_texel_bakes_the_skys_light() {
 fn a_ringing_sky_bakes_a_face_turned_from_it_slightly_brighter() {
     let mut scene = Scene::new();
     scene.ambient.mode = AmbientMode::Skybox;
+    scene.ambient_intensity = 0.55;
     scene.skybox_path = panorama_fixture("ring.png", [255; 3], [0; 3], 0);
     let sky = scene.drawn_ambient().radiance();
     let dirs = rusty_scene::lighting::probe_fill::fibonacci_sphere(20_000);

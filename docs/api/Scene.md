@@ -98,9 +98,11 @@ static colliders): the Box a `Box` 1 × 1 × 1, the Sphere a `Sphere` of
 radius 0.5, the Capsule *and the Cylinder* a `Capsule` of radius 0.5 and height 2
 along Y (Unity gives a cylinder a capsule too), and the Plane a `Mesh` collider
 (`convex = false`) on its own mesh. A light primitive gets none. A light primitive
-(or a `Light` added with `Scene.AddComponent`) is `Baked` in edit mode and
-`Realtime` and shadowed while the game plays, since no bake can take in a light
-made at runtime (`Light.md`, *Mode*). For a draw-only
+(or a `Light` added with `Scene.AddComponent`) casts shadows, where
+Unity's new point and spot lights cast none (a lamp must not shine through a wall
+unasked; `Light.md`, *Shadows*; `Light.SetCastShadows(id, false)` turns them off). It is
+`Baked` in edit mode and `Realtime` while the game plays, since no bake can take in a
+light made at runtime (`Light.md`, *Mode*). For a draw-only
 part, remove it: `Scene.RemoveComponent(id, "Collider")`. The editor's Create menu
 makes the same entity. Omit `primitive` (or pass an unknown name) to create a bare entity carrying
 only its mandatory `Transform` — the menu's **Create Empty**.
@@ -342,7 +344,8 @@ namespaces hand out ids, not objects, so Unity's `AsyncOperation` is polled thro
 - **The GPU warm-up:** before a windowed host reports the operation ready, the
   renderer makes what the prepared scene draws with, while the current scene still
   draws: each mesh's buffers, every material map, the textures of its UI images,
-  particles, trails and lines, the sky's panorama, the lightmap pages, its materials'
+  particles, trails and lines, the sky's panorama (and, on the load's own thread, the
+  ambient light `Skybox` mode takes from it), the lightmap pages, its materials'
   custom shaders and bind groups, the targets of its active texture cameras
   (`target_texture`), the shadow maps its lights may cast into
   (`Light.md`, *Shadow memory*), and room for its records in the renderer's tables. Image files are
