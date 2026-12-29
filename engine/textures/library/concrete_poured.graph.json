@@ -9,11 +9,11 @@
     "panel_m": { "type": "number", "default": 1, "min": 0.05, "max": 8 }
   },
   "nodes": [
-    { "id": "panel_stamp", "op": "shape", "kind": "rect", "size": [0.997, 0.9985] },
+    { "id": "panel_stamp", "op": "expression", "expr": "step(abs(u - 0.5), 0.5 - k1) * step(abs(v - 0.5), 0.5 - k1 / 2)", "k1": { "calc": "0.0015 * max(2, round(tile_m / panel_m)) / tile_m" } },
     { "id": "panels", "op": "tile", "count": { "calc": "max(2, round(tile_m / panel_m))" }, "aspect": [1, 0.5], "inputs": ["panel_stamp"] },
     { "id": "panel_step", "op": "tile", "count": { "calc": "max(2, round(tile_m / panel_m))" }, "aspect": [1, 0.5], "output": "random", "inputs": ["panel_stamp"] },
     { "id": "seams", "op": "edge_detect", "width": { "calc": "0.008 / tile_m" }, "roundness": 1, "inputs": ["panels"] },
-    { "id": "tie_stamp", "op": "shape", "kind": "circle", "size": [0.06, 0.06], "profile": "paraboloid" },
+    { "id": "tie_stamp", "op": "expression", "expr": "max(0, 1 - ((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5)) / (k1 * k1))", "k1": { "calc": "0.015 * 2 * max(2, round(tile_m / panel_m)) / tile_m" } },
     { "id": "ties_all", "op": "tile", "count": { "calc": "2 * max(2, round(tile_m / panel_m))" }, "inputs": ["tie_stamp"] },
     { "id": "ties", "op": "expression", "expr": "a * k1", "k1": { "calc": "joints" }, "inputs": ["ties_all"] },
     { "id": "pit_stamp", "op": "shape", "kind": "circle", "size": [0.8, 0.8], "profile": "hemisphere" },
@@ -26,7 +26,8 @@
     { "id": "grain", "op": "auto_levels", "inputs": ["grain_raw"] },
     { "id": "surface", "op": "expression", "expr": "a + 0.05 * b * k1 + 0.1 * c * k1 + 0.03 * d", "k1": { "calc": "joints" }, "inputs": ["undulation", "panel_step", "seams", "grain"] },
     { "id": "relief", "op": "expression", "expr": "a - b - 0.12 * c", "inputs": ["surface", "ties", "pits"] },
-    { "id": "height", "op": "auto_levels", "inputs": ["relief"] },
+    { "id": "height_all", "op": "auto_levels", "inputs": ["relief"] },
+    { "id": "height", "op": "levels", "in_low": 0.15, "in_high": 1, "inputs": ["height_all"] },
     { "id": "detail", "op": "expression", "expr": "a - 0.97 * b", "inputs": ["relief", "undulation"] },
     { "id": "normal", "op": "bump_to_normal", "strength": { "calc": "depth_m / tile_m" }, "inputs": ["detail"] },
 

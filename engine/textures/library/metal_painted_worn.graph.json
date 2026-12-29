@@ -34,7 +34,7 @@
     { "id": "dent_raw", "op": "noise", "kind": "fbm", "scale": { "calc": "tile_m / 0.4" }, "octaves": 4, "seed": 76 },
     { "id": "dents", "op": "auto_levels", "inputs": ["dent_raw"] },
     { "id": "relief", "op": "expression", "expr": "1.5 * a + 0.6 * (1 - b) + 0.4 * (1 - c) + d", "inputs": ["dents", "paint_gone", "primer_gone", "orange_peel"] },
-    { "id": "pitted", "op": "expression", "expr": "a + 0.8 * b * (c - 0.5) - 0.4 * d", "inputs": ["relief", "rust", "chip_grit", "scratches"] },
+    { "id": "pitted", "op": "expression", "expr": "a + 0.8 * b * (c - 0.5) - 0.4 * k1 * d", "k1": { "calc": "step(0.001, mark_m)" }, "inputs": ["relief", "rust", "chip_grit", "scratches"] },
     { "id": "height", "op": "auto_levels", "inputs": ["pitted"] },
     { "id": "detail", "op": "expression", "expr": "a - 1.5 * b", "inputs": ["pitted", "dents"] },
     { "id": "normal", "op": "bump_to_normal", "strength": { "calc": "depth_m / tile_m" }, "inputs": ["detail"] },

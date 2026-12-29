@@ -39,7 +39,7 @@
     { "id": "base_color", "op": "mix", "mode": "mix", "inputs": ["gap_col", "shaded", "blocks"] },
 
     { "id": "roughness", "op": "expression", "expr": "clamp(0.65 + 0.2 * a + 0.12 * b - 0.05 * c, 0.65, 0.85)", "inputs": ["grain", "stains", "cloud"] },
-    { "id": "ao", "op": "ambient_occlusion", "radius": { "calc": "0.008 / tile_m" }, "depth": { "calc": "joint_depth_m / tile_m" }, "quality": 8, "inputs": ["relief"] },
+    { "id": "ao", "op": "ambient_occlusion", "radius": { "calc": "0.008 / tile_m" }, "depth": { "calc": "0.001 / tile_m" }, "quality": 8, "inputs": ["relief"] },
     { "id": "occlusion", "op": "levels", "out_low": 0.5, "inputs": ["ao"] }
   ],
   "output": "base_color",

@@ -1115,11 +1115,12 @@ bigger ones:
 - **Bake at about 512 texels a metre**: 2048² for 4 m, 1024² for 2 m. A joint or a stone
   under two texels wide breaks up, so on a tight budget lower `tile_m` with the resolution.
 - `depth_m` is how deep the relief is; the table names what it measures.
-- `mark_m` is about how large a stain, chip or patch may be; 0 leaves them out, and a new or a
-  derelict surface then differs only in its grain. Match it to the part: 0.1 on a wall,
-  0.025 on a part under a metre wide, 0 on a thin one (a window frame).
-- `joints = false` leaves out the joints, and the tone each unit has of its own: the plain
-  material, for a part too narrow to hold three units.
+- `mark_m` is about how large a stain, chip or patch may be; 0 leaves them out, scratches and
+  a tread plate's packed dirt too. Match it to the part: 0.1 on a wall, 0.025 on a part under
+  a metre wide, 0 on a thin one (a window frame).
+- `joints = false` leaves out the joints, the dirt in them (which follows `wear`, whatever
+  `mark_m` is) and the tone each unit has of its own: the plain material, for a part too
+  narrow to hold three units. With both left out, `wear` changes little but the grain.
 
 Slabs that fit a sidewalk: `slab_m` = its width ÷ `round(width / 1.5)`, and `tile_m` three
 of them. `Triplanar` anchors joints to the world, not to the kerb: paving that must line up

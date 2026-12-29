@@ -28,6 +28,8 @@ pub fn swatch(path: &str, more: Value) -> (Value, u32) {
     // A slab fills a swatch alone: two each way leave a joint inside for the seam check to know.
     let (own, res) = match name(path) {
         "paving_slabs" => (json!({ "tile_m": 1, "slab_m": 0.5 }), 512),
+        // A tie hole keeps its size, so a small panel is nearly all hole.
+        "concrete_poured" => (json!({ "tile_m": 1, "panel_m": 0.5 }), 512),
         _ => (json!({ "tile_m": 0.5 }), 256),
     };
     let mut params = own;
