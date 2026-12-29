@@ -16,6 +16,11 @@ pub struct UvSpan {
 }
 
 impl UvSpan {
+    pub const ENDLESS: Self = Self {
+        steps: [[Vec3::ZERO; 3]; 2],
+        endless: true,
+    };
+
     pub fn of(vertices: &[Vertex], indices: &[u32]) -> Self {
         let mut span = Self::default();
         for tri in indices.chunks_exact(3) {

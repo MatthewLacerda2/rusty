@@ -132,11 +132,8 @@ fn gpu_a_static_prop_moved_out_of_view_or_hidden_by_its_lod_is_culled_as_the_wal
     scene.world.transform_mut(moved).unwrap().position = Vec3::new(500.0, 0.0, -4.0);
     r.extract_scene(&scene);
     let rs = r.retained.scene(scene.id()).unwrap();
-    assert_eq!(
-        rs.caster_index().strays(),
-        1,
-        "the tree is not rebuilt for one move"
-    );
+    let strays = rs.caster_index().strays();
+    assert_eq!(strays, 1, "the tree is not rebuilt for one move");
     tree_equals_walk(&r, &scene).unwrap();
     let cam = cameras()[0].clone();
     let frustum = Frustum::from_view_proj(cam.projection_matrix(1.0) * cam.view_matrix());

@@ -110,6 +110,15 @@ impl Statics {
         }
     }
 
+    fn wear(&self, at: u32, near: &NearView, runs: &mut [StaticRun]) {
+        let row = self.at(at);
+        let world = self.poses.world(at as usize);
+        let mut part = near.part(row.bounds, Some((row.local, world)));
+        for &(batch, metres) in &self.draws[row.draws.start as usize..row.draws.end as usize] {
+            runs[batch as usize].worn.add(&mut part, metres);
+        }
+    }
+
     pub(in crate::scene) fn runs(
         &mut self,
         seen: &Seen,
@@ -139,19 +148,15 @@ impl Statics {
             if *made != self.generation {
                 (*pick, *made) = (probes.probe_for(centre), self.generation);
             }
+            let pick = *pick;
             let depth = view_depth(centre, eye, forward);
             if let Some(near) = near {
-                let worn = &self.draws[row.draws.start as usize..row.draws.end as usize];
-                let world = self.poses.world(at as usize);
-                let mut part = near.part(row.bounds, Some((row.local, world)));
-                for &(batch, metres) in worn {
-                    runs[batch as usize].worn.add(&mut part, metres);
-                }
+                self.wear(at, near, &mut runs);
             }
             for &(batch, _) in &self.draws[row.draws.start as usize..row.draws.end as usize] {
                 let run = &mut runs[batch as usize];
                 run.nearest = run.nearest.min(depth);
-                self.ordering.push(depth, (batch, row.slot, *pick));
+                self.ordering.push(depth, (batch, row.slot, pick));
             }
             if let Some(tested) = tested.as_deref_mut() {
                 tested.push((row.slot, row.bounds));

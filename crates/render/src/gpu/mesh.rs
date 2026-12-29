@@ -62,16 +62,27 @@ impl crate::GpuMesh {
         rusty_components::mesh::material_runs(runs, material.map(|m| m.materials.len()))
     }
 
-    pub(crate) fn uv_span(
+    /// [`Self::runs`], each with the reach of its UV0.
+    pub(crate) fn measured_runs(
         &mut self,
         mesh: &rusty_scene::MeshComponent,
-        run: std::ops::Range<u32>,
-    ) -> UvSpan {
+        material: Option<&rusty_components::MaterialComponent>,
+    ) -> Vec<((usize, std::ops::Range<u32>), UvSpan)> {
+        let runs = self.runs(mesh, material).into_iter();
+        runs.map(|(slot, run)| ((slot, run.clone()), self.uv_span(mesh, run)))
+            .collect()
+    }
+
+    fn uv_span(&mut self, mesh: &rusty_scene::MeshComponent, run: std::ops::Range<u32>) -> UvSpan {
         if let Some((_, span)) = self.uv_spans.iter().find(|(of, _)| *of == run) {
             return *span;
         }
+        // A mesh put aside from its buffers has nothing to measure.
         let indices = mesh.indices.get(run.start as usize..run.end as usize);
-        let span = UvSpan::of(&mesh.vertices, indices.unwrap_or_default());
+        let Some(indices) = indices.filter(|_| !mesh.vertices.is_empty()) else {
+            return UvSpan::ENDLESS;
+        };
+        let span = UvSpan::of(&mesh.vertices, indices);
         self.uv_spans.push((run, span));
         span
     }

@@ -108,21 +108,18 @@ impl Renderer {
             }
         }
 
-        let vertex_buffer = self
-            .device
-            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(&format!("Mesh Vertices ({})", id.0)),
-                contents: v_bytes,
-                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-            });
-
-        let index_buffer = self
-            .device
-            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(&format!("Mesh Indices ({})", id.0)),
-                contents: i_bytes,
-                usage: INDEX_USAGE,
-            });
+        let buffer = |what: &str, contents, usage| {
+            let label = format!("Mesh {what} ({})", id.0);
+            let described = wgpu::util::BufferInitDescriptor {
+                label: Some(&label),
+                contents,
+                usage,
+            };
+            self.device.create_buffer_init(&described)
+        };
+        let vertex_usage = wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST;
+        let vertex_buffer = buffer("Vertices", v_bytes, vertex_usage);
+        let index_buffer = buffer("Indices", i_bytes, INDEX_USAGE);
 
         self.gpu_meshes.insert(
             id,
