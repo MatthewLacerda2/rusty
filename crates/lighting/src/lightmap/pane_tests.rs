@@ -121,6 +121,7 @@ fn a_lamps_own_glass_and_a_pane_faded_by_its_vertices_tint_nothing() {
     let mut own = pane(2.0, 0.4, false);
     own.lamp = Some(0);
     let mut faded = pane(2.0, 0.4, false);
+    faded.runs[0].vertex_colors = true;
     faded.colors = vec![[255, 255, 255, 0]; 4];
     for m in [own, faded] {
         let got = lit(&scene(vec![m], vec![lamp(point())], 0.0)).0;

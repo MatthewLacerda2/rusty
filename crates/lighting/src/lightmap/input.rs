@@ -52,6 +52,7 @@ impl Default for BakeMesh {
 pub struct BakeRun {
     pub end: u32,
     pub albedo: Vec3,
+    pub vertex_colors: bool,
     pub emissive: Vec3,
     /// What a light's own mesh is drawn as.
     pub unlit: Option<Unlit>,
@@ -60,7 +61,6 @@ pub struct BakeRun {
     /// Its back bounces and emits too.
     pub two_sided: bool,
     pub skin: Skin,
-    /// Vertex colours included.
     pub paint: Option<Arc<Paint>>,
 }
 
@@ -76,6 +76,7 @@ impl Default for BakeRun {
         Self {
             end: 0,
             albedo: Vec3::ONE,
+            vertex_colors: false,
             emissive: Vec3::ZERO,
             unlit: None,
             occludes: true,
@@ -111,18 +112,23 @@ impl BakeMesh {
         super::raster::world_per_uv(&self.surface()).map(|w| edge as f32 / w)
     }
 
-    pub fn color_at(&self, vertex: usize) -> [u8; 4] {
+    pub(super) fn color_at(&self, vertex: usize) -> [u8; 4] {
         self.colors.get(vertex).copied().unwrap_or(Vertex::WHITE)
+    }
+
+    /// As drawn.
+    pub fn corner_color(&self, first: u32, k: u32) -> [u8; 4] {
+        match self.run_at(first).vertex_colors {
+            true => self.color_at(self.indices[(first + k) as usize] as usize),
+            false => Vertex::WHITE,
+        }
     }
 
     pub(crate) fn color_between(&self, first: u32, u: f32, v: f32) -> Vec4 {
         if self.colors.is_empty() {
             return Vec4::ONE;
         }
-        let color = |k: u32| {
-            let at = self.indices[(first + k) as usize] as usize;
-            Vec4::from(self.color_at(at).map(f32::from)) / 255.0
-        };
+        let color = |k: u32| Vec4::from(self.corner_color(first, k).map(f32::from)) / 255.0;
         (1.0 - u - v) * color(0) + u * color(1) + v * color(2)
     }
 

@@ -9,6 +9,12 @@ fn wall() -> (Scene, u32) {
     let mut scene = Scene::new();
     let wall = create_entity(&mut scene, "Wall", Some(Primitive::Box));
     scene.world.set_static(wall, true);
+    let key = scene.ensure_material_key(wall).expect("a material");
+    scene
+        .materials
+        .get_mut(&key)
+        .expect("its own")
+        .vertex_colors = true;
     (scene, wall)
 }
 
@@ -51,6 +57,20 @@ fn a_repainted_wall_moves_the_probe_reports_fingerprint_on_both_geometry_paths()
     }
 }
 
+#[test]
+fn colours_no_material_asks_for_move_neither_report() {
+    let (mut scene, wall) = wall();
+    let key = scene.ensure_material_key(wall).expect("a material");
+    scene
+        .materials
+        .get_mut(&key)
+        .expect("its own")
+        .vertex_colors = false;
+    let white = (lightmaps_print(&scene), scene_fingerprint(&scene));
+    paint(&mut scene, wall, [255, 0, 0, 9]);
+    assert_eq!((lightmaps_print(&scene), scene_fingerprint(&scene)), white);
+}
+
 /// Vertex alpha fades a pane and clips a Cutout, whose map reads the vertices' UVs.
 #[test]
 fn a_see_through_walls_alpha_and_uvs_move_the_reports_that_read_them() {
@@ -58,6 +78,7 @@ fn a_see_through_walls_alpha_and_uvs_move_the_reports_that_read_them() {
         let (mut scene, wall) = wall();
         let m = MaterialAsset {
             render_mode: mode,
+            vertex_colors: true,
             ..MaterialAsset::default()
         };
         scene.materials.insert("m".into(), m);

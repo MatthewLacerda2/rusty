@@ -60,7 +60,7 @@ struct MaterialData {
     reactive: f32,
     // HDRP's *Transparent Writes Motion Vectors*; read on the CPU.
     writes_motion: u32,
-    surface_pad_c: u32,
+    vertex_colors: u32,
     uv_st: vec4<f32>,
     // 0 UV0, 1 planar (world XZ), 2 triplanar.
     uv_mapping: u32,
@@ -241,6 +241,10 @@ var<storage, read> materials: array<MaterialData>;
 // Indexed by the draw's uniform, so its flags are uniform per draw.
 fn material() -> MaterialData {
     return materials[draw.material];
+}
+
+fn vertex_color(color: vec4<f32>) -> vec4<f32> {
+    return select(vec4<f32>(1.0), color, materials[draw.material].vertex_colors == 1u);
 }
 
 fn vertex_to_world(model: VertexInput, instance: u32) -> mat4x4<f32> {

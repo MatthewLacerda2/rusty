@@ -54,9 +54,11 @@ fn part(scene: &mut Scene, parent: u32, shape: Primitive, at: Vec3, size: Vec3) 
     (t.position, t.scale) = (at, size);
     drop(t);
     let key = format!("part_{id}");
-    scene
-        .materials
-        .insert(key.clone(), MaterialAsset::default());
+    let painted = MaterialAsset {
+        vertex_colors: true,
+        ..MaterialAsset::default()
+    };
+    scene.materials.insert(key.clone(), painted);
     let worn = MaterialComponent::new(key);
     scene.world.set_material(id, Some(worn));
     id

@@ -107,6 +107,12 @@ fn gpu_mixed_shades_a_hit_with_its_vertex_colour_as_with_a_base_colour() {
     let mut tinted = coloured(|_| [255; 4]);
     tinted.materials.get_mut("cube").unwrap().base_color = [230.0, 102.0, 26.0].map(|c| c / 255.0);
     let tint = mean(&shot(&mut r, &tinted));
+    let mut ignored = coloured(|_| [230, 102, 26, 255]);
+    let id = ignored.find_entity_by_name("Cube").unwrap();
+    crate::test_gpu::show_paint(&mut ignored, id, false);
+    let ignored = mean(&shot(&mut r, &ignored));
+    let white = mean(&shot(&mut r, &coloured(|_| [255; 4])));
+    assert_eq!(ignored, white, "a material that asks for none");
     let [left, right] = super::metallic::halves(&shot(
         &mut r,
         &coloured(|x| {

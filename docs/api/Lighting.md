@@ -594,8 +594,9 @@ lighting settings (above), whose defaults are the ones listed here.
   base-colour map's average, darkened by its occlusion map's average at its
   `OcclusionStrength` ([`Material`](Material.md)), so a recess's shade bakes the same
   bounce whether the albedo or the occlusion map carries it. A `Cutout`'s averages leave out the
-  texels its base map clips. A mesh's vertex colours
-  multiply that average where a ray lands, not averaged; their alpha is not read. A material
+  texels its base map clips. A mesh's vertex colours,
+  where its material asks for them (`vertex_colors`), multiply that average where a ray lands, not
+  averaged; an opaque surface's alpha is not read. A material
   that names a surface shader bounces and emits what the shader draws, point by point
   ([`Probe`](Probe.md), *A surface shader is baked as it draws*). A mesh at
   Scale In Lightmap `0` (below) gets no lightmap and reads the light probes. Dynamic objects keep
@@ -902,7 +903,7 @@ lighting settings (above), whose defaults are the ones listed here.
   drops the references (the files stay until the next bake).
 - **Out of date** (Unity's Lighting window). A lightmap bake records what it read in the
   scene file's `lightmaps` block (`inputs`): each baked static mesh's world matrix and
-  shape (its triangles, normals, lightmap UVs and vertex colours, its material runs and what the bake
+  shape (its triangles, normals, lightmap UVs, its vertex colours where a material shows them, its material runs and what the bake
   reads of each material: colours, emission, alpha, a Cutout's cutoff and where its map lies,
   the texture each map names, not a texture's pixels, a surface shader's name, params, textures
   and the UVs it reads, not its module; its Cast Shadows, Scale In Lightmap and Receive Global Illumination),

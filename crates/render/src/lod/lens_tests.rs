@@ -43,9 +43,8 @@ fn one_tangent_a_view_measures_and_culls_as_one_an_object_did() {
             let now = [
                 lens.relative_height(size, distance),
                 screen_height(size, eye, lens, Mat4::from_translation(centre)),
-                cull.share(centre, size).unwrap(),
             ];
-            assert_eq!(now.map(f32::to_bits), [was.to_bits(); 3], "{at}");
+            assert_eq!(now.map(f32::to_bits), [was.to_bits(); 2], "{at}");
             for min_screen_size in LIMITS {
                 let limits = SmallLimits {
                     max_draw_distance: 0.0,

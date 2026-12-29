@@ -207,6 +207,7 @@ sphere and ray-traced refraction, order-independent transparency).
 | `Material.SetReceiveSsr` / `GetReceiveSsr` | `(id, on)` [`receive_ssr`] — HDRP's *Receive SSR* and *Receive SSR Transparent* in one switch, whose default follows the render mode until it is set: on for `Opaque` and `Cutout`, off for `Transparent` (the getter returns the value in force; a set value stays through a render-mode change). Where the camera runs screen-space reflections (`Graphics`' SSR, on the base camera), an opaque or cutout surface with it off keeps its sky or reflection-probe reflection, as with SSR off (#2004: a surface whose SSR would read wrong, without raising the scene's `min_smoothness`). A smooth `Transparent` surface with it on traces its own reflected ray against the opaque scene and puts what it hits in place of its sky or reflection-probe reflection, faded by the same smoothness and screen-edge rules as an opaque surface, except that its hit is sharp (the opaque copy has no mip pyramid), so it reflects only from a smoothness of 0.7 (roughness 0.3), or from the volume's `min_smoothness` when that is higher, whole from 0.9 (or from just above a `min_smoothness` of 0.9 or more); a miss keeps the probe, or under SSR's `"Mixed"` tracing takes a ray traced against the scene, moving objects included (`trace_dynamic_objects`), from the nearest such surface (`Graphics`, *Mixed*). So water shows the player, a ball or an enemy moving above it. It reflects only opaque things (other translucents are not in the opaque copy). Cost: on a transparent, one march per pixel the surface covers, at SSR's quality, and under `"Mixed"` one ray per ray texel of the nearest such surface; with SSR off, or no such surface on screen, nothing; on an opaque surface, turning it off saves the SSR pass's march on its pixels. A transparent too rough to ever reflect (roughness 0.3 or more, with no roughness map) traces nothing and asks for no opaque copy |
 | `Material.SetTransmission` / `GetTransmission` | `(id, amount)` [`transmission`] — HDRP's thin *Translucent* type, in `[0, 1]` (default 0): how much of a light behind the surface comes through as diffuse light (a leaf, a lampshade, a cloth banner lit from behind). Any material, opaque or transparent; the surface is shaded with its normal toward the viewer, as HDRP flips a double-sided translucent's |
 | `Material.SetTransmissionColor` / `GetTransmissionColor` | `(id, {r, g, b})` [`transmission_color`] — HDRP's *Transmission Tint*, the colour that light takes on its way through (default white); each channel in `[0, 1]` |
+| `Material.SetVertexColors` / `GetVertexColors` | `(id, on)` [`vertex_colors`] — whether the mesh's own colours (glTF's `COLOR_0`) multiply the base colour and alpha, off by default (*A mesh's own colours*, below). Any material, opaque too |
 | `Material.SetReceiveShadows` / `GetReceiveShadows` | `(id, on)` [`receive_shadows`] — URP's *Receive Shadows*, on by default: off, neither the sun's cascades nor a point or spot light's shadow lands on the surface (a wall's shadow stays off the water). Any material, opaque too; the surface still casts its own |
 
 Refraction and absorption read the **opaque copy** (Unity's *Opaque Texture* and
@@ -438,15 +439,25 @@ visible fallback.
 > when present, else generated from positions + UVs at import — so it works on imported
 > meshes and the engine's procedural primitives alike (#207).
 
-> **Vertex colours multiply the base colour.** A mesh whose glTF carries `COLOR_0` draws as
-> its material's base colour (tint times map) times the vertex colour, blended across each
-> triangle, its alpha times the vertex alpha: one shared material can draw every building in
-> its own paint and still batch. It is always on, as glTF asks, read as linear (no sRGB
-> decode) and kept at 8 bits a channel, floats clamped to `[0, 1]`. A `Cutout` clips by the
-> vertex alpha too, in its shadow as on screen; an `Opaque` surface ignores it. Emission is
-> not tinted. Reflections, probe captures and lightmap bakes see the same colour. A mesh
-> without `COLOR_0`, an `.obj`, an `.fbx` (its colours are not converted) and every built-in
-> primitive are white, which changes nothing.
+> **A mesh's own colours are ignored unless the material asks for them.** The colour of a
+> surface comes from its material, its tint times its map. The colours a glTF stores in the mesh
+> (`COLOR_0`) show only where the material's `vertex_colors` is on
+> (`Material.SetVertexColors(id, true)`, the same key in `DefineAsset`, a checkbox in the
+> Inspector; off by default). Then they multiply: the base colour (tint times map) times the
+> vertex colour, blended across each triangle, and the alpha times the vertex alpha, so one shared
+> material can draw every building in its own paint and still batch. This leaves glTF's rule,
+> which multiplies whenever `COLOR_0` is there, for Unity's (its Lit shaders ignore vertex
+> colours) and Unreal's (a material reads them on purpose): a model painted in its mesh and then
+> given a coloured texture would otherwise be painted twice. An **imported** model's materials
+> start with it off too, so one that relied on its mesh colours comes in plain; the importer keeps
+> the colours, so turning it on needs no new import.
+>
+> They are read as linear (no sRGB decode) and kept at 8 bits a channel, floats clamped to
+> `[0, 1]`. A `Cutout` clips by the vertex alpha too, in its shadow as on screen; an `Opaque`
+> surface ignores it. Emission is not tinted. Reflections, probe captures and every bake see what
+> the screen shows; with it off, a mesh's colours are no input to a bake. A mesh without
+> `COLOR_0`, an `.obj`, an `.fbx` (its colours are not converted) and every built-in primitive are
+> white, which changes nothing.
 
 > **Imported materials.** Instantiating a glTF model populates the material library
 > from the file's authored metallic-roughness materials and points each sub-object's

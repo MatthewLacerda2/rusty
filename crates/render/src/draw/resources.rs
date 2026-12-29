@@ -117,6 +117,7 @@ impl Renderer {
             lod,
             frustum,
             small: self.small_object_cull(cam),
+            near: self.near_view(cam, frustum),
             occlusion: self.occlusion_eye(cam),
         };
         let out = CameraSolids {

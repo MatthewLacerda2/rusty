@@ -118,7 +118,13 @@ fn the_colour_is_the_leaves_by_area_over_the_texels_they_keep() {
     mapped.base_color_map = Some(map.to_string_lossy().as_ref().into());
     part(&mut scene, root, (Vec3::Y, Vec3::ONE), mapped);
     let blue = leaves([0.0, 0.0, 1.0]);
-    part(&mut scene, root, (Vec3::X * 3.0, Vec3::splat(2.0)), blue);
+    let far = part(&mut scene, root, (Vec3::X * 3.0, Vec3::splat(2.0)), blue);
+    // Colours of its own, which its material does not ask for yet.
+    let mut mesh = scene.world.mesh_mut(far).unwrap();
+    for v in mesh.vertices_mut().iter_mut() {
+        v.color = [0, 0, 51, 255];
+    }
+    drop(mesh);
     let named = Named::new("colour");
     let wearer = bake_ray_mesh(&mut scene, root, &named.0, 1.0).unwrap();
     let _ = std::fs::remove_file(&map);
@@ -127,4 +133,12 @@ fn the_colour_is_the_leaves_by_area_over_the_texels_they_keep() {
     let want = Vec3::new(0.1, 0.0, 0.8);
     assert!(color.abs_diff_eq(want, 1e-3), "{color}, not {want}");
     assert_eq!(shape(&scene, root, wearer).len(), 80, "no wood, no trunk");
+    let key = format!("part_{far}");
+    scene.materials.get_mut(&key).unwrap().vertex_colors = true;
+    image::RgbaImage::from_fn(8, 8, leaf).save(&map).unwrap();
+    let wearer = bake_ray_mesh(&mut scene, root, &named.0, 1.0).unwrap();
+    let _ = std::fs::remove_file(&map);
+    let color = Vec3::from(scene.world.mesh(wearer).unwrap().ray_mesh_color);
+    let want = Vec3::new(0.1, 0.0, 0.16);
+    assert!(color.abs_diff_eq(want, 1e-3), "asked for: {color}");
 }

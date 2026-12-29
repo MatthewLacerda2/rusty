@@ -116,6 +116,7 @@ fn gpu_vertex_colours_tint_the_bounce_as_the_cpus() {
     let settings = settings(19, SAMPLES, 3);
     let plain = cpu(&s, &settings);
     for mesh in &mut s.meshes {
+        mesh.runs.iter_mut().for_each(|r| r.vertex_colors = true);
         mesh.colors = vec![
             [255, 26, 0, 255],
             [0, 230, 26, 0],
@@ -130,4 +131,9 @@ fn gpu_vertex_colours_tint_the_bounce_as_the_cpus() {
         "the colours show: {moved}"
     );
     matches("vertex colours", &want, &got, true);
+    for mesh in &mut s.meshes {
+        mesh.runs.iter_mut().for_each(|r| r.vertex_colors = false);
+    }
+    let ignored = gpu(&r, &s, &settings);
+    matches("ignored vertex colours", &plain, &ignored, true);
 }

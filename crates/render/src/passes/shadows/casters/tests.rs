@@ -6,6 +6,7 @@ fn cut(cutoff: f32) -> super::super::clips::Cutout {
     super::super::clips::Cutout {
         cutoff,
         textured: true,
+        vertex_colors: false,
         mapping: Default::default(),
     }
 }
