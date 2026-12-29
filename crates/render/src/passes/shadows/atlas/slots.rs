@@ -6,9 +6,8 @@ use glam::{Mat4, Vec3};
 
 use super::alloc::{cells, CellGrid};
 use super::hysteresis::settle;
-use super::plan::{
-    candidates, faces, light_views, texel_at_one_metre, AtlasPlan, Candidate, Tile, CELLS, MIN_TILE,
-};
+use super::plan::{candidates, faces, light_views, texel_at_one_metre, AtlasPlan, Candidate, Tile};
+use super::share::{share, Claim};
 use crate::clusters::LocalLight;
 use rusty_scene::SceneId;
 
@@ -44,8 +43,23 @@ pub(crate) struct ShadowSlots {
 struct Kept {
     light: usize,
     id: u32,
+    faces: u32,
     size: u32,
     settled: u32,
+}
+
+struct Want {
+    light: usize,
+    id: u32,
+    importance: f32,
+    faces: u32,
+    settled: u32,
+}
+
+impl Slot {
+    fn cells(&self) -> u32 {
+        self.origins.len() as u32 * cells(self.size)
+    }
 }
 
 impl ShadowSlots {
@@ -69,56 +83,91 @@ impl ShadowSlots {
             .collect();
         gone.into_iter().for_each(|id| self.free(id));
 
-        let ranked = candidates(frame.lights, frame.view_proj, frame.eye);
-        let (kept, dropped) = self.budget(frame, &ranked);
-        for k in &kept {
-            let faces = faces(&frame.lights[k.light].0) as usize;
+        let wants: Vec<Want> = candidates(frame.lights, frame.view_proj, frame.eye)
+            .iter()
+            .map(|c| self.want(frame, c))
+            .collect();
+        loop {
+            let idle = self.idle_cells();
+            let (kept, dropped) = self.budget(&wants, idle);
+            self.hold(&kept, &dropped);
+            // An evicted light leaves room: hand it out now, not as a second change next frame.
+            if self.idle_cells() == idle {
+                return self.output(frame, &kept, dropped.len() as u32);
+            }
+        }
+    }
+
+    fn hold(&mut self, kept: &[Kept], dropped: &[u32]) {
+        let now = self.frame;
+        for k in kept {
             match self.slots.get_mut(&k.id) {
-                Some(s) if s.size == k.size && s.origins.len() == faces => {
+                Some(s) if s.size == k.size && s.origins.len() as u32 == k.faces => {
                     if s.settled != k.settled {
                         s.off_band = 0;
                     }
-                    (s.seen, s.settled) = (now, k.settled);
+                    s.settled = k.settled;
                 }
                 Some(_) => self.free(k.id),
                 None => {}
             }
         }
         dropped.iter().for_each(|&id| self.free(id));
-        for k in &kept {
-            let faces = faces(&frame.lights[k.light].0);
-            if !self.slots.contains_key(&k.id) && !self.place_evicting(k, faces, now) {
-                self.repack(frame, &kept, now);
+        for k in kept {
+            if !self.slots.contains_key(&k.id) && !self.place_evicting(k, now) {
+                self.repack(kept, now);
                 break;
             }
         }
-        self.output(frame, &kept, dropped.len() as u32)
     }
 
-    fn budget(&mut self, frame: &Frame, ranked: &[Candidate]) -> (Vec<Kept>, Vec<u32>) {
+    fn budget(&self, wants: &[Want], idle: u32) -> (Vec<Kept>, Vec<u32>) {
+        let claims: Vec<Claim> = wants.iter().map(|w| self.claim(w)).collect();
         let (mut kept, mut dropped) = (Vec::new(), Vec::new());
-        let mut free = CELLS * CELLS;
-        for c in ranked {
-            let id = frame.ids[c.light];
-            let faces = faces(&frame.lights[c.light].0);
-            let settled = self.settle(id, faces, c);
-            let mut size = settled;
-            while size > MIN_TILE && faces * cells(size) > free {
-                size /= 2;
+        for (w, size) in wants.iter().zip(share(&claims, idle)) {
+            match size {
+                Some(size) => kept.push(Kept {
+                    light: w.light,
+                    id: w.id,
+                    faces: w.faces,
+                    size,
+                    settled: w.settled,
+                }),
+                None => dropped.push(w.id),
             }
-            if faces * cells(size) > free {
-                dropped.push(id);
-                continue;
-            }
-            free -= faces * cells(size);
-            kept.push(Kept {
-                light: c.light,
-                id,
-                size,
-                settled,
-            });
         }
         (kept, dropped)
+    }
+
+    fn claim(&self, w: &Want) -> Claim {
+        let slot = (self.slots.get(&w.id)).filter(|s| s.origins.len() as u32 == w.faces);
+        Claim {
+            importance: w.importance,
+            faces: w.faces,
+            settled: w.settled,
+            start: match slot {
+                Some(s) if w.settled <= s.settled => s.size.min(w.settled),
+                _ => w.settled,
+            },
+            holds_tiles: slot.is_some(),
+        }
+    }
+
+    /// Settles the light's size and marks its slot seen: call once per light a frame.
+    fn want(&mut self, frame: &Frame, c: &Candidate) -> Want {
+        let id = frame.ids[c.light];
+        let faces = faces(&frame.lights[c.light].0);
+        let settled = self.settle(id, faces, c);
+        if let Some(slot) = self.slots.get_mut(&id) {
+            slot.seen = self.frame;
+        }
+        Want {
+            light: c.light,
+            id,
+            importance: c.importance,
+            faces,
+            settled,
+        }
     }
 
     fn settle(&mut self, id: u32, faces: u32, c: &Candidate) -> u32 {
@@ -135,9 +184,16 @@ impl ShadowSlots {
         settle(slot.settled, &mut slot.off_band, c.want, c.size)
     }
 
-    fn place_evicting(&mut self, k: &Kept, faces: u32, now: u64) -> bool {
+    fn idle_cells(&self) -> u32 {
+        (self.slots.values())
+            .filter(|s| s.seen < self.frame)
+            .map(Slot::cells)
+            .sum()
+    }
+
+    fn place_evicting(&mut self, k: &Kept, now: u64) -> bool {
         loop {
-            if let Some(origins) = self.try_place(k.size, faces) {
+            if let Some(origins) = self.try_place(k.size, k.faces) {
                 self.slots.insert(k.id, slot(origins, k, now));
                 return true;
             }
@@ -167,14 +223,13 @@ impl ShadowSlots {
     }
 
     /// Called once idle slots are evicted: largest first in Z-order leaves no gap, so all kept fit.
-    fn repack(&mut self, frame: &Frame, kept: &[Kept], now: u64) {
+    fn repack(&mut self, kept: &[Kept], now: u64) {
         let mut order: Vec<&Kept> = kept.iter().collect();
         order.sort_by_key(|k| std::cmp::Reverse(k.size));
         let old = std::mem::take(&mut self.slots);
         self.grid = CellGrid::default();
         for k in order {
-            let faces = faces(&frame.lights[k.light].0);
-            let origins = (self.try_place(k.size, faces))
+            let origins = (self.try_place(k.size, k.faces))
                 .expect("the budget leaves room for every kept light, packed largest first");
             let off_band = (old.get(&k.id))
                 .filter(|s| s.settled == k.settled)
@@ -223,10 +278,8 @@ impl ShadowSlots {
 
     #[cfg(test)]
     pub(super) fn held_cells(&self) -> (u32, u32) {
-        let by_slots = (self.slots.values())
-            .map(|s| s.origins.len() as u32 * cells(s.size))
-            .sum();
-        (CELLS * CELLS - self.grid.free_cells(), by_slots)
+        let by_slots = self.slots.values().map(Slot::cells).sum();
+        (super::alloc::ATLAS_CELLS - self.grid.free_cells(), by_slots)
     }
 }
 

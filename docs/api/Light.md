@@ -107,9 +107,14 @@ spot light casts only when `SetCastShadows(id, true)` (off by default, as in Uni
 each one costs a depth pass per tile), or when a script creates it while the game
 plays (*Mode*, below). Shadowed point and spot lights share one
 2048² **shadow atlas** (#468): a spotlight takes one tile, a point light six (one
-per cube face). Each frame the atlas goes to the most important lights the camera
-can see — screen coverage times intensity — at 512² down to 128² per tile, nearer
-and brighter lights getting the bigger tiles. A shadowed light that finds no room
+per cube face), of 512² down to 128² by how much of the screen the light covers.
+**Every light in view gets a shadow before any gets a sharp one** (#3243). When the
+sizes they want do not fit, tiles are halved, the least important light's first
+(importance is screen coverage times intensity), until all fit; the room left over
+goes back to the most important first. So a hall of 50 lamps has 50 shadows, the
+dim ones soft. A light is dropped only when they do not fit even at 128² each (256
+tiles: 42 point lights, or 256 spots), the least important first, though a spot may
+take a tile too few for a more important point light's six. A dropped light
 still shades, unshadowed, and is counted in `Debug.Stats().shadow_lights_dropped`;
 `shadowed_lights`, `shadow_atlas_tiles` and `shadow_atlas_texels` show how full the
 atlas is. Static casters (objects flagged static) are cached per tile, as the sun's
@@ -121,13 +126,17 @@ from frame to frame (#1711, HDRP's cached shadow atlas): one blinking to intensi
 so it comes back with its bake; a tile changes size only after the light's wanted
 size has been out of its band for 15 frames in a row (a quarter of a step past
 either end of its own step, `[0.75 × size, 2.25 × size)`, never past the largest
-tile, so a light the camera walks into always reaches it). A tile the atlas had to
-shrink to fit grows back as soon as the room is there. A moving or
+tile, so a light the camera walks into always wants it). A tile the atlas had to
+shrink to fit grows back once there is room that no light holds: a light out of view
+holds its tiles for those 600 frames, so a camera turning away and back re-bakes
+nothing, while a light that comes into view, or whose wanted size grows, takes them.
+When some are dropped, a light with tiles gives them up only to one a quarter more
+important. A moving or
 turning light re-bakes every frame it moves, and so does a light whose tiles the
 atlas has to repack (a new light that the free space could hold only once
 rearranged).
 The atlas holds sixteen 512² tiles, so one point light at full size takes
-six of them. Every caster shadows
+six of them, and three do not all fit at it. Every caster shadows
 into the atlas as it does into the cascades: cutout and dissolving materials clip
 their shadow, skinned meshes cast in their animated pose. Lit particles are not
 shadowed. **Shadow fade distance** (`SetShadowFadeDistance`, HDRP's *Shadow Fade

@@ -3,6 +3,8 @@
 
 use super::plan::{CELLS, MIN_TILE};
 
+pub(super) const ATLAS_CELLS: u32 = CELLS * CELLS;
+
 #[derive(Clone, Debug)]
 pub(super) struct CellGrid {
     used: Vec<bool>,
@@ -11,7 +13,7 @@ pub(super) struct CellGrid {
 impl Default for CellGrid {
     fn default() -> Self {
         Self {
-            used: vec![false; (CELLS * CELLS) as usize],
+            used: vec![false; ATLAS_CELLS as usize],
         }
     }
 }
@@ -19,7 +21,7 @@ impl Default for CellGrid {
 impl CellGrid {
     pub(super) fn place(&mut self, size: u32) -> Option<[u32; 2]> {
         let run = cells(size);
-        let start = (0..CELLS * CELLS)
+        let start = (0..ATLAS_CELLS)
             .step_by(run as usize)
             .find(|&i| (i..i + run).all(|c| !self.used[c as usize]))?;
         self.mark(start, run, true);

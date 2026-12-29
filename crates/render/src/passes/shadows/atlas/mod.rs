@@ -3,6 +3,7 @@ mod blit;
 mod cache;
 mod hysteresis;
 mod plan;
+mod share;
 mod slots;
 mod sweep;
 use crate::gpu::ops::{CountedDevice as _, CountedQueue as _};
@@ -219,5 +220,9 @@ mod pvs_gpu_tests;
 #[cfg(test)]
 #[path = "settle_tests.rs"]
 mod settle_tests;
+#[cfg(test)]
+mod share_gpu_tests;
+#[cfg(test)]
+mod steady_tests;
 #[cfg(test)]
 mod sweep_tests;
