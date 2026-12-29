@@ -188,6 +188,10 @@ mod room_tests;
 mod capture_tests;
 
 #[cfg(test)]
+#[path = "dark_tests.rs"]
+mod dark_tests;
+
+#[cfg(test)]
 #[path = "face_tests.rs"]
 mod face_tests;
 

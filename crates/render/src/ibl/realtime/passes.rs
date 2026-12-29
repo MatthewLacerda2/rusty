@@ -5,7 +5,7 @@ use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::timing::{GpuPass, GpuTimer};
 
-/// `cs_mirror`'s and `cs_halve`'s workgroup edge.
+/// The workgroup edge of every entry point.
 const GROUP: u32 = 8;
 
 type Recording<'a> = (&'a wgpu::Device, &'a mut wgpu::CommandEncoder, &'a GpuTimer);
@@ -13,7 +13,7 @@ type Recording<'a> = (&'a wgpu::Device, &'a mut wgpu::CommandEncoder, &'a GpuTim
 pub(super) struct CapturePasses {
     mirror: wgpu::ComputePipeline,
     halve: wgpu::ComputePipeline,
-    pad: wgpu::ComputePipeline,
+    blocks: wgpu::ComputePipeline,
 }
 
 impl CapturePasses {
@@ -34,7 +34,7 @@ impl CapturePasses {
         Self {
             mirror: pipeline("cs_mirror"),
             halve: pipeline("cs_halve"),
-            pad: pipeline("cs_pad"),
+            blocks: pipeline("cs_blocks"),
         }
     }
 
@@ -69,13 +69,16 @@ impl CapturePasses {
         }
     }
 
-    pub(super) fn pad(
+    /// Six faces, `edge` texels across in `blocks`.
+    pub(super) fn blocks(
         &self,
         (device, encoder, timer): Recording,
-        (small, block): (&wgpu::TextureView, &wgpu::TextureView),
+        (level, blocks): (&wgpu::TextureView, &wgpu::TextureView),
+        edge: u32,
     ) {
-        let group = bind(device, &self.pad, &[(4, small), (5, block)]);
-        run((encoder, timer), &self.pad, &group, [1, 1, 6]);
+        let group = bind(device, &self.blocks, &[(4, level), (5, blocks)]);
+        let n = edge.div_ceil(GROUP);
+        run((encoder, timer), &self.blocks, &group, [n, n, 6]);
     }
 }
 

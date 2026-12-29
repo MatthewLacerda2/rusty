@@ -99,3 +99,6 @@ mod name_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod dark_tests;
