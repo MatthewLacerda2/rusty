@@ -1175,6 +1175,7 @@ scene.materials{}.transmission_color[]: f32
 scene.materials{}.transmittance_color: tuple(3)
 scene.materials{}.transmittance_color[]: f32
 scene.materials{}.uv_mapping: enum UV0|Planar|Triplanar
+scene.materials{}.vertex_colors: bool
 scene.materials{}.world_size: f32
 scene.materials{}.writes_motion: bool
 scene.meshes: map

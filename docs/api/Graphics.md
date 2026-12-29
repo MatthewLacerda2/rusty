@@ -797,7 +797,7 @@ unlit material's hit (a light's own mesh) is its unlit colour, unlit and reflect
 nothing, as it draws on screen. Otherwise its diffuse is the material's base colour (a base
 colour map is read from a shared 256×256 copy with mips, at its UV0 and the material's
 tiling, at a mip from the ray's footprint, so a far hit does not alias) times its mesh's
-vertex colour, times its diffuse
+vertex colour where the material asks for it (`vertex_colors`), times its diffuse
 share, `(1 - reflectivity) * (1 - metallic)`, times its light. Its specular is the
 environment's: the reflection probes the object's own centre blends on screen (else the
 fallback probe or the sky), read along the direction reflected about the hit's normal at

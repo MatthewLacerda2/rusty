@@ -152,7 +152,7 @@ print(Mesh.GetRayMesh(tree)) --> Sphere
   little smaller than the crown, for the light that passes between the leaves; a trunk and a blob or
   two are enough, and every copy shares the one shape. [`Editor.BakeRayMesh`](Editor.md#a-shape-for-rays-to-hit)
   makes one.
-- **Its look** is the one colour, times the shape's own vertex colours, all diffuse: no maps, shine or
+- **Its look** is the one colour (the shape's own vertex colours are ignored), all diffuse: no maps, shine or
   glow. The directional lights and the light probes around it light it, or the scene's ambient where no
   probes are baked: a lightmapped mesh's too, and never by the mesh's lightmap. Bake probes where the
   ambient is far from what the place shows, as in a dark hall.
