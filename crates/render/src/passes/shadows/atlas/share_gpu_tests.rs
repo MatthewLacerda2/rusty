@@ -27,7 +27,7 @@ fn gpu_a_lamp_under_the_floor_beside_bright_spots_lights_nothing_above_it() {
     let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
         return;
     };
-    let cam = looking(Vec3::new(0.0, 2.0, 7.0), Vec3::new(0.0, 1.0, 0.0));
+    let cam = looking(Vec3::new(0.0, 1.5, 4.0), Vec3::new(0.0, 1.0, 0.0));
     let face = [Vec3::new(0.0, 0.5, 1.0), Vec3::new(0.0, 1.5, 1.0)];
     let mut lit = |under| brightness(&mut r, &hall(under), &cam, &face);
     let (without, open, shadowed) = (lit(None), lit(Some(false)), lit(Some(true)));
