@@ -48,6 +48,10 @@ class Unit(unittest.TestCase):
     def test_a_changed_test_file_runs_alone(self):
         self.assertEqual(plan("crates/render/src/ibl/live/slice_tests.rs").modules, {"rusty-render": ["ibl::live::slice_tests"]})
 
+    def test_a_test_file_that_is_gone_runs_its_folder(self):
+        p = plan("crates/render/src/ibl/live/gone_tests.rs")
+        self.assertEqual((p.modules, p.smoke), ({"rusty-render": ["ibl::live"]}, None))
+
     def test_a_small_crate_runs_whole_and_its_namers_by_name(self):
         p = plan("crates/nav/src/grid.rs")
         self.assertEqual((p.crates, p.modules), (["rusty-nav"], {"rusty": ["nav"]}))

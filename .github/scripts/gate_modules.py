@@ -13,7 +13,7 @@ of its folders used to run them all. The unit is the **module folder**:
 **A small crate runs whole** (all but `NARROWED`): its tests take seconds, and it is flat enough
 that its files lean on each other. What names the change in other crates still runs by name.
 
-A changed test file runs itself and the files that use it. A file everything goes through (a
+A changed test file runs itself and the files that use it; one that is gone, its folder. A file everything goes through (a
 crate root, a name too widely said) runs its own and the **smoke set** (`SMOKE`), and so does
 a change no test is found for: a plan of no test would say nothing was asked.
 Pure over the sources it is given.
@@ -122,6 +122,7 @@ def select(path: str, names: gate_names.Names) -> Picked:
     if not small and not binary:
         out = unit(path, names) if not gate_readers.is_test_file(path) else [
             Reader(path, crate, module) for module in tests_of(path, names)]
+        out = out or unit(path, names)  # a helper of the folder's tests, or a test file that is gone
     for file in sorted(users):
         at = names.members[gate_readers.member_of(file, names.members)]
         if not small or at != crate:
