@@ -49,6 +49,7 @@ pub(super) fn block(
 
 pub(super) fn scene(mode: LightMode, mixed: MixedLightingMode, roughness: f32) -> (Scene, u32) {
     let mut scene = Scene::new();
+    scene.flat_ambient();
     scene.skybox_path = String::new();
     scene.ambient_color = Vec3::splat(0.02);
     scene.lighting_settings.mixed_lighting_mode = mixed;

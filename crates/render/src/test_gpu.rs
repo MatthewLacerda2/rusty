@@ -32,6 +32,7 @@ pub(crate) fn black_sky(scene: &mut rusty_scene::Scene) {
         .save(&path)
         .expect("write the black sky");
     scene.skybox_path = path.to_string_lossy().into_owned();
+    scene.flat_ambient();
 }
 
 /// Gives `id` a mesh of its own, its vertices coloured: the primitives' ids are shared.

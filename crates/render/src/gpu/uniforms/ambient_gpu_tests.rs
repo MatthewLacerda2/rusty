@@ -87,10 +87,12 @@ fn gpu_the_ambient_is_todays_in_color_mode_and_the_cpus_in_both() {
     let Some(r) = crate::test_gpu::headless_or_skip(8, 8) else {
         return;
     };
-    let mut bright = Scene::new();
+    let (mut plain, mut bright) = (Scene::new(), Scene::new());
+    plain.flat_ambient();
+    bright.flat_ambient();
     bright.ambient_color = Vec3::new(0.9, 0.3, 0.1);
     bright.ambient_intensity = 2.5;
-    for scene in [Scene::new(), bright] {
+    for scene in [plain, bright] {
         let gpu = probe(&r, &scene);
         let drift = gpu.iter().map(|(n, t)| (*n - *t).abs().max_element());
         let drift = drift.fold(0.0, f32::max);

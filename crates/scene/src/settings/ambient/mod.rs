@@ -93,6 +93,13 @@ impl DrawnAmbient {
 }
 
 impl Scene {
+    /// Test hook: flat light, `Color` at intensity 0.55, what renderer tests are measured under.
+    #[doc(hidden)]
+    pub fn flat_ambient(&mut self) {
+        self.ambient.mode = AmbientMode::Color;
+        self.ambient_intensity = 0.55;
+    }
+
     pub fn drawn_ambient(&self) -> DrawnAmbient {
         let mut drawn = DrawnAmbient {
             color: self.ambient_color,
