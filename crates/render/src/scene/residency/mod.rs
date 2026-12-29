@@ -98,10 +98,16 @@ impl Renderer {
     }
 
     /// Residency settles before the frame's counters, so they read what is left resident.
-    pub(crate) fn finish_main_frame(&mut self, view: &crate::RenderView, scene: &Scene, bias: f32) {
+    pub(crate) fn finish_main_frame(
+        &mut self,
+        view: &crate::RenderView,
+        scene: &Scene,
+        (bias, editor_mode): (f32, bool),
+    ) {
         self.settle_residency(scene);
         self.lap("release");
-        self.stream_mips(scene, view.scene_size().height, bias);
+        let budget = self.texture_budget_mb(editor_mode);
+        self.stream_mips(scene, view.scene_size().height, (bias, budget));
         self.finish_counters(view);
     }
 
