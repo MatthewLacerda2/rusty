@@ -1097,7 +1097,7 @@ mostly made of. Start from one before writing a graph: instance it, set `wear`,
 | `ceramic_tile` | 2 | 0.0015, the grout | 0.1 | `unit_m` 0.125, `joint_m` 0.004, `joints` | glaze | glossy tiles, per-tile tone and tilt, grimy grout, cracked and chipped tiles |
 | `asphalt` | 4 | 0.0025, a stone | 0.1 | `stone_m` 0.01, the largest | — | packed aggregate in dark binder, polished stone tops, cracks and tar patches |
 | `ground_sand_pebbles` | 4 | 0.01, about a pebble | 0.1 | `pebble_m` 0.035, the largest | — | packed undulating sand, clumped half-buried pebbles with sand banked against them |
-| `fabric_carpet` | 2 | 0.0015, a loop | 0.1 | `loop_m` 0.0078125 | yarn | loop pile in the normal map, fibre fuzz in roughness, trodden patches and stains |
+| `fabric_carpet` | 2 | 0.0015, a loop | 0.1 | `loop_m` 0.006 | yarn | loop pile in the normal map, fibre fuzz in roughness, trodden patches and stains |
 
 **The interface, all thirteen.** `wear` (0–1, default 0.3): 0 is new, 1 is derelict.
 `tint` (a colour) where the table names one: the colour is in the texture.

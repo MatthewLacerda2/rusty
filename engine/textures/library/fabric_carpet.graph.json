@@ -6,12 +6,12 @@
     "tile_m": { "type": "number", "default": 2, "min": 0.05, "max": 64 },
     "depth_m": { "type": "number", "default": 0.0015, "min": 0, "max": 0.5 },
     "mark_m": { "type": "number", "default": 0.1, "min": 0, "max": 2 },
-    "loop_m": { "type": "number", "default": 0.0078125, "min": 0.001, "max": 0.1 }
+    "loop_m": { "type": "number", "default": 0.006, "min": 0.001, "max": 0.1 }
   },
   "nodes": [
     { "id": "loop", "op": "shape", "kind": "rounded_rect", "size": [0.86, 0.62], "roundness": 1, "profile": "hemisphere" },
-    { "id": "loops", "op": "tile", "count": { "calc": "tile_m / loop_m" }, "offset": 0.5, "jitter": 0.12, "value_jitter": 0.35, "seed": 131, "inputs": ["loop"] },
-    { "id": "loop_id", "op": "tile", "count": { "calc": "tile_m / loop_m" }, "offset": 0.5, "jitter": 0.12, "output": "random", "seed": 131, "inputs": ["loop"] },
+    { "id": "loops", "op": "tile", "count": { "calc": "tile_m / loop_m" }, "offset": 0.5, "jitter": 0.6, "value_jitter": 0.35, "seed": 131, "inputs": ["loop"] },
+    { "id": "loop_id", "op": "tile", "count": { "calc": "tile_m / loop_m" }, "offset": 0.5, "jitter": 0.6, "output": "random", "seed": 131, "inputs": ["loop"] },
     { "id": "fuzz", "op": "anisotropic_noise", "scale": { "calc": "clamp(tile_m / 0.002, 1, 4096)" }, "anisotropy": 3, "angle": 0.125, "seed": 132 },
     { "id": "fuzz_n", "op": "auto_levels", "inputs": ["fuzz"] },
     { "id": "nap_raw", "op": "noise", "kind": "fbm", "scale": { "calc": "tile_m / 0.08" }, "octaves": 5, "seed": 133 },
