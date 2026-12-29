@@ -195,8 +195,8 @@ def run(tree: Tree, prs: list[int], argv: list[str], handle, post: bool, github,
     code, out = tree.test(argv, "shared", handle)
     if code == 0:
         seconds, counts = gpu_results.summary(out) or ("?", "counts not read")
-        if counts.startswith("0 tests"):
-            said("the plan's pick holds no GPU test, so nothing ran and nothing is answered (ALL=1 runs the whole group)")
+        if planned and gpu_plan.canary_alone(counts):
+            said("the plan's pick holds no GPU test but the canary, so nothing is answered (ALL=1 runs the whole group)")
             return 0
         verb = VERB.format(" ".join(map(str, prs)))
         asked = adapter_asked(argv)

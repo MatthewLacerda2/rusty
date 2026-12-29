@@ -17,6 +17,8 @@ import gate_run
 
 WHOLE = "group(gpu*)"  # the Makefile's `GPU_TESTS`: a run of it was given no filter
 PLANNED = "--planned"
+#: The test that prints the adapter it ran on, which a `Done:` comment reads: run with any pick.
+CANARY = "test(/(^|::)test_gpu::tests::gpu_adapter_present_when_required$/)"
 
 
 def filterset(p: gate_plan.Plan) -> str | None:
@@ -24,7 +26,7 @@ def filterset(p: gate_plan.Plan) -> str | None:
     if p.fallback:
         return WHOLE
     tests = gate_run.picked(p)
-    return f"{WHOLE} & ({tests})" if tests else None
+    return f"{WHOLE} & ({tests} | {CANARY})" if tests else None
 
 
 def plan(tree: Path, main: str, git) -> gate_plan.Plan:
@@ -33,7 +35,7 @@ def plan(tree: Path, main: str, git) -> gate_plan.Plan:
     packages = gate_plan.metadata(tree)
     if isinstance(packages, str):
         return gate_plan.Plan(fallback=packages)
-    return gate_plan.plan(paths, gate_plan.members_of(packages, tree), (tree / gate_plan.CI).read_text(), root=tree)
+    return gate_plan.of(paths, packages, root=tree)
 
 
 def narrowed(argv: list[str], tree: Path, main: str, git, asked=plan) -> list[str] | None:
@@ -45,5 +47,9 @@ def narrowed(argv: list[str], tree: Path, main: str, git, asked=plan) -> list[st
         return None
     print(f"pr-tree: {'the whole GPU group: ' + p.fallback if p.fallback else 'the plan picks ' + tests} (ALL=1: the whole group)", file=sys.stderr)
     at = len(argv) - 1 - argv[::-1].index("-E")
-    # A diff's tests may hold no GPU one: nothing to run is no failure.
-    return [*argv[:at], "-E", tests, *argv[at + 2:], "--no-tests=pass"]
+    return [*argv[:at], "-E", tests, *argv[at + 2:]]
+
+
+def canary_alone(counts: str) -> bool:
+    """Whether a run's `counts` say the plan's pick held no GPU test: the canary ran, and nothing else."""
+    return counts.startswith("1 test run")

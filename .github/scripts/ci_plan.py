@@ -85,7 +85,7 @@ def decide(paths: list[str] | None, base: str) -> dict[str, str]:
     if isinstance(packages, str):
         return whole(packages)
     text = gate_plan.makefile_text_change(paths, base) if base else False
-    p = gate_plan.plan(paths, gate_plan.members_of(packages), (ROOT / gate_plan.CI).read_text(), text)
+    p = gate_plan.of(paths, packages, text)
     return outputs(paths, p, sorted(pkg["name"] for pkg in packages), gate_run.current())
 
 

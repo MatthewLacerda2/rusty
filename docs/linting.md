@@ -206,15 +206,31 @@ so by `make scripts`).
 Nobody runs a test for what already worked and the change does not touch, so
 `make gates` plans from the branch's diff against `origin/main`
 (`.github/scripts/gate_plan.py`, run by `gate_run.py`): `quick-gates` always;
-`clippy` and `doc` over the workspace when any `.rs` changed; the tests of each
-crate holding a changed file, in `make test`'s parts; `fuzz-check` and `deny` when
+`clippy` and `doc` over the workspace when any `.rs` changed; the tests the changed files
+can break, in `make test`'s parts; `fuzz-check` and `deny` when
 their inputs changed. The root `.gitignore`
-adds no step: `tools/lint`, in `quick-gates`, is the one gate that reads it. The root
-package's integration tests run whole when `src/` changed. **What a renderer branch changes beside a crate** is placed by who can see it
-(`gate_content.py`): a shader under `engine/shaders/` runs `rusty-render` and
-`rusty-shadergen`, as their own `.rs` would, and any other test that names it; a test
-game its own play test and the tests that generate it; a file of `tests/` its module and
-the files that use it (`gate_suite.py`), or the whole suite when most of it does
+adds no step: `tools/lint`, in `quick-gates`, is the one gate that reads it. 
+
+**A crate is not the unit; the module folder is** (`gate_modules.py`). A changed `.rs` runs:
+- **its folder's tests**: `ibl/realtime/refresh.rs` runs `ibl::realtime::`. A folder's other
+  subfolders are units of their own;
+- **the tests of the files that name what it exports**, in any crate, one step out
+  (`gate_names.py`): an item only it defines, a path through its module, a Lua function it
+  registers called from a test's script, the binary it is. A dependent crate runs for a name,
+  never because it depends on the change;
+- **the smoke set in place of a name's users** when more than 30 files say the name
+  (`Renderer`), or the file is a crate's root, or no test names the change: a few whole-frame
+  and whole-session tests, listed with a reason each in `gate_modules.SMOKE`;
+- **the whole crate** where that takes under a minute: every crate but `rusty-render`,
+  `rusty-dev` and the root package (`gate_modules.NARROWED`, with the times measured).
+
+A file in `rusty-render` that builds a pipeline also runs the test that counts them all.
+**A shader** (`gate_shaders.py`) runs the tests of the modules that load it, through whatever
+`#import`s it, `rusty-shadergen` whole and any test that reads the file; one past 10 loaders
+(`common.wgsl`) runs the smoke set instead. **A test game** runs its own play test and the
+tests that generate it, `games/shared/` and the generator every game's; **no other change
+plays one** (`docs/testing.md`, *Test games*). A file of `tests/` runs its module and
+the files that use it (`gate_suite.py`), or the smoke set when most of the suite does
 (`tests/play.rs`). **A root test that holds a list or a serde shape of another crate's**
 (the scene format's fingerprint, the Lua surface against `docs/api/`) names what it
 checks in its own source, `//! guards: crates/components/src/, crates/scene/src/`
@@ -224,22 +240,18 @@ new test of that kind carries the line; no check can tell which tests are of tha
 A `mod.rs` of only `mod` and `use` lines runs no test but the layout
 guard, so keep helpers out of `tests/gpu/mod.rs`. **Markdown that code reads** (`docs/api/`, `docs/game-agent.md`,
 `game_claude.md`) runs the tests that read it, found by the string literals naming
-it (`gate_readers.py`): a test's module, a production reader's whole crate and the
+it (`gate_readers.py`): a test's module, a production reader as if it had changed and the
 tests that name it, every gate for a shared test helper. A change it cannot place
 (a manifest, the lockfile, the toolchain, the `Makefile`, a workflow, a fixture,
 the rest of `engine/`) runs every gate, and says which path and why.
-`make gates ARGS=--plan` prints the steps, the readers chosen and the `Gates on`
+`make gates ARGS=--plan` prints the steps, what each changed path runs and the `Gates on`
 line; `make gates STEP=<step>` runs one; `make gates ALL=1` runs everything.
 
-**CI asks the same plan, with dependents** (`.github/scripts/ci_plan.py`, in `ci.yml`'s
-`changes` job): `build-test` runs the tests of the changed crates *and of every crate
-that depends on one* (`cargo metadata`), the last look before `main` and the only one
-that would see a physics change break navigation. The root package depends on every
-crate, so its integration tests run whenever a crate's do; its GPU ones (`tests/gpu/`)
-only when a crate they reach changed, and a changed one by name. The
-crates they reach are read from the sources (`gate_gpu.py`), not listed: the ones their
-files name, the helpers they use and the binaries they start (`game`, for the test
-games), with every crate those are built from; a name it cannot follow runs them. A pull request, the queue's update or dispatch, a push to `main` and a
+**Every caller asks the same plan**: a coder, CI (`.github/scripts/ci_plan.py`, in `ci.yml`'s
+`changes` job), the merge queue and `make test-gpu PR=` (cut to the GPU group,
+`bench/gpu_plan.py`). It reads names, so it misses what no name shows (a changed default, a
+value read through a trait). **The nightly run of `main` is the net**: it runs everything,
+games too, and `main-health` files what it finds, so no full run is added before a merge. A pull request, the queue's update or dispatch, a push to `main` and a
 train are each planned from their own diff; a dispatch without `base` (a proof run, the
 nightly run of `main`) runs everything. What the plan cannot place runs everything, and
 so does a change to the plan's own code or a plan that failed. A shard still builds the
@@ -247,7 +259,7 @@ whole workspace (a `-p` build unifies features differently) unless the diff can 
 engine test: then the `dev` shards end at once and the default one runs the lint
 xtask's tests alone.
 
-**A narrowed run says what it narrowed to.** `ci-gate` prints each crate run and each
+**A narrowed run says what it narrowed to.** `ci-gate` prints what runs in each crate and each
 one skipped, with why, and its first step's name is the plan in one line
 (`merging/verdict/planned.py`): `make mergeable` refuses a run whose plan was made for
 another diff than the head's, one that printed none, and one that ran no test though a
@@ -273,7 +285,7 @@ crate changed; `ci-gate` is red when the plan names tests and no shard ran, and 
   runs the same two checks on the working tree unconditionally.
   `git push --no-verify` skips it.
 - **Before readying a PR:** `make gates` (*What the gates run*, below). CI adds
-  the tests of the crates that depend on the changed ones.
+  no more tests: it runs the same plan.
 - **CI:** `.github/workflows/{ci,lint}.yml` — the durable layer; survives `--no-verify`.
 
 ## The lint policy lives in `Cargo.toml`

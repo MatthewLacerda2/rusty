@@ -6,7 +6,7 @@ A step is named for the stamp the ready hook asks of it: `quick-gates`, `clippy`
 and this run's are one list (`steps`), and a step run alone leaves its stamp:
 
     make gates                  every planned step; stamps `gates` when all pass
-    make gates ARGS=--plan      print the steps, the readers chosen and the PR line
+    make gates ARGS=--plan      print the steps, what each path runs and the PR line
     make gates STEP=<step>      one step, so each fits one cloud tool call
 
 A step that is a whole `make` verb runs that verb, which stamps itself; a narrowed one
@@ -82,7 +82,9 @@ def picked(p: Plan) -> str:
         one = modules[0] if len(modules) == 1 else f"({'|'.join(modules)})"
         terms.append(f"(package(={crate}) & test(/^{one}(::|$)/))")
     tests = " | ".join(terms)
-    return f"({tests}) - {gate_content.PLAYED}" if tests and not p.games else tests
+    root = [""] if gate_content.ROOT_PACKAGE in p.crates else p.modules.get(gate_content.ROOT_PACKAGE, [])
+    plays = any(f"{gate_content.PLAY_TESTS}::".startswith(f"{m}::" if m else "") for m in root)
+    return f"({tests}) - {gate_content.PLAYED}" if plays and not p.games else tests
 
 
 def test_steps(p: Plan, r: Recipes) -> list[tuple[str, list[list[str]]]]:

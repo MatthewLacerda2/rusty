@@ -215,7 +215,7 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
 
     def names() -> gate_names.Names:
         if not loaded:
-            loaded.append(gate_names.Names(members, gate_readers.load(root, members) if sources is None else sources))
+            loaded.append(gate_names.of(members, gate_readers.load(root, members) if sources is None else sources))
         return loaded[0]
 
     def take(path: str, picked: gate_modules.Picked) -> None:
@@ -324,6 +324,11 @@ def members_of(packages: list[dict], root: Path = ROOT) -> dict[str, str]:
     return members
 
 
+def of(paths: list[str], packages: list[dict], makefile_text: bool = False, root: Path = ROOT) -> Plan:
+    """The plan of `paths` over the checkout at `root`, whose workspace holds `packages`."""
+    return plan(paths, members_of(packages, root), (root / CI).read_text(), makefile_text, root=root)
+
+
 def here() -> Plan:
     """This checkout's plan, as a coder asks it."""
     packages = metadata()
@@ -332,5 +337,4 @@ def here() -> Plan:
     paths = fuzz_gate.changed_paths()
     if paths is None:
         return Plan(fallback="git cannot say what the branch changes (no origin/main?)")
-    ci_yml = (ROOT / CI).read_text()
-    return plan(paths, members_of(packages), ci_yml, makefile_text_change(paths))
+    return of(paths, packages, makefile_text_change(paths))

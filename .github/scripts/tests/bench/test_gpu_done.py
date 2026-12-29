@@ -50,7 +50,7 @@ class Recipe(unittest.TestCase):
 
     def test_prs_runs_the_shared_tree_and_the_whole_group_is_the_one_named(self):
         line = self.recipe("PRS=5 6", "POST=1").stdout
-        self.assertIn("pr-tree.py --shared --post 5 6 -- env RUSTY_REQUIRE_GPU=1", line)
+        self.assertIn("pr-tree.py --shared --post --planned 5 6 -- env RUSTY_REQUIRE_GPU=1", line)
         self.assertIn(f"-E '{gpu_share.WHOLE}'", line)
         self.assertNotIn("--post", self.recipe("PRS=5 6").stdout)
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-import gate_plan
 from merging.queue import outcomes
 from merging.train import ride, world
 from merging.verdict import github, planned
@@ -42,15 +41,8 @@ class Union(unittest.TestCase):
         self.assertEqual(world.diff(lambda *a: (128, ""), "main", "tip"), [])
 
     def test_a_run_over_the_union_lands_and_one_over_a_member_does_not(self):
-        self.assertEqual(waited(planned.line(DIFF, ["rusty-logging", "rusty-render"], [], True)), outcomes.GO)
-        self.assertEqual(waited(planned.line(DIFF[:1], ["rusty-logging"], [], False)), ride.STALLED)
-
-    def test_the_union_runs_every_members_dependents(self):
-        packages = gate_plan.metadata()
-        ci = (gate_plan.ROOT / gate_plan.CI).read_text()
-        crates = lambda *paths: set(gate_plan.plan(list(paths), gate_plan.members_of(packages), ci,
-                                                   uses=gate_plan.uses_of(packages)).crates)
-        self.assertEqual(crates(*DIFF), crates(DIFF[0]) | crates(DIFF[1]))
+        self.assertEqual(waited(planned.line(DIFF, True)), outcomes.GO)
+        self.assertEqual(waited(planned.line(DIFF[:1], True)), ride.STALLED)
 
 
 if __name__ == "__main__":

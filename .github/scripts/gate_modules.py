@@ -87,7 +87,7 @@ def folded(crate: str, modules: set[str], names: gate_names.Names) -> list[str]:
         above = ("::".join(parts[:n]) for n in range(1, len(parts)))
         out.add(next((a for a in above if a not in every
                       and {m for m in every if m.startswith(a + "::")} <= modules), module))
-    return sorted(out)
+    return sorted(m for m in out if not any(m.startswith(o + "::") for o in out))
 
 
 def unit(path: str, names: gate_names.Names) -> list[Reader]:
@@ -114,9 +114,9 @@ def select(path: str, names: gate_names.Names) -> Picked:
     crate = names.members[directory]
     small = crate not in NARROWED
     root, binary = path.rsplit("/", 1)[-1] in ROOTS, gate_names.binary(path)
-    if names.module(path) is None and not root and not binary and not small:
+    tested = binary and gate_readers.HAS_TEST.search(names.sources.get(path, ""))  # no module names them
+    if tested or names.module(path) is None and not root and not binary and not small:
         return Picked([], whole=crate)
-    # A small crate's root is what its dependents reach it by: its own tests stand for it.
     users, wide = (set(), ["the crate's root"]) if root else names.namers(path)
     out = []
     if not small and not binary:

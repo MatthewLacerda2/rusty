@@ -114,3 +114,13 @@ class Names:
                                        for a, b in BINARY.findall(gate_readers.code(t)))}
         wide = sorted(name for name, files in groups.items() if len(files) > WIDEST)
         return set().union(*(files for name, files in groups.items() if name not in wide)), wide
+
+
+_LAST: list[Names] = []
+
+
+def of(members: dict[str, str], sources: dict[str, str]) -> Names:
+    """The names of `sources`, kept for the last ones asked about: counting them takes a second."""
+    if not (_LAST and _LAST[0].sources is sources and _LAST[0].members == members):
+        _LAST[:] = [Names(members, sources)]
+    return _LAST[0]
