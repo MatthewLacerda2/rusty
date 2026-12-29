@@ -160,11 +160,11 @@ fn keep(kept: &mut Vec<(Key, Option<Sh9>)>, key: Key, sh: Option<Sh9>) {
     kept.push((key, sh));
 }
 
-#[cfg_attr(not(test), allow(unused_variables))]
 fn counted_decode(memo: &Memo, key: &Key) -> Option<Sh9> {
     #[cfg(test)]
     memo.decodes
         .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let _ = memo; // counted only in tests
     decode(&key.0, &key.2)
 }
 
