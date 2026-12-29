@@ -46,7 +46,7 @@ class Pipelines(unittest.TestCase):
 
 
     def test_every_way_an_import_is_written_is_followed(self):
-        for line in ("#import sky::{look, moon}", "#import sky::{\n    moon,\n    look, // the sky\n}", "#import sky::look as l",
+        for line in ("#import sky::{look, moon}", "#import sky::{\n    moon, // a disc\n    look,\n}", "#import sky::look as l",
                      "#import sky::{moon::{a, b}, look::{colour}}", "#import sky::look::colour"):
             with self.subTest(line=line):
                 self.assertEqual(plan("sky/look.wgsl", {**WGSL, "ui.wgsl": line}).modules, {"rusty-render": ["fog", "ui"]})

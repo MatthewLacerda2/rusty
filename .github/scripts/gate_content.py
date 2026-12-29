@@ -73,7 +73,7 @@ def asked(path: str, readers: list[Reader]) -> str | None:
         return PLAY_TESTS
     if path.startswith(GAMES):
         return f"{PLAY_TESTS}::{path.split('/')[1]}"
-    runs = path.startswith("tests/") and any(r.file == PLAY_FILE and r.module == PLAY_TESTS for r in readers)
+    runs = path.startswith("tests/") and any(r.file == PLAY_FILE for r in readers)
     return RUNNER_GAME if runs else None
 
 
