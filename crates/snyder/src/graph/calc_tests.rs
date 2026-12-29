@@ -64,6 +64,20 @@ fn a_whole_result_fills_an_integer() {
 }
 
 #[test]
+fn a_calc_clamped_to_a_params_limit_is_inside_it() {
+    let mut doc = wall();
+    doc["nodes"][1]["params"]["r"] = json!({ "calc": "clamp(tile_m, 0, 0.1)" });
+    let mut files = entries(doc);
+    files[1].1["params"]["r"] = json!({ "type": "number", "default": 0.05, "max": 0.1 });
+    let instance = recipe(instancing("wall.graph.json", json!({}), &[]));
+    let flat = expand(&instance, &graphs(&files)).unwrap().recipe;
+    near(
+        &serde_json::to_value(&flat.nodes[2]).unwrap()["radius"],
+        0.1,
+    );
+}
+
+#[test]
 fn a_calc_is_written_back_as_it_was() {
     let read = recipe(wall());
     let text = read.to_json().unwrap();

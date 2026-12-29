@@ -70,3 +70,29 @@ fn depth_joints_and_marks_each_do_what_they_say() {
         assert!(base(0.0) != base(0.1), "{path}: `mark_m` changes nothing");
     }
 }
+
+#[test]
+fn the_smallest_and_largest_sizes_bake_finite() {
+    for path in graphs_in(&library()) {
+        let params = &doc(&path)["params"];
+        for limit in ["min", "max"] {
+            let metres = params.as_object().unwrap().iter();
+            let at = metres.filter(|(k, _)| k.ends_with("_m"));
+            let at: Value = at.map(|(k, d)| (k.clone(), d[limit].clone())).collect();
+            for map in bake(&path, at, 0, &["base_color", "normal", "roughness"], 16) {
+                let finite = |p: &[f32; 4]| p.iter().all(|c| c.is_finite());
+                assert!(map.pixels().iter().all(finite), "{path} at its {limit}");
+            }
+        }
+        // One size at its limit, the rest real.
+        for tile in [0.05, 64.0] {
+            bake(
+                &path,
+                json!({ "tile_m": tile }),
+                0,
+                &["base_color", "normal"],
+                16,
+            );
+        }
+    }
+}

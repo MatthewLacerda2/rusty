@@ -66,7 +66,8 @@ fn calc(formula: &str, values: &Values) -> Result<Value, String> {
     // A whole result is written as an integer, which a count or a seed parses.
     Ok(match n.fract() == 0.0 && n.abs() < 1e9 {
         true => json!(n as i64),
-        false => json!(n),
+        // Through its short decimal: widened, 0.1 is over a param's `max` of 0.1.
+        false => json!(n.to_string().parse::<f64>().unwrap_or(f64::from(n))),
     })
 }
 
