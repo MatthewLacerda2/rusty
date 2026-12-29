@@ -4,9 +4,12 @@ use super::budget_tests::hall;
 use super::persist_tests::{light, SIDE};
 use super::plan::{AtlasPlan, MAX_TILE};
 use super::slots::ShadowSlots;
+use super::static_tests::{bake, frame, lamp_room, RES};
 use super::view::{Frame, Reach};
 use super::MAX_TILES;
 use crate::clusters::{LocalLight, MAX_VISIBLE_LIGHTS};
+use crate::ibl::cubemap_capture::{CaptureLens, CaptureSky, CubemapFace};
+use crate::{RenderView, OFFSCREEN_FORMAT};
 use rusty_scene::{Camera, LightType};
 
 fn step(slots: &mut ShadowSlots, lights: &[LocalLight], z: f32, atlas: (u32, Reach)) -> AtlasPlan {
@@ -46,18 +49,23 @@ fn a_lamp_past_the_distance_draws_nothing_and_soon_holds_no_tile() {
 }
 
 #[test]
-fn a_probes_capture_far_from_a_lamp_takes_no_tile_from_the_player() {
-    let mut slots = ShadowSlots::default();
-    let near = step(&mut slots, &lamp(), 20.0, (SIDE, Reach::of(30.0)));
-    let probe = Reach {
-        keeps: f32::INFINITY,
-        ..Reach::of(30.0)
+fn gpu_a_live_probe_far_from_a_lamp_takes_no_tile_from_the_player() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+        return;
     };
-    assert!(step(&mut slots, &lamp(), 200.0, (SIDE, probe))
-        .tiles
-        .is_empty());
-    let again = step(&mut slots, &lamp(), 20.0, (SIDE, Reach::of(30.0)));
-    assert_eq!(again.tiles, near.tiles);
+    let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, RES, RES);
+    let scene = lamp_room();
+    let before = frame(&mut r, &mut view, &scene);
+    let held = r.shadow_renderer.atlas.slots.held_cells();
+    assert_ne!(held.0, 0);
+    let mut face = RenderView::targetless(&r.device, OFFSCREEN_FORMAT, RES, RES);
+    let at = (Vec3::X * 200.0, CaptureSky::Live(CaptureLens::default()));
+    r.capture_faces(&mut face, &scene, at, &CubemapFace::ALL, |_, _, _, c| {
+        c.send();
+    });
+    assert_eq!(r.shadow_renderer.atlas.slots.held_cells(), held);
+    assert!(before == frame(&mut r, &mut view, &scene));
+    assert_eq!(bake(&r), (7, 0), "nothing baked again");
 }
 
 #[test]
@@ -68,11 +76,13 @@ fn crossing_the_distance_back_and_forth_moves_no_tile() {
     let atlas = (SIDE, Reach::of(30.0));
     let first = step(&mut slots, &lights, 29.0, atlas).tiles;
     assert_eq!(first.len(), 12);
+    let held = slots.held_cells().0;
     for frame in 0..100 {
         let out = frame % 2 == 0;
         let plan = step(&mut slots, &lights, if out { 31.0 } else { 29.0 }, atlas);
         let want = if out { &first[..6] } else { &first[..] };
         assert_eq!(plan.tiles, want, "frame {frame}");
+        assert_eq!(slots.held_cells().0, held, "none is freed, frame {frame}");
     }
 }
 
