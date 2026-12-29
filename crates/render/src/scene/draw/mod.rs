@@ -47,7 +47,6 @@ impl Renderer {
         let mut retained = self.retained.take(scene.id());
         let mut statics = std::mem::take(&mut retained.statics);
         let mut culls = CameraCulls::default();
-        let streams = self.streams_textures();
         let last = history.as_deref();
         let kept = self.cull_scene(
             scene,
@@ -58,9 +57,10 @@ impl Renderer {
         self.lap("solids.cull");
         let tested = out.tested.as_deref_mut();
         let probes = &self.reflection_probes;
-        let (runs, mut visible) = statics.runs(&kept.rows, (eye, &view.small), probes, tested);
-        for run in runs.runs.iter().filter(|_| streams) {
-            self.streaming.see(run.key.material, run.share);
+        let (runs, mut visible) =
+            statics.runs(&kept.rows, (eye, view.near.as_ref()), probes, tested);
+        for run in runs.runs.iter().filter(|_| view.near.is_some()) {
+            self.see(&run.key, &run.worn);
         }
         *out.statics = runs;
         if let Some(history) = history.as_deref_mut() {
@@ -68,12 +68,8 @@ impl Renderer {
         }
         for &(id, object, bounds) in &kept.items {
             visible += 1;
-            if let Some((min, max)) = bounds.filter(|_| streams) {
-                self.see_slots(
-                    object,
-                    view.small
-                        .share((min + max) * 0.5, (max - min).max_element()),
-                );
+            if let Some(near) = &view.near {
+                self.see_object(scene, (id, object, bounds), near);
             }
             let outline = ringed.contains(&id);
             let testable = bounds.filter(|_| hiz_testable(object, outline));
@@ -115,15 +111,6 @@ impl Renderer {
         }
         self.stand_ins.keep_ghosts(scene.id(), ghosts);
         drawn
-    }
-
-    fn see_slots(&mut self, object: &RenderObject, share: Option<f32>) {
-        let Some(share) = share else {
-            return;
-        };
-        for slot in &object.slots {
-            self.streaming.see(slot.key.material, share);
-        }
     }
 
     fn object_items(

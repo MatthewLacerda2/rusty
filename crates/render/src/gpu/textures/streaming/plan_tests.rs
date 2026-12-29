@@ -30,11 +30,11 @@ fn settled(maps: &mut [Candidate], budget: u64) -> (Vec<u32>, usize) {
 }
 
 #[test]
-fn a_seen_texture_grows_to_what_its_screen_size_needs_and_one_level_more() {
+fn a_seen_texture_grows_to_what_its_screen_size_needs() {
     let near = texture(1024, 3, Some(1024.0));
     let far = texture(1024, 9, Some(16.0));
     let got = plan(&[near, far], 0, u64::MAX).targets;
-    assert_eq!(got, [0, 5], "16 pixels need the 16² level, kept at 32²");
+    assert_eq!(got, [0, 6], "16 pixels need the 16² level");
 }
 
 #[test]

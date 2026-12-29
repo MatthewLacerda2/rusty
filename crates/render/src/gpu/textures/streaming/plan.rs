@@ -3,9 +3,6 @@
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
-/// Levels kept above the screen size's need: a tiled surface reads finer than its bounds.
-const MARGIN: f32 = 1.0;
-
 /// Levels better off a giver must be: only a need changed by as much moves a level back.
 const GAP: f32 = 2.0;
 
@@ -22,7 +19,8 @@ pub(crate) struct Candidate {
     /// Once its read in flight installs: that room is taken.
     pub coming: Option<u32>,
     pub most: u32,
-    /// Its largest use lately, in pixels; `None` unseen.
+    /// The most its `side` was spread over lately, in pixels ([`super::repeat::Repeat`]); `None`
+    /// unseen.
     pub pixels: Option<f32>,
     /// Drawn this frame and readable.
     pub grows: bool,
@@ -44,7 +42,7 @@ impl Candidate {
             None => UNSEEN - dropped as f32,
             Some(px) => {
                 let need = self.side as f32 / px.clamp(1.0, MOST_PIXELS);
-                need.log2() - MARGIN - dropped as f32
+                need.log2() - dropped as f32
             }
         }
     }
