@@ -419,7 +419,7 @@
         "range": 0.0,
         "inner_cone": 0.0,
         "outer_cone": 0.0,
-        "cast_shadows": false,
+        "cast_shadows": true,
         "mode": "Baked",
         "area_size": [
           1.0,
