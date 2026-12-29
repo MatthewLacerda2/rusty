@@ -53,7 +53,7 @@ fn bounced(asks: bool, lightmapper: Lightmapper) -> Vec3 {
     let page = scene.lightmaps.get(floor).expect("lightmapped").page as usize;
     let page = std::path::Path::new(&scene.lightmaps.pages[page]).with_extension("png");
     let page = image::open(page).unwrap().to_rgba8();
-    page.pixels().map(|p| Vec3::from(decode_rgbm(p.0))).sum()
+    page.pixels().map(|p| decode_rgbm(p.0)).sum()
 }
 
 #[test]

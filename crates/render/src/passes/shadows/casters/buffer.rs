@@ -43,8 +43,8 @@ impl CasterData {
     pub fn cutout(self, cut: Cutout) -> Self {
         Self {
             alpha_cutoff: cut.cutoff,
-            reads: u32::from(cut.textured) * READS_MAP
-                | u32::from(cut.vertex_colors) * READS_VERTEX_COLORS,
+            reads: (u32::from(cut.textured) * READS_MAP)
+                | (u32::from(cut.vertex_colors) * READS_VERTEX_COLORS),
             terms: cut.mapping,
             ..self
         }

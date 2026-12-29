@@ -93,3 +93,22 @@ fn gpu_maps_are_drawn_by_texel() {
         close(drawn[i], [on, on * 2.0], "column");
     }
 }
+
+#[test]
+fn gpu_a_sheet_shows_its_vertices_colours_only_where_its_material_asks() {
+    let Some((mut r, _)) = renderer("asks") else {
+        return;
+    };
+    let mut scene = Scene::new();
+    let sheets = [true, false].map(|vertex_colors| {
+        let material = MaterialAsset {
+            vertex_colors,
+            ..MaterialAsset::default()
+        };
+        sheet(&mut scene, material, &[1], [51, 102, 255, 255])
+    });
+    let drawn = r.draw_meta(&scene, &sheets);
+    for (got, want) in drawn.iter().zip([Vec3::new(0.2, 0.4, 1.0), Vec3::ONE]) {
+        close(got[0], [want, Vec3::ZERO], "asks, then does not");
+    }
+}
