@@ -45,7 +45,11 @@ fn colours_no_material_asks_for_are_no_input_until_one_does() {
 /// Stored in scene files, so these are what a bake of an earlier build recorded.
 #[test]
 fn a_mesh_without_colours_keeps_the_print_its_bake_stored() {
-    let stored = [0u64; 3];
+    let stored = [
+        0x6232_76f3_973d_5a56,
+        0x37e2_4c67_f3d3_980e,
+        0x3047_b4ec_46d2_ac3c,
+    ];
     for (mode, stored) in RenderMode::ALL.into_iter().zip(stored) {
         let (mut scene, [floor, ..]) = baked();
         scene.materials.get_mut("stone").unwrap().render_mode = mode;
