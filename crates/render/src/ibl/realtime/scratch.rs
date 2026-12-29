@@ -26,6 +26,8 @@ pub(super) struct Scratch {
 
 pub(super) struct Bc6h {
     pub compressor: GpuBlockCompressor,
+    /// The levels of 4×4 and up, as the encoder reads them.
+    pub whole: wgpu::Texture,
     /// Mips under 4×4, clamped out to one block.
     pub pad: wgpu::Texture,
     pub blocks: wgpu::Buffer,
@@ -72,7 +74,9 @@ impl Scratch {
             &self.view.depth_texture,
         ];
         let own = [&self.cube, &self.rough];
-        let bc6h = (self.bc6h.as_ref()).map_or(0, |b| gpu_bytes(&b.pad) + b.blocks.size());
+        let bc6h = (self.bc6h.as_ref()).map_or(0, |b| {
+            gpu_bytes(&b.whole) + gpu_bytes(&b.pad) + b.blocks.size()
+        });
         view.iter().chain(&own).map(|t| gpu_bytes(t)).sum::<u64>() + bc6h
     }
 }

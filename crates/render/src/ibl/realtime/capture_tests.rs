@@ -75,7 +75,7 @@ fn check(mut r: Renderer, encoded: bool, update: Update) {
 
 /// lavapipe compiles the encoder in 2 to 3 minutes on CI's runners and past nextest's 300 s kill
 /// on some cloud containers.
-const ENCODER_LIMIT: Duration = Duration::from_secs(60);
+pub(super) const ENCODER_LIMIT: Duration = Duration::from_secs(60);
 
 #[test]
 fn gpu_a_realtime_capture_matches_the_bake_per_face_and_mip() {
