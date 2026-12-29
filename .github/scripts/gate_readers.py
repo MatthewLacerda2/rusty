@@ -70,6 +70,12 @@ def code(text: str) -> str:
 
 
 @lru_cache(maxsize=None)
+def bare(text: str) -> str:
+    """The source with comments blanked and every string emptied: names in code alone."""
+    return TOKEN.sub(lambda m: '""' if m["string"] else " ", text)
+
+
+@lru_cache(maxsize=None)
 def literals(source: str) -> tuple[tuple[int, str], ...]:
     """Each string literal of `source` (as `code` gives it) and where it starts."""
     return tuple((m.start(), m["string"]) for m in TOKEN.finditer(source) if m["string"])

@@ -18,7 +18,6 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
-import gate_gpu
 import gate_readers
 from gate_readers import Reader
 
@@ -35,7 +34,7 @@ UP = ("crate", "super", "self")
 
 
 def declares_only(text: str) -> bool:
-    return not DECLARATION.sub(" ", gate_gpu.bare(text)).strip()
+    return not DECLARATION.sub(" ", gate_readers.bare(text)).strip()
 
 
 def expand(tree: str) -> list[str]:
@@ -57,7 +56,7 @@ def expand(tree: str) -> list[str]:
 @lru_cache(maxsize=None)
 def paths(text: str) -> tuple[tuple[tuple[str, ...], str], ...]:
     """Every path the source names, as its names, and what a `use … as` calls it."""
-    source = gate_gpu.bare(text)
+    source = gate_readers.bare(text)
     out = []
     for tree in USE.findall(source):
         for path in expand(tree):
@@ -106,7 +105,7 @@ def files(path: str, sources: dict[str, str]) -> dict[str, str] | None:
         for f, text in suite.items():
             below = f"{module[f]}::".startswith(f"{module[file]}::")  # its tests run with `file`'s
             if f not in out and f not in todo and not below and uses(text, tuple(module[f].split("::")), target):
-                if not declares_only(text) or re.search(r"\buse\s", gate_gpu.bare(text)):
+                if not declares_only(text) or re.search(r"\buse\s", gate_readers.bare(text)):
                     todo.append(f)
     return out
 

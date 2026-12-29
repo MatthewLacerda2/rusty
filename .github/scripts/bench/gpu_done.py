@@ -4,7 +4,7 @@ A comment answers a `Needs:` by repeating its words after `Done:`, so the words
 come from the merge queue's own reader ([`standing.owed`]), never a pattern of
 ours. Of what a record owes, only a line that asks for this run is answered: it
 says `test-gpu`, names no other `make` verb, asks for this run's `FILTER` (none
-for the whole group) and, if it names an adapter, the one that ran. A software
+for what the plan picks, or the whole group) and, if it names an adapter, the one that ran. A software
 adapter answers nothing: the line exists to get a real GPU's word.
 
 The comment's first line is not a review record's ([`reviewed.decides`]): a
@@ -50,7 +50,7 @@ def text(run: dict, pr: int, needs: list[str]) -> str:
               f"- main: {run['main']}",
               f"- Also on the tree: {', '.join(others) or 'no other pull request'}",
               f"- {run['counts']} in {run['seconds']} s, adapter {run['adapter'] or 'not named by the run'}"
-              + (f", FILTER='{run['filtered']}'" if run["filtered"] else ""),
+              + (f", FILTER='{run['filtered']}'" if run["filtered"] else ", the tests the plan picks for this tree" if run.get("planned") else ""),
               "- Not run alone: the tree held the others too." if others else "- Run alone, merged with main.",
               f"- Command: `{run['command']}`"]
     return "\n".join(lines)

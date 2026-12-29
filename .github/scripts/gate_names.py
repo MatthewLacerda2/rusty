@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Which sources name a changed one, for the gate plan (`gate_modules.py`).
+
+One step out: the files that name something the changed file exports, never the files
+that name those (the closure of `Renderer` is the crate). A file is a `namer` when its code
+
+- **says a name only the changed file defines**: a type or a constant anywhere, a function
+  where it is called or imported (a local of the same name is no use of it);
+- **goes through the changed module by path** (`super::refresh`, `crate::ibl::realtime`,
+  `rusty_render::ibl`), for a name several files define;
+- **calls a Lua function it registers** (`"SetShadowDistance"` in a file of the API's), from
+  a script held in a string: a test of the API names no Rust item;
+- **starts the binary it is** (`engine_bin!("play")`).
+
+A name more than `WIDEST` files say is one everything goes through (`Renderer`, `Scene`):
+its users are not run, and the answer says so (`wide`), for the plan to run the smoke set.
+Names alone, so a word that only looks like one counts too: more runs, never less. What no
+name shows (a value read through a trait, a file format) is the nightly run's.
+Pure over the sources it is given.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from functools import lru_cache
+
+import gate_readers
+import gate_suite
+
+#: Files past which a name's users say nothing about the change: the same limit, for the
+#: same reason, as a root helper's.
+WIDEST = gate_suite.WIDEST
+VISIBLE = r"\bpub(?:\([^)]*\))?\s+(?:(?:const|async|unsafe|extern\s*\"\")\s+)*"
+ITEM = r"(?:fn|struct|enum|union|trait|type|const|static)\s+(\w+)"
+EXPORT = re.compile(VISIBLE + ITEM + r"|macro_rules!\s*(\w+)")
+DEFINED = re.compile(r"\b" + ITEM + r"|macro_rules!\s*(\w+)")
+LUA_API = "crates/script/src/api/"
+LUA_NAME = re.compile(r'^"([A-Z]\w+)"$')
+BINARY = re.compile(r'\bengine_bin!\s*\(\s*"([^"]*)"|"CARGO_BIN_EXE_([^"]*)"')
+FUNCTION = re.compile(r"[a-z_]\w*")
+
+
+def items(pattern: re.Pattern, text: str) -> set[str]:
+    return {name for found in pattern.findall(gate_readers.bare(text)) for name in found if name and name != "_"}
+
+
+def lua_names(path: str, text: str) -> set[str]:
+    """The functions an API file registers, by the literals that name them."""
+    if not path.startswith(LUA_API) or gate_readers.is_test_file(path):
+        return set()
+    found = (LUA_NAME.match(s) for _, s in gate_readers.literals(gate_readers.code(text)))
+    return {m[1] for m in found if m}
+
+
+def says(name: str, text: str) -> bool:
+    """Whether the source's code uses `name`, as an item."""
+    if name not in text:
+        return False
+    use = rf"\b{name}\b"
+    if FUNCTION.fullmatch(name):  # one plain word is a field's name as often as an import's
+        grouped = r"|[{,]\s*" if "_" in name else ""
+        use = rf"(?:::{grouped}){name}\b|\b{name}\s*(?:\(|!|::)"
+    return re.search(use, gate_readers.bare(text)) is not None
+
+
+def scripted(name: str, text: str) -> bool:
+    """Whether a string of the source holds a script that calls the Lua function `name`."""
+    if name not in text:
+        return False
+    call = re.compile(rf"[.:]{name}\b")
+    return any(call.search(s) for _, s in gate_readers.literals(gate_readers.code(text)))
+
+
+def binary(path: str) -> str | None:
+    """The engine binary `path` is a file of (`src/bin/play.rs`, `src/bin/session_mcp/`)."""
+    found = re.match(r"src/bin/(\w+)(?:\.rs$|/)", path)
+    return found[1] if found else None
+
+
+class Names:
+    """The names of one set of sources; what every file defines is counted once."""
+
+    def __init__(self, members: dict[str, str], sources: dict[str, str]):
+        self.members, self.sources = members, sources
+        self.count = Counter(name for text in sources.values() for name in items(DEFINED, text))
+        self.lua = Counter(name for path, text in sources.items() for name in lua_names(path, text))
+
+    @lru_cache(maxsize=None)
+    def module(self, path: str) -> str | None:
+        return gate_readers.module_of(path, gate_readers.member_of(path, self.members), self.sources)
+
+    def through(self, path: str) -> set[str]:
+        """The files of `path`'s crate that go through its module by path."""
+        module, directory = self.module(path), gate_readers.member_of(path, self.members)
+        if not module or path.endswith("/mod.rs"):  # a folder's own file: every path into the folder does
+            return set()
+        inside = f"{directory}/src/" if directory else "tests/"
+        target, last = tuple(module.split("::")), module.rsplit("::", 1)[-1]
+        return {f for f, text in self.sources.items() if f.startswith(inside) and last in text and f != path
+                and gate_suite.uses(text, tuple((self.module(f) or "").split("::")), target)}
+
+    def namers(self, path: str) -> tuple[set[str], list[str]]:
+        """The files that name `path`, and the names (or module) too widely used to follow."""
+        text = self.sources.get(path, "")
+        groups = {name: {f for f, t in self.sources.items() if f != path and says(name, t)}
+                  for name in items(EXPORT, text) if self.count[name] == 1}
+        groups |= {name: groups.get(name, set()) | {f for f, t in self.sources.items() if scripted(name, t)}
+                   for name in lua_names(path, text) if self.lua[name] == 1}
+        groups[self.module(path) or path] = self.through(path)
+        if started := binary(path):
+            groups[started] = {f for f, t in self.sources.items() if f.startswith("tests/")
+                               and any((a or b).replace("-", "_") == started
+                                       for a, b in BINARY.findall(gate_readers.code(t)))}
+        wide = sorted(name for name, files in groups.items() if len(files) > WIDEST)
+        return set().union(*(files for name, files in groups.items() if name not in wide)), wide

@@ -6,7 +6,8 @@ one. The tree is `main` with each head merged in, in the order given, by
 [`gpu_tree`]'s steps for one: fetched by sha, merge commits built without a
 worktree, one checkout, proved. A head that conflicts is left out and named.
 
-A green run prints each pull request's `Done:` comment ([`gpu_done`]). A red one
+The tests are the ones the pull requests together can break ([`gpu_plan`]), unless
+`FILTER=` or `ALL=1` says otherwise. A green run prints each pull request's `Done:` comment ([`gpu_done`]). A red one
 runs only the failed tests again, on `main` and on each pull request merged with
 it alone, and names whose they are ([`gpu_results.blame`]). The lock, the disk
 check and the kept build are [`gpu_tree`]'s; `target/debug` is deleted only when
@@ -26,10 +27,10 @@ import sys
 import time
 from pathlib import Path
 
-from bench import gpu_done, gpu_results, gpu_tree, space, trees
+from bench import gpu_done, gpu_plan, gpu_results, gpu_tree, space, trees
 from merging.watch import lock as flock
 
-WHOLE = "group(gpu*)"  # the Makefile's `GPU_TESTS`: a run of it was not given a FILTER
+WHOLE = gpu_plan.WHOLE
 VERB = 'make test-gpu PRS="{}"'
 
 
@@ -172,7 +173,7 @@ def adapter_asked(argv: list[str]) -> str:
     return next((a.partition("=")[2] for a in argv if a.startswith("WGPU_ADAPTER_NAME=")), "")
 
 
-def run(tree: Tree, prs: list[int], argv: list[str], handle, post: bool, github) -> int:
+def run(tree: Tree, prs: list[int], argv: list[str], handle, post: bool, github, planned: bool = False) -> int:
     """The whole shared run; the status is the tests' own, or 1 for a refusal or a failed post."""
     tree.refuse()
     main, heads = fetch(tree.root, prs, tree.git)
@@ -185,15 +186,24 @@ def run(tree: Tree, prs: list[int], argv: list[str], handle, post: bool, github)
     tree.at(tip, [main, *heads.values()], f"`{VERB.format(' '.join(map(str, prs)))}`")
     gpu_tree.note_build(tree.path, " ".join(map(str, heads)))
     said(f"{', '.join(f'#{pr}' for pr in heads)} merged with main {main[:9]} at {tip[:9]} in {tree.path}")
+    filtered = argv[len(argv) - argv[::-1].index("-E")]  # what was asked for, before the plan narrows it
+    whole = argv
+    if planned:
+        argv = gpu_plan.narrowed(argv, tree.path, main, tree.git)
+        if argv is None:
+            return 0
     code, out = tree.test(argv, "shared", handle)
     if code == 0:
-        filtered = argv[len(argv) - argv[::-1].index("-E")]
         seconds, counts = gpu_results.summary(out) or ("?", "counts not read")
+        if counts.startswith("0 tests"):
+            said("the plan's pick holds no GPU test, so nothing ran and nothing is answered (ALL=1 runs the whole group)")
+            return 0
         verb = VERB.format(" ".join(map(str, prs)))
         asked = adapter_asked(argv)
         result = {"main": main, "heads": heads, "seconds": seconds, "counts": counts,
                   "adapter": gpu_results.adapter(out) or asked, "command": f"{verb} ADAPTER={asked}",
-                  "filtered": None if filtered == WHOLE else filtered}
+                  "filtered": None if filtered == WHOLE else filtered,
+                  "planned": planned}
         shutil.rmtree(tree.path / "target" / "debug", ignore_errors=True)
         said(f"green, so {tree.path}/target/debug (the dev test build) is deleted; a re-run rebuilds it")
         return gpu_done.report(result, github, post)
@@ -202,19 +212,19 @@ def run(tree: Tree, prs: list[int], argv: list[str], handle, post: bool, github)
         said("red without a finished test run (a build that failed, or a stop), so nobody is blamed: "
              "read the output above; `make test-gpu PR=<n>` runs one alone")
         return code
-    lines = blame(tree, argv, tests, main, heads, handle)
+    lines = blame(tree, whole, tests, main, heads, handle)
     print("\nred, so nothing is posted. Whose each failed test is:\n" + "\n".join(f"- {line}" for line in lines))
     return code
 
 
-def command(prs: list[int], argv: list[str], post: bool) -> int:
+def command(prs: list[int], argv: list[str], post: bool, planned: bool = False) -> int:
     """`pr-tree.py --shared`: the lock taken, the run, a refusal said."""
     root = None
     try:
         root = trees.main_checkout()
         handle = hold(root, prs)
         try:
-            return run(Tree(root), prs, argv, handle, post, gpu_done.GitHub(root))
+            return run(Tree(root), prs, argv, handle, post, gpu_done.GitHub(root), planned)
         finally:
             handle.close()
     except RuntimeError as e:
