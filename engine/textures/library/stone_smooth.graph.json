@@ -25,7 +25,7 @@
     { "id": "face", "op": "expression", "expr": "k1 * (0.5 * a - b)", "k1": { "param": "depth_m" }, "inputs": ["grain", "pores"] },
     { "id": "relief", "op": "expression", "expr": "1000 * (a + k1 * b)", "k1": { "param": "joint_depth_m" }, "inputs": ["face", "arris"] },
     { "id": "height_all", "op": "auto_levels", "inputs": ["relief"] },
-    { "id": "height", "op": "levels", "in_low": 0.45, "in_high": 0.8, "inputs": ["height_all"] },
+    { "id": "height", "op": "levels", "in_low": 0.6, "in_high": 1, "inputs": ["height_all"] },
     { "id": "normal", "op": "bump_to_normal", "strength": { "calc": "0.001 / tile_m" }, "inputs": ["relief"] },
 
     { "id": "stone", "op": "constant", "color": { "param": "tint" } },
