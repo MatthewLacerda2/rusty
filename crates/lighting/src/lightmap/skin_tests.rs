@@ -191,7 +191,8 @@ fn a_vertex_alpha_reaches_the_surfaces_that_read_it() {
         );
         assert_eq!(
             matches!(baked.runs[0].skin, Skin::Cut(_)),
-            mode == RenderMode::Cutout
+            mode == RenderMode::Cutout && asks,
+            "nothing it reads cuts it"
         );
     }
 }
