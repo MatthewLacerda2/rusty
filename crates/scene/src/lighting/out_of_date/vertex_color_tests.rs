@@ -1,7 +1,7 @@
 use super::watch_tests::{bake, baked, row, whats};
 use super::{ChangeKind, Watch};
 use crate::Scene;
-use rusty_components::{MaterialAsset, RenderMode};
+use rusty_components::{MaterialAsset, MaterialComponent, RenderMode};
 
 fn paint(scene: &mut Scene, id: u32, color: [u8; 4]) {
     let mut mesh = scene.world.mesh_mut(id).unwrap();
@@ -40,6 +40,26 @@ fn colours_no_material_asks_for_are_no_input_until_one_does() {
         ask(&mut scene, false);
         assert_eq!(whats(&scene), changed, "{mode:?}");
     }
+}
+
+#[test]
+fn the_run_that_shows_a_meshs_colours_is_part_of_its_print() {
+    let (mut scene, [floor, ..]) = baked();
+    let plain = MaterialAsset::default();
+    scene.materials.insert("other".into(), plain);
+    let mut worn = MaterialComponent::new("stone");
+    worn.materials.push("other".into());
+    scene.world.set_material(floor, Some(worn));
+    let mut mesh = scene.world.mesh_mut(floor).unwrap();
+    mesh.ranges = vec![0..6, 6..mesh.indices.len() as u32];
+    drop(mesh);
+    paint(&mut scene, floor, [255, 0, 0, 255]);
+    ask(&mut scene, true);
+    bake(&mut scene);
+    assert_eq!(whats(&scene), []);
+    ask(&mut scene, false);
+    scene.materials.get_mut("other").unwrap().vertex_colors = true;
+    assert_eq!(whats(&scene), [row(ChangeKind::Mesh, "Floor", "changed")]);
 }
 
 /// Stored in scene files, so these are what a bake of an earlier build recorded.
