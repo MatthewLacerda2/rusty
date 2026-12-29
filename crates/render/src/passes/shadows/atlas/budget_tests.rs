@@ -1,9 +1,11 @@
 use glam::Vec3;
 
-use super::plan::{plan, AtlasPlan};
+use super::persist_tests::{light, step};
+use super::plan::{plan, AtlasPlan, MAX_TILE, MIN_TILE};
+use super::slots::ShadowSlots;
 use crate::clusters::{shadow_requests, ClusterGrid, LocalLight, MAX_VISIBLE_LIGHTS};
 use rusty_components::LightComponent;
-use rusty_scene::Camera;
+use rusty_scene::{Camera, LightType};
 
 const ASPECT: f32 = 16.0 / 9.0;
 const OVER: usize = 16;
@@ -79,5 +81,35 @@ fn requests_keep_the_lights_and_their_order() {
     for (i, ((got, wants), (light, asks))) in requests.iter().zip(&all).enumerate() {
         assert_eq!(got.position, light.position, "light {i}");
         assert_eq!(*wants, *asks && i < MAX_VISIBLE_LIGHTS, "light {i}");
+    }
+}
+
+/// 16 bright spots, then 34 point lights, each wanting the largest tile from `Vec3::ZERO`.
+pub(super) fn hall() -> Vec<LocalLight> {
+    let lamp = |i: usize| {
+        let at = Vec3::new((i % 10) as f32 * 0.2 - 0.9, (i / 10) as f32 * 0.2, -2.0);
+        let (kind, power) = match i {
+            0..16 => (LightType::Spotlight, 100.0),
+            _ => (LightType::Point, 2.0),
+        };
+        light(kind, at, power - i as f32 * 0.01)
+    };
+    (0..50).map(lamp).collect()
+}
+
+#[test]
+fn bright_spots_leave_every_point_light_its_shadow() {
+    let (lights, ids) = (hall(), Vec::from_iter(0..50));
+    let mut slots = ShadowSlots::default();
+    let first = step(&mut slots, &lights, &ids, Vec3::ZERO);
+    assert_eq!((first.dropped, first.shadows.len()), (0, 50));
+    let size = |s: &(usize, u32)| first.tiles[s.1 as usize].size;
+    let sizes: Vec<u32> = first.shadows.iter().map(size).collect();
+    assert_eq!(sizes[0], MAX_TILE, "room left goes to the most important");
+    assert!(sizes.is_sorted_by(|a, b| a >= b), "{sizes:?}");
+    assert!(sizes[16..].iter().all(|&s| s == MIN_TILE), "{sizes:?}");
+    for frame in 0..50 {
+        let plan = step(&mut slots, &lights, &ids, Vec3::ZERO);
+        assert_eq!(plan.tiles, first.tiles, "still, frame {frame}");
     }
 }

@@ -3,7 +3,7 @@ use glam::Vec3;
 use super::hysteresis::SETTLE_FRAMES;
 use super::persist_tests::{light, step};
 use super::plan::{AtlasPlan, MAX_TILE, MIN_TILE};
-use super::slots::ShadowSlots;
+use super::slots::{ShadowSlots, KEEP_FRAMES};
 use crate::clusters::LocalLight;
 use rusty_scene::LightType;
 
@@ -59,8 +59,11 @@ fn a_lamp_the_budget_halved_grows_back_when_the_pressure_ends() {
         let plan = step(&mut slots, &crowd, &[1, 2, 3], Vec3::ZERO);
         assert_eq!(size_of(&plan, 0), MAX_TILE / 2, "frame {frame}");
     }
-    let alone = step(&mut slots, &crowd[..1], &[1], Vec3::ZERO);
-    assert_eq!(size_of(&alone, 0), MAX_TILE, "grows back at once");
+    let mut alone = || size_of(&step(&mut slots, &crowd[..1], &[1], Vec3::ZERO), 0);
+    for frame in 0..KEEP_FRAMES {
+        assert_eq!(alone(), MAX_TILE / 2, "the crowd may be back: {frame}");
+    }
+    assert_eq!(alone(), MAX_TILE, "the crowd's tiles are let go");
 }
 
 #[test]

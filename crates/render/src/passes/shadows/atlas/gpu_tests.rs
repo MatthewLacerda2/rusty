@@ -5,21 +5,26 @@ use crate::{readback, RenderCounters, RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::{Camera, Scene};
 
-const RES: u32 = 96;
+pub(super) const RES: u32 = 96;
 
-fn block(scene: &mut Scene, position: Vec3, scale: Vec3) {
+pub(super) fn block(scene: &mut Scene, position: Vec3, scale: Vec3) {
     let id = create_entity(scene, "Block", Some(Primitive::Box));
     let mut t = scene.world.transform_mut(id).unwrap();
     (t.position, t.scale) = (position, scale);
 }
 
-fn looking(eye: Vec3, target: Vec3) -> Camera {
+pub(super) fn looking(eye: Vec3, target: Vec3) -> Camera {
     let d = (target - eye).normalize();
     let yaw = d.z.atan2(d.x).to_degrees();
     Camera::new(eye, yaw, d.y.asin().to_degrees())
 }
 
-fn brightness(r: &mut Renderer, scene: &Scene, cam: &Camera, points: &[Vec3]) -> Vec<u32> {
+pub(super) fn brightness(
+    r: &mut Renderer,
+    scene: &Scene,
+    cam: &Camera,
+    points: &[Vec3],
+) -> Vec<u32> {
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, RES, RES);
     let out = view.color_target_view().unwrap();
     r.render(&mut view, scene, cam, &out, false);
