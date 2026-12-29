@@ -7,8 +7,10 @@ use crate::settings::render_scale::RenderScaleDefault;
 use crate::settings::GraphicsSettings;
 
 fn loaded(storage: &Storage, preset: &str) -> GraphicsSettings {
-    let mut presets = QualityPresets::default();
-    presets.default = Some(preset.to_string());
+    let presets = QualityPresets {
+        default: Some(preset.to_string()),
+        ..Default::default()
+    };
     let defaults = (GraphicsOptions::default(), RenderScaleDefault::default());
     GraphicsSettings::load(storage, defaults, &presets)
 }
