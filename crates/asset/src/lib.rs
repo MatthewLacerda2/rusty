@@ -26,6 +26,7 @@ pub mod material_range;
 pub mod mesh_data;
 pub mod model_node;
 pub mod obj_import;
+pub mod part_size;
 pub mod reference;
 pub mod scale_factor;
 pub mod sidecar;

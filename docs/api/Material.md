@@ -262,6 +262,40 @@ Material.Set(e, "chrome")
 print(Material.Get(e), #Material.GetAll(e))   -- chrome  1
 ```
 
+### What each slot is, and how big its parts are
+
+| Function | Signature | Returns |
+|---|---|---|
+| `Material.GetSurfaces` | `(id)` | one table per material slot, in slot order: `surface`, `part_m`, `w10`, `w50`, `up`. Empty for an entity with no mesh, or no entity |
+
+`surface` and `part_m` are what the model file says of the material
+([`Assets`](Assets.md#what-a-materials-extras-says)); each is `nil` when it says nothing,
+and both are for a primitive or a mesh built by a script. `w10`, `w50` and `up` are
+measured on the mesh as it stands, at the entity's world scale and rotation (a skinned
+mesh in its bind pose), and are `nil` for a slot whose faces cover no area.
+
+- **A part** is the faces of one slot that share an edge and turn less than 30° from
+  each other. Its width is 2 × area ÷ outline, so a long strip reads its width (a
+  6 × 6 cm bar reads 6 cm) and a square face half its side.
+- `w10` and `w50` are widths in metres: a tenth, and half, of the slot's area lies on
+  parts no wider.
+- `up` is the share of the area facing within 45° of straight up, 0 to 1.
+
+Every call measures again: read it once, not every frame.
+
+**Where `part_m` is needed.** The measure reads the mesh, so it misreads a part the mesh
+does not draw as it is. A curved surface that closes on itself is one part whose outline
+is only its two ends: a pipe 10 cm across and 3 m long reads 3 m. A railing or other
+ironwork drawn as one sheet with the bars in its texture reads the sheet: 3 × 1.1 m reads
+0.8 m. Bars modelled as boxes read right. `part_m` is returned as the file writes it,
+in metres, with no scale applied, and does not change `w10` or `w50`.
+
+```lua with=e:Material
+for i, slot in ipairs(Material.GetSurfaces(e)) do
+    print(i - 1, slot.surface, slot.part_m or slot.w50, slot.up)
+end
+```
+
 ### Standalone material assets
 
 The setters above mutate the material an *entity* references. To author a reusable
