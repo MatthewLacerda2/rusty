@@ -11,7 +11,10 @@ use crate::passes::shadows::{
 };
 use crate::render_texture::is_render_texture;
 use crate::{MeshId, Renderer, SmallLimits};
-use rusty_components::{MaterialAsset, MaterialComponent, RenderFace, ShadowCasting};
+use rusty_asset::mesh_data::UvSpan;
+use rusty_components::{
+    MaterialAsset, MaterialComponent, MeshComponent, RenderFace, ShadowCasting,
+};
 use rusty_scene::Scene;
 
 use super::handles::MeshHandle;
@@ -25,6 +28,8 @@ pub(crate) struct SlotDraw {
     pub face: RenderFace,
     pub settles: bool,
     pub clip: Option<CasterClip>,
+    pub uv_span: UvSpan,
+    pub uv_metres: [f32; 2],
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -125,15 +130,17 @@ impl Renderer {
         let handle = self.retained.meshes.intern(&mesh_id);
         let (moving, casts_still) = self.moves(scene, id);
         let model = self.draw_poses.world(scene, id);
-        let gpu = self.gpu_meshes.get(&mesh_id);
-        let runs = gpu.map_or_else(Vec::new, |g| g.runs(&mesh, world.material(id).as_deref()));
-        let local_aabb = gpu.map_or((Vec3::ZERO, Vec3::ZERO), |g| g.local_aabb);
+        let material = world.material(id);
+        let (runs, local_aabb) = match self.gpu_meshes.get_mut(&mesh_id) {
+            Some(g) => (g.measured_runs(&mesh, material.as_deref()), g.local_aabb),
+            None => Default::default(),
+        };
         let palette = mesh.is_skinned() || !mesh.active_palette().is_empty();
         let active = world.is_active_in_hierarchy(id);
         let mut object = RenderObject {
             seq,
             mesh: handle,
-            resident: gpu.is_some(),
+            resident: self.gpu_meshes.contains_key(&mesh_id),
             local_aabb,
             world: model,
             bounds: None,
@@ -151,12 +158,9 @@ impl Renderer {
             reads_render_texture: false,
             slot,
             slots: Vec::with_capacity(runs.len()),
-            materials: library_names(world.material(id).as_deref()),
+            materials: library_names(material.as_deref()),
             shadow_runs: Vec::new(),
-            ray_mesh: mesh.ray_mesh.as_deref().map(|spec| RayMesh {
-                mesh: self.retained.meshes.intern(&ray_mesh_id(spec)),
-                color: mesh.ray_mesh_color,
-            }),
+            ray_mesh: self.ray_mesh_of(&mesh),
         };
         drop(mesh);
         for run in runs {
@@ -167,11 +171,19 @@ impl Renderer {
         Some(object)
     }
 
+    fn ray_mesh_of(&mut self, mesh: &MeshComponent) -> Option<RayMesh> {
+        let spec = mesh.ray_mesh.as_deref()?;
+        Some(RayMesh {
+            mesh: self.retained.meshes.intern(&ray_mesh_id(spec)),
+            color: mesh.ray_mesh_color,
+        })
+    }
+
     fn push_slot(
         &mut self,
         scene: &Scene,
         id: u32,
-        (slot, indices): (usize, std::ops::Range<u32>),
+        ((slot, indices), uv_span): ((usize, std::ops::Range<u32>), UvSpan),
         object: &mut RenderObject,
     ) {
         let entry = scene.material_entry_at(id, slot);
@@ -191,6 +203,8 @@ impl Renderer {
             face: material.map_or(RenderFace::Front, |m: &MaterialAsset| m.render_face),
             settles: transparent && !animated && !key.traits.writes_motion,
             clip,
+            uv_span,
+            uv_metres: [0.0; 2],
         });
     }
 
@@ -245,6 +259,7 @@ impl Renderer {
         self.retained.objects.write(object.slot, data);
         for slot in &mut object.slots {
             slot.key.facing = Facing::of(model, slot.face);
+            slot.uv_metres = slot.uv_span.metres(model);
         }
     }
 }
