@@ -115,6 +115,24 @@ class Smoke(unittest.TestCase):
         self.assertIn("the crate's root", plan("crates/render/src/lib.rs").smoke)
         self.assertIn("no test names it", plan("crates/render/src/setup.rs").smoke)
 
+    def test_an_untested_sibling_that_names_it_does_not_stand_for_a_test(self):
+        path = "crates/render/src/fog/run/draw.rs"
+        sources = {path: "pub fn draw_haze() {}", "crates/render/src/fog/run/mod.rs": "mod draw;\nfn f() { draw_haze(); }",
+                   "crates/render/src/fog/run/mate.rs": TESTED, "crates/render/src/setup.rs": "fn f() { draw_haze(); }"}
+        self.assertIn("setup.rs names it, and no test names that", plan(path, **sources).smoke or "")
+        self.assertIsNone(plan(path, **sources, **{"tests/other.rs": "#[test]\nfn t() { draw_haze(); }"}).smoke)
+
+    def test_the_pipeline_count_and_the_kept_scenes_run_beside_it_not_in_its_place(self):
+        path = "crates/render/src/setup.rs"
+        for text, (file, module) in (("struct P(LazyPipeline);", gate_modules.COUNTED), ("#[derive(Serialize)]\nstruct S;", gate_modules.STORED)):
+            with self.subTest(text=text):
+                p = plan(path, **{path: text, file: "#[test]\nfn t() {}"})
+                self.assertIn("no test names it", p.smoke or "")
+                self.assertIn(module, [m for found in p.modules.values() for m in found])
+
+    def test_todays_wireframe_setup_draws_a_frame(self):
+        self.assertIn("no test names it", today("crates/render/src/passes/wireframe/setup.rs").smoke)
+
     def test_the_engines_main_runs_the_test_that_starts_it_too(self):
         p = today("src/main.rs")
         self.assertIn("bin_help", p.modules["rusty"])

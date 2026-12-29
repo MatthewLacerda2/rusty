@@ -62,6 +62,18 @@ class Across(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue(self.found(text))
 
+    def test_a_module_imported_as_self_is_followed(self):
+        folder = "crates/a/src/live/mod.rs"
+        for text in ("use rusty::a::live::{self, Other};\nfn f() { live::wake_all(); }", "use rusty_a::{live::{self}};\nfn f() { live::wake_all(); }",
+                     "use rusty::a::live::{self as l};\nfn f() { l::wake_all(); }"):
+            with self.subTest(text=text):
+                self.assertTrue(self.found(text, folder))
+        self.assertFalse(self.found("use rusty::a::live::{self, Other};\nfn f() { live::hush(); }", folder))
+
+    def test_todays_recorder_and_ranking_run_the_tests_that_import_their_module_so(self):
+        self.assertIn("demo_replay", today("crates/dev/src/demo/mod.rs").modules["rusty"])
+        self.assertIn("api::environment_query", today("crates/ai/src/query/rank.rs").modules["rusty-script"])
+
     def test_another_path_to_the_name_is_not(self):
         for text in ("use rusty_b::live::wake::wake_all;", "use rusty_a::sleep::wake_all;", "use rusty_a::live::other;",
                      "use rusty::a::live;", "use rusty_a::live::*;", "fn f() { wake_all(); }"):

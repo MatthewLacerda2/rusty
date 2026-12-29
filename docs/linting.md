@@ -230,7 +230,7 @@ adds no step: `tools/lint`, in `quick-gates`, is the one gate that reads it.
 A folder with no test runs those of the nearest folder over it that has some. A file in
 `rusty-render` that builds a pipeline also runs the test that counts them all, and a file of
 any crate that derives or writes `Serialize` or `Deserialize` runs `scene_roundtrip`, which loads the
-kept scenes and names no type.
+kept scenes and names no type. Both run beside the smoke set, never in its place.
 **A shader** (`gate_shaders.py`) runs the tests of the modules that load it, through whatever
 `#import`s it, `rusty-shadergen` whole and any test that reads the file; one past 10 loaders
 (`common.wgsl`), or whose loaders no test stands for, runs the smoke set. **A test game** runs its own play test and the

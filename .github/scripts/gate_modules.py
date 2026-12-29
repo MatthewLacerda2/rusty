@@ -161,8 +161,8 @@ def select(path: str, names: gate_names.Names) -> Picked:
     users, wide = names.namers(path) if binary or not root else (set(), [])
     wide += ["the crate's root"] if root else []
     out, folder = [], path.rsplit("/", 1)[0]
-    silent: list[str] = []  # the namers outside the folder that no test stands for, and the rest
-    heard: list[str] = []
+    silent: list[str] = []  # the namers outside the folder that no test stands for
+    heard = False  # whether a test stands for any namer
     if not small and not binary:
         out = unit(path, names) if not gate_readers.is_test_file(path) else [
             Reader(path, crate, module) for module in tests_of(path, names)]
@@ -171,18 +171,20 @@ def select(path: str, names: gate_names.Names) -> Picked:
         at = names.members[gate_readers.member_of(file, names.members)]
         if not small or at != crate:
             tests = of_namer(file, names)
-            silent.append(file) if not tests and file.rsplit("/", 1)[0] != folder else heard.append(file)
+            heard = heard or bool(tests)
+            silent += [file] if not tests and file.rsplit("/", 1)[0] != folder else []
             out += tests or []
             wide += [file] if tests is None else []
-    if not gate_readers.is_test_file(path) and STORES.search(gate_readers.bare(names.sources.get(path, ""))):
-        out.append(Reader(STORED[0], gate_suite.ROOT_PACKAGE, STORED[1]))
-    if crate == "rusty-render" and BUILDS.search(gate_readers.bare(names.sources.get(path, ""))):
-        out.append(Reader(COUNTED[0], crate, COUNTED[1]))
     why = f"{path}: everything goes through {', '.join(wide[:3])}" if wide else None
     if not (out or small or wide):
         why = f"{path}: no test names it"
     if silent and not heard and not why:
         why = f"{path}: {silent[0]} names it, and no test names that"
+    # Beside the smoke set, never in its place: neither test looks at what the change does.
+    if not gate_readers.is_test_file(path) and STORES.search(gate_readers.bare(names.sources.get(path, ""))):
+        out.append(Reader(STORED[0], gate_suite.ROOT_PACKAGE, STORED[1]))
+    if crate == "rusty-render" and BUILDS.search(gate_readers.bare(names.sources.get(path, ""))):
+        out.append(Reader(COUNTED[0], crate, COUNTED[1]))
     if not (small or binary or unit(path, names)):
         out += above(path, names)
     return Picked(list(dict.fromkeys(out)), whole=crate if small else None, smoke=why)

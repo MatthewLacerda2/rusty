@@ -61,7 +61,9 @@ def paths(text: str) -> tuple[tuple[tuple[str, ...], str], ...]:
     for tree in USE.findall(source):
         for path in expand(tree):
             path, _, alias = path.partition(" as ")
-            out.append((tuple(re.split(r"\s*::\s*", path.strip())), alias.strip()))
+            names = tuple(re.split(r"\s*::\s*", path.strip()))
+            # `a::b::{self}` names the module `b`.
+            out.append((names[:-1] if len(names) > 1 and names[-1] == "self" else names, alias.strip()))
     out += [(tuple(re.split(r"\s*::\s*", m[0])), "") for m in CHAIN.finditer(USE.sub(" ", source))]
     return tuple(dict.fromkeys(out))
 
