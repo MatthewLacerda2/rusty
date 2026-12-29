@@ -6,6 +6,7 @@ use glam::Vec3;
 use super::{Row, Statics};
 use crate::draw::batch::sort::view_depth;
 use crate::draw::batch::BatchKey;
+use crate::gpu::textures::streaming::{NearView, Worn};
 use crate::ibl::reflection_probes::ProbeArray;
 use crate::motion::MotionHistory;
 use crate::{InstanceData, SmallObjectCull};
@@ -52,8 +53,7 @@ pub(crate) struct StaticRun {
     pub key: BatchKey,
     /// The least view depth among them.
     pub nearest: f32,
-    /// The largest share of the view's height one covers.
-    pub share: f32,
+    pub worn: Worn,
     /// Into [`StaticRuns::instances`].
     pub instances: Range<usize>,
 }
@@ -110,10 +110,19 @@ impl Statics {
         }
     }
 
+    fn wear(&self, at: u32, near: &NearView, runs: &mut [StaticRun]) {
+        let row = self.at(at);
+        let world = self.poses.world(at as usize);
+        let mut part = near.part(row.bounds, Some((row.local, world)));
+        for &(batch, metres) in &self.draws[row.draws.start as usize..row.draws.end as usize] {
+            runs[batch as usize].worn.add(&mut part, metres);
+        }
+    }
+
     pub(in crate::scene) fn runs(
         &mut self,
         seen: &Seen,
-        ((eye, forward), small): ((Vec3, Vec3), &SmallObjectCull),
+        ((eye, forward), near): ((Vec3, Vec3), Option<&NearView>),
         probes: &ProbeArray,
         mut tested: Option<&mut Vec<(u32, (Vec3, Vec3))>>,
     ) -> (StaticRuns, u32) {
@@ -124,7 +133,7 @@ impl Statics {
             runs.push(StaticRun {
                 key,
                 nearest: f32::INFINITY,
-                share: 0.0,
+                worn: Worn::default(),
                 instances: end..end,
             });
             end += rows as usize;
@@ -139,13 +148,15 @@ impl Statics {
             if *made != self.generation {
                 (*pick, *made) = (probes.probe_for(centre), self.generation);
             }
+            let pick = *pick;
             let depth = view_depth(centre, eye, forward);
-            let share = small.share(centre, (max - min).max_element());
-            for &batch in &self.draws[row.draws.start as usize..row.draws.end as usize] {
+            if let Some(near) = near {
+                self.wear(at, near, &mut runs);
+            }
+            for &(batch, _) in &self.draws[row.draws.start as usize..row.draws.end as usize] {
                 let run = &mut runs[batch as usize];
                 run.nearest = run.nearest.min(depth);
-                run.share = run.share.max(share.unwrap_or_default());
-                self.ordering.push(depth, (batch, row.slot, *pick));
+                self.ordering.push(depth, (batch, row.slot, pick));
             }
             if let Some(tested) = tested.as_deref_mut() {
                 tested.push((row.slot, row.bounds));
