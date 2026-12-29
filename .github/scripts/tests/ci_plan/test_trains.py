@@ -19,15 +19,20 @@ TRAINS = [
 ]
 
 
+def read_once(cls) -> None:
+    """The workspace and its sources read once for the whole class `cls`: a plan's costly half."""
+    packages, readers = ci_plan.gate_plan.metadata(), ci_plan.gate_plan.gate_readers
+    sources = readers.load(ci_plan.ROOT, ci_plan.gate_plan.members_of(packages))
+    for where, name, value in ((ci_plan.gate_plan, "metadata", packages), (readers, "load", sources)):
+        patch = mock.patch.object(where, name, return_value=value)
+        patch.start()
+        cls.addClassCleanup(patch.stop)
+
+
 class Trains(unittest.TestCase):
     @classmethod
-    def setUpClass(cls):  # read once: every plan here is of this checkout
-        packages, readers = ci_plan.gate_plan.metadata(), ci_plan.gate_plan.gate_readers
-        sources = readers.load(ci_plan.ROOT, ci_plan.gate_plan.members_of(packages))
-        for where, name, value in ((ci_plan.gate_plan, "metadata", packages), (readers, "load", sources)):
-            patch = mock.patch.object(where, name, return_value=value)
-            patch.start()
-            cls.addClassCleanup(patch.stop)
+    def setUpClass(cls):
+        read_once(cls)
 
     def record(self, *paths: str) -> planned.Record:
         got = planned.parse(ci_plan.decide(list(paths), "")["line"])

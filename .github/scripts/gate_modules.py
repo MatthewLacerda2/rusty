@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
 import gate_names
 import gate_readers
@@ -77,16 +78,22 @@ def tests_of(path: str, names: gate_names.Names) -> list[str]:
     return [f"{module}::{name}" for name in declared]
 
 
+@lru_cache(maxsize=None)
+def every(crate: str, names: gate_names.Names) -> frozenset[str]:
+    """The modules that hold each of `crate`'s tests."""
+    return frozenset(m for f in names.sources if names.members[gate_readers.member_of(f, names.members)] == crate
+                     for m in tests_of(f, names))
+
+
 def folded(crate: str, modules: set[str], names: gate_names.Names) -> list[str]:
     """`modules` of `crate`, a folder whose every test module is among them said by its own name."""
-    every = {m for f in names.sources if names.members[gate_readers.member_of(f, names.members)] == crate
-             for m in tests_of(f, names)}
+    held = every(crate, names)
     out: set[str] = set()
     for module in modules:
         parts = module.split("::")
         above = ("::".join(parts[:n]) for n in range(1, len(parts)))
-        out.add(next((a for a in above if a not in every
-                      and {m for m in every if m.startswith(a + "::")} <= modules), module))
+        out.add(next((a for a in above if a not in held
+                      and {m for m in held if m.startswith(a + "::")} <= modules), module))
     return sorted(m for m in out if not any(m.startswith(o + "::") for o in out))
 
 

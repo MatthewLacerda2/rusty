@@ -10,6 +10,7 @@ from unittest import mock
 
 import ci_plan
 from merging.verdict import planned
+from tests.ci_plan.test_trains import read_once
 
 
 def decided(*paths: str) -> dict[str, str]:
@@ -17,6 +18,10 @@ def decided(*paths: str) -> dict[str, str]:
 
 
 class Outputs(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):  # read once: every plan here is of this checkout
+        read_once(cls)
+
     def test_a_render_change_narrows_both_suites_and_says_what_it_skips(self):
         got = decided("crates/render/src/ibl/realtime/refresh.rs")
         for suite in ("default", "dev"):
