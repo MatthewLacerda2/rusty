@@ -200,6 +200,10 @@ mod face_tests;
 mod mode_tests;
 
 #[cfg(test)]
+#[path = "asked_tests.rs"]
+mod asked_tests;
+
+#[cfg(test)]
 #[path = "baked_tests.rs"]
 mod baked_tests;
 

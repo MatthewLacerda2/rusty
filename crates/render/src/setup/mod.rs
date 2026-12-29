@@ -255,6 +255,7 @@ impl Renderer {
             quality,
             graphics_options: Default::default(),
             render_scale: Default::default(),
+            texture_budget: None,
             gpu_meshes: HashMap::new(),
             gpu_textures: Default::default(),
             texture_fallbacks: Default::default(),
