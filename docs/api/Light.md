@@ -163,7 +163,9 @@ edge bakes nothing again. Such a light shines through walls, so `lamp_distance`
 should reach across the largest room seen at once
 ([`Graphics`](Graphics.md#quality-presets)). Both fades reach the light's volumetric fog
 halo too. The atlas follows the base camera, so a render-texture camera beside a lamp
-that far from the player sees it unshadowed.
+that far from the player sees it unshadowed. A realtime reflection probe measures the
+distance from its own position, so a lamp past it is reflected unshadowed even where the
+player sees its shadow.
 
 ### Cast Shadows
 
