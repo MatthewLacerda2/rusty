@@ -26,7 +26,7 @@ fn assert_sound(slots: &ShadowSlots, plan: &AtlasPlan) {
     }
 }
 
-fn lcg(state: &mut u64) -> u32 {
+pub(crate) fn lcg(state: &mut u64) -> u32 {
     *state = state
         .wrapping_mul(6_364_136_223_846_793_005)
         .wrapping_add(1);

@@ -68,7 +68,7 @@ impl RealtimeProbes {
 pub(crate) fn due(mode: RefreshMode, rendered: bool, shown: bool, asked: bool) -> bool {
     match mode {
         RefreshMode::EveryFrame => true,
-        RefreshMode::OnAwake => !rendered || !shown,
+        RefreshMode::OnAwake => asked || !rendered || !shown,
         RefreshMode::ViaScripting => asked || (rendered && !shown),
     }
 }
@@ -277,6 +277,7 @@ mod tests {
             (OnAwake, false, false, false, true),
             (OnAwake, true, true, false, false),
             (OnAwake, true, false, false, true),
+            (OnAwake, true, true, true, true),
             (ViaScripting, false, false, false, false),
             (ViaScripting, true, true, false, false),
             (ViaScripting, true, true, true, true),
