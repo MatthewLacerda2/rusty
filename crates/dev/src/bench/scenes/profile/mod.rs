@@ -1,3 +1,4 @@
+pub mod counts;
 pub mod folded;
 pub mod perf;
 pub mod trust;
@@ -12,6 +13,7 @@ use super::super::super::harness::Harness;
 use super::measure;
 use super::views::Viewpoint;
 use super::{load, views, Options};
+use counts::Counts;
 use folded::Folded;
 use trust::Tally;
 use window::Window;
@@ -66,6 +68,8 @@ pub fn run(
     let Recorded {
         stacks,
         tally,
+        counts,
+        frames,
         windows,
         event,
     } = recorded?;
@@ -98,7 +102,9 @@ pub fn run(
     for warning in &tally.warnings {
         head = format!("{head}\nwarning: {warning}");
     }
-    write(&tables, stacks.tables(&head))?;
+    head = format!("{head}\n{}", counts.summary(frames).trim_end());
+    let report = stacks.tables(&head) + &counts.table(&stacks);
+    write(&tables, report)?;
     write(&folded, stacks.text())?;
     println!("{head}\n  {}", tables.display());
     Ok(tables)
@@ -126,6 +132,9 @@ pub fn on_profiling_build() -> bool {
 struct Recorded {
     stacks: Folded,
     tally: Tally,
+    counts: Counts,
+    /// Frames measured, over every viewpoint.
+    frames: u32,
     windows: Vec<Window>,
     event: String,
 }
@@ -133,7 +142,8 @@ struct Recorded {
 impl Recorded {
     fn keep(&mut self, r: perf::Recording, windows: &[Window], own: &str) -> Result<(), String> {
         self.event = format!(", {}", r.event);
-        let (folded, tally) = r.stop(windows, own)?;
+        let (folded, tally, counts) = r.stop(windows, own)?;
+        self.counts = counts;
         self.stacks.merge(folded);
         self.tally.merge(tally);
         Ok(())
@@ -151,6 +161,8 @@ fn record(
     let mut out = Recorded {
         stacks: Folded::default(),
         tally: Tally::default(),
+        counts: Counts::default(),
+        frames: 0,
         windows: Vec::new(),
         event: String::new(),
     };
@@ -159,7 +171,8 @@ fn record(
     for viewpoint in views {
         let mut start = 0;
         let mut started = || start = window::now();
-        measure::one_with(harness, None, viewpoint, opts, &mut started);
+        let (report, _) = measure::one_with(harness, None, viewpoint, opts, &mut started);
+        out.frames += report.frames;
         out.windows.push(Window {
             start,
             end: window::now(),
