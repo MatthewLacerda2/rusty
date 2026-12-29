@@ -135,7 +135,7 @@ first.
     lamp casts shadows: a bake always traces a shadow ray, and from a point facing away
     from the lamp that ray hits the surface's own mesh, as a shadow-casting live lamp's
     shadow map does. A live point or spot lamp without shadows (`Light.SetCastShadows`,
-    off by default; the sun always casts them) keeps the wrap's back-side light (fading
+    on by default; the sun always casts them) keeps the wrap's back-side light (fading
     from a quarter at the terminator to none straight behind); a baked or shadowed
     one cuts it to dark at N·L = 0, a hard step where the wrap still gives a
     quarter. A dynamic object lit through the probes beside it keeps the back-side
