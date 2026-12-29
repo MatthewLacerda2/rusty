@@ -26,6 +26,13 @@ class Answers(unittest.TestCase):
                 ("a look at the window", None, "NVIDIA RTX")):
             self.assertFalse(yes(need, filtered, adapter), (need, filtered, adapter))
 
+    def test_a_line_that_asks_for_the_whole_group_is_not_answered_by_the_plans_pick(self):
+        for need, by_the_pick in (("make test-gpu ALL=1 ADAPTER=<gpu>", False), ("make test-gpu ADAPTER=<gpu> `ALL='1'`", False),
+                                  ("make test-gpu ADAPTER=<gpu>", True)):
+            with self.subTest(need=need):
+                self.assertEqual(gpu_done.answers(need, None, "NVIDIA RTX", planned=True), by_the_pick)
+                self.assertTrue(gpu_done.answers(need, None, "NVIDIA RTX"))
+
 
 class Lines(unittest.TestCase):
     def test_every_way_a_test_fails_is_read_and_a_slow_one_is_not(self):

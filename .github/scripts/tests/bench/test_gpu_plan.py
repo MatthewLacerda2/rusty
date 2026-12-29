@@ -52,19 +52,31 @@ class Filter(unittest.TestCase):
 
 
 class Shared(unittest.TestCase):
-    def share(self, p: gate_plan.Plan, argv=ARGV):
+    def share(self, p: gate_plan.Plan, argv=ARGV, need=NEED):
         repo = Repo()
         pull(repo, 9, {"other.txt": "9\n"})
-        github = GitHub(repo.root, {7: [NEED], 9: [NEED]})
+        github = GitHub(repo.root, {7: [need], 9: [need]})
         tree = gpu_share.Tree(repo.root, free=lambda _: 100 * space.GIB)
         with mock.patch.object(gpu_plan.narrowed, "__defaults__", (lambda *a: p,)):
             code, out = quietly(lambda: gpu_share.run(tree, [7, 9], argv, None, True, github, planned=True))
+        self.built = (tree.path / "target/debug").exists()
         return code, out, github.posted
 
     def test_a_planned_run_answers_the_line_that_asks_for_it(self):
         code, out, posted = self.share(TESTS)
         self.assertEqual((code, sorted(posted)), (0, [7, 9]), out)
         self.assertIn("the tests the plan picks for this tree", posted[7])
+
+    def test_a_line_that_asks_for_the_whole_group_waits_for_it(self):
+        need = "make test-gpu ALL=1 ADAPTER=<gpu>"
+        self.assertEqual(self.share(TESTS, need=need)[2], {})
+        posted = self.share(gate_plan.Plan(fallback="a manifest"), need=need)[2]  # run whole all the same
+        self.assertEqual(sorted(posted), [7, 9])
+        self.assertNotIn("the plan picks", posted[7])
+
+    def test_a_green_run_of_the_canary_alone_deletes_its_build_too(self):
+        self.share(TESTS, [a.replace('{len(asked)} tests run: some', '1 test run: 1 passed') for a in ARGV])
+        self.assertFalse(self.built)
 
     def test_a_run_of_the_canary_alone_answers_nothing(self):
         empty = [a.replace('{len(asked)} tests run: some', '1 test run: 1 passed') for a in ARGV]

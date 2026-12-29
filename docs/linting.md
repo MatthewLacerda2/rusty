@@ -216,19 +216,26 @@ adds no step: `tools/lint`, in `quick-gates`, is the one gate that reads it.
   subfolders are units of their own;
 - **the tests of the files that name what it exports**, in any crate, one step out
   (`gate_names.py`): an item only it defines, a path through its module, a Lua function it
-  registers called from a test's script, the binary it is. A dependent crate runs for a name,
+  registers called from a test's script, the binary it is. A name several files define is
+  followed by its path, from other crates too (`rusty::dev::screenshot`). A test helper that
+  names it runs the tests that use the helper. A dependent crate runs for a name,
   never because it depends on the change;
 - **the smoke set in place of a name's users** when more than 30 files say the name
-  (`Renderer`), or the file is a crate's root, or no test names the change: a few whole-frame
+  (`Renderer`), or the file is a crate's root, or no test names the change or what names it
+  elsewhere: a few whole-frame
   and whole-session tests, listed with a reason each in `gate_modules.SMOKE`;
 - **the whole crate** where that takes under a minute: every crate but `rusty-render`,
   `rusty-dev` and the root package (`gate_modules.NARROWED`, with the times measured).
 
-A file in `rusty-render` that builds a pipeline also runs the test that counts them all.
+A folder with no test runs those of the nearest folder over it that has some. A file in
+`rusty-render` that builds a pipeline also runs the test that counts them all, and a file of
+any crate that derives or writes `Serialize` or `Deserialize` runs `scene_roundtrip`, which loads the
+kept scenes and names no type.
 **A shader** (`gate_shaders.py`) runs the tests of the modules that load it, through whatever
 `#import`s it, `rusty-shadergen` whole and any test that reads the file; one past 10 loaders
-(`common.wgsl`) runs the smoke set instead. **A test game** runs its own play test and the
-tests that generate it, `games/shared/` and the generator every game's; **no other change
+(`common.wgsl`), or whose loaders no test stands for, runs the smoke set. **A test game** runs its own play test and the
+tests that generate it, `games/shared/` and the generator every game's; the code that plays
+them (`tests/gpu/test_games/mod.rs`, its budget) plays the heaviest, `grove`; **no other change
 plays one** (`docs/testing.md`, *Test games*). A file of `tests/` runs its module and
 the files that use it (`gate_suite.py`), or the smoke set when most of the suite does
 (`tests/play.rs`). **A root test that holds a list or a serde shape of another crate's**

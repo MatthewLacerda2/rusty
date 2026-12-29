@@ -42,7 +42,24 @@ class Pipelines(unittest.TestCase):
         self.assertEqual(p.modules, {})
 
     def test_one_nothing_loads_runs_the_smoke_set(self):
-        self.assertIn("no pipeline or test names it", plan("sky/lost.wgsl").smoke)
+        self.assertIn("no test of a pipeline", plan("sky/lost.wgsl").smoke)
+
+
+    def test_every_way_an_import_is_written_is_followed(self):
+        for line in ("#import sky::{look, moon}", "#import sky::{\n    moon,\n    look, // the sky\n}", "#import sky::look as l",
+                     "#import sky::{moon::{a, b}, look::{colour}}", "#import sky::look::colour"):
+            with self.subTest(line=line):
+                self.assertEqual(plan("sky/look.wgsl", {**WGSL, "ui.wgsl": line}).modules, {"rusty-render": ["fog", "ui"]})
+        self.assertEqual(plan("sky/look.wgsl", {**WGSL, "ui.wgsl": "#import sky::{lookup, moon}"}).modules, {"rusty-render": ["fog"]})
+
+    def test_a_loader_with_no_test_runs_who_builds_it_the_folder_over_it_and_the_smoke_set(self):
+        rust = {"crates/render/src/bake/gather/mod.rs": 'pub fn gather_pass() { load("lost.wgsl"); }',
+                "crates/render/src/bake/mod.rs": "mod gather;" + TESTED, "crates/a/src/dir_tests.rs": test('"engine/shaders"')}
+        for user, modules, smoke in (("", ["bake"], True), ("fn f() { gather_pass(); }", ["bake", "user"], False)):
+            with self.subTest(user=user):
+                p = gate_plan.plan([gate_shaders.SHADERS + "lost.wgsl"], MEMBERS, CI, shaders={"lost.wgsl": ""}, sources={
+                    "tests/main.rs": "", **rust, "crates/render/src/user.rs": user + TESTED})
+                self.assertEqual((p.modules, bool(p.smoke)), ({"a": ["dir_tests"], "rusty-render": modules}, smoke))
 
 
 class Readers(unittest.TestCase):
@@ -73,6 +90,10 @@ class Today(unittest.TestCase):
             for file in said:
                 with self.subTest(shader=shader, file=file):
                     self.assertIn(file.rsplit("/", 1)[0], {r.file.rsplit("/", 1)[0] for r in p.readers})
+
+    def test_a_part_of_the_surface_shader_runs_the_surface_pipelines_tests(self):
+        for shader in ("forward/parallax.wgsl", "forward/detail.wgsl"):
+            self.assertIn("gpu::pipelines::surface::surface_tests", today(gate_shaders.SHADERS + shader).modules["rusty-render"])
 
     def test_a_pass_runs_its_own_folder_and_no_other_pass(self):
         p = today("engine/shaders/postfx/ssil.wgsl")

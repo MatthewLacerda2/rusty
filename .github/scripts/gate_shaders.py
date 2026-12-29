@@ -11,7 +11,8 @@ composed is the text of all it imports.
 - **A test that reads the file** (a Rust mirror of a constant), or the shader folder, runs
   by its module; a shared test helper that does cannot be placed.
 - **A file most pipelines import** (`common.wgsl`), past `WIDEST` files of Rust, runs what
-  names it and the smoke set.
+  names it and the smoke set. So does one whose loaders have no test beside them or in the
+  files that name them: a test that reads the shader folder draws nothing.
 
 Pure over the sources it is given (`load`, path from the shader folder down → text).
 """
@@ -24,6 +25,7 @@ from pathlib import Path
 import gate_modules
 import gate_names
 import gate_readers
+import gate_suite
 from gate_modules import Picked
 from gate_readers import Reader
 
@@ -32,7 +34,7 @@ COMPOSER = "rusty-shadergen"
 #: Files of Rust past which a shader is in most pipelines: each brings its folder's tests, so
 #: fewer than a name's. The forward pass's bindings are in 12, `common.wgsl` in 28.
 WIDEST = 10
-IMPORT = re.compile(r"^\s*#import\s+([\w:]+)", re.M)
+IMPORT = re.compile(r"^\s*#import\s+([^\n{]*(?:\{(?:[^{}]|\{[^{}]*\})*\})?)", re.M)  # its braces may span lines
 NAMED = re.compile(r"^\s*#define_import_path\s+([\w:]+)", re.M)
 
 
@@ -47,10 +49,16 @@ def module(file: str, text: str) -> str:
     return named[1] if named else file.removesuffix(".wgsl").replace("/", "::")
 
 
+def imported(text: str) -> list[str]:
+    """What `text` imports, a braced list opened: `forward::{detail, parallax}` is two."""
+    bare = re.sub(r"//[^\n]*", "", text)
+    return [path.partition(" as ")[0].strip() for tree in IMPORT.findall(bare) for path in gate_suite.expand(tree)]
+
+
 def built_from(file: str, shaders: dict[str, str]) -> set[str]:
     """`file` and every shader that imports it, however far."""
     names = {f: module(f, text) for f, text in shaders.items()}
-    imports = {f: IMPORT.findall(text) for f, text in shaders.items()}
+    imports = {f: imported(text) for f, text in shaders.items()}
     todo, seen = [file], set()
     while todo:
         at = todo.pop()
@@ -80,13 +88,19 @@ def select(path: str, names: gate_names.Names, shaders: dict[str, str]) -> Picke
     built = [f for f in naming(built_from(file, shaders), names) if crate(f) != COMPOSER and not gate_readers.is_test_file(f)]
     wide = len(built) > WIDEST
     out: list[Reader] = []
-    for f in dict.fromkeys(direct if wide else direct + built):
+    drawn: list[Reader] = []
+    for f in direct:
         tests = gate_modules.tests_of(f, names)
         if gate_readers.is_test_file(f):
             if not tests and not gate_readers.holds_tests(f, names.sources):
                 return None
             out += [Reader(f, crate(f), m) for m in tests]
-        else:
+        elif wide or f not in built:
             out += gate_modules.unit(f, names)
-    why = f"{file}: most pipelines are built from it" if wide else None if out else "no pipeline or test names it"
-    return Picked(list(dict.fromkeys(out)), whole=COMPOSER, smoke=why)
+    for f in [] if wide else built:
+        # A loader with no test beside it: those of whoever builds the pass it is, and of the folder over it.
+        drawn += gate_modules.unit(f, names) or [r for user in sorted(names.namers(f)[0])
+                                                 for r in gate_modules.of_namer(user, names) or []]
+        out += [] if gate_modules.unit(f, names) else gate_modules.above(f, names)
+    why = f"{file}: most pipelines are built from it" if wide else None if drawn else "no test of a pipeline built from it is found"
+    return Picked(list(dict.fromkeys(out + drawn)), whole=COMPOSER, smoke=why)

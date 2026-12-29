@@ -84,7 +84,8 @@ def picked(p: Plan) -> str:
     tests = " | ".join(terms)
     root = [""] if gate_content.ROOT_PACKAGE in p.crates else p.modules.get(gate_content.ROOT_PACKAGE, [])
     plays = any(f"{gate_content.PLAY_TESTS}::".startswith(f"{m}::" if m else "") for m in root)
-    return f"({tests}) - {gate_content.PLAYED}" if plays and not p.games else tests
+    left_out = gate_content.unplayed(p.games) if plays else None
+    return f"({tests}) - {left_out}" if left_out else tests
 
 
 def test_steps(p: Plan, r: Recipes) -> list[tuple[str, list[list[str]]]]:

@@ -6,9 +6,12 @@ of its folders used to run them all. The unit is the **module folder**:
 
 - **its own tests** (`unit`): those of the files that sit in the changed file's folder, and of
   the changed file's own submodules. The folder's other subfolders are units of their own.
-  Directly under `src/`, where a folder is the crate, the file's own module.
+  Directly under `src/`, where a folder is the crate, the file's own module. A folder
+  with no test runs those of the nearest one over it that has some (`above`), and what it
+  lacks is still said to the smoke set.
 - **the tests of the files that name it** (`gate_names.py`), one step out, in any crate: a
-  dependent runs because it names what changed, not because it depends on it.
+  dependent runs because it names what changed, not because it depends on it. A test helper
+  that names it holds no test, so the tests that use the helper run (`of_namer`).
 
 **A small crate runs whole** (all but `NARROWED`): its tests take seconds, and it is flat enough
 that its files lean on each other. What names the change in other crates still runs by name.
@@ -16,6 +19,8 @@ that its files lean on each other. What names the change in other crates still r
 A changed test file runs itself and the files that use it; one that is gone, its folder. A file everything goes through (a
 crate root, a name too widely said) runs its own and the **smoke set** (`SMOKE`), and so does
 a change no test is found for: a plan of no test would say nothing was asked.
+A source that defines how something is stored (`STORES`) runs the test that loads the scenes on
+disk: it reads the format through serde and names no type (#3259's red).
 Pure over the sources it is given.
 """
 
@@ -27,6 +32,7 @@ from functools import lru_cache
 
 import gate_names
 import gate_readers
+import gate_suite
 from gate_readers import Reader
 
 #: Whole frames and whole ticks, for a change no single module's tests stand for: (file, module,
@@ -48,6 +54,9 @@ NARROWED = ("rusty", "rusty-dev", "rusty-render")
 #: folder turned it red twice (#1847, #2228), and it names no pass.
 BUILDS = re.compile(r"\bcreate_\w*pipeline\w*\b|\bLazyPipeline\b")
 COUNTED = next(row for row in SMOKE if row[1].endswith("::lazy_tests"))[:2]
+#: What says a file defines a stored shape, and the test that reads every kept scene.
+STORES = re.compile(r"\b(?:Des|S)erialize\b")
+STORED = next(row for row in SMOKE if row[1] == "scene_roundtrip")[:2]
 # The test modules a file declares, inline or in a file of their own.
 TEST_MODULES = re.compile(r"#\[cfg\((?:all\(\s*)?test\b[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*([{;])")
 ROOTS = ("lib.rs", "main.rs")
@@ -110,6 +119,31 @@ def unit(path: str, names: gate_names.Names) -> list[Reader]:
     return [Reader(f, crate, module) for f in beside for module in tests_of(f, names)]
 
 
+def above(path: str, names: gate_names.Names) -> list[Reader]:
+    """For a file with no test in its folder: those of the nearest folder over it that has some."""
+    top = f"{gate_readers.member_of(path, names.members)}/src".lstrip("/")
+    folder = path.rsplit("/", 1)[0].rpartition("/")[0]
+    while folder.startswith(top + "/"):
+        if found := unit(f"{folder}/mod.rs", names):
+            return found
+        folder = folder.rpartition("/")[0]
+    return []
+
+
+def of_namer(file: str, names: gate_names.Names) -> list[Reader] | None:
+    """The tests a file that names the change stands for: its own, or a test helper's users';
+    `None`, a helper too widely used to follow."""
+    crate = names.members[gate_readers.member_of(file, names.members)]
+    if own := [Reader(file, crate, module) for module in tests_of(file, names)]:
+        return own
+    if not gate_readers.is_test_file(file):
+        return []
+    if not file.startswith("tests/"):
+        return unit(file, names)
+    users = gate_suite.readers(file, names.sources)
+    return None if users is None else [r for r in users if r != gate_suite.LAYOUT and tests_of(r.file, names)]
+
+
 def smoke(names: gate_names.Names) -> list[Reader]:
     return [Reader(file, names.members[gate_readers.member_of(file, names.members)], module)
             for file, module, _ in SMOKE if file in names.sources]
@@ -124,8 +158,11 @@ def select(path: str, names: gate_names.Names) -> Picked:
     tested = binary and gate_readers.HAS_TEST.search(names.sources.get(path, ""))  # no module names them
     if tested or names.module(path) is None and not root and not binary and not small:
         return Picked([], whole=crate)
-    users, wide = (set(), ["the crate's root"]) if root else names.namers(path)
-    out = []
+    users, wide = names.namers(path) if binary or not root else (set(), [])
+    wide += ["the crate's root"] if root else []
+    out, folder = [], path.rsplit("/", 1)[0]
+    silent: list[str] = []  # the namers outside the folder that no test stands for, and the rest
+    heard: list[str] = []
     if not small and not binary:
         out = unit(path, names) if not gate_readers.is_test_file(path) else [
             Reader(path, crate, module) for module in tests_of(path, names)]
@@ -133,10 +170,19 @@ def select(path: str, names: gate_names.Names) -> Picked:
     for file in sorted(users):
         at = names.members[gate_readers.member_of(file, names.members)]
         if not small or at != crate:
-            out += [Reader(file, at, module) for module in tests_of(file, names)]
+            tests = of_namer(file, names)
+            silent.append(file) if not tests and file.rsplit("/", 1)[0] != folder else heard.append(file)
+            out += tests or []
+            wide += [file] if tests is None else []
+    if not gate_readers.is_test_file(path) and STORES.search(gate_readers.bare(names.sources.get(path, ""))):
+        out.append(Reader(STORED[0], gate_suite.ROOT_PACKAGE, STORED[1]))
     if crate == "rusty-render" and BUILDS.search(gate_readers.bare(names.sources.get(path, ""))):
         out.append(Reader(COUNTED[0], crate, COUNTED[1]))
     why = f"{path}: everything goes through {', '.join(wide[:3])}" if wide else None
     if not (out or small or wide):
         why = f"{path}: no test names it"
+    if silent and not heard and not why:
+        why = f"{path}: {silent[0]} names it, and no test names that"
+    if not (small or binary or unit(path, names)):
+        out += above(path, names)
     return Picked(list(dict.fromkeys(out)), whole=crate if small else None, smoke=why)

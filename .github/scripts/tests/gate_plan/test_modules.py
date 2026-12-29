@@ -11,6 +11,7 @@ import gate_plan
 from .fixtures import CI
 from .test_workspace import MEMBERS as WORKSPACE
 from .test_workspace import SOURCES
+from .test_workspace import plan as today
 
 MEMBERS = {"": "rusty", "crates/render": "rusty-render", "crates/nav": "rusty-nav"}
 TESTED = "#[cfg(test)]\nmod tests {\n#[test]\nfn t() {}\n}\n"
@@ -65,10 +66,59 @@ class Unit(unittest.TestCase):
                 self.assertEqual(plan("src/bin/tool.rs", **{"src/bin/tool.rs": text}).crates, crates)
 
 
+    def test_a_folder_with_no_test_runs_the_nearest_over_it(self):
+        deep = {"crates/render/src/fog/run/draw.rs": "pub fn draw_haze() {}", "crates/render/src/setup.rs": "fn f() { draw_haze(); }"}
+        p = plan("crates/render/src/fog/run/draw.rs", **deep)
+        self.assertEqual(p.modules, {"rusty-render": ["fog"]})
+        self.assertIn("setup.rs names it, and no test names that", plan("crates/render/src/ibl/sky.rs", **{
+            "crates/render/src/ibl/sky.rs": deep["crates/render/src/fog/run/draw.rs"],
+            "crates/render/src/setup.rs": deep["crates/render/src/setup.rs"], "crates/render/src/fog/mod.rs": TESTED}).smoke)
+
+
+class Namers(unittest.TestCase):
+    GRID = "crates/nav/src/grid.rs"
+
+    def test_a_test_helper_that_names_it_runs_the_tests_that_use_the_helper(self):
+        rig = {"tests/nav.rs": "", "tests/rig/fake.rs": "pub fn fake() { grid_cells(); }",
+               "tests/rig/mod.rs": "mod fake;\n#[test]\nfn t() { fake::fake(); }"}
+        self.assertEqual(plan(self.GRID, **rig).modules, {"rusty": ["rig"]})
+        crate = {"tests/nav.rs": "", "crates/render/src/fog/fixture_tests.rs": "pub fn f() { grid_cells(); }"}
+        self.assertEqual(plan(self.GRID, **crate).modules, {"rusty-render": ["fog"]})
+
+    def test_a_helper_most_of_the_suite_uses_runs_the_smoke_set(self):
+        users = {f"tests/u{n}.rs": "use crate::rig::fake;\n#[test]\nfn t() {}" for n in range(gate_names.WIDEST)}
+        p = plan(self.GRID, **{"tests/nav.rs": "", "tests/rig.rs": "pub fn fake() { grid_cells(); }", **users})
+        self.assertIn("everything goes through tests/rig.rs", p.smoke)
+
+    def test_todays_mcp_client_runs_the_test_that_drives_it(self):
+        self.assertIn("mcp_attach", today("crates/dev/src/mcp/attach.rs").modules["rusty"])
+
+
+class Stored(unittest.TestCase):
+    FILE, MODULE = gate_modules.STORED
+
+    def test_a_file_with_a_serde_shape_loads_the_kept_scenes(self):
+        for text, runs in (("#[derive(Clone, serde::Deserialize)]\npub struct S { a: u8 }", True), ("impl Serialize for S {}", True),
+                           ("// Deserialize\npub struct S;", False)):
+            for path in ("crates/nav/src/grid.rs", "crates/render/src/ibl/sky.rs"):
+                with self.subTest(text=text, path=path):
+                    p = plan(path, **{path: text, self.FILE: "#[test]\nfn t() {}"})
+                    self.assertEqual(self.MODULE in p.modules.get("rusty", []), runs)
+
+    def test_a_component_of_today_does(self):
+        for path in ("material/detail.rs", "ai/perception.rs"):
+            self.assertIn(self.MODULE, today(f"crates/components/src/{path}").modules["rusty"])
+
+
 class Smoke(unittest.TestCase):
     def test_a_crate_root_and_a_file_no_test_names_run_it(self):
         self.assertIn("the crate's root", plan("crates/render/src/lib.rs").smoke)
         self.assertIn("no test names it", plan("crates/render/src/setup.rs").smoke)
+
+    def test_the_engines_main_runs_the_test_that_starts_it_too(self):
+        p = today("src/main.rs")
+        self.assertIn("bin_help", p.modules["rusty"])
+        self.assertIn("the crate's root", p.smoke)
 
     def test_a_name_too_widely_said_runs_it_in_place_of_its_users(self):
         users = {f"crates/render/src/u{n}.rs": "fn f() { sky_rows(); }\n" + TESTED for n in range(gate_names.WIDEST)}

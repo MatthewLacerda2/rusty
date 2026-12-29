@@ -51,17 +51,39 @@ class Games(unittest.TestCase):
     def test_the_shared_scripts_run_every_game(self):
         p = plan("games/shared/hud.lua", a__hud_tests=test('"games/shared"'))
         self.assertEqual(ran(p), [("rusty", "gpu::test_games"), ("a", "hud_tests")])
-        self.assertNotIn(gate_content.PLAYED, gate_run.picked(p))
+        self.assertNotIn(" - ", gate_run.picked(p))
+
+    def test_the_shared_scripts_production_reader_runs_as_a_change_to_it(self):
+        p = plan("games/shared/hud.lua", a__copy='pub fn copy() { let from = "games/shared"; }\n#[cfg(test)]\nmod tests {\n#[test]\nfn t() {}\n}')
+        self.assertEqual((p.fallback, p.crates), (None, ["a"]))
+        self.assertIn("game", today("games/shared/hud.lua").modules["rusty-dev"])
 
     def test_the_generator_runs_every_game_and_no_other_change_plays_one(self):
         for path in ("crates/dev/src/game/generate.rs", "src/bin/game.rs"):
             with self.subTest(path=path):
                 p = today(path)
-                self.assertTrue(p.games)
+                self.assertEqual(p.games, {gate_content.PLAY_TESTS})
+                self.assertNotIn(" - ", gate_run.picked(p))
                 self.assertIn("gpu::test_games", {r.module for r in p.readers})
-        for p in (today("tests/gpu/test_games/mod.rs"), gate_plan.Plan(crates=["rusty"])):
-            self.assertIn(gate_content.PLAYED, gate_run.picked(p))
+        self.assertIn(self.left_out(gate_content.EVERY_GAME), gate_run.picked(gate_plan.Plan(crates=["rusty"])))
         self.assertNotIn("test_games", gate_run.picked(today("crates/render/src/ibl/realtime/refresh.rs")))
+
+    @staticmethod
+    def left_out(*kept: str) -> str:
+        """The play tests taken out of a plan, all but `kept`."""
+        return ") - (package(=rusty) & test(/^gpu::test_games::[^:]+$/)" + "".join(f" - test(={t})" for t in sorted(kept)) + ")"
+
+    def test_the_play_tests_own_code_plays_the_heaviest_game(self):
+        for file in ("mod", "budget", "measure"):
+            with self.subTest(file=file):
+                p = today(f"tests/gpu/test_games/{file}.rs")
+                self.assertIn(self.left_out(gate_content.EVERY_GAME, "gpu::test_games::grove"), gate_run.picked(p))
+        self.assertEqual(today("tests/gpu/test_games/station_x.rs").games, set())
+        self.assertRegex(SOURCES[gate_content.PLAY_FILE], r"\n    grove,\n")
+
+    def test_a_game_beside_the_play_tests_code_plays_the_two(self):
+        p = today("games/city/recipe.lua", "tests/gpu/test_games/budget.rs")
+        self.assertIn(self.left_out(gate_content.EVERY_GAME, "gpu::test_games::city", "gpu::test_games::grove"), gate_run.picked(p))
 
     def test_a_file_of_no_game_is_not_placed(self):
         self.assertIn("no rule names it", plan("games/notes.txt").fallback)

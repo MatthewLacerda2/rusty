@@ -1015,8 +1015,8 @@ A **test game** is a small, complete 3D game project that a Lua recipe builds fr
 nothing in seconds, headless. Coders, reviewers and CI prove a change on one instead
 of rebuilding a scene from cubes each time, and a PR's `Looked at` line names the
 game and the shots it looked at. **A game is a signal its coder picks, not a gate**: neither
-`make gates` nor a pull request's CI plays one, unless the diff changes the game or the
-generator. Read *What it is for* below and play the one that covers the change
+`make gates` nor a pull request's CI plays one, unless the diff changes the game, the
+generator or the code that plays them (then `grove`, the heaviest). Read *What it is for* below and play the one that covers the change
 (`make game-test NAME=<game>`): a navigation change plays no visual game, a probe change no
 puzzle. The `Looked at` line names it, or says why none fits, and the reviewer checks the
 choice. The nightly run of `main` plays them all. Each lives in a folder under `games/`, and only its
@@ -2170,7 +2170,8 @@ goes on. **Green** prints each pull request's `Done:` comment (its head, `main`'
 the others on the tree, the counts, that it was not run alone), and `POST=1` posts it
 where the head has not moved and the record owes a `Needs:` this run answers, in that
 line's words (`bench/gpu_done.py`): one naming `test-gpu`, no other `make` verb, this
-run's `FILTER` (or none, for what the plan picks or the whole group) and, if it names an adapter, this one. A
+run's `FILTER` (or none, for what the plan picks or the whole group; a line that says `ALL=1`
+is answered by the whole group alone) and, if it names an adapter, this one. A
 software adapter answers nothing. **Red** posts nothing: only the failed tests run again,
 on `main` and on each pull request merged with `main` alone, and each is named as `main`'s
 (nobody's), one pull request's, or failing only together. Each of those runs rebuilds what

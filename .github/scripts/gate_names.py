@@ -6,11 +6,13 @@ that name those (the closure of `Renderer` is the crate). A file is a `namer` wh
 
 - **says a name only the changed file defines**: a type or a constant anywhere, a function
   where it is called or imported (a local of the same name is no use of it);
-- **goes through the changed module by path** (`super::refresh`, `crate::ibl::realtime`,
-  `rusty_render::ibl`), for a name several files define;
+- **goes through the changed module by path**, for a name several files define: inside the
+  crate (`super::refresh`, `crate::ibl::realtime`) or from another (`across`:
+  `rusty_render::ibl::live`, `rusty::render::ibl::live`, or the name itself where a module
+  above re-exports it, `rusty_render::wake`);
 - **calls a Lua function it registers** (`"SetShadowDistance"` in a file of the API's), from
   a script held in a string: a test of the API names no Rust item;
-- **starts the binary it is** (`engine_bin!("play")`).
+- **starts the binary it is** (`engine_bin!("play")`; `src/main.rs` is `rusty`).
 
 A name more than `WIDEST` files say is one everything goes through (`Renderer`, `Scene`):
 its users are not run, and the answer says so (`wide`), for the plan to run the smoke set.
@@ -73,9 +75,20 @@ def scripted(name: str, text: str) -> bool:
 
 
 def binary(path: str) -> str | None:
-    """The engine binary `path` is a file of (`src/bin/play.rs`, `src/bin/session_mcp/`)."""
+    """The engine binary `path` is a file of (`src/bin/play.rs`, `src/bin/session_mcp/`, `src/main.rs`)."""
+    if path == "src/main.rs":
+        return gate_suite.ROOT_PACKAGE
     found = re.match(r"src/bin/(\w+)(?:\.rs$|/)", path)
     return found[1] if found else None
+
+
+@lru_cache(maxsize=None)
+def resolved(text: str) -> tuple[tuple[str, ...], ...]:
+    """Every path the source names, one that starts at an imported name written out from its `use`."""
+    found = gate_suite.paths(text)
+    bound = {alias or path[-1]: path for path, alias in found if len(path) > 1}
+    return tuple(dict.fromkeys(full for path, _ in found
+                               for full in (path, *([bound[path[0]] + path[1:]] if path[0] in bound else []))))
 
 
 class Names:
@@ -100,14 +113,39 @@ class Names:
         return {f for f, text in self.sources.items() if f.startswith(inside) and last in text and f != path
                 and gate_suite.uses(text, tuple((self.module(f) or "").split("::")), target)}
 
+    def across(self, path: str, shared: set[str]) -> set[str]:
+        """The files of other crates that reach by path what `path` defines; `shared`, the names
+        of its items that other files define too."""
+        crate, module = self.members[gate_readers.member_of(path, self.members)], self.module(path)
+        if not shared or module is None or crate == gate_suite.ROOT_PACKAGE:
+            return set()
+        target, folder = tuple(module.split("::")), path.endswith("/mod.rs")
+        library = crate.replace("-", "_")
+        roots = {(library,), (gate_suite.ROOT_PACKAGE, library.removeprefix("rusty_"))}
+
+        def reaches(names: tuple[str, ...], text: str) -> bool:
+            rest = next((names[len(r):] for r in roots if names[:len(r)] == r), ())
+            same = next((n for n, (a, b) in enumerate(zip(rest, target)) if a != b), min(len(rest), len(target)))
+            if same == len(target) and not folder:
+                return True
+            item = rest[same] if len(rest) > same else None  # from the module, or one above that re-exports it
+            return item in shared or item == "*" and any(says(name, text) for name in shared)
+
+        return {f for f, text in self.sources.items()
+                if (library in text or gate_suite.ROOT_PACKAGE in text)
+                and self.members[gate_readers.member_of(f, self.members)] != crate
+                and any(reaches(names, text) for names in resolved(text))}
+
     def namers(self, path: str) -> tuple[set[str], list[str]]:
         """The files that name `path`, and the names (or module) too widely used to follow."""
         text = self.sources.get(path, "")
+        exported = items(EXPORT, text)
         groups = {name: {f for f, t in self.sources.items() if f != path and says(name, t)}
-                  for name in items(EXPORT, text) if self.count[name] == 1}
+                  for name in exported if self.count[name] == 1}
         groups |= {name: groups.get(name, set()) | {f for f, t in self.sources.items() if scripted(name, t)}
                    for name in lua_names(path, text) if self.lua[name] == 1}
         groups[self.module(path) or path] = self.through(path)
+        groups[f"{path} from other crates"] = self.across(path, {n for n in exported if self.count[n] > 1})
         if started := binary(path):
             groups[started] = {f for f, t in self.sources.items() if f.startswith("tests/")
                                and any((a or b).replace("-", "_") == started

@@ -187,25 +187,26 @@ def run(tree: Tree, prs: list[int], argv: list[str], handle, post: bool, github,
     gpu_tree.note_build(tree.path, " ".join(map(str, heads)))
     said(f"{', '.join(f'#{pr}' for pr in heads)} merged with main {main[:9]} at {tip[:9]} in {tree.path}")
     filtered = argv[len(argv) - argv[::-1].index("-E")]  # what was asked for, before the plan narrows it
-    whole = argv
+    whole, narrowed = argv, False
     if planned:
         argv = gpu_plan.narrowed(argv, tree.path, main, tree.git)
         if argv is None:
             return 0
+        narrowed = argv != whole  # what the plan cannot place runs the whole group
     code, out = tree.test(argv, "shared", handle)
     if code == 0:
+        shutil.rmtree(tree.path / "target" / "debug", ignore_errors=True)
+        said(f"green, so {tree.path}/target/debug (the dev test build) is deleted; a re-run rebuilds it")
         seconds, counts = gpu_results.summary(out) or ("?", "counts not read")
-        if planned and gpu_plan.canary_alone(counts):
+        if narrowed and gpu_plan.canary_alone(counts):
             said("the plan's pick holds no GPU test but the canary, so nothing is answered (ALL=1 runs the whole group)")
             return 0
         verb = VERB.format(" ".join(map(str, prs)))
         asked = adapter_asked(argv)
         result = {"main": main, "heads": heads, "seconds": seconds, "counts": counts,
-                  "adapter": gpu_results.adapter(out) or asked, "command": f"{verb} ADAPTER={asked}",
+                  "adapter": gpu_results.adapter(out) or asked, "command": f"{verb}{'' if planned or filtered != WHOLE else ' ALL=1'} ADAPTER={asked}",
                   "filtered": None if filtered == WHOLE else filtered,
-                  "planned": planned}
-        shutil.rmtree(tree.path / "target" / "debug", ignore_errors=True)
-        said(f"green, so {tree.path}/target/debug (the dev test build) is deleted; a re-run rebuilds it")
+                  "planned": narrowed}
         return gpu_done.report(result, github, post)
     tests = gpu_results.failed(out)
     if not tests or not gpu_results.summary(out):

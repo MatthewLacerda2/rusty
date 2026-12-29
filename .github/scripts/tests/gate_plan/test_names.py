@@ -6,7 +6,9 @@ import unittest
 
 import gate_names
 
-MEMBERS = {"": "rusty", "crates/a": "a", "crates/b": "b", "crates/script": "rusty-script"}
+from .test_workspace import plan as today
+
+MEMBERS = {"": "rusty", "crates/a": "rusty-a", "crates/b": "rusty-b", "crates/script": "rusty-script"}
 CHANGED = "crates/a/src/live/wake.rs"
 SOURCE = "pub struct WakeState;\npub fn wake_all() {}\npub fn ready() {}\npub(crate) const LIMIT: u32 = 1;\nfn hidden_one() {}"
 
@@ -44,6 +46,41 @@ class Said(unittest.TestCase):
         self.assertEqual((found, wide), ({"tests/x.rs"}, ["WakeState"]))
 
 
+class Across(unittest.TestCase):
+    """A name another file defines too, used from another crate."""
+
+    OTHER = {"crates/b/src/other.rs": "pub fn wake_all() {}"}
+    SOURCE = "pub fn wake_all() {}"
+
+    def found(self, text: str, changed: str = CHANGED, source: str = SOURCE) -> bool:
+        return bool(namers(text, changed=changed, source=source, **self.OTHER))
+
+    def test_a_path_through_the_crate_or_the_engines_name_for_it_is_a_use(self):
+        for text in ("use rusty_a::live::wake::wake_all;", "fn f() { rusty::a::live::wake::wake_all(); }", "use rusty::a::live::wake;",
+                     "use rusty::a;\nfn f() { a::live::wake::wake_all(); }", "use rusty::a::live as l;\nfn f() { l::wake::wake_all(); }",
+                     "use rusty_a::{x, live::{wake_all, y}};", "use rusty_a::wake_all;", "use rusty_a::live::*;\nfn f() { wake_all(); }"):
+            with self.subTest(text=text):
+                self.assertTrue(self.found(text))
+
+    def test_another_path_to_the_name_is_not(self):
+        for text in ("use rusty_b::live::wake::wake_all;", "use rusty_a::sleep::wake_all;", "use rusty_a::live::other;",
+                     "use rusty::a::live;", "use rusty_a::live::*;", "fn f() { wake_all(); }"):
+            with self.subTest(text=text):
+                self.assertFalse(self.found(text))
+
+    def test_a_folders_own_file_is_reached_by_its_items_alone(self):
+        folder = "crates/a/src/live/mod.rs"
+        self.assertTrue(self.found("use rusty_a::live::wake_all;", folder))
+        self.assertFalse(self.found("use rusty_a::live::wake::other;", folder))
+
+    def test_a_name_only_it_defines_needs_no_path(self):
+        self.assertEqual(namers("use rusty_a::live::wake::later;", source="pub fn hush_now() {}"), set())
+
+    def test_todays_widely_used_capture_runs_the_smoke_set(self):
+        for path in ("crates/dev/src/screenshot.rs", "crates/test-support/src/temp.rs"):
+            self.assertIn("from other crates", today(path).smoke)
+
+
 class Reached(unittest.TestCase):
     def test_a_script_calling_a_function_the_api_registers_is_a_user(self):
         api, user = "crates/script/src/api/graphics/shadows.rs", "tests/graphics.rs"
@@ -55,6 +92,8 @@ class Reached(unittest.TestCase):
                 self.assertEqual(namers(text, user, api, source), found)
 
     def test_a_test_that_starts_a_binary_is_a_user_of_its_files(self):
+        for binary, runs in (("rusty", {"tests/help.rs"}), ("play", set())):
+            self.assertEqual(namers(f'fn t() {{ engine_bin!("{binary}"); }}', "tests/help.rs", "src/main.rs", "fn main() {}"), runs)
         for changed in ("src/bin/session_mcp.rs", "src/bin/session_mcp/tools.rs"):
             for text, found in (('fn t() { engine_bin!("session-mcp"); }', {"tests/mcp.rs"}), ('fn t() { engine_bin!("play"); }', set())):
                 with self.subTest(changed=changed, text=text):

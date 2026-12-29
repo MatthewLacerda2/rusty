@@ -119,7 +119,7 @@ class Plan:
     why: dict[str, str] = field(default_factory=dict)  # a reader's file → the changed path it is there for
     smoke: str | None = None  # why the smoke set runs
     modules: dict[str, list[str]] = field(default_factory=dict)  # crate → what the readers run, folders folded
-    games: bool = False  # a game or its generator changed: the readers name the play tests
+    games: set[str] = field(default_factory=set)  # the play tests asked for (`gate_content.asked`)
 
 
 def matches(path: str, glob: str) -> bool:
@@ -224,6 +224,7 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
         add(path, picked.readers)
 
     def add(path: str, readers: list[gate_readers.Reader]) -> None:
+        out.games |= {gate_content.asked(path, readers)} - {None}
         for r in readers:
             found[r] = None
             out.why.setdefault(r.file, path)
@@ -249,7 +250,6 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
         if rust:
             add(path, gate_readers.guarding(path, names().sources))
         if path.startswith(gate_content.GENERATOR):
-            out.games = True
             add(path, gate_content.every_game())
         if glob is not None:
             these = gate_readers.readers(path, glob, members, names().sources)
@@ -265,8 +265,7 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
                 return cannot(path, "a shared test helper reads it")
             take(path, picked)
         elif path.startswith(gate_content.GAMES) and (these := gate_content.games(path, members, names().sources)):
-            out.games = True
-            add(path, these)
+            read(path, these, names(), take, add)
         elif path.startswith("tests/"):
             take(path, gate_content.suite(path, members, names()))
         elif crate is not None and rust:

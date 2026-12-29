@@ -6,8 +6,8 @@ from being every gate there is. Like `gate_readers.py`, whose `Reader`s this ret
 tests are **found, not listed**:
 
 - **A test game** (`games/<name>/`, `games`) runs its own play test and the tests that
-  generate it; `games/shared/`, and the generator (`GENERATOR`), every game's. **No other
-  change plays one** (`PLAYED`): a game is a signal its coder picks (`docs/testing.md`,
+  generate it; `games/shared/`, and the generator (`GENERATOR`), every game's. The code that plays them
+  plays one, `RUNNER_GAME`. **No other change plays any** (`unplayed`): a game is a signal its coder picks (`docs/testing.md`,
   *Test games*), and the nightly run of `main` plays them all. A test generates a game when its file starts
   the `game` binary, or calls `games_dir`, and names the game.
 - **A test of the root package** (`tests/**`, `suite`) runs its own module and those of the
@@ -35,9 +35,10 @@ PLAY_TESTS = "gpu::test_games"  # a test a game, `tests/gpu/test_games/mod.rs`
 PLAY_FILE = "tests/gpu/test_games/mod.rs"
 #: What builds and plays every game: the code of the `game` binary.
 GENERATOR = ("crates/dev/src/game/", "src/bin/game.rs")
-#: The play tests, as nextest names them: taken out of every plan no game asked them of.
-PLAYED = f"(package(={ROOT_PACKAGE}) & test(/^{PLAY_TESTS}::[^:]+$/))"
-EVERY_GAME = f"{PLAY_TESTS}::every_folder_under_games_has_a_test"
+EVERY_GAME = f"{PLAY_TESTS}::every_folder_under_games_has_a_test"  # plays none
+#: What plays when the code that plays a game changes (its command, its budget): one shows
+#: whether it works, and the heaviest is the one a budget cut too far fails first.
+RUNNER_GAME = f"{PLAY_TESTS}::grove"
 GENERATES = re.compile(r'\bgames_dir\b|"game"|"CARGO_BIN_EXE_game"')
 
 
@@ -64,6 +65,24 @@ def games(path: str, members: dict[str, str], sources: dict[str, str]) -> list[R
     # files are read like any other test, so one that checks a single game (`station_x.rs`) runs.
     found = gate_readers.found(reads, members, sources, lambda file: file != PLAY_FILE)
     return None if any(r.helper for r in found) else out + found
+
+
+def asked(path: str, readers: list[Reader]) -> str | None:
+    """The play tests a change to `path` asks for: `PLAY_TESTS` for every game's, or one."""
+    if path.startswith(GENERATOR) or path.startswith(f"{GAMES}{SHARED}/"):
+        return PLAY_TESTS
+    if path.startswith(GAMES):
+        return f"{PLAY_TESTS}::{path.split('/')[1]}"
+    runs = path.startswith("tests/") and any(r.file == PLAY_FILE and r.module == PLAY_TESTS for r in readers)
+    return RUNNER_GAME if runs else None
+
+
+def unplayed(games: set[str]) -> str | None:
+    """The filterset of the play tests a plan asking for `games` leaves out; `None`: it plays all."""
+    if PLAY_TESTS in games:
+        return None
+    kept = "".join(f" - test(={test})" for test in sorted({EVERY_GAME, *games}))
+    return f"(package(={ROOT_PACKAGE}) & test(/^{PLAY_TESTS}::[^:]+$/){kept})"
 
 
 def every_game() -> list[Reader]:
