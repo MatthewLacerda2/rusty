@@ -202,7 +202,7 @@ pub(super) fn finish(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx
     let guards = borrow_post_source(ctx.scene, ctx.screen.base_id);
     let knob = guards.source().camera.map_or(0.0, |c| c.taa_mip_bias);
     let bias = taa::sample_bias(view, ctx.taa_on, knob);
-    r.finish_main_frame(view, ctx.scene, bias);
+    r.finish_main_frame(view, ctx.scene, (bias, ctx.editor_mode));
 }
 
 pub(super) fn capture_camera(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {

@@ -29,6 +29,7 @@ fn gpu_a_pane_tints_the_light_as_the_cpus() {
     alike("multiply", &clear, &with(pane(0.8, true)), (false, true));
     let mut faded = pane(0.9, false);
     let [solid, gone] = [[255; 4], [128, 255, 128, 0]];
+    faded.runs[0].vertex_colors = true;
     faded.colors = vec![solid, gone, gone, solid];
     alike("faded", &clear, &with(faded), (false, true));
 }
@@ -82,6 +83,7 @@ fn gpu_a_cutout_lets_light_through_its_holes_as_the_cpus() {
             cut.runs[0].skin = Skin::Cut(Cutout::of(&material, Some(Arc::new(map))));
             cut.runs[0].emissive = Vec3::splat(glow);
             let mut faded = cut.clone();
+            faded.runs[0].vertex_colors = true;
             faded.colors = vec![[255; 4], [255, 255, 255, 0], [255; 4], [255; 4]];
             for (what, m) in [("cut", cut), ("faded cut", faded)] {
                 let name = format!("{what}, {}, glow {glow}", wrap.name());
@@ -99,6 +101,7 @@ fn painted(mut m: BakeMesh, glow: f32) -> BakeMesh {
         let c = Vec3::new(part(1), part(2), part(3));
         [c, c * glow]
     };
+    m.runs[0].vertex_colors = true;
     m.colors = vec![[10, 200, 90, 255]; 4];
     let samples: Vec<_> = (0..20).map(sample).collect();
     m.runs[0].paint = Some(Arc::new(Paint::of(&[4, 4], &samples)));

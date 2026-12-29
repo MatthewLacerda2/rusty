@@ -713,6 +713,7 @@
         1.0
       ],
       "base_color_map": null,
+      "vertex_colors": false,
       "metallic": 0.0,
       "metallic_map": null,
       "roughness": 0.5,

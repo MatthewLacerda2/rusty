@@ -3,6 +3,7 @@
 
 use glam::{Mat4, Vec3};
 
+use super::parts::Part;
 use super::{BakedInputs, Print, SceneInputs};
 use crate::lighting::lightmap_set::{bakes_light, bakes_mesh};
 use crate::lighting::settings::BakeSettings;
@@ -47,7 +48,13 @@ pub fn mesh_print(
     }
     let mesh = scene.world.mesh(id)?;
     let mut shape = Content::default();
-    shape.write(&part(Part::Geometry, &mesh).to_le_bytes());
+    let asks = |m: &MaterialAsset| m.vertex_colors;
+    let plain = part(Part::Geometry, &mesh);
+    let painted = match scene.material_assets_of(id).any(asks) {
+        true => part(Part::Painted, &mesh),
+        false => plain,
+    };
+    shape.write(&painted.to_le_bytes());
     shape.write(mesh.cast_shadows.name().as_bytes());
     shape.write(mesh.receive_gi.name().as_bytes());
     shape.write(&mesh.scale_in_lightmap.to_bits().to_le_bytes());
@@ -62,6 +69,10 @@ pub fn mesh_print(
             .for_each(|n| shape.write(&n.to_le_bytes()));
         let material = slots.and_then(|_| scene.material_entry_at(id, slot).map(|(_, m)| m));
         surface(&mut shape, material);
+        // An uncoloured mesh keeps its print.
+        if painted != plain && !material.is_some_and(asks) {
+            shape.write(b"unpainted");
+        }
         if let Some(m) = material {
             skin(&mut shape, m, &|p| part(p, &mesh));
             if !scene.world.has_light(id) {
@@ -102,45 +113,6 @@ pub fn light_print(scene: &Scene, id: u32) -> Option<Print> {
     })
 }
 
-/// Hashed apart, as a [`super::Watch`] keeps each by the mesh's revision.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Part {
-    Geometry,
-    /// 0 where none fades.
-    Alpha,
-    Uvs,
-}
-
-impl Part {
-    pub fn hash(self, mesh: &MeshComponent) -> u64 {
-        let mut hash = Content::default();
-        match self {
-            Self::Geometry => return geometry(mesh),
-            Self::Alpha if mesh.vertices.iter().all(|v| v.color[3] == u8::MAX) => return 0,
-            Self::Alpha => (mesh.vertices.iter()).for_each(|v| hash.write(&v.color[3..])),
-            Self::Uvs => (mesh.vertices.iter().flat_map(|v| v.tex_coords))
-                .for_each(|f| hash.write(&f.to_bits().to_le_bytes())),
-        }
-        hash.finish()
-    }
-}
-
-fn geometry(mesh: &MeshComponent) -> u64 {
-    let mut hash = Content::default();
-    for v in &mesh.vertices {
-        let floats = v.position.iter().chain(&v.normal).chain(&v.lightmap_uv);
-        floats.for_each(|f| hash.write(&f.to_bits().to_le_bytes()));
-    }
-    // Only where a colour tints: an uncoloured mesh keeps its print.
-    if mesh.has_vertex_colors() {
-        (mesh.vertices.iter()).for_each(|v| hash.write(&v.color[..3]));
-    }
-    mesh.indices
-        .iter()
-        .for_each(|i| hash.write(&i.to_le_bytes()));
-    hash.finish()
-}
-
 /// No name, texture's pixels nor shader's module.
 fn surface(hash: &mut Content, material: Option<&MaterialAsset>) {
     let Some(m) = material else {
@@ -170,7 +142,12 @@ fn skin(hash: &mut Content, m: &MaterialAsset, part: &dyn Fn(Part) -> u64) {
     if m.render_mode == RenderMode::Opaque {
         return;
     }
-    hash.write(&part(Part::Alpha).to_le_bytes());
+    let alpha = if m.vertex_colors {
+        part(Part::Alpha)
+    } else {
+        0
+    };
+    hash.write(&alpha.to_le_bytes());
     if m.render_mode == RenderMode::Cutout {
         hash.write(m.uv_mapping.name().as_bytes());
         let numbers = [m.alpha_cutoff, world_scale(m)];

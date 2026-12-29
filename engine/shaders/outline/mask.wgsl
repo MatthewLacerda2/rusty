@@ -8,7 +8,7 @@
 // run (`passes::outline`). `outline/edge.wgsl` rings it.
 
 #import common::VertexInput
-#import forward::bindings::{camera, normal_to_world, vertex_to_world}
+#import forward::bindings::{camera, normal_to_world, vertex_color, vertex_to_world}
 #import forward::cutout
 
 struct MaskVertex {
@@ -29,7 +29,7 @@ fn vs_mask(model: VertexInput, @builtin(instance_index) instance: u32) -> MaskVe
     out.tex_coords = model.tex_coords;
     out.world_position = world.xyz;
     out.world_normal = normal_to_world(to_world, model.normal);
-    out.alpha = model.color.a;
+    out.alpha = vertex_color(model.color).a;
     return out;
 }
 

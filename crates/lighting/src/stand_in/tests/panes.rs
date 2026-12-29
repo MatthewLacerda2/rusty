@@ -10,15 +10,15 @@ const WALL: [f32; 3] = [0.8, 0.1, 0.1];
 const PANE: Vec3 = Vec3::new(0.0, 0.2, 1.0);
 
 /// A 4 m wall, and `gap` before it a sheet of `run` as large.
-fn before_a_wall(gap: f32, run: BakeRun) -> BakeScene {
+fn before_a_wall(gap: f32, mut run: BakeRun) -> BakeScene {
     let mut scene = Scene::new();
     coloured(&mut scene, Vec3::ZERO, Vec3::splat(4.0), WALL);
     let min = Vec3::new(0.0, 0.0, 4.0 + gap);
     coloured(&mut scene, min, min + Vec3::new(4.0, 4.0, 0.0), WALL);
     let mut piece = read(&scene);
     let sheet = &mut piece.meshes[1];
-    let end = sheet.indices.len() as u32;
-    sheet.runs = vec![BakeRun { end, ..run }];
+    (run.end, run.vertex_colors) = (sheet.indices.len() as u32, true);
+    sheet.runs = vec![run];
     piece
 }
 

@@ -6,6 +6,7 @@ mod render_scale;
 mod shadows;
 mod ssao;
 mod state;
+mod texture_budget;
 
 use mlua::Lua;
 
@@ -27,6 +28,7 @@ pub fn register(
     effects::register(lua, &table, scene)?;
     quality::register_quality(lua, &table, graphics, app)?;
     render_scale::register(lua, &table, (graphics, screen), app)?;
+    texture_budget::register(lua, &table, graphics)?;
     options::register_options(lua, &table, graphics, app)?;
     shadows::register_shadows(lua, &table, scene)?;
     fog::register_fog(lua, &table, scene)?;

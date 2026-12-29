@@ -70,6 +70,7 @@ pub(super) fn named(shader: &str) -> MaterialAsset {
         base_color: [0.8, 0.4, 0.2],
         emissive: [0.0, 3.0, 1.0],
         shader: Some(shader.into()),
+        vertex_colors: true,
         ..MaterialAsset::default()
     }
 }

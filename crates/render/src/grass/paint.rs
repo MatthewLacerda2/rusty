@@ -22,6 +22,7 @@ pub(super) struct Paint(Vec<(Range<u32>, Coat)>);
 #[derive(Clone, Debug)]
 pub(super) struct Coat {
     tint: Vec3,
+    vertex_colors: bool,
     map: Option<Arc<Thumb>>,
     /// `None` under a world mapping, which gives the map's mean: a clump's colour never hangs on
     /// where its ground stands.
@@ -32,7 +33,8 @@ pub(super) struct Coat {
 impl PartialEq for Coat {
     fn eq(&self, other: &Self) -> bool {
         let map = |c: &Self| c.map.as_ref().map(Arc::as_ptr);
-        (self.tint, map(self), self.st) == (other.tint, map(other), other.st)
+        let own = |c: &Self| (c.tint, c.vertex_colors, c.st);
+        own(self) == own(other) && map(self) == map(other)
     }
 }
 
@@ -47,7 +49,7 @@ impl Paint {
     /// Linear, at a point of the triangle `tri`.
     pub(super) fn at(&self, tri: u32, at: &Corner) -> Vec3 {
         let coat = self.0.iter().find(|(run, _)| run.contains(&(tri * 3)));
-        at.colour * coat.map_or(Vec3::ONE, |(_, coat)| coat.at(at))
+        coat.map_or(Vec3::ONE, |(_, coat)| coat.at(at))
     }
 }
 
@@ -56,6 +58,7 @@ impl Coat {
         let Some(m) = material else {
             return Self {
                 tint: Vec3::ONE,
+                vertex_colors: false,
                 map: None,
                 st: None,
             };
@@ -67,20 +70,24 @@ impl Coat {
         let map = m.base_color_map.as_ref();
         Self {
             tint: Vec3::from_array(m.base_color),
+            vertex_colors: m.vertex_colors,
             map: map.and_then(|map| colours.get(map, read)),
             st: (m.uv_mapping == UvMapping::Uv0).then(|| uv_st(m)),
         }
     }
 
     fn at(&self, at: &Corner) -> Vec3 {
-        let Some(map) = &self.map else {
-            return self.tint;
+        let tint = match self.vertex_colors {
+            true => self.tint * at.colour,
+            false => self.tint,
         };
-        self.tint
-            * match self.st {
-                Some([sx, sy, ox, oy]) => map.at(at.uv.x * sx + ox, at.uv.y * sy + oy),
-                None => map.mean(),
-            }
+        let Some(map) = &self.map else {
+            return tint;
+        };
+        tint * match self.st {
+            Some([sx, sy, ox, oy]) => map.at(at.uv.x * sx + ox, at.uv.y * sy + oy),
+            None => map.mean(),
+        }
     }
 }
 
@@ -110,6 +117,7 @@ mod tests {
         let mapped = MaterialAsset {
             base_color: [0.5, 1.0, 1.0],
             base_color_map: Some(file.to_string_lossy().into_owned().as_str().into()),
+            vertex_colors: true,
             ..Default::default()
         };
         let shifted = MaterialAsset {
@@ -120,7 +128,11 @@ mod tests {
             uv_mapping: UvMapping::Planar,
             ..mapped.clone()
         };
-        let materials = [Some(&mapped), Some(&shifted), Some(&planar), None];
+        let ignores = MaterialAsset {
+            vertex_colors: false,
+            ..mapped.clone()
+        };
+        let materials = [Some(&mapped), Some(&shifted), Some(&planar), Some(&ignores)];
         let runs = (0u32..).step_by(3).map(|at| at..at + 3).zip(materials);
         let mut colours = Colours::default();
         let paint = Paint::of(runs.clone(), &mut colours);
@@ -129,7 +141,7 @@ mod tests {
         let tint = Vec3::new(0.5, 1.0, 1.0) * vertex;
         assert_eq!(
             [at(0), at(1), at(3), at(9)],
-            [tint, Vec3::ZERO, vertex, vertex]
+            [tint, Vec3::ZERO, mapped.base_color.into(), Vec3::ONE]
         );
         assert!(at(2).distance(tint * 0.5) < 1e-3, "a world mapping's mean");
         assert_eq!(paint, Paint::of(runs, &mut colours), "read once");

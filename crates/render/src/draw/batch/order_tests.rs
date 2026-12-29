@@ -110,7 +110,7 @@ fn a_kept_run_shares_its_draw_with_items_and_draws_at_its_nearest() {
     let kept = |mesh, nearest, instances| StaticRun {
         key: at(mesh, 0.0, 0.0).key,
         nearest,
-        share: 0.0,
+        worn: Default::default(),
         instances,
     };
     let statics = StaticRuns {
