@@ -43,6 +43,7 @@ pub(crate) struct CasterClip {
 pub(crate) struct Cutout {
     pub cutoff: f32,
     pub textured: bool,
+    pub vertex_colors: bool,
     pub mapping: MappingUniform,
 }
 
@@ -51,6 +52,7 @@ impl Cutout {
         (asset.render_mode == RenderMode::Cutout).then(|| Self {
             cutoff: asset.alpha_cutoff,
             textured: asset.base_color_map.is_some(),
+            vertex_colors: asset.vertex_colors,
             mapping: mapping_uniform(asset),
         })
     }

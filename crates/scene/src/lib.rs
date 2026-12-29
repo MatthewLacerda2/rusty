@@ -54,7 +54,7 @@ pub use scene::{
     DEFAULT_AMBIENT_INTENSITY,
 };
 pub use serialize::{asset_mesh_component, SceneData};
-pub use settings::ambient::procedural_sky_color;
+pub use settings::ambient::{procedural_sky_color, sky_is_projected};
 pub use settings::ambient::{AmbientMode, AmbientRadiance, AmbientSettings, DrawnAmbient};
 pub use settings::collision_matrix::CollisionMatrix;
 pub use settings::fog::{FogMode, FogSettings};

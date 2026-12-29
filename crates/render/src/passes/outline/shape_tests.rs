@@ -95,15 +95,17 @@ fn gpu_a_cutout_box_its_vertex_alpha_clips_away_rings_nothing() {
     let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
         return;
     };
-    let mut ringed = |alpha: u8| {
+    let mut ringed = |alpha: u8, asks: bool| {
         let mut scene = selected_box(Vec3::ONE);
         let id = scene.selected_entity_id.unwrap();
         let key = scene.ensure_material_key(id).unwrap();
         scene.materials.get_mut(&key).unwrap().render_mode = RenderMode::Cutout;
         crate::test_gpu::paint(&mut scene, id, |_| [255, 255, 255, alpha]);
+        crate::test_gpu::show_paint(&mut scene, id, asks);
         outline_stats(&frame_from(&mut r, &scene, Vec3::ZERO, 3.0)).0
     };
-    let (whole, clipped) = (ringed(255), ringed(0));
+    let (whole, clipped) = (ringed(255, true), ringed(0, true));
     assert!(whole > 20, "control: {whole} px");
     assert_eq!(clipped, 0);
+    assert_eq!(ringed(0, false), whole, "a material that reads no colours");
 }

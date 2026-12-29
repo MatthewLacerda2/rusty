@@ -64,7 +64,10 @@ fn spawn(
             let prepare = || prepare_counted(&path, &abandoned, &steps);
             let prepared = rusty_asset::cook::par::beside_play(prepare);
             // Planned here too, so the tick thread never walks the scene document.
-            let plan = |p: &Prepared| Warming::plan(p.data());
+            let plan = |p: &Prepared| {
+                p.data().prepare_sky_ambient();
+                Warming::plan(p.data())
+            };
             let warm = prepared.as_ref().ok().filter(|_| warms).map(plan);
             drop(tx.send((prepared, warm)));
         });

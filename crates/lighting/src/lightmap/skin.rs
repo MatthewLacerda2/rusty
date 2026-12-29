@@ -86,14 +86,14 @@ impl Cutout {
         Some(Clip { map, cutoff })
     }
 
-    pub(super) fn opens(&self, mesh: &BakeMesh) -> bool {
+    pub(super) fn opens(&self, mesh: &BakeMesh, faded: bool) -> bool {
         let least = |a: Option<u8>| f32::from(a.unwrap_or(u8::MAX)) / 255.0;
         let texel = least(
             self.map
                 .as_ref()
                 .and_then(|m| m.texels.iter().min().copied()),
         );
-        texel * least(mesh.colors.iter().map(|c| c[3]).min()) < self.cutoff
+        texel * least(mesh.colors.iter().filter(|_| faded).map(|c| c[3]).min()) < self.cutoff
     }
 
     /// Triplanar takes the heaviest projection, where the renderer blends.
@@ -144,14 +144,15 @@ impl CutTri {
         let v = [0, 1, 2].map(|k| mesh.indices[(first + k) as usize] as usize);
         let [a, b, c] = v.map(|i| mesh.positions[i]);
         let face = (b - a).cross(c - a);
-        let corner = |i: usize| {
+        let corner = |k: usize| {
+            let i = v[k];
             let uv0 = mesh.uvs.get(i).copied().unwrap_or_default();
             let normal = v.iter().filter_map(|&i| mesh.normals.get(i)).sum();
             let uv = cut.uv(uv0, mesh.positions[i], face, normal);
-            uv.extend(f32::from(mesh.color_at(i)[3]) / 255.0)
+            uv.extend(f32::from(mesh.corner_color(first, k as u32)[3]) / 255.0)
         };
         Some(Self {
-            corners: v.map(corner),
+            corners: [0, 1, 2].map(corner),
             cutoff: cut.cutoff,
             map: cut.map.clone(),
         })

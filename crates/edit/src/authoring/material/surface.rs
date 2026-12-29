@@ -45,6 +45,16 @@ const PRIORITY: std::ops::RangeInclusive<f32> =
 
 pub static SURFACE_FIELDS: &[SurfaceField] = &[
     SurfaceField {
+        key: "vertex_colors",
+        api: "VertexColors",
+        label: "Vertex Colors",
+        kind: SurfaceKind::Toggle,
+        shown: always,
+        get: |m| SurfaceValue::Bool(m.vertex_colors),
+        hint: no_hint,
+        put: |m, v| m.vertex_colors = boolean(v),
+    },
+    SurfaceField {
         key: "blend_mode",
         api: "BlendMode",
         label: "Blending Mode",

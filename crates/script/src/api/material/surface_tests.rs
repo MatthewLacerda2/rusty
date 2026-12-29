@@ -16,6 +16,24 @@ fn eval<T: mlua::FromLuaMulti>(scene: &Rc<RefCell<Scene>>, script: &str) -> mlua
 }
 
 #[test]
+fn a_material_ignores_the_meshs_colours_until_a_call_or_a_recipe_asks() {
+    let scene = Rc::new(RefCell::new(Scene::new()));
+    let id = scene.borrow_mut().add_entity("E".into());
+    let script = format!(
+        r#"Material.SetRoughness({id}, 0.5)
+           local before = Material.GetVertexColors({id})
+           Material.SetVertexColors({id}, true)
+           Material.DefineAsset("painted", {{ vertex_colors = true }})
+           return before, Material.GetVertexColors({id})"#
+    );
+    assert_eq!(
+        eval::<(bool, bool)>(&scene, &script).unwrap(),
+        (false, true)
+    );
+    assert!(scene.borrow().materials["painted"].vertex_colors);
+}
+
+#[test]
 fn every_field_sets_and_gets_through_lua() {
     let scene = Rc::new(RefCell::new(Scene::new()));
     let id = scene.borrow_mut().add_entity("E".into());

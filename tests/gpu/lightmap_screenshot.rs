@@ -31,6 +31,7 @@ fn add(scene: &mut Scene, primitive: Primitive, position: Vec3, scale: Vec3) -> 
 fn scene(ambient: f32) -> Scene {
     let mut scene = Scene::new();
     crate::gpu::black_sky(&mut scene);
+    scene.flat_ambient();
     scene.ambient_intensity = ambient;
     for (primitive, at, scale) in [
         (Primitive::Plane, Vec3::ZERO, Vec3::ONE),
