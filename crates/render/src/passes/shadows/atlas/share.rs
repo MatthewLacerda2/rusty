@@ -1,6 +1,6 @@
 //! How the atlas is shared: every light gets a shadow before any gets a sharp one.
 
-use super::alloc::{cells, ATLAS_CELLS};
+use super::alloc::cells;
 use super::hysteresis::BAND;
 use super::plan::MIN_TILE;
 
@@ -24,20 +24,25 @@ pub(super) struct Share {
     pub cramped: bool,
 }
 
-/// `None` for a dropped claim. `claims` go most important first; no light grows into `idle`, the
-/// cells of out-of-view lights.
-pub(super) fn share(claims: &[Claim], idle: u32) -> Vec<Option<Share>> {
-    let mut promised = admit(claims);
-    halve_to_fit(claims, &mut promised);
-    grow(claims, &mut promised, 0, |c, _| c.settled);
+/// Shares an atlas of `room` cells; `None` for a dropped claim. `claims` go most important first;
+/// no light grows into `idle`, the cells of out-of-view lights.
+pub(super) fn share(claims: &[Claim], room: u32, idle: u32) -> Vec<Option<Share>> {
+    let mut promised = admit(claims, room);
+    halve_to_fit(claims, &mut promised, room);
+    grow(claims, &mut promised, room, |c, _| c.settled);
 
     let mut sizes: Vec<Option<u32>> = (claims.iter().zip(&promised))
         .map(|(c, p)| p.map(|p| p.min(c.start)))
         .collect();
-    grow(claims, &mut sizes, idle, |c, i| match promised[i] {
-        Some(p) if c.may_grow => p,
-        _ => 0,
-    });
+    grow(
+        claims,
+        &mut sizes,
+        room.saturating_sub(idle),
+        |c, i| match promised[i] {
+            Some(p) if c.may_grow => p,
+            _ => 0,
+        },
+    );
     (sizes.iter().zip(&promised))
         .map(|(size, promised)| {
             size.map(|size| Share {
@@ -54,11 +59,11 @@ fn used(claims: &[Claim], sizes: &[Option<u32>]) -> u32 {
         .sum()
 }
 
-fn halve_to_fit(claims: &[Claim], sizes: &mut [Option<u32>]) {
+fn halve_to_fit(claims: &[Claim], sizes: &mut [Option<u32>], room: u32) {
     let mut used = used(claims, sizes);
     for (c, size) in claims.iter().zip(sizes).rev() {
         let Some(size) = size else { continue };
-        while used > ATLAS_CELLS && *size > MIN_TILE {
+        while used > room && *size > MIN_TILE {
             used -= c.faces * (cells(*size) - cells(*size / 2));
             *size /= 2;
         }
@@ -68,15 +73,15 @@ fn halve_to_fit(claims: &[Claim], sizes: &mut [Option<u32>]) {
 fn grow(
     claims: &[Claim],
     sizes: &mut [Option<u32>],
-    idle: u32,
+    room: u32,
     most: impl Fn(&Claim, usize) -> u32,
 ) {
-    let mut used = used(claims, sizes) + idle;
+    let mut used = used(claims, sizes);
     for (i, (c, size)) in claims.iter().zip(sizes).enumerate() {
         let Some(size) = size else { continue };
         while *size < most(c, i) {
             let more = c.faces * (cells(*size * 2) - cells(*size));
-            if used + more > ATLAS_CELLS {
+            if used + more > room {
                 break;
             }
             used += more;
@@ -87,7 +92,7 @@ fn grow(
 
 /// A light that holds tiles outranks a new one
 /// up to `BAND` more important, so two alike never take turns.
-fn admit(claims: &[Claim]) -> Vec<Option<u32>> {
+fn admit(claims: &[Claim], room: u32) -> Vec<Option<u32>> {
     let rank = |i: usize| {
         let c = &claims[i];
         c.importance * if c.holds_tiles { 1.0 + BAND } else { 1.0 }
@@ -95,7 +100,7 @@ fn admit(claims: &[Claim]) -> Vec<Option<u32>> {
     let mut order: Vec<usize> = (0..claims.len()).collect();
     order.sort_by(|&a, &b| rank(b).total_cmp(&rank(a)));
     let mut sizes = vec![None; claims.len()];
-    let mut free = ATLAS_CELLS;
+    let mut free = room;
     for i in order {
         let least = claims[i].faces * cells(MIN_TILE);
         if least <= free {

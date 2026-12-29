@@ -97,23 +97,24 @@ one included, with its single colour (`Lighting.md`, *Environment*).
 it live and shadow it, a scene with no live directional light fits, draws and samples
 no cascade at all (#1713).
 **Shadow memory** (#3109): the sun's maps and the point and spot lights' atlas are 32 MB
-of GPU memory each, and neither exists in a scene that needs neither. A scene's load makes
+of GPU memory each at the `Medium` quality preset (its `shadows` sets their sizes,
+[`Graphics`](Graphics.md#quality-presets)), and neither exists in a scene that needs neither. A scene's load makes
 the ones its lights may cast into, hidden lights and those of its prefab instances
 included. A light a script creates, or sets to cast or live, makes its maps on the first
 frame it shadows, so place a muzzle flash that casts in the scene (inactive is enough).
-Once made they are kept until another scene replaces this one, however often the light
+Once made they are kept until another scene replaces this one or the preset changes their size, however often the light
 flashes. A point or
 spot light casts only when `SetCastShadows(id, true)` (off by default, as in Unity:
 each one costs a depth pass per tile), or when a script creates it while the game
 plays (*Mode*, below). Shadowed point and spot lights share one
-2048² **shadow atlas** (#468): a spotlight takes one tile, a point light six (one
+**shadow atlas** (#468), 2048² at `Medium`, 1024² at `Low` and 4096² at `High`: a spotlight takes one tile, a point light six (one
 per cube face), of 512² down to 128² by how much of the screen the light covers.
 **Every light in view gets a shadow before any gets a sharp one** (#3243). When the
 sizes they want do not fit, tiles are halved, the least important light's first
 (importance is screen coverage times intensity), until all fit; the room left over
 goes back to the most important first. So a hall of 50 lamps has 50 shadows, the
-dim ones soft. A light is dropped only when they do not fit even at 128² each (256
-tiles: 42 point lights, or 256 spots), the least important first, though a spot may
+dim ones soft. A light is dropped only when they do not fit even at 128² each (at
+2048², 256 tiles: 42 point lights, or 256 spots), the least important first, though a spot may
 take a tile too few for a more important point light's six. A dropped light
 still shades, unshadowed, and is counted in `Debug.Stats().shadow_lights_dropped`;
 `shadowed_lights`, `shadow_atlas_tiles` and `shadow_atlas_texels` show how full the
@@ -140,7 +141,7 @@ important. A moving or
 turning light re-bakes every frame it moves, and so does a light whose tiles the
 atlas has to repack (a new light that the free space could hold only once
 rearranged).
-The atlas holds sixteen 512² tiles, so one point light at full size takes
+A 2048² atlas holds sixteen 512² tiles, so one point light at full size takes
 six of them, and three do not all fit at it. Every caster shadows
 into the atlas as it does into the cascades: cutout and dissolving materials clip
 their shadow, skinned meshes cast in their animated pose. Lit particles are not
@@ -151,6 +152,15 @@ the light shades unshadowed. `0`, the default, never fades; a light created
 during Play starts at four times its range, and `SetRange` keeps it there while it
 is still that default (a fade the script set stays). The light keeps its
 atlas tiles either way.
+**Past the quality preset's `lamp_distance`** (30 m at `Low`, 60 at `Medium`, 100 at
+`High`; #3245) every point and spot light's shadow fades out the same way, whichever of
+the two distances is shorter, and there the light gives its tiles up: it draws none past
+the distance, and lets go of the ones it held a tenth farther on, so a camera pacing across the
+edge bakes nothing again. Such a light shines through walls, so `lamp_distance`
+should reach across the largest room seen at once
+([`Graphics`](Graphics.md#quality-presets)). Both fades reach the light's volumetric fog
+halo too. The atlas follows the base camera, so a render-texture camera beside a lamp
+that far from the player sees it unshadowed.
 
 ### Cast Shadows
 

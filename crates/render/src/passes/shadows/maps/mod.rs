@@ -1,4 +1,4 @@
-//! The sun's maps and the lamps' atlas (32 MiB each) are stand-ins of one texel until a scene
+//! The sun's maps and the lamps' atlas are stand-ins of one texel until a scene
 //! needs them, then kept until it is replaced: a light that flashes never makes them twice.
 
 use super::cascades::MAX_CASCADES;
@@ -6,6 +6,7 @@ use super::ShadowRenderer;
 use crate::clusters::PREVIEWS_UNBAKED;
 use crate::Renderer;
 use rusty_components::{LightComponent, LightType};
+use rusty_core::settings::quality::ShadowQuality;
 use rusty_scene::light_mode::drawn_mode;
 use rusty_scene::lighting::lightmap_set::LightmapSet;
 use rusty_scene::serialize::SceneData;
@@ -60,7 +61,7 @@ impl Casting {
 impl ShadowRenderer {
     pub(crate) fn made(&self) -> Casting {
         Casting {
-            sun: self.active_texture.width() == Self::CASCADE_SIZE,
+            sun: self.active_texture.width() != STAND_IN[0],
             lamps: self.atlas.is_made(),
         }
     }
@@ -69,14 +70,24 @@ impl ShadowRenderer {
         [self.active_view.clone(), self.atlas.view.clone()]
     }
 
-    pub(super) fn hold_cascades(&mut self, made: bool) {
-        if self.made().sun == made {
-            return;
+    /// Made again where a size changed, let go with the shadows off.
+    fn fit_maps(&mut self, quality: &ShadowQuality) {
+        self.cascade_size = quality.sun_resolution;
+        self.hold_cascades(quality.active && self.made().sun);
+        self.atlas.resize(quality.lamp_atlas_resolution);
+        if !quality.active {
+            self.atlas.hold(false);
         }
+    }
+
+    pub(super) fn hold_cascades(&mut self, made: bool) {
         let size = match made {
-            true => [Self::CASCADE_SIZE, MAX_CASCADES as u32],
+            true => [self.cascade_size, MAX_CASCADES as u32],
             false => STAND_IN,
         };
+        if self.active_texture.width() == size[0] {
+            return;
+        }
         let new = Self::create_depth_textures(&self.device, size);
         (self.static_texture, self.active_texture) = (new.static_texture, new.active_texture);
         (self.static_layers, self.active_layers) = (new.static_layers, new.active_layers);
@@ -86,19 +97,38 @@ impl ShadowRenderer {
 }
 
 impl Renderer {
-    /// On a scene's first frame.
+    /// A bake's follows no preset.
+    pub(crate) fn shadow_quality(&self) -> ShadowQuality {
+        match self.capture.static_only {
+            true => ShadowQuality {
+                lamp_distance: f32::INFINITY,
+                ..ShadowQuality::default()
+            },
+            false => self.quality.shadows,
+        }
+    }
+
+    /// To the preset each frame, to what a scene casts on its first.
     pub(crate) fn settle_shadow_maps(&mut self, scene: &Scene) {
         let aside = self.is_aside();
+        let quality = self.shadow_quality();
         let shadows = &mut self.shadow_renderer;
+        shadows.fit_maps(&quality);
         if aside || shadows.settled.replace(scene.id()) == Some(scene.id()) {
             return;
         }
-        let casting = Casting::of_scene(scene);
+        let casting = match quality.active {
+            true => Casting::of_scene(scene),
+            false => Casting::default(),
+        };
         shadows.hold_cascades(casting.sun);
         shadows.atlas.hold(casting.lamps);
     }
 
     pub(crate) fn warm_shadow_maps(&mut self, casting: Casting) {
+        let quality = self.shadow_quality();
+        self.shadow_renderer.fit_maps(&quality);
+        let casting = Some(casting).filter(|_| quality.active).unwrap_or_default();
         if casting.sun {
             self.shadow_renderer.hold_cascades(true);
         }
@@ -131,3 +161,5 @@ mod gpu_tests;
 mod held_gpu_tests;
 #[cfg(test)]
 mod load_gpu_tests;
+#[cfg(test)]
+mod quality_gpu_tests;

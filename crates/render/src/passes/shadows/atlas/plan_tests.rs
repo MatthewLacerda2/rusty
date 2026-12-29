@@ -1,7 +1,8 @@
 use glam::{Vec3, Vec4};
 
+use super::persist_tests::SIDE;
 use super::plan::{plan, AtlasPlan, MAX_TILE, MIN_TILE};
-use super::ATLAS_SIZE;
+use super::view::{Frame, Reach};
 use crate::clusters::LocalLight;
 use rusty_components::LightComponent;
 use rusty_scene::{Camera, LightType};
@@ -25,11 +26,14 @@ fn light(kind: LightType, at: Vec3, intensity: f32) -> LocalLight {
 }
 
 fn plan_for(lights: &[(LocalLight, bool)]) -> AtlasPlan {
-    plan(
+    plan(&Frame {
         lights,
-        camera().build_view_projection(16.0 / 9.0),
-        Vec3::ZERO,
-    )
+        ids: &[],
+        view_proj: camera().build_view_projection(16.0 / 9.0),
+        eye: Vec3::ZERO,
+        side: SIDE,
+        reach: Reach::ENDLESS,
+    })
 }
 
 #[test]
@@ -66,17 +70,14 @@ fn tiles_stay_inside_the_atlas_and_never_overlap() {
     for (i, a) in p.tiles.iter().enumerate() {
         let (x, y, s) = rect(a);
         assert!(s.is_power_of_two() && (MIN_TILE..=MAX_TILE).contains(&s));
-        assert!(
-            x + s <= ATLAS_SIZE && y + s <= ATLAS_SIZE,
-            "tile {i} spills out"
-        );
+        assert!(x + s <= SIDE && y + s <= SIDE, "tile {i} spills out");
         for b in &p.tiles[i + 1..] {
             let (bx, by, bs) = rect(b);
             let apart = x + s <= bx || bx + bs <= x || y + s <= by || by + bs <= y;
             assert!(apart, "tiles {:?} and {:?} overlap", rect(a), rect(b));
         }
     }
-    assert!(p.texels() <= u64::from(ATLAS_SIZE).pow(2));
+    assert!(p.texels() <= u64::from(SIDE).pow(2));
 }
 
 #[test]
