@@ -3,8 +3,8 @@
 Place and query **light probes** — a scene-level dataset (not a component) that
 captures the bounced/ambient light arriving at a point as an L2 spherical-harmonics
 (SH) irradiance signal. Dynamic (non-`is_static`) objects sample the interpolated
-probe field in the shader instead of the flat ambient term (the scene's `Color`
-hemisphere or `Gradient`, `Lighting.md`), so they
+probe field in the shader instead of the flat ambient term (the sky's light,
+the `Color` hemisphere or the `Gradient`, `Lighting.md`), so they
 pick up directional bounced light. An object takes **one** sample, at the centre of its world bounds (Unity's
 `Renderer.bounds.center`, so a mesh modelled in world coordinates is lit where it stands,
 not at its origin), for its whole mesh; one carrying a [`LightProbeProxyVolume`](LightProbeProxyVolume.md)

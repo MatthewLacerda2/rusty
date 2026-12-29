@@ -16,9 +16,9 @@ use crate::{LightType, Scene, Sh9, DEFAULT_AMBIENT_COLOR};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AmbientMode {
-    #[default]
     Color,
     Gradient,
+    #[default]
     Skybox,
 }
 
@@ -52,10 +52,10 @@ pub struct AmbientSettings {
 impl Default for AmbientSettings {
     fn default() -> Self {
         Self {
-            mode: AmbientMode::Color,
+            mode: AmbientMode::default(),
             sky: DEFAULT_AMBIENT_COLOR,
-            // The default hemisphere at the horizon and straight down, so switching the default
-            // scene to `Gradient` draws the same light.
+            // `Color`'s hemisphere at the horizon and straight down, so switching between
+            // `Color` and a default `Gradient` draws the same light.
             equator: DEFAULT_AMBIENT_COLOR * 0.625,
             ground: DEFAULT_AMBIENT_COLOR * 0.25,
         }

@@ -89,8 +89,8 @@ by, and how far it reaches into the cluster grid, so a tight range is the cheap
 one; a spotlight is listed only in the clusters its cone touches, so a narrow beam
 costs fewer pixels than a point light of the same range. Up to **4** directional lights
 shade at once; the last active one is the sun that casts the cascaded shadows. Only
-the last active ambient light counts: it replaces the scene's ambient, a `Gradient`
-one included, with its single colour (`Lighting.md`, *Environment*).
+the last active ambient light counts: it replaces the scene's ambient, the `Skybox` and
+`Gradient` sources included, with its single colour (`Lighting.md`, *Environment*).
 
 **Shadows.** The sun (slot 0 above) always casts its cascaded shadows. A baked
 `Baked` sun is not drawn live, so it is no sun here: outside a bake capture, which does draw

@@ -1,16 +1,13 @@
-//! Default hemisphere-ambient defaults.
-//!
-//! The out-of-the-box ambient is brightened/coloured (blue-ish sky, darker ground,
-//! higher intensity) so differently-oriented faces read without baked probes. These
-//! lock in (a) the fresh-scene defaults and (b) that a minimal scene file omitting
-//! the ambient fields rehydrates with the SAME defaults — i.e. one source of truth.
+//! The ambient a new scene starts with: its sky (`Skybox`), tinted bright enough to read
+//! faces without probes, and the same from a scene file that names none of the fields.
 
 use crate::temp::path as tmp;
-use rusty::scene::{Scene, DEFAULT_AMBIENT_COLOR, DEFAULT_AMBIENT_INTENSITY};
+use rusty::scene::{AmbientMode, Scene, DEFAULT_AMBIENT_COLOR, DEFAULT_AMBIENT_INTENSITY};
 
 #[test]
 fn fresh_scene_uses_brightened_ambient_defaults() {
     let scene = Scene::new();
+    assert_eq!(scene.ambient.mode, AmbientMode::Skybox);
     assert_eq!(scene.ambient_color, DEFAULT_AMBIENT_COLOR);
     assert_eq!(scene.ambient_intensity, DEFAULT_AMBIENT_INTENSITY);
     // The brightened default must be a visible, blue-leaning sky tint — not the old
@@ -38,7 +35,9 @@ fn a_scene_without_ambient_loads_with_defaults() {
     std::fs::write(&path, minimal).unwrap();
 
     let mut loaded = Scene::new();
+    loaded.ambient.mode = AmbientMode::Color;
     rusty::edit::load_from_file(&mut loaded, &path).unwrap();
+    assert_eq!(loaded.ambient.mode, AmbientMode::Skybox);
     assert_eq!(loaded.ambient_color, DEFAULT_AMBIENT_COLOR);
     assert_eq!(loaded.ambient_intensity, DEFAULT_AMBIENT_INTENSITY);
 }
@@ -55,4 +54,14 @@ fn ambient_survives_round_trip() {
     rusty::edit::load_from_file(&mut loaded, &path).unwrap();
     assert_eq!(loaded.ambient_color, glam::Vec3::new(0.1, 0.2, 0.3));
     assert_eq!(loaded.ambient_intensity, 0.7);
+}
+
+#[test]
+fn lighting_reports_skybox_in_a_new_scene() -> mlua::Result<()> {
+    let scene = std::rc::Rc::new(std::cell::RefCell::new(Scene::new()));
+    let lua = mlua::Lua::new();
+    rusty::script::api::lighting::register(&lua, rusty::script::api::bind(&lua, &scene))?;
+    let mode: String = lua.load("return Lighting.GetAmbientMode()").eval()?;
+    assert_eq!(mode, "Skybox");
+    Ok(())
 }
