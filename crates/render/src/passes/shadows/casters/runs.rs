@@ -69,6 +69,7 @@ mod tests {
             cutout: Some(Cutout {
                 cutoff: 0.5,
                 textured: true,
+                vertex_colors: false,
                 mapping: Default::default(),
             }),
         }

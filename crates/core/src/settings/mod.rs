@@ -7,11 +7,13 @@ pub mod logs;
 pub mod origin;
 pub mod quality;
 pub mod render_scale;
+pub mod texture_budget;
 pub mod video;
 
 use self::graphics_options::GraphicsOptions;
 use self::quality::{QualityPresets, QualityValues};
 use self::render_scale::{RenderScaleDefault, RenderScaleSetting};
+use self::texture_budget::TextureBudget;
 use crate::storage::Storage;
 
 pub const GRAPHICS_NAMESPACE: &str = "graphics";
@@ -24,6 +26,8 @@ pub struct GraphicsSettings {
     pub quality: QualityValues,
     pub options: GraphicsOptions,
     pub render_scale: RenderScaleSetting,
+    /// The player's choice; `None` runs the preset's.
+    pub texture_budget: Option<TextureBudget>,
 }
 
 impl GraphicsSettings {
@@ -36,6 +40,7 @@ impl GraphicsSettings {
             quality: presets.values(saved_quality(storage).as_deref()),
             options: GraphicsOptions::load(storage, defaults),
             render_scale: RenderScaleSetting::load(storage, render_scale),
+            texture_budget: TextureBudget::load(storage),
         }
     }
 
@@ -43,6 +48,13 @@ impl GraphicsSettings {
     pub fn store(&self, storage: &mut Storage) {
         self.options.store(storage);
         self.render_scale.store(storage);
+        TextureBudget::store(self.texture_budget, storage);
+    }
+
+    /// The texture budget that runs, in megabytes.
+    pub fn texture_budget_mb(&self) -> u32 {
+        self.texture_budget
+            .map_or(self.quality.texture_streaming.budget_mb, TextureBudget::get)
     }
 }
 

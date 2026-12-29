@@ -2,7 +2,7 @@
 
 use glam::Vec3;
 use rusty_asset::MapRef;
-use rusty_components::{MeshComponent, ReceiveGi};
+use rusty_components::{MeshComponent, ReceiveGi, RenderMode};
 use rusty_scene::lighting::settings::BakeSettings;
 use rusty_scene::Scene;
 
@@ -32,9 +32,6 @@ impl BakeMesh {
                 n.try_normalize().unwrap_or(Vec3::Y)
             })
             .collect();
-        if mesh.has_vertex_colors() {
-            bake.colors = mesh.vertices.iter().map(|v| v.color).collect();
-        }
         bake
     }
 
@@ -67,6 +64,21 @@ impl BakeMesh {
             },
             ..Default::default()
         }
+    }
+}
+
+/// `asking`: how the materials that show the mesh's colours draw. An opaque one reads no alpha.
+pub(super) fn read_colors(
+    mesh: &MeshComponent,
+    asking: impl Iterator<Item = RenderMode>,
+) -> Vec<[u8; 4]> {
+    let modes: Vec<RenderMode> = asking.collect();
+    let see_through = modes.iter().any(|&m| m != RenderMode::Opaque);
+    let fades = || mesh.vertices.iter().any(|v| v.color[3] != u8::MAX);
+    let shows = !modes.is_empty() && mesh.has_vertex_colors();
+    match shows || (see_through && fades()) {
+        true => mesh.vertices.iter().map(|v| v.color).collect(),
+        false => Vec::new(),
     }
 }
 

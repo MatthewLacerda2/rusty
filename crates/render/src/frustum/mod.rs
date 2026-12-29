@@ -29,6 +29,16 @@ impl Frustum {
         self.planes
     }
 
+    /// The cosine of the widest angle off `forward` the side planes let in; 1 for parallel ones.
+    pub(crate) fn corner(&self, forward: Vec3) -> f32 {
+        let tan_squared = |plane: &Vec4| {
+            let sine = plane.truncate().normalize_or_zero().dot(forward);
+            sine * sine / (1.0 - sine * sine)
+        };
+        let [left, right, bottom, top] = [0, 1, 2, 3].map(|i| tan_squared(&self.planes[i]));
+        (1.0 + left.max(right) + bottom.max(top)).sqrt().recip()
+    }
+
     /// Monotone in the box (a box holding a passing box passes): the caster BVH
     /// (`scene/casters`) relies on it.
     pub fn intersects_aabb(&self, min: Vec3, max: Vec3) -> bool {

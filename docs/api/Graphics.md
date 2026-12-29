@@ -139,6 +139,7 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.GetTaaMipBias` / `SetTaaMipBias` | `()` / `(value)` | `number`: URP's *Mip Bias* on material-map sampling, added to the bias TAAU applies (clamped −1–0, **default `0`**; see *TAA*) |
 | `Graphics.GetTaaQuality` / `SetTaaQuality` | `()` / `(name)` | `"VeryLow"` / `"Low"` / `"Medium"` / `"High"` / `"VeryHigh"` (**default `"High"`**, URP's; names are case-insensitive, an unknown one raises an error listing them; see *TAA*) |
 | `Graphics.GetTaaVarianceClampScale` / `SetTaaVarianceClampScale` | `()` / `(value)` | `number`: URP's *Variance Clamp Scale*, the history box's half-width in deviations (clamped 0.6–1.2, **default `0.9`**; see *TAA*) |
+| `Graphics.GetTextureBudget` / `SetTextureBudget` | `()` / `(mb)` | `number`: the megabytes of video memory textures may hold, the budget running (the player's choice, else the running preset's `texture_streaming.budget_mb`; **default `1024`**, `Medium`'s; a set below 64 is raised to 64; see *Texture budget*) |
 | `Graphics.GetTonemap` / `SetTonemap` | `()` / `(name)` | `"Neutral"` / `"AgX"` / `"ACES"` / `"Reinhard"` / `"None"` (**default `"Neutral"`**; Unity's names; names are case-insensitive) |
 | `Graphics.GetVignetteActive` / `SetVignetteActive` | `()` / `(bool)` | `bool` (**default `false`**; see *Lens effects*) |
 | `Graphics.GetVignetteCenter` / `SetVignetteCenter` | `()` / `(x, y)` | `x, y` (screen uv, `0, 0` top-left, each clamped 0–1, **default `0.5, 0.5`**) |
@@ -161,6 +162,7 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.RemoveQualityPreset` | `(name)` | nothing; removes the project's preset of that name (an unknown one raises an error listing them) |
 | `Graphics.ResetOptions` | `()` | nothing; every option back to the project's default |
 | `Graphics.ResetRenderScale` | `()` | nothing; forgets the player's render scale, so the project's default runs again (see *Render scale*) |
+| `Graphics.ResetTextureBudget` | `()` | nothing; forgets the player's texture budget, so the running preset's applies again (see *Texture budget*) |
 | `Graphics.SetQualityPreset` | `(name, values)` | nothing; writes `values` (any part of a preset's, as `QualityPresets` lists them, `name` included when it is this one's) over the preset of that name, or adds it over the engine's values (a key a preset has not, or another `name`, raises an error) |
 
 ### Post effects
@@ -797,7 +799,7 @@ unlit material's hit (a light's own mesh) is its unlit colour, unlit and reflect
 nothing, as it draws on screen. Otherwise its diffuse is the material's base colour (a base
 colour map is read from a shared 256×256 copy with mips, at its UV0 and the material's
 tiling, at a mip from the ray's footprint, so a far hit does not alias) times its mesh's
-vertex colour, times its diffuse
+vertex colour where the material asks for it (`vertex_colors`), times its diffuse
 share, `(1 - reflectivity) * (1 - metallic)`, times its light. Its specular is the
 environment's: the reflection probes the object's own centre blends on screen (else the
 fallback probe or the sky), read along the direction reflected about the hit's normal at
@@ -1560,7 +1562,7 @@ without one, the middle preset):
     "volumetric_fog": { "low": { "resolution": 64, "slices": 32 }, … },
     "ui_blur_divisor": 4, "shadowmask_mode": "Shadowmask", "gpu_occlusion_culling": "Auto",
     "gpu_cluster_culling": false,
-    "texture_streaming": { "active": true, "budget_mb": 256 },
+    "texture_streaming": { "active": true, "budget_mb": 512 },
     "realtime_reflection_probes": { "active": true, "faces_per_frame": 1 } }, … ] }
 ```
 
@@ -1632,8 +1634,9 @@ made while the key was `true` or `false` holds that, which no longer loads: writ
 `streamingMipmapsMemoryBudget`: whether a material's textures give up mip levels when
 memory is short, those their use on screen needs least first, and how many megabytes of
 textures (streamed or not) may be resident at once ([`Texture`](Texture.md), *Mip
-streaming*). Every seeded preset streams, with a budget of 256 MB (`Low`), 512
-(`Medium`, Unity's default) or 1024 (`High`):
+streaming*). Every seeded preset streams, with a budget of 512 MB (`Low`), 1024
+(`Medium`, the default; more than Unity's 512) or 2048 (`High`). A player's choice
+replaces the preset's (*Texture budget*):
 
 ```lua
 Graphics.SetQualityPreset("Low", { texture_streaming = { budget_mb = 128 } })
@@ -1641,6 +1644,34 @@ Graphics.SetQualityPreset("Low", { texture_streaming = { budget_mb = 128 } })
 
 A project with no presets runs the seeded
 `Medium` preset's values.
+
+### Texture budget
+
+`SetTextureBudget(mb)` is the player's choice of how much video memory textures may
+hold, for a graphics settings menu. It wins over the running preset's
+`texture_streaming.budget_mb` and stays when the preset changes;
+`ResetTextureBudget()` forgets it, so the preset's runs again. `GetTextureBudget`
+returns the one that runs. The preset is never written to: `QualityPresets()` lists
+what the project set. A value below 64 is raised to 64, there is no ceiling tied to
+the card, a fraction is dropped and a NaN is an error.
+
+It takes effect from the next frame, down or up, through the texture streaming
+([`Texture`](Texture.md), *Mip streaming*). With the running preset's
+`texture_streaming` `active` off, the choice is kept and does nothing. It applies in
+the standalone player and the editor's Game view; the **Scene view** follows the
+preset. It is **persisted** through `Storage` (`graphics.texture_budget`) at the Stop
+and quit boundaries, and a saved value that is no number, or below 64, is ignored
+with a warning. During a run `ResetTextureBudget` is the only way back: Stop and
+quit write the running choice back to `Storage`.
+
+```lua
+-- An options menu's "Texture memory" row, and its "Default".
+for _, mb in ipairs({ 512, 1024, 2048, 4096 }) do
+  -- draw a button labelled mb .. " MB", highlighted when
+  -- Graphics.GetTextureBudget() == mb; when pressed: Graphics.SetTextureBudget(mb)
+end
+-- on "Default": Graphics.ResetTextureBudget()
+```
 
 ### Render scale
 

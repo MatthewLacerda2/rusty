@@ -12,12 +12,21 @@ impl Renderer {
         self.set_quality(graphics.quality);
         self.graphics_options = graphics.options;
         self.render_scale = graphics.render_scale.resolve(display_scale);
+        self.texture_budget = graphics.texture_budget;
     }
 
     pub fn render_scale(&self, editor_mode: bool) -> RenderScale {
         match editor_mode {
             true => RenderScale::NATIVE,
             false => self.render_scale,
+        }
+    }
+
+    /// The Scene view follows the preset, as it does for the render scale.
+    pub(crate) fn texture_budget_mb(&self, editor_mode: bool) -> u32 {
+        match self.texture_budget {
+            Some(budget) if !editor_mode => budget.get(),
+            _ => self.quality.texture_streaming.budget_mb,
         }
     }
 

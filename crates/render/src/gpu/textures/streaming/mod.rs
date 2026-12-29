@@ -1,8 +1,10 @@
 //! Unity's mip streaming: textures keep their levels until the budget is short.
 
 mod list;
+mod near;
 mod plan;
 mod reads;
+mod repeat;
 mod shrink;
 mod sight;
 
@@ -14,6 +16,7 @@ use std::rc::Rc;
 use super::compressed::level_bytes;
 use super::TextureKind;
 use crate::{GpuTexture, Renderer};
+pub(crate) use near::{NearView, Worn};
 pub use reads::StreamCounts;
 use rusty_asset::MapRef;
 use rusty_scene::revision::Revision;
@@ -64,10 +67,10 @@ impl Mips {
 pub(crate) struct MipStreaming {
     /// Headless only when asked: a golden never depends on read timing.
     pub(crate) allowed: bool,
-    /// Per material group: the largest share of the view's height it covered.
-    seen: Vec<f32>,
+    /// Per material group.
+    seen: Vec<repeat::Repeat>,
     /// The last frame's `seen`, with the view's height and the groups' maps it stood for.
-    noted: (Vec<f32>, Option<(f32, Revision)>),
+    noted: (Vec<repeat::Repeat>, Option<(f32, Revision)>),
     sights: sight::Sights,
     list: list::List,
     /// The uploads' and the fallbacks' bytes, at those revisions.
@@ -95,11 +98,11 @@ impl MipStreaming {
         }
     }
 
-    pub(crate) fn see(&mut self, group: usize, share: f32) {
+    fn see(&mut self, group: usize, repeat: repeat::Repeat) {
         if self.seen.len() <= group {
-            self.seen.resize(group + 1, 0.0);
+            self.seen.resize(group + 1, repeat::Repeat::default());
         }
-        self.seen[group] = self.seen[group].max(share);
+        self.seen[group].widen(repeat);
     }
 
     #[cfg(test)]
@@ -131,7 +134,12 @@ impl Renderer {
         self.streaming.allowed && self.quality.texture_streaming.active
     }
 
-    pub(crate) fn stream_mips(&mut self, scene: &Scene, height: u32, mip_bias: f32) {
+    pub(crate) fn stream_mips(
+        &mut self,
+        scene: &Scene,
+        height: u32,
+        (mip_bias, budget_mb): (f32, u32),
+    ) {
         if self.is_aside() {
             return;
         }
@@ -142,7 +150,7 @@ impl Renderer {
             .retain(|_, of| of.strong_count() > 0);
         let sighted = self.note_sights(height as f32 * (-mip_bias).exp2());
         let mut list = std::mem::take(&mut self.streaming.list);
-        if self.refresh_list(&mut list, scene, sighted) {
+        if self.refresh_list(&mut list, scene, (sighted, budget_mb)) {
             self.move_levels(&mut copies, &mut list);
         }
         self.streaming.list = list;
@@ -173,7 +181,7 @@ impl Renderer {
                 over: false,
             },
         };
-        self.warn_over(plan.over);
+        self.warn_over(plan.over, asked.budget);
         // Restores first: nothing else upgrades them.
         let mut upgrades: Vec<_> = (list.restores.iter())
             .map(|m| (Some(f32::INFINITY), m, 0))
@@ -191,12 +199,13 @@ impl Renderer {
         }
     }
 
-    fn warn_over(&mut self, over: bool) {
+    fn warn_over(&mut self, over: bool, budget: u64) {
         if over && !std::mem::replace(&mut self.streaming.warned, true) {
             log::warn!(
-                "[Render] the textures pass the quality preset's streaming budget ({} MB) with \
-                 every streamed one at its smallest: raise texture_streaming.budget_mb",
-                self.quality.texture_streaming.budget_mb
+                "[Render] the textures pass the streaming budget ({} MB) with every streamed one \
+                 at its smallest: raise texture_streaming.budget_mb or the player's choice \
+                 (Graphics.SetTextureBudget)",
+                budget >> 20
             );
         }
     }
@@ -254,6 +263,9 @@ pub(super) mod gpu_tests;
 mod budget_gpu_tests;
 
 #[cfg(test)]
+mod choice_gpu_tests;
+
+#[cfg(test)]
 mod churn_gpu_tests;
 
 #[cfg(test)]
@@ -273,3 +285,6 @@ mod restore_gpu_tests;
 
 #[cfg(test)]
 mod upscale_gpu_tests;
+
+#[cfg(test)]
+mod tiled_gpu_tests;

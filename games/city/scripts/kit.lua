@@ -59,9 +59,11 @@ local function define(surface, seed)
     local name = "nolan_" .. surface
     if FLAT[surface] then
         local m = FLAT[surface]
-        Material.DefineAsset(name, { metallic = m[1], roughness = m[2], render_face = m[3] })
+        Material.DefineAsset(name, { metallic = m[1], roughness = m[2], render_face = m[3],
+            vertex_colors = true })
     elseif surface == "roof" then
         Material.DefineAsset(name, { uv_mapping = "Triplanar", world_size = 2, roughness = 1,
+            vertex_colors = true,
             normal_map = "assets/textures/asphalt_normal.png",
             roughness_map = "assets/textures/asphalt_roughness.png" })
     else

@@ -69,13 +69,21 @@ fn gpu_a_camera_turning_to_and_fro_over_a_short_budget_stops_reading() {
         assert_eq!(to_and_fro(&mut r), last, "a turn read or shrank one again");
     }
 
-    let need = |r: &Renderer| [0, 1].map(|i| dropped(r, &maps[i]));
-    assert_ne!(need(&r), [0, 0], "short while both sides are looked at");
+    let need = |r: &Renderer, ahead: bool| {
+        let first = if ahead { 0 } else { 2 };
+        [first, first + 1].map(|i| dropped(r, &maps[i]))
+    };
+    let short = [true, false].into_iter().find(|&a| need(&r, a) != [0, 0]);
+    let short = short.expect("a side short while both are looked at");
     let kept = (0..60).any(|_| {
-        look(&mut r, &scene, true, HOLD as u32 / 20);
-        need(&r) == [0, 0]
+        look(&mut r, &scene, short, HOLD as u32 / 20);
+        need(&r, short) == [0, 0]
     });
-    assert!(kept, "in view, each reaches its level: {:?}", need(&r));
+    assert!(
+        kept,
+        "in view, each reaches its level: {:?}",
+        need(&r, short)
+    );
 }
 
 #[test]

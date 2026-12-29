@@ -12,11 +12,15 @@ pub fn headless_or_skip(width: u32, height: u32) -> Option<Renderer> {
 pub use crate::gpu::ops::{plant, sites_of, KeptList, Planted, Site};
 #[cfg(any(test, feature = "dev"))]
 pub mod culling;
+#[cfg(test)]
+pub(crate) mod paint;
 pub mod pair;
 #[cfg(test)]
 pub(crate) mod slow;
 #[cfg(any(test, feature = "dev"))]
 pub mod ssil;
+#[cfg(test)]
+pub(crate) use paint::{paint, show_paint};
 pub use pair::{headless_pair_or_skip, HeadlessPair};
 
 /// The surface cache's light followed for 1 or 2 bounces, or for all with 3, on this thread.
@@ -33,25 +37,6 @@ pub(crate) fn black_sky(scene: &mut rusty_scene::Scene) {
         .expect("write the black sky");
     scene.skybox_path = path.to_string_lossy().into_owned();
     scene.flat_ambient();
-}
-
-/// Gives `id` a mesh of its own, its vertices coloured: the primitives' ids are shared.
-#[cfg(test)]
-pub(crate) fn paint(
-    scene: &mut rusty_scene::Scene,
-    id: u32,
-    color: impl Fn(&rusty_components::mesh::Vertex) -> [u8; 4],
-) {
-    let mesh = scene.world.mesh(id).expect("a mesh").clone();
-    let vertices = mesh.vertices.iter().map(|v| v.with_color(color(v)));
-    let vertices: Vec<_> = vertices.collect();
-    let name = rusty_core::hash::content(bytemuck::cast_slice(&vertices));
-    let painted = rusty_scene::MeshComponent::new(
-        format!("Painted {name:x}"),
-        vertices,
-        mesh.indices.clone(),
-    );
-    scene.world.set_mesh(id, Some(painted));
 }
 
 /// Runs `source`'s `main` (`@workgroup_size(1)`) on a 64×2 grid; returns binding 0's 256 `vec4`s.
