@@ -7,17 +7,16 @@ use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
 use crate::ibl::cubemap::CubeShape;
 
 /// A cube resident before a plan.
-pub(super) struct Held {
-    pub path: String,
+pub(super) struct Held<'a> {
+    pub path: &'a str,
     pub shape: CubeShape,
     pub slot: usize,
 }
 
-pub(super) fn held(table: &SlotTable, cubes: &[(&str, CubeShape)]) -> Vec<Held> {
+pub(super) fn held<'a>(table: &SlotTable, cubes: &[(&'a str, CubeShape)]) -> Vec<Held<'a>> {
     (cubes.iter())
         .filter_map(|&(path, shape)| {
             let slot = table.slot_of(path)?;
-            let path = path.to_string();
             Some(Held { path, shape, slot })
         })
         .collect()
@@ -51,7 +50,7 @@ pub(super) fn carry(
             };
             encoder.counted_copy_texture_to_texture(
                 info(from, at(from, cube.slot, level)),
-                info(to, at(to, slot_of(&cube.path), level)),
+                info(to, at(to, slot_of(cube.path), level)),
                 wgpu::Extent3d {
                     width: size,
                     height: size,

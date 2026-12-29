@@ -72,7 +72,7 @@ impl Renderer {
         let mut wanted: Vec<(usize, CubeShape)> = Vec::new();
         let mut reserve: Held = Vec::new();
         let cap = self.reflection_probes.cap;
-        let (mut face, mut paths) = (0, HashSet::<String>::new());
+        let (mut face, mut paths) = (0, HashSet::<Cow<str>>::new());
         for i in ranked(probes, camera_pos) {
             if wanted.len() == cap {
                 break;
@@ -88,8 +88,8 @@ impl Renderer {
                 }
                 self.realtime_probes.pair(path, back.is_some());
             }
-            let cubes: Vec<String> = std::iter::once(path.to_string())
-                .chain(back.iter().map(|(k, _)| k.clone()))
+            let cubes: Vec<Cow<str>> = std::iter::once(Cow::Borrowed(path))
+                .chain(back.iter().map(|(k, _)| Cow::Owned(k.clone())))
                 .filter(|c| !paths.contains(c))
                 .collect();
             if paths.len() + cubes.len() > cap {

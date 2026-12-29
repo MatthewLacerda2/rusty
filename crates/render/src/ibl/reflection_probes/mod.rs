@@ -154,9 +154,8 @@ impl ProbeArray {
         let paths: Vec<&str> = unique.iter().map(|(p, _)| *p).collect();
         let room = budget / frame::array_bytes(face, 1, self.format).max(1);
         let plan = self.table.plan(&paths, room as usize);
-        let slots: HashMap<&str, usize> =
-            (paths.iter().copied().zip(plan.slot_of.iter().copied())).collect();
-        let slot_of = |path: &str| slots[path];
+        let table = &self.table;
+        let slot_of = |path: &str| table.slot_of(path).expect("just planned");
         // Moving a resident cube changes one of these.
         let rebuilt = plan.capacity != self.cubes || (face, mips) != (self.face, self.mips);
         if rebuilt {
@@ -168,7 +167,7 @@ impl ProbeArray {
             carry::carry((device, queue), (&old, &self.texture), &held, slot_of);
         }
         let fresh: HashSet<usize> = plan.copies.iter().copied().collect();
-        let carried: HashSet<&str> = held.iter().map(|h| h.path.as_str()).collect();
+        let carried: HashSet<&str> = (held.iter().filter(|_| rebuilt)).map(|h| h.path).collect();
         let copies = (unique.iter().zip(&plan.slot_of))
             .filter(|((path, _), slot)| fresh.contains(slot) && !carried.contains(path))
             .map(|(&(path, shape), &slot)| {
