@@ -1,3 +1,4 @@
+use super::array::formats;
 use crate::gpu::bind_entry as entry;
 use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::layout_entries::{sampler_entry, storage_entry, texture_entry, uniform_entry};
@@ -9,7 +10,8 @@ use crate::gpu::shaders::ShaderRegistry;
 pub(crate) struct ShadePasses {
     pub(crate) layout: wgpu::BindGroupLayout,
     source: wgpu::BindGroupLayout,
-    resample: LazyPipeline,
+    /// One per [`formats`].
+    resample: [LazyPipeline; 2],
 }
 
 fn shade_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
@@ -39,7 +41,7 @@ fn shade_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
 fn resample_pipeline(
     device: &wgpu::Device,
     shader: wgpu::ShaderModule,
-) -> (wgpu::BindGroupLayout, LazyPipeline) {
+) -> (wgpu::BindGroupLayout, [LazyPipeline; 2]) {
     let source = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Ray Maps Resample Layout"),
         entries: &[
@@ -52,17 +54,18 @@ fn resample_pipeline(
         bind_group_layouts: &[Some(&source)],
         immediate_size: 0,
     });
-    let resample = LazyPipeline::new(device, move |device| {
-        let target =
-            crate::gpu::textures::mips::view_format(crate::gpu::textures::TextureKind::Colour);
-        Fullscreen {
-            label: "Ray Maps Resample Pipeline",
-            shader: &shader,
-            layout: &resample_layout,
-            vs: "vs_fullscreen",
-            fs: "fs_resample",
-        }
-        .colour(device, &[Some(target.into())])
+    let resample = formats().map(|target| {
+        let (shader, resample_layout) = (shader.clone(), resample_layout.clone());
+        LazyPipeline::new(device, move |device| {
+            Fullscreen {
+                label: "Ray Maps Resample Pipeline",
+                shader: &shader,
+                layout: &resample_layout,
+                vs: "vs_fullscreen",
+                fs: "fs_resample",
+            }
+            .colour(device, &[Some(target.into())])
+        })
     });
     (source, resample)
 }
@@ -78,17 +81,17 @@ impl ShadePasses {
         }
     }
 
-    pub(crate) fn lazy_pipeline(&self) -> &LazyPipeline {
+    pub(crate) fn lazy_pipelines(&self) -> &[LazyPipeline; 2] {
         &self.resample
     }
 
-    /// Draws `source` over all of `target`, a base colour layer's first level.
+    /// Draws `source` over all of `target`, a layer's first level in `format`.
     pub(super) fn resample(
         &self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
         (source, sampler): (&wgpu::TextureView, &wgpu::Sampler),
-        target: &wgpu::TextureView,
+        (target, format): (&wgpu::TextureView, wgpu::TextureFormat),
     ) {
         let group = device.counted_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Ray Maps Resample"),
@@ -114,7 +117,8 @@ impl ShadePasses {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(self.resample.get());
+        let resample = &self.resample[usize::from(format != formats()[0])];
+        pass.set_pipeline(resample.get());
         pass.set_bind_group(crate::gpu::ONLY_GROUP, &group, &[]);
         pass.draw(0..3, 0..1);
     }

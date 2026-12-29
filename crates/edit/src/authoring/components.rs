@@ -72,7 +72,7 @@ pub fn add_component(scene: &mut Scene, id: u32, kind: ComponentKind) -> bool {
     }
     let added = dependency::add_with_requirements(&mut scene.world, id, kind);
     if added && kind == ComponentKind::Light {
-        // A light added in Play turns realtime and shadowed: no bake can take it in.
+        // A light added in Play turns realtime, its shadow fading: no bake can take it in.
         rusty_scene::create::live_in_play(scene, id);
     }
     added

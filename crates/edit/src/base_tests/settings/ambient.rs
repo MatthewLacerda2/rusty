@@ -14,14 +14,19 @@ fn round_trip(scene: &Scene) -> Scene {
 }
 
 #[test]
-fn the_default_stays_out_of_the_file_and_a_gradient_saves() {
+fn the_default_stays_out_of_the_file_and_the_other_modes_save() {
     let scene = Scene::new();
     let json = serde_json::to_string(&to_scene_data(&scene)).unwrap();
     assert!(!json.contains("\"ambient\""), "{json}");
+    assert_eq!(round_trip(&scene).ambient.mode, AmbientMode::Skybox);
     let mut scene = Scene::new();
+    scene.ambient.mode = AmbientMode::Color;
+    assert_eq!(round_trip(&scene).ambient.mode, AmbientMode::Color);
     scene.ambient.mode = AmbientMode::Gradient;
     scene.ambient.ground = Vec3::new(0.4, 0.2, 0.1);
     assert_eq!(round_trip(&scene).ambient, scene.ambient);
     let partial: AmbientSettings = serde_json::from_str(r#"{"mode":"Gradient"}"#).unwrap();
     assert_eq!(partial.sky, AmbientSettings::default().sky);
+    let unnamed: AmbientSettings = serde_json::from_str("{}").unwrap();
+    assert_eq!(unnamed.mode, AmbientMode::Skybox);
 }

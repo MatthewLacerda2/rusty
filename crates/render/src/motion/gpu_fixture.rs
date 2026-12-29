@@ -22,6 +22,7 @@ pub(crate) fn view(r: &Renderer) -> RenderView {
 
 pub(crate) fn scene(blur: bool) -> (Scene, u32) {
     let mut scene = Scene::new();
+    scene.flat_ambient();
     scene.skybox_path = String::new();
     let sun =
         rusty_scene::create::create_live_light(&mut scene, "Sun", Primitive::DirectionalLight);

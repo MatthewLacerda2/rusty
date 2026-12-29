@@ -462,7 +462,13 @@ whose ground moved (never changing a `planning` issue's scope).
 ## Finishing and reporting
 
 The batch is done when the main checkout runs what merged, once nothing is
-compiling:
+compiling. **These steps wait for the end:** while a batch runs, the engine is not rebuilt
+in the main checkout after a merge, and no game is updated. **No periodic screenshots**
+of the games either: a picture is taken when a pull request's own proof needs it, or the
+operator asks. What a pull request owes (`make test-gpu`, `make bench-ab`) builds in a
+worktree of its own. From the first merge until step 3 the main checkout's binaries are
+older than the shaders and sources they read from it, which each merge moves: **open no
+game with them**, and build in a worktree what needs the new engine sooner.
 
 1. `make reclaim` for what is left. It deletes the finished local branches too,
    reviewers' `prNNNN` included, and names each branch it keeps with
@@ -472,6 +478,8 @@ compiling:
    checkout, so local MCP clients drive the new engine (`docs/mcp.md`) and the app
    search's **Rusty** (`make launcher`) opens it; a connected client keeps the old
    process until it reconnects.
+4. The games a merged change reaches (`local-games.md`): their engine version and what the
+   change asks of them, then their row there.
 
 **The report opens with `make checks SINCE=<batch start>`**: the unticked human
 checks and the `planning`+`human` issues. Then `make rebriefs ARGS="--since <batch

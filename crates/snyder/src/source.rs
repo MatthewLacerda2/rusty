@@ -16,10 +16,12 @@ pub struct Source {
     width: u32,
     height: u32,
     texels: Vec<Rgba>,
+    /// A float file's: linear, whatever `encoding` says.
+    pub(crate) radiance: bool,
 }
 
 impl Source {
-    /// Decodes PNG, JPEG or TGA, the `image` formats built in: by `path`'s extension when
+    /// Decodes any of the `image` formats built in: by `path`'s extension when
     /// it names one, since TGA has no magic bytes to guess from; otherwise by the bytes.
     pub fn decode(path: &str, bytes: &[u8]) -> Result<Source, String> {
         let decoded = match image::ImageFormat::from_path(path) {
@@ -27,10 +29,16 @@ impl Source {
             Err(_) => image::load_from_memory(bytes),
         }
         .map_err(|e| e.to_string())?;
+        use image::ColorType::{Rgb32F, Rgba32F};
+        let radiance = matches!(decoded.color(), Rgb32F | Rgba32F);
         let rgba = decoded.to_rgba32f();
         let (width, height) = rgba.dimensions();
-        let texels = rgba.pixels().map(|p| p.0).collect();
-        Self::from_texels(width, height, texels)
+        let texels = rgba.pixels().map(|p| match radiance {
+            true => finite(p.0),
+            false => p.0,
+        });
+        let source = Self::from_texels(width, height, texels.collect())?;
+        Ok(Source { radiance, ..source })
     }
 
     pub fn from_texels(width: u32, height: u32, texels: Vec<Rgba>) -> Result<Source, String> {
@@ -47,6 +55,7 @@ impl Source {
             width,
             height,
             texels,
+            radiance: false,
         })
     }
 
@@ -57,6 +66,13 @@ impl Source {
     pub fn texels(&self) -> &[Rgba] {
         &self.texels
     }
+}
+
+/// As the texture importer cleans one.
+fn finite([r, g, b, a]: Rgba) -> Rgba {
+    let within = |v: f32, most: f32| if v.is_nan() { 0.0 } else { v.clamp(0.0, most) };
+    let light = |v| within(v, 65504.0);
+    [light(r), light(g), light(b), within(a, 1.0)]
 }
 
 pub type Loader = Arc<dyn Fn(&str) -> Result<Source, String> + Send + Sync>;
@@ -184,6 +200,26 @@ mod tests {
     fn bytes_that_are_no_image_are_an_error() {
         assert!(Source::decode("x.png", b"not a png").is_err());
         assert!(Source::decode("x", b"not a png").is_err());
+    }
+
+    #[test]
+    fn a_float_file_is_linear_light_whatever_its_encoding_says_and_is_cleaned() {
+        let texels = [[0.5, 8.0, f32::NAN], [-1.0, f32::INFINITY, 0.0]];
+        let image = image::Rgb32FImage::from_fn(2, 1, |x, _| image::Rgb(texels[x as usize]));
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        let exr = image::ImageFormat::OpenExr;
+        image.write_to(&mut bytes, exr).unwrap();
+        let source = Source::decode("sky.exr", bytes.get_ref()).unwrap();
+        let want = [[0.5, 8.0, 0.0, 1.0], [0.0, 65504.0, 0.0, 1.0]];
+        assert_eq!(source.texels(), want);
+        for encoding in [
+            crate::recipe::ImageEncoding::Srgb,
+            crate::recipe::ImageEncoding::Linear,
+        ] {
+            let size = crate::image_buf::Size::new(2, 1);
+            let read = crate::ops::generators::image(&source, encoding, size);
+            assert_eq!(read.pixels(), want);
+        }
     }
 
     #[test]
