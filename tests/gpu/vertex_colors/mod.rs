@@ -1,5 +1,8 @@
 //! A glTF cube carrying `COLOR_0` (its front one colour, its side another) draws as its
-//! material's base colour times the vertex colour, lit and unlit; without one, as the material.
+//! material's base colour times the vertex colour where the material asks, lit and unlit; else, as
+//! without one, as the material alone.
+
+mod bake;
 
 use glam::Vec3;
 use rusty::components::mesh::primitives::generate_box;
@@ -68,13 +71,14 @@ fn cube(coloured: bool) -> String {
 }
 
 /// The front's and the side's middle pixels, or `None` without an adapter.
-fn faces(coloured: bool, base_color: Vec3, is_lit: bool) -> Option<[[i32; 3]; 2]> {
+fn faces([coloured, asks]: [bool; 2], base_color: Vec3, is_lit: bool) -> Option<[[i32; 3]; 2]> {
     let mut scene = Scene::new();
     let reference = format!("{}::Cube", cube(coloured));
     let id = instantiate_asset(&mut scene, &reference, None, Vec3::ZERO).unwrap();
     let key = mat_ops::keys(&scene.world, id).remove(0);
     let material = MaterialAsset {
         base_color: base_color.to_array(),
+        vertex_colors: asks,
         ..MaterialAsset::default()
     };
     scene.materials.insert(key, material);
@@ -101,14 +105,14 @@ fn times(color: [u8; 4]) -> Vec3 {
 }
 
 #[test]
-fn a_gltf_cubes_vertex_colours_multiply_its_materials_base_colour() {
+fn a_gltf_cubes_vertex_colours_multiply_its_base_colour_only_where_the_material_asks() {
     let tint = Vec3::from(TINT);
     for is_lit in [true, false] {
-        let Some(got) = faces(true, tint, is_lit) else {
+        let Some(got) = faces([true; 2], tint, is_lit) else {
             eprintln!("[vertex colours] no GPU/software adapter, skipping");
             return;
         };
-        let plain = |base| faces(false, base, is_lit).expect("an adapter");
+        let plain = |base| faces([false, true], base, is_lit).expect("an adapter");
         let want = [plain(times(FRONT))[0], plain(times(SIDE))[1]];
         let white = plain(tint);
         eprintln!("[vertex colours] lit {is_lit}: {got:?}, want {want:?}, plain {white:?}");
@@ -121,5 +125,7 @@ fn a_gltf_cubes_vertex_colours_multiply_its_materials_base_colour() {
             "the plain cube draws its material's colour alone"
         );
         assert_ne!(got[0], got[1], "two colours on one material");
+        let ignored = faces([true, false], tint, is_lit).expect("an adapter");
+        assert_eq!(ignored, white, "lit {is_lit}: not asked for");
     }
 }

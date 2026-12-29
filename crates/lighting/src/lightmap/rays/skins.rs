@@ -32,10 +32,8 @@ impl TriSkin {
                 albedo: run.albedo,
                 opacity,
                 multiplies,
-                colors: [0, 1, 2].map(|k| {
-                    let at = mesh.indices[(first + k) as usize] as usize;
-                    Vec4::from(mesh.color_at(at).map(f32::from)) / 255.0
-                }),
+                colors: [0, 1, 2]
+                    .map(|k| Vec4::from(mesh.corner_color(first, k).map(f32::from)) / 255.0),
                 paint: (mesh.paint_at(first)).map(|(p, nth)| (Arc::clone(p), nth)),
             }),
             Skin::Solid | Skin::Pane { .. } | Skin::Cut(_) => None,

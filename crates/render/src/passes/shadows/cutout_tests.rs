@@ -74,6 +74,16 @@ fn gpu_a_cutouts_vertex_alpha_clips_its_shadow_its_depth_and_its_colour() {
     });
     let [clear, solid] = ground_halves(&mut r, &scene);
     let [through, slab_top] = from_above(&mut r, &scene);
+    crate::test_gpu::show_paint(&mut scene, slab, false);
+    let unread = (
+        ground_halves(&mut r, &scene),
+        from_above(&mut r, &scene).map(red),
+    );
+    assert!(
+        (unread.0[0] - whole[0]).abs() < 5.0,
+        "{unread:?}, {whole:?}"
+    );
+    assert_eq!(unread.1, [true; 2], "whole where its colours are not read");
     scene.world.set_mesh(slab, None);
     let [ground, _] = from_above(&mut r, &scene);
     eprintln!("[vertex alpha] whole {whole:?}; clear {clear:.1}, solid {solid:.1}; {through:?} on {ground:?}, {slab_top:?}");

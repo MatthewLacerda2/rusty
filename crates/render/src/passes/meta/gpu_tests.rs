@@ -70,6 +70,7 @@ pub(super) fn named(shader: &str) -> MaterialAsset {
         base_color: [0.8, 0.4, 0.2],
         emissive: [0.0, 3.0, 1.0],
         shader: Some(shader.into()),
+        vertex_colors: true,
         ..MaterialAsset::default()
     }
 }
@@ -112,6 +113,10 @@ fn gpu_a_sheet_is_the_blocks_colour_unlit_and_what_white_light_adds() {
         shader_params: BTreeMap::from([("hit_flash.amount".into(), vec![1.0])]),
         ..named("flashing")
     };
+    let unpainted = MaterialAsset {
+        vertex_colors: false,
+        ..named("not_there")
+    };
     let cases = [
         (named("tinted"), [albedo * half, glow * half]),
         (named("rimmed"), [albedo * 0.25, glow * 0.25 + 0.6]),
@@ -119,10 +124,15 @@ fn gpu_a_sheet_is_the_blocks_colour_unlit_and_what_white_light_adds() {
         (flash, [Vec3::ZERO, Vec3::Z * 9.0]),
         (named("burnt"), [Vec3::ZERO; 2]),
         (named("not_there"), [albedo, glow]),
+        (unpainted, [albedo, glow]),
     ];
     let mut scene = Scene::new();
     let sheets: Vec<Sheet> = (cases.iter())
-        .map(|(m, _)| sheet(&mut scene, m.clone(), &[1, 5], [255; 4]))
+        .map(|(m, _)| {
+            // A material that asks for none draws none.
+            let color = [if m.vertex_colors { 255 } else { 9 }; 4];
+            sheet(&mut scene, m.clone(), &[1, 5], color)
+        })
         .collect();
     let drawn = r.draw_meta(&scene, &sheets);
     for ((material, want), got) in cases.iter().zip(drawn) {

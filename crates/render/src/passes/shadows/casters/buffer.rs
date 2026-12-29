@@ -11,6 +11,10 @@ use crate::passes::shadows::layouts::{
 use crate::scene::SlotTable;
 use crate::{DrawUniform, MaterialData};
 
+/// `shadow_caster.wgsl`'s `CASTER_*`.
+const READS_MAP: u32 = 1;
+const READS_VERTEX_COLORS: u32 = 2;
+
 #[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(in crate::passes::shadows) struct CasterData {
@@ -19,7 +23,7 @@ pub(in crate::passes::shadows) struct CasterData {
     pub bone_base: u32,
     /// 0 clips nothing.
     pub alpha_cutoff: f32,
-    pub use_texture: u32,
+    pub reads: u32,
     pub lod_fade: u32,
     pub terms: MappingUniform,
 }
@@ -30,7 +34,7 @@ impl CasterData {
             model: model.to_cols_array(),
             bone_base,
             alpha_cutoff: 0.0,
-            use_texture: 0,
+            reads: 0,
             lod_fade: 0,
             terms: MappingUniform::default(),
         }
@@ -39,7 +43,8 @@ impl CasterData {
     pub fn cutout(self, cut: Cutout) -> Self {
         Self {
             alpha_cutoff: cut.cutoff,
-            use_texture: u32::from(cut.textured),
+            reads: u32::from(cut.textured) * READS_MAP
+                | u32::from(cut.vertex_colors) * READS_VERTEX_COLORS,
             terms: cut.mapping,
             ..self
         }
@@ -77,7 +82,7 @@ impl CasterRecords {
     }
 }
 
-/// The material table's slot 0: plain draws and a cutout's standard clip bind it, never read it.
+/// The material table's slot 0: plain draws and a cutout's standard clip bind it.
 const FLAT: u32 = 0;
 
 /// One per sweep: every sweep records before one submit, so a shared buffer's later upload

@@ -156,7 +156,7 @@ fn cutout_words<'a>(cut: &Cutout, map: Option<&'a str>) -> impl Iterator<Item = 
     let words: Vec<u32> = bytemuck::bytes_of(&cut.mapping)
         .chunks_exact(4)
         .map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]]))
-        .chain([cut.cutoff.to_bits()])
+        .chain([cut.cutoff.to_bits(), u32::from(cut.vertex_colors)])
         .collect();
     words
         .into_iter()

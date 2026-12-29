@@ -38,7 +38,8 @@ impl Measured {
                 let material = scene.material_entry_at(copy, slot).map(|(_, m)| m.clone());
                 let material = material.unwrap_or_default();
                 let corners = &mesh.indices[run.start as usize..run.end as usize];
-                let (faces, vertex) = faces_of(&mesh.vertices, corners, place);
+                let (faces, vertex) =
+                    faces_of(&mesh.vertices, corners, place, material.vertex_colors);
                 let sum = tint(&material) * vertex;
                 let leafy = material.render_mode == RenderMode::Cutout;
                 if !leafy && !wearer.is_some_and(|(_, _, wooden)| wooden) {
@@ -71,15 +72,19 @@ impl Measured {
     }
 }
 
-/// And the vertex colours summed by area.
-fn faces_of(vertices: &[Vertex], corners: &[u32], place: Mat4) -> (Vec<Face>, Vec3) {
+/// And, summed by area, the vertex colours where `painted`, else white.
+fn faces_of(vertices: &[Vertex], corners: &[u32], place: Mat4, painted: bool) -> (Vec<Face>, Vec3) {
     let mut colour = Vec3::ZERO;
     let faces = corners.chunks_exact(3).map(|t| {
         let corner = |i: usize| &vertices[t[i] as usize];
         let [a, b, c] = [0, 1, 2].map(|i| place.transform_point3(corner(i).position.into()));
         let area = (b - a).cross(c - a).length() * 0.5;
         let mean = [0, 1, 2].map(|i| {
-            let [r, g, b, _] = corner(i).color;
+            let [r, g, b, _] = if painted {
+                corner(i).color
+            } else {
+                Vertex::WHITE
+            };
             Vec3::from([r, g, b].map(f32::from)) / 255.0
         });
         colour += mean.iter().sum::<Vec3>() / 3.0 * area;

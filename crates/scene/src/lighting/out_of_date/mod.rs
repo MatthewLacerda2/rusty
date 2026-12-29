@@ -4,6 +4,7 @@
 //! Lighting window); the stale maps still draw.
 
 mod compare;
+mod parts;
 mod prints;
 mod watch;
 

@@ -105,7 +105,7 @@ pub(crate) fn surface_uniform(lit: bool, material: Option<&MaterialAsset>) -> Su
         ),
         reactive: if glass { m.reactive.gpu() } else { 0.0 },
         writes_motion: u32::from(glass && m.writes_motion),
-        _pad: 0,
+        vertex_colors: u32::from(m.vertex_colors),
     }
 }
 

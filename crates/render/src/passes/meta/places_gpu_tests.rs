@@ -47,7 +47,10 @@ fn gpu_every_sheet_is_whole_over_several_pages() {
         .map(|n| {
             sheet(
                 &mut scene,
-                MaterialAsset::default(),
+                MaterialAsset {
+                    vertex_colors: true,
+                    ..MaterialAsset::default()
+                },
                 &[1, 256, 20, 256],
                 colour(n),
             )

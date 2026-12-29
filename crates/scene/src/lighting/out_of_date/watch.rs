@@ -5,7 +5,8 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use super::compare::{diff, judge, report, Diff};
-use super::prints::{light_print, mesh_print, scene_inputs, Part};
+use super::parts::Part;
+use super::prints::{light_print, mesh_print, scene_inputs};
 use super::{BakedInputs, OutOfDate, Print, SceneInputs};
 use crate::identity::SceneId;
 use crate::revision::Revision;
