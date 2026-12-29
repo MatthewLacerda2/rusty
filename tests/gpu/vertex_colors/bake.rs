@@ -3,6 +3,7 @@
 use glam::Vec3;
 use rusty::components::{LightMode, MaterialAsset};
 use rusty::dev::bake::lightmap::bake_scene_lightmaps;
+use rusty::dev::bake::report::{read, Kind};
 use rusty::edit::authoring::{create_entity, instantiate_asset, material as mat_ops, Primitive};
 use rusty::scene::lighting::page::encode::decode_rgbm;
 use rusty::scene::lighting::settings::{BakeSettings, Denoiser, Lightmapper};
@@ -47,6 +48,8 @@ fn bounced(asks: bool, lightmapper: Lightmapper) -> Vec3 {
         ..BakeSettings::default()
     };
     bake_scene_lightmaps(&mut scene, Some(&path), &settings).unwrap();
+    let report = read(&path, Kind::Lightmaps).expect("kept");
+    assert_eq!(report["lightmapper"]["ran"], lightmapper.name());
     let page = scene.lightmaps.get(floor).expect("lightmapped").page as usize;
     let page = std::path::Path::new(&scene.lightmaps.pages[page]).with_extension("png");
     let page = image::open(page).unwrap().to_rgba8();
