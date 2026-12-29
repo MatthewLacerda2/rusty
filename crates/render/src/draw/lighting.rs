@@ -3,7 +3,7 @@ use glam::Vec3;
 
 use crate::gpu::uniforms::{ProceduralSkyUniform, MAX_DIRECTIONAL_LIGHTS};
 use crate::ibl::cubemap_capture::CaptureMode;
-use crate::ibl::reflection_probes::MAX_REFLECTION_PROBES;
+use crate::ibl::reflection_probes::{ReflectionProbeUniform, MAX_REFLECTION_PROBES};
 use crate::{AmbientLightUniform, DirectionalLightUniform, LightingUniform};
 use rusty_core::settings::quality::ShadowmaskMode;
 use rusty_scene::lighting::{DiffuseModel, MixedLightingMode};
@@ -120,7 +120,7 @@ impl crate::Renderer {
         self.queue.counted_write_buffer(
             &self.lighting_buffer,
             0,
-            bytemuck::bytes_of(&lighting_uniform),
+            lit_bytes(&lighting_uniform, self.reflection_probes.uniforms().len()),
         );
         self.clusters.stage(crate::clusters::local_lights(
             scene,
@@ -138,13 +138,22 @@ impl crate::Renderer {
             lighting_uniform.shadowmask = shadowmask_mode(scene, self.quality.shadowmask_mode);
             lighting_uniform.masks_bound = f32::from(u8::from(self.lightmaps.masked()));
         }
-        lighting_uniform.refl_probes = *self.reflection_probes.uniforms();
+        let probes = self.reflection_probes.uniforms();
+        lighting_uniform.refl_probes[..probes.len()].copy_from_slice(probes);
         apply_capture(&mut lighting_uniform, self.capture);
         if self.skybox_texture.is_some() {
             lighting_uniform.sky_textured = 1.0;
         }
         lighting_uniform
     }
+}
+
+/// Up to the last of `probes` resident: no draw names a slot past them. Slot 0 always, whose
+/// fallback flag every draw reads.
+fn lit_bytes(uniform: &LightingUniform, probes: usize) -> &[u8] {
+    let records = probes.max(1) * std::mem::size_of::<ReflectionProbeUniform>();
+    let end = std::mem::offset_of!(LightingUniform, refl_probes) + records;
+    &bytemuck::bytes_of(uniform)[..end]
 }
 
 pub(crate) fn apply_capture(uniform: &mut LightingUniform, capture: CaptureMode) {

@@ -88,7 +88,7 @@ struct LightingUniforms {
     // Suns a bake holds, after the live ones.
     num_baked_dir_lights: u32,
     _pad_baked_dir_lights: f32,
-    refl_probes: array<ReflectionProbe, 32>,
+    refl_probes: array<ReflectionProbe, 256>,
 };
 
 // Mirrors `lights::LocalLight`.

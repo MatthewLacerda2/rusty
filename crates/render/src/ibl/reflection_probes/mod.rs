@@ -9,7 +9,7 @@ mod pack;
 pub(crate) mod slots;
 pub(crate) mod uniform;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use glam::Vec3;
 
@@ -50,7 +50,10 @@ pub(crate) struct ProbeArray {
     table: SlotTable,
     shapes: HashMap<String, Option<CubeShape>>,
     active: PreparedProbes,
-    uniforms: [ReflectionProbeUniform; MAX_REFLECTION_PROBES],
+    /// `active`'s.
+    uniforms: Vec<ReflectionProbeUniform>,
+    /// Cubes this GPU's arrays hold, the spares aside.
+    cap: usize,
     #[cfg(test)]
     pub(crate) copies: usize,
     #[cfg(test)]
@@ -71,7 +74,8 @@ impl ProbeArray {
             table: SlotTable::default(),
             shapes: HashMap::new(),
             active: PreparedProbes::default(),
-            uniforms: [ReflectionProbeUniform::default(); MAX_REFLECTION_PROBES],
+            uniforms: Vec::new(),
+            cap: slots::cap(device.limits().max_texture_array_layers),
             #[cfg(test)]
             copies: 0,
             #[cfg(test)]
@@ -91,7 +95,7 @@ impl ProbeArray {
         self.active.probes().iter().position(|r| r == probe)
     }
 
-    pub(crate) fn uniforms(&self) -> &[ReflectionProbeUniform; MAX_REFLECTION_PROBES] {
+    pub(crate) fn uniforms(&self) -> &[ReflectionProbeUniform] {
         &self.uniforms
     }
 
@@ -150,7 +154,9 @@ impl ProbeArray {
         let paths: Vec<&str> = unique.iter().map(|(p, _)| *p).collect();
         let room = budget / frame::array_bytes(face, 1, self.format).max(1);
         let plan = self.table.plan(&paths, room as usize);
-        let slot_of = |path: &str| plan.slot_of[paths.iter().position(|p| *p == path).unwrap()];
+        let slots: HashMap<&str, usize> =
+            (paths.iter().copied().zip(plan.slot_of.iter().copied())).collect();
+        let slot_of = |path: &str| slots[path];
         // Moving a resident cube changes one of these.
         let rebuilt = plan.capacity != self.cubes || (face, mips) != (self.face, self.mips);
         if rebuilt {
@@ -161,13 +167,13 @@ impl ProbeArray {
             (self.face, self.mips) = (face, mips);
             carry::carry((device, queue), (&old, &self.texture), &held, slot_of);
         }
-        let copies = (plan.copies.iter())
-            .filter_map(|&slot| {
-                let k = plan.slot_of.iter().position(|&s| s == slot).unwrap();
-                let (path, shape) = unique[k];
+        let fresh: HashSet<usize> = plan.copies.iter().copied().collect();
+        let carried: HashSet<&str> = held.iter().map(|h| h.path.as_str()).collect();
+        let copies = (unique.iter().zip(&plan.slot_of))
+            .filter(|((path, _), slot)| fresh.contains(slot) && !carried.contains(path))
+            .map(|(&(path, shape), &slot)| {
                 let shift = (face / shape.size).trailing_zeros();
-                let carried = held.iter().any(|h| h.path == path);
-                (!carried).then(|| (path.to_string(), shape, slot, shift))
+                (path.to_string(), shape, slot, shift)
             })
             .collect();
         let (shown, layers): (Vec<Resident>, Vec<u32>) = (kept.iter())
@@ -232,22 +238,21 @@ impl ProbeArray {
 
     fn activate(&mut self, kept: &[Resident], layers: &[u32]) {
         self.active.update(kept.iter().map(|r| r.0));
-        for (i, (&(probe, cube, shift), &layer)) in kept.iter().zip(layers).enumerate() {
-            self.uniforms[i] = ReflectionProbeUniform::of(probe, shift, cube.mips, layer);
-        }
-        // No draw names these slots, but the shader reads slot 0's fallback flag on every draw.
-        self.uniforms[kept.len()..].fill(ReflectionProbeUniform::default());
+        self.uniforms.clear();
+        self.uniforms.extend(
+            (kept.iter().zip(layers)).map(|(&(probe, cube, shift), &layer)| {
+                ReflectionProbeUniform::of(probe, shift, cube.mips, layer)
+            }),
+        );
     }
 }
 
 fn distinct_cubes<'a>(kept: &[Resident<'a>]) -> Vec<(&'a str, CubeShape)> {
-    let mut unique: Vec<(&str, CubeShape)> = Vec::new();
-    for &(probe, shape, _) in kept {
-        if !unique.iter().any(|u| u.0 == probe.cubemap_path) {
-            unique.push((probe.cubemap_path.as_str(), shape));
-        }
-    }
-    unique
+    let mut seen = HashSet::new();
+    (kept.iter())
+        .map(|&(probe, shape, _)| (probe.cubemap_path.as_str(), shape))
+        .filter(|&(path, _)| seen.insert(path))
+        .collect()
 }
 
 #[cfg(test)]

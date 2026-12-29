@@ -1,12 +1,12 @@
-//! A realtime cube has no file, so a re-plan moves it from the old array to the new one.
+//! A re-plan moves the resident cubes from the old array to the new one: a realtime cube has no
+//! file, and a baked one is not read again.
 
 use super::super::upload::block_extent;
 use super::slots::SlotTable;
 use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
 use crate::ibl::cubemap::CubeShape;
-use crate::ibl::realtime::is_key;
 
-/// A realtime cube resident before a plan.
+/// A cube resident before a plan.
 pub(super) struct Held {
     pub path: String,
     pub shape: CubeShape,
@@ -15,7 +15,6 @@ pub(super) struct Held {
 
 pub(super) fn held(table: &SlotTable, cubes: &[(&str, CubeShape)]) -> Vec<Held> {
     (cubes.iter())
-        .filter(|(path, _)| is_key(path))
         .filter_map(|&(path, shape)| {
             let slot = table.slot_of(path)?;
             let path = path.to_string();

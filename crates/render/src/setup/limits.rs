@@ -1,3 +1,4 @@
+use crate::ibl::reflection_probes::slots::LAYERS as PROBE_LAYERS;
 use crate::rays::hardware as rays;
 
 /// Taken only where the adapter has them: each needs a path without it.
@@ -53,7 +54,7 @@ pub(crate) fn descriptor(
     };
     wgpu::DeviceDescriptor {
         required_features: features,
-        required_limits: device_limits(features),
+        required_limits: device_limits(features, &adapter.limits()),
         experimental_features,
         memory_hints: wgpu::MemoryHints::Manual {
             suballocated_device_memory_block_size: MEMORY_BLOCK_BYTES,
@@ -63,7 +64,7 @@ pub(crate) fn descriptor(
     }
 }
 
-fn device_limits(features: wgpu::Features) -> wgpu::Limits {
+fn device_limits(features: wgpu::Features, adapter: &wgpu::Limits) -> wgpu::Limits {
     let mut defaults = wgpu::Limits::default();
     if features.contains(rays::FEATURE) {
         defaults = defaults.using_minimum_supported_acceleration_structure_values();
@@ -82,6 +83,7 @@ fn device_limits(features: wgpu::Features) -> wgpu::Limits {
         max_color_attachment_bytes_per_sample: defaults
             .max_color_attachment_bytes_per_sample
             .max(COLOUR_BYTES_PER_SAMPLE),
+        max_texture_array_layers: adapter.max_texture_array_layers.min(PROBE_LAYERS),
         ..defaults
     }
 }
@@ -93,7 +95,7 @@ pub(crate) fn bake_limits(adapter: &wgpu::Limits) -> wgpu::Limits {
     wgpu::Limits {
         max_storage_buffer_binding_size: adapter.max_storage_buffer_binding_size,
         max_buffer_size: adapter.max_buffer_size,
-        ..device_limits(wgpu::Features::empty())
+        ..device_limits(wgpu::Features::empty(), adapter)
     }
 }
 
@@ -109,16 +111,21 @@ mod tests {
 
     #[test]
     fn the_device_asks_for_the_engines_floors_and_nothing_else_moves() {
-        let limits = device_limits(wgpu::Features::empty());
+        let adapter = wgpu::Limits {
+            max_texture_array_layers: 2048,
+            ..wgpu::Limits::default()
+        };
+        let limits = device_limits(wgpu::Features::empty(), &adapter);
         let raised = wgpu::Limits {
             max_sampled_textures_per_shader_stage: 25,
             max_samplers_per_shader_stage: 32,
             max_storage_buffers_per_shader_stage: 16,
             max_color_attachment_bytes_per_sample: 40,
+            max_texture_array_layers: 1548,
             ..wgpu::Limits::default()
         };
         assert_eq!(limits, raised);
-        let traced = device_limits(rays::FEATURE);
+        let traced = device_limits(rays::FEATURE, &adapter);
         assert_eq!(traced.max_acceleration_structures_per_shader_stage, 2);
         assert!(traced.max_tlas_instance_count > 50_000);
         let buffers = wgpu::Limits {
@@ -127,6 +134,18 @@ mod tests {
             ..limits.clone()
         };
         assert_eq!(buffers, limits, "ray queries move no other floor");
+    }
+
+    #[test]
+    fn the_device_asks_for_no_more_array_layers_than_the_adapter_has() {
+        for layers in [128, 256, 1000] {
+            let adapter = wgpu::Limits {
+                max_texture_array_layers: layers,
+                ..wgpu::Limits::default()
+            };
+            let asked = device_limits(wgpu::Features::empty(), &adapter);
+            assert_eq!(asked.max_texture_array_layers, layers);
+        }
     }
 
     #[cfg(feature = "dev")]
@@ -144,7 +163,7 @@ mod tests {
         let engine = wgpu::Limits {
             max_storage_buffer_binding_size: 4 << 30,
             max_buffer_size: 3 << 30,
-            ..device_limits(wgpu::Features::empty())
+            ..device_limits(wgpu::Features::empty(), &adapter)
         };
         assert_eq!(limits, engine);
     }

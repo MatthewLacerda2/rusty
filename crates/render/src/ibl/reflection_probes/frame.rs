@@ -1,8 +1,9 @@
 use std::borrow::Cow;
+use std::collections::HashSet;
 
 use glam::Vec3;
 
-use super::{ProbeArray, Shown, MAX_REFLECTION_PROBES, SPARE_SLOTS};
+use super::{ProbeArray, Shown, SPARE_SLOTS};
 use crate::ibl::cubemap::{read_cube_shape, CubeShape, Refusal};
 use crate::ibl::realtime::is_key;
 use crate::{RenderSwitch, Renderer};
@@ -70,9 +71,10 @@ impl Renderer {
         let format = self.reflection_probes.format();
         let mut wanted: Vec<(usize, CubeShape)> = Vec::new();
         let mut reserve: Held = Vec::new();
-        let (mut face, mut paths) = (0, Vec::<String>::new());
+        let cap = self.reflection_probes.cap;
+        let (mut face, mut paths) = (0, HashSet::<String>::new());
         for i in ranked(probes, camera_pos) {
-            if wanted.len() == MAX_REFLECTION_PROBES {
+            if wanted.len() == cap {
                 break;
             }
             let path = probes[i].cubemap_path.as_str();
@@ -81,16 +83,16 @@ impl Renderer {
             // Room for one: update over it.
             if let Some((_, shape)) = &back {
                 let pair = array_bytes(face.max(shape.size), paths.len() + 2 + SPARE_SLOTS, format);
-                if paths.len() + 2 > MAX_REFLECTION_PROBES || (!exempt && pair > budget) {
+                if paths.len() + 2 > cap || (!exempt && pair > budget) {
                     back = None;
                 }
                 self.realtime_probes.pair(path, back.is_some());
             }
-            let mut cubes: Vec<String> = std::iter::once(path.to_string())
+            let cubes: Vec<String> = std::iter::once(path.to_string())
                 .chain(back.iter().map(|(k, _)| k.clone()))
                 .filter(|c| !paths.contains(c))
                 .collect();
-            if paths.len() + cubes.len() > MAX_REFLECTION_PROBES {
+            if paths.len() + cubes.len() > cap {
                 continue;
             }
             let held = paths.len() + cubes.len() + SPARE_SLOTS;
@@ -109,7 +111,7 @@ impl Renderer {
                 continue;
             }
             face = face.max(shape.size);
-            paths.append(&mut cubes);
+            paths.extend(cubes);
             reserve.extend(back);
             wanted.push((i, shape));
         }
@@ -197,6 +199,10 @@ pub(super) fn ranked(probes: &[ReflectionProbe], camera_pos: Vec3) -> Vec<usize>
 #[cfg(test)]
 #[path = "frame_tests.rs"]
 mod frame_tests;
+
+#[cfg(test)]
+#[path = "cap_tests.rs"]
+mod cap_tests;
 
 #[cfg(test)]
 #[path = "budget_tests.rs"]
