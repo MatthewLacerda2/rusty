@@ -4,7 +4,7 @@
 use crate::gpu::ops::{remade, KeptList};
 use std::rc::{Rc, Weak};
 
-use super::array::{array, array_view, layers_buffer, sampler, SIZE};
+use super::array::{array, array_view, format_for, formats, layers_buffer, sampler, SIZE};
 use super::pass::ShadePasses;
 use crate::gpu::ops::CountedQueue as _;
 use crate::gpu::textures::{GpuTexture, TextureKind};
@@ -100,7 +100,7 @@ impl Packed {
 
 impl HitMaps {
     pub(super) fn new(device: &wgpu::Device) -> Self {
-        let texture = array(device, 1);
+        let texture = array(device, 1, formats()[0]);
         Self {
             view: array_view(&texture),
             layers: layers_buffer(device, &[]),
@@ -122,14 +122,15 @@ impl HitMaps {
         maps: &[Rc<GpuTexture>],
     ) -> usize {
         let (device, queue) = gpu;
-        let whole = self.packed.len() != maps.len();
+        let format = format_for(maps);
+        let whole = self.packed.len() != maps.len() || self.texture.format() != format;
         let stale: Vec<u32> = (0..)
             .zip(maps)
             .filter(|(at, map)| whole || !self.packed[*at as usize].holds(map))
             .map(|(at, _)| at)
             .collect();
         if whole {
-            self.texture = array(device, maps.len() as u32);
+            self.texture = array(device, maps.len() as u32, format);
             self.view = array_view(&self.texture);
         }
         if stale.is_empty() {
@@ -147,7 +148,12 @@ impl HitMaps {
                 ..Default::default()
             });
             let map = &maps[layer as usize];
-            passes.resample(device, &mut encoder, (&map.view, &self.clamp), &target);
+            passes.resample(
+                device,
+                &mut encoder,
+                (&map.view, &self.clamp),
+                (&target, format),
+            );
         }
         queue.counted_submit([encoder.finish()]);
         self.packed = maps.iter().map(|m| Packed::of(m)).collect();

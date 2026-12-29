@@ -28,7 +28,7 @@ pub enum Compression {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TextureType {
-    /// Four channels: BC7, mips averaged in linear light (sRGB colour, or raw where its slot holds
+    /// BC7, or BC6H for a float image; mips averaged in linear light (or raw where its slot holds
     /// data).
     #[default]
     Default,

@@ -224,7 +224,10 @@ rustc-hash = "2.1.2"
 # opt-level-0 FNV the editor ran, and its output is fixed by its spec on every platform.
 xxhash-rust = { version = "0.8.19", default-features = false, features = ["xxh3"] }
 rapier3d = { version = "0.36.0" }
-image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "tga"] }
+# `hdr` and `exr` (#3256): Radiance and OpenEXR float images, imported as BC6H.
+image = { version = "0.25.10", default-features = false, features = ["exr", "hdr", "jpeg", "png", "tga"] }
+# Only tests name it: `image` reads both kinds of OpenEXR but writes full floats alone.
+exr = { version = "1.74.3", default-features = false }
 ktx2 = { version = "0.3.0" }
 # The city kit's size budget is held against its gzipped size.
 flate2 = "1"

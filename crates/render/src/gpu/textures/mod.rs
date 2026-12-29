@@ -45,6 +45,7 @@ pub struct GpuTexture {
     pub single_channel: bool,
     pub normal_variance: Option<VarianceTable>,
     pub deep_normal: bool,
+    pub signed_normal: bool,
     /// Set when the texture may stream: which of its levels are resident.
     pub mips: Option<streaming::Mips>,
     /// New per upload, kept by a streamed re-make: what its texels are.
@@ -134,6 +135,7 @@ impl Renderer {
             single_channel: false,
             normal_variance: None,
             deep_normal: false,
+            signed_normal: false,
             mips: None,
             content: Rc::new(()),
         }
@@ -245,6 +247,8 @@ mod formats_tests;
 #[cfg(test)]
 mod freshness_tests;
 #[cfg(test)]
+mod hdr_gpu_tests;
+#[cfg(test)]
 mod normal_variance_gpu_tests;
 #[cfg(test)]
 mod panorama_tests;
@@ -253,6 +257,7 @@ mod soft_disc_tests;
 #[cfg(test)]
 mod uncached_gpu_tests;
 
-pub(crate) fn open(map: &MapRef) -> Option<image::DynamicImage> {
-    image::open(map.file()?).ok()
+pub(crate) fn open(map: &MapRef, kind: TextureKind) -> Option<image::RgbaImage> {
+    use rusty_asset::texture_import::{decoded, to_rgba8};
+    Some(to_rgba8(&decoded(&map.file()?).ok()?, kind))
 }

@@ -6,6 +6,7 @@ use glam::Vec3;
 use crate::bake::denoise::{self, Oidn};
 use crate::bake::progress::{BakeLog, MeshCost, MeshTime, Step};
 use crate::bake::report::{self, lightmaps::Measured, Stages};
+use rusty_asset::texture_import::decoded;
 use rusty_asset::MapRef;
 use rusty_lighting::lightmap::{
     AlphaMap, BakeProgress, BakeScene, Clip, MapEncoding, MapReads, UnreadScene,
@@ -187,7 +188,7 @@ pub(in crate::bake) const MAP_READS: MapReads<'static> = MapReads {
 fn texture_alpha(map: &MapRef) -> Option<Arc<AlphaMap>> {
     let file = map.file()?;
     let wrap = rusty_asset::sidecar::texture(&file).wrap_mode;
-    let rgba = image::open(file).ok()?.to_rgba8();
+    let rgba = decoded(&file).ok()?.to_rgba8();
     let alpha = |x, y| rgba.get_pixel(x, y)[3];
     Some(Arc::new(AlphaMap::new(rgba.dimensions(), wrap, alpha)))
 }
@@ -207,8 +208,17 @@ fn average_where(
     keep: impl Fn((u32, u32), (u32, u32)) -> bool,
 ) -> Option<Vec3> {
     let file = map.file()?;
-    let rgba = image::open(file).ok()?.to_rgba8();
-    let size = rgba.dimensions();
+    let image = decoded(&file).ok()?;
+    let size = (image.width(), image.height());
+    if let Some(floats) = image.as_rgb32f() {
+        let kept = floats.enumerate_pixels();
+        let kept = kept.filter(|&(x, y, _)| keep((x, y), size));
+        return mean(kept.map(|(.., p)| match encoding {
+            MapEncoding::Alpha => Vec3::ONE,
+            MapEncoding::Colour | MapEncoding::Data => Vec3::from(p.0),
+        }));
+    }
+    let rgba = image.to_rgba8();
     let kept = rgba
         .enumerate_pixels()
         .filter(|&(x, y, _)| keep((x, y), size));
@@ -226,9 +236,11 @@ fn average_texels(texels: impl Iterator<Item = [u8; 3]>, encoding: MapEncoding) 
         MapEncoding::Colour => rusty_core::color::srgb_to_linear(b),
         MapEncoding::Data | MapEncoding::Alpha => f32::from(b) / 255.0,
     };
-    let (sum, count) = texels.fold((Vec3::ZERO, 0u32), |(acc, n), [r, g, b]| {
-        (acc + Vec3::new(read(r), read(g), read(b)), n + 1)
-    });
+    mean(texels.map(|rgb| Vec3::from(rgb.map(read))))
+}
+
+fn mean(texels: impl Iterator<Item = Vec3>) -> Option<Vec3> {
+    let (sum, count) = texels.fold((Vec3::ZERO, 0u32), |(acc, n), texel| (acc + texel, n + 1));
     (count > 0).then(|| sum / count as f32)
 }
 
