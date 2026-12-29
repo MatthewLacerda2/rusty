@@ -127,9 +127,14 @@ so it comes back with its bake; a tile changes size only after the light's wante
 size has been out of its band for 15 frames in a row (a quarter of a step past
 either end of its own step, `[0.75 × size, 2.25 × size)`, never past the largest
 tile, so a light the camera walks into always wants it). A tile the atlas had to
-shrink to fit grows back once there is room that no light holds: a light out of view
-holds its tiles for those 600 frames, so a camera turning away and back re-bakes
-nothing, while a light that comes into view, or whose wanted size grows, takes them.
+shrink to fit grows back once the lights in view have left it room for 600 frames
+in a row, and no light out of view still holds that room. So a camera turning away
+and back re-bakes nothing when every light it passes fits the atlas. When they do
+not, a light that comes into view, or whose wanted size grows, takes the tiles of
+those out of view longest. One that lost its tiles comes back within those 600
+frames at the size it had, with a new bake, and the lights that stay in view keep
+their sizes from swing to swing. The price: a lamp a crowd squeezed can stay soft
+for 600 frames after the crowd is gone.
 When some are dropped, a light with tiles gives them up only to one a quarter more
 important. A moving or
 turning light re-bakes every frame it moves, and so does a light whose tiles the

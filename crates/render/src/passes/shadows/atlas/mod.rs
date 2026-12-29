@@ -4,6 +4,7 @@ mod cache;
 mod hysteresis;
 mod plan;
 mod share;
+mod slot;
 mod slots;
 mod sweep;
 use crate::gpu::ops::{CountedDevice as _, CountedQueue as _};
