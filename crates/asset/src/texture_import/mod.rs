@@ -7,6 +7,7 @@ pub(crate) mod background;
 mod cache;
 mod colour_level;
 mod encode;
+mod hdr;
 mod location;
 mod orphans;
 mod refresh;
@@ -26,6 +27,7 @@ pub use cache::write_blank;
 pub use colour_level::{bc7_srgb_level, bc7_srgb_texels};
 pub(crate) use encode::banded;
 pub use encode::{blocks_len, full_chain_len, max_skip, shift_variance, BlockFormat, Compressed};
+pub use hdr::{decoded, is_hdr, to_rgba8};
 pub use location::{cache_file, cache_path_in, extracted_cache, CACHE_SUFFIX};
 pub use refresh::{images, imports, pending, refresh, refresh_all, Refreshed};
 pub use shrink::{fit, fitted_size};
@@ -147,7 +149,7 @@ pub fn load_skipping(
             deep_normal: false,
         });
     }
-    let image = open(source).ok()?.decode().ok()?;
+    let image = decoded(source).ok()?;
     let source_size = (image.width(), image.height());
     shrink::warn_if_shrunk(source, source_size, settings.max_size);
     let deep_normal = keeps_deep(settings, image.color());

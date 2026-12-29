@@ -3,8 +3,8 @@ use image::{DynamicImage, ImageBuffer, Rgba};
 
 use super::extent;
 use crate::GpuTexture;
-use rusty_asset::sidecar::TextureSettings;
-use rusty_asset::texture_import::{keeps_deep, TextureKind};
+use rusty_asset::sidecar::{TextureSettings, TextureType};
+use rusty_asset::texture_import::{is_hdr, keeps_deep, TextureKind};
 use rusty_core::color::f32_to_f16;
 
 /// Half floats, not `Rgba16Unorm`: that needs a device feature and filters only where the
@@ -21,9 +21,17 @@ pub(crate) fn wanted(import: &TextureSettings, img: &DynamicImage, kind: Texture
 
 /// A normal slot never takes an 8-bit upload of a 16-bit normal map: it gets its own copy.
 pub(crate) fn serves(tex: &GpuTexture, kind: TextureKind) -> bool {
-    let format = tex.texture.format();
-    let short = kind == TextureKind::Normal && tex.deep_normal && format != DEEP_FORMAT;
-    super::compressed::reads_as(format, kind) && !short
+    if tex.deep_normal {
+        return tex.signed_normal == (kind == TextureKind::Normal);
+    }
+    super::compressed::reads_as(tex.texture.format(), kind)
+}
+
+pub(crate) fn holds_radiance(tex: &GpuTexture) -> bool {
+    match tex.texture.format() {
+        wgpu::TextureFormat::Bc6hRgbUfloat => true,
+        format => format == DEEP_FORMAT && !tex.signed_normal,
+    }
 }
 
 /// One channel as uploaded: x, y and z signed (`v * 2 - 1`), where half floats are
@@ -34,13 +42,33 @@ pub(crate) fn stored(channel: usize, v: u16) -> u16 {
     f32_to_f16(value as f32)
 }
 
+pub(super) fn signed_texels(image: &ImageBuffer<Rgba<u16>, Vec<u16>>) -> Vec<u8> {
+    let channels = image.as_raw().iter().enumerate();
+    channels
+        .flat_map(|(i, &v)| stored(i % 4, v).to_le_bytes())
+        .collect()
+}
+
+/// Never bytes: a colour slot reads those through the sRGB curve.
+pub(super) fn linear_texels(import: &TextureSettings, image: &DynamicImage) -> Option<Vec<u8>> {
+    if !is_hdr(image.color()) {
+        return None;
+    }
+    let top = match import.texture_type {
+        TextureType::Default => f32::MAX,
+        TextureType::NormalMap | TextureType::SingleChannel => 1.0,
+    };
+    let texels = image.to_rgba32f().into_raw().into_iter();
+    let halves = texels.flat_map(|v| f32_to_f16(v.min(top)).to_le_bytes());
+    Some(halves.collect())
+}
+
 pub(super) fn upload(
     (device, writes): (&wgpu::Device, crate::gpu::ops::Writes),
     label: &str,
-    image: &ImageBuffer<Rgba<u16>, Vec<u16>>,
+    ((width, height), texels): ((u32, u32), &[u8]),
     levels: u32,
 ) -> wgpu::Texture {
-    let (width, height) = image.dimensions();
     let texture = device.counted_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: extent(width, height),
@@ -51,13 +79,7 @@ pub(super) fn upload(
         usage: super::usage(levels),
         view_formats: &[],
     });
-    let bytes: Vec<u8> = image
-        .as_raw()
-        .iter()
-        .enumerate()
-        .flat_map(|(i, &v)| stored(i % 4, v).to_le_bytes())
-        .collect();
-    super::write_base(writes, &texture, &bytes, 8);
+    super::write_base(writes, &texture, texels, 8);
     texture
 }
 

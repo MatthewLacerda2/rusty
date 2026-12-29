@@ -40,7 +40,7 @@ pub const CONVERTERS: &[Converter] = &[
     Converter {
         extension: "fbx",
         name: "ufbx",
-        version: 13,
+        version: 14,
         tool: None,
         convert: fbx::convert,
     },

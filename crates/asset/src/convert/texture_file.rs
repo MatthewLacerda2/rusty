@@ -15,15 +15,15 @@ use crate::{ImportError, IMAGE_EXTENSIONS};
 use std::path::{Component, Path};
 
 /// Only ASCII letters, digits, `-`, `_` and inner `.` survive, so no separator or escape
-/// does. The bytes' magic number beats the name: the renderer picks its decoder by
-/// extension, and a `wood.jpg` packed into a `.blend` may hold PNG. `Material #25` →
+/// does. The magic number beats the name: the renderer decodes by extension, and a packed
+/// `wood.jpg` may hold PNG. `Material #25` →
 /// `Material__25.png`.
 pub(super) fn file_name(raw: &str, bytes: &[u8]) -> (String, String) {
     // FBX paths are often Windows ones: split on both separators.
     let base = raw.rsplit(['/', '\\']).next().unwrap_or(raw);
     let (stem, ext) = base.rsplit_once('.').unwrap_or((base, ""));
     let ext = clean(ext).to_ascii_lowercase();
-    let named = IMAGE_EXTENSIONS.contains(&ext.as_str()) || ext == "exr";
+    let named = IMAGE_EXTENSIONS.contains(&ext.as_str());
     let (stem, ext) = match sniff(bytes) {
         Some("jpg") if ext == "jpeg" => (clean(stem), ext),
         Some(sniffed) if named => (clean(stem), sniffed.to_string()),
@@ -49,17 +49,27 @@ fn clean(s: &str) -> String {
     s.trim_matches('.').to_string()
 }
 
+const SIGNATURES: &[(&[u8], &str)] = &[
+    (b"\x89PNG\r\n\x1a\n", "png"),
+    (&[0xFF, 0xD8, 0xFF], "jpg"),
+    (&[0x76, 0x2F, 0x31, 0x01], "exr"),
+    (b"#?RADIANCE", "hdr"),
+];
+
 /// TGA has no magic number, so its name is trusted.
 pub(super) fn sniff(bytes: &[u8]) -> Option<&'static str> {
-    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        Some("png")
-    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        Some("jpg")
-    } else if bytes.starts_with(&[0x76, 0x2F, 0x31, 0x01]) {
-        Some("exr")
-    } else {
-        None
-    }
+    let found = SIGNATURES.iter().find(|(s, _)| bytes.starts_with(s));
+    found.map(|(_, ext)| *ext)
+}
+
+/// `None` for an empty file.
+pub(super) fn sniff_file(file: &Path) -> std::io::Result<Option<Option<&'static str>>> {
+    use std::io::Read;
+    let longest = SIGNATURES.iter().map(|(s, _)| s.len()).max().unwrap_or(1);
+    let mut head = Vec::with_capacity(longest);
+    let mut open = std::fs::File::open(file)?.take(longest as u64);
+    open.read_to_end(&mut head)?;
+    Ok((!head.is_empty()).then(|| sniff(&head)))
 }
 
 /// Never creates the staging folder above `dir`: a concurrent conversion that cleared
