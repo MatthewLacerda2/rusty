@@ -70,6 +70,7 @@ local function light(name, kind, x, y, z)
     local id = Scene.CreateEntity(name, area and "PointLight" or kind)
     Transform.SetPosition(id, x, y, z)
     if area then Light.SetType(id, "Area") else Light.SetMode(id, "Realtime") end
+    Light.SetCastShadows(id, false)
     return id
 end
 

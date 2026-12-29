@@ -101,5 +101,12 @@ mod tests {
             editor.selected_asset_path, None,
             "entity selection clears asset"
         );
+
+        for lamp in [Primitive::PointLight, Primitive::SpotLight] {
+            spawn(&mut editor, &mut scene, "Lamp", Some(lamp));
+            let id = editor.selected_entity_id.expect("lamp selected");
+            let light = scene.world.light(id).expect("a light");
+            assert!(light.cast_shadows, "{lamp:?} casts from the menu");
+        }
     }
 }
