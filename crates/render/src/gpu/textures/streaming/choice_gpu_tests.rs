@@ -7,38 +7,40 @@ use rusty_core::settings::texture_budget::TextureBudget;
 use rusty_core::settings::GraphicsSettings;
 use rusty_scene::Scene;
 
-const RES: u32 = 64;
+const RES: u32 = 256;
 
-fn choose(r: &mut Renderer, scene: &Scene, mb: u32, maps: &[&MapRef]) -> u64 {
-    let graphics = GraphicsSettings {
-        texture_budget: Some(TextureBudget::new(mb)),
+/// Over a preset of 1 MB, as a script's `Set` and `Reset` hand it to the renderer.
+fn choose(r: &mut Renderer, scene: &Scene, mb: Option<u32>, maps: &[&MapRef]) -> u64 {
+    let mut graphics = GraphicsSettings {
+        texture_budget: mb.map(TextureBudget::new),
         ..Default::default()
     };
+    graphics.quality.texture_streaming.budget_mb = 1;
     r.apply_graphics(graphics, 1.0);
     settle(r, scene, RES, maps);
     r.frame_counters.texture_bytes
 }
 
 #[test]
-fn gpu_the_players_budget_lets_levels_go_and_brings_them_back() {
+fn gpu_the_players_budget_brings_levels_back_and_a_reset_lets_them_go() {
     let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
         return;
     };
     r.stream_textures(true);
-    // Four 2048² maps: over 85 MB whole, past the 64 MB floor.
     let maps: Vec<_> = (0..4)
-        .map(|i| gradient(&format!("choice_{i}"), 2048))
+        .map(|i| gradient(&format!("choice_{i}"), 512))
         .collect();
     let placed: Vec<_> = maps.iter().map(|m| (m, 4.0)).collect();
     let scene = boxes(&placed);
     let all: Vec<_> = maps.iter().collect();
-    let whole = choose(&mut r, &scene, 1024, &all);
-    assert!(whole > 64 << 20, "{whole} bytes: over the floor");
-    let held = choose(&mut r, &scene, 64, &all);
-    assert!(held <= 64 << 20, "{held} bytes resident over 64 MB");
-    assert!(all.iter().any(|m| dropped(&r, m) > 0));
-    let back = choose(&mut r, &scene, 1024, &all);
-    assert!(back > held, "{back} bytes: levels read back over {held}");
+    let tight = choose(&mut r, &scene, None, &all);
+    assert!(tight <= 1 << 20, "{tight} bytes over the preset's 1 MB");
+    let chosen = choose(&mut r, &scene, Some(64), &all);
+    assert!(chosen > tight, "{chosen} bytes: levels read back");
+    let levels: Vec<_> = all.iter().map(|m| dropped(&r, m)).collect();
+    assert_eq!(levels, [1; 4], "what the screen size needs");
+    let reset = choose(&mut r, &scene, None, &all);
+    assert!(reset <= 1 << 20, "{reset} bytes after a reset");
 }
 
 #[test]
