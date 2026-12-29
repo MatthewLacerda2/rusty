@@ -60,7 +60,7 @@ fn ambient_survives_round_trip() {
 fn lighting_reports_skybox_in_a_new_scene() -> mlua::Result<()> {
     let scene = std::rc::Rc::new(std::cell::RefCell::new(Scene::new()));
     let lua = mlua::Lua::new();
-    rusty::script::api::lighting::register(&lua, rusty::script::api::bind(&lua, &scene))?;
+    rusty::script::api::lighting::register(&lua, rusty::script::api::bind(&lua, &scene)).unwrap();
     let mode: String = lua.load("return Lighting.GetAmbientMode()").eval()?;
     assert_eq!(mode, "Skybox");
     Ok(())
