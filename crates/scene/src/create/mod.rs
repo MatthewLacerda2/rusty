@@ -34,15 +34,14 @@ pub fn create_entity(scene: &mut Scene, name: &str, primitive: Option<Primitive>
 /// Shadow fade distance of a light made in Play, in multiples of its range.
 pub const RUNTIME_SHADOW_FADE_RANGES: f32 = 4.0;
 
-/// A light made in Play is `Realtime` and shadowed, as in Unity: no bake ever saw it,
-/// so a `Baked` one would light nothing. A prefab instantiated in Play keeps its file's.
+/// A light made in Play is `Realtime`, as in Unity, and its shadow fades: no bake ever saw
+/// it, so a `Baked` one would light nothing. A prefab instantiated in Play keeps its file's.
 pub fn live_in_play(scene: &mut Scene, id: u32) {
     if !scene.is_playing() {
         return;
     }
     if let Some(mut light) = scene.world.light_mut(id) {
         light.mode = rusty_components::LightMode::Realtime;
-        light.cast_shadows = true;
         light.shadow_fade_distance = light.range * RUNTIME_SHADOW_FADE_RANGES;
     }
 }

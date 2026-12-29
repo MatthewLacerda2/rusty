@@ -49,6 +49,16 @@ fn the_memo_keeps_failures_and_follows_the_sidecar() {
 }
 
 #[test]
+fn a_prepared_panorama_is_not_decoded_again() {
+    let sky = rusty_test_support::panorama::fixture("ahead.png", [200, 0, 0], [0, 0, 200], 0);
+    let before = decodes();
+    super::prepare(&sky);
+    super::prepare(&sky);
+    assert!(radiance(&sky).is_some());
+    assert_eq!(decodes(), before + 1);
+}
+
+#[test]
 fn the_row_table_weighs_every_texel_as_its_own_cosines_do() {
     use std::f32::consts::PI;
     let (w, h) = (2048, 1024);

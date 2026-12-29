@@ -129,6 +129,7 @@ impl Renderer {
         texture.source_size = loaded.source_size;
         texture.single_channel = import.texture_type == TextureType::SingleChannel;
         texture.deep_normal = loaded.deep_normal;
+        texture.signed_normal = loaded.deep_normal && kind == TextureKind::Normal;
         texture.normal_variance = match &loaded.texels {
             Texels::Blocks(b) if b.format == texture_import::BlockFormat::Bc5 => Some(b.variance),
             _ => None,
@@ -152,20 +153,17 @@ impl Renderer {
         let levels = settings.levels(width, height);
         let gpu = (&self.device, (&self.queue, &self.staging));
         let srgb = !texture_import::is_linear(import);
-        let (texture, data_format) = match deep::wanted(import, img, kind) {
-            true => {
-                let converted;
-                let image = match img.as_rgba16() {
-                    Some(image) => image,
-                    None => {
-                        converted = img.to_rgba16();
-                        &converted
-                    }
-                };
-                let texture = deep::upload(gpu, path_str, image, levels);
+        let halves = match img.as_rgba16() {
+            Some(image) if deep::wanted(import, img, kind) => Some(deep::signed_texels(image)),
+            None if deep::wanted(import, img, kind) => Some(deep::signed_texels(&img.to_rgba16())),
+            _ => deep::linear_texels(import, img),
+        };
+        let (texture, data_format) = match halves {
+            Some(texels) => {
+                let texture = deep::upload(gpu, path_str, ((width, height), &texels), levels);
                 (texture, deep::DEEP_FORMAT)
             }
-            false => (
+            None => (
                 upload(gpu, path_str, &img.to_rgba8(), (levels, srgb)),
                 DATA_FORMAT,
             ),

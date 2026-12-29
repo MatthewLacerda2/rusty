@@ -29,5 +29,6 @@ tobj = { workspace = true }
 ufbx = { workspace = true }
 
 [dev-dependencies]
+exr = { workspace = true }
 rusty-test-support = { workspace = true }
 proptest = { workspace = true }

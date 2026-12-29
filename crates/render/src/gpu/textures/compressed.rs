@@ -21,6 +21,7 @@ pub(crate) fn formats(
         BlockFormat::Bc7 => (F::Bc7RgbaUnorm, F::Bc7RgbaUnorm),
         BlockFormat::Bc4 => (F::Bc4RUnorm, F::Bc4RUnorm),
         BlockFormat::Bc5 => (F::Bc5RgUnorm, F::Bc5RgUnorm),
+        BlockFormat::Bc6h => (F::Bc6hRgbUfloat, F::Bc6hRgbUfloat),
     }
 }
 
@@ -75,7 +76,6 @@ pub(crate) fn reads_as(format: wgpu::TextureFormat, kind: TextureKind) -> bool {
     match format {
         F::Bc5RgUnorm => kind == TextureKind::Normal,
         F::Bc4RUnorm => kind == TextureKind::Mask,
-        super::deep::DEEP_FORMAT => kind == TextureKind::Normal,
         _ => true,
     }
 }

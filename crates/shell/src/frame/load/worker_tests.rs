@@ -38,6 +38,20 @@ fn a_job_is_prepared_off_the_thread_and_taken_by_its_operation() {
 }
 
 #[test]
+fn a_warming_job_projects_its_skys_ambient_off_the_frame() {
+    let sky = rusty_test_support::panorama::fixture("worker.png", [200, 0, 0], [0, 0, 200], 0);
+    let path = scene_file("sky");
+    let mut scene = Scene::new();
+    scene.skybox_path = sky.clone();
+    rusty_edit::save_to_file(&scene, &path).unwrap();
+    assert!(!rusty_scene::sky_is_projected(&sky));
+    let mut loader = Threaded::warming();
+    loader.start(1, path);
+    loader.take(1).expect("prepared");
+    assert!(rusty_scene::sky_is_projected(&sky));
+}
+
+#[test]
 fn a_file_that_does_not_parse_fails_its_job() {
     let path = scene_file("bad");
     std::fs::write(&path, "{ not a scene").unwrap();
