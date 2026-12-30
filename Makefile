@@ -39,7 +39,7 @@ GATES := $(QUICK_GATES) $(HEAVY_GATES)
 SELF_CHECKS := target-dir inventory
 # Each gate verb that passes stamps `target/gates/<gate>` with the commit it ran on,
 # and the ready-gate hook (.claude/hooks/ready-gate.sh) refuses to ready a pull
-# request whose gates are not stamped at its head (gate_stamp.py's docstring).
+# request whose gates are not stamped for its head (gate_stamp.py's docstring).
 STAMP := python3 .github/scripts/gate_stamp.py
 # `make test` starts and ends a run's times itself, except inside `make gates ALL=1`, which does.
 STAMP_RESET := $(if $(filter gates,$(MAKECMDGOALS)),:,$(STAMP) reset)
