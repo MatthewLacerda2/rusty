@@ -219,9 +219,13 @@ impl Renderer {
     ) -> Option<Job> {
         let default = scene.lighting_settings.reflections.resolution;
         let size_of = |i: usize| probes.get(i).map(|p| super::probe_size(p, default));
-        if let Some(job) = self.realtime_probes.job.take() {
+        if let Some(mut job) = self.realtime_probes.job.take() {
             let holds = (self.realtime_probes.live(job.index)).is_some_and(|l| self.holds_slot(l));
             if holds && size_of(job.index) == Some(job.size) {
+                // At no face too: one started over keeps its tiles.
+                if job.faces < FACES && self.capture_shadows_tore(scene) {
+                    job.faces = 0;
+                }
                 return Some(job);
             }
         }

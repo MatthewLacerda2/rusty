@@ -78,10 +78,12 @@ impl RenderCounters {
         ]
     }
 
-    fn probe_pairs(&self) -> [(&'static str, u64); 2] {
+    fn probe_pairs(&self) -> [(&'static str, u64); 3] {
+        let baked = self.realtime_probe_tiles_baked.into();
         let waiting = self.realtime_probes_waiting.into();
         [
             ("realtime_probe_faces", self.realtime_probe_faces.into()),
+            ("realtime_probe_tiles_baked", baked),
             ("realtime_probes_waiting", waiting),
         ]
     }

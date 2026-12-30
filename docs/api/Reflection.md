@@ -252,6 +252,9 @@ more; no seeded preset has it):
 
 All six faces are taken from where the probe stood when the update began, so a probe that moves
 every frame still finishes its updates, each a few frames behind it.
+A lamp shadowed in one face is shadowed in all six: when the player's view takes back the shadow
+atlas room of one the capture already shows ([`Light`](Light.md), *Shadows*), or the preset's `shadows`
+change, the faces are taken again, and the update ends that many frames later.
 
 **One update at a time, within a budget.** The running quality preset's
 `realtime_reflection_probes` ([`Graphics`](Graphics.md#quality-presets)) caps the face renders
