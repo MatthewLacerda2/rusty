@@ -5,8 +5,8 @@ use super::Occupancy;
 // In cells: samples lean toward the solid's middle so a face on a cell boundary marks the
 // cell inside it.
 const LEAN: f32 = 1.0e-3;
-// The most samples along a triangle's edge: a 2 km edge at a 0.5 m cell.
-const MAX_SAMPLES: usize = 8192;
+// The most samples along a triangle's edge: an 8 km edge at a 0.25 m cell.
+const MAX_SAMPLES: usize = 65_536;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Solid {
@@ -61,34 +61,46 @@ pub(super) fn mark(grid: &Occupancy, solids: &[Solid]) -> Vec<u64> {
     let [nx, ny, _] = grid.dims;
     let mut solid = Bits(vec![0; grid.dims.iter().product::<usize>().div_ceil(64)]);
     for s in solids {
-        let Some((lo, hi)) = s.bounds() else { continue };
-        let (x0, z0) = (column(grid, lo.x, 0), column(grid, lo.z, 2));
-        let (w, d) = (
-            column(grid, hi.x, 0) + 1 - x0,
-            column(grid, hi.z, 2) + 1 - z0,
-        );
-        let mut span = vec![(usize::MAX, 0usize); if s.convex { w * d } else { 0 }];
-        let middle = (lo + hi) * 0.5;
-        for t in &s.triangles {
-            let Some(tri) = triangle(s, t) else { continue };
-            for_each_cell(grid, tri, middle, |x, y, z| {
-                solid.set((z * ny + y) * nx + x);
-                let at = (x.checked_sub(x0).filter(|&dx| dx < w))
-                    .zip(z.checked_sub(z0))
-                    .and_then(|(dx, dz)| span.get_mut(dz * w + dx));
-                if let Some(c) = at {
-                    *c = (c.0.min(y), c.1.max(y));
-                }
-            });
-        }
-        for (i, &(y0, y1)) in span.iter().enumerate() {
-            let (x, z) = (x0 + i % w, z0 + i / w);
-            for y in y0..=y1.min(ny - 1) {
+        spans(grid, s, |x, z, (y0, y1)| {
+            for y in y0..=y1 {
                 solid.set((z * ny + y) * nx + x);
             }
-        }
+        });
     }
     solid.0
+}
+
+/// The upright runs of cells a solid takes, each by its column and its two ends.
+pub(in crate::placement) fn spans(
+    grid: &Occupancy,
+    s: &Solid,
+    mut take: impl FnMut(usize, usize, (usize, usize)),
+) {
+    let Some((lo, hi)) = s.bounds() else { return };
+    let (x0, z0) = (column(grid, lo.x, 0), column(grid, lo.z, 2));
+    let (w, d) = (
+        column(grid, hi.x, 0) + 1 - x0,
+        column(grid, hi.z, 2) + 1 - z0,
+    );
+    let mut span = vec![(usize::MAX, 0usize); if s.convex { w * d } else { 0 }];
+    let middle = (lo + hi) * 0.5;
+    for t in &s.triangles {
+        let Some(tri) = triangle(s, t) else { continue };
+        for_each_cell(grid, tri, middle, |x, y, z| {
+            let at = (x.checked_sub(x0).filter(|&dx| dx < w))
+                .zip(z.checked_sub(z0))
+                .and_then(|(dx, dz)| span.get_mut(dz * w + dx));
+            match at {
+                Some(c) => *c = (c.0.min(y), c.1.max(y)),
+                None => take(x, z, (y, y)),
+            }
+        });
+    }
+    for (i, &(y0, y1)) in span.iter().enumerate() {
+        if y0 <= y1 {
+            take(x0 + i % w, z0 + i / w, (y0, y1.min(grid.dims[1] - 1)));
+        }
+    }
 }
 
 struct Bits(Vec<u64>);
@@ -116,13 +128,26 @@ fn for_each_cell(
     middle: Vec3,
     mut f: impl FnMut(usize, usize, usize),
 ) {
-    let longest = a.distance(b).max(b.distance(c)).max(c.distance(a));
-    let n = ((longest / (grid.cell * 0.5)).ceil() as usize).clamp(1, MAX_SAMPLES);
+    // Fanned from the corner facing the shortest side, so a sliver costs its area.
+    let sides = [b.distance(c), c.distance(a), a.distance(b)];
+    let short = (0..3).min_by(|&i, &j| sides[i].total_cmp(&sides[j]));
+    let (a, b, c) = match short {
+        Some(1) => (b, c, a),
+        Some(2) => (c, a, b),
+        _ => (a, b, c),
+    };
+    let steps = |along: f32| {
+        let n = (along / (grid.cell * 0.5)).ceil() as usize;
+        n.clamp(1, MAX_SAMPLES)
+    };
+    let n = steps(a.distance(b).max(a.distance(c)));
     let [nx, ny, nz] = grid.dims;
     for i in 0..=n {
-        for j in 0..=(n - i) {
-            let (u, v) = (i as f32 / n as f32, j as f32 / n as f32);
-            let p = a + (b - a) * u + (c - a) * v;
+        let far = i as f32 / n as f32;
+        let (from, to) = (a + (b - a) * far, a + (c - a) * far);
+        let across = steps(from.distance(to));
+        for j in 0..=across {
+            let p = from + (to - from) * (j as f32 / across as f32);
             let p = p + (middle - p).signum() * grid.cell * LEAN;
             let q = ((p - grid.origin) / grid.cell).floor();
             if q.cmplt(Vec3::ZERO).any() {
