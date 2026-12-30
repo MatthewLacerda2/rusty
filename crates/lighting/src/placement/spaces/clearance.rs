@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicU16, Ordering::Relaxed};
+use std::sync::atomic::Ordering::Relaxed;
 
 use super::air::{Air, CELLS, MOST, OPEN, SIDE, STEPS};
 use super::NEAR;
@@ -27,16 +27,7 @@ fn layer(air: &Air, by: usize, tall: f32) {
     let mut hull = Hull::default();
     for y in by * SIDE..((by + 1) * SIDE).min(ny) {
         for (c, to) in sheet.iter_mut().enumerate() {
-            let runs = air.columns.runs(c);
-            let k = runs.partition_point(|r| (r.1 as usize) < y);
-            let over = runs
-                .get(k)
-                .map_or(FAR, |r| (r.0 as f32 - y as f32).max(0.0));
-            let under = k
-                .checked_sub(1)
-                .map_or(FAR, |k| y as f32 - runs[k].1 as f32);
-            let up = over.min(under) * tall;
-            *to = (up * up).min(FAR);
+            *to = upright(air.columns.runs(c), y, tall);
         }
         for (z, row) in sheet.chunks(nx).enumerate() {
             hull.lower(row);
@@ -46,29 +37,37 @@ fn layer(air: &Air, by: usize, tall: f32) {
             hull.lower(row);
             hull.read(|z, v| sheet[z * nx + x] = v);
         }
-        for block in blocks.clone() {
-            let [x0, _, z0] = air.corner(block);
-            for z in z0..(z0 + SIDE).min(nz) {
-                for x in x0..(x0 + SIDE).min(nx) {
-                    let (c, d) = (z * nx + x, sheet[z * nx + x]);
-                    let cell = block * CELLS + (y % SIDE * SIDE + z % SIDE) * SIDE + x % SIDE;
-                    let to: &AtomicU16 = &air.clear[cell];
-                    let floor = air.columns.runs(c).first().map_or(u32::MAX, |r| r.0);
-                    // From centre to centre, less half a solid cell.
-                    let d = d.sqrt() - 0.5;
-                    let steps = ((d * STEPS).round() as i64).clamp(0, i64::from(MOST)) as u16;
-                    to.store(
-                        match (d > 0.0 && y as u32 > floor, air.encloses(c, y)) {
-                            (true, true) => steps.max(1),
-                            (true, false) if kept(cell, d) => steps.max(1) | OPEN,
-                            _ => 0,
-                        },
-                        Relaxed,
-                    );
-                }
+        for (block, k) in blocks
+            .clone()
+            .flat_map(|b| (0..SIDE * SIDE).map(move |k| (b, k)))
+        {
+            let [x, _, z] = air.corner(block);
+            let (x, z) = (x + k % SIDE, z + k / SIDE);
+            if x >= nx || z >= nz {
+                continue;
             }
+            let (c, cell) = (z * nx + x, block * CELLS + y % SIDE * SIDE * SIDE + k);
+            let floor = air.columns.runs(c).first().map_or(u32::MAX, |r| r.0);
+            // From centre to centre, less half a solid cell.
+            let d = sheet[c].sqrt() - 0.5;
+            let steps = ((d * STEPS).round() as i64).clamp(1, i64::from(MOST)) as u16;
+            let mark = match (d > 0.0 && y as u32 > floor, air.encloses(c, y)) {
+                (true, true) => steps,
+                (true, false) if kept(cell, d) => steps | OPEN,
+                _ => 0,
+            };
+            air.clear[cell].store(mark, Relaxed);
         }
     }
+}
+
+/// The square of how far the column's nearest solid is, over or under.
+fn upright(runs: &[(u32, u32)], y: usize, tall: f32) -> f32 {
+    let y = y as f32;
+    let k = runs.partition_point(|r| (r.1 as f32) < y);
+    let over = runs.get(k).map_or(FAR, |r| (r.0 as f32 - y).max(0.0));
+    let under = k.checked_sub(1).map_or(FAR, |k| y - runs[k].1 as f32);
+    (over.min(under) * tall).powi(2).min(FAR)
 }
 
 /// The lower hull of a parabola over each value (Felzenszwalb and Huttenlocher).

@@ -37,7 +37,8 @@ pub(super) fn order(air: &Air) -> Vec<u32> {
 
 /// Cuts each space of `label` further, and labels its cells by the parts.
 pub(super) fn cut(air: &Air, uphill: &[u8], label: &mut [u32]) {
-    let order = order(air);
+    let mut order = order(air);
+    order.retain(|&cell| label[cell as usize] != NONE);
     let mut basins = Vec::new();
     for &cell in &order {
         let b = take(air, uphill, label, &mut basins, cell as usize);

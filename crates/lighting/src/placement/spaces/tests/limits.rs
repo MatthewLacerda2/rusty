@@ -28,6 +28,15 @@ fn a_sealed_room_is_a_space_with_no_opening() {
 }
 
 #[test]
+fn a_crack_the_grid_cannot_measure_is_no_space() {
+    let s = find(&[
+        block([0.0, 0.0, 0.0], [10.0, 1.0, 10.0]),
+        block([0.0, 1.25, 0.0], [10.0, 2.0, 10.0]),
+    ]);
+    assert_eq!(walled(&s), []);
+}
+
+#[test]
 fn broken_corners_are_left_out() {
     let mut all = room([0.0, 0.0, 0.0], [5.0, 3.0, 4.0]);
     all.push(Solid {

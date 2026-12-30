@@ -54,7 +54,7 @@ fn joined(air: &Air, pair: &[(u32, u32, u32)]) -> Vec<Vec<usize>> {
             }
             one.push(cell);
             let at = air.place(cell).map(|v| v as i32);
-            let near = (0..27).map(|k| super::flat::toward(k));
+            let near = (0..27).map(super::flat::toward);
             open.extend(near.filter_map(|by| air.cell([0, 1, 2].map(|a| at[a] + by[a]))));
         }
         if !one.is_empty() {
