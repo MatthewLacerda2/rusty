@@ -127,8 +127,7 @@ fn spawn_plane(scene: &mut Scene) -> u32 {
     id
 }
 
-/// The stock `Plane` primitive's own edge in metres, read off its geometry so the
-/// preview follows the primitive if its size ever changes.
+/// Metres, read off the primitive's geometry to follow its size.
 pub(crate) fn plane_primitive_edge() -> f32 {
     let (vertices, _) =
         rusty_scene::create::primitive_geometry(Primitive::Plane).unwrap_or_default();
@@ -167,6 +166,18 @@ fn spawn_model(scene: &mut Scene, path: &str) {
     spawn_fitted(scene, asset.model_bounds(), |scene, origin| {
         vec![authoring::instantiate_model(scene, path, &asset, origin)]
     });
+    define_worn(scene);
+}
+
+/// The open scene may have these: a warning from here would use up its one.
+fn define_worn(scene: &mut Scene) {
+    let ids = scene.world.ids().to_vec();
+    for id in ids {
+        let worn = authoring::material::keys(&scene.world, id);
+        for key in worn {
+            scene.materials.entry(key).or_default();
+        }
+    }
 }
 
 fn spawn_fitted(
@@ -189,8 +200,7 @@ fn spawn_fitted(
 /// Metres: a unit cube's bounding radius, so a model that size keeps it.
 const FIT_RADIUS: f32 = 0.866_025_4;
 
-/// Scales the subject, not the camera, which close to a 1 cm model would clip it
-/// with its near plane.
+/// The subject, not the camera: up close, its near plane would clip a 1 cm model.
 fn fit_scale(min: Vec3, max: Vec3) -> f32 {
     let radius = (max - min).length() * 0.5;
     if radius > f32::EPSILON && radius.is_finite() {

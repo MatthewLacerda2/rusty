@@ -19,12 +19,17 @@ pub(super) fn by_hand(scene: &Scene, now: &str, model: &Model, slot: usize) -> b
     if is_style_key(now) {
         return false;
     }
+    // A name no material has was not chosen (`Material.SetAt` refuses one): the model's file
+    // had it before a re-import.
+    let Some(asset) = scene.materials.get(now) else {
+        return false;
+    };
     if !now.is_empty() && model.materials.iter().any(|m| m.name == now) {
         // Another of the model's materials, not this slot's.
         let mine = model.told[slot].1.as_ref();
         return mine.is_none_or(|m| m.name != now);
     }
-    // A material the file had before a re-import, or the default the model shares.
+    // A material the scene kept from an earlier import, or the default the model shares.
     if now
         .strip_prefix(&model.path)
         .is_some_and(|k| k.starts_with("::"))
@@ -34,6 +39,5 @@ pub(super) fn by_hand(scene: &Scene, now: &str, model: &Model, slot: usize) -> b
     let default = (now.strip_prefix("entity_"))
         .and_then(|k| k.strip_suffix("_material"))
         .is_some_and(|id| id.parse::<u32>().is_ok());
-    let asset = scene.materials.get(now);
-    !(default && asset.is_none_or(|a| *a == MaterialAsset::default()))
+    !(default && *asset == MaterialAsset::default())
 }

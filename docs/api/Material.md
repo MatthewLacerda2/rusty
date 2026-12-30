@@ -658,8 +658,9 @@ visible fallback.
 > Scene.Instantiate("assets/models/bar.blend")
 > ```
 >
-> A material setter on such a slot (`Material.SetColor`) defines the name, with the engine's
-> defaults, for every slot that names it.
+> A material setter on such a slot (`Material.SetColor`), or an edit on the Inspector's
+> Material card, defines the name, with the engine's defaults, for every slot that names it.
+> Only looking at the card defines nothing.
 
 ### Decals: `receive_decals` and `decal`
 

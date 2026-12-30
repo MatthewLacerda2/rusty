@@ -1,6 +1,6 @@
 use rusty_scene::{MaterialAsset, Scene};
 
-use super::fixture::{place, worn, Project};
+use super::fixture::{place, said, worn, Project};
 use crate::authoring::material::set_slot;
 use crate::extract_prefab;
 use crate::prefab::instantiate_prefab;
@@ -78,4 +78,20 @@ fn a_slot_a_style_set_is_known_after_a_load_a_prefab_and_a_reimport() {
     assert_eq!(worn(&other, body)[1], "new.metal.fine.0 (1)");
     let applied = project.apply(&mut other, copy, "old").unwrap();
     assert_eq!((applied.slots, applied.kept), (2, 0));
+}
+
+#[test]
+fn a_slot_whose_material_the_model_file_renamed_is_still_the_styles() {
+    let project = Project::new("renamed");
+    let house = |name| project.model("house", &[(said(name, "brick"), [6.0, 5.0])]);
+    let path = house("wall");
+    let mut scene = Scene::new();
+    let (root, body) = place(&mut scene, &path);
+    house("wall_brick");
+    assert!(reimport_model(&mut scene, &path, Rig::Rebuild) > 0);
+    assert_eq!(worn(&scene, body), ["wall"]);
+
+    let applied = project.apply(&mut scene, root, "old").unwrap();
+    assert_eq!((applied.slots, applied.kept), (1, 0));
+    assert!(worn(&scene, body)[0].starts_with("old.brick."));
 }
