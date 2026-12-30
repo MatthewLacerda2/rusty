@@ -14,7 +14,7 @@ use super::bake::Lightmap;
 use rusty_scene::lighting::page::MIP_LEVELS;
 use rusty_scene::lighting::settings::{page_edge, MIN_PAGE};
 
-/// One texture array's layers under `wgpu::Limits::default()`, which the renderer asks for.
+/// The most a bake writes and a World binds: wgpu's default array layers.
 pub const MAX_PAGES: usize = 256;
 pub const PAD: u32 = 1 << (MIP_LEVELS - 1);
 

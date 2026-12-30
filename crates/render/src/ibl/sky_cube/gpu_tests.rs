@@ -14,7 +14,7 @@ fn panorama(name: &str, (w, h): (u32, u32), texel: impl Fn(u32, u32) -> [u8; 3])
     path.to_string_lossy().into_owned()
 }
 
-fn bakes(r: &mut Renderer, view: &mut RenderView, scene: &Scene) -> u32 {
+pub(super) fn bakes(r: &mut Renderer, view: &mut RenderView, scene: &Scene) -> u32 {
     let cam = Camera::new(Vec3::ZERO, -90.0, 0.0);
     let out = view.color_target_view().unwrap();
     r.render(view, scene, &cam, &out, false);
@@ -69,11 +69,16 @@ pub(super) fn half(bits: u16) -> f32 {
     }
 }
 
-fn centre(r: &Renderer, face: u32) -> [f32; 4] {
-    let (_, cube) = r.sky_reflection.panorama.as_ref().expect("a panorama cube");
+pub(super) fn mirror_face(r: &Renderer, face: u32) -> Vec<u8> {
+    let held = r.sky_reflection.panorama.as_ref();
     let size = super::SKY_FACE;
-    let level = (&cube.texture, 0, face);
-    let bytes = crate::readback::read_mip_bytes(&r.device, &r.queue, level, (size, size), 8);
+    let level = (&held.expect("a panorama cube").cube.texture, 0, face);
+    crate::readback::read_mip_bytes(&r.device, &r.queue, level, (size, size), 8)
+}
+
+fn centre(r: &Renderer, face: u32) -> [f32; 4] {
+    let size = super::SKY_FACE;
+    let bytes = mirror_face(r, face);
     let at = ((size / 2 * size + size / 2) * 8) as usize;
     std::array::from_fn(|c| {
         half(u16::from_le_bytes([

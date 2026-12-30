@@ -130,7 +130,7 @@ impl RealtimeProbes {
     }
 
     pub(crate) fn back_of(&self, key: &str) -> Option<(String, CubeShape)> {
-        let live = self.live.iter().find(|l| l.key(l.shown) == key)?;
+        let (live, _) = self.half(key).filter(|&(l, half)| half == l.shown)?;
         Some((live.key(1 - live.shown), live.shape()))
     }
 
@@ -153,10 +153,12 @@ impl RealtimeProbes {
     }
 
     fn position(&self, key: &str) -> Option<(usize, usize)> {
-        (self.live.iter().enumerate())
-            .flat_map(|(i, l)| [(i, 0), (i, 1)].map(|(i, h)| (i, h, l.key(h))))
-            .find(|(.., k)| k == key)
-            .map(|(i, half, _)| (i, half))
+        let mut parts = key.strip_prefix(KEY)?.split('/');
+        let id: u64 = parts.next()?.parse().ok()?;
+        let half: usize = parts.next()?.parse().ok()?;
+        let size: u32 = parts.next()?.parse().ok()?;
+        let at = (self.live.iter()).position(|l| l.id == id && l.size == size)?;
+        Some((at, half))
     }
 
     fn live(&self, index: usize) -> Option<&Live> {
@@ -178,6 +180,10 @@ impl RealtimeProbes {
 #[cfg(test)]
 #[path = "residency_tests.rs"]
 mod residency_tests;
+
+#[cfg(test)]
+#[path = "pairs_tests.rs"]
+mod pairs_tests;
 
 #[cfg(test)]
 #[path = "room_tests.rs"]

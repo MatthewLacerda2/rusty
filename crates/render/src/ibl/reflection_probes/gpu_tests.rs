@@ -27,8 +27,8 @@ pub(super) fn probes_at(probes: &[(f32, &str)]) -> Scene {
 }
 
 pub(super) fn first(packed: u32) -> usize {
-    assert_ne!(packed & 63, 0, "a probe is named");
-    (packed & 63) as usize - 1
+    assert_ne!(packed >> 16 & 255, 0, "a probe is named");
+    (packed & 255) as usize
 }
 
 /// In BC6H, as a real GPU holds them: a baked cube is copied in, so no encoder is compiled.

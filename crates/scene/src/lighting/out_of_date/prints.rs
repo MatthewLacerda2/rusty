@@ -9,7 +9,7 @@ use crate::lighting::lightmap_set::{bakes_light, bakes_mesh};
 use crate::lighting::settings::BakeSettings;
 use crate::rules::material::{uv_st, world_scale};
 use crate::runtime::membership::Member;
-use crate::{AmbientMode, AmbientSettings, LightType, Scene, SkySettings};
+use crate::{AmbientMode, AmbientSettings, LightType, Scene, SkySettings, SkyboxSettings};
 use rusty_components::mesh::{clip_runs, material_runs};
 use rusty_components::{MaterialAsset, MeshComponent, RenderFace, RenderMode};
 use rusty_core::hash::Content;
@@ -212,6 +212,7 @@ pub fn kept_inputs(scene: &Scene, handle: u32) -> Option<SceneInputs> {
         color: kept.ambient_color,
         intensity: kept.ambient_intensity,
         skybox_path: &kept.skybox_path,
+        skybox: &kept.skybox,
         sky: &kept.sky,
     };
     Some(SceneInputs {
@@ -228,6 +229,7 @@ struct EnvironmentView<'a> {
     color: Vec3,
     intensity: f32,
     skybox_path: &'a str,
+    skybox: &'a SkyboxSettings,
     sky: &'a SkySettings,
 }
 
@@ -238,6 +240,7 @@ impl Scene {
             color: self.ambient_color,
             intensity: self.ambient_intensity,
             skybox_path: &self.skybox_path,
+            skybox: &self.skybox,
             sky: &self.sky,
         }
     }
@@ -257,7 +260,13 @@ fn environment_of(scene: &Scene, view: &EnvironmentView, lights: &[u32]) -> u64 
             let mode = match a.mode {
                 AmbientMode::Color => String::new(),
                 AmbientMode::Gradient => format!("{:?} {:?} {:?}", a.sky, a.equator, a.ground),
-                AmbientMode::Skybox => format!("{:?} {:?}", view.skybox_path, view.sky),
+                // The defaults write nothing, and the procedural sky reads none of them.
+                AmbientMode::Skybox if view.skybox.is_default() || view.skybox_path.is_empty() => {
+                    format!("{:?} {:?}", view.skybox_path, view.sky)
+                }
+                AmbientMode::Skybox => {
+                    format!("{:?} {:?} {:?}", view.skybox_path, view.sky, view.skybox)
+                }
             };
             format!("{} {color:?} {intensity:?} {mode}", a.mode.name())
         }

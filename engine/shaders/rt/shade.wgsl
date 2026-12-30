@@ -6,7 +6,7 @@
 #import common::{LightingUniforms, PI}
 #import lighting::ambient::ambient_radiance
 #import lighting::sh::sh_basis
-#import lighting::environment::{baked_diffuse, blended_reflection, environment_brdf, probe_slot, unpack_blend, SkyFill}
+#import lighting::environment::{baked_diffuse, blended_reflection, environment_brdf, unpack_blend, SkyFill}
 #import forward::bindings::{MaterialData, ObjectData}
 #import forward::maps::map_factor
 #import rt::trace::{Hit, trace_any, hit_color, hit_uvs, hit_record, hit_normal, hit_stands_in, stand_in_color}
@@ -109,8 +109,8 @@ fn probe_blend(slot: u32) -> u32 {
 // along `R` at `roughness`: the object's own probe blend, else the fallback probe or the sky.
 fn environment(slot: u32, p: vec3<f32>, R: vec3<f32>, n: vec3<f32>, roughness: f32, baked: vec2<f32>) -> vec3<f32> {
     let k = unpack_blend(probe_blend(slot));
-    let first = rays_lighting.refl_probes[probe_slot(k.first)];
-    let second = rays_lighting.refl_probes[probe_slot(k.second)];
+    let first = rays_lighting.refl_probes[k.first];
+    let second = rays_lighting.refl_probes[k.second];
     let fill = SkyFill(rays_lighting.sky_textured, rays_lighting.ambient.color);
     return blended_reflection(k, first, second, rays_lighting.refl_probes[0], t_rays_probes, t_rays_sky, fill, s_rays_clamp, p, R, n, roughness, baked);
 }

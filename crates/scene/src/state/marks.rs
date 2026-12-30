@@ -58,6 +58,7 @@ pub const MARKS: &[Mark] = marks! {
     "world" => |s, _| s.add_entity("Marked".into()), s.find_entity_by_name("Marked").is_some();
     "selected_entity_id" => |s, b| s.selected_entity_id = Some(b), s.selected_entity_id == Some(b);
     "skybox_path" => |s, _| s.skybox_path = "marked.ktx2".into(), s.skybox_path == "marked.ktx2";
+    "skybox" => |s, _| s.skybox.rotation = 90.0, s.skybox.rotation == 90.0;
     "ambient_color" => |s, _| s.ambient_color = Vec3::new(0.1, 0.2, 0.3),
         s.ambient_color == Vec3::new(0.1, 0.2, 0.3);
     "ambient_intensity" => |s, _| s.ambient_intensity = 1.25, s.ambient_intensity == 1.25;
@@ -147,9 +148,8 @@ pub const DEV_MARKS: &[Mark] = marks! {
         s.lighting_bake_requested.is_some();
     "lighting_bake_status" => |s, _| s.lighting_bake_status = BakeStatus::Done("x".into()),
         s.lighting_bake_status == BakeStatus::Done("x".into());
-    "lighting_queue_requested" => |s, _| s.lighting_queue_requested = true, s.lighting_queue_requested;
-    "lighting_queue" => |s, _| s.lighting_queue = Some(QueueSpot { index: 1, total: 2, scene: "x".into() }),
-        s.lighting_queue.as_ref().is_some_and(|q| q.scene == "x");
+    "lighting_queue" => |s, _| s.lighting_queue.spot = Some(QueueSpot { index: 1, total: 2, scene: "x".into() }),
+        s.lighting_queue.spot.as_ref().is_some_and(|q| q.scene == "x");
 };
 
 pub fn all() -> Vec<&'static Mark> {

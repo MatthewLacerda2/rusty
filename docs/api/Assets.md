@@ -486,8 +486,8 @@ A lightmap bake lights with the map's unclamped average. An `.exr` needs R, G an
 A file whose decoded floats pass 512 MB (twelve bytes a texel, sixteen with alpha: a
 16384×8192 panorama does) is refused. A file refused or damaged is named in the console,
 listed in `Assets.Refresh`'s `failed`, and draws as a missing texture does. As a skybox,
-one is drawn, and reflected, at its unclamped values, but the `"Skybox"` ambient taken from it
-still reads the image as 8-bit values, clamped at 1, so the sky lights a scene dimmer than it looks.
+one is drawn, reflected and lights the scene (the `"Skybox"` ambient) at its unclamped values, a sun disc
+capped in the ambient alone ([`Lighting`](Lighting.md), *Environment*).
 
 `SetTextureImportSettings` changes only the keys it is given, writes the sidecar (a
 file with none gets one), and the texture is re-uploaded with the new settings on the
