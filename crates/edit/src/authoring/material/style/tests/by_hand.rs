@@ -19,9 +19,11 @@ fn a_slot_set_by_hand_is_kept_through_a_save_a_load_and_a_reimport() {
     let path = project.house("house");
     let mut scene = Scene::new();
     let (root, body) = place(&mut scene, &path);
-    scene
-        .materials
-        .insert("mine".into(), MaterialAsset::default());
+    for name in ["mine", "frame", "wall"] {
+        scene
+            .materials
+            .insert(name.into(), MaterialAsset::default());
+    }
     let set = |scene: &mut Scene, slot, key: &str| {
         set_slot(&mut scene.world, &scene.materials, body, slot, key).unwrap();
     };
@@ -36,17 +38,14 @@ fn a_slot_set_by_hand_is_kept_through_a_save_a_load_and_a_reimport() {
     assert!(reimport_model(&mut scene, &path, Rig::Rebuild) > 0);
     let applied = project.apply(&mut scene, root, "new").unwrap();
     assert_eq!((applied.slots, applied.kept), (0, 2));
-    assert_eq!(worn(&scene, body), ["mine", "mine", "::pane"]);
+    assert_eq!(worn(&scene, body), ["mine", "mine", "pane"]);
 
     // Another of the model's own materials is a choice too, its own is none.
-    set(&mut scene, 0, &format!("{path}::frame"));
-    set(&mut scene, 1, &format!("{path}::frame"));
+    set(&mut scene, 0, "frame");
+    set(&mut scene, 1, "frame");
     project.apply(&mut scene, root, "old").unwrap();
-    assert_eq!(
-        worn(&scene, body),
-        ["::frame", "old.metal.fine.0", "::pane"]
-    );
-    set(&mut scene, 0, &format!("{path}::wall"));
+    assert_eq!(worn(&scene, body), ["frame", "old.metal.fine.0", "pane"]);
+    set(&mut scene, 0, "wall");
     project.apply(&mut scene, root, "old").unwrap();
     assert_eq!(worn(&scene, body)[0], wall);
 }

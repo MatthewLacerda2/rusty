@@ -19,7 +19,7 @@ fn one_call_textures_a_building_and_another_style_textures_it_again() {
     let first = project.apply(&mut scene, root, "old").unwrap();
     let wall = worn(&scene, body)[0].clone();
     assert!(wall.starts_with("old.brick.broad."), "{wall}");
-    assert_eq!(worn(&scene, body)[1..], ["old.metal.fine.0", "::pane"]);
+    assert_eq!(worn(&scene, body)[1..], ["old.metal.fine.0", "pane"]);
     assert_eq!((first.slots, first.kept, first.baked.len()), (2, 0, 3));
     let asset = &scene.materials[&wall];
     assert_eq!(asset.tiling, [0.25; 2], "4 m to a repeat");
@@ -81,11 +81,7 @@ fn a_surface_the_style_lacks_is_white_and_named() {
     style = style.replace("\"glass\"", "\"marble\"");
     project.write("old.style.json", &style);
     project.apply(&mut scene, root, "old").unwrap();
-    assert_eq!(
-        worn(&scene, body)[0],
-        "::steps",
-        "kept as the model made it"
-    );
+    assert_eq!(worn(&scene, body)[0], "steps", "kept as the model made it");
 }
 
 #[test]
@@ -100,7 +96,7 @@ fn a_model_that_says_nothing_goes_by_name_or_is_left_alone() {
         assert_eq!((applied.slots, applied.baked.len()), (0, 0));
     });
     assert_eq!(notes.len(), 1, "{notes:?}");
-    assert_eq!(worn(&scene, body), ["::facade"]);
+    assert_eq!(worn(&scene, body), ["facade"]);
 
     let mut named: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(project.root.join("old.style.json")).unwrap(),
@@ -112,7 +108,7 @@ fn a_model_that_says_nothing_goes_by_name_or_is_left_alone() {
     assert!(worn(&scene, body)[0].starts_with("named.brick.broad."));
     // What the last style says of it is what shows.
     project.apply(&mut scene, root, "old").unwrap();
-    assert_eq!(worn(&scene, body), ["::facade"]);
+    assert_eq!(worn(&scene, body), ["facade"]);
 }
 
 #[test]
@@ -131,6 +127,6 @@ fn a_bad_style_changes_nothing() {
     std::fs::create_dir_all(project.root.join("assets")).unwrap();
     std::fs::write(project.maps(), "a file where the folder goes").unwrap();
     assert!(project.apply(&mut scene, root, "old").is_err());
-    assert_eq!(worn(&scene, body), ["::wall", "::frame", "::pane"]);
+    assert_eq!(worn(&scene, body), ["wall", "frame", "pane"]);
     assert_eq!(scene.materials.revision(), was);
 }

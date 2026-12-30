@@ -50,7 +50,7 @@ pub(super) fn write_gltf(name: &str, body: &str) -> String {
 }
 
 #[test]
-fn instantiate_places_textured_entity_and_dedups_material() {
+fn instantiate_places_entities_wearing_their_material_names() {
     let path = write_gltf("rusty_182_place.gltf", SHARED_MATERIAL_GLTF);
     let mut scene = Scene::new();
 
@@ -76,10 +76,12 @@ fn instantiate_places_textured_entity_and_dedups_material() {
     );
     assert!(!mesh.vertices.is_empty());
 
-    let key = format!("{path}::Shared");
-    assert_eq!(scene.materials.len(), 1);
-    assert_eq!(scene.world.material(a).unwrap().first(), key);
-    assert_eq!(scene.world.material(b).unwrap().first(), key);
+    assert!(
+        scene.materials.is_empty(),
+        "nothing is added to the library"
+    );
+    assert_eq!(scene.world.material(a).unwrap().first(), "Shared");
+    assert_eq!(scene.world.material(b).unwrap().first(), "Shared");
 }
 
 #[test]
@@ -100,7 +102,7 @@ fn instantiated_asset_round_trips_as_a_reference() {
         Some(format!("{path}::PartA").as_str())
     );
     assert!(!mesh.vertices.is_empty());
-    assert!(restored.materials.contains_key(&format!("{path}::Shared")));
+    assert_eq!(restored.world.material(id).unwrap().first(), "Shared");
 }
 
 #[test]

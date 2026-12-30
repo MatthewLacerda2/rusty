@@ -181,6 +181,8 @@ mod humanoid_tests;
 #[cfg(test)]
 mod multi_material_tests;
 #[cfg(test)]
+mod names_tests;
+#[cfg(test)]
 mod separator_tests;
 #[cfg(test)]
 mod tests;

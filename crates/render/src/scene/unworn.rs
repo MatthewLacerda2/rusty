@@ -24,3 +24,7 @@ pub(super) fn warn(scene: &Scene, id: u32, slot: usize) {
         )
     });
 }
+
+#[cfg(test)]
+#[path = "unworn_gpu_tests.rs"]
+mod tests;
