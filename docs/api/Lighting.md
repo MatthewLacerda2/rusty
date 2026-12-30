@@ -186,7 +186,7 @@ first.
   the lightmaps land they are applied (the reflection probes are captured under them), then the
   probe step runs (the light probes trace in the background, which is also where the materials' maps are
   read for their average colour, then each reflection probe takes a frame) and the console logs one summary line at the end.
-  The probe step's placement is planned whole in the frame it starts: about 10.5 s in a
+  The probe step's placement is planned whole in the frame it starts: about 11 s in a
   release build on a Dust2-sized level (800 rooms, 200 m a side, 4 cores), 8 s of them
   finding the level's spaces, so the editor stalls that long once.
 - **From a script it logs its progress** (#1667), as Unity's batch-mode bake does: the
@@ -387,9 +387,9 @@ nothing. Without a GPU/software adapter only the reflection probes are skipped: 
 their old cubes, and the light probes are replaced and traced all the same.
 
 **Auto-placement** (deterministic — a pure function of the static scene, no RNG/clock,
-so the same level always yields the same layout). It reads three pictures of the level
-(#1737, #3294): the light probes go by the first two, the reflection probes by the
-spaces, with the floor plan for where an actor's eyes are.
+so the same level always yields the same layout). It reads two pictures of the level
+(#1737, #3294, #3295): both kinds of probe fill its spaces, and the floor plan says where
+actors stand in them.
 
 - the **floor plan**: where actors stand. With a baked **nav surface** it holds only
   **reachable** floor: the **main floor**, always, which is the largest area joined
@@ -399,44 +399,67 @@ spaces, with the floor plan for where an actor's eyes are.
   nook under the floor does not lift it); plus every area that holds a `NavMeshAgent`
   or `CharacterController` (a sentry on a roof adds the roof, never removes the
   floor); and what off-mesh links (drops, jumps) lead to from those. So wall tops,
-  roof tops and crate tops no one reaches get no probe. The rule still misreads a
+  roof tops and crate tops no one reaches count for no actor. The rule still misreads a
   main floor over a basement at least a quarter its size as a top; an actor start
   on that floor adds it back.
   Without a nav surface the plan is rasterized from the static colliders' bounds
-  (each cell's lowest top) and has no connectivity to read, so every floor in it counts.
+  (each cell's lowest top) and has no connectivity to read, so every floor in it counts, and only the lowest where storeys stack.
   Either way, **a liquid is not floor**: under a static, flat, `Transparent` mesh with
   no solid collider (a pool's water plane), the first floor below its surface is
-  dropped when it is at least 0.3 m down, so no probe captures from at or under the
+  dropped when it is at least 0.3 m down, so no reflection probe captures from at or under the
   water. A floor further down (the storey under a rooftop pool) stays, and so does the
   floor under a puddle or grime quad laid just over it. A collider-less glass pane laid flat reads as a liquid
   too; give a skylight a collider.
-- an **occupancy grid**: the static solids voxelized at **0.5 m**, one bit a cell: the
-  active solid colliders (their triangles; convex shapes filled), and the opaque
-  triangles of every static mesh whose entity has no solid collider (their surface;
-  so a ceiling built as a render mesh roofs its room). Transparent runs are left out,
-  so water and glass are not solid. About 1.6 MB for a Dust2-sized level
-  (200 × 200 × 40 m), built in about 2 s in a debug build (3.4 s when every wall is
-  also a collider-less mesh); a level past 256 M cells is gridded coarser.
 - its **spaces**: the rooms, corridors, galleries, streets and crossings of its open air,
-  found from the same solids at **0.25 m** in all three dimensions and cut where the air
-  narrows (a doorway, an arch, a street's mouth), so stacked storeys and tiers are spaces
+  found at **0.25 m** in all three dimensions and cut where the air narrows (a doorway, an arch, a street's mouth), so stacked storeys and tiers are spaces
   of their own. Air with no walls round it, over a roof or a plain, is **open air**. A
   larger level gets a coarser cell (0.9 m for a 1 km city); a gap narrower than two cells
-  is no space.
+  is no space. Solid are the active solid colliders (their triangles, filled where a shape is
+  closed) and the opaque triangles of every static mesh whose entity has no solid collider,
+  so a ceiling built as a render mesh roofs its room; water and glass, drawn transparent,
+  are not. The inside of a closed solid and the air under the ground are no space.
 
-- **Light probes** — after Unity's Adaptive Probe Volumes: a lattice through the air
-  over every reachable floor (each storey), from 1 m up to 3 m of headroom, never past
-  a ceiling, through a solid between the floor and the probe, or behind a wall from the
-  floor cell it was placed over. Its coarse points, at `probeSpacing` (default `4.0`,
-  held to at least `1.0`), are always kept; the points between, at half that, only
-  near geometry (a horizontal ray meets a wall or a crate within half
-  the spacing). A probe closer than 0.3 m to geometry is pushed out of it, and one still
-  inside a solid is dropped. The layout has no regular grid, so objects blend the
-  four nearest probes (`Probe.md`), found through a spatial index: about 1.5 µs a
-  sample in a release build over a Dust2-sized set of 7,680 probes, against 12 µs for
-  a scan of all of them. A moving Light Probe Proxy Volume samples each of its
-  points, so a 32³ one costs about 50 ms on every frame it moves. With no static solid at all, a regular grid over
-  the nav surface's walkable extent is placed instead.
+- **Light probes** — after Unity's Adaptive Probe Volumes (#3295): the spaces' air is shared
+  out in cubes, one probe to each, **at any height**, so an object beside a tower's upper
+  storey, under a hall's ceiling or over a roof is lit from near it. The cubes are fine where
+  the light turns and double away from there, by `probeSpacing` (default `4.0`, held to
+  `1.0`–`16.0`):
+  - **half the spacing** within that of a wall, up to 3 m over a floor actors stand on;
+  - **the spacing** over the rest of those floors, and in a room or a street within that of
+    any surface;
+  - **twice the spacing** elsewhere: the middle of a tall hall, the open air over a roof.
+    That is 8 m at the default, as far as a probe is taken to light (*GetBakeReport*,
+    `reach`). The open air is a space up to 4 m from its surfaces, and past that there is
+    no probe: an object higher up blends the nearest ones.
+
+  No cube touches one a quarter its side in the same space or through an opening, so the
+  spacing changes a step at a time. A probe stands at the free place nearest its cube's
+  middle, 0.3 of the finest side (0.6 m) off every surface where the cube has such a place,
+  and never under 0.3 m at any spacing. A cube with no place that clear gets none, and
+  neither does one whose probe would crowd another that sees it (nearer than 0.8 of their
+  cubes' mean side).
+  - **Sealed hollows:** with a nav surface, a space that no opening joins to the open air or
+    to a floor an actor reaches gets no light probe. Without one nothing says who gets in, so
+    each gets its own.
+  - **Beside a wall.** A point blends its four nearest probes and does not ask what stands
+    between, so through a thin wall it may take light from the far side. The spacing is what
+    holds that down: along the walls actors pass, a wall thinner than half the spacing that
+    has a probe by one side gets one by the other, about as near or nearer to the wall
+    straight across, unless there is no free place for it there (a solid, a sealed hollow, a
+    gap too tight), or a thing beside the wall, turned 30° to 45° to it, stands nearer to the
+    first probe than the wall does. Things square to the wall (a crate, a bench) do not matter.
+    `Lighting.GetBakeReport("probes")` measures it (a point is unreached when under half of
+    its light comes from probes that see it); a wall that still leaks wants a manual probe
+    on each side, or a smaller `probeSpacing`.
+  - **What it costs:** 144 bytes a probe, and its rays in the bake. A Dust2-sized level of
+    800 rooms gets about 19,700 (2.8 MB, 10 to 20 s to trace on 4 cores in a release build), a
+    1 km grid of streets and towers about 270,000 (39 MB). `probeSpacing` 8 is the knob for a
+    level that needs fewer.
+  - The layout has no regular grid, so objects blend the four nearest probes (`Probe.md`),
+    found through a spatial index: about 1.5 µs a sample in a release build over 7,680
+    probes, against 12 µs for a scan of all of them. A moving Light Probe Proxy Volume
+    samples each of its points, so a 32³ one costs about 50 ms on every frame it moves.
+  - With no static solid there is no space, and no probe is placed.
 - **Reflection probes** — **one or more to a space** (#3294), whether an actor can walk
   there or not. Each box is **turned about the vertical to fit** its space: the turn is the
   walls' own direction, weighed by their area, and exactly none in a level square to the
@@ -483,8 +506,8 @@ and unticking *Manual*, which say otherwise), so a tuned box survives the next b
 Each bake **replaces the placed probes and keeps every manual one as it is** (position,
 box, settings), and plans around them: a placed reflection probe whose box a manual
 probe's volume (its turned box or sphere, not its bounds) covers by at least half is left
-out (that room is the manual probe's), and no placed light probe lands within half a step
-of a manual one. A manual reflection probe drawn without box projection (`boxProjection`
+out (that room is the manual probe's), and no placed light probe lands within 0.8 of its
+cube's side of a manual one that it sees; one behind a wall keeps none away. A manual reflection probe drawn without box projection (`boxProjection`
 off, or the fallback) keeps only the open air, never a room: the bake places a fitted
 probe there too, at importance `1`, so give yours a higher `importance` to draw it over
 the room's, or the two share its reflection. A manual `FillGrid` keeps its trilinear grid
@@ -533,8 +556,8 @@ with it.
   (*Lightmaps per loaded scene*, below), so a probe's occlusion is read against its
   own scene's lights. A light that lost its channel on load (two overlapping lights on
   one channel) leaves its probes' occlusion in that channel to the earlier light.
-- **Placement** plans for the active scene: its own static solids span the floor plan
-  and the light probes' fallback grid, only spaces within them get reflection probes, and every loaded scene's solids stand on it,
+- **Placement** plans for the active scene: its own static solids span the floor plan,
+  only spaces about them get probes, and every loaded scene's solids stand on it,
   roof it and block it, so a neighbour's wall still occludes.
 
 ### Lightmaps

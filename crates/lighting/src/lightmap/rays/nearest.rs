@@ -7,9 +7,19 @@ use super::{Hit, Rays, Tri};
 impl Rays {
     /// The nearest point of the triangles `meets` takes, a Cutout's holes counted as solid.
     pub(crate) fn nearest(&self, point: Vec3, meets: impl Fn(&Tri) -> bool) -> Option<Hit> {
+        self.nearest_within(point, f32::MAX, meets)
+    }
+
+    /// The same, nearer than `reach`: a short one looks at little of the level.
+    pub(crate) fn nearest_within(
+        &self,
+        point: Vec3,
+        reach: f32,
+        meets: impl Fn(&Tri) -> bool,
+    ) -> Option<Hit> {
         let mesh = self.mesh.as_ref()?;
         let (tri, (d2, [_, u, v])) = mesh.bvh().find_best(
-            f32::MAX,
+            (reach * reach).min(f32::MAX),
             |node: &BvhNode, _| {
                 point
                     .clamp(node.mins(), node.maxs())
