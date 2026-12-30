@@ -445,8 +445,9 @@ actors stand in them.
     between, so through a thin wall it may take light from the far side. The spacing is what
     holds that down: along the walls actors pass, a wall thinner than half the spacing that
     has a probe by one side gets one by the other, about as near or nearer to the wall
-    straight across, whatever stands by the wall (a crate, a bench, a post), unless there is
-    no free place for it there (a solid, a sealed hollow, a gap too tight).
+    straight across, unless there is no free place for it there (a solid, a sealed hollow, a
+    gap too tight), or a thing beside the wall, turned 30° to 45° to it, stands nearer to the
+    first probe than the wall does. Things square to the wall (a crate, a bench) do not matter.
     `Lighting.GetBakeReport("probes")` measures it (a point is unreached when under half of
     its light comes from probes that see it); a wall that still leaks wants a manual probe
     on each side, or a smaller `probeSpacing`.
