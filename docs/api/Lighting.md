@@ -419,7 +419,7 @@ ranks them.
   so a ceiling built as a render mesh roofs its room; water and glass, drawn transparent,
   are not. The inside of a closed solid and the air under the ground are no space.
 - the spaces' **ranks**, told by a baked nav surface, for what gets probes first:
-  1. **reached**: it holds floor an actor can get to;
+  1. **reached**: it holds floor an actor can get to, a waded floor under a liquid included;
   2. **seen**: a line of sight reaches it from a reached one through the doorways, arches and
      mouths between them. The next space past an opening always is; further on, a few lines
      are tried, from where actors' eyes are and the openings on the way to each opening of

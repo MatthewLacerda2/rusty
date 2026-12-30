@@ -37,16 +37,16 @@ pub(super) fn of(spaces: &Spaces, rays: &Rays, floor: Option<&Floors>) -> Vec<Ra
     let Some(floor) = floor.filter(|f| f.walked) else {
         return all;
     };
-    let eyes = eyes(&floor.grid, spaces);
+    let eyes = eyes(floor, spaces);
     if eyes.iter().all(Vec::is_empty) {
         return all;
     }
     seen(spaces, rays, eyes)
 }
 
-fn eyes(grid: &FloorGrid, spaces: &Spaces) -> Vec<Vec<Vec3>> {
+fn eyes(floor: &Floors, spaces: &Spaces) -> Vec<Vec<Vec3>> {
     let mut out = vec![Vec::new(); spaces.spaces.len()];
-    for (at, y, ceiling) in floors(grid) {
+    for (at, y, ceiling) in floors(&floor.grid).chain(floor.waded.iter().copied()) {
         let eye = y.midpoint(ceiling.min(y + VERTICAL_HEADROOM));
         let eye = Vec3::new(at.x, eye, at.y);
         if let Some(space) = spaces.at(eye) {
@@ -116,3 +116,7 @@ fn seen(spaces: &Spaces, rays: &Rays, mut from: Vec<Vec<Vec3>>) -> Vec<Rank> {
 #[cfg(test)]
 #[path = "rank_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "rank_water_tests.rs"]
+mod water_tests;

@@ -47,7 +47,8 @@ pub fn liquids(scene: &Scene) -> Vec<Liquid> {
     out
 }
 
-pub fn drown(plan: &mut FloorGrid, liquids: &[Liquid]) {
+/// Returns what it drops: where, its height and what is over it.
+pub fn drown(plan: &mut FloorGrid, liquids: &[Liquid]) -> Vec<(Vec2, f32, f32)> {
     let mut drowned: Vec<(usize, f32)> = Vec::new();
     for i in 0..plan.cells.len() {
         let centre = plan.centre(i % plan.width, i / plan.width);
@@ -61,16 +62,23 @@ pub fn drown(plan: &mut FloorGrid, liquids: &[Liquid]) {
             }
         }
     }
-    for &(i, f) in &drowned {
-        if plan.cells[i].is_some_and(|c| c.floor == f) {
-            plan.cells[i] = None;
-        }
-    }
     drowned.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    drowned.dedup();
+    let dropped = (drowned.iter())
+        .map(|&(i, f)| {
+            let lowest = plan.cells[i].filter(|c| c.floor == f);
+            if lowest.is_some() {
+                plan.cells[i] = None;
+            }
+            let at = plan.centre(i % plan.width, i / plan.width);
+            (at, f, lowest.map_or(f32::INFINITY, |c| c.ceiling))
+        })
+        .collect();
     plan.upper.retain(|&(i, f)| {
         let at = |d: &(usize, f32)| d.0.cmp(&i).then(d.1.total_cmp(&f));
         drowned.binary_search_by(at).is_err()
     });
+    dropped
 }
 
 pub(super) fn floors_of(plan: &FloorGrid, i: usize) -> impl Iterator<Item = f32> + '_ {

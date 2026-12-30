@@ -20,6 +20,7 @@ pub use self::reflection::{
 };
 use self::spaces::Spaces;
 use crate::lightmap::{Rays, Tri};
+use glam::Vec2;
 use rusty_scene::lighting::floor::FloorGrid;
 use rusty_scene::Scene;
 
@@ -29,9 +30,12 @@ pub const EYE_HEIGHT: f32 = 1.6;
 /// Metres over a floor an actor's head and hands move through.
 pub const VERTICAL_HEADROOM: f32 = 3.0;
 
-/// Where actors stand, clear of liquids.
+/// Where actors go.
 pub struct Floors {
+    /// Where they stand, clear of liquids.
     pub grid: FloorGrid,
+    /// The floors under a liquid, waded: no probe is placed by them, the ranks count them.
+    waded: Vec<(Vec2, f32, f32)>,
     /// Told by a navmesh: what holds none, no actor reaches.
     pub walked: bool,
 }
@@ -40,8 +44,12 @@ pub struct Floors {
 pub fn survey(scene: &Scene, floor: Option<FloorGrid>, floor_cell: f32) -> Option<Floors> {
     let walked = floor.is_some();
     let mut grid = floor.or_else(|| FloorGrid::from_static(scene, floor_cell))?;
-    liquid::drown(&mut grid, &liquid::liquids(scene));
-    Some(Floors { grid, walked })
+    let waded = liquid::drown(&mut grid, &liquid::liquids(scene));
+    Some(Floors {
+        grid,
+        waded,
+        walked,
+    })
 }
 
 /// What the probes are placed in, found once a bake.
