@@ -1,7 +1,7 @@
 pub(crate) mod batch;
 pub(crate) mod camera;
 mod debris;
-mod detail;
+pub(crate) mod detail;
 pub(crate) mod frame;
 pub(crate) mod graph;
 mod lighting;

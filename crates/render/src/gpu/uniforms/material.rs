@@ -141,7 +141,8 @@ pub(crate) struct DetailUniform {
     pub detail_normal_scale: f32,
     pub detail_smoothness_scale: f32,
     pub use_detail_mask: u32,
-    pub _pad: [u32; 2],
+    pub detail_shift_per_object: u32,
+    pub _pad: u32,
 }
 
 #[repr(C)]

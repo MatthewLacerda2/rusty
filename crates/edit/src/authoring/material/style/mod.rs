@@ -6,6 +6,7 @@ mod class;
 mod faces;
 mod file;
 mod key;
+mod marks;
 mod own;
 mod recipe;
 mod rows;
@@ -14,14 +15,20 @@ mod slot;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use rusty_asset::MapRef;
+use rusty_components::DetailLayer;
 use rusty_core::project::ContentRoots;
 use rusty_scene::{MaterialAsset, Scene};
 
 pub use key::is_style_key;
 pub(super) use key::maps_of;
 
+use file::Style;
+use marks::Marks;
 use recipe::Made;
 use slot::Choice;
+
+use super::MaterialLibrary;
 
 /// What one call did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -83,6 +90,7 @@ pub fn apply_style(
         .collect();
     let sets: BTreeSet<&str> = ready.iter().map(|(m, _)| m.maps.as_str()).collect();
     applied.reused = sets.len() - owed.len();
+    let layers = bake_marks(&style, &made, (root, dir), &mut applied)?;
     for (m, mut r) in ready {
         if !r.baked && !applied.baked.contains(&m.maps) {
             bake::bake(&mut r, &m.maps, root, dir)?;
@@ -91,10 +99,53 @@ pub fn apply_style(
             // Its set was baked a moment ago, under another start of the joints.
             r = bake::check(m, &scene.materials, root, dir)?;
         }
+        marks::dress(
+            &mut r.asset,
+            layers.get(m.key.as_str()).cloned(),
+            &style,
+            dir,
+        );
         assets.insert(m.key.clone(), r.asset);
     }
     wear(scene, &found.slots, assets, &mut applied)?;
     Ok(applied)
+}
+
+/// Layers by material key.
+fn bake_marks<'a>(
+    style: &Style,
+    made: &BTreeMap<&'a str, &'a Made>,
+    (root, dir): (&Path, &Path),
+    applied: &mut Applied,
+) -> Result<BTreeMap<&'a str, DetailLayer>, String> {
+    let mut maps: BTreeMap<Marks, Option<MapRef>> = BTreeMap::new();
+    let mut layers = BTreeMap::new();
+    for (key, m) in made {
+        let Some((family, layer)) = &m.marks else {
+            continue;
+        };
+        if !maps.contains_key(family) {
+            let set = marks::set(style, *family)?;
+            let mut ready = bake::check(&set, &MaterialLibrary::new(), root, dir)?;
+            match ready.baked {
+                true => applied.reused += 1,
+                false => {
+                    bake::bake(&mut ready, &set.maps, root, dir)?;
+                    applied.baked.push(set.maps);
+                }
+            }
+            maps.insert(*family, ready.asset.detail.and_then(|d| d.map));
+        }
+        let map = maps[family].clone();
+        layers.insert(
+            *key,
+            DetailLayer {
+                map,
+                ..layer.clone()
+            },
+        );
+    }
+    Ok(layers)
 }
 
 fn wear(

@@ -1,6 +1,7 @@
 mod by_hand;
 mod far;
 mod fixture;
+mod marks;
 mod reuse;
 mod whole;
 
@@ -19,7 +20,7 @@ fn one_call_textures_a_building_and_another_style_textures_it_again() {
     let wall = worn(&scene, body)[0].clone();
     assert!(wall.starts_with("old.brick.broad."), "{wall}");
     assert_eq!(worn(&scene, body)[1..], ["old.metal.fine.0", "::pane"]);
-    assert_eq!((first.slots, first.kept, first.baked.len()), (2, 0, 2));
+    assert_eq!((first.slots, first.kept, first.baked.len()), (2, 0, 3));
     let asset = &scene.materials[&wall];
     assert_eq!(asset.tiling, [0.25; 2], "4 m to a repeat");
     let map = asset.base_color_map.as_ref().unwrap().to_string();
@@ -43,7 +44,7 @@ fn the_same_style_twice_changes_nothing() {
     let before = crate::serialize::to_scene_data(&scene);
     let was = scene.materials.revision();
     let again = project.apply(&mut scene, root, "old").unwrap();
-    assert_eq!((again.baked.len(), again.reused), (0, 2));
+    assert_eq!((again.baked.len(), again.reused), (0, 3));
     assert_eq!(scene.materials.revision(), was, "no material was written");
     let after = crate::serialize::to_scene_data(&scene);
     let json = |data| serde_json::to_value(data).unwrap();

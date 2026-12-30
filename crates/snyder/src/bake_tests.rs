@@ -18,7 +18,8 @@ fn every_slot_is_in_all_and_parses_back_from_its_name() {
     let listed = |s: Slot| match s {
         Slot::BaseColor | Slot::Emissive | Slot::Normal | Slot::Normal16 => Slot::ALL.contains(&s),
         Slot::Roughness | Slot::Metallic | Slot::MetallicRoughness => Slot::ALL.contains(&s),
-        Slot::Occlusion | Slot::Specular | Slot::Height | Slot::Data => Slot::ALL.contains(&s),
+        Slot::Occlusion | Slot::Specular | Slot::Height => Slot::ALL.contains(&s),
+        Slot::Detail | Slot::Data => Slot::ALL.contains(&s),
     };
     for s in Slot::ALL {
         assert!(listed(s));
@@ -149,4 +150,12 @@ fn colour_slots_stay_8_bit() {
 fn linear_to_srgb_endpoints() {
     assert!((linear_to_srgb(0.0)).abs() < 1e-6);
     assert!((linear_to_srgb(1.0) - 1.0).abs() < 1e-6);
+}
+
+#[test]
+fn a_detail_map_keeps_its_four_channels_raw() {
+    let img = Image::filled(2, [0.25, 0.5, 0.75, 0.5]);
+    let map = encode(&img, Slot::parse("detail").unwrap());
+    assert_eq!(map.get_pixel(0, 0).0, [64, 128, 191, 128]);
+    assert_eq!(Slot::Detail.material_maps(), ["detail_map"]);
 }

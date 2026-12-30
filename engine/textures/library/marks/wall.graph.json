@@ -1,0 +1,18 @@
+{
+  "resolution": 256,
+  "params": { "tile_m": { "type": "number", "default": 17, "min": 1, "max": 64 } },
+  "nodes": [
+    { "id": "fade_raw", "op": "noise", "kind": "fbm", "scale": { "calc": "max(1, tile_m / 3.4)" }, "octaves": 4, "distortion": 0.4, "seed": 1 },
+    { "id": "fade", "op": "auto_levels", "inputs": ["fade_raw"] },
+    { "id": "soot", "op": "graph", "path": "engine/textures/library/parts/grunge.graph.json", "params": { "scale": { "calc": "max(1, tile_m / 2.1)" }, "warp": 0.6 }, "seed": 2 },
+    { "id": "runs_raw", "op": "anisotropic_noise", "scale": { "calc": "max(1, tile_m / 0.34)" }, "anisotropy": 7, "angle": 0.25, "seed": 3 },
+    { "id": "runs", "op": "auto_levels", "inputs": ["runs_raw"] },
+    { "id": "wet_raw", "op": "noise", "kind": "fbm", "scale": { "calc": "max(1, tile_m / 1.9)" }, "octaves": 4, "distortion": 0.4, "seed": 4 },
+    { "id": "wet", "op": "auto_levels", "inputs": ["wet_raw"] },
+    { "id": "dark", "op": "expression", "expr": "clamp(0.75 * smoothstep(0.5, 0.95, b) + 0.6 * smoothstep(0.45, 0.8, d) * smoothstep(0.4, 0.9, c) + 0.5 * smoothstep(0.5, 1, a), 0, 1)", "inputs": ["fade", "soot", "runs", "wet"] },
+    { "id": "light", "op": "expression", "expr": "clamp(0.9 * smoothstep(0.55, 0.1, a) * (1 - 0.5 * b), 0, 1)", "inputs": ["fade", "soot"] },
+    { "id": "detail", "op": "expression", "r": "0.5 - 0.135 * sqrt(max(a - b, 0)) + 0.07 * sqrt(max(b - a, 0))", "g": "0.5", "b": "0.5 + 0.5 * (0.06 * b - 0.12 * a)", "a_out": "0.5", "inputs": ["dark", "light"] }
+  ],
+  "output": "detail",
+  "outputs": { "detail": "detail" }
+}

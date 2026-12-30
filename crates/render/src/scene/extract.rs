@@ -83,6 +83,7 @@ impl Renderer {
             } => {
                 whole.extend(rekeyed);
                 posed.extend(between_ticks);
+                posed.extend(rs.shifted_anew(scene, &self.retained.objects));
                 let relit = change.map(|c| self.relight(scene, rs, &c, (&whole, &posed)));
                 let stats = self.update_some(scene, rs, whole, posed);
                 ExtractStats {

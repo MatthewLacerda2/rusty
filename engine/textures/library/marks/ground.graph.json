@@ -1,0 +1,15 @@
+{
+  "resolution": 256,
+  "params": { "tile_m": { "type": "number", "default": 17, "min": 1, "max": 64 } },
+  "nodes": [
+    { "id": "fade_raw", "op": "noise", "kind": "fbm", "scale": { "calc": "max(1, tile_m / 4.2)" }, "octaves": 4, "distortion": 0.4, "seed": 11 },
+    { "id": "fade", "op": "auto_levels", "inputs": ["fade_raw"] },
+    { "id": "dirt", "op": "graph", "path": "engine/textures/library/parts/grunge.graph.json", "params": { "scale": { "calc": "max(1, tile_m / 1.7)" }, "warp": 0.6 }, "seed": 12 },
+    { "id": "spill", "op": "graph", "path": "engine/textures/library/parts/grunge.graph.json", "params": { "scale": { "calc": "max(1, tile_m / 1.0)" }, "warp": 0.6 }, "seed": 13 },
+    { "id": "dark", "op": "expression", "expr": "clamp(0.7 * smoothstep(0.5, 0.95, b) + 0.6 * smoothstep(0.62, 0.8, c) + 0.4 * smoothstep(0.5, 1, a), 0, 1)", "inputs": ["fade", "dirt", "spill"] },
+    { "id": "light", "op": "expression", "expr": "clamp(0.9 * smoothstep(0.5, 0.1, a) * (1 - 0.4 * b), 0, 1)", "inputs": ["fade", "dirt"] },
+    { "id": "detail", "op": "expression", "r": "0.5 - 0.135 * sqrt(max(a - b, 0)) + 0.07 * sqrt(max(b - a, 0))", "g": "0.5", "b": "0.5 + 0.5 * (0.12 * a - 0.05 * b)", "a_out": "0.5", "inputs": ["dark", "light"] }
+  ],
+  "output": "detail",
+  "outputs": { "detail": "detail" }
+}

@@ -238,7 +238,7 @@ fn fs_ssr_transparent(in: VertexOutput) -> @location(0) vec4<f32> {
 }
 
 fn surface_in(in: VertexOutput) -> layers::VertexIn {
-    return layers::VertexIn(in.world_position, in.world_normal, in.tex_coords, in.world_tangent, in.lightmap_uv, in.color, in.ground);
+    return layers::VertexIn(in.world_position, in.world_normal, in.tex_coords, in.world_tangent, in.lightmap_uv, in.color, in.ground, in.instance.x);
 }
 
 fn surface_color(in: VertexOutput) -> vec4<f32> {
