@@ -3,8 +3,8 @@ use crate::EditorUi;
 use rusty_edit::{apply_scene_data, to_scene_data};
 use rusty_scene::Scene;
 
-/// A glTF with TWO meshes that both reference material 0 — proves sub-objects sharing
-/// one glTF material share ONE library key (dedup). One embedded buffer holds three
+/// A glTF with TWO meshes that both reference material 0: both slots hold its name. One
+/// embedded buffer holds three
 /// shared positions (both meshes point at the same accessor).
 const SHARED_MATERIAL_GLTF: &str = r#"{
   "asset": { "version": "2.0" },
@@ -61,15 +61,14 @@ fn write_gltf(name: &str, body: &str) -> String {
 }
 
 #[test]
-fn instantiate_sets_material_component_and_shares_library_entry() {
+fn instantiate_sets_material_component_to_the_materials_name() {
     let path = write_fixture("rusty_203_instantiate.gltf");
     let mut scene = Scene::new();
     instantiate(&mut EditorUi::new(Default::default()), &mut scene, &path);
 
-    // Two entities, each with the mesh's shared material reference; ONE library entry.
-    let key = format!("{path}::Shared");
-    assert_eq!(scene.materials.len(), 1);
-    assert!(scene.materials.contains_key(&key));
+    // Two entities, each naming the mesh's material; the library gains nothing.
+    let key = "Shared";
+    assert!(scene.materials.is_empty());
     let entities = scene.world.collect_entities();
     let refs: Vec<_> = entities
         .iter()
@@ -80,7 +79,7 @@ fn instantiate_sets_material_component_and_shares_library_entry() {
 }
 
 #[test]
-fn imported_material_round_trips_through_scene_data() {
+fn a_models_material_name_round_trips_through_scene_data() {
     let path = write_fixture("rusty_203_roundtrip.gltf");
     let mut scene = Scene::new();
     instantiate(&mut EditorUi::new(Default::default()), &mut scene, &path);
@@ -89,14 +88,7 @@ fn imported_material_round_trips_through_scene_data() {
     let mut restored = Scene::new();
     apply_scene_data(&mut restored, data);
 
-    let key = format!("{path}::Shared");
-    let mat = restored
-        .materials
-        .get(&key)
-        .expect("material survived save/load");
-    assert_eq!(mat.base_color, [0.2, 0.6, 0.9]);
-    assert_eq!(mat.metallic, 0.3);
-    assert_eq!(mat.roughness, 0.4);
+    let key = "Shared";
     let count = restored
         .world
         .collect_entities()
