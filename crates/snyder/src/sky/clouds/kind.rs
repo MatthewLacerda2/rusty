@@ -28,7 +28,7 @@ pub struct Mix {
 }
 
 impl CloudType {
-    /// Lowest first, as [`KINDS`]; they add up to 1.
+    /// Lowest first, as `KINDS`; they add up to 1.
     pub fn shares(&self) -> Result<[f64; 3], String> {
         let shares = match self {
             Self::One(Name::Stratus) => [1.0, 0.0, 0.0],

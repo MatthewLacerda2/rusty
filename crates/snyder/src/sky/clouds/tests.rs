@@ -11,6 +11,7 @@ const NOON: &str = "2026-06-21T12:00Z";
 const DARK: &str = "2026-08-13T00:00Z";
 
 fn noises() -> &'static Noises {
+    // lint: allow(test-static-write) one constant value whoever fills it first
     static NOISES: OnceLock<Noises> = OnceLock::new();
     NOISES.get_or_init(Noises::new)
 }
