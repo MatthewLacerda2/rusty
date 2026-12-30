@@ -49,14 +49,22 @@ fn the_air_under_the_ground_and_far_from_any_surface_is_dropped() {
     assert!(s.spaces[over].open);
 }
 
+/// Bare ground this wide, walled 5 m high at the level's very edge.
+fn yard(wide: f32) -> Vec<Solid> {
+    let last = wide - 1.0;
+    vec![
+        block([0.0, -0.5, 0.0], [wide, 0.0, wide]),
+        block([0.0, 0.0, 0.0], [wide, 5.0, 1.0]),
+        block([0.0, 0.0, last], [wide, 5.0, wide]),
+        block([0.0, 0.0, 0.0], [1.0, 5.0, wide]),
+        block([last, 0.0, 0.0], [wide, 5.0, wide]),
+    ]
+}
+
 #[test]
-fn a_yard_is_open_air_and_so_are_its_corners() {
-    let s = find(&[
-        block([0.0, -0.5, 0.0], [60.0, 0.0, 60.0]),
-        block([0.0, 0.0, 0.0], [60.0, 5.0, 1.0]),
-        block([0.0, 0.0, 59.0], [60.0, 5.0, 60.0]),
-        block([0.0, 0.0, 0.0], [1.0, 5.0, 60.0]),
-        block([59.0, 0.0, 0.0], [60.0, 5.0, 60.0]),
-    ]);
-    assert_eq!(walled(&s), [], "a corner is no space");
+fn a_small_yard_is_a_space_and_a_wide_one_open_air_corners_too() {
+    let small = walled(&find(&yard(14.0)));
+    assert_eq!(small.len(), 1, "{small:?}");
+    assert!((small[0].volume - 12.0 * 12.0 * 5.0).abs() < 60.0);
+    assert_eq!(walled(&find(&yard(60.0))), [], "a corner is no space");
 }

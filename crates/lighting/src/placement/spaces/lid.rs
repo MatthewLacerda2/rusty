@@ -3,6 +3,8 @@ use super::{NEAR, WIDE};
 
 /// Tiles across `WIDE`.
 const TILES: f32 = 16.0;
+/// Tiles past the level, so a wall at its edge walls.
+const EDGE: usize = 2 * TILES as usize + 2;
 
 /// Per column, the cell under which its air is walled at the sides or roofed, and the one
 /// under which a surface may be near.
@@ -10,31 +12,47 @@ pub(super) fn over(columns: &Columns) -> (Vec<u32>, Vec<u32>) {
     let ([nx, _, nz], cell) = (columns.frame.dims, columns.frame.cell);
     let side = (WIDE / TILES / cell).round().max(1.0) as usize;
     let top = |c: usize| columns.runs(c).last().map_or(0, |r| r.1 + 1);
-    let mut tops = Tiles::of([nx.div_ceil(side), nz.div_ceil(side)]);
+    let mut tops = Tiles::of([nx, nz].map(|n| n.div_ceil(side) + 2 * EDGE));
     for z in 0..nz {
         for x in 0..nx {
-            let t = &mut tops.of[z / side * tops.size[0] + x / side];
+            let t = &mut tops.of[(z / side + EDGE) * tops.size[0] + x / side + EDGE];
             *t = (*t).max(top(z * nx + x));
         }
     }
     let across = side as f32 * cell;
-    // What no disc of that radius fits between is walled.
-    let walled = tops
-        .spread(WIDE / across, u32::max)
-        .spread(WIDE / across, u32::min);
-    // A tile a wall runs through takes its neighbour's.
-    let walled = walled.spread(2.5, u32::min);
+    // Walled is what no disc of that radius fits between; a tile's slack, for turned walls.
+    let filled = tops.spread(WIDE / across, u32::max);
+    let walled = filled.spread(WIDE / across + 1.0, u32::min);
     let near = tops.spread(NEAR / across + 1.0, u32::max);
     let up = (NEAR / cell).ceil() as u32;
     let mut out = (Vec::with_capacity(nx * nz), Vec::with_capacity(nx * nz));
     for z in 0..nz {
         for x in 0..nx {
-            let t = z / side * tops.size[0] + x / side;
-            out.0.push(walled.of[t].max(top(z * nx + x)));
+            let t = (z / side + EDGE) * tops.size[0] + x / side + EDGE;
+            let middle = [x, z].map(|v| (v as f32 + 0.5) / side as f32 + EDGE as f32);
+            let lid = beside(&walled, &tops, t, middle);
+            out.0.push(lid.max(top(z * nx + x)));
             out.1.push(near.of[t] + up);
         }
     }
     out
+}
+
+/// The lid over a column, from its own side of a wall its tile holds.
+fn beside(walled: &Tiles, tops: &Tiles, tile: usize, at: [f32; 2]) -> u32 {
+    let stands = |t: usize| tops.of[t] >= walled.of[t];
+    if !stands(tile) {
+        return walled.of[tile];
+    }
+    let w = walled.size[0];
+    let far = |t: usize| {
+        let [dx, dz] = [t % w, t / w].map(|v| v as f32 + 0.5);
+        (dx - at[0]).powi(2) + (dz - at[1]).powi(2)
+    };
+    let near = (0..9).map(|k| tile + k / 3 * w + k % 3 - w - 1);
+    (near.filter(|&t| !stands(t)))
+        .min_by(|&a, &b| far(a).total_cmp(&far(b)))
+        .map_or(walled.of[tile], |t| walled.of[t])
 }
 
 struct Tiles {

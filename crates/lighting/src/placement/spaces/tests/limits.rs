@@ -55,7 +55,7 @@ fn a_level_too_large_for_its_cell_is_gridded_coarser() {
 fn a_mast_and_a_long_road_cost_no_more_than_their_air() {
     let mast = [
         block([0.0, 0.0, 0.0], [90.0, 1.0, 90.0]),
-        block([0.0, 0.0, 0.0], [1.0, 1.0e6, 1.0]),
+        block([0.0, 0.0, 0.0], [1.0, 1.0e9, 1.0]),
     ];
     let mast = Spaces::capped(&mast, CELL, 5_000_000).expect("a mast");
     assert!(mast.cell() > CELL && mast.label.len() <= 5_000_000);
