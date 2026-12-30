@@ -11,6 +11,7 @@ mod skylight;
 mod transmittance;
 
 use glam::{DVec3, Vec3};
+use rusty_core::color::luminance;
 
 pub use disc::{toward, Disc, Patch};
 pub use dome::Dome;
@@ -25,7 +26,7 @@ use transmittance::Transmittance;
 pub const SUN_INTENSITY: f64 = 1.5;
 
 /// Radians, for the moon too.
-const DISC_RADIUS: f64 = 0.004_652;
+pub(super) const DISC_RADIUS: f64 = 0.004_652;
 
 pub struct Air {
     tables: Tables,
@@ -60,8 +61,7 @@ impl Air {
         }
     }
 
-    /// `light` points at the sun or moon, above the horizon or below; `strength` is 1 for the
-    /// sun and [`crate::sky::Moon::strength`] for the moon.
+    /// `light` points at the sun or moon; `strength` is over the sun's.
     pub fn dome(&self, light: DVec3, strength: f64) -> Dome {
         Dome::new(self, light.normalize_or(DVec3::Y), strength)
     }
@@ -70,9 +70,36 @@ impl Air {
         Disc::new(self, light.normalize_or(DVec3::Y), strength)
     }
 
+    /// By a height in radians.
+    pub fn through(&self, height: f64) -> DVec3 {
+        if height < -self.dip() {
+            return DVec3::ZERO;
+        }
+        self.tables.transmittance.toward(self.eye, height.sin())
+    }
+
     /// The horizon's depth under level, in radians.
     pub fn dip(&self) -> f64 {
         dip(self.eye)
+    }
+
+    /// Its and its sky's luminance at sea level.
+    pub fn on_level_ground(&self, light: DVec3, strength: f64) -> f64 {
+        let up = light.normalize_or(DVec3::NEG_Y).y;
+        let given = self.shown(up.asin()) * up.max(0.0) + self.skylight.at(up);
+        f64::from(luminance((given * strength * SUN_INTENSITY).as_vec3()))
+    }
+
+    pub fn dusk_band(&self, light: DVec3) -> f64 {
+        let light = light.normalize_or(DVec3::NEG_Y);
+        let level = (1.0 - light.y * light.y).max(0.0).sqrt();
+        let glance = |over: f64| {
+            let up = over.to_radians() - self.dip();
+            let [rayleigh, mie, even] = self.tables.gather(self.eye, light.y, up, 0.0, None);
+            let cosine = up.sin() * light.y + up.cos() * level;
+            (ray::once(rayleigh, mie, cosine) + even).max_element()
+        };
+        [0.1, 1.0, 2.0].map(glance).into_iter().fold(0.0, f64::max) * SUN_INTENSITY
     }
 
     pub fn ground_light(&self, light: DVec3, strength: f64) -> GroundLight {

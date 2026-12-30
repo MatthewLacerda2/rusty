@@ -87,7 +87,7 @@ fn sum(u: f32, v: f32, base: [f32; 2], oct: Octaves, seed: u64, shape: impl Fn(f
     total / norm
 }
 
-pub(super) fn signed_fbm(u: f32, v: f32, period: f32, octaves: u32, seed: u64) -> f32 {
+pub fn signed_fbm(u: f32, v: f32, period: f32, octaves: u32, seed: u64) -> f32 {
     sum(
         u,
         v,

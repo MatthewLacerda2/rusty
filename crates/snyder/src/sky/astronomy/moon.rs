@@ -8,11 +8,15 @@ pub struct Moon {
     pub direction: DVec3,
     /// How much of its disc the sun lights: 0 is a new moon, 1 a full one.
     pub illuminated: f64,
-    /// From the disc's middle to the middle of its lit edge, a unit vector at right angles to
-    /// `direction`.
+    /// A unit vector across the disc, from its middle to that of its lit edge.
     pub lit_side: DVec3,
     /// Its light over the sun's, above the air.
     pub strength: f64,
+}
+
+/// Over the sun.
+pub fn of_magnitude(magnitude: f64) -> f64 {
+    10.0_f64.powf(-0.4 * (magnitude + 26.74))
 }
 
 /// Meeus 47.A's largest terms: multiples of D, M, M' and F; then 1e-6° of longitude and metres
@@ -116,8 +120,17 @@ pub(super) fn geocentric(frame: &Frame) -> DVec3 {
     frame.ecliptic * toward * (385_000.56 + distance / 1000.0)
 }
 
+impl Moon {
+    /// A mean one's strength.
+    pub fn full() -> f64 {
+        strength(0.0, MEAN_KM)
+    }
+}
+
+const MEAN_KM: f64 = 384_400.0;
+
 /// Allen's magnitude by phase angle, in degrees.
 fn strength(phase: f64, distance_km: f64) -> f64 {
     let magnitude = -12.73 + 0.026 * phase + 4e-9 * phase.powi(4);
-    10.0_f64.powf(-0.4 * (magnitude + 26.74)) * (384_400.0 / distance_km).powi(2)
+    of_magnitude(magnitude) * (MEAN_KM / distance_km).powi(2)
 }
