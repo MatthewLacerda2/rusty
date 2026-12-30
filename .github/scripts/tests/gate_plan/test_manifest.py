@@ -64,7 +64,8 @@ class Everything(unittest.TestCase):
             "a member added": runs(RENDER, None, TEXT),
             "a member removed": runs(RENDER, TEXT, None),
             "not TOML": runs(RENDER, TEXT, TEXT + "["),
-            "not a manifest's shape": runs(RENDER, TEXT, "features = 3\n"),
+            "not a manifest's shape": edited("editor = [", "editor = 3 #["),
+            "a new dependency of its own source": edited("[dependencies]\n", '[dependencies]\nx = { path = "x" }\n'),
             "no member's": runs("tools/lint/Cargo.toml", "", ""),
         }.items():
             with self.subTest(name):
