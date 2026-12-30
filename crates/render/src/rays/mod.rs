@@ -243,8 +243,8 @@ impl Renderer {
         fresh.rebuild(rs, scene, (&resident, ahead), &mut Rebuilt::default());
         let kept = &rs.rays;
         let same = |(h, new): (_, &Kept)| {
-            let old = kept.meshes.get(h).map(|k| (k.revision, k.extent));
-            old == Some((new.revision, new.extent))
+            let old = kept.meshes.get(h).map(|k| (k.revision, &k.extent));
+            old == Some((new.revision, &new.extent))
         };
         match kept.placed == fresh.placed && fresh.meshes.iter().all(same) {
             true => Ok(()),
