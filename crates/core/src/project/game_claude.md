@@ -15,7 +15,7 @@ session.
 
 **Start a wall, floor or ground from the engine's material library**
 (`engine/textures/library/`, listed by `Texture.Ops()`): set its `wear`, `tint` and
-`seed`, and its tile size as `world_size` (but `uv_mapping = "UV0"` and no
+`seed`, and its `tile_m` as `world_size` (but `uv_mapping = "UV0"` and no
 `world_size` when it reads a model's baked mesh maps). Write a new graph only when no
 library material is near.
 
