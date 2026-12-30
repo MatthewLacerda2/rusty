@@ -92,6 +92,9 @@ impl Row<'_> {
     /// Linear, in the unit of [`Dome::radiance`], of which a cloud leaves `left`.
     pub fn at(&self, x: u32, view: DVec3, patch: &Patch, left: f32) -> Vec3 {
         let mut light = self.night.air(view, left);
+        if left <= 0.0 {
+            return light;
+        }
         if let Some((milky_way, through)) = self.milky_way {
             light += (milky_way.radiance(view) * through).as_vec3() * left;
         }

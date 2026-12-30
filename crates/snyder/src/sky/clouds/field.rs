@@ -68,7 +68,7 @@ impl<'a> Field<'a> {
     }
 
     /// The same all the way up; none where no cloud is near.
-    #[inline]
+    #[inline(always)]
     pub fn hills(&self, at: Vec3) -> Option<Hill> {
         let room = self.bias - self.kind.taper * at.y + NEAR + self.kind.lumpy;
         if room + 1.0 + LARGE <= 0.0 {
@@ -92,7 +92,7 @@ impl<'a> Field<'a> {
     }
 
     /// About 0 to 1. `at.y` is the share of the way up. `fine` frays its edge.
-    #[inline]
+    #[inline(always)]
     pub fn density(&self, at: Vec3, hill: Hill, fine: bool) -> f32 {
         let y = at.y;
         if !(0.0..=1.0).contains(&y) {

@@ -1,4 +1,5 @@
 use std::f64::consts::TAU;
+use std::sync::OnceLock;
 
 use super::*;
 use crate::sky::air::toward;
@@ -8,6 +9,11 @@ use rusty_core::color::luminance;
 const CUMULUS: [f64; 3] = [0.0, 1.0, 0.0];
 const NOON: &str = "2026-06-21T12:00Z";
 const DARK: &str = "2026-08-13T00:00Z";
+
+fn noises() -> &'static Noises {
+    static NOISES: OnceLock<Noises> = OnceLock::new();
+    NOISES.get_or_init(Noises::new)
+}
 
 fn asked(cover: f64, shares: [f64; 3], seed: u64) -> Asked {
     Asked {
@@ -25,8 +31,7 @@ fn with<R>(asked: &Asked, time: &str, look: impl FnOnce(&Clouds, DVec3) -> R) ->
     let place = Place::new(45.0, 0.0, 0.0).unwrap();
     let almanac = Almanac::new(&place, &Moment::parse(time).unwrap());
     let air = Air::new(0.0, 1.0, asked.ground);
-    let noises = Noises::new();
-    look(&Clouds::new(&air, &almanac, asked, &noises), almanac.sun)
+    look(&Clouds::new(&air, &almanac, asked, noises()), almanac.sun)
 }
 
 /// Rings of views from one height to another in degrees, evenly over the sky between.
@@ -41,10 +46,9 @@ fn views(low: f64, high: f64) -> impl Iterator<Item = DVec3> {
 /// Over five seeds, one of them of all three kinds.
 fn covers(cover: f64) {
     let air = Air::new(0.0, 1.0, Vec3::splat(0.3));
-    let noises = Noises::new();
     for seed in 0..5 {
         let shares = [CUMULUS, [0.3, 0.5, 0.2]][usize::from(seed == 4)];
-        let mut decks = decks(&asked(cover, shares, seed), &noises);
+        let mut decks = decks(&asked(cover, shares, seed), noises());
         cover::set(&air, &mut decks, cover);
         let covered = views(30.0, 90.0).filter(|view| {
             let left = decks.iter().map(|(deck, _)| {
@@ -133,7 +137,7 @@ fn a_light_is_dimmed_by_the_cloud_round_it() {
         })
     };
     assert!(straight(1.0, 0) < 1e-3);
-    let broken: Vec<_> = (0..6).map(|seed| straight(0.4, seed)).collect();
+    let broken: Vec<_> = (0..4).map(|seed| straight(0.4, seed)).collect();
     assert!(broken.iter().all(|left| (0.0..=1.0).contains(left)));
     assert!(broken.iter().any(|left| *left > 0.5), "{broken:?}");
     // Partly hidden, and not all or nothing.

@@ -92,6 +92,7 @@ impl Lit<'_> {
 
 /// Mostly forward, a cloud's bright rim at the sun, and a little back.
 fn phase(cosine: f64) -> f64 {
-    let lobe = |g: f64| (1.0 - g * g) / (4.0 * PI * (1.0 + g * g - 2.0 * g * cosine).powf(1.5));
+    let lobe =
+        |g: f64| (1.0 - g * g) / (4.0 * PI * (1.0 + g * g - 2.0 * g * cosine).sqrt().powi(3));
     0.75 * lobe(0.8) + 0.25 * lobe(-0.25)
 }

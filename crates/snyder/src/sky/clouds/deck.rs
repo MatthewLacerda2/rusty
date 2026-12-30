@@ -55,7 +55,7 @@ impl Marched {
 
 const OPAQUE: f32 = 0.006;
 /// A step that shows less is as lit as the one before it.
-const FAINT: f32 = 0.03;
+const FAINT: f32 = 0.06;
 /// Over the shell's thickness.
 const LIGHT_STEPS: [f32; 4] = [0.04, 0.12, 0.26, 0.54];
 
@@ -79,11 +79,13 @@ impl<'a> Deck<'a> {
     }
 
     /// At the same heights whatever the view, or a thin cloud shows rungs.
+    #[inline(always)]
     pub fn step(&self, ray: &Ray, distance: f32) -> f32 {
         let up = ray.view.y.max(0.6);
         (self.step / up).max(distance * 0.004)
     }
 
+    #[inline(always)]
     pub fn at(&self, ray: &Ray, distance: f32) -> Vec3 {
         let drop = distance * distance * ray.level.length_squared() / (2.0 * EARTH_KM);
         let height = distance * ray.view.y + drop;
@@ -133,6 +135,7 @@ impl<'a> Deck<'a> {
         seen.settled(ray.span)
     }
 
+    #[inline(always)]
     fn sunward(&self, from: Vec3, light: Vec3) -> f32 {
         let toward = Vec3::new(
             light.x * self.field.thick,

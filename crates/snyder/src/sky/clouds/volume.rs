@@ -19,6 +19,7 @@ const OCTAVES: [(i32, f32); 3] = [(4, 0.6), (8, 0.27), (16, 0.13)];
 
 impl Billows {
     pub fn new() -> Self {
+        let scattered = OCTAVES.map(|(cells, _)| Scattered::new(cells));
         let mut texels = vec![[0.0; 4]; SIDE * SIDE * SIDE / 4];
         for_each_row(&mut texels, SIDE / 4, |row, out| {
             for (x, value) in out.iter_mut().flatten().enumerate() {
@@ -27,7 +28,7 @@ impl Billows {
                 let sum = octaves.map(|(i, &(cells, weight))| {
                     // Moved, so no octave has its lattice on another's.
                     let at = at / SIDE as f32 + 0.37 * i as f32;
-                    -nearest(at * cells as f32, cells) * weight
+                    -scattered[i].nearest(at * cells as f32) * weight
                 });
                 *value = sum.sum();
             }
@@ -36,7 +37,7 @@ impl Billows {
     }
 
     /// `at` in tiles.
-    #[inline]
+    #[inline(always)]
     pub fn read(&self, at: Vec3) -> f32 {
         let at = at * SIDE as f32;
         let low = at.floor();
@@ -63,7 +64,7 @@ impl Hills {
     }
 
     /// `at` in tiles.
-    #[inline]
+    #[inline(always)]
     pub fn read(&self, at: Vec2) -> f32 {
         let at = at * WIDE as f32;
         let low = at.floor();
@@ -75,7 +76,7 @@ impl Hills {
     }
 }
 
-#[inline]
+#[inline(always)]
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
@@ -92,22 +93,35 @@ fn spread<const N: usize>(texels: Vec<Rgba>) -> Box<[f32; N]> {
     values
 }
 
-fn hashed(cell: IVec3, cells: i32, salt: i64) -> f32 {
-    let [x, y, z] = cell
-        .rem_euclid(IVec3::splat(cells))
-        .to_array()
-        .map(i64::from);
-    unit2(x + 64 * salt, y, z as u64, cells as u64)
+/// Points scattered one to a cell of a tile.
+struct Scattered {
+    cells: i32,
+    points: Vec<Vec3>,
 }
 
-/// The distance to the nearest of the points scattered one to a cell.
-fn nearest(at: Vec3, cells: i32) -> f32 {
-    let base = at.floor().as_ivec3();
-    let mut least = f32::MAX;
-    for i in 0..27 {
-        let cell = base + IVec3::new(i % 3, i / 3 % 3, i / 9) - 1;
-        let point = Vec3::from_array([0, 1, 2].map(|salt| hashed(cell, cells, salt)));
-        least = least.min((cell.as_vec3() + point).distance_squared(at));
+impl Scattered {
+    fn new(cells: i32) -> Self {
+        let points = (0..cells.pow(3)).map(|i| {
+            let [x, y, z] = [i % cells, i / cells % cells, i / (cells * cells)].map(i64::from);
+            let place = [0, 1, 2].map(|axis| unit2(x + 64 * axis, y, z as u64, cells as u64));
+            Vec3::from_array(place)
+        });
+        Self {
+            cells,
+            points: points.collect(),
+        }
     }
-    least.sqrt()
+
+    /// The distance to the nearest.
+    fn nearest(&self, at: Vec3) -> f32 {
+        let base = at.floor().as_ivec3();
+        let mut least = f32::MAX;
+        for i in 0..27 {
+            let cell = base + IVec3::new(i % 3, i / 3 % 3, i / 9) - 1;
+            let [x, y, z] = cell.rem_euclid(IVec3::splat(self.cells)).to_array();
+            let point = self.points[((z * self.cells + y) * self.cells + x) as usize];
+            least = least.min((cell.as_vec3() + point).distance_squared(at));
+        }
+        least.sqrt()
+    }
 }

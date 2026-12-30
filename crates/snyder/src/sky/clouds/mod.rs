@@ -158,7 +158,7 @@ impl<'a> Clouds<'a> {
 
 /// Each with its share, the lowest first.
 fn decks<'a>(asked: &Asked, noises: &'a Noises) -> Vec<(Deck<'a>, f64)> {
-    let steps = (asked.rows as f32 / 64.0).clamp(32.0, 40.0);
+    let steps = (asked.rows as f32 / 64.0).clamp(24.0, 32.0);
     let kinds = KINDS.iter().zip(asked.shares);
     let kinds = kinds.filter(|(_, share)| *share > 0.0);
     let deck = |kind| Deck::new(kind, noises, (asked.darkness, asked.seed), steps);

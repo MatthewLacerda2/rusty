@@ -75,6 +75,7 @@ impl<'a> Walk<'a> {
 impl Iterator for Walk<'_> {
     type Item = Step;
 
+    #[inline(always)]
     fn next(&mut self) -> Option<Step> {
         while self.at < self.ray.span[1] {
             let length = self.deck.step(self.ray, self.at) * self.grown.unwrap_or(1.0);
