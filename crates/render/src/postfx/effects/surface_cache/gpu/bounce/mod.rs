@@ -8,6 +8,7 @@ mod glows;
 mod lamps;
 mod listed;
 mod made;
+mod rejected;
 mod sought;
 mod white;
 
