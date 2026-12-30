@@ -25,7 +25,7 @@ pub struct Mix {
     pub cirrus: f64,
 }
 
-/// By hand, to keep `Name`'s error: `variant_case::decode` reads.
+/// By hand, to keep `Name`'s error for `variant_case::decode`.
 impl<'de> Deserialize<'de> for CloudType {
     fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
         let given = Value::deserialize(from)?;
