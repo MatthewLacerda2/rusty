@@ -95,6 +95,7 @@ exclude_re = [
   '^crates/snyder/src/catalog/vector/scatter\.rs:\d+:\d+: replace (always|amount|scale) -> ',
   '^crates/snyder/src/catalog/vector/tile\.rs:\d+:\d+: replace (always|square) -> ',
   '^crates/snyder/src/recipe/param\.rs:\d+:\d+: replace (one) -> ',
+  '^crates/snyder/src/sky/panorama/lights\.rs:\d+:\d+: replace (true_to_scale) -> ',
   '^crates/zimmer/src/patch/fm\.rs:\d+:\d+: replace (one) -> ',
   '^crates/zimmer/src/patch/fx\.rs:\d+:\d+: replace (attack_default|gentle_q|release_default|voices_default) -> ',
   '^crates/zimmer/src/patch/layer\.rs:\d+:\d+: replace (unity) -> ',
