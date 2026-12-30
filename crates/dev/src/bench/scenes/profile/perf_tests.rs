@@ -118,3 +118,23 @@ fn an_event_the_recording_lacks_says_why_and_one_it_holds_does_not() {
         Some("perf recorded no cache-misses:u")
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_refused_event_is_left_out_and_the_others_are_still_recorded() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = rusty_test_support::temp::dir().join(format!("fakeperf_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let fake = dir.join("perf");
+    let script = "#!/bin/sh\ncase \"$3\" in *cache-misses*)\n\
+                  echo 'The cache-misses:u event is not supported.' >&2; exit 1;; esac\n\
+                  exec sleep 30\n";
+    // lint: allow(asset-write) a stand-in `perf` for this test
+    std::fs::write(&fake, script).unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut r = start(&fake, &dir.join("perf.data")).unwrap();
+    let _ = r.child.kill();
+    let _ = r.child.wait();
+    assert_eq!(r.asked, ["cycles:u", INSTRUCTIONS]);
+    assert!(r.refused[0].1.contains("cache-misses"));
+}
