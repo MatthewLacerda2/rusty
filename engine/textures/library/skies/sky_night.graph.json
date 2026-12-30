@@ -54,7 +54,7 @@
     {"id": "seas", "op": "auto_levels", "inputs": ["seas_raw"]},
     {"id": "seas_s", "op": "sample_at", "inputs": ["seas", "moon_uv"]},
     {"id": "moon_shade", "op": "expression", "expr": "(0.62 + 0.38 * sqrt(max(1 - a.r*a.r - a.g*a.g, 0))) * (1 - 0.42 * smoothstep(0.42, 0.75, b))", "inputs": ["moon_xy", "seas_s"]},
-    {"id": "f_moon", "op": "expression", "expr": "(1 - smoothstep(0.83, 1.17, sqrt(a.r*a.r + a.g*a.g))) * step(0, b)", "inputs": ["moon_xy", "mu"]},
+    {"id": "f_moon", "op": "expression", "expr": "(1 - smoothstep(0.83, 1.17, sqrt(a.r*a.r + a.g*a.g))) * step(0, b) * (1 - smoothstep(-0.004, 0.012, -c.g))", "inputs": ["moon_xy", "mu", "dir"]},
     {"id": "c_halo", "op": "constant", "color": "#56688f"},
     {"id": "f_halo", "op": "expression", "expr": "0.3 * pow(max(a, 0), 40) + 0.55 * pow(max(a, 0), 900)", "inputs": ["mu"]},
     {"id": "sky_halo", "op": "mix", "mode": "mix", "inputs": ["sky_stars", "c_halo", "f_halo"]},

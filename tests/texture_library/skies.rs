@@ -108,3 +108,16 @@ fn the_sun_or_moon_is_drawn_where_the_light_comes_from() {
         );
     }
 }
+
+#[test]
+fn a_moon_below_the_horizon_is_not_drawn_on_the_ground() {
+    let night = skies()
+        .into_iter()
+        .find(|p| p.contains("night"))
+        .expect("a night sky");
+    let params = json!({ "moon_height": -2.0, "cloud_cover": 0.0 });
+    let sky = bake_at(&night, params, 0, 1024);
+    let ground = &sky.pixels()[1024 * 259..];
+    let brightest = ground.iter().map(|p| p[1]).fold(0.0_f32, f32::max);
+    assert!(brightest < 0.5, "{brightest} on the ground");
+}

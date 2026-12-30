@@ -69,7 +69,7 @@ encoded and not dithered, whatever the slot. The slot's channel packing still ap
 alpha is dropped. A texel that is not a number or is negative is written 0, and one above
 65504 is written 65504, as the import cleans it ([`Assets`](Assets.md), *HDR images*).
 `.hdr` keeps eight bits against a texel's largest channel; `.exr` keeps 32-bit floats.
-`Texture.Bake` and `BakeMeshMaps` take such a path; `BakeSet` and `Preview` write PNGs.
+`Texture.Bake` takes such a path; `BakeSet`, `BakeMeshMaps` and `Preview` write PNGs.
 
 `orm` is only another name for the glTF metallic-roughness packing, not an
 occlusion-roughness-metallic map: nothing is written to R, so bake occlusion as its
