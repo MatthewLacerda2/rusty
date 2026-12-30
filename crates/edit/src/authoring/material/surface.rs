@@ -18,7 +18,7 @@ pub(super) fn choice<T: Default>(value: SurfaceValue, parse: fn(&str) -> Option<
     }
 }
 
-fn boolean(value: SurfaceValue) -> bool {
+pub(super) fn boolean(value: SurfaceValue) -> bool {
     matches!(value, SurfaceValue::Bool(true))
 }
 

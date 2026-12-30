@@ -31,7 +31,7 @@ fn every_fault_is_named_at_once_with_its_key() {
                 "units": ["brick_w", "wear"], "fit": true, "variants": 0,
                 "colors": ["red"], "params": {{ "tile_m": 2, "brick_w_m": -1, "age": 1 }} }},
             "road": {{ "graph": "engine/textures/library/asphalt.graph.json",
-                "colors": ["#112233"], "units": ["stone_m"] }}
+                "colors": ["#112233"], "units": ["stone_m"], "marks": "sky" }}
         }} }}"##
     );
     let err = refused("faults", &text);
@@ -56,6 +56,7 @@ fn every_fault_is_named_at_once_with_its_key() {
         "surfaces.brick.params.age: ",
         "surfaces.road.colors: ",
         "surfaces.road.units: ",
+        "surfaces.road.marks: is wall, ground, metal or none",
     ] {
         assert!(err.contains(&format!("\n  {key}")), "{key} in {err}");
     }

@@ -1,5 +1,6 @@
 //! A part's recipe: real sizes never stretch, its width decides which of them it has.
 
+use rusty_components::DetailLayer;
 use rusty_core::project::ContentRoots;
 use rusty_scene::MaterialAsset;
 use rusty_snyder::graph::ParamType;
@@ -10,6 +11,7 @@ use super::class::Class;
 use super::faces::Strip;
 use super::file::{Faults, Look, Row, Style, Variants};
 use super::key::{self, Variant};
+use super::marks::{self, Marks};
 use crate::authoring::material::load_recipe;
 
 const MAPS: [&str; 5] = ["base_color", "normal", "roughness", "metallic", "occlusion"];
@@ -29,6 +31,7 @@ pub(super) struct Made {
     /// The key its map files are named by.
     pub maps: String,
     pub asset: MaterialAsset,
+    pub marks: Option<(Marks, DetailLayer)>,
 }
 
 /// A unit laid across a floor, in tenths of a millimetre, at a size the graph takes.
@@ -146,7 +149,13 @@ pub(super) fn make(style: &Style, surface: &str, row: &Row, part: &Part) -> Resu
         maps_recipe: Some(recipe),
         ..MaterialAsset::default()
     };
-    Ok(Made { key, maps, asset })
+    let marks = marks::layer(style, row, class, tile);
+    Ok(Made {
+        key,
+        maps,
+        asset,
+        marks,
+    })
 }
 
 fn metres(m: f64) -> f64 {
@@ -171,9 +180,19 @@ fn instance(
             outputs.insert(map.into(), json!(format!("m.{map}")));
         }
     }
+    graph_recipe(&row.path, params, size, seed, outputs)
+}
+
+pub(super) fn graph_recipe(
+    path: &str,
+    params: Map<String, Value>,
+    size: u32,
+    seed: u32,
+    outputs: Map<String, Value>,
+) -> Result<TextureRecipe, String> {
     let doc = json!({
         "resolution": size,
-        "nodes": [{ "id": "m", "op": "graph", "path": row.path, "params": params, "seed": seed }],
+        "nodes": [{ "id": "m", "op": "graph", "path": path, "params": params, "seed": seed }],
         "outputs": outputs,
     });
     serde_json::from_value(doc).map_err(|e| e.to_string())

@@ -165,10 +165,11 @@ fn every_map_key_a_slot_fills_is_the_field_of_that_name() {
             let field = map_field(&mut m, name).unwrap_or_else(|| panic!("{slot:?}: {name}"));
             *field = Some("x.png".into());
             let json = serde_json::to_value(&m).unwrap();
-            assert_eq!(
-                json[name], "x.png",
-                "{slot:?}: {name} is the field it writes"
-            );
+            let at = match name {
+                "detail_map" => &json["detail"]["map"],
+                _ => &json[name],
+            };
+            assert_eq!(*at, "x.png", "{slot:?}: {name} is the field it writes");
         }
     }
 }

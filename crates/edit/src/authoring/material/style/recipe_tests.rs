@@ -106,12 +106,18 @@ fn a_key_names_one_material_and_its_maps_one_recipe() {
             for step in 1..100 {
                 let width = step as f32 * 0.05;
                 for part in [part(width, 1), walk(width, 0.0), walk(width, 0.7)] {
-                    let Made { key, maps, asset } = made(&style, surface, part);
+                    let Made {
+                        key,
+                        maps,
+                        asset,
+                        marks,
+                    } = made(&style, surface, part);
                     let recipe = asset.maps_recipe.clone();
                     let named = recipes.entry(maps).or_insert_with(|| recipe.clone());
                     assert_eq!(*named, recipe, "{key} at {width} m");
-                    let named = assets.entry(key.clone()).or_insert_with(|| asset.clone());
-                    assert_eq!(*named, asset, "{key} at {width} m");
+                    let look = (asset, marks);
+                    let named = assets.entry(key.clone()).or_insert_with(|| look.clone());
+                    assert_eq!(*named, look, "{key} at {width} m");
                 }
             }
         }

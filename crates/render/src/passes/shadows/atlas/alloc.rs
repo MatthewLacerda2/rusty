@@ -35,6 +35,32 @@ impl CellGrid {
         Some(cell_origin(start))
     }
 
+    /// `count` tiles, all or none, from the end [`Self::place`] fills last.
+    pub(super) fn place_last(&mut self, size: u32, count: u32) -> Option<Vec<[u32; 2]>> {
+        let run = cells(size);
+        let free = |i: &u32| (*i..*i + run).all(|c| !self.used[c as usize]);
+        let starts: Vec<u32> = (0..self.cells())
+            .step_by(run as usize)
+            .rev()
+            .filter(free)
+            .take(count as usize)
+            .collect();
+        if starts.len() < count as usize {
+            return None;
+        }
+        starts.iter().for_each(|&i| self.mark(i, run, true));
+        Some(starts.into_iter().map(cell_origin).collect())
+    }
+
+    pub(super) fn is_free(&self, origin: [u32; 2], size: u32) -> bool {
+        let start = cell_index(origin);
+        (start..start + cells(size)).all(|c| !self.used[c as usize])
+    }
+
+    pub(super) fn take(&mut self, origin: [u32; 2], size: u32) {
+        self.mark(cell_index(origin), cells(size), true);
+    }
+
     pub(super) fn free(&mut self, origin: [u32; 2], size: u32) {
         let run = cells(size);
         let start = cell_index(origin);
@@ -45,7 +71,6 @@ impl CellGrid {
         self.mark(start, run, false);
     }
 
-    #[cfg(test)]
     pub(super) fn free_cells(&self) -> u32 {
         self.used.iter().filter(|u| !**u).count() as u32
     }

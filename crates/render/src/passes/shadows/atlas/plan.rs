@@ -45,6 +45,26 @@ pub(crate) struct AtlasPlan {
 }
 
 impl AtlasPlan {
+    pub(super) fn add(
+        &mut self,
+        (light, l): (usize, &LocalLight),
+        origins: &[[u32; 2]],
+        size: u32,
+    ) {
+        self.shadows.push((light, self.tiles.len() as u32));
+        let texel = texel_at_one_metre(l, size);
+        for (view_proj, &origin) in light_views(l).into_iter().zip(origins) {
+            self.tiles.push(Tile {
+                view_proj,
+                origin,
+                size,
+                texel,
+                light: Vec3::from(l.position),
+                statics: true,
+            });
+        }
+    }
+
     pub(crate) fn texels(&self) -> u64 {
         self.tiles.iter().map(|t| u64::from(t.size).pow(2)).sum()
     }
@@ -69,14 +89,18 @@ pub(crate) fn plan(frame: &Frame) -> AtlasPlan {
 
 pub(super) fn candidates(frame: &Frame) -> Vec<Candidate> {
     let frustum = Frustum::from_view_proj(frame.view_proj);
+    ranked(frame, |light| {
+        let (center, r) = light.sphere();
+        frustum.intersects_aabb(center - Vec3::splat(r), center + Vec3::splat(r))
+    })
+}
+
+pub(super) fn ranked(frame: &Frame, seen: impl Fn(&LocalLight) -> bool) -> Vec<Candidate> {
     let mut candidates: Vec<Candidate> = (frame.lights)
         .iter()
         .enumerate()
         .filter(|(_, (light, casts))| *casts && light.range > 0.0 && light.intensity > 0.0)
-        .filter(|(_, (light, _))| {
-            let (center, r) = light.sphere();
-            frustum.intersects_aabb(center - Vec3::splat(r), center + Vec3::splat(r))
-        })
+        .filter(|(_, (light, _))| seen(light))
         .filter(|(_, (light, _))| frame.distance(light) < frame.reach.draws)
         .map(|(i, (light, _))| candidate(i, light, frame.eye))
         .collect();

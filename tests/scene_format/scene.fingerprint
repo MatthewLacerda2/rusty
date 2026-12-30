@@ -1089,6 +1089,7 @@ scene.materials{}.detail.mask: string
 scene.materials{}.detail.normal_scale: f32
 scene.materials{}.detail.offset: tuple(2)
 scene.materials{}.detail.offset[]: f32
+scene.materials{}.detail.shift_per_object: bool
 scene.materials{}.detail.smoothness_scale: f32
 scene.materials{}.detail.tiling: tuple(2)
 scene.materials{}.detail.tiling[]: f32

@@ -7,7 +7,8 @@
 
 #define_import_path forward::detail
 
-#import forward::bindings::{material, s_detail, s_detail_mask, t_detail, t_detail_mask}
+#import forward::bake_bits
+#import forward::bindings::{material, objects, s_detail, s_detail_mask, t_detail, t_detail_mask}
 #import forward::mapping::{MapCoords, Mapping, coords_with, displaced, lookup, lookup_uv, sample, whiteout}
 
 const UV0: u32 = 0u;
@@ -20,11 +21,14 @@ struct Detailed {
 };
 
 // Takes derivatives (`coords_with`). Under UV0 it tiles the main maps' tiled UV (HDRP's *Link
-// Details with Base*); a world mapping projects at `detail_world_scale`.
-fn coords(main: MapCoords, position: vec3<f32>, normal: vec3<f32>) -> MapCoords {
+// Details with Base*); a world mapping projects at `detail_world_scale`. `object` is its slot.
+fn coords(main: MapCoords, object: u32, position: vec3<f32>, normal: vec3<f32>) -> MapCoords {
     let m = material();
     let terms = Mapping(m.detail_st, m.uv_mapping, m.detail_world_scale, m.blend_sharpness, 0u);
     var c = coords_with(terms, main.uv, position, normal);
+    if (m.detail_shift_per_object != 0u) {
+        c.uv += bake_bits::detail_shift(objects[object].in_bake);
+    }
     if (!displaced()) {
         return c;
     }

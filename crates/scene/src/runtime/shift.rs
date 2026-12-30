@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use glam::{IVec3, Vec3};
+use glam::{IVec3, Mat4, Vec3};
 
 use crate::Scene;
 
@@ -37,6 +37,15 @@ impl Scene {
         self.decals.shift_origin(by);
         self.debug_lines.shift_origin(by);
         by
+    }
+
+    pub fn authored_placement(&self, id: u32) -> Mat4 {
+        let (world, loaded) = (&self.world, &self.loaded);
+        if loaded.origin.is_zero() && loaded.prints.is_empty() {
+            return world.local_to_world(id);
+        }
+        let offset = loaded.origin.offset();
+        world.local_to_world_root_placed(id, |root, at| loaded.prints.authored(root, at, offset))
     }
 
     /// Roots that joined in authored space (an `"Additive"` load) move into the World's,

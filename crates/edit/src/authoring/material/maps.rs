@@ -130,6 +130,7 @@ fn map_field<'a>(asset: &'a mut MaterialAsset, name: &str) -> Option<&'a mut Opt
         "occlusion_map" => &mut asset.occlusion_map,
         "specular_map" => &mut asset.specular_map,
         "height_map" => &mut asset.height_map,
+        "detail_map" => &mut asset.detail.get_or_insert_with(Default::default).map,
         _ => return None,
     })
 }

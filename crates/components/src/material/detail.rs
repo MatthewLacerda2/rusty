@@ -16,6 +16,9 @@ pub struct DetailLayer {
     pub tiling: [f32; 2],
     #[serde(default)]
     pub offset: [f32; 2],
+    /// Each static object reads another part of the map; under UV0 only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shift_per_object: bool,
     #[serde(default = "default_one")]
     pub world_size: f32,
     #[serde(default = "default_one")]
@@ -45,6 +48,7 @@ impl Default for DetailLayer {
             mask: None,
             tiling: default_tiling(),
             offset: [0.0; 2],
+            shift_per_object: false,
             world_size: default_one(),
             albedo_scale: default_one(),
             normal_scale: default_one(),

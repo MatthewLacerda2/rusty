@@ -2,7 +2,7 @@ use crate::gpu::commands::Commands;
 use crate::gpu::ops::CountedQueue as _;
 use glam::Vec3;
 
-use super::atlas::{self, Reach};
+use super::atlas::{self, Around, Held, Reach};
 use super::cascades::Cascade;
 use super::casters::CasterFrame;
 use super::{cascades, CascadeUniform};
@@ -70,6 +70,9 @@ impl Renderer {
         let bake = self.shadow_renderer.render_atlas(encoder, &frame, lod);
         self.frame_counters.shadow_atlas_cached = bake.cached;
         self.frame_counters.shadow_atlas_rebaked = bake.rebaked;
+        if capture && !self.capture.static_only {
+            self.realtime_probes.stats.tiles_baked += bake.rebaked;
+        }
     }
 }
 
@@ -104,15 +107,11 @@ impl Renderer {
     ) {
         let view_proj = camera.build_view_projection(aspect);
         let grid = ClusterGrid::new(camera, aspect);
-        let mut requests = clusters::shadow_requests(&grid, &self.clusters.staged());
+        let staged = self.clusters.staged();
+        let mut requests = clusters::shadow_requests(&grid, &staged);
         let casts = self.casts_shadows();
         if !casts {
             requests.clear();
-        }
-        let mut reach = Reach::of(quality.lamp_distance);
-        if capture {
-            // A probe's distance to a lamp says nothing of the player's, whose tiles these are.
-            reach.keeps = f32::INFINITY;
         }
         let frame = atlas::Frame {
             lights: &requests,
@@ -120,7 +119,7 @@ impl Renderer {
             view_proj,
             eye: camera.position,
             side: quality.lamp_atlas_resolution,
-            reach,
+            reach: Reach::of(quality.lamp_distance),
         };
         let plan = if self.capture.static_only || !casts {
             atlas::plan(&frame)
@@ -128,8 +127,11 @@ impl Renderer {
             let ids = local_light_ids(scene, false);
             debug_assert_eq!(ids.len(), requests.len(), "an id per staged light");
             let frame = atlas::Frame { ids: &ids, ..frame };
-            let slots = &mut self.shadow_renderer.atlas.slots;
-            slots.plan(Some(scene.id()), &frame, |id| scene.world.contains(id))
+            // A cube face's corner is √3 as far as its centre.
+            let far = camera.far * 3f32.sqrt();
+            let lights = &staged;
+            let atlas = &mut self.shadow_renderer.atlas;
+            atlas.plan_live(scene, &frame, capture.then_some(Around { lights, far }))
         };
         let mut plan = plan;
         for &(light, first_tile) in &plan.shadows {
@@ -151,6 +153,19 @@ impl Renderer {
 }
 
 impl Renderer {
+    /// A realtime probe's six faces start.
+    pub(crate) fn begin_capture_shadows(&mut self) {
+        (self.shadow_renderer.atlas.capture).begin(self.quality.shadows);
+    }
+
+    /// Whether the faces a realtime probe drew no longer match its next, so it starts over.
+    pub(crate) fn capture_shadows_tore(&mut self, scene: &Scene) -> bool {
+        let quality = self.quality.shadows;
+        let atlas = &mut self.shadow_renderer.atlas;
+        let held = Held::of(&atlas.slots, scene, quality.lamp_atlas_resolution);
+        (atlas.capture).tore(held, quality, |id| scene.world.contains(id))
+    }
+
     fn casts_shadows(&self) -> bool {
         self.switches.casts_shadows(self.capture.shadows) && self.shadow_quality().active
     }
