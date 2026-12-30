@@ -20,7 +20,9 @@ it before readying a PR (`make gates ALL=1` runs everything CI blocks on). `make
   diff (every gate, `make test` by its parts, when it cannot place one) are
   stamped. A stamp holds while the branch's own commits after it cannot break its
   gate; one they can runs again over them alone (`ARGS=--since=<sha>`, stamped
-  `<gate>.since`, never enough without the full run at `<sha>`). The refusal
+  `<gate>.since`, never enough without the full run at `<sha>`; the `dev` test
+  parts only as a whole set since one commit, their shards being numbered after
+  the filter). The refusal
   names each missing gate and its command; `RUSTY_READY_WITHOUT_GATES="<reason>"` in
   the command lets it through and puts the reason in the transcript
   (`.github/scripts/ready_gate.py`).

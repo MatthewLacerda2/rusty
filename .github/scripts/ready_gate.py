@@ -28,7 +28,8 @@ not counted, so a clean merge of it asks nothing). A small commit used to void e
 stamp: #3325 paid its full run, about 75 minutes, again for three lines of a doc, and
 #3329 for one line of a Python test (#3335). A gate the smaller diff does ask is
 satisfied by `<gate>.since`, a run over those commits alone, and only on top of a full
-stamp at the commit it started from. In doubt (not an ancestor, a dirty tree, a diff
+stamp at the commit it started from. The `dev` test parts count only as a whole set
+(`shards`). In doubt (not an ancestor, a dirty tree, a diff
 the plan falls back on) every stamp is void. Otherwise it refuses, exit 2, naming each
 missing or stale gate and its command.
 
@@ -46,6 +47,7 @@ import re
 import shlex
 import subprocess
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -179,30 +181,65 @@ def command(gate: str, since: str | None = None) -> str:
 
 
 def missing(needed: list[str], stamps: dict[str, tuple | None], asked: Asked) -> list[tuple[str, str, str | None]]:
-    """(gate, why, since) for each needed gate whose stamps do not hold at `HEAD`; `since`
-    is the full run a narrowed one can start from, when there is one."""
+    """(gate, why, since) for each command still to run before the stamps hold at `HEAD`;
+    `since` is the full run a narrowed one starts from. A gate is one set, except `make
+    test`'s `dev` parts: they are one together (`shards`)."""
     def holds(sha: str, gate: str) -> bool:
         since = asked(sha)
         return since is not None and gate not in since
 
-    gaps = []
-    for gate in needed:
+    def full(gate: str) -> list[str]:
+        return [s[0] for s in (stamps.get(gate), stamps.get(WHOLE)) if s and s[1]]
+
+    def stale(gate: str, shas: list[str]) -> tuple[str, str, str | None]:
         own = stamps.get(gate) or stamps.get(WHOLE)
-        full = [s[0] for s in (stamps.get(gate), stamps.get(WHOLE)) if s and s[1]]
-        narrow = stamps.get(gate + gate_stamp.SINCE)
-        if any(holds(sha, gate) for sha in full):
-            continue
-        if narrow and len(narrow) == 3 and narrow[1] and narrow[2] in full and holds(narrow[0], gate):
-            continue
-        since = next((sha for sha in full if asked(sha) is not None), None)
-        if since:
-            why = f"stamped at {since[:10]}, and the commits since can break it"
-        elif full:
-            why = f"stamped at {full[0][:10]}, not HEAD"
+        if shas:
+            why = f"stamped at {shas[0][:10]}, not HEAD"
         else:
             why = f"ran on a dirty tree at {own[0][:10]}" if own else "not stamped"
-        gaps.append((gate, why, since))
-    return gaps
+        return gate, why, None
+
+    def narrowed(group: list[str], since: str) -> list[str]:
+        """The gates of `group` with no narrowed run since `since` that holds."""
+        runs = [(gate, stamps.get(gate + gate_stamp.SINCE)) for gate in group]
+        return [gate for gate, n in runs
+                if not (n and len(n) == 3 and n[1] and n[2] == since and holds(n[0], gate))]
+
+    def judge(group: list[str]) -> list[tuple[str, str, str | None]]:
+        behind = [g for g in group if not any(holds(sha, g) for sha in full(g))]
+        if not behind:
+            return []
+        # The full runs a narrowed one can start from, the one most gates have first.
+        found = Counter(sha for g in behind for sha in full(g) if asked(sha) is not None)
+        anchors = [sha for sha, _ in found.most_common()]
+        if not anchors:
+            return [stale(g, full(g)) for g in behind]
+
+        def unrun(since: str) -> list[str]:
+            return [g for g in behind if since not in full(g)]
+
+        for since in anchors:
+            if not unrun(since) and not narrowed(group, since):
+                return []
+        since = min(anchors, key=lambda sha: len(unrun(sha)))
+        why = f"stamped at {since[:10]}, and the commits since can break it"
+        if len(group) > 1:
+            why = f"the `dev` parts are one set, and the commits since {since[:10]} can break them"
+        return [stale(g, full(g)) for g in unrun(since)] + [(g, why, since) for g in narrowed(group, since)]
+
+    together = shards(needed)
+    groups = [together] if together else []
+    groups += [[gate] for gate in needed if gate not in together]
+    gaps = [gap for group in groups for gap in judge(group)]
+    return sorted(gaps, key=lambda gap: needed.index(gap[0]))
+
+
+def shards(needed: list[str]) -> list[str]:
+    """The `dev` parts of `make test`. nextest numbers a `--partition` after the filter,
+    and a narrowed run has its own, so its shard `k` holds other tests than a full run's:
+    only all of them since one commit cover what that commit's successors can break, on
+    top of each shard's full run there (or one that holds at `HEAD`)."""
+    return [gate for gate in needed if gate.startswith("test-dev")]
 
 
 def refusal(head: str, gaps: list[tuple[str, str, str | None]]) -> str:

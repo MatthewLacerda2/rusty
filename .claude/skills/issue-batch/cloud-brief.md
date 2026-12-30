@@ -76,7 +76,8 @@ nothing to wait for.
   refused unless the gates' stamps hold at the PR's head on a clean checkout, and
   the refusal names each missing gate and its command. **Commit before the gates**:
   a gate run on uncommitted edits stamps nothing usable. A later commit voids only
-  what it can break, and the command then ends in `ARGS=--since=<sha>`; a merge of
+  what it can break, and the command then ends in `ARGS=--since=<sha>` (for the
+  `dev` test parts, all eight); a merge of
   `main` with no hand edit voids nothing (*Update once, last*). A refusal is never a
   reason to stand down: run each command it prints, one call apiece, and ready again.
 - For a proof run on a draft, dispatch the workflow on the branch instead of
