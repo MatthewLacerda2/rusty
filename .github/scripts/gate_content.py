@@ -10,6 +10,11 @@ tests are **found, not listed**:
   plays one, `RUNNER_GAME`. **No other change plays any** (`unplayed`): a game is a signal its coder picks (`docs/testing.md`,
   *Test games*), and the nightly run of `main` plays them all. A test generates a game when its file starts
   the `game` binary, or calls `games_dir`, and names the game.
+- **A content file of the engine** (`CONTENT`, `content`) runs what reads it (#3289: a
+  recipe once ran every gate, an hour of a review round): the sources whose string literals
+  name the file, a folder over it, or its own name beside a mention of its folder; a test
+  game whose scripts name the file; and the same for whatever names it in turn (a recipe
+  that instances a part, a script that `require`s another). `HASHED` runs beside them.
 - **A test of the root package** (`tests/**`, `suite`) runs its own module and those of the
   files that use it (`gate_suite.py`); a file beside the tests, the ones that name it.
 
@@ -20,6 +25,7 @@ sources it is given.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import gate_modules
 import gate_names
@@ -39,6 +45,15 @@ EVERY_GAME = f"{PLAY_TESTS}::every_folder_under_games_has_a_test"  # plays none
 #: What plays when the code that plays a game changes (its command, its budget): one shows
 #: whether it works, and the heaviest is the one a budget cut too far fails first.
 RUNNER_GAME = f"{PLAY_TESTS}::grove"
+#: The engine's content: no file of it can break a build. `engine/shaders/` has its own rule.
+CONTENT = tuple(f"engine/{folder}/" for folder in ("fonts", "icon", "materials", "models", "scripts", "textures"))
+#: What hashes all of `engine/` (the stamp a build is held to), so runs for any content file.
+HASHED = "crates/core/src/project/engine/content_tests.rs"
+#: Folders whose files are also seeded into a project's `assets/`, where their names are theirs.
+SEEDED = ("materials", "scripts")
+#: What makes a lone folder name (`"textures"`, which every project has) the engine's.
+OF_THE_ENGINE = re.compile(r"\bengine_(?:dir|path)\b|\.engine\b")
+LUA_COMMENT = re.compile(r"--\[\[.*?\]\]|--[^\n]*", re.S)
 GENERATES = re.compile(r'\bgames_dir\b|"game"|"CARGO_BIN_EXE_game"')
 
 
@@ -102,3 +117,101 @@ def suite(path: str, members: dict[str, str], names: gate_names.Names) -> Picked
     name = rf"(?<![\w.-]){re.escape(path.rsplit('/', 1)[-1])}"
     out = gate_readers.found(lambda source: named_in(source, name), members, names.sources)
     return Picked(out) if out and all(r.module and not r.helper for r in out) else Picked([], whole=ROOT_PACKAGE)
+
+
+def load(root: Path) -> dict[str, str]:
+    """The engine's content files and the test games' scripts, path → text."""
+    files = [f for folder in CONTENT for f in (root / folder).rglob("*")]
+    files += (root / GAMES).rglob("*.lua")
+    return {f.relative_to(root).as_posix(): f.read_text(errors="replace") for f in sorted(files) if f.is_file()}
+
+
+def users(path: str, files: dict[str, str]) -> list[str]:
+    """`path` and every content file that names it, however far."""
+    out = [path]
+    for at in out:
+        name = at.removeprefix("engine/")
+        said = rf"(?<![\w-]){re.escape(name)}(?![\w.-])"
+        if name.startswith("scripts/") and name.endswith(".lua"):  # `require("ui.range_axis")`
+            module = name.removeprefix("scripts/").removesuffix(".lua").replace("/", ".")
+            said += rf"""|require\s*\(?\s*["']{re.escape(module)}["']"""
+        found = re.compile(said)
+        out += [f for f, text in files.items() if f.startswith(CONTENT) and f not in out and found.search(text)]
+    return out
+
+
+def naming(path: str, files: dict[str, str]):
+    """A source (as `gate_readers.code` gives it) → where its literals name the content file."""
+    parts = path.removeprefix("engine/").removesuffix(".meta").split("/")
+    name = re.escape(parts[-1])
+    stem = parts[-1].removesuffix(".graph.json") if parts[-1].endswith(".graph.json") else None
+    exists = {f.removeprefix("engine/") for f in files if f.startswith(CONTENT)}
+    exists |= {f[:at] for f in exists for at in range(len(f)) if f[at] == "/"}
+    # A path of two parts or more that ends the file's own: `skies/sky_night.graph.json`.
+    tail = re.compile("|".join(rf"(?<![\w-]){re.escape('/'.join(parts[at:]))}(?![\w.-])"
+                               for at in range(len(parts) - 1)))
+    folders = ["/".join(parts[:end]) for end in range(len(parts) - 1, 0, -1)]
+
+    def over(body: str, of_engine: bool) -> bool:
+        """Whether a literal names a folder over the file, and no other file or folder in it."""
+        for folder in folders:
+            start = rf"(?:^|(?<![\w-])engine/){re.escape(folder)}" if "/" in folder or of_engine \
+                else rf"(?<![\w-])engine/{re.escape(folder)}"
+            for m in re.finditer(rf"{start}(?![\w-])((?:/[\w.-]+)*)", body):
+                if not m[1] or (folder + m[1]).rstrip(".") not in exists:
+                    return True
+        return False
+
+    def reads(source: str) -> list[int]:
+        literals = [(at, re.sub(r"""^b?r?#*["']|["']#*$""", "", text)) for at, text in gate_readers.literals(source)]
+        of_engine = OF_THE_ENGINE.search(source) is not None
+        folder = [at for at, body in literals if over(body, of_engine)]
+        out = folder + [at for at, body in literals if tail.search(body)]
+        if out or of_engine or parts[0] in SEEDED:
+            out += [at for at, body in literals if re.search(rf"(?<![\w.-]){name}(?![\w.-])", body)]
+        return out + [at for at, body in literals if folder and body == stem]
+
+    return reads
+
+
+def wears(path: str, script: str, files: dict[str, str]) -> bool:
+    """Whether a game's script names the file: in full, or a folder over it and its name."""
+    name = path.removeprefix("engine/").removesuffix(".meta")
+    source = gate_readers.code(LUA_COMMENT.sub(" ", script))
+    bodies = [text[1:-1] for _, text in gate_readers.literals(source)]
+    if any(re.search(rf"(?<![\w-]){re.escape(name)}(?![\w.-])", body) for body in bodies):
+        return True
+    own = name.rsplit("/", 1)[-1]
+    folders = [name[:at] for at in range(len(name)) if name[at] == "/"]
+    named = any(re.search(rf"engine/{re.escape(f)}/?$", body) for f in folders for body in bodies)
+    return named and any(body in (own, own.removesuffix(".graph.json")) for body in bodies)
+
+
+def content(path: str, members: dict[str, str], names: gate_names.Names, files: dict[str, str]) -> list[Reader] | None:
+    """What reads the content file at `path`; empty, nothing names it; `None`, a test helper
+    too widely used to follow does."""
+    out: list[Reader] = []
+    for at in users(path, files):
+        parts = at.removeprefix("engine/").removesuffix(".meta").split("/")
+        said = {parts[-1], parts[-1].removesuffix(".graph.json"), *parts[:-1]}
+        reads = naming(at, files)
+        for reader in gate_readers.found(reads, members, names.sources,
+                                         lambda file: any(word in names.sources[file] for word in said)):
+            # A production reader's `importers` only say its module's name (`files::`), which
+            # too many do: who really names it is found when it runs as a change to it.
+            if not reads(gate_readers.code(names.sources[reader.file])):
+                continue
+            tests = gate_modules.of_namer(reader.file, names) if reader.helper else [reader]
+            if tests is None:
+                return None
+            # A game is played only for a file its scripts name, not for who else does.
+            out += [r for r in tests if r.file != PLAY_FILE]
+        games = {f.split("/")[1] for f, text in files.items() if f.startswith(GAMES) and wears(at, text, files)}
+        out += every_game() if SHARED in games else [
+            Reader(PLAY_FILE, ROOT_PACKAGE, f"{PLAY_TESTS}::{game}") for game in sorted(games)]
+    return list(dict.fromkeys(out))
+
+
+def hashed(names: gate_names.Names) -> list[Reader]:
+    crate = names.members[gate_readers.member_of(HASHED, names.members)]
+    return [Reader(HASHED, crate, module) for module in gate_modules.tests_of(HASHED, names)]

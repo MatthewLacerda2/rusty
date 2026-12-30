@@ -250,7 +250,20 @@ guard, so keep helpers out of `tests/gpu/mod.rs`. **Markdown that code reads** (
 it (`gate_readers.py`): a test's module, a production reader as if it had changed and the
 tests that name it, every gate for a shared test helper. A change it cannot place
 (a manifest, the lockfile, the toolchain, the `Makefile`, a workflow, a fixture,
-the rest of `engine/`) runs every gate, and says which path and why.
+a new folder of `engine/`) runs every gate, and says which path and why.
+
+**The engine's content** (`engine/textures/`, `materials/`, `models/`, `scripts/`, `fonts/`,
+`icon/`; `gate_content.py`) is placed by who reads it, as a code-read page is, since no
+such file can break a build: the sources whose string literals name the file, a folder
+over it (not another file in it), or its own name beside a mention of its folder. A
+folder of one word (`"textures"`, which every project has) counts with `engine/` before
+it or in a source that asks for the engine's folder. A file that names the changed one
+(a recipe that instances a part, a script that `require`s another) brings its readers
+too. A test game runs only for a file its scripts name, in full or by a folder and the
+file's name. What hashes all of `engine/` (`core::project::engine`) always runs, and a
+file nothing names runs the smoke set. A name no literal holds (built from parts at run
+time) is missed until the nightly run. `tests/fixtures/project/scenarios/library/`, which
+only `make library-previews` runs, adds no test.
 `make gates ARGS=--plan` prints the steps, what each changed path runs and the `Gates on`
 line; `make gates STEP=<step>` runs one; `make gates ALL=1` runs everything.
 
