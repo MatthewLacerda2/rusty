@@ -1,12 +1,12 @@
 use glam::Vec3;
 
-use super::cache::StaticTiles;
-use super::capture::{Around, CaptureTiles, Held};
-use super::persist_tests::light;
-use super::plan::{AtlasPlan, MIN_TILE};
-use super::slots::{tests::lcg, ShadowSlots};
-use super::view::{Frame, Reach};
-use super::Tile;
+use super::super::cache::StaticTiles;
+use super::super::persist_tests::light;
+use super::super::plan::{AtlasPlan, MIN_TILE};
+use super::super::slots::{tests::lcg, ShadowSlots};
+use super::super::view::{Frame, Reach};
+use super::super::Tile;
+use super::{Around, CaptureTiles, Held};
 use crate::clusters::LocalLight;
 use crate::ibl::cubemap_capture::{face_camera, CubemapFace};
 use rusty_core::settings::quality::ShadowQuality;
@@ -118,9 +118,9 @@ fn overlap(a: &Tile, b: &Tile) -> bool {
     (0..2).all(|i| a.origin[i] < b.origin[i] + b.size && b.origin[i] < a.origin[i] + a.size)
 }
 
-#[path = "capture_cases_tests.rs"]
+#[path = "cases_tests.rs"]
 mod cases;
-#[path = "capture_kept_tests.rs"]
+#[path = "kept_tests.rs"]
 mod kept;
 
 #[test]

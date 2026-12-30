@@ -258,3 +258,6 @@ impl CaptureTiles {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

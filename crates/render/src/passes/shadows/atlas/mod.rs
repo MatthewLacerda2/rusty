@@ -245,8 +245,6 @@ mod active_tests;
 #[path = "budget_tests.rs"]
 mod budget_tests;
 #[cfg(test)]
-mod capture_tests;
-#[cfg(test)]
 mod contact_tests;
 #[cfg(all(test, feature = "dev"))]
 mod index_gpu_tests;
