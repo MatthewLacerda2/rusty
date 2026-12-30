@@ -15,6 +15,7 @@ pub mod physics;
 pub mod rendering;
 pub mod ribbon;
 pub mod script;
+pub mod sky;
 pub mod ui;
 
 pub use crate::authoring::import::material_asset_from_import;

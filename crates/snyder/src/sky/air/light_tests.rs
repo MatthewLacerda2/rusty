@@ -2,7 +2,7 @@ use glam::{DVec3, Vec3};
 
 use super::medium::{climb, to_top, Medium, GROUND_KM};
 use super::transmittance::Transmittance;
-use super::{Air, GroundLight, SUN_INTENSITY};
+use super::{Air, GroundLight};
 
 pub fn clear() -> Air {
     Air::new(0.0, 1.0, Vec3::splat(0.3))
@@ -41,11 +41,8 @@ fn a_dusty_air_dims_the_sun_by_all_its_dust() {
             .map(|i| climb(air.eye, up, (f64::from(i) + 0.5) * step, 0.0, 0.0).0)
             .map(|radius| air.tables.medium.at(radius).extinction * step)
             .sum();
-        let sun = air.ground_light(toward(height, 0.0), 1.0);
-        let ours = (sun.color * sun.intensity).as_dvec3();
-        let off = (ours / ((-depth).exp() * SUN_INTENSITY) - 1.0)
-            .abs()
-            .max_element();
+        let ours = air.tables.transmittance.toward(air.eye, up);
+        let off = (ours / (-depth).exp() - 1.0).abs().max_element();
         assert!(off < 0.02, "{off} at haze {haze}, {height} degrees");
     }
 }
@@ -70,7 +67,7 @@ fn a_low_sun_lights_the_ground_redder_and_dimmer() {
 fn the_light_goes_out_as_the_disc_sets() {
     let air = clear();
     let at = |height| air.ground_light(toward(height, 200.0), 1.0).intensity;
-    let (up, half, sunk) = (at(0.27), at(0.0), at(-0.27));
+    let (up, half, sunk) = (at(0.27), at(0.0), at(-0.3));
     assert!(half > 0.3 * up && half < 0.6 * up, "{half} of {up}");
     assert_eq!(sunk, 0.0);
     let dark = GroundLight {

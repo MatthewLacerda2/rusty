@@ -3,7 +3,6 @@ use std::f64::consts::{FRAC_PI_2, PI};
 use glam::{DVec3, Vec3};
 
 use super::grid::Grid;
-use super::medium::GROUND_KM;
 use super::ray::once;
 use super::{Air, SUN_INTENSITY};
 
@@ -21,7 +20,7 @@ pub struct Dome {
 
 impl Dome {
     pub(super) fn new(air: &Air, light: DVec3, strength: f64) -> Self {
-        let dip = (GROUND_KM / air.eye).acos();
+        let dip = air.dip();
         let table = |height: usize, elevation: fn(f64, f64) -> f64, skylight| {
             Grid::new(49, height, |u, v| {
                 air.tables

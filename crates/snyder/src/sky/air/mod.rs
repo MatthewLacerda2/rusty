@@ -1,6 +1,7 @@
 //! Hillaire, *A Scalable and Production Ready Sky and Atmosphere Rendering Technique* (2020).
 //! Lengths are km; light is over the sun's above the air.
 
+mod disc;
 mod dome;
 mod grid;
 mod medium;
@@ -11,9 +12,10 @@ mod transmittance;
 
 use glam::{DVec3, Vec3};
 
+pub use disc::{toward, Disc, Patch};
 pub use dome::Dome;
 
-use medium::{Medium, GROUND_KM};
+use medium::{dip, Medium, GROUND_KM};
 use ray::Tables;
 use scattering::Scattering;
 use skylight::Skylight;
@@ -64,10 +66,18 @@ impl Air {
         Dome::new(self, light.normalize_or(DVec3::Y), strength)
     }
 
+    pub fn disc(&self, light: DVec3, strength: f64) -> Disc<'_> {
+        Disc::new(self, light.normalize_or(DVec3::Y), strength)
+    }
+
+    /// The horizon's depth under level, in radians.
+    pub fn dip(&self) -> f64 {
+        dip(self.eye)
+    }
+
     pub fn ground_light(&self, light: DVec3, strength: f64) -> GroundLight {
-        let up = light.normalize_or(DVec3::NEG_Y).y;
-        let through = self.tables.transmittance.toward(self.eye, up.max(0.0));
-        let light = (through * risen(up.asin()) * strength * SUN_INTENSITY).as_vec3();
+        let height = light.normalize_or(DVec3::NEG_Y).y.asin();
+        let light = (self.shown(height) * strength * SUN_INTENSITY).as_vec3();
         let intensity = light.max_element();
         if intensity > 0.0 {
             GroundLight {
@@ -81,12 +91,6 @@ impl Air {
             }
         }
     }
-}
-
-/// The share of a disc that shows, its middle at `height` radians.
-fn risen(height: f64) -> f64 {
-    let x = (height / DISC_RADIUS).clamp(-1.0, 1.0);
-    0.5 + (x * (1.0 - x * x).sqrt() + x.asin()) / std::f64::consts::PI
 }
 
 #[cfg(test)]
