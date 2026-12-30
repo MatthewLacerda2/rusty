@@ -4,7 +4,7 @@
 // aimed at one of them, and its others leave them out.
 
 #import lighting::screen_space::tangents
-#import surface_cache::lamps::{GLOWS, Lamp, lamps, list_at, sphere_of, word}
+#import surface_cache::lamps::{GLOWS, Lamp, lamp_cells, lamps, list_at}
 
 struct Aim {
     d: vec3<f32>,
@@ -39,7 +39,7 @@ fn fills(glow: Lamp, origin: vec4<f32>) -> f32 {
 fn unaimed(origin: vec4<f32>, slot: u32) -> f32 {
     let list = list_at(origin.xyz, GLOWS);
     for (var i = list.x; i < list.y; i++) {
-        let index = word(i);
+        let index = lamp_cells.lists[i];
         if (lamps[index].id == slot) {
             let glow = lamps[index];
             let edge = filled(glow.radius * glow.radius, origin.w * origin.w);
@@ -58,10 +58,9 @@ fn aim(spot: vec4<f32>, n: vec3<f32>, at: vec2<f32>, pick: f32) -> Aim {
     var taken = 0u;
     var left = pick;
     for (var i = list.x; i < list.y; i++) {
-        let index = word(i);
-        let sphere = sphere_of(index);
+        let index = lamp_cells.lists[i];
         // Wholly under the surface.
-        if (dot(sphere.xyz - origin, n) <= -sphere.w) {
+        if (dot(lamps[index].light.position - origin, n) <= -lamps[index].radius) {
             continue;
         }
         let glow = lamps[index];
