@@ -1643,6 +1643,9 @@ one, where the light itself gives 0.45. `sun_disc = false` leaves it out. A draw
 cap, so the ambient takes all its light a second time, softly: bake with `moon_disc = false` where
 moonlit surfaces look too bright.
 
+**Under a full cover** (`overcast`, `rain`, `storm`) the light's intensity is almost 0 and the ambient carries the scene,
+soft and shadowless, as it is outdoors: at noon it is several times dimmer than a clear one, so raise the exposure rather than the light.
+
 The skybox's exposure and tint, the ambient's intensity and the fog are left alone, and
 each value stays an ordinary scene value, free to change afterwards. `light` is the entity to
 turn; `nil`, as a lookup that misses answers, or one with no `Directional` light is an error,

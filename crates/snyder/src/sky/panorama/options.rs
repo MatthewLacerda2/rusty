@@ -2,7 +2,8 @@ use glam::Vec3;
 use serde::Deserialize;
 
 use crate::image_buf::Size;
-use crate::sky::{night, Moment, Place};
+use crate::sky::weather::Values;
+use crate::sky::{night, CloudType, Moment, Place, Weather};
 
 /// `docs/api/Texture.md`'s table: change the two together. An option it does not know is refused
 /// by name.
@@ -13,8 +14,14 @@ pub struct Options {
     pub longitude: f64,
     pub altitude: f64,
     pub datetime: String,
+    /// What the four after it are when they are not given.
+    pub weather: Weather,
+    /// The share of the sky they cover.
+    pub clouds: Option<f64>,
+    pub cloud_type: Option<CloudType>,
+    pub cloud_darkness: Option<f64>,
     /// Times a clear day's dust.
-    pub haze: f64,
+    pub haze: Option<f64>,
     pub ground: Vec3,
     pub sun_disc: bool,
     pub moon_disc: bool,
@@ -24,7 +31,7 @@ pub struct Options {
     /// The whole bake's; none follows the light there is (`Night::gain`).
     pub gain: Option<f64>,
     pub size: [u32; 2],
-    /// The stars, and the clouds of the Milky Way.
+    /// The clouds, the stars, and the clouds of the Milky Way.
     pub seed: u64,
 }
 
@@ -35,7 +42,11 @@ impl Default for Options {
             longitude: 0.0,
             altitude: 0.0,
             datetime: "2026-06-21T12:00:00Z".into(),
-            haze: 1.0,
+            weather: Weather::default(),
+            clouds: None,
+            cloud_type: None,
+            cloud_darkness: None,
+            haze: None,
             ground: Vec3::splat(0.3),
             sun_disc: true,
             moon_disc: true,
@@ -58,16 +69,34 @@ impl Options {
         Ok((place, Moment::parse(&self.datetime)?))
     }
 
-    pub(super) fn check(&self) -> Result<(), String> {
-        if !(0.0..=MOST_HAZE).contains(&self.haze) {
-            return Err(format!("haze {} is not between 0 and 100", self.haze));
+    /// The weather's, but for what was given by hand.
+    pub(super) fn settled(&self) -> Values {
+        let preset = self.weather.values();
+        Values {
+            clouds: self.clouds.unwrap_or(preset.clouds),
+            cloud_type: self.cloud_type.unwrap_or(preset.cloud_type),
+            cloud_darkness: self.cloud_darkness.unwrap_or(preset.cloud_darkness),
+            haze: self.haze.unwrap_or(preset.haze),
         }
+    }
+
+    pub(super) fn check(&self) -> Result<(), String> {
+        let settled = self.settled();
+        if !(0.0..=MOST_HAZE).contains(&settled.haze) {
+            return Err(format!("haze {} is not between 0 and 100", settled.haze));
+        }
+        for (name, share) in [
+            ("clouds", settled.clouds),
+            ("cloud_darkness", settled.cloud_darkness),
+            ("light_pollution", self.light_pollution),
+        ] {
+            if !(0.0..=1.0).contains(&share) {
+                return Err(format!("{name} {share} is not between 0 and 1"));
+            }
+        }
+        settled.cloud_type.shares()?;
         if self.stars > MOST_STARS {
             return Err(format!("stars {} is more than {MOST_STARS}", self.stars));
-        }
-        if !(0.0..=1.0).contains(&self.light_pollution) {
-            let given = self.light_pollution;
-            return Err(format!("light_pollution {given} is not between 0 and 1"));
         }
         if let Some(gain) = self.gain.filter(|g| !(*g > 0.0 && *g <= MOST_GAIN)) {
             return Err(format!("gain {gain} is not over 0 and up to {MOST_GAIN}"));

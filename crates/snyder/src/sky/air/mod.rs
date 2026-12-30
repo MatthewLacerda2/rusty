@@ -1,6 +1,7 @@
 //! Hillaire, *A Scalable and Production Ready Sky and Atmosphere Rendering Technique* (2020).
 //! Lengths are km; light is over the sun's above the air.
 
+mod clouds;
 mod disc;
 mod dome;
 mod grid;
@@ -17,7 +18,7 @@ pub use disc::{toward, Disc, Patch};
 pub use dome::Dome;
 
 use medium::{dip, Medium, GROUND_KM};
-use ray::Tables;
+use ray::{End, Tables};
 use scattering::Scattering;
 use skylight::Skylight;
 use transmittance::Transmittance;
@@ -85,9 +86,13 @@ impl Air {
 
     /// Its and its sky's luminance at sea level.
     pub fn on_level_ground(&self, light: DVec3, strength: f64) -> f64 {
+        f64::from(luminance(self.lit_ground(light, strength).as_vec3()))
+    }
+
+    fn lit_ground(&self, light: DVec3, strength: f64) -> DVec3 {
         let up = light.normalize_or(DVec3::NEG_Y).y;
         let given = self.shown(up.asin()) * up.max(0.0) + self.skylight.at(up);
-        f64::from(luminance((given * strength * SUN_INTENSITY).as_vec3()))
+        given * strength * SUN_INTENSITY
     }
 
     pub fn dusk_band(&self, light: DVec3) -> f64 {
@@ -95,7 +100,7 @@ impl Air {
         let level = (1.0 - light.y * light.y).max(0.0).sqrt();
         let glance = |over: f64| {
             let up = over.to_radians() - self.dip();
-            let [rayleigh, mie, even] = self.tables.gather(self.eye, light.y, up, 0.0, None);
+            let [rayleigh, mie, even] = self.tables.gather(self.eye, light.y, up, 0.0, End::Space);
             let cosine = up.sin() * light.y + up.cos() * level;
             (ray::once(rayleigh, mie, cosine) + even).max_element()
         };

@@ -2,13 +2,21 @@ use std::f64::consts::PI;
 
 use glam::DVec3;
 
-use super::medium::{climb, gathered, steps, to_ground, to_top, Medium};
+use super::medium::{climb, gathered, steps, to_ground, to_shell, to_top, Medium};
 use super::scattering::Scattering;
 use super::skylight::Skylight;
 use super::transmittance::Transmittance;
 
 const STEPS: usize = 48;
 const FORWARD: f64 = 0.8;
+
+#[derive(Clone, Copy)]
+pub(super) enum End<'a> {
+    Space,
+    /// A shell over the eye, by its radius.
+    Shell(f64),
+    Ground(&'a Skylight),
+}
 
 pub(super) struct Tables {
     pub medium: Medium,
@@ -17,23 +25,23 @@ pub(super) struct Tables {
 }
 
 impl Tables {
-    /// Light scattered once by air and by dust, each without its phase, and the rest. A ray that
-    /// ends on the ground has a `skylight`.
+    /// Light scattered once by air and by dust, each without its phase, and the rest.
     pub fn gather(
         &self,
         eye: f64,
         light_up: f64,
         elevation: f64,
         azimuth: f64,
-        skylight: Option<&Skylight>,
+        end: End,
     ) -> [DVec3; 3] {
         let (up, level) = elevation.sin_cos();
         let cosine =
             up * light_up + level * (1.0 - light_up * light_up).max(0.0).sqrt() * azimuth.cos();
-        let length = match skylight {
+        let length = match end {
             // Grazing, a rounding may miss the ground: it is then as far as the horizon.
-            Some(_) => to_ground(eye, up).unwrap_or(-eye * up),
-            None => to_top(eye, up),
+            End::Ground(_) => to_ground(eye, up).unwrap_or(-eye * up),
+            End::Shell(radius) => to_shell(eye, up, radius),
+            End::Space => to_top(eye, up),
         };
         let (mut rayleigh, mut mie, mut even) = (DVec3::ZERO, DVec3::ZERO, DVec3::ZERO);
         let mut left = DVec3::ONE;
@@ -47,7 +55,7 @@ impl Tables {
             even += share * here.scattering() * self.scattering.at(radius, light_up);
             left *= (-here.extinction * step).exp();
         }
-        if let Some(skylight) = skylight {
+        if let End::Ground(skylight) = end {
             let (radius, light_up) = climb(eye, up, length, cosine, light_up);
             let direct = self.transmittance.light(radius, light_up) * light_up.max(0.0);
             even += left * (direct + skylight.at(light_up)) * self.medium.ground / PI;

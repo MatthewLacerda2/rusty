@@ -4,7 +4,7 @@ use glam::DVec3;
 
 use super::grid::{logarithm, signed_root, signed_square, Grid};
 use super::medium::{steps, GROUND_KM};
-use super::ray::{once, Tables};
+use super::ray::{once, End, Tables};
 
 /// What the whole sky gives level ground at sea level, by the light's height there, as a logarithm.
 pub(super) struct Skylight(Grid<1>);
@@ -36,7 +36,7 @@ fn on_the_ground(tables: &Tables, light_up: f64) -> DVec3 {
             // Half a circle: the other half mirrors it.
             let turn = PI * (turn as f64 + 0.5) / TURNS as f64;
             let [rayleigh, mie, even] =
-                tables.gather(GROUND_KM + 0.001, light_up, elevation, turn, None);
+                tables.gather(GROUND_KM + 0.001, light_up, elevation, turn, End::Space);
             let cosine = up * light_up + level * light_level * turn.cos();
             total += (once(rayleigh, mie, cosine) + even) * weight;
         }
