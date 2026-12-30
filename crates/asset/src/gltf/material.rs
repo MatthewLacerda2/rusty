@@ -1,4 +1,4 @@
-use super::uri;
+use super::{extras, uri};
 use crate::convert::texture_ref;
 use crate::mesh_data::MaterialData;
 use crate::MapRef;
@@ -9,7 +9,9 @@ pub(super) fn material_data(
     material: gltf::Material,
     base_dir: &Path,
     source: Option<&str>,
+    file: &str,
 ) -> MaterialData {
+    let told = extras::read(&material, source.unwrap_or(file));
     let pbr = material.pbr_metallic_roughness();
     let specular = material.specular();
     for (map, set) in off_uv0(&material) {
@@ -49,6 +51,8 @@ pub(super) fn material_data(
             .as_ref()
             .and_then(|s| s.specular_color_texture())
             .map(|t| t.texture())),
+        surface: told.surface,
+        part_m: told.part_m,
     }
 }
 

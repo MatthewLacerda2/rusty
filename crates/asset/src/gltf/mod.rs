@@ -3,6 +3,7 @@
 
 mod anim;
 mod conform;
+mod extras;
 pub mod import;
 mod material;
 mod nodes;

@@ -73,7 +73,7 @@ fn import_gltf(
     let images_dir = base_dir.unwrap_or_else(|| Path::new(""));
     let materials = document
         .materials()
-        .map(|m| material::material_data(m, images_dir, source))
+        .map(|m| material::material_data(m, images_dir, source, name))
         .collect();
     let file = File {
         name,
