@@ -8,6 +8,7 @@ use glam::{IVec3, Vec3};
 
 use self::cubes::{Cube, Lattice};
 use self::stand::Kept;
+use super::rank::{self, floors};
 use super::spaces::Spaces;
 use super::{is_own, own_box, Floors, Layout, VERTICAL_HEADROOM};
 use rusty_core::collections::Set;
@@ -20,8 +21,7 @@ pub const PROBE_CLEARANCE: f32 = 0.3;
 /// Metres: finer than the spaces' grid tells, and wider than most rooms.
 const SPACING: [f32; 2] = [1.0, 16.0];
 
-/// Probes `spacing` apart where actors stand, half that by the walls there, twice it far from
-/// both.
+/// `spacing` apart where actors go, half by walls there, twice elsewhere.
 pub fn plan_light_probes(
     scene: &Scene,
     layout: &Layout,
@@ -46,25 +46,22 @@ pub fn plan_light_probes(
     }
     let mut air = spaces.cubes(lattice.origin, lattice.fine);
     air.retain(|&(_, s)| lit[s]);
-    let cubes = cubes::share(layout, spaces, &air, (stood.as_ref(), lattice));
+    let ranks = rank::of(spaces, &layout.rays, floor);
+    let cubes = cubes::share(layout, spaces, &air, (stood.as_ref(), lattice), &ranks);
     let mut kept = Kept::of(&layout.rays, manual, lattice.side(2));
     stand::stand(layout, (spaces, &lit), &cubes, lattice, &mut kept);
     kept.placed()
 }
 
-/// The finest cubes with an actor at their middles, and his space.
+/// The finest cubes an actor is in, with his space.
 type Stood = Set<(IVec3, usize)>;
 
 fn stood_in(floor: &FloorGrid, spaces: &Spaces, lattice: Lattice) -> Stood {
     let mut out = Stood::default();
-    let floors = (floor.cells.iter().enumerate())
-        .filter_map(|(i, c)| c.map(|c| (i, c.floor, c.ceiling)))
-        .chain(floor.upper.iter().map(|&(i, y)| (i, y, f32::INFINITY)));
     // The floor plan stops short of walls.
     let reach = floor.cell * 0.5 + floor.inset;
     let mut missed = Vec::new();
-    for (i, y, ceiling) in floors {
-        let at = floor.centre(i % floor.width, i / floor.width);
+    for (at, y, ceiling) in floors(floor) {
         let top = ceiling.min(y + VERTICAL_HEADROOM);
         let Some(space) = spaces.at(Vec3::new(at.x, y.midpoint(top), at.y)) else {
             continue;
@@ -96,7 +93,7 @@ fn stood_in(floor: &FloorGrid, spaces: &Spaces, lattice: Lattice) -> Stood {
     out
 }
 
-/// By space: a hollow no opening joins to the open air or an actor is sealed.
+/// By space: a hollow no opening joins to open air or an actor is sealed.
 fn lit(spaces: &Spaces, walked: Option<&Stood>) -> Vec<bool> {
     let Some(walked) = walked else {
         return vec![true; spaces.spaces.len()];

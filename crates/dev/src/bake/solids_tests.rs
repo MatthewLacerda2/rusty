@@ -44,7 +44,7 @@ fn a_mesh_ceiling_roofs_its_room() {
     let plans = plan_reflection_probes(
         &scene,
         &layout,
-        floor.as_ref().map(|f| &f.grid),
+        floor.as_ref(),
         &ReflectionPlacement::default(),
         &[],
     );

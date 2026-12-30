@@ -1,6 +1,7 @@
 use glam::{IVec3, Vec3};
 
 use super::super::fit::each;
+use super::super::rank::Rank;
 use super::super::spaces::Spaces;
 use super::super::Layout;
 use super::Stood;
@@ -8,7 +9,7 @@ use rusty_core::collections::{Map, Set};
 
 /// Doublings of half the spacing: by walls where actors stand, for light turns there in a step.
 pub(super) const FINEST: u32 = 0;
-/// Elsewhere actors stand, and by any surface of a room or street.
+/// Elsewhere actors stand, and by surfaces of a room or street they reach.
 const NEAR: u32 = 1;
 /// The rest: 8 m at the default, as far as a probe lights (`fit::light::LIGHT_REACH`).
 const COARSEST: u32 = 2;
@@ -46,14 +47,15 @@ impl Lattice {
     }
 }
 
-/// A cube is halved while a part wants smaller ones, or one a quarter its side touches it.
+/// A cube halves while a part wants smaller ones, or one a quarter its side touches.
 pub(super) fn share(
     layout: &Layout,
     spaces: &Spaces,
     air: &[(IVec3, usize)],
     (stood, lattice): (Option<&Stood>, Lattice),
+    ranks: &[Rank],
 ) -> Vec<Cube> {
-    let sizes = wanted(layout, spaces, air, (stood, lattice));
+    let sizes = wanted(layout, spaces, air, (stood, lattice), ranks);
     // By space too: a room's cubes halve none past its wall.
     let mut wants: [Map<(IVec3, usize), u32>; 2] = Default::default();
     for (&(at, space), size) in air.iter().zip(sizes.iter().copied()) {
@@ -102,6 +104,7 @@ fn wanted(
     spaces: &Spaces,
     air: &[(IVec3, usize)],
     (stood, lattice): (Option<&Stood>, Lattice),
+    ranks: &[Rank],
 ) -> Vec<u32> {
     let fine = lattice.fine;
     each(air, |_, &(at, space)| {
@@ -112,10 +115,11 @@ fn wanted(
             let hit = layout.rays.nearest(middle, |t| t.seen && meets(t.normal()));
             hit.map_or(f32::MAX, |h| h.t)
         };
+        let walled = || ranks[space] == Rank::Reached && !spaces.spaces[space].open;
         match stood {
             true if far(true) <= fine => FINEST,
             true => NEAR,
-            false if !spaces.spaces[space].open && far(false) <= fine * 2.0 => NEAR,
+            false if walled() && far(false) <= fine * 2.0 => NEAR,
             false => COARSEST,
         }
     })

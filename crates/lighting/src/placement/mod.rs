@@ -3,6 +3,7 @@ mod grid;
 mod light;
 mod liquid;
 mod occupancy;
+mod rank;
 mod reflection;
 pub mod spaces;
 #[doc(hidden)]
