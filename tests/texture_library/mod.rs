@@ -5,6 +5,7 @@ mod marks;
 mod sizes;
 mod skies;
 mod sky_detail;
+mod sky_hdr;
 mod sky_streaks;
 mod surfaces;
 

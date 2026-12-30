@@ -471,7 +471,8 @@ clamped sampler.
   particle, a trail, a line or the sky also draws never streams, whatever this says.
 
 **HDR images.** A `.hdr` (Radiance RGBE) or `.exr` (OpenEXR, half or full float) file
-holds linear radiance, as in Unity, so a texel may be far above 1. As it is read, a
+holds linear radiance, as in Unity, so a texel may be far above 1. `Texture.Bake` writes one
+([`Texture`](Texture.md), *A float bake*). As it is read, a
 texel that is not a number or is negative becomes 0, and one above 65504 (a half
 float's largest, infinity included) becomes 65504; alpha is dropped. Every texture
 slot takes one, an emissive map at its full range (`Material.SetEmissiveMap`), and it

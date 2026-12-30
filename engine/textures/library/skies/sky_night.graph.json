@@ -4,7 +4,8 @@
     "cloud_cover": {"type": "number", "default": 0.42, "min": 0, "max": 1},
     "moon_height": {"type": "number", "default": 32, "min": -5, "max": 90},
     "moon_azimuth": {"type": "number", "default": 160, "min": -360, "max": 360},
-    "haze": {"type": "number", "default": 0.3, "min": 0, "max": 1}
+    "haze": {"type": "number", "default": 0.3, "min": 0, "max": 1},
+    "moon_brightness": {"type": "number", "default": 6, "min": 0, "max": 65504}
   },
   "nodes": [
     {"id": "dir", "op": "graph", "path": "engine/textures/library/skies/parts/direction.graph.json"},
@@ -47,17 +48,17 @@
     {"id": "f_star_fade", "op": "expression", "expr": "smoothstep(0.0, 0.2, a.g)", "inputs": ["dir"]},
     {"id": "star_sum", "op": "expression", "r": "(a.r + b.r) * c", "g": "(a.g + b.g) * c", "b": "(a.b + b.b) * c", "inputs": ["faint_rgb", "bright_rgb", "f_star_fade"]},
     {"id": "sky_stars", "op": "expression", "r": "a.r + b.r", "g": "a.g + b.g", "b": "a.b + b.b", "inputs": ["sky_way", "star_sum"]},
-    {"id": "moon_xy", "op": "expression", "r": "(a.r * cos(k2 * pi / 180) - a.b * sin(k2 * pi / 180)) / 0.028", "g": "(a.g * cos(k1 * pi / 180) - (a.r * sin(k2 * pi / 180) + a.b * cos(k2 * pi / 180)) * sin(k1 * pi / 180)) / 0.028", "b": "0", "k1": {"param": "moon_height"}, "k2": {"param": "moon_azimuth"}, "inputs": ["dir"]},
+    {"id": "moon_xy", "op": "expression", "r": "(a.r * cos(k2 * pi / 180) - a.b * sin(k2 * pi / 180)) / 0.0046", "g": "(a.g * cos(k1 * pi / 180) - (a.r * sin(k2 * pi / 180) + a.b * cos(k2 * pi / 180)) * sin(k1 * pi / 180)) / 0.0046", "b": "0", "k1": {"param": "moon_height"}, "k2": {"param": "moon_azimuth"}, "inputs": ["dir"]},
     {"id": "moon_uv", "op": "expression", "r": "a.r* 0.11 + 0.37", "g": "0.61 - a.g * 0.11", "b": "0", "inputs": ["moon_xy"]},
     {"id": "seas_raw", "op": "noise", "kind": "fbm", "scale": 8, "octaves": 6, "gain": 0.62, "seed": 41},
     {"id": "seas", "op": "auto_levels", "inputs": ["seas_raw"]},
     {"id": "seas_s", "op": "sample_at", "inputs": ["seas", "moon_uv"]},
     {"id": "moon_shade", "op": "expression", "expr": "(0.62 + 0.38 * sqrt(max(1 - a.r*a.r - a.g*a.g, 0))) * (1 - 0.42 * smoothstep(0.42, 0.75, b))", "inputs": ["moon_xy", "seas_s"]},
-    {"id": "f_moon", "op": "expression", "expr": "(1 - smoothstep(0.93, 1.03, sqrt(a.r*a.r + a.g*a.g))) * step(0, b)", "inputs": ["moon_xy", "mu"]},
+    {"id": "f_moon", "op": "expression", "expr": "(1 - smoothstep(0.83, 1.17, sqrt(a.r*a.r + a.g*a.g))) * step(0, b)", "inputs": ["moon_xy", "mu"]},
     {"id": "c_halo", "op": "constant", "color": "#56688f"},
     {"id": "f_halo", "op": "expression", "expr": "0.3 * pow(max(a, 0), 40) + 0.55 * pow(max(a, 0), 900)", "inputs": ["mu"]},
     {"id": "sky_halo", "op": "mix", "mode": "mix", "inputs": ["sky_stars", "c_halo", "f_halo"]},
-    {"id": "moon_col", "op": "expression", "r": "a * 0.86", "g": "a * 0.87", "b": "a * 0.82", "inputs": ["moon_shade"]},
+    {"id": "moon_col", "op": "expression", "r": "a * 0.86 * k1", "g": "a * 0.87 * k1", "b": "a * 0.82 * k1", "k1": {"param": "moon_brightness"}, "inputs": ["moon_shade"]},
     {"id": "sky_moon", "op": "mix", "mode": "mix", "inputs": ["sky_halo", "moon_col", "f_moon"]},
     {"id": "uv_low", "op": "graph", "path": "engine/textures/library/skies/parts/layer_uv.graph.json", "params": {"scale": 0.3}, "inputs": ["dir"]},
     {"id": "body_raw", "op": "noise", "kind": "fbm", "scale": 4, "octaves": 8, "gain": 0.58, "seed": 51, "aspect": [1, 2]},
@@ -75,8 +76,7 @@
     {"id": "sky_cloud", "op": "mix", "mode": "mix", "inputs": ["sky_moon", "cloud_col", "f_cloud"]},
     {"id": "c_ground", "op": "constant", "color": "#07080b"},
     {"id": "f_ground", "op": "expression", "expr": "smoothstep(0.0, 0.1, -a.g)", "inputs": ["dir"]},
-    {"id": "land", "op": "mix", "mode": "mix", "inputs": ["sky_cloud", "c_ground", "f_ground"]},
-    {"id": "out", "op": "graph", "path": "engine/textures/library/skies/parts/dither.graph.json", "inputs": ["land"]}
+    {"id": "land", "op": "mix", "mode": "mix", "inputs": ["sky_cloud", "c_ground", "f_ground"]}
   ],
-  "output": "out"
+  "output": "land"
 }

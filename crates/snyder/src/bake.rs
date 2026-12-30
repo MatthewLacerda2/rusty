@@ -1,9 +1,12 @@
 //! Each slot's encoding and packing is the slot table in `docs/api/Texture.md`: change the
 //! two together.
 
-use image::{ImageBuffer, Rgba};
+use std::path::Path;
+
+use image::{ImageBuffer, Rgb, Rgba};
 
 use super::image_buf::Image;
+use super::source::finite;
 use rusty_core::color::linear_to_srgb;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -111,12 +114,16 @@ impl Slot {
     }
 }
 
-fn encode_pixel(p: [f32; 4], slot: Slot) -> [u8; 4] {
-    let packed = match slot {
+fn pack(p: [f32; 4], slot: Slot) -> [f32; 4] {
+    match slot {
         Slot::MetallicRoughness => [0.0, p[1], p[0], p[3]],
         Slot::Specular => [p[0]; 4],
         _ => p,
-    };
+    }
+}
+
+fn encode_pixel(p: [f32; 4], slot: Slot) -> [u8; 4] {
+    let packed = pack(p, slot);
     let mut out = [0u8; 4];
     for c in 0..3 {
         let v = if slot.is_srgb() {
@@ -155,6 +162,24 @@ pub fn encode_data(img: &Image) -> ImageBuffer<Rgba<u16>, Vec<u16>> {
     ImageBuffer::from_raw(img.width(), img.height(), raw).expect("one RGBA texel per pixel")
 }
 
+/// Never clamped at 1. No alpha: an import drops it.
+fn encode_radiance(img: &Image, slot: Slot) -> ImageBuffer<Rgb<f32>, Vec<f32>> {
+    let raw = img
+        .pixels()
+        .iter()
+        .flat_map(|&p| {
+            let [r, g, b, _] = finite(pack(p, slot));
+            [r, g, b]
+        })
+        .collect();
+    ImageBuffer::from_raw(img.width(), img.height(), raw).expect("one RGB texel per pixel")
+}
+
+fn is_float(path: &str) -> bool {
+    let extension = Path::new(path).extension();
+    extension.is_some_and(|e| e.eq_ignore_ascii_case("hdr") || e.eq_ignore_ascii_case("exr"))
+}
+
 pub fn height_of(img: &Image) -> Image {
     let mut out = img.clone();
     for p in out.pixels_mut() {
@@ -163,8 +188,11 @@ pub fn height_of(img: &Image) -> Image {
     out
 }
 
+/// Linear floats to `.hdr`/`.exr`, else bytes.
 pub fn bake_to_png(img: &Image, slot: Slot, path: &str) -> Result<String, String> {
     match slot {
+        Slot::Height if is_float(path) => encode_radiance(&height_of(img), slot).save(path),
+        _ if is_float(path) => encode_radiance(img, slot).save(path),
         Slot::Data | Slot::Normal16 => encode_data(img).save(path),
         Slot::Height => encode_data(&height_of(img)).save(path),
         _ => encode(img, slot).save(path),
@@ -175,6 +203,9 @@ pub fn bake_to_png(img: &Image, slot: Slot, path: &str) -> Result<String, String
     Ok(path.to_string())
 }
 
+#[cfg(test)]
+#[path = "bake_float_tests.rs"]
+mod float_tests;
 #[cfg(test)]
 #[path = "bake_tests.rs"]
 mod tests;

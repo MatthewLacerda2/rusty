@@ -11,7 +11,6 @@ use serde_json::{json, Value};
 use super::{graphs_in, library, maps::seam_on};
 
 const W: u32 = 512;
-const H: u32 = 256;
 
 pub fn skies() -> Vec<String> {
     let found = graphs_in(&library().join("skies"));
@@ -33,7 +32,7 @@ pub fn bake_at(path: &str, params: Value, seed: u64, width: u32) -> Image {
     evaluate_with(&loaded.recipe, &loaded.sources).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-/// Whether two skies differ by more than the dither (one 8-bit step) can.
+/// Whether two skies differ by enough to see.
 fn visibly(a: &Image, b: &Image) -> bool {
     let apart = |(p, q): (&[f32; 4], &[f32; 4])| (0..3).any(|c| (p[c] - q[c]).abs() > 0.05);
     a.pixels().iter().zip(b.pixels()).any(apart)
@@ -89,21 +88,22 @@ fn the_sun_or_moon_is_drawn_where_the_light_comes_from() {
         if body == "sun" {
             params["high_cloud"] = json!(0.0);
         }
-        let sky = bake(&path, params, 0);
+        // At 1024 a 0.53° disc always covers a texel.
+        let sky = bake_at(&path, params, 0, 1024);
         let (h, a) = (height.to_radians(), azimuth.to_radians());
         let want = [h.cos() * a.sin(), h.sin(), h.cos() * a.cos()];
         // A pixel towards the light and one towards it turned 90° about the zenith, each found
         // by inverting the sky shader's `equirect_uv`.
         let at = |d: [f32; 3]| {
-            let u = (d[2].atan2(d[0]) / std::f32::consts::TAU + 0.5) * W as f32;
-            let v = d[1].acos() / std::f32::consts::PI * H as f32;
+            let u = (d[2].atan2(d[0]) / std::f32::consts::TAU + 0.5) * 1024.0;
+            let v = d[1].acos() / std::f32::consts::PI * 512.0;
             let p = sky.get_wrapped(u as i64, v as i64);
             p[0] + p[1] + p[2]
         };
         let aside = [want[2], want[1], -want[0]];
         let (lit, dark) = (at(want), at(aside));
         assert!(
-            lit > dark + 0.4,
+            lit > 3.0 && lit > dark + 2.0,
             "{path}: {lit} at the {body}, {dark} aside"
         );
     }
