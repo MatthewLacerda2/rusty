@@ -68,9 +68,9 @@ fn greenwich_sidereal(days: f64) -> f64 {
 
 /// Meeus 22: in longitude and in obliquity, in radians.
 fn nutation(t: f64) -> (f64, f64) {
-    let node = (125.044_52 - 1934.136_261 * t).to_radians();
-    let sun = 2.0 * (280.4665 + 36_000.7698 * t).to_radians();
-    let moon = 2.0 * (218.3165 + 481_267.8813 * t).to_radians();
+    let node = (125.044_52 - 1_934.136_261 * t).to_radians();
+    let sun = 2.0 * (280.4665 + 36_000.769_8 * t).to_radians();
+    let moon = 2.0 * (218.3165 + 481_267.881_3 * t).to_radians();
     let longitude =
         -17.20 * node.sin() - 1.32 * sun.sin() - 0.23 * moon.sin() + 0.21 * (2.0 * node).sin();
     let obliquity =

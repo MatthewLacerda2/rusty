@@ -73,7 +73,10 @@ fn the_ground_shows_its_colour_and_lights_the_air() {
     let down = green.radiance(DVec3::NEG_Y);
     assert!(down.y > 10.0 * down.x.max(down.z), "{down}");
     // Albedo over pi, of the sun and the sky on level ground.
-    assert!((down.y - 0.5 / 3.1416 * 1.25).abs() < 0.03, "{down}");
+    assert!(
+        (down.y - 0.5 / std::f32::consts::PI * 1.25).abs() < 0.03,
+        "{down}"
+    );
     assert!(green.radiance(DVec3::Y).y > 1.02 * black.radiance(DVec3::Y).y);
 }
 

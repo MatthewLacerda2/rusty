@@ -38,7 +38,7 @@ pub struct GroundLight {
 impl Air {
     /// `altitude` in metres; `haze` times a clear day's dust; the `ground`'s colour.
     pub fn new(altitude: f64, haze: f64, ground: Vec3) -> Self {
-        let haze = haze.max(0.0).min(100.0);
+        let haze = haze.max(0.0).clamp(0.0, 100.0);
         let ground = ground.as_dvec3().max(DVec3::ZERO).min(DVec3::ONE);
         let medium = Medium { haze, ground };
         let transmittance = Transmittance::new(&medium);
@@ -47,7 +47,7 @@ impl Air {
             medium,
             transmittance,
             scattering,
-            eye: GROUND_KM + (altitude / 1000.0).max(0.001).min(50.0),
+            eye: GROUND_KM + (altitude / 1000.0).max(0.001).clamp(0.001, 50.0),
         }
     }
 
