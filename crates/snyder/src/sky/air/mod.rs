@@ -4,7 +4,9 @@
 mod dome;
 mod grid;
 mod medium;
+mod ray;
 mod scattering;
+mod skylight;
 mod transmittance;
 
 use glam::{DVec3, Vec3};
@@ -12,7 +14,9 @@ use glam::{DVec3, Vec3};
 pub use dome::Dome;
 
 use medium::{Medium, GROUND_KM};
+use ray::Tables;
 use scattering::Scattering;
+use skylight::Skylight;
 use transmittance::Transmittance;
 
 /// The one scale to the engine's light intensity: the sun above the air. A clear noon's is 1.4.
@@ -22,9 +26,8 @@ pub const SUN_INTENSITY: f64 = 1.5;
 const DISC_RADIUS: f64 = 0.004_652;
 
 pub struct Air {
-    medium: Medium,
-    transmittance: Transmittance,
-    scattering: Scattering,
+    tables: Tables,
+    skylight: Skylight,
     eye: f64,
 }
 
@@ -43,10 +46,14 @@ impl Air {
         let medium = Medium { haze, ground };
         let transmittance = Transmittance::new(&medium);
         let scattering = Scattering::new(&medium, &transmittance);
-        Self {
+        let tables = Tables {
             medium,
             transmittance,
             scattering,
+        };
+        Self {
+            skylight: Skylight::new(&tables),
+            tables,
             eye: GROUND_KM + (altitude / 1000.0).max(0.001).clamp(0.001, 50.0),
         }
     }
@@ -59,7 +66,7 @@ impl Air {
 
     pub fn ground_light(&self, light: DVec3, strength: f64) -> GroundLight {
         let up = light.normalize_or(DVec3::NEG_Y).y;
-        let through = self.transmittance.toward(self.eye, up.max(0.0));
+        let through = self.tables.transmittance.toward(self.eye, up.max(0.0));
         let light = (through * risen(up.asin()) * strength * SUN_INTENSITY).as_vec3();
         let intensity = light.max_element();
         if intensity > 0.0 {
@@ -82,6 +89,8 @@ fn risen(height: f64) -> f64 {
     0.5 + (x * (1.0 - x * x).sqrt() + x.asin()) / std::f64::consts::PI
 }
 
+#[cfg(test)]
+mod bounce_tests;
 #[cfg(test)]
 mod dome_tests;
 #[cfg(test)]

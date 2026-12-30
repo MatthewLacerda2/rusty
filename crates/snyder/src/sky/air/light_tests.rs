@@ -1,8 +1,8 @@
 use glam::{DVec3, Vec3};
 
-use super::medium::{Medium, GROUND_KM};
+use super::medium::{climb, to_top, Medium, GROUND_KM};
 use super::transmittance::Transmittance;
-use super::{Air, GroundLight};
+use super::{Air, GroundLight, SUN_INTENSITY};
 
 pub fn clear() -> Air {
     Air::new(0.0, 1.0, Vec3::splat(0.3))
@@ -28,6 +28,26 @@ fn what_is_left_of_an_overhead_sun_is_the_integral_of_the_air() {
     let left = Transmittance::new(&medium).toward(GROUND_KM, 1.0);
     let off = (left - (-depth).exp()).abs().max_element();
     assert!(off < 0.002, "{left}");
+}
+
+/// Against 4000 steps along the ray itself: dust thins over little more than a kilometre.
+#[test]
+fn a_dusty_air_dims_the_sun_by_all_its_dust() {
+    for (haze, height) in [(10.0, 5.0), (30.0, 5.0), (100.0, 5.0), (100.0, 60.0)] {
+        let air = Air::new(0.0, haze, Vec3::splat(0.3));
+        let up = toward(height, 0.0).y;
+        let step = to_top(air.eye, up) / 4000.0;
+        let depth: DVec3 = (0..4000)
+            .map(|i| climb(air.eye, up, (f64::from(i) + 0.5) * step, 0.0, 0.0).0)
+            .map(|radius| air.tables.medium.at(radius).extinction * step)
+            .sum();
+        let sun = air.ground_light(toward(height, 0.0), 1.0);
+        let ours = (sun.color * sun.intensity).as_dvec3();
+        let off = (ours / ((-depth).exp() * SUN_INTENSITY) - 1.0)
+            .abs()
+            .max_element();
+        assert!(off < 0.02, "{off} at haze {haze}, {height} degrees");
+    }
 }
 
 #[test]

@@ -1,26 +1,33 @@
 use glam::DVec3;
 
 use super::grid::Grid;
-use super::medium::{climb, to_top, Medium, GROUND_KM, TOP_KM};
+use super::medium::{climb, steps, to_top, Medium, GROUND_KM, TOP_KM};
 use super::risen;
 
 /// What is left of light after the air between a point and space, laid out as Bruneton and
 /// Neyret's table: by the distance to the horizon and the distance to the top.
+/// It holds the logarithm, which bends less between nodes.
 pub(super) struct Transmittance(Grid<1>);
 
-const STEPS: usize = 40;
+const STEPS: usize = 100;
 
 impl Transmittance {
     pub fn new(medium: &Medium) -> Self {
-        Self(Grid::new(128, 48, |u, v| {
+        Self(Grid::new(128, 96, |u, v| {
             let (radius, up) = place(u, v);
-            let length = to_top(radius, up);
-            let step = length / STEPS as f64;
-            let depth: DVec3 = (0..STEPS)
-                .map(|i| climb(radius, up, (i as f64 + 0.5) * step, 0.0, 0.0).0)
-                .map(|there| medium.at(there).extinction * step)
-                .sum();
-            [(-depth).exp()]
+            // A ray that dips is two that climb from its lowest point, where the air is thickest.
+            let down = (-radius * up).max(0.0);
+            let lowest = climb(radius, up, down, 0.0, 0.0).0;
+            let rise = |length| {
+                steps(length, STEPS)
+                    .map(|(at, step)| {
+                        let (there, _) = climb(lowest, up.max(0.0), at, 0.0, 0.0);
+                        medium.at(there).extinction * step
+                    })
+                    .sum::<DVec3>()
+            };
+            let depth = rise(down) + rise(to_top(lowest, up.max(0.0)));
+            [-depth]
         }))
     }
 
@@ -30,7 +37,7 @@ impl Transmittance {
         let (near, far) = (TOP_KM - radius, horizon + reach);
         let level = -horizon / radius;
         let u = (to_top(radius, up.max(level)) - near) / (far - near);
-        self.0.read(u, horizon / reach)[0]
+        self.0.read(u, horizon / reach)[0].exp()
     }
 
     /// Light from a sun or moon there, dimmed too as the Earth covers its disc.
