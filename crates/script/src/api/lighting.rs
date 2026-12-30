@@ -2,8 +2,11 @@ use glam::Vec3;
 use mlua::Lua;
 
 use super::{put, Reg};
+use crate::api::entity_arg::EntityArg;
+use crate::api::lua_json::{decode, recipe_json};
 use crate::api::ApiCell;
 use rusty_edit::authoring::environment as env_ops;
+use rusty_edit::authoring::sky::apply_sky;
 use rusty_scene::Scene;
 
 pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
@@ -14,6 +17,7 @@ pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     register_ambient_gradient(lua, &table, scene)?;
     register_sky_colors(lua, &table, scene)?;
     register_clouds(lua, &table, scene)?;
+    register_apply_sky(lua, &table, scene)?;
     lua.globals()
         .set("Lighting", table)
         .map_err(|e| e.to_string())
@@ -233,4 +237,23 @@ fn register_clouds(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) 
         )?;
     }
     Ok(())
+}
+
+fn register_apply_sky(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) -> Reg {
+    put(
+        table,
+        "ApplySky",
+        lua.create_function(move |lua, (sky, light): (mlua::Value, EntityArg)| {
+            let failed = |e| mlua::Error::RuntimeError(format!("Lighting.ApplySky: {e}"));
+            let sky = recipe_json(&sky).and_then(decode).map_err(failed)?;
+            let scene = scene.get(lua)?;
+            let applied = apply_sky(&mut scene.borrow_mut(), &sky, light.get()).map_err(failed)?;
+            if applied.is_none() {
+                log::warn!(
+                    "[Lighting] ApplySky: the scene has no active directional light to be the sun"
+                );
+            }
+            Ok(())
+        }),
+    )
 }

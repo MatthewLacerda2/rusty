@@ -201,7 +201,9 @@ are that model's UV0 atlas, so its material maps by `uv_mapping = "UV0"`, with n
 from the library's parts (`grunge`, `edge_wear`, `crevice_dirt`, `scratches`, `joints`) where
 they fit.
 
-For a sky, the library also ships four (morning, afternoon, evening, night) under
+For a clear sky, `Texture.BakeSky` makes the true one of a place, a date and an hour, and
+`Lighting.ApplySky` sets it, its ambient and the scene's sun from what that returned
+(`docs/api/Texture.md`, *A sky from a place and a moment*). For clouds or a night, the library also ships four (morning, afternoon, evening, night) under
 `engine/textures/library/skies/`: bake one to a `.hdr`, set it with `Lighting.SetSkybox`, and
 give the scene's sun that sky's row (the ambient comes from the sky) (`docs/api/Texture.md`, *Skies*;
 `docs/api/Lighting.md`, *Skies from the library*).

@@ -1,0 +1,85 @@
+use std::f64::consts::TAU;
+
+use glam::DVec3;
+
+use super::medium::GROUND_KM;
+use super::{Air, DISC_RADIUS, SUN_INTENSITY};
+
+/// The face of the sun or moon, dimmed by the air at each height and cut by the horizon. Over the
+/// whole sky it adds up to the light it casts.
+pub struct Disc<'a> {
+    air: &'a Air,
+    light: DVec3,
+    face: f64,
+    dip: f64,
+}
+
+/// A patch of sky in radians: from the zenith down, and round from +X toward +Z.
+pub struct Patch {
+    pub down: [f64; 2],
+    pub round: [f64; 2],
+}
+
+/// Samples to a disc's radius, and the fewest to a patch's side.
+const FINE: f64 = 16.0;
+const FEWEST: usize = 6;
+
+impl<'a> Disc<'a> {
+    pub(super) fn new(air: &'a Air, light: DVec3, strength: f64) -> Self {
+        Self {
+            air,
+            light,
+            face: SUN_INTENSITY * strength / (TAU * (1.0 - DISC_RADIUS.cos())),
+            dip: (GROUND_KM / air.eye).acos(),
+        }
+    }
+
+    pub fn reaches(&self, down: [f64; 2]) -> bool {
+        let at = self.light.y.clamp(-1.0, 1.0).acos();
+        down[0] < at + DISC_RADIUS && down[1] > at - DISC_RADIUS
+    }
+
+    /// The mean over a patch, in the unit of [`super::Dome::radiance`].
+    pub fn over(&self, patch: &Patch) -> DVec3 {
+        let [tall, wide] = [patch.down, patch.round].map(|[from, to]| to - from);
+        let middle = toward(patch.down[0] + tall / 2.0, patch.round[0] + wide / 2.0);
+        let across = DISC_RADIUS + (tall + wide) / 2.0;
+        if self.light.distance_squared(middle) > across * across {
+            return DVec3::ZERO;
+        }
+        let level = middle.x.hypot(middle.z);
+        let count = |side: f64| ((side * FINE / DISC_RADIUS).ceil() as usize).max(FEWEST);
+        let (rows, columns) = (count(tall), count(wide * level));
+        let near = 2.0 * (1.0 - DISC_RADIUS.cos());
+        let (mut light, mut whole) = (DVec3::ZERO, 0.0);
+        for row in 0..rows {
+            let down = patch.down[0] + tall * (row as f64 + 0.5) / rows as f64;
+            let area = down.sin();
+            whole += area * columns as f64;
+            if down.cos().asin() < -self.dip {
+                continue;
+            }
+            let inside = (0..columns).filter(|column| {
+                let round = patch.round[0] + wide * (*column as f64 + 0.5) / columns as f64;
+                self.light.distance_squared(toward(down, round)) <= near
+            });
+            let inside = inside.count();
+            if inside > 0 {
+                let through = self
+                    .air
+                    .tables
+                    .transmittance
+                    .toward(self.air.eye, down.cos());
+                light += through * area * inside as f64;
+            }
+        }
+        light * self.face / whole
+    }
+}
+
+/// As the sky's shader reads a panorama.
+pub fn toward(down: f64, round: f64) -> DVec3 {
+    let (level, up) = down.sin_cos();
+    let (z, x) = round.sin_cos();
+    DVec3::new(level * x, up, level * z)
+}

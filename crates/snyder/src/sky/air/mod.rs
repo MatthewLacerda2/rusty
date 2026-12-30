@@ -1,6 +1,7 @@
 //! Hillaire, *A Scalable and Production Ready Sky and Atmosphere Rendering Technique* (2020).
 //! Lengths are km; light is over the sun's above the air.
 
+mod disc;
 mod dome;
 mod grid;
 mod medium;
@@ -11,6 +12,7 @@ mod transmittance;
 
 use glam::{DVec3, Vec3};
 
+pub use disc::{toward, Disc, Patch};
 pub use dome::Dome;
 
 use medium::{Medium, GROUND_KM};
@@ -62,6 +64,10 @@ impl Air {
     /// sun and [`crate::sky::Moon::strength`] for the moon.
     pub fn dome(&self, light: DVec3, strength: f64) -> Dome {
         Dome::new(self, light.normalize_or(DVec3::Y), strength)
+    }
+
+    pub fn disc(&self, light: DVec3, strength: f64) -> Disc<'_> {
+        Disc::new(self, light.normalize_or(DVec3::Y), strength)
     }
 
     pub fn ground_light(&self, light: DVec3, strength: f64) -> GroundLight {
