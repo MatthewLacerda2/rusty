@@ -1,4 +1,4 @@
-//! All work in unclamped linear float; the bake clamps once at the end.
+//! All work in unclamped linear float; only a bake to bytes clamps, at the end.
 
 use super::super::image_buf::{Image, Rgba};
 use super::super::recipe::BlendMode;

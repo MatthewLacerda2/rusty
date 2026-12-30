@@ -69,7 +69,7 @@ impl Source {
 }
 
 /// As the texture importer cleans one.
-fn finite([r, g, b, a]: Rgba) -> Rgba {
+pub(crate) fn finite([r, g, b, a]: Rgba) -> Rgba {
     let within = |v: f32, most: f32| if v.is_nan() { 0.0 } else { v.clamp(0.0, most) };
     let light = |v| within(v, 65504.0);
     [light(r), light(g), light(b), within(a, 1.0)]
