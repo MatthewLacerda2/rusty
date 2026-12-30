@@ -21,7 +21,7 @@ fn gpu_a_window_s_stand_ins_come_a_few_a_frame() {
     while last < 20 {
         let now = shot(&mut r, &town.scene, &eye()).1;
         assert!(now.stand_ins >= last, "one read stays");
-        most = most.max(now.uploads.count);
+        most = most.max(now.stand_ins - last);
         last = now.stand_ins;
         frames += 1;
         assert!(frames < 1000, "{last} of 20 came");
