@@ -85,6 +85,6 @@ mod light_tests;
 #[path = "liquid_tests.rs"]
 mod liquid_tests;
 #[doc(hidden)]
-pub mod test_scenes;
+pub mod six_levels;
 #[doc(hidden)]
 pub mod test_sites;

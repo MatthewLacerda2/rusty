@@ -27,7 +27,7 @@ exclude_globs = [
   "crates/lighting/src/occlusion/test_gap.rs",
   "crates/lighting/src/occlusion/test_level.rs",
   "crates/lighting/src/placement/test_level.rs",
-  "crates/lighting/src/placement/test_scenes.rs",
+  "crates/lighting/src/placement/six_levels.rs",
   "crates/lighting/src/placement/test_sites.rs",
   "crates/navigation/src/test_support.rs",
   "crates/physics/src/character/bench.rs",

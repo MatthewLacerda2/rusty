@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use super::scene_path;
 use crate::bake::progress::BakeLog;
 use crate::bake::report::{probes, read, reflections, Kind, Stages};
-use rusty_lighting::placement::{test_scenes, FitScene};
+use rusty_lighting::placement::{six_levels, FitScene};
 use rusty_scene::Scene;
 
 fn both(scene: &Scene) -> [Value; 2] {
@@ -19,7 +19,7 @@ fn both(scene: &Scene) -> [Value; 2] {
 
 #[test]
 fn a_level_with_no_probe_reports_all_of_it_unreached() {
-    for report in both(&test_scenes::shooter()) {
+    for report in both(&six_levels::shooter()) {
         let fit = &report["fit"];
         assert!(fit["reach"]["points"].as_u64() > Some(500), "{fit}");
         assert_eq!(fit["reach"]["unreached"], json!(1.0));
@@ -41,7 +41,7 @@ fn an_empty_scene_reports_no_share() {
 
 #[test]
 fn a_probe_bake_writes_how_well_they_fit() {
-    let mut scene = test_scenes::shooter();
+    let mut scene = six_levels::shooter();
     let at = scene.probes.add_probe(Vec3::new(3.0, 1.5, 10.0));
     scene.probes.set_manual(at, true);
     scene.lighting_settings.lightmaps.samples = 1;

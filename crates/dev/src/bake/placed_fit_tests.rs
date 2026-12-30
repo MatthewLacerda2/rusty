@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use super::lighting::{plan_probes, LightingBakeParams, PlannedProbes};
-use rusty_lighting::placement::test_scenes::six;
+use rusty_lighting::placement::six_levels::six;
 use rusty_lighting::placement::{FitScene, LightFit, Reach, ReflectionFit, Spread};
 use rusty_navigation::NavigationGraph;
 use rusty_scene::Scene;
@@ -35,7 +35,7 @@ const BASELINE: [(&str, Reflections, Light); 6] = [
     (
         "streets turned",
         (1, [0.04, 50.0, 50.0, 0.0, 0.0]),
-        (1064, [0.50, 1.78, 6.28]),
+        (1064, [0.50, 1.78, 6.275]),
     ),
     (
         "flown",

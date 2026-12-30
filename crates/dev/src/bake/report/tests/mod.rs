@@ -1,3 +1,4 @@
+mod fit;
 mod navmesh;
 mod occlusion;
 mod probes;
