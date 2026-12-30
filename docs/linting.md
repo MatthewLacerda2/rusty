@@ -18,7 +18,9 @@ it before readying a PR (`make gates ALL=1` runs everything CI blocks on). `make
   and a tool call that would ready a pull request is refused unless the checkout is
   clean, its `HEAD` is the PR's head, and the steps `make gates` plans for the
   diff (every gate, `make test` by its parts, when it cannot place one) are
-  stamped at `HEAD`, or a merge of `main` into it with no hand edit. The refusal
+  stamped. A stamp holds while the branch's own commits after it cannot break its
+  gate; one they can runs again over them alone (`ARGS=--since=<sha>`, stamped
+  `<gate>.since`, never enough without the full run at `<sha>`). The refusal
   names each missing gate and its command; `RUSTY_READY_WITHOUT_GATES="<reason>"` in
   the command lets it through and puts the reason in the transcript
   (`.github/scripts/ready_gate.py`).

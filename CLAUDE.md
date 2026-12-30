@@ -104,7 +104,7 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
 - **Pull requests — open early, draft until ready.** A branch's first commit gets a PR,
   unasked. **A draft makes no claim** (say why it is one); **a ready PR claims it passes
   every gate its change can break** (`make gates`), and a hook refuses ready until those
-  are stamped at its head (`ready_gate.py`); a red ready PR stays ready and is fixed
+  are stamped for its head (`ready_gate.py`); a red ready PR stays ready and is fixed
   forward. Branches are `{issue_number}-short-slug`,
   or a slug of the subject when issue-less (`ci-merge`, *Draft or ready*).
 - **Merging — serialized, one tested tree at a time:** one PR green on the latest
