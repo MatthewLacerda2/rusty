@@ -5,7 +5,7 @@ use crate::lightmap::Rays;
 use crate::placement::six_levels;
 use crate::placement::spaces::Spaces;
 use crate::placement::test_level::{block, boxes, plan_static};
-use crate::placement::{FitScene, Site, Solid, EYE_HEIGHT};
+use crate::placement::{survey, FitScene, Solid, EYE_HEIGHT};
 use rusty_scene::ReflectionProbeSet;
 
 mod captures;
@@ -36,11 +36,16 @@ fn place(scene: &Scene) -> Placed {
 /// Its blocks turned as they stand, and actors on the floors of its bounds.
 fn place_on(scene: &Scene, cell: f32) -> Placed {
     let solids = crate::placement::spaces::tests::solids(scene);
-    let site = Site::survey(scene, None, None, 0.5);
+    let floor = survey(scene, None, 0.5);
     let layout = layout(&solids, cell);
-    let floor = site.as_ref().map(|s| &s.floor);
     let params = ReflectionPlacement::default();
-    let plans = plan_reflection_probes(scene, &layout, floor, &params, &[]);
+    let plans = plan_reflection_probes(
+        scene,
+        &layout,
+        floor.as_ref().map(|f| &f.grid),
+        &params,
+        &[],
+    );
     Placed { layout, plans }
 }
 

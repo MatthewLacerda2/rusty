@@ -4,7 +4,7 @@ use super::capture::CLEAR;
 use crate::lightmap::Rays;
 use crate::placement::liquid::{self, liquids, Liquid};
 use crate::placement::spaces::Spaces;
-use crate::placement::{static_scene_aabb, EYE_HEIGHT};
+use crate::placement::{is_own, own_box, EYE_HEIGHT};
 use rusty_scene::lighting::floor::FloorGrid;
 use rusty_scene::Scene;
 
@@ -14,8 +14,6 @@ const SAMPLES: usize = 1024;
 const GOLDEN: f64 = 0.618_033_988_749_894_9;
 /// Metres.
 const STEP: f32 = 0.5;
-/// Metres.
-const ABOUT: f32 = 4.0;
 
 pub(super) struct Level<'a> {
     pub spaces: &'a Spaces,
@@ -58,9 +56,7 @@ impl<'a> Level<'a> {
             rays,
             top: tops.map(|v| v.y).fold(f32::MIN, f32::max),
             floor,
-            own: (scene.loaded.several())
-                .then(|| static_scene_aabb(scene))
-                .flatten(),
+            own: own_box(scene),
             liquids: liquids(scene),
             samples: samples(spaces),
             doors,
@@ -70,7 +66,7 @@ impl<'a> Level<'a> {
     /// A loaded neighbour plans its own.
     pub fn ours(&self, space: usize) -> bool {
         let at = self.spaces.spaces[space].widest;
-        (self.own).is_none_or(|(lo, hi)| at.cmpge(lo - ABOUT).all() && at.cmple(hi + ABOUT).all())
+        is_own(self.own, at)
     }
 
     pub fn samples(&self, space: usize) -> &[Vec3] {
